@@ -1,0 +1,155 @@
+name: Update my AI Studio install
+
+# Puts a version of Action Editor into the repository of a HighLevel AI Studio
+# project, the way docs/self-host-ai-studio.md section 3 does by hand: check
+# out the app, run scripts/tanstack/ai-studio-export.mjs into a clone of the
+# install's repository, commit and push. AI Studio then builds the push.
+#
+# It runs in YOUR copy of this repository (a fork), on your GitHub account's
+# minutes, and pushes to YOUR install with a key only your copy holds. It does
+# nothing in a repository that has not been set up for it.
+#
+# Set up once, in your fork (Settings → Secrets and variables → Actions):
+#   variable AI_STUDIO_REPO        owner/name of the AI Studio project's repository
+#   secret   AI_STUDIO_DEPLOY_KEY  the private half of an SSH key whose public half
+#                                  is a deploy key WITH write access on that repository
+#   variable AE_UPSTREAM           optional: the repository to take the app from,
+#                                  when not action-editor/actioneditor
+#
+# After a run: in AI Studio, Update preview and Publish. Then on your site,
+# /admin → Database → Check database (Update database if it lists updates) and
+# /admin → Editor files → Check files (Copy files if any changed).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of Action Editor to install: a tag, a branch or a commit"
+        type: string
+        default: main
+      build_check:
+        description: "Build the result the way AI Studio does before pushing it"
+        type: boolean
+        default: true
+      dry_run:
+        description: "Stop before the push and only list what would change"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-ai-studio
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: ${{ vars.AI_STUDIO_REPO != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout Action Editor
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ vars.AE_UPSTREAM || 'action-editor/actioneditor' }}
+          ref: ${{ inputs.version }}
+          path: app
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: app/package.json
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      # The files the export ships that are built or fetched, not committed.
+      - name: Build the app's generated files
+        working-directory: app
+        run: pnpm assets
+
+      - name: Clone the install's repository
+        env:
+          DEPLOY_KEY: ${{ secrets.AI_STUDIO_DEPLOY_KEY }}
+          TARGET_REPO: ${{ vars.AI_STUDIO_REPO }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::The secret AI_STUDIO_DEPLOY_KEY is not set."
+            exit 1
+          fi
+          if ! printf '%s' "$TARGET_REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
+            echo "::error::The variable AI_STUDIO_REPO must be owner/name."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/ai_studio
+          chmod 600 ~/.ssh/ai_studio
+          ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/ai_studio -o IdentitiesOnly=yes" \
+            git clone --depth 1 "git@github.com:${TARGET_REPO}.git" install
+
+      - name: Export the app into it
+        working-directory: app
+        run: |
+          node scripts/tanstack/ai-studio-export.mjs ../install
+          # The list of large files an install copies from the published copy is the
+          # committed one: a list rebuilt here could name files that copy does not hold.
+          git show HEAD:scripts/tanstack/remote-assets.json > ../install/scripts/tanstack/remote-assets.json
+
+      - name: Setup bun
+        if: ${{ inputs.build_check }}
+        uses: oven-sh/setup-bun@v2
+
+      - name: Build as AI Studio does
+        if: ${{ inputs.build_check }}
+        working-directory: install
+        run: bun install && bun run build
+
+      - name: What changed
+        id: changes
+        working-directory: install
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The install already has this version." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Files changed in the install"
+              echo '```'
+              git diff --cached --stat | tail -n 40
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Push to the install
+        if: ${{ steps.changes.outputs.changed == 'true' && !inputs.dry_run }}
+        working-directory: install
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          APP_SHA="$(git -C ../app rev-parse --short HEAD)"
+          git config user.name "Action Editor update"
+          git config user.email "action-editor@users.noreply.github.com"
+          git commit -q -m "Action Editor ${VERSION} (${APP_SHA})"
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/ai_studio -o IdentitiesOnly=yes" git push origin HEAD
+          {
+            echo "### Pushed Action Editor ${VERSION} (${APP_SHA})"
+            echo "Next: in AI Studio, **Update preview** then **Publish**. Then on your site, /admin → Database → Check database, and /admin → Editor files → Check files."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the key
+        if: ${{ always() }}
+        run: rm -f ~/.ssh/ai_studio

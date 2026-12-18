@@ -155,6 +155,27 @@ Also set `PUBLIC_APP_URL` to your own address and `ADMIN_EMAILS` to your own ema
 
 **Publish** puts the project on its address; **Publish → Add domain** connects your own domain. After pushing a new version, press **Update preview** on the version's card before **Publish → Update**, or the previous build is published.
 
+## 8. Updating to a new version
+
+Your site's name, address, colours, pages and keys are in its database and secrets, not in the code, so an update does not change them.
+
+**By hand:** repeat section 3 with the new version of the app (`git pull` in `action-editor`, run the export into your install's clone, commit, push), then **Update preview** and **Publish → Update**.
+
+**From GitHub, without a computer set up for it:**
+
+1. Fork the Action Editor repository on GitHub. A fork of a public repository is public, and GitHub does not charge for its workflow runs; the runs use your account, not Action Editor's.
+2. Make an SSH key pair (`ssh-keygen -t ed25519 -N "" -f ai-studio-key`). In your **AI Studio project's** repository, add `ai-studio-key.pub` under Settings → Deploy keys with **Allow write access**.
+3. In **your fork**, under Settings → Secrets and variables → Actions, add the secret `AI_STUDIO_DEPLOY_KEY` (the contents of `ai-studio-key`) and the variable `AI_STUDIO_REPO` (`owner/name` of the AI Studio project's repository).
+4. In your fork, open Actions → **Update my AI Studio install** → **Run workflow**. Choose the version (a release tag, or `main`). Tick *dry run* to see what would change without pushing.
+5. In AI Studio: **Update preview** on the new version's card, then **Publish → Update**.
+
+After either way:
+
+- `/admin` → **Database** → **Check database**, and **Update database** if it lists updates.
+- `/admin` → **Editor files** → **Check files**, and **Copy files** if any changed.
+
+The workflow takes the app from the main Action Editor repository, not from your fork, so the fork does not have to be kept in step. To install from another copy (your own changed version), set the variable `AE_UPSTREAM` to its `owner/name`.
+
 ## What runs where
 
 - Pages and the server run on AI Studio (Cloudflare Workers).
