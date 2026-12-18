@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { type ClipIdeasPort, type ClipIdeasSource, runClipIdeasOnTranscript } from "../lib/clip/ideas-run";
+
+const source: ClipIdeasSource = {
+	status: "done",
+	text: "hello there",
+	words: [
+		{ text: "hello", start: 0, end: 0.5 },
+		{ text: "there", start: 0.5, end: 1 },
+	],
+	vision: [],
+	durationSec: 1,
+	filename: "talk.mp4",
+	transcriptJson: null,
+	priorRanges: [],
+};
+
+function fakePort(calls: string[], over: Partial<ClipIdeasPort> = {}): ClipIdeasPort {
+	return {
+		timelineFrames: async (id) => {
+			calls.push(`timeline:${id}`);
+			return [{ t: 0.5, description: "a desk" }];
+		},
+		saveFrames: async (frames) => {
+			calls.push(`saveFrames:${frames.length}`);
+		},
+		spanTimeline: async () => {
+			calls.push("spanTimeline");
+			return undefined;
+		},
+		readSignals: async () => {
+			calls.push("signals");
+			return { speakerTurns: [], centrality: [] } as never;
+		},
+		labelCards: async () => {
+			calls.push("cards");
+			return { cards: [], links: [] };
+		},
+		saveAnalysis: async (tagged, frames) => {
+			calls.push(`save:${tagged.length}:${frames ? frames.length : "none"}`);
+		},
+		rebuildLinks: async () => {
+			calls.push("links");
+			return { links: ["L"] };
+		},
+		fileTimeline: async () => {
+			calls.push("fileTimeline");
+			return [
+				{ t: 1, description: "a beach at dawn" },
+				{ t: 20, description: "waves on rocks" },
+			];
+		},
+		...over,
+	};
+}
+
+const base = { args: {}, source, workflow: false, waited: null, gaveUp: null, videoUrl: "" };
+
+test("the run reads through its port, saves the ideas, links them, then labels the cards", async () => {
+	const calls: string[] = [];
+	const out = await runClipIdeasOnTranscript({ ...base, mix: { maxClipsBrand: 0 }, port: fakePort(calls) });
+	assert.deepEqual(calls, ["signals", "save:0:none", "links", "cards"]);
+	assert.equal(out.count, 0);
+	assert.deepEqual(out.links, ["L"]);
+});
+
+test("a timeline it waited on is read and kept; one it gave up on is used if it finished", async () => {
+	const calls: string[] = [];
+	await runClipIdeasOnTranscript({ ...base, waited: "T1", mix: { maxClipsBrand: 0 }, port: fakePort(calls) });
+	assert.deepEqual(calls.slice(0, 2), ["timeline:T1", "saveFrames:1"]);
+	assert.match(calls.join(","), /save:0:1/);
+
+	const late: string[] = [];
+	await runClipIdeasOnTranscript({
+		...base,
+		gaveUp: "T2",
+		mix: { maxClipsBrand: 0 },
+		port: fakePort(late, {
+			timelineFrames: async () => {
+				late.push("still running");
+				throw new Error("wait");
+			},
+		}),
+	});
+	assert.deepEqual(late.slice(0, 2), ["still running", "signals"], "a timeline still running is not waited on");
+});
+
+test("card ideas read the cards first and do not label them twice", async () => {
+	const calls: string[] = [];
+	await runClipIdeasOnTranscript({ ...base, mix: { maxClipsBrand: 2, cardIdeas: true }, port: fakePort(calls) }).catch(() => {});
+	assert.equal(calls.filter((c) => c === "cards").length, 1);
+	assert.equal(calls[1], "cards");
+});
+
+test("the data route answers only for a running clip-ideas job of the signed-in account", async () => {
+	const { clipIdeasJobFor, clipIdeasJobAction } = await import("../lib/clip/ideas-job-data");
+	const row = { id: "j1", user_id: "u1", tool: "clip_generate_ideas", status: "running", args: { provider: "HighLevel", fileId: "f1" } };
+	const db = (r: unknown) =>
+		({
+			from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: r }) }) }) }),
+		}) as never;
+	assert.equal((await clipIdeasJobFor(db(row), "u1", "j1")).id, "j1");
+	await assert.rejects(clipIdeasJobFor(db(row), "u2", "j1"), /not yours/);
+	await assert.rejects(clipIdeasJobFor(db({ ...row, tool: "editor_export_video" }), "u1", "j1"), /not yours/);
+	await assert.rejects(clipIdeasJobFor(db({ ...row, status: "done" }), "u1", "j1"), /cancelled or already finished/);
+	await assert.rejects(clipIdeasJobFor(db(null), "u1", "j1"), /not yours/);
+	await assert.rejects(clipIdeasJobFor(db(row), "u1", ""), /jobId is required/);
+	await assert.rejects(clipIdeasJobAction(db(row), "u1", { jobId: "j1", action: "drop-table" }), /Unknown action/);
+});
+
+test("a queued job's clip ideas run on the page through the shared core; the file comes from the job", () => {
+	const read = (p: string) => readFileSync(p, "utf8");
+	const data = read("lib/clip/ideas-job-data.ts");
+	assert.match(data, /const \{ provider, fileId \} = fileOf\(row\);/);
+	assert.doesNotMatch(data, /body\.(provider|fileId)/);
+	assert.match(read("src/routes/api/clip-ideas/job/index.ts"), /\["POST"\]/);
+	const run = read("packages/actioneditor-editor/services/clip-ideas-browser-run.ts");
+	assert.match(run, /return runClipIdeasOnTranscript\(\{/);
+	assert.match(run, /await runAccountCards\(file, askRunModelStructured/);
+	assert.match(run, /const typed = await typeClipLinkPairs\(pairs\);/);
+	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
+	assert.match(handlers, /const queuedJobId = currentRelayJobId\(\);\n\tif \(queuedJobId\) \{/);
+	assert.match(handlers, /sceneTimeline: \(timelineArgs\) => mediaUnderstand\(timelineArgs, onProgress, signal\),/);
+	// The server's own run uses the same core.
+	assert.match(read("lib/fleet/qwen38-text-job.ts"), /return runClipIdeasOnTranscript\(\{/);
+});
+
+test("a file with no speech is planned from its scenes, read first when none are stored", async () => {
+	const { runSpeechlessClipIdeas } = await import("../lib/clip/ideas-run");
+	const calls: string[] = [];
+	const silent = { ...source, text: "", words: [], vision: [], durationSec: 60 };
+	const input = { args: {}, source: silent, mix: { maxClipsBrand: 1, minDurationSec: 5, maxDurationSec: 30 }, workflow: false, waited: null };
+	// A model that answers nothing usable: the plan falls back to cutting by scene lines.
+	await import("../lib/llm/complete-slot-node");
+	const { runWithLlmComplete } = await import("../lib/llm/complete-slot");
+	const out = await runWithLlmComplete(async () => "no plan", 8192, () =>
+		runSpeechlessClipIdeas({ ...input, videoUrl: "https://example.com/v.mp4", port: fakePort(calls) }),
+	);
+	assert.equal(calls[0], "fileTimeline");
+	assert.equal(calls[1], "saveFrames:2");
+	assert.match(calls.at(-1) ?? "", /^save:\d+:2$/);
+	assert.equal(typeof out.count, "number");
+	// A HighLevel workflow never waits on scene reading; with no video there is nothing to read.
+	await assert.rejects(runSpeechlessClipIdeas({ ...input, workflow: true, videoUrl: "x", port: fakePort([]) }), /scenes have not been read yet/);
+	await assert.rejects(runSpeechlessClipIdeas({ ...input, videoUrl: "", port: fakePort([]) }), /no scene timeline yet/);
+});
+
+test("a queued social-copy job reads and saves through its own job; only the writing is on the page", async () => {
+	const { socialMetaJobAction } = await import("../lib/social/social-job-data");
+	const row = { id: "s1", user_id: "u1", tool: "generate_social_meta", status: "running", args: { queueItemId: "q1" } };
+	const db = (r: unknown) =>
+		({
+			from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: r }) }) }) }),
+		}) as never;
+	await assert.rejects(socialMetaJobAction(db(row), "u2", { jobId: "s1", action: "start" }), /not yours/);
+	await assert.rejects(socialMetaJobAction(db({ ...row, tool: "clip_generate_ideas" }), "u1", { jobId: "s1", action: "start" }), /not yours/);
+	await assert.rejects(socialMetaJobAction(db({ ...row, status: "failed" }), "u1", { jobId: "s1", action: "save" }), /already finished/);
+	await assert.rejects(socialMetaJobAction(db({ ...row, args: {} }), "u1", { jobId: "s1", action: "start" }), /names no clip/);
+	await assert.rejects(socialMetaJobAction(db(row), "u1", { jobId: "s1", action: "publish" }), /Unknown action/);
+
+	const read = (p: string) => readFileSync(p, "utf8");
+	// The server's own run and the route share one prepare and one save.
+	assert.match(read("lib/fleet/qwen38-text-job.ts"), /const prepared = await prepareSocialMetaJob\(getServiceSupabase\(\), userId, args\);/);
+	const data = read("lib/social/social-job-data.ts");
+	assert.match(data, /settleCopy\(\s*adoptAiCopy\(/);
+	assert.doesNotMatch(data, /body\.queueItemId/);
+	assert.match(read("src/routes/api/social-meta/job/index.ts"), /\["POST"\]/);
+	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
+	assert.match(handlers, /const \{ options \} = \(await jobCall\(\{ action: "start" \}\)\)/);
+	assert.match(handlers, /return jobCall\(\{ action: "save", meta \}\);/);
+});

@@ -1,0 +1,244 @@
+"use client";
+
+/**
+ * worker-bridge.ts — Direct-invocation bridge for the SaladCloud REST shim.
+ *
+ * The container's REST surface (workers/ai-image-video/src/rest.mjs) calls these via
+ * `page.evaluate(window.__worker.*)` to run raw AI ops without going through the
+ * relay job queue. Everything reuses the exact in-browser engines the app uses:
+ * Kokoro TTS, Whisper STT, the local LLM (wllama/WebLLM), and the SVG generator.
+ *
+ * Return values are always JSON-serializable (Blobs are base64-encoded) so they
+ * cross the page.evaluate boundary cleanly.
+ */
+
+import type { McpRelayHandler } from "@/packages/actioneditor-editor/services/mcp-relay-client";
+
+type RelayLookup = (name: string) => McpRelayHandler | undefined;
+
+const LLM_TASKS = ["clipping", "contentWriting", "svgGraphics"] as const;
+type LlmTask = (typeof LLM_TASKS)[number];
+export type WarmTask =
+	| LlmTask
+	| "talkingPortrait"
+	| "voiceClone"
+	| "renderExport";
+
+function isLlmTask(task: WarmTask): task is LlmTask {
+	return (LLM_TASKS as readonly string[]).includes(task);
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+	const buf = new Uint8Array(await blob.arrayBuffer());
+	let binary = "";
+	const chunk = 0x8000;
+	for (let i = 0; i < buf.length; i += chunk) {
+		binary += String.fromCharCode(...buf.subarray(i, i + chunk));
+	}
+	return btoa(binary);
+}
+
+function base64ToBlob(base64: string, mime: string): Blob {
+	const binary = atob(base64);
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+	return new Blob([bytes], { type: mime });
+}
+
+export interface WorkerBridge {
+	tts(
+		text: string,
+		opts?: {
+			voiceId?: string;
+			speed?: number;
+			referenceAudioUrl?: string;
+			exaggeration?: number;
+		},
+	): Promise<{ audioBase64: string; mime: string; duration: number }>;
+	stt(input: {
+		url?: string;
+		audioBase64?: string;
+		mime?: string;
+	}): Promise<{ words: Array<{ text: string; start: number; end: number }> }>;
+	llm(
+		prompt: string,
+		opts?: {
+			task?: "clipping" | "contentWriting" | "svgGraphics";
+			systemPrompt?: string;
+			maxTokens?: number;
+			temperature?: number;
+			json?: boolean;
+			/** JSON Schema the reply must satisfy. */
+			schema?: Record<string, unknown>;
+			thinking?: boolean;
+		},
+	): Promise<{
+		text: string;
+		/** The model that answered, so a fallback cannot pass for the tier's Qwen. */
+		modelId?: string;
+		backendId?: string;
+		fellBack?: boolean;
+	}>;
+	svg(opts: Record<string, unknown>): Promise<{ svg: string }>;
+	/**
+	 * Warm a model into this profile's caches. The generative categories go
+	 * through the same path `ai_load_model` uses, so a prewarm that reports ready
+	 * is reporting the thing a real job will find — and reports `missing` when the
+	 * deployment would fall back instead.
+	 */
+	warm(
+		task: WarmTask,
+	): Promise<{ ok: boolean; ready?: boolean; missing?: string[] }>;
+	runTool(tool: string, args: Record<string, unknown>): Promise<unknown>;
+	/**
+	 * Run a queued job this box's controller claimed, as the relay runs a job
+	 * the page claims: the handler knows its job (relay-job-context.ts) and an
+	 * own AI key comes as a one-job pass (lib/llm/own-keys/job-key.ts). Clip
+	 * ideas and social copy (workers/ai-image-video/src/page-language-job.mjs).
+	 */
+	runJob(job: { jobId: string; tool: string; args: Record<string, unknown>; ownKey?: unknown }): Promise<unknown>;
+}
+
+declare global {
+	interface Window {
+		__worker?: WorkerBridge;
+		__workerBridgeReady?: boolean;
+	}
+}
+
+/** Install `window.__worker`. Idempotent. */
+export function installWorkerBridge({ getRelayHandler }: { getRelayHandler: RelayLookup }): void {
+	if (typeof window === "undefined" || window.__workerBridgeReady) return;
+
+	const bridge: WorkerBridge = {
+		async tts(text, opts) {
+			const { ensureTTSLoaded, generateTTS } = await import(
+				"@/lib/editor/service-bridge"
+			);
+			const { isClonedVoiceId } = await import("@/lib/tts/cloned-voice-ids");
+			// Clones use Chatterbox — skip Kokoro bootstrap.
+			if (!isClonedVoiceId(opts?.voiceId)) {
+				await ensureTTSLoaded();
+			}
+			const { blob, duration } = await generateTTS(text, {
+				voiceId: opts?.voiceId,
+				speed: opts?.speed,
+				referenceAudioUrl: opts?.referenceAudioUrl,
+				exaggeration: opts?.exaggeration,
+			});
+			return {
+				audioBase64: await blobToBase64(blob),
+				mime: blob.type || "audio/wav",
+				duration,
+			};
+		},
+
+		async stt(input) {
+			const { ensureSTTLoaded, generateSTT } = await import(
+				"@/lib/editor/service-bridge"
+			);
+			await ensureSTTLoaded();
+			let blob: Blob;
+			if (input.audioBase64) {
+				blob = base64ToBlob(input.audioBase64, input.mime || "audio/wav");
+			} else if (input.url) {
+				const res = await fetch(input.url);
+				blob = await res.blob();
+			} else {
+				throw new Error("stt requires `url` or `audioBase64`");
+			}
+			return generateSTT(blob);
+		},
+
+		async llm(prompt, opts) {
+			const { withLlm } = await import("@/lib/browser-ai/llm-session");
+			return withLlm(
+				{ task: opts?.task ?? "contentWriting", reason: "worker bridge" },
+				async ({ engine, modelId, backendId, fellBack }) => ({
+					text: await engine.complete(prompt, {
+						systemPrompt: opts?.systemPrompt,
+						maxTokens: opts?.maxTokens,
+						temperature: opts?.temperature,
+						json: opts?.json,
+						schema: opts?.schema,
+						thinking: opts?.thinking,
+					}),
+					modelId,
+					backendId,
+					fellBack,
+				}),
+			);
+		},
+
+		async svg(opts) {
+			const { generateSvg } = await import("@/lib/video-template/svg-generator");
+			// Passthrough — caller supplies { concept, settings, theme, ... }.
+			const svg = await generateSvg(
+				opts as unknown as Parameters<typeof generateSvg>[0],
+			);
+			return { svg };
+		},
+
+		async warm(task) {
+			if (isLlmTask(task)) {
+				const { acquireLlm } = await import("@/lib/browser-ai/llm-session");
+				const lease = await acquireLlm({ task, reason: "worker warm", priority: "background" });
+				lease.release();
+				return { ok: true };
+			}
+			if (task === "voiceClone") {
+				const { generateTTS } = await import("@/lib/editor/service-bridge");
+				try {
+					await generateTTS("probe", { voiceId: "af_heart" });
+					return { ok: true, ready: true };
+				} catch (e) {
+					return { ok: false, ready: false, missing: [String(e)] };
+				}
+			}
+			if (task === "renderExport") {
+				const canvas = document.createElement("canvas");
+				canvas.width = 32;
+				canvas.height = 32;
+				const ctx = canvas.getContext("2d");
+				if (!ctx) return { ok: false, ready: false, missing: ["no 2d context"] };
+				ctx.fillStyle = "#e11d48";
+				ctx.fillRect(0, 0, 32, 32);
+				const pix = ctx.getImageData(4, 4, 1, 1).data;
+				const notBlack = pix[0] > 80;
+				return { ok: notBlack, ready: notBlack, missing: notBlack ? [] : ["black-frame"] };
+			}
+			const handler = getRelayHandler("ai_load_model");
+			if (!handler) throw new Error("ai_load_model relay handler is not registered");
+			const out = (await handler({ category: task }, () => {})) as {
+				ok?: boolean;
+				ready?: boolean;
+				missing?: string[];
+			};
+			return {
+				ok: out?.ok !== false,
+				...(typeof out?.ready === "boolean" ? { ready: out.ready } : {}),
+				...(out?.missing ? { missing: out.missing } : {}),
+			};
+		},
+
+		async runTool(tool, args) {
+			const handler = getRelayHandler(tool);
+			if (!handler) throw new Error(`No relay handler registered for "${tool}"`);
+			return handler(args, () => {});
+		},
+
+		async runJob(job) {
+			const handler = getRelayHandler(job.tool);
+			if (!handler) throw new Error(`No relay handler registered for "${job.tool}"`);
+			const { withRelayJob } = await import("@/packages/actioneditor-editor/services/relay-job-context");
+			const { withJobKey, workflowJobWithoutKey } = await import("@/lib/llm/own-keys/job-key");
+			// A HighLevel workflow's job runs only through its key's pass; without one it fails (W2).
+			const keyless = workflowJobWithoutKey(job.args ?? {}, job.ownKey ?? null);
+			if (keyless) throw new Error(keyless);
+			return withRelayJob(job.jobId, () => withJobKey(job.ownKey ?? null, () => handler(job.args ?? {}, () => {})));
+		},
+	};
+
+	window.__worker = bridge;
+	window.__workerBridgeReady = true;
+}

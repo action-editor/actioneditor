@@ -1,0 +1,81 @@
+{
+	"landing": {
+		"signUpFree": "免费注册",
+		"openEditor": "打开编辑器",
+		"openFullScreen": "全屏打开",
+		"eyebrow": "AI 视频剪辑与内容自动化",
+		"lead": "一个工作区即可把长视频变成已完成、已排期的帖子。你可以在编辑器中手动完成每一步，也可以把这些步骤交给 AI 助手。",
+		"note": "无需账户即可试用。剪辑在你的浏览器中运行。",
+		"liveNote": "这就是在你浏览器中运行的编辑器。点击其中即可使用。",
+		"stageLabel": "编辑器实时运行",
+		"plansTitle": "套餐",
+		"plansSub": "编辑器在你自己的设备上免费运行。付费套餐会在云端运行它，生成 AI 图像和视频，并发布到你的社交账户。",
+		"plansSubFree": "编辑器可在你自己的设备上免费运行。免费账号会保存你的作品，AI 可以在你连接的算力上运行：你自己的 Hugging Face Space 或 GPU 机器。",
+		"freeTag": "完整的编辑器，在你自己的设备上运行。免费账户还提供：",
+		"buyNow": "立即购买",
+		"fineCancel": "月付套餐可随时取消。",
+		"endTitle": "用你自己的视频试试",
+		"endSub": "打开编辑器开始使用，或免费注册以保存你的作品。",
+		"contactSupport": "联系支持",
+		"privacy": "隐私",
+		"licenses": "开源许可"
+	},
+	"page": {
+		"loading": "正在加载编辑器…",
+		"cannotRun": "此浏览器无法运行编辑器：需要视频解码和 WebGL。",
+		"cloudPitch": "免费注册，把作品保存在你的账号中，并在能运行编辑器的设备上打开。",
+		"signUpFree": "免费注册",
+		"logIn": "登录"
+	},
+	"workBar": {
+		"working": "工作中",
+		"ready": "就绪",
+		"nothingRunning": "{device, select, phone {此手机上没有正在运行的任务} other {此电脑上没有正在运行的任务}}",
+		"runningQueued": "{device, select, phone {此手机上} other {此电脑上}} {running} 个运行中，{queued} 个排队中",
+		"running": "{device, select, phone {此手机上} other {此电脑上}} {running} 个运行中",
+		"queued": "{device, select, phone {此手机上} other {此电脑上}} {queued} 个排队中",
+		"next": " · 下一个：{time} {label}",
+		"collapse": "收起任务列表",
+		"expand": "展开任务列表"
+	},
+	"phoneStrip": {
+		"runsHere": "{list}可在{kind, select, tablet {此平板} other {此手机}}上{count, plural, other {运行}}。",
+		"noEncoder": "此浏览器无法编码视频：静态图像、GIF 和音频可在此导出。",
+		"tooLarge": "{list}所需内存超出其浏览器的{count, plural, other {允许范围}}。",
+		"signUp": "<link>免费注册</link>即可在云端运行它们。",
+		"dismiss": "关闭",
+		"features": {
+			"editing": "剪辑",
+			"export": "导出",
+			"transcription": "转录",
+			"voiceover": "配音",
+			"visualSearch": "视觉搜索",
+			"director": "AI 导演"
+		}
+	},
+	"handoffBanner": {
+		"savedHere": "<b>{name}</b> 是你注册之前保存在此电脑上的。要保存到你的账户，以便随处打开吗？",
+		"uploading": "正在上传媒体 {n}/{total}…",
+		"savingTemplate": "正在保存模板…",
+		"couldNotSave": "无法保存到你的账户",
+		"save": "保存到我的账户",
+		"notNow": "暂不"
+	},
+	"pipelineHandoff": {
+		"guestNote": "已保存在此设备上。下方的下载按钮可保留一份副本。<link>免费注册</link>即可将其移入账户。",
+		"openFromAccount": "请从你账户的编辑器中打开它，才能移过去。",
+		"starting": "正在开始",
+		"couldNotMove": "无法移到你的账户",
+		"movedPartly": "已移到你的账户。由于部分内容未能转移，此副本仍保留在此设备上：",
+		"deviceOnly": "此流水线仅保存在此设备上。",
+		"moveExplain": "将它移到你的账户：其中的视频会连同转录和视觉数据进入我的文件，模板、订阅源和网站也会一并转移，包括它们保存的每一项。不会重新转录或建立索引。",
+		"moving": "正在移动…",
+		"move": "移到我的账户"
+	},
+	"livePlayer": {
+		"notHere": "此播放列表不在这个浏览器中。请从创建它的编辑器的直播面板打开播放器。",
+		"gestureDetail": "在窗口被点击一次之前，浏览器会暂不播放声音。",
+		"offDetail": "在编辑器的直播面板中开启推流。此窗口会立即跟随。",
+		"windowTitle": "直播播放器"
+	}
+}

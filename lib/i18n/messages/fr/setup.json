@@ -1,0 +1,107 @@
+{
+	"settingsCard": {
+		"heading": "Configuration de l’installation",
+		"hint": "Les fournisseurs de paiement et d’e-mail de cette installation : ce qui est défini, ce qui manque et un test pour chacun.",
+		"open": "Ouvrir la configuration"
+	},
+	"title": "Configuration",
+	"intro": "Les fournisseurs de paiement et d’e-mail de cette installation. Seul son propriétaire voit cette page.",
+	"ownerOnly": "Cette page est réservée au propriétaire de cette installation. Pour l’ouvrir, ajoutez votre e-mail de connexion à la variable d’environnement <code>ADMIN_EMAILS</code> (une liste séparée par des virgules) et redéployez.",
+	"back": "Retour aux paramètres",
+	"storage": {
+		"headingDatabase": "Où sont conservées les clés : saisies ici",
+		"headingEnvironment": "Où sont conservées les clés : les secrets de votre projet",
+		"database": "Les clés saisies ci-dessous sont stockées chiffrées dans la base de données, avec <code>SETTINGS_ENCRYPTION_KEY</code>. Une variable d’environnement du même nom reste prioritaire. Une modification atteint tous les serveurs en une demi-minute environ. Conservez cette variable en lieu sûr : sans elle, les clés stockées ne peuvent pas être lues et doivent être saisies à nouveau.",
+		"environment": "Cette page montre ce qui est défini. Ajoutez chaque clé comme secret de votre projet : dans AI Studio, <b>More → Cloud → Secrets</b>. Chez un autre hébergeur, définissez-la comme variable d’environnement et redéployez. Rechargez ensuite cette page. Pour saisir plutôt les clés ici, ajoutez un secret nommé <code>SETTINGS_ENCRYPTION_KEY</code> avec une longue valeur aléatoire (32 caractères ou plus)."
+	},
+	"coreHeading": "Fournisseurs utilisés",
+	"kind": {
+		"payment": "Paiement",
+		"email": "E-mail"
+	},
+	"source": {
+		"environment": "Définie dans l’environnement",
+		"stored": "Stockée ici",
+		"missing": "Manquante",
+		"notSet": "Non définie"
+	},
+	"optional": "facultatif",
+	"storedIgnored": "Une valeur est aussi stockée ici, mais c’est la variable d’environnement qui est utilisée. Supprimez la variable pour utiliser la valeur stockée.",
+	"placeholderReplace": "Saisissez une nouvelle valeur pour la remplacer",
+	"placeholder": "Saisissez une valeur",
+	"save": "Enregistrer",
+	"remove": "Supprimer",
+	"ready": "Actif",
+	"notReady": "Inactif : un paramètre obligatoire manque",
+	"environmentOnly": "Ce fournisseur lit ses clés au démarrage du serveur : elles ne peuvent donc être que des variables d’environnement.",
+	"webhookHeading": "Webhook à enregistrer auprès de {provider}",
+	"copy": "Copier",
+	"copied": "Copié",
+	"checkedBy": "Vérifié par : {method}",
+	"test": "Tester la connexion",
+	"testing": "Test en cours…",
+	"testNeedsSettings": "Définissez les paramètres manquants pour le tester.",
+	"errors": {
+		"notOwner": "Seul le propriétaire de l’installation (une adresse de ADMIN_EMAILS) peut modifier la configuration.",
+		"needsEncryptionKey": "Définissez SETTINGS_ENCRYPTION_KEY pour stocker des clés ici.",
+		"notStorable": "{name} n’est pas un paramètre que cette page stocke.",
+		"tooLong": "Cette valeur est trop longue.",
+		"saveFailed": "L’enregistrement a échoué.",
+		"testFailed": "Le test a échoué.",
+		"noTest": "Il n’y a pas de test pour ce fournisseur."
+	},
+	"checks": {
+		"agentcashSet": "L’adresse du bénéficiaire et les clés Coinbase sont définies. Elles sont vérifiées lors d’un paiement.",
+		"agentcashMissing": "L’adresse du bénéficiaire ou les clés Coinbase ne sont pas définies.",
+		"paypalAccepted": "PayPal a accepté le client id et le secret ({host}).",
+		"paypalRefused": "PayPal a refusé le client id et le secret sur son hôte {host} ({status}). Pour des clés de l’autre hôte, modifiez PAYPAL_ENV et PUBLIC_PAYPAL_ENV en conséquence.",
+		"paypalUnreachable": "Impossible de joindre PayPal.",
+		"stripeAccepted": "Stripe a accepté la clé secrète ({mode, select, live {mode réel} other {mode test}}).",
+		"stripeRestricted": "Stripe a accepté la clé secrète (une clé restreinte ; ses autorisations n’ont pas été vérifiées).",
+		"stripeRefused": "Stripe a refusé la clé secrète ({status}).",
+		"stripeUnreachable": "Impossible de joindre Stripe.",
+		"resendNotSet": "RESEND_API_KEY n’est pas définie.",
+		"resendVerified": "Resend a accepté la clé d’API. Domaines vérifiés : {domains}.",
+		"resendNoDomain": "Resend a accepté la clé d’API, mais aucun domaine n’est encore vérifié : il ne peut donc envoyer qu’à votre propre adresse.",
+		"resendRestricted": "Resend a accepté la clé d’API (elle ne peut peut-être qu’envoyer ; ses domaines n’ont pas été vérifiés).",
+		"resendRefused": "Resend a refusé la clé d’API ({status}).",
+		"resendUnreachable": "Impossible de joindre Resend."
+	},
+	"providers": {
+		"paypal": "Un moyen de paiement : les forfaits mensuels sous forme d’abonnements PayPal et les achats ponctuels (Monetize With Ads) sous forme de commandes PayPal, y compris le paiement sans connexion sur la page de vente Monetize With Ads. Il signale chaque paiement aux paiements du cœur, qui gèrent le forfait accordé.",
+		"stripe": "Un moyen de paiement : paiements par carte via Stripe Checkout, intégré à la fenêtre de paiement. Les forfaits mensuels sont des abonnements Stripe et les achats ponctuels des paiements uniques, tous au prix du catalogue. Il signale chaque paiement aux paiements du cœur, qui gèrent le forfait accordé.",
+		"resend": "Le service d’envoi des e-mails que l’application envoie elle-même (l’avis de place d’équipe, les rappels de mois prépayés), et le webhook qui signale les rebonds au cœur.",
+		"agentcash": "Une API payée à l’appel pour les agents IA sur /api/agent (rendus ShotStack, payés à l’appel en USDC via x402 ou MPP), et un moyen de paiement : forfaits payés en USDC depuis un portefeuille du navigateur ou par un agent (/api/agent/checkout), les forfaits mensuels sous forme de mois prépayés. Il signale chaque paiement aux paiements du cœur."
+	},
+	"webhooks": {
+		"paypal": "L’API verify-webhook-signature de PayPal avec PAYPAL_WEBHOOK_ID",
+		"stripe": "Stripe-Signature (HMAC-SHA256 de l’horodatage et du corps) avec STRIPE_WEBHOOK_SECRET",
+		"resend": "Signature Svix avec RESEND_WEBHOOK_SECRET"
+	},
+	"settings": {
+		"PAYMENT_METHODS": "Facultatif : les moyens de paiement proposés, une liste d’ids séparés par des virgules (paypal,stripe,agentcash), ou none. Non défini, tous les moyens configurés sont proposés.",
+		"EMAIL_TRANSPORT": "Facultatif : le fournisseur d’e-mail utilisé pour l’envoi (resend), ou none pour n’envoyer aucun e-mail. Non défini, le premier configuré est utilisé.",
+		"AUTH_EMAIL_FROM": "L’adresse d’envoi des e-mails de compte, sur un domaine vérifié par le fournisseur d’e-mail.",
+		"PAYPAL_ENV": "sandbox (par défaut) ou live : l’API PayPal qu’appelle le serveur.",
+		"PUBLIC_PAYPAL_ENV": "sandbox ou live, pour les liens du navigateur vers PayPal.",
+		"PUBLIC_PAYPAL_CLIENT_ID": "Client id de l’app REST ; public, le SDK JS se charge avec.",
+		"PAYPAL_CLIENT_SECRET": "Secret de l’app REST.",
+		"PAYPAL_WEBHOOK_ID": "Le webhook qui envoie à /api/paypal/webhook ; sans lui, chaque livraison est refusée.",
+		"PUBLIC_PAYPAL_PLAN_STARTER": "Forfait PayPal (P-…) qui facture Action Editor chaque mois.",
+		"PUBLIC_PAYPAL_PLAN_TEAM": "Forfait PayPal qui facture Team chaque mois.",
+		"PUBLIC_STRIPE_PUBLISHABLE_KEY": "Clé publiable (pk_test_… ou pk_live_…) ; publique, Stripe.js se charge avec.",
+		"STRIPE_SECRET_KEY": "Clé secrète (sk_test_… ou sk_live_…), ou une clé restreinte pouvant écrire Checkout Sessions et Subscriptions et lire Invoices et Charges.",
+		"STRIPE_WEBHOOK_SECRET": "Secret de signature (whsec_…) du point de terminaison webhook qui envoie à /api/stripe/webhook ; sans lui, chaque livraison est refusée.",
+		"STRIPE_PORTAL_URL": "Facultatif : le lien de connexion au portail client (https://billing.stripe.com/p/login/…), indiqué comme l’endroit où l’acheteur gère sa carte.",
+		"RESEND_API_KEY": "Clé d’API Resend. L’expéditeur est AUTH_EMAIL_FROM du cœur, sur un domaine vérifié dans Resend.",
+		"RESEND_WEBHOOK_SECRET": "Secret de signature (whsec_…) du webhook qui signale les problèmes de livraison.",
+		"EVM_PAYEE_ADDRESS": "Portefeuille qui reçoit les paiements en USDC.",
+		"CDP_API_KEY_ID": "Id de la clé Coinbase Developer Platform (facilitateur x402).",
+		"CDP_API_KEY_SECRET": "Secret de la clé Coinbase Developer Platform.",
+		"BASE_URL": "Origine publique pour le realm 402 et OpenAPI ; si non définie, PUBLIC_APP_ORIGIN.",
+		"MPP_SECRET_KEY": "Facultatif. Secret MPP (Tempo) ; déduit du bénéficiaire si non défini.",
+		"MPP_OPERATOR_KEY": "Facultatif. Clé privée du bénéficiaire ; active les routes de session MPP.",
+		"KV_REST_API_URL": "Facultatif. Stockage replay/SIWX ; recommandé avant un vrai trafic.",
+		"KV_REST_API_TOKEN": "Facultatif. Jeton de ce stockage."
+	}
+}

@@ -1,0 +1,26 @@
+# The browser-editor, vision and transcribe image builds use the repo root as context.
+# The Dockerfiles only copy the worker trees. Sending the app,
+# packages, and public assets to BuildKit is several minutes of upload.
+*
+!workers/ai-image-video/
+!workers/ai-image-video/**
+!workers/browser-editor/
+!workers/browser-editor/**
+!workers/vision/
+!workers/vision/**
+!workers/transcribe/
+!workers/transcribe/**
+workers/ai-image-video/node_modules
+workers/transcribe/node_modules
+# The AWS panel image (workers/aws/ai-image-video/panel.Dockerfile, built from the repo root by
+# workers/aws/ai-image-video/build-ami.sh): the panel, its prefetch and the licence files it copies.
+!workers/gpu-panel/
+!workers/gpu-panel/**
+workers/gpu-panel/__pycache__
+workers/gpu-panel/node_modules
+!workers/aws/
+!workers/aws/**
+!third-party/restricted-models.json
+!scripts/licenses/restricted-models.mjs
+!THIRD-PARTY-LICENSES.txt
+!docs/third-party-licenses.md

@@ -1,0 +1,192 @@
+{
+	"panel": {
+		"title": "Forfait",
+		"sharedAccess": "Vous avez accès grâce à un pipeline qu’un coéquipier abonné a partagé avec vous. Achetez un forfait pour votre propre espace de travail.",
+		"sharedAccessNoneOnSale": "Vous avez accès grâce à un pipeline qu’un coéquipier abonné a partagé avec vous.",
+		"entitled": "Ajoutez ou changez de forfait. Vous pouvez en avoir plusieurs ; vous bénéficiez de tout ce que chacun inclut.",
+		"free": "L’éditeur fonctionne gratuitement sur votre appareil. Les forfaits ajoutent le traitement dans le cloud, la génération IA, les comptes sociaux et des places d’équipe.",
+		"noneOnSale": "Aucun forfait n’est vendu sur ce site. L’éditeur tourne gratuitement sur votre propre appareil, et le travail d’IA peut tourner sur la puissance de calcul que vous connectez : votre propre Space Hugging Face ou machine GPU."
+	},
+	"upgradeModal": {
+		"title": "Choisissez un forfait",
+		"description": "L’éditeur fonctionne gratuitement sur votre appareil. Les forfaits ajoutent le traitement dans le cloud, la génération IA, les comptes sociaux et des places d’équipe.",
+		"noneTitle": "Votre forfait",
+		"noneDescription": "Aucun forfait n’est vendu sur ce site. L’éditeur tourne gratuitement sur votre propre appareil, et le travail d’IA peut tourner sur la puissance de calcul que vous connectez : votre propre Space Hugging Face ou machine GPU."
+	},
+	"grid": {
+		"current": "Actuel",
+		"manageBilling": "Gérer la facturation",
+		"choose": "Choisir",
+		"getItFree": "L’obtenir gratuitement",
+		"forOnePerson": "Pour une personne"
+	},
+	"price": {
+		"perMonth": "/ mois",
+		"oneTime": "paiement unique",
+		"lifetime": "À vie"
+	},
+	"teamOfferName": "Équipe (1–10)",
+	"free": {
+		"name": "Gratuit",
+		"tagline": "L’éditeur complet, sur votre propre appareil."
+	},
+	"tiers": {
+		"prod_fSBL3XgI2Ha3w": {
+			"name": "Individuel",
+			"tagline": "Un espace de travail. Publiez et exportez depuis cet onglet."
+		},
+		"prod_jDQEC2Fj72QSb": {
+			"name": "Individuel à vie",
+			"tagline": "Le même espace de travail Individuel. Payez une seule fois."
+		},
+		"prod_lrJQLyejTjhLl": {
+			"name": "Équipe",
+			"tagline": "Tout, pour 10 personnes maximum."
+		},
+		"prod_jEDYZSFVJBTEF": {
+			"name": "Équipe à vie",
+			"tagline": "Le même achat Équipe. Payez une seule fois."
+		},
+		"prod_eBeqO5GPxS7hc": {
+			"name": "À vie",
+			"tagline": "Accès complet. N’expire jamais."
+		},
+		"prod_Ch8DPRlvH6ZXu": {
+			"tagline": "Gardez Content Rewards AI si vous quittez HighLevel."
+		},
+		"prod_GQm6ACiglnNoq": {
+			"tagline": "Votre éditeur dans le cloud, avec une IA qui crée images, vidéos et 3D."
+		},
+		"prod_DEwKrkG2HKvKe": {
+			"name": "Génération d’images et de vidéos IA",
+			"tagline": "Plus en vente : Action Editor inclut désormais la génération d’images, de vidéos et de 3D par IA."
+		},
+		"prod_jIuSuMNzzbl05": {
+			"name": "Réseaux sociaux",
+			"tagline": "Plus en vente. Les abonnés conservent des comptes sociaux illimités et 250 Go."
+		}
+	},
+	"features": {
+		"freeEdit": "Montez, faites le rendu, transcrivez et ajoutez des voix dans votre navigateur",
+		"freeOwnStorage": "Publiez et stockez via votre propre HighLevel",
+		"freeStorage": "500 Mo de stockage chez nous",
+		"freeOwnCompute": "Faites tourner l’IA sur la puissance de calcul que vous connectez : votre propre Space Hugging Face ou machine GPU",
+		"cloudProcessing": "Traitement dans le cloud sans limite : transcription, recherche visuelle, vidéos du directeur et rendu",
+		"aiGeneration": "Génération d’images, de vidéos et de 3D par IA sans limite",
+		"keepsRunning": "Les pipelines et les agents continuent de tourner même onglet fermé",
+		"social3": "Jusqu’à 3 comptes sociaux par plateforme",
+		"storage20": "20 Go de stockage",
+		"upTo10People": "Jusqu’à 10 personnes",
+		"everythingForEveryone": "Tout Action Editor, pour chaque personne",
+		"teamSocial": "Jusqu’à 20 comptes sociaux par plateforme, partagés par l’équipe",
+		"teamStorage": "100 Go de stockage partagés par l’équipe",
+		"sharePipelines": "Partagez des pipelines avec toute l’équipe",
+		"oneWorkspace": "Un espace de travail",
+		"connectSocial": "Connectez vos profils sociaux et publiez",
+		"localAi": "IA locale dans le navigateur",
+		"pipelinesInTab": "Pipelines, sous-titres et exportation dans cet onglet",
+		"teamLifetimeSeats": "1 à 5 personnes pour un seul achat",
+		"ownWorkspaces": "Chaque personne a son propre espace de travail et ses propres connexions sociales",
+		"shareProjectOrFile": "Partagez un projet ou un fichier quand vous le souhaitez",
+		"sameAsIndividual": "Le même éditeur, les mêmes pipelines et la même publication qu’Individuel",
+		"payOnce": "Payez une fois. Gardez-le.",
+		"everythingInActionEditor": "Tout ce qu’inclut Action Editor",
+		"unlimitedSocial": "Comptes sociaux illimités",
+		"storage250": "250 Go de stockage"
+	},
+	"teamSeats": {
+		"titleOwner": "Places d’équipe",
+		"titleMember": "Votre équipe",
+		"seatsUsed": "{used} places utilisées sur {max}. Chaque personne a son propre espace de travail. Partagez un projet quand vous le souhaitez.",
+		"roles": {
+			"owner": "propriétaire",
+			"member": "membre"
+		},
+		"leave": "Quitter",
+		"remove": "Retirer",
+		"pending": "En attente",
+		"pendingWithHint": "En attente · {hint}",
+		"copied": "Copié",
+		"copyLink": "Copier le lien",
+		"revoke": "Révoquer",
+		"bouncedTitle": "E-mails non distribués",
+		"bouncedSeatOpened": "{email} : notre e-mail a été refusé, la place est donc de nouveau libre. Vérifiez l’orthographe et ajoutez l’adresse de nouveau, ou attribuez la place à quelqu’un d’autre.",
+		"bouncedSeatKept": "{email} : notre e-mail ne lui est pas parvenu. La personne garde sa place : prévenez-la vous-même.",
+		"teammateEmail": "E-mail du coéquipier",
+		"add": "Ajouter",
+		"alreadyHasSeat": "{email} a déjà une place.",
+		"seatAddedEmailed": "{email} a une place, et nous l’en avons informé par e-mail. Il suffit de se connecter avec cet e-mail pour trouver le forfait.",
+		"seatAddedNotEmailed": "{email} a une place. Il suffit de se connecter avec cet e-mail pour trouver le forfait. Nous n’avons pas envoyé d’e-mail : prévenez la personne.",
+		"seatHintEmailed": "Saisissez l’e-mail d’un coéquipier pour lui attribuer une place. Nous l’en informons par e-mail, et il lui suffit de se connecter avec cet e-mail pour trouver le forfait.",
+		"seatHintNotEmailed": "Saisissez l’e-mail d’un coéquipier pour lui attribuer une place. Il lui suffit de se connecter avec cet e-mail pour trouver le forfait. Aucun message n’est envoyé : prévenez la personne.",
+		"orInviteLink": "Ou créez un lien d’invitation, à accepter avant de rejoindre l’équipe :",
+		"inviteLabel": "Libellé du lien d’invitation",
+		"inviteLabelPlaceholder": "Libellé facultatif pour le lien",
+		"copyInviteLink": "Copier le lien d’invitation",
+		"somethingWentWrong": "Une erreur s’est produite",
+		"couldNotUpdateSeat": "Impossible de mettre à jour la place",
+		"couldNotAddSeat": "Impossible d’ajouter la place",
+		"couldNotCreateInvite": "Impossible de créer l’invitation"
+	},
+	"featureUpgrade": {
+		"signupTitle": "Inscrivez-vous gratuitement pour {title}",
+		"signUpFree": "S’inscrire gratuitement",
+		"logIn": "Se connecter",
+		"keepEditingAsGuest": "Continuer en tant qu’invité",
+		"seePaidPlans": "Voir les forfaits payants",
+		"hidePaidPlans": "Masquer les forfaits payants",
+		"upgradeTitle": "Passez au forfait supérieur pour {title}",
+		"notOfferedTitle": "Aucun forfait en vente pour {title}",
+		"moreStorage": "plus de stockage",
+		"moreSocialAccounts": "plus de comptes sociaux",
+		"socialNeedsPlan": "Connecter des comptes sociaux via notre HighLevel nécessite un forfait payant. Vous pouvez toujours les connecter gratuitement dans le Social Planner de votre propre HighLevel.",
+		"socialNotOffered": "Connecter des comptes sociaux via notre HighLevel n’est pas proposé sur ce site. Vous pouvez toujours les connecter gratuitement dans le Social Planner de votre propre HighLevel.",
+		"socialLimitPlatform": "Vous avez connecté {used} des {limit} comptes {platform} autorisés par votre forfait. Les comptes de votre propre HighLevel ne comptent pas : connectez-en autant que vous voulez là-bas.",
+		"socialLimit": "Vous avez connecté {used} des {limit} comptes par plateforme autorisés par votre forfait. Les comptes de votre propre HighLevel ne comptent pas : connectez-en autant que vous voulez là-bas.",
+		"storageFull": "Vous avez utilisé {used} sur {max}. Supprimez les fichiers dont vous n’avez plus besoin, ou passez à un forfait plus spacieux. Les fichiers de votre propre HighLevel ne comptent pas.",
+		"storageFullNoPlans": "Vous avez utilisé {used} sur {max}. Supprimez les fichiers dont vous n’avez plus besoin. Les fichiers de votre propre HighLevel ne comptent pas.",
+		"trialUsedMonthly": "Vous avez utilisé vos {credits} pour ce mois-ci.",
+		"trialUsed": "Vous avez utilisé vos {credits}.",
+		"trialResets": "Ils se renouvellent le {date}.",
+		"choose": "Choisir",
+		"checkingPlan": "Vérification de votre forfait…",
+		"checkAgain": "Déjà passé au forfait supérieur ? Vérifier de nouveau",
+		"unlocked": "Débloqué. Réessayez.",
+		"stillLocked": "Pas encore sur votre forfait. Cela peut prendre une minute après le paiement.",
+		"checkError": "Impossible de vérifier votre forfait. Réessayez dans un instant.",
+		"featureCopy": {
+			"cloud_compute": {
+				"title": "le traitement dans le cloud",
+				"body": "Aucun forfait avec traitement dans le cloud n’est vendu sur ce site. La transcription, la vision, le rendu et le montage tournent gratuitement sur votre propre appareil, et les exports et sous-titres peuvent tourner sur votre propre Space Hugging Face."
+			},
+			"comfy": {
+				"title": "la génération d’images et de vidéos IA",
+				"body": "Aucun forfait avec génération IA sur nos GPU n’est vendu sur ce site. Connectez votre propre machine GPU, ou le ComfyUI de votre ordinateur, et elle y tourne, quel que soit votre forfait."
+			},
+			"team_share": {
+				"title": "le partage en équipe",
+				"body": "Aucun forfait avec partage en équipe n’est vendu sur ce site."
+			}
+		},
+		"trialCredits": {
+			"comfy_generation": "générations gratuites",
+			"director_video": "crédits cloud gratuits",
+			"director_revision": "révisions gratuites du directeur cloud pour cette vidéo",
+			"cloud_transcribe": "crédits cloud gratuits",
+			"vision_index": "crédits cloud gratuits"
+		},
+		"signupCopy": {
+			"cloud": "Ceci tourne sur nos serveurs, il faut donc un compte.",
+			"device": "Cet appareil n’a pas pu l’exécuter localement. Un compte gratuit conserve votre travail pour que vous puissiez l’ouvrir sur un ordinateur plus puissant.",
+			"save": "Votre travail est enregistré uniquement sur cet ordinateur. Un compte gratuit le conserve dans votre compte et l’ouvre sur n’importe quel appareil.",
+			"storage": "Cet appareil n’a plus d’espace. Un compte gratuit ajoute 500 Mo de stockage hébergé.",
+			"social": "La publication nécessite un compte. Un compte gratuit publie via votre propre HighLevel.",
+			"mobile": "Le navigateur de ce téléphone ne peut pas contenir ce modèle. Un compte gratuit conserve votre travail pour que vous puissiez l’ouvrir sur un ordinateur."
+		},
+		"guestBenefits": {
+			"saveAnywhere": "Enregistrez votre travail dans votre compte et ouvrez-le sur n’importe quel appareil",
+			"hostedStorage": "500 Mo de stockage hébergé pour les médias et les rendus",
+			"ownHighLevel": "Publiez sur vos comptes sociaux via votre propre HighLevel"
+		}
+	}
+}

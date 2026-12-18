@@ -1,0 +1,107 @@
+{
+	"settingsCard": {
+		"heading": "Install setup",
+		"hint": "Payment and email providers for this install: what is set, what is missing, and a test for each.",
+		"open": "Open setup"
+	},
+	"title": "Setup",
+	"intro": "The payment and email providers of this install. Only its owner sees this page.",
+	"ownerOnly": "This page is for the owner of this install. To open it, add your sign-in email to the <code>ADMIN_EMAILS</code> environment variable (a comma list) and redeploy.",
+	"back": "Back to settings",
+	"storage": {
+		"headingDatabase": "Where keys are kept: entered here",
+		"headingEnvironment": "Where keys are kept: your project’s secrets",
+		"database": "Keys entered below are stored encrypted in the database, under <code>SETTINGS_ENCRYPTION_KEY</code>. An environment variable of the same name still wins. A change reaches every server within about half a minute. Keep that variable safe: without it the stored keys cannot be read and must be entered again.",
+		"environment": "This page shows what is set. Add each key as a secret of your project: in AI Studio, <b>More → Cloud → Secrets</b>. On another host, set it as an environment variable and redeploy. Then reload this page. To type keys in here instead, add a secret named <code>SETTINGS_ENCRYPTION_KEY</code> with a long random value (32 characters or more)."
+	},
+	"coreHeading": "Which providers are used",
+	"kind": {
+		"payment": "Payment",
+		"email": "Email"
+	},
+	"source": {
+		"environment": "Set in the environment",
+		"stored": "Stored here",
+		"missing": "Missing",
+		"notSet": "Not set"
+	},
+	"optional": "optional",
+	"storedIgnored": "A value is also stored here, but the environment variable is the one in use. Remove the variable to use the stored value.",
+	"placeholderReplace": "Enter a new value to replace it",
+	"placeholder": "Enter a value",
+	"save": "Save",
+	"remove": "Remove",
+	"ready": "On",
+	"notReady": "Off: a required setting is missing",
+	"environmentOnly": "This provider reads its keys when the server starts, so they can only be environment variables.",
+	"webhookHeading": "Webhook to register with {provider}",
+	"copy": "Copy",
+	"copied": "Copied",
+	"checkedBy": "Checked by: {method}",
+	"test": "Test connection",
+	"testing": "Testing…",
+	"testNeedsSettings": "Set the missing settings to test it.",
+	"errors": {
+		"notOwner": "Only the install's owner (an ADMIN_EMAILS address) can change setup.",
+		"needsEncryptionKey": "Set SETTINGS_ENCRYPTION_KEY to store keys here.",
+		"notStorable": "{name} is not a setting this page stores.",
+		"tooLong": "That value is too long.",
+		"saveFailed": "That could not be saved.",
+		"testFailed": "The test failed.",
+		"noTest": "There is no test for this provider."
+	},
+	"checks": {
+		"agentcashSet": "The payee address and Coinbase keys are set. They are checked when a payment is taken.",
+		"agentcashMissing": "The payee address or the Coinbase keys are not set.",
+		"paypalAccepted": "PayPal accepted the client id and secret ({host}).",
+		"paypalRefused": "PayPal refused the client id and secret at its {host} host ({status}). Keys from the other host need PAYPAL_ENV and PUBLIC_PAYPAL_ENV changed to match.",
+		"paypalUnreachable": "PayPal could not be reached.",
+		"stripeAccepted": "Stripe accepted the secret key ({mode, select, live {live mode} other {test mode}}).",
+		"stripeRestricted": "Stripe accepted the secret key (a restricted key; its permissions were not checked).",
+		"stripeRefused": "Stripe refused the secret key ({status}).",
+		"stripeUnreachable": "Stripe could not be reached.",
+		"resendNotSet": "RESEND_API_KEY is not set.",
+		"resendVerified": "Resend accepted the API key. Verified domains: {domains}.",
+		"resendNoDomain": "Resend accepted the API key, but no domain is verified yet, so it can only send to your own address.",
+		"resendRestricted": "Resend accepted the API key (it may only send; its domains were not checked).",
+		"resendRefused": "Resend refused the API key ({status}).",
+		"resendUnreachable": "Resend could not be reached."
+	},
+	"providers": {
+		"paypal": "A payment method: monthly plans as PayPal subscriptions and one-time purchases (Monetize With Ads) as PayPal orders, including the no-sign-in checkout on the Monetize With Ads sales page. It reports each payment to core payments, which owns the plan it grants.",
+		"stripe": "A payment method: card payments through Stripe Checkout, embedded in the checkout sheet. Monthly plans are Stripe subscriptions and one-time purchases single payments, both at the catalog's price. It reports each payment to core payments, which owns the plan it grants.",
+		"resend": "The transport for the email the app sends itself (the team seat notice, the prepaid month reminders), and the webhook that reports bounces back to the core.",
+		"agentcash": "A pay-per-call API for AI agents at /api/agent (ShotStack renders, paid per call in USDC over x402 or MPP), and a payment method: plans paid in USDC from a browser wallet or by an agent (/api/agent/checkout), monthly plans as prepaid months. It reports each payment to core payments."
+	},
+	"webhooks": {
+		"paypal": "PayPal's verify-webhook-signature API against PAYPAL_WEBHOOK_ID",
+		"stripe": "Stripe-Signature (HMAC-SHA256 of the timestamp and body) with STRIPE_WEBHOOK_SECRET",
+		"resend": "Svix signature with RESEND_WEBHOOK_SECRET"
+	},
+	"settings": {
+		"PAYMENT_METHODS": "Optional: the payment methods to offer, a comma list of ids (paypal,stripe,agentcash), or none. Unset offers every method that is set up.",
+		"EMAIL_TRANSPORT": "Optional: the email provider to send with (resend), or none to send no email. Unset uses the first one that is set up.",
+		"AUTH_EMAIL_FROM": "The address account emails are sent from, on a domain the email provider has verified.",
+		"PAYPAL_ENV": "sandbox (default) or live: which PayPal API the server calls.",
+		"PUBLIC_PAYPAL_ENV": "sandbox or live, for the browser's links to PayPal.",
+		"PUBLIC_PAYPAL_CLIENT_ID": "REST app client id; public, the JS SDK loads with it.",
+		"PAYPAL_CLIENT_SECRET": "REST app secret.",
+		"PAYPAL_WEBHOOK_ID": "The webhook posting to /api/paypal/webhook; without it every delivery is refused.",
+		"PUBLIC_PAYPAL_PLAN_STARTER": "PayPal plan (P-…) billing Action Editor monthly.",
+		"PUBLIC_PAYPAL_PLAN_TEAM": "PayPal plan billing Team monthly.",
+		"PUBLIC_STRIPE_PUBLISHABLE_KEY": "Publishable key (pk_test_… or pk_live_…); public, Stripe.js loads with it.",
+		"STRIPE_SECRET_KEY": "Secret key (sk_test_… or sk_live_…), or a restricted key that can write Checkout Sessions and Subscriptions and read Invoices and Charges.",
+		"STRIPE_WEBHOOK_SECRET": "Signing secret (whsec_…) of the webhook endpoint posting to /api/stripe/webhook; without it every delivery is refused.",
+		"STRIPE_PORTAL_URL": "Optional: the customer portal's login link (https://billing.stripe.com/p/login/…), shown as where a buyer manages their card.",
+		"RESEND_API_KEY": "Resend API key. The sender is the core's AUTH_EMAIL_FROM, on a domain verified in Resend.",
+		"RESEND_WEBHOOK_SECRET": "Signing secret (whsec_…) of the webhook that posts delivery problems.",
+		"EVM_PAYEE_ADDRESS": "Wallet that receives the USDC payments.",
+		"CDP_API_KEY_ID": "Coinbase Developer Platform key id (x402 facilitator).",
+		"CDP_API_KEY_SECRET": "Coinbase Developer Platform key secret.",
+		"BASE_URL": "Public origin for the 402 realm and OpenAPI; PUBLIC_APP_ORIGIN when unset.",
+		"MPP_SECRET_KEY": "Optional. MPP (Tempo) secret; derived from the payee when unset.",
+		"MPP_OPERATOR_KEY": "Optional. Private key of the payee; enables MPP session routes.",
+		"KV_REST_API_URL": "Optional. Replay/SIWX store; recommended before real traffic.",
+		"KV_REST_API_TOKEN": "Optional. Token for that store."
+	}
+}

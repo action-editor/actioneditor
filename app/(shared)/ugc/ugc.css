@@ -1,0 +1,35 @@
+/*
+ * UGC page base colours.
+ *
+ * The page sits inside the theme wrapper (app/app-theme.tsx) and follows the
+ * light or dark theme: every colour here is a theme step from
+ * app/theme/colors.css, so a rebrand reaches this page too. Form fields get
+ * their text colour set outright because browsers autofill and option lists
+ * otherwise pick their own.
+ *
+ * Imported from the UGC pages.
+ */
+
+[data-ugc-root] {
+	color: var(--gray-12);
+	background-color: var(--gray-2);
+}
+
+[data-ugc-root] input,
+[data-ugc-root] select,
+[data-ugc-root] textarea {
+	color: var(--gray-12);
+	-webkit-text-fill-color: var(--gray-12);
+}
+
+[data-ugc-root] input::placeholder,
+[data-ugc-root] textarea::placeholder {
+	color: var(--gray-10);
+	-webkit-text-fill-color: var(--gray-10);
+	opacity: 1;
+}
+
+[data-ugc-root] select option {
+	color: var(--gray-12);
+	background-color: var(--gray-1);
+}

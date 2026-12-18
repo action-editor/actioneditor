@@ -1,0 +1,72 @@
+{
+  "timeline": {
+    "background": "#0f172a",
+    "tracks": [
+      {
+        "clips": [
+          {
+            "asset": {
+              "type": "html",
+              "html": "<div style=\"display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:8% 10%;box-sizing:border-box;\"><p style=\"margin:0;color:#ffffff;font-family:Helvetica,Arial,sans-serif;font-size:64px;font-weight:700;text-align:center;line-height:1.2;word-wrap:break-word;\">AgentCash Demo</p></div>",
+              "width": 1080,
+              "height": 1920
+            },
+            "start": 0,
+            "length": 3,
+            "transition": { "in": "fade", "out": "fade" }
+          },
+          {
+            "asset": {
+              "type": "html",
+              "html": "<div style=\"display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:8% 10%;box-sizing:border-box;\"><p style=\"margin:0;color:#38bdf8;font-family:Helvetica,Arial,sans-serif;font-size:64px;font-weight:700;text-align:center;line-height:1.2;word-wrap:break-word;\">15 Second Test</p></div>",
+              "width": 1080,
+              "height": 1920
+            },
+            "start": 3,
+            "length": 3,
+            "transition": { "in": "fade", "out": "fade" }
+          },
+          {
+            "asset": {
+              "type": "html",
+              "html": "<div style=\"display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:8% 10%;box-sizing:border-box;\"><p style=\"margin:0;color:#a78bfa;font-family:Helvetica,Arial,sans-serif;font-size:64px;font-weight:700;text-align:center;line-height:1.2;word-wrap:break-word;\">ShotStack Render</p></div>",
+              "width": 1080,
+              "height": 1920
+            },
+            "start": 6,
+            "length": 3,
+            "transition": { "in": "fade", "out": "fade" }
+          },
+          {
+            "asset": {
+              "type": "html",
+              "html": "<div style=\"display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:8% 10%;box-sizing:border-box;\"><p style=\"margin:0;color:#34d399;font-family:Helvetica,Arial,sans-serif;font-size:64px;font-weight:700;text-align:center;line-height:1.2;word-wrap:break-word;\">x402 Payment</p></div>",
+              "width": 1080,
+              "height": 1920
+            },
+            "start": 9,
+            "length": 3,
+            "transition": { "in": "fade", "out": "fade" }
+          },
+          {
+            "asset": {
+              "type": "html",
+              "html": "<div style=\"display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:8% 10%;box-sizing:border-box;\"><p style=\"margin:0;color:#fbbf24;font-family:Helvetica,Arial,sans-serif;font-size:64px;font-weight:700;text-align:center;line-height:1.2;word-wrap:break-word;\">Complete</p></div>",
+              "width": 1080,
+              "height": 1920
+            },
+            "start": 12,
+            "length": 3,
+            "transition": { "in": "fade", "out": "fade" }
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "format": "mp4",
+    "resolution": "hd",
+    "aspectRatio": "9:16",
+    "fps": 25
+  }
+}

@@ -1,0 +1,59 @@
+# Own cloud machines: RunPod, Hugging Face Space, Modal
+
+A user rents a machine themselves and it runs **their** editor work: editor sessions, exports, Kokoro narration and captions, from a phone, an MCP client or a slower computer. The machine runs our browser-editor image. Plan: `/Users/john/.claude/plans/scalable-meandering-eagle-of-7989ca39-402c-47ff-99b9-f76c96608144.md` (approved 2026-12-04).
+
+## What it does not touch
+
+AWS (`own_gpu`), Clore and Salad boxes route exactly as before. Every new branch runs only for a user with an `own_cloud_connections` row. The browser-editor image and its workflow are unchanged; the Space/Modal image is `FROM` it. The worker switches in `workers/ai-image-video/src/own-cloud.mjs` are off unless their env is set.
+
+## Pieces
+
+| Piece | Where |
+|---|---|
+| Providers `runpod`, `hf_space`, `modal` | `lib/fleet/types.ts`, supabase/schema.sql |
+| Pure rules (ids, hold, release) | `lib/fleet/own-cloud-hosts.ts` |
+| Wake, hold, sweep, worker row, RunPod env | `lib/fleet/own-cloud.ts` |
+| RunPod REST v2 client (user's key) | `lib/fleet/providers/runpod.ts` |
+| Settings API | `app/api/user/own-cloud/route.ts` |
+| Box link (Space/Modal, with the user's `ec_` key) | `app/api/worker/own-cloud-link/route.ts` |
+| Box idle stop (RunPod pod stopped with the stored key) | `app/api/worker/own-cloud-idle/route.ts` |
+| Cron, every minute: re-wake, release after 5 min | `app/api/cron/own-cloud/route.ts` |
+| Relay: hold worker jobs, session starts, Free plan not refused | `lib/mcp/relay.ts` (`enqueueJob`, `sessionStartHost`, `cloudEditorRefusesUser`) |
+| Settings UI | `packages/actioneditor-editor/editor/settings/OwnCloudPanel.tsx` (under My GPU), strings `lib/i18n/messages/*/ownCloud.json` |
+| Worker switches | `WORKER_CPU_EDITOR`, `WORKER_IDLE_EXIT_MS`, `WORKER_IDLE_EXIT_CMD`, `WORKER_PAYLOAD_STAMP` |
+| Space/Modal image | `workers/browser-editor-space/` → `ghcr.io/<owner>/action-editor-browser-editor-space`, workflow `build-browser-editor-space.yml` |
+| Public HF Space repo contents | `workers/browser-editor-space/hf-space/` |
+| Modal app | `workers/browser-editor-modal/app.py` |
+
+## The Space's own page
+
+A Space's address opens a control page for its owner only (Hugging Face sign-in, `hf_oauth: true` in
+its README): status, narrate / captions / translate / deck → video / GIF forms, recent jobs with
+downloads, a live view of its editor tab. Visitors see one line. The page holds port 7860 and passes
+every other request to the worker on 7861.
+
+## Routing
+
+The machine's row is a dedicated browser-editor box (`dedicated_user_id` = owner), so it takes only its owner's jobs and the entitlement gate charges nothing (`boxBelongsToUser`). Unlike a Clore dedicated box it does **not** hold its owner (`ownersHeldToDedicated` skips it): instead, a worker job with no box chosen whose lanes the machine's runner kind serves is pinned to it with `__ownCloudSince`, and the machine is woken. A CPU machine (`gemma270m` tier → `box_chrome_light`) takes only render and editor lanes; language and vision go on as before. After `OWN_CLOUD_WAIT_MS` (5 min) with the machine down, the cron removes the pin and our cloud takes the job under the usual plan rules.
+
+Translation is not a queued job: the server calls a box's `/control/translate`. A Space sends its own address (`https://$SPACE_HOST`) when it links; it is kept as the connection's `wake_url`, never in `worker_instances.control_url`, so fleet-wide calls (public page renders, the monitor's pings) never reach it. `translateOnFleet` asks the caller's own Space first (`ownCloudControlTargets`, 115 s for a first model load), then our boxes as before. A Modal app or RunPod pod has no public control address, so their owners translate on our boxes.
+
+## Hugging Face needs PRO
+
+Since late 2026 Hugging Face creates Docker and Gradio Spaces only for PRO ($9/month) or team accounts; free accounts get static Spaces only (seen on huggingface.co/new-space, 2026-12-04). CPU Basic (2 vCPU, 16 GB) stays free hardware for a PRO account. The Settings card says so.
+
+## Env (the app)
+
+- `RUNPOD_REFERRAL_URL`: our RunPod referral link (affiliate).
+- `OWN_CLOUD_HF_SPACE_URL`: the public Space to duplicate, e.g. `https://huggingface.co/spaces/<org>/action-editor-worker`.
+- `OWN_CLOUD_MODAL_APP_URL`: the page with the Modal steps and `app.py`.
+- `RUNPOD_BROWSER_EDITOR_IMAGE`: optional image override for pods.
+
+## Not proven yet (Stage 0)
+
+Nothing here has run on a real RunPod, Hugging Face or Modal account. Before telling users:
+
+1. RunPod: the existing image on a 3090/4090 pod: does `stage-nvidia-gl.sh` work unprivileged, does the GPU gate pass, does an export + Kokoro finish? Check the v2 API field names in `providers/runpod.ts` against a live key.
+2. CPU (Space, needs PRO): does Playwright Chromium encode H.264 in software, and how long does a 30 s 1080×1920 export take?
+3. Modal: is Vulkan/WebGPU visible with `gpu=L4`? If not, Modal stays CPU.
+4. HF: any write that fails as uid 1000.

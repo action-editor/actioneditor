@@ -1,0 +1,72 @@
+{
+	"connect": {
+		"loading": "आपका fRedirect खाता जाँचा जा रहा है…",
+		"loadFailed": "आपका fRedirect कनेक्शन जाँचा नहीं जा सका।",
+		"unavailable": "इस साइट पर fRedirect जोड़ना अभी सेट नहीं है।",
+		"openFredirect": "fRedirect खोलें",
+		"connected": "fRedirect जुड़ा है।",
+		"connectedAs": "fRedirect से {account} के रूप में जुड़ा है।",
+		"manage": "fRedirect में प्रबंधित करें",
+		"disconnect": "डिस्कनेक्ट करें",
+		"disconnectConfirm": "fRedirect डिस्कनेक्ट करें? आपके लिंक fRedirect में रहेंगे; यह ऐप बस उन तक पहुँचना बंद कर देगा।",
+		"pitch": "अपने छोटे लिंक यहाँ देखने, बनाने और गिनने के लिए अपना fRedirect खाता जोड़ें।",
+		"needsReconnect": "fRedirect अब यह कनेक्शन स्वीकार नहीं करता। अपने लिंक यहाँ इस्तेमाल करते रहने के लिए फिर से जोड़ें।",
+		"connect": "fRedirect जोड़ें",
+		"reconnect": "fRedirect फिर से जोड़ें",
+		"noAccount": "fRedirect खाता नहीं है?",
+		"signUp": "मुफ़्त में बनाएँ",
+		"result": {
+			"connected": "fRedirect जुड़ा है।",
+			"denied": "fRedirect नहीं जुड़ा: आपने रद्द करें दबाया।",
+			"unavailable": "इस साइट पर fRedirect जोड़ना अभी सेट नहीं है।",
+			"failed": "fRedirect जोड़ा नहीं जा सका। फिर से कोशिश करें।"
+		},
+		"own": {
+			"heading": "अपना fRedirect इस्तेमाल करें",
+			"hint": "क्या आप fRedirect की अपनी कॉपी चलाते हैं? उसका पता और उसके लिंक मैनेजर से API टोकन डालें।",
+			"address": "fRedirect का पता",
+			"token": "API टोकन",
+			"save": "मेरा fRedirect जोड़ें",
+			"saving": "जाँच हो रही है…",
+			"failed": "वह fRedirect नहीं जुड़ सका।",
+			"connectedOwn": "{host} पर आपके fRedirect से जुड़ा है।",
+			"disconnectOwnConfirm": "अपना fRedirect डिस्कनेक्ट करें? आपके लिंक और उसका API टोकन वैसे ही रहेंगे; यह ऐप बस उनका इस्तेमाल बंद कर देगा।",
+			"addAnother": "एक और fRedirect जोड़ें"
+		},
+		"isDefault": "डिफ़ॉल्ट",
+		"makeDefault": "डिफ़ॉल्ट बनाएँ",
+		"connectSite": "{host} कनेक्ट करें"
+	},
+	"links": {
+		"title": "छोटे लिंक",
+		"intro": "आपके लिंक आपके fRedirect खाते में हैं। यहाँ एक बनाएँ, कॉपी करें या उसके क्लिक देखें।",
+		"destination": "लिंक कहाँ ले जाए",
+		"domain": "डोमेन",
+		"slug": "छोटा नाम",
+		"slugPlaceholder": "नाम (वैकल्पिक)",
+		"create": "लिंक बनाएँ",
+		"creating": "बनाया जा रहा है…",
+		"createFailed": "लिंक नहीं बन सका।",
+		"loadFailed": "fRedirect से आपके लिंक लोड नहीं हो सके।",
+		"loading": "लोड हो रहा है…",
+		"empty": "अभी कोई लिंक नहीं।",
+		"noDomains": "आपके fRedirect खाते में लिंक बनाने के लिए अभी कोई डोमेन नहीं है।",
+		"addDomain": "fRedirect में एक जोड़ें",
+		"off": "बंद",
+		"clicks": "{count, plural, one {# क्लिक} other {# क्लिक}}",
+		"copy": "कॉपी करें",
+		"copied": "कॉपी हुआ",
+		"qr": "QR कोड",
+		"stats": "आँकड़े",
+		"statsFailed": "आँकड़े लोड नहीं हो सके।",
+		"statsLine": "{clicks} क्लिक · {uniques} लोग · {conversions} बिक्री ({amount}) · {subscribers} साइन-अप",
+		"which": "fRedirect",
+		"whichDefault": "{host} (डिफ़ॉल्ट)"
+	},
+	"guest": {
+		"name": "छोटे लिंक",
+		"title": "छोटे लिंक बनाएँ",
+		"body": "छोटे लिंक आपके अपने fRedirect खाते से आते हैं: हर एक का QR कोड होता है और वह क्लिक व बिक्री गिनता है।",
+		"need": "fRedirect जोड़ने के लिए यहाँ एक मुफ़्त खाता चाहिए।"
+	}
+}

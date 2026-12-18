@@ -1,0 +1,176 @@
+{
+	"title": "キーボードショートカット",
+	"search": "ショートカットを検索...",
+	"preset": "プリセット",
+	"resetAll": "すべてリセット",
+	"resetAllConfirm": "すべてのショートカットを初期設定に戻しますか？",
+	"conflict": "このショートカットはすでに「{name}」に使われています。別のキーを選んでください。",
+	"all": "すべて",
+	"pressKeys": "キーを押してください...",
+	"resetToDefault": "初期設定に戻す",
+	"none": "ショートカットが見つかりません",
+	"footer": "ショートカットのキーをクリックすると変更できます • <kbd>?</kbd> でこの画面を開閉します",
+	"categories": {
+		"playback": "再生",
+		"editing": "編集",
+		"selection": "選択",
+		"timeline": "タイムライン",
+		"view": "表示",
+		"file": "ファイル",
+		"tools": "ツール"
+	},
+	"items": {
+		"playback": {
+			"playPause": {
+				"name": "再生/一時停止",
+				"description": "再生と一時停止を切り替える"
+			},
+			"frameBack": {
+				"name": "1 フレーム戻る",
+				"description": "1 フレーム戻る"
+			},
+			"frameForward": {
+				"name": "1 フレーム進む",
+				"description": "1 フレーム進む"
+			},
+			"secondBack": {
+				"name": "1 秒戻る",
+				"description": "1 秒戻る"
+			},
+			"secondForward": {
+				"name": "1 秒進む",
+				"description": "1 秒進む"
+			},
+			"jump5Back": {
+				"name": "5 秒戻る",
+				"description": "5 秒戻る"
+			},
+			"jump5Forward": {
+				"name": "5 秒進む",
+				"description": "5 秒進む"
+			},
+			"goToStart": {
+				"name": "先頭へ移動",
+				"description": "タイムラインの先頭へ移動"
+			},
+			"goToEnd": {
+				"name": "末尾へ移動",
+				"description": "タイムラインの末尾へ移動"
+			},
+			"prevClip": {
+				"name": "前のクリップ",
+				"description": "前のクリップの端へ移動"
+			},
+			"nextClip": {
+				"name": "次のクリップ",
+				"description": "次のクリップの端へ移動"
+			}
+		},
+		"editing": {
+			"undo": {
+				"name": "元に戻す",
+				"description": "直前の操作を元に戻す"
+			},
+			"redo": {
+				"name": "やり直す",
+				"description": "元に戻した操作をやり直す"
+			},
+			"cut": {
+				"name": "切り取り",
+				"description": "選択したクリップを切り取る"
+			},
+			"copy": {
+				"name": "コピー",
+				"description": "選択したクリップをコピー"
+			},
+			"paste": {
+				"name": "貼り付け",
+				"description": "再生ヘッドの位置にクリップを貼り付ける"
+			},
+			"duplicate": {
+				"name": "複製",
+				"description": "選択したクリップを複製"
+			},
+			"delete": {
+				"name": "削除",
+				"description": "選択したクリップを削除し、空白を残す"
+			},
+			"rippleDelete": {
+				"name": "リップル削除",
+				"description": "選択したクリップを削除し、そのトラックの空白を詰める"
+			},
+			"split": {
+				"name": "分割",
+				"description": "再生ヘッドの位置でクリップを分割"
+			},
+			"trimStart": {
+				"name": "開始をトリム",
+				"description": "クリップの開始を再生ヘッドまでトリム"
+			},
+			"trimEnd": {
+				"name": "終了をトリム",
+				"description": "クリップの終了を再生ヘッドまでトリム"
+			}
+		},
+		"selection": {
+			"selectAll": {
+				"name": "すべて選択",
+				"description": "すべてのクリップを選択"
+			},
+			"deselect": {
+				"name": "選択を解除",
+				"description": "選択を解除する"
+			}
+		},
+		"timeline": {
+			"toggleSnap": {
+				"name": "スナップの切り替え",
+				"description": "スナップのオンとオフを切り替える"
+			},
+			"zoomIn": {
+				"name": "拡大",
+				"description": "タイムラインを拡大"
+			},
+			"zoomOut": {
+				"name": "縮小",
+				"description": "タイムラインを縮小"
+			},
+			"fitTimeline": {
+				"name": "タイムラインを合わせる",
+				"description": "タイムラインを表示範囲に合わせる"
+			}
+		},
+		"canvas": {
+			"toggleGridSnap": {
+				"name": "グリッドスナップ",
+				"description": "キャンバス上の要素のグリッドスナップを切り替える"
+			}
+		},
+		"view": {
+			"showShortcuts": {
+				"name": "ショートカットを表示",
+				"description": "キーボードショートカットを表示"
+			}
+		},
+		"file": {
+			"save": {
+				"name": "保存",
+				"description": "プロジェクトを保存"
+			},
+			"export": {
+				"name": "書き出し",
+				"description": "動画を書き出す"
+			}
+		},
+		"tools": {
+			"addText": {
+				"name": "テキストを追加",
+				"description": "テキストクリップを追加"
+			},
+			"addMarker": {
+				"name": "マーカーを追加",
+				"description": "再生ヘッドの位置にマーカーを追加"
+			}
+		}
+	}
+}

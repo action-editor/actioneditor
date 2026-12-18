@@ -1,0 +1,192 @@
+{
+	"run": {
+		"sending": "Enviando a la máquina…",
+		"queued": "En cola en la máquina.",
+		"running": "Ejecutando…",
+		"runningPct": "Ejecutando {pct}%…",
+		"waiting": "Esperando a la máquina…",
+		"waking": "Tu estudio de Hugging Face se está despertando. Tarda unos minutos tras un rato sin uso…",
+		"adding": "Agregando a tu biblioteca de medios…",
+		"added": "{count, plural, one {Se agregó # archivo} other {Se agregaron # archivos}} a la biblioteca de medios.",
+		"nothingAdded": "Listo, pero no se pudo agregar nada.",
+		"toastAdded": "{label} de tu máquina con GPU ya está en la biblioteca de medios.",
+		"toastFailed": "{label} en tu máquina con GPU: {message}"
+	},
+	"field": {
+		"defaultVoice": "Voz predeterminada",
+		"machineDefault": "Predeterminado de la máquina"
+	},
+	"status": {
+		"checking": "Revisando la máquina…",
+		"connected": "Conectada.",
+		"connectedStarting": "Conectada. La máquina todavía está iniciando sus modelos; los trabajos esperan hasta que esté lista.",
+		"needAddress": "Escribe la dirección de la máquina, como https://52.91.173.157.",
+		"needKey": "Pega una clave MCP del panel de la máquina (empieza con lg_).",
+		"notKept": "Conectada en este navegador, pero tu cuenta no la guardó. Lo intentará de nuevo la próxima vez.",
+		"disconnectedGuest": "Desconectada. La clave ya no se guarda en este navegador.",
+		"disconnected": "Desconectada. La clave ya no se guarda en este navegador ni en tu cuenta.",
+		"disconnectFailed": "Desconectada en este navegador, pero tu cuenta todavía tiene la máquina. Prueba Desconectar de nuevo."
+	},
+	"compactHint": "Conecta tu máquina con GPU en Ajustes → Mi GPU para hacer video en ella.",
+	"title": "Mi máquina con GPU",
+	"intro": "Genera imágenes, video, narración y 3D en tu propia máquina con GPU. Los trabajos van de esta página directo a la máquina. En el panel de la máquina, haz clic en Get a trusted certificate, luego crea una clave MCP en Direct access y pégala aquí.",
+	"keptGuest": "La dirección y la clave se quedan en este navegador. Regístrate gratis para guardarlas en tu cuenta y conectar todos los navegadores que uses.",
+	"keptAccount": "La dirección y la clave se guardan en tu cuenta (la clave cifrada), así que todos los navegadores donde inicies sesión quedan conectados.",
+	"yourMachine": "Tu máquina",
+	"busy": "ocupada",
+	"idle": "libre",
+	"disconnect": "Desconectar",
+	"useForJobs": "Usarla para imágenes y video con IA. Generar imagen y los agentes de IA que trabajan en este editor (el chat de IA, o una IA conectada a él) envían aquí sus imágenes, ediciones de imágenes e imagen a video, en cualquier plan, sin gastar créditos de nube. Desactivado la reserva para el formulario de abajo.",
+	"address": "Dirección de la máquina",
+	"key": "Clave MCP",
+	"connect": "Conectar",
+	"job": "Trabajo",
+	"runButton": "Ejecutar en mi máquina",
+	"missing": "Agrega {field} primero.",
+	"later": {
+		"label": "{job} en tu GPU",
+		"scheduled": "Programado. Una pestaña abierta del editor lo envía a tu máquina con GPU a esa hora; los archivos quedan en Fuentes → Este equipo."
+	},
+	"localAi": {
+		"title": "IA local: tu propio ComfyUI",
+		"intro": "Crea imágenes con IA en este ordenador con ComfyUI. Conecta el ComfyUI que ya usas; la lista de abajo muestra lo que necesita cada función. Las imágenes hechas aquí no salen de este ordenador y no gastan créditos.",
+		"desktopOnly": "La IA local funciona en la app de escritorio de Action Editor, con un ComfyUI en el mismo ordenador.",
+		"find": "Buscar ComfyUI en este ordenador",
+		"foundNone": "Ningún ComfyUI responde en este ordenador. Inícialo y vuelve a buscar, o escribe su dirección abajo.",
+		"foundDesktopNotRunning": "ComfyUI Desktop está instalado pero no se está ejecutando. Inícialo y vuelve a buscar.",
+		"foundAsk": "ComfyUI {version} encontrado en {address}. ¿Usarlo?",
+		"useIt": "Usarlo",
+		"addressLabel": "Dirección de ComfyUI",
+		"addressHint": "Solo una dirección de este ordenador, como 127.0.0.1:8188.",
+		"connect": "Conectar",
+		"connectedTo": "Conectado a ComfyUI {version} en {address}",
+		"notAnswering": "ComfyUI en {address} no responde. Inícialo y actualiza.",
+		"refresh": "Actualizar",
+		"disconnect": "Desconectar",
+		"useForJobs": "Usarlo para imágenes con IA (Generar imagen y Editar imagen)",
+		"onNetwork": "Este ComfyUI escucha en tu red y ComfyUI no tiene contraseña: cualquiera en esa red puede usarlo. Inícialo sin --listen para dejarlo solo en este ordenador.",
+		"checklist": "Lo que necesita cada función",
+		"beta": "Beta",
+		"downloadButton": "Descargar",
+		"slow": "Irá lento: esta tarjeta gráfica o memoria está por debajo de lo que el modelo necesita con holgura.",
+		"downloading": "Descargando {file}: {done} de {total} GB",
+		"folderLabel": "Tu carpeta de ComfyUI",
+		"folderHint": "La carpeta que contiene main.py de ComfyUI. Las descargas van a una carpeta propia de la app, enlazada a este ComfyUI; tus carpetas no se tocan.",
+		"folderSave": "Guardar",
+		"linkedThrough": "Los modelos descargados se enlazan mediante {file}.",
+		"status": {
+			"ready": "Listo: se ejecuta en este ordenador.",
+			"download": "{files, plural, one {# archivo} other {# archivos}} por descargar ({gb} GB).",
+			"restart": "Descargado. Reinicia ComfyUI para que lea los archivos nuevos.",
+			"updateComfy": "Actualiza ComfyUI: a esta versión le falta {nodes}.",
+			"installNodes": "Descargado. Instala los nodos de Action Editor abajo para ejecutarlo."
+		},
+		"reason": {
+			"later": "Llegará en una actualización. Por ahora se ejecuta en la nube.",
+			"apple-fp8": "Aún no en chips de Apple. Por ahora se ejecuta en la nube.",
+			"amd": "Aún no en tarjetas gráficas AMD. Por ahora se ejecuta en la nube.",
+			"intel": "Aún no en gráficos Intel. Por ahora se ejecuta en la nube.",
+			"cpu": "ComfyUI se ejecuta sin tarjeta gráfica. Por ahora se ejecuta en la nube.",
+			"other": "Aún no en este ordenador. Por ahora se ejecuta en la nube.",
+			"small-mac": "Necesita el Wan 2.2 14B (64 GB de memoria; este Mac tiene {gb} GB). Se ejecuta en tu propia máquina GPU o en la nube."
+		},
+		"reasonGuest": {
+			"later": "Llegará en una actualización. Regístrate gratis para ejecutarlo en la nube por ahora.",
+			"apple-fp8": "Aún no en chips de Apple. Regístrate gratis para ejecutarlo en la nube por ahora.",
+			"amd": "Aún no en tarjetas gráficas AMD. Regístrate gratis para ejecutarlo en la nube por ahora.",
+			"intel": "Aún no en gráficos Intel. Regístrate gratis para ejecutarlo en la nube por ahora.",
+			"cpu": "ComfyUI se ejecuta sin tarjeta gráfica. Regístrate gratis para ejecutarlo en la nube por ahora.",
+			"other": "Aún no en este ordenador. Regístrate gratis para ejecutarlo en la nube por ahora.",
+			"small-mac": "Necesita el Wan 2.2 14B (64 GB de memoria; este Mac tiene {gb} GB). Se ejecuta en tu propia máquina GPU, o regístrate gratis para la nube."
+		},
+		"feature": {
+			"generate-image": "Generar imagen",
+			"edit-image": "Editar imagen",
+			"animate-image": "Animar imagen",
+			"text-to-video": "Texto a vídeo",
+			"talking-video": "Vídeo hablado",
+			"talking-scene": "Escena hablada",
+			"product-3d": "Producto 3D",
+			"upscale": "Ampliar",
+			"picture-checks": "Revisión de imágenes",
+			"interview": "Entrevistas callejeras",
+			"fast-previews": "Vistas previas rápidas",
+			"edit-image-2511": "Editar imagen (Qwen Edit 2511)",
+			"fast-video": "Vídeo rápido (Wan 5B)"
+		},
+		"smallMac": {
+			"on5b": "Este Mac tiene {gb} GB de memoria; el Wan 2.2 14B estándar necesita 64 GB. Animar imagen y Texto a vídeo se ejecutan aquí con el Wan 2.2 5B, más pequeño: 13 GB de descarga, imágenes más suaves y sin fotograma final. Vídeo hablado y Vistas previas rápidas se ejecutan en otro sitio.",
+			"useElsewhere": "Enviarlos a otro sitio",
+			"elsewhere": "Este Mac tiene {gb} GB de memoria; el Wan 2.2 14B estándar necesita 64 GB. Animar imagen y Texto a vídeo van a tu propia máquina GPU (Ajustes → Mi GPU) si hay una conectada; si no, a la nube.",
+			"elsewhereGuest": "Este Mac tiene {gb} GB de memoria; el Wan 2.2 14B estándar necesita 64 GB. Animar imagen y Texto a vídeo van a tu propia máquina GPU (Ajustes → Mi GPU) si hay una conectada. Si no, regístrate gratis para usarlos en la nube.",
+			"use5b": "Usar el modelo pequeño en este Mac",
+			"tooSmall": "Este Mac tiene {gb} GB de memoria, demasiado poco para cualquier modelo de vídeo Wan (el pequeño necesita 16 GB). El vídeo va a tu propia máquina GPU (Ajustes → Mi GPU) o a la nube.",
+			"rowNote": "Con el modelo pequeño Wan 2.2 5B."
+		},
+		"setup": {
+			"title": "¿Aún no tienes ComfyUI?",
+			"body": "La app puede instalar ComfyUI por ti: unos 5 GB en un Mac y hasta 14 GB con una tarjeta NVIDIA o AMD, sin contar modelos. Solo funciona en este ordenador y se inicia con la app.",
+			"folder": "Se instala en {folder}",
+			"chooseFolder": "Elegir carpeta…",
+			"start": "Instalar ComfyUI",
+			"step": {
+				"uv": "Descargando uv",
+				"python": "Instalando Python",
+				"comfyui": "Descargando ComfyUI",
+				"torch": "Instalando PyTorch ({build})",
+				"packages": "Instalando los paquetes de ComfyUI",
+				"start": "Iniciando ComfyUI"
+			},
+			"progress": "Paso {n} de {total}: {step}",
+			"failed": "La instalación se detuvo: {error}",
+			"retry": "Reintentar",
+			"managedBy": "Instalado por Action Editor en {folder}",
+			"starting": "Iniciando ComfyUI…",
+			"remove": "Quitar ComfyUI",
+			"removeAsk": "Esto borra {folder} y todo su contenido, modelos incluidos. Pulsa Quitar ComfyUI de nuevo para confirmar.",
+			"build": {
+				"cuda": "NVIDIA CUDA",
+				"rocm": "AMD ROCm",
+				"mps": "Apple Metal",
+				"cpu": "solo procesador"
+			}
+		},
+		"copy": {
+			"button": "Copiar nuestros flujos a ComfyUI",
+			"done": "En la lista de flujos de ComfyUI, en Action Editor: {names}.",
+			"skipped": "No copiado: {name} ({error})"
+		},
+		"account": {
+			"title": "Ejecutar aquí los trabajos de imagen de mi cuenta",
+			"body": "Mientras estés Disponible, los trabajos de Generar imagen, Editar imagen y Escalar de toda tu cuenta (el director, Ejecutar más tarde, otro navegador) se ejecutan en este ordenador sin gastar créditos. Ocupado o cerrado, se ejecutan en la nube.",
+			"goAvailable": "Disponible",
+			"goBusy": "Ponerse Ocupado",
+			"off": "Ocupado: los trabajos de tu cuenta se ejecutan en la nube.",
+			"on": "Disponible: aceptando {kinds}.",
+			"nothingReady": "Disponible, pero aquí no hay nada listo, así que los trabajos se ejecutan en la nube.",
+			"running": "Ejecutando uno de tus trabajos: {percent}%",
+			"linkFailed": "No se pudo vincular este ordenador a tu cuenta.",
+			"kind": {
+				"txt2img": "Generar imagen",
+				"image_edit": "Editar imagen",
+				"upscale": "Escalar"
+			}
+		},
+		"nodes": {
+			"title": "Nodos de Action Editor",
+			"button": "Instalar",
+			"body": "Nuestros nodos de ComfyUI, con WanVideoWrapper y VideoHelperSuite en las versiones que usan nuestras máquinas, para las funciones que los nodos propios de ComfyUI no pueden ejecutar. Se instalan en custom_nodes de tu ComfyUI solo cuando pulsas Instalar; Torch nunca se cambia.",
+			"step": {
+				"ours": "Instalando nuestros nodos…",
+				"wan-wrapper": "Descargando WanVideoWrapper…",
+				"video-helper": "Descargando VideoHelperSuite…",
+				"packages": "Instalando paquetes de Python…",
+				"restart": "Reiniciando ComfyUI…"
+			},
+			"installed": "Instalado.",
+			"noFolder": "Primero elige arriba la carpeta de tu ComfyUI (la que tiene main.py).",
+			"pip": "Los archivos ya están. Ejecuta esto con el Python que ejecuta tu ComfyUI y luego reinicia ComfyUI:",
+			"kept": "Se conservó tu propia copia: {folders}."
+		}
+	}
+}

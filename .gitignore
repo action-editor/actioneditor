@@ -1,0 +1,174 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+# pnpm regenerates the workspace link farms (symlinks into .pnpm plus .bin
+# shims) on every install, and the shims hard-code the absolute repo path, so
+# tracking them means an install from a different checkout rewrites everyone
+# else's toolchain paths.
+packages/*/node_modules/
+# The worker images run their own npm install (see each Dockerfile).
+workers/*/node_modules/
+# Live search results for one account (scripts/linking-baseline.ts); local only.
+/test/fixtures/linking-baseline/baseline.json
+# Supabase CLI link state (project ref, pooler host, versions); per machine.
+supabase/.temp/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+#extension
+/ExtensibleContent
+
+# Vendored extension assets synced via `pnpm sync:generator-assets`.
+# All public/ assets are tracked in git so the web app deploys with full
+# browser rendering support (ffmpeg, pixi, kokoro TTS, whisper STT) without
+# requiring the Chrome extension. Total ≈69 MB, no single file exceeds
+# GitHub's 100 MB limit.
+
+# TanStack Start (Vite + Nitro) build output and caches
+/.output/
+/.nitro/
+# The desktop app's bundled copy, built with Start (scripts/desktop/build-web.mjs).
+# Tailwind reads this file to know what not to scan: left out of it, the
+# browser's chunks from the first half of a build change the stylesheet of the second.
+/.output-desktop/
+/.nitro-desktop/
+/.tanstack/
+/.vercel/output/
+
+/.artifact/
+# The artifact's editor built by Vite
+/.artifact-vite/
+# The copy of the artifact to share (AE_ARTIFACT_ACCESS=shared)
+/.artifact-shared/
+/.artifact-shared-assets/
+/.artifact-shared-batches.json
+/out/
+
+# desktop app (Electron): its own dependencies, build output, and the models,
+# fonts and helper programs fetched into it at build time
+/desktop/node_modules/
+/desktop/dist/
+/desktop/release/
+# packed sample plugins (scripts/desktop/pack-example.mjs)
+/desktop/examples/*.aeplugin
+/desktop/resources/models/
+/desktop/resources/fonts/
+/desktop/resources/bin/
+
+# Built by scripts/build-worker-runtime-pack.ts (Vercel traces the rev sidecar
+# into /api/worker/pending; the full pack is for /api/worker/runtime).
+/lib/fleet/generated/worker-runtime-pack.json
+/lib/fleet/generated/worker-runtime-rev.json
+# Built by scripts/build-director-browser-tools.ts: the Director's tool list for a guest tab
+/public/generated/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# Local / agent scratch (harnesses, hop-chain A/Bs, preview dumps).
+.tmp/
+.tmp-*
+/tmp-*
+/fix-dark-mode*.mjs
+# `script` session log (`script` with no file argument writes ./typescript)
+/typescript
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env
+.env.development
+.env*.local
+
+# cursor
+.cursor
+.cursorrules
+.cursorignore
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+.env*
+
+# pdf.js CMaps / standard fonts / WASM — copied from node_modules at
+# dev/build by scripts/sync-pdfjs-assets.mjs (a bundler cannot emit directories).
+public/pdfjs-dist/
+# mediabunny's browser build for the frame-decode worker, copied by the same script.
+public/lib/mediabunny/
+
+# browser-AI model weights (multi-GB). Fetched by
+# scripts/fetch-browser-ai-models.mjs or served from PUBLIC_*_MODEL_BASE.
+# Only the manifest and README are tracked.
+public/models/**
+!public/models/
+!public/models/*/
+!public/models/*/README.md
+!public/models/*/manifest.json
+
+# Playwright browser test output
+/test-results/
+/playwright-report/
+/playwright-report-start/
+/blob-report/
+/playwright/.cache/
+
+# Supabase CLI's cache of the newest available CLI version. Rewritten by any
+# `supabase` invocation, so tracking it means every `pnpm db:push` leaves a dirty
+# tree for a string that says nothing about this project. The rest of
+# supabase/.temp/ stays tracked — project-ref, postgres-version and friends do
+# record the linked project.
+supabase/.temp/cli-latest
+
+# Python bytecode. COPY scripts ./scripts would bake stale .pyc of the very
+# scripts the runtime pack hot-patches.
+__pycache__/
+*.pyc
+
+.claude/settings.local.json
+
+# Claude Code agent/workflow worktrees (full checkouts, each on its own branch).
+.claude/worktrees/
+
+# One-off scripts copied into the repo root to run with its tsconfig paths
+/.*-tmp.ts
+
+# The agent bridge bundled into one file (node bridge/build.mjs)
+/bridge/dist
+/.artifact-batches.json
+/.artifact-assets/
+
+# The AWS editor server bundle (workers/aws/editor/build.mjs)
+workers/aws/editor/dist/
+workers/aws/ai-image-video/models-manifest.json
+workers/aws/model-links/certs.json
+workers/aws/model-links/model-links.zip
+/.artifact-public/
+/.artifact-public-assets/
+/.artifact-public-batches.json
+# Wrangler local state (TanStack Start on Cloudflare)
+/.wrangler/
+
+# Space direct-mode bundle (workers/browser-editor-space/node-direct/build.mjs)
+/workers/browser-editor-space/dist/
+# Studio Space speech helper bundle and its data list (workers/zerogpu-studio/speech/build.mjs)
+/workers/zerogpu-studio/speech.mjs
+/workers/zerogpu-studio/speech-data.json

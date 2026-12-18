@@ -1,0 +1,47 @@
+{
+	"canvas": {
+		"dropMediaHere": "将媒体拖放到此处",
+		"replacePlaceholder": "用你的内容替换此占位符",
+		"importMediaToStart": "导入媒体以开始"
+	},
+	"export": {
+		"title": "正在导出视频",
+		"preparing": "正在准备...",
+		"progress": "导出进度",
+		"pleaseWait": "正在导出你的视频，请稍候..."
+	},
+	"selection": {
+		"dragToMove": "拖动以移动",
+		"dragToMoveText": "拖动以移动文字",
+		"dragToMoveShape": "拖动以移动形状",
+		"dragToPositionCaptions": "拖动以定位字幕",
+		"positioningCaptions": "正在定位字幕…",
+		"captionHint": "拖动以移动 • 在检查器中编辑"
+	},
+	"controls": {
+		"renderingWith": "使用 {renderer} 渲染",
+		"skipBack": "后退 {seconds} 秒",
+		"skipForward": "前进 {seconds} 秒",
+		"play": "播放",
+		"pause": "暂停",
+		"playShortcut": "播放（Space）",
+		"pauseShortcut": "暂停（Space）",
+		"alignmentGuides": "对齐参考线",
+		"alignmentGuidesOn": "对齐参考线 - 开",
+		"alignmentGuidesOff": "对齐参考线 - 关",
+		"snapToGrid": "吸附到网格（G）",
+		"snapToGridOn": "吸附到网格（G）- 开",
+		"snapToGridOff": "吸附到网格（G）- 关",
+		"mute": "静音",
+		"unmute": "取消静音",
+		"previewZoom": "预览缩放",
+		"fit": "适应",
+		"moreControls": "更多预览控件",
+		"fullScreen": "全屏",
+		"exitFullScreen": "退出全屏",
+		"maximize": "最大化预览",
+		"restoreSize": "恢复大小"
+	},
+	"missingClipKind": "{kind} 未安装",
+	"missingClipKindPluginOff": "{kind}：插件“{plugin}”未运行"
+}

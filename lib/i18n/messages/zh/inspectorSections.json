@@ -1,0 +1,1582 @@
+{
+	"aiSceneInspectorSection": {
+		"modes": {
+			"t2v": {
+				"label": "文本生成视频",
+				"hint": "Wan 根据提示词创作镜头。在云端机器上每个段落需要几分钟。"
+			},
+			"i2v": {
+				"label": "图片生成视频",
+				"hint": "Wan 让起始静帧动起来。在云端机器上每个段落需要几分钟。"
+			},
+			"local": {
+				"label": "本地",
+				"hint": "备用方案：在起始静帧上移动镜头，在此标签页中用 WebGPU 渲染。只需几秒，无需机器，无需排队——但静帧就是整个镜头，画面中不会出现新内容。"
+			}
+		},
+		"localMotion": {
+			"title": "本地运动",
+			"xStrength": "X 强度",
+			"yStrength": "Y 强度",
+			"pixels": "{value}px",
+			"frameRate": "帧率",
+			"fpsOption": "{fps} fps",
+			"explain": "镜头在整个段落中移动的距离，单位为像素。",
+			"holds": "两个轴都为零时，静帧保持不动。",
+			"selectedLength": "所选段落为 {frames} 帧，即 {seconds} 秒。",
+			"budget": "帧数固定，因此帧率越高越流畅，但时长越短。",
+			"reset": "恢复默认值"
+		},
+		"still": {
+			"start": "起始静帧",
+			"end": "结束静帧",
+			"clear": "清除",
+			"none": "无",
+			"generate": "生成静帧",
+			"useAsStart": "用作起始静帧",
+			"useAsEnd": "用作结束静帧"
+		},
+		"cast": {
+			"avatars": "数字人",
+			"objects": "物体",
+			"new": "新建",
+			"empty": "你的素材库中还没有内容——创建一个即可放入场景。",
+			"inScene": "已在场景中",
+			"add": "添加",
+			"edit": "编辑",
+			"noStills": "这个没有静帧——编辑它以添加图片，否则场景会回退为文本生成视频。"
+		},
+		"segment": {
+			"title": "段落 {number}",
+			"failed": "失败",
+			"moveEarlier": "前移",
+			"moveLater": "后移",
+			"insertAfter": "在此之后插入段落",
+			"delete": "删除此段落",
+			"motionPrompt": "运动提示词",
+			"motionPromptPlaceholder": "这个镜头中发生什么",
+			"duration": "时长（秒）",
+			"localPlan": "{fps} fps 下 {frames} 帧，渲染后为 {seconds} 秒。本地最多 {cap} 秒。",
+			"cap": "每个段落最多 {cap} 秒——更长的场景需要更多段落。",
+			"speaker": "说话人",
+			"noSpeaker": "无人说话",
+			"narration": "旁白",
+			"narrationPlaceholder": "他们说的话（对口型到此段落）",
+			"voice": "声音",
+			"voiceDefault": "场景 / 数字人默认",
+			"localNoLipSync": "本地运动不做口型同步。这段旁白会保留给云端模式使用——如需在此标签页中生成会说话的片段，请使用本地说话肖像。",
+			"chain": "接续上一个场景——从其最后一帧开始，让剪辑点不露痕迹。取消勾选可选择新的镜头。",
+			"onTimeline": "当前时间线上：{mode}。",
+			"renderDiffusion": "扩散运动",
+			"renderGeometric": "几何镜头漂移",
+			"abort": "中止",
+			"cancel": "取消",
+			"regenerate": "重新生成",
+			"generate": "生成"
+		},
+		"toast": {
+			"loadFinishedFailed": "无法加载已完成的段落",
+			"generateFailed": "生成失败",
+			"addFailed": "无法添加段落",
+			"startStillSet": "已设置起始静帧",
+			"startStillSetBody": "生成后即可看到它动起来。",
+			"nowAiScene": "已转为 AI 场景",
+			"nowAiSceneBody": "填写配方即可重新生成或添加段落。"
+		},
+		"intro": "{count, plural, one {# 个段落从头到尾播放。} other {# 个段落依次播放。}}它们在时间线上作为一个整体移动；修剪其中一个，其余的会随之顺移。",
+		"mode": "模式",
+		"layout": "布局",
+		"layoutShared": "所有人在同一镜头",
+		"layoutAlternate": "轮流出现",
+		"defaultVoice": "默认声音",
+		"avatarDefault": "数字人默认",
+		"composeStill": "合成起始静帧",
+		"sceneStill": "场景静帧",
+		"segments": "段落",
+		"addSegment": "添加段落",
+		"useExisting": "使用已有内容…",
+		"deleteScene": "删除此 AI 场景",
+		"convert": "转换为 AI 场景"
+	},
+	"storylineField": {
+		"label": "故事线",
+		"loadFailed": "无法加载该故事线",
+		"loadFailedShort": "无法加载",
+		"nothingRendered": "该故事线中还没有渲染内容",
+		"nothingRenderedBody": "此场景现在会保存到其中——生成一个段落来填充它。",
+		"fallbackName": "故事线",
+		"placed": "{count, plural, one {已在 {time} 秒处放置 # 个段落。} other {已在 {time} 秒处放置 # 个段落。}}",
+		"createFailed": "无法创建故事线",
+		"confirmDelete": "删除“{name}”？其场景和共享都会消失。已在时间线上的片段会保留。",
+		"thisStoryline": "此故事线",
+		"deleteFailed": "删除失败",
+		"notSaved": "尚未保存",
+		"unavailable": "不可用的故事线",
+		"sharedOption": "{name}（共享）",
+		"new": "新建故事线",
+		"delete": "删除此故事线",
+		"namePlaceholder": "故事线名称",
+		"lostAccess": "此场景指向一个你已无法打开的故事线。选择另一个以移动它。",
+		"hint": "生成时会将此场景保存到故事线中。在上方选择一个，即可改为放到时间线上。",
+		"readOnly": "以查看/使用权限共享给你，因此名称为只读。"
+	},
+	"talkingPortraitInspectorSection": {
+		"qualities": {
+			"preview": {
+				"label": "256 预览",
+				"hint": "256px 下的稀疏神经采样。几分钟，而不是几十分钟。"
+			},
+			"quality": {
+				"label": "512 烘焙",
+				"hint": "高质量 SPADE 权重，更密集的采样，512px。慢很多。"
+			}
+		},
+		"fetchStillFailed": "无法获取肖像静帧（{status}）",
+		"pickStillFirst": "请先选择肖像静帧。",
+		"importFailed": "无法导入该图片",
+		"blockerNoWebgpu": "此浏览器没有渲染所需的 WebGPU。",
+		"blockerNoStill": "选择要制作动画的肖像静帧。",
+		"blockerNoScript": "写下肖像要说的话。",
+		"failed": "说话肖像生成失败",
+		"webgpuRequired": "需要 WebGPU",
+		"webgpuHint": "没有 WebGPU 时，请使用 AI Presenter 实现 VRM / mouth-kit 口型。",
+		"neuralUnavailable": "神经模型不可用",
+		"neuralUnavailableBody": "此来源和模型镜像上都没有 JoyVASA / LivePortrait 模型包。仍可生成——会回退为轻量的 mouth-kit 预览。",
+		"portraitStill": "肖像静帧",
+		"upload": "上传",
+		"pickFromProject": "从此项目中选择…",
+		"libraryEmpty": "素材库中还没有内容",
+		"stillUrlPlaceholder": "…或静帧 URL",
+		"script": "脚本",
+		"clear": "清除",
+		"scriptPlaceholder": "肖像要说的话…",
+		"wordStats": "{words, plural, one {# 个词} other {# 个词}} · 约 {seconds} 秒语音",
+		"voiceHint": "此肖像说话所用的语言和声音。生成后即可听到更改。",
+		"speakingRate": "语速",
+		"renderSize": "渲染尺寸",
+		"frameRate": "帧率",
+		"fpsOption": "{fps} fps",
+		"modelOrigin": "模型包来源",
+		"recheck": "重新检查",
+		"originPlaceholder": "默认：此来源，然后是模型镜像",
+		"neuralReachable": "JoyVASA + LivePortrait 可用——渲染走神经路径。",
+		"checking": "正在检查 ONNX 模型包…",
+		"noPack": "未找到模型包；渲染走轻量路径。",
+		"onTimeline": "当前时间线上：{mode}。",
+		"modeNeural": "JoyVASA + LivePortrait 神经渲染",
+		"modeLite": "轻量 mouth-kit 预览",
+		"abort": "中止",
+		"regenerate": "重新生成",
+		"generate": "生成说话 WebM",
+		"deleteFailed": "无法删除",
+		"delete": "删除此说话肖像"
+	},
+	"clonedVoiceShareModal": {
+		"title": "共享声音",
+		"close": "关闭",
+		"shareFailed": "共享失败",
+		"linkFailed": "无法创建链接",
+		"inviteTo": "发给 {email} 的邀请",
+		"inviteLink": "邀请链接",
+		"identifierPlaceholder": "邮箱或用户 ID",
+		"add": "添加",
+		"linkCopied": "链接已复制",
+		"createLink": "创建共享链接",
+		"remove": "移除 {name}",
+		"pending": "待接受：{email}",
+		"revokeInviteTo": "撤销发给 {email} 的邀请",
+		"revokePrompt": "确定撤销？",
+		"revoke": "撤销",
+		"link": "链接 · {path}",
+		"revokeLink": "撤销邀请链接",
+		"empty": "还没有协作者。"
+	},
+	"textAnimationSection": {
+		"animationPreset": "动画预设",
+		"presets": {
+			"none": {
+				"label": "无",
+				"description": "无动画"
+			},
+			"typewriter": {
+				"label": "打字机",
+				"description": "字符逐个出现"
+			},
+			"fade": {
+				"label": "淡入淡出",
+				"description": "淡入并淡出"
+			},
+			"slideLeft": {
+				"label": "向左滑动",
+				"description": "从右侧滑入"
+			},
+			"slideRight": {
+				"label": "向右滑动",
+				"description": "从左侧滑入"
+			},
+			"slideUp": {
+				"label": "向上滑动",
+				"description": "从下方滑入"
+			},
+			"slideDown": {
+				"label": "向下滑动",
+				"description": "从上方滑入"
+			},
+			"scale": {
+				"label": "缩放",
+				"description": "从小放大"
+			},
+			"bounce": {
+				"label": "弹跳",
+				"description": "弹跳入场"
+			},
+			"rotate": {
+				"label": "旋转",
+				"description": "旋转进入画面"
+			},
+			"wave": {
+				"label": "波浪",
+				"description": "字符上下起伏"
+			},
+			"shake": {
+				"label": "抖动",
+				"description": "文字震动效果"
+			},
+			"pop": {
+				"label": "弹出",
+				"description": "带回弹的弹出入场"
+			},
+			"glitch": {
+				"label": "故障",
+				"description": "数字故障效果"
+			},
+			"split": {
+				"label": "分裂",
+				"description": "文字从中间分开"
+			},
+			"flip": {
+				"label": "翻转",
+				"description": "3D 翻转动画"
+			},
+			"wordByWord": {
+				"label": "逐词",
+				"description": "单词依次出现"
+			},
+			"rainbow": {
+				"label": "彩虹",
+				"description": "颜色在光谱中循环变化"
+			}
+		},
+		"generic": {
+			"heading": "动画设置",
+			"unit": "动画单位",
+			"stagger": "每个单位之间的延迟",
+			"units": {
+				"character": "字符",
+				"word": "单词",
+				"line": "行"
+			}
+		},
+		"easing": "缓动",
+		"easings": {
+			"linear": "线性",
+			"easeIn": "缓入",
+			"easeOut": "缓出",
+			"easeInOut": "缓入缓出"
+		},
+		"noTextClip": "未选择文本片段",
+		"timing": "时间",
+		"inDuration": "入场时长",
+		"outDuration": "出场时长",
+		"preview": "预览",
+		"previewNote": "动画会在预览和导出时播放。动画总时长：{seconds} 秒",
+		"fadeSettings": "淡入淡出设置",
+		"slideSettings": "滑动设置",
+		"scaleSettings": "缩放设置",
+		"bounceSettings": "弹跳设置",
+		"rotateSettings": "旋转设置",
+		"waveSettings": "波浪设置",
+		"shakeSettings": "抖动设置",
+		"popSettings": "弹出设置",
+		"glitchSettings": "故障设置",
+		"startOpacity": "起始不透明度",
+		"endOpacity": "结束不透明度",
+		"distance": "距离",
+		"scaleFrom": "起始缩放",
+		"scaleTo": "结束缩放",
+		"height": "高度",
+		"bounces": "弹跳次数",
+		"angle": "角度",
+		"amplitude": "振幅",
+		"frequency": "频率",
+		"intensity": "强度",
+		"speed": "速度",
+		"overshoot": "回弹幅度"
+	},
+	"textSection": {
+		"font": "字体",
+		"fontCategories": {
+			"popular": "热门",
+			"display": "展示与标题",
+			"elegant": "优雅与衬线",
+			"modern": "现代与简洁",
+			"handwritten": "手写与书法",
+			"fun": "趣味与创意",
+			"monospace": "等宽",
+			"system": "系统"
+		},
+		"noTextClip": "未选择文本片段",
+		"textContent": "文本内容",
+		"textPlaceholder": "输入文本...",
+		"stylingWords": "正在设置“{words}”的样式",
+		"selectWordsHint": "选中文字即可单独设置其样式",
+		"wholeTitle": "整个标题",
+		"clearWordStyles": "清除文字样式",
+		"insertFieldInside": "在此文本中插入字段",
+		"mergeFieldName": "合并字段名称",
+		"insertTitle": "在此文本中插入 '{{ }}' 占位符",
+		"insert": "插入",
+		"presets": "预设",
+		"presetNames": {
+			"heading": "标题",
+			"subtitle": "副标题",
+			"lowerThird": "下三分之一字幕条",
+			"caption": "说明文字"
+		},
+		"size": "大小",
+		"style": "样式",
+		"bold": "粗体",
+		"italic": "斜体",
+		"underline": "下划线",
+		"textAlign": "文本对齐",
+		"left": "左对齐",
+		"center": "居中",
+		"right": "右对齐",
+		"verticalAlign": "垂直对齐",
+		"top": "顶部",
+		"middle": "中部",
+		"bottom": "底部",
+		"positionOnCanvas": "在画布上的位置",
+		"alignToCanvas": "对齐画布",
+		"centerHorizontally": "水平居中",
+		"centerVertically": "垂直居中",
+		"centerBoth": "完全居中",
+		"textColor": "文字颜色",
+		"background": "背景",
+		"stroke": "描边",
+		"color": "颜色",
+		"width": "宽度",
+		"shadow": "阴影",
+		"offsetX": "偏移 X",
+		"offsetY": "偏移 Y",
+		"blur": "模糊",
+		"lineHeight": "行高",
+		"letterSpacing": "字间距"
+	},
+	"captionStyleSection": {
+		"fontGroups": {
+			"popular": "常用",
+			"display": "展示",
+			"elegant": "优雅",
+			"handwritten": "手写"
+		},
+		"animStyles": {
+			"karaoke": "卡拉 OK",
+			"highlight": "高亮",
+			"pop": "弹出",
+			"fade": "淡入淡出",
+			"slide": "滑动",
+			"bounce": "弹跳",
+			"typewriter": "打字机",
+			"none": "无"
+		},
+		"weights": {
+			"normal": "常规",
+			"medium": "中等",
+			"semibold": "半粗体",
+			"bold": "粗体",
+			"extrabold": "特粗体",
+			"black": "黑体"
+		},
+		"presetNames": {
+			"default": "默认",
+			"boldImpact": "醒目冲击",
+			"neonGlow": "霓虹光",
+			"softPastel": "柔和粉彩",
+			"cinema": "电影",
+			"outline": "轮廓"
+		},
+		"presets": "预设",
+		"previewHello": "你好",
+		"previewWorld": "世界",
+		"custom": "自定义",
+		"deletePreset": "删除预设",
+		"presetNamePlaceholder": "预设名称...",
+		"saveAsPreset": "将当前样式保存为预设",
+		"appliedToCaptions": "已应用到 {count, plural, one {# 条字幕} other {# 条字幕}}",
+		"applyToAll": "将样式应用到所有字幕（{count}）",
+		"font": "字体",
+		"family": "字体系列",
+		"size": "大小",
+		"weight": "字重",
+		"color": "颜色",
+		"opacityPercent": "不透明度 %",
+		"activeWord": "当前单词",
+		"background": "背景",
+		"strokeWidth": "描边宽度",
+		"strokeColor": "描边颜色",
+		"animation": "动画",
+		"style": "样式",
+		"direction": "方向",
+		"directions": {
+			"up": "上",
+			"down": "下",
+			"left": "左",
+			"right": "右"
+		},
+		"wordsPerLine": "每行词数",
+		"lines": "行数",
+		"boxBackground": "文本框背景",
+		"padding": "内边距",
+		"radius": "圆角",
+		"stroke": "描边",
+		"width": "宽度",
+		"shadow": "阴影",
+		"blur": "模糊",
+		"alignmentAndStyle": "对齐与样式",
+		"vertical": "垂直",
+		"horizontal": "水平",
+		"positions": {
+			"top": "顶部",
+			"middle": "中部",
+			"bottom": "底部",
+			"left": "左",
+			"center": "居中",
+			"right": "右"
+		},
+		"positionX": "位置 X",
+		"positionY": "位置 Y",
+		"resetPosition": "重置为预设位置",
+		"transform": "变换",
+		"none": "无",
+		"uppercase": "大写",
+		"lowercase": "小写",
+		"border": "边框",
+		"mergeFields": "合并字段",
+		"mergeFieldsHelp": "将字幕属性公开为模板合并字段，最终用户无需编辑器即可自定义样式。",
+		"expose": "公开",
+		"exposeAll": "全部公开为合并字段",
+		"exposable": {
+			"captionFontFamily": "字体系列",
+			"captionFontSize": "字号",
+			"captionFontColor": "字体颜色",
+			"captionHighlightColor": "当前单词颜色",
+			"captionBgColor": "背景颜色",
+			"captionBgOpacity": "背景不透明度",
+			"captionAnimation": "动画样式"
+		}
+	},
+	"transform3DSection": {
+		"noClip": "未选择片段",
+		"rotationX": "旋转 X",
+		"rotationY": "旋转 Y",
+		"rotationZ": "旋转 Z",
+		"perspective": "透视",
+		"transformStyle": "变换样式",
+		"flat": "平面",
+		"preserve3d": "保留 3D",
+		"flatHint": "将子元素压平到此元素的平面中",
+		"preserve3dHint": "子元素位于 3D 空间中",
+		"tipLabel": "提示：",
+		"tip": "3D 旋转可让图层沿 X、Y、Z 轴旋转，营造纵深效果。调整透视可控制 3D 纵深感。"
+	},
+	"motionPathSection": {
+		"noClip": "未选择片段",
+		"title": "运动路径",
+		"showPath": "显示路径",
+		"hidePath": "隐藏路径",
+		"autoOrient": "自动朝向",
+		"pathType": "路径类型",
+		"pathTypes": {
+			"linear": "直线",
+			"bezier": "贝塞尔",
+			"smooth": "平滑"
+		},
+		"pathPoints": "路径点",
+		"pointCount": "{count, plural, other {# 个点}}",
+		"addPoint": "添加点",
+		"clearPath": "清除路径",
+		"exitEditMode": "退出编辑模式",
+		"editOnCanvas": "在画布上编辑路径",
+		"editingLabel": "编辑中：",
+		"editingHelp": "点击路径可添加点。拖动点可移动它们。右键单击可删除。拖动手柄可调整曲线。",
+		"tipLabel": "提示：",
+		"tip": "运动路径会让片段的位置随时间沿曲线移动。使用贝塞尔手柄可得到平滑曲线。"
+	},
+	"motionTrackingSection": {
+		"title": "运动跟踪",
+		"subtitle": "跟踪物体以附加元素",
+		"trackingRegion": "跟踪区域",
+		"xPosition": "X 位置",
+		"yPosition": "Y 位置",
+		"width": "宽度",
+		"height": "高度",
+		"regionHint": "坐标以源像素为单位。请选择细节清晰的区域——平整的墙面没有可跟踪的内容。",
+		"advancedOptions": "高级选项",
+		"algorithm": "算法",
+		"algorithms": {
+			"opticalFlow": {
+				"name": "光流",
+				"description": "可跟踪任何有纹理的物体"
+			},
+			"face": {
+				"name": "面部",
+				"description": "主体是人脸时更快、更稳定"
+			}
+		},
+		"confidenceThreshold": "置信度阈值",
+		"confidenceHint": "越高越准确，但更容易跟丢",
+		"pathSmoothing": "路径平滑",
+		"pathSmoothingHint": "减少跟踪路径中的抖动",
+		"startTracking": "开始跟踪",
+		"inProgress": "正在跟踪",
+		"cancelTracking": "取消跟踪",
+		"analyzingFrames": "正在分析帧...",
+		"lostFrames": "{count, plural, other {有 # 帧跟丢}}",
+		"failed": "跟踪失败",
+		"complete": "跟踪完成",
+		"keyframesCaptured": "{count, plural, other {已捕获 # 个关键帧}}",
+		"avgConfidence": "平均置信度 {percent}%",
+		"framesLost": "{count, plural, other {丢失 # 帧}}",
+		"positionOffset": "位置偏移",
+		"xOffset": "X 偏移",
+		"yOffset": "Y 偏移",
+		"transformOptions": "变换选项",
+		"scale": "缩放",
+		"rotation": "旋转",
+		"applyToClip": "将跟踪应用到片段",
+		"applied": "已应用跟踪",
+		"remove": "移除跟踪",
+		"retrack": "使用其他设置重新跟踪",
+		"footer": "跟踪物体以固定图形、文字或效果"
+	},
+	"autoReframeSection": {
+		"initializing": "正在初始化...",
+		"loadingEngine": "正在加载 AI 引擎...",
+		"resizedNoSource": "已调整项目尺寸（没有可分析的视频源）",
+		"loadingVideo": "正在加载视频以进行分析...",
+		"analyzingFrames": "正在分析视频帧...",
+		"applyingKeyframes": "正在应用裁剪关键帧...",
+		"complete": "完成！",
+		"errors": {
+			"engineUnavailable": "引擎不可用",
+			"clipNotFound": "未找到片段",
+			"loadVideoFailed": "无法加载视频",
+			"analysisFailed": "分析失败",
+			"unknown": "未知错误"
+		},
+		"toast": {
+			"appliedTitle": "已应用自动重构图",
+			"appliedBody": "{count, plural, other {已为 {target}（{width}x{height}）应用 # 个裁剪关键帧}}",
+			"failedTitle": "自动重构图失败"
+		},
+		"platformPresets": "平台预设",
+		"aspectRatio": "宽高比",
+		"trackingSpeed": "跟踪速度",
+		"smoothing": "平滑",
+		"centerBias": "居中倾向",
+		"followSubject": "跟随主体",
+		"analyzing": "正在分析...",
+		"appliedReanalyze": "已应用 - 点击重新分析",
+		"analyzeAndReframe": "分析并重构图",
+		"output": "输出：{width} x {height}"
+	},
+	"scene3DSection": {
+		"keyframeAt": "在 {time} 秒为 {property} 添加关键帧",
+		"colour": "颜色",
+		"opacity": "不透明度",
+		"positionM": "位置（米）",
+		"surface": {
+			"title": "表面",
+			"clear": "清除",
+			"appliesTo": "应用于",
+			"everyMesh": "所有网格",
+			"roughness": "粗糙度",
+			"metalness": "金属度",
+			"texture": "纹理",
+			"fromUrl": "来自 URL",
+			"none": "无",
+			"tile": "平铺",
+			"driftX": "漂移 X",
+			"driftY": "漂移 Y"
+		},
+		"scene": {
+			"viewport": "视口",
+			"width": "宽度",
+			"height": "高度",
+			"centerX": "中心 X",
+			"centerY": "中心 Y",
+			"fillCanvas": "填满画布",
+			"camera": "摄像机",
+			"lookAtM": "注视点（米）",
+			"fieldOfView": "视野",
+			"follow": "跟随",
+			"followNothing": "无（使用兴趣点）",
+			"followMotion": "运动",
+			"followAim": "瞄准（原地平移和俯仰）",
+			"followTrack": "跟拍（一起移动）",
+			"unitsHint": "1 单位 = 1 米，地面位于 y = 0。一个人大约 {height} 米高。",
+			"followingHint": "摄像机正在跟随一个物体，因此会对准该物体而不是兴趣点。",
+			"background": "背景",
+			"transparent": "透明",
+			"lights": "灯光",
+			"ambient": "环境光",
+			"keyIntensity": "主光强度",
+			"keyPositionM": "主光位置（米）"
+		},
+		"object": {
+			"scene": "场景",
+			"pickScene": "选择场景…",
+			"notBound": "未绑定到场景，因此还不会渲染任何内容。",
+			"kinds": {
+				"shape": "形状",
+				"model": "模型",
+				"presenter": "主讲人"
+			},
+			"primitive": "基本体",
+			"primitives": {
+				"box": "立方体",
+				"sphere": "球体",
+				"plane": "平面",
+				"cylinder": "圆柱体",
+				"cone": "圆锥体"
+			},
+			"presenterModel": "主讲人模型",
+			"model": "模型",
+			"libraryCharacter": "库中角色",
+			"useLibraryCharacter": "使用库中的 3D 角色…",
+			"importedAsset": "已导入的素材",
+			"usingUrlBelow": "正在使用下方 URL",
+			"pickModel": "选择模型…",
+			"importHint": "在素材面板中导入 .glb、.gltf 或 .vrm，选择库中角色，或粘贴 URL。",
+			"modelUrl": "模型 URL",
+			"applyUrl": "应用 URL",
+			"rig": "骨骼：{kind} · 口型同步：{lipSync}",
+			"rigClips": "动画片段：{names}",
+			"noMouthShapes": "此模型没有嘴型，因此无法口型同步。请改用 VRM 或叠加主讲人。",
+			"showingPart": "正在显示部件“{node}”。它的位置是相对于文件中原位置的偏移，因此 0 表示保持原位。",
+			"useOnePart": "只使用一个部件",
+			"wholeModel": "{count, plural, other {整个模型（# 个部件）}}",
+			"heldBy": "由谁拿着",
+			"notAttached": "未附加",
+			"bone": "骨骼",
+			"heldByHint": "在该角色摆好姿势后跟随其手部。配合“举起”动作可拿起物品。",
+			"lookingAt": "注视",
+			"lookCamera": "摄像机",
+			"lookStraight": "正前方",
+			"lookHint": "两个主讲人都设为摄像机时，会一边盯着观众一边彼此对话。",
+			"speechLines": "{count, plural, other {# 句台词，最后一句在 {end} 秒结束。无声的间隙表示该角色在倾听。}}",
+			"transform": "变换",
+			"keyframeCount": "{count, plural, other {# 个关键帧}}",
+			"rotationDeg": "旋转（°）",
+			"scaleX": "缩放（×）",
+			"keyedHint": "输入数值会修改基础姿势。在有关键帧的通道上以关键帧为准——请在播放头处重新添加关键帧，让新数值生效。",
+			"actions": "动作",
+			"actionsHint": "仅限此骨骼自带的动作。添加在播放头处；动作之间角色会回到待机片段。",
+			"measuredSize": "实测尺寸",
+			"personHeight": "相当于一个人身高的 {ratio}×。"
+		},
+		"take": {
+			"title": "录制",
+			"nothingRecorded": "没有录制到任何内容。",
+			"summary": "{duration} 秒 · {samples, plural, other {# 个采样}} → {keyframes, plural, other {# 个关键帧}}，{cycles, plural, other {# 个循环}}",
+			"stop": "{count, plural, other {停止录制（# 个采样）}}",
+			"recordingHint": "用 WASD 或方向键移动，按 Shift 奔跑。从 {time} 秒开始录制。",
+			"gait": "步态",
+			"walk": "走",
+			"jog": "慢跑",
+			"run": "跑",
+			"record": "从 {time} 秒开始录制",
+			"replaceHint": "用这段表演替换此物体的关键帧和循环。"
+		}
+	},
+	"aiImageInspectorSection": {
+		"modes": {
+			"t2i": {
+				"label": "文生图",
+				"hint": "描述画面，由 Qwen-Image 渲染。图中的文字清晰可读。"
+			},
+			"i2i": {
+				"label": "图生图",
+				"hint": "从一张图片开始，描述你想要的修改。"
+			},
+			"compose": {
+				"label": "合成场景",
+				"hint": "把虚拟形象、物体和背景合成为一张图片，由你的提示词串联起来。"
+			}
+		},
+		"generateFailed": "生成失败",
+		"finishedWithoutImage": "生成已完成，但没有得到图片。",
+		"blockerPrompt": "请描述你想要的图片。",
+		"blockerStart": "请选择起始图片。",
+		"blockerReferences": "请至少添加一个虚拟形象、物体或参考图片。",
+		"signupDetail": "AI 图片在我们的服务器上渲染，这需要账号。",
+		"prompt": "提示词",
+		"promptPlaceholderCompose": "图片 1 中的人拿着图片 2 中的产品，站在图片 3 前面",
+		"promptPlaceholder": "图片应呈现的内容",
+		"startFrom": "起始图片",
+		"avatar": "虚拟形象",
+		"new": "新建",
+		"noAvatar": "无虚拟形象",
+		"objects": "物体",
+		"noObjects": "你的素材库中还没有物体。",
+		"otherReferences": "其他参考",
+		"referencePlaceholder": "背景或参考图片 URL",
+		"add": "添加",
+		"shape": "画幅",
+		"holdFor": "持续时间（秒）",
+		"references": "参考图（{count}）— 图片 1 在前",
+		"picture": "图片 {number}",
+		"cancel": "取消",
+		"regenerate": "重新生成",
+		"generate": "生成",
+		"deleteFailed": "无法删除",
+		"delete": "删除此 AI 图片"
+	},
+	"presenterSetupFields": {
+		"uploadFailed": "上传失败",
+		"characterUploadFailed": "无法上传角色图片。",
+		"vrmUploadedTitle": "VRM 已上传",
+		"vrmUploadedBody": "自定义虚拟形象已可使用。",
+		"vrmUploadFailed": "无法上传 VRM 文件。",
+		"mode": "模式",
+		"modeAvatar": "3D 虚拟形象",
+		"modeTalkingObject": "会说话的物体 / 角色",
+		"chooseAvatar": "选择虚拟形象",
+		"browseMore": "浏览更多",
+		"createYourOwn": "自己创建",
+		"libraryCharacter": "素材库角色",
+		"libraryPlaceholder": "使用素材库中的 3D 角色…",
+		"source": "来源",
+		"sourcePreset": "预设虚拟形象",
+		"sourceCustom": "上传自定义 VRM",
+		"replaceVrm": "替换 .vrm 文件",
+		"uploadVrm": "上传 .vrm 文件",
+		"createAt": "在 <link>M3 Character Studio</link> 中创建一个并导出为 .vrm",
+		"sourceAi": "AI 生成",
+		"sourceUpload": "上传的图片",
+		"render": "渲染",
+		"render2d": "2.5D（浏览器内）",
+		"render3d": "3D（GLB）",
+		"propPlaceholder": "道具主题，例如一枚友好的会说话的硬币",
+		"replaceCharacter": "替换角色图片",
+		"uploadCharacter": "上传角色图片",
+		"characterAlt": "角色",
+		"mouthKit": "口型套件",
+		"mouthDefault": "默认卡通",
+		"glbPlaceholder": "含 15 个 Oculus 视素变形的 .glb URL",
+		"placement": "位置",
+		"placementOverlay": "叠加 — 在画面上方的抠图",
+		"placementInScene": "在 3D 场景中 — 站在场景里",
+		"inSceneHint": "虚拟形象在场景内实时渲染，与场景共用摄像机和灯光，因此位置和大小要在 3D 检查器中以米为单位设置，而不是在这里。",
+		"position": "位置",
+		"positions": {
+			"corner": "角落",
+			"side": "侧边",
+			"center": "居中",
+			"full": "全屏"
+		},
+		"size": "大小"
+	},
+	"presenterPanel": {
+		"scriptRequiredTitle": "需要脚本",
+		"scriptRequiredBody": "请输入或生成主持人要说的文字。",
+		"contextUnavailableTitle": "上下文不可用",
+		"contextUnavailableBody": "无法从当前 URL 确定编辑器上下文。",
+		"synthesizing": "正在合成语音…",
+		"baking": "正在生成主持人视频…",
+		"adding": "正在添加到时间线…",
+		"addedTitle": "已添加主持人",
+		"addedInScene": "虚拟形象已带着音频和字幕站在 3D 场景中。请在 3D 检查器中以米为单位调整位置。",
+		"addedOverlay": "选中该片段，即可在检查器中更改其角色、脚本或语音。",
+		"failedTitle": "失败",
+		"failedBody": "无法添加主持人。详情请查看控制台。",
+		"title": "AI 主持人",
+		"intro": "添加一个 3D 虚拟形象或会说话的角色，在视频上念出你的脚本。",
+		"truncated": "脚本约 {script} 秒，但时间线只有 {timeline} 秒。主持人将被截断。",
+		"voiceHint": "下一个添加的主持人将使用的语言和声音。每个主持人都保留自己的声音，可在检查器中编辑。",
+		"generating": "正在生成主持人…",
+		"add": "将主持人添加到时间线",
+		"dragHint": "点击添加到开头，或拖到时间线上从该位置开始"
+	},
+	"musicLibraryPanel": {
+		"useForClip": "用于此片段",
+		"addAsNewClip": "添加为新片段",
+		"addToTimeline": "添加到时间线",
+		"loadFailed": "无法加载该音效",
+		"importFailed": "无法导入该音效",
+		"addedNewTrack": "已添加到新的音频轨道",
+		"addFailed": "无法添加该音效",
+		"addedToTimeline": "已添加到时间线",
+		"replaceFailed": "无法替换此片段",
+		"replaced": "已替换片段音频",
+		"header": "音乐与音效",
+		"royaltyFree": "免版税声音",
+		"swapHint": "替换此片段的声音，并保持其在时间线上的位置。",
+		"addHint": "添加一个单独的片段。",
+		"music": "音乐",
+		"soundFx": "音效",
+		"searchPlaceholder": "搜索声音...",
+		"all": "全部",
+		"noSounds": "未找到声音",
+		"adjustFilters": "试试调整筛选条件",
+		"tracksAvailable": "{count, plural, one {共 # 首曲目} other {共 # 首曲目}}",
+		"effectsAvailable": "{count, plural, one {共 # 个音效} other {共 # 个音效}}",
+		"genres": {
+			"electronic": "电子",
+			"cinematic": "电影感",
+			"pop": "流行",
+			"rock": "摇滚",
+			"hip-hop": "嘻哈",
+			"jazz": "爵士",
+			"classical": "古典",
+			"ambient": "氛围",
+			"lofi": "Lo-Fi",
+			"corporate": "商务",
+			"upbeat": "轻快",
+			"dramatic": "戏剧性"
+		},
+		"sfxCategories": {
+			"transitions": "转场",
+			"whoosh": "呼啸",
+			"impacts": "撞击",
+			"ui": "界面音效",
+			"nature": "自然",
+			"human": "人声",
+			"mechanical": "机械",
+			"musical": "乐器",
+			"cartoon": "卡通",
+			"horror": "恐怖",
+			"sci-fi": "科幻"
+		},
+		"moods": {
+			"happy": "欢快",
+			"sad": "悲伤",
+			"energetic": "活力",
+			"calm": "平静",
+			"tense": "紧张",
+			"romantic": "浪漫",
+			"inspiring": "励志",
+			"mysterious": "神秘",
+			"playful": "俏皮",
+			"dark": "暗黑",
+			"bright": "明亮",
+			"nostalgic": "怀旧"
+		}
+	},
+	"historyPanel": {
+		"title": "历史记录",
+		"undo": "撤销（{count}）",
+		"redo": "重做（{count}）",
+		"snapshots": "快照（{count}）",
+		"noSnapshots": "没有已保存的快照",
+		"restoreSnapshot": "恢复此快照",
+		"deleteSnapshot": "删除快照",
+		"snapshotName": "快照名称...",
+		"save": "保存",
+		"createSnapshot": "创建快照",
+		"noActions": "还没有操作",
+		"howMade": "制作过程",
+		"openOrUnfork": "打开原版或取消此行的分叉",
+		"restoreFallback": "将此字段恢复为流水线的值",
+		"reapply": "重新应用此字段",
+		"openParent": "打开原版",
+		"unfork": "取消此行的分叉",
+		"recentEdits": "最近的编辑",
+		"currentState": "当前状态",
+		"undoToHere": "撤销到此处",
+		"redoToHere": "重做到此处",
+		"grouped": "已分组",
+		"clip": "片段",
+		"actions": "{count, plural, one {# 个操作} other {# 个操作}}",
+		"redoable": "{count} 个可重做"
+	},
+	"photoEditorSection": {
+		"adjustments": {
+			"exposure": "曝光",
+			"brightness": "亮度",
+			"contrast": "对比度",
+			"saturation": "饱和度",
+			"temperature": "色温",
+			"highlights": "高光",
+			"shadows": "阴影",
+			"vibrance": "自然饱和度"
+		},
+		"notLoaded": "该图片的像素尚未加载，没有可打开的内容。",
+		"cloneSourceSet": "已设置仿制源。再次点击即可从该处绘制。",
+		"layerLocked": "该图层已锁定。",
+		"retouchFailed": "无法应用该修饰。",
+		"compositeFailed": "无法渲染合成图像。",
+		"clipUpdated": "片段现在使用编辑后的照片。撤销即可恢复原图。",
+		"renderedAs": "已在媒体库中渲染为“{name}”；片段未被更改。",
+		"intro": "将此图片作为图层堆栈打开，以进行合成、修饰和调整。编辑结果会作为新图片回到此片段上。",
+		"opening": "正在打开…",
+		"editAsLayers": "以图层方式编辑",
+		"cloneHint": "Alt+点击设置源，然后点击从该处绘制。",
+		"clickHint": "点击图片，在该位置应用所选工具。",
+		"selectLayer": "选择一个图层进行修饰。",
+		"adjustmentsTitle": "调整",
+		"flattening": "正在合并图层…",
+		"flatten": "合并图层",
+		"rendering": "正在渲染…",
+		"applyToClip": "应用到片段"
+	},
+	"photoLayersSection": {
+		"hideLayer": "隐藏图层",
+		"showLayer": "显示图层",
+		"unlockLayer": "解锁图层",
+		"lockLayer": "锁定图层",
+		"types": {
+			"image": "图片",
+			"adjustment": "调整",
+			"text": "文字",
+			"shape": "形状",
+			"smart": "智能"
+		},
+		"noLayers": "没有图层",
+		"addLayer": "添加图层",
+		"layers": "图层（{count}）",
+		"addNewLayer": "添加新图层",
+		"properties": "图层属性",
+		"duplicateLayer": "复制图层",
+		"duplicate": "复制",
+		"deleteLayer": "删除图层",
+		"delete": "删除"
+	},
+	"motionSection": {
+		"toastTitle": "运动",
+		"applyFailed": "无法应用运动效果。",
+		"trackingLost": "跟踪丢失了目标，片段将停留在固定位置。",
+		"look": "风格",
+		"looks": {
+			"clean": "简洁",
+			"punchy": "醒目",
+			"playful": "活泼",
+			"corporate": "商务",
+			"cinematic": "电影感"
+		},
+		"customHint": "此片段带有手动关键帧。调整下方任一旋钮会用风格的运动效果替换它们。",
+		"lookHint": "风格决定每个片段的运动、颜色和时间。调整下方的旋钮可为此片段单独覆盖。",
+		"advanced": "高级",
+		"knobs": {
+			"enter": "入场",
+			"rest": "停留",
+			"idle": "待机",
+			"exit": "离场",
+			"frame": "画框",
+			"path": "路径",
+			"emphasis": "强调",
+			"speed": "速度"
+		},
+		"custom": "自定义",
+		"follow": "跟随",
+		"followOptions": {
+			"none": "无",
+			"face": "面部",
+			"hand": "手部",
+			"custom": "自定义区域"
+		},
+		"toggles": {
+			"shadow": "阴影",
+			"avoidFace": "避开人脸",
+			"sound": "音效",
+			"snapToBeat": "卡点"
+		},
+		"project": "项目",
+		"graphicsSounds": "图形音效",
+		"saveAsMine": "保存为我的图形",
+		"nameGraphic": "为此图形命名",
+		"save": "保存",
+		"cancel": "取消",
+		"savedTitle": "已保存",
+		"savedBody": "“{name}”已在动态图形的“我的”下。",
+		"savedLocalTitle": "已保存在此浏览器中",
+		"savedLocalBody": "“{name}”已在动态图形的“我的”下。注册即可将其保存到你的账户。",
+		"saveFailed": "无法保存图形。",
+		"options": {
+			"none": "无",
+			"fade": "淡入淡出",
+			"fly-left": "从左飞入",
+			"fly-right": "从右飞入",
+			"fly-top": "从上飞入",
+			"fly-bottom": "从下飞入",
+			"drop": "落下",
+			"pop": "弹出",
+			"orbit": "环绕",
+			"spin-in": "旋转入场",
+			"unfold": "展开",
+			"pip-tl": "画中画 左上",
+			"pip-tr": "画中画 右上",
+			"pip-bl": "画中画 左下",
+			"pip-br": "画中画 右下",
+			"left": "左",
+			"right": "右",
+			"top": "上",
+			"bottom": "下",
+			"center": "居中",
+			"full": "全屏",
+			"float": "漂浮",
+			"bob": "上下浮动",
+			"breathe": "呼吸",
+			"sway": "摇摆",
+			"drift": "漂移",
+			"fly-back": "向后飞出",
+			"shrink": "缩小",
+			"drop-out": "落下离场",
+			"spin-out": "旋转离场",
+			"rounded": "圆角",
+			"circle": "圆形",
+			"pill": "胶囊",
+			"phone": "手机",
+			"laptop": "笔记本电脑",
+			"polaroid": "拍立得",
+			"glass": "玻璃",
+			"arc": "弧线",
+			"spiral": "螺旋",
+			"figure8": "8字形",
+			"bounce": "弹跳",
+			"zigzag": "之字形",
+			"shake": "抖动",
+			"pulse": "脉冲",
+			"glow": "发光",
+			"tilt3d": "3D 倾斜",
+			"flip3d": "3D 翻转",
+			"slow": "慢",
+			"normal": "正常",
+			"fast": "快"
+		}
+	},
+	"emphasisAnimationSection": {
+		"none": "无",
+		"reset": "重置",
+		"categories": {
+			"attention": "吸引注意",
+			"movement": "移动",
+			"rotation": "旋转",
+			"distortion": "变形",
+			"zoomPan": "缩放与平移"
+		},
+		"animations": {
+			"pulse": {
+				"label": "脉冲",
+				"description": "轻柔的缩放呼吸效果"
+			},
+			"heartbeat": {
+				"label": "心跳",
+				"description": "像心脏一样的双拍脉冲"
+			},
+			"flash": {
+				"label": "闪烁",
+				"description": "不透明度脉动效果"
+			},
+			"glow": {
+				"label": "发光",
+				"description": "缩放与不透明度脉冲"
+			},
+			"breathe": {
+				"label": "呼吸",
+				"description": "缓慢舒缓的缩放效果"
+			},
+			"shake": {
+				"label": "抖动",
+				"description": "快速左右抖动"
+			},
+			"bounce": {
+				"label": "弹跳",
+				"description": "上下弹跳"
+			},
+			"float": {
+				"label": "漂浮",
+				"description": "轻柔的漂浮运动"
+			},
+			"vibrate": {
+				"label": "震动",
+				"description": "随机的细小移动"
+			},
+			"wave": {
+				"label": "波浪",
+				"description": "波浪般的运动"
+			},
+			"spin": {
+				"label": "旋转",
+				"description": "持续旋转"
+			},
+			"swing": {
+				"label": "摆动",
+				"description": "钟摆式旋转"
+			},
+			"wobble": {
+				"label": "摇晃",
+				"description": "带旋转的摇晃"
+			},
+			"tilt": {
+				"label": "倾斜",
+				"description": "缓慢倾斜运动"
+			},
+			"tada": {
+				"label": "登登",
+				"description": "吸引注意的扭动"
+			},
+			"jello": {
+				"label": "果冻",
+				"description": "果冻般的挤压效果"
+			},
+			"rubber-band": {
+				"label": "橡皮筋",
+				"description": "弹性拉伸效果"
+			},
+			"flicker": {
+				"label": "闪动",
+				"description": "随机闪现闪隐"
+			},
+			"zoom-pulse": {
+				"label": "缩放脉冲",
+				"description": "放大再缩小"
+			},
+			"focus-zoom": {
+				"label": "焦点缩放",
+				"description": "放大到某点再返回"
+			},
+			"ken-burns": {
+				"label": "Ken Burns",
+				"description": "缓慢缩放并平移"
+			},
+			"pan-left": {
+				"label": "向左平移",
+				"description": "缓慢向左平移"
+			},
+			"pan-right": {
+				"label": "向右平移",
+				"description": "缓慢向右平移"
+			},
+			"pan-up": {
+				"label": "向上平移",
+				"description": "缓慢向上平移"
+			},
+			"pan-down": {
+				"label": "向下平移",
+				"description": "缓慢向下平移"
+			}
+		},
+		"speed": "速度",
+		"intensity": "强度",
+		"loop": "循环动画",
+		"timing": "时间",
+		"clipLength": "片段：{time}",
+		"startTime": "开始时间",
+		"duration": "时长",
+		"fullClip": "整个片段",
+		"resetFullClip": "重置为整个片段",
+		"focusZoomSettings": "焦点缩放设置",
+		"zoomScale": "缩放倍数",
+		"holdDuration": "停留时长",
+		"focusPoint": "焦点",
+		"xPosition": "X 位置",
+		"yPosition": "Y 位置",
+		"points": {
+			"tl": "左上",
+			"tc": "上",
+			"tr": "右上",
+			"ml": "左",
+			"c": "中",
+			"mr": "右",
+			"bl": "左下",
+			"bc": "下",
+			"br": "右下"
+		},
+		"footer": "强调动画在片段可见时播放（入场和离场期间不播放）"
+	},
+	"particleEffectsSection": {
+		"selectPreset": "选择效果预设...",
+		"add": "添加",
+		"emptyTitle": "尚未添加粒子效果",
+		"emptyHint": "在上方选择预设以添加效果",
+		"preview": "预览效果",
+		"enable": "启用",
+		"disable": "停用",
+		"remove": "移除效果",
+		"startTime": "开始时间（秒）",
+		"duration": "时长（秒）",
+		"settings": "粒子设置",
+		"particleCount": "粒子数量：{value}",
+		"speed": "速度：{value}",
+		"gravity": "重力：{value}",
+		"emissionRate": "发射速率：{value}",
+		"minSize": "最小尺寸：{value}",
+		"maxSize": "最大尺寸：{value}",
+		"turbulence": "湍流：{value}",
+		"blendMode": "混合模式",
+		"blend": {
+			"normal": "正常",
+			"add": "相加",
+			"multiply": "正片叠底",
+			"screen": "滤色"
+		},
+		"colors": "颜色（{count}）",
+		"addColor": "添加颜色",
+		"removeColor": "移除颜色",
+		"types": {
+			"dissolve": "溶解",
+			"explode": "爆炸",
+			"implode": "内爆",
+			"confetti": "彩纸",
+			"dust": "尘埃",
+			"sparkle": "闪光",
+			"disintegrate": "瓦解",
+			"pixelate": "像素化",
+			"shatter": "碎裂",
+			"morph": "变形"
+		},
+		"presets": {
+			"dissolve-soft": "柔和溶解",
+			"explode-burst": "爆炸迸发",
+			"implode-gather": "内爆聚合",
+			"confetti-celebration": "庆祝彩纸",
+			"dust-ambient": "环境尘埃",
+			"smoke-drift": "飘动烟雾",
+			"sparkle-magic": "魔法闪光",
+			"disintegrate-thanos": "瓦解消散",
+			"pixelate-retro": "像素破碎",
+			"shatter-glass": "玻璃碎裂",
+			"morph-transform": "形状变形",
+			"fire-trail": "火焰拖尾",
+			"snow-fall": "飘雪"
+		}
+	},
+	"nestedSequenceSection": {
+		"title": "嵌套序列",
+		"subtitle": "从所选内容创建复合片段",
+		"clipCount": "{count, plural, other {# 个片段}}",
+		"trackCount": "{count, plural, other {# 条轨道}}",
+		"instanceCount": "{count, plural, other {# 个实例}}",
+		"selectedCount": "{count, plural, other {已选择 # 个片段}}",
+		"flatten": "展平",
+		"duplicate": "复制",
+		"create": "创建复合片段",
+		"selectHint": "选择 2 个或更多片段以创建复合片段",
+		"library": "复合片段库",
+		"place": "放置到播放头",
+		"placeTitle": "将此复合片段的内容插入到播放头处",
+		"confirmRename": "保存名称",
+		"cancelRename": "取消重命名",
+		"rename": "重命名",
+		"delete": "删除",
+		"cannotDelete": "无法删除：存在实例",
+		"errorNoTrack": "放置复合片段前请先添加轨道",
+		"errorPlace": "无法放置此复合片段",
+		"errorInsert": "无法插入复合片段的内容",
+		"footer": "将片段组合为可复用的复合片段"
+	},
+	"transitionInspector": {
+		"direction": "方向",
+		"directions": {
+			"left": "左",
+			"right": "右",
+			"up": "上",
+			"down": "下"
+		},
+		"types": {
+			"crossfade": {
+				"name": "交叉淡化",
+				"description": "片段之间平滑过渡"
+			},
+			"dipToBlack": {
+				"name": "渐隐到黑",
+				"description": "经由黑场淡化"
+			},
+			"dipToWhite": {
+				"name": "渐隐到白",
+				"description": "经由白场淡化"
+			},
+			"wipe": {
+				"name": "擦除",
+				"description": "从一个片段擦除到另一个"
+			},
+			"slide": {
+				"name": "滑动",
+				"description": "进入片段滑过退出片段"
+			},
+			"zoom": {
+				"name": "缩放",
+				"description": "片段之间的缩放转场"
+			},
+			"push": {
+				"name": "推移",
+				"description": "进入片段推走退出片段"
+			}
+		},
+		"appliedTitle": "已应用转场",
+		"appliedBody": "已添加{type}转场（{duration} 秒）",
+		"failedTitle": "转场失败",
+		"failedBody": "无法应用转场",
+		"removeFailed": "无法移除转场",
+		"removed": "已移除转场",
+		"softness": "柔和度",
+		"pushOut": "推出",
+		"scale": "缩放",
+		"holdDuration": "停留时长",
+		"from": "起始",
+		"to": "结束",
+		"type": "转场类型",
+		"duration": "时长",
+		"parameters": "参数",
+		"remove": "移除转场",
+		"apply": "应用转场"
+	},
+	"beatSyncSection": {
+		"noClip": "未选择片段",
+		"title": "节拍同步",
+		"analyzing": "正在分析节拍...",
+		"detect": "从音频检测节拍",
+		"detectedBpm": "检测到的 BPM",
+		"confidence": "置信度",
+		"beatMarkers": "节拍标记",
+		"cutTrack": "剪切此轨道",
+		"every": "每",
+		"beats": "{count, plural, other {# 拍}}",
+		"cutOnEvery": "{count, plural, other {每 # 拍剪切一次}}",
+		"noVideoTrack": "没有可剪切的视频轨道",
+		"cutDone": "{count, plural, other {已按节拍剪切 # 次}}",
+		"noCuts": "未进行剪切 — 片段可能比节拍间隔更短",
+		"cutFailed": "无法按节拍剪切",
+		"clear": "清除节拍标记",
+		"showManual": "显示手动 BPM 设置",
+		"hideManual": "隐藏手动 BPM 设置",
+		"manualBpm": "手动 BPM",
+		"generateGrid": "以 {bpm} BPM 生成节拍网格",
+		"selectHint": "选择视频或音频片段以分析节拍",
+		"footer": "节拍检测会分析音频，找出节奏和节拍位置。可用它让剪切、转场或效果与音乐同步。"
+	},
+	"audioEffectsSection": {
+		"audioClip": "音频片段：{id}...",
+		"equalizer": "均衡器",
+		"compressor": "压缩器",
+		"threshold": "阈值",
+		"ratio": "比率",
+		"attack": "启动时间",
+		"release": "释放时间",
+		"reverb": "混响",
+		"roomSize": "房间大小",
+		"damping": "阻尼",
+		"wetDry": "干/湿比",
+		"delay": "延迟",
+		"time": "时间",
+		"feedback": "反馈",
+		"wetLevel": "湿声电平"
+	},
+	"audioTextSyncPanel": {
+		"intro": "将片段与此音频的节拍同步",
+		"detectBeats": "检测节拍",
+		"bpmDetected": "检测到的 BPM",
+		"beats": "节拍",
+		"selectTracks": "选择要与节拍同步的轨道：",
+		"noTracks": "未找到其他含片段的轨道。请先向其他轨道添加片段。",
+		"clipCount": "{count, plural, other {# 个片段}}",
+		"willSync": "{clips} 个片段将同步到 {beats} 个节拍",
+		"syncSettings": "同步设置",
+		"syncMode": "同步模式",
+		"modes": {
+			"smart": {
+				"label": "智能",
+				"desc": "调整时长以匹配最接近的节拍数"
+			},
+			"onePerBeat": {
+				"label": "每拍一个",
+				"desc": "每个片段正好占一拍"
+			},
+			"preserveDuration": {
+				"label": "保留时长",
+				"desc": "保留原始时长，将开头对齐到节拍"
+			}
+		},
+		"beatSubdivision": "节拍细分",
+		"offset": "偏移",
+		"downbeatsOnly": "仅强拍",
+		"allBeats": "所有节拍",
+		"downbeats": "强拍",
+		"preview": "预览：",
+		"clipN": "片段 {n}",
+		"andMore": "...还有 {count} 个",
+		"syncing": "正在同步...",
+		"syncClips": "将 {count} 个片段同步到节拍",
+		"reanalyze": "重新分析节拍"
+	},
+	"autoCutSilenceSection": {
+		"initializing": "正在初始化...",
+		"noSilenceTitle": "未检测到静音",
+		"noSilenceBody": "当前设置下未找到静音段。请尝试降低阈值。",
+		"analysisFailed": "分析失败",
+		"unknownError": "未知错误",
+		"preparing": "正在准备...",
+		"silenceRemoved": "已移除静音",
+		"removedSections": "{count, plural, other {已移除 # 个静音段}}",
+		"cutFailed": "剪切失败",
+		"silenceThreshold": "静音阈值",
+		"thresholdHint": "值越低检测到的静音越多",
+		"minDuration": "最短时长",
+		"minDurationHint": "要检测的最短静音长度",
+		"padBefore": "前留白",
+		"padAfter": "后留白",
+		"sectionsFound": "找到的静音段",
+		"totalSilence": "静音总计",
+		"totalOf": "{silence} 秒 / {total} 秒（{percent}%）",
+		"analyzing": "正在分析...",
+		"reanalyze": "重新分析",
+		"analyze": "分析",
+		"cutting": "正在剪切...",
+		"cutCount": "剪切 {count} 处",
+		"tip": "提示：按 Ctrl+Z 可一次撤销所有剪切"
+	},
+	"backgroundRemovalSection": {
+		"modes": {
+			"blur": "模糊",
+			"color": "颜色",
+			"image": "图片",
+			"transparent": "透明"
+		},
+		"readyTitle": "背景移除已就绪",
+		"readyBody": "效果将在播放时应用",
+		"fallbackTitle": "正在使用低精度备用方案",
+		"fallbackBody": "无法加载分割模型，正在使用简单的颜色截断。效果会比较粗糙。",
+		"unknownError": "未知错误",
+		"processingFailed": "处理失败",
+		"couldNotEnable": "无法启用背景移除",
+		"disabled": "已禁用背景移除",
+		"mediapipeTitle": "MediaPipe 自拍分割器 — 分割人物。",
+		"fallbackTooltip": "无法加载分割模型，改用简单的亮度/饱和度截断。边缘会比较粗糙，复杂背景无法干净移除。",
+		"segmentationModel": "分割模型",
+		"fallbackLabel": "备用方案（精度降低）",
+		"on": "开",
+		"off": "关",
+		"backgroundMode": "背景模式",
+		"blurAmount": "模糊程度",
+		"backgroundColor": "背景颜色",
+		"backgroundImage": "背景图片",
+		"chooseImage": "选择图片",
+		"imageLoaded": "图片已加载",
+		"edgeSmoothing": "边缘平滑",
+		"detectionThreshold": "检测阈值",
+		"info": "背景移除为实时处理。为获得最佳效果，请在预览后导出视频。"
+	},
+	"greenScreenSection": {
+		"clickToPick": "点击从视频中取色",
+		"presets": {
+			"green": "绿色",
+			"blue": "蓝色",
+			"magenta": "品红",
+			"cyan": "青色"
+		},
+		"title": "绿幕",
+		"subtitle": "移除视频中的背景颜色",
+		"disableChromaKey": "停用色度键",
+		"enableChromaKey": "启用色度键",
+		"keyColor": "抠像颜色",
+		"pickColor": "从视频中取色",
+		"pickHint": "点击视频预览以取色",
+		"tolerance": "容差",
+		"edgeSoftness": "边缘柔和度",
+		"spillSuppression": "溢色抑制",
+		"resetToDefaults": "恢复默认值",
+		"placeBelow": "在此片段下方放置视频片段作为背景",
+		"enableHint": "启用以移除背景颜色",
+		"enable": "启用绿幕"
+	},
+	"maskSection": {
+		"shapes": {
+			"rectangle": "矩形",
+			"ellipse": "椭圆",
+			"polygon": "多边形"
+		},
+		"shapeMask": "形状蒙版",
+		"drawnMask": "手绘蒙版",
+		"maskInverted": "蒙版已反转",
+		"maskNormal": "蒙版正常",
+		"duplicateMask": "复制蒙版",
+		"deleteMask": "删除蒙版",
+		"feathering": "羽化",
+		"expansion": "扩展",
+		"opacity": "不透明度",
+		"points": "点",
+		"needThreePoints": "蒙版至少需要 3 个点",
+		"removePoint": "移除点",
+		"inverted": "已反转",
+		"invert": "反转",
+		"keyframes": "{count, plural, other {# 个关键帧}}",
+		"noKeyframes": "无关键帧",
+		"title": "蒙版",
+		"subtitle": "控制片段的可见区域",
+		"addMaskShape": "添加蒙版形状",
+		"cancelDrawing": "取消绘制",
+		"drawFreehand": "在预览上手绘蒙版",
+		"drawing": "绘制中…",
+		"freehand": "手绘",
+		"masksCount": "蒙版（{count}）",
+		"clearAll": "全部清除",
+		"noMasks": "此片段没有蒙版",
+		"clickShape": "点击上方的形状以添加蒙版",
+		"footer": "蒙版控制片段的哪些部分可见"
+	},
+	"retouchingSection": {
+		"altClickSource": "Alt+点击设置仿制源",
+		"cloneSource": "仿制源",
+		"clear": "清除",
+		"tools": {
+			"spotHeal": {
+				"label": "污点修复",
+				"description": "通过采样周围像素去除瑕疵"
+			},
+			"cloneStamp": {
+				"label": "仿制图章",
+				"description": "将像素从源复制到目标"
+			},
+			"redEyeRemoval": {
+				"label": "去除红眼",
+				"description": "去除照片中的红眼"
+			}
+		},
+		"retouchingTools": "修饰工具",
+		"brushSettings": "画笔设置",
+		"size": "大小",
+		"hardness": "硬度",
+		"opacity": "不透明度",
+		"flow": "流量",
+		"howToUse": "使用方法",
+		"howTo": {
+			"spotHeal": "在瑕疵上点击并拖动即可去除。该工具会采样周围像素以无缝融合。",
+			"cloneStamp": "Alt+点击设置源点，然后涂抹以将像素从源复制到目标。",
+			"redEyeRemoval": "点击红眼即可自动检测并去除红眼效果。"
+		}
+	},
+	"lutLoader": {
+		"intensity": "强度",
+		"unsupportedFormat": "不支持的文件格式。请使用 .cube 或 .3dl 文件。",
+		"parseFailed": "无法解析 LUT 文件",
+		"loading": "正在加载...",
+		"loadLut": "加载 LUT（.cube、.3dl）",
+		"lutLoaded": "LUT 已加载",
+		"lutSize": "{size}x{size}x{size} LUT",
+		"removeLut": "移除 LUT",
+		"loadDifferent": "加载其他 LUT"
+	},
+	"colorWheelsControl": {
+		"doubleClickReset": "双击重置",
+		"dragToAdjust": "拖动以调整颜色。双击重置。",
+		"reset": "重置",
+		"shadows": "阴影",
+		"midtones": "中间调",
+		"highlights": "高光",
+		"lift": "提升（阴影）",
+		"gamma": "伽马（中间调）",
+		"gain": "增益（高光）"
+	}
+}

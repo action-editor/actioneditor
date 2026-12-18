@@ -1,0 +1,46 @@
+{
+	"exportPresets": {
+		"instagram-feed": {
+			"name": "Instagram 动态视频"
+		},
+		"broadcast-4k-master": {
+			"name": "4K 母版画质"
+		},
+		"broadcast-4k-60": {
+			"name": "4K 60fps 高动态"
+		},
+		"broadcast-4k": {
+			"name": "广播 4K UHD"
+		},
+		"broadcast-1080p-high": {
+			"name": "1080p 高画质"
+		},
+		"broadcast-hd": {
+			"name": "广播 HD 1080p"
+		},
+		"web-small": {
+			"name": "网页优化"
+		},
+		"archive-4k-prores": {
+			"name": "存档 4K ProRes"
+		},
+		"archive-master": {
+			"name": "存档母版 H.265"
+		},
+		"archive-1080p-prores": {
+			"name": "存档 1080p ProRes"
+		},
+		"archive-proxy": {
+			"name": "存档代理"
+		},
+		"audio-mp3-320": {
+			"name": "MP3 高音质"
+		},
+		"audio-wav": {
+			"name": "WAV 无损"
+		},
+		"audio-aac": {
+			"name": "AAC 高音质"
+		}
+	}
+}

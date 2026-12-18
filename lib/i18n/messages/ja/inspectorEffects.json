@@ -1,0 +1,364 @@
+{
+	"videoEffectsSection": {
+		"params": {
+			"value": "値",
+			"radius": "半径",
+			"amount": "量",
+			"midpoint": "中間点",
+			"feather": "ぼかし幅",
+			"size": "サイズ",
+			"offsetX": "オフセット X",
+			"offsetY": "オフセット Y",
+			"blur": "ぼかし",
+			"opacity": "不透明度",
+			"intensity": "強度",
+			"angle": "角度",
+			"distance": "距離",
+			"centerX": "中心 X",
+			"centerY": "中心 Y"
+		},
+		"effects": {
+			"brightness": "明るさ",
+			"contrast": "コントラスト",
+			"saturation": "彩度",
+			"hue": "色相",
+			"blur": "ぼかし",
+			"sharpen": "シャープ",
+			"vignette": "周辺減光",
+			"grain": "フィルムグレイン",
+			"temperature": "色温度",
+			"tint": "色かぶり補正",
+			"tonal": "トーン",
+			"chromaKey": "クロマキー",
+			"shadow": "ドロップシャドウ",
+			"glow": "グロー",
+			"motion-blur": "モーションブラー",
+			"radial-blur": "放射状ぼかし",
+			"chromatic-aberration": "色収差"
+		},
+		"categories": {
+			"Basic": "基本",
+			"Color": "カラー",
+			"Blur": "ぼかし",
+			"Creative": "クリエイティブ",
+			"Stylize": "スタイライズ"
+		},
+		"disable": "エフェクトを無効化",
+		"enable": "エフェクトを有効化",
+		"remove": "エフェクトを削除",
+		"addEffect": "+ エフェクトを追加",
+		"empty": "エフェクトは適用されていません"
+	},
+	"clipTransitionSection": {
+		"presets": {
+			"none": "なし",
+			"fade": "フェード",
+			"slide-left": "左へスライド",
+			"slide-right": "右へスライド",
+			"slide-up": "上へスライド",
+			"slide-down": "下へスライド",
+			"zoom-in": "ズームイン",
+			"zoom-out": "ズームアウト",
+			"rotate": "回転",
+			"blur": "ぼかし",
+			"iris-circle": "アイリス円",
+			"iris-rectangle": "アイリス矩形",
+			"iris-diamond": "アイリス菱形",
+			"iris-star": "アイリス星"
+		},
+		"easings": {
+			"linear": "リニア",
+			"ease-in": "イーズイン",
+			"ease-out": "イーズアウト",
+			"ease-in-out": "イーズインアウト"
+		},
+		"toastEntry": "開始: {preset}",
+		"toastExit": "終了: {preset}",
+		"toastApplied": "クリップアニメーションを適用しました",
+		"toastCleared": "アニメーションをクリアしました",
+		"entryAnimation": "開始アニメーション",
+		"exitAnimation": "終了アニメーション",
+		"duration": "長さ",
+		"easing": "イージング",
+		"apply": "トランジションを適用"
+	},
+	"audioDuckingSection": {
+		"title": "オーディオダッキング",
+		"subtitle": "話し声の間は音楽を自動で下げます",
+		"enabled": "ダッキング有効",
+		"disabled": "ダッキング無効",
+		"triggerSource": "トリガー元（音声トラック）",
+		"audioTrackFallback": "オーディオ {id}",
+		"noTriggerTrack": "トリガーにする別のオーディオトラックを追加してください",
+		"presets": "ダッキングプリセット",
+		"presetNames": {
+			"subtle": "控えめ",
+			"moderate": "標準",
+			"aggressive": "強め",
+			"podcast": "ポッドキャスト"
+		},
+		"threshold": "検出しきい値",
+		"decibels": "{value} dB",
+		"thresholdHint": "ダッキングを開始する音声レベル",
+		"reduction": "音量の低減",
+		"reductionHint": "BGM をどれだけ下げるか",
+		"timing": "タイミング設定",
+		"attack": "アタック",
+		"attackHint": "音声が始まってから音量が下がる速さ",
+		"release": "リリース",
+		"releaseHint": "音声が止まってから音量が戻る速さ",
+		"holdTime": "ホールド時間",
+		"holdTimeHint": "単語の間でダッキングを保つ最短時間",
+		"applyFailed": "ダッキングを適用できませんでした",
+		"analyzing": "解析中…",
+		"apply": "ダッキングを適用",
+		"applied": "ダッキングを適用しました",
+		"resultSummary": "{count, plural, other {音声区間 # 件}}、{seconds} 秒ダッキング",
+		"update": "更新",
+		"remove": "削除",
+		"footer": "このクリップに音量エンベロープを書き込みます。後から編集でき、書き出しにも含まれます",
+		"bridge": {
+			"analyzingClip": "クリップ {n}/{total} を解析中…",
+			"writingEnvelope": "音量エンベロープを書き込み中…",
+			"triggerTrackNotFound": "トリガートラックが見つかりません",
+			"clipNotFound": "ダッキングするクリップが見つかりません",
+			"nothingAboveThreshold": "トリガートラックに検出しきい値を超える音声がありません。しきい値を下げてみてください。"
+		}
+	},
+	"noiseReductionSection": {
+		"title": "ノイズ除去",
+		"threshold": "しきい値",
+		"reduction": "低減量",
+		"attack": "アタック",
+		"release": "リリース",
+		"learning": "学習中...",
+		"learned": "プロファイルを学習しました",
+		"failed": "失敗",
+		"learn": "ノイズプロファイルを学習",
+		"profile": "プロファイル: {id}...",
+		"sampleRate": "サンプルレート: {rate}Hz",
+		"clipNotFound": "クリップが見つかりません",
+		"noAudioData": "このクリップには音声データがありません",
+		"learnFailed": "ノイズプロファイルを学習できませんでした"
+	},
+	"adjustmentLayerSection": {
+		"effects": {
+			"brightness": "明るさ",
+			"contrast": "コントラスト",
+			"saturation": "彩度",
+			"blur": "ぼかし",
+			"sharpen": "シャープ",
+			"vignette": "周辺減光",
+			"tint": "色かぶり補正",
+			"exposure": "露出"
+		},
+		"defaultName": "調整 {number}",
+		"opacity": "不透明度",
+		"blendMode": "描画モード",
+		"effectsCount": "エフェクト（{count}）",
+		"duplicate": "複製",
+		"delete": "削除",
+		"title": "調整レイヤー",
+		"subtitle": "下のクリップに非破壊でエフェクトをかけます",
+		"add": "調整レイヤーを追加",
+		"trackLayers": "トラックのレイヤー（{count}）",
+		"otherLayers": "その他のレイヤー",
+		"footer": "下のすべてのクリップに色とエフェクトを適用します",
+		"blendModes": {
+			"normal": "通常",
+			"multiply": "乗算",
+			"screen": "スクリーン",
+			"overlay": "オーバーレイ",
+			"darken": "比較（暗）",
+			"lighten": "比較（明）",
+			"color-dodge": "覆い焼きカラー",
+			"color-burn": "焼き込みカラー",
+			"hard-light": "ハードライト",
+			"soft-light": "ソフトライト",
+			"difference": "差の絶対値",
+			"exclusion": "除外",
+			"hue": "色相",
+			"saturation": "彩度",
+			"color": "カラー",
+			"luminosity": "輝度"
+		}
+	},
+	"speedRampSection": {
+		"curveHint": "クリックでキーフレームを追加/削除",
+		"effectiveDuration": "実際の長さ: {duration}",
+		"playbackSpeed": "再生速度",
+		"reverse": "逆再生",
+		"pitchCorrect": "ピッチ補正",
+		"speedRamping": "速度ランプ",
+		"keyframeCount": "{count, plural, other {キーフレーム # 個}}",
+		"freezeFrames": "フリーズフレーム",
+		"freezeCount": "{count, plural, other {フリーズ # 個}}",
+		"addFreeze": "再生ヘッド位置にフリーズフレームを追加",
+		"freezeFor": "長さ",
+		"reset": "速度とエフェクトをリセット"
+	},
+	"filterPresetsPanel": {
+		"presets": {
+			"cinematic-teal-orange": {
+				"name": "ティール＆オレンジ",
+				"description": "ハリウッドの定番カラーグレード"
+			},
+			"cinematic-noir": {
+				"name": "フィルム・ノワール",
+				"description": "ハイコントラストのモノクロ"
+			},
+			"cinematic-blockbuster": {
+				"name": "ブロックバスター",
+				"description": "力強いハリウッド風ルック"
+			},
+			"vintage-70s": {
+				"name": "70年代レトロ",
+				"description": "温かく色あせた1970年代の雰囲気"
+			},
+			"vintage-polaroid": {
+				"name": "ポラロイド",
+				"description": "定番のインスタント写真風"
+			},
+			"vintage-vhs": {
+				"name": "VHS",
+				"description": "懐かしいVHSテープ風"
+			},
+			"vintage-sepia": {
+				"name": "セピア",
+				"description": "定番のセピア調"
+			},
+			"mood-dreamy": {
+				"name": "ドリーミー",
+				"description": "柔らかく幻想的な雰囲気"
+			},
+			"mood-moody": {
+				"name": "ムーディー",
+				"description": "暗く雰囲気のある質感"
+			},
+			"mood-golden-hour": {
+				"name": "ゴールデンアワー",
+				"description": "夕暮れの温かい光"
+			},
+			"mood-cold": {
+				"name": "クールブルー",
+				"description": "冷たく凍てつく雰囲気"
+			},
+			"color-vibrant": {
+				"name": "ビビッド",
+				"description": "力強く鮮やかな色"
+			},
+			"color-muted": {
+				"name": "くすみ",
+				"description": "柔らかく落ち着いた色合い"
+			},
+			"color-bw-classic": {
+				"name": "クラシック白黒",
+				"description": "時代を超えたモノクロ"
+			},
+			"color-bw-high-contrast": {
+				"name": "ハイコントラスト白黒",
+				"description": "ドラマチックなモノクロ"
+			},
+			"stylized-cyberpunk": {
+				"name": "サイバーパンク",
+				"description": "ネオンが光る近未来ルック"
+			},
+			"stylized-comic": {
+				"name": "コミック",
+				"description": "大胆なグラフィックノベル風"
+			},
+			"stylized-soft-glow": {
+				"name": "ソフトグロー",
+				"description": "ロマンチックなソフトフォーカス"
+			}
+		},
+		"effectTypes": {
+			"contrast": "コントラスト",
+			"saturation": "彩度",
+			"brightness": "明るさ",
+			"vignette": "周辺減光",
+			"sharpen": "シャープ",
+			"blur": "ぼかし",
+			"grain": "グレイン"
+		},
+		"categories": {
+			"cinematic": "シネマ",
+			"vintage": "ヴィンテージ",
+			"mood": "ムード",
+			"color": "カラー",
+			"stylized": "スタイライズ"
+		},
+		"clickToApply": "クリックで適用",
+		"toastApplied": "フィルターを適用しました",
+		"toastAppliedBody": "プリセット「{name}」を適用しました",
+		"toastRemoved": "フィルターを削除しました",
+		"selectClip": "フィルターを適用する動画クリップを選択してください",
+		"title": "フィルタープリセット",
+		"subtitle": "ワンクリックでカラーグレード",
+		"intensity": "強度",
+		"remove": "フィルターを削除",
+		"summary": "{categories} カテゴリ・{presets} 種類のプリセット"
+	},
+	"hslControls": {
+		"colors": {
+			"reds": {
+				"name": "レッド",
+				"short": "赤"
+			},
+			"oranges": {
+				"name": "オレンジ",
+				"short": "橙"
+			},
+			"yellows": {
+				"name": "イエロー",
+				"short": "黄"
+			},
+			"greens": {
+				"name": "グリーン",
+				"short": "緑"
+			},
+			"cyans": {
+				"name": "シアン",
+				"short": "シ"
+			},
+			"blues": {
+				"name": "ブルー",
+				"short": "青"
+			},
+			"purples": {
+				"name": "パープル",
+				"short": "紫"
+			},
+			"magentas": {
+				"name": "マゼンタ",
+				"short": "マ"
+			}
+		},
+		"resetAll": "すべてリセット",
+		"reset": "リセット",
+		"hue": "色相",
+		"saturation": "彩度",
+		"luminance": "輝度",
+		"adjusted": "{name}（調整済み）"
+	},
+	"scopesPanel": {
+		"generating": "スコープデータを生成中...",
+		"noFrame": "解析するフレームがありません",
+		"rgbParade": "RGB パレード",
+		"luminance": "輝度",
+		"showLuma": "輝度を表示",
+		"showRgb": "RGB を表示",
+		"waveform": "波形",
+		"vectorscope": "ベクトルスコープ",
+		"histogram": "ヒストグラム",
+		"waveformInfo": "波形はフレームの横方向の輝度分布を示します。",
+		"vectorscopeInfo": "ベクトルスコープは彩度と色相の分布を示します。",
+		"histogramInfo": "ヒストグラムは RGB と輝度の値の分布を示します。"
+	},
+	"curvesEditor": {
+		"hint": "クリックで点を追加 • ダブルクリックで削除",
+		"reset": "リセット",
+		"pointCount": "{count, plural, other {# 個の点}}",
+		"pointLabel": "カーブポイント {index}/{count}"
+	}
+}

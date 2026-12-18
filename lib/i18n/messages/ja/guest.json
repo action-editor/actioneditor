@@ -1,0 +1,81 @@
+{
+	"landing": {
+		"signUpFree": "無料でサインアップ",
+		"openEditor": "エディターを開く",
+		"openFullScreen": "全画面で開く",
+		"eyebrow": "AI動画編集とコンテンツ自動化",
+		"lead": "1つのワークスペースで、長い動画を仕上がった予約済みの投稿まで進められます。各ステップをエディターで手作業で行うことも、AIアシスタントに任せることもできます。",
+		"note": "お試しにアカウントは不要です。編集はブラウザー内で動作します。",
+		"liveNote": "これはブラウザー内で動いているエディターです。中をクリックして使えます。",
+		"stageLabel": "エディター（ライブ）",
+		"plansTitle": "プラン",
+		"plansSub": "エディターはお使いのデバイスで無料で動作します。有料プランではクラウドで実行し、AIで画像や動画を作成し、SNSアカウントに投稿します。",
+		"plansSubFree": "エディターはご自身のデバイスで無料で動作します。無料アカウントなら作業が保存され、AI は接続した計算環境（ご自身の Hugging Face Space または GPU マシン）で実行できます。",
+		"freeTag": "お使いのデバイスでフル機能のエディター。無料アカウントで追加されるもの：",
+		"buyNow": "今すぐ購入",
+		"fineCancel": "月額プランはいつでも解約できます。",
+		"endTitle": "自分の動画で試してみる",
+		"endSub": "エディターを開いて始めるか、無料でサインアップして作業を保存しましょう。",
+		"contactSupport": "サポートに問い合わせる",
+		"privacy": "プライバシー",
+		"licenses": "オープンソースライセンス"
+	},
+	"page": {
+		"loading": "エディターを読み込み中…",
+		"cannotRun": "このブラウザーではエディターを実行できません。動画デコードとWebGLが必要です。",
+		"cloudPitch": "無料登録すると作業がアカウントに保存され、エディターを実行できるデバイスで開けます。",
+		"signUpFree": "無料でサインアップ",
+		"logIn": "ログイン"
+	},
+	"workBar": {
+		"working": "処理中",
+		"ready": "待機中",
+		"nothingRunning": "{device, select, phone {このスマートフォンで実行中のものはありません} other {このコンピューターで実行中のものはありません}}",
+		"runningQueued": "{device, select, phone {このスマートフォンで} other {このコンピューターで}}{running}件実行中、{queued}件待機中",
+		"running": "{device, select, phone {このスマートフォンで} other {このコンピューターで}}{running}件実行中",
+		"queued": "{device, select, phone {このスマートフォンで} other {このコンピューターで}}{queued}件待機中",
+		"next": " · 次：{time} {label}",
+		"collapse": "作業リストを折りたたむ",
+		"expand": "作業リストを展開"
+	},
+	"phoneStrip": {
+		"runsHere": "{list}は{kind, select, tablet {このタブレット} other {このスマートフォン}}で{count, plural, other {動作します}}。",
+		"noEncoder": "このブラウザーは動画をエンコードできません。静止画、GIF、音声はここで書き出せます。",
+		"tooLarge": "{list}は、このブラウザーで使えるよりも多くのメモリが{count, plural, other {必要です}}。",
+		"signUp": "<link>無料でサインアップ</link>すると、クラウドで実行できます。",
+		"dismiss": "閉じる",
+		"features": {
+			"editing": "編集",
+			"export": "書き出し",
+			"transcription": "文字起こし",
+			"voiceover": "ナレーション",
+			"visualSearch": "ビジュアル検索",
+			"director": "AIディレクター"
+		}
+	},
+	"handoffBanner": {
+		"savedHere": "<b>{name}</b> はサインアップ前からこのコンピューターに保存されています。どこでも開けるようにアカウントに保存しますか？",
+		"uploading": "メディアをアップロード中 {n}/{total}…",
+		"savingTemplate": "テンプレートを保存中…",
+		"couldNotSave": "アカウントに保存できませんでした",
+		"save": "アカウントに保存",
+		"notNow": "後で"
+	},
+	"pipelineHandoff": {
+		"guestNote": "このデバイスに保存されています。下のダウンロードボタンでコピーを残せます。<link>無料でサインアップ</link>するとアカウントに移せます。",
+		"openFromAccount": "アカウントに移すには、アカウントのエディターから開いてください。",
+		"starting": "開始中",
+		"couldNotMove": "アカウントに移せませんでした",
+		"movedPartly": "アカウントに移しました。一部が移せなかったため、このコピーはこのデバイスに残ります：",
+		"deviceOnly": "このパイプラインはこのデバイスにのみ保存されています。",
+		"moveExplain": "アカウントに移すと、動画は文字起こしとビジョンデータと一緒にマイファイルに入り、テンプレート、フィード、ウェブサイトも保存済みの項目ごと移ります。文字起こしやインデックス作成はやり直しません。",
+		"moving": "移動中…",
+		"move": "アカウントに移す"
+	},
+	"livePlayer": {
+		"notHere": "このプレイリストはこのブラウザーにありません。作成したエディターのライブ配信パネルからプレーヤーを開いてください。",
+		"gestureDetail": "ブラウザーは、ウィンドウが一度クリックされるまで音声を再生しません。",
+		"offDetail": "エディターのライブ配信パネルで配信をオンにしてください。このウィンドウはすぐに追従します。",
+		"windowTitle": "ライブ配信プレーヤー"
+	}
+}

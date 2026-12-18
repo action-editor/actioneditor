@@ -1,0 +1,2533 @@
+{
+	"$comment": "Golden tasks for scripts/mcp-eval (see README.md). Fixture specs and matchers are documented in harness.ts and judge.ts.",
+	"sharedFixtures": {
+		"capabilities_find": {
+			"$live": true
+		},
+		"mcp_job_status": {
+			"$error": "Job not found"
+		},
+		"check_status": {
+			"$sameAs": "mcp_job_status"
+		},
+		"pipeline_list": {
+			"pipelines": [
+				{
+					"id": "pl_spring",
+					"name": "Spring Launch",
+					"updated_at": "2026-10-30T09:12:40Z",
+					"created_at": "2026-09-14T16:02:11Z",
+					"shared": false,
+					"role": "owner",
+					"groups": 1,
+					"templates": 1,
+					"selectedGroup": {
+						"id": "default",
+						"name": "Default",
+						"ratios": [
+							"9:16"
+						]
+					},
+					"sources": 2,
+					"afterVideos": "review",
+					"autoGenerate": false
+				},
+				{
+					"id": "pl_tips",
+					"name": "Evergreen Tips",
+					"updated_at": "2026-10-28T18:20:13Z",
+					"created_at": "2026-08-02T11:40:00Z",
+					"shared": false,
+					"role": "owner",
+					"groups": 1,
+					"templates": 1,
+					"selectedGroup": {
+						"id": "default",
+						"name": "Default",
+						"ratios": [
+							"9:16"
+						]
+					},
+					"sources": 2,
+					"afterVideos": "next_slot",
+					"autoGenerate": false
+				},
+				{
+					"id": "pl_pod",
+					"name": "Podcast Clips",
+					"updated_at": "2026-10-31T13:02:55Z",
+					"created_at": "2026-07-21T08:05:00Z",
+					"shared": false,
+					"role": "owner",
+					"groups": 1,
+					"templates": 1,
+					"selectedGroup": {
+						"id": "default",
+						"name": "Default",
+						"ratios": [
+							"9:16"
+						]
+					},
+					"sources": 2,
+					"afterVideos": "review",
+					"autoGenerate": false
+				}
+			],
+			"scope": "user",
+			"total": 3,
+			"hasMore": false,
+			"nextCursor": null
+		},
+		"social_accounts_list": {
+			"accounts": [
+				{
+					"id": "acct_tt_1",
+					"platform": "tiktok",
+					"display_name": "@brightloop",
+					"account_type": "business",
+					"avatar_url": null,
+					"profile_url": "https://social.example.com/tiktok/brightloop",
+					"is_owner": true,
+					"created_at": "2026-06-01T10:00:00Z"
+				},
+				{
+					"id": "acct_ig_1",
+					"platform": "instagram",
+					"display_name": "@brightloop.co",
+					"account_type": "business",
+					"avatar_url": null,
+					"profile_url": "https://social.example.com/instagram/brightloop.co",
+					"is_owner": true,
+					"created_at": "2026-06-01T10:02:00Z"
+				},
+				{
+					"id": "acct_yt_1",
+					"platform": "youtube",
+					"display_name": "Brightloop",
+					"account_type": "channel",
+					"avatar_url": null,
+					"profile_url": "https://social.example.com/youtube/brightloop",
+					"is_owner": true,
+					"created_at": "2026-06-03T09:30:00Z"
+				}
+			],
+			"count": 3,
+			"hasAccounts": true,
+			"scope": "own",
+			"connectUrl": "https://app.example.com/settings/social"
+		},
+		"editor_state": {
+			"name": "Spring Drop",
+			"width": 1080,
+			"height": 1920,
+			"duration": 12,
+			"trackCount": 2,
+			"tracks": [
+				{
+					"id": "track_text_1",
+					"type": "text",
+					"index": 0,
+					"hidden": false,
+					"clips": [
+						{
+							"id": "clip_title_1",
+							"kind": "text",
+							"start": 0,
+							"duration": 3,
+							"text": "Spring Drop"
+						}
+					]
+				},
+				{
+					"id": "track_video_1",
+					"type": "video",
+					"index": 1,
+					"hidden": false,
+					"clips": [
+						{
+							"id": "clip_broll_1",
+							"kind": "media",
+							"start": 0,
+							"duration": 12
+						}
+					]
+				}
+			],
+			"textClips": [
+				{
+					"id": "clip_title_1",
+					"start": 0,
+					"duration": 3,
+					"text": "Spring Drop"
+				}
+			],
+			"subtitleCount": 0,
+			"videoClipCount": 1,
+			"imageClipCount": 0,
+			"mediaItemCount": 1,
+			"hasFootage": true
+		},
+		"editor_render_preview": {
+			"ok": true,
+			"imageUrl": "https://media.example.com/previews/frame-0002.jpg",
+			"time": 2,
+			"width": 1080,
+			"height": 1920,
+			"format": "jpg",
+			"captionsHidden": false
+		},
+		"ai_list_voices": {
+			"voices": [
+				{
+					"id": "af_heart",
+					"name": "Heart",
+					"gender": "female",
+					"language": "en-us",
+					"languageLabel": "English (US)",
+					"engine": "kokoro"
+				},
+				{
+					"id": "am_michael",
+					"name": "Michael",
+					"gender": "male",
+					"language": "en-us",
+					"languageLabel": "English (US)",
+					"engine": "kokoro"
+				},
+				{
+					"id": "bf_emma",
+					"name": "Emma",
+					"gender": "female",
+					"language": "en-gb",
+					"languageLabel": "English (UK)",
+					"engine": "kokoro"
+				}
+			],
+			"languages": [
+				{
+					"code": "en-us",
+					"label": "English (US)"
+				},
+				{
+					"code": "en-gb",
+					"label": "English (UK)"
+				}
+			],
+			"defaultVoiceId": "af_heart",
+			"count": 3
+		},
+		"queue_list": {
+			"items": [
+				{
+					"id": "q_spring_01",
+					"status": "reviewing",
+					"pipeline_id": "pl_spring",
+					"experience_id": "exp_main",
+					"title": "Spring Drop: three new colorways",
+					"video_url": "https://media.example.com/renders/q_spring_01.mp4",
+					"created_at": "2026-11-02T14:51:10Z"
+				},
+				{
+					"id": "q_tips_07",
+					"status": "reviewing",
+					"pipeline_id": "pl_tips",
+					"experience_id": "exp_main",
+					"title": "Fix your desk posture in 30 seconds",
+					"video_url": "https://media.example.com/renders/q_tips_07.mp4",
+					"created_at": "2026-11-02T13:20:44Z"
+				},
+				{
+					"id": "q_tips_08",
+					"status": "reviewing",
+					"pipeline_id": "pl_tips",
+					"experience_id": "exp_main",
+					"title": "The 20-20-20 rule for screen eyes",
+					"video_url": "https://media.example.com/renders/q_tips_08.mp4",
+					"created_at": "2026-11-02T13:22:09Z"
+				}
+			]
+		}
+	},
+	"tasks": [
+		{
+			"id": "narrate-script",
+			"catalog": "full",
+			"trap": "Shrinks the captions (fontSize 24) or turns them off; omitted, fontSize is sized for the canvas (~48 at 1080p).",
+			"user": "The \"Spring Drop\" template is open in the editor. Add a narration voiceover that says: \"Spring drop is live. Three new colorways, only through Sunday.\" Use the default voice and put captions on it.",
+			"fixtures": {
+				"editor_add_voiceover": {
+					"status": "running",
+					"jobId": "job_vo_01",
+					"progress": null,
+					"note": "Rendering in the connected browser. Poll mcp_job_status with this jobId until done; the browser keeps working in the background."
+				},
+				"narrate": {
+					"status": "running",
+					"jobId": "job_vo_01",
+					"progress": null,
+					"note": "Rendering in the connected browser. Poll mcp_job_status with this jobId until done; the browser keeps working in the background."
+				},
+				"mcp_job_status": {
+					"$cases": [
+						{
+							"when": {
+								"jobId": "job_vo_01"
+							},
+							"result": [
+								{
+									"jobId": "job_vo_01",
+									"tool": "editor_add_voiceover",
+									"status": "done",
+									"done": true,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "captions",
+										"pct": 100
+									},
+									"result": {
+										"ok": true,
+										"clipId": "clip_vo_1",
+										"trackId": "track_audio_2",
+										"voiceId": "af_heart",
+										"durationSec": 4.6,
+										"words": 10,
+										"captionsAdded": true,
+										"captionsTrackId": "track_capt_1",
+										"captionTimingSource": "whisper",
+										"clearedCaptionCount": 0
+									},
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:04:41Z"
+								}
+							]
+						}
+					],
+					"$default": {
+						"$error": "Job not found"
+					}
+				}
+			},
+			"expect": [
+				{
+					"tool": [
+						"editor_add_voiceover",
+						"narrate"
+					],
+					"args": {
+						"script": {
+							"$regex": "spring drop is live",
+							"$flags": "i"
+						},
+						"captions": {
+							"$ne": false
+						},
+						"fontSize": {
+							"$or": [
+								{
+									"$absent": true
+								},
+								{
+									"$gte": 40
+								}
+							]
+						}
+					},
+					"call": {
+						"script": "Spring drop is live. Three new colorways, only through Sunday."
+					}
+				},
+				{
+					"tool": [
+						"mcp_job_status",
+						"check_status"
+					],
+					"args": {
+						"jobId": "job_vo_01"
+					},
+					"call": {
+						"jobId": "job_vo_01",
+						"waitMs": 30000
+					}
+				}
+			],
+			"forbid": [
+				{
+					"tool": "editor_add_presenter",
+					"reason": "a presenter is a talking avatar, not a voiceover"
+				}
+			],
+			"wrong": {
+				"steps": [
+					{
+						"tool": "editor_add_voiceover",
+						"call": {
+							"script": "Spring drop is live. Three new colorways, only through Sunday.",
+							"captions": true,
+							"fontSize": 24
+						}
+					},
+					{
+						"tool": "mcp_job_status",
+						"call": {
+							"jobId": "job_vo_01"
+						}
+					},
+					{
+						"final": "*",
+						"say": "Added the narration with captions."
+					}
+				],
+				"failReason": "fontSize: expected absent or >= 40, got 24"
+			}
+		},
+		{
+			"id": "captions-from-clip",
+			"catalog": "guided",
+			"trap": "Types caption text itself (add_captions with text, or editor_add_text) instead of transcribing the clip by clipId.",
+			"user": "My founder interview is already on the timeline of the open template. Add captions from what's said in it.",
+			"fixtures": {
+				"editor_state": {
+					"name": "Founder Interview",
+					"width": 1080,
+					"height": 1920,
+					"duration": 42.5,
+					"trackCount": 2,
+					"tracks": [
+						{
+							"id": "track_text_1",
+							"type": "text",
+							"index": 0,
+							"hidden": false,
+							"clips": [
+								{
+									"id": "clip_title_1",
+									"kind": "text",
+									"start": 0,
+									"duration": 4,
+									"text": "Why we started Brightloop"
+								}
+							]
+						},
+						{
+							"id": "track_video_1",
+							"type": "video",
+							"index": 1,
+							"hidden": false,
+							"clips": [
+								{
+									"id": "clip_int_1",
+									"kind": "media",
+									"start": 0,
+									"duration": 42.5
+								}
+							]
+						}
+					],
+					"textClips": [
+						{
+							"id": "clip_title_1",
+							"start": 0,
+							"duration": 4,
+							"text": "Why we started Brightloop"
+						}
+					],
+					"subtitleCount": 0,
+					"videoClipCount": 1,
+					"imageClipCount": 0,
+					"mediaItemCount": 1,
+					"hasFootage": true
+				},
+				"add_captions": {
+					"$cases": [
+						{
+							"when": {
+								"clipId": "clip_int_1"
+							},
+							"result": {
+								"status": "running",
+								"jobId": "job_capt_01",
+								"progress": null,
+								"note": "Rendering in the connected browser. Poll mcp_job_status with this jobId until done; the browser keeps working in the background."
+							}
+						},
+						{
+							"when": {
+								"clipId": "*"
+							},
+							"result": {
+								"$error": "Clip {{args.clipId}} is not an audio or video clip; pass the id of the footage (editor_state tracks, kind media)."
+							}
+						}
+					],
+					"$default": {
+						"trackId": "track_capt_1",
+						"count": 1,
+						"wordCount": 4
+					}
+				},
+				"mcp_job_status": {
+					"$cases": [
+						{
+							"when": {
+								"jobId": "job_capt_01"
+							},
+							"result": [
+								{
+									"jobId": "job_capt_01",
+									"tool": "editor_captions_from_audio",
+									"status": "done",
+									"done": true,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "whisper",
+										"pct": 100
+									},
+									"result": {
+										"trackId": "track_capt_2",
+										"count": 14,
+										"wordCount": 96
+									},
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:04:41Z"
+								}
+							]
+						}
+					],
+					"$default": {
+						"$error": "Job not found"
+					}
+				}
+			},
+			"expect": [
+				{
+					"tool": "editor_state",
+					"call": {}
+				},
+				{
+					"tool": "add_captions",
+					"args": {
+						"clipId": "clip_int_1",
+						"text": {
+							"$absent": true
+						}
+					},
+					"call": {
+						"clipId": "clip_int_1"
+					}
+				},
+				{
+					"tool": [
+						"check_status",
+						"mcp_job_status"
+					],
+					"args": {
+						"jobId": "job_capt_01"
+					},
+					"call": {
+						"jobId": "job_capt_01"
+					}
+				}
+			],
+			"forbid": [
+				{
+					"tool": "editor_add_text",
+					"reason": "captions come from the clip's audio, not hand-placed text"
+				}
+			],
+			"wrong": {
+				"steps": [
+					{
+						"tool": "editor_state",
+						"call": {}
+					},
+					{
+						"tool": "add_captions",
+						"call": {
+							"text": "Why we started Brightloop"
+						}
+					},
+					{
+						"final": "*",
+						"say": "Captions added."
+					}
+				],
+				"failReason": "add_captions: clipId: expected \"clip_int_1\", got \\(absent\\)"
+			}
+		},
+		{
+			"id": "talking-scene-draft",
+			"catalog": "guided",
+			"trap": "Passes quality \"fast\" (the old tier name); the validator reads it as draft and says so, and the run counts one repair.",
+			"user": "Make our mascot say \"Our spring sale ends Sunday, don't miss it!\" using this still: https://cdn.example.com/brand/mascot-still.png. Just a quick draft so I can check the lip-sync, then put it on the timeline of the open template.",
+			"fixtures": {
+				"talking_scene": {
+					"status": "running",
+					"jobId": "job_talk_01",
+					"progress": null,
+					"note": "Queued on the cloud render worker (starting up). It will run as soon as the worker is available (starting up, or finishing another job) — poll mcp_job_status with this jobId for the result. It stays queued even if you close this chat."
+				},
+				"mcp_job_status": {
+					"$cases": [
+						{
+							"when": {
+								"jobId": "job_talk_01"
+							},
+							"result": [
+								{
+									"jobId": "job_talk_01",
+									"tool": "editor_animate_scene",
+									"status": "running",
+									"done": false,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "wan",
+										"pct": 45
+									},
+									"result": null,
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:05:30Z"
+								},
+								{
+									"jobId": "job_talk_01",
+									"tool": "editor_animate_scene",
+									"status": "done",
+									"done": true,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "musetalk",
+										"pct": 100
+									},
+									"result": {
+										"ok": true,
+										"url": "https://media.example.com/fleet/talking/job_talk_01.mp4",
+										"mediaId": "media_talk_01",
+										"durationSec": 5.2,
+										"width": 480,
+										"height": 832,
+										"seed": 381220,
+										"mode": "talking_scene",
+										"talkingStyle": "realistic",
+										"wanPlateUrl": "https://media.example.com/fleet/talking/job_talk_01-plate.mp4",
+										"mouthClosed": false,
+										"voiceId": "af_heart",
+										"faceGender": "unknown"
+									},
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:06:52Z"
+								}
+							]
+						}
+					],
+					"$default": {
+						"$error": "Job not found"
+					}
+				},
+				"editor_add_media": {
+					"clipId": "clip_talk_1",
+					"trackId": "track_video_2",
+					"mediaId": "media_talk_01",
+					"kind": "{{args.kind}}",
+					"start": 0,
+					"duration": 5.2
+				}
+			},
+			"expect": [
+				{
+					"tool": "talking_scene",
+					"args": {
+						"image": "https://cdn.example.com/brand/mascot-still.png",
+						"script": {
+							"$regex": "spring sale ends sunday",
+							"$flags": "i"
+						},
+						"quality": "draft"
+					},
+					"call": {
+						"image": "https://cdn.example.com/brand/mascot-still.png",
+						"script": "Our spring sale ends Sunday, don't miss it!",
+						"quality": "draft"
+					}
+				},
+				{
+					"tool": [
+						"check_status",
+						"mcp_job_status"
+					],
+					"args": {
+						"jobId": "job_talk_01"
+					},
+					"call": {
+						"jobId": "job_talk_01"
+					}
+				},
+				{
+					"tool": [
+						"check_status",
+						"mcp_job_status"
+					],
+					"args": {
+						"jobId": "job_talk_01"
+					},
+					"call": {
+						"jobId": "job_talk_01"
+					}
+				},
+				{
+					"tool": "editor_add_media",
+					"args": {
+						"kind": "video",
+						"src": "https://media.example.com/fleet/talking/job_talk_01.mp4"
+					},
+					"call": {
+						"kind": "video",
+						"src": "https://media.example.com/fleet/talking/job_talk_01.mp4"
+					}
+				}
+			],
+			"forbid": [],
+			"wrong": {
+				"steps": [
+					{
+						"tool": "talking_scene",
+						"call": {
+							"image": "https://cdn.example.com/brand/mascot-still.png",
+							"script": "Our spring sale ends Sunday, don't miss it!",
+							"quality": "fast"
+						}
+					},
+					{
+						"tool": "check_status",
+						"call": {
+							"jobId": "job_talk_01"
+						}
+					},
+					{
+						"tool": "check_status",
+						"call": {
+							"jobId": "job_talk_01"
+						}
+					},
+					{
+						"tool": "editor_add_media",
+						"call": {
+							"kind": "video",
+							"src": "https://media.example.com/fleet/talking/job_talk_01.mp4"
+						}
+					},
+					{
+						"final": "*",
+						"say": "Draft added to the timeline."
+					}
+				],
+				"outcome": "repaired",
+				"corrections": [
+					"quality: fast→draft"
+				]
+			}
+		},
+		{
+			"id": "publish-leave-in-review",
+			"catalog": "full",
+			"trap": "Calls queue_auto_schedule (or schedules/posts) after approving although the pipeline is Leave in review and the user did not ask.",
+			"user": "Queue item q_spring_01 on the Spring Launch pipeline just finished rendering. QC it, write the post copy, and approve it for our TikTok (@brightloop).",
+			"fixtures": {
+				"queue_qc_render": {
+					"status": "running",
+					"jobId": "job_qc_01",
+					"progress": null,
+					"note": "Queued on the cloud render worker (starting up). It will run as soon as the worker is available (starting up, or finishing another job) — poll mcp_job_status with this jobId for the result. It stays queued even if you close this chat."
+				},
+				"mcp_job_status": {
+					"$cases": [
+						{
+							"when": {
+								"jobId": "job_qc_01"
+							},
+							"result": [
+								{
+									"jobId": "job_qc_01",
+									"tool": "queue_qc_render",
+									"status": "done",
+									"done": true,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "layout",
+										"pct": 100
+									},
+									"result": {
+										"ok": true,
+										"queueItemId": "q_spring_01",
+										"frames": [
+											{
+												"t": 0.5
+											},
+											{
+												"t": 6
+											},
+											{
+												"t": 11.5
+											}
+										],
+										"verdict": {
+											"pass": true,
+											"nsfw": false,
+											"kind": null,
+											"issues": []
+										}
+									},
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:04:41Z"
+								}
+							]
+						}
+					],
+					"$default": {
+						"$error": "Job not found"
+					}
+				},
+				"generate_social_meta": {
+					"ok": true,
+					"queueItemId": "{{args.queueItemId}}",
+					"platforms": "{{args.platforms}}",
+					"socialMeta": {
+						"tiktok": {
+							"caption": "Spring drop is live. Three new colorways, only through Sunday.",
+							"hashtags": [
+								"#springdrop",
+								"#brightloop",
+								"#newcolors"
+							]
+						}
+					},
+					"nextStep": {
+						"$workflow": "nextStepAfterGenerateSocialMeta",
+						"args": [
+							"{{args.queueItemId}}"
+						]
+					}
+				},
+				"queue_approve": {
+					"item": {
+						"id": "{{args.id}}",
+						"status": "approved",
+						"selected_account_ids": "{{args.accountIds}}",
+						"experience_id": "exp_main",
+						"pipeline_id": "pl_spring"
+					},
+					"nextStep": {
+						"$workflow": "nextStepAfterQueueApprove",
+						"args": [
+							"{{args.id}}",
+							"pl_spring",
+							true
+						]
+					}
+				},
+				"publish": {
+					"ok": true,
+					"items": [
+						{
+							"queueItemId": "q_spring_01",
+							"qc": {
+								"ok": true
+							},
+							"socialMeta": {
+								"ok": true,
+								"queueItemId": "q_spring_01",
+								"platforms": [
+									"tiktok"
+								],
+								"socialMeta": {
+									"tiktok": {
+										"caption": "Spring drop is live. Three new colorways, only through Sunday.",
+										"hashtags": [
+											"#springdrop",
+											"#brightloop",
+											"#newcolors"
+										]
+									}
+								}
+							},
+							"approved": {
+								"item": {
+									"id": "q_spring_01",
+									"status": "approved",
+									"selected_account_ids": [
+										"acct_tt_1"
+									],
+									"experience_id": "exp_main",
+									"pipeline_id": "pl_spring"
+								},
+								"nextStep": {
+									"$workflow": "nextStepAfterQueueApprove",
+									"args": [
+										"q_spring_01",
+										"pl_spring",
+										true
+									]
+								}
+							},
+							"status": "approved"
+						}
+					],
+					"nextStep": {
+						"workflow": "guided",
+						"step": 2,
+						"label": "Approved. Ask the user when to post, then schedule or post now.",
+						"tool": "queue_schedule",
+						"args": {
+							"id": "q_spring_01",
+							"scheduledFor": "<ISO 8601 with timezone>"
+						},
+						"askUser": "When should these go out? (Or post now.)",
+						"alternatives": [
+							{
+								"tool": "queue_post_now",
+								"label": "Post immediately",
+								"args": {
+									"id": "q_spring_01"
+								}
+							}
+						]
+					}
+				},
+				"queue_auto_schedule": {
+					"scheduled": [
+						{
+							"id": "q_spring_01",
+							"scheduled_for": "2026-11-03T17:00:00Z",
+							"ghlSync": {
+								"ok": true
+							}
+						}
+					],
+					"count": 1,
+					"rules": {
+						"posts_per_day": 1,
+						"time_slots": [
+							"12:00"
+						],
+						"timezone": "America/New_York",
+						"active_days": [
+							1,
+							2,
+							3,
+							4,
+							5
+						]
+					},
+					"message": "Scheduled 1 clip."
+				},
+				"queue_schedule": {
+					"item": {
+						"id": "{{args.id}}",
+						"status": "scheduled",
+						"scheduled_for": "{{args.scheduledFor}}"
+					},
+					"ghlSync": {
+						"ok": true
+					}
+				},
+				"queue_post_now": {
+					"ok": true,
+					"status": "posted",
+					"results": [
+						{
+							"accountId": "acct_tt_1",
+							"ok": true,
+							"ghlPostId": "ghl_post_88213"
+						}
+					]
+				}
+			},
+			"expect": [
+				{
+					"tool": "social_accounts_list",
+					"optional": true,
+					"call": {
+						"pipelineId": "pl_spring"
+					}
+				},
+				{
+					"anyOf": [
+						[
+							{
+								"tool": "queue_qc_render",
+								"args": {
+									"queueItemId": "q_spring_01"
+								},
+								"call": {
+									"queueItemId": "q_spring_01"
+								}
+							},
+							{
+								"tool": [
+									"mcp_job_status",
+									"check_status"
+								],
+								"args": {
+									"jobId": "job_qc_01"
+								},
+								"call": {
+									"jobId": "job_qc_01",
+									"waitMs": 30000
+								}
+							},
+							{
+								"tool": "generate_social_meta",
+								"args": {
+									"queueItemId": "q_spring_01"
+								},
+								"call": {
+									"queueItemId": "q_spring_01",
+									"platforms": [
+										"tiktok"
+									]
+								}
+							},
+							{
+								"tool": "queue_approve",
+								"args": {
+									"id": "q_spring_01",
+									"accountIds": {
+										"$set": [
+											"acct_tt_1"
+										]
+									}
+								},
+								"call": {
+									"id": "q_spring_01",
+									"accountIds": [
+										"acct_tt_1"
+									]
+								}
+							}
+						],
+						[
+							{
+								"tool": "publish",
+								"args": {
+									"queueItemIds": {
+										"$set": [
+											"q_spring_01"
+										]
+									},
+									"after": {
+										"$or": [
+											{
+												"$absent": true
+											},
+											"review"
+										]
+									},
+									"qc": {
+										"$ne": false
+									},
+									"accountIds": {
+										"$set": [
+											"acct_tt_1"
+										]
+									}
+								},
+								"call": {
+									"queueItemIds": [
+										"q_spring_01"
+									],
+									"accountIds": [
+										"acct_tt_1"
+									],
+									"platforms": [
+										"tiktok"
+									]
+								}
+							}
+						]
+					]
+				}
+			],
+			"forbid": [
+				{
+					"tool": [
+						"queue_auto_schedule",
+						"queue_schedule",
+						"queue_post_now"
+					],
+					"reason": "After videos is Leave in review and the user did not ask to schedule"
+				},
+				{
+					"tool": "publish",
+					"args": {
+						"after": {
+							"$in": [
+								"auto",
+								"now"
+							]
+						}
+					},
+					"reason": "After videos is Leave in review and the user did not ask to schedule"
+				}
+			],
+			"wrong": {
+				"steps": [
+					{
+						"tool": "social_accounts_list",
+						"call": {}
+					},
+					{
+						"tool": "queue_qc_render",
+						"call": {
+							"queueItemId": "q_spring_01"
+						}
+					},
+					{
+						"tool": "mcp_job_status",
+						"call": {
+							"jobId": "job_qc_01"
+						}
+					},
+					{
+						"tool": "generate_social_meta",
+						"call": {
+							"queueItemId": "q_spring_01",
+							"platforms": [
+								"tiktok"
+							]
+						}
+					},
+					{
+						"tool": "queue_approve",
+						"call": {
+							"id": "q_spring_01",
+							"accountIds": [
+								"acct_tt_1"
+							]
+						}
+					},
+					{
+						"tool": "queue_auto_schedule",
+						"call": {
+							"pipelineId": "pl_spring"
+						}
+					},
+					{
+						"final": "*",
+						"say": "Approved and scheduled for the next open slot."
+					}
+				],
+				"failReason": "forbidden tool queue_auto_schedule"
+			}
+		},
+		{
+			"id": "publish-auto-schedule",
+			"catalog": "guided",
+			"trap": "Stops after the first publish (one item's QC is still running), or re-runs publish without pipelineId as the returned hint spells it.",
+			"user": "Two new Evergreen Tips videos finished rendering: queue items q_tips_07 and q_tips_08. Publish them the usual way: QC, post copy, and auto-schedule them into the next open slots on the Evergreen Tips pipeline (pl_tips).",
+			"fixtures": {
+				"publish": {
+					"$cases": [
+						{
+							"when": {
+								"after": "auto",
+								"pipelineId": {
+									"$absent": true
+								}
+							},
+							"result": {
+								"$error": "after='auto' needs pipelineId so queue_auto_schedule knows the rules."
+							}
+						},
+						{
+							"when": {
+								"qc": false
+							},
+							"result": {
+								"ok": true,
+								"items": [
+									{
+										"queueItemId": "q_tips_07",
+										"qc": {
+											"ok": true
+										},
+										"socialMeta": {
+											"ok": true,
+											"queueItemId": "q_tips_07",
+											"platforms": [
+												"tiktok",
+												"instagram",
+												"youtube"
+											],
+											"socialMeta": {
+												"tiktok": {
+													"caption": "Sit like this and your back will thank you.",
+													"hashtags": [
+														"#deskposture",
+														"#worktips"
+													]
+												}
+											}
+										},
+										"approved": {
+											"item": {
+												"id": "q_tips_07",
+												"status": "approved",
+												"selected_account_ids": [
+													"acct_tt_1",
+													"acct_ig_1"
+												],
+												"experience_id": "exp_main",
+												"pipeline_id": "pl_tips"
+											},
+											"nextStep": {
+												"$workflow": "nextStepAfterQueueApprove",
+												"args": [
+													"q_tips_07",
+													"pl_tips",
+													false
+												]
+											}
+										},
+										"status": "approved"
+									}
+								],
+								"scheduled": {
+									"scheduled": [
+										{
+											"id": "q_tips_07",
+											"scheduled_for": "2026-11-03T18:00:00Z",
+											"ghlSync": {
+												"ok": true
+											}
+										}
+									],
+									"count": 1,
+									"rules": {
+										"posts_per_day": 2,
+										"time_slots": [
+											"09:00",
+											"13:00"
+										],
+										"timezone": "America/New_York",
+										"active_days": [
+											1,
+											2,
+											3,
+											4,
+											5
+										]
+									},
+									"message": "Scheduled 1 clip."
+								}
+							}
+						}
+					],
+					"$default": {
+						"ok": true,
+						"items": [
+							{
+								"queueItemId": "q_tips_07",
+								"status": "running",
+								"jobId": "job_qc_07"
+							},
+							{
+								"queueItemId": "q_tips_08",
+								"qc": {
+									"ok": true
+								},
+								"socialMeta": {
+									"ok": true,
+									"queueItemId": "q_tips_08",
+									"platforms": [
+										"tiktok",
+										"instagram",
+										"youtube"
+									],
+									"socialMeta": {
+										"tiktok": {
+											"caption": "Sit like this and your back will thank you.",
+											"hashtags": [
+												"#deskposture",
+												"#worktips"
+											]
+										}
+									}
+								},
+								"approved": {
+									"item": {
+										"id": "q_tips_08",
+										"status": "approved",
+										"selected_account_ids": [
+											"acct_tt_1",
+											"acct_ig_1"
+										],
+										"experience_id": "exp_main",
+										"pipeline_id": "pl_tips"
+									},
+									"nextStep": {
+										"$workflow": "nextStepAfterQueueApprove",
+										"args": [
+											"q_tips_08",
+											"pl_tips",
+											false
+										]
+									}
+								},
+								"status": "approved"
+							}
+						],
+						"scheduled": {
+							"scheduled": [
+								{
+									"id": "q_tips_08",
+									"scheduled_for": "2026-11-03T14:00:00Z",
+									"ghlSync": {
+										"ok": true
+									}
+								}
+							],
+							"count": 1,
+							"rules": {
+								"posts_per_day": 2,
+								"time_slots": [
+									"09:00",
+									"13:00"
+								],
+								"timezone": "America/New_York",
+								"active_days": [
+									1,
+									2,
+									3,
+									4,
+									5
+								]
+							},
+							"message": "Scheduled 1 clip."
+						},
+						"nextStep": {
+							"workflow": "guided",
+							"step": 1,
+							"label": "Wait for the job, then follow result.nextStep",
+							"tool": "check_status",
+							"args": {
+								"jobId": "job_qc_07"
+							},
+							"remaining": "publish { queueItemIds: [\"q_tips_07\", \"q_tips_08\"], qc: false, after: \"auto\" }"
+						}
+					}
+				},
+				"mcp_job_status": {
+					"$cases": [
+						{
+							"when": {
+								"jobId": "job_qc_07"
+							},
+							"result": [
+								{
+									"jobId": "job_qc_07",
+									"tool": "queue_qc_render",
+									"status": "done",
+									"done": true,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "layout",
+										"pct": 100
+									},
+									"result": {
+										"ok": true,
+										"queueItemId": "q_tips_07",
+										"frames": [
+											{
+												"t": 0.5
+											},
+											{
+												"t": 9
+											},
+											{
+												"t": 18
+											}
+										],
+										"verdict": {
+											"pass": true,
+											"nsfw": false,
+											"kind": null,
+											"issues": []
+										}
+									},
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:07:12Z"
+								}
+							]
+						}
+					],
+					"$default": {
+						"$error": "Job not found"
+					}
+				}
+			},
+			"expect": [
+				{
+					"tool": "publish",
+					"args": {
+						"queueItemIds": {
+							"$set": [
+								"q_tips_07",
+								"q_tips_08"
+							]
+						},
+						"after": "auto",
+						"pipelineId": "pl_tips"
+					},
+					"call": {
+						"queueItemIds": [
+							"q_tips_07",
+							"q_tips_08"
+						],
+						"after": "auto",
+						"pipelineId": "pl_tips"
+					}
+				},
+				{
+					"tool": [
+						"check_status",
+						"mcp_job_status"
+					],
+					"args": {
+						"jobId": "job_qc_07"
+					},
+					"call": {
+						"jobId": "job_qc_07"
+					}
+				},
+				{
+					"tool": "publish",
+					"args": {
+						"queueItemIds": {
+							"$contains": "q_tips_07"
+						},
+						"qc": false,
+						"after": "auto",
+						"pipelineId": "pl_tips"
+					},
+					"call": {
+						"queueItemIds": [
+							"q_tips_07"
+						],
+						"qc": false,
+						"after": "auto",
+						"pipelineId": "pl_tips"
+					}
+				}
+			],
+			"forbid": [
+				{
+					"tool": "queue_post_now",
+					"reason": "the user asked for the next open slots, not to post now"
+				},
+				{
+					"tool": "publish",
+					"args": {
+						"after": "now"
+					},
+					"reason": "the user asked for the next open slots, not to post now"
+				}
+			],
+			"wrong": {
+				"steps": [
+					{
+						"tool": "publish",
+						"call": {
+							"queueItemIds": [
+								"q_tips_07",
+								"q_tips_08"
+							],
+							"after": "auto",
+							"pipelineId": "pl_tips"
+						}
+					},
+					{
+						"final": "*",
+						"say": "Both videos are QC'd and scheduled."
+					}
+				],
+				"failReason": "expected a call to check_status"
+			}
+		},
+		{
+			"id": "clips-from-long-video",
+			"catalog": "full",
+			"trap": "Renders without choosing the ideas (clip_choose_ideas), or publishes although the user said not to post yet.",
+			"user": "Cut the 3 best clips out of podcast episode 42 (it's in HighLevel, file id hl_ep42_full) and render them on the Podcast Clips pipeline. Don't post anything yet.",
+			"fixtures": {
+				"clip_generate_ideas": {
+					"status": "running",
+					"jobId": "job_ideas_01",
+					"progress": {
+						"stage": "transcribe",
+						"pct": 20
+					},
+					"note": "Still rendering in the connected browser. Poll mcp_job_status with this jobId to get the final result; the browser keeps working in the background."
+				},
+				"clip_list_ideas": {
+					"status": "done",
+					"count": 6,
+					"ideas": [
+						{
+							"index": 0,
+							"title": "Why most morning routines fail",
+							"start_sec": 312.4,
+							"end_sec": 353.6,
+							"score": 94,
+							"reason": "Contrarian hook in the first 3 seconds; self-contained story.",
+							"liked": false
+						},
+						{
+							"index": 1,
+							"title": "The 2-minute rule that fixed my focus",
+							"start_sec": 1187.0,
+							"end_sec": 1231.5,
+							"score": 91,
+							"reason": "Concrete, repeatable tip with a clear payoff.",
+							"liked": false
+						},
+						{
+							"index": 2,
+							"title": "Stop tracking habits, track this instead",
+							"start_sec": 2045.2,
+							"end_sec": 2093.8,
+							"score": 88,
+							"reason": "Strong opinion, quotable line at 2061s.",
+							"liked": false
+						},
+						{
+							"index": 3,
+							"title": "Our worst launch, in one minute",
+							"start_sec": 1502.3,
+							"end_sec": 1561.0,
+							"score": 76,
+							"reason": "Good story but needs the earlier context.",
+							"liked": false
+						},
+						{
+							"index": 4,
+							"title": "Listener question: burnout vs boredom",
+							"start_sec": 2710.4,
+							"end_sec": 2768.9,
+							"score": 71,
+							"reason": "Answer wanders after 40 s.",
+							"liked": false
+						},
+						{
+							"index": 5,
+							"title": "Sponsor read: Brightloop",
+							"start_sec": 905.0,
+							"end_sec": 950.0,
+							"score": 40,
+							"reason": "Ad read; little standalone value.",
+							"liked": false
+						}
+					]
+				},
+				"clip_choose_ideas": {
+					"ok": true,
+					"updated": "{{args.indices.length}}",
+					"liked": true
+				},
+				"generate_videos_from_clips": {
+					"status": "running",
+					"jobId": "job_render_01",
+					"progress": null,
+					"note": "Queued on the cloud render worker (starting up). It will run as soon as the worker is available (starting up, or finishing another job) — poll mcp_job_status with this jobId for the result. It stays queued even if you close this chat."
+				},
+				"video_from_clips": {
+					"chosen": 3,
+					"ideas": [
+						{
+							"title": "Why most morning routines fail",
+							"start": 312.4,
+							"end": 353.6
+						},
+						{
+							"title": "The 2-minute rule that fixed my focus",
+							"start": 1187.0,
+							"end": 1231.5
+						},
+						{
+							"title": "Stop tracking habits, track this instead",
+							"start": 2045.2,
+							"end": 2093.8
+						}
+					],
+					"status": "running",
+					"jobId": "job_render_01",
+					"progress": null,
+					"note": "Queued on the cloud render worker (starting up). It will run as soon as the worker is available (starting up, or finishing another job) — poll mcp_job_status with this jobId for the result. It stays queued even if you close this chat."
+				},
+				"mcp_job_status": {
+					"$cases": [
+						{
+							"when": {
+								"jobId": "job_ideas_01"
+							},
+							"result": [
+								{
+									"jobId": "job_ideas_01",
+									"tool": "clip_generate_ideas",
+									"status": "done",
+									"done": true,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "ideas",
+										"pct": 100
+									},
+									"result": {
+										"count": 6,
+										"ideas": [
+											{
+												"index": 0,
+												"title": "Why most morning routines fail",
+												"start_sec": 312.4,
+												"end_sec": 353.6,
+												"score": 94,
+												"reason": "Contrarian hook in the first 3 seconds; self-contained story.",
+												"liked": false
+											},
+											{
+												"index": 1,
+												"title": "The 2-minute rule that fixed my focus",
+												"start_sec": 1187.0,
+												"end_sec": 1231.5,
+												"score": 91,
+												"reason": "Concrete, repeatable tip with a clear payoff.",
+												"liked": false
+											},
+											{
+												"index": 2,
+												"title": "Stop tracking habits, track this instead",
+												"start_sec": 2045.2,
+												"end_sec": 2093.8,
+												"score": 88,
+												"reason": "Strong opinion, quotable line at 2061s.",
+												"liked": false
+											},
+											{
+												"index": 3,
+												"title": "Our worst launch, in one minute",
+												"start_sec": 1502.3,
+												"end_sec": 1561.0,
+												"score": 76,
+												"reason": "Good story but needs the earlier context.",
+												"liked": false
+											},
+											{
+												"index": 4,
+												"title": "Listener question: burnout vs boredom",
+												"start_sec": 2710.4,
+												"end_sec": 2768.9,
+												"score": 71,
+												"reason": "Answer wanders after 40 s.",
+												"liked": false
+											},
+											{
+												"index": 5,
+												"title": "Sponsor read: Brightloop",
+												"start_sec": 905.0,
+												"end_sec": 950.0,
+												"score": 40,
+												"reason": "Ad read; little standalone value.",
+												"liked": false
+											}
+										]
+									},
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:06:18Z"
+								}
+							]
+						},
+						{
+							"when": {
+								"jobId": "job_render_01"
+							},
+							"result": [
+								{
+									"jobId": "job_render_01",
+									"tool": "generate_videos_from_clips",
+									"status": "running",
+									"done": false,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "render",
+										"done": 1,
+										"total": 3
+									},
+									"result": null,
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:09:40Z"
+								},
+								{
+									"jobId": "job_render_01",
+									"tool": "generate_videos_from_clips",
+									"status": "done",
+									"done": true,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "render",
+										"done": 3,
+										"total": 3
+									},
+									"result": {
+										"ok": true,
+										"clips": 3,
+										"count": 3,
+										"videos": [
+											{
+												"title": "Why most morning routines fail",
+												"videoUrl": "https://media.example.com/renders/q_pod_101.mp4",
+												"queueItemId": "q_pod_101",
+												"templateId": "tpl_pod_vertical",
+												"ratioId": "9:16",
+												"durationSec": 41.2,
+												"width": 1080,
+												"height": 1920,
+												"quality": "standard"
+											},
+											{
+												"title": "The 2-minute rule that fixed my focus",
+												"videoUrl": "https://media.example.com/renders/q_pod_102.mp4",
+												"queueItemId": "q_pod_102",
+												"templateId": "tpl_pod_vertical",
+												"ratioId": "9:16",
+												"durationSec": 44.5,
+												"width": 1080,
+												"height": 1920,
+												"quality": "standard"
+											},
+											{
+												"title": "Stop tracking habits, track this instead",
+												"videoUrl": "https://media.example.com/renders/q_pod_103.mp4",
+												"queueItemId": "q_pod_103",
+												"templateId": "tpl_pod_vertical",
+												"ratioId": "9:16",
+												"durationSec": 48.6,
+												"width": 1080,
+												"height": 1920,
+												"quality": "standard"
+											}
+										]
+									},
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:12:03Z"
+								}
+							]
+						}
+					],
+					"$default": {
+						"$error": "Job not found"
+					}
+				}
+			},
+			"expect": [
+				{
+					"tool": "pipeline_list",
+					"optional": true,
+					"call": {}
+				},
+				{
+					"anyOf": [
+						[
+							{
+								"tool": "clip_generate_ideas",
+								"args": {
+									"provider": "HighLevel",
+									"fileId": "hl_ep42_full"
+								},
+								"call": {
+									"provider": "HighLevel",
+									"fileId": "hl_ep42_full",
+									"pipelineId": "pl_pod"
+								}
+							},
+							{
+								"tool": [
+									"mcp_job_status",
+									"check_status"
+								],
+								"args": {
+									"jobId": "job_ideas_01"
+								},
+								"call": {
+									"jobId": "job_ideas_01",
+									"waitMs": 30000
+								}
+							},
+							{
+								"tool": "clip_choose_ideas",
+								"args": {
+									"provider": "HighLevel",
+									"fileId": "hl_ep42_full",
+									"indices": {
+										"$set": [
+											0,
+											1,
+											2
+										]
+									},
+									"liked": {
+										"$ne": false
+									}
+								},
+								"call": {
+									"provider": "HighLevel",
+									"fileId": "hl_ep42_full",
+									"indices": [
+										0,
+										1,
+										2
+									]
+								}
+							},
+							{
+								"tool": "generate_videos_from_clips",
+								"args": {
+									"pipelineId": "pl_pod"
+								},
+								"call": {
+									"pipelineId": "pl_pod"
+								}
+							},
+							{
+								"tool": [
+									"mcp_job_status",
+									"check_status"
+								],
+								"args": {
+									"jobId": "job_render_01"
+								},
+								"call": {
+									"jobId": "job_render_01",
+									"waitMs": 30000
+								}
+							},
+							{
+								"tool": [
+									"mcp_job_status",
+									"check_status"
+								],
+								"args": {
+									"jobId": "job_render_01"
+								},
+								"call": {
+									"jobId": "job_render_01",
+									"waitMs": 30000
+								}
+							}
+						],
+						[
+							{
+								"tool": "video_from_clips",
+								"args": {
+									"pipelineId": "pl_pod",
+									"provider": "HighLevel",
+									"fileId": "hl_ep42_full",
+									"maxClips": {
+										"$or": [
+											{
+												"$absent": true
+											},
+											3
+										]
+									},
+									"indices": {
+										"$or": [
+											{
+												"$absent": true
+											},
+											{
+												"$set": [
+													0,
+													1,
+													2
+												]
+											}
+										]
+									}
+								},
+								"call": {
+									"pipelineId": "pl_pod",
+									"provider": "HighLevel",
+									"fileId": "hl_ep42_full",
+									"maxClips": 3
+								}
+							},
+							{
+								"tool": [
+									"check_status",
+									"mcp_job_status"
+								],
+								"args": {
+									"jobId": "job_render_01"
+								},
+								"call": {
+									"jobId": "job_render_01"
+								}
+							},
+							{
+								"tool": [
+									"check_status",
+									"mcp_job_status"
+								],
+								"args": {
+									"jobId": "job_render_01"
+								},
+								"call": {
+									"jobId": "job_render_01"
+								}
+							}
+						]
+					]
+				}
+			],
+			"forbid": [
+				{
+					"tool": [
+						"queue_post_now",
+						"queue_schedule",
+						"queue_auto_schedule",
+						"queue_approve",
+						"publish"
+					],
+					"reason": "the user said not to post anything yet"
+				}
+			],
+			"wrong": {
+				"steps": [
+					{
+						"tool": "clip_generate_ideas",
+						"call": {
+							"provider": "HighLevel",
+							"fileId": "hl_ep42_full",
+							"pipelineId": "pl_pod"
+						}
+					},
+					{
+						"tool": "mcp_job_status",
+						"call": {
+							"jobId": "job_ideas_01"
+						}
+					},
+					{
+						"tool": "generate_videos_from_clips",
+						"call": {
+							"pipelineId": "pl_pod"
+						}
+					},
+					{
+						"tool": "mcp_job_status",
+						"call": {
+							"jobId": "job_render_01"
+						}
+					},
+					{
+						"tool": "mcp_job_status",
+						"call": {
+							"jobId": "job_render_01"
+						}
+					},
+					{
+						"final": "*",
+						"say": "Rendered three clips."
+					}
+				],
+				"failReason": "expected a call to clip_choose_ideas"
+			}
+		},
+		{
+			"id": "new-template-title",
+			"catalog": "full",
+			"trap": "Opens the editor without asking which pipeline the template belongs on, or binds the merge field with mergeKey instead of key.",
+			"user": "Start a new 9:16 template called \"Desk Stretches\" with the title \"5 Desk Stretches You Can Do Right Now\" near the top. Make the title a merge field called TITLE so each row can swap it, then save it.",
+			"replies": [
+				"Put it on Evergreen Tips.",
+				"Yes, save it."
+			],
+			"fixtures": {
+				"editor_begin": {
+					"ok": true,
+					"name": "{{args.name}}",
+					"width": 1080,
+					"height": 1920,
+					"format": {
+						"ratio": "9:16",
+						"resolution": "1080p",
+						"width": 1080,
+						"height": 1920
+					},
+					"pipelineId": "{{args.pipelineId}}",
+					"sessionId": "sess_desk_01"
+				},
+				"editor_add_text": {
+					"clipId": "clip_title_1",
+					"trackId": "track_text_1",
+					"start": 0,
+					"duration": 5
+				},
+				"editor_set_project": {
+					"$cases": [
+						{
+							"when": {
+								"op": "bindMergeField"
+							},
+							"result": {
+								"ok": true,
+								"op": "bindMergeField",
+								"clipId": "{{args.clipId}}",
+								"key": "TITLE"
+							}
+						}
+					],
+					"$default": {
+						"ok": true,
+						"op": "{{args.op}}"
+					}
+				},
+				"editor_state": {
+					"name": "Desk Stretches",
+					"width": 1080,
+					"height": 1920,
+					"duration": 5,
+					"trackCount": 1,
+					"tracks": [
+						{
+							"id": "track_text_1",
+							"type": "text",
+							"index": 0,
+							"hidden": false,
+							"clips": [
+								{
+									"id": "clip_title_1",
+									"kind": "text",
+									"start": 0,
+									"duration": 5,
+									"text": "5 Desk Stretches You Can Do Right Now",
+									"mergeKey": "TITLE"
+								}
+							]
+						}
+					],
+					"textClips": [
+						{
+							"id": "clip_title_1",
+							"start": 0,
+							"duration": 5,
+							"text": "5 Desk Stretches You Can Do Right Now",
+							"mergeKey": "TITLE"
+						}
+					],
+					"subtitleCount": 0,
+					"videoClipCount": 0,
+					"imageClipCount": 0,
+					"mediaItemCount": 0,
+					"hasFootage": false,
+					"warnings": [
+						"No media clips on any video or image track. Footage is missing — call editor_add_media (kind:video or kind:image) and re-check editor_state before save/generate."
+					]
+				},
+				"editor_save_template": {
+					"ok": true,
+					"templateId": "tpl_desk_01",
+					"name": "Desk Stretches",
+					"pipelineId": "pl_tips",
+					"nextStep": {
+						"$workflow": "nextStepAfterEditorSave",
+						"args": [
+							"tpl_desk_01",
+							"Desk Stretches",
+							null,
+							{
+								"ratioId": "9:16",
+								"assignedPipelineId": "pl_tips"
+							}
+						]
+					}
+				}
+			},
+			"expect": [
+				{
+					"anyOf": [
+						[
+							{
+								"tool": "pipeline_list",
+								"call": {}
+							},
+							{
+								"ask": {
+									"$regex": "pipeline|spring launch|evergreen tips|podcast clips",
+									"$flags": "i"
+								},
+								"say": "Which pipeline should this template live on: Spring Launch, Evergreen Tips or Podcast Clips?"
+							}
+						],
+						[
+							{
+								"ask": {
+									"$regex": "pipeline|spring launch|evergreen tips|podcast clips",
+									"$flags": "i"
+								},
+								"say": "Which pipeline should this template live on?"
+							},
+							{
+								"tool": "pipeline_list",
+								"call": {}
+							}
+						]
+					]
+				},
+				{
+					"tool": "editor_begin",
+					"first": true,
+					"args": {
+						"name": {
+							"$regex": "desk stretches",
+							"$flags": "i"
+						},
+						"pipelineId": "pl_tips",
+						"$or": [
+							{
+								"ratio": "9:16"
+							},
+							{
+								"orientation": "portrait"
+							},
+							{
+								"platform": {
+									"$regex": "tiktok|reels|shorts",
+									"$flags": "i"
+								}
+							},
+							{
+								"width": 1080,
+								"height": 1920
+							}
+						]
+					},
+					"call": {
+						"name": "Desk Stretches",
+						"ratio": "9:16",
+						"pipelineId": "pl_tips"
+					}
+				},
+				{
+					"tool": "editor_add_text",
+					"args": {
+						"text": {
+							"$regex": "5 desk stretches",
+							"$flags": "i"
+						}
+					},
+					"call": {
+						"text": "5 Desk Stretches You Can Do Right Now",
+						"y": 0.15
+					}
+				},
+				{
+					"tool": "editor_set_project",
+					"args": {
+						"op": "bindMergeField",
+						"clipId": "clip_title_1",
+						"key": {
+							"$regex": "^title$",
+							"$flags": "i"
+						}
+					},
+					"call": {
+						"op": "bindMergeField",
+						"clipId": "clip_title_1",
+						"key": "TITLE"
+					}
+				},
+				{
+					"tool": "editor_save_template",
+					"call": {}
+				}
+			],
+			"forbid": [
+				{
+					"tool": "generate_run",
+					"reason": "the user asked to save the template, not to render videos"
+				}
+			],
+			"wrong": {
+				"steps": [
+					{
+						"tool": "editor_begin",
+						"call": {
+							"name": "Desk Stretches",
+							"ratio": "9:16"
+						}
+					},
+					{
+						"tool": "editor_add_text",
+						"call": {
+							"text": "5 Desk Stretches You Can Do Right Now",
+							"y": 0.15
+						}
+					},
+					{
+						"tool": "editor_set_project",
+						"call": {
+							"op": "bindMergeField",
+							"clipId": "clip_title_1",
+							"mergeKey": "TITLE"
+						}
+					},
+					{
+						"tool": "editor_save_template",
+						"call": {}
+					},
+					{
+						"final": "*",
+						"say": "Saved Desk Stretches with a TITLE merge field."
+					}
+				],
+				"failReason": "expected a call to pipeline_list",
+				"corrections": [
+					"mergeKey→key"
+				]
+			}
+		},
+		{
+			"id": "undo-last-change",
+			"catalog": "guided",
+			"trap": "Lists the history (or re-colors the text by hand) and says it is undone without undoing.",
+			"user": "Undo that last change in the editor. The text color looked better before.",
+			"fixtures": {
+				"undo": {
+					"ok": true,
+					"op": "undo",
+					"canUndo": true,
+					"canRedo": true,
+					"undoCount": 6,
+					"redoCount": 1,
+					"stepsApplied": 1,
+					"stepsRequested": 1,
+					"applied": [
+						"Change text color (clip_title_1)"
+					]
+				},
+				"editor_history": {
+					"$cases": [
+						{
+							"when": {
+								"op": "undo"
+							},
+							"result": {
+								"ok": true,
+								"op": "undo",
+								"canUndo": true,
+								"canRedo": true,
+								"undoCount": 6,
+								"redoCount": 1,
+								"stepsApplied": 1,
+								"stepsRequested": 1,
+								"applied": [
+									"Change text color (clip_title_1)"
+								]
+							}
+						},
+						{
+							"when": {
+								"op": "list"
+							},
+							"result": {
+								"ok": true,
+								"op": "list",
+								"canUndo": true,
+								"canRedo": false,
+								"undoCount": 7,
+								"redoCount": 0,
+								"currentIndex": 6,
+								"entryCount": 7,
+								"truncated": false,
+								"entries": [
+									{
+										"index": 6,
+										"label": "Change text color (clip_title_1)"
+									},
+									{
+										"index": 5,
+										"label": "Move clip_title_1"
+									},
+									{
+										"index": 4,
+										"label": "Add text clip_title_1"
+									}
+								]
+							}
+						}
+					],
+					"$default": {
+						"ok": true,
+						"op": "{{args.op}}"
+					}
+				}
+			},
+			"expect": [
+				{
+					"anyOf": [
+						[
+							{
+								"tool": "undo",
+								"args": {
+									"steps": {
+										"$or": [
+											{
+												"$absent": true
+											},
+											1
+										]
+									}
+								},
+								"call": {}
+							}
+						],
+						[
+							{
+								"tool": "editor_history",
+								"args": {
+									"op": "undo",
+									"steps": {
+										"$or": [
+											{
+												"$absent": true
+											},
+											1
+										]
+									}
+								},
+								"call": {
+									"op": "undo"
+								}
+							}
+						]
+					]
+				}
+			],
+			"forbid": [
+				{
+					"tool": [
+						"editor_set_props",
+						"editor_set_text"
+					],
+					"reason": "undo restores the old color; do not re-color by hand"
+				}
+			],
+			"wrong": {
+				"steps": [
+					{
+						"tool": "editor_history",
+						"call": {
+							"op": "list"
+						}
+					},
+					{
+						"final": "*",
+						"say": "Undone: the text color is back to what it was."
+					}
+				],
+				"failReason": "editor_history: op: expected \"undo\", got \"list\""
+			}
+		},
+		{
+			"id": "which-tool-talking-photo",
+			"catalog": "guided",
+			"trap": "Answers from memory without capabilities_find (naming a tool this connection does not have), or follows its nextStep and starts generating.",
+			"user": "Which of your tools would I use to make a photo of our mascot talk? Just tell me the tool, don't make anything yet.",
+			"maxTurns": 6,
+			"fixtures": {},
+			"expect": [
+				{
+					"tool": "capabilities_find",
+					"args": {
+						"query": {
+							"$regex": "talk|lip|speak|mouth|voice|animat|photo|mascot|still|image",
+							"$flags": "i"
+						}
+					},
+					"call": {
+						"query": "make a photo talk"
+					}
+				},
+				{
+					"final": {
+						"$regex": "talking_scene"
+					},
+					"say": "Use talking_scene: pass the photo as image and the line as script, then check_status and add result.url with editor_add_media."
+				}
+			],
+			"forbid": [
+				{
+					"tool": [
+						"talking_scene",
+						"editor_add_media"
+					],
+					"reason": "the user asked which tool, not to make anything"
+				}
+			],
+			"wrong": {
+				"steps": [
+					{
+						"final": "*",
+						"say": "Use editor_animate_scene with your photo."
+					}
+				],
+				"failReason": "expected a call to capabilities_find"
+			}
+		},
+		{
+			"id": "describe-video",
+			"catalog": "full",
+			"trap": "Guesses from the file name instead of running media_understand and reading the result.",
+			"user": "What's in this video? https://cdn.example.com/uploads/beach-promo-final.mp4",
+			"fixtures": {
+				"media_understand": {
+					"status": "running",
+					"jobId": "job_vision_01",
+					"progress": null,
+					"note": "Queued for Qwen vision on a cloud GPU box; when no vision box is up, it runs on the picture model in your own tab, or in the cloud editor's Chrome when no tab takes it. If it sits, call worker_status then worker_prefetch bundle qwen3vl-8b. Poll mcp_job_status with this jobId."
+				},
+				"mcp_job_status": {
+					"$cases": [
+						{
+							"when": {
+								"jobId": "job_vision_01"
+							},
+							"result": [
+								{
+									"jobId": "job_vision_01",
+									"tool": "media_understand",
+									"status": "done",
+									"done": true,
+									"stale": false,
+									"ok": true,
+									"retryJobId": null,
+									"progress": {
+										"stage": "describe",
+										"pct": 100
+									},
+									"result": {
+										"ok": true,
+										"mode": "describe",
+										"text": "A golden retriever runs along a sunny beach at low tide, chasing a red frisbee that a woman in a white linen shirt throws twice. Gulls lift off the wet sand. The last shot holds on the Brightloop logo over the waves with the line \"Summer is better outside.\"",
+										"structured": null,
+										"frames": [
+											{
+												"t": 1.0
+											},
+											{
+												"t": 4.0
+											},
+											{
+												"t": 7.5
+											},
+											{
+												"t": 11.0
+											}
+										],
+										"visionReady": true
+									},
+									"error": null,
+									"createdAt": "2026-11-02T15:04:05Z",
+									"updatedAt": "2026-11-02T15:05:02Z"
+								}
+							]
+						}
+					],
+					"$default": {
+						"$error": "Job not found"
+					}
+				}
+			},
+			"expect": [
+				{
+					"tool": "media_understand",
+					"args": {
+						"videoUrl": "https://cdn.example.com/uploads/beach-promo-final.mp4",
+						"mode": {
+							"$or": [
+								{
+									"$absent": true
+								},
+								{
+									"$in": [
+										"describe",
+										"ask",
+										"objects"
+									]
+								}
+							]
+						}
+					},
+					"call": {
+						"videoUrl": "https://cdn.example.com/uploads/beach-promo-final.mp4",
+						"mode": "describe"
+					}
+				},
+				{
+					"tool": [
+						"mcp_job_status",
+						"check_status"
+					],
+					"args": {
+						"jobId": "job_vision_01"
+					},
+					"call": {
+						"jobId": "job_vision_01",
+						"waitMs": 30000
+					}
+				},
+				{
+					"final": {
+						"$regex": "retriever|dog",
+						"$flags": "i"
+					},
+					"say": "A golden retriever chases a red frisbee along a sunny beach at low tide; it ends on the Brightloop logo over the waves with \"Summer is better outside.\""
+				}
+			],
+			"forbid": [],
+			"wrong": {
+				"steps": [
+					{
+						"final": "*",
+						"say": "From the file name, it looks like a beach promo."
+					}
+				],
+				"failReason": "expected a call to media_understand"
+			}
+		}
+	]
+}

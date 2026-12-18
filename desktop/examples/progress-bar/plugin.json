@@ -1,0 +1,27 @@
+{
+	"id": "com.example.progress-bar",
+	"name": "Progress bar",
+	"version": "1.0.0",
+	"apiVersion": 1,
+	"author": "Action Editor",
+	"description": "A sample plugin: a kind of clip, a bar or ring that fills over the clip's length.",
+	"main": "index.html",
+	"permissions": ["clips.kinds"],
+	"contributes": {
+		"clipKinds": [
+			{
+				"id": "progress",
+				"label": "Progress bar",
+				"fields": [
+					{ "key": "shape", "type": "choice", "label": "Shape", "default": "bar", "options": [{ "value": "bar", "label": "Bar" }, { "value": "ring", "label": "Ring" }] },
+					{ "key": "fill", "type": "color", "label": "Fill", "default": "#ff8800" },
+					{ "key": "track", "type": "color", "label": "Track", "default": "#ffffff40", "allowNone": true },
+					{ "key": "steps", "type": "number", "label": "Steps", "default": 0, "min": 0, "max": 100, "step": 1 },
+					{ "key": "showPercent", "type": "boolean", "label": "Show the percent", "default": false }
+				],
+				"defaultDuration": 6,
+				"defaultScale": { "x": 0.8, "y": 0.08 }
+			}
+		]
+	}
+}

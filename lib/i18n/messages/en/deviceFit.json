@@ -1,0 +1,22 @@
+{
+	"models": {
+		"whisper": "Speech recognition (Whisper)",
+		"kokoro": "The Kokoro voice model",
+		"clip": "The CLIP search model",
+		"vision-index": "The vision index",
+		"translate": "The translation model",
+		"translate-m2m100": "The translation model for this pair",
+		"talking-portrait": "The talking-portrait models",
+		"director-llm": "The AI Director's language model",
+		"writing-llm": "The model that writes social copy",
+		"vlm": "The picture model"
+	},
+	"needsMemory": "{model} needs about {need} of memory; {kind, select, tablet {this tablet's browser} other {this phone's browser}} allows about {allow}.",
+	"notOnPhone": "{model} does not run in a phone's browser.",
+	"cloudOption": "A free account can run it in the cloud instead.",
+	"signUpFree": "Sign up free",
+	"cardsNeedModel": "Writing a video's cards needs a language model this device cannot run.",
+	"captionsNotOnDevice": "Captions could not be transcribed on this device.",
+	"mb": "{n} MB",
+	"gb": "{n} GB"
+}

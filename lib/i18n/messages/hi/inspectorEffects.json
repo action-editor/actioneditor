@@ -1,0 +1,364 @@
+{
+	"videoEffectsSection": {
+		"params": {
+			"value": "मान",
+			"radius": "त्रिज्या",
+			"amount": "मात्रा",
+			"midpoint": "मध्य बिंदु",
+			"feather": "फ़ेदर",
+			"size": "आकार",
+			"offsetX": "ऑफ़सेट X",
+			"offsetY": "ऑफ़सेट Y",
+			"blur": "ब्लर",
+			"opacity": "अपारदर्शिता",
+			"intensity": "तीव्रता",
+			"angle": "कोण",
+			"distance": "दूरी",
+			"centerX": "केंद्र X",
+			"centerY": "केंद्र Y"
+		},
+		"effects": {
+			"brightness": "ब्राइटनेस",
+			"contrast": "कंट्रास्ट",
+			"saturation": "सैचुरेशन",
+			"hue": "ह्यू",
+			"blur": "ब्लर",
+			"sharpen": "शार्पन",
+			"vignette": "विनेट",
+			"grain": "फ़िल्म ग्रेन",
+			"temperature": "तापमान",
+			"tint": "टिंट",
+			"tonal": "टोनल",
+			"chromaKey": "क्रोमा की",
+			"shadow": "ड्रॉप शैडो",
+			"glow": "ग्लो",
+			"motion-blur": "मोशन ब्लर",
+			"radial-blur": "रेडियल ब्लर",
+			"chromatic-aberration": "क्रोमैटिक एबरेशन"
+		},
+		"categories": {
+			"Basic": "बेसिक",
+			"Color": "रंग",
+			"Blur": "ब्लर",
+			"Creative": "क्रिएटिव",
+			"Stylize": "स्टाइलाइज़"
+		},
+		"disable": "इफ़ेक्ट बंद करें",
+		"enable": "इफ़ेक्ट चालू करें",
+		"remove": "इफ़ेक्ट हटाएं",
+		"addEffect": "+ इफ़ेक्ट जोड़ें",
+		"empty": "कोई इफ़ेक्ट लागू नहीं"
+	},
+	"clipTransitionSection": {
+		"presets": {
+			"none": "कोई नहीं",
+			"fade": "फ़ेड",
+			"slide-left": "बाएं स्लाइड",
+			"slide-right": "दाएं स्लाइड",
+			"slide-up": "ऊपर स्लाइड",
+			"slide-down": "नीचे स्लाइड",
+			"zoom-in": "ज़ूम इन",
+			"zoom-out": "ज़ूम आउट",
+			"rotate": "घुमाएं",
+			"blur": "ब्लर",
+			"iris-circle": "आइरिस वृत्त",
+			"iris-rectangle": "आइरिस आयत",
+			"iris-diamond": "आइरिस डायमंड",
+			"iris-star": "आइरिस स्टार"
+		},
+		"easings": {
+			"linear": "लीनियर",
+			"ease-in": "ईज़ इन",
+			"ease-out": "ईज़ आउट",
+			"ease-in-out": "ईज़ इन-आउट"
+		},
+		"toastEntry": "प्रवेश: {preset}",
+		"toastExit": "निकास: {preset}",
+		"toastApplied": "क्लिप एनिमेशन लागू हुआ",
+		"toastCleared": "एनिमेशन हटाए गए",
+		"entryAnimation": "प्रवेश एनिमेशन",
+		"exitAnimation": "निकास एनिमेशन",
+		"duration": "अवधि",
+		"easing": "ईज़िंग",
+		"apply": "ट्रांज़िशन लागू करें"
+	},
+	"audioDuckingSection": {
+		"title": "ऑडियो डकिंग",
+		"subtitle": "बोलने पर संगीत अपने-आप धीमा करें",
+		"enabled": "डकिंग चालू",
+		"disabled": "डकिंग बंद",
+		"triggerSource": "ट्रिगर स्रोत (वॉइस ट्रैक)",
+		"audioTrackFallback": "ऑडियो {id}",
+		"noTriggerTrack": "ट्रिगर के लिए एक और ऑडियो ट्रैक जोड़ें",
+		"presets": "डकिंग प्रीसेट",
+		"presetNames": {
+			"subtle": "हल्का",
+			"moderate": "मध्यम",
+			"aggressive": "तेज़",
+			"podcast": "पॉडकास्ट"
+		},
+		"threshold": "डिटेक्शन थ्रेशोल्ड",
+		"decibels": "{value} dB",
+		"thresholdHint": "डकिंग शुरू करने वाला आवाज़ स्तर",
+		"reduction": "वॉल्यूम में कमी",
+		"reductionHint": "बैकग्राउंड संगीत कितना धीमा करें",
+		"timing": "टाइमिंग नियंत्रण",
+		"attack": "अटैक",
+		"attackHint": "आवाज़ शुरू होने पर वॉल्यूम कितनी जल्दी घटे",
+		"release": "रिलीज़",
+		"releaseHint": "आवाज़ रुकने पर वॉल्यूम कितनी जल्दी लौटे",
+		"holdTime": "होल्ड समय",
+		"holdTimeHint": "शब्दों के बीच डक रहने का न्यूनतम समय",
+		"applyFailed": "डकिंग लागू नहीं हो सकी",
+		"analyzing": "विश्लेषण हो रहा है…",
+		"apply": "डकिंग लागू करें",
+		"applied": "डकिंग लागू हुई",
+		"resultSummary": "{count, plural, one {# स्पीच हिस्सा} other {# स्पीच हिस्से}}, {seconds} सेकंड डक",
+		"update": "अपडेट करें",
+		"remove": "हटाएं",
+		"footer": "इस क्लिप पर वॉल्यूम एनवेलप लिखता है — बाद में बदला जा सकता है और एक्सपोर्ट में शामिल होता है",
+		"bridge": {
+			"analyzingClip": "{total} में से क्लिप {n} का विश्लेषण हो रहा है…",
+			"writingEnvelope": "वॉल्यूम एनवेलप लिखा जा रहा है…",
+			"triggerTrackNotFound": "ट्रिगर ट्रैक नहीं मिला",
+			"clipNotFound": "डक करने वाली क्लिप नहीं मिली",
+			"nothingAboveThreshold": "ट्रिगर ट्रैक पर डिटेक्शन थ्रेशोल्ड से ऊपर कोई ऑडियो नहीं है। कम थ्रेशोल्ड आज़माएँ।"
+		}
+	},
+	"noiseReductionSection": {
+		"title": "नॉइज़ रिडक्शन",
+		"threshold": "थ्रेशोल्ड",
+		"reduction": "कमी",
+		"attack": "अटैक",
+		"release": "रिलीज़",
+		"learning": "सीख रहा है...",
+		"learned": "प्रोफ़ाइल सीख ली गई",
+		"failed": "विफल",
+		"learn": "नॉइज़ प्रोफ़ाइल सीखें",
+		"profile": "प्रोफ़ाइल: {id}...",
+		"sampleRate": "सैंपल रेट: {rate}Hz",
+		"clipNotFound": "क्लिप नहीं मिली",
+		"noAudioData": "इस क्लिप के लिए कोई ऑडियो डेटा नहीं है",
+		"learnFailed": "नॉइज़ प्रोफ़ाइल नहीं सीखी जा सकी"
+	},
+	"adjustmentLayerSection": {
+		"effects": {
+			"brightness": "ब्राइटनेस",
+			"contrast": "कंट्रास्ट",
+			"saturation": "सैचुरेशन",
+			"blur": "ब्लर",
+			"sharpen": "शार्पन",
+			"vignette": "विनेट",
+			"tint": "टिंट",
+			"exposure": "एक्सपोज़र"
+		},
+		"defaultName": "एडजस्टमेंट {number}",
+		"opacity": "अपारदर्शिता",
+		"blendMode": "ब्लेंड मोड",
+		"effectsCount": "इफ़ेक्ट ({count})",
+		"duplicate": "डुप्लिकेट करें",
+		"delete": "हटाएं",
+		"title": "एडजस्टमेंट लेयर",
+		"subtitle": "नीचे की क्लिप पर नॉन-डिस्ट्रक्टिव इफ़ेक्ट",
+		"add": "एडजस्टमेंट लेयर जोड़ें",
+		"trackLayers": "ट्रैक लेयर ({count})",
+		"otherLayers": "अन्य लेयर",
+		"footer": "नीचे की सभी क्लिप पर रंग और इफ़ेक्ट लागू करें",
+		"blendModes": {
+			"normal": "नॉर्मल",
+			"multiply": "मल्टिप्लाई",
+			"screen": "स्क्रीन",
+			"overlay": "ओवरले",
+			"darken": "डार्कन",
+			"lighten": "लाइटन",
+			"color-dodge": "कलर डॉज",
+			"color-burn": "कलर बर्न",
+			"hard-light": "हार्ड लाइट",
+			"soft-light": "सॉफ़्ट लाइट",
+			"difference": "डिफ़रेंस",
+			"exclusion": "एक्सक्लूज़न",
+			"hue": "ह्यू",
+			"saturation": "सैचुरेशन",
+			"color": "कलर",
+			"luminosity": "ल्यूमिनोसिटी"
+		}
+	},
+	"speedRampSection": {
+		"curveHint": "कीफ़्रेम जोड़ने/हटाने के लिए क्लिक करें",
+		"effectiveDuration": "प्रभावी अवधि: {duration}",
+		"playbackSpeed": "प्लेबैक स्पीड",
+		"reverse": "उल्टा चलाएं",
+		"pitchCorrect": "पिच सुधारें",
+		"speedRamping": "स्पीड रैंपिंग",
+		"keyframeCount": "{count, plural, one {# कीफ़्रेम} other {# कीफ़्रेम}}",
+		"freezeFrames": "फ़्रीज़ फ़्रेम",
+		"freezeCount": "{count, plural, one {# फ़्रीज़} other {# फ़्रीज़}}",
+		"addFreeze": "प्लेहेड पर फ़्रीज़ फ़्रेम जोड़ें",
+		"freezeFor": "तक",
+		"reset": "स्पीड और इफ़ेक्ट रीसेट करें"
+	},
+	"filterPresetsPanel": {
+		"presets": {
+			"cinematic-teal-orange": {
+				"name": "टील और ऑरेंज",
+				"description": "क्लासिक हॉलीवुड कलर ग्रेड"
+			},
+			"cinematic-noir": {
+				"name": "फ़िल्म न्वार",
+				"description": "हाई कंट्रास्ट ब्लैक एंड व्हाइट"
+			},
+			"cinematic-blockbuster": {
+				"name": "ब्लॉकबस्टर",
+				"description": "दमदार हॉलीवुड लुक"
+			},
+			"vintage-70s": {
+				"name": "70 के दशक का रेट्रो",
+				"description": "गर्म, फीका 1970 का लुक"
+			},
+			"vintage-polaroid": {
+				"name": "Polaroid",
+				"description": "क्लासिक इंस्टेंट फ़ोटो लुक"
+			},
+			"vintage-vhs": {
+				"name": "VHS",
+				"description": "पुरानी VHS टेप जैसा इफ़ेक्ट"
+			},
+			"vintage-sepia": {
+				"name": "सीपिया",
+				"description": "क्लासिक सीपिया टोन"
+			},
+			"mood-dreamy": {
+				"name": "ड्रीमी",
+				"description": "कोमल, स्वप्निल माहौल"
+			},
+			"mood-moody": {
+				"name": "मूडी",
+				"description": "गहरा, वातावरण भरा एहसास"
+			},
+			"mood-golden-hour": {
+				"name": "गोल्डन आवर",
+				"description": "सूर्यास्त जैसी गर्म रोशनी"
+			},
+			"mood-cold": {
+				"name": "ठंडा नीला",
+				"description": "ठंडा, बर्फ़ीला माहौल"
+			},
+			"color-vibrant": {
+				"name": "वाइब्रेंट",
+				"description": "चटकीले, गहरे रंग"
+			},
+			"color-muted": {
+				"name": "मद्धम",
+				"description": "हल्का, कम सैचुरेटेड पैलेट"
+			},
+			"color-bw-classic": {
+				"name": "क्लासिक B&W",
+				"description": "सदाबहार ब्लैक एंड व्हाइट"
+			},
+			"color-bw-high-contrast": {
+				"name": "हाई कंट्रास्ट B&W",
+				"description": "नाटकीय ब्लैक एंड व्हाइट"
+			},
+			"stylized-cyberpunk": {
+				"name": "साइबरपंक",
+				"description": "नियॉन रोशनी वाला फ़्यूचरिस्टिक लुक"
+			},
+			"stylized-comic": {
+				"name": "कॉमिक बुक",
+				"description": "बोल्ड ग्राफ़िक नॉवेल स्टाइल"
+			},
+			"stylized-soft-glow": {
+				"name": "सॉफ़्ट ग्लो",
+				"description": "रोमांटिक सॉफ़्ट फ़ोकस इफ़ेक्ट"
+			}
+		},
+		"effectTypes": {
+			"contrast": "कंट्रास्ट",
+			"saturation": "सैचुरेशन",
+			"brightness": "ब्राइटनेस",
+			"vignette": "विनेट",
+			"sharpen": "शार्पन",
+			"blur": "ब्लर",
+			"grain": "ग्रेन"
+		},
+		"categories": {
+			"cinematic": "सिनेमैटिक",
+			"vintage": "विंटेज",
+			"mood": "मूड",
+			"color": "रंग",
+			"stylized": "स्टाइलाइज़्ड"
+		},
+		"clickToApply": "लागू करने के लिए क्लिक करें",
+		"toastApplied": "फ़िल्टर लागू हुआ",
+		"toastAppliedBody": "{name} प्रीसेट लागू हुआ",
+		"toastRemoved": "फ़िल्टर हटाया गया",
+		"selectClip": "फ़िल्टर लगाने के लिए वीडियो क्लिप चुनें",
+		"title": "फ़िल्टर प्रीसेट",
+		"subtitle": "एक क्लिक में कलर ग्रेड",
+		"intensity": "तीव्रता",
+		"remove": "फ़िल्टर हटाएं",
+		"summary": "{categories} श्रेणियों में {presets} प्रीसेट"
+	},
+	"hslControls": {
+		"colors": {
+			"reds": {
+				"name": "लाल",
+				"short": "ला"
+			},
+			"oranges": {
+				"name": "नारंगी",
+				"short": "ना"
+			},
+			"yellows": {
+				"name": "पीला",
+				"short": "पी"
+			},
+			"greens": {
+				"name": "हरा",
+				"short": "ह"
+			},
+			"cyans": {
+				"name": "सियान",
+				"short": "सि"
+			},
+			"blues": {
+				"name": "नीला",
+				"short": "नी"
+			},
+			"purples": {
+				"name": "बैंगनी",
+				"short": "बैं"
+			},
+			"magentas": {
+				"name": "मैजेंटा",
+				"short": "मै"
+			}
+		},
+		"resetAll": "सभी रीसेट करें",
+		"reset": "रीसेट करें",
+		"hue": "ह्यू",
+		"saturation": "सैचुरेशन",
+		"luminance": "ल्यूमिनेंस",
+		"adjusted": "{name} (बदला गया)"
+	},
+	"scopesPanel": {
+		"generating": "स्कोप डेटा बन रहा है...",
+		"noFrame": "विश्लेषण के लिए कोई फ़्रेम नहीं",
+		"rgbParade": "RGB परेड",
+		"luminance": "ल्यूमिनेंस",
+		"showLuma": "लूमा दिखाएं",
+		"showRgb": "RGB दिखाएं",
+		"waveform": "वेवफ़ॉर्म",
+		"vectorscope": "वेक्टरस्कोप",
+		"histogram": "हिस्टोग्राम",
+		"waveformInfo": "वेवफ़ॉर्म फ़्रेम की चौड़ाई में ल्यूमिनेंस का बंटवारा दिखाता है।",
+		"vectorscopeInfo": "वेक्टरस्कोप रंग की सैचुरेशन और ह्यू का बंटवारा दिखाता है।",
+		"histogramInfo": "हिस्टोग्राम RGB और ल्यूमिनेंस मानों का बंटवारा दिखाता है।"
+	},
+	"curvesEditor": {
+		"hint": "पॉइंट जोड़ने के लिए क्लिक • हटाने के लिए डबल-क्लिक",
+		"reset": "रीसेट करें",
+		"pointCount": "{count, plural, one {# पॉइंट} other {# पॉइंट}}",
+		"pointLabel": "कर्व बिंदु {count} में से {index}"
+	}
+}

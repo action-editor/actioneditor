@@ -1,0 +1,630 @@
+{
+	"aiContent": {
+		"title": "Contenido con IA",
+		"intro": "Una escena es un clip corto de GPU con cero o una línea. Un clip con voz dura lo que dura la línea (hasta 5 s). Agrega una escena antes o después para rellenar. Elige quién habla para que la sincronización de labios apunte a esa cara.",
+		"sceneStill": "Imagen de la escena",
+		"close": "Cerrar",
+		"stillFallbackName": "Imagen",
+		"storyline": {
+			"heading": "Guion",
+			"unsavedDraft": "Borrador sin guardar",
+			"shared": "(compartido)",
+			"pinned": "fijado",
+			"pinnedTitle": "{name} · fijado",
+			"deleteNamed": "Eliminar {name}",
+			"newStoryline": "Nuevo guion",
+			"pinToPipeline": "Fijar a este pipeline",
+			"share": "Compartir guion",
+			"makeMyCopy": "Hacer mi copia",
+			"sharedViewOnly": "Compartido contigo para ver y usar. Haz una copia para editar las escenas.",
+			"confirmDelete": "¿Eliminar “{name}”? Se borran las escenas y los accesos compartidos. Los clips generados se quedan en tu biblioteca."
+		},
+		"cast": {
+			"avatars": "Avatares",
+			"objects": "Objetos",
+			"chooseStill": "Elegir imagen…",
+			"currentStill": "Imagen actual",
+			"glbFramePrefix": "3D: ",
+			"sharedScene": "Escena compartida",
+			"oneAvatarPerScene": "Un avatar por escena"
+		},
+		"quality": {
+			"label": "Calidad de render",
+			"draft": "Borrador — más rápido",
+			"standard": "Estándar",
+			"final": "Final — más lento, escalado",
+			"hint": "Más pasos de muestreo, mismo tamaño de cuadro. Final agrega guía y un paso de escalado 2x, y tarda aproximadamente el doble que estándar."
+		},
+		"seedHint": "Cada semilla da una toma distinta. Escribe una para repetir una escena con el mismo prompt, imagen, duración y calidad. En blanco: cada toma usa la suya.",
+		"slot": {
+			"open": "Abrir {label}",
+			"choose": "Elegir {label}",
+			"remove": "Quitar {label}",
+			"change": "Cambiar"
+		},
+		"scene": {
+			"insertBetween": "Insertar escena entre {before} y {after}",
+			"dragToReorder": "Arrastra para reordenar esta escena",
+			"dragScene": "Arrastrar escena {number}",
+			"title": "Escena {number}",
+			"generating": " · generando",
+			"failed": " · falló",
+			"moveUp": "Subir escena",
+			"moveUpNumbered": "Subir escena {number}",
+			"moveDown": "Bajar escena",
+			"moveDownNumbered": "Bajar escena {number}",
+			"waitBeforeDelete": "Espera a que esta escena termine antes de eliminarla",
+			"delete": "Eliminar esta escena",
+			"motionPrompt": "Prompt de movimiento",
+			"addMotionPrompt": "Agrega un prompt de movimiento para esta escena.",
+			"clipLength": "Duración del clip (1–5 s)",
+			"followsLine": "Sigue la línea (~{seconds} s, máx. 5 s). Borra la narración para fijar la duración a mano.",
+			"narration": "Narración (opcional)",
+			"whoSpeaks": "Quién habla…",
+			"narrationPlaceholder": "Déjalo vacío para solo movimiento",
+			"defaultVoice": "Voz del avatar / predeterminada",
+			"continueFromLast": "Continuar desde la última escena: empieza en su último cuadro para que el corte no se note. Desmárcalo para elegir otra cámara.",
+			"startImage": "Imagen inicial",
+			"endImage": "Imagen final",
+			"lastFrameOf": "Último cuadro de la escena {number}",
+			"generateStart": "Generar inicial",
+			"generateEnd": "Generar final",
+			"useAsStart": "Usar como imagen inicial",
+			"useAsEnd": "Usar como imagen final",
+			"chooseStartImage": "Elige una imagen inicial",
+			"chooseEndImage": "Elige una imagen final",
+			"chooseStartImageTitle": "Elegir imagen inicial",
+			"chooseEndImageTitle": "Elegir imagen final",
+			"cancel": "Cancelar",
+			"startsFromLast": "Empieza desde el último cuadro de la escena {number} cuando ese clip esté listo. Las escenas se generan en orden.",
+			"textToVideo": "Sin imagen inicial ni final: esta escena es de texto a video.",
+			"regenerateT2v": "Regenerar esta escena (texto a video)",
+			"regenerate": "Regenerar esta escena",
+			"generateInOrder": "Generar {count} escenas en orden",
+			"generateT2v": "Generar esta escena (texto a video)",
+			"generate": "Generar esta escena",
+			"placeTitle": "Colocar esta escena en la línea de tiempo",
+			"generateFirst": "Primero genera esta escena",
+			"place": "Colocar escena en la línea de tiempo",
+			"tabStarting": "Empezando en tu máquina…",
+			"tabCannot": "Esta escena no puede ejecutarse donde apunta «Ejecutar en»: Hugging Face no admite imagen final ni dos personas que hablan, y una escena que continúa el último clip necesita la GPU en la nube. Elige GPU en la nube para ella o cambia la escena.",
+			"tabCannotHere": "Esta escena no puede ejecutarse donde apunta «Ejecutar en»: Hugging Face no admite imagen final ni dos personas que hablan. Cambia la escena o elige otro lugar en «Ejecutar en».",
+			"tabNeedsStart": "Esta escena no tiene imagen inicial. Hugging Face y una máquina con GPU animan una imagen, así que la necesitan; solo la IA local de este ordenador crea un clip a partir de texto. Añade o genera una imagen inicial, o elige Esta máquina en «Ejecutar en».",
+			"tabCancelled": "Cancelado.",
+			"tabNone": "Elige dónde se ejecuta esta escena en «Ejecutar en»: tu Hugging Face, tu máquina con GPU o este equipo. La GPU en la nube necesita una cuenta.",
+			"tabNoneDevice": "Este pipeline se guarda en este dispositivo, así que sus escenas se ejecutan en tu Hugging Face, tu máquina GPU o este ordenador: elige uno en Ejecutar en. Mueve el pipeline a tu cuenta para usar la GPU en la nube."
+		},
+		"footer": {
+			"generateRemaining": "Generar las escenas restantes ({count})",
+			"generateLater": "{count, plural, one {Generar esta escena más tarde} other {Generar las # escenas restantes más tarde}}",
+			"addScene": "Agregar escena",
+			"hint": "Configura todas las escenas y luego genera. Las escenas siguientes empiezan por defecto en el último cuadro de la anterior para que vayan en orden. Desmarca eso para elegir otra cámara. Una escena entre otras dos interpola hasta el cuadro inicial de la siguiente. ¿Necesitas silencio antes o después de una línea? Agrega al lado una escena solo de movimiento.",
+			"placeAll": "Colocar todas las escenas en la línea de tiempo",
+			"combinedOutputs": "Resultados combinados",
+			"clipCount": "{count, plural, one {# clip} other {# clips}}",
+			"outputKinds": {
+				"joined": "unido"
+			}
+		},
+		"scheduled": "{count, plural, one {# escena se generará {when}.} other {# escenas se generarán {when}.}} Cámbialo o cancélalo en Próximos, en la barra inferior.",
+		"toast": {
+			"nothingToPlace": "Nada que colocar",
+			"generateFirst": "Primero genera una escena.",
+			"placed": "Colocado en la línea de tiempo",
+			"placedOne": "La escena está en la pista de video.",
+			"placedMany": "{count} escenas están en la pista de video.",
+			"couldNotPlace": "No se pudo colocar en la línea de tiempo"
+		},
+		"errors": {
+			"loadStoryline": "No se pudo cargar el guion",
+			"saveScenes": "No se pudieron guardar las escenas",
+			"generateFailed": "La generación falló",
+			"failed": "Falló",
+			"reorderFailed": "No se pudo reordenar",
+			"addScene": "No se pudo agregar la escena",
+			"deleteFailed": "No se pudo eliminar",
+			"createStoryline": "No se pudo crear el guion",
+			"pin": "No se pudo fijar",
+			"stillOnServer": "Ese guion sigue en el servidor.",
+			"copy": "No se pudo copiar",
+			"noFinishedClips": "No hay clips terminados para unir",
+			"loadFailed": "No se pudo cargar",
+			"uploadNoUrl": "La subida terminó sin URL; prueba desde Fuentes.",
+			"upload": "No se pudo subir esa imagen"
+		}
+	},
+	"controls": {
+		"templateSelector": {
+			"placeholder": "Carga o bifurca una plantilla…",
+			"search": "Buscar plantillas…",
+			"newBlank": "Nueva plantilla en blanco",
+			"loadAsIs": "Cargar tal cual (compartida: los cambios afectan a todos los grupos que la usan)",
+			"openTitle": "Abrir \"{name}\" en el editor",
+			"openLabel": "Abrir {name}",
+			"forkTitle": "Bifurcar \"{name}\" en este espacio (clonar y editar la copia)",
+			"forkLabel": "Bifurcar {name}",
+			"deleteLabel": "Eliminar {name}",
+			"noneFound": "No se encontraron plantillas"
+		},
+		"reframe": {
+			"title": "Relaciones de aspecto y tamaño",
+			"outputQuality": "Calidad de salida",
+			"qualityAuto": "Auto",
+			"hintPipeline": "Se aplica a los videos de este pipeline y al material colocado en sus plantillas y grupos de plantillas. Los tamaños vienen de las plantillas asignadas a cada grupo.",
+			"hintRatios": "Cada relación necesita su propia plantilla, diseñada a ese tamaño. Un video por relación en cada fila.",
+			"quickAdd": "Agregar rápido",
+			"shortcuts": {
+				"tiktokReels": "TikTok / Reels",
+				"instagramFeed": "Feed de Instagram",
+				"youtube": "YouTube",
+				"allPlatforms": "Todas las plataformas"
+			},
+			"targetRatios": "Relaciones de destino",
+			"ratios": {
+				"r9x16": "Vertical",
+				"r2x3": "Foto vertical",
+				"r1x1": "Cuadrado",
+				"r4x5": "Instagram",
+				"r3x2": "Foto horizontal",
+				"r4x3": "Clásico",
+				"r16x9": "Horizontal",
+				"r21x9": "Cinemático"
+			},
+			"ratioCount": "{count, plural, one {# relación → # video por fila} other {# relaciones → # videos por fila}}",
+			"forceZoomedOut": "Forzar vista alejada",
+			"forceZoomedOutHint": "Siempre muestra el cuadro completo (con barras) en lugar de recortar.",
+			"followSubject": "Seguir al sujeto",
+			"panSpeed": "Velocidad de paneo",
+			"smoothing": "Suavizado",
+			"textPreservation": "Conservar texto",
+			"expansion": "Expansión",
+			"off": "No"
+		},
+		"apiExport": {
+			"title": "Enviar a un endpoint de API",
+			"on": "Activo",
+			"hint": "Un POST por cada fila terminada, con un mapa de videos de cada tamaño. Un grupo puede cambiarlo en Campos de combinación.",
+			"urlPlaceholder": "https://hook.make.com/… o catch hook de Zapier",
+			"routeViaServer": "Enviar por el servidor (úsalo si el endpoint bloquea CORS del navegador)"
+		},
+		"clipLength": {
+			"title": "Duración del video",
+			"seconds": "Duración del video (s)",
+			"min": "Mín.",
+			"max": "Máx.",
+			"hint": "Se usa al generar ideas de clips: los segmentos fuera de este rango se omiten."
+		},
+		"chipList": {
+			"removeField": "Quitar campo"
+		},
+		"likedClips": {
+			"title": "Clips que te gustan",
+			"clearAll": "Quitar todos",
+			"selectAll": "Seleccionar todos",
+			"empty": "Marca con me gusta ideas de clips en Ideas de clips, arriba, para usarlas como material. No necesitan su propio video recortado.",
+			"selected": "{selected} de {total} seleccionadas. Cada idea seleccionada se convierte en un video (una fila vinculada a CLIP_SRC). Las ideas son ventanas de la transcripción del archivo original: no necesitan su propio video recortado. Agrega columnas de texto si también deben cambiar nombres o correos."
+		}
+	},
+	"runOn": {
+		"runOn": "Ejecutar en",
+		"whereItRuns": "{task}: dónde se ejecuta",
+		"sameSetting": "{label}. Es el mismo ajuste que Configuración → Modelos de IA.",
+		"withUnlock": "{label} ({unlock})",
+		"routeSignupDetail": "{task} puede ejecutarse en nuestra nube, lo que requiere una cuenta.",
+		"gpuSignupDetail": "Las imágenes y videos con IA se renderizan en nuestros servidores, lo que requiere una cuenta.",
+		"options": {
+			"auto": "Auto",
+			"thisBrowser": "Este navegador",
+			"thisMachine": "Esta máquina",
+			"cloud": "Nube",
+			"cloudGpu": "GPU en la nube",
+			"yourMachine": "Tu máquina con GPU",
+			"yourHuggingFace": "Tu Hugging Face",
+			"connectOwn": "Tu ordenador o Hugging Face"
+		},
+		"unlock": {
+			"signup": "regístrate gratis",
+			"upgrade": "mejora tu plan",
+			"connect-machine": "conecta una",
+			"local-ai": "configurar"
+		},
+		"tasks": {
+			"aiImages": "Imágenes con IA",
+			"imagesAndVideo": "Imágenes y video",
+			"transcription": "Transcripción",
+			"imageToVideo": "imagen a video",
+			"imageEdits": "ediciones de imagen",
+			"streetInterviews": "entrevistas callejeras",
+			"talkingScenes": "escenas habladas"
+		},
+		"pitch": {
+			"title": "Ejecuta {task} en tu propia máquina con GPU",
+			"body": "Conecta tu propia máquina con GPU y los trabajos irán de este editor directo a ella, en cualquier plan y sin gastar créditos de nube.",
+			"connect": "Conectar tu máquina"
+		},
+		"always": "Siempre (Dónde se ejecuta el trabajo)",
+		"nextJobOnly": "Solo el próximo trabajo",
+		"nextJobOption": "{label}, solo el próximo trabajo",
+		"nextJobClear": "Volver al lugar de siempre"
+	},
+	"runLater": {
+		"runLater": "Ejecutar más tarde",
+		"schedule": "Programar",
+		"close": "Cerrar",
+		"pickLater": "Elige una hora al menos un minuto a partir de ahora.",
+		"scheduledFor": "Programado para {when}. Cámbialo o cancélalo en Próximos, en la barra inferior.",
+		"couldNotSchedule": "No se pudo programar.",
+		"runOn": {
+			"label": "Se ejecuta en",
+			"auto": "Auto",
+			"tab": "Este navegador",
+			"cloud": "Nube",
+			"cloudGpu": "GPU en la nube",
+			"machine": "Tu máquina con GPU",
+			"tabHint": "Tiene que haber una pestaña de Action Editor abierta a esa hora.",
+			"machineHint": "Tu máquina con GPU tiene que estar encendida y con tu cuenta iniciada a esa hora."
+		}
+	},
+	"image": {
+		"title": "Generar imagen",
+		"close": "Cerrar",
+		"prompts": "Prompts",
+		"promptsCount": "Prompts ({count})",
+		"promptsEmpty": "Aquí se guardan los prompts con los que generas.",
+		"shapes": {
+			"square": "cuadrada",
+			"portrait": "vertical",
+			"landscape": "horizontal"
+		},
+		"generating": "Generando…",
+		"cancel": "Cancelar",
+		"modeText": "Texto",
+		"modeFromImages": "Desde imágenes",
+		"hintRefs": "Agrega una foto de fondo y luego de 1 a {max} fotos de donde tomar elementos. El fondo es el lienzo y define el tamaño. Las personas y objetos de las otras fotos se agregan sobre él uno a uno. Sin fondo, cada foto se edita a su propio tamaño, un cambio pequeño de encuadre extiende el borde, y un lugar con nombre o un encuadre grande crea un fondo nuevo.",
+		"hintText": "Describe lo que quieres. Qwen-Image lo genera en el worker en la nube; el texto dentro de la imagen se respeta.",
+		"refs": {
+			"title": "Imágenes de referencia",
+			"noneSelected": "Ninguna seleccionada",
+			"backgroundAlt": "Fondo",
+			"backgroundBadge": "Fondo",
+			"referenceAlt": "Referencia {n}",
+			"backgroundHint": "Fondo. Esta foto es el lienzo. Su tamaño es el del resultado, salvo que elijas un encuadre abajo.",
+			"removeBackgroundPhoto": "Quitar foto de fondo",
+			"none": "Ninguna",
+			"photosHint": "Fotos para agregar. Las personas y objetos se toman de estas y se ponen sobre el fondo.",
+			"removePicture": "Quitar imagen {n}",
+			"preview": "Vista previa",
+			"previewPicture": "Vista previa de la imagen {n}",
+			"pictureName": "Imagen {n}"
+		},
+		"placeholderRefs": "Ella se sienta en la banca de la foto de fondo, con el vestido rojo de la Imagen 1",
+		"placeholderText": "Un cubo rojo sobre una mesa blanca, luz de estudio, la palabra OPEN en la cara frontal",
+		"promptRequired": "El prompt es obligatorio",
+		"removeBackground": "Quitar fondo. Guarda un PNG con transparencia para que la persona u objeto pueda ir sobre la línea de tiempo.",
+		"size": {
+			"matchBackground": "Igual al fondo",
+			"matchPhoto": "Igual a la foto",
+			"width": "Ancho",
+			"height": "Alto",
+			"useSize": "Usar tamaño",
+			"backgroundIs": "El fondo es {size}",
+			"photoIs": "La foto es {size}",
+			"backgroundSize": "Tamaño del fondo",
+			"photoSize": "Tamaño de la foto",
+			"dimsAre": "{width}×{height} es {size}",
+			"addedAtBackground": "Las personas y objetos se agregan al tamaño de la foto de fondo.",
+			"changeAtPhoto": "La ropa y los objetos cambian al tamaño de la foto.",
+			"frameNote": {
+				"same": "Se edita a este tamaño. El encuadre conserva la forma de la foto.",
+				"ends": "Primero la ropa cambia al tamaño exacto de cada foto. La foto se centra y el borde nuevo se completa con IA.",
+				"sides": "Se crea una habitación vacía nueva y luego se dibuja en ella a la persona de la foto. Su fondo anterior no se vuelve a pegar."
+			}
+		},
+		"count": "Cantidad",
+		"stylePlaceholder": "Estilo opcional (cinematográfico, acuarela…)",
+		"seed": {
+			"title": "Semilla",
+			"random": "Aleatoria",
+			"useRandom": "Usar aleatoria",
+			"hint": "Cada semilla da una imagen distinta. Escribe una para repetir un resultado con el mismo prompt, tamaño y modelo. Cantidad usa las semillas siguientes en orden.",
+			"wrong": "Escribe un número entero de 1 a {max}, o déjalo en blanco para que sea aleatoria.",
+			"last": "Última imagen: {seed}",
+			"useLast": "Usar esta semilla",
+			"short": "Semilla {seed}",
+			"ofPrompt": "Semilla de este prompt: {seed}",
+			"ofPicture": "Semilla de esta imagen: {seed}"
+		},
+		"background": {
+			"done": "Tus imágenes están listas. Abre Generar imagen para verlas."
+		},
+		"saveTo": "Guardar en",
+		"savedTo": "Guardado en",
+		"submit": {
+			"compose": "Componer",
+			"regenerate": "Regenerar",
+			"generate": "Generar",
+			"onYourGpu": "en tu GPU",
+			"onThisComputer": "en este ordenador",
+			"onYourHuggingFace": "en tu Hugging Face"
+		},
+		"runLater": {
+			"savePicturesFirst": "Primero guarda las imágenes en tus archivos: Ejecutar más tarde las necesita en línea.",
+			"scheduledOnGpu": "Programado. Una pestaña abierta del editor lo enviará a tu máquina con GPU a esa hora; las imágenes llegarán a Fuentes → Este equipo."
+		},
+		"pastGenerations": "Generaciones anteriores ({count})",
+		"pastMade": "Creada el {time}. Ábrela para usarla o guardarla.",
+		"ready": "{count, plural, one {Imagen lista.} other {Imágenes listas.}}",
+		"promptLabel": "Prompt: {prompt}",
+		"used": "Usada",
+		"filing": {
+			"failed": "{count, plural, one {Aún no está} other {Aún no están}} en tu carpeta. No se perdió nada: {count, plural, one {está} other {están}} al principio de Mis archivos.",
+			"failedWithError": "{count, plural, one {Aún no está} other {Aún no están}} en tu carpeta: {error}. No se perdió nada: {count, plural, one {está} other {están}} al principio de Mis archivos.",
+			"putting": "Moviéndola…",
+			"putIn": "Ponerla en {folder}",
+			"tryAgain": "Intentar de nuevo"
+		},
+		"onDevice": {
+			"inLibrary": "En tu biblioteca, en este dispositivo. No se subió nada.",
+			"kept": "Guardada en este dispositivo. No se subió nada.",
+			"saveToComputer": "Guardar en este equipo",
+			"new": "Nueva"
+		},
+		"saved": "Guardada",
+		"saveToFolder": "Guardar en {folder}",
+		"newPrompt": "Nuevo prompt",
+		"errors": {
+			"couldNotSave": "No se pudo guardar",
+			"generateFailed": "No se pudo generar",
+			"finishedWithoutImage": "La generación terminó sin imagen.",
+			"backgroundNotRemoved": "No se quitó el fondo. La foto se guardó tal cual.",
+			"addRefs": "Agrega de 1 a {max} imágenes de referencia, o cambia a Texto.",
+			"couldNotFile": "No se pudo poner en esa carpeta",
+			"stillAtTop": "Sigue al principio de Mis archivos"
+		},
+		"gpu": {
+			"sending": "Enviando a tu máquina con GPU…",
+			"running": "Ejecutando en tu máquina con GPU…",
+			"runningPct": "Ejecutando en tu máquina con GPU {pct} %…",
+			"waiting": "Esperando a tu máquina con GPU…",
+			"noImage": "Tu máquina con GPU terminó sin imagen.",
+			"failedWith": "Tu máquina con GPU: {message}",
+			"failed": "Tu máquina con GPU no pudo crearla",
+			"local": {
+				"sending": "Enviando a ComfyUI en este ordenador…",
+				"running": "Ejecutándose en este ordenador…",
+				"runningPct": "Ejecutándose en este ordenador {pct}%…",
+				"waiting": "Esperando a ComfyUI en este ordenador…",
+				"noImage": "ComfyUI en este ordenador terminó sin una imagen.",
+				"failedWith": "ComfyUI en este ordenador: {message}",
+				"failed": "ComfyUI en este ordenador no pudo crearla"
+			},
+			"huggingface": {
+				"sending": "Enviando a tu Hugging Face…",
+				"running": "Ejecutando en tu Hugging Face…",
+				"runningPct": "Ejecutando en tu Hugging Face {pct}%…",
+				"waking": "Tu estudio de Hugging Face se está despertando. Tarda unos minutos tras un rato sin uso…",
+				"waiting": "Esperando a tu Hugging Face…",
+				"noImage": "Tu Hugging Face terminó sin imagen.",
+				"failedWith": "Tu Hugging Face: {message}",
+				"failed": "Tu Hugging Face no pudo hacerlo"
+			}
+		},
+		"artifact": {
+			"note": "Por ahora las imágenes se crean con Higgsfield o HeyGen. Crea una allí y suéltala en la biblioteca de medios.",
+			"open": "Abrir {name}"
+		},
+		"localAi": "Se ejecuta en ComfyUI en este ordenador (Ajustes → IA local)"
+	},
+	"hub": {
+		"title": "Generar",
+		"close": "Cerrar",
+		"tabs": {
+			"image": "Imagen",
+			"video": "Video",
+			"voice": "Voz",
+			"links": "Enlaces"
+		}
+	},
+	"video": {
+		"title": "Generar video",
+		"close": "Cerrar",
+		"tabs": {
+			"storyline": "Guion",
+			"interview": "Entrevista callejera",
+			"local": "Local",
+			"machine": "Mi GPU"
+		},
+		"hints": {
+			"machine": "Imagen a video en tu propia máquina con GPU, en cualquier plan y sin gastar créditos de la nube. El clip llega a la biblioteca de este proyecto.",
+			"local": "Agrega un movimiento de cámara a una imagen fija en este navegador, sin cola ni worker en la nube. El resultado llega a la biblioteca de este proyecto.",
+			"interview": "Dos personas y un lugar. Cada línea es su propio clip en una GPU en la nube.",
+			"storyline": "Arma las escenas y luego pon el render en la cola del worker en la nube.",
+			"storylineOwn": "Arma las escenas y luego crea cada una en tu Hugging Face, tu máquina con GPU o este ordenador."
+		},
+		"interviewSeedHint": "En tu Hugging Face, la misma semilla con las mismas personas, lugar y frases repite una entrevista. Otras máquinas eligen la suya.",
+		"prompts": {
+			"title": "Prompts",
+			"count": "{count}",
+			"loading": "Cargando…",
+			"empty": "Aún no hay prompts de video. Aquí aparecen los prompts de los clips que hagas.",
+			"failed": "No se pudieron cargar tus prompts de video.",
+			"copy": "Copiar prompt",
+			"copied": "Prompt copiado.",
+			"copyFailed": "No se pudo copiar el prompt.",
+			"useSeed": "Usar semilla",
+			"seedSet": "La semilla {seed} queda puesta para Guion y Entrevista callejera.",
+			"seed": "Semilla {seed}",
+			"clip": "Clip {n}",
+			"kinds": {
+				"scene": "Escena",
+				"i2v": "Imagen a video",
+				"t2v": "Texto a video",
+				"talking": "Escena hablada",
+				"clip": "Clip"
+			}
+		}
+	},
+	"composeStill": {
+		"failed": "No se pudo componer",
+		"noImageUrl": "La composición terminó sin URL de imagen.",
+		"heading": "Componer imagen fija",
+		"status": {
+			"composing": "Componiendo…",
+			"ready": "Lista",
+			"optional": "Opcional"
+		},
+		"intro": "Elige hasta {max} imágenes y describe el resultado; por ejemplo, la persona de la primera imagen sosteniendo el producto de la segunda.",
+		"generateFirst": "Primero genera una imagen fija",
+		"addToCompose": "Agregar a la composición",
+		"picture": "Imagen {number}",
+		"removeImage": "Quitar imagen",
+		"useSelected": "Usar avatares y objetos seleccionados",
+		"addImages": "Agregar imágenes a la composición",
+		"uploadFailed": "No se pudo subir esa imagen",
+		"promptPlaceholder": "La persona de la Imagen 1 sosteniendo el producto de la Imagen 2, fotorrealista, etiqueta legible…",
+		"custom": "Personalizado",
+		"widthShort": "An",
+		"heightShort": "Al",
+		"generate": "Generar imagen fija",
+		"composingStill": "Componiendo imagen fija",
+		"cancel": "Cancelar",
+		"composedAlt": "Imagen fija compuesta",
+		"useAsSceneStart": "Usar como inicio de la Escena 1"
+	},
+	"history": {
+		"loadGenerationsFailed": "No se pudieron cargar las generaciones",
+		"loadSegmentsFailed": "No se pudieron cargar los segmentos",
+		"toast": {
+			"added": "Agregado a esta Escena IA",
+			"segments": "{count, plural, one {# segmento} other {# segmentos}}",
+			"placed": "Colocado como Escena IA",
+			"placedDetail": "{count, plural, one {# segmento} other {# segmentos}}: edita la receta en el Inspector",
+			"placeFailed": "No se pudo colocar"
+		},
+		"title": "Usar un video IA existente",
+		"subtitleAppend": "Se agrega a la Escena IA seleccionada.",
+		"subtitleNew": "Llega como Escena IA para que puedas agregar segmentos y regenerar.",
+		"close": "Cerrar",
+		"loadingHistory": "Cargando historial…",
+		"empty": "Aún no hay generaciones de IA. Crea una Escena IA y genérala; aparecerá aquí después.",
+		"generation": "Generación",
+		"storylineSuffix": " · guion",
+		"segments": "Segmentos",
+		"addAll": "{count, plural, =0 {Agregar todos} other {Agregar todos (#)}}",
+		"loading": "Cargando…",
+		"noSegments": "Esta generación no tiene segmentos terminados.",
+		"segmentFallback": "Segmento {number}",
+		"hasNarration": " · con narración",
+		"combinedOutputs": "Salidas combinadas",
+		"outputRow": "{kind} · {count, plural, one {# clip} other {# clips}}",
+		"outputKinds": {
+			"joined": "unido",
+			"template": "plantilla",
+			"timeline_export": "exportación de la línea de tiempo"
+		},
+		"placing": "Colocando…"
+	},
+	"voices": {
+		"panel": {
+			"title": "Voces",
+			"close": "Cerrar",
+			"selectPipeline": "Selecciona un pipeline para elegir las voces que debe usar. Aun así puedes escuchar y clonar voces aquí."
+		},
+		"preview": {
+			"previewVoice": "Escuchar voz",
+			"stopPreview": "Detener vista previa"
+		},
+		"pipeline": {
+			"heading": "Voces",
+			"intro": "Escucha cada voz de Kokoro y tus clones personalizados, y marca las que este pipeline debe usar. Las presentaciones personalizadas se generan en segundo plano como “This is a test of [name] voice in the Action Editor”.",
+			"saySomething": "Di algo",
+			"linePlaceholder": "Escribe una frase para escuchar esta voz…",
+			"play": "Reproducir",
+			"stop": "Detener",
+			"playAgain": "Reproducir de nuevo",
+			"seconds": "{seconds} s",
+			"saveTitle": "Guardar esta frase en la Biblioteca de medios del proyecto",
+			"saved": "Guardado",
+			"saveToLibrary": "Guardar en la biblioteca",
+			"downloadTitle": "Descargar esta frase como archivo .wav",
+			"download": "Descargar",
+			"couldNotSave": "No se pudo guardar la voz",
+			"savedToLibrary": "Guardado en la Biblioteca de medios",
+			"couldNotSpeak": "No se pudo reproducir la frase",
+			"gender": {
+				"female": "femenina",
+				"male": "masculina"
+			},
+			"languages": {
+				"enUS": "Inglés estadounidense",
+				"enGB": "Inglés británico",
+				"ja": "Japonés",
+				"zh": "Chino",
+				"es": "Español",
+				"fr": "Francés",
+				"hi": "Hindi",
+				"it": "Italiano",
+				"pt": "Portugués"
+			}
+		},
+		"cloned": {
+			"customVoices": "Voces personalizadas",
+			"myVoices": "Mis voces",
+			"chatterboxClones": "(clones de Chatterbox)",
+			"cancel": "Cancelar",
+			"newClone": "Nuevo clon",
+			"hint": "Elige muestras de Mis archivos, súbelas o graba de 5 a 10 s. El primer uso descarga ~1.5 GB (luego queda en caché). No se admiten etiquetas de emoción como [laugh].",
+			"useOnAvatar": "¿Usar en {name}?",
+			"saving": "Guardando…",
+			"use": "Usar",
+			"notNow": "Ahora no",
+			"voiceName": "Nombre de la voz",
+			"stop": "Detener",
+			"record": "Grabar",
+			"chooseSamples": "Elegir muestras de voz",
+			"sampleCount": "{count, plural, one {# muestra} other {# muestras}}",
+			"working": "Procesando…",
+			"createClone": "Crear clon de voz",
+			"loading": "Cargando…",
+			"noVoices": "Aún no hay voces personalizadas.",
+			"useInPipeline": "Usar este clon en este pipeline",
+			"sharedWithYou": "Compartida contigo",
+			"generatingIntro": " · generando presentación…",
+			"playIntro": "Reproducir presentación",
+			"introGenerating": "La presentación aún se está generando",
+			"hide": "Ocultar",
+			"samples": "Muestras",
+			"share": "Compartir",
+			"leaveShare": "Dejar de compartir",
+			"delete": "Eliminar",
+			"trainingAudio": "Audio de entrenamiento con el que se creó este clon.",
+			"sampleN": "Muestra {n}",
+			"remove": "Quitar",
+			"hideLibrary": "Ocultar biblioteca",
+			"addFromMyFiles": "Agregar desde Mis archivos",
+			"thisComputer": "Este equipo",
+			"addSamplesTo": "Agregar muestras a {name}",
+			"saySomethingAs": "Haz que {name} diga algo…",
+			"speak": "Hablar",
+			"shared": "compartida",
+			"statusLoadingModel": "Cargando el modelo Chatterbox (~1.5 GB la primera vez)…",
+			"statusUploading": "Subiendo muestras…",
+			"statusPreview": "Generando vista previa…",
+			"statusSaving": "Guardando voz…",
+			"errRecording": "No se pudo procesar la grabación",
+			"errMicrophone": "Permiso de micrófono denegado o micrófono no disponible",
+			"errReadAudio": "No se pudo leer el archivo de audio",
+			"errSaveVoice": "No se pudo guardar la voz",
+			"errCreateVoice": "No se pudo crear la voz",
+			"errLeaveShared": "No se pudo salir de la voz compartida",
+			"errDeleteVoice": "No se pudo eliminar la voz",
+			"errVoiceGone": "Esa voz ya no está en este navegador.",
+			"errUpdate": "No se pudo actualizar",
+			"errAddSample": "No se pudo agregar la muestra",
+			"errNeedSample": "Un clon necesita al menos una muestra de entrenamiento.",
+			"errRemoveSample": "No se pudo quitar la muestra",
+			"errSpeak": "No se pudo reproducir la frase",
+			"errApplyVoice": "No se pudo aplicar la voz"
+		}
+	}
+}

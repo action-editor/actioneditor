@@ -1,0 +1,307 @@
+/**
+ * Core posting for the queue against a fake publisher and in-memory tables:
+ * the rules that keep a clip from
+ * being posted twice hold whichever publisher holds the account.
+ */
+import assert from "node:assert/strict";
+import test from "node:test";
+import { queueReceiptKey, receiptIsPosted, receiptStatusFor } from "../lib/posting/idempotency";
+import { activePublishers, canPostTo, publisherFor } from "../lib/posting/publishers";
+import {
+	cancelQueueItemPosts,
+	insideLeadTime,
+	type PipelineQueueItem,
+	type PostingDeps,
+	rescheduleQueueItem,
+	scheduleQueueItem,
+} from "../lib/posting/queue";
+import type { CancelResult, Publisher, PublishOutcome, PublishRequest } from "../lib/posting/types";
+import { type FakeTables, fakeTables } from "./helpers/fake-tables";
+
+const FUTURE = "2099-01-01T12:00:00.000Z";
+const LATER = "2099-02-01T12:00:00.000Z";
+
+interface Fake extends Publisher {
+	published: PublishRequest[];
+	cancelled: string[];
+	moved: Array<{ id: string; to: string }>;
+	next: Array<PublishOutcome | Error>;
+	cancelAnswer: CancelResult;
+}
+
+function fakePublisher(id: string, opts: Partial<Publisher> = {}): Fake {
+	let n = 0;
+	const fake: Fake = {
+		id,
+		label: id,
+		signupUrl: () => null,
+		levels: () => ({ hosted: true, own: true }),
+		platforms: [{ platform: "youtube", kinds: ["video"] }, { platform: "x", kinds: ["video", "text"] }],
+		scheduling: { native: true, minLeadMs: 300_000, edit: true, cancel: true },
+		reportsStatus: false,
+		idempotent: false,
+		mediaFetchedAt: "accept",
+		published: [],
+		cancelled: [],
+		moved: [],
+		next: [],
+		cancelAnswer: "cancelled",
+		connectMethods: async () => [],
+		async publish(req) {
+			fake.published.push(req);
+			const planned = fake.next.shift();
+			if (planned instanceof Error) throw planned;
+			return planned ?? { state: req.scheduledFor ? "accepted" : "published", externalPostId: `${id}-post-${++n}`, payload: { sent: req.post.caption } };
+		},
+		async reschedule(receipt, scheduledFor) {
+			fake.moved.push({ id: receipt.externalPostId ?? "", to: scheduledFor });
+			return { state: "accepted", externalPostId: receipt.externalPostId ?? undefined };
+		},
+		async cancel(receipt) {
+			fake.cancelled.push(receipt.externalPostId ?? "");
+			return fake.cancelAnswer;
+		},
+		...opts,
+	};
+	return fake;
+}
+
+function account(id: string, publisher: string, platform = "youtube") {
+	return {
+		id,
+		user_id: "u1",
+		platform,
+		display_name: `${platform} ${id}`,
+		origin_id: null,
+		ghl_account_id: `acct-${id}`,
+		ghl_location_id: "loc1",
+		publisher,
+		external_account_id: `acct-${id}`,
+		external_workspace_id: "loc1",
+		hosting: "hosted",
+		publisher_connection_id: null,
+		status: "ok",
+	};
+}
+
+function setup(accounts: ReturnType<typeof account>[], publishers: Fake[]) {
+	const db = fakeTables(
+		{
+			pipeline_queue: [{ id: "q1", user_id: "u1", status: "scheduled", scheduled_for: FUTURE, updated_at: "2026-01-01T00:00:00.000Z", sync_lock_until: null }],
+			user_social_connections: accounts,
+			publish_receipts: [],
+		},
+		{ publish_receipts: ["idempotency_key"] },
+	);
+	const deps: PostingDeps = { supabase: db.client, publishers, loadRules: async () => [] };
+	const item: PipelineQueueItem = {
+		id: "q1",
+		user_id: "u1",
+		status: "scheduled",
+		source_video_url: "https://cdn.example.com/a.mp4",
+		clip_title: "A clip",
+		scheduled_for: FUTURE,
+		selected_account_ids: accounts.map((a) => a.id),
+		social_meta: { platforms: [{ platform: "youtube", description: "Hello.", tags: ["one"] }] },
+	};
+	return { db, deps, item };
+}
+
+const receipts = (db: FakeTables) => db.tables.publish_receipts as Array<Record<string, unknown>>;
+const queueRow = (db: FakeTables) => db.tables.pipeline_queue[0] as Record<string, unknown>;
+
+test("scheduling records the intent, calls each account's own publisher once, and keeps what came back", async () => {
+	const hl = fakePublisher("highlevel");
+	const up = fakePublisher("upload-post");
+	const { db, deps, item } = setup([account("a", "highlevel"), account("b", "upload-post")], [hl, up]);
+
+	const res = await scheduleQueueItem(item, deps);
+
+	assert.equal(res.error, undefined);
+	assert.equal(hl.published.length, 1);
+	assert.equal(up.published.length, 1);
+	assert.equal(hl.published[0].scheduledFor, FUTURE);
+	assert.equal(hl.published[0].post.caption, "Hello.\n\n#one");
+	assert.deepEqual(receipts(db).map((r) => [r.publisher, r.status, r.mode, r.idempotency_key]), [
+		["highlevel", "accepted", "scheduled", queueReceiptKey("q1", "a", 0)],
+		["upload-post", "accepted", "scheduled", queueReceiptKey("q1", "b", 0)],
+	]);
+	assert.equal(receipts(db)[0].external_post_id, "highlevel-post-1");
+	assert.equal(queueRow(db).ghl_post_id, "highlevel-post-1");
+	assert.equal(queueRow(db).status, "scheduled");
+	assert.equal(queueRow(db).sync_lock_until, null, "the lease is released");
+	assert.equal(res.ghlScheduledPostId, res.receiptId);
+});
+
+test("a post that cannot be recorded is not sent", async () => {
+	const hl = fakePublisher("highlevel");
+	const { db, deps, item } = setup([account("a", "highlevel")], [hl]);
+	db.failInsert.add("publish_receipts");
+
+	const res = await scheduleQueueItem(item, deps);
+
+	assert.equal(hl.published.length, 0);
+	assert.match(res.error ?? "", /could not be recorded/);
+	assert.equal(queueRow(db).status, "approved", "nothing accepted it, so the time is unpinned");
+	assert.equal(queueRow(db).scheduled_for, null);
+});
+
+test("scheduling again cancels the earlier post first, and a failed cancel aborts the replacement", async () => {
+	const hl = fakePublisher("highlevel");
+	const { db, deps, item } = setup([account("a", "highlevel")], [hl]);
+	await scheduleQueueItem(item, deps);
+
+	queueRow(db).updated_at = "2026-01-02T00:00:00.000Z";
+	await scheduleQueueItem({ ...item, scheduled_for: LATER }, deps);
+	assert.deepEqual(hl.cancelled, ["highlevel-post-1"]);
+	assert.deepEqual(receipts(db).map((r) => [r.status, r.idempotency_key]), [
+		["cancelled", queueReceiptKey("q1", "a", 0)],
+		["accepted", queueReceiptKey("q1", "a", 1)],
+	]);
+
+	hl.cancelAnswer = "failed";
+	const res = await scheduleQueueItem(item, deps);
+	assert.match(res.error ?? "", /Could not cancel the existing post/);
+	assert.equal(hl.published.length, 2, "no third post was created");
+	assert.equal(receipts(db)[1].status, "accepted", "the live post stays on record");
+});
+
+test("one account failing is partial: the other stays scheduled and the error names the platform", async () => {
+	const hl = fakePublisher("highlevel");
+	const up = fakePublisher("upload-post");
+	up.next.push({ state: "failed", code: "daily_cap", message: "Daily cap reached" });
+	const { db, deps, item } = setup([account("a", "highlevel"), account("b", "upload-post")], [hl, up]);
+
+	const res = await scheduleQueueItem(item, deps);
+
+	assert.equal(res.partial, true);
+	assert.match(res.error ?? "", /youtube: Daily cap reached/);
+	assert.deepEqual(receipts(db).map((r) => [r.status, r.error_code]), [["accepted", null], ["failed", "daily_cap"]]);
+	assert.equal(queueRow(db).status, "scheduled");
+});
+
+test("no answer is unknown: it is reported, kept on record and never retried", async () => {
+	const hl = fakePublisher("highlevel");
+	hl.next.push({ state: "unknown", message: "timed out" });
+	const { db, deps, item } = setup([account("a", "highlevel")], [hl]);
+
+	const res = await scheduleQueueItem(item, deps);
+
+	assert.equal(hl.published.length, 1);
+	assert.equal(receipts(db)[0].status, "unknown");
+	assert.match(res.error ?? "", /not known whether this was posted/);
+});
+
+test("a publisher that throws is a failure with its message, not a crash", async () => {
+	const hl = fakePublisher("highlevel");
+	hl.next.push(new Error("token expired"));
+	const { db, deps, item } = setup([account("a", "highlevel")], [hl]);
+	const res = await scheduleQueueItem(item, deps);
+	assert.match(res.error ?? "", /token expired/);
+	assert.equal(receipts(db)[0].status, "failed");
+});
+
+test("a time inside the publisher's lead is posted now and the clip is marked posted", async () => {
+	const hl = fakePublisher("highlevel");
+	const { db, deps, item } = setup([account("a", "highlevel")], [hl]);
+	const soon = new Date(Date.now() + 60_000).toISOString();
+
+	const res = await scheduleQueueItem({ ...item, scheduled_for: soon }, deps);
+
+	assert.equal(hl.published[0].scheduledFor, null);
+	assert.equal(res.postedImmediately, true);
+	assert.deepEqual([receipts(db)[0].status, receipts(db)[0].mode], ["published", "now"]);
+	assert.equal(queueRow(db).status, "posted");
+});
+
+test("an account nothing here can post to is skipped; with none left the clip goes back to approved", async () => {
+	const hl = fakePublisher("highlevel", { supportsPlatform: (p) => p !== "x" });
+	const up = fakePublisher("upload-post");
+	// X on HighLevel: no. X on a publisher that lists it: yes.
+	assert.equal(canPostTo({ publisher: "highlevel", platform: "twitter" }, undefined, {}, [hl, up]), false);
+	assert.equal(canPostTo({ publisher: "upload-post", platform: "x" }, undefined, {}, [hl, up]), true);
+	assert.equal(canPostTo({ publisher: "none", platform: "youtube" }, undefined, {}, [hl, up]), false);
+
+	const { db, deps, item } = setup([account("a", "highlevel", "x"), account("c", "none")], [hl, up]);
+	const res = await scheduleQueueItem(item, deps);
+	assert.equal(res.error, undefined);
+	assert.equal(hl.published.length, 0);
+	assert.equal(queueRow(db).status, "approved");
+	assert.deepEqual(queueRow(db).post_result, { skipped: "no auto-post platform" });
+});
+
+test("a clip changed while it was being sent has this attempt's posts taken back", async () => {
+	const hl = fakePublisher("highlevel");
+	const { db, deps, item } = setup([account("a", "highlevel")], [hl]);
+	const publish = hl.publish.bind(hl);
+	hl.publish = async (req, ctx) => {
+		queueRow(db).updated_at = "2026-06-01T00:00:00.000Z"; // the user edits the clip mid-sync
+		return publish(req, ctx);
+	};
+
+	const res = await scheduleQueueItem(item, deps);
+
+	assert.match(res.error ?? "", /changed while it was being sent/);
+	assert.deepEqual(hl.cancelled, ["highlevel-post-1"]);
+	assert.equal(receipts(db)[0].status, "cancelled");
+});
+
+test("reschedule moves posts in place; a publisher that cannot edit reports failure so the caller recreates", async () => {
+	const hl = fakePublisher("highlevel");
+	const fixed = fakePublisher("upload-post", { scheduling: { native: true, minLeadMs: 0, edit: false, cancel: true } });
+	const { db, deps, item } = setup([account("a", "highlevel"), account("b", "upload-post")], [hl, fixed]);
+	await scheduleQueueItem(item, deps);
+
+	const moved = await rescheduleQueueItem("q1", "u1", LATER, deps);
+
+	assert.deepEqual(moved, { rescheduled: 1, failed: 1 });
+	assert.deepEqual(hl.moved, [{ id: "highlevel-post-1", to: LATER }]);
+	assert.equal(receipts(db)[0].scheduled_for, LATER);
+	// Inside the lead, nothing can be moved.
+	const soon = new Date(Date.now() + 60_000).toISOString();
+	assert.deepEqual(await rescheduleQueueItem("q1", "u1", soon, deps), { rescheduled: 0, failed: 2 });
+});
+
+test("cancel closes every open post, leaves published ones alone, and reports a post that is still live", async () => {
+	const hl = fakePublisher("highlevel");
+	const { db, deps, item } = setup([account("a", "highlevel"), account("b", "highlevel")], [hl]);
+	await scheduleQueueItem(item, deps);
+	receipts(db)[1].status = "published";
+
+	assert.deepEqual(await cancelQueueItemPosts("q1", "u1", deps), { cancelled: 1, failed: 0 });
+	assert.deepEqual(receipts(db).map((r) => r.status), ["cancelled", "published"]);
+	assert.equal(queueRow(db).ghl_post_id, null);
+
+	receipts(db)[0].status = "accepted";
+	hl.cancelAnswer = "failed";
+	queueRow(db).ghl_post_id = "highlevel-post-1";
+	assert.deepEqual(await cancelQueueItemPosts("q1", "u1", deps), { cancelled: 0, failed: 1 });
+	assert.equal(queueRow(db).ghl_post_id, "highlevel-post-1", "the pointer stays while the post is live");
+
+	// A publisher removed from this install cannot cancel: the post counts as still live.
+	assert.deepEqual(await cancelQueueItemPosts("q1", "u1", { ...deps, publishers: [] }), { cancelled: 0, failed: 1 });
+});
+
+test("the registry: SOCIAL_PUBLISHERS narrows, and a row with no publisher reads as HighLevel", () => {
+	const all = [fakePublisher("highlevel"), fakePublisher("upload-post")];
+	assert.deepEqual(activePublishers({}, all).map((p) => p.id), ["highlevel", "upload-post"]);
+	assert.deepEqual(activePublishers({ SOCIAL_PUBLISHERS: "upload-post" }, all).map((p) => p.id), ["upload-post"]);
+	assert.deepEqual(activePublishers({ SOCIAL_PUBLISHERS: "none" }, all), []);
+	assert.equal(publisherFor(null, {}, all)?.id, "highlevel");
+	assert.equal(publisherFor("highlevel", { SOCIAL_PUBLISHERS: "upload-post" }, all), null);
+});
+
+test("pure rules: keys, statuses, lead time, and when an accepted post counts as posted", () => {
+	assert.equal(queueReceiptKey("q", "c", 2), "q:c:2");
+	assert.equal(receiptStatusFor({ state: "accepted" }), "accepted");
+	assert.equal(receiptStatusFor({ state: "failed", code: "plan", message: "" }), "failed");
+	assert.equal(receiptStatusFor({ state: "unknown" }), "unknown");
+	assert.equal(insideLeadTime(null, 0), true);
+	assert.equal(insideLeadTime("nonsense", 0), true);
+	assert.equal(insideLeadTime(FUTURE, 300_000), false);
+	const past = "2020-01-01T00:00:00.000Z";
+	assert.equal(receiptIsPosted({ status: "accepted", scheduledFor: past }, false), true, "HighLevel is taken at its word once the time passes");
+	assert.equal(receiptIsPosted({ status: "accepted", scheduledFor: past }, true), false, "a publisher that reports status has to say so");
+	assert.equal(receiptIsPosted({ status: "accepted", scheduledFor: FUTURE }, false), false);
+	assert.equal(receiptIsPosted({ status: "published", scheduledFor: FUTURE }, true), true);
+});

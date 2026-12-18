@@ -1,0 +1,69 @@
+{
+	"insertToolbar": {
+		"label": "Inserir",
+		"text": "Texto",
+		"image": "Imagem",
+		"checkbox": "Caixa de seleção",
+		"field": "Campo",
+		"hline": "Linha H",
+		"rect": "Ret.",
+		"ellipse": "Elipse",
+		"line": "Linha",
+		"path": "Traçado",
+		"duplicate": "Duplicar"
+	},
+	"pageSize": {
+		"pageSize": "Tamanho da página",
+		"custom": "Personalizado…",
+		"orientation": "Orientação",
+		"portrait": "Retrato",
+		"landscape": "Paisagem",
+		"unit": "Unidade",
+		"width": "Largura",
+		"height": "Altura",
+		"presets": {
+			"letter": "Carta (8,5×11 in)",
+			"a4": "A4 (210×297 mm)",
+			"legal": "Ofício (8,5×14 in)",
+			"tabloid": "Tabloide (11×17 in)",
+			"a3": "A3 (297×420 mm)",
+			"a5": "A5 (148×210 mm)"
+		},
+		"landscapeLabel": "{size} · paisagem",
+		"customLabel": "Personalizado {width}×{height} {unit}"
+	},
+	"exportMenu": {
+		"label": "Exportar",
+		"pdf": "Exportar PDF",
+		"docx": "Exportar DOCX",
+		"pptx": "Exportar PPTX"
+	},
+	"openPage": {
+		"title": "Abrir documento",
+		"description": "Abra um arquivo de Fontes no editor de documentos local do navegador.",
+		"opening": "Abrindo documento…"
+	},
+	"privacyBanner": {
+		"badge": "No dispositivo",
+		"body": "Abrir, editar, OCR, fórmulas e exportar PDF/Word/PowerPoint/planilhas rodam localmente no seu navegador. Os arquivos não são enviados para processamento."
+	},
+	"fabricStage": {
+		"selectPage": "Selecione uma página para editar."
+	},
+	"sheetGrid": {
+		"resizeColumn": "Redimensionar coluna {column}",
+		"resizeRow": "Redimensionar linha {row}",
+		"cells": "Células, {cell} selecionada. As setas movem, Enter edita"
+	},
+	"indexLoader": {
+		"loading": "Carregando a biblioteca local de documentos…"
+	},
+	"documentPage": {
+		"title": "Documento {id}",
+		"description": "Editor de documentos PDF local no navegador. Abra e edite arquivos no seu dispositivo; o OCR roda na aba."
+	},
+	"indexPage": {
+		"title": "Editor de documentos",
+		"description": "Editor de documentos PDF local no navegador. Abra arquivos do seu dispositivo; o OCR roda no seu navegador."
+	}
+}

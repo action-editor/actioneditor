@@ -1,0 +1,47 @@
+{
+	"canvas": {
+		"dropMediaHere": "Déposez vos médias ici",
+		"replacePlaceholder": "Remplacez cet espace réservé par votre contenu",
+		"importMediaToStart": "Importez des médias pour commencer"
+	},
+	"export": {
+		"title": "Exportation de la vidéo",
+		"preparing": "Préparation...",
+		"progress": "Progression de l’exportation",
+		"pleaseWait": "Veuillez patienter pendant l’exportation de votre vidéo..."
+	},
+	"selection": {
+		"dragToMove": "Faites glisser pour déplacer",
+		"dragToMoveText": "Faites glisser pour déplacer le texte",
+		"dragToMoveShape": "Faites glisser pour déplacer la forme",
+		"dragToPositionCaptions": "Faites glisser pour placer les sous-titres",
+		"positioningCaptions": "Placement des sous-titres…",
+		"captionHint": "Faites glisser pour déplacer • Modifiez dans l’Inspecteur"
+	},
+	"controls": {
+		"renderingWith": "Rendu avec {renderer}",
+		"skipBack": "Reculer de {seconds} s",
+		"skipForward": "Avancer de {seconds} s",
+		"play": "Lecture",
+		"pause": "Pause",
+		"playShortcut": "Lecture (Espace)",
+		"pauseShortcut": "Pause (Espace)",
+		"alignmentGuides": "Repères d’alignement",
+		"alignmentGuidesOn": "Repères d’alignement - activés",
+		"alignmentGuidesOff": "Repères d’alignement - désactivés",
+		"snapToGrid": "Aimanter à la grille (G)",
+		"snapToGridOn": "Aimanter à la grille (G) - activé",
+		"snapToGridOff": "Aimanter à la grille (G) - désactivé",
+		"mute": "Couper le son",
+		"unmute": "Réactiver le son",
+		"previewZoom": "Zoom de l’aperçu",
+		"fit": "Ajuster",
+		"moreControls": "Plus de commandes d’aperçu",
+		"fullScreen": "Plein écran",
+		"exitFullScreen": "Quitter le plein écran",
+		"maximize": "Agrandir l’aperçu",
+		"restoreSize": "Restaurer la taille"
+	},
+	"missingClipKind": "{kind} n’est pas installé",
+	"missingClipKindPluginOff": "{kind} : le plugin « {plugin} » n’est pas lancé"
+}

@@ -1,0 +1,225 @@
+{
+	"panel": {
+		"look": "スタイル",
+		"looks": {
+			"clean": "クリーン",
+			"punchy": "インパクト",
+			"playful": "ポップ",
+			"corporate": "ビジネス",
+			"cinematic": "シネマティック"
+		},
+		"hint": "クリックすると再生ヘッドの位置に追加され、トラックへドラッグすることもできます。画像を使う種類はメディアライブラリで選択中のアイテムを使い、文字や対象を指定する種類は先に入力欄が開きます。",
+		"groups": {
+			"media": "メディア",
+			"diagram": "図解",
+			"text": "テキスト",
+			"shape": "図形",
+			"particle": "パーティクル",
+			"lottie": "Lottie",
+			"mine": "マイ",
+			"team": "チーム",
+			"clipKinds": "アニメーションクリップ"
+		},
+		"emptyMine": "まだ何も保存されていません。クリップを選択し、「モーション」セクションの「マイグラフィックとして保存」を使ってください。",
+		"emptyTeam": "まだ共有されたものはありません。",
+		"empty": "空です。",
+		"toastTitle": "モーショングラフィックス",
+		"insertFailed": "グラフィックを挿入できませんでした。"
+	},
+	"form": {
+		"picture": "画像：{name}",
+		"highlightedItem": "選択中のアイテム",
+		"pickMedia": "メディアライブラリで画像またはクリップをクリックしてください。ここに入力した内容は保持されます。",
+		"optional": "（任意）",
+		"onePerLine": "1 行に 1 つ",
+		"cancel": "キャンセル",
+		"addAtPlayhead": "再生ヘッドに追加",
+		"cancelPick": "選択をキャンセル",
+		"pickOnPreview": "プレビューで選択",
+		"choices": {
+			"face": "顔",
+			"hand": "手"
+		},
+		"fields": {
+			"TEXT": "テキスト",
+			"LABEL": "ラベル",
+			"LABELS": "ラベル",
+			"NAME": "名前",
+			"ROLE": "役職",
+			"STAT": "数値",
+			"ITEMS": "項目",
+			"TITLE": "タイトル",
+			"NUMBER": "数字",
+			"QUOTE": "引用",
+			"ATTRIBUTION": "出典",
+			"TARGET": "対象",
+			"URL": "URL",
+			"EMOJI": "絵文字",
+			"SVG": "SVG",
+			"LOTTIE": "Lottie"
+		},
+		"errors": {
+			"noMedia": "{name} には画像またはクリップが必要です。先にメディアライブラリでクリックしてください。",
+			"missing": "{field} は必須です。",
+			"invalid": "{field}：プレビューで位置を選ぶか、x,y,w,h をフレームに対する割合で入力してください。",
+			"invalidWithChoices": "{field}：プレビューで位置を選ぶか、{choices} を選ぶか、x,y,w,h をフレームに対する割合で入力してください。"
+		}
+	},
+	"targetPick": {
+		"hint": "ボックスをドラッグするか、位置をクリックしてください。Esc でキャンセルします。"
+	},
+	"kinds": {
+		"floating_clip": {
+			"name": "フローティングクリップ",
+			"description": "クリップが話し手の横に飛び込み、浮かんでから戻っていきます。定番のピクチャー・イン・ピクチャーです。"
+		},
+		"orbit_clip": {
+			"name": "オービットクリップ",
+			"description": "クリップが話し手の顔の周りを弧を描いて隅へ移動します。"
+		},
+		"media_swap": {
+			"name": "メディアスワップ",
+			"description": "2〜4 本のクリップが 1 つのエリアで交互に表示されます：プッシュ、スタック、カルーセル。"
+		},
+		"broll_push": {
+			"name": "B ロールプッシュ",
+			"description": "話し手が話し続ける間、全画面の B ロールがゆっくりズームインします。"
+		},
+		"tracked_clip": {
+			"name": "トラッキングクリップ",
+			"description": "顔、手、または指定した領域を追いかけるクリップです。",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"split_vs": {
+			"name": "分割 VS",
+			"description": "2 本のクリップが左右から勢いよく入り、間に任意のラベルを表示します。",
+			"hints": {
+				"LABEL": "VS"
+			}
+		},
+		"phone_frame": {
+			"name": "スマホフレーム",
+			"description": "画面録画が回転しながら、空いている側の傾いたスマホに収まります。"
+		},
+		"laptop_frame": {
+			"name": "ノートパソコンフレーム",
+			"description": "画面録画がノートパソコンの中に展開します。"
+		},
+		"stack_3d": {
+			"name": "3D スタック",
+			"description": "2〜5 枚のカードが 3D で扇状に並び、拍ごとに 1 枚ずつ前に返ります。"
+		},
+		"circle_bubble": {
+			"name": "円形バブル",
+			"description": "丸いリアクションバブルが現れて揺れます。2 人目の話し手やリアクションに。"
+		},
+		"zoom_still": {
+			"name": "ズーム静止画",
+			"description": "スクリーンショットを中央に置き、カメラが隅に向かってズームします。"
+		},
+		"grid_wall": {
+			"name": "グリッドウォール",
+			"description": "4〜9 枚のタイルが 1 枚ずつ落ちてきます。"
+		},
+		"before_after": {
+			"name": "ビフォー / アフター",
+			"description": "ワイプで左の画像の上に右の画像を表示します。"
+		},
+		"converge": {
+			"name": "集合",
+			"description": "2〜3 個のアイテムが端から中央へ飛び込み、1 つの結果にまとまります。A + B = C。",
+			"hints": {
+				"LABELS": "アイテムごとに 1 つ"
+			}
+		},
+		"cycle": {
+			"name": "サイクル",
+			"description": "アイテムが矢印でつながったループ上に並び、拍ごとに 1 つがループを進みます。"
+		},
+		"flow": {
+			"name": "フロー",
+			"description": "アイテムが矢印に沿って順に進み、各ステーションで止まります。"
+		},
+		"keyword_pop": {
+			"name": "キーワードポップ",
+			"description": "1 つの単語が拍の間だけ画面に飛び出します。"
+		},
+		"callout_box": {
+			"name": "吹き出しボックス",
+			"description": "短いメモの入ったボックスが空いている側から飛び込みます。"
+		},
+		"lower_third": {
+			"name": "テロップ（名前）",
+			"description": "名前と役職を左下に表示します。"
+		},
+		"number_counter": {
+			"name": "数値カウンター",
+			"description": "数値がラベルとともにカウントアップします。",
+			"hints": {
+				"STAT": "数字を含める"
+			}
+		},
+		"step_list": {
+			"name": "ステップリスト",
+			"description": "2〜5 行が空いている側に順に積み重なります。"
+		},
+		"chapter_card": {
+			"name": "チャプターカード",
+			"description": "黒へのフェードの上に全画面のタイトルを表示します。"
+		},
+		"quote_card": {
+			"name": "引用カード",
+			"description": "画面下 3 分の 2 にわたるプレートに引用を表示します。"
+		},
+		"arrow_pointer": {
+			"name": "矢印ポインター",
+			"description": "矢印が経路に沿って対象まで描かれます。",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"highlight_box": {
+			"name": "ハイライトボックス",
+			"description": "対象を四角または円で囲み、それ以外を暗くします。",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"url_bar": {
+			"name": "URL バー",
+			"description": "字幕帯の上に、ピル型の枠でリンクを表示します。"
+		},
+		"sticker": {
+			"name": "ステッカー",
+			"description": "絵文字や SVG が飛び出して揺れます。",
+			"hints": {
+				"SVG": "インライン SVG"
+			}
+		},
+		"progress_bar": {
+			"name": "プログレスバー",
+			"description": "画面下部でバーが満ちていきます。"
+		},
+		"confetti": {
+			"name": "紙吹雪",
+			"description": "紙吹雪がはじけます。"
+		},
+		"sparkle": {
+			"name": "きらめき",
+			"description": "キラキラと輝きます。"
+		},
+		"smoke": {
+			"name": "煙",
+			"description": "漂う煙。"
+		},
+		"custom_lottie": {
+			"name": "カスタム Lottie",
+			"description": "ご自身の After Effects / LottieFiles の書き出しを、同じ登場・静止・待機・退場の設定で使えます。",
+			"hints": {
+				"LOTTIE": "url、mediaId、またはインライン JSON"
+			}
+		}
+	}
+}

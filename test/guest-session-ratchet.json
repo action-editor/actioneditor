@@ -1,0 +1,4 @@
+{
+	"why": "isGuestSession() calls per file; may only go down. See test/guest-session-ratchet.test.ts.",
+	"calls": {}
+}

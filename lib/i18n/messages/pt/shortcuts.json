@@ -1,0 +1,176 @@
+{
+	"title": "Atalhos de teclado",
+	"search": "Buscar atalhos...",
+	"preset": "Predefinição",
+	"resetAll": "Redefinir tudo",
+	"resetAllConfirm": "Redefinir todos os atalhos para o padrão?",
+	"conflict": "Este atalho já é usado para “{name}”. Escolha outra tecla.",
+	"all": "Todos",
+	"pressKeys": "Pressione as teclas...",
+	"resetToDefault": "Redefinir",
+	"none": "Nenhum atalho encontrado",
+	"footer": "Clique na tecla de um atalho para alterá-la • Pressione <kbd>?</kbd> para abrir ou fechar esta janela",
+	"categories": {
+		"playback": "Reprodução",
+		"editing": "Edição",
+		"selection": "Seleção",
+		"timeline": "Linha do tempo",
+		"view": "Visualização",
+		"file": "Arquivo",
+		"tools": "Ferramentas"
+	},
+	"items": {
+		"playback": {
+			"playPause": {
+				"name": "Reproduzir/Pausar",
+				"description": "Iniciar ou pausar a reprodução"
+			},
+			"frameBack": {
+				"name": "Quadro anterior",
+				"description": "Voltar um quadro"
+			},
+			"frameForward": {
+				"name": "Próximo quadro",
+				"description": "Avançar um quadro"
+			},
+			"secondBack": {
+				"name": "Segundo anterior",
+				"description": "Voltar um segundo"
+			},
+			"secondForward": {
+				"name": "Próximo segundo",
+				"description": "Avançar um segundo"
+			},
+			"jump5Back": {
+				"name": "Voltar 5 s",
+				"description": "Voltar 5 segundos"
+			},
+			"jump5Forward": {
+				"name": "Avançar 5 s",
+				"description": "Avançar 5 segundos"
+			},
+			"goToStart": {
+				"name": "Ir para o início",
+				"description": "Ir para o início da linha do tempo"
+			},
+			"goToEnd": {
+				"name": "Ir para o fim",
+				"description": "Ir para o fim da linha do tempo"
+			},
+			"prevClip": {
+				"name": "Clipe anterior",
+				"description": "Ir para a borda do clipe anterior"
+			},
+			"nextClip": {
+				"name": "Próximo clipe",
+				"description": "Ir para a borda do próximo clipe"
+			}
+		},
+		"editing": {
+			"undo": {
+				"name": "Desfazer",
+				"description": "Desfazer a última ação"
+			},
+			"redo": {
+				"name": "Refazer",
+				"description": "Refazer a última ação desfeita"
+			},
+			"cut": {
+				"name": "Recortar",
+				"description": "Recortar os clipes selecionados"
+			},
+			"copy": {
+				"name": "Copiar",
+				"description": "Copiar os clipes selecionados"
+			},
+			"paste": {
+				"name": "Colar",
+				"description": "Colar os clipes no cursor de reprodução"
+			},
+			"duplicate": {
+				"name": "Duplicar",
+				"description": "Duplicar o clipe selecionado"
+			},
+			"delete": {
+				"name": "Excluir",
+				"description": "Remover os clipes selecionados, deixando um espaço"
+			},
+			"rippleDelete": {
+				"name": "Excluir e fechar o espaço",
+				"description": "Remover os clipes selecionados e fechar o espaço nessa faixa"
+			},
+			"split": {
+				"name": "Dividir",
+				"description": "Dividir o clipe no cursor de reprodução"
+			},
+			"trimStart": {
+				"name": "Aparar início",
+				"description": "Aparar o início do clipe até o cursor de reprodução"
+			},
+			"trimEnd": {
+				"name": "Aparar fim",
+				"description": "Aparar o fim do clipe até o cursor de reprodução"
+			}
+		},
+		"selection": {
+			"selectAll": {
+				"name": "Selecionar tudo",
+				"description": "Selecionar todos os clipes"
+			},
+			"deselect": {
+				"name": "Desmarcar",
+				"description": "Limpar a seleção"
+			}
+		},
+		"timeline": {
+			"toggleSnap": {
+				"name": "Ativar ou desativar o encaixe",
+				"description": "Ativar ou desativar o encaixe"
+			},
+			"zoomIn": {
+				"name": "Aumentar zoom",
+				"description": "Aumentar o zoom da linha do tempo"
+			},
+			"zoomOut": {
+				"name": "Diminuir zoom",
+				"description": "Diminuir o zoom da linha do tempo"
+			},
+			"fitTimeline": {
+				"name": "Ajustar linha do tempo",
+				"description": "Ajustar a linha do tempo à visualização"
+			}
+		},
+		"canvas": {
+			"toggleGridSnap": {
+				"name": "Encaixe na grade",
+				"description": "Ativar ou desativar o encaixe dos elementos em uma grade na tela"
+			}
+		},
+		"view": {
+			"showShortcuts": {
+				"name": "Mostrar atalhos",
+				"description": "Mostrar os atalhos de teclado"
+			}
+		},
+		"file": {
+			"save": {
+				"name": "Salvar",
+				"description": "Salvar o projeto"
+			},
+			"export": {
+				"name": "Exportar",
+				"description": "Exportar o vídeo"
+			}
+		},
+		"tools": {
+			"addText": {
+				"name": "Adicionar texto",
+				"description": "Adicionar um clipe de texto"
+			},
+			"addMarker": {
+				"name": "Adicionar marcador",
+				"description": "Adicionar um marcador no cursor de reprodução"
+			}
+		}
+	}
+}

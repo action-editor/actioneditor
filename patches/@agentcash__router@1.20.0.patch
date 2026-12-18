@@ -1,0 +1,95 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index b6a394b89e425c89556100c0e56e6e1c2155eb44..4478baf669f566803f023bd85bb61ef36051af3e 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -483,7 +483,12 @@ async function createX402Server(config, kvStore) {
+   }
+   server.registerExtension(bazaarResourceServerExtension);
+   server.registerExtension(
+-    createSIWxResourceServerExtension({ storage: new InMemorySIWxStorage() })
++    // Pass baseUrl as SIWX origin — required by @x402/extensions >=2.x
++    // (normalizeConfiguredOrigin throws on undefined and breaks paid x402 init).
++    createSIWxResourceServerExtension({
++      storage: new InMemorySIWxStorage(),
++      origin: config.baseUrl
++    })
+   );
+   if (config.x402?.builderCode) {
+     const { builderCodeResourceServerExtension } = await import("@x402/extensions/builder-code");
+@@ -1358,19 +1363,22 @@ async function verifySIWX(request, _routeEntry, nonceStore) {
+   } catch {
+     return { valid: false, wallet: null, code: "siwx_malformed" };
+   }
+-  const uri = request.url;
+-  const validation = await validateSIWxMessage(payload, uri, {
++  // @x402/extensions >=2.x: validateSIWxMessage expects a URL origin and
++  // returns { isValid, invalidMessage }; verifySIWxSignature returns
++  // { isValid, payer }. Older router code used { valid, error, address }.
++  const expectedOrigin = new URL(request.url);
++  const validation = await validateSIWxMessage(payload, expectedOrigin, {
+     checkNonce: (nonce) => nonceStore.check(nonce)
+   });
+-  if (!validation.valid) {
+-    const code = categorizeValidationError(validation.error);
++  if (!validation.isValid) {
++    const code = categorizeValidationError(validation.invalidMessage || validation.invalidReason);
+     return { valid: false, wallet: null, code };
+   }
+   const verified = await verifySIWxSignature(payload);
+-  if (!verified?.valid) {
++  if (!verified?.isValid) {
+     return { valid: false, wallet: null, code: "siwx_invalid_signature" };
+   }
+-  return { valid: true, wallet: verified.address };
++  return { valid: true, wallet: verified.payer || verified.address };
+ }
+ async function buildSIWXExtension() {
+   const { declareSIWxExtension } = await import("@x402/extensions/sign-in-with-x");
+diff --git a/dist/index.js b/dist/index.js
+index a195ddfb5a5c56ce194b2a6a9e4ca7118e07c2bd..ca77b2a2a1201814f9aff7c8d86dbca8c76e2a51 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -460,8 +460,13 @@ async function createX402Server(config, kvStore) {
+     registerExactSvmScheme(server, { networks: svmNetworks });
+   }
+   server.registerExtension(bazaarResourceServerExtension);
++  // Pass baseUrl as SIWX origin — required by @x402/extensions >=2.x
++  // (normalizeConfiguredOrigin throws on undefined and breaks paid x402 init).
+   server.registerExtension(
+-    createSIWxResourceServerExtension({ storage: new InMemorySIWxStorage() })
++    createSIWxResourceServerExtension({
++      storage: new InMemorySIWxStorage(),
++      origin: config.baseUrl,
++    })
+   );
+   if (config.x402?.builderCode) {
+     const { builderCodeResourceServerExtension } = await import("@x402/extensions/builder-code");
+@@ -1321,19 +1326,22 @@ async function verifySIWX(request, _routeEntry, nonceStore) {
+   } catch {
+     return { valid: false, wallet: null, code: "siwx_malformed" };
+   }
+-  const uri = request.url;
+-  const validation = await validateSIWxMessage(payload, uri, {
++  // @x402/extensions >=2.x: validateSIWxMessage expects a URL origin and
++  // returns { isValid, invalidMessage }; verifySIWxSignature returns
++  // { isValid, payer }. Older router code used { valid, error, address }.
++  const expectedOrigin = new URL(request.url);
++  const validation = await validateSIWxMessage(payload, expectedOrigin, {
+     checkNonce: (nonce) => nonceStore.check(nonce)
+   });
+-  if (!validation.valid) {
+-    const code = categorizeValidationError(validation.error);
++  if (!validation.isValid) {
++    const code = categorizeValidationError(validation.invalidMessage || validation.invalidReason);
+     return { valid: false, wallet: null, code };
+   }
+   const verified = await verifySIWxSignature(payload);
+-  if (!verified?.valid) {
++  if (!verified?.isValid) {
+     return { valid: false, wallet: null, code: "siwx_invalid_signature" };
+   }
+-  return { valid: true, wallet: verified.address };
++  return { valid: true, wallet: verified.payer || verified.address };
+ }
+ async function buildSIWXExtension() {
+   const { declareSIWxExtension } = await import("@x402/extensions/sign-in-with-x");

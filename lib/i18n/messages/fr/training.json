@@ -1,0 +1,41 @@
+{
+	"railLabel": "cours",
+	"openCourse": "Ouvrir {name}",
+	"writeTraining": "Rédiger la formation",
+	"toursTitle": "Visites guidées",
+	"toursSummary": "Découvrez l'éditeur, une partie à la fois.",
+	"panel": {
+		"search": "Rechercher des leçons",
+		"close": "Fermer",
+		"collapse": "Replier le panneau",
+		"noLessons": "Pas encore de leçons.",
+		"noResults": "Aucune leçon ne correspond.",
+		"free": "Gratuite",
+		"locked": "Verrouillée",
+		"finished": "Terminée",
+		"draft": "Brouillon",
+		"progress": "{done} sur {total} terminées",
+		"loading": "Chargement…",
+		"error": "Impossible de charger la formation.",
+		"retry": "Réessayer"
+	},
+	"lesson": {
+		"back": "Retour à l'éditeur",
+		"markFinished": "Marquer comme terminée",
+		"finished": "Terminée",
+		"next": "Leçon suivante",
+		"previous": "Leçon précédente",
+		"startTour": "Lancer la visite",
+		"lockedTitle": "Cette leçon est verrouillée",
+		"lockedBody": "Elle fait partie de la formation payante de ce site.",
+		"signIn": "Se connecter",
+		"loading": "Chargement…",
+		"notFound": "Cette leçon n'est pas disponible.",
+		"videoError": "Impossible de lire la vidéo."
+	},
+	"kinds": {
+		"article": "Article",
+		"video": "Vidéo",
+		"tour": "Visite"
+	}
+}

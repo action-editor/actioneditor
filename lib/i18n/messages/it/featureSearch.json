@@ -1,0 +1,208 @@
+{
+	"modal": {
+		"title": "Cerca effetti",
+		"placeholderForType": "Cerca effetti per la clip {type}...",
+		"placeholderNoClip": "Seleziona prima una clip per cercare gli effetti",
+		"clearSearch": "Cancella ricerca",
+		"noClipTitle": "Nessuna clip selezionata",
+		"noClipHint": "Seleziona una clip nella timeline per sfogliare gli effetti disponibili",
+		"noResultsTitle": "Nessun effetto trovato",
+		"noResultsHint": "Prova un altro termine di ricerca o un’altra categoria",
+		"toSelect": "↵ per selezionare",
+		"countForType": "{count, plural, one {# effetto} other {# effetti}} per la clip <b>{type}</b>",
+		"navigate": "↑↓ Naviga",
+		"select": "↵ Seleziona",
+		"close": "ESC Chiudi"
+	},
+	"clipTypes": {
+		"video": "video",
+		"audio": "audio",
+		"image": "immagine",
+		"text": "testo",
+		"shape": "forma",
+		"svg": "SVG",
+		"sticker": "sticker",
+		"presenter": "presentatore",
+		"lottie": "Lottie",
+		"plugin": "grafica"
+	},
+	"categories": {
+		"all": "Tutti",
+		"ai": "IA",
+		"audio": "Audio",
+		"time": "Tempo",
+		"assets": "Risorse",
+		"positionSize": "Posizione e dimensioni",
+		"compositing": "Compositing",
+		"animation": "Animazione",
+		"video": "Video",
+		"text": "Testo",
+		"shapes": "Forme"
+	},
+	"items": {
+		"auto-captions": {
+			"name": "Sottotitoli automatici IA",
+			"description": "Sottotitola una clip video o audio: dal suo script se l’abbiamo scritto noi, altrimenti trascrivendola"
+		},
+		"background-removal": {
+			"name": "Rimozione dello sfondo",
+			"description": "Rimozione dello sfondo con l’IA"
+		},
+		"auto-reframe": {
+			"name": "Reinquadratura automatica",
+			"description": "Reinquadratura del formato con l’IA"
+		},
+		"auto-cut-silence": {
+			"name": "Taglio automatico dei silenzi",
+			"description": "Rimuovi automaticamente le parti silenziose"
+		},
+		"talking-portrait": {
+			"name": "Ritratto parlante locale",
+			"description": "Trasforma un’immagine fissa e uno script in una clip parlante nel browser"
+		},
+		"presenter": {
+			"name": "Presentatore e voce IA",
+			"description": "Modifica il personaggio, lo script e la voce di un presentatore, poi rigenera"
+		},
+		"presenter-add": {
+			"name": "Aggiungi presentatore IA",
+			"description": "Aggiungi un avatar 3D o un personaggio parlante che legge uno script"
+		},
+		"voiceover": {
+			"name": "Voce fuori campo IA",
+			"description": "Scrivi uno script e scegli la voce che lo legge, poi rigenera"
+		},
+		"beat-sync": {
+			"name": "Sincronia sul ritmo",
+			"description": "Sincronizza le clip con i battiti dell’audio"
+		},
+		"beat-markers": {
+			"name": "Marcatori di battuta e tagli",
+			"description": "Rileva il tempo, segna i battiti sulla timeline e taglia a ritmo"
+		},
+		"music-library": {
+			"name": "Musica ed effetti sonori",
+			"description": "Sfoglia musica ed effetti sonori royalty-free"
+		},
+		"markers": {
+			"name": "Marcatori",
+			"description": "Etichetta punti sulla timeline e salta dall’uno all’altro"
+		},
+		"media-library": {
+			"name": "Libreria media",
+			"description": "Importa, cerca e trascina le risorse del progetto sulla timeline"
+		},
+		"record": {
+			"name": "Registra",
+			"description": "Registra schermo, webcam o microfono nella libreria"
+		},
+		"cloud-sources": {
+			"name": "Fonti cloud",
+			"description": "Sfoglia GHL e lo spazio di archiviazione condiviso, e scegli le destinazioni di caricamento"
+		},
+		"project-folders": {
+			"name": "Cartelle del progetto",
+			"description": "Sfoglia le cartelle media del progetto"
+		},
+		"transform": {
+			"name": "Trasformazione",
+			"description": "Posizione, scala, rotazione e opacità"
+		},
+		"crop": {
+			"name": "Ritaglio",
+			"description": "Ritaglia e inquadra la clip"
+		},
+		"speed": {
+			"name": "Velocità e direzione",
+			"description": "Controlla la velocità e la direzione di riproduzione"
+		},
+		"alignment": {
+			"name": "Allineamento",
+			"description": "Allinea e distribuisci gli elementi sulla tela"
+		},
+		"blending": {
+			"name": "Metodo di fusione",
+			"description": "Metodi di fusione dei livelli e compositing"
+		},
+		"transform-3d": {
+			"name": "Trasformazioni 3D",
+			"description": "Effetti di rotazione e prospettiva 3D"
+		},
+		"keyframes": {
+			"name": "Keyframe",
+			"description": "Anima le proprietà nel tempo"
+		},
+		"transitions": {
+			"name": "Transizioni di entrata/uscita",
+			"description": "Transizioni di entrata e uscita della clip"
+		},
+		"motion-presets": {
+			"name": "Preset di movimento",
+			"description": "Animazioni di movimento predefinite"
+		},
+		"motion-path": {
+			"name": "Percorso di movimento",
+			"description": "Anima la posizione lungo un percorso"
+		},
+		"particle-effects": {
+			"name": "Effetti particellari",
+			"description": "Sistemi di particelle visivi"
+		},
+		"emphasis-animation": {
+			"name": "Animazione di enfasi",
+			"description": "Animazioni di enfasi in loop"
+		},
+		"motion-tracking": {
+			"name": "Tracciamento del movimento",
+			"description": "Traccia il movimento e aggancia gli elementi"
+		},
+		"video-effects": {
+			"name": "Effetti video",
+			"description": "Luminosità, contrasto, saturazione, sfocatura, nitidezza"
+		},
+		"green-screen": {
+			"name": "Green screen",
+			"description": "Chroma key per rimuovere lo sfondo verde/blu"
+		},
+		"pip": {
+			"name": "Picture-in-picture",
+			"description": "Posiziona le clip come sovrapposizioni picture-in-picture"
+		},
+		"masking": {
+			"name": "Maschere",
+			"description": "Maschere di forma per mostrare o nascondere aree"
+		},
+		"color-grading": {
+			"name": "Correzione colore",
+			"description": "Ruote colore, curve, LUT e regolazioni HSL"
+		},
+		"audio-effects": {
+			"name": "Effetti audio",
+			"description": "EQ, compressore, riverbero e altro"
+		},
+		"audio-ducking": {
+			"name": "Ducking audio",
+			"description": "Abbassa automaticamente la musica sotto la voce"
+		},
+		"text-properties": {
+			"name": "Proprietà del testo",
+			"description": "Font, dimensione, colore e stile del testo"
+		},
+		"text-animation": {
+			"name": "Animazione del testo",
+			"description": "Anima il testo con i preset"
+		},
+		"shape-properties": {
+			"name": "Proprietà della forma",
+			"description": "Riempimento, contorno ed effetti della forma"
+		},
+		"clip-settings": {
+			"name": "Impostazioni della clip",
+			"description": "Le impostazioni di un tipo di clip, come un conto alla rovescia"
+		},
+		"lottie-playback": {
+			"name": "Riproduzione Lottie",
+			"description": "Ripetizione e velocità di un’animazione Lottie"
+		}
+	}
+}

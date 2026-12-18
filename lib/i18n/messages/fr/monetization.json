@@ -1,0 +1,73 @@
+{
+	"panel": {
+		"title": "Monétisation",
+		"close": "Fermer",
+		"tabs": {
+			"affiliate": "Affiliation",
+			"products": "Produits",
+			"clipping": "Clipping"
+		}
+	},
+	"clipping": {
+		"intro": "Plateformes de clipping proposant des campagnes que vous pouvez rejoindre. Chacune s’ouvre dans un nouvel onglet."
+	},
+	"programs": {
+		"heading": "Programmes d’affiliation recommandés",
+		"highlevel": {
+			"pitch": "Faites la promotion du CRM <highlevel>HighLevel</highlevel> pour gagner 40 % de commissions récurrentes.",
+			"learnMore": "En savoir plus sur HighLevel",
+			"join": "Rejoindre le programme d’affiliation"
+		},
+		"beehiiv": {
+			"pitch": "Vous gagnez 50 % de commission pendant 12 mois. Votre audience bénéficie d’un essai de 14 jours + 20 % de réduction pendant 3 mois.",
+			"detail": "Le forfait gratuit permet d’utiliser un <link>domaine personnalisé</link> pour la newsletter et l’envoi gratuit jusqu’à 2 500 abonnés. Vous fournissez le domaine.",
+			"learnMore": "En savoir plus sur beehiiv",
+			"join": "Commencer avec beehiiv"
+		},
+		"sparkloop": {
+			"pitch": "Vous gagnerez 50 % des frais de plateforme de <sparkloop>Sparkloop</sparkloop> sur tout ce qu’ils dépensent et gagnent sur <sparkloop>SparkLoop</sparkloop> pendant 12 mois.",
+			"detail": "Ayez publié au moins 5 à 10 numéros de newsletter de qualité avant de postuler.",
+			"join": "Postuler à SparkLoop"
+		}
+	},
+	"handoff": {
+		"savedOnDevice": "{count, plural, one {# lien d’affiliation est enregistré} other {# liens d’affiliation sont enregistrés}} sur cet appareil depuis avant votre inscription.",
+		"saving": "Enregistrement…",
+		"saveToAccount": "Enregistrer dans mon compte",
+		"notNow": "Pas maintenant",
+		"couldNotSaveOne": "Impossible d’enregistrer {name} : {error}",
+		"errorStatus": "erreur {status}",
+		"couldNotSaveAll": "Impossible de les enregistrer dans votre compte"
+	},
+	"links": {
+		"disclosure": "Divulgation : certains liens de cette page sont des liens d’affiliation. Cela signifie que, sans aucun coût pour vous, je toucherai une commission d’affiliation si vous cliquez et finalisez un achat.",
+		"heading": "Vos liens d’affiliation",
+		"hintDevice": "Nommez un programme et ajoutez des pages de destination. Choisissez-en un dans l’Appel à l’action d’un pipeline.",
+		"hintAccount": "Nommez un programme et ajoutez des pages de destination. Choisissez-en un comme destination de redirection, ou dans l’Appel à l’action d’un pipeline.",
+		"guestNote": "Enregistré sur cet appareil. <link>Inscrivez-vous gratuitement</link> pour les conserver dans votre compte.",
+		"namePlaceholder": "Nom",
+		"urlPlaceholder": "Lien d’affiliation (https://)",
+		"loginPlaceholder": "Page de connexion affilié (facultatif)",
+		"descriptionPlaceholder": "Description (facultatif)",
+		"yourCommission": "votre commission",
+		"signupPlaceholder": "Lien d’inscription affilié (facultatif)",
+		"secondTierCommission": "commission de second niveau",
+		"pageNamePlaceholder": "Nom de la page",
+		"anotherPagePlaceholder": "Autre page de destination",
+		"remove": "Retirer",
+		"addPage": "Ajouter une autre page de destination",
+		"save": "Enregistrer",
+		"add": "Ajouter",
+		"cancel": "Annuler",
+		"empty": "Aucun lien d’affiliation pour l’instant.",
+		"landingPages": "{count} pages de destination",
+		"signup": "Inscription : {url}",
+		"secondTier": "Second niveau {commission}",
+		"login": "Connexion : {url}",
+		"edit": "Modifier {name}",
+		"delete": "Supprimer {name}",
+		"couldNotLoad": "Impossible de charger les liens d’affiliation",
+		"couldNotSave": "Impossible d’enregistrer",
+		"couldNotDelete": "Impossible de supprimer"
+	}
+}

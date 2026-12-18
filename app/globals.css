@@ -1,0 +1,207 @@
+@layer theme, base, theme_tokens, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./theme/colors.css" layer(theme_tokens);
+@import "./theme/tokens.css" layer(theme_tokens);
+@import "./theme/tailwind.css";
+
+/* Ensure Tailwind scans vendored OpenReel packages for class usage */
+@source "../packages";
+
+/*
+ * Tailwind v4 class-based dark mode.
+ * Activates dark: utilities when .dark is on <html> (set by the theme
+ * store + the inline ThemeScript in app/app-theme.tsx).
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+body {
+	background: var(--color-page-background);
+	color: var(--gray-12);
+	/*
+	 * The base text size, scaled by the Text size setting. Pages set it again on
+	 * .app-theme; this one reaches what is portalled to <body> outside it (the
+	 * tours, overlays), which otherwise took the browser's unscaled 16px. On
+	 * <body>, not <html>, so rem units stay 16px.
+	 */
+	font-size: var(--font-size-3);
+	/* The app font (app/theme/tokens.css), so panels portalled to <body> match the page. */
+	font-family: var(--font-ui);
+}
+
+/*
+ * ─── Editor colour tokens (--or-*) ─────────────────────────────
+ *
+ * The video editor's panels use these (bg-background, text-text-primary …,
+ * declared in app/theme/tailwind.css). They point at the theme's colours:
+ * grays from the Radix gray scale (app/theme/colors.css), red from red, and
+ * the green brand colour from --brand in app/theme/tokens.css. Change those
+ * to restyle the editor; nothing here holds a colour of its own.
+ *
+ * The same values go on every Radix portal container (Dialog, ContextMenu,
+ * Tooltip, Select, DropdownMenu, Popover render into <body>, outside
+ * .openreel-editor), so floating UI keeps the editor's colours.
+ *
+ * Light and dark differ only in which gray step plays which part: in the
+ * dark theme a raised surface is lighter than the page, in the light theme
+ * it is white.
+ */
+
+/* ── Light mode ─────────────────────────────────────────────── */
+.openreel-editor,
+[data-radix-popper-content-wrapper],
+[data-radix-portal],
+[role="dialog"][data-state],
+.fixed[data-state="open"],
+div[data-radix-menu-content],
+div[data-radix-context-menu-content-wrapper] {
+	color-scheme: light;
+	--or-bg: var(--gray-2);
+	--or-bg-secondary: var(--gray-3);
+	--or-bg-tertiary: var(--gray-4);
+	--or-bg-elevated: var(--gray-1);
+	--or-secondary: var(--gray-4);
+	--or-muted: var(--gray-3);
+	--or-card: var(--gray-1);
+	--or-popover: var(--gray-1);
+	--or-accent: var(--gray-3);
+	--or-text-primary: var(--gray-12);
+	--or-text-secondary: var(--gray-11);
+	--or-text-muted: var(--gray-11);
+	--or-primary: var(--brand);
+	--or-primary-fg: var(--brand-contrast);
+	--or-secondary-fg: var(--gray-12);
+	--or-muted-fg: var(--gray-11);
+	--or-destructive: var(--red-9);
+	--or-destructive-fg: var(--on-solid);
+	--or-border: var(--gray-6);
+	--or-input: var(--gray-6);
+	--or-ring: var(--brand);
+	--or-card-fg: var(--gray-12);
+	--or-popover-fg: var(--gray-12);
+	--or-accent-fg: var(--gray-12);
+}
+
+/* ── Dark mode ──────────────────────────────────────────────── */
+.dark .openreel-editor,
+.dark [data-radix-popper-content-wrapper],
+.dark [data-radix-portal],
+.dark [role="dialog"][data-state],
+.dark .fixed[data-state="open"],
+.dark div[data-radix-menu-content],
+.dark div[data-radix-context-menu-content-wrapper] {
+	color-scheme: dark;
+	--or-bg: var(--gray-1);
+	--or-bg-secondary: var(--gray-2);
+	--or-bg-tertiary: var(--gray-4);
+	--or-bg-elevated: var(--gray-5);
+	--or-secondary: var(--gray-4);
+	--or-muted: var(--gray-4);
+	--or-card: var(--gray-2);
+	--or-popover: var(--gray-2);
+	--or-accent: var(--gray-4);
+	--or-text-primary: var(--gray-12);
+	--or-text-secondary: var(--gray-11);
+	--or-text-muted: var(--gray-11);
+	--or-primary: var(--brand);
+	--or-primary-fg: var(--brand-contrast);
+	--or-secondary-fg: var(--gray-12);
+	--or-muted-fg: var(--gray-11);
+	--or-destructive: var(--red-9);
+	--or-destructive-fg: var(--on-solid);
+	--or-border: var(--gray-6);
+	--or-input: var(--gray-6);
+	--or-ring: var(--brand);
+	--or-card-fg: var(--gray-12);
+	--or-popover-fg: var(--gray-12);
+	--or-accent-fg: var(--gray-12);
+}
+
+/*
+ * Custom scrollbar styles for the OpenReel editor. The thumb colours are
+ * --scrollbar-thumb and --scrollbar-thumb-hover (app/theme/tokens.css),
+ * translucent grays that turn with the light and dark theme.
+ */
+.openreel-editor ::-webkit-scrollbar {
+	width: 8px;
+	height: 8px;
+}
+
+.openreel-editor ::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.openreel-editor ::-webkit-scrollbar-thumb {
+	background: var(--scrollbar-thumb);
+	border-radius: var(--radius-2);
+	border: 2px solid transparent;
+	background-clip: padding-box;
+}
+
+.openreel-editor ::-webkit-scrollbar-thumb:hover {
+	background: var(--scrollbar-thumb-hover);
+	border: 2px solid transparent;
+	background-clip: padding-box;
+}
+
+.openreel-editor ::-webkit-scrollbar-corner {
+	background: transparent;
+}
+
+/* Firefox scrollbar styling */
+.openreel-editor * {
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+/* A scroll area that draws its own arrows or fade instead of a scrollbar.
+   Unlayered and scoped like the rule above, which it has to override. */
+.openreel-editor .scrollbar-none {
+	scrollbar-width: none;
+}
+
+.openreel-editor .scrollbar-none::-webkit-scrollbar {
+	display: none;
+}
+
+/*
+ * iOS zooms the page when a focused field is under 16px, which looks like a
+ * reload and dismisses dialogs. Keep modal fields at 16px on phones.
+ */
+@media (max-width: 640px) {
+	[role="dialog"] input,
+	[role="dialog"] select,
+	[role="dialog"] textarea {
+		font-size: 16px;
+	}
+}
+
+/*
+ * The person asked their system for less motion (macOS/iOS "Reduce motion",
+ * Windows "Show animations" off, Android "Remove animations"). Interface
+ * animation and transitions finish at once instead of playing. 0.01ms, not
+ * none, so animationend/transitionend still fire: Radix and our own panels
+ * wait for them before unmounting. This is the app's chrome only: video,
+ * the preview canvas and timeline graphics are the user's content and play
+ * as normal. JavaScript-driven motion checks the same query itself.
+ */
+/* biome-ignore-start lint/complexity/noImportantStyles: must beat inline style transitions and every utility */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: reduced-motion block */
+
+/* The skip link (components/skip-link.tsx) focuses the main region so the next
+   Tab continues from there; the region itself needs no focus ring. */
+[data-skip-target]:focus {
+	outline: none;
+}

@@ -1,0 +1,781 @@
+import type { Project } from "@actioneditor/core";
+
+export interface AutoSaveConfig {
+	interval: number;
+	maxSlots: number;
+	enabled: boolean;
+	debounceTime: number;
+}
+
+export interface AutoSaveMetadata {
+	id: string;
+	projectId: string;
+	projectName: string;
+	timestamp: number;
+	slot: number;
+	isRecovery: boolean;
+}
+
+interface AutoSaveRecord {
+	id: string;
+	projectId: string;
+	projectName: string;
+	timestamp: number;
+	slot: number;
+	data: string;
+	/**
+	 * Which editor session wrote this snapshot. Absent on records from before
+	 * sessions were namespaced — those stay readable so a deploy cannot hide a
+	 * recovery the user has not accepted yet.
+	 */
+	scopeKey?: string | null;
+}
+
+const DEFAULT_CONFIG: AutoSaveConfig = {
+	interval: 30000, // 30 seconds
+	maxSlots: 3,
+	enabled: true,
+	debounceTime: 2000, // 2 seconds
+};
+
+const AUTO_SAVE_DB_NAME = "openreel-autosave";
+const AUTO_SAVE_DB_VERSION = 1;
+const AUTO_SAVE_STORE = "autosaves";
+
+type AutoSaveEventType = "saved" | "restored" | "error" | "recoveryAvailable";
+type AutoSaveEventCallback = (data?: unknown) => void;
+
+/** Media item fields that arrive or are drawn after an open, and that no save carries. */
+const NOT_EDITS = new Set([
+	"blob",
+	"isPlaceholder",
+	"thumbnailUrl",
+	"filmstripThumbnails",
+	"waveformData",
+]);
+
+class AutoSaveManager {
+	private config: AutoSaveConfig;
+	private db: IDBDatabase | null = null;
+	private intervalId: ReturnType<typeof setInterval> | null = null;
+	private debounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+	private lastSavedHash: string = "";
+	private currentSlot: number = 0;
+	private listeners: Map<AutoSaveEventType, Set<AutoSaveEventCallback>> =
+		new Map();
+
+	private pendingProject: Project | null = null;
+	private isDirty: boolean = false;
+	private paused: boolean = false;
+	private getProject: (() => Project) | null = null;
+	/**
+	 * Saves the project where it lives (the host's own Save: this device for a
+	 * guest, the template row for an account). Crash-recovery snapshots are
+	 * written regardless; this is the save a person would otherwise press.
+	 */
+	private projectSaver: (() => Promise<void>) | null = null;
+	private lastProjectSaveHash: string = "";
+	private projectSaveInFlight = false;
+	/** Set when the project was replaced by its saved version while a tick's save ran. */
+	private reloadedDuringSave = false;
+	/** Set while the host must not save the project (see `holdProjectSaves`). */
+	private projectSavesHeld = false;
+	private lastProjectSavedAt: number | null = null;
+	/** `session:<id>` for the realm currently writing. Null writes the legacy id. */
+	private scopeKey: string | null = null;
+
+	constructor(config: Partial<AutoSaveConfig> = {}) {
+		this.config = { ...DEFAULT_CONFIG, ...config };
+	}
+
+	/**
+	 * Temporarily suspend auto-save. Used while a generation run churns the
+	 * shared project store so transient generated projects aren't written to
+	 * crash-recovery. `markDirty`/`saveIfDirty` no-op until `resume()`.
+	 */
+	pause(): void {
+		this.paused = true;
+		if (this.debounceTimeoutId) {
+			clearTimeout(this.debounceTimeoutId);
+			this.debounceTimeoutId = null;
+		}
+	}
+
+	/** Resume auto-save after a `pause()`. */
+	resume(): void {
+		this.paused = false;
+	}
+
+	/**
+	 * Stop (or allow again) the tick's save of the project where it lives,
+	 * leaving the crash-recovery snapshots running. The editor holds it while a
+	 * newer version saved elsewhere waits on the person's choice. Separate from
+	 * `pause()`, which a generation run lifts when it ends.
+	 */
+	holdProjectSaves(held: boolean): void {
+		this.projectSavesHeld = held;
+	}
+
+	async initialize(): Promise<void> {
+		try {
+			this.db = await this.openDatabase();
+		} catch (error) {
+			console.error("[AutoSave] Failed to initialize:", error);
+			this.emit("error", { error, message: "Failed to initialize auto-save" });
+		}
+	}
+
+	private openDatabase(): Promise<IDBDatabase> {
+		return new Promise((resolve, reject) => {
+			if (typeof indexedDB === "undefined") {
+				reject(new Error("IndexedDB not supported"));
+				return;
+			}
+
+			const request = indexedDB.open(AUTO_SAVE_DB_NAME, AUTO_SAVE_DB_VERSION);
+
+			request.onerror = () => {
+				reject(
+					new Error(
+						`Failed to open auto-save database: ${request.error?.message}`,
+					),
+				);
+			};
+
+			request.onsuccess = () => {
+				resolve(request.result);
+			};
+
+			request.onupgradeneeded = (event) => {
+				const db = (event.target as IDBOpenDBRequest).result;
+
+				if (!db.objectStoreNames.contains(AUTO_SAVE_STORE)) {
+					const store = db.createObjectStore(AUTO_SAVE_STORE, {
+						keyPath: "id",
+					});
+					store.createIndex("projectId", "projectId", { unique: false });
+					store.createIndex("timestamp", "timestamp", { unique: false });
+					store.createIndex("slot", "slot", { unique: false });
+				}
+			};
+		});
+	}
+
+	/**
+	 * Apply user settings. The Settings → General panel owns `enabled` and the
+	 * interval; before this they were stored and never read, so turning auto-save
+	 * off left it running at the hard-coded 30s.
+	 *
+	 * Safe to call while running: the periodic timer is rebuilt at the new
+	 * interval, and disabling stops it outright.
+	 */
+	configure(config: Partial<AutoSaveConfig>): void {
+		const wasEnabled = this.config.enabled;
+		const previousInterval = this.config.interval;
+		this.config = { ...this.config, ...config };
+
+		if (!this.config.enabled) {
+			this.stop();
+			return;
+		}
+		// Nothing to restart unless it was already running and the cadence moved
+		// (or it was off and is now on).
+		const cadenceChanged = this.config.interval !== previousInterval;
+		if (this.getProject && (!wasEnabled || cadenceChanged)) {
+			this.start(this.getProject);
+		}
+	}
+
+	isEnabled(): boolean {
+		return this.config.enabled;
+	}
+
+	/**
+	 * Writes and recovery for this realm belong to one session. A second realm
+	 * sharing this IndexedDB must not offer this realm's snapshot, and must not
+	 * overwrite its slot ids.
+	 */
+	setScope(scopeKey: string | null): void {
+		const next = scopeKey?.trim() || null;
+		if (next === this.scopeKey) return;
+		this.scopeKey = next;
+		this.currentSlot = 0;
+		this.lastSavedHash = "";
+	}
+
+	/**
+	 * How the project is read: the store's copy with its engines' clips, the
+	 * shape every hash here compares. The store attaches it as it loads, because
+	 * an open is marked before the timer starts (the editor mounts after its
+	 * load, and an agent's page may never start it). `start` attaches it too.
+	 */
+	attachProject(getProject: () => Project): void {
+		this.getProject = getProject;
+	}
+
+	start(getProject: () => Project): void {
+		// Remember the accessor even when disabled, so `configure({enabled: true})`
+		// can start without the caller having to re-supply it.
+		this.getProject = getProject;
+		if (!this.config.enabled) {
+			return;
+		}
+
+		this.stop(); // Stop any existing auto-save
+
+		// Initial save
+		this.pendingProject = getProject();
+		this.saveIfDirty();
+
+		// Set up periodic saves: the recovery snapshot, then the project itself.
+		this.intervalId = setInterval(() => void this.runTick(), this.config.interval);
+	}
+
+	/** One interval tick: the recovery snapshot, then the project where it lives. */
+	async runTick(): Promise<void> {
+		if (!this.getProject) return;
+		this.pendingProject = this.getProject();
+		await this.saveIfDirty();
+		await this.saveProjectIfChanged();
+	}
+
+	/** The host's own save, called on each tick when the project changed since the last one. */
+	setProjectSaver(saver: (() => Promise<void>) | null): void {
+		this.projectSaver = saver;
+	}
+
+	/**
+	 * Run the host's save now, changed or not. False when no host save is set
+	 * yet. The WordPress host runs it on open to learn what the editor sends
+	 * for a project it has not changed (integrations/wordpress/components/wp-editor-page.tsx).
+	 */
+	async saveProjectNow(): Promise<boolean> {
+		if (!this.projectSaver) return false;
+		await this.projectSaver();
+		return true;
+	}
+
+	/**
+	 * The project as it stands was just saved (by the person or by a tick):
+	 * nothing to save until it changes. A save may pass the hash it took when it
+	 * read the project (`projectHash()`), so an edit made while the save was on
+	 * the network is not marked saved along with it.
+	 */
+	markProjectSaved(hash?: string): void {
+		if (!this.getProject) return;
+		try {
+			const next = hash || this.fullHash(this.getProject());
+			if (!next) return;
+			this.lastProjectSaveHash = next;
+			this.lastProjectSavedAt = Date.now();
+		} catch {
+			/* a project mid-change; the next tick compares again */
+		}
+	}
+
+	/** The project's hash now, for a save to hand back to `markProjectSaved`. Empty when there is none. */
+	projectHash(): string {
+		if (!this.getProject) return "";
+		try {
+			return this.fullHash(this.getProject());
+		} catch {
+			return "";
+		}
+	}
+
+	/**
+	 * The project was just replaced by the version saved in its row (a newer
+	 * save from elsewhere, opened because this tab had nothing of its own to
+	 * lose, and marked with `markProjectLoaded` by the load). A tick whose save
+	 * found that out must not put its own older hash back.
+	 */
+	markProjectReloaded(): void {
+		if (this.projectSaveInFlight) this.reloadedDuringSave = true;
+	}
+
+	/**
+	 * The project as it stands was just loaded from where it lives: it counts
+	 * as saved until it changes. Without this the first tick after an open
+	 * wrote the untouched project back, which moved the row's version under any
+	 * agent or other tab working on the same template, and their next save was
+	 * refused. Call it with nothing awaited since the load, so no edit is
+	 * counted with it; what the open changes later and is not an edit carries
+	 * itself (`carryProjectSaved`). Hashed as the tick hashes it, the project
+	 * with its engines' clips: a mark of the store's bare project never matched.
+	 */
+	markProjectLoaded(): void {
+		// Empty when it cannot be told, which reads as "may have changes".
+		this.lastProjectSaveHash = this.projectHash();
+		// A tick saving the project this load replaced must not put its hash back.
+		if (this.projectSaveInFlight) this.reloadedDuringSave = true;
+	}
+
+	/**
+	 * Make `change`, something that is not an edit (a video's file and size
+	 * arriving after the open, a load's masks reaching their engine): when the
+	 * project counted as saved before it, it still does after. Synchronous, so
+	 * no edit can land in between and be counted with it. Both sides are hashed
+	 * in the tick's shape.
+	 */
+	carryProjectSaved(change: () => void): void {
+		const saved = this.hasUnsavedProjectChanges() === false;
+		change();
+		if (!saved) return;
+		const hash = this.projectHash();
+		if (hash) this.lastProjectSaveHash = hash;
+	}
+
+	/**
+	 * Whether the project differs from what was last saved where it lives. Null
+	 * when that cannot be told: nothing has been saved or marked saved yet this
+	 * session, or no project is attached. Callers deciding whether edits could
+	 * be lost treat null as "may have".
+	 */
+	hasUnsavedProjectChanges(): boolean | null {
+		if (!this.getProject || !this.lastProjectSaveHash) return null;
+		try {
+			const hash = this.fullHash(this.getProject());
+			return hash ? hash !== this.lastProjectSaveHash : null;
+		} catch {
+			return null;
+		}
+	}
+
+	/** When the project was last saved where it lives, by anyone. Null until the first save this session. */
+	getLastProjectSavedAt(): number | null {
+		return this.lastProjectSavedAt;
+	}
+
+	/**
+	 * The whole project, hashed (FNV-1a over its JSON): a changed word in a
+	 * caption counts, which the snapshot hash's counts and modifiedAt can miss.
+	 * Once a tick, on a project that is stringified for its snapshot anyway.
+	 * What a media item gains after an open is not an edit, and no save carries
+	 * it: its file (null until then, {} in JSON after), its placeholder flag,
+	 * and the pictures and waveform drawn from the file. Left out, opening a
+	 * template does not read as a change to write back.
+	 */
+	private fullHash(project: Project): string {
+		let text: string;
+		try {
+			text = JSON.stringify(project, (key, value) =>
+				NOT_EDITS.has(key) ? undefined : value,
+			);
+		} catch {
+			return "";
+		}
+		let h = 0x811c9dc5;
+		for (let i = 0; i < text.length; i++) {
+			h ^= text.charCodeAt(i);
+			h = Math.imul(h, 0x01000193) >>> 0;
+		}
+		return `${text.length}:${h.toString(16)}`;
+	}
+
+	private async saveProjectIfChanged(): Promise<void> {
+		if (this.paused || this.projectSavesHeld || !this.config.enabled || !this.projectSaver || !this.getProject) return;
+		if (this.projectSaveInFlight) return;
+		const hash = this.fullHash(this.getProject());
+		if (!hash || hash === this.lastProjectSaveHash) return;
+		this.projectSaveInFlight = true;
+		this.reloadedDuringSave = false;
+		try {
+			await this.projectSaver();
+			// A failed save throws and keeps the old hash, so the next tick retries.
+			if (!this.reloadedDuringSave) this.lastProjectSaveHash = hash;
+			this.lastProjectSavedAt = Date.now();
+			this.emit("saved", { projectSaved: true, timestamp: this.lastProjectSavedAt });
+		} catch (error) {
+			console.warn("[AutoSave] Project save failed; the recovery copy stands:", error);
+			this.emit("error", { error, message: "Auto-save could not save the project" });
+		} finally {
+			this.projectSaveInFlight = false;
+		}
+	}
+
+	stop(): void {
+		if (this.intervalId) {
+			clearInterval(this.intervalId);
+			this.intervalId = null;
+		}
+		if (this.debounceTimeoutId) {
+			clearTimeout(this.debounceTimeoutId);
+			this.debounceTimeoutId = null;
+		}
+	}
+
+	markDirty(): void {
+		if (this.paused || !this.config.enabled) return;
+		this.isDirty = true;
+
+		// Debounce the save
+		if (this.debounceTimeoutId) {
+			clearTimeout(this.debounceTimeoutId);
+		}
+
+		this.debounceTimeoutId = setTimeout(() => {
+			this.saveIfDirty();
+		}, this.config.debounceTime);
+	}
+
+	private async saveIfDirty(): Promise<void> {
+		if (this.paused || !this.config.enabled) return;
+		if (!this.pendingProject || !this.isDirty) {
+			return;
+		}
+
+		const project = this.pendingProject;
+		const hash = this.computeHash(project);
+
+		if (hash === this.lastSavedHash) {
+			return; // No changes
+		}
+
+		try {
+			await this.save(project);
+			this.lastSavedHash = hash;
+			this.isDirty = false;
+		} catch (error) {
+			console.error("[AutoSave] Save failed:", error);
+			this.emit("error", { error, message: "Auto-save failed" });
+		}
+	}
+
+	private async save(project: Project): Promise<void> {
+		if (!this.db) {
+			throw new Error("Auto-save database not initialized");
+		}
+
+		const scopeKey = this.scopeKey;
+		const record: AutoSaveRecord = {
+			id: scopeKey
+				? `${scopeKey}:${project.id}-slot-${this.currentSlot}`
+				: `${project.id}-slot-${this.currentSlot}`,
+			projectId: project.id,
+			projectName: project.name,
+			timestamp: Date.now(),
+			slot: this.currentSlot,
+			data: JSON.stringify(project),
+			...(scopeKey ? { scopeKey } : {}),
+		};
+
+		await this.saveRecord(record);
+
+		this.currentSlot = (this.currentSlot + 1) % this.config.maxSlots;
+		await this.cleanupOldSaves(project.id);
+
+		this.emit("saved", {
+			projectId: project.id,
+			timestamp: record.timestamp,
+			slot: record.slot,
+		});
+	}
+
+	private saveRecord(record: AutoSaveRecord): Promise<void> {
+		return new Promise((resolve, reject) => {
+			if (!this.db) {
+				reject(new Error("Database not initialized"));
+				return;
+			}
+
+			const tx = this.db.transaction(AUTO_SAVE_STORE, "readwrite");
+			const store = tx.objectStore(AUTO_SAVE_STORE);
+			const request = store.put(record);
+
+			request.onsuccess = () => resolve();
+			request.onerror = () =>
+				reject(new Error(`Failed to save: ${request.error?.message}`));
+		});
+	}
+
+	private async cleanupOldSaves(currentProjectId: string): Promise<void> {
+		if (!this.db) return;
+
+		const allSaves = await this.getAllSaves();
+		const scopeKey = this.scopeKey;
+		const projectSaves = allSaves.filter(
+			(s) =>
+				s.projectId === currentProjectId && (s.scopeKey ?? null) === scopeKey,
+		);
+
+		if (projectSaves.length > this.config.maxSlots) {
+			const toDelete = projectSaves
+				.sort((a, b) => b.timestamp - a.timestamp)
+				.slice(this.config.maxSlots);
+
+			for (const save of toDelete) {
+				await this.deleteRecord(save.id);
+			}
+		}
+	}
+
+	private deleteRecord(id: string): Promise<void> {
+		return new Promise((resolve, reject) => {
+			if (!this.db) {
+				reject(new Error("Database not initialized"));
+				return;
+			}
+
+			const tx = this.db.transaction(AUTO_SAVE_STORE, "readwrite");
+			const store = tx.objectStore(AUTO_SAVE_STORE);
+			const request = store.delete(id);
+
+			request.onsuccess = () => resolve();
+			request.onerror = () =>
+				reject(new Error(`Failed to delete: ${request.error?.message}`));
+		});
+	}
+
+	private getAllSaves(): Promise<AutoSaveRecord[]> {
+		return new Promise((resolve, reject) => {
+			if (!this.db) {
+				reject(new Error("Database not initialized"));
+				return;
+			}
+
+			const tx = this.db.transaction(AUTO_SAVE_STORE, "readonly");
+			const store = tx.objectStore(AUTO_SAVE_STORE);
+			const request = store.getAll();
+
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () =>
+				reject(new Error(`Failed to get saves: ${request.error?.message}`));
+		});
+	}
+
+	async checkForRecovery(projectId?: string): Promise<AutoSaveMetadata[]> {
+		if (!this.db) {
+			await this.initialize();
+		}
+
+		try {
+			const allSaves = await this.getAllSaves();
+
+			const saves = allSaves.filter((s) =>
+				saveBelongsToRecovery(s, {
+					projectId,
+					scopeKey: this.scopeKey,
+				}),
+			);
+
+			const metadata: AutoSaveMetadata[] = saves
+				.sort((a, b) => b.timestamp - a.timestamp)
+				.map((s) => ({
+					id: s.id,
+					projectId: s.projectId,
+					projectName: s.projectName,
+					timestamp: s.timestamp,
+					slot: s.slot,
+					isRecovery: true,
+				}));
+
+			if (metadata.length > 0) {
+				this.emit("recoveryAvailable", { saves: metadata });
+			}
+
+			return metadata;
+		} catch (error) {
+			console.error("[AutoSave] Failed to check for recovery:", error);
+			return [];
+		}
+	}
+
+	async recover(saveId: string): Promise<Project | null> {
+		if (!this.db) {
+			await this.initialize();
+		}
+
+		try {
+			const record = await this.getRecord(saveId);
+			if (!record) {
+				console.warn(`[AutoSave] No save found with id: ${saveId}`);
+				return null;
+			}
+
+			const project = JSON.parse(record.data) as Project;
+
+			this.emit("restored", { project, timestamp: record.timestamp });
+			return project;
+		} catch (error) {
+			console.error("[AutoSave] Recovery failed:", error);
+			this.emit("error", { error, message: "Failed to recover project" });
+			return null;
+		}
+	}
+
+	private getRecord(id: string): Promise<AutoSaveRecord | null> {
+		return new Promise((resolve, reject) => {
+			if (!this.db) {
+				reject(new Error("Database not initialized"));
+				return;
+			}
+
+			const tx = this.db.transaction(AUTO_SAVE_STORE, "readonly");
+			const store = tx.objectStore(AUTO_SAVE_STORE);
+			const request = store.get(id);
+
+			request.onsuccess = () => resolve(request.result || null);
+			request.onerror = () =>
+				reject(new Error(`Failed to get record: ${request.error?.message}`));
+		});
+	}
+
+	async getMostRecentSave(projectId: string): Promise<AutoSaveMetadata | null> {
+		const saves = await this.checkForRecovery(projectId);
+		return saves.length > 0 ? saves[0] : null;
+	}
+
+	async clearProjectSaves(projectId: string): Promise<void> {
+		if (!this.db) return;
+
+		const allSaves = await this.getAllSaves();
+		const projectSaves = allSaves.filter((s) => s.projectId === projectId);
+
+		for (const save of projectSaves) {
+			await this.deleteRecord(save.id);
+		}
+	}
+
+	async clearAllSaves(): Promise<void> {
+		if (!this.db) return;
+
+		return new Promise((resolve, reject) => {
+			const tx = this.db!.transaction(AUTO_SAVE_STORE, "readwrite");
+			const store = tx.objectStore(AUTO_SAVE_STORE);
+			const request = store.clear();
+
+			request.onsuccess = () => {
+				resolve();
+			};
+			request.onerror = () =>
+				reject(new Error(`Failed to clear: ${request.error?.message}`));
+		});
+	}
+
+	private computeHash(project: Project): string {
+		const key = JSON.stringify({
+			id: project.id,
+			modifiedAt: project.modifiedAt,
+			trackCount: project.timeline.tracks.length,
+			clipCount: project.timeline.tracks.reduce(
+				(sum, t) => sum + t.clips.length,
+				0,
+			),
+			mediaCount: project.mediaLibrary.items.length,
+		});
+
+		let hash = 0;
+		for (let i = 0; i < key.length; i++) {
+			const char = key.charCodeAt(i);
+			hash = (hash << 5) - hash + char;
+			hash = hash & hash;
+		}
+		return hash.toString(36);
+	}
+
+	updateConfig(config: Partial<AutoSaveConfig>): void {
+		this.config = { ...this.config, ...config };
+	}
+
+	getConfig(): AutoSaveConfig {
+		return { ...this.config };
+	}
+
+	on(event: AutoSaveEventType, callback: AutoSaveEventCallback): void {
+		if (!this.listeners.has(event)) {
+			this.listeners.set(event, new Set());
+		}
+		this.listeners.get(event)!.add(callback);
+	}
+
+	off(event: AutoSaveEventType, callback: AutoSaveEventCallback): void {
+		this.listeners.get(event)?.delete(callback);
+	}
+
+	private emit(event: AutoSaveEventType, data?: unknown): void {
+		this.listeners.get(event)?.forEach((callback) => {
+			try {
+				callback(data);
+			} catch (error) {
+				console.error("[AutoSave] Event callback error:", error);
+			}
+		});
+	}
+
+	async forceSave(project: Project): Promise<void> {
+		this.pendingProject = project;
+		this.isDirty = true;
+		await this.saveIfDirty();
+	}
+
+	destroy(): void {
+		this.stop();
+		if (this.db) {
+			this.db.close();
+			this.db = null;
+		}
+		this.listeners.clear();
+	}
+}
+
+/**
+ * Whether a stored snapshot may be offered as recovery here.
+ *
+ * A record with no `scopeKey` is a pre-session snapshot and stays visible, so
+ * namespacing does not hide a recovery that was already on disk. A record tagged
+ * for a different session is hidden unless the caller asked for that project by
+ * id — that is the same template, not a different one.
+ */
+export function saveBelongsToRecovery(
+	record: { projectId: string; scopeKey?: string | null },
+	opts: { projectId?: string; scopeKey?: string | null },
+): boolean {
+	const recScope = record.scopeKey ?? null;
+	const want = opts.scopeKey?.trim() || null;
+	if (opts.projectId && record.projectId !== opts.projectId) {
+		return want != null && recScope === want;
+	}
+	if (recScope == null) return true;
+	if (want != null && recScope === want) return true;
+	return opts.projectId != null && record.projectId === opts.projectId;
+}
+
+/** `session:<id>`, the key autosave uses so realms do not share snapshots. */
+export function autoSaveScopeKey(
+	sessionId: string | null | undefined,
+): string | null {
+	const id = sessionId?.trim();
+	return id ? `session:${id}` : null;
+}
+
+export function setAutoSaveScope(sessionId: string | null | undefined): void {
+	autoSaveManager.setScope(autoSaveScopeKey(sessionId));
+}
+
+export const autoSaveManager = new AutoSaveManager();
+
+export async function initializeAutoSave(): Promise<void> {
+	await autoSaveManager.initialize();
+}
+
+export function startAutoSave(getProject: () => Project): void {
+	autoSaveManager.start(getProject);
+}
+
+export function stopAutoSave(): void {
+	autoSaveManager.stop();
+}
+
+export function markProjectDirty(): void {
+	autoSaveManager.markDirty();
+}
+
+export async function checkForRecovery(
+	projectId?: string,
+): Promise<AutoSaveMetadata[]> {
+	return autoSaveManager.checkForRecovery(projectId);
+}
+
+export async function recoverProject(saveId: string): Promise<Project | null> {
+	return autoSaveManager.recover(saveId);
+}

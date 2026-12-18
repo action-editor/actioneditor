@@ -1,0 +1,73 @@
+{
+	"panel": {
+		"title": "収益化",
+		"close": "閉じる",
+		"tabs": {
+			"affiliate": "アフィリエイト",
+			"products": "商品",
+			"clipping": "クリッピング"
+		}
+	},
+	"clipping": {
+		"intro": "参加できるキャンペーンがあるクリッピングプラットフォームです。それぞれ新しいタブで開きます。"
+	},
+	"programs": {
+		"heading": "おすすめのアフィリエイトプログラム",
+		"highlevel": {
+			"pitch": "<highlevel>HighLevel</highlevel> CRMを紹介して、40%の継続コミッションを獲得できます。",
+			"learnMore": "HighLevelの詳細",
+			"join": "アフィリエイトプログラムに参加"
+		},
+		"beehiiv": {
+			"pitch": "12か月間、50%のコミッションを獲得できます。紹介された方は14日間の無料トライアルと3か月間20%オフを受けられます。",
+			"detail": "無料プランでは、ニュースレターに<link>カスタムドメイン</link>を使用でき、最大2,500人の購読者に無料で配信できます。ドメインはご自身でご用意ください。",
+			"learnMore": "beehiivの詳細",
+			"join": "beehiivを始める"
+		},
+		"sparkloop": {
+			"pitch": "<sparkloop>SparkLoop</sparkloop>で紹介先が支払う・獲得するすべての金額について、12か月間<sparkloop>Sparkloop</sparkloop>のプラットフォーム手数料の50%を獲得できます。",
+			"detail": "応募する前に、質の高いニュースレターを少なくとも5〜10本発行している必要があります。",
+			"join": "SparkLoopに応募"
+		}
+	},
+	"handoff": {
+		"savedOnDevice": "{count, plural, other {サインアップ前のアフィリエイトリンク#件がこのデバイスに保存されています。}}",
+		"saving": "保存中…",
+		"saveToAccount": "アカウントに保存",
+		"notNow": "後で",
+		"couldNotSaveOne": "{name}を保存できませんでした：{error}",
+		"errorStatus": "エラー {status}",
+		"couldNotSaveAll": "アカウントに保存できませんでした"
+	},
+	"links": {
+		"disclosure": "開示：このページの一部のリンクはアフィリエイトリンクです。リンクをクリックして購入された場合、お客様に追加費用は発生しませんが、私にアフィリエイトコミッションが支払われます。",
+		"heading": "あなたのアフィリエイトリンク",
+		"hintDevice": "プログラム名を付けてランディングページを追加します。パイプラインの「行動喚起」で選択できます。",
+		"hintAccount": "プログラム名を付けてランディングページを追加します。リダイレクト先として、またはパイプラインの「行動喚起」で選択できます。",
+		"guestNote": "このデバイスに保存されています。<link>無料でサインアップ</link>するとアカウントに保持できます。",
+		"namePlaceholder": "名前",
+		"urlPlaceholder": "アフィリエイトリンク（https://）",
+		"loginPlaceholder": "アフィリエイトのログインページ（任意）",
+		"descriptionPlaceholder": "説明（任意）",
+		"yourCommission": "あなたのコミッション",
+		"signupPlaceholder": "アフィリエイトの登録リンク（任意）",
+		"secondTierCommission": "2次コミッション",
+		"pageNamePlaceholder": "ページ名",
+		"anotherPagePlaceholder": "別のランディングページ",
+		"remove": "削除",
+		"addPage": "ランディングページを追加",
+		"save": "保存",
+		"add": "追加",
+		"cancel": "キャンセル",
+		"empty": "アフィリエイトリンクはまだありません。",
+		"landingPages": "ランディングページ{count}件",
+		"signup": "登録：{url}",
+		"secondTier": "2次 {commission}",
+		"login": "ログイン：{url}",
+		"edit": "{name}を編集",
+		"delete": "{name}を削除",
+		"couldNotLoad": "アフィリエイトリンクを読み込めませんでした",
+		"couldNotSave": "保存できませんでした",
+		"couldNotDelete": "削除できませんでした"
+	}
+}

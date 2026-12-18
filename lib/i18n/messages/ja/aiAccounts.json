@@ -1,0 +1,101 @@
+{
+	"title": "AI アカウント",
+	"tab": "AI アカウント",
+	"intro": "すでにお持ちの AI アカウントを、その API キーで接続します。接続すると、そのアカウントの中身を見たり、ファイルをライブラリにコピーしたり、そこで画像や動画を作ったりできます。",
+	"loading": "AI アカウントを読み込んでいます…",
+	"empty": "このサイトでは、まだ AI アカウントを接続できません。",
+	"retry": "もう一度試す",
+	"errors": {
+		"load": "AI アカウントを読み込めませんでした。もう一度お試しください。",
+		"signedOut": "サインアウトされました。AI アカウントを接続するには、もう一度サインインしてください。",
+		"connect": "{provider} を接続できませんでした。もう一度お試しください。",
+		"remove": "{provider} のキーを削除できませんでした。もう一度お試しください。",
+		"missing": "{field}を入力してください。"
+	},
+	"status": {
+		"connected": "接続済み",
+		"needsReconnect": "再接続が必要です",
+		"notConnected": "未接続"
+	},
+	"notice": {
+		"connected": "{provider} を接続しました。",
+		"replaced": "{provider} のキーを置き換えました。",
+		"removed": "{provider} のキーを削除しました。"
+	},
+	"canHeading": "このアカウントでできること",
+	"browseHeading": "アカウントにすでにあるものを表示:",
+	"importable": "ライブラリにコピーできます",
+	"capabilities": {
+		"imageGenerate": "画像を作る",
+		"videoGenerate": "動画を作る",
+		"accountBrowse": "アカウントにすでにあるものを表示"
+	},
+	"browseKinds": {
+		"avatars": "アバター",
+		"voices": "ボイス",
+		"videos": "動画",
+		"templates": "テンプレート",
+		"assets": "ファイル",
+		"images": "画像",
+		"files": "ファイル",
+		"folders": "フォルダー",
+		"characters": "キャラクター",
+		"looks": "ルック",
+		"generations": "そこで作ったもの",
+		"styles": "スタイル",
+		"motions": "モーション",
+		"audio": "音声"
+	},
+	"fieldLabels": {
+		"apiKey": "API キー",
+		"apiSecret": "API シークレット",
+		"keyId": "キー ID",
+		"keySecret": "キーのシークレット",
+		"secret": "シークレット",
+		"token": "トークン"
+	},
+	"units": {
+		"credits": "{amount} クレジット",
+		"seconds": "{amount} 秒",
+		"minutes": "{amount} 分"
+	},
+	"showField": "{field}を表示",
+	"hideField": "{field}を隠す",
+	"findKey": "{provider} のキーはどこで確認できますか?",
+	"docs": "{provider} API ドキュメント",
+	"connect": "{provider} を接続",
+	"checking": "キーを確認しています…",
+	"saveNewKey": "新しいキーを保存",
+	"cancel": "キャンセル",
+	"replaceKey": "キーを置き換える",
+	"removeKey": "キーを削除",
+	"removeConfirm": "このアカウントから {provider} のキーを削除しますか? すでにライブラリにあるファイルは残ります。",
+	"browseAccount": "アカウントを見る",
+	"details": {
+		"key": "キー",
+		"account": "アカウント",
+		"balance": "残高",
+		"checked": "最終確認",
+		"spent": "利用額",
+		"spentValue": "過去 {days} 日間で {amount}（{provider} による概算）"
+	},
+	"reconnect": {
+		"title": "{provider} はこのキーを受け付けなくなりました。",
+		"said": "{provider} からの応答: {error}",
+		"body": "このアカウントを使い続けるには、キーを置き換えてください。"
+	},
+	"notes": {
+		"encrypted": "キーは暗号化してあなたのアカウントに保存されます。",
+		"yourWork": "あなたが始めた作業にだけ使われます。",
+		"billing": "{provider} で作ったものの料金は、{provider} があなた自身の {provider} アカウントに請求します。",
+		"noTraining": "{provider} で作ったファイルは、モデルの学習には使えません。"
+	},
+	"guest": {
+		"name": "AI アカウント",
+		"title": "自分の AI アカウントを接続",
+		"body": "HeyGen や Higgsfield の自分のキーを追加すると、そのアカウントの中身を見たり、画像や動画を作ったりできます。",
+		"need": "キーはアカウントに保存されるため、無料アカウントが必要です。"
+	},
+	"newHere": "{provider} は初めてですか？アカウントを作成",
+	"referralNote": "これは紹介リンクです。このリンクから登録すると、当社に報酬が支払われることがあります。"
+}

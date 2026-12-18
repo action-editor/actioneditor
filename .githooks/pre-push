@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Runs typecheck, lint, the client-bundle check and the unit tests before a
+# push to main.
+#
+# CI no longer runs on most pushes to main (see the top of .github/workflows/ci.yml),
+# so this is the check those pushes get. It runs the same three steps as CI,
+# on this machine instead of GitHub's. Browser tests are left to CI on PRs.
+#
+# Installed by `pnpm install` (the `prepare` script sets core.hooksPath to
+# .githooks). Skip it once with `git push --no-verify`, or SKIP_PREPUSH=1.
+
+set -u
+
+if [ "${SKIP_PREPUSH:-}" = "1" ]; then
+	echo "pre-push: SKIP_PREPUSH=1, not checking."
+	exit 0
+fi
+
+zero=0000000000000000000000000000000000000000
+changed=""
+to_main=0
+# git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>
+while read -r _local_ref local_sha remote_ref remote_sha; do
+	[ "$remote_ref" = "refs/heads/main" ] || continue
+	# Deleting main is not a push of code.
+	[ "$local_sha" = "$zero" ] && continue
+	to_main=1
+	if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha" 2>/dev/null; then
+		# Unknown base (new branch, or not fetched): treat everything as changed.
+		changed="*"
+	else
+		changed="$changed
+$(git diff --name-only "$remote_sha" "$local_sha")"
+	fi
+done
+
+[ "$to_main" = "1" ] || exit 0
+
+# Same rule as CI: docs and images alone need no checks.
+if [ "$changed" != "*" ] &&
+	! printf '%s\n' "$changed" | grep -v '^$' | grep -qvE '^docs/|\.(md|png|jpe?g|gif|webp)$'; then
+	echo "pre-push: only docs or images changed, not checking."
+	exit 0
+fi
+
+root=$(git rev-parse --show-toplevel)
+cd "$root" || exit 1
+
+if ! command -v pnpm >/dev/null 2>&1; then
+	echo "pre-push: pnpm is not on PATH, so the checks cannot run."
+	echo "pre-push: push from a terminal, or skip with git push --no-verify."
+	exit 1
+fi
+
+# The checks run on the working tree, which is what was pushed only when
+# nothing tracked is uncommitted.
+if ! git diff --quiet HEAD -- 2>/dev/null; then
+	echo "pre-push: warning — uncommitted changes are included in this check."
+fi
+
+tmp=${TMPDIR:-/tmp}
+logs=$(mktemp -d "${tmp%/}/pre-push.XXXXXX")
+echo "pre-push: typecheck, lint, client bundle, unit tests and licenses before pushing to main…"
+start=$(date +%s)
+
+# Default ~2GB heap OOMs on this repo, as in CI.
+NODE_OPTIONS=--max-old-space-size=6144 pnpm exec tsc --noEmit >"$logs/typecheck.log" 2>&1 &
+tsc_pid=$!
+pnpm lint >"$logs/lint.log" 2>&1 &
+lint_pid=$!
+# A client file reaching fs/sharp type-checks fine and fails only when the site is built.
+pnpm check:client >"$logs/client-bundle.log" 2>&1 &
+client_pid=$!
+pnpm test:unit >"$logs/unit-tests.log" 2>&1 &
+unit_pid=$!
+# Dependency licenses, public/ asset sources, and THIRD-PARTY-LICENSES.txt freshness.
+{ node scripts/licenses/check.mjs && node scripts/licenses/generate.mjs --check; } >"$logs/licenses.log" 2>&1 &
+licenses_pid=$!
+
+failed=""
+wait "$tsc_pid" || failed="$failed typecheck"
+wait "$lint_pid" || failed="$failed lint"
+wait "$client_pid" || failed="$failed client-bundle"
+wait "$unit_pid" || failed="$failed unit-tests"
+wait "$licenses_pid" || failed="$failed licenses"
+
+if [ -z "$failed" ]; then
+	echo "pre-push: all passed in $(($(date +%s) - start))s."
+	rm -rf "$logs"
+	exit 0
+fi
+
+for name in $failed; do
+	echo
+	echo "pre-push: $name FAILED — last lines of $logs/$name.log:"
+	tail -n 30 "$logs/$name.log"
+done
+echo
+echo "pre-push: push blocked. Full logs are in $logs"
+echo "pre-push: to push anyway: git push --no-verify"
+exit 1

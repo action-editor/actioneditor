@@ -1,0 +1,354 @@
+{
+	"menu": {
+		"export": "Export",
+		"cancel": "Cancel export",
+		"dismiss": "Dismiss",
+		"wpDestination": "Saves to the Media Library of {site}",
+		"uploadTo": "Upload to",
+		"mp4Standard": "MP4 Standard",
+		"import": "Import",
+		"importTooltip": "Import Account Data from a file",
+		"recommended": "Recommended",
+		"h264Line": "{resolution} H.264 — web & social",
+		"largestSize": "Largest size this device can encode — pick Video for more",
+		"estimate": "Est. {time}",
+		"kinds": {
+			"video": {
+				"label": "Video…",
+				"desc": "MP4, WebM or MOV at any size"
+			},
+			"audio": {
+				"label": "Audio…",
+				"desc": "WAV, AAC or MP3 of the timeline mix"
+			},
+			"image": {
+				"label": "Image…",
+				"desc": "Still frame (PNG/JPEG/WebP) or animated GIF"
+			}
+		},
+		"accountData": {
+			"label": "Account Data…",
+			"desc": "Templates, pipelines, avatars and settings in one file"
+		},
+		"sizeLine": "{width}×{height} • {fps}fps"
+	},
+	"dialog": {
+		"title": "Export",
+		"tabs": {
+			"video": "Video",
+			"audio": "Audio",
+			"image": "Image"
+		},
+		"videoTabs": {
+			"settings": "Settings",
+			"presets": "Platform presets"
+		},
+		"notAvailable": "Not available: {reasons}",
+		"size": {
+			"label": "Size",
+			"project": "Project",
+			"localTip": "This device can encode this size, so it renders here — no waiting behind other people's renders.",
+			"guestRemoteTip": "Larger than this device's encoder can write. A render machine can write it, with a free account.",
+			"remoteTip": "Larger than this device's encoder can write, so it is sent to a render machine and waits its turn in the queue.",
+			"tagLocal": "Faster Generation",
+			"tagGuest": "Needs an account",
+			"tagQueued": "Queued render",
+			"guestCeiling": "This device encodes up to {shortSide}p, here in the browser. Larger sizes need a render machine, which comes with a free account.",
+			"guestNoEncoder": "This browser cannot encode video. A still image, a GIF and the audio still export here; a free account renders video on a render machine.",
+			"ceiling": "This device encodes up to {shortSide}p. Larger sizes are rendered on one of our machines, which is slower to start because it shares a queue.",
+			"noEncoder": "This device can't encode video, so every size is rendered on one of our machines.",
+			"tagSpace": "Your Space",
+			"spaceTip": "Larger than this device's encoder can write, so it is rendered on your own Hugging Face Space, straight from this browser.",
+			"spaceCeiling": "This device encodes up to {shortSide}p. Larger sizes are rendered on your own Hugging Face Space, straight from this browser.",
+			"spaceNoEncoder": "This browser cannot encode video, so video is rendered on your own Hugging Face Space, straight from this browser.",
+			"capNote": "{reasons} — larger sizes are re-encoded down to {size}. Choose H.264/MP4 for a shorter video to export above this.",
+			"capNoteFps": "{reasons} — larger sizes are re-encoded down to {size} at {fps}fps. Choose H.264/MP4 for a shorter video to export above this.",
+			"customFitted": "{chosen} will be written at {fitted}.",
+			"customWidth": "Custom width",
+			"customHeight": "Custom height",
+			"aspectLocked": "Aspect locked — type one side",
+			"aspectUnlocked": "Aspect unlocked — both sides are used as typed",
+			"exportingAtTall": "Exporting at {size} — the other side follows the project ratio ({other} tall).",
+			"exportingAtWide": "Exporting at {size} — the other side follows the project ratio ({other} wide).",
+			"exportingAtRatio": "Exporting at {size} — the other side follows the project ratio.",
+			"exportingAt": "Exporting at {size}.",
+			"evenPixels": "Rounded to even pixels for the encoder."
+		},
+		"sources": {
+			"sharpenFirst": "Sharpen low-resolution footage first",
+			"alreadyBuilt": "already built",
+			"keptNote": "Upscaled once and kept, so later caption or text edits do not re-run it. Captions and titles are never upscaled.",
+			"noBox": "No GPU box has the Real-ESRGAN bundle ready. Export will still run using the softer per-frame enhance.",
+			"onComputer": "Runs on this computer, with the desktop app's Local AI. Nothing is uploaded to do it.",
+			"onHuggingFace": "Runs on your Hugging Face, using your own GPU minutes.",
+			"unknownSize": "{count, plural, one {# source has no measured size yet and will be skipped.} other {# sources have no measured size yet and will be skipped.}}",
+			"overLimit": "{count, plural, one {# source would exceed the upscaler's 3840px limit and will be left as is.} other {# sources would exceed the upscaler's 3840px limit and will be left as is.}}"
+		},
+		"fast": {
+			"label": "Fast export",
+			"note": "Copies untouched video and its sound straight from the source files and encodes only the parts that have to be drawn, such as titles or trims. Drawn parts are saved in pieces, so exporting again after a change redraws only the pieces that changed. The file keeps the source video's size, codec and frame rate.",
+			"checking": "Checking the timeline…",
+			"split": "{copied} copied without encoding · {encoded} drawn and encoded",
+			"allCopied": "{copied} copied without encoding. Nothing has to be drawn.",
+			"largeFile": "This will be a large file. Exports are held in memory until they are saved, so one this size may not finish in the browser.",
+			"notPossible": "Not possible on this timeline, so the normal export will run. {reason}",
+			"exportsAt": "Fast export · {size} · {codec} {format} · {duration}",
+			"saved": "{saved} of the drawn part is saved from an earlier export and will not be drawn again.",
+			"soundCopied": "{copied} of the sound is copied from the source too.",
+			"autoOn": "Turned on because this video is {length} long.",
+			"suggest": "This video is {length} long. Fast export would copy {copied} of it without encoding, as a {size} file."
+		},
+		"presets": {
+			"forYourVideo": "For Your Video",
+			"aspect": {
+				"vertical": "Vertical (TikTok, Reels, Shorts)",
+				"square": "Square (Instagram Feed)",
+				"horizontal": "Horizontal (YouTube, Twitter)"
+			},
+			"platforms": {
+				"broadcast": "Broadcast",
+				"web": "Web",
+				"archive": "Archive",
+				"audio": "Audio",
+				"custom": "Custom"
+			},
+			"maxDuration": "Max {seconds}s",
+			"descriptions": {
+				"youtube-4k": "Best quality for YouTube 4K - 50Mbps",
+				"youtube-4k-60": "4K 60fps for gaming/motion - 65Mbps",
+				"youtube-1080p": "Standard HD quality for YouTube",
+				"youtube-shorts": "Vertical format for YouTube Shorts (60s max)",
+				"tiktok": "Optimized for TikTok (3min max)",
+				"instagram-reels": "Vertical format for Reels (90s max)",
+				"instagram-feed": "Square format for feed posts (60s max)",
+				"instagram-story": "Vertical format for Stories (15s per clip)",
+				"twitter": "Optimized for Twitter (2min 20s max)",
+				"facebook-feed": "Standard format for Facebook feed",
+				"linkedin": "Professional format for LinkedIn (10min max)",
+				"broadcast-4k-master": "Maximum quality 4K - 80Mbps H.265",
+				"broadcast-4k-prores-hq": "Professional ProRes for editing/mastering",
+				"broadcast-4k-prores-4444": "Highest quality ProRes with alpha support",
+				"broadcast-4k-60": "4K at 60fps for sports/gaming - 65Mbps",
+				"broadcast-4k": "4K broadcast quality - 50Mbps",
+				"broadcast-1080p-high": "High bitrate 1080p - 20Mbps",
+				"broadcast-1080p-prores": "ProRes HQ for 1080p editing",
+				"broadcast-hd": "Standard broadcast quality",
+				"web-hd": "Balanced quality for web embedding",
+				"web-small": "Smaller file size for faster loading",
+				"webm-vp9": "Modern web format with VP9 codec (720p recommended)",
+				"archive-4k-prores": "Lossless 4K ProRes for long-term archival",
+				"archive-master": "High quality 4K H.265 - 80Mbps",
+				"archive-1080p-prores": "ProRes HQ for 1080p archival",
+				"archive-proxy": "Lower quality proxy for editing",
+				"audio-mp3-320": "320kbps MP3 for music",
+				"audio-wav": "Uncompressed WAV audio",
+				"audio-aac": "256kbps AAC for compatibility"
+			}
+		},
+		"video": {
+			"format": "Format",
+			"codec": "Codec",
+			"frameRate": "Frame Rate",
+			"fpsOption": "{fps} fps",
+			"fpsOptionCapped": "{fps} fps — up to {max} fps over 2 min",
+			"bitrateKbps": "Bitrate (kbps)",
+			"quality": "Quality",
+			"smaller": "Smaller",
+			"better": "Better",
+			"audioTrack": "Audio track",
+			"perFrameEnhance": "Per-frame enhance (fallback)",
+			"qualityMode": "Quality Mode",
+			"modes": {
+				"fast": "Fast",
+				"balanced": "Balanced",
+				"quality": "Quality"
+			},
+			"sharpening": "Sharpening",
+			"enhanceNote": "Stretches each composited frame at export time and is never saved, so it re-runs every time. Sharpening the sources above is the better answer when a GPU box is available; keep this for a canvas smaller than the export."
+		},
+		"audio": {
+			"format": "Format",
+			"wavUncompressed": "WAV (uncompressed)",
+			"sampleRate": "Sample rate",
+			"bitDepth": "Bit depth",
+			"bit32Float": "32-bit float",
+			"bitrate": "Bitrate",
+			"channels": "Channels",
+			"stereo": "Stereo",
+			"mono": "Mono",
+			"note": "The whole timeline mix, with no picture. Nothing here changes the dimensions — an audio file has none."
+		},
+		"image": {
+			"format": "Format",
+			"animatedGif": "Animated GIF",
+			"startSeconds": "Start (seconds)",
+			"endSeconds": "End (seconds)",
+			"frameRate": "Frame rate",
+			"loopForever": "Loop forever",
+			"playhead": "Playhead",
+			"gifRange": "Exporting {start}–{end} ({length}s). GIFs are silent and capped at {max}s.",
+			"gifLarge": "At {px}px the file will be large — GIF has no interframe compression. Under {limit}px is usually enough.",
+			"timeSeconds": "Time (seconds)",
+			"playheadAt": "Playhead is at {time}.",
+			"quality": "Quality",
+			"smaller": "Smaller",
+			"better": "Better"
+		},
+		"footer": {
+			"uploadTo": "Upload to",
+			"estTime": "Est. time:",
+			"getAccurateEstimate": "Get accurate estimate",
+			"testing": "Testing...",
+			"cpu": "CPU",
+			"cores": "{count, plural, one {# core} other {# cores}}",
+			"gpu": "GPU",
+			"unknown": "Unknown",
+			"hwEncode": "HW Encode",
+			"softwareOnly": "Software only",
+			"codecs": "Codecs",
+			"exportsAt": "Exports at {size} · {codec} {format}",
+			"exportsAtWithDuration": "Exports at {size} · {codec} {format} · {duration}",
+			"youChose": "You chose {size}.",
+			"youChoseProres": "You chose {size} ProRes.",
+			"willUpscale": "{count, plural, one {# source will be upscaled first} other {# sources will be upscaled first}}",
+			"exportLater": "Export later",
+			"renderLater": "Render later",
+			"cancel": "Cancel",
+			"startExport": "Start Export"
+		}
+	},
+	"accountData": {
+		"exportTitle": "Export Account Data",
+		"exportIntro": "Everything this browser keeps for you and, when you're signed in, what's saved to your account on our server, in one file. Import it in another browser, on another computer or in the Claude artifact.",
+		"importTitle": "Import Account Data",
+		"importIntro": "Bring in a file made with Export → Account Data. Items with the same id are replaced; nothing else is changed.",
+		"scopeAll": "All data, with video files",
+		"scopeAllDesc": "Everything, video files included. The file can be large.",
+		"scopeNoVideo": "All data except video files",
+		"scopeNoVideoDesc": "Everything else. Pictures, sounds and documents stay in.",
+		"scopePick": "Choose what to export",
+		"scopePickDesc": "Tick the items you want.",
+		"includeVideo": "Include video files",
+		"counting": "Counting…",
+		"items": "{count, plural, =0 {Nothing yet} one {# item} other {# items}}",
+		"cancel": "Cancel",
+		"export": "Export",
+		"exporting": "Reading {item}…",
+		"exportingServer": "Reading your account: {item}…",
+		"packing": "Packing the file… {percent}%",
+		"chooseFile": "Choose file…",
+		"import": "Import",
+		"importing": "Writing {item}…",
+		"importingServer": "Writing to your account: {item}…",
+		"noVideoInFile": "This file has no video files.",
+		"serverNeedsSignIn": "This file also holds {count, plural, one {# record} other {# records}} from an account on our server. Sign in to write them back to your account.",
+		"nothingPicked": "Tick at least one item.",
+		"saved": "Account Data saved",
+		"leftOutVideos": "{count, plural, one {# video file was left out.} other {# video files were left out.}}",
+		"leftOutUnreadable": "{count, plural, one {# file linked from your disk could not be read. Open it once in the editor, then export again.} other {# files linked from your disk could not be read. Open them once in the editor, then export again.}}",
+		"leftOutBrowser": "{count, plural, one {# value that only works in this browser was left out.} other {# values that only work in this browser were left out.}}",
+		"serverFailed": "Your account on our server could not be read, so the file holds only this browser's data.",
+		"exportFailed": "Account Data could not be exported",
+		"notAFile": "This is not an Account Data file, or it is damaged.",
+		"importFailed": "The import stopped",
+		"importDone": "{count, plural, one {Imported # item.} other {Imported # items.}}",
+		"importFailedRows": "{count, plural, one {# item could not be written.} other {# items could not be written.}}",
+		"importSkipped": "Skipped, because this version of the editor does not have them: {stores}",
+		"serverImported": "Wrote {count, plural, one {# record} other {# records}} to your account on our server.",
+		"serverSkipped": "{count, plural, one {# record was} other {# records were}} skipped: they belong to another account.",
+		"serverFailedRows": "{count, plural, one {# record} other {# records}} could not be saved to your account.",
+		"serverSignedOut": "You're no longer signed in, so nothing was written to your account. Sign in and import again.",
+		"serverImportFailed": "Your account on our server could not be reached, so nothing was written to it. Try again in a moment.",
+		"reloadHint": "Reload the editor to see what was imported. Save your work first.",
+		"reload": "Reload now",
+		"close": "Close",
+		"server": {
+			"label": "Your account on our server",
+			"desc": "Templates, pipelines, avatars, posts and settings saved to your account, and each cloud file's transcripts. Passwords and keys are left out.",
+			"importLabel": "Write back to your account on our server",
+			"importDesc": "Templates, pipelines, avatars, storylines and more, saved to the account you're signed in to. A record that belongs to another account is skipped."
+		},
+		"categories": {
+			"templates": {
+				"label": "Templates",
+				"desc": "Videos saved in this browser"
+			},
+			"media": {
+				"label": "Media in templates",
+				"desc": "Pictures, sounds and videos your templates use"
+			},
+			"files": {
+				"label": "Files on This computer",
+				"desc": "Your library, with transcripts and vision indexes"
+			},
+			"pipelines": {
+				"label": "Pipelines",
+				"desc": "Pipelines with their feeds and websites"
+			},
+			"storylines": {
+				"label": "Storylines",
+				"desc": "Storylines saved in this browser"
+			},
+			"avatars": {
+				"label": "Avatars",
+				"desc": "Avatars and their Looks"
+			},
+			"sets": {
+				"label": "Sets and objects",
+				"desc": "Sets, their rooms, and 3D objects"
+			},
+			"voices": {
+				"label": "Voices",
+				"desc": "Voices saved in this browser"
+			},
+			"livestreams": {
+				"label": "Livestreams",
+				"desc": "Livestream playlists"
+			},
+			"posts": {
+				"label": "Social posts",
+				"desc": "Posts and their copy"
+			},
+			"scheduled": {
+				"label": "Scheduled work",
+				"desc": "Posts and jobs waiting for their time"
+			},
+			"chats": {
+				"label": "Director chats",
+				"desc": "Past conversations with the Director"
+			},
+			"research": {
+				"label": "Research",
+				"desc": "Research saved in this browser"
+			},
+			"affiliateLinks": {
+				"label": "Affiliate links",
+				"desc": "Links saved for your posts"
+			},
+			"graphics": {
+				"label": "Motion graphics",
+				"desc": "Your motion presets and graphics"
+			},
+			"documents": {
+				"label": "Documents",
+				"desc": "Pages and workbooks from the document editor"
+			},
+			"productLab": {
+				"label": "Product Lab",
+				"desc": "Offers and their plans"
+			},
+			"plugins": {
+				"label": "Plugins",
+				"desc": "Editor plugins installed in this browser"
+			},
+			"aiKeys": {
+				"label": "Saved AI keys",
+				"desc": "Still locked with your password"
+			},
+			"preferences": {
+				"label": "Settings",
+				"desc": "Layout, model choices and other preferences"
+			}
+		}
+	}
+}

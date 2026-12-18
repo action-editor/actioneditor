@@ -1,0 +1,201 @@
+{
+	"accessHub": {
+		"title": "API 密钥和 MCP 访问",
+		"close": "关闭",
+		"tabsLabel": "API 密钥和 MCP 访问",
+		"tabs": {
+			"keys": "API 密钥",
+			"devices": "设备"
+		}
+	},
+	"time": {
+		"never": "从未",
+		"unknown": "未知",
+		"justNow": "刚刚",
+		"minutesAgo": "{count} 分钟前",
+		"hoursAgo": "{count} 小时前",
+		"daysAgo": "{count} 天前"
+	},
+	"keysPanel": {
+		"title": "API 密钥和 MCP 访问",
+		"keyCount": "{count, plural, one {# 个密钥} other {# 个密钥}}",
+		"close": "关闭",
+		"copy": "复制",
+		"copied": "已复制",
+		"copyUrl": "复制 URL",
+		"bearerToken": "Bearer 令牌（Claude Desktop、Cursor）",
+		"mcpUrl": "MCP URL（密钥在查询字符串中）",
+		"connectClient": "连接客户端",
+		"showGuide": "显示设置指南",
+		"hideGuide": "隐藏设置指南",
+		"guide": "指南",
+		"hide": "隐藏",
+		"open": "打开",
+		"connectors": {
+			"claude": {
+				"hint": "Settings → Connectors → Add custom connector",
+				"guide": "打开 Connectors → Add custom connector，然后将复制的 URL 粘贴到 URL 字段（OAuth 字段留空），再点击 Add。"
+			},
+			"chatgpt": {
+				"hint": "Settings → Connectors → Create",
+				"guide": "打开 Connectors → Create，为其命名，将复制的 URL 粘贴为 Server URL，选择 No Auth，勾选“I understand”，然后点击 Create。"
+			},
+			"gemini": {
+				"hint": "设置自定义连接应用",
+				"guide": "选择“Set up a custom connected app”，将复制的 URL 粘贴为自定义应用链接，然后点击 Next。"
+			}
+		},
+		"guest": {
+			"name": "API 密钥",
+			"title": "连接你的 AI 应用",
+			"body": "API 密钥让 Claude、ChatGPT、Gemini 或 Cursor 在你的账户中工作，替你编辑和制作视频。",
+			"need": "密钥属于账户，因此需要一个免费账户。"
+		},
+		"intro": "生成个人 API 密钥，将远程 MCP 客户端（Claude Desktop、Cursor 或 ChatGPT）连接到你的账户。将客户端指向 <code>{url}</code>，并把密钥用作 Bearer 令牌；对于 ChatGPT，可附加 <code>?key=ec_...</code>。密钥会缓存在此浏览器中，方便你再次复制 — 请将此设备视为可信设备，并撤销任何泄露的密钥。<docs>MCP 文档</docs>",
+		"freshKey": "已创建新密钥 — 它已保存在此设备上，你可以从下方列表中再次复制",
+		"chatgptWarning": "请为 ChatGPT 使用专用密钥。查询参数中的密钥可能出现在日志或历史记录中 — 如有泄露请立即撤销。<guide>ChatGPT 设置指南</guide>",
+		"namePlaceholder": "密钥名称（例如 Claude Desktop、ChatGPT）",
+		"create": "创建",
+		"addUrlTitle": "在客户端中添加 MCP URL",
+		"addUrlBody": "先在上方创建密钥，复制 MCP URL（已附加密钥），然后打开客户端的连接器页面并粘贴。",
+		"loading": "正在加载密钥…",
+		"empty": "还没有 API 密钥。请在上方创建一个以连接 MCP 客户端。",
+		"keyMeta": "创建于 {created} · 最近使用 {lastUsed}",
+		"notSaved": "未保存在此设备上",
+		"hideKey": "隐藏密钥",
+		"showKey": "显示密钥和连接器",
+		"copyAgain": "再次复制",
+		"revokeKey": "撤销密钥",
+		"revoke": "撤销",
+		"errors": {
+			"requestFailed": "请求失败（{status}）",
+			"createFailed": "创建失败（{status}）",
+			"revokeFailed": "撤销失败（{status}）",
+			"loadKeys": "无法加载密钥",
+			"createKey": "无法创建密钥",
+			"revokeKey": "无法撤销密钥"
+		}
+	},
+	"devices": {
+		"title": "设备",
+		"deviceCount": "{count, plural, one {# 台设备} other {# 台设备}}",
+		"refresh": "刷新",
+		"unknownDevice": "未知设备",
+		"unknownOs": "未知操作系统",
+		"browser": "浏览器",
+		"deviceLabel": "{os} 上的 {browser}",
+		"guest": {
+			"name": "设备",
+			"title": "查看你的设备",
+			"body": "查看登录你账户的每个浏览器和电脑，以及它们当前正在做什么。",
+			"need": "这需要一个免费账户。以访客身份使用时，你的作品只保存在此设备上。"
+		},
+		"intro": "当前或最近登录你账户的浏览器和设备。",
+		"loading": "正在加载设备…",
+		"empty": "未找到设备。",
+		"thisDevice": "此设备",
+		"active": "活跃",
+		"offline": "离线",
+		"lastSeen": "最后在线 {time}",
+		"connected": "连接于 {time}",
+		"errors": {
+			"requestFailed": "请求失败（{status}）",
+			"load": "无法加载设备"
+		}
+	},
+	"localAgent": {
+		"setupSteps": {
+			"bridge": {
+				"claudeDesktop": "Claude Desktop：Settings、Developer、Edit Config。将以下内容放入 claude_desktop_config.json（如已有其他服务器，请合并到 mcpServers 中），保存后退出并重新打开 Claude。不要使用 Add custom connector：那里只接受网址。",
+				"cursor": "Cursor：同样的配置块放入 ~/.cursor/mcp.json。",
+				"claudeCode": "Claude Code：在终端中运行此命令。"
+			},
+			"app": {
+				"claudeCode": "Claude Code：在终端中运行此命令。",
+				"claudeDesktop": "Claude Desktop：Settings、Developer、Edit Config。将以下内容放入 claude_desktop_config.json（如已有其他服务器，请合并到 mcpServers 中），保存后退出并重新打开 Claude。Cursor：同样的配置块放入 ~/.cursor/mcp.json。",
+				"web": "claude.ai：Settings、Connectors、Add custom connector，粘贴地址，如有询问则选择无需登录。ChatGPT：Settings、Apps、Advanced、Developer mode，然后用此地址添加连接器，并选择 No authentication。"
+			}
+		},
+		"copyConfig": "复制配置",
+		"copyCommand": "复制命令",
+		"runningTool": "正在运行 {tool}。",
+		"onlyIApproveTab": "只有我能在此标签页中批准模型下载。关闭时：AI 可以询问我并转达我的回答。",
+		"desktop": {
+			"title": "AI 应用与此编辑器",
+			"ready": "就绪",
+			"introGuest": "此电脑上的 Claude Desktop、Claude Code、Cursor 等 AI 应用可以在此窗口中编辑。Action Editor 自己响应它们：无需账户或密钥，无需安装任何东西，也不经过 Action Editor 的服务器。",
+			"introAccount": "此电脑上的 Claude Desktop、Claude Code、Cursor 等 AI 应用无需密钥即可在此窗口中编辑。应用打开期间，它们以你的身份工作，就像编辑器自带的 AI 聊天一样。",
+			"enable": "允许此电脑上的 AI 应用使用此编辑器。",
+			"stepsRun": "AI 应用已运行 {count, plural, one {# 步} other {# 步}}。",
+			"addressTitle": "供此电脑上 AI 应用使用的地址",
+			"addressNote": "较长的部分就是密钥。此电脑上任何拥有它的人都可以在这里编辑，请像对待密码一样保管它。",
+			"copyAddress": "复制地址",
+			"newAddress": "生成新地址（旧地址将失效）",
+			"share": "在此应用打开期间，与网页版 AI（claude.ai、ChatGPT）共享。",
+			"shareNote": "这会通过 Cloudflare 为编辑器提供一个公开地址，无需账户。首次使用时，应用会下载 Cloudflare 的隧道程序（约 20 到 55 MB）。每次开启时地址都会变化，Cloudflare 不保证其可用性，关闭此选项或关闭应用后地址即失效。第一个 AI 接入前，应用会先询问你。",
+			"gettingAddress": "正在从 Cloudflare 获取地址…",
+			"webAddressTitle": "供网页版 AI 使用的地址",
+			"copyPublicAddress": "复制公开地址",
+			"newAddressDelay": "新地址可能需要最多一分钟才能开始响应。",
+			"legend": "AI 应用可以做什么",
+			"onlyIApprove": "只有我能在此窗口中批准模型下载。关闭时：AI 可以询问我并转达我的回答。",
+			"network": "允许 AI 添加 RSS 订阅源和网站。这会让应用读取 AI 指定的地址。"
+		},
+		"browser": {
+			"title": "此电脑上的 AI 应用",
+			"connected": "已连接",
+			"introGuest": "此电脑上的 Claude Desktop、Claude Code、Cursor 等 AI 应用可以在此标签页中编辑。无需账户或密钥，也不经过 Action Editor 的服务器。",
+			"introAccount": "此电脑上的 Claude Desktop、Claude Code、Cursor 等 AI 应用无需密钥即可在此标签页中编辑。此标签页打开期间，它们以你的身份工作，就像编辑器自带的 AI 聊天一样。如需在不打开标签页时工作，请使用下方的密钥。",
+			"stepsRun": "它已运行 {count, plural, one {# 步} other {# 步}}。",
+			"disconnect": "断开连接",
+			"step1": "1. 将它添加到你的 AI 应用",
+			"step2": "2. 让它连接到编辑器",
+			"sayConnect": "说“connect to Action Editor”。它会带着一个代码打开 Action Editor；点击“允许”。",
+			"orPaste": "或者粘贴它显示的链接或代码，以连接此标签页：",
+			"paste": "粘贴你的 AI 应用显示的链接或代码：",
+			"connect": "连接",
+			"notPairingCode": "这不是配对代码。请复制你的 AI 应用显示的完整链接或代码。",
+			"waitingBrowser": "正在等待你的浏览器。如果它询问此网站能否连接到本地网络上的设备，请选择“允许”。",
+			"connecting": "正在连接…",
+			"legend": "此电脑上的 AI 应用可以做什么",
+			"network": "允许 AI 添加 RSS 订阅源和网站。这会让浏览器读取 AI 指定的地址。"
+		}
+	},
+	"agentConnect": {
+		"ask": {
+			"title": "允许 AI 智能体在这里编辑？",
+			"bodyGuest": "此电脑上的一个 AI 客户端请求连接到此编辑器。它将能够读取和修改此标签页中打开的项目、读取你在这里添加的文件，并进行导出。它在此浏览器中运行；不经过 Action Editor 的服务器。",
+			"bodyAccount": "此电脑上的一个 AI 客户端请求连接到此编辑器。它将以你的身份在此标签页中工作，就像编辑器自带的 AI 聊天一样：可以读取和修改这里打开的项目、使用你的文件，并进行导出。",
+			"localNetwork": "随后你的浏览器可能会询问此网站能否连接到本地网络上的设备。那就是此电脑上的 AI 客户端：请选择“允许”。",
+			"onlyIf": "仅当你刚刚让 AI 客户端连接时才允许。",
+			"notNow": "暂不",
+			"allow": "允许"
+		},
+		"chipRunning": "AI 智能体：{tool}",
+		"chipConnected": "AI 智能体已连接",
+		"chipConnecting": "正在连接 AI 智能体…",
+		"title": "连接 AI 智能体",
+		"close": "关闭",
+		"connectedBody": "此电脑上的一个 AI 客户端已连接到此标签页。",
+		"runningTool": "它正在运行 {tool}。",
+		"stepsRun": "它已运行 {count, plural, one {# 步} other {# 步}}。",
+		"disconnect": "断开连接",
+		"intro": "此电脑上的 Claude Desktop、Claude Code、Cursor 等 AI 客户端可以在此标签页中编辑。无需账户，也不经过 Action Editor 的服务器。",
+		"step1": "1. 将它添加到你的 AI 应用",
+		"step2": "2. 让它连接到编辑器",
+		"opensWithCode": "它会带着一个代码打开此页面；点击“允许”。",
+		"orPaste": "或者粘贴你的 AI 客户端显示的链接或代码：",
+		"connect": "连接",
+		"notPairingCode": "这不是配对代码。请复制你的 AI 客户端显示的完整链接或代码。",
+		"waitingBrowser": "正在等待你的浏览器。如果它询问此网站能否连接到本地网络上的设备，请选择“允许”。",
+		"connecting": "正在连接…",
+		"legend": "AI 智能体可以做什么",
+		"onlyIApprove": "只有我能在此标签页中批准模型下载。关闭时：AI 可以询问我并转达我的回答。",
+		"network": "允许 AI 添加 RSS 订阅源和网站。这会让浏览器读取 AI 指定的地址。",
+		"browserAi": "允许此浏览器自带的 AI 使用编辑器。",
+		"toolsOffered": "{count, plural, one {向它提供了 # 个工具。} other {向它提供了 # 个工具。}}",
+		"webNote": "在网页上使用 claude.ai 或 ChatGPT？它们通过我们的服务器访问编辑器，这需要一个免费账户。<signup>免费注册</signup>",
+		"signupDetail": "网页版 AI 客户端通过我们的服务器访问编辑器。免费账户即包含此功能。",
+		"signupTitle": "网页版 AI 客户端"
+	}
+}

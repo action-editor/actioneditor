@@ -1,0 +1,23 @@
+FFmpeg's Secure Transport backend (Mac TLS) reads from its socket in blocking
+mode whatever the caller asked for. RTMP looks for a message from the server
+between writes with a non-blocking read of one byte (rtmp_write in
+libavformat/rtmpproto.c); over rtmps:// that read then waits for a byte that
+is not coming and the stream stops after its first packets. The OpenSSL,
+GnuTLS and mbedTLS backends copy the flag to the socket before a read; these
+are the same lines.
+
+--- a/libavformat/tls_securetransport.c
++++ b/libavformat/tls_securetransport.c
+@@ -363,8 +363,12 @@
+ static int tls_read(URLContext *h, uint8_t *buf, int size)
+ {
+     TLSContext *c = h->priv_data;
++    URLContext *uc = c->tls_shared.tcp;
+     size_t available = 0, processed = 0;
+     int ret;
++    // Set or clear the AVIO_FLAG_NONBLOCK on the underlying socket
++    uc->flags &= ~AVIO_FLAG_NONBLOCK;
++    uc->flags |= h->flags & AVIO_FLAG_NONBLOCK;
+     SSLGetBufferedReadSize(c->ssl_context, &available);
+     if (available)
+         size = FFMIN(available, size);

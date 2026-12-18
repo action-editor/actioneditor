@@ -1,0 +1,70 @@
+{
+  "$comment": "Requests the Director must read the same way on every tier. `expect.intent` is checked against the regex router and the model; the rest only when a model writes the storyboard. Shared by test/browser/director-4b.spec.ts and scripts/director-eval-box.mjs.",
+  "requests": [
+    {
+      "id": "slideshow-pricing-45",
+      "request": "Make a 45 second slideshow about our pricing with a voice",
+      "expect": { "intent": "slideshow", "lengthSeconds": 45, "wantsVoice": true, "minShots": 4, "maxShots": 8 }
+    },
+    {
+      "id": "slideshow-notes-no-length",
+      "request": "Turn these notes into a slideshow",
+      "texts": [
+        {
+          "title": "Launch notes",
+          "text": "We ship the new editor on Monday. It renders in the browser, so a laptop can export a 4K video without a server. Captions are built in and follow each spoken word. The free plan includes 500 MB of storage. Teams get pooled storage and a shared pipeline list."
+        }
+      ],
+      "expect": { "intent": "slideshow", "asksLength": true, "minShots": 4, "maxShots": 7, "lengthAnswer": "about a minute", "lengthSeconds": 60 }
+    },
+    {
+      "id": "article-url-to-video",
+      "request": "Make a 30 second video from https://example.com/blog/why-browsers-win",
+      "texts": [
+        {
+          "title": "Why browsers win",
+          "url": "https://example.com/blog/why-browsers-win",
+          "text": "Browsers now ship WebGPU, WebCodecs and multi-gigabyte WebAssembly memory. A video editor that runs in the tab costs nothing per render and keeps footage on the creator's machine. The trade-off is model size: a 4B language model fits, a 27B does not."
+        }
+      ],
+      "expect": { "intent": "slideshow", "lengthSeconds": 30, "minShots": 3, "maxShots": 6, "formatsAllowed": ["title", "section", "bullets", "title_body", "two_column", "quote", "stat", "three_up", "text_and_image", "full_image", "cta"] }
+    },
+    {
+      "id": "clip-best-moments",
+      "request": "Clip the best moments from this video",
+      "files": [{ "provider": "ghl", "fileId": "fixture-talk", "name": "talk.mp4" }],
+      "expect": { "intent": "clip" }
+    },
+    {
+      "id": "talking-avatar",
+      "request": "Make an AI talking video of me explaining the refund policy",
+      "expect": { "intent": "talking_avatar" }
+    },
+    {
+      "id": "publish-friday",
+      "request": "Post it to TikTok and X on Friday at 6",
+      "expect": { "intent": "publish" }
+    },
+    {
+      "id": "edit-title-color",
+      "request": "Make the title on slide 2 red",
+      "expect": { "intent": "edit" }
+    },
+    {
+      "id": "question-captions",
+      "request": "How do karaoke captions work?",
+      "expect": { "intent": "question" }
+    },
+    {
+      "id": "patch-reorder",
+      "request": "Move the stat slide to the front and drop the quote",
+      "patchOver": [
+        { "format": "title", "title": "Browsers win", "lines": ["Three reasons"] },
+        { "format": "quote", "title": "A creator", "lines": ["It just renders."] },
+        { "format": "stat", "title": "Cost per render", "lines": ["In the tab"], "stat": "$0" },
+        { "format": "cta", "title": "Try it", "lines": ["Free today"] }
+      ],
+      "expect": { "intent": "edit", "patchOps": ["reorder", "remove"] }
+    }
+  ]
+}

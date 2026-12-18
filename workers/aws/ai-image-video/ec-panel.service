@@ -1,0 +1,32 @@
+[Unit]
+Description=AI Generation Machine panel (ec-panel)
+Documentation=file:///opt/ec-panel/README.md
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+# The panel's data (password, keys, jobs, outputs, TLS pair) lives on the host,
+# so a new container keeps it. So do the model weights (/var/lib/ec-models,
+# which the image's ComfyUI models folder and Hugging Face cache link to).
+ExecStartPre=-/usr/bin/docker rm -f ec-panel
+ExecStartPre=/usr/bin/mkdir -p /var/lib/ec-panel
+# Host networking: the panel reads the instance ID from the metadata service,
+# whose IMDSv2 token does not reach a bridged container (hop limit 1).
+# The NVIDIA runtime with every driver capability, not the --gpus flag, which
+# leaves out the Vulkan driver entry, and Real-ESRGAN (upscales, packshot
+# sharpening) is Vulkan (ncnn). The image sets NVIDIA_DRIVER_CAPABILITIES=all.
+ExecStart=/usr/bin/docker run --name ec-panel --rm \
+	--runtime=nvidia -e NVIDIA_VISIBLE_DEVICES=all -e NVIDIA_DRIVER_CAPABILITIES=all \
+	--shm-size=16g \
+	--network host \
+	-v /var/lib/ec-panel:/var/lib/ec-panel \
+	-v /var/lib/ec-models:/mnt/ec-models \
+	ec-panel:ready
+ExecStop=/usr/bin/docker stop -t 30 ec-panel
+Restart=always
+RestartSec=10
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

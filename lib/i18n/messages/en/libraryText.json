@@ -1,0 +1,249 @@
+{
+	"confirm": {
+		"cancel": "Cancel",
+		"ok": "OK",
+		"delete": "Delete",
+		"remove": "Remove",
+		"disconnect": "Disconnect"
+	},
+	"history": {
+		"cantUndo": "Can’t undo “{what}”",
+		"cantRedo": "Can’t redo “{what}”",
+		"stepStays": "The step stays in the history; nothing was changed.",
+		"why": {
+			"clipGone": "Its clip is no longer in this project.",
+			"noTrack": "It does not say which track its clip was on.",
+			"editorPart": "The part of the editor that holds its clip is not available.",
+			"noLongerApplies": "It no longer applies to this project.",
+			"trackGone": "Its track is gone, and the step does not say what it was."
+		}
+	},
+	"uploads": {
+		"andMore": "{names} and {count} more",
+		"uploadingOne": "Uploading {name}…",
+		"uploadingMany": "Uploading {count} files…",
+		"uploadingOneBody": "The template keeps it once the upload finishes.",
+		"uploadingManyBody": "{names}. The template keeps them once their uploads finish.",
+		"uploadedOne": "Uploaded {name}",
+		"uploadedMany": "Uploaded {count} files",
+		"uploadedOneBody": "The template keeps it from the next save.",
+		"uploadedManyBody": "The template keeps them from the next save.",
+		"notUploaded": "{name} was not uploaded",
+		"notUploadedBody": "It plays in this tab, but the saved template will not have it. Check your connection and storage, then save again to retry.",
+		"keptOne": "{name} is only in this browser",
+		"keptMany": "{count} files are only in this browser",
+		"keptOneBody": "Every storage destination is off, so {names} was not uploaded. It plays here, but the saved template will not have it. Turn a destination on under “Save imports to”, then save.",
+		"keptManyBody": "Every storage destination is off, so {names} were not uploaded. They play here, but the saved template will not have them. Turn a destination on under “Save imports to”, then save.",
+		"lateUpload": "{name} finished uploading after its template was closed",
+		"lateUploadBody": "It is in Project media: reopen that template and pick it there for the empty clip.",
+		"stillUploadingOne": "Still uploading: {names}. The next save keeps it once the upload finishes; leave this tab open.",
+		"stillUploadingMany": "Still uploading: {names}. The next save keeps them once the upload finishes; leave this tab open.",
+		"failedList": "Not uploaded: {names}. Check your connection and storage, then save again to retry.",
+		"keptList": "Every storage destination is off, so {names} stayed in this browser. Turn one on under “Save imports to”, then save again.",
+		"madeHere": "Made in this tab and never uploaded: {names}.",
+		"missingOne": "1 file is not in the saved template",
+		"missingMany": "{count} files are not in the saved template",
+		"missingOneBody": "Reopened, its clips will be missing it. {details}",
+		"missingManyBody": "Reopened, their clips will be missing it. {details}",
+		"couldNotAdd": "Could not add {name}",
+		"unreadable": "The file could not be read.",
+		"noSound": "No sound in this file",
+		"noSoundBody": "{name} has no audio to put on an audio track.",
+		"addedTo": "Added to {track}"
+	},
+	"voiceover": {
+		"captionsSkipped": "Captions skipped",
+		"ready": "Voiceover ready",
+		"readyBody": "{seconds}s of speech.",
+		"failed": "Voiceover failed",
+		"triedNext": "{name} could not speak it: trying the next place…",
+		"nowhere": "Nowhere in your order can speak this voice. Turn on this device or add a Space in AI Models → Where work runs."
+	},
+	"talkingPortrait": {
+		"notMade": "Talking portrait not made",
+		"ready": "Talking portrait ready",
+		"liteBody": "Lite mouth-kit preview · {seconds}s. Publish the JoyVASA/LivePortrait pack for the neural path.",
+		"neuralBody": "Neural render · {seconds}s · {width}×{height}",
+		"failed": "Talking portrait failed"
+	},
+	"localMotion": {
+		"ready": "Local motion ready",
+		"cameraMoveBody": "Camera move ({move}) over the still · {frames} frames at {fps} fps.",
+		"driftBody": "Camera drift over the still · {frames} frames at {fps} fps.",
+		"failed": "Local motion failed"
+	},
+	"scriptCaptions": {
+		"evenTitle": "Captions spaced evenly",
+		"evenBody": "The speech model was not downloaded, so the captions are not timed to the voice. Make captions again to download it."
+	},
+	"guestKeep": {
+		"title": "Not kept on This computer",
+		"body": "{what} will not be in this project's library after a reload. {why}",
+		"andMore": "{name} and {count} more",
+		"olderTab": "Another tab has the files on this computer open with an older version of the editor: close or reload that tab.",
+		"notSaved": "This browser did not save it."
+	},
+	"replaceMedia": {
+		"noSound": "{name} has no sound, and this media plays as audio. Pick a file with sound.",
+		"uploadFailed": "The new file could not be uploaded, so the media was not replaced. Check your connection and storage, then try again."
+	},
+	"sharedWithMe": {
+		"loadFailed": "Failed to load shared files"
+	},
+	"keyboard": {
+		"rippleDeleteFailed": "Could not ripple delete",
+		"lockedTracks": "{count, plural, one {The locked track {names} has content after the cut, which would fall out of step with everything else. Unlock it first.} other {The locked tracks {names} have content after the cut, which would fall out of step with everything else. Unlock them first.}}"
+	},
+	"audioSync": {
+		"synced": "{count, plural, one {Synced # clip to beats} other {Synced # clips to beats}}"
+	},
+	"directorStudio": {
+		"preparing": "Preparing…",
+		"saved": "Saved to Review.",
+		"saveFailed": "Save failed."
+	},
+	"fork": {
+		"confirmUnfork": "Use the pipeline template for this row again? The fork stays in your gallery."
+	},
+	"processing": {
+		"waiting": "Waiting to start…",
+		"complete": "Complete",
+		"failed": "Failed"
+	},
+	"directorVoice": {
+		"yourVoices": "Your voices"
+	},
+	"sourceAdd": {
+		"notStored": "Added, but not stored",
+		"addedToTimeline": "Added to the timeline",
+		"inScene": "{name}, in the 3D scene for the scene’s length",
+		"captions": "{count, plural, one {# caption from {name}, at the times in the file} other {# captions from {name}, at the times in the file}}",
+		"at": "{name} at {seconds} s"
+	},
+	"removal": {
+		"couldNotRemove": "Could not remove ({status})"
+	},
+	"rename": {
+		"updated": "Updated {list}.",
+		"clips": "{count, plural, one {# clip on this template} other {# clips on this template}}",
+		"rows": "{count, plural, one {# row} other {# rows}}",
+		"nothing": "Nothing else used it."
+	},
+	"historyLabels": {
+		"editText": "Edit text properties",
+		"editShape": "Edit shape properties",
+		"editSvg": "Edit SVG transform",
+		"editSticker": "Edit sticker transform",
+		"editLottie": "Edit Lottie clip",
+		"editTransform": "Edit clip transform",
+		"editCaptionStyle": "Edit caption style",
+		"editMask": "Edit mask",
+		"retime": "Retime clip",
+		"editMarkers": "Edit markers",
+		"editCaptions": "Edit captions",
+		"editParticles": "Edit particle effects",
+		"editScene": "Edit 3D scene",
+		"editObject": "Edit 3D object",
+		"editBackgroundRemoval": "Edit background removal",
+		"editAdjustmentLayers": "Edit adjustment layers",
+		"editCompound": "Edit compound clip",
+		"editMotionTracking": "Edit motion tracking",
+		"editPhotoLayers": "Edit photo layers",
+		"editProperties": "Edit properties",
+		"createText": "Create text clip",
+		"deleteText": "Delete text clip",
+		"createShape": "Create shape",
+		"deleteShape": "Delete shape",
+		"importSvg": "Import SVG",
+		"deleteSvg": "Delete SVG",
+		"addSticker": "Add sticker",
+		"removeSticker": "Remove sticker",
+		"addLottie": "Add Lottie",
+		"removeLottie": "Remove Lottie",
+		"addCaption": "Add caption",
+		"deleteCaption": "Delete caption",
+		"createTimelineClip": "Create timeline clip",
+		"deleteTimelineClip": "Delete timeline clip",
+		"createClip": "Create clip",
+		"deleteClip": "Delete clip",
+		"editClipSettings": "Edit clip settings",
+		"addClip": "Add clip",
+		"removeClip": "Remove clip"
+	},
+	"historySteps": {
+		"clipAdd": "Add clip",
+		"clipRemove": "Delete clip",
+		"clipMove": "Move clip",
+		"clipTrim": "Trim clip",
+		"clipSplit": "Split clip",
+		"rippleDelete": "Ripple delete",
+		"clipDuplicate": "Duplicate clip",
+		"trackAdd": "Add track",
+		"trackRemove": "Remove track",
+		"trackRename": "Rename track",
+		"keyframeAdd": "Add keyframe",
+		"keyframeRemove": "Remove keyframe",
+		"transform": "Transform clip",
+		"captionAdd": "Add caption",
+		"captionRemove": "Remove caption"
+	},
+	"timelineSummary": {
+		"changes": "{count, plural, one {An assistant made # change to the timeline: {list}} other {An assistant made # changes to the timeline: {list}}}",
+		"more": "{count} more"
+	},
+	"timelineDrops": {
+		"captionsAdded": "{count, plural, one {Added # caption from {name}} other {Added # captions from {name}}}",
+		"noCaptions": "No captions could be read from {name}",
+		"modelAdded": "Added {name} to the 3D scene",
+		"modelFailed": "Could not add {name} to the 3D scene"
+	},
+	"hfStudio": {
+		"batchShort": "Made {made} of {count} pictures",
+		"keepCopyStopped": "Copies are no longer kept in your Hugging Face bucket",
+		"keepCopyStoppedBody": "This job's copy was not saved, so keeping copies is now off. Turn it on again in Settings → My GPU → Connections."
+	},
+	"whereWorkRuns": {
+		"runners": {
+			"desktop": "this computer’s Local AI",
+			"gpu": "your GPU machine",
+			"huggingface": "your Hugging Face"
+		},
+		"waiting": "Waiting for {runners}",
+		"waitingBody": "This job starts as soon as one of them can take it. Settings → AI Models → Where work runs decides what waits.",
+		"notAnswered": "{runners} can’t take this now, and nobody chose between waiting and this site. Nothing was run. Choose in Settings → AI Models → Where work runs, or try again.",
+		"stopped": "Stopped waiting. Nothing was run.",
+		"gaveUp": "{runners} didn’t come up within {minutes} minutes. Nothing was run on this site. Start one and try again, or set this row to “Use this site”.",
+		"minutesOutNext": "Run it again: it follows your row in Settings → AI Models → Where work runs (the next of yours, wait, or this site).",
+		"pickedNotOn": "This job was set to run on {runners}, which can't take it now. Nothing was run. Turn it on and try again, or pick another place under Run on.",
+		"noSiteGpu": "This site does not run AI images and video on its own machines. Connect a place of your own in Settings → My GPU (a GPU machine or Hugging Face), or use the desktop app."
+	},
+	"machineLink": {
+		"notALink": "That is not a link from the Action Editor app.",
+		"linkUsed": "That link was used already or has run out (ten minutes). Make a new one in the app.",
+		"noAnswer": "The app did not answer at {url}: {reason}",
+		"wrongMachine": "The machine at that address is not the one that made the link.",
+		"foundNewAddress": "Found its new address; trying there…",
+		"space": {
+			"unreachable": "Your Space at {where} could not be reached.",
+			"notFound": "No Space answers at {where}: it may have been deleted or renamed.",
+			"different": "That address answers as a different Space.",
+			"starting": "Its editor is starting.",
+			"wrongKey": "Your Space has a different key: set its AE_NODE_KEY secret to the one shown when you set it up, then restart it.",
+			"unknownBrowser": "Your Space does not know this browser: add this browser's line to its AE_TRUSTED_KEYS variable, then restart it.",
+			"notReady": "Your Space did not get ready in time.",
+			"notReadyWhy": "Your Space did not get ready in time ({why}).",
+			"waking": "Waking your Space…"
+		},
+		"app": {
+			"unreachable": "The Action Editor app at {where} could not be reached. Check that it is open on that computer.",
+			"notFound": "The Action Editor app no longer answers at {where}. Open it, then link this browser again if its address changed.",
+			"different": "That address answers as a different Action Editor app.",
+			"starting": "Its editor is starting.",
+			"wrongKey": "The Action Editor app at that address has a different key (set up again or on another computer). Make a new link in the app and link this browser again.",
+			"unknownBrowser": "The Action Editor app no longer knows this browser. Make a new link in the app and link this browser again.",
+			"notReady": "The Action Editor app did not get ready in time.",
+			"notReadyWhy": "The Action Editor app did not get ready in time ({why}).",
+			"waking": "Reaching the Action Editor app…"
+		}
+	}
+}

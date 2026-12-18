@@ -1,0 +1,72 @@
+{
+	"connect": {
+		"loading": "fRedirect アカウントを確認しています…",
+		"loadFailed": "fRedirect の接続を確認できませんでした。",
+		"unavailable": "このサイトではまだ fRedirect の接続が設定されていません。",
+		"openFredirect": "fRedirect を開く",
+		"connected": "fRedirect に接続しています。",
+		"connectedAs": "{account} として fRedirect に接続しています。",
+		"manage": "fRedirect で管理",
+		"disconnect": "接続を解除",
+		"disconnectConfirm": "fRedirect の接続を解除しますか？リンクは fRedirect に残り、このアプリからアクセスしなくなるだけです。",
+		"pitch": "fRedirect アカウントを接続すると、ここで短縮リンクの一覧表示、作成、クリック数の確認ができます。",
+		"needsReconnect": "fRedirect はこの接続を受け付けなくなりました。ここでリンクを使い続けるには再接続してください。",
+		"connect": "fRedirect を接続",
+		"reconnect": "fRedirect を再接続",
+		"noAccount": "fRedirect アカウントをお持ちでないですか？",
+		"signUp": "無料で作成",
+		"result": {
+			"connected": "fRedirect に接続しました。",
+			"denied": "fRedirect は接続されませんでした：キャンセルが押されました。",
+			"unavailable": "このサイトではまだ fRedirect の接続が設定されていません。",
+			"failed": "fRedirect に接続できませんでした。もう一度お試しください。"
+		},
+		"own": {
+			"heading": "自分の fRedirect を使う",
+			"hint": "fRedirect を自分で運用していますか？そのアドレスと、リンク管理画面の API トークンを入力してください。",
+			"address": "fRedirect のアドレス",
+			"token": "API トークン",
+			"save": "自分の fRedirect に接続",
+			"saving": "確認中…",
+			"failed": "その fRedirect に接続できませんでした。",
+			"connectedOwn": "{host} の fRedirect に接続しています。",
+			"disconnectOwnConfirm": "fRedirect の接続を解除しますか？リンクと API トークンはそのまま残り、このアプリが使わなくなるだけです。",
+			"addAnother": "fRedirect をもう1つ追加"
+		},
+		"isDefault": "既定",
+		"makeDefault": "既定にする",
+		"connectSite": "{host} を接続"
+	},
+	"links": {
+		"title": "短縮リンク",
+		"intro": "リンクは fRedirect アカウントにあります。ここで作成、コピー、クリック数の確認ができます。",
+		"destination": "リンク先",
+		"domain": "ドメイン",
+		"slug": "短い名前",
+		"slugPlaceholder": "名前（任意）",
+		"create": "リンクを作成",
+		"creating": "作成中…",
+		"createFailed": "リンクを作成できませんでした。",
+		"loadFailed": "fRedirect からリンクを読み込めませんでした。",
+		"loading": "読み込み中…",
+		"empty": "まだリンクはありません。",
+		"noDomains": "fRedirect アカウントにリンクを作成できるドメインがまだありません。",
+		"addDomain": "fRedirect で追加",
+		"off": "オフ",
+		"clicks": "{count, plural, other {# クリック}}",
+		"copy": "コピー",
+		"copied": "コピーしました",
+		"qr": "QR コード",
+		"stats": "統計",
+		"statsFailed": "統計を読み込めませんでした。",
+		"statsLine": "{clicks} クリック · {uniques} 人 · {conversions} 件の売上 ({amount}) · {subscribers} 件の登録",
+		"which": "fRedirect",
+		"whichDefault": "{host}（既定）"
+	},
+	"guest": {
+		"name": "短縮リンク",
+		"title": "短縮リンクを作成",
+		"body": "短縮リンクはあなた自身の fRedirect アカウントから来ます。それぞれに QR コードがあり、クリックと売上を数えます。",
+		"need": "fRedirect を接続するには、ここで無料アカウントが必要です。"
+	}
+}

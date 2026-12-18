@@ -1,0 +1,90 @@
+#!/bin/sh
+# Link this box to its owner's account, then start the worker.
+#
+# AE_API_KEY      the user's Action Editor API key (a Space secret / Modal secret)
+# OWN_CLOUD_HOST  hf_space | modal (the image sets hf_space)
+# AE_APP_URL      the Action Editor site this box links to. The image sets it
+#                 when it is built (build arg AE_APP_URL); a Space secret or
+#                 variable of the same name overrides it. No built-in default:
+#                 an image built from this repo without it refuses to start
+#                 rather than send the key to someone else's site.
+# SPACE_HOST      set by Hugging Face (<owner>-<space>.hf.space): sent as the
+#                 box's public address so the app can call its /control routes
+#
+# /api/worker/own-cloud-link answers with the box's instance id and its own
+# control token; the API key is not kept by the box after this call.
+#
+# The public port is the control page (node-direct.mjs in front mode), which
+# hands every request it does not answer to the worker on AE_WORKER_PORT (7861).
+#
+# AE_NODE_MODE=direct  instead: no link to our servers at all. The box takes
+# jobs straight from the user's own machines, with
+# AE_NODE_KEY (secret) and AE_TRUSTED_KEYS; AE_API_KEY is not used.
+set -eu
+
+if [ "${AE_NODE_MODE:-}" = "direct" ]; then
+	echo "[own-cloud] direct mode: jobs come from your own machines, not through actioneditor.com"
+	cd "${WORKER_IMAGE_ROOT:-/app}"
+	exec node /app/node-direct.mjs
+fi
+
+app="${AE_APP_URL:-}"
+app="${app%/}"
+host="${OWN_CLOUD_HOST:-hf_space}"
+control=""
+case "${SPACE_HOST:-}" in
+*[!A-Za-z0-9.-]*|"") ;;
+*) control=",\"controlUrl\":\"https://$SPACE_HOST\"" ;;
+esac
+
+# https only (the API key goes in the request), or a site on this machine.
+case "$app" in
+https://?* | http://localhost | http://localhost:* | http://127.0.0.1 | http://127.0.0.1:*) ;;
+*)
+	echo "[own-cloud] AE_APP_URL is not set (or is not https://). Set it to the Action Editor site this machine links to." >&2
+	# Keep the port answering so the host shows why, instead of a crash loop.
+	exec node -e 'require("http").createServer((q,s)=>{s.writeHead(503);s.end("Set AE_APP_URL to your Action Editor site (https://...), then restart.\n")}).listen(process.env.PORT||7860)'
+	;;
+esac
+
+if [ -z "${AE_API_KEY:-}" ]; then
+	echo "[own-cloud] AE_API_KEY is not set. Add your Action Editor API key as a secret named AE_API_KEY." >&2
+	# Keep the port answering so the host shows why, instead of a crash loop.
+	exec node -e 'require("http").createServer((q,s)=>{s.writeHead(503);s.end("Add your Action Editor API key as the AE_API_KEY secret, then restart.\n")}).listen(process.env.PORT||7860)'
+fi
+
+answer="$(curl -fsS -X POST "$app/api/worker/own-cloud-link" \
+	-H "authorization: Bearer $AE_API_KEY" \
+	-H "content-type: application/json" \
+	--data "{\"host\":\"$host\"$control}")" || {
+	echo "[own-cloud] linking failed: $app refused AE_API_KEY or could not be reached" >&2
+	# Keep the port answering so the host shows why, instead of a crash (as for a missing key above).
+	exec node -e 'require("http").createServer((q,s)=>{s.writeHead(503);s.end("Action Editor did not accept this machine. Make a new API key in Action Editor, set it as the AE_API_KEY secret, check AE_APP_URL, then restart.\n")}).listen(process.env.PORT||7860)'
+}
+
+field() {
+	printf '%s' "$answer" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s)[process.argv[1]];if(!v)process.exit(1);process.stdout.write(String(v))})' "$1"
+}
+
+WORKER_INSTANCE_ID="$(field instanceId)"
+SALAD_CONTROL_TOKEN="$(field controlToken)"
+WORKER_APP_BASE_URL="$(field appBaseUrl)"
+export WORKER_INSTANCE_ID SALAD_CONTROL_TOKEN WORKER_APP_BASE_URL
+unset AE_API_KEY
+
+echo "[own-cloud] linked as $WORKER_INSTANCE_ID"
+cd "${WORKER_IMAGE_ROOT:-/app}"
+
+# The control page (Hugging Face sign-in, owner only) takes the public port and
+# passes every other request to the worker, which listens one port up. The page
+# restarts on its own if it stops; the worker is this script's main process.
+public_port="${PORT:-7860}"
+worker_port="${AE_WORKER_PORT:-7861}"
+(
+	while :; do
+		PORT="$public_port" AE_SPACE_FRONT=1 AE_FRONT_UPSTREAM="http://127.0.0.1:$worker_port" node /app/node-direct.mjs
+		echo "[own-cloud] control page stopped; starting it again" >&2
+		sleep 2
+	done
+) &
+PORT="$worker_port" exec node src/boot.mjs

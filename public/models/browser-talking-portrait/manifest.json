@@ -1,0 +1,34 @@
+{
+  "track": "talking-portrait",
+  "revision": "a201b681c8f96672b5c3f624e32d4dc932f150af",
+  "hfRepo": "haixin/timeline-studio-onnx-models",
+  "notes": "Prefer Timeline Studio joyvasa/ + liveportrait-webgpu/ trees (50MB chunks). Simplified single-file aliases also accepted. SPADE/generator must be WebGPU-rewritten (SHA-256 prefixes below: preview, then quality), not Linux .so graph.",
+  "webgpuSpadeGeneratorSha256Prefixes": ["5fdb50d2fdaf1d52", "1b4630bfbe499dd1"],
+  "ort": {
+    "package": "onnxruntime-web",
+    "version": "1.27.0",
+    "ep": "webgpu",
+    "wasmGlue": "ort-wasm-simd-threaded.asyncify.mjs",
+    "publicPath": "/lib/ort-asyncify/"
+  },
+  "files": {
+    "joyvasa-audio.onnx.part-*": { "required": true },
+    "joyvasa-denoiser.onnx": { "required": true },
+    "joyvasa-conditioning.bin": { "required": true },
+    "joyvasa-schedule.bin": { "required": true },
+    "joyvasa-motion-template.json": { "required": true },
+    "liveportrait-appearance_feature_extractor.onnx": { "required": true },
+    "liveportrait-motion-extractor.onnx.part-*": { "required": true },
+    "liveportrait-stitching.onnx": { "required": true },
+    "liveportrait-generator-preview-fp16.onnx.part-*": { "required": true },
+    "liveportrait-generator-quality-fp16.onnx.part-*": { "required": false },
+    "joyvasa_hubert.onnx": { "required": false, "alias": true },
+    "joyvasa_motion.onnx": { "required": false, "alias": true },
+    "lp_appearance.onnx": { "required": false, "alias": true },
+    "lp_spade_generator.onnx": { "required": false, "alias": true }
+  },
+  "perf": {
+    "previewSize": 256,
+    "qualitySize": 512
+  }
+}

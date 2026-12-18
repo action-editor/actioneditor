@@ -1,0 +1,47 @@
+{
+	"canvas": {
+		"dropMediaHere": "Trascina qui i media",
+		"replacePlaceholder": "Sostituisci questo segnaposto con i tuoi contenuti",
+		"importMediaToStart": "Importa dei media per iniziare"
+	},
+	"export": {
+		"title": "Esportazione del video",
+		"preparing": "Preparazione...",
+		"progress": "Avanzamento dell’esportazione",
+		"pleaseWait": "Attendi mentre il tuo video viene esportato..."
+	},
+	"selection": {
+		"dragToMove": "Trascina per spostare",
+		"dragToMoveText": "Trascina per spostare il testo",
+		"dragToMoveShape": "Trascina per spostare la forma",
+		"dragToPositionCaptions": "Trascina per posizionare i sottotitoli",
+		"positioningCaptions": "Posizionamento dei sottotitoli…",
+		"captionHint": "Trascina per spostare • Modifica nell’Ispettore"
+	},
+	"controls": {
+		"renderingWith": "Rendering con {renderer}",
+		"skipBack": "Indietro di {seconds}s",
+		"skipForward": "Avanti di {seconds}s",
+		"play": "Riproduci",
+		"pause": "Pausa",
+		"playShortcut": "Riproduci (Spazio)",
+		"pauseShortcut": "Pausa (Spazio)",
+		"alignmentGuides": "Guide di allineamento",
+		"alignmentGuidesOn": "Guide di allineamento - attive",
+		"alignmentGuidesOff": "Guide di allineamento - disattivate",
+		"snapToGrid": "Aggancia alla griglia (G)",
+		"snapToGridOn": "Aggancia alla griglia (G) - attivo",
+		"snapToGridOff": "Aggancia alla griglia (G) - disattivato",
+		"mute": "Disattiva audio",
+		"unmute": "Riattiva audio",
+		"previewZoom": "Zoom dell’anteprima",
+		"fit": "Adatta",
+		"moreControls": "Altri controlli dell’anteprima",
+		"fullScreen": "Schermo intero",
+		"exitFullScreen": "Esci da schermo intero",
+		"maximize": "Ingrandisci l’anteprima",
+		"restoreSize": "Ripristina dimensioni"
+	},
+	"missingClipKind": "{kind} non è installato",
+	"missingClipKindPluginOff": "{kind}: il plugin «{plugin}» non è in esecuzione"
+}

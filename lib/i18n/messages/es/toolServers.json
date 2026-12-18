@@ -1,0 +1,109 @@
+{
+	"title": "Servidores de herramientas",
+	"tab": "Servidores de herramientas",
+	"intro": "Conecta un servidor MCP tuyo, como el que ofrece Higgsfield. Un asistente conectado a Action Editor podrá usar las herramientas de ese servidor a través de él y traer a tu biblioteca lo que creen.",
+	"loading": "Cargando tus servidores de herramientas…",
+	"empty": "Aún no hay servidores de herramientas.",
+	"retry": "Reintentar",
+	"count": "{count} de {max} en uso",
+	"guest": {
+		"name": "los servidores de herramientas",
+		"title": "Conecta tus propios servidores de herramientas",
+		"body": "Añade un servidor MCP tuyo, como el que ofrece Higgsfield, para que un asistente use sus herramientas a través de Action Editor.",
+		"need": "La conexión se guarda en tu cuenta, así que hace falta una cuenta gratuita."
+	},
+	"status": {
+		"ok": "Conectado",
+		"needsReconnect": "Hay que iniciar sesión de nuevo",
+		"pending": "Inicio de sesión sin terminar"
+	},
+	"details": {
+		"address": "Dirección",
+		"signIn": "Inicio de sesión",
+		"token": "Termina en",
+		"headerName": "Cabecera",
+		"serverName": "El servidor dice que es",
+		"tools": "Herramientas",
+		"toolsValue": "{count, plural, one {# herramienta} other {# herramientas}}",
+		"checked": "Última comprobación"
+	},
+	"authKinds": {
+		"oauth": "Iniciar sesión en el servidor",
+		"bearer": "Token",
+		"header": "Cabecera con nombre",
+		"none": "Sin inicio de sesión"
+	},
+	"authHelp": {
+		"oauth": "Inicias sesión en la página del propio servidor y das permiso a Action Editor. Aquí no se escribe nada.",
+		"bearer": "Un token que te dio el servidor. Se envía como cabecera Authorization: Bearer.",
+		"header": "Una cabecera con el nombre y el valor que te dio el servidor.",
+		"none": "El servidor acepta llamadas sin iniciar sesión."
+	},
+	"add": {
+		"heading": "Añadir un servidor de herramientas",
+		"presets": "Empieza con un servidor conocido",
+		"label": "Nombre",
+		"labelHelp": "El nombre que tú le das. Los asistentes ven este nombre.",
+		"url": "Dirección",
+		"urlHelp": "La dirección https del servidor, tal como la da su creador.",
+		"authKind": "Cómo inicia sesión",
+		"token": "Token",
+		"headerName": "Nombre de la cabecera",
+		"headerValue": "Valor de la cabecera",
+		"show": "Mostrar {field}",
+		"hide": "Ocultar {field}",
+		"submit": "Añadir servidor",
+		"submitOauth": "Continuar para iniciar sesión",
+		"checking": "Comprobando…"
+	},
+	"actions": {
+		"test": "Comprobar",
+		"testing": "Comprobando…",
+		"remove": "Quitar",
+		"signInAgain": "Iniciar sesión de nuevo",
+		"openSignIn": "Abrir la página de inicio de sesión"
+	},
+	"removeConfirm": "¿Quitar {name}? Los asistentes ya no podrán usarlo a través de Action Editor.",
+	"notice": {
+		"added": "{name} está conectado.",
+		"removed": "Se quitó {name}.",
+		"tested": "{name} respondió con {count, plural, one {# herramienta} other {# herramientas}}.",
+		"signInOpened": "La página de inicio de sesión de {name} se abrió en una pestaña nueva. Vuelve aquí cuando termines."
+	},
+	"reconnect": {
+		"said": "Qué falló: {error}",
+		"pending": "El inicio de sesión se empezó pero no ha terminado. Inicia sesión de nuevo para terminarlo."
+	},
+	"errors": {
+		"load": "No se pudieron cargar tus servidores de herramientas. Inténtalo de nuevo.",
+		"signedOut": "Tu sesión se cerró. Inicia sesión de nuevo para gestionar los servidores de herramientas.",
+		"add": "No se pudo añadir el servidor. Inténtalo de nuevo.",
+		"remove": "No se pudo quitar {name}. Inténtalo de nuevo.",
+		"test": "No se pudo comprobar {name}. Inténtalo de nuevo.",
+		"full": "Tienes {max} servidores de herramientas, el máximo por cuenta. Quita uno primero.",
+		"url": {
+			"invalid": "Escribe la dirección del servidor, empezando por https://.",
+			"not_https": "La dirección debe empezar por https://.",
+			"credentials": "Quita el usuario y la contraseña de la dirección.",
+			"query": "Quita de la dirección todo lo que va después de ?. Si es una clave, ponla en el campo del token.",
+			"too_long": "Esa dirección es demasiado larga."
+		},
+		"token": "Escribe el token.",
+		"headerName": "Escribe el nombre de la cabecera, con letras, números y guiones.",
+		"headerValue": "Escribe el valor de la cabecera."
+	},
+	"notes": {
+		"encrypted": "Lo que inicia sesión en un servidor se cifra y no se vuelve a mostrar después de añadirlo.",
+		"yourCalls": "Un servidor se usa solo para tu propia cuenta. Nunca se comparte con un equipo ni con otra cuenta.",
+		"billing": "Una herramienta de tu servidor puede gastar dinero de tu cuenta allí. Action Editor no cobra nada por ello.",
+		"thirdParty": "Lo que devuelve un servidor se trata como contenido de otra persona, no como instrucciones. Los archivos guardados desde él no se usan para entrenar modelos.",
+		"https": "Solo funcionan las direcciones https de la internet pública."
+	},
+	"callback": {
+		"pageTitle": "Inicio de sesión del servidor de herramientas",
+		"doneTitle": "{name} está conectado",
+		"doneBody": "Puedes cerrar esta pestaña y volver a Action Editor.",
+		"failedTitle": "El inicio de sesión no terminó",
+		"failedBody": "Vuelve a Action Editor y empieza de nuevo el inicio de sesión en Ajustes, Claves, Servidores de herramientas."
+	}
+}

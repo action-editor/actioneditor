@@ -1,0 +1,397 @@
+{
+	"metaTitle": "このインストールを設定",
+	"title": "このインストールを設定",
+	"intro": "3つのステップで、アプリに必要なものをこのプロジェクトのCloudに入れます。セットアップトークン、データベース、そしてエディターの大きなファイルです。",
+	"help": "お困りですか？<strong>{name}</strong>との通話を予約できます。",
+	"darkMode": "ダークモードに切り替え",
+	"lightMode": "ライトモードに切り替え",
+	"token": {
+		"label": "セットアップトークン（このプロジェクトのSETUP_TOKENシークレット）",
+		"missing": "このプロジェクトにはまだセットアップトークンがありません。下で作成してください。",
+		"make": "セットアップトークンを作成",
+		"lost": "トークンをなくしましたか？新しく作成",
+		"panelTitle": "セットアップトークンを作成",
+		"step1": "トークンを作成します。このブラウザで作られ、このサイトには保存されません。",
+		"generate": "セットアップトークンを生成",
+		"yours": "新しいトークン：",
+		"newTokenLabel": "新しいセットアップトークン",
+		"copy": "トークンをコピー",
+		"copied": "コピーしました",
+		"regenerate": "作り直す",
+		"saveWarning": "このトークンを今すぐパスワードマネージャーに保存してください。アップデートのたびにこのページで必要になり、AI Studioはシークレットを再表示しません。",
+		"step2": "AI Studioでプロジェクトに追加します。",
+		"openSecrets": "AI StudioでSecretsを開く",
+		"wrongProject": "プロジェクトが違いますか？",
+		"menuPath": "AI Studioでプロジェクトを開き、More → Cloud → Secretsへ進みます。",
+		"addSecret": "<b>Add secret</b>をクリックし、名前に<name>SETUP_TOKEN</name>と入力し、値にトークンを貼り付けて、<b>Save</b>をクリックします。",
+		"copyName": "コピー",
+		"copyNameLabel": "名前SETUP_TOKENをコピー",
+		"copiedName": "コピーしました",
+		"alreadyThere": "すでにありますか？⋯メニューから値を置き換えてください。",
+		"directLink": "Secretsへの直接リンクを取得",
+		"pasteAddress": "AI Studioのアドレスバーからプロジェクトのアドレスを貼り付けてください：",
+		"notAddress": "AI Studioのプロジェクトのアドレスではありません。",
+		"otherProject": "このアドレスは、このサイト（{project}）とは別のプロジェクトのものです。",
+		"step3": "ここに戻って、トークンが設定されたか確認します。",
+		"check": "保存しました：確認",
+		"checking": "確認中…",
+		"works": "トークンは有効です。下のステップに進んでください。",
+		"wrong": "このプロジェクトには別のトークンがあります。新しいトークンをSETUP_TOKENの値に貼り付けて、もう一度保存してください。",
+		"notSeen": "サイトはまだSETUP_TOKENを認識していません。名前を確認し、AI Studioで最新バージョンのUpdate preview（またはPublish → Update）を押してから、もう一度確認してください。",
+		"firstInstall": "初めてのインストールですか?セットアップトークンを作成"
+	},
+	"picture": {
+		"label": "AI StudioのSecretsページ：More、Cloud、Secrets、Add secret、名前SETUP_TOKEN、値にトークン、そしてSave。",
+		"caption": "More → Cloud → Secrets → Add secret → Save",
+		"valuePlaceholder": "トークンを貼り付け"
+	},
+	"db": {
+		"title": "1. データベース",
+		"hint": "このプロジェクトのCloudデータベースに、アプリのテーブル、関数、アクセスルール、参照データを作成します。",
+		"check": "データベースを確認",
+		"alreadyThere": "アプリのテーブルはすでにこのデータベースにあります。",
+		"done": "データベースは設定済みです。",
+		"upToDate": "このバージョンのアプリに対して最新です。",
+		"updatesDue": "このバージョンのアプリには{count, plural, other {#件のデータベース更新}}があります：",
+		"update": "データベースを更新",
+		"updating": "更新中…",
+		"updateHint": "各更新は個別に実行され、最後まで完了するか、何も変更しません。データはそのまま残ります。",
+		"functionIntro": "AI Studioではデータベースを変更できるのはアシスタントだけなので、最初に短い手順があります。AI Studioでアシスタントに<q>Apply this SQL to Cloud exactly as written</q>と頼み、続けて次を送ってください：",
+		"copySql": "SQLをコピー",
+		"copiedSql": "コピーしました",
+		"functionHint": "これにより、このページはプロジェクトのサーバーキーだけを使って、アプリのデータベースファイルと今後の更新を実行できます。必要なのは一度だけで、今後の更新のために残ります。その後、もう一度「データベースを確認」を押してください。",
+		"setUp": "データベースを設定",
+		"continue": "データベースの設定を続ける",
+		"progressLabel": "データベースを設定中",
+		"progress": "{done} / {total}"
+	},
+	"files": {
+		"title": "2. エディターのファイル",
+		"hint": "ビルドに入れるには大きすぎる約290 MBの動画ツール、AIランタイム、フォント、アバターを、Hugging FaceにあるAction Editorの公開コピーからこのプロジェクトのCloudストレージにコピーします。アップデート後にもう一度実行すると、変更されたファイルだけがコピーされます。",
+		"check": "ファイルを確認",
+		"allInPlace": "{total}個のファイルはすべてそろっています。",
+		"toCopy": "{total}個中{count}個のファイルをコピーします（{size}）。",
+		"from": "コピー元：{url}",
+		"to": "コピー先：{url}",
+		"copy": "ファイルをコピー",
+		"progressLabel": "ファイルをコピー中",
+		"progress": "{done} / {total}"
+	},
+	"modelFiles": {
+		"title": "モデルファイル",
+		"hint": "ブラウザがこのプロジェクトの Cloud ストレージ(公開バケット models)から読み込む約 970 MB の AI モデル:話すポートレートとヌード検出。Hugging Face の固定バージョンからコピーし、保存前にそれぞれ確認します。更新後にもう一度実行すると、変更されたファイルだけがコピーされます。",
+		"check": "モデルファイルを確認",
+		"allInPlace": "{total} 個のモデルファイルがすべて揃っています。",
+		"toCopy": "{total} 個中 {count} 個のモデルファイルをコピーします({size})。",
+		"from": "コピー元: {url}",
+		"to": "コピー先: {url}",
+		"copy": "モデルファイルをコピー",
+		"progressLabel": "モデルファイルをコピー中",
+		"progress": "{total} 個中 {done} 個"
+	},
+	"keys": {
+		"title": "キー",
+		"hint": "このインストールに設定できるすべてのシークレットと、その用途、入手先です。AI Studio の More → Cloud → Secrets に追加してから、もう一度確認してください。各キーに追加済みかどうかが表示されます。",
+		"check": "キーを確認",
+		"missingOnly": "未追加のものだけ",
+		"needsToken": "どのキーが追加済みかを見るには、上のセットアップトークンを確認してください。",
+		"requiredMissing": "{count, plural, other {サイトに必要なキーがまだ # 件ありません。}}",
+		"requiredDone": "サイトに必要なキーはすべて追加済みです。",
+		"added": "{total} 件中 {added} 件追加済み",
+		"whereToGet": "入手先：",
+		"looksLike": "形式の例:",
+		"group": "それぞれを個別のシークレットとして追加するか、これらの名前を含む JSON オブジェクトを値とする 1 つのシークレット <code>{group}</code> としてまとめて追加します。",
+		"state": {
+			"set": "追加済み",
+			"default": "既定値",
+			"missing": "未追加"
+		},
+		"need": {
+			"required": "必須",
+			"feature": "機能を有効にする",
+			"optional": "任意"
+		},
+		"vault": {
+			"title": "このブラウザでキーを入力",
+			"hint": "ここにキーを入力すると、このページが各グループのJSONを作ります。キーはエディタのキーと同じマスターパスワードでこのブラウザ内に暗号化され、サーバーには送られません。グループをコピーして、AI Studio の More → Cloud → Secrets に貼り付けてください。",
+			"setUp": "マスターパスワードを設定",
+			"unlock": "ロック解除",
+			"lock": "ロック",
+			"locked": "ロック中。",
+			"unlocked": "ロック解除済み：各キーの下に入力欄があります。",
+			"unavailable": "このブラウザはキーを保存できません（一部のプライベートウィンドウのように保存領域が閉じています）。",
+			"fieldLabel": "{name} の値",
+			"placeholder": "未入力",
+			"show": "表示",
+			"hide": "隠す",
+			"copy": "コピー",
+			"copied": "コピーしました",
+			"copyName": "{name} の値をコピー",
+			"saveFailed": "保存できませんでした。もう一度ロックを解除して再試行してください。",
+			"copyFailed": "コピーできませんでした。このサイトにクリップボードの使用を許可して再試行してください。",
+			"groupSteps": "AI Studio で <code>{group}</code> という名前のシークレットを1つ追加し、これを値として貼り付けます。",
+			"groupFilled": "{total} 件中 {filled} 件入力済み",
+			"groupNone": "このシークレットを作るには、上のキーを少なくとも1つ入力してください。",
+			"previewNote": "ここではキーは隠れています。コピーすると実際の値がクリップボードに入ります。",
+			"copyGroup": "{group} のJSONをコピー"
+		},
+		"testEmail": {
+			"title": "テストメールを送信",
+			"hint": "AUTH_EMAIL_FROM からメールプロバイダ（Resend）経由でメールを1通送り、サイト自身が送るメール（招待、チームのお知らせ、リマインダー）を確認します。サインインコードはデータベースのメーラーが送るため、この経路ではありません。",
+			"to": "送信先（メールアドレス）",
+			"send": "テストメールを送信",
+			"sending": "送信中…",
+			"reason": "プロバイダの応答：{reason}",
+			"result": {
+				"sent": "{transport} 経由で {from} から {to} に送信しました。受信トレイ（と迷惑メール）を確認してください。",
+				"badAddress": "メールアドレスではありません。",
+				"noFrom": "AUTH_EMAIL_FROM がメールアドレスではないため、送信できません。",
+				"noTransport": "メールプロバイダが設定されていません：RESEND_API_KEY を追加してください。",
+				"refused": "{transport} が {from} からの送信を拒否しました。"
+			}
+		}
+	},
+	"admin": {
+		"title": "管理",
+		"intro": "このサイトを管理します:キー、データベース、エディターのファイル、利用できる人、支払いとメール。",
+		"backToApp": "アプリに戻る",
+		"signOut": "管理からサインアウト",
+		"signInTitle": "サインイン",
+		"signInHint": "このサイトのセットアップトークン(SETUP_TOKEN シークレット)を入力してください。このブラウザーは 24 時間サインインしたままになります。新しいサイトはまずここでトークンを作ります。",
+		"needsOwner": "このサイトは管理者を ADMIN_EMAILS に登録しています。先にそのいずれかのアカウントでアプリにサインインしてから、ここに戻ってください。",
+		"signInApp": "アプリにサインイン",
+		"tabsLabel": "管理セクション",
+		"ownerNeeded": "このセクションには、<code>ADMIN_EMAILS</code> に登録されたアカウントでのサインインも必要です。サインインに使うメールをそのシークレットに追加してから、アプリにサインインしてください。",
+		"tabs": {
+			"keys": "キー",
+			"database": "データベース",
+			"files": "エディターのファイル",
+			"site": "サイト",
+			"pages": "ページ",
+			"design": "デザイン",
+			"links": "リンク",
+			"machines": "マシン",
+			"webhooks": "Webhook",
+			"questions": "質問",
+			"training": "トレーニング",
+			"community": "コミュニティ",
+			"access": "アクセス",
+			"affiliates": "アフィリエイト",
+			"payments": "支払いとメール",
+			"tutorials": "チュートリアル"
+		},
+		"signInButton": "サインイン"
+	},
+	"tutorials": {
+		"title": "チュートリアル",
+		"hint": "手順を追って進めるガイドです。対象のページの横に開き、作業中もそのまま表示されます。",
+		"finished": "完了",
+		"stepsDone": "{total}ステップ中{done}ステップ完了",
+		"startLabel": "開始：{title}",
+		"again": "もう一度始める",
+		"resume": "続ける",
+		"start": "開始",
+		"close": "チュートリアルを閉じる",
+		"stepOf": "ステップ{step}／{total}",
+		"progressLabel": "完了したステップ",
+		"onYourSite": "このステップはここではなく、ご自身のサイトの管理ページで行ってください。",
+		"signInFirst": "先に管理ページにサインインしてください。このステップは管理ページのタブで行います。",
+		"back": "戻る",
+		"next": "完了して次へ",
+		"finish": "終了",
+		"allSteps": "すべてのステップ",
+		"done": "完了",
+		"copied": "コピーしました",
+		"copy": "コピー",
+		"makeSecrets": "値を生成",
+		"copyName": "名前{name}をコピー",
+		"valueOf": "{name}の値",
+		"copyValue": "{name}の値をコピー",
+		"siteAddress": "サイトのアドレス",
+		"continueOn": "{site}で続ける",
+		"signInApp": "アプリにサインイン",
+		"checks": {
+			"run": "このステップを確認",
+			"busy": "確認中…",
+			"notYet": "まだです。このステップに残っている作業があります。",
+			"signedIn": "管理ページにサインインしています。",
+			"owner": "このサイトの所有者としてサインインしています。",
+			"database": "データベースは設定済みで最新です。",
+			"files": "すべてのファイルがそろっています。",
+			"keys": "サイトに必要なキーはすべて追加されています。"
+		},
+		"chat": {
+			"title": "Action Editorとのチャット",
+			"hint": "お困りですか？ライブチャットでAction Editorのチームに質問できます。トークンやキーは絶対に送らないでください。",
+			"show": "チャットで相談",
+			"hide": "チャットを隠す",
+			"opening": "チャットを開いています…",
+			"off": "チャットは現在オフです。",
+			"failed": "チャットを読み込めませんでした。しばらくしてからもう一度お試しください。"
+		},
+		"setup": {
+			"title": "自分のAction Editorを設定する",
+			"about": "空のHighLevel AI Studioプロジェクトから、自分のサイトを公開するまで。",
+			"steps": {
+				"project": {
+					"title": "AI Studioのプロジェクトを作る",
+					"do": {
+						"1": "HighLevelで<b>AI Studio</b>を開き、プロジェクトを作成します。最初のプロンプトは何でもかまいません。ページは後で置き換わります。",
+						"2": "名前は慎重に決めてください。サイトのアドレス（<code>name.vibepreview.app</code>）になり、後から変更できません。独自ドメインは最後に接続できます。"
+					}
+				},
+				"cloud": {
+					"title": "GitHubを接続してCloudを有効にする",
+					"do": {
+						"1": "<b>More → Git → GitHub</b>を開き、GitHubアカウントを接続します。AI Studioがプロジェクト用の新しいリポジトリを作ります。既存のリポジトリは使えません。",
+						"2": "<b>More → Cloud</b>を開き、<b>Enable Cloud</b>を押します。Cloudはサイトのデータベース、サインイン、ファイル保存を担います。"
+					}
+				},
+				"secrets": {
+					"title": "最初のシークレットを追加する",
+					"do": {
+						"1": "AI Studioで<b>More → Cloud → Secrets</b>を開きます。",
+						"2": "下の値を生成します。それぞれ<b>Add secret</b>を押し、名前と値を貼り付けて<b>Save</b>を押します。値はこのブラウザーで作られ、このサイトには保存されません。",
+						"3": "<code>SETUP_TOKEN</code>の値をパスワードマネージャーに保存してください。サイトの管理ページを開くためのもので、AI Studioでは二度と表示されません。"
+					}
+				},
+				"app": {
+					"title": "アプリをプロジェクトに入れる",
+					"do": {
+						"1": "Action Editorのリポジトリへのアクセス権が必要です。まだお持ちでなければ、下のチャットでご依頼ください。",
+						"2": "Node.js 22とpnpmが入ったパソコンで、次のコマンドを実行します。<code>APP_REPOSITORY</code>をAction Editorのリポジトリのアドレスに、<code>YOUR_PROJECT_REPOSITORY</code>をプロジェクトのリポジトリのアドレスに置き換えてください。",
+						"3": "プッシュした内容をAI Studioがビルドします。1分たっても表示されない場合は、<b>More → Git → Pull now</b>を使い、バージョンのカードで<b>Update preview</b>を押します。"
+					}
+				},
+				"open": {
+					"title": "新しいサイトを開く",
+					"do": {
+						"1": "サイトのアドレスを入力して、リンクを開きます。サイトの管理ページが、このチュートリアルの次のステップとともに開きます。"
+					}
+				},
+				"signin": {
+					"title": "管理ページにサインインする",
+					"do": {
+						"1": "<code>SETUP_TOKEN</code>を入力して<b>{signIn}</b>を押します。",
+						"2": "受け付けられない場合は、シークレットの名前と値を確認し、AI Studioで<b>Update preview</b>を押してから、もう一度お試しください。"
+					}
+				},
+				"database": {
+					"title": "データベースを設定する",
+					"do": {
+						"1": "<b>{databaseTab}</b>タブで<b>{checkDatabase}</b>を押します。",
+						"2": "初回は短いSQLが表示されます。<b>{copySql}</b>を押し、AI Studioのアシスタントに<b>Apply this SQL to Cloud exactly as written</b>と頼んで貼り付けます。",
+						"3": "もう一度<b>{checkDatabase}</b>を押し、次に<b>{setUpDatabase}</b>を押します。止まったらもう一度押してください。続きから再開します。"
+					}
+				},
+				"files": {
+					"title": "エディターのファイルをコピーする",
+					"do": {
+						"1": "<b>{filesTab}</b>タブで<b>{checkFiles}</b>を押し、次に<b>{copyFiles}</b>を押します。数分かかるので、ページを開いたままにしてください。",
+						"2": "<b>{modelFiles}</b>でも同じ操作をします。"
+					}
+				},
+				"owner": {
+					"title": "自分を所有者にする",
+					"do": {
+						"1": "下のリンクから、自分のメールアドレスでアプリにサインインします。",
+						"2": "AI Studioで<code>ADMIN_EMAILS</code>という名前のシークレットを追加し、値に同じメールアドレスを入れます。",
+						"3": "このページを再読み込みします。管理ページがそのアカウントのものになるため、セットアップトークンをもう一度求められます。"
+					}
+				},
+				"keys": {
+					"title": "キーを確認する",
+					"do": {
+						"1": "<b>{keysTab}</b>タブで<b>{checkKeys}</b>を押します。<b>{needed}</b>と付いたキーがすべて<b>{added}</b>になっていれば大丈夫です。",
+						"2": "ほかのキーは、Googleサインインや支払いなどの機能を1つずつ有効にします。必要になったときに追加してください。"
+					}
+				},
+				"site": {
+					"title": "サイトを使える人を決める",
+					"do": {
+						"1": "<b>{siteTab}</b>タブの<b>Who can use this site</b>で、誰でもアカウントを作れるか、ゲストがエディターを使えるかを選びます。",
+						"2": "訪問者のためにマシンを動かさないのであれば、<b>Backend</b>はオフのままにします。オフの場合、処理は訪問者のブラウザーか本人のマシンで行われます。"
+					}
+				},
+				"publish": {
+					"title": "公開する",
+					"do": {
+						"1": "AI Studioで<b>Publish</b>を押します。",
+						"2": "独自ドメインを使うには、<b>Publish → Add domain</b>を選び、<code>PUBLIC_APP_URL</code>という名前のシークレットに<code>https://</code>から始まる完全なアドレスを入れて追加します。",
+						"3": "サイトを開き、短い動画を作って書き出し、すべて動くことを確かめます。"
+					}
+				}
+			}
+		},
+		"update": {
+			"title": "サイトを更新する",
+			"about": "Action Editorの新しいバージョンをサイトに入れ、データベースとファイルを更新します。",
+			"steps": {
+				"push": {
+					"title": "新しいバージョンをプロジェクトに入れる",
+					"do": {
+						"1": "サイトを設定したパソコンで、<code>action-editor</code>と<code>my-install</code>が入っているフォルダーを開き、次のコマンドを実行します。",
+						"2": "AI Studioが新しいバージョンをビルドするまで待ちます。表示されない場合は<b>More → Git → Pull now</b>を使います。"
+					}
+				},
+				"publish": {
+					"title": "公開する",
+					"do": {
+						"1": "AI Studioで、新しいバージョンのカードの<b>Update preview</b>を押します。押さないと、前のビルドが公開されます。",
+						"2": "<b>Publish → Update</b>を押し、このページを再読み込みします。"
+					}
+				},
+				"database": {
+					"title": "データベースを更新する",
+					"do": {
+						"1": "<b>{databaseTab}</b>タブで<b>{checkDatabase}</b>を押します。",
+						"2": "更新が表示されたら<b>{updateDatabase}</b>を押します。データはそのまま残ります。"
+					}
+				},
+				"files": {
+					"title": "エディターのファイルを更新する",
+					"do": {
+						"1": "<b>{filesTab}</b>タブで<b>{checkFiles}</b>を押し、次に<b>{copyFiles}</b>を押します。変更されたファイルだけがコピーされます。",
+						"2": "<b>{modelFiles}</b>でも同じ操作をします。"
+					}
+				}
+			}
+		},
+		"payments": {
+			"title": "支払いを受け取り、メールを送る",
+			"about": "決済サービスとメールサービスを接続し、販売するものを決めます。",
+			"steps": {
+				"keys": {
+					"title": "キーの保管場所を決める",
+					"do": {
+						"1": "キーをそれぞれAI Studioのシークレットとして追加できます。その場合、このステップですることはありません。",
+						"2": "または、<b>{paymentsTab}</b>タブにキーを入力します。その前に、32文字以上のランダムな文字列を値にした<code>SETTINGS_ENCRYPTION_KEY</code>というシークレットを追加し、控えを取っておきます。これがないと、保存したキーを読み取れません。"
+					}
+				},
+				"provider": {
+					"title": "決済サービスを接続する",
+					"do": {
+						"1": "<b>{paymentsTab}</b>タブで使用するサービスを探し、未設定と表示された項目をすべて入力します。それぞれの入手先は<b>{keysTab}</b>タブに書かれています。",
+						"2": "カードにあるWebhookのアドレスをコピーし、決済サービス側に登録します。",
+						"3": "カードのボタンで接続をテストします。"
+					}
+				},
+				"email": {
+					"title": "メールを接続する",
+					"do": {
+						"1": "<b>Resend</b>のカードにAPIキーを追加します。送信元のドメインはResendで確認済みである必要があります。",
+						"2": "<code>AUTH_EMAIL_FROM</code>に、<code>support@yourdomain.com</code>のようなそのドメインのアドレスを設定します。",
+						"3": "カードのボタンで接続をテストします。"
+					}
+				},
+				"sell": {
+					"title": "販売するものを決める",
+					"do": {
+						"1": "<b>{accessTab}</b>タブで商品を追加します。何が使えるようになるか、価格、1回払いか毎月払いかを決めます。",
+						"2": "プライベートウィンドウでサイトを開き、別のアカウントで商品を購入してから、決済サービスで返金します。"
+					}
+				}
+			}
+		}
+	}
+}

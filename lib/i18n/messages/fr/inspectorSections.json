@@ -1,0 +1,1582 @@
+{
+	"aiSceneInspectorSection": {
+		"modes": {
+			"t2v": {
+				"label": "Texte vers vidéo",
+				"hint": "Wan invente le plan à partir du prompt. Quelques minutes par segment sur une machine cloud."
+			},
+			"i2v": {
+				"label": "Image vers vidéo",
+				"hint": "Wan anime l’image de départ. Quelques minutes par segment sur une machine cloud."
+			},
+			"local": {
+				"label": "Local",
+				"hint": "Solution de repli : un mouvement de caméra sur l’image de départ, rendu dans cet onglet avec WebGPU. Quelques secondes, sans machine ni file d’attente — mais l’image est le plan, donc rien de nouveau n’y apparaît."
+			}
+		},
+		"localMotion": {
+			"title": "Mouvement local",
+			"xStrength": "Amplitude X",
+			"yStrength": "Amplitude Y",
+			"pixels": "{value} px",
+			"frameRate": "Fréquence d’images",
+			"fpsOption": "{fps} i/s",
+			"explain": "Distance parcourue par la caméra sur tout le segment, en pixels.",
+			"holds": "À zéro sur les deux axes, l’image reste fixe.",
+			"selectedLength": "Le segment sélectionné fait {frames} images, soit {seconds} s.",
+			"budget": "Une fréquence plus élevée est plus fluide mais plus courte, car le nombre d’images est fixe.",
+			"reset": "Rétablir les valeurs par défaut"
+		},
+		"still": {
+			"start": "Image de départ",
+			"end": "Image de fin",
+			"clear": "Effacer",
+			"none": "Aucune",
+			"generate": "Générer une image",
+			"useAsStart": "Utiliser comme image de départ",
+			"useAsEnd": "Utiliser comme image de fin"
+		},
+		"cast": {
+			"avatars": "Avatars",
+			"objects": "Objets",
+			"new": "Nouveau",
+			"empty": "Rien dans votre bibliothèque pour l’instant — créez-en un pour le placer dans la scène.",
+			"inScene": "Dans la scène",
+			"add": "Ajouter",
+			"edit": "Modifier",
+			"noStills": "Aucune image pour celui-ci — modifiez-le pour en ajouter une, sinon la scène repasse en texte vers vidéo."
+		},
+		"segment": {
+			"title": "Segment {number}",
+			"failed": "échec",
+			"moveEarlier": "Déplacer avant",
+			"moveLater": "Déplacer après",
+			"insertAfter": "Insérer un segment après celui-ci",
+			"delete": "Supprimer ce segment",
+			"motionPrompt": "Prompt de mouvement",
+			"motionPromptPlaceholder": "Ce qui se passe dans ce plan",
+			"duration": "Durée (s)",
+			"localPlan": "{frames} images à {fps} i/s, soit {seconds} s une fois rendu. Jusqu’à {cap} s en local.",
+			"cap": "Jusqu’à {cap} s par segment — une scène plus longue compte plus de segments.",
+			"speaker": "Qui parle",
+			"noSpeaker": "Personne ne parle",
+			"narration": "Narration",
+			"narrationPlaceholder": "Ce qu’ils disent (synchronisé sur les lèvres dans ce segment)",
+			"voice": "Voix",
+			"voiceDefault": "Par défaut de la scène / de l’avatar",
+			"localNoLipSync": "Le mouvement local ne synchronise pas les lèvres. Cette narration est conservée pour les modes cloud — pour un clip parlant dans cet onglet, utilisez un portrait parlant local.",
+			"chain": "Continuer depuis la scène précédente — commencer sur sa dernière image pour que la coupe soit invisible. Décochez pour choisir une nouvelle caméra.",
+			"onTimeline": "Actuellement sur la timeline : {mode}.",
+			"renderDiffusion": "mouvement par diffusion",
+			"renderGeometric": "dérive géométrique de la caméra",
+			"abort": "Interrompre",
+			"cancel": "Annuler",
+			"regenerate": "Régénérer",
+			"generate": "Générer"
+		},
+		"toast": {
+			"loadFinishedFailed": "Impossible de charger le segment terminé",
+			"generateFailed": "Échec de la génération",
+			"addFailed": "Impossible d’ajouter un segment",
+			"startStillSet": "Image de départ définie",
+			"startStillSetBody": "Générez pour la voir bouger.",
+			"nowAiScene": "C’est maintenant une Scène IA",
+			"nowAiSceneBody": "Remplissez la recette pour régénérer ou ajouter des segments."
+		},
+		"intro": "{count, plural, one {# segment lu de bout en bout.} other {# segments lus à la suite.}} Ils se déplacent comme un seul bloc sur la timeline ; en raccourcir un décale les autres.",
+		"mode": "Mode",
+		"layout": "Disposition",
+		"layoutShared": "Tout le monde dans un seul plan",
+		"layoutAlternate": "Alterner entre eux",
+		"defaultVoice": "Voix par défaut",
+		"avatarDefault": "Par défaut de l’avatar",
+		"composeStill": "Composer une image de départ",
+		"sceneStill": "Image de la scène",
+		"segments": "Segments",
+		"addSegment": "Ajouter un segment",
+		"useExisting": "Utiliser un existant…",
+		"deleteScene": "Supprimer cette Scène IA",
+		"convert": "Convertir en Scène IA"
+	},
+	"storylineField": {
+		"label": "Trame",
+		"loadFailed": "Impossible de charger cette trame",
+		"loadFailedShort": "Impossible de charger",
+		"nothingRendered": "Rien n’a encore été rendu dans cette trame",
+		"nothingRenderedBody": "Cette scène y est maintenant enregistrée — générez un segment pour la remplir.",
+		"fallbackName": "Trame",
+		"placed": "{count, plural, one {# segment placé à {time} s.} other {# segments placés à {time} s.}}",
+		"createFailed": "Impossible de créer une trame",
+		"confirmDelete": "Supprimer « {name} » ? Ses scènes et ses partages disparaissent. Les clips déjà sur la timeline restent.",
+		"thisStoryline": "cette trame",
+		"deleteFailed": "Échec de la suppression",
+		"notSaved": "Pas encore enregistrée",
+		"unavailable": "Trame indisponible",
+		"sharedOption": "{name} (partagée)",
+		"new": "Nouvelle trame",
+		"delete": "Supprimer cette trame",
+		"namePlaceholder": "Nom de la trame",
+		"lostAccess": "Cette scène pointe vers une trame que vous ne pouvez plus ouvrir. Choisissez-en une autre pour la déplacer.",
+		"hint": "La génération enregistre cette scène dans une trame. Choisissez-en une ci-dessus pour la placer plutôt sur la timeline.",
+		"readOnly": "Partagée avec vous en lecture/utilisation, le nom n’est donc pas modifiable."
+	},
+	"talkingPortraitInspectorSection": {
+		"qualities": {
+			"preview": {
+				"label": "Aperçu 256",
+				"hint": "Échantillons neuronaux espacés en 256 px. Quelques minutes, pas des dizaines."
+			},
+			"quality": {
+				"label": "Rendu 512",
+				"hint": "Poids SPADE de qualité, échantillons plus denses, 512 px. Beaucoup plus lent."
+			}
+		},
+		"fetchStillFailed": "Impossible de récupérer l’image du portrait ({status})",
+		"pickStillFirst": "Choisissez d’abord une image pour le portrait.",
+		"importFailed": "Impossible d’importer cette image",
+		"blockerNoWebgpu": "Ce navigateur n’a pas WebGPU, nécessaire au rendu.",
+		"blockerNoStill": "Choisissez l’image du portrait à animer.",
+		"blockerNoScript": "Écrivez ce que le portrait doit dire.",
+		"failed": "Échec du portrait parlant",
+		"webgpuRequired": "WebGPU requis",
+		"webgpuHint": "Utilisez AI Presenter pour des lèvres VRM / mouth-kit sans WebGPU.",
+		"neuralUnavailable": "Modèles neuronaux indisponibles",
+		"neuralUnavailableBody": "Aucun pack JoyVASA / LivePortrait sur cette origine ni sur le miroir de modèles. La génération fonctionne quand même — elle repasse sur l’aperçu léger mouth-kit.",
+		"portraitStill": "Image du portrait",
+		"upload": "Importer",
+		"pickFromProject": "Choisir dans ce projet…",
+		"libraryEmpty": "Rien dans la bibliothèque pour l’instant",
+		"stillUrlPlaceholder": "…ou l’URL d’une image",
+		"script": "Script",
+		"clear": "Effacer",
+		"scriptPlaceholder": "Ce que le portrait doit dire…",
+		"wordStats": "{words, plural, one {# mot} other {# mots}} · ~{seconds} s de parole",
+		"voiceHint": "La langue et la voix de ce portrait. Générez pour entendre un changement.",
+		"speakingRate": "Débit de parole",
+		"renderSize": "Taille du rendu",
+		"frameRate": "Fréquence d’images",
+		"fpsOption": "{fps} i/s",
+		"modelOrigin": "Origine du pack de modèles",
+		"recheck": "Revérifier",
+		"originPlaceholder": "Par défaut : cette origine, puis le miroir de modèles",
+		"neuralReachable": "JoyVASA + LivePortrait accessibles — les rendus passent par la voie neuronale.",
+		"checking": "Recherche du pack ONNX…",
+		"noPack": "Aucun pack trouvé ; les rendus passent par la voie légère.",
+		"onTimeline": "Actuellement sur la timeline : {mode}.",
+		"modeNeural": "rendu neuronal JoyVASA + LivePortrait",
+		"modeLite": "aperçu léger mouth-kit",
+		"abort": "Interrompre",
+		"regenerate": "Régénérer",
+		"generate": "Générer le WebM parlant",
+		"deleteFailed": "Impossible de supprimer",
+		"delete": "Supprimer ce portrait parlant"
+	},
+	"clonedVoiceShareModal": {
+		"title": "Partager la voix",
+		"close": "Fermer",
+		"shareFailed": "Échec du partage",
+		"linkFailed": "Impossible de créer le lien",
+		"inviteTo": "l’invitation envoyée à {email}",
+		"inviteLink": "le lien d’invitation",
+		"identifierPlaceholder": "E-mail ou ID utilisateur",
+		"add": "Ajouter",
+		"linkCopied": "Lien copié",
+		"createLink": "Créer un lien de partage",
+		"remove": "Retirer {name}",
+		"pending": "En attente : {email}",
+		"revokeInviteTo": "Révoquer l’invitation envoyée à {email}",
+		"revokePrompt": "Révoquer ?",
+		"revoke": "Révoquer",
+		"link": "Lien · {path}",
+		"revokeLink": "Révoquer le lien d’invitation",
+		"empty": "Aucun collaborateur pour l’instant."
+	},
+	"textAnimationSection": {
+		"animationPreset": "Préréglage d’animation",
+		"presets": {
+			"none": {
+				"label": "Aucune",
+				"description": "Pas d’animation"
+			},
+			"typewriter": {
+				"label": "Machine à écrire",
+				"description": "Les caractères apparaissent un par un"
+			},
+			"fade": {
+				"label": "Fondu",
+				"description": "Fondu en entrée et en sortie"
+			},
+			"slideLeft": {
+				"label": "Glisser à gauche",
+				"description": "Entre en glissant depuis la droite"
+			},
+			"slideRight": {
+				"label": "Glisser à droite",
+				"description": "Entre en glissant depuis la gauche"
+			},
+			"slideUp": {
+				"label": "Glisser vers le haut",
+				"description": "Entre en glissant depuis le bas"
+			},
+			"slideDown": {
+				"label": "Glisser vers le bas",
+				"description": "Entre en glissant depuis le haut"
+			},
+			"scale": {
+				"label": "Échelle",
+				"description": "S’agrandit à partir d’une petite taille"
+			},
+			"bounce": {
+				"label": "Rebond",
+				"description": "Entrée rebondissante"
+			},
+			"rotate": {
+				"label": "Rotation",
+				"description": "Apparaît en tournant"
+			},
+			"wave": {
+				"label": "Vague",
+				"description": "Les caractères ondulent de haut en bas"
+			},
+			"shake": {
+				"label": "Secousse",
+				"description": "Effet de texte qui vibre"
+			},
+			"pop": {
+				"label": "Pop",
+				"description": "Entrée dynamique avec dépassement"
+			},
+			"glitch": {
+				"label": "Glitch",
+				"description": "Effet de glitch numérique"
+			},
+			"split": {
+				"label": "Séparation",
+				"description": "Le texte se sépare depuis le centre"
+			},
+			"flip": {
+				"label": "Retournement",
+				"description": "Animation de retournement 3D"
+			},
+			"wordByWord": {
+				"label": "Mot par mot",
+				"description": "Les mots apparaissent l’un après l’autre"
+			},
+			"rainbow": {
+				"label": "Arc-en-ciel",
+				"description": "La couleur parcourt tout le spectre"
+			}
+		},
+		"generic": {
+			"heading": "Réglages de l'animation",
+			"unit": "Animer chaque",
+			"stagger": "Délai entre chacun",
+			"units": {
+				"character": "Lettre",
+				"word": "Mot",
+				"line": "Ligne"
+			}
+		},
+		"easing": "Accélération",
+		"easings": {
+			"linear": "Linéaire",
+			"easeIn": "Accélération en entrée",
+			"easeOut": "Décélération en sortie",
+			"easeInOut": "Accélération en entrée et en sortie"
+		},
+		"noTextClip": "Aucun clip de texte sélectionné",
+		"timing": "Timing",
+		"inDuration": "Durée d’entrée",
+		"outDuration": "Durée de sortie",
+		"preview": "Aperçu",
+		"previewNote": "L’animation sera lue pendant l’aperçu et l’export. Durée totale de l’animation : {seconds} s",
+		"fadeSettings": "Réglages du fondu",
+		"slideSettings": "Réglages du glissement",
+		"scaleSettings": "Réglages de l’échelle",
+		"bounceSettings": "Réglages du rebond",
+		"rotateSettings": "Réglages de la rotation",
+		"waveSettings": "Réglages de la vague",
+		"shakeSettings": "Réglages de la secousse",
+		"popSettings": "Réglages du pop",
+		"glitchSettings": "Réglages du glitch",
+		"startOpacity": "Opacité de départ",
+		"endOpacity": "Opacité de fin",
+		"distance": "Distance",
+		"scaleFrom": "Échelle de départ",
+		"scaleTo": "Échelle d’arrivée",
+		"height": "Hauteur",
+		"bounces": "Rebonds",
+		"angle": "Angle",
+		"amplitude": "Amplitude",
+		"frequency": "Fréquence",
+		"intensity": "Intensité",
+		"speed": "Vitesse",
+		"overshoot": "Dépassement"
+	},
+	"textSection": {
+		"font": "Police",
+		"fontCategories": {
+			"popular": "Populaires",
+			"display": "Affichage et titres",
+			"elegant": "Élégantes et serif",
+			"modern": "Modernes et épurées",
+			"handwritten": "Manuscrites et script",
+			"fun": "Ludiques et créatives",
+			"monospace": "Chasse fixe",
+			"system": "Système"
+		},
+		"noTextClip": "Aucun clip de texte sélectionné",
+		"textContent": "Contenu du texte",
+		"textPlaceholder": "Saisissez le texte...",
+		"stylingWords": "Style de « {words} »",
+		"selectWordsHint": "Sélectionnez des mots pour leur donner un style à part",
+		"wholeTitle": "Tout le titre",
+		"clearWordStyles": "Effacer les styles des mots",
+		"insertFieldInside": "Insérer un champ dans ce texte",
+		"mergeFieldName": "Nom du champ de fusion",
+		"insertTitle": "Insérer un espace réservé '{{ }}' dans ce texte",
+		"insert": "Insérer",
+		"presets": "Préréglages",
+		"presetNames": {
+			"heading": "Titre",
+			"subtitle": "Sous-titre",
+			"lowerThird": "Bandeau-titre",
+			"caption": "Légende"
+		},
+		"size": "Taille",
+		"style": "Style",
+		"bold": "Gras",
+		"italic": "Italique",
+		"underline": "Souligné",
+		"textAlign": "Alignement du texte",
+		"left": "Gauche",
+		"center": "Centre",
+		"right": "Droite",
+		"verticalAlign": "Alignement vertical",
+		"top": "Haut",
+		"middle": "Milieu",
+		"bottom": "Bas",
+		"positionOnCanvas": "Position sur le canevas",
+		"alignToCanvas": "Aligner sur le canevas",
+		"centerHorizontally": "Centrer horizontalement",
+		"centerVertically": "Centrer verticalement",
+		"centerBoth": "Centrer dans les deux sens",
+		"textColor": "Couleur du texte",
+		"background": "Arrière-plan",
+		"stroke": "Contour",
+		"color": "Couleur",
+		"width": "Épaisseur",
+		"shadow": "Ombre",
+		"offsetX": "Décalage X",
+		"offsetY": "Décalage Y",
+		"blur": "Flou",
+		"lineHeight": "Interligne",
+		"letterSpacing": "Espacement des lettres"
+	},
+	"captionStyleSection": {
+		"fontGroups": {
+			"popular": "Populaires",
+			"display": "Affichage",
+			"elegant": "Élégantes",
+			"handwritten": "Manuscrites"
+		},
+		"animStyles": {
+			"karaoke": "Karaoké",
+			"highlight": "Surlignage",
+			"pop": "Pop",
+			"fade": "Fondu",
+			"slide": "Glissement",
+			"bounce": "Rebond",
+			"typewriter": "Machine à écrire",
+			"none": "Aucune"
+		},
+		"weights": {
+			"normal": "Normal",
+			"medium": "Medium",
+			"semibold": "Demi-gras",
+			"bold": "Gras",
+			"extrabold": "Extra-gras",
+			"black": "Black"
+		},
+		"presetNames": {
+			"default": "Par défaut",
+			"boldImpact": "Impact audacieux",
+			"neonGlow": "Lueur néon",
+			"softPastel": "Pastel doux",
+			"cinema": "Cinéma",
+			"outline": "Contour"
+		},
+		"presets": "Préréglages",
+		"previewHello": "Bonjour",
+		"previewWorld": "le monde",
+		"custom": "Personnalisé",
+		"deletePreset": "Supprimer le préréglage",
+		"presetNamePlaceholder": "Nom du préréglage...",
+		"saveAsPreset": "Enregistrer comme préréglage",
+		"appliedToCaptions": "Appliqué à {count, plural, one {# sous-titre} other {# sous-titres}}",
+		"applyToAll": "Appliquer le style à tous les sous-titres ({count})",
+		"font": "Police",
+		"family": "Famille",
+		"size": "Taille",
+		"weight": "Graisse",
+		"color": "Couleur",
+		"opacityPercent": "Opacité %",
+		"activeWord": "Mot actif",
+		"background": "Arrière-plan",
+		"strokeWidth": "Épaisseur du contour",
+		"strokeColor": "Couleur du contour",
+		"animation": "Animation",
+		"style": "Style",
+		"direction": "Direction",
+		"directions": {
+			"up": "Haut",
+			"down": "Bas",
+			"left": "Gauche",
+			"right": "Droite"
+		},
+		"wordsPerLine": "Mots/ligne",
+		"lines": "Lignes",
+		"boxBackground": "Fond du cadre",
+		"padding": "Marge intérieure",
+		"radius": "Rayon",
+		"stroke": "Contour",
+		"width": "Épaisseur",
+		"shadow": "Ombre",
+		"blur": "Flou",
+		"alignmentAndStyle": "Alignement et style",
+		"vertical": "Vertical",
+		"horizontal": "Horizontal",
+		"positions": {
+			"top": "Haut",
+			"middle": "Milieu",
+			"bottom": "Bas",
+			"left": "Gauche",
+			"center": "Centre",
+			"right": "Droite"
+		},
+		"positionX": "Position X",
+		"positionY": "Position Y",
+		"resetPosition": "Revenir à la position prédéfinie",
+		"transform": "Transformation",
+		"none": "Aucune",
+		"uppercase": "MAJUSCULES",
+		"lowercase": "minuscules",
+		"border": "Bordure",
+		"mergeFields": "Champs de fusion",
+		"mergeFieldsHelp": "Exposez les propriétés des sous-titres comme champs de fusion du modèle pour que les utilisateurs finaux puissent personnaliser le style sans l’éditeur.",
+		"expose": "Exposer",
+		"exposeAll": "Tout exposer comme champs de fusion",
+		"exposable": {
+			"captionFontFamily": "Famille de police",
+			"captionFontSize": "Taille de police",
+			"captionFontColor": "Couleur de police",
+			"captionHighlightColor": "Couleur du mot actif",
+			"captionBgColor": "Couleur d’arrière-plan",
+			"captionBgOpacity": "Opacité de l’arrière-plan",
+			"captionAnimation": "Style d’animation"
+		}
+	},
+	"transform3DSection": {
+		"noClip": "Aucun clip sélectionné",
+		"rotationX": "Rotation X",
+		"rotationY": "Rotation Y",
+		"rotationZ": "Rotation Z",
+		"perspective": "Perspective",
+		"transformStyle": "Style de transformation",
+		"flat": "Plat",
+		"preserve3d": "Conserver la 3D",
+		"flatHint": "Aplatit les éléments enfants dans le plan de cet élément",
+		"preserve3dHint": "Éléments enfants positionnés dans l’espace 3D",
+		"tipLabel": "Astuce :",
+		"tip": "Les rotations 3D permettent de faire pivoter les calques sur les axes X, Y et Z pour des effets de profondeur. Ajustez la perspective pour contrôler la sensation de profondeur 3D."
+	},
+	"motionPathSection": {
+		"noClip": "Aucun clip sélectionné",
+		"title": "Trajectoire",
+		"showPath": "Afficher la trajectoire",
+		"hidePath": "Masquer la trajectoire",
+		"autoOrient": "Orientation auto",
+		"pathType": "Type de trajectoire",
+		"pathTypes": {
+			"linear": "Linéaire",
+			"bezier": "Bézier",
+			"smooth": "Lisse"
+		},
+		"pathPoints": "Points de la trajectoire",
+		"pointCount": "{count, plural, one {# point} other {# points}}",
+		"addPoint": "Ajouter un point",
+		"clearPath": "Effacer la trajectoire",
+		"exitEditMode": "Quitter le mode édition",
+		"editOnCanvas": "Modifier la trajectoire sur le canevas",
+		"editingLabel": "Édition :",
+		"editingHelp": "Cliquez sur la trajectoire pour ajouter des points. Faites glisser les points pour les déplacer. Clic droit pour les supprimer. Faites glisser les poignées pour ajuster les courbes.",
+		"tipLabel": "Astuce :",
+		"tip": "Les trajectoires animent la position du clip le long d’une courbe au fil du temps. Utilisez les poignées de Bézier pour des courbes fluides."
+	},
+	"motionTrackingSection": {
+		"title": "Suivi de mouvement",
+		"subtitle": "Suivez des objets pour y attacher des éléments",
+		"trackingRegion": "Zone de suivi",
+		"xPosition": "Position X",
+		"yPosition": "Position Y",
+		"width": "Largeur",
+		"height": "Hauteur",
+		"regionHint": "Coordonnées en pixels de la source. Choisissez une zone avec des détails visibles : un mur uni n’offre rien à suivre.",
+		"advancedOptions": "Options avancées",
+		"algorithm": "Algorithme",
+		"algorithms": {
+			"opticalFlow": {
+				"name": "Flux optique",
+				"description": "Suit tout objet texturé"
+			},
+			"face": {
+				"name": "Visage",
+				"description": "Plus rapide et plus stable quand le sujet est un visage"
+			}
+		},
+		"confidenceThreshold": "Seuil de confiance",
+		"confidenceHint": "Plus élevé = plus précis, mais le suivi peut se perdre plus facilement",
+		"pathSmoothing": "Lissage de la trajectoire",
+		"pathSmoothingHint": "Réduit les tremblements de la trajectoire de suivi",
+		"startTracking": "Lancer le suivi",
+		"inProgress": "Suivi en cours",
+		"cancelTracking": "Annuler le suivi",
+		"analyzingFrames": "Analyse des images...",
+		"lostFrames": "{count, plural, one {Suivi perdu sur # image} other {Suivi perdu sur # images}}",
+		"failed": "Échec du suivi",
+		"complete": "Suivi terminé",
+		"keyframesCaptured": "{count, plural, one {# image clé capturée} other {# images clés capturées}}",
+		"avgConfidence": "{percent} % de confiance moyenne",
+		"framesLost": "{count, plural, one {# image perdue} other {# images perdues}}",
+		"positionOffset": "Décalage de position",
+		"xOffset": "Décalage X",
+		"yOffset": "Décalage Y",
+		"transformOptions": "Options de transformation",
+		"scale": "Échelle",
+		"rotation": "Rotation",
+		"applyToClip": "Appliquer le suivi au clip",
+		"applied": "Suivi appliqué",
+		"remove": "Supprimer le suivi",
+		"retrack": "Relancer le suivi avec d’autres réglages",
+		"footer": "Suivez des objets pour y épingler des graphiques, du texte ou des effets"
+	},
+	"autoReframeSection": {
+		"initializing": "Initialisation...",
+		"loadingEngine": "Chargement du moteur IA...",
+		"resizedNoSource": "Projet redimensionné (aucune source vidéo à analyser)",
+		"loadingVideo": "Chargement de la vidéo pour l’analyse...",
+		"analyzingFrames": "Analyse des images de la vidéo...",
+		"applyingKeyframes": "Application des images clés de recadrage...",
+		"complete": "Terminé !",
+		"errors": {
+			"engineUnavailable": "Moteur indisponible",
+			"clipNotFound": "Clip introuvable",
+			"loadVideoFailed": "Impossible de charger la vidéo",
+			"analysisFailed": "Échec de l’analyse",
+			"unknown": "Erreur inconnue"
+		},
+		"toast": {
+			"appliedTitle": "Recadrage auto appliqué",
+			"appliedBody": "{count, plural, one {# image clé de recadrage appliquée pour {target} ({width}x{height})} other {# images clés de recadrage appliquées pour {target} ({width}x{height})}}",
+			"failedTitle": "Échec du recadrage auto"
+		},
+		"platformPresets": "Préréglages de plateforme",
+		"aspectRatio": "Format",
+		"trackingSpeed": "Vitesse de suivi",
+		"smoothing": "Lissage",
+		"centerBias": "Attraction vers le centre",
+		"followSubject": "Suivre le sujet",
+		"analyzing": "Analyse...",
+		"appliedReanalyze": "Appliqué - Cliquez pour réanalyser",
+		"analyzeAndReframe": "Analyser et recadrer",
+		"output": "Sortie : {width} x {height}"
+	},
+	"scene3DSection": {
+		"keyframeAt": "Image clé de {property} à {time} s",
+		"colour": "Couleur",
+		"opacity": "Opacité",
+		"positionM": "Position (m)",
+		"surface": {
+			"title": "Surface",
+			"clear": "Effacer",
+			"appliesTo": "S’applique à",
+			"everyMesh": "Tous les maillages",
+			"roughness": "Rugosité",
+			"metalness": "Aspect métallique",
+			"texture": "Texture",
+			"fromUrl": "Depuis une URL",
+			"none": "Aucune",
+			"tile": "Répétition",
+			"driftX": "Défilement X",
+			"driftY": "Défilement Y"
+		},
+		"scene": {
+			"viewport": "Fenêtre d’affichage",
+			"width": "Largeur",
+			"height": "Hauteur",
+			"centerX": "Centre X",
+			"centerY": "Centre Y",
+			"fillCanvas": "Remplir le canevas",
+			"camera": "Caméra",
+			"lookAtM": "Viser (m)",
+			"fieldOfView": "Champ de vision",
+			"follow": "Suivre",
+			"followNothing": "Rien (utiliser le point d’intérêt)",
+			"followMotion": "Mouvement",
+			"followAim": "Viser (panoramique et inclinaison sur place)",
+			"followTrack": "Accompagner (se déplacer avec)",
+			"unitsHint": "1 unité = 1 mètre, le sol est à y = 0. Une personne mesure environ {height} m.",
+			"followingHint": "La caméra suit un objet : elle vise donc celui-ci plutôt que le point d’intérêt.",
+			"background": "Arrière-plan",
+			"transparent": "Transparent",
+			"lights": "Lumières",
+			"ambient": "Ambiante",
+			"keyIntensity": "Intensité de la lumière principale",
+			"keyPositionM": "Position de la lumière principale (m)"
+		},
+		"object": {
+			"scene": "Scène",
+			"pickScene": "Choisissez une scène…",
+			"notBound": "Non lié à une scène : rien n’est encore rendu.",
+			"kinds": {
+				"shape": "Forme",
+				"model": "Modèle 3D",
+				"presenter": "Présentateur"
+			},
+			"primitive": "Primitive",
+			"primitives": {
+				"box": "Cube",
+				"sphere": "Sphère",
+				"plane": "Plan",
+				"cylinder": "Cylindre",
+				"cone": "Cône"
+			},
+			"presenterModel": "Modèle du présentateur",
+			"model": "Modèle 3D",
+			"libraryCharacter": "Personnage de la bibliothèque",
+			"useLibraryCharacter": "Utiliser un personnage 3D de la bibliothèque…",
+			"importedAsset": "Ressource importée",
+			"usingUrlBelow": "URL ci-dessous utilisée",
+			"pickModel": "Choisissez un modèle…",
+			"importHint": "Importez un .glb, .gltf ou .vrm dans le panneau Ressources, choisissez un personnage de la bibliothèque ou collez une URL.",
+			"modelUrl": "URL du modèle",
+			"applyUrl": "Appliquer l’URL",
+			"rig": "Rig : {kind} · synchro labiale : {lipSync}",
+			"rigClips": "clips : {names}",
+			"noMouthShapes": "Ce modèle n’a pas de formes de bouche, il ne peut donc pas faire de synchro labiale. Utilisez plutôt un VRM ou un présentateur en superposition.",
+			"showingPart": "Affichage de la partie « {node} ». Sa position est un décalage par rapport à celle définie dans le fichier : 0 la laisse en place.",
+			"useOnePart": "Utiliser une seule partie",
+			"wholeModel": "{count, plural, one {Modèle entier (# partie)} other {Modèle entier (# parties)}}",
+			"heldBy": "Tenu par",
+			"notAttached": "Non attaché",
+			"bone": "Os",
+			"heldByHint": "Suit la main de ce personnage une fois qu’il prend la pose. À combiner avec l’action « soulever » pour ramasser un objet.",
+			"lookingAt": "Regarde",
+			"lookCamera": "Caméra",
+			"lookStraight": "Droit devant",
+			"lookHint": "Deux présentateurs laissés tous deux sur Caméra se parleront en fixant le spectateur.",
+			"speechLines": "{count, plural, one {# réplique, la dernière se termine à {end} s. Les silences correspondent à ce personnage qui écoute.} other {# répliques, la dernière se termine à {end} s. Les silences correspondent à ce personnage qui écoute.}}",
+			"transform": "Transformation",
+			"keyframeCount": "{count, plural, one {# image clé} other {# images clés}}",
+			"rotationDeg": "Rotation (°)",
+			"scaleX": "Échelle (×)",
+			"keyedHint": "Saisir une valeur modifie la pose de base. Sur un canal avec images clés, ce sont elles qui l’emportent : ajoutez une image clé à la tête de lecture pour conserver la nouvelle valeur.",
+			"actions": "Actions",
+			"actionsHint": "Uniquement celles fournies avec ce rig. Ajoutées à la tête de lecture ; entre deux actions, le personnage revient à son clip d’attente.",
+			"measuredSize": "Taille mesurée",
+			"personHeight": "{ratio}× la taille d’une personne."
+		},
+		"take": {
+			"title": "Prise",
+			"nothingRecorded": "Rien n’a été enregistré.",
+			"summary": "{duration} s · {samples, plural, one {# échantillon} other {# échantillons}} → {keyframes, plural, one {# image clé} other {# images clés}}, {cycles, plural, one {# cycle} other {# cycles}}",
+			"stop": "{count, plural, one {Arrêter l’enregistrement (# échantillon)} other {Arrêter l’enregistrement (# échantillons)}}",
+			"recordingHint": "WASD ou flèches pour se déplacer, Shift pour courir. Enregistrement depuis {time} s.",
+			"gait": "Allure",
+			"walk": "Marche",
+			"jog": "Petite foulée",
+			"run": "Course",
+			"record": "Enregistrer une prise depuis {time} s",
+			"replaceHint": "Remplace les images clés et les cycles de cet objet par la performance."
+		}
+	},
+	"aiImageInspectorSection": {
+		"modes": {
+			"t2i": {
+				"label": "Texte vers image",
+				"hint": "Décrivez-la et Qwen-Image la génère. Le texte dans l’image reste lisible."
+			},
+			"i2i": {
+				"label": "Image vers image",
+				"hint": "Partez d’une image et décrivez le changement souhaité."
+			},
+			"compose": {
+				"label": "Composer une scène",
+				"hint": "Combinez un avatar, des objets et des arrière-plans en une seule image, réunis par votre prompt."
+			}
+		},
+		"generateFailed": "Échec de la génération",
+		"finishedWithoutImage": "La génération s’est terminée sans image.",
+		"blockerPrompt": "Décrivez l’image souhaitée.",
+		"blockerStart": "Choisissez l’image de départ.",
+		"blockerReferences": "Ajoutez au moins un avatar, un objet ou une image de référence.",
+		"signupDetail": "Les images IA sont générées sur nos serveurs, ce qui nécessite un compte.",
+		"prompt": "Prompt",
+		"promptPlaceholderCompose": "La personne de l’image 1 tenant le produit de l’image 2, devant l’image 3",
+		"promptPlaceholder": "Ce que l’image doit montrer",
+		"startFrom": "Partir de",
+		"avatar": "Avatar",
+		"new": "Nouveau",
+		"noAvatar": "Aucun avatar",
+		"objects": "Objets",
+		"noObjects": "Aucun objet dans votre bibliothèque pour l’instant.",
+		"otherReferences": "Autres références",
+		"referencePlaceholder": "URL d’arrière-plan ou d’image de référence",
+		"add": "Ajouter",
+		"shape": "Format",
+		"holdFor": "Durée (s)",
+		"references": "Références ({count}) — image 1 en premier",
+		"picture": "Image {number}",
+		"cancel": "Annuler",
+		"regenerate": "Régénérer",
+		"generate": "Générer",
+		"deleteFailed": "Suppression impossible",
+		"delete": "Supprimer cette image IA"
+	},
+	"presenterSetupFields": {
+		"uploadFailed": "Échec de l’importation",
+		"characterUploadFailed": "Impossible d’importer l’image du personnage.",
+		"vrmUploadedTitle": "VRM importé",
+		"vrmUploadedBody": "L’avatar personnalisé est prêt.",
+		"vrmUploadFailed": "Impossible d’importer le fichier VRM.",
+		"mode": "Mode",
+		"modeAvatar": "Avatar 3D",
+		"modeTalkingObject": "Objet ou personnage parlant",
+		"chooseAvatar": "Choisir un avatar",
+		"browseMore": "Voir plus",
+		"createYourOwn": "Créer le vôtre",
+		"libraryCharacter": "Personnage de la bibliothèque",
+		"libraryPlaceholder": "Utiliser un personnage 3D de la bibliothèque…",
+		"source": "Source",
+		"sourcePreset": "Avatars prédéfinis",
+		"sourceCustom": "Importer un VRM personnalisé",
+		"replaceVrm": "Remplacer le fichier .vrm",
+		"uploadVrm": "Importer un fichier .vrm",
+		"createAt": "Créez-en un sur <link>M3 Character Studio</link> et exportez-le en .vrm",
+		"sourceAi": "Généré par IA",
+		"sourceUpload": "Image importée",
+		"render": "Rendu",
+		"render2d": "2.5D (dans le navigateur)",
+		"render3d": "3D (GLB)",
+		"propPlaceholder": "Sujet de l’accessoire, p. ex. une pièce de monnaie qui parle",
+		"replaceCharacter": "Remplacer l’image du personnage",
+		"uploadCharacter": "Importer l’image du personnage",
+		"characterAlt": "personnage",
+		"mouthKit": "Jeu de bouches",
+		"mouthDefault": "Dessin animé par défaut",
+		"glbPlaceholder": "URL .glb avec 15 morphs de visèmes Oculus",
+		"placement": "Placement",
+		"placementOverlay": "Superposition — un détourage sur l’image",
+		"placementInScene": "Dans une scène 3D — debout dans le décor",
+		"inSceneHint": "L’avatar est rendu en direct dans la scène et partage sa caméra et son éclairage : sa position et sa taille se règlent en mètres depuis l’inspecteur 3D, pas ici.",
+		"position": "Position",
+		"positions": {
+			"corner": "coin",
+			"side": "côté",
+			"center": "centre",
+			"full": "plein cadre"
+		},
+		"size": "Taille"
+	},
+	"presenterPanel": {
+		"scriptRequiredTitle": "Script requis",
+		"scriptRequiredBody": "Saisissez ou générez le texte que le présentateur doit dire.",
+		"contextUnavailableTitle": "Contexte indisponible",
+		"contextUnavailableBody": "Impossible de déterminer le contexte de l’éditeur à partir de l’URL actuelle.",
+		"synthesizing": "Synthèse de la voix…",
+		"baking": "Précalcul de la vidéo du présentateur…",
+		"adding": "Ajout à la timeline…",
+		"addedTitle": "Présentateur ajouté",
+		"addedInScene": "L’avatar se tient dans une scène 3D avec son audio et ses sous-titres. Positionnez-le en mètres depuis l’inspecteur 3D.",
+		"addedOverlay": "Sélectionnez le clip pour modifier son personnage, son script ou sa voix dans l’Inspecteur.",
+		"failedTitle": "Échec",
+		"failedBody": "Impossible d’ajouter le présentateur. Consultez la console pour plus de détails.",
+		"title": "Présentateur IA",
+		"intro": "Ajoutez un avatar 3D ou un personnage parlant qui dit votre script par-dessus la vidéo.",
+		"truncated": "Le script dure ~{script} s mais la timeline ne fait que {timeline} s. Le présentateur sera tronqué.",
+		"voiceHint": "La langue et la voix du prochain présentateur que vous ajouterez. Chaque présentateur garde sa propre voix, modifiable depuis l’Inspecteur.",
+		"generating": "Génération du présentateur…",
+		"add": "Ajouter le présentateur à la timeline",
+		"dragHint": "Cliquez pour l'ajouter au début, ou faites-le glisser sur la timeline pour qu'il commence à cet endroit"
+	},
+	"musicLibraryPanel": {
+		"useForClip": "Utiliser pour ce clip",
+		"addAsNewClip": "Ajouter comme nouveau clip",
+		"addToTimeline": "Ajouter à la timeline",
+		"loadFailed": "Impossible de charger ce son",
+		"importFailed": "Impossible d’importer ce son",
+		"addedNewTrack": "Ajouté sur une nouvelle piste audio",
+		"addFailed": "Impossible d’ajouter ce son",
+		"addedToTimeline": "Ajouté à la timeline",
+		"replaceFailed": "Impossible de remplacer ce clip",
+		"replaced": "Audio du clip remplacé",
+		"header": "Musique et SFX",
+		"royaltyFree": "Sons libres de droits",
+		"swapHint": "remplace le son de ce clip et garde sa place sur la timeline.",
+		"addHint": "ajoute un clip séparé.",
+		"music": "Musique",
+		"soundFx": "Effets sonores",
+		"searchPlaceholder": "Rechercher des sons...",
+		"all": "Tous",
+		"noSounds": "Aucun son trouvé",
+		"adjustFilters": "Essayez d’ajuster les filtres",
+		"tracksAvailable": "{count, plural, one {# morceau disponible} other {# morceaux disponibles}}",
+		"effectsAvailable": "{count, plural, one {# effet disponible} other {# effets disponibles}}",
+		"genres": {
+			"electronic": "Électronique",
+			"cinematic": "Cinématique",
+			"pop": "Pop",
+			"rock": "Rock",
+			"hip-hop": "Hip-hop",
+			"jazz": "Jazz",
+			"classical": "Classique",
+			"ambient": "Ambient",
+			"lofi": "Lo-fi",
+			"corporate": "Corporate",
+			"upbeat": "Entraînant",
+			"dramatic": "Dramatique"
+		},
+		"sfxCategories": {
+			"transitions": "Transitions",
+			"whoosh": "Whoosh",
+			"impacts": "Impacts",
+			"ui": "Sons d’interface",
+			"nature": "Nature",
+			"human": "Humains",
+			"mechanical": "Mécaniques",
+			"musical": "Musicaux",
+			"cartoon": "Dessin animé",
+			"horror": "Horreur",
+			"sci-fi": "Science-fiction"
+		},
+		"moods": {
+			"happy": "Joyeux",
+			"sad": "Triste",
+			"energetic": "Énergique",
+			"calm": "Calme",
+			"tense": "Tendu",
+			"romantic": "Romantique",
+			"inspiring": "Inspirant",
+			"mysterious": "Mystérieux",
+			"playful": "Ludique",
+			"dark": "Sombre",
+			"bright": "Lumineux",
+			"nostalgic": "Nostalgique"
+		}
+	},
+	"historyPanel": {
+		"title": "Historique",
+		"undo": "Annuler ({count})",
+		"redo": "Rétablir ({count})",
+		"snapshots": "Instantanés ({count})",
+		"noSnapshots": "Aucun instantané enregistré",
+		"restoreSnapshot": "Restaurer cet instantané",
+		"deleteSnapshot": "Supprimer l’instantané",
+		"snapshotName": "Nom de l’instantané...",
+		"save": "Enregistrer",
+		"createSnapshot": "Créer un instantané",
+		"noActions": "Aucune action pour l’instant",
+		"howMade": "Comment c’est fait",
+		"openOrUnfork": "Ouvrir l’original ou annuler la copie de cette ligne",
+		"restoreFallback": "Rétablir la valeur du pipeline pour ce champ",
+		"reapply": "Réappliquer ce champ",
+		"openParent": "Ouvrir l’original",
+		"unfork": "Annuler la copie de cette ligne",
+		"recentEdits": "Modifications récentes",
+		"currentState": "État actuel",
+		"undoToHere": "Annuler jusqu’ici",
+		"redoToHere": "Rétablir jusqu’ici",
+		"grouped": "groupé",
+		"clip": "clip",
+		"actions": "{count, plural, one {# action} other {# actions}}",
+		"redoable": "{count} à rétablir"
+	},
+	"photoEditorSection": {
+		"adjustments": {
+			"exposure": "Exposition",
+			"brightness": "Luminosité",
+			"contrast": "Contraste",
+			"saturation": "Saturation",
+			"temperature": "Température",
+			"highlights": "Hautes lumières",
+			"shadows": "Ombres",
+			"vibrance": "Vibrance"
+		},
+		"notLoaded": "Les pixels de cette image ne sont pas chargés, il n’y a donc rien à ouvrir.",
+		"cloneSourceSet": "Source de clonage définie. Cliquez à nouveau pour peindre à partir d’elle.",
+		"layerLocked": "Ce calque est verrouillé.",
+		"retouchFailed": "Impossible d’appliquer cette retouche.",
+		"compositeFailed": "Impossible de rendre la composition.",
+		"clipUpdated": "Le clip utilise désormais la photo modifiée. Annuler rétablit l’originale.",
+		"renderedAs": "Rendu sous « {name} » dans la médiathèque ; le clip n’a pas été modifié.",
+		"intro": "Ouvrez cette image comme une pile de calques pour la composer, la retoucher et l’ajuster. Le résultat revient comme une nouvelle image sur ce clip.",
+		"opening": "Ouverture…",
+		"editAsLayers": "Modifier en calques",
+		"cloneHint": "Alt+clic pour définir la source, puis cliquez pour peindre à partir d’elle.",
+		"clickHint": "Cliquez sur l’image pour appliquer l’outil sélectionné à cet endroit.",
+		"selectLayer": "Sélectionnez un calque pour le retoucher.",
+		"adjustmentsTitle": "Réglages",
+		"flattening": "Aplatissement…",
+		"flatten": "Aplatir",
+		"rendering": "Rendu…",
+		"applyToClip": "Appliquer au clip"
+	},
+	"photoLayersSection": {
+		"hideLayer": "Masquer le calque",
+		"showLayer": "Afficher le calque",
+		"unlockLayer": "Déverrouiller le calque",
+		"lockLayer": "Verrouiller le calque",
+		"types": {
+			"image": "Image",
+			"adjustment": "Réglage",
+			"text": "Texte",
+			"shape": "Forme",
+			"smart": "Dynamique"
+		},
+		"noLayers": "Aucun calque",
+		"addLayer": "Ajouter un calque",
+		"layers": "Calques ({count})",
+		"addNewLayer": "Ajouter un nouveau calque",
+		"properties": "Propriétés du calque",
+		"duplicateLayer": "Dupliquer le calque",
+		"duplicate": "Dupliquer",
+		"deleteLayer": "Supprimer le calque",
+		"delete": "Supprimer"
+	},
+	"motionSection": {
+		"toastTitle": "Animation",
+		"applyFailed": "Impossible d’appliquer l’animation.",
+		"trackingLost": "Le suivi a perdu la cible : le clip reste à un emplacement fixe.",
+		"look": "Style",
+		"looks": {
+			"clean": "Épuré",
+			"punchy": "Percutant",
+			"playful": "Ludique",
+			"corporate": "Professionnel",
+			"cinematic": "Cinématique"
+		},
+		"customHint": "Ce clip a des images clés faites à la main. Changer un réglage ci-dessous les remplace par l’animation du Style.",
+		"lookHint": "Le Style définit l’animation, les couleurs et le timing de chaque clip. Changez un réglage ci-dessous pour le remplacer sur ce clip.",
+		"advanced": "Avancé",
+		"knobs": {
+			"enter": "Entrée",
+			"rest": "Repos",
+			"idle": "Inactif",
+			"exit": "Sortie",
+			"frame": "Cadre",
+			"path": "Trajectoire",
+			"emphasis": "Accentuation",
+			"speed": "Vitesse"
+		},
+		"custom": "Personnalisé",
+		"follow": "Suivre",
+		"followOptions": {
+			"none": "Aucun",
+			"face": "Visage",
+			"hand": "Main",
+			"custom": "Zone personnalisée"
+		},
+		"toggles": {
+			"shadow": "Ombre",
+			"avoidFace": "Éviter le visage",
+			"sound": "Son",
+			"snapToBeat": "Caler sur le rythme"
+		},
+		"project": "Projet",
+		"graphicsSounds": "Sons des graphiques",
+		"saveAsMine": "Enregistrer comme mon graphique",
+		"nameGraphic": "Nommez ce graphique",
+		"save": "Enregistrer",
+		"cancel": "Annuler",
+		"savedTitle": "Enregistré",
+		"savedBody": "« {name} » se trouve dans Les miens, dans Animations graphiques.",
+		"savedLocalTitle": "Enregistré dans ce navigateur",
+		"savedLocalBody": "« {name} » se trouve dans Les miens, dans Animations graphiques. Inscrivez-vous pour le conserver dans votre compte.",
+		"saveFailed": "Impossible d’enregistrer le graphique.",
+		"options": {
+			"none": "Aucun",
+			"fade": "Fondu",
+			"fly-left": "Vol depuis la gauche",
+			"fly-right": "Vol depuis la droite",
+			"fly-top": "Vol depuis le haut",
+			"fly-bottom": "Vol depuis le bas",
+			"drop": "Chute",
+			"pop": "Pop",
+			"orbit": "Orbite",
+			"spin-in": "Entrée en rotation",
+			"unfold": "Dépliage",
+			"pip-tl": "PiP en haut à gauche",
+			"pip-tr": "PiP en haut à droite",
+			"pip-bl": "PiP en bas à gauche",
+			"pip-br": "PiP en bas à droite",
+			"left": "Gauche",
+			"right": "Droite",
+			"top": "Haut",
+			"bottom": "Bas",
+			"center": "Centre",
+			"full": "Plein cadre",
+			"float": "Flottement",
+			"bob": "Rebond léger",
+			"breathe": "Respiration",
+			"sway": "Balancement",
+			"drift": "Dérive",
+			"fly-back": "Envol arrière",
+			"shrink": "Rétrécir",
+			"drop-out": "Chute en sortie",
+			"spin-out": "Sortie en rotation",
+			"rounded": "Arrondi",
+			"circle": "Cercle",
+			"pill": "Pilule",
+			"phone": "Téléphone",
+			"laptop": "Ordinateur portable",
+			"polaroid": "Polaroid",
+			"glass": "Verre",
+			"arc": "Arc",
+			"spiral": "Spirale",
+			"figure8": "Huit",
+			"bounce": "Rebond",
+			"zigzag": "Zigzag",
+			"shake": "Secousse",
+			"pulse": "Pulsation",
+			"glow": "Lueur",
+			"tilt3d": "Inclinaison 3D",
+			"flip3d": "Retournement 3D",
+			"slow": "Lente",
+			"normal": "Normale",
+			"fast": "Rapide"
+		}
+	},
+	"emphasisAnimationSection": {
+		"none": "Aucune",
+		"reset": "Réinitialiser",
+		"categories": {
+			"attention": "Attention",
+			"movement": "Mouvement",
+			"rotation": "Rotation",
+			"distortion": "Déformation",
+			"zoomPan": "Zoom et panoramique"
+		},
+		"animations": {
+			"pulse": {
+				"label": "Pulsation",
+				"description": "Léger effet de respiration sur l’échelle"
+			},
+			"heartbeat": {
+				"label": "Battement de cœur",
+				"description": "Double pulsation comme un cœur"
+			},
+			"flash": {
+				"label": "Flash",
+				"description": "Effet d’opacité pulsée"
+			},
+			"glow": {
+				"label": "Lueur",
+				"description": "Pulsation d’échelle et d’opacité"
+			},
+			"breathe": {
+				"label": "Respiration",
+				"description": "Effet d’échelle lent et apaisant"
+			},
+			"shake": {
+				"label": "Secousse",
+				"description": "Secousse rapide de gauche à droite"
+			},
+			"bounce": {
+				"label": "Rebond",
+				"description": "Rebondit de haut en bas"
+			},
+			"float": {
+				"label": "Flottement",
+				"description": "Mouvement de flottement léger"
+			},
+			"vibrate": {
+				"label": "Vibration",
+				"description": "Petits mouvements aléatoires"
+			},
+			"wave": {
+				"label": "Vague",
+				"description": "Mouvement ondulant"
+			},
+			"spin": {
+				"label": "Rotation continue",
+				"description": "Rotation continue"
+			},
+			"swing": {
+				"label": "Balancier",
+				"description": "Rotation en pendule"
+			},
+			"wobble": {
+				"label": "Vacillement",
+				"description": "Vacillement avec rotation"
+			},
+			"tilt": {
+				"label": "Inclinaison",
+				"description": "Mouvement d’inclinaison lent"
+			},
+			"tada": {
+				"label": "Tada",
+				"description": "Tortillement accrocheur"
+			},
+			"jello": {
+				"label": "Gelée",
+				"description": "Effet d’écrasement façon gelée"
+			},
+			"rubber-band": {
+				"label": "Élastique",
+				"description": "Effet de caoutchouc étirable"
+			},
+			"flicker": {
+				"label": "Scintillement",
+				"description": "Scintillement aléatoire de la visibilité"
+			},
+			"zoom-pulse": {
+				"label": "Pulsation de zoom",
+				"description": "Agrandit puis réduit"
+			},
+			"focus-zoom": {
+				"label": "Zoom sur un point",
+				"description": "Zoom sur un point puis retour"
+			},
+			"ken-burns": {
+				"label": "Ken Burns",
+				"description": "Zoom lent avec panoramique"
+			},
+			"pan-left": {
+				"label": "Panoramique gauche",
+				"description": "Panoramique lent vers la gauche"
+			},
+			"pan-right": {
+				"label": "Panoramique droite",
+				"description": "Panoramique lent vers la droite"
+			},
+			"pan-up": {
+				"label": "Panoramique haut",
+				"description": "Panoramique lent vers le haut"
+			},
+			"pan-down": {
+				"label": "Panoramique bas",
+				"description": "Panoramique lent vers le bas"
+			}
+		},
+		"speed": "Vitesse",
+		"intensity": "Intensité",
+		"loop": "Animation en boucle",
+		"timing": "Timing",
+		"clipLength": "Clip : {time}",
+		"startTime": "Début",
+		"duration": "Durée",
+		"fullClip": "Clip entier",
+		"resetFullClip": "Revenir au clip entier",
+		"focusZoomSettings": "Réglages du zoom sur un point",
+		"zoomScale": "Facteur de zoom",
+		"holdDuration": "Durée de maintien",
+		"focusPoint": "Point focal",
+		"xPosition": "Position X",
+		"yPosition": "Position Y",
+		"points": {
+			"tl": "↖",
+			"tc": "↑",
+			"tr": "↗",
+			"ml": "←",
+			"c": "•",
+			"mr": "→",
+			"bl": "↙",
+			"bc": "↓",
+			"br": "↘"
+		},
+		"footer": "Les animations d’accentuation se jouent tant que le clip est visible (pas pendant l’entrée ni la sortie)"
+	},
+	"particleEffectsSection": {
+		"selectPreset": "Choisir un préréglage d’effet...",
+		"add": "Ajouter",
+		"emptyTitle": "Aucun effet de particules ajouté",
+		"emptyHint": "Choisissez un préréglage ci-dessus pour ajouter des effets",
+		"preview": "Prévisualiser l’effet",
+		"enable": "Activer",
+		"disable": "Désactiver",
+		"remove": "Supprimer l’effet",
+		"startTime": "Début (s)",
+		"duration": "Durée (s)",
+		"settings": "Réglages des particules",
+		"particleCount": "Nombre de particules : {value}",
+		"speed": "Vitesse : {value}",
+		"gravity": "Gravité : {value}",
+		"emissionRate": "Taux d’émission : {value}",
+		"minSize": "Taille min. : {value}",
+		"maxSize": "Taille max. : {value}",
+		"turbulence": "Turbulence : {value}",
+		"blendMode": "Mode de fusion",
+		"blend": {
+			"normal": "Normal",
+			"add": "Addition",
+			"multiply": "Produit",
+			"screen": "Superposition claire"
+		},
+		"colors": "Couleurs ({count})",
+		"addColor": "Ajouter une couleur",
+		"removeColor": "Supprimer la couleur",
+		"types": {
+			"dissolve": "Dissolution",
+			"explode": "Explosion",
+			"implode": "Implosion",
+			"confetti": "Confettis",
+			"dust": "Poussière",
+			"sparkle": "Étincelles",
+			"disintegrate": "Désintégration",
+			"pixelate": "Pixellisation",
+			"shatter": "Éclatement",
+			"morph": "Morphing"
+		},
+		"presets": {
+			"dissolve-soft": "Dissolution douce",
+			"explode-burst": "Explosion",
+			"implode-gather": "Implosion rassemblée",
+			"confetti-celebration": "Confettis de fête",
+			"dust-ambient": "Poussière ambiante",
+			"smoke-drift": "Fumée qui dérive",
+			"sparkle-magic": "Étincelles magiques",
+			"disintegrate-thanos": "Désintégration",
+			"pixelate-retro": "Éclatement en pixels",
+			"shatter-glass": "Verre brisé",
+			"morph-transform": "Morphing de forme",
+			"fire-trail": "Traînée de feu",
+			"snow-fall": "Chute de neige"
+		}
+	},
+	"nestedSequenceSection": {
+		"title": "Séquences imbriquées",
+		"subtitle": "Créez des clips composés à partir de sélections",
+		"clipCount": "{count, plural, one {# clip} other {# clips}}",
+		"trackCount": "{count, plural, one {# piste} other {# pistes}}",
+		"instanceCount": "{count, plural, one {# instance} other {# instances}}",
+		"selectedCount": "{count, plural, one {# clip sélectionné} other {# clips sélectionnés}}",
+		"flatten": "Aplatir",
+		"duplicate": "Dupliquer",
+		"create": "Créer un clip composé",
+		"selectHint": "Sélectionnez au moins 2 clips pour créer un clip composé",
+		"library": "Bibliothèque de clips composés",
+		"place": "Placer à la tête de lecture",
+		"placeTitle": "Insérer le contenu de ce clip composé à la tête de lecture",
+		"confirmRename": "Enregistrer le nom",
+		"cancelRename": "Annuler le renommage",
+		"rename": "Renommer",
+		"delete": "Supprimer",
+		"cannotDelete": "Suppression impossible : des instances existent",
+		"errorNoTrack": "Ajoutez une piste avant de placer un clip composé",
+		"errorPlace": "Impossible de placer ce clip composé",
+		"errorInsert": "Impossible d’insérer le contenu du clip composé",
+		"footer": "Regroupez des clips en clips composés réutilisables"
+	},
+	"transitionInspector": {
+		"direction": "Direction",
+		"directions": {
+			"left": "Gauche",
+			"right": "Droite",
+			"up": "Haut",
+			"down": "Bas"
+		},
+		"types": {
+			"crossfade": {
+				"name": "Fondu enchaîné",
+				"description": "Transition douce entre les clips"
+			},
+			"dipToBlack": {
+				"name": "Fondu au noir",
+				"description": "Fondu en passant par le noir"
+			},
+			"dipToWhite": {
+				"name": "Fondu au blanc",
+				"description": "Fondu en passant par le blanc"
+			},
+			"wipe": {
+				"name": "Volet",
+				"description": "Volet d’un clip à l’autre"
+			},
+			"slide": {
+				"name": "Glissement",
+				"description": "Le clip entrant glisse sur le clip sortant"
+			},
+			"zoom": {
+				"name": "Zoom",
+				"description": "Transition zoomée entre les clips"
+			},
+			"push": {
+				"name": "Poussée",
+				"description": "Le clip entrant pousse le clip sortant"
+			}
+		},
+		"appliedTitle": "Transition appliquée",
+		"appliedBody": "Transition {type} ajoutée ({duration} s)",
+		"failedTitle": "Échec de la transition",
+		"failedBody": "Impossible d’appliquer la transition",
+		"removeFailed": "Impossible de supprimer la transition",
+		"removed": "Transition supprimée",
+		"softness": "Douceur",
+		"pushOut": "Pousser vers l’extérieur",
+		"scale": "Échelle",
+		"holdDuration": "Durée de maintien",
+		"from": "De",
+		"to": "À",
+		"type": "Type de transition",
+		"duration": "Durée",
+		"parameters": "Paramètres",
+		"remove": "Supprimer la transition",
+		"apply": "Appliquer la transition"
+	},
+	"beatSyncSection": {
+		"noClip": "Aucun clip sélectionné",
+		"title": "Synchro sur le rythme",
+		"analyzing": "Analyse du rythme...",
+		"detect": "Détecter le rythme de l’audio",
+		"detectedBpm": "BPM détectés",
+		"confidence": "Confiance",
+		"beatMarkers": "Marqueurs de rythme",
+		"cutTrack": "Couper cette piste",
+		"every": "Tous les",
+		"beats": "{count, plural, one {# temps} other {# temps}}",
+		"cutOnEvery": "{count, plural, one {Couper à chaque temps} other {Couper tous les # temps}}",
+		"noVideoTrack": "Aucune piste vidéo à couper",
+		"cutDone": "{count, plural, one {# coupe sur le rythme} other {# coupes sur le rythme}}",
+		"noCuts": "Aucune coupe effectuée — les clips sont peut-être plus courts que l’écart entre les temps",
+		"cutFailed": "Impossible de couper sur le rythme",
+		"clear": "Effacer les marqueurs de rythme",
+		"showManual": "Afficher les réglages manuels du BPM",
+		"hideManual": "Masquer les réglages manuels du BPM",
+		"manualBpm": "BPM manuel",
+		"generateGrid": "Générer une grille de rythme à {bpm} BPM",
+		"selectHint": "Sélectionnez un clip vidéo ou audio pour analyser le rythme",
+		"footer": "La détection du rythme analyse l’audio pour trouver le tempo et la position des temps. Utilisez-la pour caler les coupes, transitions ou effets sur la musique."
+	},
+	"audioEffectsSection": {
+		"audioClip": "Clip audio : {id}...",
+		"equalizer": "Égaliseur",
+		"compressor": "Compresseur",
+		"threshold": "Seuil",
+		"ratio": "Ratio",
+		"attack": "Attaque",
+		"release": "Relâchement",
+		"reverb": "Réverbération",
+		"roomSize": "Taille de la pièce",
+		"damping": "Amortissement",
+		"wetDry": "Wet/Dry",
+		"delay": "Délai",
+		"time": "Temps",
+		"feedback": "Réinjection",
+		"wetLevel": "Niveau wet"
+	},
+	"audioTextSyncPanel": {
+		"intro": "Synchronisez les clips sur le rythme de cet audio",
+		"detectBeats": "Détecter les temps",
+		"bpmDetected": "BPM détecté",
+		"beats": "Temps",
+		"selectTracks": "Sélectionnez les pistes à synchroniser sur les temps :",
+		"noTracks": "Aucune autre piste avec des clips. Ajoutez d’abord des clips à d’autres pistes.",
+		"clipCount": "{count, plural, one {# clip} other {# clips}}",
+		"willSync": "{clips} clips seront synchronisés sur {beats} temps",
+		"syncSettings": "Paramètres de synchronisation",
+		"syncMode": "Mode de synchronisation",
+		"modes": {
+			"smart": {
+				"label": "Intelligent",
+				"desc": "Ajuste la durée au nombre de temps le plus proche"
+			},
+			"onePerBeat": {
+				"label": "Un par temps",
+				"desc": "Chaque clip dure exactement un temps"
+			},
+			"preserveDuration": {
+				"label": "Conserver la durée",
+				"desc": "Conserve la durée d’origine, cale le début sur le temps"
+			}
+		},
+		"beatSubdivision": "Subdivision du temps",
+		"offset": "Décalage",
+		"downbeatsOnly": "Temps forts uniquement",
+		"allBeats": "Tous les temps",
+		"downbeats": "Temps forts",
+		"preview": "Aperçu :",
+		"clipN": "Clip {n}",
+		"andMore": "...et {count} de plus",
+		"syncing": "Synchronisation...",
+		"syncClips": "Synchroniser {count} clips sur les temps",
+		"reanalyze": "Réanalyser les temps"
+	},
+	"autoCutSilenceSection": {
+		"initializing": "Initialisation...",
+		"noSilenceTitle": "Aucun silence détecté",
+		"noSilenceBody": "Aucune section silencieuse avec les paramètres actuels. Essayez de baisser le seuil.",
+		"analysisFailed": "Échec de l’analyse",
+		"unknownError": "Erreur inconnue",
+		"preparing": "Préparation...",
+		"silenceRemoved": "Silence supprimé",
+		"removedSections": "{count, plural, one {# section silencieuse supprimée} other {# sections silencieuses supprimées}}",
+		"cutFailed": "Échec de la coupe",
+		"silenceThreshold": "Seuil de silence",
+		"thresholdHint": "Des valeurs plus basses détectent plus de silence",
+		"minDuration": "Durée min.",
+		"minDurationHint": "Durée minimale du silence à détecter",
+		"padBefore": "Marge avant",
+		"padAfter": "Marge après",
+		"sectionsFound": "Sections silencieuses trouvées",
+		"totalSilence": "Silence total",
+		"totalOf": "{silence} s sur {total} s ({percent} %)",
+		"analyzing": "Analyse...",
+		"reanalyze": "Réanalyser",
+		"analyze": "Analyser",
+		"cutting": "Coupe...",
+		"cutCount": "Couper {count}",
+		"tip": "Astuce : Ctrl+Z annule toutes les coupes en une fois"
+	},
+	"backgroundRemovalSection": {
+		"modes": {
+			"blur": "Flou",
+			"color": "Couleur",
+			"image": "Image",
+			"transparent": "Transparent"
+		},
+		"readyTitle": "Suppression de l’arrière-plan prête",
+		"readyBody": "L’effet sera appliqué pendant la lecture",
+		"fallbackTitle": "Repli à précision réduite utilisé",
+		"fallbackBody": "Le modèle de segmentation n’a pas pu se charger : un simple seuil de couleur est utilisé. Le résultat sera approximatif.",
+		"unknownError": "Erreur inconnue",
+		"processingFailed": "Échec du traitement",
+		"couldNotEnable": "Impossible d’activer la suppression de l’arrière-plan",
+		"disabled": "Suppression de l’arrière-plan désactivée",
+		"mediapipeTitle": "Segmenteur selfie MediaPipe — détoure les personnes.",
+		"fallbackTooltip": "Le modèle de segmentation n’a pas pu se charger : un simple seuil de luminosité/saturation est utilisé à la place. Les contours seront grossiers et les arrière-plans chargés ne seront pas supprimés proprement.",
+		"segmentationModel": "Modèle de segmentation",
+		"fallbackLabel": "Repli (précision réduite)",
+		"on": "Activé",
+		"off": "Désactivé",
+		"backgroundMode": "Mode d’arrière-plan",
+		"blurAmount": "Intensité du flou",
+		"backgroundColor": "Couleur d’arrière-plan",
+		"backgroundImage": "Image d’arrière-plan",
+		"chooseImage": "Choisir une image",
+		"imageLoaded": "Image chargée",
+		"edgeSmoothing": "Lissage des contours",
+		"detectionThreshold": "Seuil de détection",
+		"info": "La suppression de l’arrière-plan est traitée en temps réel. Pour de meilleurs résultats, exportez votre vidéo après l’avoir prévisualisée."
+	},
+	"greenScreenSection": {
+		"clickToPick": "Cliquez pour prélever une couleur dans la vidéo",
+		"presets": {
+			"green": "Vert",
+			"blue": "Bleu",
+			"magenta": "Magenta",
+			"cyan": "Cyan"
+		},
+		"title": "Fond vert",
+		"subtitle": "Supprimez la couleur d’arrière-plan de la vidéo",
+		"disableChromaKey": "Désactiver l’incrustation",
+		"enableChromaKey": "Activer l’incrustation",
+		"keyColor": "Couleur d’incrustation",
+		"pickColor": "Prélever une couleur dans la vidéo",
+		"pickHint": "Cliquez sur l’aperçu vidéo pour prélever une couleur",
+		"tolerance": "Tolérance",
+		"edgeSoftness": "Douceur des contours",
+		"spillSuppression": "Suppression du débordement",
+		"resetToDefaults": "Rétablir les valeurs par défaut",
+		"placeBelow": "Placez des clips vidéo sous celui-ci pour servir d’arrière-plan",
+		"enableHint": "Activez pour supprimer la couleur d’arrière-plan",
+		"enable": "Activer le fond vert"
+	},
+	"maskSection": {
+		"shapes": {
+			"rectangle": "Rectangle",
+			"ellipse": "Ellipse",
+			"polygon": "Polygone"
+		},
+		"shapeMask": "Masque de forme",
+		"drawnMask": "Masque dessiné",
+		"maskInverted": "Masque inversé",
+		"maskNormal": "Masque normal",
+		"duplicateMask": "Dupliquer le masque",
+		"deleteMask": "Supprimer le masque",
+		"feathering": "Contour progressif",
+		"expansion": "Expansion",
+		"opacity": "Opacité",
+		"points": "Points",
+		"needThreePoints": "Un masque nécessite au moins 3 points",
+		"removePoint": "Supprimer le point",
+		"inverted": "Inversé",
+		"invert": "Inverser",
+		"keyframes": "{count, plural, one {# image clé} other {# images clés}}",
+		"noKeyframes": "Aucune image clé",
+		"title": "Masquage",
+		"subtitle": "Contrôlez les zones visibles du clip",
+		"addMaskShape": "Ajouter une forme de masque",
+		"cancelDrawing": "Annuler le dessin",
+		"drawFreehand": "Dessinez un masque à main levée sur l’aperçu",
+		"drawing": "Dessin…",
+		"freehand": "Main levée",
+		"masksCount": "Masques ({count})",
+		"clearAll": "Tout effacer",
+		"noMasks": "Aucun masque sur ce clip",
+		"clickShape": "Cliquez sur une forme ci-dessus pour ajouter un masque",
+		"footer": "Les masques déterminent quelles parties du clip sont visibles"
+	},
+	"retouchingSection": {
+		"altClickSource": "Alt+clic pour définir la source de clonage",
+		"cloneSource": "Source de clonage",
+		"clear": "Effacer",
+		"tools": {
+			"spotHeal": {
+				"label": "Correcteur localisé",
+				"description": "Supprimez les imperfections en échantillonnant les pixels voisins"
+			},
+			"cloneStamp": {
+				"label": "Tampon de duplication",
+				"description": "Copiez des pixels de la source vers la cible"
+			},
+			"redEyeRemoval": {
+				"label": "Suppression des yeux rouges",
+				"description": "Supprimez les yeux rouges des photos"
+			}
+		},
+		"retouchingTools": "Outils de retouche",
+		"brushSettings": "Paramètres du pinceau",
+		"size": "Taille",
+		"hardness": "Dureté",
+		"opacity": "Opacité",
+		"flow": "Flux",
+		"howToUse": "Mode d’emploi",
+		"howTo": {
+			"spotHeal": "Cliquez et faites glisser sur les imperfections pour les supprimer. L’outil échantillonne les pixels voisins pour un fondu invisible.",
+			"cloneStamp": "Alt+clic pour définir le point source, puis peignez pour copier les pixels de la source vers la cible.",
+			"redEyeRemoval": "Cliquez sur les yeux rouges pour détecter et supprimer automatiquement l’effet yeux rouges."
+		}
+	},
+	"lutLoader": {
+		"intensity": "Intensité",
+		"unsupportedFormat": "Format de fichier non pris en charge. Utilisez des fichiers .cube ou .3dl.",
+		"parseFailed": "Impossible de lire le fichier LUT",
+		"loading": "Chargement...",
+		"loadLut": "Charger une LUT (.cube, .3dl)",
+		"lutLoaded": "LUT chargée",
+		"lutSize": "LUT {size}x{size}x{size}",
+		"removeLut": "Supprimer la LUT",
+		"loadDifferent": "Charger une autre LUT"
+	},
+	"colorWheelsControl": {
+		"doubleClickReset": "Double-cliquez pour réinitialiser",
+		"dragToAdjust": "Faites glisser pour ajuster la couleur. Double-cliquez pour réinitialiser.",
+		"reset": "Réinitialiser",
+		"shadows": "Ombres",
+		"midtones": "Tons moyens",
+		"highlights": "Hautes lumières",
+		"lift": "Lift (ombres)",
+		"gamma": "Gamma (tons moyens)",
+		"gain": "Gain (hautes lumières)"
+	}
+}

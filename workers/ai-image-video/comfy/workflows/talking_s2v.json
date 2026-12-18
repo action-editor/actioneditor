@@ -1,0 +1,27 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": { "image": "input.png" }
+  },
+  "2": {
+    "class_type": "SpeechToVideo",
+    "inputs": {
+      "image": ["1", 0],
+      "audio_path": "speech.wav",
+      "motion_prompt": "the same character talking to the camera, natural head motion, gentle blinks, same clothes and face, same body size and build, camera locked",
+      "duration_sec": 4,
+      "fps": 16,
+      "quality": "standard",
+      "seed": 0
+    }
+  },
+  "3": {
+    "class_type": "OpenReelSaveVideo",
+    "inputs": {
+      "filename_prefix": "openreel_s2v",
+      "images": ["2", 0],
+      "fps": 16,
+      "audio_path": ""
+    }
+  }
+}

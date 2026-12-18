@@ -1,0 +1,194 @@
+{
+	"destinationPicker": {
+		"saveTo": "Salvar em",
+		"close": "Fechar",
+		"change": "Alterar",
+		"pickHint": "Escolha um local e depois uma pasta dentro dele.",
+		"loadingLocations": "Carregando locais…",
+		"selected": "Selecionado",
+		"locations": "Locais",
+		"loadingFolders": "Carregando pastas…",
+		"noSubfolders": "Nenhuma subpasta aqui.",
+		"folderName": "Nome da pasta",
+		"create": "Criar",
+		"newFolderHere": "+ Nova pasta aqui",
+		"useFolder": "Usar esta pasta",
+		"loadLocationsFailed": "Não foi possível carregar seus outros locais.",
+		"openLocationFailed": "Não foi possível abrir esse local.",
+		"createFolderFailed": "Não foi possível criar a pasta"
+	},
+	"upgrade": {
+		"openEditor": "Abrir o editor",
+		"eyebrow": "Planos",
+		"title": "Um plano para você, outro para sua equipe",
+		"titleNone": "Grátis, no seu próprio dispositivo",
+		"intro": "O editor roda grátis no seu próprio dispositivo. O Action Editor o executa na nuvem e cria imagens e vídeos com IA. O Team inclui tudo, para até 10 pessoas.",
+		"introNone": "Este site não vende planos. O editor roda de graça no seu próprio dispositivo, e o trabalho de IA pode rodar no processamento que você conectar: seu próprio Space do Hugging Face ou sua máquina com GPU.",
+		"cancelNote": "Cancele um plano mensal quando quiser. Um mês pago em USDC simplesmente termina; pague de novo para adicionar outro.",
+		"alreadyPaid": "Já pagou?",
+		"logIn": "Entrar",
+		"contactSupport": "Falar com o suporte",
+		"privacy": "Privacidade",
+		"licenses": "Licenças de código aberto"
+	},
+	"ghlSocial": {
+		"title": "Planejador social",
+		"intro": "Escreva e agende posts em todas as suas contas: HighLevel, Upload-Post e contas compartilhadas com você.",
+		"connectTitle": "Conectar contas sociais",
+		"connectPlatforms": "Facebook, Instagram, YouTube, TikTok, LinkedIn, Pinterest ou Google Business Profile.",
+		"connect": "Conectar →",
+		"compose": "Escrever",
+		"scheduled": "Agendados e recentes",
+		"settingsNote": "<link>Configurações</link> para contas conectadas e reautorizar o HighLevel."
+	},
+	"mcpDocs": {
+		"notFound": "Não encontrado",
+		"metaTitle": "Documentação do MCP",
+		"metaDescription": "Documentação de instruções para o servidor MCP do Extensible Content.",
+		"title": "Documentação do MCP do Extensible Content",
+		"intro": "Guias de instruções para clientes MCP (ChatGPT, Claude Desktop, Cursor). Estes documentos também estão disponíveis como recursos MCP em <code></code>.",
+		"endpoint": "Endpoint do MCP:",
+		"breadcrumb": "Documentação do MCP",
+		"resourceUri": "URI do recurso:",
+		"canonicalUrl": "URL canônica:"
+	},
+	"guestError": {
+		"title": "Algo deu errado neste dispositivo",
+		"body": "Recarregar costuma resolver. Se não resolver, uma captura desta tela nos mostra o que falhou.",
+		"reload": "Recarregar",
+		"tryAgain": "Tentar novamente",
+		"signUpFree": "Cadastre-se grátis",
+		"haveAccount": "Já tem uma conta?",
+		"logIn": "Entrar"
+	},
+	"workspaceError": {
+		"title": "Não foi possível abrir seu espaço de trabalho",
+		"body": "Algo deu errado ao carregar esta página. Recarregar costuma resolver. Se não resolver, uma captura desta tela nos mostra o que falhou.",
+		"reload": "Recarregar",
+		"tryAgain": "Tentar novamente"
+	},
+	"ghlPendingLink": {
+		"message": "<b>Reconecte o HighLevel.</b> Esta location ainda não tem tokens de API válidos (pending-link). Reautorize para ativar a mídia da location e as publicações em redes sociais.",
+		"reauthorize": "Reautorizar no HighLevel →"
+	},
+	"shareInvite": {
+		"avatar": {
+			"title": "Convite de avatar",
+			"body": "Aceite este convite para usar um avatar compartilhado na sua biblioteca."
+		},
+		"clonedVoice": {
+			"title": "Convite de voz",
+			"body": "Aceite este convite para usar uma voz clonada compartilhada na sua biblioteca de Texto para fala."
+		},
+		"inspiration": {
+			"title": "Convite para biblioteca de inspiração",
+			"body": "Aceite este convite para ver uma coleção compartilhada de incorporações e contas, não arquivos para download."
+		},
+		"object": {
+			"title": "Convite de objeto",
+			"body": "Aceite este convite para usar um objeto compartilhado na sua biblioteca."
+		},
+		"storyline": {
+			"title": "Convite de roteiro",
+			"body": "Aceite este convite para usar um roteiro compartilhado nos seus pipelines."
+		}
+	},
+	"sharedPlan": {
+		"planTitleFallback": "{brand} - Plano de promoção",
+		"ugcTitleFallback": "{brand} - Plano de distribuição UGC",
+		"socialTitleFallback": "{brand} - Plano social",
+		"planInvalidLink": "Link de plano inválido",
+		"ugcInvalidLink": "Link de plano UGC inválido",
+		"backHome": "Voltar ao início",
+		"back": "Voltar"
+	},
+	"mockPosts": {
+		"post1": {
+			"title": "Novidades empolgantes do 2º trimestre!",
+			"content": "Estamos muito felizes em compartilhar nosso roadmap para o próximo trimestre. Temos trabalhado duro em..."
+		},
+		"post2": {
+			"title": "Novo recurso",
+			"content": "Prepare-se para fluxos de trabalho mais rápidos! 🚀 Confira nosso vídeo mais recente sobre como funciona o novo motor de automação."
+		}
+	},
+	"obsPlayer": {
+		"missingToken": "Falta ot= — abra a URL de autorização em Ao vivo → OBS."
+	},
+	"common": {
+		"loading": "Carregando…"
+	},
+	"ghlMedia": {
+		"createFailed": "Não foi possível criar um novo modelo."
+	},
+	"metadata": {
+		"connectDescription": "Conecte suas contas de redes sociais com segurança via OAuth. Compatível com Facebook, Instagram, Google Business Profile, YouTube, LinkedIn, TikTok, Pinterest e Threads.",
+		"setTourTitle": "Tour do imóvel",
+		"guestLiveTitle": "Player de transmissão ao vivo",
+		"planIndexTitle": "{brand} - Criar um plano de promoção",
+		"planIndexDescription": "Digite um slug para criar ou abrir um plano de promoção compartilhável no {brand}.",
+		"socialIndexTitle": "{brand} - Plano social",
+		"socialIndexDescription": "Digite um slug para abrir um plano de revisão social compartilhável no {brand}.",
+		"ugcIndexTitle": "{brand} - Plano de distribuição UGC",
+		"ugcIndexDescription": "Digite um slug para criar ou abrir um estimador compartilhável de custos de distribuição UGC no {brand}."
+	},
+	"idErrors": {
+		"required": "O link precisa de um identificador.",
+		"tooShort": "O identificador deve ter pelo menos {min} caracteres.",
+		"tooLong": "O identificador deve ter no máximo {max} caracteres.",
+		"invalidChars": "O identificador só pode ter letras minúsculas, números e hífens.",
+		"reserved": "“{id}” é um identificador reservado."
+	},
+	"pluginDocs": {
+		"metaTitle": "Criar plugins para o Action Editor",
+		"metaDescription": "Como escrever um plugin para o app de desktop do Action Editor: o manifesto, cada chamada, os limites e os exemplos."
+	},
+	"developerDocs": {
+		"metaTitle": "Documentação para desenvolvedores",
+		"metaDescription": "Como o Action Editor é estendido: a arquitetura de extensões, como escrever um plugin, como ter o seu próprio site e uma referência de cada ponto de extensão.",
+		"navLabel": "Documentação para desenvolvedores",
+		"onThisPage": "Nesta página",
+		"groups": {
+			"overview": "Visão geral",
+			"guides": "Guias",
+			"reference": "Referência"
+		}
+	},
+	"pluginDirectory": {
+		"metaTitle": "Plugins",
+		"metaDescription": "Plugins para o app de desktop do Action Editor, revisados antes de serem publicados.",
+		"title": "Plugins",
+		"intro": "Adicione-os ao app de desktop do Action Editor. Instalar abre o app, que baixa o arquivo, compara com a impressão digital mostrada aqui e o adiciona desativado. Ele pede sua permissão quando você o ativa.",
+		"warning": "{site} aprovou estes plugins. O Action Editor não os revisou. Adicione um só se você confia em {site}.",
+		"empty": "Ainda não há plugins aqui.",
+		"failed": "Não foi possível ler a lista de plugins agora. Tente de novo em um minuto.",
+		"byline": "De {author}, versão {version}",
+		"install": "Instalar no app de desktop",
+		"download": "Baixar o arquivo",
+		"asks": "Ele pede para:",
+		"asksNothing": "Nada além de rodar no próprio quadro fechado dentro do editor.",
+		"hash": "SHA-256",
+		"writeOne": "Como escrever um plugin",
+		"developers": "Documentação para desenvolvedores",
+		"submitLink": "Enviar um plugin"
+	},
+	"pluginSubmit": {
+		"metaTitle": "Enviar um plugin",
+		"metaDescription": "Envie um plugin ao diretório deste site para ser revisado.",
+		"title": "Enviar um plugin para {site}",
+		"intro": "Escolha um arquivo .aeplugin. Ele é verificado do mesmo jeito que o app para desktop verifica, e o dono de {site} o revisa antes de publicá-lo.",
+		"introOwner": "Você é o dono deste site, então o que você enviar é publicado na hora.",
+		"closed": "{site} não aceita envio de plugins.",
+		"signIn": "Entre em {site} para enviar um plugin.",
+		"signInLink": "Entrar",
+		"file": "Arquivo do plugin (.aeplugin)",
+		"note": "Uma nota para quem revisa (opcional)",
+		"send": "Enviar",
+		"sending": "Verificando o arquivo…",
+		"sent": "{name} {version} foi enviado. Ele aparece quando o dono aprovar.",
+		"listed": "{name} {version} já está no diretório.",
+		"failed": "Não foi possível enviar o plugin. Tente de novo.",
+		"back": "Voltar aos plugins",
+		"how": "Como escrever um plugin"
+	}
+}

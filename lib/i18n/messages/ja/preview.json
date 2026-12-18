@@ -1,0 +1,47 @@
+{
+	"canvas": {
+		"dropMediaHere": "ここにメディアをドロップ",
+		"replacePlaceholder": "このプレースホルダーをコンテンツに置き換えてください",
+		"importMediaToStart": "メディアを読み込んで始めましょう"
+	},
+	"export": {
+		"title": "動画を書き出し中",
+		"preparing": "準備中...",
+		"progress": "書き出しの進行状況",
+		"pleaseWait": "動画を書き出しています。しばらくお待ちください..."
+	},
+	"selection": {
+		"dragToMove": "ドラッグして移動",
+		"dragToMoveText": "ドラッグしてテキストを移動",
+		"dragToMoveShape": "ドラッグして図形を移動",
+		"dragToPositionCaptions": "ドラッグして字幕の位置を調整",
+		"positioningCaptions": "字幕の位置を調整中…",
+		"captionHint": "ドラッグで移動 • インスペクターで編集"
+	},
+	"controls": {
+		"renderingWith": "{renderer} でレンダリング中",
+		"skipBack": "{seconds}秒戻る",
+		"skipForward": "{seconds}秒進む",
+		"play": "再生",
+		"pause": "一時停止",
+		"playShortcut": "再生 (Space)",
+		"pauseShortcut": "一時停止 (Space)",
+		"alignmentGuides": "配置ガイド",
+		"alignmentGuidesOn": "配置ガイド - オン",
+		"alignmentGuidesOff": "配置ガイド - オフ",
+		"snapToGrid": "グリッドにスナップ (G)",
+		"snapToGridOn": "グリッドにスナップ (G) - オン",
+		"snapToGridOff": "グリッドにスナップ (G) - オフ",
+		"mute": "ミュート",
+		"unmute": "ミュート解除",
+		"previewZoom": "プレビューの拡大率",
+		"fit": "全体表示",
+		"moreControls": "その他のプレビュー操作",
+		"fullScreen": "全画面表示",
+		"exitFullScreen": "全画面表示を終了",
+		"maximize": "プレビューを最大化",
+		"restoreSize": "元のサイズに戻す"
+	},
+	"missingClipKind": "{kind} はインストールされていません",
+	"missingClipKindPluginOff": "{kind}：プラグイン「{plugin}」が動いていません"
+}

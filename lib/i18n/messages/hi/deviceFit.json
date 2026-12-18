@@ -1,0 +1,22 @@
+{
+	"models": {
+		"whisper": "वाक् पहचान (Whisper)",
+		"kokoro": "Kokoro आवाज़ मॉडल",
+		"clip": "CLIP खोज मॉडल",
+		"vision-index": "विज़न इंडेक्स",
+		"translate": "अनुवाद मॉडल",
+		"translate-m2m100": "इस भाषा-जोड़ी का अनुवाद मॉडल",
+		"talking-portrait": "टॉकिंग-पोर्ट्रेट मॉडल",
+		"director-llm": "AI Director का भाषा मॉडल",
+		"writing-llm": "सोशल कॉपी लिखने वाला मॉडल",
+		"vlm": "तस्वीर मॉडल"
+	},
+	"needsMemory": "{model} को लगभग {need} मेमोरी चाहिए; {kind, select, tablet {इस टैबलेट का ब्राउज़र} other {इस फ़ोन का ब्राउज़र}} लगभग {allow} की अनुमति देता है।",
+	"notOnPhone": "{model} फ़ोन के ब्राउज़र में नहीं चलता।",
+	"cloudOption": "मुफ़्त खाते से आप इसे क्लाउड में चला सकते हैं।",
+	"signUpFree": "मुफ़्त साइन अप करें",
+	"cardsNeedModel": "किसी वीडियो के कार्ड लिखने के लिए ऐसा भाषा मॉडल चाहिए जो यह डिवाइस नहीं चला सकता।",
+	"captionsNotOnDevice": "इस डिवाइस पर कैप्शन ट्रांसक्राइब नहीं हो सके।",
+	"mb": "{n} MB",
+	"gb": "{n} GB"
+}

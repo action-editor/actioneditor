@@ -1,0 +1,85 @@
+name: Build Transcribe
+
+# Transcription image only. Does not build workers/ai-image-video/Dockerfile and
+# does not push :clore tags.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "workers/transcribe/**"
+      # Salad's deploy config, never COPY'd into the image.
+      - "!workers/transcribe/salad-container-group.json"
+      - "!workers/transcribe/**/*.md"
+      # The five ai-image-video files the Dockerfile copies.
+      - "workers/ai-image-video/src/box-guards.mjs"
+      - "workers/ai-image-video/src/claim-v2-client.mjs"
+      - "workers/ai-image-video/src/salad-job-loop.mjs"
+      - "workers/ai-image-video/src/drain-policy.mjs"
+      - "workers/ai-image-video/src/job-cancel.mjs"
+      # Our FFmpeg (scripts/desktop/ffmpeg-lgpl, target linux-x64-server).
+      - "workers/ai-image-video/vendor/ffmpeg/**"
+      - "workers/ai-image-video/scripts/install-ffmpeg-lgpl.sh"
+      - "workers/ai-image-video/scripts/check-ffmpeg-lgpl.sh"
+      - ".github/workflows/build-transcribe.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: build-transcribe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Short sha for the marker file
+        id: pin
+        run: echo "short=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/action-editor-transcribe
+          tags: |
+            type=raw,value=transcribe
+            type=sha,prefix=transcribe-sha-
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./workers/transcribe/Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # The model mirror the image fetches from (no default in the Dockerfile).
+          build-args: |
+            WORKER_IMAGE_TAG=transcribe-sha-${{ steps.pin.outputs.short }}
+            HF_MIRROR_BASE=${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}/storage/v1/object/public/${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+          outputs: type=image,push=true,compression=gzip,compression-level=1
+          # The package before the 2026-12-02 rename, so the first build under the new name reuses its layers.
+          cache-from: |
+            type=registry,ref=ghcr.io/${{ github.repository_owner }}/action-editor-transcribe:transcribe
+            type=registry,ref=ghcr.io/${{ github.repository_owner }}/extensible-content-transcribe:transcribe
+          cache-to: type=inline

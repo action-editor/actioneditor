@@ -1,0 +1,47 @@
+{
+	"canvas": {
+		"dropMediaHere": "मीडिया यहाँ छोड़ें",
+		"replacePlaceholder": "इस प्लेसहोल्डर को अपने कंटेंट से बदलें",
+		"importMediaToStart": "शुरू करने के लिए मीडिया इंपोर्ट करें"
+	},
+	"export": {
+		"title": "वीडियो एक्सपोर्ट हो रहा है",
+		"preparing": "तैयारी हो रही है...",
+		"progress": "एक्सपोर्ट की प्रगति",
+		"pleaseWait": "कृपया इंतज़ार करें, आपका वीडियो एक्सपोर्ट हो रहा है..."
+	},
+	"selection": {
+		"dragToMove": "खिसकाने के लिए खींचें",
+		"dragToMoveText": "टेक्स्ट खिसकाने के लिए खींचें",
+		"dragToMoveShape": "आकृति खिसकाने के लिए खींचें",
+		"dragToPositionCaptions": "कैप्शन की जगह तय करने के लिए खींचें",
+		"positioningCaptions": "कैप्शन की जगह तय हो रही है…",
+		"captionHint": "खिसकाने के लिए खींचें • इंस्पेक्टर में एडिट करें"
+	},
+	"controls": {
+		"renderingWith": "{renderer} से रेंडर हो रहा है",
+		"skipBack": "{seconds} सेकंड पीछे जाएँ",
+		"skipForward": "{seconds} सेकंड आगे जाएँ",
+		"play": "चलाएँ",
+		"pause": "रोकें",
+		"playShortcut": "चलाएँ (Space)",
+		"pauseShortcut": "रोकें (Space)",
+		"alignmentGuides": "अलाइनमेंट गाइड",
+		"alignmentGuidesOn": "अलाइनमेंट गाइड - चालू",
+		"alignmentGuidesOff": "अलाइनमेंट गाइड - बंद",
+		"snapToGrid": "ग्रिड पर स्नैप करें (G)",
+		"snapToGridOn": "ग्रिड पर स्नैप करें (G) - चालू",
+		"snapToGridOff": "ग्रिड पर स्नैप करें (G) - बंद",
+		"mute": "म्यूट करें",
+		"unmute": "अनम्यूट करें",
+		"previewZoom": "प्रीव्यू ज़ूम",
+		"fit": "फ़िट",
+		"moreControls": "प्रीव्यू के और कंट्रोल",
+		"fullScreen": "फ़ुल स्क्रीन",
+		"exitFullScreen": "फ़ुल स्क्रीन से बाहर निकलें",
+		"maximize": "प्रीव्यू बड़ा करें",
+		"restoreSize": "आकार पहले जैसा करें"
+	},
+	"missingClipKind": "{kind} इंस्टॉल नहीं है",
+	"missingClipKindPluginOff": "{kind}: प्लगइन “{plugin}” नहीं चल रहा है"
+}

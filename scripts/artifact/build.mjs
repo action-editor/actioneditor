@@ -1,0 +1,469 @@
+#!/usr/bin/env node
+/**
+ * Builds Action Editor as a Claude artifact: the editor page and its files,
+ * ready to publish, in .artifact/.
+ *
+ *   node scripts/artifact/build.mjs               the whole chain
+ *   node scripts/artifact/build.mjs --skip-build  reuse the editor's build (bridge and page only)
+ *   node scripts/artifact/build.mjs --skip-sync   public/ assets already synced
+ *
+ * The editor is built by Vite (scripts/artifact/vite-client.mjs,
+ * vite.artifact.config.mts, src/artifact/main.tsx), into .artifact-vite.
+ *
+ *   AE_ARTIFACT_ACCESS=shared   the copy to share outside our organization:
+ *       its manifest does not ask for full access (see PERMISSIONS below),
+ *       and its large files are inside the artifact (ae-store/), not in asset
+ *       storage, which a publicly shared artifact cannot use for zips.
+ *   AE_ARTIFACT_OUT=<folder>   write there, not .artifact (its assets and
+ *       batches beside it: <folder>-assets, <folder>-batches.json)
+ *
+ * The artifact is the desktop app's bundled editor (the guest editor built
+ * with PUBLIC_DESKTOP=1, scripts/desktop/build-web.mjs) served as static
+ * files, plus:
+ *   ae-bridge/bridge.js   window.actionEditorDesktop and the page's patches
+ *                         (desktop/src/artifact/page-bridge.ts), first in <head>
+ *   ae-bridge/sidecar.js  the helper the page starts with full access: the
+ *                         app's main-process code under Node
+ *                         (desktop/src/artifact/sidecar.ts)
+ *
+ * An artifact is served from a folder that changes with each version
+ * (/_f/<version>/), so the page's own root paths are made relative here (the
+ * HTML, CSS url()s) and at run time (bridge.js). The editor's files are built
+ * under /ae.
+ *
+ * publish-batches.json splits the files into publishes the artifact server
+ * takes (at most 250 files and 60 MB each, no file over 15 MB, 512 files in
+ * all). The page
+ * itself is in the last one, so a version never shows a page whose files are
+ * not there yet.
+ */
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import zlib from "node:zlib";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { buildClient, copyBuilt, pageHtml } from "./vite-client.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+/** "full" (ours: asks for full access) or "shared" (for people outside our organization: never asks). */
+const ACCESS = process.env.AE_ARTIFACT_ACCESS || "full";
+if (ACCESS !== "full" && ACCESS !== "shared") {
+	console.error(`[artifact:build] AE_ARTIFACT_ACCESS is "full" or "shared", not "${ACCESS}"`);
+	process.exit(1);
+}
+const SHARED = ACCESS === "shared";
+const DIST = path.join(ROOT, ".artifact-vite");
+const OUT = process.env.AE_ARTIFACT_OUT ? path.resolve(ROOT, process.env.AE_ARTIFACT_OUT) : path.join(ROOT, ".artifact");
+const skipBuild = process.argv.includes("--skip-build");
+
+/** The publish tool's limit for one binary file (15 MB; text files may be 16 MB). */
+const MAX_FILE = 15 * 1000 * 1000;
+/** Files over this are published in parts, which bridge.js puts back together on fetch. */
+const PART = 14 * 1024 * 1024;
+const MAX_FILES = 512;
+const MAX_TOTAL = 256 * 1024 * 1024;
+const BATCH_FILES = 250;
+const BATCH_BYTES = 60 * 1024 * 1024;
+
+function say(line) {
+	console.log(`[artifact:build] ${line}`);
+}
+
+// 1. The editor, built as the desktop app's bundled copy, under /ae: browser
+// code only, with the same public switches and the same check that nothing private is in it.
+if (!skipBuild) buildClient({ root: ROOT, dist: DIST, skipSync: process.argv.includes("--skip-sync") });
+if (!fs.existsSync(path.join(DIST, ".vite", "manifest.json"))) {
+	console.error(`[artifact:build] no build at ${DIST}: run without --skip-build`);
+	process.exit(1);
+}
+
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(path.join(OUT, "ae-bridge"), { recursive: true });
+
+/**
+ * What the installed app may ask for. Claude allows "full-access" (files,
+ * programs) only to people in the organization that made the artifact, so the
+ * build for our own use declares it and the one to share (AE_ARTIFACT_ACCESS=
+ * shared) does not: it installs for anyone and runs the browser editor in its
+ * window (desktop/src/artifact/page-bridge.ts reads this tag to say which).
+ */
+const WITHOUT_ACCESS = ["notifications", "shortcuts", "overlay"]; // desktop/src/artifact/floating.ts uses the last two
+const PERMISSIONS = SHARED ? WITHOUT_ACCESS : ["full-access", ...WITHOUT_ACCESS];
+const MANIFEST = `<script type="application/json" id="claude-artifacts-manifest">${JSON.stringify({ permissions: PERMISSIONS })}</script>`;
+const BRIDGE = '<script src="ae-bridge/bridge.js"></script>';
+
+// 2. The page. No server to ask: it is written here, around the built entry, with relative addresses.
+const html = pageHtml({ root: ROOT, dist: DIST, head: `${MANIFEST}${BRIDGE}` });
+fs.writeFileSync(path.join(OUT, "index.html"), html);
+say(`index.html: ${(html.length / 1024).toFixed(0)} KB`);
+
+// 3. The built files under ae/, and public/ at the root.
+copyBuilt({ dist: DIST, out: OUT });
+const PUBLIC = path.join(ROOT, "public");
+const skipped = [];
+fs.cpSync(PUBLIC, OUT, {
+	recursive: true,
+	filter(src) {
+		const rel = path.relative(PUBLIC, src);
+		if (!rel) return true;
+		const parts = rel.split(path.sep);
+		// Development model weights stay out (the app's copy has its own), and names the artifact server reserves.
+		if (parts[0] === "models" && fs.statSync(src).isFile() && !["README.md", "manifest.json"].includes(parts.at(-1))) return false;
+		// Pages and pictures the editor never loads, and the PDF character maps
+		// (only CJK PDFs need them): an artifact holds at most 512 files.
+		if (/^(landing|fleet-fixtures)$/.test(parts[0]) || (parts[0] === "pdfjs-dist" && parts[1] === "cmaps") || rel.endsWith(".map")) {
+			return false;
+		}
+		if (parts[0].startsWith("_") || parts[0].startsWith(".")) {
+			skipped.push(rel);
+			return false;
+		}
+		return true;
+	},
+});
+if (skipped.length) say(`left out of public/: ${skipped.join(", ")}`);
+
+// 3b. Large files the editor fetches (WebAssembly, models, dictionaries)
+// stay out of the artifact, which may hold 256 MiB in all: the helper serves
+// them from the copy of Action Editor.app it runs from, whose
+// Resources/server/public is this same folder. bridge.js sends a request for
+// one through the helper (https://ae-app.invalid/<path>), and the helper
+// answers only when the file there is the size recorded here, so an older
+// app copy cannot mix its WebAssembly with this page's code.
+const LOCAL_EXT = new Set(["wasm", "tflite", "task", "gz", "vrm", "json", "txt", "onnx", "bin", "data"]);
+const LOCAL_MIN = 1024 * 1024;
+const local = {};
+// The same files for the browser editor (no helper, no app copy): each in a
+// one-entry zip, which the artifact's asset storage takes and which bridge.js
+// opens with DecompressionStream. publish-assets is uploaded separately
+// (upload_asset), and ae-bridge/assets.json then maps each path to its asset.
+const ASSETS = `${OUT}-assets`;
+fs.rmSync(ASSETS, { recursive: true, force: true });
+fs.mkdirSync(ASSETS, { recursive: true });
+const assetPlan = [];
+// The copy shared outside our organization: before an artifact can be shared
+// publicly each of its files is reviewed, and a file that is not what its name
+// says (a zip or a part of a file named .wasm) cannot be. So that copy keeps
+// WebAssembly and text as they are, and goes without the files an artifact
+// cannot hold under their own names: those over 15 MB (FFmpeg) and those of a
+// type it does not serve (.vrm avatars, .gz dictionaries, MediaPipe models,
+// .pfb fonts). The features that need them fail as they do on a missing file.
+const PLAIN = new Set(["wasm", "json", "txt"]);
+const leftOut = [];
+function zipOne(file, rel) {
+	const data = fs.readFileSync(file);
+	const packed = zlib.deflateRawSync(data, { level: 9 });
+	const name = Buffer.from(path.basename(rel));
+	const crc = zlib.crc32(data) >>> 0;
+	const local = Buffer.alloc(30);
+	local.writeUInt32LE(0x04034b50, 0);
+	local.writeUInt16LE(20, 4);
+	local.writeUInt16LE(0, 6);
+	local.writeUInt16LE(8, 8);
+	local.writeUInt32LE(0, 10);
+	local.writeUInt32LE(crc, 14);
+	local.writeUInt32LE(packed.length, 18);
+	local.writeUInt32LE(data.length, 22);
+	local.writeUInt16LE(name.length, 26);
+	local.writeUInt16LE(0, 28);
+	const central = Buffer.alloc(46);
+	central.writeUInt32LE(0x02014b50, 0);
+	central.writeUInt16LE(20, 4);
+	central.writeUInt16LE(20, 6);
+	central.writeUInt16LE(0, 8);
+	central.writeUInt16LE(8, 10);
+	central.writeUInt32LE(0, 12);
+	central.writeUInt32LE(crc, 16);
+	central.writeUInt32LE(packed.length, 20);
+	central.writeUInt32LE(data.length, 24);
+	central.writeUInt16LE(name.length, 28);
+	central.writeUInt32LE(0, 42);
+	const end = Buffer.alloc(22);
+	end.writeUInt32LE(0x06054b50, 0);
+	end.writeUInt16LE(1, 8);
+	end.writeUInt16LE(1, 10);
+	end.writeUInt32LE(46 + name.length, 12);
+	end.writeUInt32LE(30 + name.length + packed.length, 16);
+	const out = path.join(ASSETS, `${assetPlan.length}.zip`);
+	fs.writeFileSync(out, Buffer.concat([local, name, packed, central, name, end]));
+	if (fs.statSync(out).size > MAX_FILE) throw new Error(`${rel} is over 15 MB even zipped`);
+	return out;
+}
+(function walk(dir) {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const file = path.join(dir, entry.name);
+		const rel = path.relative(OUT, file).split(path.sep).join("/");
+		if (entry.isDirectory()) {
+			if (rel !== "ae" && rel !== "ae-bridge") walk(file);
+			continue;
+		}
+		const ext = entry.name.split(".").pop().toLowerCase();
+		const size = fs.statSync(file).size;
+		if (size >= LOCAL_MIN && LOCAL_EXT.has(ext)) {
+			if (SHARED) {
+				// The shared copy holds only files that are what their names say
+				// (see below): this one stays as it is, or is left out.
+				if (PLAIN.has(ext) && size <= MAX_FILE) {
+					// The publisher refuses text with U+FFFD in it: HeadTTS's dictionary has one such line (a mis-encoded word).
+					if (ext === "txt") {
+						const text = fs.readFileSync(file, "utf8");
+						if (text.includes("\uFFFD")) fs.writeFileSync(file, text.split("\n").filter((line) => !line.includes("\uFFFD")).join("\n"));
+					}
+					continue;
+				}
+				leftOut.push(rel);
+				local[rel] = size; // bridge.js knows it as a file this copy lacks, and says where the feature works
+				fs.rmSync(file);
+				continue;
+			}
+			local[rel] = size;
+			assetPlan.push({ rel, file: zipOne(file, rel) });
+			fs.rmSync(file);
+		}
+	}
+})(OUT);
+fs.writeFileSync(path.join(ASSETS, "plan.json"), JSON.stringify(assetPlan, null, 1));
+// Where those zips are in the artifact's asset storage, once uploaded: scripts/artifact/assets.json
+// (path → {url, size}). A file whose size changed needs uploading again; until then the browser editor lacks it.
+{
+	const mapFile = path.join(ROOT, "scripts", "artifact", "assets.json");
+	if (SHARED) {
+		fs.writeFileSync(path.join(OUT, "ae-bridge", "assets.json"), "{}");
+	} else {
+	const known = fs.existsSync(mapFile) ? JSON.parse(fs.readFileSync(mapFile, "utf8")) : {};
+	const urls = {};
+	const stale = [];
+	for (const [rel, size] of Object.entries(local)) {
+		if (known[rel]?.size === size) urls[rel] = known[rel].url;
+		else stale.push(rel);
+	}
+	fs.writeFileSync(path.join(OUT, "ae-bridge", "assets.json"), JSON.stringify(urls));
+	if (stale.length) say(`not in asset storage yet (upload .artifact-assets, then update scripts/artifact/assets.json): ${stale.join(", ")}`);
+	}
+}
+say(`${Object.keys(local).length} large files (${(Object.values(local).reduce((a, b) => a + b, 0) / 1048576).toFixed(0)} MB) left to the helper's app copy`);
+
+// 4. CSS: url(/…) relative to each stylesheet.
+let cssFixed = 0;
+(function walk(dir) {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const file = path.join(dir, entry.name);
+		if (entry.isDirectory()) walk(file);
+		else if (entry.name.endsWith(".css")) {
+			const up = path.relative(path.dirname(file), OUT).split(path.sep).join("/") || ".";
+			const text = fs.readFileSync(file, "utf8");
+			const next = text.replace(/url\((['"]?)\/(?!\/)/g, (_m, q) => `url(${q}${up}/`);
+			if (next !== text) {
+				fs.writeFileSync(file, next);
+				cssFixed++;
+			}
+		}
+	}
+})(path.join(OUT, "ae"));
+say(`${cssFixed} stylesheets made relative`);
+
+// 4b. Scripts that import() modules by addresses they build from
+// location.origin ("…/cfs-web/kokoro-engine.js"). A dynamic import cannot be
+// redirected the way fetch and script src are (page-bridge.ts), and the
+// artifact serves nothing at its root, so these read the app's root from
+// __AE_ROOT__ (set by bridge.js on the page and in workers) instead.
+const ROOT_IMPORTERS = ["cfs-web"];
+let rootFixed = 0;
+for (const dir of ROOT_IMPORTERS) {
+	const full = path.join(OUT, dir);
+	if (!fs.existsSync(full)) continue;
+	for (const name of fs.readdirSync(full)) {
+		if (!/\.m?js$/.test(name)) continue;
+		const file = path.join(full, name);
+		const text = fs.readFileSync(file, "utf8");
+		const next = text
+			// global.location.origin, self.location?.origin, location.origin …
+			.replace(/\b(?:(?:global|self|globalThis|window)\.)?location(\?)?\.origin\b/g, (m) => `(globalThis.__AE_ROOT__||${m})`)
+			// new URL("/x", ORIGIN) drops ORIGIN's path; the root has one here.
+			.replace(/new URL\((["'`])\/([^"'`]+)\1,\s*ORIGIN\)/g, (_m, q, rest) => `new URL(${q}${rest}${q}, ORIGIN + "/")`);
+		if (next !== text) {
+			fs.writeFileSync(file, next);
+			rootFixed++;
+		}
+	}
+}
+// Anywhere else: location.origin + "/path", the form the editor's own workers use (decode-worker: mediabunny).
+(function walk(dir) {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const file = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			if (!ROOT_IMPORTERS.includes(path.relative(OUT, file))) walk(file);
+		} else if (/\.m?js$/.test(entry.name)) {
+			const text = fs.readFileSync(file, "utf8");
+			if (!text.includes("location.origin")) continue;
+			const next = text
+				// Also `(assetOrigin || location.origin) + "/…"`: the closing bracket may come first.
+				.replace(/\b((?:(?:global|self|globalThis|window)\.)?location\.origin)(\)?\s*\+\s*["'`]\/)/g, (_m, origin, plus) => `(globalThis.__AE_ROOT__||${origin})${plus}`)
+				// The same address written as a template: `${location.origin}/…`.
+				.replace(/\$\{((?:(?:global|self|globalThis|window)\.)?location\.origin)\}\//g, (_m, origin) => `\${(globalThis.__AE_ROOT__||${origin})}/`);
+			if (next !== text) {
+				fs.writeFileSync(file, next);
+				rootFixed++;
+			}
+		}
+	}
+})(OUT);
+say(`${rootFixed} scripts made to import from the app's root`);
+
+// 5. Scripts the artifact server takes. Vite's chunks are modules, which
+// import each other by relative address and stay files
+// (vite.artifact.config.mts keeps their number down).
+// The artifact server refuses a text file holding U+FFFD (it reads as a
+// broken encoding) or a control character such as ESC. In a script these
+// only appear in strings, regular expressions and comments, where the \uXXXX
+// escape means the same, so every script is written with escapes.
+const refusedChar = (code) => (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f || code === 0xfffd;
+const escapeForArtifact = (text) => {
+	let out = "";
+	let from = 0;
+	for (let i = 0; i < text.length; i++) {
+		const code = text.charCodeAt(i);
+		if (!refusedChar(code)) continue;
+		out += `${text.slice(from, i)}\\u${code.toString(16).toUpperCase().padStart(4, "0")}`;
+		from = i + 1;
+	}
+	return from ? out + text.slice(from) : text;
+};
+// Every script: the page's chunks, workers, public/ scripts.
+(function walk(dir) {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const file = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			walk(file);
+			continue;
+		}
+		if (!/\.(js|mjs)$/.test(entry.name)) continue;
+		const text = fs.readFileSync(file, "utf8");
+		const next = escapeForArtifact(text);
+		if (next !== text) fs.writeFileSync(file, next);
+	}
+})(OUT);
+
+// 5b. Files the artifact cannot serve as they are: over its 15 MB limit
+// (WebAssembly: FFmpeg, ONNX), or of a type it does not serve (.vrm avatars,
+// .gz dictionaries, .pfb fonts, MediaPipe models). Each is stored in parts
+// named <file>.ae<n>.wasm; bridge.js fetches the parts and answers with the
+// original file and its own type.
+const SERVED = new Set("htm html css cjs js jsx mjs wasm csv cts geojson json map md mts ts tsx txt webmanifest xml avif gif ico jpeg jpg png svg webp otf ttf woff woff2 mp3 mp4 ogg wav webm pdf".split(" "));
+const stored = {};
+(function walk(dir) {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const file = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			walk(file);
+			continue;
+		}
+		const rel = path.relative(OUT, file).split(path.sep).join("/");
+		// Licence texts beside vendored files and stray system files: not served, not needed.
+		if (entry.name === ".DS_Store" || /^LICENSE/.test(entry.name)) {
+			fs.rmSync(file);
+			continue;
+		}
+		const ext = entry.name.includes(".") ? entry.name.split(".").pop().toLowerCase() : "";
+		const size = fs.statSync(file).size;
+		if (SERVED.has(ext) && size <= MAX_FILE) continue;
+		if (SHARED) {
+			leftOut.push(rel);
+			local[rel] = size;
+			fs.rmSync(file);
+			continue;
+		}
+		const bytes = fs.readFileSync(file);
+		let n = 0;
+		for (let i = 0; i < Math.max(bytes.length, 1); i += PART, n++) fs.writeFileSync(`${file}.ae${n}.wasm`, bytes.subarray(i, i + PART));
+		fs.rmSync(file);
+		stored[rel] = n;
+	}
+})(OUT);
+if (leftOut.length) say(`${leftOut.length} files left out of the shared copy: ${leftOut.join(", ")}`);
+if (Object.keys(stored).length) say(`${Object.keys(stored).length} files stored in parts: ${Object.entries(stored).map(([f, n]) => `${f}${n > 1 ? ` (${n})` : ""}`).join(", ")}`);
+
+// 6. The bridge (with the pack index) and the helper.
+const version = JSON.parse(fs.readFileSync(path.join(ROOT, "desktop", "package.json"), "utf8")).version;
+await build({
+	entryPoints: [path.join(ROOT, "desktop/src/artifact/sidecar.ts")],
+	bundle: true,
+	platform: "node",
+	format: "cjs",
+	target: "node22",
+	// The desktop main code it shares is bundled as scripts/desktop/build-main.mjs
+	// bundles it: our ComfyUI node pack as text, the box helpers' onnxruntime-node
+	// on the WebAssembly shim, and the bundle's own address for import.meta.url.
+	alias: {
+		electron: path.join(ROOT, "desktop/src/artifact/electron-shim.ts"),
+		"onnxruntime-node": path.join(ROOT, "desktop/src/ort-node-shim.ts"),
+		"onnxruntime-web": path.join(ROOT, "node_modules/onnxruntime-web/dist/ort.node.min.js"),
+	},
+	loader: { ".py": "text", ".txt": "text" },
+	define: { "import.meta.url": "__importMetaUrl" },
+	banner: { js: 'const __importMetaUrl = require("node:url").pathToFileURL(__filename).href;' },
+	outfile: path.join(OUT, "ae-bridge/sidecar.js"),
+	logLevel: "warning",
+});
+// The helper is built first: the bridge carries its SHA-256 and refuses to
+// start a helper whose bytes differ (desktop/src/artifact/page-bridge.ts).
+const sidecarSha256 = createHash("sha256").update(fs.readFileSync(path.join(OUT, "ae-bridge/sidecar.js"))).digest("hex");
+await build({
+	entryPoints: [path.join(ROOT, "desktop/src/artifact/page-bridge.ts")],
+	bundle: true,
+	platform: "browser",
+	format: "iife",
+	target: "chrome120",
+	minify: true,
+	define: { __AE_VERSION__: JSON.stringify(version), __AE_VFS__: "{}", __AE_STORED__: JSON.stringify(stored), __AE_LOCAL__: JSON.stringify(local), __AE_SIDECAR_SHA256__: JSON.stringify(sidecarSha256) },
+	outfile: path.join(OUT, "ae-bridge/bridge.js"),
+	logLevel: "warning",
+});
+fs.copyFileSync(path.join(ROOT, "app/icon.svg"), path.join(OUT, "ae-bridge/icon.svg"));
+say("bridge.js and sidecar.js built");
+
+// 7. Publish batches.
+const files = [];
+(function walk(dir) {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const file = path.join(dir, entry.name);
+		if (entry.isDirectory()) walk(file);
+		else files.push({ as: path.relative(OUT, file).split(path.sep).join("/"), path: file, size: fs.statSync(file).size });
+	}
+})(OUT);
+if (files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL) {
+	console.error(`[artifact:build] ${(files.reduce((n, f) => n + f.size, 0) / 1048576).toFixed(0)} MB: an artifact may hold at most 256 MiB`);
+	process.exit(1);
+}
+if (files.length > MAX_FILES) {
+	console.error(`[artifact:build] ${files.length} files: an artifact may hold at most ${MAX_FILES}`);
+	process.exit(1);
+}
+const last = new Set(["index.html", "ae-bridge/bridge.js", "ae-bridge/sidecar.js", "ae-bridge/icon.svg"]);
+const assets = files.filter((f) => !last.has(f.as)).sort((a, b) => a.as.localeCompare(b.as));
+const batches = [];
+let cur = [];
+let bytes = 0;
+for (const f of assets) {
+	if (f.size > MAX_FILE) throw new Error(`${f.as} is over 15 MB`);
+	if (cur.length >= BATCH_FILES || bytes + f.size > BATCH_BYTES) {
+		batches.push(cur);
+		cur = [];
+		bytes = 0;
+	}
+	cur.push(f);
+	bytes += f.size;
+}
+if (cur.length) batches.push(cur);
+batches.push(files.filter((f) => last.has(f.as)));
+fs.writeFileSync(
+	`${OUT}-batches.json`,
+	JSON.stringify(
+		batches.map((b) => b.map(({ as, path: p }) => ({ as, path: p }))),
+		null,
+		1,
+	),
+);
+const total = files.reduce((n, f) => n + f.size, 0);
+say(`${files.length} files, ${(total / 1048576).toFixed(0)} MB, in ${batches.length} publishes (${path.relative(ROOT, `${OUT}-batches.json`)})`);

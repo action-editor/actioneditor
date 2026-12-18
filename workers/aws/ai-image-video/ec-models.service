@@ -1,0 +1,20 @@
+[Unit]
+Description=Download the AI Generation Machine's models (Fast Start image)
+Documentation=file:///opt/ec-panel/README.md
+# Only on the image that ships without its weights (workers/aws/ai-image-video/build-ami.sh s3-finish writes this file).
+ConditionPathExists=/opt/ec-panel/models-s3.json
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/ec-panel/ec-models-fetch.py
+# Network trouble retries inside the script; a fatal problem (disk too small, a
+# refused identity) exits 2 and stays shown in the panel until the owner acts.
+Restart=on-failure
+RestartPreventExitStatus=2
+RestartSec=30
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

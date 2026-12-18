@@ -1,0 +1,478 @@
+{
+	"panel": {
+		"intro": "Um único modelo no navegador atende Gerar, o Diretor de IA e todas as tarefas abaixo, a menos que uma tarefa tenha sua própria escolha. Os modelos são baixados uma vez e ficam em cache no seu navegador; modelos maiores escrevem melhor e precisam de mais memória.",
+		"memoryTitle": "Memória e modelos carregados",
+		"perTaskDiffer": "Escolhas por tarefa ({count} diferem do principal)",
+		"perTaskAllPrimary": "Escolhas por tarefa (todas usam o principal)",
+		"preloadIdle": "Pré-carregar o principal quando ocioso (só pesos em cache)",
+		"localVideos": {
+			"title": "Vídeos de IA neste dispositivo",
+			"help": "Um slide que pede um vídeo de IA ganha um movimento de câmera sobre sua imagem estática, desenhado neste navegador, então funciona sem conta. Desligado, o slide é composto com um fundo simples até uma máquina na nuvem preenchê-lo. Imagens de IA são sempre feitas em uma máquina na nuvem.",
+			"toggle": "Vídeos de IA locais no navegador"
+		},
+		"resetTasks": "Redefinir tarefas para o principal",
+		"saved": "Salvo",
+		"autoSaved": "Salvo automaticamente por dispositivo"
+	},
+	"whereWorkRuns": {
+		"title": "Onde o trabalho roda",
+		"introCloud": "Automático segue as regras da documentação: sua própria máquina quando ela se qualifica e não há nada melhor disponível; caso contrário, uma máquina na nuvem. Escolha um lado para sempre tentar primeiro; o outro continua como alternativa. Essas escolhas acompanham sua conta em todo navegador em que você entrar.",
+		"introGuest": "Sem conta, isto roda neste dispositivo. Uma conta grátis guarda seu trabalho na sua conta.",
+		"introNoCloud": "Seu plano roda isso neste dispositivo. O processamento na nuvem vem com o plano Action Editor.",
+		"introNoCloudNoPlans": "Isto roda neste dispositivo. Nenhum plano com processamento na nuvem é vendido neste site.",
+		"signUpFree": "Cadastre-se grátis",
+		"upgradeForCloud": "Faça upgrade para processar na nuvem",
+		"rentGpu": "Ou conecte sua própria máquina com GPU para imagens, vídeo, narração e 3D em <link>Minha GPU</link>.",
+		"routes": {
+			"transcribeInBrowser": {
+				"label": "Transcrição",
+				"help": "Whisper neste navegador, ou seu estúdio e as máquinas de transcrição."
+			},
+			"indexInBrowser": {
+				"label": "Índice de visão",
+				"help": "Rostos, objetos, aparência e texto na tela, quem está falando, além da busca por semelhança visual (CLIP, o mesmo modelo que uma máquina roda). Este dispositivo precisa de WebGPU ou 8 núcleos e 1,2 GB livres."
+			},
+			"understandInBrowser": {
+				"label": "Descrever, perguntar e comparar",
+				"help": "Qwen3-VL 2B neste navegador (cerca de 1,5 GB, baixado uma vez), ou Qwen3-VL em uma máquina de visão: descrever, perguntar, objetos, OCR e comparar, a linha do tempo de cenas, a verificação de layout após uma renderização e a comparação de rostos."
+			},
+			"languageInBrowser": {
+				"label": "Textos sociais e ideias de clipes",
+				"help": "O modelo no navegador quando está carregado, ou Qwen no seu estúdio ou em uma máquina de edição."
+			},
+			"translateInBrowser": {
+				"label": "Tradução",
+				"help": "opus-mt / M2M100 neste navegador ou em uma máquina. Automático envia roteiros longos primeiro para a máquina."
+			},
+			"voiceInBrowser": {
+				"label": "Voz",
+				"help": "Locuções e narração: as vozes deste navegador ou um editor na nuvem. Com a nuvem primeiro, uma locução é feita num editor na nuvem mesmo com o seu editor aberto."
+			}
+		},
+		"whereItRuns": "{task}: onde roda",
+		"thisDevice": "Este dispositivo",
+		"machineFallback": {
+			"label": "Quando esta máquina não consegue rodar",
+			"help": "Legendas e o modelo de linguagem rodam nesta máquina. Quando o programa dela ou o arquivo do modelo estiver faltando, pare e diga o motivo, ou deixe este navegador rodar (ele baixa sua própria cópia do modelo). Em ambos os casos você é avisado.",
+			"stop": "Parar e dizer o motivo",
+			"browser": "Usar este navegador"
+		},
+		"stillInterval": {
+			"label": "Intervalo de quadros do índice de visão",
+			"help": "Com que frequência este dispositivo amostra um vídeo que indexa. Meio segundo vale para meia hora de vídeo e um segundo para uma hora; um arquivo mais longo é amostrado com intervalos maiores, nunca mais de 2 s. Um intervalo menor encontra mais e demora mais.",
+			"every": "A cada {seconds} s"
+		},
+		"generation": {
+			"title": "Imagens e vídeo com IA",
+			"intro": "Para cada tipo de trabalho, marque onde ele pode rodar e coloque em ordem: o primeiro disponível assume. Essas escolhas acompanham você em todo dispositivo em que entrar, e as chamadas de agentes de IA também.",
+			"rows": {
+				"imageGen": {
+					"label": "Geração de imagens",
+					"help": "Gerar imagem e editor_generate_image."
+				},
+				"imageEdit": {
+					"label": "Edição de imagens",
+					"help": "Editar imagem, combinar imagens e editor_compose_image."
+				},
+				"video": {
+					"label": "Vídeo",
+					"help": "Animar imagem e cenas sem fala (editor_animate_image, editor_animate_scene sem roteiro)."
+				},
+				"talking": {
+					"label": "Cenas faladas",
+					"help": "Uma imagem e um roteiro falado (editor_animate_scene com roteiro). Não na Minha GPU."
+				},
+				"interview": {
+					"label": "Entrevistas de rua",
+					"help": "Duas pessoas conversando em um lugar (editor_interview). Não na Minha GPU."
+				},
+				"mesh": {
+					"label": "3D de produto",
+					"help": "Um modelo 3D a partir de uma foto de produto (editor_generate_product_mesh). A IA local deste computador ou o site; avatares e o restante do 3D rodam no site."
+				},
+				"room3d": {
+					"label": "Salas de cenário em 3D",
+					"help": "A sala de um cenário construída em 3D a partir das fotos (Gerar cômodo no editor de cenários). No seu Hugging Face, as fotos das paredes são corrigidas com seus minutos de ZeroGPU e o Blender constrói a sala na CPU do estúdio; o modelo é salvo na sua própria pasta de armazenamento."
+				}
+			},
+			"runners": {
+				"desktop": "Este computador (IA local)",
+				"gpu": "Minha máquina GPU",
+				"huggingface": "Meu Hugging Face",
+				"site": "Este site"
+			},
+			"notes": {
+				"desktop": "só no app para computador",
+				"gpu": "não conectada (Configurações → Minha GPU)",
+				"huggingface": "não conectado (Configurações → Minha GPU → Conexões)",
+				"huggingfaceOn": "usa seus minutos de ZeroGPU; o vídeo tem 5 s em 480p"
+			},
+			"model": "Modelo",
+			"models": {
+				"klein": "FLUX.2 klein (rápido, mantém o corpo)",
+				"qwen-edit-2511": "Qwen Image Edit 2511 (instruções longas, texto)",
+				"wan-14b": "Wan 2.2 14B (o melhor, quadro final)",
+				"wan-5b": "Wan 2.2 5B (mais rápido, 5 s, sem quadro final)"
+			},
+			"useRunner": "Usar {runner} para {task}",
+			"moveUp": "Subir {runner} em {task}",
+			"moveDown": "Descer {runner} em {task}",
+			"fallback": "Quando nada marcado pode fazer, decide «Quando nenhum meu puder»; sem nada seu configurado, este site faz.",
+			"whenDown": {
+				"label": "Quando nenhum meu puder",
+				"aria": "Quando nenhum seu puder fazer {task}",
+				"choices": {
+					"ask": "Perguntar na primeira vez",
+					"wait": "Esperar pelos meus",
+					"site": "Usar este site"
+				},
+				"noSite": "Espera pelos seus: este site não está marcado.",
+				"askTitle": "{task}: nenhum dos seus pode agora",
+				"askBody": "{runners} não pode fazer isso agora. Esperar por um deles ou fazer neste site (no seu plano ou créditos)?",
+				"askLater": "Sua resposta fica guardada para este tipo de trabalho. Mude em Configurações → Modelos de IA → Onde o trabalho roda.",
+				"wait": "Esperar pelos meus",
+				"site": "Usar este site"
+			}
+		},
+		"nudity": {
+			"title": "Verificação de nudez",
+			"help": "Toda imagem de IA é verificada por um classificador de nudez (Marqo NSFW) na máquina na nuvem antes de ser salva. Ele avalia a imagem inteira: Padrão descarta imagens que classifica como claramente explícitas e mantém as limítrofes marcadas como sugestivas. Rigoroso também descarta o que Padrão mantém como sugestivo.",
+			"cloudLabel": "Imagens feitas na nuvem",
+			"cloudHelp": "Roda na máquina antes de qualquer coisa ser armazenada. Padrão é o mais permissivo que a nuvem permite.",
+			"cloudAria": "Verificação de nudez para imagens feitas na nuvem"
+		},
+		"nudenetLevels": {
+			"off": "Desligado",
+			"standard": "Padrão (padrão da nuvem)",
+			"strict": "Rigoroso"
+		},
+		"machines": {
+			"title": "Exportações, legendas, narração e tradução",
+			"intro": "Para cada tipo de trabalho, coloque em ordem os lugares onde ele pode rodar. Quando surge um trabalho, o primeiro lugar que pode o faz; se falhar, o próximo. Guardado neste navegador e na sua conta quando você entrou.",
+			"noSpaces": "Vincule um Space do Hugging Face em Configurações → Minha GPU para adicioná-lo aqui.",
+			"rows": {
+				"export": {
+					"label": "Exportação de vídeo",
+					"help": "Exportações MP4 e WebM."
+				},
+				"gif": {
+					"label": "GIF",
+					"help": "Exportações GIF."
+				},
+				"captions": {
+					"label": "Legendas",
+					"help": "Legendas a partir da fala de um clipe."
+				},
+				"narration": {
+					"label": "Narração",
+					"help": "Narrações a partir de um roteiro, com uma voz integrada. Uma voz clonada sempre fala neste dispositivo."
+				},
+				"translation": {
+					"label": "Tradução",
+					"help": "Roteiros e legendas em outro idioma."
+				}
+			},
+			"places": {
+				"device": "Este dispositivo",
+				"cloud": "A nuvem do Action Editor",
+				"space": "Seu Space {name}",
+				"desktop": "O app em {name}"
+			},
+			"notes": {
+				"cloudNeedsAccount": "precisa de uma conta gratuita"
+			},
+			"usePlace": "Usar {place} para {task}",
+			"moveUp": "Subir {place} em {task}",
+			"moveDown": "Descer {place} em {task}",
+			"skipped": "Um lugar que não pode fazer o trabalho é pulado: este dispositivo sem codificador nesse tamanho ou sem modelo para ele, um Space sem a ferramenta, a nuvem sem conta."
+		},
+		"deviceRows": {
+			"runners": {
+				"here": "Este navegador",
+				"thisMachine": "Esta máquina",
+				"site": "Nuvem"
+			},
+			"auto": "Auto: o site decide a cada vez",
+			"autoAria": "{task}: Auto",
+			"moveUp": "Subir {runner} em {task}",
+			"moveDown": "Descer {runner} em {task}"
+		}
+	},
+	"browserAi": {
+		"about": "cerca de",
+		"aboutSize": "cerca de {size}",
+		"families": {
+			"llm": "o modelo de IA",
+			"kokoro": "voz Kokoro",
+			"whisper": "transcrição Whisper",
+			"chatterbox": "clone de voz Chatterbox",
+			"talking-portrait": "retrato falante",
+			"clip": "visão CLIP",
+			"text-embed": "busca por significado",
+			"tesseract": "OCR",
+			"ffmpeg": "ferramentas de vídeo",
+			"translate": "tradução",
+			"nudenet": "verificação de nudez",
+			"speakers": "vozes de quem está falando",
+			"detector": "detecção de objetos",
+			"dino": "aparência da cena",
+			"face-embed": "rostos",
+			"ocr": "texto na tela",
+			"mediapipe-segmenter": "remoção de fundo",
+			"mediapipe-pose": "pose"
+		}
+	},
+	"picker": {
+		"scopes": {
+			"primary": {
+				"label": "Modelo principal",
+				"description": "Toda tarefa usa este modelo, a menos que tenha sua própria escolha abaixo. Um modelo fica carregado entre Gerar e o Diretor de IA."
+			},
+			"director": {
+				"label": "Diretor de IA",
+				"description": "Built In AI responde a partir da máquina com GPU. Um modelo de navegador de 3B para cima responde nesta aba e controla as mesmas ferramentas."
+			}
+		},
+		"categories": {
+			"clipping": {
+				"label": "Recorte",
+				"description": "Detecção de clipes, pontuação e refinamento dos limites"
+			},
+			"contentWriting": {
+				"label": "Redação de conteúdo",
+				"description": "Legendas sociais precisam de pelo menos um modelo de 4B. Roteiros de apresentador, Diretor de IA, modelos de vídeo e slides"
+			},
+			"svgGraphics": {
+				"label": "Gráficos SVG",
+				"description": "Gere gráficos vetoriais a partir de descrições em texto"
+			}
+		},
+		"models": {
+			"qwen3Vl2b": "O modelo de imagem para descrever, perguntar, comparar, objetos e OCR na aba: um desktop com espaço para 2 GB",
+			"qwen3_0_6b": "Pequeno e rápido para análise de clipes. Textos sociais precisam de um modelo de 4B, ou rodam na máquina de linguagem",
+			"qwen25Coder15b": "Especialista em código — o melhor modelo pequeno para escrever SVG limpo",
+			"qwen3_1_7b": "Análise de maior qualidade — bom para metadados sociais detalhados",
+			"phi35Mini": "Modelo de raciocínio da Microsoft — saída estruturada forte",
+			"qwen35_4b": "Diretor de IA no navegador — planeja apresentações e clipes em um esquema JSON (precisa de 6+ GB de RAM)",
+			"qwen35_4bMlc": "Build WebGPU do modelo de navegador do Diretor de IA (cerca de 4 GB de VRAM)",
+			"qwen35_9bMlc": "Modelo de GPU de maior qualidade (WebGPU, 12 GB+ de VRAM) — melhores textos sociais",
+			"qwen38_27b": "Clore llama-server Q4_K_M — nunca oferecido em celulares"
+		},
+		"backends": {
+			"remote": "Máquina com GPU"
+		},
+		"starting": "Iniciando…",
+		"loadNote": {
+			"declined": "Não baixado. Pressione Carregar quando quiser.",
+			"declinedSize": "Não baixado ({size}). Pressione Carregar quando quiser.",
+			"busy": "Não foi possível carregar: a IA deste navegador está ocupada com outro trabalho. Tente de novo quando terminar.",
+			"failed": "Não foi possível carregar: {message}"
+		},
+		"notDownloadedAsk": "Ainda não baixado. Você será consultado antes do download.",
+		"notDownloadedAskSize": "Ainda não baixado ({size}). Você será consultado antes do download.",
+		"menu": {
+			"loadingPct": "Carregando… {pct}%",
+			"ready": "Pronto neste navegador",
+			"couldNotLoad": "Não foi possível carregar",
+			"notDownloaded": "Ainda não baixado",
+			"notDownloadedSize": "Ainda não baixado ({size})",
+			"loadsHere": "Carrega neste navegador",
+			"aiModel": "Modelo de IA",
+			"inThisBrowser": "Neste navegador",
+			"claudePlan": "Claude",
+			"claudePlanNote": "As respostas vêm do Claude, no seu próprio plano do Claude. O Claude pergunta antes da primeira.",
+			"claudeModel": "Modelo do Claude",
+			"claudeAutoModel": "Modelo automático",
+			"claudeEffort": "Esforço de raciocínio",
+			"claudeAutoEffort": "Esforço automático",
+			"claudeEffortLow": "Esforço baixo",
+			"claudeEffortMedium": "Esforço médio",
+			"claudeEffortHigh": "Esforço alto",
+			"claudeFellBack": "{model} não pôde responder no seu plano do Claude, então o modelo habitual do Claude respondeu.",
+			"yourKey": "Sua chave"
+		},
+		"loadedLower": "carregado",
+		"loaded": "Carregado",
+		"loadingBadge": "Carregando",
+		"builtinOption": "{name} (máquina com GPU)",
+		"ownKeyOption": "{name} (sua chave)",
+		"params": "{count} parâmetros",
+		"resident": "{size} residente",
+		"heavyShort": "Pesado para este dispositivo",
+		"waitingForAnswer": "Aguardando sua resposta…",
+		"loadingEllipsis": "Carregando…",
+		"loadNow": "Carregar agora",
+		"unload": "Descarregar",
+		"changeModel": "Trocar modelo",
+		"downloadSize": "Download: {size}",
+		"heavyWarning": "Este modelo pode ser grande demais para este dispositivo e pode carregar devagar ou ficar sem memória. Recomenda-se um modelo menor.",
+		"loadedNow": "Carregado agora: {model}. Carregar este o substitui assim que nada estiver usando-o.",
+		"loadingModel": "Carregando modelo…",
+		"loadNamed": "Carregar {model}",
+		"loadModel": "Carregar modelo"
+	},
+	"status": {
+		"sources": {
+			"override": "sua configuração",
+			"aiWindow": "a janela de IA",
+			"proven": "o que este navegador já suportou",
+			"staircase": "um teste de memória",
+			"crowdPrior": "dispositivos semelhantes",
+			"gpuTable": "o modelo da GPU",
+			"heapLimit": "o limite do heap JS",
+			"deviceMemory": "o deviceMemory do Chrome",
+			"default": "um padrão"
+		},
+		"preload": {
+			"notStarted": "Pré-carregamento ocioso: não iniciado",
+			"loading": "Carregando {model}…",
+			"warm": "{model} está pronto",
+			"failed": "Falha no pré-carregamento: {reason}",
+			"waitingPressure": "Pré-carregamento ocioso: aguardando a pressão de memória diminuir ({level})",
+			"idle": "Pré-carregamento ocioso: {reason}",
+			"reasons": {
+				"preloadOff": "desligado nas suas configurações",
+				"freePolicy": "desligado: esta máquina libera modelos agressivamente",
+				"mobile": "desligado em celulares",
+				"saveData": "desligado enquanto a Economia de dados estiver ativa",
+				"alreadyLoaded": "um modelo já está carregado",
+				"blocked": "pausado: este modelo travou a aba recentemente",
+				"cacheUnknown": "aguardando: não é possível saber se o modelo foi baixado",
+				"notCached": "aguardando: o modelo ainda não foi baixado (o primeiro uso faz o download)",
+				"hidden": "aguardando esta aba ficar visível",
+				"noInteraction": "aguardando um primeiro clique ou tecla",
+				"inputRecent": "aguardando {seconds} s sem interação",
+				"workRunning": "aguardando a tarefa em execução terminar",
+				"leaseActive": "aguardando: outro modelo está carregando ou em uso",
+				"wouldEvict": "aguardando: carregá-lo tiraria outro modelo da memória"
+			}
+		},
+		"probe": {
+			"gpu": "GPU: {name} ({where}) · {build}",
+			"gpuClass": {
+				"unified": "memória unificada",
+				"integrated": "integrada",
+				"discrete": "dedicada"
+			},
+			"build": {
+				"wllamaGpu": "build GPU do wllama",
+				"webllmOnly": "só WebLLM"
+			},
+			"cpu": "CPU: {threads, plural, one {# thread} other {# threads}}",
+			"cpuNotIsolated": "CPU: {threads, plural, one {# thread} other {# threads}}, sem isolamento"
+		},
+		"staircaseNotMeasured": "não medido",
+		"staircaseConfirmed": "{size} confirmado",
+		"ago": {
+			"seconds": "há {count}s",
+			"minutes": "há {count} min",
+			"hours": "há {count} h"
+		},
+		"where": {
+			"worker": "o worker de IA compartilhado deste navegador",
+			"otherTab": "outra aba deste navegador"
+		},
+		"remoteCall": {
+			"asking": "{what}: consultando {where}…",
+			"running": "{what}: rodando em {where}",
+			"waiting": "{what}, carregado em {where}: aguardando {jobs, plural, one {# tarefa} other {# tarefas}} na frente",
+			"waitingTabs": "{what}, carregado em {where}: aguardando {jobs, plural, one {# tarefa} other {# tarefas}} de {tabs, plural, one {# outra aba} other {# outras abas}}"
+		},
+		"otherTabsBar": "Outras abas e sessões de editor ocultas",
+		"entry": {
+			"loading": "carregando",
+			"ready": "pronto",
+			"unloading": "descarregando",
+			"failed": "falhou",
+			"loadedOnce": "Carregado uma vez para o navegador inteiro; a memória dele é contada lá",
+			"inWhere": "em {where}",
+			"estimatedTitle": "Estimado por uma tabela, não medido",
+			"estimated": "est.",
+			"gpuBytes": "{size} GPU",
+			"sharedTitle": "Outras abas deste navegador usam esta cópia em vez de carregar a sua; ela não é descarregada enquanto fazem isso",
+			"sharedWith": "compartilhado com {tabs, plural, one {# aba} other {# abas}}",
+			"sharedWithWaiting": "compartilhado com {tabs, plural, one {# aba} other {# abas}}, {queued} aguardando",
+			"keptForOthers": "mantido para outras abas",
+			"inUse": "{count} em uso",
+			"unpin": "Desafixar: permitir descarregar quando faltar memória",
+			"pin": "Fixar: manter carregado",
+			"cannotUnload": "Em uso; não é possível descarregar agora",
+			"unloadNow": "Descarregar agora"
+		},
+		"inBrowserAi": "IA no navegador",
+		"chipTitle": "Memória da IA no navegador",
+		"chip": "IA",
+		"chipModels": "IA · {count, plural, one {# modelo} other {# modelos}} · {size}",
+		"pressureShort": {
+			"ok": "ok",
+			"elevated": "elevada",
+			"critical": "crítica"
+		},
+		"starting": "A IA do navegador está iniciando…",
+		"pressure": {
+			"ok": "OK",
+			"elevated": "Memória ficando apertada",
+			"critical": "Pouca memória: pausando trabalho de IA ocioso"
+		},
+		"modeNow": {
+			"observe": "só observando",
+			"soft": "libera modelos ociosos",
+			"enforce": "aplicando o orçamento"
+		},
+		"loaded": "{size} carregado",
+		"loadedWithOthers": "{size} carregado + {other} em {count, plural, one {# outra aba} other {# outras abas}}",
+		"budgetShared": "orçamento {ram} RAM/GPU compartilhada",
+		"budgetSplit": "orçamento {ram} · GPU {vram}",
+		"budgetPending": "orçamento pendente",
+		"memoryAbout": "Memória: cerca de {size}",
+		"memoryFrom": "(de {source})",
+		"chromeCap": ", o Chrome só informa 8 GB ou mais",
+		"policyNow": "política {policy}",
+		"policies": {
+			"auto": "Automático",
+			"pin": "Manter modelos carregados",
+			"balanced": "Equilibrado",
+			"free": "Liberar agressivamente"
+		},
+		"noModels": "Nenhum modelo carregado.",
+		"othersTitle": "Carregados em outras abas deste navegador (contados no orçamento acima):",
+		"sharedWorker": "worker compartilhado",
+		"aiWindow": {
+			"connected": "Conectado: {threads, plural, one {# thread} other {# threads}}",
+			"using": "usando {size}",
+			"cachedThere": "{size} em cache lá",
+			"opening": "Abrindo…",
+			"lost": "A janela de IA parou de responder.",
+			"notOpen": "Não aberta. Abre uma pequena janela onde os modelos de linguagem rodam em {threads, plural, one {# thread} other {# threads}} em vez de 1, com números exatos de memória.",
+			"title": "Janela de IA",
+			"close": "Fechar",
+			"open": "Abrir janela de IA",
+			"onStart": "Ao iniciar",
+			"remindMe": "Lembrar-me",
+			"alwaysOffer": "Sempre oferecer",
+			"never": "Nunca",
+			"clearing": "Limpando…",
+			"clearCaches": "Limpar caches na janela"
+		},
+		"controls": {
+			"mode": "Modo",
+			"observe": "Só observar",
+			"soft": "Liberar modelos ociosos",
+			"enforce": "Aplicar orçamento",
+			"policy": "Política",
+			"advanced": "Avançado",
+			"ramBudget": "Orçamento de RAM (GB)",
+			"gpuBudget": "Orçamento de GPU (GB)",
+			"autoPlaceholder": "auto",
+			"memoryTest": "Teste de memória: {result}",
+			"measuring": "Medindo… {size}",
+			"measure": "Medir meu computador",
+			"cached": "Modelos em cache: {size}",
+			"cachedOf": "Modelos em cache: {size} de {quota}",
+			"mayEvict": "(o Chrome pode remover)",
+			"clearCaches": "Limpar caches de modelos",
+			"pausedAfterCrash": "Pausado após uma falha:",
+			"allowAgain": "Permitir este modelo de novo"
+		}
+	}
+}

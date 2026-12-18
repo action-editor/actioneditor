@@ -1,0 +1,394 @@
+{
+	"saveTemplateDialog": {
+		"title": "Salvar como modelo",
+		"saved": "Modelo salvo!",
+		"nameRequired": "O nome do modelo é obrigatório",
+		"descriptionRequired": "A descrição é obrigatória",
+		"saveFailed": "Não foi possível salvar o modelo",
+		"nameLabel": "Nome do modelo",
+		"namePlaceholder": "Meu modelo incrível",
+		"characters": "{count}/{max} caracteres",
+		"descriptionLabel": "Descrição",
+		"descriptionPlaceholder": "Descreva para que serve este modelo e como usá-lo...",
+		"category": "Categoria",
+		"categories": {
+			"social-media": "Redes sociais",
+			"business": "Negócios",
+			"personal": "Pessoal",
+			"slideshow": "Apresentação",
+			"intro-outro": "Abertura/Encerramento",
+			"lower-third": "Terço inferior",
+			"custom": "Personalizado"
+		},
+		"tags": "Tags (separadas por vírgula)",
+		"tagsPlaceholder": "intro, animado, youtube",
+		"author": "Nome do autor",
+		"authorPlaceholder": "Seu nome ou usuário",
+		"location": "Onde salvar",
+		"cloud": "Nuvem",
+		"local": "Local",
+		"cloudHint": "Salvo na nuvem e acessível de qualquer dispositivo",
+		"localHint": "Salvo no armazenamento do seu navegador",
+		"cancel": "Cancelar",
+		"saving": "Salvando...",
+		"save": "Salvar modelo"
+	},
+	"subtitleControls": {
+		"stylePreset": "Estilo predefinido",
+		"swatchHello": "Olá",
+		"swatchWorld": "Mundo",
+		"animation": "Animação",
+		"font": "Fonte",
+		"presetDefault": "Fonte do estilo ({font})",
+		"fontSize": "Tamanho da fonte",
+		"colors": "Cores",
+		"text": "Texto",
+		"highlight": "Destaque",
+		"background": "Fundo",
+		"previewHello": "Olá",
+		"previewBeautiful": "lindo",
+		"previewWorld": "mundo",
+		"presets": {
+			"default": "Padrão",
+			"bold-impact": "Impacto",
+			"neon-glow": "Neon",
+			"soft-pastel": "Pastel suave",
+			"cinema-black": "Cinema",
+			"minimal-outline": "Contorno"
+		},
+		"animations": {
+			"karaoke": "Karaokê",
+			"highlight": "Palavra em destaque",
+			"pop": "Pop",
+			"fade": "Esmaecer",
+			"slide": "Deslizar",
+			"bounce": "Quicar",
+			"typewriter": "Máquina de escrever",
+			"none": "Nenhuma"
+		},
+		"sizes": {
+			"XS": "Muito pequeno",
+			"S": "Pequeno",
+			"M": "Médio",
+			"L": "Grande",
+			"XL": "Muito grande"
+		}
+	},
+	"aspectRatioMatchDialog": {
+		"title": "Igualar às dimensões do vídeo?",
+		"description": "O vídeo que você está adicionando tem dimensões diferentes das do seu modelo atual.",
+		"videoDimensions": "Dimensões do vídeo",
+		"aspectRatio": "Proporção: {ratio}",
+		"currentTemplate": "Modelo atual",
+		"advice": "Atualizar as dimensões do modelo oferece a melhor experiência de edição e evita cortes na exportação.",
+		"keepCurrent": "Manter atual",
+		"matchVideo": "Igualar ao vídeo"
+	},
+	"musicLibraryDialog": {
+		"title": "Música e efeitos sonoros",
+		"subtitle": "Livres de royalties, adicionados em {seconds}s.",
+		"close": "Fechar"
+	},
+	"processingOverlay": {
+		"title": "Processando efeitos",
+		"tasksInProgress": "{count, plural, one {# tarefa em andamento} other {# tarefas em andamento}}",
+		"overall": "Progresso geral",
+		"wait": "Aguarde enquanto os efeitos são aplicados...",
+		"status": {
+			"queued": "na fila",
+			"processing": "processando",
+			"completed": "concluída",
+			"failed": "falhou"
+		},
+		"types": {
+			"background-removal": "Remoção de fundo",
+			"auto-reframe": "Reenquadramento automático",
+			"color-grading": "Correção de cor",
+			"effects": "Efeitos de vídeo"
+		}
+	},
+	"cardsGraph": {
+		"speaker": "Locutor {number}",
+		"cardCount": "{count, plural, one {# cartão} other {# cartões}}",
+		"kinds": {
+			"person": "pessoa",
+			"topic": "tema",
+			"product": "produto",
+			"logo": "logo",
+			"object": "objeto",
+			"place": "lugar",
+			"text": "texto"
+		},
+		"edges": {
+			"next": "Próximo",
+			"topic": "Mesmo tema",
+			"entity": "Mesma pessoa ou coisa",
+			"speaker": "Mesmo locutor",
+			"look": "Parecidos",
+			"question_answer": "Pergunta → resposta",
+			"claim_proof": "Afirmação → prova",
+			"setup_payoff": "Preparação → desfecho",
+			"same_point": "Mesmo ponto",
+			"contradiction": "Contradiz",
+			"response": "Resposta",
+			"continues": "Continua"
+		},
+		"back": "Voltar",
+		"goToPlaying": "Ir para o que está tocando",
+		"playCard": "Reproduzir este cartão",
+		"startFrom": "Começar por",
+		"earlier": "Anteriores",
+		"range": "Cartões {from}–{to} de {total}",
+		"later": "Próximos"
+	},
+	"bulkGenerate": {
+		"wrapCopied": "Moldura copiada para que as edições fiquem neste clipe.",
+		"wrapCopyFailed": "Não foi possível copiar esta moldura",
+		"openToDuplicate": "Abra este pipeline no editor para duplicar modelos.",
+		"renamedWithProblems": "Renomeado para {to}, com problemas",
+		"couldNotUpdate": "Não foi possível atualizar {list}",
+		"renamed": "{from} renomeado para {to}",
+		"cantRename": "Não é possível renomear esse campo",
+		"renameFailed": "Falha ao renomear",
+		"previewFailed": "Não foi possível pré-visualizar essa linha",
+		"forkFailed": "Não foi possível bifurcar essa linha",
+		"unforkFailed": "Não foi possível desfazer a bifurcação dessa linha"
+	},
+	"templateComponentsModal": {
+		"title": "Componente de modelo",
+		"subtitle": "Layouts para esta tela ({ratio}). Inseridos no cursor de reprodução como etapas de desfazer separadas.",
+		"insertFailed": "Não foi possível inserir {name}",
+		"insertFailedGeneric": "Falha ao inserir",
+		"inserting": "Inserindo…",
+		"chips": {
+			"all": "Todos",
+			"title": "Título",
+			"content": "Conteúdo",
+			"fitted": "Ajustado",
+			"footage": "Filmagem",
+			"slideshow": "Apresentação"
+		},
+		"roles": {
+			"title": "título",
+			"section": "seção",
+			"content": "conteúdo",
+			"outro": "encerramento",
+			"footage": "filmagem",
+			"expander": "expansor"
+		},
+		"kinds": {
+			"title": {
+				"name": "Título",
+				"description": "Cartão de abertura: título grande e subtítulo opcional."
+			},
+			"section": {
+				"name": "Seção",
+				"description": "Quebra de capítulo: um título."
+			},
+			"title_body": {
+				"name": "Título e parágrafo",
+				"description": "Título com um parágrafo de texto."
+			},
+			"title_bullets": {
+				"name": "Título e tópicos",
+				"description": "Título com uma lista de tópicos. Padrão: uma linha a cada 2 s, as linhas permanecem."
+			},
+			"split_media_start": {
+				"name": "Mídia e depois texto",
+				"description": "Primeiro a mídia (em cima no vertical, à esquerda no horizontal), depois título e texto."
+			},
+			"split_media_end": {
+				"name": "Texto e depois mídia",
+				"description": "Primeiro título e texto, depois a mídia (embaixo no vertical, à direita no horizontal)."
+			},
+			"split_video_end": {
+				"name": "Texto e depois vídeo",
+				"description": "Primeiro título e texto, depois um clipe tocando (embaixo no vertical, à direita no horizontal)."
+			},
+			"video_and_image": {
+				"name": "Vídeo ao lado de uma foto",
+				"description": "Um clipe tocando ao lado de uma imagem (empilhados no vertical, lado a lado no horizontal), com um título."
+			},
+			"media_frame": {
+				"name": "Título e mídia",
+				"description": "Título com uma imagem ou vídeo grande."
+			},
+			"full_bleed": {
+				"name": "Mídia em tela cheia",
+				"description": "A mídia preenche o quadro, com um título por cima."
+			},
+			"media_sequence": {
+				"name": "Sequência de mídia",
+				"description": "Apresentação de imagens em quadro cheio (transição cruzada por padrão)."
+			},
+			"media_sequence_title": {
+				"name": "Sequência de mídia com título",
+				"description": "Título e uma sequência de imagens."
+			},
+			"two_column": {
+				"name": "Duas colunas",
+				"description": "Título com colunas de texto à esquerda e à direita."
+			},
+			"quote": {
+				"name": "Citação",
+				"description": "Citação grande com autoria que aparece depois."
+			},
+			"stat": {
+				"name": "Número",
+				"description": "Número grande, rótulo e contexto."
+			},
+			"three_up": {
+				"name": "Três cartões",
+				"description": "Título e três cartões que entram escalonados da esquerda para a direita."
+			},
+			"cta": {
+				"name": "Chamada para ação",
+				"description": "Cartão final com título, texto e linha de CTA."
+			},
+			"footage": {
+				"name": "Filmagem",
+				"description": "Clipe em tela cheia, cortado para preencher."
+			},
+			"footage_title": {
+				"name": "Filmagem com título",
+				"description": "Clipe em tela cheia com um título por cima."
+			},
+			"footage_lower_third": {
+				"name": "Filmagem com terço inferior",
+				"description": "Clipe em tela cheia com nome/título no terço inferior."
+			},
+			"fitted_media": {
+				"name": "Mídia ajustada",
+				"description": "Encaixa um clipe de outra proporção (9:16 em 16:9 ou o contrário) com faixas."
+			},
+			"fitted_media_title": {
+				"name": "Mídia ajustada + título",
+				"description": "Clipe encaixado com 2–3 linhas de título na faixa que sobra."
+			},
+			"fitted_media_captions": {
+				"name": "Mídia ajustada + legendas",
+				"description": "Clipe encaixado com legendas karaokê na faixa oposta."
+			},
+			"fitted_media_title_captions": {
+				"name": "Mídia ajustada + título + legendas",
+				"description": "Título branco (2–3 linhas) na faixa principal, mídia centralizada e legendas karaokê na outra faixa."
+			},
+			"slideshow": {
+				"name": "Apresentação com IA",
+				"description": "Expansor: planeja N slides internos a partir de SOURCE/MEDIA, cada um de um tipo atômico do catálogo. Repetível; fica ao lado de filmagens e CTAs."
+			}
+		}
+	},
+	"collaboratorRemoval": {
+		"couldNotRemove": "Não foi possível remover",
+		"remove": "Remover",
+		"removePrompt": "Remover?",
+		"confirmLabel": "Confirmar: {title}",
+		"cancel": "Cancelar",
+		"removed": "{label} removido.",
+		"undo": "Desfazer"
+	},
+	"generatedVideosDropdown": {
+		"review": "Revisar um vídeo gerado",
+		"count": "Vídeos gerados ({count})",
+		"video": "Vídeo"
+	},
+	"objectGlbPreview": {
+		"loadFailed": "Não foi possível carregar este modelo 3D",
+		"loading": "Carregando prévia 3D…",
+		"stopWalk": "Parar caminhada",
+		"playWalk": "Reproduzir caminhada",
+		"capture": "Capturar quadro"
+	},
+	"backgroundPresetPicker": {
+		"none": "Sem fundo",
+		"categories": {
+			"all": "Todos",
+			"solid": "Sólido",
+			"gradient": "Gradiente",
+			"mesh": "Malha",
+			"pattern": "Padrão"
+		},
+		"presets": {
+			"solid-black": "Preto",
+			"solid-white": "Branco",
+			"solid-slate": "Ardósia",
+			"solid-zinc": "Zinco",
+			"solid-red": "Vermelho",
+			"solid-blue": "Azul",
+			"solid-green": "Verde",
+			"solid-purple": "Roxo",
+			"gradient-sunset": "Pôr do sol",
+			"gradient-ocean": "Oceano",
+			"gradient-forest": "Floresta",
+			"gradient-lavender": "Lavanda",
+			"gradient-midnight": "Meia-noite",
+			"gradient-rose": "Rosa",
+			"gradient-gold": "Ouro",
+			"gradient-noir": "Noir",
+			"radial-spotlight": "Holofote",
+			"radial-glow": "Brilho",
+			"mesh-aurora": "Aurora",
+			"mesh-nebula": "Nebulosa",
+			"mesh-candy": "Doce",
+			"mesh-sunset-beach": "Praia",
+			"pattern-grid-dark": "Grade escura",
+			"pattern-grid-light": "Grade clara",
+			"pattern-dots-dark": "Pontos escuros",
+			"pattern-dots-light": "Pontos claros",
+			"pattern-noise-dark": "Granulação de filme",
+			"waves-ocean": "Ondas do oceano",
+			"waves-sunset": "Ondas ao pôr do sol",
+			"aurora-borealis": "Boreal"
+		}
+	},
+	"editorInterface": {
+		"actionHistory": "Histórico de ações"
+	},
+	"machineSaveButtons": {
+		"none": "Salve exportações no HighLevel, S3 ou na sua conta do Action Editor: <link>conecte uma nesta máquina</link>",
+		"saved": "Salvo em {label}",
+		"saving": "Salvando em {label}…",
+		"save": "Salvar em {label}"
+	},
+	"momentList": {
+		"playFromSr": "Reproduzir de",
+		"playFrom": "Reproduzir de {time}",
+		"wholeVideo": "Vídeo inteiro",
+		"coverage": "{percent}% do vídeo",
+		"more": "+{count} mais",
+		"sources": {
+			"name": "nome do arquivo",
+			"transcript": "falado",
+			"caption": "descrição",
+			"ocr": "na tela",
+			"object": "objeto",
+			"entity": "marcado",
+			"visual": "parece com",
+			"meaning": "mesmo significado"
+		},
+		"label": "Momentos"
+	},
+	"visionBoxOverlay": {
+		"face": "Rosto"
+	},
+	"maskDrawOverlay": {
+		"hint": "Arraste para desenhar uma máscara · Esc para cancelar"
+	},
+	"motionPathHandles": {
+		"removePoint": "Remover ponto"
+	},
+	"trackLane": {
+		"aiScene": "Cena de IA"
+	},
+	"scheduledWork": {
+		"generateImageOnGpu": "Gerar imagem na sua GPU",
+		"exportVideo": "Exportar vídeo"
+	},
+	"productLabPanel": {
+		"newSection": "Novo: {noun}"
+	},
+	"trackAddButton": {
+		"newCaption": "Nova legenda"
+	}
+}

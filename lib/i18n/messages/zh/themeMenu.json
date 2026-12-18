@@ -1,0 +1,13 @@
+{
+	"darkMode": "深色模式",
+	"textSize": "文字大小",
+	"textSizes": {
+		"normal": "标准",
+		"large": "大",
+		"larger": "更大"
+	},
+	"saveToAccount": "保存到我的账户",
+	"signInToSave": "登录后可保存到你的账户",
+	"everyBrowser": "你登录的所有浏览器",
+	"thisBrowserOnly": "仅此浏览器"
+}

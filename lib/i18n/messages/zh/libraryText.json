@@ -1,0 +1,249 @@
+{
+	"confirm": {
+		"cancel": "取消",
+		"ok": "确定",
+		"delete": "删除",
+		"remove": "移除",
+		"disconnect": "断开连接"
+	},
+	"history": {
+		"cantUndo": "无法撤销“{what}”",
+		"cantRedo": "无法重做“{what}”",
+		"stepStays": "该步骤仍保留在历史记录中；未做任何更改。",
+		"why": {
+			"clipGone": "它的片段已不在此项目中。",
+			"noTrack": "它没有记录片段所在的轨道。",
+			"editorPart": "编辑器中存放该片段的部分不可用。",
+			"noLongerApplies": "它已不再适用于此项目。",
+			"trackGone": "它的轨道已不存在，而该步骤没有记录是哪条轨道。"
+		}
+	},
+	"uploads": {
+		"andMore": "{names}等 {count} 个",
+		"uploadingOne": "正在上传 {name}…",
+		"uploadingMany": "正在上传 {count} 个文件…",
+		"uploadingOneBody": "上传完成后，模板会保留它。",
+		"uploadingManyBody": "{names}。上传完成后，模板会保留它们。",
+		"uploadedOne": "已上传 {name}",
+		"uploadedMany": "已上传 {count} 个文件",
+		"uploadedOneBody": "从下次保存起，模板会保留它。",
+		"uploadedManyBody": "从下次保存起，模板会保留它们。",
+		"notUploaded": "{name} 未上传",
+		"notUploadedBody": "它可以在此标签页中播放，但保存的模板中不会有它。请检查网络连接和存储空间，然后再次保存以重试。",
+		"keptOne": "{name} 仅在此浏览器中",
+		"keptMany": "{count} 个文件仅在此浏览器中",
+		"keptOneBody": "所有存储目标都已关闭，因此 {names} 未上传。它可以在这里播放，但保存的模板中不会有它。请在“导入内容保存到”中打开一个目标，然后保存。",
+		"keptManyBody": "所有存储目标都已关闭，因此 {names} 未上传。它们可以在这里播放，但保存的模板中不会有它们。请在“导入内容保存到”中打开一个目标，然后保存。",
+		"lateUpload": "{name} 在其模板关闭后才上传完成",
+		"lateUploadBody": "它在项目媒体中：重新打开该模板，并在那里为空片段选择它。",
+		"stillUploadingOne": "仍在上传：{names}。上传完成后，下次保存会保留它；请保持此标签页打开。",
+		"stillUploadingMany": "仍在上传：{names}。上传完成后，下次保存会保留它们；请保持此标签页打开。",
+		"failedList": "未上传：{names}。请检查网络连接和存储空间，然后再次保存以重试。",
+		"keptList": "所有存储目标都已关闭，因此 {names} 留在了此浏览器中。请在“导入内容保存到”中打开一个，然后再次保存。",
+		"madeHere": "在此标签页中创建且从未上传：{names}。",
+		"missingOne": "1 个文件不在已保存的模板中",
+		"missingMany": "{count} 个文件不在已保存的模板中",
+		"missingOneBody": "重新打开后，它的片段将缺少该文件。{details}",
+		"missingManyBody": "重新打开后，它们的片段将缺少这些文件。{details}",
+		"couldNotAdd": "无法添加 {name}",
+		"unreadable": "无法读取该文件。",
+		"noSound": "此文件没有声音",
+		"noSoundBody": "{name} 没有可放到音频轨道上的音频。",
+		"addedTo": "已添加到 {track}"
+	},
+	"voiceover": {
+		"captionsSkipped": "已跳过字幕",
+		"ready": "配音已就绪",
+		"readyBody": "{seconds} 秒语音。",
+		"failed": "配音失败",
+		"triedNext": "{name} 无法朗读：正在尝试下一个位置…",
+		"nowhere": "你的顺序中没有能用这个声音朗读的位置。请在 AI 模型 → 工作运行位置 中开启此设备或添加一个 Space。"
+	},
+	"talkingPortrait": {
+		"notMade": "未生成说话肖像",
+		"ready": "说话肖像已就绪",
+		"liteBody": "轻量口型预览 · {seconds} 秒。发布 JoyVASA/LivePortrait 包以使用神经渲染。",
+		"neuralBody": "神经渲染 · {seconds} 秒 · {width}×{height}",
+		"failed": "说话肖像失败"
+	},
+	"localMotion": {
+		"ready": "本地运动已就绪",
+		"cameraMoveBody": "静帧上的镜头运动（{move}）· {frames} 帧，{fps} fps。",
+		"driftBody": "静帧上的镜头漂移 · {frames} 帧，{fps} fps。",
+		"failed": "本地运动失败"
+	},
+	"scriptCaptions": {
+		"evenTitle": "字幕已均匀分布",
+		"evenBody": "语音模型未下载，因此字幕未与声音对齐。再次生成字幕即可下载它。"
+	},
+	"guestKeep": {
+		"title": "未保存在此电脑上",
+		"body": "重新加载后，{what} 将不在此项目的媒体库中。{why}",
+		"andMore": "{name}等 {count} 个",
+		"olderTab": "另一个标签页正用旧版编辑器打开此电脑上的文件：请关闭或重新加载该标签页。",
+		"notSaved": "此浏览器没有保存它。"
+	},
+	"replaceMedia": {
+		"noSound": "{name} 没有声音，而此媒体以音频形式播放。请选择有声音的文件。",
+		"uploadFailed": "新文件无法上传，因此未替换媒体。请检查网络连接和存储空间，然后重试。"
+	},
+	"sharedWithMe": {
+		"loadFailed": "无法加载共享文件"
+	},
+	"keyboard": {
+		"rippleDeleteFailed": "无法波纹删除",
+		"lockedTracks": "{count, plural, other {锁定的轨道 {names} 在剪切点之后有内容，会与其他内容不同步。请先解锁。}}"
+	},
+	"audioSync": {
+		"synced": "{count, plural, other {已将 # 个片段同步到节拍}}"
+	},
+	"directorStudio": {
+		"preparing": "正在准备…",
+		"saved": "已保存到审核队列。",
+		"saveFailed": "保存失败。"
+	},
+	"fork": {
+		"confirmUnfork": "要为此行重新使用流水线模板吗？分叉会保留在你的模板库中。"
+	},
+	"processing": {
+		"waiting": "等待开始…",
+		"complete": "已完成",
+		"failed": "失败"
+	},
+	"directorVoice": {
+		"yourVoices": "你的声音"
+	},
+	"sourceAdd": {
+		"notStored": "已添加，但未保存",
+		"addedToTimeline": "已添加到时间线",
+		"inScene": "{name}，位于 3D 场景中，持续整个场景",
+		"captions": "{count, plural, other {来自 {name} 的 # 条字幕，按文件中的时间}}",
+		"at": "{name}，位于 {seconds} 秒"
+	},
+	"removal": {
+		"couldNotRemove": "无法移除（{status}）"
+	},
+	"rename": {
+		"updated": "已更新：{list}。",
+		"clips": "{count, plural, other {此模板上的 # 个片段}}",
+		"rows": "{count, plural, other {# 行}}",
+		"nothing": "没有其他地方使用它。"
+	},
+	"historyLabels": {
+		"editText": "编辑文本属性",
+		"editShape": "编辑形状属性",
+		"editSvg": "编辑 SVG 变换",
+		"editSticker": "编辑贴纸变换",
+		"editLottie": "编辑 Lottie 片段",
+		"editTransform": "编辑片段变换",
+		"editCaptionStyle": "编辑字幕样式",
+		"editMask": "编辑遮罩",
+		"retime": "更改片段速度",
+		"editMarkers": "编辑标记",
+		"editCaptions": "编辑字幕",
+		"editParticles": "编辑粒子效果",
+		"editScene": "编辑 3D 场景",
+		"editObject": "编辑 3D 对象",
+		"editBackgroundRemoval": "编辑背景移除",
+		"editAdjustmentLayers": "编辑调整图层",
+		"editCompound": "编辑复合片段",
+		"editMotionTracking": "编辑运动跟踪",
+		"editPhotoLayers": "编辑照片图层",
+		"editProperties": "编辑属性",
+		"createText": "创建文本片段",
+		"deleteText": "删除文本片段",
+		"createShape": "创建形状",
+		"deleteShape": "删除形状",
+		"importSvg": "导入 SVG",
+		"deleteSvg": "删除 SVG",
+		"addSticker": "添加贴纸",
+		"removeSticker": "移除贴纸",
+		"addLottie": "添加 Lottie",
+		"removeLottie": "移除 Lottie",
+		"addCaption": "添加字幕",
+		"deleteCaption": "删除字幕",
+		"createTimelineClip": "创建时间线片段",
+		"deleteTimelineClip": "删除时间线片段",
+		"createClip": "创建片段",
+		"deleteClip": "删除片段",
+		"editClipSettings": "编辑剪辑设置",
+		"addClip": "添加剪辑",
+		"removeClip": "移除剪辑"
+	},
+	"historySteps": {
+		"clipAdd": "添加片段",
+		"clipRemove": "删除片段",
+		"clipMove": "移动片段",
+		"clipTrim": "修剪片段",
+		"clipSplit": "分割片段",
+		"rippleDelete": "波纹删除",
+		"clipDuplicate": "复制片段",
+		"trackAdd": "添加轨道",
+		"trackRemove": "移除轨道",
+		"trackRename": "重命名轨道",
+		"keyframeAdd": "添加关键帧",
+		"keyframeRemove": "移除关键帧",
+		"transform": "变换片段",
+		"captionAdd": "添加字幕",
+		"captionRemove": "移除字幕"
+	},
+	"timelineSummary": {
+		"changes": "助手对时间线做了 {count} 处更改：{list}",
+		"more": "另外 {count} 项"
+	},
+	"timelineDrops": {
+		"captionsAdded": "已从 {name} 添加 {count} 条字幕",
+		"noCaptions": "无法从 {name} 读取字幕",
+		"modelAdded": "已将 {name} 添加到 3D 场景",
+		"modelFailed": "无法将 {name} 添加到 3D 场景"
+	},
+	"hfStudio": {
+		"batchShort": "已生成 {made} / {count} 张图片",
+		"keepCopyStopped": "已停止将副本保存到你的 Hugging Face 存储桶",
+		"keepCopyStoppedBody": "此任务的副本未能保存,因此已关闭保存副本。可在 设置 → 我的 GPU → 连接 中重新开启。"
+	},
+	"whereWorkRuns": {
+		"runners": {
+			"desktop": "这台电脑的本地 AI",
+			"gpu": "你的 GPU 机器",
+			"huggingface": "你的 Hugging Face"
+		},
+		"waiting": "正在等待{runners}",
+		"waitingBody": "只要其中一个能接手,这个任务就会开始。等待什么由 设置 → AI 模型 → 工作在哪里运行 决定。",
+		"notAnswered": "{runners}现在无法处理,也没有人在等待和本站之间做出选择。没有运行任何内容。请在 设置 → AI 模型 → 工作在哪里运行 中选择,或重试。",
+		"stopped": "已停止等待。没有运行任何内容。",
+		"gaveUp": "{runners}在 {minutes} 分钟内没有可用。没有在本站运行任何内容。启动其中一个后重试,或把这一行设为“使用本站”。",
+		"minutesOutNext": "请再运行一次:它会按 设置 → AI 模型 → 工作在哪里运行 中的这一行处理(下一个你自己的、等待或本站)。",
+		"pickedNotOn": "此任务被设为在{runners}上运行，但它现在无法接收。没有运行任何内容。请开启后重试，或在“运行于”中选择其他位置。",
+		"noSiteGpu": "本网站不在自己的机器上运行AI图像和视频。请在“设置 → 我的GPU”中连接你自己的位置（GPU机器或Hugging Face），或使用桌面应用。"
+	},
+	"machineLink": {
+		"notALink": "这不是 Action Editor 应用的链接。",
+		"linkUsed": "该链接已被使用或已过期（十分钟）。请在应用中生成新链接。",
+		"noAnswer": "应用在 {url} 没有响应：{reason}",
+		"wrongMachine": "该地址上的电脑不是生成此链接的那台。",
+		"foundNewAddress": "已找到新地址，正在尝试…",
+		"space": {
+			"unreachable": "无法连接到位于 {where} 的 Space。",
+			"notFound": "{where} 上没有 Space 响应：它可能已被删除或重命名。",
+			"different": "该地址以另一个 Space 的身份响应。",
+			"starting": "它的编辑器正在启动。",
+			"wrongKey": "你的 Space 使用了不同的密钥：请将其 AE_NODE_KEY 密钥设为设置时显示的那个，然后重启。",
+			"unknownBrowser": "你的 Space 不认识此浏览器：请将此浏览器的那一行加入其 AE_TRUSTED_KEYS 变量，然后重启。",
+			"notReady": "你的 Space 未能及时就绪。",
+			"notReadyWhy": "你的 Space 未能及时就绪（{why}）。",
+			"waking": "正在唤醒你的 Space…"
+		},
+		"app": {
+			"unreachable": "无法连接到位于 {where} 的 Action Editor 应用。请确认它在那台电脑上已打开。",
+			"notFound": "Action Editor 应用在 {where} 不再响应。请打开它；如果地址变了，请重新关联此浏览器。",
+			"different": "该地址以另一个 Action Editor 应用的身份响应。",
+			"starting": "它的编辑器正在启动。",
+			"wrongKey": "该地址上的 Action Editor 应用使用了不同的密钥（已重新设置或在另一台电脑上）。请在应用中生成新链接，并重新关联此浏览器。",
+			"unknownBrowser": "Action Editor 应用不再认识此浏览器。请在应用中生成新链接，并重新关联此浏览器。",
+			"notReady": "Action Editor 应用未能及时就绪。",
+			"notReadyWhy": "Action Editor 应用未能及时就绪（{why}）。",
+			"waking": "正在连接 Action Editor 应用…"
+		}
+	}
+}

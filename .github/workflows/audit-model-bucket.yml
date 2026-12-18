@@ -1,0 +1,41 @@
+name: Audit model bucket
+
+# Lists the public model mirror bucket and the objects in it that
+# third-party/restricted-models.json says must not be hosted. Deletes them only
+# when run with "delete" ticked. Uses the same secrets as Mirror Model Weights.
+on:
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: "Delete the restricted objects (otherwise a dry run)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Audit
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DELETE: ${{ inputs.delete }}
+        run: |
+          if [ "$DELETE" = "true" ]; then
+            node scripts/models-bucket-audit.mjs --delete | tee "$RUNNER_TEMP/audit.txt"
+          else
+            node scripts/models-bucket-audit.mjs | tee "$RUNNER_TEMP/audit.txt"
+          fi
+          { echo '```'; cat "$RUNNER_TEMP/audit.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

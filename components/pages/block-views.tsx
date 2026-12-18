@@ -1,0 +1,630 @@
+/**
+ * Each block type's view (lib/pages/blocks/): the markup the homepage had
+ * when it was written by hand, now drawn from a block's props. Rendered on the
+ * server, so the text is in the HTML crawlers and link previews read, and in
+ * the /admin → Pages preview. Styled by the landing page's stylesheet
+ * (components/guest-editor/guest-landing-css.ts), under `.ael-c`.
+ *
+ * Every text prop is printed as text: React escapes it, and links and picture
+ * addresses were checked when the page was saved (lib/pages/fields.ts). A text
+ * block's links and bold are read when it is drawn (lib/pages/links.ts).
+ *
+ * `ael-flow` marks the blocks that read as one piece: a block without a title
+ * of its own directly under one continues it, without a line between them
+ * (the stylesheet's `.ael-flow+…` rules). A block with a title starts anew.
+ */
+
+import type { ReactNode } from "react";
+import { GuestLandingClose } from "@/components/guest-editor/guest-landing-controls";
+import { GuestLandingPlans } from "@/components/guest-editor/guest-landing-plans";
+import { isShotName, Shot } from "@/components/guest-editor/landing-shot";
+import { EMBED_ALLOW, EMBED_SANDBOX, type Embed, embedFor, isSocialEmbed, videoFor } from "@/lib/pages/embeds";
+import { downloadFiles } from "@/lib/pages/downloads";
+import { ids, items, lines, phoneHref, safeEmail, str } from "@/lib/pages/fields";
+import { linkRel, type TextPart, textParts, textSegments } from "@/lib/pages/links";
+import type { AppBlockData, BlockViewContext, PageBlock } from "@/lib/pages/types";
+import { UPGRADE_TIERS } from "@/lib/plan/tiers";
+import { Downloads } from "./downloads";
+import { PageMedia } from "./page-media";
+import { SocialPost } from "./social-post";
+import { HeaderLogo } from "./site-look";
+
+type View = (input: { id: string; props: Record<string, unknown>; context: BlockViewContext }) => ReactNode;
+
+/** "Open the editor" and "Sign up", as in the hero and at the end. */
+function CtaRow({ openLabel, signUpLabel, context }: { openLabel: string; signUpLabel: string; context: BlockViewContext }) {
+	if (!openLabel && !signUpLabel) return null;
+	return (
+		<div className="ael-cta-row">
+			{openLabel ? (
+				<GuestLandingClose className="ael-btn ael-btn-primary ael-btn-lg" href={context.openHref}>
+					{openLabel}
+				</GuestLandingClose>
+			) : null}
+			{signUpLabel ? (
+				<a className="ael-btn ael-btn-ghost ael-btn-lg" href={context.signUpHref} rel="nofollow">
+					{signUpLabel}
+				</a>
+			) : null}
+		</div>
+	);
+}
+
+/** A feature that shows the address an AI client is given instead of a screenshot. */
+function ConnectCard({ label, steps, mcpUrl }: { label: string; steps: string; mcpUrl: string }) {
+	return (
+		<div className="ael-connect">
+			{label ? <span className="ael-connect-label">{label}</span> : null}
+			<code className="ael-code">{mcpUrl}</code>
+			<div className="ael-chips">
+				<span className="ael-chip">Claude</span>
+				<span className="ael-chip">ChatGPT</span>
+				<span className="ael-chip">Gemini</span>
+			</div>
+			{steps ? <p>{steps}</p> : null}
+		</div>
+	);
+}
+
+const hero: View = ({ props, context }) => (
+	<div className="ael-hero">
+		{str(props, "eyebrow") ? <span className="ael-eyebrow">{str(props, "eyebrow")}</span> : null}
+		<h1>{str(props, "headline")}</h1>
+		{str(props, "lead") ? <p className="ael-lead">{str(props, "lead")}</p> : null}
+		<CtaRow openLabel={str(props, "openLabel")} signUpLabel={str(props, "signUpLabel")} context={context} />
+		{str(props, "note") ? <p className="ael-note">{str(props, "note")}</p> : null}
+		{/* Narrow and touch screens only: there the editor waits out of sight until the page is closed.
+		    An own picture takes the screenshot's place, and on a page without the editor
+		    (`.ael-site`) it shows on every screen (components/pages/site-page.tsx). */}
+		{str(props, "picture") ? (
+			<div className="ael-hero-shot ael-hero-own">
+				{/* biome-ignore lint/performance/noImgElement: any picture the owner gives, at its own size */}
+				<img className="ael-shot" src={str(props, "picture")} alt={str(props, "shotAlt")} loading="lazy" decoding="async" />
+			</div>
+		) : str(props, "shotAlt") ? (
+			<div className="ael-hero-shot">
+				<Shot name="editor" alt={str(props, "shotAlt")} wide />
+			</div>
+		) : null}
+	</div>
+);
+
+const features: View = ({ props, context }) => (
+	<div className="ael-sec">
+		<h2>{str(props, "title")}</h2>
+		{str(props, "sub") ? <p className="ael-sub">{str(props, "sub")}</p> : null}
+		{items(props, "items").map((feature, index) => {
+			const picture = str(feature, "picture");
+			const own = str(feature, "image");
+			return (
+				// biome-ignore lint/suspicious/noArrayIndexKey: features have no id of their own, and the list is only ever drawn whole
+				<div className={index % 2 ? "ael-feat ael-feat-flip" : "ael-feat"} key={index}>
+					<div className="ael-feat-text">
+						<h3>{str(feature, "title")}</h3>
+						<ul className="ael-points">
+							{lines(feature, "points").map((point, i) => (
+								// biome-ignore lint/suspicious/noArrayIndexKey: points are plain lines with no id
+								<li key={i}>{point}</li>
+							))}
+						</ul>
+					</div>
+					{own ? (
+						// biome-ignore lint/performance/noImgElement: any picture the owner gives, at its own size
+						<img className="ael-shot" src={own} alt={str(feature, "alt")} loading="lazy" decoding="async" />
+					) : picture === "connect" ? (
+						<ConnectCard label={str(feature, "connectLabel")} steps={str(feature, "connectSteps")} mcpUrl={context.mcpUrl} />
+					) : isShotName(picture) ? (
+						<Shot name={picture} alt={str(feature, "alt")} />
+					) : null}
+				</div>
+			);
+		})}
+	</div>
+);
+
+const cards: View = ({ props }) => (
+	<div className="ael-sec">
+		<h2>{str(props, "title")}</h2>
+		<div className="ael-aud">
+			{items(props, "items").map((card, index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: cards have no id of their own
+				<div className="ael-card" key={index}>
+					<h3>{str(card, "name")}</h3>
+					<p>{str(card, "line")}</p>
+				</div>
+			))}
+		</div>
+	</div>
+);
+
+/** Someone's words; nothing at all until there are some. */
+const quote: View = ({ props }) => {
+	const words = str(props, "quote");
+	if (!words) return null;
+	const name = str(props, "name");
+	const role = str(props, "role");
+	return (
+		<div className="ael-sec ael-flow">
+			<figure className="ael-quote">
+				<blockquote>{words}</blockquote>
+				{name || role ? (
+					<figcaption>
+						{name ? <strong>{name}</strong> : null}
+						{role ? <span>{role}</span> : null}
+					</figcaption>
+				) : null}
+			</figure>
+		</div>
+	);
+};
+
+const facts: View = ({ props }) => (
+	<div className="ael-sec">
+		{str(props, "title") ? <h2>{str(props, "title")}</h2> : null}
+		<dl className="ael-facts">
+			{items(props, "items").map((item, index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: facts have no id of their own
+				<div key={index}>
+					<dt>{str(item, "label")}</dt>
+					<dd>{str(item, "value")}</dd>
+				</div>
+			))}
+		</dl>
+	</div>
+);
+
+const downloads: View = ({ props, context }) => {
+	const files = downloadFiles(props);
+	if (files.length === 0) return null;
+	const title = str(props, "title");
+	return (
+		<Downloads
+			title={title}
+			sub={str(props, "sub")}
+			files={files}
+			zipName={str(props, "zip") === "hide" ? null : str(props, "zipName") || title}
+			pagePath={context.pagePath}
+		/>
+	);
+};
+
+const contact: View = ({ props }) => {
+	const email = str(props, "email");
+	const phone = str(props, "phone");
+	const tel = phoneHref(phone);
+	return (
+		<div className="ael-sec">
+			{str(props, "title") ? <h2>{str(props, "title")}</h2> : null}
+			<address className="ael-contact">
+				{str(props, "name") ? <strong>{str(props, "name")}</strong> : null}
+				{str(props, "role") ? <span>{str(props, "role")}</span> : null}
+				{safeEmail(email) ? <a href={`mailto:${email}`}>{email}</a> : null}
+				{tel ? <a href={tel}>{phone}</a> : null}
+			</address>
+		</div>
+	);
+};
+
+const plans: View = ({ props, context }) => (
+	<div className="ael-sec">
+		<h2>{str(props, "title")}</h2>
+		<p className="ael-sub">{str(props, UPGRADE_TIERS.length > 0 ? "sub" : "subNoPlans")}</p>
+		<GuestLandingPlans signUpHref={context.signUpHref} />
+	</div>
+);
+
+const faq: View = ({ props }) => (
+	<div className="ael-sec">
+		<h2>{str(props, "title")}</h2>
+		<dl className="ael-faq">
+			{items(props, "items").map((item, index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: questions have no id of their own
+				<div key={index}>
+					<dt>{str(item, "q")}</dt>
+					<dd>{str(item, "a")}</dd>
+				</div>
+			))}
+		</dl>
+	</div>
+);
+
+const cta: View = ({ props, context }) => (
+	<div className="ael-end">
+		<h2>{str(props, "title")}</h2>
+		{str(props, "sub") ? <p className="ael-sub">{str(props, "sub")}</p> : null}
+		<CtaRow openLabel={str(props, "openLabel")} signUpLabel={str(props, "signUpLabel")} context={context} />
+	</div>
+);
+
+const heading: View = ({ props }) => (
+	<div className="ael-sec ael-flow">
+		<h2>{str(props, "text")}</h2>
+		{str(props, "sub") ? <p className="ael-sub">{str(props, "sub")}</p> : null}
+	</div>
+);
+
+/** A few words of a paragraph: plain, bold, a link, or a bold link. */
+function Words({ part, paid }: { part: TextPart; paid: boolean }) {
+	const words = part.bold ? <strong>{part.text}</strong> : part.text;
+	return part.href ? (
+		<a href={part.href} rel={linkRel(part.href, { paid })}>
+			{words}
+		</a>
+	) : (
+		words
+	);
+}
+
+/** Words with their bold and links. */
+function Line({ text: words, paid }: { text: string; paid: boolean }) {
+	return textParts(words).map((part, at) => (
+		// biome-ignore lint/suspicious/noArrayIndexKey: parts have no id of their own
+		<Words key={at} part={part} paid={paid} />
+	));
+}
+
+/** Paragraphs and bulleted lists (lib/pages/links.ts textSegments). */
+const text: View = ({ props }) => {
+	const title = str(props, "title");
+	const paid = str(props, "links") === "paid";
+	const paragraphs = str(props, "text").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+	if (!title && paragraphs.length === 0) return null;
+	return (
+		<div className="ael-sec ael-flow ael-text">
+			{title ? <h2>{title}</h2> : null}
+			{paragraphs.flatMap(textSegments).map((segment, index) =>
+				segment.kind === "list" ? (
+					// biome-ignore lint/suspicious/noArrayIndexKey: paragraphs have no id of their own
+					<ul key={index}>
+						{segment.items.map((item, n) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: items have no id of their own
+							<li key={n}>
+								<Line text={item} paid={paid} />
+							</li>
+						))}
+					</ul>
+				) : (
+					// biome-ignore lint/suspicious/noArrayIndexKey: paragraphs have no id of their own
+					<p key={index}>
+						<Line text={segment.text} paid={paid} />
+					</p>
+				),
+			)}
+		</div>
+	);
+};
+
+const image: View = ({ props }) => {
+	const src = str(props, "src");
+	if (!src) return null;
+	return (
+		<div className="ael-sec ael-flow">
+			{/* biome-ignore lint/performance/noImgElement: any address the owner gives, at its own size */}
+			<img className="ael-shot" src={src} alt={str(props, "alt")} loading="lazy" decoding="async" />
+		</div>
+	);
+};
+
+const button: View = ({ props }) => {
+	const label = str(props, "label");
+	const href = str(props, "href");
+	if (!label || !href) return null;
+	return (
+		<div className="ael-sec ael-flow ael-button">
+			<a
+				className={`ael-btn ael-btn-lg ${str(props, "style") === "ghost" ? "ael-btn-ghost" : "ael-btn-primary"}`}
+				href={href}
+				rel={linkRel(href, { paid: str(props, "links") === "paid" })}
+			>
+				{label}
+			</a>
+		</div>
+	);
+};
+
+/** A service's player in a frame of its own shape; it can never reach this site (EMBED_SANDBOX). */
+function Frame({ embed, title }: { embed: Embed; title: string }) {
+	const fixed = embed.height !== undefined;
+	return (
+		<div
+			className={`ael-frame${fixed ? " ael-frame-fixed" : ""}${!fixed && embed.aspect < 1 ? " ael-frame-tall" : ""}`}
+			style={fixed ? { height: embed.height } : { aspectRatio: String(embed.aspect) }}
+		>
+			<iframe
+				src={embed.src}
+				title={title}
+				loading="lazy"
+				sandbox={EMBED_SANDBOX}
+				allow={EMBED_ALLOW}
+				allowFullScreen
+				referrerPolicy="strict-origin-when-cross-origin"
+			/>
+		</div>
+	);
+}
+
+const video: View = ({ props }) => {
+	const source = videoFor(str(props, "src"));
+	if (!source) return null;
+	const caption = str(props, "caption");
+	const loop = str(props, "play") === "loop";
+	return (
+		<div className="ael-sec">
+			{source.kind === "player" ? (
+				<Frame embed={source.embed} title={caption || "Video"} />
+			) : (
+				<div className="ael-frame" style={{ aspectRatio: "16 / 9" }}>
+					{/* biome-ignore lint/a11y/useMediaCaption: the owner's own video; captions are in it when they made them */}
+					<video
+						src={source.src}
+						poster={str(props, "poster") || undefined}
+						controls={!loop}
+						autoPlay={loop}
+						muted={loop}
+						loop={loop}
+						playsInline
+						preload="metadata"
+						aria-label={caption || undefined}
+					/>
+				</div>
+			)}
+			{caption ? <p className="ael-caption">{caption}</p> : null}
+		</div>
+	);
+};
+
+const embed: View = ({ props }) => {
+	const found = embedFor(str(props, "url"));
+	if (!found) return null;
+	const caption = str(props, "caption");
+	const title = str(props, "title") || caption || found.provider;
+	return (
+		<div className="ael-sec">
+			{isSocialEmbed(found) ? <SocialPost embed={found} title={title} /> : <Frame embed={found} title={title} />}
+			{caption ? <p className="ael-caption">{caption}</p> : null}
+		</div>
+	);
+};
+
+// ── App blocks (stage 4): a member's own things, loaded for the page (context.app) ──
+
+/** In the editor's preview there is nothing loaded: say how many were chosen. */
+function Chosen({ title, count }: { title: string; count: number }) {
+	return (
+		<div className="ael-sec">
+			{title ? <h2>{title}</h2> : null}
+			<p className="ael-sub">{count === 1 ? "1 chosen" : `${count} chosen`}</p>
+		</div>
+	);
+}
+
+function appData<T extends AppBlockData["type"]>(context: BlockViewContext, id: string, type: T): Extract<AppBlockData, { type: T }> | null {
+	const data = context.app?.data[id];
+	return data && data.type === type ? (data as Extract<AppBlockData, { type: T }>) : null;
+}
+
+const mediaGrid: View = ({ id, props, context }) => {
+	const title = str(props, "title");
+	const data = appData(context, id, "media");
+	if (!context.app || !data) return <Chosen title={title} count={ids(props, "items").length} />;
+	if (data.items.length === 0) return null;
+	return (
+		<div className="ael-sec">
+			{title ? <h2>{title}</h2> : null}
+			<div className="ael-media-grid">
+				{data.items.map((media) => (
+					<PageMedia key={media.id} media={media} unavailable={context.app?.labels.unavailable ?? ""} />
+				))}
+			</div>
+		</div>
+	);
+};
+
+const template: View = ({ id, props, context }) => {
+	const data = appData(context, id, "template");
+	const app = context.app;
+	const title = str(props, "title") || data?.name || "";
+	const text = str(props, "text");
+	if (app && data && !data.available) {
+		return (
+			<div className="ael-sec">
+				<p className="ael-media ael-media-gone">{app.labels.templateGone}</p>
+			</div>
+		);
+	}
+	return (
+		<div className="ael-sec ael-template">
+			{data?.video && app ? (
+				<PageMedia media={data.video} unavailable={app.labels.unavailable} />
+			) : data?.thumb ? (
+				// biome-ignore lint/performance/noImgElement: the template's own picture through a short-lived link
+				<img className="ael-shot" src={data.thumb} alt="" loading="lazy" decoding="async" />
+			) : null}
+			{title ? <h2>{title}</h2> : null}
+			{text ? <p className="ael-sub">{text}</p> : null}
+			{app ? (
+				<form method="post" action="/api/pages/copy">
+					<input type="hidden" name="handle" value={app.handle} />
+					<input type="hidden" name="block" value={id} />
+					<button type="submit" className="ael-btn ael-btn-primary ael-btn-lg">
+						{app.signedIn ? app.labels.openCopy : app.labels.signInToCopy}
+					</button>
+				</form>
+			) : (
+				<span className="ael-btn ael-btn-primary ael-btn-lg">Open a copy in the editor</span>
+			)}
+		</div>
+	);
+};
+
+const storyline: View = ({ id, props, context }) => {
+	const data = appData(context, id, "storyline");
+	const app = context.app;
+	const title = str(props, "title") || data?.name || "";
+	if (!app || !data) return <Chosen title={title || "Storyline"} count={ids(props, "storyline").length} />;
+	if (!data.available) {
+		return (
+			<div className="ael-sec">
+				<p className="ael-media ael-media-gone">{app.labels.storylineGone}</p>
+			</div>
+		);
+	}
+	return (
+		<div className="ael-sec ael-storyline">
+			{title ? <h2>{title}</h2> : null}
+			{data.video ? <PageMedia media={data.video} unavailable={app.labels.unavailable} /> : null}
+			{data.scenes.length ? (
+				<ol className="ael-scenes">
+					{data.scenes.map((scene, index) => (
+						<li key={scene.id}>
+							{scene.frame ? (
+								// biome-ignore lint/performance/noImgElement: the scene's own picture through a short-lived link
+								<img src={scene.frame} alt={app.labels.scene(index + 1)} loading="lazy" decoding="async" />
+							) : null}
+							<div>
+								<strong>{app.labels.scene(index + 1)}</strong>
+								{scene.script ? <p>{scene.script}</p> : null}
+							</div>
+						</li>
+					))}
+				</ol>
+			) : null}
+		</div>
+	);
+};
+
+/** The top bar of the homepage and the owner's own pages (drawn at the top by GuestLanding and SitePage, never in the flow). */
+const header: View = ({ props, context }) => {
+	// Without a logo of its own: the site's logo (/admin → Design), else the name as text.
+	return (
+		<header className="ael-bar">
+			<HeaderLogo logo={str(props, "logo")} alt={str(props, "logoAlt")} homeHref={context.homeHref} />
+			<div className="ael-bar-actions">
+				{items(props, "links").map((link, index) =>
+					str(link, "label") && str(link, "href") ? (
+						// biome-ignore lint/suspicious/noArrayIndexKey: links have no id of their own
+						<a key={index} className="ael-bar-link" href={str(link, "href")} rel={linkRel(str(link, "href"), { follow: true })}>
+							{str(link, "label")}
+						</a>
+					) : null,
+				)}
+				{str(props, "signUpLabel") ? (
+					<a className="ael-btn ael-btn-ghost ael-bar-signup" href={context.signUpHref} rel="nofollow">
+						{str(props, "signUpLabel")}
+					</a>
+				) : null}
+				{str(props, "openLabel") ? (
+					<GuestLandingClose className="ael-btn ael-btn-primary" href={context.openHref}>
+						{str(props, "openLabel")}
+					</GuestLandingClose>
+				) : null}
+			</div>
+		</header>
+	);
+};
+
+/** The bottom links of the same pages, drawn at the bottom. */
+const footer: View = ({ props }) => (
+	<footer className="ael-foot">
+		{items(props, "links").map((link, index) =>
+			str(link, "label") && str(link, "href") ? (
+				// biome-ignore lint/suspicious/noArrayIndexKey: links have no id of their own
+				<a key={index} href={str(link, "href")} rel={linkRel(str(link, "href"), { follow: true })}>
+					{str(link, "label")}
+				</a>
+			) : null,
+		)}
+		{str(props, "note") ? <span>{str(props, "note")}</span> : null}
+	</footer>
+);
+
+/** The live editor's own block is drawn by HomepageBlocks (it holds the editor), never on its own. */
+const editor: View = () => null;
+
+/** Every block type's view, by type. test/pages.test.ts checks each type in lib/pages/blocks has one. */
+export const BLOCK_VIEWS: Record<string, View> = {
+	header,
+	footer,
+	hero,
+	editor,
+	features,
+	cards,
+	quote,
+	facts,
+	downloads,
+	contact,
+	plans,
+	faq,
+	cta,
+	heading,
+	text,
+	image,
+	video,
+	embed,
+	button,
+	clips: mediaGrid,
+	renders: mediaGrid,
+	template,
+	storyline,
+};
+
+/** One block, or nothing for a hidden block or an unknown type. */
+export function BlockView({ block, context }: { block: PageBlock; context: BlockViewContext }) {
+	const View = BLOCK_VIEWS[block.type];
+	if (!View || block.hidden) return null;
+	return <View id={block.id} props={block.props} context={context} />;
+}
+
+/**
+ * The homepage's blocks around the live editor: the blocks above it and the
+ * editor's bar in the page's top column, the editor's frame (`editor`, outside
+ * every `.ael-c`, so none of the page's rules reach it), then the blocks below.
+ * `blocks` holds one shown editor block: a homepage without one is drawn by
+ * components/pages/homepage-page.tsx instead.
+ */
+export function HomepageBlocks({ blocks: all, context, editor }: { blocks: PageBlock[]; context: BlockViewContext; editor: ReactNode }) {
+	// The header and footer are drawn around <main> (HomepageChrome), not in the flow.
+	const blocks = all.filter((b) => b.type !== "header" && b.type !== "footer");
+	const at = blocks.findIndex((b) => b.type === "editor");
+	const frame = blocks[at];
+	return (
+		<>
+			<div className="ael-c">
+				{blocks.slice(0, at).map((block) => (
+					<BlockView key={block.id} block={block} context={context} />
+				))}
+				<div className="ael-stage-bar">
+					{str(frame.props, "liveNote") ? <span className="ael-live">{str(frame.props, "liveNote")}</span> : null}
+					{str(frame.props, "fullScreenLabel") ? (
+						<GuestLandingClose className="ael-btn ael-btn-ghost ael-btn-sm">{str(frame.props, "fullScreenLabel")}</GuestLandingClose>
+					) : null}
+				</div>
+			</div>
+
+			{/* The editor. Outside `.ael-c`: none of the rules for the copy reach it. */}
+			<section className="ael-stage" data-guest-landing-stage="" aria-label={str(frame.props, "stageLabel") || undefined}>
+				{editor}
+			</section>
+
+			<div className="ael-c ael-rest">
+				{blocks.slice(at + 1).map((block) => (
+					<BlockView key={block.id} block={block} context={context} />
+				))}
+			</div>
+		</>
+	);
+}
+
+/**
+ * The homepage's header or footer: the page's own block when it has one
+ * (hidden: none at all), else `fallback` (the built-in one), in its column.
+ */
+export function HomepageChrome({ type, blocks, fallback, context }: { type: "header" | "footer"; blocks: PageBlock[]; fallback?: PageBlock[]; context: BlockViewContext }) {
+	const block = blocks.find((b) => b.type === type) ?? fallback?.find((b) => b.type === type);
+	if (!block || block.hidden) return null;
+	return (
+		<div className="ael-c">
+			<BlockView block={block} context={context} />
+		</div>
+	);
+}

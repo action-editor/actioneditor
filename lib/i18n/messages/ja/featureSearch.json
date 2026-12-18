@@ -1,0 +1,208 @@
+{
+	"modal": {
+		"title": "エフェクトを検索",
+		"placeholderForType": "{type}クリップのエフェクトを検索...",
+		"placeholderNoClip": "エフェクトを検索するには、先にクリップを選択してください",
+		"clearSearch": "検索をクリア",
+		"noClipTitle": "クリップが選択されていません",
+		"noClipHint": "タイムラインでクリップを選択すると、使用できるエフェクトを閲覧できます",
+		"noResultsTitle": "エフェクトが見つかりません",
+		"noResultsHint": "別の検索語またはカテゴリをお試しください",
+		"toSelect": "↵ で選択",
+		"countForType": "<b>{type}</b>クリップのエフェクト{count, plural, other {#件}}",
+		"navigate": "↑↓ 移動",
+		"select": "↵ 選択",
+		"close": "ESC 閉じる"
+	},
+	"clipTypes": {
+		"video": "動画",
+		"audio": "オーディオ",
+		"image": "画像",
+		"text": "テキスト",
+		"shape": "図形",
+		"svg": "SVG",
+		"sticker": "ステッカー",
+		"presenter": "プレゼンター",
+		"lottie": "Lottie",
+		"plugin": "グラフィック"
+	},
+	"categories": {
+		"all": "すべて",
+		"ai": "AI",
+		"audio": "オーディオ",
+		"time": "時間",
+		"assets": "アセット",
+		"positionSize": "位置とサイズ",
+		"compositing": "合成",
+		"animation": "アニメーション",
+		"video": "動画",
+		"text": "テキスト",
+		"shapes": "図形"
+	},
+	"items": {
+		"auto-captions": {
+			"name": "AI 自動字幕",
+			"description": "動画またはオーディオクリップに字幕を付けます。こちらで台本を書いた場合はその台本から、それ以外は文字起こしから作成します"
+		},
+		"background-removal": {
+			"name": "背景除去",
+			"description": "AI による背景除去"
+		},
+		"auto-reframe": {
+			"name": "自動リフレーム",
+			"description": "AI によるアスペクト比のリフレーム"
+		},
+		"auto-cut-silence": {
+			"name": "無音の自動カット",
+			"description": "無音部分を自動的に削除"
+		},
+		"talking-portrait": {
+			"name": "ローカルのトーキングポートレート",
+			"description": "静止画と台本から、ブラウザ内で話すクリップを作成"
+		},
+		"presenter": {
+			"name": "AI プレゼンターと音声",
+			"description": "プレゼンターのキャラクター、台本、音声を編集して再生成"
+		},
+		"presenter-add": {
+			"name": "AI プレゼンターを追加",
+			"description": "台本を話す 3D アバターまたはトーキングキャラクターを追加"
+		},
+		"voiceover": {
+			"name": "AI ナレーション",
+			"description": "台本を書き、読み上げる音声を選んで再生成"
+		},
+		"beat-sync": {
+			"name": "ビート同期",
+			"description": "クリップをオーディオのビートに合わせる"
+		},
+		"beat-markers": {
+			"name": "ビートマーカーとカット",
+			"description": "テンポを検出し、タイムラインにビートをマークして、ビートに合わせてカット"
+		},
+		"music-library": {
+			"name": "音楽と効果音",
+			"description": "ロイヤリティフリーの音楽と効果音を閲覧"
+		},
+		"markers": {
+			"name": "マーカー",
+			"description": "タイムライン上の位置にラベルを付けて、その間を移動"
+		},
+		"media-library": {
+			"name": "メディアライブラリ",
+			"description": "プロジェクトのアセットを読み込み、検索し、タイムラインにドラッグ"
+		},
+		"record": {
+			"name": "録画",
+			"description": "画面、ウェブカメラ、マイクを録画・録音してライブラリに追加"
+		},
+		"cloud-sources": {
+			"name": "クラウドソース",
+			"description": "GHL と共有ストレージを閲覧し、アップロード先を選択"
+		},
+		"project-folders": {
+			"name": "プロジェクトフォルダー",
+			"description": "プロジェクトのメディアフォルダーを閲覧"
+		},
+		"transform": {
+			"name": "変形",
+			"description": "位置、拡大縮小、回転、不透明度"
+		},
+		"crop": {
+			"name": "切り抜き",
+			"description": "クリップを切り抜いてフレーミング"
+		},
+		"speed": {
+			"name": "速度と方向",
+			"description": "再生速度と方向を調整"
+		},
+		"alignment": {
+			"name": "整列",
+			"description": "キャンバス上の要素を整列・配置"
+		},
+		"blending": {
+			"name": "描画モード",
+			"description": "レイヤーの描画モードと合成"
+		},
+		"transform-3d": {
+			"name": "3D 変形",
+			"description": "3D の回転とパースペクティブ効果"
+		},
+		"keyframes": {
+			"name": "キーフレーム",
+			"description": "プロパティを時間に沿ってアニメーション"
+		},
+		"transitions": {
+			"name": "登場/退場のトランジション",
+			"description": "クリップの登場と退場のトランジション"
+		},
+		"motion-presets": {
+			"name": "モーションプリセット",
+			"description": "あらかじめ用意されたモーションアニメーション"
+		},
+		"motion-path": {
+			"name": "モーションパス",
+			"description": "パスに沿って位置をアニメーション"
+		},
+		"particle-effects": {
+			"name": "パーティクルエフェクト",
+			"description": "視覚的なパーティクルシステム"
+		},
+		"emphasis-animation": {
+			"name": "強調アニメーション",
+			"description": "ループする強調アニメーション"
+		},
+		"motion-tracking": {
+			"name": "モーショントラッキング",
+			"description": "動きを追跡して要素を追従させる"
+		},
+		"video-effects": {
+			"name": "動画エフェクト",
+			"description": "明るさ、コントラスト、彩度、ぼかし、シャープ"
+		},
+		"green-screen": {
+			"name": "グリーンバック",
+			"description": "グリーン/ブルーバックを除去するクロマキー"
+		},
+		"pip": {
+			"name": "ピクチャー・イン・ピクチャー",
+			"description": "クリップをピクチャー・イン・ピクチャーのオーバーレイとして配置"
+		},
+		"masking": {
+			"name": "マスク",
+			"description": "図形のマスクで領域を表示または非表示"
+		},
+		"color-grading": {
+			"name": "カラーグレーディング",
+			"description": "カラーホイール、カーブ、LUT、HSL 調整"
+		},
+		"audio-effects": {
+			"name": "オーディオエフェクト",
+			"description": "EQ、コンプレッサー、リバーブなど"
+		},
+		"audio-ducking": {
+			"name": "オーディオダッキング",
+			"description": "声の下で音楽の音量を自動的に下げる"
+		},
+		"text-properties": {
+			"name": "テキストのプロパティ",
+			"description": "フォント、サイズ、色、テキストのスタイル"
+		},
+		"text-animation": {
+			"name": "テキストアニメーション",
+			"description": "プリセットでテキストをアニメーション"
+		},
+		"shape-properties": {
+			"name": "図形のプロパティ",
+			"description": "図形の塗り、線、エフェクト"
+		},
+		"clip-settings": {
+			"name": "クリップの設定",
+			"description": "カウントダウンなど、クリップの種類ごとの設定"
+		},
+		"lottie-playback": {
+			"name": "Lottie の再生",
+			"description": "Lottie アニメーションのループと速度"
+		}
+	}
+}

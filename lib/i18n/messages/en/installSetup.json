@@ -1,0 +1,397 @@
+{
+	"metaTitle": "Set up this install",
+	"title": "Set up this install",
+	"intro": "Three steps put what the app needs into this project's Cloud: a setup token, its database, then the editor's large files.",
+	"help": "Need help? Book a call with <strong>{name}</strong>.",
+	"darkMode": "Switch to dark mode",
+	"lightMode": "Switch to light mode",
+	"token": {
+		"label": "Setup token (the SETUP_TOKEN secret of this project)",
+		"missing": "This project has no setup token yet. Make one below.",
+		"make": "Make a setup token",
+		"lost": "Lost the token? Make a new one",
+		"panelTitle": "Make a setup token",
+		"step1": "Make a token. It is made in this browser and not stored by this site.",
+		"generate": "Generate setup token",
+		"yours": "Your new token:",
+		"newTokenLabel": "New setup token",
+		"copy": "Copy token",
+		"copied": "Copied",
+		"regenerate": "Regenerate",
+		"saveWarning": "Save this token in your password manager now. You need it on this page after every update, and AI Studio does not show secrets again.",
+		"step2": "Add it to your project in AI Studio.",
+		"openSecrets": "Open Secrets in AI Studio",
+		"wrongProject": "Wrong project?",
+		"menuPath": "In AI Studio, open your project, then More → Cloud → Secrets.",
+		"addSecret": "Click <b>Add secret</b>, type <name>SETUP_TOKEN</name> as the name, paste your token as the value, and click <b>Save</b>.",
+		"copyName": "Copy",
+		"copyNameLabel": "Copy the name SETUP_TOKEN",
+		"copiedName": "Copied",
+		"alreadyThere": "Already there? Use its ⋯ menu to replace the value.",
+		"directLink": "Get a direct link to Secrets",
+		"pasteAddress": "Paste your project's address from AI Studio's address bar:",
+		"notAddress": "That is not an AI Studio project address.",
+		"otherProject": "That address is a different project from this site's ({project}).",
+		"step3": "Come back here and check that the token is in place.",
+		"check": "I saved it: check",
+		"checking": "Checking…",
+		"works": "The token works. Carry on with the steps below.",
+		"wrong": "This project has a different token. Paste the new one as the value of SETUP_TOKEN and save again.",
+		"notSeen": "The site does not see a SETUP_TOKEN yet. Check its name, then in AI Studio press Update preview on the latest version (or Publish → Update) and check again.",
+		"firstInstall": "First install? Make a setup token"
+	},
+	"picture": {
+		"label": "AI Studio's Secrets page: More, then Cloud, then Secrets, Add secret, the name SETUP_TOKEN, your token as the value, then Save.",
+		"caption": "More → Cloud → Secrets → Add secret → Save",
+		"valuePlaceholder": "paste your token"
+	},
+	"db": {
+		"title": "1. Database",
+		"hint": "Creates the app's tables, functions, access rules and reference data in this project's Cloud database.",
+		"check": "Check database",
+		"alreadyThere": "The app's tables are already in this database.",
+		"done": "The database is set up.",
+		"upToDate": "It is up to date with this version of the app.",
+		"updatesDue": "This version of the app brings {count, plural, one {# database update} other {# database updates}}:",
+		"update": "Update database",
+		"updating": "Updating…",
+		"updateHint": "Each update runs on its own and either finishes or changes nothing. Your data stays.",
+		"functionIntro": "AI Studio only lets its assistant change the database, so one short step comes first. In AI Studio, ask the assistant: <q>Apply this SQL to Cloud exactly as written</q>, followed by:",
+		"copySql": "Copy SQL",
+		"copiedSql": "Copied",
+		"functionHint": "It lets this page run the app's database file and later updates, with the project's server key only. It is needed once: it stays for future updates. Then press Check database again.",
+		"setUp": "Set up database",
+		"continue": "Continue setting up database",
+		"progressLabel": "Setting up the database",
+		"progress": "{done} of {total}"
+	},
+	"files": {
+		"title": "2. Editor files",
+		"hint": "About 290 MB of video tools, AI runtimes, fonts and avatars, too big for the build, copied into this project's Cloud storage from Action Editor's public copy on Hugging Face. Run it again after an update: only changed files are copied.",
+		"check": "Check files",
+		"allInPlace": "All {total} files are in place.",
+		"toCopy": "{count} of {total} files to copy ({size}).",
+		"from": "From {url}",
+		"to": "To {url}",
+		"copy": "Copy files",
+		"progressLabel": "Copying files",
+		"progress": "{done} of {total}"
+	},
+	"modelFiles": {
+		"title": "Model files",
+		"hint": "About 970 MB of AI models the browser loads from this project's Cloud storage, public bucket models: talking portraits and the nudity check. Copied from their pinned versions on Hugging Face, each checked before it is stored. Run it again after an update: only changed files are copied.",
+		"check": "Check model files",
+		"allInPlace": "All {total} model files are in place.",
+		"toCopy": "{count} of {total} model files to copy ({size}).",
+		"from": "From {url}",
+		"to": "To {url}",
+		"copy": "Copy model files",
+		"progressLabel": "Copying model files",
+		"progress": "{done} of {total}"
+	},
+	"keys": {
+		"title": "Keys",
+		"hint": "Every secret this install can be given, what it is for and where to get it. Add them under More → Cloud → Secrets in AI Studio, then check again: each key shows whether it has been added.",
+		"check": "Check keys",
+		"missingOnly": "Only what's missing",
+		"needsToken": "Confirm the setup token above to see which keys are added.",
+		"requiredMissing": "{count, plural, one {# key the site needs is still missing.} other {# keys the site needs are still missing.}}",
+		"requiredDone": "Every key the site needs is added.",
+		"added": "{added} of {total} added",
+		"whereToGet": "Where to get it:",
+		"looksLike": "Looks like:",
+		"group": "Add each as its own secret, or all together as one secret <code>{group}</code> whose value is a JSON object of these names.",
+		"state": {
+			"set": "Added",
+			"default": "Default",
+			"missing": "Missing"
+		},
+		"need": {
+			"required": "Needed",
+			"feature": "Turns the feature on",
+			"optional": "Optional"
+		},
+		"vault": {
+			"title": "Fill in keys in this browser",
+			"hint": "Type your keys here and this page writes each group's JSON for you. They are encrypted in this browser under the same master password as the editor's own keys, and never sent to the server. Copy a group, then paste it into More → Cloud → Secrets in AI Studio.",
+			"setUp": "Set a master password",
+			"unlock": "Unlock",
+			"lock": "Lock",
+			"locked": "Locked.",
+			"unlocked": "Unlocked: fields are below each key.",
+			"unavailable": "This browser cannot keep keys (its storage is closed, as in some private windows).",
+			"fieldLabel": "Value of {name}",
+			"placeholder": "Not filled in",
+			"show": "Show",
+			"hide": "Hide",
+			"copy": "Copy",
+			"copied": "Copied",
+			"copyName": "Copy the value of {name}",
+			"saveFailed": "Could not save it. Unlock again and retry.",
+			"copyFailed": "Could not copy. Allow this site to use the clipboard and try again.",
+			"groupSteps": "In AI Studio, add one secret named <code>{group}</code> and paste this as its value.",
+			"groupFilled": "{filled} of {total} filled in",
+			"groupNone": "Fill in at least one key above to build this secret.",
+			"previewNote": "Keys are hidden here; Copy puts the real values on the clipboard.",
+			"copyGroup": "Copy {group} JSON"
+		},
+		"testEmail": {
+			"title": "Send a test email",
+			"hint": "Sends one email from AUTH_EMAIL_FROM through your email provider (Resend), to check the email the site sends itself: invites, team notices, reminders. Sign-in codes are sent by the database's own mailer, not this way.",
+			"to": "Send to (an email address)",
+			"send": "Send test email",
+			"sending": "Sending…",
+			"reason": "The provider said: {reason}",
+			"result": {
+				"sent": "Sent to {to} from {from} through {transport}. Check the inbox (and spam).",
+				"badAddress": "That is not an email address.",
+				"noFrom": "AUTH_EMAIL_FROM is not set to an email address, so nothing can be sent.",
+				"noTransport": "No email provider is set up: add RESEND_API_KEY.",
+				"refused": "{transport} refused to send it from {from}."
+			}
+		}
+	},
+	"admin": {
+		"title": "Admin",
+		"intro": "Manage this site: its keys, database, editor files, who can use it, and payments and email.",
+		"backToApp": "Back to app",
+		"signOut": "Sign out of admin",
+		"signInTitle": "Sign in",
+		"signInHint": "Enter this site's setup token (the SETUP_TOKEN secret). This browser stays signed in for 24 hours. A new site makes its token here first.",
+		"needsOwner": "This site lists its admins in ADMIN_EMAILS. Sign in to the app with one of those accounts first, then come back here.",
+		"signInApp": "Sign in to the app",
+		"tabsLabel": "Admin sections",
+		"ownerNeeded": "This section also needs a signed-in account listed in <code>ADMIN_EMAILS</code>. Add your sign-in email to that secret, then sign in to the app.",
+		"tabs": {
+			"keys": "Keys",
+			"database": "Database",
+			"files": "Editor files",
+			"site": "Site",
+			"pages": "Pages",
+			"design": "Design",
+			"links": "Links",
+			"machines": "Machines",
+			"webhooks": "Webhooks",
+			"questions": "Questions",
+			"training": "Training",
+			"community": "Community",
+			"access": "Access",
+			"affiliates": "Affiliates",
+			"payments": "Payments & email",
+			"tutorials": "Tutorials"
+		},
+		"signInButton": "Sign in"
+	},
+	"tutorials": {
+		"title": "Tutorials",
+		"hint": "Step-by-step walkthroughs. One opens beside the page it is about and stays there while you work.",
+		"finished": "Finished",
+		"stepsDone": "{done} of {total} steps done",
+		"startLabel": "Start: {title}",
+		"again": "Start again",
+		"resume": "Carry on",
+		"start": "Start",
+		"close": "Close tutorial",
+		"stepOf": "Step {step} of {total}",
+		"progressLabel": "Steps done",
+		"onYourSite": "Do this step on your own site’s admin page, not here.",
+		"signInFirst": "Sign in to admin first: this step works in one of its tabs.",
+		"back": "Back",
+		"next": "Done, next step",
+		"finish": "Finish",
+		"allSteps": "All steps",
+		"done": "Done",
+		"copied": "Copied",
+		"copy": "Copy",
+		"makeSecrets": "Make the values",
+		"copyName": "Copy the name {name}",
+		"valueOf": "Value for {name}",
+		"copyValue": "Copy the value of {name}",
+		"siteAddress": "Your site’s address",
+		"continueOn": "Carry on at {site}",
+		"signInApp": "Sign in to the app",
+		"checks": {
+			"run": "Check this step",
+			"busy": "Checking…",
+			"notYet": "Not yet: something in this step is still to do.",
+			"signedIn": "You are signed in to admin.",
+			"owner": "You are signed in as this site’s owner.",
+			"database": "The database is set up and up to date.",
+			"files": "Every file is in place.",
+			"keys": "Every key the site needs is added."
+		},
+		"chat": {
+			"title": "Chat with Action Editor",
+			"hint": "Stuck? Ask Action Editor’s team in live chat. Never send a token or a key.",
+			"show": "Chat with us",
+			"hide": "Hide chat",
+			"opening": "Opening chat…",
+			"off": "Chat is off right now.",
+			"failed": "Chat did not load. Try again in a moment."
+		},
+		"setup": {
+			"title": "Set up your own Action Editor",
+			"about": "From an empty HighLevel AI Studio project to a published site of your own.",
+			"steps": {
+				"project": {
+					"title": "Make your AI Studio project",
+					"do": {
+						"1": "In HighLevel, open <b>AI Studio</b> and create a project. Any starting prompt will do: its pages are replaced later.",
+						"2": "Choose its name with care. It becomes your site’s address (<code>name.vibepreview.app</code>) and cannot be changed. You can connect a domain of your own at the end."
+					}
+				},
+				"cloud": {
+					"title": "Connect GitHub and turn on Cloud",
+					"do": {
+						"1": "Open <b>More → Git → GitHub</b> and connect your GitHub account. AI Studio makes a new repository for the project; it cannot use one you already have.",
+						"2": "Open <b>More → Cloud</b> and press <b>Enable Cloud</b>. Cloud is your site’s database, sign-in and file storage."
+					}
+				},
+				"secrets": {
+					"title": "Add your first secrets",
+					"do": {
+						"1": "In AI Studio, open <b>More → Cloud → Secrets</b>.",
+						"2": "Make the values below. For each one press <b>Add secret</b>, paste the name and the value, and press <b>Save</b>. They are made in this browser and this site does not store them.",
+						"3": "Save the value of <code>SETUP_TOKEN</code> in your password manager. It opens your site’s admin page, and AI Studio does not show it again."
+					}
+				},
+				"app": {
+					"title": "Put the app in your project",
+					"do": {
+						"1": "You need access to Action Editor’s repository. If you don’t have it yet, ask us in the chat below.",
+						"2": "On a computer with Node.js 22 and pnpm, run these commands. Put the address of Action Editor’s repository in place of <code>APP_REPOSITORY</code>, and your project’s in place of <code>YOUR_PROJECT_REPOSITORY</code>.",
+						"3": "AI Studio builds what you pushed. If nothing shows within a minute, use <b>More → Git → Pull now</b>, then <b>Update preview</b> on the version’s card."
+					}
+				},
+				"open": {
+					"title": "Open your new site",
+					"do": {
+						"1": "Type your site’s address and follow the link. Its admin page opens with this tutorial at the next step."
+					}
+				},
+				"signin": {
+					"title": "Sign in to admin",
+					"do": {
+						"1": "Enter your <code>SETUP_TOKEN</code> and press <b>{signIn}</b>.",
+						"2": "If the site does not accept it, check the secret’s name and value, press <b>Update preview</b> in AI Studio, and try again."
+					}
+				},
+				"database": {
+					"title": "Set up the database",
+					"do": {
+						"1": "In the <b>{databaseTab}</b> tab, press <b>{checkDatabase}</b>.",
+						"2": "The first time, it shows a short SQL text. Press <b>{copySql}</b>, then ask AI Studio’s assistant to <b>Apply this SQL to Cloud exactly as written</b> and paste it.",
+						"3": "Press <b>{checkDatabase}</b> again, then <b>{setUpDatabase}</b>. If it stops, press it again: it carries on where it stopped."
+					}
+				},
+				"files": {
+					"title": "Copy the editor’s files",
+					"do": {
+						"1": "In the <b>{filesTab}</b> tab, press <b>{checkFiles}</b>, then <b>{copyFiles}</b>. It takes a few minutes: keep the page open.",
+						"2": "Do the same under <b>{modelFiles}</b>."
+					}
+				},
+				"owner": {
+					"title": "Make yourself the owner",
+					"do": {
+						"1": "Sign in to the app with your email, using the link below.",
+						"2": "In AI Studio, add a secret named <code>ADMIN_EMAILS</code> with that same email as its value.",
+						"3": "Reload this page. It asks for your setup token once more, because admin now belongs to that account."
+					}
+				},
+				"keys": {
+					"title": "Check your keys",
+					"do": {
+						"1": "In the <b>{keysTab}</b> tab, press <b>{checkKeys}</b>. Every key marked <b>{needed}</b> should say <b>{added}</b>.",
+						"2": "The other keys each turn on one feature, such as Google sign-in or payments. Add them whenever you want them."
+					}
+				},
+				"site": {
+					"title": "Choose who can use your site",
+					"do": {
+						"1": "In the <b>{siteTab}</b> tab, under <b>Who can use this site</b>, choose whether anyone can make an account and whether guests can use the editor.",
+						"2": "Leave <b>Backend</b> off unless you run machines for your visitors. Without it, work runs in their browser or on machines of their own."
+					}
+				},
+				"publish": {
+					"title": "Publish",
+					"do": {
+						"1": "In AI Studio, press <b>Publish</b>.",
+						"2": "To use a domain of your own, choose <b>Publish → Add domain</b>, then add a secret named <code>PUBLIC_APP_URL</code> with your full address, starting with <code>https://</code>.",
+						"3": "Open your site, make a short video and export it, to see that everything works."
+					}
+				}
+			}
+		},
+		"update": {
+			"title": "Update your site",
+			"about": "Put a new version of Action Editor on your site, then update its database and files.",
+			"steps": {
+				"push": {
+					"title": "Put the new version in your project",
+					"do": {
+						"1": "On the computer you set the site up from, open the folder that holds <code>action-editor</code> and <code>my-install</code>, and run these commands.",
+						"2": "Wait until AI Studio has built the new version. If it does not show, use <b>More → Git → Pull now</b>."
+					}
+				},
+				"publish": {
+					"title": "Publish it",
+					"do": {
+						"1": "In AI Studio, press <b>Update preview</b> on the new version’s card. Without this, the previous build is published.",
+						"2": "Press <b>Publish → Update</b>, then reload this page."
+					}
+				},
+				"database": {
+					"title": "Update the database",
+					"do": {
+						"1": "In the <b>{databaseTab}</b> tab, press <b>{checkDatabase}</b>.",
+						"2": "If it lists updates, press <b>{updateDatabase}</b>. Your data stays."
+					}
+				},
+				"files": {
+					"title": "Update the editor’s files",
+					"do": {
+						"1": "In the <b>{filesTab}</b> tab, press <b>{checkFiles}</b>, then <b>{copyFiles}</b>. Only changed files are copied.",
+						"2": "Do the same under <b>{modelFiles}</b>."
+					}
+				}
+			}
+		},
+		"payments": {
+			"title": "Take payments and send email",
+			"about": "Connect a payment provider and an email provider, then choose what you sell.",
+			"steps": {
+				"keys": {
+					"title": "Choose where keys are kept",
+					"do": {
+						"1": "You can add each key as a secret in AI Studio. Then there is nothing to do in this step.",
+						"2": "Or type keys into the <b>{paymentsTab}</b> tab. For that, first add a secret named <code>SETTINGS_ENCRYPTION_KEY</code> with at least 32 random characters, and keep a copy: without it the saved keys cannot be read."
+					}
+				},
+				"provider": {
+					"title": "Connect a payment provider",
+					"do": {
+						"1": "In the <b>{paymentsTab}</b> tab, find the provider you use and fill in every setting it says is missing. The <b>{keysTab}</b> tab says where to get each one.",
+						"2": "Copy the webhook address from its card and register it with the provider.",
+						"3": "Test the connection with the button on the card."
+					}
+				},
+				"email": {
+					"title": "Connect email",
+					"do": {
+						"1": "On the <b>Resend</b> card, add your API key. Resend must have verified the domain you send from.",
+						"2": "Set <code>AUTH_EMAIL_FROM</code> to an address on that domain, such as <code>support@yourdomain.com</code>.",
+						"3": "Test the connection with the button on the card."
+					}
+				},
+				"sell": {
+					"title": "Choose what you sell",
+					"do": {
+						"1": "In the <b>{accessTab}</b> tab, add a product: what it unlocks, its price, and whether it is paid once or monthly.",
+						"2": "Open your site in a private window, buy the product with another account, then refund it at the provider."
+					}
+				}
+			}
+		}
+	}
+}

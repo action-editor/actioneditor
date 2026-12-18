@@ -1,0 +1,114 @@
+# Packaging for the desktop app. Unsigned for now: no certificate, no
+# notarization, no update feed. Run from the repo root with
+# `pnpm desktop:build` (an unpacked app) or `pnpm desktop:dist` (installers).
+appId: com.actioneditor.desktop
+productName: Action Editor
+copyright: Action Editor
+
+directories:
+  output: release
+  buildResources: build
+
+# The app's own code is two bundled files; Electron is the only runtime dependency.
+files:
+  - dist/**
+  - package.json
+asar: true
+# onnxruntime-web's runtime for the job host (desktop/src/ort-node-shim.ts):
+# its .mjs is loaded with import(), so it lives outside the archive.
+asarUnpack:
+  - dist/ort/**
+
+# The bundled copy of the editor (the TanStack Start server) goes in as
+# resources/server by scripts/after-pack.cjs: extraResources would leave its
+# node_modules out. It is outside the asar archive, so nothing needs unpacking.
+afterPack: ./scripts/after-pack.cjs
+
+extraResources:
+  # The models and fonts the app ships with (scripts/desktop/fetch-core-models.mjs,
+  # fetch-fonts.mjs). Served to the editor in place of the network.
+  - from: resources/models
+    to: models
+    filter:
+      - "**/*"
+      - "!**/*.partial"
+  - from: resources/fonts
+    to: fonts
+    filter:
+      - "*.ttf"
+      # Each family's license (SIL OFL 1.1, Apache 2.0 or Ubuntu Font Licence).
+      - "licenses/*.txt"
+
+publish: null
+
+# A plugin file (docs/PLUGINS.md): double-clicking one opens the app, which
+# adds the plugin switched off (desktop/src/main.ts, `open-file` on macOS,
+# the start's arguments on Windows and Linux).
+# Install links (lib/desktop/plugin-link.ts, D38): a web page's "Install in the desktop app"
+# opens actioneditor://plugin/install?url=…&sha256=… in the app.
+protocols:
+  - name: Action Editor
+    schemes:
+      - actioneditor
+fileAssociations:
+  - ext: aeplugin
+    name: Action Editor Plugin
+    description: Action Editor Plugin
+    mimeType: application/x-aeplugin
+    # build/aeplugin.icns (macOS) and build/aeplugin.ico (Windows), made from
+    # build/aeplugin.svg by scripts/desktop/make-plugin-icon.mjs.
+    icon: aeplugin
+    role: Viewer
+    rank: Owner
+
+mac:
+  category: public.app-category.video
+  # No certificate, but the whole bundle is still sealed with an ad-hoc
+  # signature. Without one an Apple-silicon Mac calls a downloaded copy
+  # "damaged" and offers no way to open it. No hardened runtime: under it the
+  # programs in resources/bin could not load their own libraries.
+  identity: "-"
+  hardenedRuntime: false
+  # The plugin file's own type. Without it macOS makes up a dyn.* type for
+  # .aeplugin; with it the file is com.actioneditor.plugin everywhere (Finder,
+  # Spotlight, share sheets), and the document type above claims it. It is a
+  # zip inside, so it conforms to zip archives.
+  extendInfo:
+    UTExportedTypeDeclarations:
+      - UTTypeIdentifier: com.actioneditor.plugin
+        UTTypeDescription: Action Editor Plugin
+        # Copied into Resources by the file association's `icon` below.
+        UTTypeIconFile: aeplugin.icns
+        UTTypeConformsTo:
+          - public.zip-archive
+        UTTypeTagSpecification:
+          public.filename-extension:
+            - aeplugin
+          public.mime-type:
+            - application/x-aeplugin
+  target:
+    - target: dmg
+    - target: zip
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+
+linux:
+  executableName: action-editor
+  category: AudioVideo
+  maintainer: Action Editor <support@actioneditor.com>
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64

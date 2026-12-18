@@ -1,0 +1,72 @@
+{
+	"panel": {
+		"title": "Regista IA",
+		"greeting": "Descrivi il video che vuoi e preparo una prima bozza, poi la perfezioniamo insieme. Per esempio: \"Crea un video esplicativo di 6 slide sui nostri nuovi prezzi\".",
+		"working": "Al lavoro…",
+		"pipelineUnavailable": "(Le modifiche a tutta la pipeline non sono disponibili da qui: apri \"Crea con la chat IA\" della pipeline.)",
+		"somethingWrong": "Qualcosa è andato storto: {error}",
+		"applied": "(Applicato alla pipeline.)",
+		"cancelled": "(Annullato.)",
+		"reverted": "(Ripristinato.)",
+		"undone": "(annullato)",
+		"shareTitle": "Condividi questa conversazione con i collaboratori",
+		"share": "Condividi",
+		"muteReplies": "Disattiva le risposte vocali",
+		"speakReplies": "Leggi le risposte ad alta voce",
+		"undoThis": "Annulla questo",
+		"apply": "Applica",
+		"cancel": "Annulla",
+		"revert": "Ripristina",
+		"listening": "In ascolto…",
+		"transcribing": "Trascrizione…",
+		"tellChange": "Dimmi cosa cambiare…",
+		"describeVideo": "Descrivi il video da creare…",
+		"stopTranscribe": "Ferma e trascrivi",
+		"talkToEditor": "Parla con l’editor",
+		"stop": "Ferma",
+		"send": "Invia",
+		"savingToReview": "Salvataggio in Revisione…",
+		"generateSave": "Genera / Salva in Revisione"
+	},
+	"inline": {
+		"newChat": "Nuova chat",
+		"noSavedChats": "Ancora nessuna chat salvata.",
+		"sharedRole": "condivisa · {role}",
+		"roles": {
+			"viewer": "lettore",
+			"editor": "editor"
+		},
+		"status": {
+			"draft": "bozza",
+			"saved": "salvata"
+		},
+		"editorFailed": "Impossibile avviare l’editor: {error}",
+		"startingEditor": "Avvio dell’editor…",
+		"loadingDeck": "Caricamento della presentazione salvata…",
+		"openFullScreen": "Apri a schermo intero",
+		"fullScreen": "Schermo intero"
+	},
+	"share": {
+		"title": "Condividi conversazione",
+		"close": "Chiudi",
+		"intro": "Questa chat è privata. Aggiungi i collaboratori con l’email con cui accedono. Gli editor possono continuare la conversazione; i lettori possono leggerla.",
+		"emailPlaceholder": "Email con cui accedono",
+		"viewer": "Lettore",
+		"editor": "Editor",
+		"add": "Aggiungi",
+		"loading": "Caricamento…",
+		"empty": "Ancora nessun collaboratore.",
+		"roles": {
+			"viewer": "lettore",
+			"editor": "editor"
+		},
+		"remove": "Rimuovi"
+	},
+	"transcript": {
+		"title": "Conversazione IA",
+		"close": "Chiudi",
+		"noAccess": "Questa conversazione è privata: non hai accesso.",
+		"loading": "Caricamento…",
+		"empty": "Nessun messaggio in questa conversazione."
+	}
+}

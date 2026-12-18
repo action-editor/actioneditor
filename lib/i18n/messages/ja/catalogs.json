@@ -1,0 +1,46 @@
+{
+	"exportPresets": {
+		"instagram-feed": {
+			"name": "Instagram フィード動画"
+		},
+		"broadcast-4k-master": {
+			"name": "4K マスター品質"
+		},
+		"broadcast-4k-60": {
+			"name": "4K 60fps 高速モーション"
+		},
+		"broadcast-4k": {
+			"name": "放送 4K UHD"
+		},
+		"broadcast-1080p-high": {
+			"name": "1080p 高画質"
+		},
+		"broadcast-hd": {
+			"name": "放送 HD 1080p"
+		},
+		"web-small": {
+			"name": "Web 最適化"
+		},
+		"archive-4k-prores": {
+			"name": "アーカイブ 4K ProRes"
+		},
+		"archive-master": {
+			"name": "アーカイブ マスター H.265"
+		},
+		"archive-1080p-prores": {
+			"name": "アーカイブ 1080p ProRes"
+		},
+		"archive-proxy": {
+			"name": "アーカイブ プロキシ"
+		},
+		"audio-mp3-320": {
+			"name": "MP3 高音質"
+		},
+		"audio-wav": {
+			"name": "WAV ロスレス"
+		},
+		"audio-aac": {
+			"name": "AAC 高音質"
+		}
+	}
+}

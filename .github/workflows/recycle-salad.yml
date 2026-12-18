@@ -1,0 +1,52 @@
+name: Recycle Salad Worker
+
+# Stop then start the container group so running replicas actually pull the
+# image the group already points at. A same-tag deploy does not restart them.
+on:
+  workflow_dispatch:
+
+jobs:
+  recycle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stop then start the Salad container group
+        env:
+          SALAD_API_KEY: ${{ secrets.SALAD_API_KEY }}
+          SALAD_ORG: ${{ vars.SALAD_ORG || github.repository_owner }}
+          SALAD_PROJECT: ${{ vars.SALAD_PROJECT || 'default' }}
+          SALAD_CONTAINER_GROUP: ${{ vars.SALAD_CONTAINER_GROUP || github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SALAD_API_KEY:-}" ]; then
+            echo "SALAD_API_KEY is not set"
+            exit 1
+          fi
+          BASE="https://api.salad.com/api/public/organizations/${SALAD_ORG}/projects/${SALAD_PROJECT}/containers/${SALAD_CONTAINER_GROUP}"
+          hdr=(-H "Salad-Api-Key: ${SALAD_API_KEY}")
+          echo "Before:"
+          curl -sS "$BASE" "${hdr[@]}" | jq '{status: .current_state.status, description: .current_state.description, image: .container.image, comfy: .container.environment_variables.FLEET_ENABLE_COMFY, pending_change}'
+          echo "Stopping ${SALAD_CONTAINER_GROUP}…"
+          code=$(curl -sS -o /tmp/salad-stop.json -w "%{http_code}" -X POST "$BASE/stop" "${hdr[@]}" -H "Content-Length: 0")
+          echo "stop HTTP ${code}"
+          cat /tmp/salad-stop.json || true
+          echo
+          for i in $(seq 1 60); do
+            body=$(curl -sS "$BASE" "${hdr[@]}")
+            status=$(echo "$body" | jq -r '.current_state.status // "unknown"')
+            desc=$(echo "$body" | jq -r '.current_state.description // ""')
+            echo "  ${status} — ${desc}"
+            if [ "$status" = "stopped" ]; then
+              break
+            fi
+            sleep 5
+          done
+          if [ "$status" != "stopped" ]; then
+            echo "group did not reach stopped"
+            exit 1
+          fi
+          echo "Starting…"
+          code=$(curl -sS -o /tmp/salad-start.json -w "%{http_code}" -X POST "$BASE/start" "${hdr[@]}" -H "Content-Length: 0")
+          echo "start HTTP ${code}"
+          cat /tmp/salad-start.json || true
+          echo
+          curl -sS "$BASE" "${hdr[@]}" | jq '{status: .current_state.status, description: .current_state.description, image: .container.image, comfy: .container.environment_variables.FLEET_ENABLE_COMFY, pending_change}'

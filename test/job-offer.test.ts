@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { machinesToOffer, offerTo } from "../lib/fleet/job-offer";
+import type { MachineView } from "../lib/fleet/types";
+import { UPKEEP_EVERY_MS, upkeepDue } from "../lib/fleet/upkeep";
+import {
+	claimedByMachine,
+	JOB_STALE_AFTER_MS,
+	jobStaleAfterMs,
+	MACHINE_SILENCE_MS,
+	machineStalledMessage,
+} from "../lib/mcp/job-staleness";
+
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+function machine(over: Partial<MachineView>): MachineView {
+	return {
+		instanceId: "m1",
+		provider: "salad",
+		status: "ready",
+		enabled: true,
+		controlUrl: "https://m1.example",
+		controlToken: "tok",
+		maxContexts: 1,
+		gpuMode: "idle",
+		contexts: 0,
+		lastSeenAt: Date.now(),
+		imageFamily: "transcribe",
+		imageTag: "transcribe-abc",
+		features: {},
+		...over,
+	} as MachineView;
+}
+
+test("a job is offered only to up, reachable machines of a kind that runs it", () => {
+	const now = Date.now();
+	const ms = [
+		machine({ instanceId: "ok" }),
+		machine({ instanceId: "old", lastSeenAt: now - 10 * 60_000 }),
+		machine({ instanceId: "sick", status: "unhealthy" }),
+		machine({ instanceId: "off", enabled: false }),
+		machine({ instanceId: "nourl", controlUrl: null }),
+		machine({ instanceId: "vision", imageFamily: "vision", imageTag: "vision-abc" }),
+	];
+	assert.deepEqual(
+		machinesToOffer(ms, ["salad_transcribe"], now).map((m) => m.instanceId),
+		["ok"],
+	);
+	assert.deepEqual(machinesToOffer(ms, ["tab"], now), [], "a tab is never called");
+});
+
+test("an offer reads received, refused, or no response", async () => {
+	const m = machine({});
+	const job = { id: "j1", tool: "source_transcribe" };
+	const ok = await offerTo(m, job, (async () => Response.json({ received: true })) as typeof fetch);
+	assert.equal(ok.outcome, "received");
+	const busy = await offerTo(m, job, (async () => new Response("no", { status: 503 })) as typeof fetch);
+	assert.equal(busy.outcome, "refused");
+	const dead = await offerTo(m, job, (async () => {
+		throw new Error("connect ECONNREFUSED");
+	}) as typeof fetch);
+	assert.equal(dead.outcome, "no_response");
+});
+
+test("a machine's job is stalled after two missed check-ins; pages and the desktop app keep their windows", () => {
+	assert.ok(claimedByMachine("salad-74318ad0"));
+	assert.ok(!claimedByMachine("dev_abc"));
+	assert.ok(!claimedByMachine("gpu-desktop-1"));
+	assert.ok(!claimedByMachine(null));
+	assert.equal(MACHINE_SILENCE_MS, 25_000);
+	assert.equal(jobStaleAfterMs("generate_run", null, null, "clore-123"), MACHINE_SILENCE_MS);
+	assert.equal(jobStaleAfterMs("source_transcribe", null, null, "salad-1"), MACHINE_SILENCE_MS);
+	assert.equal(jobStaleAfterMs("template_render_video", null, null, "dev_tab"), JOB_STALE_AFTER_MS);
+});
+
+test("the stall message says whether the machine still answers and what happens next", () => {
+	const p = { progress: 40, message: "Transcribing chunk 4 of 12" };
+	assert.match(machineStalledMessage(p, 30_000, "not_responding", true), /does not respond\. Trying once more on another machine\./);
+	assert.match(machineStalledMessage(p, 30_000, "responding", false), /still responds but stopped reporting on this job\. It was already retried once\./);
+	assert.match(machineStalledMessage(p, 30_000, "unknown", true), /chunk 4 of 12/);
+});
+
+test("upkeep runs at most every 15 s per process and never twice at once", () => {
+	assert.equal(UPKEEP_EVERY_MS, 15_000);
+	assert.ok(upkeepDue(100_000, 0, false));
+	assert.ok(!upkeepDue(100_000, 90_000, false));
+	assert.ok(!upkeepDue(100_000, 0, true));
+});
+
+test("machines answer the wake: the box controller, the transcription and vision servers", () => {
+	assert.match(read("workers/ai-image-video/src/rest.mjs"), /app\.post\("\/control\/wake", requireControl/);
+	assert.match(read("workers/ai-image-video/src/controller.mjs"), /onControlWake\(\(\) => drainLoop\?\.wake\(\)\)/);
+	assert.match(read("workers/transcribe/src/server.mjs"), /path === "\/control\/wake"[\s\S]*?loop\.wake\(\)/);
+	assert.match(read("workers/vision/src/server.mjs"), /path === "\/control\/wake"[\s\S]*?loop\.wake\(\)/);
+	assert.match(read("workers/transcribe/Dockerfile"), /box-guards\.mjs/);
+	assert.match(read("lib/mcp/relay.ts"), /offerJob\(\{ id: jobId/);
+});
+
+test("the desktop app counts as a machine once its job says it checks in", async () => {
+	const { DESKTOP_CHECKIN_KEY, checkInRunner } = await import("../lib/mcp/job-staleness");
+	assert.ok(!claimedByMachine("gpu-desktop-1"), "an older desktop app keeps the tool's window");
+	assert.ok(claimedByMachine("gpu-desktop-1", { [DESKTOP_CHECKIN_KEY]: 10_000 }));
+	assert.ok(!claimedByMachine("gpu-desktop-1", { [DESKTOP_CHECKIN_KEY]: 60_000 }), "only a beat as often as the site expects");
+	assert.equal(jobStaleAfterMs("editor_generate_image", {}, { checkInEveryMs: 10_000 }, "gpu-desktop-1"), MACHINE_SILENCE_MS);
+	assert.equal(checkInRunner("gpu-desktop-1"), "desktop");
+	assert.equal(checkInRunner("dev_abc"), "browser");
+	assert.equal(checkInRunner("salad-1"), "machine");
+	assert.equal(checkInRunner(null), null);
+	const desktop = read("desktop/src/comfy-fleet.ts");
+	assert.match(desktop, /export const CHECK_IN_MS = 10_000;/);
+	assert.match(desktop, /progress: \{ checkInEveryMs: CHECK_IN_MS \}/);
+});
+
+test("lane holds: parsed safely, one per lane, cleared one or all; three failures in a row hold", async () => {
+	const { heldLanesOf, nextLaneFailures, parseLaneHolds, withHold, withoutHold, LANE_FAILS_TO_HOLD } = await import("../lib/fleet/lane-holds");
+	assert.deepEqual(parseLaneHolds(null), []);
+	const holds = parseLaneHolds([{ lane: "comfy", reason: "stalled", at: 1 }, { lane: "comfy", reason: "x" }, { nope: 1 }, { lane: "vision_llm", reason: "odd" }]);
+	assert.deepEqual(holds.map((h) => [h.lane, h.reason]), [["comfy", "stalled"], ["vision_llm", "stalled"]]);
+	assert.deepEqual(heldLanesOf(holds), ["comfy", "vision_llm"]);
+	assert.equal(withHold(holds, { lane: "comfy", reason: "step_stuck", jobId: null, tool: null, at: 2 }).length, 2);
+	assert.deepEqual(withoutHold(holds, "comfy").map((h) => h.lane), ["vision_llm"]);
+	assert.deepEqual(withoutHold(holds, null), []);
+	let f: unknown = {};
+	for (let i = 1; i < LANE_FAILS_TO_HOLD; i++) {
+		const n = nextLaneFailures(f, "comfy", false);
+		assert.equal(n.hold, false);
+		f = n.failures;
+	}
+	assert.equal(nextLaneFailures(f, "comfy", false).hold, true);
+	assert.deepEqual(nextLaneFailures(f, "comfy", true).failures, {}, "a finished job resets the count");
+});
+
+test("a held lane is neither offered nor claimed", async () => {
+	const { claimLanesFor } = await import("../lib/fleet/claim-v2");
+	const now = Date.now();
+	const ms = [machine({ instanceId: "held", heldLanes: ["transcribe"] }), machine({ instanceId: "free" })];
+	assert.deepEqual(machinesToOffer(ms, ["salad_transcribe"], now, 3, "transcribe").map((m) => m.instanceId), ["free"]);
+	const free = claimLanesFor("salad_transcribe", machine({}), null, false);
+	assert.ok(free.includes("transcribe"));
+	assert.ok(!claimLanesFor("salad_transcribe", machine({ heldLanes: ["transcribe"] }), null, false).includes("transcribe"));
+	assert.match(read("app/api/worker/pending/route.ts"), /const held = new Set\(machine\.heldLanes \?\? \[\]\);/);
+});
+
+test("the step time moves only when the step does; a machine stuck on one step is caught", async () => {
+	const { stepAtFor } = await import("../lib/mcp/job-progress");
+	const { isStepStuck, toolStaleAfterMs } = await import("../lib/mcp/job-staleness");
+	assert.equal(stepAtFor(null, { progress: 5 }, 100), 100, "the first report starts the clock");
+	const prev = { progress: 40, message: "Drawing", stepAt: 100 };
+	assert.equal(stepAtFor(prev, { progress: 40, message: "Drawing" }, 500), 100, "the same report keeps it");
+	assert.equal(stepAtFor(prev, { progress: 39 }, 500), 100, "a lower percent is not a move");
+	assert.equal(stepAtFor(prev, { progress: 41 }, 500), 500);
+	assert.equal(stepAtFor(prev, { message: "Saving" }, 500), 500);
+	assert.equal(stepAtFor(prev, { checkInEveryMs: 10_000 }, 500), 100, "a check-in is not a step");
+	const window = toolStaleAfterMs("editor_generate_image");
+	const now = 10_000_000_000;
+	const row = { status: "running", tool: "editor_generate_image", claimed_by: "clore-1", progress: { stepAt: now - window - 1 } };
+	assert.ok(isStepStuck(row, now));
+	assert.ok(!isStepStuck({ ...row, progress: { stepAt: now - window + 1000 } }, now));
+	assert.ok(!isStepStuck({ ...row, claimed_by: "dev_tab" }, now), "a page keeps its own rules");
+	assert.ok(!isStepStuck({ ...row, progress: {} }, now), "no step time, nothing to judge");
+});
+
+test("the job list carries who checks in and how often", async () => {
+	const { checkInFor } = await import("../lib/mcp/job-queue-server");
+	const base = { status: "running", tool: "source_transcribe", args: {}, progress: {} };
+	assert.deepEqual(checkInFor({ ...base, claimed_by: "salad-1" }), { runner: "machine", everyMs: 10_000, staleAfterMs: MACHINE_SILENCE_MS });
+	assert.equal(checkInFor({ ...base, claimed_by: "dev_tab" })?.everyMs, null);
+	assert.equal(checkInFor({ ...base, status: "pending", claimed_by: null }), null);
+	assert.match(read("app/(workspace)/workspace/job-queue-panel.tsx"), /<CheckInLine job=\{job\} \/>/);
+});

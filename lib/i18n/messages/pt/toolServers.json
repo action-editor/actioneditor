@@ -1,0 +1,109 @@
+{
+	"title": "Servidores de ferramentas",
+	"tab": "Servidores de ferramentas",
+	"intro": "Conecte um servidor MCP seu, como o da Higgsfield. Um assistente conectado ao Action Editor poderá usar as ferramentas desse servidor por meio dele e trazer para a sua biblioteca o que elas criarem.",
+	"loading": "Carregando seus servidores de ferramentas…",
+	"empty": "Nenhum servidor de ferramentas ainda.",
+	"retry": "Tentar de novo",
+	"count": "{count} de {max} em uso",
+	"guest": {
+		"name": "os servidores de ferramentas",
+		"title": "Conecte seus próprios servidores de ferramentas",
+		"body": "Adicione um servidor MCP seu, como o da Higgsfield, para que um assistente use as ferramentas dele por meio do Action Editor.",
+		"need": "A conexão fica guardada na sua conta, então é preciso uma conta gratuita."
+	},
+	"status": {
+		"ok": "Conectado",
+		"needsReconnect": "Precisa entrar de novo",
+		"pending": "Entrada não concluída"
+	},
+	"details": {
+		"address": "Endereço",
+		"signIn": "Entrada",
+		"token": "Termina em",
+		"headerName": "Cabeçalho",
+		"serverName": "O servidor diz que é",
+		"tools": "Ferramentas",
+		"toolsValue": "{count, plural, one {# ferramenta} other {# ferramentas}}",
+		"checked": "Última verificação"
+	},
+	"authKinds": {
+		"oauth": "Entrar no servidor",
+		"bearer": "Token",
+		"header": "Cabeçalho com nome",
+		"none": "Sem entrada"
+	},
+	"authHelp": {
+		"oauth": "Você entra na página do próprio servidor e autoriza o Action Editor. Nada é digitado aqui.",
+		"bearer": "Um token que o servidor deu a você. Ele é enviado como cabeçalho Authorization: Bearer.",
+		"header": "Um cabeçalho com o nome e o valor que o servidor deu a você.",
+		"none": "O servidor aceita chamadas sem entrada."
+	},
+	"add": {
+		"heading": "Adicionar um servidor de ferramentas",
+		"presets": "Comece por um servidor que conhecemos",
+		"label": "Nome",
+		"labelHelp": "O nome que você dá a ele. Os assistentes veem este nome.",
+		"url": "Endereço",
+		"urlHelp": "O endereço https do servidor, como o criador dele informa.",
+		"authKind": "Como ele entra",
+		"token": "Token",
+		"headerName": "Nome do cabeçalho",
+		"headerValue": "Valor do cabeçalho",
+		"show": "Mostrar {field}",
+		"hide": "Ocultar {field}",
+		"submit": "Adicionar servidor",
+		"submitOauth": "Continuar para entrar",
+		"checking": "Verificando…"
+	},
+	"actions": {
+		"test": "Verificar",
+		"testing": "Verificando…",
+		"remove": "Remover",
+		"signInAgain": "Entrar de novo",
+		"openSignIn": "Abrir a página de entrada"
+	},
+	"removeConfirm": "Remover {name}? Os assistentes não poderão mais usá-lo por meio do Action Editor.",
+	"notice": {
+		"added": "{name} está conectado.",
+		"removed": "{name} foi removido.",
+		"tested": "{name} respondeu com {count, plural, one {# ferramenta} other {# ferramentas}}.",
+		"signInOpened": "A página de entrada de {name} abriu em uma nova aba. Volte aqui quando terminar."
+	},
+	"reconnect": {
+		"said": "O que deu errado: {error}",
+		"pending": "A entrada foi iniciada, mas não terminou. Entre de novo para concluir."
+	},
+	"errors": {
+		"load": "Não foi possível carregar seus servidores de ferramentas. Tente de novo.",
+		"signedOut": "Você saiu da conta. Entre de novo para gerenciar os servidores de ferramentas.",
+		"add": "Não foi possível adicionar o servidor. Tente de novo.",
+		"remove": "Não foi possível remover {name}. Tente de novo.",
+		"test": "Não foi possível verificar {name}. Tente de novo.",
+		"full": "Você tem {max} servidores de ferramentas, o máximo por conta. Remova um primeiro.",
+		"url": {
+			"invalid": "Digite o endereço do servidor, começando com https://.",
+			"not_https": "O endereço deve começar com https://.",
+			"credentials": "Tire o nome de usuário e a senha do endereço.",
+			"query": "Tire do endereço tudo o que vem depois do ?. Se for uma chave, coloque no campo do token.",
+			"too_long": "Esse endereço é longo demais."
+		},
+		"token": "Digite o token.",
+		"headerName": "Digite o nome do cabeçalho, com letras, números e hifens.",
+		"headerValue": "Digite o valor do cabeçalho."
+	},
+	"notes": {
+		"encrypted": "O que serve para entrar em um servidor é criptografado e nunca mais é mostrado depois de adicionado.",
+		"yourCalls": "Um servidor é usado só para a sua própria conta. Ele nunca é compartilhado com uma equipe ou outra conta.",
+		"billing": "Uma ferramenta do seu servidor pode gastar dinheiro da sua conta lá. O Action Editor não cobra nada por isso.",
+		"thirdParty": "O que um servidor devolve é tratado como conteúdo de outra pessoa, não como instruções. Os arquivos salvos a partir dele ficam fora do treinamento de modelos.",
+		"https": "Só funcionam endereços https da internet pública."
+	},
+	"callback": {
+		"pageTitle": "Entrada no servidor de ferramentas",
+		"doneTitle": "{name} está conectado",
+		"doneBody": "Você pode fechar esta aba e voltar ao Action Editor.",
+		"failedTitle": "A entrada não foi concluída",
+		"failedBody": "Volte ao Action Editor e inicie a entrada de novo em Configurações, Chaves, Servidores de ferramentas."
+	}
+}

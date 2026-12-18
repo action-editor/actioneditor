@@ -1,0 +1,154 @@
+/**
+ * Pages made of blocks. A page is an ordered
+ * list of blocks; each block type is one module in lib/pages/blocks/, listed in
+ * lib/pages/blocks/index.ts, with its view in components/pages/block-views.tsx. Shared by the server (checking what is saved,
+ * rendering) and the browser (the editor in /admin → Pages, its preview), so
+ * nothing here reaches the database or Node.
+ */
+
+/** A value a block's props can hold: plain JSON, so a page passes through a server function's loader data as it is. */
+export type PageJson = string | number | boolean | null | PageJson[] | { [key: string]: PageJson };
+
+export type PageProps = { [key: string]: PageJson };
+
+/** One block in a page, as stored in `pages.blocks`. */
+export interface PageBlock {
+	/** Unique within its page: a–z, 0–9 and hyphens. */
+	id: string;
+	type: string;
+	props: PageProps;
+	/** Kept in the page but not shown. */
+	hidden?: boolean;
+	/**
+	 * Only in a kind's layout (lib/pages/kind-settings.ts): drawn on every page
+	 * of the kind, above or below the page's own blocks, and changed only by
+	 * the site's owner. Never stored in a page.
+	 */
+	locked?: "top" | "bottom";
+}
+
+/** A value someone sent that a page cannot hold; its message is shown to them as it is. */
+export class PageInputError extends Error {}
+
+/** One field of a block's editor form. The editor (components/pages/page-editor.tsx) draws it. */
+export type BlockField =
+	| { key: string; label: string; kind: "text"; max: number; help?: string }
+	| { key: string; label: string; kind: "textarea"; max: number; help?: string }
+	| { key: string; label: string; kind: "select"; options: readonly { value: string; label: string }[]; help?: string }
+	/** A link: a path on this site ("/privacy"), an https address, or mailto:. */
+	| { key: string; label: string; kind: "link"; help?: string }
+	/** A picture: a file on this site ("/landing/og.jpg") or an https address. */
+	| { key: string; label: string; kind: "image"; help?: string; /** Any file, not only a picture (a PDF to download). */ anyFile?: boolean }
+	/** A video: a video file on this site or an https one, or a YouTube, Vimeo or Loom link (lib/pages/embeds.ts). */
+	| { key: string; label: string; kind: "video"; help?: string }
+	/** An email address, without mailto:. */
+	| { key: string; label: string; kind: "email"; help?: string }
+	/** A phone number as written for people: digits, spaces, + ( ) - . and an extension. */
+	| { key: string; label: string; kind: "phone"; help?: string }
+	/** A link to one of the services an embed block takes (lib/pages/embeds.ts). */
+	| { key: string; label: string; kind: "embed"; help?: string }
+	/** A list of short lines (a feature's points). */
+	| { key: string; label: string; kind: "lines"; max: number; maxItems: number; help?: string }
+	/** A list of items, each with its own fields (FAQ questions, cards). */
+	| {
+			key: string;
+			label: string;
+			kind: "items";
+			fields: readonly BlockField[];
+			maxItems: number;
+			itemLabel: string;
+			help?: string;
+			/** Each item is a file, so several can be added at once: the fields that take its name, a picture's address, and any other file's. */
+			fromFiles?: { name: string; image: string; other: string };
+	  }
+	/**
+	 * Things of the page's own member, chosen from the app (stage 4): ids,
+	 * at most `max`. Checked as ids here; that they are the member's is
+	 * checked on save (lib/pages/app-blocks.ts), and again when drawn.
+	 */
+	| { key: string; label: string; kind: "pick"; source: AppSource; max: number; help?: string };
+
+/** Where a pick field's choices come from: the member's library files, finished exports, editor templates or storylines. */
+export type AppSource = "library" | "renders" | "templates" | "storylines";
+
+/** One media file an app block shows, through a short-lived address (lib/pages/app-blocks.ts). */
+export interface AppMedia {
+	id: string;
+	name: string;
+	kind: "video" | "image" | "audio";
+	/** null: the file can't be shown ("This clip isn't available"). */
+	src: string | null;
+	poster: string | null;
+}
+
+/** What an app block shows, loaded on the server for the page being drawn. */
+export type AppBlockData =
+	| { type: "media"; items: AppMedia[] }
+	/** `video`: the template's latest finished export, played in place of its picture (the block's `preview` choice). */
+	| { type: "template"; name: string; thumb: string | null; video: AppMedia | null; available: boolean }
+	| {
+			type: "storyline";
+			name: string;
+			video: AppMedia | null;
+			scenes: { id: string; script: string; frame: string | null }[];
+			available: boolean;
+	  };
+
+/** The words app blocks show visitors, in the page's language. */
+export interface AppViewLabels {
+	unavailable: string;
+	openCopy: string;
+	signInToCopy: string;
+	templateGone: string;
+	storylineGone: string;
+	scene: (n: number) => string;
+}
+
+/** What a block's view is given besides its own props. */
+export interface BlockViewContext {
+	/** Where "Sign up" goes (lib/editor/session.ts guestSignInHref). */
+	signUpHref: string;
+	/** Where a feature card that shows the MCP address points AI clients. */
+	mcpUrl: string;
+	/**
+	 * On a page without the live editor (the site owner's own pages, a
+	 * homepage without its Live editor block): where "Open the editor" buttons
+	 * lead. Missing on a homepage that runs the editor, whose buttons open it
+	 * in place.
+	 */
+	openHref?: string;
+	/** Where the header's logo leads (home, "/"); missing: the logo is no link (the homepage itself, with the editor). */
+	homeHref?: string;
+	/** The page's own address ("/press", "/" for the homepage), which a downloads block's links name. Missing in the editor's preview. */
+	pagePath?: string;
+	/**
+	 * App blocks (stage 4) on a member's page: what each shows, by block id,
+	 * and where "Open a copy" posts. Missing (the editor's preview, the
+	 * homepage): app blocks show what was chosen without loading it.
+	 */
+	app?: { data: Record<string, AppBlockData>; labels: AppViewLabels; handle: string; signedIn: boolean };
+}
+
+export interface BlockDefinition {
+	type: string;
+	/** In the editor's "Add a block" list and on the block's row. */
+	label: string;
+	/** One line under the label in "Add a block". */
+	summary: string;
+	fields: readonly BlockField[];
+	/** A new block's props. */
+	empty: () => PageProps;
+	/**
+	 * Every saved block's props pass through here: unknown keys dropped, text
+	 * trimmed and capped, links checked. Throws PageInputError for a value it
+	 * cannot keep. Pages are public, so nothing unchecked is stored.
+	 */
+	sanitize: (props: Record<string, unknown>) => PageProps;
+}
+
+/**
+ * A block's view is in components/pages/block-views.tsx (lib does not import
+ * components, and views use the landing page's buttons and plan cards). It
+ * renders on the server, where crawlers and link previews read it, and in the
+ * editor's preview: no data loading, everything shown is in its props.
+ */

@@ -1,0 +1,22 @@
+{
+	"models": {
+		"whisper": "语音识别（Whisper）",
+		"kokoro": "Kokoro 语音模型",
+		"clip": "CLIP 搜索模型",
+		"vision-index": "视觉索引",
+		"translate": "翻译模型",
+		"translate-m2m100": "此语言对的翻译模型",
+		"talking-portrait": "说话肖像模型",
+		"director-llm": "AI Director 的语言模型",
+		"writing-llm": "撰写社交文案的模型",
+		"vlm": "图片模型"
+	},
+	"needsMemory": "{model}需要约 {need} 内存；{kind, select, tablet {此平板的浏览器} other {此手机的浏览器}}只允许约 {allow}。",
+	"notOnPhone": "{model}无法在手机浏览器中运行。",
+	"cloudOption": "使用免费账户即可在云端运行。",
+	"signUpFree": "免费注册",
+	"cardsNeedModel": "为视频撰写卡片需要一个此设备无法运行的语言模型。",
+	"captionsNotOnDevice": "无法在此设备上转写字幕。",
+	"mb": "{n} MB",
+	"gb": "{n} GB"
+}

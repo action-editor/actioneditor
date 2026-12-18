@@ -1,0 +1,69 @@
+{
+	"insertToolbar": {
+		"label": "Insert",
+		"text": "Text",
+		"image": "Image",
+		"checkbox": "Checkbox",
+		"field": "Field",
+		"hline": "HLine",
+		"rect": "Rect",
+		"ellipse": "Ellipse",
+		"line": "Line",
+		"path": "Path",
+		"duplicate": "Duplicate"
+	},
+	"pageSize": {
+		"pageSize": "Page size",
+		"custom": "Custom…",
+		"orientation": "Orientation",
+		"portrait": "Portrait",
+		"landscape": "Landscape",
+		"unit": "Unit",
+		"width": "Width",
+		"height": "Height",
+		"presets": {
+			"letter": "Letter (8.5×11 in)",
+			"a4": "A4 (210×297 mm)",
+			"legal": "Legal (8.5×14 in)",
+			"tabloid": "Tabloid (11×17 in)",
+			"a3": "A3 (297×420 mm)",
+			"a5": "A5 (148×210 mm)"
+		},
+		"landscapeLabel": "{size} · landscape",
+		"customLabel": "Custom {width}×{height} {unit}"
+	},
+	"exportMenu": {
+		"label": "Export",
+		"pdf": "Export PDF",
+		"docx": "Export DOCX",
+		"pptx": "Export PPTX"
+	},
+	"openPage": {
+		"title": "Open document",
+		"description": "Open a Sources file in the browser-local document editor.",
+		"opening": "Opening document…"
+	},
+	"privacyBanner": {
+		"badge": "On-device",
+		"body": "PDF/Word/PowerPoint/spreadsheet open, editing, OCR, formulas, and export run locally in your browser. Files are not uploaded for processing."
+	},
+	"fabricStage": {
+		"selectPage": "Select a page to edit."
+	},
+	"sheetGrid": {
+		"resizeColumn": "Resize column {column}",
+		"resizeRow": "Resize row {row}",
+		"cells": "Cells, {cell} selected. Arrow keys move, Enter edits"
+	},
+	"indexLoader": {
+		"loading": "Loading local document library…"
+	},
+	"documentPage": {
+		"title": "Document {id}",
+		"description": "Browser-local PDF document editor. Open and edit files on your device; OCR runs in-tab."
+	},
+	"indexPage": {
+		"title": "Document editor",
+		"description": "Browser-local PDF document editor. Open files from your device; OCR runs in your browser."
+	}
+}

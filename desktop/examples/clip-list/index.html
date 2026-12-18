@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="color-scheme" content="light dark" />
+		<title>Clip list</title>
+		<link rel="stylesheet" href="style.css" />
+	</head>
+	<body>
+		<main>
+			<button type="button" id="add">Add a text clip</button>
+			<button type="button" id="place">Add first library file to the timeline</button>
+			<button type="button" id="bad">Try a bad reference</button>
+			<p id="note" role="status"></p>
+			<h1 id="count">Clips</h1>
+			<ul id="clips" aria-labelledby="count"></ul>
+		</main>
+		<!-- The app serves the SDK; it defines window.actionEditor. -->
+		<script src="/sdk/v1.js"></script>
+		<script src="main.js"></script>
+	</body>
+</html>

@@ -1,0 +1,96 @@
+{
+	"panel": {
+		"title": "सोशल अकाउंट",
+		"refresh": "रीफ़्रेश करें",
+		"close": "बंद करें",
+		"intro": "कंटेंट सीधे प्रकाशित करने के लिए अपने सोशल मीडिया अकाउंट कनेक्ट करें। दूसरे यूज़र्स को किसी अकाउंट से पोस्ट करने देने के लिए उसे शेयर करें।",
+		"loading": "अकाउंट लोड हो रहे हैं…",
+		"tryAgain": "फिर से कोशिश करें",
+		"signInToView": "अपने अकाउंट देखने के लिए कृपया साइन इन करें।",
+		"loadFailedStatus": "अकाउंट लोड नहीं हो सके ({status})",
+		"loadFailed": "अकाउंट लोड नहीं हो सके",
+		"importFailedStatus": "इम्पोर्ट विफल रहा ({status})",
+		"importFailed": "इम्पोर्ट विफल रहा",
+		"emptyTitle": "कोई अकाउंट कनेक्ट नहीं है",
+		"importing": "इम्पोर्ट हो रहा है…",
+		"importOwn": "अपने HighLevel से अकाउंट इम्पोर्ट करें",
+		"importNone": "अभी तक आपका अपना कोई HighLevel कनेक्ट नहीं है। नीचे अपना HighLevel कनेक्ट करें, फिर इम्पोर्ट करें।",
+		"importedFrom": "{name} से {count, plural, one {# अकाउंट} other {# अकाउंट}}",
+		"imported": "{list} इम्पोर्ट किए गए।",
+		"importFailedFrom": "{name} से इम्पोर्ट नहीं हो सका: {error}।",
+		"emptyOwnAccounts": "किसी भी प्लान पर अपना HighLevel या Upload-Post अकाउंट कनेक्ट करें। उसके सोशल अकाउंट यहाँ दिखेंगे।",
+		"connectOwn": "अपना HighLevel या Upload-Post कनेक्ट करें",
+		"connectThroughOurs": "हमारे HighLevel से कनेक्ट करें",
+		"connectInto": "{service} · {name} में अकाउंट कनेक्ट करें",
+		"manageOwn": "अपना HighLevel और Upload-Post मैनेज करें"
+	},
+	"row": {
+		"unknown": "अज्ञात",
+		"sharedWithYou": "आपके साथ शेयर किया गया",
+		"noProfileLink": "कोई सार्वजनिक प्रोफ़ाइल लिंक नहीं",
+		"manageTitle": "शेयर किए गए यूज़र्स मैनेज करें",
+		"close": "बंद करें",
+		"manage": "मैनेज करें",
+		"disconnect": "डिस्कनेक्ट करें",
+		"leave": "छोड़ें",
+		"failedStatus": "विफल ({status})",
+		"disconnectFailed": "डिस्कनेक्ट नहीं हो सका",
+		"leaveFailed": "छोड़ा नहीं जा सका",
+		"viaOwn": "आपका {service}",
+		"viaOurs": "हमारा {service}",
+		"viaOwnTitle": "आपके अपने {service} अकाउंट से पोस्ट होता है",
+		"viaOursTitle": "हमारे साझा {service} से पोस्ट होता है"
+	},
+	"manageUsers": {
+		"heading": "शेयर किए गए यूज़र्स",
+		"emailPlaceholder": "जिस ईमेल से वे साइन इन करते हैं",
+		"add": "जोड़ें",
+		"failedStatus": "विफल ({status})",
+		"addFailed": "यूज़र नहीं जोड़ा जा सका",
+		"added": "यूज़र सफलतापूर्वक जोड़ा गया!",
+		"loading": "लोड हो रहा है…",
+		"empty": "अभी किसी के साथ शेयर नहीं किया गया। ऊपर यूज़र्स जोड़ें।",
+		"removeTitle": "{name} को हटाएँ",
+		"remove": "हटाएँ"
+	},
+	"shareableLink": {
+		"label": "शेयर करने योग्य लिंक:",
+		"copied": "कॉपी हो गया!",
+		"copy": "कॉपी करें"
+	},
+	"ownHighLevelPitch": {
+		"title": "अपने HighLevel से पोस्ट करें: अकाउंट की कोई सीमा नहीं",
+		"bodySignedIn": "HighLevel को एक बार कनेक्ट करें, और उसके Social Planner के सोशल अकाउंट यहाँ आ जाएँगे, जिन पर आप किसी भी प्लान पर, Free या पेड, पोस्ट और ऑटो-पोस्ट कर सकते हैं। बाद में वहाँ और अकाउंट जोड़े? उन्हें सोशल अकाउंट में इम्पोर्ट करें।",
+		"bodyGuest": "HighLevel को एक बार कनेक्ट करें, और उसके Social Planner के सोशल अकाउंट यहाँ आ जाएँगे, जिन पर आप किसी भी प्लान पर, Free या पेड, पोस्ट और ऑटो-पोस्ट कर सकते हैं। इसे कनेक्ट करने के लिए आपको यहाँ एक मुफ़्त अकाउंट चाहिए होगा।",
+		"connect": "अपना HighLevel कनेक्ट करें",
+		"getIt": "HighLevel में नए हैं? इसे यहाँ पाएँ",
+		"affiliate": "(एफ़िलिएट लिंक)"
+	},
+	"composer": {
+		"empty": "अभी पोस्ट करने के लिए कोई खाता नहीं है। <b>सेटिंग्स → कुंजियाँ</b> में Upload-Post कुंजी जोड़ें या अपना HighLevel कनेक्ट करें, या किसी से अपना खाता साझा करने को कहें।",
+		"channels": "खाते",
+		"postText": "पोस्ट टेक्स्ट",
+		"postPlaceholder": "आप क्या प्रकाशित करना चाहते हैं?",
+		"mediaUrls": "मीडिया URL",
+		"mediaHint": "(हर लाइन में एक, वैकल्पिक — https:// होना चाहिए)",
+		"posting": "पोस्ट हो रहा है…",
+		"postNow": "अभी पोस्ट करें",
+		"scheduling": "शेड्यूल हो रहा है…",
+		"schedule": "शेड्यूल करें",
+		"shared": "आपके साथ साझा"
+	},
+	"scheduledPosts": {
+		"empty": "अभी तक कोई शेड्यूल की गई या हाल की पोस्ट नहीं है।",
+		"cancel": "रद्द करें",
+		"error": "त्रुटि: {error}",
+		"attempt": "(प्रयास {count})",
+		"status": {
+			"pending": "लंबित",
+			"in_progress": "जारी है",
+			"succeeded": "सफल",
+			"failed": "विफल",
+			"cancelled": "रद्द"
+		},
+		"viewPost": "पोस्ट देखें"
+	}
+}

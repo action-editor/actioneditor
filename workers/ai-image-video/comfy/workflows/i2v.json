@@ -1,0 +1,27 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": { "image": "input.png" }
+  },
+  "2": {
+    "class_type": "ImageToVideo",
+    "inputs": {
+      "image": ["1", 0],
+      "motion_prompt": "the same character lowers the waving hand, then walks slowly from left to right across the frame, camera locked, stays facing the camera, hat brim in front, arms swing gently and slowly at his sides, no waving, no fast hand motion, full body visible, feet plant on the floor, same clothes and face",
+      "duration_sec": 2,
+      "fps": 16,
+      "backend": "auto",
+      "framing": "auto",
+      "quality": "full",
+      "seed": 0
+    }
+  },
+  "3": {
+    "class_type": "OpenReelSaveVideo",
+    "inputs": {
+      "filename_prefix": "openreel_i2v",
+      "images": ["2", 0],
+      "fps": 16
+    }
+  }
+}

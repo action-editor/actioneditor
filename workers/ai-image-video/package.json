@@ -1,0 +1,30 @@
+{
+  "name": "salad-headless-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SaladCloud GPU container that runs the app in headless Chrome (WebGPU) to serve TTS/STT/LLM/SVG/video generation as a fallback + direct REST API.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/boot.mjs",
+    "fetch-models": "node scripts/fetch-models.mjs",
+    "verify-models": "node scripts/verify-models.mjs",
+    "prewarm": "node scripts/prewarm.mjs",
+    "spike": "node scripts/spike-webgpu.mjs",
+    "gpu-selftest": "node scripts/gpu-selftest.mjs",
+    "soak": "node scripts/soak-test.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "onnxruntime-node": "1.26.0",
+    "playwright": "1.61.1"
+  },
+  "overrides": {
+    "proxy-addr": ">=2.0.8",
+    "body-parser": "~1.20.9",
+    "qs": ">=6.17.1",
+    "adm-zip": "0.6.1"
+  }
+}

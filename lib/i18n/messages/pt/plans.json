@@ -1,0 +1,192 @@
+{
+	"panel": {
+		"title": "Plano",
+		"sharedAccess": "Você tem acesso por um pipeline que um colega com plano pago compartilhou com você. Compre um plano para o seu próprio espaço de trabalho.",
+		"sharedAccessNoneOnSale": "Você tem acesso por um pipeline que um colega com plano pago compartilhou com você.",
+		"entitled": "Adicione ou troque de plano. Você pode ter mais de um; recebe tudo o que cada um inclui.",
+		"free": "O editor roda de graça no seu dispositivo. Os planos adicionam processamento na nuvem, geração com IA, contas sociais e vagas de equipe.",
+		"noneOnSale": "Este site não vende planos. O editor roda de graça no seu próprio dispositivo, e o trabalho de IA pode rodar no processamento que você conectar: seu próprio Space do Hugging Face ou sua máquina com GPU."
+	},
+	"upgradeModal": {
+		"title": "Escolha um plano",
+		"description": "O editor roda de graça no seu dispositivo. Os planos adicionam processamento na nuvem, geração com IA, contas sociais e vagas de equipe.",
+		"noneTitle": "Seu plano",
+		"noneDescription": "Este site não vende planos. O editor roda de graça no seu próprio dispositivo, e o trabalho de IA pode rodar no processamento que você conectar: seu próprio Space do Hugging Face ou sua máquina com GPU."
+	},
+	"grid": {
+		"current": "Atual",
+		"manageBilling": "Gerenciar cobrança",
+		"choose": "Escolher",
+		"getItFree": "Obter grátis",
+		"forOnePerson": "Para uma pessoa"
+	},
+	"price": {
+		"perMonth": "/ mês",
+		"oneTime": "pagamento único",
+		"lifetime": "Vitalício"
+	},
+	"teamOfferName": "Equipe (1–10)",
+	"free": {
+		"name": "Grátis",
+		"tagline": "O editor completo, no seu próprio dispositivo."
+	},
+	"tiers": {
+		"prod_fSBL3XgI2Ha3w": {
+			"name": "Individual",
+			"tagline": "Um espaço de trabalho. Publique e exporte a partir desta aba."
+		},
+		"prod_jDQEC2Fj72QSb": {
+			"name": "Individual Vitalício",
+			"tagline": "O mesmo espaço Individual. Pague uma vez."
+		},
+		"prod_lrJQLyejTjhLl": {
+			"name": "Equipe",
+			"tagline": "Tudo, para até 10 pessoas."
+		},
+		"prod_jEDYZSFVJBTEF": {
+			"name": "Equipe Vitalício",
+			"tagline": "A mesma compra da Equipe. Pague uma vez."
+		},
+		"prod_eBeqO5GPxS7hc": {
+			"name": "Vitalício",
+			"tagline": "Acesso completo. Não expira."
+		},
+		"prod_Ch8DPRlvH6ZXu": {
+			"tagline": "Continue com a Content Rewards AI se você sair do HighLevel."
+		},
+		"prod_GQm6ACiglnNoq": {
+			"tagline": "Seu editor na nuvem, com IA que cria imagens, vídeo e 3D."
+		},
+		"prod_DEwKrkG2HKvKe": {
+			"name": "Geração de imagens e vídeo com IA",
+			"tagline": "Não é mais vendido: o Action Editor agora inclui geração de imagens, vídeo e 3D com IA."
+		},
+		"prod_jIuSuMNzzbl05": {
+			"name": "Redes sociais",
+			"tagline": "Não é mais vendido. Os assinantes mantêm contas sociais ilimitadas e 250 GB."
+		}
+	},
+	"features": {
+		"freeEdit": "Edite, renderize, transcreva e narre no seu navegador",
+		"freeOwnStorage": "Publique e armazene pelo seu próprio HighLevel",
+		"freeStorage": "500 MB de armazenamento conosco",
+		"freeOwnCompute": "Rode IA no processamento que você conectar: seu próprio Space do Hugging Face ou sua máquina com GPU",
+		"cloudProcessing": "Processamento na nuvem sem limite: transcrição, busca visual, vídeos do diretor e renderização",
+		"aiGeneration": "Geração de imagens, vídeo e 3D com IA sem limite",
+		"keepsRunning": "Pipelines e agentes continuam rodando com a aba fechada",
+		"social3": "Até 3 contas sociais em cada plataforma",
+		"storage20": "20 GB de armazenamento",
+		"upTo10People": "Até 10 pessoas",
+		"everythingForEveryone": "Tudo do Action Editor, para cada pessoa",
+		"teamSocial": "Até 20 contas sociais em cada plataforma, compartilhadas pela equipe",
+		"teamStorage": "100 GB de armazenamento compartilhados pela equipe",
+		"sharePipelines": "Compartilhe pipelines com a equipe toda",
+		"oneWorkspace": "Um espaço de trabalho",
+		"connectSocial": "Conecte perfis sociais e publique",
+		"localAi": "IA local no navegador",
+		"pipelinesInTab": "Pipelines, legendas e exportação nesta aba",
+		"teamLifetimeSeats": "1–5 pessoas em uma só compra",
+		"ownWorkspaces": "Cada pessoa tem seu próprio espaço de trabalho e suas conexões sociais",
+		"shareProjectOrFile": "Compartilhe um projeto ou arquivo quando quiser",
+		"sameAsIndividual": "O mesmo editor, pipelines e publicação do Individual",
+		"payOnce": "Pague uma vez. É seu.",
+		"everythingInActionEditor": "Tudo do Action Editor",
+		"unlimitedSocial": "Contas sociais ilimitadas",
+		"storage250": "250 GB de armazenamento"
+	},
+	"teamSeats": {
+		"titleOwner": "Vagas da equipe",
+		"titleMember": "Sua equipe",
+		"seatsUsed": "{used} de {max} vagas usadas. Cada pessoa tem seu próprio espaço de trabalho. Compartilhe um projeto quando quiser.",
+		"roles": {
+			"owner": "proprietário",
+			"member": "membro"
+		},
+		"leave": "Sair",
+		"remove": "Remover",
+		"pending": "Pendente",
+		"pendingWithHint": "Pendente · {hint}",
+		"copied": "Copiado",
+		"copyLink": "Copiar link",
+		"revoke": "Revogar",
+		"bouncedTitle": "E-mails que não chegaram",
+		"bouncedSeatOpened": "{email}: nosso e-mail foi recusado, então a vaga está livre de novo. Confira a grafia e adicione de novo, ou dê a vaga a outra pessoa.",
+		"bouncedSeatKept": "{email}: nosso e-mail não chegou. A pessoa mantém a vaga, então avise você mesmo.",
+		"teammateEmail": "E-mail do colega",
+		"add": "Adicionar",
+		"alreadyHasSeat": "{email} já tem uma vaga.",
+		"seatAddedEmailed": "{email} tem uma vaga, e enviamos um e-mail avisando. A pessoa entra com esse e-mail e o plano já está lá.",
+		"seatAddedNotEmailed": "{email} tem uma vaga. A pessoa entra com esse e-mail e o plano já está lá. Não enviamos e-mail, então avise você.",
+		"seatHintEmailed": "Digite o e-mail de um colega para dar uma vaga a ele. Enviamos um e-mail avisando, e ele entra com esse e-mail para encontrar o plano lá.",
+		"seatHintNotEmailed": "Digite o e-mail de um colega para dar uma vaga a ele. Ele entra com esse e-mail e o plano já está lá. Nenhuma mensagem é enviada, então avise você.",
+		"orInviteLink": "Ou crie um link de convite, para alguém aceitar antes de entrar:",
+		"inviteLabel": "Rótulo do link de convite",
+		"inviteLabelPlaceholder": "Rótulo opcional para o link",
+		"copyInviteLink": "Copiar link de convite",
+		"somethingWentWrong": "Algo deu errado",
+		"couldNotUpdateSeat": "Não foi possível atualizar a vaga",
+		"couldNotAddSeat": "Não foi possível adicionar a vaga",
+		"couldNotCreateInvite": "Não foi possível criar o convite"
+	},
+	"featureUpgrade": {
+		"signupTitle": "Cadastre-se grátis para ter {title}",
+		"signUpFree": "Cadastre-se grátis",
+		"logIn": "Entrar",
+		"keepEditingAsGuest": "Continuar editando como convidado",
+		"seePaidPlans": "Ver planos pagos",
+		"hidePaidPlans": "Ocultar planos pagos",
+		"upgradeTitle": "Faça upgrade para ter {title}",
+		"notOfferedTitle": "Nenhum plano à venda para {title}",
+		"moreStorage": "mais armazenamento",
+		"moreSocialAccounts": "mais contas sociais",
+		"socialNeedsPlan": "Conectar contas sociais pelo nosso HighLevel exige um plano pago. Você ainda pode conectá-las de graça no Social Planner do seu próprio HighLevel.",
+		"socialNotOffered": "Conectar contas sociais pelo nosso HighLevel não é oferecido neste site. Você ainda pode conectá-las de graça no Social Planner do seu próprio HighLevel.",
+		"socialLimitPlatform": "Você conectou {used} das {limit} contas de {platform} que seu plano permite. Contas no seu próprio HighLevel não contam: conecte quantas quiser lá.",
+		"socialLimit": "Você conectou {used} das {limit} contas em uma plataforma que seu plano permite. Contas no seu próprio HighLevel não contam: conecte quantas quiser lá.",
+		"storageFull": "Você usou {used} dos seus {max}. Apague arquivos de que não precisa mais ou mude para um plano com mais espaço. Arquivos no seu próprio HighLevel não contam.",
+		"storageFullNoPlans": "Você usou {used} dos seus {max}. Apague arquivos de que não precisa mais. Arquivos no seu próprio HighLevel não contam.",
+		"trialUsedMonthly": "Você usou seus {credits} deste mês.",
+		"trialUsed": "Você usou seus {credits}.",
+		"trialResets": "Eles renovam em {date}.",
+		"choose": "Escolher",
+		"checkingPlan": "Verificando seu plano…",
+		"checkAgain": "Já fez upgrade? Verifique de novo",
+		"unlocked": "Desbloqueado. Tente de novo.",
+		"stillLocked": "Ainda não está no seu plano. Pode levar um minuto após o pagamento.",
+		"checkError": "Não foi possível verificar seu plano. Tente de novo daqui a pouco.",
+		"featureCopy": {
+			"cloud_compute": {
+				"title": "processamento na nuvem",
+				"body": "Nenhum plano com processamento na nuvem é vendido neste site. Transcrição, visão, renderização e edição rodam de graça no seu próprio dispositivo, e exportações e legendas podem rodar no seu próprio Space do Hugging Face."
+			},
+			"comfy": {
+				"title": "geração de imagens e vídeo com IA",
+				"body": "Nenhum plano com geração por IA nas nossas GPUs é vendido neste site. Conecte sua própria máquina com GPU, ou o ComfyUI do seu computador, e ela roda lá em qualquer plano."
+			},
+			"team_share": {
+				"title": "compartilhamento em equipe",
+				"body": "Nenhum plano com compartilhamento em equipe é vendido neste site."
+			}
+		},
+		"trialCredits": {
+			"comfy_generation": "gerações grátis",
+			"director_video": "créditos grátis na nuvem",
+			"director_revision": "revisões grátis do diretor na nuvem para este vídeo",
+			"cloud_transcribe": "créditos grátis na nuvem",
+			"vision_index": "créditos grátis na nuvem"
+		},
+		"signupCopy": {
+			"cloud": "Isto roda nos nossos servidores, então precisa de uma conta.",
+			"device": "Este dispositivo não conseguiu rodar isso localmente. Uma conta grátis guarda seu trabalho para você abri-lo em um computador mais potente.",
+			"save": "Seu trabalho está salvo só neste computador. Uma conta gratuita o guarda na sua conta e o abre em qualquer dispositivo.",
+			"storage": "Este dispositivo está sem espaço. Uma conta gratuita adiciona 500 MB de armazenamento hospedado.",
+			"social": "Publicar exige uma conta. Uma conta gratuita publica pelo seu próprio HighLevel.",
+			"mobile": "O navegador deste celular não comporta esse modelo. Uma conta grátis guarda seu trabalho para você abri-lo em um computador."
+		},
+		"guestBenefits": {
+			"saveAnywhere": "Salve seu trabalho na sua conta e abra em qualquer dispositivo",
+			"hostedStorage": "500 MB de armazenamento hospedado para mídia e renderizações",
+			"ownHighLevel": "Publique nas suas contas sociais pelo seu próprio HighLevel"
+		}
+	}
+}

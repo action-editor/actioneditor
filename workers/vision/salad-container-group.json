@@ -1,0 +1,57 @@
+{
+	"_note": "Salad container group for the vision image. Fill gpu_classes from Salad's gpu-classes list with 12 GB classes whose nodes run driver 550+ (CUDA 12.4). Strip underscore keys before POST. WORKER_CONTROL_URL is this group's access domain, so editor_compare_media can reach /control/compare.",
+	"name": "action-editor-vision",
+	"display_name": "Extensible Content Vision",
+	"container": {
+		"image": "ghcr.io/OWNER/action-editor-vision:vision",
+		"resources": {
+			"cpu": 4,
+			"memory": 16384,
+			"gpu_classes": ["<GPU_CLASS_ID_RTX_3060_12GB>"],
+			"_gpu_classes": "RTX 3060 12 GB class (or any 12 GB class) from Salad's gpu-classes list. Qwen3-VL 8B Q4 with the projector needs about 7 GB; CLIP and the ONNX index run beside it.",
+			"storage_amount": 53687091200
+		},
+		"priority": "low",
+		"image_caching": true,
+		"environment_variables": {
+			"WORKER_APP_BASE_URL": "https://your-app.example.com",
+			"SALAD_CONTROL_TOKEN": "<control-token>",
+			"WORKER_CONTROL_URL": "https://<access-domain>.salad.cloud",
+			"WORKER_IMAGE_FAMILY": "vision",
+			"PORT": "3000"
+		}
+	},
+	"autostart_policy": true,
+	"restart_policy": "always",
+	"replicas": 1,
+	"networking": {
+		"protocol": "http",
+		"port": 3000,
+		"auth": false
+	},
+	"startup_probe": {
+		"http": { "path": "/readyz", "port": 3000, "scheme": "http" },
+		"_http": "Startup failure reallocates onto a new node. /readyz stays down until nvidia-smi sees a card, llama-server answers with the projector loaded and every baked file is present.",
+		"initial_delay_seconds": 30,
+		"period_seconds": 15,
+		"timeout_seconds": 10,
+		"failure_threshold": 40,
+		"success_threshold": 1
+	},
+	"readiness_probe": {
+		"http": { "path": "/readyz", "port": 3000, "scheme": "http" },
+		"initial_delay_seconds": 15,
+		"period_seconds": 20,
+		"timeout_seconds": 10,
+		"failure_threshold": 6,
+		"success_threshold": 1
+	},
+	"liveness_probe": {
+		"http": { "path": "/healthz", "port": 3000, "scheme": "http" },
+		"initial_delay_seconds": 60,
+		"period_seconds": 30,
+		"timeout_seconds": 5,
+		"failure_threshold": 5,
+		"success_threshold": 1
+	}
+}

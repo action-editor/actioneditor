@@ -1,0 +1,10 @@
+{
+	"stepOf": "चरण {current} / {total}",
+	"back": "पीछे",
+	"next": "आगे",
+	"getStarted": "शुरू करें",
+	"skip": "टूर छोड़ें",
+	"done": "हो गया",
+	"doAnother": "एक और करें",
+	"close": "टूर बंद करें"
+}

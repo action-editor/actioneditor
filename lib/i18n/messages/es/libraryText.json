@@ -1,0 +1,249 @@
+{
+	"confirm": {
+		"cancel": "Cancelar",
+		"ok": "Aceptar",
+		"delete": "Eliminar",
+		"remove": "Quitar",
+		"disconnect": "Desconectar"
+	},
+	"history": {
+		"cantUndo": "No se puede deshacer “{what}”",
+		"cantRedo": "No se puede rehacer “{what}”",
+		"stepStays": "El paso sigue en el historial; no se cambió nada.",
+		"why": {
+			"clipGone": "Su clip ya no está en este proyecto.",
+			"noTrack": "No indica en qué pista estaba su clip.",
+			"editorPart": "La parte del editor que contiene su clip no está disponible.",
+			"noLongerApplies": "Ya no se aplica a este proyecto.",
+			"trackGone": "Su pista ya no existe y el paso no indica cuál era."
+		}
+	},
+	"uploads": {
+		"andMore": "{names} y {count} más",
+		"uploadingOne": "Subiendo {name}…",
+		"uploadingMany": "Subiendo {count} archivos…",
+		"uploadingOneBody": "La plantilla lo conserva cuando termine la subida.",
+		"uploadingManyBody": "{names}. La plantilla los conserva cuando terminen sus subidas.",
+		"uploadedOne": "Se subió {name}",
+		"uploadedMany": "Se subieron {count} archivos",
+		"uploadedOneBody": "La plantilla lo conserva a partir del próximo guardado.",
+		"uploadedManyBody": "La plantilla los conserva a partir del próximo guardado.",
+		"notUploaded": "{name} no se subió",
+		"notUploadedBody": "Se reproduce en esta pestaña, pero la plantilla guardada no lo tendrá. Revisa tu conexión y tu almacenamiento, y vuelve a guardar para reintentarlo.",
+		"keptOne": "{name} solo está en este navegador",
+		"keptMany": "{count} archivos solo están en este navegador",
+		"keptOneBody": "Todos los destinos de almacenamiento están desactivados, así que {names} no se subió. Se reproduce aquí, pero la plantilla guardada no lo tendrá. Activa un destino en “Guardar importaciones en” y guarda.",
+		"keptManyBody": "Todos los destinos de almacenamiento están desactivados, así que {names} no se subieron. Se reproducen aquí, pero la plantilla guardada no los tendrá. Activa un destino en “Guardar importaciones en” y guarda.",
+		"lateUpload": "{name} terminó de subirse después de cerrar su plantilla",
+		"lateUploadBody": "Está en Medios del proyecto: vuelve a abrir esa plantilla y elígelo allí para el clip vacío.",
+		"stillUploadingOne": "Aún subiendo: {names}. El próximo guardado lo conserva cuando termine la subida; deja esta pestaña abierta.",
+		"stillUploadingMany": "Aún subiendo: {names}. El próximo guardado los conserva cuando termine la subida; deja esta pestaña abierta.",
+		"failedList": "No se subió: {names}. Revisa tu conexión y tu almacenamiento, y vuelve a guardar para reintentarlo.",
+		"keptList": "Todos los destinos de almacenamiento están desactivados, así que {names} se quedó en este navegador. Activa uno en “Guardar importaciones en” y vuelve a guardar.",
+		"madeHere": "Creado en esta pestaña y nunca subido: {names}.",
+		"missingOne": "1 archivo no está en la plantilla guardada",
+		"missingMany": "{count} archivos no están en la plantilla guardada",
+		"missingOneBody": "Al volver a abrirla, a sus clips les faltará. {details}",
+		"missingManyBody": "Al volver a abrirla, a sus clips les faltarán. {details}",
+		"couldNotAdd": "No se pudo agregar {name}",
+		"unreadable": "No se pudo leer el archivo.",
+		"noSound": "Este archivo no tiene sonido",
+		"noSoundBody": "{name} no tiene audio para poner en una pista de audio.",
+		"addedTo": "Agregado a {track}"
+	},
+	"voiceover": {
+		"captionsSkipped": "Subtítulos omitidos",
+		"ready": "Voz en off lista",
+		"readyBody": "{seconds} s de voz.",
+		"failed": "Falló la voz en off",
+		"triedNext": "{name} no pudo leerlo: probando el siguiente lugar…",
+		"nowhere": "Ningún lugar de tu orden puede hablar con esta voz. Activa este dispositivo o añade un Space en Modelos de IA → Dónde se ejecuta el trabajo."
+	},
+	"talkingPortrait": {
+		"notMade": "No se creó el retrato parlante",
+		"ready": "Retrato parlante listo",
+		"liteBody": "Vista previa ligera con kit de boca · {seconds} s. Publica el paquete JoyVASA/LivePortrait para la ruta neuronal.",
+		"neuralBody": "Render neuronal · {seconds} s · {width}×{height}",
+		"failed": "Falló el retrato parlante"
+	},
+	"localMotion": {
+		"ready": "Movimiento local listo",
+		"cameraMoveBody": "Movimiento de cámara ({move}) sobre la imagen fija · {frames} fotogramas a {fps} fps.",
+		"driftBody": "Deriva de cámara sobre la imagen fija · {frames} fotogramas a {fps} fps.",
+		"failed": "Falló el movimiento local"
+	},
+	"scriptCaptions": {
+		"evenTitle": "Subtítulos espaciados de forma uniforme",
+		"evenBody": "El modelo de voz no se descargó, así que los subtítulos no siguen el ritmo de la voz. Vuelve a crear los subtítulos para descargarlo."
+	},
+	"guestKeep": {
+		"title": "No se guardó en Este equipo",
+		"body": "{what} no estará en la biblioteca de este proyecto después de recargar. {why}",
+		"andMore": "{name} y {count} más",
+		"olderTab": "Otra pestaña tiene abiertos los archivos de este equipo con una versión anterior del editor: cierra o recarga esa pestaña.",
+		"notSaved": "Este navegador no lo guardó."
+	},
+	"replaceMedia": {
+		"noSound": "{name} no tiene sonido, y este medio se reproduce como audio. Elige un archivo con sonido.",
+		"uploadFailed": "No se pudo subir el archivo nuevo, así que el medio no se reemplazó. Revisa tu conexión y tu almacenamiento, y vuelve a intentarlo."
+	},
+	"sharedWithMe": {
+		"loadFailed": "No se pudieron cargar los archivos compartidos"
+	},
+	"keyboard": {
+		"rippleDeleteFailed": "No se pudo eliminar y cerrar el hueco",
+		"lockedTracks": "{count, plural, one {La pista bloqueada {names} tiene contenido después del corte, que quedaría desfasado del resto. Desbloquéala primero.} other {Las pistas bloqueadas {names} tienen contenido después del corte, que quedaría desfasado del resto. Desbloquéalas primero.}}"
+	},
+	"audioSync": {
+		"synced": "{count, plural, one {Se sincronizó # clip con los beats} other {Se sincronizaron # clips con los beats}}"
+	},
+	"directorStudio": {
+		"preparing": "Preparando…",
+		"saved": "Guardado en la Cola de revisión.",
+		"saveFailed": "No se pudo guardar."
+	},
+	"fork": {
+		"confirmUnfork": "¿Volver a usar la plantilla del pipeline para esta fila? La bifurcación se queda en tu galería."
+	},
+	"processing": {
+		"waiting": "Esperando para empezar…",
+		"complete": "Completado",
+		"failed": "Falló"
+	},
+	"directorVoice": {
+		"yourVoices": "Tus voces"
+	},
+	"sourceAdd": {
+		"notStored": "Agregado, pero no guardado",
+		"addedToTimeline": "Agregado a la línea de tiempo",
+		"inScene": "{name}, en la escena 3D durante toda la escena",
+		"captions": "{count, plural, one {# subtítulo de {name}, en los tiempos del archivo} other {# subtítulos de {name}, en los tiempos del archivo}}",
+		"at": "{name} en {seconds} s"
+	},
+	"removal": {
+		"couldNotRemove": "No se pudo quitar ({status})"
+	},
+	"rename": {
+		"updated": "Se actualizó: {list}.",
+		"clips": "{count, plural, one {# clip en esta plantilla} other {# clips en esta plantilla}}",
+		"rows": "{count, plural, one {# fila} other {# filas}}",
+		"nothing": "Nada más lo usaba."
+	},
+	"historyLabels": {
+		"editText": "Editar propiedades del texto",
+		"editShape": "Editar propiedades de la forma",
+		"editSvg": "Editar transformación del SVG",
+		"editSticker": "Editar transformación del sticker",
+		"editLottie": "Editar clip de Lottie",
+		"editTransform": "Editar transformación del clip",
+		"editCaptionStyle": "Editar estilo de subtítulos",
+		"editMask": "Editar máscara",
+		"retime": "Cambiar velocidad del clip",
+		"editMarkers": "Editar marcadores",
+		"editCaptions": "Editar subtítulos",
+		"editParticles": "Editar efectos de partículas",
+		"editScene": "Editar escena 3D",
+		"editObject": "Editar objeto 3D",
+		"editBackgroundRemoval": "Editar eliminación de fondo",
+		"editAdjustmentLayers": "Editar capas de ajuste",
+		"editCompound": "Editar clip compuesto",
+		"editMotionTracking": "Editar seguimiento de movimiento",
+		"editPhotoLayers": "Editar capas de foto",
+		"editProperties": "Editar propiedades",
+		"createText": "Crear clip de texto",
+		"deleteText": "Eliminar clip de texto",
+		"createShape": "Crear forma",
+		"deleteShape": "Eliminar forma",
+		"importSvg": "Importar SVG",
+		"deleteSvg": "Eliminar SVG",
+		"addSticker": "Agregar sticker",
+		"removeSticker": "Quitar sticker",
+		"addLottie": "Agregar Lottie",
+		"removeLottie": "Quitar Lottie",
+		"addCaption": "Agregar subtítulo",
+		"deleteCaption": "Eliminar subtítulo",
+		"createTimelineClip": "Crear clip de línea de tiempo",
+		"deleteTimelineClip": "Eliminar clip de línea de tiempo",
+		"createClip": "Crear clip",
+		"deleteClip": "Eliminar clip",
+		"editClipSettings": "Editar ajustes del clip",
+		"addClip": "Añadir clip",
+		"removeClip": "Quitar clip"
+	},
+	"historySteps": {
+		"clipAdd": "Añadir clip",
+		"clipRemove": "Eliminar clip",
+		"clipMove": "Mover clip",
+		"clipTrim": "Recortar clip",
+		"clipSplit": "Dividir clip",
+		"rippleDelete": "Eliminación con cierre",
+		"clipDuplicate": "Duplicar clip",
+		"trackAdd": "Añadir pista",
+		"trackRemove": "Quitar pista",
+		"trackRename": "Renombrar pista",
+		"keyframeAdd": "Añadir fotograma clave",
+		"keyframeRemove": "Quitar fotograma clave",
+		"transform": "Transformar clip",
+		"captionAdd": "Agregar subtítulo",
+		"captionRemove": "Quitar subtítulo"
+	},
+	"timelineSummary": {
+		"changes": "{count, plural, one {Un asistente hizo # cambio en la línea de tiempo: {list}} other {Un asistente hizo # cambios en la línea de tiempo: {list}}}",
+		"more": "{count} más"
+	},
+	"timelineDrops": {
+		"captionsAdded": "{count, plural, one {Se añadió # subtítulo de {name}} other {Se añadieron # subtítulos de {name}}}",
+		"noCaptions": "No se pudo leer ningún subtítulo de {name}",
+		"modelAdded": "{name} añadido a la escena 3D",
+		"modelFailed": "No se pudo añadir {name} a la escena 3D"
+	},
+	"hfStudio": {
+		"batchShort": "Se crearon {made} de {count} imágenes",
+		"keepCopyStopped": "Las copias ya no se guardan en tu bucket de Hugging Face",
+		"keepCopyStoppedBody": "La copia de este trabajo no se guardó, así que se ha desactivado. Vuelve a activarlo en Ajustes → Mi GPU → Conexiones."
+	},
+	"whereWorkRuns": {
+		"runners": {
+			"desktop": "la IA local de este ordenador",
+			"gpu": "tu máquina GPU",
+			"huggingface": "tu Hugging Face"
+		},
+		"waiting": "Esperando a {runners}",
+		"waitingBody": "Este trabajo empieza en cuanto uno de ellos pueda hacerlo. Ajustes → Modelos de IA → Dónde se hace el trabajo decide qué espera.",
+		"notAnswered": "{runners} no puede hacerlo ahora y nadie eligió entre esperar y este sitio. No se hizo nada. Elige en Ajustes → Modelos de IA → Dónde se hace el trabajo, o inténtalo de nuevo.",
+		"stopped": "Se dejó de esperar. No se hizo nada.",
+		"gaveUp": "{runners} no estuvo disponible en {minutes} minutos. No se hizo nada en este sitio. Enciende uno y vuelve a intentarlo, o pon esta fila en «Usar este sitio».",
+		"minutesOutNext": "Vuelve a lanzarlo: sigue tu fila en Ajustes → Modelos de IA → Dónde se hace el trabajo (el siguiente tuyo, esperar o este sitio).",
+		"pickedNotOn": "Este trabajo debía ejecutarse en {runners}, que ahora no puede hacerlo. No se ejecutó nada. Enciéndelo y vuelve a intentarlo, o elige otro lugar en Ejecutar en.",
+		"noSiteGpu": "Este sitio no ejecuta imágenes ni video con IA en sus propias máquinas. Conecta un lugar propio en Configuración → Mi GPU (una máquina GPU o Hugging Face), o usa la app de escritorio."
+	},
+	"machineLink": {
+		"notALink": "Ese no es un enlace de la app Action Editor.",
+		"linkUsed": "Ese enlace ya se usó o ha caducado (diez minutos). Crea uno nuevo en la app.",
+		"noAnswer": "La app no respondió en {url}: {reason}",
+		"wrongMachine": "El equipo en esa dirección no es el que creó el enlace.",
+		"foundNewAddress": "Se encontró su nueva dirección; probando allí…",
+		"space": {
+			"unreachable": "No se pudo conectar con tu Space en {where}.",
+			"notFound": "Ningún Space responde en {where}: puede que se haya eliminado o renombrado.",
+			"different": "Esa dirección responde como otro Space.",
+			"starting": "Su editor se está iniciando.",
+			"wrongKey": "Tu Space tiene otra clave: pon en su secreto AE_NODE_KEY la que se mostró al configurarlo y reinícialo.",
+			"unknownBrowser": "Tu Space no conoce este navegador: añade la línea de este navegador a su variable AE_TRUSTED_KEYS y reinícialo.",
+			"notReady": "Tu Space no estuvo listo a tiempo.",
+			"notReadyWhy": "Tu Space no estuvo listo a tiempo ({why}).",
+			"waking": "Despertando tu Space…"
+		},
+		"app": {
+			"unreachable": "No se pudo conectar con la app Action Editor en {where}. Comprueba que esté abierta en ese ordenador.",
+			"notFound": "La app Action Editor ya no responde en {where}. Ábrela y, si su dirección cambió, vuelve a vincular este navegador.",
+			"different": "Esa dirección responde como otra app Action Editor.",
+			"starting": "Su editor se está iniciando.",
+			"wrongKey": "La app Action Editor en esa dirección tiene otra clave (se configuró de nuevo o está en otro ordenador). Crea un enlace nuevo en la app y vuelve a vincular este navegador.",
+			"unknownBrowser": "La app Action Editor ya no conoce este navegador. Crea un enlace nuevo en la app y vuelve a vincular este navegador.",
+			"notReady": "La app Action Editor no estuvo lista a tiempo.",
+			"notReadyWhy": "La app Action Editor no estuvo lista a tiempo ({why}).",
+			"waking": "Conectando con la app Action Editor…"
+		}
+	}
+}

@@ -1,0 +1,192 @@
+{
+	"panel": {
+		"title": "Plan",
+		"sharedAccess": "You have access through a pipeline a paid teammate shared with you. Buy a plan for your own workspace.",
+		"sharedAccessNoneOnSale": "You have access through a pipeline a paid teammate shared with you.",
+		"entitled": "Add or switch plans. You can hold more than one; you get everything each includes.",
+		"free": "The editor runs free on your device. Plans add cloud processing, AI generation, social accounts, and team seats.",
+		"noneOnSale": "Plans aren't sold on this site. The editor runs free on your own device, and AI work can run on compute you connect: your own Hugging Face Space or GPU machine."
+	},
+	"upgradeModal": {
+		"title": "Choose a plan",
+		"description": "The editor runs free on your device. Plans add cloud processing, AI generation, social accounts, and team seats.",
+		"noneTitle": "Your plan",
+		"noneDescription": "Plans aren't sold on this site. The editor runs free on your own device, and AI work can run on compute you connect: your own Hugging Face Space or GPU machine."
+	},
+	"grid": {
+		"current": "Current",
+		"manageBilling": "Manage billing",
+		"choose": "Choose",
+		"getItFree": "Get it free",
+		"forOnePerson": "For one person"
+	},
+	"price": {
+		"perMonth": "/ month",
+		"oneTime": "one-time",
+		"lifetime": "Lifetime"
+	},
+	"teamOfferName": "Team (1–10)",
+	"free": {
+		"name": "Free",
+		"tagline": "The full editor, on your own device."
+	},
+	"tiers": {
+		"prod_fSBL3XgI2Ha3w": {
+			"name": "Individual",
+			"tagline": "One workspace. Publish and export from this tab."
+		},
+		"prod_jDQEC2Fj72QSb": {
+			"name": "Individual Lifetime",
+			"tagline": "Same Individual workspace. Pay once."
+		},
+		"prod_lrJQLyejTjhLl": {
+			"name": "Team",
+			"tagline": "Everything, for up to 10 people."
+		},
+		"prod_jEDYZSFVJBTEF": {
+			"name": "Team Lifetime",
+			"tagline": "Same Team purchase. Pay once."
+		},
+		"prod_eBeqO5GPxS7hc": {
+			"name": "Lifetime",
+			"tagline": "Full access. Does not expire."
+		},
+		"prod_Ch8DPRlvH6ZXu": {
+			"tagline": "Keep Content Rewards AI if you leave HighLevel."
+		},
+		"prod_GQm6ACiglnNoq": {
+			"tagline": "Your editor in the cloud, with AI that makes images, video, and 3D."
+		},
+		"prod_DEwKrkG2HKvKe": {
+			"name": "AI Image and Video Generation",
+			"tagline": "No longer sold: Action Editor now includes AI image, video, and 3D generation."
+		},
+		"prod_jIuSuMNzzbl05": {
+			"name": "Social Media",
+			"tagline": "No longer sold. Subscribers keep unlimited social accounts and 250 GB."
+		}
+	},
+	"features": {
+		"freeEdit": "Edit, render, transcribe, and voice in your browser",
+		"freeOwnStorage": "Post and store through your own HighLevel",
+		"freeStorage": "500 MB of storage with us",
+		"freeOwnCompute": "Run AI on compute you connect: your own Hugging Face Space or GPU machine",
+		"cloudProcessing": "Unmetered cloud processing: transcription, vision search, director videos, and rendering",
+		"aiGeneration": "Unmetered AI image, video, and 3D generation",
+		"keepsRunning": "Pipelines and agents keep running with the tab closed",
+		"social3": "Up to 3 social accounts on each platform",
+		"storage20": "20 GB of storage",
+		"upTo10People": "Up to 10 people",
+		"everythingForEveryone": "Everything in Action Editor, for every person",
+		"teamSocial": "Up to 20 social accounts on each platform, shared by the team",
+		"teamStorage": "100 GB of storage shared by the team",
+		"sharePipelines": "Share pipelines with the whole team",
+		"oneWorkspace": "One workspace",
+		"connectSocial": "Connect social profiles and publish",
+		"localAi": "Local AI in the browser",
+		"pipelinesInTab": "Pipelines, captions, and export in this tab",
+		"teamLifetimeSeats": "1–5 people on one purchase",
+		"ownWorkspaces": "Each person has their own workspace and social connections",
+		"shareProjectOrFile": "Share a project or file when you choose",
+		"sameAsIndividual": "Same editor, pipelines, and publishing as Individual",
+		"payOnce": "Pay once. Keep it.",
+		"everythingInActionEditor": "Everything in Action Editor",
+		"unlimitedSocial": "Unlimited social accounts",
+		"storage250": "250 GB storage"
+	},
+	"teamSeats": {
+		"titleOwner": "Team seats",
+		"titleMember": "Your team",
+		"seatsUsed": "{used} of {max} seats used. Each person has their own workspace. Share a project when you choose.",
+		"roles": {
+			"owner": "owner",
+			"member": "member"
+		},
+		"leave": "Leave",
+		"remove": "Remove",
+		"pending": "Pending",
+		"pendingWithHint": "Pending · {hint}",
+		"copied": "Copied",
+		"copyLink": "Copy link",
+		"revoke": "Revoke",
+		"bouncedTitle": "Emails that did not arrive",
+		"bouncedSeatOpened": "{email}: our email was turned away, so its seat is open again. Check the spelling and add it again, or give the seat to someone else.",
+		"bouncedSeatKept": "{email}: our email did not reach them. They keep their seat, so let them know yourself.",
+		"teammateEmail": "Teammate's email",
+		"add": "Add",
+		"alreadyHasSeat": "{email} already has a seat.",
+		"seatAddedEmailed": "{email} has a seat, and we emailed them to say so. They sign in with that email and the plan is there.",
+		"seatAddedNotEmailed": "{email} has a seat. They sign in with that email and the plan is there. We did not email them, so let them know.",
+		"seatHintEmailed": "Type a teammate's email to give them a seat. We email them to say so, and they sign in with that email to find the plan there.",
+		"seatHintNotEmailed": "Type a teammate's email to give them a seat. They sign in with that email and the plan is there. No message is sent, so let them know.",
+		"orInviteLink": "Or make an invite link, for someone to accept before they join:",
+		"inviteLabel": "Label for the invite link",
+		"inviteLabelPlaceholder": "Optional label for the link",
+		"copyInviteLink": "Copy invite link",
+		"somethingWentWrong": "Something went wrong",
+		"couldNotUpdateSeat": "Could not update seat",
+		"couldNotAddSeat": "Could not add the seat",
+		"couldNotCreateInvite": "Could not create invite"
+	},
+	"featureUpgrade": {
+		"signupTitle": "Sign up free for {title}",
+		"signUpFree": "Sign up free",
+		"logIn": "Log in",
+		"keepEditingAsGuest": "Keep editing as a guest",
+		"seePaidPlans": "See paid plans",
+		"hidePaidPlans": "Hide paid plans",
+		"upgradeTitle": "Upgrade for {title}",
+		"notOfferedTitle": "No plan on sale for {title}",
+		"moreStorage": "more storage",
+		"moreSocialAccounts": "more social accounts",
+		"socialNeedsPlan": "Connecting social accounts through our HighLevel needs a paid plan. You can still connect them free in your own HighLevel's Social Planner.",
+		"socialNotOffered": "Connecting social accounts through our HighLevel isn't offered on this site. You can still connect them free in your own HighLevel's Social Planner.",
+		"socialLimitPlatform": "You've connected {used} of the {limit} {platform} accounts your plan allows. Accounts in your own HighLevel don't count: connect as many as you like there.",
+		"socialLimit": "You've connected {used} of the {limit} accounts on one platform your plan allows. Accounts in your own HighLevel don't count: connect as many as you like there.",
+		"storageFull": "You've used {used} of your {max}. Delete files you no longer need, or move up to a plan with more room. Files in your own HighLevel don't count.",
+		"storageFullNoPlans": "You've used {used} of your {max}. Delete files you no longer need. Files in your own HighLevel don't count.",
+		"trialUsedMonthly": "You've used your {credits} for this month.",
+		"trialUsed": "You've used your {credits}.",
+		"trialResets": "They reset on {date}.",
+		"choose": "Choose",
+		"checkingPlan": "Checking your plan…",
+		"checkAgain": "Already upgraded? Check again",
+		"unlocked": "Unlocked. Try that again.",
+		"stillLocked": "Not on your plan yet. It can take a minute after checkout.",
+		"checkError": "Could not check your plan. Try again shortly.",
+		"featureCopy": {
+			"cloud_compute": {
+				"title": "cloud processing",
+				"body": "No plan with cloud processing is sold on this site. Transcription, vision, rendering and editing run free on your own device, and exports and captions can run on your own Hugging Face Space."
+			},
+			"comfy": {
+				"title": "AI image and video generation",
+				"body": "No plan with AI generation on our GPUs is sold on this site. Connect your own GPU machine, or the ComfyUI on your computer, and it runs there on any plan."
+			},
+			"team_share": {
+				"title": "team sharing",
+				"body": "No plan with team sharing is sold on this site."
+			}
+		},
+		"trialCredits": {
+			"comfy_generation": "free generations",
+			"director_video": "free cloud credits",
+			"director_revision": "free cloud director revisions for this video",
+			"cloud_transcribe": "free cloud credits",
+			"vision_index": "free cloud credits"
+		},
+		"signupCopy": {
+			"cloud": "This runs on our servers, so it needs an account.",
+			"device": "This device could not run that locally. A free account keeps your work, so you can open it on a stronger computer.",
+			"save": "Your work is saved on this computer only. A free account keeps it in your account and opens it on any device.",
+			"storage": "This device is out of room. A free account adds 500 MB of hosted storage.",
+			"social": "Posting needs an account. A free account posts through your own HighLevel.",
+			"mobile": "This phone's browser cannot hold that model. A free account keeps your work, so you can open it on a computer."
+		},
+		"guestBenefits": {
+			"saveAnywhere": "Save your work to your account and open it on any device",
+			"hostedStorage": "500 MB of hosted storage for media and renders",
+			"ownHighLevel": "Post to your social accounts through your own HighLevel"
+		}
+	}
+}

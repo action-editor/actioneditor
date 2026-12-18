@@ -1,0 +1,397 @@
+{
+	"metaTitle": "Configurar esta instalação",
+	"title": "Configurar esta instalação",
+	"intro": "Três etapas colocam na Cloud deste projeto o que o app precisa: um token de configuração, o banco de dados e depois os arquivos grandes do editor.",
+	"help": "Precisa de ajuda? Agende uma chamada com <strong>{name}</strong>.",
+	"darkMode": "Mudar para o modo escuro",
+	"lightMode": "Mudar para o modo claro",
+	"token": {
+		"label": "Token de configuração (o secret SETUP_TOKEN deste projeto)",
+		"missing": "Este projeto ainda não tem token de configuração. Crie um abaixo.",
+		"make": "Criar um token de configuração",
+		"lost": "Perdeu o token? Crie um novo",
+		"panelTitle": "Criar um token de configuração",
+		"step1": "Crie um token. Ele é gerado neste navegador e não é guardado por este site.",
+		"generate": "Gerar token de configuração",
+		"yours": "Seu novo token:",
+		"newTokenLabel": "Novo token de configuração",
+		"copy": "Copiar token",
+		"copied": "Copiado",
+		"regenerate": "Gerar outro",
+		"saveWarning": "Salve este token agora no seu gerenciador de senhas. Você vai precisar dele nesta página depois de cada atualização, e o AI Studio não mostra os secrets de novo.",
+		"step2": "Adicione-o ao seu projeto no AI Studio.",
+		"openSecrets": "Abrir Secrets no AI Studio",
+		"wrongProject": "Projeto errado?",
+		"menuPath": "No AI Studio, abra seu projeto e depois More → Cloud → Secrets.",
+		"addSecret": "Clique em <b>Add secret</b>, digite <name>SETUP_TOKEN</name> como nome, cole seu token como valor e clique em <b>Save</b>.",
+		"copyName": "Copiar",
+		"copyNameLabel": "Copiar o nome SETUP_TOKEN",
+		"copiedName": "Copiado",
+		"alreadyThere": "Já existe? Use o menu ⋯ dele para trocar o valor.",
+		"directLink": "Obter um link direto para Secrets",
+		"pasteAddress": "Cole o endereço do seu projeto da barra de endereços do AI Studio:",
+		"notAddress": "Esse não é o endereço de um projeto do AI Studio.",
+		"otherProject": "Esse endereço é de um projeto diferente do deste site ({project}).",
+		"step3": "Volte aqui e confira se o token está no lugar.",
+		"check": "Já salvei: conferir",
+		"checking": "Conferindo…",
+		"works": "O token funciona. Siga com as etapas abaixo.",
+		"wrong": "Este projeto tem outro token. Cole o novo como valor de SETUP_TOKEN e salve de novo.",
+		"notSeen": "O site ainda não vê um SETUP_TOKEN. Confira o nome e, no AI Studio, clique em Update preview na versão mais recente (ou Publish → Update) e confira de novo.",
+		"firstInstall": "Primeira instalação? Crie um token de configuração"
+	},
+	"picture": {
+		"label": "A página Secrets do AI Studio: More, depois Cloud, depois Secrets, Add secret, o nome SETUP_TOKEN, seu token como valor e depois Save.",
+		"caption": "More → Cloud → Secrets → Add secret → Save",
+		"valuePlaceholder": "cole seu token"
+	},
+	"db": {
+		"title": "1. Banco de dados",
+		"hint": "Cria as tabelas, funções, regras de acesso e dados de referência do app no banco de dados Cloud deste projeto.",
+		"check": "Verificar banco de dados",
+		"alreadyThere": "As tabelas do app já estão neste banco de dados.",
+		"done": "O banco de dados está configurado.",
+		"upToDate": "Está em dia com esta versão do app.",
+		"updatesDue": "Esta versão do app traz {count, plural, one {# atualização do banco de dados} other {# atualizações do banco de dados}}:",
+		"update": "Atualizar banco de dados",
+		"updating": "Atualizando…",
+		"updateHint": "Cada atualização roda sozinha e ou termina ou não muda nada. Seus dados ficam.",
+		"functionIntro": "O AI Studio só deixa o assistente dele mudar o banco de dados, então há uma etapa curta antes. No AI Studio, peça ao assistente: <q>Apply this SQL to Cloud exactly as written</q>, seguido de:",
+		"copySql": "Copiar SQL",
+		"copiedSql": "Copiado",
+		"functionHint": "Ela permite que esta página rode o arquivo de banco de dados do app e as próximas atualizações, só com a chave de servidor do projeto. É necessária uma vez: fica para as próximas atualizações. Depois clique de novo em Verificar banco de dados.",
+		"setUp": "Configurar banco de dados",
+		"continue": "Continuar configurando o banco de dados",
+		"progressLabel": "Configurando o banco de dados",
+		"progress": "{done} de {total}"
+	},
+	"files": {
+		"title": "2. Arquivos do editor",
+		"hint": "Cerca de 290 MB de ferramentas de vídeo, motores de IA, fontes e avatares, grandes demais para o build, copiados para o armazenamento Cloud deste projeto a partir da cópia pública do Action Editor no Hugging Face. Rode de novo após uma atualização: só os arquivos que mudaram são copiados.",
+		"check": "Verificar arquivos",
+		"allInPlace": "Todos os {total} arquivos estão no lugar.",
+		"toCopy": "{count} de {total} arquivos para copiar ({size}).",
+		"from": "De {url}",
+		"to": "Para {url}",
+		"copy": "Copiar arquivos",
+		"progressLabel": "Copiando arquivos",
+		"progress": "{done} de {total}"
+	},
+	"modelFiles": {
+		"title": "Arquivos de modelos",
+		"hint": "Cerca de 970 MB de modelos de IA que o navegador carrega do armazenamento Cloud deste projeto, bucket público models: retratos falantes e a verificação de nudez. Copiados das versões fixadas no Hugging Face, cada um verificado antes de ser guardado. Execute novamente após uma atualização: só os arquivos alterados são copiados.",
+		"check": "Verificar arquivos de modelos",
+		"allInPlace": "Todos os {total} arquivos de modelos estão no lugar.",
+		"toCopy": "{count} de {total} arquivos de modelos para copiar ({size}).",
+		"from": "De {url}",
+		"to": "Para {url}",
+		"copy": "Copiar arquivos de modelos",
+		"progressLabel": "Copiando arquivos de modelos",
+		"progress": "{done} de {total}"
+	},
+	"keys": {
+		"title": "Chaves",
+		"hint": "Cada segredo que esta instalação pode receber, para que serve e onde obtê-lo. Adicione-os em More → Cloud → Secrets no AI Studio e verifique de novo: cada chave mostra se já foi adicionada.",
+		"check": "Verificar chaves",
+		"missingOnly": "Só o que falta",
+		"needsToken": "Confirme o token de configuração acima para ver quais chaves foram adicionadas.",
+		"requiredMissing": "{count, plural, one {Ainda falta # chave de que o site precisa.} other {Ainda faltam # chaves de que o site precisa.}}",
+		"requiredDone": "Todas as chaves de que o site precisa foram adicionadas.",
+		"added": "{added} de {total} adicionadas",
+		"whereToGet": "Onde obter:",
+		"looksLike": "Tem este formato:",
+		"group": "Adicione cada uma como um segredo próprio, ou todas juntas como um segredo <code>{group}</code> cujo valor é um objeto JSON com estes nomes.",
+		"state": {
+			"set": "Adicionada",
+			"default": "Padrão",
+			"missing": "Falta"
+		},
+		"need": {
+			"required": "Necessária",
+			"feature": "Ativa o recurso",
+			"optional": "Opcional"
+		},
+		"vault": {
+			"title": "Preencha as chaves neste navegador",
+			"hint": "Digite suas chaves aqui e esta página escreve o JSON de cada grupo para você. Elas ficam criptografadas neste navegador com a mesma senha mestra das chaves do editor e nunca são enviadas ao servidor. Copie um grupo e cole em Mais → Cloud → Secrets no AI Studio.",
+			"setUp": "Definir uma senha mestra",
+			"unlock": "Desbloquear",
+			"lock": "Bloquear",
+			"locked": "Bloqueado.",
+			"unlocked": "Desbloqueado: os campos estão abaixo de cada chave.",
+			"unavailable": "Este navegador não pode guardar chaves (o armazenamento está fechado, como em algumas janelas privadas).",
+			"fieldLabel": "Valor de {name}",
+			"placeholder": "Não preenchido",
+			"show": "Mostrar",
+			"hide": "Ocultar",
+			"copy": "Copiar",
+			"copied": "Copiado",
+			"copyName": "Copiar o valor de {name}",
+			"saveFailed": "Não foi possível salvar. Desbloqueie de novo e tente outra vez.",
+			"copyFailed": "Não foi possível copiar. Permita que este site use a área de transferência e tente outra vez.",
+			"groupSteps": "No AI Studio, adicione um secret chamado <code>{group}</code> e cole isto como valor.",
+			"groupFilled": "{filled} de {total} preenchidas",
+			"groupNone": "Preencha pelo menos uma chave acima para criar este secret.",
+			"previewNote": "Aqui as chaves ficam ocultas; Copiar coloca os valores reais na área de transferência.",
+			"copyGroup": "Copiar JSON de {group}"
+		},
+		"testEmail": {
+			"title": "Enviar um e-mail de teste",
+			"hint": "Envia um e-mail de AUTH_EMAIL_FROM pelo seu provedor de e-mail (Resend), para verificar os e-mails que o próprio site envia: convites, avisos da equipe, lembretes. Os códigos de login são enviados pelo serviço de e-mail do banco de dados, não por aqui.",
+			"to": "Enviar para (um endereço de e-mail)",
+			"send": "Enviar e-mail de teste",
+			"sending": "Enviando…",
+			"reason": "O provedor disse: {reason}",
+			"result": {
+				"sent": "Enviado para {to} de {from} via {transport}. Confira a caixa de entrada (e o spam).",
+				"badAddress": "Isso não é um endereço de e-mail.",
+				"noFrom": "AUTH_EMAIL_FROM não é um endereço de e-mail, então nada pode ser enviado.",
+				"noTransport": "Nenhum provedor de e-mail configurado: adicione RESEND_API_KEY.",
+				"refused": "{transport} recusou enviá-lo de {from}."
+			}
+		}
+	},
+	"admin": {
+		"title": "Administração",
+		"intro": "Gerencie este site: suas chaves, o banco de dados, os arquivos do editor, quem pode usá-lo, e pagamentos e e-mail.",
+		"backToApp": "Voltar ao app",
+		"signOut": "Sair da administração",
+		"signInTitle": "Entrar",
+		"signInHint": "Digite o token de configuração do site (o segredo SETUP_TOKEN). Este navegador fica conectado por 24 horas. Um site novo cria aqui seu token primeiro.",
+		"needsOwner": "Este site lista seus administradores em ADMIN_EMAILS. Entre no app com uma dessas contas primeiro e depois volte aqui.",
+		"signInApp": "Entrar no app",
+		"tabsLabel": "Seções de administração",
+		"ownerNeeded": "Esta seção também precisa de uma conta conectada listada em <code>ADMIN_EMAILS</code>. Adicione seu e-mail de login a esse segredo e depois entre no app.",
+		"tabs": {
+			"keys": "Chaves",
+			"database": "Banco de dados",
+			"files": "Arquivos do editor",
+			"site": "Site",
+			"pages": "Páginas",
+			"design": "Design",
+			"links": "Links",
+			"machines": "Máquinas",
+			"webhooks": "Webhooks",
+			"questions": "Perguntas",
+			"training": "Treinamento",
+			"community": "Comunidade",
+			"access": "Acesso",
+			"affiliates": "Afiliados",
+			"payments": "Pagamentos e e-mail",
+			"tutorials": "Tutoriais"
+		},
+		"signInButton": "Entrar"
+	},
+	"tutorials": {
+		"title": "Tutoriais",
+		"hint": "Guias passo a passo. Cada um abre ao lado da página de que trata e fica ali enquanto você trabalha.",
+		"finished": "Concluído",
+		"stepsDone": "{done} de {total} etapas feitas",
+		"startLabel": "Começar: {title}",
+		"again": "Começar de novo",
+		"resume": "Continuar",
+		"start": "Começar",
+		"close": "Fechar tutorial",
+		"stepOf": "Etapa {step} de {total}",
+		"progressLabel": "Etapas feitas",
+		"onYourSite": "Faça esta etapa na página de administração do seu próprio site, não aqui.",
+		"signInFirst": "Primeiro entre na administração: esta etapa é feita em uma das abas dela.",
+		"back": "Voltar",
+		"next": "Feito, próxima etapa",
+		"finish": "Concluir",
+		"allSteps": "Todas as etapas",
+		"done": "Feito",
+		"copied": "Copiado",
+		"copy": "Copiar",
+		"makeSecrets": "Gerar os valores",
+		"copyName": "Copiar o nome {name}",
+		"valueOf": "Valor de {name}",
+		"copyValue": "Copiar o valor de {name}",
+		"siteAddress": "O endereço do seu site",
+		"continueOn": "Continuar em {site}",
+		"signInApp": "Entrar no app",
+		"checks": {
+			"run": "Verificar esta etapa",
+			"busy": "Verificando…",
+			"notYet": "Ainda não: falta algo nesta etapa.",
+			"signedIn": "Você entrou na administração.",
+			"owner": "Você entrou como dono deste site.",
+			"database": "O banco de dados está configurado e atualizado.",
+			"files": "Todos os arquivos estão no lugar.",
+			"keys": "Todas as chaves de que o site precisa foram adicionadas."
+		},
+		"chat": {
+			"title": "Chat com o Action Editor",
+			"hint": "Travou? Pergunte à equipe do Action Editor no chat ao vivo. Nunca envie um token ou uma chave.",
+			"show": "Falar com a gente",
+			"hide": "Ocultar chat",
+			"opening": "Abrindo o chat…",
+			"off": "O chat está desativado no momento.",
+			"failed": "O chat não carregou. Tente de novo em instantes."
+		},
+		"setup": {
+			"title": "Configure seu próprio Action Editor",
+			"about": "De um projeto vazio do HighLevel AI Studio a um site seu, publicado.",
+			"steps": {
+				"project": {
+					"title": "Crie seu projeto no AI Studio",
+					"do": {
+						"1": "No HighLevel, abra o <b>AI Studio</b> e crie um projeto. Qualquer pedido inicial serve: as páginas dele são substituídas depois.",
+						"2": "Escolha bem o nome. Ele vira o endereço do seu site (<code>name.vibepreview.app</code>) e não pode ser mudado. No fim você pode conectar um domínio próprio."
+					}
+				},
+				"cloud": {
+					"title": "Conecte o GitHub e ative o Cloud",
+					"do": {
+						"1": "Abra <b>More → Git → GitHub</b> e conecte sua conta do GitHub. O AI Studio cria um repositório novo para o projeto; ele não pode usar um que você já tem.",
+						"2": "Abra <b>More → Cloud</b> e clique em <b>Enable Cloud</b>. O Cloud é o banco de dados, o login e o armazenamento de arquivos do seu site."
+					}
+				},
+				"secrets": {
+					"title": "Adicione seus primeiros segredos",
+					"do": {
+						"1": "No AI Studio, abra <b>More → Cloud → Secrets</b>.",
+						"2": "Gere os valores abaixo. Para cada um, clique em <b>Add secret</b>, cole o nome e o valor e clique em <b>Save</b>. Eles são criados neste navegador e este site não os guarda.",
+						"3": "Salve o valor de <code>SETUP_TOKEN</code> no seu gerenciador de senhas. Ele abre a página de administração do seu site, e o AI Studio não o mostra de novo."
+					}
+				},
+				"app": {
+					"title": "Coloque o app no seu projeto",
+					"do": {
+						"1": "Você precisa de acesso ao repositório do Action Editor. Se ainda não tem, peça no chat abaixo.",
+						"2": "Em um computador com Node.js 22 e pnpm, execute estes comandos. Coloque o endereço do repositório do Action Editor no lugar de <code>APP_REPOSITORY</code> e o do seu projeto no lugar de <code>YOUR_PROJECT_REPOSITORY</code>.",
+						"3": "O AI Studio compila o que você enviou. Se nada aparecer em um minuto, use <b>More → Git → Pull now</b> e depois <b>Update preview</b> no cartão da versão."
+					}
+				},
+				"open": {
+					"title": "Abra seu novo site",
+					"do": {
+						"1": "Digite o endereço do seu site e siga o link. A página de administração dele abre com este tutorial na próxima etapa."
+					}
+				},
+				"signin": {
+					"title": "Entre na administração",
+					"do": {
+						"1": "Digite seu <code>SETUP_TOKEN</code> e clique em <b>{signIn}</b>.",
+						"2": "Se o site não aceitar, confira o nome e o valor do segredo, clique em <b>Update preview</b> no AI Studio e tente de novo."
+					}
+				},
+				"database": {
+					"title": "Configure o banco de dados",
+					"do": {
+						"1": "Na aba <b>{databaseTab}</b>, clique em <b>{checkDatabase}</b>.",
+						"2": "Na primeira vez, ela mostra um texto SQL curto. Clique em <b>{copySql}</b>, peça ao assistente do AI Studio <b>Apply this SQL to Cloud exactly as written</b> e cole o texto.",
+						"3": "Clique de novo em <b>{checkDatabase}</b> e depois em <b>{setUpDatabase}</b>. Se parar, clique outra vez: continua de onde parou."
+					}
+				},
+				"files": {
+					"title": "Copie os arquivos do editor",
+					"do": {
+						"1": "Na aba <b>{filesTab}</b>, clique em <b>{checkFiles}</b> e depois em <b>{copyFiles}</b>. Leva alguns minutos: deixe a página aberta.",
+						"2": "Faça o mesmo em <b>{modelFiles}</b>."
+					}
+				},
+				"owner": {
+					"title": "Torne-se o dono",
+					"do": {
+						"1": "Entre no app com seu e-mail, pelo link abaixo.",
+						"2": "No AI Studio, adicione um segredo chamado <code>ADMIN_EMAILS</code> com esse mesmo e-mail como valor.",
+						"3": "Recarregue esta página. Ela pede seu token de configuração mais uma vez, porque a administração agora pertence a essa conta."
+					}
+				},
+				"keys": {
+					"title": "Verifique suas chaves",
+					"do": {
+						"1": "Na aba <b>{keysTab}</b>, clique em <b>{checkKeys}</b>. Cada chave marcada como <b>{needed}</b> deve mostrar <b>{added}</b>.",
+						"2": "Cada uma das outras chaves ativa um recurso, como o login com Google ou os pagamentos. Adicione quando quiser."
+					}
+				},
+				"site": {
+					"title": "Escolha quem pode usar seu site",
+					"do": {
+						"1": "Na aba <b>{siteTab}</b>, em <b>Who can use this site</b>, escolha se qualquer pessoa pode criar uma conta e se convidados podem usar o editor.",
+						"2": "Deixe <b>Backend</b> desativado, a menos que você tenha máquinas para seus visitantes. Sem ele, o trabalho roda no navegador deles ou nas máquinas deles."
+					}
+				},
+				"publish": {
+					"title": "Publique",
+					"do": {
+						"1": "No AI Studio, clique em <b>Publish</b>.",
+						"2": "Para usar um domínio próprio, escolha <b>Publish → Add domain</b> e depois adicione um segredo chamado <code>PUBLIC_APP_URL</code> com seu endereço completo, começando com <code>https://</code>.",
+						"3": "Abra seu site, faça um vídeo curto e exporte-o para ver se tudo funciona."
+					}
+				}
+			}
+		},
+		"update": {
+			"title": "Atualize seu site",
+			"about": "Coloque uma nova versão do Action Editor no seu site e depois atualize o banco de dados e os arquivos.",
+			"steps": {
+				"push": {
+					"title": "Coloque a nova versão no seu projeto",
+					"do": {
+						"1": "No computador em que você configurou o site, abra a pasta que contém <code>action-editor</code> e <code>my-install</code> e execute estes comandos.",
+						"2": "Espere o AI Studio compilar a nova versão. Se ela não aparecer, use <b>More → Git → Pull now</b>."
+					}
+				},
+				"publish": {
+					"title": "Publique",
+					"do": {
+						"1": "No AI Studio, clique em <b>Update preview</b> no cartão da nova versão. Sem isso, a versão anterior é publicada.",
+						"2": "Clique em <b>Publish → Update</b> e depois recarregue esta página."
+					}
+				},
+				"database": {
+					"title": "Atualize o banco de dados",
+					"do": {
+						"1": "Na aba <b>{databaseTab}</b>, clique em <b>{checkDatabase}</b>.",
+						"2": "Se ela listar atualizações, clique em <b>{updateDatabase}</b>. Seus dados ficam."
+					}
+				},
+				"files": {
+					"title": "Atualize os arquivos do editor",
+					"do": {
+						"1": "Na aba <b>{filesTab}</b>, clique em <b>{checkFiles}</b> e depois em <b>{copyFiles}</b>. Só os arquivos alterados são copiados.",
+						"2": "Faça o mesmo em <b>{modelFiles}</b>."
+					}
+				}
+			}
+		},
+		"payments": {
+			"title": "Receba pagamentos e envie e-mails",
+			"about": "Conecte um provedor de pagamentos e um de e-mail e depois escolha o que você vende.",
+			"steps": {
+				"keys": {
+					"title": "Escolha onde as chaves ficam",
+					"do": {
+						"1": "Você pode adicionar cada chave como segredo no AI Studio. Nesse caso, não há nada a fazer nesta etapa.",
+						"2": "Ou digite as chaves na aba <b>{paymentsTab}</b>. Para isso, adicione antes um segredo chamado <code>SETTINGS_ENCRYPTION_KEY</code> com pelo menos 32 caracteres aleatórios e guarde uma cópia: sem ele, as chaves salvas não podem ser lidas."
+					}
+				},
+				"provider": {
+					"title": "Conecte um provedor de pagamentos",
+					"do": {
+						"1": "Na aba <b>{paymentsTab}</b>, encontre o provedor que você usa e preencha cada configuração indicada como ausente. A aba <b>{keysTab}</b> diz onde conseguir cada uma.",
+						"2": "Copie o endereço do webhook no cartão dele e registre-o no provedor.",
+						"3": "Teste a conexão com o botão do cartão."
+					}
+				},
+				"email": {
+					"title": "Conecte o e-mail",
+					"do": {
+						"1": "No cartão <b>Resend</b>, adicione sua chave de API. O Resend precisa ter verificado o domínio de onde você envia.",
+						"2": "Defina <code>AUTH_EMAIL_FROM</code> com um endereço desse domínio, como <code>support@yourdomain.com</code>.",
+						"3": "Teste a conexão com o botão do cartão."
+					}
+				},
+				"sell": {
+					"title": "Escolha o que você vende",
+					"do": {
+						"1": "Na aba <b>{accessTab}</b>, adicione um produto: o que ele libera, o preço e se é pago uma vez ou todo mês.",
+						"2": "Abra seu site em uma janela privada, compre o produto com outra conta e depois reembolse no provedor."
+					}
+				}
+			}
+		}
+	}
+}

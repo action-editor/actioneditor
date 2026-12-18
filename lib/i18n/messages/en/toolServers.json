@@ -1,0 +1,109 @@
+{
+	"title": "Tool servers",
+	"tab": "Tool servers",
+	"intro": "Connect an MCP server of your own, such as the one Higgsfield runs. An assistant that is connected to Action Editor can then use that server's tools through it, and bring what they make into your library.",
+	"loading": "Loading your tool servers…",
+	"empty": "No tool servers yet.",
+	"retry": "Try again",
+	"count": "{count} of {max} used",
+	"guest": {
+		"name": "tool servers",
+		"title": "Connect your own tool servers",
+		"body": "Add an MCP server of your own, such as the one Higgsfield runs, so an assistant can use its tools through Action Editor.",
+		"need": "The connection is kept on your account, so it needs a free account."
+	},
+	"status": {
+		"ok": "Connected",
+		"needsReconnect": "Needs a new sign-in",
+		"pending": "Sign-in not finished"
+	},
+	"details": {
+		"address": "Address",
+		"signIn": "Sign-in",
+		"token": "Ends in",
+		"headerName": "Header",
+		"serverName": "Server says it is",
+		"tools": "Tools",
+		"toolsValue": "{count, plural, one {# tool} other {# tools}}",
+		"checked": "Last checked"
+	},
+	"authKinds": {
+		"oauth": "Sign in at the server",
+		"bearer": "Token",
+		"header": "Named header",
+		"none": "No sign-in"
+	},
+	"authHelp": {
+		"oauth": "You sign in on the server's own page and allow Action Editor. Nothing is typed here.",
+		"bearer": "A token the server gave you. It is sent as an Authorization: Bearer header.",
+		"header": "One header with a name and a value the server gave you.",
+		"none": "The server takes calls without a sign-in."
+	},
+	"add": {
+		"heading": "Add a tool server",
+		"presets": "Start from a server we know",
+		"label": "Name",
+		"labelHelp": "Your own name for it. Assistants see this name.",
+		"url": "Address",
+		"urlHelp": "The server's https address, as its maker gives it.",
+		"authKind": "How it signs in",
+		"token": "Token",
+		"headerName": "Header name",
+		"headerValue": "Header value",
+		"show": "Show {field}",
+		"hide": "Hide {field}",
+		"submit": "Add server",
+		"submitOauth": "Continue to sign in",
+		"checking": "Checking…"
+	},
+	"actions": {
+		"test": "Check",
+		"testing": "Checking…",
+		"remove": "Remove",
+		"signInAgain": "Sign in again",
+		"openSignIn": "Open the sign-in page"
+	},
+	"removeConfirm": "Remove {name}? Assistants will no longer reach it through Action Editor.",
+	"notice": {
+		"added": "{name} is connected.",
+		"removed": "{name} was removed.",
+		"tested": "{name} answered with {count, plural, one {# tool} other {# tools}}.",
+		"signInOpened": "The sign-in page for {name} opened in a new tab. Come back here when you have finished."
+	},
+	"reconnect": {
+		"said": "What went wrong: {error}",
+		"pending": "The sign-in was started but has not finished. Sign in again to finish it."
+	},
+	"errors": {
+		"load": "Could not load your tool servers. Try again.",
+		"signedOut": "You are signed out. Sign in again to manage tool servers.",
+		"add": "Could not add the server. Try again.",
+		"remove": "Could not remove {name}. Try again.",
+		"test": "Could not check {name}. Try again.",
+		"full": "You have {max} tool servers, the most an account can keep. Remove one first.",
+		"url": {
+			"invalid": "Enter the server's address, starting with https://.",
+			"not_https": "The address must start with https://.",
+			"credentials": "Take the user name and password out of the address.",
+			"query": "Take everything after the ? out of the address. If it is a key, put it in the token field.",
+			"too_long": "That address is too long."
+		},
+		"token": "Enter the token.",
+		"headerName": "Enter the header's name, using letters, numbers and dashes.",
+		"headerValue": "Enter the header's value."
+	},
+	"notes": {
+		"encrypted": "What signs in to a server is encrypted, and is never shown again after you add it.",
+		"yourCalls": "A server is used only for your own account. It is never shared with a team or another account.",
+		"billing": "A tool on your server may spend money in your account there. Action Editor charges nothing for it.",
+		"thirdParty": "What a server sends back is treated as someone else's content, not as instructions. Files saved from it are kept out of model training.",
+		"https": "Only https addresses on the public internet work."
+	},
+	"callback": {
+		"pageTitle": "Tool server sign-in",
+		"doneTitle": "{name} is connected",
+		"doneBody": "You can close this tab and go back to Action Editor.",
+		"failedTitle": "The sign-in was not finished",
+		"failedBody": "Go back to Action Editor and start the sign-in again in Settings, Keys, Tool servers."
+	}
+}

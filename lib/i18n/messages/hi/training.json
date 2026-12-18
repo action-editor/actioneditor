@@ -1,0 +1,41 @@
+{
+	"railLabel": "कोर्स",
+	"openCourse": "{name} खोलें",
+	"writeTraining": "ट्रेनिंग लिखें",
+	"toursTitle": "टूर",
+	"toursSummary": "एडिटर को एक-एक हिस्सा करके देखें।",
+	"panel": {
+		"search": "लेसन खोजें",
+		"close": "बंद करें",
+		"collapse": "पैनल समेटें",
+		"noLessons": "अभी कोई लेसन नहीं है।",
+		"noResults": "कोई लेसन मेल नहीं खाता।",
+		"free": "मुफ़्त",
+		"locked": "लॉक",
+		"finished": "पूरा",
+		"draft": "ड्राफ़्ट",
+		"progress": "{total} में से {done} पूरे",
+		"loading": "लोड हो रहा है…",
+		"error": "ट्रेनिंग लोड नहीं हो सकी।",
+		"retry": "फिर कोशिश करें"
+	},
+	"lesson": {
+		"back": "एडिटर पर लौटें",
+		"markFinished": "पूरा मार्क करें",
+		"finished": "पूरा",
+		"next": "अगला लेसन",
+		"previous": "पिछला लेसन",
+		"startTour": "टूर शुरू करें",
+		"lockedTitle": "यह लेसन लॉक है",
+		"lockedBody": "यह इस साइट की पेड ट्रेनिंग का हिस्सा है।",
+		"signIn": "साइन इन करें",
+		"loading": "लोड हो रहा है…",
+		"notFound": "यह लेसन उपलब्ध नहीं है।",
+		"videoError": "वीडियो चल नहीं सका।"
+	},
+	"kinds": {
+		"article": "लेख",
+		"video": "वीडियो",
+		"tour": "टूर"
+	}
+}

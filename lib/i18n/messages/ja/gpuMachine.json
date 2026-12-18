@@ -1,0 +1,192 @@
+{
+	"run": {
+		"sending": "マシンに送信中…",
+		"queued": "マシンの待ち行列に入りました。",
+		"running": "実行中…",
+		"runningPct": "実行中 {pct}%…",
+		"waiting": "マシンを待っています…",
+		"waking": "Hugging Face のスタジオを起動しています。しばらく使われていないと数分かかります…",
+		"adding": "メディアライブラリに追加中…",
+		"added": "{count, plural, other {#件のファイル}}をメディアライブラリに追加しました。",
+		"nothingAdded": "完了しましたが、追加できるものはありませんでした。",
+		"toastAdded": "GPUマシンの{label}がメディアライブラリに追加されました。",
+		"toastFailed": "GPUマシンの{label}: {message}"
+	},
+	"field": {
+		"defaultVoice": "デフォルトの音声",
+		"machineDefault": "マシンのデフォルト"
+	},
+	"status": {
+		"checking": "マシンを確認中…",
+		"connected": "接続しました。",
+		"connectedStarting": "接続しました。マシンはまだモデルを起動中です。準備ができるまでジョブは待機します。",
+		"needAddress": "マシンのアドレスを入力してください（例: https://52.91.173.157）。",
+		"needKey": "マシンのパネルから MCP キーを貼り付けてください（lg_ で始まります）。",
+		"notKept": "このブラウザでは接続しましたが、アカウントには保存されませんでした。次回もう一度試します。",
+		"disconnectedGuest": "切断しました。キーはこのブラウザに保存されなくなりました。",
+		"disconnected": "切断しました。キーはこのブラウザにもアカウントにも保存されなくなりました。",
+		"disconnectFailed": "このブラウザでは切断しましたが、アカウントにはまだマシンが残っています。もう一度「切断」をお試しください。"
+	},
+	"compactHint": "「設定」→「マイGPU」で GPU マシンを接続すると、そのマシンで動画を作成できます。",
+	"title": "マイGPUマシン",
+	"intro": "画像、動画、ナレーション、3D を自分の GPU マシンで実行できます。ジョブはこのページからマシンに直接送られます。マシンのパネルで「Get a trusted certificate」をクリックし、「Direct access」で MCP キーを作成して、ここに貼り付けてください。",
+	"keptGuest": "アドレスとキーはこのブラウザに保存されます。無料でサインアップすると、アカウントに保存して、お使いのすべてのブラウザから接続できます。",
+	"keptAccount": "アドレスとキーはアカウントに保存されている（キーは暗号化）ため、サインインしたすべてのブラウザから接続されます。",
+	"yourMachine": "あなたのマシン",
+	"busy": "使用中",
+	"idle": "待機中",
+	"disconnect": "切断",
+	"useForJobs": "AI 画像と動画に使用します。「画像を生成」と、このエディターで動作する AI エージェント（AI チャット、または接続された AI）は、画像、画像編集、画像から動画への変換をここに送ります。どのプランでも利用でき、クラウドクレジットは消費しません。オフにすると、下のフォーム専用になります。",
+	"address": "マシンのアドレス",
+	"key": "MCP キー",
+	"connect": "接続",
+	"job": "ジョブ",
+	"runButton": "自分のマシンで実行",
+	"missing": "先に{field}を追加してください。",
+	"later": {
+		"label": "自分のGPUで{job}",
+		"scheduled": "予約しました。その時刻に、開いているエディターのタブが GPU マシンへ送信します。ファイルは「ソース」→「このコンピューター」に入ります。"
+	},
+	"localAi": {
+		"title": "ローカルAI：自分のComfyUI",
+		"intro": "ComfyUIを使ってこのコンピューターでAI画像を作れます。すでに使っているComfyUIをつなぐと、下の一覧に機能ごとに必要なものが表示されます。ここで作った画像はこのコンピューターから出ず、クレジットも使いません。",
+		"desktopOnly": "ローカルAIはAction Editorのデスクトップアプリで、同じコンピューター上のComfyUIを使って動きます。",
+		"find": "このコンピューターのComfyUIを探す",
+		"foundNone": "このコンピューターで応答するComfyUIがありません。起動してからもう一度探すか、下にアドレスを入力してください。",
+		"foundDesktopNotRunning": "ComfyUI Desktopはインストールされていますが、起動していません。起動してからもう一度探してください。",
+		"foundAsk": "{address} でComfyUI {version} が見つかりました。使いますか？",
+		"useIt": "使う",
+		"addressLabel": "ComfyUIのアドレス",
+		"addressHint": "このコンピューターのアドレスのみ（例：127.0.0.1:8188）。",
+		"connect": "接続",
+		"connectedTo": "{address} のComfyUI {version} に接続中",
+		"notAnswering": "{address} のComfyUIが応答しません。起動してから更新してください。",
+		"refresh": "更新",
+		"disconnect": "接続を解除",
+		"useForJobs": "AI画像に使う（画像を生成・画像を編集）",
+		"onNetwork": "このComfyUIはネットワークで待ち受けていますが、ComfyUIにはパスワードがありません。同じネットワークの誰でも使えます。--listen なしで起動すると、このコンピューターだけで使えます。",
+		"checklist": "機能ごとに必要なもの",
+		"beta": "ベータ",
+		"downloadButton": "ダウンロード",
+		"slow": "遅くなります：このグラフィックカードまたはメモリは、モデルが快適に動く量より少なめです。",
+		"downloading": "{file} をダウンロード中：{total} GB 中 {done} GB",
+		"folderLabel": "ComfyUIのフォルダー",
+		"folderHint": "ComfyUIの main.py があるフォルダー。ダウンロードはアプリ専用のフォルダーに保存され、このComfyUIにリンクされます。あなたのフォルダーには手を加えません。",
+		"folderSave": "保存",
+		"linkedThrough": "ダウンロードしたモデルは {file} でリンクされています。",
+		"status": {
+			"ready": "準備完了：このコンピューターで動きます。",
+			"download": "ダウンロードするファイル：{files, plural, other {#件}}（{gb} GB）。",
+			"restart": "ダウンロード済み。新しいファイルを読み込むためにComfyUIを再起動してください。",
+			"updateComfy": "ComfyUIを更新してください：このバージョンには {nodes} がありません。",
+			"installNodes": "ダウンロード済み。実行するには下の Action Editor ノードをインストールしてください。"
+		},
+		"reason": {
+			"later": "今後のアップデートで対応予定。いまはクラウドで動きます。",
+			"apple-fp8": "Appleチップにはまだ対応していません。いまはクラウドで動きます。",
+			"amd": "AMDのグラフィックカードにはまだ対応していません。いまはクラウドで動きます。",
+			"intel": "Intelのグラフィックスにはまだ対応していません。いまはクラウドで動きます。",
+			"cpu": "ComfyUIがグラフィックカードなしで動いています。いまはクラウドで動きます。",
+			"other": "このコンピューターにはまだ対応していません。いまはクラウドで動きます。",
+			"small-mac": "Wan 2.2 14B が必要です（メモリ 64 GB、この Mac は {gb} GB）。自分の GPU マシンかクラウドで動きます。"
+		},
+		"reasonGuest": {
+			"later": "今後のアップデートで対応予定。いまは無料登録するとクラウドで使えます。",
+			"apple-fp8": "Appleチップにはまだ対応していません。いまは無料登録するとクラウドで使えます。",
+			"amd": "AMDのグラフィックカードにはまだ対応していません。いまは無料登録するとクラウドで使えます。",
+			"intel": "Intelのグラフィックスにはまだ対応していません。いまは無料登録するとクラウドで使えます。",
+			"cpu": "ComfyUIがグラフィックカードなしで動いています。いまは無料登録するとクラウドで使えます。",
+			"other": "このコンピューターにはまだ対応していません。いまは無料登録するとクラウドで使えます。",
+			"small-mac": "Wan 2.2 14B が必要です（メモリ 64 GB、この Mac は {gb} GB）。自分の GPU マシンで動きます。クラウドは無料登録で使えます。"
+		},
+		"feature": {
+			"generate-image": "画像を生成",
+			"edit-image": "画像を編集",
+			"animate-image": "画像を動かす",
+			"text-to-video": "テキストから動画",
+			"talking-video": "話す動画",
+			"talking-scene": "会話シーン",
+			"product-3d": "商品3D",
+			"upscale": "高解像度化",
+			"picture-checks": "画像チェック",
+			"interview": "街頭インタビュー",
+			"fast-previews": "高速プレビュー",
+			"edit-image-2511": "画像を編集 (Qwen Edit 2511)",
+			"fast-video": "高速動画 (Wan 5B)"
+		},
+		"smallMac": {
+			"on5b": "この Mac のメモリは {gb} GB です。標準の Wan 2.2 14B には 64 GB が必要です。画像を動かすとテキストから動画は、ここで小型の Wan 2.2 5B で動きます（ダウンロード 13 GB、やや柔らかい画質、終了フレームなし）。話す動画と高速プレビューは別の場所で動きます。",
+			"useElsewhere": "別の場所に送る",
+			"elsewhere": "この Mac のメモリは {gb} GB です。標準の Wan 2.2 14B には 64 GB が必要です。画像を動かすとテキストから動画は、接続されていれば自分の GPU マシン（設定 → マイGPU）へ、なければクラウドへ送られます。",
+			"elsewhereGuest": "この Mac のメモリは {gb} GB です。標準の Wan 2.2 14B には 64 GB が必要です。画像を動かすとテキストから動画は、接続されていれば自分の GPU マシン（設定 → マイGPU）へ送られます。クラウドで使うには無料で登録してください。",
+			"use5b": "この Mac で小型モデルを使う",
+			"tooSmall": "この Mac のメモリは {gb} GB で、どの Wan 動画モデルにも足りません（小型でも 16 GB 必要）。動画は自分の GPU マシン（設定 → マイGPU）かクラウドへ送られます。",
+			"rowNote": "小型の Wan 2.2 5B モデルで動作。"
+		},
+		"setup": {
+			"title": "ComfyUIがまだありませんか？",
+			"body": "アプリがComfyUIをインストールできます。モデルを除き、Macで約5 GB、NVIDIAやAMDのカードでは最大14 GBです。このコンピューターだけで動き、アプリと一緒に起動します。",
+			"folder": "インストール先：{folder}",
+			"chooseFolder": "フォルダーを選ぶ…",
+			"start": "ComfyUIをセットアップ",
+			"step": {
+				"uv": "uvをダウンロード中",
+				"python": "Pythonをインストール中",
+				"comfyui": "ComfyUIをダウンロード中",
+				"torch": "PyTorchをインストール中（{build}）",
+				"packages": "ComfyUIのパッケージをインストール中",
+				"start": "ComfyUIを起動中"
+			},
+			"progress": "ステップ {n}/{total}：{step}",
+			"failed": "セットアップが止まりました：{error}",
+			"retry": "もう一度",
+			"managedBy": "Action Editorが{folder}にセットアップ",
+			"starting": "ComfyUIを起動中…",
+			"remove": "ComfyUIを削除",
+			"removeAsk": "{folder}とその中身（モデルを含む）がすべて削除されます。確認のため、もう一度「ComfyUIを削除」をクリックしてください。",
+			"build": {
+				"cuda": "NVIDIA CUDA",
+				"rocm": "AMD ROCm",
+				"mps": "Apple Metal",
+				"cpu": "プロセッサーのみ"
+			}
+		},
+		"copy": {
+			"button": "ワークフローをComfyUIにコピー",
+			"done": "ComfyUIのワークフロー一覧のAction Editorに追加：{names}。",
+			"skipped": "コピーされませんでした：{name}（{error}）"
+		},
+		"account": {
+			"title": "アカウントの画像ジョブをここで実行",
+			"body": "「受付中」の間、アカウント全体（ディレクター、後で実行、別のブラウザー）からの画像生成・画像編集・アップスケールのジョブがこのコンピューターでクレジットを使わずに実行されます。「取り込み中」やアプリを閉じているときはクラウドで実行されます。",
+			"goAvailable": "受付中にする",
+			"goBusy": "取り込み中にする",
+			"off": "取り込み中：アカウントのジョブはクラウドで実行されます。",
+			"on": "受付中：{kinds}を受け付けています。",
+			"nothingReady": "受付中ですが、ここでは準備ができていないため、ジョブはクラウドで実行されます。",
+			"running": "ジョブを実行中：{percent}%",
+			"linkFailed": "このコンピューターをアカウントにリンクできませんでした。",
+			"kind": {
+				"txt2img": "画像生成",
+				"image_edit": "画像編集",
+				"upscale": "アップスケール"
+			}
+		},
+		"nodes": {
+			"title": "Action Editor ノード",
+			"button": "インストール",
+			"body": "ComfyUI 標準のノードでは動かない機能のための、当社の ComfyUI ノードです。WanVideoWrapper と VideoHelperSuite も当社マシンと同じバージョンで入ります。インストールを押したときだけ ComfyUI の custom_nodes に入り、Torch は変更しません。",
+			"step": {
+				"ours": "当社のノードをインストール中…",
+				"wan-wrapper": "WanVideoWrapper をダウンロード中…",
+				"video-helper": "VideoHelperSuite をダウンロード中…",
+				"packages": "Python パッケージをインストール中…",
+				"restart": "ComfyUI を再起動中…"
+			},
+			"installed": "インストール済み。",
+			"noFolder": "先に上で ComfyUI のフォルダー（main.py があるフォルダー）を選んでください。",
+			"pip": "ファイルは配置済みです。ComfyUI を動かしている Python でこれを実行してから、ComfyUI を再起動してください:",
+			"kept": "お使いのコピーをそのまま残しました: {folders}"
+		}
+	}
+}

@@ -1,0 +1,588 @@
+{
+	"words": {
+		"two kinds of people": {
+			"tokenizeQuery": [
+				"two",
+				"kinds",
+				"people"
+			],
+			"contentWords": [],
+			"contentQuery": "two kinds of people",
+			"anyWordTerms": [
+				"two",
+				"kinds",
+				"people"
+			],
+			"visualQuery": "two kinds of people",
+			"cocoTermsFor": [
+				"person"
+			]
+		},
+		"How much does the house cost?": {
+			"tokenizeQuery": [
+				"much",
+				"does",
+				"house",
+				"cost"
+			],
+			"contentWords": [
+				"house",
+				"cost"
+			],
+			"contentQuery": "How much the house cost?",
+			"anyWordTerms": [
+				"much",
+				"house",
+				"cost"
+			],
+			"visualQuery": "How much the house cost",
+			"cocoTermsFor": []
+		},
+		"The factory's running three shifts, building houses": {
+			"tokenizeQuery": [
+				"factory's",
+				"running",
+				"three",
+				"shifts",
+				"building",
+				"houses"
+			],
+			"contentWords": [
+				"factory",
+				"runn",
+				"three",
+				"shift",
+				"build",
+				"hous"
+			],
+			"contentQuery": "The factory's running three shifts, building houses",
+			"anyWordTerms": [
+				"factory's",
+				"running",
+				"three",
+				"shifts",
+				"building",
+				"houses"
+			],
+			"visualQuery": "factory's running three shifts building houses",
+			"cocoTermsFor": []
+		},
+		"people talking, a person talks; they talked about pricing and prices": {
+			"tokenizeQuery": [
+				"people",
+				"talking",
+				"person",
+				"talks",
+				"talked",
+				"pricing",
+				"prices"
+			],
+			"contentWords": [
+				"person",
+				"pric",
+				"pric"
+			],
+			"contentQuery": "people a person they about pricing and prices",
+			"anyWordTerms": [
+				"people",
+				"person",
+				"pricing",
+				"prices"
+			],
+			"visualQuery": "people a person they about pricing and prices",
+			"cocoTermsFor": [
+				"person"
+			]
+		},
+		"Foldhome Casita — $60,000 (2024)": {
+			"tokenizeQuery": [
+				"foldhome",
+				"casita",
+				"60",
+				"000",
+				"2024"
+			],
+			"contentWords": [
+				"foldhome",
+				"casita",
+				"$60",
+				"000",
+				"2024"
+			],
+			"contentQuery": "Foldhome Casita $60,000 (2024)",
+			"anyWordTerms": [
+				"foldhome",
+				"casita",
+				"60",
+				"000",
+				"2024"
+			],
+			"visualQuery": "Foldhome Casita 60,000 2024",
+			"cocoTermsFor": []
+		},
+		"it's the best, isn't it? Don't you think": {
+			"tokenizeQuery": [
+				"best",
+				"isn't",
+				"don't",
+				"think"
+			],
+			"contentWords": [
+				"best",
+				"isn't",
+				"don't"
+			],
+			"contentQuery": "it's the best, isn't it? Don't you think",
+			"anyWordTerms": [
+				"best",
+				"isn't",
+				"don't",
+				"think"
+			],
+			"visualQuery": "it's the best isn't it Don't you think",
+			"cocoTermsFor": []
+		},
+		"cars or trucks or a dog": {
+			"tokenizeQuery": [
+				"cars",
+				"trucks",
+				"dog"
+			],
+			"contentWords": [
+				"cars",
+				"truck"
+			],
+			"contentQuery": "cars or trucks or a dog",
+			"anyWordTerms": [],
+			"visualQuery": "cars trucks a dog",
+			"cocoTermsFor": [
+				"car",
+				"truck",
+				"dog"
+			]
+		},
+		"  ": {
+			"tokenizeQuery": [],
+			"contentWords": [],
+			"contentQuery": "",
+			"anyWordTerms": [],
+			"visualQuery": "",
+			"cocoTermsFor": []
+		},
+		"Ünïcödé café naïve résumé": {
+			"tokenizeQuery": [
+				"ünïcödé",
+				"café",
+				"naïve",
+				"résumé"
+			],
+			"contentWords": [],
+			"contentQuery": "Ünïcödé café naïve résumé",
+			"anyWordTerms": [
+				"ünïcödé",
+				"café",
+				"naïve",
+				"résumé"
+			],
+			"visualQuery": "Ünïcödé café naïve résumé",
+			"cocoTermsFor": []
+		},
+		"AI-generated B-roll, 16:9 and 9:16": {
+			"tokenizeQuery": [
+				"ai",
+				"generated",
+				"roll",
+				"16"
+			],
+			"contentWords": [
+				"generat",
+				"roll"
+			],
+			"contentQuery": "AI-generated B-roll, 16:9 and 9:16",
+			"anyWordTerms": [
+				"ai",
+				"generated",
+				"roll",
+				"16"
+			],
+			"visualQuery": "AI-generated B-roll 16:9 and 9:16",
+			"cocoTermsFor": []
+		}
+	},
+	"overlaps": {
+		"0-1": 0.25
+	},
+	"ideas": {
+		"0-1": {
+			"touch": false,
+			"same": false
+		},
+		"0-2": {
+			"touch": true,
+			"same": true
+		},
+		"0-3": {
+			"touch": true,
+			"same": true
+		},
+		"0-4": {
+			"touch": false,
+			"same": false
+		},
+		"1-2": {
+			"touch": false,
+			"same": false
+		},
+		"1-3": {
+			"touch": true,
+			"same": true
+		},
+		"1-4": {
+			"touch": false,
+			"same": false
+		},
+		"2-3": {
+			"touch": true,
+			"same": true
+		},
+		"2-4": {
+			"touch": false,
+			"same": false
+		},
+		"3-4": {
+			"touch": false,
+			"same": false
+		}
+	},
+	"fuse": {
+		"default": [
+			{
+				"file": "a",
+				"t0": 10,
+				"t1": 18,
+				"on": [
+					"transcript",
+					"caption",
+					"ocr"
+				],
+				"score": 2.61,
+				"snippet": "the house costs sixty"
+			},
+			{
+				"file": "c",
+				"t0": -3,
+				"t1": 11,
+				"on": [
+					"transcript",
+					"caption",
+					"visual"
+				],
+				"score": 2.285,
+				"snippet": "out of range values"
+			},
+			{
+				"file": "b",
+				"t0": 62,
+				"t1": 70,
+				"on": [
+					"transcript",
+					"entity"
+				],
+				"score": 1.63,
+				"snippet": "two kinds of people"
+			},
+			{
+				"file": "b",
+				"t0": 0,
+				"t1": 0,
+				"on": [
+					"name"
+				],
+				"score": 1,
+				"snippet": "house tour.mp4"
+			},
+			{
+				"file": "a",
+				"t0": 40,
+				"t1": 44,
+				"on": [
+					"caption"
+				],
+				"score": 0.54,
+				"snippet": "a house on a truck"
+			},
+			{
+				"file": "a",
+				"t0": 300,
+				"t1": 302,
+				"on": [
+					"object"
+				],
+				"score": 0.2,
+				"snippet": "truck"
+			}
+		],
+		"wide": [
+			{
+				"file": "a",
+				"t0": 10,
+				"t1": 18,
+				"on": [
+					"transcript",
+					"caption",
+					"ocr"
+				],
+				"score": 2.61,
+				"snippet": "the house costs sixty"
+			},
+			{
+				"file": "c",
+				"t0": -3,
+				"t1": 11,
+				"on": [
+					"transcript",
+					"caption",
+					"visual"
+				],
+				"score": 2.285,
+				"snippet": "out of range values"
+			},
+			{
+				"file": "b",
+				"t0": 62,
+				"t1": 70,
+				"on": [
+					"transcript",
+					"entity"
+				],
+				"score": 1.63,
+				"snippet": "two kinds of people"
+			},
+			{
+				"file": "b",
+				"t0": 0,
+				"t1": 0,
+				"on": [
+					"name"
+				],
+				"score": 1,
+				"snippet": "house tour.mp4"
+			},
+			{
+				"file": "a",
+				"t0": 40,
+				"t1": 44,
+				"on": [
+					"caption"
+				],
+				"score": 0.54,
+				"snippet": "a house on a truck"
+			},
+			{
+				"file": "a",
+				"t0": 300,
+				"t1": 302,
+				"on": [
+					"object"
+				],
+				"score": 0.2,
+				"snippet": "truck"
+			}
+		]
+	},
+	"cosine": [
+		1,
+		0.7143,
+		0,
+		0,
+		0
+	],
+	"links": [
+		{
+			"a": "a@0-20",
+			"b": "a@15-40",
+			"kind": "topic",
+			"strength": 0.4157,
+			"why": "Both about \"ship\", \"fold\", \"truck\"."
+		},
+		{
+			"a": "a@0-20",
+			"b": "a@120-150",
+			"kind": "entity",
+			"strength": 0.6,
+			"why": "Both show Foldhome."
+		},
+		{
+			"a": "a@0-20",
+			"b": "b@5-30",
+			"kind": "topic",
+			"strength": 0.5269,
+			"why": "Both about \"cost\", \"sixty\", \"thousand\"."
+		},
+		{
+			"a": "a@120-150",
+			"b": "c@0-12",
+			"kind": "topic",
+			"strength": 0.2666,
+			"why": "Both about \"factory\", \"line\"."
+		},
+		{
+			"a": "a@120-150",
+			"b": "c@0-12",
+			"kind": "entity",
+			"strength": 0.6,
+			"why": "Both show factory."
+		},
+		{
+			"a": "a@120-150",
+			"b": "c@0-12",
+			"kind": "speaker",
+			"strength": 0.5,
+			"why": "Marco is talking in both."
+		}
+	],
+	"kept": [
+		{
+			"a": "a@0-20",
+			"b": "a@15-40",
+			"kind": "topic",
+			"strength": 0.4157,
+			"why": "Both about \"ship\", \"fold\", \"truck\"."
+		},
+		{
+			"a": "a@0-20",
+			"b": "a@120-150",
+			"kind": "entity",
+			"strength": 0.6,
+			"why": "Both show Foldhome."
+		},
+		{
+			"a": "a@0-20",
+			"b": "b@5-30",
+			"kind": "topic",
+			"strength": 0.5269,
+			"why": "Both about \"cost\", \"sixty\", \"thousand\"."
+		},
+		{
+			"a": "a@120-150",
+			"b": "c@0-12",
+			"kind": "topic",
+			"strength": 0.2666,
+			"why": "Both about \"factory\", \"line\"."
+		},
+		{
+			"a": "a@120-150",
+			"b": "c@0-12",
+			"kind": "entity",
+			"strength": 0.6,
+			"why": "Both show factory."
+		},
+		{
+			"a": "a@120-150",
+			"b": "c@0-12",
+			"kind": "speaker",
+			"strength": 0.5,
+			"why": "Marco is talking in both."
+		}
+	],
+	"hubs": [
+		{
+			"topic": "house",
+			"files": 2,
+			"notes": [
+				"b@5-30",
+				"a@0-20",
+				"a@120-150",
+				"a@15-40"
+			]
+		},
+		{
+			"topic": "truck",
+			"files": 2,
+			"notes": [
+				"a@0-20",
+				"a@15-40",
+				"c@30-55"
+			]
+		},
+		{
+			"topic": "build",
+			"files": 2,
+			"notes": [
+				"a@120-150",
+				"b@60-95"
+			]
+		},
+		{
+			"topic": "cost",
+			"files": 2,
+			"notes": [
+				"b@5-30",
+				"a@0-20"
+			]
+		},
+		{
+			"topic": "factory",
+			"files": 2,
+			"notes": [
+				"a@120-150",
+				"c@0-12"
+			]
+		},
+		{
+			"topic": "fold",
+			"files": 1,
+			"notes": [
+				"a@0-20",
+				"a@15-40"
+			]
+		}
+	],
+	"candidates": [
+		{
+			"cards": [
+				2
+			],
+			"spans": [
+				[
+					180,
+					210
+				]
+			],
+			"joined": false,
+			"link": null,
+			"score": 0.38,
+			"why": "a stretch that stands on its own"
+		},
+		{
+			"cards": [
+				1
+			],
+			"spans": [
+				[
+					45,
+					70
+				]
+			],
+			"joined": false,
+			"link": null,
+			"score": 0.3667,
+			"why": "a stretch that stands on its own"
+		},
+		{
+			"cards": [
+				0
+			],
+			"spans": [
+				[
+					0,
+					20
+				]
+			],
+			"joined": false,
+			"link": null,
+			"score": 0.3533,
+			"why": "a stretch that stands on its own"
+		}
+	]
+}

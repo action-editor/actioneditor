@@ -1,0 +1,72 @@
+{
+	"panel": {
+		"title": "AI Director",
+		"greeting": "Describe the video you want and I'll build a first draft, then we can refine it together. For example: \"Make a 6-slide explainer about our new pricing\".",
+		"working": "Working…",
+		"pipelineUnavailable": "(Pipeline-wide changes aren't available from here — open the pipeline's \"Create with AI chat\".)",
+		"somethingWrong": "Something went wrong: {error}",
+		"applied": "(Applied to the pipeline.)",
+		"cancelled": "(Cancelled.)",
+		"reverted": "(Reverted.)",
+		"undone": "(undone)",
+		"shareTitle": "Share this conversation with collaborators",
+		"share": "Share",
+		"muteReplies": "Mute spoken replies",
+		"speakReplies": "Speak replies aloud",
+		"undoThis": "Undo this",
+		"apply": "Apply",
+		"cancel": "Cancel",
+		"revert": "Revert",
+		"listening": "Listening…",
+		"transcribing": "Transcribing…",
+		"tellChange": "Tell me what to change…",
+		"describeVideo": "Describe the video to build…",
+		"stopTranscribe": "Stop & transcribe",
+		"talkToEditor": "Talk to the editor",
+		"stop": "Stop",
+		"send": "Send",
+		"savingToReview": "Saving to Review…",
+		"generateSave": "Generate / Save to Review"
+	},
+	"inline": {
+		"newChat": "New chat",
+		"noSavedChats": "No saved chats yet.",
+		"sharedRole": "shared · {role}",
+		"roles": {
+			"viewer": "viewer",
+			"editor": "editor"
+		},
+		"status": {
+			"draft": "draft",
+			"saved": "saved"
+		},
+		"editorFailed": "Editor failed to start: {error}",
+		"startingEditor": "Starting editor…",
+		"loadingDeck": "Loading saved deck…",
+		"openFullScreen": "Open in full screen",
+		"fullScreen": "Full screen"
+	},
+	"share": {
+		"title": "Share conversation",
+		"close": "Close",
+		"intro": "This chat is private. Add collaborators by the email they sign in with. Editors can continue the conversation; viewers can read it.",
+		"emailPlaceholder": "Email they sign in with",
+		"viewer": "Viewer",
+		"editor": "Editor",
+		"add": "Add",
+		"loading": "Loading…",
+		"empty": "No collaborators yet.",
+		"roles": {
+			"viewer": "viewer",
+			"editor": "editor"
+		},
+		"remove": "Remove"
+	},
+	"transcript": {
+		"title": "AI conversation",
+		"close": "Close",
+		"noAccess": "This conversation is private — you don't have access.",
+		"loading": "Loading…",
+		"empty": "No messages in this conversation."
+	}
+}

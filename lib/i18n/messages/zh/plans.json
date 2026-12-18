@@ -1,0 +1,192 @@
+{
+	"panel": {
+		"title": "套餐",
+		"sharedAccess": "你通过一位付费队友共享给你的流水线获得了访问权限。为你自己的工作区购买套餐吧。",
+		"sharedAccessNoneOnSale": "你通过一位付费队友共享给你的流水线获得了访问权限。",
+		"entitled": "添加或切换套餐。你可以同时持有多个套餐，并获得每个套餐包含的全部内容。",
+		"free": "编辑器在你的设备上免费运行。套餐会增加云端处理、AI 生成、社交账号和团队席位。",
+		"noneOnSale": "本站不出售套餐。编辑器可在你自己的设备上免费运行，AI 任务可以在你连接的算力上运行：你自己的 Hugging Face Space 或 GPU 机器。"
+	},
+	"upgradeModal": {
+		"title": "选择套餐",
+		"description": "编辑器在你的设备上免费运行。套餐会增加云端处理、AI 生成、社交账号和团队席位。",
+		"noneTitle": "你的套餐",
+		"noneDescription": "本站不出售套餐。编辑器可在你自己的设备上免费运行，AI 任务可以在你连接的算力上运行：你自己的 Hugging Face Space 或 GPU 机器。"
+	},
+	"grid": {
+		"current": "当前",
+		"manageBilling": "管理账单",
+		"choose": "选择",
+		"getItFree": "免费获取",
+		"forOnePerson": "适合一个人"
+	},
+	"price": {
+		"perMonth": "/ 月",
+		"oneTime": "一次性",
+		"lifetime": "终身"
+	},
+	"teamOfferName": "团队版（1–10 人）",
+	"free": {
+		"name": "免费版",
+		"tagline": "完整的编辑器，在你自己的设备上运行。"
+	},
+	"tiers": {
+		"prod_fSBL3XgI2Ha3w": {
+			"name": "个人版",
+			"tagline": "一个工作区。在此标签页中发布和导出。"
+		},
+		"prod_jDQEC2Fj72QSb": {
+			"name": "个人终身版",
+			"tagline": "同样的个人版工作区，一次付费。"
+		},
+		"prod_lrJQLyejTjhLl": {
+			"name": "团队版",
+			"tagline": "全部功能，最多 10 人使用。"
+		},
+		"prod_jEDYZSFVJBTEF": {
+			"name": "团队终身版",
+			"tagline": "同样的团队版购买，一次付费。"
+		},
+		"prod_eBeqO5GPxS7hc": {
+			"name": "终身版",
+			"tagline": "完整访问权限，永不过期。"
+		},
+		"prod_Ch8DPRlvH6ZXu": {
+			"tagline": "离开 HighLevel 后仍可保留 Content Rewards AI。"
+		},
+		"prod_GQm6ACiglnNoq": {
+			"tagline": "云端的编辑器，配备可生成图片、视频和 3D 的 AI。"
+		},
+		"prod_DEwKrkG2HKvKe": {
+			"name": "AI 图片和视频生成",
+			"tagline": "已停售：Action Editor 现已包含 AI 图片、视频和 3D 生成。"
+		},
+		"prod_jIuSuMNzzbl05": {
+			"name": "社交媒体",
+			"tagline": "已停售。订阅者保留无限社交账号和 250 GB 存储空间。"
+		}
+	},
+	"features": {
+		"freeEdit": "在浏览器中编辑、渲染、转录和配音",
+		"freeOwnStorage": "通过你自己的 HighLevel 发布和存储",
+		"freeStorage": "我们提供 500 MB 存储空间",
+		"freeOwnCompute": "在你连接的算力上运行 AI：你自己的 Hugging Face Space 或 GPU 机器",
+		"cloudProcessing": "不限量云端处理：转录、视觉搜索、导演视频和渲染",
+		"aiGeneration": "不限量 AI 图片、视频和 3D 生成",
+		"keepsRunning": "关闭标签页后，流水线和智能体仍会继续运行",
+		"social3": "每个平台最多 3 个社交账号",
+		"storage20": "20 GB 存储空间",
+		"upTo10People": "最多 10 人",
+		"everythingForEveryone": "Action Editor 的全部功能，人人可用",
+		"teamSocial": "每个平台最多 20 个社交账号，由团队共享",
+		"teamStorage": "团队共享 100 GB 存储空间",
+		"sharePipelines": "与整个团队共享流水线",
+		"oneWorkspace": "一个工作区",
+		"connectSocial": "连接社交主页并发布",
+		"localAi": "浏览器中的本地 AI",
+		"pipelinesInTab": "在此标签页中使用流水线、字幕和导出",
+		"teamLifetimeSeats": "一次购买 1–5 人",
+		"ownWorkspaces": "每个人都有自己的工作区和社交连接",
+		"shareProjectOrFile": "按需共享项目或文件",
+		"sameAsIndividual": "与个人版相同的编辑器、流水线和发布功能",
+		"payOnce": "一次付费，永久保留。",
+		"everythingInActionEditor": "Action Editor 的全部功能",
+		"unlimitedSocial": "无限社交账号",
+		"storage250": "250 GB 存储空间"
+	},
+	"teamSeats": {
+		"titleOwner": "团队席位",
+		"titleMember": "你的团队",
+		"seatsUsed": "已使用 {used}/{max} 个席位。每个人都有自己的工作区。可按需共享项目。",
+		"roles": {
+			"owner": "所有者",
+			"member": "成员"
+		},
+		"leave": "退出",
+		"remove": "移除",
+		"pending": "待处理",
+		"pendingWithHint": "待处理 · {hint}",
+		"copied": "已复制",
+		"copyLink": "复制链接",
+		"revoke": "撤销",
+		"bouncedTitle": "未送达的邮件",
+		"bouncedSeatOpened": "{email}：我们的邮件被拒收，因此该席位已重新空出。请检查拼写后重新添加，或将席位分配给其他人。",
+		"bouncedSeatKept": "{email}：我们的邮件未能送达。对方仍保留席位，请你亲自通知他们。",
+		"teammateEmail": "队友的电子邮件",
+		"add": "添加",
+		"alreadyHasSeat": "{email} 已有席位。",
+		"seatAddedEmailed": "{email} 已获得席位，我们已发邮件通知对方。对方用该邮箱登录即可使用此套餐。",
+		"seatAddedNotEmailed": "{email} 已获得席位。对方用该邮箱登录即可使用此套餐。我们没有发邮件通知，请你告知对方。",
+		"seatHintEmailed": "输入队友的电子邮件即可为其分配席位。我们会发邮件通知对方，对方用该邮箱登录即可找到此套餐。",
+		"seatHintNotEmailed": "输入队友的电子邮件即可为其分配席位。对方用该邮箱登录即可使用此套餐。不会发送任何消息，请你告知对方。",
+		"orInviteLink": "或者生成一个邀请链接，供对方在加入前接受：",
+		"inviteLabel": "邀请链接的标签",
+		"inviteLabelPlaceholder": "链接的可选标签",
+		"copyInviteLink": "复制邀请链接",
+		"somethingWentWrong": "出了点问题",
+		"couldNotUpdateSeat": "无法更新席位",
+		"couldNotAddSeat": "无法添加席位",
+		"couldNotCreateInvite": "无法创建邀请"
+	},
+	"featureUpgrade": {
+		"signupTitle": "免费注册以使用{title}",
+		"signUpFree": "免费注册",
+		"logIn": "登录",
+		"keepEditingAsGuest": "以访客身份继续编辑",
+		"seePaidPlans": "查看付费套餐",
+		"hidePaidPlans": "隐藏付费套餐",
+		"upgradeTitle": "升级以使用{title}",
+		"notOfferedTitle": "没有提供{title}的在售套餐",
+		"moreStorage": "更多存储空间",
+		"moreSocialAccounts": "更多社交账号",
+		"socialNeedsPlan": "通过我们的 HighLevel 连接社交账号需要付费套餐。你仍可在自己 HighLevel 的 Social Planner 中免费连接。",
+		"socialNotOffered": "本站不提供通过我们的 HighLevel 连接社交账号。你仍可在自己 HighLevel 的 Social Planner 中免费连接。",
+		"socialLimitPlatform": "你已连接 {used} 个 {platform} 账号，套餐上限为 {limit} 个。你自己 HighLevel 中的账号不计入：在那里想连多少就连多少。",
+		"socialLimit": "你已在一个平台上连接 {used} 个账号，套餐上限为 {limit} 个。你自己 HighLevel 中的账号不计入：在那里想连多少就连多少。",
+		"storageFull": "你已使用 {used}（共 {max}）。请删除不再需要的文件，或升级到空间更大的套餐。你自己 HighLevel 中的文件不计入。",
+		"storageFullNoPlans": "你已使用 {used}（共 {max}）。请删除不再需要的文件。你自己 HighLevel 中的文件不计入。",
+		"trialUsedMonthly": "你本月的{credits}已用完。",
+		"trialUsed": "你的{credits}已用完。",
+		"trialResets": "将于 {date} 重置。",
+		"choose": "选择",
+		"checkingPlan": "正在检查你的套餐…",
+		"checkAgain": "已经升级？再检查一次",
+		"unlocked": "已解锁。请再试一次。",
+		"stillLocked": "你的套餐中还没有此功能。结账后可能需要一分钟才会生效。",
+		"checkError": "无法检查你的套餐。请稍后再试。",
+		"featureCopy": {
+			"cloud_compute": {
+				"title": "云端处理",
+				"body": "本站不出售包含云端处理的套餐。转录、视觉、渲染和编辑可在你自己的设备上免费运行，导出和字幕也可以在你自己的 Hugging Face Space 上运行。"
+			},
+			"comfy": {
+				"title": "AI 图片和视频生成",
+				"body": "本站不出售在我们 GPU 上进行 AI 生成的套餐。连接你自己的 GPU 机器，或你电脑上的 ComfyUI，任何套餐都可以在那里运行。"
+			},
+			"team_share": {
+				"title": "团队共享",
+				"body": "本站不出售包含团队共享的套餐。"
+			}
+		},
+		"trialCredits": {
+			"comfy_generation": "免费生成次数",
+			"director_video": "免费云端点数",
+			"director_revision": "此视频的免费云端导演修改次数",
+			"cloud_transcribe": "免费云端点数",
+			"vision_index": "免费云端点数"
+		},
+		"signupCopy": {
+			"cloud": "这在我们的服务器上运行，因此需要账号。",
+			"device": "此设备无法在本地运行它。免费账号会保存你的作品，你可以在性能更强的电脑上打开。",
+			"save": "你的作品只保存在这台电脑上。免费账号会将其保存在你的账号中，并可在任何设备上打开。",
+			"storage": "此设备空间不足。免费账号额外提供 500 MB 托管存储空间。",
+			"social": "发布需要账号。免费账号通过你自己的 HighLevel 发布。",
+			"mobile": "此手机的浏览器无法加载该模型。免费账号会保存你的作品，你可以在电脑上打开。"
+		},
+		"guestBenefits": {
+			"saveAnywhere": "将作品保存到你的账号，并可在任何设备上打开",
+			"hostedStorage": "500 MB 托管存储空间，用于媒体和渲染结果",
+			"ownHighLevel": "通过你自己的 HighLevel 发布到你的社交账号"
+		}
+	}
+}

@@ -1,0 +1,72 @@
+{
+	"panel": {
+		"title": "AIディレクター",
+		"greeting": "作りたい動画を説明してください。最初の下書きを作り、そこから一緒に仕上げます。例：「新しい料金プランについて6枚のスライドで説明する動画を作って」",
+		"working": "処理中…",
+		"pipelineUnavailable": "（パイプライン全体の変更はここからはできません。パイプラインの「AI チャットで作成」を開いてください。）",
+		"somethingWrong": "問題が発生しました：{error}",
+		"applied": "（パイプラインに適用しました。）",
+		"cancelled": "（キャンセルしました。）",
+		"reverted": "（元に戻しました。）",
+		"undone": "（取り消し済み）",
+		"shareTitle": "この会話を共同編集者と共有",
+		"share": "共有",
+		"muteReplies": "音声での返答をミュート",
+		"speakReplies": "返答を読み上げる",
+		"undoThis": "これを取り消す",
+		"apply": "適用",
+		"cancel": "キャンセル",
+		"revert": "元に戻す",
+		"listening": "聞き取り中…",
+		"transcribing": "文字起こし中…",
+		"tellChange": "変更したい内容を入力…",
+		"describeVideo": "作る動画を説明してください…",
+		"stopTranscribe": "停止して文字起こし",
+		"talkToEditor": "エディターに話しかける",
+		"stop": "停止",
+		"send": "送信",
+		"savingToReview": "レビューに保存中…",
+		"generateSave": "生成 / レビューに保存"
+	},
+	"inline": {
+		"newChat": "新しいチャット",
+		"noSavedChats": "保存されたチャットはまだありません。",
+		"sharedRole": "共有 · {role}",
+		"roles": {
+			"viewer": "閲覧者",
+			"editor": "編集者"
+		},
+		"status": {
+			"draft": "下書き",
+			"saved": "保存済み"
+		},
+		"editorFailed": "エディターを起動できませんでした：{error}",
+		"startingEditor": "エディターを起動中…",
+		"loadingDeck": "保存したスライドを読み込み中…",
+		"openFullScreen": "全画面で開く",
+		"fullScreen": "全画面"
+	},
+	"share": {
+		"title": "会話を共有",
+		"close": "閉じる",
+		"intro": "このチャットは非公開です。サインインに使うメールアドレスで共同編集者を追加してください。編集者は会話を続けられ、閲覧者は読むことができます。",
+		"emailPlaceholder": "サインインに使うメールアドレス",
+		"viewer": "閲覧者",
+		"editor": "編集者",
+		"add": "追加",
+		"loading": "読み込み中…",
+		"empty": "まだ共同編集者はいません。",
+		"roles": {
+			"viewer": "閲覧者",
+			"editor": "編集者"
+		},
+		"remove": "削除"
+	},
+	"transcript": {
+		"title": "AI との会話",
+		"close": "閉じる",
+		"noAccess": "この会話は非公開です。アクセス権がありません。",
+		"loading": "読み込み中…",
+		"empty": "この会話にはメッセージがありません。"
+	}
+}

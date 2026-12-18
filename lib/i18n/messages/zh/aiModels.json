@@ -1,0 +1,478 @@
+{
+	"panel": {
+		"intro": "除非某项任务有自己的选择，否则同一个浏览器内模型负责生成、AI 导演和下面的所有任务。模型只下载一次并缓存在浏览器中；模型越大，写得越好，也需要更多内存。",
+		"memoryTitle": "内存和已加载的模型",
+		"perTaskDiffer": "按任务选择（{count} 项与主模型不同）",
+		"perTaskAllPrimary": "按任务选择（全部使用主模型）",
+		"preloadIdle": "空闲时预加载主模型（仅限已缓存的权重）",
+		"localVideos": {
+			"title": "此设备上的 AI 视频",
+			"help": "需要 AI 视频的幻灯片会在其静态图片上加一个镜头运动，在此浏览器中绘制，因此无需账户即可使用。关闭后，幻灯片会先用一张纯底图合成，直到云端机器将其填充。AI 图片始终在云端机器上生成。",
+			"toggle": "本地浏览器内 AI 视频"
+		},
+		"resetTasks": "将任务重置为主模型",
+		"saved": "已保存",
+		"autoSaved": "按设备自动保存"
+	},
+	"whereWorkRuns": {
+		"title": "任务运行位置",
+		"introCloud": "“自动”遵循文档中的规则：当你自己的机器符合条件且没有更好的选择时使用它，否则使用云端机器。选择一方即可始终优先尝试，另一方作为备用。这些选择会跟随你的账户，在你登录的每个浏览器中生效。",
+		"introGuest": "没有账号时，这些任务在此设备上运行。免费账号会把你的作品保存在账号中。",
+		"introNoCloud": "你的套餐在此设备上运行这些任务。Action Editor 套餐包含云端处理。",
+		"introNoCloudNoPlans": "这些任务在此设备上运行。本站不出售包含云端处理的套餐。",
+		"signUpFree": "免费注册",
+		"upgradeForCloud": "升级以使用云端处理",
+		"rentGpu": "或者在<link>我的 GPU</link>下连接你自己的 GPU 机器来处理图片、视频、旁白和 3D。",
+		"routes": {
+			"transcribeInBrowser": {
+				"label": "转录",
+				"help": "在此浏览器中运行 Whisper，或使用你的工作室和转录机器。"
+			},
+			"indexInBrowser": {
+				"label": "视觉索引",
+				"help": "人脸、物体、外观和屏幕文字、谁在说话，以及相似画面搜索（CLIP，与机器上运行的模型相同）。此设备需要 WebGPU 或 8 核以及 1.2 GB 可用空间。"
+			},
+			"understandInBrowser": {
+				"label": "描述、提问和比较",
+				"help": "在此浏览器中运行 Qwen3-VL 2B（约 1.5 GB，只下载一次），或在视觉机器上运行 Qwen3-VL：描述、提问、物体、OCR 和比较、场景时间线、渲染后的版式检查以及人脸比对。"
+			},
+			"languageInBrowser": {
+				"label": "社交文案和片段创意",
+				"help": "已加载时使用浏览器内模型，否则在你的工作室或编辑器机器上运行 Qwen。"
+			},
+			"translateInBrowser": {
+				"label": "翻译",
+				"help": "在此浏览器或机器上运行 opus-mt / M2M100。“自动”会将长脚本优先发送到机器。"
+			},
+			"voiceInBrowser": {
+				"label": "语音",
+				"help": "配音和旁白：在此浏览器中的语音，或云端编辑器。选择云端优先时，即使你的编辑器开着，配音也会在云端编辑器上完成。"
+			}
+		},
+		"whereItRuns": "{task}：运行位置",
+		"thisDevice": "此设备",
+		"machineFallback": {
+			"label": "当此机器无法运行时",
+			"help": "字幕和语言模型在此机器上运行。如果缺少程序或模型文件，可以停止并说明原因，或让此浏览器运行（浏览器会下载自己的一份模型）。无论哪种方式，你都会收到通知。",
+			"stop": "停止并说明原因",
+			"browser": "使用此浏览器"
+		},
+		"stillInterval": {
+			"label": "视觉索引静帧间隔",
+			"help": "此设备为视频建立索引时的采样频率。半秒适用于半小时以内的视频，一秒适用于一小时以内的视频；更长的文件会加大间隔，但最多相隔 2 秒。间隔越短，找到的内容越多，耗时也越长。",
+			"every": "每 {seconds} 秒"
+		},
+		"generation": {
+			"title": "AI 图像和视频",
+			"intro": "为每类工作勾选可以运行的位置并排好顺序:第一个可用的位置来运行。这些设置会跟随你登录的每台设备,AI 代理的调用也遵循它们。",
+			"rows": {
+				"imageGen": {
+					"label": "图像生成",
+					"help": "生成图像和 editor_generate_image。"
+				},
+				"imageEdit": {
+					"label": "图像编辑",
+					"help": "编辑图像、合成图片和 editor_compose_image。"
+				},
+				"video": {
+					"label": "视频",
+					"help": "让图像动起来和无声场景(editor_animate_image、无脚本的 editor_animate_scene)。"
+				},
+				"talking": {
+					"label": "说话场景",
+					"help": "一张图片加一段会说出来的脚本(带脚本的 editor_animate_scene)。不在我的 GPU 上运行。"
+				},
+				"interview": {
+					"label": "街头采访",
+					"help": "两个人在某处对话(editor_interview)。不在我的 GPU 上运行。"
+				},
+				"mesh": {
+					"label": "产品 3D",
+					"help": "用一张产品照片生成 3D 模型（editor_generate_product_mesh）。在此电脑的本地 AI 或网站上运行；头像和其他 3D 在网站上运行。"
+				},
+				"room3d": {
+					"label": "场景房间 3D",
+					"help": "用照片把场景中的房间建成 3D（场景编辑器中的“烘焙房间”）。在你的 Hugging Face 上，墙面照片用你的 ZeroGPU 时长修正，Blender 在工作室的 CPU 上建造房间；模型保存到你自己的存储文件夹。"
+				}
+			},
+			"runners": {
+				"desktop": "这台电脑(本地 AI)",
+				"gpu": "我的 GPU 机器",
+				"huggingface": "我的 Hugging Face",
+				"site": "本站"
+			},
+			"notes": {
+				"desktop": "仅限桌面应用",
+				"gpu": "未连接(设置 → 我的 GPU)",
+				"huggingface": "未连接(设置 → 我的 GPU → 连接)",
+				"huggingfaceOn": "使用你的 ZeroGPU 时长;视频为 480p、5 秒"
+			},
+			"model": "模型",
+			"models": {
+				"klein": "FLUX.2 klein(快速,保持体形)",
+				"qwen-edit-2511": "Qwen Image Edit 2511(长指令、文字)",
+				"wan-14b": "Wan 2.2 14B(最佳,支持结束帧)",
+				"wan-5b": "Wan 2.2 5B(更快,5 秒,无结束帧)"
+			},
+			"useRunner": "为{task}使用{runner}",
+			"moveUp": "在{task}中上移{runner}",
+			"moveDown": "在{task}中下移{runner}",
+			"fallback": "勾选的都无法接手时,由“我的都不可用时”决定;如果你自己的都没有设置,由本站运行。",
+			"whenDown": {
+				"label": "我的都不可用时",
+				"aria": "你自己的都无法处理{task}时",
+				"choices": {
+					"ask": "第一次时问我",
+					"wait": "等我自己的",
+					"site": "使用本站"
+				},
+				"noSite": "等待你自己的:本站未勾选。",
+				"askTitle": "{task}:你自己的现在都无法处理",
+				"askBody": "{runners}现在无法处理。要等其中一个可用,还是改在本站运行(使用你的套餐或额度)?",
+				"askLater": "你的回答会保存给这类工作。可在 设置 → AI 模型 → 工作在哪里运行 中更改。",
+				"wait": "等我自己的",
+				"site": "使用本站"
+			}
+		},
+		"nudity": {
+			"title": "裸露检测",
+			"help": "每张 AI 图片在保存前都会在云端机器上经过裸露分类器（Marqo NSFW）检测。它对整张图片打分：“标准”会丢弃明显露骨的图片，并将边缘图片标记为暗示性后保留。“严格”还会丢弃“标准”标记为暗示性而保留的图片。",
+			"cloudLabel": "在云端生成的图片",
+			"cloudHelp": "在存储任何内容之前于机器上运行。“标准”是云端允许的最宽松级别。",
+			"cloudAria": "对在云端生成的图片进行裸露检测"
+		},
+		"nudenetLevels": {
+			"off": "关闭",
+			"standard": "标准（云端默认）",
+			"strict": "严格"
+		},
+		"machines": {
+			"title": "导出、字幕、旁白与翻译",
+			"intro": "为每种任务排列可以运行它的位置。任务出现时，由第一个能接手的位置执行；若失败，则由下一个执行。保存在此浏览器中，登录后也保存到你的账户。",
+			"noSpaces": "在 设置 → 我的 GPU 中关联 Hugging Face Space 后，它会出现在这里。",
+			"rows": {
+				"export": {
+					"label": "视频导出",
+					"help": "MP4 和 WebM 导出。"
+				},
+				"gif": {
+					"label": "GIF",
+					"help": "GIF 导出。"
+				},
+				"captions": {
+					"label": "字幕",
+					"help": "根据片段语音生成字幕。"
+				},
+				"narration": {
+					"label": "旁白",
+					"help": "用内置声音根据脚本生成配音。克隆的声音始终在此设备上朗读。"
+				},
+				"translation": {
+					"label": "翻译",
+					"help": "将脚本和字幕译成另一种语言。"
+				}
+			},
+			"places": {
+				"device": "此设备",
+				"cloud": "Action Editor 云端",
+				"space": "你的 Space {name}",
+				"desktop": "{name} 上的应用"
+			},
+			"notes": {
+				"cloudNeedsAccount": "需要免费账户"
+			},
+			"usePlace": "将 {place} 用于{task}",
+			"moveUp": "在{task}中上移 {place}",
+			"moveDown": "在{task}中下移 {place}",
+			"skipped": "无法接手任务的位置会被跳过：在该尺寸下没有编码器或没有相应模型的此设备、没有该工具的 Space、没有账户时的云端。"
+		},
+		"deviceRows": {
+			"runners": {
+				"here": "此浏览器",
+				"thisMachine": "此机器",
+				"site": "云端"
+			},
+			"auto": "自动：每次由网站决定",
+			"autoAria": "{task}：自动",
+			"moveUp": "在{task}中上移{runner}",
+			"moveDown": "在{task}中下移{runner}"
+		}
+	},
+	"browserAi": {
+		"about": "约",
+		"aboutSize": "约 {size}",
+		"families": {
+			"llm": "AI 模型",
+			"kokoro": "Kokoro 声音",
+			"whisper": "Whisper 转录",
+			"chatterbox": "Chatterbox 声音克隆",
+			"talking-portrait": "说话肖像",
+			"clip": "CLIP 视觉",
+			"text-embed": "语义搜索",
+			"tesseract": "OCR",
+			"ffmpeg": "视频工具",
+			"translate": "翻译",
+			"nudenet": "裸露检测",
+			"speakers": "说话人声音识别",
+			"detector": "物体检测",
+			"dino": "场景外观",
+			"face-embed": "人脸",
+			"ocr": "屏幕文字",
+			"mediapipe-segmenter": "背景移除",
+			"mediapipe-pose": "姿态"
+		}
+	},
+	"picker": {
+		"scopes": {
+			"primary": {
+				"label": "主模型",
+				"description": "除非下方为某项任务单独选择，否则所有任务都使用此模型。生成和 AI 导演共用一个常驻模型。"
+			},
+			"director": {
+				"label": "AI 导演",
+				"description": "Built In AI 由 GPU 机器作答。3B 及以上的浏览器模型会在此标签页中作答，并驱动相同的工具。"
+			}
+		},
+		"categories": {
+			"clipping": {
+				"label": "剪辑",
+				"description": "片段检测、评分和边界微调"
+			},
+			"contentWriting": {
+				"label": "内容写作",
+				"description": "社交文案至少需要 4B 模型。主讲人脚本、AI 导演、视频模板和幻灯片"
+			},
+			"svgGraphics": {
+				"label": "SVG 图形",
+				"description": "根据文字描述生成矢量图形"
+			}
+		},
+		"models": {
+			"qwen3Vl2b": "标签页中用于描述、提问、比较、物体和 OCR 的图像模型：需要有 2 GB 余量的桌面电脑",
+			"qwen3_0_6b": "小巧快速，适合片段分析。社交文案需要 4B 模型，或在语言机器上运行",
+			"qwen25Coder15b": "代码专用——最适合编写整洁 SVG 标记的小模型",
+			"qwen3_1_7b": "更高质量的分析——适合详细的社交元数据",
+			"phi35Mini": "Microsoft 的推理模型——结构化输出能力强",
+			"qwen35_4b": "浏览器中的 AI 导演——按 JSON schema 规划幻灯片和片段（需要 6 GB 以上内存）",
+			"qwen35_4bMlc": "AI 导演浏览器模型的 WebGPU 版本（约 4 GB 显存）",
+			"qwen35_9bMlc": "质量最高的 GPU 模型（WebGPU，12 GB 以上显存）——社交文案最佳",
+			"qwen38_27b": "Clore llama-server Q4_K_M——不在手机上提供"
+		},
+		"backends": {
+			"remote": "GPU 机器"
+		},
+		"starting": "正在启动…",
+		"loadNote": {
+			"declined": "未下载。需要时请点击加载。",
+			"declinedSize": "未下载（{size}）。需要时请点击加载。",
+			"busy": "无法加载：此浏览器中的 AI 正忙于其他工作。完成后请重试。",
+			"failed": "无法加载：{message}"
+		},
+		"notDownloadedAsk": "尚未下载。下载前会先询问你。",
+		"notDownloadedAskSize": "尚未下载（{size}）。下载前会先询问你。",
+		"menu": {
+			"loadingPct": "正在加载… {pct}%",
+			"ready": "已在此浏览器中就绪",
+			"couldNotLoad": "无法加载",
+			"notDownloaded": "尚未下载",
+			"notDownloadedSize": "尚未下载（{size}）",
+			"loadsHere": "在此浏览器中加载",
+			"aiModel": "AI 模型",
+			"inThisBrowser": "在此浏览器中",
+			"claudePlan": "Claude",
+			"claudePlanNote": "回答来自 Claude，使用你自己的 Claude 套餐。首次回答前 Claude 会先征求你的同意。",
+			"claudeModel": "Claude 模型",
+			"claudeAutoModel": "自动选择模型",
+			"claudeEffort": "思考强度",
+			"claudeAutoEffort": "自动强度",
+			"claudeEffortLow": "低强度",
+			"claudeEffortMedium": "中等强度",
+			"claudeEffortHigh": "高强度",
+			"claudeFellBack": "{model} 无法在你的 Claude 套餐下回答，因此由 Claude 的常用模型回答。",
+			"yourKey": "你的密钥"
+		},
+		"loadedLower": "已加载",
+		"loaded": "已加载",
+		"loadingBadge": "加载中",
+		"builtinOption": "{name}（GPU 机器）",
+		"ownKeyOption": "{name}（你的密钥）",
+		"params": "{count} 参数",
+		"resident": "常驻 {size}",
+		"heavyShort": "对此设备而言较重",
+		"waitingForAnswer": "正在等待你的回答…",
+		"loadingEllipsis": "正在加载…",
+		"loadNow": "立即加载",
+		"unload": "卸载",
+		"changeModel": "更换模型",
+		"downloadSize": "下载：{size}",
+		"heavyWarning": "此模型对此设备可能过大，加载可能很慢或内存不足。建议使用较小的模型。",
+		"loadedNow": "当前已加载：{model}。一旦没有任务使用它，加载此模型就会将其替换。",
+		"loadingModel": "正在加载模型…",
+		"loadNamed": "加载 {model}",
+		"loadModel": "加载模型"
+	},
+	"status": {
+		"sources": {
+			"override": "你的设置",
+			"aiWindow": "AI 窗口",
+			"proven": "此浏览器曾经容纳的大小",
+			"staircase": "内存测试",
+			"crowdPrior": "类似设备",
+			"gpuTable": "GPU 型号",
+			"heapLimit": "JS 堆上限",
+			"deviceMemory": "Chrome 的 deviceMemory",
+			"default": "默认值"
+		},
+		"preload": {
+			"notStarted": "空闲预加载：未开始",
+			"loading": "正在加载 {model}…",
+			"warm": "{model} 已预热",
+			"failed": "预加载失败：{reason}",
+			"waitingPressure": "空闲预加载：等待内存压力缓解（{level}）",
+			"idle": "空闲预加载：{reason}",
+			"reasons": {
+				"preloadOff": "已在设置中关闭",
+				"freePolicy": "关闭：此机器会积极释放模型",
+				"mobile": "手机上关闭",
+				"saveData": "流量节省模式开启时关闭",
+				"alreadyLoaded": "已有模型加载",
+				"blocked": "已暂停：此模型最近导致标签页崩溃",
+				"cacheUnknown": "等待中：无法确定模型是否已下载",
+				"notCached": "等待中：模型尚未下载（首次使用时下载）",
+				"hidden": "等待此标签页可见",
+				"noInteraction": "等待首次点击或按键",
+				"inputRecent": "等待 {seconds} 秒无输入",
+				"workRunning": "等待正在运行的任务完成",
+				"leaseActive": "等待中：另一个模型正在加载或使用",
+				"wouldEvict": "等待中：加载它会挤出另一个模型"
+			}
+		},
+		"probe": {
+			"gpu": "GPU：{name}（{where}）· {build}",
+			"gpuClass": {
+				"unified": "统一内存",
+				"integrated": "集成显卡",
+				"discrete": "独立显卡"
+			},
+			"build": {
+				"wllamaGpu": "wllama GPU 版本",
+				"webllmOnly": "仅 WebLLM"
+			},
+			"cpu": "CPU：{threads, plural, one {# 个线程} other {# 个线程}}",
+			"cpuNotIsolated": "CPU：{threads, plural, one {# 个线程} other {# 个线程}}，未隔离"
+		},
+		"staircaseNotMeasured": "未测量",
+		"staircaseConfirmed": "已确认 {size}",
+		"ago": {
+			"seconds": "{count} 秒前",
+			"minutes": "{count} 分钟前",
+			"hours": "{count} 小时前"
+		},
+		"where": {
+			"worker": "此浏览器的共享 AI 工作进程",
+			"otherTab": "此浏览器的另一个标签页"
+		},
+		"remoteCall": {
+			"asking": "{what}：正在询问{where}…",
+			"running": "{what}：正在{where}中运行",
+			"waiting": "{what}，已在{where}中加载：排在 {jobs, plural, one {# 个任务} other {# 个任务}}之后",
+			"waitingTabs": "{what}，已在{where}中加载：排在来自 {tabs, plural, one {# 个其他标签页} other {# 个其他标签页}}的 {jobs, plural, one {# 个任务} other {# 个任务}}之后"
+		},
+		"otherTabsBar": "其他标签页和隐藏的编辑器会话",
+		"entry": {
+			"loading": "加载中",
+			"ready": "就绪",
+			"unloading": "卸载中",
+			"failed": "失败",
+			"loadedOnce": "整个浏览器只加载一次；其内存计入那里",
+			"inWhere": "在{where}中",
+			"estimatedTitle": "根据表格估算，未实测",
+			"estimated": "估",
+			"gpuBytes": "{size} GPU",
+			"sharedTitle": "此浏览器的其他标签页使用这一份，而不是各自加载；在它们使用期间不会卸载",
+			"sharedWith": "与 {tabs, plural, one {# 个标签页} other {# 个标签页}}共享",
+			"sharedWithWaiting": "与 {tabs, plural, one {# 个标签页} other {# 个标签页}}共享，{queued} 个等待中",
+			"keptForOthers": "为其他标签页保留",
+			"inUse": "{count} 个使用中",
+			"unpin": "取消固定：内存不足时允许卸载",
+			"pin": "固定：保持加载",
+			"cannotUnload": "使用中，暂时无法卸载",
+			"unloadNow": "立即卸载"
+		},
+		"inBrowserAi": "浏览器内 AI",
+		"chipTitle": "浏览器内 AI 内存",
+		"chip": "AI",
+		"chipModels": "AI · {count, plural, one {# 个模型} other {# 个模型}} · {size}",
+		"pressureShort": {
+			"ok": "正常",
+			"elevated": "偏高",
+			"critical": "严重"
+		},
+		"starting": "浏览器 AI 正在启动…",
+		"pressure": {
+			"ok": "正常",
+			"elevated": "内存趋紧",
+			"critical": "内存不足：暂停空闲的 AI 工作"
+		},
+		"modeNow": {
+			"observe": "仅观察",
+			"soft": "释放空闲模型",
+			"enforce": "强制执行预算"
+		},
+		"loaded": "已加载 {size}",
+		"loadedWithOthers": "已加载 {size} + {count, plural, one {# 个其他标签页} other {# 个其他标签页}}中的 {other}",
+		"budgetShared": "预算 {ram}（内存/GPU 共享）",
+		"budgetSplit": "预算 {ram} · GPU {vram}",
+		"budgetPending": "预算待定",
+		"memoryAbout": "内存：约 {size}",
+		"memoryFrom": "（来自{source}）",
+		"chromeCap": "，Chrome 只报告“8 GB 或以上”",
+		"policyNow": "策略：{policy}",
+		"policies": {
+			"auto": "自动",
+			"pin": "保持模型加载",
+			"balanced": "均衡",
+			"free": "积极释放"
+		},
+		"noModels": "未加载模型。",
+		"othersTitle": "已在此浏览器的其他标签页中加载（计入上方预算）：",
+		"sharedWorker": "共享工作进程",
+		"aiWindow": {
+			"connected": "已连接：{threads, plural, one {# 个线程} other {# 个线程}}",
+			"using": "使用 {size}",
+			"cachedThere": "在其中缓存了 {size}",
+			"opening": "正在打开…",
+			"lost": "AI 窗口已停止响应。",
+			"notOpen": "未打开。将打开一个小窗口，语言模型在其中以 {threads, plural, one {# 个线程} other {# 个线程}}而非 1 个线程运行，并显示精确的内存数据。",
+			"title": "AI 窗口",
+			"close": "关闭",
+			"open": "打开 AI 窗口",
+			"onStart": "启动时",
+			"remindMe": "提醒我",
+			"alwaysOffer": "始终提示",
+			"never": "从不",
+			"clearing": "正在清除…",
+			"clearCaches": "清除窗口中的缓存"
+		},
+		"controls": {
+			"mode": "模式",
+			"observe": "仅观察",
+			"soft": "释放空闲模型",
+			"enforce": "强制执行预算",
+			"policy": "策略",
+			"advanced": "高级",
+			"ramBudget": "内存预算（GB）",
+			"gpuBudget": "GPU 预算（GB）",
+			"autoPlaceholder": "自动",
+			"memoryTest": "内存测试：{result}",
+			"measuring": "正在测量… {size}",
+			"measure": "测量我的电脑",
+			"cached": "已缓存的模型：{size}",
+			"cachedOf": "已缓存的模型：{size} / {quota}",
+			"mayEvict": "（Chrome 可能会清除）",
+			"clearCaches": "清除模型缓存",
+			"pausedAfterCrash": "崩溃后已暂停：",
+			"allowAgain": "重新允许此模型"
+		}
+	}
+}

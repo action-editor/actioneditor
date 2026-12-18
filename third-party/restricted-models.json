@@ -1,0 +1,73 @@
+{
+	"$comment": "Model files this project must not host, mirror or re-serve: their licenses forbid commercial use or add use restrictions, or they are AGPL. Matched case-insensitively against the Hugging Face path <owner>/<repo>/resolve/<rev>/<file> (bucket keys and /api/model-proxy paths use that layout). Used by scripts/models-bucket-audit.mjs (lists and deletes them from the models bucket), workers/ai-image-video/scripts/mirror-models.mjs (never uploads them) and app/api/model-proxy (refuses them). test/restricted-models.test.ts keeps every model the product still loads off this list.",
+	"patterns": [
+		{
+			"pattern": "u2net",
+			"reason": "U²-Net: Apache-2.0 code and weights, but trained on DUTS, which has no commercial licence; removed 3 December 2026 (D18), cutouts are MediaPipe's selfie segmenter and a backdrop key"
+		},
+		{
+			"pattern": "(^|/)rife[0-9.]*\\.(pth|pkl)$|practical-rife|frame-interpolation",
+			"reason": "RIFE (Practical-RIFE, ComfyUI-Frame-Interpolation's rife49): MIT code and weights, but trained on Vimeo-90K, which has no licence (scraped Vimeo clips); removed 4 December 2026 (D20), interviews join at Wan's 16 fps"
+		},
+		{
+			"pattern": "^TMElyralab/MuseTalk/",
+			"reason": "MuseTalk: MIT code, but trained on HDTF, which its NOTICE says is not cleared for commercial use; removed 3 December 2026, lip-sync is Wan 2.2 S2V"
+		},
+		{
+			"pattern": "^notAI-tech/NudeNet/",
+			"reason": "NudeNet: AGPL-3.0 on GitHub (replaced by Marqo nsfw-image-detection-384)"
+		},
+		{
+			"pattern": "dinov3",
+			"reason": "DINOv3 License (Meta): use restrictions"
+		},
+		{
+			"pattern": "^ByteDance/LatentSync",
+			"reason": "LatentSync weights: OpenRAIL++ (use restrictions); replaced by MuseTalk, itself replaced by Wan 2.2 S2V"
+		},
+		{
+			"pattern": "nllb-200",
+			"reason": "NLLB-200: CC-BY-NC-4.0"
+		},
+		{
+			"pattern": "sd-turbo|sdxl-turbo",
+			"reason": "SD-Turbo / SDXL-Turbo: Stability AI non-commercial license"
+		},
+		{
+			"pattern": "stable-diffusion-xl",
+			"reason": "SDXL: CreativeML OpenRAIL++-M (use restrictions)"
+		},
+		{
+			"pattern": "(^|/)[^/]*gemma[^/]*/",
+			"reason": "Gemma: Gemma Terms of Use (use restrictions)"
+		},
+		{
+			"pattern": "llama-3",
+			"reason": "Llama 3.x: Llama Community License"
+		},
+		{
+			"pattern": "hunyuan",
+			"reason": "Tencent Hunyuan Community/Non-Commercial License"
+		},
+		{
+			"pattern": "flux\\.1-dev",
+			"reason": "FLUX.1 [dev]: non-commercial license"
+		},
+		{
+			"pattern": "(^|/)flux\\.?2-dev/",
+			"reason": "FLUX.2 [dev]: non-commercial license (the klein VAE comes from Comfy-Org/flux2-klein-4B)"
+		},
+		{
+			"pattern": "omnisvg",
+			"reason": "OmniSVG: removed 20 November 2026 for its license"
+		},
+		{
+			"pattern": "^briaai/RMBG",
+			"reason": "BRIA RMBG: CC-BY-NC-4.0 (gated)"
+		},
+		{
+			"pattern": "79999_iter\\.pth|^zllrunning/face-(makeup|parsing)\\.PyTorch/",
+			"reason": "BiSeNet face parsing (79999_iter.pth): trained on CelebAMask-HQ, non-commercial research only; replaced by MediaPipe's multiclass selfie segmenter"
+		}
+	]
+}

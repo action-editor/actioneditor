@@ -1,0 +1,176 @@
+{
+	"title": "Raccourcis clavier",
+	"search": "Rechercher un raccourci...",
+	"preset": "Préréglage",
+	"resetAll": "Tout réinitialiser",
+	"resetAllConfirm": "Réinitialiser tous les raccourcis ?",
+	"conflict": "Ce raccourci est déjà utilisé pour « {name} ». Choisissez une autre touche.",
+	"all": "Tous",
+	"pressKeys": "Appuyez sur les touches...",
+	"resetToDefault": "Réinitialiser",
+	"none": "Aucun raccourci trouvé",
+	"footer": "Cliquez sur la touche d’un raccourci pour la modifier • Appuyez sur <kbd>?</kbd> pour afficher ou masquer cette fenêtre",
+	"categories": {
+		"playback": "Lecture",
+		"editing": "Montage",
+		"selection": "Sélection",
+		"timeline": "Timeline",
+		"view": "Affichage",
+		"file": "Fichier",
+		"tools": "Outils"
+	},
+	"items": {
+		"playback": {
+			"playPause": {
+				"name": "Lecture/Pause",
+				"description": "Lancer ou mettre en pause la lecture"
+			},
+			"frameBack": {
+				"name": "Image précédente",
+				"description": "Reculer d’une image"
+			},
+			"frameForward": {
+				"name": "Image suivante",
+				"description": "Avancer d’une image"
+			},
+			"secondBack": {
+				"name": "Seconde précédente",
+				"description": "Reculer d’une seconde"
+			},
+			"secondForward": {
+				"name": "Seconde suivante",
+				"description": "Avancer d’une seconde"
+			},
+			"jump5Back": {
+				"name": "Reculer de 5 s",
+				"description": "Reculer de 5 secondes"
+			},
+			"jump5Forward": {
+				"name": "Avancer de 5 s",
+				"description": "Avancer de 5 secondes"
+			},
+			"goToStart": {
+				"name": "Aller au début",
+				"description": "Aller au début de la timeline"
+			},
+			"goToEnd": {
+				"name": "Aller à la fin",
+				"description": "Aller à la fin de la timeline"
+			},
+			"prevClip": {
+				"name": "Clip précédent",
+				"description": "Aller au bord du clip précédent"
+			},
+			"nextClip": {
+				"name": "Clip suivant",
+				"description": "Aller au bord du clip suivant"
+			}
+		},
+		"editing": {
+			"undo": {
+				"name": "Annuler",
+				"description": "Annuler la dernière action"
+			},
+			"redo": {
+				"name": "Rétablir",
+				"description": "Rétablir la dernière action annulée"
+			},
+			"cut": {
+				"name": "Couper",
+				"description": "Couper les clips sélectionnés"
+			},
+			"copy": {
+				"name": "Copier",
+				"description": "Copier les clips sélectionnés"
+			},
+			"paste": {
+				"name": "Coller",
+				"description": "Coller les clips à la tête de lecture"
+			},
+			"duplicate": {
+				"name": "Dupliquer",
+				"description": "Dupliquer le clip sélectionné"
+			},
+			"delete": {
+				"name": "Supprimer",
+				"description": "Retirer les clips sélectionnés en laissant un vide"
+			},
+			"rippleDelete": {
+				"name": "Supprimer et combler",
+				"description": "Retirer les clips sélectionnés et combler le vide sur cette piste"
+			},
+			"split": {
+				"name": "Scinder",
+				"description": "Scinder le clip à la tête de lecture"
+			},
+			"trimStart": {
+				"name": "Rogner le début",
+				"description": "Rogner le début du clip jusqu’à la tête de lecture"
+			},
+			"trimEnd": {
+				"name": "Rogner la fin",
+				"description": "Rogner la fin du clip jusqu’à la tête de lecture"
+			}
+		},
+		"selection": {
+			"selectAll": {
+				"name": "Tout sélectionner",
+				"description": "Sélectionner tous les clips"
+			},
+			"deselect": {
+				"name": "Désélectionner",
+				"description": "Effacer la sélection"
+			}
+		},
+		"timeline": {
+			"toggleSnap": {
+				"name": "Activer ou désactiver le magnétisme",
+				"description": "Activer ou désactiver le magnétisme"
+			},
+			"zoomIn": {
+				"name": "Zoom avant",
+				"description": "Zoomer dans la timeline"
+			},
+			"zoomOut": {
+				"name": "Zoom arrière",
+				"description": "Dézoomer la timeline"
+			},
+			"fitTimeline": {
+				"name": "Ajuster la timeline",
+				"description": "Ajuster la timeline à la vue"
+			}
+		},
+		"canvas": {
+			"toggleGridSnap": {
+				"name": "Magnétisme de la grille",
+				"description": "Activer ou désactiver l’alignement des éléments sur une grille du canevas"
+			}
+		},
+		"view": {
+			"showShortcuts": {
+				"name": "Afficher les raccourcis",
+				"description": "Afficher les raccourcis clavier"
+			}
+		},
+		"file": {
+			"save": {
+				"name": "Enregistrer",
+				"description": "Enregistrer le projet"
+			},
+			"export": {
+				"name": "Exporter",
+				"description": "Exporter la vidéo"
+			}
+		},
+		"tools": {
+			"addText": {
+				"name": "Ajouter du texte",
+				"description": "Ajouter un clip de texte"
+			},
+			"addMarker": {
+				"name": "Ajouter un marqueur",
+				"description": "Ajouter un marqueur à la tête de lecture"
+			}
+		}
+	}
+}

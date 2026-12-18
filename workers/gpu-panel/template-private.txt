@@ -1,0 +1,18 @@
+# Left out of a published Lightning template. The next studio creates its own.
+ec-gpu-panel/panel-password.txt
+ec-gpu-panel/keys.json
+ec-gpu-panel/sessions.json
+# Old studios may still have this file from the retired account sign-in.
+ec-gpu-panel/whop-users.json
+ec-gpu-panel/mcp-test-key.txt
+ec-gpu-panel/settings.json
+ec-gpu-panel/jobs.json
+ec-gpu-panel/jobs
+ec-gpu-panel/outputs
+ec-gpu-panel/incoming
+ec-gpu-panel/blender-runs
+ec-gpu-panel/comfy.log
+ec-gpu-panel/panel.log
+ec-gpu-panel/omnisvg.log
+ec-gpu-panel.log
+ec-link/worker.env

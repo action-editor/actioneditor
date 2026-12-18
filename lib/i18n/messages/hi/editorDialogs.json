@@ -1,0 +1,394 @@
+{
+	"saveTemplateDialog": {
+		"title": "टेम्पलेट के रूप में सेव करें",
+		"saved": "टेम्पलेट सेव हो गया!",
+		"nameRequired": "टेम्पलेट का नाम ज़रूरी है",
+		"descriptionRequired": "विवरण ज़रूरी है",
+		"saveFailed": "टेम्पलेट सेव नहीं हो सका",
+		"nameLabel": "टेम्पलेट का नाम",
+		"namePlaceholder": "मेरा शानदार टेम्पलेट",
+		"characters": "{count}/{max} अक्षर",
+		"descriptionLabel": "विवरण",
+		"descriptionPlaceholder": "बताएँ कि यह टेम्पलेट किस काम का है और इसे कैसे इस्तेमाल करें...",
+		"category": "श्रेणी",
+		"categories": {
+			"social-media": "सोशल मीडिया",
+			"business": "बिज़नेस",
+			"personal": "निजी",
+			"slideshow": "स्लाइडशो",
+			"intro-outro": "इंट्रो/आउट्रो",
+			"lower-third": "लोअर थर्ड",
+			"custom": "कस्टम"
+		},
+		"tags": "टैग (कॉमा से अलग)",
+		"tagsPlaceholder": "इंट्रो, एनिमेटेड, youtube",
+		"author": "लेखक का नाम",
+		"authorPlaceholder": "आपका नाम या यूज़रनेम",
+		"location": "कहाँ सेव करें",
+		"cloud": "क्लाउड",
+		"local": "लोकल",
+		"cloudHint": "क्लाउड में सेव, किसी भी डिवाइस से खुलता है",
+		"localHint": "आपके ब्राउज़र स्टोरेज में सेव",
+		"cancel": "रद्द करें",
+		"saving": "सेव हो रहा है...",
+		"save": "टेम्पलेट सेव करें"
+	},
+	"subtitleControls": {
+		"stylePreset": "स्टाइल प्रीसेट",
+		"swatchHello": "नमस्ते",
+		"swatchWorld": "दुनिया",
+		"animation": "एनिमेशन",
+		"font": "फ़ॉन्ट",
+		"presetDefault": "प्रीसेट डिफ़ॉल्ट ({font})",
+		"fontSize": "फ़ॉन्ट साइज़",
+		"colors": "रंग",
+		"text": "टेक्स्ट",
+		"highlight": "हाइलाइट",
+		"background": "बैकग्राउंड",
+		"previewHello": "नमस्ते",
+		"previewBeautiful": "सुंदर",
+		"previewWorld": "दुनिया",
+		"presets": {
+			"default": "डिफ़ॉल्ट",
+			"bold-impact": "बोल्ड इम्पैक्ट",
+			"neon-glow": "नियॉन",
+			"soft-pastel": "सॉफ़्ट पेस्टल",
+			"cinema-black": "सिनेमा",
+			"minimal-outline": "आउटलाइन"
+		},
+		"animations": {
+			"karaoke": "कराओके",
+			"highlight": "शब्द हाइलाइट",
+			"pop": "पॉप",
+			"fade": "फ़ेड",
+			"slide": "स्लाइड",
+			"bounce": "बाउंस",
+			"typewriter": "टाइपराइटर",
+			"none": "कोई नहीं"
+		},
+		"sizes": {
+			"XS": "बहुत छोटा",
+			"S": "छोटा",
+			"M": "मध्यम",
+			"L": "बड़ा",
+			"XL": "बहुत बड़ा"
+		}
+	},
+	"aspectRatioMatchDialog": {
+		"title": "वीडियो के आयाम से मिलाएँ?",
+		"description": "जो वीडियो आप जोड़ रहे हैं उसके आयाम आपके मौजूदा टेम्पलेट से अलग हैं।",
+		"videoDimensions": "वीडियो के आयाम",
+		"aspectRatio": "आस्पेक्ट रेशियो: {ratio}",
+		"currentTemplate": "मौजूदा टेम्पलेट",
+		"advice": "टेम्पलेट के आयाम अपडेट करने से एडिटिंग सबसे अच्छी रहती है और एक्सपोर्ट में क्रॉपिंग नहीं होती।",
+		"keepCurrent": "मौजूदा रखें",
+		"matchVideo": "वीडियो से मिलाएँ"
+	},
+	"musicLibraryDialog": {
+		"title": "संगीत और साउंड इफ़ेक्ट",
+		"subtitle": "रॉयल्टी-फ़्री, {seconds}s पर जोड़ा जाएगा।",
+		"close": "बंद करें"
+	},
+	"processingOverlay": {
+		"title": "इफ़ेक्ट प्रोसेस हो रहे हैं",
+		"tasksInProgress": "{count, plural, one {# काम चल रहा है} other {# काम चल रहे हैं}}",
+		"overall": "कुल प्रगति",
+		"wait": "इफ़ेक्ट लागू होने तक कृपया इंतज़ार करें...",
+		"status": {
+			"queued": "कतार में",
+			"processing": "प्रोसेस हो रहा है",
+			"completed": "पूरा",
+			"failed": "विफल"
+		},
+		"types": {
+			"background-removal": "बैकग्राउंड हटाना",
+			"auto-reframe": "ऑटो रीफ़्रेम",
+			"color-grading": "कलर ग्रेडिंग",
+			"effects": "वीडियो इफ़ेक्ट"
+		}
+	},
+	"cardsGraph": {
+		"speaker": "स्पीकर {number}",
+		"cardCount": "{count, plural, one {# कार्ड} other {# कार्ड}}",
+		"kinds": {
+			"person": "व्यक्ति",
+			"topic": "विषय",
+			"product": "प्रोडक्ट",
+			"logo": "लोगो",
+			"object": "वस्तु",
+			"place": "जगह",
+			"text": "टेक्स्ट"
+		},
+		"edges": {
+			"next": "अगला",
+			"topic": "वही विषय",
+			"entity": "वही व्यक्ति या चीज़",
+			"speaker": "वही स्पीकर",
+			"look": "एक जैसे दिखते हैं",
+			"question_answer": "सवाल → जवाब",
+			"claim_proof": "दावा → सबूत",
+			"setup_payoff": "भूमिका → नतीजा",
+			"same_point": "वही बात",
+			"contradiction": "विरोधाभास",
+			"response": "जवाब",
+			"continues": "आगे जारी"
+		},
+		"back": "वापस",
+		"goToPlaying": "जो चल रहा है वहाँ जाएँ",
+		"playCard": "यह कार्ड चलाएँ",
+		"startFrom": "यहाँ से शुरू करें",
+		"earlier": "पहले के",
+		"range": "कार्ड {from}–{to}, कुल {total}",
+		"later": "बाद के"
+	},
+	"bulkGenerate": {
+		"wrapCopied": "यह रैप कॉपी किया गया, ताकि बदलाव इसी क्लिप पर रहें।",
+		"wrapCopyFailed": "यह रैप कॉपी नहीं हो सका",
+		"openToDuplicate": "टेम्पलेट डुप्लिकेट करने के लिए यह पाइपलाइन एडिटर में खोलें।",
+		"renamedWithProblems": "{to} नाम रखा गया, पर कुछ समस्याएँ रहीं",
+		"couldNotUpdate": "{list} अपडेट नहीं हो सका",
+		"renamed": "{from} का नाम बदलकर {to} किया गया",
+		"cantRename": "इस फ़ील्ड का नाम नहीं बदला जा सकता",
+		"renameFailed": "नाम बदलना विफल रहा",
+		"previewFailed": "उस पंक्ति का प्रीव्यू नहीं हो सका",
+		"forkFailed": "उस पंक्ति को फ़ॉर्क नहीं किया जा सका",
+		"unforkFailed": "उस पंक्ति का फ़ॉर्क हटाया नहीं जा सका"
+	},
+	"templateComponentsModal": {
+		"title": "टेम्पलेट कंपोनेंट",
+		"subtitle": "इस कैनवस ({ratio}) के लेआउट। प्लेहेड पर अलग-अलग अनडू स्टेप के रूप में जुड़ते हैं।",
+		"insertFailed": "{name} नहीं जोड़ा जा सका",
+		"insertFailedGeneric": "जोड़ना विफल रहा",
+		"inserting": "जोड़ा जा रहा है…",
+		"chips": {
+			"all": "सभी",
+			"title": "टाइटल",
+			"content": "कंटेंट",
+			"fitted": "फ़िटेड",
+			"footage": "फ़ुटेज",
+			"slideshow": "स्लाइडशो"
+		},
+		"roles": {
+			"title": "टाइटल",
+			"section": "सेक्शन",
+			"content": "कंटेंट",
+			"outro": "आउट्रो",
+			"footage": "फ़ुटेज",
+			"expander": "एक्सपैंडर"
+		},
+		"kinds": {
+			"title": {
+				"name": "टाइटल",
+				"description": "शुरुआती कार्ड: बड़ा टाइटल और वैकल्पिक सबटाइटल।"
+			},
+			"section": {
+				"name": "सेक्शन",
+				"description": "अध्याय का विराम — एक टाइटल।"
+			},
+			"title_body": {
+				"name": "टाइटल और पैराग्राफ़",
+				"description": "टाइटल के साथ एक पैराग्राफ़ टेक्स्ट।"
+			},
+			"title_bullets": {
+				"name": "टाइटल और बुलेट",
+				"description": "टाइटल के साथ बुलेट सूची। डिफ़ॉल्ट: हर 2 सेकंड में एक पंक्ति, पंक्तियाँ बनी रहती हैं।"
+			},
+			"split_media_start": {
+				"name": "पहले मीडिया फिर टेक्स्ट",
+				"description": "पहले मीडिया (पोर्ट्रेट में ऊपर, लैंडस्केप में बाएँ), फिर टाइटल और टेक्स्ट।"
+			},
+			"split_media_end": {
+				"name": "पहले टेक्स्ट फिर मीडिया",
+				"description": "पहले टाइटल और टेक्स्ट, फिर मीडिया (पोर्ट्रेट में नीचे, लैंडस्केप में दाएँ)।"
+			},
+			"split_video_end": {
+				"name": "पहले टेक्स्ट फिर वीडियो",
+				"description": "पहले टाइटल और टेक्स्ट, फिर चलती क्लिप (पोर्ट्रेट में नीचे, लैंडस्केप में दाएँ)।"
+			},
+			"video_and_image": {
+				"name": "फ़ोटो के बगल में वीडियो",
+				"description": "एक स्टिल के बगल में चलती क्लिप (पोर्ट्रेट में ऊपर-नीचे, लैंडस्केप में साथ-साथ), टाइटल के साथ।"
+			},
+			"media_frame": {
+				"name": "टाइटल और मीडिया",
+				"description": "टाइटल के साथ बड़ी स्टिल या वीडियो।"
+			},
+			"full_bleed": {
+				"name": "फ़ुल-ब्लीड मीडिया",
+				"description": "मीडिया पूरा फ़्रेम भरता है, ऊपर टाइटल।"
+			},
+			"media_sequence": {
+				"name": "मीडिया सीक्वेंस",
+				"description": "पूरे फ़्रेम की स्टिल स्लाइडशो (डिफ़ॉल्ट रूप से क्रॉसफ़ेड)।"
+			},
+			"media_sequence_title": {
+				"name": "टाइटल वाला मीडिया सीक्वेंस",
+				"description": "टाइटल और स्टिल की रील।"
+			},
+			"two_column": {
+				"name": "दो कॉलम",
+				"description": "टाइटल के साथ बाएँ और दाएँ टेक्स्ट कॉलम।"
+			},
+			"quote": {
+				"name": "उद्धरण",
+				"description": "बड़ा उद्धरण, स्रोत थोड़ी देर बाद।"
+			},
+			"stat": {
+				"name": "आँकड़ा",
+				"description": "बड़ी संख्या, लेबल और संदर्भ।"
+			},
+			"three_up": {
+				"name": "तीन कार्ड",
+				"description": "टाइटल के साथ तीन कार्ड जो बाएँ से दाएँ एक-एक कर आते हैं।"
+			},
+			"cta": {
+				"name": "कॉल टू एक्शन",
+				"description": "टाइटल, टेक्स्ट और CTA पंक्ति वाला समापन कार्ड।"
+			},
+			"footage": {
+				"name": "फ़ुटेज",
+				"description": "फ़ुल-ब्लीड क्लिप, भरने के लिए क्रॉप।"
+			},
+			"footage_title": {
+				"name": "टाइटल वाला फ़ुटेज",
+				"description": "फ़ुल-ब्लीड क्लिप, ऊपर टाइटल।"
+			},
+			"footage_lower_third": {
+				"name": "लोअर थर्ड वाला फ़ुटेज",
+				"description": "फ़ुल-ब्लीड क्लिप, निचले तिहाई में नाम/टाइटल।"
+			},
+			"fitted_media": {
+				"name": "फ़िटेड मीडिया",
+				"description": "अलग अनुपात की क्लिप (16:9 में 9:16 या उल्टा) को लेटरबॉक्स/पिलरबॉक्स के साथ समाता है।"
+			},
+			"fitted_media_title": {
+				"name": "फ़िटेड मीडिया + टाइटल",
+				"description": "समाई हुई क्लिप, बची पट्टी में 2–3 पंक्ति का टाइटल।"
+			},
+			"fitted_media_captions": {
+				"name": "फ़िटेड मीडिया + कैप्शन",
+				"description": "समाई हुई क्लिप, सामने वाली पट्टी में कराओके कैप्शन।"
+			},
+			"fitted_media_title_captions": {
+				"name": "फ़िटेड मीडिया + टाइटल + कैप्शन",
+				"description": "मुख्य पट्टी में सफ़ेद टाइटल (2–3 पंक्ति), बीच में मीडिया, दूसरी पट्टी में कराओके कैप्शन।"
+			},
+			"slideshow": {
+				"name": "AI स्लाइडशो",
+				"description": "एक्सपैंडर: SOURCE/MEDIA से N अंदरूनी स्लाइड की योजना बनाता है, हर एक कैटलॉग का एक बुनियादी प्रकार। दोहराया जा सकता है; फ़ुटेज और CTA के साथ रहता है।"
+			}
+		}
+	},
+	"collaboratorRemoval": {
+		"couldNotRemove": "हटाया नहीं जा सका",
+		"remove": "हटाएँ",
+		"removePrompt": "हटाएँ?",
+		"confirmLabel": "पुष्टि करें: {title}",
+		"cancel": "रद्द करें",
+		"removed": "{label} हटाया गया।",
+		"undo": "पहले जैसा करें"
+	},
+	"generatedVideosDropdown": {
+		"review": "बनाया गया वीडियो देखें",
+		"count": "बनाए गए वीडियो ({count})",
+		"video": "वीडियो"
+	},
+	"objectGlbPreview": {
+		"loadFailed": "यह 3D मॉडल लोड नहीं हो सका",
+		"loading": "3D प्रीव्यू लोड हो रहा है…",
+		"stopWalk": "चलना रोकें",
+		"playWalk": "चलना चलाएँ",
+		"capture": "फ़्रेम कैप्चर करें"
+	},
+	"backgroundPresetPicker": {
+		"none": "कोई बैकग्राउंड नहीं",
+		"categories": {
+			"all": "सभी",
+			"solid": "सॉलिड",
+			"gradient": "ग्रेडिएंट",
+			"mesh": "मेश",
+			"pattern": "पैटर्न"
+		},
+		"presets": {
+			"solid-black": "काला",
+			"solid-white": "सफ़ेद",
+			"solid-slate": "स्लेट",
+			"solid-zinc": "ज़िंक",
+			"solid-red": "लाल",
+			"solid-blue": "नीला",
+			"solid-green": "हरा",
+			"solid-purple": "बैंगनी",
+			"gradient-sunset": "सूर्यास्त",
+			"gradient-ocean": "समुद्र",
+			"gradient-forest": "जंगल",
+			"gradient-lavender": "लैवेंडर",
+			"gradient-midnight": "आधी रात",
+			"gradient-rose": "गुलाब",
+			"gradient-gold": "सुनहरा",
+			"gradient-noir": "नोआर",
+			"radial-spotlight": "स्पॉटलाइट",
+			"radial-glow": "चमक",
+			"mesh-aurora": "ऑरोरा",
+			"mesh-nebula": "नेबुला",
+			"mesh-candy": "कैंडी",
+			"mesh-sunset-beach": "समुद्र तट",
+			"pattern-grid-dark": "गहरा ग्रिड",
+			"pattern-grid-light": "हल्का ग्रिड",
+			"pattern-dots-dark": "गहरे डॉट",
+			"pattern-dots-light": "हल्के डॉट",
+			"pattern-noise-dark": "फ़िल्म ग्रेन",
+			"waves-ocean": "समुद्र की लहरें",
+			"waves-sunset": "सूर्यास्त की लहरें",
+			"aurora-borealis": "बोरियलिस"
+		}
+	},
+	"editorInterface": {
+		"actionHistory": "कार्रवाई इतिहास"
+	},
+	"machineSaveButtons": {
+		"none": "एक्सपोर्ट HighLevel, S3 या अपने Action Editor खाते में सेव करें: <link>इस मशीन पर एक कनेक्ट करें</link>",
+		"saved": "{label} में सेव हुआ",
+		"saving": "{label} में सेव हो रहा है…",
+		"save": "{label} में सेव करें"
+	},
+	"momentList": {
+		"playFromSr": "यहाँ से चलाएँ",
+		"playFrom": "{time} से चलाएँ",
+		"wholeVideo": "पूरा वीडियो",
+		"coverage": "वीडियो का {percent}%",
+		"more": "+{count} और",
+		"sources": {
+			"name": "फ़ाइल का नाम",
+			"transcript": "बोला गया",
+			"caption": "विवरण",
+			"ocr": "स्क्रीन पर",
+			"object": "वस्तु",
+			"entity": "टैग किया",
+			"visual": "जैसा दिखता है",
+			"meaning": "समान अर्थ"
+		},
+		"label": "पल"
+	},
+	"visionBoxOverlay": {
+		"face": "चेहरा"
+	},
+	"maskDrawOverlay": {
+		"hint": "मास्क बनाने के लिए खींचें · रद्द करने के लिए Esc"
+	},
+	"motionPathHandles": {
+		"removePoint": "पॉइंट हटाएँ"
+	},
+	"trackLane": {
+		"aiScene": "AI सीन"
+	},
+	"scheduledWork": {
+		"generateImageOnGpu": "अपने GPU पर इमेज बनाएँ",
+		"exportVideo": "वीडियो एक्सपोर्ट करें"
+	},
+	"productLabPanel": {
+		"newSection": "नया {noun}"
+	},
+	"trackAddButton": {
+		"newCaption": "नया कैप्शन"
+	}
+}

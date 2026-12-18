@@ -1,0 +1,1039 @@
+/**
+ * File generated keepers into the MCP account's My Files (HighLevel).
+ * Stills (generate / compose) get no library row unless args.saveToLibrary
+ * is set. Other media types are filed in the library folder Generated/.
+ * Worker Comfy uploads stage in Supabase `fleet/{userId}/…` only because the
+ * box cannot hold a GHL token; the canonical URL after this step is GHL —
+ * except meshes, Blender object bakes, and set rooms: HighLevel rejects `.glb`,
+ * so the model goes to a folder of the person's own storage (lib/storage/models.ts)
+ * and is attached to the object or `user_sets` room named in the job args. With
+ * no folder the result says so and keeps no address of ours.
+ * Never persist discarded nude bytes.
+ */
+
+import { isBlenderObjectTool, isMeshGenerateTool } from "@/lib/fleet/features";
+import { parseGenerateShape, shapeFromDimensions } from "@/lib/image/gen";
+import { recordGeneratePrompt } from "@/lib/image/generate-history";
+import {
+	dropFleetStagingObject,
+	isFleetArtifactPath,
+	parseSupabaseObjectUrl,
+} from "@/lib/mcp/hosted-import";
+import { stampDerived } from "@/lib/media-provenance";
+import { isOwnFolderFileUrl, keepGeneratedModel } from "@/lib/storage/models";
+import { attachGeneratedMeshFromJob } from "@/lib/object/mesh-destination";
+import { attachGeneratedRoomFromJob } from "@/lib/sets/room-destination";
+import {
+	fileGeneratedIntoMyFiles,
+	fileGeneratedIntoOtherMyFiles,
+	parseGeneratedSaveTo,
+	type SavedToSummary,
+	type SaveToOutcome,
+	summarizeSaveTo,
+} from "@/lib/storage/generated-save-to";
+import { TRIAL_OUTPUT_KIND } from "@/lib/my-files/fallback";
+import { isHighLevelFileHost, isOwnSupabaseStorageUrl, type OwnSupabaseConfig } from "@/lib/storage/urls";
+import { POST_MEDIA_BUCKET_PRIVATE, POST_MEDIA_BUCKET_PUBLIC } from "@/lib/storage/post-media";
+import { readUrlBytes, SERVER_COPY_MAX_BYTES, UrlReadError } from "@/lib/util/url-bytes";
+import { requireGhlCdnUrl } from "@/lib/storage/urls";
+import { uploadForUser } from "@/lib/my-files/upload";
+import {
+	ensureGeneratedFolder,
+	resolveGenerateProjectId,
+} from "./resolve-generate-project";
+import type { SupabaseService } from "./types";
+import { McpToolError } from "./types";
+import { enrichToolResult } from "./workflow";
+import {
+	generatedClipHasSpeech,
+	skipTranscriptForGeneratedClip,
+} from "./generated-transcript";
+import { parseCloneVoiceId } from "@/lib/tts/cloned-voice-access";
+import {
+	parseTalkingStyle,
+	voiceFaceWarning,
+	voiceGenderOf,
+	parseFaceGender,
+} from "@/lib/avatar/talking-style";
+
+export type GeneratedPersistSpec = {
+	/** Project library row; null = My Files only (meshes are not image/video/audio). */
+	mediaType: "image" | "video" | null;
+	mime: string;
+	ext: string;
+	name: string;
+};
+
+export function generatedPersistSpec(
+	tool: string,
+): GeneratedPersistSpec | null {
+	switch (tool) {
+		case "editor_generate_image":
+		case "editor_compose_image":
+			return {
+				mediaType: "image",
+				mime: "image/jpeg",
+				ext: "jpg",
+				name: "Generated",
+			};
+		case "editor_animate_scene":
+		case "editor_animate_image":
+			return {
+				mediaType: "video",
+				mime: "video/mp4",
+				ext: "mp4",
+				name: "Generated scene",
+			};
+		case "editor_interview":
+			return {
+				mediaType: "video",
+				mime: "video/mp4",
+				ext: "mp4",
+				name: "Street Interview",
+			};
+		case "editor_upscale_video":
+			return {
+				mediaType: "video",
+				mime: "video/mp4",
+				ext: "mp4",
+				name: "Generated upscale",
+			};
+		case "editor_generate_mesh":
+		case "editor_generate_product_mesh":
+			return {
+				mediaType: null,
+				mime: "model/gltf-binary",
+				ext: "glb",
+				name: "Generated mesh",
+			};
+		case "set_generate_room":
+			return {
+				mediaType: null,
+				mime: "model/gltf-binary",
+				ext: "glb",
+				name: "Generated room",
+			};
+		case "object_bake_blender":
+		case "object_edit_mesh":
+			return {
+				mediaType: null,
+				mime: "model/gltf-binary",
+				ext: "glb",
+				name: "Generated mesh",
+			};
+		default:
+			return null;
+	}
+}
+
+/** A tool whose result is a 3D model (.glb). */
+function isModelTool(tool: string): boolean {
+	return isMeshGenerateTool(tool) || tool === "set_generate_room" || isBlenderObjectTool(tool);
+}
+
+/** Removes every address of the model from a result whose model was not kept. */
+function dropModelAddresses(raw: Record<string, unknown>): void {
+	delete raw.url;
+	delete raw.glbUrl;
+	delete raw.kept;
+	delete raw.keepers;
+}
+
+/**
+ * A room's filled-in wall photos, out of the box's staging into My Files like
+ * any generated still. A photo that cannot be copied is left out.
+ */
+async function keepRoomPhotos(opts: {
+	supabase: SupabaseService;
+	userId: string;
+	photos: unknown;
+	ledgerKind: string;
+	stagingOnly?: boolean;
+}): Promise<unknown> {
+	if (!Array.isArray(opts.photos)) return opts.photos;
+	const out: unknown[] = [];
+	for (const [i, raw] of opts.photos.entries()) {
+		const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+		const url = typeof row?.url === "string" ? row.url.trim() : "";
+		if (!row || !url) continue;
+		if (generatedFileRead(url, { userId: opts.userId }) !== "own") {
+			out.push(row);
+			continue;
+		}
+		try {
+			const copied = await copyToFilesafe({
+				userId: opts.userId,
+				fileUrl: url,
+				filename: `room-photo-${Date.now()}-${i + 1}.png`,
+				mime: "image/png",
+				ledgerKind: opts.ledgerKind,
+				stagingOnly: opts.stagingOnly,
+			});
+			out.push({ ...row, url: copied.url });
+			if (copied.url !== url) void dropFleetStagingObject({ supabase: opts.supabase, url, userId: opts.userId });
+		} catch (e) {
+			console.warn("[sets] room photo not kept", e instanceof Error ? e.message : e);
+		}
+	}
+	return out;
+}
+
+/** HighLevel's media API rejects `.glb` (`INVALID_FILE_TYPE`). */
+export function generatedCopiesToFilesafe(tool: string): boolean {
+	return (
+		!isMeshGenerateTool(tool) &&
+		tool !== "set_generate_room" &&
+		!isBlenderObjectTool(tool)
+	);
+}
+
+type KeeperIn = {
+	url: string;
+	nsfw?: boolean;
+	face?: number | null;
+	body?: number | null;
+};
+
+type KeeperOut = {
+	mediaId: string | null;
+	url: string;
+	storage: string | null;
+	/** The HighLevel file, when `mediaId` is a project row; a later re-file needs it. */
+	ghlMediaId?: string | null;
+	ghlLocationId?: string | null;
+	face: number | null;
+	body: number | null;
+	nsfw: boolean;
+	warning?: string;
+};
+
+/**
+ * HighLevel's own copy of the file (either of its file hosts), not a
+ * hosted=true bookmark that still points at the Supabase URL.
+ */
+export function isFilesafeCdnUrl(url: string): boolean {
+	try {
+		return isHighLevelFileHost(new URL(url).hostname);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * How the server may read a generated file's URL to copy it into My Files.
+ *
+ * - `own`: a storage object on this install's own Supabase, read as given, so
+ *   an install whose Supabase sits on a private address (self-hosted, local)
+ *   still copies its fleet staging objects.
+ * - `public`: anything else, through the public-only reader
+ *   (lib/util/url-bytes.ts → lib/rss/public-url.ts): an address that resolves to
+ *   a private, loopback or link-local host is refused and every redirect is
+ *   checked, so a reported result URL cannot make the server read an internal
+ *   service and save the answer into someone's My Files.
+ * - `refused`: `stagingOnly` (a result a worker machine reported through
+ *   PATCH /api/worker/jobs) and our own storage outside that user's fleet
+ *   staging, `post-media` `fleet/{userId}/…` (app/api/worker/artifact).
+ */
+export type GeneratedFileRead = "own" | "public" | "refused";
+
+export function generatedFileRead(
+	url: string,
+	opts: { userId: string; stagingOnly?: boolean; supabase?: OwnSupabaseConfig },
+): GeneratedFileRead {
+	if (!isOwnSupabaseStorageUrl(url, opts.supabase)) return "public";
+	if (!opts.stagingOnly) return "own";
+	const parsed = parseSupabaseObjectUrl(url);
+	if (!parsed) return "refused";
+	if (parsed.bucket !== POST_MEDIA_BUCKET_PUBLIC && parsed.bucket !== POST_MEDIA_BUCKET_PRIVATE) return "refused";
+	if (parsed.path.split("/").some((part) => part === ".." || part === ".")) return "refused";
+	return isFleetArtifactPath(opts.userId, parsed.path) ? "own" : "refused";
+}
+
+/** The generated file's bytes, read as {@link generatedFileRead} allows. */
+async function readGeneratedFile(
+	url: string,
+	opts: { userId: string; stagingOnly?: boolean },
+): Promise<{ bytes: ArrayBuffer; contentType: string | null }> {
+	const mode = generatedFileRead(url, opts);
+	if (mode === "refused") {
+		throw new McpToolError("The generated file is not in this job's staging storage, so it was not copied", 502);
+	}
+	try {
+		return await readUrlBytes(url, {
+			publicOnly: mode === "public",
+			cap: SERVER_COPY_MAX_BYTES,
+			timeoutMs: 90_000,
+		});
+	} catch (e) {
+		if (e instanceof UrlReadError) {
+			if (e.reason === "empty") throw new McpToolError("Generated file was empty", 502);
+			throw new McpToolError(
+				`Could not fetch generated file for My Files (${e.status ?? e.message})`,
+				502,
+			);
+		}
+		throw e;
+	}
+}
+
+async function copyToFilesafe(opts: {
+	userId: string;
+	fileUrl: string;
+	filename: string;
+	mime: string;
+	ledgerKind: string;
+	/** A worker machine reported this URL: our own storage only in the user's fleet staging. */
+	stagingOnly?: boolean;
+}): Promise<{
+	url: string;
+	// Not on the seam yet: a copy's store is one of these two names, and the callers below branch on them, keep in step with lib/storage/account/index.ts.
+	storage: "ghl" | "supabase";
+	mediaId: string | null;
+	/** The HighLevel location the copy went into, when it went into one. */
+	locationId: string | null;
+	bytes: number;
+}> {
+	if (isFilesafeCdnUrl(opts.fileUrl)) {
+		return { url: opts.fileUrl, storage: "ghl", mediaId: null, locationId: null, bytes: 0 };
+	}
+	const read = await readGeneratedFile(opts.fileUrl, { userId: opts.userId, stagingOnly: opts.stagingOnly });
+	const bytes = read.bytes;
+	const contentType = read.contentType || opts.mime;
+	const uploaded = await uploadForUser({
+		role: "output",
+		internalUserId: opts.userId,
+		filename: opts.filename,
+		contentType,
+		bytes,
+		// The GPU work is done: save it even past the cap.
+		checkRoom: false,
+		ledgerKind: opts.ledgerKind,
+	});
+	// Shared HighLevel was down: the copy is in the user's Supabase My Files.
+	if (uploaded.storage === "supabase") {
+		return { url: uploaded.url, storage: "supabase", mediaId: null, locationId: null, bytes: bytes.byteLength };
+	}
+	let url: string;
+	try {
+		url = requireGhlCdnUrl(uploaded.url, "generated persist");
+	} catch (e) {
+		throw new McpToolError(
+			e instanceof Error ? e.message : "HighLevel persist failed",
+			502,
+		);
+	}
+	if (!isFilesafeCdnUrl(url)) {
+		throw new McpToolError(
+			"HighLevel did not copy the file onto its own storage (bookmark URLs are not a copy)",
+			502,
+		);
+	}
+	return {
+		url,
+		storage: "ghl",
+		mediaId: uploaded.ghl?.mediaId ?? null,
+		locationId: uploaded.ghl?.locationId ?? null,
+		bytes: bytes.byteLength,
+	};
+}
+
+/** The ledger kind for this job's files: a free-credit result never counts. */
+async function ledgerKindFor(supabase: SupabaseService, jobId: string | undefined): Promise<string> {
+	return (await paidWithTrialCredit(supabase, jobId)) ? TRIAL_OUTPUT_KIND : "generated";
+}
+
+/** Whether a free trial credit paid for this job (`trial_credit_usage.job_id`). */
+async function paidWithTrialCredit(supabase: SupabaseService, jobId: string | undefined): Promise<boolean> {
+	if (!jobId) return false;
+	try {
+		const { data } = await supabase.from("trial_credit_usage").select("id").eq("job_id", jobId).limit(1);
+		return (data?.length ?? 0) > 0;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * The caller asked for a library row as well: `saveToLibrary: true`, or a
+ * `projectId` from an older client (any value; the id is not read).
+ */
+function wantsLibraryRow(args: Record<string, unknown>): boolean {
+	if (args.saveToLibrary === true) return true;
+	return typeof args.projectId === "string" && args.projectId.trim() !== "";
+}
+
+/** Stills use My Files (and the editor Save-to picker). A library row is opt-in. */
+function stillsSkipDefaultProject(tool: string | undefined): boolean {
+	return tool === "editor_generate_image" || tool === "editor_compose_image";
+}
+
+export async function persistKeeperUrls(opts: {
+	supabase: SupabaseService;
+	userId: string;
+	args: Record<string, unknown>;
+	keepers: KeeperIn[];
+	spec?: GeneratedPersistSpec;
+	durationSec?: number | null;
+	tool?: string;
+	result?: Record<string, unknown> | null;
+	/** The job that made these; a free-credit job's results never count toward storage. */
+	jobId?: string;
+	/** The URLs came from a worker machine: our own storage only in the user's fleet staging. */
+	stagingOnly?: boolean;
+}): Promise<{
+	projectId: string | null;
+	folderId: string | null;
+	kept: KeeperOut[];
+	/** How filing into the picked My Files folder went, when the job named one. */
+	savedTo: SavedToSummary | null;
+}> {
+	const ledgerKind = await ledgerKindFor(opts.supabase, opts.jobId);
+	const spec = opts.spec ??
+		generatedPersistSpec("editor_generate_image") ?? {
+			mediaType: "image" as const,
+			mime: "image/jpeg",
+			ext: "jpg",
+			name: "Generated",
+		};
+	const intoLibrary = spec.mediaType === "image" || spec.mediaType === "video";
+
+	let projectId: string | null = null;
+	let folderId: string | null = null;
+	if (
+		intoLibrary &&
+		!(stillsSkipDefaultProject(opts.tool) && !wantsLibraryRow(opts.args))
+	) {
+		projectId = await resolveGenerateProjectId(
+			opts.supabase,
+			opts.userId,
+			opts.args,
+		);
+		folderId = await ensureGeneratedFolder(
+			opts.supabase,
+			projectId,
+			opts.userId,
+			typeof opts.args.folderId === "string" ? opts.args.folderId : null,
+		);
+	}
+
+	const kept: KeeperOut[] = [];
+	const saveTo = parseGeneratedSaveTo(opts.args.saveTo);
+	const outcomes: SaveToOutcome[] = [];
+	// My Files may not be HighLevel: the folder the person chose for their uploads.
+	// Not on the seam yet: asked by the store's id, keep in step with lib/storage/account/index.ts.
+	const myFilesOnHighLevel = saveTo
+		? await import("@/lib/storage/account").then(async (m) => (await m.myFilesStoreFor(opts.userId)).id === "highlevel")
+		: true;
+
+	for (const [i, k] of opts.keepers.entries()) {
+		if (!k.url) continue;
+		const filename = `${spec.name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}-${i + 1}.${spec.ext}`;
+		// HighLevel refuses .glb: a folder of the person's own keeps the model.
+		if (opts.tool && !generatedCopiesToFilesafe(opts.tool)) {
+			let url = k.url;
+			if (!isOwnFolderFileUrl(k.url)) {
+				const read = await readGeneratedFile(k.url, { userId: opts.userId, stagingOnly: opts.stagingOnly });
+				url = (
+					await keepGeneratedModel({
+						userId: opts.userId,
+						filename,
+						bytes: read.bytes,
+						contentType: read.contentType || spec.mime,
+						ledgerKind,
+						where: `generated ${opts.tool}`,
+					})
+				).url;
+				void dropFleetStagingObject({ supabase: opts.supabase, url: k.url, userId: opts.userId });
+			}
+			kept.push({
+				mediaId: null,
+				url,
+				storage: "own",
+				face: k.face ?? null,
+				body: k.body ?? null,
+				nsfw: k.nsfw === true,
+			});
+			continue;
+		}
+		let copied = await copyToFilesafe({
+			userId: opts.userId,
+			fileUrl: k.url,
+			filename,
+			mime: spec.mime,
+			ledgerKind,
+			stagingOnly: opts.stagingOnly,
+		});
+		// Never refused here: the GPU work is done and the copy already made. It
+		// counts toward the owner's usage like any other file, and the next upload
+		// is the one a full account cannot make.
+		if (copied.url !== k.url) {
+			void dropFleetStagingObject({
+				supabase: opts.supabase,
+				url: k.url,
+				userId: opts.userId,
+			});
+		}
+
+		// The copy above is the safety net; the folder copy replaces it only
+		// once HighLevel lists it in the folder (lib/storage/generated-save-to.ts).
+		if (saveTo) {
+			const outcome = !myFilesOnHighLevel
+				? await fileGeneratedIntoOtherMyFiles({ userId: opts.userId, saveTo, url: copied.url, name: filename, contentType: spec.mime })
+				: copied.storage === "ghl" && copied.mediaId
+					? await fileGeneratedIntoMyFiles({
+							userId: opts.userId,
+							saveTo,
+							url: copied.url,
+							ghlMediaId: copied.mediaId,
+							locationId: copied.locationId,
+							name: filename,
+							contentType: spec.mime,
+							ledgerKind,
+						})
+					: ({
+							status: "failed",
+							folderId: saveTo.folderId,
+							error: "This picture has no My Files id to file from",
+						} as const);
+			outcomes.push(outcome);
+			if (outcome.status === "filed") {
+				copied = { ...copied, url: outcome.url, mediaId: outcome.ghlMediaId || null };
+			}
+		}
+
+		let mediaId: string | null = copied.mediaId;
+		let url = copied.url;
+		if (intoLibrary && projectId) {
+			const promptText =
+				typeof opts.args.prompt === "string" ? opts.args.prompt.trim() : "";
+			const styleText =
+				typeof opts.args.style === "string" ? opts.args.style.trim() : "";
+			const displayName = promptText
+				? opts.keepers.length > 1
+					? `${promptText.slice(0, 72)} ${i + 1}`
+					: promptText.slice(0, 80)
+				: `${spec.name} ${i + 1}`;
+			const hasAudio = generatedClipHasSpeech(
+				opts.tool,
+				opts.args,
+				opts.result,
+			);
+			const skipTranscript = skipTranscriptForGeneratedClip(
+				opts.tool,
+				opts.args,
+				opts.result,
+			);
+			const { data, error } = await opts.supabase
+				.from("library_items")
+				.insert({
+					library_id: projectId,
+					user_id: opts.userId,
+					source:
+						copied.mediaId || isFilesafeCdnUrl(copied.url) ? "ghl" : "url",
+					source_id: copied.mediaId ?? null,
+					name: displayName,
+					media_type: spec.mediaType,
+					mime_type: spec.mime,
+					url: copied.url,
+					folder_id: folderId,
+					duration_seconds: opts.durationSec ?? null,
+					...(skipTranscript
+						? {
+								transcript_status: "skipped",
+								transcript_error: "no audio track (generated scene)",
+							}
+						: {}),
+					source_meta: {
+						generated: true,
+						tool: opts.tool ?? null,
+						hasAudio,
+						nsfw: k.nsfw === true,
+						originalUrl: k.url,
+						storage: copied.storage,
+						...(promptText ? { prompt: promptText } : {}),
+						...(styleText ? { style: styleText } : {}),
+						...(generationRecipeOf(opts.result)
+							? { generationRecipe: generationRecipeOf(opts.result) }
+							: {}),
+					},
+				})
+				.select("id, url")
+				.single();
+			if (error) throw new McpToolError(error.message, 500);
+			mediaId = data.id as string;
+			url = data.url as string;
+		}
+
+		kept.push({
+			mediaId,
+			url,
+			storage: copied.storage,
+			ghlMediaId: copied.mediaId,
+			ghlLocationId: copied.locationId,
+			face: k.face ?? null,
+			body: k.body ?? null,
+			nsfw: k.nsfw === true,
+		});
+	}
+
+	return {
+		projectId,
+		folderId,
+		kept,
+		savedTo: saveTo ? summarizeSaveTo(saveTo, outcomes) : null,
+	};
+}
+
+function keeperRows(raw: Record<string, unknown>): Array<KeeperIn> {
+	if (Array.isArray(raw.kept)) {
+		return raw.kept.filter(
+			(k): k is { url: string } =>
+				!!k &&
+				typeof k === "object" &&
+				typeof (k as { url?: unknown }).url === "string",
+		) as KeeperIn[];
+	}
+	return [];
+}
+
+function sourceUrl(raw: Record<string, unknown>): string {
+	if (typeof raw.url === "string" && raw.url.trim()) return raw.url.trim();
+	if (typeof raw.glbUrl === "string" && raw.glbUrl.trim())
+		return raw.glbUrl.trim();
+	return "";
+}
+
+/** Persist worker keepers once, then attach nextStep. Idempotent. */
+export async function finalizeGenerateImageResult(opts: {
+	supabase: SupabaseService;
+	userId: string;
+	tool: string;
+	args: Record<string, unknown>;
+	result: unknown;
+	jobId?: string;
+}): Promise<Record<string, unknown>> {
+	try {
+		return await finalizeGeneratedMediaResult(opts);
+	} catch (e) {
+		// The job is done and its file is where the worker saved it. A copy into
+		// My Files that failed is a warning on a finished result, never a failed
+		// job: thrown from here, a status read of a done job answered with an error.
+		const base: Record<string, unknown> =
+			opts.result && typeof opts.result === "object" && !Array.isArray(opts.result)
+				? { ...(opts.result as Record<string, unknown>) }
+				: { ok: true };
+		base.storageWarning = e instanceof Error ? e.message : String(e);
+		return enrichToolResult(opts.tool, base);
+	}
+}
+
+/** Persist Comfy / Chrome stills into this MCP account's My Files (GHL). */
+export async function finalizeGeneratedMediaResult(opts: {
+	supabase: SupabaseService;
+	userId: string;
+	tool: string;
+	args: Record<string, unknown>;
+	result: unknown;
+	jobId?: string;
+	/** A worker machine reported the result (PATCH /api/worker/jobs): see {@link generatedFileRead}. */
+	stagingOnly?: boolean;
+}): Promise<Record<string, unknown>> {
+	const raw: Record<string, unknown> =
+		opts.result &&
+		typeof opts.result === "object" &&
+		!Array.isArray(opts.result)
+			? { ...(opts.result as Record<string, unknown>) }
+			: { ok: true };
+	if (
+		opts.args.composePoseRisk &&
+		typeof opts.args.composePoseRisk === "object" &&
+		!Array.isArray(opts.args.composePoseRisk)
+	) {
+		raw.composePoseRisk = opts.args.composePoseRisk;
+	}
+	// An editor tab from before `units` writes the numbers raw and does not echo
+	// a field it has never heard of; without this a fraction lands as pixels
+	// with nothing said.
+	if (
+		opts.tool === "editor_set_keyframes" &&
+		opts.args.units &&
+		raw.ok !== false &&
+		raw.units === undefined
+	) {
+		raw.unitsWarning =
+			"This editor tab is older than `units` and wrote the positions raw (media: px from the canvas centre; text and graphics: 0..1). Reload the editor tab and set them again.";
+	}
+	const spec = generatedPersistSpec(opts.tool);
+	if (!spec) {
+		return enrichToolResult(opts.tool, raw);
+	}
+	if (raw.persisted !== true) {
+		const fromKept = keeperRows(raw).filter((k) => k.url);
+		const fallback = sourceUrl(raw);
+		const keepers: KeeperIn[] =
+			fromKept.length > 0
+				? fromKept
+				: fallback
+					? [
+							{
+								url: fallback,
+								nsfw: raw.nsfw === true,
+								face: null,
+								body: null,
+							},
+						]
+					: [];
+		if (
+			opts.tool === "editor_generate_image" ||
+			opts.tool === "editor_compose_image"
+		) {
+			const prompt =
+				typeof opts.args.prompt === "string" ? opts.args.prompt.trim() : "";
+			if (prompt) {
+				const shape = opts.args.shape
+					? parseGenerateShape(opts.args.shape)
+					: shapeFromDimensions(opts.args.width, opts.args.height);
+				await recordGeneratePrompt({
+					supabase: opts.supabase,
+					userId: opts.userId,
+					prompt,
+					style: typeof opts.args.style === "string" ? opts.args.style : "",
+					shape,
+					count: Array.isArray(keepers) ? Math.max(1, keepers.length) : 1,
+					// What the worker drew with, else what it was asked.
+					seed: generationRecipeOf(raw)?.seed ?? opts.args.seed,
+				});
+			}
+		}
+		if (keepers.length > 0) {
+			const durationSec =
+				typeof raw.durationSec === "number" && Number.isFinite(raw.durationSec)
+					? raw.durationSec
+					: null;
+			let persisted: Awaited<ReturnType<typeof persistKeeperUrls>>;
+			try {
+				persisted = await persistKeeperUrls({
+					supabase: opts.supabase,
+					userId: opts.userId,
+					jobId: opts.jobId,
+					args: opts.args,
+					keepers,
+					spec,
+					durationSec,
+					tool: opts.tool,
+					result: raw,
+					stagingOnly: opts.stagingOnly,
+				});
+			} catch (e) {
+				if (!isModelTool(opts.tool)) throw e;
+				// Nowhere of the person's own took the model: the result names no
+				// address, so nothing attaches our staging copy (and a room unlocks).
+				dropModelAddresses(raw);
+				for (const k of keepers) void dropFleetStagingObject({ supabase: opts.supabase, url: k.url, userId: opts.userId });
+				raw.ok = false;
+				raw.error = e instanceof Error ? e.message : String(e);
+				persisted = { projectId: null, folderId: null, kept: [], savedTo: null };
+			}
+			if (opts.tool === "set_generate_room" && raw.ok !== false) {
+				raw.photos = await keepRoomPhotos({ userId: opts.userId, photos: raw.photos, ledgerKind: await ledgerKindFor(opts.supabase, opts.jobId), stagingOnly: opts.stagingOnly, supabase: opts.supabase });
+			}
+			raw.kept = persisted.kept;
+			raw.projectId = persisted.projectId;
+			raw.folderId = persisted.folderId;
+			raw.savedTo = persisted.savedTo;
+			raw.persisted = true;
+			// A warning from an earlier try that failed no longer holds.
+			delete raw.storageWarning;
+			const first = persisted.kept[0];
+			if (first?.url) {
+				raw.url = first.url;
+				raw.mediaId = first.mediaId;
+				raw.storage = first.storage ?? "ghl";
+				if (isModelTool(opts.tool)) {
+					raw.glbUrl = first.url;
+				}
+				if (first.warning) raw.storageWarning = first.warning;
+			}
+		}
+	}
+	// Made from a third-party provider's file: the outputs are stamped as derived from it
+	// (lib/media-provenance.ts). Our engines' other output gets no row.
+	await stampDerived(opts.supabase, {
+		userId: opts.userId,
+		tool: opts.tool,
+		args: opts.args,
+		outputRefs: [raw.url, ...keeperRows(raw).map((k) => k.url)],
+		jobId: opts.jobId,
+	});
+	if (opts.tool === "editor_animate_scene") {
+		try {
+			await attachTalkingHopMeta(opts.supabase, raw, opts.args);
+		} catch (e) {
+			console.warn(
+				"[ai-content] talking hop meta skipped",
+				e instanceof Error ? e.message : e,
+			);
+		}
+	}
+	if (isMeshGenerateTool(opts.tool) || isBlenderObjectTool(opts.tool)) {
+		try {
+			Object.assign(
+				raw,
+				await attachGeneratedMeshFromJob({
+					supabase: opts.supabase,
+					userId: opts.userId,
+					args: opts.args,
+					result: raw,
+				}),
+			);
+		} catch (e) {
+			raw.objectWarning =
+				e instanceof Error ? e.message : "Could not save mesh";
+		}
+	}
+	if (opts.tool === "set_generate_room") {
+		try {
+			Object.assign(
+				raw,
+				await attachGeneratedRoomFromJob({
+					supabase: opts.supabase,
+					userId: opts.userId,
+					args: opts.args,
+					result: raw,
+				}),
+			);
+		} catch (e) {
+			raw.objectWarning =
+				e instanceof Error ? e.message : "Could not save room";
+		}
+	}
+	const enriched = enrichToolResult(opts.tool, raw);
+	if (opts.jobId) {
+		await opts.supabase
+			.from("mcp_jobs")
+			.update({ result: enriched })
+			.eq("id", opts.jobId)
+			.eq("user_id", opts.userId);
+	}
+	await syncAiContentSegmentFromJob({
+		supabase: opts.supabase,
+		args: opts.args,
+		result: enriched,
+		status: "done",
+		userId: opts.userId,
+	});
+	return enriched;
+}
+
+function generationRecipeOf(
+	result: unknown,
+): Record<string, unknown> | null {
+	if (!result || typeof result !== "object" || Array.isArray(result)) return null;
+	const recipe = (result as Record<string, unknown>).generationRecipe;
+	if (!recipe || typeof recipe !== "object" || Array.isArray(recipe)) return null;
+	return recipe as Record<string, unknown>;
+}
+
+function paramsObject(value: unknown): Record<string, unknown> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+	return value as Record<string, unknown>;
+}
+
+/** Stamp avatar_generation_segments when a scene job finishes or fails. */
+export async function syncAiContentSegmentFromJob(opts: {
+	supabase: SupabaseService;
+	args: Record<string, unknown>;
+	result?: unknown;
+	status: "done" | "error";
+	userId?: string;
+}): Promise<void> {
+	const segmentId =
+		typeof opts.args.__aiContentSegmentId === "string"
+			? opts.args.__aiContentSegmentId
+			: "";
+	if (!segmentId) return;
+	const raw =
+		opts.result &&
+		typeof opts.result === "object" &&
+		!Array.isArray(opts.result)
+			? (opts.result as Record<string, unknown>)
+			: {};
+	const patch: Record<string, unknown> = {
+		status: opts.status === "done" ? "done" : "failed",
+	};
+	if (typeof raw.url === "string" && raw.url) patch.output_url = raw.url;
+	if (typeof raw.lastFrameUrl === "string" && raw.lastFrameUrl) {
+		patch.last_frame_url = raw.lastFrameUrl;
+	}
+	if (typeof raw.wanPlateUrl === "string" && raw.wanPlateUrl.trim()) {
+		patch.wan_plate_url = raw.wanPlateUrl.trim();
+	}
+	if (raw.talkingStyle === "photo" || raw.talkingStyle === "stylized") {
+		patch.talking_style = raw.talkingStyle;
+	}
+	// What this take actually rendered with. The worker echoes the seed it used,
+	// which may differ from the dispatched one when it had to draw its own.
+	const recipe = generationRecipeOf(raw);
+	const seed = Number(raw.seed ?? recipe?.seed ?? opts.args.seed);
+	if (Number.isFinite(seed) && seed > 0) patch.seed = Math.floor(seed);
+	if (typeof opts.args.quality === "string" && opts.args.quality.trim()) {
+		patch.quality = opts.args.quality.trim();
+	}
+	const incoming = paramsObject(raw.generationParams);
+	const { data: prior } = await opts.supabase
+		.from("avatar_generation_segments")
+		.select("generation_params")
+		.eq("id", segmentId)
+		.maybeSingle();
+	const previous = paramsObject(prior?.generation_params);
+	const merged = {
+		...previous,
+		...incoming,
+		...(recipe
+			? {
+					generationRecipe: {
+						...paramsObject(previous.generationRecipe),
+						...recipe,
+					},
+				}
+			: {}),
+	};
+	if (Object.keys(merged).length > 0) patch.generation_params = merged;
+	const { data, error } = await opts.supabase
+		.from("avatar_generation_segments")
+		.update(patch)
+		.eq("id", segmentId)
+		.select("id, storyline_scene_id, start_frame_url, end_frame_url")
+		.maybeSingle();
+	if (error) {
+		console.warn(
+			"[ai-content] segment persist failed",
+			segmentId,
+			error.message,
+		);
+		return;
+	}
+	if (!data) return;
+	if (opts.status === "done" && patch.output_url) {
+		// A video made from an avatar's photo becomes one of the avatar's clips.
+		try {
+			const { recordGeneratedAvatarClip } = await import("@/lib/avatar/clips");
+			await recordGeneratedAvatarClip(opts.supabase, segmentId);
+		} catch (e) {
+			console.warn(
+				"[ai-content] avatar clip not recorded",
+				segmentId,
+				e instanceof Error ? e.message : e,
+			);
+		}
+	}
+	const sceneId =
+		typeof data.storyline_scene_id === "string" ? data.storyline_scene_id : "";
+	if (sceneId && opts.status === "done") {
+		const scenePatch: Record<string, unknown> = {
+			current_segment_id: segmentId,
+			updated_at: new Date().toISOString(),
+		};
+		if (typeof data.start_frame_url === "string" && data.start_frame_url) {
+			scenePatch.start_frame_url = data.start_frame_url;
+		}
+		if (typeof data.end_frame_url === "string" && data.end_frame_url) {
+			scenePatch.end_frame_url = data.end_frame_url;
+		}
+		const { data: scene, error: sceneErr } = await opts.supabase
+			.from("storyline_scenes")
+			.update(scenePatch)
+			.eq("id", sceneId)
+			.select("id, storyline_id, sort_order")
+			.maybeSingle();
+		if (sceneErr) {
+			console.warn(
+				"[ai-content] scene take stamp failed",
+				sceneId,
+				sceneErr.message,
+			);
+			return;
+		}
+		const lastFrame =
+			typeof raw.lastFrameUrl === "string" ? raw.lastFrameUrl.trim() : "";
+		const storylineId =
+			typeof scene?.storyline_id === "string" ? scene.storyline_id : "";
+		const sortOrder =
+			typeof scene?.sort_order === "number" ? scene.sort_order : null;
+		if (lastFrame && storylineId && sortOrder != null) {
+			const { data: nextScene } = await opts.supabase
+				.from("storyline_scenes")
+				.select("id, start_frame_url")
+				.eq("storyline_id", storylineId)
+				.eq("sort_order", sortOrder + 1)
+				.maybeSingle();
+			// A cleared next-hop start (`""`) must stay empty. Null/missing still
+			// gets this take's last frame so the chain stays invisible.
+			if (!(nextScene && nextScene.start_frame_url === "")) {
+				const { error: nextErr } = await opts.supabase
+					.from("storyline_scenes")
+					.update({
+						start_frame_url: lastFrame,
+						updated_at: new Date().toISOString(),
+					})
+					.eq("storyline_id", storylineId)
+					.eq("sort_order", sortOrder + 1);
+				if (nextErr) {
+					console.warn(
+						"[ai-content] next scene start stamp failed",
+						sceneId,
+						nextErr.message,
+					);
+				}
+			}
+		}
+	}
+	if (opts.status === "done" && opts.userId) {
+		try {
+			const { dispatchPendingAiContentAfterHop } = await import(
+				"@/lib/ai-content/run"
+			);
+			await dispatchPendingAiContentAfterHop({
+				userId: opts.userId,
+				completedSegmentId: segmentId,
+			});
+		} catch (e) {
+			console.warn(
+				"[ai-content] pending hop dispatch failed",
+				segmentId,
+				e instanceof Error ? e.message : e,
+			);
+		}
+	}
+}
+
+async function attachTalkingHopMeta(
+	supabase: SupabaseService,
+	raw: Record<string, unknown>,
+	args: Record<string, unknown>,
+): Promise<void> {
+	const voiceId =
+		typeof raw.voiceId === "string" && raw.voiceId.trim()
+			? raw.voiceId.trim()
+			: typeof args.voiceId === "string"
+				? args.voiceId.trim()
+				: "";
+	const face = parseFaceGender(raw.faceGender);
+	let cloneGender: string | null = null;
+	const cloneId = parseCloneVoiceId(voiceId);
+	if (cloneId) {
+		const { data } = await supabase
+			.from("tts_cloned_voices")
+			.select("gender")
+			.eq("id", cloneId)
+			.maybeSingle();
+		cloneGender =
+			data && typeof data.gender === "string" ? data.gender : null;
+	}
+	const warn = voiceFaceWarning(voiceGenderOf(voiceId, cloneGender), face);
+	if (warn) raw.voiceFaceWarning = warn;
+	if (raw.talkingStyle !== "photo" && raw.talkingStyle !== "stylized") {
+		const authored = parseTalkingStyle(args.talkingStyle);
+		if (authored !== "auto") raw.talkingStyle = authored;
+	}
+}

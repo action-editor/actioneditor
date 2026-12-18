@@ -1,0 +1,249 @@
+{
+	"confirm": {
+		"cancel": "キャンセル",
+		"ok": "OK",
+		"delete": "削除",
+		"remove": "削除",
+		"disconnect": "接続を解除"
+	},
+	"history": {
+		"cantUndo": "「{what}」を元に戻せません",
+		"cantRedo": "「{what}」をやり直せません",
+		"stepStays": "このステップは履歴に残ります。何も変更されていません。",
+		"why": {
+			"clipGone": "そのクリップはもうこのプロジェクトにありません。",
+			"noTrack": "そのクリップがどのトラックにあったかが記録されていません。",
+			"editorPart": "そのクリップを持つエディターの部分が利用できません。",
+			"noLongerApplies": "もうこのプロジェクトには当てはまりません。",
+			"trackGone": "そのトラックがなくなっており、ステップにはどのトラックだったかが記録されていません。"
+		}
+	},
+	"uploads": {
+		"andMore": "{names} ほか {count} 件",
+		"uploadingOne": "{name} をアップロード中…",
+		"uploadingMany": "{count} 個のファイルをアップロード中…",
+		"uploadingOneBody": "アップロードが終わるとテンプレートに保持されます。",
+		"uploadingManyBody": "{names}。アップロードが終わるとテンプレートに保持されます。",
+		"uploadedOne": "{name} をアップロードしました",
+		"uploadedMany": "{count} 個のファイルをアップロードしました",
+		"uploadedOneBody": "次の保存からテンプレートに保持されます。",
+		"uploadedManyBody": "次の保存からテンプレートに保持されます。",
+		"notUploaded": "{name} はアップロードされませんでした",
+		"notUploadedBody": "このタブでは再生されますが、保存したテンプレートには含まれません。接続とストレージを確認し、もう一度保存して再試行してください。",
+		"keptOne": "{name} はこのブラウザにしかありません",
+		"keptMany": "{count} 個のファイルはこのブラウザにしかありません",
+		"keptOneBody": "保存先がすべてオフのため、{names} はアップロードされませんでした。ここでは再生されますが、保存したテンプレートには含まれません。「インポートの保存先」で保存先をオンにしてから保存してください。",
+		"keptManyBody": "保存先がすべてオフのため、{names} はアップロードされませんでした。ここでは再生されますが、保存したテンプレートには含まれません。「インポートの保存先」で保存先をオンにしてから保存してください。",
+		"lateUpload": "{name} のアップロードはテンプレートを閉じた後に完了しました",
+		"lateUploadBody": "プロジェクトメディアにあります。そのテンプレートを開き直し、空のクリップ用にそこで選んでください。",
+		"stillUploadingOne": "アップロード中: {names}。アップロードが終われば次の保存で保持されます。このタブは開いたままにしてください。",
+		"stillUploadingMany": "アップロード中: {names}。アップロードが終われば次の保存で保持されます。このタブは開いたままにしてください。",
+		"failedList": "未アップロード: {names}。接続とストレージを確認し、もう一度保存して再試行してください。",
+		"keptList": "保存先がすべてオフのため、{names} はこのブラウザに残りました。「インポートの保存先」で保存先をオンにしてから、もう一度保存してください。",
+		"madeHere": "このタブで作成され、一度もアップロードされていません: {names}。",
+		"missingOne": "1 個のファイルが保存したテンプレートにありません",
+		"missingMany": "{count} 個のファイルが保存したテンプレートにありません",
+		"missingOneBody": "開き直すと、そのクリップにはこのファイルがありません。{details}",
+		"missingManyBody": "開き直すと、それらのクリップにはこれらのファイルがありません。{details}",
+		"couldNotAdd": "{name} を追加できませんでした",
+		"unreadable": "ファイルを読み込めませんでした。",
+		"noSound": "このファイルには音声がありません",
+		"noSoundBody": "{name} にはオーディオトラックに置ける音声がありません。",
+		"addedTo": "{track} に追加しました"
+	},
+	"voiceover": {
+		"captionsSkipped": "字幕をスキップしました",
+		"ready": "ナレーションの準備ができました",
+		"readyBody": "{seconds} 秒の音声。",
+		"failed": "ナレーションに失敗しました",
+		"triedNext": "{name} で読み上げられませんでした。次の場所を試しています…",
+		"nowhere": "順番の中にこの声で話せる場所がありません。AI モデル → 作業の実行場所 で、このデバイスをオンにするか Space を追加してください。"
+	},
+	"talkingPortrait": {
+		"notMade": "トーキングポートレートは作成されませんでした",
+		"ready": "トーキングポートレートの準備ができました",
+		"liteBody": "簡易マウスキットのプレビュー · {seconds} 秒。ニューラル処理には JoyVASA/LivePortrait パックを公開してください。",
+		"neuralBody": "ニューラルレンダー · {seconds} 秒 · {width}×{height}",
+		"failed": "トーキングポートレートに失敗しました"
+	},
+	"localMotion": {
+		"ready": "ローカルモーションの準備ができました",
+		"cameraMoveBody": "静止画上のカメラの動き（{move}）· {fps} fps で {frames} フレーム。",
+		"driftBody": "静止画上のカメラドリフト · {fps} fps で {frames} フレーム。",
+		"failed": "ローカルモーションに失敗しました"
+	},
+	"scriptCaptions": {
+		"evenTitle": "字幕を均等な間隔で配置しました",
+		"evenBody": "音声モデルがダウンロードされていないため、字幕は声のタイミングに合っていません。ダウンロードするには字幕をもう一度作成してください。"
+	},
+	"guestKeep": {
+		"title": "このコンピューターに保存されませんでした",
+		"body": "再読み込み後、{what} はこのプロジェクトのライブラリにありません。{why}",
+		"andMore": "{name} ほか {count} 件",
+		"olderTab": "別のタブが古いバージョンのエディターでこのコンピューターのファイルを開いています。そのタブを閉じるか再読み込みしてください。",
+		"notSaved": "このブラウザは保存しませんでした。"
+	},
+	"replaceMedia": {
+		"noSound": "{name} には音声がなく、このメディアは音声として再生されます。音声のあるファイルを選んでください。",
+		"uploadFailed": "新しいファイルをアップロードできなかったため、メディアは置き換えられていません。接続とストレージを確認して、もう一度お試しください。"
+	},
+	"sharedWithMe": {
+		"loadFailed": "共有ファイルを読み込めませんでした"
+	},
+	"keyboard": {
+		"rippleDeleteFailed": "リップル削除できませんでした",
+		"lockedTracks": "{count, plural, other {ロックされたトラック {names} にはカットより後に内容があり、ほかとずれてしまいます。先にロックを解除してください。}}"
+	},
+	"audioSync": {
+		"synced": "{count, plural, other {# 個のクリップをビートに同期しました}}"
+	},
+	"directorStudio": {
+		"preparing": "準備中…",
+		"saved": "レビューキューに保存しました。",
+		"saveFailed": "保存に失敗しました。"
+	},
+	"fork": {
+		"confirmUnfork": "この行にもう一度パイプラインのテンプレートを使いますか？フォークはギャラリーに残ります。"
+	},
+	"processing": {
+		"waiting": "開始を待っています…",
+		"complete": "完了",
+		"failed": "失敗"
+	},
+	"directorVoice": {
+		"yourVoices": "あなたの音声"
+	},
+	"sourceAdd": {
+		"notStored": "追加しましたが、保存されていません",
+		"addedToTimeline": "タイムラインに追加しました",
+		"inScene": "{name}（3D シーン内、シーンの長さ全体）",
+		"captions": "{count, plural, other {{name} から字幕 # 件（ファイル内の時刻どおり）}}",
+		"at": "{name}（{seconds} 秒）"
+	},
+	"removal": {
+		"couldNotRemove": "削除できませんでした（{status}）"
+	},
+	"rename": {
+		"updated": "更新しました：{list}。",
+		"clips": "{count, plural, other {このテンプレートのクリップ # 件}}",
+		"rows": "{count, plural, other {# 行}}",
+		"nothing": "ほかに使用している箇所はありませんでした。"
+	},
+	"historyLabels": {
+		"editText": "テキストのプロパティを編集",
+		"editShape": "図形のプロパティを編集",
+		"editSvg": "SVG の変形を編集",
+		"editSticker": "ステッカーの変形を編集",
+		"editLottie": "Lottie クリップを編集",
+		"editTransform": "クリップの変形を編集",
+		"editCaptionStyle": "字幕のスタイルを編集",
+		"editMask": "マスクを編集",
+		"retime": "クリップの速度を変更",
+		"editMarkers": "マーカーを編集",
+		"editCaptions": "字幕を編集",
+		"editParticles": "パーティクル効果を編集",
+		"editScene": "3D シーンを編集",
+		"editObject": "3D オブジェクトを編集",
+		"editBackgroundRemoval": "背景除去を編集",
+		"editAdjustmentLayers": "調整レイヤーを編集",
+		"editCompound": "複合クリップを編集",
+		"editMotionTracking": "モーショントラッキングを編集",
+		"editPhotoLayers": "写真レイヤーを編集",
+		"editProperties": "プロパティを編集",
+		"createText": "テキストクリップを作成",
+		"deleteText": "テキストクリップを削除",
+		"createShape": "図形を作成",
+		"deleteShape": "図形を削除",
+		"importSvg": "SVG を読み込み",
+		"deleteSvg": "SVG を削除",
+		"addSticker": "ステッカーを追加",
+		"removeSticker": "ステッカーを削除",
+		"addLottie": "Lottie を追加",
+		"removeLottie": "Lottie を削除",
+		"addCaption": "字幕を追加",
+		"deleteCaption": "字幕を削除",
+		"createTimelineClip": "タイムラインクリップを作成",
+		"deleteTimelineClip": "タイムラインクリップを削除",
+		"createClip": "クリップを作成",
+		"deleteClip": "クリップを削除",
+		"editClipSettings": "クリップの設定を編集",
+		"addClip": "クリップを追加",
+		"removeClip": "クリップを削除"
+	},
+	"historySteps": {
+		"clipAdd": "クリップを追加",
+		"clipRemove": "クリップを削除",
+		"clipMove": "クリップを移動",
+		"clipTrim": "クリップをトリム",
+		"clipSplit": "クリップを分割",
+		"rippleDelete": "リップル削除",
+		"clipDuplicate": "クリップを複製",
+		"trackAdd": "トラックを追加",
+		"trackRemove": "トラックを削除",
+		"trackRename": "トラック名を変更",
+		"keyframeAdd": "キーフレームを追加",
+		"keyframeRemove": "キーフレームを削除",
+		"transform": "クリップを変形",
+		"captionAdd": "字幕を追加",
+		"captionRemove": "字幕を削除"
+	},
+	"timelineSummary": {
+		"changes": "アシスタントがタイムラインを {count} か所変更しました: {list}",
+		"more": "ほか {count} 件"
+	},
+	"timelineDrops": {
+		"captionsAdded": "{name} から字幕を {count} 件追加しました",
+		"noCaptions": "{name} から字幕を読み取れませんでした",
+		"modelAdded": "{name} を 3D シーンに追加しました",
+		"modelFailed": "{name} を 3D シーンに追加できませんでした"
+	},
+	"hfStudio": {
+		"batchShort": "{count} 枚中 {made} 枚を作成しました",
+		"keepCopyStopped": "Hugging Face のバケットへのコピー保存を停止しました",
+		"keepCopyStoppedBody": "このジョブのコピーが保存されなかったため、コピーの保存をオフにしました。設定 → マイ GPU → 接続 でもう一度オンにできます。"
+	},
+	"whereWorkRuns": {
+		"runners": {
+			"desktop": "このコンピューターのローカルAI",
+			"gpu": "あなたのGPUマシン",
+			"huggingface": "あなたのHugging Face"
+		},
+		"waiting": "{runners}を待っています",
+		"waitingBody": "どれかが受けられるようになるとすぐに始まります。何を待つかは 設定 → AIモデル → 作業の実行場所 で決まります。",
+		"notAnswered": "{runners}は今これを受けられず、待つかこのサイトを使うかが選ばれていません。何も実行していません。設定 → AIモデル → 作業の実行場所 で選ぶか、もう一度お試しください。",
+		"stopped": "待つのをやめました。何も実行していません。",
+		"gaveUp": "{runners}は{minutes}分以内に使えるようになりませんでした。このサイトでは何も実行していません。どれかを起動してもう一度試すか、この行を「このサイトを使う」にしてください。",
+		"minutesOutNext": "もう一度実行してください。設定 → AIモデル → 作業の実行場所 の行に従います(次の自分のもの、待つ、またはこのサイト)。",
+		"pickedNotOn": "この作業は{runners}で実行する設定ですが、今は受け付けられません。何も実行していません。起動してからもう一度試すか、「実行場所」で別の場所を選んでください。",
+		"noSiteGpu": "このサイトは自社のマシンでAI画像や動画を実行しません。設定 → マイGPU で自分の実行場所（GPUマシンまたはHugging Face）を接続するか、デスクトップアプリを使ってください。"
+	},
+	"machineLink": {
+		"notALink": "これは Action Editor アプリのリンクではありません。",
+		"linkUsed": "このリンクは使用済みか、有効期限（10分）が切れています。アプリで新しいリンクを作成してください。",
+		"noAnswer": "アプリが {url} で応答しませんでした: {reason}",
+		"wrongMachine": "そのアドレスのコンピューターは、リンクを作成したものではありません。",
+		"foundNewAddress": "新しいアドレスが見つかりました。そちらで試しています…",
+		"space": {
+			"unreachable": "{where} の Space に接続できませんでした。",
+			"notFound": "{where} で応答する Space がありません。削除されたか、名前が変更された可能性があります。",
+			"different": "そのアドレスは別の Space として応答しています。",
+			"starting": "エディターを起動しています。",
+			"wrongKey": "Space のキーが異なります。AE_NODE_KEY シークレットに設定時に表示されたキーを入れて、再起動してください。",
+			"unknownBrowser": "Space がこのブラウザーを認識していません。このブラウザーの行を AE_TRUSTED_KEYS 変数に追加して、再起動してください。",
+			"notReady": "Space の準備が時間内に整いませんでした。",
+			"notReadyWhy": "Space の準備が時間内に整いませんでした（{why}）。",
+			"waking": "Space を起動しています…"
+		},
+		"app": {
+			"unreachable": "{where} の Action Editor アプリに接続できませんでした。そのコンピューターでアプリが開いているか確認してください。",
+			"notFound": "Action Editor アプリが {where} で応答しなくなりました。アプリを開き、アドレスが変わった場合はこのブラウザーをもう一度リンクしてください。",
+			"different": "そのアドレスは別の Action Editor アプリとして応答しています。",
+			"starting": "エディターを起動しています。",
+			"wrongKey": "そのアドレスの Action Editor アプリはキーが異なります（再設定されたか、別のコンピューターです）。アプリで新しいリンクを作成し、このブラウザーをもう一度リンクしてください。",
+			"unknownBrowser": "Action Editor アプリがこのブラウザーを認識しなくなりました。アプリで新しいリンクを作成し、このブラウザーをもう一度リンクしてください。",
+			"notReady": "Action Editor アプリの準備が時間内に整いませんでした。",
+			"notReadyWhy": "Action Editor アプリの準備が時間内に整いませんでした（{why}）。",
+			"waking": "Action Editor アプリに接続しています…"
+		}
+	}
+}

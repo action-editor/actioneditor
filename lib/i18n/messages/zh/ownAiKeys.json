@@ -1,0 +1,125 @@
+{
+	"title": "你自己的 AI 密钥",
+	"intro": "添加你自己的 Claude、OpenAI 或 Gemini 密钥，然后选择哪些工作可以使用它。密钥可以保存在你的账户里，也可以只保存在这台设备上。保存后，本页只显示它的最后四个字符。",
+	"introGuest": "添加你自己的 Claude、OpenAI 或 Gemini 密钥，然后选择哪些工作可以使用它。作为访客，你的密钥只保存在这台设备上，并由主密码保护。它绝不会发送给我们。",
+	"loading": "正在加载你的密钥…",
+	"notConfigured": "本站目前无法保存 AI 密钥，因此这里不能添加。工作仍在 Built In AI 或此设备上运行。",
+	"note": "这些工作发送的文字会以你在该提供商的账户发给你选择的提供商。保存在这台设备上的密钥会从这个浏览器直接发送。费用由提供商向你收取，不会使用套餐额度。转录、视觉、图片和视频不受影响。",
+	"guest": {
+		"name": "你自己的 AI 密钥",
+		"title": "也把密钥保存到账户",
+		"body": "有了免费账户，密钥也可以保存在账户里。这样它在你登录的每台设备上都能用，排队的工作也能用。",
+		"need": "无论如何，这台设备上的密钥都会继续可用。"
+	},
+	"account": {
+		"title": "保存在账户",
+		"intro": "加密保存在我们的服务器上，由服务器替你向提供商请求。在你登录的每台设备上都能用，排队的工作也能用。每个密钥在保存前都会向提供商核实。"
+	},
+	"device": {
+		"title": "保存在这台设备",
+		"intro": "加密保存在这个浏览器里，并由主密码保护。由这个浏览器直接向提供商请求，密钥绝不会发送给我们。",
+		"limitBrowser": "只能在这台设备的这个浏览器里使用。",
+		"limitTab": "只有在标签页打开且密钥已解锁时才能使用。",
+		"limitQueued": "没有标签页打开时运行的排队工作不会使用它。",
+		"firstTime": "在这里保存第一个密钥时，会请你设置主密码。",
+		"unlocked": "已解锁",
+		"locked": "已锁定",
+		"lock": "锁定",
+		"unlock": "解锁",
+		"changePassword": "更改密码",
+		"passwordChanged": "主密码已更改。",
+		"forgot": "忘记密码？",
+		"othersIntro": "旧版本保存在这个浏览器里的其他密钥。现在没有任何功能使用它们，可以删除。",
+		"otherRemove": "删除 {name}",
+		"resetDone": "这台设备上的密钥和主密码已删除。你可以设置新密码并重新添加密钥。"
+	},
+	"keys": {
+		"connected": "已连接",
+		"connectedHint": "已连接 · 末尾为 {hint}",
+		"notConnected": "未连接",
+		"refused": "提供商拒绝了这个密钥",
+		"refusedHint": "提供商拒绝了这个密钥 · 末尾为 {hint}",
+		"refusedAsk": "请粘贴一个新密钥。在此之前，使用这个密钥的工作按默认方式运行。",
+		"replace": "更换",
+		"replaceProvider": "更换 {provider} 密钥",
+		"remove": "移除",
+		"removeProvider": "移除 {provider} 密钥",
+		"removeConfirm": "移除 {provider} 密钥？使用它的工作会恢复为默认方式。",
+		"removeYes": "移除密钥",
+		"removing": "正在移除…",
+		"removed": "密钥已移除。",
+		"cancel": "取消",
+		"keyLabel": "{provider} 密钥",
+		"newKeyLabel": "新的 {provider} 密钥",
+		"placeholder": "粘贴你的密钥",
+		"save": "保存",
+		"checking": "正在验证…",
+		"saved": "密钥已保存。提供商已接受。",
+		"getKey": "获取 {provider} 密钥",
+		"newTab": "（在新标签页中打开）",
+		"savedDevice": "密钥已保存在这台设备上。提供商已接受。",
+		"notOnDevice": "这台设备上没有密钥",
+		"deviceConnected": "已保存在这台设备",
+		"deviceHint": "已保存在这台设备 · 末尾 {hint}",
+		"deviceLocked": "已保存在这台设备 · 已锁定",
+		"deviceLockedHint": "已保存在这台设备 · 已锁定 · 末尾 {hint}",
+		"replaceDeviceProvider": "替换这台设备上的 {provider} 密钥",
+		"removeDeviceProvider": "从这台设备删除 {provider} 密钥",
+		"removeDeviceConfirm": "要从这台设备删除 {provider} 密钥吗？在这里使用它的工作会改用账户密钥或默认方式。",
+		"deviceKeyLabel": "这台设备的 {provider} 密钥",
+		"newDeviceKeyLabel": "这台设备的新 {provider} 密钥",
+		"saveDevice": "保存在这台设备"
+	},
+	"uses": {
+		"title": "哪些工作可以使用你的密钥",
+		"intro": "为每类工作选择一个模型。选择默认，工作就留在现在运行的地方。",
+		"needKey": "请先在上方添加一个密钥，然后选择哪些工作可以使用它。",
+		"default": "默认（Built In AI 或此设备）",
+		"loadingModels": "正在加载模型…",
+		"modelsFailed": "无法读取 {provider} 的模型。{message}",
+		"retry": "重试",
+		"saving": "正在保存…",
+		"saved": "已保存",
+		"failed": "未保存。{message}",
+		"items": {
+			"director": {
+				"name": "AI 导演",
+				"help": "AI 导演聊天。"
+			},
+			"clipping": {
+				"name": "片段创意",
+				"help": "寻找片段创意并为其评分。"
+			},
+			"contentWriting": {
+				"name": "内容写作",
+				"help": "社交文案、标题、脚本、幻灯片和 Product Lab 文字。"
+			},
+			"svgGraphics": {
+				"name": "SVG 图形",
+				"help": "绘制矢量图形。"
+			}
+		},
+		"defaultGuest": "默认（这台设备）",
+		"groupAccount": "{provider} · 账户",
+		"groupDevice": "{provider} · 这台设备",
+		"unlockForModels": "解锁这台设备上的密钥后才能查看模型",
+		"deviceAndAccount": "这个浏览器使用这台设备上的密钥。排队的工作使用账户里的选择。",
+		"deviceOnly": "使用这台设备上的密钥。只有在这个浏览器里、标签页打开时才能使用。"
+	},
+	"vault": {
+		"setupBody": "为保存在这台设备上的密钥设置主密码。它会在这个浏览器里加密这些密钥。我们看不到它，也无法重置它。",
+		"unlockBody": "输入主密码以使用保存在这台设备上的密钥。",
+		"unlockForWork": "这项工作使用这台设备上的 {provider} 密钥。输入主密码以解锁。",
+		"changeBody": "更改保存在这台设备上的密钥的主密码。密钥会用新密码重新加密。",
+		"resetTitle": "要删除这台设备上的密钥吗？",
+		"resetBody": "这会删除保存在这个浏览器里的所有密钥及其主密码。此操作无法撤销。账户里的密钥不受影响。之后你可以设置新密码并重新添加密钥。",
+		"resetYes": "删除密钥和密码",
+		"resetBusy": "正在删除…",
+		"resetCancel": "取消",
+		"resetFailed": "无法删除。请关闭本站的其他标签页后重试。"
+	},
+	"modelsLink": {
+		"text": "想让 AI 导演、片段创意和写作使用 Claude、OpenAI 或 Gemini？",
+		"button": "使用你自己的 Claude、OpenAI 或 Gemini 密钥"
+	}
+}

@@ -1,0 +1,14 @@
+{
+	"id": "com.example.clip-list",
+	"name": "Clip list",
+	"version": "1.0.0",
+	"apiVersion": 1,
+	"author": "Action Editor",
+	"description": "A sample panel plugin: it lists the clips in the open project, adds a text clip, and puts a file from the project's library on the timeline.",
+	"main": "index.html",
+	"permissions": ["project.read", "project.write", "media.read", "ui.panel"],
+	"contributes": {
+		"commands": [{ "id": "show", "label": "Show the clip list" }],
+		"panel": { "label": "Clips" }
+	}
+}

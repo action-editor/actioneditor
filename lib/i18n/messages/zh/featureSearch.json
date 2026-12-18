@@ -1,0 +1,208 @@
+{
+	"modal": {
+		"title": "搜索效果",
+		"placeholderForType": "搜索适用于{type}片段的效果...",
+		"placeholderNoClip": "请先选择片段再搜索效果",
+		"clearSearch": "清除搜索",
+		"noClipTitle": "未选择片段",
+		"noClipHint": "在时间线上选择一个片段以浏览可用效果",
+		"noResultsTitle": "未找到效果",
+		"noResultsHint": "试试其他搜索词或类别",
+		"toSelect": "↵ 选择",
+		"countForType": "{count, plural, one {# 个效果} other {# 个效果}}适用于<b>{type}</b>片段",
+		"navigate": "↑↓ 导航",
+		"select": "↵ 选择",
+		"close": "ESC 关闭"
+	},
+	"clipTypes": {
+		"video": "视频",
+		"audio": "音频",
+		"image": "图片",
+		"text": "文字",
+		"shape": "形状",
+		"svg": "SVG",
+		"sticker": "贴纸",
+		"presenter": "主讲人",
+		"lottie": "Lottie",
+		"plugin": "图形"
+	},
+	"categories": {
+		"all": "全部",
+		"ai": "AI",
+		"audio": "音频",
+		"time": "时间",
+		"assets": "素材",
+		"positionSize": "位置和大小",
+		"compositing": "合成",
+		"animation": "动画",
+		"video": "视频",
+		"text": "文字",
+		"shapes": "形状"
+	},
+	"items": {
+		"auto-captions": {
+			"name": "AI 自动字幕",
+			"description": "为视频或音频片段添加字幕：如果脚本是我们写的就直接用脚本，否则通过转录生成"
+		},
+		"background-removal": {
+			"name": "背景移除",
+			"description": "AI 驱动的背景移除"
+		},
+		"auto-reframe": {
+			"name": "自动重构图",
+			"description": "AI 驱动的宽高比重构图"
+		},
+		"auto-cut-silence": {
+			"name": "自动剪除静音",
+			"description": "自动移除静音部分"
+		},
+		"talking-portrait": {
+			"name": "本地说话肖像",
+			"description": "在浏览器中将一张静态图片和一段脚本变成说话的片段"
+		},
+		"presenter": {
+			"name": "AI 主讲人和声音",
+			"description": "编辑主讲人的角色、脚本和声音，然后重新生成"
+		},
+		"presenter-add": {
+			"name": "添加 AI 主讲人",
+			"description": "添加会朗读脚本的 3D 数字人或说话角色"
+		},
+		"voiceover": {
+			"name": "AI 配音",
+			"description": "编写脚本并选择朗读它的声音，然后重新生成"
+		},
+		"beat-sync": {
+			"name": "节拍同步",
+			"description": "将片段与音频节拍同步"
+		},
+		"beat-markers": {
+			"name": "节拍标记和剪切",
+			"description": "检测节奏，在时间线上标记节拍，并踩点剪切"
+		},
+		"music-library": {
+			"name": "音乐和音效",
+			"description": "浏览免版税音乐和音效"
+		},
+		"markers": {
+			"name": "标记",
+			"description": "在时间线上标注时间点并在它们之间跳转"
+		},
+		"media-library": {
+			"name": "媒体库",
+			"description": "导入、搜索项目素材，并将其拖到时间线上"
+		},
+		"record": {
+			"name": "录制",
+			"description": "将屏幕、摄像头或麦克风录制到媒体库"
+		},
+		"cloud-sources": {
+			"name": "云端来源",
+			"description": "浏览 GHL 和共享存储，并选择上传目标位置"
+		},
+		"project-folders": {
+			"name": "项目文件夹",
+			"description": "浏览项目的媒体文件夹"
+		},
+		"transform": {
+			"name": "变换",
+			"description": "位置、缩放、旋转和不透明度"
+		},
+		"crop": {
+			"name": "裁剪",
+			"description": "裁剪片段并调整构图"
+		},
+		"speed": {
+			"name": "速度和方向",
+			"description": "控制播放速度和方向"
+		},
+		"alignment": {
+			"name": "对齐",
+			"description": "在画布上对齐和分布元素"
+		},
+		"blending": {
+			"name": "混合模式",
+			"description": "图层混合模式和合成"
+		},
+		"transform-3d": {
+			"name": "3D 变换",
+			"description": "3D 旋转和透视效果"
+		},
+		"keyframes": {
+			"name": "关键帧",
+			"description": "随时间为属性制作动画"
+		},
+		"transitions": {
+			"name": "入场/出场转场",
+			"description": "片段的入场和出场转场"
+		},
+		"motion-presets": {
+			"name": "运动预设",
+			"description": "预制的运动动画"
+		},
+		"motion-path": {
+			"name": "运动路径",
+			"description": "沿路径为位置制作动画"
+		},
+		"particle-effects": {
+			"name": "粒子效果",
+			"description": "视觉粒子系统"
+		},
+		"emphasis-animation": {
+			"name": "强调动画",
+			"description": "循环播放的强调动画"
+		},
+		"motion-tracking": {
+			"name": "运动跟踪",
+			"description": "跟踪运动并附加元素"
+		},
+		"video-effects": {
+			"name": "视频效果",
+			"description": "亮度、对比度、饱和度、模糊、锐化"
+		},
+		"green-screen": {
+			"name": "绿幕",
+			"description": "用于去除绿幕/蓝幕的色度抠像"
+		},
+		"pip": {
+			"name": "画中画",
+			"description": "将片段放置为画中画叠加层"
+		},
+		"masking": {
+			"name": "蒙版",
+			"description": "用形状蒙版显示或隐藏区域"
+		},
+		"color-grading": {
+			"name": "调色",
+			"description": "色轮、曲线、LUT 和 HSL 调整"
+		},
+		"audio-effects": {
+			"name": "音频效果",
+			"description": "均衡器、压缩器、混响等"
+		},
+		"audio-ducking": {
+			"name": "音频闪避",
+			"description": "在人声下自动压低音乐"
+		},
+		"text-properties": {
+			"name": "文本属性",
+			"description": "字体、字号、颜色和文字样式"
+		},
+		"text-animation": {
+			"name": "文字动画",
+			"description": "使用预设为文字制作动画"
+		},
+		"shape-properties": {
+			"name": "形状属性",
+			"description": "形状填充、描边和效果"
+		},
+		"clip-settings": {
+			"name": "片段设置",
+			"description": "某类片段的设置，例如倒计时"
+		},
+		"lottie-playback": {
+			"name": "Lottie 播放",
+			"description": "Lottie 动画的循环和速度"
+		}
+	}
+}

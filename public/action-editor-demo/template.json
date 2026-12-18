@@ -1,0 +1,151 @@
+{
+	"merge": [
+		{
+			"find": "TITLE_TEXT",
+			"replace": "Action Editor"
+		},
+		{
+			"find": "__CFS_TEMPLATE_ID",
+			"replace": "video-rich-captions"
+		},
+		{
+			"find": "__CFS_TEMPLATE_NAME",
+			"replace": "Action Editor demo"
+		},
+		{
+			"find": "__CFS_DESCRIPTION",
+			"replace": "Video template with text-to-speech narration and rich-caption karaoke word highlighting. Edit caption styling in the property panel. Click Play to hear audio and see words highlighted in real time."
+		},
+		{
+			"find": "__CFS_OUTPUT_TYPE",
+			"replace": "video"
+		},
+		{
+			"find": "__CFS_PRESET_ID",
+			"replace": "youtube_16_9"
+		},
+		{
+			"find": "__CFS_INPUT_SCHEMA",
+			"replace": "[{\"id\":\"titleText\",\"label\":\"Title\",\"type\":\"text\",\"default\":\"Rich Captions Demo\",\"mergeField\":\"TITLE_TEXT\"}]"
+		},
+		{
+			"find": "__CFS_CAPTION_0_0",
+			"replace": "{\"words\":[{\"text\":\"Welcome\",\"start\":0,\"end\":0.68},{\"text\":\"to\",\"start\":0.68,\"end\":1},{\"text\":\"Rich\",\"start\":1,\"end\":1.24},{\"text\":\"Captions.\",\"start\":1.24,\"end\":1.88},{\"text\":\"This\",\"start\":2.32,\"end\":2.54},{\"text\":\"template\",\"start\":2.54,\"end\":2.86},{\"text\":\"shows\",\"start\":2.86,\"end\":3.34},{\"text\":\"karaoke\",\"start\":3.34,\"end\":3.86},{\"text\":\"style\",\"start\":3.86,\"end\":4.34},{\"text\":\"word\",\"start\":4.34,\"end\":4.58},{\"text\":\"highlighting.\",\"start\":4.58,\"end\":5.06},{\"text\":\"Each\",\"start\":5.64,\"end\":5.96},{\"text\":\"word\",\"start\":5.96,\"end\":6.2},{\"text\":\"lights\",\"start\":6.2,\"end\":6.48},{\"text\":\"up\",\"start\":6.48,\"end\":6.7},{\"text\":\"as\",\"start\":6.7,\"end\":6.92},{\"text\":\"it\",\"start\":6.92,\"end\":7},{\"text\":\"is\",\"start\":7,\"end\":7.22},{\"text\":\"spoken,\",\"start\":7.22,\"end\":7.6},{\"text\":\"with\",\"start\":7.92,\"end\":8.28},{\"text\":\"customizable\",\"start\":8.28,\"end\":8.74},{\"text\":\"fonts,\",\"start\":8.74,\"end\":9.4},{\"text\":\"colors,\",\"start\":10.06,\"end\":10.110000000000001},{\"text\":\"and\",\"start\":10.12,\"end\":10.4},{\"text\":\"animations.\",\"start\":10.4,\"end\":10.92}],\"srtUrl\":\"https://assets.cdn.filesafe.space/oCX01cMy3cLUysSG7JEp/media/8b1ec2fd-1918-4782-80b9-98b04ce74f3b.txt\",\"srtHash\":\"17zfk4c\"}"
+		},
+		{
+			"find": "CAPTION_SRT_0",
+			"replace": "https://assets.cdn.filesafe.space/oCX01cMy3cLUysSG7JEp/media/8b1ec2fd-1918-4782-80b9-98b04ce74f3b.txt"
+		}
+	],
+	"output": {
+		"fps": 25,
+		"size": {
+			"width": 1920,
+			"height": 1080
+		},
+		"format": "mp4",
+		"resolution": "hd"
+	},
+	"timeline": {
+		"tracks": [
+			{
+				"clips": [
+					{
+						"asset": {
+							"src": "https://assets.cdn.filesafe.space/oCX01cMy3cLUysSG7JEp/media/8b1ec2fd-1918-4782-80b9-98b04ce74f3b.txt",
+							"font": {
+								"size": 34,
+								"color": "#ffffff",
+								"family": "Open Sans",
+								"weight": 700
+							},
+							"type": "rich-caption",
+							"align": {
+								"vertical": "bottom"
+							},
+							"active": {
+								"font": {
+									"color": "#efbf04"
+								}
+							},
+							"shadow": {
+								"x": 2,
+								"y": 2,
+								"blur": 4,
+								"color": "#000000"
+							},
+							"stroke": {
+								"color": "#000000",
+								"width": 2,
+								"opacity": 1
+							},
+							"animation": {
+								"style": "karaoke"
+							},
+							"background": {
+								"wrap": true,
+								"color": "#000000",
+								"padding": 8,
+								"borderRadius": 4
+							}
+						},
+						"start": 0,
+						"length": 11.424988662131518,
+						"offset": {
+							"y": -0.35
+						}
+					}
+				]
+			},
+			{
+				"clips": [
+					{
+						"alias": "TITLE_TEXT",
+						"asset": {
+							"font": {
+								"size": 48,
+								"color": "#94a3b8",
+								"family": "Montserrat",
+								"weight": 700
+							},
+							"text": "{{ TITLE_TEXT }}",
+							"type": "rich-text",
+							"align": {
+								"horizontal": "center"
+							}
+						},
+						"start": 0,
+						"length": 11.424988662131518,
+						"offset": {
+							"x": 0,
+							"y": -0.15
+						},
+						"position": "center"
+					}
+				]
+			},
+			{
+				"clips": [
+					{
+						"fit": "none",
+						"asset": {
+							"fill": {
+								"color": "#1e293b"
+							},
+							"type": "shape",
+							"shape": "rectangle",
+							"rectangle": {
+								"width": 1920,
+								"height": 1080
+							}
+						},
+						"start": 0,
+						"length": 11.424988662131518,
+						"position": "center"
+					}
+				]
+			}
+		],
+		"background": "#0f172a"
+	}
+}

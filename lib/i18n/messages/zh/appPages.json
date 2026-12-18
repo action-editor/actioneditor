@@ -1,0 +1,194 @@
+{
+	"destinationPicker": {
+		"saveTo": "保存到",
+		"close": "关闭",
+		"change": "更改",
+		"pickHint": "先选择一个位置，再选择其中的文件夹。",
+		"loadingLocations": "正在加载位置…",
+		"selected": "已选择",
+		"locations": "位置",
+		"loadingFolders": "正在加载文件夹…",
+		"noSubfolders": "这里没有子文件夹。",
+		"folderName": "文件夹名称",
+		"create": "创建",
+		"newFolderHere": "+ 在此新建文件夹",
+		"useFolder": "使用此文件夹",
+		"loadLocationsFailed": "无法加载你的其他位置。",
+		"openLocationFailed": "无法打开该位置。",
+		"createFolderFailed": "无法创建文件夹"
+	},
+	"upgrade": {
+		"openEditor": "打开编辑器",
+		"eyebrow": "方案",
+		"title": "一个方案给你，一个给你的团队",
+		"titleNone": "在你自己的设备上免费使用",
+		"intro": "编辑器可在你自己的设备上免费运行。Action Editor 在云端运行它，并生成 AI 图片和视频。Team 包含全部功能，最多 10 人使用。",
+		"introNone": "本站不出售套餐。编辑器可在你自己的设备上免费运行，AI 任务可以在你连接的算力上运行：你自己的 Hugging Face Space 或 GPU 机器。",
+		"cancelNote": "月度方案可随时取消。用 USDC 支付的月份到期即结束；再次支付即可续加一个月。",
+		"alreadyPaid": "已经付款？",
+		"logIn": "登录",
+		"contactSupport": "联系支持",
+		"privacy": "隐私",
+		"licenses": "开源许可证"
+	},
+	"ghlSocial": {
+		"title": "社交规划",
+		"intro": "向你的所有账号撰写并排期帖子：HighLevel、Upload-Post 以及与你共享的账号。",
+		"connectTitle": "连接社交账户",
+		"connectPlatforms": "Facebook、Instagram、YouTube、TikTok、LinkedIn、Pinterest 或 Google Business Profile。",
+		"connect": "连接 →",
+		"compose": "撰写",
+		"scheduled": "已定时和最近",
+		"settingsNote": "在<link>设置</link>中管理已连接账户并重新授权 HighLevel。"
+	},
+	"mcpDocs": {
+		"notFound": "未找到",
+		"metaTitle": "MCP 文档",
+		"metaDescription": "Extensible Content MCP 服务器的说明文档。",
+		"title": "Extensible Content MCP 文档",
+		"intro": "面向 MCP 客户端（ChatGPT、Claude Desktop、Cursor）的说明指南。这些文档也作为 MCP 资源发布在 <code></code>。",
+		"endpoint": "MCP 端点：",
+		"breadcrumb": "MCP 文档",
+		"resourceUri": "资源 URI：",
+		"canonicalUrl": "规范 URL："
+	},
+	"guestError": {
+		"title": "此设备上出了点问题",
+		"body": "通常重新加载即可解决。如果不行，这个屏幕的截图能告诉我们哪里出了问题。",
+		"reload": "重新加载",
+		"tryAgain": "重试",
+		"signUpFree": "免费注册",
+		"haveAccount": "已有账户？",
+		"logIn": "登录"
+	},
+	"workspaceError": {
+		"title": "无法打开你的工作区",
+		"body": "加载此页面时出了点问题。通常重新加载即可解决。如果不行，这个屏幕的截图能告诉我们哪里出了问题。",
+		"reload": "重新加载",
+		"tryAgain": "重试"
+	},
+	"ghlPendingLink": {
+		"message": "<b>重新连接 HighLevel。</b>此位置还没有有效的 API 令牌（pending-link）。请重新授权以启用位置媒体和社交发布。",
+		"reauthorize": "在 HighLevel 中重新授权 →"
+	},
+	"shareInvite": {
+		"avatar": {
+			"title": "头像邀请",
+			"body": "接受此邀请，即可在你的资料库中使用共享的头像。"
+		},
+		"clonedVoice": {
+			"title": "声音邀请",
+			"body": "接受此邀请，即可在你的文字转语音资料库中使用共享的克隆声音。"
+		},
+		"inspiration": {
+			"title": "灵感库邀请",
+			"body": "接受此邀请，即可查看共享的嵌入内容和账户合集——不是可下载的文件。"
+		},
+		"object": {
+			"title": "对象邀请",
+			"body": "接受此邀请，即可在你的资料库中使用共享的对象。"
+		},
+		"storyline": {
+			"title": "故事线邀请",
+			"body": "接受此邀请，即可在你的各个流水线中使用共享的故事线。"
+		}
+	},
+	"sharedPlan": {
+		"planTitleFallback": "{brand} - 推广计划",
+		"ugcTitleFallback": "{brand} - UGC 分发计划",
+		"socialTitleFallback": "{brand} - 社交计划",
+		"planInvalidLink": "计划链接无效",
+		"ugcInvalidLink": "UGC 计划链接无效",
+		"backHome": "返回首页",
+		"back": "返回"
+	},
+	"mockPosts": {
+		"post1": {
+			"title": "第二季度精彩更新！",
+			"content": "我们很高兴分享下个季度的路线图。我们一直在努力打造..."
+		},
+		"post2": {
+			"title": "新功能上线",
+			"content": "准备好迎接更快的工作流程吧！🚀 看看我们的最新视频，了解新的自动化引擎如何运作。"
+		}
+	},
+	"obsPlayer": {
+		"missingToken": "缺少 ot= — 请从 直播 → OBS 打开授权 URL。"
+	},
+	"common": {
+		"loading": "正在加载…"
+	},
+	"ghlMedia": {
+		"createFailed": "无法创建新模板。"
+	},
+	"metadata": {
+		"connectDescription": "通过 OAuth 安全连接你的社交媒体账户。支持 Facebook、Instagram、Google Business Profile、YouTube、LinkedIn、TikTok、Pinterest 和 Threads。",
+		"setTourTitle": "房源导览",
+		"guestLiveTitle": "直播播放器",
+		"planIndexTitle": "{brand} - 创建推广计划",
+		"planIndexDescription": "输入一个 slug，在 {brand} 上创建或打开可分享的推广计划。",
+		"socialIndexTitle": "{brand} - 社交计划",
+		"socialIndexDescription": "输入一个 slug，在 {brand} 上打开可分享的社交审核计划。",
+		"ugcIndexTitle": "{brand} - UGC 分发计划",
+		"ugcIndexDescription": "输入一个 slug，在 {brand} 上创建或打开可分享的 UGC 分发成本估算器。"
+	},
+	"idErrors": {
+		"required": "链接需要一个 ID。",
+		"tooShort": "ID 至少需要 {min} 个字符。",
+		"tooLong": "ID 最多 {max} 个字符。",
+		"invalidChars": "ID 只能包含小写字母、数字和连字符。",
+		"reserved": "“{id}”是保留的 ID。"
+	},
+	"pluginDocs": {
+		"metaTitle": "编写 Action Editor 插件",
+		"metaDescription": "如何为 Action Editor 桌面应用编写插件：清单、每个调用、限制和示例。"
+	},
+	"developerDocs": {
+		"metaTitle": "开发者文档",
+		"metaDescription": "如何扩展 Action Editor：可插拔架构、编写插件、运行你自己的站点，以及每个扩展点的参考。",
+		"navLabel": "开发者文档",
+		"onThisPage": "本页内容",
+		"groups": {
+			"overview": "概览",
+			"guides": "指南",
+			"reference": "参考"
+		}
+	},
+	"pluginDirectory": {
+		"metaTitle": "插件",
+		"metaDescription": "Action Editor 桌面应用的插件，上架前经过审核。",
+		"title": "插件",
+		"intro": "将它们添加到 Action Editor 桌面应用。点击“安装”会打开应用，应用会下载文件、与此处显示的指纹核对，并以关闭状态添加。开启时会征求你的许可。",
+		"warning": "这些插件由 {site} 批准。Action Editor 没有审核过它们。只有在你信任 {site} 时才添加。",
+		"empty": "这里还没有插件。",
+		"failed": "暂时无法读取插件列表。请一分钟后再试。",
+		"byline": "作者 {author}，版本 {version}",
+		"install": "在桌面应用中安装",
+		"download": "下载文件",
+		"asks": "它请求：",
+		"asksNothing": "除了在编辑器内自己的封闭框架中运行外，不请求任何权限。",
+		"hash": "SHA-256",
+		"writeOne": "编写插件",
+		"developers": "开发者文档",
+		"submitLink": "提交插件"
+	},
+	"pluginSubmit": {
+		"metaTitle": "提交插件",
+		"metaDescription": "把插件提交到本站目录，等待审核。",
+		"title": "向 {site} 提交插件",
+		"intro": "选择一个 .aeplugin 文件。它会按桌面应用的方式检查，然后由 {site} 的所有者审核后再上架。",
+		"introOwner": "你是本站的所有者，你提交的插件会立即上架。",
+		"closed": "{site} 不接受插件提交。",
+		"signIn": "请登录 {site} 后再提交插件。",
+		"signInLink": "登录",
+		"file": "插件文件（.aeplugin）",
+		"note": "给审核者的备注（可选）",
+		"send": "提交",
+		"sending": "正在检查文件…",
+		"sent": "已提交 {name} {version}。所有者批准后就会上架。",
+		"listed": "{name} {version} 已在目录中。",
+		"failed": "插件提交失败，请重试。",
+		"back": "返回插件列表",
+		"how": "编写插件"
+	}
+}

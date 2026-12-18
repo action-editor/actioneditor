@@ -1,0 +1,125 @@
+{
+	"title": "Your own AI keys",
+	"intro": "Add your own Claude, OpenAI or Gemini key, then choose what may use it. A key can be kept on your account or only on this device. After you save one, this page only shows its last four characters.",
+	"introGuest": "Add your own Claude, OpenAI or Gemini key, then choose what may use it. As a guest, your key is kept only on this device, behind a master password. It is never sent to us.",
+	"loading": "Loading your keys…",
+	"notConfigured": "This site cannot keep AI keys right now, so none can be added here. Work stays on Built In AI or this device.",
+	"note": "Text sent for these kinds of work goes to the provider you choose, under your own account there. A key on this device sends it straight from this browser. The provider bills you for it, and your plan credits are not used. Transcription, vision, images and video are not affected.",
+	"guest": {
+		"name": "your own AI keys",
+		"title": "Keep a key on an account too",
+		"body": "With a free account a key can also be kept on the account. It then works on every device you sign in on, and for queued work.",
+		"need": "A key on this device keeps working either way."
+	},
+	"account": {
+		"title": "On your account",
+		"intro": "Kept encrypted on our server, which asks the provider for you. Works on every device you sign in on, and for queued work. Each key is checked with the provider before it is kept."
+	},
+	"device": {
+		"title": "On this device",
+		"intro": "Kept encrypted in this browser behind a master password. This browser asks the provider itself, and the key is never sent to us.",
+		"limitBrowser": "Works only in this browser, on this device.",
+		"limitTab": "Works only while a tab is open and the keys are unlocked.",
+		"limitQueued": "Not used for queued work that runs when no tab is open.",
+		"firstTime": "Saving your first key here asks you to set a master password.",
+		"unlocked": "Unlocked",
+		"locked": "Locked",
+		"lock": "Lock",
+		"unlock": "Unlock",
+		"changePassword": "Change password",
+		"passwordChanged": "Master password changed.",
+		"forgot": "Forgot the password?",
+		"othersIntro": "Other keys saved in this browser by an older version. Nothing uses them, so you can remove them.",
+		"otherRemove": "Remove {name}",
+		"resetDone": "The keys on this device and the master password were deleted. You can set a new password and add keys again."
+	},
+	"keys": {
+		"connected": "Connected",
+		"connectedHint": "Connected · ends in {hint}",
+		"notConnected": "Not connected",
+		"refused": "The provider refused this key",
+		"refusedHint": "The provider refused this key · ends in {hint}",
+		"refusedAsk": "Paste a new key. Until then, work set to this key runs on the default.",
+		"replace": "Replace",
+		"replaceProvider": "Replace the {provider} key",
+		"remove": "Remove",
+		"removeProvider": "Remove the {provider} key",
+		"removeConfirm": "Remove the {provider} key? Work that uses it goes back to the default.",
+		"removeYes": "Remove key",
+		"removing": "Removing…",
+		"removed": "Key removed.",
+		"cancel": "Cancel",
+		"keyLabel": "{provider} key",
+		"newKeyLabel": "New {provider} key",
+		"placeholder": "Paste your key",
+		"save": "Save",
+		"checking": "Checking…",
+		"saved": "Key saved. The provider accepted it.",
+		"getKey": "Get your {provider} key",
+		"newTab": "(opens in a new tab)",
+		"savedDevice": "Key saved on this device. The provider accepted it.",
+		"notOnDevice": "No key on this device",
+		"deviceConnected": "Kept on this device",
+		"deviceHint": "Kept on this device · ends in {hint}",
+		"deviceLocked": "Kept on this device · locked",
+		"deviceLockedHint": "Kept on this device · locked · ends in {hint}",
+		"replaceDeviceProvider": "Replace the {provider} key on this device",
+		"removeDeviceProvider": "Remove the {provider} key from this device",
+		"removeDeviceConfirm": "Remove the {provider} key from this device? Work that uses it here goes back to your account key or the default.",
+		"deviceKeyLabel": "{provider} key for this device",
+		"newDeviceKeyLabel": "New {provider} key for this device",
+		"saveDevice": "Keep on this device"
+	},
+	"uses": {
+		"title": "What can use your key",
+		"intro": "Pick a model for each kind of work. Default leaves it where it runs today.",
+		"needKey": "Add a key above first. Then choose what may use it.",
+		"default": "Default (Built In AI or this device)",
+		"loadingModels": "Loading models…",
+		"modelsFailed": "Could not read the {provider} models. {message}",
+		"retry": "Try again",
+		"saving": "Saving…",
+		"saved": "Saved",
+		"failed": "Not saved. {message}",
+		"items": {
+			"director": {
+				"name": "AI Director",
+				"help": "The AI Director chat."
+			},
+			"clipping": {
+				"name": "Clip ideas",
+				"help": "Finding and scoring clip ideas."
+			},
+			"contentWriting": {
+				"name": "Content writing",
+				"help": "Social captions, titles, scripts, slides and Product Lab text."
+			},
+			"svgGraphics": {
+				"name": "SVG graphics",
+				"help": "Drawing vector graphics."
+			}
+		},
+		"defaultGuest": "Default (this device)",
+		"groupAccount": "{provider} · on your account",
+		"groupDevice": "{provider} · on this device",
+		"unlockForModels": "Unlock the keys on this device to see models",
+		"deviceAndAccount": "This browser uses the key on this device. Queued work uses your account's choice.",
+		"deviceOnly": "Uses the key on this device. Works only in this browser while a tab is open."
+	},
+	"vault": {
+		"setupBody": "Set a master password for the keys kept on this device. It encrypts them in this browser. We never see it and cannot reset it.",
+		"unlockBody": "Enter your master password to use the keys kept on this device.",
+		"unlockForWork": "This work uses your {provider} key on this device. Enter your master password to unlock it.",
+		"changeBody": "Change the master password of the keys kept on this device. They are encrypted again with the new one.",
+		"resetTitle": "Delete the keys on this device?",
+		"resetBody": "This deletes every key kept in this browser and its master password. It cannot be undone. Keys on your account are not touched. Afterwards you can set a new password and add keys again.",
+		"resetYes": "Delete keys and password",
+		"resetBusy": "Deleting…",
+		"resetCancel": "Cancel",
+		"resetFailed": "Could not delete them. Close other tabs of this site and try again."
+	},
+	"modelsLink": {
+		"text": "Want Claude, OpenAI or Gemini for the AI Director, clip ideas and writing?",
+		"button": "Use your own Claude, OpenAI or Gemini key"
+	}
+}

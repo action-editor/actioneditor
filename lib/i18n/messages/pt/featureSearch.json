@@ -1,0 +1,208 @@
+{
+	"modal": {
+		"title": "Pesquisar efeitos",
+		"placeholderForType": "Buscar efeitos para clipe de {type}...",
+		"placeholderNoClip": "Selecione um clipe primeiro para buscar efeitos",
+		"clearSearch": "Limpar busca",
+		"noClipTitle": "Nenhum clipe selecionado",
+		"noClipHint": "Selecione um clipe na linha do tempo para ver os efeitos disponíveis",
+		"noResultsTitle": "Nenhum efeito encontrado",
+		"noResultsHint": "Tente outro termo de busca ou categoria",
+		"toSelect": "↵ para selecionar",
+		"countForType": "{count, plural, one {# efeito} other {# efeitos}} para clipe de <b>{type}</b>",
+		"navigate": "↑↓ Navegar",
+		"select": "↵ Selecionar",
+		"close": "ESC Fechar"
+	},
+	"clipTypes": {
+		"video": "vídeo",
+		"audio": "áudio",
+		"image": "imagem",
+		"text": "texto",
+		"shape": "forma",
+		"svg": "SVG",
+		"sticker": "adesivo",
+		"presenter": "apresentador",
+		"lottie": "Lottie",
+		"plugin": "gráfico"
+	},
+	"categories": {
+		"all": "Todos",
+		"ai": "IA",
+		"audio": "Áudio",
+		"time": "Tempo",
+		"assets": "Recursos",
+		"positionSize": "Posição e tamanho",
+		"compositing": "Composição",
+		"animation": "Animação",
+		"video": "Vídeo",
+		"text": "Texto",
+		"shapes": "Formas"
+	},
+	"items": {
+		"auto-captions": {
+			"name": "Legendas automáticas com IA",
+			"description": "Legende um clipe de vídeo ou áudio — pelo roteiro, quando fomos nós que o escrevemos, ou transcrevendo-o"
+		},
+		"background-removal": {
+			"name": "Remoção de fundo",
+			"description": "Remoção de fundo com IA"
+		},
+		"auto-reframe": {
+			"name": "Reenquadramento automático",
+			"description": "Reenquadramento de proporção com IA"
+		},
+		"auto-cut-silence": {
+			"name": "Cortar silêncios automaticamente",
+			"description": "Remove automaticamente os trechos em silêncio"
+		},
+		"talking-portrait": {
+			"name": "Retrato falante local",
+			"description": "Transforme uma imagem e um roteiro em um clipe falante no navegador"
+		},
+		"presenter": {
+			"name": "Apresentador e voz de IA",
+			"description": "Edite o personagem, o roteiro e a voz de um apresentador e gere de novo"
+		},
+		"presenter-add": {
+			"name": "Adicionar apresentador de IA",
+			"description": "Adicione um avatar 3D ou um personagem falante que lê um roteiro"
+		},
+		"voiceover": {
+			"name": "Narração de IA",
+			"description": "Escreva um roteiro e escolha a voz que o lê, depois gere de novo"
+		},
+		"beat-sync": {
+			"name": "Sincronizar com a batida",
+			"description": "Sincronize clipes com as batidas do áudio"
+		},
+		"beat-markers": {
+			"name": "Marcadores e cortes na batida",
+			"description": "Detecte o andamento, marque as batidas na linha do tempo e corte na batida"
+		},
+		"music-library": {
+			"name": "Música e efeitos sonoros",
+			"description": "Navegue por músicas e efeitos sonoros livres de royalties"
+		},
+		"markers": {
+			"name": "Marcadores",
+			"description": "Marque pontos na linha do tempo e pule entre eles"
+		},
+		"media-library": {
+			"name": "Biblioteca de mídia",
+			"description": "Importe, busque e arraste recursos do projeto para a linha do tempo"
+		},
+		"record": {
+			"name": "Gravar",
+			"description": "Grave a tela, a webcam ou o microfone na biblioteca"
+		},
+		"cloud-sources": {
+			"name": "Fontes na nuvem",
+			"description": "Navegue pelo GHL e armazenamento compartilhado, e escolha destinos de envio"
+		},
+		"project-folders": {
+			"name": "Pastas do projeto",
+			"description": "Navegue pelas pastas de mídia do projeto"
+		},
+		"transform": {
+			"name": "Transformação",
+			"description": "Posição, escala, rotação e opacidade"
+		},
+		"crop": {
+			"name": "Corte",
+			"description": "Corte e enquadre o clipe"
+		},
+		"speed": {
+			"name": "Velocidade e direção",
+			"description": "Controle a velocidade e a direção da reprodução"
+		},
+		"alignment": {
+			"name": "Alinhamento",
+			"description": "Alinhe e distribua elementos na tela"
+		},
+		"blending": {
+			"name": "Modo de mesclagem",
+			"description": "Modos de mesclagem de camadas e composição"
+		},
+		"transform-3d": {
+			"name": "Transformações 3D",
+			"description": "Efeitos de rotação 3D e perspectiva"
+		},
+		"keyframes": {
+			"name": "Keyframes",
+			"description": "Anime propriedades ao longo do tempo"
+		},
+		"transitions": {
+			"name": "Transições de entrada/saída",
+			"description": "Transições de entrada e saída do clipe"
+		},
+		"motion-presets": {
+			"name": "Predefinições de movimento",
+			"description": "Animações de movimento prontas"
+		},
+		"motion-path": {
+			"name": "Trajetória de movimento",
+			"description": "Anime a posição ao longo de uma trajetória"
+		},
+		"particle-effects": {
+			"name": "Efeitos de partículas",
+			"description": "Sistemas visuais de partículas"
+		},
+		"emphasis-animation": {
+			"name": "Animação de ênfase",
+			"description": "Animações de ênfase em loop"
+		},
+		"motion-tracking": {
+			"name": "Rastreamento de movimento",
+			"description": "Rastreie o movimento e prenda elementos a ele"
+		},
+		"video-effects": {
+			"name": "Efeitos de vídeo",
+			"description": "Brilho, contraste, saturação, desfoque, nitidez"
+		},
+		"green-screen": {
+			"name": "Tela verde",
+			"description": "Chroma key para remover tela verde/azul"
+		},
+		"pip": {
+			"name": "Picture-in-picture",
+			"description": "Posicione clipes como sobreposições picture-in-picture"
+		},
+		"masking": {
+			"name": "Máscaras",
+			"description": "Máscaras de forma para revelar ou ocultar áreas"
+		},
+		"color-grading": {
+			"name": "Correção de cor",
+			"description": "Rodas de cor, curvas, LUTs e ajustes HSL"
+		},
+		"audio-effects": {
+			"name": "Efeitos de áudio",
+			"description": "EQ, compressor, reverb e mais"
+		},
+		"audio-ducking": {
+			"name": "Ducking de áudio",
+			"description": "Abaixa a música automaticamente sob a voz"
+		},
+		"text-properties": {
+			"name": "Propriedades do texto",
+			"description": "Fonte, tamanho, cor e estilo do texto"
+		},
+		"text-animation": {
+			"name": "Animação de texto",
+			"description": "Anime o texto com predefinições"
+		},
+		"shape-properties": {
+			"name": "Propriedades da forma",
+			"description": "Preenchimento, contorno e efeitos da forma"
+		},
+		"clip-settings": {
+			"name": "Configurações do clipe",
+			"description": "As configurações de um tipo de clipe, como uma contagem regressiva"
+		},
+		"lottie-playback": {
+			"name": "Reprodução Lottie",
+			"description": "Repetição e velocidade de uma animação Lottie"
+		}
+	}
+}

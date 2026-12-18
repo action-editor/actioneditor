@@ -1,0 +1,102 @@
+name: Build Browser Editor (own cloud)
+
+# The image a user's own Hugging Face Space or Modal app runs
+# (workers/browser-editor-space/Dockerfile): FROM the published browser-editor
+# image, plus a non-root owner, the CPU switches and the link entry. It never
+# changes the browser-editor image or its workflow; it rebuilds after that
+# workflow publishes, and when its own files change.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "workers/browser-editor-space/Dockerfile"
+      - "workers/browser-editor-space/entry.sh"
+      - "workers/browser-editor-space/node-direct/**"
+      - "lib/node-link/**"
+      - "lib/agent-bridge/**"
+      - "workers/ai-image-video/vendor/ffmpeg/**"
+      - "workers/ai-image-video/scripts/install-ffmpeg-lgpl.sh"
+      - "workers/ai-image-video/scripts/check-ffmpeg-lgpl.sh"
+      - ".github/workflows/build-browser-editor-space.yml"
+  workflow_run:
+    workflows: ["Build Browser Video Editor"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-browser-editor-space-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Direct mode's one-file program, copied in by the Dockerfile. Its code
+      # needs only esbuild to bundle, so no install of the whole repository.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bundle direct mode
+        run: |
+          npm install --prefix "$RUNNER_TEMP/esbuild" --no-save --no-audit --no-fund esbuild@0.28.1
+          ESBUILD_PATH="$RUNNER_TEMP/esbuild/node_modules/esbuild/lib/main.js" node workers/browser-editor-space/node-direct/build.mjs
+
+      # Our LGPL FFmpeg (direct mode turns an export's Opus sound into AAC).
+      - name: Copy FFmpeg into the build context
+        run: |
+          mkdir -p workers/browser-editor-space/dist/ffmpeg
+          cp workers/ai-image-video/vendor/ffmpeg/ffmpeg-8.1.3-linux-x64-server.tar.xz \
+            workers/ai-image-video/scripts/install-ffmpeg-lgpl.sh \
+            workers/ai-image-video/scripts/check-ffmpeg-lgpl.sh \
+            workers/browser-editor-space/dist/ffmpeg/
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/action-editor-browser-editor-space
+          tags: |
+            type=raw,value=browser-editor-space
+            type=sha,prefix=browser-editor-space-sha-
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./workers/browser-editor-space
+          file: ./workers/browser-editor-space/Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # AE_APP_URL: the site entry.sh links a box to. The repository variable
+          # when set; the published image keeps www.actioneditor.com; a fork's
+          # build gets none and its boxes refuse to start until a Space sets it.
+          build-args: |
+            BASE_IMAGE=ghcr.io/${{ github.repository_owner }}/action-editor-browser-editor:browser-editor
+            AE_APP_URL=${{ vars.AE_APP_URL || (github.repository_owner == 'contentrewardsai' && 'https://www.actioneditor.com' || '') }}
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/action-editor-browser-editor-space:browser-editor-space
+          cache-to: type=inline

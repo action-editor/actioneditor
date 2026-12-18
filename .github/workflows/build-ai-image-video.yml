@@ -1,0 +1,307 @@
+name: Build AI Image Video Worker
+
+# The Clore ComfyUI image (`action-editor-ai-image-video`, formerly
+# `extensible-content-ai-image-video`, first `extensible-content-salad-worker`): Comfy-on-boot. SSH is Clore autossh on create_order, not
+# keys in this image. No Salad bake or Salad deploy.
+
+on:
+  push:
+    branches: [main]
+    # Worker JS reaches a running box through the runtime pack. A src-only
+    # edit must not rebuild this image. GitHub allows paths or paths-ignore
+    # on one event, not both, so the source tree is excluded here. The pack
+    # also ships the files below (the allow-list in lib/fleet/worker-runtime-pack.ts
+    # — keep the two in step), so editing one of them must not rebuild either.
+    paths:
+      - "workers/ai-image-video/**"
+      - "!workers/ai-image-video/src/**"
+      - "!workers/ai-image-video/comfy/workflows/*.json"
+      - "!workers/ai-image-video/comfy/custom_nodes/openreel_locked/*.py"
+      - "!workers/ai-image-video/comfy/custom_nodes/0_openreel_compat/*.py"
+      - "!workers/ai-image-video/scripts/face-box.py"
+      - "!workers/ai-image-video/scripts/mouth-state.py"
+      - "!workers/ai-image-video/scripts/subject-matte.py"
+      - "!workers/ai-image-video/scripts/tts-synth.py"
+      - "!workers/ai-image-video/scripts/tts-visemes.py"
+      - "!workers/ai-image-video/scripts/set-cuboid.py"
+      - "!workers/ai-image-video/scripts/object-bake.py"
+      - "!workers/ai-image-video/scripts/translate-script.py"
+      - "!workers/ai-image-video/scripts/load-after-boot.sh"
+      - "!workers/ai-image-video/scripts/stage-nvidia-gl.sh"
+      - "!workers/ai-image-video/scripts/clore-onstart.sh"
+      - "!workers/ai-image-video/scripts/fetch-models.mjs"
+      # Read by people, never COPY'd into the image.
+      - "!workers/ai-image-video/**/*.md"
+      - ".github/workflows/build-ai-image-video.yml"
+  workflow_dispatch:
+    inputs:
+      model_bake:
+        description: "Weights baked into the image. core streams heavy checkpoints; none bakes none. all is rejected (runner disk)."
+        type: choice
+        default: core
+        options:
+          - core
+          - none
+
+concurrency:
+  group: build-ai-image-video-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # A standard runner by default. Set the SALAD_BUILD_RUNNER repository variable to
+    # a larger-runner or self-hosted label to build there instead — this job is the
+    # only one that needs the disk, so ci.yml stays on the free standard runners.
+    runs-on: ${{ vars.SALAD_BUILD_RUNNER || 'ubuntu-latest' }}
+    # Torch installs on the box, not in this image. Fail if the job hangs.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # lets GITHUB_TOKEN push to GHCR
+    env:
+      # Keep BuildKit from writing multi-GB step logs onto the runner disk.
+      BUILDKIT_STEP_LOG_MAX_SIZE: "1048576"
+      BUILDKIT_STEP_LOG_MAX_SPEED: "10485760"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The bake writes ~7GB of weights and buildx holds the exported layers next to
+      # them, so the job needs roughly 15GB. A standard runner guarantees only 14GB
+      # free — and a private repo always draws the 2-core tier, whose 75GB disk
+      # leaves ~14-16GB — which is what killed the 2026-08-08 build: "No space left
+      # on device", 11 minutes in, after every earlier step passed. The runner filled
+      # up so completely it could not even flush its own log, so that run has no step
+      # log at all, only an annotation.
+      #
+      # 2026-08-15 Clore #1 died at 1h6m ("lost communication") — 7GB RAM, no swap.
+      # 2026-08-15 Clore #2 died at 33m with ENOSPC on the runner *root* log. Swap
+      # and toolchain cleanup were not enough: Docker still wrote to
+      # /var/lib/docker on /, while /mnt (a second ~70GB disk) sat empty. Move
+      # Docker's data-root onto /mnt before Buildx starts.
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          df -h / /mnt || df -h /
+          free_gb=$(df -Pk / | awk 'NR==2 {print int($4/1048576)}')
+          if [ "${free_gb:-0}" -ge 60 ]; then
+            echo "${free_gb}GB free on / — skipping toolchain cleanup."
+          else
+            echo "${free_gb}GB free on / — reclaiming unused toolchains."
+            # Android and hostedtoolcache are ~20GB of the reclaim, and a docker
+            # build touches none of it — every npm/node step in this job runs
+            # inside the image. Deliberately NOT removing /usr/local/lib/node_modules:
+            # that is where the runner's own npm lives.
+            sudo rm -rf \
+              /usr/share/dotnet \
+              /usr/local/lib/android \
+              /opt/ghc \
+              /usr/local/share/boost \
+              /opt/hostedtoolcache \
+              /usr/local/share/powershell \
+              /usr/share/swift \
+              /opt/az \
+              /usr/lib/jvm \
+              /opt/microsoft \
+              /usr/local/share/chromium || true
+            sudo docker image prune -af || true
+          fi
+          if ! swapon --show | grep -q .; then
+            swapfile=/mnt/build-swap
+            [ -d /mnt ] || swapfile=/build-swap
+            sudo fallocate -l 4G "$swapfile" || sudo dd if=/dev/zero of="$swapfile" bs=1M count=4096
+            sudo chmod 600 "$swapfile"
+            sudo mkswap "$swapfile"
+            sudo swapon "$swapfile"
+          fi
+          root_dev=$(df -P / | awk 'NR==2 {print $1}')
+          mnt_dev=$(df -P /mnt 2>/dev/null | awk 'NR==2 {print $1}')
+          if [ -d /mnt ] && [ -n "$mnt_dev" ] && [ "$mnt_dev" != "$root_dev" ]; then
+            echo "Relocating Docker data-root to /mnt/docker-data ($mnt_dev)."
+            sudo systemctl stop docker.socket docker || true
+            sudo mkdir -p /mnt/docker-data /etc/docker
+            if [ -d /var/lib/docker ] && [ "$(sudo ls -A /var/lib/docker 2>/dev/null | wc -l)" -gt 0 ]; then
+              sudo rsync -aH /var/lib/docker/ /mnt/docker-data/ || sudo cp -a /var/lib/docker/. /mnt/docker-data/
+              sudo rm -rf /var/lib/docker
+            fi
+            printf '%s\n' '{"data-root":"/mnt/docker-data"}' | sudo tee /etc/docker/daemon.json
+            sudo systemctl start docker
+            docker info | grep -E 'Docker Root Dir|Storage Driver' || true
+          else
+            echo "No separate /mnt disk — Docker stays on /."
+          fi
+          swapon --show
+          free -h
+          df -h / /mnt || df -h /
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          # One Compiling/pip step at a time. Parallel BuildKit workers on a
+          # 7GB runner are what OOM-kills the agent mid-Clore bake.
+          buildkitd-config-inline: |
+            [worker.oci]
+              max-parallelism = 1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Always Clore: Comfy-on-boot + Mixamo Blender. No livestream, no llama-server. JoyVASA stays
+      # streamed (baking it next to PyTorch OOMed the 2026-08-15 runner).
+      - name: Resolve Clore image flags
+        id: flags
+        env:
+          DISPATCH_BAKE: ${{ github.event_name == 'workflow_dispatch' && inputs.model_bake || '' }}
+          VAR_BAKE: ${{ vars.MODEL_BAKE || 'core' }}
+        run: |
+          set -euo pipefail
+          # The 3090 image does not run Chrome, so it does not bake Kokoro,
+          # Whisper, Qwen 0.6B, or the CLIP tokenizer. Dispatch/repo bake vars
+          # used to select `core` and put those files in the pull.
+          BAKE=none
+          echo "clore=true" >> "$GITHUB_OUTPUT"
+          echo "include_comfy=1" >> "$GITHUB_OUTPUT"
+          echo "include_stream=0" >> "$GITHUB_OUTPUT"
+          echo "include_llm=0" >> "$GITHUB_OUTPUT"
+          echo "install_comfy_rig=1" >> "$GITHUB_OUTPUT"
+          echo "prewarm=0" >> "$GITHUB_OUTPUT"
+          echo "model_bake=$BAKE" >> "$GITHUB_OUTPUT"
+
+      # The same tag goes into the image's marker file (/opt/ec/image-tag), so
+      # the box reports the tag it was built as whatever the order env says.
+      - name: Resolve Clore image pin
+        id: pin
+        run: |
+          SHORT="${GITHUB_SHA:0:7}"
+          echo "tag=ai-image-video-sha-${SHORT}" >> "$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/action-editor-ai-image-video
+          tags: |
+            type=raw,value=ai-image-video
+            type=sha,prefix=ai-image-video-sha-
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./workers/ai-image-video
+          file: ./workers/ai-image-video/Dockerfile
+          platforms: linux/amd64
+          # Salad (and several other registries) pull the OCI index as published.
+          # Buildx's default attestation manifest (os/arch unknown) has caused
+          # flaky private pulls; pin a single linux/amd64 image without provenance.
+          provenance: false
+          sbom: false
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # The previously pushed image IS the cache. `type=gha` cost 7m54s of the
+          # 2026-08-08 build writing a single 580s layer to a cache it could never
+          # reuse: a repository's Actions cache holds 10GB in total and the weights
+          # layer alone is ~7GB, so each export evicted the last one — and every other
+          # workflow's cache with it. The manifest was pushed at 14:25:17 and the job
+          # ran to 14:33:13 doing nothing else.
+          #
+          # `type=inline` writes the cache manifest into the image already being
+          # pushed, so it costs no extra transfer and never expires. Correct here
+          # because the Dockerfile is single-stage: inline records only the final
+          # image's layers, which is all of them.
+          # The old package's :clore tag is a cache source only, so the first
+          # build under the new name reuses its layers; it is never pushed to.
+          cache-from: |
+            type=registry,ref=ghcr.io/${{ github.repository_owner }}/action-editor-ai-image-video:ai-image-video
+            # The package before the 2026-12-02 rename, so the first build under the new name reuses its layers.
+            type=registry,ref=ghcr.io/${{ github.repository_owner }}/extensible-content-ai-image-video:ai-image-video
+          cache-to: type=inline
+          # The Hugging Face token as a BuildKit secret, never a build arg (an arg is readable
+          # in the pushed image's history). From the environment, so an unset HF_TOKEN is an
+          # empty secret rather than the "hf_token= is not a valid secret" warning.
+          secret-envs: |
+            hf_token=HF_TOKEN
+          # Without these the Dockerfile's ARGs keep their defaults, which is how the
+          # talking-portrait pack went unbaked while the build stayed green:
+          # verify-models reports an unrequested pack as "not baked" and skips it.
+          #
+          # HF_MIRROR_BASE is not an optimisation here — it is what lets verify-models
+          # check the weights this tier streams instead of bakes. Derived from the same
+          # secrets mirror-models.yml publishes with, so the build checks the bucket
+          # that workflow fills rather than a URL pasted twice.
+          build-args: |
+            PREWARM_BROWSER_AI=${{ steps.flags.outputs.prewarm }}
+            MODEL_BAKE=${{ steps.flags.outputs.model_bake }}
+            INCLUDE_COMFY=${{ steps.flags.outputs.include_comfy }}
+            INCLUDE_STREAM=${{ steps.flags.outputs.include_stream }}
+            INCLUDE_LLM=${{ steps.flags.outputs.include_llm }}
+            INSTALL_COMFY_RIG=${{ steps.flags.outputs.install_comfy_rig }}
+            HF_MIRROR_BASE=${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}/storage/v1/object/public/${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+            WORKER_IMAGE_TAG=${{ steps.pin.outputs.tag }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+
+      - name: Summary
+        run: |
+          echo "### AI image/video worker image pushed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.meta.outputs.tags }}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Bake tier: \`${{ steps.flags.outputs.model_bake }}\` (core streams the heavy weights from the mirror). MODEL_BAKE=all is rejected." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "INCLUDE_COMFY=1 INCLUDE_STREAM=0 INCLUDE_LLM=0 INSTALL_COMFY_RIG=1. Comfy only. No Chrome, livestream, llama-server, Qwen 27B, or Qwen3-VL. SSH is create_order autossh, not this image." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Point CLORE_IMAGE at \`ghcr.io/${{ github.repository_owner }}/action-editor-ai-image-video:ai-image-video\` (the app reads only the registry owner from it). This workflow does not bake or deploy Salad." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          REF="ghcr.io/${{ github.repository_owner }}/action-editor-ai-image-video:ai-image-video"
+          echo "### Image size (keep Playwright+Comfy-on-boot under Clore's ~10GB pull envelope)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          docker buildx imagetools inspect "$REF" >> "$GITHUB_STEP_SUMMARY" 2>&1 || echo "inspect failed for $REF" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      # ai-image-video-image.json is what the app reads. clore-image.json keeps
+      # a deployment still on the pre-rename code renting the floating tag of
+      # the old package instead of failing to parse a pin.
+      - name: Publish Clore image pin
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MODEL_BUCKET: ${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+          PIN_TAG: ${{ steps.pin.outputs.tag }}
+          PIN_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${{ github.repository_owner }}/action-editor-ai-image-video"
+          BODY="$(jq -n \
+            --arg tag "$PIN_TAG" \
+            --arg digest "$PIN_DIGEST" \
+            --arg image "${IMAGE}:${PIN_TAG}" \
+            --arg floating "${IMAGE}:ai-image-video" \
+            --arg gitSha "$GITHUB_SHA" \
+            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{tag:$tag,digest:$digest,image:$image,floating:$floating,gitSha:$gitSha,publishedAt:$publishedAt}')"
+          echo "### create_order pin" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$BODY" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "Skipping pin upload (no Supabase secrets)."
+            exit 0
+          fi
+          for NAME in ai-image-video-image.json clore-image.json; do
+            URL="${SUPABASE_URL%/}/storage/v1/object/${MODEL_BUCKET}/${NAME}"
+            curl -sS -f -X POST "$URL" \
+              -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+              -H "Content-Type: application/json" \
+              -H "x-upsert: true" \
+              --data "$BODY"
+          done

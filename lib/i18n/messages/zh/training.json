@@ -1,0 +1,41 @@
+{
+	"railLabel": "课程",
+	"openCourse": "打开 {name}",
+	"writeTraining": "编写培训",
+	"toursTitle": "导览",
+	"toursSummary": "逐一了解编辑器的各个部分。",
+	"panel": {
+		"search": "搜索课时",
+		"close": "关闭",
+		"collapse": "收起面板",
+		"noLessons": "还没有课时。",
+		"noResults": "没有匹配的课时。",
+		"free": "免费",
+		"locked": "已锁定",
+		"finished": "已完成",
+		"draft": "草稿",
+		"progress": "已完成 {done}/{total}",
+		"loading": "加载中…",
+		"error": "无法加载培训。",
+		"retry": "重试"
+	},
+	"lesson": {
+		"back": "返回编辑器",
+		"markFinished": "标记为已完成",
+		"finished": "已完成",
+		"next": "下一课",
+		"previous": "上一课",
+		"startTour": "开始导览",
+		"lockedTitle": "此课时已锁定",
+		"lockedBody": "它属于本站的付费培训。",
+		"signIn": "登录",
+		"loading": "加载中…",
+		"notFound": "此课时不可用。",
+		"videoError": "无法播放视频。"
+	},
+	"kinds": {
+		"article": "文章",
+		"video": "视频",
+		"tour": "导览"
+	}
+}

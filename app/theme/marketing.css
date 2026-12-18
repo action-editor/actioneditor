@@ -1,0 +1,129 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+/*
+ * Colours, the font and shadows here are theme tokens (app/theme): the page
+ * follows the light and dark theme and a rebrand reaches it.
+ */
+.cra-container {
+    font-family: var(--font-family-marketing);
+    background-color: var(--gray-2);
+    color: var(--gray-12);
+}
+
+/* Chart Container Requirements */
+.chart-container {
+    position: relative;
+    width: 100%;
+    max-width: 800px;
+    margin-left: auto;
+    margin-right: auto;
+    height: 300px;
+    max-height: 400px;
+    background-color: var(--gray-1);
+    border-radius: var(--radius-5);
+    padding: 1rem;
+    box-shadow: var(--shadow-sm);
+}
+
+@media (min-width: 768px) {
+    .chart-container {
+        height: 380px;
+    }
+}
+
+/* Interactive Element Transitions */
+.interactive-card {
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+.interactive-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--indigo-9);
+}
+.interactive-card.active {
+    border-color: var(--indigo-9);
+    background-color: var(--indigo-3);
+    box-shadow: 0 0 0 2px var(--indigo-a5);
+}
+
+.step-card.active {
+    background-color: var(--gray-12);
+    color: var(--gray-1);
+    border-color: var(--gray-11);
+}
+
+.fade-in {
+    animation: fadeIn 0.4s ease-in forwards;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* Chat UI styling */
+.chat-bubble-user {
+    background-color: var(--indigo-9);
+    color: var(--on-solid);
+    border-radius: var(--radius-7) var(--radius-7) 0 var(--radius-7);
+}
+.chat-bubble-ai {
+    background-color: var(--gray-3);
+    color: var(--gray-12);
+    border-radius: var(--radius-7) var(--radius-7) var(--radius-7) 0;
+    border: 1px solid var(--gray-6);
+}
+
+/* Range slider styling */
+.cra-container input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    background: transparent;
+}
+.cra-container input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 20px;
+    width: 20px;
+    border-radius: 50%;
+    background: var(--indigo-9);
+    cursor: pointer;
+    margin-top: -8px;
+    box-shadow: var(--shadow-sm);
+}
+.cra-container input[type=range]::-moz-range-thumb {
+    height: 20px;
+    width: 20px;
+    border: none;
+    border-radius: 50%;
+    background: var(--indigo-9);
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+}
+.cra-container input[type=range]::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 4px;
+    cursor: pointer;
+    background: var(--gray-6);
+    border-radius: 2px;
+}
+.cra-container input[type=range]::-moz-range-track {
+    width: 100%;
+    height: 4px;
+    cursor: pointer;
+    background: var(--gray-6);
+    border-radius: 2px;
+}
+.cra-container input[type=range]:focus {
+    outline: none;
+}

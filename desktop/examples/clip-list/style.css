@@ -1,0 +1,53 @@
+/* The panel is this page, shown beside the editor. It brings its own look. */
+:root {
+	color-scheme: light dark;
+	font: 13px/1.4 system-ui, sans-serif;
+}
+body {
+	margin: 0;
+	color: CanvasText;
+	background: Canvas;
+}
+main {
+	padding: 12px;
+}
+h1 {
+	margin: 16px 0 6px;
+	font-size: 13px;
+	font-weight: 600;
+}
+button {
+	font: inherit;
+	padding: 6px 10px;
+	border: 1px solid GrayText;
+	border-radius: 6px;
+	color: ButtonText;
+	background: ButtonFace;
+	cursor: pointer;
+	margin: 0 6px 6px 0;
+}
+button:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+button:focus-visible {
+	outline: 2px solid Highlight;
+	outline-offset: 2px;
+}
+#note {
+	min-height: 1.4em;
+	margin: 8px 0 0;
+}
+ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+li {
+	padding: 6px 0;
+	border-top: 1px solid color-mix(in srgb, CanvasText 15%, transparent);
+}
+li small {
+	display: block;
+	opacity: 0.75;
+}

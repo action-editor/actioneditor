@@ -1,0 +1,2613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GPU studio</title>
+<style>
+  /* The app's theme (app/theme), copied here because this page cannot load the app's stylesheet.
+     test/standalone-theme.test.ts fails when a value in these two blocks stops matching the theme. */
+  :root { color-scheme: light dark; --page: #ffffff; --surface: #f9f9f9; --raised: #f0f0f0; --line: #d9d9d9; --line-strong: #cecece; --ink: #202020; --muted: #646464; --accent: #0090ff; --accent-hover: #0588f0; --accent-text: #0d74ce; --on-accent: #ffffff; --brand: #15803d; --on-brand: #ffffff; --ok: #e6f6eb; --bad: #feebec; --run: #fff7c2; --run-line: #e9c162; --media: #111111; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #111111; --surface: #191919; --raised: #222222; --line: #3a3a3a; --line-strong: #484848; --ink: #eeeeee; --muted: #b4b4b4; --accent: #0090ff; --accent-hover: #3b9eff; --accent-text: #70b8ff; --on-accent: #ffffff; --brand: #22c55e; --on-brand: #000000; --ok: #132d21; --bad: #3b1219; --run: #302008; --run-line: #714f19; --media: #111111; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ink); background: var(--page); }
+  a { color: var(--accent-text); }
+  header, main { max-width: 980px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  p { margin: 0 0 10px; }
+  .muted { color: var(--muted); }
+  .grid { display: grid; gap: 14px; }
+  @media (min-width: 800px) { .two { grid-template-columns: 1.1fr 0.9fr; } }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  label { display: block; font-size: 13px; margin: 8px 0 4px; }
+  label.check { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; font-size: 15px; }
+  label.check[for="f-seed-on"] { margin-top: 8px; }
+  label.check[for="f-seed-on"] span { flex: 1; min-width: 0; }
+  label.check input { width: auto; margin-top: 3px; }
+  input, select, textarea, button { font: inherit; }
+  input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--page); color: var(--ink); }
+  textarea { min-height: 88px; }
+  /* Filled buttons are the brand green, as in the editor: white on the blue accent is 3.3:1, under the 4.5:1 text needs. */
+  button { background: var(--brand); color: var(--on-brand); border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  button:hover { filter: brightness(1.08); }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .skip { position: absolute; left: -9999px; top: 8px; background: var(--surface); color: var(--ink); padding: 8px 12px; border-radius: 8px; z-index: 10; }
+  .skip:focus { left: 8px; }
+  .lang-pick { display: flex; justify-content: flex-end; gap: 6px; align-items: center; font-size: 13px; }
+  .lang-pick select { width: auto; padding: 2px 6px; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line-strong); }
+  button.ghost:hover { background: var(--raised); filter: none; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .section-head h2 { margin: 0; }
+  .upgrade { background: var(--run); border-color: var(--run-line); }
+  .upgrade a { color: var(--accent-text); }
+  ul { margin: 8px 0 0; padding-left: 18px; }
+  #keys { list-style: none; padding: 0; }
+  #keys li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+  .job { border-top: 1px solid var(--line); padding: 10px 0; }
+  .job .prompt { white-space: pre-wrap; margin-top: 2px; }
+  .sources { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .sources figure { margin: 0; width: 148px; }
+  .sources img, .source-preview img { display: block; width: 100%; height: 110px; object-fit: cover; border-radius: 8px; background: var(--raised); }
+  .sources figcaption, .source-preview figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .sources button, .source-preview button { margin-top: 4px; padding: 4px 8px; }
+  .source-preview { margin: 0 0 8px; width: 160px; }
+  .source-preview video { display: block; width: 100%; height: 110px; object-fit: cover; border-radius: 8px; background: var(--media); }
+  .source-preview:has(audio) { width: 100%; }
+  .source-preview audio { display: block; width: 100%; height: 32px; }
+  .job audio { display: block; width: 100%; margin-top: 8px; }
+  .job details.clip { margin-top: 8px; }
+  .job details.clip summary { cursor: pointer; color: var(--muted); }
+  .job video, .job model-viewer, .job details.clip img { display: block; width: 100%; margin-top: 8px; border-radius: 8px; }
+  .job video, .job model-viewer { background: var(--media); }
+  .job video, .job details.clip img { max-height: 70vh; object-fit: contain; }
+  .job model-viewer { height: 360px; }
+  form.upscale { display: grid; gap: 8px; margin-top: 8px; }
+  form.upscale .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  form.upscale label { margin: 0; flex: 1 1 140px; }
+  form.upscale .size { font-variant-numeric: tabular-nums; }
+  .pair { display: grid; gap: 12px; }
+  @media (min-width: 700px) { .pair { grid-template-columns: 1fr 1fr; } }
+  .beat { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+  .beat textarea { min-height: 64px; }
+  .job.queued { cursor: grab; }
+  .job.queued .handle { color: var(--muted); margin-right: 6px; letter-spacing: -1px; }
+  .job.dragging { opacity: 0.45; }
+  .job.drop-target { box-shadow: inset 0 2px 0 var(--accent); }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; background: var(--raised); }
+  .ok { background: var(--ok); }
+  .bad { background: var(--bad); }
+  .run { background: var(--run); }
+  .meter { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+  .meter > div { height: 100%; background: var(--accent); }
+  code, .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  pre { white-space: pre-wrap; margin: 8px 0 0; }
+  #login { max-width: 420px; margin: 12vh auto; }
+  .hidden { display: none; }
+  /* A block for the other host (data-host, gpu-panel pageForHost). */
+  [data-host][hidden] { display: none !important; }
+  .keyonce { background: var(--raised); padding: 8px; border-radius: 8px; white-space: pre-wrap; }
+  #cra-upsell { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }
+  #cra-upsell section,
+  #cra-upsell p,
+  #cra-upsell h2,
+  #cra-upsell h3,
+  #cra-upsell h4,
+  #cra-upsell ul { margin: 0; }
+  #cra-upsell ul { padding: 0; list-style: none; }
+  #cra-upsell section { background: transparent; border: 0; border-radius: 0; padding: 0; }
+  #cra-upsell button { width: auto; background: transparent; color: inherit; border-radius: 0; padding: 0; font: inherit; }
+  #cra-upsell a { color: inherit; }
+  #cra-upsell .glass-card {
+    background: rgba(19, 27, 46, 0.85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  #cra-upsell .gradient-text {
+    background: linear-gradient(135deg, #c084fc 0%, #38bdf8 50%, #34d399 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  #cra-upsell .glow-border { box-shadow: 0 0 25px -5px rgba(139, 92, 246, 0.25); }
+</style>
+<!-- lightning-only: the upsell card's font, Tailwind and icons; the AWS page has no card and loads nothing from outside (panel-host.mjs pageAssets) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    important: "#cra-upsell",
+    corePlugins: { preflight: false },
+    darkMode: "class",
+    theme: {
+      extend: {
+        fontFamily: { sans: ["Plus Jakarta Sans", "sans-serif"] },
+        colors: {
+          dark: { bg: "#090d16", sidebar: "#0d1322", card: "#131b2e", border: "#1f2d48", accent: "#18233c" },
+          neon: { violet: "#8B5CF6", cyan: "#06B6D4", emerald: "#10B981", pink: "#EC4899", amber: "#F59E0B" },
+        },
+      },
+    },
+  };
+</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<!-- /lightning-only -->
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+</head>
+<body>
+<a class="skip" href="#app-main">Skip to the page</a>
+<main id="login">
+  <section>
+    <p class="lang-pick" data-lang-pick></p>
+    <h1>AI Generation Machine</h1>
+    <p class="muted" data-host="lightning">Sign in with the studio password. It is in <span class="mono">ec-gpu-panel/panel-password.txt</span> on this Lightning machine.</p>
+    <p class="muted" data-host="aws" hidden>The first time, sign in with this machine's <strong>instance ID</strong>: it is in the EC2 console's list of instances and starts with <span class="mono">i-</span>. You'll then choose your own password. (The first password in the EC2 system log, on the line "AI Generation Machine first password", works too.)</p>
+    <p id="login-error" role="alert" class="muted"></p>
+    <div id="password-login">
+      <label for="password"><span data-host="lightning">Studio password</span><span data-host="aws" hidden>Password, or the instance ID the first time</span></label>
+      <input id="password" type="password" autocomplete="current-password" />
+      <p><button id="signin" type="button">Sign in</button></p>
+    </div>
+    <div id="first-password" class="hidden">
+      <h2>Set a new password</h2>
+      <p class="muted">Choose the password you'll use from now on (8 characters or more). The instance ID and the first password stop working once it is set.</p>
+      <label for="first-next">New password</label>
+      <input id="first-next" type="password" autocomplete="new-password" />
+      <label for="first-confirm">Confirm new password</label>
+      <input id="first-confirm" type="password" autocomplete="new-password" />
+      <p><button id="first-save" type="button">Save and continue</button></p>
+      <p id="first-msg" role="status" class="muted"></p>
+    </div>
+  </section>
+</main>
+<div id="app" class="hidden">
+  <header>
+    <p class="lang-pick" data-lang-pick></p>
+    <h1>AI Generation Machine</h1>
+    <p class="muted">Image, video, narration, and lip sync run here, on this {{MACHINE}}.</p>
+    <p>Public address <span class="mono" id="public-url"></span></p>
+    <p id="ready" role="status" class="muted"></p>
+    <p id="models-line" class="muted hidden"></p>
+  </header>
+  <main class="grid" id="app-main" tabindex="-1">
+    <div class="grid two">
+      <section>
+        <div class="section-head"><h2>Generate Content</h2><button id="reset-job" class="ghost" type="button">Reset</button></div>
+        <label for="kind">Job</label>
+        <select id="kind"></select>
+        <p id="blurb" class="muted"></p>
+        <div id="fields"></div>
+        <label class="check" for="f-seed-on"><input id="f-seed-on" type="checkbox" /> <span>Set Seed Value (Optional) - If set, it keeps regenerations more consistent.</span></label>
+        <div id="seed-field" class="hidden"><input id="f-seed" type="number" min="1" step="1" placeholder="Leave empty for a new seed" /></div>
+        <p><button id="start" type="button">Start</button></p>
+        <p id="start-note" role="status" class="muted"></p>
+        <p id="start-error" role="alert" class="muted"></p>
+      </section>
+      <div class="grid">
+      <section>
+        <h2 data-host="aws" hidden>Already use Action Editor?</h2>
+        <label for="account-key"><span data-host="lightning">Content Rewards API key</span><span data-host="aws" hidden>Action Editor API key (optional)</span></label>
+        <input id="account-key" type="password" autocomplete="off" placeholder="ec_…" />
+        <p class="muted" data-host="lightning">Create a key in Content Rewards AI under API keys. This studio then runs that account’s image and video jobs. The key is checked once and is not saved on this machine.</p>
+        <p class="muted" data-host="aws" hidden>Paste an API key from your Action Editor account (Settings → API keys; any plan, Free included) and this machine runs that account’s image and video jobs. Optional: everything on this page works without it. The key is checked once and is not saved here. Reset private data unlinks the account.</p>
+        <p class="row"><button id="account-link" type="button">Connect this account</button><span data-host="lightning"> <a id="account-app" class="hidden" href="{{UPGRADE_URL}}">Content Rewards AI</a></span></p>
+        <p id="account-msg" role="status" class="muted"></p>
+      </section>
+      <section data-host="aws" hidden>
+        <h2>Use from Action Editor</h2>
+        <p class="muted">Action Editor can send jobs from your browser straight to this machine and put the results in your media library. In Action Editor, open Settings → My GPU machine and paste this machine’s address and an MCP key from Direct access below. The browser needs a trusted certificate for that.</p>
+        <p>Address <span class="mono" id="machine-address"></span></p>
+        <p id="tls-msg" role="status" class="muted"></p>
+        <p class="muted">The button asks Let’s Encrypt for a free certificate for this machine’s public IP address. It lasts six days and the panel renews it every few days. Let’s Encrypt checks that the address answers on TCP port 80, so allow port 80 from anywhere (0.0.0.0/0) in the instance’s security group; the panel answers only that check there. If the public IP changes the panel gets a new certificate; an Elastic IP keeps the address the same. By clicking you accept the <a href="https://letsencrypt.org/repository/" target="_blank" rel="noopener">Let’s Encrypt Subscriber Agreement</a>.</p>
+        <p class="row"><button id="tls-trusted" type="button">Get a trusted certificate</button> <button id="tls-self" class="ghost hidden" type="button">Back to self-signed</button></p>
+      </section>
+      <section data-host="aws" hidden id="connections-section">
+        <h2>Save results to your accounts</h2>
+        <p class="muted">Optional. Connect where finished images, video and audio can be saved; each works without the others, and the secrets stay on this machine. Every finished job gets a Save button for each one.</p>
+        <p id="conn-msg" role="status" class="muted"></p>
+        <div id="conn-list"></div>
+        <label for="conn-auto">Save every finished result to</label>
+        <select id="conn-auto"><option value="">Nowhere (save by hand)</option></select>
+        <details><summary>Action Editor account</summary>
+          <p class="muted">Sign in on actioneditor.com and approve this machine. Results go into your account's library, and from there wherever your account keeps files (for example your HighLevel location).</p>
+          <p><button id="conn-ae" type="button">Sign in with Action Editor</button></p>
+        </details>
+        <details><summary>HighLevel</summary>
+          <p class="muted">In the sub-account: Settings → Private Integrations → create one with the Medias scope and copy its token. The location ID is in Settings → Business Profile.</p>
+          <label for="conn-ghl-token">Private Integration token</label><input id="conn-ghl-token" type="password" autocomplete="off" placeholder="pit-…" />
+          <label for="conn-ghl-location">Location ID</label><input id="conn-ghl-location" autocomplete="off" />
+          <label for="conn-ghl-folder">Media folder ID (optional)</label><input id="conn-ghl-folder" autocomplete="off" />
+          <p><button id="conn-ghl" type="button">Connect HighLevel</button></p>
+        </details>
+        <details><summary>Amazon S3</summary>
+          <p class="muted">Leave the keys empty to use this instance's IAM role (attach one that may s3:PutObject to the bucket), or give an access key.</p>
+          <label for="conn-s3-bucket">Bucket</label><input id="conn-s3-bucket" autocomplete="off" />
+          <label for="conn-s3-region">Region</label><input id="conn-s3-region" value="us-east-1" autocomplete="off" />
+          <label for="conn-s3-prefix">Folder in the bucket (optional)</label><input id="conn-s3-prefix" autocomplete="off" />
+          <label for="conn-s3-key">Access key ID (optional)</label><input id="conn-s3-key" autocomplete="off" />
+          <label for="conn-s3-secret">Secret access key (optional)</label><input id="conn-s3-secret" type="password" autocomplete="off" />
+          <p><button id="conn-s3" type="button">Connect S3</button></p>
+        </details>
+      </section>
+      <section>
+        <h2>Direct access</h2>
+        <p class="muted">A key created here talks to this machine and nothing else. Paste the URL into ChatGPT — the key is part of the URL, so ChatGPT does not need a separate header. <span data-host="lightning">The same workflows stay on the box and can be updated from git.</span><span data-host="aws" hidden>The workflows are the ones this image was built with.</span></p>
+        <p>Zapier / Make <span class="mono">POST <span id="rest-url"></span></span> with header <span class="mono">Authorization: Bearer lg_…</span> or <span class="mono">?key=lg_…</span></p>
+        <label for="key-label">Key label</label>
+        <input id="key-label" placeholder="ChatGPT" />
+        <p class="row"><button id="new-key" type="button">Create MCP key</button></p>
+        <p id="new-key-value" class="keyonce hidden"></p>
+        <p id="new-key-note" role="status" class="muted hidden">This URL is the key. Anyone with it can run jobs on this GPU. Delete the key to turn it off.</p>
+        <ul id="keys"></ul>
+        <h2 style="margin-top:16px">Workflows</h2>
+        <p class="muted" data-host="lightning">Source of truth is git, <span class="mono">workers/ai-image-video/comfy/workflows</span>.</p>
+        <ul id="workflows"></ul>
+        <p data-host="lightning"><button id="update-wf" class="ghost" type="button">Update workflows from GitHub</button></p>
+        <p id="wf-msg" role="status" class="muted"></p>
+      </section>
+      <section>
+      <h2>Password</h2>
+      <p class="muted">This is the password for this panel. Enter the current one to replace it.</p>
+      <p class="muted" data-host="aws" hidden>The first password was made at random on this instance. The current one is in <span class="mono">/var/lib/ec-panel/panel-password.txt</span> on the instance. Reset private data clears sessions, MCP keys and job files and makes a new password.</p>
+      <p class="muted" data-host="lightning">The current password is in <span class="mono" id="password-file">ec-gpu-panel/panel-password.txt</span> on this Lightning machine. Publish from Lightning. That file, sessions, MCP keys, and job files are left out of the template. The next studio creates a new password.</p>
+      <p><button id="reset-private" class="ghost" type="button">Reset private data</button></p>
+      <p id="reset-msg" role="status" class="muted"></p>
+      <p id="reset-password" class="keyonce hidden"></p>
+      <label for="pw-current">Current password</label>
+      <input id="pw-current" type="password" autocomplete="current-password" />
+      <label for="pw-next">New password</label>
+      <input id="pw-next" type="password" autocomplete="new-password" />
+      <label for="pw-confirm">Confirm new password</label>
+      <input id="pw-confirm" type="password" autocomplete="new-password" />
+      <p><button id="change-password" type="button">Change password</button></p>
+      <p id="password-msg" role="status" class="muted"></p>
+      </section>
+      </div>
+    </div>
+    <section>
+      <h2>Jobs on this machine</h2>
+      <label class="check">
+        <input type="checkbox" id="public-files" checked />
+        <span>Job file links can be opened without signing in</span>
+      </label>
+      <p class="muted">On by default. A link like <span class="mono">/api/jobs/…/file?download=1</span> opens in a browser. Turn this off and those links ask for a sign-in. A signed-in session and an API key can still open them.</p>
+      <p class="muted">A finished photo or video has Upscale under it. 2× and 4× fill the multiplier. 1.5 works too. A width keeps the same aspect, and the height is filled in. That run is a new job in this list.</p>
+      <p class="muted">Drag a queued job onto another queued job. The first queued job in the list runs next.</p>
+      <p class="row"><button id="clear-history" class="ghost" type="button">Clear history</button></p>
+      <p id="history-msg" role="status" class="muted"></p>
+      <div id="jobs"></div>
+    </section>
+    <!-- lightning-only -->
+    <div id="cra-upsell" data-host="lightning">
+      <section id="content-rewards-section" class="relative rounded-3xl border border-purple-500/30 bg-gradient-to-br from-dark-card via-dark-bg to-dark-card p-6 sm:p-8 overflow-hidden shadow-2xl space-y-8">
+        <div class="absolute -top-20 -right-20 w-96 h-96 bg-purple-600/15 rounded-full blur-[100px] pointer-events-none"></div>
+        <div class="absolute -bottom-20 -left-20 w-96 h-96 bg-cyan-500/10 rounded-full blur-[100px] pointer-events-none"></div>
+        <div class="space-y-4 max-w-4xl relative z-10 pb-6 border-b border-dark-border">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs font-semibold">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-400 animate-pulse"></i>
+            <span>CONTENT REWARDS AI ENGINE UPGRADE</span>
+            <span class="bg-purple-500/20 text-[10px] px-1.5 py-0.5 rounded text-purple-200 border border-purple-400/30 font-mono">60% OFF PRO TIER</span>
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+            Automate &amp; Monetize Your Entire <span class="gradient-text">Content Creation &amp; Posting Workflow</span>
+          </h2>
+          <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-3xl">
+            Turn raw videos, podcasts, and digital assets into automated viral content pipelines. Effortlessly schedule and auto-post to social media for your own personal brands, paid client clipping deals, affiliate marketing offers, or digital info-product tutorials.
+          </p>
+        </div>
+        <div class="space-y-6 relative z-10">
+          <div>
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="target" class="w-4 h-4 text-cyan-400"></i> Select Your Monetization Strategy
+            </h3>
+            <p class="text-xs text-slate-400">Choose a primary workflow path to view automated capabilities.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-stretch">
+            <div class="sm:col-span-5 md:col-span-4 flex flex-col gap-2.5 sm:gap-3">
+              <button type="button" onclick="selectRevenueTab('brand')" id="rev-tab-brand" class="rev-tab-btn p-3 sm:p-4 rounded-xl text-left border border-purple-500 bg-purple-600/20 text-white transition-all shadow-md flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-1.5 sm:mb-2">
+                  <i data-lucide="user-check" class="w-4 h-4 sm:w-5 sm:h-5 text-purple-400"></i>
+                  <span class="text-[9px] sm:text-[10px] font-mono text-purple-300 bg-purple-950 px-1.5 py-0.5 rounded border border-purple-500/30">Active</span>
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-white mb-0.5">Personal Brands</div>
+                  <div class="text-[10px] sm:text-[11px] text-slate-400">Multi-channel omnipresence</div>
+                </div>
+              </button>
+              <button type="button" onclick="selectRevenueTab('clipping')" id="rev-tab-clipping" class="rev-tab-btn p-3 sm:p-4 rounded-xl text-left border border-dark-border bg-dark-bg/60 text-slate-300 hover:text-white hover:border-slate-700 transition-all flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-1.5 sm:mb-2">
+                  <i data-lucide="scissors" class="w-4 h-4 sm:w-5 sm:h-5 text-cyan-400"></i>
+                  <span class="text-[9px] sm:text-[10px] font-mono text-cyan-300 bg-cyan-950 px-1.5 py-0.5 rounded border border-cyan-500/30">Clip Deals</span>
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-white mb-0.5">Paid Brand Clipping</div>
+                  <div class="text-[10px] sm:text-[11px] text-slate-400">Podcast to viral clips</div>
+                </div>
+              </button>
+              <button type="button" onclick="selectRevenueTab('affiliate')" id="rev-tab-affiliate" class="rev-tab-btn p-3 sm:p-4 rounded-xl text-left border border-dark-border bg-dark-bg/60 text-slate-300 hover:text-white hover:border-slate-700 transition-all flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-1.5 sm:mb-2">
+                  <i data-lucide="dollar-sign" class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400"></i>
+                  <span class="text-[9px] sm:text-[10px] font-mono text-emerald-300 bg-emerald-950 px-1.5 py-0.5 rounded border border-emerald-500/30">Referrals</span>
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-white mb-0.5">Affiliate Promotion</div>
+                  <div class="text-[10px] sm:text-[11px] text-slate-400">Auto link injection in bio</div>
+                </div>
+              </button>
+              <button type="button" onclick="selectRevenueTab('infoproducts')" id="rev-tab-infoproducts" class="rev-tab-btn p-3 sm:p-4 rounded-xl text-left border border-dark-border bg-dark-bg/60 text-slate-300 hover:text-white hover:border-slate-700 transition-all flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-1.5 sm:mb-2">
+                  <i data-lucide="graduation-cap" class="w-4 h-4 sm:w-5 sm:h-5 text-pink-400"></i>
+                  <span class="text-[9px] sm:text-[10px] font-mono text-pink-300 bg-pink-950 px-1.5 py-0.5 rounded border border-pink-500/30">Courses</span>
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-white mb-0.5">Digital Info Products</div>
+                  <div class="text-[10px] sm:text-[11px] text-slate-400">Tutorial shorts to sales</div>
+                </div>
+              </button>
+            </div>
+            <div class="sm:col-span-7 md:col-span-8 glass-card rounded-2xl p-4 sm:p-6 lg:p-8 border border-dark-border flex flex-col justify-center">
+              <div id="tab-detail-body" class="w-full"></div>
+            </div>
+          </div>
+        </div>
+        <div class="relative z-10 glass-card rounded-2xl border-2 border-purple-500/50 p-6 sm:p-8 bg-gradient-to-r from-purple-950/40 via-dark-card to-cyan-950/40 glow-border space-y-6">
+          <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 border-b border-dark-border pb-6">
+            <div class="space-y-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-400/30">RECOMMENDED UPGRADE</span>
+                <span class="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                  <i data-lucide="shield-check" class="w-4 h-4"></i> Instant Activation
+                </span>
+              </div>
+              <h3 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Pro Automation Tier</h3>
+              <p class="text-xs sm:text-sm text-slate-300 max-w-xl">Unlock full multi-account scheduling, direct API social auto-posting, watermark removal, AI voice cloning, and unlimited clip generation.</p>
+            </div>
+            <div class="w-full lg:w-auto bg-dark-bg/90 p-5 rounded-2xl border border-dark-border flex flex-col sm:flex-row items-center gap-5 justify-between shrink-0">
+              <div class="text-center sm:text-left">
+                <div class="text-xs text-slate-400 font-medium">Pro Automation Plan</div>
+                <div class="text-3xl font-black text-white font-mono flex items-baseline justify-center sm:justify-start gap-1">$39 <span class="text-xs font-normal text-slate-400">/ month</span></div>
+                <span class="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">Auto-Post Unlimited</span>
+              </div>
+              <a href="{{UPGRADE_URL}}" target="_blank" rel="noopener noreferrer" class="px-6 py-3 rounded-xl bg-gradient-to-r from-purple-600 via-cyan-500 to-emerald-500 text-white font-extrabold text-xs shadow-lg shadow-purple-600/20 hover:shadow-purple-600/40 hover:scale-[1.02] transition-all flex items-center justify-center gap-2 text-center">
+                <i data-lucide="zap" class="w-4 h-4 text-amber-300"></i>
+                <span>Upgrade Now</span>
+              </a>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div class="flex items-center gap-2.5 text-slate-200"><i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>Unlimited Auto-Posted Short Videos</span></div>
+            <div class="flex items-center gap-2.5 text-slate-200"><i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>Direct API Scheduling to 6+ Networks</span></div>
+            <div class="flex items-center gap-2.5 text-slate-200"><i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>Dynamic Subtitles &amp; Auto-Clipping Engine</span></div>
+            <div class="flex items-center gap-2.5 text-slate-200"><i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>Automated Affiliate Link Injection</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      const revenueTabData = {
+        brand: {
+          title: "Personal & Business Brand Building",
+          subtitle: "Automate daily short-form video posting across all connected social channels.",
+          bullets: [
+            "Transforms long YouTube videos or text notes into vertical Reels/Shorts",
+            "Maintains strict brand color palette, fonts, and watermarks",
+            "Schedules native posts during high-engagement peak hours",
+          ],
+        },
+        clipping: {
+          title: "Paid Brand & Creator Clipping Deals",
+          subtitle: "Clip paid creator streams and podcasts to earn per-view payouts.",
+          bullets: [
+            "Viral hook detector clips peak retention moments automatically",
+            "Auto-tracks speaker faces for centered 9:16 vertical orientation",
+            "Consolidates view payouts across multiple creator clipping contracts",
+          ],
+        },
+        affiliate: {
+          title: "Affiliate Offer Promotion Funnels",
+          subtitle: "Auto-generate product reviews and inject tracked referral links.",
+          bullets: [
+            "Scrapes product URLs to generate high-converting short scripts",
+            "Injects affiliate links into first comment or bio redirect link",
+            "A/B tests multiple hook variations to boost conversion rates",
+          ],
+        },
+        infoproducts: {
+          title: "Digital Info Products & Video Tutorials",
+          subtitle: "Turn course modules and eBooks into viral tutorial teaser shorts.",
+          bullets: [
+            "Converts PDF curriculum slides into animated audio breakdown reels",
+            "Drives viewer traffic directly to digital checkout landing pages",
+            "Automates product updates & student testimonial highlights",
+          ],
+        },
+      };
+      function selectRevenueTab(tabKey) {
+        document.querySelectorAll(".rev-tab-btn").forEach((btn) => {
+          btn.classList.remove("border-purple-500", "bg-purple-600/20", "text-white", "shadow-md");
+          btn.classList.add("border-dark-border", "bg-dark-bg/60", "text-slate-300");
+        });
+        const activeBtn = document.getElementById("rev-tab-" + tabKey);
+        if (activeBtn) {
+          activeBtn.classList.remove("border-dark-border", "bg-dark-bg/60", "text-slate-300");
+          activeBtn.classList.add("border-purple-500", "bg-purple-600/20", "text-white", "shadow-md");
+        }
+        const data = revenueTabData[tabKey];
+        const container = document.getElementById("tab-detail-body");
+        if (!container || !data) return;
+        container.innerHTML = '<div class="space-y-4"><div class="border-b border-dark-border pb-4"><h4 class="text-xl font-bold text-white">' + data.title + '</h4></div><p class="text-sm text-slate-300 leading-relaxed">' + data.subtitle + '</p><div class="space-y-2.5 pt-2"><div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Key Automated Capabilities:</div><ul class="space-y-2 text-xs text-slate-200">' + data.bullets.map((b) => '<li class="flex items-start gap-2.5 bg-dark-bg/40 p-3 rounded-xl border border-dark-border/60"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i><span>' + b + "</span></li>").join("") + "</ul></div></div>";
+        if (window.lucide) lucide.createIcons();
+      }
+      selectRevenueTab("brand");
+      if (window.lucide) lucide.createIcons();
+    </script>
+    <!-- /lightning-only -->
+  </main>
+</div>
+<script>
+// The page's words in the editor's languages. page-text.json holds each English text (a whole sentence with its
+// inline tags as <0>…</0>, or a {named} template for text the script builds) in each language; gpu-panel.mjs puts
+// it in here. The page is translated once before its script runs, then every text the script adds is translated as
+// it lands, so the script itself stays in English. test/gpu-panel-page-text.test.ts and
+// test/browser/gpu-panel-text.spec.ts check that every text has every language.
+(() => {
+  const ALL = /*PAGE_TEXT*/ { languages: { en: "English" }, text: {} };
+  const INLINE = new Set(["STRONG", "EM", "B", "I", "SPAN", "A", "CODE", "BR", "KBD", "SMALL"]);
+  const ATTRS = ["placeholder", "title", "aria-label"];
+  const pick = () => {
+    const saved = (() => { try { return localStorage.getItem("ae-lang"); } catch { return null; } })();
+    if (saved && ALL.languages[saved]) return saved;
+    for (const l of navigator.languages || [navigator.language || "en"]) {
+      const code = String(l).toLowerCase().split("-")[0];
+      if (ALL.languages[code]) return code;
+    }
+    return "en";
+  };
+  // the server sends the visitor's language (ae_lang cookie, else the browser's); pick() is for a page opened as a file
+  const lang = ALL.lang && ALL.languages[ALL.lang] ? ALL.lang : pick();
+  const dict = (ALL.text && ALL.text[lang]) || {};
+  const missing = new Set();
+  const done = new Set(Object.values(dict).map((v) => v.replace(/\s+/g, " ").trim()));
+  window.__pageText = { lang, missing, languages: ALL.languages };
+  document.documentElement.lang = lang;
+  const norm = (s) => s.replace(/\s+/g, " ").trim();
+  const hasWords = (s) => /\p{L}{2}/u.test(s);
+  // {named} templates, longest first, as patterns.
+  const templates = Object.keys(dict).filter((k) => /\{[a-zA-Z]\w*\}/.test(k)).sort((a, b) => b.length - a.length).map((key) => {
+    const names = [];
+    const source = key.split(/(\{[a-zA-Z]\w*\})/).map((part) => {
+      const m = /^\{([a-zA-Z]\w*)\}$/.exec(part);
+      if (m) { names.push(m[1]); return "([\\s\\S]*?)"; } // a part may be empty (an optional piece)
+      return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }).join("");
+    return { key, names, re: new RegExp(`^${source}$`) };
+  });
+  /** The translation of one English text, or null. Text the dictionary does not have stays English. */
+  function tr(english) {
+    if (lang === "en" || !english || !hasWords(english)) return null;
+    if (Object.prototype.hasOwnProperty.call(dict, english)) return dict[english];
+    if (done.has(english)) return null; // already a translation: no template may take it apart again
+    for (const t of templates) {
+      const m = t.re.exec(english);
+      if (!m) continue;
+      let out = dict[t.key];
+      t.names.forEach((name, i) => { const v = m[i + 1]; out = out.split(`{${name}}`).join(v ? tr(norm(v)) ? v.match(/^\s*/)[0] + tr(norm(v)) + v.match(/\s*$/)[0] : v : ""); });
+      return out;
+    }
+    if (!done.has(english)) missing.add(english); // a text already in this language is not missing
+    return null;
+  }
+  window.pageT = (english) => tr(english) ?? english;
+  /** An element whose content is text and inline tags only: its key (tags as <n>…</n>) and its inline elements. */
+  function unit(el) {
+    const parts = [];
+    const inline = [];
+    const walk = (node) => {
+      for (const c of node.childNodes) {
+        if (c.nodeType === 3) parts.push(c.nodeValue);
+        else if (c.nodeType === 1 && INLINE.has(c.tagName)) {
+          const n = inline.push(c) - 1;
+          parts.push(`<${n}>`); walk(c); parts.push(`</${n}>`);
+        } else if (c.nodeType !== 8) return false;
+      }
+      return true;
+    };
+    if (!walk(el) || !inline.length && !el.childNodes.length) return null;
+    const key = norm(parts.join(""));
+    return hasWords(key.replace(/<\/?\d+>/g, "")) ? { key, inline } : null;
+  }
+  // what this translator wrote, so a later pass over the same element or text node leaves it alone
+  const wrote = new WeakMap();
+  function build(el, text, inline) {
+    const frag = document.createDocumentFragment();
+    const stack = [frag];
+    for (const piece of text.split(/(<\/?\d+>)/)) {
+      const m = /^<(\/?)(\d+)>$/.exec(piece);
+      if (!m) { if (piece) stack[stack.length - 1].appendChild(document.createTextNode(piece)); continue; }
+      if (m[1]) { if (stack.length > 1) stack.pop(); continue; }
+      const orig = inline[Number(m[2])];
+      if (!orig) continue;
+      const copy = orig.cloneNode(false);
+      stack[stack.length - 1].appendChild(copy);
+      if (orig.tagName !== "BR") stack.push(copy);
+    }
+    el.replaceChildren(frag);
+    const after = unit(el);
+    if (after) wrote.set(el, after.key);
+  }
+  function attrs(el) {
+    for (const a of ATTRS) {
+      const v = el.getAttribute && el.getAttribute(a);
+      const t = v && tr(norm(v));
+      if (t) el.setAttribute(a, t);
+    }
+  }
+  function textNode(node) {
+    const parent = node.parentNode;
+    if (parent && (parent.nodeName === "SCRIPT" || parent.nodeName === "STYLE")) return;
+    const v = node.nodeValue;
+    const key = norm(v || "");
+    if (!key || wrote.get(node) === key) return;
+    const t = tr(key);
+    if (t && t !== key) { node.nodeValue = v.match(/^\s*/)[0] + t + v.match(/\s*$/)[0]; wrote.set(node, norm(t)); }
+  }
+  function tree(root) {
+    if (root.nodeType === 3) return textNode(root);
+    if (root.nodeType !== 1 || root.tagName === "SCRIPT" || root.tagName === "STYLE" || root.hasAttribute("data-no-translate")) return;
+    attrs(root);
+    if (root.tagName === "TEXTAREA" || root.tagName === "INPUT") return;
+    // a single inline child and nothing else: translate inside it, so <label><span>Text</span></label> keys "Text"
+    const only = root.childNodes.length === 1 && root.firstChild.nodeType === 1 && INLINE.has(root.firstChild.tagName);
+    const u = !only && unit(root);
+    if (u && wrote.get(root) === u.key) return;
+    if (u) {
+      const t = tr(u.key);
+      if (t && t !== u.key) build(root, t, u.inline);
+      for (const el of u.inline) attrs(el);
+      return;
+    }
+    for (const c of [...root.childNodes]) tree(c);
+  }
+  window.__pageText.tree = tree;
+  // dialogs speak too
+  for (const fn of ["alert", "confirm", "prompt"]) {
+    const orig = window[fn].bind(window);
+    window[fn] = (msg, ...rest) => orig(msg == null ? msg : window.pageT(String(msg)), ...rest);
+  }
+  const start = () => {
+    document.title = window.pageT(document.title);
+    tree(document.body);
+    const seen = new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === "characterData") textNode(r.target);
+        else if (r.type === "attributes") attrs(r.target);
+        else for (const n of r.addedNodes) {
+          // text put into an element that is one sentence with tags: translate the whole element
+          const host = n.nodeType === 3 ? n.parentNode : null;
+          if (host && host.nodeType === 1 && host.childNodes.length > 1) tree(host); else tree(n);
+        }
+      }
+      seen.takeRecords(); // what this pass changed itself
+    });
+    seen.observe(document.body, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ATTRS });
+    // the language picker: in the header and on the sign-in card
+    for (const holder of document.querySelectorAll("[data-lang-pick]")) {
+      const id = "lang-" + Math.random().toString(36).slice(2, 8);
+      const label = document.createElement("label");
+      label.htmlFor = id;
+      label.textContent = "Language";
+      const select = document.createElement("select");
+      select.id = id;
+      for (const [code, name] of Object.entries(ALL.languages)) select.add(new Option(name, code, false, code === lang));
+      select.onchange = () => {
+        document.cookie = `ae_lang=${select.value};path=/;max-age=31536000;samesite=lax`;
+        try { localStorage.setItem("ae-lang", select.value); } catch {}
+        location.reload();
+      };
+      select.setAttribute("data-no-translate", "");
+      holder.replaceChildren(label, select);
+      tree(label);
+    }
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start, { once: true });
+})();
+</script>
+<script>
+const VOICES = {{VOICES}};
+{{SCRIPT_LANG}}
+const JOBS = {{JOBS}};
+const $ = (id) => document.getElementById(id);
+let publicBase = "";
+let publicFilesPending = null;
+function clientOrigin() {
+  return publicBase || location.origin;
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  if (res.status === 401 && path !== "/api/login") { showLogin(); throw new Error("sign in"); }
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 403 && data.mustChangePassword) { showFirstPassword(); throw new Error(data.error); }
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function showLogin() {
+  $("login").classList.remove("hidden");
+  $("app").classList.add("hidden");
+}
+function showApp() {
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+}
+/** AWS: signed in with the random first password, which must be replaced before anything else. */
+function showFirstPassword() {
+  showLogin();
+  $("password-login").classList.add("hidden");
+  $("first-password").classList.remove("hidden");
+}
+
+$("signin").onclick = async () => {
+  $("login-error").textContent = "";
+  try {
+    const result = await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("password").value }) });
+    $("password").value = "";
+    if (result.mustChangePassword) return showFirstPassword();
+    showApp();
+    boot();
+  } catch (err) {
+    $("login-error").textContent = err.message;
+  }
+};
+
+/** A label and its field: the label points at the first id in html (the field), so screen readers name it. */
+function field(name, html) {
+  const id = /\bid="([^"]+)"/.exec(html)?.[1];
+  return `<label${id ? ` for="${id}"` : ""}>${name}</label>${html}`;
+}
+
+function revokeChosenPreviews() {
+  for (const figure of document.querySelectorAll("figure[data-object-url]")) {
+    URL.revokeObjectURL(figure.dataset.objectUrl);
+  }
+}
+
+function renderFields() {
+  revokeChosenPreviews();
+  const spec = JOBS[$("kind").value];
+  const narrate = $("kind").value === "narrate";
+  $("blurb").textContent = narrate ? "" : spec.blurb;
+  $("blurb").classList.toggle("hidden", narrate || !spec.blurb);
+  if ($("kind").value === "i2v") {
+    renderImageVideo();
+    return;
+  }
+  if ($("kind").value === "lip_sync") {
+    renderLipSync();
+    return;
+  }
+  const parts = [];
+  if (spec.fields.includes("interview")) {
+    renderInterview();
+    return;
+  }
+  if (spec.fields.includes("text")) {
+    const note = $("kind").value === "scene" ? `<p class="muted">Optional. This is spoken, the still walks, and the voice is put on the mouth. Leave it empty for a silent clip.</p>` : "";
+    parts.push(field("Script", `<textarea id="f-text"></textarea>${note}`));
+  }
+  if (spec.fields.includes("prompt")) parts.push(field("Prompt", `<textarea id="f-prompt"></textarea>`));
+  if (spec.fields.includes("motionPrompt")) parts.push(field("Motion", `<textarea id="f-motion"></textarea>`));
+  if (spec.fields.includes("voice")) {
+    const opts = voiceOptions(true);
+    if (narrate) {
+      parts.push(`<label for="f-speech">Voice</label><select id="f-speech"><option value="ai">AI Voice</option><option value="clone">Voice Clone</option></select>`);
+      parts.push(`<div data-narrate="ai">${field("Voice", `<select id="f-voice">${opts}</select>`)}</div>`);
+      parts.push(`<div data-narrate="clone" class="hidden"><label for="f-ref">Reference Audio File</label><input id="f-ref" type="file" accept="audio/*" /><p class="muted">Upload a short voice recording.</p></div>`);
+    } else {
+      parts.push(field("Voice", `<select id="f-voice">${opts}</select>`));
+    }
+  }
+  if (spec.fields.includes("refAudio") && !narrate) parts.push(field("Reference clip", `<input id="f-ref" type="file" accept="audio/*" /><p class="muted">Optional. A short recording of the voice uses Chatterbox.</p>`));
+  if (spec.fields.includes("image")) parts.push(field("Image", `<input id="f-image" type="file" accept="image/*" />`));
+  if (spec.fields.includes("endImage")) parts.push(field("End frame", `<input id="f-end" type="file" accept="image/*" /><p class="muted">Optional. Wan moves from the first still to this one, the same as a 3090 scene.</p>`));
+  if (spec.fields.includes("images")) parts.push(field("More images", `<input id="f-image2" type="file" accept="image/*" aria-label="Second image" /><input id="f-image3" type="file" accept="image/*" aria-label="Third image" /><p class="muted">Optional. People and objects from each still are kept.</p>`));
+  if (spec.fields.includes("background")) parts.push(field("Background", `<input id="f-background" type="file" accept="image/*" /><p class="muted">Optional photo to place the subjects onto.</p>`));
+  if (spec.fields.includes("backgroundMode")) parts.push(field("Fit", `<select id="f-mode"><option value="auto">Automatic</option><option value="inpaint">Extend the photo</option><option value="redraw">New background</option></select><p class="muted">A small new edge is painted out from the photo. A larger change builds a new background and puts the subjects back on it.</p>`));
+  if (spec.fields.includes("editModel")) parts.push(field("Model", `<select id="f-model"><option value="">FLUX.2 klein (fast, holds the body)</option><option value="qwen-edit-2511">Qwen Image Edit 2511 (long instructions, text)</option></select>`));
+  if (spec.fields.includes("videoModel")) parts.push(field("Model", `<select id="f-model"><option value="">Wan 2.2 14B</option><option value="wan-5b">Wan 2.2 5B (faster, 24 fps, 5 s, no end frame)</option></select>`));
+  if (spec.fields.includes("video")) parts.push(field("Video", `<input id="f-video" type="file" accept="video/*" />`));
+  if (spec.fields.includes("audio")) parts.push(field("Audio", `<input id="f-audio" type="file" accept="audio/*" />`));
+  if (spec.fields.includes("count")) parts.push(field("How many", `<input id="f-count" type="number" min="1" max="16" step="1" value="1" /><p class="muted">Up to 16. Ones that fail the check are dropped.</p>`));
+  if (spec.fields.includes("removeBackground")) parts.push(field("Clear background", `<label><input id="f-clear" type="checkbox" /> Transparent PNG of the subject</label>`));
+  if (spec.fields.includes("reference")) parts.push(field("Reference face", `<input id="f-reference" type="file" accept="image/*" /><p class="muted">Optional. Keep only stills that match this face.</p>`));
+  if (spec.fields.includes("clearGlass")) parts.push(field("Clear glass", `<label><input id="f-glass" type="checkbox" /> Bottle, jar, or see-through packaging</label>`));
+  if (spec.fields.includes("durationSec")) parts.push(field("Seconds", `<input id="f-duration" type="number" min="1" max="5" step="0.1" value="4" />`));
+  if (spec.fields.includes("aspectRatio")) {
+    const videoFrame = spec.fields.includes("durationSec") || $("kind").value === "talk";
+    const defaultRatio = $("kind").value === "txt2img" ? "16:9" : "";
+    parts.push(frameField(videoFrame, defaultRatio));
+  }
+  if (spec.fields.includes("width")) parts.push(field("Width", `<input id="f-width" type="number" min="64" placeholder="optional" />`));
+  if (spec.fields.includes("height")) parts.push(field("Height", `<input id="f-height" type="number" min="64" placeholder="optional" />`));
+  $("fields").innerHTML = parts.join("");
+  const speech = $("f-speech");
+  if (speech) speech.onchange = toggleNarration;
+  if ($("f-text")) $("f-text").oninput = () => refreshMainTranslation();
+  if ($("f-voice")) $("f-voice").onchange = () => refreshMainTranslation();
+  bindCount();
+  bindFrameFields();
+  refreshMainTranslation();
+}
+
+function clampCount(input) {
+  if (!input || input.value === "") return;
+  const n = Math.round(Number(input.value));
+  const next = Number.isFinite(n) ? Math.min(16, Math.max(1, n)) : 1;
+  if (String(next) !== input.value) input.value = String(next);
+}
+
+function bindCount() {
+  const input = $("f-count");
+  if (!input) return;
+  input.oninput = () => clampCount(input);
+  input.onchange = () => clampCount(input);
+}
+
+const VIDEO_FRAMES = [
+  ["16:9", 832, 480],
+  ["9:16", 480, 832],
+  ["1:1", 480, 480],
+  ["4:5", 480, 608],
+  ["4:3", 640, 480],
+  ["3:4", 480, 640],
+  ["3:2", 720, 480],
+  ["2:3", 480, 720],
+  ["1.91:1", 832, 432],
+  ["21:9", 832, 352],
+];
+const STILL_FRAMES = [
+  ["9:16", 768, 1344],
+  ["2:3", 768, 1152],
+  ["4:5", 832, 1040],
+  ["3:4", 768, 1024],
+  ["1:1", 1024, 1024],
+  ["3:2", 1152, 768],
+  ["4:3", 1024, 768],
+  ["16:9", 1344, 768],
+  ["21:9", 1344, 576],
+];
+
+function frameField(video, selected = "") {
+  const frames = video ? VIDEO_FRAMES : STILL_FRAMES;
+  const options = [`<option value="">Custom</option>`].concat(frames.map(([ratio, width, height]) => {
+    const on = ratio === selected ? " selected" : "";
+    return `<option value="${ratio}" data-w="${width}" data-h="${height}"${on}>${ratio} · ${width} × ${height}</option>`;
+  }));
+  return field("Aspect ratio", `<select id="f-aspect">${options.join("")}</select>`);
+}
+
+function applyFrameChoice(select) {
+  const chosen = select.selectedOptions?.[0];
+  if (!chosen?.dataset?.w) return;
+  const width = $("f-width");
+  const height = $("f-height");
+  if (width) width.value = chosen.dataset.w;
+  if (height) height.value = chosen.dataset.h;
+}
+
+function bindFrameFields() {
+  const select = $("f-aspect");
+  if (!select || select.tagName !== "SELECT") return;
+  select.onchange = () => applyFrameChoice(select);
+  const markCustom = () => {
+    if (select.dataset.filling === "1") return;
+    select.value = "";
+  };
+  $("f-width")?.addEventListener("input", markCustom);
+  $("f-height")?.addEventListener("input", markCustom);
+  if (select.value) {
+    select.dataset.filling = "1";
+    applyFrameChoice(select);
+    select.dataset.filling = "";
+  }
+}
+
+function voiceOptions(withId = false) {
+  const groups = new Map();
+  for (const [id, name, language] of VOICES) {
+    const label = language || "English";
+    if (!groups.has(label)) groups.set(label, []);
+    const text = withId ? `${name} (${id})` : name;
+    groups.get(label).push(`<option value="${id}">${text}</option>`);
+  }
+  return [...groups.entries()].map(([label, opts]) => `<optgroup label="${label}">${opts.join("")}</optgroup>`).join("");
+}
+
+function toggleNarration() {
+  const cloning = $("f-speech")?.value === "clone";
+  document.querySelector("[data-narrate='ai']")?.classList.toggle("hidden", cloning);
+  document.querySelector("[data-narrate='clone']")?.classList.toggle("hidden", !cloning);
+  refreshMainTranslation();
+}
+
+function voiceSelectLang(select) {
+  const row = VOICES.find((voice) => voice[0] === select?.value);
+  return voiceLangCode(row?.[2] || "");
+}
+
+function voiceChoiceLabel(select) {
+  return select?.selectedOptions?.[0]?.textContent?.replace(/\s*\([^)]*\)\s*$/, "") || "This voice";
+}
+
+function ensureTranslationBox(anchor) {
+  const next = anchor.nextElementSibling;
+  if (next?.dataset?.translationBox === "1") return next;
+  const box = document.createElement("div");
+  box.dataset.translationBox = "1";
+  box.innerHTML = `<label>Translation</label><textarea data-translation></textarea><p class="muted" data-translation-note></p>`;
+  anchor.insertAdjacentElement("afterend", box);
+  return box;
+}
+
+function requestTranslation(box, text, source, target, done) {
+  const key = `${source}>${target}:${text}`;
+  api("/api/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, source, target }),
+  }).then((data) => {
+    if (box.dataset.key !== key) return;
+    const area = box.querySelector("[data-translation]");
+    if (area && area.dataset.edited !== "1") area.value = data.text || "";
+    if (done) done();
+  }).catch((err) => {
+    const note = box.querySelector("[data-translation-note]");
+    if (box.dataset.key !== key) return;
+    delete box.dataset.key;
+    if (note) note.textContent = err.message || "Could not translate.";
+  });
+}
+
+function refreshAnchorTranslation(anchor, target, voiceLabel, done) {
+  if (!anchor) return;
+  const existing = anchor.nextElementSibling?.dataset?.translationBox === "1" ? anchor.nextElementSibling : null;
+  const source = detectScriptLang(anchor.value);
+  if (!String(anchor.value || "").trim() || !source || !target || source === target) {
+    existing?.classList.add("hidden");
+    return;
+  }
+  const box = ensureTranslationBox(anchor);
+  box.classList.remove("hidden");
+  const note = box.querySelector("[data-translation-note]");
+  if (note) note.textContent = `This script looks like ${LANG_NAME[source] || "another language"}. ${voiceLabel} speaks ${LANG_NAME[target] || "another language"}. The voice reads the translation.`;
+  const key = `${source}>${target}:${anchor.value}`;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  const area = box.querySelector("[data-translation]");
+  if (area) {
+    area.value = "";
+    delete area.dataset.edited;
+    area.oninput = () => { area.dataset.edited = "1"; };
+  }
+  clearTimeout(anchor._translateTimer);
+  anchor._translateTimer = setTimeout(() => requestTranslation(box, anchor.value, source, target, done), 400);
+}
+
+function refreshMainTranslation() {
+  const script = $("f-text");
+  const speech = $("f-speech")?.value;
+  const ai = speech ? speech === "ai" : Boolean($("f-voice"));
+  if (!script || !ai) {
+    if (script?.nextElementSibling?.dataset?.translationBox === "1") script.nextElementSibling.classList.add("hidden");
+    return;
+  }
+  refreshAnchorTranslation(script, voiceSelectLang($("f-voice")), voiceChoiceLabel($("f-voice")), () => {
+    if ($("image-video")) renderScriptSegments();
+  });
+}
+
+function activeScript() {
+  const spoken = spokenFrom($("f-text"));
+  return spoken || $("f-text")?.value || "";
+}
+
+function spokenFrom(anchor) {
+  const box = anchor?.nextElementSibling;
+  if (!box || box.dataset.translationBox !== "1" || box.classList.contains("hidden")) return "";
+  return box.querySelector("[data-translation]")?.value.trim() || "";
+}
+
+function requireSpoken(anchor, original) {
+  const box = anchor?.nextElementSibling;
+  if (box?.dataset.translationBox === "1" && !box.classList.contains("hidden")) {
+    const spoken = box.querySelector("[data-translation]")?.value.trim() || "";
+    if (!spoken) throw new Error("Wait for the translation, or edit it, before starting.");
+    return spoken;
+  }
+  return String(original || "").trim();
+}
+
+function toggleEngine(select) {
+  const side = select.dataset.engine;
+  const chatter = select.value === "chatterbox";
+  document.querySelector(`[data-kokoro="${side}"]`)?.classList.toggle("hidden", chatter);
+  document.querySelector(`[data-chatter="${side}"]`)?.classList.toggle("hidden", !chatter);
+}
+
+function toggleBeatBg(row) {
+  const fresh = row.querySelector("[data-start]")?.value === "background";
+  row.querySelector("[data-new-bg]")?.classList.toggle("hidden", !fresh);
+}
+
+function refreshBeatStarts() {
+  const rows = [...document.querySelectorAll("#beats .beat")];
+  rows.forEach((row, index) => {
+    row.querySelector("[data-continue]")?.classList.toggle("hidden", index === 0);
+    const remove = row.querySelector("[data-remove-beat]");
+    if (remove) remove.disabled = rows.length === 1;
+  });
+}
+
+function addBeat(who) {
+  const box = document.getElementById("beats");
+  const row = document.createElement("div");
+  row.className = "beat";
+  row.dataset.who = who;
+  const title = who === "right" ? "Right" : "Left";
+  row.innerHTML = `<div class="row"><strong>${title}</strong><button type="button" class="ghost" data-remove-beat>Remove</button></div>
+    <label>Dialog</label><textarea data-dialog placeholder="What they say"></textarea>
+    <label>Motion <span class="muted">optional</span></label><textarea data-motion placeholder="A bus passes, they turn, the light changes"></textarea>
+    <div data-continue>
+      <label>Next scene</label>
+      <select data-start>
+        <option value="plate">Start fresh from the plate (sharpest)</option>
+        <option value="previous">Continue from the previous scene</option>
+        <option value="background">New background</option>
+      </select>
+      <label>Camera</label>
+      <select data-shot>
+        <option value="">Auto (two-shot, then singles on the speaker)</option>
+        <option value="two">Two-shot</option>
+        <option value="close">Single on the speaker</option>
+      </select>
+      <div data-new-bg class="hidden">
+        <label>Background</label>
+        <textarea data-bg-prompt placeholder="Describe the new place, or upload a photo"></textarea>
+        <input data-bg-file type="file" accept="image/*" />
+      </div>
+    </div>`;
+  box.appendChild(row);
+  row.querySelector("[data-remove-beat]").onclick = () => {
+    if (box.children.length === 1) return;
+    row.remove();
+    refreshBeatStarts();
+  };
+  row.querySelector("[data-start]").onchange = () => toggleBeatBg(row);
+  const dialog = row.querySelector("[data-dialog]");
+  dialog.oninput = () => refreshInterviewLines();
+  refreshBeatStarts();
+  refreshInterviewLines();
+}
+
+function sideVoiceLang(who) {
+  if ($(`f-${who}-engine`)?.value === "chatterbox") return "";
+  return voiceSelectLang($(`f-${who}-voice`));
+}
+
+function refreshInterviewLines() {
+  if (!$("beats")) return;
+  for (const row of $("beats").querySelectorAll(".beat")) {
+    const who = row.dataset.who === "right" ? "right" : "left";
+    refreshAnchorTranslation(row.querySelector("[data-dialog]"), sideVoiceLang(who), voiceChoiceLabel($(`f-${who}-voice`)));
+  }
+}
+
+function renderInterview() {
+  revokeChosenPreviews();
+  const voices = voiceOptions();
+  const column = (side, label) => `<div>
+    <h2>${label}</h2>
+    <label for="f-${side}-prompt">Character</label>
+    <textarea id="f-${side}-prompt" placeholder="A person, a Pixar character, an animal…"></textarea>
+    <label for="f-${side}-image">${label} photo</label>
+    <input id="f-${side}-image" type="file" accept="image/*" />
+    <label for="f-${side}-engine">Voice</label>
+    <select id="f-${side}-engine" data-engine="${side}"><option value="kokoro">AI Voice</option><option value="chatterbox">Voice Clone</option></select>
+    <div data-kokoro="${side}"><label for="f-${side}-voice">Voice</label><select id="f-${side}-voice">${voices}</select></div>
+    <div data-chatter="${side}" class="hidden"><label for="f-${side}-ref">Voice recording</label><input id="f-${side}-ref" type="file" accept="audio/*" /><p class="muted">A short clip of the voice.</p></div>
+  </div>`;
+  $("fields").innerHTML = `<div class="pair">${column("left", "Left")}${column("right", "Right")}</div>
+    <h2>Background</h2>
+    <label for="f-bg-prompt">Place</label>
+    <textarea id="f-bg-prompt" placeholder="A city sidewalk in the afternoon"></textarea>
+    <label for="f-background">Background photo</label>
+    <input id="f-background" type="file" accept="image/*" />
+    ${frameField(true, "16:9")}
+    ${field("Width", `<input id="f-width" type="number" min="64" placeholder="optional" />`)}
+    ${field("Height", `<input id="f-height" type="number" min="64" placeholder="optional" />`)}
+    <p class="muted">A ratio fills the width and height. Custom keeps whatever you type. Empty boxes stay 832×480.</p>
+    <h2>Edit</h2>
+    <label><input id="f-opening" type="checkbox" checked /> Open on the empty place (1.5 s, slow drift) before the first two-shot</label>
+    <label><input id="f-jcut" type="checkbox" checked /> J-cut: the answer is heard just before the cut to the speaker</label>
+    <label><input id="f-stillcache" type="checkbox" checked /> Reuse stills drawn before for the same descriptions and size</label>
+    <label for="f-plates">Two-shot drafts</label>
+    <select id="f-plates"><option value="1">One (fastest)</option><option value="2">Two, keep the better layout</option><option value="3" selected>Three, keep the best layout</option></select>
+    <p class="muted">A captions file (SRT) is saved beside the video, timed from the voices.</p>
+    <h2>Street Interview</h2>
+    <p class="muted">Each line is one clip; a long line is split on its own. The camera alternates between the two-shot and a single on the speaker. The next line starts fresh from the plate, continues from the previous scene, or starts on a new background.</p>
+    <div id="beats"></div>
+    <p class="row"><button type="button" class="ghost" id="add-left">+ Left</button><button type="button" class="ghost" id="add-right">+ Right</button></p>`;
+  addBeat("left");
+  $("add-left").onclick = () => addBeat("left");
+  $("add-right").onclick = () => addBeat("right");
+  for (const select of $("fields").querySelectorAll("[data-engine]")) {
+    select.onchange = () => {
+      toggleEngine(select);
+      refreshInterviewLines();
+    };
+  }
+  for (const select of $("fields").querySelectorAll("[id$='-voice']")) {
+    select.onchange = () => refreshInterviewLines();
+  }
+  bindFrameFields();
+}
+
+function hasEndImage() {
+  return Boolean($("f-end")?.files?.[0] || reuseKeys.has("end"));
+}
+
+function toggleImageVideo() {
+  const root = $("image-video");
+  if (!root) return;
+  const speech = $("f-speech")?.value || "none";
+  const speaking = speech !== "none";
+  const end = hasEndImage();
+  const show = (name, on) => root.querySelector(`[data-iv="${name}"]`)?.classList.toggle("hidden", !on);
+  show("script", speech === "ai" || speech === "clone");
+  show("voice", speech === "ai");
+  show("clone", speech === "clone");
+  show("audio", speech === "audio");
+  show("video", root.dataset.video === "1");
+  renderScriptSegments();
+  const note = $("iv-note");
+  if (note) {
+    if (!speaking && end) note.textContent = "The clip moves from the first image to the end image.";
+    else if (!speaking) note.textContent = "The motion prompt moves the still.";
+    else if (end) note.textContent = "A speaking clip starts from the first image only: remove the end image, or leave the voice out.";
+    else note.textContent = "The voice moves the person, including the mouth (Wan S2V).";
+  }
+  refreshMainTranslation();
+}
+
+function renderImageVideo() {
+  extraSegments = [];
+  uploadedAudioSec = 0;
+  revokeChosenPreviews();
+  const voices = voiceOptions(true);
+  $("fields").innerHTML = `<div id="image-video">
+    <div class="pair">
+      <div>
+        <label for="f-image">Starting Image</label>
+        <input id="f-image" type="file" accept="image/*" />
+      </div>
+      <div>
+        <label for="f-end">Ending Image</label>
+        <input id="f-end" type="file" accept="image/*" />
+        <p class="muted">Optional. The clip moves from the first image to this one.</p>
+      </div>
+    </div>
+    <label for="f-image2">More images</label>
+    <input id="f-image2" type="file" accept="image/*" aria-label="Second image" />
+    <input id="f-image3" type="file" accept="image/*" aria-label="Third image" />
+    <p class="muted">Optional.</p>
+    <div data-iv="video" class="hidden">
+      <label for="f-video">Video</label>
+      <input id="f-video" type="file" accept="video/*" />
+    </div>
+    <label for="f-motion">Motion</label>
+    <textarea id="f-motion"></textarea>
+    <label for="f-speech">Voice</label>
+    <select id="f-speech">
+      <option value="none">None</option>
+      <option value="ai">AI Voice</option>
+      <option value="clone">Voice Clone</option>
+      <option value="audio">Audio</option>
+    </select>
+    <div data-iv="script" class="hidden"><label for="f-text">Script</label><textarea id="f-text"></textarea></div>
+    <div data-iv="voice" class="hidden"><label for="f-voice">AI Voice</label><select id="f-voice">${voices}</select></div>
+    <div data-iv="clone" class="hidden"><label for="f-ref">Reference Audio File</label><input id="f-ref" type="file" accept="audio/*" /><p class="muted">Upload a short voice recording.</p></div>
+    <div data-iv="audio" class="hidden"><label for="f-audio">Audio</label><input id="f-audio" type="file" accept="audio/*" /></div>
+    <p id="iv-note" role="status" class="muted"></p>
+    <div data-iv="seconds">
+      <label for="f-duration">Seconds</label>
+      <input id="f-duration" type="number" min="1" max="5" step="0.1" value="4" />
+      <p id="duration-note" role="status" class="muted"></p>
+    </div>
+    <div id="iv-segments"></div>
+    ${field("Fit", `<select id="f-mode"><option value="auto">Automatic</option><option value="inpaint">Extend the photo</option><option value="redraw">New background</option></select>`)}
+    ${frameField(true, "16:9")}
+    ${field("Width", `<input id="f-width" type="number" min="64" placeholder="optional" />`)}
+    ${field("Height", `<input id="f-height" type="number" min="64" placeholder="optional" />`)}
+  </div>`;
+  $("f-speech").onchange = toggleImageVideo;
+  if ($("f-text")) $("f-text").oninput = () => {
+    refreshMainTranslation();
+    renderScriptSegments();
+  };
+  if ($("f-voice")) $("f-voice").onchange = () => {
+    refreshMainTranslation();
+    renderScriptSegments();
+  };
+  bindSeconds($("f-duration"));
+  const audio = $("f-audio");
+  if (audio) audio.onchange = () => {
+    uploadedAudioSec = 0;
+    const file = audio.files?.[0];
+    if (!file) {
+      syncOpeningDuration();
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const probe = new Audio();
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => {
+      uploadedAudioSec = Number.isFinite(probe.duration) ? probe.duration : 0;
+      URL.revokeObjectURL(url);
+      syncOpeningDuration();
+    };
+    probe.onerror = () => {
+      uploadedAudioSec = 0;
+      URL.revokeObjectURL(url);
+      syncOpeningDuration();
+    };
+    probe.src = url;
+  };
+  toggleImageVideo();
+  bindFrameFields();
+}
+
+const WORDS_PER_SEGMENT = 12;
+const SEGMENT_MAX_SEC = 5;
+let extraSegments = [];
+let uploadedAudioSec = 0;
+
+function speechSeconds(text) {
+  const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
+  if (!words) return 0;
+  return Math.min(SEGMENT_MAX_SEC, Math.max(1, Math.round((words / 2.5) * 10) / 10));
+}
+
+function clampSeconds(value, fallback = 4) {
+  const n = Number(value);
+  const sec = Number.isFinite(n) && n > 0 ? n : fallback;
+  return Math.min(SEGMENT_MAX_SEC, Math.max(1, Math.round(sec * 10) / 10));
+}
+
+function bindSeconds(input) {
+  if (!input || input.dataset.bound) return;
+  input.dataset.bound = "1";
+  input.addEventListener("input", () => {
+    if (input.disabled || input.value === "") return;
+    if (Number(input.value) > SEGMENT_MAX_SEC) input.value = String(SEGMENT_MAX_SEC);
+  });
+  input.addEventListener("change", () => {
+    if (input.disabled || input.value === "") return;
+    input.value = clampSeconds(input.value);
+  });
+}
+
+function syncOpeningDuration() {
+  const input = $("f-duration");
+  const note = $("duration-note");
+  const label = document.querySelector("#image-video label[for='f-duration']");
+  if (!input) return;
+  const video = $("image-video")?.dataset.video === "1";
+  input.closest("[data-iv='seconds']")?.classList.toggle("hidden", video);
+  if (video) return;
+  const speech = $("f-speech")?.value || "none";
+  const scripted = speech === "ai" || speech === "clone";
+  const first = scripted ? splitScriptForScenes(activeScript())[0] || "" : "";
+  const spoken = speechSeconds(first);
+  const cards = $("iv-segments")?.querySelectorAll(".beat").length || 0;
+  if (label) label.textContent = cards ? "Segment 1" : "Seconds";
+  if (spoken) {
+    input.value = spoken;
+    input.disabled = true;
+    if (note) note.textContent = `Follows the line (~${spoken}s, max 5s). Add a segment to make it longer.`;
+    return;
+  }
+  if (speech === "audio" && uploadedAudioSec > 0) {
+    const sec = clampSeconds(uploadedAudioSec);
+    input.value = sec;
+    input.disabled = true;
+    if (note) note.textContent = uploadedAudioSec > SEGMENT_MAX_SEC
+      ? "This clip uses the first 5 seconds of the audio. Add a segment to make the video longer."
+      : `Follows the audio (~${sec}s, max 5s). Add a segment to make it longer.`;
+    return;
+  }
+  input.disabled = false;
+  if (input.value === "" || Number(input.value) > SEGMENT_MAX_SEC || Number(input.value) < 1) input.value = clampSeconds(input.value);
+  if (note) note.textContent = "Up to 5 seconds. Add a segment to make it longer.";
+}
+
+function splitScriptForScenes(script) {
+  const words = String(script || "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  if (words.length <= WORDS_PER_SEGMENT) return [words.join(" ")];
+  const chunks = [];
+  let i = 0;
+  while (i < words.length) {
+    let end = Math.min(i + WORDS_PER_SEGMENT, words.length);
+    if (end < words.length) {
+      for (let j = end; j > i + 1; j--) {
+        if (/[.!?]$/.test(words[j - 1] || "")) {
+          end = j;
+          break;
+        }
+      }
+    }
+    chunks.push(words.slice(i, end).join(" "));
+    i = end;
+  }
+  return chunks;
+}
+
+function readSegmentCard(row) {
+  const typed = row.querySelector("[data-seg-text]");
+  return {
+    text: typed ? typed.value : row.querySelector(".seg-text")?.textContent || "",
+    motion: row.querySelector("[data-seg-motion]")?.value || "",
+    durationSec: clampSeconds(row.querySelector("[data-seg-seconds]")?.value),
+    start: row.querySelector("[data-start]")?.value === "image" ? "image" : "previous",
+    endOnNext: Boolean(row.querySelector("[data-end-on-next]")?.checked),
+    file: row.querySelector("[data-seg-image]")?.files?.[0] || null,
+    extra: row.dataset.extra === "1",
+  };
+}
+
+function renderScriptSegments(saved) {
+  const box = $("iv-segments");
+  if (!box) return;
+  if ($("image-video")?.dataset.video === "1") {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    syncOpeningDuration();
+    return;
+  }
+  const speech = $("f-speech")?.value || "none";
+  const scripted = speech === "ai" || speech === "clone";
+  const parts = scripted ? splitScriptForScenes(activeScript()) : [];
+  const overflow = parts.slice(1);
+  if (Array.isArray(saved) && saved.length > 1) {
+    const cards = saved.slice(1);
+    extraSegments = cards.slice(overflow.length).map((card) => ({
+      text: card.text || "",
+      motion: card.motion || "",
+      durationSec: card.durationSec,
+      start: card.start === "image" ? "image" : "previous",
+      endOnNext: card.endOnNext === true,
+      file: null,
+    }));
+  } else if (saved !== "keep") {
+    extraSegments = [...box.querySelectorAll(".beat[data-extra='1']")].map(readSegmentCard);
+  }
+  const openEnd = Array.isArray(saved) && saved.length ? saved[0]?.endOnNext === true : Boolean(box.querySelector("[data-open-end] input")?.checked);
+  const overflowChoices = Array.isArray(saved) && saved.length > 1
+    ? saved.slice(1, 1 + overflow.length)
+    : [...box.querySelectorAll(".beat[data-extra='0']")].map(readSegmentCard);
+  const cards = [
+    ...overflow.map((text, index) => ({ text, motion: overflowChoices[index]?.motion || "", durationSec: overflowChoices[index]?.durationSec, start: overflowChoices[index]?.start || "previous", endOnNext: Boolean(overflowChoices[index]?.endOnNext), file: overflowChoices[index]?.file || null, extra: false })),
+    ...extraSegments.map((card) => ({ ...card, extra: true })),
+  ].slice(0, 11);
+  const scriptField = (card) => scripted
+    ? card.extra
+      ? `<label>Script</label><textarea data-seg-text placeholder="Leave empty for motion only">${esc(card.text || "")}</textarea>`
+      : `<p class="muted seg-text">${esc(card.text)}</p>`
+    : "";
+  const rows = cards.map((card, index) => {
+    const last = index === cards.length - 1;
+    const start = card.start === "image" ? "image" : "previous";
+    const remove = card.extra ? `<button type="button" class="ghost" data-remove-segment>Remove</button>` : "";
+    const end = last ? "" : `<label class="check"><input data-end-on-next type="checkbox"${card.endOnNext ? " checked" : ""} /> End on the next starting frame</label>`;
+    const spoken = speechSeconds(card.text);
+    const seconds = spoken || clampSeconds(card.durationSec);
+    const secondsNote = spoken ? `Follows the line (~${seconds}s, max 5s).` : "Up to 5 seconds. Add a segment to make it longer.";
+    return `<div class="beat" data-extra="${card.extra ? "1" : "0"}"><div class="row"><strong>Segment ${index + 2}</strong>${remove}</div>${scriptField(card)}<label>Motion <span class="muted">optional</span></label><textarea data-seg-motion placeholder="How this clip should move">${esc(card.motion || "")}</textarea><label>Seconds</label><input data-seg-seconds type="number" min="1" max="5" step="0.1" value="${seconds}"${spoken ? " disabled" : ""} /><p class="muted">${secondsNote}</p><label>Start</label><select data-start><option value="previous"${start === "previous" ? " selected" : ""}>Previous segment's last frame</option><option value="image"${start === "image" ? " selected" : ""}>Different starting frame</option></select><div data-new-image class="${start === "image" ? "" : "hidden"}"><label>Starting frame</label><input data-seg-image type="file" accept="image/*" /></div>${end}</div>`;
+  }).join("");
+  const openingEnd = cards.length ? `<label class="check" data-open-end><input type="checkbox"${openEnd ? " checked" : ""} /> End on the next starting frame</label><p class="muted">The first clip moves toward segment 2's starting frame when that segment has its own picture.</p>` : "";
+  box.classList.remove("hidden");
+  box.innerHTML = `<p class="muted">Add a segment to keep going, with a script or as motion only. A blank motion uses the Motion above. Each one shows in the job list when it finishes, then they are joined into one video.</p>${openingEnd}${rows}<p class="row"><button type="button" class="ghost" id="add-segment">Add segment</button></p>`;
+  const add = $("add-segment");
+  if (add) add.disabled = cards.length >= 11;
+  if (add) add.onclick = () => {
+    extraSegments = [...box.querySelectorAll(".beat[data-extra='1']")].map(readSegmentCard);
+    extraSegments.push({ text: "", motion: "", durationSec: 4, start: "previous", endOnNext: false, file: null });
+    renderScriptSegments("keep");
+  };
+  box.querySelectorAll("[data-remove-segment]").forEach((button) => {
+    button.onclick = () => {
+      const row = button.closest(".beat");
+      const extras = [...box.querySelectorAll(".beat[data-extra='1']")];
+      extraSegments = extras.filter((item) => item !== row).map(readSegmentCard);
+      renderScriptSegments("keep");
+    };
+  });
+  box.querySelectorAll("[data-seg-seconds]").forEach(bindSeconds);
+  box.querySelectorAll("[data-seg-text]").forEach((area) => {
+    area.oninput = () => {
+      if ($("f-speech")?.value === "ai") refreshAnchorTranslation(area, voiceSelectLang($("f-voice")), voiceChoiceLabel($("f-voice")), () => area.oninput());
+      const row = area.closest(".beat");
+      const seconds = row?.querySelector("[data-seg-seconds]");
+      const hint = seconds?.nextElementSibling;
+      const spoken = speechSeconds(spokenFrom(area) || area.value);
+      if (!seconds) return;
+      if (spoken) {
+        seconds.value = spoken;
+        seconds.disabled = true;
+        if (hint) hint.textContent = `Follows the line (~${spoken}s, max 5s).`;
+      } else {
+        seconds.disabled = false;
+        if (hint) hint.textContent = "Up to 5 seconds. Add a segment to make it longer.";
+      }
+    };
+  });
+  box.querySelectorAll("[data-start]").forEach((select) => {
+    select.onchange = () => {
+      select.closest(".beat")?.querySelector("[data-new-image]")?.classList.toggle("hidden", select.value !== "image");
+    };
+  });
+  box.querySelectorAll(".beat").forEach((row) => {
+    const file = cards[[...box.querySelectorAll(".beat")].indexOf(row)]?.file;
+    const input = row.querySelector("[data-seg-image]");
+    if (!file || !input) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+  });
+  if ($("f-speech")?.value === "ai") {
+    box.querySelectorAll("[data-seg-text]").forEach((area) => {
+      refreshAnchorTranslation(area, voiceSelectLang($("f-voice")), voiceChoiceLabel($("f-voice")), () => area.oninput());
+    });
+  }
+  syncOpeningDuration();
+}
+
+function collectSegments() {
+  const box = $("iv-segments");
+  if (!box || box.classList.contains("hidden")) return [];
+  const cards = [...box.querySelectorAll(".beat")];
+  if (!cards.length) return [];
+  const speech = $("f-speech")?.value || "none";
+  const scripted = speech === "ai" || speech === "clone";
+  const source = scripted ? requireSpoken($("f-text"), $("f-text")?.value || "") : "";
+  const parts = scripted ? splitScriptForScenes(source) : [];
+  const firstText = scripted ? parts[0] || source.trim() : "";
+  return [{
+    text: firstText,
+    motion: $("f-motion")?.value.trim() || "",
+    durationSec: clampSeconds($("f-duration")?.value),
+    start: "previous",
+    endOnNext: Boolean(box.querySelector("[data-open-end] input")?.checked),
+    file: null,
+  }, ...cards.map((row) => {
+    const card = readSegmentCard(row);
+    const typed = row.querySelector("[data-seg-text]");
+    if (typed) card.text = requireSpoken(typed, card.text);
+    return card;
+  })];
+}
+
+function imageVideoPlan() {
+  const speech = $("f-speech")?.value || "none";
+  const speaking = speech !== "none";
+  const end = hasEndImage();
+  if (!speaking) return { kind: end ? "scene" : "i2v" };
+  // Every speaking clip is Wan S2V from the starting image (MuseTalk removed 2026-12-03).
+  return { kind: "talk" };
+}
+
+function fillImageVideo(job) {
+  const form = job.form || {};
+  const sources = job.sources || [];
+  const hasRef = sources.some((source) => source.key === "ref");
+  const hasAudio = sources.some((source) => source.key === "audio");
+  let speech = "none";
+  if (hasRef) speech = "clone";
+  else if (form.source === "image_audio" || (hasAudio && !form.text)) speech = "audio";
+  else if (form.text || job.kind === "talk" || job.kind === "lip_sync") speech = "ai";
+  if ($("f-speech")) $("f-speech").value = speech;
+  toggleImageVideo();
+}
+
+function renderLipSync() {
+  revokeChosenPreviews();
+  const source = document.getElementById("f-source")?.value || "image_voice";
+  const modes = [
+    ["image_voice", "Image, prompt, script, and voice"],
+    ["image_audio", "Image, prompt, and audio"],
+  ];
+  const voices = voiceOptions(true);
+  const parts = [`<label for="f-source">Start from</label><select id="f-source">${modes.map(([id, label]) => `<option value="${id}"${id === source ? " selected" : ""}>${label}</option>`).join("")}</select>`];
+  parts.push(field("Image", `<input id="f-image" type="file" accept="image/*" />`));
+  parts.push(field("Prompt", `<textarea id="f-motion" placeholder="He walks forward and looks at the camera"></textarea>`));
+  parts.push(field("Seconds", `<input id="f-duration" type="number" min="1" max="5" step="0.1" value="4" />`));
+  parts.push(frameField(true));
+  parts.push(field("Width", `<input id="f-width" type="number" min="64" placeholder="optional" />`));
+  parts.push(field("Height", `<input id="f-height" type="number" min="64" placeholder="optional" />`));
+  parts.push(field("Fit", `<select id="f-mode"><option value="auto">Automatic</option><option value="inpaint">Extend the photo</option><option value="redraw">New background</option></select>`));
+  if (source === "image_voice") {
+    parts.push(field("Script", `<textarea id="f-text"></textarea>`));
+    parts.push(field("Voice", `<select id="f-voice">${voices}</select>`));
+    parts.push(field("Reference clip", `<input id="f-ref" type="file" accept="audio/*" /><p class="muted">Optional. A short recording of the voice uses Chatterbox instead of the stock voice.</p>`));
+  }
+  if (source === "image_audio") parts.push(field("Audio", `<input id="f-audio" type="file" accept="audio/*" />`));
+  $("fields").innerHTML = parts.join("");
+  $("f-source").onchange = renderLipSync;
+  bindFrameFields();
+}
+
+function pill(ok, label) {
+  return `<span class="pill ${ok ? "ok" : "bad"}">${label}</span>`;
+}
+
+function showAccountOffer(linked) {
+  const upsell = $("cra-upsell");
+  const app = $("account-app");
+  if (upsell) upsell.classList.toggle("hidden", Boolean(linked));
+  if (app) app.classList.toggle("hidden", !linked);
+}
+
+async function refreshStatus() {
+  const data = await api("/api/status");
+  const r = data.ready;
+  $("ready").innerHTML = [
+    pill(r.narration, "Narration"),
+    pill(r.chatterbox, "Chatterbox"),
+    pill(r.talkingStill, "Talking still"),
+    pill(r.comfyInstalled, "ComfyUI"),
+  ].join(" ");
+  showModels(data.models);
+  publicBase = data.publicBase || "";
+  const passwordFile = $("password-file");
+  if (passwordFile && data.passwordFile) passwordFile.textContent = data.passwordFile;
+  showAccountOffer(data.accountLinked);
+  showTls(data.tls);
+  const account = $("account-msg");
+  if (account && data.accountLinked && !account.textContent) {
+    account.textContent = "This machine is connected and will take that account’s image and video jobs.";
+  }
+  $("public-url").textContent = clientOrigin() || "waiting for this studio’s address";
+  const files = $("public-files");
+  if (files && publicFilesPending === null && document.activeElement !== files) {
+    files.checked = data.publicFiles !== false;
+  }
+  $("rest-url").textContent = clientOrigin() + data.restPath;
+  $("workflows").innerHTML = data.workflows.map((f) => `<li>${f.name} ${f.present ? "· " + new Date(f.updatedAt).toLocaleString() : "· missing"}</li>`).join("");
+}
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+}
+
+function progressHtml(job) {
+  if (!job.progress?.max) return "";
+  const pct = Math.max(0, Math.min(100, Math.round((job.progress.value / job.progress.max) * 100)));
+  return `<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${job.progress.max}" aria-valuenow="${job.progress.value}"><div style="width:${pct}%"></div></div><div class="muted">${esc(job.progress.phase || "Working")} · ${job.progress.value} / ${job.progress.max}</div>`;
+}
+
+function mediaHtml(job) {
+  const name = (job.outputName || "").toLowerCase();
+  const urls = Array.isArray(job.files) && job.files.length ? job.files : job.file ? [job.file] : [];
+  if (!urls.length) return "";
+  if (name.endsWith(".wav") || name.endsWith(".mp3")) return `<audio controls src="${job.file}" preload="metadata"></audio>`;
+  if (name.endsWith(".mp4") || name.endsWith(".webm") || name.endsWith(".mov")) {
+    return `<details class="clip"><summary>Watch</summary><video controls playsinline preload="metadata" src="${job.file}"></video></details>`;
+  }
+  if (name.endsWith(".glb") || name.endsWith(".gltf") || name.endsWith(".vrm")) {
+    return `<p class="muted">3D preview</p><model-viewer src="${esc(job.file)}" camera-controls touch-action="pan-y" auto-rotate shadow-intensity="0.4" alt="3D preview"></model-viewer>`;
+  }
+  if (/\.(png|jpe?g|webp|gif|svg)$/.test(name)) {
+    return urls.map((url) => `<details class="clip"><summary>View</summary><img src="${esc(url)}" alt=""></details>`).join("");
+  }
+  return "";
+}
+
+let connectedDestinations = [];
+
+/** A Save button per connected service on a finished job (AWS connections). */
+function saveHtml(job) {
+  if (job.status !== "done" || !connectedDestinations.length) return "";
+  return `<div class="row save-row">${connectedDestinations.map((d) => {
+    const saved = job.saved && job.saved[d.provider];
+    if (saved && !saved.error) return `<span class="muted">Saved to ${esc(d.label)}</span>`;
+    const failed = saved && saved.error ? ` title="${esc(saved.error)}"` : "";
+    return `<button type="button" class="ghost" data-save-job="${esc(job.id)}" data-provider="${esc(d.provider)}"${failed}>${saved && saved.error ? `Retry: save to ${esc(d.label)}` : `Save to ${esc(d.label)}`}</button>`;
+  }).join(" ")}</div>`;
+}
+
+function upscaleHtml(job) {
+  if (!job.upscalable) return "";
+  const w = Number(job.width) || "";
+  const h = Number(job.height) || "";
+  const video = /\.(mp4|webm|mov)$/i.test(job.outputName || "") ? "1" : "";
+  return `<form class="upscale" data-id="${esc(job.id)}" data-w="${esc(w)}" data-h="${esc(h)}" data-video="${video}">
+    <div>Original <strong class="size original">—</strong></div>
+    <div class="actions">
+      <button class="ghost" type="button" data-fill="2">2×</button>
+      <button class="ghost" type="button" data-fill="4">4×</button>
+      <label>Multiplier <input name="scale" inputmode="decimal" placeholder="1.5" /></label>
+      <label>Width <input name="width" inputmode="numeric" placeholder="1920" /></label>
+    </div>
+    <div>Output <strong class="size output">Pick 2×, 4×, or a multiplier.</strong></div>
+    <div><button type="submit">Upscale</button></div>
+  </form>`;
+}
+
+function evenPx(value, video) {
+  let n = Math.max(2, Math.round(Number(value)));
+  if (video && n % 2) n += 1;
+  return n;
+}
+
+function paintUpscale(form) {
+  const size = sourcePixels(form);
+  const original = form.querySelector(".original");
+  const output = form.querySelector(".output");
+  if (original) original.textContent = size.w > 0 && size.h > 0 ? `${size.w} × ${size.h}` : "—";
+  if (!output) return;
+  if (!(size.w > 0) || !(size.h > 0)) {
+    output.textContent = "Pick 2×, 4×, or a multiplier.";
+    return;
+  }
+  const video = Boolean(form.dataset.video);
+  const typedWidth = Number(form.querySelector("[name=width]")?.value);
+  const typedScale = Number(form.querySelector("[name=scale]")?.value);
+  let width = 0;
+  let height = 0;
+  let scale = 0;
+  if (typedWidth > 1) {
+    width = evenPx(typedWidth, video);
+    height = evenPx((width * size.h) / size.w, video);
+    scale = width / size.w;
+  } else if (typedScale > 0) {
+    scale = typedScale;
+    width = evenPx(size.w * scale, video);
+    height = evenPx(size.h * scale, video);
+  }
+  if (!(scale > 1)) {
+    output.textContent = "Pick 2×, 4×, or a multiplier.";
+    return;
+  }
+  if (scale > 4.02) {
+    output.textContent = "Multiplier can be up to 4.";
+    return;
+  }
+  if (Math.max(width, height) > 3840) {
+    output.textContent = "That size is too large. The long side stays at or under 3840.";
+    return;
+  }
+  const mult = Number.isInteger(scale) ? String(scale) : String(Math.round(scale * 1000) / 1000);
+  output.textContent = `${width} × ${height} · ${mult}×`;
+}
+
+function sourcePixels(form) {
+  const w = Number(form.dataset.w);
+  const h = Number(form.dataset.h);
+  if (w > 0 && h > 0) return { w, h };
+  const row = form.closest(".job");
+  const img = row?.querySelector("img");
+  const video = row?.querySelector("video");
+  if (img?.naturalWidth) return { w: img.naturalWidth, h: img.naturalHeight };
+  if (video?.videoWidth) return { w: video.videoWidth, h: video.videoHeight };
+  return { w: 0, h: 0 };
+}
+
+function sourcesHtml(sources) {
+  const shown = (Array.isArray(sources) ? sources : []).filter((source) => source.kind === "image");
+  if (!shown.length) return "";
+  return `<div class="sources">${shown.map((source) => `<figure><img src="${esc(source.url)}" alt="${esc(source.label)}" /><figcaption>${esc(source.label)}</figcaption></figure>`).join("")}</div>`;
+}
+
+function segmentsHtml(job) {
+  const parts = Array.isArray(job.segments) ? job.segments : [];
+  if (!parts.length) return "";
+  return parts.map((part, index) => {
+    const open = index === parts.length - 1 && job.status !== "done" ? " open" : "";
+    return `<details class="clip"${open}><summary>${esc(part.label || "Segment " + (index + 1))}</summary><video controls playsinline preload="metadata" src="${esc(part.url)}"></video></details>`;
+  }).join("");
+}
+
+function jobHtml(job) {
+  const cls = job.status === "done" ? "ok" : job.status === "error" ? "bad" : job.status === "running" ? "run" : "";
+  const queued = job.status === "queued";
+  const file = job.file ? ` · <a href="${job.file}?download=1" download="${esc(job.outputName || "output")}">Download</a>` : "";
+  const again = ` <button class="ghost" type="button" data-regenerate="${esc(job.id)}">Regenerate</button>`;
+  const remove = job.status === "running" ? "" : ` <button class="ghost" type="button" data-delete="${esc(job.id)}">Delete</button>`;
+  const err = job.error ? `<div class="muted">${esc(job.error)}</div>` : "";
+  const handle = queued ? `<span class="handle" aria-hidden="true">⋮⋮</span>` : "";
+  const drag = queued ? ` draggable="true"` : "";
+  const seed = job.seed ? `<div class="muted">Seed ${esc(job.seed)}</div>` : "";
+  const prompt = job.prompt ? `<div class="muted prompt">Prompt ${esc(job.prompt)}</div>` : "";
+  const clips = (job.segments || []).length && job.status !== "done" ? segmentsHtml(job) : `${segmentsHtml(job)}${mediaHtml(job)}`;
+  const redo = Array.isArray(job.redoLines) && job.redoLines.length
+    ? `<div class="muted">Render one line again, keeping the rest: ${job.redoLines.map((n) => `<button class="ghost" type="button" data-redo="${esc(job.id)}" data-line="${n}">Redo line ${n}</button>`).join(" ")}</div>`
+    : "";
+  return `<div class="job${queued ? " queued" : ""}"${drag} data-id="${esc(job.id)}"><span class="pill ${cls}">${esc(job.status)}</span> ${handle}${esc(job.label)} · ${esc(job.summary || "")}${file}${again}${remove}<div class="muted">${new Date(job.createdAt).toLocaleString()}</div>${seed}${prompt}${sourcesHtml(job.sources)}<div class="progress-slot">${progressHtml(job)}</div>${clips}${redo}${upscaleHtml(job)}${saveHtml(job)}${err}</div>`;
+}
+
+let structureStamp = "";
+let draggingJob = false;
+let listedJobs = [];
+let reuseJobId = "";
+let reuseKeys = new Set();
+function capturePlayers() {
+  const saved = [];
+  for (const row of $("jobs").querySelectorAll(".job")) {
+    const details = row.querySelector("details.clip");
+    const media = row.querySelector("video, audio");
+    if (!details?.open && !media) continue;
+    saved.push({
+      id: row.dataset.id,
+      open: Boolean(details?.open),
+      time: media?.currentTime || 0,
+      paused: media ? media.paused : true,
+    });
+  }
+  return saved;
+}
+
+function restorePlayers(saved) {
+  for (const item of saved) {
+    const row = $("jobs").querySelector(`.job[data-id="${CSS.escape(item.id)}"]`);
+    if (!row) continue;
+    const details = row.querySelector("details.clip");
+    if (item.open && details) details.open = true;
+    const media = row.querySelector("video, audio");
+    if (!media || item.time < 0.2) continue;
+    const resume = () => {
+      media.currentTime = item.time;
+      if (!item.paused) media.play().catch(() => {});
+    };
+    if (media.readyState >= 1) resume();
+    else media.addEventListener("loadedmetadata", resume, { once: true });
+  }
+}
+
+async function refreshJobs() {
+  if (draggingJob) return;
+  const data = await api("/api/jobs");
+  listedJobs = data.jobs;
+  const structure = JSON.stringify(data.jobs.map((job) => [job.id, job.status, job.file, job.error, job.summary, job.prompt, job.width, job.height, job.upscalable, (job.sources || []).map((source) => source.key).join(","), (job.segments || []).map((part) => part.url).join("|"), JSON.stringify(job.saved || null), connectedDestinations.length]));
+  if (structure === structureStamp) {
+    for (const job of data.jobs) {
+      const row = $("jobs").querySelector(`.job[data-id="${CSS.escape(job.id)}"]`);
+      const slot = row?.querySelector(".progress-slot");
+      if (slot) slot.innerHTML = progressHtml(job);
+    }
+    return;
+  }
+  const players = capturePlayers();
+  structureStamp = structure;
+  $("jobs").innerHTML = data.jobs.length ? data.jobs.map(jobHtml).join("") : `<p class="muted">No jobs yet.</p>`;
+  for (const form of $("jobs").querySelectorAll("form.upscale")) paintUpscale(form);
+  restorePlayers(players);
+}
+
+function queuedIds() {
+  return [...$("jobs").querySelectorAll(".job.queued")].map((row) => row.dataset.id);
+}
+
+const FILE_KEYS = {
+  "f-left-image": "left",
+  "f-right-image": "right",
+  "f-background": "background",
+  "f-image": "image",
+  "f-image2": "image2",
+  "f-image3": "image3",
+  "f-end": "end",
+  "f-reference": "reference",
+  "f-video": "video",
+  "f-audio": "audio",
+  "f-ref": "ref",
+  "f-left-ref": "left-ref",
+  "f-right-ref": "right-ref",
+};
+
+function setFrame(form) {
+  const aspect = $("f-aspect");
+  if (aspect && form.aspectRatio) {
+    aspect.value = form.aspectRatio;
+    applyFrameChoice(aspect);
+  }
+  if ($("f-width") && form.width) $("f-width").value = form.width;
+  if ($("f-height") && form.height) $("f-height").value = form.height;
+  if (aspect && form.width && form.height) {
+    const chosen = aspect.selectedOptions?.[0];
+    if (!chosen?.dataset?.w || String(chosen.dataset.w) !== String(form.width) || String(chosen.dataset.h) !== String(form.height)) {
+      aspect.value = "";
+    }
+  }
+}
+
+function fillCommon(form) {
+  const set = (id, value) => {
+    const el = $(id);
+    if (el && value != null && value !== "") el.value = value;
+  };
+  set("f-text", form.text);
+  set("f-prompt", form.prompt);
+  set("f-motion", form.motionPrompt);
+  set("f-voice", form.voice);
+  set("f-duration", form.durationSec);
+  set("f-count", form.count);
+  clampCount($("f-count"));
+  set("f-mode", form.backgroundMode);
+  set("f-model", form.model);
+  if ($("f-clear")) $("f-clear").checked = Boolean(form.removeBackground);
+  if ($("f-glass")) $("f-glass").checked = Boolean(form.clearGlass);
+  setFrame(form);
+}
+
+function fillInterview(form) {
+  $("f-left-prompt").value = form.leftPrompt || "";
+  $("f-right-prompt").value = form.rightPrompt || "";
+  $("f-left-engine").value = form.leftEngine || "kokoro";
+  $("f-right-engine").value = form.rightEngine || "kokoro";
+  toggleEngine($("f-left-engine"));
+  toggleEngine($("f-right-engine"));
+  if ($("f-left-voice")) $("f-left-voice").value = form.leftVoice || "af_heart";
+  if ($("f-right-voice")) $("f-right-voice").value = form.rightVoice || "am_adam";
+  $("f-bg-prompt").value = form.backgroundPrompt || "";
+  const box = $("beats");
+  box.innerHTML = "";
+  const beats = form.beats?.length ? form.beats : [{ who: "left", text: "" }];
+  for (const beat of beats) {
+    addBeat(beat.who === "right" ? "right" : "left");
+    const row = box.lastElementChild;
+    row.querySelector("[data-dialog]").value = beat.text || "";
+    const motion = row.querySelector("[data-motion]");
+    if (motion) motion.value = beat.motion || "";
+    const start = row.querySelector("[data-start]");
+    if (start && beat.start === "background") {
+      start.value = "background";
+      toggleBeatBg(row);
+    }
+    const place = row.querySelector("[data-bg-prompt]");
+    if (place) place.value = beat.backgroundPrompt || "";
+  }
+  setFrame(form);
+}
+
+const SOURCE_INPUTS = {
+  left: "f-left-image",
+  right: "f-right-image",
+  background: "f-background",
+  image: "f-image",
+  image2: "f-image2",
+  image3: "f-image3",
+  end: "f-end",
+  reference: "f-reference",
+  video: "f-video",
+  audio: "f-audio",
+  ref: "f-ref",
+  "left-ref": "f-left-ref",
+  "right-ref": "f-right-ref",
+};
+
+function chosenKey(input) {
+  if (FILE_KEYS[input.id]) return FILE_KEYS[input.id];
+  if (input.matches?.("[data-bg-file]")) {
+    const row = input.closest(".beat");
+    const index = [...document.querySelectorAll("#beats .beat")].indexOf(row);
+    if (index >= 0) return `beat-${index}`;
+  }
+  if (input.matches?.("[data-seg-image]")) {
+    const row = input.closest(".beat");
+    const index = [...document.querySelectorAll("#iv-segments .beat")].indexOf(row);
+    if (index > 0) return `seg-${index}`;
+  }
+  return "";
+}
+
+function clearSlotPreview(key) {
+  const figure = document.querySelector(`[data-reuse="${CSS.escape(key)}"], [data-chosen="${CSS.escape(key)}"]`);
+  if (figure?.dataset?.objectUrl) URL.revokeObjectURL(figure.dataset.objectUrl);
+  figure?.remove();
+}
+
+function showChosenFile(input, key) {
+  clearSlotPreview(key);
+  const file = input.files?.[0];
+  if (!file || !key) return;
+  const url = URL.createObjectURL(file);
+  const image = file.type.startsWith("image/");
+  const video = file.type.startsWith("video/");
+  const audio = file.type.startsWith("audio/") || /\.(wav|mp3|m4a|ogg|flac|aac)$/i.test(file.name);
+  const media = image
+    ? `<img src="${url}" alt="" />`
+    : video
+      ? `<video src="${url}" muted playsinline></video>`
+      : audio
+        ? `<audio src="${url}" controls></audio>`
+        : "";
+  const name = image || video || audio ? "" : esc(file.name);
+  input.insertAdjacentHTML("beforebegin", `<figure class="source-preview" data-chosen="${esc(key)}" data-object-url="${esc(url)}">${media}<figcaption>${name} <button class="ghost" type="button" data-drop-source="${esc(key)}">Remove</button></figcaption></figure>`);
+}
+
+function sourcePreview(source) {
+  const media = source.kind === "image"
+    ? `<img src="${esc(source.url)}" alt="${esc(source.label)}" />`
+    : source.kind === "audio"
+      ? `<audio src="${esc(source.url)}" controls></audio>`
+      : source.kind === "video"
+        ? `<video src="${esc(source.url)}" muted playsinline></video>`
+        : "";
+  return `<figure class="source-preview" data-reuse="${esc(source.key)}">${media}<figcaption><button class="ghost" type="button" data-drop-source="${esc(source.key)}">Remove</button></figcaption></figure>`;
+}
+
+function attachReuse(job) {
+  reuseJobId = job.id;
+  reuseKeys = new Set((job.sources || []).map((source) => source.key));
+  for (const source of job.sources || []) {
+    let input = null;
+    if (source.key.startsWith("beat-")) {
+      const index = Number(source.key.slice(5));
+      input = document.querySelectorAll("#beats .beat")[index]?.querySelector("[data-bg-file]");
+    } else if (source.key.startsWith("seg-")) {
+      const index = Number(source.key.slice(4));
+      input = document.querySelectorAll("#iv-segments .beat")[index]?.querySelector("[data-seg-image]");
+    } else {
+      const id = SOURCE_INPUTS[source.key];
+      input = id ? $(id) : null;
+    }
+    if (input) input.insertAdjacentHTML("beforebegin", sourcePreview(source));
+  }
+}
+
+function toggleSeed() {
+  $("seed-field")?.classList.toggle("hidden", !$("f-seed-on")?.checked);
+}
+
+function fillJob(job) {
+  const folded = ["i2v", "talk", "lip_sync", "scene"].includes(job.kind);
+  const known = $("kind").querySelector(`option[value="${CSS.escape(job.kind)}"]`);
+  if (!known && !folded) {
+    $("start-note").textContent = "That job is not in Generate Content.";
+    return;
+  }
+  $("kind").value = folded ? "i2v" : job.kind;
+  renderFields();
+  const form = job.form || {};
+  $("f-seed-on").checked = true;
+  $("f-seed").value = form.seed || "";
+  toggleSeed();
+  if (folded) {
+    fillImageVideo(job);
+    fillCommon(form);
+  } else if (job.kind === "interview") fillInterview(form);
+  else if (job.kind === "lip_sync") {
+    if ($("f-source") && form.source) $("f-source").value = form.source;
+    renderLipSync();
+    fillCommon(form);
+  } else fillCommon(form);
+  if ($("image-video")) renderScriptSegments(form.segments);
+  if ($("f-speech") && !$("image-video")) {
+    const cloning = (job.sources || []).some((source) => source.key === "ref");
+    $("f-speech").value = cloning ? "clone" : "ai";
+    toggleNarration();
+  }
+  attachReuse(job);
+  $("start-note").textContent = form.seed
+    ? "Filled from that job. Clear the seed to draw a new one."
+    : "Filled from that job. The seed was empty, so this run draws a new one.";
+  $("start-error").textContent = "";
+  $("kind").closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function stampReuse(body) {
+  const seed = $("f-seed-on")?.checked ? $("f-seed")?.value?.trim() : "";
+  if (seed) body.set("seed", seed);
+  let keys = [...reuseKeys];
+  const speech = $("f-speech")?.value;
+  if (speech && speech !== "clone") keys = keys.filter((key) => key !== "ref");
+  keys = keys.filter((key) => {
+    if (!key.startsWith("seg-")) return true;
+    const row = document.querySelectorAll("#iv-segments .beat")[Number(key.slice(4))];
+    return row?.querySelector("[data-start]")?.value === "image";
+  });
+  if ($("image-video") && speech !== "audio") keys = keys.filter((key) => key !== "audio");
+  if ($("image-video")?.dataset.video !== "1") keys = keys.filter((key) => key !== "video");
+  if (reuseJobId && keys.length) {
+    body.set("reuseJobId", reuseJobId);
+    body.set("reuse", keys.join(","));
+  }
+}
+
+$("kind").closest("section").addEventListener("click", (event) => {
+  const key = event.target?.dataset?.dropSource;
+  if (!key) return;
+  reuseKeys.delete(key);
+  const figure = event.target.closest("figure");
+  if (figure?.dataset?.chosen) {
+    const input = SOURCE_INPUTS[key] ? $(SOURCE_INPUTS[key]) : null;
+    if (input) input.value = "";
+    if (key.startsWith("beat-")) {
+      const file = document.querySelectorAll("#beats .beat")[Number(key.slice(5))]?.querySelector("[data-bg-file]");
+      if (file) file.value = "";
+    }
+    if (key.startsWith("seg-")) {
+      const file = document.querySelectorAll("#iv-segments .beat")[Number(key.slice(4))]?.querySelector("[data-seg-image]");
+      if (file) file.value = "";
+    }
+  }
+  if (figure?.dataset?.objectUrl) URL.revokeObjectURL(figure.dataset.objectUrl);
+  figure?.remove();
+  if ($("image-video")) toggleImageVideo();
+});
+$("kind").closest("section").addEventListener("change", (event) => {
+  const input = event.target;
+  if (!input?.files) return;
+  const key = chosenKey(input);
+  if (!key) return;
+  if (input.files.length) reuseKeys.delete(key);
+  showChosenFile(input, key);
+  if ($("image-video")) toggleImageVideo();
+});
+
+$("jobs").addEventListener("click", async (event) => {
+  const saveId = event.target?.dataset?.saveJob;
+  if (saveId) {
+    const button = event.target;
+    button.disabled = true;
+    button.textContent = "Saving…";
+    try {
+      await api(`/api/jobs/${encodeURIComponent(saveId)}/save`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider: button.dataset.provider }),
+      });
+    } catch (err) {
+      button.title = err.message;
+    }
+    structureStamp = "";
+    refreshJobs();
+    return;
+  }
+  const regenerateId = event.target?.dataset?.regenerate;
+  if (regenerateId) {
+    const job = listedJobs.find((row) => row.id === regenerateId);
+    if (job) fillJob(job);
+    return;
+  }
+  const redoId = event.target?.dataset?.redo;
+  if (redoId) {
+    const msg = $("history-msg");
+    try {
+      await api("/api/jobs/" + redoId + "/redo", { method: "POST", body: JSON.stringify({ line: Number(event.target.dataset.line) }), headers: { "Content-Type": "application/json" } });
+      if (msg) msg.textContent = `Line ${event.target.dataset.line} queued again.`;
+      structureStamp = "";
+      await refreshJobs();
+    } catch (err) {
+      if (msg) msg.textContent = err.message;
+    }
+    return;
+  }
+  const deleteId = event.target?.dataset?.delete;
+  if (deleteId) {
+    if (!confirm("Delete this generation from this machine?")) return;
+    const msg = $("history-msg");
+    try {
+      await api("/api/jobs/" + deleteId, { method: "DELETE" });
+      if (msg) msg.textContent = "Deleted.";
+      structureStamp = "";
+      await refreshJobs();
+    } catch (err) {
+      if (msg) msg.textContent = err.message;
+    }
+    return;
+  }
+  const fill = event.target.closest("[data-fill]");
+  if (!fill) return;
+  const form = fill.closest("form.upscale");
+  if (!form) return;
+  form.querySelector("[name=scale]").value = fill.dataset.fill;
+  form.querySelector("[name=width]").value = "";
+  paintUpscale(form);
+});
+
+$("jobs").addEventListener("input", (event) => {
+  const form = event.target.closest("form.upscale");
+  if (!form) return;
+  if (event.target.name === "width" && event.target.value.trim()) form.querySelector("[name=scale]").value = "";
+  if (event.target.name === "scale" && event.target.value.trim()) form.querySelector("[name=width]").value = "";
+  paintUpscale(form);
+});
+
+$("jobs").addEventListener("loadedmetadata", (event) => {
+  const form = event.target.closest?.(".job")?.querySelector("form.upscale");
+  if (form) paintUpscale(form);
+}, true);
+
+$("jobs").addEventListener("submit", async (event) => {
+  const form = event.target.closest("form.upscale");
+  if (!form) return;
+  event.preventDefault();
+  const width = form.querySelector("[name=width]").value.trim();
+  const scale = form.querySelector("[name=scale]").value.trim();
+  const hint = form.querySelector(".output");
+  if (!width && !scale) {
+    if (hint) hint.textContent = "Pick 2×, 4×, or a multiplier.";
+    return;
+  }
+  try {
+    await api("/api/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "upscale", sourceJobId: form.dataset.id, scale: width ? "" : scale, width }),
+    });
+    form.reset();
+    paintUpscale(form);
+    structureStamp = "";
+    await refreshJobs();
+  } catch (err) {
+    if (hint) hint.textContent = err.message || "Upscale failed.";
+  }
+});
+
+$("jobs").addEventListener("dragstart", (event) => {
+  const row = event.target.closest(".job.queued");
+  if (!row) return;
+  draggingJob = true;
+  row.classList.add("dragging");
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", row.dataset.id);
+});
+
+$("jobs").addEventListener("dragover", (event) => {
+  const row = event.target.closest(".job.queued");
+  if (!row || !draggingJob || row.classList.contains("dragging")) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  for (const other of $("jobs").querySelectorAll(".drop-target")) other.classList.remove("drop-target");
+  row.classList.add("drop-target");
+});
+
+$("jobs").addEventListener("dragleave", (event) => {
+  const row = event.target.closest(".job.queued");
+  if (row) row.classList.remove("drop-target");
+});
+
+$("jobs").addEventListener("drop", async (event) => {
+  const row = event.target.closest(".job.queued");
+  const fromId = event.dataTransfer.getData("text/plain");
+  for (const other of $("jobs").querySelectorAll(".drop-target, .dragging")) other.classList.remove("drop-target", "dragging");
+  draggingJob = false;
+  if (!row || !fromId || row.dataset.id === fromId) return;
+  event.preventDefault();
+  const ids = queuedIds();
+  const from = ids.indexOf(fromId);
+  const to = ids.indexOf(row.dataset.id);
+  if (from < 0 || to < 0) return;
+  ids.splice(to, 0, ids.splice(from, 1)[0]);
+  try {
+    await api("/api/jobs/order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    structureStamp = "";
+    await refreshJobs();
+  } catch (err) {
+    structureStamp = "";
+    await refreshJobs();
+  }
+});
+
+$("jobs").addEventListener("dragend", () => {
+  draggingJob = false;
+  for (const other of $("jobs").querySelectorAll(".drop-target, .dragging")) other.classList.remove("drop-target", "dragging");
+  structureStamp = "";
+  refreshJobs().catch(() => {});
+});
+
+async function refreshKeys() {
+  const data = await api("/api/keys");
+  $("keys").innerHTML = data.keys.map((k) => `<li><span>${esc(k.label)} · …${esc(k.hint)}</span><button class="ghost" data-revoke="${esc(k.id)}" type="button">Delete</button></li>`).join("") || `<li class="muted">No keys yet.</li>`;
+}
+
+function jobMenu() {
+  const hidden = new Set(["upscale", "fleet_scene", "fleet_still", "fleet_product", "compare", "room", "blender_object", "trellis", "character", "talk", "lip_sync", "scene"]);
+  const menu = [
+    ["Image", ["txt2img", "image_edit", "cutout"]],
+    ["Audio", ["narrate"]],
+    ["Video", ["i2v", "interview"]],
+  ];
+  const placed = new Set(menu.flatMap(([, ids]) => ids));
+  const extra = Object.keys(JOBS).filter((id) => JOBS[id] && !hidden.has(id) && !placed.has(id));
+  menu[2][1] = menu[2][1].concat(extra);
+  return menu.map(([label, ids]) => {
+    const options = ids.filter((id) => JOBS[id] && !hidden.has(id)).map((id) => `<option value="${id}">${JOBS[id].label}</option>`).join("");
+    return options ? `<optgroup label="${label}">${options}</optgroup>` : "";
+  }).join("");
+}
+$("kind").innerHTML = jobMenu();
+function resetJobForm() {
+  reuseJobId = "";
+  reuseKeys = new Set();
+  if ($("f-seed")) $("f-seed").value = "";
+  if ($("f-seed-on")) $("f-seed-on").checked = false;
+  toggleSeed();
+  $("start-note").textContent = "";
+  $("start-error").textContent = "";
+  renderFields();
+}
+
+$("kind").onchange = () => {
+  reuseJobId = "";
+  reuseKeys = new Set();
+  $("start-note").textContent = "";
+  renderFields();
+};
+$("reset-job").onclick = resetJobForm;
+$("f-seed-on").onchange = toggleSeed;
+renderFields();
+
+function submitImageVideo() {
+  const plan = imageVideoPlan();
+  const speech = $("f-speech")?.value || "none";
+  const video = plan.source?.startsWith("video");
+  if (!video && !$("f-image")?.files?.[0] && !reuseKeys.has("image")) throw new Error("Upload an image.");
+  if (video && !$("f-video")?.files?.[0] && !reuseKeys.has("video")) throw new Error("Upload a video.");
+  if ((speech === "ai" || speech === "clone") && !$("f-text")?.value.trim()) throw new Error("Write the script.");
+  const segments = video ? [] : collectSegments();
+  if (segments.length > 12) throw new Error("A script can be up to 12 segments.");
+  for (let i = 1; i < segments.length; i++) {
+    if (segments[i].start === "image" && !segments[i].file && !reuseKeys.has("seg-" + i)) throw new Error(`Upload a starting image for segment ${i + 1}.`);
+  }
+  if (speech === "clone" && !$("f-ref")?.files?.[0] && !reuseKeys.has("ref")) throw new Error("Upload a short voice recording.");
+  if (speech === "audio" && !$("f-audio")?.files?.[0] && !reuseKeys.has("audio")) throw new Error("Upload the audio.");
+  if (plan.kind === "lip_sync" && !video && !$("f-motion")?.value.trim()) throw new Error("Write a prompt for the video.");
+  const body = new FormData();
+  body.set("kind", plan.kind);
+  if (plan.source) body.set("source", plan.source);
+  const text = requireSpoken($("f-text"), $("f-text")?.value.trim());
+  if (text && (speech === "ai" || speech === "clone")) body.set("text", text);
+  if (speech === "ai" && $("f-voice")) body.set("voice", $("f-voice").value);
+  const motion = $("f-motion")?.value.trim();
+  if (motion) body.set("motionPrompt", motion);
+  if (!video) body.set("durationSec", String(segments[0]?.durationSec ?? clampSeconds($("f-duration")?.value)));
+  if (segments.length > 1) {
+    body.set("segments", JSON.stringify(segments.map(({ text, start, endOnNext, motion, durationSec }) => ({ text, start, endOnNext: Boolean(endOnNext), motion: String(motion || "").trim(), durationSec: clampSeconds(durationSec) }))));
+    segments.forEach((segment, index) => {
+      if (index > 0 && segment.start === "image" && segment.file) body.set("segmentImage" + index, segment.file);
+    });
+  }
+  const aspect = $("f-aspect")?.value.trim();
+  if (aspect) body.set("aspectRatio", aspect);
+  if ($("f-width")?.value) body.set("width", $("f-width").value);
+  if ($("f-height")?.value) body.set("height", $("f-height").value);
+  if ($("f-mode")) body.set("backgroundMode", $("f-mode").value);
+  if ($("f-model")?.value) body.set("model", $("f-model").value);
+  const file = (id, name) => {
+    const chosen = $(id)?.files?.[0];
+    if (chosen) body.set(name, chosen);
+  };
+  if (!video) file("f-image", "image");
+  file("f-end", "endImage");
+  file("f-image2", "image2");
+  file("f-image3", "image3");
+  if (video) file("f-video", "video");
+  if (speech === "clone") file("f-ref", "refAudio");
+  if (speech === "audio") file("f-audio", "audio");
+  stampReuse(body);
+  return body;
+}
+
+$("start").onclick = async () => {
+  $("start-error").textContent = "";
+  const kind = $("kind").value;
+  if ($("image-video")) {
+    try {
+      await api("/api/jobs", { method: "POST", body: submitImageVideo() });
+      refreshJobs();
+    } catch (err) {
+      $("start-error").textContent = err.message;
+    }
+    return;
+  }
+  if (kind === "interview") {
+    try {
+      const body = new FormData();
+      body.set("kind", "interview");
+      body.set("leftPrompt", $("f-left-prompt").value);
+      body.set("rightPrompt", $("f-right-prompt").value);
+      body.set("leftEngine", $("f-left-engine").value);
+      body.set("rightEngine", $("f-right-engine").value);
+      body.set("leftVoice", $("f-left-voice").value);
+      body.set("rightVoice", $("f-right-voice").value);
+      body.set("backgroundPrompt", $("f-bg-prompt").value);
+      body.set("openingSec", $("f-opening")?.checked ? "1.5" : "0");
+      body.set("jcut", $("f-jcut")?.checked ? "true" : "false");
+      body.set("plateCandidates", $("f-plates")?.value || "3");
+      body.set("stillCache", $("f-stillcache")?.checked === false ? "false" : "true");
+      const aspect = $("f-aspect")?.value?.trim();
+      const width = $("f-width")?.value?.trim();
+      const height = $("f-height")?.value?.trim();
+      if (aspect) body.set("aspectRatio", aspect);
+      if (width) body.set("width", width);
+      if (height) body.set("height", height);
+      const attach = (id, name) => {
+        const file = document.getElementById(id)?.files?.[0];
+        if (file) body.set(name, file);
+      };
+      attach("f-left-image", "leftImage");
+      attach("f-right-image", "rightImage");
+      attach("f-left-ref", "leftRef");
+      attach("f-right-ref", "rightRef");
+      attach("f-background", "background");
+      const beats = [];
+      for (const [index, row] of [...document.querySelectorAll("#beats .beat")].entries()) {
+        const start = row.querySelector("[data-start]")?.value || "plate";
+        beats.push({
+          who: row.dataset.who,
+          text: requireSpoken(row.querySelector("[data-dialog]"), row.querySelector("[data-dialog]")?.value || ""),
+          motion: row.querySelector("[data-motion]")?.value || "",
+          start: index === 0 ? "plate" : start,
+          shot: row.querySelector("[data-shot]")?.value || "",
+          backgroundPrompt: row.querySelector("[data-bg-prompt]")?.value || "",
+        });
+        const bg = row.querySelector("[data-bg-file]")?.files?.[0];
+        if (bg && index > 0 && start === "background") body.set("beatBg" + index, bg);
+      }
+      body.set("beats", JSON.stringify(beats));
+      stampReuse(body);
+      await api("/api/jobs", { method: "POST", body });
+      refreshJobs();
+    } catch (err) {
+      $("start-error").textContent = err.message;
+    }
+    return;
+  }
+  const body = new FormData();
+  body.set("kind", kind);
+  const text = document.getElementById("f-text");
+  const prompt = document.getElementById("f-prompt");
+  const motion = document.getElementById("f-motion");
+  const voice = document.getElementById("f-voice");
+  const image = document.getElementById("f-image");
+  const video = document.getElementById("f-video");
+  const audio = document.getElementById("f-audio");
+  const duration = document.getElementById("f-duration");
+  const width = document.getElementById("f-width");
+  const height = document.getElementById("f-height");
+  const aspect = document.getElementById("f-aspect");
+  const mode = document.getElementById("f-mode");
+  const image2 = document.getElementById("f-image2");
+  const image3 = document.getElementById("f-image3");
+  const background = document.getElementById("f-background");
+  if (text) body.set("text", requireSpoken(text, text.value));
+  if (prompt) body.set("prompt", prompt.value);
+  if (motion) body.set("motionPrompt", motion.value);
+  const speech = document.getElementById("f-speech");
+  const cloning = speech?.value === "clone";
+  if (voice && !cloning) body.set("voice", voice.value);
+  const source = document.getElementById("f-source");
+  const ref = document.getElementById("f-ref");
+  if (source) body.set("source", source.value);
+  if (cloning && !ref?.files?.[0] && !reuseKeys.has("ref")) {
+    $("start-error").textContent = "Upload a short voice recording.";
+    return;
+  }
+  if (ref?.files?.[0] && (cloning || !speech)) body.set("refAudio", ref.files[0]);
+  if (duration) body.set("durationSec", duration.value);
+  if (width?.value) body.set("width", width.value);
+  if (height?.value) body.set("height", height.value);
+  if (aspect?.value) body.set("aspectRatio", aspect.value);
+  if (mode) body.set("backgroundMode", mode.value);
+  if (image?.files?.[0]) body.set("image", image.files[0]);
+  const endImage = document.getElementById("f-end");
+  if (endImage?.files?.[0]) body.set("endImage", endImage.files[0]);
+  const count = document.getElementById("f-count");
+  const clearBg = document.getElementById("f-clear");
+  const glass = document.getElementById("f-glass");
+  const reference = document.getElementById("f-reference");
+  if (count) {
+    clampCount(count);
+    if (count.value) body.set("count", count.value);
+  }
+  if (clearBg?.checked) body.set("removeBackground", "1");
+  if (glass?.checked) body.set("clearGlass", "1");
+  if (reference?.files?.[0]) body.set("reference", reference.files[0]);
+  if (image2?.files?.[0]) body.set("image2", image2.files[0]);
+  if (image3?.files?.[0]) body.set("image3", image3.files[0]);
+  if (background?.files?.[0]) body.set("background", background.files[0]);
+  if (video?.files?.[0]) body.set("video", video.files[0]);
+  if (audio?.files?.[0]) body.set("audio", audio.files[0]);
+  stampReuse(body);
+  try {
+    await api("/api/jobs", { method: "POST", body });
+    refreshJobs();
+  } catch (err) {
+    $("start-error").textContent = err.message;
+  }
+};
+
+$("new-key").onclick = async () => {
+  const data = await api("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label: $("key-label").value }) });
+  const url = clientOrigin() + "/mcp?key=" + encodeURIComponent(data.key);
+  const pathUrl = clientOrigin() + "/mcp/" + data.key;
+  const box = $("new-key-value");
+  box.classList.remove("hidden");
+  box.textContent = url + "\n\nIf ChatGPT drops the query string, use " + pathUrl;
+  $("new-key-note").classList.remove("hidden");
+  refreshKeys();
+};
+
+$("keys").onclick = async (event) => {
+  const id = event.target?.dataset?.revoke;
+  if (!id) return;
+  await api("/api/keys/" + id, { method: "DELETE" });
+  refreshKeys();
+};
+
+$("clear-history").onclick = async () => {
+  const msg = $("history-msg");
+  if (!confirm("Delete the job files on this machine? A job that is still running stays.")) return;
+  msg.textContent = "Clearing…";
+  try {
+    const data = await api("/api/jobs/history/clear", { method: "POST" });
+    msg.textContent = data.kept
+      ? `Cleared ${data.cleared}. One job is still running, so it was left.`
+      : data.cleared === 1 ? "Cleared 1 job." : `Cleared ${data.cleared} jobs.`;
+    structureStamp = "";
+    await refreshJobs();
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+};
+
+if ($("account-link")) $("account-link").onclick = async () => {
+  const key = $("account-key").value.trim();
+  $("account-msg").textContent = "Connecting…";
+  try {
+    const data = await api("/api/account-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apiKey: key }),
+    });
+    $("account-key").value = "";
+    showAccountOffer(true);
+    $("account-msg").textContent = data.instanceId
+      ? "Connected. This machine will take that account’s scenes, images, and video."
+      : "Connected.";
+  } catch (err) {
+    $("account-msg").textContent = err.message;
+  }
+};
+
+// The "Fast Start" image downloads its models on the first boot (workers/aws/ai-image-video/ec-models-fetch.py).
+function showModels(m) {
+  const line = $("models-line");
+  if (!line) return;
+  line.classList.toggle("hidden", !m || m.state === "done");
+  if (!m || m.state === "done") return;
+  const gb = (n) => Math.round((n || 0) / 1e9);
+  const pct = m.totalBytes ? Math.floor((100 * (m.doneBytes || 0)) / m.totalBytes) : 0;
+  const ready = Object.entries(m.groups || {}).filter(([, v]) => v === "done").map(([k]) => k);
+  if (m.state === "error") {
+    line.textContent = `Model download stopped: ${m.error}`;
+    return;
+  }
+  line.textContent = `Downloading models: ${pct}% (${gb(m.doneBytes)} of ${gb(m.totalBytes)} GB)${m.state === "retrying" ? ", retrying" : ""}${m.held ? ", paused while a job runs" : ""}. ${ready.length ? `Ready: ${ready.join(", ")}. ` : ""}Jobs start as soon as their own models are in.`;
+}
+
+function showTls(tls) {
+  const msg = $("tls-msg");
+  if (!msg || !tls) return;
+  const address = $("machine-address");
+  if (address) address.textContent = clientOrigin() || location.origin;
+  if (!tls.available) {
+    msg.textContent = "This machine uses its own certificate.";
+    $("tls-trusted").classList.add("hidden");
+    return;
+  }
+  $("tls-trusted").disabled = Boolean(tls.busy);
+  $("tls-self").classList.toggle("hidden", !tls.trusted);
+  $("tls-trusted").textContent = tls.trusted ? "Get a new certificate now" : "Get a trusted certificate";
+  if (tls.busy) msg.textContent = `Requesting a certificate${tls.step ? ` (${tls.step})` : ""}…`;
+  else if (tls.trusted) msg.textContent = `Trusted certificate for ${tls.ip}${tls.staging ? " (Let’s Encrypt staging, not trusted by browsers)" : ""}, ${tls.daysLeft} days left. It renews by itself.`;
+  else msg.textContent = tls.error ? `Last try failed: ${tls.error}` : "Now: a self-signed certificate (the browser warns, and Action Editor can’t connect).";
+}
+
+if ($("tls-trusted")) $("tls-trusted").onclick = async () => {
+  $("tls-trusted").disabled = true;
+  $("tls-msg").textContent = "Requesting a certificate. This takes up to a minute…";
+  try {
+    const tls = await api("/api/tls/trusted", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ acceptTerms: true }),
+    });
+    showTls(tls);
+    $("tls-msg").textContent += " Reload the page to use it.";
+  } catch (err) {
+    $("tls-msg").textContent = err.message.includes("Port 80") || err.message.includes("Connection")
+      ? `${err.message} Check that the security group allows TCP 80 from 0.0.0.0/0.`
+      : err.message;
+    $("tls-trusted").disabled = false;
+  }
+};
+
+if ($("tls-self")) $("tls-self").onclick = async () => {
+  try {
+    showTls(await api("/api/tls/self-signed", { method: "POST" }));
+  } catch (err) {
+    $("tls-msg").textContent = err.message;
+  }
+};
+
+async function refreshConnections(message) {
+  if (!$("conn-list")) return;
+  let data;
+  try {
+    data = await api("/api/connect");
+  } catch {
+    return;
+  }
+  const ready = data.connections.filter((c) => c.ready);
+  connectedDestinations = ready.map((c) => ({ provider: c.provider, label: c.label }));
+  $("conn-list").innerHTML = ready.length
+    ? ready.map((c) => `<p class="row"><span>${esc(c.label)}${c.detail ? ` · ${esc(c.detail)}` : ""}</span> <button type="button" class="ghost" data-disconnect="${esc(c.provider)}">Disconnect</button></p>`).join("")
+    : `<p class="muted">Nothing connected yet.</p>`;
+  const auto = $("conn-auto");
+  auto.innerHTML = `<option value="">Nowhere (save by hand)</option>` + ready.map((c) => `<option value="${esc(c.provider)}">${esc(c.label)}</option>`).join("");
+  auto.value = data.autoSave || "";
+  if (message) $("conn-msg").textContent = message;
+  structureStamp = "";
+  refreshJobs();
+}
+
+async function connectPost(path, body) {
+  try {
+    const data = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    if (data.url) {
+      location.href = data.url;
+      return;
+    }
+    refreshConnections("Connected.");
+  } catch (err) {
+    $("conn-msg").textContent = err.message;
+  }
+}
+
+if ($("conn-list")) {
+  $("conn-ae").onclick = () => connectPost("/api/connect/actioneditor");
+  $("conn-ghl").onclick = () => connectPost("/api/connect/highlevel", { token: $("conn-ghl-token").value.trim(), locationId: $("conn-ghl-location").value.trim(), folderId: $("conn-ghl-folder").value.trim() });
+  $("conn-s3").onclick = () => connectPost("/api/connect/s3", { bucket: $("conn-s3-bucket").value.trim(), region: $("conn-s3-region").value.trim(), prefix: $("conn-s3-prefix").value.trim(), accessKeyId: $("conn-s3-key").value.trim(), secretAccessKey: $("conn-s3-secret").value.trim() });
+  $("conn-list").addEventListener("click", async (event) => {
+    const provider = event.target?.dataset?.disconnect;
+    if (!provider) return;
+    await api("/api/connect/disconnect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider }) }).catch(() => {});
+    refreshConnections("Disconnected.");
+  });
+  $("conn-auto").onchange = async () => {
+    try {
+      await api("/api/connect/autosave", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: $("conn-auto").value }) });
+      $("conn-msg").textContent = $("conn-auto").value ? "Every finished result will be saved there." : "Results are saved by hand.";
+    } catch (err) {
+      $("conn-msg").textContent = err.message;
+    }
+  };
+}
+
+if ($("update-wf")) $("update-wf").onclick = async () => {
+  $("wf-msg").textContent = "Checking…";
+  try {
+    const data = await api("/api/workflows/update", { method: "POST" });
+    $("wf-msg").textContent = data.message || (data.pulled ? "Workflows updated from git." : "Workflows are current.");
+    refreshStatus();
+  } catch (err) {
+    $("wf-msg").textContent = err.message;
+  }
+};
+
+$("reset-private").onclick = async () => {
+  const msg = $("reset-msg");
+  if (!confirm("Reset sessions, MCP keys, job files and any linked accounts on this machine? The password will change.")) return;
+  msg.textContent = "Resetting…";
+  try {
+    const data = await api("/api/private/reset", { method: "POST" });
+    $("reset-password").classList.remove("hidden");
+    $("reset-password").textContent = data.password;
+    msg.textContent = "Private data was reset. This is the new password. It is also in the password file on this machine.";
+    structureStamp = "";
+    await refreshJobs();
+    await refreshKeys();
+    await refreshStatus();
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+};
+
+$("public-files").onchange = async () => {
+  const files = $("public-files");
+  publicFilesPending = files.checked;
+  try {
+    await api("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ publicFiles: files.checked }),
+    });
+  } catch (err) {
+    files.checked = !files.checked;
+    alert(err.message);
+  } finally {
+    publicFilesPending = null;
+  }
+};
+$("first-save").onclick = async () => {
+  const msg = $("first-msg");
+  msg.textContent = "";
+  const next = $("first-next").value;
+  if (next !== $("first-confirm").value) {
+    msg.textContent = "The passwords do not match.";
+    return;
+  }
+  try {
+    await api("/api/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ next }) });
+    $("first-next").value = "";
+    $("first-confirm").value = "";
+    $("first-password").classList.add("hidden");
+    $("password-login").classList.remove("hidden");
+    showApp();
+    boot();
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+};
+$("change-password").onclick = async () => {
+  const msg = $("password-msg");
+  msg.textContent = "";
+  const next = $("pw-next").value;
+  if (next !== $("pw-confirm").value) {
+    msg.textContent = "New password does not match.";
+    return;
+  }
+  try {
+    await api("/api/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current: $("pw-current").value, next }),
+    });
+    $("pw-current").value = "";
+    $("pw-next").value = "";
+    $("pw-confirm").value = "";
+    msg.textContent = "Password changed.";
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+};
+
+async function boot() {
+  await refreshStatus();
+  await refreshJobs();
+  await refreshKeys();
+  const back = new URLSearchParams(location.search).get("connections");
+  await refreshConnections(back || "");
+  if (back) {
+    history.replaceState(null, "", location.pathname);
+    $("connections-section")?.scrollIntoView();
+  }
+  setInterval(() => { refreshJobs().catch(() => {}); refreshStatus().catch(() => {}); }, 2000);
+}
+
+api("/api/status").then(() => { showApp(); boot(); }).catch(() => showLogin());
+</script>
+</body>
+</html>

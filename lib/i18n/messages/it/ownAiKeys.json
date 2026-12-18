@@ -1,0 +1,125 @@
+{
+	"title": "Le tue chiavi IA",
+	"intro": "Aggiungi la tua chiave Claude, OpenAI o Gemini e scegli cosa può usarla. Una chiave può stare sul tuo account o solo su questo dispositivo. Dopo il salvataggio, questa pagina mostra solo gli ultimi quattro caratteri.",
+	"introGuest": "Aggiungi la tua chiave Claude, OpenAI o Gemini e scegli cosa può usarla. Come ospite, la chiave resta solo su questo dispositivo, protetta da una password principale. Non ci viene mai inviata.",
+	"loading": "Caricamento delle tue chiavi…",
+	"notConfigured": "Questo sito al momento non può salvare chiavi IA, quindi qui non se ne possono aggiungere. Il lavoro resta su Built In AI o su questo dispositivo.",
+	"note": "Il testo inviato per questi tipi di lavoro va al fornitore che scegli, con il tuo account presso di lui. Una chiave su questo dispositivo lo invia direttamente da questo browser. Il fornitore te lo addebita e i crediti del tuo piano non vengono usati. Trascrizione, visione, immagini e video non cambiano.",
+	"guest": {
+		"name": "le tue chiavi IA",
+		"title": "Tieni una chiave anche su un account",
+		"body": "Con un account gratuito una chiave può stare anche sull'account. Così funziona su ogni dispositivo da cui accedi e per il lavoro in coda.",
+		"need": "La chiave su questo dispositivo continua a funzionare in ogni caso."
+	},
+	"account": {
+		"title": "Sul tuo account",
+		"intro": "Resta cifrata sul nostro server, che interroga il fornitore per te. Funziona su ogni dispositivo da cui accedi e per il lavoro in coda. Ogni chiave viene verificata con il fornitore prima di essere salvata."
+	},
+	"device": {
+		"title": "Su questo dispositivo",
+		"intro": "Resta cifrata in questo browser, protetta da una password principale. È questo browser a interrogare il fornitore, e la chiave non ci viene mai inviata.",
+		"limitBrowser": "Funziona solo in questo browser, su questo dispositivo.",
+		"limitTab": "Funziona solo mentre una scheda è aperta e le chiavi sono sbloccate.",
+		"limitQueued": "Non viene usata per il lavoro in coda che gira senza schede aperte.",
+		"firstTime": "Salvando qui la prima chiave ti verrà chiesto di impostare una password principale.",
+		"unlocked": "Sbloccate",
+		"locked": "Bloccate",
+		"lock": "Blocca",
+		"unlock": "Sblocca",
+		"changePassword": "Cambia password",
+		"passwordChanged": "Password principale cambiata.",
+		"forgot": "Password dimenticata?",
+		"othersIntro": "Altre chiavi salvate in questo browser da una versione precedente. Niente le usa, quindi puoi rimuoverle.",
+		"otherRemove": "Rimuovi {name}",
+		"resetDone": "Le chiavi su questo dispositivo e la password principale sono state eliminate. Puoi impostare una nuova password e aggiungere di nuovo le chiavi."
+	},
+	"keys": {
+		"connected": "Collegata",
+		"connectedHint": "Collegata · termina con {hint}",
+		"notConnected": "Non collegata",
+		"refused": "Il fornitore ha rifiutato questa chiave",
+		"refusedHint": "Il fornitore ha rifiutato questa chiave · termina con {hint}",
+		"refusedAsk": "Incolla una nuova chiave. Nel frattempo, il lavoro assegnato a questa chiave usa l’opzione predefinita.",
+		"replace": "Sostituisci",
+		"replaceProvider": "Sostituisci la chiave {provider}",
+		"remove": "Rimuovi",
+		"removeProvider": "Rimuovi la chiave {provider}",
+		"removeConfirm": "Rimuovere la chiave {provider}? Il lavoro che la usa torna all’opzione predefinita.",
+		"removeYes": "Rimuovi chiave",
+		"removing": "Rimozione…",
+		"removed": "Chiave rimossa.",
+		"cancel": "Annulla",
+		"keyLabel": "Chiave {provider}",
+		"newKeyLabel": "Nuova chiave {provider}",
+		"placeholder": "Incolla la tua chiave",
+		"save": "Salva",
+		"checking": "Verifica…",
+		"saved": "Chiave salvata. Il fornitore l’ha accettata.",
+		"getKey": "Ottieni una chiave {provider}",
+		"newTab": "(si apre in una nuova scheda)",
+		"savedDevice": "Chiave salvata su questo dispositivo. Il fornitore l'ha accettata.",
+		"notOnDevice": "Nessuna chiave su questo dispositivo",
+		"deviceConnected": "Salvata su questo dispositivo",
+		"deviceHint": "Salvata su questo dispositivo · termina con {hint}",
+		"deviceLocked": "Salvata su questo dispositivo · bloccata",
+		"deviceLockedHint": "Salvata su questo dispositivo · bloccata · termina con {hint}",
+		"replaceDeviceProvider": "Sostituisci la chiave {provider} su questo dispositivo",
+		"removeDeviceProvider": "Rimuovi la chiave {provider} da questo dispositivo",
+		"removeDeviceConfirm": "Rimuovere la chiave {provider} da questo dispositivo? Il lavoro che la usa qui torna alla chiave del tuo account o all'opzione predefinita.",
+		"deviceKeyLabel": "Chiave {provider} per questo dispositivo",
+		"newDeviceKeyLabel": "Nuova chiave {provider} per questo dispositivo",
+		"saveDevice": "Salva su questo dispositivo"
+	},
+	"uses": {
+		"title": "Che cosa può usare la tua chiave",
+		"intro": "Scegli un modello per ogni tipo di lavoro. L’opzione predefinita lo lascia dove viene eseguito oggi.",
+		"needKey": "Prima aggiungi una chiave qui sopra. Poi scegli che cosa può usarla.",
+		"default": "Predefinito (Built In AI o questo dispositivo)",
+		"loadingModels": "Caricamento dei modelli…",
+		"modelsFailed": "Impossibile leggere i modelli {provider}. {message}",
+		"retry": "Riprova",
+		"saving": "Salvataggio…",
+		"saved": "Salvato",
+		"failed": "Non salvato. {message}",
+		"items": {
+			"director": {
+				"name": "Regista IA",
+				"help": "La chat del Regista IA."
+			},
+			"clipping": {
+				"name": "Idee di clip",
+				"help": "Trovare e valutare idee di clip."
+			},
+			"contentWriting": {
+				"name": "Scrittura di contenuti",
+				"help": "Didascalie per i social, titoli, script, slide e testi di Product Lab."
+			},
+			"svgGraphics": {
+				"name": "Grafica SVG",
+				"help": "Disegnare grafica vettoriale."
+			}
+		},
+		"defaultGuest": "Predefinito (questo dispositivo)",
+		"groupAccount": "{provider} · sul tuo account",
+		"groupDevice": "{provider} · su questo dispositivo",
+		"unlockForModels": "Sblocca le chiavi su questo dispositivo per vedere i modelli",
+		"deviceAndAccount": "Questo browser usa la chiave su questo dispositivo. Il lavoro in coda usa la scelta del tuo account.",
+		"deviceOnly": "Usa la chiave su questo dispositivo. Funziona solo in questo browser mentre una scheda è aperta."
+	},
+	"vault": {
+		"setupBody": "Imposta una password principale per le chiavi salvate su questo dispositivo. Le cifra in questo browser. Noi non la vediamo mai e non possiamo reimpostarla.",
+		"unlockBody": "Inserisci la password principale per usare le chiavi salvate su questo dispositivo.",
+		"unlockForWork": "Questo lavoro usa la tua chiave {provider} su questo dispositivo. Inserisci la password principale per sbloccarla.",
+		"changeBody": "Cambia la password principale delle chiavi salvate su questo dispositivo. Vengono cifrate di nuovo con quella nuova.",
+		"resetTitle": "Eliminare le chiavi su questo dispositivo?",
+		"resetBody": "Questo elimina tutte le chiavi salvate in questo browser e la password principale. Non si può annullare. Le chiavi sul tuo account non vengono toccate. Dopo potrai impostare una nuova password e aggiungere di nuovo le chiavi.",
+		"resetYes": "Elimina chiavi e password",
+		"resetBusy": "Eliminazione…",
+		"resetCancel": "Annulla",
+		"resetFailed": "Impossibile eliminarle. Chiudi le altre schede di questo sito e riprova."
+	},
+	"modelsLink": {
+		"text": "Vuoi Claude, OpenAI o Gemini per il Regista IA, le idee di clip e la scrittura?",
+		"button": "Usa la tua chiave Claude, OpenAI o Gemini"
+	}
+}

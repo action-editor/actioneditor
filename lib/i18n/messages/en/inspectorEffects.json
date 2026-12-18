@@ -1,0 +1,364 @@
+{
+	"videoEffectsSection": {
+		"params": {
+			"value": "Value",
+			"radius": "Radius",
+			"amount": "Amount",
+			"midpoint": "Midpoint",
+			"feather": "Feather",
+			"size": "Size",
+			"offsetX": "Offset X",
+			"offsetY": "Offset Y",
+			"blur": "Blur",
+			"opacity": "Opacity",
+			"intensity": "Intensity",
+			"angle": "Angle",
+			"distance": "Distance",
+			"centerX": "Center X",
+			"centerY": "Center Y"
+		},
+		"effects": {
+			"brightness": "Brightness",
+			"contrast": "Contrast",
+			"saturation": "Saturation",
+			"hue": "Hue",
+			"blur": "Blur",
+			"sharpen": "Sharpen",
+			"vignette": "Vignette",
+			"grain": "Film Grain",
+			"temperature": "Temperature",
+			"tint": "Tint",
+			"tonal": "Tonal",
+			"chromaKey": "Chroma Key",
+			"shadow": "Drop Shadow",
+			"glow": "Glow",
+			"motion-blur": "Motion Blur",
+			"radial-blur": "Radial Blur",
+			"chromatic-aberration": "Chromatic Aberration"
+		},
+		"categories": {
+			"Basic": "Basic",
+			"Color": "Color",
+			"Blur": "Blur",
+			"Creative": "Creative",
+			"Stylize": "Stylize"
+		},
+		"disable": "Disable effect",
+		"enable": "Enable effect",
+		"remove": "Remove effect",
+		"addEffect": "+ Add Effect",
+		"empty": "No effects applied"
+	},
+	"clipTransitionSection": {
+		"presets": {
+			"none": "None",
+			"fade": "Fade",
+			"slide-left": "Slide Left",
+			"slide-right": "Slide Right",
+			"slide-up": "Slide Up",
+			"slide-down": "Slide Down",
+			"zoom-in": "Zoom In",
+			"zoom-out": "Zoom Out",
+			"rotate": "Rotate",
+			"blur": "Blur",
+			"iris-circle": "Iris Circle",
+			"iris-rectangle": "Iris Rect",
+			"iris-diamond": "Iris Diamond",
+			"iris-star": "Iris Star"
+		},
+		"easings": {
+			"linear": "Linear",
+			"ease-in": "Ease In",
+			"ease-out": "Ease Out",
+			"ease-in-out": "Ease In Out"
+		},
+		"toastEntry": "Entry: {preset}",
+		"toastExit": "Exit: {preset}",
+		"toastApplied": "Clip Animation Applied",
+		"toastCleared": "Animations Cleared",
+		"entryAnimation": "Entry Animation",
+		"exitAnimation": "Exit Animation",
+		"duration": "Duration",
+		"easing": "Easing",
+		"apply": "Apply Transitions"
+	},
+	"audioDuckingSection": {
+		"title": "Audio Ducking",
+		"subtitle": "Auto-lower music when speech plays",
+		"enabled": "Ducking Enabled",
+		"disabled": "Ducking Disabled",
+		"triggerSource": "Trigger Source (Voice Track)",
+		"audioTrackFallback": "Audio {id}",
+		"noTriggerTrack": "Add another audio track to use as trigger",
+		"presets": "Ducking Presets",
+		"presetNames": {
+			"subtle": "Subtle",
+			"moderate": "Moderate",
+			"aggressive": "Aggressive",
+			"podcast": "Podcast"
+		},
+		"threshold": "Detection Threshold",
+		"decibels": "{value} dB",
+		"thresholdHint": "Voice level that triggers ducking",
+		"reduction": "Volume Reduction",
+		"reductionHint": "How much to lower background music",
+		"timing": "Timing Controls",
+		"attack": "Attack",
+		"attackHint": "How fast volume drops when voice starts",
+		"release": "Release",
+		"releaseHint": "How fast volume returns after voice stops",
+		"holdTime": "Hold Time",
+		"holdTimeHint": "Minimum time to stay ducked between words",
+		"applyFailed": "Failed to apply ducking",
+		"analyzing": "Analyzing…",
+		"apply": "Apply Ducking",
+		"applied": "Ducking Applied",
+		"resultSummary": "{count, plural, one {# speech region} other {# speech regions}}, {seconds}s ducked",
+		"update": "Update",
+		"remove": "Remove",
+		"footer": "Writes a volume envelope on this clip — editable afterwards, and included in the export",
+		"bridge": {
+			"analyzingClip": "Analyzing clip {n} of {total}…",
+			"writingEnvelope": "Writing volume envelope…",
+			"triggerTrackNotFound": "Trigger track not found",
+			"clipNotFound": "Clip to duck not found",
+			"nothingAboveThreshold": "No audio above the detection threshold on the trigger track. Try a lower threshold."
+		}
+	},
+	"noiseReductionSection": {
+		"title": "Noise Reduction",
+		"threshold": "Threshold",
+		"reduction": "Reduction",
+		"attack": "Attack",
+		"release": "Release",
+		"learning": "Learning...",
+		"learned": "Profile Learned",
+		"failed": "Failed",
+		"learn": "Learn Noise Profile",
+		"profile": "Profile: {id}...",
+		"sampleRate": "Sample rate: {rate}Hz",
+		"clipNotFound": "Clip not found",
+		"noAudioData": "No audio data available for this clip",
+		"learnFailed": "Failed to learn noise profile"
+	},
+	"adjustmentLayerSection": {
+		"effects": {
+			"brightness": "Brightness",
+			"contrast": "Contrast",
+			"saturation": "Saturation",
+			"blur": "Blur",
+			"sharpen": "Sharpen",
+			"vignette": "Vignette",
+			"tint": "Tint",
+			"exposure": "Exposure"
+		},
+		"defaultName": "Adjustment {number}",
+		"opacity": "Opacity",
+		"blendMode": "Blend Mode",
+		"effectsCount": "Effects ({count})",
+		"duplicate": "Duplicate",
+		"delete": "Delete",
+		"title": "Adjustment Layers",
+		"subtitle": "Non-destructive effects on clips below",
+		"add": "Add Adjustment Layer",
+		"trackLayers": "Track Layers ({count})",
+		"otherLayers": "Other Layers",
+		"footer": "Apply color, effects to all clips below",
+		"blendModes": {
+			"normal": "Normal",
+			"multiply": "Multiply",
+			"screen": "Screen",
+			"overlay": "Overlay",
+			"darken": "Darken",
+			"lighten": "Lighten",
+			"color-dodge": "Color Dodge",
+			"color-burn": "Color Burn",
+			"hard-light": "Hard Light",
+			"soft-light": "Soft Light",
+			"difference": "Difference",
+			"exclusion": "Exclusion",
+			"hue": "Hue",
+			"saturation": "Saturation",
+			"color": "Color",
+			"luminosity": "Luminosity"
+		}
+	},
+	"speedRampSection": {
+		"curveHint": "Click to add/remove keyframes",
+		"effectiveDuration": "Effective duration: {duration}",
+		"playbackSpeed": "Playback Speed",
+		"reverse": "Reverse",
+		"pitchCorrect": "Pitch Correct",
+		"speedRamping": "Speed Ramping",
+		"keyframeCount": "{count, plural, one {# keyframe} other {# keyframes}}",
+		"freezeFrames": "Freeze Frames",
+		"freezeCount": "{count, plural, one {# freeze} other {# freezes}}",
+		"addFreeze": "Add Freeze Frame at Playhead",
+		"freezeFor": "for",
+		"reset": "Reset Speed & Effects"
+	},
+	"filterPresetsPanel": {
+		"presets": {
+			"cinematic-teal-orange": {
+				"name": "Teal & Orange",
+				"description": "Classic Hollywood color grade"
+			},
+			"cinematic-noir": {
+				"name": "Film Noir",
+				"description": "High contrast black & white"
+			},
+			"cinematic-blockbuster": {
+				"name": "Blockbuster",
+				"description": "Bold, punchy Hollywood look"
+			},
+			"vintage-70s": {
+				"name": "70s Retro",
+				"description": "Warm, faded 1970s aesthetic"
+			},
+			"vintage-polaroid": {
+				"name": "Polaroid",
+				"description": "Classic instant photo look"
+			},
+			"vintage-vhs": {
+				"name": "VHS",
+				"description": "Nostalgic VHS tape effect"
+			},
+			"vintage-sepia": {
+				"name": "Sepia",
+				"description": "Classic sepia tone"
+			},
+			"mood-dreamy": {
+				"name": "Dreamy",
+				"description": "Soft, ethereal atmosphere"
+			},
+			"mood-moody": {
+				"name": "Moody",
+				"description": "Dark, atmospheric feel"
+			},
+			"mood-golden-hour": {
+				"name": "Golden Hour",
+				"description": "Warm sunset lighting"
+			},
+			"mood-cold": {
+				"name": "Cold Blue",
+				"description": "Cool, icy atmosphere"
+			},
+			"color-vibrant": {
+				"name": "Vibrant",
+				"description": "Punchy, saturated colors"
+			},
+			"color-muted": {
+				"name": "Muted",
+				"description": "Soft, desaturated palette"
+			},
+			"color-bw-classic": {
+				"name": "B&W Classic",
+				"description": "Timeless black & white"
+			},
+			"color-bw-high-contrast": {
+				"name": "B&W High Contrast",
+				"description": "Dramatic black & white"
+			},
+			"stylized-cyberpunk": {
+				"name": "Cyberpunk",
+				"description": "Neon-lit futuristic look"
+			},
+			"stylized-comic": {
+				"name": "Comic Book",
+				"description": "Bold, graphic novel style"
+			},
+			"stylized-soft-glow": {
+				"name": "Soft Glow",
+				"description": "Romantic soft focus effect"
+			}
+		},
+		"effectTypes": {
+			"contrast": "Contrast",
+			"saturation": "Saturation",
+			"brightness": "Brightness",
+			"vignette": "Vignette",
+			"sharpen": "Sharpen",
+			"blur": "Blur",
+			"grain": "Grain"
+		},
+		"categories": {
+			"cinematic": "Cinematic",
+			"vintage": "Vintage",
+			"mood": "Mood",
+			"color": "Color",
+			"stylized": "Stylized"
+		},
+		"clickToApply": "Click to Apply",
+		"toastApplied": "Filter Applied",
+		"toastAppliedBody": "{name} preset applied",
+		"toastRemoved": "Filter Removed",
+		"selectClip": "Select a video clip to apply filters",
+		"title": "Filter Presets",
+		"subtitle": "One-click color grades",
+		"intensity": "Intensity",
+		"remove": "Remove Filter",
+		"summary": "{presets} presets across {categories} categories"
+	},
+	"hslControls": {
+		"colors": {
+			"reds": {
+				"name": "Reds",
+				"short": "R"
+			},
+			"oranges": {
+				"name": "Oranges",
+				"short": "O"
+			},
+			"yellows": {
+				"name": "Yellows",
+				"short": "Y"
+			},
+			"greens": {
+				"name": "Greens",
+				"short": "G"
+			},
+			"cyans": {
+				"name": "Cyans",
+				"short": "C"
+			},
+			"blues": {
+				"name": "Blues",
+				"short": "B"
+			},
+			"purples": {
+				"name": "Purples",
+				"short": "P"
+			},
+			"magentas": {
+				"name": "Magentas",
+				"short": "M"
+			}
+		},
+		"resetAll": "Reset All",
+		"reset": "Reset",
+		"hue": "Hue",
+		"saturation": "Saturation",
+		"luminance": "Luminance",
+		"adjusted": "{name} (adjusted)"
+	},
+	"scopesPanel": {
+		"generating": "Generating scope data...",
+		"noFrame": "No frame to analyze",
+		"rgbParade": "RGB Parade",
+		"luminance": "Luminance",
+		"showLuma": "Show Luma",
+		"showRgb": "Show RGB",
+		"waveform": "Waveform",
+		"vectorscope": "Vectorscope",
+		"histogram": "Histogram",
+		"waveformInfo": "Waveform shows luminance distribution across the frame width.",
+		"vectorscopeInfo": "Vectorscope shows color saturation and hue distribution.",
+		"histogramInfo": "Histogram shows RGB and luminance value distribution."
+	},
+	"curvesEditor": {
+		"hint": "Click to add point • Double-click to remove",
+		"reset": "Reset",
+		"pointCount": "{count, plural, one {# point} other {# points}}",
+		"pointLabel": "Curve point {index} of {count}"
+	}
+}

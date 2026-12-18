@@ -1,0 +1,73 @@
+{
+	"panel": {
+		"title": "Monetization",
+		"close": "Close",
+		"tabs": {
+			"affiliate": "Affiliate",
+			"products": "Products",
+			"clipping": "Clipping"
+		}
+	},
+	"clipping": {
+		"intro": "Clipping platforms with campaigns you can join. Each opens in a new tab."
+	},
+	"programs": {
+		"heading": "Recommended affiliate programs",
+		"highlevel": {
+			"pitch": "Promote <highlevel>HighLevel</highlevel> CRM to earn 40% recurring commissions.",
+			"learnMore": "Learn more about HighLevel",
+			"join": "Join Affiliate Program"
+		},
+		"beehiiv": {
+			"pitch": "You earn 50% commission for 12 months. Your audience receives a 14-day trial + 20% OFF for 3 months.",
+			"detail": "The free plan includes the ability to use a <link>custom domain</link> for the newsletter and free sending to up to 2,500 subscribers. You bring the domain.",
+			"learnMore": "Learn more about beehiiv",
+			"join": "Start with beehiiv"
+		},
+		"sparkloop": {
+			"pitch": "You'll earn 50% of <sparkloop>Sparkloop</sparkloop>'s Platform fees for everything they spend and earn on <sparkloop>SparkLoop</sparkloop> for 12 months.",
+			"detail": "Be a newsletter with at least 5–10 pieces of quality newsletter content before you apply.",
+			"join": "Apply to SparkLoop"
+		}
+	},
+	"handoff": {
+		"savedOnDevice": "{count, plural, one {# affiliate link is} other {# affiliate links are}} saved on this device from before you signed up.",
+		"saving": "Saving…",
+		"saveToAccount": "Save to my account",
+		"notNow": "Not now",
+		"couldNotSaveOne": "Could not save {name}: {error}",
+		"errorStatus": "error {status}",
+		"couldNotSaveAll": "Could not save them to your account"
+	},
+	"links": {
+		"disclosure": "Disclosure: Some of the links on this page are affiliate links. This means that, at zero cost to you, I will earn an affiliate commission if you click through and finalize a purchase.",
+		"heading": "Your affiliate links",
+		"hintDevice": "Name a program and add landing pages. Pick one in a pipeline’s Call to action.",
+		"hintAccount": "Name a program and add landing pages. Pick one as a redirect destination, or in a pipeline’s Call to action.",
+		"guestNote": "Saved on this device. <link>Sign up free</link> to keep them in your account.",
+		"namePlaceholder": "Name",
+		"urlPlaceholder": "Affiliate link (https://)",
+		"loginPlaceholder": "Affiliate login page (optional)",
+		"descriptionPlaceholder": "Description (optional)",
+		"yourCommission": "your commission",
+		"signupPlaceholder": "Affiliate sign-up link (optional)",
+		"secondTierCommission": "second-tier commission",
+		"pageNamePlaceholder": "Page name",
+		"anotherPagePlaceholder": "Another landing page",
+		"remove": "Remove",
+		"addPage": "Add another landing page",
+		"save": "Save",
+		"add": "Add",
+		"cancel": "Cancel",
+		"empty": "No affiliate links yet.",
+		"landingPages": "{count} landing pages",
+		"signup": "Sign-up: {url}",
+		"secondTier": "Second tier {commission}",
+		"login": "Login: {url}",
+		"edit": "Edit {name}",
+		"delete": "Delete {name}",
+		"couldNotLoad": "Could not load affiliate links",
+		"couldNotSave": "Could not save",
+		"couldNotDelete": "Could not delete"
+	}
+}

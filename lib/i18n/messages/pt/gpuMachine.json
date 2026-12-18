@@ -1,0 +1,192 @@
+{
+	"run": {
+		"sending": "Enviando para a máquina…",
+		"queued": "Na fila da máquina.",
+		"running": "Executando…",
+		"runningPct": "Executando {pct}%…",
+		"waiting": "Aguardando a máquina…",
+		"waking": "Seu estúdio do Hugging Face está acordando. Leva alguns minutos depois de um tempo sem uso…",
+		"adding": "Adicionando à sua biblioteca de mídia…",
+		"added": "{count, plural, one {# arquivo adicionado} other {# arquivos adicionados}} à biblioteca de mídia.",
+		"nothingAdded": "Concluído, mas nada pôde ser adicionado.",
+		"toastAdded": "{label} da sua máquina GPU está na biblioteca de mídia.",
+		"toastFailed": "{label} na sua máquina GPU: {message}"
+	},
+	"field": {
+		"defaultVoice": "Voz padrão",
+		"machineDefault": "Padrão da máquina"
+	},
+	"status": {
+		"checking": "Verificando a máquina…",
+		"connected": "Conectado.",
+		"connectedStarting": "Conectado. A máquina ainda está iniciando os modelos; os trabalhos aguardam até ela ficar pronta.",
+		"needAddress": "Digite o endereço da máquina, como https://52.91.173.157.",
+		"needKey": "Cole uma chave MCP do painel da máquina (ela começa com lg_).",
+		"notKept": "Conectado neste navegador, mas sua conta não a guardou. Vamos tentar de novo na próxima vez.",
+		"disconnectedGuest": "Desconectado. A chave não fica mais guardada neste navegador.",
+		"disconnected": "Desconectado. A chave não fica mais guardada neste navegador nem na sua conta.",
+		"disconnectFailed": "Desconectado neste navegador, mas sua conta ainda tem a máquina. Tente Desconectar de novo."
+	},
+	"compactHint": "Conecte sua máquina GPU em Configurações → Minha GPU para fazer vídeos nela.",
+	"title": "Minha máquina GPU",
+	"intro": "Gere imagens, vídeo, narração e 3D na sua própria máquina com GPU. Os trabalhos vão desta página direto para a máquina. No painel da máquina, clique em Get a trusted certificate, depois crie uma chave MCP em Direct access e cole aqui.",
+	"keptGuest": "O endereço e a chave ficam neste navegador. Cadastre-se grátis para guardá-los na sua conta e conectar todos os navegadores que você usa.",
+	"keptAccount": "O endereço e a chave ficam guardados na sua conta (a chave criptografada), então todo navegador em que você entrar fica conectado.",
+	"yourMachine": "Sua máquina",
+	"busy": "ocupada",
+	"idle": "ociosa",
+	"disconnect": "Desconectar",
+	"useForJobs": "Usar para imagens e vídeo com IA. Gerar imagem e os agentes de IA que trabalham neste editor (o chat de IA, ou uma IA conectada a ele) enviam para cá suas imagens, edições de imagem e imagem para vídeo, em qualquer plano, sem gastar créditos na nuvem. Desativado, ela fica só para o formulário abaixo.",
+	"address": "Endereço da máquina",
+	"key": "Chave MCP",
+	"connect": "Conectar",
+	"job": "Trabalho",
+	"runButton": "Executar na minha máquina",
+	"missing": "Adicione {field} primeiro.",
+	"later": {
+		"label": "{job} na sua GPU",
+		"scheduled": "Agendado. Uma aba aberta do editor envia para a sua máquina com GPU nesse horário; os arquivos ficam em Fontes → Este computador."
+	},
+	"localAi": {
+		"title": "IA local: o seu próprio ComfyUI",
+		"intro": "Crie imagens com IA neste computador com o ComfyUI. Conecte o ComfyUI que você já usa; a lista abaixo mostra o que cada recurso precisa. As imagens feitas aqui não saem deste computador e não gastam créditos.",
+		"desktopOnly": "A IA local funciona no app para computador do Action Editor, com um ComfyUI no mesmo computador.",
+		"find": "Procurar o ComfyUI neste computador",
+		"foundNone": "Nenhum ComfyUI responde neste computador. Inicie-o e procure de novo, ou digite o endereço abaixo.",
+		"foundDesktopNotRunning": "O ComfyUI Desktop está instalado, mas não está em execução. Inicie-o e procure de novo.",
+		"foundAsk": "ComfyUI {version} encontrado em {address}. Usar?",
+		"useIt": "Usar",
+		"addressLabel": "Endereço do ComfyUI",
+		"addressHint": "Apenas um endereço deste computador, como 127.0.0.1:8188.",
+		"connect": "Conectar",
+		"connectedTo": "Conectado ao ComfyUI {version} em {address}",
+		"notAnswering": "O ComfyUI em {address} não responde. Inicie-o e atualize.",
+		"refresh": "Atualizar",
+		"disconnect": "Desconectar",
+		"useForJobs": "Usar para imagens com IA (Gerar imagem e Editar imagem)",
+		"onNetwork": "Este ComfyUI escuta na sua rede e o ComfyUI não tem senha: qualquer pessoa nessa rede pode usá-lo. Inicie-o sem --listen para mantê-lo neste computador.",
+		"checklist": "O que cada recurso precisa",
+		"beta": "Beta",
+		"downloadButton": "Baixar",
+		"slow": "Vai ficar lento: esta placa de vídeo ou memória está abaixo do que o modelo precisa com folga.",
+		"downloading": "Baixando {file}: {done} de {total} GB",
+		"folderLabel": "Sua pasta do ComfyUI",
+		"folderHint": "A pasta que contém o main.py do ComfyUI. Os downloads vão para uma pasta do próprio app, ligada a este ComfyUI; suas pastas ficam como estão.",
+		"folderSave": "Salvar",
+		"linkedThrough": "Os modelos baixados são ligados por meio de {file}.",
+		"status": {
+			"ready": "Pronto: roda neste computador.",
+			"download": "{files, plural, one {# arquivo} other {# arquivos}} para baixar ({gb} GB).",
+			"restart": "Baixado. Reinicie o ComfyUI para ele ler os arquivos novos.",
+			"updateComfy": "Atualize o ComfyUI: falta {nodes} nesta versão.",
+			"installNodes": "Baixado. Instale os nós do Action Editor abaixo para executá-lo."
+		},
+		"reason": {
+			"later": "Chega numa próxima atualização. Por enquanto roda na nuvem.",
+			"apple-fp8": "Ainda não nos chips da Apple. Por enquanto roda na nuvem.",
+			"amd": "Ainda não em placas de vídeo AMD. Por enquanto roda na nuvem.",
+			"intel": "Ainda não em gráficos Intel. Por enquanto roda na nuvem.",
+			"cpu": "O ComfyUI está rodando sem placa de vídeo. Por enquanto roda na nuvem.",
+			"other": "Ainda não neste computador. Por enquanto roda na nuvem.",
+			"small-mac": "Precisa do Wan 2.2 14B (64 GB de memória; este Mac tem {gb} GB). Roda na sua própria máquina GPU ou na nuvem."
+		},
+		"reasonGuest": {
+			"later": "Chega numa próxima atualização. Cadastre-se grátis para rodar na nuvem por enquanto.",
+			"apple-fp8": "Ainda não nos chips da Apple. Cadastre-se grátis para rodar na nuvem por enquanto.",
+			"amd": "Ainda não em placas de vídeo AMD. Cadastre-se grátis para rodar na nuvem por enquanto.",
+			"intel": "Ainda não em gráficos Intel. Cadastre-se grátis para rodar na nuvem por enquanto.",
+			"cpu": "O ComfyUI está rodando sem placa de vídeo. Cadastre-se grátis para rodar na nuvem por enquanto.",
+			"other": "Ainda não neste computador. Cadastre-se grátis para rodar na nuvem por enquanto.",
+			"small-mac": "Precisa do Wan 2.2 14B (64 GB de memória; este Mac tem {gb} GB). Roda na sua própria máquina GPU, ou cadastre-se grátis para a nuvem."
+		},
+		"feature": {
+			"generate-image": "Gerar imagem",
+			"edit-image": "Editar imagem",
+			"animate-image": "Animar imagem",
+			"text-to-video": "Texto para vídeo",
+			"talking-video": "Vídeo falado",
+			"talking-scene": "Cena falada",
+			"product-3d": "Produto 3D",
+			"upscale": "Ampliar",
+			"picture-checks": "Verificação de imagens",
+			"interview": "Entrevistas de rua",
+			"fast-previews": "Prévias rápidas",
+			"edit-image-2511": "Editar imagem (Qwen Edit 2511)",
+			"fast-video": "Vídeo rápido (Wan 5B)"
+		},
+		"smallMac": {
+			"on5b": "Este Mac tem {gb} GB de memória; o Wan 2.2 14B padrão precisa de 64 GB. Animar imagem e Texto para vídeo rodam aqui no Wan 2.2 5B, menor: 13 GB para baixar, imagens mais suaves, sem quadro final. Vídeo falado e Prévias rápidas rodam em outro lugar.",
+			"useElsewhere": "Enviá-los para outro lugar",
+			"elsewhere": "Este Mac tem {gb} GB de memória; o Wan 2.2 14B padrão precisa de 64 GB. Animar imagem e Texto para vídeo vão para sua própria máquina GPU (Configurações → Minha GPU) quando houver uma conectada; senão, para a nuvem.",
+			"elsewhereGuest": "Este Mac tem {gb} GB de memória; o Wan 2.2 14B padrão precisa de 64 GB. Animar imagem e Texto para vídeo vão para sua própria máquina GPU (Configurações → Minha GPU) quando houver uma conectada. Senão, cadastre-se grátis para usar a nuvem.",
+			"use5b": "Usar o modelo menor neste Mac",
+			"tooSmall": "Este Mac tem {gb} GB de memória, pouco para qualquer modelo de vídeo Wan (o menor precisa de 16 GB). O vídeo vai para sua própria máquina GPU (Configurações → Minha GPU) ou para a nuvem.",
+			"rowNote": "No modelo menor Wan 2.2 5B."
+		},
+		"setup": {
+			"title": "Ainda não tem ComfyUI?",
+			"body": "O app pode instalar o ComfyUI para você: cerca de 5 GB num Mac e até 14 GB com uma placa NVIDIA ou AMD, sem contar modelos. Ele roda só neste computador e inicia com o app.",
+			"folder": "Instala em {folder}",
+			"chooseFolder": "Escolher pasta…",
+			"start": "Instalar ComfyUI",
+			"step": {
+				"uv": "Baixando o uv",
+				"python": "Instalando o Python",
+				"comfyui": "Baixando o ComfyUI",
+				"torch": "Instalando o PyTorch ({build})",
+				"packages": "Instalando os pacotes do ComfyUI",
+				"start": "Iniciando o ComfyUI"
+			},
+			"progress": "Etapa {n} de {total}: {step}",
+			"failed": "A instalação parou: {error}",
+			"retry": "Tentar de novo",
+			"managedBy": "Instalado pelo Action Editor em {folder}",
+			"starting": "Iniciando o ComfyUI…",
+			"remove": "Remover ComfyUI",
+			"removeAsk": "Isso apaga {folder} e tudo o que há nela, modelos incluídos. Clique em Remover ComfyUI de novo para confirmar.",
+			"build": {
+				"cuda": "NVIDIA CUDA",
+				"rocm": "AMD ROCm",
+				"mps": "Apple Metal",
+				"cpu": "só processador"
+			}
+		},
+		"copy": {
+			"button": "Copiar nossos fluxos para o ComfyUI",
+			"done": "Na lista de fluxos do ComfyUI, em Action Editor: {names}.",
+			"skipped": "Não copiado: {name} ({error})"
+		},
+		"account": {
+			"title": "Executar aqui os trabalhos de imagem da minha conta",
+			"body": "Enquanto você estiver Disponível, os trabalhos de Gerar imagem, Editar imagem e Ampliar de toda a sua conta (o diretor, Executar depois, outro navegador) rodam neste computador sem gastar créditos. Ocupado ou fechado, eles rodam na nuvem.",
+			"goAvailable": "Disponível",
+			"goBusy": "Ficar Ocupado",
+			"off": "Ocupado: os trabalhos da sua conta rodam na nuvem.",
+			"on": "Disponível: aceitando {kinds}.",
+			"nothingReady": "Disponível, mas nada está pronto aqui, então os trabalhos rodam na nuvem.",
+			"running": "Executando um dos seus trabalhos: {percent}%",
+			"linkFailed": "Não foi possível vincular este computador à sua conta.",
+			"kind": {
+				"txt2img": "Gerar imagem",
+				"image_edit": "Editar imagem",
+				"upscale": "Ampliar"
+			}
+		},
+		"nodes": {
+			"title": "Nós do Action Editor",
+			"button": "Instalar",
+			"body": "Nossos nós do ComfyUI, com WanVideoWrapper e VideoHelperSuite nas versões que nossas máquinas usam, para os recursos que os nós próprios do ComfyUI não conseguem executar. Instalados na pasta custom_nodes do seu ComfyUI só quando você pressiona Instalar; o Torch nunca é alterado.",
+			"step": {
+				"ours": "Instalando nossos nós…",
+				"wan-wrapper": "Baixando WanVideoWrapper…",
+				"video-helper": "Baixando VideoHelperSuite…",
+				"packages": "Instalando pacotes Python…",
+				"restart": "Reiniciando o ComfyUI…"
+			},
+			"installed": "Instalado.",
+			"noFolder": "Primeiro escolha acima a pasta do seu ComfyUI (a que tem main.py).",
+			"pip": "Os arquivos estão no lugar. Execute isto com o Python que roda o seu ComfyUI e depois reinicie o ComfyUI:",
+			"kept": "Sua própria cópia foi mantida: {folders}."
+		}
+	}
+}

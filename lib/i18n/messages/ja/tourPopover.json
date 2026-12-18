@@ -1,0 +1,10 @@
+{
+	"stepOf": "ステップ {current}/{total}",
+	"back": "戻る",
+	"next": "次へ",
+	"getStarted": "始める",
+	"skip": "ツアーをスキップ",
+	"done": "完了",
+	"doAnother": "別のツアー",
+	"close": "ツアーを閉じる"
+}

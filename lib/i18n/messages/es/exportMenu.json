@@ -1,0 +1,354 @@
+{
+	"menu": {
+		"export": "Exportar",
+		"cancel": "Cancelar exportación",
+		"dismiss": "Cerrar",
+		"wpDestination": "Se guarda en la Biblioteca de medios de {site}",
+		"uploadTo": "Subir a",
+		"mp4Standard": "MP4 estándar",
+		"import": "Importar",
+		"importTooltip": "Importar datos de la cuenta desde un archivo",
+		"recommended": "Recomendado",
+		"h264Line": "{resolution} H.264: web y redes sociales",
+		"largestSize": "El tamaño más grande que este dispositivo puede codificar; elige Video para más",
+		"estimate": "Aprox. {time}",
+		"kinds": {
+			"video": {
+				"label": "Video…",
+				"desc": "MP4, WebM o MOV de cualquier tamaño"
+			},
+			"audio": {
+				"label": "Audio…",
+				"desc": "WAV, AAC o MP3 de la mezcla de la línea de tiempo"
+			},
+			"image": {
+				"label": "Imagen…",
+				"desc": "Fotograma fijo (PNG/JPEG/WebP) o GIF animado"
+			}
+		},
+		"accountData": {
+			"label": "Datos de la cuenta…",
+			"desc": "Plantillas, pipelines, avatares y ajustes en un archivo"
+		},
+		"sizeLine": "{width}×{height} • {fps} fps"
+	},
+	"dialog": {
+		"title": "Exportar",
+		"tabs": {
+			"video": "Video",
+			"audio": "Audio",
+			"image": "Imagen"
+		},
+		"videoTabs": {
+			"settings": "Ajustes",
+			"presets": "Ajustes por plataforma"
+		},
+		"notAvailable": "No disponible: {reasons}",
+		"size": {
+			"label": "Tamaño",
+			"project": "Proyecto",
+			"localTip": "Este dispositivo puede codificar este tamaño, así que se renderiza aquí, sin esperar detrás de los renders de otras personas.",
+			"guestRemoteTip": "Es más grande de lo que puede escribir el codificador de este dispositivo. Una máquina de render puede hacerlo, con una cuenta gratis.",
+			"remoteTip": "Es más grande de lo que puede escribir el codificador de este dispositivo, así que se envía a una máquina de render y espera su turno en la cola.",
+			"tagLocal": "Generación más rápida",
+			"tagGuest": "Necesita una cuenta",
+			"tagQueued": "Render en cola",
+			"guestCeiling": "Este dispositivo codifica hasta {shortSide}p, aquí en el navegador. Los tamaños mayores necesitan una máquina de render, que viene con una cuenta gratis.",
+			"guestNoEncoder": "Este navegador no puede codificar video. Una imagen fija, un GIF y el audio se siguen exportando aquí; una cuenta gratis renderiza el video en una máquina de render.",
+			"ceiling": "Este dispositivo codifica hasta {shortSide}p. Los tamaños mayores se renderizan en una de nuestras máquinas, que tarda más en empezar porque comparte una cola.",
+			"noEncoder": "Este dispositivo no puede codificar video, así que todos los tamaños se renderizan en una de nuestras máquinas.",
+			"tagSpace": "Tu Space",
+			"spaceTip": "Más grande de lo que puede escribir el codificador de este dispositivo, así que se renderiza en tu propio Space de Hugging Face, directamente desde este navegador.",
+			"spaceCeiling": "Este dispositivo codifica hasta {shortSide}p. Los tamaños mayores se renderizan en tu propio Space de Hugging Face, directamente desde este navegador.",
+			"spaceNoEncoder": "Este navegador no puede codificar vídeo, así que el vídeo se renderiza en tu propio Space de Hugging Face, directamente desde este navegador.",
+			"capNote": "{reasons}: los tamaños mayores se vuelven a codificar a {size}. Elige H.264/MP4 para un video más corto si quieres exportar por encima de esto.",
+			"capNoteFps": "{reasons}: los tamaños mayores se vuelven a codificar a {size} a {fps}fps. Elige H.264/MP4 para un video más corto si quieres exportar por encima de esto.",
+			"customFitted": "{chosen} se escribirá a {fitted}.",
+			"customWidth": "Ancho personalizado",
+			"customHeight": "Alto personalizado",
+			"aspectLocked": "Proporción bloqueada: escribe un lado",
+			"aspectUnlocked": "Proporción desbloqueada: se usan ambos lados tal como los escribes",
+			"exportingAtTall": "Se exporta a {size}: el otro lado sigue la proporción del proyecto ({other} de alto).",
+			"exportingAtWide": "Se exporta a {size}: el otro lado sigue la proporción del proyecto ({other} de ancho).",
+			"exportingAtRatio": "Se exporta a {size}: el otro lado sigue la proporción del proyecto.",
+			"exportingAt": "Se exporta a {size}.",
+			"evenPixels": "Redondeado a píxeles pares para el codificador."
+		},
+		"sources": {
+			"sharpenFirst": "Mejorar primero el material de baja resolución",
+			"alreadyBuilt": "ya creado",
+			"keptNote": "Se escala una vez y se guarda, así que las ediciones posteriores de subtítulos o texto no lo repiten. Los subtítulos y títulos nunca se escalan.",
+			"noBox": "Ninguna máquina GPU tiene listo el paquete Real-ESRGAN. La exportación se hará igual con la mejora por fotograma, más suave.",
+			"onComputer": "Se hace en este ordenador, con la IA local de la app de escritorio. No se sube nada para hacerlo.",
+			"onHuggingFace": "Se hace en tu Hugging Face, con tus propios minutos de GPU.",
+			"unknownSize": "{count, plural, one {# fuente aún no tiene un tamaño medido y se omitirá.} other {# fuentes aún no tienen un tamaño medido y se omitirán.}}",
+			"overLimit": "{count, plural, one {# fuente superaría el límite de 3840px del escalador y se dejará como está.} other {# fuentes superarían el límite de 3840px del escalador y se dejarán como están.}}"
+		},
+		"fast": {
+			"label": "Exportación rápida",
+			"note": "Copia el video sin cambios y su sonido directamente de los archivos de origen y codifica solo las partes que hay que dibujar, como títulos o recortes. Las partes dibujadas se guardan por tramos, así que al exportar de nuevo tras un cambio solo se redibujan los tramos que cambiaron. El archivo conserva el tamaño, el códec y la velocidad de fotogramas del video de origen.",
+			"checking": "Revisando la línea de tiempo…",
+			"split": "{copied} copiados sin codificar · {encoded} dibujados y codificados",
+			"allCopied": "{copied} copiados sin codificar. No hay nada que dibujar.",
+			"largeFile": "Será un archivo grande. Las exportaciones se guardan en memoria hasta que se graban, así que una de este tamaño puede no terminar en el navegador.",
+			"notPossible": "No es posible en esta línea de tiempo, así que se hará la exportación normal. {reason}",
+			"exportsAt": "Exportación rápida · {size} · {codec} {format} · {duration}",
+			"saved": "{saved} de la parte dibujada ya están guardados de una exportación anterior y no se vuelven a dibujar.",
+			"soundCopied": "{copied} del sonido también se copian del origen.",
+			"autoOn": "Activada porque este video dura {length}.",
+			"suggest": "Este video dura {length}. La exportación rápida copiaría {copied} sin codificar, en un archivo de {size}."
+		},
+		"presets": {
+			"forYourVideo": "Para tu video",
+			"aspect": {
+				"vertical": "Vertical (TikTok, Reels, Shorts)",
+				"square": "Cuadrado (feed de Instagram)",
+				"horizontal": "Horizontal (YouTube, Twitter)"
+			},
+			"platforms": {
+				"broadcast": "Transmisión",
+				"web": "Web",
+				"archive": "Archivo",
+				"audio": "Audio",
+				"custom": "Personalizado"
+			},
+			"maxDuration": "Máx. {seconds}s",
+			"descriptions": {
+				"youtube-4k": "Máxima calidad para YouTube 4K - 50Mbps",
+				"youtube-4k-60": "4K 60fps para videojuegos/movimiento - 65Mbps",
+				"youtube-1080p": "Calidad HD estándar para YouTube",
+				"youtube-shorts": "Formato vertical para YouTube Shorts (máx. 60s)",
+				"tiktok": "Optimizado para TikTok (máx. 3min)",
+				"instagram-reels": "Formato vertical para Reels (máx. 90s)",
+				"instagram-feed": "Formato cuadrado para publicaciones del feed (máx. 60s)",
+				"instagram-story": "Formato vertical para Stories (15s por clip)",
+				"twitter": "Optimizado para Twitter (máx. 2min 20s)",
+				"facebook-feed": "Formato estándar para el feed de Facebook",
+				"linkedin": "Formato profesional para LinkedIn (máx. 10min)",
+				"broadcast-4k-master": "Calidad máxima 4K - 80Mbps H.265",
+				"broadcast-4k-prores-hq": "ProRes profesional para edición/masterización",
+				"broadcast-4k-prores-4444": "ProRes de la más alta calidad con soporte alfa",
+				"broadcast-4k-60": "4K a 60fps para deportes/videojuegos - 65Mbps",
+				"broadcast-4k": "Calidad de transmisión 4K - 50Mbps",
+				"broadcast-1080p-high": "1080p con bitrate alto - 20Mbps",
+				"broadcast-1080p-prores": "ProRes HQ para edición en 1080p",
+				"broadcast-hd": "Calidad de transmisión estándar",
+				"web-hd": "Calidad equilibrada para insertar en la web",
+				"web-small": "Archivo más pequeño para cargar más rápido",
+				"webm-vp9": "Formato web moderno con códec VP9 (se recomienda 720p)",
+				"archive-4k-prores": "ProRes 4K sin pérdida para archivo a largo plazo",
+				"archive-master": "4K H.265 de alta calidad - 80Mbps",
+				"archive-1080p-prores": "ProRes HQ para archivo en 1080p",
+				"archive-proxy": "Proxy de menor calidad para editar",
+				"audio-mp3-320": "MP3 a 320kbps para música",
+				"audio-wav": "Audio WAV sin comprimir",
+				"audio-aac": "AAC a 256kbps para compatibilidad"
+			}
+		},
+		"video": {
+			"format": "Formato",
+			"codec": "Códec",
+			"frameRate": "Fotogramas por segundo",
+			"fpsOption": "{fps} fps",
+			"fpsOptionCapped": "{fps} fps: hasta {max} fps con más de 2 min",
+			"bitrateKbps": "Bitrate (kbps)",
+			"quality": "Calidad",
+			"smaller": "Más pequeño",
+			"better": "Mejor",
+			"audioTrack": "Pista de audio",
+			"perFrameEnhance": "Mejora por fotograma (alternativa)",
+			"qualityMode": "Modo de calidad",
+			"modes": {
+				"fast": "Rápido",
+				"balanced": "Equilibrado",
+				"quality": "Calidad"
+			},
+			"sharpening": "Nitidez",
+			"enhanceNote": "Estira cada fotograma compuesto al exportar y nunca se guarda, así que se repite cada vez. Mejorar las fuentes de arriba es la mejor opción cuando hay una máquina GPU disponible; deja esto para un lienzo más pequeño que la exportación."
+		},
+		"audio": {
+			"format": "Formato",
+			"wavUncompressed": "WAV (sin comprimir)",
+			"sampleRate": "Frecuencia de muestreo",
+			"bitDepth": "Profundidad de bits",
+			"bit32Float": "32 bits flotante",
+			"bitrate": "Bitrate",
+			"channels": "Canales",
+			"stereo": "Estéreo",
+			"mono": "Mono",
+			"note": "La mezcla completa de la línea de tiempo, sin imagen. Nada de esto cambia las dimensiones: un archivo de audio no tiene."
+		},
+		"image": {
+			"format": "Formato",
+			"animatedGif": "GIF animado",
+			"startSeconds": "Inicio (segundos)",
+			"endSeconds": "Fin (segundos)",
+			"frameRate": "Fotogramas por segundo",
+			"loopForever": "Repetir sin fin",
+			"playhead": "Cursor de reproducción",
+			"gifRange": "Se exporta {start}–{end} ({length}s). Los GIF no tienen sonido y tienen un máximo de {max}s.",
+			"gifLarge": "A {px}px el archivo será grande: GIF no tiene compresión entre fotogramas. Menos de {limit}px suele bastar.",
+			"timeSeconds": "Tiempo (segundos)",
+			"playheadAt": "El cursor de reproducción está en {time}.",
+			"quality": "Calidad",
+			"smaller": "Más pequeño",
+			"better": "Mejor"
+		},
+		"footer": {
+			"uploadTo": "Subir a",
+			"estTime": "Tiempo est.:",
+			"getAccurateEstimate": "Obtener una estimación precisa",
+			"testing": "Probando...",
+			"cpu": "CPU",
+			"cores": "{count, plural, one {# núcleo} other {# núcleos}}",
+			"gpu": "GPU",
+			"unknown": "Desconocida",
+			"hwEncode": "Codificación por hardware",
+			"softwareOnly": "Solo software",
+			"codecs": "Códecs",
+			"exportsAt": "Se exporta a {size} · {codec} {format}",
+			"exportsAtWithDuration": "Se exporta a {size} · {codec} {format} · {duration}",
+			"youChose": "Elegiste {size}.",
+			"youChoseProres": "Elegiste {size} ProRes.",
+			"willUpscale": "{count, plural, one {# fuente se escalará primero} other {# fuentes se escalarán primero}}",
+			"exportLater": "Exportar más tarde",
+			"renderLater": "Renderizar más tarde",
+			"cancel": "Cancelar",
+			"startExport": "Iniciar exportación"
+		}
+	},
+	"accountData": {
+		"exportTitle": "Exportar datos de la cuenta",
+		"exportIntro": "Todo lo que este navegador guarda para ti y, si has iniciado sesión, lo guardado en tu cuenta en nuestro servidor, en un archivo. Impórtalo en otro navegador, en otro ordenador o en el artefacto de Claude.",
+		"importTitle": "Importar datos de la cuenta",
+		"importIntro": "Trae un archivo creado con Exportar → Datos de la cuenta. Los elementos con el mismo id se reemplazan; nada más cambia.",
+		"scopeAll": "Todos los datos, con archivos de vídeo",
+		"scopeAllDesc": "Todo, incluidos los vídeos. El archivo puede ser grande.",
+		"scopeNoVideo": "Todos los datos excepto los vídeos",
+		"scopeNoVideoDesc": "Todo lo demás. Imágenes, sonidos y documentos se incluyen.",
+		"scopePick": "Elegir qué exportar",
+		"scopePickDesc": "Marca los elementos que quieras.",
+		"includeVideo": "Incluir archivos de vídeo",
+		"counting": "Contando…",
+		"items": "{count, plural, =0 {Nada aún} one {# elemento} other {# elementos}}",
+		"cancel": "Cancelar",
+		"export": "Exportar",
+		"exporting": "Leyendo {item}…",
+		"exportingServer": "Leyendo tu cuenta: {item}…",
+		"packing": "Empaquetando el archivo… {percent} %",
+		"chooseFile": "Elegir archivo…",
+		"import": "Importar",
+		"importing": "Escribiendo {item}…",
+		"importingServer": "Escribiendo en tu cuenta: {item}…",
+		"noVideoInFile": "Este archivo no tiene vídeos.",
+		"serverNeedsSignIn": "Este archivo también tiene {count, plural, one {# registro} other {# registros}} de una cuenta en nuestro servidor. Inicia sesión para escribirlos de vuelta en tu cuenta.",
+		"nothingPicked": "Marca al menos un elemento.",
+		"saved": "Datos de la cuenta guardados",
+		"leftOutVideos": "{count, plural, one {Se dejó fuera # vídeo.} other {Se dejaron fuera # vídeos.}}",
+		"leftOutUnreadable": "{count, plural, one {No se pudo leer # archivo enlazado desde tu disco. Ábrelo una vez en el editor y vuelve a exportar.} other {No se pudieron leer # archivos enlazados desde tu disco. Ábrelos una vez en el editor y vuelve a exportar.}}",
+		"leftOutBrowser": "{count, plural, one {Se dejó fuera # valor que solo funciona en este navegador.} other {Se dejaron fuera # valores que solo funcionan en este navegador.}}",
+		"serverFailed": "No se pudo leer tu cuenta en nuestro servidor, así que el archivo solo tiene los datos de este navegador.",
+		"exportFailed": "No se pudieron exportar los datos de la cuenta",
+		"notAFile": "Esto no es un archivo de datos de la cuenta, o está dañado.",
+		"importFailed": "La importación se detuvo",
+		"importDone": "{count, plural, one {Se importó # elemento.} other {Se importaron # elementos.}}",
+		"importFailedRows": "{count, plural, one {No se pudo escribir # elemento.} other {No se pudieron escribir # elementos.}}",
+		"importSkipped": "Omitido porque esta versión del editor no lo tiene: {stores}",
+		"serverImported": "Se escribieron {count, plural, one {# registro} other {# registros}} en tu cuenta en nuestro servidor.",
+		"serverSkipped": "Se omitieron {count, plural, one {# registro} other {# registros}}: pertenecen a otra cuenta.",
+		"serverFailedRows": "No se pudieron guardar {count, plural, one {# registro} other {# registros}} en tu cuenta.",
+		"serverSignedOut": "Ya no tienes la sesión iniciada, así que no se escribió nada en tu cuenta. Inicia sesión e importa de nuevo.",
+		"serverImportFailed": "No se pudo conectar con tu cuenta en nuestro servidor, así que no se escribió nada. Inténtalo de nuevo en un momento.",
+		"reloadHint": "Recarga el editor para ver lo importado. Guarda tu trabajo antes.",
+		"reload": "Recargar ahora",
+		"close": "Cerrar",
+		"server": {
+			"label": "Tu cuenta en nuestro servidor",
+			"desc": "Plantillas, pipelines, avatares, publicaciones y ajustes guardados en tu cuenta, y las transcripciones de cada archivo en la nube. Contraseñas y claves quedan fuera.",
+			"importLabel": "Escribir de vuelta en tu cuenta en nuestro servidor",
+			"importDesc": "Plantillas, pipelines, avatares, guiones y más, guardados en la cuenta con la que iniciaste sesión. Un registro de otra cuenta se omite."
+		},
+		"categories": {
+			"templates": {
+				"label": "Plantillas",
+				"desc": "Vídeos guardados en este navegador"
+			},
+			"media": {
+				"label": "Medios de las plantillas",
+				"desc": "Imágenes, sonidos y vídeos que usan tus plantillas"
+			},
+			"files": {
+				"label": "Archivos en Este ordenador",
+				"desc": "Tu biblioteca, con transcripciones e índices de visión"
+			},
+			"pipelines": {
+				"label": "Pipelines",
+				"desc": "Pipelines con sus feeds y sitios web"
+			},
+			"storylines": {
+				"label": "Historias",
+				"desc": "Historias guardadas en este navegador"
+			},
+			"avatars": {
+				"label": "Avatares",
+				"desc": "Avatares y sus Looks"
+			},
+			"sets": {
+				"label": "Sets y objetos",
+				"desc": "Sets, sus salas y objetos 3D"
+			},
+			"voices": {
+				"label": "Voces",
+				"desc": "Voces guardadas en este navegador"
+			},
+			"livestreams": {
+				"label": "Directos",
+				"desc": "Listas de reproducción de directos"
+			},
+			"posts": {
+				"label": "Publicaciones",
+				"desc": "Publicaciones y sus textos"
+			},
+			"scheduled": {
+				"label": "Trabajo programado",
+				"desc": "Publicaciones y tareas esperando su hora"
+			},
+			"chats": {
+				"label": "Chats del Director",
+				"desc": "Conversaciones anteriores con el Director"
+			},
+			"research": {
+				"label": "Investigación",
+				"desc": "Investigación guardada en este navegador"
+			},
+			"affiliateLinks": {
+				"label": "Enlaces de afiliado",
+				"desc": "Enlaces guardados para tus publicaciones"
+			},
+			"graphics": {
+				"label": "Gráficos animados",
+				"desc": "Tus ajustes de movimiento y gráficos"
+			},
+			"documents": {
+				"label": "Documentos",
+				"desc": "Páginas y libros del editor de documentos"
+			},
+			"productLab": {
+				"label": "Product Lab",
+				"desc": "Ofertas y sus planes"
+			},
+			"plugins": {
+				"label": "Plugins",
+				"desc": "Plugins del editor instalados en este navegador"
+			},
+			"aiKeys": {
+				"label": "Claves de IA guardadas",
+				"desc": "Siguen bloqueadas con tu contraseña"
+			},
+			"preferences": {
+				"label": "Ajustes",
+				"desc": "Diseño, modelos elegidos y otras preferencias"
+			}
+		}
+	}
+}

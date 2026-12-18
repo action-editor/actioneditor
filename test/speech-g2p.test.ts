@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
+import { createEnglishG2P, normalizeEnglish } from "../lib/speech-g2p/en";
+import { createPhonemizer, voiceLanguage } from "../lib/speech-g2p/index";
+import { normalizeSpanish, spanishPhonemes } from "../lib/speech-g2p/es";
+import { frenchPhonemes, normalizeFrench } from "../lib/speech-g2p/fr";
+import { hindiNumber, hindiPhonemes } from "../lib/speech-g2p/hi";
+import { italianNumber, italianPhonemes } from "../lib/speech-g2p/it";
+import { portugueseNumber, portuguesePhonemes } from "../lib/speech-g2p/pt";
+import { japanesePhonemes } from "../lib/speech-g2p/ja";
+import { buildKuromojiTokenizer } from "../lib/speech-g2p/kuromoji-dictionary";
+import { chinesePhonemes } from "../lib/speech-g2p/zh";
+
+// Words as misaki's us_gold has them; the fallback stands in for HeadTTS.
+const GOLD = {
+	hello: "həlˈO",
+	there: "ðˈɛɹ",
+	this: "ðˈɪs",
+	is: "ˈɪz",
+	voice: "vˈYs",
+	test: "tˈɛst",
+	apple: "ˈæpᵊl",
+	cat: "kˈæt",
+	walk: "wˈɔk",
+	wait: "wˈAt",
+	read: { DEFAULT: "ɹˈid", VBD: "ɹˈɛd" },
+	G: "ʤˈi",
+	P: "pˈi",
+	T: "tˈi",
+	twenty: "twˈɛnti",
+	five: "fˈIv",
+	dollars: "dˈɑləɹz",
+	and: "ænd",
+	cents: "sˈɛnts",
+	nineteen: "nˌIntˈin",
+	ninety: "nˈIndi",
+	nine: "nˈIn",
+};
+const fallback = { generate: (w: string) => ({ phonemes: [`<${w}>`] }) };
+const en = createEnglishG2P({ gold: GOLD, silver: {}, fallback });
+
+test("Kokoro voice ids map to the languages we can phonemize", () => {
+	assert.equal(voiceLanguage("af_heart"), "en-us");
+	assert.equal(voiceLanguage("bm_george"), "en-gb");
+	assert.equal(voiceLanguage("zf_xiaobei"), "zh");
+	assert.equal(voiceLanguage("jm_kumo"), "ja");
+	assert.equal(voiceLanguage("ef_dora"), "es");
+	assert.equal(voiceLanguage("if_sara"), "it");
+	assert.equal(voiceLanguage("pm_alex"), "pt-br");
+	assert.equal(voiceLanguage("hf_alpha"), "hi");
+	assert.equal(voiceLanguage("ff_siwis"), "fr");
+	assert.equal(voiceLanguage("xx_nobody"), null);
+	assert.equal(voiceLanguage("clone:abc"), null);
+});
+
+test("English words come from the lexicon, with misaki's rules around them", () => {
+	assert.equal(en("Hello there, this is a voice test."), "həlˈO ðˈɛɹ, ðˈɪs ˈɪz ɐ vˈYs tˈɛst.");
+	// the before a vowel; plurals, past tense and -ing from a known stem
+	assert.equal(en("the apple"), "ði ˈæpᵊl");
+	assert.equal(en("the cats walked"), "ðə kˈæts wˈɔkt");
+	assert.equal(en("waiting"), "wˈATɪŋ");
+	// several readings and no tagger: DEFAULT
+	assert.equal(en("read"), "ɹˈid");
+	// acronyms the lexicon lacks are spelled; unknown words go to the fallback
+	assert.equal(en("GPT"), "ʤˌipˌitˈi");
+	// (stress is added when the fallback gives none)
+	assert.equal(en("Zorblax"), "<Zorblˈax>");
+});
+
+test("English numbers, money and times are read as words", () => {
+	assert.equal(normalizeEnglish("$25.05"), "twenty-five dollars and five cents");
+	assert.equal(normalizeEnglish("the 1990s"), "the nineteen nineties");
+	assert.equal(normalizeEnglish("at 9:05 a.m."), "at nine oh five [[ˌAˈɛm]]");
+	assert.equal(normalizeEnglish("in 2025"), "in twenty twenty-five");
+	assert.equal(normalizeEnglish("2025 people"), "two thousand and twenty-five people");
+	assert.equal(normalizeEnglish("Dr. Smith"), "doctor Smith");
+});
+
+test("Mandarin follows misaki's pinyin → IPA with Kokoro's tone arrows", () => {
+	assert.equal(chinesePhonemes("你好。"), "ni↓xau↓.");
+	// 一 changes tone before a fourth tone (一个) but not inside a number (十一)
+	assert.match(chinesePhonemes("一个"), /^i↗/);
+	assert.match(chinesePhonemes("十一"), /i→$/);
+	// numbers become Chinese numerals before reading
+	assert.equal(chinesePhonemes("3"), "sa→n");
+	// Latin text goes to the English converter
+	assert.match(chinesePhonemes("用Shopify做", () => "ʃˈɑpɪfi"), / ʃˈɑpɪfi /);
+});
+
+test("Japanese reads kuromoji's pronunciations through cutlet's kana table", async () => {
+	const tokenizer = await buildKuromojiTokenizer(async (f) => {
+		const b = gunzipSync(readFileSync(`node_modules/kuromoji/dict/${f}`));
+		return new Uint8Array(b).buffer;
+	});
+	assert.equal(japanesePhonemes(tokenizer, "こんにちは。"), "koɲɲiʨiβa.");
+	// volitional ましょう is a long vowel
+	assert.match(japanesePhonemes(tokenizer, "行きましょう。"), /maɕoː\.$/);
+	// counters after numbers
+	assert.match(japanesePhonemes(tokenizer, "11月24日"), /ʥɨːiʨiɡaʦɨ ɲiʥɨːjoʔka/);
+	assert.match(japanesePhonemes(tokenizer, "3本"), /sambo|saɴboɴ|sambon|samboɴ/);
+});
+
+test("the phonemizer loads only the data a language needs", async () => {
+	const read: string[] = [];
+	const ph = createPhonemizer({
+		text: async (p) => {
+			read.push(p);
+			throw new Error("no English data in this test");
+		},
+		gzipBytes: async (p) => {
+			read.push(p);
+			const b = gunzipSync(readFileSync(`node_modules/kuromoji/dict/${p.replace("kuromoji/", "")}`));
+			return new Uint8Array(b).buffer;
+		},
+	});
+	assert.equal(await ph.phonemize("你好", "zh"), "ni↓xau↓");
+	assert.equal(read.length, 0);
+	assert.equal(await ph.phonemize("こんにちは", "ja"), "koɲɲiʨiβa");
+	assert.ok(read.every((p) => p.startsWith("kuromoji/")));
+});
+
+test("Spanish follows eSpeak's conventions Kokoro's Spanish voices learned", () => {
+	// stress, ʎ, softened b/d/g between vowels across words, word-final d before a pause
+	assert.equal(spanishPhonemes("Hola, ¿cómo estás? Me llamo Dora y vivo en Madrid."), "ˈola, ¿kˈomo estˈas? me ʎˈamo ðˈoɾa i βˈiβo en maðɾˈid.");
+	// n assimilates across words; a stressed e closed by n opens
+	assert.equal(spanishPhonemes("un banco, tengo"), "ˈum bˈanko, tˈɛŋɡo");
+	// long words get secondary stresses; -mente keeps both stresses
+	assert.equal(spanishPhonemes("universidad"), "ˌuniβˌeɾsiðˈad");
+	assert.equal(spanishPhonemes("rápidamente"), "rˈapiðamˈente");
+	// diphthongs and hiatus
+	assert.equal(spanishPhonemes("aire, peine, país, pingüino"), "ˈIɾe, pˈAne, paˈis, pˌiŋɡuˈino");
+	assert.equal(normalizeSpanish("Tengo 25 años y 1.500 €."), "Tengo veinticinco años y mil quinientos euros.");
+	assert.equal(normalizeSpanish("el 21% a las 10:30"), "el veintiuno por ciento a las diez y treinta");
+});
+
+test("Italian: geminates, unstressed u/i, gn and gli, open o before rr", () => {
+	assert.equal(italianPhonemes("Ciao, come stai? Il cane corre."), "ʧˈao, kˌome stˈaj? il kˈane kˈɔrɾe.");
+	assert.equal(italianPhonemes("Gnocchi, sciarpa, gli occhi."), "ɲˈokːɪ, ʃˈarpa, ʎɪ ˈɔkːɪ.");
+	assert.equal(italianNumber(1999), "millenovecentonovantanove");
+	assert.equal(italianNumber(23), "ventitré");
+});
+
+test("Brazilian Portuguese: final vowels, rr → x, nasal endings, hyphenated words", () => {
+	assert.equal(portuguesePhonemes("Olá, tudo bem? O cachorro corre muito rápido."), "olˈa, tˈudʊ bˈAŋ? ʊ kˌaʃˈoxʊ kˈɔxy mwˈiŋtʊ xˈapidʊ.");
+	assert.equal(portuguesePhonemes("Bem-vindos ao nosso canal."), "bˈAŋvˈiŋdʊz W nˌɔsʊ kɐ̃nˈW.");
+	assert.equal(portugueseNumber(1250), "mil duzentos e cinquenta");
+});
+
+test("Hindi: schwa deletion, weight stress, ड़ as r., nasal vowels", () => {
+	assert.equal(hindiPhonemes("आप कैसे हैं?"), "ˌaːp kˈɛːseː hɛ̃?");
+	assert.equal(hindiPhonemes("कमला लड़का"), "kˈʌmlˌaː lˈʌr.kˌaː");
+	assert.equal(hindiPhonemes("मैं घर जा रहा हूँ। कल मिलेंगे।").includes("."), true); // a mid-text danda pauses
+	assert.equal(hindiNumber(125000), "एक लाख पच्चीस हज़ार");
+});
+
+test("French: final stress, silent endings, liaison, elision", () => {
+	assert.equal(frenchPhonemes("Bonjour, comment ça va ? Je m'appelle Sophie."), "bɔ̃ʒˈuʁ, kɔmˌɑ̃ sa vˈa ? ʒə mapˈɛl sofˈi.");
+	assert.equal(frenchPhonemes("Les enfants ont mangé."), "lez ɑ̃fˈɑ̃z ˈɔ̃ mɑ̃ʒˈe.");
+	assert.equal(normalizeFrench("Il a 91 ans."), "Il a quatre-vingt-onze ans.");
+});

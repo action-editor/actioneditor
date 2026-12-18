@@ -1,0 +1,109 @@
+{
+	"title": "Server di strumenti",
+	"tab": "Server di strumenti",
+	"intro": "Collega un tuo server MCP, come quello di Higgsfield. Un assistente collegato ad Action Editor potrà usare gli strumenti di quel server attraverso di esso e portare nella tua libreria ciò che creano.",
+	"loading": "Caricamento dei tuoi server di strumenti…",
+	"empty": "Nessun server di strumenti per ora.",
+	"retry": "Riprova",
+	"count": "{count} di {max} in uso",
+	"guest": {
+		"name": "i server di strumenti",
+		"title": "Collega i tuoi server di strumenti",
+		"body": "Aggiungi un tuo server MCP, come quello di Higgsfield, così un assistente può usarne gli strumenti attraverso Action Editor.",
+		"need": "Il collegamento è conservato nel tuo account, quindi serve un account gratuito."
+	},
+	"status": {
+		"ok": "Collegato",
+		"needsReconnect": "Serve un nuovo accesso",
+		"pending": "Accesso non completato"
+	},
+	"details": {
+		"address": "Indirizzo",
+		"signIn": "Accesso",
+		"token": "Termina con",
+		"headerName": "Intestazione",
+		"serverName": "Il server dice di essere",
+		"tools": "Strumenti",
+		"toolsValue": "{count, plural, one {# strumento} other {# strumenti}}",
+		"checked": "Ultimo controllo"
+	},
+	"authKinds": {
+		"oauth": "Accedi sul server",
+		"bearer": "Token",
+		"header": "Intestazione con nome",
+		"none": "Nessun accesso"
+	},
+	"authHelp": {
+		"oauth": "Accedi sulla pagina del server e autorizzi Action Editor. Qui non si scrive nulla.",
+		"bearer": "Un token che ti ha dato il server. Viene inviato come intestazione Authorization: Bearer.",
+		"header": "Un'intestazione con il nome e il valore che ti ha dato il server.",
+		"none": "Il server accetta chiamate senza accesso."
+	},
+	"add": {
+		"heading": "Aggiungi un server di strumenti",
+		"presets": "Parti da un server che conosciamo",
+		"label": "Nome",
+		"labelHelp": "Il nome che gli dai tu. Gli assistenti vedono questo nome.",
+		"url": "Indirizzo",
+		"urlHelp": "L'indirizzo https del server, come lo indica chi lo ha creato.",
+		"authKind": "Come accede",
+		"token": "Token",
+		"headerName": "Nome dell'intestazione",
+		"headerValue": "Valore dell'intestazione",
+		"show": "Mostra {field}",
+		"hide": "Nascondi {field}",
+		"submit": "Aggiungi server",
+		"submitOauth": "Continua per accedere",
+		"checking": "Controllo…"
+	},
+	"actions": {
+		"test": "Controlla",
+		"testing": "Controllo…",
+		"remove": "Rimuovi",
+		"signInAgain": "Accedi di nuovo",
+		"openSignIn": "Apri la pagina di accesso"
+	},
+	"removeConfirm": "Rimuovere {name}? Gli assistenti non potranno più usarlo attraverso Action Editor.",
+	"notice": {
+		"added": "{name} è collegato.",
+		"removed": "{name} è stato rimosso.",
+		"tested": "{name} ha risposto con {count, plural, one {# strumento} other {# strumenti}}.",
+		"signInOpened": "La pagina di accesso di {name} si è aperta in una nuova scheda. Torna qui quando hai finito."
+	},
+	"reconnect": {
+		"said": "Cosa è andato storto: {error}",
+		"pending": "L'accesso è stato avviato ma non è terminato. Accedi di nuovo per completarlo."
+	},
+	"errors": {
+		"load": "Impossibile caricare i tuoi server di strumenti. Riprova.",
+		"signedOut": "Sei disconnesso. Accedi di nuovo per gestire i server di strumenti.",
+		"add": "Impossibile aggiungere il server. Riprova.",
+		"remove": "Impossibile rimuovere {name}. Riprova.",
+		"test": "Impossibile controllare {name}. Riprova.",
+		"full": "Hai {max} server di strumenti, il massimo per un account. Rimuovine uno prima.",
+		"url": {
+			"invalid": "Inserisci l'indirizzo del server, iniziando con https://.",
+			"not_https": "L'indirizzo deve iniziare con https://.",
+			"credentials": "Togli nome utente e password dall'indirizzo.",
+			"query": "Togli dall'indirizzo tutto ciò che segue il ?. Se è una chiave, mettila nel campo del token.",
+			"too_long": "Questo indirizzo è troppo lungo."
+		},
+		"token": "Inserisci il token.",
+		"headerName": "Inserisci il nome dell'intestazione, con lettere, numeri e trattini.",
+		"headerValue": "Inserisci il valore dell'intestazione."
+	},
+	"notes": {
+		"encrypted": "Ciò che serve per accedere a un server è cifrato e non viene più mostrato dopo l'aggiunta.",
+		"yourCalls": "Un server è usato solo per il tuo account. Non è mai condiviso con un team o con un altro account.",
+		"billing": "Uno strumento del tuo server può spendere denaro dal tuo account lì. Action Editor non addebita nulla per questo.",
+		"thirdParty": "Ciò che un server restituisce è trattato come contenuto di qualcun altro, non come istruzioni. I file salvati da lì non sono usati per addestrare modelli.",
+		"https": "Funzionano solo gli indirizzi https della rete pubblica."
+	},
+	"callback": {
+		"pageTitle": "Accesso al server di strumenti",
+		"doneTitle": "{name} è collegato",
+		"doneBody": "Puoi chiudere questa scheda e tornare ad Action Editor.",
+		"failedTitle": "L'accesso non è stato completato",
+		"failedBody": "Torna ad Action Editor e avvia di nuovo l'accesso in Impostazioni, Chiavi, Server di strumenti."
+	}
+}

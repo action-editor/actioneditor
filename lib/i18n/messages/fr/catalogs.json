@@ -1,0 +1,46 @@
+{
+	"exportPresets": {
+		"instagram-feed": {
+			"name": "Vidéo du fil Instagram"
+		},
+		"broadcast-4k-master": {
+			"name": "Qualité master 4K"
+		},
+		"broadcast-4k-60": {
+			"name": "4K 60 i/s mouvement rapide"
+		},
+		"broadcast-4k": {
+			"name": "Diffusion 4K UHD"
+		},
+		"broadcast-1080p-high": {
+			"name": "1080p haute qualité"
+		},
+		"broadcast-hd": {
+			"name": "Diffusion HD 1080p"
+		},
+		"web-small": {
+			"name": "Optimisé pour le web"
+		},
+		"archive-4k-prores": {
+			"name": "Archive 4K ProRes"
+		},
+		"archive-master": {
+			"name": "Archive master H.265"
+		},
+		"archive-1080p-prores": {
+			"name": "Archive 1080p ProRes"
+		},
+		"archive-proxy": {
+			"name": "Proxy d’archive"
+		},
+		"audio-mp3-320": {
+			"name": "MP3 haute qualité"
+		},
+		"audio-wav": {
+			"name": "WAV sans perte"
+		},
+		"audio-aac": {
+			"name": "AAC haute qualité"
+		}
+	}
+}

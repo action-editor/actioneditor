@@ -1,0 +1,31 @@
+{
+	"name": "@actioneditor/plugin-sdk",
+	"version": "1.1.0",
+	"description": "TypeScript types for Action Editor desktop plugins: the global `actionEditor` that a plugin's page gets from /sdk/v1.js (plugin API version 1). Types only; nothing runs.",
+	"license": "MIT",
+	"author": {
+		"name": "John Cook",
+		"email": "support@actioneditor.com",
+		"url": "https://actioneditor.com"
+	},
+	"homepage": "https://www.actioneditor.com/plugins/docs",
+	"keywords": ["action-editor", "plugin", "sdk", "types", "typescript"],
+	"private": false,
+	"main": "index.js",
+	"types": "index.d.ts",
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./v1": {
+			"types": "./v1.d.ts"
+		},
+		"./package.json": "./package.json"
+	},
+	"files": ["index.d.ts", "index.js", "v1.d.ts", "README.md", "LICENSE"],
+	"sideEffects": false,
+	"publishConfig": {
+		"access": "public"
+	}
+}

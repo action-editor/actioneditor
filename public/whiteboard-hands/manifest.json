@@ -1,0 +1,72 @@
+{
+  "$comment": "Whiteboard hand-drawing overlays. Assets are now VECTOR SVGs (transparent by construction) — the renderer rasterizes them to a transparent PNG at insert time, avoiding the baked-background/alpha boxes the old raster PNGs had. tipOffset is the normalized (0-1) position of the drawing tip within the artwork; the renderer places the overlay so this point sits on the active stroke frontier. All assets point their tip toward the upper-left.",
+  "version": 2,
+  "overlays": [
+    {
+      "id": "none",
+      "label": "None",
+      "file": null,
+      "tipOffset": null
+    },
+    {
+      "id": "hand",
+      "label": "Hand (marker)",
+      "file": "/whiteboard-hands/hand.svg",
+      "tipOffset": { "x": 0.2, "y": 0.17 }
+    },
+    {
+      "id": "realistic-hand",
+      "label": "Hand",
+      "file": "/whiteboard-hands/hand.svg",
+      "tipOffset": { "x": 0.2, "y": 0.17 }
+    },
+    {
+      "id": "cartoon-hand",
+      "label": "Cartoon Hand",
+      "file": "/whiteboard-hands/hand.svg",
+      "tipOffset": { "x": 0.2, "y": 0.17 }
+    },
+    {
+      "id": "realistic-hand-light",
+      "label": "Hand (light)",
+      "file": "/whiteboard-hands/hand.svg",
+      "tipOffset": { "x": 0.2, "y": 0.17 }
+    },
+    {
+      "id": "realistic-hand-tan",
+      "label": "Hand (tan)",
+      "file": "/whiteboard-hands/hand.svg",
+      "tipOffset": { "x": 0.2, "y": 0.17 }
+    },
+    {
+      "id": "realistic-hand-brown",
+      "label": "Hand (brown)",
+      "file": "/whiteboard-hands/hand.svg",
+      "tipOffset": { "x": 0.2, "y": 0.17 }
+    },
+    {
+      "id": "realistic-hand-dark",
+      "label": "Hand (dark)",
+      "file": "/whiteboard-hands/hand.svg",
+      "tipOffset": { "x": 0.2, "y": 0.17 }
+    },
+    {
+      "id": "marker",
+      "label": "Marker",
+      "file": "/whiteboard-hands/marker.svg",
+      "tipOffset": { "x": 0.18, "y": 0.17 }
+    },
+    {
+      "id": "pen",
+      "label": "Pen",
+      "file": "/whiteboard-hands/pen.svg",
+      "tipOffset": { "x": 0.18, "y": 0.2 }
+    },
+    {
+      "id": "pencil",
+      "label": "Pencil",
+      "file": "/whiteboard-hands/pencil.svg",
+      "tipOffset": { "x": 0.18, "y": 0.18 }
+    }
+  ]
+}

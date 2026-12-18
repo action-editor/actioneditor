@@ -1,0 +1,114 @@
+/**
+ * Connecting a person's own HighLevel as a posting service: what core
+ * (lib/posting) is told about the flow. Nothing is typed: the person signs in
+ * to HighLevel (`/api/ghl/auth/start`), and the Social Planner accounts of the
+ * locations they linked are imported (lib/ghl/own-accounts.ts).
+ *
+ * HighLevel's tokens, location records and sign-in routes stay core
+ * (lib/ghl): a HighLevel link is also storage and sign-in. This file only
+ * names where the flow starts and answers what a connect link
+ * (lib/posting/connect-link.ts) asks about a location.
+ *
+ * Core reaches it as the HighLevel publisher's `connect` (./publisher.ts,
+ * listed in lib/posting/publishers.ts). What core may ask of a sign-in is
+ * `PublisherOwnAccount` (lib/posting/types.ts): a new question is a field
+ * there, answered here.
+ *
+ * Server only.
+ */
+
+import { getValidLocationToken } from "@/lib/ghl";
+import { importOwnHighLevelAccounts, ownHighLevelLocations } from "@/lib/ghl/own-accounts";
+import { type PublisherConnect, PublisherConnectError } from "@/lib/posting/types";
+import { getServiceSupabase } from "@/lib/supabase/service";
+
+/** HighLevel's Social Planner can connect these; a connect link shows one button each. */
+export const HIGHLEVEL_CONNECT_PLATFORMS = [
+	"facebook",
+	"instagram",
+	"google",
+	"youtube",
+	"linkedin",
+	"tiktok",
+	"pinterest",
+	"threads",
+] as const;
+
+export const highLevelConnect: PublisherConnect = {
+	publisher: "highlevel",
+	// A sign-in only: there is no key to type.
+	credentialFields: [],
+
+	ownAccount: {
+		label: "Connect your HighLevel",
+		start: () => ({ url: "/api/ghl/auth/start" }),
+		importAccounts: { label: "Import accounts from your HighLevel", path: "/api/social-connections/import-own" },
+		messageKeys: {
+			label: "highlevelConnect",
+			importLabel: "highlevelImport",
+			imported: "highlevelImported",
+			notLinked: "highlevelNotLinked",
+		},
+		connectPlatforms: HIGHLEVEL_CONNECT_PLATFORMS,
+
+		/** The person's own linked locations: active, with a real token, not the shared one. */
+		async workspaces(ctx, onlyIds) {
+			const locations = await ownHighLevelLocations(getServiceSupabase(), ctx.userId, onlyIds);
+			return locations.map((l) => ({ id: l.location_id, name: l.location_name || l.location_id }));
+		},
+
+		/**
+		 * The Social Planner's OAuth start for one platform on the person's own
+		 * location, made with that location's token.
+		 */
+		async connectPage(workspaceId, opts, ctx) {
+			const platform = (opts.platform ?? "").toLowerCase();
+			if (!(HIGHLEVEL_CONNECT_PLATFORMS as readonly string[]).includes(platform)) {
+				throw new PublisherConnectError("invalid", "Pick a platform to connect.");
+			}
+			const supabase = getServiceSupabase();
+			const { data: loc } = await supabase
+				.from("ghl_locations")
+				.select("id, connection_id, location_id")
+				.eq("location_id", workspaceId)
+				.eq("is_active", true)
+				.limit(1)
+				.maybeSingle();
+			if (!loc || !(await ownHighLevelLocations(supabase, ctx.userId, [workspaceId])).length) {
+				throw new PublisherConnectError("invalid", "This HighLevel location is no longer connected.", 404);
+			}
+			const { data: conn } = await supabase.from("ghl_connections").select("ghl_user_id").eq("id", loc.connection_id).maybeSingle();
+			const token = await getValidLocationToken(loc.id as string);
+			const base = process.env.GHL_API_BASE || "https://services.leadconnectorhq.com";
+			const url = new URL(`${base}/social-media-posting/oauth/${encodeURIComponent(platform)}/start`);
+			url.searchParams.set("locationId", workspaceId);
+			if (conn?.ghl_user_id) url.searchParams.set("userId", conn.ghl_user_id as string);
+			const res = await (ctx.fetch ?? fetch)(url, {
+				headers: { Accept: "text/html,application/json", Authorization: `Bearer ${token}`, Version: "2021-07-28" },
+				redirect: "manual",
+			});
+			if (res.status >= 300 && res.status < 400 && res.headers.get("location")) return { redirect: res.headers.get("location") as string };
+			const body = await res.text();
+			if (!res.ok) {
+				let detail = `HighLevel answered ${res.status}`;
+				try {
+					const j = JSON.parse(body) as { message?: unknown };
+					if (j.message) detail = Array.isArray(j.message) ? j.message.join(", ") : String(j.message);
+				} catch {}
+				throw new PublisherConnectError("provider", detail);
+			}
+			try {
+				// Some HighLevel versions answer JSON with the page's address.
+				const j = JSON.parse(body) as { url?: unknown; redirectUrl?: unknown };
+				const next = typeof j.url === "string" ? j.url : typeof j.redirectUrl === "string" ? j.redirectUrl : "";
+				if (next.startsWith("https://")) return { redirect: next };
+			} catch {}
+			return { html: body, contentType: res.headers.get("content-type") || "text/html" };
+		},
+
+		async importWorkspace(workspaceId, ctx) {
+			const [r] = await importOwnHighLevelAccounts(getServiceSupabase(), ctx.userId, { locationIds: [workspaceId] });
+			return r?.imported ?? 0;
+		},
+	},
+};

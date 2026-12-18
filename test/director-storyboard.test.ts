@@ -1,0 +1,940 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+	applyPatch,
+	INTENT_SCHEMA,
+	OUTLINE_SCHEMA,
+	PATCH_SCHEMA,
+	reviewSchema,
+	SHOT_SCHEMA,
+	validateIntent,
+	validateOutline,
+	validatePatch,
+	validateReview,
+	validateShot,
+} from "../lib/ai-director/storyboard-schema";
+import { structuredRetryHint } from "../lib/ai-director/structured";
+import {
+	FORMAT_LABEL,
+	formatOf,
+	parseSlidePlan,
+	SLIDE_FORMATS,
+	slidePlanScenes,
+	type SlidePlanItem,
+} from "../lib/template/components/slide-plan";
+import { getKind } from "../lib/template/components/catalog";
+import { slidePlanTransition } from "../lib/template/components/slide-plan";
+import { shotRatio } from "../lib/ai-director/storyboard-media";
+
+test("every slide format maps to a real component kind with its slots filled", () => {
+	const url = "https://cdn.example/talk.mp4";
+	const plan = parseSlidePlan([
+		{ format: "title", title: "The launch", lines: ["What changed and why"] },
+		{ format: "section", title: "Part one" },
+		{ format: "bullets", title: "Three things", lines: ["A", "B", "C"] },
+		{ format: "title_body", title: "The idea", lines: ["First sentence.", "Second sentence."] },
+		{ format: "two_column", title: "Before and after", lines: ["Slow", "Manual", "Fast", "Automatic"] },
+		{ format: "quote", title: "A customer", lines: ["It just works."] },
+		{ format: "stat", title: "faster renders", stat: "3x", lines: ["Measured over a month"] },
+		{ format: "three_up", title: "The plan", lines: ["Plan", "Build", "Post"] },
+		{ format: "text_and_image", title: "Picture", lines: ["Left copy"], imageFrom: "source", mediaUrl: "https://cdn.example/a.png", mediaSide: "start" },
+		{ format: "clip", title: "Fitted", videoUrl: url, fromSec: 2, toSec: 7, fit: "contain" },
+		{ format: "lower_third", title: "Jane Doe", lines: ["Founder"], videoUrl: url, fromSec: 10, toSec: 14 },
+		{ format: "cta", title: "Try it", lines: ["Free to start"], cta: "Follow for more" },
+	]);
+	assert.equal(plan.errors.length, 0);
+	assert.equal(plan.slides.length, 12);
+	const built = slidePlanScenes(plan.slides);
+	assert.equal(built.pending.length, 0);
+	assert.deepEqual(
+		built.scenes.map((scene) => scene.kind),
+		[
+			"title",
+			"section",
+			"title_bullets",
+			"title_body",
+			"two_column",
+			"quote",
+			"stat",
+			"three_up",
+			"split_media_start",
+			"fitted_media_title",
+			"footage_lower_third",
+			"cta",
+		],
+	);
+	for (const scene of built.scenes) {
+		const kind = getKind(scene.kind);
+		assert.ok(kind, `${scene.kind} is a catalog kind`);
+		for (const slot of kind.slots.filter((s) => s.required)) {
+			assert.ok(String(scene.values[slot.key] ?? "").length > 0, `${scene.kind}.${slot.key} is filled`);
+		}
+	}
+	assert.equal(built.scenes[0]?.values.SUBTITLE, "What changed and why");
+	assert.equal(built.scenes[0]?.duration, 3);
+	assert.equal(built.scenes[4]?.values.BODY_LEFT, "Slow\nManual");
+	assert.equal(built.scenes[4]?.values.BODY_RIGHT, "Fast\nAutomatic");
+	assert.equal(built.scenes[5]?.values.QUOTE, "It just works.");
+	assert.equal(built.scenes[5]?.values.ATTRIBUTION, "A customer");
+	assert.equal(built.scenes[6]?.values.STAT, "3x");
+	assert.equal(built.scenes[6]?.values.LABEL, "faster renders");
+	assert.equal(built.scenes[7]?.values.ITEM_3, "Post");
+	assert.equal(built.scenes[9]?.sourceIn, 2);
+	assert.equal(built.scenes[9]?.duration, 5);
+	assert.equal(built.scenes[10]?.values.BODY, "Founder");
+	assert.equal(built.scenes[11]?.values.CTA, "Follow for more");
+	assert.equal(built.scenes[11]?.values.BODY, "Free to start");
+	for (const format of SLIDE_FORMATS) assert.ok(FORMAT_LABEL[format]);
+});
+
+test("thin formats fall back to bullets and a stat without a number is an error", () => {
+	const plan = parseSlidePlan([
+		{ format: "three_up", title: "Only two", lines: ["A", "B"] },
+		{ format: "two_column", title: "One line", lines: ["Alone"] },
+		{ format: "stat", title: "no number" },
+	]);
+	assert.equal(plan.slides.length, 2);
+	assert.match(plan.errors[0] ?? "", /without the number/);
+	const built = slidePlanScenes(plan.slides);
+	assert.deepEqual(built.scenes.map((s) => s.kind), ["title_bullets", "title_bullets"]);
+	assert.equal(formatOf("Call to Action"), "cta");
+	assert.equal(formatOf("big number"), "stat");
+	assert.equal(formatOf("name card"), "lower_third");
+	assert.equal(formatOf("nonsense"), null);
+});
+
+test("explain narration does not wait on a script for title and section cards", () => {
+	const plan = parseSlidePlan([
+		{ format: "title", title: "Opener" },
+		{ format: "bullets", title: "Needs words", lines: ["A"] },
+	]);
+	const built = slidePlanScenes(plan.slides, { mode: "explain", karaoke: true });
+	assert.equal(built.pending.length, 1);
+	assert.match(built.pending[0]?.reason ?? "", /Slide 2/);
+});
+
+test("the schemas are plain JSON Schema the grammar engines take", () => {
+	for (const schema of [INTENT_SCHEMA, OUTLINE_SCHEMA, SHOT_SCHEMA, PATCH_SCHEMA, reviewSchema()]) {
+		assert.equal(schema.type, "object");
+		assert.equal(schema.additionalProperties, false);
+		assert.ok(Array.isArray(schema.required));
+		// No string-length keywords: lengths are clamped by the validators.
+		assert.doesNotMatch(JSON.stringify(schema), /"(maxLength|minLength|pattern)":/);
+	}
+	const review = reviewSchema(["bullets", "clip"]) as { properties: { slides: { items: { properties: { format: { enum: string[] } } } } } };
+	assert.deepEqual(review.properties.slides.items.properties.format.enum, ["bullets", "clip"]);
+	assert.match(structuredRetryHint("slides is empty"), /not usable: slides is empty/);
+});
+
+test("validators turn model JSON into typed rows and say what is wrong", () => {
+	assert.deepEqual(validateIntent({ intent: "slideshow", lengthSeconds: 45, wantsVoice: true, sourceHint: null }), {
+		intent: "slideshow",
+		lengthSeconds: 45,
+		wantsVoice: true,
+	});
+	assert.throws(() => validateIntent({ intent: "dance" }), /intent must be one of/);
+	const outline = validateOutline({ title: "Deck", slides: [{ id: 1, point: "Hook" }, { id: 2, point: "Why" }, { point: "" }] });
+	assert.equal(outline.points.length, 2);
+	assert.throws(() => validateOutline({ title: "x", slides: [{ id: 1, point: "only" }] }), /at least 2/);
+	const shot = validateShot({ title: "T", lines: "one\ntwo", spoken: "Said.", visual: "A desk", stat: "42%" });
+	assert.deepEqual(shot.lines, ["one", "two"]);
+	assert.equal(shot.stat, "42%");
+	assert.throws(() => validateShot({ spoken: "x" }), /needs a title/);
+	const review = validateReview({ slides: [{ id: 2, format: "clip", video: "A", fromSec: 1.23, toSec: 9 }, { id: 1, format: "big number" }] });
+	assert.equal(review.slides[0]?.fromSec, 1.2);
+	assert.equal(review.slides[1]?.format, "stat");
+	assert.throws(() => validateReview({ slides: [{ id: 1, format: "hologram" }] }), /unknown format/);
+	assert.throws(() => validatePatch({ ops: [{ op: "reorder", index: 2 }] }), /needs to/);
+	assert.throws(() => validatePatch({ ops: [{ op: "set_format", index: 1 }] }), /needs a format/);
+	assert.throws(() => validatePatch({ ops: [{ op: "rewrite" }] }), /needs the slide's index/);
+});
+
+test("a patch reorders, rewrites, re-formats, adds, removes, and resizes a storyboard", () => {
+	const slides: SlidePlanItem[] = [
+		{ format: "bullets", title: "One", lines: ["a"] },
+		{ format: "text_and_image", title: "Two", lines: ["b"], imageFrom: "ai", imagePrompt: "p" },
+		{ format: "clip", title: "Three", lines: [], videoFrom: "source", videoUrl: "u", fromSec: 1, toSec: 5 },
+	];
+	const patch = validatePatch({
+		ops: [
+			{ op: "reorder", index: 3, to: 1 },
+			{ op: "rewrite", index: 2, title: "One!", spoken: "Longer words." },
+			{ op: "set_format", index: 3, format: "quote" },
+			{ op: "add", title: "Next step", cta: "Join free", format: "cta" },
+			{ op: "set_media", index: 1, videoFrom: "ai", videoPrompt: "a drone shot" },
+			{ op: "remove", index: 9 },
+			{ op: "set_length", seconds: 45 },
+		],
+	});
+	const out = applyPatch(slides, patch);
+	assert.equal(out.targetSeconds, 45);
+	assert.deepEqual(out.skipped, ["remove: there is no slide 9"]);
+	assert.deepEqual(
+		out.slides.map((s) => s.title),
+		["Three", "One!", "Two", "Next step"],
+	);
+	assert.equal(out.slides[0]?.videoFrom, "ai");
+	assert.equal(out.slides[0]?.videoUrl, undefined);
+	assert.equal(out.slides[0]?.videoPrompt, "a drone shot");
+	assert.equal(out.slides[1]?.spoken, "Longer words.");
+	assert.equal(out.slides[2]?.format, "quote");
+	assert.equal(out.slides[2]?.imageFrom, "ai");
+	assert.equal(out.slides[3]?.format, "cta");
+	assert.equal(out.slides[3]?.cta, "Join free");
+	assert.deepEqual(out.slides[3]?.lines, ["Next step"]);
+	// The input is untouched.
+	assert.equal(slides[0]?.title, "One");
+	const built = slidePlanScenes(out.slides);
+	assert.equal(built.scenes.at(-1)?.kind, "cta");
+});
+
+// ─── Clip board ──────────────────────────────────────────────────────────────
+
+import {
+	buildClipPickPrompt,
+	buildClipScorePrompt,
+	CLIP_SCORE_SCHEMA,
+	clipBoardWindows,
+	clipLinesFromWords,
+	clipPickSchema,
+	compositeClipScore,
+	renderClipBoard,
+	spanFromPick,
+	validateClipPicks,
+	validateClipScore,
+} from "../lib/ai-director/clip-board";
+import { completeStructuredWith, parseLooseJson, StructuredOutputError } from "../lib/ai-director/structured";
+import {
+	deckBudget,
+	deckReviewFormats,
+	heuristicReview,
+	loadDeckSources,
+	mergeDeckReview,
+	snapClip,
+	wantsSlideDeck,
+	writeSlideDeck,
+	type DeckSource,
+	type WrittenSlide,
+} from "../lib/ai-director/slide-deck";
+import { structuredOutputModelOk } from "../lib/llm/backends/model-catalog";
+
+/** Spoken words with no punctuation: a 0.5 s pause after every sixth word, a long one after the twelfth. */
+function talk(count: number) {
+	const words = [];
+	let t = 0;
+	for (let i = 0; i < count; i++) {
+		words.push({ text: `w${i + 1}`, start: t, end: t + 0.4 });
+		t += 0.5;
+		if ((i + 1) % 12 === 0) t += 1.5;
+		else if ((i + 1) % 6 === 0) t += 0.6;
+	}
+	return words;
+}
+
+test("clip lines break on pauses and sentence ends, never mid-run forever", () => {
+	const lines = clipLinesFromWords(talk(36));
+	assert.equal(lines.length, 6);
+	assert.equal(lines[0].index, 1);
+	assert.equal(lines[0].startWordIdx, 0);
+	assert.equal(lines[0].endWordIdx, 6);
+	assert.equal(lines[5].endWordIdx, 36);
+	const punctuated = clipLinesFromWords([
+		{ text: "Hello.", start: 0, end: 0.3 },
+		{ text: "Next", start: 0.35, end: 0.6 },
+		{ text: "one", start: 0.65, end: 0.9 },
+	]);
+	assert.deepEqual(punctuated.map((l) => l.text), ["Hello.", "Next one"]);
+	const runOn = clipLinesFromWords(
+		Array.from({ length: 60 }, (_, i) => ({ text: `x${i}`, start: i * 0.3, end: i * 0.3 + 0.25 })),
+	);
+	assert.ok(runOn.length >= 3, "a run-on speaker still gets lines");
+	assert.match(renderClipBoard(lines).split("\n")[1], /^2 \[0:0\d\] w7 w8/);
+});
+
+test("board windows overlap and a half-shifted set covers the seams", () => {
+	const lines = clipLinesFromWords(talk(120));
+	const windows = clipBoardWindows(lines, 40, 8);
+	assert.ok(windows.length >= 4, `expected aligned and offset windows, got ${windows.length}`);
+	assert.equal(windows[0].first, 1);
+	for (const w of windows) {
+		assert.equal(w.first, w.lines[0].index);
+		assert.equal(w.last, w.lines[w.lines.length - 1].index);
+		assert.ok(w.lines.reduce((n, l) => n + (l.endWordIdx - l.startWordIdx), 0) <= 40 + 28);
+	}
+	assert.deepEqual(clipBoardWindows(lines.slice(0, 3), 400, 50).length, 1);
+});
+
+test("picks are held to the window, snapped to lines, and fitted to the length bounds", () => {
+	const lines = clipLinesFromWords(talk(72));
+	const schema = clipPickSchema(3, 9, 4) as { properties: { clips: { items: { properties: { fromLine: { minimum: number; maximum: number } } }; maxItems: number } } };
+	assert.equal(schema.properties.clips.items.properties.fromLine.minimum, 3);
+	assert.equal(schema.properties.clips.items.properties.fromLine.maximum, 9);
+	assert.equal(schema.properties.clips.maxItems, 4);
+	const picks = validateClipPicks(
+		{ clips: [{ fromLine: 5, toLine: 3, hook: "w13", title: "A" }, { fromLine: 1, toLine: 2, hook: "", title: "out" }, { fromLine: "8", toLine: 9, hook: "", title: "B" }] },
+		3,
+		9,
+	);
+	assert.deepEqual(picks.map((p) => [p.fromLine, p.toLine]), [[3, 5], [8, 9]]);
+	assert.throws(() => validateClipPicks({ nope: [] }, 1, 9), /clips must be an array/);
+	assert.deepEqual(validateClipPicks({ clips: [] }, 1, 9), []);
+
+	const span = spanFromPick(lines, picks[0], { minSec: 4, maxSec: 90 });
+	assert.ok(span);
+	assert.equal(span.start_sec, lines[2].start);
+	assert.equal(span.end_sec, lines[4].end);
+	assert.equal(span.startWordIdx, lines[2].startWordIdx);
+	assert.equal(span.endWordIdx, lines[4].endWordIdx);
+	assert.match(span.text, /^w13 /);
+	// Too long: lines come off the end until it fits.
+	const trimmed = spanFromPick(lines, { fromLine: 1, toLine: 12, hook: "", title: "" }, { minSec: 4, maxSec: 20 });
+	assert.ok(trimmed && trimmed.end_sec - trimmed.start_sec <= 20);
+	// Too short: it grows into the next lines.
+	const grown = spanFromPick(lines, { fromLine: 1, toLine: 1, hook: "", title: "" }, { minSec: 8, maxSec: 90 });
+	assert.ok(grown && grown.end_sec - grown.start_sec >= 8);
+	assert.equal(spanFromPick(lines, { fromLine: 1, toLine: 1, hook: "", title: "" }, { minSec: 500, maxSec: 600 }), null);
+});
+
+test("the pick prompt shows the board and the one-call score fills every field", () => {
+	const lines = clipLinesFromWords(talk(24));
+	const prompt = buildClipPickPrompt({
+		window: { lines, first: 1, last: lines.length },
+		minSec: 8,
+		maxSec: 60,
+		maxClips: 3,
+		existingClipRanges: [{ start_sec: 0, end_sec: 3 }],
+		ideaBrief: "Say FOLDHOME by 8 seconds.",
+	});
+	assert.match(prompt, /^TRANSCRIPT/);
+	assert.match(prompt, /1 \[0:00\] w1 w2/);
+	assert.match(prompt, /BRIEF:\nSay FOLDHOME/);
+	assert.match(prompt, /ALREADY CLIPPED.*0:00-0:03/);
+	assert.match(prompt, /"fromLine":1/);
+	assert.doesNotMatch(JSON.stringify(CLIP_SCORE_SCHEMA), /"(maxLength|minLength|pattern)":/);
+	const score = validateClipScore({ title: '"Why the house wins"', reason: "Clear payoff", hook_quality: 11, completeness: "8", engagement: 6, suggested_platform: "TikTok" });
+	assert.equal(score.title, "Why the house wins");
+	assert.equal(score.hook_quality, 10);
+	assert.equal(score.completeness, 8);
+	assert.equal(score.suggested_platform, "tiktok");
+	assert.equal(validateClipScore({ title: "x", reason: "", hook_quality: 5, completeness: 5, engagement: 5, suggested_platform: "mastodon" }).suggested_platform, "all");
+	assert.throws(() => validateClipScore({ reason: "no title" }), /title/);
+	assert.equal(compositeClipScore({ hook_quality: 10, completeness: 10, engagement: 10 }), 1);
+	assert.match(buildClipScorePrompt({ text: "the words", durationSec: 22.4, sceneLines: "[0:03] a man at a desk" }), /CLIP \(22 seconds\)[\s\S]*ON SCREEN[\s\S]*a man at a desk/);
+});
+
+test("the structured helper retries once with the reason, then reports the raw reply", async () => {
+	const prompts: string[] = [];
+	const replies = ['```json\n{"n": "two"}\n```', "<think>hm</think> {\"n\": 2}"];
+	const out = await completeStructuredWith(
+		async (step) => {
+			prompts.push(step.prompt);
+			return replies.shift() ?? "";
+		},
+		{
+			prompt: "count",
+			schema: { type: "object" },
+			validate: (raw) => {
+				const n = (raw as { n?: unknown }).n;
+				if (typeof n !== "number") throw new Error("n must be a number");
+				return n;
+			},
+		},
+	);
+	assert.equal(out, 2);
+	assert.equal(prompts.length, 2);
+	assert.match(prompts[1], /not usable: n must be a number/);
+	await assert.rejects(
+		completeStructuredWith(async () => "nothing here", { prompt: "p", schema: {}, validate: () => 1, retries: 0 }),
+		(err: unknown) => err instanceof StructuredOutputError && err.raw === "nothing here" && /not JSON/.test(err.message),
+	);
+	assert.deepEqual(parseLooseJson('{"a":[1,],}'), { a: [1] });
+});
+
+test("the catalog gate admits 3B+ browser models with a 4096 window", () => {
+	assert.equal(structuredOutputModelOk("qwen3.5-4b"), true);
+	assert.equal(structuredOutputModelOk("Qwen3.5-4B-q4f16_1-MLC"), true);
+	assert.equal(structuredOutputModelOk("gemma-3-270m"), false);
+	assert.equal(structuredOutputModelOk(null), false);
+	assert.equal(structuredOutputModelOk("not-a-model"), false);
+});
+
+// ─── Deck writer: profiles, text sources, new formats ─────────────────────────
+
+const talkSource: DeckSource = {
+	letter: "A",
+	kind: "video",
+	durationSec: 60,
+	file: { fileId: "f1", provider: "SharedStorage", name: "talk.mp4", url: "https://cdn.example/talk.mp4" },
+	lines: [
+		{ start: 0, end: 4.2, text: "Here's the hard truth." },
+		{ start: 4.5, end: 12.8, text: "In crypto there are gamblers and the house." },
+		{ start: 13.1, end: 21.4, text: "Liquidity pools let you be the house." },
+		{ start: 21.6, end: 30, text: "And fees are how the house gets paid." },
+	],
+};
+
+function shot(id: number, title: string, extra: Partial<WrittenSlide> = {}): WrittenSlide {
+	return { id, point: title, title, lines: [`${title} one`, `${title} two`, `${title} three`], spoken: `${title} said aloud.`, visual: `${title} picture`, ...extra };
+}
+
+test("budget profiles cap AI shots and the cpu profile gets none", () => {
+	assert.equal(deckBudget("slideshow", 60, "box").maxAiShots, 3);
+	assert.equal(deckBudget("slideshow", 120, "box").maxAiShots, 4);
+	assert.equal(deckBudget("slideshow", 60, "gpu4b").maxAiShots, 2);
+	assert.equal(deckBudget("slideshow", 60, "cpu4b").maxAiShots, 0);
+	assert.equal(deckBudget("slideshow", 60).maxAiShots, 3);
+});
+
+test("the review merges the new formats and refuses what it cannot fill", () => {
+	const written = [
+		shot(1, "Open"),
+		shot(2, "Chapter"),
+		shot(3, "Growth", { stat: "3x" }),
+		shot(4, "Nothing numeric"),
+		shot(5, "Compare"),
+		shot(6, "Thin", { lines: ["only one"] }),
+		shot(7, "Words", { lines: ["It just works."] }),
+		shot(8, "Name card"),
+		shot(9, "Close"),
+	];
+	const slides = mergeDeckReview(
+		written,
+		{
+			slides: [
+				{ id: 1, format: "title" },
+				{ id: 2, format: "section" },
+				{ id: 3, format: "stat" },
+				{ id: 4, format: "stat" },
+				{ id: 5, format: "three_up" },
+				{ id: 6, format: "two_column" },
+				{ id: 7, format: "quote" },
+				{ id: 8, format: "lower_third", video: "A", fromSec: 4.4, toSec: 12.9 },
+				{ id: 9, format: "cta" },
+			],
+		},
+		[talkSource],
+		deckBudget("slideshow", 90),
+	);
+	assert.deepEqual(
+		slides.map((s) => s.format),
+		["title", "section", "stat", "bullets", "three_up", "bullets", "quote", "lower_third", "cta"],
+	);
+	assert.deepEqual(slides[0].lines, ["Open one"]);
+	assert.deepEqual(slides[1].lines, []);
+	assert.equal(slides[2].stat, "3x");
+	assert.equal(slides[7].videoUrl, "https://cdn.example/talk.mp4");
+	assert.equal(slides[7].fromSec, 4.5);
+	assert.equal(slides[7].toSec, 12.8);
+	assert.deepEqual(slides[7].lines, ["Name card one"]);
+	for (const slide of slides) assert.ok(SLIDE_FORMATS.includes(slide.format));
+	// A number found in the lines serves a stat slide the writer did not mark.
+	const found = mergeDeckReview([shot(1, "A"), shot(2, "B", { lines: ["Revenue grew 42% in a year"] }), shot(3, "C")], { slides: [{ id: 1, format: "bullets" }, { id: 2, format: "stat" }, { id: 3, format: "bullets" }] }, []);
+	assert.equal(found[1].format, "stat");
+	assert.equal(found[1].stat, "42%");
+});
+
+test("AI shots past the budget become pictures; clip rules bend per mode", () => {
+	const written = [1, 2, 3, 4, 5, 6].map((id) => shot(id, `S${id}`));
+	const review = {
+		slides: [
+			{ id: 1, format: "ai_video", video: "ai", videoPrompt: "a door opens" },
+			{ id: 2, format: "ai_video", video: "ai", videoPrompt: "coins fall" },
+			{ id: 3, format: "text_and_video", video: "ai", videoPrompt: "a vault" },
+			{ id: 4, format: "bullets" },
+			{ id: 5, format: "clip", video: "A", fromSec: 0, toSec: 12.8 },
+			{ id: 6, format: "clip", video: "A", fromSec: 13, toSec: 30 },
+		],
+	};
+	const capped = mergeDeckReview(written, review, [talkSource], deckBudget("slideshow", 60, "gpu4b"));
+	assert.deepEqual(capped.slice(0, 3).map((s) => s.format), ["ai_video", "ai_video", "text_and_image"]);
+	const none = mergeDeckReview(written, review, [talkSource], deckBudget("slideshow", 60, "cpu4b"));
+	assert.deepEqual(none.slice(0, 3).map((s) => s.format), ["full_image", "full_image", "text_and_image"]);
+	// Slideshow rules: the second clip touches the first and follows it, so it becomes a picture.
+	assert.deepEqual(capped.slice(4).map((s) => s.format), ["clip", "text_and_image"]);
+	// Clip-mode rules: adjacent clips and touching spans are fine, overlapping ones are not.
+	const loose = mergeDeckReview(written, review, [talkSource], { ...deckBudget("slideshow", 60), maxClips: 4 }, { adjacentClips: true, gapSeconds: 0 });
+	assert.deepEqual(loose.slice(4).map((s) => s.format), ["clip", "clip"]);
+	assert.equal(loose[5].fromSec, 13.1);
+	const overlapping = mergeDeckReview(
+		written.slice(0, 2),
+		{ slides: [{ id: 1, format: "clip", video: "A", fromSec: 0, toSec: 12.8 }, { id: 2, format: "clip", video: "A", fromSec: 4.5, toSec: 21.4 }] },
+		[talkSource],
+		deckBudget("slideshow", 60),
+		{ adjacentClips: true, gapSeconds: 0 },
+	);
+	assert.deepEqual(overlapping.map((s) => s.format), ["clip", "text_and_image"]);
+	// snapClip honors a caller's maximum.
+	assert.equal(snapClip(talkSource, 0, 30, 20), null);
+	assert.deepEqual(snapClip(talkSource, 0, 30, 60), { fromSec: 0, toSec: 30 });
+});
+
+test("the heuristic review alternates pictures, keeps a found stat, and closes on an ask", () => {
+	const written = [shot(1, "A"), shot(2, "B"), shot(3, "C", { stat: "12k" }), shot(4, "D")];
+	const slides = heuristicReview(written, deckBudget("slideshow", 40));
+	assert.deepEqual(slides.map((s) => s.format), ["bullets", "text_and_image", "stat", "cta"]);
+	assert.deepEqual(heuristicReview(written.slice(0, 3)).map((s) => s.format), ["bullets", "text_and_image", "stat"]);
+});
+
+test("text sources join the deck and let a URL request through", () => {
+	assert.equal(wantsSlideDeck("Make a slideshow from https://example.com"), false);
+	assert.equal(wantsSlideDeck("Make a slideshow from https://example.com", undefined, { textSources: true }), true);
+	assert.deepEqual(deckReviewFormats([]).includes("clip"), false);
+	assert.deepEqual(deckReviewFormats([talkSource]).includes("lower_third"), true);
+});
+
+test("a text source becomes a lettered source with its pictures, ahead of the files", async () => {
+	const sources = await loadDeckSources(
+		[talkSource.file],
+		async () => ({ words: [{ text: "Hello", start: 0, end: 0.5 }, { text: "world.", start: 0.6, end: 1 }], durationSec: 30 }),
+		[{ title: "Pricing page", text: "  Plans start   at $9. ", url: "https://example.com/pricing", imageUrls: ["https://example.com/hero.png"] }],
+	);
+	assert.deepEqual(sources.map((s) => [s.letter, s.kind]), [["A", "text"], ["B", "image"], ["C", "video"]]);
+	assert.equal(sources[0].text, "Plans start at $9.");
+	assert.equal(sources[1].file.url, "https://example.com/hero.png");
+});
+
+test("the cpu profile writes slides one at a time, skips the review, and still returns a deck", async () => {
+	const asked: string[] = [];
+	let inFlight = 0;
+	let maxInFlight = 0;
+	const deck = await writeSlideDeck({
+		request: "Make 3 slides about DeFi",
+		profile: "cpu4b",
+		complete: async (step) => {
+			inFlight++;
+			maxInFlight = Math.max(maxInFlight, inFlight);
+			await new Promise((r) => setTimeout(r, 2));
+			inFlight--;
+			asked.push(step.systemPrompt.startsWith("You plan") ? "outline" : step.systemPrompt.startsWith("You write") ? "slide" : "review");
+			assert.ok(step.schema && typeof step.schema === "object", "every call carries a schema");
+			if (step.systemPrompt.startsWith("You plan")) {
+				return JSON.stringify({ title: "DeFi", slides: [{ id: 1, point: "hook" }, { id: 2, point: "pools" }, { id: 3, point: "start" }] });
+			}
+			return "not json at all";
+		},
+		loadTranscript: async () => null,
+	});
+	// Each slide call failed twice (one retry), then fell back to the point itself.
+	assert.deepEqual(asked, ["outline", "slide", "slide", "slide", "slide", "slide", "slide"]);
+	assert.equal(maxInFlight, 1);
+	assert.equal(deck.review, "heuristic");
+	assert.equal(deck.profile, "cpu4b");
+	assert.equal(deck.budget.maxAiShots, 0);
+	assert.deepEqual(deck.written.map((s) => s.title), ["hook", "pools", "start"]);
+	assert.equal(deck.slides.length, 3);
+});
+
+test("a box deck retries a bad outline with the reason and reads the review through its schema", async () => {
+	const outlines: string[] = [];
+	const deck = await writeSlideDeck({
+		request: "Make 3 slides about DeFi",
+		complete: async (step) => {
+			if (step.systemPrompt.startsWith("You plan")) {
+				outlines.push(step.prompt);
+				if (outlines.length === 1) return '{"title":"DeFi","slides":[]}';
+				return JSON.stringify({ title: "DeFi", slides: [{ id: 1, point: "hook" }, { id: 2, point: "pools" }, { id: 3, point: "start" }] });
+			}
+			if (step.systemPrompt.startsWith("You write")) {
+				return JSON.stringify({ title: "A slide", lines: ["one", "two", "three"], spoken: "Two sentences.", visual: "a picture", stat: null });
+			}
+			assert.ok(JSON.stringify(step.schema).includes('"cta"'));
+			return JSON.stringify({ slides: [{ id: 1, format: "title" }, { id: 2, format: "three_up" }, { id: 3, format: "cta" }] });
+		},
+		loadTranscript: async () => null,
+	});
+	assert.equal(outlines.length, 2);
+	assert.match(outlines[1], /not usable: slides needs at least 2/);
+	assert.equal(deck.review, "model");
+	assert.deepEqual(deck.slides.map((s) => s.format), ["title", "three_up", "cta"]);
+});
+
+// ─── Intent router, storyboard flow helpers, editor patch adoption ───────────
+
+import { detectIntent, detectIntentHeuristic, wantsPipeline } from "../lib/ai-director/intent";
+import {
+	commitSlidePlanArgs,
+	buildPatchPrompt,
+	deckSlidePlanArgs,
+	describeStoryboardReply,
+	storyboardCardFromArgs,
+} from "../lib/ai-director/storyboard-flow";
+import { buildPatchDeckPrompt, opsFromPatch, patchCanSay } from "../lib/ai-director/interpreter";
+import { decoderSafeSchema, TOOL_PICK_SCHEMA, BROWSER_TOOL_ALLOW_LIST } from "../lib/ai-director/agent-loop";
+
+test("the regex router reads the common requests without a model", () => {
+	const intent = (text: string, ctx = {}) => detectIntentHeuristic(text, ctx)?.intent ?? null;
+	assert.equal(intent("Make a 45 second slideshow about our pricing with a voice"), "slideshow");
+	assert.deepEqual(detectIntentHeuristic("Make a 45 second slideshow about pricing with a voice"), {
+		intent: "slideshow",
+		lengthSeconds: 45,
+		wantsVoice: true,
+	});
+	assert.equal(intent("Make a slideshow from https://example.com/post"), null);
+	assert.equal(intent("Make a slideshow from https://example.com/post", { hasTextSources: true }), "slideshow");
+	assert.equal(intent("Clip the best moments from my video"), "clip");
+	assert.equal(intent("Find the best hooks in this talk"), "clip");
+	assert.equal(intent("Post it to TikTok and X on Friday at 6"), "publish");
+	assert.equal(intent("Schedule the approved videos"), "publish");
+	assert.equal(intent("Make an AI talking video about our launch"), "talking_avatar");
+	assert.equal(intent("How do I add a logo?"), "question");
+	assert.equal(intent("What is ripple delete"), "question");
+	assert.equal(intent("Change the title on slide 2 to Why it works"), "edit");
+	assert.equal(intent("Make the captions bold"), "edit");
+	assert.equal(intent("Add graphics to this"), "edit");
+	assert.equal(intent("add motion graphics"), "edit");
+	assert.equal(intent("Animate it with a floating clip"), "edit");
+	assert.equal(intent("Make the key words pop in"), "edit");
+	assert.equal(intent("Animate this picture"), "edit");
+	assert.equal(intent("How do I add graphics?"), "question");
+	assert.equal(intent("hello there"), null);
+	assert.equal(wantsPipeline("create a video about cats"), true);
+	assert.equal(wantsPipeline("what time is it"), false);
+	assert.equal(wantsPipeline("haz un video de mi producto"), true);
+	assert.equal(wantsPipeline("¿cómo exporto?"), false);
+});
+
+test("the model fallback fills the intent schema and an unreadable reply becomes an edit", async () => {
+	const asked: Array<Record<string, unknown> | undefined> = [];
+	const out = await detectIntent("hmm the thing we talked about", { hasFiles: true }, async (step) => {
+		asked.push(step.schema);
+		return '{"intent":"clip","lengthSeconds":null,"wantsVoice":null,"sourceHint":"the talk"}';
+	});
+	assert.deepEqual(out, { intent: "clip", sourceHint: "the talk" });
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0]?.type, "object");
+	const fallback = await detectIntent("zzz", {}, async () => "no");
+	assert.deepEqual(fallback, { intent: "edit" });
+	// A regex hit never asks the model.
+	let calls = 0;
+	await detectIntent("Clip the best moments", {}, async () => {
+		calls++;
+		return "{}";
+	});
+	assert.equal(calls, 0);
+});
+
+test("the card is read from slide_plan args and described without a model", () => {
+	const args = deckSlidePlanArgs(
+		{
+			title: "DeFi in a minute",
+			slides: [
+				{ format: "title", title: "DeFi", lines: ["The house always wins"], spoken: "Here is the hard truth." },
+				{ format: "text_and_image", title: "Pools", lines: ["Be the house"], imageFrom: "ai", imagePrompt: "a vault", spoken: "Pools pay you." },
+				{ format: "clip", title: "In his words", videoUrl: "https://cdn.example/talk.mp4", fromSec: 4.5, toSec: 12.8 },
+				{ format: "ai_video", title: "The vault", videoFrom: "ai", videoPrompt: "a vault door opens", spoken: "Your money, working." },
+				{ format: "cta", title: "Start small", lines: ["Try one pool"], spoken: "Start with one." },
+			],
+		},
+		"pipe-1",
+		{ groupId: "grp-1", ratios: ["9:16"] },
+	);
+	assert.equal(args.pipelineId, "pipe-1");
+	assert.equal(args.groupId, "grp-1");
+	assert.equal(args.narration, "explain");
+	assert.equal(args.commit, false);
+	const card = storyboardCardFromArgs(args, { targetSeconds: 45, profile: "gpu4b", review: "model" });
+	assert.equal(card.title, "DeFi in a minute");
+	assert.equal(card.slides.length, 5);
+	assert.deepEqual(card.ratios, ["9:16"]);
+	assert.equal(card.narration.mode, "explain");
+	assert.equal(card.narration.voiceId, "af_heart", "a narrated card starts with the default voice");
+	assert.deepEqual(
+		card.pending.map((p) => p.index),
+		[1, 3],
+		"the AI picture and the AI shot wait for their media",
+	);
+	assert.ok(card.estimatedSeconds > 20);
+	const reply = describeStoryboardReply(card, { fresh: true });
+	assert.match(reply, /^Here's a 5-slide plan for about \d:\d\d: "DeFi in a minute"\./);
+	assert.match(reply, /1 uses a clip from your videos, 1 gets an AI picture, 1 is a short AI shot/);
+	// AI shots no longer block the card: the media stage generates them on Build.
+	assert.match(reply, /2 AI shots will be generated when you press Build/);
+	// The default voice is already on the card, so nothing asks for one.
+	assert.match(reply, /Change anything on the card, then press Generate & build\.$/);
+	assert.doesNotMatch(reply, /AI voice explain each slide/);
+	const voiced = storyboardCardFromArgs({ ...args, voiceId: "af_heart" });
+	assert.match(describeStoryboardReply(voiced, { fresh: false }), /^Updated: 5 slides[\s\S]*press Build\./);
+	const prompt = buildPatchPrompt(card.slides, "swap slides 2 and 3");
+	assert.match(prompt, /^PLAN:\n1\. title "DeFi"/);
+	assert.match(prompt, /3\. clip \[clip\] "In his words"/);
+	assert.match(prompt, /USER: swap slides 2 and 3/);
+});
+
+test("the editor interpreter maps patch steps onto deck ops and leaves styling to the op grammar", () => {
+	const deck = {
+		topic: "DeFi",
+		themeId: "dark",
+		background: "#000",
+		slideCount: 3,
+		slides: [
+			{ i: 0, kind: "title", heading: "Hook", body: "" },
+			{ i: 1, kind: "content", heading: "Pools", body: "Be the house" },
+			{ i: 2, kind: "cta", heading: "Start", body: "Try one" },
+		],
+	};
+	assert.equal(patchCanSay("move slide 3 before slide 1"), true);
+	assert.equal(patchCanSay("make the background dark blue"), false);
+	assert.equal(patchCanSay("change the font on slide 2"), false);
+	assert.match(buildPatchDeckPrompt(deck, "shorten slide 2"), /2\. \[content\] "Pools" — Be the house[\s\S]*USER: shorten slide 2/);
+	const ops = opsFromPatch(
+		{
+			ops: [
+				{ op: "reorder", index: 3, to: 1 },
+				{ op: "rewrite", index: 2, title: "Liquidity pools", lines: ["You are the house", "Fees flow to you"] },
+				{ op: "remove", index: 9 },
+				{ op: "add", title: "Risks", lines: ["Impermanent loss"] },
+				{ op: "set_format", index: 1, format: "stat" },
+				{ op: "set_length", seconds: 30 },
+			],
+		},
+		deck,
+	);
+	assert.deepEqual(ops, [
+		{ op: "move_slide", index: 2, to: 0 },
+		{ op: "edit_slide_text", index: 1, heading: "Liquidity pools", body: "You are the house\nFees flow to you" },
+		{ op: "add_slide", heading: "Risks", body: "Impermanent loss" },
+	]);
+});
+
+test("a browser model picks from the allow-list and tool schemas lose what decoders reject", () => {
+	const pick = TOOL_PICK_SCHEMA as { properties: { tool: { enum: unknown[] } } };
+	assert.ok(pick.properties.tool.enum.includes("editor_set_text"));
+	assert.ok(pick.properties.tool.enum.includes(null));
+	assert.ok(BROWSER_TOOL_ALLOW_LIST.length < 40);
+	const cleaned = decoderSafeSchema({
+		type: "object",
+		properties: {
+			url: { type: "string", format: "uri", default: "x" },
+			nested: { type: "object", properties: { when: { type: "string", format: "date-time" } } },
+			ref: { $ref: "#/x" },
+		},
+	}) as { properties: Record<string, Record<string, unknown>> };
+	assert.equal(cleaned.properties.url.format, undefined);
+	assert.equal(cleaned.properties.url.default, undefined);
+	assert.equal((cleaned.properties.nested.properties as Record<string, Record<string, unknown>>).when.format, undefined);
+	assert.deepEqual(cleaned.properties.ref, {});
+});
+
+// ─── Sources that were only selected on the pipeline are not the subject ─────
+
+import { buildDeckReviewPrompt, deckLinesFromWords, sourceStance, writerSources } from "../lib/ai-director/slide-deck";
+import { stripThinkBlocks } from "../lib/llm/backends/webllm-backend";
+
+const pipelineVideo = {
+	fileId: "jordan-50",
+	provider: "IncludedStorage",
+	name: "Jordan-50.mp4",
+	url: "https://example.com/jordan-50.mp4",
+	contentType: "video/mp4",
+};
+
+test("pipeline files are material unless the user picked them or points at their footage", () => {
+	assert.equal(sourceStance("Make a 45 second slideshow about Content Rewards AI", "pipeline"), "material");
+	assert.equal(sourceStance("Make a 45 second slideshow about Content Rewards AI", "picked"), "subject");
+	assert.equal(sourceStance("Make a 45 second slideshow about Content Rewards AI", "none"), "subject");
+	assert.equal(sourceStance("Make a 45 second slideshow about Content Rewards AI", undefined), "subject");
+	assert.equal(sourceStance("Make a slideshow from my videos", "pipeline"), "subject");
+	assert.equal(sourceStance("Turn this footage into a 30 second deck", "pipeline"), "subject");
+	assert.equal(sourceStance("Make the video 45 seconds", "pipeline"), "material");
+	const text: DeckSource = { letter: "A", file: { fileId: "p", provider: "Text", name: "Pricing" }, kind: "text", lines: [], durationSec: 0, text: "Plans start at $9." };
+	assert.deepEqual(writerSources([text, talkSource], "material").map((s) => s.kind), ["text"]);
+	assert.deepEqual(writerSources([text, talkSource], "subject").map((s) => s.kind), ["text", "video"]);
+});
+
+test("a slideshow about a subject never sees the pipeline's unrelated videos, in writing or in review", async () => {
+	const prompts: Record<string, string[]> = { outline: [], slide: [], review: [] };
+	const run = (filesFrom: "pipeline" | "picked") =>
+		writeSlideDeck({
+			request: "Make 3 slides about Content Rewards AI",
+			files: [pipelineVideo],
+			filesFrom,
+			complete: async (step) => {
+				const kind = step.systemPrompt.startsWith("You plan") ? "outline" : step.systemPrompt.startsWith("You write") ? "slide" : "review";
+				prompts[kind].push(step.prompt);
+				if (kind === "outline") {
+					return JSON.stringify({ title: "Content Rewards AI", slides: [{ id: 1, point: "hook" }, { id: 2, point: "how" }, { id: 3, point: "start" }] });
+				}
+				if (kind === "slide") {
+					return JSON.stringify({ title: "A slide", lines: ["one", "two"], spoken: "Two sentences.", visual: "a picture", stat: null });
+				}
+				return JSON.stringify({ slides: [{ id: 1, format: "title" }, { id: 2, format: "bullets" }, { id: 3, format: "cta" }] });
+			},
+			loadTranscript: async () => ({
+				words: [
+					{ text: "the", start: 0, end: 0.2 },
+					{ text: "gamblers", start: 0.3, end: 0.8 },
+					{ text: "and", start: 0.9, end: 1 },
+					{ text: "the", start: 1.1, end: 1.2 },
+					{ text: "house.", start: 1.3, end: 1.8 },
+				],
+				durationSec: 20,
+			}),
+		});
+	await run("pipeline");
+	assert.equal(prompts.outline.length, 1);
+	assert.doesNotMatch(prompts.outline[0], /gamblers|WHAT THE SOURCES SAY|Build on what the sources say/);
+	assert.ok(prompts.slide.every((p) => !/gamblers|SOURCES SAY/.test(p)));
+	assert.doesNotMatch(prompts.review[0], /gamblers|SOURCES \(times/);
+	assert.ok(!JSON.stringify(prompts.review[0]).includes('"clip"'), "nothing offered to clip from");
+
+	prompts.outline = [];
+	prompts.slide = [];
+	prompts.review = [];
+	await run("picked");
+	assert.match(prompts.outline[0], /gamblers/);
+	assert.match(prompts.outline[0], /Build on what the sources say/);
+	assert.match(prompts.review[0], /gamblers/);
+});
+
+test("the review prompt fits the question queue's 12,000-character cap with six long transcripts", () => {
+	const words = Array.from({ length: 900 }, (_, i) => ({ text: `word${i}`, start: i * 0.4, end: i * 0.4 + 0.3 }));
+	const sources: DeckSource[] = Array.from({ length: 6 }, (_, i) => ({
+		letter: String.fromCharCode(65 + i),
+		file: { fileId: `v${i}`, provider: "IncludedStorage", name: `Video ${i}.mp4`, url: `https://example.com/v${i}.mp4` },
+		kind: "video",
+		lines: deckLinesFromWords(words),
+		durationSec: 360,
+	}));
+	const written: WrittenSlide[] = Array.from({ length: 7 }, (_, i) => ({
+		id: i + 1,
+		point: `Point ${i + 1} of the deck, stated in a full sentence for size.`,
+		title: `Slide ${i + 1} title`,
+		lines: ["one short line", "another short line", "a third short line", "a fourth"],
+		spoken: "About thirty spoken words go here so the slide has a narration the voice can read out loud to the viewer.",
+		visual: "a concrete picture of the point in one sentence",
+	}));
+	const prompt = buildDeckReviewPrompt({ request: "Make a 60 second slideshow from my videos", written, sources });
+	assert.ok(prompt.length < 12_000, `review prompt is ${prompt.length} chars`);
+	assert.ok(sources.every((s) => prompt.includes(`"${s.file.name}"`)), "every video is still listed");
+});
+
+test("a review that is refused keeps the written slides and places media by rules", async () => {
+	const deck = await writeSlideDeck({
+		request: "Make 3 slides about Content Rewards AI",
+		complete: async (step) => {
+			if (step.systemPrompt.startsWith("You plan")) {
+				return JSON.stringify({ title: "Content Rewards AI", slides: [{ id: 1, point: "hook" }, { id: 2, point: "how" }, { id: 3, point: "start" }] });
+			}
+			if (step.systemPrompt.startsWith("You write")) {
+				return JSON.stringify({ title: "A slide", lines: ["one", "two"], spoken: "Two sentences.", visual: "a picture", stat: null });
+			}
+			throw new Error("prompt is too long");
+		},
+		loadTranscript: async () => null,
+	});
+	assert.equal(deck.review, "heuristic");
+	assert.equal(deck.slides.length, 3);
+	assert.deepEqual(deck.written.map((s) => s.title), ["A slide", "A slide", "A slide"]);
+});
+
+test("with no files and no pipeline sources the deck is written from the request alone", async () => {
+	const prompts: string[] = [];
+	const deck = await writeSlideDeck({
+		request: "Make 3 slides about Content Rewards AI",
+		files: [],
+		filesFrom: "none",
+		complete: async (step) => {
+			prompts.push(step.prompt);
+			if (step.systemPrompt.startsWith("You plan")) {
+				return JSON.stringify({ title: "Content Rewards AI", slides: [{ id: 1, point: "hook" }, { id: 2, point: "how" }, { id: 3, point: "start" }] });
+			}
+			if (step.systemPrompt.startsWith("You write")) {
+				return JSON.stringify({ title: "A slide", lines: ["one", "two"], spoken: "Two sentences.", visual: "a picture", stat: null });
+			}
+			return JSON.stringify({ slides: [{ id: 1, format: "title" }, { id: 2, format: "bullets" }, { id: 3, format: "cta" }] });
+		},
+		loadTranscript: async () => {
+			throw new Error("no file should be read");
+		},
+	});
+	assert.ok(prompts.every((p) => !/SOURCES/.test(p)), "no source block anywhere");
+	assert.equal(deck.title, "Content Rewards AI");
+	assert.equal(deck.slides.length, 3);
+	assert.ok(!deck.slides.some((s) => s.format === "clip"), "nothing to clip from");
+});
+
+test("the WebLLM answer drops think blocks when thinking is off", () => {
+	assert.equal(stripThinkBlocks("<think>\n\n</think>\n\n{\"a\":1}"), '{"a":1}');
+	assert.equal(stripThinkBlocks("<think>\nThinking Process: long\n</think>\nHello"), "Hello");
+	assert.equal(stripThinkBlocks("<think>never closed"), "");
+	assert.equal(stripThinkBlocks("plain"), "plain");
+});
+
+test("the review chooses media but never writes prompts; the slide's visual becomes the prompt", () => {
+	const props = (
+		reviewSchema() as { properties: { slides: { items: { properties: Record<string, unknown> } } } }
+	).properties.slides.items.properties;
+	assert.ok(!("imagePrompt" in props) && !("videoPrompt" in props));
+	const written: WrittenSlide[] = [
+		{ id: 1, point: "hook", title: "Hook", lines: ["one"], spoken: "Spoken.", visual: "a creator at a desk, soft light" },
+		{ id: 2, point: "how", title: "How", lines: ["two"], spoken: "Spoken.", visual: "a glowing graph rising" },
+	];
+	const slides = mergeDeckReview(
+		written,
+		{ slides: [{ id: 1, format: "ai_video", video: "ai", say: "Watch." }, { id: 2, format: "text_and_image", image: "ai" }] },
+		[],
+		deckBudget("", 45),
+	);
+	assert.equal(slides[0].videoPrompt, "a creator at a desk, soft light");
+	assert.equal(slides[1].imagePrompt, "a glowing graph rising");
+	const prompt = buildDeckReviewPrompt({ request: "Make a deck", written, sources: [] });
+	assert.doesNotMatch(prompt, /imagePrompt|videoPrompt|No words, letters/);
+});
+
+test("a build commits into the pipeline and group the Director works in now, not the one the draft was planned in", () => {
+	const draft = deckSlidePlanArgs(
+		{ title: "Switched", slides: [{ format: "title", title: "Hi", lines: ["there"] }] },
+		"pipe-old",
+		{ groupId: "grp-old", narration: "read" },
+	);
+	// The user switched pipelines after the plan: the old group never travels along.
+	const moved = commitSlidePlanArgs(draft, {}, { pipelineId: "pipe-new", groupId: "grp-new" });
+	assert.equal(moved.pipelineId, "pipe-new");
+	assert.equal(moved.groupId, "grp-new");
+	assert.equal(moved.commit, true);
+	assert.equal(moved.narration, "read");
+	const movedNoGroup = commitSlidePlanArgs(draft, {}, { pipelineId: "pipe-new", groupId: null });
+	assert.equal(movedNoGroup.pipelineId, "pipe-new");
+	assert.equal("groupId" in movedNoGroup, false, "a group from another pipeline is dropped");
+	// Same pipeline: the draft's group stands when the place names none.
+	const same = commitSlidePlanArgs(draft, {}, { pipelineId: "pipe-old", groupId: null });
+	assert.equal(same.pipelineId, "pipe-old");
+	assert.equal(same.groupId, "grp-old");
+	// No pipeline up top: the draft is sent as planned.
+	const none = commitSlidePlanArgs(draft, { captionStyle: "karaoke" }, {});
+	assert.equal(none.pipelineId, "pipe-old");
+	assert.equal(none.groupId, "grp-old");
+	assert.equal(none.captionStyle, "karaoke");
+	// Draft-only keys never reach slide_plan.
+	const stripped = commitSlidePlanArgs({ ...draft, campaign: { id: "c" }, targetSeconds: 45 }, {}, { pipelineId: "pipe-new", groupId: "g" });
+	assert.equal("campaign" in stripped, false);
+	assert.equal("targetSeconds" in stripped, false);
+});
+
+test("a storyboard shot is made in the first slot's shape", () => {
+	assert.equal(shotRatio(["9:16", "16:9"]), "9:16");
+	assert.equal(shotRatio(["16:9"]), "16:9");
+	assert.equal(shotRatio(["4:5"]), "1:1");
+	assert.equal(shotRatio([]), "9:16");
+	assert.equal(slidePlanTransition(undefined), "crossfade");
+	assert.equal(slidePlanTransition("cut"), "cut");
+	assert.equal(slidePlanTransition("wipe"), "crossfade");
+});
+
+test("an AI shot gets the house look unless the user named one", async () => {
+	const { shotPrompt, HOUSE_VISUAL_STYLE } = await import("../lib/ai-director/storyboard-media");
+	const slide = { format: "full_image" as const, title: "A kitchen", lines: [], imageFrom: "ai" as const, imagePrompt: "a sunny kitchen" };
+	assert.equal(shotPrompt(slide, "image"), `a sunny kitchen. ${HOUSE_VISUAL_STYLE}`);
+	assert.equal(shotPrompt(slide, "image", "watercolor"), "a sunny kitchen. watercolor");
+	assert.equal(shotPrompt({ ...slide, imagePrompt: "a sunny kitchen, watercolor" }, "image", "watercolor"), "a sunny kitchen, watercolor");
+});
+
+test("a narrated card starts with the default voice, so the build is not held for it", async () => {
+	const { storyboardCardFromArgs, DEFAULT_DIRECTOR_VOICE } = await import("../lib/ai-director/storyboard-flow");
+	const card = storyboardCardFromArgs({ slides: [{ format: "title", title: "Hi", lines: [] }], narration: "read" });
+	assert.equal(card.narration.voiceId, DEFAULT_DIRECTOR_VOICE);
+	const chosen = storyboardCardFromArgs({ slides: [{ format: "title", title: "Hi", lines: [] }], narration: "read", voiceId: "am_adam" });
+	assert.equal(chosen.narration.voiceId, "am_adam");
+	const silent = storyboardCardFromArgs({ slides: [{ format: "title", title: "Hi", lines: [] }], narration: "off" });
+	assert.equal(silent.narration.voiceId, undefined);
+});

@@ -1,0 +1,93 @@
+/**
+ * One call to the studio Space (lib/compute/hf-studio.ts) sent with a person's own Hugging Face
+ * sign-in, which never leaves our server. Two callers:
+ *
+ * - the tab, through POST /api/compute/huggingface/studio (app/api/compute/huggingface/studio/route.ts);
+ * - the person's own Docker Space, through POST /api/worker/studio-edit, for a set room's wall photo
+ *   fixes on their ZeroGPU minutes while the Space runs Blender. The token never reaches that Space either: it reads each answer from the studio's
+ *   queue stream, which needs none.
+ *
+ * Server only.
+ */
+
+import { HF_STUDIO_ORIGIN, type HfStudioFn, hfKeepBucketFrom, studioFnsCache, studioJoinBody, studioQueueUrl, studioSessionHash } from "@/lib/compute/hf-studio";
+import { savedJobsBucket } from "@/lib/compute/hf-saved-jobs";
+import { getComputeSecrets, setHfKeepCopy } from "@/lib/compute/store";
+import { huggingFaceClientId } from "@/lib/site/manifest";
+import { refreshSiteSettings } from "@/lib/site/settings";
+import { getServiceSupabase } from "@/lib/supabase/service";
+
+/** A person's Hugging Face sign-in as the studio calls need it. */
+export interface HfStudioConnection {
+	token: string;
+	/** Where each job is saved before it starts ("Keep a copy"), when there is one. */
+	bucket: string | null;
+	/** The bucket's name stays when keeping is turned off, so its jobs can still be opened. */
+	savedBucket: string | null;
+}
+
+/** The account's working Hugging Face sign-in, or null. */
+export async function hfStudioConnection(userId: string): Promise<HfStudioConnection | null> {
+	await refreshSiteSettings();
+	const found = await getComputeSecrets(getServiceSupabase(), userId, "huggingface", { hfClientId: huggingFaceClientId() });
+	const token = found?.secrets.accessToken ?? found?.secrets.token;
+	return typeof token === "string" && token ? { token, bucket: hfKeepBucketFrom(found?.fields), savedBucket: savedJobsBucket(found?.fields) } : null;
+}
+
+/** A refusal with the words to show and the status to answer with. */
+export class HfStudioCallError extends Error {
+	constructor(
+		message: string,
+		readonly status: number,
+		readonly code?: string,
+	) {
+		super(message);
+	}
+}
+
+/**
+ * Storage before generation: every job is written to the person's bucket before it starts. No bucket
+ * yet (a sign-in from before this rule, or one whose saving stopped): one try to make it, else no start.
+ */
+export async function ensureStudioBucket(userId: string, connection: HfStudioConnection): Promise<string> {
+	if (connection.bucket) return connection.bucket;
+	const made = await setHfKeepCopy(getServiceSupabase(), userId, true, { hfClientId: huggingFaceClientId() }).catch((err: unknown) => ({
+		ok: false as const,
+		message: err instanceof Error ? err.message : "the bucket could not be made",
+	}));
+	if (!made.ok || !made.bucket) {
+		throw new HfStudioCallError(
+			`Hugging Face jobs are saved to a private bucket of yours before they start, and there is none yet (${made.ok ? "no bucket" : made.message}). Open Settings → My GPU → Connections and press Make my bucket.`,
+			409,
+			"no_bucket",
+		);
+	}
+	connection.bucket = made.bucket;
+	return made.bucket;
+}
+
+/** The studio functions' numbers, kept between requests (lib/compute/hf-studio.ts studioFnsCache). */
+const studioFns = studioFnsCache();
+
+/**
+ * Joins the studio's queue with the call on a session of its own; the caller reads the answer for
+ * `eventId` at `answerUrl` (that session's stream, which says why a call failed).
+ */
+export async function sendStudioCall(token: string, fn: HfStudioFn, data: unknown[]): Promise<{ answerUrl: string; eventId: string }> {
+	const fns = await studioFns((url, init) => fetch(url, init), AbortSignal.timeout(30_000)).catch((err: unknown) => err as Error);
+	if (fns instanceof Error) throw new HfStudioCallError(fns.message || "The Hugging Face studio did not answer. Try again in a minute.", 502);
+	const sessionHash = studioSessionHash();
+	const res = await fetch(`${HF_STUDIO_ORIGIN}/gradio_api/queue/join`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+		body: JSON.stringify(studioJoinBody(fns, fn, data, sessionHash)),
+		signal: AbortSignal.timeout(60_000),
+	}).catch(() => null);
+	if (!res) throw new HfStudioCallError("The Hugging Face studio did not answer. Try again in a minute.", 502);
+	const answer = (await res.json().catch(() => null)) as { event_id?: unknown; detail?: unknown } | null;
+	if (!res.ok || typeof answer?.event_id !== "string") {
+		const detail = typeof answer?.detail === "string" && answer.detail ? ` (${answer.detail})` : "";
+		throw new HfStudioCallError(`The Hugging Face studio answered ${res.status}${detail}. It may be starting up: try again in a minute.`, 502);
+	}
+	return { answerUrl: studioQueueUrl(sessionHash), eventId: answer.event_id };
+}

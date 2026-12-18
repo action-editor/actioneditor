@@ -1,0 +1,81 @@
+{
+	"landing": {
+		"signUpFree": "Regístrate gratis",
+		"openEditor": "Abrir el editor",
+		"openFullScreen": "Abrir en pantalla completa",
+		"eyebrow": "Edición de video con IA y automatización de contenido",
+		"lead": "Un solo espacio de trabajo lleva un video largo hasta publicaciones terminadas y programadas. Haz cada paso a mano en el editor, o deja los pasos a tu asistente de IA.",
+		"note": "No necesitas una cuenta para probarlo. La edición se ejecuta en tu navegador.",
+		"liveNote": "Este es el editor, ejecutándose en tu navegador. Haz clic dentro para usarlo.",
+		"stageLabel": "El editor, en vivo",
+		"plansTitle": "Planes",
+		"plansSub": "El editor funciona gratis en tu propio dispositivo. Un plan de pago lo ejecuta en la nube, crea imágenes y videos con IA y publica en tus cuentas sociales.",
+		"plansSubFree": "El editor funciona gratis en tu propio dispositivo. Una cuenta gratis guarda tu trabajo, y la IA puede ejecutarse en el cómputo que conectes: tu propio Space de Hugging Face o tu máquina con GPU.",
+		"freeTag": "El editor completo, en tu propio dispositivo. Una cuenta gratuita agrega:",
+		"buyNow": "Comprar ahora",
+		"fineCancel": "Cancela un plan mensual cuando quieras.",
+		"endTitle": "Pruébalo con tu propio video",
+		"endSub": "Abre el editor para empezar, o regístrate gratis para guardar tu trabajo.",
+		"contactSupport": "Contactar a soporte",
+		"privacy": "Privacidad",
+		"licenses": "Licencias de código abierto"
+	},
+	"page": {
+		"loading": "Cargando el editor…",
+		"cannotRun": "Este navegador no puede ejecutar el editor: necesita decodificación de video y WebGL.",
+		"cloudPitch": "Regístrate gratis para guardar tu trabajo en tu cuenta y abrirlo en un dispositivo que pueda ejecutar el editor.",
+		"signUpFree": "Regístrate gratis",
+		"logIn": "Iniciar sesión"
+	},
+	"workBar": {
+		"working": "Trabajando",
+		"ready": "Listo",
+		"nothingRunning": "{device, select, phone {Nada en curso en este teléfono} other {Nada en curso en esta computadora}}",
+		"runningQueued": "{running} en curso, {queued} en cola {device, select, phone {en este teléfono} other {en esta computadora}}",
+		"running": "{running} en curso {device, select, phone {en este teléfono} other {en esta computadora}}",
+		"queued": "{queued} en cola {device, select, phone {en este teléfono} other {en esta computadora}}",
+		"next": " · siguiente: {time} {label}",
+		"collapse": "Contraer la lista de trabajos",
+		"expand": "Expandir la lista de trabajos"
+	},
+	"phoneStrip": {
+		"runsHere": "{list} {count, plural, one {funciona en} other {funcionan en}} {kind, select, tablet {esta tableta} other {este teléfono}}.",
+		"noEncoder": "Este navegador no puede codificar video: aquí se exportan imágenes fijas, GIF y audio.",
+		"tooLarge": "{list} {count, plural, one {necesita más} other {necesitan más}} memoria de la que permite su navegador.",
+		"signUp": "<link>Regístrate gratis</link> para ejecutarlos en la nube.",
+		"dismiss": "Cerrar",
+		"features": {
+			"editing": "la edición",
+			"export": "la exportación",
+			"transcription": "la transcripción",
+			"voiceover": "la voz en off",
+			"visualSearch": "la búsqueda visual",
+			"director": "el Director de IA"
+		}
+	},
+	"handoffBanner": {
+		"savedHere": "<b>{name}</b> está guardado en esta computadora desde antes de que te registraras. ¿Quieres guardarlo en tu cuenta para abrirlo en cualquier lugar?",
+		"uploading": "Subiendo medios {n} de {total}…",
+		"savingTemplate": "Guardando la plantilla…",
+		"couldNotSave": "No se pudo guardar en tu cuenta",
+		"save": "Guardar en mi cuenta",
+		"notNow": "Ahora no"
+	},
+	"pipelineHandoff": {
+		"guestNote": "Guardado en este dispositivo. El botón de descarga de abajo guarda una copia. <link>Regístrate gratis</link> para moverlo a una cuenta.",
+		"openFromAccount": "Abre esto desde el editor de tu cuenta para moverlo allí.",
+		"starting": "Iniciando",
+		"couldNotMove": "No se pudo mover a tu cuenta",
+		"movedPartly": "Movido a tu cuenta. Esta copia se queda en este dispositivo porque una parte no se transfirió:",
+		"deviceOnly": "Este pipeline está guardado solo en este dispositivo.",
+		"moveExplain": "Muévelo a tu cuenta: sus videos van a Mis archivos con sus transcripciones y datos de visión, y sus plantillas, feeds y sitios web también, con todos los elementos que guardaron. Nada se vuelve a transcribir ni a indexar.",
+		"moving": "Moviendo…",
+		"move": "Mover a mi cuenta"
+	},
+	"livePlayer": {
+		"notHere": "Esta playlist no está en este navegador. Abre el reproductor desde el panel En vivo del editor en el que se creó.",
+		"gestureDetail": "Un navegador retiene el sonido hasta que se hace clic una vez en su ventana.",
+		"offDetail": "Activa la transmisión en el panel En vivo del editor. Esta ventana lo sigue al instante.",
+		"windowTitle": "Reproductor de transmisión en vivo"
+	}
+}

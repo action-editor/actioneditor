@@ -1,0 +1,96 @@
+{
+	"panel": {
+		"title": "社交账号",
+		"refresh": "刷新",
+		"close": "关闭",
+		"intro": "连接你的社交媒体账号，直接发布内容。共享账号后，其他用户也能通过它发布。",
+		"loading": "正在加载账号…",
+		"tryAgain": "重试",
+		"signInToView": "请登录以查看你的账号。",
+		"loadFailedStatus": "加载账号失败（{status}）",
+		"loadFailed": "加载账号失败",
+		"importFailedStatus": "导入失败（{status}）",
+		"importFailed": "导入失败",
+		"emptyTitle": "未连接任何账号",
+		"importing": "正在导入…",
+		"importOwn": "从你的 HighLevel 导入账号",
+		"importNone": "尚未连接你自己的 HighLevel。请先在下方连接 HighLevel，再导入。",
+		"importedFrom": "{count, plural, one {# 个账号} other {# 个账号}}，来自 {name}",
+		"imported": "已导入 {list}。",
+		"importFailedFrom": "无法从 {name} 导入：{error}。",
+		"emptyOwnAccounts": "任何套餐都可以连接你自己的 HighLevel 或 Upload-Post 账号，其社交账号会显示在这里。",
+		"connectOwn": "连接你的 HighLevel 或 Upload-Post",
+		"connectThroughOurs": "通过我们的 HighLevel 连接",
+		"connectInto": "将账号连接到 {service} · {name}",
+		"manageOwn": "管理你的 HighLevel 和 Upload-Post"
+	},
+	"row": {
+		"unknown": "未知",
+		"sharedWithYou": "与你共享",
+		"noProfileLink": "无公开主页链接",
+		"manageTitle": "管理共享用户",
+		"close": "关闭",
+		"manage": "管理",
+		"disconnect": "断开连接",
+		"leave": "退出",
+		"failedStatus": "失败（{status}）",
+		"disconnectFailed": "断开连接失败",
+		"leaveFailed": "退出失败",
+		"viaOwn": "你的 {service}",
+		"viaOurs": "我们的 {service}",
+		"viaOwnTitle": "通过你自己的 {service} 账号发布",
+		"viaOursTitle": "通过我们共享的 {service} 发布"
+	},
+	"manageUsers": {
+		"heading": "共享用户",
+		"emailPlaceholder": "对方登录使用的邮箱",
+		"add": "添加",
+		"failedStatus": "失败（{status}）",
+		"addFailed": "添加用户失败",
+		"added": "用户添加成功！",
+		"loading": "正在加载…",
+		"empty": "尚未与任何人共享。请在上方添加用户。",
+		"removeTitle": "移除 {name}",
+		"remove": "移除"
+	},
+	"shareableLink": {
+		"label": "共享链接：",
+		"copied": "已复制！",
+		"copy": "复制"
+	},
+	"ownHighLevelPitch": {
+		"title": "通过你自己的 HighLevel 发布：账号数量不限",
+		"bodySignedIn": "只需连接一次 HighLevel，其 Social Planner 中的社交账号就会出现在这里，可用于发布和自动发布，免费或付费的任何套餐均可。之后在那里添加了更多账号？在“社交账号”中导入即可。",
+		"bodyGuest": "只需连接一次 HighLevel，其 Social Planner 中的社交账号就会出现在这里，可用于发布和自动发布，免费或付费的任何套餐均可。你需要在这里有一个免费账号才能连接。",
+		"connect": "连接你的 HighLevel",
+		"getIt": "还没用过 HighLevel？在这里获取",
+		"affiliate": "（推广链接）"
+	},
+	"composer": {
+		"empty": "还没有可发帖的账号。在 <b>设置 → 密钥</b> 中添加 Upload-Post 密钥或连接你自己的 HighLevel，或请别人与你共享账号。",
+		"channels": "账号",
+		"postText": "帖子文字",
+		"postPlaceholder": "你想发布什么？",
+		"mediaUrls": "媒体 URL",
+		"mediaHint": "（每行一个，可选——必须以 https:// 开头）",
+		"posting": "正在发布…",
+		"postNow": "立即发布",
+		"scheduling": "正在排期…",
+		"schedule": "排期",
+		"shared": "与你共享"
+	},
+	"scheduledPosts": {
+		"empty": "还没有已排期或最近的帖子。",
+		"cancel": "取消",
+		"error": "错误：{error}",
+		"attempt": "（第 {count} 次尝试）",
+		"status": {
+			"pending": "等待中",
+			"in_progress": "进行中",
+			"succeeded": "成功",
+			"failed": "失败",
+			"cancelled": "已取消"
+		},
+		"viewPost": "查看帖子"
+	}
+}

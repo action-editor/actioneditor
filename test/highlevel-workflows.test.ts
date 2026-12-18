@@ -1,0 +1,853 @@
+/**
+ * HighLevel workflow triggers and actions:
+ * the catalog, subscriptions, which rows make which events, filters, limits,
+ * how an action's form becomes tool calls, and the action handler's answers.
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ACTIONS, TRIGGERS } from "../integrations/highlevel-workflows/catalog";
+import {
+
+	ActionInputError,
+	actionOutput,
+	classifyInvoke,
+	effectiveLimits,
+	isHighLevelTargetUrl,
+	jobEvent,
+	limitRefusal,
+	matchesFilters,
+	monthStart,
+	parseActionCall,
+	parseSubscriptionChange,
+	planEvents,
+	planToolSteps,
+	type QueueRow,
+	queueRowEvents,
+	readFileUrl,
+	rejectionEvent,
+	secretMatches,
+	sourceRef,
+	storageEvent,
+	upcomingEvent,
+} from "../integrations/highlevel-workflows/logic";
+
+// Workflow actions sign their job stamps with this (lib/fleet/workflow-stamp.ts).
+process.env.GHL_WORKFLOW_ACTION_SECRET ??= "workflow-secret-for-tests";
+
+const SPECIAL_ACTIONS = new Set(["add_source", "generate_clip_ideas", "post_video", "account_status"]);
+
+test("catalog: 11 triggers and 11 actions, unique keys, filters name sample fields", () => {
+	assert.equal(TRIGGERS.length, 11);
+	assert.equal(ACTIONS.length, 11);
+	assert.equal(new Set(TRIGGERS.map((t) => t.key)).size, 11);
+	assert.equal(new Set(ACTIONS.map((a) => a.key)).size, 11);
+	for (const t of TRIGGERS) {
+		assert.equal(t.sample.event, t.key, `${t.key} sample event`);
+		for (const f of t.filters) assert.ok(f.field in t.sample, `${t.key} filter ${f.field} is in its sample`);
+		assert.ok(t.filters.filter((f) => f.type === "dynamic").length <= 1, `${t.key}: one dynamic filter at most`);
+	}
+});
+
+test("catalog: every action is either a plain mapping or handled specially", () => {
+	const minimal: Record<string, Record<string, unknown>> = {
+		render_template: { templateId: "t" },
+		generate_pipeline_videos: { pipelineId: "p" },
+		review_video: { videoId: "v", decision: "approve" },
+		write_social_copy: { videoId: "v" },
+		narrate: { text: "Hello" },
+		translate: { text: "Hello", languages: ["es"] },
+		run_saved_call: { scheduledId: "s" },
+	};
+	for (const a of ACTIONS) {
+		if (SPECIAL_ACTIONS.has(a.key)) continue;
+		assert.ok(minimal[a.key], `${a.key} has a test input`);
+		assert.ok(planToolSteps(a.key, minimal[a.key]).length >= 1, a.key);
+	}
+});
+
+test("the secret header must match exactly", () => {
+	assert.equal(secretMatches("abc", "abc"), true);
+	assert.equal(secretMatches("abd", "abc"), false);
+	assert.equal(secretMatches("abc", undefined), false);
+	assert.equal(secretMatches(null, "abc"), false);
+	assert.equal(secretMatches("ab", "abc"), false);
+});
+
+test("subscription webhook: created, deleted, and what is not one", () => {
+	const created = parseSubscriptionChange({
+		triggerData: {
+			id: "sub1",
+			key: "post_published",
+			eventType: "CREATED",
+			targetUrl: "https://services.leadconnectorhq.com/workflows-marketplace/triggers/execute/abc/def",
+			filters: [{ field: "platform", id: "f1", operator: "==", title: "Platform", type: "select", value: "tiktok" }],
+		},
+		meta: { key: "post_published", version: "1" },
+		extras: { locationId: "loc1", workflowId: "wf1", companyId: "co1" },
+	});
+	assert.deepEqual(created, {
+		eventType: "CREATED",
+		subscriptionId: "sub1",
+		triggerKey: "post_published",
+		targetUrl: "https://services.leadconnectorhq.com/workflows-marketplace/triggers/execute/abc/def",
+		filters: [{ field: "platform", operator: "==", value: "tiktok" }],
+		locationId: "loc1",
+		companyId: "co1",
+		workflowId: "wf1",
+	});
+	const deleted = parseSubscriptionChange({ triggerData: { id: "sub1", key: "post_published", eventType: "DELETED" }, extras: { locationId: "loc1" } });
+	assert.equal(deleted?.eventType, "DELETED");
+	assert.equal(parseSubscriptionChange({ triggerData: { id: "s", key: "k", eventType: "CREATED" }, extras: { locationId: "l" } }), null, "no targetUrl");
+	assert.equal(parseSubscriptionChange({ triggerData: { id: "s", key: "k", eventType: "MOVED", targetUrl: "https://x" }, extras: { locationId: "l" } }), null);
+	assert.equal(parseSubscriptionChange("nope"), null);
+});
+
+test("fires only go to HighLevel's own https addresses", () => {
+	assert.equal(isHighLevelTargetUrl("https://services.leadconnectorhq.com/workflows-marketplace/triggers/execute/a/b"), true);
+	assert.equal(isHighLevelTargetUrl("https://backend.leadconnectorhq.com/x"), true);
+	assert.equal(isHighLevelTargetUrl("http://services.leadconnectorhq.com/x"), false);
+	assert.equal(isHighLevelTargetUrl("https://leadconnectorhq.com.evil.example/x"), false);
+	assert.equal(isHighLevelTargetUrl("https://169.254.169.254/latest"), false);
+	assert.equal(isHighLevelTargetUrl("not a url"), false);
+});
+
+test("filters: empty passes, lists match any, != excludes", () => {
+	const p = { platform: "tiktok", pipelineId: "p1" };
+	assert.equal(matchesFilters([], p), true);
+	assert.equal(matchesFilters([{ field: "platform", operator: "==", value: "" }], p), true);
+	assert.equal(matchesFilters([{ field: "platform", operator: "==", value: "tiktok" }], p), true);
+	assert.equal(matchesFilters([{ field: "platform", operator: "==", value: ["youtube", "tiktok"] }], p), true);
+	assert.equal(matchesFilters([{ field: "platform", operator: "==", value: "youtube" }], p), false);
+	assert.equal(matchesFilters([{ field: "platform", operator: "!=", value: "tiktok" }], p), false);
+	assert.equal(
+		matchesFilters(
+			[
+				{ field: "platform", operator: "==", value: "tiktok" },
+				{ field: "pipelineId", operator: "==", value: "p2" },
+			],
+			p,
+		),
+		false,
+	);
+});
+
+const queueRow = (over: Partial<QueueRow>): QueueRow => ({
+	id: "q1",
+	user_id: "u1",
+	status: "reviewing",
+	pipeline_id: "p1",
+	template_id: "t1",
+	clip_title: "Hook",
+	start_sec: 10,
+	end_sec: 52,
+	preview_link: "https://example.com/p",
+	trimmed_video_url: null,
+	scheduled_for: null,
+	social_meta: { general: { description: "Caption here" } },
+	post_result: null,
+	error: null,
+	updated_at: "2026-12-11T09:00:00.000Z",
+	...over,
+});
+
+test("queue rows: review, approval, posts and failures", () => {
+	const [review] = queueRowEvents(queueRow({}));
+	assert.equal(review.trigger, "video_ready_for_review");
+	assert.equal(review.dedupe, "video_ready_for_review:q1");
+	assert.equal(review.payload.durationSec, 42);
+	assert.equal(review.payload.previewUrl, "https://example.com/p");
+
+	const [approved] = queueRowEvents(queueRow({ status: "approved" }));
+	assert.equal(approved.payload.decision, "approved");
+
+	const posted = queueRowEvents(
+		queueRow({
+			status: "posted",
+			post_result: {
+				results: [
+					{ accountId: "a1", platform: "tiktok", ok: true, postId: "x" },
+					{ accountId: "a2", platform: "youtube", ok: false, error: "nope" },
+				],
+			},
+		}),
+	);
+	assert.equal(posted.length, 1);
+	assert.equal(posted[0].trigger, "post_published");
+	assert.equal(posted[0].payload.platform, "tiktok");
+	assert.equal(posted[0].payload.caption, "Caption here");
+
+	const failed = queueRowEvents(queueRow({ status: "failed", error: "Token expired", post_result: null }));
+	assert.equal(failed.length, 1);
+	assert.equal(failed[0].trigger, "post_failed");
+	assert.equal(failed[0].payload.error, "Token expired");
+
+	assert.deepEqual(queueRowEvents(queueRow({ status: "pending" })), []);
+});
+
+test("a rejection fires only for a video that was still waiting", () => {
+	const now = new Date("2026-12-11T10:00:00Z");
+	const e = rejectionEvent({ id: "q1", user_id: "u1", status: "reviewing", clip_title: "Hook", pipeline_id: "p1" }, "me@example.com", now);
+	assert.equal(e?.payload.decision, "rejected");
+	assert.equal(e?.payload.decidedBy, "me@example.com");
+	assert.equal(rejectionEvent({ id: "q1", user_id: "u1", status: "posted", clip_title: null, pipeline_id: null }, "", now), null);
+});
+
+test("upcoming posts fire in the smallest window the time left falls in", () => {
+	const now = new Date("2026-12-11T10:00:00Z");
+	const at = (min: number) => new Date(now.getTime() + min * 60_000).toISOString();
+	const row = (min: number) => ({ id: "q1", user_id: "u1", status: "scheduled", scheduled_for: at(min), clip_title: "Hook", preview_link: null, platforms: ["instagram"] });
+	assert.equal(upcomingEvent(row(10), now)?.payload.minutesBefore, "15");
+	assert.equal(upcomingEvent(row(45), now)?.payload.minutesBefore, "60");
+	assert.equal(upcomingEvent(row(600), now)?.payload.minutesBefore, "1440");
+	assert.equal(upcomingEvent(row(3000), now), null);
+	assert.equal(upcomingEvent(row(-5), now), null);
+	assert.equal(upcomingEvent({ ...row(10), status: "approved" }, now), null);
+	assert.equal(upcomingEvent(row(10), now)?.payload.platform, "instagram");
+});
+
+test("finished jobs: renders, clip ideas and transcripts", () => {
+	const base = { id: "j1", user_id: "u1", args: { templateId: "t1" }, error: null, finished_at: "2026-12-11T09:00:00Z", updated_at: "2026-12-11T09:00:00Z" };
+	const done = jobEvent({ ...base, tool: "template_render_video", status: "done", result: { videoUrl: "https://cdn/x.mp4", durationSec: 30 } });
+	assert.equal(done?.trigger, "render_finished");
+	assert.equal(done?.payload.fileUrl, "https://cdn/x.mp4");
+	assert.equal(done?.payload.format, "video");
+	const failed = jobEvent({ ...base, tool: "template_render_gif", status: "error", result: null, error: "No tab" });
+	assert.equal(failed?.payload.status, "failed");
+	assert.equal(failed?.payload.error, "No tab");
+	const ideas = jobEvent({
+		...base,
+		tool: "clip_generate_ideas",
+		status: "done",
+		args: { fileId: "f1" },
+		result: { ideas: [{ title: "A", start: 1, end: 9, score: 0.9 }] },
+	});
+	assert.equal(ideas?.payload.count, 1);
+	assert.deepEqual((ideas?.payload.ideas as unknown[])[0], { title: "A", startSec: 1, endSec: 9, score: 0.9 });
+	assert.equal(jobEvent({ ...base, tool: "clip_generate_ideas", status: "error", result: null }), null, "failed ideas fire nothing");
+	const tr = jobEvent({ ...base, tool: "source_transcribe", status: "done", args: { fileId: "f1", name: "Ep 1" }, result: { wordCount: 10, durationSec: 5, textPreview: "hi" } });
+	assert.equal(tr?.trigger, "source_transcribed");
+	assert.equal(tr?.payload.title, "Ep 1");
+	assert.equal(jobEvent({ ...base, tool: "template_render_video", status: "running", result: null }), null);
+});
+
+test("file addresses are found under several names", () => {
+	assert.equal(readFileUrl({ gifUrl: "g" }), "g");
+	assert.equal(readFileUrl({ previews: [{ audioUrl: "a" }] }), "a");
+	assert.equal(readFileUrl(null), "");
+});
+
+test("plan rows: started, renewed, failed payments, cancelled, ending", () => {
+	const row = {
+		id: "s1",
+		user_id: "u1",
+		product_id: "STARTER",
+		status: "active",
+		current_period_end: "2027-01-11T00:00:00Z",
+		started_at: "2026-12-11T09:00:00Z",
+		cancelled_at: null,
+		reminder_period_end: null,
+		reminder_days: null,
+		updated_at: "2026-12-11T09:01:00Z",
+	};
+	assert.equal(planEvents(row)[0].payload.change, "started");
+	assert.equal(planEvents({ ...row, started_at: "2026-10-01T00:00:00Z" })[0].payload.change, "renewed");
+	assert.equal(planEvents({ ...row, status: "past_due" })[0].payload.change, "payment_failed");
+	assert.equal(planEvents({ ...row, status: "cancelled" })[0].payload.change, "cancelled");
+	const ending = planEvents({ ...row, reminder_days: 3, reminder_period_end: "2027-01-11T00:00:00Z" });
+	assert.deepEqual(
+		ending.map((e) => e.payload.change),
+		["started", "ending"],
+	);
+});
+
+test("storage: 80% and 95%, once a month each", () => {
+	const now = new Date("2026-12-11T10:00:00Z");
+	assert.equal(storageEvent("u1", 79, 100, now), null);
+	assert.equal(storageEvent("u1", 80, 100, now)?.payload.level, "80");
+	assert.equal(storageEvent("u1", 97, 100, now)?.payload.level, "95");
+	assert.equal(storageEvent("u1", 97, 100, now)?.dedupe, "storage_threshold:u1:95:2026-12");
+	assert.equal(storageEvent("u1", 5, 0, now), null);
+});
+
+test("limits: the agency's rows win; totals and per-account shares", () => {
+	const at = { companyId: "co1", locationId: "loc1", userId: "u1" };
+	assert.deepEqual(effectiveLimits([], at), { location: null, user: null });
+	const rows = [
+		{ company_id: null, location_id: "loc1", user_id: null, monthly_runs: 100 },
+		{ company_id: null, location_id: "loc1", user_id: "u1", monthly_runs: 10 },
+	];
+	assert.deepEqual(effectiveLimits(rows, at), { location: 100, user: 10 });
+	const withAgency = [...rows, { company_id: "co1", location_id: null, user_id: null, monthly_runs: 50 }];
+	assert.deepEqual(effectiveLimits(withAgency, at), { location: 50, user: 10 });
+	assert.equal(limitRefusal({ location: 50, user: 10 }, { location: 49, user: 9 }), null);
+	assert.match(limitRefusal({ location: 50, user: 10 }, { location: 50, user: 0 }) ?? "", /location's limit of 50/);
+	assert.match(limitRefusal({ location: null, user: 10 }, { location: 900, user: 10 }) ?? "", /account's limit of 10/);
+	assert.equal(monthStart(new Date("2026-12-11T10:00:00Z")), "2026-12-01T00:00:00.000Z");
+});
+
+test("action forms become tool calls", () => {
+	assert.deepEqual(planToolSteps("render_template", { templateId: "t1" }), [{ tool: "template_render_video", args: { templateId: "t1" } }]);
+	assert.deepEqual(planToolSteps("render_template", { templateId: "t1", format: "gif", quality: "720p" }), [
+		{ tool: "template_render_gif", args: { templateId: "t1", quality: "720p" } },
+	]);
+	assert.equal(planToolSteps("render_template", { templateId: "t1", format: "png" })[0].tool, "template_render_image");
+	assert.deepEqual(planToolSteps("generate_pipeline_videos", { pipelineId: "p", count: "3" })[0].args, { pipelineId: "p", mode: "range", fromRow: 1, toRow: 3 });
+	assert.deepEqual(planToolSteps("generate_pipeline_videos", { pipelineId: "p" })[0].args, { pipelineId: "p", mode: "all" });
+	assert.deepEqual(planToolSteps("review_video", { videoId: "v", decision: "Reject" }), [{ tool: "queue_reject", args: { id: "v" } }]);
+	assert.deepEqual(planToolSteps("review_video", { videoId: "v", decision: "approve", accountIds: "a1, a2" }), [
+		{ tool: "queue_approve", args: { id: "v", accountIds: ["a1", "a2"] } },
+	]);
+	assert.equal((planToolSteps("narrate", { text: "x".repeat(900) })[0].args.text as string).length, 400);
+	assert.deepEqual(
+		planToolSteps("translate", { text: "Hi", languages: [{ value: "es" }, { value: "fr" }] }).map((s) => s.args.target),
+		["es", "fr"],
+	);
+	assert.throws(() => planToolSteps("render_template", {}), ActionInputError);
+	assert.throws(() => planToolSteps("review_video", { videoId: "v", decision: "maybe" }), ActionInputError);
+	assert.throws(() => planToolSteps("translate", { text: "Hi" }), ActionInputError);
+});
+
+test("library rows point the transcript tools at the right file", () => {
+	assert.deepEqual(sourceRef({ id: "i1", source: "ghl", source_id: "m1", url: "u", media_type: "video", name: "n" }), {
+		provider: "HighLevel",
+		fileId: "m1",
+		url: "u",
+		mediaType: "video",
+		name: "n",
+	});
+	assert.equal(sourceRef({ id: "i1", source: "url", source_id: null, url: "u", media_type: "audio", name: "n" }).fileId, "i1");
+});
+
+test("tool outcomes read as done, running, limit or failed", () => {
+	assert.deepEqual(classifyInvoke({ status: 200, body: { result: { status: "running", jobId: "j1" } } }), { kind: "running", jobId: "j1" });
+	assert.equal(classifyInvoke({ status: 402, body: { error: "Upgrade to render in the cloud" } }).kind, "limit");
+	assert.deepEqual(classifyInvoke({ status: 400, body: { error: "Invalid" } }), { kind: "failed", reason: "Invalid" });
+	assert.equal(classifyInvoke({ status: 200, body: { result: { ok: false, error: "QC" } } }).kind, "failed");
+	assert.equal(classifyInvoke({ status: 200, body: { result: { ok: true } } }).kind, "done");
+	assert.deepEqual(actionOutput("render_template", { videoUrl: "v" }, {}), { status: "done", fileUrl: "v" });
+	assert.deepEqual(actionOutput("write_social_copy", { social_meta: { general: { title: "T", description: "D", hashtags: ["#a", "#b"] } } }, { videoId: "q" }), {
+		videoId: "q",
+		title: "T",
+		caption: "D",
+		hashtags: "#a #b",
+	});
+	assert.equal(parseActionCall({ data: {}, extras: {} }), null);
+	assert.equal(parseActionCall({ data: { a: 1 }, extras: { locationId: "l", contactId: "c" } })?.contactId, "c");
+});
+
+// ── The action handler, against a small fake database ────────────────────────
+
+type Rows = Record<string, unknown[]>;
+
+function fakeSupabase(tables: Rows) {
+	const inserts: Array<{ table: string; row: Record<string, unknown> }> = [];
+	const from = (table: string) => {
+		const builder: Record<string, unknown> = {};
+		const chain = () => builder;
+		for (const m of ["select", "eq", "in", "or", "gte", "gt", "lt", "lte", "order", "limit", "is", "not", "ilike", "update", "delete", "upsert"]) {
+			builder[m] = chain;
+		}
+		builder.insert = (row: Record<string, unknown>) => {
+			inserts.push({ table, row });
+			return builder;
+		};
+		builder.maybeSingle = () => Promise.resolve({ data: (tables[table] ?? [])[0] ?? null, error: null });
+		builder.then = (resolve: (v: unknown) => unknown) =>
+			Promise.resolve({ data: tables[table] ?? [], error: null, count: (tables[table] ?? []).length }).then(resolve);
+		return builder;
+	};
+	return { supabase: { from, rpc: () => Promise.resolve({ data: null, error: null }) } as never, inserts };
+}
+
+const LOCATION = {
+	locationId: "loc1",
+	locationRowId: "row1",
+	companyId: "co1",
+	primaryUserId: "u-paid",
+	userIds: new Set(["u-paid"]),
+	shared: false,
+};
+const locations = async () => new Map([["loc1", LOCATION]]);
+const call = (data: Record<string, unknown>) => ({ data, extras: { locationId: "loc1", workflowId: "wf1", contactId: "c1" } });
+/** A location with its own backend for every kind, all runnable: the work paths as before. */
+const OWN = {
+	backends: async () => [
+		{ scope: "location" as const, provider: "clore" as const, status: "ok" as const },
+		{ scope: "company" as const, provider: "anthropic" as const, status: "ok" as const },
+	],
+	runnable: new Set(["clore:render", "clore:voice", "clore:media", "anthropic:writing"]),
+};
+const PAID = { user_entitlements: [{ features: ["cloud_compute"], permanent_features: [], max_storage_bytes: 1, storage_pool_owner_id: null }], users: [{ has_upgraded: true }] };
+
+test("actions: the portal's test call gets the sample reply and runs nothing", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const { isPortalTest } = await import("../integrations/highlevel-workflows/logic");
+	assert.equal(isPortalTest({}), true);
+	assert.equal(isPortalTest({ templateId: "t1" }), true);
+	assert.equal(isPortalTest({ data: {}, extras: {} }), false);
+	assert.equal(isPortalTest({ extras: { locationId: "l" } }), false);
+	assert.equal(isPortalTest([]), false);
+	let ran = false;
+	const invoke = (async () => {
+		ran = true;
+		return { status: 200, body: {} };
+	}) as never;
+	const locs = async () => {
+		ran = true;
+		return new Map();
+	};
+	const out = await handleActionCall("render_template", { templateId: "t1" }, { invoke, locations: locs });
+	const body = out.body as Record<string, unknown>;
+	assert.equal(out.status, 200);
+	assert.equal(body.ok, true);
+	assert.equal(body.test, true);
+	assert.equal(body.branchId, "done");
+	assert.ok(typeof body.jobId === "string", "carries the action's sample fields");
+	assert.equal(ran, false);
+	// A real call that lost its location is still refused.
+	assert.equal((await handleActionCall("render_template", { data: {}, extras: {} }, { invoke, locations: locs })).status, 400);
+});
+
+test("backends: which kinds an action needs, and which backend takes each", async () => {
+	const { actionNeeds, effectiveBackends, forwardingSite, pickBackends, toolKinds } = await import("../integrations/highlevel-workflows/backends");
+	assert.deepEqual(actionNeeds("account_status", {}).kinds, []);
+	assert.deepEqual(actionNeeds("post_video", {}).kinds, []);
+	assert.deepEqual(actionNeeds("write_social_copy", {}).kinds, ["writing"]);
+	assert.deepEqual(actionNeeds("add_source", {}).kinds, []);
+	assert.deepEqual(actionNeeds("add_source", { transcribe: true }).kinds, ["render"]);
+	assert.deepEqual(actionNeeds("run_saved_call", {}, "queue_approve").kinds, []);
+	assert.deepEqual(actionNeeds("run_saved_call", {}, "editor_generate_image").kinds, ["media"]);
+	assert.match(actionNeeds("run_saved_call", {}, "worker_rent").refused ?? "", /cannot run from a workflow/);
+	assert.equal(toolKinds("no_such_tool"), null);
+
+	// W1: the location's own row wins over the agency's.
+	const rows = [
+		{ scope: "company" as const, provider: "clore" as const, status: "ok" as const },
+		{ scope: "location" as const, provider: "clore" as const, status: "needs_reconnect" as const },
+	];
+	assert.equal(effectiveBackends(rows)[0].scope, "location");
+	const runnable = new Set(["clore:render"]);
+	// The location's own one needs reconnecting: it is passed over, not replaced by the agency's.
+	assert.match((pickBackends(["render"], rows, runnable) as { refusal: string }).refusal, /backend for rendering/);
+	assert.deepEqual(pickBackends(["render"], [rows[0]], runnable), { picks: [{ kind: "render", provider: "clore", scope: "company" }] });
+	// Connected, but this build cannot run it there yet: refused, nothing sent elsewhere.
+	assert.match((pickBackends(["render"], [rows[0]], new Set()) as { refusal: string }).refusal, /not available yet/);
+	assert.match((pickBackends(["writing", "media"], [], runnable) as { refusal: string }).refusal, /writing \(an AI key\) and AI images and video/);
+	assert.deepEqual(pickBackends([], [], runnable), { picks: [] });
+
+	assert.equal(forwardingSite(rows), null);
+	assert.equal(forwardingSite([{ scope: "company", provider: "site", status: "ok" }])?.provider, "site");
+});
+
+test("backends: what is pasted is checked before anything is kept", async () => {
+	const { checkBackend } = await import("../integrations/highlevel-workflows/backend-store");
+	assert.match(((await checkBackend("site", { url: "http://example.com", secret: "x".repeat(20) })) as { error: string }).error, /https/);
+	assert.match(((await checkBackend("site", { url: "https://example.com", secret: "short" })) as { error: string }).error, /secret/);
+	assert.match(((await checkBackend("site", { url: "https://127.0.0.1", secret: "x".repeat(20) })) as { error: string }).error, /public website/);
+	assert.match(((await checkBackend("anthropic", { apiKey: "nope" })) as { error: string }).error, /does not look like/);
+	assert.match(((await checkBackend("huggingface", { token: "nope" })) as { error: string }).error, /token/);
+});
+
+test("actions: a scope's own Action Editor site gets the call, once", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const site = async () => [{ scope: "company" as const, provider: "site" as const, status: "ok" as const }];
+	let forwarded = 0;
+	const forward = async () => {
+		forwarded++;
+		return { status: 200, body: { ok: true, branchId: "done", reason: "", jobId: "j9" } as never };
+	};
+	let ran = false;
+	const invoke = (async () => {
+		ran = true;
+		return { status: 200, body: { result: {} } };
+	}) as never;
+	const a = fakeSupabase({});
+	const out = await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: a.supabase, locations, invoke, backends: site, forward });
+	assert.equal(forwarded, 1);
+	assert.equal(ran, false);
+	assert.equal((out.body as unknown as { jobId: string }).jobId, "j9");
+	assert.deepEqual(a.inserts[0].row.result, { forwarded: true });
+	// A call that was itself forwarded is never sent on again: it runs here, by this site's rules.
+	const b = fakeSupabase({});
+	const here = await handleActionCall("account_status", call({}), { supabase: b.supabase, locations, invoke, backends: site, forward, forwarded: true });
+	assert.equal(forwarded, 1);
+	assert.equal((here.body as { branchId: string }).branchId, "done");
+});
+
+test("actions: unknown key, unknown location, free plan", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const { supabase } = fakeSupabase(PAID);
+	assert.equal((await handleActionCall("nope", call({}), { supabase, locations })).status, 404);
+	const none = await handleActionCall("render_template", { data: {}, extras: { locationId: "other" } }, { supabase, locations });
+	assert.equal((none.body as { branchId: string }).branchId, "failed");
+
+	const free = fakeSupabase({ user_entitlements: [], users: [] });
+	const freeLoc = async () => new Map([["loc1", { ...LOCATION, primaryUserId: "u-free", userIds: new Set(["u-free"]) }]]);
+	// W2: no backend for the work → Limit reached, whatever the plan; nothing runs.
+	let ran = false;
+	const invoke = (async () => {
+		ran = true;
+		return { status: 200, body: { result: {} } };
+	}) as never;
+	const out = await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: free.supabase, locations: freeLoc, invoke });
+	assert.equal((out.body as { branchId: string }).branchId, "limit_reached");
+	assert.match((out.body as { reason: string }).reason, /backend for rendering/);
+	assert.equal(free.inserts[0].row.status, "limit");
+	assert.equal(ran, false);
+
+	// W3: Free runs an action that needs no backend, and one on its own backend.
+	const review = await handleActionCall("review_video", call({ videoId: "v1", decision: "approve" }), {
+		supabase: fakeSupabase({}).supabase,
+		locations: freeLoc,
+		invoke,
+	});
+	assert.equal((review.body as { branchId: string }).branchId, "done");
+	assert.equal(ran, true);
+	ran = false;
+	const own = await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: fakeSupabase({}).supabase, locations: freeLoc, invoke, ...OWN });
+	assert.equal((own.body as { branchId: string }).branchId, "done");
+	assert.equal(ran, true);
+});
+
+test("actions: a monthly limit refuses the run on its Limit reached branch", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const { supabase, inserts } = fakeSupabase({
+		...PAID,
+		ghl_workflow_limits: [{ company_id: null, location_id: "loc1", user_id: null, monthly_runs: 1 }],
+		// The count reads this table's length: one run already this month.
+		ghl_workflow_runs: [{ id: "r0" }],
+	});
+	let called = false;
+	const invoke = (async () => {
+		called = true;
+		return { status: 200, body: { result: {} } };
+	}) as never;
+	const out = await handleActionCall("render_template", call({ templateId: "t1" }), { supabase, invoke, locations });
+	assert.equal((out.body as { branchId: string }).branchId, "limit_reached");
+	assert.equal(called, false);
+	assert.equal(inserts[0].row.status, "limit");
+});
+
+test("actions: a long job answers with its id, paused unless resuming is off", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const invoke = (async (_u: string, body: { tool?: string }) => {
+		assert.equal(body.tool, "template_render_video");
+		return { status: 200, body: { result: { status: "running", jobId: "job1" } } };
+	}) as never;
+	const before = process.env.GHL_WORKFLOW_RESUME_URL;
+	try {
+		process.env.GHL_WORKFLOW_RESUME_URL = "off";
+		const a = fakeSupabase(PAID);
+		const out = await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: a.supabase, invoke, locations, ...OWN });
+		assert.deepEqual(
+			{ ...(out.body as Record<string, unknown>) },
+			{ status: "running", jobId: "job1", ok: true, branchId: "done", reason: "" },
+		);
+		assert.equal(a.inserts[0].row.status, "done");
+
+		delete process.env.GHL_WORKFLOW_RESUME_URL;
+		const b = fakeSupabase(PAID);
+		await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: b.supabase, invoke, locations, ...OWN });
+		assert.equal(b.inserts[0].row.status, "paused");
+		assert.equal(b.inserts[0].row.job_id, "job1");
+		assert.deepEqual(b.inserts[0].row.extras, { locationId: "loc1", workflowId: "wf1", contactId: "c1" });
+	} finally {
+		if (before === undefined) delete process.env.GHL_WORKFLOW_RESUME_URL;
+		else process.env.GHL_WORKFLOW_RESUME_URL = before;
+	}
+});
+
+test("actions: translate runs once per language on the scope's key; a plan refusal mid-way is Limit reached", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const { OwnKeyAccountError } = await import("../lib/llm/own-keys");
+	const { supabase } = fakeSupabase(PAID);
+	let toolCalls = 0;
+	const invoke = (async () => {
+		toolCalls++;
+		return { status: 200, body: { result: {} } };
+	}) as never;
+	const keys: string[] = [];
+	const translate = async (ref: { scope: string; id: string; provider: string }, text: string, target: string) => {
+		keys.push(`${ref.scope}:${ref.id}:${ref.provider}`);
+		return `[${target}] ${text}`;
+	};
+	const out = (await handleActionCall("translate", call({ text: "Hi", languages: ["es", "fr"] }), { supabase, invoke, locations, ...OWN, translate })).body as Record<string, unknown>;
+	assert.equal(out.branchId, "done");
+	assert.deepEqual(out.results, [
+		{ language: "es", text: "[es] Hi" },
+		{ language: "fr", text: "[fr] Hi" },
+	]);
+	assert.equal(toolCalls, 0, "the translate tool (tab or box) is not used");
+	assert.deepEqual(keys, ["company:co1:anthropic", "company:co1:anthropic"], "the agency's key, as OWN has it");
+
+	const refusedKey = async () => {
+		throw new OwnKeyAccountError("key_refused", "no");
+	};
+	const failed = (await handleActionCall("translate", call({ text: "Hi", languages: ["es"] }), { supabase, invoke, locations, ...OWN, translate: refusedKey })).body as Record<string, unknown>;
+	assert.equal(failed.branchId, "failed");
+	assert.match(String(failed.reason), /Claude key connected for HighLevel workflows was not accepted/);
+	const limitedKey = async () => {
+		throw new OwnKeyAccountError("rate_limited", "slow");
+	};
+	const slow = (await handleActionCall("translate", call({ text: "Hi", languages: ["es"] }), { supabase, invoke, locations, ...OWN, translate: limitedKey })).body as Record<string, unknown>;
+	assert.equal(slow.branchId, "limit_reached");
+
+	const refused = (async () => ({ status: 402, body: { error: "Out of credits" } })) as never;
+	const limited = (await handleActionCall("narrate", call({ text: "Hi" }), { supabase, invoke: refused, locations, ...OWN })).body as Record<string, unknown>;
+	assert.equal(limited.branchId, "limit_reached");
+	assert.equal(limited.reason, "Out of credits");
+
+	const bad = (await handleActionCall("review_video", call({ videoId: "v", decision: "maybe" }), { supabase, invoke, locations, ...OWN })).body as Record<string, unknown>;
+	assert.equal(bad.branchId, "failed");
+	assert.match(String(bad.reason), /approve or reject/);
+});
+
+test("actions: captions and clip ideas are queued on the scope's own key, for the server only", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const seen: Array<{ tool?: string; args?: Record<string, unknown> }> = [];
+	const invoke = (async (_u: string, body: { tool?: string; args?: Record<string, unknown> }) => {
+		seen.push(body);
+		return { status: 200, body: { result: { status: "running", jobId: "job7" } } };
+	}) as never;
+	const own = { ...OWN, backends: async () => [{ scope: "location" as const, provider: "openai" as const, status: "ok" as const }], runnable: new Set(["openai:writing"]) };
+	const out = await handleActionCall("write_social_copy", call({ videoId: "v1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...own });
+	assert.equal((out.body as unknown as { jobId: string }).jobId, "job7");
+	assert.equal(seen[0].tool, "generate_social_meta");
+	const { workflowKeyRef } = await import("../lib/llm/own-keys/job-tools");
+	assert.deepEqual(workflowKeyRef(seen[0].args, "u-paid"), { scope: "location", id: "loc1", provider: "openai" });
+	assert.equal(workflowKeyRef(seen[0].args, "someone-else"), null, "bound to the location's linked account");
+	assert.equal(seen[0].args?.__workerOnly, true);
+
+	seen.length = 0;
+	const source = { library_items: [{ id: "s1", source: "upload", source_id: null, url: "https://x/y.mp4", media_type: "video", name: "y" }] };
+	await handleActionCall("generate_clip_ideas", call({ sourceId: "s1" }), { supabase: fakeSupabase(source).supabase, invoke, locations, ...own });
+	const clip = seen.find((b) => b.tool === "clip_generate_ideas");
+	assert.deepEqual(workflowKeyRef(clip?.args, "u-paid"), { scope: "location", id: "loc1", provider: "openai" });
+
+	// A tool that is not writing never carries the key.
+	seen.length = 0;
+	await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...OWN });
+	assert.equal(seen[0].args?.__workflowKey, undefined);
+});
+
+test("actions: voice and renders are queued for the scope's Hugging Face Space with a signed stamp", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const { workflowMachineOf } = await import("../lib/fleet/workflow-stamp");
+	const seen: Array<{ tool?: string; args?: Record<string, unknown> }> = [];
+	const invoke = (async (_u: string, body: { tool?: string; args?: Record<string, unknown> }) => {
+		seen.push(body);
+		return { status: 200, body: { result: { status: "running", jobId: "job9" } } };
+	}) as never;
+	const hfOwn = { ...OWN, backends: async () => [{ scope: "company" as const, provider: "huggingface" as const, status: "ok" as const }], runnable: new Set(["huggingface:voice", "huggingface:render"]) };
+	await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn });
+	assert.equal(seen[0].tool, "template_render_video");
+	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), "wf-hfspace-c-co1");
+	assert.equal(seen[0].args?.__instanceId, "wf-hfspace-c-co1");
+	assert.equal(seen[0].args?.__workerOnly, true);
+
+	seen.length = 0;
+	await handleActionCall("narrate", call({ text: "Hello there" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn });
+	assert.equal(seen[0].tool, "ai_preview_voice");
+	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), "wf-hfspace-c-co1");
+
+	// A pipeline run starts jobs of its own that would not follow the Space: not available yet, nothing runs.
+	seen.length = 0;
+	const out = (await handleActionCall("generate_pipeline_videos", call({ pipelineId: "p1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn })).body as Record<string, unknown>;
+	assert.equal(out.branchId, "limit_reached");
+	assert.equal(seen.length, 0);
+
+	// Even with every kind runnable (AI images and video on the Space too, writing on a key), still held back.
+	const everything = {
+		...OWN,
+		backends: async () => [
+			{ scope: "company" as const, provider: "huggingface" as const, status: "ok" as const },
+			{ scope: "company" as const, provider: "anthropic" as const, status: "ok" as const },
+		],
+		runnable: new Set(["huggingface:voice", "huggingface:render", "huggingface:media", "anthropic:writing"]),
+	};
+	const held = (await handleActionCall("generate_pipeline_videos", call({ pipelineId: "p1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...everything })).body as Record<string, unknown>;
+	assert.equal(held.branchId, "limit_reached");
+	assert.match(String(held.error ?? held.message ?? JSON.stringify(held)), /pipelines and videos made from clips or a CSV are not available yet/);
+	assert.equal(seen.length, 0);
+});
+
+test("a saved call run from a workflow carries the stamps of its own tool's kinds", async () => {
+	const { performAction } = await import("../integrations/highlevel-workflows/actions");
+	const { toolKinds } = await import("../integrations/highlevel-workflows/backends");
+	const { workflowMachineOf } = await import("../lib/fleet/workflow-stamp");
+	const seen: Array<{ tool: string; args?: Record<string, unknown> }> = [];
+	const invoke = (async (_u: string, body: { tool: string; args?: Record<string, unknown> }) => {
+		seen.push(body);
+		return { status: 200, body: { status: "running", jobId: "j1" } };
+	}) as never;
+	await performAction("run_saved_call", { scheduledId: "s1" }, "u-paid", {
+		supabase: fakeSupabase({}).supabase,
+		invoke,
+		workflowMachine: "wf-hfspace-c-co1",
+		savedTool: "editor_generate_image",
+	});
+	assert.equal(seen[0].tool, "scheduled_call");
+	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), "wf-hfspace-c-co1", "the saved AI image goes to the Space");
+	// AI media a workflow can run: the ones the Space's page sends to the studio. The rest are not yet.
+	assert.deepEqual(toolKinds("editor_compose_image"), ["media"]);
+	assert.equal(toolKinds("editor_ai_image"), null);
+	assert.equal(toolKinds("editor_interview"), null);
+});
+
+test("subscriptions get the events of their location's accounts, through their filters", async () => {
+	const { subscriptionsFor } = await import("../integrations/highlevel-workflows/sweep");
+	const sub = (id: string, location: string, filters: unknown[] = []) => ({
+		subscription_id: id,
+		location_id: location,
+		company_id: null,
+		workflow_id: "wf",
+		trigger_key: "post_published",
+		target_url: "https://services.leadconnectorhq.com/x",
+		filters: filters as never,
+	});
+	const locs = new Map([
+		["loc1", { ...LOCATION, userIds: new Set(["u1"]) }],
+		["loc2", { ...LOCATION, locationId: "loc2", userIds: new Set(["u2"]) }],
+	]);
+	const event = { trigger: "post_published", userId: "u1", dedupe: "d", payload: { platform: "tiktok" } };
+	const picked = subscriptionsFor(
+		event,
+		[sub("a", "loc1"), sub("b", "loc2"), sub("c", "loc1", [{ field: "platform", operator: "==", value: "youtube" }]), sub("d", "unknown")],
+		locs,
+	);
+	assert.deepEqual(
+		picked.map((s) => s.subscription_id),
+		["a"],
+	);
+});
+
+test("settings: who may change limits comes from HighLevel's SSO payload", async () => {
+	const { editRights } = await import("../integrations/highlevel-workflows/settings");
+	assert.deepEqual(editRights(null, "loc1", "co1"), { location: false, company: false });
+	assert.deepEqual(editRights({ role: "user", type: "account", activeLocation: "loc1", companyId: "co1" }, "loc1", "co1"), { location: false, company: false });
+	assert.deepEqual(editRights({ role: "admin", type: "account", activeLocation: "loc1", companyId: "co1" }, "loc1", "co1"), { location: true, company: false });
+	assert.deepEqual(editRights({ role: "admin", type: "account", activeLocation: "loc9", companyId: "co1" }, "loc1", "co1"), { location: false, company: false });
+	assert.deepEqual(editRights({ role: "admin", type: "agency", companyId: "co1" }, "loc1", "co1"), { location: true, company: true });
+	assert.deepEqual(editRights({ role: "admin", type: "agency", companyId: "co2" }, "loc1", "co1"), { location: false, company: false });
+});
+
+test("calls prove themselves with the secret header only; off without the secret", async () => {
+	const { proveCall, headerNames } = await import("../integrations/highlevel-workflows/auth");
+	const before = process.env.GHL_WORKFLOW_ACTION_SECRET;
+	const h = (o: Record<string, string>) => new Headers(o);
+	try {
+		delete process.env.GHL_WORKFLOW_ACTION_SECRET;
+		assert.equal(proveCall(h({ "x-ae-workflow-secret": "" })), null, "off: nothing passes");
+		process.env.GHL_WORKFLOW_ACTION_SECRET = "s3cret-value";
+		assert.equal(proveCall(h({ "x-ae-workflow-secret": "s3cret-value" })), "secret");
+		assert.equal(proveCall(h({ "x-ae-workflow-secret": "wrong" })), null);
+		// A signature is no proof (test/highlevel-workflow-auth.test.ts has the rest).
+		assert.equal(proveCall(h({ "x-ghl-signature": Buffer.alloc(64, 7).toString("base64") })), null);
+		assert.equal(proveCall(h({})), null);
+		assert.equal(
+			headerNames(h({ "x-ghl-signature": "x", cookie: "c", "content-type": "application/json", "cf-ray": "r" })),
+			"content-type, x-ghl-signature",
+		);
+	} finally {
+		if (before === undefined) delete process.env.GHL_WORKFLOW_ACTION_SECRET;
+		else process.env.GHL_WORKFLOW_ACTION_SECRET = before;
+	}
+});
+
+test("refusal records find the location anywhere and describe the body's shape", async () => {
+	const { locationIdsIn, bodyShape } = await import("../integrations/highlevel-workflows/auth");
+	assert.deepEqual([...locationIdsIn({ extras: { locationId: "testSharedLocation01" }, data: {} })], ["testSharedLocation01"]);
+	assert.deepEqual([...locationIdsIn({ location: { id: "abcdefghij0123456789" }, n: 5 })], ["abcdefghij0123456789"]);
+	assert.deepEqual([...locationIdsIn({ x: "short" })], []);
+	assert.equal(bodyShape({ data: { a: 1 }, extras: { locationId: "x", workflowId: "y" }, meta: { key: "k" } }), "data{a} extras{locationId,workflowId} meta{key}");
+	assert.equal(bodyShape(null), "not JSON");
+});
+
+test("the module list for a site points every entry at that site", async () => {
+	const { workflowModules } = await import("../integrations/highlevel-workflows/modules");
+	const { ACTIONS, TRIGGERS } = await import("../integrations/highlevel-workflows/catalog");
+	const m = workflowModules("https://example.test/");
+	assert.equal(m.site, "https://example.test");
+	assert.equal(m.header, "X-AE-Workflow-Secret");
+	assert.equal(m.triggers.length, TRIGGERS.length);
+	assert.equal(m.actions.length, ACTIONS.length);
+	for (const t of m.triggers) assert.equal(t.subscriptionUrl, "https://example.test/api/highlevel-workflows/subscriptions");
+	for (const a of m.actions) {
+		assert.equal(a.url, `https://example.test/api/highlevel-workflows/actions?action=${a.key}`);
+		assert.equal(a.sampleResponse.branchId, "done");
+		assert.deepEqual(a.branches.map((b) => b.id), ["done", "limit_reached", "failed"]);
+	}
+	const urls = [...m.triggers.flatMap((t) => t.filters), ...m.actions.flatMap((a) => a.fields)].flatMap((f) => (f.optionsUrl ? [f.optionsUrl] : []));
+	assert.ok(urls.length > 0 && urls.every((u) => u.startsWith("https://example.test/api/highlevel-workflows/options?source=")));
+	assert.ok(!JSON.stringify(m).includes(process.env.GHL_WORKFLOW_ACTION_SECRET || "never-set-in-tests"));
+});
+
+test("answers name HighLevel's own branch ids, matched by branch name", async () => {
+	const { highLevelBranchId } = await import("../integrations/highlevel-workflows/logic");
+	const data = {
+		branches: [
+			{ id: "a8d14b13-d7cc-4241-bd2c-53180f0ec278", name: "Done" },
+			{ id: "b1", name: "Limit reached" },
+			{ id: "c2", name: " failed " },
+		],
+	};
+	assert.equal(highLevelBranchId("done", data), "a8d14b13-d7cc-4241-bd2c-53180f0ec278");
+	assert.equal(highLevelBranchId("limit_reached", data), "b1");
+	assert.equal(highLevelBranchId("failed", data), "c2");
+	assert.equal(highLevelBranchId("done", { branches: [{ id: "done", name: "Finished" }] }), "done");
+	assert.equal(highLevelBranchId("failed", { branches: [{ id: "x", name: "Done" }] }), "failed");
+	assert.equal(highLevelBranchId("done", {}), "done");
+	assert.equal(highLevelBranchId("done", null), "done");
+});
+
+test("resume: the body HighLevel's portal documents, with its own branch id in extras", async () => {
+	const { resumeBody } = await import("../integrations/highlevel-workflows/resume");
+	const { answer } = await import("../integrations/highlevel-workflows/logic");
+	const extras = { locationId: "loc1", workflowId: "wf1", contactId: "c1", stepId: "s1" };
+	const data = { branches: [{ id: "uuid-done", name: "Done" }, { id: "uuid-failed", name: "Failed" }] };
+	const ok = resumeBody(answer("done", { fileUrl: "f.mp4" }), extras, data);
+	assert.deepEqual(ok, {
+		success: true,
+		successMessage: "Done",
+		executionResponse: { fileUrl: "f.mp4", ok: true, branchId: "uuid-done", reason: "" },
+		extras: { ...extras, branchId: "uuid-done" },
+	});
+	const failed = resumeBody(answer("failed", {}, "The job failed."), extras, data);
+	assert.equal(failed.success, true);
+	assert.deepEqual(failed.extras, { ...extras, branchId: "uuid-failed" });
+	const plain = resumeBody(answer("failed", {}, "The job failed."), extras, {});
+	assert.equal(plain.success, false);
+	assert.equal(plain.errorMessage, "The job failed.");
+});
+
+test("actions: post a video approves and posts it, never through publish (no QC or copy on our models)", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const { toolKinds } = await import("../integrations/highlevel-workflows/backends");
+	assert.equal(toolKinds("publish"), null);
+	const calls: Array<{ tool?: string; args?: Record<string, unknown> }> = [];
+	const invoke = (async (_u: string, body: { tool?: string; args?: Record<string, unknown> }) => {
+		calls.push(body);
+		return { status: 200, body: { result: body.tool === "queue_post_now" ? { ok: true, status: "posting" } : { item: { id: "q1" } } } };
+	}) as never;
+	const none = async () => [];
+	const { supabase } = fakeSupabase({});
+	const out = await handleActionCall("post_video", call({ videoId: "q1", accountIds: ["a1"] }), { supabase, locations, invoke, backends: none });
+	assert.equal((out.body as { branchId: string }).branchId, "done");
+	assert.deepEqual(calls.map((c) => c.tool), ["queue_approve", "queue_post_now"]);
+	assert.deepEqual(calls[0].args, { id: "q1", accountIds: ["a1"] });
+	// No account took it: Failed, not Done.
+	const refused = (async (_u: string, body: { tool?: string }) => ({
+		status: 200,
+		body: { result: body.tool === "queue_post_now" ? { ok: false, status: "failed" } : {} },
+	})) as never;
+	const failed = await handleActionCall("post_video", call({ videoId: "q1", accountIds: ["a1"] }), { supabase: fakeSupabase({}).supabase, locations, invoke: refused, backends: none });
+	assert.equal((failed.body as { branchId: string }).branchId, "failed");
+});
+
+test("actions: a pipeline run says it is not available yet even with nothing connected", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const none = async () => [];
+	const out = await handleActionCall("generate_pipeline_videos", call({ pipelineId: "p1" }), { supabase: fakeSupabase({}).supabase, locations, backends: none });
+	assert.equal((out.body as { branchId: string }).branchId, "limit_reached");
+	assert.match((out.body as { reason: string }).reason, /not available/);
+});

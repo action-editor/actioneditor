@@ -1,0 +1,478 @@
+{
+	"panel": {
+		"intro": "ブラウザー内の 1 つのモデルが、生成、AIディレクター、そして下のすべてのタスクを担当します（個別に選択したタスクを除く）。モデルは一度だけダウンロードされ、ブラウザーにキャッシュされます。大きなモデルほど文章の質が高く、より多くのメモリが必要です。",
+		"memoryTitle": "メモリと読み込み済みモデル",
+		"perTaskDiffer": "タスクごとの選択（{count} 件がプライマリと異なります）",
+		"perTaskAllPrimary": "タスクごとの選択（すべてプライマリを使用）",
+		"preloadIdle": "アイドル時にプライマリを事前読み込み（キャッシュ済みの重みのみ）",
+		"localVideos": {
+			"title": "このデバイスでの AI 動画",
+			"help": "AI 動画を指定したスライドには、このブラウザーで描画したカメラの動きが静止画の上に付くため、アカウントなしでも使えます。オフにすると、クラウドのマシンが埋めるまでスライドは無地のプレートで構成されます。AI 画像は常にクラウドのマシンで作成されます。",
+			"toggle": "ブラウザー内のローカル AI 動画"
+		},
+		"resetTasks": "タスクをプライマリに戻す",
+		"saved": "保存しました",
+		"autoSaved": "デバイスごとに自動保存"
+	},
+	"whereWorkRuns": {
+		"title": "処理の実行場所",
+		"introCloud": "「自動」はドキュメントのルールに従います：条件を満たし、より良いものが稼働していなければご自身のマシン、そうでなければクラウドのマシンを使います。どちらかを選ぶと常にそちらを先に試し、もう一方は代替になります。この選択はアカウントに保存され、サインインするすべてのブラウザーで適用されます。",
+		"introGuest": "アカウントなしでは、これらはこのデバイスで実行されます。無料アカウントなら作業がアカウントに保存されます。",
+		"introNoCloud": "現在のプランでは、これらはこのデバイスで実行されます。クラウド処理は Action Editor プランに含まれます。",
+		"introNoCloudNoPlans": "これらはこのデバイスで実行されます。このサイトではクラウド処理を含むプランを販売していません。",
+		"signUpFree": "無料で登録",
+		"upgradeForCloud": "アップグレードしてクラウド処理を使う",
+		"rentGpu": "または、画像・動画・ナレーション・3D 用に自分の GPU マシンを <link>My GPU</link> で接続することもできます。",
+		"routes": {
+			"transcribeInBrowser": {
+				"label": "文字起こし",
+				"help": "このブラウザーの Whisper、またはスタジオと文字起こし用マシン。"
+			},
+			"indexInBrowser": {
+				"label": "ビジョンインデックス",
+				"help": "顔、物体、外見、画面上のテキスト、話している人、さらに類似検索（CLIP。マシンと同じモデル）。このデバイスには WebGPU または 8 コアと 1.2 GB の空きが必要です。"
+			},
+			"understandInBrowser": {
+				"label": "説明・質問・比較",
+				"help": "このブラウザーの Qwen3-VL 2B（約 1.5 GB、一度だけダウンロード）、またはビジョン用マシンの Qwen3-VL：説明、質問、物体、OCR、比較、シーンのタイムライン、レンダリング後のレイアウトチェック、顔の比較。"
+			},
+			"languageInBrowser": {
+				"label": "ソーシャル用の文章とクリップのアイデア",
+				"help": "読み込み済みならブラウザー内のモデル、またはスタジオやエディター用マシンの Qwen。"
+			},
+			"translateInBrowser": {
+				"label": "翻訳",
+				"help": "このブラウザーまたはマシン上の opus-mt / M2M100。「自動」では長い原稿は先にマシンへ送られます。"
+			},
+			"voiceInBrowser": {
+				"label": "音声",
+				"help": "ナレーションと読み上げ：このブラウザーの音声、またはクラウドのエディター。クラウド優先にすると、エディターを開いていてもナレーションはクラウドのエディターで作られます。"
+			}
+		},
+		"whereItRuns": "{task}：実行場所",
+		"thisDevice": "このデバイス",
+		"machineFallback": {
+			"label": "このマシンで実行できない場合",
+			"help": "字幕と言語モデルはこのマシンで実行されます。プログラムやモデルのファイルがない場合は、停止して理由を表示するか、このブラウザーで実行します（ブラウザーが独自にモデルをダウンロードします）。どちらの場合もお知らせします。",
+			"stop": "停止して理由を表示",
+			"browser": "このブラウザーを使う"
+		},
+		"stillInterval": {
+			"label": "ビジョンインデックスの静止画間隔",
+			"help": "インデックス作成時にこのデバイスが動画をサンプリングする頻度です。0.5 秒は 30 分の動画まで、1 秒は 1 時間まで有効です。それより長いファイルは間隔を広げますが、2 秒を超えることはありません。間隔が短いほど多くを検出できますが、時間がかかります。",
+			"every": "{seconds} 秒ごと"
+		},
+		"generation": {
+			"title": "AI 画像と動画",
+			"intro": "作業の種類ごとに、実行してよい場所にチェックを入れて順番を決めてください。使える状態の最初の場所が実行します。設定はサインインするすべてのデバイスに引き継がれ、AI エージェントの呼び出しにも適用されます。",
+			"rows": {
+				"imageGen": {
+					"label": "画像生成",
+					"help": "画像を生成、editor_generate_image。"
+				},
+				"imageEdit": {
+					"label": "画像編集",
+					"help": "画像を編集、画像の合成、editor_compose_image。"
+				},
+				"video": {
+					"label": "動画",
+					"help": "画像をアニメーション化と音声なしのシーン(editor_animate_image、台本なしの editor_animate_scene)。"
+				},
+				"talking": {
+					"label": "話すシーン",
+					"help": "静止画と台本で話すクリップ(台本付きの editor_animate_scene)。マイ GPU では動きません。"
+				},
+				"interview": {
+					"label": "街頭インタビュー",
+					"help": "ある場所で話す二人(editor_interview)。マイ GPU では動きません。"
+				},
+				"mesh": {
+					"label": "商品の3D",
+					"help": "商品写真1枚から3Dモデルを作ります（editor_generate_product_mesh）。このコンピューターのローカルAIまたはサイトで実行。アバターなどその他の3Dはサイトで実行します。"
+				},
+				"room3d": {
+					"label": "セットの部屋の3D",
+					"help": "セットの部屋を写真から3Dで作ります（セットエディターの「部屋を生成」）。あなたのHugging Faceでは、壁の写真をあなたのZeroGPU時間で補正し、Blenderがスタジオの CPU で部屋を作ります。モデルはあなた自身のストレージのフォルダーに保存されます。"
+				}
+			},
+			"runners": {
+				"desktop": "このコンピューター(ローカル AI)",
+				"gpu": "自分の GPU マシン",
+				"huggingface": "自分の Hugging Face",
+				"site": "このサイト"
+			},
+			"notes": {
+				"desktop": "デスクトップアプリのみ",
+				"gpu": "未接続(設定 → マイ GPU)",
+				"huggingface": "未接続(設定 → 自分の GPU → 接続)",
+				"huggingfaceOn": "ZeroGPU の時間を使います。動画は 480p で 5 秒"
+			},
+			"model": "モデル",
+			"models": {
+				"klein": "FLUX.2 klein(高速、体形を保つ)",
+				"qwen-edit-2511": "Qwen Image Edit 2511(長い指示、文字)",
+				"wan-14b": "Wan 2.2 14B(最高品質、終了フレーム)",
+				"wan-5b": "Wan 2.2 5B(高速、5 秒、終了フレームなし)"
+			},
+			"useRunner": "{task}に{runner}を使う",
+			"moveUp": "{task}で{runner}を上へ",
+			"moveDown": "{task}で{runner}を下へ",
+			"fallback": "チェックしたものがどれも受けられないときは「自分のものが使えないとき」に従います。自分のものを何も設定していなければ、このサイトが実行します。",
+			"whenDown": {
+				"label": "自分のものが使えないとき",
+				"aria": "{task}を自分のものが受けられないとき",
+				"choices": {
+					"ask": "最初に確認する",
+					"wait": "自分のものを待つ",
+					"site": "このサイトを使う"
+				},
+				"noSite": "自分のものを待ちます(このサイトはチェックされていません)。",
+				"askTitle": "{task}: 今は自分のものがどれも使えません",
+				"askBody": "{runners}は今これを受けられません。どれかが使えるまで待ちますか、それともこのサイトで実行しますか(プランまたはクレジットを使用)?",
+				"askLater": "この答えはこの種類の作業に保存されます。設定 → AIモデル → 作業の実行場所 で変更できます。",
+				"wait": "自分のものを待つ",
+				"site": "このサイトを使う"
+			}
+		},
+		"nudity": {
+			"title": "ヌードチェック",
+			"help": "すべての AI 画像は、保存前にクラウドのマシン上のヌード分類器（Marqo NSFW）でチェックされます。画像全体を評価し、「標準」は明らかに露骨と判定した画像を破棄し、境界的なものは「きわどい」として残します。「厳格」は「標準」が残すきわどい画像も破棄します。",
+			"cloudLabel": "クラウドで作成した画像",
+			"cloudHelp": "保存前にマシン上で実行されます。「標準」はクラウドで許可される最も緩い設定です。",
+			"cloudAria": "クラウドで作成した画像のヌードチェック"
+		},
+		"nudenetLevels": {
+			"off": "オフ",
+			"standard": "標準（クラウドの既定）",
+			"strict": "厳格"
+		},
+		"machines": {
+			"title": "書き出し、字幕、ナレーション、翻訳",
+			"intro": "ジョブの種類ごとに、実行できる場所を順番に並べます。ジョブが来たら、引き受けられる最初の場所が実行し、失敗したら次の場所が実行します。このブラウザに保存され、サインイン中はアカウントにも保存されます。",
+			"noSpaces": "設定 → マイ GPU で Hugging Face Space をリンクすると、ここに追加されます。",
+			"rows": {
+				"export": {
+					"label": "動画の書き出し",
+					"help": "MP4 と WebM の書き出し。"
+				},
+				"gif": {
+					"label": "GIF",
+					"help": "GIF の書き出し。"
+				},
+				"captions": {
+					"label": "字幕",
+					"help": "クリップの音声から字幕を作成。"
+				},
+				"narration": {
+					"label": "ナレーション",
+					"help": "台本から内蔵の声でボイスオーバーを作成。クローンした声は常にこのデバイスで話します。"
+				},
+				"translation": {
+					"label": "翻訳",
+					"help": "台本と字幕を別の言語に。"
+				}
+			},
+			"places": {
+				"device": "このデバイス",
+				"cloud": "Action Editor のクラウド",
+				"space": "あなたの Space {name}",
+				"desktop": "{name} のアプリ"
+			},
+			"notes": {
+				"cloudNeedsAccount": "無料アカウントが必要"
+			},
+			"usePlace": "{task} に {place} を使う",
+			"moveUp": "{task} で {place} を上へ",
+			"moveDown": "{task} で {place} を下へ",
+			"skipped": "ジョブを引き受けられない場所は飛ばされます：そのサイズのエンコーダーやそのためのモデルがないこのデバイス、ツールのない Space、アカウントなしのクラウド。"
+		},
+		"deviceRows": {
+			"runners": {
+				"here": "このブラウザー",
+				"thisMachine": "このマシン",
+				"site": "クラウド"
+			},
+			"auto": "自動：毎回サイトが決めます",
+			"autoAria": "{task}：自動",
+			"moveUp": "{task}で{runner}を上へ",
+			"moveDown": "{task}で{runner}を下へ"
+		}
+	},
+	"browserAi": {
+		"about": "約",
+		"aboutSize": "約 {size}",
+		"families": {
+			"llm": "AI モデル",
+			"kokoro": "Kokoro 音声",
+			"whisper": "Whisper 文字起こし",
+			"chatterbox": "Chatterbox 音声クローン",
+			"talking-portrait": "トーキングポートレート",
+			"clip": "CLIP ビジョン",
+			"text-embed": "意味検索",
+			"tesseract": "OCR",
+			"ffmpeg": "動画ツール",
+			"translate": "翻訳",
+			"nudenet": "ヌードチェック",
+			"speakers": "話者識別の音声",
+			"detector": "物体検出",
+			"dino": "シーンの見た目",
+			"face-embed": "顔",
+			"ocr": "画面上のテキスト",
+			"mediapipe-segmenter": "背景除去",
+			"mediapipe-pose": "ポーズ"
+		}
+	},
+	"picker": {
+		"scopes": {
+			"primary": {
+				"label": "プライマリモデル",
+				"description": "下で個別に選択していない限り、すべてのタスクがこのモデルを使います。生成と AIディレクターの間で 1 つのモデルが読み込まれたままになります。"
+			},
+			"director": {
+				"label": "AIディレクター",
+				"description": "Built In AI は GPU マシンから回答します。3B 以上のブラウザーモデルはこのタブで回答し、同じツールを操作します。"
+			}
+		},
+		"categories": {
+			"clipping": {
+				"label": "クリップ作成",
+				"description": "クリップの検出、スコアリング、境界の調整"
+			},
+			"contentWriting": {
+				"label": "文章作成",
+				"description": "ソーシャルのキャプションには 4B 以上のモデルが必要です。プレゼンターの原稿、AIディレクター、動画テンプレート、スライド"
+			},
+			"svgGraphics": {
+				"label": "SVG グラフィック",
+				"description": "テキストの説明からベクターグラフィックを生成"
+			}
+		},
+		"models": {
+			"qwen3Vl2b": "タブ内で説明・質問・比較・物体・OCR を行う画像モデル：2 GB の余裕があるデスクトップ向け",
+			"qwen3_0_6b": "クリップ分析向けの小型で高速なモデル。ソーシャル用の文章には 4B モデルが必要で、それ以外は言語用マシンで実行されます",
+			"qwen25Coder15b": "コード特化 — きれいな SVG マークアップを書くのに最適な小型モデル",
+			"qwen3_1_7b": "より高品質な分析 — 詳細なソーシャルメタ情報に適しています",
+			"phi35Mini": "Microsoft の推論モデル — 構造化出力に強い",
+			"qwen35_4b": "ブラウザー内の AIディレクター — スライドショーやクリップを JSON スキーマで計画（6 GB 以上の RAM が必要）",
+			"qwen35_4bMlc": "AIディレクターのブラウザーモデルの WebGPU 版（約 4 GB の VRAM）",
+			"qwen35_9bMlc": "最高品質の GPU モデル（WebGPU、12 GB 以上の VRAM）— ソーシャル用の文章に最適",
+			"qwen38_27b": "Clore llama-server Q4_K_M — スマートフォンでは提供されません"
+		},
+		"backends": {
+			"remote": "GPU マシン"
+		},
+		"starting": "起動中…",
+		"loadNote": {
+			"declined": "ダウンロードしていません。必要なときに「読み込む」を押してください。",
+			"declinedSize": "ダウンロードしていません（{size}）。必要なときに「読み込む」を押してください。",
+			"busy": "読み込めませんでした：このブラウザーの AI は別の処理中です。終了してからもう一度お試しください。",
+			"failed": "読み込めませんでした：{message}"
+		},
+		"notDownloadedAsk": "まだダウンロードされていません。ダウンロード前に確認します。",
+		"notDownloadedAskSize": "まだダウンロードされていません（{size}）。ダウンロード前に確認します。",
+		"menu": {
+			"loadingPct": "読み込み中… {pct}%",
+			"ready": "このブラウザーで利用可能",
+			"couldNotLoad": "読み込めませんでした",
+			"notDownloaded": "未ダウンロード",
+			"notDownloadedSize": "未ダウンロード（{size}）",
+			"loadsHere": "このブラウザーで読み込み",
+			"aiModel": "AI モデル",
+			"inThisBrowser": "このブラウザー内",
+			"claudePlan": "Claude",
+			"claudePlanNote": "回答は、あなた自身の Claude プランで Claude が行います。最初の回答の前に Claude が確認します。",
+			"claudeModel": "Claude モデル",
+			"claudeAutoModel": "モデルを自動選択",
+			"claudeEffort": "思考の深さ",
+			"claudeAutoEffort": "深さを自動設定",
+			"claudeEffortLow": "浅い",
+			"claudeEffortMedium": "標準",
+			"claudeEffortHigh": "深い",
+			"claudeFellBack": "{model} はお使いの Claude プランでは回答できなかったため、Claude の通常のモデルが回答しました。",
+			"yourKey": "自分のキー"
+		},
+		"loadedLower": "読み込み済み",
+		"loaded": "読み込み済み",
+		"loadingBadge": "読み込み中",
+		"builtinOption": "{name}（GPU マシン）",
+		"ownKeyOption": "{name}（自分のキー）",
+		"params": "{count} パラメーター",
+		"resident": "常駐 {size}",
+		"heavyShort": "このデバイスには重い",
+		"waitingForAnswer": "回答を待っています…",
+		"loadingEllipsis": "読み込み中…",
+		"loadNow": "今すぐ読み込む",
+		"unload": "解放",
+		"changeModel": "モデルを変更",
+		"downloadSize": "ダウンロード：{size}",
+		"heavyWarning": "このモデルはこのデバイスには大きすぎる可能性があり、読み込みが遅くなったりメモリ不足になったりすることがあります。小さいモデルをおすすめします。",
+		"loadedNow": "現在読み込み済み：{model}。これを読み込むと、使用されなくなった時点で置き換わります。",
+		"loadingModel": "モデルを読み込み中…",
+		"loadNamed": "{model} を読み込む",
+		"loadModel": "モデルを読み込む"
+	},
+	"status": {
+		"sources": {
+			"override": "あなたの設定",
+			"aiWindow": "AI ウィンドウ",
+			"proven": "このブラウザーの実績",
+			"staircase": "メモリテスト",
+			"crowdPrior": "類似のデバイス",
+			"gpuTable": "GPU の機種",
+			"heapLimit": "JS ヒープの上限",
+			"deviceMemory": "Chrome の deviceMemory",
+			"default": "既定値"
+		},
+		"preload": {
+			"notStarted": "アイドル時の事前読み込み：未開始",
+			"loading": "{model} を読み込み中…",
+			"warm": "{model} は準備済みです",
+			"failed": "事前読み込みに失敗しました：{reason}",
+			"waitingPressure": "アイドル時の事前読み込み：メモリの逼迫が和らぐのを待っています（{level}）",
+			"idle": "アイドル時の事前読み込み：{reason}",
+			"reasons": {
+				"preloadOff": "設定でオフ",
+				"freePolicy": "オフ：このマシンはモデルを積極的に解放します",
+				"mobile": "スマートフォンではオフ",
+				"saveData": "データセーバーがオンの間はオフ",
+				"alreadyLoaded": "すでにモデルが読み込まれています",
+				"blocked": "一時停止：このモデルが最近タブをクラッシュさせました",
+				"cacheUnknown": "待機中：モデルがダウンロード済みか判断できません",
+				"notCached": "待機中：モデルはまだダウンロードされていません（初回使用時にダウンロードされます）",
+				"hidden": "このタブが表示されるのを待っています",
+				"noInteraction": "最初のクリックまたはキー入力を待っています",
+				"inputRecent": "{seconds} 秒間入力がなくなるのを待っています",
+				"workRunning": "実行中のジョブが終わるのを待っています",
+				"leaseActive": "待機中：別のモデルが読み込み中または使用中です",
+				"wouldEvict": "待機中：読み込むと別のモデルが追い出されます"
+			}
+		},
+		"probe": {
+			"gpu": "GPU：{name}（{where}）· {build}",
+			"gpuClass": {
+				"unified": "ユニファイドメモリ",
+				"integrated": "内蔵",
+				"discrete": "ディスクリート"
+			},
+			"build": {
+				"wllamaGpu": "wllama GPU 版",
+				"webllmOnly": "WebLLM のみ"
+			},
+			"cpu": "CPU：{threads, plural, other {# スレッド}}",
+			"cpuNotIsolated": "CPU：{threads, plural, other {# スレッド}}、分離されていません"
+		},
+		"staircaseNotMeasured": "未計測",
+		"staircaseConfirmed": "{size} を確認済み",
+		"ago": {
+			"seconds": "{count} 秒前",
+			"minutes": "{count} 分前",
+			"hours": "{count} 時間前"
+		},
+		"where": {
+			"worker": "このブラウザーの共有 AI ワーカー",
+			"otherTab": "このブラウザーの別のタブ"
+		},
+		"remoteCall": {
+			"asking": "{what}：{where} に問い合わせ中…",
+			"running": "{what}：{where} で実行中",
+			"waiting": "{what}（{where} で読み込み済み）：{jobs, plural, other {# 件のジョブ}}の後に待機中",
+			"waitingTabs": "{what}（{where} で読み込み済み）：{tabs, plural, other {# 個の他のタブ}}からの {jobs, plural, other {# 件のジョブ}}の後に待機中"
+		},
+		"otherTabsBar": "他のタブと非表示のエディターセッション",
+		"entry": {
+			"loading": "読み込み中",
+			"ready": "準備完了",
+			"unloading": "解放中",
+			"failed": "失敗",
+			"loadedOnce": "ブラウザー全体で一度だけ読み込まれ、メモリはそちらで計上されます",
+			"inWhere": "{where} 内",
+			"estimatedTitle": "計測値ではなく、表からの推定値です",
+			"estimated": "推定",
+			"gpuBytes": "GPU {size}",
+			"sharedTitle": "このブラウザーの他のタブは自分で読み込まずにこのコピーを使います。使用中は解放されません",
+			"sharedWith": "{tabs, plural, other {# 個のタブ}}と共有",
+			"sharedWithWaiting": "{tabs, plural, other {# 個のタブ}}と共有、{queued} 件待機中",
+			"keptForOthers": "他のタブのために保持",
+			"inUse": "{count} 件使用中",
+			"unpin": "固定解除：メモリが必要なときに解放を許可",
+			"pin": "固定：読み込んだままにする",
+			"cannotUnload": "使用中のため今は解放できません",
+			"unloadNow": "今すぐ解放"
+		},
+		"inBrowserAi": "ブラウザー内 AI",
+		"chipTitle": "ブラウザー内 AI のメモリ",
+		"chip": "AI",
+		"chipModels": "AI · {count, plural, other {# 個のモデル}} · {size}",
+		"pressureShort": {
+			"ok": "正常",
+			"elevated": "やや高い",
+			"critical": "危険"
+		},
+		"starting": "ブラウザー AI を起動中…",
+		"pressure": {
+			"ok": "正常",
+			"elevated": "メモリが逼迫しつつあります",
+			"critical": "メモリ不足：アイドル中の AI 処理を一時停止しています"
+		},
+		"modeNow": {
+			"observe": "監視のみ",
+			"soft": "アイドル中のモデルを解放",
+			"enforce": "予算を適用中"
+		},
+		"loaded": "{size} 読み込み済み",
+		"loadedWithOthers": "{size} 読み込み済み + {count, plural, other {# 個の他のタブ}}で {other}",
+		"budgetShared": "予算 {ram}（RAM/GPU 共有）",
+		"budgetSplit": "予算 {ram} · GPU {vram}",
+		"budgetPending": "予算未確定",
+		"memoryAbout": "メモリ：約 {size}",
+		"memoryFrom": "（{source} より）",
+		"chromeCap": "、Chrome は 8 GB 以上としか報告しません",
+		"policyNow": "ポリシー {policy}",
+		"policies": {
+			"auto": "自動",
+			"pin": "モデルを読み込んだままにする",
+			"balanced": "バランス",
+			"free": "積極的に解放"
+		},
+		"noModels": "読み込まれているモデルはありません。",
+		"othersTitle": "このブラウザーの他のタブで読み込み済み（上の予算に計上）：",
+		"sharedWorker": "共有ワーカー",
+		"aiWindow": {
+			"connected": "接続済み：{threads, plural, other {# スレッド}}",
+			"using": "{size} 使用中",
+			"cachedThere": "{size} をキャッシュ済み",
+			"opening": "開いています…",
+			"lost": "AI ウィンドウが応答しなくなりました。",
+			"notOpen": "開いていません。小さなウィンドウを開き、言語モデルを 1 スレッドではなく {threads, plural, other {# スレッド}}で実行し、正確なメモリ量を表示します。",
+			"title": "AI ウィンドウ",
+			"close": "閉じる",
+			"open": "AI ウィンドウを開く",
+			"onStart": "起動時",
+			"remindMe": "通知する",
+			"alwaysOffer": "常に提案",
+			"never": "しない",
+			"clearing": "消去中…",
+			"clearCaches": "ウィンドウ内のキャッシュを消去"
+		},
+		"controls": {
+			"mode": "モード",
+			"observe": "監視のみ",
+			"soft": "アイドル中のモデルを解放",
+			"enforce": "予算を適用",
+			"policy": "ポリシー",
+			"advanced": "詳細",
+			"ramBudget": "RAM 予算（GB）",
+			"gpuBudget": "GPU 予算（GB）",
+			"autoPlaceholder": "自動",
+			"memoryTest": "メモリテスト：{result}",
+			"measuring": "計測中… {size}",
+			"measure": "コンピューターを計測",
+			"cached": "キャッシュ済みモデル：{size}",
+			"cachedOf": "キャッシュ済みモデル：{size}／{quota}",
+			"mayEvict": "（Chrome により削除される場合があります）",
+			"clearCaches": "モデルのキャッシュを消去",
+			"pausedAfterCrash": "クラッシュ後に一時停止：",
+			"allowAgain": "このモデルを再度許可"
+		}
+	}
+}

@@ -1,0 +1,194 @@
+{
+	"destinationPicker": {
+		"saveTo": "保存先",
+		"close": "閉じる",
+		"change": "変更",
+		"pickHint": "保存場所を選び、その中のフォルダーを選んでください。",
+		"loadingLocations": "保存場所を読み込み中…",
+		"selected": "選択中",
+		"locations": "保存場所",
+		"loadingFolders": "フォルダーを読み込み中…",
+		"noSubfolders": "ここにはサブフォルダーがありません。",
+		"folderName": "フォルダー名",
+		"create": "作成",
+		"newFolderHere": "+ ここに新しいフォルダー",
+		"useFolder": "このフォルダーを使う",
+		"loadLocationsFailed": "他の保存場所を読み込めませんでした。",
+		"openLocationFailed": "その保存場所を開けませんでした。",
+		"createFolderFailed": "フォルダーを作成できませんでした"
+	},
+	"upgrade": {
+		"openEditor": "エディターを開く",
+		"eyebrow": "プラン",
+		"title": "あなたのためのプランと、チームのためのプラン",
+		"titleNone": "ご自身のデバイスで無料",
+		"intro": "エディターはお使いのデバイスで無料で動きます。Action Editor はクラウドで動かし、AI で画像や動画を作ります。Team はすべてを含み、最大 10 人まで使えます。",
+		"introNone": "このサイトではプランを販売していません。エディターはご自身のデバイスで無料で動作し、AI の処理は接続した計算環境（ご自身の Hugging Face Space または GPU マシン）で実行できます。",
+		"cancelNote": "月額プランはいつでも解約できます。USDC で支払った月はそのまま終了します。追加するには再度お支払いください。",
+		"alreadyPaid": "お支払い済みですか？",
+		"logIn": "ログイン",
+		"contactSupport": "サポートに連絡",
+		"privacy": "プライバシー",
+		"licenses": "オープンソースライセンス"
+	},
+	"ghlSocial": {
+		"title": "ソーシャルプランナー",
+		"intro": "すべてのアカウントに投稿を作成・予約できます：HighLevel、Upload-Post、共有されたアカウント。",
+		"connectTitle": "ソーシャルアカウントを接続",
+		"connectPlatforms": "Facebook、Instagram、YouTube、TikTok、LinkedIn、Pinterest、Google Business Profile。",
+		"connect": "接続 →",
+		"compose": "作成",
+		"scheduled": "予約済みと最近",
+		"settingsNote": "接続済みアカウントと HighLevel の再認証は<link>設定</link>から。"
+	},
+	"mcpDocs": {
+		"notFound": "見つかりません",
+		"metaTitle": "MCP ドキュメント",
+		"metaDescription": "Extensible Content MCP サーバーの手順ドキュメント。",
+		"title": "Extensible Content MCP ドキュメント",
+		"intro": "MCP クライアント（ChatGPT、Claude Desktop、Cursor）向けの手順ガイドです。これらのドキュメントは <code></code> の MCP リソースとしても公開されています。",
+		"endpoint": "MCP エンドポイント:",
+		"breadcrumb": "MCP ドキュメント",
+		"resourceUri": "リソース URI:",
+		"canonicalUrl": "正規 URL:"
+	},
+	"guestError": {
+		"title": "このデバイスで問題が発生しました",
+		"body": "たいていは再読み込みで直ります。直らない場合は、この画面のスクリーンショットで原因がわかります。",
+		"reload": "再読み込み",
+		"tryAgain": "再試行",
+		"signUpFree": "無料で登録",
+		"haveAccount": "すでにアカウントをお持ちですか？",
+		"logIn": "ログイン"
+	},
+	"workspaceError": {
+		"title": "ワークスペースを開けませんでした",
+		"body": "このページの読み込み中に問題が発生しました。たいていは再読み込みで直ります。直らない場合は、この画面のスクリーンショットで原因がわかります。",
+		"reload": "再読み込み",
+		"tryAgain": "再試行"
+	},
+	"ghlPendingLink": {
+		"message": "<b>HighLevel を再接続してください。</b>このロケーションにはまだ有効な API トークンがありません（pending-link）。ロケーションのメディアとソーシャル投稿を有効にするには再認証してください。",
+		"reauthorize": "HighLevel で再認証 →"
+	},
+	"shareInvite": {
+		"avatar": {
+			"title": "アバターの招待",
+			"body": "この招待を承諾すると、共有されたアバターをライブラリで使えます。"
+		},
+		"clonedVoice": {
+			"title": "音声の招待",
+			"body": "この招待を承諾すると、共有されたクローン音声をテキスト読み上げライブラリで使えます。"
+		},
+		"inspiration": {
+			"title": "インスピレーションライブラリの招待",
+			"body": "この招待を承諾すると、共有された埋め込みとアカウントのコレクションを閲覧できます（ダウンロード可能なファイルではありません）。"
+		},
+		"object": {
+			"title": "オブジェクトの招待",
+			"body": "この招待を承諾すると、共有されたオブジェクトをライブラリで使えます。"
+		},
+		"storyline": {
+			"title": "ストーリーラインの招待",
+			"body": "この招待を承諾すると、共有されたストーリーラインをパイプライン全体で使えます。"
+		}
+	},
+	"sharedPlan": {
+		"planTitleFallback": "{brand} - プロモーションプラン",
+		"ugcTitleFallback": "{brand} - UGC 配信プラン",
+		"socialTitleFallback": "{brand} - ソーシャルプラン",
+		"planInvalidLink": "無効なプランリンク",
+		"ugcInvalidLink": "無効な UGC プランリンク",
+		"backHome": "ホームに戻る",
+		"back": "戻る"
+	},
+	"mockPosts": {
+		"post1": {
+			"title": "第2四半期のワクワクするお知らせ！",
+			"content": "次の四半期のロードマップをお伝えできることをうれしく思います。私たちは懸命に取り組んできました..."
+		},
+		"post2": {
+			"title": "新機能のお知らせ",
+			"content": "ワークフローがもっと速くなります！🚀 新しい自動化エンジンの仕組みを紹介する最新動画をご覧ください。"
+		}
+	},
+	"obsPlayer": {
+		"missingToken": "ot= がありません — ライブ配信 → OBS から認証 URL を開いてください。"
+	},
+	"common": {
+		"loading": "読み込み中…"
+	},
+	"ghlMedia": {
+		"createFailed": "新しいテンプレートを作成できませんでした。"
+	},
+	"metadata": {
+		"connectDescription": "OAuth でソーシャルメディアアカウントを安全に接続します。Facebook、Instagram、Google Business Profile、YouTube、LinkedIn、TikTok、Pinterest、Threads に対応しています。",
+		"setTourTitle": "物件ツアー",
+		"guestLiveTitle": "ライブ配信プレーヤー",
+		"planIndexTitle": "{brand} - プロモーションプランを作成",
+		"planIndexDescription": "slug を入力して、{brand} で共有できるプロモーションプランを作成または開きます。",
+		"socialIndexTitle": "{brand} - ソーシャルプラン",
+		"socialIndexDescription": "slug を入力して、{brand} で共有できるソーシャルレビュープランを開きます。",
+		"ugcIndexTitle": "{brand} - UGC 配信プラン",
+		"ugcIndexDescription": "slug を入力して、{brand} で共有できる UGC 配信コスト見積もりツールを作成または開きます。"
+	},
+	"idErrors": {
+		"required": "リンクには ID が必要です。",
+		"tooShort": "ID は {min} 文字以上にしてください。",
+		"tooLong": "ID は {max} 文字以内にしてください。",
+		"invalidChars": "ID に使えるのは小文字の英字、数字、ハイフンだけです。",
+		"reserved": "「{id}」は予約済みの ID です。"
+	},
+	"pluginDocs": {
+		"metaTitle": "Action Editor のプラグインを作る",
+		"metaDescription": "Action Editor デスクトップアプリ用プラグインの作り方：マニフェスト、すべての呼び出し、制限、サンプル。"
+	},
+	"developerDocs": {
+		"metaTitle": "開発者向けドキュメント",
+		"metaDescription": "Action Editor の拡張方法：プラグイン可能なアーキテクチャ、プラグインの作り方、自分のサイトの運用、各拡張ポイントのリファレンス。",
+		"navLabel": "開発者向けドキュメント",
+		"onThisPage": "このページの内容",
+		"groups": {
+			"overview": "概要",
+			"guides": "ガイド",
+			"reference": "リファレンス"
+		}
+	},
+	"pluginDirectory": {
+		"metaTitle": "プラグイン",
+		"metaDescription": "Action Editor デスクトップアプリ用のプラグイン。掲載前に確認しています。",
+		"title": "プラグイン",
+		"intro": "Action Editor デスクトップアプリに追加できます。「インストール」を押すとアプリが開き、ファイルをダウンロードして、ここに表示されているフィンガープリントと照合し、オフの状態で追加します。オンにするときに許可を求めます。",
+		"warning": "これらのプラグインは {site} が承認したものです。Action Editor は確認していません。{site} を信頼できる場合にのみ追加してください。",
+		"empty": "まだプラグインはありません。",
+		"failed": "プラグインの一覧を読み込めませんでした。1 分ほどしてからもう一度お試しください。",
+		"byline": "{author}、バージョン {version}",
+		"install": "デスクトップアプリにインストール",
+		"download": "ファイルをダウンロード",
+		"asks": "求める許可：",
+		"asksNothing": "エディター内の閉じたフレームで動作する以外は何も求めません。",
+		"hash": "SHA-256",
+		"writeOne": "プラグインの作り方",
+		"developers": "開発者向けドキュメント",
+		"submitLink": "プラグインを送る"
+	},
+	"pluginSubmit": {
+		"metaTitle": "プラグインを送る",
+		"metaDescription": "このサイトのディレクトリにプラグインを送り、審査を受けます。",
+		"title": "{site} にプラグインを送る",
+		"intro": ".aeplugin ファイルを選んでください。デスクトップアプリと同じ方法で確認され、掲載前に {site} の所有者が審査します。",
+		"introOwner": "あなたはこのサイトの所有者なので、送ったものはすぐに掲載されます。",
+		"closed": "{site} はプラグインの送信を受け付けていません。",
+		"signIn": "プラグインを送るには {site} にサインインしてください。",
+		"signInLink": "サインイン",
+		"file": "プラグインファイル（.aeplugin）",
+		"note": "審査する人へのメモ（任意）",
+		"send": "送る",
+		"sending": "ファイルを確認しています…",
+		"sent": "{name} {version} を送りました。所有者が承認すると掲載されます。",
+		"listed": "{name} {version} がディレクトリに掲載されました。",
+		"failed": "プラグインを送れませんでした。もう一度お試しください。",
+		"back": "プラグイン一覧に戻る",
+		"how": "プラグインの作り方"
+	}
+}

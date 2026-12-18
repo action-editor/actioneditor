@@ -1,0 +1,397 @@
+{
+	"metaTitle": "设置此安装",
+	"title": "设置此安装",
+	"intro": "三个步骤把应用所需的内容放进此项目的 Cloud：一个设置令牌、它的数据库，以及编辑器的大文件。",
+	"help": "需要帮助？与 <strong>{name}</strong> 预约通话。",
+	"darkMode": "切换到深色模式",
+	"lightMode": "切换到浅色模式",
+	"token": {
+		"label": "设置令牌（此项目的 SETUP_TOKEN 密钥）",
+		"missing": "此项目还没有设置令牌。请在下方创建一个。",
+		"make": "创建设置令牌",
+		"lost": "令牌丢了？创建一个新的",
+		"panelTitle": "创建设置令牌",
+		"step1": "创建一个令牌。它在此浏览器中生成，本网站不会保存。",
+		"generate": "生成设置令牌",
+		"yours": "你的新令牌：",
+		"newTokenLabel": "新的设置令牌",
+		"copy": "复制令牌",
+		"copied": "已复制",
+		"regenerate": "重新生成",
+		"saveWarning": "现在就把这个令牌保存到你的密码管理器。每次更新后都需要在此页面使用它，而 AI Studio 不会再次显示密钥。",
+		"step2": "在 AI Studio 中把它添加到你的项目。",
+		"openSecrets": "在 AI Studio 中打开 Secrets",
+		"wrongProject": "项目不对？",
+		"menuPath": "在 AI Studio 中打开你的项目，然后进入 More → Cloud → Secrets。",
+		"addSecret": "点击 <b>Add secret</b>，名称填写 <name>SETUP_TOKEN</name>，值粘贴你的令牌，然后点击 <b>Save</b>。",
+		"copyName": "复制",
+		"copyNameLabel": "复制名称 SETUP_TOKEN",
+		"copiedName": "已复制",
+		"alreadyThere": "已经存在？用它的 ⋯ 菜单替换值。",
+		"directLink": "获取 Secrets 的直接链接",
+		"pasteAddress": "从 AI Studio 的地址栏粘贴你的项目地址：",
+		"notAddress": "这不是 AI Studio 项目的地址。",
+		"otherProject": "这个地址属于与本站点（{project}）不同的项目。",
+		"step3": "回到这里，检查令牌是否已就位。",
+		"check": "我已保存：检查",
+		"checking": "正在检查…",
+		"works": "令牌有效。继续下面的步骤。",
+		"wrong": "此项目使用的是另一个令牌。把新令牌粘贴为 SETUP_TOKEN 的值，然后再次保存。",
+		"notSeen": "站点还没有看到 SETUP_TOKEN。请检查名称，然后在 AI Studio 中对最新版本点击 Update preview（或 Publish → Update），再检查一次。",
+		"firstInstall": "首次安装?生成设置令牌"
+	},
+	"picture": {
+		"label": "AI Studio 的 Secrets 页面：More，然后 Cloud，然后 Secrets，Add secret，名称 SETUP_TOKEN，值为你的令牌，然后 Save。",
+		"caption": "More → Cloud → Secrets → Add secret → Save",
+		"valuePlaceholder": "粘贴你的令牌"
+	},
+	"db": {
+		"title": "1. 数据库",
+		"hint": "在此项目的 Cloud 数据库中创建应用的表、函数、访问规则和参考数据。",
+		"check": "检查数据库",
+		"alreadyThere": "应用的表已经在此数据库中。",
+		"done": "数据库已设置好。",
+		"upToDate": "它已与此版本的应用保持一致。",
+		"updatesDue": "此版本的应用带来 {count, plural, other {# 项数据库更新}}：",
+		"update": "更新数据库",
+		"updating": "正在更新…",
+		"updateHint": "每项更新单独运行，要么完整完成，要么不做任何更改。你的数据会保留。",
+		"functionIntro": "AI Studio 只允许它的助手更改数据库，所以要先做一个简短的步骤。在 AI Studio 中对助手说：<q>Apply this SQL to Cloud exactly as written</q>，后面接上：",
+		"copySql": "复制 SQL",
+		"copiedSql": "已复制",
+		"functionHint": "它让此页面仅凭项目的服务器密钥运行应用的数据库文件和之后的更新。只需一次：它会保留下来供以后更新使用。然后再次点击“检查数据库”。",
+		"setUp": "设置数据库",
+		"continue": "继续设置数据库",
+		"progressLabel": "正在设置数据库",
+		"progress": "{done} / {total}"
+	},
+	"files": {
+		"title": "2. 编辑器文件",
+		"hint": "约 290 MB 的视频工具、AI 运行时、字体和头像，太大无法放进构建，从 Action Editor 在 Hugging Face 上的公开副本复制到此项目的 Cloud 存储。更新后再运行一次：只复制有变化的文件。",
+		"check": "检查文件",
+		"allInPlace": "全部 {total} 个文件都已就位。",
+		"toCopy": "{total} 个文件中有 {count} 个需要复制（{size}）。",
+		"from": "来源：{url}",
+		"to": "目标：{url}",
+		"copy": "复制文件",
+		"progressLabel": "正在复制文件",
+		"progress": "{done} / {total}"
+	},
+	"modelFiles": {
+		"title": "模型文件",
+		"hint": "约 970 MB 的 AI 模型,浏览器从本项目的 Cloud 存储(公开存储桶 models)加载:说话肖像和裸露检测。从 Hugging Face 上固定的版本复制,每个文件保存前都会校验。更新后再运行一次:只复制有变化的文件。",
+		"check": "检查模型文件",
+		"allInPlace": "全部 {total} 个模型文件都已就位。",
+		"toCopy": "{total} 个模型文件中有 {count} 个待复制({size})。",
+		"from": "来源:{url}",
+		"to": "目标:{url}",
+		"copy": "复制模型文件",
+		"progressLabel": "正在复制模型文件",
+		"progress": "{done} / {total}"
+	},
+	"keys": {
+		"title": "密钥",
+		"hint": "此安装可以设置的每个密钥、它的用途以及获取位置。在 AI Studio 的 More → Cloud → Secrets 中添加后再检查一次：每个密钥都会显示是否已添加。",
+		"check": "检查密钥",
+		"missingOnly": "只看缺少的",
+		"needsToken": "确认上方的设置令牌后，即可查看哪些密钥已添加。",
+		"requiredMissing": "{count, plural, other {网站所需的密钥还缺少 # 个。}}",
+		"requiredDone": "网站所需的密钥都已添加。",
+		"added": "已添加 {added}/{total}",
+		"whereToGet": "获取位置：",
+		"looksLike": "格式示例：",
+		"group": "可以把每个都单独添加为一个密钥，也可以全部放进一个名为 <code>{group}</code> 的密钥，其值是包含这些名称的 JSON 对象。",
+		"state": {
+			"set": "已添加",
+			"default": "默认",
+			"missing": "缺少"
+		},
+		"need": {
+			"required": "必需",
+			"feature": "开启该功能",
+			"optional": "可选"
+		},
+		"vault": {
+			"title": "在此浏览器中填写密钥",
+			"hint": "在这里输入密钥，本页面会为你生成每个分组的 JSON。密钥在此浏览器中用与编辑器密钥相同的主密码加密，绝不会发送到服务器。复制一个分组，然后粘贴到 AI Studio 的 More → Cloud → Secrets。",
+			"setUp": "设置主密码",
+			"unlock": "解锁",
+			"lock": "锁定",
+			"locked": "已锁定。",
+			"unlocked": "已解锁：每个密钥下方都有输入框。",
+			"unavailable": "此浏览器无法保存密钥（存储已关闭，例如某些隐私窗口）。",
+			"fieldLabel": "{name} 的值",
+			"placeholder": "未填写",
+			"show": "显示",
+			"hide": "隐藏",
+			"copy": "复制",
+			"copied": "已复制",
+			"copyName": "复制 {name} 的值",
+			"saveFailed": "无法保存。请重新解锁后再试。",
+			"copyFailed": "无法复制。请允许此网站使用剪贴板后再试。",
+			"groupSteps": "在 AI Studio 中添加一个名为 <code>{group}</code> 的密钥，并将此内容粘贴为其值。",
+			"groupFilled": "已填写 {filled}/{total}",
+			"groupNone": "请至少在上方填写一个密钥以生成此分组。",
+			"previewNote": "此处隐藏了密钥；点击复制会把真实值放到剪贴板。",
+			"copyGroup": "复制 {group} JSON"
+		},
+		"testEmail": {
+			"title": "发送测试邮件",
+			"hint": "通过你的邮件服务商（Resend）从 AUTH_EMAIL_FROM 发送一封邮件，用来检查网站自己发送的邮件：邀请、团队通知、提醒。登录验证码由数据库自带的邮件服务发送，不走这里。",
+			"to": "发送到（邮箱地址）",
+			"send": "发送测试邮件",
+			"sending": "正在发送…",
+			"reason": "服务商回复：{reason}",
+			"result": {
+				"sent": "已通过 {transport} 从 {from} 发送到 {to}。请查看收件箱（和垃圾邮件）。",
+				"badAddress": "这不是邮箱地址。",
+				"noFrom": "AUTH_EMAIL_FROM 不是邮箱地址，因此无法发送。",
+				"noTransport": "尚未设置邮件服务商：请添加 RESEND_API_KEY。",
+				"refused": "{transport} 拒绝从 {from} 发送。"
+			}
+		}
+	},
+	"admin": {
+		"title": "管理",
+		"intro": "管理此站点:密钥、数据库、编辑器文件、谁可以使用,以及付款和邮件。",
+		"backToApp": "返回应用",
+		"signOut": "退出管理",
+		"signInTitle": "登录",
+		"signInHint": "输入此站点的设置令牌(SETUP_TOKEN 密钥)。此浏览器会保持登录 24 小时。新站点先在这里生成令牌。",
+		"needsOwner": "此站点在 ADMIN_EMAILS 中列出管理员。请先用其中一个账号登录应用,然后回到这里。",
+		"signInApp": "登录应用",
+		"tabsLabel": "管理分区",
+		"ownerNeeded": "此分区还需要一个已登录且列在 <code>ADMIN_EMAILS</code> 中的账号。将你的登录邮箱加入该密钥,然后登录应用。",
+		"tabs": {
+			"keys": "密钥",
+			"database": "数据库",
+			"files": "编辑器文件",
+			"site": "站点",
+			"pages": "页面",
+			"design": "设计",
+			"links": "链接",
+			"machines": "机器",
+			"webhooks": "Webhook",
+			"questions": "问题",
+			"training": "培训",
+			"community": "社区",
+			"access": "访问权限",
+			"affiliates": "推广联盟",
+			"payments": "付款和邮件",
+			"tutorials": "教程"
+		},
+		"signInButton": "登录"
+	},
+	"tutorials": {
+		"title": "教程",
+		"hint": "分步指南。每个教程会在相关页面旁边打开，并在你操作时一直显示。",
+		"finished": "已完成",
+		"stepsDone": "已完成 {done}/{total} 步",
+		"startLabel": "开始：{title}",
+		"again": "重新开始",
+		"resume": "继续",
+		"start": "开始",
+		"close": "关闭教程",
+		"stepOf": "第 {step} 步，共 {total} 步",
+		"progressLabel": "已完成的步骤",
+		"onYourSite": "请在你自己站点的管理页面上完成这一步，而不是在这里。",
+		"signInFirst": "请先登录管理页面：这一步要在其中一个标签页里完成。",
+		"back": "上一步",
+		"next": "完成，下一步",
+		"finish": "结束",
+		"allSteps": "所有步骤",
+		"done": "已完成",
+		"copied": "已复制",
+		"copy": "复制",
+		"makeSecrets": "生成值",
+		"copyName": "复制名称 {name}",
+		"valueOf": "{name} 的值",
+		"copyValue": "复制 {name} 的值",
+		"siteAddress": "你的站点地址",
+		"continueOn": "在 {site} 继续",
+		"signInApp": "登录应用",
+		"checks": {
+			"run": "检查这一步",
+			"busy": "正在检查…",
+			"notYet": "还没有完成：这一步还有事情要做。",
+			"signedIn": "你已登录管理页面。",
+			"owner": "你已作为此站点的所有者登录。",
+			"database": "数据库已设置好，并且是最新的。",
+			"files": "所有文件都已就位。",
+			"keys": "站点需要的密钥都已添加。"
+		},
+		"chat": {
+			"title": "与 Action Editor 聊天",
+			"hint": "遇到问题？在在线聊天中询问 Action Editor 团队。切勿发送令牌或密钥。",
+			"show": "和我们聊天",
+			"hide": "隐藏聊天",
+			"opening": "正在打开聊天…",
+			"off": "聊天目前已关闭。",
+			"failed": "聊天未能加载。请稍后再试。"
+		},
+		"setup": {
+			"title": "搭建你自己的 Action Editor",
+			"about": "从一个空的 HighLevel AI Studio 项目，到你自己的已发布站点。",
+			"steps": {
+				"project": {
+					"title": "创建你的 AI Studio 项目",
+					"do": {
+						"1": "在 HighLevel 中打开 <b>AI Studio</b> 并创建一个项目。初始提示随便写：它的页面之后会被替换。",
+						"2": "请慎重选择名称。它会成为你站点的地址（<code>name.vibepreview.app</code>），并且无法更改。最后你可以连接自己的域名。"
+					}
+				},
+				"cloud": {
+					"title": "连接 GitHub 并开启 Cloud",
+					"do": {
+						"1": "打开 <b>More → Git → GitHub</b>，连接你的 GitHub 账号。AI Studio 会为项目新建一个仓库；它不能使用你已有的仓库。",
+						"2": "打开 <b>More → Cloud</b>，点击 <b>Enable Cloud</b>。Cloud 是你站点的数据库、登录和文件存储。"
+					}
+				},
+				"secrets": {
+					"title": "添加第一批 Secret",
+					"do": {
+						"1": "在 AI Studio 中打开 <b>More → Cloud → Secrets</b>。",
+						"2": "生成下面的值。对每一个点击 <b>Add secret</b>，粘贴名称和值，然后点击 <b>Save</b>。这些值在此浏览器中生成，本站点不会保存。",
+						"3": "把 <code>SETUP_TOKEN</code> 的值保存到你的密码管理器。它用来打开你站点的管理页面，而且 AI Studio 不会再次显示它。"
+					}
+				},
+				"app": {
+					"title": "把应用放进你的项目",
+					"do": {
+						"1": "你需要 Action Editor 仓库的访问权限。如果还没有，请在下面的聊天中向我们索取。",
+						"2": "在装有 Node.js 22 和 pnpm 的电脑上运行这些命令。用 Action Editor 仓库的地址替换 <code>APP_REPOSITORY</code>，用你项目仓库的地址替换 <code>YOUR_PROJECT_REPOSITORY</code>。",
+						"3": "AI Studio 会构建你推送的内容。如果一分钟内没有显示，请使用 <b>More → Git → Pull now</b>，然后在该版本的卡片上点击 <b>Update preview</b>。"
+					}
+				},
+				"open": {
+					"title": "打开你的新站点",
+					"do": {
+						"1": "输入你的站点地址并打开链接。它的管理页面会打开，并显示本教程的下一步。"
+					}
+				},
+				"signin": {
+					"title": "登录管理页面",
+					"do": {
+						"1": "输入你的 <code>SETUP_TOKEN</code>，然后点击 <b>{signIn}</b>。",
+						"2": "如果站点不接受，请检查 Secret 的名称和值，在 AI Studio 中点击 <b>Update preview</b>，然后重试。"
+					}
+				},
+				"database": {
+					"title": "设置数据库",
+					"do": {
+						"1": "在 <b>{databaseTab}</b> 标签页中点击 <b>{checkDatabase}</b>。",
+						"2": "第一次会显示一小段 SQL。点击 <b>{copySql}</b>，然后对 AI Studio 的助手说 <b>Apply this SQL to Cloud exactly as written</b> 并粘贴。",
+						"3": "再次点击 <b>{checkDatabase}</b>，然后点击 <b>{setUpDatabase}</b>。如果中途停止，再点一次：它会从停下的地方继续。"
+					}
+				},
+				"files": {
+					"title": "复制编辑器文件",
+					"do": {
+						"1": "在 <b>{filesTab}</b> 标签页中点击 <b>{checkFiles}</b>，然后点击 <b>{copyFiles}</b>。需要几分钟：请保持页面打开。",
+						"2": "在 <b>{modelFiles}</b> 下做同样的操作。"
+					}
+				},
+				"owner": {
+					"title": "让自己成为所有者",
+					"do": {
+						"1": "通过下面的链接，用你的邮箱登录应用。",
+						"2": "在 AI Studio 中添加一个名为 <code>ADMIN_EMAILS</code> 的 Secret，值为同一个邮箱。",
+						"3": "重新加载此页面。它会再次要求输入设置令牌，因为管理页面现在属于该账号。"
+					}
+				},
+				"keys": {
+					"title": "检查你的密钥",
+					"do": {
+						"1": "在 <b>{keysTab}</b> 标签页中点击 <b>{checkKeys}</b>。每个标为 <b>{needed}</b> 的密钥都应显示 <b>{added}</b>。",
+						"2": "其他密钥各自开启一项功能，例如 Google 登录或付款。需要时再添加。"
+					}
+				},
+				"site": {
+					"title": "选择谁可以使用你的站点",
+					"do": {
+						"1": "在 <b>{siteTab}</b> 标签页的 <b>Who can use this site</b> 下，选择是否任何人都可以创建账号，以及访客是否可以使用编辑器。",
+						"2": "除非你为访客运行机器，否则请让 <b>Backend</b> 保持关闭。关闭时，任务会在他们的浏览器或他们自己的机器上运行。"
+					}
+				},
+				"publish": {
+					"title": "发布",
+					"do": {
+						"1": "在 AI Studio 中点击 <b>Publish</b>。",
+						"2": "要使用自己的域名，请选择 <b>Publish → Add domain</b>，然后添加一个名为 <code>PUBLIC_APP_URL</code> 的 Secret，值为以 <code>https://</code> 开头的完整地址。",
+						"3": "打开你的站点，制作一个短视频并导出，确认一切正常。"
+					}
+				}
+			}
+		},
+		"update": {
+			"title": "更新你的站点",
+			"about": "把 Action Editor 的新版本放到你的站点上，然后更新它的数据库和文件。",
+			"steps": {
+				"push": {
+					"title": "把新版本放进你的项目",
+					"do": {
+						"1": "在当初搭建站点的电脑上，打开包含 <code>action-editor</code> 和 <code>my-install</code> 的文件夹，运行这些命令。",
+						"2": "等待 AI Studio 构建完新版本。如果没有显示，请使用 <b>More → Git → Pull now</b>。"
+					}
+				},
+				"publish": {
+					"title": "发布新版本",
+					"do": {
+						"1": "在 AI Studio 中，点击新版本卡片上的 <b>Update preview</b>。不这样做，发布的会是上一个构建。",
+						"2": "点击 <b>Publish → Update</b>，然后重新加载此页面。"
+					}
+				},
+				"database": {
+					"title": "更新数据库",
+					"do": {
+						"1": "在 <b>{databaseTab}</b> 标签页中点击 <b>{checkDatabase}</b>。",
+						"2": "如果列出了更新，点击 <b>{updateDatabase}</b>。你的数据会保留。"
+					}
+				},
+				"files": {
+					"title": "更新编辑器文件",
+					"do": {
+						"1": "在 <b>{filesTab}</b> 标签页中点击 <b>{checkFiles}</b>，然后点击 <b>{copyFiles}</b>。只会复制有变化的文件。",
+						"2": "在 <b>{modelFiles}</b> 下做同样的操作。"
+					}
+				}
+			}
+		},
+		"payments": {
+			"title": "收款和发送邮件",
+			"about": "连接一个付款服务和一个邮件服务，然后选择你要出售的内容。",
+			"steps": {
+				"keys": {
+					"title": "选择密钥的存放位置",
+					"do": {
+						"1": "你可以把每个密钥作为 Secret 添加到 AI Studio。这样这一步就没有要做的事。",
+						"2": "或者在 <b>{paymentsTab}</b> 标签页中输入密钥。为此，请先添加一个名为 <code>SETTINGS_ENCRYPTION_KEY</code> 的 Secret，值至少为 32 个随机字符，并保留一份副本：没有它就无法读取已保存的密钥。"
+					}
+				},
+				"provider": {
+					"title": "连接付款服务",
+					"do": {
+						"1": "在 <b>{paymentsTab}</b> 标签页中找到你使用的服务，填写每个显示为缺失的设置。<b>{keysTab}</b> 标签页说明了每一项从哪里获取。",
+						"2": "从它的卡片上复制 Webhook 地址，并在该服务中登记。",
+						"3": "用卡片上的按钮测试连接。"
+					}
+				},
+				"email": {
+					"title": "连接邮件服务",
+					"do": {
+						"1": "在 <b>Resend</b> 卡片上添加你的 API 密钥。你用来发送邮件的域名必须已在 Resend 通过验证。",
+						"2": "把 <code>AUTH_EMAIL_FROM</code> 设为该域名下的一个地址，例如 <code>support@yourdomain.com</code>。",
+						"3": "用卡片上的按钮测试连接。"
+					}
+				},
+				"sell": {
+					"title": "选择你要出售的内容",
+					"do": {
+						"1": "在 <b>{accessTab}</b> 标签页中添加一个产品：它解锁什么、价格，以及是一次性付款还是按月付款。",
+						"2": "在隐私窗口中打开你的站点，用另一个账号购买该产品，然后在付款服务中退款。"
+					}
+				}
+			}
+		}
+	}
+}

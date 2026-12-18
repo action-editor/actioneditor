@@ -1,0 +1,394 @@
+{
+	"saveTemplateDialog": {
+		"title": "另存为模板",
+		"saved": "模板已保存！",
+		"nameRequired": "必须填写模板名称",
+		"descriptionRequired": "必须填写描述",
+		"saveFailed": "无法保存模板",
+		"nameLabel": "模板名称",
+		"namePlaceholder": "我的超棒模板",
+		"characters": "{count}/{max} 个字符",
+		"descriptionLabel": "描述",
+		"descriptionPlaceholder": "说明这个模板的用途和用法...",
+		"category": "类别",
+		"categories": {
+			"social-media": "社交媒体",
+			"business": "商务",
+			"personal": "个人",
+			"slideshow": "幻灯片",
+			"intro-outro": "片头/片尾",
+			"lower-third": "下三分之一字幕条",
+			"custom": "自定义"
+		},
+		"tags": "标签（用逗号分隔）",
+		"tagsPlaceholder": "片头, 动画, youtube",
+		"author": "作者名称",
+		"authorPlaceholder": "你的名字或用户名",
+		"location": "保存位置",
+		"cloud": "云端",
+		"local": "本地",
+		"cloudHint": "保存到云端，任何设备都能访问",
+		"localHint": "保存在浏览器存储中",
+		"cancel": "取消",
+		"saving": "正在保存...",
+		"save": "保存模板"
+	},
+	"subtitleControls": {
+		"stylePreset": "样式预设",
+		"swatchHello": "你好",
+		"swatchWorld": "世界",
+		"animation": "动画",
+		"font": "字体",
+		"presetDefault": "预设默认（{font}）",
+		"fontSize": "字号",
+		"colors": "颜色",
+		"text": "文字",
+		"highlight": "高亮",
+		"background": "背景",
+		"previewHello": "你好",
+		"previewBeautiful": "美丽的",
+		"previewWorld": "世界",
+		"presets": {
+			"default": "默认",
+			"bold-impact": "醒目",
+			"neon-glow": "霓虹",
+			"soft-pastel": "柔和粉彩",
+			"cinema-black": "影院",
+			"minimal-outline": "描边"
+		},
+		"animations": {
+			"karaoke": "卡拉 OK",
+			"highlight": "单词高亮",
+			"pop": "弹出",
+			"fade": "淡入淡出",
+			"slide": "滑动",
+			"bounce": "弹跳",
+			"typewriter": "打字机",
+			"none": "无"
+		},
+		"sizes": {
+			"XS": "特小",
+			"S": "小",
+			"M": "中",
+			"L": "大",
+			"XL": "特大"
+		}
+	},
+	"aspectRatioMatchDialog": {
+		"title": "匹配视频尺寸？",
+		"description": "你要添加的视频尺寸与当前模板设置不同。",
+		"videoDimensions": "视频尺寸",
+		"aspectRatio": "宽高比：{ratio}",
+		"currentTemplate": "当前模板",
+		"advice": "更新模板尺寸可获得最佳编辑体验，并避免导出时被裁剪。",
+		"keepCurrent": "保持当前",
+		"matchVideo": "匹配视频"
+	},
+	"musicLibraryDialog": {
+		"title": "音乐和音效",
+		"subtitle": "免版税，添加在 {seconds} 秒处。",
+		"close": "关闭"
+	},
+	"processingOverlay": {
+		"title": "正在处理效果",
+		"tasksInProgress": "{count, plural, other {# 个任务进行中}}",
+		"overall": "总进度",
+		"wait": "正在应用效果，请稍候...",
+		"status": {
+			"queued": "排队中",
+			"processing": "处理中",
+			"completed": "已完成",
+			"failed": "失败"
+		},
+		"types": {
+			"background-removal": "移除背景",
+			"auto-reframe": "自动重新构图",
+			"color-grading": "调色",
+			"effects": "视频效果"
+		}
+	},
+	"cardsGraph": {
+		"speaker": "说话人 {number}",
+		"cardCount": "{count, plural, other {# 张卡片}}",
+		"kinds": {
+			"person": "人物",
+			"topic": "话题",
+			"product": "产品",
+			"logo": "标志",
+			"object": "物体",
+			"place": "地点",
+			"text": "文字"
+		},
+		"edges": {
+			"next": "下一个",
+			"topic": "同一话题",
+			"entity": "同一人或物",
+			"speaker": "同一说话人",
+			"look": "外观相似",
+			"question_answer": "问题 → 回答",
+			"claim_proof": "论点 → 证据",
+			"setup_payoff": "铺垫 → 呼应",
+			"same_point": "同一观点",
+			"contradiction": "相矛盾",
+			"response": "回应",
+			"continues": "接续"
+		},
+		"back": "返回",
+		"goToPlaying": "转到正在播放的内容",
+		"playCard": "播放这张卡片",
+		"startFrom": "从这里开始",
+		"earlier": "更早",
+		"range": "卡片 {from}–{to}，共 {total}",
+		"later": "更晚"
+	},
+	"bulkGenerate": {
+		"wrapCopied": "已复制此包装，编辑只作用于这个片段。",
+		"wrapCopyFailed": "无法复制此包装",
+		"openToDuplicate": "请在编辑器中打开此流水线以复制模板。",
+		"renamedWithProblems": "已重命名为 {to}，但有问题",
+		"couldNotUpdate": "无法更新 {list}",
+		"renamed": "已将 {from} 重命名为 {to}",
+		"cantRename": "无法重命名该字段",
+		"renameFailed": "重命名失败",
+		"previewFailed": "无法预览该行",
+		"forkFailed": "无法分叉该行",
+		"unforkFailed": "无法取消该行的分叉"
+	},
+	"templateComponentsModal": {
+		"title": "模板组件",
+		"subtitle": "适用于此画布（{ratio}）的布局。插入到播放头位置，每次插入可单独撤销。",
+		"insertFailed": "无法插入 {name}",
+		"insertFailedGeneric": "插入失败",
+		"inserting": "正在插入…",
+		"chips": {
+			"all": "全部",
+			"title": "标题",
+			"content": "内容",
+			"fitted": "适配",
+			"footage": "素材",
+			"slideshow": "幻灯片"
+		},
+		"roles": {
+			"title": "标题",
+			"section": "章节",
+			"content": "内容",
+			"outro": "片尾",
+			"footage": "素材",
+			"expander": "扩展器"
+		},
+		"kinds": {
+			"title": {
+				"name": "标题",
+				"description": "开场卡片：大标题和可选副标题。"
+			},
+			"section": {
+				"name": "章节",
+				"description": "章节分隔：一个标题。"
+			},
+			"title_body": {
+				"name": "标题和段落",
+				"description": "标题加一段正文。"
+			},
+			"title_bullets": {
+				"name": "标题和要点",
+				"description": "标题加项目符号列表。默认：每 2 秒出现一行，行会保留。"
+			},
+			"split_media_start": {
+				"name": "先媒体后文字",
+				"description": "先是媒体（竖屏在上，横屏在左），然后是标题和正文。"
+			},
+			"split_media_end": {
+				"name": "先文字后媒体",
+				"description": "先是标题和正文，然后是媒体（竖屏在下，横屏在右）。"
+			},
+			"split_video_end": {
+				"name": "先文字后视频",
+				"description": "先是标题和正文，然后是播放中的片段（竖屏在下，横屏在右）。"
+			},
+			"video_and_image": {
+				"name": "视频旁配照片",
+				"description": "播放中的片段旁配一张静态图（竖屏上下堆叠，横屏左右并排），并带标题。"
+			},
+			"media_frame": {
+				"name": "标题和媒体",
+				"description": "标题加一张大图或视频。"
+			},
+			"full_bleed": {
+				"name": "满版媒体",
+				"description": "媒体铺满画面，上面叠加标题。"
+			},
+			"media_sequence": {
+				"name": "媒体序列",
+				"description": "全画面静态图幻灯片（默认交叉淡化）。"
+			},
+			"media_sequence_title": {
+				"name": "带标题的媒体序列",
+				"description": "标题加一组静态图。"
+			},
+			"two_column": {
+				"name": "两栏",
+				"description": "标题加左右两栏正文。"
+			},
+			"quote": {
+				"name": "引言",
+				"description": "大号引言，出处稍后出现。"
+			},
+			"stat": {
+				"name": "数据",
+				"description": "大数字、标签和背景说明。"
+			},
+			"three_up": {
+				"name": "三张卡片",
+				"description": "标题加三张从左到右依次进入的卡片。"
+			},
+			"cta": {
+				"name": "行动号召",
+				"description": "结尾卡片，含标题、正文和 CTA 行。"
+			},
+			"footage": {
+				"name": "素材",
+				"description": "满版片段，裁剪填满。"
+			},
+			"footage_title": {
+				"name": "带标题的素材",
+				"description": "满版片段，上面叠加标题。"
+			},
+			"footage_lower_third": {
+				"name": "带下三分之一字幕条的素材",
+				"description": "满版片段，下三分之一处显示姓名/头衔。"
+			},
+			"fitted_media": {
+				"name": "适配媒体",
+				"description": "用黑边容纳比例不同的片段（16:9 中放 9:16 或反之）。"
+			},
+			"fitted_media_title": {
+				"name": "适配媒体 + 标题",
+				"description": "容纳的片段，空余黑边中放 2–3 行标题。"
+			},
+			"fitted_media_captions": {
+				"name": "适配媒体 + 字幕",
+				"description": "容纳的片段，另一侧黑边中放卡拉 OK 字幕。"
+			},
+			"fitted_media_title_captions": {
+				"name": "适配媒体 + 标题 + 字幕",
+				"description": "主黑边放白色标题（2–3 行），媒体居中，另一侧黑边放卡拉 OK 字幕。"
+			},
+			"slideshow": {
+				"name": "AI 幻灯片",
+				"description": "扩展器：根据 SOURCE/MEDIA 规划 N 张内部幻灯片，每张都是目录中的一个基本类型。可重复使用；可与素材和 CTA 并列。"
+			}
+		}
+	},
+	"collaboratorRemoval": {
+		"couldNotRemove": "无法移除",
+		"remove": "移除",
+		"removePrompt": "移除？",
+		"confirmLabel": "确认：{title}",
+		"cancel": "取消",
+		"removed": "已移除 {label}。",
+		"undo": "撤销"
+	},
+	"generatedVideosDropdown": {
+		"review": "查看生成的视频",
+		"count": "生成的视频（{count}）",
+		"video": "视频"
+	},
+	"objectGlbPreview": {
+		"loadFailed": "无法加载此 3D 模型",
+		"loading": "正在加载 3D 预览…",
+		"stopWalk": "停止行走",
+		"playWalk": "播放行走",
+		"capture": "截取画面"
+	},
+	"backgroundPresetPicker": {
+		"none": "无背景",
+		"categories": {
+			"all": "全部",
+			"solid": "纯色",
+			"gradient": "渐变",
+			"mesh": "网格",
+			"pattern": "图案"
+		},
+		"presets": {
+			"solid-black": "黑色",
+			"solid-white": "白色",
+			"solid-slate": "石板灰",
+			"solid-zinc": "锌灰",
+			"solid-red": "红色",
+			"solid-blue": "蓝色",
+			"solid-green": "绿色",
+			"solid-purple": "紫色",
+			"gradient-sunset": "日落",
+			"gradient-ocean": "海洋",
+			"gradient-forest": "森林",
+			"gradient-lavender": "薰衣草",
+			"gradient-midnight": "午夜",
+			"gradient-rose": "玫瑰",
+			"gradient-gold": "金色",
+			"gradient-noir": "黑调",
+			"radial-spotlight": "聚光灯",
+			"radial-glow": "光晕",
+			"mesh-aurora": "极光",
+			"mesh-nebula": "星云",
+			"mesh-candy": "糖果",
+			"mesh-sunset-beach": "海滩",
+			"pattern-grid-dark": "深色网格",
+			"pattern-grid-light": "浅色网格",
+			"pattern-dots-dark": "深色圆点",
+			"pattern-dots-light": "浅色圆点",
+			"pattern-noise-dark": "胶片颗粒",
+			"waves-ocean": "海浪",
+			"waves-sunset": "日落波浪",
+			"aurora-borealis": "北极光"
+		}
+	},
+	"editorInterface": {
+		"actionHistory": "操作历史"
+	},
+	"machineSaveButtons": {
+		"none": "将导出保存到 HighLevel、S3 或你的 Action Editor 账户：<link>在这台机器上连接一个</link>",
+		"saved": "已保存到 {label}",
+		"saving": "正在保存到 {label}…",
+		"save": "保存到 {label}"
+	},
+	"momentList": {
+		"playFromSr": "从此处播放",
+		"playFrom": "从 {time} 播放",
+		"wholeVideo": "整个视频",
+		"coverage": "视频的 {percent}%",
+		"more": "另有 {count} 个",
+		"sources": {
+			"name": "文件名",
+			"transcript": "语音",
+			"caption": "描述",
+			"ocr": "屏幕文字",
+			"object": "物体",
+			"entity": "已标记",
+			"visual": "外观相似",
+			"meaning": "含义相近"
+		},
+		"label": "时刻"
+	},
+	"visionBoxOverlay": {
+		"face": "人脸"
+	},
+	"maskDrawOverlay": {
+		"hint": "拖动绘制蒙版 · 按 Esc 取消"
+	},
+	"motionPathHandles": {
+		"removePoint": "删除点"
+	},
+	"trackLane": {
+		"aiScene": "AI 场景"
+	},
+	"scheduledWork": {
+		"generateImageOnGpu": "在你的 GPU 上生成图像",
+		"exportVideo": "导出视频"
+	},
+	"productLabPanel": {
+		"newSection": "新{noun}"
+	},
+	"trackAddButton": {
+		"newCaption": "新字幕"
+	}
+}

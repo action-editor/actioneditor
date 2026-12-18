@@ -1,0 +1,394 @@
+{
+	"saveTemplateDialog": {
+		"title": "Save as Template",
+		"saved": "Template saved successfully!",
+		"nameRequired": "Template name is required",
+		"descriptionRequired": "Description is required",
+		"saveFailed": "Failed to save template",
+		"nameLabel": "Template Name",
+		"namePlaceholder": "My Awesome Template",
+		"characters": "{count}/{max} characters",
+		"descriptionLabel": "Description",
+		"descriptionPlaceholder": "Describe what this template is for and how to use it...",
+		"category": "Category",
+		"categories": {
+			"social-media": "Social Media",
+			"business": "Business",
+			"personal": "Personal",
+			"slideshow": "Slideshow",
+			"intro-outro": "Intro/Outro",
+			"lower-third": "Lower Third",
+			"custom": "Custom"
+		},
+		"tags": "Tags (comma-separated)",
+		"tagsPlaceholder": "intro, animated, youtube",
+		"author": "Author Name",
+		"authorPlaceholder": "Your name or username",
+		"location": "Save Location",
+		"cloud": "Cloud",
+		"local": "Local",
+		"cloudHint": "Saved to cloud and accessible from any device",
+		"localHint": "Saved locally in your browser storage",
+		"cancel": "Cancel",
+		"saving": "Saving...",
+		"save": "Save Template"
+	},
+	"subtitleControls": {
+		"stylePreset": "Style Preset",
+		"swatchHello": "Hello",
+		"swatchWorld": "World",
+		"animation": "Animation",
+		"font": "Font",
+		"presetDefault": "Preset Default ({font})",
+		"fontSize": "Font Size",
+		"colors": "Colors",
+		"text": "Text",
+		"highlight": "Highlight",
+		"background": "Background",
+		"previewHello": "Hello",
+		"previewBeautiful": "beautiful",
+		"previewWorld": "world",
+		"presets": {
+			"default": "Default",
+			"bold-impact": "Bold Impact",
+			"neon-glow": "Neon Glow",
+			"soft-pastel": "Soft Pastel",
+			"cinema-black": "Cinema",
+			"minimal-outline": "Outline"
+		},
+		"animations": {
+			"karaoke": "Karaoke",
+			"highlight": "Word Highlight",
+			"pop": "Pop",
+			"fade": "Fade",
+			"slide": "Slide",
+			"bounce": "Bounce",
+			"typewriter": "Typewriter",
+			"none": "None"
+		},
+		"sizes": {
+			"XS": "Extra Small",
+			"S": "Small",
+			"M": "Medium",
+			"L": "Large",
+			"XL": "Extra Large"
+		}
+	},
+	"aspectRatioMatchDialog": {
+		"title": "Match Video Dimensions?",
+		"description": "The video you’re adding has different dimensions than your current template settings.",
+		"videoDimensions": "Video Dimensions",
+		"aspectRatio": "Aspect Ratio: {ratio}",
+		"currentTemplate": "Current Template",
+		"advice": "Updating the template dimensions will provide the best editing experience and prevent cropping during export.",
+		"keepCurrent": "Keep Current",
+		"matchVideo": "Match Video"
+	},
+	"musicLibraryDialog": {
+		"title": "Music & sound effects",
+		"subtitle": "Royalty-free, added at {seconds}s.",
+		"close": "Close"
+	},
+	"processingOverlay": {
+		"title": "Processing Effects",
+		"tasksInProgress": "{count, plural, one {# task in progress} other {# tasks in progress}}",
+		"overall": "Overall Progress",
+		"wait": "Please wait while effects are being applied...",
+		"status": {
+			"queued": "queued",
+			"processing": "processing",
+			"completed": "completed",
+			"failed": "failed"
+		},
+		"types": {
+			"background-removal": "Background Removal",
+			"auto-reframe": "Auto Reframe",
+			"color-grading": "Color Grading",
+			"effects": "Video Effects"
+		}
+	},
+	"cardsGraph": {
+		"speaker": "Speaker {number}",
+		"cardCount": "{count, plural, one {# card} other {# cards}}",
+		"kinds": {
+			"person": "person",
+			"topic": "topic",
+			"product": "product",
+			"logo": "logo",
+			"object": "object",
+			"place": "place",
+			"text": "text"
+		},
+		"edges": {
+			"next": "Next",
+			"topic": "Same topic",
+			"entity": "Same person or thing",
+			"speaker": "Same speaker",
+			"look": "Looks alike",
+			"question_answer": "Question → answer",
+			"claim_proof": "Claim → proof",
+			"setup_payoff": "Setup → payoff",
+			"same_point": "Same point",
+			"contradiction": "Contradicts",
+			"response": "Reply",
+			"continues": "Carries on"
+		},
+		"back": "Back",
+		"goToPlaying": "Go to what is playing",
+		"playCard": "Play this card",
+		"startFrom": "Start from",
+		"earlier": "Earlier",
+		"range": "Cards {from}–{to} of {total}",
+		"later": "Later"
+	},
+	"bulkGenerate": {
+		"wrapCopied": "Copied this wrap so edits stay on this clip.",
+		"wrapCopyFailed": "Could not copy this wrap",
+		"openToDuplicate": "Open this pipeline in the editor to duplicate templates.",
+		"renamedWithProblems": "Renamed to {to}, with problems",
+		"couldNotUpdate": "Could not update {list}",
+		"renamed": "Renamed {from} to {to}",
+		"cantRename": "Can’t rename that field",
+		"renameFailed": "Rename failed",
+		"previewFailed": "Could not preview that row",
+		"forkFailed": "Could not fork that row",
+		"unforkFailed": "Could not unfork that row"
+	},
+	"templateComponentsModal": {
+		"title": "Template component",
+		"subtitle": "Layouts for this canvas ({ratio}). Inserts at the playhead as separate undo steps.",
+		"insertFailed": "Could not insert {name}",
+		"insertFailedGeneric": "Insert failed",
+		"inserting": "Inserting…",
+		"chips": {
+			"all": "All",
+			"title": "Title",
+			"content": "Content",
+			"fitted": "Fitted",
+			"footage": "Footage",
+			"slideshow": "Slideshow"
+		},
+		"roles": {
+			"title": "title",
+			"section": "section",
+			"content": "content",
+			"outro": "outro",
+			"footage": "footage",
+			"expander": "expander"
+		},
+		"kinds": {
+			"title": {
+				"name": "Title",
+				"description": "Opening card: large title and optional subtitle."
+			},
+			"section": {
+				"name": "Section",
+				"description": "Chapter break — one title."
+			},
+			"title_body": {
+				"name": "Title and paragraph",
+				"description": "Title with a paragraph of body copy."
+			},
+			"title_bullets": {
+				"name": "Title and bullets",
+				"description": "Title plus a bulleted list. Default: one line every 2s, lines stay on."
+			},
+			"split_media_start": {
+				"name": "Media then copy",
+				"description": "Media first (top on portrait, left on landscape), then title and body."
+			},
+			"split_media_end": {
+				"name": "Copy then media",
+				"description": "Title and body first, then media (bottom on portrait, right on landscape)."
+			},
+			"split_video_end": {
+				"name": "Copy then video",
+				"description": "Title and body first, then a playing clip (bottom on portrait, right on landscape)."
+			},
+			"video_and_image": {
+				"name": "Video beside a photo",
+				"description": "A playing clip next to a still (stacked on portrait, side by side on landscape), with a title."
+			},
+			"media_frame": {
+				"name": "Title and media",
+				"description": "Title with a large still or video."
+			},
+			"full_bleed": {
+				"name": "Full-bleed media",
+				"description": "Media fills the frame with a title overlay."
+			},
+			"media_sequence": {
+				"name": "Media sequence",
+				"description": "Full-frame still slideshow (crossfade by default)."
+			},
+			"media_sequence_title": {
+				"name": "Titled media sequence",
+				"description": "Title plus a still reel."
+			},
+			"two_column": {
+				"name": "Two columns",
+				"description": "Title plus left and right body columns."
+			},
+			"quote": {
+				"name": "Quote",
+				"description": "Large quote with delayed attribution."
+			},
+			"stat": {
+				"name": "Stat",
+				"description": "Big number, label, and context."
+			},
+			"three_up": {
+				"name": "Three cards",
+				"description": "Title plus three cards that stagger in left to right."
+			},
+			"cta": {
+				"name": "Call to action",
+				"description": "Closing card with title, body, and CTA line."
+			},
+			"footage": {
+				"name": "Footage",
+				"description": "Full-bleed clip, crop-to-fill."
+			},
+			"footage_title": {
+				"name": "Footage with title",
+				"description": "Full-bleed clip with a title overlay."
+			},
+			"footage_lower_third": {
+				"name": "Footage lower third",
+				"description": "Full-bleed clip with name/title over the lower third."
+			},
+			"fitted_media": {
+				"name": "Fitted media",
+				"description": "Contain a mismatched clip (9:16 in 16:9 or the reverse) with letterbox/pillarbox."
+			},
+			"fitted_media_title": {
+				"name": "Fitted media + title",
+				"description": "Contained clip with 2–3 lines of title in the leftover bar."
+			},
+			"fitted_media_captions": {
+				"name": "Fitted media + captions",
+				"description": "Contained clip with karaoke captions in the opposite bar."
+			},
+			"fitted_media_title_captions": {
+				"name": "Fitted media + title + captions",
+				"description": "White title (2–3 lines) in the primary bar, contained media centered, karaoke captions in the other bar."
+			},
+			"slideshow": {
+				"name": "AI slideshow",
+				"description": "Expander: plans N inner slides from SOURCE/MEDIA, each an atomic catalog kind. Repeatable; sits beside footage and CTAs."
+			}
+		}
+	},
+	"collaboratorRemoval": {
+		"couldNotRemove": "Could not remove",
+		"remove": "Remove",
+		"removePrompt": "Remove?",
+		"confirmLabel": "Confirm: {title}",
+		"cancel": "Cancel",
+		"removed": "Removed {label}.",
+		"undo": "Undo"
+	},
+	"generatedVideosDropdown": {
+		"review": "Review a generated video",
+		"count": "Generated videos ({count})",
+		"video": "Video"
+	},
+	"objectGlbPreview": {
+		"loadFailed": "Could not load this 3D model",
+		"loading": "Loading 3D preview…",
+		"stopWalk": "Stop walk",
+		"playWalk": "Play walk",
+		"capture": "Capture frame"
+	},
+	"backgroundPresetPicker": {
+		"none": "No background",
+		"categories": {
+			"all": "All",
+			"solid": "Solid",
+			"gradient": "Gradient",
+			"mesh": "Mesh",
+			"pattern": "Pattern"
+		},
+		"presets": {
+			"solid-black": "Black",
+			"solid-white": "White",
+			"solid-slate": "Slate",
+			"solid-zinc": "Zinc",
+			"solid-red": "Red",
+			"solid-blue": "Blue",
+			"solid-green": "Green",
+			"solid-purple": "Purple",
+			"gradient-sunset": "Sunset",
+			"gradient-ocean": "Ocean",
+			"gradient-forest": "Forest",
+			"gradient-lavender": "Lavender",
+			"gradient-midnight": "Midnight",
+			"gradient-rose": "Rose",
+			"gradient-gold": "Gold",
+			"gradient-noir": "Noir",
+			"radial-spotlight": "Spotlight",
+			"radial-glow": "Glow",
+			"mesh-aurora": "Aurora",
+			"mesh-nebula": "Nebula",
+			"mesh-candy": "Candy",
+			"mesh-sunset-beach": "Beach",
+			"pattern-grid-dark": "Grid Dark",
+			"pattern-grid-light": "Grid Light",
+			"pattern-dots-dark": "Dots Dark",
+			"pattern-dots-light": "Dots Light",
+			"pattern-noise-dark": "Film Grain",
+			"waves-ocean": "Ocean Waves",
+			"waves-sunset": "Sunset Waves",
+			"aurora-borealis": "Borealis"
+		}
+	},
+	"editorInterface": {
+		"actionHistory": "Action History"
+	},
+	"machineSaveButtons": {
+		"none": "Save exports to HighLevel, S3 or your Action Editor account: <link>connect one on this machine</link>",
+		"saved": "Saved to {label}",
+		"saving": "Saving to {label}…",
+		"save": "Save to {label}"
+	},
+	"momentList": {
+		"playFromSr": "Play from",
+		"playFrom": "Play from {time}",
+		"wholeVideo": "Whole video",
+		"coverage": "{percent}% of the video",
+		"more": "+{count} more",
+		"sources": {
+			"name": "file name",
+			"transcript": "spoken",
+			"caption": "caption",
+			"ocr": "on screen",
+			"object": "object",
+			"entity": "tagged",
+			"visual": "looks like",
+			"meaning": "means the same"
+		},
+		"label": "Moments"
+	},
+	"visionBoxOverlay": {
+		"face": "Face"
+	},
+	"maskDrawOverlay": {
+		"hint": "Drag to draw a mask · Esc to cancel"
+	},
+	"motionPathHandles": {
+		"removePoint": "Remove point"
+	},
+	"trackLane": {
+		"aiScene": "AI Scene"
+	},
+	"scheduledWork": {
+		"generateImageOnGpu": "Generate image on your GPU",
+		"exportVideo": "Export video"
+	},
+	"productLabPanel": {
+		"newSection": "New {noun}"
+	},
+	"trackAddButton": {
+		"newCaption": "New caption"
+	}
+}

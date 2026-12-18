@@ -1,0 +1,105 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.3.15/schema.json",
+	"vcs": {
+		"enabled": false,
+		"clientKind": "git",
+		"useIgnoreFile": false
+	},
+	"files": {
+		"ignoreUnknown": true,
+		"includes": [
+			"**",
+			"!.output",
+			"!.nitro",
+			"!.output-desktop",
+			"!.nitro-desktop",
+			"!.tanstack",
+			"!src/routeTree.gen.ts",
+			"!.artifact",
+			"!.artifact-assets",
+			"!.artifact-vite",
+			"!.artifact-shared",
+			"!.artifact-shared-assets",
+			"!.artifact-public",
+			"!.artifact-public-assets",
+			"!desktop/dist",
+			"!desktop/release",
+			"!desktop/resources",
+			"!bridge/dist",
+			"!workers/*/dist",
+			"!workers/zerogpu-studio/speech.mjs",
+			"!.cursor",
+			"!.claude",
+			"!.vercel",
+			"!**/node_modules",
+			"!public/generated",
+			"!public/lib",
+			"!public/wllama",
+			"!public/pdfjs-dist",
+			"!**/*.min.js",
+			"!packages/actioneditor-core/src/wasm/**/assembly",
+			"!workers/gpu-panel/gpu-panel.html"
+		]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab"
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"recommended": true,
+			"a11y": {
+				"noAutofocus": "warn",
+				"noLabelWithoutControl": "error",
+				"noNoninteractiveElementInteractions": "error",
+				"noNoninteractiveElementToInteractiveRole": "warn",
+				"noStaticElementInteractions": "error",
+				"noSvgWithoutTitle": "warn",
+				"useAriaPropsSupportedByRole": "warn",
+				"useButtonType": "warn",
+				"useIframeTitle": "warn",
+				"useKeyWithClickEvents": "error",
+				"useMediaCaption": "warn",
+				"useSemanticElements": "warn"
+			},
+			"correctness": {
+				"noInnerDeclarations": "warn",
+				"noSwitchDeclarations": "warn",
+				"useExhaustiveDependencies": "warn",
+				"useHookAtTopLevel": "warn",
+				"useUniqueElementIds": "warn"
+			},
+			"security": {
+				"noDangerouslySetInnerHtml": "warn"
+			},
+			"suspicious": {
+				"noArrayIndexKey": "warn",
+				"noAssignInExpressions": "warn",
+				"noEmptyInterface": "warn",
+				"noImplicitAnyLet": "warn",
+				"noRedeclare": "warn",
+				"noThenProperty": "warn",
+				"noUnknownAtRules": "warn",
+				"useIterableCallbackReturn": "warn"
+			}
+		}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double"
+		}
+	},
+	"assist": {
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	}
+}

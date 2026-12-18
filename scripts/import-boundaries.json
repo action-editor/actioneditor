@@ -1,0 +1,335 @@
+{
+	"$comment": "Import rules between the repo's top-level parts, checked by test/import-boundaries.test.ts (scripts/import-boundaries.mjs). `existing` lists the files that broke a rule when it was added: fix one and delete its line; never add one. docs/ARCHITECTURE.md explains each rule.",
+	"rules": [
+		{
+			"name": "engine packages stand alone",
+			"why": "packages/actioneditor-core and packages/actioneditor-ui are meant to be usable outside this app, so they never reach into it.",
+			"from": [
+				"packages/actioneditor-core/**",
+				"packages/actioneditor-ui/**"
+			],
+			"forbid": [
+				"app/**",
+				"lib/**",
+				"components/**",
+				"packages/actioneditor-editor/**"
+			],
+			"existing": []
+		},
+		{
+			"name": "the core engine does not depend on UI",
+			"why": "@actioneditor/core renders and exports without React UI; UI builds on it, not the other way round.",
+			"from": [
+				"packages/actioneditor-core/**"
+			],
+			"forbid": [
+				"packages/actioneditor-ui/**"
+			],
+			"existing": []
+		},
+		{
+			"name": "lib does not import app",
+			"why": "lib/ is the app's library; routes and pages in app/ call it. Shared code imported from app/ belongs in lib/ or components/.",
+			"from": [
+				"lib/**"
+			],
+			"forbid": [
+				"app/**"
+			],
+			"existing": [
+				"lib/ai-director/load-template-into-store.ts",
+				"lib/ai-director/ops.ts",
+				"lib/ai-director/session.ts",
+				"lib/bulk-generate/reframe-clip.ts",
+				"lib/clip/auto-pipeline.ts",
+				"lib/clip/regenerate-from-transcript.ts",
+				"lib/clip/regenerate-video.ts",
+				"lib/clip/review-actions.ts",
+				"lib/clip/segment-composer.ts",
+				"lib/editor/automation.ts",
+				"lib/editor/build-clip-into-editor.ts",
+				"lib/editor/export-bridge.ts",
+				"lib/editor/service-bridge.ts",
+				"lib/editor/session.ts",
+				"lib/editor/template-author.ts",
+				"lib/narration/sync.ts",
+				"lib/video-template/avatar.ts",
+				"lib/video-template/build-slides-into-editor.ts",
+				"lib/video-template/generate-video-template.ts",
+				"lib/video-template/talking-object.ts"
+			]
+		},
+		{
+			"name": "lib does not import components",
+			"why": "lib/ holds logic, not React components, so server code never pulls UI in.",
+			"from": [
+				"lib/**"
+			],
+			"forbid": [
+				"components/**"
+			],
+			"existing": [
+				"lib/agent-bridge/run-tool.ts"
+			]
+		},
+		{
+			"name": "components do not import app",
+			"why": "Shared components are mounted by many routes; a component that needs something from a route takes it as a prop.",
+			"from": [
+				"components/**"
+			],
+			"forbid": [
+				"app/**"
+			],
+			"existing": [
+				"components/action-editor-backdrop/guest-editor.tsx",
+				"components/guest-editor/guest-editor.tsx",
+				"components/guest-editor/guest-live-player.tsx",
+				"components/guest-editor/guest-work-bar.tsx"
+			]
+		},
+		{
+			"name": "the editor package does not import app",
+			"why": "packages/actioneditor-editor is mounted by several routes (workspace, HighLevel, guest, worker); app-side glue lives in lib/editor/.",
+			"from": [
+				"packages/actioneditor-editor/**"
+			],
+			"forbid": [
+				"app/**"
+			],
+			"existing": [
+				"packages/actioneditor-editor/editor/BulkGenerateSection.tsx",
+				"packages/actioneditor-editor/editor/GeneratedVideoReview.tsx",
+				"packages/actioneditor-editor/editor/PipelineDetailDrawer.tsx",
+				"packages/actioneditor-editor/editor/ProductLabPanel.tsx",
+				"packages/actioneditor-editor/editor/ReviewQueueRail.tsx",
+				"packages/actioneditor-editor/editor/dev-hooks.ts",
+				"packages/actioneditor-editor/editor/generate/controls.tsx",
+				"packages/actioneditor-editor/editor/generate/use-generate-run.ts",
+				"packages/actioneditor-editor/editor/host-open-template.ts",
+				"packages/actioneditor-editor/editor/inspector/PresenterPanel.tsx",
+				"packages/actioneditor-editor/editor/inspector/presenter-context.ts",
+				"packages/actioneditor-editor/services/guest-local-template.ts",
+				"packages/actioneditor-editor/services/mcp-editor-ops.ts",
+				"packages/actioneditor-editor/services/mcp-export-ops.ts",
+				"packages/actioneditor-editor/services/mcp-relay-handlers.ts",
+				"packages/actioneditor-editor/tour/TourHub.tsx"
+			]
+		},
+		{
+			"name": "lib/util is a leaf",
+			"why": "lib/util holds small helpers with no feature of their own; they import nothing from the rest of the app.",
+			"from": [
+				"lib/util/**"
+			],
+			"forbid": [
+				"lib/**",
+				"app/**",
+				"components/**",
+				"packages/**"
+			],
+			"allow": [
+				"lib/util/**"
+			],
+			"existing": [
+				"lib/util/url-bytes.ts"
+			]
+		},
+		{
+			"name": "the editor host interface imports nothing",
+			"why": "packages/editor-host is the interface every place the editor runs implements; the implementations live with the code that knows each place (lib/editor/hosts.ts), so the interface stays a leaf.",
+			"from": [
+				"packages/editor-host/**"
+			],
+			"forbid": [
+				"lib/**",
+				"app/**",
+				"components/**",
+				"packages/**"
+			],
+			"allow": [
+				"packages/editor-host/**"
+			],
+			"existing": []
+		},
+		{
+			"name": "core reaches an integration only through its index.ts",
+			"why": "An integration's index.ts is its public surface. Core imports @/integrations/<id>, never a file inside it, so the integration can change its internals freely. A payment method's browser button is its client.tsx, the one other file client code may import (components/checkout-methods.tsx). The editor never imports a host app's integration (WordPress): the host's page installs it as the editor's external host (packages/editor-host, getExternalHost()). A storage plugin's reader.ts is its browser-safe entry: the storage registry (lib/storage/providers), a guest's tab and the desktop app run the same reader, so it never imports server code. HighLevel's browser.ts is what browser-reached core code (lib/media/access.ts, lib/storage/usage.ts, lib/source/identity-write.ts) needs of it: the types it takes, the My Files walk and the own-location check.",
+			"from": [
+				"lib/**",
+				"components/**",
+				"packages/**",
+				"app/**",
+				"proxy.ts"
+			],
+			"except": [
+				"app/api/**",
+				"app/**/page.tsx"
+			],
+			"forbid": [
+				"integrations/*/**"
+			],
+			"allow": [
+				"integrations/*/index",
+				"integrations/*/client",
+				"integrations/*/reader",
+				"integrations/highlevel/browser"
+			]
+		},
+		{
+			"name": "pages import only an integration's index.ts or its pages/",
+			"why": "A page that belongs to an integration re-exports it from integrations/<id>/pages/; any other page uses the public index.ts.",
+			"from": [
+				"app/**/page.tsx"
+			],
+			"forbid": [
+				"integrations/*/**"
+			],
+			"allow": [
+				"integrations/*/index",
+				"integrations/*/pages/**"
+			]
+		},
+		{
+			"name": "API routes import only an integration's index.ts or its routes/",
+			"why": "A route file that belongs to an integration re-exports a handler from integrations/<id>/routes/; any other route uses the public index.ts.",
+			"from": [
+				"app/api/**"
+			],
+			"forbid": [
+				"integrations/*/**"
+			],
+			"allow": [
+				"integrations/*/index",
+				"integrations/*/routes/**"
+			]
+		},
+		{
+			"name": "an integration never imports another integration",
+			"why": "Integrations depend on core, not on each other. When one needs another, it goes through the other's index.ts, never its files. A host app's browser side (integrations/wordpress/host/) reaches hosts through integrations/hosts/browser.ts, its browser-safe entry: the index is server code.",
+			"from": [
+				"integrations/*/**"
+			],
+			"crossFolder": "integrations",
+			"allow": [
+				"integrations/*/index",
+				"integrations/hosts/browser"
+			]
+		},
+		{
+			"name": "a storage plugin's reader stays browser-safe",
+			"why": "integrations/<id>/reader.ts and scrape.ts run on the server, in a guest's tab and in the desktop app, and the storage registry that client code imports pulls them in. They are plain fetch code: of the app they import only the storage contract's types, core's S3-style request signing (lib/storage/providers/sigv4.ts) and each other, never server modules.",
+			"from": [
+				"integrations/*/reader.ts",
+				"integrations/*/scrape.ts",
+				"lib/storage/providers/sigv4.ts"
+			],
+			"forbid": [
+				"lib/**",
+				"app/**",
+				"components/**",
+				"packages/**",
+				"integrations/*/*"
+			],
+			"allow": [
+				"lib/storage/providers/types",
+				"lib/storage/providers/sigv4",
+				"integrations/*/reader",
+				"integrations/*/scrape"
+			]
+		},
+		{
+			"name": "the integration list stays pure",
+			"why": "integrations/index.ts and define.ts are imported by client code; they import manifests only, never an integration's code.",
+			"from": [
+				"integrations/index.ts",
+				"integrations/define.ts",
+				"integrations/*/manifest.ts"
+			],
+			"forbid": [
+				"lib/**",
+				"app/**",
+				"components/**",
+				"packages/**",
+				"integrations/*/*"
+			],
+			"allow": [
+				"integrations/*/manifest",
+				"integrations/define"
+			]
+		},
+		{
+			"name": "core reaches the site only through sites/index.ts",
+			"why": "The project's one site (sites/action-editor) is what a fork changes to run the app under its own name. Core imports @/sites, never a file inside the site, so a fork changes the site's data without touching core.",
+			"from": [
+				"lib/**",
+				"components/**",
+				"packages/**",
+				"app/**",
+				"src/**",
+				"integrations/**",
+				"proxy.ts"
+			],
+			"forbid": [
+				"sites/**"
+			],
+			"allow": [
+				"sites",
+				"sites/index"
+			],
+			"existing": []
+		},
+		{
+			"name": "a site imports only lib/ and its own folder",
+			"why": "sites/index.ts is imported by client code, the proxy and both runtimes (Next and TanStack Start). A site is host rules and data: it may use core helpers in lib/, never pages, components, the editor or an integration.",
+			"from": [
+				"sites/**"
+			],
+			"forbid": [
+				"app/**",
+				"components/**",
+				"packages/**",
+				"integrations/**",
+				"src/**"
+			],
+			"existing": []
+		},
+		{
+			"name": "only account storage calls Supabase Storage",
+			"why": "Account storage is pluggable: our Supabase buckets are one store among several, reached through lib/storage/account/ (the chain, or supabase-files.ts for buckets that are not account files) so an install can swap or leave them out.",
+			"from": [
+				"**"
+			],
+			"except": [
+				"lib/storage/account/**",
+				"test/**",
+				"supabase/**"
+			],
+			"forbid": [],
+			"forbidCalls": [
+				"\\.storage\\s*\\.\\s*from\\s*\\("
+			],
+			"existing": []
+		},
+		{
+			"name": "only HighLevel's store calls HighLevel's media API",
+			"why": "HighLevel is one account store: its media API is called from its own plugin only (integrations/highlevel/: the shared location, folders, listings, moves and its media routes' handlers; lib/ghl/ keeps HighLevel's tokens and sign-in), so core reaches it through the store or the plugin's index and an install can switch it off. The list of types HighLevel takes and the My Files walk are its browser-safe integrations/highlevel/browser.ts.",
+			"from": [
+				"**"
+			],
+			"except": [
+				"integrations/highlevel/**",
+				"test/**"
+			],
+			"forbid": [
+				"integrations/highlevel/media-list",
+				"integrations/highlevel/media-upload",
+				"integrations/highlevel/media-relocate",
+				"lib/ghl/media-list",
+				"lib/ghl/media-upload",
+				"lib/ghl/media-relocate"
+			],
+			"existing": []
+		}
+	]
+}

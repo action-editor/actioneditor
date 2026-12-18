@@ -1,0 +1,354 @@
+{
+	"menu": {
+		"export": "書き出し",
+		"cancel": "書き出しをキャンセル",
+		"dismiss": "閉じる",
+		"wpDestination": "{site}のメディアライブラリに保存します",
+		"uploadTo": "アップロード先",
+		"mp4Standard": "MP4 標準",
+		"import": "インポート",
+		"importTooltip": "ファイルからアカウントデータをインポート",
+		"recommended": "おすすめ",
+		"h264Line": "{resolution} H.264 — Web・SNS向け",
+		"largestSize": "このデバイスでエンコードできる最大サイズです。ほかのサイズは「動画」を選択してください",
+		"estimate": "予想 {time}",
+		"kinds": {
+			"video": {
+				"label": "動画…",
+				"desc": "任意のサイズのMP4、WebM、MOV"
+			},
+			"audio": {
+				"label": "オーディオ…",
+				"desc": "タイムラインのミックスをWAV、AAC、MP3で"
+			},
+			"image": {
+				"label": "画像…",
+				"desc": "静止画（PNG/JPEG/WebP）またはアニメーションGIF"
+			}
+		},
+		"accountData": {
+			"label": "アカウントデータ…",
+			"desc": "テンプレート、パイプライン、アバター、設定を1つのファイルに"
+		},
+		"sizeLine": "{width}×{height} • {fps}fps"
+	},
+	"dialog": {
+		"title": "書き出し",
+		"tabs": {
+			"video": "動画",
+			"audio": "オーディオ",
+			"image": "画像"
+		},
+		"videoTabs": {
+			"settings": "設定",
+			"presets": "プラットフォームプリセット"
+		},
+		"notAvailable": "利用できません：{reasons}",
+		"size": {
+			"label": "サイズ",
+			"project": "プロジェクト",
+			"localTip": "このデバイスでこのサイズをエンコードできるため、ここでレンダリングされます。ほかの人のレンダリングを待つ必要はありません。",
+			"guestRemoteTip": "このデバイスのエンコーダーが書き出せるサイズを超えています。無料アカウントがあれば、レンダリングマシンで書き出せます。",
+			"remoteTip": "このデバイスのエンコーダーが書き出せるサイズを超えているため、レンダリングマシンに送られ、キューで順番を待ちます。",
+			"tagLocal": "高速生成",
+			"tagGuest": "アカウントが必要",
+			"tagQueued": "キューでレンダリング",
+			"guestCeiling": "このデバイスでは、ブラウザー内で最大{shortSide}pまでエンコードできます。それより大きいサイズにはレンダリングマシンが必要で、無料アカウントで利用できます。",
+			"guestNoEncoder": "このブラウザーは動画をエンコードできません。静止画、GIF、オーディオはここで書き出せます。無料アカウントがあれば、動画はレンダリングマシンでレンダリングされます。",
+			"ceiling": "このデバイスでは最大{shortSide}pまでエンコードできます。それより大きいサイズは当社のマシンでレンダリングされ、キューを共有するため開始までに時間がかかります。",
+			"noEncoder": "このデバイスは動画をエンコードできないため、すべてのサイズが当社のマシンでレンダリングされます。",
+			"tagSpace": "あなたの Space",
+			"spaceTip": "このデバイスのエンコーダーでは書き出せないサイズなので、このブラウザから直接、あなた自身の Hugging Face Space でレンダリングします。",
+			"spaceCeiling": "このデバイスは {shortSide}p までエンコードできます。それより大きいサイズは、このブラウザから直接、あなた自身の Hugging Face Space でレンダリングします。",
+			"spaceNoEncoder": "このブラウザは動画をエンコードできないため、動画はこのブラウザから直接、あなた自身の Hugging Face Space でレンダリングします。",
+			"capNote": "{reasons} — 大きいサイズは{size}に再エンコードされます。これより大きく書き出すには、短めの動画でH.264/MP4を選択してください。",
+			"capNoteFps": "{reasons} — 大きいサイズは{size}、{fps}fpsに再エンコードされます。これより大きく書き出すには、短めの動画でH.264/MP4を選択してください。",
+			"customFitted": "{chosen}は{fitted}で書き出されます。",
+			"customWidth": "カスタム幅",
+			"customHeight": "カスタム高さ",
+			"aspectLocked": "縦横比を固定 — 一辺を入力してください",
+			"aspectUnlocked": "縦横比の固定を解除 — 入力した両辺がそのまま使われます",
+			"exportingAtTall": "{size}で書き出します。もう一辺はプロジェクトの比率に従います（高さ{other}）。",
+			"exportingAtWide": "{size}で書き出します。もう一辺はプロジェクトの比率に従います（幅{other}）。",
+			"exportingAtRatio": "{size}で書き出します。もう一辺はプロジェクトの比率に従います。",
+			"exportingAt": "{size}で書き出します。",
+			"evenPixels": "エンコーダー用に偶数ピクセルに丸めます。"
+		},
+		"sources": {
+			"sharpenFirst": "低解像度の素材を先に鮮明化",
+			"alreadyBuilt": "作成済み",
+			"keptNote": "一度アップスケールして保持するため、後で字幕やテキストを編集しても再実行されません。字幕とタイトルはアップスケールされません。",
+			"noBox": "Real-ESRGANバンドルの準備ができているGPUマシンがありません。書き出しは、より柔らかいフレーム単位の補正で実行されます。",
+			"onComputer": "このコンピューターで、デスクトップアプリのローカル AI により処理します。アップロードは行いません。",
+			"onHuggingFace": "あなたの Hugging Face で、ご自身の GPU 時間を使って処理します。",
+			"unknownSize": "{count, plural, other {#件のソースはサイズがまだ測定されていないため、スキップされます。}}",
+			"overLimit": "{count, plural, other {#件のソースはアップスケーラーの上限3840pxを超えるため、そのまま残されます。}}"
+		},
+		"fast": {
+			"label": "高速書き出し",
+			"note": "変更のない映像とその音声は元のファイルからそのままコピーし、タイトルやトリムなど描画が必要な部分だけをエンコードします。描画した部分は区切って保存されるため、変更後にもう一度書き出すときは変わった区間だけを描画し直します。ファイルは元の映像のサイズ、コーデック、フレームレートを保ちます。",
+			"checking": "タイムラインを確認しています…",
+			"split": "{copied} をエンコードせずにコピー · {encoded} を描画してエンコード",
+			"allCopied": "{copied} をエンコードせずにコピー。描画が必要な部分はありません。",
+			"largeFile": "大きなファイルになります。書き出しは保存されるまでメモリに保持されるため、このサイズではブラウザで完了しない場合があります。",
+			"notPossible": "このタイムラインでは使えないため、通常の書き出しを行います。{reason}",
+			"exportsAt": "高速書き出し · {size} · {codec} {format} · {duration}",
+			"saved": "描画が必要な部分のうち {saved} は前回の書き出しで保存済みのため、描画し直しません。",
+			"soundCopied": "音声のうち {copied} も元のファイルからコピーします。",
+			"autoOn": "この動画の長さが {length} あるため、オンにしました。",
+			"suggest": "この動画の長さは {length} です。高速書き出しなら {copied} をエンコードせずにコピーし、{size} のファイルになります。"
+		},
+		"presets": {
+			"forYourVideo": "この動画向け",
+			"aspect": {
+				"vertical": "縦長（TikTok、Reels、Shorts）",
+				"square": "正方形（Instagramフィード）",
+				"horizontal": "横長（YouTube、Twitter）"
+			},
+			"platforms": {
+				"broadcast": "放送",
+				"web": "Web",
+				"archive": "アーカイブ",
+				"audio": "オーディオ",
+				"custom": "カスタム"
+			},
+			"maxDuration": "最大{seconds}秒",
+			"descriptions": {
+				"youtube-4k": "YouTube 4K向けの最高画質 - 50Mbps",
+				"youtube-4k-60": "ゲーム・動きの多い映像向けの4K 60fps - 65Mbps",
+				"youtube-1080p": "YouTube向けの標準HD画質",
+				"youtube-shorts": "YouTube Shorts向けの縦長形式（最大60秒）",
+				"tiktok": "TikTok向けに最適化（最大3分）",
+				"instagram-reels": "Reels向けの縦長形式（最大90秒）",
+				"instagram-feed": "フィード投稿向けの正方形形式（最大60秒）",
+				"instagram-story": "ストーリーズ向けの縦長形式（1クリップ15秒）",
+				"twitter": "Twitter向けに最適化（最大2分20秒）",
+				"facebook-feed": "Facebookフィード向けの標準形式",
+				"linkedin": "LinkedIn向けのプロフェッショナル形式（最大10分）",
+				"broadcast-4k-master": "最高画質4K - 80Mbps H.265",
+				"broadcast-4k-prores-hq": "編集・マスタリング向けのプロ用ProRes",
+				"broadcast-4k-prores-4444": "アルファ対応の最高画質ProRes",
+				"broadcast-4k-60": "スポーツ・ゲーム向けの4K 60fps - 65Mbps",
+				"broadcast-4k": "4K放送品質 - 50Mbps",
+				"broadcast-1080p-high": "高ビットレート1080p - 20Mbps",
+				"broadcast-1080p-prores": "1080p編集向けのProRes HQ",
+				"broadcast-hd": "標準の放送品質",
+				"web-hd": "Web埋め込み向けのバランスの取れた画質",
+				"web-small": "読み込みを速くする小さめのファイルサイズ",
+				"webm-vp9": "VP9コーデックの最新Web形式（720p推奨）",
+				"archive-4k-prores": "長期保存向けのロスレス4K ProRes",
+				"archive-master": "高画質4K H.265 - 80Mbps",
+				"archive-1080p-prores": "1080pアーカイブ向けのProRes HQ",
+				"archive-proxy": "編集用の低画質プロキシ",
+				"audio-mp3-320": "音楽向けの320kbps MP3",
+				"audio-wav": "非圧縮WAVオーディオ",
+				"audio-aac": "互換性重視の256kbps AAC"
+			}
+		},
+		"video": {
+			"format": "形式",
+			"codec": "コーデック",
+			"frameRate": "フレームレート",
+			"fpsOption": "{fps} fps",
+			"fpsOptionCapped": "{fps} fps — 2分を超える場合は最大{max} fps",
+			"bitrateKbps": "ビットレート（kbps）",
+			"quality": "画質",
+			"smaller": "小さく",
+			"better": "高画質",
+			"audioTrack": "オーディオトラック",
+			"perFrameEnhance": "フレーム単位の補正（フォールバック）",
+			"qualityMode": "画質モード",
+			"modes": {
+				"fast": "高速",
+				"balanced": "バランス",
+				"quality": "高画質"
+			},
+			"sharpening": "シャープネス",
+			"enhanceNote": "書き出し時に合成済みの各フレームを引き伸ばします。保存されないため、毎回再実行されます。GPUマシンが利用できる場合は、上のソースの鮮明化をおすすめします。この設定は、キャンバスが書き出しサイズより小さい場合に使用してください。"
+		},
+		"audio": {
+			"format": "形式",
+			"wavUncompressed": "WAV（非圧縮）",
+			"sampleRate": "サンプルレート",
+			"bitDepth": "ビット深度",
+			"bit32Float": "32ビット浮動小数点",
+			"bitrate": "ビットレート",
+			"channels": "チャンネル",
+			"stereo": "ステレオ",
+			"mono": "モノラル",
+			"note": "映像なしの、タイムライン全体のミックスです。ここでの設定でサイズは変わりません。オーディオファイルにはサイズがないためです。"
+		},
+		"image": {
+			"format": "形式",
+			"animatedGif": "アニメーションGIF",
+			"startSeconds": "開始（秒）",
+			"endSeconds": "終了（秒）",
+			"frameRate": "フレームレート",
+			"loopForever": "無限ループ",
+			"playhead": "再生ヘッド",
+			"gifRange": "{start}〜{end}（{length}秒）を書き出します。GIFは無音で、最大{max}秒です。",
+			"gifLarge": "{px}pxではファイルが大きくなります。GIFにはフレーム間圧縮がありません。通常は{limit}px未満で十分です。",
+			"timeSeconds": "時間（秒）",
+			"playheadAt": "再生ヘッドは{time}にあります。",
+			"quality": "画質",
+			"smaller": "小さく",
+			"better": "高画質"
+		},
+		"footer": {
+			"uploadTo": "アップロード先",
+			"estTime": "予想時間：",
+			"getAccurateEstimate": "正確な見積もりを取得",
+			"testing": "テスト中...",
+			"cpu": "CPU",
+			"cores": "{count, plural, other {#コア}}",
+			"gpu": "GPU",
+			"unknown": "不明",
+			"hwEncode": "HWエンコード",
+			"softwareOnly": "ソフトウェアのみ",
+			"codecs": "コーデック",
+			"exportsAt": "{size}で書き出し · {codec} {format}",
+			"exportsAtWithDuration": "{size}で書き出し · {codec} {format} · {duration}",
+			"youChose": "{size}を選択しました。",
+			"youChoseProres": "{size} ProResを選択しました。",
+			"willUpscale": "{count, plural, other {#件のソースを先にアップスケールします}}",
+			"exportLater": "後で書き出す",
+			"renderLater": "後でレンダリング",
+			"cancel": "キャンセル",
+			"startExport": "書き出しを開始"
+		}
+	},
+	"accountData": {
+		"exportTitle": "アカウントデータをエクスポート",
+		"exportIntro": "このブラウザーに保存されているすべてと、サインイン中はサーバー上のアカウントに保存されている内容を1つのファイルにまとめます。別のブラウザー、別のコンピューター、Claude アーティファクトでインポートできます。",
+		"importTitle": "アカウントデータをインポート",
+		"importIntro": "エクスポート → アカウントデータで作ったファイルを読み込みます。同じ id の項目は置き換えられ、それ以外は変わりません。",
+		"scopeAll": "すべてのデータ(動画ファイルを含む)",
+		"scopeAllDesc": "動画を含むすべて。ファイルが大きくなることがあります。",
+		"scopeNoVideo": "動画ファイル以外のすべてのデータ",
+		"scopeNoVideoDesc": "それ以外のすべて。画像、音声、文書は含まれます。",
+		"scopePick": "エクスポートする項目を選ぶ",
+		"scopePickDesc": "必要な項目にチェックを入れてください。",
+		"includeVideo": "動画ファイルを含める",
+		"counting": "数えています…",
+		"items": "{count, plural, =0 {まだありません} other {# 件}}",
+		"cancel": "キャンセル",
+		"export": "エクスポート",
+		"exporting": "{item} を読み込み中…",
+		"exportingServer": "アカウントを読み込み中: {item}…",
+		"packing": "ファイルをまとめています… {percent}%",
+		"chooseFile": "ファイルを選択…",
+		"import": "インポート",
+		"importing": "{item} を書き込み中…",
+		"importingServer": "アカウントに書き込み中: {item}…",
+		"noVideoInFile": "このファイルには動画が含まれていません。",
+		"serverNeedsSignIn": "このファイルには、サーバー上のアカウントの記録 {count, plural, other {# 件}} も含まれています。サインインするとアカウントに書き戻せます。",
+		"nothingPicked": "少なくとも1つの項目にチェックを入れてください。",
+		"saved": "アカウントデータを保存しました",
+		"leftOutVideos": "{count, plural, other {# 本の動画ファイルを除外しました。}}",
+		"leftOutUnreadable": "{count, plural, other {ディスクからリンクされた # 個のファイルを読み込めませんでした。エディターで一度開いてから、もう一度エクスポートしてください。}}",
+		"leftOutBrowser": "{count, plural, other {このブラウザーでしか使えない # 個の値を除外しました。}}",
+		"serverFailed": "サーバー上のアカウントを読み込めなかったため、ファイルにはこのブラウザーのデータのみが含まれます。",
+		"exportFailed": "アカウントデータをエクスポートできませんでした",
+		"notAFile": "アカウントデータのファイルではないか、破損しています。",
+		"importFailed": "インポートが止まりました",
+		"importDone": "{count, plural, other {# 件をインポートしました。}}",
+		"importFailedRows": "{count, plural, other {# 件を書き込めませんでした。}}",
+		"importSkipped": "このバージョンのエディターにないためスキップしました: {stores}",
+		"serverImported": "サーバー上のアカウントに {count, plural, other {# 件}} の記録を書き込みました。",
+		"serverSkipped": "{count, plural, other {# 件}} の記録は別のアカウントのものなのでスキップしました。",
+		"serverFailedRows": "{count, plural, other {# 件}} の記録をアカウントに保存できませんでした。",
+		"serverSignedOut": "サインインしていないため、アカウントには何も書き込まれませんでした。サインインしてもう一度インポートしてください。",
+		"serverImportFailed": "サーバー上のアカウントに接続できなかったため、何も書き込まれませんでした。しばらくしてからもう一度お試しください。",
+		"reloadHint": "インポートした内容を見るにはエディターを再読み込みしてください。先に作業を保存してください。",
+		"reload": "今すぐ再読み込み",
+		"close": "閉じる",
+		"server": {
+			"label": "サーバー上のアカウント",
+			"desc": "アカウントに保存されたテンプレート、パイプライン、アバター、投稿、設定と、各クラウドファイルの文字起こし。パスワードとキーは含まれません。",
+			"importLabel": "サーバー上のアカウントに書き戻す",
+			"importDesc": "テンプレート、パイプライン、アバター、ストーリーラインなどを、サインイン中のアカウントに保存します。別のアカウントの記録はスキップされます。"
+		},
+		"categories": {
+			"templates": {
+				"label": "テンプレート",
+				"desc": "このブラウザーに保存された動画"
+			},
+			"media": {
+				"label": "テンプレートのメディア",
+				"desc": "テンプレートで使う画像、音声、動画"
+			},
+			"files": {
+				"label": "このコンピューターのファイル",
+				"desc": "文字起こしと画像インデックス付きのライブラリ"
+			},
+			"pipelines": {
+				"label": "パイプライン",
+				"desc": "フィードやウェブサイトを含むパイプライン"
+			},
+			"storylines": {
+				"label": "ストーリーライン",
+				"desc": "このブラウザーに保存されたストーリーライン"
+			},
+			"avatars": {
+				"label": "アバター",
+				"desc": "アバターとその Look"
+			},
+			"sets": {
+				"label": "セットとオブジェクト",
+				"desc": "セット、その部屋、3D オブジェクト"
+			},
+			"voices": {
+				"label": "音声",
+				"desc": "このブラウザーに保存された音声"
+			},
+			"livestreams": {
+				"label": "ライブ配信",
+				"desc": "ライブ配信のプレイリスト"
+			},
+			"posts": {
+				"label": "SNS 投稿",
+				"desc": "投稿とその文面"
+			},
+			"scheduled": {
+				"label": "予約した作業",
+				"desc": "時刻を待っている投稿とジョブ"
+			},
+			"chats": {
+				"label": "Director とのチャット",
+				"desc": "Director との過去の会話"
+			},
+			"research": {
+				"label": "リサーチ",
+				"desc": "このブラウザーに保存されたリサーチ"
+			},
+			"affiliateLinks": {
+				"label": "アフィリエイトリンク",
+				"desc": "投稿用に保存したリンク"
+			},
+			"graphics": {
+				"label": "モーショングラフィックス",
+				"desc": "モーションプリセットとグラフィックス"
+			},
+			"documents": {
+				"label": "ドキュメント",
+				"desc": "ドキュメントエディターのページとブック"
+			},
+			"productLab": {
+				"label": "Product Lab",
+				"desc": "オファーとそのプラン"
+			},
+			"plugins": {
+				"label": "プラグイン",
+				"desc": "このブラウザーに入れたエディタープラグイン"
+			},
+			"aiKeys": {
+				"label": "保存した AI キー",
+				"desc": "パスワードでロックされたまま"
+			},
+			"preferences": {
+				"label": "設定",
+				"desc": "レイアウト、モデルの選択などの設定"
+			}
+		}
+	}
+}

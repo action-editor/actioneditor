@@ -1,0 +1,121 @@
+name: Build Browser Video Editor
+
+# Chrome; the language model tier (Qwen 9B / 4B / 0.6B) is probed at boot and
+# downloaded after it. Does not build the Clore Comfy image or the transcribe image.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "workers/browser-editor/**"
+      # Salad's deploy config, never COPY'd into the image.
+      - "!workers/browser-editor/salad-container-group.json"
+      - "!workers/browser-editor/**/*.md"
+      # Worker JS, fetch-models.mjs and the boot-time shell (load-after-boot.sh,
+      # stage-nvidia-gl.sh, clore-onstart.sh) ship through the runtime pack
+      # (lib/fleet/worker-runtime-pack.ts), so an edit to them must not
+      # rebuild this image. The weights download after boot, so a rebuild
+      # here is cheap but pointless for those files.
+      - "workers/ai-image-video/scripts/install-translate.sh"
+      - "workers/ai-image-video/scripts/fetch-translate-models.mjs"
+      - "workers/ai-image-video/scripts/verify-models.mjs"
+      - "workers/ai-image-video/scripts/gpu-selftest.mjs"
+      - "workers/ai-image-video/scripts/install-fonts.mjs"
+      - "workers/ai-image-video/package.json"
+      - ".github/workflows/build-browser-editor.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: build-browser-editor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Short sha for the marker file
+        id: pin
+        run: echo "short=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/action-editor-browser-editor
+          tags: |
+            type=raw,value=browser-editor
+            type=sha,prefix=browser-editor-sha-
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./workers/browser-editor/Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # The package before the 2026-12-02 rename, so the first build under the new name reuses its layers.
+          cache-from: |
+            type=registry,ref=ghcr.io/${{ github.repository_owner }}/action-editor-browser-editor:browser-editor
+            type=registry,ref=ghcr.io/${{ github.repository_owner }}/extensible-content-browser-editor:browser-editor
+          cache-to: type=inline
+          # The model mirror the image fetches from (no default in the Dockerfile).
+          build-args: |
+            WORKER_IMAGE_TAG=browser-editor-sha-${{ steps.pin.outputs.short }}
+            HF_MIRROR_BASE=${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}/storage/v1/object/public/${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+
+      # The app's rent path (lib/fleet/clore-image.ts) reads this pin so a
+      # browser-editor order names the immutable tag of the latest build.
+      - name: Publish browser-editor image pin
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MODEL_BUCKET: ${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+          PIN_TAG: browser-editor-sha-${{ steps.pin.outputs.short }}
+          PIN_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${{ github.repository_owner }}/action-editor-browser-editor"
+          BODY="$(jq -n \
+            --arg tag "$PIN_TAG" \
+            --arg digest "$PIN_DIGEST" \
+            --arg image "${IMAGE}:${PIN_TAG}" \
+            --arg floating "${IMAGE}:browser-editor" \
+            --arg gitSha "$GITHUB_SHA" \
+            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{tag:$tag,digest:$digest,image:$image,floating:$floating,gitSha:$gitSha,publishedAt:$publishedAt}')"
+          echo "### create_order pin" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$BODY" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "Skipping pin upload (no Supabase secrets)."
+            exit 0
+          fi
+          URL="${SUPABASE_URL%/}/storage/v1/object/${MODEL_BUCKET}/browser-editor-image.json"
+          curl -sS -f -X POST "$URL" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "x-upsert: true" \
+            --data "$BODY"

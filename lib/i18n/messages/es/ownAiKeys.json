@@ -1,0 +1,125 @@
+{
+	"title": "Tus propias claves de IA",
+	"intro": "Agrega tu propia clave de Claude, OpenAI o Gemini y elige qué puede usarla. Una clave se puede guardar en tu cuenta o solo en este dispositivo. Después de guardarla, esta página solo muestra sus últimos cuatro caracteres.",
+	"introGuest": "Agrega tu propia clave de Claude, OpenAI o Gemini y elige qué puede usarla. Como invitado, tu clave se guarda solo en este dispositivo, protegida con una contraseña maestra. Nunca se nos envía.",
+	"loading": "Cargando tus claves…",
+	"notConfigured": "Este sitio no puede guardar claves de IA por ahora, así que no se puede agregar ninguna aquí. El trabajo sigue en Built In AI o en este dispositivo.",
+	"note": "El texto que se envía para estos tipos de trabajo va al proveedor que elijas, con tu propia cuenta allí. Una clave en este dispositivo lo envía directamente desde este navegador. El proveedor te lo cobra y no se usan los créditos de tu plan. La transcripción, la visión, las imágenes y el video no cambian.",
+	"guest": {
+		"name": "tus propias claves de IA",
+		"title": "Guarda también una clave en una cuenta",
+		"body": "Con una cuenta gratuita, una clave también se puede guardar en la cuenta. Así funciona en todos los dispositivos donde inicies sesión y para el trabajo en cola.",
+		"need": "La clave de este dispositivo sigue funcionando de todos modos."
+	},
+	"account": {
+		"title": "En tu cuenta",
+		"intro": "Se guarda cifrada en nuestro servidor, que consulta al proveedor por ti. Funciona en todos los dispositivos donde inicies sesión y para el trabajo en cola. Cada clave se comprueba con el proveedor antes de guardarla."
+	},
+	"device": {
+		"title": "En este dispositivo",
+		"intro": "Se guarda cifrada en este navegador, protegida con una contraseña maestra. Este navegador consulta al proveedor directamente y la clave nunca se nos envía.",
+		"limitBrowser": "Solo funciona en este navegador, en este dispositivo.",
+		"limitTab": "Solo funciona mientras haya una pestaña abierta y las claves estén desbloqueadas.",
+		"limitQueued": "No se usa para el trabajo en cola que se ejecuta sin ninguna pestaña abierta.",
+		"firstTime": "Al guardar tu primera clave aquí se te pedirá crear una contraseña maestra.",
+		"unlocked": "Desbloqueadas",
+		"locked": "Bloqueadas",
+		"lock": "Bloquear",
+		"unlock": "Desbloquear",
+		"changePassword": "Cambiar contraseña",
+		"passwordChanged": "Contraseña maestra cambiada.",
+		"forgot": "¿Olvidaste la contraseña?",
+		"othersIntro": "Otras claves guardadas en este navegador por una versión anterior. Nada las usa, así que puedes quitarlas.",
+		"otherRemove": "Quitar {name}",
+		"resetDone": "Se borraron las claves de este dispositivo y la contraseña maestra. Puedes crear una contraseña nueva y volver a agregar claves."
+	},
+	"keys": {
+		"connected": "Conectada",
+		"connectedHint": "Conectada · termina en {hint}",
+		"notConnected": "Sin conectar",
+		"refused": "El proveedor rechazó esta clave",
+		"refusedHint": "El proveedor rechazó esta clave · termina en {hint}",
+		"refusedAsk": "Pega una clave nueva. Mientras tanto, el trabajo asignado a esta clave usa la opción predeterminada.",
+		"replace": "Reemplazar",
+		"replaceProvider": "Reemplazar la clave de {provider}",
+		"remove": "Quitar",
+		"removeProvider": "Quitar la clave de {provider}",
+		"removeConfirm": "¿Quitar la clave de {provider}? El trabajo que la usa vuelve a la opción predeterminada.",
+		"removeYes": "Quitar clave",
+		"removing": "Quitando…",
+		"removed": "Clave quitada.",
+		"cancel": "Cancelar",
+		"keyLabel": "Clave de {provider}",
+		"newKeyLabel": "Nueva clave de {provider}",
+		"placeholder": "Pega tu clave",
+		"save": "Guardar",
+		"checking": "Comprobando…",
+		"saved": "Clave guardada. El proveedor la aceptó.",
+		"getKey": "Obtener una clave de {provider}",
+		"newTab": "(se abre en una pestaña nueva)",
+		"savedDevice": "Clave guardada en este dispositivo. El proveedor la aceptó.",
+		"notOnDevice": "Sin clave en este dispositivo",
+		"deviceConnected": "Guardada en este dispositivo",
+		"deviceHint": "Guardada en este dispositivo · termina en {hint}",
+		"deviceLocked": "Guardada en este dispositivo · bloqueada",
+		"deviceLockedHint": "Guardada en este dispositivo · bloqueada · termina en {hint}",
+		"replaceDeviceProvider": "Reemplazar la clave de {provider} en este dispositivo",
+		"removeDeviceProvider": "Quitar la clave de {provider} de este dispositivo",
+		"removeDeviceConfirm": "¿Quitar la clave de {provider} de este dispositivo? El trabajo que la usa aquí vuelve a la clave de tu cuenta o a la opción predeterminada.",
+		"deviceKeyLabel": "Clave de {provider} para este dispositivo",
+		"newDeviceKeyLabel": "Nueva clave de {provider} para este dispositivo",
+		"saveDevice": "Guardar en este dispositivo"
+	},
+	"uses": {
+		"title": "Qué puede usar tu clave",
+		"intro": "Elige un modelo para cada tipo de trabajo. La opción predeterminada lo deja donde se ejecuta hoy.",
+		"needKey": "Primero agrega una clave arriba. Luego elige qué puede usarla.",
+		"default": "Predeterminado (Built In AI o este dispositivo)",
+		"loadingModels": "Cargando modelos…",
+		"modelsFailed": "No se pudieron leer los modelos de {provider}. {message}",
+		"retry": "Reintentar",
+		"saving": "Guardando…",
+		"saved": "Guardado",
+		"failed": "No se guardó. {message}",
+		"items": {
+			"director": {
+				"name": "Director de IA",
+				"help": "El chat del Director de IA."
+			},
+			"clipping": {
+				"name": "Ideas de clips",
+				"help": "Buscar y puntuar ideas de clips."
+			},
+			"contentWriting": {
+				"name": "Redacción de contenido",
+				"help": "Textos para redes, títulos, guiones, diapositivas y texto de Product Lab."
+			},
+			"svgGraphics": {
+				"name": "Gráficos SVG",
+				"help": "Dibujar gráficos vectoriales."
+			}
+		},
+		"defaultGuest": "Predeterminado (este dispositivo)",
+		"groupAccount": "{provider} · en tu cuenta",
+		"groupDevice": "{provider} · en este dispositivo",
+		"unlockForModels": "Desbloquea las claves de este dispositivo para ver los modelos",
+		"deviceAndAccount": "Este navegador usa la clave de este dispositivo. El trabajo en cola usa la elección de tu cuenta.",
+		"deviceOnly": "Usa la clave de este dispositivo. Solo funciona en este navegador mientras haya una pestaña abierta."
+	},
+	"vault": {
+		"setupBody": "Crea una contraseña maestra para las claves guardadas en este dispositivo. Las cifra en este navegador. Nunca la vemos y no podemos restablecerla.",
+		"unlockBody": "Ingresa tu contraseña maestra para usar las claves guardadas en este dispositivo.",
+		"unlockForWork": "Este trabajo usa tu clave de {provider} en este dispositivo. Ingresa tu contraseña maestra para desbloquearla.",
+		"changeBody": "Cambia la contraseña maestra de las claves guardadas en este dispositivo. Se vuelven a cifrar con la nueva.",
+		"resetTitle": "¿Borrar las claves de este dispositivo?",
+		"resetBody": "Esto borra todas las claves guardadas en este navegador y su contraseña maestra. No se puede deshacer. Las claves de tu cuenta no se tocan. Después puedes crear una contraseña nueva y volver a agregar claves.",
+		"resetYes": "Borrar claves y contraseña",
+		"resetBusy": "Borrando…",
+		"resetCancel": "Cancelar",
+		"resetFailed": "No se pudieron borrar. Cierra las otras pestañas de este sitio e inténtalo de nuevo."
+	},
+	"modelsLink": {
+		"text": "¿Quieres Claude, OpenAI o Gemini para el Director de IA, las ideas de clips y la redacción?",
+		"button": "Usa tu propia clave de Claude, OpenAI o Gemini"
+	}
+}

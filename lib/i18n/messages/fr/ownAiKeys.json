@@ -1,0 +1,125 @@
+{
+	"title": "Vos propres clés IA",
+	"intro": "Ajoutez votre propre clé Claude, OpenAI ou Gemini, puis choisissez ce qui peut l'utiliser. Une clé peut être gardée sur votre compte ou seulement sur cet appareil. Une fois enregistrée, cette page n'affiche que ses quatre derniers caractères.",
+	"introGuest": "Ajoutez votre propre clé Claude, OpenAI ou Gemini, puis choisissez ce qui peut l'utiliser. En tant qu'invité, votre clé est gardée seulement sur cet appareil, derrière un mot de passe principal. Elle ne nous est jamais envoyée.",
+	"loading": "Chargement de vos clés…",
+	"notConfigured": "Ce site ne peut pas conserver de clés IA pour le moment : aucune ne peut être ajoutée ici. Le travail reste sur Built In AI ou sur cet appareil.",
+	"note": "Le texte envoyé pour ces types de travail va au fournisseur que vous choisissez, avec votre propre compte chez lui. Une clé sur cet appareil l'envoie directement depuis ce navigateur. Le fournisseur vous le facture et les crédits de votre forfait ne sont pas utilisés. La transcription, la vision, les images et la vidéo ne changent pas.",
+	"guest": {
+		"name": "vos propres clés IA",
+		"title": "Gardez aussi une clé sur un compte",
+		"body": "Avec un compte gratuit, une clé peut aussi être gardée sur le compte. Elle fonctionne alors sur chaque appareil où vous vous connectez, et pour le travail en file d'attente.",
+		"need": "La clé sur cet appareil continue de fonctionner dans tous les cas."
+	},
+	"account": {
+		"title": "Sur votre compte",
+		"intro": "Gardée chiffrée sur notre serveur, qui interroge le fournisseur pour vous. Fonctionne sur chaque appareil où vous vous connectez, et pour le travail en file d'attente. Chaque clé est vérifiée auprès du fournisseur avant d'être gardée."
+	},
+	"device": {
+		"title": "Sur cet appareil",
+		"intro": "Gardée chiffrée dans ce navigateur, derrière un mot de passe principal. Ce navigateur interroge lui-même le fournisseur, et la clé ne nous est jamais envoyée.",
+		"limitBrowser": "Fonctionne seulement dans ce navigateur, sur cet appareil.",
+		"limitTab": "Fonctionne seulement tant qu'un onglet est ouvert et que les clés sont déverrouillées.",
+		"limitQueued": "N'est pas utilisée pour le travail en file d'attente qui s'exécute sans onglet ouvert.",
+		"firstTime": "L'enregistrement de votre première clé ici vous demande de définir un mot de passe principal.",
+		"unlocked": "Déverrouillées",
+		"locked": "Verrouillées",
+		"lock": "Verrouiller",
+		"unlock": "Déverrouiller",
+		"changePassword": "Changer le mot de passe",
+		"passwordChanged": "Mot de passe principal modifié.",
+		"forgot": "Mot de passe oublié ?",
+		"othersIntro": "D'autres clés enregistrées dans ce navigateur par une ancienne version. Rien ne les utilise, vous pouvez donc les supprimer.",
+		"otherRemove": "Supprimer {name}",
+		"resetDone": "Les clés de cet appareil et le mot de passe principal ont été supprimés. Vous pouvez définir un nouveau mot de passe et ajouter des clés à nouveau."
+	},
+	"keys": {
+		"connected": "Connectée",
+		"connectedHint": "Connectée · se termine par {hint}",
+		"notConnected": "Non connectée",
+		"refused": "Le fournisseur a refusé cette clé",
+		"refusedHint": "Le fournisseur a refusé cette clé · se termine par {hint}",
+		"refusedAsk": "Collez une nouvelle clé. En attendant, le travail confié à cette clé utilise l’option par défaut.",
+		"replace": "Remplacer",
+		"replaceProvider": "Remplacer la clé {provider}",
+		"remove": "Retirer",
+		"removeProvider": "Retirer la clé {provider}",
+		"removeConfirm": "Retirer la clé {provider} ? Le travail qui l’utilise revient à l’option par défaut.",
+		"removeYes": "Retirer la clé",
+		"removing": "Retrait…",
+		"removed": "Clé retirée.",
+		"cancel": "Annuler",
+		"keyLabel": "Clé {provider}",
+		"newKeyLabel": "Nouvelle clé {provider}",
+		"placeholder": "Collez votre clé",
+		"save": "Enregistrer",
+		"checking": "Vérification…",
+		"saved": "Clé enregistrée. Le fournisseur l’a acceptée.",
+		"getKey": "Obtenir une clé {provider}",
+		"newTab": "(s’ouvre dans un nouvel onglet)",
+		"savedDevice": "Clé enregistrée sur cet appareil. Le fournisseur l'a acceptée.",
+		"notOnDevice": "Aucune clé sur cet appareil",
+		"deviceConnected": "Gardée sur cet appareil",
+		"deviceHint": "Gardée sur cet appareil · se termine par {hint}",
+		"deviceLocked": "Gardée sur cet appareil · verrouillée",
+		"deviceLockedHint": "Gardée sur cet appareil · verrouillée · se termine par {hint}",
+		"replaceDeviceProvider": "Remplacer la clé {provider} sur cet appareil",
+		"removeDeviceProvider": "Supprimer la clé {provider} de cet appareil",
+		"removeDeviceConfirm": "Supprimer la clé {provider} de cet appareil ? Le travail qui l'utilise ici revient à la clé de votre compte ou à l'option par défaut.",
+		"deviceKeyLabel": "Clé {provider} pour cet appareil",
+		"newDeviceKeyLabel": "Nouvelle clé {provider} pour cet appareil",
+		"saveDevice": "Garder sur cet appareil"
+	},
+	"uses": {
+		"title": "Ce qui peut utiliser votre clé",
+		"intro": "Choisissez un modèle pour chaque type de travail. L’option par défaut le laisse là où il s’exécute aujourd’hui.",
+		"needKey": "Ajoutez d’abord une clé ci-dessus. Choisissez ensuite ce qui peut l’utiliser.",
+		"default": "Par défaut (Built In AI ou cet appareil)",
+		"loadingModels": "Chargement des modèles…",
+		"modelsFailed": "Impossible de lire les modèles {provider}. {message}",
+		"retry": "Réessayer",
+		"saving": "Enregistrement…",
+		"saved": "Enregistré",
+		"failed": "Non enregistré. {message}",
+		"items": {
+			"director": {
+				"name": "Directeur IA",
+				"help": "Le chat du Directeur IA."
+			},
+			"clipping": {
+				"name": "Idées de clips",
+				"help": "Trouver et noter des idées de clips."
+			},
+			"contentWriting": {
+				"name": "Rédaction de contenu",
+				"help": "Légendes pour les réseaux, titres, scripts, diapositives et textes de Product Lab."
+			},
+			"svgGraphics": {
+				"name": "Graphiques SVG",
+				"help": "Dessiner des graphiques vectoriels."
+			}
+		},
+		"defaultGuest": "Par défaut (cet appareil)",
+		"groupAccount": "{provider} · sur votre compte",
+		"groupDevice": "{provider} · sur cet appareil",
+		"unlockForModels": "Déverrouillez les clés de cet appareil pour voir les modèles",
+		"deviceAndAccount": "Ce navigateur utilise la clé de cet appareil. Le travail en file d'attente utilise le choix de votre compte.",
+		"deviceOnly": "Utilise la clé de cet appareil. Fonctionne seulement dans ce navigateur tant qu'un onglet est ouvert."
+	},
+	"vault": {
+		"setupBody": "Définissez un mot de passe principal pour les clés gardées sur cet appareil. Il les chiffre dans ce navigateur. Nous ne le voyons jamais et ne pouvons pas le réinitialiser.",
+		"unlockBody": "Saisissez votre mot de passe principal pour utiliser les clés gardées sur cet appareil.",
+		"unlockForWork": "Ce travail utilise votre clé {provider} sur cet appareil. Saisissez votre mot de passe principal pour la déverrouiller.",
+		"changeBody": "Changez le mot de passe principal des clés gardées sur cet appareil. Elles sont chiffrées à nouveau avec le nouveau.",
+		"resetTitle": "Supprimer les clés de cet appareil ?",
+		"resetBody": "Cela supprime toutes les clés gardées dans ce navigateur et son mot de passe principal. C'est irréversible. Les clés de votre compte ne sont pas touchées. Vous pourrez ensuite définir un nouveau mot de passe et ajouter des clés à nouveau.",
+		"resetYes": "Supprimer les clés et le mot de passe",
+		"resetBusy": "Suppression…",
+		"resetCancel": "Annuler",
+		"resetFailed": "Impossible de les supprimer. Fermez les autres onglets de ce site et réessayez."
+	},
+	"modelsLink": {
+		"text": "Vous voulez Claude, OpenAI ou Gemini pour le Directeur IA, les idées de clips et la rédaction ?",
+		"button": "Utilisez votre propre clé Claude, OpenAI ou Gemini"
+	}
+}

@@ -1,0 +1,81 @@
+{
+	"landing": {
+		"signUpFree": "Sign up free",
+		"openEditor": "Open the editor",
+		"openFullScreen": "Open full screen",
+		"eyebrow": "AI video editing and content automation",
+		"lead": "One workspace takes a long video to finished, scheduled posts. Do each step by hand in the editor, or hand the steps to your AI assistant.",
+		"note": "No account needed to try it. Editing runs in your browser.",
+		"liveNote": "This is the editor, running in your browser. Click inside to use it.",
+		"stageLabel": "The editor, live",
+		"plansTitle": "Plans",
+		"plansSub": "The editor runs free on your own device. A paid plan runs it in the cloud, makes AI images and video, and posts to your social accounts.",
+		"plansSubFree": "The editor runs free on your own device. A free account keeps your work, and AI can run on compute you connect: your own Hugging Face Space or GPU machine.",
+		"freeTag": "The full editor, on your own device. A free account adds:",
+		"buyNow": "Buy now",
+		"fineCancel": "Cancel a monthly plan anytime.",
+		"endTitle": "Try it on your own video",
+		"endSub": "Open the editor to start, or sign up free to save your work.",
+		"contactSupport": "Contact support",
+		"privacy": "Privacy",
+		"licenses": "Open source licenses"
+	},
+	"page": {
+		"loading": "Loading the editor…",
+		"cannotRun": "This browser cannot run the editor: it needs video decoding and WebGL.",
+		"cloudPitch": "Sign up free to keep your work in your account and open it on a device that can run the editor.",
+		"signUpFree": "Sign up free",
+		"logIn": "Log in"
+	},
+	"workBar": {
+		"working": "Working",
+		"ready": "Ready",
+		"nothingRunning": "{device, select, phone {Nothing running on this phone} other {Nothing running on this computer}}",
+		"runningQueued": "{running} running, {queued} queued {device, select, phone {on this phone} other {on this computer}}",
+		"running": "{running} running {device, select, phone {on this phone} other {on this computer}}",
+		"queued": "{queued} queued {device, select, phone {on this phone} other {on this computer}}",
+		"next": " · next: {time} {label}",
+		"collapse": "Collapse the work list",
+		"expand": "Expand the work list"
+	},
+	"phoneStrip": {
+		"runsHere": "{list} {count, plural, one {runs on} other {run on}} {kind, select, tablet {this tablet} other {this phone}}.",
+		"noEncoder": "This browser cannot encode video: still images, GIFs and audio export here.",
+		"tooLarge": "{list} {count, plural, one {needs more} other {need more}} memory than its browser allows.",
+		"signUp": "<link>Sign up free</link> to run them in the cloud.",
+		"dismiss": "Dismiss",
+		"features": {
+			"editing": "editing",
+			"export": "export",
+			"transcription": "transcription",
+			"voiceover": "voiceover",
+			"visualSearch": "visual search",
+			"director": "the AI Director"
+		}
+	},
+	"handoffBanner": {
+		"savedHere": "<b>{name}</b> is saved on this computer from before you signed up. Save it to your account to open it anywhere?",
+		"uploading": "Uploading media {n} of {total}…",
+		"savingTemplate": "Saving the template…",
+		"couldNotSave": "Could not save it to your account",
+		"save": "Save to my account",
+		"notNow": "Not now"
+	},
+	"pipelineHandoff": {
+		"guestNote": "Saved on this device. The download button below keeps a copy. <link>Sign up free</link> to move it into an account.",
+		"openFromAccount": "Open this from your account's editor to move it there.",
+		"starting": "Starting",
+		"couldNotMove": "Could not move it to your account",
+		"movedPartly": "Moved to your account. This copy stays on this device because some of it did not come across:",
+		"deviceOnly": "This pipeline is saved on this device only.",
+		"moveExplain": "Move it to your account: its videos go to My Files with their transcripts and vision data, and its templates, feeds and websites come too, every item they kept included. Nothing is transcribed or indexed again.",
+		"moving": "Moving…",
+		"move": "Move to my account"
+	},
+	"livePlayer": {
+		"notHere": "This playlist is not in this browser. Open the player from the Livestream panel of the editor it was made in.",
+		"gestureDetail": "A browser holds sound back until its window has been clicked once.",
+		"offDetail": "Turn Stream On in the editor’s Livestream panel. This window follows at once.",
+		"windowTitle": "Livestream player"
+	}
+}

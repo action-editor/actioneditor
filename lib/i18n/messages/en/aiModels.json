@@ -1,0 +1,478 @@
+{
+	"panel": {
+		"intro": "One in-browser model serves Generate, the AI Director and every task below unless a task has its own choice. Models are downloaded once and cached in your browser; larger models write better and need more memory.",
+		"memoryTitle": "Memory and loaded models",
+		"perTaskDiffer": "Per-task choices ({count} differ from the primary)",
+		"perTaskAllPrimary": "Per-task choices (all use the primary)",
+		"preloadIdle": "Preload the primary when idle (cached weights only)",
+		"localVideos": {
+			"title": "AI videos on this device",
+			"help": "A slide that asks for an AI video gets a camera move over its still, drawn in this browser, so it works without an account. Off composes the slide with a plain plate until a cloud box fills it. AI pictures are always made on a cloud box.",
+			"toggle": "Local in-browser AI videos"
+		},
+		"resetTasks": "Reset tasks to the primary",
+		"saved": "Saved",
+		"autoSaved": "Auto-saved per device"
+	},
+	"whereWorkRuns": {
+		"title": "Where work runs",
+		"introCloud": "Auto follows the rules in the docs: your own machine when it qualifies and nothing better is up, otherwise a cloud box. Pick a side to always try it first; the other remains the fallback. These choices follow your account into every browser you sign in from.",
+		"introGuest": "Without an account these run on this device. A free account keeps your work in your account.",
+		"introNoCloud": "Your plan runs these on this device. Cloud processing comes with the Action Editor plan.",
+		"introNoCloudNoPlans": "These run on this device. No plan with cloud processing is sold on this site.",
+		"signUpFree": "Sign up free",
+		"upgradeForCloud": "Upgrade for cloud processing",
+		"rentGpu": "Or connect your own GPU machine for images, video, narration and 3D under <link>My GPU</link>.",
+		"routes": {
+			"transcribeInBrowser": {
+				"label": "Transcription",
+				"help": "Whisper in this browser, or your studio and the transcription boxes."
+			},
+			"indexInBrowser": {
+				"label": "Vision index",
+				"help": "Faces, objects, appearance and on-screen text, who is talking, plus the looks-like search (CLIP, the same model a box runs). This device needs WebGPU or 8 cores and 1.2 GB free."
+			},
+			"understandInBrowser": {
+				"label": "Describe, ask and compare",
+				"help": "Qwen3-VL 2B in this browser (about 1.5 GB, downloaded once), or Qwen3-VL on a vision box: describe, ask, objects, OCR and compare, the scene timeline, the layout check after a render and the face compare."
+			},
+			"languageInBrowser": {
+				"label": "Social copy and clip ideas",
+				"help": "The in-browser model when it is loaded, or Qwen on your studio or an editor box."
+			},
+			"translateInBrowser": {
+				"label": "Translation",
+				"help": "opus-mt / M2M100 in this browser or on a box. Auto sends long scripts to the box first."
+			},
+			"voiceInBrowser": {
+				"label": "Voice",
+				"help": "Voiceovers and narration: the voices in this browser, or a cloud editor. Cloud first runs a voiceover on a cloud editor even while your editor is open."
+			}
+		},
+		"whereItRuns": "{task}: where it runs",
+		"thisDevice": "This device",
+		"machineFallback": {
+			"label": "When this machine can't run it",
+			"help": "Captions and the language model run on this machine. When its program or the model's file is missing, stop and say why, or let this browser run it (it downloads its own copy of the model). Either way you are told.",
+			"stop": "Stop and say why",
+			"browser": "Use this browser"
+		},
+		"stillInterval": {
+			"label": "Vision index still interval",
+			"help": "How often this device samples a video it indexes. Half a second holds for half an hour of video and one second for an hour; a longer file is sampled wider, never more than 2 s apart. A shorter interval finds more and takes longer.",
+			"every": "Every {seconds} s"
+		},
+		"generation": {
+			"title": "AI images and video",
+			"intro": "For each kind of work, tick where it may run and put them in order: the first one that is up takes it. These follow you to every device you sign in on, and AI agents' calls follow them too.",
+			"rows": {
+				"imageGen": {
+					"label": "Image generation",
+					"help": "Generate Image and editor_generate_image."
+				},
+				"imageEdit": {
+					"label": "Image edits",
+					"help": "Edit image, combining pictures and editor_compose_image."
+				},
+				"video": {
+					"label": "Video",
+					"help": "Animate image and silent scenes (editor_animate_image, editor_animate_scene without a script)."
+				},
+				"talking": {
+					"label": "Talking scenes",
+					"help": "A still and a script that speaks (editor_animate_scene with a script). Not on My GPU."
+				},
+				"interview": {
+					"label": "Street interviews",
+					"help": "Two people talking in a place (editor_interview). Not on My GPU."
+				},
+				"mesh": {
+					"label": "Product 3D",
+					"help": "A 3D model from one product photo (editor_generate_product_mesh). This computer's Local AI or the site; avatars and other 3D run on the site."
+				},
+				"room3d": {
+					"label": "Set rooms in 3D",
+					"help": "A set's room built in 3D from its photos (Bake room in the set editor). On your Hugging Face, wall photos are fixed on your ZeroGPU minutes and Blender builds the room on the studio's CPU; the model is saved to your own storage folder."
+				}
+			},
+			"runners": {
+				"desktop": "This computer (Local AI)",
+				"gpu": "My GPU machine",
+				"huggingface": "My Hugging Face",
+				"site": "This site"
+			},
+			"notes": {
+				"desktop": "only in the desktop app",
+				"gpu": "not connected (Settings → My GPU)",
+				"huggingface": "not connected (Settings → My GPU → Connections)",
+				"huggingfaceOn": "uses your ZeroGPU minutes; video is 5 s at 480p"
+			},
+			"model": "Model",
+			"models": {
+				"klein": "FLUX.2 klein (fast, holds the body)",
+				"qwen-edit-2511": "Qwen Image Edit 2511 (long instructions, text)",
+				"wan-14b": "Wan 2.2 14B (best, end frames)",
+				"wan-5b": "Wan 2.2 5B (faster, 5 s, no end frame)"
+			},
+			"useRunner": "Use {runner} for {task}",
+			"moveUp": "Move {runner} up for {task}",
+			"moveDown": "Move {runner} down for {task}",
+			"fallback": "When nothing ticked can take it, “When none of mine can take it” decides; with nothing of yours set up, this site runs it.",
+			"whenDown": {
+				"label": "When none of mine can take it",
+				"aria": "When none of your own can take {task}",
+				"choices": {
+					"ask": "Ask me the first time",
+					"wait": "Wait for mine",
+					"site": "Use this site"
+				},
+				"noSite": "Waits for yours: this site is not ticked.",
+				"askTitle": "{task}: none of yours can take it now",
+				"askBody": "{runners} can’t take this right now. Wait for one of them, or run it on this site instead (on your plan or credits)?",
+				"askLater": "Your answer is kept for this kind of work from now on. Change it in Settings → AI Models → Where work runs.",
+				"wait": "Wait for mine",
+				"site": "Use this site"
+			}
+		},
+		"nudity": {
+			"title": "Nudity check",
+			"help": "Every AI picture is checked by a nudity classifier (Marqo NSFW) on the cloud box before it is saved. It scores the whole picture: Standard discards pictures it rates clearly explicit and keeps borderline ones marked as suggestive. Strict also discards what Standard keeps as suggestive.",
+			"cloudLabel": "Images made on the cloud",
+			"cloudHelp": "Runs on the box before anything is stored. Standard is the most permissive the cloud allows.",
+			"cloudAria": "Nudity check for images made on the cloud"
+		},
+		"nudenetLevels": {
+			"off": "Off",
+			"standard": "Standard (cloud default)",
+			"strict": "Strict"
+		},
+		"machines": {
+			"title": "Exports, captions, narration and translation",
+			"intro": "For each kind of job, put the places it may run in order. When a job comes up, the first place that can take it does; if that fails, the next one does. Kept in this browser, and on your account when you're signed in.",
+			"noSpaces": "Link a Hugging Face Space in Settings → My GPU to add it here.",
+			"rows": {
+				"export": {
+					"label": "Video export",
+					"help": "MP4 and WebM exports."
+				},
+				"gif": {
+					"label": "GIF",
+					"help": "GIF exports."
+				},
+				"captions": {
+					"label": "Captions",
+					"help": "Captions from a clip's speech."
+				},
+				"narration": {
+					"label": "Narration",
+					"help": "Voiceovers from a script, in a built-in voice. A cloned voice always speaks on this device."
+				},
+				"translation": {
+					"label": "Translation",
+					"help": "Scripts and captions put into another language."
+				}
+			},
+			"places": {
+				"device": "This device",
+				"cloud": "Action Editor's cloud",
+				"space": "Your Space {name}",
+				"desktop": "The app on {name}"
+			},
+			"notes": {
+				"cloudNeedsAccount": "needs a free account"
+			},
+			"usePlace": "Use {place} for {task}",
+			"moveUp": "Move {place} up for {task}",
+			"moveDown": "Move {place} down for {task}",
+			"skipped": "A place that can't take the job is skipped: this device with no encoder at that size or no model for it, a Space without the tool, the cloud without an account."
+		},
+		"deviceRows": {
+			"runners": {
+				"here": "This browser",
+				"thisMachine": "This machine",
+				"site": "Cloud"
+			},
+			"auto": "Auto: the site decides each time",
+			"autoAria": "{task}: Auto",
+			"moveUp": "Move {runner} up for {task}",
+			"moveDown": "Move {runner} down for {task}"
+		}
+	},
+	"browserAi": {
+		"about": "about",
+		"aboutSize": "about {size}",
+		"families": {
+			"llm": "the AI model",
+			"kokoro": "Kokoro voice",
+			"whisper": "Whisper transcription",
+			"chatterbox": "Chatterbox voice clone",
+			"talking-portrait": "talking portrait",
+			"clip": "CLIP vision",
+			"text-embed": "meaning search",
+			"tesseract": "OCR",
+			"ffmpeg": "video tools",
+			"translate": "translation",
+			"nudenet": "nudity check",
+			"speakers": "who-is-talking voices",
+			"detector": "object detection",
+			"dino": "scene look",
+			"face-embed": "faces",
+			"ocr": "on-screen text",
+			"mediapipe-segmenter": "background removal",
+			"mediapipe-pose": "pose"
+		}
+	},
+	"picker": {
+		"scopes": {
+			"primary": {
+				"label": "Primary model",
+				"description": "Every task uses this model unless it has its own choice below. One model stays loaded across Generate and the AI Director."
+			},
+			"director": {
+				"label": "AI Director",
+				"description": "Built In AI answers from the GPU box. A browser model from 3B up answers in this tab and drives the same tools."
+			}
+		},
+		"categories": {
+			"clipping": {
+				"label": "Clipping",
+				"description": "Clip detection, scoring, and boundary refinement"
+			},
+			"contentWriting": {
+				"label": "Content Writing",
+				"description": "Social captions need at least a 4B model. Presenter scripts, AI Director, video templates, and slides"
+			},
+			"svgGraphics": {
+				"label": "SVG Graphics",
+				"description": "Generate vector graphics from text descriptions"
+			}
+		},
+		"models": {
+			"qwen3Vl2b": "The picture model for describe, ask, compare, objects and OCR in the tab: a desktop with room for 2 GB",
+			"qwen3_0_6b": "Small and fast for clip analysis. Social copy needs a 4B model, or it runs on the language box",
+			"qwen25Coder15b": "Code specialist — best small model for writing clean SVG markup",
+			"qwen3_1_7b": "Higher quality analysis — good for detailed social meta",
+			"phi35Mini": "Microsoft's reasoning model — strong structured output",
+			"qwen35_4b": "AI Director in the browser — plans slideshows and clips to a JSON schema (needs 6+ GB RAM)",
+			"qwen35_4bMlc": "WebGPU build of the AI Director's browser model (about 4 GB VRAM)",
+			"qwen35_9bMlc": "Highest-quality GPU model (WebGPU, 12 GB+ VRAM) — best social copy",
+			"qwen38_27b": "Clore llama-server Q4_K_M — never offered on phones"
+		},
+		"backends": {
+			"remote": "GPU box"
+		},
+		"starting": "Starting…",
+		"loadNote": {
+			"declined": "Not downloaded. Press Load when you want it.",
+			"declinedSize": "Not downloaded ({size}). Press Load when you want it.",
+			"busy": "Could not load: the AI in this browser is busy with other work. Try again when it finishes.",
+			"failed": "Could not load: {message}"
+		},
+		"notDownloadedAsk": "Not downloaded yet. You are asked before it downloads.",
+		"notDownloadedAskSize": "Not downloaded yet ({size}). You are asked before it downloads.",
+		"menu": {
+			"loadingPct": "Loading… {pct}%",
+			"ready": "Ready in this browser",
+			"couldNotLoad": "Could not load",
+			"notDownloaded": "Not downloaded yet",
+			"notDownloadedSize": "Not downloaded yet ({size})",
+			"loadsHere": "Loads in this browser",
+			"aiModel": "AI model",
+			"inThisBrowser": "In this browser",
+			"claudePlan": "Claude",
+			"claudePlanNote": "Answers come from Claude, on your own Claude plan. Claude asks you before the first one.",
+			"claudeModel": "Claude model",
+			"claudeAutoModel": "Automatic model",
+			"claudeEffort": "Thinking effort",
+			"claudeAutoEffort": "Automatic effort",
+			"claudeEffortLow": "Low effort",
+			"claudeEffortMedium": "Medium effort",
+			"claudeEffortHigh": "High effort",
+			"claudeFellBack": "{model} could not answer on your Claude plan, so Claude's usual model did.",
+			"yourKey": "Your key"
+		},
+		"loadedLower": "loaded",
+		"loaded": "Loaded",
+		"loadingBadge": "Loading",
+		"builtinOption": "{name} (GPU box)",
+		"ownKeyOption": "{name} (your key)",
+		"params": "{count} params",
+		"resident": "{size} resident",
+		"heavyShort": "Heavy for this device",
+		"waitingForAnswer": "Waiting for your answer…",
+		"loadingEllipsis": "Loading…",
+		"loadNow": "Load now",
+		"unload": "Unload",
+		"changeModel": "Change model",
+		"downloadSize": "Download: {size}",
+		"heavyWarning": "This model may be too large for this device and could load slowly or run out of memory. A smaller model is recommended.",
+		"loadedNow": "Loaded now: {model}. Loading this one replaces it once nothing is using it.",
+		"loadingModel": "Loading Model…",
+		"loadNamed": "Load {model}",
+		"loadModel": "Load Model"
+	},
+	"status": {
+		"sources": {
+			"override": "your setting",
+			"aiWindow": "the AI window",
+			"proven": "what this browser has held",
+			"staircase": "a memory test",
+			"crowdPrior": "similar devices",
+			"gpuTable": "the GPU model",
+			"heapLimit": "the JS heap limit",
+			"deviceMemory": "Chrome's deviceMemory",
+			"default": "a default"
+		},
+		"preload": {
+			"notStarted": "Idle preload: not started",
+			"loading": "Loading {model}…",
+			"warm": "{model} is warm",
+			"failed": "Preload failed: {reason}",
+			"waitingPressure": "Idle preload: waiting for memory pressure to ease ({level})",
+			"idle": "Idle preload: {reason}",
+			"reasons": {
+				"preloadOff": "off in your settings",
+				"freePolicy": "off: this machine frees models aggressively",
+				"mobile": "off on phones",
+				"saveData": "off while Data Saver is on",
+				"alreadyLoaded": "a model is already loaded",
+				"blocked": "paused: this model crashed the tab recently",
+				"cacheUnknown": "waiting: cannot tell whether the model is downloaded",
+				"notCached": "waiting: the model is not downloaded yet (first use downloads it)",
+				"hidden": "waiting for this tab to be visible",
+				"noInteraction": "waiting for a first click or keypress",
+				"inputRecent": "waiting for {seconds} s without input",
+				"workRunning": "waiting for the running job to finish",
+				"leaseActive": "waiting: another model is loading or in use",
+				"wouldEvict": "waiting: loading it would push another model out"
+			}
+		},
+		"probe": {
+			"gpu": "GPU: {name} ({where}) · {build}",
+			"gpuClass": {
+				"unified": "unified memory",
+				"integrated": "integrated",
+				"discrete": "discrete"
+			},
+			"build": {
+				"wllamaGpu": "wllama GPU build",
+				"webllmOnly": "WebLLM only"
+			},
+			"cpu": "CPU: {threads, plural, one {# thread} other {# threads}}",
+			"cpuNotIsolated": "CPU: {threads, plural, one {# thread} other {# threads}}, not isolated"
+		},
+		"staircaseNotMeasured": "not measured",
+		"staircaseConfirmed": "{size} confirmed",
+		"ago": {
+			"seconds": "{count}s ago",
+			"minutes": "{count} min ago",
+			"hours": "{count} h ago"
+		},
+		"where": {
+			"worker": "this browser's shared AI worker",
+			"otherTab": "another tab of this browser"
+		},
+		"remoteCall": {
+			"asking": "{what}: asking {where}…",
+			"running": "{what}: running in {where}",
+			"waiting": "{what}, loaded in {where}: waiting behind {jobs, plural, one {# job} other {# jobs}}",
+			"waitingTabs": "{what}, loaded in {where}: waiting behind {jobs, plural, one {# job} other {# jobs}} from {tabs, plural, one {# other tab} other {# other tabs}}"
+		},
+		"otherTabsBar": "Other tabs and hidden editor sessions",
+		"entry": {
+			"loading": "loading",
+			"ready": "ready",
+			"unloading": "unloading",
+			"failed": "failed",
+			"loadedOnce": "Loaded once for the whole browser; its memory is counted there",
+			"inWhere": "in {where}",
+			"estimatedTitle": "Estimated from a table, not measured",
+			"estimated": "est.",
+			"gpuBytes": "{size} GPU",
+			"sharedTitle": "Other tabs of this browser use this copy instead of loading their own; it is not unloaded while they do",
+			"sharedWith": "shared with {tabs, plural, one {# tab} other {# tabs}}",
+			"sharedWithWaiting": "shared with {tabs, plural, one {# tab} other {# tabs}}, {queued} waiting",
+			"keptForOthers": "kept for other tabs",
+			"inUse": "{count} in use",
+			"unpin": "Unpin: allow unloading when memory is needed",
+			"pin": "Pin: keep loaded",
+			"cannotUnload": "In use; cannot unload now",
+			"unloadNow": "Unload now"
+		},
+		"inBrowserAi": "In-browser AI",
+		"chipTitle": "In-browser AI memory",
+		"chip": "AI",
+		"chipModels": "AI · {count, plural, one {# model} other {# models}} · {size}",
+		"pressureShort": {
+			"ok": "ok",
+			"elevated": "elevated",
+			"critical": "critical"
+		},
+		"starting": "Browser AI is starting…",
+		"pressure": {
+			"ok": "OK",
+			"elevated": "Memory getting tight",
+			"critical": "Low memory: pausing idle AI work"
+		},
+		"modeNow": {
+			"observe": "watching only",
+			"soft": "frees idle models",
+			"enforce": "enforcing budget"
+		},
+		"loaded": "{size} loaded",
+		"loadedWithOthers": "{size} loaded + {other} in {count, plural, one {# other tab} other {# other tabs}}",
+		"budgetShared": "budget {ram} shared RAM/GPU",
+		"budgetSplit": "budget {ram} · GPU {vram}",
+		"budgetPending": "budget pending",
+		"memoryAbout": "Memory: about {size}",
+		"memoryFrom": "(from {source})",
+		"chromeCap": ", Chrome only says 8 GB or more",
+		"policyNow": "policy {policy}",
+		"policies": {
+			"auto": "Auto",
+			"pin": "Keep models loaded",
+			"balanced": "Balanced",
+			"free": "Free aggressively"
+		},
+		"noModels": "No models loaded.",
+		"othersTitle": "Loaded in other tabs of this browser (counted in the budget above):",
+		"sharedWorker": "shared worker",
+		"aiWindow": {
+			"connected": "Connected: {threads, plural, one {# thread} other {# threads}}",
+			"using": "using {size}",
+			"cachedThere": "{size} cached there",
+			"opening": "Opening…",
+			"lost": "The AI window stopped answering.",
+			"notOpen": "Not open. Opens a small window where language models run on {threads, plural, one {# thread} other {# threads}} instead of 1, with exact memory figures.",
+			"title": "AI window",
+			"close": "Close",
+			"open": "Open AI window",
+			"onStart": "On start",
+			"remindMe": "Remind me",
+			"alwaysOffer": "Always offer",
+			"never": "Never",
+			"clearing": "Clearing…",
+			"clearCaches": "Clear caches in the window"
+		},
+		"controls": {
+			"mode": "Mode",
+			"observe": "Watch only",
+			"soft": "Free idle models",
+			"enforce": "Enforce budget",
+			"policy": "Policy",
+			"advanced": "Advanced",
+			"ramBudget": "RAM budget (GB)",
+			"gpuBudget": "GPU budget (GB)",
+			"autoPlaceholder": "auto",
+			"memoryTest": "Memory test: {result}",
+			"measuring": "Measuring… {size}",
+			"measure": "Measure my computer",
+			"cached": "Cached models: {size}",
+			"cachedOf": "Cached models: {size} of {quota}",
+			"mayEvict": "(Chrome may evict)",
+			"clearCaches": "Clear model caches",
+			"pausedAfterCrash": "Paused after a crash:",
+			"allowAgain": "Allow this model again"
+		}
+	}
+}

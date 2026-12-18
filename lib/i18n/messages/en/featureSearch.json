@@ -1,0 +1,208 @@
+{
+	"modal": {
+		"title": "Search effects",
+		"placeholderForType": "Search effects for {type} clip...",
+		"placeholderNoClip": "Select a clip first to search effects",
+		"clearSearch": "Clear search",
+		"noClipTitle": "No clip selected",
+		"noClipHint": "Select a clip on the timeline to browse available effects",
+		"noResultsTitle": "No effects found",
+		"noResultsHint": "Try a different search term or category",
+		"toSelect": "↵ to select",
+		"countForType": "{count, plural, one {# effect} other {# effects}} for <b>{type}</b> clip",
+		"navigate": "↑↓ Navigate",
+		"select": "↵ Select",
+		"close": "ESC Close"
+	},
+	"clipTypes": {
+		"video": "video",
+		"audio": "audio",
+		"image": "image",
+		"text": "text",
+		"shape": "shape",
+		"svg": "SVG",
+		"sticker": "sticker",
+		"presenter": "presenter",
+		"lottie": "Lottie",
+		"plugin": "graphic"
+	},
+	"categories": {
+		"all": "All",
+		"ai": "AI",
+		"audio": "Audio",
+		"time": "Time",
+		"assets": "Assets",
+		"positionSize": "Position & Size",
+		"compositing": "Compositing",
+		"animation": "Animation",
+		"video": "Video",
+		"text": "Text",
+		"shapes": "Shapes"
+	},
+	"items": {
+		"auto-captions": {
+			"name": "AI Auto-Captions",
+			"description": "Caption a video or audio clip — from its script when we wrote one, otherwise by transcribing it"
+		},
+		"background-removal": {
+			"name": "Background Removal",
+			"description": "AI-powered background removal"
+		},
+		"auto-reframe": {
+			"name": "Auto Reframe",
+			"description": "AI-powered aspect ratio reframing"
+		},
+		"auto-cut-silence": {
+			"name": "Auto Cut Silence",
+			"description": "Automatically remove silent sections"
+		},
+		"talking-portrait": {
+			"name": "Local Talking Portrait",
+			"description": "Turn a still and a script into a talking clip in the browser"
+		},
+		"presenter": {
+			"name": "AI Presenter & Voice",
+			"description": "Edit a presenter's character, script and voice, then re-generate"
+		},
+		"presenter-add": {
+			"name": "Add AI Presenter",
+			"description": "Add a 3D avatar or talking character that speaks a script"
+		},
+		"voiceover": {
+			"name": "AI Voiceover",
+			"description": "Write a script and pick the voice that reads it, then re-generate"
+		},
+		"beat-sync": {
+			"name": "Beat Sync",
+			"description": "Sync clips to audio beats"
+		},
+		"beat-markers": {
+			"name": "Beat Markers & Cuts",
+			"description": "Detect tempo, mark beats on the timeline, and cut on the beat"
+		},
+		"music-library": {
+			"name": "Music & Sound Effects",
+			"description": "Browse royalty-free music and sound effects"
+		},
+		"markers": {
+			"name": "Markers",
+			"description": "Label points on the timeline and jump between them"
+		},
+		"media-library": {
+			"name": "Media Library",
+			"description": "Import, search, and drag project assets onto the timeline"
+		},
+		"record": {
+			"name": "Record",
+			"description": "Capture screen, webcam, or microphone into the library"
+		},
+		"cloud-sources": {
+			"name": "Cloud Sources",
+			"description": "Browse GHL and shared storage, and pick upload destinations"
+		},
+		"project-folders": {
+			"name": "Project Folders",
+			"description": "Browse the project's media folders"
+		},
+		"transform": {
+			"name": "Transform",
+			"description": "Position, scale, rotate, and opacity"
+		},
+		"crop": {
+			"name": "Crop",
+			"description": "Crop and frame the clip"
+		},
+		"speed": {
+			"name": "Speed & Direction",
+			"description": "Control playback speed and direction"
+		},
+		"alignment": {
+			"name": "Alignment",
+			"description": "Align and distribute elements on canvas"
+		},
+		"blending": {
+			"name": "Blend Mode",
+			"description": "Layer blend modes and compositing"
+		},
+		"transform-3d": {
+			"name": "3D Transforms",
+			"description": "3D rotation and perspective effects"
+		},
+		"keyframes": {
+			"name": "Keyframes",
+			"description": "Animate properties over time"
+		},
+		"transitions": {
+			"name": "Entry/Exit Transitions",
+			"description": "Clip entry and exit transitions"
+		},
+		"motion-presets": {
+			"name": "Motion Presets",
+			"description": "Pre-built motion animations"
+		},
+		"motion-path": {
+			"name": "Motion Path",
+			"description": "Animate position along a path"
+		},
+		"particle-effects": {
+			"name": "Particle Effects",
+			"description": "Visual particle systems"
+		},
+		"emphasis-animation": {
+			"name": "Emphasis Animation",
+			"description": "Looping emphasis animations"
+		},
+		"motion-tracking": {
+			"name": "Motion Tracking",
+			"description": "Track motion and attach elements"
+		},
+		"video-effects": {
+			"name": "Video Effects",
+			"description": "Brightness, contrast, saturation, blur, sharpen"
+		},
+		"green-screen": {
+			"name": "Green Screen",
+			"description": "Chroma key for green/blue screen removal"
+		},
+		"pip": {
+			"name": "Picture-in-Picture",
+			"description": "Position clips as picture-in-picture overlays"
+		},
+		"masking": {
+			"name": "Masking",
+			"description": "Shape masks to reveal or hide areas"
+		},
+		"color-grading": {
+			"name": "Color Grading",
+			"description": "Color wheels, curves, LUTs, and HSL adjustments"
+		},
+		"audio-effects": {
+			"name": "Audio Effects",
+			"description": "EQ, compressor, reverb, and more"
+		},
+		"audio-ducking": {
+			"name": "Audio Ducking",
+			"description": "Auto-duck music under voice"
+		},
+		"text-properties": {
+			"name": "Text Properties",
+			"description": "Font, size, color, and text styling"
+		},
+		"text-animation": {
+			"name": "Text Animation",
+			"description": "Animate text with presets"
+		},
+		"shape-properties": {
+			"name": "Shape Properties",
+			"description": "Shape fill, stroke, and effects"
+		},
+		"clip-settings": {
+			"name": "Clip Settings",
+			"description": "The settings of a clip kind such as a countdown"
+		},
+		"lottie-playback": {
+			"name": "Lottie Playback",
+			"description": "Loop and speed of a Lottie animation"
+		}
+	}
+}

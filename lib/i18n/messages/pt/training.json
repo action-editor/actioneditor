@@ -1,0 +1,41 @@
+{
+	"railLabel": "cursos",
+	"openCourse": "Abrir {name}",
+	"writeTraining": "Escrever treinamento",
+	"toursTitle": "Tours",
+	"toursSummary": "Conheça o editor, uma parte de cada vez.",
+	"panel": {
+		"search": "Buscar aulas",
+		"close": "Fechar",
+		"collapse": "Recolher o painel",
+		"noLessons": "Ainda não há aulas.",
+		"noResults": "Nenhuma aula corresponde.",
+		"free": "Grátis",
+		"locked": "Bloqueada",
+		"finished": "Concluída",
+		"draft": "Rascunho",
+		"progress": "{done} de {total} concluídas",
+		"loading": "Carregando…",
+		"error": "Não foi possível carregar o treinamento.",
+		"retry": "Tentar de novo"
+	},
+	"lesson": {
+		"back": "Voltar ao editor",
+		"markFinished": "Marcar como concluída",
+		"finished": "Concluída",
+		"next": "Próxima aula",
+		"previous": "Aula anterior",
+		"startTour": "Iniciar o tour",
+		"lockedTitle": "Esta aula está bloqueada",
+		"lockedBody": "Faz parte do treinamento pago deste site.",
+		"signIn": "Entrar",
+		"loading": "Carregando…",
+		"notFound": "Esta aula não está disponível.",
+		"videoError": "Não foi possível reproduzir o vídeo."
+	},
+	"kinds": {
+		"article": "Artigo",
+		"video": "Vídeo",
+		"tour": "Tour"
+	}
+}

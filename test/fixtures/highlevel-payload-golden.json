@@ -1,0 +1,2048 @@
+{
+	"facebook: platform copy, no settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "First platform description.\n\n#first #MassiveIndustry",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"facebookPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"facebook: platform copy with settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "First platform description.\n\n#first #MassiveIndustry",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"facebookPostDetails": {
+				"type": "reel"
+			}
+		},
+		"readded": []
+	},
+	"facebook: platform copy with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "For this account.\nFirst platform description.\nPaid partnership.\n\n#first #MassiveIndustry",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"facebookPostDetails": {
+				"type": "reel"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"facebook: per-account override": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "Reviewer wrote this.\n\n#one #two #three",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"facebookPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"facebook: per-account override with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "For this account.\nReviewer wrote this.\nPaid partnership.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"facebookPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"facebook: account variant": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "For this account.\nVariant for the account.\nPaid partnership.\n\n#variant",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"facebookPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"facebook: versions only": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "Version description.\n\n#v1",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"facebookPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"facebook: falls back to the first platform": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "Other version.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"facebookPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"facebook: no copy at all, no clip title, post now": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mov",
+					"url": "https://cdn.example.com/source/video.mov?x=1"
+				}
+			],
+			"facebookPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"facebook: time already passed": {
+		"payload": {
+			"accountIds": [
+				"ghl_facebook"
+			],
+			"summary": "First platform description.\n\n#first #MassiveIndustry",
+			"type": "post",
+			"media": [
+				{
+					"type": "image/png",
+					"url": "https://cdn.example.com/a.png"
+				}
+			],
+			"facebookPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"instagram: platform copy, no settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "A instagram description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"instagramPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"instagram: platform copy with settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "A instagram description.\nSecond line.\n\n#alpha #beta",
+			"type": "story",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"instagramPostDetails": {
+				"type": "story",
+				"showOnFeed": false,
+				"publishViaPushNotification": true,
+				"publisherNote": "note"
+			}
+		},
+		"readded": []
+	},
+	"instagram: platform copy with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "For this account.\nA instagram description.\nSecond line.\nPaid partnership.\n\n#alpha #beta",
+			"type": "story",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"instagramPostDetails": {
+				"type": "story",
+				"showOnFeed": false,
+				"publishViaPushNotification": true,
+				"publisherNote": "note"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"instagram: per-account override": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "Reviewer wrote this.\n\n#one #two #three",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"instagramPostDetails": {
+				"type": "post",
+				"showOnFeed": false,
+				"publishViaPushNotification": true,
+				"publisherNote": "note"
+			}
+		},
+		"readded": []
+	},
+	"instagram: per-account override with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "For this account.\nReviewer wrote this.\nPaid partnership.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"instagramPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"instagram: account variant": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "For this account.\nVariant for the account.\nPaid partnership.\n\n#variant",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"instagramPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"instagram: versions only": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "Version description.\n\n#v1",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"instagramPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"instagram: falls back to the first platform": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "Other version.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"instagramPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"instagram: no copy at all, no clip title, post now": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mov",
+					"url": "https://cdn.example.com/source/video.mov?x=1"
+				}
+			],
+			"instagramPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"instagram: time already passed": {
+		"payload": {
+			"accountIds": [
+				"ghl_instagram"
+			],
+			"summary": "A instagram description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "image/png",
+					"url": "https://cdn.example.com/a.png"
+				}
+			],
+			"instagramPostDetails": {
+				"type": "post"
+			}
+		},
+		"readded": []
+	},
+	"youtube: platform copy, no settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "A youtube description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"youtubePostDetails": {
+				"type": "video",
+				"title": "This is a very long generated title that keeps going well past one hundred characters.",
+				"privacyLevel": "public"
+			}
+		},
+		"readded": []
+	},
+	"youtube: platform copy with settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "A youtube description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"youtubePostDetails": {
+				"type": "short",
+				"title": "This is a very long generated title that keeps going well past one hundred characters.",
+				"privacyLevel": "unlisted"
+			}
+		},
+		"readded": []
+	},
+	"youtube: platform copy with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "For this account.\nA youtube description.\nSecond line.\nPaid partnership.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"youtubePostDetails": {
+				"type": "short",
+				"title": "[AD] This is a very long generated title that keeps going well past one hundred characters.",
+				"privacyLevel": "unlisted"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"youtube: per-account override": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "Reviewer wrote this.\n\n#one #two #three",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"youtubePostDetails": {
+				"type": "video",
+				"title": "Override title",
+				"privacyLevel": "private"
+			}
+		},
+		"readded": []
+	},
+	"youtube: per-account override with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "For this account.\nReviewer wrote this.\nPaid partnership.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"youtubePostDetails": {
+				"type": "video",
+				"title": "[AD] This is a very long generated title that keeps going well past one hundred characters.",
+				"privacyLevel": "public"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"youtube: account variant": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "For this account.\nVariant for the account.\nPaid partnership.\n\n#variant",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"youtubePostDetails": {
+				"type": "video",
+				"title": "[AD] Variant YT",
+				"privacyLevel": "public"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"youtube: versions only": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "Version description.\n\n#v1",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"youtubePostDetails": {
+				"type": "video",
+				"title": "Clip title",
+				"privacyLevel": "public"
+			}
+		},
+		"readded": []
+	},
+	"youtube: falls back to the first platform": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "Other version.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"youtubePostDetails": {
+				"type": "video",
+				"title": "Clip title",
+				"privacyLevel": "public"
+			}
+		},
+		"readded": []
+	},
+	"youtube: no copy at all, no clip title, post now": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mov",
+					"url": "https://cdn.example.com/source/video.mov?x=1"
+				}
+			],
+			"youtubePostDetails": {
+				"type": "video",
+				"title": "New post",
+				"privacyLevel": "public"
+			}
+		},
+		"readded": []
+	},
+	"youtube: time already passed": {
+		"payload": {
+			"accountIds": [
+				"ghl_youtube"
+			],
+			"summary": "A youtube description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "image/png",
+					"url": "https://cdn.example.com/a.png"
+				}
+			],
+			"youtubePostDetails": {
+				"type": "video",
+				"title": "This is a very long generated title that keeps going well past one hundred characters.",
+				"privacyLevel": "public"
+			}
+		},
+		"readded": []
+	},
+	"tiktok: platform copy, no settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "A tiktok description.\nSecond line.\n\n#alpha #beta",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"tiktokPostDetails": {
+				"privacyLevel": "PUBLIC_TO_EVERYONE"
+			}
+		},
+		"readded": []
+	},
+	"tiktok: platform copy with settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "A tiktok description.\nSecond line.\n\n#alpha #beta",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"tiktokPostDetails": {
+				"privacyLevel": "SELF_ONLY",
+				"enableComment": false,
+				"enableDuet": true,
+				"enableStitch": false,
+				"videoDisclosure": true,
+				"promoteYourBrand": true,
+				"promoteOtherBrand": false
+			}
+		},
+		"readded": []
+	},
+	"tiktok: platform copy with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "For this account.\nA tiktok description.\nSecond line.\nPaid partnership.\n\n#alpha #beta",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"tiktokPostDetails": {
+				"privacyLevel": "SELF_ONLY",
+				"enableComment": false,
+				"enableDuet": true,
+				"enableStitch": false,
+				"videoDisclosure": true,
+				"promoteYourBrand": true,
+				"promoteOtherBrand": false
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"tiktok: per-account override": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "Reviewer wrote this.\n\n#one #two #three",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"tiktokPostDetails": {
+				"privacyLevel": "private",
+				"enableComment": false,
+				"enableDuet": true,
+				"enableStitch": false,
+				"videoDisclosure": true,
+				"promoteYourBrand": true,
+				"promoteOtherBrand": false
+			}
+		},
+		"readded": []
+	},
+	"tiktok: per-account override with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "For this account.\nReviewer wrote this.\nPaid partnership.",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"tiktokPostDetails": {
+				"privacyLevel": "PUBLIC_TO_EVERYONE"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"tiktok: account variant": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "For this account.\nVariant for the account.\nPaid partnership.\n\n#variant",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"tiktokPostDetails": {
+				"privacyLevel": "PUBLIC_TO_EVERYONE"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"tiktok: versions only": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "Version description.\n\n#v1",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"tiktokPostDetails": {
+				"privacyLevel": "PUBLIC_TO_EVERYONE"
+			}
+		},
+		"readded": []
+	},
+	"tiktok: falls back to the first platform": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "Other version.",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"tiktokPostDetails": {
+				"privacyLevel": "PUBLIC_TO_EVERYONE"
+			}
+		},
+		"readded": []
+	},
+	"tiktok: no copy at all, no clip title, post now": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "",
+			"type": "reel",
+			"media": [
+				{
+					"type": "video/mov",
+					"url": "https://cdn.example.com/source/video.mov?x=1"
+				}
+			],
+			"tiktokPostDetails": {
+				"privacyLevel": "PUBLIC_TO_EVERYONE"
+			}
+		},
+		"readded": []
+	},
+	"tiktok: time already passed": {
+		"payload": {
+			"accountIds": [
+				"ghl_tiktok"
+			],
+			"summary": "A tiktok description.\nSecond line.\n\n#alpha #beta",
+			"type": "reel",
+			"media": [
+				{
+					"type": "image/png",
+					"url": "https://cdn.example.com/a.png"
+				}
+			],
+			"tiktokPostDetails": {
+				"privacyLevel": "PUBLIC_TO_EVERYONE"
+			}
+		},
+		"readded": []
+	},
+	"linkedin: platform copy, no settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "A linkedin description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"linkedinPostDetails": {}
+		},
+		"readded": []
+	},
+	"linkedin: platform copy with settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "A linkedin description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"linkedinPostDetails": {
+				"postAsPdf": true,
+				"pdfTitle": "Deck"
+			}
+		},
+		"readded": []
+	},
+	"linkedin: platform copy with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "For this account.\nA linkedin description.\nSecond line.\nPaid partnership.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"linkedinPostDetails": {
+				"postAsPdf": true,
+				"pdfTitle": "Deck"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"linkedin: per-account override": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "Reviewer wrote this.\n\n#one #two #three",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"linkedinPostDetails": {
+				"postAsPdf": true,
+				"pdfTitle": "Deck"
+			}
+		},
+		"readded": []
+	},
+	"linkedin: per-account override with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "For this account.\nReviewer wrote this.\nPaid partnership.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"linkedinPostDetails": {}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"linkedin: account variant": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "For this account.\nVariant for the account.\nPaid partnership.\n\n#variant",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"linkedinPostDetails": {}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"linkedin: versions only": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "Version description.\n\n#v1",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"linkedinPostDetails": {}
+		},
+		"readded": []
+	},
+	"linkedin: falls back to the first platform": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "Other version.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"linkedinPostDetails": {}
+		},
+		"readded": []
+	},
+	"linkedin: no copy at all, no clip title, post now": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mov",
+					"url": "https://cdn.example.com/source/video.mov?x=1"
+				}
+			],
+			"linkedinPostDetails": {}
+		},
+		"readded": []
+	},
+	"linkedin: time already passed": {
+		"payload": {
+			"accountIds": [
+				"ghl_linkedin"
+			],
+			"summary": "A linkedin description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "image/png",
+					"url": "https://cdn.example.com/a.png"
+				}
+			],
+			"linkedinPostDetails": {}
+		},
+		"readded": []
+	},
+	"pinterest: platform copy, no settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "A pinterest description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"pinterestPostDetails": {
+				"title": "A pin title"
+			}
+		},
+		"readded": []
+	},
+	"pinterest: platform copy with settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "A pinterest description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"pinterestPostDetails": {
+				"title": "Configured pin title",
+				"link": "https://example.com/p",
+				"pinterestBoards": [
+					{
+						"accountId": "ghl_pinterest",
+						"boards": [
+							"board1"
+						]
+					}
+				]
+			}
+		},
+		"readded": []
+	},
+	"pinterest: platform copy with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "For this account.\nA pinterest description.\nSecond line.\nPaid partnership.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"pinterestPostDetails": {
+				"title": "[AD] Configured pin title",
+				"link": "https://example.com/p",
+				"pinterestBoards": [
+					{
+						"accountId": "ghl_pinterest",
+						"boards": [
+							"board1"
+						]
+					}
+				]
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"pinterest: per-account override": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "Reviewer wrote this.\n\n#one #two #three",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"pinterestPostDetails": {
+				"title": "Override title",
+				"link": "https://example.com/p",
+				"pinterestBoards": [
+					{
+						"accountId": "ghl_pinterest",
+						"boards": [
+							"board1"
+						]
+					}
+				]
+			}
+		},
+		"readded": []
+	},
+	"pinterest: per-account override with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "For this account.\nReviewer wrote this.\nPaid partnership.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"pinterestPostDetails": {
+				"title": "[AD] A pin title"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"pinterest: account variant": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "For this account.\nVariant for the account.\nPaid partnership.\n\n#variant",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"pinterestPostDetails": {
+				"title": "[AD] Variant pin"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"pinterest: versions only": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "Version description.\n\n#v1",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"pinterestPostDetails": {
+				"title": "Clip title"
+			}
+		},
+		"readded": []
+	},
+	"pinterest: falls back to the first platform": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "Other version.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"pinterestPostDetails": {
+				"title": "Clip title"
+			}
+		},
+		"readded": []
+	},
+	"pinterest: no copy at all, no clip title, post now": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mov",
+					"url": "https://cdn.example.com/source/video.mov?x=1"
+				}
+			],
+			"pinterestPostDetails": {
+				"title": "New post"
+			}
+		},
+		"readded": []
+	},
+	"pinterest: time already passed": {
+		"payload": {
+			"accountIds": [
+				"ghl_pinterest"
+			],
+			"summary": "A pinterest description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "image/png",
+					"url": "https://cdn.example.com/a.png"
+				}
+			],
+			"pinterestPostDetails": {
+				"title": "A pin title"
+			}
+		},
+		"readded": []
+	},
+	"google_business: platform copy, no settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "A google_business description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"gmbPostDetails": {
+				"gmbEventType": "STANDARD"
+			}
+		},
+		"readded": []
+	},
+	"google_business: platform copy with settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "A google_business description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"gmbPostDetails": {
+				"gmbEventType": "OFFER",
+				"title": "Offer",
+				"offerTitle": "Half off",
+				"startDate": "2099-01-01",
+				"endDate": "2099-01-02",
+				"actionType": "LEARN_MORE",
+				"url": "https://example.com",
+				"couponCode": "HALF",
+				"redeemOnlineUrl": "https://example.com/r",
+				"termsConditions": "Terms"
+			}
+		},
+		"readded": []
+	},
+	"google_business: platform copy with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "For this account.\nA google_business description.\nSecond line.\nPaid partnership.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"gmbPostDetails": {
+				"gmbEventType": "OFFER",
+				"title": "Offer",
+				"offerTitle": "Half off",
+				"startDate": "2099-01-01",
+				"endDate": "2099-01-02",
+				"actionType": "LEARN_MORE",
+				"url": "https://example.com",
+				"couponCode": "HALF",
+				"redeemOnlineUrl": "https://example.com/r",
+				"termsConditions": "Terms"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"google_business: per-account override": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "Reviewer wrote this.\n\n#one #two #three",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"gmbPostDetails": {
+				"gmbEventType": "OFFER",
+				"title": "Override title",
+				"offerTitle": "Half off",
+				"startDate": "2099-01-01",
+				"endDate": "2099-01-02",
+				"actionType": "LEARN_MORE",
+				"url": "https://example.com",
+				"couponCode": "HALF",
+				"redeemOnlineUrl": "https://example.com/r",
+				"termsConditions": "Terms"
+			}
+		},
+		"readded": []
+	},
+	"google_business: per-account override with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "For this account.\nReviewer wrote this.\nPaid partnership.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"gmbPostDetails": {
+				"gmbEventType": "STANDARD"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"google_business: account variant": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "For this account.\nVariant for the account.\nPaid partnership.\n\n#variant",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"gmbPostDetails": {
+				"gmbEventType": "STANDARD"
+			}
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"google_business: versions only": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "Version description.\n\n#v1",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"gmbPostDetails": {
+				"gmbEventType": "STANDARD"
+			}
+		},
+		"readded": []
+	},
+	"google_business: falls back to the first platform": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "Other version.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled",
+			"gmbPostDetails": {
+				"gmbEventType": "STANDARD"
+			}
+		},
+		"readded": []
+	},
+	"google_business: no copy at all, no clip title, post now": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mov",
+					"url": "https://cdn.example.com/source/video.mov?x=1"
+				}
+			],
+			"gmbPostDetails": {
+				"gmbEventType": "STANDARD"
+			}
+		},
+		"readded": []
+	},
+	"google_business: time already passed": {
+		"payload": {
+			"accountIds": [
+				"ghl_google_business"
+			],
+			"summary": "A google_business description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "image/png",
+					"url": "https://cdn.example.com/a.png"
+				}
+			],
+			"gmbPostDetails": {
+				"gmbEventType": "STANDARD"
+			}
+		},
+		"readded": []
+	},
+	"threads: platform copy, no settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "A threads description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"threads: platform copy with settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "A threads description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"threads: platform copy with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "For this account.\nA threads description.\nSecond line.\nPaid partnership.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"threads: per-account override": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "Reviewer wrote this.\n\n#one #two #three",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"threads: per-account override with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "For this account.\nReviewer wrote this.\nPaid partnership.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"threads: account variant": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "For this account.\nVariant for the account.\nPaid partnership.\n\n#variant",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"threads: versions only": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "Version description.\n\n#v1",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"threads: falls back to the first platform": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "Other version.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"threads: no copy at all, no clip title, post now": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mov",
+					"url": "https://cdn.example.com/source/video.mov?x=1"
+				}
+			]
+		},
+		"readded": []
+	},
+	"threads: time already passed": {
+		"payload": {
+			"accountIds": [
+				"ghl_threads"
+			],
+			"summary": "A threads description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "image/png",
+					"url": "https://cdn.example.com/a.png"
+				}
+			]
+		},
+		"readded": []
+	},
+	"x: platform copy, no settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "A x description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"x: platform copy with settings": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "A x description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"x: platform copy with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "For this account.\nA x description.\nSecond line.\nPaid partnership.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"x: per-account override": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "Reviewer wrote this.\n\n#one #two #three",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"x: per-account override with required text": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "For this account.\nReviewer wrote this.\nPaid partnership.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"x: account variant": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "For this account.\nVariant for the account.\nPaid partnership.\n\n#variant",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": [
+			[
+				"Paid partnership.",
+				"For this account.",
+				"[AD]"
+			]
+		]
+	},
+	"x: versions only": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "Version description.\n\n#v1",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"x: falls back to the first platform": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "Other version.",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mp4",
+					"url": "https://cdn.example.com/out/clip.mp4"
+				}
+			],
+			"scheduleDate": "2099-01-01T12:00:00.000Z",
+			"status": "scheduled"
+		},
+		"readded": []
+	},
+	"x: no copy at all, no clip title, post now": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "",
+			"type": "post",
+			"media": [
+				{
+					"type": "video/mov",
+					"url": "https://cdn.example.com/source/video.mov?x=1"
+				}
+			]
+		},
+		"readded": []
+	},
+	"x: time already passed": {
+		"payload": {
+			"accountIds": [
+				"ghl_x"
+			],
+			"summary": "A x description.\nSecond line.\n\n#alpha #beta",
+			"type": "post",
+			"media": [
+				{
+					"type": "image/png",
+					"url": "https://cdn.example.com/a.png"
+				}
+			]
+		},
+		"readded": []
+	}
+}

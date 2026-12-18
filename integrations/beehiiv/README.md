@@ -1,0 +1,48 @@
+# BeeHiiv
+
+The newsletter list (the Action Editor Newsletter). One of the app's marketing providers: core
+`lib/marketing` announces what happened to a person and this integration keeps the list up to
+date from it.
+
+**Optional.** Without `BEEHIIV_API_KEY` nobody is subscribed anywhere, the Settings card shows
+"Not subscribed", and the HighLevel referral welcome and reminders are not sent (nothing marks
+them sent, so they go out once a list provider is on). HighLevel's contact tags carry on.
+
+## Who owns what
+
+- **The core** (`lib/marketing`) owns consent (`users.email_opt_in`, asked once at sign-in, the
+  Settings toggle), the events (signed up, newsletter yes/no, paid, lifetime licence, referral
+  phase), the record (`marketing_subscriptions`, `marketing_events`) and when the welcome and
+  reminders count as sent.
+- **This integration** turns those events into BeeHiiv calls and reports back the subscription id
+  and status:
+
+| Event | On BeeHiiv |
+|---|---|
+| newsletter yes | subscribe or reactivate (welcome email on, double opt-in off, `utm_source` = where they said it) |
+| newsletter no | unsubscribe |
+| paid | tag `member`, untag `free` |
+| referral | tag `ghl-affiliate`, the phase (`ghl-lead` / `ghl-trial` / `ghl-paid` / `ghl-unpaid`) and the agency plan (`ghl-97` / `ghl-297` / `ghl-497-saas`); start the welcome or a reminder automation |
+| signed up, lifetime licence | nothing (the list is opt-in) |
+
+Its status is BeeHiiv's own word (`active`, `pending`, `inactive`, …). People unsubscribe on
+BeeHiiv's side too, so the status is read back after every change, on each webhook delivery, and
+by the daily core cron `/api/cron/marketing-reconcile`.
+
+## Setup
+
+1. `BEEHIIV_API_KEY` and, for a publication other than ours, `BEEHIIV_PUBLICATION_ID`.
+2. In BeeHiiv, add a webhook to
+   `https://www.actioneditor.com/api/beehiiv/webhook?token=<BEEHIIV_WEBHOOK_TOKEN>` for the
+   subscription events (created, confirmed, paused, resumed, deleted, list subscribed and
+   unsubscribed). BeeHiiv does not sign deliveries; the token is the check.
+3. For HighLevel referrals, publish API-triggered automations and set their `aut_…` ids
+   (`BEEHIIV_GHL_*_AUTOMATION_ID`); the defaults are ours.
+
+## Files
+
+- `provider.ts`: the marketing provider (what each event does).
+- `api.ts`: BeeHiiv's API (subscribe, unsubscribe, read by email, tags). No database.
+- `referral.ts`: the HighLevel referral tags and automations.
+- `webhook.ts` and `routes/webhook.ts`: the receiver. It logs each delivery once in
+  `marketing_events` (provider `beehiiv`) and re-reads the accounts with that email.

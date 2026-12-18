@@ -1,0 +1,107 @@
+{
+	"settingsCard": {
+		"heading": "安装设置",
+		"hint": "此安装的支付和邮件服务商：哪些已设置、哪些缺失，以及每项的测试。",
+		"open": "打开设置"
+	},
+	"title": "设置",
+	"intro": "此安装的支付和邮件服务商。只有所有者能看到此页面。",
+	"ownerOnly": "此页面供此安装的所有者使用。要打开它，请把你的登录邮箱加入环境变量 <code>ADMIN_EMAILS</code>（以逗号分隔的列表），然后重新部署。",
+	"back": "返回设置",
+	"storage": {
+		"headingDatabase": "密钥存放位置：在此处输入",
+		"headingEnvironment": "密钥存放位置：你项目的 Secrets",
+		"database": "在下方输入的密钥会用 <code>SETTINGS_ENCRYPTION_KEY</code> 加密后存入数据库。同名的环境变量仍然优先。更改会在约半分钟内同步到所有服务器。请妥善保管该变量：没有它，已存储的密钥将无法读取，需要重新输入。",
+		"environment": "此页面显示已设置的内容。请把每个密钥添加为项目的 Secret：在 AI Studio 中打开 <b>More → Cloud → Secrets</b>。在其他托管平台上，请将其设为环境变量并重新部署。然后刷新此页面。如果想改为在此处输入密钥，请添加一个名为 <code>SETTINGS_ENCRYPTION_KEY</code> 的 Secret，值为较长的随机字符（32 个或以上）。"
+	},
+	"coreHeading": "使用哪些服务商",
+	"kind": {
+		"payment": "支付",
+		"email": "邮件"
+	},
+	"source": {
+		"environment": "已在环境中设置",
+		"stored": "已存储在此处",
+		"missing": "缺失",
+		"notSet": "未设置"
+	},
+	"optional": "可选",
+	"storedIgnored": "此处也存储了一个值，但正在使用的是环境变量。删除该环境变量即可使用存储的值。",
+	"placeholderReplace": "输入新值以替换",
+	"placeholder": "输入值",
+	"save": "保存",
+	"remove": "删除",
+	"ready": "已启用",
+	"notReady": "未启用：缺少必需的设置",
+	"environmentOnly": "此服务商在服务器启动时读取密钥，因此密钥只能是环境变量。",
+	"webhookHeading": "要在 {provider} 注册的 Webhook",
+	"copy": "复制",
+	"copied": "已复制",
+	"checkedBy": "验证方式：{method}",
+	"test": "测试连接",
+	"testing": "正在测试…",
+	"testNeedsSettings": "请先设置缺失的项目再测试。",
+	"errors": {
+		"notOwner": "只有此安装的所有者（ADMIN_EMAILS 中的地址）才能更改设置。",
+		"needsEncryptionKey": "请设置 SETTINGS_ENCRYPTION_KEY 才能在此处存储密钥。",
+		"notStorable": "{name} 不是此页面可存储的设置。",
+		"tooLong": "该值太长。",
+		"saveFailed": "无法保存。",
+		"testFailed": "测试失败。",
+		"noTest": "此服务商没有测试。"
+	},
+	"checks": {
+		"agentcashSet": "收款地址和 Coinbase 密钥已设置。收款时会进行验证。",
+		"agentcashMissing": "收款地址或 Coinbase 密钥未设置。",
+		"paypalAccepted": "PayPal 已接受 client id 和 secret（{host}）。",
+		"paypalRefused": "PayPal 在其 {host} 主机上拒绝了 client id 和 secret（{status}）。若是另一主机的密钥，需要相应修改 PAYPAL_ENV 和 PUBLIC_PAYPAL_ENV。",
+		"paypalUnreachable": "无法连接 PayPal。",
+		"stripeAccepted": "Stripe 已接受密钥（{mode, select, live {正式模式} other {测试模式}}）。",
+		"stripeRestricted": "Stripe 已接受密钥（这是受限密钥，未检查其权限）。",
+		"stripeRefused": "Stripe 拒绝了密钥（{status}）。",
+		"stripeUnreachable": "无法连接 Stripe。",
+		"resendNotSet": "RESEND_API_KEY 未设置。",
+		"resendVerified": "Resend 已接受 API 密钥。已验证的域名：{domains}。",
+		"resendNoDomain": "Resend 已接受 API 密钥，但还没有已验证的域名，因此只能发送到你自己的地址。",
+		"resendRestricted": "Resend 已接受 API 密钥（它可能只能发送邮件；未检查其域名）。",
+		"resendRefused": "Resend 拒绝了 API 密钥（{status}）。",
+		"resendUnreachable": "无法连接 Resend。"
+	},
+	"providers": {
+		"paypal": "一种支付方式：月度套餐作为 PayPal 订阅，一次性购买（Monetize With Ads）作为 PayPal 订单，包括 Monetize With Ads 销售页上的免登录结账。它会把每笔付款报告给核心支付模块，由核心管理所授予的套餐。",
+		"stripe": "一种支付方式：通过嵌入结账面板的 Stripe Checkout 进行银行卡支付。月度套餐是 Stripe 订阅，一次性购买是单笔付款，均按目录价格。它会把每笔付款报告给核心支付模块，由核心管理所授予的套餐。",
+		"resend": "应用自身发送邮件（团队席位通知、预付月份提醒）所用的发送服务，以及把退信报告回核心的 Webhook。",
+		"agentcash": "位于 /api/agent 的按次付费 AI 代理 API（ShotStack 渲染，通过 x402 或 MPP 以 USDC 按次付费），同时也是一种支付方式：通过浏览器钱包或由代理（/api/agent/checkout）以 USDC 支付套餐，月度套餐以预付月份计。它会把每笔付款报告给核心支付模块。"
+	},
+	"webhooks": {
+		"paypal": "使用 PAYPAL_WEBHOOK_ID 调用 PayPal 的 verify-webhook-signature API",
+		"stripe": "使用 STRIPE_WEBHOOK_SECRET 校验 Stripe-Signature（时间戳和正文的 HMAC-SHA256）",
+		"resend": "使用 RESEND_WEBHOOK_SECRET 校验 Svix 签名"
+	},
+	"settings": {
+		"PAYMENT_METHODS": "可选：提供的支付方式，以逗号分隔的 id 列表（paypal,stripe,agentcash），或 none。未设置时提供所有已配置的方式。",
+		"EMAIL_TRANSPORT": "可选：用于发送的邮件服务商（resend），或 none 表示不发送邮件。未设置时使用第一个已配置的服务商。",
+		"AUTH_EMAIL_FROM": "账户邮件的发件地址，需在邮件服务商已验证的域名上。",
+		"PAYPAL_ENV": "sandbox（默认）或 live：服务器调用哪个 PayPal API。",
+		"PUBLIC_PAYPAL_ENV": "sandbox 或 live，用于浏览器中指向 PayPal 的链接。",
+		"PUBLIC_PAYPAL_CLIENT_ID": "REST 应用的 client id；公开，JS SDK 用它加载。",
+		"PAYPAL_CLIENT_SECRET": "REST 应用的 secret。",
+		"PAYPAL_WEBHOOK_ID": "发送到 /api/paypal/webhook 的 Webhook；没有它，所有投递都会被拒绝。",
+		"PUBLIC_PAYPAL_PLAN_STARTER": "每月收取 Action Editor 费用的 PayPal 套餐（P-…）。",
+		"PUBLIC_PAYPAL_PLAN_TEAM": "每月收取 Team 费用的 PayPal 套餐。",
+		"PUBLIC_STRIPE_PUBLISHABLE_KEY": "可发布密钥（pk_test_… 或 pk_live_…）；公开，Stripe.js 用它加载。",
+		"STRIPE_SECRET_KEY": "密钥（sk_test_… 或 sk_live_…），或一个可写入 Checkout Sessions 和 Subscriptions、可读取 Invoices 和 Charges 的受限密钥。",
+		"STRIPE_WEBHOOK_SECRET": "发送到 /api/stripe/webhook 的 Webhook 端点的签名密钥（whsec_…）；没有它，所有投递都会被拒绝。",
+		"STRIPE_PORTAL_URL": "可选：客户门户的登录链接（https://billing.stripe.com/p/login/…），作为买家管理银行卡的地方显示。",
+		"RESEND_API_KEY": "Resend API 密钥。发件人是核心的 AUTH_EMAIL_FROM，需在 Resend 中已验证的域名上。",
+		"RESEND_WEBHOOK_SECRET": "发送投递问题的 Webhook 的签名密钥（whsec_…）。",
+		"EVM_PAYEE_ADDRESS": "接收 USDC 付款的钱包。",
+		"CDP_API_KEY_ID": "Coinbase Developer Platform 密钥 id（x402 facilitator）。",
+		"CDP_API_KEY_SECRET": "Coinbase Developer Platform 密钥 secret。",
+		"BASE_URL": "402 realm 和 OpenAPI 的公开源地址；未设置时取 PUBLIC_APP_ORIGIN。",
+		"MPP_SECRET_KEY": "可选。MPP（Tempo）secret；未设置时从收款方推出。",
+		"MPP_OPERATOR_KEY": "可选。收款方的私钥；启用 MPP 会话路由。",
+		"KV_REST_API_URL": "可选。Replay/SIWX 存储；建议在真实流量之前设置。",
+		"KV_REST_API_TOKEN": "可选。该存储的令牌。"
+	}
+}

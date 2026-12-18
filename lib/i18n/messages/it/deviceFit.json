@@ -1,0 +1,22 @@
+{
+	"models": {
+		"whisper": "Il riconoscimento vocale (Whisper)",
+		"kokoro": "Il modello vocale Kokoro",
+		"clip": "Il modello di ricerca CLIP",
+		"vision-index": "L’indice visivo",
+		"translate": "Il modello di traduzione",
+		"translate-m2m100": "Il modello di traduzione per questa coppia di lingue",
+		"talking-portrait": "I modelli di ritratto parlante",
+		"director-llm": "Il modello linguistico dell’AI Director",
+		"writing-llm": "Il modello che scrive i testi per i social",
+		"vlm": "Il modello per le immagini"
+	},
+	"needsMemory": "{model} richiede circa {need} di memoria; {kind, select, tablet {il browser di questo tablet} other {il browser di questo telefono}} ne consente circa {allow}.",
+	"notOnPhone": "{model} non funziona nel browser di un telefono.",
+	"cloudOption": "Con un account gratuito puoi eseguirlo nel cloud.",
+	"signUpFree": "Registrati gratis",
+	"cardsNeedModel": "Scrivere le schede di un video richiede un modello linguistico che questo dispositivo non può eseguire.",
+	"captionsNotOnDevice": "Non è stato possibile trascrivere i sottotitoli su questo dispositivo.",
+	"mb": "{n} MB",
+	"gb": "{n} GB"
+}

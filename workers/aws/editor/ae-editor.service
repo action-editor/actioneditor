@@ -1,0 +1,29 @@
+[Unit]
+Description=Action Editor (self-hosted editor)
+Documentation=file:///opt/ae-editor/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Its own user: the projects folder and the server's keys are the only things it writes.
+User=ae-editor
+Group=ae-editor
+# HTTPS on 443, and Let's Encrypt's check on 80 while a certificate is issued.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+StateDirectory=ae-editor
+StateDirectoryMode=0700
+Environment=AE_EDITOR_DATA=/var/lib/ae-editor
+Environment=AE_EDITOR_RESOURCES=/opt/ae-editor/resources
+Environment=NODE_ENV=production
+# A new instance reads its disk from the image slowly the first time: give a model 15 minutes to load (ae-warm reads them ahead).
+Environment=AE_LLM_START_TIMEOUT_MS=900000
+# Read a model file in one pass rather than mapped: far faster on a new disk.
+Environment=AE_LLM_NO_MMAP=1
+ExecStart=/usr/local/bin/node /opt/ae-editor/server.cjs
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

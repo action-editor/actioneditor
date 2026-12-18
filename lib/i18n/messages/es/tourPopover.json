@@ -1,0 +1,10 @@
+{
+	"stepOf": "Paso {current} de {total}",
+	"back": "Atrás",
+	"next": "Siguiente",
+	"getStarted": "Empezar",
+	"skip": "Saltar recorrido",
+	"done": "Terminé",
+	"doAnother": "Hacer otro",
+	"close": "Cerrar recorrido"
+}

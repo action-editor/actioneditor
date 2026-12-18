@@ -1,0 +1,101 @@
+{
+	"title": "Cuentas de IA",
+	"tab": "Cuentas de IA",
+	"intro": "Conecta una cuenta de IA que ya tengas, con su propia clave de API. Después podrás ver lo que hay en esa cuenta, copiar sus archivos a tu biblioteca y crear imágenes y vídeos allí.",
+	"loading": "Cargando tus cuentas de IA…",
+	"empty": "Todavía no se puede conectar ninguna cuenta de IA en este sitio.",
+	"retry": "Reintentar",
+	"errors": {
+		"load": "No se pudieron cargar tus cuentas de IA. Inténtalo de nuevo.",
+		"signedOut": "Tu sesión se cerró. Inicia sesión otra vez para conectar una cuenta de IA.",
+		"connect": "No se pudo conectar {provider}. Inténtalo de nuevo.",
+		"remove": "No se pudo quitar tu clave de {provider}. Inténtalo de nuevo.",
+		"missing": "Escribe este dato: {field}."
+	},
+	"status": {
+		"connected": "Conectada",
+		"needsReconnect": "Hay que volver a conectarla",
+		"notConnected": "Sin conectar"
+	},
+	"notice": {
+		"connected": "{provider} se conectó.",
+		"replaced": "Tu clave de {provider} se cambió.",
+		"removed": "Tu clave de {provider} se quitó."
+	},
+	"canHeading": "Qué puede hacer esta cuenta",
+	"browseHeading": "Mostrar lo que ya hay en tu cuenta:",
+	"importable": "se puede copiar a tu biblioteca",
+	"capabilities": {
+		"imageGenerate": "Crear imágenes",
+		"videoGenerate": "Crear vídeos",
+		"accountBrowse": "Mostrar lo que ya hay en tu cuenta"
+	},
+	"browseKinds": {
+		"avatars": "Avatares",
+		"voices": "Voces",
+		"videos": "Vídeos",
+		"templates": "Plantillas",
+		"assets": "Archivos",
+		"images": "Imágenes",
+		"files": "Archivos",
+		"folders": "Carpetas",
+		"characters": "Personajes",
+		"looks": "Looks",
+		"generations": "Lo que creaste allí",
+		"styles": "Estilos",
+		"motions": "Movimientos",
+		"audio": "Audio"
+	},
+	"fieldLabels": {
+		"apiKey": "Clave de API",
+		"apiSecret": "Secreto de API",
+		"keyId": "ID de la clave",
+		"keySecret": "Secreto de la clave",
+		"secret": "Secreto",
+		"token": "Token"
+	},
+	"units": {
+		"credits": "{amount} créditos",
+		"seconds": "{amount} segundos",
+		"minutes": "{amount} minutos"
+	},
+	"showField": "Mostrar {field}",
+	"hideField": "Ocultar {field}",
+	"findKey": "¿Dónde encuentro mi clave de {provider}?",
+	"docs": "Documentación de la API de {provider}",
+	"connect": "Conectar {provider}",
+	"checking": "Comprobando la clave…",
+	"saveNewKey": "Guardar la clave nueva",
+	"cancel": "Cancelar",
+	"replaceKey": "Cambiar la clave",
+	"removeKey": "Quitar la clave",
+	"removeConfirm": "¿Quitar tu clave de {provider} de esta cuenta? Los archivos que ya están en tu biblioteca se quedan.",
+	"browseAccount": "Explorar la cuenta",
+	"details": {
+		"key": "Clave",
+		"account": "Cuenta",
+		"balance": "Saldo",
+		"checked": "Última comprobación",
+		"spent": "Gastado",
+		"spentValue": "{amount} en los últimos {days} días (estimación de {provider})"
+	},
+	"reconnect": {
+		"title": "{provider} ya no acepta esta clave.",
+		"said": "{provider} respondió: {error}",
+		"body": "Cambia la clave para seguir usando esta cuenta."
+	},
+	"notes": {
+		"encrypted": "Tu clave se guarda cifrada en tu cuenta.",
+		"yourWork": "Solo se usa para trabajos que tú inicias.",
+		"billing": "Lo que crea {provider} lo cobra {provider}, en tu propia cuenta de {provider}.",
+		"noTraining": "Los archivos creados con {provider} no se pueden usar para entrenar modelos."
+	},
+	"guest": {
+		"name": "las cuentas de IA",
+		"title": "Conecta tus propias cuentas de IA",
+		"body": "Añade tu propia clave de HeyGen o Higgsfield para ver lo que hay en esa cuenta y crear imágenes y vídeos con ella.",
+		"need": "La clave se guarda en tu cuenta, así que hace falta una cuenta gratuita."
+	},
+	"newHere": "¿No tienes cuenta en {provider}? Crea una",
+	"referralNote": "Este es un enlace de referido. Podemos recibir un pago si te registras con él."
+}

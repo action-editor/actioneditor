@@ -1,0 +1,630 @@
+{
+	"aiContent": {
+		"title": "AIコンテンツ",
+		"intro": "1シーンは、セリフが0行または1行の短いGPUクリップです。話すクリップの長さはセリフの長さ（最大5秒）になります。前後に余白を入れるにはシーンを追加してください。話す人を選ぶと、リップシンクがその顔に適用されます。",
+		"sceneStill": "シーンの静止画",
+		"close": "閉じる",
+		"stillFallbackName": "静止画",
+		"storyline": {
+			"heading": "ストーリーライン",
+			"unsavedDraft": "未保存の下書き",
+			"shared": "（共有）",
+			"pinned": "固定",
+			"pinnedTitle": "{name} · 固定",
+			"deleteNamed": "{name}を削除",
+			"newStoryline": "新しいストーリーライン",
+			"pinToPipeline": "このパイプラインに固定",
+			"share": "ストーリーラインを共有",
+			"makeMyCopy": "自分用にコピー",
+			"sharedViewOnly": "閲覧・使用のみで共有されています。シーンを編集するにはコピーを作成してください。",
+			"confirmDelete": "「{name}」を削除しますか？シーンと共有は削除されます。生成済みのクリップはライブラリに残ります。"
+		},
+		"cast": {
+			"avatars": "アバター",
+			"objects": "オブジェクト",
+			"chooseStill": "静止画を選択…",
+			"currentStill": "現在の静止画",
+			"glbFramePrefix": "3D：",
+			"sharedScene": "共有シーン",
+			"oneAvatarPerScene": "1シーンにつきアバター1人"
+		},
+		"quality": {
+			"label": "レンダリング品質",
+			"draft": "ドラフト — 最速",
+			"standard": "標準",
+			"final": "最終 — 最も遅い、アップスケールあり",
+			"hint": "フレームサイズはそのままで、サンプリングステップを増やします。「最終」ではガイダンスと2倍アップスケールが加わり、標準の約2倍の時間がかかります。"
+		},
+		"seedHint": "シードごとに違うテイクになります。同じプロンプト、画像、長さ、品質でシーンを再現するには入力してください。空欄なら各テイクが自分のシードを使います。",
+		"slot": {
+			"open": "{label}を開く",
+			"choose": "{label}を選択",
+			"remove": "{label}を削除",
+			"change": "変更"
+		},
+		"scene": {
+			"insertBetween": "{before}と{after}の間にシーンを挿入",
+			"dragToReorder": "ドラッグしてこのシーンを並べ替え",
+			"dragScene": "シーン{number}をドラッグ",
+			"title": "シーン{number}",
+			"generating": " · 生成中",
+			"failed": " · 失敗",
+			"moveUp": "シーンを上へ移動",
+			"moveUpNumbered": "シーン{number}を上へ移動",
+			"moveDown": "シーンを下へ移動",
+			"moveDownNumbered": "シーン{number}を下へ移動",
+			"waitBeforeDelete": "このシーンの処理が終わるまで削除できません",
+			"delete": "このシーンを削除",
+			"motionPrompt": "モーションプロンプト",
+			"addMotionPrompt": "このシーンのモーションプロンプトを追加してください。",
+			"clipLength": "クリップの長さ（1〜5秒）",
+			"followsLine": "セリフに合わせます（約{seconds}秒、最大5秒）。長さを手動で設定するにはナレーションを消去してください。",
+			"narration": "ナレーション（任意）",
+			"whoSpeaks": "話す人…",
+			"narrationPlaceholder": "動きだけの場合は空欄",
+			"defaultVoice": "アバター／デフォルトの声",
+			"continueFromLast": "前のシーンから続ける — 前のシーンの最終フレームから始めて、つなぎ目を目立たなくします。新しいカメラを選ぶにはチェックを外してください。",
+			"startImage": "開始画像",
+			"endImage": "終了画像",
+			"lastFrameOf": "シーン{number}の最終フレーム",
+			"generateStart": "開始画像を生成",
+			"generateEnd": "終了画像を生成",
+			"useAsStart": "開始画像として使用",
+			"useAsEnd": "終了画像として使用",
+			"chooseStartImage": "開始画像を選択",
+			"chooseEndImage": "終了画像を選択",
+			"chooseStartImageTitle": "開始画像を選択",
+			"chooseEndImageTitle": "終了画像を選択",
+			"cancel": "キャンセル",
+			"startsFromLast": "シーン{number}のクリップの準備ができると、その最終フレームから始まります。シーンは順番に生成されます。",
+			"textToVideo": "開始画像も終了画像もありません。このシーンはテキストから動画を生成します。",
+			"regenerateT2v": "このシーンを再生成（テキストから動画）",
+			"regenerate": "このシーンを再生成",
+			"generateInOrder": "{count}シーンを順番に生成",
+			"generateT2v": "このシーンを生成（テキストから動画）",
+			"generate": "このシーンを生成",
+			"placeTitle": "このシーンをタイムラインに配置",
+			"generateFirst": "先にこのシーンを生成してください",
+			"place": "シーンをタイムラインに配置",
+			"tabStarting": "あなたのマシンで開始しています…",
+			"tabCannot": "このシーンは「実行場所」の先では実行できません。Hugging Face は終了フレームにも 2 人の話者にも対応せず、前のクリップから続くシーンにはクラウド GPU が必要です。このシーンにはクラウド GPU を選ぶか、シーンを変更してください。",
+			"tabCannotHere": "このシーンは「実行場所」の先では実行できません。Hugging Face は終了フレームにも 2 人の話者にも対応していません。シーンを変更するか、「実行場所」で別の場所を選んでください。",
+			"tabNeedsStart": "このシーンには開始画像がありません。Hugging Face と GPU マシンは画像を動かすので、開始画像が必要です。文章だけからクリップを作れるのは、このコンピューターのローカル AI だけです。開始画像を追加または生成するか、「実行場所」でこのマシンを選んでください。",
+			"tabCancelled": "キャンセルしました。",
+			"tabNone": "「実行場所」でこのシーンの実行先を選んでください: あなたの Hugging Face、GPU マシン、またはこのコンピューター。クラウド GPU にはアカウントが必要です。",
+			"tabNoneDevice": "このパイプラインはこのデバイスに保存されているため、シーンはあなたの Hugging Face、GPU マシン、またはこのコンピューターで実行されます。「実行場所」で選んでください。クラウド GPU を使うには、パイプラインをアカウントに移動してください。"
+		},
+		"footer": {
+			"generateRemaining": "残りのシーンを生成（{count}）",
+			"generateLater": "{count, plural, one {このシーンを後で生成} other {残りの#シーンを後で生成}}",
+			"addScene": "シーンを追加",
+			"hint": "すべてのシーンを設定してから生成してください。後のシーンはデフォルトで直前のシーンの最終フレームから始まり、順番に再生されます。新しいカメラを選ぶにはチェックを外してください。2つのシーンの間にあるシーンは、次の開始フレームへ補間されます。セリフの前後に間が必要な場合は、隣に動きだけのシーンを追加してください。",
+			"placeAll": "すべてのシーンをタイムラインに配置",
+			"combinedOutputs": "結合した出力",
+			"clipCount": "{count, plural, other {#クリップ}}",
+			"outputKinds": {
+				"joined": "結合済み"
+			}
+		},
+		"scheduled": "{count, plural, other {#シーンが{when}に生成されます。}}変更やキャンセルは下部バーの「予定」から行えます。",
+		"toast": {
+			"nothingToPlace": "配置するものがありません",
+			"generateFirst": "先にシーンを生成してください。",
+			"placed": "タイムラインに配置しました",
+			"placedOne": "シーンを動画トラックに配置しました。",
+			"placedMany": "{count}シーンを動画トラックに配置しました。",
+			"couldNotPlace": "タイムラインに配置できませんでした"
+		},
+		"errors": {
+			"loadStoryline": "ストーリーラインを読み込めませんでした",
+			"saveScenes": "シーンを保存できませんでした",
+			"generateFailed": "生成に失敗しました",
+			"failed": "失敗しました",
+			"reorderFailed": "並べ替えに失敗しました",
+			"addScene": "シーンを追加できませんでした",
+			"deleteFailed": "削除に失敗しました",
+			"createStoryline": "ストーリーラインを作成できませんでした",
+			"pin": "固定できませんでした",
+			"stillOnServer": "そのストーリーラインはまだサーバー上にあります。",
+			"copy": "コピーできませんでした",
+			"noFinishedClips": "組み立てられる完成済みクリップがありません",
+			"loadFailed": "読み込みに失敗しました",
+			"uploadNoUrl": "アップロードは完了しましたがURLがありません。「ソース」から試してください。",
+			"upload": "その画像をアップロードできませんでした"
+		}
+	},
+	"controls": {
+		"templateSelector": {
+			"placeholder": "テンプレートを読み込みまたはフォーク…",
+			"search": "テンプレートを検索…",
+			"newBlank": "新しい空白のテンプレート",
+			"loadAsIs": "そのまま読み込む（共有 — 編集はこれを使うすべてのグループに影響します）",
+			"openTitle": "「{name}」をエディターで開く",
+			"openLabel": "{name}を開く",
+			"forkTitle": "「{name}」をこのスロットにフォーク（複製してコピーを編集）",
+			"forkLabel": "{name}をフォーク",
+			"deleteLabel": "{name}を削除",
+			"noneFound": "テンプレートが見つかりません"
+		},
+		"reframe": {
+			"title": "アスペクト比とサイズ変更",
+			"outputQuality": "出力品質",
+			"qualityAuto": "自動",
+			"hintPipeline": "このパイプラインの動画と、このパイプラインのテンプレートおよびテンプレートグループに配置される素材に適用されます。サイズは各グループに割り当てられたテンプレートで決まります。",
+			"hintRatios": "比率ごとに、そのサイズでレイアウトしたテンプレートが必要です。1行につき比率ごとに1本の動画が作成されます。",
+			"quickAdd": "クイック追加",
+			"shortcuts": {
+				"tiktokReels": "TikTok / Reels",
+				"instagramFeed": "Instagramフィード",
+				"youtube": "YouTube",
+				"allPlatforms": "すべてのプラットフォーム"
+			},
+			"targetRatios": "対象の比率",
+			"ratios": {
+				"r9x16": "縦長",
+				"r2x3": "縦長の静止画",
+				"r1x1": "正方形",
+				"r4x5": "Instagram",
+				"r3x2": "横長の静止画",
+				"r4x3": "クラシック",
+				"r16x9": "横長",
+				"r21x9": "シネマ"
+			},
+			"ratioCount": "{count, plural, other {#比率 → 1行につき動画#本}}",
+			"forceZoomedOut": "常にズームアウト",
+			"forceZoomedOutHint": "トリミングせず、常にフレーム全体を収めます（レターボックス）。",
+			"followSubject": "被写体を追跡",
+			"panSpeed": "パン速度",
+			"smoothing": "スムージング",
+			"textPreservation": "テキストの保持",
+			"expansion": "拡張",
+			"off": "オフ"
+		},
+		"apiExport": {
+			"title": "APIエンドポイントに送信",
+			"on": "オン",
+			"hint": "完成した行ごとに、全サイズの動画マップを含むPOSTを1回送信します。グループごとに差し込みフィールドで上書きできます。",
+			"urlPlaceholder": "https://hook.make.com/… またはZapierのcatch hook",
+			"routeViaServer": "サーバー経由で送信（エンドポイントがブラウザーのCORSをブロックする場合に使用）"
+		},
+		"clipLength": {
+			"title": "動画の長さ",
+			"seconds": "動画の長さ（秒）",
+			"min": "最小",
+			"max": "最大",
+			"hint": "クリップのアイデア生成時に使用します。この範囲外のセグメントはスキップされます。"
+		},
+		"chipList": {
+			"removeField": "フィールドを削除"
+		},
+		"likedClips": {
+			"title": "「いいね」したクリップ",
+			"clearAll": "すべてクリア",
+			"selectAll": "すべて選択",
+			"empty": "上の「クリップのアイデア」で「いいね」すると、素材として使えます。個別に短縮した動画は必要ありません。",
+			"selected": "{total}件中{selected}件を選択中。選択した各アイデアが1本の動画（CLIP_SRCに紐付いた行）になります。アイデアは元ファイルの文字起こし範囲なので、個別に短縮した動画は必要ありません。名前やメールアドレスも変える場合は、テキストの列を追加してください。"
+		}
+	},
+	"runOn": {
+		"runOn": "実行場所",
+		"whereItRuns": "{task}：実行場所",
+		"sameSetting": "{label}。「設定」→「AIモデル」と同じ設定です。",
+		"withUnlock": "{label}（{unlock}）",
+		"routeSignupDetail": "{task}は当社のクラウドで実行できますが、アカウントが必要です。",
+		"gpuSignupDetail": "AIの画像と動画は当社のサーバーでレンダリングされるため、アカウントが必要です。",
+		"options": {
+			"auto": "自動",
+			"thisBrowser": "このブラウザー",
+			"thisMachine": "このマシン",
+			"cloud": "クラウド",
+			"cloudGpu": "クラウドGPU",
+			"yourMachine": "自分のGPUマシン",
+			"yourHuggingFace": "あなたの Hugging Face",
+			"connectOwn": "自分のパソコンまたは Hugging Face"
+		},
+		"unlock": {
+			"signup": "無料でサインアップ",
+			"upgrade": "アップグレード",
+			"connect-machine": "接続する",
+			"local-ai": "設定する"
+		},
+		"tasks": {
+			"aiImages": "AI画像",
+			"imagesAndVideo": "画像と動画",
+			"transcription": "文字起こし",
+			"imageToVideo": "画像から動画",
+			"imageEdits": "画像の編集",
+			"streetInterviews": "街頭インタビュー",
+			"talkingScenes": "話すシーン"
+		},
+		"pitch": {
+			"title": "{task}を自分のGPUマシンで実行",
+			"body": "自分の GPU マシンを接続すると、ジョブはこのエディターから直接送られます。どのプランでも利用でき、クラウドクレジットは消費しません。",
+			"connect": "マシンを接続"
+		},
+		"always": "常に（作業の実行場所）",
+		"nextJobOnly": "次の作業だけ",
+		"nextJobOption": "{label}（次の作業だけ）",
+		"nextJobClear": "いつもの場所に戻す"
+	},
+	"runLater": {
+		"runLater": "後で実行",
+		"schedule": "予約",
+		"close": "閉じる",
+		"pickLater": "現在から1分以上後の時刻を選んでください。",
+		"scheduledFor": "{when}に予約しました。変更やキャンセルは下部バーの「予定」から行えます。",
+		"couldNotSchedule": "予約できませんでした。",
+		"runOn": {
+			"label": "実行場所",
+			"auto": "自動",
+			"tab": "このブラウザー",
+			"cloud": "クラウド",
+			"cloudGpu": "クラウドGPU",
+			"machine": "自分のGPUマシン",
+			"tabHint": "その時刻に Action Editor のタブが開いている必要があります。",
+			"machineHint": "その時刻に GPU マシンが起動していて、アカウントにサインインしている必要があります。"
+		}
+	},
+	"image": {
+		"title": "画像を生成",
+		"close": "閉じる",
+		"prompts": "プロンプト",
+		"promptsCount": "プロンプト（{count}）",
+		"promptsEmpty": "生成に使ったプロンプトはここに保存されます。",
+		"shapes": {
+			"square": "正方形",
+			"portrait": "縦長",
+			"landscape": "横長"
+		},
+		"generating": "生成中…",
+		"cancel": "キャンセル",
+		"modeText": "テキスト",
+		"modeFromImages": "画像から",
+		"hintRefs": "背景写真を追加し、次に取り込む写真を1〜{max}枚追加します。背景がキャンバスとなり、そのサイズが使われます。ほかの写真の人物やオブジェクトが1つずつ背景に追加されます。背景がない場合は、各写真がそれぞれのサイズで編集され、フレームを少し変えると端がアウトペイントされ、場所を指定するかフレームを大きくすると新しい背景が作られます。",
+		"hintText": "作りたいものを説明してください。クラウドのマシン上のQwen-Imageがレンダリングします。画像内の文字も正確に描画されます。",
+		"refs": {
+			"title": "参照画像",
+			"noneSelected": "選択なし",
+			"backgroundAlt": "背景",
+			"backgroundBadge": "背景",
+			"referenceAlt": "参照 {n}",
+			"backgroundHint": "背景。この写真がキャンバスになります。下でフレームを選ばない限り、このサイズが結果のサイズになります。",
+			"removeBackgroundPhoto": "背景写真を削除",
+			"none": "なし",
+			"photosHint": "追加する写真。これらの写真から人物やオブジェクトを取り出して背景に配置します。",
+			"removePicture": "画像{n}を削除",
+			"preview": "プレビュー",
+			"previewPicture": "画像{n}をプレビュー",
+			"pictureName": "画像{n}"
+		},
+		"placeholderRefs": "背景写真のベンチに、画像1の赤いドレスを着た女性が座っている",
+		"placeholderText": "白いテーブルの上の赤い立方体、スタジオ照明、正面にOPENの文字",
+		"promptRequired": "プロンプトは必須です",
+		"removeBackground": "背景を削除。透過PNGとして保存し、人物やオブジェクトをタイムラインに重ねられるようにします。",
+		"size": {
+			"matchBackground": "背景に合わせる",
+			"matchPhoto": "写真に合わせる",
+			"width": "幅",
+			"height": "高さ",
+			"useSize": "サイズを使用",
+			"backgroundIs": "背景は{size}です",
+			"photoIs": "写真は{size}です",
+			"backgroundSize": "背景のサイズ",
+			"photoSize": "写真のサイズ",
+			"dimsAre": "{width}×{height}は{size}です",
+			"addedAtBackground": "人物やオブジェクトは背景写真のサイズで追加されます。",
+			"changeAtPhoto": "服やオブジェクトは写真のサイズで変更されます。",
+			"frameNote": {
+				"same": "このサイズで編集します。フレームは写真の形のままです。",
+				"ends": "まず各写真の元のサイズで服を変更します。写真は中央に配置され、新しくできた狭い端がアウトペイントされます。",
+				"sides": "新しい空の部屋を作り、写真の人物をそこに描き込みます。元の背景は貼り戻されません。"
+			}
+		},
+		"count": "枚数",
+		"stylePlaceholder": "スタイル（任意：シネマティック、水彩…）",
+		"seed": {
+			"title": "シード",
+			"random": "ランダム",
+			"useRandom": "ランダムに戻す",
+			"hint": "シードごとに違う画像になります。同じプロンプト、サイズ、モデルで結果を再現するには、シードを入力してください。枚数を増やすと、続きのシードを順に使います。",
+			"wrong": "1〜{max} の整数を入力するか、空欄のままにするとランダムになります。",
+			"last": "前回の画像: {seed}",
+			"useLast": "このシードを使う",
+			"short": "シード {seed}",
+			"ofPrompt": "このプロンプトのシード: {seed}",
+			"ofPicture": "この画像のシード: {seed}"
+		},
+		"background": {
+			"done": "画像ができました。「画像を生成」を開くと表示されます。"
+		},
+		"saveTo": "保存先",
+		"savedTo": "保存先",
+		"submit": {
+			"compose": "合成",
+			"regenerate": "再生成",
+			"generate": "生成",
+			"onYourGpu": "自分のGPUで",
+			"onThisComputer": "このコンピューターで",
+			"onYourHuggingFace": "あなたの Hugging Face で"
+		},
+		"runLater": {
+			"savePicturesFirst": "先に画像をファイルに保存してください。「後で実行」には画像がオンラインにある必要があります。",
+			"scheduledOnGpu": "予約しました。その時刻に開いているエディターのタブが自分のGPUマシンに送信します。画像は「ソース」→「このコンピューター」に追加されます。"
+		},
+		"pastGenerations": "過去の生成（{count}）",
+		"pastMade": "{time}に作成。開いて使用または保存できます。",
+		"ready": "{count, plural, other {画像の準備ができました。}}",
+		"promptLabel": "プロンプト：{prompt}",
+		"used": "使用済み",
+		"filing": {
+			"failed": "{count, plural, other {まだフォルダーに入っていません。}}失われたものはありません。{count, plural, other {マイファイルの一番上にあります。}}",
+			"failedWithError": "{count, plural, other {まだフォルダーに入っていません}}：{error}。失われたものはありません。{count, plural, other {マイファイルの一番上にあります。}}",
+			"putting": "移動中…",
+			"putIn": "{folder}に入れる",
+			"tryAgain": "再試行"
+		},
+		"onDevice": {
+			"inLibrary": "このデバイス上のライブラリにあります。アップロードはされていません。",
+			"kept": "このデバイスに保持しました。アップロードはされていません。",
+			"saveToComputer": "このコンピューターに保存",
+			"new": "新規"
+		},
+		"saved": "保存しました",
+		"saveToFolder": "{folder}に保存",
+		"newPrompt": "新しいプロンプト",
+		"errors": {
+			"couldNotSave": "保存できませんでした",
+			"generateFailed": "生成に失敗しました",
+			"finishedWithoutImage": "生成は完了しましたが画像がありません。",
+			"backgroundNotRemoved": "背景は削除されませんでした。写真はそのまま保存されました。",
+			"addRefs": "参照画像を1〜{max}枚追加するか、「テキスト」に切り替えてください。",
+			"couldNotFile": "そのフォルダーに入れられませんでした",
+			"stillAtTop": "マイファイルの一番上にまだあります"
+		},
+		"gpu": {
+			"sending": "自分のGPUマシンに送信中…",
+			"running": "自分のGPUマシンで実行中…",
+			"runningPct": "自分のGPUマシンで実行中 {pct}%…",
+			"waiting": "自分のGPUマシンを待機中…",
+			"noImage": "自分のGPUマシンの処理は完了しましたが画像がありません。",
+			"failedWith": "自分のGPUマシン：{message}",
+			"failed": "自分のGPUマシンで作成できませんでした",
+			"local": {
+				"sending": "このコンピューターのComfyUIに送信中…",
+				"running": "このコンピューターで実行中…",
+				"runningPct": "このコンピューターで実行中 {pct}%…",
+				"waiting": "このコンピューターのComfyUIを待っています…",
+				"noImage": "このコンピューターのComfyUIは画像なしで終了しました。",
+				"failedWith": "このコンピューターのComfyUI：{message}",
+				"failed": "このコンピューターのComfyUIで作成できませんでした"
+			},
+			"huggingface": {
+				"sending": "自分の Hugging Face に送信中…",
+				"running": "自分の Hugging Face で実行中…",
+				"runningPct": "自分の Hugging Face で実行中 {pct}%…",
+				"waking": "Hugging Face のスタジオを起動しています。しばらく使われていないと数分かかります…",
+				"waiting": "自分の Hugging Face を待っています…",
+				"noImage": "Hugging Face は画像なしで終了しました。",
+				"failedWith": "自分の Hugging Face: {message}",
+				"failed": "Hugging Face で作成できませんでした"
+			}
+		},
+		"artifact": {
+			"note": "現在、画像は Higgsfield か HeyGen で作成します。そこで作成して、メディアライブラリにドロップしてください。",
+			"open": "{name} を開く"
+		},
+		"localAi": "このコンピューターのComfyUIで実行（設定 → ローカルAI）"
+	},
+	"hub": {
+		"title": "生成",
+		"close": "閉じる",
+		"tabs": {
+			"image": "画像",
+			"video": "動画",
+			"voice": "音声",
+			"links": "リンク"
+		}
+	},
+	"video": {
+		"title": "動画を生成",
+		"close": "閉じる",
+		"tabs": {
+			"storyline": "ストーリーライン",
+			"interview": "街頭インタビュー",
+			"local": "ローカル",
+			"machine": "マイGPU"
+		},
+		"hints": {
+			"machine": "自分のGPUマシンで画像から動画を作成します。どのプランでも利用でき、クラウドクレジットは消費しません。クリップはこのプロジェクトのライブラリに追加されます。",
+			"local": "このブラウザーで静止画にカメラの動きを付けます。キューもクラウドのマシンも使いません。結果はこのプロジェクトのライブラリに追加されます。",
+			"interview": "2人の人物と1つの場所。各セリフがクラウドGPU上で個別のクリップになります。",
+			"storyline": "シーンを作成してから、クラウドのマシンでレンダリングをキューに追加します。",
+			"storylineOwn": "シーンを作成してから、それぞれをあなたの Hugging Face、GPU マシン、またはこのコンピューターで作成します。"
+		},
+		"interviewSeedHint": "Hugging Face では、同じシードと同じ人物・場所・セリフでインタビューを再現できます。ほかのマシンは自分でシードを選びます。",
+		"prompts": {
+			"title": "プロンプト",
+			"count": "{count}",
+			"loading": "読み込み中…",
+			"empty": "動画のプロンプトはまだありません。作ったクリップのプロンプトがここに表示されます。",
+			"failed": "動画のプロンプトを読み込めませんでした。",
+			"copy": "プロンプトをコピー",
+			"copied": "プロンプトをコピーしました。",
+			"copyFailed": "プロンプトをコピーできませんでした。",
+			"useSeed": "シードを使う",
+			"seedSet": "シード {seed} をストーリーラインと街頭インタビューに設定しました。",
+			"seed": "シード {seed}",
+			"clip": "クリップ {n}",
+			"kinds": {
+				"scene": "シーン",
+				"i2v": "画像から動画",
+				"t2v": "テキストから動画",
+				"talking": "話すシーン",
+				"clip": "クリップ"
+			}
+		}
+	},
+	"composeStill": {
+		"failed": "合成に失敗しました",
+		"noImageUrl": "合成は完了しましたが画像URLがありません。",
+		"heading": "静止画を合成",
+		"status": {
+			"composing": "合成中…",
+			"ready": "準備完了",
+			"optional": "任意"
+		},
+		"intro": "最大{max}枚の画像を選び、結果を説明してください。たとえば、1枚目の画像の人物が2枚目の画像の商品を持っている、などです。",
+		"generateFirst": "先に静止画を生成してください",
+		"addToCompose": "合成に追加",
+		"picture": "画像{number}",
+		"removeImage": "画像を削除",
+		"useSelected": "選択したアバターとオブジェクトを使用",
+		"addImages": "合成する画像を追加",
+		"uploadFailed": "その画像をアップロードできませんでした",
+		"promptPlaceholder": "画像1の人物が画像2の商品を持っている、写実的、ラベルが読める…",
+		"custom": "カスタム",
+		"widthShort": "幅",
+		"heightShort": "高",
+		"generate": "静止画を生成",
+		"composingStill": "静止画を合成中",
+		"cancel": "キャンセル",
+		"composedAlt": "合成した静止画",
+		"useAsSceneStart": "シーン1の開始画像として使用"
+	},
+	"history": {
+		"loadGenerationsFailed": "生成履歴を読み込めませんでした",
+		"loadSegmentsFailed": "ホップを読み込めませんでした",
+		"toast": {
+			"added": "このAIシーンに追加しました",
+			"segments": "{count, plural, other {#セグメント}}",
+			"placed": "AIシーンとして配置しました",
+			"placedDetail": "{count, plural, other {#セグメント}} — インスペクターでレシピを編集できます",
+			"placeFailed": "配置できませんでした"
+		},
+		"title": "既存のAI動画を使用",
+		"subtitleAppend": "選択したAIシーンに追加します。",
+		"subtitleNew": "AIシーンとして配置されるため、セグメントの追加や再生成ができます。",
+		"close": "閉じる",
+		"loadingHistory": "履歴を読み込み中…",
+		"empty": "AI生成はまだありません。AIシーンを作成して生成すると、ここに表示されます。",
+		"generation": "生成",
+		"storylineSuffix": " · ストーリーライン",
+		"segments": "セグメント",
+		"addAll": "{count, plural, =0 {すべて追加} other {すべて追加（#）}}",
+		"loading": "読み込み中…",
+		"noSegments": "この生成には完成したセグメントがありません。",
+		"segmentFallback": "セグメント{number}",
+		"hasNarration": " · ナレーションあり",
+		"combinedOutputs": "結合した出力",
+		"outputRow": "{kind} · {count, plural, other {#クリップ}}",
+		"outputKinds": {
+			"joined": "結合済み",
+			"template": "テンプレート",
+			"timeline_export": "タイムラインの書き出し"
+		},
+		"placing": "配置中…"
+	},
+	"voices": {
+		"panel": {
+			"title": "音声",
+			"close": "閉じる",
+			"selectPipeline": "パイプラインを選択すると、そのパイプラインで使う音声を選べます。ここでは引き続き音声の試聴とクローン作成ができます。"
+		},
+		"preview": {
+			"previewVoice": "音声を試聴",
+			"stopPreview": "試聴を停止"
+		},
+		"pipeline": {
+			"heading": "音声",
+			"intro": "Kokoroのすべての音声とカスタムクローンを試聴し、このパイプラインで使う音声にチェックを入れてください。カスタムの紹介音声は「This is a test of [name] voice in the Action Editor」としてバックグラウンドで生成されます。",
+			"saySomething": "話させる",
+			"linePlaceholder": "この音声で聞きたいセリフを入力…",
+			"play": "再生",
+			"stop": "停止",
+			"playAgain": "もう一度再生",
+			"seconds": "{seconds}秒",
+			"saveTitle": "このセリフをプロジェクトのメディアライブラリに保存",
+			"saved": "保存しました",
+			"saveToLibrary": "ライブラリに保存",
+			"downloadTitle": "このセリフを.wavファイルとしてダウンロード",
+			"download": "ダウンロード",
+			"couldNotSave": "音声を保存できませんでした",
+			"savedToLibrary": "メディアライブラリに保存しました",
+			"couldNotSpeak": "読み上げできませんでした",
+			"gender": {
+				"female": "女性",
+				"male": "男性"
+			},
+			"languages": {
+				"enUS": "アメリカ英語",
+				"enGB": "イギリス英語",
+				"ja": "日本語",
+				"zh": "中国語",
+				"es": "スペイン語",
+				"fr": "フランス語",
+				"hi": "ヒンディー語",
+				"it": "イタリア語",
+				"pt": "ポルトガル語"
+			}
+		},
+		"cloned": {
+			"customVoices": "カスタム音声",
+			"myVoices": "マイ音声",
+			"chatterboxClones": "（Chatterboxクローン）",
+			"cancel": "キャンセル",
+			"newClone": "新しいクローン",
+			"hint": "マイファイルからサンプルを選ぶか、アップロードするか、5〜10秒録音してください。初回使用時に約1.5 GBをダウンロードします（以降はキャッシュされます）。[laugh]などの感情タグには対応していません。",
+			"useOnAvatar": "{name}に使用しますか？",
+			"saving": "保存中…",
+			"use": "使用",
+			"notNow": "後で",
+			"voiceName": "音声の名前",
+			"stop": "停止",
+			"record": "録音",
+			"chooseSamples": "音声サンプルを選択",
+			"sampleCount": "{count, plural, other {#件のサンプル}}",
+			"working": "処理中…",
+			"createClone": "音声クローンを作成",
+			"loading": "読み込み中…",
+			"noVoices": "カスタム音声はまだありません。",
+			"useInPipeline": "このパイプラインでこのクローンを使用",
+			"sharedWithYou": "共有されたアイテム",
+			"generatingIntro": " · 紹介音声を生成中…",
+			"playIntro": "紹介音声を再生",
+			"introGenerating": "紹介音声はまだ生成中です",
+			"hide": "非表示",
+			"samples": "サンプル",
+			"share": "共有",
+			"leaveShare": "共有から抜ける",
+			"delete": "削除",
+			"trainingAudio": "このクローンの作成に使用した学習用音声です。",
+			"sampleN": "サンプル{n}",
+			"remove": "削除",
+			"hideLibrary": "ライブラリを非表示",
+			"addFromMyFiles": "マイファイルから追加",
+			"thisComputer": "このコンピューター",
+			"addSamplesTo": "{name}にサンプルを追加",
+			"saySomethingAs": "{name}に話させる…",
+			"speak": "読み上げ",
+			"shared": "共有",
+			"statusLoadingModel": "Chatterboxモデルを読み込み中（初回は約1.5 GB）…",
+			"statusUploading": "サンプルをアップロード中…",
+			"statusPreview": "プレビューを生成中…",
+			"statusSaving": "音声を保存中…",
+			"errRecording": "録音を処理できませんでした",
+			"errMicrophone": "マイクの許可が拒否されたか、使用できません",
+			"errReadAudio": "オーディオファイルを読み込めませんでした",
+			"errSaveVoice": "音声を保存できませんでした",
+			"errCreateVoice": "音声を作成できませんでした",
+			"errLeaveShared": "共有音声から抜けられませんでした",
+			"errDeleteVoice": "音声を削除できませんでした",
+			"errVoiceGone": "その音声はこのブラウザーにもうありません。",
+			"errUpdate": "更新に失敗しました",
+			"errAddSample": "サンプルを追加できませんでした",
+			"errNeedSample": "クローンには少なくとも1件の学習用サンプルが必要です。",
+			"errRemoveSample": "サンプルを削除できませんでした",
+			"errSpeak": "読み上げできませんでした",
+			"errApplyVoice": "音声を適用できませんでした"
+		}
+	}
+}

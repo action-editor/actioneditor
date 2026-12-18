@@ -1,0 +1,212 @@
+{
+	"packVersion": 1,
+	"id": "actioneditor.sample",
+	"name": "Sample pack",
+	"author": "Action Editor",
+	"version": "1.0.0",
+	"description": "One or two presets of every family, to try Settings → Preset packs with.",
+	"filterLooks": [
+		{
+			"id": "sample-warm-film",
+			"name": "Sample Warm Film",
+			"category": "vintage",
+			"description": "A little contrast, less colour and a soft dark edge.",
+			"effects": [
+				{
+					"type": "contrast",
+					"params": {
+						"value": 1.1
+					}
+				},
+				{
+					"type": "saturation",
+					"params": {
+						"value": 0.85
+					}
+				},
+				{
+					"type": "vignette",
+					"params": {
+						"amount": 0.3,
+						"midpoint": 0.5,
+						"roundness": 0.5,
+						"feather": 0.7
+					}
+				}
+			]
+		},
+		{
+			"id": "sample-cool-night",
+			"name": "Sample Cool Night",
+			"category": "cinematic",
+			"description": "Darker, with the colours turned toward blue.",
+			"effects": [
+				{
+					"type": "brightness",
+					"params": {
+						"value": -0.08
+					}
+				},
+				{
+					"type": "hue",
+					"params": {
+						"rotation": -12
+					}
+				},
+				{
+					"type": "contrast",
+					"params": {
+						"value": 1.15
+					}
+				}
+			]
+		}
+	],
+	"particlePresets": [
+		{
+			"id": "sample-embers",
+			"name": "Sample Embers",
+			"type": "sparkle",
+			"description": "Orange sparks that drift upward.",
+			"config": {
+				"particleCount": 80,
+				"colors": [
+					"#ff6600",
+					"#ffb347"
+				],
+				"gravity": -40,
+				"size": {
+					"min": 2,
+					"max": 6
+				}
+			}
+		}
+	],
+	"pipPresets": [
+		{
+			"id": "sample-lower-centre",
+			"name": "Sample Lower Centre",
+			"kind": "corner",
+			"position": {
+				"x": 0,
+				"y": 0.34
+			},
+			"scale": {
+				"x": 0.28,
+				"y": 0.28
+			}
+		}
+	],
+	"svgAnimations": [
+		{
+			"id": "sample-slow-draw",
+			"name": "Sample Slow Draw",
+			"description": "Draws the outline slowly.",
+			"category": "entrance",
+			"type": "draw",
+			"duration": 2.5,
+			"easing": "cubic-bezier(0.2, 0, 0, 1)"
+		}
+	],
+	"luts": [
+		{
+			"id": "sample-warm",
+			"name": "Sample Warm",
+			"format": "cube",
+			"text": "TITLE \"Sample Warm\"\nLUT_3D_SIZE 2\n0.020 0.010 0.000\n1.000 0.010 0.000\n0.020 0.980 0.000\n1.000 0.980 0.000\n0.020 0.010 0.900\n1.000 0.010 0.900\n0.020 0.980 0.900\n1.000 0.980 0.900"
+		}
+	],
+	"stickers": [
+		{
+			"id": "sample-dot",
+			"name": "Sample Dot",
+			"category": "badges",
+			"imageUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABt0lEQVR42u1bu7HDIBBU4gIcuQBHrkE1uAAX4EiRe1ANRMqI6MOBIhWgHhRRAO/uzaVPAv34vN2ZSzwysMvvOI6qAgAAOBjOuQfZk6wha8kUmSYzYlp+a+Ub/vaRO+ma7CPkBjLr/GHlP1rKqHMhfSV7kXVko9sPo5TJZV9TJH6RxpnAng6FlTq4rktKQ53n7+TOwyR11rHJv8l6Fw9c9zsG8Zus2GG9/q38LHw0cFtuZ5G/y/Dbl/R2MbhN9zPId6cQXydEd5gIMuzV6cTDhVCHTAeZZ3HJ+4vQHrHaT9GJ+wsx7bY7yD7fJ0d+WYR+s58gHp5KlvyyCGqTxygu55SxANz215aDjUme/LIIZtUBSnrfZkF+XgS7ahTMOjx5CfDrIK1Z+cesyM+LMAbtCBKFcQUJwPiECKCzJD8vgg4JYA4FCjB4BVolImsLFIA5PX0EaLImPy9Cs/7UV4YArY8AqmABVPk7wNad4E//vwwBDATAFMAiiG0QjhBcYRyGcBxGQAQhMQRFERbHxQiuxnA5iutxJEggRQZJUkiTQ6IkUmWRLI10eTyYwJMZPJrCszkAAP4ffgBzOrJOXS6+gwAAAABJRU5ErkJggg==",
+			"tags": [
+				"sample",
+				"dot"
+			]
+		}
+	],
+	"sounds": [
+		{
+			"id": "sample-blip",
+			"name": "Sample Blip",
+			"category": "sfx",
+			"subcategory": "ui",
+			"duration": 0.2,
+			"tags": [
+				"sample",
+				"blip"
+			],
+			"audioUrl": "data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAACAv+HWpGEsHjx5ud7XqWcyIDp0s9rYrW43IjdurNbYsXQ8JDVpptLXtXpCJjRkoM3XuH9HKTNfmsnWu4VNLDJblcTUvYpSMDJXj8DSv49YMzJUirvQwZRdNzJRhbbOwphjOzNOgLHMw5xoPzRLe6zJxKBtQzVJdqfGxKNyRzZHcqLDxKZ2SzhGbp7AxKl7UDpFapm8w6uAVDxEZpS5w66EWD9DY5C1wbCIXEFDYIyxwLGMYURDXYeuv7KPZUdDW4OqvbOSaUpEWYCmu7SWbU1EV3yiubWYcVBFVXietrWbdVNHVHWbtLWeeFdIU3KXsbWgfFpJUm+Tr7Sif11LUWyQrLSjg2FNUGmMqbOlhmRPUGeJprKmiWdRUGWGo7GnjGtTUGODoK+ojm5WUWF/nq6pkXFYUWB9m6ypk3RbUl56mKqplXddU113laipl3pgVFx1kqapmX1iVVxyj6Spmn9lV1twjKKom4JoWFtuiqCnnYRqWltsh56nnodtW1trhJumnolvXVtpgpmln4tyX1togJejn410YVxnfZWioI93Y1xme5KhoJB5ZV1leZCfoJJ7Z15kd46eoJN9aV9kdYycoJR/a2BjdImbn5WBbWFjcoeZn5aDb2JjcYWXnpeFcWNjb4OVnZiHc2VjboGUnJiIdWZjbYCSnJiKd2hkbH6QmpmLeWlka3yOmZmNemtla3qMmJmOfGxlanmLl5mPfm5maniJlpiQf29nanaHlZiQgXFoaXWGk5iRg3NpaXSEkpeShHRqaXOCkJeShXZraXKBj5aThndsaXF/jpWTiHltanF+jJWTiXpuanB9i5STinxva298ipOTi31xa296iJKTi35ybG95h5GTjIBzbG54hpCTjYF0bW53hI+SjYJ1bm53g46SjoN3bm52go2SjoR4b251gYyRjoV5cG50gIuQj4Z6cW90fomQj4d7cm9zfYiPj4d8c29zfIePj4h9dHBzfIaOj4l/dXBye4WNj4l/dnFyeoSMjoqAd3FyeYOLjoqBeHJyeYKLjouCeXJyeIGKjouDenNyd4CJjYuEenRyd4CIjYuEe3Rydn+HjIuFfHVzdn6GjIuGfXZzdn2Gi4uGfnZzdXyFi4uHf3dzdXyEiouHf3h0dXuDiYuIgHl0dXuCiYuIgXl1dXqCiIuIgnp1dXqBiIqIgnt2dXmAh4qJg3x2dXmAhoqJg3x3dXh/homJhH13dXh+hYmJhH54dnh+hImJhX54dnh9hIiJhX95dnh9g4iJhX96dnd8goeJhoB6d3d8goeIhoF7d3d7gYaIhoF7d3d7gYaIhoJ8eHd7gIWIh4J8eHd6gIWIh4J9eXd6f4SHh4N+eXh6f4SHh4N+enh6foOHh4R/enh5foOGh4R/enh5fYKGh4R/e3h5fYKGh4SAe3l5fYGFhoWAfHl5fIGFhoWBfHl5fICEhoWBfXp5fICEhoWCfXp5e4CEhoWCfnp5e3+DhoWCfnt5e3+DhYWCfnt5e36ChYWDf3t6e36ChYWDf3x6e36ChIWDgHx6e32BhIWDgHx6e32BhIWDgH16e32AhIWEgH17e32Ag4WEgX17e3yAg4WEgX57e3x/g4SEgX57e3x/goSEgn58e3x/goSEgn98e3x/goSEgn98e3x+gYSEgn98e3x+gYOEgn99e3x+gYOEgoB9e3x+gYOEg4B9fHx9gIOEg4B+fHx9gIKEg4B+fHx9gIKDg4F+fHx9f4KDg4F+fHx9f4KDg4F/fHx9f4GDg4F/fXx9f4GDg4F/fXx9f4GDg4J/fXx9foGDg4KAfXx9foGCg4KAfnx8foCCg4KAfnx8foCCg4KAfn18foCCg4KAfn18foCCg4KAfn19foCBgoKBf319fX+BgoKBf319fX+BgoKBf319fX+BgoKBf319fX+BgoKBf359fX+AgoKBgH59fX+AgoKBgH59fX6AgoKBgH59fX6AgYKBgH59fX6AgYKBgH59fX6AgYKCgH99fX6AgYKCgH9+fX5/gYKCgH9+fX5/gYKCgX9+fX5/gYKCgX9+fX5/gIGCgX9+fX5/gIGCgX9+fX5/gIGCgYB+fn5/gIGBgYB+fn5/gIGBgYB/fn5+gIGBgYB/fn5+gIGBgYB/fn5+",
+			"license": "royalty-free"
+		}
+	],
+	"motionPresets": [
+		{
+			"id": "sample-drop-in",
+			"name": "Sample Drop In",
+			"category": "entrance",
+			"description": "Falls into place with a small overshoot.",
+			"tracks": [
+				{
+					"property": "position.y",
+					"relative": true,
+					"keyframes": [
+						{
+							"time": 0,
+							"value": -200,
+							"easing": "ease-out-back"
+						},
+						{
+							"time": 0.8,
+							"value": 0
+						}
+					]
+				},
+				{
+					"property": "opacity",
+					"keyframes": [
+						{
+							"time": 0,
+							"value": 0
+						},
+						{
+							"time": 0.3,
+							"value": 1
+						}
+					]
+				}
+			]
+		}
+	],
+	"exportPresets": [
+		{
+			"id": "sample-square-hd",
+			"name": "Sample Square HD",
+			"description": "1080 × 1080 MP4 for a square post.",
+			"platform": "Sample",
+			"category": "custom",
+			"aspectRatio": "1:1",
+			"settings": {
+				"format": "mp4",
+				"codec": "h264",
+				"width": 1080,
+				"height": 1080,
+				"frameRate": 30,
+				"bitrate": 8000,
+				"bitrateMode": "vbr",
+				"quality": 85,
+				"keyframeInterval": 60,
+				"audioSettings": {
+					"format": "aac",
+					"sampleRate": 48000,
+					"bitDepth": 16,
+					"bitrate": 192,
+					"channels": 2
+				}
+			}
+		}
+	]
+}

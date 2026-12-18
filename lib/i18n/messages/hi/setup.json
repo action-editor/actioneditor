@@ -1,0 +1,107 @@
+{
+	"settingsCard": {
+		"heading": "इंस्टॉल सेटअप",
+		"hint": "इस इंस्टॉल के भुगतान और ईमेल प्रदाता: क्या सेट है, क्या बाकी है, और हर एक के लिए एक टेस्ट।",
+		"open": "सेटअप खोलें"
+	},
+	"title": "सेटअप",
+	"intro": "इस इंस्टॉल के भुगतान और ईमेल प्रदाता। यह पेज सिर्फ़ इसके मालिक को दिखता है।",
+	"ownerOnly": "यह पेज इस इंस्टॉल के मालिक के लिए है। इसे खोलने के लिए अपना साइन-इन ईमेल <code>ADMIN_EMAILS</code> एनवायरनमेंट वेरिएबल (कॉमा से अलग की गई सूची) में जोड़ें और दोबारा डिप्लॉय करें।",
+	"back": "सेटिंग्स पर वापस जाएँ",
+	"storage": {
+		"headingDatabase": "कुंजियाँ कहाँ रखी जाती हैं: यहीं दर्ज की गई",
+		"headingEnvironment": "कुंजियाँ कहाँ रखी जाती हैं: आपके प्रोजेक्ट के सीक्रेट",
+		"database": "नीचे दर्ज की गई कुंजियाँ <code>SETTINGS_ENCRYPTION_KEY</code> से एन्क्रिप्ट होकर डेटाबेस में रखी जाती हैं। उसी नाम का एनवायरनमेंट वेरिएबल फिर भी प्राथमिकता पाता है। कोई बदलाव लगभग आधे मिनट में हर सर्वर तक पहुँच जाता है। उस वेरिएबल को सुरक्षित रखें: उसके बिना रखी गई कुंजियाँ पढ़ी नहीं जा सकतीं और उन्हें फिर से दर्ज करना होगा।",
+		"environment": "यह पेज दिखाता है कि क्या सेट है। हर कुंजी को अपने प्रोजेक्ट के सीक्रेट के रूप में जोड़ें: AI Studio में <b>More → Cloud → Secrets</b>। किसी दूसरे होस्ट पर उसे एनवायरनमेंट वेरिएबल के रूप में सेट करें और दोबारा डिप्लॉय करें। फिर यह पेज रीलोड करें। इसके बजाय कुंजियाँ यहाँ लिखने के लिए <code>SETTINGS_ENCRYPTION_KEY</code> नाम का सीक्रेट जोड़ें, जिसकी वैल्यू लंबी और रैंडम हो (32 या ज़्यादा अक्षर)।"
+	},
+	"coreHeading": "कौन-से प्रदाता इस्तेमाल होते हैं",
+	"kind": {
+		"payment": "भुगतान",
+		"email": "ईमेल"
+	},
+	"source": {
+		"environment": "एनवायरनमेंट में सेट",
+		"stored": "यहाँ रखा गया",
+		"missing": "मौजूद नहीं",
+		"notSet": "सेट नहीं"
+	},
+	"optional": "वैकल्पिक",
+	"storedIgnored": "यहाँ भी एक वैल्यू रखी है, लेकिन इस्तेमाल एनवायरनमेंट वेरिएबल की वैल्यू हो रही है। रखी गई वैल्यू इस्तेमाल करने के लिए वेरिएबल हटाएँ।",
+	"placeholderReplace": "बदलने के लिए नई वैल्यू डालें",
+	"placeholder": "वैल्यू डालें",
+	"save": "सहेजें",
+	"remove": "हटाएँ",
+	"ready": "चालू",
+	"notReady": "बंद: एक ज़रूरी सेटिंग मौजूद नहीं है",
+	"environmentOnly": "यह प्रदाता सर्वर शुरू होते समय अपनी कुंजियाँ पढ़ता है, इसलिए वे सिर्फ़ एनवायरनमेंट वेरिएबल हो सकती हैं।",
+	"webhookHeading": "{provider} में रजिस्टर करने के लिए वेबहुक",
+	"copy": "कॉपी करें",
+	"copied": "कॉपी हो गया",
+	"checkedBy": "जाँच का तरीका: {method}",
+	"test": "कनेक्शन टेस्ट करें",
+	"testing": "टेस्ट हो रहा है…",
+	"testNeedsSettings": "टेस्ट करने के लिए बाकी सेटिंग्स सेट करें।",
+	"errors": {
+		"notOwner": "सेटअप सिर्फ़ इंस्टॉल का मालिक (ADMIN_EMAILS का कोई पता) बदल सकता है।",
+		"needsEncryptionKey": "यहाँ कुंजियाँ रखने के लिए SETTINGS_ENCRYPTION_KEY सेट करें।",
+		"notStorable": "{name} ऐसी सेटिंग नहीं है जिसे यह पेज रखता है।",
+		"tooLong": "यह वैल्यू बहुत लंबी है।",
+		"saveFailed": "इसे सहेजा नहीं जा सका।",
+		"testFailed": "टेस्ट विफल रहा।",
+		"noTest": "इस प्रदाता के लिए कोई टेस्ट नहीं है।"
+	},
+	"checks": {
+		"agentcashSet": "प्राप्तकर्ता का पता और Coinbase कुंजियाँ सेट हैं। भुगतान लेते समय इनकी जाँच होती है।",
+		"agentcashMissing": "प्राप्तकर्ता का पता या Coinbase कुंजियाँ सेट नहीं हैं।",
+		"paypalAccepted": "PayPal ने client id और secret स्वीकार कर लिए ({host})।",
+		"paypalRefused": "PayPal ने अपने {host} होस्ट पर client id और secret अस्वीकार कर दिए ({status})। दूसरे होस्ट की कुंजियों के लिए PAYPAL_ENV और PUBLIC_PAYPAL_ENV को उसी के अनुसार बदलें।",
+		"paypalUnreachable": "PayPal से संपर्क नहीं हो सका।",
+		"stripeAccepted": "Stripe ने सीक्रेट कुंजी स्वीकार कर ली ({mode, select, live {लाइव मोड} other {टेस्ट मोड}})।",
+		"stripeRestricted": "Stripe ने सीक्रेट कुंजी स्वीकार कर ली (एक सीमित कुंजी; उसकी अनुमतियों की जाँच नहीं हुई)।",
+		"stripeRefused": "Stripe ने सीक्रेट कुंजी अस्वीकार कर दी ({status})।",
+		"stripeUnreachable": "Stripe से संपर्क नहीं हो सका।",
+		"resendNotSet": "RESEND_API_KEY सेट नहीं है।",
+		"resendVerified": "Resend ने API कुंजी स्वीकार कर ली। सत्यापित डोमेन: {domains}।",
+		"resendNoDomain": "Resend ने API कुंजी स्वीकार कर ली, लेकिन अभी कोई डोमेन सत्यापित नहीं है, इसलिए यह सिर्फ़ आपके अपने पते पर भेज सकता है।",
+		"resendRestricted": "Resend ने API कुंजी स्वीकार कर ली (शायद यह सिर्फ़ भेज सकती है; इसके डोमेन की जाँच नहीं हुई)।",
+		"resendRefused": "Resend ने API कुंजी अस्वीकार कर दी ({status})।",
+		"resendUnreachable": "Resend से संपर्क नहीं हो सका।"
+	},
+	"providers": {
+		"paypal": "एक भुगतान तरीका: मासिक प्लान PayPal सब्सक्रिप्शन के रूप में और एक बार की खरीद (Monetize With Ads) PayPal ऑर्डर के रूप में, जिसमें Monetize With Ads सेल्स पेज पर बिना साइन-इन वाला चेकआउट भी शामिल है। यह हर भुगतान की जानकारी कोर भुगतानों को देता है, जो दिए गए प्लान को संभालते हैं।",
+		"stripe": "एक भुगतान तरीका: Stripe Checkout से कार्ड भुगतान, चेकआउट शीट में जुड़ा हुआ। मासिक प्लान Stripe सब्सक्रिप्शन हैं और एक बार की खरीद एकल भुगतान, दोनों कैटलॉग की कीमत पर। यह हर भुगतान की जानकारी कोर भुगतानों को देता है, जो दिए गए प्लान को संभालते हैं।",
+		"resend": "ऐप खुद जो ईमेल भेजता है (टीम सीट की सूचना, प्रीपेड महीने के रिमाइंडर) उनकी डिलीवरी सेवा, और वह वेबहुक जो बाउंस की जानकारी कोर को देता है।",
+		"agentcash": "/api/agent पर AI एजेंटों के लिए हर कॉल पर भुगतान वाला API (ShotStack रेंडर, x402 या MPP से USDC में हर कॉल का भुगतान), और एक भुगतान तरीका: ब्राउज़र वॉलेट से या किसी एजेंट द्वारा USDC में भुगतान किए गए प्लान (/api/agent/checkout), मासिक प्लान प्रीपेड महीनों के रूप में। यह हर भुगतान की जानकारी कोर भुगतानों को देता है।"
+	},
+	"webhooks": {
+		"paypal": "PAYPAL_WEBHOOK_ID के साथ PayPal का verify-webhook-signature API",
+		"stripe": "STRIPE_WEBHOOK_SECRET के साथ Stripe-Signature (टाइमस्टैम्प और बॉडी का HMAC-SHA256)",
+		"resend": "RESEND_WEBHOOK_SECRET के साथ Svix सिग्नेचर"
+	},
+	"settings": {
+		"PAYMENT_METHODS": "वैकल्पिक: पेश किए जाने वाले भुगतान तरीके, id की कॉमा से अलग सूची (paypal,stripe,agentcash), या none। सेट न होने पर सेटअप किया गया हर तरीका पेश होता है।",
+		"EMAIL_TRANSPORT": "वैकल्पिक: भेजने के लिए ईमेल प्रदाता (resend), या कोई ईमेल न भेजने के लिए none। सेट न होने पर सेटअप किया गया पहला प्रदाता इस्तेमाल होता है।",
+		"AUTH_EMAIL_FROM": "वह पता जिससे अकाउंट ईमेल भेजे जाते हैं, ऐसे डोमेन पर जिसे ईमेल प्रदाता ने सत्यापित किया हो।",
+		"PAYPAL_ENV": "sandbox (डिफ़ॉल्ट) या live: सर्वर कौन-सा PayPal API कॉल करता है।",
+		"PUBLIC_PAYPAL_ENV": "sandbox या live, ब्राउज़र के PayPal लिंक के लिए।",
+		"PUBLIC_PAYPAL_CLIENT_ID": "REST ऐप का client id; सार्वजनिक, JS SDK इसी से लोड होता है।",
+		"PAYPAL_CLIENT_SECRET": "REST ऐप का secret।",
+		"PAYPAL_WEBHOOK_ID": "/api/paypal/webhook पर भेजने वाला वेबहुक; इसके बिना हर डिलीवरी अस्वीकार होती है।",
+		"PUBLIC_PAYPAL_PLAN_STARTER": "PayPal प्लान (P-…) जो हर महीने Action Editor का बिल बनाता है।",
+		"PUBLIC_PAYPAL_PLAN_TEAM": "PayPal प्लान जो हर महीने Team का बिल बनाता है।",
+		"PUBLIC_STRIPE_PUBLISHABLE_KEY": "पब्लिशेबल कुंजी (pk_test_… या pk_live_…); सार्वजनिक, Stripe.js इसी से लोड होता है।",
+		"STRIPE_SECRET_KEY": "सीक्रेट कुंजी (sk_test_… या sk_live_…), या एक सीमित कुंजी जो Checkout Sessions और Subscriptions लिख सके और Invoices और Charges पढ़ सके।",
+		"STRIPE_WEBHOOK_SECRET": "/api/stripe/webhook पर भेजने वाले वेबहुक एंडपॉइंट का साइनिंग secret (whsec_…); इसके बिना हर डिलीवरी अस्वीकार होती है।",
+		"STRIPE_PORTAL_URL": "वैकल्पिक: ग्राहक पोर्टल का लॉगिन लिंक (https://billing.stripe.com/p/login/…), जो वह जगह दिखाता है जहाँ खरीदार अपना कार्ड संभालता है।",
+		"RESEND_API_KEY": "Resend API कुंजी। भेजने वाला कोर का AUTH_EMAIL_FROM है, Resend में सत्यापित डोमेन पर।",
+		"RESEND_WEBHOOK_SECRET": "डिलीवरी की समस्याएँ भेजने वाले वेबहुक का साइनिंग secret (whsec_…)।",
+		"EVM_PAYEE_ADDRESS": "वॉलेट जो USDC भुगतान पाता है।",
+		"CDP_API_KEY_ID": "Coinbase Developer Platform कुंजी id (x402 facilitator)।",
+		"CDP_API_KEY_SECRET": "Coinbase Developer Platform कुंजी secret।",
+		"BASE_URL": "402 realm और OpenAPI के लिए सार्वजनिक origin; सेट न होने पर PUBLIC_APP_ORIGIN से लिया जाता है।",
+		"MPP_SECRET_KEY": "वैकल्पिक। MPP (Tempo) secret; सेट न होने पर प्राप्तकर्ता से लिया जाता है।",
+		"MPP_OPERATOR_KEY": "वैकल्पिक। प्राप्तकर्ता की प्राइवेट कुंजी; MPP सेशन रूट चालू करती है।",
+		"KV_REST_API_URL": "वैकल्पिक। Replay/SIWX स्टोर; असली ट्रैफ़िक से पहले सुझाया जाता है।",
+		"KV_REST_API_TOKEN": "वैकल्पिक। उस स्टोर का टोकन।"
+	}
+}

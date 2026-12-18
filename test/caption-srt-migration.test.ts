@@ -1,0 +1,525 @@
+import assert from "node:assert/strict";
+
+/**
+ * Regression tests for the rich-caption + SRT migration:
+ *   - lib/caption/srt.ts  (per-word SRT, hashing, merge metadata read/write)
+ *   - lib/template/normalize.ts (TextBackground conversion + render normalizer)
+ *
+ * These cover the schema-correctness guarantees the migration relies on:
+ *   1. Per-word SRT cues mirror the server/client format.
+ *   2. Caption word/timing data round-trips through inert `__CFS_CAPTION_*`
+ *      merge fields.
+ *   3. The render normalizer repairs the concrete failures we saw from
+ *      ShotStack (string backgrounds, empty `{}` style objects, stray words on
+ *      rich-caption assets).
+ */
+
+import {
+	captionMetaKey,
+	hashCaptionWords,
+	readCaptionMeta,
+	textToSrtSingleCue,
+	toSrtTimestamp,
+	wordsToSrtPerWord,
+	writeCaptionMeta,
+	writeCaptionSrtFallback,
+} from "@/lib/caption/srt";
+import { normalizeEditForRender } from "@/integrations/shotstack/normalize";
+import { parseCssColorToHexOpacity, toTextBackground } from "@/lib/template/normalize";
+import { openReelToShotstack, shotstackToOpenReel } from "@/lib/template/converter";
+
+// ── 1. Per-word SRT ──────────────────────────────────────────────────────────
+{
+	assert.equal(toSrtTimestamp(0), "00:00:00,000");
+	assert.equal(toSrtTimestamp(1.5), "00:00:01,500");
+	assert.equal(toSrtTimestamp(3661.25), "01:01:01,250");
+
+	const srt = wordsToSrtPerWord([
+		{ text: "Hello", start: 0, end: 0.4 },
+		{ text: "world", start: 0.4, end: 0.9 },
+	]);
+	const expected = ["1", "00:00:00,000 --> 00:00:00,400", "Hello", "", "2", "00:00:00,400 --> 00:00:00,900", "world", ""].join("\n");
+	assert.equal(srt, expected, "per-word SRT has one cue per word");
+
+	// Zero/inverted durations are bumped so cues stay valid.
+	const degenerate = wordsToSrtPerWord([{ text: "x", start: 1, end: 1 }]);
+	assert.match(degenerate, /00:00:01,000 --> 00:00:01,050/);
+
+	assert.equal(wordsToSrtPerWord([]), "", "empty words → empty SRT");
+
+	const single = textToSrtSingleCue("Just text", 5);
+	assert.equal(single, ["1", "00:00:00,000 --> 00:00:05,000", "Just text", ""].join("\n"));
+}
+
+// ── 2. Stable hashing ────────────────────────────────────────────────────────
+{
+	const a = [{ text: "a", start: 0, end: 1 }];
+	const b = [{ text: "a", start: 0, end: 1 }];
+	const c = [{ text: "a", start: 0, end: 2 }];
+	assert.equal(hashCaptionWords(a), hashCaptionWords(b), "identical words hash equal");
+	assert.notEqual(hashCaptionWords(a), hashCaptionWords(c), "different timing hashes differ");
+}
+
+// ── 3. Caption merge metadata round-trip ─────────────────────────────────────
+{
+	assert.equal(captionMetaKey(2, 0), "__CFS_CAPTION_2_0");
+
+	const edit: { merge?: Array<{ find: string; replace: unknown }> } = {};
+	const words = [
+		{ text: "one", start: 0, end: 0.5 },
+		{ text: "two", start: 0.5, end: 1 },
+	];
+	writeCaptionMeta(edit, 1, 0, { words, srtHash: "abc", srtUrl: "https://x/c.srt" });
+	writeCaptionSrtFallback(edit, 0, "https://x/c.srt");
+
+	// Stored as a JSON string so the merge `replace` type stays a string.
+	const entry = edit.merge!.find((m) => m.find === "__CFS_CAPTION_1_0");
+	assert.equal(typeof entry?.replace, "string");
+	assert.ok(edit.merge!.find((m) => m.find === "CAPTION_SRT_0" && m.replace === "https://x/c.srt"));
+
+	const meta = readCaptionMeta(edit, 1, 0);
+	assert.deepEqual(meta?.words, words, "words survive the merge round-trip");
+	assert.equal(meta?.srtHash, "abc");
+	assert.equal(meta?.srtUrl, "https://x/c.srt");
+
+	// Upsert replaces, never duplicates.
+	writeCaptionMeta(edit, 1, 0, { words, srtHash: "def" });
+	assert.equal(edit.merge!.filter((m) => m.find === "__CFS_CAPTION_1_0").length, 1);
+	assert.equal(readCaptionMeta(edit, 1, 0)?.srtHash, "def");
+
+	assert.equal(readCaptionMeta(edit, 9, 9), null, "missing key → null");
+}
+
+// ── 4. Color → TextBackground ────────────────────────────────────────────────
+{
+	assert.deepEqual(parseCssColorToHexOpacity("rgba(0,0,0,0.5)"), { color: "#000000", opacity: 0.5 });
+	assert.deepEqual(parseCssColorToHexOpacity("#ffffff"), { color: "#ffffff", opacity: 1 });
+	assert.deepEqual(parseCssColorToHexOpacity("transparent"), { color: "#000000", opacity: 0 });
+
+	assert.deepEqual(toTextBackground("#123456"), { color: "#123456" }, "opaque hex → no opacity key");
+	assert.deepEqual(toTextBackground("rgba(255,0,0,0.25)"), { color: "#ff0000", opacity: 0.25 });
+	assert.equal(toTextBackground("rgba(0,0,0,0)"), undefined, "transparent → omitted");
+	assert.equal(toTextBackground("transparent"), undefined);
+	assert.deepEqual(toTextBackground({ color: "#abcdef", opacity: 0.5 }), { color: "#abcdef", opacity: 0.5 }, "object passthrough");
+}
+
+// ── 5. Render normalizer repairs known schema violations ─────────────────────
+{
+	const edit = {
+		timeline: {
+			tracks: [
+				{
+					clips: [
+						{
+							asset: {
+								type: "text",
+								text: "Hi",
+								background: "rgba(0,0,0,0.5)", // string → object
+								stroke: {}, // empty → drop
+								shadow: {}, // empty → drop
+								_autoGenerated: true, // private → strip
+							},
+						},
+						{
+							asset: {
+								type: "rich-caption",
+								src: "https://x/c.srt",
+								words: [{ text: "kept-in-merge-not-asset", start: 0, end: 1 }], // strip from rich-caption
+								padding: {}, // empty → drop
+								active: { font: { color: "#fff" }, stroke: {} }, // clean nested empties
+							},
+						},
+						{
+							asset: {
+								type: "text",
+								text: "Transparent",
+								background: "transparent", // → omitted
+							},
+						},
+					],
+				},
+			],
+		},
+	};
+
+	const out = normalizeEditForRender(edit) as typeof edit;
+	const [textClip, captionClip, transparentClip] = out.timeline.tracks[0].clips;
+
+	assert.deepEqual(textClip.asset.background, { color: "#000000", opacity: 0.5 }, "string bg → TextBackground object");
+	assert.ok(!("stroke" in textClip.asset), "empty stroke dropped");
+	assert.ok(!("shadow" in textClip.asset), "empty shadow dropped");
+	assert.ok(!("_autoGenerated" in textClip.asset), "private field stripped");
+
+	// Read through a loosely-typed view: the asset is dynamically shaped after
+	// normalization, and `assert.ok(!("x" in asset))` (an `asserts` guard) would
+	// otherwise narrow the inferred union to `never` and break later reads.
+	const captionAsset = captionClip.asset as Record<string, unknown>;
+	assert.ok(!("words" in captionAsset), "words stripped from rich-caption");
+	assert.equal(captionAsset.src, "https://x/c.srt", "src preserved");
+	assert.ok(!("padding" in captionAsset), "empty padding dropped");
+	assert.deepEqual(captionAsset.active, { font: { color: "#fff" } }, "empty active.stroke dropped");
+
+	assert.ok(!("background" in transparentClip.asset), "transparent background omitted");
+
+	// Original input is not mutated (deep clone).
+	assert.equal(edit.timeline.tracks[0].clips[0].asset.background, "rgba(0,0,0,0.5)");
+}
+
+// ── 6. Converter round-trip: caption → rich-caption + merge words ────────────
+{
+	const sourceWords = [
+		{ text: "Hello", start: 0, end: 0.5 },
+		{ text: "there", start: 0.5, end: 1 },
+	];
+	const sourceEdit = {
+		timeline: {
+			tracks: [
+				{
+					clips: [
+						{
+							start: 2,
+							length: 3,
+							asset: {
+								type: "caption",
+								words: sourceWords,
+								font: { family: "Open Sans", size: 30, color: "#ffffff" },
+								animation: { style: "karaoke" },
+							},
+						},
+					],
+				},
+			],
+		},
+		output: { size: { width: 1920, height: 1080 }, fps: 25 },
+	};
+
+	const project = shotstackToOpenReel(sourceEdit as never);
+	const exported = openReelToShotstack(project) as {
+		timeline: { tracks: Array<{ clips: Array<{ asset: Record<string, unknown> }> }> };
+		merge?: Array<{ find: string; replace: unknown }>;
+	};
+
+	// Locate the exported caption clip + its track index.
+	let capTrackIndex = -1;
+	let capAsset: Record<string, unknown> | undefined;
+	exported.timeline.tracks.forEach((tr, ti) => {
+		tr.clips.forEach((clip) => {
+			if (clip.asset?.type === "rich-caption") {
+				capTrackIndex = ti;
+				capAsset = clip.asset;
+			}
+		});
+	});
+
+	assert.ok(capAsset, "a rich-caption asset is emitted");
+	assert.equal(capAsset!.type, "rich-caption", "caption migrated to rich-caption");
+	assert.ok(!("words" in capAsset!), "no inline words on the rich-caption asset");
+
+	const meta = readCaptionMeta(exported, capTrackIndex, 0);
+	assert.ok(meta?.words && meta.words.length === 2, "words stashed in __CFS_CAPTION merge field");
+	assert.equal(meta!.words![0].text, "Hello");
+
+	// Re-import the exported edit and confirm word-level subtitles rebuild.
+	const reimported = shotstackToOpenReel(exported as never) as {
+		timeline: { subtitles: Array<{ words?: Array<{ text: string }> }> };
+	};
+	const subWords = (reimported.timeline.subtitles[0]?.words ?? []).map((w) => w.text);
+	assert.deepEqual(subWords, ["Hello", "there"], "word-level captions rebuilt from merge metadata");
+}
+
+// ── 7. Caption vertical position round-trips via offset.y ────────────────────
+{
+	const sourceEdit = {
+		timeline: {
+			tracks: [
+				{
+					clips: [
+						{
+							start: 0,
+							length: 3,
+							offset: { x: 0, y: -0.35 }, // bottom
+							width: 960, // a stretching width that should be dropped on export
+							asset: {
+								type: "rich-caption",
+								words: [{ text: "Hi", start: 0, end: 1 }],
+								font: { family: "Open Sans", size: 34, color: "#ffffff" },
+								align: { vertical: "bottom" },
+								animation: { style: "karaoke" },
+							},
+						},
+					],
+				},
+			],
+		},
+		output: { size: { width: 1920, height: 1080 }, fps: 25 },
+	};
+
+	// Import → the editor sees the caption as a "bottom" caption (derived from offset.y).
+	const project = shotstackToOpenReel(sourceEdit as never) as ReturnType<typeof shotstackToOpenReel>;
+	const sub = project.timeline.subtitles[0];
+	assert.equal(sub.style?.position, "bottom", "offset.y=-0.35 imports as a bottom caption");
+
+	const findCap = (e: unknown) => {
+		const tracks = (e as { timeline: { tracks: Array<{ clips: Array<Record<string, unknown>> }> } }).timeline.tracks;
+		for (const tr of tracks) for (const c of tr.clips) if ((c.asset as { type?: string })?.type === "rich-caption") return c;
+		return undefined;
+	};
+
+	// Export with no move → original offset preserved, stretching width dropped.
+	const exportedUnchanged = openReelToShotstack(project);
+	const capUnchanged = findCap(exportedUnchanged)!;
+	assert.equal((capUnchanged.offset as { y: number }).y, -0.35, "unchanged caption keeps its custom offset.y");
+	assert.ok(!("width" in capUnchanged), "rich-caption width is stripped on export");
+
+	// User moves the caption to the top in OpenReel → offset.y recomputed.
+	const moved = {
+		...project,
+		timeline: {
+			...project.timeline,
+			subtitles: project.timeline.subtitles.map((s) => ({
+				...s,
+				style: { ...(s.style as object), position: "top" as const },
+				captionStyle: { ...s.captionStyle, align: { ...s.captionStyle?.align, vertical: "top" } },
+			})),
+		},
+	};
+	const exportedMoved = openReelToShotstack(moved as never);
+	const capMoved = findCap(exportedMoved)!;
+	assert.equal((capMoved.offset as { y: number }).y, 0.35, "moving caption to top recomputes offset.y to +0.35");
+}
+
+// ── 8. Free-drag placement: custom offset round-trips via align.offsetX/offsetY ─
+{
+	const findCap = (e: unknown) => {
+		const tracks = (e as { timeline: { tracks: Array<{ clips: Array<Record<string, unknown>> }> } }).timeline.tracks;
+		for (const tr of tracks) for (const c of tr.clips) if ((c.asset as { type?: string })?.type === "rich-caption") return c;
+		return undefined;
+	};
+
+	// A custom (free-dragged) offset: x=0.2 (right of center), y=0.1 (above center).
+	const sourceEdit = {
+		timeline: {
+			tracks: [
+				{
+					clips: [
+						{
+							start: 0,
+							length: 3,
+							offset: { x: 0.2, y: 0.1 },
+							asset: {
+								type: "rich-caption",
+								words: [{ text: "Hi", start: 0, end: 1 }],
+								font: { family: "Open Sans", size: 34, color: "#ffffff" },
+								align: { vertical: "middle", horizontal: "center" },
+								animation: { style: "karaoke" },
+							},
+						},
+					],
+				},
+			],
+		},
+		output: { size: { width: 1920, height: 1080 }, fps: 25 },
+	};
+
+	const project = shotstackToOpenReel(sourceEdit as never) as ReturnType<typeof shotstackToOpenReel>;
+	const sub = project.timeline.subtitles[0];
+
+	// Import bridges the clip offset into 0..1 align offsets (offsetX = x+0.5, offsetY = 0.5-y).
+	assert.ok(
+		Math.abs((sub.captionStyle?.align?.offsetX ?? -1) - 0.7) < 1e-9,
+		"custom offset.x=0.2 imports as align.offsetX=0.7",
+	);
+	assert.ok(
+		Math.abs((sub.captionStyle?.align?.offsetY ?? -1) - 0.4) < 1e-9,
+		"custom offset.y=0.1 imports as align.offsetY=0.4",
+	);
+	// Every chunk in the block shares a captionGroupId.
+	assert.ok(sub.captionGroupId, "imported caption chunk has a captionGroupId");
+
+	// Export → align offsets win, producing the original clip offset back.
+	const exported = openReelToShotstack(project);
+	const cap = findCap(exported)!;
+	assert.ok(Math.abs((cap.offset as { x: number }).x - 0.2) < 1e-9, "align.offsetX=0.7 exports as offset.x=0.2");
+	assert.ok(Math.abs((cap.offset as { y: number }).y - 0.1) < 1e-9, "align.offsetY=0.4 exports as offset.y=0.1");
+	assert.ok(!("width" in cap), "rich-caption width is stripped on export");
+
+	// The ShotStack asset.align must NOT carry the OpenReel-only offset fields.
+	const capAlign = (cap.asset as { align?: Record<string, unknown> }).align || {};
+	assert.ok(!("offsetX" in capAlign), "asset.align omits offsetX");
+	assert.ok(!("offsetY" in capAlign), "asset.align omits offsetY");
+}
+
+// ── 9. Block placement applies to all chunks and emits one clip ──────────────
+{
+	const findCaps = (e: unknown) => {
+		const tracks = (e as { timeline: { tracks: Array<{ clips: Array<Record<string, unknown>> }> } }).timeline.tracks;
+		const caps: Array<Record<string, unknown>> = [];
+		for (const tr of tracks) for (const c of tr.clips) if ((c.asset as { type?: string })?.type === "rich-caption") caps.push(c);
+		return caps;
+	};
+
+	// One caption clip with enough words to chunk into multiple subtitles.
+	const words = Array.from({ length: 12 }, (_, i) => ({ text: `w${i}`, start: i * 0.5, end: i * 0.5 + 0.5 }));
+	const sourceEdit = {
+		timeline: {
+			tracks: [
+				{
+					clips: [
+						{
+							start: 0,
+							length: 6,
+							offset: { x: 0, y: -0.35 },
+							asset: {
+								type: "rich-caption",
+								words,
+								font: { family: "Open Sans", size: 34, color: "#ffffff" },
+								display: { wordsPerLine: 2, lines: 1 }, // chunkSize 2 → multiple chunks
+								align: { vertical: "bottom" },
+								animation: { style: "karaoke" },
+							},
+						},
+					],
+				},
+			],
+		},
+		output: { size: { width: 1920, height: 1080 }, fps: 25 },
+	};
+
+	const project = shotstackToOpenReel(sourceEdit as never) as ReturnType<typeof shotstackToOpenReel>;
+	const subs = project.timeline.subtitles;
+	assert.ok(subs.length > 1, "caption chunked into multiple subtitles");
+	const groupId = subs[0].captionGroupId;
+	assert.ok(groupId, "chunks have a captionGroupId");
+	assert.ok(subs.every((s) => s.captionGroupId === groupId), "all chunks share one captionGroupId");
+
+	// Simulate a block drag: set the SAME custom offset on every chunk in the group.
+	const moved = {
+		...project,
+		timeline: {
+			...project.timeline,
+			subtitles: subs.map((s) => ({
+				...s,
+				captionStyle: { ...s.captionStyle, align: { ...s.captionStyle?.align, offsetX: 0.5, offsetY: 0.25 } },
+			})),
+		},
+	};
+
+	const exported = openReelToShotstack(moved as never);
+	const caps = findCaps(exported);
+	assert.equal(caps.length, 1, "all chunks regroup into a single rich-caption clip");
+	assert.ok(Math.abs((caps[0].offset as { y: number }).y - 0.25) < 1e-9, "block offset.y applied (0.5-0.25=0.25)");
+}
+
+// ── 10. Export always emits a schema-valid string `src` on rich-caption ──────
+{
+	const findCap = (e: unknown) => {
+		const tracks = (e as { timeline: { tracks: Array<{ clips: Array<Record<string, unknown>> }> } }).timeline.tracks;
+		for (const tr of tracks) for (const c of tr.clips) if ((c.asset as { type?: string })?.type === "rich-caption") return c;
+		return undefined;
+	};
+
+	// (a) Round-trip from a clip whose rich-caption already had a hosted SRT URL:
+	// the exported asset must reuse that URL (never drop to undefined).
+	const withUrl = {
+		timeline: {
+			tracks: [
+				{
+					clips: [
+						{
+							start: 0,
+							length: 3,
+							asset: {
+								type: "rich-caption",
+								src: "https://x/known.txt",
+								words: [{ text: "Hi", start: 0, end: 1 }],
+								font: { family: "Open Sans", size: 34, color: "#ffffff" },
+								animation: { style: "karaoke" },
+							},
+						},
+					],
+				},
+			],
+		},
+		output: { size: { width: 1920, height: 1080 }, fps: 25 },
+	};
+	const projA = shotstackToOpenReel(withUrl as never);
+	const expA = openReelToShotstack(projA);
+	const capA = findCap(expA)!;
+	assert.equal((capA.asset as { src?: unknown }).src, "https://x/known.txt", "known SRT URL preserved on export");
+	assert.ok(!("text" in (capA.asset as object)), "no text on exported rich-caption asset");
+
+	// (b) A caption with no known URL exports a {{ CAPTION_SRT_0 }} placeholder
+	// (a string — never undefined) backed by an auto-added merge entry.
+	const noUrl = {
+		timeline: {
+			tracks: [
+				{
+					clips: [
+						{
+							start: 0,
+							length: 3,
+							asset: {
+								type: "caption",
+								words: [{ text: "Hi", start: 0, end: 1 }],
+								font: { family: "Open Sans", size: 34, color: "#ffffff" },
+								animation: { style: "karaoke" },
+							},
+						},
+					],
+				},
+			],
+		},
+		output: { size: { width: 1920, height: 1080 }, fps: 25 },
+	};
+	const projB = shotstackToOpenReel(noUrl as never);
+	const expB = openReelToShotstack(projB) as { merge?: Array<{ find: string; replace: unknown }> };
+	const capB = findCap(expB)!;
+	assert.equal(typeof (capB.asset as { src?: unknown }).src, "string", "placeholder src is a string");
+	assert.equal((capB.asset as { src?: unknown }).src, "{{ CAPTION_SRT_0 }}", "unknown caption emits CAPTION_SRT_0 placeholder");
+	assert.ok(expB.merge?.some((m) => m.find === "CAPTION_SRT_0"), "CAPTION_SRT_0 merge entry exists for placeholder");
+}
+
+// ── 11. Render normalizer fixes the concrete ShotStack failures ──────────────
+{
+	// Mirrors the JSON that ShotStack rejected: rich-caption with `text` and no
+	// `src`, merge entries carrying a `type` field. The normalizer must strip
+	// `text`/`type` and backfill `src` from CAPTION_SRT_0.
+	const edit = {
+		timeline: {
+			tracks: [
+				{
+					clips: [
+						{
+							start: 0,
+							length: 5,
+							asset: {
+								type: "rich-caption",
+								text: "Welcome to Rich Captions.",
+								font: { family: "Open Sans", size: 34 },
+								align: { vertical: "bottom" },
+							},
+						},
+					],
+				},
+			],
+		},
+		merge: [
+			{ find: "TITLE_TEXT", type: "text", replace: "Hello" },
+			{ find: "CAPTION_SRT_0", type: "text", replace: "https://x/c.txt" },
+		],
+	};
+
+	const out = normalizeEditForRender(edit) as {
+		timeline: { tracks: Array<{ clips: Array<{ asset: Record<string, unknown> }> }> };
+		merge: Array<Record<string, unknown>>;
+	};
+	const capAsset = out.timeline.tracks[0].clips[0].asset;
+	assert.ok(!("text" in capAsset), "rich-caption text stripped for render");
+	assert.equal(capAsset.src, "https://x/c.txt", "missing src backfilled from CAPTION_SRT_0");
+	for (const m of out.merge) {
+		assert.ok(!("type" in m), "merge entry `type` stripped for render");
+		assert.deepEqual(Object.keys(m).sort(), ["find", "replace"], "merge entries reduced to find/replace");
+	}
+}
+
+console.log("caption-srt-migration.test.ts ok");

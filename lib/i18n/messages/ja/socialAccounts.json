@@ -1,0 +1,96 @@
+{
+	"panel": {
+		"title": "ソーシャルアカウント",
+		"refresh": "更新",
+		"close": "閉じる",
+		"intro": "ソーシャルメディアのアカウントを接続すると、コンテンツを直接投稿できます。アカウントを共有すると、他のユーザーもそのアカウントから投稿できます。",
+		"loading": "アカウントを読み込み中…",
+		"tryAgain": "再試行",
+		"signInToView": "アカウントを表示するにはサインインしてください。",
+		"loadFailedStatus": "アカウントを読み込めませんでした（{status}）",
+		"loadFailed": "アカウントを読み込めませんでした",
+		"importFailedStatus": "インポートに失敗しました（{status}）",
+		"importFailed": "インポートに失敗しました",
+		"emptyTitle": "接続済みのアカウントはありません",
+		"importing": "インポート中…",
+		"importOwn": "ご自身の HighLevel からアカウントをインポート",
+		"importNone": "ご自身の HighLevel はまだ接続されていません。下で HighLevel を接続してから、インポートしてください。",
+		"importedFrom": "{name} から {count, plural, other {# 件のアカウント}}",
+		"imported": "{list} をインポートしました。",
+		"importFailedFrom": "{name} からインポートできませんでした：{error}。",
+		"emptyOwnAccounts": "どのプランでも、ご自身の HighLevel または Upload-Post アカウントを接続できます。そのソーシャルアカウントがここに表示されます。",
+		"connectOwn": "ご自身の HighLevel または Upload-Post を接続",
+		"connectThroughOurs": "当社の HighLevel で接続",
+		"connectInto": "{service} · {name} にアカウントを接続",
+		"manageOwn": "HighLevel と Upload-Post を管理"
+	},
+	"row": {
+		"unknown": "不明",
+		"sharedWithYou": "あなたと共有",
+		"noProfileLink": "公開プロフィールのリンクなし",
+		"manageTitle": "共有ユーザーを管理",
+		"close": "閉じる",
+		"manage": "管理",
+		"disconnect": "接続を解除",
+		"leave": "退出",
+		"failedStatus": "失敗しました（{status}）",
+		"disconnectFailed": "接続を解除できませんでした",
+		"leaveFailed": "退出できませんでした",
+		"viaOwn": "ご自身の {service}",
+		"viaOurs": "当社の {service}",
+		"viaOwnTitle": "ご自身の {service} アカウントから投稿します",
+		"viaOursTitle": "当社の共有 {service} から投稿します"
+	},
+	"manageUsers": {
+		"heading": "共有ユーザー",
+		"emailPlaceholder": "サインインに使うメールアドレス",
+		"add": "追加",
+		"failedStatus": "失敗しました（{status}）",
+		"addFailed": "ユーザーを追加できませんでした",
+		"added": "ユーザーを追加しました。",
+		"loading": "読み込み中…",
+		"empty": "まだ誰とも共有していません。上でユーザーを追加してください。",
+		"removeTitle": "{name} を削除",
+		"remove": "削除"
+	},
+	"shareableLink": {
+		"label": "共有リンク：",
+		"copied": "コピーしました",
+		"copy": "コピー"
+	},
+	"ownHighLevelPitch": {
+		"title": "ご自身の HighLevel から投稿：アカウント数の上限なし",
+		"bodySignedIn": "HighLevel を一度接続すると、その Social Planner のソーシャルアカウントがここに取り込まれ、無料・有料どのプランでも投稿や自動投稿ができます。後から HighLevel 側でアカウントを追加した場合は、ソーシャルアカウントでインポートしてください。",
+		"bodyGuest": "HighLevel を一度接続すると、その Social Planner のソーシャルアカウントがここに取り込まれ、無料・有料どのプランでも投稿や自動投稿ができます。接続するには、ここで無料アカウントを作成する必要があります。",
+		"connect": "HighLevel を接続",
+		"getIt": "HighLevel を初めて使いますか？ こちらから入手",
+		"affiliate": "（アフィリエイトリンク）"
+	},
+	"composer": {
+		"empty": "投稿できるアカウントがまだありません。<b>設定 → キー</b> で Upload-Post のキーを追加するかご自身の HighLevel を接続するか、アカウントを共有してもらってください。",
+		"channels": "アカウント",
+		"postText": "投稿テキスト",
+		"postPlaceholder": "何を投稿しますか？",
+		"mediaUrls": "メディア URL",
+		"mediaHint": "（1 行に 1 つ、任意 — https:// で始まる必要があります）",
+		"posting": "投稿中…",
+		"postNow": "今すぐ投稿",
+		"scheduling": "予約中…",
+		"schedule": "予約",
+		"shared": "共有されたアカウント"
+	},
+	"scheduledPosts": {
+		"empty": "予約済みまたは最近の投稿はまだありません。",
+		"cancel": "キャンセル",
+		"error": "エラー：{error}",
+		"attempt": "（{count} 回目の試行）",
+		"status": {
+			"pending": "保留中",
+			"in_progress": "処理中",
+			"succeeded": "成功",
+			"failed": "失敗",
+			"cancelled": "キャンセル済み"
+		},
+		"viewPost": "投稿を見る"
+	}
+}

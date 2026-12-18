@@ -1,0 +1,22 @@
+{
+	"models": {
+		"whisper": "音声認識（Whisper）",
+		"kokoro": "Kokoro 音声モデル",
+		"clip": "CLIP 検索モデル",
+		"vision-index": "ビジョンインデックス",
+		"translate": "翻訳モデル",
+		"translate-m2m100": "この言語ペアの翻訳モデル",
+		"talking-portrait": "トーキングポートレートのモデル",
+		"director-llm": "AI Director の言語モデル",
+		"writing-llm": "SNS 用の文章を書くモデル",
+		"vlm": "画像モデル"
+	},
+	"needsMemory": "{model}には約 {need} のメモリが必要ですが、{kind, select, tablet {このタブレットのブラウザ} other {このスマートフォンのブラウザ}}で使えるのは約 {allow} です。",
+	"notOnPhone": "{model}はスマートフォンのブラウザでは動きません。",
+	"cloudOption": "無料アカウントならクラウドで実行できます。",
+	"signUpFree": "無料で登録",
+	"cardsNeedModel": "動画のカード作成には、このデバイスでは動かない言語モデルが必要です。",
+	"captionsNotOnDevice": "このデバイスではキャプションを文字起こしできませんでした。",
+	"mb": "{n} MB",
+	"gb": "{n} GB"
+}

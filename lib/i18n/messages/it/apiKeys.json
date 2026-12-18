@@ -1,0 +1,201 @@
+{
+	"accessHub": {
+		"title": "Chiavi API e accesso MCP",
+		"close": "Chiudi",
+		"tabsLabel": "Chiavi API e accesso MCP",
+		"tabs": {
+			"keys": "Chiavi API",
+			"devices": "Dispositivi"
+		}
+	},
+	"time": {
+		"never": "mai",
+		"unknown": "sconosciuto",
+		"justNow": "proprio ora",
+		"minutesAgo": "{count} min fa",
+		"hoursAgo": "{count} h fa",
+		"daysAgo": "{count} g fa"
+	},
+	"keysPanel": {
+		"title": "Chiavi API e accesso MCP",
+		"keyCount": "{count, plural, one {# chiave} other {# chiavi}}",
+		"close": "Chiudi",
+		"copy": "Copia",
+		"copied": "Copiato",
+		"copyUrl": "Copia URL",
+		"bearerToken": "Token Bearer (Claude Desktop, Cursor)",
+		"mcpUrl": "URL MCP (chiave nella query string)",
+		"connectClient": "Collega un client",
+		"showGuide": "Mostra guida alla configurazione",
+		"hideGuide": "Nascondi guida alla configurazione",
+		"guide": "Guida",
+		"hide": "Nascondi",
+		"open": "Apri",
+		"connectors": {
+			"claude": {
+				"hint": "Settings → Connectors → Add custom connector",
+				"guide": "Apri Connectors → Add custom connector, poi incolla l’URL copiato nel campo URL (lascia vuoti i campi OAuth) e fai clic su Add."
+			},
+			"chatgpt": {
+				"hint": "Settings → Connectors → Create",
+				"guide": "Apri Connectors → Create, dagli un nome, incolla l’URL copiato come Server URL, scegli No Auth, spunta “I understand”, poi Create."
+			},
+			"gemini": {
+				"hint": "Configura un’app collegata personalizzata",
+				"guide": "Scegli “Set up a custom connected app”, incolla l’URL copiato come link dell’app personalizzata, poi fai clic su Next."
+			}
+		},
+		"guest": {
+			"name": "Chiavi API",
+			"title": "Collega le tue app di IA",
+			"body": "Una chiave API permette a Claude, ChatGPT, Gemini o Cursor di lavorare nel tuo account, così possono modificare e creare video per te.",
+			"need": "Le chiavi appartengono a un account, quindi ne serve uno gratuito."
+		},
+		"intro": "Genera una chiave API personale per collegare un client MCP remoto (Claude Desktop, Cursor o ChatGPT) al tuo account. Punta il client a <code>{url}</code> e usa la chiave come token Bearer, oppure aggiungi <code>?key=ec_...</code> per ChatGPT. Le chiavi sono memorizzate in questo browser così puoi copiarle di nuovo: considera questo dispositivo attendibile e revoca qualsiasi chiave trapelata. <docs>Documentazione MCP</docs>",
+		"freshKey": "Nuova chiave creata: è salvata su questo dispositivo, quindi puoi copiarla di nuovo dall’elenco qui sotto",
+		"chatgptWarning": "Usa una chiave ChatGPT dedicata. Le chiavi nei parametri di query possono comparire nei log o nella cronologia: revocale subito se trapelano. <guide>Guida alla configurazione di ChatGPT</guide>",
+		"namePlaceholder": "Nome della chiave (ad es. Claude Desktop, ChatGPT)",
+		"create": "Crea",
+		"addUrlTitle": "Aggiungi l’URL MCP in un client",
+		"addUrlBody": "Crea una chiave qui sopra, copia l’URL MCP (con la chiave aggiunta), poi apri la pagina dei connettori del client e incollalo.",
+		"loading": "Caricamento chiavi…",
+		"empty": "Ancora nessuna chiave API. Creane una qui sopra per collegare un client MCP.",
+		"keyMeta": "creata {created} · ultimo uso {lastUsed}",
+		"notSaved": "non salvata su questo dispositivo",
+		"hideKey": "Nascondi chiave",
+		"showKey": "Mostra chiave e connettori",
+		"copyAgain": "Copia di nuovo",
+		"revokeKey": "Revoca chiave",
+		"revoke": "Revoca",
+		"errors": {
+			"requestFailed": "Richiesta non riuscita ({status})",
+			"createFailed": "Creazione non riuscita ({status})",
+			"revokeFailed": "Revoca non riuscita ({status})",
+			"loadKeys": "Impossibile caricare le chiavi",
+			"createKey": "Impossibile creare la chiave",
+			"revokeKey": "Impossibile revocare la chiave"
+		}
+	},
+	"devices": {
+		"title": "Dispositivi",
+		"deviceCount": "{count, plural, one {# dispositivo} other {# dispositivi}}",
+		"refresh": "Aggiorna",
+		"unknownDevice": "Dispositivo sconosciuto",
+		"unknownOs": "Sistema operativo sconosciuto",
+		"browser": "Browser",
+		"deviceLabel": "{browser} su {os}",
+		"guest": {
+			"name": "Dispositivi",
+			"title": "Vedi i tuoi dispositivi",
+			"body": "Vedi ogni browser e computer collegato al tuo account e cosa sta facendo ciascuno in questo momento.",
+			"need": "Serve un account gratuito. Come ospite, il tuo lavoro resta su questo dispositivo."
+		},
+		"intro": "Browser e dispositivi collegati al tuo account ora o di recente.",
+		"loading": "Caricamento dispositivi…",
+		"empty": "Nessun dispositivo trovato.",
+		"thisDevice": "Questo dispositivo",
+		"active": "Attivo",
+		"offline": "Offline",
+		"lastSeen": "Ultima attività {time}",
+		"connected": "connesso {time}",
+		"errors": {
+			"requestFailed": "Richiesta non riuscita ({status})",
+			"load": "Impossibile caricare i dispositivi"
+		}
+	},
+	"localAgent": {
+		"setupSteps": {
+			"bridge": {
+				"claudeDesktop": "Claude Desktop: Settings, Developer, Edit Config. Inserisci questo in claude_desktop_config.json (uniscilo a mcpServers se ne hai altri), salva, poi chiudi e riapri Claude. Non usare Add custom connector: quella casella accetta solo indirizzi web.",
+				"cursor": "Cursor: lo stesso blocco va in ~/.cursor/mcp.json.",
+				"claudeCode": "Claude Code: esegui questo in un terminale."
+			},
+			"app": {
+				"claudeCode": "Claude Code: esegui questo in un terminale.",
+				"claudeDesktop": "Claude Desktop: Settings, Developer, Edit Config. Inserisci questo in claude_desktop_config.json (uniscilo a mcpServers se ne hai altri), salva, poi chiudi e riapri Claude. Cursor: lo stesso blocco in ~/.cursor/mcp.json.",
+				"web": "claude.ai: Settings, Connectors, Add custom connector, incolla l’indirizzo e scegli nessun accesso se richiesto. ChatGPT: Settings, Apps, Advanced, Developer mode, poi aggiungi un connettore con questo indirizzo e No authentication."
+			}
+		},
+		"copyConfig": "Copia la configurazione",
+		"copyCommand": "Copia il comando",
+		"runningTool": "Esecuzione di {tool}.",
+		"onlyIApproveTab": "Solo io posso approvare i download dei modelli, in questa scheda. Disattivato: l’IA può chiedermelo e riferire la mia risposta.",
+		"desktop": {
+			"title": "App di IA e questo editor",
+			"ready": "Pronto",
+			"introGuest": "Claude Desktop, Claude Code, Cursor e altre app di IA su questo computer possono modificare in questa finestra. Action Editor risponde loro direttamente: nessun account o chiave, niente da installare e nulla passa dai server di Action Editor.",
+			"introAccount": "Claude Desktop, Claude Code, Cursor e altre app di IA su questo computer possono modificare in questa finestra senza chiave. Lavorano come te, come fa la chat IA dell’editor, mentre l’app è aperta.",
+			"enable": "Consenti alle app di IA su questo computer di usare questo editor.",
+			"stepsRun": "Un’app di IA ha eseguito {count, plural, one {# passaggio} other {# passaggi}}.",
+			"addressTitle": "L’indirizzo per un’app di IA su questo computer",
+			"addressNote": "La parte lunga è la chiave. Chiunque su questo computer la possieda può modificare qui, quindi trattala come una password.",
+			"copyAddress": "Copia l’indirizzo",
+			"newAddress": "Crea un nuovo indirizzo (quello vecchio smette di funzionare)",
+			"share": "Condividi con un’IA sul web (claude.ai, ChatGPT) mentre questa app è aperta.",
+			"shareNote": "Questo dà all’editor un indirizzo pubblico tramite Cloudflare, senza account. La prima volta, l’app scarica il programma tunnel di Cloudflare (circa 20–55 MB). L’indirizzo cambia ogni volta che attivi questa opzione, Cloudflare non ne garantisce la disponibilità e si interrompe quando la disattivi o chiudi l’app. L’app ti chiede conferma prima che entri la prima IA.",
+			"gettingAddress": "Richiesta di un indirizzo a Cloudflare…",
+			"webAddressTitle": "L’indirizzo per un’IA sul web",
+			"copyPublicAddress": "Copia l’indirizzo pubblico",
+			"newAddressDelay": "Un nuovo indirizzo può impiegare fino a un minuto per iniziare a rispondere.",
+			"legend": "Cosa può fare un’app di IA",
+			"onlyIApprove": "Solo io posso approvare i download dei modelli, in questa finestra. Disattivato: l’IA può chiedermelo e riferire la mia risposta.",
+			"network": "Consenti all’IA di aggiungere feed RSS e siti web. In questo modo l’app legge gli indirizzi indicati dall’IA."
+		},
+		"browser": {
+			"title": "Un’app di IA su questo computer",
+			"connected": "Connesso",
+			"introGuest": "Claude Desktop, Claude Code, Cursor e altre app di IA su questo computer possono modificare in questa scheda. Non servono account né chiavi, e nulla passa dai server di Action Editor.",
+			"introAccount": "Claude Desktop, Claude Code, Cursor e altre app di IA su questo computer possono modificare in questa scheda senza chiave. Lavorano come te, come fa la chat IA dell’editor, mentre questa scheda è aperta. Per lavorare senza schede aperte, usa una chiave qui sotto.",
+			"stepsRun": "Ha eseguito {count, plural, one {# passaggio} other {# passaggi}}.",
+			"disconnect": "Disconnetti",
+			"step1": "1. Aggiungilo alla tua app di IA",
+			"step2": "2. Chiedile di connettersi all’editor",
+			"sayConnect": "Di’ \"connect to Action Editor\". Aprirà Action Editor con un codice; premi Consenti.",
+			"orPaste": "Oppure incolla il link o il codice che mostra, per connettere questa scheda:",
+			"paste": "Incolla il link o il codice mostrato dalla tua app di IA:",
+			"connect": "Connetti",
+			"notPairingCode": "Questo non è un codice di abbinamento. Copia l’intero link o codice mostrato dalla tua app di IA.",
+			"waitingBrowser": "In attesa del browser. Se ti chiede se questo sito può connettersi ai dispositivi della rete locale, scegli Consenti.",
+			"connecting": "Connessione…",
+			"legend": "Cosa può fare un’app di IA su questo computer",
+			"network": "Consenti all’IA di aggiungere feed RSS e siti web. In questo modo il browser legge gli indirizzi indicati dall’IA."
+		}
+	},
+	"agentConnect": {
+		"ask": {
+			"title": "Consentire a un agente IA di modificare qui?",
+			"bodyGuest": "Un client IA su questo computer ha chiesto di connettersi a questo editor. Potrà leggere e modificare il progetto aperto in questa scheda, leggere i file che hai aggiunto qui ed esportare. Funziona in questo browser; nulla passa dai server di Action Editor.",
+			"bodyAccount": "Un client IA su questo computer ha chiesto di connettersi a questo editor. Lavorerà in questa scheda come te, come fa la chat IA dell’editor: può leggere e modificare il progetto aperto qui, usare i tuoi file ed esportare.",
+			"localNetwork": "Il browser potrebbe poi chiederti se questo sito può connettersi ai dispositivi della rete locale. Si tratta del client IA su questo computer: scegli Consenti.",
+			"onlyIf": "Consenti solo se hai appena chiesto al tuo client IA di connettersi.",
+			"notNow": "Non ora",
+			"allow": "Consenti"
+		},
+		"chipRunning": "Agente IA: {tool}",
+		"chipConnected": "Agente IA connesso",
+		"chipConnecting": "Connessione all’agente IA…",
+		"title": "Connetti un agente IA",
+		"close": "Chiudi",
+		"connectedBody": "Un client IA su questo computer è connesso a questa scheda.",
+		"runningTool": "Sta eseguendo {tool}.",
+		"stepsRun": "Ha eseguito {count, plural, one {# passaggio} other {# passaggi}}.",
+		"disconnect": "Disconnetti",
+		"intro": "Claude Desktop, Claude Code, Cursor e altri client IA su questo computer possono modificare in questa scheda. Non serve un account e nulla passa dai server di Action Editor.",
+		"step1": "1. Aggiungilo alla tua app di IA",
+		"step2": "2. Chiedile di connettersi all’editor",
+		"opensWithCode": "Aprirà questa pagina con un codice; premi Consenti.",
+		"orPaste": "Oppure incolla il link o il codice mostrato dal tuo client IA:",
+		"connect": "Connetti",
+		"notPairingCode": "Questo non è un codice di abbinamento. Copia l’intero link o codice mostrato dal tuo client IA.",
+		"waitingBrowser": "In attesa del browser. Se ti chiede se questo sito può connettersi ai dispositivi della rete locale, scegli Consenti.",
+		"connecting": "Connessione…",
+		"legend": "Cosa può fare un agente IA",
+		"onlyIApprove": "Solo io posso approvare i download dei modelli, in questa scheda. Disattivato: l’IA può chiedermelo e riferire la mia risposta.",
+		"network": "Consenti all’IA di aggiungere feed RSS e siti web. In questo modo il browser legge gli indirizzi indicati dall’IA.",
+		"browserAi": "Consenti all’IA integrata di questo browser di usare l’editor.",
+		"toolsOffered": "{count, plural, one {Gli viene offerto # strumento.} other {Gli vengono offerti # strumenti.}}",
+		"webNote": "Usi claude.ai o ChatGPT sul web? Raggiungono l’editor tramite i nostri server, il che richiede un account gratuito. <signup>Registrati gratis</signup>",
+		"signupDetail": "I client IA sul web raggiungono l’editor tramite i nostri server. Un account gratuito lo include.",
+		"signupTitle": "Client IA sul web"
+	}
+}

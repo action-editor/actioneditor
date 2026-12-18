@@ -1,0 +1,134 @@
+{
+ "avatars/astronaut.vrm": {
+  "url": "/_blob/bf8692b18ab8f5a5cac9423789b6f9db",
+  "size": 1679188
+ },
+ "avatars/chad.vrm": {
+  "url": "/_blob/6761286bb86f58f904b01942740a392b",
+  "size": 1522236
+ },
+ "avatars/david.vrm": {
+  "url": "/_blob/762fa3343feaa026178b2fa514994af3",
+  "size": 1563328
+ },
+ "avatars/erika.vrm": {
+  "url": "/_blob/db79f342f527f74246d2bfd31856dcec",
+  "size": 1548672
+ },
+ "avatars/kate.vrm": {
+  "url": "/_blob/88eecfa5c28dccbd4ad28b40f6e9b8ee",
+  "size": 1402180
+ },
+ "avatars/olivia.vrm": {
+  "url": "/_blob/7218110c1c6f2f989cbba2d23b4b3360",
+  "size": 1699736
+ },
+ "avatars/robert.vrm": {
+  "url": "/_blob/38311cf22724ed7bb1a8d006d0670338",
+  "size": 1656464
+ },
+ "avatars/rose.vrm": {
+  "url": "/_blob/5ee6750f5d140022463f2258b7668b24",
+  "size": 2400964
+ },
+ "generated/speech-g2p/headtts/en-us.txt": {
+  "url": "/_blob/577785659dd1d1de97902f101a369e08",
+  "size": 2792055
+ },
+ "generated/speech-g2p/kuromoji/base.dat.gz": {
+  "url": "/_blob/cec2dfd3f838505d3a6acb3e7e3fa4d5",
+  "size": 3956825
+ },
+ "generated/speech-g2p/kuromoji/cc.dat.gz": {
+  "url": "/_blob/89d17219dc9c637f2cc07720b1f07d9d",
+  "size": 1692067
+ },
+ "generated/speech-g2p/kuromoji/check.dat.gz": {
+  "url": "/_blob/7394fb51195bf723b0fefe1b712fd30c",
+  "size": 3111633
+ },
+ "generated/speech-g2p/kuromoji/tid.dat.gz": {
+  "url": "/_blob/994ac95f4b0baf0bf18f81dab64bfe32",
+  "size": 1605820
+ },
+ "generated/speech-g2p/kuromoji/tid_map.dat.gz": {
+  "url": "/_blob/549639664d241af782d3cd964959ac4a",
+  "size": 1485576
+ },
+ "generated/speech-g2p/kuromoji/tid_pos.dat.gz": {
+  "url": "/_blob/9d542f73f4e93bd5451423e8ee55584b",
+  "size": 5916009
+ },
+ "generated/speech-g2p/misaki/gb_gold.json": {
+  "url": "/_blob/21c6cfb3edeed95ce85863128b187f3e",
+  "size": 2838552
+ },
+ "generated/speech-g2p/misaki/gb_silver.json": {
+  "url": "/_blob/59075e14c1e97106d6f7d59403a029bb",
+  "size": 3663898
+ },
+ "generated/speech-g2p/misaki/us_gold.json": {
+  "url": "/_blob/3138e02f08b99db4d326595568795fba",
+  "size": 3000469
+ },
+ "generated/speech-g2p/misaki/us_silver.json": {
+  "url": "/_blob/85fb80403485a9d256a45ee00adba450",
+  "size": 3099517
+ },
+ "lib/chatterbox/ort-wasm-simd-threaded.asyncify.wasm": {
+  "url": "/_blob/942557c8ab74fd2d33a9332d70b44075",
+  "size": 23567050
+ },
+ "lib/ffmpeg/ffmpeg-core.wasm": {
+  "url": "/_blob/8dfbd7d196b88e59e66d43acb1fc73e6",
+  "size": 24699557
+ },
+ "lib/ffmpeg-core/mt/ffmpeg-core.wasm": {
+  "url": "/_blob/3e346158f04c6c3908bb5e26f0ec1e40",
+  "size": 25141361
+ },
+ "lib/ffmpeg-core/st/ffmpeg-core.wasm": {
+  "url": "/_blob/f4caf0f18079d94028924d7e7f14254b",
+  "size": 24699557
+ },
+ "lib/mediapipe/efficientdet_lite0.tflite": {
+  "url": "/_blob/60b05df112181a674247920e0c7470c9",
+  "size": 7254339
+ },
+ "lib/mediapipe/pose_landmarker_lite.task": {
+  "url": "/_blob/70aa87493fd44cada90b451dd44dd4ec",
+  "size": 5777746
+ },
+ "lib/mediapipe/wasm/vision_wasm_internal.wasm": {
+  "url": "/_blob/3d48b8a49b69e99b5b95bde195975cda",
+  "size": 11153617
+ },
+ "lib/mediapipe/wasm/vision_wasm_nosimd_internal.wasm": {
+  "url": "/_blob/f2fa5ad51d5893759db9880b1a89d015",
+  "size": 10481398
+ },
+ "lib/ort-asyncify/ort-wasm-simd-threaded.asyncify.wasm": {
+  "url": "/_blob/58da437a9855e424588e4fcce85537fa",
+  "size": 24254953
+ },
+ "lib/sherpa-speakers/sherpa-speakers.wasm": {
+  "url": "/_blob/e9cdac2a3e845f2e28be922f2b5d9df0",
+  "size": 12641133
+ },
+ "lib/transformers/ort-wasm-simd-threaded.jsep.wasm": {
+  "url": "/_blob/a73b531d6af0a47e38ae3ba13269aa6d",
+  "size": 21596019
+ },
+ "lib/transformers/ort-wasm-simd-threaded.wasm": {
+  "url": "/_blob/93eaea550276bf623a19431852480d19",
+  "size": 11133407
+ },
+ "wllama/compat/wllama.wasm": {
+  "url": "/_blob/c85b0ee6084573f4b13fe62b14658ef0",
+  "size": 13645041
+ },
+ "wllama/wllama.wasm": {
+  "url": "/_blob/b61731667f664df48ce27d5d9174b15a",
+  "size": 7308965
+ }
+}

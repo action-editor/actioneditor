@@ -1,0 +1,72 @@
+{
+	"connect": {
+		"loading": "Comprobando tu cuenta de fRedirect…",
+		"loadFailed": "No se pudo comprobar tu conexión con fRedirect.",
+		"unavailable": "Conectar fRedirect aún no está configurado en este sitio.",
+		"openFredirect": "Abrir fRedirect",
+		"connected": "fRedirect está conectado.",
+		"connectedAs": "Conectado a fRedirect como {account}.",
+		"manage": "Gestionar en fRedirect",
+		"disconnect": "Desconectar",
+		"disconnectConfirm": "¿Desconectar fRedirect? Tus enlaces siguen en fRedirect; esta app solo deja de acceder a ellos.",
+		"pitch": "Conecta tu cuenta de fRedirect para ver, crear y contar tus enlaces cortos aquí.",
+		"needsReconnect": "fRedirect ya no acepta esta conexión. Vuelve a conectar para seguir usando tus enlaces aquí.",
+		"connect": "Conectar fRedirect",
+		"reconnect": "Volver a conectar fRedirect",
+		"noAccount": "¿No tienes cuenta de fRedirect?",
+		"signUp": "Crea una gratis",
+		"result": {
+			"connected": "fRedirect está conectado.",
+			"denied": "fRedirect no se conectó: pulsaste Cancelar.",
+			"unavailable": "Conectar fRedirect aún no está configurado en este sitio.",
+			"failed": "No se pudo conectar fRedirect. Inténtalo de nuevo."
+		},
+		"own": {
+			"heading": "Usar mi propio fRedirect",
+			"hint": "¿Tienes tu propia copia de fRedirect? Escribe su dirección y el token de API de su gestor de enlaces.",
+			"address": "Dirección de fRedirect",
+			"token": "Token de API",
+			"save": "Conectar mi fRedirect",
+			"saving": "Comprobando…",
+			"failed": "No se pudo conectar ese fRedirect.",
+			"connectedOwn": "Conectado a tu fRedirect en {host}.",
+			"disconnectOwnConfirm": "¿Desconectar tu fRedirect? Tus enlaces y su token de API se quedan como están; esta app solo deja de usarlos.",
+			"addAnother": "Añadir otro fRedirect"
+		},
+		"isDefault": "Predeterminado",
+		"makeDefault": "Hacer predeterminado",
+		"connectSite": "Conectar {host}"
+	},
+	"links": {
+		"title": "Enlaces cortos",
+		"intro": "Tus enlaces están en tu cuenta de fRedirect. Crea uno aquí, cópialo o mira sus clics.",
+		"destination": "Adónde lleva el enlace",
+		"domain": "Dominio",
+		"slug": "Nombre corto",
+		"slugPlaceholder": "nombre (opcional)",
+		"create": "Crear enlace",
+		"creating": "Creando…",
+		"createFailed": "No se pudo crear el enlace.",
+		"loadFailed": "No se pudieron cargar tus enlaces de fRedirect.",
+		"loading": "Cargando…",
+		"empty": "Aún no hay enlaces.",
+		"noDomains": "Tu cuenta de fRedirect aún no tiene un dominio para crear enlaces.",
+		"addDomain": "Añade uno en fRedirect",
+		"off": "Desactivado",
+		"clicks": "{count, plural, one {# clic} other {# clics}}",
+		"copy": "Copiar",
+		"copied": "Copiado",
+		"qr": "Código QR",
+		"stats": "Estadísticas",
+		"statsFailed": "No se pudieron cargar las estadísticas.",
+		"statsLine": "{clicks} clics · {uniques} personas · {conversions} ventas ({amount}) · {subscribers} registros",
+		"which": "fRedirect",
+		"whichDefault": "{host} (predeterminado)"
+	},
+	"guest": {
+		"name": "enlaces cortos",
+		"title": "Crea enlaces cortos",
+		"body": "Los enlaces cortos vienen de tu propia cuenta de fRedirect: cada uno tiene un código QR y cuenta sus clics y ventas.",
+		"need": "Conectar fRedirect requiere una cuenta gratuita aquí."
+	}
+}

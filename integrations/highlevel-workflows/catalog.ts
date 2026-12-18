@@ -1,0 +1,511 @@
+/**
+ * What this integration offers HighLevel's workflow builder: every trigger and
+ * every action, with the sample JSON HighLevel builds a workflow's variables
+ * and filters from. Pure data, no imports: the marketplace setup script
+ * (scripts/highlevel-workflow-modules.ts), the routes and the settings page all
+ * read it, so the code and the portal cannot drift apart.
+ *
+ * The keys are permanent
+ * once a trigger or action is published in the marketplace app.
+ */
+
+/** Where a dynamic field's choices come from (POST /api/highlevel-workflows/options/<source>). */
+export type OptionsSource = "templates" | "pipelines" | "social_accounts" | "feeds" | "voices" | "folders" | "saved_calls";
+
+export interface Choice {
+	label: string;
+	value: string;
+}
+
+export interface TriggerFilter {
+	/** The payload field it compares. */
+	field: string;
+	title: string;
+	type: "select" | "multiselect" | "dynamic";
+	options?: Choice[];
+	dynamic?: OptionsSource;
+}
+
+export interface TriggerDef {
+	key: string;
+	name: string;
+	description: string;
+	filters: TriggerFilter[];
+	/** Every field a fire sends, with example values. */
+	sample: Record<string, unknown>;
+}
+
+export interface ActionField {
+	key: string;
+	label: string;
+	type: "string" | "textarea" | "number" | "select" | "multiselect" | "toggle" | "dynamic" | "dynamic-multi";
+	required?: boolean;
+	options?: Choice[];
+	dynamic?: OptionsSource;
+	help?: string;
+}
+
+export interface ActionDef {
+	key: string;
+	name: string;
+	description: string;
+	fields: ActionField[];
+	/** True when the work can outlast the call: the step pauses until it ends (when resume is set up). */
+	long: boolean;
+	/** The response's fields beside `ok`, `branchId` and `reason`, with example values. */
+	sample: Record<string, unknown>;
+}
+
+/** The branches every action answers on. `done` is the normal path. */
+export const ACTION_BRANCHES = [
+	{ id: "done", name: "Done" },
+	{ id: "limit_reached", name: "Limit reached" },
+	{ id: "failed", name: "Failed" },
+] as const;
+export type ActionBranch = (typeof ACTION_BRANCHES)[number]["id"];
+
+export const PLATFORM_CHOICES: Choice[] = [
+	{ label: "TikTok", value: "tiktok" },
+	{ label: "YouTube", value: "youtube" },
+	{ label: "Instagram", value: "instagram" },
+	{ label: "Facebook", value: "facebook" },
+	{ label: "LinkedIn", value: "linkedin" },
+	{ label: "X", value: "x" },
+	{ label: "Pinterest", value: "pinterest" },
+	{ label: "Threads", value: "threads" },
+	{ label: "Bluesky", value: "bluesky" },
+	{ label: "Google Business", value: "google" },
+];
+
+/** The languages `translate` speaks (Kokoro's). */
+export const LANGUAGE_CHOICES: Choice[] = [
+	{ label: "English", value: "en" },
+	{ label: "Spanish", value: "es" },
+	{ label: "French", value: "fr" },
+	{ label: "Hindi", value: "hi" },
+	{ label: "Italian", value: "it" },
+	{ label: "Japanese", value: "ja" },
+	{ label: "Portuguese", value: "pt" },
+	{ label: "Chinese", value: "zh" },
+];
+
+/** Minutes before a scheduled post that `post_upcoming` can fire. */
+export const UPCOMING_MINUTES = [15, 60, 1440] as const;
+
+const common = { event: "video_ready_for_review", occurredAt: "2026-12-11T09:00:00.000Z", accountEmail: "owner@example.com" };
+
+export const TRIGGERS: readonly TriggerDef[] = [
+	{
+		key: "video_ready_for_review",
+		name: "Video ready for review",
+		description: "A generated video entered the review queue.",
+		filters: [{ field: "pipelineId", title: "Pipeline", type: "dynamic", dynamic: "pipelines" }],
+		sample: {
+			...common,
+			videoId: "6f1c2b9e-0000-4000-8000-000000000001",
+			title: "3 hooks that doubled our views",
+			pipelineId: "b1d2c3e4-0000-4000-8000-000000000002",
+			pipelineName: "Weekly shorts",
+			templateId: "tpl_123",
+			previewUrl: "https://www.example.com/p/abc",
+			thumbnailUrl: "https://cdn.example.com/thumb.jpg",
+			durationSec: 42,
+		},
+	},
+	{
+		key: "video_reviewed",
+		name: "Video approved or rejected",
+		description: "Someone approved or rejected a video in the review queue.",
+		filters: [
+			{ field: "pipelineId", title: "Pipeline", type: "dynamic", dynamic: "pipelines" },
+			{
+				field: "decision",
+				title: "Decision",
+				type: "select",
+				options: [
+					{ label: "Approved", value: "approved" },
+					{ label: "Rejected", value: "rejected" },
+				],
+			},
+		],
+		sample: {
+			...common,
+			event: "video_reviewed",
+			videoId: "6f1c2b9e-0000-4000-8000-000000000001",
+			title: "3 hooks that doubled our views",
+			decision: "approved",
+			decidedBy: "owner@example.com",
+			pipelineId: "b1d2c3e4-0000-4000-8000-000000000002",
+		},
+	},
+	{
+		key: "post_published",
+		name: "Post published",
+		description: "A post went out on a social account.",
+		filters: [
+			{ field: "platform", title: "Platform", type: "multiselect", options: PLATFORM_CHOICES },
+			{ field: "accountId", title: "Account", type: "dynamic", dynamic: "social_accounts" },
+		],
+		sample: {
+			...common,
+			event: "post_published",
+			postId: "6f1c2b9e-0000-4000-8000-000000000001",
+			platform: "tiktok",
+			accountId: "acc_1",
+			accountName: "@brand",
+			postUrl: "https://www.tiktok.com/@brand/video/1",
+			caption: "3 hooks that doubled our views #shorts",
+			videoId: "6f1c2b9e-0000-4000-8000-000000000001",
+		},
+	},
+	{
+		key: "post_failed",
+		name: "Post failed",
+		description: "A post failed after its retries.",
+		filters: [{ field: "platform", title: "Platform", type: "multiselect", options: PLATFORM_CHOICES }],
+		sample: {
+			...common,
+			event: "post_failed",
+			postId: "6f1c2b9e-0000-4000-8000-000000000001",
+			platform: "youtube",
+			accountName: "Brand channel",
+			error: "The account needs to be reconnected.",
+			videoId: "6f1c2b9e-0000-4000-8000-000000000001",
+		},
+	},
+	{
+		key: "render_finished",
+		name: "Render finished",
+		description: "A template render or export ended, done or failed.",
+		filters: [
+			{
+				field: "status",
+				title: "Status",
+				type: "select",
+				options: [
+					{ label: "Done", value: "done" },
+					{ label: "Failed", value: "failed" },
+				],
+			},
+			{
+				field: "format",
+				title: "Format",
+				type: "multiselect",
+				options: [
+					{ label: "Video", value: "video" },
+					{ label: "GIF", value: "gif" },
+					{ label: "Image", value: "image" },
+				],
+			},
+		],
+		sample: {
+			...common,
+			event: "render_finished",
+			jobId: "6f1c2b9e-0000-4000-8000-000000000003",
+			templateId: "tpl_123",
+			status: "done",
+			format: "video",
+			fileUrl: "https://cdn.example.com/render.mp4",
+			durationSec: 42,
+			error: "",
+		},
+	},
+	{
+		key: "clip_ideas_ready",
+		name: "New clip ideas",
+		description: "Clip ideas were generated from a source.",
+		filters: [{ field: "pipelineId", title: "Pipeline", type: "dynamic", dynamic: "pipelines" }],
+		sample: {
+			...common,
+			event: "clip_ideas_ready",
+			jobId: "6f1c2b9e-0000-4000-8000-000000000004",
+			sourceId: "lib_1",
+			pipelineId: "b1d2c3e4-0000-4000-8000-000000000002",
+			count: 2,
+			ideas: [
+				{ title: "The one mistake", startSec: 12.5, endSec: 41, score: 0.91 },
+				{ title: "Why it works", startSec: 80, endSec: 112, score: 0.84 },
+			],
+		},
+	},
+	{
+		key: "source_transcribed",
+		name: "Source transcribed",
+		description: "A source finished transcription.",
+		filters: [],
+		sample: {
+			...common,
+			event: "source_transcribed",
+			jobId: "6f1c2b9e-0000-4000-8000-000000000005",
+			sourceId: "lib_1",
+			title: "Podcast episode 12",
+			wordCount: 5210,
+			durationSec: 1830,
+			textPreview: "Welcome back to the show…",
+		},
+	},
+	{
+		key: "feed_item_new",
+		name: "New RSS item",
+		description: "A watched RSS feed has a new item.",
+		filters: [{ field: "feedId", title: "Feed", type: "dynamic", dynamic: "feeds" }],
+		sample: {
+			...common,
+			event: "feed_item_new",
+			feedId: "b1d2c3e4-0000-4000-8000-000000000006",
+			feedName: "Company blog",
+			itemTitle: "We launched a new product",
+			itemUrl: "https://example.com/blog/launch",
+			summary: "Today we…",
+			publishedAt: "2026-12-11T08:30:00.000Z",
+		},
+	},
+	{
+		key: "post_upcoming",
+		name: "Scheduled post coming up",
+		description: "A scheduled post is due soon (15 minutes, 1 hour or 1 day before, per the filter).",
+		filters: [
+			{ field: "platform", title: "Platform", type: "multiselect", options: PLATFORM_CHOICES },
+			{
+				field: "minutesBefore",
+				title: "How long before",
+				type: "select",
+				options: [
+					{ label: "15 minutes", value: "15" },
+					{ label: "1 hour", value: "60" },
+					{ label: "1 day", value: "1440" },
+				],
+			},
+		],
+		sample: {
+			...common,
+			event: "post_upcoming",
+			postId: "6f1c2b9e-0000-4000-8000-000000000001",
+			platform: "instagram",
+			title: "3 hooks that doubled our views",
+			scheduledAt: "2026-12-11T15:00:00.000Z",
+			previewUrl: "https://www.example.com/p/abc",
+			minutesBefore: "60",
+		},
+	},
+	{
+		key: "storage_threshold",
+		name: "Storage almost full",
+		description: "The account passed 80% or 95% of its storage.",
+		filters: [
+			{
+				field: "level",
+				title: "Level",
+				type: "select",
+				options: [
+					{ label: "80%", value: "80" },
+					{ label: "95%", value: "95" },
+				],
+			},
+		],
+		sample: { ...common, event: "storage_threshold", usedBytes: 4_200_000_000, limitBytes: 5_000_000_000, percent: 84, level: "80" },
+	},
+	{
+		key: "plan_changed",
+		name: "Plan changed",
+		description: "The account's plan started, renewed, failed a payment, was cancelled, or a prepaid month is about to end.",
+		filters: [
+			{
+				field: "change",
+				title: "Change",
+				type: "multiselect",
+				options: [
+					{ label: "Started", value: "started" },
+					{ label: "Renewed", value: "renewed" },
+					{ label: "Payment failed", value: "payment_failed" },
+					{ label: "Cancelled", value: "cancelled" },
+					{ label: "Ending soon", value: "ending" },
+				],
+			},
+		],
+		sample: { ...common, event: "plan_changed", plan: "STARTER", change: "started", periodEnd: "2027-01-11T09:00:00.000Z" },
+	},
+];
+
+export const ACTIONS: readonly ActionDef[] = [
+	{
+		key: "render_template",
+		name: "Render a template",
+		description:
+			"Render one saved template to a video, GIF or image. Runs on the Hugging Face, Clore or SaladCloud machines connected in the app's settings, under Where the work runs; with none connected it takes Limit reached.",
+		fields: [
+			{ key: "templateId", label: "Template", type: "dynamic", dynamic: "templates", required: true },
+			{
+				key: "format",
+				label: "Format",
+				type: "select",
+				options: [
+					{ label: "Video (MP4)", value: "mp4" },
+					{ label: "GIF", value: "gif" },
+					{ label: "Image (PNG)", value: "png" },
+				],
+			},
+			{
+				key: "quality",
+				label: "Quality",
+				type: "select",
+				options: ["480p", "720p", "1080p", "4k"].map((q) => ({ label: q, value: q })),
+			},
+		],
+		long: true,
+		sample: { jobId: "6f1c2b9e-0000-4000-8000-000000000003", fileUrl: "https://cdn.example.com/render.mp4", status: "done" },
+	},
+	{
+		key: "generate_pipeline_videos",
+		name: "Generate videos in a pipeline",
+		description:
+			"Render a pipeline's Merge Data rows into videos that land in its review queue. Leave How many empty for every row. Not available from workflows yet: until it is, it takes Limit reached and nothing runs.",
+		fields: [
+			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines", required: true },
+			{ key: "count", label: "How many rows (empty = all)", type: "number" },
+		],
+		long: true,
+		sample: { jobId: "6f1c2b9e-0000-4000-8000-000000000007", status: "done", reviewUrl: "https://www.example.com/workspace" },
+	},
+	{
+		key: "add_source",
+		name: "Add a source from a link",
+		description: "Add a video, audio, image or document from a public link to the library, and optionally transcribe it. Transcribing runs on the Hugging Face, Clore or SaladCloud machines connected in the app's settings, under Where the work runs. A link to another site is downloaded by your own computer, so keep Action Editor open in a tab or the desktop app; a HighLevel media link needs neither.",
+		fields: [
+			{ key: "url", label: "Link", type: "string", required: true },
+			{ key: "name", label: "Name", type: "string" },
+			{
+				key: "mediaType",
+				label: "Kind",
+				type: "select",
+				options: [
+					{ label: "Video", value: "video" },
+					{ label: "Audio", value: "audio" },
+					{ label: "Image", value: "image" },
+					{ label: "Document", value: "document" },
+				],
+			},
+			{ key: "folderId", label: "Folder", type: "dynamic", dynamic: "folders" },
+			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines" },
+			{ key: "transcribe", label: "Transcribe it", type: "toggle" },
+		],
+		long: true,
+		sample: { sourceId: "lib_1", title: "Product demo", url: "https://cdn.example.com/demo.mp4", jobId: "" },
+	},
+	{
+		key: "review_video",
+		name: "Approve or reject a video",
+		description: "Approve or reject a video in the review queue. Rejecting removes it from the queue.",
+		fields: [
+			{ key: "videoId", label: "Video id", type: "string", required: true },
+			{
+				key: "decision",
+				label: "Decision",
+				type: "select",
+				required: true,
+				options: [
+					{ label: "Approve", value: "approve" },
+					{ label: "Reject", value: "reject" },
+				],
+			},
+			{ key: "accountIds", label: "Accounts to post to (approve)", type: "dynamic-multi", dynamic: "social_accounts" },
+		],
+		long: false,
+		sample: { videoId: "6f1c2b9e-0000-4000-8000-000000000001", status: "approved" },
+	},
+	{
+		key: "post_video",
+		name: "Publish or schedule a post",
+		description:
+			"Post a queued video, or a video file by its link, to social accounts now or at a set time (ISO 8601 with a time zone).",
+		fields: [
+			{ key: "videoId", label: "Video id (or leave empty and give a link)", type: "string" },
+			{ key: "videoUrl", label: "Video link", type: "string" },
+			{ key: "accountIds", label: "Accounts", type: "dynamic-multi", dynamic: "social_accounts", required: true },
+			{ key: "caption", label: "Caption", type: "textarea" },
+			{ key: "pipelineId", label: "Pipeline (for a link)", type: "dynamic", dynamic: "pipelines" },
+			{ key: "scheduledFor", label: "Time (empty = now)", type: "string", help: "e.g. 2026-12-24T15:00:00-05:00" },
+		],
+		long: false,
+		sample: { videoId: "6f1c2b9e-0000-4000-8000-000000000001", status: "scheduled", scheduledFor: "2026-12-24T20:00:00.000Z" },
+	},
+	{
+		key: "write_social_copy",
+		name: "Write a caption",
+		description: "Write platform-specific social copy (title, description, hashtags) for a queued video and save it on the video. Runs on the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs.",
+		fields: [
+			{ key: "videoId", label: "Video id", type: "string", required: true },
+			{ key: "platforms", label: "Platforms", type: "multiselect", options: PLATFORM_CHOICES },
+		],
+		long: true,
+		sample: { videoId: "6f1c2b9e-0000-4000-8000-000000000001", title: "3 hooks that doubled our views", caption: "…", hashtags: "#shorts #marketing" },
+	},
+	{
+		key: "generate_clip_ideas",
+		name: "Generate clip ideas",
+		description: "Find clip ideas in a transcribed source. Transcribe it first (Add a source → Transcribe it). Runs on the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs.",
+		fields: [
+			{ key: "sourceId", label: "Source id", type: "string", required: true },
+			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines" },
+			{ key: "count", label: "How many", type: "number" },
+		],
+		long: true,
+		sample: { count: 2, ideas: [{ title: "The one mistake", startSec: 12.5, endSec: 41, score: 0.91 }] },
+	},
+	{
+		key: "narrate",
+		name: "Narrate text",
+		description: "Turn up to 400 characters of text into speech with one of the account's voices and return the audio file's link. Runs on the Hugging Face, Clore or SaladCloud machines connected in the app's settings, under Where the work runs.",
+		fields: [
+			{ key: "text", label: "Text", type: "textarea", required: true },
+			{ key: "voiceId", label: "Voice", type: "dynamic", dynamic: "voices" },
+			{ key: "speed", label: "Speed (0.5–2)", type: "number" },
+		],
+		long: true,
+		sample: { audioUrl: "https://cdn.example.com/voice.mp3" },
+	},
+	{
+		key: "translate",
+		name: "Translate text",
+		description: "Translate text into one or more languages. Runs on the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs.",
+		fields: [
+			{ key: "text", label: "Text", type: "textarea", required: true },
+			{ key: "languages", label: "Languages", type: "multiselect", required: true, options: LANGUAGE_CHOICES },
+			{ key: "source", label: "From (empty = detect)", type: "select", options: LANGUAGE_CHOICES },
+		],
+		long: true,
+		sample: { results: [{ language: "es", text: "Hola" }], text: "Hola" },
+	},
+	{
+		key: "run_saved_call",
+		name: "Run a saved call",
+		description: "Run one of the account's saved Run later calls now, on whatever that call needs (an AI key, Hugging Face, Clore or SaladCloud) as connected in the app's settings, under Where the work runs.",
+		fields: [{ key: "scheduledId", label: "Saved call", type: "dynamic", dynamic: "saved_calls", required: true }],
+		long: true,
+		sample: { result: {} },
+	},
+	{
+		key: "account_status",
+		name: "Get account status",
+		description: "Read the account's plan, storage and queue counts.",
+		fields: [],
+		long: false,
+		sample: {
+			plan: "STARTER",
+			paid: true,
+			storageUsedBytes: 1_200_000_000,
+			storageLimitBytes: 5_000_000_000,
+			queueReviewing: 3,
+			queueScheduled: 5,
+			queueFailed: 0,
+		},
+	},
+];
+
+export function triggerDef(key: string): TriggerDef | null {
+	return TRIGGERS.find((t) => t.key === key) ?? null;
+}
+
+export function actionDef(key: string): ActionDef | null {
+	return ACTIONS.find((a) => a.key === key) ?? null;
+}

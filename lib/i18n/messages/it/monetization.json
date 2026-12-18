@@ -1,0 +1,73 @@
+{
+	"panel": {
+		"title": "Monetizzazione",
+		"close": "Chiudi",
+		"tabs": {
+			"affiliate": "Affiliazione",
+			"products": "Prodotti",
+			"clipping": "Clipping"
+		}
+	},
+	"clipping": {
+		"intro": "Piattaforme di clipping con campagne a cui puoi partecipare. Ognuna si apre in una nuova scheda."
+	},
+	"programs": {
+		"heading": "Programmi di affiliazione consigliati",
+		"highlevel": {
+			"pitch": "Promuovi il CRM <highlevel>HighLevel</highlevel> per guadagnare commissioni ricorrenti del 40%.",
+			"learnMore": "Scopri di più su HighLevel",
+			"join": "Unisciti al programma di affiliazione"
+		},
+		"beehiiv": {
+			"pitch": "Guadagni il 50% di commissione per 12 mesi. Il tuo pubblico riceve una prova di 14 giorni + il 20% di SCONTO per 3 mesi.",
+			"detail": "Il piano gratuito include la possibilità di usare un <link>dominio personalizzato</link> per la newsletter e l’invio gratuito fino a 2.500 iscritti. Il dominio lo porti tu.",
+			"learnMore": "Scopri di più su beehiiv",
+			"join": "Inizia con beehiiv"
+		},
+		"sparkloop": {
+			"pitch": "Guadagnerai il 50% delle commissioni di piattaforma di <sparkloop>Sparkloop</sparkloop> su tutto ciò che spendono e guadagnano su <sparkloop>SparkLoop</sparkloop> per 12 mesi.",
+			"detail": "Prima di candidarti, la tua newsletter deve avere almeno 5–10 contenuti di qualità.",
+			"join": "Candidati a SparkLoop"
+		}
+	},
+	"handoff": {
+		"savedOnDevice": "{count, plural, one {# link di affiliazione è salvato} other {# link di affiliazione sono salvati}} su questo dispositivo da prima della tua registrazione.",
+		"saving": "Salvataggio…",
+		"saveToAccount": "Salva nel mio account",
+		"notNow": "Non ora",
+		"couldNotSaveOne": "Impossibile salvare {name}: {error}",
+		"errorStatus": "errore {status}",
+		"couldNotSaveAll": "Impossibile salvarli nel tuo account"
+	},
+	"links": {
+		"disclosure": "Informativa: alcuni link in questa pagina sono link di affiliazione. Ciò significa che, senza alcun costo per te, guadagnerò una commissione di affiliazione se fai clic e completi un acquisto.",
+		"heading": "I tuoi link di affiliazione",
+		"hintDevice": "Dai un nome a un programma e aggiungi le landing page. Sceglilo nell’Invito all’azione di una pipeline.",
+		"hintAccount": "Dai un nome a un programma e aggiungi le landing page. Sceglilo come destinazione di reindirizzamento o nell’Invito all’azione di una pipeline.",
+		"guestNote": "Salvati su questo dispositivo. <link>Registrati gratis</link> per tenerli nel tuo account.",
+		"namePlaceholder": "Nome",
+		"urlPlaceholder": "Link di affiliazione (https://)",
+		"loginPlaceholder": "Pagina di accesso affiliati (facoltativa)",
+		"descriptionPlaceholder": "Descrizione (facoltativa)",
+		"yourCommission": "la tua commissione",
+		"signupPlaceholder": "Link di registrazione affiliati (facoltativo)",
+		"secondTierCommission": "commissione di secondo livello",
+		"pageNamePlaceholder": "Nome della pagina",
+		"anotherPagePlaceholder": "Un’altra landing page",
+		"remove": "Rimuovi",
+		"addPage": "Aggiungi un’altra landing page",
+		"save": "Salva",
+		"add": "Aggiungi",
+		"cancel": "Annulla",
+		"empty": "Ancora nessun link di affiliazione.",
+		"landingPages": "{count} landing page",
+		"signup": "Registrazione: {url}",
+		"secondTier": "Secondo livello {commission}",
+		"login": "Accesso: {url}",
+		"edit": "Modifica {name}",
+		"delete": "Elimina {name}",
+		"couldNotLoad": "Impossibile caricare i link di affiliazione",
+		"couldNotSave": "Impossibile salvare",
+		"couldNotDelete": "Impossibile eliminare"
+	}
+}

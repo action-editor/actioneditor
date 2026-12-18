@@ -1,0 +1,107 @@
+{
+	"settingsCard": {
+		"heading": "インストールのセットアップ",
+		"hint": "このインストールの支払いとメールのプロバイダー：設定済みの項目、足りない項目、それぞれのテスト。",
+		"open": "セットアップを開く"
+	},
+	"title": "セットアップ",
+	"intro": "このインストールの支払いとメールのプロバイダーです。このページはオーナーだけに表示されます。",
+	"ownerOnly": "このページはこのインストールのオーナー向けです。開くには、サインインに使うメールアドレスを環境変数 <code>ADMIN_EMAILS</code>（カンマ区切りのリスト）に追加して、再デプロイしてください。",
+	"back": "設定に戻る",
+	"storage": {
+		"headingDatabase": "キーの保存場所：ここで入力",
+		"headingEnvironment": "キーの保存場所：プロジェクトのシークレット",
+		"database": "下で入力したキーは <code>SETTINGS_ENCRYPTION_KEY</code> で暗号化されてデータベースに保存されます。同じ名前の環境変数があれば、そちらが優先されます。変更は約30秒ですべてのサーバーに反映されます。この変数は大切に保管してください。これがないと保存したキーを読み取れず、入力し直す必要があります。",
+		"environment": "このページには設定済みの内容が表示されます。各キーをプロジェクトのシークレットとして追加します。AI Studioでは<b>More → Cloud → Secrets</b>です。ほかのホストでは環境変数として設定し、再デプロイします。その後、このページを再読み込みしてください。代わりにここでキーを入力するには、<code>SETTINGS_ENCRYPTION_KEY</code> という名前のシークレットを長いランダムな値（32文字以上）で追加してください。"
+	},
+	"coreHeading": "使用するプロバイダー",
+	"kind": {
+		"payment": "支払い",
+		"email": "メール"
+	},
+	"source": {
+		"environment": "環境で設定済み",
+		"stored": "ここに保存済み",
+		"missing": "未設定（必須）",
+		"notSet": "未設定"
+	},
+	"optional": "任意",
+	"storedIgnored": "ここにも値が保存されていますが、使われているのは環境変数の値です。保存した値を使うには、環境変数を削除してください。",
+	"placeholderReplace": "置き換える新しい値を入力",
+	"placeholder": "値を入力",
+	"save": "保存",
+	"remove": "削除",
+	"ready": "オン",
+	"notReady": "オフ：必須の設定が足りません",
+	"environmentOnly": "このプロバイダーはサーバーの起動時にキーを読み込むため、キーは環境変数でしか設定できません。",
+	"webhookHeading": "{provider} に登録する Webhook",
+	"copy": "コピー",
+	"copied": "コピーしました",
+	"checkedBy": "検証方法：{method}",
+	"test": "接続をテスト",
+	"testing": "テスト中…",
+	"testNeedsSettings": "テストするには、足りない設定を入力してください。",
+	"errors": {
+		"notOwner": "セットアップを変更できるのは、インストールのオーナー（ADMIN_EMAILS のアドレス）だけです。",
+		"needsEncryptionKey": "ここにキーを保存するには、SETTINGS_ENCRYPTION_KEY を設定してください。",
+		"notStorable": "{name} はこのページで保存できる設定ではありません。",
+		"tooLong": "値が長すぎます。",
+		"saveFailed": "保存できませんでした。",
+		"testFailed": "テストに失敗しました。",
+		"noTest": "このプロバイダーにはテストがありません。"
+	},
+	"checks": {
+		"agentcashSet": "受取人アドレスと Coinbase のキーは設定されています。支払いを受け取るときに検証されます。",
+		"agentcashMissing": "受取人アドレスまたは Coinbase のキーが設定されていません。",
+		"paypalAccepted": "PayPal が client id と secret を受け付けました（{host}）。",
+		"paypalRefused": "PayPal が {host} ホストで client id と secret を拒否しました（{status}）。もう一方のホストのキーを使う場合は、PAYPAL_ENV と PUBLIC_PAYPAL_ENV をそれに合わせて変更してください。",
+		"paypalUnreachable": "PayPal に接続できませんでした。",
+		"stripeAccepted": "Stripe がシークレットキーを受け付けました（{mode, select, live {本番モード} other {テストモード}}）。",
+		"stripeRestricted": "Stripe がシークレットキーを受け付けました（制限付きキーのため、権限は確認していません）。",
+		"stripeRefused": "Stripe がシークレットキーを拒否しました（{status}）。",
+		"stripeUnreachable": "Stripe に接続できませんでした。",
+		"resendNotSet": "RESEND_API_KEY が設定されていません。",
+		"resendVerified": "Resend が API キーを受け付けました。認証済みドメイン：{domains}。",
+		"resendNoDomain": "Resend が API キーを受け付けましたが、まだ認証済みのドメインがないため、ご自身のアドレスにしか送信できません。",
+		"resendRestricted": "Resend が API キーを受け付けました（送信専用の可能性があり、ドメインは確認していません）。",
+		"resendRefused": "Resend が API キーを拒否しました（{status}）。",
+		"resendUnreachable": "Resend に接続できませんでした。"
+	},
+	"providers": {
+		"paypal": "支払い方法：月額プランは PayPal のサブスクリプション、単発購入（Monetize With Ads）は PayPal の注文として扱い、Monetize With Ads の販売ページでのサインイン不要の購入にも対応します。各支払いをコアの支払い機能に報告し、付与するプランはコア側が管理します。",
+		"stripe": "支払い方法：Stripe Checkout によるカード支払いで、購入シートに埋め込まれます。月額プランは Stripe のサブスクリプション、単発購入は一回払いで、どちらもカタログの価格です。各支払いをコアの支払い機能に報告し、付与するプランはコア側が管理します。",
+		"resend": "アプリ自身が送るメール（チームの席の通知、前払い月のリマインダー）の送信手段と、バウンスをコアに報告する Webhook です。",
+		"agentcash": "/api/agent にある AI エージェント向けの従量課金 API（ShotStack のレンダリングを、x402 または MPP 経由で1回ごとに USDC で支払い）であり、支払い方法でもあります：ブラウザーのウォレットまたはエージェント（/api/agent/checkout）から USDC で支払うプランで、月額プランは前払いの月として扱います。各支払いをコアの支払い機能に報告します。"
+	},
+	"webhooks": {
+		"paypal": "PAYPAL_WEBHOOK_ID を使った PayPal の verify-webhook-signature API",
+		"stripe": "STRIPE_WEBHOOK_SECRET を使った Stripe-Signature（タイムスタンプと本文の HMAC-SHA256）",
+		"resend": "RESEND_WEBHOOK_SECRET を使った Svix 署名"
+	},
+	"settings": {
+		"PAYMENT_METHODS": "任意：提供する支払い方法。id のカンマ区切りリスト（paypal,stripe,agentcash）または none。未設定の場合は、設定済みのすべての方法を提供します。",
+		"EMAIL_TRANSPORT": "任意：送信に使うメールプロバイダー（resend）、またはメールを送らない場合は none。未設定の場合は、最初に設定されたものを使います。",
+		"AUTH_EMAIL_FROM": "アカウントのメールの送信元アドレス。メールプロバイダーが認証したドメインのもの。",
+		"PAYPAL_ENV": "sandbox（既定）または live：サーバーが呼び出す PayPal API。",
+		"PUBLIC_PAYPAL_ENV": "sandbox または live。ブラウザーから PayPal へのリンク用。",
+		"PUBLIC_PAYPAL_CLIENT_ID": "REST アプリの client id。公開情報で、JS SDK の読み込みに使います。",
+		"PAYPAL_CLIENT_SECRET": "REST アプリの secret。",
+		"PAYPAL_WEBHOOK_ID": "/api/paypal/webhook に送信する Webhook。これがないと、すべての配信が拒否されます。",
+		"PUBLIC_PAYPAL_PLAN_STARTER": "Action Editor を毎月請求する PayPal プラン（P-…）。",
+		"PUBLIC_PAYPAL_PLAN_TEAM": "Team を毎月請求する PayPal プラン。",
+		"PUBLIC_STRIPE_PUBLISHABLE_KEY": "公開可能キー（pk_test_… または pk_live_…）。公開情報で、Stripe.js の読み込みに使います。",
+		"STRIPE_SECRET_KEY": "シークレットキー（sk_test_… または sk_live_…）、または Checkout Sessions と Subscriptions の書き込み、Invoices と Charges の読み取りができる制限付きキー。",
+		"STRIPE_WEBHOOK_SECRET": "/api/stripe/webhook に送信する Webhook エンドポイントの署名シークレット（whsec_…）。これがないと、すべての配信が拒否されます。",
+		"STRIPE_PORTAL_URL": "任意：カスタマーポータルのログインリンク（https://billing.stripe.com/p/login/…）。購入者がカードを管理する場所として表示されます。",
+		"RESEND_API_KEY": "Resend の API キー。送信者はコアの AUTH_EMAIL_FROM で、Resend で認証されたドメインのものです。",
+		"RESEND_WEBHOOK_SECRET": "配信の問題を送信する Webhook の署名シークレット（whsec_…）。",
+		"EVM_PAYEE_ADDRESS": "USDC の支払いを受け取るウォレット。",
+		"CDP_API_KEY_ID": "Coinbase Developer Platform のキー id（x402 facilitator）。",
+		"CDP_API_KEY_SECRET": "Coinbase Developer Platform のキーシークレット。",
+		"BASE_URL": "402 realm と OpenAPI 用の公開オリジン。未設定の場合は PUBLIC_APP_ORIGIN から決まります。",
+		"MPP_SECRET_KEY": "任意。MPP（Tempo）のシークレット。未設定の場合は受取人から決まります。",
+		"MPP_OPERATOR_KEY": "任意。受取人の秘密鍵。MPP のセッションルートを有効にします。",
+		"KV_REST_API_URL": "任意。Replay/SIWX のストア。実際のトラフィックの前に設定することをおすすめします。",
+		"KV_REST_API_TOKEN": "任意。そのストアのトークン。"
+	}
+}

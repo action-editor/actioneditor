@@ -1,0 +1,128 @@
+name: GPU Tests
+
+# GitHub's runners have no GPU: `navigator.gpu` there resolves to a SwiftShader
+# software adapter at best, so a GPU check that runs here proves nothing about
+# the hardware path. This workflow therefore does not test locally — it asks a
+# running SaladCloud worker (which does have a GPU) to run the checks and gates
+# on its verdict.
+#
+# What this covers: the deployed worker's GPU environment — WebGPU adapter,
+# a real compute pass, and hardware video encoding.
+# What it does NOT cover: application code from a pull request. The worker loads
+# the deployed app over HTTP, so this validates the environment, not the branch.
+# Branch-level rendering coverage is the CPU browser suite in `ci.yml`.
+#
+# Required repository secrets:
+#   SALAD_WORKER_URL    https base URL of the worker container group
+#   SALAD_CONTROL_TOKEN the worker's SALAD_CONTROL_TOKEN
+#
+# Skips (rather than fails) when those secrets are absent, so forks and
+# unconfigured repos are not blocked by infrastructure they cannot reach.
+
+on:
+  schedule:
+    # Weekly, so driver or image drift on the GPU fleet surfaces on its own.
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      require_hardware:
+        description: "Fail if the node only offers a software adapter"
+        type: boolean
+        default: true
+
+concurrency:
+  group: gpu-tests
+  cancel-in-progress: false
+
+jobs:
+  salad-gpu-selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check configuration
+        id: config
+        env:
+          WORKER_URL: ${{ secrets.SALAD_WORKER_URL }}
+          CONTROL_TOKEN: ${{ secrets.SALAD_CONTROL_TOKEN }}
+        run: |
+          if [ -z "$WORKER_URL" ] || [ -z "$CONTROL_TOKEN" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::SALAD_WORKER_URL / SALAD_CONTROL_TOKEN not set — skipping GPU tests."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wait for the worker to be ready
+        if: steps.config.outputs.configured == 'true'
+        env:
+          WORKER_URL: ${{ secrets.SALAD_WORKER_URL }}
+        run: |
+          # Salad nodes can be cold; give the container a chance to come up
+          # before deciding the GPU is broken.
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 10 "$WORKER_URL/readyz" > /dev/null 2>&1; then
+              echo "worker ready after ${i} attempt(s)"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::worker did not become ready at $WORKER_URL/readyz"
+          exit 1
+
+      - name: Report the boot GPU gate
+        if: steps.config.outputs.configured == 'true'
+        env:
+          WORKER_URL: ${{ secrets.SALAD_WORKER_URL }}
+        run: |
+          # A GPU group holds readiness until its boot self-test passes, so a
+          # ready worker already carries a verdict. Surfacing it distinguishes
+          # "this group runs on CPU" from "the GPU was verified at boot" — the
+          # run below would otherwise look identical in both cases.
+          gate=$(curl -fsS --max-time 10 "$WORKER_URL/readyz" | jq -c '.gpu // "absent"')
+          echo "boot gate: $gate"
+          echo "Boot GPU gate: \`$gate\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run the GPU self-test on the Salad node
+        if: steps.config.outputs.configured == 'true'
+        env:
+          WORKER_URL: ${{ secrets.SALAD_WORKER_URL }}
+          CONTROL_TOKEN: ${{ secrets.SALAD_CONTROL_TOKEN }}
+          REQUIRE_HARDWARE: ${{ inputs.require_hardware == false && 'false' || 'true' }}
+        run: |
+          set -o pipefail
+          status=$(curl -sS --max-time 300 \
+            -o selftest.json -w '%{http_code}' \
+            -X POST "$WORKER_URL/control/gpu-selftest" \
+            -H "Authorization: Bearer $CONTROL_TOKEN" \
+            -H 'Content-Type: application/json' \
+            -d "{\"requireHardware\": $REQUIRE_HARDWARE}")
+
+          echo "HTTP $status"
+          # Pretty-print when it is JSON; fall back to raw so an HTML error page
+          # from a proxy is still visible in the log.
+          jq . selftest.json || cat selftest.json
+
+          {
+            echo "### GPU self-test"
+            echo ""
+            echo "HTTP status: \`$status\`"
+            echo ""
+            echo '```json'
+            cat selftest.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$status" != "200" ]; then
+            echo "::error::GPU self-test failed (HTTP $status)"
+            exit 1
+          fi
+
+      - name: Upload self-test report
+        if: ${{ always() && steps.config.outputs.configured == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-selftest
+          path: selftest.json
+          if-no-files-found: ignore
+          retention-days: 14

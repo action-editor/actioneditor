@@ -1,0 +1,47 @@
+{
+	"canvas": {
+		"dropMediaHere": "Drop media here",
+		"replacePlaceholder": "Replace this placeholder with your content",
+		"importMediaToStart": "Import media to get started"
+	},
+	"export": {
+		"title": "Exporting video",
+		"preparing": "Preparing...",
+		"progress": "Export progress",
+		"pleaseWait": "Please wait while your video is being exported..."
+	},
+	"selection": {
+		"dragToMove": "Drag to move",
+		"dragToMoveText": "Drag to move text",
+		"dragToMoveShape": "Drag to move shape",
+		"dragToPositionCaptions": "Drag to position captions",
+		"positioningCaptions": "Positioning captions…",
+		"captionHint": "Drag to move • Edit in Inspector"
+	},
+	"controls": {
+		"renderingWith": "Rendering with {renderer}",
+		"skipBack": "Skip back {seconds}s",
+		"skipForward": "Skip forward {seconds}s",
+		"play": "Play",
+		"pause": "Pause",
+		"playShortcut": "Play (Space)",
+		"pauseShortcut": "Pause (Space)",
+		"alignmentGuides": "Alignment guides",
+		"alignmentGuidesOn": "Alignment guides - on",
+		"alignmentGuidesOff": "Alignment guides - off",
+		"snapToGrid": "Snap to grid (G)",
+		"snapToGridOn": "Snap to grid (G) - on",
+		"snapToGridOff": "Snap to grid (G) - off",
+		"mute": "Mute",
+		"unmute": "Unmute",
+		"previewZoom": "Preview zoom",
+		"fit": "Fit",
+		"moreControls": "More preview controls",
+		"fullScreen": "Full screen",
+		"exitFullScreen": "Exit full screen",
+		"maximize": "Maximize preview",
+		"restoreSize": "Restore size"
+	},
+	"missingClipKind": "{kind} is not installed",
+	"missingClipKindPluginOff": "{kind}: the plugin “{plugin}” is not running"
+}

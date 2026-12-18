@@ -1,0 +1,101 @@
+{
+	"title": "AI accounts",
+	"tab": "AI accounts",
+	"intro": "Connect an AI account you already have, with its own API key. You can then see what is in that account, copy its files into your library, and make images and videos there.",
+	"loading": "Loading your AI accounts…",
+	"empty": "No AI account can be connected on this site yet.",
+	"retry": "Try again",
+	"errors": {
+		"load": "Could not load your AI accounts. Try again.",
+		"signedOut": "You are signed out. Sign in again to connect an AI account.",
+		"connect": "Could not connect {provider}. Try again.",
+		"remove": "Could not remove your {provider} key. Try again.",
+		"missing": "Enter your {field}."
+	},
+	"status": {
+		"connected": "Connected",
+		"needsReconnect": "Needs connecting again",
+		"notConnected": "Not connected"
+	},
+	"notice": {
+		"connected": "{provider} connected.",
+		"replaced": "Your {provider} key was replaced.",
+		"removed": "Your {provider} key was removed."
+	},
+	"canHeading": "What this account can do",
+	"browseHeading": "Show what is already in your account:",
+	"importable": "can be copied into your library",
+	"capabilities": {
+		"imageGenerate": "Make images",
+		"videoGenerate": "Make videos",
+		"accountBrowse": "Show what is already in your account"
+	},
+	"browseKinds": {
+		"avatars": "Avatars",
+		"voices": "Voices",
+		"videos": "Videos",
+		"templates": "Templates",
+		"assets": "Files",
+		"images": "Images",
+		"files": "Files",
+		"folders": "Folders",
+		"characters": "Characters",
+		"looks": "Looks",
+		"generations": "Things you made there",
+		"styles": "Styles",
+		"motions": "Motions",
+		"audio": "Audio"
+	},
+	"fieldLabels": {
+		"apiKey": "API key",
+		"apiSecret": "API secret",
+		"keyId": "Key ID",
+		"keySecret": "Key secret",
+		"secret": "Secret",
+		"token": "Token"
+	},
+	"units": {
+		"credits": "{amount} credits",
+		"seconds": "{amount} seconds",
+		"minutes": "{amount} minutes"
+	},
+	"showField": "Show {field}",
+	"hideField": "Hide {field}",
+	"findKey": "Where do I find my {provider} key?",
+	"docs": "{provider} API documentation",
+	"connect": "Connect {provider}",
+	"checking": "Checking the key…",
+	"saveNewKey": "Save new key",
+	"cancel": "Cancel",
+	"replaceKey": "Replace key",
+	"removeKey": "Remove key",
+	"removeConfirm": "Remove your {provider} key from this account? Files already in your library stay.",
+	"browseAccount": "Browse account",
+	"details": {
+		"key": "Key",
+		"account": "Account",
+		"balance": "Balance",
+		"checked": "Last checked",
+		"spent": "Spent",
+		"spentValue": "{amount} in the last {days} days ({provider}'s estimate)"
+	},
+	"reconnect": {
+		"title": "{provider} no longer accepts this key.",
+		"said": "{provider} said: {error}",
+		"body": "Replace the key to keep using this account."
+	},
+	"notes": {
+		"encrypted": "Your key is kept encrypted on your account.",
+		"yourWork": "It is used only for work you start.",
+		"billing": "What {provider} makes is billed by {provider}, on your own {provider} account.",
+		"noTraining": "Files made with {provider} cannot be used to train models."
+	},
+	"guest": {
+		"name": "AI accounts",
+		"title": "Connect your own AI accounts",
+		"body": "Add your own HeyGen or Higgsfield key to see what is in that account and make images and videos with it.",
+		"need": "A key is kept on your account, so this needs a free one."
+	},
+	"newHere": "New to {provider}? Create an account",
+	"referralNote": "This is a referral link. We may be paid if you sign up through it."
+}

@@ -1,0 +1,1026 @@
+{
+	"incoming": [
+		{
+			"id": "in-1",
+			"kind": "source",
+			"name": "Clip.mp4",
+			"pipelineId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/clip.mp4",
+			"mediaKind": "video"
+		},
+		{
+			"id": "in-2",
+			"kind": "source",
+			"name": "Photo",
+			"pipelineId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/photo.webp",
+			"mediaKind": "image",
+			"durationSec": 8
+		},
+		{
+			"id": "in-3",
+			"kind": "source",
+			"name": "Photo held",
+			"pipelineId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/p.png",
+			"mediaKind": "image",
+			"durationSec": 12
+		},
+		{
+			"id": "in-4",
+			"kind": "source",
+			"pipelineId": "pipe1",
+			"fileId": "f1",
+			"url": null,
+			"mediaKind": "audio"
+		},
+		{
+			"id": "in-5",
+			"kind": "template_group",
+			"name": "Quotes",
+			"pipelineId": "pipe1",
+			"groupId": "g1",
+			"localGroupId": null
+		},
+		{
+			"id": "in-6",
+			"kind": "template_group",
+			"name": "Named",
+			"pipelineId": "pipe1",
+			"groupId": "g2",
+			"localGroupId": "lg1"
+		}
+	],
+	"refused": [
+		{
+			"error": "each item must be an object",
+			"status": 400
+		},
+		{
+			"error": "each item must be an object",
+			"status": 400
+		},
+		{
+			"error": "item.kind must be \"source\" or \"template_group\"",
+			"status": 400
+		},
+		{
+			"error": "item.kind must be \"source\" or \"template_group\"",
+			"status": 400
+		},
+		{
+			"error": "source item needs url or pipelineId+fileId (use account_upload_link for local files)",
+			"status": 400
+		},
+		{
+			"error": "source url must be https",
+			"status": 400
+		},
+		{
+			"error": "template_group requires pipelineId and groupId",
+			"status": 400
+		},
+		{
+			"error": "Template group missing not found",
+			"status": 404
+		},
+		{
+			"error": "Folders cannot be added to a livestream playlist",
+			"status": 400
+		},
+		{
+			"error": "Pipeline pipe-other not found",
+			"status": 404
+		},
+		{
+			"error": "Pipeline nowhere not found",
+			"status": 404
+		}
+	],
+	"groupRows": {
+		"rows": {
+			"g-rows": [
+				{
+					"id": "r1",
+					"title": "First"
+				},
+				{
+					"id": "r3",
+					"title": "Third"
+				},
+				{
+					"id": "2",
+					"title": "Fourth"
+				},
+				{
+					"id": "r5",
+					"title": "Row 4"
+				}
+			],
+			"g-square": [],
+			"g-gone": [],
+			"g-local": [
+				{
+					"id": "l1",
+					"title": "Local one"
+				},
+				{
+					"id": "1",
+					"title": "Local copy"
+				}
+			],
+			"g-local-empty": [],
+			"end": [
+				{
+					"id": "r1",
+					"title": "First"
+				},
+				{
+					"id": "r3",
+					"title": "Third"
+				},
+				{
+					"id": "2",
+					"title": "Fourth"
+				},
+				{
+					"id": "r5",
+					"title": "Row 4"
+				}
+			]
+		},
+		"missing": [
+			"g-gone"
+		]
+	},
+	"list": [
+		{
+			"id": "s-url",
+			"kind": "source",
+			"name": "Intro.mp4",
+			"position": 0,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/intro.mp4",
+			"mediaKind": "video",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": "https://cdn.example.com/intro.mp4",
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-img",
+			"kind": "source",
+			"name": "Card.png",
+			"position": 1,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/card.png",
+			"mediaKind": "image",
+			"durationSec": 8,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": "https://cdn.example.com/card.png",
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-img-held",
+			"kind": "source",
+			"name": "Held",
+			"position": 2,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/held.jpg",
+			"mediaKind": "image",
+			"durationSec": 3,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": "https://cdn.example.com/held.jpg",
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-audio",
+			"kind": "source",
+			"name": "Bed.mp3",
+			"position": 3,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/bed.mp3",
+			"mediaKind": "audio",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": "https://cdn.example.com/bed.mp3",
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-file",
+			"kind": "source",
+			"name": "Kit file",
+			"position": 4,
+			"pipelineId": "pipe1",
+			"groupId": null,
+			"fileId": "f1",
+			"url": null,
+			"mediaKind": "video",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-file-gone",
+			"kind": "source",
+			"name": "Gone",
+			"position": 5,
+			"pipelineId": "pipe1",
+			"groupId": null,
+			"fileId": "nope",
+			"url": null,
+			"mediaKind": "video",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-empty",
+			"kind": "source",
+			"name": "Empty",
+			"position": 6,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": null,
+			"mediaKind": "video",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": true,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-rows",
+			"kind": "template_group",
+			"name": "Quotes item",
+			"position": 7,
+			"pipelineId": "pipe1",
+			"groupId": "g1",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 4,
+			"missing": false,
+			"assignedRatios": [
+				"9:16",
+				"16:9"
+			],
+			"templateId": "tpl-169",
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-square",
+			"kind": "template_group",
+			"name": null,
+			"position": 8,
+			"pipelineId": "pipe1",
+			"groupId": "g2",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [
+				"1:1"
+			],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": true,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-gone",
+			"kind": "template_group",
+			"name": "Gone group",
+			"position": 9,
+			"pipelineId": "pipe1",
+			"groupId": "missing",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": true,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-local",
+			"kind": "template_group",
+			"name": "Local copy",
+			"position": 10,
+			"pipelineId": "pipe1",
+			"groupId": "g1",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": "lg1",
+			"rowCount": 2,
+			"missing": false,
+			"assignedRatios": [
+				"16:9"
+			],
+			"templateId": "tpl-local-169",
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-local-empty",
+			"kind": "template_group",
+			"name": "Local, no template",
+			"position": 11,
+			"pipelineId": "pipe1",
+			"groupId": "g1",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": "lg2",
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		}
+	],
+	"listWithPreview": [
+		{
+			"id": "s-url",
+			"kind": "source",
+			"name": "Intro.mp4",
+			"position": 0,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/intro.mp4",
+			"mediaKind": "video",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": "https://cdn.example.com/intro.mp4",
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-img",
+			"kind": "source",
+			"name": "Card.png",
+			"position": 1,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/card.png",
+			"mediaKind": "image",
+			"durationSec": 8,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": "https://cdn.example.com/card.png",
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-img-held",
+			"kind": "source",
+			"name": "Held",
+			"position": 2,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/held.jpg",
+			"mediaKind": "image",
+			"durationSec": 3,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": "https://cdn.example.com/held.jpg",
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-audio",
+			"kind": "source",
+			"name": "Bed.mp3",
+			"position": 3,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": "https://cdn.example.com/bed.mp3",
+			"mediaKind": "audio",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": "https://cdn.example.com/bed.mp3",
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-file",
+			"kind": "source",
+			"name": "Kit file",
+			"position": 4,
+			"pipelineId": "pipe1",
+			"groupId": null,
+			"fileId": "f1",
+			"url": null,
+			"mediaKind": "video",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-file-gone",
+			"kind": "source",
+			"name": "Gone",
+			"position": 5,
+			"pipelineId": "pipe1",
+			"groupId": null,
+			"fileId": "nope",
+			"url": null,
+			"mediaKind": "video",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "s-empty",
+			"kind": "source",
+			"name": "Empty",
+			"position": 6,
+			"pipelineId": null,
+			"groupId": null,
+			"fileId": null,
+			"url": null,
+			"mediaKind": "video",
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": true,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-rows",
+			"kind": "template_group",
+			"name": "Quotes item",
+			"position": 7,
+			"pipelineId": "pipe1",
+			"groupId": "g1",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 4,
+			"missing": false,
+			"assignedRatios": [
+				"9:16",
+				"16:9"
+			],
+			"templateId": "tpl-169",
+			"previewUrl": "https://cdn.example.com/baked-row0.mp4",
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-square",
+			"kind": "template_group",
+			"name": null,
+			"position": 8,
+			"pipelineId": "pipe1",
+			"groupId": "g2",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [
+				"1:1"
+			],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": true,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-gone",
+			"kind": "template_group",
+			"name": "Gone group",
+			"position": 9,
+			"pipelineId": "pipe1",
+			"groupId": "missing",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": null,
+			"rowCount": 1,
+			"missing": true,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-local",
+			"kind": "template_group",
+			"name": "Local copy",
+			"position": 10,
+			"pipelineId": "pipe1",
+			"groupId": "g1",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": "lg1",
+			"rowCount": 2,
+			"missing": false,
+			"assignedRatios": [
+				"16:9"
+			],
+			"templateId": "tpl-local-169",
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		},
+		{
+			"id": "g-local-empty",
+			"kind": "template_group",
+			"name": "Local, no template",
+			"position": 11,
+			"pipelineId": "pipe1",
+			"groupId": "g1",
+			"fileId": null,
+			"url": null,
+			"mediaKind": null,
+			"durationSec": null,
+			"localGroupId": "lg2",
+			"rowCount": 1,
+			"missing": false,
+			"assignedRatios": [],
+			"templateId": null,
+			"previewUrl": null,
+			"mismatch": false,
+			"canvasRatio": "16:9"
+		}
+	],
+	"slots": [
+		{
+			"slotIndex": 0,
+			"itemId": "s-url",
+			"kind": "source",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Intro.mp4",
+			"isBumper": false,
+			"mode": "source",
+			"url": "https://cdn.example.com/intro.mp4",
+			"templateId": null,
+			"missing": false,
+			"mediaKind": "video",
+			"durationSec": null
+		},
+		{
+			"slotIndex": 1,
+			"itemId": "s-img",
+			"kind": "source",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Card.png",
+			"isBumper": false,
+			"mode": "source",
+			"url": "https://cdn.example.com/card.png",
+			"templateId": null,
+			"missing": false,
+			"mediaKind": "image",
+			"durationSec": 8
+		},
+		{
+			"slotIndex": 2,
+			"itemId": "s-img-held",
+			"kind": "source",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Held",
+			"isBumper": false,
+			"mode": "source",
+			"url": "https://cdn.example.com/held.jpg",
+			"templateId": null,
+			"missing": false,
+			"mediaKind": "image",
+			"durationSec": 3
+		},
+		{
+			"slotIndex": 3,
+			"itemId": "s-audio",
+			"kind": "source",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Bed.mp3",
+			"isBumper": false,
+			"mode": "source",
+			"url": "https://cdn.example.com/bed.mp3",
+			"templateId": null,
+			"missing": false,
+			"mediaKind": "audio",
+			"durationSec": null
+		},
+		{
+			"slotIndex": 4,
+			"itemId": "s-file",
+			"kind": "source",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Kit file",
+			"isBumper": false,
+			"mode": "source",
+			"url": "https://cdn.example.com/kit/f1.mp4",
+			"templateId": null,
+			"missing": false,
+			"mediaKind": "video",
+			"durationSec": null
+		},
+		{
+			"slotIndex": 5,
+			"itemId": "s-file-gone",
+			"kind": "source",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Gone",
+			"isBumper": false,
+			"mode": "source",
+			"url": null,
+			"templateId": null,
+			"missing": true,
+			"mediaKind": "video",
+			"durationSec": null
+		},
+		{
+			"slotIndex": 6,
+			"itemId": "s-empty",
+			"kind": "source",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Empty",
+			"isBumper": false,
+			"mode": "source",
+			"url": null,
+			"templateId": null,
+			"missing": true,
+			"mediaKind": "video",
+			"durationSec": null
+		},
+		{
+			"slotIndex": 7,
+			"itemId": "g-rows",
+			"kind": "template_group",
+			"rowId": "r1",
+			"rowIndex": 0,
+			"title": "First",
+			"isBumper": false,
+			"mode": "mp4",
+			"url": "https://cdn.example.com/baked-row0.mp4",
+			"templateId": "tpl-169",
+			"missing": false
+		},
+		{
+			"slotIndex": 8,
+			"itemId": "g-rows",
+			"kind": "template_group",
+			"rowId": "r3",
+			"rowIndex": 1,
+			"title": "Third",
+			"isBumper": false,
+			"mode": "preview",
+			"url": null,
+			"templateId": "tpl-169",
+			"missing": false
+		},
+		{
+			"slotIndex": 9,
+			"itemId": "g-rows",
+			"kind": "template_group",
+			"rowId": "2",
+			"rowIndex": 2,
+			"title": "Fourth",
+			"isBumper": false,
+			"mode": "mp4",
+			"url": "https://cdn.example.com/baked-row2.mp4",
+			"templateId": "tpl-169",
+			"missing": false
+		},
+		{
+			"slotIndex": 10,
+			"itemId": "g-rows",
+			"kind": "template_group",
+			"rowId": "r5",
+			"rowIndex": 3,
+			"title": "Row 4",
+			"isBumper": false,
+			"mode": "preview",
+			"url": null,
+			"templateId": "tpl-169",
+			"missing": false
+		},
+		{
+			"slotIndex": 11,
+			"itemId": "g-square",
+			"kind": "template_group",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Template",
+			"isBumper": false,
+			"mode": "preview",
+			"url": null,
+			"templateId": null,
+			"missing": true
+		},
+		{
+			"slotIndex": 12,
+			"itemId": "g-gone",
+			"kind": "template_group",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Gone group",
+			"isBumper": false,
+			"mode": "preview",
+			"url": null,
+			"templateId": null,
+			"missing": true
+		},
+		{
+			"slotIndex": 13,
+			"itemId": "g-local",
+			"kind": "template_group",
+			"rowId": "l1",
+			"rowIndex": 0,
+			"title": "Local one",
+			"isBumper": false,
+			"mode": "mp4",
+			"url": "https://cdn.example.com/baked-row0.mp4",
+			"templateId": "tpl-local-169",
+			"missing": false
+		},
+		{
+			"slotIndex": 14,
+			"itemId": "g-local",
+			"kind": "template_group",
+			"rowId": "1",
+			"rowIndex": 1,
+			"title": "Local copy",
+			"isBumper": false,
+			"mode": "preview",
+			"url": null,
+			"templateId": "tpl-local-169",
+			"missing": false
+		},
+		{
+			"slotIndex": 15,
+			"itemId": "g-local-empty",
+			"kind": "template_group",
+			"rowId": null,
+			"rowIndex": null,
+			"title": "Local, no template",
+			"isBumper": false,
+			"mode": "mp4",
+			"url": "https://cdn.example.com/baked-row0.mp4",
+			"templateId": null,
+			"missing": false
+		},
+		{
+			"slotIndex": 16,
+			"itemId": "end",
+			"kind": "template_group",
+			"rowId": "r1",
+			"rowIndex": 0,
+			"title": "First",
+			"isBumper": true,
+			"mode": "mp4",
+			"url": "https://cdn.example.com/baked-row0.mp4",
+			"templateId": "tpl-local-169",
+			"missing": false
+		},
+		{
+			"slotIndex": 17,
+			"itemId": "end",
+			"kind": "template_group",
+			"rowId": "r3",
+			"rowIndex": 1,
+			"title": "Third",
+			"isBumper": true,
+			"mode": "preview",
+			"url": null,
+			"templateId": "tpl-local-169",
+			"missing": false
+		},
+		{
+			"slotIndex": 18,
+			"itemId": "end",
+			"kind": "template_group",
+			"rowId": "2",
+			"rowIndex": 2,
+			"title": "Fourth",
+			"isBumper": true,
+			"mode": "mp4",
+			"url": "https://cdn.example.com/baked-row2.mp4",
+			"templateId": "tpl-local-169",
+			"missing": false
+		},
+		{
+			"slotIndex": 19,
+			"itemId": "end",
+			"kind": "template_group",
+			"rowId": "r5",
+			"rowIndex": 3,
+			"title": "Row 4",
+			"isBumper": true,
+			"mode": "preview",
+			"url": null,
+			"templateId": "tpl-local-169",
+			"missing": false
+		}
+	],
+	"sync": {
+		"playlistId": "pl1",
+		"loop": false,
+		"items": [
+			{
+				"id": "s-url:0",
+				"url": "https://cdn.example.com/intro.mp4"
+			},
+			{
+				"id": "s-img:1",
+				"url": "https://cdn.example.com/card.png"
+			},
+			{
+				"id": "s-img-held:2",
+				"url": "https://cdn.example.com/held.jpg"
+			},
+			{
+				"id": "s-audio:3",
+				"url": "https://cdn.example.com/bed.mp3"
+			},
+			{
+				"id": "s-file:4",
+				"url": "https://cdn.example.com/kit/f1.mp4"
+			},
+			{
+				"id": "g-rows:7",
+				"url": "https://cdn.example.com/baked-row0.mp4"
+			},
+			{
+				"id": "g-rows:9",
+				"url": "https://cdn.example.com/baked-row2.mp4"
+			},
+			{
+				"id": "g-local:13",
+				"url": "https://cdn.example.com/baked-row0.mp4"
+			},
+			{
+				"id": "g-local-empty:15",
+				"url": "https://cdn.example.com/baked-row0.mp4"
+			},
+			{
+				"id": "end:16",
+				"url": "https://cdn.example.com/baked-row0.mp4"
+			},
+			{
+				"id": "end:18",
+				"url": "https://cdn.example.com/baked-row2.mp4"
+			}
+		]
+	},
+	"convert": {
+		"missingItem": {
+			"error": "Item not found",
+			"status": 404
+		},
+		"localAlready": {
+			"ok": {
+				"ok": true,
+				"already": true
+			}
+		},
+		"localNoTemplate": {
+			"error": "Group has no template to convert",
+			"status": 400
+		},
+		"sourceNoUrl": {
+			"error": "Source has no URL to convert",
+			"status": 400
+		},
+		"sourceFileGone": {
+			"error": "Source has no URL to convert",
+			"status": 400
+		},
+		"audio": {
+			"error": "Audio stays a source — convert is for video and photos",
+			"status": 400
+		}
+	},
+	"fork": {
+		"source": {
+			"error": "item is not a template group",
+			"status": 400
+		},
+		"missingItem": {
+			"error": "item is not a template group",
+			"status": 400
+		},
+		"groupGone": {
+			"error": "Template group not found",
+			"status": 404
+		}
+	},
+	"storedUnchanged": true
+}

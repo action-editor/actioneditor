@@ -1,0 +1,201 @@
+{
+	"accessHub": {
+		"title": "API Keys & MCP Access",
+		"close": "Close",
+		"tabsLabel": "API Keys and MCP Access",
+		"tabs": {
+			"keys": "API Keys",
+			"devices": "Devices"
+		}
+	},
+	"time": {
+		"never": "never",
+		"unknown": "unknown",
+		"justNow": "just now",
+		"minutesAgo": "{count}m ago",
+		"hoursAgo": "{count}h ago",
+		"daysAgo": "{count}d ago"
+	},
+	"keysPanel": {
+		"title": "API Keys & MCP Access",
+		"keyCount": "{count, plural, one {# key} other {# keys}}",
+		"close": "Close",
+		"copy": "Copy",
+		"copied": "Copied",
+		"copyUrl": "Copy URL",
+		"bearerToken": "Bearer token (Claude Desktop, Cursor)",
+		"mcpUrl": "MCP URL (key in query string)",
+		"connectClient": "Connect a client",
+		"showGuide": "Show setup guide",
+		"hideGuide": "Hide setup guide",
+		"guide": "Guide",
+		"hide": "Hide",
+		"open": "Open",
+		"connectors": {
+			"claude": {
+				"hint": "Settings → Connectors → Add custom connector",
+				"guide": "Open Connectors → Add custom connector, then paste the copied URL into the URL field (leave OAuth fields empty) and click Add."
+			},
+			"chatgpt": {
+				"hint": "Settings → Connectors → Create",
+				"guide": "Open Connectors → Create, name it, paste the copied URL as the Server URL, choose No Auth, tick “I understand”, then Create."
+			},
+			"gemini": {
+				"hint": "Set up a custom connected app",
+				"guide": "Choose “Set up a custom connected app”, paste the copied URL as the custom app link, then click Next."
+			}
+		},
+		"guest": {
+			"name": "API keys",
+			"title": "Connect your AI apps",
+			"body": "An API key lets Claude, ChatGPT, Gemini or Cursor work in your account, so they can edit and make videos for you.",
+			"need": "Keys belong to an account, so this needs a free one."
+		},
+		"intro": "Generate a personal API key to connect a remote MCP client (Claude Desktop, Cursor, or ChatGPT) to your account. Point your client at <code>{url}</code> and use the key as a Bearer token, or append <code>?key=ec_...</code> for ChatGPT. Keys are cached in this browser so you can copy them again — treat this device as trusted and revoke anything leaked. <docs>MCP docs</docs>",
+		"freshKey": "New key created — it's saved on this device so you can copy it again from the list below",
+		"chatgptWarning": "Use a dedicated ChatGPT key. Query-param keys can appear in logs or history — revoke immediately if leaked. <guide>ChatGPT setup guide</guide>",
+		"namePlaceholder": "Key name (e.g. Claude Desktop, ChatGPT)",
+		"create": "Create",
+		"addUrlTitle": "Add the MCP URL in a client",
+		"addUrlBody": "Create a key above, copy the MCP URL (key appended), then open the client's connector page and paste it.",
+		"loading": "Loading keys…",
+		"empty": "No API keys yet. Create one above to connect an MCP client.",
+		"keyMeta": "created {created} · last used {lastUsed}",
+		"notSaved": "not saved on this device",
+		"hideKey": "Hide key",
+		"showKey": "Show key & connectors",
+		"copyAgain": "Copy again",
+		"revokeKey": "Revoke key",
+		"revoke": "Revoke",
+		"errors": {
+			"requestFailed": "Request failed ({status})",
+			"createFailed": "Create failed ({status})",
+			"revokeFailed": "Revoke failed ({status})",
+			"loadKeys": "Failed to load keys",
+			"createKey": "Failed to create key",
+			"revokeKey": "Failed to revoke key"
+		}
+	},
+	"devices": {
+		"title": "Devices",
+		"deviceCount": "{count, plural, one {# device} other {# devices}}",
+		"refresh": "Refresh",
+		"unknownDevice": "Unknown device",
+		"unknownOs": "Unknown OS",
+		"browser": "Browser",
+		"deviceLabel": "{browser} on {os}",
+		"guest": {
+			"name": "Devices",
+			"title": "See your devices",
+			"body": "See each browser and computer signed in to your account, and what each one is doing right now.",
+			"need": "This needs a free account. As a guest, your work stays on this device."
+		},
+		"intro": "Browsers and devices currently or recently signed in to your account.",
+		"loading": "Loading devices…",
+		"empty": "No devices found.",
+		"thisDevice": "This device",
+		"active": "Active",
+		"offline": "Offline",
+		"lastSeen": "Last seen {time}",
+		"connected": "connected {time}",
+		"errors": {
+			"requestFailed": "Request failed ({status})",
+			"load": "Failed to load devices"
+		}
+	},
+	"localAgent": {
+		"setupSteps": {
+			"bridge": {
+				"claudeDesktop": "Claude Desktop: Settings, Developer, Edit Config. Put this in claude_desktop_config.json (merge it into mcpServers if you have others), save, then quit and reopen Claude. Do not use Add custom connector: that box only takes web addresses.",
+				"cursor": "Cursor: the same block goes in ~/.cursor/mcp.json.",
+				"claudeCode": "Claude Code: run this in a terminal."
+			},
+			"app": {
+				"claudeCode": "Claude Code: run this in a terminal.",
+				"claudeDesktop": "Claude Desktop: Settings, Developer, Edit Config. Put this in claude_desktop_config.json (merge it into mcpServers if you have others), save, then quit and reopen Claude. Cursor: the same block in ~/.cursor/mcp.json.",
+				"web": "claude.ai: Settings, Connectors, Add custom connector, paste the address, and choose no sign-in if asked. ChatGPT: Settings, Apps, Advanced, Developer mode, then add a connector with this address and No authentication."
+			}
+		},
+		"copyConfig": "Copy the config",
+		"copyCommand": "Copy the command",
+		"runningTool": "Running {tool}.",
+		"onlyIApproveTab": "Only I can approve model downloads, in this tab. Off: the AI may ask me and pass on my answer.",
+		"desktop": {
+			"title": "AI apps and this editor",
+			"ready": "Ready",
+			"introGuest": "Claude Desktop, Claude Code, Cursor and other AI apps on this computer can edit in this window. Action Editor answers them itself: no account or key, nothing to install, and nothing goes through Action Editor's servers.",
+			"introAccount": "Claude Desktop, Claude Code, Cursor and other AI apps on this computer can edit in this window with no key. They work as you, the way the editor's own AI chat does, while the app is open.",
+			"enable": "Let AI apps on this computer use this editor.",
+			"stepsRun": "An AI app has run {count, plural, one {# step} other {# steps}}.",
+			"addressTitle": "The address for an AI app on this computer",
+			"addressNote": "The long part is the key. Anyone on this computer who has it can edit here, so treat it like a password.",
+			"copyAddress": "Copy the address",
+			"newAddress": "Make a new address (the old one stops working)",
+			"share": "Share with an AI on the web (claude.ai, ChatGPT) while this app is open.",
+			"shareNote": "This gives the editor a public address through Cloudflare, with no account. The first time, the app downloads Cloudflare's tunnel program (about 20 to 55 MB). The address is new each time you switch this on, Cloudflare promises no uptime for it, and it stops when you switch this off or close the app. The app asks you before the first AI comes in.",
+			"gettingAddress": "Getting an address from Cloudflare…",
+			"webAddressTitle": "The address for an AI on the web",
+			"copyPublicAddress": "Copy the public address",
+			"newAddressDelay": "A new address can take up to a minute to start answering.",
+			"legend": "What an AI app may do",
+			"onlyIApprove": "Only I can approve model downloads, in this window. Off: the AI may ask me and pass on my answer.",
+			"network": "Let the AI add RSS feeds and websites. This makes the app read addresses the AI names."
+		},
+		"browser": {
+			"title": "An AI app on this computer",
+			"connected": "Connected",
+			"introGuest": "Claude Desktop, Claude Code, Cursor and other AI apps on this computer can edit in this tab. No account or key is needed, and nothing goes through Action Editor's servers.",
+			"introAccount": "Claude Desktop, Claude Code, Cursor and other AI apps on this computer can edit in this tab with no key. They work as you, the way the editor's own AI chat does, while this tab is open. For work with no tab open, use a key below.",
+			"stepsRun": "It has run {count, plural, one {# step} other {# steps}}.",
+			"disconnect": "Disconnect",
+			"step1": "1. Add it to your AI app",
+			"step2": "2. Ask it to connect to the editor",
+			"sayConnect": "Say \"connect to Action Editor\". It opens Action Editor with a code; press Allow.",
+			"orPaste": "Or paste the link or code it shows, to connect this tab:",
+			"paste": "Paste the link or code your AI app shows:",
+			"connect": "Connect",
+			"notPairingCode": "That is not a pairing code. Copy the whole link or code your AI app shows.",
+			"waitingBrowser": "Waiting for your browser. If it is asking whether this site can connect to devices on your local network, choose Allow.",
+			"connecting": "Connecting…",
+			"legend": "What an AI app on this computer may do",
+			"network": "Let the AI add RSS feeds and websites. This makes the browser read addresses the AI names."
+		}
+	},
+	"agentConnect": {
+		"ask": {
+			"title": "Let an AI agent edit here?",
+			"bodyGuest": "An AI client on this computer asked to connect to this editor. It will be able to read and change the project open in this tab, read the files you added here, and export. It runs in this browser; nothing goes through Action Editor's servers.",
+			"bodyAccount": "An AI client on this computer asked to connect to this editor. It will work in this tab as you, the way the editor's own AI chat does: it can read and change the project open here, use your files, and export.",
+			"localNetwork": "Your browser may then ask whether this site can connect to devices on your local network. That is the AI client on this computer: choose Allow.",
+			"onlyIf": "Only allow this if you just asked your AI client to connect.",
+			"notNow": "Not now",
+			"allow": "Allow"
+		},
+		"chipRunning": "AI agent: {tool}",
+		"chipConnected": "AI agent connected",
+		"chipConnecting": "Connecting to AI agent…",
+		"title": "Connect an AI agent",
+		"close": "Close",
+		"connectedBody": "An AI client on this computer is connected to this tab.",
+		"runningTool": "It is running {tool}.",
+		"stepsRun": "It has run {count, plural, one {# step} other {# steps}}.",
+		"disconnect": "Disconnect",
+		"intro": "Claude Desktop, Claude Code, Cursor and other AI clients on this computer can edit in this tab. No account is needed and nothing goes through Action Editor's servers.",
+		"step1": "1. Add it to your AI app",
+		"step2": "2. Ask it to connect to the editor",
+		"opensWithCode": "It opens this page with a code; press Allow.",
+		"orPaste": "Or paste the link or code your AI client shows:",
+		"connect": "Connect",
+		"notPairingCode": "That is not a pairing code. Copy the whole link or code your AI client shows.",
+		"waitingBrowser": "Waiting for your browser. If it is asking whether this site can connect to devices on your local network, choose Allow.",
+		"connecting": "Connecting…",
+		"legend": "What an AI agent may do",
+		"onlyIApprove": "Only I can approve model downloads, in this tab. Off: the AI may ask me and pass on my answer.",
+		"network": "Let the AI add RSS feeds and websites. This makes the browser read addresses the AI names.",
+		"browserAi": "Let this browser's own AI use the editor.",
+		"toolsOffered": "{count, plural, one {# tool is offered to it.} other {# tools are offered to it.}}",
+		"webNote": "Using claude.ai or ChatGPT on the web? Those reach the editor through our servers, which needs a free account. <signup>Sign up free</signup>",
+		"signupDetail": "AI clients on the web reach the editor through our servers. A free account includes that.",
+		"signupTitle": "AI clients on the web"
+	}
+}

@@ -1,0 +1,58 @@
+{
+	"_note": "Salad container group for the transcription image. Fill gpu_classes from Salad's gpu-classes list when the group is created. Do not guess the GTX 1650 id. Strip underscore keys before POST.",
+	"name": "action-editor-transcribe",
+	"display_name": "Extensible Content Transcription",
+	"container": {
+		"image": "ghcr.io/OWNER/action-editor-transcribe:transcribe",
+		"resources": {
+			"cpu": 2,
+			"memory": 8192,
+			"gpu_classes": ["<GPU_CLASS_ID_GTX_1650>"],
+			"_gpu_classes": "GTX 1650 (4 GB) from Salad's gpu-classes list. 16 GB RAM skips these cheap nodes.",
+			"storage_amount": 21474836480
+		},
+		"priority": "low",
+		"image_caching": true,
+		"environment_variables": {
+			"WORKER_APP_BASE_URL": "https://your-app.example.com",
+			"SALAD_CONTROL_TOKEN": "<control-token>",
+			"WORKER_IMAGE_FAMILY": "transcribe",
+			"WORKER_IMAGE_TAG": "transcribe",
+			"WORKER_TRANSCRIBE_CONCURRENCY": "2",
+			"PORT": "3000"
+		}
+	},
+	"autostart_policy": true,
+	"restart_policy": "always",
+	"replicas": 1,
+	"networking": {
+		"protocol": "http",
+		"port": 3000,
+		"auth": false
+	},
+	"startup_probe": {
+		"http": { "path": "/readyz", "port": 3000, "scheme": "http" },
+		"_http": "Startup failure reallocates onto a new node. /readyz stays down until nvidia-smi sees a GPU and Whisper small loads on CUDA.",
+		"initial_delay_seconds": 20,
+		"period_seconds": 15,
+		"timeout_seconds": 10,
+		"failure_threshold": 40,
+		"success_threshold": 1
+	},
+	"readiness_probe": {
+		"http": { "path": "/readyz", "port": 3000, "scheme": "http" },
+		"initial_delay_seconds": 15,
+		"period_seconds": 20,
+		"timeout_seconds": 10,
+		"failure_threshold": 6,
+		"success_threshold": 1
+	},
+	"liveness_probe": {
+		"http": { "path": "/healthz", "port": 3000, "scheme": "http" },
+		"initial_delay_seconds": 30,
+		"period_seconds": 30,
+		"timeout_seconds": 5,
+		"failure_threshold": 5,
+		"success_threshold": 1
+	}
+}

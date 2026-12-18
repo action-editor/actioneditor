@@ -1,0 +1,169 @@
+/**
+ * Lane holds: a machine that got stuck on one kind of work (a lane,
+ * lib/mcp/job-lanes.ts) is not given that kind again until the site owner
+ * clears it in Admin → Machines. It still takes its other lanes.
+ *
+ * A hold is put on when:
+ *   - a job it held went quiet while the machine itself still answered
+ *     (lib/mcp/job-staleness.ts resolveStalledJob: alive, but not working);
+ *   - it kept checking in on a job whose step did not move for the job's own
+ *     window (sweepStuckSteps);
+ *   - it failed {@link LANE_FAILS_TO_HOLD} jobs of one lane in a row
+ *     (recordLaneOutcome, from PATCH /api/worker/jobs).
+ *
+ * A machine that does not answer at all is marked unhealthy instead, which
+ * keeps every lane from it.
+ *
+ * Stored on worker_instances (held_lanes, lane_failures). Pure helpers first.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export const LANE_FAILS_TO_HOLD = 3;
+
+export type HoldReason = "stalled" | "step_stuck" | "failed_in_a_row";
+
+export interface LaneHold {
+	lane: string;
+	reason: HoldReason;
+	jobId: string | null;
+	tool: string | null;
+	/** Epoch ms. */
+	at: number;
+	/** A line for the admin page. */
+	detail?: string;
+}
+
+const REASONS: readonly HoldReason[] = ["stalled", "step_stuck", "failed_in_a_row"];
+
+/** Pure: the holds a held_lanes value names, each checked. */
+export function parseLaneHolds(raw: unknown): LaneHold[] {
+	if (!Array.isArray(raw)) return [];
+	const out: LaneHold[] = [];
+	for (const h of raw) {
+		if (!h || typeof h !== "object") continue;
+		const r = h as Record<string, unknown>;
+		if (typeof r.lane !== "string" || !r.lane) continue;
+		if (out.some((o) => o.lane === r.lane)) continue;
+		out.push({
+			lane: r.lane,
+			reason: REASONS.includes(r.reason as HoldReason) ? (r.reason as HoldReason) : "stalled",
+			jobId: typeof r.jobId === "string" ? r.jobId : null,
+			tool: typeof r.tool === "string" ? r.tool : null,
+			at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : 0,
+			...(typeof r.detail === "string" && r.detail ? { detail: r.detail.slice(0, 300) } : {}),
+		});
+	}
+	return out;
+}
+
+/** Pure: the lanes held, for routing. */
+export function heldLanesOf(raw: unknown): string[] {
+	return parseLaneHolds(raw).map((h) => h.lane);
+}
+
+/** Pure: the holds with one more (a lane already held keeps its first reason). */
+export function withHold(holds: readonly LaneHold[], hold: LaneHold): LaneHold[] {
+	return holds.some((h) => h.lane === hold.lane) ? [...holds] : [...holds, hold];
+}
+
+/** Pure: the holds without `lane` (all of them with null). */
+export function withoutHold(holds: readonly LaneHold[], lane: string | null): LaneHold[] {
+	return lane ? holds.filter((h) => h.lane !== lane) : [];
+}
+
+/**
+ * Pure: the failure counts after one more finished job of `lane`, and whether
+ * that lane is now to be held (a finished job resets its count).
+ */
+export function nextLaneFailures(
+	raw: unknown,
+	lane: string,
+	ok: boolean,
+): { failures: Record<string, number>; hold: boolean } {
+	const failures: Record<string, number> = {};
+	if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+		for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+			if (typeof v === "number" && Number.isFinite(v) && v > 0) failures[k] = Math.floor(v);
+		}
+	}
+	if (ok) {
+		delete failures[lane];
+		return { failures, hold: false };
+	}
+	failures[lane] = (failures[lane] ?? 0) + 1;
+	return { failures, hold: failures[lane] >= LANE_FAILS_TO_HOLD };
+}
+
+type Db = Pick<SupabaseClient, "from">;
+
+async function readRow(db: Db, instanceId: string): Promise<{ held_lanes: unknown; lane_failures: unknown } | null> {
+	const { data } = await db
+		.from("worker_instances")
+		.select("held_lanes, lane_failures")
+		.eq("instance_id", instanceId)
+		.maybeSingle();
+	return (data as { held_lanes: unknown; lane_failures: unknown } | null) ?? null;
+}
+
+/** Hold `lane` on the machine. Never throws. */
+export async function holdLane(db: Db, instanceId: string, hold: Omit<LaneHold, "at"> & { at?: number }): Promise<boolean> {
+	try {
+		const row = await readRow(db, instanceId);
+		if (!row) return false;
+		const holds = parseLaneHolds(row.held_lanes);
+		if (holds.some((h) => h.lane === hold.lane)) return false;
+		const next = withHold(holds, { ...hold, at: hold.at ?? Date.now() });
+		await db.from("worker_instances").update({ held_lanes: next }).eq("instance_id", instanceId);
+		console.warn(`[fleet] ${instanceId}: ${hold.lane} held (${hold.reason})`);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** Clear one lane's hold, or every hold with lane null, and its failure count. */
+export async function clearLaneHold(db: Db, instanceId: string, lane: string | null): Promise<boolean> {
+	const row = await readRow(db, instanceId);
+	if (!row) return false;
+	const failures = lane ? nextLaneFailures(row.lane_failures, lane, true).failures : {};
+	const { error } = await db
+		.from("worker_instances")
+		.update({ held_lanes: withoutHold(parseLaneHolds(row.held_lanes), lane), lane_failures: failures })
+		.eq("instance_id", instanceId);
+	return !error;
+}
+
+/** A machine finished a job of `lane`: count a failure (holding at the limit) or reset. Never throws. */
+export async function recordLaneOutcome(
+	db: Db,
+	instanceId: string,
+	lane: string,
+	outcome: { ok: boolean; jobId?: string | null; tool?: string | null; error?: string | null },
+): Promise<void> {
+	try {
+		const row = await readRow(db, instanceId);
+		if (!row) return;
+		const { failures, hold } = nextLaneFailures(row.lane_failures, lane, outcome.ok);
+		const before = JSON.stringify(row.lane_failures ?? {});
+		const holds = parseLaneHolds(row.held_lanes);
+		const nextHolds =
+			hold && !holds.some((h) => h.lane === lane)
+				? withHold(holds, {
+						lane,
+						reason: "failed_in_a_row",
+						jobId: outcome.jobId ?? null,
+						tool: outcome.tool ?? null,
+						at: Date.now(),
+						...(outcome.error ? { detail: String(outcome.error).slice(0, 300) } : {}),
+					})
+				: null;
+		if (!nextHolds && JSON.stringify(failures) === before) return;
+		await db
+			.from("worker_instances")
+			.update({ lane_failures: failures, ...(nextHolds ? { held_lanes: nextHolds } : {}) })
+			.eq("instance_id", instanceId);
+		if (nextHolds) console.warn(`[fleet] ${instanceId}: ${lane} held after ${LANE_FAILS_TO_HOLD} failed jobs in a row`);
+	} catch {
+		/* routing never waits on this */
+	}
+}

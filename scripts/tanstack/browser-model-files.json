@@ -1,0 +1,173 @@
+{
+	"$comment": "Written by scripts/tanstack/browser-model-files.mts. Do not edit.",
+	"files": [
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-audio.onnx.part-aa",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-audio.onnx.part-aa",
+			"size": 50000000,
+			"sha256": "04a2c6323704c53557fa9e9a1e39aa5dada92afaaaa35e24164eae530ce06398"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-audio.onnx.part-ab",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-audio.onnx.part-ab",
+			"size": 50000000,
+			"sha256": "bf62033d0deb447bfa5589076958d1032c3267cb197b51976a8d383c80525605"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-audio.onnx.part-ac",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-audio.onnx.part-ac",
+			"size": 50000000,
+			"sha256": "8bd0f0cfc185c7481664044f4a532431a58e4e7af9cbb758a10a55b5d0369c47"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-audio.onnx.part-ad",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-audio.onnx.part-ad",
+			"size": 50000000,
+			"sha256": "f6f12014429cb22b7a4e06f4432173dabb6f64cae14c9fc956fbead7967fa22c"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-audio.onnx.part-ae",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-audio.onnx.part-ae",
+			"size": 50000000,
+			"sha256": "20244e66e214d24f59919fcdced64f355ecd032d4c6c6a5391468b19ca57671b"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-audio.onnx.part-af",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-audio.onnx.part-af",
+			"size": 50000000,
+			"sha256": "1853b78ffa1974cca1a11095fba602e686a19c6799d77e9a9069033d82f068bf"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-audio.onnx.part-ag",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-audio.onnx.part-ag",
+			"size": 50000000,
+			"sha256": "1cee2a9538401bd50e4bce2d11e053c7661c6e6ac745d48b91ef1fea6db6f83a"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-audio.onnx.part-ah",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-audio.onnx.part-ah",
+			"size": 28452736,
+			"sha256": "d5ef525a24cf4f888aeb13b1a2a5e1a6f841e5cb03e9e5c6dfbb774580abf767"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-conditioning.bin",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-conditioning.bin",
+			"size": 14184,
+			"sha256": "89e571e6b1491a88eeedfa7f17ba3ff43e70800e1daa6f544c1366c195dbd6ba"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-denoiser.onnx",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-denoiser.onnx",
+			"size": 33558033,
+			"sha256": "6e0ea70203df8db5cdd663c75c1764134b207b87f2897ff4e53d279aa3f54928"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-motion-template.json",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-motion-template.json",
+			"size": 9014,
+			"sha256": "f321337873a5b646ca26f80e97edd0efdc9d3c0f63d3a9d09ad7fb72d7d7f828"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/joyvasa-schedule.bin",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/joyvasa/joyvasa-schedule.bin",
+			"size": 408,
+			"sha256": "8ef96b44a0673a6f699b0fa4c6259d89db183cd6d0f8b483203bd84ca8baa828"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-appearance_feature_extractor.onnx",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-appearance_feature_extractor.onnx",
+			"size": 3355896,
+			"sha256": "e9cd2bd864a970f25bbe660e132778fc7f81a4f32945a97940a6225c8b2dafb0"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-preview-fp16.onnx.part-aa",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-preview-fp16.onnx.part-aa",
+			"size": 50000000,
+			"sha256": "7498e3eb1ec9fd3b3a79574130d211c1e4e67ff5977d846ef6b4d14d495c6ebd"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-preview-fp16.onnx.part-ab",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-preview-fp16.onnx.part-ab",
+			"size": 50000000,
+			"sha256": "d19cc64b79f0de0fa4bdde1d16cfb0ce3ad7e6352b9b6e16673c39463b56f89c"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-preview-fp16.onnx.part-ac",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-preview-fp16.onnx.part-ac",
+			"size": 50000000,
+			"sha256": "ddcc84682d00c17f37f5ace95fd2b5c4c2a0a26027ec1ec3ce1b05b1c6e82b76"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-preview-fp16.onnx.part-ad",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-preview-fp16.onnx.part-ad",
+			"size": 50000000,
+			"sha256": "639cc033b9d160e71bbe646e2b4e1fb732ea84d90ee4934636919d1f493d751b"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-preview-fp16.onnx.part-ae",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-preview-fp16.onnx.part-ae",
+			"size": 10713705,
+			"sha256": "e2c82c32693411b1a97080f7c717eff520b4ff0dec71482d5ab6ff1be9505819"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-quality-fp16.onnx.part-aa",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-quality-fp16.onnx.part-aa",
+			"size": 50000000,
+			"sha256": "cf99983c7def0f6526617c4fa45b1b2ffd15ab2e4624ef96fa16d6971c82866e"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-quality-fp16.onnx.part-ab",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-quality-fp16.onnx.part-ab",
+			"size": 50000000,
+			"sha256": "f141b5c08f14a4a445ad26b21640d2b178179d3305534469fd7f595c631a79c5"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-quality-fp16.onnx.part-ac",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-quality-fp16.onnx.part-ac",
+			"size": 50000000,
+			"sha256": "4690258d33e8838fa622c0b0d453b8bb0927f8f8ab253c61951558c929c2a9bf"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-quality-fp16.onnx.part-ad",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-quality-fp16.onnx.part-ad",
+			"size": 50000000,
+			"sha256": "caef3f195d1d6ffefb71a69766b4d012351c4a187f68ebb49cc37bb4ea84f2c2"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-generator-quality-fp16.onnx.part-ae",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-generator-quality-fp16.onnx.part-ae",
+			"size": 10713678,
+			"sha256": "166e5f3abee625597e104cb53ab5cf8dbed1abe45bd16876a448d001a2e5a294"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-motion-extractor.onnx.part-aa",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-motion-extractor.onnx.part-aa",
+			"size": 50000000,
+			"sha256": "b70ee20ca46811f0eb4125aecf982389d99e843309738051692127a3626f1fb0"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-motion-extractor.onnx.part-ab",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-motion-extractor.onnx.part-ab",
+			"size": 50000000,
+			"sha256": "bcd583ba6f577ed9359f35b83b26584c7267f2d61585be5b263074697d3547d7"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-motion-extractor.onnx.part-ac",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-motion-extractor.onnx.part-ac",
+			"size": 12593241,
+			"sha256": "2dcd89050f2793c37fe7c0ce850869b1602d74a125e1e82d8b70e0f8efb90a74"
+		},
+		{
+			"path": "_packs/browser-talking-portrait/liveportrait-stitching.onnx",
+			"source": "https://huggingface.co/haixin/timeline-studio-onnx-models/resolve/a201b681c8f96672b5c3f624e32d4dc932f150af/liveportrait-webgpu/liveportrait-stitching.onnx",
+			"size": 182363,
+			"sha256": "28b5fd0b97f3cee29b37b24937f2fa294d1548799b8a16d3cfe70fab1f49c785"
+		},
+		{
+			"path": "ICIJ/nsfw-image-detection-384-onnx/resolve/4f63fac119fb24a9d98393e57549b1427530ca52/marqo-nsfw-384.onnx",
+			"source": "https://huggingface.co/ICIJ/nsfw-image-detection-384-onnx/resolve/4f63fac119fb24a9d98393e57549b1427530ca52/marqo-nsfw-384.onnx",
+			"size": 22450955,
+			"sha256": "50256dde930a4ceeb8953246ba7345158e02cc0a201a173402ab3e6e3a76f40a"
+		}
+	]
+}

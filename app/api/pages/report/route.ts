@@ -1,0 +1,27 @@
+import type { AppRequest } from "@/src/web/http";
+import { getSessionUserForRequest } from "@/lib/auth/session";
+import { reportMemberPage } from "@/lib/pages/member";
+import { appOrigin } from "@/lib/site/app-origin";
+import { PageInputError } from "@/lib/pages/types";
+import { guestCheckoutCaller, guestCheckoutRateLimited } from "@/lib/payments/guest-checkout";
+
+/**
+ * POST { handle, reason } — "Report this page" on a member's page
+ * (/u/<handle>): recorded for the site's owner (/admin → Pages). Anyone may
+ * report, signed in or not; five reports per address in ten minutes.
+ */
+export async function POST(request: AppRequest) {
+	if (guestCheckoutRateLimited(`page-report:${guestCheckoutCaller(request.headers)}`, Date.now(), 5)) {
+		return Response.json({ error: "Too many reports. Wait a few minutes." }, { status: 429 });
+	}
+	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+	if (!body || typeof body.handle !== "string") return Response.json({ error: "Send the page's name." }, { status: 400 });
+	const session = await getSessionUserForRequest(request);
+	try {
+		await reportMemberPage(body.handle, body.reason, session.ok ? session.internalUserId : null, appOrigin({ request }));
+		return Response.json({ ok: true });
+	} catch (e) {
+		const message = e instanceof Error ? e.message : String(e);
+		return Response.json({ error: message }, { status: e instanceof PageInputError ? 400 : 500 });
+	}
+}

@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+	aspectRatioIn,
+	chooseCopyGrounding,
+	fitTitle,
+	isTitleSplit,
+	keywordTags,
+	normalizeTagList,
+	sanitizeGeneratedTags,
+	scrubRatioMentions,
+	stripAspectRatio,
+	titleLimitFor,
+	toHashtag,
+	transcriptSpanText,
+	truncateAtWord,
+} from "../lib/social/copy-text";
+
+test("ratio suffixes come off queue titles", () => {
+	assert.equal(stripAspectRatio("disrupt an incredibly, you know, outdated and massive industry. · 9:16"), "disrupt an incredibly, you know, outdated and massive industry.");
+	assert.equal(stripAspectRatio("row 1 · 16:9"), "row 1");
+	assert.equal(stripAspectRatio("Agentic coding (9:16)"), "Agentic coding");
+	assert.equal(stripAspectRatio("Agentic coding | 4:5"), "Agentic coding");
+	assert.equal(stripAspectRatio("Agentic coding 9:16"), "Agentic coding");
+	assert.equal(stripAspectRatio("1:1 coaching that works"), "1:1 coaching that works");
+	assert.equal(aspectRatioIn("row 1 · 9:16"), "9:16");
+	assert.equal(aspectRatioIn("no ratio here"), null);
+});
+
+test("copy citing the ratio as a time is scrubbed", () => {
+	assert.equal(scrubRatioMentions("Watch till 9:16 to see the build!", ["9:16"]), "Watch to see the build!");
+	assert.equal(scrubRatioMentions("In this clip at 9:16, Lovable writes the app.", ["9:16"]), "In this clip, Lovable writes the app.");
+	assert.equal(scrubRatioMentions("🚀 Disrupt an Outdated Industry | 9:16", ["9:16"]), "🚀 Disrupt an Outdated Industry");
+	assert.equal(scrubRatioMentions("Disrupting Outdated Massive Industries 🚀 9:16"), "Disrupting Outdated Massive Industries 🚀");
+	// Real times and other meanings survive.
+	assert.equal(scrubRatioMentions("Starts at 4:30 sharp", ["9:16"]), "Starts at 4:30 sharp");
+	assert.equal(scrubRatioMentions("Book a 1:1 call", ["9:16"]), "Book a 1:1 call");
+	assert.equal(scrubRatioMentions("Line one at 9:16\nLine two", ["9:16"]), "Line one\nLine two");
+});
+
+test("truncation stops at a word and never inside a hashtag", () => {
+	const title = "Legal docs explained in plain English for everyone who signs things #LegalTips #Contracts";
+	const cut = truncateAtWord(title, 75);
+	assert.ok(cut.length <= 75);
+	assert.ok(!/#LegalTi$|#L$|#$/.test(cut), cut);
+	assert.ok(!cut.includes("#LegalTi") || cut.includes("#LegalTips"), cut);
+	assert.equal(truncateAtWord("short", 100), "short");
+	assert.equal(truncateAtWord("abcdefghij klm", 12), "abcdefghij");
+	assert.equal(truncateAtWord("hello world", 9, { ellipsis: true }), "hello…");
+	assert.equal(truncateAtWord("Supercalifragilistic", 5), "");
+});
+
+test("tags are real single-token hashtags", () => {
+	assert.equal(toHashtag("massive industry"), "MassiveIndustry");
+	assert.equal(toHashtag("#tech innovation"), "TechInnovation");
+	assert.equal(toHashtag("#"), null);
+	assert.deepEqual(normalizeTagList(["AI", "#ai", "future trends", ""]), ["AI", "FutureTrends"]);
+});
+
+test("the title split into words is not a tag list", () => {
+	const title = "And people maybe don't know this about legal documents · 9:16";
+	assert.ok(isTitleSplit(["And", "people", "maybe"], title));
+	assert.ok(!isTitleSplit(["legal", "contracts", "law"], title));
+	const ground = "Lovable is an agentic coding tool. Agentic coding means the tool writes code while you describe the app.";
+	const cleaned = sanitizeGeneratedTags(["And", "people", "maybe", "know"], { title, ground });
+	assert.ok(!cleaned.some((t) => ["and", "people", "maybe"].includes(t.toLowerCase())), cleaned.join(","));
+	assert.ok(cleaned.includes("agentic") && cleaned.includes("coding"), cleaned.join(","));
+	assert.deepEqual(sanitizeGeneratedTags(["And", "people", "maybe"], { title, ground: "you" }), []);
+	assert.deepEqual(sanitizeGeneratedTags(["the", "Lovable", "AI coding"], {}), ["Lovable", "AICoding"]);
+});
+
+test("keyword fallback skips stopwords and the ratio", () => {
+	assert.deepEqual(keywordTags("And people maybe · 9:16"), []);
+	assert.deepEqual(keywordTags("Disrupt an outdated, massive industry. Disrupt it now."), ["disrupt", "outdated", "massive", "industry"]);
+});
+
+test("grounding prefers real clip speech, then the source span, then the idea", () => {
+	const speech = "Lovable writes the whole app while you describe what you want it to do";
+	assert.equal(chooseCopyGrounding({ clipTranscript: speech }).basis, "clip");
+	const fromSource = chooseCopyGrounding({ clipTranscript: "you", sourceSpanTranscript: speech });
+	assert.equal(fromSource.basis, "source");
+	assert.equal(fromSource.text, speech);
+	assert.equal(fromSource.lowConfidence, false);
+	assert.equal(chooseCopyGrounding({ clipTranscript: speech, clipNoSpeech: true, sourceSpanTranscript: speech }).basis, "source");
+	const fromIdea = chooseCopyGrounding({ clipTranscript: "Thank you.", ideaTitle: "Agentic coding with Lovable · 9:16", ideaSummary: "The host builds an app by talking" });
+	assert.equal(fromIdea.basis, "idea");
+	assert.equal(fromIdea.lowConfidence, true);
+	assert.ok(!fromIdea.text.includes("9:16"));
+	const none = chooseCopyGrounding({ clipTranscript: "you" });
+	assert.equal(none.basis, "none");
+	assert.equal(none.text, "");
+	assert.ok(none.lowConfidence && none.note);
+});
+
+test("source span text comes from word timings", () => {
+	const words = [
+		{ text: "before", start: 1, end: 1.5 },
+		{ text: "Lovable", start: 10, end: 10.4 },
+		{ text: "builds", start: 10.5, end: 10.9 },
+		{ text: "after", start: 30, end: 30.2 },
+	];
+	assert.equal(transcriptSpanText(words, 9, 20), "Lovable builds");
+	assert.equal(transcriptSpanText(words, 20, 9), "");
+});
+
+test("a short clip with real words is still grounded in the clip", () => {
+	assert.equal(chooseCopyGrounding({ clipTranscript: "Lovable builds it for you" }).basis, "clip");
+	assert.equal(chooseCopyGrounding({ clipTranscript: "you you" }).basis, "none");
+});
+
+// Titles from QA queue item 2e8e5af5 (2026-11-09) and the TikTok complaint.
+test("a long title ends at a complete sentence or clause, never mid-sentence", () => {
+	const cases: Array<[string, number, string]> = [
+		[
+			"From Skimming to Strategic Alignment 🚀. Transform docs into AI-powered websites for instant team alignment and faster shipping",
+			100,
+			"From Skimming to Strategic Alignment 🚀.",
+		],
+		[
+			"Turn Skimming into Strategic Alignment 🚀 Build Full AI Docs & Launch Websites in One Click. Perfect for teams that ship",
+			100,
+			"Turn Skimming into Strategic Alignment 🚀 Build Full AI Docs & Launch Websites in One Click.",
+		],
+		// Trailing hashtags go first; the emoji after the sentence stays.
+		[
+			"🚀 From skimming docs to full AI builds: Align your engineering team in 1 click! 💻✨ #Lovable #AI",
+			90,
+			"🚀 From skimming docs to full AI builds: Align your engineering team in 1 click! 💻✨",
+		],
+		// No sentence end inside the limit: the last clause break that fits.
+		[
+			"🚀 From Skimming to Ship: Build Full AI Tools in One Click & Align Your Engineering Team Instantly!",
+			90,
+			"🚀 From Skimming to Ship: Build Full AI Tools in One Click",
+		],
+	];
+	for (const [title, max, want] of cases) {
+		const fit = fitTitle(title, max);
+		assert.equal(fit.text, want);
+		assert.ok(fit.complete);
+		assert.ok(fit.text.length <= max);
+		assert.ok(!fit.text.endsWith("…"));
+	}
+	assert.deepEqual(fitTitle("Short title", 90), { text: "Short title", complete: true });
+});
+
+test("with no sentence or clause break, the cut drops dangling connectors and says it is not complete", () => {
+	const fit = fitTitle("Why every engineering team that skims documents ends up building the wrong features for the next quarter", 90);
+	assert.ok(fit.text.length <= 90);
+	assert.ok(!/\b(?:for|the|and|to|of)$/i.test(fit.text), fit.text);
+	assert.equal(fit.complete, false);
+});
+
+test("title limits per platform: TikTok 90 (video posts carry no title), Google Business 58, YouTube/Pinterest 100", () => {
+	assert.equal(titleLimitFor("tiktok"), 90);
+	assert.equal(titleLimitFor("google_business"), 58);
+	assert.equal(titleLimitFor("youtube"), 100);
+	assert.equal(titleLimitFor("pinterest"), 100);
+	assert.equal(titleLimitFor("instagram"), 100);
+	assert.equal(titleLimitFor(undefined), 100);
+});

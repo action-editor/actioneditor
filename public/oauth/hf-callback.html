@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Hugging Face</title>
+<style>body{font:15px system-ui,sans-serif;margin:3rem;color:#222}@media (prefers-color-scheme:dark){body{background:#111;color:#eee}}</style>
+</head>
+<body>
+<p id="msg">Finishing sign-in…</p>
+<script>
+// Hugging Face sends the sign-in back here (lib/compute/hf-oauth.ts). The code goes to the
+// window that opened this one, on this site only, and this window closes. The code is useless
+// without the verifier that window kept, so nothing else needs to be done here.
+(function () {
+	var q = new URLSearchParams(location.search);
+	var result = { type: "ae-hf-oauth", code: q.get("code"), state: q.get("state"), error: q.get("error_description") || q.get("error") };
+	var sent = false;
+	// Also on a same-site channel: if Hugging Face's pages cut this window off from its opener
+	// (Cross-Origin-Opener-Policy), window.opener is gone but the channel still reaches the tab.
+	try {
+		var channel = new BroadcastChannel("ae-hf-oauth");
+		channel.postMessage(result);
+		channel.close();
+		sent = true;
+	} catch (e) {}
+	if (window.opener && !window.opener.closed) {
+		window.opener.postMessage(result, location.origin);
+		sent = true;
+	}
+	if (sent) {
+		document.getElementById("msg").textContent = "Signed in. You can close this window.";
+		window.close();
+		return;
+	}
+	document.getElementById("msg").textContent = "This window was opened on its own. Close it and press Connect again.";
+})();
+</script>
+</body>
+</html>

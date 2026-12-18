@@ -1,0 +1,96 @@
+{
+	"panel": {
+		"title": "Social Accounts",
+		"refresh": "Refresh",
+		"close": "Close",
+		"intro": "Connect your social media accounts to publish content directly. Share an account to let other users post through it.",
+		"loading": "Loading accounts…",
+		"tryAgain": "Try again",
+		"signInToView": "Please sign in to view your accounts.",
+		"loadFailedStatus": "Failed to load accounts ({status})",
+		"loadFailed": "Failed to load accounts",
+		"importFailedStatus": "Import failed ({status})",
+		"importFailed": "Import failed",
+		"emptyTitle": "No accounts connected",
+		"importing": "Importing…",
+		"importOwn": "Import accounts from your HighLevel",
+		"importNone": "No HighLevel of your own is connected yet. Connect your HighLevel below, then import.",
+		"importedFrom": "{count, plural, one {# account} other {# accounts}} from {name}",
+		"imported": "Imported {list}.",
+		"importFailedFrom": "Could not import from {name}: {error}.",
+		"emptyOwnAccounts": "Connect your own HighLevel or Upload-Post account on any plan. Its social accounts show up here.",
+		"connectOwn": "Connect your HighLevel or Upload-Post",
+		"connectThroughOurs": "Connect through our HighLevel",
+		"connectInto": "Connect accounts to {service} · {name}",
+		"manageOwn": "Manage your HighLevel and Upload-Post"
+	},
+	"row": {
+		"unknown": "Unknown",
+		"sharedWithYou": "Shared with you",
+		"noProfileLink": "No public profile link",
+		"manageTitle": "Manage shared users",
+		"close": "Close",
+		"manage": "Manage",
+		"disconnect": "Disconnect",
+		"leave": "Leave",
+		"failedStatus": "Failed ({status})",
+		"disconnectFailed": "Failed to disconnect",
+		"leaveFailed": "Failed to leave",
+		"viaOwn": "Your {service}",
+		"viaOurs": "Our {service}",
+		"viaOwnTitle": "Posts through your own {service} account",
+		"viaOursTitle": "Posts through our shared {service}"
+	},
+	"manageUsers": {
+		"heading": "Shared Users",
+		"emailPlaceholder": "Email they sign in with",
+		"add": "Add",
+		"failedStatus": "Failed ({status})",
+		"addFailed": "Failed to add user",
+		"added": "User added successfully!",
+		"loading": "Loading…",
+		"empty": "Not shared with anyone yet. Add users above.",
+		"removeTitle": "Remove {name}",
+		"remove": "Remove"
+	},
+	"shareableLink": {
+		"label": "Shareable link:",
+		"copied": "Copied!",
+		"copy": "Copy"
+	},
+	"ownHighLevelPitch": {
+		"title": "Post through your own HighLevel: no limit on accounts",
+		"bodySignedIn": "Connect HighLevel once, and the social accounts in its Social Planner come in here to post and auto-post to, on any plan, Free or paid. Added more there later? Import them in Social Accounts.",
+		"bodyGuest": "Connect HighLevel once, and the social accounts in its Social Planner come in here to post and auto-post to, on any plan, Free or paid. You'll need a free account here to connect it.",
+		"connect": "Connect your HighLevel",
+		"getIt": "New to HighLevel? Get it here",
+		"affiliate": "(affiliate link)"
+	},
+	"composer": {
+		"empty": "No accounts to post to yet. Add an Upload-Post key or connect your own HighLevel in <b>Settings → Keys</b>, or ask someone to share an account with you.",
+		"channels": "Accounts",
+		"postText": "Post text",
+		"postPlaceholder": "What do you want to publish?",
+		"mediaUrls": "Media URLs",
+		"mediaHint": "(one per line, optional — must be https://)",
+		"posting": "Posting…",
+		"postNow": "Post now",
+		"scheduling": "Scheduling…",
+		"schedule": "Schedule",
+		"shared": "shared with you"
+	},
+	"scheduledPosts": {
+		"empty": "No scheduled or recent posts yet.",
+		"cancel": "Cancel",
+		"error": "Error: {error}",
+		"attempt": "(attempt {count})",
+		"status": {
+			"pending": "pending",
+			"in_progress": "in progress",
+			"succeeded": "succeeded",
+			"failed": "failed",
+			"cancelled": "cancelled"
+		},
+		"viewPost": "View post"
+	}
+}

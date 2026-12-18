@@ -1,0 +1,69 @@
+{
+	"insertToolbar": {
+		"label": "插入",
+		"text": "文本",
+		"image": "图片",
+		"checkbox": "复选框",
+		"field": "字段",
+		"hline": "水平线",
+		"rect": "矩形",
+		"ellipse": "椭圆",
+		"line": "直线",
+		"path": "路径",
+		"duplicate": "创建副本"
+	},
+	"pageSize": {
+		"pageSize": "页面尺寸",
+		"custom": "自定义…",
+		"orientation": "方向",
+		"portrait": "纵向",
+		"landscape": "横向",
+		"unit": "单位",
+		"width": "宽度",
+		"height": "高度",
+		"presets": {
+			"letter": "Letter (8.5×11 in)",
+			"a4": "A4 (210×297 mm)",
+			"legal": "Legal (8.5×14 in)",
+			"tabloid": "小报 (11×17 in)",
+			"a3": "A3 (297×420 mm)",
+			"a5": "A5 (148×210 mm)"
+		},
+		"landscapeLabel": "{size} · 横向",
+		"customLabel": "自定义 {width}×{height} {unit}"
+	},
+	"exportMenu": {
+		"label": "导出",
+		"pdf": "导出 PDF",
+		"docx": "导出 DOCX",
+		"pptx": "导出 PPTX"
+	},
+	"openPage": {
+		"title": "打开文档",
+		"description": "在浏览器本地文档编辑器中打开素材源中的文件。",
+		"opening": "正在打开文档…"
+	},
+	"privacyBanner": {
+		"badge": "本地处理",
+		"body": "PDF/Word/PowerPoint/电子表格的打开、编辑、OCR、公式和导出都在你的浏览器中本地运行。文件不会被上传处理。"
+	},
+	"fabricStage": {
+		"selectPage": "选择要编辑的页面。"
+	},
+	"sheetGrid": {
+		"resizeColumn": "调整第 {column} 列大小",
+		"resizeRow": "调整第 {row} 行大小",
+		"cells": "单元格，已选中 {cell}。方向键移动，Enter 编辑"
+	},
+	"indexLoader": {
+		"loading": "正在加载本地文档库…"
+	},
+	"documentPage": {
+		"title": "文档 {id}",
+		"description": "浏览器本地 PDF 文档编辑器。在你的设备上打开和编辑文件；OCR 在标签页内运行。"
+	},
+	"indexPage": {
+		"title": "文档编辑器",
+		"description": "浏览器本地 PDF 文档编辑器。从你的设备打开文件；OCR 在你的浏览器中运行。"
+	}
+}

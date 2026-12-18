@@ -1,0 +1,225 @@
+{
+	"panel": {
+		"look": "Estilo",
+		"looks": {
+			"clean": "Limpio",
+			"punchy": "Enérgico",
+			"playful": "Divertido",
+			"corporate": "Corporativo",
+			"cinematic": "Cinematográfico"
+		},
+		"hint": "Haz clic para agregarlo en el cabezal, o arrástralo a una pista. Un tipo con imagen usa el elemento resaltado en la Biblioteca de medios, y un tipo con texto o un objetivo abre primero sus campos.",
+		"groups": {
+			"media": "Medios",
+			"diagram": "Diagramas",
+			"text": "Texto",
+			"shape": "Formas",
+			"particle": "Partículas",
+			"lottie": "Lottie",
+			"mine": "Míos",
+			"team": "Equipo",
+			"clipKinds": "Clips animados"
+		},
+		"emptyMine": "Aún no has guardado nada. Selecciona clips y usa Guardar como mi gráfico en la sección Movimiento.",
+		"emptyTeam": "Aún no han compartido nada contigo.",
+		"empty": "Vacío.",
+		"toastTitle": "Gráficos animados",
+		"insertFailed": "No se pudo insertar el gráfico."
+	},
+	"form": {
+		"picture": "Imagen: {name}",
+		"highlightedItem": "el elemento resaltado",
+		"pickMedia": "Haz clic en una imagen o clip de la Biblioteca de medios. Lo que escribas aquí se conserva.",
+		"optional": "(opcional)",
+		"onePerLine": "Uno por línea",
+		"cancel": "Cancelar",
+		"addAtPlayhead": "Agregar en el cabezal",
+		"cancelPick": "Cancelar selección",
+		"pickOnPreview": "Elegir en la vista previa",
+		"choices": {
+			"face": "Cara",
+			"hand": "Mano"
+		},
+		"fields": {
+			"TEXT": "Texto",
+			"LABEL": "Etiqueta",
+			"LABELS": "Etiquetas",
+			"NAME": "Nombre",
+			"ROLE": "Cargo",
+			"STAT": "Dato",
+			"ITEMS": "Elementos",
+			"TITLE": "Título",
+			"NUMBER": "Número",
+			"QUOTE": "Cita",
+			"ATTRIBUTION": "Autor",
+			"TARGET": "Objetivo",
+			"URL": "URL",
+			"EMOJI": "Emoji",
+			"SVG": "SVG",
+			"LOTTIE": "Lottie"
+		},
+		"errors": {
+			"noMedia": "{name} necesita una imagen o un clip: primero haz clic en uno de la Biblioteca de medios.",
+			"missing": "Falta {field}.",
+			"invalid": "{field}: elige un punto en la vista previa o escribe x,y,w,h como fracciones del cuadro.",
+			"invalidWithChoices": "{field}: elige un punto en la vista previa, elige {choices}, o escribe x,y,w,h como fracciones del cuadro."
+		}
+	},
+	"targetPick": {
+		"hint": "Arrastra un cuadro o haz clic en un punto. Esc cancela."
+	},
+	"kinds": {
+		"floating_clip": {
+			"name": "Clip flotante",
+			"description": "Un clip entra volando junto a quien habla, flota y luego vuelve a salir. El picture-in-picture de siempre."
+		},
+		"orbit_clip": {
+			"name": "Clip en órbita",
+			"description": "Un clip gira en arco alrededor de la cara de quien habla hasta una esquina."
+		},
+		"media_swap": {
+			"name": "Cambio de medios",
+			"description": "De dos a cuatro clips se turnan en una zona: empuje, pila o carrusel."
+		},
+		"broll_push": {
+			"name": "B-roll con acercamiento",
+			"description": "B-roll a pantalla completa con un acercamiento lento mientras quien habla sigue hablando."
+		},
+		"tracked_clip": {
+			"name": "Clip con seguimiento",
+			"description": "Un clip que sigue la cara, una mano o una región personalizada.",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"split_vs": {
+			"name": "Versus dividido",
+			"description": "Dos clips entran de golpe desde sus lados, con una etiqueta opcional entre ellos.",
+			"hints": {
+				"LABEL": "VS"
+			}
+		},
+		"phone_frame": {
+			"name": "Marco de teléfono",
+			"description": "Una grabación de pantalla entra girando en un teléfono inclinado en el lado libre."
+		},
+		"laptop_frame": {
+			"name": "Marco de laptop",
+			"description": "Una grabación de pantalla se despliega dentro de una laptop."
+		},
+		"stack_3d": {
+			"name": "Pila 3D",
+			"description": "De dos a cinco tarjetas abiertas en abanico en 3D; una gira al frente en cada tiempo."
+		},
+		"circle_bubble": {
+			"name": "Burbuja circular",
+			"description": "Una burbuja redonda de reacción aparece y se balancea. Para una segunda persona o una reacción."
+		},
+		"zoom_still": {
+			"name": "Imagen con zoom",
+			"description": "Una captura fija en el centro mientras la cámara se acerca a una esquina."
+		},
+		"grid_wall": {
+			"name": "Muro de cuadrícula",
+			"description": "De cuatro a nueve mosaicos caen uno por uno."
+		},
+		"before_after": {
+			"name": "Antes / después",
+			"description": "Un barrido revela la imagen derecha sobre la izquierda."
+		},
+		"converge": {
+			"name": "Convergencia",
+			"description": "Dos o tres elementos vuelan desde los bordes al centro y se unen en un objetivo. A + B = C.",
+			"hints": {
+				"LABELS": "una por elemento"
+			}
+		},
+		"cycle": {
+			"name": "Ciclo",
+			"description": "Elementos en un ciclo con flechas entre ellos; uno recorre el ciclo en cada tiempo."
+		},
+		"flow": {
+			"name": "Flujo",
+			"description": "Los elementos avanzan por una flecha en orden y se detienen en cada estación."
+		},
+		"keyword_pop": {
+			"name": "Palabra clave",
+			"description": "Una palabra aparece en pantalla durante un tiempo."
+		},
+		"callout_box": {
+			"name": "Cuadro de nota",
+			"description": "Una nota corta en un cuadro entra volando desde el lado libre."
+		},
+		"lower_third": {
+			"name": "Tercio inferior",
+			"description": "Nombre y cargo, abajo a la izquierda."
+		},
+		"number_counter": {
+			"name": "Contador",
+			"description": "Un número sube con su etiqueta.",
+			"hints": {
+				"STAT": "lleva un número"
+			}
+		},
+		"step_list": {
+			"name": "Lista de pasos",
+			"description": "De dos a cinco líneas se van sumando en el lado libre."
+		},
+		"chapter_card": {
+			"name": "Tarjeta de capítulo",
+			"description": "Un título a pantalla completa sobre un fundido a negro."
+		},
+		"quote_card": {
+			"name": "Tarjeta de cita",
+			"description": "Una cita sobre una placa en los dos tercios inferiores."
+		},
+		"arrow_pointer": {
+			"name": "Flecha indicadora",
+			"description": "Una flecha se dibuja por un trazo hasta un objetivo.",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"highlight_box": {
+			"name": "Cuadro destacado",
+			"description": "Dibuja un cuadro o círculo alrededor de un objetivo y oscurece el resto.",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"url_bar": {
+			"name": "Barra de URL",
+			"description": "Un enlace en una píldora encima de la franja de subtítulos."
+		},
+		"sticker": {
+			"name": "Sticker",
+			"description": "Un emoji o SVG aparece y se balancea.",
+			"hints": {
+				"SVG": "SVG en línea"
+			}
+		},
+		"progress_bar": {
+			"name": "Barra de progreso",
+			"description": "Una barra se llena a lo largo de la parte inferior."
+		},
+		"confetti": {
+			"name": "Confeti",
+			"description": "Una explosión de confeti."
+		},
+		"sparkle": {
+			"name": "Destellos",
+			"description": "Un brillo de destellos."
+		},
+		"smoke": {
+			"name": "Humo",
+			"description": "Humo a la deriva."
+		},
+		"custom_lottie": {
+			"name": "Lottie personalizado",
+			"description": "Tu propia exportación de After Effects / LottieFiles con los mismos controles de entrada, reposo, espera y salida.",
+			"hints": {
+				"LOTTIE": "url, mediaId o JSON en línea"
+			}
+		}
+	}
+}

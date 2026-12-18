@@ -1,0 +1,177 @@
+name: Build desktop app
+
+# Installers for the desktop app (desktop/): macOS, Windows and Linux, built
+# on GitHub's runners and attached to a draft release named after the app's
+# version (desktop-v<version>), not kept as run artifacts: artifacts count
+# against the account's small Actions storage, release files do not. A draft
+# in this private repo is seen only by people with access. Unsigned: no
+# certificate, no notarization; publishing the draft is a separate step.
+#
+# Not part of CI. Run it by hand (Actions → Build desktop app → Run workflow),
+# or push a tag named desktop-v<version>. A run by hand can build one system
+# instead of all four (the Mac runners cost the most minutes); a tag always
+# builds all four.
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: "Which system to build"
+        type: choice
+        default: all
+        options:
+          - all
+          - mac-arm64
+          - mac-intel
+          - windows
+          - linux
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One draft release per version, made once before the builds so the four
+  # jobs do not each create their own (drafts may share a tag name).
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - id: draft
+        name: Draft release for this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./desktop/package.json').version")
+          tag="desktop-v${version}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release ${tag} already exists; its files will be replaced."
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" \
+              --title "Action Editor desktop ${version}" \
+              --notes "Unsigned installers built from ${GITHUB_SHA}."
+          fi
+
+  build:
+    name: ${{ matrix.name }}
+    needs: release
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # One list per choice of the "system" input; a tag push has no input and
+      # takes "all". A new system goes in "all" and in a list of its own.
+      matrix:
+        include: >-
+          ${{ fromJSON('{
+            "all": [
+              {"name": "macOS (Apple silicon)", "os": "macos-15", "builder_args": "--mac --arm64"},
+              {"name": "macOS (Intel)", "os": "macos-15-intel", "builder_args": "--mac --x64"},
+              {"name": "Windows", "os": "windows-latest", "builder_args": "--win --x64"},
+              {"name": "Linux", "os": "ubuntu-latest", "builder_args": "--linux --x64"}
+            ],
+            "mac-arm64": [{"name": "macOS (Apple silicon)", "os": "macos-15", "builder_args": "--mac --arm64"}],
+            "mac-intel": [{"name": "macOS (Intel)", "os": "macos-15-intel", "builder_args": "--mac --x64"}],
+            "windows": [{"name": "Windows", "os": "windows-latest", "builder_args": "--win --x64"}],
+            "linux": [{"name": "Linux", "os": "ubuntu-latest", "builder_args": "--linux --x64"}]
+          }')[inputs.system || 'all'] }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install the app's dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The bundled copy of the editor: a self-contained TanStack Start server
+      # in .output-desktop, built with every secret blank and searched
+      # for any that slipped through (scripts/desktop/build-web.mjs).
+      - name: Build the bundled editor
+        run: node scripts/desktop/build-web.mjs
+
+      - name: Unit tests for desktop mode
+        run: pnpm exec tsx --test test/desktop-mode.test.ts test/desktop-model-mirror-map.test.ts test/desktop-hardware-tier.test.ts test/desktop-llama-backend.test.ts test/desktop-whisper-json.test.ts test/desktop-native-transcribe.test.ts test/desktop-native-media.test.ts test/desktop-library.test.ts test/desktop-library-client.test.ts test/desktop-media-operations.test.ts test/desktop-openh264.test.ts test/desktop-core-media.test.ts
+
+      # What the app answers from its own files instead of the network: every
+      # font the editor offers, and the voice model with its voices.
+      - name: Fetch fonts
+        run: node scripts/desktop/fetch-fonts.mjs
+
+      - name: Fetch the models that ship with the app
+        run: node scripts/desktop/fetch-core-models.mjs --no-whisper
+
+      # llama-server (and FFmpeg on Windows and Linux), each pinned to a release
+      # and a checksum; a file that does not match is deleted and the job fails.
+      - name: Fetch the native programs
+        run: node scripts/desktop/fetch-binaries.mjs
+
+      # whisper.cpp everywhere and FFmpeg on a Mac are compiled from pinned
+      # source; a finished build is kept between runs until its script changes.
+      - name: Restore compiled programs
+        uses: actions/cache@v5
+        with:
+          path: |
+            desktop/resources/bin/*/whisper
+            desktop/resources/bin/darwin-*/ffmpeg
+          key: desktop-native-${{ matrix.os }}-${{ hashFiles('scripts/desktop/build-native.mjs') }}
+
+      - name: Assembler for FFmpeg (Intel Mac)
+        if: matrix.os == 'macos-15-intel'
+        run: brew install nasm
+
+      - name: Compile whisper.cpp (and FFmpeg on a Mac)
+        run: node scripts/desktop/build-native.mjs
+
+      # Each program is run once here, on its own system.
+      - name: Check the native programs run
+        run: node scripts/desktop/check-binaries.mjs
+
+      # A real recording captioned by the real programs, through the app's own code.
+      - name: Check captions on this system
+        run: pnpm exec tsx scripts/desktop/check-transcribe.ts
+
+      - name: Build the app's own code
+        run: node scripts/desktop/build-main.mjs
+
+      - name: Install Electron and its packager
+        working-directory: desktop
+        run: npm ci
+
+      - name: Type check the app's own code
+        working-directory: desktop
+        run: npx tsc -p tsconfig.json
+
+      - name: Package
+        working-directory: desktop
+        env:
+          # Unsigned: stop the packager from looking for a certificate.
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder ${{ matrix.builder_args }} --publish never
+
+      - name: Attach installers to the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(desktop/release/*.dmg desktop/release/*.zip desktop/release/*.exe desktop/release/*.AppImage desktop/release/*.deb)
+          if [ ${#files[@]} -eq 0 ]; then echo "No installers were made." >&2; exit 1; fi
+          gh release upload "${{ needs.release.outputs.tag }}" "${files[@]}" --clobber

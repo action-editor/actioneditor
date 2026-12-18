@@ -1,0 +1,225 @@
+{
+	"panel": {
+		"look": "Look",
+		"looks": {
+			"clean": "Clean",
+			"punchy": "Punchy",
+			"playful": "Playful",
+			"corporate": "Corporate",
+			"cinematic": "Cinematic"
+		},
+		"hint": "Click to add at the playhead, or drag onto a track. A picture kind uses the item highlighted in the Media Library, and a kind with words or a target opens its fields first.",
+		"groups": {
+			"media": "Media",
+			"diagram": "Diagrams",
+			"text": "Text",
+			"shape": "Shapes",
+			"particle": "Particles",
+			"lottie": "Lottie",
+			"mine": "Mine",
+			"team": "Team",
+			"clipKinds": "Animated clips"
+		},
+		"emptyMine": "Nothing saved yet. Select clips and use Save as my graphic in the Motion section.",
+		"emptyTeam": "Nothing shared with you yet.",
+		"empty": "Empty.",
+		"toastTitle": "Motion graphics",
+		"insertFailed": "Could not insert the graphic."
+	},
+	"form": {
+		"picture": "Picture: {name}",
+		"highlightedItem": "the highlighted item",
+		"pickMedia": "Click a picture or clip in the Media Library. What you type here stays.",
+		"optional": "(optional)",
+		"onePerLine": "One per line",
+		"cancel": "Cancel",
+		"addAtPlayhead": "Add at playhead",
+		"cancelPick": "Cancel pick",
+		"pickOnPreview": "Pick on preview",
+		"choices": {
+			"face": "Face",
+			"hand": "Hand"
+		},
+		"fields": {
+			"TEXT": "Text",
+			"LABEL": "Label",
+			"LABELS": "Labels",
+			"NAME": "Name",
+			"ROLE": "Role",
+			"STAT": "Stat",
+			"ITEMS": "Items",
+			"TITLE": "Title",
+			"NUMBER": "Number",
+			"QUOTE": "Quote",
+			"ATTRIBUTION": "Attribution",
+			"TARGET": "Target",
+			"URL": "URL",
+			"EMOJI": "Emoji",
+			"SVG": "SVG",
+			"LOTTIE": "Lottie"
+		},
+		"errors": {
+			"noMedia": "{name} needs a picture or clip: click one in the Media Library first.",
+			"missing": "{field} is needed.",
+			"invalid": "{field}: pick a spot on the preview or type x,y,w,h as fractions of the frame.",
+			"invalidWithChoices": "{field}: pick a spot on the preview, choose {choices}, or type x,y,w,h as fractions of the frame."
+		}
+	},
+	"targetPick": {
+		"hint": "Drag a box or click a spot. Esc cancels."
+	},
+	"kinds": {
+		"floating_clip": {
+			"name": "Floating clip",
+			"description": "A clip flies in beside the speaker, floats, then flies back. The workhorse picture-in-picture."
+		},
+		"orbit_clip": {
+			"name": "Orbit clip",
+			"description": "A clip arcs around the speaker's face into a corner."
+		},
+		"media_swap": {
+			"name": "Media swap",
+			"description": "Two to four clips take turns in one zone: push, stack or carousel."
+		},
+		"broll_push": {
+			"name": "B-roll push",
+			"description": "Full-frame b-roll with a slow push-in while the speaker keeps talking."
+		},
+		"tracked_clip": {
+			"name": "Tracked clip",
+			"description": "A clip that follows the face, a hand or a custom region.",
+			"hints": {
+				"TARGET": "face | hand | x,y,w,h"
+			}
+		},
+		"split_vs": {
+			"name": "Split versus",
+			"description": "Two clips slam in from their sides with an optional label between them.",
+			"hints": {
+				"LABEL": "VS"
+			}
+		},
+		"phone_frame": {
+			"name": "Phone frame",
+			"description": "A screen recording spins into a tilted phone on the free side."
+		},
+		"laptop_frame": {
+			"name": "Laptop frame",
+			"description": "A screen recording unfolds inside a laptop."
+		},
+		"stack_3d": {
+			"name": "3D stack",
+			"description": "Two to five cards fanned in 3D; one flips forward per beat."
+		},
+		"circle_bubble": {
+			"name": "Circle bubble",
+			"description": "A round reaction bubble pops in and bobs. A second speaker or a reaction."
+		},
+		"zoom_still": {
+			"name": "Zoom still",
+			"description": "A screenshot held centre while the camera pushes toward a corner."
+		},
+		"grid_wall": {
+			"name": "Grid wall",
+			"description": "Four to nine tiles drop in one by one."
+		},
+		"before_after": {
+			"name": "Before / after",
+			"description": "A wipe reveals the right picture over the left."
+		},
+		"converge": {
+			"name": "Converge",
+			"description": "Two or three items fly from the edges to the centre and merge into a target. A + B = C.",
+			"hints": {
+				"LABELS": "one per item"
+			}
+		},
+		"cycle": {
+			"name": "Cycle",
+			"description": "Items on a loop with arrows between them; one travels the loop per beat."
+		},
+		"flow": {
+			"name": "Flow",
+			"description": "Items travel along an arrow in order, pausing at each station."
+		},
+		"keyword_pop": {
+			"name": "Keyword pop",
+			"description": "One word pops on screen for a beat."
+		},
+		"callout_box": {
+			"name": "Callout box",
+			"description": "A short note in a box flies in from the free side."
+		},
+		"lower_third": {
+			"name": "Lower third",
+			"description": "Name and role, bottom-left."
+		},
+		"number_counter": {
+			"name": "Number counter",
+			"description": "A number counts up with its label.",
+			"hints": {
+				"STAT": "has a digit"
+			}
+		},
+		"step_list": {
+			"name": "Step list",
+			"description": "Two to five lines accumulate on the free side."
+		},
+		"chapter_card": {
+			"name": "Chapter card",
+			"description": "A full-frame title over a dip to black."
+		},
+		"quote_card": {
+			"name": "Quote card",
+			"description": "A quote on a plate across the lower two-thirds."
+		},
+		"arrow_pointer": {
+			"name": "Arrow pointer",
+			"description": "An arrow draws on along a path to a target.",
+			"hints": {
+				"TARGET": "face | x,y,w,h"
+			}
+		},
+		"highlight_box": {
+			"name": "Highlight box",
+			"description": "Draws a box or circle around a target and dims the rest.",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"url_bar": {
+			"name": "URL bar",
+			"description": "A link in a pill above the caption band."
+		},
+		"sticker": {
+			"name": "Sticker",
+			"description": "An emoji or SVG pops in and sways.",
+			"hints": {
+				"SVG": "inline SVG"
+			}
+		},
+		"progress_bar": {
+			"name": "Progress bar",
+			"description": "A bar fills across the bottom."
+		},
+		"confetti": {
+			"name": "Confetti",
+			"description": "A burst of confetti."
+		},
+		"sparkle": {
+			"name": "Sparkle",
+			"description": "A shimmer of sparkles."
+		},
+		"smoke": {
+			"name": "Smoke",
+			"description": "Drifting smoke."
+		},
+		"custom_lottie": {
+			"name": "Custom Lottie",
+			"description": "Your own After Effects / LottieFiles export with the same enter, rest, idle and exit knobs.",
+			"hints": {
+				"LOTTIE": "url, mediaId or inline JSON"
+			}
+		}
+	}
+}

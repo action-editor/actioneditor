@@ -1,0 +1,13 @@
+{
+	"id": "com.example.comfy-image",
+	"name": "ComfyUI image",
+	"version": "1.0.0",
+	"apiVersion": 1,
+	"author": "Action Editor",
+	"description": "A sample plugin: a tool the AI can call to make a picture with a ComfyUI running on this computer, and add it to the open project.",
+	"main": "index.html",
+	"permissions": ["director.tools", "network:local:8188", "media.import"],
+	"contributes": {
+		"commands": [{ "id": "test-image", "label": "Make a test picture" }]
+	}
+}

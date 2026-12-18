@@ -1,0 +1,46 @@
+{
+	"exportPresets": {
+		"instagram-feed": {
+			"name": "Instagram फ़ीड वीडियो"
+		},
+		"broadcast-4k-master": {
+			"name": "4K मास्टर क्वालिटी"
+		},
+		"broadcast-4k-60": {
+			"name": "4K 60fps हाई मोशन"
+		},
+		"broadcast-4k": {
+			"name": "ब्रॉडकास्ट 4K UHD"
+		},
+		"broadcast-1080p-high": {
+			"name": "1080p हाई क्वालिटी"
+		},
+		"broadcast-hd": {
+			"name": "ब्रॉडकास्ट HD 1080p"
+		},
+		"web-small": {
+			"name": "वेब के लिए अनुकूलित"
+		},
+		"archive-4k-prores": {
+			"name": "आर्काइव 4K ProRes"
+		},
+		"archive-master": {
+			"name": "आर्काइव मास्टर H.265"
+		},
+		"archive-1080p-prores": {
+			"name": "आर्काइव 1080p ProRes"
+		},
+		"archive-proxy": {
+			"name": "आर्काइव प्रॉक्सी"
+		},
+		"audio-mp3-320": {
+			"name": "MP3 हाई क्वालिटी"
+		},
+		"audio-wav": {
+			"name": "WAV लॉसलेस"
+		},
+		"audio-aac": {
+			"name": "AAC हाई क्वालिटी"
+		}
+	}
+}

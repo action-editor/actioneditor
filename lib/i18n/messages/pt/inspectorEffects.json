@@ -1,0 +1,364 @@
+{
+	"videoEffectsSection": {
+		"params": {
+			"value": "Valor",
+			"radius": "Raio",
+			"amount": "Quantidade",
+			"midpoint": "Ponto médio",
+			"feather": "Suavização",
+			"size": "Tamanho",
+			"offsetX": "Deslocamento X",
+			"offsetY": "Deslocamento Y",
+			"blur": "Desfoque",
+			"opacity": "Opacidade",
+			"intensity": "Intensidade",
+			"angle": "Ângulo",
+			"distance": "Distância",
+			"centerX": "Centro X",
+			"centerY": "Centro Y"
+		},
+		"effects": {
+			"brightness": "Brilho",
+			"contrast": "Contraste",
+			"saturation": "Saturação",
+			"hue": "Matiz",
+			"blur": "Desfoque",
+			"sharpen": "Nitidez",
+			"vignette": "Vinheta",
+			"grain": "Granulação de filme",
+			"temperature": "Temperatura",
+			"tint": "Tingimento",
+			"tonal": "Tonal",
+			"chromaKey": "Chroma key",
+			"shadow": "Sombra projetada",
+			"glow": "Brilho externo",
+			"motion-blur": "Desfoque de movimento",
+			"radial-blur": "Desfoque radial",
+			"chromatic-aberration": "Aberração cromática"
+		},
+		"categories": {
+			"Basic": "Básicos",
+			"Color": "Cor",
+			"Blur": "Desfoque",
+			"Creative": "Criativos",
+			"Stylize": "Estilizar"
+		},
+		"disable": "Desativar efeito",
+		"enable": "Ativar efeito",
+		"remove": "Remover efeito",
+		"addEffect": "+ Adicionar efeito",
+		"empty": "Nenhum efeito aplicado"
+	},
+	"clipTransitionSection": {
+		"presets": {
+			"none": "Nenhuma",
+			"fade": "Esmaecer",
+			"slide-left": "Deslizar à esq.",
+			"slide-right": "Deslizar à dir.",
+			"slide-up": "Deslizar p/ cima",
+			"slide-down": "Deslizar p/ baixo",
+			"zoom-in": "Aproximar",
+			"zoom-out": "Afastar",
+			"rotate": "Girar",
+			"blur": "Desfoque",
+			"iris-circle": "Íris círculo",
+			"iris-rectangle": "Íris ret.",
+			"iris-diamond": "Íris losango",
+			"iris-star": "Íris estrela"
+		},
+		"easings": {
+			"linear": "Linear",
+			"ease-in": "Suavizar entrada",
+			"ease-out": "Suavizar saída",
+			"ease-in-out": "Suavizar entrada e saída"
+		},
+		"toastEntry": "Entrada: {preset}",
+		"toastExit": "Saída: {preset}",
+		"toastApplied": "Animação do clipe aplicada",
+		"toastCleared": "Animações removidas",
+		"entryAnimation": "Animação de entrada",
+		"exitAnimation": "Animação de saída",
+		"duration": "Duração",
+		"easing": "Suavização",
+		"apply": "Aplicar transições"
+	},
+	"audioDuckingSection": {
+		"title": "Ducking de áudio",
+		"subtitle": "Abaixa a música automaticamente quando há fala",
+		"enabled": "Ducking ativado",
+		"disabled": "Ducking desativado",
+		"triggerSource": "Fonte de acionamento (faixa de voz)",
+		"audioTrackFallback": "Áudio {id}",
+		"noTriggerTrack": "Adicione outra faixa de áudio para usar como acionador",
+		"presets": "Predefinições de ducking",
+		"presetNames": {
+			"subtle": "Sutil",
+			"moderate": "Moderado",
+			"aggressive": "Intenso",
+			"podcast": "Podcast"
+		},
+		"threshold": "Limite de detecção",
+		"decibels": "{value} dB",
+		"thresholdHint": "Nível de voz que aciona o ducking",
+		"reduction": "Redução de volume",
+		"reductionHint": "Quanto abaixar a música de fundo",
+		"timing": "Controles de tempo",
+		"attack": "Ataque",
+		"attackHint": "Com que rapidez o volume cai quando a voz começa",
+		"release": "Liberação",
+		"releaseHint": "Com que rapidez o volume volta quando a voz para",
+		"holdTime": "Tempo de retenção",
+		"holdTimeHint": "Tempo mínimo de ducking entre palavras",
+		"applyFailed": "Não foi possível aplicar o ducking",
+		"analyzing": "Analisando…",
+		"apply": "Aplicar ducking",
+		"applied": "Ducking aplicado",
+		"resultSummary": "{count, plural, one {# trecho de fala} other {# trechos de fala}}, {seconds} s atenuados",
+		"update": "Atualizar",
+		"remove": "Remover",
+		"footer": "Grava um envelope de volume neste clipe — editável depois e incluído na exportação",
+		"bridge": {
+			"analyzingClip": "Analisando o clipe {n} de {total}…",
+			"writingEnvelope": "Gravando o envelope de volume…",
+			"triggerTrackNotFound": "Faixa de acionamento não encontrada",
+			"clipNotFound": "Clipe a atenuar não encontrado",
+			"nothingAboveThreshold": "Não há áudio acima do limite de detecção na faixa de acionamento. Tente um limite mais baixo."
+		}
+	},
+	"noiseReductionSection": {
+		"title": "Redução de ruído",
+		"threshold": "Limite",
+		"reduction": "Redução",
+		"attack": "Ataque",
+		"release": "Liberação",
+		"learning": "Aprendendo...",
+		"learned": "Perfil aprendido",
+		"failed": "Falhou",
+		"learn": "Aprender perfil de ruído",
+		"profile": "Perfil: {id}...",
+		"sampleRate": "Taxa de amostragem: {rate} Hz",
+		"clipNotFound": "Clipe não encontrado",
+		"noAudioData": "Não há dados de áudio para este clipe",
+		"learnFailed": "Não foi possível aprender o perfil de ruído"
+	},
+	"adjustmentLayerSection": {
+		"effects": {
+			"brightness": "Brilho",
+			"contrast": "Contraste",
+			"saturation": "Saturação",
+			"blur": "Desfoque",
+			"sharpen": "Nitidez",
+			"vignette": "Vinheta",
+			"tint": "Tingimento",
+			"exposure": "Exposição"
+		},
+		"defaultName": "Ajuste {number}",
+		"opacity": "Opacidade",
+		"blendMode": "Modo de mesclagem",
+		"effectsCount": "Efeitos ({count})",
+		"duplicate": "Duplicar",
+		"delete": "Excluir",
+		"title": "Camadas de ajuste",
+		"subtitle": "Efeitos não destrutivos nos clipes abaixo",
+		"add": "Adicionar camada de ajuste",
+		"trackLayers": "Camadas da faixa ({count})",
+		"otherLayers": "Outras camadas",
+		"footer": "Aplica cor e efeitos a todos os clipes abaixo",
+		"blendModes": {
+			"normal": "Normal",
+			"multiply": "Multiplicar",
+			"screen": "Tela",
+			"overlay": "Sobrepor",
+			"darken": "Escurecer",
+			"lighten": "Clarear",
+			"color-dodge": "Subexposição de cor",
+			"color-burn": "Superexposição de cor",
+			"hard-light": "Luz direta",
+			"soft-light": "Luz suave",
+			"difference": "Diferença",
+			"exclusion": "Exclusão",
+			"hue": "Matiz",
+			"saturation": "Saturação",
+			"color": "Cor",
+			"luminosity": "Luminosidade"
+		}
+	},
+	"speedRampSection": {
+		"curveHint": "Clique para adicionar ou remover keyframes",
+		"effectiveDuration": "Duração efetiva: {duration}",
+		"playbackSpeed": "Velocidade de reprodução",
+		"reverse": "Inverter",
+		"pitchCorrect": "Corrigir tom",
+		"speedRamping": "Rampa de velocidade",
+		"keyframeCount": "{count, plural, one {# keyframe} other {# keyframes}}",
+		"freezeFrames": "Congelamento de quadro",
+		"freezeCount": "{count, plural, one {# congelamento} other {# congelamentos}}",
+		"addFreeze": "Congelar quadro na agulha",
+		"freezeFor": "por",
+		"reset": "Redefinir velocidade e efeitos"
+	},
+	"filterPresetsPanel": {
+		"presets": {
+			"cinematic-teal-orange": {
+				"name": "Azul-petróleo e laranja",
+				"description": "Gradação clássica de Hollywood"
+			},
+			"cinematic-noir": {
+				"name": "Filme noir",
+				"description": "Preto e branco de alto contraste"
+			},
+			"cinematic-blockbuster": {
+				"name": "Blockbuster",
+				"description": "Visual hollywoodiano forte e marcante"
+			},
+			"vintage-70s": {
+				"name": "Retrô anos 70",
+				"description": "Estética quente e desbotada dos anos 1970"
+			},
+			"vintage-polaroid": {
+				"name": "Polaroid",
+				"description": "Visual clássico de foto instantânea"
+			},
+			"vintage-vhs": {
+				"name": "VHS",
+				"description": "Efeito nostálgico de fita VHS"
+			},
+			"vintage-sepia": {
+				"name": "Sépia",
+				"description": "Tom sépia clássico"
+			},
+			"mood-dreamy": {
+				"name": "Sonhador",
+				"description": "Atmosfera suave e etérea"
+			},
+			"mood-moody": {
+				"name": "Sombrio",
+				"description": "Clima escuro e envolvente"
+			},
+			"mood-golden-hour": {
+				"name": "Hora dourada",
+				"description": "Luz quente de pôr do sol"
+			},
+			"mood-cold": {
+				"name": "Azul frio",
+				"description": "Atmosfera fria e gelada"
+			},
+			"color-vibrant": {
+				"name": "Vibrante",
+				"description": "Cores fortes e saturadas"
+			},
+			"color-muted": {
+				"name": "Suave",
+				"description": "Paleta suave e dessaturada"
+			},
+			"color-bw-classic": {
+				"name": "P&B clássico",
+				"description": "Preto e branco atemporal"
+			},
+			"color-bw-high-contrast": {
+				"name": "P&B alto contraste",
+				"description": "Preto e branco dramático"
+			},
+			"stylized-cyberpunk": {
+				"name": "Cyberpunk",
+				"description": "Visual futurista com neon"
+			},
+			"stylized-comic": {
+				"name": "Quadrinhos",
+				"description": "Estilo marcante de graphic novel"
+			},
+			"stylized-soft-glow": {
+				"name": "Brilho suave",
+				"description": "Efeito romântico de foco suave"
+			}
+		},
+		"effectTypes": {
+			"contrast": "Contraste",
+			"saturation": "Saturação",
+			"brightness": "Brilho",
+			"vignette": "Vinheta",
+			"sharpen": "Nitidez",
+			"blur": "Desfoque",
+			"grain": "Granulação"
+		},
+		"categories": {
+			"cinematic": "Cinematográfico",
+			"vintage": "Vintage",
+			"mood": "Clima",
+			"color": "Cor",
+			"stylized": "Estilizado"
+		},
+		"clickToApply": "Clique para aplicar",
+		"toastApplied": "Filtro aplicado",
+		"toastAppliedBody": "Predefinição {name} aplicada",
+		"toastRemoved": "Filtro removido",
+		"selectClip": "Selecione um clipe de vídeo para aplicar filtros",
+		"title": "Predefinições de filtro",
+		"subtitle": "Gradação de cor com um clique",
+		"intensity": "Intensidade",
+		"remove": "Remover filtro",
+		"summary": "{presets} predefinições em {categories} categorias"
+	},
+	"hslControls": {
+		"colors": {
+			"reds": {
+				"name": "Vermelhos",
+				"short": "Vm"
+			},
+			"oranges": {
+				"name": "Laranjas",
+				"short": "L"
+			},
+			"yellows": {
+				"name": "Amarelos",
+				"short": "Am"
+			},
+			"greens": {
+				"name": "Verdes",
+				"short": "Vd"
+			},
+			"cyans": {
+				"name": "Cianos",
+				"short": "C"
+			},
+			"blues": {
+				"name": "Azuis",
+				"short": "Az"
+			},
+			"purples": {
+				"name": "Roxos",
+				"short": "R"
+			},
+			"magentas": {
+				"name": "Magentas",
+				"short": "M"
+			}
+		},
+		"resetAll": "Redefinir tudo",
+		"reset": "Redefinir",
+		"hue": "Matiz",
+		"saturation": "Saturação",
+		"luminance": "Luminância",
+		"adjusted": "{name} (ajustado)"
+	},
+	"scopesPanel": {
+		"generating": "Gerando dados do monitor...",
+		"noFrame": "Nenhum quadro para analisar",
+		"rgbParade": "Parada RGB",
+		"luminance": "Luminância",
+		"showLuma": "Mostrar luma",
+		"showRgb": "Mostrar RGB",
+		"waveform": "Forma de onda",
+		"vectorscope": "Vetorscópio",
+		"histogram": "Histograma",
+		"waveformInfo": "A forma de onda mostra a distribuição da luminância ao longo da largura do quadro.",
+		"vectorscopeInfo": "O vetorscópio mostra a distribuição de saturação e matiz.",
+		"histogramInfo": "O histograma mostra a distribuição dos valores RGB e de luminância."
+	},
+	"curvesEditor": {
+		"hint": "Clique para adicionar ponto • Clique duplo para remover",
+		"reset": "Redefinir",
+		"pointCount": "{count, plural, one {# ponto} other {# pontos}}",
+		"pointLabel": "Ponto da curva {index} de {count}"
+	}
+}

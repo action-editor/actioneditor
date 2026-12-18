@@ -1,0 +1,1166 @@
+{
+	"ai-models": {
+		"label": "Escolher modelos de IA",
+		"steps": {
+			"welcome": {
+				"title": "Escolha seus modelos de IA",
+				"description": "O app roda modelos de IA no seu navegador. Um único modelo faz tudo, a menos que você dê um próprio a uma tarefa: Recorte, Redação de conteúdo ou Gráficos SVG."
+			},
+			"open-ai-models": {
+				"title": "Abrir Modelos de IA",
+				"description": "Configurações é a engrenagem (ou fica em Mais / hambúrguer nos layouts compactos). Pressione Abrir Configurações e iremos até a aba Modelos de IA.",
+				"actionLabel": "Abrir Configurações"
+			},
+			"panel-overview": {
+				"title": "Um modelo, ou um por tarefa",
+				"description": "O primeiro seletor define o modelo que Gerar, o Diretor de IA e todas as tarefas usam. Mais abaixo, Recorte, Redação de conteúdo e Gráficos SVG podem ter cada um o seu. Modelos maiores escrevem melhor, mas precisam de mais memória. As escolhas são salvas por dispositivo.",
+				"tips": {
+					"0": "\"Pesado para este dispositivo\" avisa quando um modelo pode ser grande demais",
+					"1": "Carregar modelo baixa um modelo com antecedência, para que o primeiro uso não espere"
+				}
+			},
+			"reset": {
+				"title": "Redefina quando quiser",
+				"description": "Redefinir tarefas para o principal dá a cada tarefa o modelo principal novamente."
+			},
+			"complete": {
+				"title": "Você está no controle",
+				"description": "Escolha modelos menores em um dispositivo mais fraco e maiores em um potente. Com a sua própria chave da Claude, OpenAI ou Gemini, você pode usá-los no lugar."
+			}
+		}
+	},
+	"api-keys": {
+		"label": "Chaves de API e MCP",
+		"steps": {
+			"welcome": {
+				"title": "Chaves de API e acesso MCP",
+				"description": "Chaves de API pessoais permitem que um cliente MCP remoto (Claude Desktop, Cursor, ChatGPT) se conecte à sua conta."
+			},
+			"open-api-keys": {
+				"title": "Abrir Chaves de API",
+				"description": "Clique no botão Chaves de API na barra de ferramentas.",
+				"actionLabel": "Abrir Chaves de API"
+			},
+			"panel-overview": {
+				"title": "Conectar um cliente MCP",
+				"description": "Aponte seu cliente MCP para o endpoint mostrado aqui. Claude Desktop e Cursor usam a chave como token Bearer; ChatGPT e Gemini usam a URL do MCP com ?key= no final."
+			},
+			"create-key": {
+				"title": "Criar uma chave",
+				"description": "Dê um nome à chave e clique em Criar. Este navegador pode Copiar de novo a partir do localStorage — ela não aparece só uma vez. Mesmo assim, trate a chave como um segredo.",
+				"tips": {
+					"0": "Crie uma chave separada por cliente para poder revogá-las individualmente",
+					"1": "Revogue uma chave a qualquer momento na lista abaixo"
+				}
+			},
+			"connectors": {
+				"title": "ChatGPT, Claude, Gemini",
+				"description": "Estes três botões abrem a página de configurações exata onde você cola a URL do MCP. Crie uma chave primeiro, copie a URL e depois Abra o cliente.",
+				"tips": {
+					"0": "Claude: Add custom connector — cole a URL, deixe OAuth vazio",
+					"1": "ChatGPT: Create connector — Server URL, No Auth",
+					"2": "Gemini: app conectado personalizado — cole como o link do app"
+				}
+			},
+			"docs": {
+				"title": "Documentação completa de configuração",
+				"description": "Os guias de configuração passo a passo ficam aqui, caso um cliente mude a interface de conectores."
+			},
+			"complete": {
+				"title": "Conectado!",
+				"description": "Com uma chave em mãos, clientes MCP externos podem automatizar seus fluxos de conteúdo."
+			}
+		}
+	},
+	"auto-clip": {
+		"label": "Recortar vídeos longos automaticamente",
+		"steps": {
+			"welcome": {
+				"title": "Recorte automático e geração automática",
+				"description": "Selecione documentos, fotos e gravações em Fontes. Automático, ou Gerar ideias agora, transforma tudo em grupos de modelos e começa a gerar: apresentações a partir de documentos e fotos, clipes a partir de gravações."
+			},
+			"pipeline-sidebar": {
+				"title": "Abrir um pipeline",
+				"description": "A geração automática roda dentro de um pipeline: selecione um na barra à esquerda, ou pressione Próximo e abriremos o seu primeiro (ou criaremos um, se você não tiver nenhum)."
+			},
+			"sources-tab": {
+				"title": "Adicionar fontes",
+				"description": "Em Fontes, selecione PDFs, textos, fotos e/ou gravações longas. As fotos viram álbuns ou decoram apresentações. As gravações são recortadas depois de uma transcrição."
+			},
+			"clip-ideas": {
+				"title": "Gerar ideias → Grupos",
+				"description": "Em Gerar, clique em Gerar ideias agora (ou deixe Automático ligado). Documentos e fotos viram grupos de apresentação ou de roteiro; gravações viram grupos de ideias de clipes. Carregar modelo deixa o modelo de redação pronto nesta aba.",
+				"tips": {
+					"0": "Carregue um modelo para esboçar e escrever tópicos nesta aba",
+					"1": "Ideias por execução é o orçamento de cada despertar do Automático (primeiro documentos e fotos, depois gravações)",
+					"2": "Legendas karaokê (configurações de Gerar) destacam as palavras quando um clipe ou uma voz gerada tem áudio"
+				}
+			},
+			"handoff": {
+				"title": "Os grupos aparecem e depois são gerados",
+				"description": "Cada ideia é um grupo de modelos. Os grupos aparecem assim que são esboçados. As imagens são anexadas em seguida, e então são gerados. Os vídeos prontos chegam em Publicar para revisão e depois em Agendar."
+			},
+			"complete": {
+				"title": "Fontes → Automático ou Agora → grupos são gerados",
+				"description": "Esse é o fluxo: Fontes → Automático ou Gerar ideias agora → esboço, tópicos, imagens → os grupos aparecem e começam a ser gerados → Publicar."
+			}
+		}
+	},
+	"avatars": {
+		"label": "Avatares",
+		"steps": {
+			"welcome": {
+				"title": "Avatares",
+				"description": "Os kits de avatares ficam na aba Fontes de um pipeline. Marque quais personagens este pipeline pode usar, e então apresentadores e roteiros podem escolhê-los."
+			},
+			"open": {
+				"title": "Abrir um pipeline",
+				"description": "Fontes mostra o kit de avatares de um pipeline: selecione um na barra à esquerda, ou pressione Próximo e abriremos o seu primeiro (ou criaremos um, se você não tiver nenhum)."
+			},
+			"section": {
+				"title": "Kit de avatares",
+				"description": "Adicione ou compartilhe um avatar e marque-o para este pipeline. Os compartilhados também aparecem na lista."
+			},
+			"complete": {
+				"title": "Elenco pronto",
+				"description": "Os roteiros de Gerar vídeo e os clipes de Apresentador leem este kit."
+			}
+		}
+	},
+	"bulk-generate": {
+		"label": "Gerar vídeos em massa",
+		"steps": {
+			"welcome": {
+				"title": "Gerar vídeos em massa",
+				"description": "A geração em massa usa um modelo por proporção. Cada linha do Merge Data vira um vídeo. Abra Campos de mesclagem em um grupo para editar essa tabela — o CSV é como você a importa ou exporta, não o planejador em si."
+			},
+			"pipeline-sidebar": {
+				"title": "Abrir um pipeline",
+				"description": "A geração em massa pertence a um pipeline: selecione um na barra à esquerda, ou pressione Próximo e abriremos o seu primeiro (ou criaremos um, se você não tiver nenhum)."
+			},
+			"generate-tab": {
+				"title": "A aba Gerar",
+				"description": "Abra Gerar no espaço de trabalho do pipeline. O planejador da geração em massa fica nesta aba."
+			},
+			"planner": {
+				"title": "Modelos + Merge Data",
+				"description": "Defina os tamanhos no topo de Modelos, depois expanda um grupo e escolha ou crie um modelo por proporção. Marque grupos, tamanhos ou modelos individuais e clique em Gerar todos os modelos selecionados. Abra Campos de mesclagem para preencher as linhas. Vincule clipes a colunas '{{KEY}}' no editor para que cada linha preencha tanto 9:16 quanto 16:9.",
+				"tips": {
+					"0": "A importação/exportação de CSV fica em Campos de mesclagem",
+					"1": "Clipes curtidos podem preencher colunas de gravações a partir dessa janela",
+					"2": "Pastas opcionais agrupam grupos de uma série — arraste a alça para reordenar (no toque, segure a mesma alça); cada item final continua sendo um modelo por tamanho"
+				}
+			},
+			"handoff": {
+				"title": "Renderização e revisão",
+				"description": "Quando você gera, cada linha é renderizada no seu navegador (mantenha a aba aberta). Os vídeos prontos chegam em Publicar, prontos para aprovar e agendar."
+			},
+			"complete": {
+				"title": "Mãos à obra!",
+				"description": "Essa é a geração em massa — um modelo por proporção, muitas linhas de Merge Data. Abra Campos de mesclagem para importar um CSV ou reutilizar um envio anterior."
+			}
+		}
+	},
+	"captions": {
+		"label": "Legendas",
+		"steps": {
+			"welcome": {
+				"title": "Legendas",
+				"description": "Adicione uma faixa de Legendas em Adicionar faixa e depois gere a partir do áudio com o botão Legenda do cabeçalho. Este tour não ensina de novo o Adicionar faixa."
+			},
+			"header": {
+				"title": "Botão Legenda",
+				"description": "No cabeçalho de uma faixa, ele abre Gerar legendas: escolha uma origem (a linha do tempo inteira ou um clipe) e gere. O + da faixa adiciona uma legenda em branco ou importa um arquivo de legendas."
+			},
+			"style": {
+				"title": "Estilo da legenda",
+				"description": "Selecione uma legenda e use Inspetor → Estilo da legenda para fontes, destaque e animação."
+			},
+			"complete": {
+				"title": "Legendas prontas",
+				"description": "Gere a partir do áudio e depois mude o estilo. Vincule o texto da legenda a um campo de mesclagem se a geração em massa tiver de preenchê-lo."
+			}
+		}
+	},
+	"devices": {
+		"label": "Seus dispositivos",
+		"steps": {
+			"welcome": {
+				"title": "Seus dispositivos",
+				"description": "A geração roda no navegador. Inicie um trabalho em um dispositivo e acompanhe de outro. O painel Dispositivos mostra todos os lugares em que você está conectado."
+			},
+			"open-devices": {
+				"title": "Abrir Chaves de API e acesso MCP",
+				"description": "Dispositivos é uma aba de Chaves de API e acesso MCP. Pressione Abrir Dispositivos e iremos até lá.",
+				"actionLabel": "Abrir Dispositivos"
+			},
+			"panel-overview": {
+				"title": "Atividade dos dispositivos ao vivo",
+				"description": "Verde pulsando significa ocupado (renderizando, gerando, transcrevendo ou enviando). Verde fixo significa conectado e ocioso.",
+				"tips": {
+					"0": "\"Este dispositivo\" marca o que você está usando agora",
+					"1": "Útil no celular — mantenha a aba ativa enquanto ela trabalha"
+				}
+			},
+			"complete": {
+				"title": "Tudo conectado",
+				"description": "Inicie trabalhos longos em uma máquina potente e acompanhe-os de qualquer lugar."
+			}
+		}
+	},
+	"editor-deep-dive": {
+		"label": "O editor a fundo",
+		"steps": {
+			"welcome": {
+				"title": "O editor a fundo",
+				"description": "Pronto para ir além do básico? Este tour cobre o mixer de áudio, as configurações, as seções do Inspetor e os menus de clique com o botão direito da linha do tempo."
+			},
+			"audio-mixer": {
+				"title": "Mixer de áudio",
+				"description": "Clique na nota musical (ou em Mais / menu nos layouts compactos) para abrir o Mixer de áudio. Controle o volume, o pan de cada faixa e a saída master."
+			},
+			"settings": {
+				"title": "Configurações",
+				"description": "A engrenagem (ou Mais / hambúrguer nos layouts compactos) abre suas preferências, armazenamento, conexões, modelos de IA e suas próprias chaves para outros serviços. As chaves MCP / pessoais ficam em outro botão da barra de ferramentas — veja o tutorial de Chaves de API."
+			},
+			"inspector-always": {
+				"title": "Inspetor sempre ativo",
+				"description": "Biblioteca de mídia, Gravar e Fontes na nuvem ficam disponíveis sem nenhum clipe selecionado. É por eles que você leva gravações para a linha do tempo."
+			},
+			"inspector-clip": {
+				"title": "Inspetor por clipe",
+				"description": "Com um clipe selecionado, o Inspetor adiciona as seções dele: Correção de cor, Rastreamento de movimento, Velocidade, Tela verde, Remoção de fundo, Transformações 3D e mais, conforme o tipo de clipe.",
+				"tips": {
+					"0": "Correção de cor — curvas, rodas, LUTs, HSL",
+					"1": "Rastreamento de movimento — prenda elementos a objetos em movimento",
+					"2": "Rampa de velocidade — câmera lenta dinâmica"
+				}
+			},
+			"timeline-advanced": {
+				"title": "Excluir e Excluir com deslocamento",
+				"description": "Excluir remove um clipe e os clipes seguintes mantêm seus tempos. Excluir com deslocamento (Shift+Delete) puxa para a esquerda os clipes seguintes dessa faixa; as outras faixas ficam onde estão, então legendas ou B-roll podem sair de sincronia. Clique com o botão direito em um clipe para as duas opções, além de Dividir e Duplicar.",
+				"tips": {
+					"0": "Use marcadores para anotar pontos importantes"
+				}
+			},
+			"complete": {
+				"title": "Você é fera!",
+				"description": "Você explorou os recursos avançados. Experimente as ferramentas de IA, ajuste o áudio no mixer e use animação com keyframes para dar vida aos seus projetos."
+			}
+		}
+	},
+	"editor-export": {
+		"label": "Exportar seu projeto",
+		"steps": {
+			"welcome": {
+				"title": "Salvar x Exportar",
+				"description": "É fácil confundir Salvar e Exportar. Salvar guarda o modelo. Exportar renderiza um arquivo (e pode enviá-lo). Vamos ver os dois."
+			},
+			"save": {
+				"title": "Salvar",
+				"description": "Salvar, na barra de ferramentas, grava este modelo de volta na sua conta (ou no HighLevel). Não renderiza um arquivo de vídeo. Use com frequência enquanto edita."
+			},
+			"preview": {
+				"title": "Veja a prévia antes de exportar",
+				"description": "Sempre veja a prévia do projeto antes de exportar. Reproduza a linha do tempo para conferir cortes, transições e níveis de áudio."
+			},
+			"timeline-check": {
+				"title": "Confira sua linha do tempo",
+				"description": "Verifique se todos os clipes estão aparados, as transições estão no lugar e os níveis de áudio parecem certos. A duração inteira da linha do tempo será exportada."
+			},
+			"export-button": {
+				"title": "O botão Exportar",
+				"description": "EXPORTAR abre um atalho e três tipos. MP4 padrão é um clique no tamanho do projeto. Vídeo…, Áudio… e Imagem… abrem a janela de exportação, cada um na sua aba.",
+				"tips": {
+					"0": "MP4 (H.264) é a resposta certa para a maioria dos posts",
+					"1": "Imagem… cobre tanto um quadro estático (PNG/JPEG/WebP) quanto um GIF animado",
+					"2": "Em Enviar para, escolha para onde vai o arquivo, como Meus arquivos ou HighLevel"
+				}
+			},
+			"export-size": {
+				"title": "Formato, depois tamanho",
+				"description": "Na janela, você escolhe o formato do arquivo e depois o tamanho — um nível de qualidade (de 480p a 4K) ou suas próprias dimensões. Digite UM número, por exemplo 1000 de largura, e o outro lado acompanha automaticamente o formato do projeto.",
+				"tips": {
+					"0": "Uma imagem estática pode ter qualquer tamanho em pixels; vídeo e GIF são arredondados para números pares porque os codificadores exigem",
+					"1": "Imagens estáticas preenchem seu tempo a partir do cursor de reprodução — vá primeiro até o quadro desejado",
+					"2": "O GIF é limitado a 15 segundos; ele não tem compressão entre quadros, então um loop mais longo vira um arquivo que ninguém consegue postar"
+				}
+			},
+			"export-sources": {
+				"title": "Melhore a nitidez das gravações antes",
+				"description": "Exportar em 4K não transforma clipes de 720p em 4K. Quando a janela encontra gravações menores que o tamanho da exportação, ela as lista, e o botão liga/desliga amplia cada fonte UMA vez antes da codificação: neste computador, no seu Hugging Face ou em uma das nossas máquinas com GPU.",
+				"tips": {
+					"0": "É por fonte, não por exportação — edições posteriores de legenda ou texto reutilizam as cópias nítidas",
+					"1": "Um envio longo cortado em um clipe curto só amplia a parte que a linha do tempo usa; o original fica na sua biblioteca",
+					"2": "Nenhuma máquina com GPU disponível? A janela avisa, e você pode exportar mesmo assim com a ampliação embutida, menos nítida"
+				}
+			},
+			"complete": {
+				"title": "Pronto para exportar!",
+				"description": "Salvar guarda o modelo. EXPORTAR renderiza um vídeo, uma mixagem de áudio, um quadro estático ou um GIF, e o envia para o armazenamento que você escolheu."
+			}
+		}
+	},
+	"generate-image": {
+		"label": "Gerar imagem",
+		"steps": {
+			"welcome": {
+				"title": "Gerar imagem",
+				"description": "Transforme um prompt (ou fotos de referência) em imagens que vão para a sua biblioteca. O Qwen-Image em uma GPU na nuvem as desenha."
+			},
+			"open": {
+				"title": "Abrir Gerar",
+				"description": "Clique em Gerar na barra de ferramentas. Imagem é a primeira aba.",
+				"actionLabel": "Abrir Gerar"
+			},
+			"panel": {
+				"title": "O painel",
+				"description": "Dois modos: Texto e A partir de imagens."
+			},
+			"text": {
+				"title": "Texto",
+				"description": "Descreva a imagem. O Qwen-Image na máquina na nuvem a renderiza; o texto dentro da imagem é levado a sério."
+			},
+			"refs": {
+				"title": "A partir de imagens",
+				"description": "Adicione de 1 a N fotos e descreva a nova cena. A imagem 1 fixa a pessoa; descreva o cenário, não um corpo novo."
+			},
+			"submit": {
+				"title": "Gerar",
+				"description": "Gerar ou Compor. As imagens são salvas na pasta da biblioteca que você escolher."
+			},
+			"complete": {
+				"title": "Imagens prontas",
+				"description": "Arraste as imagens geradas para uma faixa de imagem ou de vídeo, ou use-as como quadros inicial/final de um roteiro."
+			}
+		}
+	},
+	"generate-video": {
+		"label": "Gerar vídeo",
+		"steps": {
+			"welcome": {
+				"title": "Gerar vídeo",
+				"description": "Este é o caminho de vídeo com IA: um roteiro (elenco, cenas, fila) na máquina na nuvem, uma entrevista de rua ou movimentos de câmera Locais desenhados neste navegador."
+			},
+			"open": {
+				"title": "Abrir Gerar",
+				"description": "Vídeo é a segunda aba de Gerar. Pressione Abrir Gerar e iremos até lá.",
+				"actionLabel": "Abrir Gerar"
+			},
+			"panel": {
+				"title": "Roteiro, Entrevista, Local",
+				"description": "O roteiro é a unidade salva — cenas, elenco e uma fila de renderização. Entrevista de rua filma duas pessoas conversando. Local adiciona um movimento de câmera a uma imagem neste navegador. Minha GPU usa a sua própria máquina."
+			},
+			"storyline": {
+				"title": "Roteiro",
+				"description": "Escolha ou crie um roteiro, escale avatares/objetos, adicione cenas e coloque as renderizações na fila. O mesmo construtor existe em Fontes do pipeline como atalho."
+			},
+			"builder": {
+				"title": "Cenas e fila",
+				"description": "Cada cena tem imagens inicial/final e um prompt. As renderizações entram na fila da máquina; o painel Dispositivos mostra qual máquina está ocupada."
+			},
+			"local": {
+				"title": "Local",
+				"description": "Adiciona um movimento de câmera a uma imagem neste navegador, sem fila e sem máquina na nuvem. Escolha a imagem em Fontes ou na sua biblioteca, ou envie uma."
+			},
+			"complete": {
+				"title": "Vídeos na biblioteca",
+				"description": "Os clipes prontos chegam à sua biblioteca. Solte-os em uma faixa de vídeo ou vincule-os como gravações do Merge Data."
+			}
+		}
+	},
+	"ghl-settings": {
+		"label": "Configurações do HighLevel",
+		"steps": {
+			"welcome": {
+				"title": "Configurações do HighLevel",
+				"description": "Esta página é a entrada pelo HighLevel: login, redes sociais, planejador e armazenamento. Não é a janela de Configurações dentro do editor."
+			},
+			"page": {
+				"title": "Esta location",
+				"description": "As configurações valem para a location do HighLevel mostrada no selo. Autorize de novo se os tokens expiraram."
+			},
+			"account": {
+				"title": "Conta",
+				"description": "Entre ou troque a conta com a qual esta location publica e armazena."
+			},
+			"social": {
+				"title": "Redes sociais",
+				"description": "Conecte contas de publicação para este usuário. O mesmo fluxo OAuth de /connect do editor."
+			},
+			"storage": {
+				"title": "Armazenamento",
+				"description": "Destino padrão dos envios desta location — Armazenamento do app ou mídia do HighLevel."
+			},
+			"complete": {
+				"title": "Pronto",
+				"description": "Abra o editor de mídia pelo HighLevel quando quiser o estúdio completo. A ajuda também fica lá."
+			}
+		}
+	},
+	"integrations": {
+		"label": "Conectar integrações",
+		"steps": {
+			"welcome": {
+				"title": "Conecte suas integrações",
+				"description": "A publicação em redes sociais fica no painel Contas sociais da barra de ferramentas. A mídia do HighLevel se conecta pela aba Fontes de um pipeline."
+			},
+			"open-social": {
+				"title": "Abrir Contas sociais",
+				"description": "Clique em Contas sociais na barra de ferramentas para gerenciar as contas em que você pode publicar.",
+				"actionLabel": "Abrir Contas sociais"
+			},
+			"social-overview": {
+				"title": "Contas de redes sociais",
+				"description": "Conecte contas do Facebook, Instagram, YouTube, TikTok, LinkedIn e outras. Compartilhe uma conta para que colegas possam postar sem o seu login."
+			},
+			"connect-social": {
+				"title": "Conectar uma conta",
+				"description": "Entrar em uma plataforma abre uma nova aba. Termine a conexão lá e depois volte."
+			},
+			"shareable-link": {
+				"title": "Link compartilhável para colegas",
+				"description": "Passe esta URL a um colega para que ele conecte as próprias contas ao seu espaço de trabalho."
+			},
+			"sources-hint": {
+				"title": "Mídia do HighLevel",
+				"description": "Abra a aba Fontes de um pipeline. Conecte o HighLevel na linha Adicionar fonte — Meus arquivos é o armazenamento compartilhado."
+			},
+			"storage-connect": {
+				"title": "Conectar armazenamento",
+				"description": "Conecte o HighLevel aqui, depois navegue e importe mídia para o kit do pipeline."
+			},
+			"api-keys-hint": {
+				"title": "Acesso para desenvolvedores e MCP",
+				"description": "O painel Chaves de API da barra de ferramentas emite chaves pessoais para que um cliente MCP remoto possa controlar seu espaço de trabalho."
+			},
+			"complete": {
+				"title": "Tudo pronto!",
+				"description": "Contas sociais na barra de ferramentas, armazenamento em Fontes, acesso para desenvolvedores por Chaves de API."
+			}
+		}
+	},
+	"merge-fields": {
+		"label": "Campos de mesclagem",
+		"steps": {
+			"welcome": {
+				"title": "Campos de mesclagem",
+				"description": "Vincule um clipe a '{{KEY}}' para que a geração em massa o preencha a partir de uma linha da tabela. A mesma chave em 9:16 e 16:9. Isso complementa a geração em massa — não a substitui."
+			},
+			"bind": {
+				"title": "Vincular um clipe",
+				"description": "Selecione um clipe de texto ou de mídia. Inspetor → Campo de mesclagem transforma o valor criado em uma coluna. Células vazias mantêm o valor criado como reserva."
+			},
+			"row-picker": {
+				"title": "Prévia de uma linha",
+				"description": "Carregue uma linha do Merge Data na tela para avaliar a duração real das gravações. Salvar continua gravando os tokens, não as URLs dessa linha."
+			},
+			"bulk": {
+				"title": "Tabela Merge Data",
+				"description": "Em Gerar, abra Campos de mesclagem em um grupo. Essa tabela tem uma linha por vídeo. Cada envio de CSV ou JSON fica no histórico para que você possa gerá-lo de novo."
+			},
+			"complete": {
+				"title": "Campos vinculados",
+				"description": "Vincule uma vez por modelo de proporção, preencha a tabela e depois use a geração em massa."
+			}
+		}
+	},
+	"objects": {
+		"label": "Objetos 3D",
+		"steps": {
+			"welcome": {
+				"title": "Objetos 3D",
+				"description": "Os kits de objetos ficam na aba Fontes de um pipeline — adereços e malhas que roteiros e faixas 3D podem reutilizar."
+			},
+			"open": {
+				"title": "Abrir um pipeline",
+				"description": "Fontes mostra o kit de objetos de um pipeline: selecione um na barra à esquerda, ou pressione Próximo e abriremos o seu primeiro (ou criaremos um, se você não tiver nenhum)."
+			},
+			"section": {
+				"title": "Kit de objetos",
+				"description": "Adicione ou compartilhe um objeto e marque-o para este pipeline. Gere a malha a partir de uma imagem quando a máquina estiver pronta."
+			},
+			"complete": {
+				"title": "Adereços prontos",
+				"description": "As faixas de objeto 3D e as cenas de roteiro leem este kit."
+			}
+		}
+	},
+	"pipeline": {
+		"label": "Configurar um pipeline",
+		"steps": {
+			"welcome": {
+				"title": "Configure seu pipeline de conteúdo",
+				"description": "Um pipeline transforma gravações de origem em posts prontos e agendados. Três abas na gaveta — Fontes, Gerar, Publicar — e o que vem a seguir aparece em Próximos, na barra inferior."
+			},
+			"pipeline-sidebar": {
+				"title": "Barra de pipelines",
+				"description": "A seção Pipelines da barra. Cada selo colorido é um pipeline; a cor indica a posição dele na lista, não o nome. Clique em um selo para abri-lo, clique de novo para fechá-lo. Recolha o painel dele pela seta no topo.",
+				"tips": {
+					"0": "Um pipeline por estratégia de conteúdo, cliente ou nicho"
+				}
+			},
+			"new-pipeline": {
+				"title": "Criar um pipeline",
+				"description": "O + abaixo dos selos cria um novo pipeline. Dê um nome e depois configure fontes, geração e publicação."
+			},
+			"pipeline-drawer": {
+				"title": "Espaço de trabalho do pipeline",
+				"description": "Com um pipeline selecionado, este painel abre ao lado da barra. As configurações são salvas automaticamente enquanto você edita."
+			},
+			"sources-tab": {
+				"title": "1. Fontes",
+				"description": "Escolha gravações de Este computador, Meus arquivos ou HighLevel. Para reutilizar as mesmas fontes em outro pipeline, duplique o pipeline.",
+				"tips": {
+					"0": "Transcreva a mídia para liberar a análise de clipes com IA"
+				}
+			},
+			"generate-tab": {
+				"title": "2. Gerar",
+				"description": "Os modelos vêm primeiro: um por tamanho, em grupos. Abra Campos de mesclagem em um grupo para editar as linhas do Merge Data dele. Abaixo deles, Geração automática encontra ideias de clipes nas suas fontes transcritas e preenche os modelos.",
+				"tips": {
+					"0": "Defina a duração do clipe e clique em Gerar ideias agora",
+					"1": "Atribua um modelo por tamanho no grupo selecionado e clique em Gerar"
+				}
+			},
+			"publish-tab": {
+				"title": "3. Publicar",
+				"description": "Configurações de publicação reúnem os horários da Postagem automática e os Perfis de publicação (legendas e privacidade por plataforma). Configurações de IA escrevem títulos e descrições. Para revisar lista os clipes que esperam por você: clique em um para abri-lo e depois aprove, rejeite (o X) ou Agende."
+			},
+			"uniqueness": {
+				"title": "Exclusividade",
+				"description": "Em Configurações de publicação, abaixo de Perfis de publicação. Ela controla o quanto este pipeline evita repetir o mesmo clipe ao postar automaticamente (mais rigoroso / rigoroso / generativo / desligado)."
+			},
+			"generate-social": {
+				"title": "Gerar posts sociais",
+				"description": "Em Configurações de IA, carregue o modelo de redação e depois gere títulos, descrições e hashtags para os clipes ainda sem texto. Os resultados ficam em Para revisar; a Postagem automática os envia depois do controle de qualidade, se estiver ativada."
+			},
+			"schedule-panel": {
+				"title": "Os clipes aprovados são agendados",
+				"description": "Os posts aprovados recebem o próximo horário da Postagem automática de Configurações de publicação. Veja e altere o que vem a seguir em Próximas na barra inferior; o que já foi postado fica em Publicar → Posts anteriores."
+			},
+			"complete": {
+				"title": "Pipeline pronto!",
+				"description": "Esse é o ciclo: fontes, gerar, revisar, agendar. Selecione ou crie um pipeline na barra à esquerda para começar."
+			}
+		}
+	},
+	"presenter": {
+		"label": "Apresentador",
+		"steps": {
+			"welcome": {
+				"title": "Apresentador",
+				"description": "Um apresentador é um personagem falante na própria faixa. Adicione a faixa primeiro (veja Faixas) e termine a configuração no Inspetor — este tour não ensina de novo o Adicionar faixa."
+			},
+			"inspector": {
+				"title": "Adicionar apresentador",
+				"description": "Inspetor → Adicionar apresentador de IA: escolha um personagem do kit do pipeline, escreva um roteiro, escolha uma voz e processe."
+			},
+			"complete": {
+				"title": "Apresentador pronto",
+				"description": "O + da faixa também pode abrir esta seção do Inspetor ou iniciar um retrato falante local."
+			}
+		}
+	},
+	"product-lab": {
+		"label": "Product Lab",
+		"steps": {
+			"websites": {
+				"title": "Sites",
+				"description": "Os sites que você adiciona ficam em Fontes → Sites. As páginas e imagens deles são a base do planejamento de um vídeo."
+			},
+			"rss": {
+				"title": "Feeds RSS",
+				"description": "Os feeds que você adiciona ficam em Fontes → Feeds RSS. Novos artigos chegam aqui e podem virar um vídeo."
+			}
+		}
+	},
+	"record": {
+		"label": "Gravar e Fontes na nuvem",
+		"steps": {
+			"welcome": {
+				"title": "Gravar e Fontes na nuvem",
+				"description": "Traga gravações sem sair do editor: Gravar (microfone / câmera / tela) e Fontes na nuvem (HighLevel, Meus arquivos)."
+			},
+			"inspector": {
+				"title": "Recursos do Inspetor",
+				"description": "Sem nenhum clipe selecionado, o Inspetor ainda mostra Biblioteca de mídia, Gravar e Fontes na nuvem."
+			},
+			"cloud": {
+				"title": "Fontes na nuvem",
+				"description": "Navegue pelo HighLevel e armazenamento compartilhado, e escolha destinos de envio."
+			},
+			"pipeline-record": {
+				"title": "Gravar no pipeline",
+				"description": "Em Fontes, Gravar abre o mesmo gravador e pode guardar a gravação no kit deste pipeline."
+			},
+			"storage-connect": {
+				"title": "Conectar HighLevel",
+				"description": "Se nenhuma conta estiver vinculada ainda, conecte por esta linha Adicionar fonte (ou pelas Configurações do HighLevel em /ext/settings)."
+			},
+			"complete": {
+				"title": "Fontes prontas",
+				"description": "Grave ou importe e depois transcreva em Fontes para liberar as Ideias de clipes."
+			}
+		}
+	},
+	"review": {
+		"label": "Revisar e aprovar clipes",
+		"steps": {
+			"welcome": {
+				"title": "Revisar e aprovar clipes",
+				"description": "Os clipes gerados não são postados automaticamente — você revisa cada um primeiro. Vamos ver a passagem da revisão para o agendamento."
+			},
+			"review-rail": {
+				"title": "A fila de revisão",
+				"description": "A aba Publicar do pipeline lista os clipes que esperam por você, só do pipeline atual. O número ao lado de Para revisar é quantos estão esperando.",
+				"tips": {
+					"0": "Abra Publicar pela gaveta do pipeline para chegar aqui",
+					"1": "Filtre por conta ou plataforma"
+				}
+			},
+			"open-clip": {
+				"title": "Revisar na tela",
+				"description": "Clique em qualquer clipe para abri-lo na tela. Edite as legendas e depois Aprovar, rejeitar (o X) ou Agendar — três ações principais.",
+				"tips": {
+					"0": "Aprovar leva o clipe para a agenda",
+					"1": "Rejeitar é o X",
+					"2": "Agendar é uma terceira ação no clipe"
+				}
+			},
+			"schedule-panel": {
+				"title": "Clipes aprovados são agendados",
+				"description": "Os posts aprovados recebem o próximo horário de Postagem automática definido nas Configurações de publicação. Veja e mude o que vem a seguir em Próximos, na barra inferior; o que já foi postado fica em Publicar → Posts anteriores."
+			},
+			"complete": {
+				"title": "Revisado e pronto",
+				"description": "Esse é o ciclo de revisão: escolha um clipe, ajuste as legendas, aprove ou agende."
+			}
+		}
+	},
+	"sets": {
+		"label": "Cenários",
+		"steps": {
+			"welcome": {
+				"title": "Cenários",
+				"description": "Cenários são cômodos mapeados por fotos na aba Fontes de um pipeline, entre Avatares e Objetos. Um mesmo cenário pode estar em vários pipelines."
+			},
+			"open": {
+				"title": "Abrir um pipeline",
+				"description": "Fontes mostra o kit de Cenários de um pipeline: selecione um na barra à esquerda, ou pressione Próximo e abriremos o seu primeiro (ou criaremos um, se você não tiver nenhum)."
+			},
+			"section": {
+				"title": "Kit de cenários",
+				"description": "Adicione cômodos e construa-os a partir das suas fotos; depois use Ativar tour para compradores para compartilhar um passeio."
+			},
+			"complete": {
+				"title": "Pronto para percorrer",
+				"description": "Ativar tour para compradores dá a você um link que qualquer pessoa pode abrir para percorrer o cenário."
+			}
+		}
+	},
+	"social-connect": {
+		"label": "Conectar redes sociais",
+		"steps": {
+			"welcome": {
+				"title": "Conecte suas contas sociais",
+				"description": "Vamos conectar suas contas de redes sociais. Você pode conectar quantas plataformas quiser — ou só uma."
+			},
+			"platform-grid": {
+				"title": "Escolha uma plataforma",
+				"description": "Aqui estão todas as plataformas que você pode conectar. Escolha qualquer uma — cada uma se conecta com um login rápido e seguro.",
+				"tips": {
+					"0": "Facebook, Instagram, TikTok, YouTube e mais",
+					"1": "Instagram e Threads se conectam pelo Facebook/Meta"
+				}
+			},
+			"connect-platform": {
+				"title": "Clique para conectar",
+				"description": "Clique no botão de qualquer plataforma. Uma janela de login vai abrir.",
+				"actionLabel": "Esperando seu clique..."
+			},
+			"oauth-progress": {
+				"title": "Conclua o login",
+				"description": "Uma janela pop-up foi aberta. Conclua a autorização lá — continuamos quando a janela fechar ou o salvamento começar.",
+				"tips": {
+					"0": "Se o pop-up for bloqueado, confira as configurações de pop-up do seu navegador",
+					"1": "Nunca vemos sua senha"
+				}
+			},
+			"profile-selection": {
+				"title": "Selecione uma conta",
+				"description": "Encontramos várias contas. Clique na que você quer conectar."
+			},
+			"success": {
+				"title": "Conta conectada!",
+				"description": "Quer conectar outra plataforma ou já terminou?",
+				"loopLabel": "Conectar outra",
+				"exitLabel": "Terminei"
+			}
+		}
+	},
+	"templates": {
+		"label": "Modelos",
+		"steps": {
+			"welcome": {
+				"title": "Modelos",
+				"description": "O arquivo aberto é um modelo. Troque de modelo pelo nome à esquerda da barra de ferramentas. Os modelos abertos são abas acima da prévia, cada uma com seus tamanhos."
+			},
+			"switcher": {
+				"title": "Seletor de modelos",
+				"description": "Clique no nome atual para navegar, abrir, clonar, excluir ou começar um novo modelo. Salvar guarda suas alterações no que está aberto."
+			},
+			"ratios": {
+				"title": "Proporções",
+				"description": "Quando este modelo tem vários tamanhos, alterne entre 9:16 / 16:9 / 1:1 aqui. Vincule as mesmas chaves de mesclagem em cada um para que uma linha do Merge Data preencha todos os tamanhos."
+			},
+			"complete": {
+				"title": "Modelos prontos",
+				"description": "Atribua cada proporção na geração em massa do pipeline → modelos por proporção. O tutorial de geração em massa explica a tabela."
+			}
+		}
+	},
+	"tracks": {
+		"label": "Faixas e adição de clipes",
+		"steps": {
+			"welcome": {
+				"title": "Faixas e adição de clipes",
+				"description": "Cada linha da linha do tempo é uma faixa. Adicionar faixa escolhe o tipo; o + da faixa é o que entra nela no cursor de reprodução. Este tutorial cobre todos os tipos."
+			},
+			"add-track": {
+				"title": "Adicionar faixa",
+				"description": "Este menu adiciona uma faixa. Você pode ter mais de uma faixa do mesmo tipo. Vamos abri-lo e percorrer os tipos."
+			},
+			"video": {
+				"title": "Vídeo",
+				"description": "Uma faixa de vídeo. O menu + dela: Enviar, Da biblioteca, Usar existente, Cena de IA (texto para vídeo, imagem para vídeo, movimento local), Retrato falante local."
+			},
+			"audio": {
+				"title": "Áudio",
+				"description": "Uma faixa de áudio. + : Enviar, Da biblioteca, Música e efeitos sonoros, Narração de IA."
+			},
+			"image": {
+				"title": "Imagem",
+				"description": "Uma faixa de imagem. + : Enviar, Da biblioteca, Texto para imagem, Imagem para imagem, Compor cena."
+			},
+			"text": {
+				"title": "Texto",
+				"description": "Uma faixa de texto. O + adiciona um título."
+			},
+			"graphics": {
+				"title": "Gráficos",
+				"description": "+ : Forma (retângulo, círculo, elipse, triângulo, seta, linha, estrela), importar SVG, Emoji."
+			},
+			"captions": {
+				"title": "Legendas",
+				"description": "O + adiciona um clipe de legenda ou importa um arquivo de legendas. Gerar a partir do áudio é o botão Legenda do cabeçalho, não este +."
+			},
+			"presenter": {
+				"title": "Apresentador",
+				"description": "+ : Adicionar apresentador… (Inspetor) ou Retrato falante local. O tutorial de Apresentador cobre personagem, roteiro, voz e processamento."
+			},
+			"scene3d": {
+				"title": "Cena 3D",
+				"description": "O + abre as ferramentas 3D no Inspetor."
+			},
+			"object3d": {
+				"title": "Objeto 3D",
+				"description": "O + abre as ferramentas 3D no Inspetor."
+			},
+			"background": {
+				"title": "Fundo",
+				"description": "Uma faixa de cor/preenchimento. Não há menu + de clipe em Fundo."
+			},
+			"lane-plus": {
+				"title": "+ da faixa x + do cabeçalho",
+				"description": "O + no cursor de reprodução é o mesmo menu do + do cabeçalho (usado quando o cursor de reprodução está fora da tela)."
+			},
+			"second-clip": {
+				"title": "Mais de um clipe",
+				"description": "Clique no + de novo — o novo clipe entra depois do que estiver sob o cursor de reprodução. Enviar aceita vários arquivos. Arraste da Biblioteca de mídia para uma faixa compatível."
+			},
+			"video-plus": {
+				"title": "Menu + de vídeo",
+				"description": "Enviar, Da biblioteca, Usar existente, Cena de IA (texto para vídeo, imagem para vídeo, movimento local), Retrato falante local."
+			},
+			"scene-hop": {
+				"title": "Trechos de Cena de IA",
+				"description": "Quando já há uma Cena de IA na faixa, o + adiciona outro trecho a ela — sem menu."
+			},
+			"layers": {
+				"title": "Camadas",
+				"description": "Ao lado de Adicionar faixa: ordem de sobreposição, ocultar e bloquear faixas."
+			},
+			"complete": {
+				"title": "Faixas prontas",
+				"description": "Adicione a faixa e depois use o + no cursor de reprodução. Apresentador e Legendas têm tutoriais mais detalhados no painel de ajuda."
+			}
+		}
+	},
+	"uploads": {
+		"label": "Envios e armazenamento",
+		"steps": {
+			"welcome": {
+				"title": "Envios",
+				"description": "Envie um arquivo para Meus arquivos e veja seus envios recentes. As Fontes do editor são o caminho habitual."
+			},
+			"upload-form": {
+				"title": "Enviar arquivos",
+				"description": "Envie para Meus arquivos: HighLevel, ou a pasta escolhida para envios em Configurações.",
+				"tips": {
+					"0": "Os envios recentes são agrupados em Fotos, Vídeos ou Documentos pelo tipo de arquivo",
+					"1": "Escolha uma pasta no seu próprio armazenamento em Configurações, e os arquivos vão para lá"
+				}
+			},
+			"project-files": {
+				"title": "Navegar pelos arquivos",
+				"description": "Seus envios recentes, agrupados por tipo. Abra ou visualize aqui; gerencie em Meus arquivos."
+			},
+			"complete": {
+				"title": "Tudo pronto!",
+				"description": "Os arquivos enviados aqui podem ser fontes de pipeline."
+			}
+		}
+	},
+	"voices": {
+		"label": "Vozes",
+		"steps": {
+			"welcome": {
+				"title": "Vozes",
+				"description": "Ouça as vozes Kokoro e seus clones, marque um kit para o pipeline aberto ou grave uma amostra para clonar."
+			},
+			"open": {
+				"title": "Abrir Gerar",
+				"description": "Voz é a terceira aba de Gerar. Pressione Abrir Gerar e iremos até lá.",
+				"actionLabel": "Abrir Gerar"
+			},
+			"panel": {
+				"title": "O painel de vozes",
+				"description": "Selecione um pipeline para escolher de quais vozes ele usa. Você ainda pode ouvir e clonar sem um."
+			},
+			"preview": {
+				"title": "Ouvir, kit, clones",
+				"description": "Digite uma frase e clique em Reproduzir. Marque vozes Kokoro ou clonadas para este pipeline. Grave uma amostra para criar um clone."
+			},
+			"complete": {
+				"title": "Vozes prontas",
+				"description": "As narrações e os apresentadores do pipeline usam o kit que você marcou aqui."
+			}
+		}
+	},
+	"website-sources": {
+		"label": "Sites e RSS",
+		"steps": {
+			"websites": {
+				"title": "Sites",
+				"description": "Os sites que você adiciona ficam em Fontes → Sites. As páginas e imagens deles são a base do planejamento de um vídeo."
+			},
+			"rss": {
+				"title": "Feeds RSS",
+				"description": "Os feeds que você adiciona ficam em Fontes → Feeds RSS. Novos artigos chegam aqui e podem virar um vídeo."
+			}
+		}
+	},
+	"welcome": {
+		"label": "Boas-vindas ao app",
+		"steps": {
+			"welcome": {
+				"title": "Boas-vindas!",
+				"description": "Este é um estúdio de vídeo. Edite modelos, gere imagens e vídeos e publique. Aqui vai a visão geral de 60 segundos."
+			},
+			"how-it-works": {
+				"title": "Como funciona",
+				"description": "Quatro etapas, todas em um só lugar: gravações de origem (envios, armazenamento conectado ou Gravar), um pipeline que recorta e gera, revisão na tela e depois agendamento e postagem. Faça cada etapa você mesmo ou passe para a IA.",
+				"tips": {
+					"0": "Os pipelines automatizam recorte, revisão e agendamento",
+					"1": "Tudo também pode ser conduzido de ponta a ponta via MCP"
+				}
+			},
+			"pipeline-rail": {
+				"title": "Seus pipelines",
+				"description": "Esta barra na extrema esquerda se recolhe em seções: clique em um nome para abrir uma. Pipelines, aberta agora, é a base da automação. Cada selo colorido é um pipeline; a cor indica a posição dele na lista, não o nome. Clique em um selo para abri-lo, clique de novo para fechá-lo. O + cria um novo."
+			},
+			"toolbar": {
+				"title": "Barra de ferramentas",
+				"description": "A barra superior tem Pesquisa, Monetização, Gerar, Contas sociais e Chaves de API e acesso MCP. Os Modelos de IA ficam em Configurações. Vamos abrir os que você vai usar primeiro."
+			},
+			"social-button": {
+				"title": "Contas sociais",
+				"description": "Conecte Facebook, Instagram, YouTube, TikTok, LinkedIn e outras para publicar a partir da revisão. Vamos abrir o painel."
+			},
+			"social-panel": {
+				"title": "Conectar uma plataforma",
+				"description": "Entrar em uma plataforma abre uma nova aba: conclua o login lá e depois volte. Você pode compartilhar uma conta para que colegas postem sem o seu login."
+			},
+			"campaigns-button": {
+				"title": "Monetização",
+				"description": "Afiliados é onde você nomeia links para a chamada para ação de um pipeline. Produtos planeja um produto digital de baixo valor. Clipping lista plataformas de clipping com campanhas para participar."
+			},
+			"campaigns-panel": {
+				"title": "Afiliados, Produtos, Clipping",
+				"description": "Nomeie links de afiliado, planeje um produto ou abra as campanhas de uma plataforma de clipping."
+			},
+			"generate-image-button": {
+				"title": "Gerar",
+				"description": "Imagem, Vídeo, Voz, Links e Contas de IA dividem esta janela. Imagem transforma um prompt — ou fotos de referência — em imagens que vão para a sua biblioteca."
+			},
+			"generate-image-panel": {
+				"title": "Texto e referências",
+				"description": "Texto descreve uma imagem. A partir de imagens fixa uma pessoa a partir da foto 1. As imagens geradas vão para a pasta da biblioteca que você escolher."
+			},
+			"generate-video-button": {
+				"title": "Gerar vídeo",
+				"description": "A aba Vídeo cria vídeo com IA: um roteiro (elenco, cenas, fila) na máquina na nuvem, uma entrevista de rua ou movimentos de câmera Locais sobre uma imagem, desenhados neste navegador."
+			},
+			"generate-video-panel": {
+				"title": "Roteiro, Entrevista, Local",
+				"description": "O roteiro é a unidade salva — cenas, elenco e uma fila de renderização. Entrevista de rua filma duas pessoas conversando. Local adiciona um movimento de câmera a uma imagem neste navegador. Os clipes prontos chegam à sua biblioteca."
+			},
+			"voices-button": {
+				"title": "Vozes",
+				"description": "A aba Voz permite ouvir vozes Kokoro, marcar um kit para o pipeline aberto ou gravar uma amostra para clonar."
+			},
+			"voices-preview": {
+				"title": "Ouvir e kit",
+				"description": "Digite uma frase e clique em Reproduzir para ouvir uma voz Kokoro. Marque as vozes que este pipeline deve usar em narrações e apresentadores."
+			},
+			"voices-clone": {
+				"title": "Clonagem de voz",
+				"description": "Novo clone — grave de 5 a 10 segundos, escolha um arquivo da biblioteca ou envie um áudio. Dê um nome e clique em Criar clone de voz. O primeiro uso baixa o modelo (~1,5 GB, depois fica em cache)."
+			},
+			"mcp-button": {
+				"title": "Chaves de API e MCP",
+				"description": "É assim que você deixa o ChatGPT, Claude, Gemini ou Cursor controlarem o estúdio. Vamos abrir para você criar uma chave e ir direto à página de conectores de cada cliente."
+			},
+			"mcp-create": {
+				"title": "Criar uma chave",
+				"description": "Dê um nome à chave (por exemplo ChatGPT ou Claude) e clique em Criar. Copie a URL do MCP que aparece — ela já traz a chave. Este navegador pode copiá-la de novo depois."
+			},
+			"mcp-connectors": {
+				"title": "Adicionar a URL em um cliente",
+				"description": "Abra o ChatGPT, Claude ou Gemini e cole essa URL do MCP no campo de conector personalizado / app conectado. Cada botão vai direto para a página de configurações certa.",
+				"tips": {
+					"0": "Claude: Settings → Connectors → Add custom connector",
+					"1": "ChatGPT: Settings → Connectors → Create (No Auth)",
+					"2": "Gemini: Set up a custom connected app"
+				}
+			},
+			"mcp-claude": {
+				"title": "Claude",
+				"description": "Abre Claude → Add custom connector. Cole a URL do MCP copiada no campo URL e deixe OAuth vazio."
+			},
+			"mcp-chatgpt": {
+				"title": "ChatGPT",
+				"description": "Abre ChatGPT → Create connector. Cole a URL do MCP como Server URL e escolha No Auth."
+			},
+			"mcp-gemini": {
+				"title": "Gemini",
+				"description": "Abre os apps conectados do Gemini. Escolha “Set up a custom connected app” e cole a URL do MCP como o link do app."
+			},
+			"help-panel": {
+				"title": "Tutoriais passo a passo",
+				"description": "Sempre que quiser um tour guiado por um recurso, abra este botão de ajuda (canto inferior direito). Ele lista todos os tutoriais — Pipelines, Faixas, Gerar imagem, Chaves de API e MCP e mais — e você pode repetir qualquer um quando quiser. Pressione ? para os atalhos de teclado, não este painel."
+			},
+			"complete": {
+				"title": "Vamos começar",
+				"description": "Essa é a visão geral. Vamos começar com um tour rápido pelo próprio editor — depois explore Gerar imagem, Vozes e Pipelines pelo painel de ajuda quando quiser."
+			}
+		}
+	},
+	"editor": {
+		"label": "Conhecer o editor",
+		"steps": {
+			"welcome": {
+				"title": "Boas-vindas ao editor",
+				"description": "Um passeio de dois minutos na ordem em que você vai trabalhar: um pipeline, suas fontes, clipes dos seus vídeos, modelos e depois a linha do tempo. Feche quando quiser com o X ou Esc; o botão de ajuda (canto inferior direito) começa de novo."
+			},
+			"pipelines": {
+				"title": "1. Pipelines",
+				"description": "Tudo começa com um pipeline: as gravações, os modelos e as postagens de um programa, marca ou cliente. Cada selo aqui é um pipeline; o + abaixo deles cria um novo. Clique em um selo, ou pressione Próximo e abriremos o seu primeiro (ou criaremos um, se você não tiver nenhum)."
+			},
+			"sources": {
+				"title": "2. Fontes",
+				"description": "O pipeline abre aqui. A aba Fontes é o material com que ele trabalha: vídeos, áudio, fotos, documentos, feeds RSS e sites."
+			},
+			"add-files": {
+				"title": "Adicione seus vídeos",
+				"description": "Adicionar arquivos coloca vídeos deste computador no pipeline."
+			},
+			"open-preview": {
+				"title": "Abra um vídeo",
+				"description": "O olho em um arquivo abre a prévia dele. É lá que você transcreve, indexa e recorta clipes. Clique nele, ou pressione Próximo e abriremos este."
+			},
+			"transcribe": {
+				"title": "3. Transcrever",
+				"description": "Clique em Transcrever para transformar a fala em palavras com tempos. Roda nesta aba do navegador (na primeira vez, pede para baixar o modelo de fala), e as palavras preenchem a coluna da esquerda conforme chegam. Deixe rodando e continue."
+			},
+			"vision-index": {
+				"title": "4. Índice de visão",
+				"description": "Indexar este vídeo encontra rostos, objetos, texto na tela e planos parecidos, para você buscar nas gravações (\"carro vermelho\", \"quadro branco\") e ver o que há em cada momento. Também roda nesta aba."
+			},
+			"clip-from-words": {
+				"title": "5. Recorte pelas palavras",
+				"description": "Depois da transcrição, clique em uma palavra e arraste pelas palavras que você quer. O trecho escolhido acende na linha do tempo acima; depois pressione Próximo."
+			},
+			"clip-selection": {
+				"title": "Recorte",
+				"description": "Recortar transforma o trecho escolhido em um grupo de modelos na aba Gerar, com um modelo para cada tamanho que o pipeline produz. Adicionar à linha do tempo o coloca no modelo que está aberto."
+			},
+			"generate-templates": {
+				"title": "6. Gerar: grupos de modelos",
+				"description": "A aba Gerar guarda os modelos do pipeline. Um grupo de modelos é um vídeo em cada tamanho que o pipeline publica (9:16, 1:1, 16:9…), um modelo por tamanho. Os clipes que você recorta chegam aqui como grupos."
+			},
+			"sizes": {
+				"title": "Tamanhos",
+				"description": "Escolha os tamanhos que este pipeline produz: 9:16 para Reels, TikTok e Shorts, 1:1, 16:9 e outros. Cada grupo ganha um espaço de modelo para cada tamanho."
+			},
+			"new-group": {
+				"title": "Novo grupo de modelos",
+				"description": "Novo adiciona um grupo vazio. Pasta mantém uma série de grupos juntos."
+			},
+			"new-template": {
+				"title": "Novo modelo",
+				"description": "Dentro de um grupo, Em branco em um tamanho cria um novo modelo nesse tamanho e o abre na linha do tempo. Ou carregue um que você já tem na lista acima."
+			},
+			"auto-generation": {
+				"title": "Geração automática",
+				"description": "Abaixo dos modelos, a Geração automática encontra ideias de clipes nas suas fontes transcritas e preenche os modelos para você, em um horário programado ou quando você clica em Gerar ideias agora."
+			},
+			"timeline": {
+				"title": "7. A linha do tempo",
+				"description": "O modelo aberto é montado aqui. Arraste um clipe para movê-lo e arraste as bordas para aparar.",
+				"tips": {
+					"0": "S divide no cursor de reprodução",
+					"1": "Space reproduz e pausa",
+					"2": "Role para dar zoom"
+				}
+			},
+			"add-track": {
+				"title": "Adicione uma faixa",
+				"description": "Uma faixa é uma linha: Vídeo, Áudio, Imagem, Texto, Gráficos, Legendas, Apresentador, 3D e Fundo. Você pode ter várias de um mesmo tipo."
+			},
+			"lane-plus": {
+				"title": "Adicione a uma faixa",
+				"description": "O + de uma faixa adiciona a ela no cursor de reprodução; cada tipo tem seu próprio menu. Você também pode arrastar um arquivo de Fontes ou da Biblioteca de mídia para uma faixa."
+			},
+			"preview": {
+				"title": "Prévia",
+				"description": "Reproduz o modelo enquanto você edita. Clique em uma camada aqui para selecioná-la e arraste-a para o lugar."
+			},
+			"inspector": {
+				"title": "Inspetor",
+				"description": "Selecione um clipe para ver as configurações dele: posição, efeitos, cor, animação e gráficos animados. ⌘K busca nas seções."
+			},
+			"complete": {
+				"title": "Tudo pronto",
+				"description": "Pressione ? para os atalhos de teclado. O botão de ajuda (canto inferior direito) tem mais tutoriais, como Animação e efeitos e Gráficos animados, e o Diretor de IA pode fazer tudo isso por você."
+			}
+		}
+	},
+	"mograph": {
+		"label": "Animação e efeitos",
+		"steps": {
+			"intro": {
+				"title": "Gráficos animados e animação",
+				"description": "Aprenda a criar animações profissionais com keyframes, trajetórias de movimento e efeitos de partículas. Estas seções do Inspetor aparecem para um clipe selecionado, então selecionaremos um na sua linha do tempo se você ainda não tiver feito isso."
+			},
+			"keyframes-inspector": {
+				"title": "Animação com keyframes",
+				"description": "Expanda a seção Keyframes no Inspetor. O Mais (\"Adicionar keyframe em …\") adiciona um keyframe no cursor de reprodução.",
+				"tips": {
+					"0": "Cada propriedade pode ter sua própria curva de animação",
+					"1": "Escolha entre mais de 30 predefinições de suavização para um movimento fluido",
+					"2": "A suavização é editada no Inspetor ou no Editor de keyframes, não na curva da linha do tempo"
+				}
+			},
+			"keyframes-timeline": {
+				"title": "Keyframes na linha do tempo",
+				"description": "Clique na seta de expandir no cabeçalho de qualquer faixa para mostrar as subfaixas de keyframes. Arraste os losangos de keyframe para ajustar o tempo visualmente. A curva entre eles é só para visualização.",
+				"tips": {
+					"0": "Os marcadores em losango mostram as posições dos keyframes",
+					"1": "Arraste na horizontal para mudar o tempo"
+				}
+			},
+			"keyframe-editor": {
+				"title": "Editor de keyframes",
+				"description": "Abra o Editor de keyframes pelo losango da barra de ferramentas (ou Mais / menu nos layouts compactos) para ter controle preciso. Edite curvas de valor, copie/cole keyframes e faça ajustes finos nas animações.",
+				"tips": {
+					"0": "Arraste os pontos de keyframe para ajustar tempo e valor",
+					"1": "Selecione vários keyframes com Shift+clique",
+					"2": "Aplique predefinições de suavização aos keyframes selecionados"
+				}
+			},
+			"motion-path": {
+				"title": "Trajetórias de movimento",
+				"description": "Ative Trajetória de movimento, depois clique em Editar trajetória na tela e desenhe uma trajetória na prévia; o clipe a segue enquanto é animado.",
+				"tips": {
+					"0": "Clique na tela para adicionar pontos à trajetória",
+					"1": "Arraste as alças de controle para curvar a trajetória",
+					"2": "Ótimo para logos voando e texto dinâmico"
+				}
+			},
+			"particle-effects": {
+				"title": "Efeitos de partículas",
+				"description": "Adicione efeitos de partículas cinematográficos como confete, brilhos, poeira e explosões. Eles ficam na seção Efeitos de partículas do Inspetor.",
+				"tips": {
+					"0": "Escolha efeitos predefinidos ou personalize",
+					"1": "Ajuste a quantidade, a velocidade e as cores das partículas",
+					"2": "Defina quando os efeitos aparecem"
+				}
+			},
+			"emphasis-animations": {
+				"title": "Animações de ênfase",
+				"description": "Destaque elementos com animações que chamam a atenção. Pulsar, quicar, tremer, balançar e mais — perfeitas para realçar conteúdo importante.",
+				"tips": {
+					"0": "Mais de 20 predefinições de ênfase embutidas",
+					"1": "Defina a duração e o número de repetições",
+					"2": "Combine com animações de entrada/saída"
+				}
+			},
+			"text-animations": {
+				"title": "Predefinições de animação de texto",
+				"description": "Selecione um clipe de texto para ver esta seção. Os caracteres podem aparecer gradualmente, deslizar, quicar ou surgir com efeito de máquina de escrever.",
+				"tips": {
+					"0": "Mais de 15 estilos de animação de texto",
+					"1": "Animação por caractere ou por palavra",
+					"2": "Personalize o tempo e a suavização"
+				}
+			},
+			"complete": {
+				"title": "Comece a animar!",
+				"description": "Você está pronto para criar gráficos animados profissionais. Selecione um clipe e comece a experimentar com keyframes e efeitos. Dividir é S — não há atalho K para keyframes.",
+				"tips": {
+					"0": "Use o Mais no Inspetor para adicionar um keyframe no cursor de reprodução",
+					"1": "Pressione ? para os atalhos de teclado",
+					"2": "Combine efeitos para criar animações únicas"
+				}
+			}
+		}
+	},
+	"motion-graphics": {
+		"label": "Gráficos animados",
+		"steps": {
+			"intro": {
+				"title": "Gráficos animados",
+				"description": "Escolha um Visual uma vez e cada gráfico entra voando, fica ao lado de quem fala e sai com tempo, cores e sons combinando. A seção Movimento aparece para um clipe selecionado, então selecionaremos um se você ainda não tiver feito isso."
+			},
+			"motion-section": {
+				"title": "A seção Movimento",
+				"description": "Todo clipe tem uma. O menu Visual define o estilo do projeto; abra Avançado para Entrada, Repouso, Ocioso, Saída, Moldura, Trajetória, Ênfase, Velocidade, um seletor Seguir e as opções Sombra, Evitar rosto, Som e Ajustar à batida. Cada mudança de controle é um passo de desfazer.",
+				"tips": {
+					"0": "Um clipe com keyframes feitos à mão mostra Personalizado até você mudar um controle",
+					"1": "As opções do Projeto (sons, ajustar à batida, evitar rosto, densidade) valem para a linha do tempo inteira",
+					"2": "Salvar como meu gráfico guarda os clipes selecionados em Meus, no painel de gráficos"
+				}
+			},
+			"graphics-library": {
+				"title": "O painel Gráficos animados",
+				"description": "Mais de trinta tipos em grupos: clipes flutuantes, molduras de celular e notebook, diagramas, palavras-chave em destaque, terços inferiores, adesivos, partículas e seus próprios arquivos Lottie, mais os gráficos que você salvou (Meus) e os da sua equipe. Clique em um bloco para adicioná-lo no cursor de reprodução ou arraste-o para uma faixa.",
+				"tips": {
+					"0": "Um tipo com imagem usa o item destacado na Biblioteca de mídia",
+					"1": "Tipos de texto pedem as palavras quando você clica neles"
+				}
+			}
+		}
+	}
+}

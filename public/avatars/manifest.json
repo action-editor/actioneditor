@@ -1,0 +1,57 @@
+{
+  "$comment": "Preset VRM avatar library for the AI Presenter feature. All bundled avatars are CC0-licensed from the 100Avatars collection (opensourceavatars.com). Users can also browse more at opensourceavatars.com or create their own at studio.m3org.com and upload a .vrm file.",
+  "version": 2,
+  "format": "vrm",
+  "browseMoreUrl": "https://opensourceavatars.com",
+  "createYourOwnUrl": "https://studio.m3org.com",
+  "avatars": [
+    {
+      "id": "rose",
+      "label": "Rose",
+      "file": "/avatars/rose.vrm",
+      "thumbnail": "/avatars/thumbs/rose.gif"
+    },
+    {
+      "id": "robert",
+      "label": "Robert",
+      "file": "/avatars/robert.vrm",
+      "thumbnail": "/avatars/thumbs/robert.gif"
+    },
+    {
+      "id": "olivia",
+      "label": "Olivia",
+      "file": "/avatars/olivia.vrm",
+      "thumbnail": "/avatars/thumbs/olivia.gif"
+    },
+    {
+      "id": "erika",
+      "label": "Erika",
+      "file": "/avatars/erika.vrm",
+      "thumbnail": "/avatars/thumbs/erika.gif"
+    },
+    {
+      "id": "kate",
+      "label": "Kate",
+      "file": "/avatars/kate.vrm",
+      "thumbnail": "/avatars/thumbs/kate.gif"
+    },
+    {
+      "id": "david",
+      "label": "David",
+      "file": "/avatars/david.vrm",
+      "thumbnail": "/avatars/thumbs/david.gif"
+    },
+    {
+      "id": "chad",
+      "label": "Chad",
+      "file": "/avatars/chad.vrm",
+      "thumbnail": "/avatars/thumbs/chad.gif"
+    },
+    {
+      "id": "astronaut",
+      "label": "Astronaut",
+      "file": "/avatars/astronaut.vrm",
+      "thumbnail": "/avatars/thumbs/astronaut.gif"
+    }
+  ]
+}

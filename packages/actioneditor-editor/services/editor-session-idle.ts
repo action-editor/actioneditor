@@ -1,0 +1,462 @@
+"use client";
+
+/**
+ * Park a background session that has gone quiet.
+ *
+ * A realm holding a template costs memory whether or not anyone is editing it, so
+ * after a minute with no agent activity the session saves itself and hibernates:
+ * the row survives, the template keeps the edits, and the memory goes back. The
+ * next edit for that session wakes it again with no user action — which is what
+ * makes a five-slot cache feel like unlimited open templates.
+ *
+ * Saving *before* hibernating is the whole contract, and it happens only after
+ * the project exists, only if the realm has edits, and only over the version of
+ * the template the realm loaded. The order is fixed: the realm claims the start job, that
+ * job builds the canvas, and only then may this module write a template. A
+ * session that has never been saved is written under the pipeline's name and
+ * added as a template group on the pipeline selected in the editor. With
+ * nothing selected, the draft joins the account's Unfiled pipeline so these
+ * templates stay together. A failed save leaves the realm up.
+ */
+
+import {
+	draftTemplateName,
+	IDLE_HIBERNATE_MS,
+} from "@/lib/mcp/editor-session-lifecycle";
+import { TemplateChangedError } from "@/lib/template/version";
+import { getEditorHost } from "@/packages/editor-host";
+import {
+	hasActiveJob,
+	heldEditorSession,
+	isSessionProjectReady,
+	msSinceSessionActivity,
+	noteHeldSessionTemplate,
+	releaseEditorSession,
+	sessionHasEdits,
+	sessionProjectTitle,
+} from "./editor-session-realm";
+
+/** How often to check. Well under the idle window, cheap enough to ignore. */
+const CHECK_MS = 15_000;
+
+/** Pipeline that collects drafts saved while the editor has nothing selected. */
+const UNFILED_PIPELINE_NAME = "Unfiled";
+
+/**
+ * Same-origin realms talk over this channel so the host can ask a realm to park
+ * *before* tearing its iframe down. Unmounting first would destroy unsaved edits
+ * with no chance to write them, which is the one failure this whole cache cannot
+ * recover from.
+ */
+const PARK_CHANNEL = "editor-session-park";
+
+type ParkMessage =
+	| { kind: "park"; sessionId: string }
+	| { kind: "parked"; sessionId: string };
+
+/** One channel per realm: a new one per message would leak a port each time. */
+let bus: BroadcastChannel | null = null;
+
+function channel(): BroadcastChannel | null {
+	if (typeof BroadcastChannel === "undefined") return null;
+	if (!bus) bus = new BroadcastChannel(PARK_CHANNEL);
+	return bus;
+}
+
+async function sessionJobWaiting(sessionId: string): Promise<boolean> {
+	try {
+		const res = await fetch("/api/mcp/jobs", { credentials: "include" });
+		if (!res.ok) return false;
+		const body = (await res.json()) as {
+			jobs?: Array<{ args?: { __sessionId?: string } }>;
+		};
+		return (body.jobs ?? []).some((job) => job.args?.__sessionId === sessionId);
+	} catch {
+		return false;
+	}
+}
+
+async function saveHeldSession(templateId: string): Promise<void> {
+	const [
+		{ buildFullEditorContext },
+		{ editorSaveTemplate },
+		{ assertSaveTarget },
+		{ useProjectStore },
+	] = await Promise.all([
+		import("../editor/generate/controls"),
+		import("./mcp-editor-ops"),
+		import("./project-template-binding"),
+		import("../stores/project-store"),
+	]);
+	// The held session is re-adopted only after a tab switch has loaded the next
+	// template, so for that long it names the previous one while the store holds
+	// the next. Parking then would write the next template over the previous.
+	assertSaveTarget(
+		useProjectStore.getState().project.id,
+		templateId,
+		"editor-session",
+	);
+	const name = sessionProjectTitle();
+	// This copy is only safe to write over the version it came from: the save
+	// sends the version this realm loaded or last saved (editorSaveTemplate does
+	// that unless told otherwise), and the row wins when another tab saved an
+	// edit since. A rename or a change of projects in between is not an edit, so
+	// the save goes ahead on the row's new version.
+	await editorSaveTemplate(buildFullEditorContext(), {
+		templateId,
+		// Keep the name editor_begin gave this video. Omitting it makes the
+		// save fall through to the in-memory project name, which is "Untitled"
+		// when this realm did not build the canvas, and the pipeline then
+		// shows Untitled 5 instead of the video the agent saved.
+		...(name ? { name } : {}),
+	});
+}
+
+/** The name a realm's edits are kept under when their template moved on. */
+export function recoveryCopyName(title: string): string {
+	const base = title.trim() || "Untitled";
+	return `${base} (unsaved edits)`;
+}
+
+/**
+ * Keep this realm's project as a new template in Unfiled, so edits made after
+ * a template was saved elsewhere are not lost when the realm parks. Returns
+ * the copy's template id.
+ */
+async function saveRecoveryCopy(title: string): Promise<string> {
+	const [{ buildFullEditorContext }, { editorSaveTemplate }] =
+		await Promise.all([
+			import("../editor/generate/controls"),
+			import("./mcp-editor-ops"),
+		]);
+	const pipelineId = await unfiledPipelineId();
+	const saved = await editorSaveTemplate(buildFullEditorContext(), {
+		name: recoveryCopyName(title),
+		asNew: true,
+		...(pipelineId ? { pipelineId } : {}),
+	});
+	return saved.templateId;
+}
+
+/**
+ * A park whose save was refused because the template moved on: keep the
+ * realm's edits as a copy, and put the session back on its own template
+ * whether or not that worked (the copy's save points it at the copy). A copy
+ * that cannot be saved throws, so the park stops before hibernating: parking
+ * would throw the edits away, and an idle realm tries again every 15 s.
+ */
+export async function keepDroppedEdits(steps: {
+	templateId: string;
+	saveCopy: () => Promise<string>;
+	restore: () => void;
+}): Promise<string> {
+	let copyId: string;
+	try {
+		copyId = await steps.saveCopy();
+	} catch (err) {
+		console.warn(
+			"[editor-session] could not keep this realm's unsaved edits as a copy; not parking",
+			err,
+		);
+		throw err;
+	} finally {
+		steps.restore();
+	}
+	console.warn(
+		`[editor-session] template ${steps.templateId} changed since this realm loaded it; its unsaved edits were saved as template ${copyId}, then parked`,
+	);
+	return copyId;
+}
+
+/**
+ * The save half of a park. A realm with no edits has nothing to write. One whose
+ * template moved on underneath it gives up its copy: the row holds someone's newer
+ * save, and writing over it is how a saved edit disappeared with the screen still
+ * showing it. Any other failure propagates, and the realm stays up to retry.
+ */
+export async function parkSave(opts: {
+	edited: boolean;
+	save: () => Promise<void>;
+}): Promise<"skipped" | "saved" | "dropped"> {
+	if (!opts.edited) return "skipped";
+	try {
+		await opts.save();
+		return "saved";
+	} catch (err) {
+		if (err instanceof TemplateChangedError) return "dropped";
+		throw err;
+	}
+}
+
+async function hibernate(
+	sessionId: string,
+	draft?: { templateId: string; title: string },
+): Promise<void> {
+	if (!getEditorHost().sync.account) return;
+	const res = await fetch("/api/editor/sessions", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		credentials: "include",
+		body: JSON.stringify({
+			action: "hibernate",
+			sessionId,
+			...(draft ? { templateId: draft.templateId, title: draft.title } : {}),
+		}),
+	});
+	if (!res.ok) {
+		throw new Error(`hibernate failed (${res.status})`);
+	}
+}
+
+/**
+ * "Launch", then "Launch 2" once that name is already a template. No pipeline
+ * yet falls back to "Untitled" so the session can still be parked.
+ */
+async function draftName(pipelineId: string): Promise<string> {
+	const { buildFullEditorContext } = await import(
+		"../editor/generate/controls"
+	);
+	let pipelineName = "Untitled";
+	if (pipelineId) {
+		try {
+			const res = await fetch("/api/pipeline-configs", {
+				credentials: "include",
+			});
+			if (res.ok) {
+				const data = (await res.json()) as {
+					configs?: Array<{ id?: string; name?: string }>;
+				};
+				const hit = (data.configs ?? []).find((c) => c.id === pipelineId);
+				const name = hit?.name?.trim();
+				if (name) pipelineName = name;
+			}
+		} catch {
+			// The number still disambiguates; the name falls back to Untitled.
+		}
+	}
+	const ctx = buildFullEditorContext();
+	const qs = ctx.templatesApiQuery ? `?${ctx.templatesApiQuery}` : "";
+	let taken: string[] = [];
+	try {
+		const res = await fetch(`${ctx.templatesApiBase}${qs}`, {
+			credentials: "include",
+		});
+		if (res.ok) {
+			const data = (await res.json()) as
+				| { templates?: Array<{ name?: string }> }
+				| Array<{ name?: string }>;
+			const list = Array.isArray(data) ? data : (data.templates ?? []);
+			taken = list
+				.map((t) => (typeof t.name === "string" ? t.name : ""))
+				.filter(Boolean);
+		}
+	} catch {
+		taken = [];
+	}
+	return draftTemplateName(pipelineName, taken);
+}
+
+type PipelineConfigRow = { id?: string; name?: string };
+
+async function listPipelines(): Promise<PipelineConfigRow[]> {
+	const res = await fetch("/api/pipeline-configs", { credentials: "include" });
+	if (!res.ok) return [];
+	const data = (await res.json()) as { configs?: PipelineConfigRow[] };
+	return data.configs ?? [];
+}
+
+/**
+ * The pipeline these drafts share when the editor has none selected. Created
+ * once per account and reused, so unfiled templates sit together instead of
+ * each becoming a pipeline of its own.
+ */
+async function unfiledPipelineId(): Promise<string | null> {
+	const existing = (await listPipelines()).find(
+		(c) =>
+			c.name?.trim().toLowerCase() === UNFILED_PIPELINE_NAME.toLowerCase() &&
+			c.id,
+	);
+	if (existing?.id) return existing.id;
+	const res = await fetch("/api/pipeline-configs", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		credentials: "include",
+		body: JSON.stringify({ name: UNFILED_PIPELINE_NAME }),
+	});
+	if (!res.ok) return null;
+	const data = (await res.json()) as { config?: { id?: string } };
+	return data.config?.id ?? null;
+}
+
+/**
+ * Save this realm's session and park it. Returns false when the save fails, in
+ * which case the caller must keep the realm alive. A session with no template
+ * yet is saved first, under the pipeline's name.
+ */
+export async function parkHeldSession(): Promise<boolean> {
+	const held = heldEditorSession();
+	if (!held) return false;
+	// Claim, then build, then save. The realm adopts its session at boot so it
+	// can take the start job; the store is still the blank default canvas until
+	// that job (or a template load) finishes. Parking here would file that blank
+	// canvas and tear the realm down before the job is claimed.
+	if (!isSessionProjectReady()) return false;
+	// An edit queued for this session has to be claimed here. Starting the
+	// save would block the relay until hibernate, and the edit would sit
+	// unclaimed until it was declared stalled.
+	if (await sessionJobWaiting(held.sessionId)) return false;
+	try {
+		if (held.templateId) {
+			// Bound here too: a realm can hold a template its row never heard of
+			// (an autosave after editor_begin). Without it the row hibernates with no
+			// template, and the next edit is told the saved work is gone.
+			const templateId = held.templateId;
+			const outcome = await parkSave({
+				edited: sessionHasEdits(),
+				save: () => saveHeldSession(templateId),
+			});
+			if (outcome === "dropped") {
+				// The row keeps the newer save; this realm's edits become a copy.
+				await keepDroppedEdits({
+					templateId,
+					saveCopy: () => saveRecoveryCopy(sessionProjectTitle() ?? ""),
+					restore: () => noteHeldSessionTemplate(templateId),
+				});
+			}
+			await hibernate(held.sessionId, {
+				templateId: held.templateId,
+				title: sessionProjectTitle() ?? "",
+			});
+		} else {
+			const [
+				{ buildFullEditorContext },
+				{ editorSaveTemplate },
+				{ resolveSelectedPipelineId },
+			] = await Promise.all([
+				import("../editor/generate/controls"),
+				import("./mcp-editor-ops"),
+				import("../editor/assign-saved-template-pipeline"),
+			]);
+			// The rail's selection, including the one persisted in this browser.
+			// A hidden realm does not have the Generate store, but it shares
+			// localStorage with the tab the user is looking at.
+			const pipelineId =
+				resolveSelectedPipelineId() ??
+				(await unfiledPipelineId());
+			if (!pipelineId) {
+				throw new Error(
+					"Could not find or create the Unfiled pipeline for this draft",
+				);
+			}
+			const name = await draftName(pipelineId);
+			// A new row by intent: a save without a templateId now goes back onto
+			// the template the project came from, and this session has none.
+			const saved = await editorSaveTemplate(
+				buildFullEditorContext(),
+				{ name, pipelineId, asNew: true },
+			);
+			if (!saved.pipelineId) {
+				throw new Error(
+					"The draft was saved but not added to the selected pipeline",
+				);
+			}
+			await hibernate(held.sessionId, {
+				templateId: saved.templateId,
+				title: saved.name,
+			});
+		}
+		releaseEditorSession();
+		channel()?.postMessage({
+			kind: "parked",
+			sessionId: held.sessionId,
+		} satisfies ParkMessage);
+		return true;
+	} catch (err) {
+		console.warn("[editor-session] park failed", err);
+		return false;
+	}
+}
+
+/**
+ * Park on request from the host (it needs this realm's slot for a template the
+ * agent is editing right now). Call in any realm that holds one session.
+ */
+export function listenForParkRequests(opts: {
+	onParked?: () => void;
+}): () => void {
+	const target = channel();
+	if (!target) return () => {};
+	const onMessage = (ev: MessageEvent<ParkMessage>) => {
+		const msg = ev.data;
+		if (msg?.kind !== "park") return;
+		const held = heldEditorSession();
+		if (!held || held.sessionId !== msg.sessionId) return;
+		void parkHeldSession().then((ok) => {
+			if (ok) opts.onParked?.();
+		});
+	};
+	target.addEventListener("message", onMessage);
+	return () => target.removeEventListener("message", onMessage);
+}
+
+/** Host side: ask the realm holding `sessionId` to save and hibernate. */
+export function requestSessionPark(sessionId: string): void {
+	channel()?.postMessage({ kind: "park", sessionId } satisfies ParkMessage);
+}
+
+/** Host side: learn when a realm finished parking, so its frame can be dropped. */
+export function subscribeSessionParked(
+	onParked: (sessionId: string) => void,
+): () => void {
+	const target = channel();
+	if (!target) return () => {};
+	const onMessage = (ev: MessageEvent<ParkMessage>) => {
+		if (ev.data?.kind === "parked") onParked(ev.data.sessionId);
+	};
+	target.addEventListener("message", onMessage);
+	return () => target.removeEventListener("message", onMessage);
+}
+
+/**
+ * Watch this realm and hibernate its session once it has been idle.
+ *
+ * Returns a stop function. Only meaningful in a realm that holds one session (a
+ * hidden iframe or a worker session page) — the tab the user is looking at is not
+ * a cache entry and is never parked.
+ */
+export function startSessionIdleHibernation(opts: {
+	/** Called after the session is parked, so the host can drop this realm. */
+	onHibernated?: () => void;
+	idleMs?: number;
+	/** Checked each tick; once false the watcher stops without parking. */
+	isActive?: () => boolean;
+}): () => void {
+	let stopped = false;
+	let parking = false;
+	const idleMs = opts.idleMs ?? IDLE_HIBERNATE_MS;
+
+	const timer = setInterval(() => {
+		if (stopped || parking) return;
+		if (opts.isActive && !opts.isActive()) {
+			stopped = true;
+			clearInterval(timer);
+			return;
+		}
+		if (hasActiveJob()) return;
+		if (!isSessionProjectReady()) return;
+		if (msSinceSessionActivity() < idleMs) return;
+		if (!heldEditorSession()) return;
+		parking = true;
+		void parkHeldSession().then((ok) => {
+			if (ok) opts.onHibernated?.();
+			// A failed save must not be followed by a hibernate that strands the
+			// edits: stay live and try again on the next tick.
+			else parking = false;
+		});
+	}, CHECK_MS);
+
+	return () => {
+		stopped = true;
+		clearInterval(timer);
+	};
+}

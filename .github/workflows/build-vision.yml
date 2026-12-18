@@ -1,0 +1,154 @@
+name: Build Vision
+
+# The SaladCloud vision image (`action-editor-vision`): every weight
+# baked, no Chrome, no Comfy. Salad has no runtime pack, so a
+# worker source change rebuilds this image; the weight layers are cached in
+# the registry and only the source tail is rebuilt and pushed.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "workers/vision/**"
+      # Salad's deploy config and docs, never COPY'd into the image.
+      - "!workers/vision/salad-container-group.json"
+      - "!workers/vision/**/*.md"
+      - "workers/ai-image-video/src/**"
+      - "workers/ai-image-video/scripts/bake-vision-weights.sh"
+      - "workers/ai-image-video/scripts/install-translate.sh"
+      - "workers/ai-image-video/scripts/fetch-translate-models.mjs"
+      - "workers/ai-image-video/scripts/check-ffmpeg-lgpl.sh"
+      # Our FFmpeg (scripts/desktop/ffmpeg-lgpl, target linux-x64-server).
+      - "workers/ai-image-video/vendor/ffmpeg/**"
+      - "workers/ai-image-video/scripts/install-ffmpeg-lgpl.sh"
+      - "workers/ai-image-video/package.json"
+      - ".github/workflows/build-vision.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: build-vision-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # The bake is about 13 GB of weights plus the layer export. A standard
+    # runner has ~14 GB free before the reclaim below; set SALAD_BUILD_RUNNER
+    # to a larger runner label if the export still runs out of disk.
+    runs-on: ${{ vars.SALAD_BUILD_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          df -h /
+          free_gb=$(df -Pk / | awk 'NR==2 {print int($4/1048576)}')
+          if [ "${free_gb:-0}" -ge 60 ]; then
+            echo "${free_gb}GB free on / — skipping cleanup."
+            exit 0
+          fi
+          echo "${free_gb}GB free on / — reclaiming unused toolchains."
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /opt/hostedtoolcache \
+            /usr/local/share/powershell \
+            /usr/share/swift \
+            /opt/az \
+            /usr/lib/jvm || true
+          sudo docker system prune -af >/dev/null 2>&1 || true
+          df -h /
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Short sha for the marker file
+        id: pin
+        run: echo "short=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/action-editor-vision
+          tags: |
+            type=raw,value=vision
+            type=sha,prefix=vision-sha-
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./workers/vision/Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,push=true,compression=gzip,compression-level=1
+          # The package before the 2026-12-02 rename, so the first build under the new name reuses its layers.
+          cache-from: |
+            type=registry,ref=ghcr.io/${{ github.repository_owner }}/action-editor-vision:vision
+            type=registry,ref=ghcr.io/${{ github.repository_owner }}/extensible-content-vision:vision
+          cache-to: type=inline
+          # From the environment, so an unset HF_TOKEN is an empty secret
+          # rather than the "hf_token= is not a valid secret" warning.
+          secret-envs: |
+            hf_token=HF_TOKEN
+          # The model mirror the image fetches from (no default in the Dockerfile).
+          build-args: |
+            WORKER_IMAGE_TAG=vision-sha-${{ steps.pin.outputs.short }}
+            HF_MIRROR_BASE=${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}/storage/v1/object/public/${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+
+      # The group's image is set in the Salad portal; the pin records which
+      # immutable tag the floating `vision` tag points at (docs/salad-vision.md).
+      - name: Publish vision image pin
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MODEL_BUCKET: ${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+          PIN_TAG: vision-sha-${{ steps.pin.outputs.short }}
+          PIN_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${{ github.repository_owner }}/action-editor-vision"
+          BODY="$(jq -n \
+            --arg tag "$PIN_TAG" \
+            --arg digest "$PIN_DIGEST" \
+            --arg image "${IMAGE}:${PIN_TAG}" \
+            --arg floating "${IMAGE}:vision" \
+            --arg gitSha "$GITHUB_SHA" \
+            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{tag:$tag,digest:$digest,image:$image,floating:$floating,gitSha:$gitSha,publishedAt:$publishedAt}')"
+          echo "### vision image pin" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$BODY" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "Skipping pin upload (no Supabase secrets)."
+            exit 0
+          fi
+          URL="${SUPABASE_URL%/}/storage/v1/object/${MODEL_BUCKET}/vision-image.json"
+          curl -sS -f -X POST "$URL" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "x-upsert: true" \
+            --data "$BODY"

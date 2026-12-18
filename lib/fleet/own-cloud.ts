@@ -1,0 +1,478 @@
+/**
+ * A user's own cloud machine (RunPod pod, Hugging Face Space, Modal app)
+ * running the browser-editor image for that user's jobs only. It is a
+ * dedicated box (dedicated_user_id = owner) with provider runpod / hf_space /
+ * modal, so the scheduler, claim and entitlement gate already give it only its
+ * owner's work and charge no credits (lib/fleet/entitlement-gate.ts
+ * boxBelongsToUser).
+ *
+ * What this adds: a worker job of the owner's that the machine can run is
+ * held for it (pinned, `__ownCloudSince`) and the machine is woken; after
+ * OWN_CLOUD_WAIT_MS with the machine still down, the cron releases the hold
+ * and our cloud takes it on the usual plan rules.
+ *
+ * Nothing here runs for a user without an own_cloud_connections row.
+ * Server only.
+ */
+
+import { requireAppOrigin } from "@/lib/site/app-origin";
+import { randomBytes } from "node:crypto";
+import { isLegacyV1 } from "@/lib/credentials/legacy-v1";
+import { open as openSealed, seal } from "@/lib/credentials/seal";
+import { decryptMachineKey } from "@/lib/gpu/machine-connection";
+import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
+import { laneForTool, runnerKindForMachine, runnerKindsFor, type RunnerKind } from "@/lib/mcp/job-lanes";
+import type { getServiceSupabase } from "@/lib/supabase/service";
+import {
+	holdArgs,
+	isOwnCloudHost,
+	OWN_CLOUD_HOSTS,
+	OWN_CLOUD_WAIT_ARG,
+	OWN_CLOUD_WAKE_EVERY_MS,
+	ownCloudControlBase,
+	ownCloudHoldExpired,
+	ownCloudMachineUp,
+	type OwnCloudHost,
+	releaseHold,
+	shouldHoldForOwnCloud,
+} from "./own-cloud-hosts";
+import { RunpodClient, runpodNeedsStart } from "./providers/runpod";
+import { DEFAULT_REGISTRY_OWNER } from "./clore-image";
+import { buildCreateOrderEnv, parseFleetEnv } from "./env";
+import { familyImageRef } from "./image-family";
+import { asMachine } from "./registry";
+import type { MachineView } from "./types";
+import { publicFetch } from "@/lib/util/url-bytes";
+
+type ServiceClient = ReturnType<typeof getServiceSupabase>;
+
+export interface OwnCloudConnection {
+	userId: string;
+	host: OwnCloudHost;
+	instanceId: string;
+	podId: string | null;
+	gpu: string | null;
+	wakeUrl: string | null;
+	secretCiphertext: string | null;
+	idleMinutes: number;
+	enabled: boolean;
+	lastWakeAt: number | null;
+	lastError: string | null;
+}
+
+function asConnection(row: Record<string, unknown>): OwnCloudConnection | null {
+	if (!isOwnCloudHost(row.host)) return null;
+	const wake = row.last_wake_at ? Date.parse(String(row.last_wake_at)) : Number.NaN;
+	return {
+		userId: String(row.user_id),
+		host: row.host,
+		instanceId: String(row.instance_id),
+		podId: (row.pod_id as string | null) ?? null,
+		gpu: (row.gpu as string | null) ?? null,
+		wakeUrl: (row.wake_url as string | null) ?? null,
+		secretCiphertext: (row.secret_ciphertext as string | null) ?? null,
+		idleMinutes: Number(row.idle_minutes) || 15,
+		enabled: row.enabled !== false,
+		lastWakeAt: Number.isFinite(wake) ? wake : null,
+		lastError: (row.last_error as string | null) ?? null,
+	};
+}
+
+export async function listOwnCloudConnections(
+	supabase: ServiceClient,
+	userId: string,
+): Promise<OwnCloudConnection[]> {
+	const { data } = await supabase.from("own_cloud_connections").select("*").eq("user_id", userId);
+	return (data ?? []).map((r) => asConnection(r)).filter((c): c is OwnCloudConnection => c != null);
+}
+
+export async function loadOwnCloudMachine(
+	supabase: ServiceClient,
+	instanceId: string,
+): Promise<MachineView | null> {
+	const { data } = await supabase
+		.from("worker_instances")
+		.select("*")
+		.eq("instance_id", instanceId)
+		.maybeSingle();
+	return data ? asMachine(data, {}) : null;
+}
+
+/**
+ * The kind of runner the machine claims as. Before its first heartbeat the
+ * tier is unknown: a RunPod GPU is taken as a full editor, a Space or Modal
+ * app (CPU unless the user chose otherwise) as the light one.
+ */
+export function ownCloudRunnerKind(conn: OwnCloudConnection, machine: MachineView | null): RunnerKind {
+	if (machine?.llmTier) {
+		const kind = runnerKindForMachine(machine);
+		if (kind) return kind;
+	}
+	if (conn.host === "runpod" || (conn.host === "modal" && conn.gpu)) return "box_chrome";
+	return "box_chrome_light";
+}
+
+/** Order: a machine that is up, then RunPod (GPU), then the rest. */
+async function pickConnection(
+	supabase: ServiceClient,
+	userId: string,
+	now: number,
+): Promise<{ conn: OwnCloudConnection; machine: MachineView | null } | null> {
+	const conns = (await listOwnCloudConnections(supabase, userId)).filter((c) => c.enabled);
+	if (conns.length === 0) return null;
+	const withMachines = await Promise.all(
+		conns.map(async (conn) => ({ conn, machine: await loadOwnCloudMachine(supabase, conn.instanceId) })),
+	);
+	withMachines.sort((a, b) => {
+		const up = Number(Boolean(b.machine && ownCloudMachineUp(b.machine, now))) -
+			Number(Boolean(a.machine && ownCloudMachineUp(a.machine, now)));
+		if (up !== 0) return up;
+		return OWN_CLOUD_HOSTS.indexOf(a.conn.host) - OWN_CLOUD_HOSTS.indexOf(b.conn.host);
+	});
+	return withMachines[0] ?? null;
+}
+
+/**
+ * Called when the relay hands a job to the worker with no box chosen. If the
+ * user has an own cloud machine that can run it, returns the args holding it
+ * for that machine and wakes the machine; otherwise null (nothing changes).
+ */
+export async function holdForOwnCloud(
+	supabase: ServiceClient,
+	opts: { userId: string; tool: string; args: Record<string, unknown> },
+	now = Date.now(),
+): Promise<{ args: Record<string, unknown>; host: OwnCloudHost; up: boolean } | null> {
+	const picked = await pickConnection(supabase, opts.userId, now);
+	if (!picked) return null;
+	const kind = ownCloudRunnerKind(picked.conn, picked.machine);
+	// Clip ideas or social copy on a HighLevel workflow's key need only an editor page: the key
+	// answers through a one-job pass, so a CPU Space's light tier runs them too (scheduler.ts).
+	const keyedPage =
+		(opts.tool === "clip_generate_ideas" || opts.tool === "generate_social_meta") &&
+		hasWorkflowKeyArg(opts.args) &&
+		(kind === "box_chrome" || kind === "box_chrome_light");
+	// A room or bake only for a Space that reported Blender (studio-space-blender.md stage 4); one
+	// without it would hold work for minutes that it can never run.
+	const servesJob =
+		keyedPage ||
+		(runnerKindsFor(opts.tool, opts.args).includes(kind) &&
+			(laneForTool(opts.tool, opts.args) !== "blender" || (await ownCloudRunsBlender(supabase, opts.userId))));
+	if (!shouldHoldForOwnCloud({ args: opts.args, servesJob })) return null;
+	const up = Boolean(picked.machine && ownCloudMachineUp(picked.machine, now));
+	if (!up) void wakeOwnCloud(supabase, picked.conn, now).catch(() => {});
+	return { args: holdArgs(opts.args, picked.conn.instanceId, now), host: picked.conn.host, up };
+}
+
+/**
+ * The user's own machines the app can call directly (a Space's /control
+ * routes), up now, with their control tokens. Empty for everyone else.
+ */
+export async function ownCloudControlTargets(
+	supabase: ServiceClient,
+	userId: string,
+	now = Date.now(),
+): Promise<{ instanceId: string; url: string; token: string }[]> {
+	const out: { instanceId: string; url: string; token: string }[] = [];
+	for (const conn of await listOwnCloudConnections(supabase, userId)) {
+		const url = conn.enabled ? ownCloudControlBase(conn) : null;
+		if (!url) continue;
+		const machine = await loadOwnCloudMachine(supabase, conn.instanceId);
+		if (!machine?.controlToken || machine.dedicatedUserId !== userId) continue;
+		if (!ownCloudMachineUp(machine, now)) continue;
+		out.push({ instanceId: conn.instanceId, url, token: machine.controlToken });
+	}
+	return out;
+}
+
+/**
+ * The user has an own cloud machine that reported Blender (`comfy_set_cuboid`, a Docker Space built
+ * after studio-space-blender.md stage 4), even while it sleeps: their rooms and bakes go there first
+ * (D3), held for it and the machine woken (holdForOwnCloud).
+ */
+export async function ownCloudRunsBlender(supabase: ServiceClient, userId: string): Promise<boolean> {
+	const ids = (await listOwnCloudConnections(supabase, userId)).filter((c) => c.enabled).map((c) => c.instanceId);
+	if (ids.length === 0) return false;
+	const { data } = await supabase
+		.from("machine_capabilities")
+		.select("instance_id")
+		.in("instance_id", ids)
+		.eq("feature", "comfy_set_cuboid")
+		.eq("status", "pass")
+		.limit(1);
+	return (data ?? []).length > 0;
+}
+
+/** The user has a machine that counts as theirs even while it sleeps. */
+export async function hasOwnCloud(supabase: ServiceClient, userId: string): Promise<boolean> {
+	const { data } = await supabase
+		.from("own_cloud_connections")
+		.select("instance_id")
+		.eq("user_id", userId)
+		.eq("enabled", true)
+		.limit(1);
+	return (data ?? []).length > 0;
+}
+
+async function recordWake(
+	supabase: ServiceClient,
+	conn: OwnCloudConnection,
+	at: number,
+	error: string | null,
+): Promise<void> {
+	await supabase
+		.from("own_cloud_connections")
+		.update({ last_wake_at: new Date(at).toISOString(), last_error: error, updated_at: new Date(at).toISOString() })
+		.eq("user_id", conn.userId)
+		.eq("host", conn.host);
+}
+
+/** lib/credentials/seal.ts purpose of the own_cloud_connections secret (RunPod key, Modal wake secret). */
+const OWN_CLOUD_SECRET_PURPOSE = "own-cloud-secret";
+
+/** The row a secret is bound to: `<userId>:<host>`, what makes an own_cloud_connections row unique. */
+export function ownCloudSecretAad(userId: string, host: OwnCloudHost): string {
+	return `${userId}:${host}`;
+}
+
+/** Seal a connection's secret for its row (`v2.`). Throws CredentialsKeyMissing with no secret set. */
+export function sealOwnCloudSecret(
+	userId: string,
+	host: OwnCloudHost,
+	plain: string,
+	env: Record<string, string | undefined> = process.env,
+): string {
+	return seal(OWN_CLOUD_SECRET_PURPOSE, ownCloudSecretAad(userId, host), plain, env);
+}
+
+/**
+ * Open a connection's secret: a `v2.` value only on its own row; an older unbound `v1.`
+ * value (lib/gpu/machine-connection.ts's key) as before, until the row is next saved.
+ */
+export function openOwnCloudSecret(
+	userId: string,
+	host: OwnCloudHost,
+	stored: string,
+	env: Record<string, string | undefined> = process.env,
+): string {
+	if (isLegacyV1(stored)) return decryptMachineKey(stored, env.GHL_SHARED_SECRET);
+	return openSealed(OWN_CLOUD_SECRET_PURPOSE, ownCloudSecretAad(userId, host), stored, env);
+}
+
+function secretOf(conn: OwnCloudConnection): string | null {
+	if (!conn.secretCiphertext) return null;
+	try {
+		return openOwnCloudSecret(conn.userId, conn.host, conn.secretCiphertext);
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * One request to a wake address. The address is the person's own (their Space,
+ * their Modal app), and what answers there is theirs to write, a redirect
+ * included: it is asked only at a public address and each redirect is checked
+ * before it is followed (publicFetch, lib/util/url-bytes.ts). A fetch a test
+ * gives is used as it is.
+ */
+function wakeRequest(
+	url: string,
+	init: { method: "GET" | "POST"; headers?: Record<string, string>; body?: string; timeoutMs: number },
+	fetchImpl: typeof fetch,
+): Promise<Response> {
+	if (fetchImpl !== fetch) {
+		return fetchImpl(url, { method: init.method, headers: init.headers, body: init.body, signal: AbortSignal.timeout(init.timeoutMs) });
+	}
+	return publicFetch(url, init);
+}
+
+/**
+ * Ask the host to start the machine. RunPod: start the stopped pod with the
+ * user's key. Hugging Face: any request to a sleeping Space wakes it. Modal:
+ * the app's wake endpoint spawns the worker. At most once a minute.
+ */
+export async function wakeOwnCloud(
+	supabase: ServiceClient,
+	conn: OwnCloudConnection,
+	now = Date.now(),
+	fetchImpl: typeof fetch = fetch,
+): Promise<{ woke: boolean; error?: string }> {
+	if (conn.lastWakeAt && now - conn.lastWakeAt < OWN_CLOUD_WAKE_EVERY_MS) return { woke: false };
+	let error: string | null = null;
+	try {
+		if (conn.host === "runpod") {
+			const key = secretOf(conn);
+			if (!key || !conn.podId) throw new Error("Reconnect RunPod in Settings: the key or pod is missing.");
+			const client = new RunpodClient(key, fetchImpl);
+			const pod = await client.getPod(conn.podId);
+			if (runpodNeedsStart(pod.status)) await client.action(conn.podId, "start");
+			if (pod.status === "TERMINATED") throw new Error("The RunPod pod was deleted. Reconnect RunPod in Settings.");
+		} else if (conn.host === "hf_space") {
+			if (!conn.wakeUrl) throw new Error("Add your Space address in Settings.");
+			await wakeRequest(conn.wakeUrl, { method: "GET", timeoutMs: 15_000 }, fetchImpl)
+				.then((res) => res.body?.cancel())
+				.catch(() => {});
+		} else {
+			const secret = secretOf(conn);
+			if (!conn.wakeUrl || !secret) throw new Error("Add your Modal wake address in Settings.");
+			const res = await wakeRequest(
+				conn.wakeUrl,
+				{
+					method: "POST",
+					headers: { "content-type": "application/json", "x-wake-secret": secret },
+					body: JSON.stringify({ instanceId: conn.instanceId }),
+					timeoutMs: 20_000,
+				},
+				fetchImpl,
+			);
+			await res.body?.cancel().catch(() => {});
+			if (!res.ok) throw new Error(`Modal wake answered ${res.status}.`);
+		}
+	} catch (e) {
+		error = e instanceof Error ? e.message.slice(0, 300) : "Wake failed.";
+	}
+	await recordWake(supabase, conn, now, error);
+	return error ? { woke: false, error } : { woke: true };
+}
+
+/** Stop a RunPod pod (the box asks when idle; Disconnect asks too). Others stop themselves. */
+export async function stopOwnCloud(conn: OwnCloudConnection, fetchImpl: typeof fetch = fetch): Promise<void> {
+	if (conn.host !== "runpod" || !conn.podId) return;
+	const key = secretOf(conn);
+	if (!key) return;
+	await new RunpodClient(key, fetchImpl).action(conn.podId, "stop");
+}
+
+/**
+ * Create or refresh the worker row of a user's own cloud machine: provider =
+ * host, family browser-editor, dedicated to the user. Returns its control
+ * token (the box's only credential, lib/fleet/worker-auth.ts).
+ */
+export async function upsertOwnCloudWorker(
+	supabase: ServiceClient,
+	opts: { userId: string; host: OwnCloudHost; instanceId: string },
+): Promise<string | null> {
+	const now = new Date().toISOString();
+	const { data: existing } = await supabase
+		.from("worker_instances")
+		.select("instance_id, control_token")
+		.eq("instance_id", opts.instanceId)
+		.maybeSingle();
+	if (existing?.control_token) {
+		await supabase
+			.from("worker_instances")
+			.update({ provider: opts.host, dedicated_user_id: opts.userId, enabled: true, updated_at: now })
+			.eq("instance_id", opts.instanceId);
+		return existing.control_token as string;
+	}
+	const controlToken = randomBytes(24).toString("base64url");
+	const row = {
+		instance_id: opts.instanceId,
+		provider: opts.host,
+		status: "provisioning",
+		enabled: true,
+		control_token: controlToken,
+		max_contexts: 1,
+		image_family: "browser-editor",
+		dedicated_user_id: opts.userId,
+		dedicated_at: now,
+		last_seen_at: "1970-01-01T00:00:00Z",
+	};
+	const { error } = existing
+		? await supabase.from("worker_instances").update(row).eq("instance_id", opts.instanceId)
+		: await supabase.from("worker_instances").insert(row);
+	return error ? null : controlToken;
+}
+
+/**
+ * The https origin boxes call with their control token. Throws when this
+ * install has none set (WORKER_APP_BASE_URL / PUBLIC_APP_URL): the token
+ * is never handed to a guessed host.
+ */
+export function ownCloudAppBaseUrl(env: Record<string, string | undefined> = process.env): string {
+	return requireAppOrigin({ env, worker: true, httpsOnly: true }, "Your own cloud machines");
+}
+
+/**
+ * Cron: wake machines whose held jobs still wait, and give back to our cloud
+ * the jobs whose hold ran out (the plan gate then decides, as for anyone).
+ */
+export async function sweepOwnCloudHolds(
+	supabase: ServiceClient,
+	now = Date.now(),
+): Promise<{ held: number; released: number; woken: number }> {
+	const { data } = await supabase
+		.from("mcp_jobs")
+		.select("id, user_id, args")
+		.eq("status", "pending")
+		.not(`args->>${OWN_CLOUD_WAIT_ARG}`, "is", null)
+		.limit(200);
+	const rows = data ?? [];
+	let released = 0;
+	let woken = 0;
+	const wokenUsers = new Set<string>();
+	for (const row of rows) {
+		const args = (row.args ?? {}) as Record<string, unknown>;
+		const userId = String(row.user_id);
+		const instanceId = typeof args.__instanceId === "string" ? args.__instanceId : null;
+		const machine = instanceId ? await loadOwnCloudMachine(supabase, instanceId) : null;
+		const up = Boolean(machine && ownCloudMachineUp(machine, now));
+		if (!up && ownCloudHoldExpired(args, now)) {
+			const { error } = await supabase
+				.from("mcp_jobs")
+				.update({ args: releaseHold(args), updated_at: new Date(now).toISOString() })
+				.eq("id", row.id)
+				.eq("status", "pending");
+			if (!error) released++;
+			continue;
+		}
+		if (!up && !wokenUsers.has(userId)) {
+			wokenUsers.add(userId);
+			const conn = (await listOwnCloudConnections(supabase, userId)).find((c) => c.instanceId === instanceId);
+			if (conn && (await wakeOwnCloud(supabase, conn, now)).woke) woken++;
+		}
+	}
+	return { held: rows.length, released, woken };
+}
+
+/** The image a RunPod pod runs: the published browser-editor image, unchanged. */
+export function ownCloudRunpodImage(env: Record<string, string | undefined> = process.env): string {
+	return (
+		env.RUNPOD_BROWSER_EDITOR_IMAGE?.trim() ||
+		familyImageRef(DEFAULT_REGISTRY_OWNER, "browser-editor")
+	);
+}
+
+/**
+ * The pod's env: the same box env a Clore editor order gets
+ * (lib/fleet/env.ts buildCreateOrderEnv), plus stop-when-idle through
+ * /api/worker/own-cloud-idle (the user's RunPod key never goes to the pod).
+ */
+export function ownCloudRunpodEnv(opts: {
+	instanceId: string;
+	controlToken: string;
+	idleMinutes: number;
+	env?: Record<string, string | undefined>;
+}): Record<string, string> {
+	const cfg = parseFleetEnv(opts.env ?? process.env);
+	const base = buildCreateOrderEnv({
+		instanceId: opts.instanceId,
+		controlToken: opts.controlToken,
+		vramGb: 24,
+		cfg: { ...cfg, workerAppBaseUrl: ownCloudAppBaseUrl(opts.env ?? process.env), livestreamEnabled: false },
+		family: "browser-editor",
+	});
+	return {
+		...base,
+		WORKER_IDLE_EXIT_MS: String(Math.max(5, opts.idleMinutes) * 60_000),
+		WORKER_IDLE_EXIT_CMD:
+			'curl -fsS -X POST -H "authorization: Bearer $SALAD_CONTROL_TOKEN" "$WORKER_APP_BASE_URL/api/worker/own-cloud-idle?instanceId=$WORKER_INSTANCE_ID"',
+	};
+}
+
+/** Delete a RunPod pod (Disconnect, or replacing it): no more storage charges. */
+export async function terminateOwnCloud(conn: OwnCloudConnection, fetchImpl: typeof fetch = fetch): Promise<void> {
+	if (conn.host !== "runpod" || !conn.podId) return;
+	const key = secretOf(conn);
+	if (!key) return;
+	await new RunpodClient(key, fetchImpl).action(conn.podId, "terminate");
+}

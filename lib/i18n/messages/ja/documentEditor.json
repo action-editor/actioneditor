@@ -1,0 +1,69 @@
+{
+	"insertToolbar": {
+		"label": "挿入",
+		"text": "テキスト",
+		"image": "画像",
+		"checkbox": "チェックボックス",
+		"field": "フィールド",
+		"hline": "水平線",
+		"rect": "長方形",
+		"ellipse": "楕円",
+		"line": "線",
+		"path": "パス",
+		"duplicate": "複製"
+	},
+	"pageSize": {
+		"pageSize": "ページサイズ",
+		"custom": "カスタム…",
+		"orientation": "向き",
+		"portrait": "縦",
+		"landscape": "横",
+		"unit": "単位",
+		"width": "幅",
+		"height": "高さ",
+		"presets": {
+			"letter": "レター (8.5×11 in)",
+			"a4": "A4 (210×297 mm)",
+			"legal": "リーガル (8.5×14 in)",
+			"tabloid": "タブロイド (11×17 in)",
+			"a3": "A3 (297×420 mm)",
+			"a5": "A5 (148×210 mm)"
+		},
+		"landscapeLabel": "{size} · 横",
+		"customLabel": "カスタム {width}×{height} {unit}"
+	},
+	"exportMenu": {
+		"label": "書き出し",
+		"pdf": "PDFを書き出す",
+		"docx": "DOCXを書き出す",
+		"pptx": "PPTXを書き出す"
+	},
+	"openPage": {
+		"title": "ドキュメントを開く",
+		"description": "ソースのファイルをブラウザ内のローカルドキュメントエディターで開きます。",
+		"opening": "ドキュメントを開いています…"
+	},
+	"privacyBanner": {
+		"badge": "端末内で処理",
+		"body": "PDF/Word/PowerPoint/スプレッドシートを開く・編集・OCR・数式・書き出しはすべてブラウザ内でローカルに実行されます。処理のためにファイルがアップロードされることはありません。"
+	},
+	"fabricStage": {
+		"selectPage": "編集するページを選択してください。"
+	},
+	"sheetGrid": {
+		"resizeColumn": "列 {column} のサイズを変更",
+		"resizeRow": "行 {row} のサイズを変更",
+		"cells": "セル、{cell} を選択中。矢印キーで移動、Enter で編集"
+	},
+	"indexLoader": {
+		"loading": "ローカルのドキュメントライブラリを読み込んでいます…"
+	},
+	"documentPage": {
+		"title": "ドキュメント {id}",
+		"description": "ブラウザ内で動くローカルPDFドキュメントエディター。端末上のファイルを開いて編集できます。OCRはタブ内で実行されます。"
+	},
+	"indexPage": {
+		"title": "ドキュメントエディター",
+		"description": "ブラウザ内で動くローカルPDFドキュメントエディター。端末からファイルを開けます。OCRはブラウザ内で実行されます。"
+	}
+}

@@ -1,0 +1,645 @@
+import React, { useRef, useState, useEffect } from "react";
+import { Image } from "lucide-react";
+import { useTranslations } from "use-intl";
+import type { Clip, Track } from "@actioneditor/core";
+import { useProjectStore } from "../../stores/project-store";
+import { useUIStore } from "../../stores/ui-store";
+import { useTimelineStore } from "../../stores/timeline-store";
+import { calculateSnap, generateWaveformPath, getClipStyle } from "./utils";
+import {
+  clipTouchAction,
+  passedDragThreshold,
+  pressCanDrag,
+} from "./clip-pointer";
+import { ClipContextMenu } from "./ClipContextMenu";
+import { MergeFieldChip } from "../MergeFieldChip";
+import { ContextMenu, ContextMenuTrigger } from "@actioneditor/ui";
+import { trackToMoveTo } from "./clip-nav";
+import { useClipKeyboard } from "./use-clip-keyboard";
+
+interface ClipComponentProps {
+  clip: Clip;
+  track: Track;
+  allTracks: Track[];
+  pixelsPerSecond: number;
+  isSelected: boolean;
+  trackHeights: Map<string, number>;
+  timelineRef: React.RefObject<HTMLDivElement>;
+  onSelect: (clipId: string, addToSelection: boolean) => void;
+  onMoveClip: (
+    clipId: string,
+    newStartTime: number,
+    targetTrackId?: string,
+  ) => void;
+  onSnapIndicator: (time: number | null) => void;
+  onTrimClip?: (
+    clipId: string,
+    edge: "left" | "right",
+    newTime: number,
+  ) => void;
+}
+
+const AUTO_SCROLL_THRESHOLD = 80;
+const AUTO_SCROLL_SPEED = 10;
+
+export const ClipComponent: React.FC<ClipComponentProps> = ({
+  clip,
+  track,
+  allTracks,
+  pixelsPerSecond,
+  isSelected,
+  trackHeights,
+  timelineRef,
+  onSelect,
+  onMoveClip,
+  onSnapIndicator,
+  onTrimClip,
+}) => {
+  const t = useTranslations("timeline.clip");
+  const tk = useTranslations("inspector.keyframeProperties");
+  const { getMediaItem } = useProjectStore();
+  const { snapSettings } = useUIStore();
+  const { playheadPosition } = useTimelineStore();
+  const mediaItem = getMediaItem(clip.mediaId);
+  const clipName = mediaItem?.name || clip.mediaId.slice(0, 8);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isPendingDrag, setIsPendingDrag] = useState(false);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [dragYOffset, setDragYOffset] = useState(0);
+  const [isInvalidDrop, setIsInvalidDrop] = useState(false);
+  const [isTrimming, setIsTrimming] = useState(false);
+  const [trimEdge, setTrimEdge] = useState<"left" | "right" | null>(null);
+  const trimStartRef = useRef<{
+    mouseX: number;
+    startTime: number;
+    duration: number;
+  }>({
+    mouseX: 0,
+    startTime: clip.startTime,
+    duration: clip.duration,
+  });
+  const dragStartRef = useRef<{ mouseY: number; clipY: number; scrollTop: number }>({
+    mouseY: 0,
+    clipY: 0,
+    scrollTop: 0,
+  });
+  const mousePositionRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const pendingDropRef = useRef<{ time: number; targetTrackId?: string }>({ time: 0 });
+  // The press being followed: drags and trims answer only to the pointer that
+  // started them (a second finger is ignored).
+  const dragPendingRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    pointerId: number;
+    pointerType: string;
+  }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    pointerId: -1,
+    pointerType: "mouse",
+  });
+  const trimPointerIdRef = useRef(-1);
+  const clipRef = useRef<HTMLDivElement>(null);
+
+  const left = clip.startTime * pixelsPerSecond;
+  const width = clip.duration * pixelsPerSecond;
+
+  const isVideo = track.type === "video";
+  const isAudio = track.type === "audio";
+  const isImage = track.type === "image";
+  const clipStyle = getClipStyle(track.type);
+
+  const { clipProps, focusClass, handleProps, handleClass } = useClipKeyboard({
+    clipId: clip.id,
+    trackId: track.id,
+    startTime: clip.startTime,
+    duration: clip.duration,
+    kind: isAudio ? "audio" : isImage ? "image" : "video",
+    name: clipName,
+    isSelected,
+    locked: track.locked,
+    onSelect,
+    onMove: (time) => onMoveClip(clip.id, time, undefined),
+    onMoveTrack: (direction) => {
+      const target = trackToMoveTo(allTracks, track.id, direction);
+      if (target) onMoveClip(clip.id, clip.startTime, target.id);
+      return target?.name ?? null;
+    },
+    onTrim: onTrimClip ? (edge, time) => onTrimClip(clip.id, edge, time) : undefined,
+  });
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    if (isDragging || isPendingDrag) return;
+    e.stopPropagation();
+    onSelect(clip.id, e.shiftKey || e.metaKey);
+  };
+
+  // A finger on a clip that is not selected is left to the browser: a swipe
+  // scrolls the timeline and a tap selects the clip (handleClick).
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (isTrimming) return;
+    if (!pressCanDrag(e, { selected: isSelected, locked: track.locked })) return;
+    e.stopPropagation();
+
+    const rect = clipRef.current?.parentElement?.getBoundingClientRect();
+    const clipRect = clipRef.current?.getBoundingClientRect();
+    if (!rect || !clipRect) return;
+
+    const clickX = e.clientX - rect.left;
+    const clipStartX = clip.startTime * pixelsPerSecond;
+    setDragOffset(clickX - clipStartX);
+
+    dragStartRef.current = {
+      mouseY: e.clientY,
+      clipY: clipRect.top - rect.top,
+      scrollTop: timelineRef.current?.scrollTop || 0,
+    };
+    mousePositionRef.current = { x: e.clientX, y: e.clientY };
+    dragPendingRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+    };
+    setDragYOffset(0);
+    setIsInvalidDrop(false);
+    setIsPendingDrag(true);
+  };
+
+  // The press itself is handled as a pointer event above; the mouse event a
+  // press also sends (a tap sends one too) must not reach the lanes, where it
+  // would start a box selection.
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0 || track.locked) return;
+    e.stopPropagation();
+  };
+
+  const handleTrimPointerDown =
+    (edge: "left" | "right") => (e: React.PointerEvent) => {
+      if (!onTrimClip) return;
+      if (!pressCanDrag(e, { selected: isSelected, locked: track.locked })) return;
+      e.stopPropagation();
+      trimPointerIdRef.current = e.pointerId;
+      setIsTrimming(true);
+      setTrimEdge(edge);
+      trimStartRef.current = {
+        mouseX: e.clientX,
+        startTime: clip.startTime,
+        duration: clip.duration,
+      };
+      document.body.style.cursor = "ew-resize";
+    };
+
+  useEffect(() => {
+    if (!isPendingDrag) return;
+
+    const pending = dragPendingRef.current;
+    const handlePendingPointerMove = (e: PointerEvent) => {
+      if (e.pointerId !== pending.pointerId) return;
+      if (
+        passedDragThreshold(
+          { x: pending.startX, y: pending.startY },
+          { x: e.clientX, y: e.clientY },
+          pending.pointerType,
+        )
+      ) {
+        pending.active = false;
+        setIsPendingDrag(false);
+        setIsDragging(true);
+      }
+    };
+
+    const handlePendingPointerUp = (e: PointerEvent) => {
+      if (e.pointerId !== pending.pointerId) return;
+      pending.active = false;
+      setIsPendingDrag(false);
+      onSelect(clip.id, e.shiftKey || e.metaKey);
+    };
+
+    // The press was taken away (a system gesture, say): no drag, no select.
+    const handlePendingPointerCancel = (e: PointerEvent) => {
+      if (e.pointerId !== pending.pointerId) return;
+      pending.active = false;
+      setIsPendingDrag(false);
+    };
+
+    window.addEventListener("pointermove", handlePendingPointerMove);
+    window.addEventListener("pointerup", handlePendingPointerUp);
+    window.addEventListener("pointercancel", handlePendingPointerCancel);
+
+    return () => {
+      window.removeEventListener("pointermove", handlePendingPointerMove);
+      window.removeEventListener("pointerup", handlePendingPointerUp);
+      window.removeEventListener("pointercancel", handlePendingPointerCancel);
+    };
+  }, [isPendingDrag, clip.id, onSelect]);
+
+  useEffect(() => {
+    if (!isDragging) return;
+
+    let animationFrameId: number | null = null;
+
+    const scrollLoop = () => {
+      if (!timelineRef.current) {
+        animationFrameId = requestAnimationFrame(scrollLoop);
+        return;
+      }
+
+      const timeline = timelineRef.current;
+      const timelineRect = timeline.getBoundingClientRect();
+      const mouseY = mousePositionRef.current.y;
+      const timelineTop = timelineRect.top;
+      const timelineBottom = timelineRect.bottom;
+      const canScrollUp = timeline.scrollTop > 0;
+      const canScrollDown = timeline.scrollTop < timeline.scrollHeight - timeline.clientHeight;
+
+      const distanceFromTop = mouseY - timelineTop;
+      const distanceFromBottom = timelineBottom - mouseY;
+
+      if (distanceFromTop < AUTO_SCROLL_THRESHOLD && canScrollUp) {
+        timeline.scrollTop -= AUTO_SCROLL_SPEED;
+      } else if (distanceFromBottom < AUTO_SCROLL_THRESHOLD && canScrollDown) {
+        timeline.scrollTop += AUTO_SCROLL_SPEED;
+      }
+
+      animationFrameId = requestAnimationFrame(scrollLoop);
+    };
+
+    animationFrameId = requestAnimationFrame(scrollLoop);
+
+    const dragPointerId = dragPendingRef.current.pointerId;
+    const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerId !== dragPointerId) return;
+      mousePositionRef.current.x = e.clientX;
+      mousePositionRef.current.y = e.clientY;
+
+      const rect = clipRef.current?.parentElement?.getBoundingClientRect();
+      const timelineRect = timelineRef.current?.getBoundingClientRect();
+      if (!rect || !timelineRect) return;
+
+      const x = e.clientX - rect.left - dragOffset;
+      const rawTime = Math.max(0, x / pixelsPerSecond);
+
+      const dragSnapSettings = { ...snapSettings, snapToPlayhead: false };
+      const snapResult = calculateSnap(
+        rawTime,
+        clip.id,
+        allTracks,
+        playheadPosition,
+        dragSnapSettings,
+        pixelsPerSecond,
+        clip.duration,
+      );
+      const currentScrollTop = timelineRef.current?.scrollTop || 0;
+      const scrollDelta = currentScrollTop - dragStartRef.current.scrollTop;
+      const yDelta = (e.clientY - dragStartRef.current.mouseY) + scrollDelta;
+      setDragYOffset(yDelta);
+
+      const scrollTop = timelineRef.current?.scrollTop || 0;
+      const mouseY = e.clientY - timelineRect.top + scrollTop;
+      let targetTrackId: string | undefined;
+      let hoveredTrackType: string | undefined;
+      let cumulativeY = 0;
+
+      for (const t of allTracks) {
+        const height = trackHeights.get(t.id) || 60;
+        if (mouseY >= cumulativeY && mouseY < cumulativeY + height) {
+          hoveredTrackType = t.type;
+          if (t.type === track.type && t.id !== track.id) {
+            targetTrackId = t.id;
+          }
+          break;
+        }
+        cumulativeY += height;
+      }
+
+      const isOverDifferentTrackType = hoveredTrackType !== undefined && hoveredTrackType !== track.type;
+      setIsInvalidDrop(isOverDifferentTrackType);
+
+      pendingDropRef.current = { time: snapResult.time, targetTrackId };
+      onMoveClip(clip.id, snapResult.time, undefined);
+      onSnapIndicator(snapResult.snapped && snapResult.snapPoint ? snapResult.snapPoint.time : null);
+    };
+
+    // A cancelled press ends the drag where the clip already is: it has been
+    // moving with the pointer all along.
+    const handlePointerUp = (e: PointerEvent) => {
+      if (e.pointerId !== dragPointerId) return;
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+
+      const { time, targetTrackId } = pendingDropRef.current;
+      if (targetTrackId) {
+        onMoveClip(clip.id, time, targetTrackId);
+      }
+
+      setIsDragging(false);
+      setDragYOffset(0);
+      setIsInvalidDrop(false);
+      onSnapIndicator(null);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+
+    return () => {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    };
+  }, [
+    isDragging,
+    dragOffset,
+    pixelsPerSecond,
+    clip.id,
+    track.id,
+    track.type,
+    allTracks,
+    trackHeights,
+    timelineRef,
+    playheadPosition,
+    snapSettings,
+    onMoveClip,
+    onSnapIndicator,
+  ]);
+
+  useEffect(() => {
+    if (!isTrimming || !trimEdge || !onTrimClip) return;
+
+    const trimPointerId = trimPointerIdRef.current;
+    const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerId !== trimPointerId) return;
+      const deltaX = e.clientX - trimStartRef.current.mouseX;
+      const deltaTime = deltaX / pixelsPerSecond;
+
+      if (trimEdge === "left") {
+        const newStartTime = Math.max(
+          0,
+          trimStartRef.current.startTime + deltaTime,
+        );
+        const maxStartTime =
+          trimStartRef.current.startTime + trimStartRef.current.duration - 0.1;
+        const clampedStartTime = Math.min(newStartTime, maxStartTime);
+        onTrimClip(clip.id, "left", clampedStartTime);
+      } else {
+        const newEndTime =
+          trimStartRef.current.startTime +
+          trimStartRef.current.duration +
+          deltaTime;
+        const minEndTime = trimStartRef.current.startTime + 0.1;
+        const clampedEndTime = Math.max(newEndTime, minEndTime);
+        onTrimClip(clip.id, "right", clampedEndTime);
+      }
+    };
+
+    const handlePointerUp = (e: PointerEvent) => {
+      if (e.pointerId !== trimPointerId) return;
+      setIsTrimming(false);
+      setTrimEdge(null);
+      document.body.style.cursor = "";
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    };
+  }, [isTrimming, trimEdge, clip.id, pixelsPerSecond, onTrimClip]);
+
+  const thumbnailCount = Math.max(1, Math.floor(width / 60));
+
+  const isInteracting = isDragging || isTrimming;
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: pointer select/drag of a timeline clip; its role, Tab stop and keys (arrows, Enter selects, Alt+arrows move, Shift+F10 menu) come from useClipKeyboard via clipProps */}
+        <div
+          {...clipProps}
+          ref={clipRef}
+          onClick={handleClick}
+          onPointerDown={handlePointerDown}
+          onMouseDown={handleMouseDown}
+          data-timeline-clip={clip.id}
+          className={`group absolute top-1 bottom-1 rounded-lg overflow-hidden shadow-sm ${focusClass} ${
+            isDragging
+              ? `cursor-grabbing z-50 ${isInvalidDrop ? "opacity-50 ring-2 ring-red-8 border-red-8" : "opacity-90 shadow-xl"}`
+              : "cursor-grab"
+          } ${
+            isSelected && !isDragging
+              ? "ring-2 ring-primary border-primary z-10"
+              : !isDragging ? "border-opacity-30 hover:border-opacity-60 hover:brightness-110" : ""
+          } ${clipStyle.bg} border ${clipStyle.border} ${
+            track.locked ? "cursor-not-allowed opacity-60" : ""
+          }`}
+          style={{
+            transform: isDragging
+              ? `translate(${left}px, ${dragYOffset}px)`
+              : `translateX(${left}px)`,
+            width: `${width}px`,
+            willChange: isInteracting ? 'transform, width' : 'auto',
+            transition: isInteracting ? 'none' : 'opacity 150ms, box-shadow 150ms',
+            pointerEvents: isDragging ? 'none' : 'auto',
+            touchAction: clipTouchAction(isSelected && !track.locked),
+          }}
+        >
+      {isVideo &&
+        (mediaItem?.filmstripThumbnails?.length || mediaItem?.thumbnailUrl) && (
+          <div className="absolute inset-0 flex pointer-events-none">
+            {mediaItem?.filmstripThumbnails &&
+            mediaItem.filmstripThumbnails.length > 0
+              ? Array.from({ length: thumbnailCount }).map((_, i) => {
+                  const clipProgress = i / Math.max(1, thumbnailCount - 1);
+                  const thumbIndex = Math.min(
+                    Math.floor(
+                      clipProgress * mediaItem.filmstripThumbnails!.length,
+                    ),
+                    mediaItem.filmstripThumbnails!.length - 1,
+                  );
+                  const thumb = mediaItem.filmstripThumbnails![thumbIndex];
+                  return (
+                    <div
+                      key={i}
+                      className="flex-1 h-full bg-cover bg-center opacity-70"
+                      style={{
+                        backgroundImage: `url(${thumb.url})`,
+                        borderRight:
+                          i < thumbnailCount - 1
+                            ? "1px solid var(--overlay-hairline)"
+                            : "none",
+                      }}
+                    />
+                  );
+                })
+              : Array.from({ length: thumbnailCount }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="flex-1 h-full bg-cover bg-center opacity-60"
+                    style={{
+                      backgroundImage: `url(${mediaItem.thumbnailUrl})`,
+                      borderRight:
+                        i < thumbnailCount - 1
+                          ? "1px solid var(--overlay-hairline)"
+                          : "none",
+                    }}
+                  />
+                ))}
+          </div>
+        )}
+
+      {isVideo && !mediaItem?.thumbnailUrl && (
+        <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-primary/10 pointer-events-none" />
+      )}
+
+      {isImage && (
+        <div className="absolute inset-0 bg-gradient-to-r from-purple-9/20 to-purple-9/10 flex items-center justify-center pointer-events-none">
+          {mediaItem?.thumbnailUrl ? (
+            <img
+              src={mediaItem.thumbnailUrl}
+              alt={clipName}
+              className="h-full object-cover opacity-60"
+            />
+          ) : (
+            <Image size={24} className="text-purple-11/50" />
+          )}
+        </div>
+      )}
+
+      {/*
+        A bound clip still shows its fallback media, so without this pill there is
+        no way to tell a fixed logo from a per-row image without opening the
+        inspector. Clicking it selects the clip so the merge section is right there.
+      */}
+      {clip.mergeKey && (
+        <div className="absolute top-1 left-1 right-1 z-20 flex">
+          <MergeFieldChip
+            mergeKey={clip.mergeKey}
+            onClick={() => onSelect(clip.id, false)}
+          />
+        </div>
+      )}
+
+      <div className="w-full h-full flex flex-col justify-end px-2 pb-1 relative z-10 pointer-events-none">
+        <span
+          className={`text-10px font-medium truncate drop-shadow-md ${
+            isSelected ? clipStyle.selectedText : clipStyle.text
+          }`}
+        >
+          {clipName}
+        </span>
+      </div>
+
+      {(isAudio || isVideo) && (
+        <>
+          <div className={`absolute inset-x-0 px-1 pointer-events-none ${isAudio ? "inset-y-0 flex items-center opacity-50" : "bottom-0 h-1/3 flex items-end opacity-30"}`}>
+            {mediaItem?.waveformData ? (
+              <svg
+                className="w-full h-full"
+                preserveAspectRatio="none"
+                viewBox="0 0 100 40"
+              >
+                <path
+                  d={generateWaveformPath(mediaItem.waveformData, 100)}
+                  stroke="currentColor"
+                  className={isAudio ? "text-accent-11" : "text-green-11"}
+                  fill="none"
+                  strokeWidth="1"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            ) : isAudio ? (
+              <svg className="w-full h-full" preserveAspectRatio="none">
+                <path
+                  d="M0,20 Q10,5 20,20 T40,20 T60,20 T80,20 T100,20"
+                  stroke="currentColor"
+                  className="text-accent-11"
+                  fill="none"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            ) : null}
+          </div>
+          {isAudio && (
+            <div className="absolute inset-x-0 top-1 flex justify-center opacity-0 group-hover:opacity-60 transition-opacity pointer-events-none">
+              <div className="flex gap-0.5">
+                <div className="w-1 h-1 rounded-full bg-accent-10" />
+                <div className="w-1 h-1 rounded-full bg-accent-10" />
+                <div className="w-1 h-1 rounded-full bg-accent-10" />
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {clip.keyframes && clip.keyframes.length > 0 && (
+        <div className="absolute bottom-0 left-0 right-0 h-3 flex items-center pointer-events-none">
+          {clip.keyframes.map((kf) => {
+            // Keyframe times are already clip-relative.
+            const relativeTime = kf.time;
+            if (relativeTime < 0 || relativeTime > clip.duration) return null;
+            const posPercent = (relativeTime / clip.duration) * 100;
+            return (
+              <div
+                key={kf.id}
+                className="absolute w-2 h-2 bg-yellow-9 rotate-45 border border-yellow-8"
+                style={{ left: `${posPercent}%`, marginLeft: "-4px" }}
+                title={t("keyframeAt", {
+                  property: tk.has(`labels.${kf.property}` as never)
+                    ? tk(`labels.${kf.property}` as never)
+                    : kf.property,
+                  time: kf.time.toFixed(2),
+                })}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {isSelected && (
+        <div className="absolute inset-0 border-2 border-primary rounded-lg pointer-events-none shadow-[inset_0_0_10px_color-mix(in_srgb,var(--brand)_20%,transparent)]" />
+      )}
+
+      {(isVideo || isImage || isAudio) && onTrimClip && (
+        <>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: pointer trim (click only stops propagation); with the keyboard timeline this is a role=slider from useClipKeyboard's handleProps (arrows trim) */}
+          <div
+            {...handleProps("left")}
+            onPointerDown={handleTrimPointerDown("left")}
+            className={`absolute left-0 top-0 bottom-0 w-3 cursor-ew-resize z-20 opacity-0 group-hover:opacity-100 transition-opacity ${handleClass} ${
+              isAudio ? "hover:bg-accent-9/50" : isVideo ? "hover:bg-green-9/50" : "hover:bg-purple-9/50"
+            }`}
+            onClick={(e) => e.stopPropagation()}
+            title={t("dragAdjustStart")}
+          />
+          {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: pointer trim (click only stops propagation); with the keyboard timeline this is a role=slider from useClipKeyboard's handleProps (arrows trim) */}
+          <div
+            {...handleProps("right")}
+            onPointerDown={handleTrimPointerDown("right")}
+            className={`absolute right-0 top-0 bottom-0 w-3 cursor-ew-resize z-20 opacity-0 group-hover:opacity-100 transition-opacity ${handleClass} ${
+              isAudio ? "hover:bg-accent-9/50" : isVideo ? "hover:bg-green-9/50" : "hover:bg-purple-9/50"
+            }`}
+            onClick={(e) => e.stopPropagation()}
+            title={t("dragAdjustEnd")}
+          />
+        </>
+      )}
+
+        </div>
+      </ContextMenuTrigger>
+      <ClipContextMenu clip={clip} track={track} />
+    </ContextMenu>
+  );
+};

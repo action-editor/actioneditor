@@ -1,0 +1,192 @@
+{
+	"run": {
+		"sending": "正在发送到机器…",
+		"queued": "已在机器上排队。",
+		"running": "正在运行…",
+		"runningPct": "正在运行 {pct}%…",
+		"waiting": "正在等待机器…",
+		"waking": "你的 Hugging Face 工作室正在唤醒。闲置一段时间后需要几分钟…",
+		"adding": "正在添加到你的媒体库…",
+		"added": "已将 {count, plural, one {# 个文件} other {# 个文件}}添加到媒体库。",
+		"nothingAdded": "已完成，但没有可添加的内容。",
+		"toastAdded": "来自你 GPU 机器的{label}已在媒体库中。",
+		"toastFailed": "你 GPU 机器上的{label}：{message}"
+	},
+	"field": {
+		"defaultVoice": "默认声音",
+		"machineDefault": "机器默认"
+	},
+	"status": {
+		"checking": "正在检查机器…",
+		"connected": "已连接。",
+		"connectedStarting": "已连接。机器仍在启动模型，任务会等到它准备就绪。",
+		"needAddress": "请输入机器地址，例如 https://52.91.173.157。",
+		"needKey": "请粘贴机器面板中的 MCP 密钥（以 lg_ 开头）。",
+		"notKept": "已在此浏览器中连接，但你的账号未能保存。下次会再试一次。",
+		"disconnectedGuest": "已断开连接。此浏览器不再保存该密钥。",
+		"disconnected": "已断开连接。此浏览器和你的账号都不再保存该密钥。",
+		"disconnectFailed": "已在此浏览器中断开连接，但你的账号仍保留该机器。请再次点击“断开连接”。"
+	},
+	"compactHint": "在“设置 → 我的 GPU”中连接你的 GPU 机器，即可在上面制作视频。",
+	"title": "我的 GPU 机器",
+	"intro": "在你自己的 GPU 机器上运行图片、视频、旁白和 3D 任务。任务从此页面直接发送到机器。在机器面板上点击 Get a trusted certificate，然后在 Direct access 下创建一个 MCP 密钥并粘贴到这里。",
+	"keptGuest": "地址和密钥保存在此浏览器中。免费注册即可将它们保存在你的账号中，并连接你使用的每个浏览器。",
+	"keptAccount": "地址和密钥保存在你的账号中（密钥已加密），因此你登录的每个浏览器都会自动连接。",
+	"yourMachine": "你的机器",
+	"busy": "忙碌",
+	"idle": "空闲",
+	"disconnect": "断开连接",
+	"useForJobs": "用于 AI 图片和视频。“生成图片”以及在此编辑器中工作的 AI 智能体（AI 聊天，或连接到它的 AI）会把图片、图片编辑和图生视频发送到这里，任何套餐均可，不消耗云端点数。关闭时，它只用于下方的表单。",
+	"address": "机器地址",
+	"key": "MCP 密钥",
+	"connect": "连接",
+	"job": "任务",
+	"runButton": "在我的机器上运行",
+	"missing": "请先添加{field}。",
+	"later": {
+		"label": "在你的 GPU 上{job}",
+		"scheduled": "已安排。到时间后，编辑器打开的标签页会把它发送到你的 GPU 机器；文件会出现在“素材源 → 此电脑”。"
+	},
+	"localAi": {
+		"title": "本地 AI：你自己的 ComfyUI",
+		"intro": "用 ComfyUI 在这台电脑上生成 AI 图片。连接你已在使用的 ComfyUI；下方列表会显示每项功能需要什么。在这里生成的图片不会离开这台电脑，也不消耗积分。",
+		"desktopOnly": "本地 AI 在 Action Editor 桌面应用中运行，使用同一台电脑上的 ComfyUI。",
+		"find": "在这台电脑上查找 ComfyUI",
+		"foundNone": "这台电脑上没有响应的 ComfyUI。请先启动它再查找，或在下方输入它的地址。",
+		"foundDesktopNotRunning": "已安装 ComfyUI Desktop，但它没有运行。请先启动它再查找。",
+		"foundAsk": "在 {address} 找到 ComfyUI {version}。要使用它吗？",
+		"useIt": "使用",
+		"addressLabel": "ComfyUI 地址",
+		"addressHint": "只能是这台电脑上的地址，例如 127.0.0.1:8188。",
+		"connect": "连接",
+		"connectedTo": "已连接到 {address} 的 ComfyUI {version}",
+		"notAnswering": "{address} 的 ComfyUI 没有响应。请先启动它再刷新。",
+		"refresh": "刷新",
+		"disconnect": "断开连接",
+		"useForJobs": "用于 AI 图片（生成图片和编辑图片）",
+		"onNetwork": "这个 ComfyUI 正在你的网络上监听，而 ComfyUI 没有密码：该网络上的任何人都能使用它。不加 --listen 启动即可只在这台电脑上使用。",
+		"checklist": "每项功能需要什么",
+		"beta": "测试版",
+		"downloadButton": "下载",
+		"slow": "会比较慢：这块显卡或内存低于模型流畅运行所需。",
+		"downloading": "正在下载 {file}：{done} / {total} GB",
+		"folderLabel": "你的 ComfyUI 文件夹",
+		"folderHint": "包含 ComfyUI 的 main.py 的文件夹。下载内容会放在应用自己的文件夹中，并链接到这个 ComfyUI；你自己的文件夹不会被改动。",
+		"folderSave": "保存",
+		"linkedThrough": "已下载的模型通过 {file} 链接。",
+		"status": {
+			"ready": "就绪：在这台电脑上运行。",
+			"download": "需要下载 {files, plural, other {# 个文件}}（{gb} GB）。",
+			"restart": "已下载。请重启 ComfyUI 以读取新文件。",
+			"updateComfy": "请更新 ComfyUI：此版本缺少 {nodes}。",
+			"installNodes": "已下载。请在下方安装 Action Editor 节点以运行它。"
+		},
+		"reason": {
+			"later": "将在后续更新中推出。目前在云端运行。",
+			"apple-fp8": "暂不支持 Apple 芯片。目前在云端运行。",
+			"amd": "暂不支持 AMD 显卡。目前在云端运行。",
+			"intel": "暂不支持 Intel 显卡。目前在云端运行。",
+			"cpu": "ComfyUI 正在没有显卡的情况下运行。目前在云端运行。",
+			"other": "暂不支持这台电脑。目前在云端运行。",
+			"small-mac": "需要 Wan 2.2 14B（64 GB 内存；这台 Mac 有 {gb} GB）。在你自己的 GPU 机器或云端运行。"
+		},
+		"reasonGuest": {
+			"later": "将在后续更新中推出。目前可免费注册，在云端运行。",
+			"apple-fp8": "暂不支持 Apple 芯片。目前可免费注册，在云端运行。",
+			"amd": "暂不支持 AMD 显卡。目前可免费注册，在云端运行。",
+			"intel": "暂不支持 Intel 显卡。目前可免费注册，在云端运行。",
+			"cpu": "ComfyUI 正在没有显卡的情况下运行。目前可免费注册，在云端运行。",
+			"other": "暂不支持这台电脑。目前可免费注册，在云端运行。",
+			"small-mac": "需要 Wan 2.2 14B（64 GB 内存；这台 Mac 有 {gb} GB）。在你自己的 GPU 机器上运行，或免费注册以使用云端。"
+		},
+		"feature": {
+			"generate-image": "生成图片",
+			"edit-image": "编辑图片",
+			"animate-image": "让图片动起来",
+			"text-to-video": "文字生成视频",
+			"talking-video": "说话视频",
+			"talking-scene": "对话场景",
+			"product-3d": "产品 3D",
+			"upscale": "放大",
+			"picture-checks": "图片检查",
+			"interview": "街头采访",
+			"fast-previews": "快速预览",
+			"edit-image-2511": "编辑图片 (Qwen Edit 2511)",
+			"fast-video": "快速视频 (Wan 5B)"
+		},
+		"smallMac": {
+			"on5b": "这台 Mac 有 {gb} GB 内存；标准的 Wan 2.2 14B 需要 64 GB。让图片动起来和文字生成视频在这里用较小的 Wan 2.2 5B 运行：下载 13 GB，画面稍柔和，不支持结束帧。说话视频和快速预览在别处运行。",
+			"useElsewhere": "改为发送到别处",
+			"elsewhere": "这台 Mac 有 {gb} GB 内存；标准的 Wan 2.2 14B 需要 64 GB。让图片动起来和文字生成视频会发送到你连接的 GPU 机器（设置 → 我的 GPU），没有则发送到云端。",
+			"elsewhereGuest": "这台 Mac 有 {gb} GB 内存；标准的 Wan 2.2 14B 需要 64 GB。让图片动起来和文字生成视频会发送到你连接的 GPU 机器（设置 → 我的 GPU）。否则请免费注册以使用云端。",
+			"use5b": "在这台 Mac 上使用较小的模型",
+			"tooSmall": "这台 Mac 有 {gb} GB 内存，不足以运行任何 Wan 视频模型（较小的也需要 16 GB）。视频会发送到你自己的 GPU 机器（设置 → 我的 GPU）或云端。",
+			"rowNote": "使用较小的 Wan 2.2 5B 模型。"
+		},
+		"setup": {
+			"title": "还没有 ComfyUI？",
+			"body": "应用可以为你安装 ComfyUI：不含模型时，Mac 上约 5 GB，有 NVIDIA 或 AMD 显卡时最多 14 GB。它只在这台电脑上运行，并随应用启动。",
+			"folder": "安装到 {folder}",
+			"chooseFolder": "选择文件夹…",
+			"start": "安装 ComfyUI",
+			"step": {
+				"uv": "正在下载 uv",
+				"python": "正在安装 Python",
+				"comfyui": "正在下载 ComfyUI",
+				"torch": "正在安装 PyTorch（{build}）",
+				"packages": "正在安装 ComfyUI 的软件包",
+				"start": "正在启动 ComfyUI"
+			},
+			"progress": "第 {n}/{total} 步：{step}",
+			"failed": "安装已停止：{error}",
+			"retry": "重试",
+			"managedBy": "由 Action Editor 安装在 {folder}",
+			"starting": "正在启动 ComfyUI…",
+			"remove": "移除 ComfyUI",
+			"removeAsk": "这会删除 {folder} 及其中的所有内容，包括模型。再次点击“移除 ComfyUI”以确认。",
+			"build": {
+				"cuda": "NVIDIA CUDA",
+				"rocm": "AMD ROCm",
+				"mps": "Apple Metal",
+				"cpu": "仅处理器"
+			}
+		},
+		"copy": {
+			"button": "将我们的工作流复制到 ComfyUI",
+			"done": "已加入 ComfyUI 工作流列表的 Action Editor 下：{names}。",
+			"skipped": "未复制：{name}（{error}）"
+		},
+		"account": {
+			"title": "在这里运行我账户的图片任务",
+			"body": "处于“空闲”时，你账户中任何地方（导演、稍后运行、其他浏览器）发起的生成图片、编辑图片和放大任务都会在这台电脑上运行，不消耗积分。处于“忙碌”或应用关闭时，它们在云端运行。",
+			"goAvailable": "空闲",
+			"goBusy": "设为忙碌",
+			"off": "忙碌：你账户的任务在云端运行。",
+			"on": "空闲：正在接收{kinds}。",
+			"nothingReady": "空闲，但这里还没有准备好的功能，因此任务在云端运行。",
+			"running": "正在运行你的一个任务：{percent}%",
+			"linkFailed": "无法将这台电脑关联到你的账户。",
+			"kind": {
+				"txt2img": "生成图片",
+				"image_edit": "编辑图片",
+				"upscale": "放大"
+			}
+		},
+		"nodes": {
+			"title": "Action Editor 节点",
+			"button": "安装",
+			"body": "我们的 ComfyUI 节点，以及与我们机器所用版本相同的 WanVideoWrapper 和 VideoHelperSuite，用于 ComfyUI 自带节点无法运行的功能。只有在你点击“安装”时才会装入你的 ComfyUI 的 custom_nodes；绝不更改 Torch。",
+			"step": {
+				"ours": "正在安装我们的节点…",
+				"wan-wrapper": "正在下载 WanVideoWrapper…",
+				"video-helper": "正在下载 VideoHelperSuite…",
+				"packages": "正在安装 Python 包…",
+				"restart": "正在重启 ComfyUI…"
+			},
+			"installed": "已安装。",
+			"noFolder": "请先在上方选择你的 ComfyUI 文件夹（包含 main.py 的那个）。",
+			"pip": "文件已就位。请用运行你的 ComfyUI 的 Python 执行以下命令，然后重启 ComfyUI：",
+			"kept": "已保留你自己的副本：{folders}。"
+		}
+	}
+}

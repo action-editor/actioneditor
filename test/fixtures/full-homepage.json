@@ -1,0 +1,175 @@
+[
+	{
+		"id": "header",
+		"type": "header",
+		"props": {
+			"logo": "/landing/logo.webp",
+			"logoAlt": "Action Editor",
+			"links": [],
+			"signUpLabel": "Sign up free",
+			"openLabel": "Open the editor"
+		}
+	},
+	{
+		"id": "hero",
+		"type": "hero",
+		"props": {
+			"eyebrow": "AI video editing and content automation",
+			"headline": "The video editor your AI can run",
+			"lead": "Publishing short-form video still means hours of clipping, captioning, resizing, and scheduling. Action Editor gives ChatGPT, Claude, or Gemini the tools to do that work, and you review it before it posts.",
+			"openLabel": "Open the editor",
+			"signUpLabel": "Sign up free",
+			"note": "No account needed to try it. Editing runs in your browser.",
+			"picture": "",
+			"shotAlt": "The Action Editor workspace: a video preview, the timeline, and the pipeline panel"
+		}
+	},
+	{
+		"id": "editor",
+		"type": "editor",
+		"props": {
+			"liveNote": "This is the editor, running in your browser. Click inside to use it.",
+			"fullScreenLabel": "Open full screen",
+			"stageLabel": "The Action Editor, live"
+		}
+	},
+	{
+		"id": "features",
+		"type": "features",
+		"props": {
+			"title": "Give AI the tools to create and publish your content",
+			"sub": "One workspace takes a long video to finished, scheduled posts. Do each step by hand in the editor, or hand the steps to your AI assistant.",
+			"items": [
+				{
+					"title": "Turn long videos into a library of short-form content",
+					"points": [
+						"Find the best moments in webinars, podcasts, interviews, and other long-form videos",
+						"Create multiple short-form videos with vertical formatting and captions",
+						"Review the output before it is published instead of editing every clip from scratch"
+					],
+					"picture": "short-form",
+					"image": "",
+					"alt": "A vertical clip in the editor's preview with the spoken word highlighted in its caption",
+					"connectLabel": "",
+					"connectSteps": ""
+				},
+				{
+					"title": "Let ChatGPT, Claude, or Gemini run the editing work",
+					"points": [
+						"Give your AI an instruction such as “Turn my 1-hour webinar into 15 TikToks”",
+						"Use over 350 connected tools through MCP to browse files, edit video tracks, generate audio, and manage content workflows",
+						"Build repeatable pipelines that carry out multi-step content tasks instead of returning instructions for you to follow"
+					],
+					"picture": "connect",
+					"image": "",
+					"alt": "",
+					"connectLabel": "Add this MCP URL to your AI client",
+					"connectSteps": "Sign up free, create a key under API Keys & MCP Access in the editor, then paste the URL into your client's connector page."
+				},
+				{
+					"title": "Create, edit, and schedule content from one workspace",
+					"points": [
+						"Edit video timelines with tools for trimming, formatting, captions, and other production tasks",
+						"Prepare platform-ready posts with captions and copy for multiple social networks",
+						"Schedule content across your connected accounts after you review the finished videos"
+					],
+					"picture": "schedule",
+					"image": "",
+					"alt": "The editor's generate tools and media library beside the schedule panel and its upcoming posts",
+					"connectLabel": "",
+					"connectSteps": ""
+				}
+			]
+		}
+	},
+	{
+		"id": "audiences",
+		"type": "cards",
+		"props": {
+			"title": "Who it is for",
+			"items": [
+				{
+					"name": "Content creators",
+					"line": "Turn one long video into a week of posts without editing every clip by hand."
+				},
+				{
+					"name": "Agencies",
+					"line": "Run a repeatable pipeline for each client and review everything before it goes out."
+				},
+				{
+					"name": "Small businesses",
+					"line": "Keep your social accounts active with the webinars, demos, and interviews you already record."
+				}
+			]
+		}
+	},
+	{
+		"id": "plans",
+		"type": "plans",
+		"props": {
+			"title": "Plans",
+			"sub": "The editor runs free on your own device. A paid plan runs it in the cloud, makes AI images and video, and posts to your social accounts.",
+			"subNoPlans": "The editor runs free on your own device. A free account keeps your work, and AI can run on compute you connect: your own Hugging Face Space or GPU machine."
+		}
+	},
+	{
+		"id": "faq",
+		"type": "faq",
+		"props": {
+			"title": "Questions",
+			"items": [
+				{
+					"q": "What can Action Editor create?",
+					"a": "Short-form videos from long-form content, edited video with captions, supporting images and audio, social posts, and a posting schedule across your connected accounts."
+				},
+				{
+					"q": "Does it work with ChatGPT and Claude?",
+					"a": "Yes. Its MCP server gives compatible AI assistants, including ChatGPT, Claude, and Gemini, over 350 connected tools for carrying out content work."
+				},
+				{
+					"q": "Do I need to know how to edit videos?",
+					"a": "No. Describe the content task and let your AI carry out the production steps, then review the result before it is published. The full editor is there when you want to change something yourself."
+				},
+				{
+					"q": "Is it free to try?",
+					"a": "Yes. The editor runs on this page, in your browser, without an account. A free account adds saved work and hosted storage."
+				},
+				{
+					"q": "Can I export my content?",
+					"a": "Yes. Your finished videos are yours to use outside Action Editor, subject to the terms of the services you connect."
+				}
+			]
+		}
+	},
+	{
+		"id": "end",
+		"type": "cta",
+		"props": {
+			"title": "Try it on your own video",
+			"sub": "Open the editor to start, or sign up free to save your work.",
+			"openLabel": "Open the editor",
+			"signUpLabel": "Sign up free"
+		}
+	},
+	{
+		"id": "footer",
+		"type": "footer",
+		"props": {
+			"links": [
+				{
+					"label": "Contact support",
+					"href": "mailto:support@actioneditor.com"
+				},
+				{
+					"label": "Privacy",
+					"href": "/privacy"
+				},
+				{
+					"label": "Open source licenses",
+					"href": "/licenses"
+				}
+			],
+			"note": ""
+		}
+	}
+]

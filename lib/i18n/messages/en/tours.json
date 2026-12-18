@@ -1,0 +1,1166 @@
+{
+	"ai-models": {
+		"label": "Choose AI Models",
+		"steps": {
+			"welcome": {
+				"title": "Choose Your AI Models",
+				"description": "The app runs AI models in your browser. One model does everything, unless you give a task its own: Clipping, Content Writing, or SVG Graphics."
+			},
+			"open-ai-models": {
+				"title": "Open AI Models",
+				"description": "Settings is the gear (or under More / hamburger on compact layouts). Press Open Settings and we'll go to its AI Models tab.",
+				"actionLabel": "Open Settings"
+			},
+			"panel-overview": {
+				"title": "One Model, or One per Task",
+				"description": "The first picker sets the model Generate, the AI Director, and every task use. Further down, Clipping, Content Writing, and SVG Graphics can each have their own. Larger models write better but need more memory. Choices save per device.",
+				"tips": {
+					"0": "\"Heavy for this device\" warns when a model may be too large",
+					"1": "Load Model downloads a model up front, so the first use does not wait"
+				}
+			},
+			"reset": {
+				"title": "Reset Anytime",
+				"description": "Reset tasks to the primary gives every task the main model again."
+			},
+			"complete": {
+				"title": "You're in Control",
+				"description": "Pick smaller models on a lighter device and larger ones on a powerful one. With your own Claude, OpenAI, or Gemini key you can use those instead."
+			}
+		}
+	},
+	"api-keys": {
+		"label": "API Keys & MCP",
+		"steps": {
+			"welcome": {
+				"title": "API Keys & MCP Access",
+				"description": "Personal API keys let a remote MCP client (Claude Desktop, Cursor, ChatGPT) connect to your account."
+			},
+			"open-api-keys": {
+				"title": "Open API Keys",
+				"description": "Click the API Keys button in the toolbar.",
+				"actionLabel": "Open API Keys"
+			},
+			"panel-overview": {
+				"title": "Connect an MCP Client",
+				"description": "Point your MCP client at the endpoint shown here. Claude Desktop and Cursor use the key as a Bearer token; ChatGPT and Gemini use the MCP URL with ?key= appended."
+			},
+			"create-key": {
+				"title": "Create a Key",
+				"description": "Give the key a name and click Create. This browser can Copy again from localStorage — it is not shown only once. Still treat the key as a secret.",
+				"tips": {
+					"0": "Create a separate key per client so you can revoke individually",
+					"1": "Revoke a key anytime from the list below"
+				}
+			},
+			"connectors": {
+				"title": "ChatGPT, Claude, Gemini",
+				"description": "These three buttons open the exact settings page where you paste the MCP URL. Create a key first, copy the URL, then Open the client.",
+				"tips": {
+					"0": "Claude: Add custom connector — paste URL, leave OAuth empty",
+					"1": "ChatGPT: Create connector — Server URL, No Auth",
+					"2": "Gemini: custom connected app — paste as the app link"
+				}
+			},
+			"docs": {
+				"title": "Full Setup Docs",
+				"description": "Step-by-step setup guides live here if a client changes its connector UI."
+			},
+			"complete": {
+				"title": "Connected!",
+				"description": "With a key in hand, external MCP clients can automate your content workflows."
+			}
+		}
+	},
+	"auto-clip": {
+		"label": "Auto-Clip Long Videos",
+		"steps": {
+			"welcome": {
+				"title": "Auto-Clip and Auto Generation",
+				"description": "Select documents, photos, and footage on Sources. Auto, or Generate Ideas Now, turns them into template groups and starts generating: slideshows from documents and photos, clips from footage."
+			},
+			"pipeline-sidebar": {
+				"title": "Open a Pipeline",
+				"description": "Auto generation runs inside a pipeline: select one in the left rail, or press Next and we'll open your first one (or make one, if you have none)."
+			},
+			"sources-tab": {
+				"title": "Add sources",
+				"description": "On Sources, select PDFs, text, photos, and/or long-form footage. Photos become albums or decorate slideshows. Footage is clipped after a transcript."
+			},
+			"clip-ideas": {
+				"title": "Generate Ideas → Groups",
+				"description": "On Generate, click Generate Ideas Now (or leave Auto on). Documents and photos become slideshow or storyline groups; footage becomes clip-idea groups. Load Model gets the writing model ready in this tab.",
+				"tips": {
+					"0": "Load a model to outline and write bullets in this tab",
+					"1": "Ideas per run is the budget for each Auto wake (documents and photos first, then footage)",
+					"2": "Karaoke captions (Generate settings) add word highlighting when a clip or generated voice has audio"
+				}
+			},
+			"handoff": {
+				"title": "Groups appear, then generate",
+				"description": "Each idea is a template group. Groups show up as soon as they are outlined. Stills attach next, then generate. Finished videos land in Publish for review, then Schedule."
+			},
+			"complete": {
+				"title": "Sources → Auto or Now → groups generate",
+				"description": "That's the flow: Sources → Auto or Generate Ideas Now → outline, bullets, stills → groups appear and start generating → Publish."
+			}
+		}
+	},
+	"avatars": {
+		"label": "Avatars",
+		"steps": {
+			"welcome": {
+				"title": "Avatars",
+				"description": "Avatar kits live on a pipeline's Sources tab. Tick which characters this pipeline may use, then presenters and storylines can pick them."
+			},
+			"open": {
+				"title": "Open a Pipeline",
+				"description": "Sources shows the avatars kit of one pipeline: select one in the left rail, or press Next and we'll open your first one (or make one, if you have none)."
+			},
+			"section": {
+				"title": "Avatar Kit",
+				"description": "Add or share an avatar, then tick it for this pipeline. Shared ones are listed too."
+			},
+			"complete": {
+				"title": "Cast Ready",
+				"description": "Generate Video storylines and Presenter clips read this kit."
+			}
+		}
+	},
+	"bulk-generate": {
+		"label": "Bulk Generate Videos",
+		"steps": {
+			"welcome": {
+				"title": "Bulk Generate Videos",
+				"description": "Bulk Generate is one template per aspect ratio. Each Merge Data row becomes a video. Open Merge fields on a group to edit that table — CSV is how you import or export it, not the planner itself."
+			},
+			"pipeline-sidebar": {
+				"title": "Open a Pipeline",
+				"description": "Bulk Generate belongs to a pipeline: select one in the left rail, or press Next and we'll open your first one (or make one, if you have none)."
+			},
+			"generate-tab": {
+				"title": "The Generate Tab",
+				"description": "Open Generate in the pipeline workspace. The Bulk Generate planner is on this tab."
+			},
+			"planner": {
+				"title": "Templates + Merge Data",
+				"description": "Assign sizes at the top of Templates, then expand a group and pick or create a template per ratio. Check groups, sizes, or individual templates and Generate All Selected Templates. Open Merge fields to fill rows. Bind clips to '{{KEY}}' columns in the editor so each row fills both 9:16 and 16:9.",
+				"tips": {
+					"0": "CSV import/export is in Merge fields",
+					"1": "Liked clips can fill footage columns from that modal",
+					"2": "Optional folders nest groups for a series — drag the grip to reorder (touch holds the same handle); a leaf is still one template per size"
+				}
+			},
+			"handoff": {
+				"title": "Rendering & Review",
+				"description": "When you generate, each row renders in your browser (keep the tab open). Finished videos land in Publish, ready to approve and schedule."
+			},
+			"complete": {
+				"title": "Batch Away!",
+				"description": "That's Bulk Generate — one template per ratio, many Merge Data rows. Open Merge fields to import a CSV or reuse a past supply."
+			}
+		}
+	},
+	"captions": {
+		"label": "Captions",
+		"steps": {
+			"welcome": {
+				"title": "Captions",
+				"description": "Add a Captions track from Add Track, then generate from audio with the header Caption button. This tour does not re-teach Add Track."
+			},
+			"header": {
+				"title": "Caption Button",
+				"description": "On a track header this opens Caption Generate: pick a source (whole timeline or a clip), then generate. The lane + adds a blank caption or imports a caption file."
+			},
+			"style": {
+				"title": "Caption Style",
+				"description": "Select a caption and use Inspector → Caption Style for fonts, highlight, and animation."
+			},
+			"complete": {
+				"title": "Captions Ready",
+				"description": "Generate from audio, then restyle. Bind caption text to a merge field if Bulk Generate should fill it."
+			}
+		}
+	},
+	"devices": {
+		"label": "Your Devices",
+		"steps": {
+			"welcome": {
+				"title": "Your Devices",
+				"description": "Generation runs in the browser. Start a job on one device and watch it from another. The Devices panel shows everywhere you're signed in."
+			},
+			"open-devices": {
+				"title": "Open API Keys & MCP Access",
+				"description": "Devices is a tab in API Keys & MCP Access. Press Open Devices and we'll go there.",
+				"actionLabel": "Open Devices"
+			},
+			"panel-overview": {
+				"title": "Live Device Activity",
+				"description": "Pulsing green means busy (render, generate, transcribe, or upload). Solid green means signed in and idle.",
+				"tips": {
+					"0": "\"This device\" marks the one you're using now",
+					"1": "Handy on mobile — keep that tab awake while it works"
+				}
+			},
+			"complete": {
+				"title": "All Connected",
+				"description": "Kick off long jobs on a powerful machine and monitor them from anywhere."
+			}
+		}
+	},
+	"editor-deep-dive": {
+		"label": "Editor Deep Dive",
+		"steps": {
+			"welcome": {
+				"title": "Editor Deep Dive",
+				"description": "Ready to go beyond the basics? This tour covers the audio mixer, settings, the Inspector's sections, and the timeline's right-click menus."
+			},
+			"audio-mixer": {
+				"title": "Audio Mixer",
+				"description": "Click the music note (or More / hamburger on compact layouts) to open the Audio Mixer. Control per-track volume, pan, and master output."
+			},
+			"settings": {
+				"title": "Settings",
+				"description": "The gear (or More / hamburger on compact layouts) opens your preferences, storage, connections, AI models, and your own keys for other services. MCP / personal keys are a separate toolbar button — see the API Keys walkthrough."
+			},
+			"inspector-always": {
+				"title": "Always-On Inspector",
+				"description": "Media Library, Record, and Cloud Sources stay available with no clip selected. They are how you get footage onto the timeline."
+			},
+			"inspector-clip": {
+				"title": "Clip-Gated Inspector",
+				"description": "With a clip selected, the Inspector adds its sections: Color Grading, Motion Tracking, Speed, Green Screen, Background Removal, 3D Transforms, and more, depending on the kind of clip.",
+				"tips": {
+					"0": "Color Grading — curves, wheels, LUTs, HSL",
+					"1": "Motion Tracking — pin elements to moving subjects",
+					"2": "Speed Ramping — dynamic slow-mo"
+				}
+			},
+			"timeline-advanced": {
+				"title": "Delete and Ripple Delete",
+				"description": "Delete removes a clip and later clips keep their times. Ripple Delete (Shift+Delete) pulls later clips on that track left; other tracks stay put, so captions or B-roll can fall out of sync. Right-click a clip for both, plus Split and Duplicate.",
+				"tips": {
+					"0": "Use markers to annotate important points"
+				}
+			},
+			"complete": {
+				"title": "You're a Pro!",
+				"description": "You've explored the advanced features. Experiment with AI tools, tweak audio in the mixer, and use keyframe animation to bring your projects to life."
+			}
+		}
+	},
+	"editor-export": {
+		"label": "Exporting Your Project",
+		"steps": {
+			"welcome": {
+				"title": "Save vs Export",
+				"description": "Save and Export are easy to confuse. Save persists the template. Export renders a file (and can upload it). Let's walk through both."
+			},
+			"save": {
+				"title": "Save",
+				"description": "Toolbar Save writes this template back to your account (or HighLevel). It does not render a video file. Use it often while you edit."
+			},
+			"preview": {
+				"title": "Preview Before Exporting",
+				"description": "Always preview your project before exporting. Play through the timeline to check cuts, transitions, and audio levels."
+			},
+			"timeline-check": {
+				"title": "Check Your Timeline",
+				"description": "Make sure all clips are trimmed, transitions are in place, and audio levels look right. The entire timeline duration will be exported."
+			},
+			"export-button": {
+				"title": "The Export Button",
+				"description": "EXPORT opens one shortcut and three kinds. MP4 Standard is one click at the project size. Video…, Audio… and Image… each open the export window on their own tab.",
+				"tips": {
+					"0": "MP4 (H.264) is the right answer for most posts",
+					"1": "Image… covers both a still frame (PNG/JPEG/WebP) and an animated GIF",
+					"2": "Under Upload to, pick where the file goes, such as My Files or HighLevel"
+				}
+			},
+			"export-size": {
+				"title": "Format, Then Size",
+				"description": "Inside the window you pick the file format, then the size — either a quality tier (480p through 4K) or your own dimensions. Type ONE number, say 1000 wide, and the other side follows your project's shape automatically.",
+				"tips": {
+					"0": "A still can be any pixel size; video and GIF round to even numbers because encoders require it",
+					"1": "Stills fill their time from the playhead — scrub to the frame you want first",
+					"2": "GIF is capped at 15 seconds; it has no inter-frame compression, so a longer loop is a file nobody can post"
+				}
+			},
+			"export-sources": {
+				"title": "Sharpen the Footage First",
+				"description": "Exporting at 4K does not make 720p clips 4K. When the window finds footage smaller than your export size it lists it, and the switch upscales each source ONCE before encoding: on this computer, your Hugging Face or one of our GPU machines.",
+				"tips": {
+					"0": "It is per source, not per export — later caption or text edits reuse the sharp copies",
+					"1": "A long upload cut down to a short clip only upscales the part the timeline uses; the original stays in your library",
+					"2": "No GPU box available? The window says so and you can export anyway with the softer built-in upscale"
+				}
+			},
+			"complete": {
+				"title": "Ready to Export!",
+				"description": "Save to keep the template. EXPORT to render a video, an audio mix, a still frame, or a GIF, and send it to the storage you picked."
+			}
+		}
+	},
+	"generate-image": {
+		"label": "Generate Image",
+		"steps": {
+			"welcome": {
+				"title": "Generate Image",
+				"description": "Turn a prompt (or reference photos) into stills that land in your library. Qwen-Image on a cloud GPU draws them."
+			},
+			"open": {
+				"title": "Open Generate",
+				"description": "Click Generate in the toolbar. Image is the first tab.",
+				"actionLabel": "Open Generate"
+			},
+			"panel": {
+				"title": "The Panel",
+				"description": "Two modes: Text and From images."
+			},
+			"text": {
+				"title": "Text",
+				"description": "Describe the still. Qwen-Image on the cloud worker renders it; text in the image is taken seriously."
+			},
+			"refs": {
+				"title": "From Images",
+				"description": "Add 1–N photos, then describe the new scene. Picture 1 locks the person; describe setting, not a new body."
+			},
+			"submit": {
+				"title": "Generate",
+				"description": "Generate or Compose. Stills save into the library folder you pick."
+			},
+			"complete": {
+				"title": "Stills Ready",
+				"description": "Drag generated stills onto an image or video lane, or use them as storyline start/end frames."
+			}
+		}
+	},
+	"generate-video": {
+		"label": "Generate Video",
+		"steps": {
+			"welcome": {
+				"title": "Generate Video",
+				"description": "This is the AI-video path: a storyline (cast, scenes, queue) on the cloud worker, a street interview, or Local camera moves drawn in this browser."
+			},
+			"open": {
+				"title": "Open Generate",
+				"description": "Video is the second tab of Generate. Press Open Generate and we'll go there.",
+				"actionLabel": "Open Generate"
+			},
+			"panel": {
+				"title": "Storyline, Interview, Local",
+				"description": "Storyline is the saved unit — scenes, cast, and a render queue. Street Interview films two people talking. Local adds a camera move to a still in this browser. My GPU uses your own machine."
+			},
+			"storyline": {
+				"title": "Storyline",
+				"description": "Pick or create a storyline, cast avatars/objects, add scenes, then queue renders. The same builder lives under pipeline Sources as a shortcut in."
+			},
+			"builder": {
+				"title": "Scenes & Queue",
+				"description": "Each scene has start/end stills and a prompt. Queue renders on the worker; the Devices panel shows which machine is busy."
+			},
+			"local": {
+				"title": "Local",
+				"description": "Adds a camera move to a still in this browser, with no queue and no cloud worker. Pick the still from Sources or your library, or upload one."
+			},
+			"complete": {
+				"title": "Videos in the Library",
+				"description": "Finished clips land in your library. Drop them on a video lane or bind them as Merge Data footage."
+			}
+		}
+	},
+	"ghl-settings": {
+		"label": "HighLevel Settings",
+		"steps": {
+			"welcome": {
+				"title": "HighLevel Settings",
+				"description": "This page is the HighLevel landing: sign in, socials, planner, and storage. It is not the in-editor Settings dialog."
+			},
+			"page": {
+				"title": "This Location",
+				"description": "Settings apply to the HighLevel location in the badge. Re-authorize if tokens expired."
+			},
+			"account": {
+				"title": "Account",
+				"description": "Sign in or switch the account this location posts and stores as."
+			},
+			"social": {
+				"title": "Socials",
+				"description": "Connect publish accounts for this user. The same /connect OAuth flow as the editor."
+			},
+			"storage": {
+				"title": "Storage",
+				"description": "Default upload destination for this location — App Storage or HighLevel media."
+			},
+			"complete": {
+				"title": "Ready",
+				"description": "Open the media editor from HighLevel when you want the full studio. Help lives there too."
+			}
+		}
+	},
+	"integrations": {
+		"label": "Connect Integrations",
+		"steps": {
+			"welcome": {
+				"title": "Connect Your Integrations",
+				"description": "Social publishing lives in the toolbar's Social Accounts panel. HighLevel media connects from a pipeline's Sources tab."
+			},
+			"open-social": {
+				"title": "Open Social Accounts",
+				"description": "Click Social Accounts in the toolbar to manage the accounts you can publish to.",
+				"actionLabel": "Open Social Accounts"
+			},
+			"social-overview": {
+				"title": "Social Media Accounts",
+				"description": "Connect accounts across Facebook, Instagram, YouTube, TikTok, LinkedIn, and more. Share an account so teammates can post without your login."
+			},
+			"connect-social": {
+				"title": "Connect an Account",
+				"description": "Signing in to a platform opens in a new tab. Finish connecting there, then come back."
+			},
+			"shareable-link": {
+				"title": "Shareable Teammate Link",
+				"description": "Hand this URL to a teammate so they can connect their own accounts to your workspace."
+			},
+			"sources-hint": {
+				"title": "HighLevel Media",
+				"description": "Open a pipeline's Sources tab. Connect HighLevel from the Add source row — My Files is shared storage."
+			},
+			"storage-connect": {
+				"title": "Connect Storage",
+				"description": "Connect HighLevel here, then browse and import media into the pipeline kit."
+			},
+			"api-keys-hint": {
+				"title": "Developer & MCP Access",
+				"description": "The toolbar's API Keys panel issues personal keys so a remote MCP client can drive your workspace."
+			},
+			"complete": {
+				"title": "All Set!",
+				"description": "Social accounts in the toolbar, storage on Sources, developer access via API Keys."
+			}
+		}
+	},
+	"merge-fields": {
+		"label": "Merge Fields",
+		"steps": {
+			"welcome": {
+				"title": "Merge Fields",
+				"description": "Bind a clip to '{{KEY}}' so Bulk Generate can fill it from a table row. Same key on 9:16 and 16:9. This complements Bulk Generate — it does not replace it."
+			},
+			"bind": {
+				"title": "Bind a Clip",
+				"description": "Select a text or media clip. Inspector → Merge field turns the authored value into a column. Blank cells keep the authored fallback."
+			},
+			"row-picker": {
+				"title": "Preview a Row",
+				"description": "Load one Merge Data row onto the canvas to judge real footage length. Save still writes tokens, not that row's URLs."
+			},
+			"bulk": {
+				"title": "Merge Data Table",
+				"description": "On Generate, open Merge fields on a group. That table is one row per video. Each CSV or JSON supply is kept in history so you can regenerate it."
+			},
+			"complete": {
+				"title": "Fields Bound",
+				"description": "Bind once per ratio template, fill the table, then Bulk Generate."
+			}
+		}
+	},
+	"objects": {
+		"label": "3D Objects",
+		"steps": {
+			"welcome": {
+				"title": "3D Objects",
+				"description": "Object kits live on a pipeline's Sources tab — props and meshes storylines and 3D tracks can reuse."
+			},
+			"open": {
+				"title": "Open a Pipeline",
+				"description": "Sources shows the objects kit of one pipeline: select one in the left rail, or press Next and we'll open your first one (or make one, if you have none)."
+			},
+			"section": {
+				"title": "Object Kit",
+				"description": "Add or share an object, then tick it for this pipeline. Generate mesh from a still when the worker is ready."
+			},
+			"complete": {
+				"title": "Props Ready",
+				"description": "3D Object tracks and storyline scenes read this kit."
+			}
+		}
+	},
+	"pipeline": {
+		"label": "Set Up a Pipeline",
+		"steps": {
+			"welcome": {
+				"title": "Set Up Your Content Pipeline",
+				"description": "A pipeline turns source footage into finished, scheduled posts. Three drawer tabs — Sources, Generate, Publish — and what is coming next shows under Upcoming in the bottom bar."
+			},
+			"pipeline-sidebar": {
+				"title": "Pipeline Rail",
+				"description": "The rail's Pipelines section. Each colored badge is a pipeline; the color is its place in the list, not its name. Click a badge to open it, click it again to close it. Collapse its panel with the arrow at the top.",
+				"tips": {
+					"0": "One pipeline per content strategy, client, or niche"
+				}
+			},
+			"new-pipeline": {
+				"title": "Create a Pipeline",
+				"description": "The + under the badges makes a new pipeline. Give it a name, then configure sources, generation, and publishing."
+			},
+			"pipeline-drawer": {
+				"title": "Pipeline Workspace",
+				"description": "With a pipeline selected, this panel opens next to the rail. Settings auto-save as you edit."
+			},
+			"sources-tab": {
+				"title": "1. Sources",
+				"description": "Pick footage from This computer, My Files, or HighLevel. To reuse the same sources on another pipeline, duplicate the pipeline.",
+				"tips": {
+					"0": "Transcribe media to unlock AI clip analysis"
+				}
+			},
+			"generate-tab": {
+				"title": "2. Generate",
+				"description": "Templates come first: one per size, in groups. Open Merge fields on a group to edit its Merge Data rows. Below them, Auto generation finds clip ideas in your transcribed sources and fills the templates.",
+				"tips": {
+					"0": "Set clip length, then click Generate Ideas Now",
+					"1": "Assign a template per size on the selected group, then Generate"
+				}
+			},
+			"publish-tab": {
+				"title": "3. Publish",
+				"description": "Publish settings hold the Auto post times and Publishing Profiles (captions and privacy per platform). AI settings write titles and descriptions. To Review lists the clips waiting on you: click one to open it, then approve, reject (the X), or Schedule."
+			},
+			"uniqueness": {
+				"title": "Uniqueness",
+				"description": "Under Publish settings, below Publishing Profiles. It controls how strictly this pipeline avoids repeating the same clip when auto-posting (strictest / strict / generative / off)."
+			},
+			"generate-social": {
+				"title": "Generate Social Posts",
+				"description": "Under AI settings, load the writing model, then generate titles, descriptions, and hashtags for the clips with no copy yet. Results stay in To Review; Auto posting sends them after QC if it is on."
+			},
+			"schedule-panel": {
+				"title": "Approved Clips Get Scheduled",
+				"description": "Approved posts get the next Auto post time from Publish settings. See and change what is coming under Upcoming in the bottom bar; what posted is under Publish → Past posts."
+			},
+			"complete": {
+				"title": "Pipeline Ready!",
+				"description": "That's the loop: sources, generate, review, schedule. Select or create a pipeline in the left rail to get started."
+			}
+		}
+	},
+	"presenter": {
+		"label": "Presenter",
+		"steps": {
+			"welcome": {
+				"title": "Presenter",
+				"description": "A presenter is a talking character on its own track. Add the track first (see Tracks), then finish setup in the Inspector — this tour does not re-teach Add Track."
+			},
+			"inspector": {
+				"title": "Add Presenter",
+				"description": "Inspector → Add AI Presenter: pick a character from the pipeline kit, write a script, choose a voice, then bake."
+			},
+			"complete": {
+				"title": "Presenter Ready",
+				"description": "Lane + can also open this Inspector section or start a local talking portrait."
+			}
+		}
+	},
+	"product-lab": {
+		"label": "Product Lab",
+		"steps": {
+			"websites": {
+				"title": "Websites",
+				"description": "Websites you add are under Sources → Websites. Their pages and images are what a video is planned from."
+			},
+			"rss": {
+				"title": "RSS feeds",
+				"description": "Feeds you add are under Sources → RSS feeds. New articles land here and can become a video."
+			}
+		}
+	},
+	"record": {
+		"label": "Record & Cloud Sources",
+		"steps": {
+			"welcome": {
+				"title": "Record & Cloud Sources",
+				"description": "Get footage in without leaving the editor: Record (mic / cam / screen) and Cloud Sources (HighLevel, My Files)."
+			},
+			"inspector": {
+				"title": "Inspector Assets",
+				"description": "With no clip selected, the Inspector still shows Media Library, Record, and Cloud Sources."
+			},
+			"cloud": {
+				"title": "Cloud Sources",
+				"description": "Browse HighLevel and shared storage, and pick upload destinations."
+			},
+			"pipeline-record": {
+				"title": "Pipeline Record",
+				"description": "On Sources, Record opens the same recorder and can file the take into this pipeline's kit."
+			},
+			"storage-connect": {
+				"title": "Connect HighLevel",
+				"description": "If no account is linked yet, connect from this Add source row (or HighLevel Settings on /ext/settings)."
+			},
+			"complete": {
+				"title": "Sources Ready",
+				"description": "Record or import, then transcribe on Sources to unlock Clip Ideas."
+			}
+		}
+	},
+	"review": {
+		"label": "Review & Approve Clips",
+		"steps": {
+			"welcome": {
+				"title": "Review & Approve Clips",
+				"description": "Generated clips don't post automatically — you review each one first. Let's walk through the review-to-schedule handoff."
+			},
+			"review-rail": {
+				"title": "The Review Queue",
+				"description": "The pipeline Publish tab lists clips waiting on you, scoped to the current pipeline. The number beside To review is how many are waiting.",
+				"tips": {
+					"0": "Open Publish from the pipeline drawer to get here",
+					"1": "Filter by account or platform"
+				}
+			},
+			"open-clip": {
+				"title": "Review in the Canvas",
+				"description": "Click any clip to open it in the canvas. Edit captions, then Approve, reject (the X), or Schedule — three primary actions.",
+				"tips": {
+					"0": "Approve moves a clip into the schedule",
+					"1": "Reject is the X",
+					"2": "Schedule is a third action on the clip"
+				}
+			},
+			"schedule-panel": {
+				"title": "Approved Clips Get Scheduled",
+				"description": "Approved posts get the next Auto post time from Publish settings. See and change what is coming under Upcoming in the bottom bar; what posted is under Publish → Past posts."
+			},
+			"complete": {
+				"title": "Reviewed & Ready",
+				"description": "That's the review loop: pick a clip, polish captions, approve or schedule."
+			}
+		}
+	},
+	"sets": {
+		"label": "Sets",
+		"steps": {
+			"welcome": {
+				"title": "Sets",
+				"description": "Sets are photo-mapped rooms on a pipeline's Sources tab, between Avatars and Objects. One set can sit on many pipelines."
+			},
+			"open": {
+				"title": "Open a Pipeline",
+				"description": "Sources shows the Sets kit of one pipeline: select one in the left rail, or press Next and we'll open your first one (or make one, if you have none)."
+			},
+			"section": {
+				"title": "Set Kit",
+				"description": "Add rooms and build them from your photos, then use Enable buyer tour to share a walk-through."
+			},
+			"complete": {
+				"title": "Ready to Walk",
+				"description": "Enable buyer tour gives you a link anyone can open to walk the set."
+			}
+		}
+	},
+	"social-connect": {
+		"label": "Connect Social Media",
+		"steps": {
+			"welcome": {
+				"title": "Connect Your Social Accounts",
+				"description": "Let's connect your social media accounts. You can connect as many platforms as you'd like — or just one."
+			},
+			"platform-grid": {
+				"title": "Choose a Platform",
+				"description": "Here are all the platforms you can connect. Pick any one — each connects through a quick, secure sign-in.",
+				"tips": {
+					"0": "Facebook, Instagram, TikTok, YouTube, and more",
+					"1": "Instagram & Threads connect via Facebook/Meta"
+				}
+			},
+			"connect-platform": {
+				"title": "Click to Connect",
+				"description": "Click any platform button. A sign-in window will open.",
+				"actionLabel": "Waiting for you to click..."
+			},
+			"oauth-progress": {
+				"title": "Complete the Sign-In",
+				"description": "A popup has opened. Finish authorization there — we'll continue when the window closes or the save starts.",
+				"tips": {
+					"0": "If the popup is blocked, check your browser's popup settings",
+					"1": "We never see your password"
+				}
+			},
+			"profile-selection": {
+				"title": "Select an Account",
+				"description": "Multiple accounts were found. Click the one you'd like to connect."
+			},
+			"success": {
+				"title": "Account Connected!",
+				"description": "Would you like to connect another platform, or are you all set?",
+				"loopLabel": "Connect Another",
+				"exitLabel": "I'm Done"
+			}
+		}
+	},
+	"templates": {
+		"label": "Templates",
+		"steps": {
+			"welcome": {
+				"title": "Templates",
+				"description": "The open file is a template. Switch templates from the name on the left of the toolbar. Open templates are tabs above the preview, each with its sizes."
+			},
+			"switcher": {
+				"title": "Template Switcher",
+				"description": "Click the current name to browse, open, clone, delete, or start a new template. Save keeps your changes to the open one."
+			},
+			"ratios": {
+				"title": "Aspect Ratios",
+				"description": "When this template has sizes, switch 9:16 / 16:9 / 1:1 here. Bind the same merge keys on each so one Merge Data row fills every size."
+			},
+			"complete": {
+				"title": "Templates Ready",
+				"description": "Assign each ratio in pipeline Bulk Generate → templates by ratio. The Bulk Generate walkthrough covers the table."
+			}
+		}
+	},
+	"tracks": {
+		"label": "Tracks & Adding Clips",
+		"steps": {
+			"welcome": {
+				"title": "Tracks & Adding Clips",
+				"description": "Every timeline lane is a track. Add Track picks the type; the lane + is what goes on that lane at the playhead. This walkthrough covers every type."
+			},
+			"add-track": {
+				"title": "Add Track",
+				"description": "This menu adds a lane. You can have more than one of the same type. We'll open it and go through the types."
+			},
+			"video": {
+				"title": "Video",
+				"description": "A video lane. Its + menu: Upload, From library, Use existing, AI Scene (text-to-video, image-to-video, local motion), Local talking portrait."
+			},
+			"audio": {
+				"title": "Audio",
+				"description": "An audio lane. + : Upload, From library, Music & sound effects, AI voiceover."
+			},
+			"image": {
+				"title": "Image",
+				"description": "An image lane. + : Upload, From library, Text to image, Image to image, Compose scene."
+			},
+			"text": {
+				"title": "Text",
+				"description": "A text lane. + adds a title."
+			},
+			"graphics": {
+				"title": "Graphics",
+				"description": "+ : Shape (rectangle, circle, ellipse, triangle, arrow, line, star), SVG import, Emoji."
+			},
+			"captions": {
+				"title": "Captions",
+				"description": "+ adds a caption clip or imports a caption file. Generate-from-audio is the header Caption button, not this +."
+			},
+			"presenter": {
+				"title": "Presenter",
+				"description": "+ : Add presenter… (Inspector) or Local talking portrait. The Presenter walkthrough covers character, script, voice, and bake."
+			},
+			"scene3d": {
+				"title": "3D Scene",
+				"description": "+ opens 3D tools in the Inspector."
+			},
+			"object3d": {
+				"title": "3D Object",
+				"description": "+ opens 3D tools in the Inspector."
+			},
+			"background": {
+				"title": "Background",
+				"description": "A color/fill lane. There is no clip + menu on Background."
+			},
+			"lane-plus": {
+				"title": "Lane + vs Header +",
+				"description": "The + at the playhead is the same menu as the header + (used when the playhead is off-screen)."
+			},
+			"second-clip": {
+				"title": "More Than One Clip",
+				"description": "Click + again — the new clip lands after whatever is under the playhead. Upload accepts multiple files. Drag from Media Library onto a compatible lane."
+			},
+			"video-plus": {
+				"title": "Video + Menu",
+				"description": "Upload, From library, Use existing, AI Scene (text to video, image to video, local motion), Local talking portrait."
+			},
+			"scene-hop": {
+				"title": "AI Scene Segments",
+				"description": "When an AI Scene is already on the lane, + adds another segment to it — no menu."
+			},
+			"layers": {
+				"title": "Layers",
+				"description": "Next to Add Track: z-order, hide, and lock tracks."
+			},
+			"complete": {
+				"title": "Tracks Ready",
+				"description": "Add the lane, then + at the playhead. Presenter and Captions have deeper walkthroughs in the help panel."
+			}
+		}
+	},
+	"uploads": {
+		"label": "Uploads & Storage",
+		"steps": {
+			"welcome": {
+				"title": "Uploads",
+				"description": "Upload a file to My Files and see your recent uploads. The editor's Sources is the usual path."
+			},
+			"upload-form": {
+				"title": "Upload Files",
+				"description": "Upload to My Files: HighLevel, or the folder you chose for uploads in Settings.",
+				"tips": {
+					"0": "Recent uploads are grouped as Photos, Videos or Documents by file type",
+					"1": "Choose a folder in your own storage in Settings, and files go there"
+				}
+			},
+			"project-files": {
+				"title": "Browse Files",
+				"description": "Your recent uploads, grouped by kind. Open or preview them here; manage them in My Files."
+			},
+			"complete": {
+				"title": "All Set!",
+				"description": "Files uploaded here can be pipeline sources."
+			}
+		}
+	},
+	"voices": {
+		"label": "Voices",
+		"steps": {
+			"welcome": {
+				"title": "Voices",
+				"description": "Preview Kokoro voices and your clones, tick a kit for the open pipeline, or record a sample to clone."
+			},
+			"open": {
+				"title": "Open Generate",
+				"description": "Voice is the third tab of Generate. Press Open Generate and we'll go there.",
+				"actionLabel": "Open Generate"
+			},
+			"panel": {
+				"title": "The Voices Panel",
+				"description": "Select a pipeline to choose which voices it draws from. You can still preview and clone without one."
+			},
+			"preview": {
+				"title": "Preview, Kit, Clones",
+				"description": "Type a line and Play. Tick Kokoro or clone voices for this pipeline. Record a sample to create a clone."
+			},
+			"complete": {
+				"title": "Voices Ready",
+				"description": "Pipeline voiceovers and presenters use the kit you ticked here."
+			}
+		}
+	},
+	"website-sources": {
+		"label": "Websites and RSS",
+		"steps": {
+			"websites": {
+				"title": "Websites",
+				"description": "Websites you add are under Sources → Websites. Their pages and images are what a video is planned from."
+			},
+			"rss": {
+				"title": "RSS feeds",
+				"description": "Feeds you add are under Sources → RSS feeds. New articles land here and can become a video."
+			}
+		}
+	},
+	"welcome": {
+		"label": "Welcome to the App",
+		"steps": {
+			"welcome": {
+				"title": "Welcome!",
+				"description": "This is a video studio. Edit templates, generate images and video, then publish. Here's the 60-second overview."
+			},
+			"how-it-works": {
+				"title": "How It Works",
+				"description": "Four stages, all in one place: source footage (uploads, connected storage, or Record), a pipeline that clips and generates, review in the canvas, then schedule and post. Run each stage yourself or hand it to AI.",
+				"tips": {
+					"0": "Pipelines automate clipping, review, and scheduling",
+					"1": "Everything can also be driven end-to-end via MCP"
+				}
+			},
+			"pipeline-rail": {
+				"title": "Your Pipelines",
+				"description": "This far-left rail folds into sections: click a name to open one. Pipelines, open now, is home base for automation. Each colored badge is a pipeline; the color is its place in the list, not its name. Click a badge to open it, click it again to close it. The + makes a new one."
+			},
+			"toolbar": {
+				"title": "Toolbar",
+				"description": "The top bar is Research, Monetization, Generate, Social Accounts, and API Keys & MCP Access. AI Models live in Settings. We'll open the ones you'll use first."
+			},
+			"social-button": {
+				"title": "Social Accounts",
+				"description": "Connect Facebook, Instagram, YouTube, TikTok, LinkedIn, and more so you can publish from Review. We'll open the panel."
+			},
+			"social-panel": {
+				"title": "Connect a Platform",
+				"description": "Signing in to a platform opens in a new tab: finish there, then come back. You can share an account so teammates can post without your login."
+			},
+			"campaigns-button": {
+				"title": "Monetization",
+				"description": "Affiliate is where you name links for a pipeline call to action. Products plans a low-ticket digital product. Clipping lists clipping platforms with campaigns to join."
+			},
+			"campaigns-panel": {
+				"title": "Affiliate, Products, Clipping",
+				"description": "Name affiliate links, plan a product, or open a clipping platform's campaigns."
+			},
+			"generate-image-button": {
+				"title": "Generate",
+				"description": "Image, Video, Voice, Links, and AI accounts share this window. Image turns a prompt — or reference photos — into stills that land in your library."
+			},
+			"generate-image-panel": {
+				"title": "Text and References",
+				"description": "Text describes a still. From images locks a person from photo 1. Generated stills go in the library folder you pick."
+			},
+			"generate-video-button": {
+				"title": "Generate Video",
+				"description": "The Video tab makes AI video: a storyline (cast, scenes, queue) on the cloud worker, a street interview, or Local camera moves over a still, drawn in this browser."
+			},
+			"generate-video-panel": {
+				"title": "Storyline, Interview, Local",
+				"description": "Storyline is the saved unit — scenes, cast, and a render queue. Street Interview films two people talking. Local adds a camera move to a still in this browser. Finished clips land in your library."
+			},
+			"voices-button": {
+				"title": "Voices",
+				"description": "The Voice tab previews Kokoro voices, ticks a kit for the open pipeline, or records a sample to clone."
+			},
+			"voices-preview": {
+				"title": "Preview & Kit",
+				"description": "Type a line and Play to hear a Kokoro voice. Tick the voices this pipeline should draw from for voiceovers and presenters."
+			},
+			"voices-clone": {
+				"title": "Voice Cloning",
+				"description": "New clone — record 5–10 seconds, pick a file from the library, or upload audio. Name it and Create voice clone. First use downloads the model (~1.5 GB, then cached)."
+			},
+			"mcp-button": {
+				"title": "API Keys & MCP",
+				"description": "This is how you let ChatGPT, Claude, Gemini, or Cursor drive the studio. We'll open it so you can create a key and jump to each client's connector page."
+			},
+			"mcp-create": {
+				"title": "Create a Key",
+				"description": "Name the key (for example ChatGPT or Claude) and click Create. Copy the MCP URL that appears — it already has the key on it. This browser can copy it again later."
+			},
+			"mcp-connectors": {
+				"title": "Add the URL in a Client",
+				"description": "Open ChatGPT, Claude, or Gemini and paste that MCP URL into the custom connector / connected-app field. Each button goes straight to the right settings page.",
+				"tips": {
+					"0": "Claude: Settings → Connectors → Add custom connector",
+					"1": "ChatGPT: Settings → Connectors → Create (No Auth)",
+					"2": "Gemini: Set up a custom connected app"
+				}
+			},
+			"mcp-claude": {
+				"title": "Claude",
+				"description": "Opens Claude → Add custom connector. Paste the copied MCP URL in the URL field and leave OAuth empty."
+			},
+			"mcp-chatgpt": {
+				"title": "ChatGPT",
+				"description": "Opens ChatGPT → Create connector. Paste the MCP URL as the Server URL and choose No Auth."
+			},
+			"mcp-gemini": {
+				"title": "Gemini",
+				"description": "Opens Gemini connected apps. Choose “Set up a custom connected app” and paste the MCP URL as the app link."
+			},
+			"help-panel": {
+				"title": "Step-by-Step Walkthroughs",
+				"description": "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Generate Image, API Keys & MCP, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel."
+			},
+			"complete": {
+				"title": "Let's Get You Started",
+				"description": "That's the big picture. We'll begin with a quick tour of the editor itself — then dive into Generate Image, Voices, and Pipelines from the help panel whenever you're ready."
+			}
+		}
+	},
+	"editor": {
+		"label": "Learn the Editor",
+		"steps": {
+			"welcome": {
+				"title": "Welcome to the Editor",
+				"description": "A two-minute walk through the order you'll work in: a pipeline, its sources, clips from your videos, templates, then the timeline. Close it any time with the X or Esc; the help button (bottom right) starts it again."
+			},
+			"pipelines": {
+				"title": "1. Pipelines",
+				"description": "Everything starts with a pipeline: the footage, templates and posting for one show, brand or client. Each badge here is a pipeline; the + under them makes a new one. Click a badge, or press Next and we'll open your first one (or make it, if you have none)."
+			},
+			"sources": {
+				"title": "2. Sources",
+				"description": "The pipeline opens here. Its Sources tab is what it works from: videos, audio, photos, documents, RSS feeds and websites."
+			},
+			"add-files": {
+				"title": "Add your videos",
+				"description": "Add files puts videos from this computer into the pipeline."
+			},
+			"open-preview": {
+				"title": "Open a video",
+				"description": "The eye on a file opens its preview. That's where you transcribe it, index it and cut clips from it. Click it, or press Next and we'll open this one."
+			},
+			"transcribe": {
+				"title": "3. Transcribe",
+				"description": "Click Transcribe to turn the speech into words with times. It runs in this browser tab (the first time it asks to download the speech model), and the words fill the column on the left as they come in. Leave it running and carry on."
+			},
+			"vision-index": {
+				"title": "4. Vision Index",
+				"description": "Index this video finds faces, objects, on-screen text and look-alike shots, so you can search the footage (\"red car\", \"whiteboard\") and see what's in each moment. It runs in this tab too."
+			},
+			"clip-from-words": {
+				"title": "5. Clip from the words",
+				"description": "Once it's transcribed, click a word and drag across the words you want. The part you picked lights up on the timeline above; then press Next."
+			},
+			"clip-selection": {
+				"title": "Clip it",
+				"description": "Clip makes the part you picked a template group on the Generate tab, with a template for each size the pipeline makes. Add to timeline puts it on the template that's open instead."
+			},
+			"generate-templates": {
+				"title": "6. Generate: template groups",
+				"description": "The Generate tab holds the pipeline's templates. A template group is one video in every size the pipeline posts (9:16, 1:1, 16:9…), one template per size. Clips you cut land here as groups."
+			},
+			"sizes": {
+				"title": "Sizes",
+				"description": "Pick the sizes this pipeline makes: 9:16 for Reels, TikTok and Shorts, 1:1, 16:9 and more. Every group gets a template slot for each size."
+			},
+			"new-group": {
+				"title": "New template group",
+				"description": "New adds an empty group. Folder keeps a series of groups together."
+			},
+			"new-template": {
+				"title": "New template",
+				"description": "Inside a group, Blank at a size makes a new template at that size and opens it on the timeline. Or load one you already have from the list above it."
+			},
+			"auto-generation": {
+				"title": "Auto generation",
+				"description": "Below the templates, Auto generation finds clip ideas in your transcribed sources and fills the templates for you, on a schedule or when you click Generate Ideas Now."
+			},
+			"timeline": {
+				"title": "7. The timeline",
+				"description": "The open template is laid out here. Drag a clip to move it, drag its edges to trim.",
+				"tips": {
+					"0": "S splits at the playhead",
+					"1": "Space plays and pauses",
+					"2": "Scroll to zoom"
+				}
+			},
+			"add-track": {
+				"title": "Add a track",
+				"description": "A track is a lane: Video, Audio, Image, Text, Graphics, Captions, Presenter, 3D and Background. You can have several of one type."
+			},
+			"lane-plus": {
+				"title": "Add to a lane",
+				"description": "The + on a lane adds to that lane at the playhead; each type has its own menu. You can also drag a file from Sources or the Media Library onto a lane."
+			},
+			"preview": {
+				"title": "Preview",
+				"description": "Plays the template as you edit. Click a layer here to select it and drag it into place."
+			},
+			"inspector": {
+				"title": "Inspector",
+				"description": "Select a clip to see its settings: position, effects, color, animation and motion graphics. ⌘K searches the sections."
+			},
+			"complete": {
+				"title": "You're ready",
+				"description": "Press ? for keyboard shortcuts. The help button (bottom right) has more walkthroughs, like Animation & Effects and Motion graphics, and the AI Director can do any of this for you."
+			}
+		}
+	},
+	"mograph": {
+		"label": "Animation & Effects",
+		"steps": {
+			"intro": {
+				"title": "Motion Graphics & Animation",
+				"description": "Learn how to create professional animations with keyframes, motion paths, and particle effects. These Inspector sections show for a selected clip, so we'll select one on your timeline if you haven't."
+			},
+			"keyframes-inspector": {
+				"title": "Keyframe Animation",
+				"description": "Expand the Keyframes section in the Inspector. The plus (\"Add Keyframe at …\") adds a keyframe at the playhead.",
+				"tips": {
+					"0": "Each property can have its own animation curve",
+					"1": "Choose from 30+ easing presets for smooth motion",
+					"2": "Easing is edited in the Inspector or Keyframe Editor, not on the timeline curve"
+				}
+			},
+			"keyframes-timeline": {
+				"title": "Timeline Keyframe View",
+				"description": "Click the expand arrow on any track header to reveal keyframe sub-tracks. Drag keyframe diamonds to adjust timing visually. The curve between them is display-only.",
+				"tips": {
+					"0": "Diamond markers show keyframe positions",
+					"1": "Drag horizontally to change timing"
+				}
+			},
+			"keyframe-editor": {
+				"title": "Keyframe Editor",
+				"description": "Open the Keyframe Editor from the toolbar diamond (or More / hamburger on compact layouts) for precise control. Edit value curves, copy/paste keyframes, and fine-tune animations.",
+				"tips": {
+					"0": "Drag keyframe points to adjust time and value",
+					"1": "Select multiple keyframes with Shift+click",
+					"2": "Apply easing presets to selected keyframes"
+				}
+			},
+			"motion-path": {
+				"title": "Motion Paths",
+				"description": "Turn on Motion Path, then click Edit Path on Canvas and draw a path on the preview; the clip follows it as it animates.",
+				"tips": {
+					"0": "Click on the canvas to add path points",
+					"1": "Drag control handles to curve the path",
+					"2": "Great for flying logos and dynamic text"
+				}
+			},
+			"particle-effects": {
+				"title": "Particle Effects",
+				"description": "Add cinematic particle effects like confetti, sparkles, dust, and explosions. Find them in the Inspector's Particle Effects section.",
+				"tips": {
+					"0": "Choose from preset effects or customize",
+					"1": "Adjust particle count, speed, and colors",
+					"2": "Set timing for when effects appear"
+				}
+			},
+			"emphasis-animations": {
+				"title": "Emphasis Animations",
+				"description": "Make elements pop with attention-grabbing animations. Pulse, bounce, shake, wiggle, and more — perfect for highlighting important content.",
+				"tips": {
+					"0": "Over 20 built-in emphasis presets",
+					"1": "Set duration and loop count",
+					"2": "Combine with entrance/exit animations"
+				}
+			},
+			"text-animations": {
+				"title": "Text Animation Presets",
+				"description": "Select a text clip to see this section. Characters can fade in, slide, bounce, or appear with typewriter effects.",
+				"tips": {
+					"0": "Over 15 text animation styles",
+					"1": "Per-character or per-word animation",
+					"2": "Customize timing and easing"
+				}
+			},
+			"complete": {
+				"title": "Start Animating!",
+				"description": "You're ready to create professional motion graphics. Select a clip and start experimenting with keyframes and effects. Split is S — there is no K shortcut for keyframes.",
+				"tips": {
+					"0": "Use Plus in the Inspector to add a keyframe at the playhead",
+					"1": "Press ? for keyboard shortcuts",
+					"2": "Combine effects for unique animations"
+				}
+			}
+		}
+	},
+	"motion-graphics": {
+		"label": "Motion graphics",
+		"steps": {
+			"intro": {
+				"title": "Motion graphics",
+				"description": "Pick a Look once and every graphic flies in, rests beside the speaker and leaves with matching timing, colours and sounds. The Motion section shows for a selected clip, so we'll select one if you haven't."
+			},
+			"motion-section": {
+				"title": "The Motion section",
+				"description": "Every clip has one. The Look dropdown sets the project style; open Advanced for Enter, Rest, Idle, Exit, Frame, Path, Emphasis, Speed, a Follow picker and the Shadow, Avoid face, Sound and Snap to beat toggles. One knob change is one undo step.",
+				"tips": {
+					"0": "A clip with hand-made keyframes shows Custom until you change a knob",
+					"1": "The Project toggles (sounds, snap to beat, avoid face, density) apply to the whole timeline",
+					"2": "Save as my graphic keeps the selected clips under Mine in the graphics panel"
+				}
+			},
+			"graphics-library": {
+				"title": "The Motion graphics panel",
+				"description": "More than thirty kinds in groups: floating clips, phone and laptop frames, diagrams, keyword pops, lower thirds, stickers, particles and your own Lottie files, plus the graphics you saved (Mine) and your team's. Click a tile to add it at the playhead, or drag it onto a track.",
+				"tips": {
+					"0": "A picture kind takes the item highlighted in the Media Library",
+					"1": "Text kinds ask for their words when you click them"
+				}
+			}
+		}
+	}
+}

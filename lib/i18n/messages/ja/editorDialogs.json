@@ -1,0 +1,394 @@
+{
+	"saveTemplateDialog": {
+		"title": "テンプレートとして保存",
+		"saved": "テンプレートを保存しました！",
+		"nameRequired": "テンプレート名は必須です",
+		"descriptionRequired": "説明は必須です",
+		"saveFailed": "テンプレートを保存できませんでした",
+		"nameLabel": "テンプレート名",
+		"namePlaceholder": "すてきなテンプレート",
+		"characters": "{count}/{max} 文字",
+		"descriptionLabel": "説明",
+		"descriptionPlaceholder": "このテンプレートの用途と使い方を書いてください...",
+		"category": "カテゴリ",
+		"categories": {
+			"social-media": "ソーシャルメディア",
+			"business": "ビジネス",
+			"personal": "個人",
+			"slideshow": "スライドショー",
+			"intro-outro": "イントロ/アウトロ",
+			"lower-third": "ロワーサード",
+			"custom": "カスタム"
+		},
+		"tags": "タグ（カンマ区切り）",
+		"tagsPlaceholder": "イントロ, アニメーション, youtube",
+		"author": "作成者名",
+		"authorPlaceholder": "名前またはユーザー名",
+		"location": "保存先",
+		"cloud": "クラウド",
+		"local": "ローカル",
+		"cloudHint": "クラウドに保存され、どのデバイスからも開けます",
+		"localHint": "ブラウザのストレージに保存されます",
+		"cancel": "キャンセル",
+		"saving": "保存中...",
+		"save": "テンプレートを保存"
+	},
+	"subtitleControls": {
+		"stylePreset": "スタイルプリセット",
+		"swatchHello": "こんにちは",
+		"swatchWorld": "世界",
+		"animation": "アニメーション",
+		"font": "フォント",
+		"presetDefault": "プリセットの既定（{font}）",
+		"fontSize": "フォントサイズ",
+		"colors": "色",
+		"text": "テキスト",
+		"highlight": "ハイライト",
+		"background": "背景",
+		"previewHello": "こんにちは",
+		"previewBeautiful": "美しい",
+		"previewWorld": "世界",
+		"presets": {
+			"default": "デフォルト",
+			"bold-impact": "インパクト",
+			"neon-glow": "ネオン",
+			"soft-pastel": "ソフトパステル",
+			"cinema-black": "シネマ",
+			"minimal-outline": "アウトライン"
+		},
+		"animations": {
+			"karaoke": "カラオケ",
+			"highlight": "単語ハイライト",
+			"pop": "ポップ",
+			"fade": "フェード",
+			"slide": "スライド",
+			"bounce": "バウンス",
+			"typewriter": "タイプライター",
+			"none": "なし"
+		},
+		"sizes": {
+			"XS": "極小",
+			"S": "小",
+			"M": "中",
+			"L": "大",
+			"XL": "特大"
+		}
+	},
+	"aspectRatioMatchDialog": {
+		"title": "動画のサイズに合わせますか？",
+		"description": "追加する動画のサイズが、現在のテンプレート設定と異なります。",
+		"videoDimensions": "動画のサイズ",
+		"aspectRatio": "アスペクト比: {ratio}",
+		"currentTemplate": "現在のテンプレート",
+		"advice": "テンプレートのサイズを更新すると、編集しやすくなり、書き出し時の切り取りも防げます。",
+		"keepCurrent": "現在のまま",
+		"matchVideo": "動画に合わせる"
+	},
+	"musicLibraryDialog": {
+		"title": "音楽と効果音",
+		"subtitle": "ロイヤリティフリー。{seconds}秒の位置に追加します。",
+		"close": "閉じる"
+	},
+	"processingOverlay": {
+		"title": "エフェクトを処理中",
+		"tasksInProgress": "{count, plural, other {# 件のタスクを処理中}}",
+		"overall": "全体の進行状況",
+		"wait": "エフェクトを適用しています。しばらくお待ちください...",
+		"status": {
+			"queued": "待機中",
+			"processing": "処理中",
+			"completed": "完了",
+			"failed": "失敗"
+		},
+		"types": {
+			"background-removal": "背景の除去",
+			"auto-reframe": "自動リフレーム",
+			"color-grading": "カラーグレーディング",
+			"effects": "動画エフェクト"
+		}
+	},
+	"cardsGraph": {
+		"speaker": "話者 {number}",
+		"cardCount": "{count, plural, other {# 枚のカード}}",
+		"kinds": {
+			"person": "人物",
+			"topic": "トピック",
+			"product": "製品",
+			"logo": "ロゴ",
+			"object": "物体",
+			"place": "場所",
+			"text": "テキスト"
+		},
+		"edges": {
+			"next": "次",
+			"topic": "同じトピック",
+			"entity": "同じ人物・物",
+			"speaker": "同じ話者",
+			"look": "見た目が似ている",
+			"question_answer": "質問 → 回答",
+			"claim_proof": "主張 → 根拠",
+			"setup_payoff": "前振り → オチ",
+			"same_point": "同じ論点",
+			"contradiction": "矛盾",
+			"response": "返答",
+			"continues": "続き"
+		},
+		"back": "戻る",
+		"goToPlaying": "再生中の位置へ",
+		"playCard": "このカードを再生",
+		"startFrom": "ここから始める",
+		"earlier": "前へ",
+		"range": "カード {from}–{to} / {total}",
+		"later": "次へ"
+	},
+	"bulkGenerate": {
+		"wrapCopied": "このラップをコピーしました。編集はこのクリップにだけ反映されます。",
+		"wrapCopyFailed": "このラップをコピーできませんでした",
+		"openToDuplicate": "テンプレートを複製するには、このパイプラインをエディターで開いてください。",
+		"renamedWithProblems": "{to} に名前を変更しました（問題あり）",
+		"couldNotUpdate": "{list} を更新できませんでした",
+		"renamed": "{from} を {to} に名前変更しました",
+		"cantRename": "そのフィールドは名前を変更できません",
+		"renameFailed": "名前の変更に失敗しました",
+		"previewFailed": "その行をプレビューできませんでした",
+		"forkFailed": "その行をフォークできませんでした",
+		"unforkFailed": "その行のフォークを解除できませんでした"
+	},
+	"templateComponentsModal": {
+		"title": "テンプレートコンポーネント",
+		"subtitle": "このキャンバス（{ratio}）用のレイアウト。再生ヘッドの位置に、元に戻す操作を分けて挿入します。",
+		"insertFailed": "{name} を挿入できませんでした",
+		"insertFailedGeneric": "挿入に失敗しました",
+		"inserting": "挿入中…",
+		"chips": {
+			"all": "すべて",
+			"title": "タイトル",
+			"content": "コンテンツ",
+			"fitted": "フィット",
+			"footage": "映像",
+			"slideshow": "スライドショー"
+		},
+		"roles": {
+			"title": "タイトル",
+			"section": "セクション",
+			"content": "コンテンツ",
+			"outro": "アウトロ",
+			"footage": "映像",
+			"expander": "展開"
+		},
+		"kinds": {
+			"title": {
+				"name": "タイトル",
+				"description": "オープニングカード: 大きなタイトルと任意のサブタイトル。"
+			},
+			"section": {
+				"name": "セクション",
+				"description": "章の区切り: タイトル1つ。"
+			},
+			"title_body": {
+				"name": "タイトルと段落",
+				"description": "タイトルと本文の段落。"
+			},
+			"title_bullets": {
+				"name": "タイトルと箇条書き",
+				"description": "タイトルと箇条書き。既定: 2秒ごとに1行表示し、行は残ります。"
+			},
+			"split_media_start": {
+				"name": "メディア→テキスト",
+				"description": "先にメディア（縦長は上、横長は左）、次にタイトルと本文。"
+			},
+			"split_media_end": {
+				"name": "テキスト→メディア",
+				"description": "先にタイトルと本文、次にメディア（縦長は下、横長は右）。"
+			},
+			"split_video_end": {
+				"name": "テキスト→動画",
+				"description": "先にタイトルと本文、次に再生中のクリップ（縦長は下、横長は右）。"
+			},
+			"video_and_image": {
+				"name": "写真と並ぶ動画",
+				"description": "再生中のクリップと静止画（縦長は上下、横長は左右に並ぶ）とタイトル。"
+			},
+			"media_frame": {
+				"name": "タイトルとメディア",
+				"description": "タイトルと大きな静止画または動画。"
+			},
+			"full_bleed": {
+				"name": "全面メディア",
+				"description": "メディアが画面いっぱいに広がり、タイトルを重ねます。"
+			},
+			"media_sequence": {
+				"name": "メディアシーケンス",
+				"description": "全画面の静止画スライドショー（既定はクロスフェード）。"
+			},
+			"media_sequence_title": {
+				"name": "タイトル付きメディアシーケンス",
+				"description": "タイトルと静止画の連続。"
+			},
+			"two_column": {
+				"name": "2列",
+				"description": "タイトルと左右2列の本文。"
+			},
+			"quote": {
+				"name": "引用",
+				"description": "大きな引用と、遅れて表示される出典。"
+			},
+			"stat": {
+				"name": "数値",
+				"description": "大きな数字、ラベル、補足。"
+			},
+			"three_up": {
+				"name": "3枚のカード",
+				"description": "タイトルと、左から右へ順に入る3枚のカード。"
+			},
+			"cta": {
+				"name": "行動喚起",
+				"description": "タイトル、本文、CTA行のあるクロージングカード。"
+			},
+			"footage": {
+				"name": "映像",
+				"description": "全面のクリップ。埋まるように切り抜き。"
+			},
+			"footage_title": {
+				"name": "タイトル付き映像",
+				"description": "全面のクリップにタイトルを重ねます。"
+			},
+			"footage_lower_third": {
+				"name": "ロワーサード付き映像",
+				"description": "全面のクリップの下部3分の1に名前/肩書き。"
+			},
+			"fitted_media": {
+				"name": "フィットメディア",
+				"description": "比率の違うクリップ（16:9 に 9:16、またはその逆）を帯付きで収めます。"
+			},
+			"fitted_media_title": {
+				"name": "フィットメディア＋タイトル",
+				"description": "収めたクリップと、余った帯に2〜3行のタイトル。"
+			},
+			"fitted_media_captions": {
+				"name": "フィットメディア＋字幕",
+				"description": "収めたクリップと、反対側の帯にカラオケ字幕。"
+			},
+			"fitted_media_title_captions": {
+				"name": "フィットメディア＋タイトル＋字幕",
+				"description": "主帯に白いタイトル（2〜3行）、中央にメディア、もう一方の帯にカラオケ字幕。"
+			},
+			"slideshow": {
+				"name": "AI スライドショー",
+				"description": "展開型: SOURCE/MEDIA から N 枚の内部スライドを計画し、それぞれがカタログの単体の種類になります。繰り返し可。映像や CTA と並べて使えます。"
+			}
+		}
+	},
+	"collaboratorRemoval": {
+		"couldNotRemove": "削除できませんでした",
+		"remove": "削除",
+		"removePrompt": "削除しますか？",
+		"confirmLabel": "確認: {title}",
+		"cancel": "キャンセル",
+		"removed": "{label} を削除しました。",
+		"undo": "元に戻す"
+	},
+	"generatedVideosDropdown": {
+		"review": "生成された動画を確認",
+		"count": "生成された動画（{count}）",
+		"video": "動画"
+	},
+	"objectGlbPreview": {
+		"loadFailed": "この 3D モデルを読み込めませんでした",
+		"loading": "3D プレビューを読み込み中…",
+		"stopWalk": "歩行を停止",
+		"playWalk": "歩行を再生",
+		"capture": "フレームをキャプチャ"
+	},
+	"backgroundPresetPicker": {
+		"none": "背景なし",
+		"categories": {
+			"all": "すべて",
+			"solid": "単色",
+			"gradient": "グラデーション",
+			"mesh": "メッシュ",
+			"pattern": "パターン"
+		},
+		"presets": {
+			"solid-black": "黒",
+			"solid-white": "白",
+			"solid-slate": "スレート",
+			"solid-zinc": "亜鉛",
+			"solid-red": "赤",
+			"solid-blue": "青",
+			"solid-green": "緑",
+			"solid-purple": "紫",
+			"gradient-sunset": "夕焼け",
+			"gradient-ocean": "海",
+			"gradient-forest": "森",
+			"gradient-lavender": "ラベンダー",
+			"gradient-midnight": "真夜中",
+			"gradient-rose": "ローズ",
+			"gradient-gold": "ゴールド",
+			"gradient-noir": "ノワール",
+			"radial-spotlight": "スポットライト",
+			"radial-glow": "グロー",
+			"mesh-aurora": "オーロラ",
+			"mesh-nebula": "星雲",
+			"mesh-candy": "キャンディ",
+			"mesh-sunset-beach": "ビーチ",
+			"pattern-grid-dark": "グリッド（暗）",
+			"pattern-grid-light": "グリッド（明）",
+			"pattern-dots-dark": "ドット（暗）",
+			"pattern-dots-light": "ドット（明）",
+			"pattern-noise-dark": "フィルムグレイン",
+			"waves-ocean": "海の波",
+			"waves-sunset": "夕焼けの波",
+			"aurora-borealis": "極光"
+		}
+	},
+	"editorInterface": {
+		"actionHistory": "操作履歴"
+	},
+	"machineSaveButtons": {
+		"none": "書き出しを HighLevel、S3、または Action Editor アカウントに保存: <link>このマシンで接続する</link>",
+		"saved": "{label} に保存しました",
+		"saving": "{label} に保存中…",
+		"save": "{label} に保存"
+	},
+	"momentList": {
+		"playFromSr": "ここから再生",
+		"playFrom": "{time} から再生",
+		"wholeVideo": "動画全体",
+		"coverage": "動画の {percent}%",
+		"more": "ほか {count} 件",
+		"sources": {
+			"name": "ファイル名",
+			"transcript": "発話",
+			"caption": "説明",
+			"ocr": "画面上",
+			"object": "物体",
+			"entity": "タグ",
+			"visual": "見た目",
+			"meaning": "意味が近い"
+		},
+		"label": "モーメント"
+	},
+	"visionBoxOverlay": {
+		"face": "顔"
+	},
+	"maskDrawOverlay": {
+		"hint": "ドラッグしてマスクを描画 · Esc でキャンセル"
+	},
+	"motionPathHandles": {
+		"removePoint": "ポイントを削除"
+	},
+	"trackLane": {
+		"aiScene": "AI シーン"
+	},
+	"scheduledWork": {
+		"generateImageOnGpu": "自分の GPU で画像を生成",
+		"exportVideo": "動画を書き出す"
+	},
+	"productLabPanel": {
+		"newSection": "新しい{noun}"
+	},
+	"trackAddButton": {
+		"newCaption": "新しい字幕"
+	}
+}

@@ -1,0 +1,112 @@
+/**
+ * The guest editor's tools offered to an AI agent in the same browser (WebMCP).
+ *
+ * Where the browser has `document.modelContext`, the page registers the short
+ * list of editor tools on it and the browser's own agent can call them. No
+ * program to install and nothing of ours in between: the call goes from the
+ * browser to this page. A browser without the API gets nothing registered.
+ *
+ * The API is Chrome's, in an origin trial when this was written (checked
+ * 2026-11-21): registerTool(tool, { signal }), where aborting the signal takes
+ * the tool away again and `execute(args, { signal })` answers with a string.
+ *
+ * A download question is not passed on here: the agent shares the person's
+ * screen, so the question in the tab is the one they answer.
+ *
+ * Browser only. Nothing here makes a request.
+ */
+
+import type { AgentTool } from "./protocol";
+import { type AgentToolOutcome, type AgentToolSettings, agentToolCatalog, runGuestAgentTool } from "./run-tool";
+
+interface ModelContextTool {
+	name: string;
+	description: string;
+	inputSchema: Record<string, unknown>;
+	execute: (args: unknown, extra?: { signal?: AbortSignal }) => Promise<string>;
+}
+
+export interface ModelContextLike {
+	registerTool: (tool: ModelContextTool, options?: { signal?: AbortSignal }) => unknown;
+}
+
+/** The browser's tool registry, or null where there is none. Chrome moved it from navigator to document. */
+export function modelContextOf(scope: { document?: unknown; navigator?: unknown } = globalThis as never): ModelContextLike | null {
+	for (const holder of [scope.document, scope.navigator]) {
+		const ctx = (holder as { modelContext?: unknown } | undefined)?.modelContext as ModelContextLike | undefined;
+		if (ctx && typeof ctx.registerTool === "function") return ctx;
+	}
+	return null;
+}
+
+export function webMcpSupported(): boolean {
+	return typeof document !== "undefined" && modelContextOf() !== null;
+}
+
+/** A picture cannot ride in the string a tool answers with; the agent can see the editor instead. */
+function resultText(outcome: Extract<AgentToolOutcome, { ok: true }>): string {
+	const { result } = outcome;
+	if (typeof result === "string") return result;
+	if (result && typeof result === "object" && !Array.isArray(result)) {
+		const fields: Record<string, unknown> = {};
+		for (const [key, value] of Object.entries(result as Record<string, unknown>)) {
+			fields[key] = typeof value === "string" && value.startsWith("data:") ? "(a picture; it is on screen in the editor)" : value;
+		}
+		return JSON.stringify(fields);
+	}
+	return JSON.stringify(result ?? null);
+}
+
+export interface WebMcpDeps {
+	context: ModelContextLike | null;
+	catalog: (settings: AgentToolSettings) => Promise<AgentTool[]>;
+	runTool: typeof runGuestAgentTool;
+}
+
+/**
+ * Register the short list of tools. Resolves with how many were registered and
+ * a function that takes them away again. Zero and a no-op where the browser has
+ * no registry.
+ */
+export async function registerWebMcpTools(
+	settings: () => AgentToolSettings,
+	overrides: Partial<WebMcpDeps> = {},
+): Promise<{ count: number; stop: () => void }> {
+	const deps: WebMcpDeps = {
+		context: "context" in overrides ? (overrides.context ?? null) : modelContextOf(),
+		catalog: overrides.catalog ?? agentToolCatalog,
+		runTool: overrides.runTool ?? runGuestAgentTool,
+	};
+	const ctx = deps.context;
+	if (!ctx) return { count: 0, stop: () => {} };
+	const off = new AbortController();
+	const tools = (await deps.catalog(settings())).filter((t) => t.core);
+	let count = 0;
+	for (const tool of tools) {
+		if (off.signal.aborted) break;
+		try {
+			await ctx.registerTool(
+				{
+					name: tool.name,
+					description: tool.description,
+					inputSchema: { type: "object", ...(tool.inputSchema as Record<string, unknown>) },
+					execute: async (args, extra) => {
+						const input = args && typeof args === "object" && !Array.isArray(args) ? (args as Record<string, unknown>) : {};
+						// The question about a download stays in the tab, where the person and the agent both see it.
+						const outcome = await deps.runTool(tool.name, input, {
+							settings: { ...settings(), aiMayApprove: false },
+							...(extra?.signal ? { signal: extra.signal } : {}),
+						});
+						if (!outcome.ok) throw new Error(outcome.error);
+						return resultText(outcome);
+					},
+				},
+				{ signal: off.signal },
+			);
+			count += 1;
+		} catch {
+			// A name the browser will not take, or a registry that changed shape: the rest still register.
+		}
+	}
+	return { count, stop: () => off.abort() };
+}

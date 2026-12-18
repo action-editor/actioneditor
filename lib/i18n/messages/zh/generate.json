@@ -1,0 +1,630 @@
+{
+	"aiContent": {
+		"title": "AI 内容",
+		"intro": "一个场景就是一段简短的 GPU 片段，包含零句或一句台词。说话片段的时长与台词相同（最长 5 秒）。可在前后添加场景来补足时长。选择说话者，口型同步就会对准那张脸。",
+		"sceneStill": "场景静帧",
+		"close": "关闭",
+		"stillFallbackName": "静帧",
+		"storyline": {
+			"heading": "故事线",
+			"unsavedDraft": "未保存的草稿",
+			"shared": "（共享）",
+			"pinned": "已固定",
+			"pinnedTitle": "{name} · 已固定",
+			"deleteNamed": "删除 {name}",
+			"newStoryline": "新建故事线",
+			"pinToPipeline": "固定到此流水线",
+			"share": "共享故事线",
+			"makeMyCopy": "创建我的副本",
+			"sharedViewOnly": "以查看/使用权限与你共享。创建副本后即可编辑场景。",
+			"confirmDelete": "删除“{name}”？场景和共享都会删除。已生成的片段会保留在你的媒体库中。"
+		},
+		"cast": {
+			"avatars": "数字人",
+			"objects": "物体",
+			"chooseStill": "选择静帧…",
+			"currentStill": "当前静帧",
+			"glbFramePrefix": "3D：",
+			"sharedScene": "共享场景",
+			"oneAvatarPerScene": "每个场景一个数字人"
+		},
+		"quality": {
+			"label": "渲染质量",
+			"draft": "草稿 — 最快",
+			"standard": "标准",
+			"final": "最终 — 最慢，已放大",
+			"hint": "更多采样步数，帧尺寸不变。“最终”会增加引导和 2 倍放大处理，耗时约为“标准”的两倍。"
+		},
+		"seedHint": "每个种子生成不同的镜头。输入一个即可用相同的提示词、图片、时长和质量重现场景。留空则每个镜头使用各自的种子。",
+		"slot": {
+			"open": "打开{label}",
+			"choose": "选择{label}",
+			"remove": "移除{label}",
+			"change": "更换"
+		},
+		"scene": {
+			"insertBetween": "在 {before} 和 {after} 之间插入场景",
+			"dragToReorder": "拖动以调整此场景的顺序",
+			"dragScene": "拖动场景 {number}",
+			"title": "场景 {number}",
+			"generating": " · 正在生成",
+			"failed": " · 失败",
+			"moveUp": "上移场景",
+			"moveUpNumbered": "上移场景 {number}",
+			"moveDown": "下移场景",
+			"moveDownNumbered": "下移场景 {number}",
+			"waitBeforeDelete": "请等待此场景完成后再删除",
+			"delete": "删除此场景",
+			"motionPrompt": "运动提示词",
+			"addMotionPrompt": "为此场景添加运动提示词。",
+			"clipLength": "片段时长（1–5 秒）",
+			"followsLine": "跟随台词时长（约 {seconds} 秒，最长 5 秒）。清空旁白即可手动设置时长。",
+			"narration": "旁白（可选）",
+			"whoSpeaks": "谁来说…",
+			"narrationPlaceholder": "留空则仅有运动画面",
+			"defaultVoice": "数字人 / 默认声音",
+			"continueFromLast": "接续上一个场景 — 从其最后一帧开始，使剪接不可见。取消勾选可选择新的镜头。",
+			"startImage": "起始图片",
+			"endImage": "结束图片",
+			"lastFrameOf": "场景 {number} 的最后一帧",
+			"generateStart": "生成起始图",
+			"generateEnd": "生成结束图",
+			"useAsStart": "用作起始图片",
+			"useAsEnd": "用作结束图片",
+			"chooseStartImage": "选择起始图片",
+			"chooseEndImage": "选择结束图片",
+			"chooseStartImageTitle": "选择起始图片",
+			"chooseEndImageTitle": "选择结束图片",
+			"cancel": "取消",
+			"startsFromLast": "场景 {number} 的片段就绪后，将从其最后一帧开始。场景按顺序生成。",
+			"textToVideo": "没有起始或结束图片 — 此场景为文本生成视频。",
+			"regenerateT2v": "重新生成此场景（文本生成视频）",
+			"regenerate": "重新生成此场景",
+			"generateInOrder": "按顺序生成 {count} 个场景",
+			"generateT2v": "生成此场景（文本生成视频）",
+			"generate": "生成此场景",
+			"placeTitle": "将此场景放到时间线上",
+			"generateFirst": "请先生成此场景",
+			"place": "将场景放到时间线上",
+			"tabStarting": "正在你的机器上开始…",
+			"tabCannot": "此场景无法在「运行于」所选位置运行：Hugging Face 不支持结束画面或两位说话者，接续上一段片段的场景需要云端 GPU。请为它选择云端 GPU，或修改场景。",
+			"tabCannotHere": "此场景无法在「运行于」所选位置运行：Hugging Face 不支持结束画面或两位说话者。请修改场景，或在「运行于」中选择其他位置。",
+			"tabNeedsStart": "此场景没有起始图片。Hugging Face 和 GPU 机器是让图片动起来，所以需要一张；只有这台电脑的本地 AI 能仅凭文字生成片段。请添加或生成起始图片，或在「运行于」中选择这台机器。",
+			"tabCancelled": "已取消。",
+			"tabNone": "请在「运行于」中选择此场景的运行位置：你的 Hugging Face、你的 GPU 机器或这台电脑。云端 GPU 需要账户。",
+			"tabNoneDevice": "此流水线保存在这台设备上，因此其场景在你的 Hugging Face、你的 GPU 机器或这台电脑上运行：请在“运行于”中选择一个。将流水线移到你的账户即可使用云端 GPU。"
+		},
+		"footer": {
+			"generateRemaining": "生成剩余场景（{count}）",
+			"generateLater": "{count, plural, one {稍后生成此场景} other {稍后生成剩余 # 个场景}}",
+			"addScene": "添加场景",
+			"hint": "先设置好每个场景，再生成。后续场景默认从上一个场景的最后一帧开始，以便按顺序衔接。取消勾选即可选择新的镜头。位于两个场景之间的场景会过渡到下一个起始帧。需要在台词前后留出安静时间？在旁边添加一个仅有运动的场景。",
+			"placeAll": "将所有场景放到时间线上",
+			"combinedOutputs": "合并输出",
+			"clipCount": "{count, plural, one {# 个片段} other {# 个片段}}",
+			"outputKinds": {
+				"joined": "已拼接"
+			}
+		},
+		"scheduled": "{count, plural, one {# 个场景将于 {when} 生成。} other {# 个场景将于 {when} 生成。}}可在底部栏的“即将进行”中更改或取消。",
+		"toast": {
+			"nothingToPlace": "没有可放置的内容",
+			"generateFirst": "请先生成一个场景。",
+			"placed": "已放到时间线上",
+			"placedOne": "该场景已在视频轨道上。",
+			"placedMany": "{count} 个场景已在视频轨道上。",
+			"couldNotPlace": "无法放到时间线上"
+		},
+		"errors": {
+			"loadStoryline": "无法加载故事线",
+			"saveScenes": "无法保存场景",
+			"generateFailed": "生成失败",
+			"failed": "失败",
+			"reorderFailed": "调整顺序失败",
+			"addScene": "无法添加场景",
+			"deleteFailed": "删除失败",
+			"createStoryline": "无法创建故事线",
+			"pin": "无法固定",
+			"stillOnServer": "该故事线仍在服务器上。",
+			"copy": "无法复制",
+			"noFinishedClips": "没有可组装的已完成片段",
+			"loadFailed": "加载失败",
+			"uploadNoUrl": "上传已完成，但没有 URL — 请尝试“素材源”。",
+			"upload": "无法上传该图片"
+		}
+	},
+	"controls": {
+		"templateSelector": {
+			"placeholder": "加载或分叉模板…",
+			"search": "搜索模板…",
+			"newBlank": "新建空白模板",
+			"loadAsIs": "按原样加载（共享 — 编辑会影响所有使用它的组）",
+			"openTitle": "在编辑器中打开“{name}”",
+			"openLabel": "打开 {name}",
+			"forkTitle": "将“{name}”分叉到此位置（克隆后编辑副本）",
+			"forkLabel": "分叉 {name}",
+			"deleteLabel": "删除 {name}",
+			"noneFound": "未找到模板"
+		},
+		"reframe": {
+			"title": "宽高比和尺寸调整",
+			"outputQuality": "输出质量",
+			"qualityAuto": "自动",
+			"hintPipeline": "适用于此流水线中的视频，以及放入此流水线模板和模板组中的素材。尺寸来自每个组所指定的模板。",
+			"hintRatios": "每个比例都需要按该尺寸排版的独立模板。每行每个比例生成一个视频。",
+			"quickAdd": "快速添加",
+			"shortcuts": {
+				"tiktokReels": "TikTok / Reels",
+				"instagramFeed": "Instagram Feed",
+				"youtube": "YouTube",
+				"allPlatforms": "所有平台"
+			},
+			"targetRatios": "目标比例",
+			"ratios": {
+				"r9x16": "竖屏",
+				"r2x3": "竖版照片",
+				"r1x1": "方形",
+				"r4x5": "Instagram",
+				"r3x2": "横版照片",
+				"r4x3": "经典",
+				"r16x9": "横屏",
+				"r21x9": "电影宽屏"
+			},
+			"ratioCount": "{count, plural, one {# 个比例 → 每行 # 个视频} other {# 个比例 → 每行 # 个视频}}",
+			"forceZoomedOut": "强制缩小",
+			"forceZoomedOutHint": "始终完整显示整个画面（加黑边），而不是裁剪。",
+			"followSubject": "跟随主体",
+			"panSpeed": "平移速度",
+			"smoothing": "平滑",
+			"textPreservation": "文字保留",
+			"expansion": "扩展",
+			"off": "关闭"
+		},
+		"apiExport": {
+			"title": "发送到 API 端点",
+			"on": "开启",
+			"hint": "每完成一行发送一次 POST，包含所有尺寸的视频映射。组可以在“合并字段”中覆盖此设置。",
+			"urlPlaceholder": "https://hook.make.com/… 或 Zapier catch hook",
+			"routeViaServer": "通过服务器转发（如果端点阻止浏览器 CORS，请使用此项）"
+		},
+		"clipLength": {
+			"title": "视频时长",
+			"seconds": "视频时长（秒）",
+			"min": "最短",
+			"max": "最长",
+			"hint": "生成片段创意时使用 — 超出此范围的段落会被跳过。"
+		},
+		"chipList": {
+			"removeField": "移除字段"
+		},
+		"likedClips": {
+			"title": "已收藏片段",
+			"clearAll": "全部清除",
+			"selectAll": "全选",
+			"empty": "在上方“片段创意”中收藏创意，即可将其用作素材。它们不需要单独的剪短视频。",
+			"selected": "已选择 {selected}/{total}。每个选中的创意都会成为一个视频（绑定到 CLIP_SRC 的一行）。创意是原文件上的转录时间窗口 — 不需要单独的剪短视频。如果名称或邮箱也需要变化，请添加文案列。"
+		}
+	},
+	"runOn": {
+		"runOn": "运行于",
+		"whereItRuns": "{task}：运行位置",
+		"sameSetting": "{label}。与“设置 → AI 模型”中的设置相同。",
+		"withUnlock": "{label}（{unlock}）",
+		"routeSignupDetail": "{task}可以在我们的云端运行，这需要账号。",
+		"gpuSignupDetail": "AI 图片和视频在我们的服务器上渲染，需要账户。",
+		"options": {
+			"auto": "自动",
+			"thisBrowser": "此浏览器",
+			"thisMachine": "此机器",
+			"cloud": "云端",
+			"cloudGpu": "云端 GPU",
+			"yourMachine": "你的 GPU 机器",
+			"yourHuggingFace": "你的 Hugging Face",
+			"connectOwn": "你的电脑或 Hugging Face"
+		},
+		"unlock": {
+			"signup": "免费注册",
+			"upgrade": "升级",
+			"connect-machine": "连接一台",
+			"local-ai": "设置"
+		},
+		"tasks": {
+			"aiImages": "AI 图片",
+			"imagesAndVideo": "图片和视频",
+			"transcription": "转录",
+			"imageToVideo": "图片生成视频",
+			"imageEdits": "图片编辑",
+			"streetInterviews": "街头采访",
+			"talkingScenes": "说话场景"
+		},
+		"pitch": {
+			"title": "在你自己的 GPU 机器上运行{task}",
+			"body": "连接你自己的 GPU 机器后，任务会从此编辑器直接发送到它，适用于任何套餐，不消耗云端点数。",
+			"connect": "连接你的机器"
+		},
+		"always": "始终（工作在哪里运行）",
+		"nextJobOnly": "仅下一个任务",
+		"nextJobOption": "{label}（仅下一个任务）",
+		"nextJobClear": "恢复为通常位置"
+	},
+	"runLater": {
+		"runLater": "稍后运行",
+		"schedule": "定时",
+		"close": "关闭",
+		"pickLater": "请选择至少一分钟之后的时间。",
+		"scheduledFor": "已定于 {when}。可在底部栏的“即将进行”中更改或取消。",
+		"couldNotSchedule": "无法定时。",
+		"runOn": {
+			"label": "运行于",
+			"auto": "自动",
+			"tab": "此浏览器",
+			"cloud": "云端",
+			"cloudGpu": "云端 GPU",
+			"machine": "你的 GPU 机器",
+			"tabHint": "到那个时间需要有一个 Action Editor 标签页开着。",
+			"machineHint": "到那个时间你的 GPU 机器需要开着并已登录你的账户。"
+		}
+	},
+	"image": {
+		"title": "生成图片",
+		"close": "关闭",
+		"prompts": "提示词",
+		"promptsCount": "提示词（{count}）",
+		"promptsEmpty": "你用于生成的提示词会保存在这里。",
+		"shapes": {
+			"square": "方形",
+			"portrait": "竖版",
+			"landscape": "横版"
+		},
+		"generating": "正在生成…",
+		"cancel": "取消",
+		"modeText": "文本",
+		"modeFromImages": "从图片",
+		"hintRefs": "先添加一张背景照片，再添加 1–{max} 张要提取内容的照片。背景就是画布，也决定尺寸。其他照片中的人物和物体会逐一添加到背景上。没有背景时，每张照片按自身尺寸编辑；画幅小幅变化时会向外扩展边缘，指定地点或较大画幅时会生成新的背景。",
+		"hintText": "描述你想要的内容。由云端机器上的 Qwen-Image 渲染；图片中的文字会被认真对待。",
+		"refs": {
+			"title": "参考图片",
+			"noneSelected": "未选择",
+			"backgroundAlt": "背景",
+			"backgroundBadge": "背景",
+			"referenceAlt": "参考图 {n}",
+			"backgroundHint": "背景。此照片就是画布。除非你在下方选择画幅，否则结果尺寸与它相同。",
+			"removeBackgroundPhoto": "移除背景照片",
+			"none": "无",
+			"photosHint": "要添加的照片。其中的人物和物体会被提取到背景上。",
+			"removePicture": "移除图片 {n}",
+			"preview": "预览",
+			"previewPicture": "预览图片 {n}",
+			"pictureName": "图片 {n}"
+		},
+		"placeholderRefs": "她坐在背景照片中的长椅上，穿着图片 1 中的红裙子",
+		"placeholderText": "白色桌子上的红色立方体，影棚灯光，正面写着 OPEN",
+		"promptRequired": "提示词为必填项",
+		"removeBackground": "移除背景。保存为带透明度的 PNG，让人物或物体可以放在时间线上。",
+		"size": {
+			"matchBackground": "匹配背景",
+			"matchPhoto": "匹配照片",
+			"width": "宽度",
+			"height": "高度",
+			"useSize": "使用尺寸",
+			"backgroundIs": "背景为 {size}",
+			"photoIs": "照片为 {size}",
+			"backgroundSize": "背景尺寸",
+			"photoSize": "照片尺寸",
+			"dimsAre": "{width}×{height} 为 {size}",
+			"addedAtBackground": "人物和物体按背景照片的尺寸添加。",
+			"changeAtPhoto": "衣服和物体按照片的尺寸更改。",
+			"frameNote": {
+				"same": "按此尺寸编辑。画幅保持照片的形状。",
+				"ends": "先按每张照片的精确尺寸更换衣服。然后将照片居中，并向外扩展新增的少量边缘。",
+				"sides": "先生成一个新的空房间，再将照片中的人物绘制进去。不会贴回其原来的背景。"
+			}
+		},
+		"count": "数量",
+		"stylePlaceholder": "可选风格（电影感、水彩…）",
+		"seed": {
+			"title": "种子",
+			"random": "随机",
+			"useRandom": "改用随机",
+			"hint": "每个种子会生成不同的图片。输入种子，可用相同的提示词、尺寸和模型重现结果。生成多张时会依次使用后续种子。",
+			"wrong": "请输入 1 到 {max} 之间的整数，或留空以使用随机种子。",
+			"last": "上一张图片：{seed}",
+			"useLast": "使用此种子",
+			"short": "种子 {seed}",
+			"ofPrompt": "此提示词的种子：{seed}",
+			"ofPicture": "此图片的种子：{seed}"
+		},
+		"background": {
+			"done": "图片已生成。打开“生成图片”即可查看。"
+		},
+		"saveTo": "保存到",
+		"savedTo": "已保存到",
+		"submit": {
+			"compose": "合成",
+			"regenerate": "重新生成",
+			"generate": "生成",
+			"onYourGpu": "在你的 GPU 上",
+			"onThisComputer": "在这台电脑上",
+			"onYourHuggingFace": "在你的 Hugging Face 上"
+		},
+		"runLater": {
+			"savePicturesFirst": "请先将图片保存到你的文件中：“稍后运行”需要它们在线可用。",
+			"scheduledOnGpu": "已定时。届时打开的编辑器标签页会将它发送到你的 GPU 机器；图片会出现在“素材源 → 此电脑”中。"
+		},
+		"pastGenerations": "历史生成（{count}）",
+		"pastMade": "生成于 {time}。打开即可使用或保存。",
+		"ready": "{count, plural, one {图片已就绪。} other {图片已就绪。}}",
+		"promptLabel": "提示词：{prompt}",
+		"used": "已使用",
+		"filing": {
+			"failed": "{count, plural, one {它还不在} other {它们还不在}}你的文件夹中。没有丢失任何内容 — {count, plural, one {它在} other {它们在}}“我的文件”的顶部。",
+			"failedWithError": "{count, plural, one {它还不在} other {它们还不在}}你的文件夹中：{error}。没有丢失任何内容 — {count, plural, one {它在} other {它们在}}“我的文件”的顶部。",
+			"putting": "正在放入…",
+			"putIn": "放入 {folder}",
+			"tryAgain": "重试"
+		},
+		"onDevice": {
+			"inLibrary": "已在你的媒体库中，保存在此设备上。未上传任何内容。",
+			"kept": "已保留在此设备上。未上传任何内容。",
+			"saveToComputer": "保存到此电脑",
+			"new": "新"
+		},
+		"saved": "已保存",
+		"saveToFolder": "保存到 {folder}",
+		"newPrompt": "新提示词",
+		"errors": {
+			"couldNotSave": "无法保存",
+			"generateFailed": "生成失败",
+			"finishedWithoutImage": "生成已完成，但没有图片。",
+			"backgroundNotRemoved": "未移除背景。照片已按原样保存。",
+			"addRefs": "请添加 1–{max} 张参考图片，或切换到“文本”。",
+			"couldNotFile": "无法放入该文件夹",
+			"stillAtTop": "它仍在“我的文件”的顶部"
+		},
+		"gpu": {
+			"sending": "正在发送到你的 GPU 机器…",
+			"running": "正在你的 GPU 机器上运行…",
+			"runningPct": "正在你的 GPU 机器上运行 {pct}%…",
+			"waiting": "正在等待你的 GPU 机器…",
+			"noImage": "你的 GPU 机器已完成，但没有图片。",
+			"failedWith": "你的 GPU 机器：{message}",
+			"failed": "你的 GPU 机器无法生成",
+			"local": {
+				"sending": "正在发送到这台电脑的 ComfyUI…",
+				"running": "正在这台电脑上运行…",
+				"runningPct": "正在这台电脑上运行 {pct}%…",
+				"waiting": "正在等待这台电脑的 ComfyUI…",
+				"noImage": "这台电脑的 ComfyUI 已完成，但没有生成图片。",
+				"failedWith": "这台电脑的 ComfyUI：{message}",
+				"failed": "这台电脑的 ComfyUI 无法生成"
+			},
+			"huggingface": {
+				"sending": "正在发送到你的 Hugging Face…",
+				"running": "正在你的 Hugging Face 上运行…",
+				"runningPct": "正在你的 Hugging Face 上运行 {pct}%…",
+				"waking": "你的 Hugging Face 工作室正在唤醒。闲置一段时间后需要几分钟…",
+				"waiting": "正在等待你的 Hugging Face…",
+				"noImage": "你的 Hugging Face 完成了,但没有图片。",
+				"failedWith": "你的 Hugging Face:{message}",
+				"failed": "你的 Hugging Face 未能生成"
+			}
+		},
+		"artifact": {
+			"note": "目前图片通过 Higgsfield 或 HeyGen 制作。在那里生成后，将其拖入媒体库。",
+			"open": "打开 {name}"
+		},
+		"localAi": "在这台电脑的 ComfyUI 上运行（设置 → 本地 AI）"
+	},
+	"hub": {
+		"title": "生成",
+		"close": "关闭",
+		"tabs": {
+			"image": "图片",
+			"video": "视频",
+			"voice": "声音",
+			"links": "链接"
+		}
+	},
+	"video": {
+		"title": "生成视频",
+		"close": "关闭",
+		"tabs": {
+			"storyline": "故事线",
+			"interview": "街头采访",
+			"local": "本地",
+			"machine": "我的 GPU"
+		},
+		"hints": {
+			"machine": "在你自己的 GPU 机器上进行图片生成视频，适用于任何套餐，不消耗云端点数。片段会出现在此项目的媒体库中。",
+			"local": "在此浏览器中为静帧添加镜头运动，无需排队，也无需云端机器。结果会出现在此项目的媒体库中。",
+			"interview": "两个人和一个地点。每句台词都是在云端 GPU 上生成的独立片段。",
+			"storyline": "构建场景，然后在云端机器上排队渲染。",
+			"storylineOwn": "构建场景，然后在你的 Hugging Face、你的 GPU 机器或这台电脑上逐个生成。"
+		},
+		"interviewSeedHint": "在你的 Hugging Face 上，相同的种子加上相同的人物、地点和台词会重现采访。其他机器会自行选择种子。",
+		"prompts": {
+			"title": "提示词",
+			"count": "{count}",
+			"loading": "加载中…",
+			"empty": "还没有视频提示词。你制作的片段的提示词会显示在这里。",
+			"failed": "无法加载你的视频提示词。",
+			"copy": "复制提示词",
+			"copied": "已复制提示词。",
+			"copyFailed": "无法复制提示词。",
+			"useSeed": "使用种子",
+			"seedSet": "种子 {seed} 已用于故事线和街头采访。",
+			"seed": "种子 {seed}",
+			"clip": "片段 {n}",
+			"kinds": {
+				"scene": "场景",
+				"i2v": "图片转视频",
+				"t2v": "文字转视频",
+				"talking": "说话场景",
+				"clip": "片段"
+			}
+		}
+	},
+	"composeStill": {
+		"failed": "合成失败",
+		"noImageUrl": "合成已完成，但没有图片 URL。",
+		"heading": "合成静帧",
+		"status": {
+			"composing": "正在合成…",
+			"ready": "就绪",
+			"optional": "可选"
+		},
+		"intro": "选择最多 {max} 张图片并描述结果 — 例如第一张图片中的人拿着第二张图片中的产品。",
+		"generateFirst": "请先生成静帧",
+		"addToCompose": "添加到合成",
+		"picture": "图片 {number}",
+		"removeImage": "移除图片",
+		"useSelected": "使用所选数字人和物体",
+		"addImages": "添加合成图片",
+		"uploadFailed": "无法上传该图片",
+		"promptPlaceholder": "图片 1 中的人拿着图片 2 中的产品，照片级写实，标签清晰可读…",
+		"custom": "自定义",
+		"widthShort": "宽",
+		"heightShort": "高",
+		"generate": "生成静帧",
+		"composingStill": "正在合成静帧",
+		"cancel": "取消",
+		"composedAlt": "合成的静帧",
+		"useAsSceneStart": "用作场景 1 的起始图"
+	},
+	"history": {
+		"loadGenerationsFailed": "无法加载生成记录",
+		"loadSegmentsFailed": "无法加载段落",
+		"toast": {
+			"added": "已添加到此 AI 场景",
+			"segments": "{count, plural, one {# 个段落} other {# 个段落}}",
+			"placed": "已作为 AI 场景放置",
+			"placedDetail": "{count, plural, one {# 个段落} other {# 个段落}} — 可在检查器中编辑配方",
+			"placeFailed": "无法放置"
+		},
+		"title": "使用现有 AI 视频",
+		"subtitleAppend": "追加到所选的 AI 场景。",
+		"subtitleNew": "作为 AI 场景放置，以便你添加段落并重新生成。",
+		"close": "关闭",
+		"loadingHistory": "正在加载历史记录…",
+		"empty": "还没有 AI 生成内容。创建一个 AI 场景并生成 — 之后它会显示在这里。",
+		"generation": "生成记录",
+		"storylineSuffix": " · 故事线",
+		"segments": "段落",
+		"addAll": "{count, plural, =0 {全部添加} other {全部添加（#）}}",
+		"loading": "正在加载…",
+		"noSegments": "此生成记录没有已完成的段落。",
+		"segmentFallback": "段落 {number}",
+		"hasNarration": " · 含旁白",
+		"combinedOutputs": "合并输出",
+		"outputRow": "{kind} · {count, plural, one {# 个片段} other {# 个片段}}",
+		"outputKinds": {
+			"joined": "已拼接",
+			"template": "模板",
+			"timeline_export": "时间线导出"
+		},
+		"placing": "正在放置…"
+	},
+	"voices": {
+		"panel": {
+			"title": "声音",
+			"close": "关闭",
+			"selectPipeline": "选择一条流水线，以选择它应使用的声音。你仍可以在这里试听和克隆声音。"
+		},
+		"preview": {
+			"previewVoice": "试听声音",
+			"stopPreview": "停止试听"
+		},
+		"pipeline": {
+			"heading": "声音",
+			"intro": "试听所有 Kokoro 声音和你的自定义克隆声音，并勾选此流水线应使用的声音。自定义介绍会在后台生成，内容为 “This is a test of [name] voice in the Action Editor”。",
+			"saySomething": "说点什么",
+			"linePlaceholder": "输入一句话来试听这个声音…",
+			"play": "播放",
+			"stop": "停止",
+			"playAgain": "再次播放",
+			"seconds": "{seconds} 秒",
+			"saveTitle": "将这句话保存到项目的媒体库",
+			"saved": "已保存",
+			"saveToLibrary": "保存到媒体库",
+			"downloadTitle": "将这句话下载为 .wav 文件",
+			"download": "下载",
+			"couldNotSave": "无法保存声音",
+			"savedToLibrary": "已保存到媒体库",
+			"couldNotSpeak": "无法朗读",
+			"gender": {
+				"female": "女声",
+				"male": "男声"
+			},
+			"languages": {
+				"enUS": "美式英语",
+				"enGB": "英式英语",
+				"ja": "日语",
+				"zh": "中文",
+				"es": "西班牙语",
+				"fr": "法语",
+				"hi": "印地语",
+				"it": "意大利语",
+				"pt": "葡萄牙语"
+			}
+		},
+		"cloned": {
+			"customVoices": "自定义声音",
+			"myVoices": "我的声音",
+			"chatterboxClones": "（Chatterbox 克隆）",
+			"cancel": "取消",
+			"newClone": "新建克隆",
+			"hint": "从“我的文件”中选择样本、上传，或录制 5–10 秒。首次使用需下载约 1.5 GB（之后会缓存）。不支持 [laugh] 等情绪标签。",
+			"useOnAvatar": "用于 {name}？",
+			"saving": "正在保存…",
+			"use": "使用",
+			"notNow": "暂不",
+			"voiceName": "声音名称",
+			"stop": "停止",
+			"record": "录制",
+			"chooseSamples": "选择声音样本",
+			"sampleCount": "{count, plural, one {# 个样本} other {# 个样本}}",
+			"working": "处理中…",
+			"createClone": "创建声音克隆",
+			"loading": "正在加载…",
+			"noVoices": "还没有自定义声音。",
+			"useInPipeline": "在此流水线中使用此克隆",
+			"sharedWithYou": "与你共享",
+			"generatingIntro": " · 正在生成介绍…",
+			"playIntro": "播放介绍",
+			"introGenerating": "介绍仍在生成中",
+			"hide": "隐藏",
+			"samples": "样本",
+			"share": "共享",
+			"leaveShare": "退出共享",
+			"delete": "删除",
+			"trainingAudio": "构建此克隆所用的训练音频。",
+			"sampleN": "样本 {n}",
+			"remove": "移除",
+			"hideLibrary": "隐藏媒体库",
+			"addFromMyFiles": "从“我的文件”添加",
+			"thisComputer": "此电脑",
+			"addSamplesTo": "为 {name} 添加样本",
+			"saySomethingAs": "让 {name} 说点什么…",
+			"speak": "朗读",
+			"shared": "已共享",
+			"statusLoadingModel": "正在加载 Chatterbox 模型（首次约 1.5 GB）…",
+			"statusUploading": "正在上传样本…",
+			"statusPreview": "正在生成预览…",
+			"statusSaving": "正在保存声音…",
+			"errRecording": "无法处理录音",
+			"errMicrophone": "麦克风权限被拒绝或不可用",
+			"errReadAudio": "无法读取音频文件",
+			"errSaveVoice": "无法保存声音",
+			"errCreateVoice": "无法创建声音",
+			"errLeaveShared": "无法退出共享声音",
+			"errDeleteVoice": "无法删除声音",
+			"errVoiceGone": "该声音已不在此浏览器中。",
+			"errUpdate": "更新失败",
+			"errAddSample": "无法添加样本",
+			"errNeedSample": "克隆至少需要一个训练样本。",
+			"errRemoveSample": "无法移除样本",
+			"errSpeak": "无法朗读",
+			"errApplyVoice": "无法应用声音"
+		}
+	}
+}

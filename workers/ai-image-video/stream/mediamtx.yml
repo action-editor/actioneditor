@@ -1,0 +1,28 @@
+# Localhost-only RTMP. Clore already publishes the worker HTTP port;
+# do not open RTMP to the public internet.
+# mediaMTX v1.12+ requires fallback to be an RTSP URL, so RTSP is bound
+# to loopback solely for the slate fallback — not advertised.
+logLevel: info
+logDestinations: [stdout]
+
+rtmp: yes
+rtmpAddress: 127.0.0.1:1935
+rtmpEncryption: "no"
+
+rtsp: yes
+rtspAddress: 127.0.0.1:8554
+rtspTransports: [tcp]
+hls: no
+webrtc: no
+srt: no
+api: no
+metrics: no
+pprof: no
+playback: no
+
+paths:
+  slate:
+    runOnInit: ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -i /data/stream/slate.mp4 -c copy -f flv rtmp://127.0.0.1:1935/slate
+    runOnInitRestart: yes
+  program:
+    fallback: rtsp://127.0.0.1:8554/slate

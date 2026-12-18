@@ -1,0 +1,225 @@
+{
+	"panel": {
+		"look": "风格",
+		"looks": {
+			"clean": "简洁",
+			"punchy": "醒目",
+			"playful": "活泼",
+			"corporate": "商务",
+			"cinematic": "电影感"
+		},
+		"hint": "点击即可在播放头处添加，或拖到轨道上。图片类会使用媒体库中高亮的项目；带文字或目标的类型会先打开其字段。",
+		"groups": {
+			"media": "媒体",
+			"diagram": "图示",
+			"text": "文字",
+			"shape": "形状",
+			"particle": "粒子",
+			"lottie": "Lottie",
+			"mine": "我的",
+			"team": "团队",
+			"clipKinds": "动画剪辑"
+		},
+		"emptyMine": "还没有保存任何内容。选择片段，然后在“运动”部分使用“保存为我的图形”。",
+		"emptyTeam": "还没有人与你共享。",
+		"empty": "空。",
+		"toastTitle": "动态图形",
+		"insertFailed": "无法插入图形。"
+	},
+	"form": {
+		"picture": "图片：{name}",
+		"highlightedItem": "高亮的项目",
+		"pickMedia": "在媒体库中点击一张图片或一个片段。你在此输入的内容会保留。",
+		"optional": "（可选）",
+		"onePerLine": "每行一个",
+		"cancel": "取消",
+		"addAtPlayhead": "在播放头处添加",
+		"cancelPick": "取消选取",
+		"pickOnPreview": "在预览中选取",
+		"choices": {
+			"face": "面部",
+			"hand": "手部"
+		},
+		"fields": {
+			"TEXT": "文字",
+			"LABEL": "标签",
+			"LABELS": "标签",
+			"NAME": "姓名",
+			"ROLE": "职位",
+			"STAT": "数据",
+			"ITEMS": "项目",
+			"TITLE": "标题",
+			"NUMBER": "数字",
+			"QUOTE": "引言",
+			"ATTRIBUTION": "出处",
+			"TARGET": "目标",
+			"URL": "URL",
+			"EMOJI": "Emoji",
+			"SVG": "SVG",
+			"LOTTIE": "Lottie"
+		},
+		"errors": {
+			"noMedia": "{name} 需要一张图片或一个片段：请先在媒体库中点击一个。",
+			"missing": "需要填写{field}。",
+			"invalid": "{field}：在预览中选取一个位置，或输入 x,y,w,h（画面比例的小数）。",
+			"invalidWithChoices": "{field}：在预览中选取一个位置、选择 {choices}，或输入 x,y,w,h（画面比例的小数）。"
+		}
+	},
+	"targetPick": {
+		"hint": "拖出一个框或点击一个位置。按 Esc 取消。"
+	},
+	"kinds": {
+		"floating_clip": {
+			"name": "浮动片段",
+			"description": "片段飞入到说话人旁边，悬浮片刻后飞回。最常用的画中画。"
+		},
+		"orbit_clip": {
+			"name": "环绕片段",
+			"description": "片段沿弧线绕过说话人的脸，落到角落。"
+		},
+		"media_swap": {
+			"name": "媒体轮换",
+			"description": "两到四个片段在同一区域轮流出现：推入、堆叠或轮播。"
+		},
+		"broll_push": {
+			"name": "B-roll 推进",
+			"description": "全屏 B-roll 缓慢推进，说话人继续讲话。"
+		},
+		"tracked_clip": {
+			"name": "跟踪片段",
+			"description": "跟随面部、手部或自定义区域的片段。",
+			"hints": {
+				"TARGET": "face | hand | x,y,w,h"
+			}
+		},
+		"split_vs": {
+			"name": "分屏对比",
+			"description": "两个片段从两侧猛然切入，中间可加标签。",
+			"hints": {
+				"LABEL": "VS"
+			}
+		},
+		"phone_frame": {
+			"name": "手机外框",
+			"description": "录屏旋转进入空闲一侧倾斜的手机中。"
+		},
+		"laptop_frame": {
+			"name": "笔记本外框",
+			"description": "录屏在笔记本电脑中展开。"
+		},
+		"stack_3d": {
+			"name": "3D 堆叠",
+			"description": "两到五张卡片以 3D 扇形展开；每个节拍翻转一张到前面。"
+		},
+		"circle_bubble": {
+			"name": "圆形气泡",
+			"description": "圆形反应气泡弹出并上下晃动。用于第二位说话人或反应镜头。"
+		},
+		"zoom_still": {
+			"name": "缩放静帧",
+			"description": "截图居中停留，镜头向某个角落推进。"
+		},
+		"grid_wall": {
+			"name": "网格墙",
+			"description": "四到九个图块依次落下。"
+		},
+		"before_after": {
+			"name": "前后对比",
+			"description": "擦除效果在左侧图片上揭示右侧图片。"
+		},
+		"converge": {
+			"name": "汇聚",
+			"description": "两到三个项目从边缘飞向中心，合并成一个目标。A + B = C。",
+			"hints": {
+				"LABELS": "每个项目一个"
+			}
+		},
+		"cycle": {
+			"name": "循环",
+			"description": "项目排成一个环，之间有箭头；每个节拍有一个沿环移动。"
+		},
+		"flow": {
+			"name": "流程",
+			"description": "项目沿箭头依次移动，在每个站点停顿。"
+		},
+		"keyword_pop": {
+			"name": "关键词弹出",
+			"description": "一个词在屏幕上弹出一个节拍。"
+		},
+		"callout_box": {
+			"name": "标注框",
+			"description": "框中的简短说明从空闲一侧飞入。"
+		},
+		"lower_third": {
+			"name": "下三分之一字幕条",
+			"description": "姓名和职位，位于左下方。"
+		},
+		"number_counter": {
+			"name": "数字计数器",
+			"description": "数字随标签一起递增。",
+			"hints": {
+				"STAT": "包含数字"
+			}
+		},
+		"step_list": {
+			"name": "步骤列表",
+			"description": "两到五行文字在空闲一侧逐行累积。"
+		},
+		"chapter_card": {
+			"name": "章节卡",
+			"description": "全屏标题，叠加在黑场过渡上。"
+		},
+		"quote_card": {
+			"name": "引言卡",
+			"description": "引言显示在横跨画面下部三分之二的底板上。"
+		},
+		"arrow_pointer": {
+			"name": "箭头指示",
+			"description": "箭头沿路径绘制到目标。",
+			"hints": {
+				"TARGET": "face | x,y,w,h"
+			}
+		},
+		"highlight_box": {
+			"name": "高亮框",
+			"description": "在目标周围绘制方框或圆圈，并调暗其余部分。",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"url_bar": {
+			"name": "网址栏",
+			"description": "在字幕区上方以胶囊样式显示链接。"
+		},
+		"sticker": {
+			"name": "贴纸",
+			"description": "Emoji 或 SVG 弹出并摇摆。",
+			"hints": {
+				"SVG": "内联 SVG"
+			}
+		},
+		"progress_bar": {
+			"name": "进度条",
+			"description": "底部的进度条逐渐填满。"
+		},
+		"confetti": {
+			"name": "彩纸",
+			"description": "一阵彩纸迸发。"
+		},
+		"sparkle": {
+			"name": "闪光",
+			"description": "一片闪烁的光点。"
+		},
+		"smoke": {
+			"name": "烟雾",
+			"description": "飘动的烟雾。"
+		},
+		"custom_lottie": {
+			"name": "自定义 Lottie",
+			"description": "你自己的 After Effects / LottieFiles 导出文件，同样支持入场、停留、待机和退场控制。",
+			"hints": {
+				"LOTTIE": "URL、mediaId 或内联 JSON"
+			}
+		}
+	}
+}

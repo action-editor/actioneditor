@@ -1,0 +1,96 @@
+{
+	"panel": {
+		"title": "Comptes sociaux",
+		"refresh": "Actualiser",
+		"close": "Fermer",
+		"intro": "Connectez vos comptes de réseaux sociaux pour publier du contenu directement. Partagez un compte pour permettre à d’autres utilisateurs de publier avec.",
+		"loading": "Chargement des comptes…",
+		"tryAgain": "Réessayer",
+		"signInToView": "Connectez-vous pour voir vos comptes.",
+		"loadFailedStatus": "Échec du chargement des comptes ({status})",
+		"loadFailed": "Échec du chargement des comptes",
+		"importFailedStatus": "Échec de l’importation ({status})",
+		"importFailed": "Échec de l’importation",
+		"emptyTitle": "Aucun compte connecté",
+		"importing": "Importation…",
+		"importOwn": "Importer les comptes de votre HighLevel",
+		"importNone": "Aucun HighLevel personnel n’est encore connecté. Connectez votre HighLevel ci-dessous, puis importez.",
+		"importedFrom": "{count, plural, one {# compte} other {# comptes}} depuis {name}",
+		"imported": "Importé : {list}.",
+		"importFailedFrom": "Impossible d’importer depuis {name} : {error}.",
+		"emptyOwnAccounts": "Connectez votre propre compte HighLevel ou Upload-Post, quel que soit votre forfait. Ses comptes sociaux apparaîtront ici.",
+		"connectOwn": "Connecter votre HighLevel ou Upload-Post",
+		"connectThroughOurs": "Connecter via notre HighLevel",
+		"connectInto": "Connecter des comptes à {service} · {name}",
+		"manageOwn": "Gérer votre HighLevel et Upload-Post"
+	},
+	"row": {
+		"unknown": "Inconnu",
+		"sharedWithYou": "Partagé avec vous",
+		"noProfileLink": "Aucun lien de profil public",
+		"manageTitle": "Gérer les utilisateurs partagés",
+		"close": "Fermer",
+		"manage": "Gérer",
+		"disconnect": "Déconnecter",
+		"leave": "Quitter",
+		"failedStatus": "Échec ({status})",
+		"disconnectFailed": "Échec de la déconnexion",
+		"leaveFailed": "Impossible de quitter",
+		"viaOwn": "Votre {service}",
+		"viaOurs": "Notre {service}",
+		"viaOwnTitle": "Publie via votre propre compte {service}",
+		"viaOursTitle": "Publie via notre {service} partagé"
+	},
+	"manageUsers": {
+		"heading": "Utilisateurs partagés",
+		"emailPlaceholder": "E-mail utilisé pour se connecter",
+		"add": "Ajouter",
+		"failedStatus": "Échec ({status})",
+		"addFailed": "Échec de l’ajout de l’utilisateur",
+		"added": "Utilisateur ajouté !",
+		"loading": "Chargement…",
+		"empty": "Partagé avec personne pour l’instant. Ajoutez des utilisateurs ci-dessus.",
+		"removeTitle": "Retirer {name}",
+		"remove": "Retirer"
+	},
+	"shareableLink": {
+		"label": "Lien de partage :",
+		"copied": "Copié !",
+		"copy": "Copier"
+	},
+	"ownHighLevelPitch": {
+		"title": "Publiez via votre propre HighLevel : sans limite de comptes",
+		"bodySignedIn": "Connectez HighLevel une fois, et les comptes sociaux de son Social Planner arrivent ici pour publier et publier automatiquement, avec n’importe quel forfait, gratuit ou payant. Vous en avez ajouté d’autres depuis ? Importez-les dans Comptes sociaux.",
+		"bodyGuest": "Connectez HighLevel une fois, et les comptes sociaux de son Social Planner arrivent ici pour publier et publier automatiquement, avec n’importe quel forfait, gratuit ou payant. Il vous faut un compte gratuit ici pour le connecter.",
+		"connect": "Connecter votre HighLevel",
+		"getIt": "Nouveau sur HighLevel ? Obtenez-le ici",
+		"affiliate": "(lien d’affiliation)"
+	},
+	"composer": {
+		"empty": "Aucun compte où publier pour l'instant. Ajoutez une clé Upload-Post ou connectez votre propre HighLevel dans <b>Paramètres → Clés</b>, ou demandez à quelqu'un de partager un compte avec vous.",
+		"channels": "Comptes",
+		"postText": "Texte de la publication",
+		"postPlaceholder": "Que voulez-vous publier ?",
+		"mediaUrls": "URL des médias",
+		"mediaHint": "(une par ligne, facultatif — doit commencer par https://)",
+		"posting": "Publication…",
+		"postNow": "Publier maintenant",
+		"scheduling": "Programmation…",
+		"schedule": "Programmer",
+		"shared": "partagé avec vous"
+	},
+	"scheduledPosts": {
+		"empty": "Aucune publication programmée ou récente pour l’instant.",
+		"cancel": "Annuler",
+		"error": "Erreur : {error}",
+		"attempt": "(tentative {count})",
+		"status": {
+			"pending": "en attente",
+			"in_progress": "en cours",
+			"succeeded": "réussie",
+			"failed": "échouée",
+			"cancelled": "annulée"
+		},
+		"viewPost": "Voir le post"
+	}
+}

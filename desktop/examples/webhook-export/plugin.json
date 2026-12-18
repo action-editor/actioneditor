@@ -1,0 +1,19 @@
+{
+	"id": "com.example.webhook-export",
+	"name": "Send to my webhook",
+	"version": "1.0.0",
+	"apiVersion": 1,
+	"author": "Action Editor",
+	"description": "A sample plugin: a “Send to my webhook” row after an export, which posts the file to a receiver on this computer with a key you type into Action Editor.",
+	"main": "index.html",
+	"permissions": ["export.receive", "network:local:8787", "secrets"],
+	"secrets": [{ "name": "token", "label": "Webhook token", "sendTo": ["local:8787"] }],
+	"contributes": {
+		"exportDestinations": [{ "id": "webhook", "label": "Send to my webhook" }],
+		"commands": [
+			{ "id": "enter-token", "label": "Enter the webhook token" },
+			{ "id": "forget-token", "label": "Forget the webhook token" },
+			{ "id": "try-the-limits", "label": "Try what this plugin may not do" }
+		]
+	}
+}

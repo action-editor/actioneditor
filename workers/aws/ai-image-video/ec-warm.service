@@ -1,0 +1,23 @@
+[Unit]
+Description=Read the model weights once so the first jobs are not slow (ec-warm)
+Documentation=file:///opt/ec-panel/README.md
+# A new instance reads each disk block from the AMI's snapshot the first time it
+# is used, at a few MB/s per reader. Reading everything once brings the whole
+# disk up to speed in the background. It starts only once the panel answers:
+# EC2's NVMe disks have no I/O scheduler, so the idle class below is a hint at
+# most, and 16 readers kept the panel's own first reads waiting for minutes.
+After=local-fs.target ec-panel.service
+ConditionPathExists=!/var/lib/ec-warm.done
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStartPre=/bin/sh -c 'for i in $(seq 360); do curl -sk -m 3 -o /dev/null https://127.0.0.1/ && exit 0; sleep 5; done; exit 0'
+# On the Fast Start image the models are written fresh by ec-models (nothing to warm,
+# and reading a file it is still writing only competes with it): the container only.
+ExecStart=/bin/sh -c 'dirs=/var/lib/containerd; [ -f /opt/ec-panel/models-s3.json ] || dirs="/var/lib/ec-models $dirs"; find $dirs -xdev -type f -size +1M ! -name "*.part" -print0 | xargs -0 -r -P 4 -n 4 cat > /dev/null; touch /var/lib/ec-warm.done'
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

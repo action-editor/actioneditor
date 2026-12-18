@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { FEATURES, grantsForProduct, grantsHaveFeature, upgradeProductsForFeature } from "../lib/plan/grants";
+import { plansOnSale, UPGRADE_TIERS } from "../lib/plan/tiers";
+import {
+	FEATURE_COPY,
+	featureFromUpgradeBody,
+	featureLocked,
+	upgradeOffersForFeature,
+} from "../lib/plan/upgrade-offers";
+import { upgradePlanHref } from "../lib/plan/upgrade-link";
+
+test("every offer is a plan on sale, with a link, that unlocks its feature", () => {
+	const onSale = new Set(UPGRADE_TIERS.map((t) => t.productId));
+	for (const feature of FEATURES) {
+		// The grants still name the products that unlock it, sold or not.
+		assert.ok(upgradeProductsForFeature(feature).length > 0, feature);
+		for (const offer of upgradeOffersForFeature(feature)) {
+			assert.ok(onSale.has(offer.productId), `${feature} → ${offer.productId} is on sale`);
+			assert.equal(offer.url, upgradePlanHref(offer.productId), `${feature} → ${offer.productId}`);
+			const grants = grantsForProduct(offer.productId);
+			assert.ok(grants && grantsHaveFeature(grants, feature), `${feature} → ${offer.productId}`);
+		}
+	}
+});
+
+test("nothing is on sale since 2026-12-11: no offers, and each feature's copy says where it runs instead", () => {
+	assert.equal(plansOnSale(), false);
+	for (const feature of FEATURES) {
+		assert.deepEqual(upgradeOffersForFeature(feature), [], feature);
+		assert.match(FEATURE_COPY[feature].body, /^No plan with .+ is sold on this site\./, feature);
+		assert.doesNotMatch(FEATURE_COPY[feature].body, /unmetered|\$\d/i, feature);
+	}
+	assert.match(FEATURE_COPY.cloud_compute.body, /your own device.*your own Hugging Face Space/);
+	assert.match(FEATURE_COPY.comfy.body, /your own GPU machine/);
+});
+
+test("a 402 body names its feature; anything else is ignored", () => {
+	assert.equal(featureFromUpgradeBody({ upgrade: { feature: "comfy", productIds: [] } }), "comfy");
+	assert.equal(featureFromUpgradeBody({ upgrade: { feature: "nope" } }), null);
+	assert.equal(featureFromUpgradeBody({ error: "Payment required" }), null);
+	assert.equal(featureFromUpgradeBody(null), null);
+});
+
+test("nothing locks before enforcement, or when the plan is unknown", () => {
+	assert.equal(featureLocked({ features: [], enforced: false }, "comfy"), false);
+	assert.equal(featureLocked({ features: null, enforced: true }, "comfy"), false);
+	assert.equal(featureLocked({ features: ["cloud_compute"], enforced: true }, "comfy"), true);
+	assert.equal(featureLocked({ features: ["cloud_compute"], enforced: true }, "cloud_compute"), false);
+});
+
+/** Server-only modules: they read secrets through the service Supabase client. */
+const SERVER_ONLY = [
+	"@/lib/plan/entitlements-read",
+	"@/lib/fleet/entitlement-gate",
+	"@/lib/plan/entitlements",
+	"@/lib/editor/billing",
+];
+
+function* sourceFiles(dir: string): Generator<string> {
+	for (const name of readdirSync(dir)) {
+		if (name === "node_modules" || name.startsWith(".")) continue;
+		const path = join(dir, name);
+		if (statSync(path).isDirectory()) yield* sourceFiles(path);
+		else if (/\.(ts|tsx|mts)$/.test(name)) yield path;
+	}
+}
+
+test("browser code never imports the server-side entitlement modules", () => {
+	const roots = ["packages/actioneditor-editor", "components", "app", "lib"];
+	const offenders: string[] = [];
+	for (const root of roots) {
+		for (const file of sourceFiles(root)) {
+			const src = readFileSync(file, "utf8");
+			const isClient =
+				file.startsWith("packages/actioneditor-editor") || /^\s*["']use client["']/.test(src);
+			if (!isClient) continue;
+			for (const mod of SERVER_ONLY) {
+				const value = new RegExp(`^import\\s+(?!type\\b)[^;]*from\\s+["']${mod}["']`, "m");
+				if (value.test(src)) offenders.push(`${file} → ${mod}`);
+			}
+		}
+	}
+	assert.deepEqual(offenders, []);
+});
+
+test("a 402 for used-up trial credits says which ones", async () => {
+	const { upgradeFromBody } = await import("../lib/plan/upgrade-offers");
+	assert.deepEqual(
+		upgradeFromBody({ upgrade: { feature: "comfy", trial: { bucket: "comfy_generation", remaining: 0 } } }),
+		{ feature: "comfy", trial: { bucket: "comfy_generation", remaining: 0 } },
+	);
+	assert.deepEqual(upgradeFromBody({ upgrade: { feature: "comfy", trial: { bucket: "nope" } } }), {
+		feature: "comfy",
+	});
+});
+
+test("a trial note survives the response header, counted after the use", async () => {
+	const { formatTrialNote, parseTrialNote } = await import("../lib/plan/upgrade-offers");
+	const note = { bucket: "cloud_transcribe" as const, remaining: 6, limit: 10 };
+	assert.deepEqual(parseTrialNote(formatTrialNote(note)), note);
+	assert.equal(parseTrialNote(null), null);
+	assert.equal(parseTrialNote("nope:1:10"), null);
+	assert.equal(parseTrialNote("vision_index:-1:10"), null);
+	assert.equal(parseTrialNote("vision_index:3:0"), null);
+	assert.deepEqual(parseTrialNote("vision_index:12:10"), { bucket: "vision_index", remaining: 10, limit: 10 });
+});
+
+test("the trial note names what is left and, with no plan on sale, where the work runs instead", async () => {
+	const { trialNoteCopy } = await import("../lib/plan/upgrade-offers");
+	const mid = trialNoteCopy({ bucket: "comfy_generation", remaining: 7, limit: 10 });
+	assert.equal(mid.title, "That used 1 of your 10 free generations this month. 7 left.");
+	assert.equal(mid.body, FEATURE_COPY.comfy.body);
+	assert.equal(mid.urgent, false);
+	assert.equal(trialNoteCopy({ bucket: "cloud_transcribe", remaining: 3, limit: 10 }).urgent, true);
+	const last = trialNoteCopy({ bucket: "vision_index", remaining: 0, limit: 30 });
+	assert.equal(last.title, "That was your last free cloud credit this month.", "one monthly pool across every cloud task");
+	assert.equal(trialNoteCopy({ bucket: "cloud_transcribe", remaining: 29, limit: 30 }).title, "That used 1 of your 30 free cloud credits this month. 29 left.");
+	assert.equal(last.body, FEATURE_COPY.cloud_compute.body);
+	assert.doesNotMatch(last.body, /\$\d|unmetered/i, "no plan is offered");
+	const out = trialNoteCopy({ bucket: "director_revision", remaining: 0, limit: 0, exhausted: true });
+	assert.match(out.title, /^You've used your free cloud director revisions/);
+	assert.match(out.body, /free model in this tab/);
+	assert.equal(out.urgent, true);
+});

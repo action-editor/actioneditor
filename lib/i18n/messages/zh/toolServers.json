@@ -1,0 +1,109 @@
+{
+	"title": "工具服务器",
+	"tab": "工具服务器",
+	"intro": "连接你自己的 MCP 服务器，例如 Higgsfield 提供的那个。连接到 Action Editor 的助手就可以通过它使用该服务器的工具，并把生成的内容带进你的素材库。",
+	"loading": "正在加载你的工具服务器…",
+	"empty": "还没有工具服务器。",
+	"retry": "重试",
+	"count": "已用 {count} 个，共 {max} 个",
+	"guest": {
+		"name": "工具服务器",
+		"title": "连接你自己的工具服务器",
+		"body": "添加你自己的 MCP 服务器，例如 Higgsfield 提供的那个，让助手通过 Action Editor 使用它的工具。",
+		"need": "连接保存在你的账户里，所以需要一个免费账户。"
+	},
+	"status": {
+		"ok": "已连接",
+		"needsReconnect": "需要重新登录",
+		"pending": "登录尚未完成"
+	},
+	"details": {
+		"address": "地址",
+		"signIn": "登录方式",
+		"token": "结尾为",
+		"headerName": "请求头",
+		"serverName": "服务器自称",
+		"tools": "工具",
+		"toolsValue": "{count, plural, other {# 个工具}}",
+		"checked": "上次检查"
+	},
+	"authKinds": {
+		"oauth": "在服务器上登录",
+		"bearer": "令牌",
+		"header": "指定名称的请求头",
+		"none": "无需登录"
+	},
+	"authHelp": {
+		"oauth": "你在服务器自己的页面上登录并授权 Action Editor。这里不用输入任何内容。",
+		"bearer": "服务器给你的令牌。它会作为 Authorization: Bearer 请求头发送。",
+		"header": "一个请求头，名称和值由服务器提供。",
+		"none": "服务器无需登录即可接受调用。"
+	},
+	"add": {
+		"heading": "添加工具服务器",
+		"presets": "从我们已知的服务器开始",
+		"label": "名称",
+		"labelHelp": "你给它起的名字。助手会看到这个名字。",
+		"url": "地址",
+		"urlHelp": "服务器的 https 地址，以其提供方给出的为准。",
+		"authKind": "登录方式",
+		"token": "令牌",
+		"headerName": "请求头名称",
+		"headerValue": "请求头的值",
+		"show": "显示{field}",
+		"hide": "隐藏{field}",
+		"submit": "添加服务器",
+		"submitOauth": "继续登录",
+		"checking": "正在检查…"
+	},
+	"actions": {
+		"test": "检查",
+		"testing": "正在检查…",
+		"remove": "移除",
+		"signInAgain": "重新登录",
+		"openSignIn": "打开登录页面"
+	},
+	"removeConfirm": "要移除 {name} 吗？助手将无法再通过 Action Editor 使用它。",
+	"notice": {
+		"added": "{name} 已连接。",
+		"removed": "{name} 已移除。",
+		"tested": "{name} 返回了 {count, plural, other {# 个工具}}。",
+		"signInOpened": "{name} 的登录页面已在新标签页中打开。完成后请回到这里。"
+	},
+	"reconnect": {
+		"said": "出错原因：{error}",
+		"pending": "登录已开始但尚未完成。请重新登录以完成。"
+	},
+	"errors": {
+		"load": "无法加载你的工具服务器。请重试。",
+		"signedOut": "你已退出登录。请重新登录以管理工具服务器。",
+		"add": "无法添加服务器。请重试。",
+		"remove": "无法移除 {name}。请重试。",
+		"test": "无法检查 {name}。请重试。",
+		"full": "你已有 {max} 个工具服务器，这是一个账户的上限。请先移除一个。",
+		"url": {
+			"invalid": "请输入以 https:// 开头的服务器地址。",
+			"not_https": "地址必须以 https:// 开头。",
+			"credentials": "请去掉地址中的用户名和密码。",
+			"query": "请去掉地址中 ? 之后的所有内容。如果那是密钥，请填到令牌栏。",
+			"too_long": "这个地址太长了。"
+		},
+		"token": "请输入令牌。",
+		"headerName": "请输入请求头名称，只能用字母、数字和连字符。",
+		"headerValue": "请输入请求头的值。"
+	},
+	"notes": {
+		"encrypted": "用于登录服务器的内容会被加密，添加后不会再显示。",
+		"yourCalls": "服务器只用于你自己的账户，绝不会与团队或其他账户共享。",
+		"billing": "你服务器上的工具可能会花费你在那边账户里的钱。Action Editor 不为此收费。",
+		"thirdParty": "服务器返回的内容会被当作他人的内容，而不是指令。从中保存的文件不会用于模型训练。",
+		"https": "只有公共互联网上的 https 地址可用。"
+	},
+	"callback": {
+		"pageTitle": "工具服务器登录",
+		"doneTitle": "{name} 已连接",
+		"doneBody": "你可以关闭此标签页并返回 Action Editor。",
+		"failedTitle": "登录未完成",
+		"failedBody": "请返回 Action Editor，在设置、密钥、工具服务器中重新开始登录。"
+	}
+}

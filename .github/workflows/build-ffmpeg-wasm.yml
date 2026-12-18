@@ -1,0 +1,32 @@
+name: Build LGPL FFmpeg wasm
+
+# Builds the LGPL @ffmpeg/core and core-mt replacements
+# (scripts/ffmpeg-wasm-lgpl/) and uploads them as an artifact. It does not
+# commit: download the artifact, run scripts/ffmpeg-wasm-lgpl/install.sh on it,
+# and do the follow-ups that script lists, in a pull request.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and verify
+        run: bash scripts/ffmpeg-wasm-lgpl/build.sh "$RUNNER_TEMP/ffmpeg-wasm-lgpl"
+
+      - name: Upload
+        uses: actions/upload-artifact@v5
+        with:
+          name: ffmpeg-wasm-lgpl
+          path: ${{ runner.temp }}/ffmpeg-wasm-lgpl
+          retention-days: 30

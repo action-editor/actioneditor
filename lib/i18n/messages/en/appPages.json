@@ -1,0 +1,194 @@
+{
+	"destinationPicker": {
+		"saveTo": "Save to",
+		"close": "Close",
+		"change": "Change",
+		"pickHint": "Pick a location, then a folder inside it.",
+		"loadingLocations": "Loading locations…",
+		"selected": "Selected",
+		"locations": "Locations",
+		"loadingFolders": "Loading folders…",
+		"noSubfolders": "No subfolders here.",
+		"folderName": "Folder name",
+		"create": "Create",
+		"newFolderHere": "+ New folder here",
+		"useFolder": "Use this folder",
+		"loadLocationsFailed": "Couldn't load your other locations.",
+		"openLocationFailed": "Couldn't open that location.",
+		"createFolderFailed": "Couldn't create the folder"
+	},
+	"upgrade": {
+		"openEditor": "Open the editor",
+		"eyebrow": "Plans",
+		"title": "One plan for you, one for your team",
+		"titleNone": "Free, on your own device",
+		"intro": "The editor runs free on your own device. Action Editor runs it in the cloud and makes AI images and video. Team is everything, for up to 10 people.",
+		"introNone": "Plans aren't sold on this site. The editor runs free on your own device, and AI work can run on compute you connect: your own Hugging Face Space or GPU machine.",
+		"cancelNote": "Cancel a monthly plan anytime. A month paid in USDC simply ends; pay again to add one.",
+		"alreadyPaid": "Already paid?",
+		"logIn": "Log in",
+		"contactSupport": "Contact support",
+		"privacy": "Privacy",
+		"licenses": "Open source licenses"
+	},
+	"ghlSocial": {
+		"title": "Social planner",
+		"intro": "Compose and schedule posts to all your accounts: HighLevel, Upload-Post and accounts shared with you.",
+		"connectTitle": "Connect social accounts",
+		"connectPlatforms": "Facebook, Instagram, YouTube, TikTok, LinkedIn, Pinterest, or Google Business Profile.",
+		"connect": "Connect →",
+		"compose": "Compose",
+		"scheduled": "Scheduled & recent",
+		"settingsNote": "<link>Settings</link> for connected accounts and HighLevel re-authorize."
+	},
+	"mcpDocs": {
+		"notFound": "Not Found",
+		"metaTitle": "MCP Documentation",
+		"metaDescription": "Instruction docs for the Extensible Content MCP server.",
+		"title": "Extensible Content MCP Docs",
+		"intro": "Instruction guides for MCP clients (ChatGPT, Claude Desktop, Cursor). These docs are also exposed as MCP resources at <code></code>.",
+		"endpoint": "MCP endpoint:",
+		"breadcrumb": "MCP Docs",
+		"resourceUri": "Resource URI:",
+		"canonicalUrl": "Canonical URL:"
+	},
+	"guestError": {
+		"title": "Something went wrong on this device",
+		"body": "Reloading usually fixes it. If it doesn't, a screenshot of this screen tells us what broke.",
+		"reload": "Reload",
+		"tryAgain": "Try again",
+		"signUpFree": "Sign up free",
+		"haveAccount": "Already have an account?",
+		"logIn": "Log in"
+	},
+	"workspaceError": {
+		"title": "Couldn't open your workspace",
+		"body": "Something went wrong while loading this page. Reloading usually fixes it. If it doesn't, a screenshot of this screen tells us what broke.",
+		"reload": "Reload",
+		"tryAgain": "Try again"
+	},
+	"ghlPendingLink": {
+		"message": "<b>Reconnect HighLevel.</b> This location doesn't have valid API tokens yet (pending-link). Re-authorize to enable location media and social posting.",
+		"reauthorize": "Re-authorize in HighLevel →"
+	},
+	"shareInvite": {
+		"avatar": {
+			"title": "Avatar invite",
+			"body": "Accept this invite to use a shared avatar in your library."
+		},
+		"clonedVoice": {
+			"title": "Voice invite",
+			"body": "Accept this invite to use a shared cloned voice in your Text to speech library."
+		},
+		"inspiration": {
+			"title": "Inspiration library invite",
+			"body": "Accept this invite to view a shared collection of embeds and accounts — not downloadable files."
+		},
+		"object": {
+			"title": "Object invite",
+			"body": "Accept this invite to use a shared object in your library."
+		},
+		"storyline": {
+			"title": "Storyline invite",
+			"body": "Accept this invite to use a shared storyline across your pipelines."
+		}
+	},
+	"sharedPlan": {
+		"planTitleFallback": "{brand} - Promotion Plan",
+		"ugcTitleFallback": "{brand} - UGC Distribution Plan",
+		"socialTitleFallback": "{brand} - Social plan",
+		"planInvalidLink": "Invalid plan link",
+		"ugcInvalidLink": "Invalid UGC plan link",
+		"backHome": "Back to home",
+		"back": "Back"
+	},
+	"mockPosts": {
+		"post1": {
+			"title": "Exciting Q2 Updates!",
+			"content": "We're thrilled to share our upcoming roadmap for the next quarter. We've been working hard on..."
+		},
+		"post2": {
+			"title": "New Feature Alert",
+			"content": "Get ready for faster workflows! 🚀 Check out our latest video on how the new automation engine works."
+		}
+	},
+	"obsPlayer": {
+		"missingToken": "Missing ot= — open the authorize URL from Livestream → OBS."
+	},
+	"common": {
+		"loading": "Loading…"
+	},
+	"ghlMedia": {
+		"createFailed": "Could not create a new template."
+	},
+	"metadata": {
+		"connectDescription": "Connect your social media accounts securely via OAuth. Supports Facebook, Instagram, Google Business Profile, YouTube, LinkedIn, TikTok, Pinterest, and Threads.",
+		"setTourTitle": "Listing tour",
+		"guestLiveTitle": "Livestream player",
+		"planIndexTitle": "{brand} - Create a Promotion Plan",
+		"planIndexDescription": "Enter a slug to create or open a shareable promotion plan on {brand}.",
+		"socialIndexTitle": "{brand} - Social plan",
+		"socialIndexDescription": "Enter a slug to open a shareable social review plan on {brand}.",
+		"ugcIndexTitle": "{brand} - UGC Distribution Plan",
+		"ugcIndexDescription": "Enter a slug to create or open a shareable UGC distribution cost estimator on {brand}."
+	},
+	"idErrors": {
+		"required": "The link needs an id.",
+		"tooShort": "The id must be at least {min} characters.",
+		"tooLong": "The id must be at most {max} characters.",
+		"invalidChars": "The id may only contain lowercase letters, digits and dashes.",
+		"reserved": "“{id}” is a reserved id."
+	},
+	"pluginDocs": {
+		"metaTitle": "Writing Action Editor plugins",
+		"metaDescription": "How to write a plugin for the Action Editor desktop app: the manifest, every call, the limits and the samples."
+	},
+	"developerDocs": {
+		"metaTitle": "Developer documentation",
+		"metaDescription": "How Action Editor is extended: the pluggable architecture, writing a plugin, running your own site, and a reference for every extension point.",
+		"navLabel": "Developer documentation",
+		"onThisPage": "On this page",
+		"groups": {
+			"overview": "Overview",
+			"guides": "Guides",
+			"reference": "Reference"
+		}
+	},
+	"pluginDirectory": {
+		"metaTitle": "Plugins",
+		"metaDescription": "Plugins for the Action Editor desktop app, reviewed before they are listed.",
+		"title": "Plugins",
+		"intro": "Add these to the Action Editor desktop app. Install opens the app, which downloads the file, checks it against the fingerprint shown here and adds it switched off. It asks your permission when you switch it on.",
+		"warning": "{site} approved these plugins. Action Editor has not reviewed them. Add one only if you trust {site}.",
+		"empty": "There are no plugins here yet.",
+		"failed": "The plugin list could not be read just now. Try again in a minute.",
+		"byline": "By {author}, version {version}",
+		"install": "Install in the desktop app",
+		"download": "Download the file",
+		"asks": "It asks to:",
+		"asksNothing": "Nothing beyond running in its own closed frame inside the editor.",
+		"hash": "SHA-256",
+		"writeOne": "Writing a plugin",
+		"developers": "Developer documentation",
+		"submitLink": "Send a plugin"
+	},
+	"pluginSubmit": {
+		"metaTitle": "Send a plugin",
+		"metaDescription": "Send a plugin to this site's directory for review.",
+		"title": "Send a plugin to {site}",
+		"intro": "Choose an .aeplugin file. It is checked the way the desktop app checks it, then {site}'s owner reviews it before it is listed.",
+		"introOwner": "You own this site, so what you send is listed at once.",
+		"closed": "{site} does not take plugin submissions.",
+		"signIn": "Sign in to {site} to send a plugin.",
+		"signInLink": "Sign in",
+		"file": "Plugin file (.aeplugin)",
+		"note": "A note for the reviewer (optional)",
+		"send": "Send",
+		"sending": "Checking the file…",
+		"sent": "{name} {version} was sent. It is listed once the owner approves it.",
+		"listed": "{name} {version} is in the directory now.",
+		"failed": "The plugin could not be sent. Try again.",
+		"back": "Back to the plugins",
+		"how": "Writing a plugin"
+	}
+}

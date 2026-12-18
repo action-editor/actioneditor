@@ -1,0 +1,10 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": { "image": "input.png" }
+  },
+  "2": {
+    "class_type": "TrellisProductMesh",
+    "inputs": { "image": ["1", 0], "watertight": false, "character": false }
+  }
+}

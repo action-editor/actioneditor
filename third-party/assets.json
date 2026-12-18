@@ -1,0 +1,837 @@
+{
+	"$comment": "Every file under public/, and every other third-party program, model or medium the app, desktop app or worker images ship, with where it came from and its license. scripts/licenses/check.mjs refuses a tracked file under public/ that no entry's `files` matches, and an entry without `source` and `license`. A license outside third-party/policy.json `allowed` needs an `exception` with the reason. Entries with owner \"project\" are this project's own work under the root LICENSE and are left out of THIRD-PARTY-LICENSES.txt. `licenseFiles` are paths under third-party/licenses/; without them the standard text in third-party/licenses/texts/<license>.txt is used, with `copyright` filled in.",
+	"assets": [
+		{
+			"id": "site-images",
+			"name": "Logos and landing images",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/action-editor-*.png",
+				"public/landing/**"
+			]
+		},
+		{
+			"id": "apple-pay-domain",
+			"name": "Apple Pay domain verification file",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/.well-known/apple-developer-merchantid-domain-association"
+			],
+			"notes": "Issued by Apple for this domain; a verification token, not software."
+		},
+		{
+			"id": "demo-and-fixtures",
+			"name": "Editor demo template and worker smoke-test fixtures",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/action-editor-demo/**",
+				"public/fleet-fixtures/**"
+			]
+		},
+		{
+			"id": "oauth-callbacks",
+			"name": "Sign-in return pages for compute connections",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/oauth/**"
+			]
+		},
+		{
+			"id": "plugin-sdk",
+			"name": "Desktop plugin SDK (the script a plugin's page loads, and its types)",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/sdk/**"
+			]
+		},
+		{
+			"id": "plugin-blocklist",
+			"name": "Desktop plugin block list (plugins and tool servers the desktop app must not run; docs/PLUGINS.md)",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/desktop/**"
+			]
+		},
+		{
+			"id": "preset-pack-sample",
+			"name": "Sample preset pack (the file Settings → Preset packs offers to try; its sticker, sound and LUT are generated, not recorded or downloaded)",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/samples/**"
+			]
+		},
+		{
+			"id": "sfx",
+			"name": "Sound effects",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/sfx/**"
+			],
+			"notes": "Synthesized in this repository."
+		},
+		{
+			"id": "graphics-previews",
+			"name": "Graphic preview GIFs",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/graphics-previews/**"
+			],
+			"notes": "Rendered by scripts/render-graphic-previews.ts from this project's own graphics."
+		},
+		{
+			"id": "talking-objects",
+			"name": "Talking-object face kit",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/talking-objects/**"
+			]
+		},
+		{
+			"id": "whiteboard-hands",
+			"name": "Whiteboard hand overlays",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/whiteboard-hands/**"
+			],
+			"notes": "SVGs drawn here; PNGs generated with AI for this project (owner confirmation, 22 November 2026)."
+		},
+		{
+			"id": "workers-and-shims",
+			"name": "Workers, loaders and READMEs written for this app",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/cfs-web/**",
+				"public/mcp/**",
+				"public/wllama/llm-worker.js",
+				"public/lib/sherpa-speakers/speakers-worker.js",
+				"public/lib/*/README.md",
+				"public/models/*/README.md",
+				"public/models/*/manifest.json",
+				"public/avatars/manifest.json"
+			]
+		},
+		{
+			"id": "extension-tree",
+			"name": "Files synced from contentrewardsai/ExtensibleContentExtension",
+			"owner": "project",
+			"license": "MIT",
+			"source": "this repository",
+			"files": [
+				"public/shared/**",
+				"public/lib/ffmpeg/README.md"
+			],
+			"notes": "This project's own extension repository, commit 03292705b91d7ae9984f274a28f11cc503775ac8 (scripts/sync-extension-assets.mjs)."
+		},
+		{
+			"id": "openreel",
+			"name": "OpenReel Video",
+			"version": "upstream commit not recorded",
+			"files": [
+				"packages/actioneditor-core/**",
+				"packages/actioneditor-editor/**",
+				"packages/actioneditor-ui/**"
+			],
+			"source": "https://github.com/Augani/openreel-video",
+			"license": "MIT",
+			"licenseFiles": [
+				"../../packages/actioneditor-core/LICENSE"
+			]
+		},
+		{
+			"id": "avatars-100avatars",
+			"name": "100Avatars VRM avatars",
+			"files": [
+				"public/avatars/*.vrm",
+				"public/avatars/thumbs/**"
+			],
+			"source": "https://opensourceavatars.com",
+			"license": "CC0-1.0",
+			"notes": "As stated in public/avatars/manifest.json."
+		},
+		{
+			"id": "ffmpeg-wasm-loader",
+			"name": "@ffmpeg/ffmpeg",
+			"version": "0.12.15",
+			"files": [
+				"public/lib/ffmpeg/ffmpeg.js",
+				"public/lib/ffmpeg/814.ffmpeg.js"
+			],
+			"source": "https://www.npmjs.com/package/@ffmpeg/ffmpeg",
+			"license": "MIT",
+			"licenseFiles": [
+				"vendored/ffmpeg__ffmpeg@0.12.15/LICENSE"
+			]
+		},
+		{
+			"id": "ffmpeg-core-wasm",
+			"name": "FFmpeg compiled to WebAssembly (LGPL build, single-threaded)",
+			"version": "FFmpeg n5.1.4, ffmpeg.wasm 0.12.10",
+			"files": [
+				"public/lib/ffmpeg/ffmpeg-core.js",
+				"public/lib/ffmpeg/ffmpeg-core.wasm",
+				"public/lib/ffmpeg-core/st/**"
+			],
+			"source": "scripts/ffmpeg-wasm-lgpl (FFmpeg n5.1.4 from https://github.com/FFmpeg/FFmpeg, ffmpeg.wasm v0.12.10 build scripts from https://github.com/ffmpegwasm/ffmpeg.wasm, emsdk 3.1.40; each library at the tag pinned in the Dockerfile)",
+			"license": "LGPL-2.1-or-later",
+			"licenseFiles": [
+				"texts/LGPL-2.1.txt",
+				"vendored/ffmpeg-wasm-lgpl/ffmpeg-COPYING.LGPLv2.1",
+				"vendored/ffmpeg-wasm-lgpl/ffmpeg-LICENSE.md",
+				"vendored/ffmpeg-wasm-lgpl/libvpx-LICENSE",
+				"vendored/ffmpeg-wasm-lgpl/libvpx-PATENTS",
+				"vendored/ffmpeg-wasm-lgpl/lame-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/ogg-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/theora-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/vorbis-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/opus-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/zlib-LICENSE",
+				"vendored/ffmpeg-wasm-lgpl/libwebp-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/libwebp-PATENTS",
+				"vendored/ffmpeg-wasm-lgpl/freetype-LICENSE.TXT",
+				"vendored/ffmpeg-wasm-lgpl/freetype-FTL.TXT",
+				"vendored/ffmpeg-wasm-lgpl/fribidi-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/harfbuzz-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/libass-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/zimg-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/sdl2-LICENSE.txt",
+				"vendored/ffmpeg-wasm-lgpl/emscripten-LICENSE",
+				"vendored/ffmpeg-wasm-lgpl/ffmpeg.wasm-LICENSE"
+			],
+			"notes": "Built by scripts/ffmpeg-wasm-lgpl without --enable-gpl or --enable-nonfree; verify.sh checks the configure line inside the wasm. Statically linked: FFmpeg, LAME and FriBidi (LGPL-2.1-or-later); libvpx, Ogg, Vorbis, Theora, Opus, libwebp (BSD-3-Clause); zlib (Zlib); FreeType (FTL); HarfBuzz (MIT); libass (ISC); zimg (WTFPL); SDL2 (Zlib); Emscripten runtime and the ffmpeg.wasm bindings (MIT). No H.264 encoder (no libx264, libx265 or OpenH264: H.264 in a browser comes from the browser's own encoder, whose patent licence the browser maker holds) and no libpostproc. The cores are separate files the page loads, so a user can swap in their own build; the recipe above rebuilds them from the pinned sources. The copy committed on 24 November 2026 was built natively on macOS with emsdk 3.1.40 and the same sources, flags and stages as the Dockerfile.",
+			"exception": "LGPL-2.1-or-later as separately loaded WebAssembly files with their complete build recipe in this repository (scripts/ffmpeg-wasm-lgpl), like the desktop FFmpeg."
+		},
+		{
+			"id": "ffmpeg-core-mt-wasm",
+			"name": "FFmpeg compiled to WebAssembly (LGPL build, threaded)",
+			"version": "FFmpeg n5.1.4, ffmpeg.wasm 0.12.10",
+			"files": [
+				"public/lib/ffmpeg-core/mt/**"
+			],
+			"source": "scripts/ffmpeg-wasm-lgpl (FFmpeg n5.1.4 from https://github.com/FFmpeg/FFmpeg, ffmpeg.wasm v0.12.10 build scripts from https://github.com/ffmpegwasm/ffmpeg.wasm, emsdk 3.1.40; each library at the tag pinned in the Dockerfile)",
+			"license": "LGPL-2.1-or-later",
+			"licenseFiles": [
+				"texts/LGPL-2.1.txt",
+				"vendored/ffmpeg-wasm-lgpl/ffmpeg-COPYING.LGPLv2.1",
+				"vendored/ffmpeg-wasm-lgpl/ffmpeg-LICENSE.md",
+				"vendored/ffmpeg-wasm-lgpl/libvpx-LICENSE",
+				"vendored/ffmpeg-wasm-lgpl/libvpx-PATENTS",
+				"vendored/ffmpeg-wasm-lgpl/lame-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/ogg-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/theora-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/vorbis-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/opus-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/zlib-LICENSE",
+				"vendored/ffmpeg-wasm-lgpl/libwebp-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/libwebp-PATENTS",
+				"vendored/ffmpeg-wasm-lgpl/freetype-LICENSE.TXT",
+				"vendored/ffmpeg-wasm-lgpl/freetype-FTL.TXT",
+				"vendored/ffmpeg-wasm-lgpl/fribidi-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/harfbuzz-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/libass-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/zimg-COPYING",
+				"vendored/ffmpeg-wasm-lgpl/sdl2-LICENSE.txt",
+				"vendored/ffmpeg-wasm-lgpl/emscripten-LICENSE",
+				"vendored/ffmpeg-wasm-lgpl/ffmpeg.wasm-LICENSE"
+			],
+			"notes": "Built by scripts/ffmpeg-wasm-lgpl without --enable-gpl or --enable-nonfree; verify.sh checks the configure line inside the wasm. Statically linked: FFmpeg, LAME and FriBidi (LGPL-2.1-or-later); libvpx, Ogg, Vorbis, Theora, Opus, libwebp (BSD-3-Clause); zlib (Zlib); FreeType (FTL); HarfBuzz (MIT); libass (ISC); zimg (WTFPL); SDL2 (Zlib); Emscripten runtime and the ffmpeg.wasm bindings (MIT). No H.264 encoder (no libx264, libx265 or OpenH264: H.264 in a browser comes from the browser's own encoder, whose patent licence the browser maker holds) and no libpostproc. The cores are separate files the page loads, so a user can swap in their own build; the recipe above rebuilds them from the pinned sources. The copy committed on 24 November 2026 was built natively on macOS with emsdk 3.1.40 and the same sources, flags and stages as the Dockerfile. The threaded core is the same build with -pthread.",
+			"exception": "LGPL-2.1-or-later as separately loaded WebAssembly files with their complete build recipe in this repository (scripts/ffmpeg-wasm-lgpl), like the desktop FFmpeg."
+		},
+		{
+			"id": "misaki-lexicons",
+			"name": "misaki English lexicons (us_gold, us_silver, gb_gold, gb_silver)",
+			"version": "fba1236595f2d2bf21d414ba6e57d25256afada3",
+			"files": [
+				"public/generated/speech-g2p/misaki/*.json"
+			],
+			"source": "https://github.com/hexgrad/misaki/tree/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data (fetched and SHA-256 checked by scripts/build-speech-g2p.mjs)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"vendored/misaki@fba12365/LICENSE"
+			],
+			"notes": "The pronunciation lexicons Kokoro's English voices were trained with. lib/speech-g2p also ports misaki's lookup rules (en.py), Mandarin pinyin conversion (zh.py, transcription.py) and Japanese kana table (cutlet.py, lib/speech-g2p/ja-table.json), all Apache-2.0; the pinyin table in transcription.py is from pinyin-to-ipa (MIT) and cutlet.py from polm/cutlet (MIT)."
+		},
+		{
+			"id": "cmudict",
+			"name": "CMU Pronouncing Dictionary 0.7b, as converted by HeadTTS (dictionaries/en-us.txt)",
+			"version": "0.7b",
+			"files": [
+				"public/generated/speech-g2p/headtts/en-us.txt"
+			],
+			"source": "https://www.npmjs.com/package/@met4citizen/headtts (copied from node_modules by scripts/build-speech-g2p.mjs)",
+			"license": "BSD-2-Clause",
+			"licenseFiles": [
+				"vendored/cmudict-0.7b/LICENSE"
+			],
+			"notes": "English words neither misaki lexicon has. The file keeps CMU's notice in its header."
+		},
+		{
+			"id": "headtts-en-us",
+			"name": "HeadTTS en-us language module (modules/language-en-us.mjs, language.mjs, utils.mjs)",
+			"version": "1.3.0",
+			"files": [
+				"public/generated/speech-g2p/speech-g2p.js"
+			],
+			"source": "https://www.npmjs.com/package/@met4citizen/headtts (a devDependency, bundled by scripts/build-speech-g2p.mjs)",
+			"license": "MIT",
+			"licenseFiles": [
+				"vendored/met4citizen__headtts@1.3.0/LICENSE"
+			],
+			"notes": "Letter-to-sound rules and the dictionary reader for English words misaki's lexicons lack. The same bundle carries pinyin-pro (MIT) and kuromoji (Apache-2.0), production dependencies listed in Part 3."
+		},
+		{
+			"id": "mecab-ipadic",
+			"name": "mecab-ipadic 2.7.0-20070801, compiled for kuromoji.js (dict/*.dat.gz)",
+			"version": "2.7.0-20070801",
+			"files": [
+				"public/generated/speech-g2p/kuromoji/*.dat.gz"
+			],
+			"source": "https://www.npmjs.com/package/kuromoji (copied from node_modules by scripts/build-speech-g2p.mjs)",
+			"license": "NAIST-2003",
+			"licenseFiles": [
+				"vendored/mecab-ipadic-2.7.0-20070801/COPYING"
+			],
+			"notes": "Japanese word readings for Kokoro's Japanese voices.",
+			"exception": "Permissive (use, reproduction and distribution permitted, with the copyright notice and paragraphs kept); not in the SPDX allowed list only because it is its own licence. Its text is reproduced in full."
+		},
+		{
+			"id": "transformers-3",
+			"name": "@huggingface/transformers",
+			"version": "3.5.1",
+			"files": [
+				"public/lib/transformers/transformers.min.js"
+			],
+			"source": "https://www.npmjs.com/package/@huggingface/transformers",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"vendored/huggingface__transformers@3.5.1/LICENSE"
+			]
+		},
+		{
+			"id": "transformers-4",
+			"name": "@huggingface/transformers",
+			"version": "4.2.0",
+			"files": [
+				"public/lib/chatterbox/transformers.web.js"
+			],
+			"source": "https://www.npmjs.com/package/@huggingface/transformers",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"vendored/huggingface__transformers@4.2.0/LICENSE"
+			],
+			"notes": "Two import specifiers rewritten to the local ONNX Runtime file (public/lib/chatterbox/README.md)."
+		},
+		{
+			"id": "ort-web-kokoro",
+			"name": "onnxruntime-web",
+			"version": "1.22.0-dev.20250409-89f8206ba4",
+			"files": [
+				"public/lib/transformers/ort-wasm-*"
+			],
+			"source": "https://www.npmjs.com/package/onnxruntime-web",
+			"license": "MIT",
+			"copyright": "Microsoft Corporation"
+		},
+		{
+			"id": "ort-web-asyncify",
+			"name": "onnxruntime-web",
+			"version": "1.27.0",
+			"files": [
+				"public/lib/ort-asyncify/ort-wasm-*"
+			],
+			"source": "https://www.npmjs.com/package/onnxruntime-web",
+			"license": "MIT",
+			"copyright": "Microsoft Corporation"
+		},
+		{
+			"id": "ort-web-chatterbox",
+			"name": "onnxruntime-web",
+			"version": "1.26.0-dev.20260416-b7804b056c",
+			"files": [
+				"public/lib/chatterbox/ort*"
+			],
+			"source": "https://www.npmjs.com/package/onnxruntime-web",
+			"license": "MIT",
+			"copyright": "Microsoft Corporation"
+		},
+		{
+			"id": "mediapipe-wasm",
+			"name": "@mediapipe/tasks-vision",
+			"version": "0.10.35",
+			"files": [
+				"public/lib/mediapipe/wasm/**"
+			],
+			"source": "https://www.npmjs.com/package/@mediapipe/tasks-vision",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"vendored/mediapipe__tasks-vision@0.10.35/LICENSE"
+			]
+		},
+		{
+			"id": "mediapipe-models",
+			"name": "MediaPipe models: BlazeFace short range, EfficientDet-Lite0, selfie segmenter, pose landmarker lite",
+			"files": [
+				"public/lib/mediapipe/*.tflite",
+				"public/lib/mediapipe/*.task"
+			],
+			"source": "https://storage.googleapis.com/mediapipe-models/ (URLs in scripts/sync-extension-assets.mjs)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"vendored/mediapipe__tasks-vision@0.10.35/LICENSE"
+			],
+			"notes": "Google's model cards publish these models under Apache-2.0."
+		},
+		{
+			"id": "wllama",
+			"name": "@wllama/wllama",
+			"version": "3.4.1",
+			"files": [
+				"public/wllama/wllama.esm.js",
+				"public/wllama/wllama.wasm"
+			],
+			"source": "https://www.npmjs.com/package/@wllama/wllama",
+			"license": "MIT",
+			"licenseFiles": [
+				"vendored/wllama__wllama@3.4.1/LICENCE",
+				"vendored/llama.cpp@b12359/LICENSE"
+			],
+			"notes": "The wasm is llama.cpp (MIT, The ggml authors) compiled to WebAssembly."
+		},
+		{
+			"id": "wllama-compat",
+			"name": "@wllama/wllama-compat",
+			"version": "3.4.1",
+			"files": [
+				"public/wllama/compat/**"
+			],
+			"source": "https://www.npmjs.com/package/@wllama/wllama-compat",
+			"license": "MIT",
+			"licenseFiles": [
+				"vendored/wllama__wllama-compat@3.4.1/LICENCE",
+				"vendored/llama.cpp@b12359/LICENSE"
+			]
+		},
+		{
+			"id": "sherpa-onnx",
+			"name": "sherpa-onnx speaker diarization (WebAssembly build)",
+			"version": "v2.0.1",
+			"files": [
+				"public/lib/sherpa-speakers/sherpa-speakers.js",
+				"public/lib/sherpa-speakers/sherpa-speakers.wasm",
+				"public/lib/sherpa-speakers/sherpa-onnx-speaker-diarization.js"
+			],
+			"source": "https://github.com/k2-fsa/sherpa-onnx (compiled by scripts/build-speakers-wasm.sh)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"vendored/sherpa-onnx@2.0.1/LICENSE"
+			],
+			"notes": "Links ONNX Runtime (MIT, Copyright (c) Microsoft Corporation)."
+		},
+		{
+			"id": "pdfjs-dist",
+			"name": "pdfjs-dist assets (cmaps, standard fonts, wasm)",
+			"version": "6.3.289",
+			"files": [
+				"public/pdfjs-dist/**"
+			],
+			"source": "https://www.npmjs.com/package/pdfjs-dist (copied by scripts/sync-pdfjs-assets.mjs)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"vendored/pdfjs-dist@6.3.289/LICENSE",
+				"vendored/pdfjs-dist@6.3.289/standard_fonts-LICENSE_LIBERATION",
+				"vendored/pdfjs-dist@6.3.289/standard_fonts-LICENSE_FOXIT",
+				"vendored/pdfjs-dist@6.3.289/cmaps-LICENSE"
+			],
+			"notes": "The standard fonts carry their own licenses: Liberation fonts under GPL-2.0 with the font exception, Foxit fonts under a BSD-style license; the cmaps carry Adobe's BSD-style terms. All three texts follow."
+		},
+		{
+			"id": "mediabunny",
+			"name": "mediabunny",
+			"version": "1.43.1",
+			"files": [
+				"public/lib/mediabunny/**"
+			],
+			"source": "https://www.npmjs.com/package/mediabunny (copied unmodified by scripts/sync-pdfjs-assets.mjs)",
+			"license": "MPL-2.0",
+			"licenseFiles": [
+				"vendored/mediabunny@1.43.1/LICENSE"
+			],
+			"notes": "Unmodified. Source: https://github.com/Vanilagy/mediabunny"
+		},
+		{
+			"id": "desktop-llama-server",
+			"name": "llama.cpp llama-server (desktop app)",
+			"version": "b12359",
+			"files": [],
+			"source": "https://github.com/ggml-org/llama.cpp",
+			"license": "MIT",
+			"licenseFiles": [
+				"vendored/llama.cpp@b12359/LICENSE"
+			]
+		},
+		{
+			"id": "desktop-whisper-cli",
+			"name": "whisper.cpp whisper-cli (desktop app)",
+			"version": "1.9.5",
+			"files": [],
+			"source": "https://github.com/ggml-org/whisper.cpp",
+			"license": "MIT",
+			"licenseFiles": [
+				"vendored/whisper.cpp@1.9.5/LICENSE"
+			],
+			"notes": "The whisper.cpp ggml models the desktop app keeps are conversions of OpenAI Whisper (MIT)."
+		},
+		{
+			"id": "desktop-ffmpeg",
+			"name": "FFmpeg (desktop app)",
+			"version": "8.1.3",
+			"files": [],
+			"source": "https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz (Mac: scripts/desktop/build-native.mjs; Windows and Linux: scripts/desktop/ffmpeg-lgpl, archives in desktop/vendor/ffmpeg)",
+			"license": "LGPL-2.1-or-later",
+			"licenseFiles": [
+				"texts/LGPL-2.1.txt",
+				"texts/LGPL-3.0.txt",
+				"texts/GPL-3.0.txt",
+				"vendored/mingw-w64-runtime-11.0.1/COPYING.MinGW-w64-runtime.txt"
+			],
+			"notes": "Built without --enable-gpl or --enable-nonfree and shipped as a separate program the app runs. The Linux build links OpenSSL 3.5 (Apache-2.0) and so is configured --enable-version3 (LGPL-3.0-or-later). On Windows and Linux libopenh264 is linked to a stand-in with no encoder (scripts/desktop/ffmpeg-lgpl/openh264-stub.c, this project's own, MIT, built against Cisco's BSD-2-Clause OpenH264 2.6.0 headers); Cisco's binary is loaded in its place once the app has downloaded it. The LGPL version 3 is a set of additions to the GPL version 3, so the GPL-3.0 text goes with the Linux build. The Windows program is compiled with MinGW-w64 and holds its C runtime start-up code, whose notice (COPYING.MinGW-w64-runtime.txt) asks to go with it.",
+			"exception": "LGPL as a separate executable. Every installer carries the source beside the program in resources/bin/ffmpeg/source/ (scripts/desktop/ffmpeg-source.mjs): FFmpeg's 8.1.3 release tarball, the patch applied to it and the build scripts."
+		},
+		{
+			"id": "desktop-ffmpeg-openssl",
+			"name": "OpenSSL (inside the desktop app's Linux FFmpeg)",
+			"version": "3.5.9",
+			"files": [],
+			"source": "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"vendored/openssl-3.5.9/LICENSE.txt"
+			],
+			"notes": "Linked statically into FFmpeg on Linux for rtmps:// (TLS)."
+		},
+		{
+			"id": "desktop-openh264-cisco",
+			"name": "OpenH264 Video Codec provided by Cisco Systems, Inc. (downloaded by the desktop app, not shipped)",
+			"version": "2.6.0",
+			"files": [],
+			"source": "https://ciscobinary.openh264.org/ (libopenh264-2.6.0-linux64.8.so.bz2, openh264-2.6.0-win64.dll.bz2), pinned in lib/desktop/node/openh264.ts",
+			"license": "BSD-2-Clause",
+			"licenseFiles": [
+				"vendored/openh264-2.6.0/BINARY_LICENSE.txt",
+				"vendored/openh264-2.6.0/LICENSE"
+			],
+			"notes": "Cisco's binary is downloaded from Cisco onto the user's computer only where it has no H.264 encoder of its own (Linux, Windows N); Help menu switch turns it off and on. BINARY_LICENSE.txt is reproduced in full as its condition 4 requires. Cisco's MPEG LA patent licence covers personal, non-commercial use only. LICENSE is the source licence, which also covers the headers the stand-in is built against."
+		},
+		{
+			"id": "desktop-seek-bzip",
+			"name": "seek-bzip (in the desktop app's main process)",
+			"version": "2.0.0",
+			"files": [],
+			"source": "https://www.npmjs.com/package/seek-bzip",
+			"license": "MIT",
+			"licenseFiles": [
+				"vendored/seek-bzip-2.0.0/LICENSE"
+			],
+			"notes": "Bundled into desktop/dist/main.cjs to unpack Cisco's OpenH264 download (.bz2). A devDependency here, so the npm part of this file does not list it."
+		},
+		{
+			"id": "worker-ffmpeg",
+			"name": "FFmpeg (GPU, vision and transcription worker images)",
+			"version": "8.1.3",
+			"files": [],
+			"source": "https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz, built by scripts/desktop/ffmpeg-lgpl/build.sh linux-x64-server (archive in workers/ai-image-video/vendor/ffmpeg, installed by workers/ai-image-video/scripts/install-ffmpeg-lgpl.sh)",
+			"license": "LGPL-3.0-or-later",
+			"licenseFiles": [
+				"texts/LGPL-3.0.txt",
+				"texts/GPL-3.0.txt"
+			],
+			"notes": "Built without --enable-gpl or --enable-nonfree, with no software H.264 encoder (no x264, no OpenH264): H.264 on the workers is the GPU's encoder (h264_nvenc). Shared libraries, ffmpeg and ffprobe under /opt/ffmpeg, with the source note, configure line and every licence below in the image. Statically linked: zlib (Zlib), OpenSSL 3.5.9 (Apache-2.0, hence --enable-version3), dav1d 1.5.1 (BSD-2-Clause), FreeType 2.13.3 (FreeType Project License) and HarfBuzz 10.1.0 (MIT); NVIDIA's nv-codec-headers 12.1.14.0 (MIT) are compiled in and open the driver's encoder at run time.",
+			"exception": "LGPL as separate programs and libraries; source is the FFmpeg 8.1.3 release named above, with the build recipe in this repository."
+		},
+		{
+			"id": "worker-ffmpeg-zlib",
+			"name": "zlib (inside the worker images' FFmpeg)",
+			"version": "1.3.1",
+			"files": [],
+			"source": "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz",
+			"license": "Zlib",
+			"licenseFiles": [
+				"vendored/ffmpeg-wasm-lgpl/zlib-LICENSE"
+			],
+			"notes": "Linked into the worker images' FFmpeg (worker-ffmpeg); pinned in scripts/desktop/ffmpeg-lgpl/build.sh.",
+			"exception": "Zlib is permissive: it asks only that the notice stays in source copies; nothing is required of a program built from it."
+		},
+		{
+			"id": "worker-ffmpeg-openssl",
+			"name": "OpenSSL (inside the worker images' FFmpeg)",
+			"version": "3.5.9",
+			"files": [],
+			"source": "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"vendored/openssl-3.5.9/LICENSE.txt"
+			],
+			"notes": "Linked into the worker images' FFmpeg (worker-ffmpeg); pinned in scripts/desktop/ffmpeg-lgpl/build.sh."
+		},
+		{
+			"id": "worker-ffmpeg-dav1d",
+			"name": "dav1d (inside the worker images' FFmpeg)",
+			"version": "1.5.1",
+			"files": [],
+			"source": "https://downloads.videolan.org/pub/videolan/dav1d/1.5.1/dav1d-1.5.1.tar.xz",
+			"license": "BSD-2-Clause",
+			"licenseFiles": [
+				"vendored/dav1d-1.5.1/COPYING"
+			],
+			"notes": "Linked into the worker images' FFmpeg (worker-ffmpeg); pinned in scripts/desktop/ffmpeg-lgpl/build.sh."
+		},
+		{
+			"id": "worker-ffmpeg-freetype",
+			"name": "FreeType (inside the worker images' FFmpeg)",
+			"version": "2.13.3",
+			"files": [],
+			"source": "https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz",
+			"license": "FTL",
+			"licenseFiles": [
+				"vendored/ffmpeg-wasm-lgpl/freetype-FTL.TXT"
+			],
+			"notes": "Linked into the worker images' FFmpeg (worker-ffmpeg); pinned in scripts/desktop/ffmpeg-lgpl/build.sh.",
+			"exception": "FreeType is dual-licensed FTL or GPL-2.0; it is used under the FTL (BSD-style with a credit), which goes with the LGPL."
+		},
+		{
+			"id": "worker-ffmpeg-harfbuzz",
+			"name": "HarfBuzz (inside the worker images' FFmpeg)",
+			"version": "10.1.0",
+			"files": [],
+			"source": "https://github.com/harfbuzz/harfbuzz/releases/download/10.1.0/harfbuzz-10.1.0.tar.xz",
+			"license": "MIT",
+			"licenseFiles": [
+				"vendored/harfbuzz-10.1.0/COPYING"
+			],
+			"notes": "Linked into the worker images' FFmpeg (worker-ffmpeg) for the drawtext filter, with the GCC C++ runtime it needs (GCC Runtime Library Exception); pinned in scripts/desktop/ffmpeg-lgpl/build.sh."
+		},
+		{
+			"id": "worker-ffmpeg-nv-codec-headers",
+			"name": "nv-codec-headers (inside the worker images' FFmpeg)",
+			"version": "12.1.14.0",
+			"files": [],
+			"source": "https://github.com/FFmpeg/nv-codec-headers/releases/download/n12.1.14.0/nv-codec-headers-12.1.14.0.tar.gz",
+			"license": "MIT",
+			"licenseFiles": [
+				"vendored/nv-codec-headers-12.1.14.0/LICENSE.txt"
+			],
+			"notes": "Linked into the worker images' FFmpeg (worker-ffmpeg); pinned in scripts/desktop/ffmpeg-lgpl/build.sh."
+		},
+		{
+			"id": "desktop-electron",
+			"name": "Electron (desktop app)",
+			"version": "45.3.3",
+			"files": [],
+			"source": "https://github.com/electron/electron",
+			"license": "MIT",
+			"copyright": "Electron contributors; Copyright (c) 2013-2020 GitHub Inc.",
+			"notes": "Chromium's and Electron's bundled third-party notices ship inside the app as LICENSES.chromium.html."
+		},
+		{
+			"id": "kokoro-model",
+			"name": "Kokoro-82M ONNX voice model",
+			"files": [],
+			"source": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "Downloaded by the browser, and kept by the desktop app."
+		},
+		{
+			"id": "site-fonts",
+			"name": "Site design fonts (Inter, Roboto Flex, Source Serif 4, Merriweather, DM Sans, Space Grotesk, Lora, JetBrains Mono)",
+			"files": [
+				"public/fonts/*.woff2"
+			],
+			"source": "https://fontsource.org (Latin, weight-variable woff2 of the Google Fonts families; license files from https://github.com/google/fonts/tree/main/ofl)",
+			"license": "OFL-1.1",
+			"licenseFiles": [
+				"vendored/site-fonts/inter-OFL.txt",
+				"vendored/site-fonts/roboto-flex-OFL.txt",
+				"vendored/site-fonts/source-serif-4-OFL.txt",
+				"vendored/site-fonts/merriweather-OFL.txt",
+				"vendored/site-fonts/dm-sans-OFL.txt",
+				"vendored/site-fonts/space-grotesk-OFL.txt",
+				"vendored/site-fonts/lora-OFL.txt",
+				"vendored/site-fonts/jetbrains-mono-OFL.txt"
+			],
+			"notes": "The fonts a site owner can pick in /admin → Design (lib/site/design-fonts.ts). Served unmodified as published by Fontsource; a visitor downloads only the chosen one.",
+			"exception": "OFL-1.1 permits bundling with software; fonts are not relicensed under MIT."
+		},
+		{
+			"id": "google-fonts",
+			"name": "Google Fonts families (desktop app and browser-editor image)",
+			"files": [],
+			"source": "https://fonts.google.com (families listed in workers/ai-image-video/scripts/install-fonts.mjs)",
+			"license": "OFL-1.1",
+			"licenseFiles": [
+				"vendored/google-fonts/OFL-sample-Inter.txt"
+			],
+			"notes": "Each family is under the SIL Open Font License 1.1 with its own copyright line, except Permanent Marker, Rock Salt, Roboto Slab, Satisfy and Yellowtail (Apache-2.0) and Ubuntu (Ubuntu Font Licence 1.0); the text shown is Inter's as an example of the license. The desktop app ships every family's own license file beside its fonts (fonts/licenses/<Family>.txt, from the Google Fonts repository by scripts/desktop/fetch-fonts.mjs). Fonts may be bundled and redistributed, but not sold by themselves.",
+			"exception": "OFL-1.1 permits bundling with software; fonts are not relicensed under MIT."
+		},
+		{
+			"id": "titanet-small",
+			"name": "NVIDIA NeMo TitaNet small speaker embedding model",
+			"files": [],
+			"source": "https://huggingface.co/nvidia/speakerverification_en_titanet_small (sherpa-onnx export: https://huggingface.co/csukuangfj/speaker-embedding-models)",
+			"license": "CC-BY-4.0",
+			"attribution": "\"TitaNet small\" by NVIDIA, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Converted to ONNX by the sherpa-onnx project.",
+			"notes": "Downloaded by the browser for speaker separation, and baked into the vision image.",
+			"exception": "Attribution-only; the attribution is published here."
+		},
+		{
+			"id": "ambient-beds",
+			"name": "Ambient bed recordings (birds, water, waves, rain, street)",
+			"files": [],
+			"source": "Wikimedia Commons and Freesound; per-file sources in workers/ai-image-video/assets/ambient-beds/SOURCES.txt and the ambient-* rows of workers/ai-image-video/src/stack-plan.mjs",
+			"license": "LicenseRef-PublicDomain",
+			"exception": "CC0 or public domain only (test/ambient-bed.test.ts enforces it): no conditions, no attribution required.",
+			"notes": "Baked into the Clore worker image (ambient-beds bundle). Replaced the CC BY and CC BY-SA recordings on 22 November 2026."
+		},
+		{
+			"id": "caniuse-lite",
+			"name": "caniuse-lite browser-support data (npm dependency of the CSS build tools)",
+			"files": [],
+			"source": "https://github.com/browserslist/caniuse-lite (data from https://caniuse.com)",
+			"license": "CC-BY-4.0",
+			"attribution": "Browser-support data from caniuse.com by Alexis Deveria, via the caniuse-lite package, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).",
+			"exception": "Attribution-only; the attribution is published here."
+		},
+		{
+			"id": "qwen3.5-mlc",
+			"name": "Qwen3.5 4B and 9B, MLC q4f16_1 builds (mlc-ai/Qwen3.5-4B-q4f16_1-MLC, mlc-ai/Qwen3.5-9B-q4f16_1-MLC)",
+			"files": [],
+			"source": "https://huggingface.co/mlc-ai/Qwen3.5-4B-q4f16_1-MLC and https://huggingface.co/mlc-ai/Qwen3.5-9B-q4f16_1-MLC (converted by the MLC project from https://huggingface.co/Qwen/Qwen3.5-4B and https://huggingface.co/Qwen/Qwen3.5-9B)",
+			"license": "Apache-2.0",
+			"copyright": "Qwen Team, Alibaba Cloud",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "Downloaded by the browser (WebLLM) and copied into the model mirror bucket. The mlc-ai repositories carry no license tag; they are 4-bit conversions of Qwen's Apache-2.0 weights, and a conversion of Apache-2.0 weights stays under Apache-2.0. Qwen's release repository (github.com/QwenLM/Qwen3.8) is Apache-2.0; the Hugging Face model cards were not read for this entry. The compiled WebLLM model libraries come from github.com/mlc-ai/binary-mlc-llm-libs, whose license was not checked."
+		},
+		{
+			"id": "desktop-comfyui",
+			"name": "ComfyUI (downloaded by the desktop app's \"Set up ComfyUI for me\", not shipped)",
+			"version": "v0.47.1",
+			"files": [],
+			"source": "https://github.com/comfyanonymous/ComfyUI (tag tarball pinned with its sha256 in lib/desktop/comfy/managed-install.ts)",
+			"license": "GPL-3.0-only",
+			"licenseFiles": [
+				"texts/GPL-3.0.txt"
+			],
+			"notes": "Installed on the user's computer only when they ask (Settings → Local AI → Set up ComfyUI), into a folder of its own with its own Python, and run by the app as a separate program it talks to over HTTP on 127.0.0.1. Its Python packages (PyTorch and ComfyUI's requirements.txt) are installed from PyPI and download.pytorch.org by uv under their own licences.",
+			"exception": "GPL-3.0 program downloaded from its upstream source at the user's request and run as a separate process; nothing of it is linked into or shipped with the app."
+		},
+		{
+			"id": "desktop-uv",
+			"name": "uv (downloaded by the desktop app to set up ComfyUI, not shipped)",
+			"version": "0.13.12",
+			"files": [],
+			"source": "https://github.com/astral-sh/uv/releases/tag/0.13.12 (per-platform archives pinned with their sha256 in lib/desktop/comfy/managed-install.ts)",
+			"license": "MIT OR Apache-2.0",
+			"licenseFiles": [
+				"texts/MIT.txt",
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright (c) 2025 Astral Software Inc."
+		},
+		{
+			"id": "desktop-cpython",
+			"name": "CPython from python-build-standalone (installed by uv for the desktop app's own ComfyUI, not shipped)",
+			"version": "3.12",
+			"files": [],
+			"source": "https://github.com/astral-sh/python-build-standalone (fetched and checksum-checked by uv: `uv python install 3.12`)",
+			"license": "PSF-2.0",
+			"licenseFiles": [
+				"vendored/cpython-3.12/LICENSE",
+				"texts/MPL-2.0.txt"
+			],
+			"notes": "The interpreter is CPython (PSF License, vendored/cpython-3.12/LICENSE); each distribution carries the licences of the libraries built into it under python/licenses/. The build scripts that make it are MPL-2.0 and are not run or shipped by us.",
+			"exception": "PSF-2.0 is permissive (keep the notice); the interpreter is downloaded from its upstream at the user's request and run as a separate program."
+		},
+		{
+			"id": "desktop-realesrgan-ncnn",
+			"name": "Real-ESRGAN ncnn Vulkan and its models (downloaded by the desktop app's Local AI Upscale, not shipped)",
+			"version": "v0.2.5.0 (build 20220424)",
+			"files": [],
+			"source": "https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0 (per-system zips pinned with their sha256 in lib/desktop/comfy/upscale.ts)",
+			"license": "BSD-3-Clause",
+			"licenseFiles": [
+				"texts/BSD-3-Clause.txt"
+			],
+			"copyright": "Copyright (c) 2021, Xintao Wang; ncnn Copyright (C) 2017 Tencent",
+			"notes": "Downloaded on the user's computer when they ask (Settings → Local AI → Upscale → Download) and run as a separate program. The Windows zip also carries Microsoft's OpenMP runtime (vcomp140.dll), a Visual C++ redistributable file, kept beside the program as upstream ships it."
+		},
+		{
+			"id": "desktop-triposr",
+			"name": "TripoSR (vendored Python package, shipped in the desktop app; its weights are downloaded by Local AI Product 3D, not shipped)",
+			"version": "code 107cefdc244c39106fa830359024f6a2f1c78871; weights stabilityai/TripoSR 5b521936b01fbe1890f6f9baed0254ab6351c04a",
+			"files": [
+				"desktop/vendor/triposr/**"
+			],
+			"source": "https://github.com/VAST-AI-Research/TripoSR (tsr/ unmodified) and https://huggingface.co/stabilityai/TripoSR (model.ckpt pinned with its sha256 in lib/desktop/comfy/triposr.ts)",
+			"license": "MIT",
+			"licenseFiles": [
+				"texts/MIT.txt"
+			],
+			"copyright": "Copyright (c) 2024 Tripo AI & Stability AI",
+			"notes": "Written into the person's ComfyUI with Action Editor's node pack when they press Install. Its image encoder is DINO ViT-B/16 (facebook/dino-vitb16, Apache-2.0), whose weights are inside model.ckpt. torchmcubes (MPL-2.0) and rembg are not used: triposr_v1.py replaces them with PyMCubes (BSD-3) and the pack's own u2net cutout."
+		},
+		{
+			"id": "desktop-comfy-wanvideowrapper",
+			"name": "ComfyUI-WanVideoWrapper (downloaded by the desktop app's \"Install Action Editor nodes\", not shipped)",
+			"version": "a7439db30bed0c5b5fa437d77ae8a7bb220dfd00",
+			"files": [],
+			"source": "https://github.com/kijai/ComfyUI-WanVideoWrapper (commit zip pinned in lib/desktop/comfy/node-pack.ts)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright kijai and contributors",
+			"notes": "Installed into the user's own ComfyUI custom_nodes only when they press Install (Settings → Local AI → Action Editor nodes), with its LICENSE as upstream ships it. Its Python requirements are installed from PyPI under their own licences, never a Torch line."
+		},
+		{
+			"id": "desktop-comfy-videohelpersuite",
+			"name": "ComfyUI-VideoHelperSuite (downloaded by the desktop app's \"Install Action Editor nodes\", not shipped)",
+			"version": "775ae691ecbab6a6d09a2c186f95d130cf8a10d3",
+			"files": [],
+			"source": "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite (commit zip pinned in lib/desktop/comfy/node-pack.ts)",
+			"license": "GPL-3.0-only",
+			"licenseFiles": [
+				"texts/GPL-3.0.txt"
+			],
+			"notes": "Installed into the user's own ComfyUI custom_nodes only when they press Install (Settings → Local AI → Action Editor nodes), with its LICENSE as upstream ships it, and run by their ComfyUI, a separate program.",
+			"exception": "GPL-3.0 ComfyUI node pack downloaded from its upstream source at the user's request into their own ComfyUI; nothing of it is linked into or shipped with the app."
+		}
+	]
+}

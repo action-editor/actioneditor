@@ -1,0 +1,72 @@
+{
+	"panel": {
+		"title": "AI 导演",
+		"greeting": "描述你想要的视频，我会先做出初稿，然后我们一起完善。例如：“做一个 6 页幻灯片的视频，讲解我们的新价格”。",
+		"working": "处理中…",
+		"pipelineUnavailable": "（这里无法修改整个流水线的设置，请打开流水线的“用 AI 聊天创建”。）",
+		"somethingWrong": "出了点问题：{error}",
+		"applied": "（已应用到流水线。）",
+		"cancelled": "（已取消。）",
+		"reverted": "（已还原。）",
+		"undone": "（已撤销）",
+		"shareTitle": "与协作者共享此对话",
+		"share": "共享",
+		"muteReplies": "关闭语音回复",
+		"speakReplies": "朗读回复",
+		"undoThis": "撤销此操作",
+		"apply": "应用",
+		"cancel": "取消",
+		"revert": "还原",
+		"listening": "正在聆听…",
+		"transcribing": "正在转写…",
+		"tellChange": "告诉我要改什么…",
+		"describeVideo": "描述要制作的视频…",
+		"stopTranscribe": "停止并转写",
+		"talkToEditor": "对编辑器说话",
+		"stop": "停止",
+		"send": "发送",
+		"savingToReview": "正在保存到审核…",
+		"generateSave": "生成 / 保存到审核"
+	},
+	"inline": {
+		"newChat": "新对话",
+		"noSavedChats": "还没有保存的对话。",
+		"sharedRole": "已共享 · {role}",
+		"roles": {
+			"viewer": "查看者",
+			"editor": "编辑者"
+		},
+		"status": {
+			"draft": "草稿",
+			"saved": "已保存"
+		},
+		"editorFailed": "编辑器启动失败：{error}",
+		"startingEditor": "正在启动编辑器…",
+		"loadingDeck": "正在加载已保存的幻灯片…",
+		"openFullScreen": "全屏打开",
+		"fullScreen": "全屏"
+	},
+	"share": {
+		"title": "共享对话",
+		"close": "关闭",
+		"intro": "此对话为私密。请用协作者登录使用的邮箱添加他们。编辑者可以继续对话；查看者可以阅读。",
+		"emailPlaceholder": "对方登录使用的邮箱",
+		"viewer": "查看者",
+		"editor": "编辑者",
+		"add": "添加",
+		"loading": "加载中…",
+		"empty": "暂无协作者。",
+		"roles": {
+			"viewer": "查看者",
+			"editor": "编辑者"
+		},
+		"remove": "移除"
+	},
+	"transcript": {
+		"title": "AI 对话",
+		"close": "关闭",
+		"noAccess": "此对话为私密，你没有访问权限。",
+		"loading": "加载中…",
+		"empty": "此对话中没有消息。"
+	}
+}

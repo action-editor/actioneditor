@@ -1,0 +1,13 @@
+{
+	"darkMode": "Modo escuro",
+	"textSize": "Tamanho do texto",
+	"textSizes": {
+		"normal": "Normal",
+		"large": "Grande",
+		"larger": "Maior"
+	},
+	"saveToAccount": "Salvar na minha conta",
+	"signInToSave": "Entre para salvar na sua conta",
+	"everyBrowser": "Todos os navegadores em que você entrar",
+	"thisBrowserOnly": "Somente este navegador"
+}

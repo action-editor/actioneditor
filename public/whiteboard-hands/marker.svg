@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <!-- Whiteboard marker. Nib apex anchored at (36,36); tipOffset approx (0.18, 0.17). Transparent vector background. -->
+  <g transform="rotate(-35 36 36)">
+    <rect x="22" y="150" width="28" height="30" rx="9" fill="#173a9c"/>
+    <rect x="24" y="60" width="24" height="98" rx="7" fill="#2f6fed"/>
+    <rect x="23" y="70" width="7" height="80" rx="3" fill="#5b93ff" opacity="0.7"/>
+    <rect x="24" y="52" width="24" height="12" rx="2" fill="#d6deea"/>
+    <polygon points="36,34 48,58 24,58" fill="#111827"/>
+  </g>
+</svg>

@@ -1,0 +1,192 @@
+{
+	"panel": {
+		"title": "プラン",
+		"sharedAccess": "有料プランのチームメイトから共有されたパイプラインを通じてアクセスしています。自分のワークスペース用にプランを購入してください。",
+		"sharedAccessNoneOnSale": "有料プランのチームメイトから共有されたパイプラインを通じてアクセスしています。",
+		"entitled": "プランを追加または切り替えます。複数のプランを持つことができ、それぞれに含まれるものをすべて利用できます。",
+		"free": "エディターはお使いのデバイス上で無料で動作します。プランでは、クラウド処理、AI 生成、ソーシャルアカウント、チームの席が追加されます。",
+		"noneOnSale": "このサイトではプランを販売していません。エディターはご自身のデバイスで無料で動作し、AI の処理は接続した計算環境（ご自身の Hugging Face Space または GPU マシン）で実行できます。"
+	},
+	"upgradeModal": {
+		"title": "プランを選択",
+		"description": "エディターはお使いのデバイス上で無料で動作します。プランでは、クラウド処理、AI 生成、ソーシャルアカウント、チームの席が追加されます。",
+		"noneTitle": "ご利用中のプラン",
+		"noneDescription": "このサイトではプランを販売していません。エディターはご自身のデバイスで無料で動作し、AI の処理は接続した計算環境（ご自身の Hugging Face Space または GPU マシン）で実行できます。"
+	},
+	"grid": {
+		"current": "現在のプラン",
+		"manageBilling": "請求を管理",
+		"choose": "選択",
+		"getItFree": "無料で入手",
+		"forOnePerson": "1人用"
+	},
+	"price": {
+		"perMonth": "/ 月",
+		"oneTime": "買い切り",
+		"lifetime": "永久"
+	},
+	"teamOfferName": "チーム（1〜10人）",
+	"free": {
+		"name": "無料",
+		"tagline": "すべての機能を備えたエディターを、お使いのデバイスで。"
+	},
+	"tiers": {
+		"prod_fSBL3XgI2Ha3w": {
+			"name": "個人",
+			"tagline": "ワークスペース1つ。このタブから公開・書き出しができます。"
+		},
+		"prod_jDQEC2Fj72QSb": {
+			"name": "個人（永久）",
+			"tagline": "個人と同じワークスペース。お支払いは1回のみ。"
+		},
+		"prod_lrJQLyejTjhLl": {
+			"name": "チーム",
+			"tagline": "最大10人まで、すべての機能を利用できます。"
+		},
+		"prod_jEDYZSFVJBTEF": {
+			"name": "チーム（永久）",
+			"tagline": "チームと同じ内容。お支払いは1回のみ。"
+		},
+		"prod_eBeqO5GPxS7hc": {
+			"name": "永久",
+			"tagline": "フルアクセス。期限はありません。"
+		},
+		"prod_Ch8DPRlvH6ZXu": {
+			"tagline": "HighLevel をやめても Content Rewards AI を使い続けられます。"
+		},
+		"prod_GQm6ACiglnNoq": {
+			"tagline": "クラウド上のエディターと、画像、動画、3D を作成する AI。"
+		},
+		"prod_DEwKrkG2HKvKe": {
+			"name": "AI 画像・動画生成",
+			"tagline": "販売終了: Action Editor に AI による画像、動画、3D の生成が含まれるようになりました。"
+		},
+		"prod_jIuSuMNzzbl05": {
+			"name": "ソーシャルメディア",
+			"tagline": "販売終了。ご契約中の方は無制限のソーシャルアカウントと 250 GB を引き続きご利用いただけます。"
+		}
+	},
+	"features": {
+		"freeEdit": "ブラウザで編集、レンダリング、文字起こし、音声生成",
+		"freeOwnStorage": "ご自身の HighLevel を通じて投稿・保存",
+		"freeStorage": "当社のストレージ 500 MB",
+		"freeOwnCompute": "接続した計算環境で AI を実行：ご自身の Hugging Face Space または GPU マシン",
+		"cloudProcessing": "使用量無制限のクラウド処理: 文字起こし、ビジョン検索、ディレクター動画、レンダリング",
+		"aiGeneration": "使用量無制限の AI 画像・動画・3D 生成",
+		"keepsRunning": "タブを閉じてもパイプラインとエージェントが動き続けます",
+		"social3": "各プラットフォームでソーシャルアカウント最大3つ",
+		"storage20": "20 GB のストレージ",
+		"upTo10People": "最大10人",
+		"everythingForEveryone": "Action Editor のすべての機能を、メンバー全員に",
+		"teamSocial": "各プラットフォームでソーシャルアカウント最大20個（チームで共有）",
+		"teamStorage": "チームで共有する 100 GB のストレージ",
+		"sharePipelines": "パイプラインをチーム全体で共有",
+		"oneWorkspace": "ワークスペース1つ",
+		"connectSocial": "ソーシャルプロフィールを接続して公開",
+		"localAi": "ブラウザ内のローカル AI",
+		"pipelinesInTab": "このタブでパイプライン、字幕、書き出し",
+		"teamLifetimeSeats": "1回の購入で1〜5人",
+		"ownWorkspaces": "メンバーごとに専用のワークスペースとソーシャル接続",
+		"shareProjectOrFile": "必要なときにプロジェクトやファイルを共有",
+		"sameAsIndividual": "個人プランと同じエディター、パイプライン、公開機能",
+		"payOnce": "1回払いで、ずっと使えます。",
+		"everythingInActionEditor": "Action Editor のすべての機能",
+		"unlimitedSocial": "ソーシャルアカウント無制限",
+		"storage250": "250 GB のストレージ"
+	},
+	"teamSeats": {
+		"titleOwner": "チームの席",
+		"titleMember": "あなたのチーム",
+		"seatsUsed": "{max}席中{used}席を使用中。メンバーごとに専用のワークスペースがあります。必要なときにプロジェクトを共有してください。",
+		"roles": {
+			"owner": "オーナー",
+			"member": "メンバー"
+		},
+		"leave": "退出",
+		"remove": "削除",
+		"pending": "保留中",
+		"pendingWithHint": "保留中 · {hint}",
+		"copied": "コピーしました",
+		"copyLink": "リンクをコピー",
+		"revoke": "取り消す",
+		"bouncedTitle": "届かなかったメール",
+		"bouncedSeatOpened": "{email}: メールが受信を拒否されたため、その席は空きに戻りました。綴りを確認してもう一度追加するか、別の人に席を割り当ててください。",
+		"bouncedSeatKept": "{email}: メールが届きませんでした。席はそのままなので、ご自身で連絡してください。",
+		"teammateEmail": "チームメイトのメールアドレス",
+		"add": "追加",
+		"alreadyHasSeat": "{email} はすでに席を持っています。",
+		"seatAddedEmailed": "{email} に席を割り当て、その旨をメールでお知らせしました。そのメールアドレスでサインインすると、プランが利用できます。",
+		"seatAddedNotEmailed": "{email} に席を割り当てました。そのメールアドレスでサインインすると、プランが利用できます。メールは送信していないので、ご本人に連絡してください。",
+		"seatHintEmailed": "チームメイトのメールアドレスを入力して席を割り当てます。その旨をメールでお知らせし、そのメールアドレスでサインインするとプランが利用できます。",
+		"seatHintNotEmailed": "チームメイトのメールアドレスを入力して席を割り当てます。そのメールアドレスでサインインするとプランが利用できます。メッセージは送信されないので、ご本人に連絡してください。",
+		"orInviteLink": "または、参加前に承認してもらう招待リンクを作成します:",
+		"inviteLabel": "招待リンクのラベル",
+		"inviteLabelPlaceholder": "リンクのラベル（任意）",
+		"copyInviteLink": "招待リンクをコピー",
+		"somethingWentWrong": "問題が発生しました",
+		"couldNotUpdateSeat": "席を更新できませんでした",
+		"couldNotAddSeat": "席を追加できませんでした",
+		"couldNotCreateInvite": "招待を作成できませんでした"
+	},
+	"featureUpgrade": {
+		"signupTitle": "{title}を使うには無料でサインアップ",
+		"signUpFree": "無料でサインアップ",
+		"logIn": "ログイン",
+		"keepEditingAsGuest": "ゲストとして編集を続ける",
+		"seePaidPlans": "有料プランを見る",
+		"hidePaidPlans": "有料プランを隠す",
+		"upgradeTitle": "{title}を使うにはアップグレード",
+		"notOfferedTitle": "{title}を含むプランは販売していません",
+		"moreStorage": "ストレージの追加",
+		"moreSocialAccounts": "ソーシャルアカウントの追加",
+		"socialNeedsPlan": "当社の HighLevel を通じてソーシャルアカウントを接続するには有料プランが必要です。ご自身の HighLevel のソーシャルプランナーでは無料で接続できます。",
+		"socialNotOffered": "このサイトでは当社の HighLevel を通じたソーシャルアカウントの接続は提供していません。ご自身の HighLevel のソーシャルプランナーでは引き続き無料で接続できます。",
+		"socialLimitPlatform": "プランで利用できる {platform} アカウント{limit}個のうち、{used}個を接続済みです。ご自身の HighLevel のアカウントは数に含まれないので、そちらではいくつでも接続できます。",
+		"socialLimit": "プランで1つのプラットフォームに接続できるアカウント{limit}個のうち、{used}個を接続済みです。ご自身の HighLevel のアカウントは数に含まれないので、そちらではいくつでも接続できます。",
+		"storageFull": "{max}のうち{used}を使用しています。不要なファイルを削除するか、容量の大きいプランに変更してください。ご自身の HighLevel のファイルは数に含まれません。",
+		"storageFullNoPlans": "{max}のうち{used}を使用しています。不要なファイルを削除してください。ご自身の HighLevel のファイルは数に含まれません。",
+		"trialUsedMonthly": "今月の{credits}を使い切りました。",
+		"trialUsed": "{credits}を使い切りました。",
+		"trialResets": "{date}にリセットされます。",
+		"choose": "選択",
+		"checkingPlan": "プランを確認中…",
+		"checkAgain": "アップグレード済みですか？もう一度確認",
+		"unlocked": "利用可能になりました。もう一度お試しください。",
+		"stillLocked": "まだプランに反映されていません。購入後、反映まで1分ほどかかることがあります。",
+		"checkError": "プランを確認できませんでした。しばらくしてからもう一度お試しください。",
+		"featureCopy": {
+			"cloud_compute": {
+				"title": "クラウド処理",
+				"body": "このサイトではクラウド処理を含むプランを販売していません。文字起こし、ビジョン、レンダリング、編集はご自身のデバイスで無料で動作し、書き出しと字幕はご自身の Hugging Face Space でも実行できます。"
+			},
+			"comfy": {
+				"title": "AI 画像・動画生成",
+				"body": "このサイトでは当社 GPU での AI 生成を含むプランを販売していません。ご自身の GPU マシン、またはお使いのコンピューターの ComfyUI を接続すれば、どのプランでもそこで実行されます。"
+			},
+			"team_share": {
+				"title": "チーム共有",
+				"body": "このサイトではチーム共有を含むプランを販売していません。"
+			}
+		},
+		"trialCredits": {
+			"comfy_generation": "無料生成",
+			"director_video": "無料クラウドクレジット",
+			"director_revision": "この動画のクラウドディレクターの無料修正",
+			"cloud_transcribe": "無料クラウドクレジット",
+			"vision_index": "無料クラウドクレジット"
+		},
+		"signupCopy": {
+			"cloud": "これは当社のサーバーで実行されるため、アカウントが必要です。",
+			"device": "このデバイスではローカルで実行できませんでした。無料アカウントなら作業が保存され、より高性能なコンピューターで開けます。",
+			"save": "作業はこのコンピューターにのみ保存されています。無料アカウントならアカウントに保存され、どのデバイスでも開けます。",
+			"storage": "このデバイスの空き容量がありません。無料アカウントでは 500 MB のホストストレージが追加されます。",
+			"social": "投稿にはアカウントが必要です。無料アカウントでは、ご自身の HighLevel を通じて投稿できます。",
+			"mobile": "このスマートフォンのブラウザーではそのモデルを読み込めません。無料アカウントなら作業が保存され、コンピューターで開けます。"
+		},
+		"guestBenefits": {
+			"saveAnywhere": "作業をアカウントに保存して、どのデバイスでも開けます",
+			"hostedStorage": "メディアとレンダリング結果用の 500 MB のホストストレージ",
+			"ownHighLevel": "ご自身の HighLevel を通じてソーシャルアカウントに投稿"
+		}
+	}
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <!-- Stylized hand gripping a marker. Nib apex anchored at (40,36); tipOffset approx (0.2, 0.18). Transparent vector background. -->
+  <g transform="rotate(-35 40 36)">
+    <rect x="30" y="58" width="20" height="92" rx="6" fill="#2f6fed"/>
+    <rect x="30" y="50" width="20" height="11" rx="2" fill="#d6deea"/>
+    <polygon points="40,34 51,58 29,58" fill="#111827"/>
+    <path d="M48 120 q42 -6 46 34 q4 34 -34 40 q-40 6 -44 -30 q-4 -38 32 -44 z" fill="#f3c58c" stroke="#d7a45f" stroke-width="2.5" stroke-linejoin="round"/>
+    <g fill="#f6cd97" stroke="#d7a45f" stroke-width="2.5" stroke-linejoin="round">
+      <rect x="26" y="104" width="46" height="22" rx="11"/>
+      <rect x="24" y="124" width="50" height="22" rx="11"/>
+      <rect x="26" y="144" width="48" height="22" rx="11"/>
+      <path d="M28 150 q-18 6 -12 28 q6 16 26 10" fill="#f3c58c"/>
+    </g>
+  </g>
+</svg>

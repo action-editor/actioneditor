@@ -1,0 +1,13 @@
+{
+	"id": "com.example.hello",
+	"name": "Hello",
+	"version": "1.0.0",
+	"apiVersion": 1,
+	"author": "Action Editor",
+	"description": "A sample plugin: one command that counts the clips in the open project.",
+	"main": "index.html",
+	"permissions": ["project.read"],
+	"contributes": {
+		"commands": [{ "id": "count-clips", "label": "Count the clips" }]
+	}
+}

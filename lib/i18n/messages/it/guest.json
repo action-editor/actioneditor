@@ -1,0 +1,81 @@
+{
+	"landing": {
+		"signUpFree": "Registrati gratis",
+		"openEditor": "Apri l’editor",
+		"openFullScreen": "Apri a schermo intero",
+		"eyebrow": "Montaggio video con IA e automazione dei contenuti",
+		"lead": "Un solo spazio di lavoro porta un video lungo fino a post finiti e programmati. Fai ogni passaggio a mano nell’editor, oppure affidali al tuo assistente IA.",
+		"note": "Non serve un account per provarlo. Il montaggio avviene nel tuo browser.",
+		"liveNote": "Questo è l’editor, in esecuzione nel tuo browser. Fai clic all’interno per usarlo.",
+		"stageLabel": "L’editor, dal vivo",
+		"plansTitle": "Piani",
+		"plansSub": "L’editor funziona gratis sul tuo dispositivo. Un piano a pagamento lo esegue nel cloud, crea immagini e video con l’IA e pubblica sui tuoi account social.",
+		"plansSubFree": "L’editor funziona gratis sul tuo dispositivo. Un account gratuito conserva il tuo lavoro, e l’IA può girare sulla potenza di calcolo che colleghi: il tuo Space Hugging Face o la tua macchina GPU.",
+		"freeTag": "L’editor completo, sul tuo dispositivo. Un account gratuito aggiunge:",
+		"buyNow": "Acquista ora",
+		"fineCancel": "Annulla un piano mensile in qualsiasi momento.",
+		"endTitle": "Provalo sul tuo video",
+		"endSub": "Apri l’editor per iniziare, oppure registrati gratis per salvare il tuo lavoro.",
+		"contactSupport": "Contatta l’assistenza",
+		"privacy": "Privacy",
+		"licenses": "Licenze open source"
+	},
+	"page": {
+		"loading": "Caricamento dell’editor…",
+		"cannotRun": "Questo browser non può eseguire l’editor: servono la decodifica video e WebGL.",
+		"cloudPitch": "Registrati gratis per conservare il tuo lavoro nel tuo account e aprirlo su un dispositivo in grado di eseguire l’editor.",
+		"signUpFree": "Registrati gratis",
+		"logIn": "Accedi"
+	},
+	"workBar": {
+		"working": "Al lavoro",
+		"ready": "Pronto",
+		"nothingRunning": "{device, select, phone {Niente in corso su questo telefono} other {Niente in corso su questo computer}}",
+		"runningQueued": "{running} in corso, {queued} in coda {device, select, phone {su questo telefono} other {su questo computer}}",
+		"running": "{running} in corso {device, select, phone {su questo telefono} other {su questo computer}}",
+		"queued": "{queued} in coda {device, select, phone {su questo telefono} other {su questo computer}}",
+		"next": " · prossimo: {time} {label}",
+		"collapse": "Comprimi l’elenco dei lavori",
+		"expand": "Espandi l’elenco dei lavori"
+	},
+	"phoneStrip": {
+		"runsHere": "{list} {count, plural, one {funziona su} other {funzionano su}} {kind, select, tablet {questo tablet} other {questo telefono}}.",
+		"noEncoder": "Questo browser non può codificare video: qui si esportano immagini fisse, GIF e audio.",
+		"tooLarge": "{list} {count, plural, one {richiede più} other {richiedono più}} memoria di quanta ne consenta il suo browser.",
+		"signUp": "<link>Registrati gratis</link> per eseguirli nel cloud.",
+		"dismiss": "Chiudi",
+		"features": {
+			"editing": "il montaggio",
+			"export": "l’esportazione",
+			"transcription": "la trascrizione",
+			"voiceover": "la voce fuori campo",
+			"visualSearch": "la ricerca visiva",
+			"director": "il Regista IA"
+		}
+	},
+	"handoffBanner": {
+		"savedHere": "<b>{name}</b> è salvato su questo computer da prima della tua registrazione. Vuoi salvarlo nel tuo account per aprirlo ovunque?",
+		"uploading": "Caricamento media {n} di {total}…",
+		"savingTemplate": "Salvataggio del modello…",
+		"couldNotSave": "Impossibile salvarlo nel tuo account",
+		"save": "Salva nel mio account",
+		"notNow": "Non ora"
+	},
+	"pipelineHandoff": {
+		"guestNote": "Salvata su questo dispositivo. Il pulsante di download qui sotto ne conserva una copia. <link>Registrati gratis</link> per spostarla in un account.",
+		"openFromAccount": "Aprila dall’editor del tuo account per spostarla lì.",
+		"starting": "Avvio",
+		"couldNotMove": "Impossibile spostarla nel tuo account",
+		"movedPartly": "Spostata nel tuo account. Questa copia resta su questo dispositivo perché una parte non è stata trasferita:",
+		"deviceOnly": "Questa pipeline è salvata solo su questo dispositivo.",
+		"moveExplain": "Spostala nel tuo account: i suoi video vanno in I miei file con le trascrizioni e i dati di visione, e arrivano anche i suoi modelli, feed e siti web, con tutti gli elementi che conservavano. Nulla viene trascritto o indicizzato di nuovo.",
+		"moving": "Spostamento…",
+		"move": "Sposta nel mio account"
+	},
+	"livePlayer": {
+		"notHere": "Questa playlist non è in questo browser. Apri il player dal pannello Diretta dell’editor in cui è stata creata.",
+		"gestureDetail": "Un browser trattiene l’audio finché non si fa clic una volta nella sua finestra.",
+		"offDetail": "Attiva la trasmissione nel pannello Diretta dell’editor. Questa finestra segue subito.",
+		"windowTitle": "Player della diretta"
+	}
+}

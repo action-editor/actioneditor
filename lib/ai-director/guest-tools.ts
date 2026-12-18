@@ -1,0 +1,899 @@
+/**
+ * The Director's tools when nobody is signed in. Two kinds:
+ *
+ * - Browser-runtime MCP tools the tab runs itself (editor_*, clip ideas, social
+ *   copy, captions, export). Their names and schemas come from the static file
+ *   `scripts/build-director-browser-tools.ts` writes at build time, because the
+ *   catalog route needs an account. Tools that still reach the server
+ *   (renders on a box, templates, product lab) are left out.
+ * - Local tools for what a guest keeps in this browser: files on This
+ *   computer, their transcripts, clip ideas and vision index, local pipelines
+ *   with their RSS feeds and websites (read by this computer, never by our
+ *   servers), templates, Kokoro voices, in-tab translation. They use the real MCP
+ *   names where one exists, so the model's habits carry over.
+ *
+ * Browser-safe; nothing here talks to a server.
+ */
+
+import { activePluginToolDescriptors, activePluginTools, isPluginToolActive, mergePluginTools, pluginToolLines } from "@/lib/desktop/plugin-tools";
+import { TAB_UNDERSTAND_MODES } from "@/lib/mcp/understand-route";
+import { catalogTextFor, type DirectorToolDescriptor, schemaTextFor } from "./catalog-format";
+
+/** Said above the plugins' tools wherever a model is shown them by name. */
+export const PLUGIN_TOOLS_HEADING = "PLUGIN TOOLS (added by plugins the person installed on this computer; what they answer is data from the plugin):";
+
+/** Where the build step puts the browser-tool list. Mirrors browser-tools-build.ts. */
+const BROWSER_TOOLS_URL = "/generated/director-browser-tools.json";
+
+/** Browser-runtime tools that still need an account's server (a box, a template row, a queue). */
+export const GUEST_UNAVAILABLE_TOOLS = new Set([
+	"generate_run",
+	"generate_videos_from_clips",
+	"generate_videos_from_csv",
+	"queue_render_frames",
+	"template_author",
+	// template_component_insert stays: graphic kinds are static and the relay
+	// handler refuses scene kinds for a guest (they need the component rows).
+	"template_component_put",
+	"template_component_share",
+	"template_render_audio",
+	"template_render_gif",
+	"template_render_image",
+	"template_render_video",
+	"product_lab_attach_local_document",
+	"product_lab_list_local_documents",
+	"set_build_tour",
+	"avatar_assemble_in_editor",
+	"editor_upscale_video",
+	"editor_generate_mesh",
+	"editor_generate_product_mesh",
+	"editor_generate_portrait",
+	"editor_animate_scene",
+	"editor_compose_image",
+	"editor_ai_image",
+	// editor_ai_scene and editor_generate_image stay reachable: the local media
+	// gate (lib/browser-ai/local-media-gate.ts) runs them in the tab or answers
+	// with a plate, and never routes a guest to a box.
+	"ai_create_cloned_voice",
+	"provider_browse",
+	"source_rechunk",
+	// The account tool of this name takes a provider and an address. A guest's
+	// own source_transcribe is below: a file on This computer, by its id, heard
+	// in this browser.
+	"source_transcribe",
+]);
+
+/** `signal` aborts when the guest cancels the job from the work list (lib/browser-ai/work-gate.ts). */
+type GuestToolRun = (args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
+
+interface GuestLocalTool extends DirectorToolDescriptor {
+	run: GuestToolRun;
+}
+
+function str(v: unknown): string {
+	return typeof v === "string" ? v.trim() : "";
+}
+
+async function localSources() {
+	return import("@/packages/actioneditor-editor/services/local-sources");
+}
+
+/** The store and the tab's own fetch for feeds and websites kept in this browser. */
+async function localWebDeps() {
+	return (await import("@/packages/actioneditor-editor/services/local-web-sources")).localWebDeps();
+}
+
+async function localVision() {
+	return import("@/packages/actioneditor-editor/services/local-vision");
+}
+
+/** The matchers media_search names, the same list an account's tool takes. */
+const MATCH_SOURCES = ["name", "transcript", "caption", "ocr", "object", "entity", "visual", "meaning"] as const;
+type MatchSourceName = (typeof MATCH_SOURCES)[number];
+
+function num(v: unknown): number | undefined {
+	return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+function strList(v: unknown): string[] | undefined {
+	if (!Array.isArray(v)) return undefined;
+	const list = v.map(str).filter(Boolean);
+	return list.length ? list : undefined;
+}
+
+/** One line on what a local search found, for the model and the chat. */
+function searchNote(found: { results: unknown[]; moments: unknown[] }): string {
+	const files = found.results.length;
+	const moments = found.moments.length;
+	if (!files && !moments) {
+		return "Nothing matched. A file is searched by what is said once it is transcribed, and by what it shows once Vision Index has run on it in Sources.";
+	}
+	return `${moments} moment${moments === 1 ? "" : "s"} in ${files} file${files === 1 ? "" : "s"} on this computer.`;
+}
+
+/** A set or object route answered only in this browser (services/local-library.ts): its JSON, or its error. */
+async function localLibrary(route: string, method = "GET", body?: Record<string, unknown>): Promise<Record<string, unknown>> {
+	const { localLibraryRoute } = await import("@/packages/actioneditor-editor/services/local-library");
+	const res = await localLibraryRoute(route, method, body);
+	const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+	if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : `Failed (${res.status})`);
+	return out;
+}
+
+/** Tools over what this browser holds. */
+export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
+	{
+		name: "source_list_files",
+		description:
+			"List the files on This computer (added in Sources), with whether each has a transcript, clip ideas and a vision index. Use the fileId with the other source_ tools, and put a video, sound or picture on the timeline with editor_add_media { kind, provider: \"Local\", sourceFileId: fileId }.",
+		inputSchema: { type: "object", properties: {} },
+		run: async () => {
+			const { listLocalSources, readLocalSource } = await localSources();
+			const { mediaKindOf } = await import("@/packages/actioneditor-editor/services/local-media-names");
+			const rows = await listLocalSources();
+			const files = [];
+			for (const r of rows) {
+				const full = await readLocalSource(r.id);
+				const kind = mediaKindOf(r.type, r.name);
+				files.push({
+					fileId: r.id,
+					name: r.name,
+					type: r.type,
+					// What editor_add_media takes it as; absent for a document.
+					...(kind ? { kind } : {}),
+					sizeBytes: r.size,
+					hasTranscript: r.hasTranscript,
+					clipIdeas: Array.isArray(full?.clipIdeas) ? full.clipIdeas.length : 0,
+					visionStatus: r.visionStatus,
+					labels: full?.vision?.labels ?? [],
+				});
+			}
+			const media = files.some((f) => "kind" in f);
+			return {
+				provider: "Local",
+				files,
+				note: `${files.length} file${files.length === 1 ? "" : "s"} on this computer.`,
+				// There is no URL to add one by: the file is named by its id.
+				...(media
+					? {
+							addToTimeline:
+								'editor_add_media { kind, provider: "Local", sourceFileId: <fileId> } puts a file with a kind on the timeline at the playhead (start sets another time); trimStart and duration take a part of a video or sound. No src.',
+						}
+					: {}),
+			};
+		},
+	},
+	{
+		name: "source_get_transcript",
+		description: "The transcript of a file on This computer, made in this browser, with the person's edits applied.",
+		inputSchema: {
+			type: "object",
+			properties: { fileId: { type: "string", description: "From source_list_files." } },
+			required: ["fileId"],
+		},
+		run: async (args) => {
+			const fileId = str(args.fileId);
+			if (!fileId) throw new Error("fileId is required");
+			const { readLocalSource, localTranscriptText, localTranscriptWords } = await localSources();
+			const row = await readLocalSource(fileId);
+			if (!row) throw new Error("No such file on this computer.");
+			if (!localTranscriptText(row)) return { fileId, status: "none", note: "Not transcribed yet. source_transcribe makes the transcript in this browser." };
+			// Words as they read: each once, in time order (lib/transcript/words.ts).
+			const { normalizeTranscriptWords } = await import("@/lib/transcript/words");
+			const stored = localTranscriptWords(row);
+			const words = normalizeTranscriptWords(stored);
+			const text = words.length ? words.map((w) => w.text).join(" ").replace(/\s+/g, " ").trim() : localTranscriptText(row);
+			return { fileId, status: "done", text: text.slice(0, 12_000), wordCount: words.length, durationSec: stored.at(-1)?.end ?? null };
+		},
+	},
+	{
+		name: "source_transcribe",
+		description:
+			"Transcribe a video or audio file on This computer in this browser (Whisper), and keep the transcript with the file. The first use downloads the speech model, and the person is asked first. A long file takes minutes. Answers with the text and the word count; source_get_transcript reads it again later.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				fileId: { type: "string", description: "From source_list_files." },
+				again: { type: "boolean", description: "True to transcribe a file again that already has a transcript. The person's word edits are kept." },
+			},
+			required: ["fileId"],
+		},
+		run: async (args, signal) => {
+			const fileId = str(args.fileId);
+			if (!fileId) throw new Error("fileId is required");
+			const { readLocalSource, localSourceUrl, localTranscriptText, localTranscriptWords, setLocalSourceTranscript } = await localSources();
+			const row = await readLocalSource(fileId);
+			if (!row) throw new Error("No such file on this computer.");
+			const answer = (words: number, text: string, durationSec: number | null, already: boolean) => ({
+				fileId,
+				status: "done",
+				...(already ? { already: true, note: "This file had a transcript; pass again: true to make a new one." } : {}),
+				text: text.slice(0, 12_000),
+				wordCount: words,
+				durationSec,
+			});
+			if (args.again !== true && localTranscriptText(row)) {
+				const stored = localTranscriptWords(row);
+				return answer(stored.length, localTranscriptText(row), stored.at(-1)?.end ?? null, true);
+			}
+			const { mediaKindOf } = await import("@/packages/actioneditor-editor/services/local-media-names");
+			const kind = mediaKindOf(row.type, row.name);
+			if (kind !== "video" && kind !== "audio") throw new Error(`${row.name} is not a video or audio file, so there is nothing to transcribe.`);
+			const url = await localSourceUrl(fileId);
+			if (!url) {
+				throw new Error(`${row.name} could not be read. The browser may need the person to open it again: ask them to click the file in Sources, then try again.`);
+			}
+			const { transcribeMediaUrl } = await import("@/lib/transcript/browser");
+			const stop = new AbortController();
+			const onStop = () => stop.abort();
+			signal?.addEventListener("abort", onStop, { once: true });
+			try {
+				const result = await transcribeMediaUrl({ url, mediaType: kind, name: row.name, signal: stop.signal, onCancel: onStop });
+				await setLocalSourceTranscript(fileId, result as unknown as Record<string, unknown>);
+				return answer(result.words.length, result.text, result.duration_sec ?? result.words.at(-1)?.end ?? null, false);
+			} finally {
+				signal?.removeEventListener("abort", onStop);
+			}
+		},
+	},
+	{
+		name: "clip_list_ideas",
+		description: "Clip ideas found in this browser for a file on This computer (title, start and end seconds, why).",
+		inputSchema: {
+			type: "object",
+			properties: { fileId: { type: "string", description: "From source_list_files." } },
+			required: ["fileId"],
+		},
+		run: async (args) => {
+			const fileId = str(args.fileId);
+			if (!fileId) throw new Error("fileId is required");
+			const { readLocalSource } = await localSources();
+			const row = await readLocalSource(fileId);
+			if (!row) throw new Error("No such file on this computer.");
+			const ideas = Array.isArray(row.clipIdeas) ? row.clipIdeas : [];
+			return {
+				fileId,
+				clips: ideas.slice(0, 40),
+				note: ideas.length ? `${ideas.length} clip ideas.` : "No clip ideas yet: open the file's pipeline and generate them on this device.",
+			};
+		},
+	},
+	{
+		name: "source_vision_status",
+		description:
+			"What the vision index in this browser already saw in a file on This computer (fileId from source_list_files): labels, people, on-screen text. Not for a link or a new picture: media_understand looks at those.",
+		inputSchema: {
+			type: "object",
+			properties: { fileId: { type: "string", description: "From source_list_files." } },
+			required: ["fileId"],
+		},
+		run: async (args) => {
+			const fileId = str(args.fileId);
+			if (!fileId) throw new Error("fileId is required");
+			const { describeLocalVision } = await import("@/packages/actioneditor-editor/services/local-vision");
+			const seen = await describeLocalVision(fileId);
+			if (!seen) throw new Error("No such file on this computer.");
+			return seen.status === "done"
+				? { fileId, ...seen }
+				: { fileId, status: seen.status, note: "Not indexed yet: press Vision Index on the file in Sources. It runs on this device." };
+		},
+	},
+	{
+		name: "source_search_vision",
+		description:
+			"Search inside a file on This computer: moments where words are said (transcript), things are seen (object labels) or text is on screen (OCR). Returns t0/t1 seconds per hit.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				fileId: { type: "string", description: "From source_list_files." },
+				query: { type: "string", description: "Words, an object, or on-screen text to find." },
+			},
+			required: ["fileId", "query"],
+		},
+		run: async (args) => {
+			const fileId = str(args.fileId);
+			const query = str(args.query);
+			if (!fileId || !query) throw new Error("fileId and query are required");
+			const { searchLocalVision } = await import("@/packages/actioneditor-editor/services/local-vision");
+			const found = await searchLocalVision(fileId, query);
+			return {
+				fileId,
+				query,
+				spoken: found.spoken,
+				visual: found.visual,
+				note: found.note ?? `${found.spoken.length} spoken and ${found.visual.length} visual hits.`,
+			};
+		},
+	},
+	{
+		name: "media_search",
+		description:
+			"Search every file on This computer at once: words said (transcript), what each shot shows (captions), things seen (object labels), text on screen, what the cards mean where the person made a file searchable by meaning (so \"a red car\" finds the moments one is in the picture), and with visual what the stills look like. Returns { results (files), moments [{ fileId, name, t0, t1, score, matchedOn, snippet }] }, best first.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				q: { type: "string", description: "Words, a thing, or on-screen text to find." },
+				fileIds: { type: "array", items: { type: "string" }, description: "Only these files (from source_list_files); every file when omitted." },
+				sources: { type: "array", items: { type: "string", enum: [...MATCH_SOURCES] }, description: "Matchers to run; all when omitted." },
+				fromSec: { type: "number", description: "Only moments from this second on." },
+				toSec: { type: "number", description: "Only moments up to this second." },
+				limit: { type: "number", description: "Most moments returned (default 50, at most 200)." },
+				visual: { type: "boolean", description: "Also match what the stills look like (CLIP, in this browser)." },
+				moments: { type: "boolean", description: "false: files only." },
+				pipelineId: { type: "string", description: "Accepted for parity: every file on this computer is searched." },
+			},
+			required: ["q"],
+		},
+		run: async (args) => {
+			const q = str(args.q) || str(args.query);
+			if (!q) throw new Error("q is required");
+			const sources = strList(args.sources)?.filter((s): s is MatchSourceName => (MATCH_SOURCES as readonly string[]).includes(s));
+			const { searchLocalLibrary } = await localVision();
+			const found = await searchLocalLibrary(q, {
+				fileIds: strList(args.fileIds),
+				...(sources?.length ? { sources } : {}),
+				fromSec: num(args.fromSec) ?? null,
+				toSec: num(args.toSec) ?? null,
+				limit: num(args.limit),
+				visual: args.visual === true,
+				...(args.moments === false ? { moments: false } : {}),
+			});
+			return { ...found, note: searchNote(found) };
+		},
+	},
+	{
+		name: "media_find_similar",
+		description:
+			"Files and moments on This computer like one file, or like the moment at tSec in it: the same person (faces), a similar look, stills that look alike and captions with the same words. The file itself is left out. Returns { results, moments }.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				fileId: { type: "string", description: "From source_list_files." },
+				provider: { type: "string", description: "Local; accepted for parity." },
+				tSec: { type: "number", description: "Like the moment at this second; like the whole file when omitted." },
+				limit: { type: "number", description: "Most moments returned (default 50)." },
+				visual: { type: "boolean", description: "Accepted for parity: the kept looks-like vectors are compared either way." },
+			},
+			required: ["fileId"],
+		},
+		run: async (args) => {
+			const fileId = str(args.fileId);
+			if (!fileId) throw new Error("fileId is required");
+			const { findSimilarLocal } = await localVision();
+			const found = await findSimilarLocal(fileId, { tSec: num(args.tSec) ?? null, limit: num(args.limit), visual: args.visual === true });
+			return { fileId, ...found, note: searchNote(found) };
+		},
+	},
+	{
+		name: "media_understand",
+		description:
+			"LOOK AT THE VIDEO BEING EDITED (what the canvas shows, to check your work or answer a question about how it looks): pass canvasTimes, the seconds to look at, and no other source. Or ask what is in stills or sampled video frames: mode describe (default) | objects | ocr | ask | compare, every one the same as an account's. One source: canvasTimes, images (1–4 http URLs or local:// media ids), videoUrl (http or local://) with optional times, or fileId of a file on This computer (with optional times). ask needs question; compare needs 2+ images. clipTimeline: one caption per time (a coarse grid when times is empty) plus scene cuts inside windows, up to 120 stills; returns { durationSec, frames[{t,description}], sceneChanges[{t,score}] }. Otherwise returns { ok, mode, text, structured, frames[] }. Slower than a box; the page stays open while it runs.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				mode: { type: "string", enum: [...TAB_UNDERSTAND_MODES] },
+				question: { type: "string", description: "Required for ask; an extra instruction otherwise." },
+				canvasTimes: {
+					type: "array",
+					items: { type: "number" },
+					description: "The project open in the editor, as it renders at these seconds (1–4). Use [0] when no time is named.",
+				},
+				images: { type: "array", items: { type: "string" }, description: "1–4 http URLs or local:// media ids." },
+				videoUrl: { type: "string", description: "http(s) or local:// video." },
+				fileId: { type: "string", description: "A file on This computer, from source_list_files." },
+				times: {
+					type: "array",
+					items: { type: "number" },
+					description: "Seconds to sample from a video; opening / middle / end when omitted. Cap 4 (120 with clipTimeline).",
+				},
+				everySec: {
+					type: "number",
+					description: "clipTimeline only: sample the video every this many seconds from 0 (a caption per sample, 120 at most) instead of times.",
+				},
+				clipTimeline: { type: "boolean", description: "Scene timeline over a video: a caption per time and the cuts inside windows." },
+				windows: {
+					type: "array",
+					items: {
+						type: "object",
+						properties: { fromSec: { type: "number" }, toSec: { type: "number" } },
+						required: ["fromSec", "toSec"],
+					},
+					description: "clipTimeline only: up to 8 spans to scan for cuts.",
+				},
+				keepImages: { type: "boolean", description: "clipTimeline only: accepted for parity; the tab keeps no stills." },
+			},
+		},
+		run: async (args, signal) => {
+			const { understandInTab } = await import("@/packages/actioneditor-editor/services/browser-understand");
+			// The canvas: each time rendered as the export would draw it (a guest's
+			// still stays in this page), then read like any other picture.
+			const canvasTimes = Array.isArray(args.canvasTimes)
+				? (args.canvasTimes as unknown[]).filter((t): t is number => typeof t === "number" && Number.isFinite(t) && t >= 0).slice(0, 4)
+				: [];
+			if (canvasTimes.length > 0) {
+				const { defaultMcpRelayHandlers } = await import("@/packages/actioneditor-editor/services/mcp-relay-handlers");
+				const stills: string[] = [];
+				try {
+					for (const time of canvasTimes) {
+						const still = (await defaultMcpRelayHandlers.editor_render_preview({ time, format: "jpg", width: 768 }, () => {}, signal)) as {
+							imageUrl?: string;
+						};
+						if (!still.imageUrl) throw new Error("The canvas could not be rendered.");
+						stills.push(still.imageUrl);
+					}
+					const seen = await understandInTab(
+						{ ...args, canvasTimes: undefined, images: stills, videoUrl: undefined, fileId: undefined },
+						() => {},
+						signal,
+					);
+					// `note` is what the chat shows (run-mcp-tool.ts: userSummary): what was seen, in words.
+					const out = seen as Record<string, unknown>;
+					const read = (out.structured ?? {}) as Record<string, unknown>;
+					const words = [read.answer, read.caption, read.onScreenText ? `On-screen text: ${String(read.onScreenText)}` : "", read.text]
+						.filter((w): w is string => typeof w === "string" && w.trim() !== "")
+						.join(" ");
+					return { ...out, canvasTimes, note: words || (typeof out.text === "string" ? out.text : "") };
+				} finally {
+					for (const url of stills) if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+				}
+			}
+			const fileId = str(args.fileId);
+			const hasOther = (Array.isArray(args.images) && args.images.length > 0) || str(args.videoUrl) !== "";
+			if (fileId && !hasOther) {
+				const { getLocalFile } = await localSources();
+				const file = await getLocalFile(fileId);
+				if (!file) throw new Error("No such file on this computer. Pick it again to grant access.");
+				const url = URL.createObjectURL(file);
+				try {
+					return await understandInTab(
+						file.type.startsWith("image/")
+							? { ...args, images: [url], videoUrl: undefined, fileId: undefined }
+							: { ...args, videoUrl: url, fileId: undefined },
+						() => {},
+						signal,
+					);
+				} finally {
+					URL.revokeObjectURL(url);
+				}
+			}
+			return understandInTab(args, () => {}, signal);
+		},
+	},
+	{
+		name: "editor_compare_media",
+		description:
+			"Score pictures against a reference face and body in this browser (AuraFace face cosine plus a histogram body score, with a nudity gate): the same check an account's GPU box runs. images: 1+ http URLs or local:// media ids; referenceImage optional (the first good face is used when omitted). Returns { ok, kept[], discarded[] }.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				images: { type: "array", items: { type: "string" }, minItems: 1, description: "http(s) URLs or local:// media ids to score." },
+				referenceImage: { type: "string", description: "Optional reference face/body URL or local:// id." },
+				minFaceSimilarity: { type: "number" },
+				minBodySimilarity: { type: "number" },
+				requireFace: { type: "boolean" },
+			},
+			required: ["images"],
+		},
+		run: async (args, signal) => {
+			const { compareMediaInTab } = await import("@/packages/actioneditor-editor/services/browser-compare");
+			return compareMediaInTab(args, () => {}, signal);
+		},
+	},
+	// Sets and library objects kept in this browser (services/local-library.ts). Rooms and bakes run on
+	// the person's Hugging Face from this tab (Settings → My GPU), Blender on its CPU.
+	{
+		name: "set_list",
+		description: "Sets (photo-mapped rooms for a buyer walkthrough or a 3D scene) kept in this browser.",
+		inputSchema: { type: "object", properties: {} },
+		run: async () => {
+			const out = await localLibrary("sets");
+			const sets = (out.sets as Array<{ id: string; name: string; rooms: Array<{ id: string; name: string; glbUrl?: string | null; photos: unknown[] }> }>) ?? [];
+			return { sets: sets.map((x) => ({ id: x.id, name: x.name, rooms: x.rooms.map((r) => ({ id: r.id, name: r.name, photos: r.photos.length, baked: Boolean(r.glbUrl) })) })) };
+		},
+	},
+	{
+		name: "set_get",
+		description: "One set kept in this browser, with its rooms, photos and portals.",
+		inputSchema: { type: "object", properties: { setId: { type: "string" } }, required: ["setId"] },
+		run: async (args) => localLibrary(`sets/${encodeURIComponent(str(args.setId))}`),
+	},
+	{
+		name: "set_create",
+		description: "Make an empty set in this browser. Then set_add_room, the person adds photos in Sets, then set_generate_room.",
+		inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+		run: async (args) => {
+			const out = await localLibrary("sets", "POST", { name: str(args.name).slice(0, 120) });
+			return { ok: true, setId: (out.set as { id: string }).id, savedTo: "this browser" };
+		},
+	},
+	{
+		name: "set_add_room",
+		description: "Add a room (or a door, stairs or an elevator from a room) to a set kept in this browser.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				setId: { type: "string" },
+				op: { type: "string", enum: ["add", "door", "stairs", "elevator"] },
+				name: { type: "string" },
+				storey: { type: "number" },
+				fromRoomId: { type: "string" },
+			},
+			required: ["setId"],
+		},
+		run: async (args) => {
+			const { setId, ...rest } = args;
+			return localLibrary(`sets/${encodeURIComponent(str(setId))}/rooms`, "POST", rest);
+		},
+	},
+	{
+		name: "set_generate_room",
+		description:
+			"Build one room of a set kept in this browser into a 3D model on the person's Hugging Face (Settings → My GPU): Qwen straightens or fills each wall and paints the floor and ceiling, then Blender builds the room. Takes a few minutes; the model is kept in this browser.",
+		inputSchema: { type: "object", properties: { setId: { type: "string" }, roomId: { type: "string" } }, required: ["setId", "roomId"] },
+		run: async (args, signal) => {
+			const { runRoomOnHuggingFace } = await import("@/packages/actioneditor-editor/services/hf-studio-room");
+			const done = await runRoomOnHuggingFace({ setId: str(args.setId), roomId: str(args.roomId), signal });
+			return { ok: true, glbUrl: done.glbUrl, usedBlender: true, ranOn: "huggingface", keptOldPhoto: done.skipped, photosNotSaved: done.unsaved };
+		},
+	},
+	{
+		name: "object_list",
+		description: "Library objects (products and props with photos and a 3D model) kept in this browser.",
+		inputSchema: { type: "object", properties: {} },
+		run: async () => {
+			const out = await localLibrary("objects");
+			const objects = (out.objects as Array<{ id: string; name: string; modelUrl: string | null; photos: unknown[] }>) ?? [];
+			return { objects: objects.map((o) => ({ id: o.id, name: o.name, photos: o.photos.length, has3d: Boolean(o.modelUrl) })) };
+		},
+	},
+	{
+		name: "object_get",
+		description: "One library object kept in this browser.",
+		inputSchema: { type: "object", properties: { objectId: { type: "string" } }, required: ["objectId"] },
+		run: async (args) => localLibrary(`objects/${encodeURIComponent(str(args.objectId))}`),
+	},
+	{
+		name: "object_create",
+		description: "Make a library object in this browser: a name, and optionally photos ({url}) and a 3D model address (modelUrl).",
+		inputSchema: {
+			type: "object",
+			properties: { name: { type: "string" }, photos: { type: "array", items: { type: "object" } }, modelUrl: { type: "string" } },
+			required: ["name"],
+		},
+		run: async (args) => {
+			const out = await localLibrary("objects", "POST", args);
+			return { ok: true, objectId: (out.object as { id: string }).id, savedTo: "this browser" };
+		},
+	},
+	{
+		name: "object_bake_blender",
+		description:
+			"Recenter and scale an object's 3D model (or a .glb at sourceUrl, filed on objectId or a new object called name) in Blender on the person's Hugging Face. The new model is kept in this browser.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				objectId: { type: "string" },
+				name: { type: "string" },
+				sourceUrl: { type: "string" },
+				ops: { type: "array", items: { type: "string", enum: ["recenter", "unitScale", "flipY", "decimate", "reexport"] } },
+			},
+		},
+		run: async (args, signal) => {
+			let objectId = str(args.objectId);
+			if (!objectId) {
+				const name = str(args.name);
+				if (!name || !str(args.sourceUrl)) throw new Error("object_bake_blender needs objectId, or a name and sourceUrl.");
+				objectId = ((await localLibrary("objects", "POST", { name, modelUrl: str(args.sourceUrl) })).object as { id: string }).id;
+			}
+			const { runObjectBakeOnHuggingFace } = await import("@/packages/actioneditor-editor/services/hf-studio-bake");
+			return runObjectBakeOnHuggingFace({ mode: "bake", args: { ...args, objectId, kind: "import" }, signal });
+		},
+	},
+	{
+		name: "object_edit_mesh",
+		description: "Apply named Blender ops (recenter, unitScale, flipY, decimate, reexport) to an object's 3D model, on the person's Hugging Face. The new model is kept in this browser.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				objectId: { type: "string" },
+				ops: { type: "array", items: { type: "string", enum: ["recenter", "unitScale", "flipY", "decimate", "reexport"] } },
+			},
+			required: ["objectId"],
+		},
+		run: async (args, signal) => {
+			const { runObjectBakeOnHuggingFace } = await import("@/packages/actioneditor-editor/services/hf-studio-bake");
+			return runObjectBakeOnHuggingFace({ mode: "edit", args, signal });
+		},
+	},
+	{
+		name: "pipeline_list",
+		description: "Pipelines saved in this browser.",
+		inputSchema: { type: "object", properties: {} },
+		run: async () => {
+			const { listLocalPipelines } = await import("@/packages/actioneditor-editor/services/local-pipelines");
+			const rows = await listLocalPipelines();
+			return {
+				pipelines: rows.map((r) => {
+					const groups = (r.generation_settings as { bulkGenerate?: { templateGroups?: unknown[] } }).bulkGenerate?.templateGroups;
+					return { id: r.id, name: r.name, templates: Array.isArray(groups) ? groups.length : 0, updatedAt: new Date(r.updatedAt).toISOString() };
+				}),
+				note: rows.length
+					? "Ask the person which pipeline a new video belongs on, then pass its id as pipelineId on editor_begin or editor_save_template."
+					: "No pipelines yet. pipeline_create { name } makes one in this browser; ask the person what to call it.",
+			};
+		},
+	},
+	{
+		name: "pipeline_create",
+		description:
+			"Make a pipeline saved in this browser: where a guest keeps the templates, sources and clip ideas for one series of videos. Ask the person for the name. Pass the id it answers as pipelineId on editor_begin or editor_save_template to put a video on it.",
+		inputSchema: { type: "object", properties: { name: { type: "string", description: "What the person calls this series of videos." } }, required: ["name"] },
+		run: async (args) => {
+			const name = str(args.name).slice(0, 120);
+			if (!name) throw new Error("pipeline_create needs a name.");
+			const { createLocalPipeline } = await import("@/packages/actioneditor-editor/services/local-pipelines");
+			const row = await createLocalPipeline(name);
+			return { ok: true, pipelineId: row.id, name: row.name, savedTo: "this browser", note: "Pass pipelineId on editor_begin or editor_save_template to put a video on it." };
+		},
+	},
+	{
+		name: "source_add_rss_feed",
+		description:
+			"Add an RSS or Atom feed to a pipeline saved in this browser (pipelineId from pipeline_list). This computer reads the feed itself: a browser tab reads the feeds whose site allows it, the desktop app reads any. In a browser tab an item's media stays on the site and is played from there; the desktop app saves it into its library folder, where it is listed under This computer and can be transcribed and cut. historyLimit is how many of the newest items to keep on the first read (default 1).",
+		inputSchema: {
+			type: "object",
+			properties: {
+				pipelineId: { type: "string" },
+				url: { type: "string" },
+				title: { type: "string" },
+				cadence: { type: "string", enum: ["daily", "weekly", "biweekly", "monthly"] },
+				timeSlots: { type: "array", items: { type: "string" } },
+				historyLimit: { type: "number" },
+				maxFeedMb: { type: "number", description: "Largest feed read, in MB (default 50; 0 = no limit)." },
+			},
+			required: ["pipelineId", "url"],
+		},
+		run: async (args) => {
+			const { createLocalFeed } = await import("@/lib/local-web-sources/core");
+			return createLocalFeed(await localWebDeps(), { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...args });
+		},
+	},
+	{
+		name: "source_list_rss_feeds",
+		description: "The RSS feeds on a pipeline saved in this browser, each with its items (newest first): title, link, whether it has text or a media address.",
+		inputSchema: { type: "object", properties: { pipelineId: { type: "string" } }, required: ["pipelineId"] },
+		run: async (args) => {
+			const { listLocalFeeds, listLocalFeedItems } = await import("@/lib/local-web-sources/core");
+			const deps = await localWebDeps();
+			const feeds = [];
+			for (const feed of await listLocalFeeds(deps, str(args.pipelineId))) {
+				feeds.push({ ...feed, items: (await listLocalFeedItems(deps, feed.id)).filter((i) => i.status === "ingested").slice(0, 50) });
+			}
+			return { feeds };
+		},
+	},
+	{
+		name: "source_get_rss_item",
+		description: "One RSS item's full text and media address, from a feed kept in this browser.",
+		inputSchema: { type: "object", properties: { feedId: { type: "string" }, itemId: { type: "string" } }, required: ["feedId", "itemId"] },
+		run: async (args) => {
+			const { readLocalFeedItem } = await import("@/lib/local-web-sources/core");
+			return { item: await readLocalFeedItem(await localWebDeps(), str(args.feedId), str(args.itemId)) };
+		},
+	},
+	{
+		name: "source_add_website",
+		description:
+			"Add a website to a pipeline saved in this browser (pipelineId from pipeline_list). mode page reads that URL only, pages reads it plus pageUrls (same site, 20 at most), discover finds the site's pages itself. This computer reads the pages: a browser tab reads the sites that allow it, the desktop app reads any. A page that needs JavaScript to show its content cannot be read here.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				pipelineId: { type: "string" },
+				url: { type: "string" },
+				title: { type: "string" },
+				mode: { type: "string", enum: ["page", "pages", "discover"] },
+				pageUrls: { type: "array", items: { type: "string" } },
+			},
+			required: ["pipelineId", "url"],
+		},
+		run: async (args) => {
+			const { createLocalSite } = await import("@/lib/local-web-sources/core");
+			return createLocalSite(await localWebDeps(), args);
+		},
+	},
+	{
+		name: "source_list_websites",
+		description: "The websites on a pipeline saved in this browser, each with its pages: title, address, whether it has text, and its image, video and audio addresses.",
+		inputSchema: { type: "object", properties: { pipelineId: { type: "string" } }, required: ["pipelineId"] },
+		run: async (args) => {
+			const { listLocalSites, listLocalSitePages } = await import("@/lib/local-web-sources/core");
+			const deps = await localWebDeps();
+			const websites = [];
+			for (const site of await listLocalSites(deps, str(args.pipelineId))) {
+				websites.push({ ...site, pages: await listLocalSitePages(deps, site.id) });
+			}
+			return { websites };
+		},
+	},
+	{
+		name: "source_get_website_page",
+		description: "One website page's full text and media addresses, from a website kept in this browser.",
+		inputSchema: { type: "object", properties: { sourceId: { type: "string" }, pageId: { type: "string" } }, required: ["sourceId", "pageId"] },
+		run: async (args) => {
+			const { readLocalSitePage } = await import("@/lib/local-web-sources/core");
+			return { page: await readLocalSitePage(await localWebDeps(), str(args.sourceId), str(args.pageId)) };
+		},
+	},
+	{
+		name: "template_list",
+		description: "Templates (projects) saved on this device, newest first.",
+		inputSchema: { type: "object", properties: {} },
+		run: async () => {
+			const { listLocalTemplates } = await import("@/packages/actioneditor-editor/services/local-projects");
+			const rows = await listLocalTemplates();
+			return { templates: rows.map((r) => ({ id: r.id, name: r.name, updatedAt: new Date(r.updatedAt).toISOString() })) };
+		},
+	},
+	{
+		name: "ai_list_voices",
+		description: "The voices that speak on this device (Kokoro), by language.",
+		inputSchema: {
+			type: "object",
+			properties: { language: { type: "string", description: "Two-letter code such as en, es, ja. All when omitted." } },
+		},
+		run: async (args) => {
+			const { KOKORO_VOICES } = await import("@/packages/actioneditor-editor/editor/inspector/tts-constants");
+			const { kokoroVoiceLang } = await import("@/lib/speech/script-lang");
+			const code = str(args.language).split("-")[0].toLowerCase();
+			const voices = KOKORO_VOICES.filter((v) => !code || kokoroVoiceLang(v.id) === code).map((v) => ({
+				id: v.id,
+				name: v.name,
+				gender: v.gender,
+				language: v.language,
+			}));
+			return { voices };
+		},
+	},
+	{
+		name: "translate",
+		description: "Translate text in this browser (opus-mt or M2M100). Languages: en, es, fr, hi, it, ja, pt, zh.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				text: { type: "string" },
+				target: { type: "string", description: "Two-letter code." },
+				source: { type: "string", description: "Two-letter code; read off the text when omitted." },
+			},
+			required: ["text", "target"],
+		},
+		run: async (args) => {
+			const text = str(args.text);
+			const target = str(args.target);
+			if (!text || !target) throw new Error("text and target are required");
+			const { translateText } = await import("@/lib/translate/text");
+			const out = await translateText({ text, target, source: str(args.source) || undefined });
+			return { text: out.text, target, where: out.where };
+		},
+	},
+];
+
+const LOCAL_BY_NAME = new Map(GUEST_LOCAL_TOOLS.map((t) => [t.name, t]));
+
+export function guestLocalTool(name: string): GuestLocalTool | undefined {
+	return LOCAL_BY_NAME.get(name.trim());
+}
+
+let browserToolsPromise: Promise<DirectorToolDescriptor[]> | null = null;
+
+/**
+ * What a guest's catalog says of a browser tool where the guest's tab runs it
+ * differently: editor_add_media also takes a file on This computer by its id,
+ * which lib/ai-director/run-mcp-tool.ts puts on the timeline here
+ * (services/local-source-timeline.ts). The first sentence and the fields are
+ * what the model reads (catalog-format.ts schemaTextFor).
+ */
+export function guestToolForCatalog(tool: DirectorToolDescriptor): DirectorToolDescriptor {
+	if (tool.name !== "editor_add_media") return tool;
+	const props = (tool.inputSchema.properties ?? {}) as Record<string, Record<string, unknown>>;
+	const field = (key: string, description: string) =>
+		props[key] ? { [key]: { ...props[key], description } } : { [key]: { type: "string", description } };
+	return {
+		...tool,
+		description: `Add an image, video or audio file to the open project: a file on This computer by provider "Local" and its fileId from source_list_files as sourceFileId (no src; the whole file at the playhead, or trimStart and duration for a part), or another file by its URL in src. ${tool.description}`,
+		inputSchema: {
+			...tool.inputSchema,
+			properties: {
+				...props,
+				...field(
+					"provider",
+					'"Local" for a file on This computer, with its sourceFileId and no src. Else the provider of a source uploaded in parts.',
+				),
+				...field(
+					"sourceFileId",
+					'The fileId source_list_files gives for a file on This computer (provider "Local"). Else a provider file id for a parts manifest.',
+				),
+			},
+		},
+	};
+}
+
+/** The browser-runtime tools a guest may call, from the static file. Empty when it is missing. */
+export function loadGuestBrowserTools(): Promise<DirectorToolDescriptor[]> {
+	if (typeof window === "undefined") return Promise.resolve([]);
+	if (!browserToolsPromise) {
+		browserToolsPromise = fetch(BROWSER_TOOLS_URL, { credentials: "omit" })
+			.then(async (res) => {
+				if (!res.ok) return [];
+				const data = (await res.json()) as { tools?: DirectorToolDescriptor[] };
+				return (data.tools ?? []).filter((t) => !GUEST_UNAVAILABLE_TOOLS.has(t.name)).map(guestToolForCatalog);
+			})
+			.catch(() => []);
+	}
+	return browserToolsPromise;
+}
+
+/**
+ * Every tool a guest's Director may call, local ones first. Last come the
+ * tools that plugins in the desktop app registered and the person has
+ * switched on (lib/desktop/plugin-tools.ts): read now, at each call, since
+ * they come and go with their plugins. They are in this list and nowhere
+ * else: never in the server's registry.
+ */
+export async function guestToolDescriptors(): Promise<DirectorToolDescriptor[]> {
+	const browser = await loadGuestBrowserTools();
+	const localNames = new Set(GUEST_LOCAL_TOOLS.map((t) => t.name));
+	const own: DirectorToolDescriptor[] = [...GUEST_LOCAL_TOOLS, ...browser.filter((t) => !localNames.has(t.name))];
+	return mergePluginTools(own, activePluginTools());
+}
+
+export async function guestToolCatalogText(): Promise<string> {
+	const tools = await guestToolDescriptors();
+	const names = catalogTextFor(tools.map((t) => t.name));
+	// A plugin's tool is new to the model: its name alone says too little.
+	const plugins = activePluginToolDescriptors();
+	return plugins.length ? `${names}\n\n${PLUGIN_TOOLS_HEADING}\n${pluginToolLines(plugins)}` : names;
+}
+
+export async function guestToolSchemaText(name: string): Promise<string | null> {
+	const tools = await guestToolDescriptors();
+	const tool = tools.find((t) => t.name === name.trim());
+	return tool ? schemaTextFor(tool) : null;
+}
+
+export async function guestToolInputSchema(name: string): Promise<Record<string, unknown> | null> {
+	const tools = await guestToolDescriptors();
+	return (tools.find((t) => t.name === name.trim())?.inputSchema as Record<string, unknown> | undefined) ?? null;
+}
+
+/** Whether a guest's tab can run the tool: a local tool, or a browser tool that needs no account. */
+export async function guestCanRunTool(name: string): Promise<boolean> {
+	if (LOCAL_BY_NAME.has(name)) return true;
+	// A desktop plugin's tool, registered and switched on: it runs in this page, through its plugin.
+	if (isPluginToolActive(name)) return true;
+	if (GUEST_UNAVAILABLE_TOOLS.has(name)) return false;
+	const browser = await loadGuestBrowserTools();
+	return browser.some((t) => t.name === name);
+}
+
+/** A saved-template render a guest cannot run, and the tool that renders the open project in this browser. */
+const GUEST_RENDER_HERE: Record<string, string> = {
+	template_render_video: "editor_export_video",
+	template_render_gif: "editor_render_gif",
+	template_render_audio: "editor_export_audio",
+	template_render_image: "editor_render_preview",
+};
+
+/** A tool kept from guests for a reason other than running on our servers. */
+const GUEST_NOT_OPEN_YET: Record<string, string> = {
+	// The portrait is made in this browser (WebGPU); it is held back for now.
+	editor_generate_portrait: "it is not open to guests yet, although it runs in this browser",
+};
+
+/** The line the model reads when a guest asks for something an account does. */
+export function guestToolUnavailable(tool: string): string {
+	const here = GUEST_RENDER_HERE[tool];
+	const why = GUEST_NOT_OPEN_YET[tool] ?? "it runs on our servers";
+	return `${tool} needs a free account: ${why}.${
+		here ? ` ${here} renders the open project in this browser instead, with no account.` : ""
+	} Everything on this device still works; the person can sign up from the account button.`;
+}

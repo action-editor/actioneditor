@@ -1,0 +1,72 @@
+{
+	"connect": {
+		"loading": "Checking your fRedirect account…",
+		"loadFailed": "Could not check your fRedirect connection.",
+		"unavailable": "Connecting fRedirect is not set up on this site yet.",
+		"openFredirect": "Open fRedirect",
+		"connected": "fRedirect is connected.",
+		"connectedAs": "Connected to fRedirect as {account}.",
+		"manage": "Manage in fRedirect",
+		"disconnect": "Disconnect",
+		"disconnectConfirm": "Disconnect fRedirect? Your links stay in fRedirect; this app just stops reaching them.",
+		"pitch": "Connect your fRedirect account to list, make and count your short links here.",
+		"needsReconnect": "fRedirect no longer accepts this connection. Connect again to keep using your links here.",
+		"connect": "Connect fRedirect",
+		"reconnect": "Reconnect fRedirect",
+		"noAccount": "No fRedirect account?",
+		"signUp": "Make one free",
+		"result": {
+			"connected": "fRedirect is connected.",
+			"denied": "fRedirect was not connected: you pressed Cancel.",
+			"unavailable": "Connecting fRedirect is not set up on this site yet.",
+			"failed": "fRedirect could not be connected. Try again."
+		},
+		"own": {
+			"heading": "Use my own fRedirect",
+			"hint": "Run your own copy of fRedirect? Enter its address and the API token from its link manager.",
+			"address": "fRedirect address",
+			"token": "API token",
+			"save": "Connect my fRedirect",
+			"saving": "Checking…",
+			"failed": "Could not connect that fRedirect.",
+			"connectedOwn": "Connected to your fRedirect at {host}.",
+			"disconnectOwnConfirm": "Disconnect your fRedirect? Your links and its API token stay as they are; this app just stops using them.",
+			"addAnother": "Add another fRedirect"
+		},
+		"isDefault": "Default",
+		"makeDefault": "Make default",
+		"connectSite": "Connect {host}"
+	},
+	"links": {
+		"title": "Short links",
+		"intro": "Your links live in your fRedirect account. Make one here, copy it, or see its clicks.",
+		"destination": "Where the link goes",
+		"domain": "Domain",
+		"slug": "Short name",
+		"slugPlaceholder": "name (optional)",
+		"create": "Make link",
+		"creating": "Making…",
+		"createFailed": "Could not make the link.",
+		"loadFailed": "Could not load your links from fRedirect.",
+		"loading": "Loading…",
+		"empty": "No links yet.",
+		"noDomains": "Your fRedirect account has no domain to make links on yet.",
+		"addDomain": "Add one in fRedirect",
+		"off": "Off",
+		"clicks": "{count, plural, one {# click} other {# clicks}}",
+		"copy": "Copy",
+		"copied": "Copied",
+		"qr": "QR code",
+		"stats": "Stats",
+		"statsFailed": "Could not load the stats.",
+		"statsLine": "{clicks} clicks · {uniques} people · {conversions} sales ({amount}) · {subscribers} sign-ups",
+		"which": "fRedirect",
+		"whichDefault": "{host} (default)"
+	},
+	"guest": {
+		"name": "short links",
+		"title": "Make short links",
+		"body": "Short links come from your own fRedirect account: each gets a QR code and counts its clicks and sales.",
+		"need": "Connecting fRedirect needs a free account here."
+	}
+}

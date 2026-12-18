@@ -1,0 +1,353 @@
+name: CI
+
+# Static checks, the Node unit suite, the CPU browser tests, and the site's
+# own build (TanStack Start) opened in a browser. All run on GitHub's own
+# runners, which have no GPU.
+#
+# What that means for coverage: the mask *pixel* tests are Canvas2D and run fine
+# here, so they act as the regression floor. The GPU capability tests
+# (`pnpm test:gpu`) only get a SwiftShader software adapter on these runners, so
+# they are deliberately not part of this workflow — real GPU verification belongs
+# on a machine with a GPU (locally via `pnpm test:gpu:hardware`, or on a
+# SaladCloud node).
+
+# Not on every push to main: each push there repeated the typecheck, lint and
+# unit tests already run locally before it, at ~10 minutes a push. Run it by
+# hand (Actions → CI → Run workflow) when a direct push to main wants the check.
+#
+# A lockfile change on main still runs it. That is the push most worth checking,
+# and it is also what keeps main's caches (pnpm store, Chromium, tsc state)
+# current: a PR can restore caches saved on main, never ones saved on another PR,
+# so without any main runs every PR would start cold.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "pnpm-lock.yaml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pull-requests: read # gh pr diff, for the change scope below
+
+# A new push to a PR makes the in-flight run obsolete.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Every commit in a PR needs its author's DCO sign-off (CONTRIBUTING.md).
+  # Own job: it needs the full history of the PR range, which the main job's
+  # shallow checkout does not have.
+  dco:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: DCO sign-off
+        run: bash scripts/check-dco.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # A PR that only touches docs or images skips every check below and passes
+      # in seconds. This is a step-level skip, not `paths-ignore`, on purpose: a
+      # workflow skipped by `paths-ignore` never reports, so a required check
+      # would sit at "Expected — waiting" and block the merge. A manual run, or
+      # a PR whose files cannot be listed, counts as code.
+      - name: Change scope
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          : > "$RUNNER_TEMP/changed.txt"
+          if [ -n "$PR_NUMBER" ]; then
+            gh pr diff "$PR_NUMBER" --name-only > "$RUNNER_TEMP/changed.txt" || : > "$RUNNER_TEMP/changed.txt"
+          fi
+          if [ -s "$RUNNER_TEMP/changed.txt" ] &&
+            ! grep -qvE '^docs/|\.(md|png|jpe?g|gif|webp)$' "$RUNNER_TEMP/changed.txt"; then
+            echo "Only docs or images changed; skipping the checks."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Runs even on a docs- or images-only PR: a new file under public/ must
+      # name its source and license in third-party/assets.json. Needs no install.
+      - name: Asset licenses
+        id: asset-licenses
+        run: node scripts/licenses/check.mjs --assets
+
+      - name: Set up pnpm
+        if: ${{ steps.scope.outputs.code == 'true' }}
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node
+        if: ${{ steps.scope.outputs.code == 'true' }}
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: ${{ steps.scope.outputs.code == 'true' }}
+        run: pnpm install --frozen-lockfile
+
+      # talking-scene / ambient-bed spawn system ffmpeg + ffprobe. ubuntu-24.04
+      # does not ship them; Playwright's copy is installed after unit tests and
+      # is a stripped recorder binary, not lavfi/libx264.
+      - name: Install ffmpeg
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      # Production dependencies against third-party/policy.json, and
+      # THIRD-PARTY-LICENSES.txt regenerated from the fresh install and compared
+      # with the committed one, so neither can drift from the lockfile.
+      - name: Licenses
+        id: licenses
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
+        run: |
+          node scripts/licenses/check.mjs
+          node scripts/licenses/generate.mjs --check
+
+      # tsconfig sets `incremental`, so tsc keeps what it learned in
+      # tsconfig.tsbuildinfo (~2.5MB). Restoring the newest one makes a typecheck
+      # of a small change several times faster. tsc compares file contents, not
+      # timestamps, so a stale or fresh-checkout state is still correct.
+      - name: Restore tsc state
+        id: tsc-cache
+        if: ${{ steps.scope.outputs.code == 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: tsconfig.tsbuildinfo
+          key: tsc-${{ runner.os }}-${{ github.sha }}
+          restore-keys: tsc-${{ runner.os }}-
+
+      # Each check runs even if an earlier one fails, so a single push reports
+      # every problem at once instead of one per re-run.
+      - name: Typecheck
+        id: typecheck
+        if: ${{ steps.scope.outputs.code == 'true' }}
+        env:
+          # Default ~2GB heap OOMs on this repo (storylines + MCP surface).
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: pnpm exec tsc --noEmit
+
+      # Saved after a failed typecheck too: the state is still valid, and the
+      # fix-up push is the run that most wants it.
+      - name: Save tsc state
+        if: ${{ !cancelled() && (steps.typecheck.outcome == 'success' || steps.typecheck.outcome == 'failure') && steps.tsc-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: tsconfig.tsbuildinfo
+          key: tsc-${{ runner.os }}-${{ github.sha }}
+
+      - name: Lint
+        id: lint
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
+        run: pnpm lint
+
+      # A "use client" file that reaches fs, child_process or sharp type-checks
+      # fine and fails only when the site is built. ~2s.
+      - name: Client bundle
+        id: client
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
+        run: pnpm check:client
+
+      - name: Unit tests
+        id: tests
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
+        run: pnpm test:unit
+
+      # The browser tests are the slowest part (apt libraries + Chromium), and
+      # most commits cannot reach them. Run them only when a changed file is in
+      # a test bundle or the Playwright setup; a manual run always runs them, and
+      # anything the script cannot work out counts as affected.
+      - name: Browser test scope
+        id: browser-scope
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
+        # An empty list (manual run, or gh could not list the PR) counts as affected.
+        run: node scripts/browser-tests-affected.mjs "$RUNNER_TEMP/changed.txt" >> "$GITHUB_OUTPUT"
+
+      # Only Chromium is needed, and only for the CPU project. The browser
+      # download is cached; the apt libraries are not, so install still runs.
+      # Keyed on the Playwright version, not the lockfile, so an unrelated
+      # dependency bump does not upload Chromium again.
+      - name: Playwright version
+        id: playwright-version
+        if: ${{ !cancelled() && steps.browser-scope.outputs.affected == 'true' }}
+        run: |
+          version=$(pnpm exec playwright --version | awk '{print $2}')
+          if [ -z "$version" ]; then
+            echo "could not read the Playwright version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        if: ${{ !cancelled() && steps.playwright-version.outcome == 'success' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Chromium
+        id: playwright-install
+        if: ${{ !cancelled() && steps.browser-scope.outputs.affected == 'true' }}
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Save Playwright browsers
+        if: ${{ steps.playwright-install.outcome == 'success' && steps.playwright-cache.outputs.cache-hit != 'true' && steps.playwright-cache.outputs.cache-primary-key != '' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+
+      - name: Browser tests (CPU)
+        id: browser
+        if: ${{ !cancelled() && steps.browser-scope.outputs.affected == 'true' }}
+        run: pnpm test:browser
+
+      - name: Upload browser test report
+        if: ${{ failure() && steps.browser.outcome == 'failure' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| Asset licenses | ${{ steps.asset-licenses.outcome }} |"
+            echo "| Licenses | ${{ steps.licenses.outcome }} |"
+            echo "| Typecheck | ${{ steps.typecheck.outcome }} |"
+            echo "| Lint | ${{ steps.lint.outcome }} |"
+            echo "| Client bundle | ${{ steps.client.outcome }} |"
+            echo "| Unit tests | ${{ steps.tests.outcome }} |"
+            echo "| Browser tests (CPU) | ${{ steps.browser.outcome }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The site as it is hosted: the TanStack Start build (`pnpm build:start`),
+  # started, with its pages opened in Chromium (playwright.start.config.ts,
+  # test/start). The `check` job never builds the app, and HighLevel AI Studio
+  # builds this same code after every export, so a page that does not build, or
+  # builds and then fails in the browser, is caught here first. Its own job:
+  # it runs beside `check` instead of after it.
+  start:
+    name: start build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # The same rule as the `check` job: docs and images alone pass in seconds.
+      - name: Change scope
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          : > "$RUNNER_TEMP/changed.txt"
+          if [ -n "$PR_NUMBER" ]; then
+            gh pr diff "$PR_NUMBER" --name-only > "$RUNNER_TEMP/changed.txt" || : > "$RUNNER_TEMP/changed.txt"
+          fi
+          if [ -s "$RUNNER_TEMP/changed.txt" ] &&
+            ! grep -qvE '^docs/|\.(md|png|jpe?g|gif|webp)$' "$RUNNER_TEMP/changed.txt"; then
+            echo "Only docs or images changed; skipping the build."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up pnpm
+        if: ${{ steps.scope.outputs.code == 'true' }}
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node
+        if: ${{ steps.scope.outputs.code == 'true' }}
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: ${{ steps.scope.outputs.code == 'true' }}
+        run: pnpm install --frozen-lockfile
+
+      # No asset sync first: the files it fetches into public/ are loaded by the
+      # editor at run time, and the build only copies what is there.
+      - name: Build (TanStack Start)
+        id: build
+        if: ${{ steps.scope.outputs.code == 'true' }}
+        env:
+          # Node's default heap is too small for this build.
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: pnpm build:start
+
+      # The same cache as the `check` job's (keyed on the Playwright version).
+      - name: Playwright version
+        id: playwright-version
+        if: ${{ steps.build.outcome == 'success' }}
+        run: |
+          version=$(pnpm exec playwright --version | awk '{print $2}')
+          if [ -z "$version" ]; then
+            echo "could not read the Playwright version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browsers
+        if: ${{ steps.playwright-version.outcome == 'success' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Chromium
+        if: ${{ steps.build.outcome == 'success' }}
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Pages of the build
+        id: pages
+        if: ${{ steps.build.outcome == 'success' }}
+        run: pnpm test:start
+
+      - name: Upload page test report
+        if: ${{ failure() && steps.pages.outcome == 'failure' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report-start
+          path: playwright-report-start/
+          retention-days: 7
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| Build (TanStack Start) | ${{ steps.build.outcome }} |"
+            echo "| Pages of the build | ${{ steps.pages.outcome }} |"
+          } >> "$GITHUB_STEP_SUMMARY"

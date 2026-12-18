@@ -1,0 +1,332 @@
+/**
+ * Settings → Keys: the one list of keys read from the four
+ * stores (lib/keys/inventory.ts), and the rules the panel and routes must keep.
+ *
+ *  - Rows are grouped by where the key is kept: this browser, this site, the scope's own site.
+ *  - Each row says whose it is, what uses it, and how its work reaches the provider.
+ *  - A location's key replaces the agency's for the same provider; the agency's is marked.
+ *  - Only a personal key on the site, of a kind workflows take, may be shared (K2); a device key
+ *    or a sign-in never (K4).
+ *  - No answer and no file the panel draws holds a key: hints only.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { keyInventory, normalizeHint, shareTargetProvider, siteHost } from "../lib/keys/inventory";
+import { defaultModelOf } from "../lib/llm/own-keys/default-model";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
+
+const noUses = { director: null, clipping: null, contentWriting: null, svgGraphics: null };
+
+test("rows are grouped by where the key is kept, browser first", () => {
+	const groups = keyInventory({
+		deviceAi: {
+			providers: [{ id: "openai", connected: true, hint: "zz99", status: "ok", lastError: null }],
+			uses: { ...noUses, director: { provider: "openai", model: "gpt" } },
+			unlocked: false,
+		},
+		accountAi: {
+			providers: [
+				{ id: "anthropic", connected: true, hint: "a1b2", status: "ok", lastError: null },
+				{ id: "gemini", connected: false, hint: null, status: "ok", lastError: null },
+			],
+			uses: { ...noUses, clipping: { provider: "anthropic", model: "claude" }, contentWriting: { provider: "anthropic", model: "claude" } },
+		},
+		accountCompute: [{ provider: "huggingface", method: "key", hint: "…9f0c", account: { name: "me-hf" }, status: "ok" }],
+		workflow: [{ scope: "company", provider: "anthropic", accountName: null, hint: "…c3d4", status: "ok", message: null, details: {} }],
+	});
+	assert.deepEqual(groups.map((g) => g.place), ["browser", "site"]);
+	const [browser, site] = groups;
+	assert.equal(browser.rows.length, 1);
+	assert.equal(browser.rows[0].status, "locked", "a device key behind a locked vault says so");
+	assert.equal(browser.rows[0].runsOn, "tab");
+	assert.deepEqual(browser.rows[0].uses, ["director"]);
+	assert.equal(browser.rows[0].shareable, false, "a key in this browser is never shared (K4)");
+
+	// Me first, then location, then agency; a key not connected is not listed.
+	assert.deepEqual(site.rows.map((r) => `${r.owner}:${r.provider}`), ["me:anthropic", "me:huggingface", "company:anthropic"]);
+	const claude = site.rows[0];
+	assert.equal(claude.hint, "…a1b2");
+	assert.deepEqual(claude.uses, ["clipping", "contentWriting"]);
+	assert.equal(claude.runsOn, "siteAi");
+	assert.equal(shareTargetProvider(claude), "anthropic");
+	const hf = site.rows[1];
+	assert.equal(hf.account, "me-hf");
+	assert.equal(hf.runsOn, "siteMachines");
+	assert.equal(shareTargetProvider(hf), "huggingface");
+	const agency = site.rows[2];
+	assert.deepEqual(agency.uses, ["workflowWriting"]);
+	assert.equal(agency.shareable, false);
+});
+
+test("a personal key with no use chosen says so", () => {
+	const [, site] = keyInventory({
+		accountAi: { providers: [{ id: "anthropic", connected: true, hint: "a1b2", status: "ok", lastError: null }], uses: noUses },
+	});
+	assert.deepEqual(site.rows[0].uses, ["notChosen"]);
+});
+
+test("a location's key replaces the agency's for the same provider", () => {
+	const [, site] = keyInventory({
+		workflow: [
+			{ scope: "company", provider: "huggingface", accountName: "agency", hint: "…1111", status: "ok", message: null, details: {} },
+			{ scope: "location", provider: "huggingface", accountName: "loc", hint: "…2222", status: "ok", message: null, details: {} },
+			{ scope: "company", provider: "openai", accountName: null, hint: "…3333", status: "needs_reconnect", message: "OpenAI did not accept that key.", details: {} },
+		],
+	});
+	const byId = new Map(site.rows.map((r) => [r.id, r]));
+	assert.equal(byId.get("workflow:company:huggingface")?.replaced, true);
+	assert.equal(byId.get("workflow:location:huggingface")?.replaced, false);
+	assert.deepEqual(byId.get("workflow:location:huggingface")?.uses, ["workflowVoice", "workflowRender", "workflowMedia"]);
+	const openai = byId.get("workflow:company:openai");
+	assert.equal(openai?.status, "refused");
+	assert.equal(openai?.message, "OpenAI did not accept that key.");
+	assert.equal(openai?.replaced, false);
+});
+
+test("a scope forwarding to its own site, and the keys that site reports", () => {
+	const groups = keyInventory({
+		workflow: [{ scope: "company", provider: "site", accountName: "studio.example.com", hint: "…abcd", status: "ok", message: null, details: { url: "https://studio.example.com" } }],
+		remote: {
+			site: "https://studio.example.com",
+			backends: [{ scope: "location", provider: "gemini", accountName: null, hint: "…eeee", status: "ok", message: null, details: {} }],
+		},
+	});
+	assert.deepEqual(groups.map((g) => g.place), ["browser", "site", "other-site"]);
+	const forward = groups[1].rows[0];
+	assert.equal(forward.runsOn, "forward");
+	assert.equal(forward.site, "https://studio.example.com");
+	assert.deepEqual(forward.uses, ["workflowAll"]);
+	const other = groups[2];
+	assert.equal(other.site, "https://studio.example.com");
+	assert.equal(other.rows[0].store, "remote");
+	assert.equal(other.rows[0].runsOn, "kept");
+	assert.equal(siteHost(other.site), "studio.example.com");
+});
+
+test("only keys on the account, of a kind workflows take, may be shared", () => {
+	const [, site] = keyInventory({
+		accountAi: { providers: [{ id: "gemini", connected: true, hint: "g1g1", status: "refused", lastError: "Gemini refused it." }], uses: noUses },
+		accountCompute: [
+			{ provider: "huggingface", method: "oauth", hint: "", account: { name: "me" }, status: "ok" },
+			{ provider: "runpod", method: "key", hint: "…rrrr", account: null, status: "ok" },
+			{ provider: "salad", method: "key", hint: "…ssss", account: null, status: "unchecked" },
+		],
+	});
+	const byProvider = new Map(site.rows.map((r) => [r.provider, r]));
+	const row = (p: string) => {
+		const r = byProvider.get(p);
+		assert.ok(r, p);
+		return r;
+	};
+	assert.equal(shareTargetProvider(row("gemini")), null, "a refused key is not shared");
+	assert.equal(shareTargetProvider(row("huggingface")), null, "a sign-in runs out: not shared");
+	assert.equal(shareTargetProvider(row("runpod")), null, "workflows do not run on RunPod");
+	assert.equal(shareTargetProvider(row("salad")), "salad");
+	assert.equal(byProvider.get("salad")?.status, "unchecked");
+});
+
+test("hints are shown as …abcd", () => {
+	assert.equal(normalizeHint("a1b2"), "…a1b2");
+	assert.equal(normalizeHint("…a1b2"), "…a1b2");
+	assert.equal(normalizeHint(""), null);
+	assert.equal(normalizeHint(null), null);
+});
+
+test("every use, place and runs-on line has words in every language", () => {
+	const langs = ["en", "es", "fr", "it", "pt", "hi", "ja", "zh"];
+	for (const lang of langs) {
+		const m = JSON.parse(read(`lib/i18n/messages/${lang}/keys.json`)) as Record<string, Record<string, string>>;
+		for (const u of ["director", "clipping", "contentWriting", "svgGraphics", "notChosen", "myMachines", "workflowWriting", "workflowVoice", "workflowRender", "workflowMedia", "workflowAll"]) {
+			assert.ok(m.uses?.[u], `${lang}: uses.${u}`);
+		}
+		for (const r of ["tab", "tabMachines", "siteAi", "siteMachines", "forward", "kept"]) assert.ok(m.runsOn?.[r], `${lang}: runsOn.${r}`);
+		for (const s of ["ok", "unchecked", "refused", "locked"]) assert.ok(m.status?.[s], `${lang}: status.${s}`);
+		for (const g of ["browser", "site", "otherSite"]) assert.ok(m.groups?.[g], `${lang}: groups.${g}`);
+		const flat = m as unknown as Record<string, string>;
+		for (const k of ["linkLocation", "linkAgency", "unlinkLocation", "unlinkAgency", "linkedYours", "linkedTheirs", "runsWorkflowsAgency", "stopLinked"]) {
+			assert.ok(typeof flat[k] === "string" && flat[k], `${lang}: ${k}`);
+		}
+	}
+});
+
+test("the panel and the routes never draw or answer a key", () => {
+	const panel = read("packages/actioneditor-editor/editor/settings/KeysPanel.tsx");
+	// Keys reach the server only through the stores' own routes and helpers, or the share route.
+	for (const route of ["/api/keys", "/api/user/compute-connections", "/api/highlevel-workflows/settings"]) assert.ok(panel.includes(route), route);
+	assert.ok(!/ciphertext|secret_sealed|openOwnKeyForShare/.test(panel), "the panel knows nothing of sealed values");
+	const route = read("app/api/keys/route.ts");
+	assert.ok(!/openOwnKeyForShare|getComputeSecrets|backendSecret/.test(route), "the route itself opens no key");
+	const report = read("integrations/highlevel-workflows/keys.ts");
+	// The receiving end reports views with their details emptied, and leaves out its own forwarding row.
+	assert.match(report, /provider !== "site"/);
+	assert.match(report, /details: \{\}/);
+});
+
+test("workflows run on a person's own key as a link: the person's row says so, the scope's row says whose", () => {
+	const groups = keyInventory({
+		accountAi: {
+			providers: [{ id: "anthropic", connected: true, hint: "awAA", status: "ok", lastError: null }],
+			uses: { ...noUses, contentWriting: { provider: "anthropic", model: "claude" } },
+		},
+		workflow: [
+			{ scope: "company", provider: "anthropic", accountName: "Pat", hint: "…awAA", status: "ok", message: null, details: {}, linked: { name: "Pat", you: true } },
+			{ scope: "location", provider: "openai", accountName: "Sam", hint: "…zz11", status: "ok", message: null, details: {}, linked: { name: "Sam", you: false } },
+		],
+	});
+	const site = groups.find((g) => g.place === "site")?.rows ?? [];
+	const mine = site.find((r) => r.store === "account-ai");
+	assert.deepEqual(mine?.runsWorkflowsFor, ["company"]);
+	assert.deepEqual(mine?.linked, null);
+	const agency = site.find((r) => r.store === "workflow" && r.owner === "company");
+	assert.deepEqual(agency?.linked, { name: "Pat", you: true });
+	const theirs = site.find((r) => r.store === "workflow" && r.owner === "location");
+	assert.deepEqual(theirs?.linked, { name: "Sam", you: false });
+});
+
+test("a location's own key wins: the agency's link to my key is not said to run this location", () => {
+	const groups = keyInventory({
+		accountAi: { providers: [{ id: "anthropic", connected: true, hint: "awAA", status: "ok", lastError: null }], uses: noUses },
+		workflow: [
+			{ scope: "company", provider: "anthropic", accountName: "Pat", hint: "…awAA", status: "ok", message: null, details: {}, linked: { name: "Pat", you: true } },
+			{ scope: "location", provider: "anthropic", accountName: null, hint: "…c3d4", status: "ok", message: null, details: {} },
+		],
+	});
+	const mine = groups.find((g) => g.place === "site")?.rows.find((r) => r.store === "account-ai");
+	assert.deepEqual(mine?.runsWorkflowsFor, []);
+});
+
+test("a link keeps no copy: the store reads the person's key at each run and marks a removed one", () => {
+	const store = read("integrations/highlevel-workflows/backend-store.ts");
+	assert.match(store, /secret_sealed: link \? "" :/, "a linked row seals nothing");
+	assert.match(store, /\[LINKED_USER\]: setBy/, "the link names the person who chose it");
+	assert.match(store, /openOwnKeyForShare\(supabase, userId, provider\)/, "an AI link reads the person's key now");
+	assert.match(store, /was removed by its owner/, "a removed key ends the link with a reason");
+	assert.match(store, /k !== LINKED_USER/, "the person's id never reaches a page in details");
+	// The Space and the Clore/Salad pools open keys through the same reader, so links work there too.
+	for (const f of ["space.ts", "pool.ts"]) {
+		const src = read(`integrations/highlevel-workflows/${f}`);
+		assert.match(src, /openRowSecret/, f);
+		assert.ok(!/openSealed\(/.test(src), `${f} opens no sealed copy itself`);
+	}
+	const keys = read("integrations/highlevel-workflows/keys.ts");
+	assert.match(keys, /saveWorkflowBackend\([^)]*\{ name \}\)/, "linking saves a link, not a copy");
+});
+
+test("each AI key shows its model for every job; a workflow key adds its default and its spend", async () => {
+	const { WORKFLOW_KEY_JOBS, chosenWorkflowModel, cleanModelId, workflowBilledTo, workflowJobModel } = await import("../lib/llm/own-keys/workflow-models");
+	const groups = keyInventory({
+		accountAi: {
+			providers: [{ id: "anthropic", connected: true, hint: "a1b2", status: "ok", lastError: null }],
+			uses: { ...noUses, clipping: { provider: "anthropic", model: "claude-haiku-5-5" }, contentWriting: { provider: "anthropic", model: "claude-sonnet-5-5" } },
+		},
+		accountCompute: [{ provider: "huggingface", method: "key", hint: "…9f0c", account: null, status: "ok" }],
+		workflow: [
+			{
+				scope: "company",
+				provider: "anthropic",
+				accountName: null,
+				hint: "…c3d4",
+				status: "ok",
+				message: null,
+				details: { model: "claude-fable-5-2", "model:translation": "claude-haiku-5-5" },
+				usage: { calls: 3, inputTokens: 250, outputTokens: 280 },
+			},
+			{ scope: "company", provider: "huggingface", accountName: "hf", hint: "…1111", status: "ok", message: null, details: {}, usage: null },
+		],
+		remote: { site: "https://own.example.com", backends: [{ scope: "location", provider: "openai", accountName: null, hint: "…2222", status: "ok", message: null, details: { model: "x" } }] },
+	});
+	const rows = groups.flatMap((g) => g.rows);
+	const mine = rows.find((r) => r.id === "account-ai:me:anthropic");
+	assert.deepEqual(mine?.models, {
+		kind: "own",
+		jobs: [
+			{ job: "clipping", model: "claude-haiku-5-5" },
+			{ job: "contentWriting", model: "claude-sonnet-5-5" },
+		],
+		defaultModel: null,
+	});
+	const agency = rows.find((r) => r.id === "workflow:company:anthropic");
+	assert.deepEqual(agency?.models, {
+		kind: "workflow",
+		jobs: [
+			{ job: "clipping", model: null },
+			{ job: "contentWriting", model: null },
+			{ job: "translation", model: "claude-haiku-5-5" },
+		],
+		defaultModel: "claude-fable-5-2",
+	});
+	assert.deepEqual(agency?.usage, { calls: 3, inputTokens: 250, outputTokens: 280 });
+	// Machines have no models; another site's keys are read-only and say nothing about either.
+	assert.equal(rows.find((r) => r.id === "workflow:company:huggingface")?.models, null);
+	assert.equal(rows.find((r) => r.id === "account-compute:me:huggingface")?.models, null);
+	const remote = rows.find((r) => r.store === "remote");
+	assert.equal(remote?.models, null);
+	assert.equal(remote?.usage, null);
+
+	// The details keys the server reads are the ones the page shows.
+	assert.deepEqual([...WORKFLOW_KEY_JOBS], ["clipping", "contentWriting", "translation"]);
+	const details = { model: "big", "model:clipping": "small" };
+	assert.equal(workflowJobModel(details, "clipping"), "small");
+	assert.equal(workflowJobModel(details, "translation"), "big", "no choice: the default");
+	assert.equal(workflowJobModel({}, "translation"), "");
+	assert.equal(chosenWorkflowModel(details, "contentWriting"), null);
+	assert.equal(cleanModelId(" claude-haiku-5-5 "), "claude-haiku-5-5");
+	assert.equal(cleanModelId("models/gemini-3-flash"), "models/gemini-3-flash");
+	assert.equal(cleanModelId("a b"), null);
+	assert.equal(cleanModelId(""), null);
+	assert.equal(workflowBilledTo("company", "co1"), "workflow:company:co1");
+});
+
+test("workflow calls are recorded against the scope, and each job asks for its own model", () => {
+	const store = read("integrations/highlevel-workflows/backend-store.ts");
+	assert.match(store, /from\("provider_usage"\)\.insert\(/, "every answered workflow call writes a usage row");
+	assert.match(store, /billed_to: workflowBilledTo\(ref\.scope, ref\.id\)/);
+	assert.match(store, /linkedUserOf\(row\.details\) \?\? row\.set_by/, "kept under the key's owner, or who connected it");
+	assert.match(store, /workflowJobModel\(row\.details, job\)/);
+	const actions = read("integrations/highlevel-workflows/actions.ts");
+	assert.match(actions, /\{ job: "translation" \}/, "translation picks the translation model");
+	const jobs = read("lib/mcp/own-key-jobs.ts");
+	assert.match(jobs, /wk\.model\(db, workflow, use\)/);
+	assert.match(jobs, /\{ use, jobId: job\.id \}/);
+	// Only an editor of the scope may list its key's models or change them.
+	const settings = read("integrations/highlevel-workflows/settings.ts");
+	assert.match(settings, /async function editableKeyRef[\s\S]*editRights\(sso, locationId, location\.companyId\)/);
+});
+
+test("the model choices and the usage line have words in every language", () => {
+	const en = JSON.parse(read("lib/i18n/messages/en/keys.json")) as Record<string, Record<string, string>>;
+	for (const lang of ["en", "es", "fr", "hi", "it", "ja", "pt", "zh"]) {
+		const m = JSON.parse(read(`lib/i18n/messages/${lang}/keys.json`)) as Record<string, Record<string, string>>;
+		for (const group of ["models", "usage"]) {
+			for (const k of Object.keys(en[group])) assert.ok(typeof m[group]?.[k] === "string" && m[group][k], `${lang}: ${group}.${k}`);
+		}
+		assert.match(m.models.default, /\{model\}/, `${lang}: models.default names the model`);
+		for (const p of ["{calls", "{input}", "{output}"]) assert.ok(m.usage.line.includes(p), `${lang}: usage.line has ${p}`);
+	}
+});
+
+test("Claude starts on its newest Opus; any listed model can still be picked", () => {
+	const claude = [
+		{ id: "claude-fable-5-2" },
+		{ id: "claude-opus-5-5" },
+		{ id: "claude-sonnet-5-5" },
+		{ id: "claude-haiku-5-5" },
+		{ id: "claude-opus-5-1" },
+	];
+	assert.equal(defaultModelOf("anthropic", claude), "claude-opus-5-5");
+	// A key that cannot reach Opus starts on the first model it lists.
+	assert.equal(defaultModelOf("anthropic", [{ id: "claude-sonnet-5-5" }, { id: "claude-haiku-5-5" }]), "claude-sonnet-5-5");
+	assert.equal(defaultModelOf("openai", [{ id: "gpt-a" }, { id: "gpt-b" }]), "gpt-a");
+	assert.equal(defaultModelOf("anthropic", []), undefined);
+	// Every place that picks a first model uses the rule, never the list's first entry.
+	for (const file of ["integrations/highlevel-workflows/backend-store.ts", "packages/actioneditor-editor/editor/settings/KeysPanel.tsx"]) {
+		const src = read(file);
+		assert.match(src, /defaultModelOf\(/, file);
+		assert.doesNotMatch(src, /models\[0\]\?\.id|listModels\(key\)\)\[0\]/, file);
+	}
+});

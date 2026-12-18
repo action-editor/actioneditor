@@ -1,0 +1,69 @@
+{
+	"insertToolbar": {
+		"label": "Inserisci",
+		"text": "Testo",
+		"image": "Immagine",
+		"checkbox": "Casella",
+		"field": "Campo",
+		"hline": "Linea O",
+		"rect": "Rett.",
+		"ellipse": "Ellisse",
+		"line": "Linea",
+		"path": "Tracciato",
+		"duplicate": "Duplica"
+	},
+	"pageSize": {
+		"pageSize": "Formato pagina",
+		"custom": "Personalizzato…",
+		"orientation": "Orientamento",
+		"portrait": "Verticale",
+		"landscape": "Orizzontale",
+		"unit": "Unità",
+		"width": "Larghezza",
+		"height": "Altezza",
+		"presets": {
+			"letter": "Letter (8,5×11 in)",
+			"a4": "A4 (210×297 mm)",
+			"legal": "Legal (8,5×14 in)",
+			"tabloid": "Tabloid (11×17 in)",
+			"a3": "A3 (297×420 mm)",
+			"a5": "A5 (148×210 mm)"
+		},
+		"landscapeLabel": "{size} · orizzontale",
+		"customLabel": "Personalizzato {width}×{height} {unit}"
+	},
+	"exportMenu": {
+		"label": "Esporta",
+		"pdf": "Esporta PDF",
+		"docx": "Esporta DOCX",
+		"pptx": "Esporta PPTX"
+	},
+	"openPage": {
+		"title": "Apri documento",
+		"description": "Apri un file di Fonti nell’editor di documenti locale del browser.",
+		"opening": "Apertura del documento…"
+	},
+	"privacyBanner": {
+		"badge": "Sul dispositivo",
+		"body": "Apertura, modifica, OCR, formule ed esportazione di PDF/Word/PowerPoint/fogli di calcolo avvengono in locale nel tuo browser. I file non vengono caricati per l’elaborazione."
+	},
+	"fabricStage": {
+		"selectPage": "Seleziona una pagina da modificare."
+	},
+	"sheetGrid": {
+		"resizeColumn": "Ridimensiona la colonna {column}",
+		"resizeRow": "Ridimensiona la riga {row}",
+		"cells": "Celle, {cell} selezionata. Le frecce spostano, Invio modifica"
+	},
+	"indexLoader": {
+		"loading": "Caricamento della libreria locale di documenti…"
+	},
+	"documentPage": {
+		"title": "Documento {id}",
+		"description": "Editor di documenti PDF locale nel browser. Apri e modifica i file sul tuo dispositivo; l’OCR viene eseguito nella scheda."
+	},
+	"indexPage": {
+		"title": "Editor di documenti",
+		"description": "Editor di documenti PDF locale nel browser. Apri i file dal tuo dispositivo; l’OCR viene eseguito nel tuo browser."
+	}
+}

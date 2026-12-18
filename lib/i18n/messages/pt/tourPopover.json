@@ -1,0 +1,10 @@
+{
+	"stepOf": "Etapa {current} de {total}",
+	"back": "Voltar",
+	"next": "Próximo",
+	"getStarted": "Começar",
+	"skip": "Pular tour",
+	"done": "Terminei",
+	"doAnother": "Fazer outro",
+	"close": "Fechar tour"
+}

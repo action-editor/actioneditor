@@ -1,0 +1,176 @@
+{
+	"title": "Scorciatoie da tastiera",
+	"search": "Cerca scorciatoie...",
+	"preset": "Preimpostazione",
+	"resetAll": "Ripristina tutto",
+	"resetAllConfirm": "Ripristinare tutte le scorciatoie ai valori predefiniti?",
+	"conflict": "Questa scorciatoia è già usata per “{name}”. Scegli un altro tasto.",
+	"all": "Tutte",
+	"pressKeys": "Premi i tasti...",
+	"resetToDefault": "Ripristina",
+	"none": "Nessuna scorciatoia trovata",
+	"footer": "Fai clic sul tasto di una scorciatoia per cambiarlo • Premi <kbd>?</kbd> per aprire o chiudere questa finestra",
+	"categories": {
+		"playback": "Riproduzione",
+		"editing": "Modifica",
+		"selection": "Selezione",
+		"timeline": "Timeline",
+		"view": "Vista",
+		"file": "File",
+		"tools": "Strumenti"
+	},
+	"items": {
+		"playback": {
+			"playPause": {
+				"name": "Riproduci/Pausa",
+				"description": "Avvia o metti in pausa la riproduzione"
+			},
+			"frameBack": {
+				"name": "Fotogramma indietro",
+				"description": "Torna indietro di un fotogramma"
+			},
+			"frameForward": {
+				"name": "Fotogramma avanti",
+				"description": "Avanza di un fotogramma"
+			},
+			"secondBack": {
+				"name": "Secondo indietro",
+				"description": "Torna indietro di un secondo"
+			},
+			"secondForward": {
+				"name": "Secondo avanti",
+				"description": "Avanza di un secondo"
+			},
+			"jump5Back": {
+				"name": "Indietro di 5 s",
+				"description": "Torna indietro di 5 secondi"
+			},
+			"jump5Forward": {
+				"name": "Avanti di 5 s",
+				"description": "Avanza di 5 secondi"
+			},
+			"goToStart": {
+				"name": "Vai all’inizio",
+				"description": "Vai all’inizio della timeline"
+			},
+			"goToEnd": {
+				"name": "Vai alla fine",
+				"description": "Vai alla fine della timeline"
+			},
+			"prevClip": {
+				"name": "Clip precedente",
+				"description": "Vai al bordo della clip precedente"
+			},
+			"nextClip": {
+				"name": "Clip successiva",
+				"description": "Vai al bordo della clip successiva"
+			}
+		},
+		"editing": {
+			"undo": {
+				"name": "Annulla",
+				"description": "Annulla l’ultima azione"
+			},
+			"redo": {
+				"name": "Ripeti",
+				"description": "Ripeti l’ultima azione annullata"
+			},
+			"cut": {
+				"name": "Taglia",
+				"description": "Taglia le clip selezionate"
+			},
+			"copy": {
+				"name": "Copia",
+				"description": "Copia le clip selezionate"
+			},
+			"paste": {
+				"name": "Incolla",
+				"description": "Incolla le clip sulla testina"
+			},
+			"duplicate": {
+				"name": "Duplica",
+				"description": "Duplica la clip selezionata"
+			},
+			"delete": {
+				"name": "Elimina",
+				"description": "Rimuovi le clip selezionate lasciando uno spazio"
+			},
+			"rippleDelete": {
+				"name": "Elimina e chiudi lo spazio",
+				"description": "Rimuovi le clip selezionate e chiudi lo spazio su quella traccia"
+			},
+			"split": {
+				"name": "Dividi",
+				"description": "Dividi la clip sulla testina"
+			},
+			"trimStart": {
+				"name": "Taglia inizio",
+				"description": "Taglia l’inizio della clip fino alla testina"
+			},
+			"trimEnd": {
+				"name": "Taglia fine",
+				"description": "Taglia la fine della clip fino alla testina"
+			}
+		},
+		"selection": {
+			"selectAll": {
+				"name": "Seleziona tutto",
+				"description": "Seleziona tutte le clip"
+			},
+			"deselect": {
+				"name": "Deseleziona",
+				"description": "Annulla la selezione"
+			}
+		},
+		"timeline": {
+			"toggleSnap": {
+				"name": "Attiva o disattiva l’aggancio",
+				"description": "Attiva o disattiva l’aggancio"
+			},
+			"zoomIn": {
+				"name": "Ingrandisci",
+				"description": "Ingrandisci la timeline"
+			},
+			"zoomOut": {
+				"name": "Riduci",
+				"description": "Riduci la timeline"
+			},
+			"fitTimeline": {
+				"name": "Adatta la timeline",
+				"description": "Adatta la timeline alla vista"
+			}
+		},
+		"canvas": {
+			"toggleGridSnap": {
+				"name": "Aggancio alla griglia",
+				"description": "Attiva o disattiva l’aggancio degli elementi a una griglia sulla tela"
+			}
+		},
+		"view": {
+			"showShortcuts": {
+				"name": "Mostra scorciatoie",
+				"description": "Mostra le scorciatoie da tastiera"
+			}
+		},
+		"file": {
+			"save": {
+				"name": "Salva",
+				"description": "Salva il progetto"
+			},
+			"export": {
+				"name": "Esporta",
+				"description": "Esporta il video"
+			}
+		},
+		"tools": {
+			"addText": {
+				"name": "Aggiungi testo",
+				"description": "Aggiungi una clip di testo"
+			},
+			"addMarker": {
+				"name": "Aggiungi marcatore",
+				"description": "Aggiungi un marcatore sulla testina"
+			}
+		}
+	}
+}

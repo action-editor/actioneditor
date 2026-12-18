@@ -1,0 +1,1582 @@
+{
+	"aiSceneInspectorSection": {
+		"modes": {
+			"t2v": {
+				"label": "टेक्स्ट से वीडियो",
+				"hint": "Wan प्रॉम्प्ट से शॉट बनाता है। क्लाउड मशीन पर हर सेगमेंट में कुछ मिनट लगते हैं।"
+			},
+			"i2v": {
+				"label": "इमेज से वीडियो",
+				"hint": "Wan शुरुआती स्टिल को एनिमेट करता है। क्लाउड मशीन पर हर सेगमेंट में कुछ मिनट लगते हैं।"
+			},
+			"local": {
+				"label": "लोकल",
+				"hint": "फ़ॉलबैक: शुरुआती स्टिल पर कैमरा मूव, इसी टैब में WebGPU पर रेंडर। कुछ सेकंड, न मशीन, न कतार — लेकिन स्टिल ही शॉट है, इसलिए उसमें कुछ नया नहीं आता।"
+			}
+		},
+		"localMotion": {
+			"title": "लोकल मोशन",
+			"xStrength": "X तीव्रता",
+			"yStrength": "Y तीव्रता",
+			"pixels": "{value}px",
+			"frameRate": "फ़्रेम रेट",
+			"fpsOption": "{fps} fps",
+			"explain": "पूरे सेगमेंट में कैमरा कितना खिसकता है, पिक्सेल में।",
+			"holds": "दोनों अक्षों पर शून्य होने पर स्टिल बस स्थिर रहता है।",
+			"selectedLength": "चुना गया सेगमेंट {frames} फ़्रेम का है, यानी {seconds} सेकंड।",
+			"budget": "तेज़ रेट ज़्यादा स्मूद लेकिन छोटा होता है, क्योंकि फ़्रेम की संख्या तय है।",
+			"reset": "डिफ़ॉल्ट पर रीसेट करें"
+		},
+		"still": {
+			"start": "शुरुआती स्टिल",
+			"end": "अंतिम स्टिल",
+			"clear": "साफ़ करें",
+			"none": "कोई नहीं",
+			"generate": "एक स्टिल जनरेट करें",
+			"useAsStart": "शुरुआती स्टिल के रूप में इस्तेमाल करें",
+			"useAsEnd": "अंतिम स्टिल के रूप में इस्तेमाल करें"
+		},
+		"cast": {
+			"avatars": "अवतार",
+			"objects": "ऑब्जेक्ट",
+			"new": "नया",
+			"empty": "आपकी लाइब्रेरी में अभी कुछ नहीं है — सीन में रखने के लिए एक बनाएँ।",
+			"inScene": "सीन में",
+			"add": "जोड़ें",
+			"edit": "एडिट करें",
+			"noStills": "इसमें कोई स्टिल नहीं है — इमेज जोड़ने के लिए इसे एडिट करें, वरना सीन टेक्स्ट से वीडियो पर चला जाता है।"
+		},
+		"segment": {
+			"title": "सेगमेंट {number}",
+			"failed": "विफल",
+			"moveEarlier": "पहले ले जाएँ",
+			"moveLater": "बाद में ले जाएँ",
+			"insertAfter": "इसके बाद एक सेगमेंट डालें",
+			"delete": "यह सेगमेंट डिलीट करें",
+			"motionPrompt": "मोशन प्रॉम्प्ट",
+			"motionPromptPlaceholder": "इस शॉट में क्या होता है",
+			"duration": "अवधि (सेकंड)",
+			"localPlan": "{fps} fps पर {frames} फ़्रेम, यानी रेंडर होने पर {seconds} सेकंड। लोकल में {cap} सेकंड तक।",
+			"cap": "हर सेगमेंट {cap} सेकंड तक — लंबे सीन में ज़्यादा सेगमेंट होते हैं।",
+			"speaker": "बोलने वाला",
+			"noSpeaker": "कोई नहीं बोलता",
+			"narration": "नैरेशन",
+			"narrationPlaceholder": "वे क्या कहते हैं (इस सेगमेंट पर लिप-सिंक)",
+			"voice": "आवाज़",
+			"voiceDefault": "सीन / अवतार डिफ़ॉल्ट",
+			"localNoLipSync": "लोकल मोशन लिप-सिंक नहीं करता। यह नैरेशन क्लाउड मोड के लिए रखा जाता है — इस टैब में बोलती क्लिप के लिए लोकल बोलता पोर्ट्रेट इस्तेमाल करें।",
+			"chain": "पिछले सीन से जारी रखें — उसके आख़िरी फ़्रेम से शुरू करें ताकि कट दिखे नहीं। नया कैमरा चुनने के लिए अनचेक करें।",
+			"onTimeline": "अभी टाइमलाइन पर: {mode}।",
+			"renderDiffusion": "डिफ़्यूज़न मोशन",
+			"renderGeometric": "ज्यामितीय कैमरा ड्रिफ़्ट",
+			"abort": "रोकें",
+			"cancel": "रद्द करें",
+			"regenerate": "फिर से जनरेट करें",
+			"generate": "जनरेट करें"
+		},
+		"toast": {
+			"loadFinishedFailed": "पूरा हुआ सेगमेंट लोड नहीं हो सका",
+			"generateFailed": "जनरेट विफल रहा",
+			"addFailed": "सेगमेंट नहीं जोड़ा जा सका",
+			"startStillSet": "शुरुआती स्टिल सेट हो गया",
+			"startStillSetBody": "इसे चलते हुए देखने के लिए जनरेट करें।",
+			"nowAiScene": "अब यह AI सीन है",
+			"nowAiSceneBody": "फिर से जनरेट करने या सेगमेंट जोड़ने के लिए रेसिपी भरें।"
+		},
+		"intro": "{count, plural, one {# सेगमेंट शुरू से आख़िर तक चलता है।} other {# सेगमेंट एक के बाद एक चलते हैं।}} ये टाइमलाइन पर एक ब्लॉक की तरह चलते हैं; एक को ट्रिम करने पर बाक़ी खिसक जाते हैं।",
+		"mode": "मोड",
+		"layout": "लेआउट",
+		"layoutShared": "सभी एक ही शॉट में",
+		"layoutAlternate": "बारी-बारी से",
+		"defaultVoice": "डिफ़ॉल्ट आवाज़",
+		"avatarDefault": "अवतार डिफ़ॉल्ट",
+		"composeStill": "शुरुआती स्टिल कंपोज़ करें",
+		"sceneStill": "सीन स्टिल",
+		"segments": "सेगमेंट",
+		"addSegment": "सेगमेंट जोड़ें",
+		"useExisting": "मौजूदा इस्तेमाल करें…",
+		"deleteScene": "यह AI सीन डिलीट करें",
+		"convert": "AI सीन में बदलें"
+	},
+	"storylineField": {
+		"label": "स्टोरीलाइन",
+		"loadFailed": "वह स्टोरीलाइन लोड नहीं हो सकी",
+		"loadFailedShort": "लोड नहीं हो सका",
+		"nothingRendered": "उस स्टोरीलाइन में अभी कुछ रेंडर नहीं हुआ है",
+		"nothingRenderedBody": "यह सीन अब उसी में सेव होता है — उसे भरने के लिए एक सेगमेंट जनरेट करें।",
+		"fallbackName": "स्टोरीलाइन",
+		"placed": "{count, plural, one {# सेगमेंट {time} सेकंड पर रखा गया।} other {# सेगमेंट {time} सेकंड पर रखे गए।}}",
+		"createFailed": "स्टोरीलाइन नहीं बनाई जा सकी",
+		"confirmDelete": "“{name}” डिलीट करें? इसके सीन और शेयर हट जाएँगे। टाइमलाइन पर पहले से मौजूद क्लिप बनी रहेंगी।",
+		"thisStoryline": "यह स्टोरीलाइन",
+		"deleteFailed": "डिलीट विफल रहा",
+		"notSaved": "अभी सेव नहीं हुआ",
+		"unavailable": "अनुपलब्ध स्टोरीलाइन",
+		"sharedOption": "{name} (शेयर की गई)",
+		"new": "नई स्टोरीलाइन",
+		"delete": "यह स्टोरीलाइन डिलीट करें",
+		"namePlaceholder": "स्टोरीलाइन का नाम",
+		"lostAccess": "यह सीन ऐसी स्टोरीलाइन से जुड़ा है जिसे आप अब नहीं खोल सकते। इसे ले जाने के लिए दूसरी चुनें।",
+		"hint": "जनरेट करने पर यह सीन एक स्टोरीलाइन में सेव होता है। इसके बजाय टाइमलाइन पर रखने के लिए ऊपर से एक चुनें।",
+		"readOnly": "आपके साथ देखने/इस्तेमाल के लिए शेयर की गई है, इसलिए नाम सिर्फ़ पढ़ा जा सकता है।"
+	},
+	"talkingPortraitInspectorSection": {
+		"qualities": {
+			"preview": {
+				"label": "256 प्रीव्यू",
+				"hint": "256px पर कम न्यूरल सैंपल। कुछ मिनट, दसियों मिनट नहीं।"
+			},
+			"quality": {
+				"label": "512 बेक",
+				"hint": "क्वालिटी SPADE वेट, ज़्यादा सैंपल, 512px। काफ़ी धीमा।"
+			}
+		},
+		"fetchStillFailed": "पोर्ट्रेट स्टिल नहीं लाया जा सका ({status})",
+		"pickStillFirst": "पहले पोर्ट्रेट स्टिल चुनें।",
+		"importFailed": "वह इमेज इंपोर्ट नहीं हो सकी",
+		"blockerNoWebgpu": "इस ब्राउज़र में WebGPU नहीं है, जो रेंडर के लिए ज़रूरी है।",
+		"blockerNoStill": "एनिमेट करने के लिए पोर्ट्रेट स्टिल चुनें।",
+		"blockerNoScript": "लिखें कि पोर्ट्रेट क्या कहे।",
+		"failed": "बोलता पोर्ट्रेट विफल रहा",
+		"webgpuRequired": "WebGPU ज़रूरी है",
+		"webgpuHint": "WebGPU के बिना VRM / mouth-kit होंठों के लिए AI Presenter इस्तेमाल करें।",
+		"neuralUnavailable": "न्यूरल मॉडल उपलब्ध नहीं",
+		"neuralUnavailableBody": "इस ऑरिजिन या मॉडल मिरर पर कोई JoyVASA / LivePortrait पैक नहीं है। जनरेट फिर भी काम करता है — यह हल्के mouth-kit प्रीव्यू पर चला जाता है।",
+		"portraitStill": "पोर्ट्रेट स्टिल",
+		"upload": "अपलोड",
+		"pickFromProject": "इस प्रोजेक्ट से चुनें…",
+		"libraryEmpty": "लाइब्रेरी में अभी कुछ नहीं",
+		"stillUrlPlaceholder": "…या किसी स्टिल का URL",
+		"script": "स्क्रिप्ट",
+		"clear": "साफ़ करें",
+		"scriptPlaceholder": "पोर्ट्रेट क्या कहे…",
+		"wordStats": "{words, plural, one {# शब्द} other {# शब्द}} · ~{seconds} सेकंड की आवाज़",
+		"voiceHint": "यह पोर्ट्रेट किस भाषा और आवाज़ में बोलता है। बदलाव सुनने के लिए जनरेट करें।",
+		"speakingRate": "बोलने की गति",
+		"renderSize": "रेंडर साइज़",
+		"frameRate": "फ़्रेम रेट",
+		"fpsOption": "{fps} fps",
+		"modelOrigin": "मॉडल पैक ऑरिजिन",
+		"recheck": "फिर से जाँचें",
+		"originPlaceholder": "डिफ़ॉल्ट: यह ऑरिजिन, फिर मॉडल मिरर",
+		"neuralReachable": "JoyVASA + LivePortrait उपलब्ध हैं — रेंडर न्यूरल तरीक़े से होंगे।",
+		"checking": "ONNX पैक की जाँच हो रही है…",
+		"noPack": "कोई पैक नहीं मिला; रेंडर हल्के तरीक़े से होंगे।",
+		"onTimeline": "अभी टाइमलाइन पर: {mode}।",
+		"modeNeural": "न्यूरल JoyVASA + LivePortrait रेंडर",
+		"modeLite": "हल्का mouth-kit प्रीव्यू",
+		"abort": "रोकें",
+		"regenerate": "फिर से जनरेट करें",
+		"generate": "बोलता WebM जनरेट करें",
+		"deleteFailed": "डिलीट नहीं हो सका",
+		"delete": "यह बोलता पोर्ट्रेट डिलीट करें"
+	},
+	"clonedVoiceShareModal": {
+		"title": "आवाज़ शेयर करें",
+		"close": "बंद करें",
+		"shareFailed": "शेयर विफल रहा",
+		"linkFailed": "लिंक नहीं बन सका",
+		"inviteTo": "{email} को भेजा गया आमंत्रण",
+		"inviteLink": "आमंत्रण लिंक",
+		"identifierPlaceholder": "ईमेल या यूज़र ID",
+		"add": "जोड़ें",
+		"linkCopied": "लिंक कॉपी हो गया",
+		"createLink": "शेयर करने लायक लिंक बनाएँ",
+		"remove": "{name} को हटाएँ",
+		"pending": "लंबित: {email}",
+		"revokeInviteTo": "{email} को भेजा गया आमंत्रण रद्द करें",
+		"revokePrompt": "रद्द करें?",
+		"revoke": "रद्द करें",
+		"link": "लिंक · {path}",
+		"revokeLink": "आमंत्रण लिंक रद्द करें",
+		"empty": "अभी कोई सहयोगी नहीं।"
+	},
+	"textAnimationSection": {
+		"animationPreset": "एनिमेशन प्रीसेट",
+		"presets": {
+			"none": {
+				"label": "कोई नहीं",
+				"description": "कोई एनिमेशन नहीं"
+			},
+			"typewriter": {
+				"label": "टाइपराइटर",
+				"description": "अक्षर एक-एक करके दिखते हैं"
+			},
+			"fade": {
+				"label": "फ़ेड",
+				"description": "धीरे-धीरे दिखे और गायब हो"
+			},
+			"slideLeft": {
+				"label": "बाएँ स्लाइड",
+				"description": "दाईं ओर से स्लाइड होकर आए"
+			},
+			"slideRight": {
+				"label": "दाएँ स्लाइड",
+				"description": "बाईं ओर से स्लाइड होकर आए"
+			},
+			"slideUp": {
+				"label": "ऊपर स्लाइड",
+				"description": "नीचे से स्लाइड होकर आए"
+			},
+			"slideDown": {
+				"label": "नीचे स्लाइड",
+				"description": "ऊपर से स्लाइड होकर आए"
+			},
+			"scale": {
+				"label": "स्केल",
+				"description": "छोटे से बड़ा होता है"
+			},
+			"bounce": {
+				"label": "उछाल",
+				"description": "उछलती हुई एंट्री"
+			},
+			"rotate": {
+				"label": "घुमाएँ",
+				"description": "घूमते हुए दिखे"
+			},
+			"wave": {
+				"label": "वेव",
+				"description": "अक्षर ऊपर-नीचे लहराते हैं"
+			},
+			"shake": {
+				"label": "शेक",
+				"description": "कंपन करता टेक्स्ट इफ़ेक्ट"
+			},
+			"pop": {
+				"label": "पॉप",
+				"description": "ओवरशूट के साथ पॉप एंट्री"
+			},
+			"glitch": {
+				"label": "ग्लिच",
+				"description": "डिजिटल ग्लिच इफ़ेक्ट"
+			},
+			"split": {
+				"label": "स्प्लिट",
+				"description": "टेक्स्ट बीच से अलग होता है"
+			},
+			"flip": {
+				"label": "फ़्लिप",
+				"description": "3D फ़्लिप एनिमेशन"
+			},
+			"wordByWord": {
+				"label": "शब्द-दर-शब्द",
+				"description": "शब्द एक के बाद एक दिखते हैं"
+			},
+			"rainbow": {
+				"label": "रेनबो",
+				"description": "रंग पूरे स्पेक्ट्रम में बदलता है"
+			}
+		},
+		"generic": {
+			"heading": "एनिमेशन सेटिंग",
+			"unit": "हर एक को एनिमेट करें",
+			"stagger": "हर एक के बीच देरी",
+			"units": {
+				"character": "अक्षर",
+				"word": "शब्द",
+				"line": "पंक्ति"
+			}
+		},
+		"easing": "ईज़िंग",
+		"easings": {
+			"linear": "लीनियर",
+			"easeIn": "ईज़ इन",
+			"easeOut": "ईज़ आउट",
+			"easeInOut": "ईज़ इन-आउट"
+		},
+		"noTextClip": "कोई टेक्स्ट क्लिप चुनी नहीं गई",
+		"timing": "टाइमिंग",
+		"inDuration": "इन अवधि",
+		"outDuration": "आउट अवधि",
+		"preview": "प्रीव्यू",
+		"previewNote": "एनिमेशन प्रीव्यू और एक्सपोर्ट के दौरान चलेगा। कुल एनिमेशन समय: {seconds}s",
+		"fadeSettings": "फ़ेड सेटिंग्स",
+		"slideSettings": "स्लाइड सेटिंग्स",
+		"scaleSettings": "स्केल सेटिंग्स",
+		"bounceSettings": "उछाल सेटिंग्स",
+		"rotateSettings": "घुमाव सेटिंग्स",
+		"waveSettings": "वेव सेटिंग्स",
+		"shakeSettings": "शेक सेटिंग्स",
+		"popSettings": "पॉप सेटिंग्स",
+		"glitchSettings": "ग्लिच सेटिंग्स",
+		"startOpacity": "शुरुआती अपारदर्शिता",
+		"endOpacity": "अंतिम अपारदर्शिता",
+		"distance": "दूरी",
+		"scaleFrom": "शुरुआती स्केल",
+		"scaleTo": "अंतिम स्केल",
+		"height": "ऊँचाई",
+		"bounces": "उछालों की संख्या",
+		"angle": "कोण",
+		"amplitude": "आयाम",
+		"frequency": "आवृत्ति",
+		"intensity": "तीव्रता",
+		"speed": "गति",
+		"overshoot": "ओवरशूट"
+	},
+	"textSection": {
+		"font": "फ़ॉन्ट",
+		"fontCategories": {
+			"popular": "लोकप्रिय",
+			"display": "डिस्प्ले और हेडलाइन",
+			"elegant": "एलिगेंट और सेरिफ़",
+			"modern": "मॉडर्न और क्लीन",
+			"handwritten": "हस्तलिखित और स्क्रिप्ट",
+			"fun": "मज़ेदार और क्रिएटिव",
+			"monospace": "मोनोस्पेस",
+			"system": "सिस्टम"
+		},
+		"noTextClip": "कोई टेक्स्ट क्लिप चुनी नहीं गई",
+		"textContent": "टेक्स्ट सामग्री",
+		"textPlaceholder": "टेक्स्ट लिखें...",
+		"stylingWords": "“{words}” की शैली",
+		"selectWordsHint": "शब्दों को अलग शैली देने के लिए उन्हें चुनें",
+		"wholeTitle": "पूरा शीर्षक",
+		"clearWordStyles": "शब्द शैलियाँ हटाएँ",
+		"insertFieldInside": "इस टेक्स्ट के अंदर फ़ील्ड डालें",
+		"mergeFieldName": "मर्ज फ़ील्ड का नाम",
+		"insertTitle": "इस टेक्स्ट में '{{ }}' प्लेसहोल्डर डालें",
+		"insert": "डालें",
+		"presets": "प्रीसेट",
+		"presetNames": {
+			"heading": "हेडिंग",
+			"subtitle": "सबटाइटल",
+			"lowerThird": "लोअर थर्ड",
+			"caption": "कैप्शन"
+		},
+		"size": "साइज़",
+		"style": "स्टाइल",
+		"bold": "बोल्ड",
+		"italic": "इटैलिक",
+		"underline": "अंडरलाइन",
+		"textAlign": "टेक्स्ट संरेखण",
+		"left": "बाएँ",
+		"center": "बीच में",
+		"right": "दाएँ",
+		"verticalAlign": "लंबवत संरेखण",
+		"top": "ऊपर",
+		"middle": "बीच",
+		"bottom": "नीचे",
+		"positionOnCanvas": "कैनवस पर पोज़िशन",
+		"alignToCanvas": "कैनवस से संरेखित करें",
+		"centerHorizontally": "क्षैतिज रूप से बीच में",
+		"centerVertically": "लंबवत रूप से बीच में",
+		"centerBoth": "दोनों दिशाओं में बीच में",
+		"textColor": "टेक्स्ट रंग",
+		"background": "बैकग्राउंड",
+		"stroke": "स्ट्रोक",
+		"color": "रंग",
+		"width": "मोटाई",
+		"shadow": "छाया",
+		"offsetX": "ऑफ़सेट X",
+		"offsetY": "ऑफ़सेट Y",
+		"blur": "ब्लर",
+		"lineHeight": "लाइन ऊँचाई",
+		"letterSpacing": "अक्षर अंतराल"
+	},
+	"captionStyleSection": {
+		"fontGroups": {
+			"popular": "लोकप्रिय",
+			"display": "डिस्प्ले",
+			"elegant": "एलिगेंट",
+			"handwritten": "हस्तलिखित"
+		},
+		"animStyles": {
+			"karaoke": "कराओके",
+			"highlight": "हाइलाइट",
+			"pop": "पॉप",
+			"fade": "फ़ेड",
+			"slide": "स्लाइड",
+			"bounce": "उछाल",
+			"typewriter": "टाइपराइटर",
+			"none": "कोई नहीं"
+		},
+		"weights": {
+			"normal": "नॉर्मल",
+			"medium": "मीडियम",
+			"semibold": "सेमी-बोल्ड",
+			"bold": "बोल्ड",
+			"extrabold": "एक्स्ट्रा-बोल्ड",
+			"black": "ब्लैक"
+		},
+		"presetNames": {
+			"default": "डिफ़ॉल्ट",
+			"boldImpact": "बोल्ड इम्पैक्ट",
+			"neonGlow": "नियॉन ग्लो",
+			"softPastel": "सॉफ़्ट पेस्टल",
+			"cinema": "सिनेमा",
+			"outline": "आउटलाइन"
+		},
+		"presets": "प्रीसेट",
+		"previewHello": "नमस्ते",
+		"previewWorld": "दुनिया",
+		"custom": "कस्टम",
+		"deletePreset": "प्रीसेट हटाएँ",
+		"presetNamePlaceholder": "प्रीसेट का नाम...",
+		"saveAsPreset": "मौजूदा को प्रीसेट के रूप में सेव करें",
+		"appliedToCaptions": "{count, plural, one {# कैप्शन} other {# कैप्शन}} पर लागू किया गया",
+		"applyToAll": "सभी कैप्शन पर स्टाइल लागू करें ({count})",
+		"font": "फ़ॉन्ट",
+		"family": "फ़ैमिली",
+		"size": "साइज़",
+		"weight": "वज़न",
+		"color": "रंग",
+		"opacityPercent": "अपारदर्शिता %",
+		"activeWord": "सक्रिय शब्द",
+		"background": "बैकग्राउंड",
+		"strokeWidth": "स्ट्रोक मोटाई",
+		"strokeColor": "स्ट्रोक रंग",
+		"animation": "एनिमेशन",
+		"style": "स्टाइल",
+		"direction": "दिशा",
+		"directions": {
+			"up": "ऊपर",
+			"down": "नीचे",
+			"left": "बाएँ",
+			"right": "दाएँ"
+		},
+		"wordsPerLine": "शब्द/लाइन",
+		"lines": "लाइनें",
+		"boxBackground": "बॉक्स बैकग्राउंड",
+		"padding": "पैडिंग",
+		"radius": "रेडियस",
+		"stroke": "स्ट्रोक",
+		"width": "मोटाई",
+		"shadow": "छाया",
+		"blur": "ब्लर",
+		"alignmentAndStyle": "संरेखण और स्टाइल",
+		"vertical": "लंबवत",
+		"horizontal": "क्षैतिज",
+		"positions": {
+			"top": "ऊपर",
+			"middle": "बीच",
+			"bottom": "नीचे",
+			"left": "बाएँ",
+			"center": "बीच",
+			"right": "दाएँ"
+		},
+		"positionX": "पोज़िशन X",
+		"positionY": "पोज़िशन Y",
+		"resetPosition": "प्रीसेट पोज़िशन पर रीसेट करें",
+		"transform": "ट्रांसफ़ॉर्म",
+		"none": "कोई नहीं",
+		"uppercase": "अपरकेस",
+		"lowercase": "लोअरकेस",
+		"border": "बॉर्डर",
+		"mergeFields": "मर्ज फ़ील्ड",
+		"mergeFieldsHelp": "कैप्शन की प्रॉपर्टी को टेम्पलेट मर्ज फ़ील्ड के रूप में दिखाएँ, ताकि अंतिम उपयोगकर्ता एडिटर के बिना स्टाइल बदल सकें।",
+		"expose": "दिखाएँ",
+		"exposeAll": "सभी को मर्ज फ़ील्ड के रूप में दिखाएँ",
+		"exposable": {
+			"captionFontFamily": "फ़ॉन्ट फ़ैमिली",
+			"captionFontSize": "फ़ॉन्ट साइज़",
+			"captionFontColor": "फ़ॉन्ट रंग",
+			"captionHighlightColor": "सक्रिय शब्द का रंग",
+			"captionBgColor": "बैकग्राउंड रंग",
+			"captionBgOpacity": "बैकग्राउंड अपारदर्शिता",
+			"captionAnimation": "एनिमेशन स्टाइल"
+		}
+	},
+	"transform3DSection": {
+		"noClip": "कोई क्लिप नहीं चुनी गई",
+		"rotationX": "रोटेशन X",
+		"rotationY": "रोटेशन Y",
+		"rotationZ": "रोटेशन Z",
+		"perspective": "पर्सपेक्टिव",
+		"transformStyle": "ट्रांसफ़ॉर्म स्टाइल",
+		"flat": "फ़्लैट",
+		"preserve3d": "3D बनाए रखें",
+		"flatHint": "चाइल्ड एलिमेंट को इस एलिमेंट के प्लेन में फ़्लैट कर देता है",
+		"preserve3dHint": "चाइल्ड एलिमेंट 3D स्पेस में रखे जाते हैं",
+		"tipLabel": "सुझाव:",
+		"tip": "3D रोटेशन से आप गहराई वाले इफ़ेक्ट के लिए लेयर को X, Y और Z अक्ष पर घुमा सकते हैं। 3D गहराई का एहसास नियंत्रित करने के लिए पर्सपेक्टिव बदलें।"
+	},
+	"motionPathSection": {
+		"noClip": "कोई क्लिप नहीं चुनी गई",
+		"title": "मोशन पाथ",
+		"showPath": "पाथ दिखाएँ",
+		"hidePath": "पाथ छिपाएँ",
+		"autoOrient": "ऑटो ओरिएंट",
+		"pathType": "पाथ का प्रकार",
+		"pathTypes": {
+			"linear": "लीनियर",
+			"bezier": "बेज़ियर",
+			"smooth": "स्मूद"
+		},
+		"pathPoints": "पाथ पॉइंट",
+		"pointCount": "{count, plural, one {# पॉइंट} other {# पॉइंट}}",
+		"addPoint": "पॉइंट जोड़ें",
+		"clearPath": "पाथ साफ़ करें",
+		"exitEditMode": "एडिट मोड से बाहर निकलें",
+		"editOnCanvas": "कैनवास पर पाथ एडिट करें",
+		"editingLabel": "एडिट हो रहा है:",
+		"editingHelp": "पॉइंट जोड़ने के लिए पाथ पर क्लिक करें। पॉइंट को हिलाने के लिए उन्हें ड्रैग करें। हटाने के लिए राइट-क्लिक करें। कर्व बदलने के लिए हैंडल ड्रैग करें।",
+		"tipLabel": "सुझाव:",
+		"tip": "मोशन पाथ समय के साथ क्लिप की पोज़िशन को एक घुमावदार पाथ पर एनिमेट करते हैं। स्मूद कर्व के लिए बेज़ियर हैंडल इस्तेमाल करें।"
+	},
+	"motionTrackingSection": {
+		"title": "मोशन ट्रैकिंग",
+		"subtitle": "एलिमेंट जोड़ने के लिए ऑब्जेक्ट ट्रैक करें",
+		"trackingRegion": "ट्रैकिंग क्षेत्र",
+		"xPosition": "X पोज़िशन",
+		"yPosition": "Y पोज़िशन",
+		"width": "चौड़ाई",
+		"height": "ऊँचाई",
+		"regionHint": "निर्देशांक सोर्स पिक्सेल में हैं। ऐसा क्षेत्र चुनें जिसमें साफ़ दिखने वाला डिटेल हो — सपाट दीवार में ट्रैक करने को कुछ नहीं होता।",
+		"advancedOptions": "उन्नत विकल्प",
+		"algorithm": "एल्गोरिदम",
+		"algorithms": {
+			"opticalFlow": {
+				"name": "ऑप्टिकल फ़्लो",
+				"description": "किसी भी टेक्सचर वाले ऑब्जेक्ट को ट्रैक करता है"
+			},
+			"face": {
+				"name": "चेहरा",
+				"description": "जब सब्जेक्ट चेहरा हो तो ज़्यादा तेज़ और स्थिर"
+			}
+		},
+		"confidenceThreshold": "कॉन्फ़िडेंस थ्रेशोल्ड",
+		"confidenceHint": "ज़्यादा = ज़्यादा सटीक, पर ट्रैकिंग आसानी से छूट सकती है",
+		"pathSmoothing": "पाथ स्मूदिंग",
+		"pathSmoothingHint": "ट्रैकिंग पाथ में झटके कम करता है",
+		"startTracking": "ट्रैकिंग शुरू करें",
+		"inProgress": "ट्रैकिंग जारी है",
+		"cancelTracking": "ट्रैकिंग रद्द करें",
+		"analyzingFrames": "फ़्रेम का विश्लेषण हो रहा है...",
+		"lostFrames": "{count, plural, one {# फ़्रेम पर ट्रैकिंग छूट गई} other {# फ़्रेम पर ट्रैकिंग छूट गई}}",
+		"failed": "ट्रैकिंग विफल रही",
+		"complete": "ट्रैकिंग पूरी हुई",
+		"keyframesCaptured": "{count, plural, one {# कीफ़्रेम कैप्चर हुआ} other {# कीफ़्रेम कैप्चर हुए}}",
+		"avgConfidence": "{percent}% औसत कॉन्फ़िडेंस",
+		"framesLost": "{count, plural, one {# फ़्रेम छूटा} other {# फ़्रेम छूटे}}",
+		"positionOffset": "पोज़िशन ऑफ़सेट",
+		"xOffset": "X ऑफ़सेट",
+		"yOffset": "Y ऑफ़सेट",
+		"transformOptions": "ट्रांसफ़ॉर्म विकल्प",
+		"scale": "स्केल",
+		"rotation": "रोटेशन",
+		"applyToClip": "क्लिप पर ट्रैकिंग लागू करें",
+		"applied": "ट्रैकिंग लागू हुई",
+		"remove": "ट्रैकिंग हटाएँ",
+		"retrack": "दूसरी सेटिंग्स के साथ फिर से ट्रैक करें",
+		"footer": "ग्राफ़िक्स, टेक्स्ट या इफ़ेक्ट पिन करने के लिए ऑब्जेक्ट ट्रैक करें"
+	},
+	"autoReframeSection": {
+		"initializing": "शुरू हो रहा है...",
+		"loadingEngine": "AI इंजन लोड हो रहा है...",
+		"resizedNoSource": "प्रोजेक्ट का आकार बदला गया (विश्लेषण के लिए कोई वीडियो सोर्स नहीं)",
+		"loadingVideo": "विश्लेषण के लिए वीडियो लोड हो रहा है...",
+		"analyzingFrames": "वीडियो फ़्रेम का विश्लेषण हो रहा है...",
+		"applyingKeyframes": "क्रॉप कीफ़्रेम लागू हो रहे हैं...",
+		"complete": "पूरा हुआ!",
+		"errors": {
+			"engineUnavailable": "इंजन उपलब्ध नहीं है",
+			"clipNotFound": "क्लिप नहीं मिली",
+			"loadVideoFailed": "वीडियो लोड नहीं हो सका",
+			"analysisFailed": "विश्लेषण विफल रहा",
+			"unknown": "अज्ञात त्रुटि"
+		},
+		"toast": {
+			"appliedTitle": "ऑटो रीफ़्रेम लागू हुआ",
+			"appliedBody": "{count, plural, one {{target} ({width}x{height}) के लिए # क्रॉप कीफ़्रेम लागू हुआ} other {{target} ({width}x{height}) के लिए # क्रॉप कीफ़्रेम लागू हुए}}",
+			"failedTitle": "ऑटो रीफ़्रेम विफल रहा"
+		},
+		"platformPresets": "प्लेटफ़ॉर्म प्रीसेट",
+		"aspectRatio": "आस्पेक्ट रेशियो",
+		"trackingSpeed": "ट्रैकिंग स्पीड",
+		"smoothing": "स्मूदिंग",
+		"centerBias": "सेंटर की ओर झुकाव",
+		"followSubject": "सब्जेक्ट को फ़ॉलो करें",
+		"analyzing": "विश्लेषण हो रहा है...",
+		"appliedReanalyze": "लागू हुआ - फिर से विश्लेषण के लिए क्लिक करें",
+		"analyzeAndReframe": "विश्लेषण करें और रीफ़्रेम करें",
+		"output": "आउटपुट: {width} x {height}"
+	},
+	"scene3DSection": {
+		"keyframeAt": "{time}s पर {property} का कीफ़्रेम",
+		"colour": "रंग",
+		"opacity": "अपारदर्शिता",
+		"positionM": "पोज़िशन (m)",
+		"surface": {
+			"title": "सतह",
+			"clear": "साफ़ करें",
+			"appliesTo": "किस पर लागू",
+			"everyMesh": "हर मेश",
+			"roughness": "खुरदरापन",
+			"metalness": "धात्विकता",
+			"texture": "टेक्सचर",
+			"fromUrl": "URL से",
+			"none": "कोई नहीं",
+			"tile": "टाइल",
+			"driftX": "ड्रिफ़्ट X",
+			"driftY": "ड्रिफ़्ट Y"
+		},
+		"scene": {
+			"viewport": "व्यूपोर्ट",
+			"width": "चौड़ाई",
+			"height": "ऊँचाई",
+			"centerX": "सेंटर X",
+			"centerY": "सेंटर Y",
+			"fillCanvas": "कैनवास भरें",
+			"camera": "कैमरा",
+			"lookAtM": "किस ओर देखे (m)",
+			"fieldOfView": "फ़ील्ड ऑफ़ व्यू",
+			"follow": "फ़ॉलो करें",
+			"followNothing": "कुछ नहीं (पॉइंट ऑफ़ इंटरेस्ट इस्तेमाल करें)",
+			"followMotion": "मोशन",
+			"followAim": "निशाना (जगह पर पैन और टिल्ट)",
+			"followTrack": "ट्रैक (साथ चले)",
+			"unitsHint": "1 यूनिट = 1 मीटर, ज़मीन y = 0 पर है। एक व्यक्ति लगभग {height} m लंबा होता है।",
+			"followingHint": "कैमरा एक ऑब्जेक्ट को फ़ॉलो कर रहा है, इसलिए वह पॉइंट ऑफ़ इंटरेस्ट के बजाय उसी पर निशाना लगाता है।",
+			"background": "बैकग्राउंड",
+			"transparent": "पारदर्शी",
+			"lights": "लाइट्स",
+			"ambient": "एम्बिएंट",
+			"keyIntensity": "की लाइट की तीव्रता",
+			"keyPositionM": "की लाइट की पोज़िशन (m)"
+		},
+		"object": {
+			"scene": "सीन",
+			"pickScene": "एक सीन चुनें…",
+			"notBound": "किसी सीन से जुड़ा नहीं है, इसलिए अभी कुछ रेंडर नहीं होता।",
+			"kinds": {
+				"shape": "आकृति",
+				"model": "मॉडल",
+				"presenter": "प्रेज़ेंटर"
+			},
+			"primitive": "प्रिमिटिव",
+			"primitives": {
+				"box": "बॉक्स",
+				"sphere": "गोला",
+				"plane": "प्लेन",
+				"cylinder": "सिलिंडर",
+				"cone": "शंकु"
+			},
+			"presenterModel": "प्रेज़ेंटर मॉडल",
+			"model": "मॉडल",
+			"libraryCharacter": "लाइब्रेरी कैरेक्टर",
+			"useLibraryCharacter": "लाइब्रेरी का 3D कैरेक्टर इस्तेमाल करें…",
+			"importedAsset": "इंपोर्ट किया गया एसेट",
+			"usingUrlBelow": "नीचे दिया URL इस्तेमाल हो रहा है",
+			"pickModel": "एक मॉडल चुनें…",
+			"importHint": "एसेट पैनल में .glb, .gltf या .vrm इंपोर्ट करें, लाइब्रेरी कैरेक्टर चुनें, या URL पेस्ट करें।",
+			"modelUrl": "मॉडल URL",
+			"applyUrl": "URL लागू करें",
+			"rig": "रिग: {kind} · लिप-सिंक: {lipSync}",
+			"rigClips": "क्लिप: {names}",
+			"noMouthShapes": "इस मॉडल में मुँह के शेप नहीं हैं, इसलिए यह लिप-सिंक नहीं कर सकता। इसके बजाय VRM या ओवरले प्रेज़ेंटर इस्तेमाल करें।",
+			"showingPart": "“{node}” हिस्सा दिखाया जा रहा है। इसकी पोज़िशन फ़ाइल में तय जगह से ऑफ़सेट है, इसलिए 0 इसे अपनी जगह पर रखता है।",
+			"useOnePart": "एक हिस्सा इस्तेमाल करें",
+			"wholeModel": "{count, plural, one {पूरा मॉडल (# हिस्सा)} other {पूरा मॉडल (# हिस्से)}}",
+			"heldBy": "किसने पकड़ा है",
+			"notAttached": "जुड़ा नहीं है",
+			"bone": "बोन",
+			"heldByHint": "पोज़ देने के बाद उस कैरेक्टर के हाथ के साथ चलता है। कुछ उठाने के लिए इसे लिफ़्ट ऐक्शन के साथ इस्तेमाल करें।",
+			"lookingAt": "किस ओर देख रहा है",
+			"lookCamera": "कैमरा",
+			"lookStraight": "सीधे सामने",
+			"lookHint": "अगर दो प्रेज़ेंटर दोनों कैमरा पर छोड़े गए हैं, तो वे दर्शक को देखते हुए आपस में बात करेंगे।",
+			"speechLines": "{count, plural, one {# लाइन, आख़िरी {end}s पर खत्म होती है। चुप्पी वाले हिस्सों में यह कैरेक्टर सुन रहा होता है।} other {# लाइनें, आख़िरी {end}s पर खत्म होती है। चुप्पी वाले हिस्सों में यह कैरेक्टर सुन रहा होता है।}}",
+			"transform": "ट्रांसफ़ॉर्म",
+			"keyframeCount": "{count, plural, one {# कीफ़्रेम} other {# कीफ़्रेम}}",
+			"rotationDeg": "रोटेशन (°)",
+			"scaleX": "स्केल (×)",
+			"keyedHint": "वैल्यू टाइप करने से बेस पोज़ बदलता है। कीफ़्रेम वाले चैनल पर कीफ़्रेम ही लागू होते हैं — नई वैल्यू बनाए रखने के लिए प्लेहेड पर फिर से कीफ़्रेम बनाएँ।",
+			"actions": "ऐक्शन",
+			"actionsHint": "सिर्फ़ वही जो इस रिग के साथ आते हैं। प्लेहेड पर जोड़े जाते हैं; ऐक्शन के बीच कैरेक्टर अपनी आइडल क्लिप पर लौट आता है।",
+			"measuredSize": "मापा गया आकार",
+			"personHeight": "एक व्यक्ति की ऊँचाई का {ratio}×।"
+		},
+		"take": {
+			"title": "टेक",
+			"nothingRecorded": "कुछ रिकॉर्ड नहीं हुआ।",
+			"summary": "{duration}s · {samples, plural, one {# सैंपल} other {# सैंपल}} → {keyframes, plural, one {# कीफ़्रेम} other {# कीफ़्रेम}}, {cycles, plural, one {# साइकिल} other {# साइकिल}}",
+			"stop": "{count, plural, one {रिकॉर्डिंग रोकें (# सैंपल)} other {रिकॉर्डिंग रोकें (# सैंपल)}}",
+			"recordingHint": "चलने के लिए WASD या ऐरो, दौड़ने के लिए Shift। {time}s से रिकॉर्डिंग हो रही है।",
+			"gait": "चाल",
+			"walk": "चलना",
+			"jog": "जॉगिंग",
+			"run": "दौड़ना",
+			"record": "{time}s से टेक रिकॉर्ड करें",
+			"replaceHint": "इस ऑब्जेक्ट के कीफ़्रेम और साइकिल को परफ़ॉर्मेंस से बदल देता है।"
+		}
+	},
+	"aiImageInspectorSection": {
+		"modes": {
+			"t2i": {
+				"label": "टेक्स्ट से इमेज",
+				"hint": "इसका वर्णन करें और Qwen-Image इसे बना देगा। इमेज में लिखा टेक्स्ट पढ़ने लायक आता है।"
+			},
+			"i2i": {
+				"label": "इमेज से इमेज",
+				"hint": "एक तस्वीर से शुरू करें और जो बदलाव चाहिए उसका वर्णन करें।"
+			},
+			"compose": {
+				"label": "सीन बनाएं",
+				"hint": "एक अवतार, ऑब्जेक्ट और बैकग्राउंड को एक तस्वीर में मिलाएं, जिन्हें आपका प्रॉम्प्ट जोड़ता है।"
+			}
+		},
+		"generateFailed": "जनरेट नहीं हो सका",
+		"finishedWithoutImage": "जनरेशन बिना इमेज के पूरा हुआ।",
+		"blockerPrompt": "जो इमेज चाहिए उसका वर्णन करें।",
+		"blockerStart": "शुरुआती इमेज चुनें।",
+		"blockerReferences": "कम से कम एक अवतार, ऑब्जेक्ट या रेफ़रेंस इमेज जोड़ें।",
+		"signupDetail": "AI तस्वीरें हमारे सर्वर पर बनती हैं, जिसके लिए अकाउंट चाहिए।",
+		"prompt": "प्रॉम्प्ट",
+		"promptPlaceholderCompose": "तस्वीर 1 का व्यक्ति, तस्वीर 2 का प्रोडक्ट पकड़े हुए, तस्वीर 3 के सामने",
+		"promptPlaceholder": "तस्वीर में क्या दिखना चाहिए",
+		"startFrom": "यहां से शुरू करें",
+		"avatar": "अवतार",
+		"new": "नया",
+		"noAvatar": "कोई अवतार नहीं",
+		"objects": "ऑब्जेक्ट",
+		"noObjects": "आपकी लाइब्रेरी में अभी कोई ऑब्जेक्ट नहीं है।",
+		"otherReferences": "अन्य रेफ़रेंस",
+		"referencePlaceholder": "बैकग्राउंड या रेफ़रेंस इमेज का URL",
+		"add": "जोड़ें",
+		"shape": "आकार",
+		"holdFor": "अवधि (s)",
+		"references": "रेफ़रेंस ({count}) — पहले तस्वीर 1",
+		"picture": "तस्वीर {number}",
+		"cancel": "रद्द करें",
+		"regenerate": "फिर से जनरेट करें",
+		"generate": "जनरेट करें",
+		"deleteFailed": "हटाया नहीं जा सका",
+		"delete": "यह AI इमेज हटाएं"
+	},
+	"presenterSetupFields": {
+		"uploadFailed": "अपलोड विफल",
+		"characterUploadFailed": "कैरेक्टर इमेज अपलोड नहीं हो सकी।",
+		"vrmUploadedTitle": "VRM अपलोड हो गया",
+		"vrmUploadedBody": "कस्टम अवतार इस्तेमाल के लिए तैयार है।",
+		"vrmUploadFailed": "VRM फ़ाइल अपलोड नहीं हो सकी।",
+		"mode": "मोड",
+		"modeAvatar": "3D अवतार",
+		"modeTalkingObject": "बोलने वाला ऑब्जेक्ट / कैरेक्टर",
+		"chooseAvatar": "अवतार चुनें",
+		"browseMore": "और देखें",
+		"createYourOwn": "अपना बनाएं",
+		"libraryCharacter": "लाइब्रेरी कैरेक्टर",
+		"libraryPlaceholder": "लाइब्रेरी का 3D कैरेक्टर इस्तेमाल करें…",
+		"source": "स्रोत",
+		"sourcePreset": "प्रीसेट अवतार",
+		"sourceCustom": "कस्टम VRM अपलोड करें",
+		"replaceVrm": ".vrm फ़ाइल बदलें",
+		"uploadVrm": ".vrm फ़ाइल अपलोड करें",
+		"createAt": "<link>M3 Character Studio</link> पर एक बनाएं और .vrm के रूप में एक्सपोर्ट करें",
+		"sourceAi": "AI से बना",
+		"sourceUpload": "अपलोड की गई इमेज",
+		"render": "रेंडर",
+		"render2d": "2.5D (ब्राउज़र में)",
+		"render3d": "3D (GLB)",
+		"propPlaceholder": "प्रॉप का विषय, जैसे एक दोस्ताना बोलता सिक्का",
+		"replaceCharacter": "कैरेक्टर इमेज बदलें",
+		"uploadCharacter": "कैरेक्टर इमेज अपलोड करें",
+		"characterAlt": "कैरेक्टर",
+		"mouthKit": "मुंह किट",
+		"mouthDefault": "डिफ़ॉल्ट कार्टून",
+		"glbPlaceholder": "15 Oculus viseme morphs वाला .glb URL",
+		"placement": "प्लेसमेंट",
+		"placementOverlay": "ओवरले — फ़्रेम के ऊपर एक कट-आउट",
+		"placementInScene": "3D सीन में — दुनिया में खड़ा",
+		"inSceneHint": "अवतार सीन के अंदर लाइव रेंडर होता है और उसका कैमरा और रोशनी साझा करता है, इसलिए स्थिति और आकार यहां नहीं, 3D इंस्पेक्टर में मीटर में सेट होते हैं।",
+		"position": "स्थिति",
+		"positions": {
+			"corner": "कोना",
+			"side": "किनारा",
+			"center": "बीच",
+			"full": "पूरा"
+		},
+		"size": "आकार"
+	},
+	"presenterPanel": {
+		"scriptRequiredTitle": "स्क्रिप्ट ज़रूरी है",
+		"scriptRequiredBody": "प्रेज़ेंटर को जो बोलना है वह टेक्स्ट लिखें या जनरेट करें।",
+		"contextUnavailableTitle": "संदर्भ उपलब्ध नहीं",
+		"contextUnavailableBody": "मौजूदा URL से एडिटर का संदर्भ तय नहीं हो सका।",
+		"synthesizing": "आवाज़ बनाई जा रही है…",
+		"baking": "प्रेज़ेंटर वीडियो बनाया जा रहा है…",
+		"adding": "टाइमलाइन में जोड़ा जा रहा है…",
+		"addedTitle": "प्रेज़ेंटर जोड़ा गया",
+		"addedInScene": "अवतार अपनी ऑडियो और कैप्शन के साथ 3D सीन में खड़ा है। इसे 3D इंस्पेक्टर में मीटर में रखें।",
+		"addedOverlay": "इंस्पेक्टर में इसका कैरेक्टर, स्क्रिप्ट या आवाज़ बदलने के लिए क्लिप चुनें।",
+		"failedTitle": "विफल",
+		"failedBody": "प्रेज़ेंटर नहीं जोड़ा जा सका। विवरण के लिए कंसोल देखें।",
+		"title": "AI प्रेज़ेंटर",
+		"intro": "एक 3D अवतार या बोलने वाला कैरेक्टर जोड़ें जो वीडियो पर आपकी स्क्रिप्ट बोले।",
+		"truncated": "स्क्रिप्ट ~{script}s की है लेकिन टाइमलाइन सिर्फ़ {timeline}s की है। प्रेज़ेंटर कट जाएगा।",
+		"voiceHint": "आप आगे जो प्रेज़ेंटर जोड़ेंगे, वह इस भाषा और आवाज़ में बोलेगा। हर प्रेज़ेंटर की अपनी आवाज़ रहती है, जिसे इंस्पेक्टर से बदला जा सकता है।",
+		"generating": "प्रेज़ेंटर जनरेट हो रहा है…",
+		"add": "प्रेज़ेंटर को टाइमलाइन में जोड़ें",
+		"dragHint": "शुरुआत में जोड़ने के लिए दबाएँ, या टाइमलाइन पर खींचें ताकि वह वहीं से शुरू हो"
+	},
+	"musicLibraryPanel": {
+		"useForClip": "इस क्लिप के लिए इस्तेमाल करें",
+		"addAsNewClip": "नई क्लिप के रूप में जोड़ें",
+		"addToTimeline": "टाइमलाइन में जोड़ें",
+		"loadFailed": "वह साउंड लोड नहीं हो सका",
+		"importFailed": "वह साउंड इंपोर्ट नहीं हो सका",
+		"addedNewTrack": "नए ऑडियो ट्रैक पर जोड़ा गया",
+		"addFailed": "वह साउंड जोड़ा नहीं जा सका",
+		"addedToTimeline": "टाइमलाइन में जोड़ा गया",
+		"replaceFailed": "यह क्लिप बदली नहीं जा सकी",
+		"replaced": "क्लिप का ऑडियो बदला गया",
+		"header": "संगीत और SFX",
+		"royaltyFree": "रॉयल्टी-फ़्री साउंड",
+		"swapHint": "इस क्लिप का साउंड बदलता है और टाइमलाइन पर उसकी जगह बनाए रखता है।",
+		"addHint": "एक अलग क्लिप जोड़ता है।",
+		"music": "संगीत",
+		"soundFx": "साउंड इफ़ेक्ट",
+		"searchPlaceholder": "साउंड खोजें...",
+		"all": "सभी",
+		"noSounds": "कोई साउंड नहीं मिला",
+		"adjustFilters": "फ़िल्टर बदलकर देखें",
+		"tracksAvailable": "{count, plural, one {# ट्रैक उपलब्ध} other {# ट्रैक उपलब्ध}}",
+		"effectsAvailable": "{count, plural, one {# इफ़ेक्ट उपलब्ध} other {# इफ़ेक्ट उपलब्ध}}",
+		"genres": {
+			"electronic": "इलेक्ट्रॉनिक",
+			"cinematic": "सिनेमैटिक",
+			"pop": "पॉप",
+			"rock": "रॉक",
+			"hip-hop": "हिप-हॉप",
+			"jazz": "जैज़",
+			"classical": "शास्त्रीय",
+			"ambient": "एम्बिएंट",
+			"lofi": "लो-फ़ाई",
+			"corporate": "कॉर्पोरेट",
+			"upbeat": "जोशीला",
+			"dramatic": "नाटकीय"
+		},
+		"sfxCategories": {
+			"transitions": "ट्रांज़िशन",
+			"whoosh": "व्हूश",
+			"impacts": "इम्पैक्ट",
+			"ui": "UI साउंड",
+			"nature": "प्रकृति",
+			"human": "मानव",
+			"mechanical": "मशीनी",
+			"musical": "संगीतमय",
+			"cartoon": "कार्टून",
+			"horror": "हॉरर",
+			"sci-fi": "साइ-फ़ाई"
+		},
+		"moods": {
+			"happy": "खुश",
+			"sad": "उदास",
+			"energetic": "ऊर्जावान",
+			"calm": "शांत",
+			"tense": "तनावपूर्ण",
+			"romantic": "रोमांटिक",
+			"inspiring": "प्रेरक",
+			"mysterious": "रहस्यमय",
+			"playful": "चंचल",
+			"dark": "गहरा",
+			"bright": "चमकीला",
+			"nostalgic": "पुरानी यादों वाला"
+		}
+	},
+	"historyPanel": {
+		"title": "इतिहास",
+		"undo": "पूर्ववत करें ({count})",
+		"redo": "फिर से करें ({count})",
+		"snapshots": "स्नैपशॉट ({count})",
+		"noSnapshots": "कोई स्नैपशॉट सहेजा नहीं गया",
+		"restoreSnapshot": "यह स्नैपशॉट बहाल करें",
+		"deleteSnapshot": "स्नैपशॉट हटाएं",
+		"snapshotName": "स्नैपशॉट का नाम...",
+		"save": "सहेजें",
+		"createSnapshot": "स्नैपशॉट बनाएं",
+		"noActions": "अभी तक कोई कार्रवाई नहीं",
+		"howMade": "यह कैसे बना",
+		"openOrUnfork": "पैरेंट खोलें या इस पंक्ति का फ़ॉर्क हटाएं",
+		"restoreFallback": "इस फ़ील्ड के लिए पाइपलाइन का मान वापस लाएं",
+		"reapply": "यह फ़ील्ड फिर से लागू करें",
+		"openParent": "पैरेंट खोलें",
+		"unfork": "इस पंक्ति का फ़ॉर्क हटाएं",
+		"recentEdits": "हाल के बदलाव",
+		"currentState": "मौजूदा स्थिति",
+		"undoToHere": "यहां तक पूर्ववत करें",
+		"redoToHere": "यहां तक फिर से करें",
+		"grouped": "समूहित",
+		"clip": "क्लिप",
+		"actions": "{count, plural, one {# कार्रवाई} other {# कार्रवाइयां}}",
+		"redoable": "{count} फिर से करने योग्य"
+	},
+	"photoEditorSection": {
+		"adjustments": {
+			"exposure": "एक्सपोज़र",
+			"brightness": "चमक",
+			"contrast": "कंट्रास्ट",
+			"saturation": "सैचुरेशन",
+			"temperature": "तापमान",
+			"highlights": "हाइलाइट्स",
+			"shadows": "शैडो",
+			"vibrance": "वाइब्रेंस"
+		},
+		"notLoaded": "उस इमेज के पिक्सेल लोड नहीं हैं, इसलिए खोलने को कुछ नहीं है।",
+		"cloneSourceSet": "क्लोन स्रोत सेट हो गया। उससे पेंट करने के लिए फिर क्लिक करें।",
+		"layerLocked": "वह लेयर लॉक है।",
+		"retouchFailed": "वह रीटच लागू नहीं हो सका।",
+		"compositeFailed": "कंपोज़िट रेंडर नहीं हो सका।",
+		"clipUpdated": "क्लिप अब संपादित फ़ोटो इस्तेमाल करती है। पूर्ववत करने पर मूल वापस आ जाता है।",
+		"renderedAs": "मीडिया लाइब्रेरी में “{name}” के रूप में रेंडर किया गया; क्लिप नहीं बदली गई।",
+		"intro": "कंपोज़िट, रीटच और एडजस्ट करने के लिए इस इमेज को लेयर स्टैक के रूप में खोलें। संपादित नतीजा इस क्लिप पर एक नई इमेज के रूप में लौटता है।",
+		"opening": "खोला जा रहा है…",
+		"editAsLayers": "लेयर के रूप में संपादित करें",
+		"cloneHint": "स्रोत सेट करने के लिए Alt+क्लिक करें, फिर उससे पेंट करने के लिए क्लिक करें।",
+		"clickHint": "चुना गया टूल उस जगह लागू करने के लिए इमेज पर क्लिक करें।",
+		"selectLayer": "रीटच करने के लिए एक लेयर चुनें।",
+		"adjustmentsTitle": "एडजस्टमेंट",
+		"flattening": "फ़्लैटन हो रहा है…",
+		"flatten": "फ़्लैटन करें",
+		"rendering": "रेंडर हो रहा है…",
+		"applyToClip": "क्लिप पर लागू करें"
+	},
+	"photoLayersSection": {
+		"hideLayer": "लेयर छिपाएं",
+		"showLayer": "लेयर दिखाएं",
+		"unlockLayer": "लेयर अनलॉक करें",
+		"lockLayer": "लेयर लॉक करें",
+		"types": {
+			"image": "इमेज",
+			"adjustment": "एडजस्टमेंट",
+			"text": "टेक्स्ट",
+			"shape": "आकृति",
+			"smart": "स्मार्ट"
+		},
+		"noLayers": "कोई लेयर नहीं",
+		"addLayer": "लेयर जोड़ें",
+		"layers": "लेयर ({count})",
+		"addNewLayer": "नई लेयर जोड़ें",
+		"properties": "लेयर गुण",
+		"duplicateLayer": "लेयर की कॉपी बनाएं",
+		"duplicate": "कॉपी बनाएं",
+		"deleteLayer": "लेयर हटाएं",
+		"delete": "हटाएं"
+	},
+	"motionSection": {
+		"toastTitle": "मोशन",
+		"applyFailed": "मोशन लागू नहीं किया जा सका।",
+		"trackingLost": "ट्रैकिंग ने टारगेट खो दिया, इसलिए क्लिप एक तय जगह पर रुकी है।",
+		"look": "लुक",
+		"looks": {
+			"clean": "साफ़",
+			"punchy": "दमदार",
+			"playful": "चंचल",
+			"corporate": "कॉर्पोरेट",
+			"cinematic": "सिनेमैटिक"
+		},
+		"customHint": "इस क्लिप में हाथ से बनाए कीफ़्रेम हैं। नीचे कोई नॉब बदलने पर वे लुक के मोशन से बदल जाएँगे।",
+		"lookHint": "लुक हर क्लिप का मोशन, रंग और टाइमिंग तय करता है। इस क्लिप के लिए इसे बदलने के लिए नीचे कोई नॉब बदलें।",
+		"advanced": "एडवांस्ड",
+		"knobs": {
+			"enter": "एंट्री",
+			"rest": "ठहराव",
+			"idle": "आइडल",
+			"exit": "एग्ज़िट",
+			"frame": "फ़्रेम",
+			"path": "पाथ",
+			"emphasis": "ज़ोर",
+			"speed": "गति"
+		},
+		"custom": "कस्टम",
+		"follow": "फ़ॉलो",
+		"followOptions": {
+			"none": "कोई नहीं",
+			"face": "चेहरा",
+			"hand": "हाथ",
+			"custom": "कस्टम क्षेत्र"
+		},
+		"toggles": {
+			"shadow": "शैडो",
+			"avoidFace": "चेहरे से बचें",
+			"sound": "साउंड",
+			"snapToBeat": "बीट पर स्नैप"
+		},
+		"project": "प्रोजेक्ट",
+		"graphicsSounds": "ग्राफ़िक्स की आवाज़ें",
+		"saveAsMine": "मेरे ग्राफ़िक के रूप में सेव करें",
+		"nameGraphic": "इस ग्राफ़िक को नाम दें",
+		"save": "सेव करें",
+		"cancel": "रद्द करें",
+		"savedTitle": "सेव हो गया",
+		"savedBody": "\"{name}\" मोशन ग्राफ़िक्स में मेरे के तहत है।",
+		"savedLocalTitle": "इस ब्राउज़र में सेव हो गया",
+		"savedLocalBody": "\"{name}\" मोशन ग्राफ़िक्स में मेरे के तहत है। इसे अपने अकाउंट में रखने के लिए साइन अप करें।",
+		"saveFailed": "ग्राफ़िक सेव नहीं किया जा सका।",
+		"options": {
+			"none": "कोई नहीं",
+			"fade": "फ़ेड",
+			"fly-left": "बाएँ से उड़कर",
+			"fly-right": "दाएँ से उड़कर",
+			"fly-top": "ऊपर से उड़कर",
+			"fly-bottom": "नीचे से उड़कर",
+			"drop": "ड्रॉप",
+			"pop": "पॉप",
+			"orbit": "ऑर्बिट",
+			"spin-in": "घूमकर आना",
+			"unfold": "खुलना",
+			"pip-tl": "PiP ऊपर बाएँ",
+			"pip-tr": "PiP ऊपर दाएँ",
+			"pip-bl": "PiP नीचे बाएँ",
+			"pip-br": "PiP नीचे दाएँ",
+			"left": "बाएँ",
+			"right": "दाएँ",
+			"top": "ऊपर",
+			"bottom": "नीचे",
+			"center": "बीच में",
+			"full": "पूरा",
+			"float": "तैरना",
+			"bob": "ऊपर-नीचे",
+			"breathe": "साँस",
+			"sway": "झूलना",
+			"drift": "धीमे बहना",
+			"fly-back": "पीछे उड़ना",
+			"shrink": "सिकुड़ना",
+			"drop-out": "नीचे गिरना",
+			"spin-out": "घूमकर जाना",
+			"rounded": "गोल कोने",
+			"circle": "गोला",
+			"pill": "पिल",
+			"phone": "फ़ोन",
+			"laptop": "लैपटॉप",
+			"polaroid": "पोलरॉइड",
+			"glass": "ग्लास",
+			"arc": "आर्क",
+			"spiral": "सर्पिल",
+			"figure8": "आठ का आकार",
+			"bounce": "उछाल",
+			"zigzag": "ज़िगज़ैग",
+			"shake": "हिलना",
+			"pulse": "पल्स",
+			"glow": "चमक",
+			"tilt3d": "3D झुकाव",
+			"flip3d": "3D फ़्लिप",
+			"slow": "धीमी",
+			"normal": "सामान्य",
+			"fast": "तेज़"
+		}
+	},
+	"emphasisAnimationSection": {
+		"none": "कोई नहीं",
+		"reset": "रीसेट करें",
+		"categories": {
+			"attention": "ध्यान",
+			"movement": "हलचल",
+			"rotation": "घुमाव",
+			"distortion": "विकृति",
+			"zoomPan": "ज़ूम और पैन"
+		},
+		"animations": {
+			"pulse": {
+				"label": "पल्स",
+				"description": "हल्का साँस जैसा स्केल इफ़ेक्ट"
+			},
+			"heartbeat": {
+				"label": "धड़कन",
+				"description": "दिल जैसी दोहरी धड़कन"
+			},
+			"flash": {
+				"label": "फ़्लैश",
+				"description": "अपारदर्शिता का पल्स इफ़ेक्ट"
+			},
+			"glow": {
+				"label": "चमक",
+				"description": "स्केल और अपारदर्शिता का पल्स"
+			},
+			"breathe": {
+				"label": "साँस",
+				"description": "धीमा, शांत स्केल इफ़ेक्ट"
+			},
+			"shake": {
+				"label": "हिलना",
+				"description": "तेज़ी से दाएँ-बाएँ हिलना"
+			},
+			"bounce": {
+				"label": "उछाल",
+				"description": "ऊपर-नीचे उछलना"
+			},
+			"float": {
+				"label": "तैरना",
+				"description": "हल्का तैरता मोशन"
+			},
+			"vibrate": {
+				"label": "कंपन",
+				"description": "छोटी-छोटी बेतरतीब हलचल"
+			},
+			"wave": {
+				"label": "लहर",
+				"description": "लहर जैसा मोशन"
+			},
+			"spin": {
+				"label": "घूमना",
+				"description": "लगातार घुमाव"
+			},
+			"swing": {
+				"label": "झूला",
+				"description": "पेंडुलम जैसा घुमाव"
+			},
+			"wobble": {
+				"label": "डगमगाना",
+				"description": "घुमाव के साथ डगमगाना"
+			},
+			"tilt": {
+				"label": "झुकाव",
+				"description": "धीमा झुकने वाला मोशन"
+			},
+			"tada": {
+				"label": "टाडा",
+				"description": "ध्यान खींचने वाली हलचल"
+			},
+			"jello": {
+				"label": "जेली",
+				"description": "जेली जैसा दबने वाला इफ़ेक्ट"
+			},
+			"rubber-band": {
+				"label": "रबर बैंड",
+				"description": "खिंचने वाला रबर इफ़ेक्ट"
+			},
+			"flicker": {
+				"label": "टिमटिमाना",
+				"description": "बेतरतीब ढंग से दिखना-छिपना"
+			},
+			"zoom-pulse": {
+				"label": "ज़ूम पल्स",
+				"description": "स्केल अंदर और बाहर"
+			},
+			"focus-zoom": {
+				"label": "फ़ोकस ज़ूम",
+				"description": "किसी बिंदु पर ज़ूम और वापस"
+			},
+			"ken-burns": {
+				"label": "Ken Burns",
+				"description": "पैन के साथ धीमा ज़ूम"
+			},
+			"pan-left": {
+				"label": "बाएँ पैन",
+				"description": "बाईं ओर धीमा पैन"
+			},
+			"pan-right": {
+				"label": "दाएँ पैन",
+				"description": "दाईं ओर धीमा पैन"
+			},
+			"pan-up": {
+				"label": "ऊपर पैन",
+				"description": "ऊपर की ओर धीमा पैन"
+			},
+			"pan-down": {
+				"label": "नीचे पैन",
+				"description": "नीचे की ओर धीमा पैन"
+			}
+		},
+		"speed": "गति",
+		"intensity": "तीव्रता",
+		"loop": "एनिमेशन लूप करें",
+		"timing": "टाइमिंग",
+		"clipLength": "क्लिप: {time}",
+		"startTime": "शुरू होने का समय",
+		"duration": "अवधि",
+		"fullClip": "पूरी क्लिप",
+		"resetFullClip": "पूरी क्लिप पर रीसेट करें",
+		"focusZoomSettings": "फ़ोकस ज़ूम सेटिंग्स",
+		"zoomScale": "ज़ूम स्केल",
+		"holdDuration": "रुकने की अवधि",
+		"focusPoint": "फ़ोकस बिंदु",
+		"xPosition": "X स्थिति",
+		"yPosition": "Y स्थिति",
+		"points": {
+			"tl": "↖",
+			"tc": "↑",
+			"tr": "↗",
+			"ml": "←",
+			"c": "•",
+			"mr": "→",
+			"bl": "↙",
+			"bc": "↓",
+			"br": "↘"
+		},
+		"footer": "ज़ोर वाले एनिमेशन तब चलते हैं जब क्लिप दिख रही हो (एंट्री/एग्ज़िट के दौरान नहीं)"
+	},
+	"particleEffectsSection": {
+		"selectPreset": "इफ़ेक्ट प्रीसेट चुनें...",
+		"add": "जोड़ें",
+		"emptyTitle": "कोई पार्टिकल इफ़ेक्ट नहीं जोड़ा गया",
+		"emptyHint": "इफ़ेक्ट जोड़ने के लिए ऊपर एक प्रीसेट चुनें",
+		"preview": "इफ़ेक्ट का प्रीव्यू",
+		"enable": "चालू करें",
+		"disable": "बंद करें",
+		"remove": "इफ़ेक्ट हटाएँ",
+		"startTime": "शुरू होने का समय (s)",
+		"duration": "अवधि (s)",
+		"settings": "पार्टिकल सेटिंग्स",
+		"particleCount": "पार्टिकल की संख्या: {value}",
+		"speed": "गति: {value}",
+		"gravity": "गुरुत्व: {value}",
+		"emissionRate": "उत्सर्जन दर: {value}",
+		"minSize": "न्यूनतम आकार: {value}",
+		"maxSize": "अधिकतम आकार: {value}",
+		"turbulence": "अशांति: {value}",
+		"blendMode": "ब्लेंड मोड",
+		"blend": {
+			"normal": "नॉर्मल",
+			"add": "एडिटिव",
+			"multiply": "मल्टिप्लाई",
+			"screen": "स्क्रीन"
+		},
+		"colors": "रंग ({count})",
+		"addColor": "रंग जोड़ें",
+		"removeColor": "रंग हटाएँ",
+		"types": {
+			"dissolve": "डिज़ॉल्व",
+			"explode": "विस्फोट",
+			"implode": "अंतःस्फोट",
+			"confetti": "कंफ़ेटी",
+			"dust": "धूल",
+			"sparkle": "चमक",
+			"disintegrate": "बिखरना",
+			"pixelate": "पिक्सेलेट",
+			"shatter": "चकनाचूर",
+			"morph": "मॉर्फ़"
+		},
+		"presets": {
+			"dissolve-soft": "हल्का डिज़ॉल्व",
+			"explode-burst": "विस्फोट की लहर",
+			"implode-gather": "अंदर सिमटना",
+			"confetti-celebration": "जश्न की कंफ़ेटी",
+			"dust-ambient": "हवा में धूल",
+			"smoke-drift": "बहता धुआँ",
+			"sparkle-magic": "जादुई चमक",
+			"disintegrate-thanos": "बिखराव",
+			"pixelate-retro": "पिक्सेल ब्रेक",
+			"shatter-glass": "कांच टूटना",
+			"morph-transform": "आकार मॉर्फ़",
+			"fire-trail": "आग की लकीर",
+			"snow-fall": "बर्फ़बारी"
+		}
+	},
+	"nestedSequenceSection": {
+		"title": "नेस्टेड सीक्वेंस",
+		"subtitle": "चुनी गई क्लिप से कंपाउंड क्लिप बनाएँ",
+		"clipCount": "{count, plural, one {# क्लिप} other {# क्लिप}}",
+		"trackCount": "{count, plural, one {# ट्रैक} other {# ट्रैक}}",
+		"instanceCount": "{count, plural, one {# इंस्टेंस} other {# इंस्टेंस}}",
+		"selectedCount": "{count, plural, one {# क्लिप चुनी गई} other {# क्लिप चुनी गईं}}",
+		"flatten": "फ़्लैटन करें",
+		"duplicate": "डुप्लिकेट करें",
+		"create": "कंपाउंड क्लिप बनाएँ",
+		"selectHint": "कंपाउंड क्लिप बनाने के लिए 2 या ज़्यादा क्लिप चुनें",
+		"library": "कंपाउंड क्लिप लाइब्रेरी",
+		"place": "प्लेहेड पर रखें",
+		"placeTitle": "इस कंपाउंड क्लिप की सामग्री प्लेहेड पर डालें",
+		"confirmRename": "नाम सेव करें",
+		"cancelRename": "नाम बदलना रद्द करें",
+		"rename": "नाम बदलें",
+		"delete": "डिलीट करें",
+		"cannotDelete": "डिलीट नहीं कर सकते - इसके इंस्टेंस हैं",
+		"errorNoTrack": "कंपाउंड क्लिप रखने से पहले एक ट्रैक जोड़ें",
+		"errorPlace": "यह कंपाउंड क्लिप नहीं रखी जा सकी",
+		"errorInsert": "कंपाउंड क्लिप की सामग्री नहीं डाली जा सकी",
+		"footer": "क्लिप को दोबारा इस्तेमाल होने वाली कंपाउंड क्लिप में ग्रुप करें"
+	},
+	"transitionInspector": {
+		"direction": "दिशा",
+		"directions": {
+			"left": "बाएँ",
+			"right": "दाएँ",
+			"up": "ऊपर",
+			"down": "नीचे"
+		},
+		"types": {
+			"crossfade": {
+				"name": "क्रॉसफ़ेड",
+				"description": "क्लिप के बीच स्मूद मिश्रण"
+			},
+			"dipToBlack": {
+				"name": "काले में फ़ेड",
+				"description": "काले रंग से होकर फ़ेड"
+			},
+			"dipToWhite": {
+				"name": "सफ़ेद में फ़ेड",
+				"description": "सफ़ेद रंग से होकर फ़ेड"
+			},
+			"wipe": {
+				"name": "वाइप",
+				"description": "एक क्लिप से दूसरी पर वाइप"
+			},
+			"slide": {
+				"name": "स्लाइड",
+				"description": "आने वाली क्लिप जाने वाली क्लिप पर स्लाइड होती है"
+			},
+			"zoom": {
+				"name": "ज़ूम",
+				"description": "क्लिप के बीच ज़ूम ट्रांज़िशन"
+			},
+			"push": {
+				"name": "पुश",
+				"description": "आने वाली क्लिप जाने वाली क्लिप को धकेलती है"
+			}
+		},
+		"appliedTitle": "ट्रांज़िशन लागू हुआ",
+		"appliedBody": "{type} ट्रांज़िशन जोड़ा गया ({duration} s)",
+		"failedTitle": "ट्रांज़िशन विफल",
+		"failedBody": "ट्रांज़िशन लागू नहीं किया जा सका",
+		"removeFailed": "ट्रांज़िशन हटाया नहीं जा सका",
+		"removed": "ट्रांज़िशन हटाया गया",
+		"softness": "कोमलता",
+		"pushOut": "बाहर धकेलें",
+		"scale": "स्केल",
+		"holdDuration": "रुकने की अवधि",
+		"from": "से",
+		"to": "तक",
+		"type": "ट्रांज़िशन का प्रकार",
+		"duration": "अवधि",
+		"parameters": "पैरामीटर",
+		"remove": "ट्रांज़िशन हटाएँ",
+		"apply": "ट्रांज़िशन लागू करें"
+	},
+	"beatSyncSection": {
+		"noClip": "कोई क्लिप नहीं चुनी गई",
+		"title": "बीट सिंक",
+		"analyzing": "बीट का विश्लेषण हो रहा है...",
+		"detect": "ऑडियो से बीट पहचानें",
+		"detectedBpm": "पहचाना गया BPM",
+		"confidence": "भरोसा",
+		"beatMarkers": "बीट मार्कर",
+		"cutTrack": "यह ट्रैक काटें",
+		"every": "हर",
+		"beats": "{count, plural, one {# बीट} other {# बीट}}",
+		"cutOnEvery": "{count, plural, one {हर बीट पर काटें} other {हर # बीट पर काटें}}",
+		"noVideoTrack": "काटने के लिए कोई वीडियो ट्रैक नहीं",
+		"cutDone": "{count, plural, one {बीट पर # बार काटा गया} other {बीट पर # बार काटा गया}}",
+		"noCuts": "कोई कट नहीं हुआ — क्लिप शायद बीट के अंतर से छोटी हैं",
+		"cutFailed": "बीट पर काटा नहीं जा सका",
+		"clear": "बीट मार्कर हटाएँ",
+		"showManual": "मैनुअल BPM सेटिंग्स दिखाएँ",
+		"hideManual": "मैनुअल BPM सेटिंग्स छिपाएँ",
+		"manualBpm": "मैनुअल BPM",
+		"generateGrid": "{bpm} BPM पर बीट ग्रिड जनरेट करें",
+		"selectHint": "बीट का विश्लेषण करने के लिए वीडियो या ऑडियो क्लिप चुनें",
+		"footer": "बीट डिटेक्शन ऑडियो का विश्लेषण करके टेम्पो और बीट की जगहें ढूँढता है। इससे कट, ट्रांज़िशन या इफ़ेक्ट को संगीत के साथ सिंक करें।"
+	},
+	"audioEffectsSection": {
+		"audioClip": "ऑडियो क्लिप: {id}...",
+		"equalizer": "इक्वलाइज़र",
+		"compressor": "कंप्रेसर",
+		"threshold": "थ्रेशोल्ड",
+		"ratio": "अनुपात",
+		"attack": "अटैक",
+		"release": "रिलीज़",
+		"reverb": "रिवर्ब",
+		"roomSize": "कमरे का आकार",
+		"damping": "डैम्पिंग",
+		"wetDry": "वेट/ड्राई",
+		"delay": "डिले",
+		"time": "समय",
+		"feedback": "फ़ीडबैक",
+		"wetLevel": "वेट लेवल"
+	},
+	"audioTextSyncPanel": {
+		"intro": "क्लिप को इस ऑडियो की बीट पर सिंक करें",
+		"detectBeats": "बीट पहचानें",
+		"bpmDetected": "पहचाना गया BPM",
+		"beats": "बीट",
+		"selectTracks": "बीट पर सिंक करने के लिए ट्रैक चुनें:",
+		"noTracks": "क्लिप वाले कोई अन्य ट्रैक नहीं मिले। पहले दूसरे ट्रैक में क्लिप जोड़ें।",
+		"clipCount": "{count, plural, one {# क्लिप} other {# क्लिप}}",
+		"willSync": "{clips} क्लिप {beats} बीट पर सिंक होंगे",
+		"syncSettings": "सिंक सेटिंग्स",
+		"syncMode": "सिंक मोड",
+		"modes": {
+			"smart": {
+				"label": "स्मार्ट",
+				"desc": "अवधि को निकटतम बीट गिनती के अनुसार समायोजित करें"
+			},
+			"onePerBeat": {
+				"label": "प्रति बीट एक",
+				"desc": "हर क्लिप को ठीक एक बीट मिलती है"
+			},
+			"preserveDuration": {
+				"label": "अवधि बनाए रखें",
+				"desc": "मूल अवधि रखें, शुरुआत को बीट पर स्नैप करें"
+			}
+		},
+		"beatSubdivision": "बीट उपविभाजन",
+		"offset": "ऑफ़सेट",
+		"downbeatsOnly": "केवल डाउनबीट",
+		"allBeats": "सभी बीट",
+		"downbeats": "डाउनबीट",
+		"preview": "प्रीव्यू:",
+		"clipN": "क्लिप {n}",
+		"andMore": "...और {count}",
+		"syncing": "सिंक हो रहा है...",
+		"syncClips": "{count} क्लिप को बीट पर सिंक करें",
+		"reanalyze": "बीट फिर से विश्लेषित करें"
+	},
+	"autoCutSilenceSection": {
+		"initializing": "शुरू हो रहा है...",
+		"noSilenceTitle": "कोई साइलेंस नहीं मिला",
+		"noSilenceBody": "मौजूदा सेटिंग्स के साथ कोई साइलेंट हिस्सा नहीं मिला। थ्रेशोल्ड कम करके देखें।",
+		"analysisFailed": "विश्लेषण विफल",
+		"unknownError": "अज्ञात त्रुटि",
+		"preparing": "तैयार हो रहा है...",
+		"silenceRemoved": "साइलेंस हटाया गया",
+		"removedSections": "{count, plural, one {# साइलेंट हिस्सा हटाया गया} other {# साइलेंट हिस्से हटाए गए}}",
+		"cutFailed": "कट विफल",
+		"silenceThreshold": "साइलेंस थ्रेशोल्ड",
+		"thresholdHint": "कम मान ज़्यादा साइलेंस पकड़ते हैं",
+		"minDuration": "न्यूनतम अवधि",
+		"minDurationHint": "पहचानने के लिए न्यूनतम साइलेंस लंबाई",
+		"padBefore": "पहले पैडिंग",
+		"padAfter": "बाद में पैडिंग",
+		"sectionsFound": "मिले साइलेंट हिस्से",
+		"totalSilence": "कुल साइलेंस",
+		"totalOf": "{total}s में से {silence}s ({percent}%)",
+		"analyzing": "विश्लेषण हो रहा है...",
+		"reanalyze": "फिर से विश्लेषण करें",
+		"analyze": "विश्लेषण करें",
+		"cutting": "कट हो रहा है...",
+		"cutCount": "{count} काटें",
+		"tip": "सुझाव: सभी कट एक साथ वापस लेने के लिए Ctrl+Z दबाएँ"
+	},
+	"backgroundRemovalSection": {
+		"modes": {
+			"blur": "ब्लर",
+			"color": "रंग",
+			"image": "इमेज",
+			"transparent": "पारदर्शी"
+		},
+		"readyTitle": "बैकग्राउंड हटाना तैयार",
+		"readyBody": "इफ़ेक्ट प्लेबैक के दौरान लागू होगा",
+		"fallbackTitle": "कम सटीकता वाला विकल्प इस्तेमाल हो रहा है",
+		"fallbackBody": "सेगमेंटेशन मॉडल लोड नहीं हो सका, इसलिए साधारण रंग कटऑफ़ इस्तेमाल हो रहा है। नतीजे मोटे-मोटे होंगे।",
+		"unknownError": "अज्ञात त्रुटि",
+		"processingFailed": "प्रोसेसिंग विफल",
+		"couldNotEnable": "बैकग्राउंड हटाना चालू नहीं हो सका",
+		"disabled": "बैकग्राउंड हटाना बंद किया गया",
+		"mediapipeTitle": "MediaPipe सेल्फ़ी सेगमेंटर — लोगों को अलग करता है।",
+		"fallbackTooltip": "सेगमेंटेशन मॉडल लोड नहीं हो सका, इसलिए साधारण ब्राइटनेस/सैचुरेशन कटऑफ़ इस्तेमाल हो रहा है। किनारे खुरदरे रहेंगे और भरे-भरे बैकग्राउंड साफ़ नहीं हटेंगे।",
+		"segmentationModel": "सेगमेंटेशन मॉडल",
+		"fallbackLabel": "विकल्प (कम सटीकता)",
+		"on": "चालू",
+		"off": "बंद",
+		"backgroundMode": "बैकग्राउंड मोड",
+		"blurAmount": "ब्लर की मात्रा",
+		"backgroundColor": "बैकग्राउंड रंग",
+		"backgroundImage": "बैकग्राउंड इमेज",
+		"chooseImage": "इमेज चुनें",
+		"imageLoaded": "इमेज लोड हो गई",
+		"edgeSmoothing": "किनारों को स्मूद करना",
+		"detectionThreshold": "डिटेक्शन थ्रेशोल्ड",
+		"info": "बैकग्राउंड हटाना रियल-टाइम में प्रोसेस होता है। बेहतर नतीजों के लिए प्रीव्यू के बाद अपना वीडियो एक्सपोर्ट करें।"
+	},
+	"greenScreenSection": {
+		"clickToPick": "वीडियो से रंग चुनने के लिए क्लिक करें",
+		"presets": {
+			"green": "हरा",
+			"blue": "नीला",
+			"magenta": "मैजेंटा",
+			"cyan": "सियान"
+		},
+		"title": "ग्रीन स्क्रीन",
+		"subtitle": "वीडियो से बैकग्राउंड रंग हटाएँ",
+		"disableChromaKey": "क्रोमा की बंद करें",
+		"enableChromaKey": "क्रोमा की चालू करें",
+		"keyColor": "की रंग",
+		"pickColor": "वीडियो से रंग चुनें",
+		"pickHint": "रंग चुनने के लिए वीडियो प्रीव्यू पर क्लिक करें",
+		"tolerance": "टॉलरेंस",
+		"edgeSoftness": "किनारों की कोमलता",
+		"spillSuppression": "स्पिल सप्रेशन",
+		"resetToDefaults": "डिफ़ॉल्ट पर रीसेट करें",
+		"placeBelow": "बैकग्राउंड के रूप में इस्तेमाल करने के लिए इसके नीचे वीडियो क्लिप रखें",
+		"enableHint": "बैकग्राउंड रंग हटाने के लिए चालू करें",
+		"enable": "ग्रीन स्क्रीन चालू करें"
+	},
+	"maskSection": {
+		"shapes": {
+			"rectangle": "आयत",
+			"ellipse": "दीर्घवृत्त",
+			"polygon": "बहुभुज"
+		},
+		"shapeMask": "आकार मास्क",
+		"drawnMask": "बनाया गया मास्क",
+		"maskInverted": "मास्क उल्टा",
+		"maskNormal": "मास्क सामान्य",
+		"duplicateMask": "मास्क डुप्लिकेट करें",
+		"deleteMask": "मास्क हटाएँ",
+		"feathering": "फ़ेदरिंग",
+		"expansion": "विस्तार",
+		"opacity": "अपारदर्शिता",
+		"points": "पॉइंट",
+		"needThreePoints": "मास्क के लिए कम से कम 3 पॉइंट चाहिए",
+		"removePoint": "पॉइंट हटाएँ",
+		"inverted": "उल्टा",
+		"invert": "उल्टा करें",
+		"keyframes": "{count, plural, one {# कीफ़्रेम} other {# कीफ़्रेम}}",
+		"noKeyframes": "कोई कीफ़्रेम नहीं",
+		"title": "मास्किंग",
+		"subtitle": "क्लिप के दिखने वाले हिस्से नियंत्रित करें",
+		"addMaskShape": "मास्क आकार जोड़ें",
+		"cancelDrawing": "ड्रॉइंग रद्द करें",
+		"drawFreehand": "प्रीव्यू पर फ़्रीहैंड मास्क बनाएँ",
+		"drawing": "बना रहे हैं…",
+		"freehand": "फ़्रीहैंड",
+		"masksCount": "मास्क ({count})",
+		"clearAll": "सब साफ़ करें",
+		"noMasks": "इस क्लिप पर कोई मास्क नहीं",
+		"clickShape": "मास्क जोड़ने के लिए ऊपर किसी आकार पर क्लिक करें",
+		"footer": "मास्क तय करते हैं कि क्लिप के कौन से हिस्से दिखें"
+	},
+	"retouchingSection": {
+		"altClickSource": "क्लोन स्रोत सेट करने के लिए Alt+क्लिक करें",
+		"cloneSource": "क्लोन स्रोत",
+		"clear": "साफ़ करें",
+		"tools": {
+			"spotHeal": {
+				"label": "स्पॉट हीलिंग",
+				"description": "आसपास के पिक्सेल का नमूना लेकर दाग हटाएँ"
+			},
+			"cloneStamp": {
+				"label": "क्लोन स्टैम्प",
+				"description": "स्रोत से लक्ष्य पर पिक्सेल कॉपी करें"
+			},
+			"redEyeRemoval": {
+				"label": "रेड-आई हटाना",
+				"description": "फ़ोटो से रेड-आई हटाएँ"
+			}
+		},
+		"retouchingTools": "रीटचिंग टूल",
+		"brushSettings": "ब्रश सेटिंग्स",
+		"size": "आकार",
+		"hardness": "कठोरता",
+		"opacity": "अपारदर्शिता",
+		"flow": "फ़्लो",
+		"howToUse": "इस्तेमाल कैसे करें",
+		"howTo": {
+			"spotHeal": "दाग हटाने के लिए उन पर क्लिक करके खींचें। यह टूल आसपास के पिक्सेल का नमूना लेकर सहज रूप से मिलाता है।",
+			"cloneStamp": "स्रोत पॉइंट सेट करने के लिए Alt+क्लिक करें, फिर स्रोत से लक्ष्य पर पिक्सेल कॉपी करने के लिए पेंट करें।",
+			"redEyeRemoval": "रेड-आई इफ़ेक्ट अपने-आप पहचानने और हटाने के लिए लाल आँखों पर क्लिक करें।"
+		}
+	},
+	"lutLoader": {
+		"intensity": "तीव्रता",
+		"unsupportedFormat": "असमर्थित फ़ाइल फ़ॉर्मैट। कृपया .cube या .3dl फ़ाइलें इस्तेमाल करें।",
+		"parseFailed": "LUT फ़ाइल पढ़ी नहीं जा सकी",
+		"loading": "लोड हो रहा है...",
+		"loadLut": "LUT लोड करें (.cube, .3dl)",
+		"lutLoaded": "LUT लोड हो गई",
+		"lutSize": "{size}x{size}x{size} LUT",
+		"removeLut": "LUT हटाएँ",
+		"loadDifferent": "दूसरी LUT लोड करें"
+	},
+	"colorWheelsControl": {
+		"doubleClickReset": "रीसेट करने के लिए डबल-क्लिक करें",
+		"dragToAdjust": "रंग समायोजित करने के लिए खींचें। रीसेट करने के लिए डबल-क्लिक करें।",
+		"reset": "रीसेट करें",
+		"shadows": "शैडो",
+		"midtones": "मिडटोन",
+		"highlights": "हाइलाइट",
+		"lift": "लिफ़्ट (शैडो)",
+		"gamma": "गामा (मिडटोन)",
+		"gain": "गेन (हाइलाइट)"
+	}
+}

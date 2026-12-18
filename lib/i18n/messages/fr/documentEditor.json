@@ -1,0 +1,69 @@
+{
+	"insertToolbar": {
+		"label": "Insérer",
+		"text": "Texte",
+		"image": "Image",
+		"checkbox": "Case à cocher",
+		"field": "Champ",
+		"hline": "Ligne H",
+		"rect": "Rect.",
+		"ellipse": "Ellipse",
+		"line": "Ligne",
+		"path": "Tracé",
+		"duplicate": "Dupliquer"
+	},
+	"pageSize": {
+		"pageSize": "Format de page",
+		"custom": "Personnalisé…",
+		"orientation": "Orientation",
+		"portrait": "Portrait",
+		"landscape": "Paysage",
+		"unit": "Unité",
+		"width": "Largeur",
+		"height": "Hauteur",
+		"presets": {
+			"letter": "Letter (8,5×11 in)",
+			"a4": "A4 (210×297 mm)",
+			"legal": "Legal (8,5×14 in)",
+			"tabloid": "Tabloïd (11×17 in)",
+			"a3": "A3 (297×420 mm)",
+			"a5": "A5 (148×210 mm)"
+		},
+		"landscapeLabel": "{size} · paysage",
+		"customLabel": "Personnalisé {width}×{height} {unit}"
+	},
+	"exportMenu": {
+		"label": "Exporter",
+		"pdf": "Exporter en PDF",
+		"docx": "Exporter en DOCX",
+		"pptx": "Exporter en PPTX"
+	},
+	"openPage": {
+		"title": "Ouvrir un document",
+		"description": "Ouvrez un fichier de Sources dans l’éditeur de documents local du navigateur.",
+		"opening": "Ouverture du document…"
+	},
+	"privacyBanner": {
+		"badge": "Sur l’appareil",
+		"body": "L’ouverture, la modification, l’OCR, les formules et l’export des PDF/Word/PowerPoint/feuilles de calcul s’exécutent localement dans votre navigateur. Les fichiers ne sont pas envoyés pour traitement."
+	},
+	"fabricStage": {
+		"selectPage": "Sélectionnez une page à modifier."
+	},
+	"sheetGrid": {
+		"resizeColumn": "Redimensionner la colonne {column}",
+		"resizeRow": "Redimensionner la ligne {row}",
+		"cells": "Cellules, {cell} sélectionnée. Les flèches déplacent, Entrée modifie"
+	},
+	"indexLoader": {
+		"loading": "Chargement de la bibliothèque locale de documents…"
+	},
+	"documentPage": {
+		"title": "Document {id}",
+		"description": "Éditeur de documents PDF local au navigateur. Ouvrez et modifiez les fichiers de votre appareil ; l’OCR s’exécute dans l’onglet."
+	},
+	"indexPage": {
+		"title": "Éditeur de documents",
+		"description": "Éditeur de documents PDF local au navigateur. Ouvrez des fichiers depuis votre appareil ; l’OCR s’exécute dans votre navigateur."
+	}
+}

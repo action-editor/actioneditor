@@ -1,0 +1,630 @@
+{
+	"aiContent": {
+		"title": "AI content",
+		"intro": "One scene is one short GPU clip with zero or one line. A talking clip is as long as the line (up to 5s). Add a scene before or after to pad. Pick who speaks so lip-sync targets that face.",
+		"sceneStill": "Scene still",
+		"close": "Close",
+		"stillFallbackName": "Still",
+		"storyline": {
+			"heading": "Storyline",
+			"unsavedDraft": "Unsaved draft",
+			"shared": "(shared)",
+			"pinned": "pinned",
+			"pinnedTitle": "{name} · pinned",
+			"deleteNamed": "Delete {name}",
+			"newStoryline": "New storyline",
+			"pinToPipeline": "Pin to this pipeline",
+			"share": "Share storyline",
+			"makeMyCopy": "Make my copy",
+			"sharedViewOnly": "Shared with you as view/use. Make a copy to edit scenes.",
+			"confirmDelete": "Delete “{name}”? Scenes and shares go away. Generated clips stay in your library."
+		},
+		"cast": {
+			"avatars": "Avatars",
+			"objects": "Objects",
+			"chooseStill": "Choose still…",
+			"currentStill": "Current still",
+			"glbFramePrefix": "3D: ",
+			"sharedScene": "Shared scene",
+			"oneAvatarPerScene": "One avatar per scene"
+		},
+		"quality": {
+			"label": "Render quality",
+			"draft": "Draft — fastest",
+			"standard": "Standard",
+			"final": "Final — slowest, upscaled",
+			"hint": "More sampling steps, same frame size. Final adds guidance and a 2x upscale pass, and takes roughly twice as long as standard."
+		},
+		"seedHint": "Each seed makes a different take. Enter one to repeat a scene with the same prompt, still, length and quality. Blank: every take draws its own.",
+		"slot": {
+			"open": "Open {label}",
+			"choose": "Choose {label}",
+			"remove": "Remove {label}",
+			"change": "Change"
+		},
+		"scene": {
+			"insertBetween": "Insert scene between {before} and {after}",
+			"dragToReorder": "Drag to reorder this scene",
+			"dragScene": "Drag scene {number}",
+			"title": "Scene {number}",
+			"generating": " · generating",
+			"failed": " · failed",
+			"moveUp": "Move scene up",
+			"moveUpNumbered": "Move scene {number} up",
+			"moveDown": "Move scene down",
+			"moveDownNumbered": "Move scene {number} down",
+			"waitBeforeDelete": "Wait for this scene to finish before deleting it",
+			"delete": "Delete this scene",
+			"motionPrompt": "Motion prompt",
+			"addMotionPrompt": "Add a motion prompt for this scene.",
+			"clipLength": "Clip length (1–5s)",
+			"followsLine": "Follows the line (~{seconds}s, max 5s). Clear narration to set length by hand.",
+			"narration": "Narration (optional)",
+			"whoSpeaks": "Who speaks…",
+			"narrationPlaceholder": "Leave empty for motion only",
+			"defaultVoice": "Avatar / default voice",
+			"continueFromLast": "Continue from last scene — start on its last frame so the cut is invisible. Uncheck to pick a new camera.",
+			"startImage": "Start image",
+			"endImage": "End image",
+			"lastFrameOf": "Last frame of scene {number}",
+			"generateStart": "Generate start",
+			"generateEnd": "Generate end",
+			"useAsStart": "Use as start image",
+			"useAsEnd": "Use as end image",
+			"chooseStartImage": "Choose a start image",
+			"chooseEndImage": "Choose an end image",
+			"chooseStartImageTitle": "Choose start image",
+			"chooseEndImageTitle": "Choose end image",
+			"cancel": "Cancel",
+			"startsFromLast": "Starts from the last frame of scene {number} once that clip is ready. Scenes generate in order.",
+			"textToVideo": "No start or end image — this scene is text-to-video.",
+			"regenerateT2v": "Regenerate this scene (text-to-video)",
+			"regenerate": "Regenerate this scene",
+			"generateInOrder": "Generate {count} scenes in order",
+			"generateT2v": "Generate this scene (text-to-video)",
+			"generate": "Generate this scene",
+			"placeTitle": "Place this scene on the timeline",
+			"generateFirst": "Generate this scene first",
+			"place": "Place scene on timeline",
+			"tabStarting": "Starting on your machine…",
+			"tabCannot": "This scene can't run where Run on points: Hugging Face takes neither an end still nor two speakers, and a scene that carries on from the last clip needs the cloud GPU. Pick Cloud GPU for it, or change the scene.",
+			"tabCannotHere": "This scene can't run where Run on points: Hugging Face takes neither an end still nor two speakers. Change the scene, or pick another place under Run on.",
+			"tabNeedsStart": "This scene has no start image. Hugging Face and a GPU machine animate a picture, so they need one; only this computer's Local AI makes a clip from words alone. Add or generate a start image, or pick This machine under Run on.",
+			"tabCancelled": "Cancelled.",
+			"tabNone": "Pick where this scene runs under Run on: your Hugging Face, your GPU machine or this computer. The cloud GPU needs an account.",
+			"tabNoneDevice": "This pipeline is kept on this device, so its scenes run on your Hugging Face, your GPU machine or this computer: pick one under Run on. Move the pipeline to your account to use the cloud GPU."
+		},
+		"footer": {
+			"generateRemaining": "Generate remaining scenes ({count})",
+			"generateLater": "{count, plural, one {Generate this scene later} other {Generate remaining # scenes later}}",
+			"addScene": "Add scene",
+			"hint": "Set up every scene, then generate. Later scenes default to the last frame of the one above so they run in order. Uncheck that to pick a new camera. A scene between two others interpolates to the next start frame. Need quiet before or after a line? Add a motion-only scene next to it.",
+			"placeAll": "Place All Scenes on Timeline",
+			"combinedOutputs": "Combined outputs",
+			"clipCount": "{count, plural, one {# clip} other {# clips}}",
+			"outputKinds": {
+				"joined": "joined"
+			}
+		},
+		"scheduled": "{count, plural, one {# scene will generate {when}.} other {# scenes will generate {when}.}} Change or cancel under Upcoming in the bottom bar.",
+		"toast": {
+			"nothingToPlace": "Nothing to place",
+			"generateFirst": "Generate a scene first.",
+			"placed": "Placed on the timeline",
+			"placedOne": "The scene is on the video track.",
+			"placedMany": "{count} scenes are on the video track.",
+			"couldNotPlace": "Could not place on timeline"
+		},
+		"errors": {
+			"loadStoryline": "Failed to load storyline",
+			"saveScenes": "Could not save scenes",
+			"generateFailed": "Generate failed",
+			"failed": "Failed",
+			"reorderFailed": "Reorder failed",
+			"addScene": "Could not add scene",
+			"deleteFailed": "Delete failed",
+			"createStoryline": "Could not create storyline",
+			"pin": "Could not pin",
+			"stillOnServer": "That storyline is still on the server.",
+			"copy": "Could not copy",
+			"noFinishedClips": "No finished clips to assemble",
+			"loadFailed": "Load failed",
+			"uploadNoUrl": "Upload finished without a URL — try Sources.",
+			"upload": "Could not upload that image"
+		}
+	},
+	"controls": {
+		"templateSelector": {
+			"placeholder": "Load or fork a template…",
+			"search": "Search templates…",
+			"newBlank": "New blank template",
+			"loadAsIs": "Load as-is (shared — edits affect every group using it)",
+			"openTitle": "Open \"{name}\" in the editor",
+			"openLabel": "Open {name}",
+			"forkTitle": "Fork \"{name}\" into this slot (clone, then edit the copy)",
+			"forkLabel": "Fork {name}",
+			"deleteLabel": "Delete {name}",
+			"noneFound": "No templates found"
+		},
+		"reframe": {
+			"title": "Aspect ratios & resizing",
+			"outputQuality": "Output quality",
+			"qualityAuto": "Auto",
+			"hintPipeline": "Applies to videos in this pipeline and to footage placed into this pipeline's templates and template groups. Sizes come from each group's assigned templates.",
+			"hintRatios": "Each ratio needs its own template, laid out at that size. One video per ratio per row.",
+			"quickAdd": "Quick add",
+			"shortcuts": {
+				"tiktokReels": "TikTok / Reels",
+				"instagramFeed": "Instagram Feed",
+				"youtube": "YouTube",
+				"allPlatforms": "All Platforms"
+			},
+			"targetRatios": "Target ratios",
+			"ratios": {
+				"r9x16": "Portrait",
+				"r2x3": "Portrait still",
+				"r1x1": "Square",
+				"r4x5": "Instagram",
+				"r3x2": "Horizontal still",
+				"r4x3": "Classic",
+				"r16x9": "Landscape",
+				"r21x9": "Cinematic"
+			},
+			"ratioCount": "{count, plural, one {# ratio → # video per row} other {# ratios → # videos per row}}",
+			"forceZoomedOut": "Force zoomed out",
+			"forceZoomedOutHint": "Always fit the whole frame (letterbox) instead of cropping.",
+			"followSubject": "Follow subject",
+			"panSpeed": "Pan speed",
+			"smoothing": "Smoothing",
+			"textPreservation": "Text preservation",
+			"expansion": "Expansion",
+			"off": "Off"
+		},
+		"apiExport": {
+			"title": "Send to API endpoint",
+			"on": "On",
+			"hint": "One POST per finished row, with a videos map of every size. A group can override this under Merge fields.",
+			"urlPlaceholder": "https://hook.make.com/… or Zapier catch hook",
+			"routeViaServer": "Route via server (use if the endpoint blocks browser CORS)"
+		},
+		"clipLength": {
+			"title": "Video length",
+			"seconds": "Video length (sec)",
+			"min": "Min",
+			"max": "Max",
+			"hint": "Used when generating clip ideas — segments outside this range are skipped."
+		},
+		"chipList": {
+			"removeField": "Remove field"
+		},
+		"likedClips": {
+			"title": "Liked clips",
+			"clearAll": "Clear all",
+			"selectAll": "Select all",
+			"empty": "Like clip ideas in Clip Ideas above to use them as footage. They do not need their own shortened video.",
+			"selected": "{selected} of {total} selected. Each selected idea becomes a video (a row bound to CLIP_SRC). Ideas are transcript windows on the parent file — they do not need their own shortened video. Add copy columns if names or emails should change too."
+		}
+	},
+	"runOn": {
+		"runOn": "Run on",
+		"whereItRuns": "{task}: where it runs",
+		"sameSetting": "{label}. The same setting as Settings → AI Models.",
+		"withUnlock": "{label} ({unlock})",
+		"routeSignupDetail": "{task} can run on our cloud, which needs an account.",
+		"gpuSignupDetail": "AI pictures and video render on our servers, which needs an account.",
+		"options": {
+			"auto": "Auto",
+			"thisBrowser": "This browser",
+			"thisMachine": "This machine",
+			"cloud": "Cloud",
+			"cloudGpu": "Cloud GPU",
+			"yourMachine": "Your GPU machine",
+			"yourHuggingFace": "Your Hugging Face",
+			"connectOwn": "Your computer or Hugging Face"
+		},
+		"unlock": {
+			"signup": "sign up free",
+			"upgrade": "upgrade",
+			"connect-machine": "connect one",
+			"local-ai": "set up"
+		},
+		"tasks": {
+			"aiImages": "AI images",
+			"imagesAndVideo": "Images and video",
+			"transcription": "Transcription",
+			"imageToVideo": "image-to-video",
+			"imageEdits": "image edits",
+			"streetInterviews": "street interviews",
+			"talkingScenes": "talking scenes"
+		},
+		"pitch": {
+			"title": "Run {task} on your own GPU machine",
+			"body": "Connect your own GPU machine and jobs go from this editor straight to it, on any plan, with no cloud credits spent.",
+			"connect": "Connect your machine"
+		},
+		"always": "Always (Where work runs)",
+		"nextJobOnly": "Just the next job",
+		"nextJobOption": "{label}, next job only",
+		"nextJobClear": "Back to the usual place"
+	},
+	"runLater": {
+		"runLater": "Run later",
+		"schedule": "Schedule",
+		"close": "Close",
+		"pickLater": "Pick a time at least a minute from now.",
+		"scheduledFor": "Scheduled for {when}. Change or cancel it under Upcoming in the bottom bar.",
+		"couldNotSchedule": "Could not schedule it.",
+		"runOn": {
+			"label": "Runs on",
+			"auto": "Auto",
+			"tab": "This browser",
+			"cloud": "Cloud",
+			"cloudGpu": "Cloud GPU",
+			"machine": "Your GPU machine",
+			"tabHint": "A tab of Action Editor has to be open at that time.",
+			"machineHint": "Your GPU machine has to be on and signed in to your account at that time."
+		}
+	},
+	"image": {
+		"title": "Generate Image",
+		"close": "Close",
+		"prompts": "Prompts",
+		"promptsCount": "Prompts ({count})",
+		"promptsEmpty": "Prompts you generate with are saved here.",
+		"shapes": {
+			"square": "square",
+			"portrait": "portrait",
+			"landscape": "landscape"
+		},
+		"generating": "Generating…",
+		"cancel": "Cancel",
+		"modeText": "Text",
+		"modeFromImages": "From images",
+		"hintRefs": "Add a background photo, then 1–{max} photos to pull from. The background is the canvas and its size. People and objects in the other photos are added onto it one at a time. With no background, each photo is edited at its own size, a small frame change outpaints the edge, and a named place or a large frame builds a new background.",
+		"hintText": "Describe what you want. Qwen-Image on the cloud worker renders it; text in the image is taken seriously.",
+		"refs": {
+			"title": "Reference images",
+			"noneSelected": "None selected",
+			"backgroundAlt": "Background",
+			"backgroundBadge": "Bg",
+			"referenceAlt": "Reference {n}",
+			"backgroundHint": "Background. This photo is the canvas. Its size is the result unless you pick a frame below.",
+			"removeBackgroundPhoto": "Remove background photo",
+			"none": "None",
+			"photosHint": "Photos to add. People and objects are pulled from these onto the background.",
+			"removePicture": "Remove picture {n}",
+			"preview": "Preview",
+			"previewPicture": "Preview picture {n}",
+			"pictureName": "Picture {n}"
+		},
+		"placeholderRefs": "She sits on the bench in the background photo, in the red dress from Picture 1",
+		"placeholderText": "A red cube on a white table, studio light, the word OPEN on the front face",
+		"promptRequired": "Prompt is required",
+		"removeBackground": "Remove background. Saves a PNG with transparency so the person or object can sit on the timeline.",
+		"size": {
+			"matchBackground": "Match background",
+			"matchPhoto": "Match photo",
+			"width": "Width",
+			"height": "Height",
+			"useSize": "Use size",
+			"backgroundIs": "Background is {size}",
+			"photoIs": "Photo is {size}",
+			"backgroundSize": "Background size",
+			"photoSize": "Photo size",
+			"dimsAre": "{width}×{height} is {size}",
+			"addedAtBackground": "People and objects are added at the background photo’s size.",
+			"changeAtPhoto": "Clothes and objects change at the photo’s size.",
+			"frameNote": {
+				"same": "Edit at this size. The frame stays the photo’s shape.",
+				"ends": "Clothes change at each photo’s exact size first. The photo is centered and the small new edge is outpainted.",
+				"sides": "A new empty room is built, then the person from the photo is drawn into it. Their old background is not pasted back on."
+			}
+		},
+		"count": "Count",
+		"stylePlaceholder": "Optional style (cinematic, watercolor…)",
+		"seed": {
+			"title": "Seed",
+			"random": "Random",
+			"useRandom": "Use random",
+			"hint": "Each seed draws a different picture. Enter one to repeat a result with the same prompt, size and model. Count uses the next seeds in order.",
+			"wrong": "Enter a whole number from 1 to {max}, or leave it blank for random.",
+			"last": "Last picture: {seed}",
+			"useLast": "Use this seed",
+			"short": "Seed {seed}",
+			"ofPrompt": "This prompt's seed: {seed}",
+			"ofPicture": "This picture's seed: {seed}"
+		},
+		"background": {
+			"done": "Your pictures are ready. Open Generate Image to see them."
+		},
+		"saveTo": "Save to",
+		"savedTo": "Saved to",
+		"submit": {
+			"compose": "Compose",
+			"regenerate": "Regenerate",
+			"generate": "Generate",
+			"onYourGpu": "on your GPU",
+			"onThisComputer": "on this computer",
+			"onYourHuggingFace": "on your Hugging Face"
+		},
+		"runLater": {
+			"savePicturesFirst": "Save the pictures to your files first: Run later needs them online.",
+			"scheduledOnGpu": "Scheduled. An open tab of the editor sends it to your GPU machine then; the pictures land in Sources → This computer."
+		},
+		"pastGenerations": "Past generations ({count})",
+		"pastMade": "Made {time}. Open it to use or save it.",
+		"ready": "{count, plural, one {Image ready.} other {Images ready.}}",
+		"promptLabel": "Prompt: {prompt}",
+		"used": "Used",
+		"filing": {
+			"failed": "{count, plural, one {It isn't} other {They aren't}} in your folder yet. Nothing was lost — {count, plural, one {it's} other {they're}} at the top of My Files.",
+			"failedWithError": "{count, plural, one {It isn't} other {They aren't}} in your folder yet: {error}. Nothing was lost — {count, plural, one {it's} other {they're}} at the top of My Files.",
+			"putting": "Putting it there…",
+			"putIn": "Put it in {folder}",
+			"tryAgain": "Try again"
+		},
+		"onDevice": {
+			"inLibrary": "In your library, on this device. Nothing was uploaded.",
+			"kept": "Kept on this device. Nothing was uploaded.",
+			"saveToComputer": "Save to this computer",
+			"new": "New"
+		},
+		"saved": "Saved",
+		"saveToFolder": "Save to {folder}",
+		"newPrompt": "New prompt",
+		"errors": {
+			"couldNotSave": "Could not save",
+			"generateFailed": "Generate failed",
+			"finishedWithoutImage": "Generate finished without an image.",
+			"backgroundNotRemoved": "The background was not removed. The photo was saved as-is.",
+			"addRefs": "Add 1–{max} reference images, or switch to Text.",
+			"couldNotFile": "Could not put it in that folder",
+			"stillAtTop": "It is still at the top of My Files"
+		},
+		"gpu": {
+			"sending": "Sending to your GPU machine…",
+			"running": "Running on your GPU machine…",
+			"runningPct": "Running on your GPU machine {pct}%…",
+			"waiting": "Waiting for your GPU machine…",
+			"noImage": "Your GPU machine finished without an image.",
+			"failedWith": "Your GPU machine: {message}",
+			"failed": "Your GPU machine could not make it",
+			"local": {
+				"sending": "Sending to ComfyUI on this computer…",
+				"running": "Running on this computer…",
+				"runningPct": "Running on this computer {pct}%…",
+				"waiting": "Waiting for ComfyUI on this computer…",
+				"noImage": "ComfyUI on this computer finished without an image.",
+				"failedWith": "ComfyUI on this computer: {message}",
+				"failed": "ComfyUI on this computer could not make it"
+			},
+			"huggingface": {
+				"sending": "Sending to your Hugging Face…",
+				"running": "Running on your Hugging Face…",
+				"runningPct": "Running on your Hugging Face {pct}%…",
+				"waking": "Your Hugging Face studio is waking up. It takes a few minutes after a quiet spell…",
+				"waiting": "Waiting for your Hugging Face…",
+				"noImage": "Your Hugging Face finished without an image.",
+				"failedWith": "Your Hugging Face: {message}",
+				"failed": "Your Hugging Face could not make it"
+			}
+		},
+		"artifact": {
+			"note": "Pictures are made with Higgsfield or HeyGen for now. Make one there, then drop it into the Media Library.",
+			"open": "Open {name}"
+		},
+		"localAi": "Runs on ComfyUI on this computer (Settings → Local AI)"
+	},
+	"hub": {
+		"title": "Generate",
+		"close": "Close",
+		"tabs": {
+			"image": "Image",
+			"video": "Video",
+			"voice": "Voice",
+			"links": "Links"
+		}
+	},
+	"video": {
+		"title": "Generate Video",
+		"close": "Close",
+		"tabs": {
+			"storyline": "Storyline",
+			"interview": "Street Interview",
+			"local": "Local",
+			"machine": "My GPU"
+		},
+		"hints": {
+			"machine": "Image-to-video on your own GPU machine, on any plan, with no cloud credits spent. The clip lands in this project's library.",
+			"local": "Adds a camera move to a still in this browser, with no queue and no cloud worker. The result lands in this project's library.",
+			"interview": "Two people and a place. Each line is its own clip on a cloud GPU.",
+			"storyline": "Build the scenes, then queue the render on the cloud worker.",
+			"storylineOwn": "Build the scenes, then make each one on your Hugging Face, your GPU machine or this computer."
+		},
+		"interviewSeedHint": "On your Hugging Face, the same seed with the same people, place and lines repeats an interview. Other machines pick their own.",
+		"prompts": {
+			"title": "Prompts",
+			"count": "{count}",
+			"loading": "Loading…",
+			"empty": "No video prompts yet. The prompts of the clips you make show here.",
+			"failed": "Could not load your video prompts.",
+			"copy": "Copy prompt",
+			"copied": "Prompt copied.",
+			"copyFailed": "Could not copy the prompt.",
+			"useSeed": "Use seed",
+			"seedSet": "Seed {seed} is set for Storyline and Street Interview.",
+			"seed": "Seed {seed}",
+			"clip": "Clip {n}",
+			"kinds": {
+				"scene": "Scene",
+				"i2v": "Picture to video",
+				"t2v": "Text to video",
+				"talking": "Talking scene",
+				"clip": "Clip"
+			}
+		}
+	},
+	"composeStill": {
+		"failed": "Compose failed",
+		"noImageUrl": "Compose finished without an image URL.",
+		"heading": "Compose still",
+		"status": {
+			"composing": "Composing…",
+			"ready": "Ready",
+			"optional": "Optional"
+		},
+		"intro": "Pick up to {max} images and describe the result — for example the person from the first image holding the product from the second.",
+		"generateFirst": "Generate a still first",
+		"addToCompose": "Add to compose",
+		"picture": "Picture {number}",
+		"removeImage": "Remove image",
+		"useSelected": "Use selected avatars & objects",
+		"addImages": "Add compose images",
+		"uploadFailed": "Could not upload that image",
+		"promptPlaceholder": "The person from Picture 1 holding the product from Picture 2, photorealistic, readable label…",
+		"custom": "Custom",
+		"widthShort": "W",
+		"heightShort": "H",
+		"generate": "Generate still",
+		"composingStill": "Composing still",
+		"cancel": "Cancel",
+		"composedAlt": "Composed still",
+		"useAsSceneStart": "Use as Scene 1 start"
+	},
+	"history": {
+		"loadGenerationsFailed": "Could not load generations",
+		"loadSegmentsFailed": "Could not load hops",
+		"toast": {
+			"added": "Added to this AI Scene",
+			"segments": "{count, plural, one {# segment} other {# segments}}",
+			"placed": "Placed as an AI Scene",
+			"placedDetail": "{count, plural, one {# segment} other {# segments}} — edit the recipe in the Inspector",
+			"placeFailed": "Could not place that"
+		},
+		"title": "Use existing AI video",
+		"subtitleAppend": "Appends to the selected AI Scene.",
+		"subtitleNew": "Lands as an AI Scene so you can add segments and regenerate.",
+		"close": "Close",
+		"loadingHistory": "Loading history…",
+		"empty": "No AI generations yet. Create an AI Scene and generate it — it will show up here afterwards.",
+		"generation": "Generation",
+		"storylineSuffix": " · storyline",
+		"segments": "Segments",
+		"addAll": "{count, plural, =0 {Add all} other {Add all (#)}}",
+		"loading": "Loading…",
+		"noSegments": "This generation has no finished segments.",
+		"segmentFallback": "Segment {number}",
+		"hasNarration": " · has narration",
+		"combinedOutputs": "Combined outputs",
+		"outputRow": "{kind} · {count, plural, one {# clip} other {# clips}}",
+		"outputKinds": {
+			"joined": "joined",
+			"template": "template",
+			"timeline_export": "timeline export"
+		},
+		"placing": "Placing…"
+	},
+	"voices": {
+		"panel": {
+			"title": "Voices",
+			"close": "Close",
+			"selectPipeline": "Select a pipeline to choose the voices it should draw from. You can still preview and clone voices here."
+		},
+		"preview": {
+			"previewVoice": "Preview voice",
+			"stopPreview": "Stop preview"
+		},
+		"pipeline": {
+			"heading": "Voices",
+			"intro": "Hear every Kokoro voice and your custom clones, and tick the ones this pipeline should draw from. Custom intros generate in the background as “This is a test of [name] voice in the Action Editor”.",
+			"saySomething": "Say something",
+			"linePlaceholder": "Type a line to hear this voice…",
+			"play": "Play",
+			"stop": "Stop",
+			"playAgain": "Play again",
+			"seconds": "{seconds}s",
+			"saveTitle": "Save this line to the project's Media Library",
+			"saved": "Saved",
+			"saveToLibrary": "Save to library",
+			"downloadTitle": "Download this line as a .wav file",
+			"download": "Download",
+			"couldNotSave": "Could not save the voice",
+			"savedToLibrary": "Saved to the Media Library",
+			"couldNotSpeak": "Could not speak",
+			"gender": {
+				"female": "female",
+				"male": "male"
+			},
+			"languages": {
+				"enUS": "American English",
+				"enGB": "British English",
+				"ja": "Japanese",
+				"zh": "Chinese",
+				"es": "Spanish",
+				"fr": "French",
+				"hi": "Hindi",
+				"it": "Italian",
+				"pt": "Portuguese"
+			}
+		},
+		"cloned": {
+			"customVoices": "Custom voices",
+			"myVoices": "My voices",
+			"chatterboxClones": "(Chatterbox clones)",
+			"cancel": "Cancel",
+			"newClone": "New clone",
+			"hint": "Choose samples from My Files, upload, or record 5–10s. First use downloads ~1.5 GB (cached after). Emotion tags like [laugh] are not supported.",
+			"useOnAvatar": "Use on {name}?",
+			"saving": "Saving…",
+			"use": "Use",
+			"notNow": "Not now",
+			"voiceName": "Voice name",
+			"stop": "Stop",
+			"record": "Record",
+			"chooseSamples": "Choose voice samples",
+			"sampleCount": "{count, plural, one {# sample} other {# samples}}",
+			"working": "Working…",
+			"createClone": "Create voice clone",
+			"loading": "Loading…",
+			"noVoices": "No custom voices yet.",
+			"useInPipeline": "Use this clone in this pipeline",
+			"sharedWithYou": "Shared with you",
+			"generatingIntro": " · generating intro…",
+			"playIntro": "Play intro",
+			"introGenerating": "Intro is still generating",
+			"hide": "Hide",
+			"samples": "Samples",
+			"share": "Share",
+			"leaveShare": "Leave share",
+			"delete": "Delete",
+			"trainingAudio": "Training audio this clone was built from.",
+			"sampleN": "Sample {n}",
+			"remove": "Remove",
+			"hideLibrary": "Hide library",
+			"addFromMyFiles": "Add from My Files",
+			"thisComputer": "This computer",
+			"addSamplesTo": "Add samples to {name}",
+			"saySomethingAs": "Have {name} say something…",
+			"speak": "Speak",
+			"shared": "shared",
+			"statusLoadingModel": "Loading Chatterbox model (~1.5 GB first time)…",
+			"statusUploading": "Uploading samples…",
+			"statusPreview": "Generating preview…",
+			"statusSaving": "Saving voice…",
+			"errRecording": "Failed to process recording",
+			"errMicrophone": "Microphone permission denied or unavailable",
+			"errReadAudio": "Failed to read audio file",
+			"errSaveVoice": "Failed to save voice",
+			"errCreateVoice": "Failed to create voice",
+			"errLeaveShared": "Failed to leave shared voice",
+			"errDeleteVoice": "Failed to delete voice",
+			"errVoiceGone": "That voice is no longer in this browser.",
+			"errUpdate": "Update failed",
+			"errAddSample": "Failed to add sample",
+			"errNeedSample": "A clone needs at least one training sample.",
+			"errRemoveSample": "Failed to remove sample",
+			"errSpeak": "Could not speak",
+			"errApplyVoice": "Failed to apply voice"
+		}
+	}
+}

@@ -1,0 +1,413 @@
+/*
+ * The app's own design tokens and the `.app-theme` wrapper every page renders
+ * inside (app/app-theme.tsx). Colour values come from ./colors.css; Tailwind
+ * classes for all of this are declared in ./tailwind.css.
+ *
+ * Role scales point at a colour scale. To rebrand, point `--accent-*` (and
+ * `--gray-*` in ./colors.css) at other values; nothing else names blue.
+ *
+ * The accent, warning and brand colours are also declared on `.light` and
+ * `.dark`, so a part of the page given one of those classes (the HighLevel
+ * pages, which stay light inside HighLevel) gets that theme's values; a
+ * colour declared only on `:root` would keep the page's mode.
+ *
+ * The tokens sit on `:root`, so dialogs, popovers and menus portalled to
+ * <body> (outside the `.app-theme` wrapper) get the same sizes, weights and
+ * font as the page. Until 2026-11-30 they sat on `.app-theme`, and portalled
+ * panels fell back to Arial at inherited sizes.
+ */
+
+:root,
+.light,
+.dark {
+	--warning-1: var(--amber-1);
+	--warning-2: var(--amber-2);
+	--warning-3: var(--amber-3);
+	--warning-4: var(--amber-4);
+	--warning-5: var(--amber-5);
+	--warning-6: var(--amber-6);
+	--warning-7: var(--amber-7);
+	--warning-8: var(--amber-8);
+	--warning-9: var(--amber-9);
+	--warning-10: var(--amber-10);
+	--warning-11: var(--amber-11);
+	--warning-12: var(--amber-12);
+}
+
+:root,
+.light,
+.dark {
+	--accent-1: var(--blue-1);
+	--accent-2: var(--blue-2);
+	--accent-3: var(--blue-3);
+	--accent-4: var(--blue-4);
+	--accent-5: var(--blue-5);
+	--accent-6: var(--blue-6);
+	--accent-7: var(--blue-7);
+	--accent-8: var(--blue-8);
+	--accent-9: var(--blue-9);
+	--accent-10: var(--blue-10);
+	--accent-11: var(--blue-11);
+	--accent-12: var(--blue-12);
+	--accent-a1: var(--blue-a1);
+	--accent-a2: var(--blue-a2);
+	--accent-a3: var(--blue-a3);
+	--accent-a4: var(--blue-a4);
+	--accent-a5: var(--blue-a5);
+	--accent-a6: var(--blue-a6);
+	--accent-a7: var(--blue-a7);
+	--accent-a8: var(--blue-a8);
+	--accent-a9: var(--blue-a9);
+	--accent-a10: var(--blue-a10);
+	--accent-a11: var(--blue-a11);
+	--accent-a12: var(--blue-a12);
+}
+
+:root {
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 24px;
+	--space-6: 32px;
+	--space-7: 40px;
+	--space-8: 48px;
+	--space-9: 64px;
+
+	/*
+	 * Classes text-0 … text-9. Every text size is multiplied by --text-scale,
+	 * which the Text size setting sets on <html> (1, 1.125 or 1.25:
+	 * packages/actioneditor-editor/stores/theme-store.ts, app/theme-script.tsx).
+	 */
+	--font-size-0: calc(10px * var(--text-scale, 1));
+	--font-size-1: calc(12px * var(--text-scale, 1));
+	--font-size-2: calc(14px * var(--text-scale, 1));
+	--font-size-3: calc(16px * var(--text-scale, 1));
+	--font-size-4: calc(18px * var(--text-scale, 1));
+	--font-size-5: calc(20px * var(--text-scale, 1));
+	--font-size-6: calc(24px * var(--text-scale, 1));
+	--font-size-7: calc(28px * var(--text-scale, 1));
+	--font-size-8: calc(32px * var(--text-scale, 1));
+	--font-size-9: calc(40px * var(--text-scale, 1));
+	/* Between the steps, for dense panels (classes text-11px, text-13px, text-15px). */
+	--font-size-11px: calc(11px * var(--text-scale, 1));
+	--font-size-13px: calc(13px * var(--text-scale, 1));
+	--font-size-15px: calc(15px * var(--text-scale, 1));
+	/* Classes text-display-1, text-display-2: headlines on the marketing pages. */
+	--font-size-display-1: calc(48px * var(--text-scale, 1));
+	--font-size-display-2: calc(60px * var(--text-scale, 1));
+
+	/* Classes leading-0 … leading-9 */
+	--line-height-0: 12px;
+	--line-height-1: 16px;
+	--line-height-2: 20px;
+	--line-height-3: 24px;
+	--line-height-4: 26px;
+	--line-height-5: 28px;
+	--line-height-6: 30px;
+	--line-height-7: 34px;
+	--line-height-8: 38px;
+	--line-height-9: 48px;
+
+	/* Classes tracking-0 … tracking-9 */
+	--letter-spacing-0: 0.01em;
+	--letter-spacing-1: 0.01em;
+	--letter-spacing-2: 0.01em;
+	--letter-spacing-3: 0.01em;
+	--letter-spacing-4: 0.01em;
+	--letter-spacing-5: 0.01em;
+	--letter-spacing-6: 0.01em;
+	--letter-spacing-7: 0.005em;
+	--letter-spacing-8: 0em;
+	--letter-spacing-9: 0em;
+
+	/* Classes font-light, font-normal, font-medium, font-bold */
+	--weight-light: 300;
+	--weight-regular: 400;
+	--weight-medium: 500;
+	--weight-bold: 700;
+
+	/* Class font-sans. The "(Custom)" faces are defined at the end of this file. */
+	--font-ui:
+		-apple-system, BlinkMacSystemFont, "Segoe UI (Custom)", Roboto, "Helvetica Neue", "Open Sans (Custom)",
+		system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+	/* Class font-marketing: the marketing and sign-in pages (loaded in app/theme/marketing.css). */
+	--font-family-marketing: "Inter", var(--font-ui);
+
+	/* Corner radii. Classes rounded-xs, -sm, -md, -lg, -xl, -2xl, -3xl, -4xl read these in order. */
+	--radius-1: 2px;
+	--radius-2: 4px;
+	--radius-3: 6px;
+	--radius-4: 8px;
+	--radius-5: 12px;
+	--radius-6: 16px;
+	--radius-7: 24px;
+	--radius-8: 32px;
+
+	/*
+	 * Other companies' brand colours, used where their name or logo is shown:
+	 * the AgentCash pay button (bg-agentcash, hover:bg-agentcash-hover). The social platforms' colours
+	 * are in packages/actioneditor-editor/editor/platform-brand-colors.ts.
+	 */
+	--agentcash-brand: #0052ff;
+	--agentcash-brand-hover: #0045d8;
+
+	/* The dim layer behind a dialog. */
+	--overlay-scrim: rgb(0 0 0 / 0.4);
+	/* Over video or a thumbnail, in either theme: the plate behind a label, and a thin dividing line. */
+	--overlay-label: rgb(0 0 0 / 0.75);
+	--overlay-hairline: rgb(0 0 0 / 0.2);
+	/* A sheet of paper (the document editor's page): white in either theme. */
+	--paper: #ffffff;
+}
+
+/*
+ * The page background behind everything. White in the light theme, the
+ * darkest gray in the dark one. `body` reads it in app/globals.css.
+ */
+:root,
+.light,
+.light-theme {
+	--color-page-background: #ffffff;
+}
+.dark,
+.dark-theme {
+	--color-page-background: var(--gray-1);
+}
+
+/*
+ * The brand colour: the editor's green (primary buttons, focus rings, the
+ * active tab). Separate from --accent-* (blue), which links, selections and
+ * the rest of the app use. Rebrand by changing these and --accent-*.
+ */
+:root,
+.light {
+	--brand: #15803d;
+	--brand-contrast: #ffffff;
+	--brand-text: #166534;
+	/* Text on a solid red, such as a Delete button. */
+	--on-solid: #ffffff;
+	/* Scrollbar thumbs in the editor, at rest and under the pointer. */
+	--scrollbar-thumb: var(--gray-a5);
+	--scrollbar-thumb-hover: var(--gray-a7);
+}
+.dark {
+	--brand: #22c55e;
+	--brand-contrast: #000000;
+	--brand-text: #22c55e;
+	--on-solid: #ffffff;
+	--scrollbar-thumb: var(--gray-a5);
+	--scrollbar-thumb-hover: var(--gray-a7);
+}
+
+/*
+ * Stacking layers, lowest to highest, for anything fixed or portalled that has
+ * to sit above or below other screens' layers. Use `z-(--layer-modal)`, or
+ * `z-[calc(var(--layer-hub)+1)]` for one just above. Small z-10 … z-50 values
+ * stay for stacking inside one component.
+ */
+:root {
+	--layer-bar: 60; /* fixed work and status bars */
+	--layer-sidebar: 80; /* the pipeline sidebar */
+	--layer-float: 100; /* floating panels */
+	--layer-recording: 200; /* recording controls and countdown */
+	--layer-host-bar: 250; /* WordPress host project bar */
+	--layer-hub: 300; /* account and help hubs, toolbar popouts */
+	--layer-agent: 1000; /* local agent connect panel */
+	--layer-modal: 9999; /* dialogs and their backdrops */
+	--layer-picker: 10000; /* pickers and modals opened from a dialog */
+	--layer-ai-panel: 10001; /* the Browser AI panel */
+	--layer-menu: 10010; /* menus, popovers, selects, tooltips: above any dialog */
+	--layer-tour: 10020; /* guided tours: their steps point inside dialogs and menus */
+	--layer-consent: 10040; /* model download consent */
+	--layer-toast: 10050; /* toasts, above everything */
+}
+
+.app-theme {
+	position: relative;
+	z-index: 0;
+	overflow-wrap: break-word;
+	font-family: var(--font-ui);
+	font-size: var(--font-size-3);
+	font-weight: var(--weight-regular);
+	font-style: normal;
+	line-height: 1.5;
+	letter-spacing: 0em;
+	-webkit-text-size-adjust: none;
+	-moz-text-size-adjust: none;
+	text-size-adjust: none;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	color: var(--gray-12);
+}
+
+/*
+ * Icons follow the Text size setting: a size={14} icon is 14px at Normal and
+ * grows with the text at Large and Larger. Every icon in the app is a Lucide
+ * icon, which carries the `lucide` class.
+ */
+svg.lucide {
+	zoom: var(--text-scale, 1);
+}
+
+.app-theme ::selection {
+	background-color: var(--accent-a5);
+}
+
+* {
+	outline-color: currentColor;
+}
+
+html,
+body {
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+/* Thin scrollbars in Chrome and Safari. */
+*::-webkit-scrollbar {
+	width: var(--space-1);
+	height: var(--space-1);
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+	background-color: var(--gray-a3);
+}
+
+*::-webkit-scrollbar-thumb {
+	border-radius: var(--space-1);
+	background-color: var(--gray-a8);
+}
+
+@media (hover: hover) {
+	:hover::-webkit-scrollbar-thumb:hover {
+		background-color: var(--gray-a9);
+	}
+}
+
+/*
+ * Segoe UI (Windows) and Open Sans (Linux) with metrics adjusted to line up
+ * with the Apple system font, so text sits the same in every browser. From
+ * Radix Themes 3.3.0 (@radix-ui/themes, MIT, Copyright (c) 2023 WorkOS).
+ */
+@font-face {
+	font-family: "Segoe UI (Custom)";
+	font-weight: 300;
+	size-adjust: 103%;
+	descent-override: 35%;
+	ascent-override: 105%;
+	src: local("Segoe UI Semilight"), local("Segoe UI");
+}
+@font-face {
+	font-family: "Segoe UI (Custom)";
+	font-weight: 300;
+	font-style: italic;
+	size-adjust: 103%;
+	descent-override: 35%;
+	ascent-override: 105%;
+	src: local("Segoe UI Semilight Italic"), local("Segoe UI Italic");
+}
+@font-face {
+	font-family: "Segoe UI (Custom)";
+	font-weight: 400;
+	size-adjust: 103%;
+	descent-override: 35%;
+	ascent-override: 105%;
+	src: local("Segoe UI");
+}
+@font-face {
+	font-family: "Segoe UI (Custom)";
+	font-weight: 400;
+	font-style: italic;
+	size-adjust: 103%;
+	descent-override: 35%;
+	ascent-override: 105%;
+	src: local("Segoe UI Italic");
+}
+@font-face {
+	font-family: "Segoe UI (Custom)";
+	font-weight: 500;
+	size-adjust: 103%;
+	descent-override: 35%;
+	ascent-override: 105%;
+	src: local("Segoe UI Semibold"), local("Segoe UI");
+}
+@font-face {
+	font-family: "Segoe UI (Custom)";
+	font-weight: 500;
+	font-style: italic;
+	size-adjust: 103%;
+	descent-override: 35%;
+	ascent-override: 105%;
+	src: local("Segoe UI Semibold Italic"), local("Segoe UI Italic");
+}
+@font-face {
+	font-family: "Segoe UI (Custom)";
+	font-weight: 700;
+	size-adjust: 103%;
+	descent-override: 35%;
+	ascent-override: 105%;
+	src: local("Segoe UI Bold");
+}
+@font-face {
+	font-family: "Segoe UI (Custom)";
+	font-weight: 700;
+	font-style: italic;
+	size-adjust: 103%;
+	descent-override: 35%;
+	ascent-override: 105%;
+	src: local("Segoe UI Bold Italic");
+}
+@font-face {
+	font-family: "Open Sans (Custom)";
+	font-weight: 300;
+	descent-override: 35%;
+	src: local("Open Sans Light"), local("Open Sans Regular");
+}
+@font-face {
+	font-family: "Open Sans (Custom)";
+	font-weight: 300;
+	font-style: italic;
+	descent-override: 35%;
+	src: local("Open Sans Light Italic"), local("Open Sans Italic");
+}
+@font-face {
+	font-family: "Open Sans (Custom)";
+	font-weight: 400;
+	descent-override: 35%;
+	src: local("Open Sans Regular");
+}
+@font-face {
+	font-family: "Open Sans (Custom)";
+	font-weight: 400;
+	font-style: italic;
+	descent-override: 35%;
+	src: local("Open Sans Italic");
+}
+@font-face {
+	font-family: "Open Sans (Custom)";
+	font-weight: 500;
+	descent-override: 35%;
+	src: local("Open Sans Medium"), local("Open Sans Regular");
+}
+@font-face {
+	font-family: "Open Sans (Custom)";
+	font-weight: 500;
+	font-style: italic;
+	descent-override: 35%;
+	src: local("Open Sans Medium Italic"), local("Open Sans Italic");
+}
+@font-face {
+	font-family: "Open Sans (Custom)";
+	font-weight: 700;
+	descent-override: 35%;
+	src: local("Open Sans Bold");
+}
+@font-face {
+	font-family: "Open Sans (Custom)";
+	font-weight: 700;
+	font-style: italic;
+	descent-override: 35%;
+	src: local("Open Sans Bold Italic");
+}

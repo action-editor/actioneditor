@@ -1,0 +1,201 @@
+{
+	"accessHub": {
+		"title": "APIキーとMCPアクセス",
+		"close": "閉じる",
+		"tabsLabel": "APIキーとMCPアクセス",
+		"tabs": {
+			"keys": "APIキー",
+			"devices": "デバイス"
+		}
+	},
+	"time": {
+		"never": "なし",
+		"unknown": "不明",
+		"justNow": "たった今",
+		"minutesAgo": "{count}分前",
+		"hoursAgo": "{count}時間前",
+		"daysAgo": "{count}日前"
+	},
+	"keysPanel": {
+		"title": "APIキーとMCPアクセス",
+		"keyCount": "{count, plural, other {#個のキー}}",
+		"close": "閉じる",
+		"copy": "コピー",
+		"copied": "コピーしました",
+		"copyUrl": "URLをコピー",
+		"bearerToken": "Bearerトークン（Claude Desktop、Cursor）",
+		"mcpUrl": "MCP URL（クエリ文字列にキーを含む）",
+		"connectClient": "クライアントを接続",
+		"showGuide": "設定ガイドを表示",
+		"hideGuide": "設定ガイドを非表示",
+		"guide": "ガイド",
+		"hide": "非表示",
+		"open": "開く",
+		"connectors": {
+			"claude": {
+				"hint": "Settings → Connectors → Add custom connector",
+				"guide": "Connectors → Add custom connectorを開き、コピーしたURLをURL欄に貼り付けて（OAuthの欄は空のまま）、Addをクリックします。"
+			},
+			"chatgpt": {
+				"hint": "Settings → Connectors → Create",
+				"guide": "Connectors → Createを開いて名前を付け、コピーしたURLをServer URLに貼り付けます。No Authを選び、「I understand」にチェックを入れてCreateをクリックします。"
+			},
+			"gemini": {
+				"hint": "カスタム接続アプリを設定",
+				"guide": "「Set up a custom connected app」を選び、コピーしたURLをカスタムアプリのリンクに貼り付けて、Nextをクリックします。"
+			}
+		},
+		"guest": {
+			"name": "APIキー",
+			"title": "AIアプリを接続",
+			"body": "APIキーを使うと、Claude、ChatGPT、Gemini、Cursorがあなたのアカウントで作業し、動画の編集や作成を代わりに行えます。",
+			"need": "キーはアカウントに紐づくため、無料アカウントが必要です。"
+		},
+		"intro": "個人用APIキーを生成して、リモートMCPクライアント（Claude Desktop、Cursor、ChatGPT）をアカウントに接続します。クライアントの接続先を<code>{url}</code>にしてキーをBearerトークンとして使用するか、ChatGPTの場合は<code>?key=ec_...</code>を末尾に追加してください。キーはこのブラウザーにキャッシュされるため、再度コピーできます。このデバイスは信頼できるものとして扱い、漏洩したキーはすぐに無効化してください。<docs>MCPドキュメント</docs>",
+		"freshKey": "新しいキーを作成しました。このデバイスに保存されているため、下の一覧から再度コピーできます",
+		"chatgptWarning": "ChatGPT専用のキーを使用してください。クエリパラメーターのキーはログや履歴に残る可能性があります。漏洩した場合はすぐに無効化してください。<guide>ChatGPT設定ガイド</guide>",
+		"namePlaceholder": "キーの名前（例：Claude Desktop、ChatGPT）",
+		"create": "作成",
+		"addUrlTitle": "クライアントにMCP URLを追加",
+		"addUrlBody": "上でキーを作成し、MCP URL（キー付き）をコピーしてから、クライアントのコネクタページを開いて貼り付けます。",
+		"loading": "キーを読み込み中…",
+		"empty": "APIキーはまだありません。上で作成してMCPクライアントを接続してください。",
+		"keyMeta": "作成：{created} · 最終使用：{lastUsed}",
+		"notSaved": "このデバイスには保存されていません",
+		"hideKey": "キーを非表示",
+		"showKey": "キーとコネクタを表示",
+		"copyAgain": "再度コピー",
+		"revokeKey": "キーを無効化",
+		"revoke": "無効化",
+		"errors": {
+			"requestFailed": "リクエストに失敗しました（{status}）",
+			"createFailed": "作成に失敗しました（{status}）",
+			"revokeFailed": "無効化に失敗しました（{status}）",
+			"loadKeys": "キーを読み込めませんでした",
+			"createKey": "キーを作成できませんでした",
+			"revokeKey": "キーを無効化できませんでした"
+		}
+	},
+	"devices": {
+		"title": "デバイス",
+		"deviceCount": "{count, plural, other {#台のデバイス}}",
+		"refresh": "更新",
+		"unknownDevice": "不明なデバイス",
+		"unknownOs": "不明なOS",
+		"browser": "ブラウザー",
+		"deviceLabel": "{os}上の{browser}",
+		"guest": {
+			"name": "デバイス",
+			"title": "デバイスを確認",
+			"body": "アカウントにサインインしている各ブラウザーとコンピューター、そしてそれぞれが今何をしているかを確認できます。",
+			"need": "無料アカウントが必要です。ゲストの場合、作業はこのデバイスに保存されます。"
+		},
+		"intro": "現在または最近アカウントにサインインしたブラウザーとデバイスです。",
+		"loading": "デバイスを読み込み中…",
+		"empty": "デバイスが見つかりません。",
+		"thisDevice": "このデバイス",
+		"active": "アクティブ",
+		"offline": "オフライン",
+		"lastSeen": "最終確認：{time}",
+		"connected": "接続：{time}",
+		"errors": {
+			"requestFailed": "リクエストに失敗しました（{status}）",
+			"load": "デバイスを読み込めませんでした"
+		}
+	},
+	"localAgent": {
+		"setupSteps": {
+			"bridge": {
+				"claudeDesktop": "Claude Desktop：Settings、Developer、Edit Configの順に開きます。これをclaude_desktop_config.jsonに貼り付け（ほかにもある場合はmcpServersに統合）、保存してからClaudeを終了して再度開きます。Add custom connectorは使わないでください。そこにはWebアドレスしか入力できません。",
+				"cursor": "Cursor：同じブロックを~/.cursor/mcp.jsonに記述します。",
+				"claudeCode": "Claude Code：ターミナルでこれを実行します。"
+			},
+			"app": {
+				"claudeCode": "Claude Code：ターミナルでこれを実行します。",
+				"claudeDesktop": "Claude Desktop：Settings、Developer、Edit Configの順に開きます。これをclaude_desktop_config.jsonに貼り付け（ほかにもある場合はmcpServersに統合）、保存してからClaudeを終了して再度開きます。Cursor：同じブロックを~/.cursor/mcp.jsonに記述します。",
+				"web": "claude.ai：Settings、Connectors、Add custom connectorの順に開いてアドレスを貼り付け、サインインについて聞かれたら「なし」を選びます。ChatGPT：Settings、Apps、Advanced、Developer modeの順に開き、このアドレスとNo authenticationでコネクタを追加します。"
+			}
+		},
+		"copyConfig": "設定をコピー",
+		"copyCommand": "コマンドをコピー",
+		"runningTool": "{tool}を実行中です。",
+		"onlyIApproveTab": "このタブでモデルのダウンロードを承認できるのは自分だけにする。オフの場合：AIが私に確認して、その回答を伝えることがあります。",
+		"desktop": {
+			"title": "AIアプリとこのエディター",
+			"ready": "準備完了",
+			"introGuest": "このコンピューター上のClaude Desktop、Claude Code、CursorなどのAIアプリが、このウィンドウで編集できます。Action Editor自身が応答するため、アカウントやキー、インストールは不要で、Action Editorのサーバーを経由することもありません。",
+			"introAccount": "このコンピューター上のClaude Desktop、Claude Code、CursorなどのAIアプリが、キーなしでこのウィンドウで編集できます。アプリが開いている間、エディター内蔵のAIチャットと同じように、あなたとして作業します。",
+			"enable": "このコンピューター上のAIアプリにこのエディターの使用を許可する。",
+			"stepsRun": "{count, plural, other {AIアプリが#ステップを実行しました。}}",
+			"addressTitle": "このコンピューター上のAIアプリ用のアドレス",
+			"addressNote": "長い部分がキーです。これを知っている人はこのコンピューターからここで編集できるため、パスワードと同様に扱ってください。",
+			"copyAddress": "アドレスをコピー",
+			"newAddress": "新しいアドレスを作成（古いアドレスは使えなくなります）",
+			"share": "このアプリが開いている間、Web上のAI（claude.ai、ChatGPT）と共有する。",
+			"shareNote": "アカウント不要のCloudflare経由で、エディターに公開アドレスを付与します。初回は、アプリがCloudflareのトンネルプログラム（約20〜55 MB）をダウンロードします。アドレスはオンにするたびに新しくなり、Cloudflareは稼働時間を保証しません。オフにするかアプリを閉じると停止します。最初のAIが接続する前に、アプリが確認を求めます。",
+			"gettingAddress": "Cloudflareからアドレスを取得中…",
+			"webAddressTitle": "Web上のAI用のアドレス",
+			"copyPublicAddress": "公開アドレスをコピー",
+			"newAddressDelay": "新しいアドレスが応答し始めるまで最大1分かかることがあります。",
+			"legend": "AIアプリに許可すること",
+			"onlyIApprove": "このウィンドウでモデルのダウンロードを承認できるのは自分だけにする。オフの場合：AIが私に確認して、その回答を伝えることがあります。",
+			"network": "AIにRSSフィードとWebサイトの追加を許可する。アプリがAIの指定したアドレスを読み込むようになります。"
+		},
+		"browser": {
+			"title": "このコンピューター上のAIアプリ",
+			"connected": "接続済み",
+			"introGuest": "このコンピューター上のClaude Desktop、Claude Code、CursorなどのAIアプリが、このタブで編集できます。アカウントやキーは不要で、Action Editorのサーバーを経由することもありません。",
+			"introAccount": "このコンピューター上のClaude Desktop、Claude Code、CursorなどのAIアプリが、キーなしでこのタブで編集できます。このタブが開いている間、エディター内蔵のAIチャットと同じように、あなたとして作業します。タブを開いていないときの作業には、下のキーを使用してください。",
+			"stepsRun": "{count, plural, other {#ステップを実行しました。}}",
+			"disconnect": "切断",
+			"step1": "1. AIアプリに追加",
+			"step2": "2. エディターへの接続を依頼",
+			"sayConnect": "「connect to Action Editor」と伝えてください。コード付きでAction Editorが開くので、「許可」を押します。",
+			"orPaste": "または、表示されたリンクやコードを貼り付けて、このタブを接続します：",
+			"paste": "AIアプリに表示されたリンクまたはコードを貼り付けてください：",
+			"connect": "接続",
+			"notPairingCode": "ペアリングコードではありません。AIアプリに表示されたリンクまたはコード全体をコピーしてください。",
+			"waitingBrowser": "ブラウザーを待っています。このサイトがローカルネットワーク上のデバイスに接続してよいか尋ねられた場合は、「許可」を選んでください。",
+			"connecting": "接続中…",
+			"legend": "このコンピューター上のAIアプリに許可すること",
+			"network": "AIにRSSフィードとWebサイトの追加を許可する。ブラウザーがAIの指定したアドレスを読み込むようになります。"
+		}
+	},
+	"agentConnect": {
+		"ask": {
+			"title": "AIエージェントにここでの編集を許可しますか？",
+			"bodyGuest": "このコンピューター上のAIクライアントが、このエディターへの接続を求めています。許可すると、このタブで開いているプロジェクトの読み取りと変更、ここで追加したファイルの読み取り、書き出しができるようになります。処理はこのブラウザー内で行われ、Action Editorのサーバーを経由しません。",
+			"bodyAccount": "このコンピューター上のAIクライアントが、このエディターへの接続を求めています。エディター内蔵のAIチャットと同じように、このタブであなたとして作業し、ここで開いているプロジェクトの読み取りと変更、ファイルの使用、書き出しができるようになります。",
+			"localNetwork": "続いて、このサイトがローカルネットワーク上のデバイスに接続してよいかをブラウザーが尋ねることがあります。これはこのコンピューター上のAIクライアントなので、「許可」を選んでください。",
+			"onlyIf": "AIクライアントに接続を依頼した直後の場合のみ許可してください。",
+			"notNow": "後で",
+			"allow": "許可"
+		},
+		"chipRunning": "AIエージェント：{tool}",
+		"chipConnected": "AIエージェント接続済み",
+		"chipConnecting": "AIエージェントに接続中…",
+		"title": "AIエージェントを接続",
+		"close": "閉じる",
+		"connectedBody": "このコンピューター上のAIクライアントがこのタブに接続しています。",
+		"runningTool": "{tool}を実行中です。",
+		"stepsRun": "{count, plural, other {#ステップを実行しました。}}",
+		"disconnect": "切断",
+		"intro": "このコンピューター上のClaude Desktop、Claude Code、CursorなどのAIクライアントが、このタブで編集できます。アカウントは不要で、Action Editorのサーバーを経由することもありません。",
+		"step1": "1. AIアプリに追加",
+		"step2": "2. エディターへの接続を依頼",
+		"opensWithCode": "コード付きでこのページが開くので、「許可」を押します。",
+		"orPaste": "または、AIクライアントに表示されたリンクやコードを貼り付けてください：",
+		"connect": "接続",
+		"notPairingCode": "ペアリングコードではありません。AIクライアントに表示されたリンクまたはコード全体をコピーしてください。",
+		"waitingBrowser": "ブラウザーを待っています。このサイトがローカルネットワーク上のデバイスに接続してよいか尋ねられた場合は、「許可」を選んでください。",
+		"connecting": "接続中…",
+		"legend": "AIエージェントに許可すること",
+		"onlyIApprove": "このタブでモデルのダウンロードを承認できるのは自分だけにする。オフの場合：AIが私に確認して、その回答を伝えることがあります。",
+		"network": "AIにRSSフィードとWebサイトの追加を許可する。ブラウザーがAIの指定したアドレスを読み込むようになります。",
+		"browserAi": "このブラウザー内蔵のAIにエディターの使用を許可する。",
+		"toolsOffered": "{count, plural, other {#個のツールを提供しています。}}",
+		"webNote": "Web版のclaude.aiやChatGPTを使っていますか？これらは当社のサーバー経由でエディターに接続するため、無料アカウントが必要です。<signup>無料でサインアップ</signup>",
+		"signupDetail": "Web上のAIクライアントは当社のサーバー経由でエディターに接続します。無料アカウントで利用できます。",
+		"signupTitle": "Web上のAIクライアント"
+	}
+}

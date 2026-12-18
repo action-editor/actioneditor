@@ -1,0 +1,176 @@
+{
+	"title": "Atajos de teclado",
+	"search": "Buscar atajos...",
+	"preset": "Ajuste",
+	"resetAll": "Restablecer todo",
+	"resetAllConfirm": "¿Restablecer todos los atajos a sus valores iniciales?",
+	"conflict": "Este atajo ya se usa para «{name}». Elige otra tecla.",
+	"all": "Todos",
+	"pressKeys": "Pulsa las teclas...",
+	"resetToDefault": "Restablecer",
+	"none": "No se encontraron atajos",
+	"footer": "Haz clic en la tecla de un atajo para cambiarla • Pulsa <kbd>?</kbd> para abrir o cerrar esta ventana",
+	"categories": {
+		"playback": "Reproducción",
+		"editing": "Edición",
+		"selection": "Selección",
+		"timeline": "Línea de tiempo",
+		"view": "Vista",
+		"file": "Archivo",
+		"tools": "Herramientas"
+	},
+	"items": {
+		"playback": {
+			"playPause": {
+				"name": "Reproducir/Pausar",
+				"description": "Iniciar o pausar la reproducción"
+			},
+			"frameBack": {
+				"name": "Fotograma atrás",
+				"description": "Retroceder un fotograma"
+			},
+			"frameForward": {
+				"name": "Fotograma adelante",
+				"description": "Avanzar un fotograma"
+			},
+			"secondBack": {
+				"name": "Segundo atrás",
+				"description": "Retroceder un segundo"
+			},
+			"secondForward": {
+				"name": "Segundo adelante",
+				"description": "Avanzar un segundo"
+			},
+			"jump5Back": {
+				"name": "Saltar 5 s atrás",
+				"description": "Retroceder 5 segundos"
+			},
+			"jump5Forward": {
+				"name": "Saltar 5 s adelante",
+				"description": "Avanzar 5 segundos"
+			},
+			"goToStart": {
+				"name": "Ir al inicio",
+				"description": "Saltar al inicio de la línea de tiempo"
+			},
+			"goToEnd": {
+				"name": "Ir al final",
+				"description": "Saltar al final de la línea de tiempo"
+			},
+			"prevClip": {
+				"name": "Clip anterior",
+				"description": "Saltar al borde del clip anterior"
+			},
+			"nextClip": {
+				"name": "Clip siguiente",
+				"description": "Saltar al borde del clip siguiente"
+			}
+		},
+		"editing": {
+			"undo": {
+				"name": "Deshacer",
+				"description": "Deshacer la última acción"
+			},
+			"redo": {
+				"name": "Rehacer",
+				"description": "Rehacer la última acción deshecha"
+			},
+			"cut": {
+				"name": "Cortar",
+				"description": "Cortar los clips seleccionados"
+			},
+			"copy": {
+				"name": "Copiar",
+				"description": "Copiar los clips seleccionados"
+			},
+			"paste": {
+				"name": "Pegar",
+				"description": "Pegar los clips en el cabezal"
+			},
+			"duplicate": {
+				"name": "Duplicar",
+				"description": "Duplicar el clip seleccionado"
+			},
+			"delete": {
+				"name": "Eliminar",
+				"description": "Quitar los clips seleccionados y dejar un hueco"
+			},
+			"rippleDelete": {
+				"name": "Eliminar y cerrar hueco",
+				"description": "Quitar los clips seleccionados y cerrar el hueco en esa pista"
+			},
+			"split": {
+				"name": "Dividir",
+				"description": "Dividir el clip en el cabezal"
+			},
+			"trimStart": {
+				"name": "Recortar inicio",
+				"description": "Recortar el inicio del clip hasta el cabezal"
+			},
+			"trimEnd": {
+				"name": "Recortar final",
+				"description": "Recortar el final del clip hasta el cabezal"
+			}
+		},
+		"selection": {
+			"selectAll": {
+				"name": "Seleccionar todo",
+				"description": "Seleccionar todos los clips"
+			},
+			"deselect": {
+				"name": "Deseleccionar",
+				"description": "Quitar la selección"
+			}
+		},
+		"timeline": {
+			"toggleSnap": {
+				"name": "Activar o desactivar el ajuste",
+				"description": "Activar o desactivar el ajuste magnético"
+			},
+			"zoomIn": {
+				"name": "Acercar",
+				"description": "Acercar la línea de tiempo"
+			},
+			"zoomOut": {
+				"name": "Alejar",
+				"description": "Alejar la línea de tiempo"
+			},
+			"fitTimeline": {
+				"name": "Ajustar línea de tiempo",
+				"description": "Ajustar la línea de tiempo a la vista"
+			}
+		},
+		"canvas": {
+			"toggleGridSnap": {
+				"name": "Ajuste a la cuadrícula",
+				"description": "Activar o desactivar el ajuste de elementos a una cuadrícula en el lienzo"
+			}
+		},
+		"view": {
+			"showShortcuts": {
+				"name": "Mostrar atajos",
+				"description": "Mostrar los atajos de teclado"
+			}
+		},
+		"file": {
+			"save": {
+				"name": "Guardar",
+				"description": "Guardar el proyecto"
+			},
+			"export": {
+				"name": "Exportar",
+				"description": "Exportar el vídeo"
+			}
+		},
+		"tools": {
+			"addText": {
+				"name": "Añadir texto",
+				"description": "Añadir un clip de texto"
+			},
+			"addMarker": {
+				"name": "Añadir marcador",
+				"description": "Añadir un marcador en el cabezal"
+			}
+		}
+	}
+}

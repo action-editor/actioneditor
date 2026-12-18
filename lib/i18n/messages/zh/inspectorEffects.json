@@ -1,0 +1,364 @@
+{
+	"videoEffectsSection": {
+		"params": {
+			"value": "数值",
+			"radius": "半径",
+			"amount": "数量",
+			"midpoint": "中点",
+			"feather": "羽化",
+			"size": "大小",
+			"offsetX": "偏移 X",
+			"offsetY": "偏移 Y",
+			"blur": "模糊",
+			"opacity": "不透明度",
+			"intensity": "强度",
+			"angle": "角度",
+			"distance": "距离",
+			"centerX": "中心 X",
+			"centerY": "中心 Y"
+		},
+		"effects": {
+			"brightness": "亮度",
+			"contrast": "对比度",
+			"saturation": "饱和度",
+			"hue": "色相",
+			"blur": "模糊",
+			"sharpen": "锐化",
+			"vignette": "暗角",
+			"grain": "胶片颗粒",
+			"temperature": "色温",
+			"tint": "色调",
+			"tonal": "色调分离",
+			"chromaKey": "色度抠像",
+			"shadow": "投影",
+			"glow": "发光",
+			"motion-blur": "运动模糊",
+			"radial-blur": "径向模糊",
+			"chromatic-aberration": "色差"
+		},
+		"categories": {
+			"Basic": "基础",
+			"Color": "颜色",
+			"Blur": "模糊",
+			"Creative": "创意",
+			"Stylize": "风格化"
+		},
+		"disable": "停用效果",
+		"enable": "启用效果",
+		"remove": "移除效果",
+		"addEffect": "+ 添加效果",
+		"empty": "未应用任何效果"
+	},
+	"clipTransitionSection": {
+		"presets": {
+			"none": "无",
+			"fade": "淡入淡出",
+			"slide-left": "向左滑动",
+			"slide-right": "向右滑动",
+			"slide-up": "向上滑动",
+			"slide-down": "向下滑动",
+			"zoom-in": "放大",
+			"zoom-out": "缩小",
+			"rotate": "旋转",
+			"blur": "模糊",
+			"iris-circle": "圆形光圈",
+			"iris-rectangle": "矩形光圈",
+			"iris-diamond": "菱形光圈",
+			"iris-star": "星形光圈"
+		},
+		"easings": {
+			"linear": "线性",
+			"ease-in": "缓入",
+			"ease-out": "缓出",
+			"ease-in-out": "缓入缓出"
+		},
+		"toastEntry": "入场：{preset}",
+		"toastExit": "出场：{preset}",
+		"toastApplied": "已应用片段动画",
+		"toastCleared": "已清除动画",
+		"entryAnimation": "入场动画",
+		"exitAnimation": "出场动画",
+		"duration": "时长",
+		"easing": "缓动",
+		"apply": "应用转场"
+	},
+	"audioDuckingSection": {
+		"title": "音频闪避",
+		"subtitle": "有人声时自动降低音乐",
+		"enabled": "闪避已启用",
+		"disabled": "闪避已停用",
+		"triggerSource": "触发源（人声轨道）",
+		"audioTrackFallback": "音频 {id}",
+		"noTriggerTrack": "再添加一条音频轨道作为触发源",
+		"presets": "闪避预设",
+		"presetNames": {
+			"subtle": "轻微",
+			"moderate": "适中",
+			"aggressive": "强烈",
+			"podcast": "播客"
+		},
+		"threshold": "检测阈值",
+		"decibels": "{value} dB",
+		"thresholdHint": "触发闪避的人声电平",
+		"reduction": "音量降低",
+		"reductionHint": "背景音乐降低的幅度",
+		"timing": "时间控制",
+		"attack": "起音",
+		"attackHint": "人声开始时音量下降的速度",
+		"release": "释音",
+		"releaseHint": "人声结束后音量恢复的速度",
+		"holdTime": "保持时间",
+		"holdTimeHint": "词语之间保持闪避的最短时间",
+		"applyFailed": "无法应用闪避",
+		"analyzing": "正在分析…",
+		"apply": "应用闪避",
+		"applied": "已应用闪避",
+		"resultSummary": "{count, plural, other {# 个语音片段}}，闪避 {seconds} 秒",
+		"update": "更新",
+		"remove": "移除",
+		"footer": "在此片段上写入音量包络——之后仍可编辑，并会包含在导出中",
+		"bridge": {
+			"analyzingClip": "正在分析第 {n} 个片段（共 {total} 个）…",
+			"writingEnvelope": "正在写入音量包络…",
+			"triggerTrackNotFound": "找不到触发轨道",
+			"clipNotFound": "找不到要闪避的片段",
+			"nothingAboveThreshold": "触发轨道上没有高于检测阈值的音频。请尝试更低的阈值。"
+		}
+	},
+	"noiseReductionSection": {
+		"title": "降噪",
+		"threshold": "阈值",
+		"reduction": "降低量",
+		"attack": "起音",
+		"release": "释音",
+		"learning": "正在学习...",
+		"learned": "已学习噪声样本",
+		"failed": "失败",
+		"learn": "学习噪声样本",
+		"profile": "样本：{id}...",
+		"sampleRate": "采样率：{rate}Hz",
+		"clipNotFound": "找不到片段",
+		"noAudioData": "此片段没有可用的音频数据",
+		"learnFailed": "无法学习噪声样本"
+	},
+	"adjustmentLayerSection": {
+		"effects": {
+			"brightness": "亮度",
+			"contrast": "对比度",
+			"saturation": "饱和度",
+			"blur": "模糊",
+			"sharpen": "锐化",
+			"vignette": "暗角",
+			"tint": "色调",
+			"exposure": "曝光"
+		},
+		"defaultName": "调整 {number}",
+		"opacity": "不透明度",
+		"blendMode": "混合模式",
+		"effectsCount": "效果（{count}）",
+		"duplicate": "复制",
+		"delete": "删除",
+		"title": "调整图层",
+		"subtitle": "对下方片段施加无损效果",
+		"add": "添加调整图层",
+		"trackLayers": "轨道图层（{count}）",
+		"otherLayers": "其他图层",
+		"footer": "为下方所有片段应用颜色和效果",
+		"blendModes": {
+			"normal": "正常",
+			"multiply": "正片叠底",
+			"screen": "滤色",
+			"overlay": "叠加",
+			"darken": "变暗",
+			"lighten": "变亮",
+			"color-dodge": "颜色减淡",
+			"color-burn": "颜色加深",
+			"hard-light": "强光",
+			"soft-light": "柔光",
+			"difference": "差值",
+			"exclusion": "排除",
+			"hue": "色相",
+			"saturation": "饱和度",
+			"color": "颜色",
+			"luminosity": "明度"
+		}
+	},
+	"speedRampSection": {
+		"curveHint": "点击添加/删除关键帧",
+		"effectiveDuration": "实际时长：{duration}",
+		"playbackSpeed": "播放速度",
+		"reverse": "倒放",
+		"pitchCorrect": "音高校正",
+		"speedRamping": "变速曲线",
+		"keyframeCount": "{count, plural, other {# 个关键帧}}",
+		"freezeFrames": "定格帧",
+		"freezeCount": "{count, plural, other {# 个定格}}",
+		"addFreeze": "在播放头处添加定格帧",
+		"freezeFor": "持续",
+		"reset": "重置速度和效果"
+	},
+	"filterPresetsPanel": {
+		"presets": {
+			"cinematic-teal-orange": {
+				"name": "青橙色调",
+				"description": "经典好莱坞调色"
+			},
+			"cinematic-noir": {
+				"name": "黑色电影",
+				"description": "高对比度黑白"
+			},
+			"cinematic-blockbuster": {
+				"name": "大片",
+				"description": "浓烈醒目的好莱坞风格"
+			},
+			"vintage-70s": {
+				"name": "70 年代复古",
+				"description": "温暖褪色的 1970 年代风格"
+			},
+			"vintage-polaroid": {
+				"name": "宝丽来",
+				"description": "经典拍立得风格"
+			},
+			"vintage-vhs": {
+				"name": "VHS",
+				"description": "怀旧 VHS 录像带效果"
+			},
+			"vintage-sepia": {
+				"name": "棕褐色",
+				"description": "经典棕褐色调"
+			},
+			"mood-dreamy": {
+				"name": "梦幻",
+				"description": "柔和空灵的氛围"
+			},
+			"mood-moody": {
+				"name": "暗调",
+				"description": "暗沉有氛围感"
+			},
+			"mood-golden-hour": {
+				"name": "黄金时刻",
+				"description": "温暖的日落光线"
+			},
+			"mood-cold": {
+				"name": "冷蓝",
+				"description": "清冷冰凉的氛围"
+			},
+			"color-vibrant": {
+				"name": "鲜艳",
+				"description": "浓烈饱和的色彩"
+			},
+			"color-muted": {
+				"name": "低饱和",
+				"description": "柔和低饱和的配色"
+			},
+			"color-bw-classic": {
+				"name": "经典黑白",
+				"description": "永恒的黑白"
+			},
+			"color-bw-high-contrast": {
+				"name": "高对比黑白",
+				"description": "戏剧化黑白"
+			},
+			"stylized-cyberpunk": {
+				"name": "赛博朋克",
+				"description": "霓虹未来感风格"
+			},
+			"stylized-comic": {
+				"name": "漫画",
+				"description": "大胆的图像小说风格"
+			},
+			"stylized-soft-glow": {
+				"name": "柔光",
+				"description": "浪漫柔焦效果"
+			}
+		},
+		"effectTypes": {
+			"contrast": "对比度",
+			"saturation": "饱和度",
+			"brightness": "亮度",
+			"vignette": "暗角",
+			"sharpen": "锐化",
+			"blur": "模糊",
+			"grain": "颗粒"
+		},
+		"categories": {
+			"cinematic": "电影感",
+			"vintage": "复古",
+			"mood": "氛围",
+			"color": "色彩",
+			"stylized": "风格化"
+		},
+		"clickToApply": "点击应用",
+		"toastApplied": "已应用滤镜",
+		"toastAppliedBody": "已应用“{name}”预设",
+		"toastRemoved": "已移除滤镜",
+		"selectClip": "选择一个视频片段以应用滤镜",
+		"title": "滤镜预设",
+		"subtitle": "一键调色",
+		"intensity": "强度",
+		"remove": "移除滤镜",
+		"summary": "{categories} 个类别共 {presets} 个预设"
+	},
+	"hslControls": {
+		"colors": {
+			"reds": {
+				"name": "红色",
+				"short": "红"
+			},
+			"oranges": {
+				"name": "橙色",
+				"short": "橙"
+			},
+			"yellows": {
+				"name": "黄色",
+				"short": "黄"
+			},
+			"greens": {
+				"name": "绿色",
+				"short": "绿"
+			},
+			"cyans": {
+				"name": "青色",
+				"short": "青"
+			},
+			"blues": {
+				"name": "蓝色",
+				"short": "蓝"
+			},
+			"purples": {
+				"name": "紫色",
+				"short": "紫"
+			},
+			"magentas": {
+				"name": "品红",
+				"short": "品"
+			}
+		},
+		"resetAll": "全部重置",
+		"reset": "重置",
+		"hue": "色相",
+		"saturation": "饱和度",
+		"luminance": "明度",
+		"adjusted": "{name}（已调整）"
+	},
+	"scopesPanel": {
+		"generating": "正在生成示波器数据...",
+		"noFrame": "没有可分析的帧",
+		"rgbParade": "RGB 分量",
+		"luminance": "亮度",
+		"showLuma": "显示亮度",
+		"showRgb": "显示 RGB",
+		"waveform": "波形",
+		"vectorscope": "矢量示波器",
+		"histogram": "直方图",
+		"waveformInfo": "波形显示整个画面宽度上的亮度分布。",
+		"vectorscopeInfo": "矢量示波器显示色彩饱和度和色相分布。",
+		"histogramInfo": "直方图显示 RGB 和亮度值的分布。"
+	},
+	"curvesEditor": {
+		"hint": "单击添加点 • 双击删除",
+		"reset": "重置",
+		"pointCount": "{count, plural, other {# 个点}}",
+		"pointLabel": "曲线点 {index}/{count}"
+	}
+}

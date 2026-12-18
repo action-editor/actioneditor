@@ -1,0 +1,80 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Feature } from "@/lib/plan/grants";
+import { requestUpgrade } from "@/lib/plan/upgrade-offers";
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Which reminder this is: dismissing one hides it until the next, so the
+ * banner comes back 7 days and 1 day before the grace month ends.
+ */
+function stage(daysLeft: number): string {
+	if (daysLeft <= 1) return "day";
+	if (daysLeft <= 7) return "week";
+	return "month";
+}
+
+/** "Your team plan ended" while a downgrade grace month lasts. */
+export function PlanGraceBanner({
+	reason,
+	graceUntil,
+	losing,
+	upgradeFeature,
+}: {
+	reason: "team_ended" | "plan_ended";
+	graceUntil: string;
+	losing: string[];
+	upgradeFeature: Feature;
+}) {
+	const daysLeft = Math.max(0, Math.ceil((Date.parse(graceUntil) - Date.now()) / DAY_MS));
+	const key = `ec:grace-dismissed:${graceUntil}:${stage(daysLeft)}`;
+	const [hidden, setHidden] = useState(true);
+	useEffect(() => {
+		let dismissed = false;
+		try {
+			dismissed = window.localStorage.getItem(key) === "1";
+		} catch {}
+		setHidden(dismissed);
+	}, [key]);
+	if (hidden) return null;
+
+	const ends = new Date(graceUntil).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+	const title = reason === "team_ended" ? "Your team plan ended." : "Your plan ended.";
+	const when = daysLeft <= 1 ? "after today" : `in ${daysLeft} days, on ${ends}`;
+	return (
+		<div
+			role="status"
+			className="mx-3 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-8/40 bg-amber-9/10 px-3 py-2"
+		>
+			<p className="text-1 text-text-secondary">
+				<span className="font-semibold text-text-primary">{title}</span> You keep Action Editor (Starter){" "}
+				{when}.{losing.length > 0 ? ` Upgrade to keep ${losing.join(", ")}.` : ""} Your files, shared
+				pipelines and connections stay.
+			</p>
+			<div className="flex items-center gap-2">
+				<button
+					type="button"
+					onClick={() => requestUpgrade(upgradeFeature)}
+					className="rounded-md bg-amber-9 px-2.5 py-1 text-1 font-semibold text-black hover:bg-amber-10"
+				>
+					Upgrade
+				</button>
+				<button
+					type="button"
+					aria-label="Dismiss"
+					onClick={() => {
+						try {
+							window.localStorage.setItem(key, "1");
+						} catch {}
+						setHidden(true);
+					}}
+					className="rounded-md px-2 py-1 text-1 text-text-secondary hover:text-text-primary"
+				>
+					Dismiss
+				</button>
+			</div>
+		</div>
+	);
+}

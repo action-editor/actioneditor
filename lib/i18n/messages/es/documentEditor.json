@@ -1,0 +1,69 @@
+{
+	"insertToolbar": {
+		"label": "Insertar",
+		"text": "Texto",
+		"image": "Imagen",
+		"checkbox": "Casilla",
+		"field": "Campo",
+		"hline": "Línea H",
+		"rect": "Rect.",
+		"ellipse": "Elipse",
+		"line": "Línea",
+		"path": "Trazado",
+		"duplicate": "Duplicar"
+	},
+	"pageSize": {
+		"pageSize": "Tamaño de página",
+		"custom": "Personalizado…",
+		"orientation": "Orientación",
+		"portrait": "Vertical",
+		"landscape": "Horizontal",
+		"unit": "Unidad",
+		"width": "Ancho",
+		"height": "Alto",
+		"presets": {
+			"letter": "Carta (8.5×11 in)",
+			"a4": "A4 (210×297 mm)",
+			"legal": "Oficio (8.5×14 in)",
+			"tabloid": "Tabloide (11×17 in)",
+			"a3": "A3 (297×420 mm)",
+			"a5": "A5 (148×210 mm)"
+		},
+		"landscapeLabel": "{size} · horizontal",
+		"customLabel": "Personalizado {width}×{height} {unit}"
+	},
+	"exportMenu": {
+		"label": "Exportar",
+		"pdf": "Exportar PDF",
+		"docx": "Exportar DOCX",
+		"pptx": "Exportar PPTX"
+	},
+	"openPage": {
+		"title": "Abrir documento",
+		"description": "Abre un archivo de Fuentes en el editor de documentos local del navegador.",
+		"opening": "Abriendo documento…"
+	},
+	"privacyBanner": {
+		"badge": "En el dispositivo",
+		"body": "Abrir, editar, OCR, fórmulas y exportar PDF/Word/PowerPoint/hojas de cálculo se ejecutan localmente en tu navegador. Los archivos no se suben para procesarlos."
+	},
+	"fabricStage": {
+		"selectPage": "Selecciona una página para editar."
+	},
+	"sheetGrid": {
+		"resizeColumn": "Cambiar tamaño de la columna {column}",
+		"resizeRow": "Cambiar tamaño de la fila {row}",
+		"cells": "Celdas, {cell} seleccionada. Las flechas mueven, Intro edita"
+	},
+	"indexLoader": {
+		"loading": "Cargando la biblioteca local de documentos…"
+	},
+	"documentPage": {
+		"title": "Documento {id}",
+		"description": "Editor de documentos PDF local del navegador. Abre y edita archivos en tu dispositivo; el OCR se ejecuta en la pestaña."
+	},
+	"indexPage": {
+		"title": "Editor de documentos",
+		"description": "Editor de documentos PDF local del navegador. Abre archivos desde tu dispositivo; el OCR se ejecuta en tu navegador."
+	}
+}

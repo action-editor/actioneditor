@@ -1,0 +1,33 @@
+{
+  "$comment": "Default talking-object face kit. One mouth SVG per Oculus viseme + eye open/closed frames. Add more kits as sibling folders with their own manifest entry; the renderer is data-driven so no code change is needed.",
+  "version": 1,
+  "kits": [
+    {
+      "id": "default",
+      "label": "Default Cartoon Face",
+      "thumbnail": null,
+      "basePath": "/talking-objects/default",
+      "mouths": {
+        "sil": "mouth-sil.svg",
+        "PP": "mouth-PP.svg",
+        "FF": "mouth-FF.svg",
+        "TH": "mouth-TH.svg",
+        "DD": "mouth-DD.svg",
+        "kk": "mouth-kk.svg",
+        "CH": "mouth-CH.svg",
+        "SS": "mouth-SS.svg",
+        "nn": "mouth-nn.svg",
+        "RR": "mouth-RR.svg",
+        "aa": "mouth-aa.svg",
+        "E": "mouth-E.svg",
+        "I": "mouth-I.svg",
+        "O": "mouth-O.svg",
+        "U": "mouth-U.svg"
+      },
+      "eyes": {
+        "open": "eye-open.svg",
+        "closed": "eye-closed.svg"
+      }
+    }
+  ]
+}

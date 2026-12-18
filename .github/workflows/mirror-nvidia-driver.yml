@@ -1,0 +1,109 @@
+name: Mirror NVIDIA Driver
+
+# Keeps the NVIDIA .run installers the fleet's hosts run in the models bucket.
+#
+# Clore mounts CUDA only, so every Clore box stages the matching userspace GL
+# at container start (workers/ai-image-video/scripts/stage-nvidia-gl.sh). That script
+# reads the mirror first and nvidia.com second; without the mirror a slow or
+# refused nvidia.com download left Chrome and llama.cpp on llvmpipe until the
+# next heal. The versions come from the repository variable
+# NVIDIA_DRIVER_VERSIONS (comma-separated, e.g. "550.120,560.35.03"), or the
+# `versions` input on a manual run. `worker_fleet` shows each box's
+# driver_version, which is where new entries for the variable come from.
+#
+# Uploads skip a file the bucket already holds at the same size.
+
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "Driver versions to mirror, comma-separated (defaults to the NVIDIA_DRIVER_VERSIONS variable)"
+        type: string
+        default: ""
+      force:
+        description: "Re-upload installers that are already in the bucket"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 6 * * 1"
+
+concurrency:
+  group: mirror-nvidia-driver
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check credentials and versions
+        id: plan
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VERSIONS_INPUT: ${{ inputs.versions }}
+          VERSIONS_VAR: ${{ vars.NVIDIA_DRIVER_VERSIONS }}
+        run: |
+          versions="${VERSIONS_INPUT:-$VERSIONS_VAR}"
+          versions="$(printf '%s' "$versions" | tr -d ' ')"
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Supabase credentials not configured — skipping the driver mirror."
+            exit 0
+          fi
+          if [ -z "$versions" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No driver versions: set the NVIDIA_DRIVER_VERSIONS repository variable or pass versions."
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+
+      - name: Mirror the installers
+        if: steps.plan.outputs.run == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MODEL_BUCKET: ${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+          VERSIONS: ${{ steps.plan.outputs.versions }}
+          FORCE: ${{ (github.event_name == 'workflow_dispatch' && inputs.force) && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          base="${SUPABASE_URL%/}/storage/v1"
+          summary=""
+          IFS=',' read -ra list <<< "$VERSIONS"
+          for ver in "${list[@]}"; do
+            [ -n "$ver" ] || continue
+            if ! printf '%s' "$ver" | grep -Eq '^[0-9]+(\.[0-9]+){1,2}$'; then
+              echo "::warning::skipping malformed version '$ver'"
+              continue
+            fi
+            name="NVIDIA-Linux-x86_64-${ver}.run"
+            key="nvidia/driver/resolve/main/${name}"
+            src="https://us.download.nvidia.com/XFree86/Linux-x86_64/${ver}/${name}"
+            want="$(curl -sSIL "$src" | tr -d '\r' | awk 'tolower($1)=="content-length:" {print $2}' | tail -1)"
+            have="$(curl -sSI "${base}/object/public/${MODEL_BUCKET}/${key}" | tr -d '\r' | awk 'tolower($1)=="content-length:" {print $2}' | tail -1)"
+            if [ "$FORCE" != "1" ] && [ -n "$want" ] && [ "$want" = "${have:-}" ]; then
+              echo "$name: already mirrored ($have bytes)"
+              summary="${summary}- ${name}: present\n"
+              continue
+            fi
+            echo "$name: downloading from nvidia.com"
+            curl -fL --retry 5 --retry-all-errors --retry-delay 3 -o "$name" "$src"
+            size="$(stat -c %s "$name")"
+            echo "$name: uploading $size bytes"
+            curl -sS -f -X POST "${base}/object/${MODEL_BUCKET}/${key}" \
+              -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+              -H "Content-Type: application/octet-stream" \
+              -H "x-upsert: true" \
+              --data-binary "@${name}"
+            rm -f "$name"
+            summary="${summary}- ${name}: uploaded (${size} bytes)\n"
+          done
+          {
+            echo "### NVIDIA driver mirror"
+            echo ""
+            printf '%b' "$summary"
+          } >> "$GITHUB_STEP_SUMMARY"

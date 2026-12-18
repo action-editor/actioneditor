@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "baseUrl": ".",
+    "paths": {
+      "@actioneditor/core": ["./src/index.ts"],
+      "@actioneditor/core/*": ["./src/*"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["src/wasm/**/assembly"]
+}

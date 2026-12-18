@@ -1,0 +1,41 @@
+{
+	"railLabel": "コース",
+	"openCourse": "{name} を開く",
+	"writeTraining": "トレーニングを書く",
+	"toursTitle": "ツアー",
+	"toursSummary": "エディターを一つずつ案内します。",
+	"panel": {
+		"search": "レッスンを検索",
+		"close": "閉じる",
+		"collapse": "パネルを折りたたむ",
+		"noLessons": "まだレッスンがありません。",
+		"noResults": "一致するレッスンはありません。",
+		"free": "無料",
+		"locked": "ロック中",
+		"finished": "完了",
+		"draft": "下書き",
+		"progress": "{total} 件中 {done} 件完了",
+		"loading": "読み込み中…",
+		"error": "トレーニングを読み込めませんでした。",
+		"retry": "再試行"
+	},
+	"lesson": {
+		"back": "エディターに戻る",
+		"markFinished": "完了にする",
+		"finished": "完了",
+		"next": "次のレッスン",
+		"previous": "前のレッスン",
+		"startTour": "ツアーを始める",
+		"lockedTitle": "このレッスンはロックされています",
+		"lockedBody": "このサイトの有料トレーニングの一部です。",
+		"signIn": "サインイン",
+		"loading": "読み込み中…",
+		"notFound": "このレッスンは利用できません。",
+		"videoError": "動画を再生できませんでした。"
+	},
+	"kinds": {
+		"article": "記事",
+		"video": "動画",
+		"tour": "ツアー"
+	}
+}

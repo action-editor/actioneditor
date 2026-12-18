@@ -1,0 +1,10 @@
+{
+	"stepOf": "Étape {current} sur {total}",
+	"back": "Retour",
+	"next": "Suivant",
+	"getStarted": "Commencer",
+	"skip": "Passer la visite",
+	"done": "J’ai terminé",
+	"doAnother": "Une autre",
+	"close": "Fermer la visite"
+}

@@ -1,0 +1,570 @@
+/**
+ * Insert a graphic kind from the catalog onto the open timeline at the
+ * playhead (or `atTime`), compile its motion against the face and beats, and
+ * put its sounds on the SFX track. One undo step for the whole graphic.
+ *
+ * The recipe (lib/template/components/graphics-recipes.ts) decides the pieces
+ * and their layout; this file turns each piece into an engine clip and hands
+ * its motion to `applyMotionToClip` with the piece's zone pinned, so the
+ * recipe's layout wins over the rest knob while enter/idle/exit, the frame and
+ * the shadow still come from the compile.
+ */
+
+import { getEditorHost } from "@/packages/editor-host";
+import { getGraphicKind } from "@/lib/template/components/graphics-catalog";
+import { compileGraphic } from "@/lib/template/components/graphics-recipes";
+import { LEAD_IN_SEC, snapToBeat } from "@/lib/template/components/motion";
+import type { CompiledClip } from "@/lib/template/components/types";
+import {
+	isUserKindSlug,
+	parseUserGraphicKind,
+	type UserGraphicKind,
+} from "@/lib/template/components/user-kinds";
+import { usePipelineBrandGuideStore } from "../../stores/pipeline-brand-guide-store";
+import { useProjectStore } from "../../stores/project-store";
+import { useTimelineStore } from "../../stores/timeline-store";
+import {
+	canvasRatioFromProject,
+	placeholderValues,
+} from "../insert-template-component";
+import {
+	applyMotionToClip,
+	getProjectMotionSettings,
+	setProjectMotionSettings,
+	timelineBeats,
+} from "./apply-motion";
+import {
+	addTimelineClip,
+	bumpTimelineDuration,
+	dbToLinear,
+	dropSfxTrackIfEmpty,
+	ensureSfxTrack,
+	ensureTrack,
+	findEditorClip,
+	footageClipAt,
+	resolveMedia,
+	setTimelineClipTiming,
+} from "./editor-clips";
+import { faceBoxAt } from "./face-box";
+import type { InsertGraphicOptions, InsertGraphicResult } from "./types";
+
+let lastInserted: string[] = [];
+
+/** The clip ids a graphic insert produced, newest first (for "Save as my graphic"). */
+export function lastInsertedGraphicClipIds(): string[] {
+	return [...lastInserted];
+}
+
+function zOrder(kind: CompiledClip["kind"]): number {
+	switch (kind) {
+		case "background":
+			return 0;
+		case "media":
+		case "video":
+			return 1;
+		case "shape":
+		case "svg":
+		case "lottie":
+			return 2;
+		case "text":
+			return 3;
+		case "particle":
+			return 4;
+		default:
+			return 5;
+	}
+}
+
+function viewBoxOf(svg: string): { w: number; h: number } {
+	const m = svg.match(/viewBox\s*=\s*"([^"]+)"/i);
+	if (m) {
+		const parts = m[1].trim().split(/[\s,]+/).map(Number);
+		if (parts.length === 4 && parts[2] > 0 && parts[3] > 0)
+			return { w: parts[2], h: parts[3] };
+	}
+	const w = Number(svg.match(/\swidth\s*=\s*"([\d.]+)/i)?.[1]);
+	const h = Number(svg.match(/\sheight\s*=\s*"([\d.]+)/i)?.[1]);
+	return { w: w > 0 ? w : 100, h: h > 0 ? h : 100 };
+}
+
+interface Placed {
+	clipId: string;
+	piece: CompiledClip;
+}
+
+async function placeMedia(
+	piece: CompiledClip,
+	trackId: string,
+	start: number,
+	W: number,
+	H: number,
+): Promise<string | null> {
+	const s = useProjectStore.getState();
+	if (piece.src) {
+		const mediaId = await resolveMedia(piece.src, piece.kind === "video" ? "video" : "image");
+		if (mediaId) {
+			const clipId = await addTimelineClip(trackId, mediaId, start);
+			if (clipId) {
+				setTimelineClipTiming(clipId, start, piece.duration, Math.max(0, piece.trimStart ?? 0));
+				useProjectStore.getState().updateClipTransform(clipId, {
+					fitBox: { x: piece.zone.x, y: piece.zone.y, w: piece.zone.w, h: piece.zone.h },
+					fitMode: piece.mediaFit === "contain" ? "contain" : "cover",
+					position: { x: 0, y: 0 },
+					scale: { x: 1, y: 1 },
+					opacity: 1,
+				} as never);
+				if (piece.muted) useProjectStore.getState().setClipVolume(clipId, 0);
+				if (piece.rotate3d) useProjectStore.getState().updateClipRotate3D(clipId, piece.rotate3d);
+				return clipId;
+			}
+		}
+	}
+	// No source (a placeholder slot): a plate in the zone, so the layout shows.
+	const plate = s.createShapeClip(trackId, start, "rectangle", piece.duration, {
+		fill: { type: "solid", color: piece.plateColor ?? "#2a2a2a", opacity: 1 },
+		...(piece.shape?.cornerRadius ? { cornerRadius: piece.shape.cornerRadius } : {}),
+	} as never);
+	if (!plate) return null;
+	const unit = Math.min(W, H) * 0.15;
+	useProjectStore.getState().updateShapeTransform(plate.id, {
+		position: { x: piece.zone.x + piece.zone.w / 2, y: piece.zone.y + piece.zone.h / 2 },
+		scale: { x: (piece.zone.w * W) / unit, y: (piece.zone.h * H) / unit },
+		opacity: 1,
+	});
+	return plate.id;
+}
+
+function placeShape(piece: CompiledClip, trackId: string, start: number, W: number, H: number): string | null {
+	const s = useProjectStore.getState();
+	const shape = piece.shape ?? { type: "rectangle" as const, fill: piece.color ?? "#ffffff" };
+	const clip = s.createShapeClip(trackId, start, shape.type === "circle" ? "circle" : "rectangle", piece.duration, {
+		fill: shape.fill === "none" || !shape.fill ? { type: "none", opacity: 1 } : { type: "solid", color: shape.fill, opacity: 1 },
+		...(shape.stroke ? { stroke: { color: shape.stroke, width: shape.strokeWidth ?? 2 } } : {}),
+		...(shape.cornerRadius != null ? { cornerRadius: shape.cornerRadius } : {}),
+	} as never);
+	if (!clip) return null;
+	const unit = Math.min(W, H) * 0.15;
+	useProjectStore.getState().updateShapeTransform(clip.id, {
+		position: { x: piece.zone.x + piece.zone.w / 2, y: piece.zone.y + piece.zone.h / 2 },
+		scale: { x: (piece.zone.w * W) / unit, y: (piece.zone.h * H) / unit },
+		opacity: 1,
+	});
+	return clip.id;
+}
+
+function placeSvg(piece: CompiledClip, trackId: string, start: number, W: number, H: number): string | null {
+	if (!piece.svg) return null;
+	const s = useProjectStore.getState();
+	const clip = s.importSVG(piece.svg, trackId, start, piece.duration);
+	if (!clip) return null;
+	const vb = viewBoxOf(piece.svg);
+	const targetW = piece.zone.w * W;
+	const targetH = piece.zone.h * H;
+	// Fit inside the zone, keeping the drawing's aspect.
+	const k = Math.min(targetW / vb.w, targetH / vb.h);
+	s.updateSVGClip(clip.id, {
+		transform: {
+			...clip.transform,
+			position: { x: piece.zone.x + piece.zone.w / 2, y: piece.zone.y + piece.zone.h / 2 },
+			scale: { x: k, y: k },
+		},
+	} as never);
+	return clip.id;
+}
+
+async function placeLottie(piece: CompiledClip, trackId: string, start: number, W: number, H: number): Promise<string | null> {
+	const src = piece.lottie ?? (piece.src ? { url: piece.src } : undefined);
+	// No animation yet (the panel's placeholder, or an empty value): a plate in
+	// the zone, the same as an empty media slot, rather than a Lottie clip the
+	// store refuses with a console error.
+	if (!src || (!src.json && !src.url && !src.mediaId)) return placeMedia(piece, trackId, start, W, H);
+	const clip = await useProjectStore.getState().createLottieClip({
+		url: src.url,
+		mediaId: src.mediaId,
+		animationJson: src.json,
+		startTime: start,
+		duration: piece.duration,
+		trackId,
+		transform: {
+			position: { x: piece.zone.x + piece.zone.w / 2, y: piece.zone.y + piece.zone.h / 2 },
+			scale: { x: Math.max(0.05, piece.zone.w), y: Math.max(0.05, piece.zone.w) },
+			rotation: 0,
+			anchor: { x: 0.5, y: 0.5 },
+			opacity: 1,
+		},
+		loop: true,
+	});
+	// A value that names no Lottie document (a media id no library item holds):
+	// the same plate, rather than a clip that draws nothing.
+	return clip ? clip.id : placeMedia(piece, trackId, start, W, H);
+}
+
+function placeText(piece: CompiledClip, trackId: string, start: number): string | null {
+	const s = useProjectStore.getState();
+	const clip = s.createTextClip(trackId, start, piece.text || piece.slotKey, piece.duration, {
+		fontFamily: piece.fontFamily ?? "Inter",
+		fontSize: piece.fontSize ?? 48,
+		fontWeight: (piece.fontWeight ?? 700) as never,
+		color: piece.textColor ?? "#ffffff",
+		textAlign: piece.textAlign ?? "center",
+	});
+	if (!clip) return null;
+	useProjectStore.getState().updateTextTransform(clip.id, {
+		position: { x: piece.zone.x + piece.zone.w / 2, y: piece.zone.y + piece.zone.h / 2 },
+	});
+	if (piece.textShadow) {
+		useProjectStore.getState().updateTextStyle(clip.id, {
+			shadowColor: "rgba(0,0,0,0.6)",
+			shadowBlur: 8,
+			shadowOffsetX: 0,
+			shadowOffsetY: 3,
+		} as never);
+	}
+	return clip.id;
+}
+
+async function placeParticle(piece: CompiledClip, hostClipId: string | null, start: number): Promise<string | null> {
+	const host = hostClipId ?? footageClipAt(start + LEAD_IN_SEC)?.id ?? null;
+	if (!host) return null;
+	const { getParticleEngine, PARTICLE_PRESETS, getParticlePresetById } = await import("@actioneditor/core");
+	const type = piece.particle ?? "sparkle-magic";
+	const preset =
+		getParticlePresetById(type) ?? PARTICLE_PRESETS.find((p) => p.type === type) ?? PARTICLE_PRESETS[0];
+	if (!preset) return null;
+	const id = `particle-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+	getParticleEngine().addEffect({
+		id,
+		clipId: host,
+		type: preset.type,
+		startTime: start,
+		duration: piece.duration,
+		config: preset.config,
+		enabled: true,
+	} as never);
+	const project = useProjectStore.getState().project;
+	useProjectStore.setState({ project: { ...project, modifiedAt: Date.now() } });
+	return id;
+}
+
+async function placeSound(piece: CompiledClip, start: number, gainOffsetDb: number): Promise<string | null> {
+	if (!piece.sfx) return null;
+	const trackId = await ensureSfxTrack();
+	if (!trackId) return null;
+	const mediaId = await resolveMedia(`/sfx/${piece.sfx}.wav`, "audio");
+	if (!mediaId) return null;
+	const clipId = await addTimelineClip(trackId, mediaId, start);
+	if (!clipId) return null;
+	useProjectStore.getState().setClipVolume(clipId, dbToLinear((piece.gainDb ?? -12) + gainOffsetDb));
+	return clipId;
+}
+
+/** Piece-specific keyframes the recipe asked for on top of the motion. */
+/** Path, zoom, fill and wipe keyframes a recipe piece carries beside its MotionSpec. */
+export function applyPieceExtras(piece: CompiledClip, clipId: string, W: number, H: number): void {
+	const info = findEditorClip(clipId);
+	if (!info) return;
+	const s = useProjectStore.getState();
+	const read = (): Array<{ id: string; time: number; property: string; value: number; easing: string }> =>
+		(((info.kind === "media"
+			? s.project.timeline.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId)
+			: info.kind === "text"
+				? s.getTextClip(clipId)
+				: info.kind === "svg"
+					? s.getSVGClip(clipId)
+					: s.getShapeClip(clipId)) as { keyframes?: unknown[] } | undefined)?.keyframes ?? []) as never;
+	const write = (kfs: unknown[]) => {
+		if (info.kind === "media") s.updateClipKeyframes(clipId, kfs as never);
+		else if (info.kind === "text") s.updateTextClipKeyframes(clipId, kfs as never);
+		else s.updateGraphicClipKeyframes(clipId, kfs as never);
+	};
+	const replace = (props: string[], incoming: Array<{ time: number; property: string; value: number; easing: string }>) => {
+		const kept = read().filter((k) => !props.includes(k.property));
+		write(
+			[...kept, ...incoming.map((k, i) => ({ id: `extra:${k.property}:${i}`, ...k }))].sort((a, b) => a.time - b.time),
+		);
+	};
+	const pixel = info.kind === "media";
+	const cx = piece.zone.x + piece.zone.w / 2;
+	const cy = piece.zone.y + piece.zone.h / 2;
+	if (piece.pathPoints && piece.pathPoints.length >= 2) {
+		const kfs: Array<{ time: number; property: string; value: number; easing: string }> = [];
+		for (const p of piece.pathPoints) {
+			kfs.push({ time: p.t, property: "position.x", value: pixel ? p.x - cx * W : p.x / W, easing: "ease-in-out" });
+			kfs.push({ time: p.t, property: "position.y", value: pixel ? p.y - cy * H : p.y / H, easing: "ease-in-out" });
+		}
+		replace(["position.x", "position.y"], kfs);
+	}
+	if (piece.zoomTo) {
+		const base = pixel ? 1 : info.transform.scale.x || 1;
+		const to = piece.zoomTo.scale * base;
+		const dx = (cx - piece.zoomTo.x) * (pixel ? W : 1) * (piece.zoomTo.scale - 1);
+		const dy = (cy - piece.zoomTo.y) * (pixel ? H : 1) * (piece.zoomTo.scale - 1);
+		replace(
+			["scale.x", "scale.y", "position.x", "position.y"],
+			[
+				{ time: 0, property: "scale.x", value: base, easing: "ease-in-out" },
+				{ time: 0, property: "scale.y", value: base, easing: "ease-in-out" },
+				{ time: piece.duration, property: "scale.x", value: to, easing: "ease-in-out" },
+				{ time: piece.duration, property: "scale.y", value: to, easing: "ease-in-out" },
+				{ time: 0, property: "position.x", value: pixel ? 0 : cx, easing: "ease-in-out" },
+				{ time: 0, property: "position.y", value: pixel ? 0 : cy, easing: "ease-in-out" },
+				{ time: piece.duration, property: "position.x", value: pixel ? dx : cx + dx, easing: "ease-in-out" },
+				{ time: piece.duration, property: "position.y", value: pixel ? dy : cy + dy, easing: "ease-in-out" },
+			],
+		);
+	}
+	if (piece.fillLength || piece.wipeReveal) {
+		const full = pixel ? 1 : info.transform.scale.x || 1;
+		const lead = Math.min(LEAD_IN_SEC, piece.duration / 4);
+		replace(
+			["scale.x"],
+			[
+				{ time: lead, property: "scale.x", value: 0.001, easing: "linear" },
+				{ time: piece.duration - (piece.fillLength ? 0.2 : piece.duration * 0.5), property: "scale.x", value: full, easing: piece.fillLength ? "linear" : "ease-out" },
+			],
+		);
+	}
+}
+
+/** An inverted mask cut out of the clip (highlight_box dims everything but its target). */
+export async function applyMaskHole(piece: CompiledClip, clipId: string, W: number, H: number): Promise<void> {
+	const hole = piece.maskHole;
+	if (!hole) return;
+	const { useEngineStore } = await import("../../stores/engine-store");
+	const engine = await useEngineStore.getState().getMaskEngine();
+	engine.resize(W, H);
+	const mask =
+		hole.shape === "circle"
+			? engine.createShapeMask(clipId, {
+					type: "ellipse",
+					cx: hole.x + hole.w / 2,
+					cy: hole.y + hole.h / 2,
+					rx: hole.w / 2,
+					ry: hole.h / 2,
+				})
+			: engine.createShapeMask(clipId, { type: "rectangle", x: hole.x, y: hole.y, width: hole.w, height: hole.h, cornerRadius: 0.08 });
+	engine.setInverted(mask.id, true);
+	engine.setFeathering(mask.id, 6);
+}
+
+/** A saved kind, from the guest store or the account's template_components. */
+async function loadUserKind(slug: string): Promise<UserGraphicKind | null> {
+	if (!getEditorHost().storage.account) {
+		const { listGuestGraphicKinds } = await import("./save-user-kind");
+		return (await listGuestGraphicKinds()).find((k) => k.slug === slug) ?? null;
+	}
+	const { callComponentTool } = await import("./component-tools");
+	const res = await callComponentTool("template_component_list", { family: "graphic", owner: "all" });
+	if (!res.ok) return null;
+	const kinds = (res.result as { kinds?: unknown[] } | undefined)?.kinds ?? [];
+	for (const raw of kinds) {
+		if ((raw as { slug?: unknown })?.slug !== slug) continue;
+		try {
+			return parseUserGraphicKind(raw);
+		} catch {
+			return null;
+		}
+	}
+	return null;
+}
+
+/**
+ * Replay a saved kind: its pieces are the clips it was made from, with slot
+ * keys for the media and text the user swaps. Each piece becomes a compiled
+ * piece and goes through the same placement as a catalog kind.
+ */
+function userKindPieces(kind: UserGraphicKind, values: Record<string, string | string[]>): CompiledClip[] {
+	const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+	return kind.pieces.map((piece, i) => {
+		const isMedia = piece.kind === "media" || piece.kind === "video" || piece.kind === "image";
+		const isText = piece.kind === "text";
+		const slotValue = piece.slot ? first(values[piece.slot]) : undefined;
+		const zone = piece.zone ?? { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+		const motion = piece.motion && piece.motion !== "custom" ? piece.motion : kind.defaultMotion;
+		return {
+			id: `${kind.slug}_${i}`,
+			trackHint: isText ? "text" : piece.kind === "video" ? "video" : isMedia ? "image" : "graphics",
+			slotKey: piece.slot ?? `PIECE_${i + 1}`,
+			mergeKey: "",
+			start: piece.offsetSec,
+			duration: Math.max(0.4, piece.durationSec),
+			zone,
+			kind: isText ? "text" : piece.kind === "video" ? "video" : isMedia ? "media" : piece.kind === "svg" ? "svg" : piece.kind === "lottie" ? "lottie" : "shape",
+			graphicKind: kind.slug,
+			...(isText ? { text: slotValue ?? piece.text ?? "" } : {}),
+			...(isMedia ? { src: slotValue ?? piece.src } : {}),
+			...(!isMedia && !isText && piece.src ? { src: piece.src, svg: piece.src.includes("<svg") ? piece.src : undefined } : {}),
+			...(motion ? { motion } : {}),
+		} as CompiledClip;
+	});
+}
+
+export async function insertGraphic(opts: InsertGraphicOptions): Promise<InsertGraphicResult> {
+	if (isUserKindSlug(opts.kind)) return insertUserKind(opts);
+	const kind = getGraphicKind(opts.kind);
+	if (!kind) {
+		return { ok: false, kind: opts.kind, clipIds: [], clipCount: 0, trackCount: 0, error: `Unknown graphic kind "${opts.kind}".` };
+	}
+	const settings = getProjectMotionSettings();
+	const { width: W, height: H } = useProjectStore.getState().project.settings;
+	const ratio = canvasRatioFromProject();
+	const anchor = Math.max(0, opts.atTime ?? useTimelineStore.getState().playheadPosition ?? 0);
+	const face = opts.face !== undefined ? opts.face : settings.avoidFace ? await faceBoxAt(anchor) : null;
+	const beats = settings.snapToBeat ? timelineBeats() : [];
+	const brand = usePipelineBrandGuideStore.getState().effective ?? null;
+	const values = opts.values && Object.keys(opts.values).length > 0 ? opts.values : placeholderValues(kind);
+	const captionBand =
+		(useProjectStore.getState().project.timeline.subtitles?.length ?? 0) > 0 ||
+		useProjectStore.getState().project.timeline.tracks.some((t) => t.type === "captions");
+
+	let compiled: ReturnType<typeof compileGraphic>;
+	try {
+		compiled = compileGraphic(
+			{ kind: opts.kind, values, motion: opts.motion, durationSec: opts.durationSec },
+			ratio,
+			{ canvasWidth: W, canvasHeight: H, face, captionBand, look: settings.look, brand, soundsEnabled: settings.soundsEnabled },
+		);
+	} catch (err) {
+		return { ok: false, kind: opts.kind, clipIds: [], clipCount: 0, trackCount: 0, error: err instanceof Error ? err.message : String(err) };
+	}
+
+	return placePieces(opts, kind.name ?? kind.slug, compiled.clips, compiled.duration, {
+		anchor,
+		beats,
+		face,
+		settings,
+		W,
+		H,
+	});
+}
+
+async function insertUserKind(opts: InsertGraphicOptions): Promise<InsertGraphicResult> {
+	const kind = await loadUserKind(opts.kind);
+	if (!kind) {
+		return { ok: false, kind: opts.kind, clipIds: [], clipCount: 0, trackCount: 0, error: `No saved graphic "${opts.kind}".` };
+	}
+	const settings = getProjectMotionSettings();
+	const { width: W, height: H } = useProjectStore.getState().project.settings;
+	const anchor = Math.max(0, opts.atTime ?? useTimelineStore.getState().playheadPosition ?? 0);
+	const face = opts.face !== undefined ? opts.face : settings.avoidFace ? await faceBoxAt(anchor) : null;
+	const beats = settings.snapToBeat ? timelineBeats() : [];
+	const pieces = userKindPieces(kind, opts.values ?? {});
+	const duration = Math.max(0.5, ...pieces.map((p) => p.start + p.duration));
+	return placePieces(opts, kind.name, pieces, duration, { anchor, beats, face, settings, W, H });
+}
+
+async function placePieces(
+	opts: InsertGraphicOptions,
+	label: string,
+	clips: CompiledClip[],
+	totalDuration: number,
+	ctx: {
+		anchor: number;
+		beats: number[];
+		face: Awaited<ReturnType<typeof faceBoxAt>>;
+		settings: ReturnType<typeof getProjectMotionSettings>;
+		W: number;
+		H: number;
+	},
+): Promise<InsertGraphicResult> {
+	const { anchor, beats, face, settings, W, H } = ctx;
+	// The graphic is up by its anchor: start a lead-in early, on a beat when one is close.
+	const snapped = snapToBeat(Math.max(0, anchor - LEAD_IN_SEC), beats, opts.anchorWord);
+	const base = Math.max(0, snapped.start);
+	const ordered = [...clips].sort((a, b) => zOrder(a.kind) - zOrder(b.kind));
+	const shareLanes = new Map<string, string>();
+	const tracksBefore = new Set(useProjectStore.getState().project.timeline.tracks.map((t) => t.id));
+	const history = useProjectStore.getState().actionHistory;
+	const placed: Placed[] = [];
+	const clipIds: string[] = [];
+	const follow: NonNullable<InsertGraphicResult["follow"]> = [];
+	let firstVisual: string | null = null;
+
+	history.beginGroup(`Insert ${label}`);
+	try {
+		for (const piece of ordered) {
+			const start = base + piece.start;
+			if (piece.kind === "background" || piece.kind === "captions") continue;
+			if (piece.kind === "sound") {
+				if (!settings.soundsEnabled) continue;
+				const id = await placeSound(piece, start, 0);
+				if (id) clipIds.push(id);
+				continue;
+			}
+			if (piece.kind === "particle") {
+				const id = await placeParticle(piece, firstVisual, start);
+				if (id) clipIds.push(id);
+				continue;
+			}
+			const trackType =
+				piece.kind === "text"
+					? "text"
+					: piece.kind === "video" && piece.src
+						? "video"
+						: piece.kind === "media" && piece.src
+							? "image"
+							: "graphics";
+			let trackId = piece.shareTrack ? shareLanes.get(piece.shareTrack) : undefined;
+			if (!trackId) {
+				trackId = await ensureTrack(trackType, start, piece.duration);
+				if (piece.shareTrack && trackId) shareLanes.set(piece.shareTrack, trackId);
+			}
+			if (!trackId) continue;
+			let clipId: string | null = null;
+			if (piece.kind === "media" || piece.kind === "video") clipId = await placeMedia(piece, trackId, start, W, H);
+			else if (piece.kind === "shape") clipId = placeShape(piece, trackId, start, W, H);
+			else if (piece.kind === "svg") clipId = placeSvg(piece, trackId, start, W, H);
+			else if (piece.kind === "lottie") clipId = await placeLottie(piece, trackId, start, W, H);
+			else if (piece.kind === "text") clipId = placeText(piece, trackId, start);
+			if (!clipId) continue;
+			clipIds.push(clipId);
+			placed.push({ clipId, piece });
+			if (!firstVisual && piece.kind !== "text") firstVisual = clipId;
+		}
+
+		for (const { clipId, piece } of placed) {
+			if (piece.motion) {
+				const applied = await applyMotionToClip(clipId, piece.motion, {
+					group: false,
+					face,
+					beats: [],
+					zone: piece.zone,
+					kind: opts.kind,
+					look: settings.look,
+					// The recipe already placed this graphic's sounds.
+					soundsEnabled: false,
+				});
+				if (applied.tracking) {
+					const { averageConfidence, fellBack } = applied.tracking;
+					follow.push({ clipId, ...(averageConfidence !== undefined ? { averageConfidence } : {}), fellBack });
+				}
+			}
+			applyPieceExtras(piece, clipId, W, H);
+			await applyMaskHole(piece, clipId, W, H);
+		}
+
+		bumpTimelineDuration(base + totalDuration);
+		if (!useProjectStore.getState().project.motion?.settings) setProjectMotionSettings({});
+	} finally {
+		history.endGroup();
+		await dropSfxTrackIfEmpty();
+	}
+
+	const trackCount = useProjectStore.getState().project.timeline.tracks.filter((t) => !tracksBefore.has(t.id)).length;
+	lastInserted = [...clipIds].reverse();
+	const error =
+		clipIds.length > 0
+			? undefined
+			: ordered.some((p) => p.kind === "particle")
+				? "Nothing could be placed: particles need a video or image clip under them at that time."
+				: "Nothing could be placed — is the editor open (editor_begin)?";
+	return {
+		ok: clipIds.length > 0,
+		kind: opts.kind,
+		clipIds,
+		clipCount: clipIds.length,
+		trackCount,
+		...(follow.length ? { follow } : {}),
+		...(error ? { error } : {}),
+	};
+}

@@ -1,0 +1,1582 @@
+{
+	"aiSceneInspectorSection": {
+		"modes": {
+			"t2v": {
+				"label": "テキストから動画",
+				"hint": "Wan がプロンプトからショットを作ります。クラウドのマシンで 1 セグメントあたり数分かかります。"
+			},
+			"i2v": {
+				"label": "画像から動画",
+				"hint": "Wan が開始の静止画を動かします。クラウドのマシンで 1 セグメントあたり数分かかります。"
+			},
+			"local": {
+				"label": "ローカル",
+				"hint": "代替手段：開始の静止画の上でカメラを動かし、このタブの WebGPU でレンダリングします。数秒で済み、マシンもキューも不要です。ただし静止画がそのままショットになるため、新しいものは現れません。"
+			}
+		},
+		"localMotion": {
+			"title": "ローカルモーション",
+			"xStrength": "X の強さ",
+			"yStrength": "Y の強さ",
+			"pixels": "{value}px",
+			"frameRate": "フレームレート",
+			"fpsOption": "{fps} fps",
+			"explain": "セグメント全体でカメラが移動する距離（ピクセル）。",
+			"holds": "両方の軸が 0 のときは静止画のままです。",
+			"selectedLength": "選択中のセグメントは {frames} フレーム、つまり {seconds} 秒です。",
+			"budget": "フレーム数は固定なので、レートを上げると滑らかになる分、短くなります。",
+			"reset": "デフォルトに戻す"
+		},
+		"still": {
+			"start": "開始の静止画",
+			"end": "終了の静止画",
+			"clear": "クリア",
+			"none": "なし",
+			"generate": "静止画を生成",
+			"useAsStart": "開始の静止画として使う",
+			"useAsEnd": "終了の静止画として使う"
+		},
+		"cast": {
+			"avatars": "アバター",
+			"objects": "オブジェクト",
+			"new": "新規",
+			"empty": "ライブラリにまだ何もありません。作成するとシーンに入れられます。",
+			"inScene": "シーン内",
+			"add": "追加",
+			"edit": "編集",
+			"noStills": "静止画がありません。編集して画像を追加してください。追加しない場合、シーンはテキストから動画になります。"
+		},
+		"segment": {
+			"title": "セグメント {number}",
+			"failed": "失敗",
+			"moveEarlier": "前へ移動",
+			"moveLater": "後ろへ移動",
+			"insertAfter": "この後にセグメントを挿入",
+			"delete": "このセグメントを削除",
+			"motionPrompt": "モーションプロンプト",
+			"motionPromptPlaceholder": "このショットで起きること",
+			"duration": "長さ（秒）",
+			"localPlan": "{fps} fps で {frames} フレーム、レンダリング後は {seconds} 秒です。ローカルでは最大 {cap} 秒。",
+			"cap": "1 セグメント最大 {cap} 秒。長いシーンはセグメントを増やします。",
+			"speaker": "話す人",
+			"noSpeaker": "誰も話さない",
+			"narration": "ナレーション",
+			"narrationPlaceholder": "話す内容（このセグメントにリップシンク）",
+			"voice": "音声",
+			"voiceDefault": "シーン / アバターのデフォルト",
+			"localNoLipSync": "ローカルモーションはリップシンクしません。このナレーションはクラウドモード用に保持されます。このタブで話すクリップを作るには、ローカルのトーキングポートレートを使ってください。",
+			"chain": "前のシーンから続ける：最後のフレームから始めてカットを目立たなくします。新しいカメラを選ぶにはチェックを外します。",
+			"onTimeline": "現在タイムライン上：{mode}。",
+			"renderDiffusion": "拡散モデルによるモーション",
+			"renderGeometric": "幾何学的なカメラの移動",
+			"abort": "中止",
+			"cancel": "キャンセル",
+			"regenerate": "再生成",
+			"generate": "生成"
+		},
+		"toast": {
+			"loadFinishedFailed": "完成したセグメントを読み込めませんでした",
+			"generateFailed": "生成に失敗しました",
+			"addFailed": "セグメントを追加できませんでした",
+			"startStillSet": "開始の静止画を設定しました",
+			"startStillSetBody": "生成すると動きを確認できます。",
+			"nowAiScene": "AI シーンになりました",
+			"nowAiSceneBody": "レシピを入力すると、再生成やセグメントの追加ができます。"
+		},
+		"intro": "{count, plural, one {# 個のセグメントを通しで再生します。} other {# 個のセグメントを続けて再生します。}}タイムライン上では 1 つのブロックとして動き、1 つをトリミングすると残りもずれます。",
+		"mode": "モード",
+		"layout": "レイアウト",
+		"layoutShared": "全員を 1 ショットに",
+		"layoutAlternate": "交互に切り替え",
+		"defaultVoice": "デフォルトの音声",
+		"avatarDefault": "アバターのデフォルト",
+		"composeStill": "開始の静止画を合成",
+		"sceneStill": "シーンの静止画",
+		"segments": "セグメント",
+		"addSegment": "セグメントを追加",
+		"useExisting": "既存のものを使う…",
+		"deleteScene": "この AI シーンを削除",
+		"convert": "AI シーンに変換"
+	},
+	"storylineField": {
+		"label": "ストーリーライン",
+		"loadFailed": "そのストーリーラインを読み込めませんでした",
+		"loadFailedShort": "読み込めませんでした",
+		"nothingRendered": "そのストーリーラインにはまだレンダリング済みのものがありません",
+		"nothingRenderedBody": "このシーンは今後そこに保存されます。セグメントを生成して埋めてください。",
+		"fallbackName": "ストーリーライン",
+		"placed": "{count, plural, one {# 個のセグメントを {time} 秒に配置しました。} other {# 個のセグメントを {time} 秒に配置しました。}}",
+		"createFailed": "ストーリーラインを作成できませんでした",
+		"confirmDelete": "「{name}」を削除しますか？シーンと共有は消えます。タイムライン上のクリップは残ります。",
+		"thisStoryline": "このストーリーライン",
+		"deleteFailed": "削除に失敗しました",
+		"notSaved": "未保存",
+		"unavailable": "利用できないストーリーライン",
+		"sharedOption": "{name}（共有）",
+		"new": "新しいストーリーライン",
+		"delete": "このストーリーラインを削除",
+		"namePlaceholder": "ストーリーライン名",
+		"lostAccess": "このシーンは、もう開けないストーリーラインを指しています。移動するには別のものを選んでください。",
+		"hint": "生成するとこのシーンはストーリーラインに保存されます。タイムラインに配置するには上で選んでください。",
+		"readOnly": "閲覧/使用権限で共有されているため、名前は変更できません。"
+	},
+	"talkingPortraitInspectorSection": {
+		"qualities": {
+			"preview": {
+				"label": "256 プレビュー",
+				"hint": "256px で間引いたニューラルサンプル。数十分ではなく数分です。"
+			},
+			"quality": {
+				"label": "512 ベイク",
+				"hint": "高品質な SPADE 重み、密なサンプル、512px。かなり遅くなります。"
+			}
+		},
+		"fetchStillFailed": "ポートレートの静止画を取得できませんでした（{status}）",
+		"pickStillFirst": "先にポートレートの静止画を選んでください。",
+		"importFailed": "その画像を読み込めませんでした",
+		"blockerNoWebgpu": "このブラウザにはレンダリングに必要な WebGPU がありません。",
+		"blockerNoStill": "動かすポートレートの静止画を選んでください。",
+		"blockerNoScript": "ポートレートに話させる内容を書いてください。",
+		"failed": "トーキングポートレートに失敗しました",
+		"webgpuRequired": "WebGPU が必要です",
+		"webgpuHint": "WebGPU なしで VRM / mouth-kit の口の動きを使うには AI Presenter を使ってください。",
+		"neuralUnavailable": "ニューラルモデルを利用できません",
+		"neuralUnavailableBody": "このオリジンにもモデルミラーにも JoyVASA / LivePortrait パックがありません。生成は可能ですが、軽量な mouth-kit プレビューになります。",
+		"portraitStill": "ポートレートの静止画",
+		"upload": "アップロード",
+		"pickFromProject": "このプロジェクトから選択…",
+		"libraryEmpty": "ライブラリにまだ何もありません",
+		"stillUrlPlaceholder": "…または静止画の URL",
+		"script": "原稿",
+		"clear": "クリア",
+		"scriptPlaceholder": "ポートレートに話させる内容…",
+		"wordStats": "{words, plural, one {# 語} other {# 語}} · 約 {seconds} 秒の音声",
+		"voiceHint": "このポートレートが話す言語と音声。変更を聞くには生成してください。",
+		"speakingRate": "話す速さ",
+		"renderSize": "レンダリングサイズ",
+		"frameRate": "フレームレート",
+		"fpsOption": "{fps} fps",
+		"modelOrigin": "モデルパックのオリジン",
+		"recheck": "再確認",
+		"originPlaceholder": "デフォルト：このオリジン、次にモデルミラー",
+		"neuralReachable": "JoyVASA + LivePortrait に接続できます。ニューラル方式でレンダリングします。",
+		"checking": "ONNX パックを確認中…",
+		"noPack": "パックが見つかりません。軽量方式でレンダリングします。",
+		"onTimeline": "現在タイムライン上：{mode}。",
+		"modeNeural": "JoyVASA + LivePortrait のニューラルレンダリング",
+		"modeLite": "軽量な mouth-kit プレビュー",
+		"abort": "中止",
+		"regenerate": "再生成",
+		"generate": "話す WebM を生成",
+		"deleteFailed": "削除できませんでした",
+		"delete": "このトーキングポートレートを削除"
+	},
+	"clonedVoiceShareModal": {
+		"title": "音声を共有",
+		"close": "閉じる",
+		"shareFailed": "共有に失敗しました",
+		"linkFailed": "リンクを作成できませんでした",
+		"inviteTo": "{email} への招待",
+		"inviteLink": "招待リンク",
+		"identifierPlaceholder": "メールアドレスまたはユーザー ID",
+		"add": "追加",
+		"linkCopied": "リンクをコピーしました",
+		"createLink": "共有リンクを作成",
+		"remove": "{name} を削除",
+		"pending": "保留中：{email}",
+		"revokeInviteTo": "{email} への招待を取り消す",
+		"revokePrompt": "取り消しますか？",
+		"revoke": "取り消す",
+		"link": "リンク · {path}",
+		"revokeLink": "招待リンクを取り消す",
+		"empty": "まだ共同編集者はいません。"
+	},
+	"textAnimationSection": {
+		"animationPreset": "アニメーションプリセット",
+		"presets": {
+			"none": {
+				"label": "なし",
+				"description": "アニメーションなし"
+			},
+			"typewriter": {
+				"label": "タイプライター",
+				"description": "1文字ずつ表示"
+			},
+			"fade": {
+				"label": "フェード",
+				"description": "フェードイン・フェードアウト"
+			},
+			"slideLeft": {
+				"label": "左へスライド",
+				"description": "右からスライドイン"
+			},
+			"slideRight": {
+				"label": "右へスライド",
+				"description": "左からスライドイン"
+			},
+			"slideUp": {
+				"label": "上へスライド",
+				"description": "下からスライドイン"
+			},
+			"slideDown": {
+				"label": "下へスライド",
+				"description": "上からスライドイン"
+			},
+			"scale": {
+				"label": "拡大",
+				"description": "小さい状態から拡大"
+			},
+			"bounce": {
+				"label": "バウンス",
+				"description": "弾むように登場"
+			},
+			"rotate": {
+				"label": "回転",
+				"description": "回転しながら登場"
+			},
+			"wave": {
+				"label": "ウェーブ",
+				"description": "文字が上下に波打つ"
+			},
+			"shake": {
+				"label": "シェイク",
+				"description": "文字が振動するエフェクト"
+			},
+			"pop": {
+				"label": "ポップ",
+				"description": "オーバーシュート付きで弾けるように登場"
+			},
+			"glitch": {
+				"label": "グリッチ",
+				"description": "デジタルグリッチエフェクト"
+			},
+			"split": {
+				"label": "スプリット",
+				"description": "文字が中央から分かれる"
+			},
+			"flip": {
+				"label": "フリップ",
+				"description": "3D フリップアニメーション"
+			},
+			"wordByWord": {
+				"label": "1語ずつ",
+				"description": "単語が順番に表示"
+			},
+			"rainbow": {
+				"label": "レインボー",
+				"description": "色がスペクトル全体を循環"
+			}
+		},
+		"generic": {
+			"heading": "アニメーション設定",
+			"unit": "アニメーションの単位",
+			"stagger": "単位ごとの遅延",
+			"units": {
+				"character": "文字",
+				"word": "単語",
+				"line": "行"
+			}
+		},
+		"easing": "イージング",
+		"easings": {
+			"linear": "リニア",
+			"easeIn": "イーズイン",
+			"easeOut": "イーズアウト",
+			"easeInOut": "イーズインアウト"
+		},
+		"noTextClip": "テキストクリップが選択されていません",
+		"timing": "タイミング",
+		"inDuration": "イン時間",
+		"outDuration": "アウト時間",
+		"preview": "プレビュー",
+		"previewNote": "アニメーションはプレビューと書き出しで再生されます。アニメーションの合計時間: {seconds}秒",
+		"fadeSettings": "フェードの設定",
+		"slideSettings": "スライドの設定",
+		"scaleSettings": "拡大の設定",
+		"bounceSettings": "バウンスの設定",
+		"rotateSettings": "回転の設定",
+		"waveSettings": "ウェーブの設定",
+		"shakeSettings": "シェイクの設定",
+		"popSettings": "ポップの設定",
+		"glitchSettings": "グリッチの設定",
+		"startOpacity": "開始時の不透明度",
+		"endOpacity": "終了時の不透明度",
+		"distance": "距離",
+		"scaleFrom": "開始倍率",
+		"scaleTo": "終了倍率",
+		"height": "高さ",
+		"bounces": "バウンス回数",
+		"angle": "角度",
+		"amplitude": "振幅",
+		"frequency": "周波数",
+		"intensity": "強度",
+		"speed": "速度",
+		"overshoot": "オーバーシュート"
+	},
+	"textSection": {
+		"font": "フォント",
+		"fontCategories": {
+			"popular": "人気",
+			"display": "ディスプレイと見出し",
+			"elegant": "エレガントとセリフ",
+			"modern": "モダンとクリーン",
+			"handwritten": "手書きとスクリプト",
+			"fun": "ポップとクリエイティブ",
+			"monospace": "等幅",
+			"system": "システム"
+		},
+		"noTextClip": "テキストクリップが選択されていません",
+		"textContent": "テキスト内容",
+		"textPlaceholder": "テキストを入力...",
+		"stylingWords": "「{words}」のスタイル",
+		"selectWordsHint": "単語を選択すると、その単語だけにスタイルを付けられます",
+		"wholeTitle": "タイトル全体",
+		"clearWordStyles": "単語のスタイルを消去",
+		"insertFieldInside": "このテキスト内にフィールドを挿入",
+		"mergeFieldName": "差し込みフィールド名",
+		"insertTitle": "このテキストに '{{ }}' プレースホルダーを挿入",
+		"insert": "挿入",
+		"presets": "プリセット",
+		"presetNames": {
+			"heading": "見出し",
+			"subtitle": "サブタイトル",
+			"lowerThird": "ローワーサード",
+			"caption": "キャプション"
+		},
+		"size": "サイズ",
+		"style": "スタイル",
+		"bold": "太字",
+		"italic": "斜体",
+		"underline": "下線",
+		"textAlign": "文字揃え",
+		"left": "左揃え",
+		"center": "中央揃え",
+		"right": "右揃え",
+		"verticalAlign": "縦方向の揃え",
+		"top": "上揃え",
+		"middle": "中央",
+		"bottom": "下揃え",
+		"positionOnCanvas": "キャンバス上の位置",
+		"alignToCanvas": "キャンバスに揃える",
+		"centerHorizontally": "水平方向に中央揃え",
+		"centerVertically": "垂直方向に中央揃え",
+		"centerBoth": "上下左右中央に配置",
+		"textColor": "文字色",
+		"background": "背景",
+		"stroke": "縁取り",
+		"color": "色",
+		"width": "太さ",
+		"shadow": "影",
+		"offsetX": "オフセット X",
+		"offsetY": "オフセット Y",
+		"blur": "ぼかし",
+		"lineHeight": "行の高さ",
+		"letterSpacing": "文字間隔"
+	},
+	"captionStyleSection": {
+		"fontGroups": {
+			"popular": "人気",
+			"display": "ディスプレイ",
+			"elegant": "エレガント",
+			"handwritten": "手書き"
+		},
+		"animStyles": {
+			"karaoke": "カラオケ",
+			"highlight": "ハイライト",
+			"pop": "ポップ",
+			"fade": "フェード",
+			"slide": "スライド",
+			"bounce": "バウンス",
+			"typewriter": "タイプライター",
+			"none": "なし"
+		},
+		"weights": {
+			"normal": "標準",
+			"medium": "ミディアム",
+			"semibold": "セミボールド",
+			"bold": "ボールド",
+			"extrabold": "エクストラボールド",
+			"black": "ブラック"
+		},
+		"presetNames": {
+			"default": "デフォルト",
+			"boldImpact": "ボールドインパクト",
+			"neonGlow": "ネオングロー",
+			"softPastel": "ソフトパステル",
+			"cinema": "シネマ",
+			"outline": "アウトライン"
+		},
+		"presets": "プリセット",
+		"previewHello": "こんにちは",
+		"previewWorld": "世界",
+		"custom": "カスタム",
+		"deletePreset": "プリセットを削除",
+		"presetNamePlaceholder": "プリセット名...",
+		"saveAsPreset": "現在の設定をプリセットとして保存",
+		"appliedToCaptions": "{count, plural, one {# 件の字幕} other {# 件の字幕}}に適用しました",
+		"applyToAll": "すべての字幕にスタイルを適用 ({count})",
+		"font": "フォント",
+		"family": "ファミリー",
+		"size": "サイズ",
+		"weight": "太さ",
+		"color": "色",
+		"opacityPercent": "不透明度 %",
+		"activeWord": "アクティブな単語",
+		"background": "背景",
+		"strokeWidth": "縁取りの太さ",
+		"strokeColor": "縁取りの色",
+		"animation": "アニメーション",
+		"style": "スタイル",
+		"direction": "方向",
+		"directions": {
+			"up": "上",
+			"down": "下",
+			"left": "左",
+			"right": "右"
+		},
+		"wordsPerLine": "単語数/行",
+		"lines": "行数",
+		"boxBackground": "ボックスの背景",
+		"padding": "余白",
+		"radius": "角丸",
+		"stroke": "縁取り",
+		"width": "太さ",
+		"shadow": "影",
+		"blur": "ぼかし",
+		"alignmentAndStyle": "配置とスタイル",
+		"vertical": "垂直方向",
+		"horizontal": "水平方向",
+		"positions": {
+			"top": "上",
+			"middle": "中央",
+			"bottom": "下",
+			"left": "左",
+			"center": "中央",
+			"right": "右"
+		},
+		"positionX": "位置 X",
+		"positionY": "位置 Y",
+		"resetPosition": "プリセット位置に戻す",
+		"transform": "変形",
+		"none": "なし",
+		"uppercase": "大文字",
+		"lowercase": "小文字",
+		"border": "枠線",
+		"mergeFields": "差し込みフィールド",
+		"mergeFieldsHelp": "字幕のプロパティをテンプレートの差し込みフィールドとして公開すると、エンドユーザーがエディターなしでスタイルを変更できます。",
+		"expose": "公開",
+		"exposeAll": "すべて差し込みフィールドとして公開",
+		"exposable": {
+			"captionFontFamily": "フォントファミリー",
+			"captionFontSize": "フォントサイズ",
+			"captionFontColor": "フォントの色",
+			"captionHighlightColor": "アクティブな単語の色",
+			"captionBgColor": "背景色",
+			"captionBgOpacity": "背景の不透明度",
+			"captionAnimation": "アニメーションスタイル"
+		}
+	},
+	"transform3DSection": {
+		"noClip": "クリップが選択されていません",
+		"rotationX": "回転 X",
+		"rotationY": "回転 Y",
+		"rotationZ": "回転 Z",
+		"perspective": "遠近感",
+		"transformStyle": "変形スタイル",
+		"flat": "フラット",
+		"preserve3d": "3Dを保持",
+		"flatHint": "子要素をこの要素の平面上に平坦化します",
+		"preserve3dHint": "子要素を3D空間に配置します",
+		"tipLabel": "ヒント：",
+		"tip": "3D回転を使うと、レイヤーをX・Y・Z軸に沿って回転させて奥行きのある効果を作れます。遠近感を調整して3Dの奥行きの見え方をコントロールします。"
+	},
+	"motionPathSection": {
+		"noClip": "クリップが選択されていません",
+		"title": "モーションパス",
+		"showPath": "パスを表示",
+		"hidePath": "パスを非表示",
+		"autoOrient": "自動方向調整",
+		"pathType": "パスの種類",
+		"pathTypes": {
+			"linear": "直線",
+			"bezier": "ベジェ",
+			"smooth": "スムーズ"
+		},
+		"pathPoints": "パスのポイント",
+		"pointCount": "{count, plural, other {#ポイント}}",
+		"addPoint": "ポイントを追加",
+		"clearPath": "パスをクリア",
+		"exitEditMode": "編集モードを終了",
+		"editOnCanvas": "キャンバス上でパスを編集",
+		"editingLabel": "編集中：",
+		"editingHelp": "パスをクリックしてポイントを追加します。ポイントをドラッグして移動します。右クリックで削除します。ハンドルをドラッグしてカーブを調整します。",
+		"tipLabel": "ヒント：",
+		"tip": "モーションパスは、クリップの位置を時間の経過とともにカーブに沿って動かします。ベジェハンドルで滑らかなカーブを作れます。"
+	},
+	"motionTrackingSection": {
+		"title": "モーショントラッキング",
+		"subtitle": "オブジェクトを追跡して要素を追従させます",
+		"trackingRegion": "追跡範囲",
+		"xPosition": "X位置",
+		"yPosition": "Y位置",
+		"width": "幅",
+		"height": "高さ",
+		"regionHint": "座標はソースのピクセル単位です。細部がはっきり見える範囲を選んでください。平らな壁には追跡できるものがありません。",
+		"advancedOptions": "詳細オプション",
+		"algorithm": "アルゴリズム",
+		"algorithms": {
+			"opticalFlow": {
+				"name": "オプティカルフロー",
+				"description": "質感のあるオブジェクトなら何でも追跡します"
+			},
+			"face": {
+				"name": "顔",
+				"description": "被写体が顔の場合、より高速で安定します"
+			}
+		},
+		"confidenceThreshold": "信頼度のしきい値",
+		"confidenceHint": "高いほど正確ですが、追跡が外れやすくなります",
+		"pathSmoothing": "パスのスムージング",
+		"pathSmoothingHint": "追跡パスのブレを抑えます",
+		"startTracking": "追跡を開始",
+		"inProgress": "追跡中",
+		"cancelTracking": "追跡をキャンセル",
+		"analyzingFrames": "フレームを解析中...",
+		"lostFrames": "{count, plural, other {#フレームで追跡が外れました}}",
+		"failed": "追跡に失敗しました",
+		"complete": "追跡が完了しました",
+		"keyframesCaptured": "{count, plural, other {#個のキーフレームを取得}}",
+		"avgConfidence": "平均信頼度 {percent}%",
+		"framesLost": "{count, plural, other {#フレーム消失}}",
+		"positionOffset": "位置オフセット",
+		"xOffset": "Xオフセット",
+		"yOffset": "Yオフセット",
+		"transformOptions": "変形オプション",
+		"scale": "拡大率",
+		"rotation": "回転",
+		"applyToClip": "クリップに追跡を適用",
+		"applied": "追跡を適用しました",
+		"remove": "追跡を削除",
+		"retrack": "別の設定で再追跡",
+		"footer": "オブジェクトを追跡して、グラフィック・テキスト・エフェクトを固定します"
+	},
+	"autoReframeSection": {
+		"initializing": "初期化中...",
+		"loadingEngine": "AIエンジンを読み込み中...",
+		"resizedNoSource": "プロジェクトのサイズを変更しました（解析する動画ソースがありません）",
+		"loadingVideo": "解析用に動画を読み込み中...",
+		"analyzingFrames": "動画のフレームを解析中...",
+		"applyingKeyframes": "切り抜きキーフレームを適用中...",
+		"complete": "完了しました",
+		"errors": {
+			"engineUnavailable": "エンジンを利用できません",
+			"clipNotFound": "クリップが見つかりません",
+			"loadVideoFailed": "動画を読み込めませんでした",
+			"analysisFailed": "解析に失敗しました",
+			"unknown": "不明なエラー"
+		},
+		"toast": {
+			"appliedTitle": "自動リフレームを適用しました",
+			"appliedBody": "{count, plural, other {{target}（{width}x{height}）に#個の切り抜きキーフレームを適用しました}}",
+			"failedTitle": "自動リフレームに失敗しました"
+		},
+		"platformPresets": "プラットフォームのプリセット",
+		"aspectRatio": "アスペクト比",
+		"trackingSpeed": "追跡速度",
+		"smoothing": "スムージング",
+		"centerBias": "中央寄せの強さ",
+		"followSubject": "被写体を追跡",
+		"analyzing": "解析中...",
+		"appliedReanalyze": "適用済み - クリックで再解析",
+		"analyzeAndReframe": "解析してリフレーム",
+		"output": "出力：{width} x {height}"
+	},
+	"scene3DSection": {
+		"keyframeAt": "{time}秒で{property}のキーフレームを打つ",
+		"colour": "色",
+		"opacity": "不透明度",
+		"positionM": "位置（m）",
+		"surface": {
+			"title": "表面",
+			"clear": "クリア",
+			"appliesTo": "適用先",
+			"everyMesh": "すべてのメッシュ",
+			"roughness": "粗さ",
+			"metalness": "金属感",
+			"texture": "テクスチャ",
+			"fromUrl": "URLから",
+			"none": "なし",
+			"tile": "タイル",
+			"driftX": "流れ X",
+			"driftY": "流れ Y"
+		},
+		"scene": {
+			"viewport": "ビューポート",
+			"width": "幅",
+			"height": "高さ",
+			"centerX": "中心 X",
+			"centerY": "中心 Y",
+			"fillCanvas": "キャンバス全体に広げる",
+			"camera": "カメラ",
+			"lookAtM": "注視点（m）",
+			"fieldOfView": "視野角",
+			"follow": "追従",
+			"followNothing": "なし（注視点を使用）",
+			"followMotion": "動き",
+			"followAim": "エイム（その場でパン・チルト）",
+			"followTrack": "トラック（一緒に移動）",
+			"unitsHint": "1単位 = 1メートル、地面は y = 0 です。人の身長は約{height} mです。",
+			"followingHint": "カメラはオブジェクトを追従しているため、注視点ではなくそのオブジェクトに向きます。",
+			"background": "背景",
+			"transparent": "透明",
+			"lights": "ライト",
+			"ambient": "環境光",
+			"keyIntensity": "キーライトの強さ",
+			"keyPositionM": "キーライトの位置（m）"
+		},
+		"object": {
+			"scene": "シーン",
+			"pickScene": "シーンを選択…",
+			"notBound": "シーンに紐づいていないため、まだ何もレンダリングされません。",
+			"kinds": {
+				"shape": "図形",
+				"model": "モデル",
+				"presenter": "プレゼンター"
+			},
+			"primitive": "プリミティブ",
+			"primitives": {
+				"box": "ボックス",
+				"sphere": "球",
+				"plane": "平面",
+				"cylinder": "円柱",
+				"cone": "円錐"
+			},
+			"presenterModel": "プレゼンターのモデル",
+			"model": "モデル",
+			"libraryCharacter": "ライブラリのキャラクター",
+			"useLibraryCharacter": "ライブラリの3Dキャラクターを使用…",
+			"importedAsset": "インポートしたアセット",
+			"usingUrlBelow": "下のURLを使用中",
+			"pickModel": "モデルを選択…",
+			"importHint": "アセットパネルで .glb、.gltf、.vrm をインポートするか、ライブラリのキャラクターを選ぶか、URLを貼り付けてください。",
+			"modelUrl": "モデルのURL",
+			"applyUrl": "URLを適用",
+			"rig": "リグ：{kind} · リップシンク：{lipSync}",
+			"rigClips": "クリップ：{names}",
+			"noMouthShapes": "このモデルには口の形状がないため、リップシンクできません。代わりにVRMかオーバーレイのプレゼンターを使ってください。",
+			"showingPart": "パーツ「{node}」を表示しています。位置はファイル上の配置からのオフセットなので、0ならその場所のままです。",
+			"useOnePart": "1つのパーツを使用",
+			"wholeModel": "{count, plural, other {モデル全体（#パーツ）}}",
+			"heldBy": "持たせるキャラクター",
+			"notAttached": "未アタッチ",
+			"bone": "ボーン",
+			"heldByHint": "ポーズを取った後、そのキャラクターの手に追従します。持ち上げるアクションと組み合わせると物を拾えます。",
+			"lookingAt": "視線の先",
+			"lookCamera": "カメラ",
+			"lookStraight": "正面",
+			"lookHint": "2人のプレゼンターをどちらもカメラにしておくと、視聴者を見つめたまま互いに話します。",
+			"speechLines": "{count, plural, other {#行、最後は{end}秒で終わります。無音の部分はこのキャラクターが聞いている時間です。}}",
+			"transform": "変形",
+			"keyframeCount": "{count, plural, other {#個のキーフレーム}}",
+			"rotationDeg": "回転（°）",
+			"scaleX": "拡大率（×）",
+			"keyedHint": "値を入力するとベースのポーズが変わります。キーフレームのあるチャンネルではキーフレームが優先されます。新しい値を残すには再生ヘッドの位置でもう一度キーを打ってください。",
+			"actions": "アクション",
+			"actionsHint": "このリグに含まれているものだけです。再生ヘッドの位置に追加されます。アクションの合間はアイドルのクリップに戻ります。",
+			"measuredSize": "実測サイズ",
+			"personHeight": "人の身長の{ratio}倍です。"
+		},
+		"take": {
+			"title": "テイク",
+			"nothingRecorded": "何も記録されませんでした。",
+			"summary": "{duration}秒 · {samples, plural, other {#サンプル}} → {keyframes, plural, other {#キーフレーム}}、{cycles, plural, other {#サイクル}}",
+			"stop": "{count, plural, other {記録を停止（#サンプル）}}",
+			"recordingHint": "WASDまたは矢印キーで移動、Shiftで走ります。{time}秒から記録中です。",
+			"gait": "歩き方",
+			"walk": "歩く",
+			"jog": "ジョギング",
+			"run": "走る",
+			"record": "{time}秒からテイクを記録",
+			"replaceHint": "このオブジェクトのキーフレームとサイクルを、演技の内容で置き換えます。"
+		}
+	},
+	"aiImageInspectorSection": {
+		"modes": {
+			"t2i": {
+				"label": "テキストから画像",
+				"hint": "内容を説明すると Qwen-Image が描きます。画像内の文字も読みやすく出ます。"
+			},
+			"i2i": {
+				"label": "画像から画像",
+				"hint": "1 枚の画像から始め、加えたい変更を説明します。"
+			},
+			"compose": {
+				"label": "シーンを合成",
+				"hint": "アバター、オブジェクト、背景を 1 枚の画像にまとめ、プロンプトでつなぎます。"
+			}
+		},
+		"generateFailed": "生成に失敗しました",
+		"finishedWithoutImage": "生成は終わりましたが画像がありません。",
+		"blockerPrompt": "作りたい画像を説明してください。",
+		"blockerStart": "元にする画像を選んでください。",
+		"blockerReferences": "アバター、オブジェクト、参照画像のいずれかを 1 つ以上追加してください。",
+		"signupDetail": "AI 画像は当社のサーバーで描画されるため、アカウントが必要です。",
+		"prompt": "プロンプト",
+		"promptPlaceholderCompose": "画像 1 の人物が画像 2 の商品を持ち、画像 3 の前に立っている",
+		"promptPlaceholder": "画像に写すもの",
+		"startFrom": "元画像",
+		"avatar": "アバター",
+		"new": "新規",
+		"noAvatar": "アバターなし",
+		"objects": "オブジェクト",
+		"noObjects": "ライブラリにまだオブジェクトがありません。",
+		"otherReferences": "その他の参照",
+		"referencePlaceholder": "背景または参照画像の URL",
+		"add": "追加",
+		"shape": "形状",
+		"holdFor": "表示時間 (秒)",
+		"references": "参照 ({count}) — 画像 1 が先頭",
+		"picture": "画像 {number}",
+		"cancel": "キャンセル",
+		"regenerate": "再生成",
+		"generate": "生成",
+		"deleteFailed": "削除できませんでした",
+		"delete": "この AI 画像を削除"
+	},
+	"presenterSetupFields": {
+		"uploadFailed": "アップロードに失敗しました",
+		"characterUploadFailed": "キャラクター画像をアップロードできませんでした。",
+		"vrmUploadedTitle": "VRM をアップロードしました",
+		"vrmUploadedBody": "カスタムアバターを使用できます。",
+		"vrmUploadFailed": "VRM ファイルをアップロードできませんでした。",
+		"mode": "モード",
+		"modeAvatar": "3D アバター",
+		"modeTalkingObject": "話すオブジェクト / キャラクター",
+		"chooseAvatar": "アバターを選択",
+		"browseMore": "もっと見る",
+		"createYourOwn": "自分で作る",
+		"libraryCharacter": "ライブラリのキャラクター",
+		"libraryPlaceholder": "ライブラリの 3D キャラクターを使う…",
+		"source": "ソース",
+		"sourcePreset": "プリセットアバター",
+		"sourceCustom": "カスタム VRM をアップロード",
+		"replaceVrm": ".vrm ファイルを置き換え",
+		"uploadVrm": ".vrm ファイルをアップロード",
+		"createAt": "<link>M3 Character Studio</link> で作成し、.vrm として書き出してください",
+		"sourceAi": "AI 生成",
+		"sourceUpload": "アップロード画像",
+		"render": "レンダリング",
+		"render2d": "2.5D (ブラウザー内)",
+		"render3d": "3D (GLB)",
+		"propPlaceholder": "小道具の題材 (例: 話す親しげなコイン)",
+		"replaceCharacter": "キャラクター画像を置き換え",
+		"uploadCharacter": "キャラクター画像をアップロード",
+		"characterAlt": "キャラクター",
+		"mouthKit": "口パーツ",
+		"mouthDefault": "標準カートゥーン",
+		"glbPlaceholder": "Oculus のビセームモーフ 15 個を含む .glb の URL",
+		"placement": "配置",
+		"placementOverlay": "オーバーレイ — 画面の上に切り抜きを重ねる",
+		"placementInScene": "3D シーン内 — 空間の中に立つ",
+		"inSceneHint": "アバターはシーン内でライブ描画され、カメラと照明を共有します。そのため位置とサイズはここではなく、3D インスペクターでメートル単位で設定します。",
+		"position": "位置",
+		"positions": {
+			"corner": "隅",
+			"side": "横",
+			"center": "中央",
+			"full": "全体"
+		},
+		"size": "サイズ"
+	},
+	"presenterPanel": {
+		"scriptRequiredTitle": "原稿が必要です",
+		"scriptRequiredBody": "プレゼンターに話させるテキストを入力するか生成してください。",
+		"contextUnavailableTitle": "コンテキストを取得できません",
+		"contextUnavailableBody": "現在の URL からエディターのコンテキストを特定できませんでした。",
+		"synthesizing": "音声を合成中…",
+		"baking": "プレゼンター動画を書き込み中…",
+		"adding": "タイムラインに追加中…",
+		"addedTitle": "プレゼンターを追加しました",
+		"addedInScene": "アバターは音声と字幕付きで 3D シーン内に立っています。3D インスペクターでメートル単位で配置してください。",
+		"addedOverlay": "クリップを選択すると、インスペクターでキャラクター、原稿、音声を変更できます。",
+		"failedTitle": "失敗しました",
+		"failedBody": "プレゼンターを追加できませんでした。詳細はコンソールを確認してください。",
+		"title": "AI プレゼンター",
+		"intro": "動画の上で原稿を話す 3D アバターや話すキャラクターを追加します。",
+		"truncated": "原稿は約 {script} 秒ですが、タイムラインは {timeline} 秒しかありません。プレゼンターは途中で切れます。",
+		"voiceHint": "次に追加するプレゼンターが話す言語と音声です。各プレゼンターは自分の音声を保持し、インスペクターから編集できます。",
+		"generating": "プレゼンターを生成中…",
+		"add": "プレゼンターをタイムラインに追加",
+		"dragHint": "押すと先頭に追加、タイムラインにドラッグするとその位置から開始します"
+	},
+	"musicLibraryPanel": {
+		"useForClip": "このクリップに使う",
+		"addAsNewClip": "新しいクリップとして追加",
+		"addToTimeline": "タイムラインに追加",
+		"loadFailed": "そのサウンドを読み込めませんでした",
+		"importFailed": "そのサウンドを取り込めませんでした",
+		"addedNewTrack": "新しいオーディオトラックに追加しました",
+		"addFailed": "そのサウンドを追加できませんでした",
+		"addedToTimeline": "タイムラインに追加しました",
+		"replaceFailed": "このクリップを置き換えられませんでした",
+		"replaced": "クリップの音声を置き換えました",
+		"header": "音楽と効果音",
+		"royaltyFree": "ロイヤリティフリーのサウンド",
+		"swapHint": "このクリップの音を差し替え、タイムライン上の位置はそのままにします。",
+		"addHint": "別のクリップとして追加します。",
+		"music": "音楽",
+		"soundFx": "効果音",
+		"searchPlaceholder": "サウンドを検索...",
+		"all": "すべて",
+		"noSounds": "サウンドが見つかりません",
+		"adjustFilters": "フィルターを調整してみてください",
+		"tracksAvailable": "{count, plural, one {# 曲あり} other {# 曲あり}}",
+		"effectsAvailable": "{count, plural, one {# 件の効果音あり} other {# 件の効果音あり}}",
+		"genres": {
+			"electronic": "エレクトロニック",
+			"cinematic": "シネマティック",
+			"pop": "ポップ",
+			"rock": "ロック",
+			"hip-hop": "ヒップホップ",
+			"jazz": "ジャズ",
+			"classical": "クラシック",
+			"ambient": "アンビエント",
+			"lofi": "ローファイ",
+			"corporate": "コーポレート",
+			"upbeat": "アップビート",
+			"dramatic": "ドラマチック"
+		},
+		"sfxCategories": {
+			"transitions": "トランジション",
+			"whoosh": "ヒュッ",
+			"impacts": "衝撃音",
+			"ui": "UI サウンド",
+			"nature": "自然",
+			"human": "人の声・動作",
+			"mechanical": "機械",
+			"musical": "楽器",
+			"cartoon": "カートゥーン",
+			"horror": "ホラー",
+			"sci-fi": "SF"
+		},
+		"moods": {
+			"happy": "楽しい",
+			"sad": "悲しい",
+			"energetic": "エネルギッシュ",
+			"calm": "穏やか",
+			"tense": "緊張感",
+			"romantic": "ロマンチック",
+			"inspiring": "感動的",
+			"mysterious": "神秘的",
+			"playful": "遊び心",
+			"dark": "ダーク",
+			"bright": "明るい",
+			"nostalgic": "懐かしい"
+		}
+	},
+	"historyPanel": {
+		"title": "履歴",
+		"undo": "元に戻す ({count})",
+		"redo": "やり直す ({count})",
+		"snapshots": "スナップショット ({count})",
+		"noSnapshots": "保存済みのスナップショットはありません",
+		"restoreSnapshot": "このスナップショットを復元",
+		"deleteSnapshot": "スナップショットを削除",
+		"snapshotName": "スナップショット名...",
+		"save": "保存",
+		"createSnapshot": "スナップショットを作成",
+		"noActions": "まだ操作はありません",
+		"howMade": "作成の経緯",
+		"openOrUnfork": "元を開くか、この行のフォークを解除",
+		"restoreFallback": "このフィールドをパイプラインの値に戻す",
+		"reapply": "このフィールドを再適用",
+		"openParent": "元を開く",
+		"unfork": "この行のフォークを解除",
+		"recentEdits": "最近の編集",
+		"currentState": "現在の状態",
+		"undoToHere": "ここまで元に戻す",
+		"redoToHere": "ここまでやり直す",
+		"grouped": "グループ",
+		"clip": "クリップ",
+		"actions": "{count, plural, one {# 件の操作} other {# 件の操作}}",
+		"redoable": "やり直し可能: {count}"
+	},
+	"photoEditorSection": {
+		"adjustments": {
+			"exposure": "露出",
+			"brightness": "明るさ",
+			"contrast": "コントラスト",
+			"saturation": "彩度",
+			"temperature": "色温度",
+			"highlights": "ハイライト",
+			"shadows": "シャドウ",
+			"vibrance": "自然な彩度"
+		},
+		"notLoaded": "その画像のピクセルが読み込まれていないため、開くものがありません。",
+		"cloneSourceSet": "コピー元を設定しました。もう一度クリックするとそこから描画します。",
+		"layerLocked": "そのレイヤーはロックされています。",
+		"retouchFailed": "そのレタッチを適用できませんでした。",
+		"compositeFailed": "合成画像を描画できませんでした。",
+		"clipUpdated": "クリップは編集済みの写真を使うようになりました。元に戻すと元の写真に戻ります。",
+		"renderedAs": "メディアライブラリに「{name}」として書き出しました。クリップは変更されていません。",
+		"intro": "この画像をレイヤーの重なりとして開き、合成・レタッチ・調整します。編集結果は新しい画像としてこのクリップに戻ります。",
+		"opening": "開いています…",
+		"editAsLayers": "レイヤーとして編集",
+		"cloneHint": "Alt+クリックでコピー元を設定し、クリックでそこから描画します。",
+		"clickHint": "画像をクリックすると、選択したツールをその位置に適用します。",
+		"selectLayer": "レタッチするレイヤーを選択してください。",
+		"adjustmentsTitle": "調整",
+		"flattening": "統合中…",
+		"flatten": "画像を統合",
+		"rendering": "書き出し中…",
+		"applyToClip": "クリップに適用"
+	},
+	"photoLayersSection": {
+		"hideLayer": "レイヤーを非表示",
+		"showLayer": "レイヤーを表示",
+		"unlockLayer": "レイヤーのロックを解除",
+		"lockLayer": "レイヤーをロック",
+		"types": {
+			"image": "画像",
+			"adjustment": "調整",
+			"text": "テキスト",
+			"shape": "図形",
+			"smart": "スマート"
+		},
+		"noLayers": "レイヤーがありません",
+		"addLayer": "レイヤーを追加",
+		"layers": "レイヤー ({count})",
+		"addNewLayer": "新しいレイヤーを追加",
+		"properties": "レイヤーのプロパティ",
+		"duplicateLayer": "レイヤーを複製",
+		"duplicate": "複製",
+		"deleteLayer": "レイヤーを削除",
+		"delete": "削除"
+	},
+	"motionSection": {
+		"toastTitle": "モーション",
+		"applyFailed": "モーションを適用できませんでした。",
+		"trackingLost": "トラッキングが対象を見失ったため、クリップは固定位置に留まります。",
+		"look": "スタイル",
+		"looks": {
+			"clean": "クリーン",
+			"punchy": "インパクト",
+			"playful": "ポップ",
+			"corporate": "ビジネス",
+			"cinematic": "シネマティック"
+		},
+		"customHint": "このクリップには手作業のキーフレームがあります。下のつまみを変えると、スタイルのモーションに置き換わります。",
+		"lookHint": "スタイルはすべてのクリップのモーション、色、タイミングを決めます。このクリップだけ変えるには、下のつまみを変更します。",
+		"advanced": "詳細",
+		"knobs": {
+			"enter": "登場",
+			"rest": "静止",
+			"idle": "待機",
+			"exit": "退場",
+			"frame": "フレーム",
+			"path": "パス",
+			"emphasis": "強調",
+			"speed": "速度"
+		},
+		"custom": "カスタム",
+		"follow": "追従",
+		"followOptions": {
+			"none": "なし",
+			"face": "顔",
+			"hand": "手",
+			"custom": "カスタム領域"
+		},
+		"toggles": {
+			"shadow": "影",
+			"avoidFace": "顔を避ける",
+			"sound": "サウンド",
+			"snapToBeat": "ビートにスナップ"
+		},
+		"project": "プロジェクト",
+		"graphicsSounds": "グラフィックのサウンド",
+		"saveAsMine": "マイグラフィックとして保存",
+		"nameGraphic": "このグラフィックの名前",
+		"save": "保存",
+		"cancel": "キャンセル",
+		"savedTitle": "保存しました",
+		"savedBody": "「{name}」はモーショングラフィックスの「マイ」にあります。",
+		"savedLocalTitle": "このブラウザーに保存しました",
+		"savedLocalBody": "「{name}」はモーショングラフィックスの「マイ」にあります。アカウントに残すには登録してください。",
+		"saveFailed": "グラフィックを保存できませんでした。",
+		"options": {
+			"none": "なし",
+			"fade": "フェード",
+			"fly-left": "左から飛来",
+			"fly-right": "右から飛来",
+			"fly-top": "上から飛来",
+			"fly-bottom": "下から飛来",
+			"drop": "ドロップ",
+			"pop": "ポップ",
+			"orbit": "周回",
+			"spin-in": "回転して登場",
+			"unfold": "展開",
+			"pip-tl": "PiP 左上",
+			"pip-tr": "PiP 右上",
+			"pip-bl": "PiP 左下",
+			"pip-br": "PiP 右下",
+			"left": "左",
+			"right": "右",
+			"top": "上",
+			"bottom": "下",
+			"center": "中央",
+			"full": "全画面",
+			"float": "浮遊",
+			"bob": "上下揺れ",
+			"breathe": "呼吸",
+			"sway": "揺れ",
+			"drift": "漂流",
+			"fly-back": "奥へ飛去",
+			"shrink": "縮小",
+			"drop-out": "落下して退場",
+			"spin-out": "回転して退場",
+			"rounded": "角丸",
+			"circle": "円",
+			"pill": "ピル",
+			"phone": "スマートフォン",
+			"laptop": "ノートPC",
+			"polaroid": "ポラロイド",
+			"glass": "ガラス",
+			"arc": "弧",
+			"spiral": "らせん",
+			"figure8": "8の字",
+			"bounce": "バウンド",
+			"zigzag": "ジグザグ",
+			"shake": "シェイク",
+			"pulse": "パルス",
+			"glow": "グロー",
+			"tilt3d": "3D 傾き",
+			"flip3d": "3D フリップ",
+			"slow": "遅い",
+			"normal": "標準",
+			"fast": "速い"
+		}
+	},
+	"emphasisAnimationSection": {
+		"none": "なし",
+		"reset": "リセット",
+		"categories": {
+			"attention": "注目",
+			"movement": "動き",
+			"rotation": "回転",
+			"distortion": "変形",
+			"zoomPan": "ズームとパン"
+		},
+		"animations": {
+			"pulse": {
+				"label": "パルス",
+				"description": "穏やかに拡大縮小する呼吸効果"
+			},
+			"heartbeat": {
+				"label": "ハートビート",
+				"description": "心臓のような2拍のパルス"
+			},
+			"flash": {
+				"label": "フラッシュ",
+				"description": "不透明度が脈打つ効果"
+			},
+			"glow": {
+				"label": "グロー",
+				"description": "拡大率と不透明度のパルス"
+			},
+			"breathe": {
+				"label": "呼吸",
+				"description": "ゆっくり落ち着いた拡大縮小"
+			},
+			"shake": {
+				"label": "シェイク",
+				"description": "すばやく左右に揺れる"
+			},
+			"bounce": {
+				"label": "バウンド",
+				"description": "上下に弾む"
+			},
+			"float": {
+				"label": "浮遊",
+				"description": "穏やかに浮かぶ動き"
+			},
+			"vibrate": {
+				"label": "振動",
+				"description": "ランダムな小さな動き"
+			},
+			"wave": {
+				"label": "ウェーブ",
+				"description": "波のような動き"
+			},
+			"spin": {
+				"label": "スピン",
+				"description": "連続回転"
+			},
+			"swing": {
+				"label": "スイング",
+				"description": "振り子のような回転"
+			},
+			"wobble": {
+				"label": "ぐらつき",
+				"description": "回転しながらぐらつく"
+			},
+			"tilt": {
+				"label": "傾き",
+				"description": "ゆっくり傾く動き"
+			},
+			"tada": {
+				"label": "ジャーン",
+				"description": "目を引く小刻みな揺れ"
+			},
+			"jello": {
+				"label": "ゼリー",
+				"description": "ゼリーのようにつぶれる効果"
+			},
+			"rubber-band": {
+				"label": "ゴムバンド",
+				"description": "伸び縮みするゴムの効果"
+			},
+			"flicker": {
+				"label": "ちらつき",
+				"description": "ランダムに表示がちらつく"
+			},
+			"zoom-pulse": {
+				"label": "ズームパルス",
+				"description": "拡大と縮小"
+			},
+			"focus-zoom": {
+				"label": "フォーカスズーム",
+				"description": "一点にズームして戻る"
+			},
+			"ken-burns": {
+				"label": "Ken Burns",
+				"description": "パンしながらゆっくりズーム"
+			},
+			"pan-left": {
+				"label": "左へパン",
+				"description": "ゆっくり左へパン"
+			},
+			"pan-right": {
+				"label": "右へパン",
+				"description": "ゆっくり右へパン"
+			},
+			"pan-up": {
+				"label": "上へパン",
+				"description": "ゆっくり上へパン"
+			},
+			"pan-down": {
+				"label": "下へパン",
+				"description": "ゆっくり下へパン"
+			}
+		},
+		"speed": "速度",
+		"intensity": "強さ",
+		"loop": "アニメーションをループ",
+		"timing": "タイミング",
+		"clipLength": "クリップ：{time}",
+		"startTime": "開始時刻",
+		"duration": "長さ",
+		"fullClip": "クリップ全体",
+		"resetFullClip": "クリップ全体に戻す",
+		"focusZoomSettings": "フォーカスズームの設定",
+		"zoomScale": "ズーム倍率",
+		"holdDuration": "保持時間",
+		"focusPoint": "フォーカス位置",
+		"xPosition": "X 位置",
+		"yPosition": "Y 位置",
+		"points": {
+			"tl": "左上",
+			"tc": "上",
+			"tr": "右上",
+			"ml": "左",
+			"c": "中央",
+			"mr": "右",
+			"bl": "左下",
+			"bc": "下",
+			"br": "右下"
+		},
+		"footer": "強調アニメーションは、クリップが表示されている間に再生されます（登場・退場中は除く）"
+	},
+	"particleEffectsSection": {
+		"selectPreset": "エフェクトのプリセットを選択...",
+		"add": "追加",
+		"emptyTitle": "パーティクルエフェクトはありません",
+		"emptyHint": "上のプリセットを選んでエフェクトを追加します",
+		"preview": "エフェクトをプレビュー",
+		"enable": "有効にする",
+		"disable": "無効にする",
+		"remove": "エフェクトを削除",
+		"startTime": "開始時刻（秒）",
+		"duration": "長さ（秒）",
+		"settings": "パーティクルの設定",
+		"particleCount": "パーティクル数：{value}",
+		"speed": "速度：{value}",
+		"gravity": "重力：{value}",
+		"emissionRate": "放出レート：{value}",
+		"minSize": "最小サイズ：{value}",
+		"maxSize": "最大サイズ：{value}",
+		"turbulence": "乱流：{value}",
+		"blendMode": "描画モード",
+		"blend": {
+			"normal": "通常",
+			"add": "加算",
+			"multiply": "乗算",
+			"screen": "スクリーン"
+		},
+		"colors": "色（{count}）",
+		"addColor": "色を追加",
+		"removeColor": "色を削除",
+		"types": {
+			"dissolve": "ディゾルブ",
+			"explode": "爆発",
+			"implode": "内破",
+			"confetti": "紙吹雪",
+			"dust": "ちり",
+			"sparkle": "きらめき",
+			"disintegrate": "分解",
+			"pixelate": "ピクセル化",
+			"shatter": "粉砕",
+			"morph": "モーフ"
+		},
+		"presets": {
+			"dissolve-soft": "ソフトディゾルブ",
+			"explode-burst": "爆発バースト",
+			"implode-gather": "内破で集まる",
+			"confetti-celebration": "お祝いの紙吹雪",
+			"dust-ambient": "漂うちり",
+			"smoke-drift": "漂う煙",
+			"sparkle-magic": "マジックきらめき",
+			"disintegrate-thanos": "分解",
+			"pixelate-retro": "ピクセル崩壊",
+			"shatter-glass": "ガラス破砕",
+			"morph-transform": "シェイプモーフ",
+			"fire-trail": "炎の軌跡",
+			"snow-fall": "降雪"
+		}
+	},
+	"nestedSequenceSection": {
+		"title": "ネストシーケンス",
+		"subtitle": "選択からコンパウンドクリップを作成",
+		"clipCount": "{count, plural, other {# 個のクリップ}}",
+		"trackCount": "{count, plural, other {# 本のトラック}}",
+		"instanceCount": "{count, plural, other {# 個のインスタンス}}",
+		"selectedCount": "{count, plural, other {# 個のクリップを選択中}}",
+		"flatten": "フラット化",
+		"duplicate": "複製",
+		"create": "コンパウンドクリップを作成",
+		"selectHint": "コンパウンドクリップを作るには2つ以上のクリップを選択してください",
+		"library": "コンパウンドクリップライブラリ",
+		"place": "再生ヘッドに配置",
+		"placeTitle": "このコンパウンドクリップの中身を再生ヘッドに挿入",
+		"confirmRename": "名前を保存",
+		"cancelRename": "名前の変更をキャンセル",
+		"rename": "名前を変更",
+		"delete": "削除",
+		"cannotDelete": "削除できません（インスタンスがあります）",
+		"errorNoTrack": "コンパウンドクリップを配置する前にトラックを追加してください",
+		"errorPlace": "このコンパウンドクリップを配置できませんでした",
+		"errorInsert": "コンパウンドクリップの中身を挿入できませんでした",
+		"footer": "クリップをまとめて再利用できるコンパウンドクリップにします"
+	},
+	"transitionInspector": {
+		"direction": "方向",
+		"directions": {
+			"left": "左",
+			"right": "右",
+			"up": "上",
+			"down": "下"
+		},
+		"types": {
+			"crossfade": {
+				"name": "クロスフェード",
+				"description": "クリップ間をなめらかにブレンド"
+			},
+			"dipToBlack": {
+				"name": "黒へフェード",
+				"description": "黒を経由してフェード"
+			},
+			"dipToWhite": {
+				"name": "白へフェード",
+				"description": "白を経由してフェード"
+			},
+			"wipe": {
+				"name": "ワイプ",
+				"description": "クリップから次のクリップへワイプ"
+			},
+			"slide": {
+				"name": "スライド",
+				"description": "次のクリップが前のクリップの上にスライド"
+			},
+			"zoom": {
+				"name": "ズーム",
+				"description": "クリップ間のズームトランジション"
+			},
+			"push": {
+				"name": "プッシュ",
+				"description": "次のクリップが前のクリップを押し出す"
+			}
+		},
+		"appliedTitle": "トランジションを適用しました",
+		"appliedBody": "{type} トランジションを追加しました（{duration} 秒）",
+		"failedTitle": "トランジションに失敗しました",
+		"failedBody": "トランジションを適用できませんでした",
+		"removeFailed": "トランジションを削除できませんでした",
+		"removed": "トランジションを削除しました",
+		"softness": "ソフトネス",
+		"pushOut": "押し出す",
+		"scale": "拡大率",
+		"holdDuration": "保持時間",
+		"from": "開始",
+		"to": "終了",
+		"type": "トランジションの種類",
+		"duration": "長さ",
+		"parameters": "パラメーター",
+		"remove": "トランジションを削除",
+		"apply": "トランジションを適用"
+	},
+	"beatSyncSection": {
+		"noClip": "クリップが選択されていません",
+		"title": "ビート同期",
+		"analyzing": "ビートを解析中...",
+		"detect": "オーディオからビートを検出",
+		"detectedBpm": "検出された BPM",
+		"confidence": "信頼度",
+		"beatMarkers": "ビートマーカー",
+		"cutTrack": "カットするトラック",
+		"every": "間隔",
+		"beats": "{count, plural, other {# 拍}}",
+		"cutOnEvery": "{count, plural, other {# 拍ごとにカット}}",
+		"noVideoTrack": "カットできる動画トラックがありません",
+		"cutDone": "{count, plural, other {ビートに合わせて # 回カットしました}}",
+		"noCuts": "カットされませんでした — クリップがビートの間隔より短い可能性があります",
+		"cutFailed": "ビートでカットできませんでした",
+		"clear": "ビートマーカーを消去",
+		"showManual": "手動 BPM 設定を表示",
+		"hideManual": "手動 BPM 設定を隠す",
+		"manualBpm": "手動 BPM",
+		"generateGrid": "{bpm} BPM でビートグリッドを生成",
+		"selectHint": "ビートを解析するには動画またはオーディオのクリップを選択してください",
+		"footer": "ビート検出はオーディオを解析してテンポとビートの位置を見つけます。カット、トランジション、エフェクトを音楽に合わせるのに使います。"
+	},
+	"audioEffectsSection": {
+		"audioClip": "オーディオクリップ: {id}...",
+		"equalizer": "イコライザー",
+		"compressor": "コンプレッサー",
+		"threshold": "しきい値",
+		"ratio": "レシオ",
+		"attack": "アタック",
+		"release": "リリース",
+		"reverb": "リバーブ",
+		"roomSize": "ルームサイズ",
+		"damping": "ダンピング",
+		"wetDry": "ウェット/ドライ",
+		"delay": "ディレイ",
+		"time": "タイム",
+		"feedback": "フィードバック",
+		"wetLevel": "ウェットレベル"
+	},
+	"audioTextSyncPanel": {
+		"intro": "このオーディオのビートにクリップを同期",
+		"detectBeats": "ビートを検出",
+		"bpmDetected": "検出されたBPM",
+		"beats": "ビート",
+		"selectTracks": "ビートに同期するトラックを選択:",
+		"noTracks": "クリップのある他のトラックがありません。先に他のトラックにクリップを追加してください。",
+		"clipCount": "{count, plural, other {#件のクリップ}}",
+		"willSync": "{clips}件のクリップを{beats}ビートに同期します",
+		"syncSettings": "同期設定",
+		"syncMode": "同期モード",
+		"modes": {
+			"smart": {
+				"label": "スマート",
+				"desc": "最も近いビート数に合わせて長さを調整"
+			},
+			"onePerBeat": {
+				"label": "1ビートに1つ",
+				"desc": "各クリップにちょうど1ビート"
+			},
+			"preserveDuration": {
+				"label": "長さを保持",
+				"desc": "元の長さを保ち、開始をビートに合わせる"
+			}
+		},
+		"beatSubdivision": "ビートの分割",
+		"offset": "オフセット",
+		"downbeatsOnly": "ダウンビートのみ",
+		"allBeats": "すべてのビート",
+		"downbeats": "ダウンビート",
+		"preview": "プレビュー:",
+		"clipN": "クリップ {n}",
+		"andMore": "...ほか{count}件",
+		"syncing": "同期中...",
+		"syncClips": "{count}件のクリップをビートに同期",
+		"reanalyze": "ビートを再解析"
+	},
+	"autoCutSilenceSection": {
+		"initializing": "初期化中...",
+		"noSilenceTitle": "無音は検出されませんでした",
+		"noSilenceBody": "現在の設定では無音区間が見つかりません。しきい値を下げてみてください。",
+		"analysisFailed": "解析に失敗しました",
+		"unknownError": "不明なエラー",
+		"preparing": "準備中...",
+		"silenceRemoved": "無音を削除しました",
+		"removedSections": "{count, plural, other {無音区間を#件削除しました}}",
+		"cutFailed": "カットに失敗しました",
+		"silenceThreshold": "無音のしきい値",
+		"thresholdHint": "値を下げるほど多くの無音を検出",
+		"minDuration": "最小長さ",
+		"minDurationHint": "検出する無音の最小長さ",
+		"padBefore": "前の余白",
+		"padAfter": "後の余白",
+		"sectionsFound": "検出された無音区間",
+		"totalSilence": "無音の合計",
+		"totalOf": "{total}秒中{silence}秒（{percent}%）",
+		"analyzing": "解析中...",
+		"reanalyze": "再解析",
+		"analyze": "解析",
+		"cutting": "カット中...",
+		"cutCount": "{count}件をカット",
+		"tip": "ヒント: Ctrl+Z ですべてのカットを一度に取り消せます"
+	},
+	"backgroundRemovalSection": {
+		"modes": {
+			"blur": "ぼかし",
+			"color": "カラー",
+			"image": "画像",
+			"transparent": "透明"
+		},
+		"readyTitle": "背景除去の準備完了",
+		"readyBody": "エフェクトは再生中に適用されます",
+		"fallbackTitle": "精度の低い代替方式を使用中",
+		"fallbackBody": "セグメンテーションモデルを読み込めなかったため、単純な色のしきい値を使用しています。仕上がりは粗くなります。",
+		"unknownError": "不明なエラー",
+		"processingFailed": "処理に失敗しました",
+		"couldNotEnable": "背景除去を有効にできませんでした",
+		"disabled": "背景除去を無効にしました",
+		"mediapipeTitle": "MediaPipe セルフィーセグメンター — 人物を切り出します。",
+		"fallbackTooltip": "セグメンテーションモデルを読み込めなかったため、代わりに単純な明るさ/彩度のしきい値を使用しています。輪郭は粗くなり、複雑な背景はきれいに除去されません。",
+		"segmentationModel": "セグメンテーションモデル",
+		"fallbackLabel": "代替方式（精度低下）",
+		"on": "オン",
+		"off": "オフ",
+		"backgroundMode": "背景モード",
+		"blurAmount": "ぼかし量",
+		"backgroundColor": "背景色",
+		"backgroundImage": "背景画像",
+		"chooseImage": "画像を選択",
+		"imageLoaded": "画像を読み込みました",
+		"edgeSmoothing": "エッジのスムージング",
+		"detectionThreshold": "検出しきい値",
+		"info": "背景除去はリアルタイムで処理されます。最適な結果を得るには、プレビュー後に動画を書き出してください。"
+	},
+	"greenScreenSection": {
+		"clickToPick": "クリックして動画から色を取得",
+		"presets": {
+			"green": "グリーン",
+			"blue": "ブルー",
+			"magenta": "マゼンタ",
+			"cyan": "シアン"
+		},
+		"title": "グリーンバック",
+		"subtitle": "動画から背景色を除去",
+		"disableChromaKey": "クロマキーを無効化",
+		"enableChromaKey": "クロマキーを有効化",
+		"keyColor": "キーカラー",
+		"pickColor": "動画から色を取得",
+		"pickHint": "動画プレビューをクリックして色を取得",
+		"tolerance": "許容値",
+		"edgeSoftness": "エッジの柔らかさ",
+		"spillSuppression": "スピル抑制",
+		"resetToDefaults": "デフォルトに戻す",
+		"placeBelow": "背景として使う動画クリップをこのクリップの下に配置してください",
+		"enableHint": "有効にすると背景色を除去します",
+		"enable": "グリーンバックを有効化"
+	},
+	"maskSection": {
+		"shapes": {
+			"rectangle": "長方形",
+			"ellipse": "楕円",
+			"polygon": "多角形"
+		},
+		"shapeMask": "シェイプマスク",
+		"drawnMask": "描画マスク",
+		"maskInverted": "マスク反転",
+		"maskNormal": "マスク通常",
+		"duplicateMask": "マスクを複製",
+		"deleteMask": "マスクを削除",
+		"feathering": "ぼかし幅",
+		"expansion": "拡張",
+		"opacity": "不透明度",
+		"points": "ポイント",
+		"needThreePoints": "マスクには3点以上必要です",
+		"removePoint": "ポイントを削除",
+		"inverted": "反転中",
+		"invert": "反転",
+		"keyframes": "{count, plural, other {キーフレーム#個}}",
+		"noKeyframes": "キーフレームなし",
+		"title": "マスク",
+		"subtitle": "クリップの表示領域を制御",
+		"addMaskShape": "マスクシェイプを追加",
+		"cancelDrawing": "描画をキャンセル",
+		"drawFreehand": "プレビュー上にフリーハンドでマスクを描く",
+		"drawing": "描画中…",
+		"freehand": "フリーハンド",
+		"masksCount": "マスク（{count}）",
+		"clearAll": "すべてクリア",
+		"noMasks": "このクリップにマスクはありません",
+		"clickShape": "上のシェイプをクリックしてマスクを追加",
+		"footer": "マスクはクリップのどの部分を表示するかを制御します"
+	},
+	"retouchingSection": {
+		"altClickSource": "Alt+クリックでクローン元を設定",
+		"cloneSource": "クローン元",
+		"clear": "クリア",
+		"tools": {
+			"spotHeal": {
+				"label": "スポット修復",
+				"description": "周囲のピクセルをサンプリングしてシミを除去"
+			},
+			"cloneStamp": {
+				"label": "コピースタンプ",
+				"description": "コピー元からコピー先へピクセルをコピー"
+			},
+			"redEyeRemoval": {
+				"label": "赤目除去",
+				"description": "写真の赤目を除去"
+			}
+		},
+		"retouchingTools": "レタッチツール",
+		"brushSettings": "ブラシ設定",
+		"size": "サイズ",
+		"hardness": "硬さ",
+		"opacity": "不透明度",
+		"flow": "流量",
+		"howToUse": "使い方",
+		"howTo": {
+			"spotHeal": "シミの上をクリックしてドラッグすると除去できます。周囲のピクセルをサンプリングして自然になじませます。",
+			"cloneStamp": "Alt+クリックでコピー元を設定し、ペイントしてコピー元からコピー先へピクセルをコピーします。",
+			"redEyeRemoval": "赤くなった目をクリックすると、赤目を自動で検出して除去します。"
+		}
+	},
+	"lutLoader": {
+		"intensity": "強度",
+		"unsupportedFormat": "サポートされていないファイル形式です。.cube または .3dl ファイルを使用してください。",
+		"parseFailed": "LUT ファイルを解析できませんでした",
+		"loading": "読み込み中...",
+		"loadLut": "LUT を読み込む（.cube、.3dl）",
+		"lutLoaded": "LUT 読み込み済み",
+		"lutSize": "{size}x{size}x{size} LUT",
+		"removeLut": "LUT を削除",
+		"loadDifferent": "別の LUT を読み込む"
+	},
+	"colorWheelsControl": {
+		"doubleClickReset": "ダブルクリックでリセット",
+		"dragToAdjust": "ドラッグで色を調整。ダブルクリックでリセット。",
+		"reset": "リセット",
+		"shadows": "シャドウ",
+		"midtones": "ミッドトーン",
+		"highlights": "ハイライト",
+		"lift": "リフト（シャドウ）",
+		"gamma": "ガンマ（ミッドトーン）",
+		"gain": "ゲイン（ハイライト）"
+	}
+}

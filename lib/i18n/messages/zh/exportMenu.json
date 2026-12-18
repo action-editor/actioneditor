@@ -1,0 +1,354 @@
+{
+	"menu": {
+		"export": "导出",
+		"cancel": "取消导出",
+		"dismiss": "关闭",
+		"wpDestination": "保存到 {site} 的媒体库",
+		"uploadTo": "上传到",
+		"mp4Standard": "MP4 标准",
+		"import": "导入",
+		"importTooltip": "从文件导入账户数据",
+		"recommended": "推荐",
+		"h264Line": "{resolution} H.264 — 网页和社交媒体",
+		"largestSize": "此设备可编码的最大尺寸 — 如需更多选项请选择“视频”",
+		"estimate": "预计 {time}",
+		"kinds": {
+			"video": {
+				"label": "视频…",
+				"desc": "任意尺寸的 MP4、WebM 或 MOV"
+			},
+			"audio": {
+				"label": "音频…",
+				"desc": "时间线混音的 WAV、AAC 或 MP3"
+			},
+			"image": {
+				"label": "图片…",
+				"desc": "静帧（PNG/JPEG/WebP）或动态 GIF"
+			}
+		},
+		"accountData": {
+			"label": "账户数据…",
+			"desc": "模板、流程、数字人和设置合成一个文件"
+		},
+		"sizeLine": "{width}×{height} • {fps}fps"
+	},
+	"dialog": {
+		"title": "导出",
+		"tabs": {
+			"video": "视频",
+			"audio": "音频",
+			"image": "图片"
+		},
+		"videoTabs": {
+			"settings": "设置",
+			"presets": "平台预设"
+		},
+		"notAvailable": "不可用：{reasons}",
+		"size": {
+			"label": "尺寸",
+			"project": "项目",
+			"localTip": "此设备可以编码这个尺寸，因此会在本地渲染 — 无需排在其他人的渲染之后。",
+			"guestRemoteTip": "超出此设备编码器的能力。渲染机器可以输出它，只需一个免费账户。",
+			"remoteTip": "超出此设备编码器的能力，因此会发送到渲染机器，并在队列中排队等候。",
+			"tagLocal": "更快生成",
+			"tagGuest": "需要账户",
+			"tagQueued": "排队渲染",
+			"guestCeiling": "此设备最高可在浏览器中编码 {shortSide}p。更大的尺寸需要渲染机器，免费账户即可使用。",
+			"guestNoEncoder": "此浏览器无法编码视频。静态图片、GIF 和音频仍可在此导出；免费账户可在渲染机器上渲染视频。",
+			"ceiling": "此设备最高可编码 {shortSide}p。更大的尺寸会在我们的机器上渲染，由于共享队列，启动较慢。",
+			"noEncoder": "此设备无法编码视频，因此所有尺寸都会在我们的机器上渲染。",
+			"tagSpace": "你的 Space",
+			"spaceTip": "超出了此设备编码器能写入的尺寸，因此直接从此浏览器在你自己的 Hugging Face Space 上渲染。",
+			"spaceCeiling": "此设备最高可编码 {shortSide}p。更大的尺寸会直接从此浏览器在你自己的 Hugging Face Space 上渲染。",
+			"spaceNoEncoder": "此浏览器无法编码视频，因此视频会直接从此浏览器在你自己的 Hugging Face Space 上渲染。",
+			"capNote": "{reasons} — 更大的尺寸将重新编码为 {size}。如需导出更大尺寸，请为较短的视频选择 H.264/MP4。",
+			"capNoteFps": "{reasons} — 更大的尺寸将重新编码为 {size}、{fps}fps。如需导出更大尺寸，请为较短的视频选择 H.264/MP4。",
+			"customFitted": "{chosen} 将以 {fitted} 输出。",
+			"customWidth": "自定义宽度",
+			"customHeight": "自定义高度",
+			"aspectLocked": "已锁定宽高比 — 输入一边即可",
+			"aspectUnlocked": "已解锁宽高比 — 两边均按输入值使用",
+			"exportingAtTall": "以 {size} 导出 — 另一边按项目比例计算（高 {other}）。",
+			"exportingAtWide": "以 {size} 导出 — 另一边按项目比例计算（宽 {other}）。",
+			"exportingAtRatio": "以 {size} 导出 — 另一边按项目比例计算。",
+			"exportingAt": "以 {size} 导出。",
+			"evenPixels": "已为编码器取整为偶数像素。"
+		},
+		"sources": {
+			"sharpenFirst": "先锐化低分辨率素材",
+			"alreadyBuilt": "已生成",
+			"keptNote": "放大一次后会保留，之后编辑字幕或文字不会重新运行。字幕和标题从不放大。",
+			"noBox": "没有 GPU 机器准备好 Real-ESRGAN 组件包。导出仍会使用效果较柔和的逐帧增强。",
+			"onComputer": "在这台电脑上用桌面应用的本地 AI 处理，不会上传任何内容。",
+			"onHuggingFace": "在你的 Hugging Face 上处理，使用你自己的 GPU 分钟数。",
+			"unknownSize": "{count, plural, one {# 个素材尚未测得尺寸，将被跳过。} other {# 个素材尚未测得尺寸，将被跳过。}}",
+			"overLimit": "{count, plural, one {# 个素材会超过放大器的 3840px 上限，将保持原样。} other {# 个素材会超过放大器的 3840px 上限，将保持原样。}}"
+		},
+		"fast": {
+			"label": "快速导出",
+			"note": "直接从源文件复制未改动的视频及其声音，只对需要绘制的部分（如标题或裁剪）进行编码。绘制的部分会分段保存，修改后再次导出时只重新绘制有变化的片段。文件保留源视频的尺寸、编码格式和帧率。",
+			"checking": "正在检查时间线…",
+			"split": "{copied} 未经编码直接复制 · {encoded} 绘制并编码",
+			"allCopied": "{copied} 未经编码直接复制。没有需要绘制的内容。",
+			"largeFile": "这将是一个很大的文件。导出内容在保存前保存在内存中，这么大的文件可能无法在浏览器中完成。",
+			"notPossible": "此时间线无法使用，将改用普通导出。{reason}",
+			"exportsAt": "快速导出 · {size} · {codec} {format} · {duration}",
+			"saved": "需要绘制的部分中有 {saved} 已在之前的导出中保存，不会重新绘制。",
+			"soundCopied": "声音中有 {copied} 也直接从源文件复制。",
+			"autoOn": "此视频时长为 {length}，已自动开启。",
+			"suggest": "此视频时长为 {length}。快速导出可直接复制其中 {copied}，无需编码，生成 {size} 的文件。"
+		},
+		"presets": {
+			"forYourVideo": "适合你的视频",
+			"aspect": {
+				"vertical": "竖屏（TikTok、Reels、Shorts）",
+				"square": "方形（Instagram Feed）",
+				"horizontal": "横屏（YouTube、Twitter）"
+			},
+			"platforms": {
+				"broadcast": "广播",
+				"web": "网页",
+				"archive": "存档",
+				"audio": "音频",
+				"custom": "自定义"
+			},
+			"maxDuration": "最长 {seconds} 秒",
+			"descriptions": {
+				"youtube-4k": "YouTube 4K 最佳画质 - 50Mbps",
+				"youtube-4k-60": "4K 60fps，适合游戏/动作画面 - 65Mbps",
+				"youtube-1080p": "YouTube 标准高清画质",
+				"youtube-shorts": "YouTube Shorts 竖屏格式（最长 60 秒）",
+				"tiktok": "为 TikTok 优化（最长 3 分钟）",
+				"instagram-reels": "Reels 竖屏格式（最长 90 秒）",
+				"instagram-feed": "Feed 帖子方形格式（最长 60 秒）",
+				"instagram-story": "Stories 竖屏格式（每段 15 秒）",
+				"twitter": "为 Twitter 优化（最长 2 分 20 秒）",
+				"facebook-feed": "Facebook Feed 标准格式",
+				"linkedin": "LinkedIn 专业格式（最长 10 分钟）",
+				"broadcast-4k-master": "最高画质 4K - 80Mbps H.265",
+				"broadcast-4k-prores-hq": "专业 ProRes，适合剪辑/母版制作",
+				"broadcast-4k-prores-4444": "最高画质 ProRes，支持 Alpha 通道",
+				"broadcast-4k-60": "4K 60fps，适合体育/游戏 - 65Mbps",
+				"broadcast-4k": "4K 广播画质 - 50Mbps",
+				"broadcast-1080p-high": "高码率 1080p - 20Mbps",
+				"broadcast-1080p-prores": "ProRes HQ，适合 1080p 剪辑",
+				"broadcast-hd": "标准广播画质",
+				"web-hd": "均衡画质，适合网页嵌入",
+				"web-small": "更小的文件，加载更快",
+				"webm-vp9": "采用 VP9 编解码器的现代网页格式（推荐 720p）",
+				"archive-4k-prores": "无损 4K ProRes，适合长期存档",
+				"archive-master": "高画质 4K H.265 - 80Mbps",
+				"archive-1080p-prores": "ProRes HQ，适合 1080p 存档",
+				"archive-proxy": "较低画质代理文件，用于剪辑",
+				"audio-mp3-320": "320kbps MP3，适合音乐",
+				"audio-wav": "无压缩 WAV 音频",
+				"audio-aac": "256kbps AAC，兼容性好"
+			}
+		},
+		"video": {
+			"format": "格式",
+			"codec": "编解码器",
+			"frameRate": "帧率",
+			"fpsOption": "{fps} fps",
+			"fpsOptionCapped": "{fps} fps — 超过 2 分钟时最高 {max} fps",
+			"bitrateKbps": "码率（kbps）",
+			"quality": "画质",
+			"smaller": "更小",
+			"better": "更好",
+			"audioTrack": "音频轨道",
+			"perFrameEnhance": "逐帧增强（备用）",
+			"qualityMode": "画质模式",
+			"modes": {
+				"fast": "快速",
+				"balanced": "均衡",
+				"quality": "画质优先"
+			},
+			"sharpening": "锐化",
+			"enhanceNote": "在导出时拉伸每个合成后的帧，且从不保存，因此每次都会重新运行。有 GPU 机器可用时，锐化上面的素材是更好的选择；此选项适用于画布小于导出尺寸的情况。"
+		},
+		"audio": {
+			"format": "格式",
+			"wavUncompressed": "WAV（无压缩）",
+			"sampleRate": "采样率",
+			"bitDepth": "位深",
+			"bit32Float": "32 位浮点",
+			"bitrate": "码率",
+			"channels": "声道",
+			"stereo": "立体声",
+			"mono": "单声道",
+			"note": "整个时间线的混音，不含画面。这里的设置不会改变尺寸 — 音频文件没有尺寸。"
+		},
+		"image": {
+			"format": "格式",
+			"animatedGif": "动态 GIF",
+			"startSeconds": "开始（秒）",
+			"endSeconds": "结束（秒）",
+			"frameRate": "帧率",
+			"loopForever": "无限循环",
+			"playhead": "播放头",
+			"gifRange": "导出 {start}–{end}（{length} 秒）。GIF 没有声音，且最长 {max} 秒。",
+			"gifLarge": "在 {px}px 下文件会很大 — GIF 没有帧间压缩。通常低于 {limit}px 就足够了。",
+			"timeSeconds": "时间（秒）",
+			"playheadAt": "播放头位于 {time}。",
+			"quality": "画质",
+			"smaller": "更小",
+			"better": "更好"
+		},
+		"footer": {
+			"uploadTo": "上传到",
+			"estTime": "预计时间：",
+			"getAccurateEstimate": "获取准确估算",
+			"testing": "正在测试...",
+			"cpu": "CPU",
+			"cores": "{count, plural, one {# 核} other {# 核}}",
+			"gpu": "GPU",
+			"unknown": "未知",
+			"hwEncode": "硬件编码",
+			"softwareOnly": "仅软件",
+			"codecs": "编解码器",
+			"exportsAt": "导出为 {size} · {codec} {format}",
+			"exportsAtWithDuration": "导出为 {size} · {codec} {format} · {duration}",
+			"youChose": "你选择了 {size}。",
+			"youChoseProres": "你选择了 {size} ProRes。",
+			"willUpscale": "{count, plural, one {# 个素材将先放大} other {# 个素材将先放大}}",
+			"exportLater": "稍后导出",
+			"renderLater": "稍后渲染",
+			"cancel": "取消",
+			"startExport": "开始导出"
+		}
+	},
+	"accountData": {
+		"exportTitle": "导出账户数据",
+		"exportIntro": "此浏览器为你保存的所有内容,以及登录时保存在我们服务器上你账户中的内容,合成一个文件。可在其他浏览器、其他电脑或 Claude 工件中导入。",
+		"importTitle": "导入账户数据",
+		"importIntro": "导入用「导出 → 账户数据」生成的文件。相同 id 的项目会被替换,其他内容不变。",
+		"scopeAll": "全部数据(含视频文件)",
+		"scopeAllDesc": "全部内容,包括视频。文件可能很大。",
+		"scopeNoVideo": "除视频文件外的全部数据",
+		"scopeNoVideoDesc": "其余全部内容。图片、声音和文档都会保留。",
+		"scopePick": "选择要导出的内容",
+		"scopePickDesc": "勾选你需要的项目。",
+		"includeVideo": "包含视频文件",
+		"counting": "正在统计…",
+		"items": "{count, plural, =0 {暂无} other {# 项}}",
+		"cancel": "取消",
+		"export": "导出",
+		"exporting": "正在读取{item}…",
+		"exportingServer": "正在读取你的账户:{item}…",
+		"packing": "正在打包文件… {percent}%",
+		"chooseFile": "选择文件…",
+		"import": "导入",
+		"importing": "正在写入{item}…",
+		"importingServer": "正在写入你的账户:{item}…",
+		"noVideoInFile": "此文件不含视频。",
+		"serverNeedsSignIn": "此文件还包含我们服务器上某个账户的 {count, plural, other {# 条记录}}。登录后即可写回到你的账户。",
+		"nothingPicked": "请至少勾选一项。",
+		"saved": "账户数据已保存",
+		"leftOutVideos": "{count, plural, other {已略去 # 个视频文件。}}",
+		"leftOutUnreadable": "{count, plural, other {有 # 个从磁盘链接的文件无法读取。请先在编辑器中打开一次,再重新导出。}}",
+		"leftOutBrowser": "{count, plural, other {已略去 # 个只能在此浏览器中使用的值。}}",
+		"serverFailed": "无法读取我们服务器上的你的账户,因此文件只包含此浏览器的数据。",
+		"exportFailed": "无法导出账户数据",
+		"notAFile": "这不是账户数据文件,或文件已损坏。",
+		"importFailed": "导入已停止",
+		"importDone": "{count, plural, other {已导入 # 项。}}",
+		"importFailedRows": "{count, plural, other {有 # 项无法写入。}}",
+		"importSkipped": "已跳过,因为此版本的编辑器没有这些部分:{stores}",
+		"serverImported": "已向我们服务器上的你的账户写入 {count, plural, other {# 条记录}}。",
+		"serverSkipped": "已跳过 {count, plural, other {# 条记录}}:它们属于其他账户。",
+		"serverFailedRows": "有 {count, plural, other {# 条记录}} 无法保存到你的账户。",
+		"serverSignedOut": "你已不再登录,因此没有向你的账户写入任何内容。请登录后重新导入。",
+		"serverImportFailed": "无法连接我们服务器上的你的账户,因此没有写入任何内容。请稍后再试。",
+		"reloadHint": "重新加载编辑器即可看到导入的内容。请先保存你的工作。",
+		"reload": "立即重新加载",
+		"close": "关闭",
+		"server": {
+			"label": "你在我们服务器上的账户",
+			"desc": "保存在你账户中的模板、流水线、头像、帖子和设置,以及每个云端文件的转录。不含密码和密钥。",
+			"importLabel": "写回到我们服务器上的你的账户",
+			"importDesc": "模板、流水线、头像、故事线等,保存到你当前登录的账户。属于其他账户的记录会被跳过。"
+		},
+		"categories": {
+			"templates": {
+				"label": "模板",
+				"desc": "保存在此浏览器中的视频"
+			},
+			"media": {
+				"label": "模板中的媒体",
+				"desc": "模板使用的图片、声音和视频"
+			},
+			"files": {
+				"label": "此电脑上的文件",
+				"desc": "你的素材库,含转录和视觉索引"
+			},
+			"pipelines": {
+				"label": "流程",
+				"desc": "流程及其订阅源和网站"
+			},
+			"storylines": {
+				"label": "故事线",
+				"desc": "保存在此浏览器中的故事线"
+			},
+			"avatars": {
+				"label": "数字人",
+				"desc": "数字人及其造型"
+			},
+			"sets": {
+				"label": "场景和物体",
+				"desc": "场景、其中的房间和 3D 物体"
+			},
+			"voices": {
+				"label": "声音",
+				"desc": "保存在此浏览器中的声音"
+			},
+			"livestreams": {
+				"label": "直播",
+				"desc": "直播播放列表"
+			},
+			"posts": {
+				"label": "社交帖子",
+				"desc": "帖子及其文案"
+			},
+			"scheduled": {
+				"label": "定时任务",
+				"desc": "等待时间到来的帖子和任务"
+			},
+			"chats": {
+				"label": "Director 对话",
+				"desc": "与 Director 的历史对话"
+			},
+			"research": {
+				"label": "调研",
+				"desc": "保存在此浏览器中的调研"
+			},
+			"affiliateLinks": {
+				"label": "推广链接",
+				"desc": "为帖子保存的链接"
+			},
+			"graphics": {
+				"label": "动态图形",
+				"desc": "你的动效预设和图形"
+			},
+			"documents": {
+				"label": "文档",
+				"desc": "文档编辑器中的页面和工作簿"
+			},
+			"productLab": {
+				"label": "Product Lab",
+				"desc": "优惠方案及其计划"
+			},
+			"plugins": {
+				"label": "插件",
+				"desc": "安装在此浏览器中的编辑器插件"
+			},
+			"aiKeys": {
+				"label": "已保存的 AI 密钥",
+				"desc": "仍由你的密码锁定"
+			},
+			"preferences": {
+				"label": "设置",
+				"desc": "布局、模型选择和其他偏好"
+			}
+		}
+	}
+}

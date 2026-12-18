@@ -1,0 +1,13 @@
+[Unit]
+Description=Read the Action Editor's models once after the first boot, so the first use is fast
+ConditionPathExists=!/var/lib/ae-warm.done
+
+[Service]
+Type=oneshot
+# Waits for the editor's login page, then reads the AI Director's model first, as
+# parallel streams, and the rest at low priority (ae-warm.sh says why).
+TimeoutStartSec=infinity
+ExecStart=/bin/sh /opt/ae-editor/ae-warm.sh
+
+[Install]
+WantedBy=multi-user.target

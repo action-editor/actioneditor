@@ -1,0 +1,41 @@
+{
+	"railLabel": "courses",
+	"openCourse": "Open {name}",
+	"writeTraining": "Write training",
+	"toursTitle": "Tours",
+	"toursSummary": "Walk through the editor, one part at a time.",
+	"panel": {
+		"search": "Search lessons",
+		"close": "Close",
+		"collapse": "Fold the panel",
+		"noLessons": "No lessons yet.",
+		"noResults": "No lessons match.",
+		"free": "Free",
+		"locked": "Locked",
+		"finished": "Finished",
+		"draft": "Draft",
+		"progress": "{done} of {total} finished",
+		"loading": "Loading…",
+		"error": "Training could not be loaded.",
+		"retry": "Try again"
+	},
+	"lesson": {
+		"back": "Back to the editor",
+		"markFinished": "Mark as finished",
+		"finished": "Finished",
+		"next": "Next lesson",
+		"previous": "Previous lesson",
+		"startTour": "Start the tour",
+		"lockedTitle": "This lesson is locked",
+		"lockedBody": "It is part of this site's paid training.",
+		"signIn": "Sign in",
+		"loading": "Loading…",
+		"notFound": "This lesson is not available.",
+		"videoError": "The video could not be played."
+	},
+	"kinds": {
+		"article": "Article",
+		"video": "Video",
+		"tour": "Tour"
+	}
+}

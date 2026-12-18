@@ -1,0 +1,72 @@
+{
+	"connect": {
+		"loading": "正在检查你的 fRedirect 账户…",
+		"loadFailed": "无法检查你的 fRedirect 连接。",
+		"unavailable": "本站尚未设置连接 fRedirect。",
+		"openFredirect": "打开 fRedirect",
+		"connected": "fRedirect 已连接。",
+		"connectedAs": "已以 {account} 连接到 fRedirect。",
+		"manage": "在 fRedirect 中管理",
+		"disconnect": "断开连接",
+		"disconnectConfirm": "断开 fRedirect？你的链接仍保留在 fRedirect 中；此应用只是不再访问它们。",
+		"pitch": "连接你的 fRedirect 账户，即可在这里查看、创建短链接并统计点击。",
+		"needsReconnect": "fRedirect 不再接受此连接。重新连接以继续在这里使用你的链接。",
+		"connect": "连接 fRedirect",
+		"reconnect": "重新连接 fRedirect",
+		"noAccount": "没有 fRedirect 账户？",
+		"signUp": "免费创建一个",
+		"result": {
+			"connected": "fRedirect 已连接。",
+			"denied": "未连接 fRedirect：你点击了取消。",
+			"unavailable": "本站尚未设置连接 fRedirect。",
+			"failed": "无法连接 fRedirect。请重试。"
+		},
+		"own": {
+			"heading": "使用我自己的 fRedirect",
+			"hint": "自己运行 fRedirect？输入它的地址，以及链接管理页面中的 API 令牌。",
+			"address": "fRedirect 地址",
+			"token": "API 令牌",
+			"save": "连接我的 fRedirect",
+			"saving": "正在检查…",
+			"failed": "无法连接该 fRedirect。",
+			"connectedOwn": "已连接到你在 {host} 的 fRedirect。",
+			"disconnectOwnConfirm": "断开你的 fRedirect？你的链接和它的 API 令牌保持不变，本应用只是不再使用它们。",
+			"addAnother": "再添加一个 fRedirect"
+		},
+		"isDefault": "默认",
+		"makeDefault": "设为默认",
+		"connectSite": "连接 {host}"
+	},
+	"links": {
+		"title": "短链接",
+		"intro": "你的链接保存在你的 fRedirect 账户中。可在这里创建、复制或查看点击。",
+		"destination": "链接指向",
+		"domain": "域名",
+		"slug": "短名称",
+		"slugPlaceholder": "名称（可选）",
+		"create": "创建链接",
+		"creating": "正在创建…",
+		"createFailed": "无法创建链接。",
+		"loadFailed": "无法从 fRedirect 加载你的链接。",
+		"loading": "正在加载…",
+		"empty": "还没有链接。",
+		"noDomains": "你的 fRedirect 账户还没有可创建链接的域名。",
+		"addDomain": "在 fRedirect 中添加",
+		"off": "已关闭",
+		"clicks": "{count, plural, other {# 次点击}}",
+		"copy": "复制",
+		"copied": "已复制",
+		"qr": "二维码",
+		"stats": "统计",
+		"statsFailed": "无法加载统计。",
+		"statsLine": "{clicks} 次点击 · {uniques} 人 · {conversions} 笔销售 ({amount}) · {subscribers} 次注册",
+		"which": "fRedirect",
+		"whichDefault": "{host}（默认）"
+	},
+	"guest": {
+		"name": "短链接",
+		"title": "创建短链接",
+		"body": "短链接来自你自己的 fRedirect 账户：每个都有二维码，并统计点击和销售。",
+		"need": "连接 fRedirect 需要在这里有一个免费账户。"
+	}
+}

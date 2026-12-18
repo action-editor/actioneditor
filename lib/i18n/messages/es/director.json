@@ -1,0 +1,72 @@
+{
+	"panel": {
+		"title": "Director de IA",
+		"greeting": "Describe el video que quieres y armaré un primer borrador; luego lo afinamos juntos. Por ejemplo: \"Haz un video explicativo de 6 diapositivas sobre nuestros nuevos precios\".",
+		"working": "Trabajando…",
+		"pipelineUnavailable": "(Los cambios para todo el pipeline no están disponibles desde aquí: abre \"Crear con el chat de IA\" del pipeline).",
+		"somethingWrong": "Algo salió mal: {error}",
+		"applied": "(Aplicado al pipeline).",
+		"cancelled": "(Cancelado).",
+		"reverted": "(Revertido).",
+		"undone": "(deshecho)",
+		"shareTitle": "Comparte esta conversación con colaboradores",
+		"share": "Compartir",
+		"muteReplies": "Silenciar las respuestas habladas",
+		"speakReplies": "Leer las respuestas en voz alta",
+		"undoThis": "Deshacer esto",
+		"apply": "Aplicar",
+		"cancel": "Cancelar",
+		"revert": "Revertir",
+		"listening": "Escuchando…",
+		"transcribing": "Transcribiendo…",
+		"tellChange": "Dime qué cambiar…",
+		"describeVideo": "Describe el video que quieres crear…",
+		"stopTranscribe": "Detener y transcribir",
+		"talkToEditor": "Hablarle al editor",
+		"stop": "Detener",
+		"send": "Enviar",
+		"savingToReview": "Guardando en Revisión…",
+		"generateSave": "Generar / Guardar en Revisión"
+	},
+	"inline": {
+		"newChat": "Nuevo chat",
+		"noSavedChats": "Aún no hay chats guardados.",
+		"sharedRole": "compartido · {role}",
+		"roles": {
+			"viewer": "lector",
+			"editor": "editor"
+		},
+		"status": {
+			"draft": "borrador",
+			"saved": "guardado"
+		},
+		"editorFailed": "El editor no pudo iniciar: {error}",
+		"startingEditor": "Iniciando el editor…",
+		"loadingDeck": "Cargando la presentación guardada…",
+		"openFullScreen": "Abrir en pantalla completa",
+		"fullScreen": "Pantalla completa"
+	},
+	"share": {
+		"title": "Compartir conversación",
+		"close": "Cerrar",
+		"intro": "Este chat es privado. Agrega colaboradores con el correo con el que inician sesión. Los editores pueden continuar la conversación; los lectores pueden leerla.",
+		"emailPlaceholder": "Correo con el que inician sesión",
+		"viewer": "Lector",
+		"editor": "Editor",
+		"add": "Agregar",
+		"loading": "Cargando…",
+		"empty": "Aún no hay colaboradores.",
+		"roles": {
+			"viewer": "lector",
+			"editor": "editor"
+		},
+		"remove": "Quitar"
+	},
+	"transcript": {
+		"title": "Conversación con IA",
+		"close": "Cerrar",
+		"noAccess": "Esta conversación es privada: no tienes acceso.",
+		"loading": "Cargando…",
+		"empty": "No hay mensajes en esta conversación."
+	}
+}

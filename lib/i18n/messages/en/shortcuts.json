@@ -1,0 +1,176 @@
+{
+	"title": "Keyboard Shortcuts",
+	"search": "Search shortcuts...",
+	"preset": "Preset",
+	"resetAll": "Reset All",
+	"resetAllConfirm": "Reset all shortcuts to defaults?",
+	"conflict": "This shortcut is already used for \"{name}\". Choose a different key.",
+	"all": "All",
+	"pressKeys": "Press keys...",
+	"resetToDefault": "Reset to default",
+	"none": "No shortcuts found",
+	"footer": "Click a shortcut key to customize • Press <kbd>?</kbd> to toggle this overlay",
+	"categories": {
+		"playback": "Playback",
+		"editing": "Editing",
+		"selection": "Selection",
+		"timeline": "Timeline",
+		"view": "View",
+		"file": "File",
+		"tools": "Tools"
+	},
+	"items": {
+		"playback": {
+			"playPause": {
+				"name": "Play/Pause",
+				"description": "Toggle playback"
+			},
+			"frameBack": {
+				"name": "Frame Back",
+				"description": "Move back one frame"
+			},
+			"frameForward": {
+				"name": "Frame Forward",
+				"description": "Move forward one frame"
+			},
+			"secondBack": {
+				"name": "Second Back",
+				"description": "Move back one second"
+			},
+			"secondForward": {
+				"name": "Second Forward",
+				"description": "Move forward one second"
+			},
+			"jump5Back": {
+				"name": "Jump 5s Back",
+				"description": "Move back 5 seconds"
+			},
+			"jump5Forward": {
+				"name": "Jump 5s Forward",
+				"description": "Move forward 5 seconds"
+			},
+			"goToStart": {
+				"name": "Go to Start",
+				"description": "Jump to timeline start"
+			},
+			"goToEnd": {
+				"name": "Go to End",
+				"description": "Jump to timeline end"
+			},
+			"prevClip": {
+				"name": "Previous Clip",
+				"description": "Jump to previous clip edge"
+			},
+			"nextClip": {
+				"name": "Next Clip",
+				"description": "Jump to next clip edge"
+			}
+		},
+		"editing": {
+			"undo": {
+				"name": "Undo",
+				"description": "Undo last action"
+			},
+			"redo": {
+				"name": "Redo",
+				"description": "Redo last undone action"
+			},
+			"cut": {
+				"name": "Cut",
+				"description": "Cut selected clips"
+			},
+			"copy": {
+				"name": "Copy",
+				"description": "Copy selected clips"
+			},
+			"paste": {
+				"name": "Paste",
+				"description": "Paste clips at playhead"
+			},
+			"duplicate": {
+				"name": "Duplicate",
+				"description": "Duplicate selected clip"
+			},
+			"delete": {
+				"name": "Delete",
+				"description": "Remove selected clips, leaving a gap"
+			},
+			"rippleDelete": {
+				"name": "Ripple Delete",
+				"description": "Remove selected clips and close the gap on that track"
+			},
+			"split": {
+				"name": "Split",
+				"description": "Split clip at playhead"
+			},
+			"trimStart": {
+				"name": "Trim Start",
+				"description": "Trim clip start to playhead"
+			},
+			"trimEnd": {
+				"name": "Trim End",
+				"description": "Trim clip end to playhead"
+			}
+		},
+		"selection": {
+			"selectAll": {
+				"name": "Select All",
+				"description": "Select all clips"
+			},
+			"deselect": {
+				"name": "Deselect",
+				"description": "Clear selection"
+			}
+		},
+		"timeline": {
+			"toggleSnap": {
+				"name": "Toggle Snap",
+				"description": "Toggle snapping"
+			},
+			"zoomIn": {
+				"name": "Zoom In",
+				"description": "Zoom in timeline"
+			},
+			"zoomOut": {
+				"name": "Zoom Out",
+				"description": "Zoom out timeline"
+			},
+			"fitTimeline": {
+				"name": "Fit Timeline",
+				"description": "Fit timeline to view"
+			}
+		},
+		"canvas": {
+			"toggleGridSnap": {
+				"name": "Toggle Grid Snap",
+				"description": "Toggle snapping elements to a grid on the canvas"
+			}
+		},
+		"view": {
+			"showShortcuts": {
+				"name": "Show Shortcuts",
+				"description": "Show keyboard shortcuts"
+			}
+		},
+		"file": {
+			"save": {
+				"name": "Save",
+				"description": "Save project"
+			},
+			"export": {
+				"name": "Export",
+				"description": "Export video"
+			}
+		},
+		"tools": {
+			"addText": {
+				"name": "Add Text",
+				"description": "Add text clip"
+			},
+			"addMarker": {
+				"name": "Add Marker",
+				"description": "Add marker at playhead"
+			}
+		}
+	}
+}

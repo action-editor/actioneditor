@@ -1,0 +1,72 @@
+{
+	"panel": {
+		"title": "Directeur IA",
+		"greeting": "Décrivez la vidéo que vous voulez : je prépare un premier brouillon, puis nous l’affinons ensemble. Par exemple : « Fais une vidéo explicative de 6 diapositives sur nos nouveaux tarifs ».",
+		"working": "En cours…",
+		"pipelineUnavailable": "(Les changements pour tout le pipeline ne sont pas disponibles ici : ouvrez « Créer avec le chat IA » du pipeline.)",
+		"somethingWrong": "Un problème est survenu : {error}",
+		"applied": "(Appliqué au pipeline.)",
+		"cancelled": "(Annulé.)",
+		"reverted": "(Rétabli.)",
+		"undone": "(annulé)",
+		"shareTitle": "Partager cette conversation avec des collaborateurs",
+		"share": "Partager",
+		"muteReplies": "Couper les réponses vocales",
+		"speakReplies": "Lire les réponses à voix haute",
+		"undoThis": "Annuler ceci",
+		"apply": "Appliquer",
+		"cancel": "Annuler",
+		"revert": "Rétablir",
+		"listening": "Écoute…",
+		"transcribing": "Transcription…",
+		"tellChange": "Dites-moi quoi changer…",
+		"describeVideo": "Décrivez la vidéo à créer…",
+		"stopTranscribe": "Arrêter et transcrire",
+		"talkToEditor": "Parler à l’éditeur",
+		"stop": "Arrêter",
+		"send": "Envoyer",
+		"savingToReview": "Enregistrement dans À vérifier…",
+		"generateSave": "Générer / Enregistrer dans À vérifier"
+	},
+	"inline": {
+		"newChat": "Nouveau chat",
+		"noSavedChats": "Aucun chat enregistré pour l’instant.",
+		"sharedRole": "partagé · {role}",
+		"roles": {
+			"viewer": "lecteur",
+			"editor": "éditeur"
+		},
+		"status": {
+			"draft": "brouillon",
+			"saved": "enregistré"
+		},
+		"editorFailed": "L’éditeur n’a pas pu démarrer : {error}",
+		"startingEditor": "Démarrage de l’éditeur…",
+		"loadingDeck": "Chargement de la présentation enregistrée…",
+		"openFullScreen": "Ouvrir en plein écran",
+		"fullScreen": "Plein écran"
+	},
+	"share": {
+		"title": "Partager la conversation",
+		"close": "Fermer",
+		"intro": "Ce chat est privé. Ajoutez des collaborateurs avec l’e-mail qu’ils utilisent pour se connecter. Les éditeurs peuvent poursuivre la conversation ; les lecteurs peuvent la lire.",
+		"emailPlaceholder": "E-mail utilisé pour se connecter",
+		"viewer": "Lecteur",
+		"editor": "Éditeur",
+		"add": "Ajouter",
+		"loading": "Chargement…",
+		"empty": "Aucun collaborateur pour l’instant.",
+		"roles": {
+			"viewer": "lecteur",
+			"editor": "éditeur"
+		},
+		"remove": "Retirer"
+	},
+	"transcript": {
+		"title": "Conversation IA",
+		"close": "Fermer",
+		"noAccess": "Cette conversation est privée : vous n’y avez pas accès.",
+		"loading": "Chargement…",
+		"empty": "Aucun message dans cette conversation."
+	}
+}

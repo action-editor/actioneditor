@@ -1,0 +1,96 @@
+{
+	"panel": {
+		"title": "Account social",
+		"refresh": "Aggiorna",
+		"close": "Chiudi",
+		"intro": "Collega i tuoi account social per pubblicare contenuti direttamente. Condividi un account per consentire ad altri utenti di pubblicare tramite esso.",
+		"loading": "Caricamento account…",
+		"tryAgain": "Riprova",
+		"signInToView": "Accedi per vedere i tuoi account.",
+		"loadFailedStatus": "Impossibile caricare gli account ({status})",
+		"loadFailed": "Impossibile caricare gli account",
+		"importFailedStatus": "Importazione non riuscita ({status})",
+		"importFailed": "Importazione non riuscita",
+		"emptyTitle": "Nessun account collegato",
+		"importing": "Importazione…",
+		"importOwn": "Importa gli account dal tuo HighLevel",
+		"importNone": "Non hai ancora collegato un tuo HighLevel. Collega il tuo HighLevel qui sotto, poi importa.",
+		"importedFrom": "{count, plural, one {# account} other {# account}} da {name}",
+		"imported": "Importati: {list}.",
+		"importFailedFrom": "Impossibile importare da {name}: {error}.",
+		"emptyOwnAccounts": "Collega il tuo account HighLevel o Upload-Post con qualsiasi piano. I suoi account social compariranno qui.",
+		"connectOwn": "Collega il tuo HighLevel o Upload-Post",
+		"connectThroughOurs": "Collega tramite il nostro HighLevel",
+		"connectInto": "Collega account a {service} · {name}",
+		"manageOwn": "Gestisci HighLevel e Upload-Post"
+	},
+	"row": {
+		"unknown": "Sconosciuto",
+		"sharedWithYou": "Condiviso con te",
+		"noProfileLink": "Nessun link al profilo pubblico",
+		"manageTitle": "Gestisci gli utenti condivisi",
+		"close": "Chiudi",
+		"manage": "Gestisci",
+		"disconnect": "Scollega",
+		"leave": "Esci",
+		"failedStatus": "Non riuscito ({status})",
+		"disconnectFailed": "Impossibile scollegare",
+		"leaveFailed": "Impossibile uscire",
+		"viaOwn": "Il tuo {service}",
+		"viaOurs": "Il nostro {service}",
+		"viaOwnTitle": "Pubblica tramite il tuo account {service}",
+		"viaOursTitle": "Pubblica tramite il nostro {service} condiviso"
+	},
+	"manageUsers": {
+		"heading": "Utenti condivisi",
+		"emailPlaceholder": "Email con cui accedono",
+		"add": "Aggiungi",
+		"failedStatus": "Non riuscito ({status})",
+		"addFailed": "Impossibile aggiungere l’utente",
+		"added": "Utente aggiunto!",
+		"loading": "Caricamento…",
+		"empty": "Non ancora condiviso con nessuno. Aggiungi utenti qui sopra.",
+		"removeTitle": "Rimuovi {name}",
+		"remove": "Rimuovi"
+	},
+	"shareableLink": {
+		"label": "Link condivisibile:",
+		"copied": "Copiato!",
+		"copy": "Copia"
+	},
+	"ownHighLevelPitch": {
+		"title": "Pubblica tramite il tuo HighLevel: nessun limite di account",
+		"bodySignedIn": "Collega HighLevel una volta e gli account social del suo Social Planner arrivano qui per pubblicare e pubblicare in automatico, con qualsiasi piano, Free o a pagamento. Ne hai aggiunti altri in seguito? Importali in Account social.",
+		"bodyGuest": "Collega HighLevel una volta e gli account social del suo Social Planner arrivano qui per pubblicare e pubblicare in automatico, con qualsiasi piano, Free o a pagamento. Per collegarlo ti serve un account gratuito qui.",
+		"connect": "Collega il tuo HighLevel",
+		"getIt": "Nuovo su HighLevel? Ottienilo qui",
+		"affiliate": "(link di affiliazione)"
+	},
+	"composer": {
+		"empty": "Ancora nessun account su cui pubblicare. Aggiungi una chiave Upload-Post o collega il tuo HighLevel in <b>Impostazioni → Chiavi</b>, oppure chiedi a qualcuno di condividere un account con te.",
+		"channels": "Account",
+		"postText": "Testo del post",
+		"postPlaceholder": "Cosa vuoi pubblicare?",
+		"mediaUrls": "URL dei media",
+		"mediaHint": "(uno per riga, facoltativo — devono iniziare con https://)",
+		"posting": "Pubblicazione…",
+		"postNow": "Pubblica ora",
+		"scheduling": "Programmazione…",
+		"schedule": "Programma",
+		"shared": "condiviso con te"
+	},
+	"scheduledPosts": {
+		"empty": "Nessun post programmato o recente.",
+		"cancel": "Annulla",
+		"error": "Errore: {error}",
+		"attempt": "(tentativo {count})",
+		"status": {
+			"pending": "in attesa",
+			"in_progress": "in corso",
+			"succeeded": "riuscito",
+			"failed": "non riuscito",
+			"cancelled": "annullato"
+		},
+		"viewPost": "Vedi il post"
+	}
+}

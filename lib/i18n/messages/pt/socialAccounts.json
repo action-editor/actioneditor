@@ -1,0 +1,96 @@
+{
+	"panel": {
+		"title": "Contas sociais",
+		"refresh": "Atualizar",
+		"close": "Fechar",
+		"intro": "Conecte suas contas de redes sociais para publicar conteúdo diretamente. Compartilhe uma conta para permitir que outros usuários publiquem por ela.",
+		"loading": "Carregando contas…",
+		"tryAgain": "Tentar novamente",
+		"signInToView": "Entre para ver suas contas.",
+		"loadFailedStatus": "Falha ao carregar contas ({status})",
+		"loadFailed": "Falha ao carregar contas",
+		"importFailedStatus": "Falha na importação ({status})",
+		"importFailed": "Falha na importação",
+		"emptyTitle": "Nenhuma conta conectada",
+		"importing": "Importando…",
+		"importOwn": "Importar contas do seu HighLevel",
+		"importNone": "Nenhum HighLevel seu está conectado ainda. Conecte seu HighLevel abaixo e depois importe.",
+		"importedFrom": "{count, plural, one {# conta} other {# contas}} de {name}",
+		"imported": "Importado: {list}.",
+		"importFailedFrom": "Não foi possível importar de {name}: {error}.",
+		"emptyOwnAccounts": "Conecte sua própria conta HighLevel ou Upload-Post em qualquer plano. As contas sociais dela aparecem aqui.",
+		"connectOwn": "Conectar seu HighLevel ou Upload-Post",
+		"connectThroughOurs": "Conectar pelo nosso HighLevel",
+		"connectInto": "Conectar contas ao {service} · {name}",
+		"manageOwn": "Gerenciar seu HighLevel e Upload-Post"
+	},
+	"row": {
+		"unknown": "Desconhecida",
+		"sharedWithYou": "Compartilhada com você",
+		"noProfileLink": "Sem link de perfil público",
+		"manageTitle": "Gerenciar usuários compartilhados",
+		"close": "Fechar",
+		"manage": "Gerenciar",
+		"disconnect": "Desconectar",
+		"leave": "Sair",
+		"failedStatus": "Falhou ({status})",
+		"disconnectFailed": "Falha ao desconectar",
+		"leaveFailed": "Falha ao sair",
+		"viaOwn": "Seu {service}",
+		"viaOurs": "Nosso {service}",
+		"viaOwnTitle": "Publica pela sua própria conta {service}",
+		"viaOursTitle": "Publica pelo nosso {service} compartilhado"
+	},
+	"manageUsers": {
+		"heading": "Usuários compartilhados",
+		"emailPlaceholder": "E-mail com que a pessoa entra",
+		"add": "Adicionar",
+		"failedStatus": "Falhou ({status})",
+		"addFailed": "Falha ao adicionar usuário",
+		"added": "Usuário adicionado com sucesso!",
+		"loading": "Carregando…",
+		"empty": "Ainda não compartilhada com ninguém. Adicione usuários acima.",
+		"removeTitle": "Remover {name}",
+		"remove": "Remover"
+	},
+	"shareableLink": {
+		"label": "Link para compartilhar:",
+		"copied": "Copiado!",
+		"copy": "Copiar"
+	},
+	"ownHighLevelPitch": {
+		"title": "Publique pelo seu próprio HighLevel: sem limite de contas",
+		"bodySignedIn": "Conecte o HighLevel uma vez, e as contas sociais do Social Planner dele aparecem aqui para publicar e publicar automaticamente, em qualquer plano, Free ou pago. Adicionou mais lá depois? Importe-as em Contas sociais.",
+		"bodyGuest": "Conecte o HighLevel uma vez, e as contas sociais do Social Planner dele aparecem aqui para publicar e publicar automaticamente, em qualquer plano, Free ou pago. Você vai precisar de uma conta gratuita aqui para conectá-lo.",
+		"connect": "Conectar seu HighLevel",
+		"getIt": "Novo no HighLevel? Obtenha aqui",
+		"affiliate": "(link de afiliado)"
+	},
+	"composer": {
+		"empty": "Ainda não há contas para publicar. Adicione uma chave do Upload-Post ou conecte seu próprio HighLevel em <b>Configurações → Chaves</b>, ou peça a alguém para compartilhar uma conta com você.",
+		"channels": "Contas",
+		"postText": "Texto da publicação",
+		"postPlaceholder": "O que você quer publicar?",
+		"mediaUrls": "URLs de mídia",
+		"mediaHint": "(uma por linha, opcional — precisa ser https://)",
+		"posting": "Publicando…",
+		"postNow": "Publicar agora",
+		"scheduling": "Agendando…",
+		"schedule": "Agendar",
+		"shared": "compartilhada com você"
+	},
+	"scheduledPosts": {
+		"empty": "Nenhuma publicação agendada ou recente ainda.",
+		"cancel": "Cancelar",
+		"error": "Erro: {error}",
+		"attempt": "(tentativa {count})",
+		"status": {
+			"pending": "pendente",
+			"in_progress": "em andamento",
+			"succeeded": "concluída",
+			"failed": "falhou",
+			"cancelled": "cancelada"
+		},
+		"viewPost": "Ver post"
+	}
+}

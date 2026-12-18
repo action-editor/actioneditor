@@ -1,0 +1,81 @@
+{
+	"landing": {
+		"signUpFree": "S’inscrire gratuitement",
+		"openEditor": "Ouvrir l’éditeur",
+		"openFullScreen": "Ouvrir en plein écran",
+		"eyebrow": "Montage vidéo par IA et automatisation de contenu",
+		"lead": "Un seul espace de travail mène une longue vidéo jusqu’à des publications finies et programmées. Faites chaque étape à la main dans l’éditeur, ou confiez-les à votre assistant IA.",
+		"note": "Aucun compte nécessaire pour l’essayer. Le montage s’exécute dans votre navigateur.",
+		"liveNote": "Voici l’éditeur, qui tourne dans votre navigateur. Cliquez à l’intérieur pour l’utiliser.",
+		"stageLabel": "L’éditeur, en direct",
+		"plansTitle": "Forfaits",
+		"plansSub": "L’éditeur fonctionne gratuitement sur votre propre appareil. Un forfait payant le fait tourner dans le cloud, crée des images et des vidéos par IA et publie sur vos comptes sociaux.",
+		"plansSubFree": "L’éditeur tourne gratuitement sur votre propre appareil. Un compte gratuit conserve votre travail, et l’IA peut tourner sur la puissance de calcul que vous connectez : votre propre Space Hugging Face ou machine GPU.",
+		"freeTag": "L’éditeur complet, sur votre propre appareil. Un compte gratuit ajoute :",
+		"buyNow": "Acheter",
+		"fineCancel": "Résiliez un forfait mensuel à tout moment.",
+		"endTitle": "Essayez-le sur votre propre vidéo",
+		"endSub": "Ouvrez l’éditeur pour commencer, ou inscrivez-vous gratuitement pour sauvegarder votre travail.",
+		"contactSupport": "Contacter le support",
+		"privacy": "Confidentialité",
+		"licenses": "Licences open source"
+	},
+	"page": {
+		"loading": "Chargement de l’éditeur…",
+		"cannotRun": "Ce navigateur ne peut pas exécuter l’éditeur : il lui faut le décodage vidéo et WebGL.",
+		"cloudPitch": "Inscrivez-vous gratuitement pour garder votre travail dans votre compte et l’ouvrir sur un appareil capable de faire tourner l’éditeur.",
+		"signUpFree": "S’inscrire gratuitement",
+		"logIn": "Se connecter"
+	},
+	"workBar": {
+		"working": "En cours",
+		"ready": "Prêt",
+		"nothingRunning": "{device, select, phone {Rien en cours sur ce téléphone} other {Rien en cours sur cet ordinateur}}",
+		"runningQueued": "{running} en cours, {queued} en file {device, select, phone {sur ce téléphone} other {sur cet ordinateur}}",
+		"running": "{running} en cours {device, select, phone {sur ce téléphone} other {sur cet ordinateur}}",
+		"queued": "{queued} en file {device, select, phone {sur ce téléphone} other {sur cet ordinateur}}",
+		"next": " · suivant : {time} {label}",
+		"collapse": "Réduire la liste des tâches",
+		"expand": "Développer la liste des tâches"
+	},
+	"phoneStrip": {
+		"runsHere": "{list} {count, plural, one {fonctionne sur} other {fonctionnent sur}} {kind, select, tablet {cette tablette} other {ce téléphone}}.",
+		"noEncoder": "Ce navigateur ne peut pas encoder de vidéo : les images fixes, les GIF et l’audio s’exportent ici.",
+		"tooLarge": "{list} {count, plural, one {demande plus} other {demandent plus}} de mémoire que son navigateur n’en permet.",
+		"signUp": "<link>Inscrivez-vous gratuitement</link> pour les exécuter dans le cloud.",
+		"dismiss": "Fermer",
+		"features": {
+			"editing": "le montage",
+			"export": "l’export",
+			"transcription": "la transcription",
+			"voiceover": "la voix off",
+			"visualSearch": "la recherche visuelle",
+			"director": "le Directeur IA"
+		}
+	},
+	"handoffBanner": {
+		"savedHere": "<b>{name}</b> est enregistré sur cet ordinateur depuis avant votre inscription. L’enregistrer dans votre compte pour l’ouvrir partout ?",
+		"uploading": "Import des médias {n} sur {total}…",
+		"savingTemplate": "Enregistrement du modèle…",
+		"couldNotSave": "Impossible de l’enregistrer dans votre compte",
+		"save": "Enregistrer dans mon compte",
+		"notNow": "Pas maintenant"
+	},
+	"pipelineHandoff": {
+		"guestNote": "Enregistré sur cet appareil. Le bouton de téléchargement ci-dessous en garde une copie. <link>Inscrivez-vous gratuitement</link> pour le déplacer dans un compte.",
+		"openFromAccount": "Ouvrez-le depuis l’éditeur de votre compte pour l’y déplacer.",
+		"starting": "Démarrage",
+		"couldNotMove": "Impossible de le déplacer dans votre compte",
+		"movedPartly": "Déplacé dans votre compte. Cette copie reste sur cet appareil car une partie n’a pas été transférée :",
+		"deviceOnly": "Ce pipeline est enregistré sur cet appareil uniquement.",
+		"moveExplain": "Déplacez-le dans votre compte : ses vidéos vont dans Mes fichiers avec leurs transcriptions et leurs données de vision, et ses modèles, flux et sites web suivent aussi, avec tous les éléments qu’ils conservaient. Rien n’est retranscrit ni réindexé.",
+		"moving": "Déplacement…",
+		"move": "Déplacer dans mon compte"
+	},
+	"livePlayer": {
+		"notHere": "Cette playlist n’est pas dans ce navigateur. Ouvrez le lecteur depuis le panneau Direct de l’éditeur où elle a été créée.",
+		"gestureDetail": "Un navigateur retient le son tant que sa fenêtre n’a pas reçu un clic.",
+		"offDetail": "Activez la diffusion dans le panneau Direct de l’éditeur. Cette fenêtre suit aussitôt.",
+		"windowTitle": "Lecteur de diffusion en direct"
+	}
+}

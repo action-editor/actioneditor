@@ -1,0 +1,267 @@
+/**
+ * The AI Director's router.
+ *
+ * One message, one path: the storyboard flow for slideshows and anything with
+ * a draft open; the open tool loop for Built In AI on the box and for the
+ * account's own key; a constrained two-call turn for a browser model. The completion layer lives in
+ * `director-complete.ts`, the loop in `agent-loop.ts`, the storyboard in
+ * `storyboard-flow.ts`. This module keeps the chat's entry points and
+ * re-exports what older callers import from here.
+ */
+
+import {
+	buildDirectorPrompt,
+	buildDirectorSystem,
+	clipDirectorTranscript,
+	directorAnswerEngine,
+	directorPlanInTwoSteps,
+	explainDirectorStep,
+	localDecksNow,
+	pluginToolOfferNow,
+	runConstrainedTurn,
+	runToolLoop,
+} from "./agent-loop";
+import { asksForDeckImport } from "./deck-import";
+import { getEditorHost } from "@/packages/editor-host";
+import type { PluginToolMatch } from "../desktop/plugin-tool-match";
+import { type DirectorClipFile, workingPipelineId } from "./clip-sources";
+import {
+	completeDirectorPrompt,
+	directorDeckProfile,
+	directorToolCatalogText,
+	type DirectorCompleteOpts,
+} from "./director-complete";
+import { detectIntent } from "./intent";
+import { isBrowserDirectorChoice, resolveDirectorModelChoice } from "./model-choice";
+import type { DeckTextSource } from "./slide-deck";
+import { detectFindRequest, detectLookRequest, runFindTurn, runLookTurn } from "./look";
+import { runStoryboardTurn } from "./storyboard-flow";
+import { takeUpgradeNotice } from "./run-mcp-tool";
+import { upgradeFromRequest } from "./entitlement-gate";
+
+/** A tool the turn ran was refused for the plan: put the Upgrade chip on the reply. */
+function withUpgradeNotice(turn: DirectorAgentTurn): DirectorAgentTurn {
+	if (turn.upgrade) {
+		takeUpgradeNotice();
+		return turn;
+	}
+	const refused = takeUpgradeNotice();
+	return refused ? { ...turn, upgrade: upgradeFromRequest(refused) } : turn;
+}
+import type { DirectorAgentTurn } from "./turn";
+
+export {
+	completeDirectorPrompt,
+	directorDeckProfile,
+	directorToolCatalogText,
+	ensureDirectorLocalModel,
+	setDirectorTurn,
+	type DirectorCompleteOpts,
+} from "./director-complete";
+export {
+	BROWSER_TOOL_ALLOW_LIST,
+	buildDirectorContinuePrompt,
+	buildDirectorDesignPrompt,
+	buildDirectorPrompt,
+	buildDirectorSystem,
+	buildDirectorWritePrompt,
+	clipDirectorTranscript,
+	decoderSafeSchema,
+	DIRECTOR_DESIGN_TEMPERATURE,
+	DIRECTOR_DESIGN_TOKENS,
+	DIRECTOR_PICK_TOKENS,
+	DIRECTOR_WRITE_TOKENS,
+	directorAnswerEngine,
+	directorDesignKind,
+	directorPlanInTwoSteps,
+	directorPlanRules,
+	directorWaiting,
+	explainDirectorStep,
+	runConstrainedTurn,
+	runToolLoop,
+	TOOL_PICK_SCHEMA,
+	visibleDirectorReply,
+} from "./agent-loop";
+export { deckSlidePlanArgs, storyboardCardFromArgs } from "./storyboard-flow";
+export type { DirectorAgentTurn, StoryboardCard } from "./turn";
+
+export interface DirectorAgentOpts {
+	message: string;
+	/** What the user typed, without the file and brand notes. */
+	request?: string;
+	/** Picked files, or the pipeline's selected Sources. */
+	files?: DirectorClipFile[];
+	/** Whether the user picked `files` or they were only selected on the pipeline. */
+	filesFrom?: "picked" | "pipeline" | "none";
+	/** Pages, feed items, documents, or pasted text gathered for this request. */
+	texts?: DeckTextSource[];
+	pipelineId?: string | null;
+	groupId?: string | null;
+	history?: Array<{ role: string; text: string }>;
+	transcript?: string;
+	/** The deck drafted on an earlier turn. slide_plan calls patch it. */
+	slideDraft?: Record<string, unknown> | null;
+	signal?: AbortSignal;
+	onStatus?: (text: string) => void;
+}
+
+/**
+ * Where a message that refers to a plugin's or a tool server's tool goes
+ * (`offer` is `pluginToolOfferNow`'s answer; null is every other message,
+ * which is routed as it always was):
+ *
+ * - `first`: the message names the tool or its owner, so it is a task for
+ *   that tool before the look, the find and the storyboard flows can read it
+ *   as theirs ("where does deepwiki say…" is otherwise a search of the media).
+ *   Not while a storyboard draft is open: its follow-ups keep their flow.
+ * - `task`: once those flows have passed on it, it is a task with the tool on
+ *   offer. The question-or-task sort is skipped, since that is what sent
+ *   "what does the deepwiki say about X" to a plain answer.
+ */
+export function pluginOfferRoute(offer: PluginToolMatch | null, draftOpen: boolean): "first" | "task" | null {
+	if (!offer || offer.names.length === 0) return null;
+	return offer.strength === "named" && !draftOpen ? "first" : "task";
+}
+
+/**
+ * One message from the chat. Storyboards and their follow-ups never reach a
+ * tool-choosing prompt. Everything else goes to the loop on the box, or to the
+ * constrained turn when a browser model is answering.
+ */
+export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<DirectorAgentTurn> {
+	const request = opts.request ?? opts.message;
+	// A message that refers to a plugin's tool (word matching, no model; null
+	// when no plugin tool is switched on). Only a model in this browser takes
+	// the short way: the box reads the whole catalog as before.
+	const offer = pluginToolOfferNow(request);
+	const offerRoute = pluginOfferRoute(offer, Boolean(opts.slideDraft && Array.isArray(opts.slideDraft.slides)));
+	const offeredTurn = async () =>
+		withUpgradeNotice(
+			await runConstrainedTurn({
+				message: opts.message,
+				request,
+				transcript: clipDirectorTranscript(opts.transcript ?? ""),
+				history: opts.history,
+				pipelineId: opts.pipelineId,
+				offer,
+				signal: opts.signal,
+				onStatus: opts.onStatus,
+			}),
+		);
+	if (offerRoute === "first" && (isBrowserDirectorChoice(await resolveDirectorModelChoice()) || (await directorDeckProfile()) !== "box")) {
+		return offeredTurn();
+	}
+	// "Make a video from my Rutland deck": a guest's deck on This computer is
+	// imported, before the storyboard reads it as a new video to plan.
+	if (!getEditorHost().storage.account && !(opts.slideDraft && Array.isArray(opts.slideDraft.slides))) {
+		const decks = await localDecksNow();
+		if (asksForDeckImport(request, decks)) {
+			return withUpgradeNotice(
+				await runConstrainedTurn({
+					message: opts.message,
+					request,
+					transcript: clipDirectorTranscript(opts.transcript ?? ""),
+					history: opts.history,
+					pipelineId: opts.pipelineId,
+					tool: "editor_import_pptx",
+					signal: opts.signal,
+					onStatus: opts.onStatus,
+				}),
+			);
+		}
+	}
+	// "What is in this video?" goes to the vision model before any flow can
+	// read the link as a page to make a video from.
+	const look = detectLookRequest(request, opts.files);
+	if (look) {
+		return withUpgradeNotice(
+			await runLookTurn(look, { transcript: clipDirectorTranscript(opts.transcript ?? ""), onStatus: opts.onStatus }),
+		);
+	}
+	// "Find the shot with the coffee cup" or "where does she say free
+	// shipping" is a search over the media: the moments come back as a list,
+	// with no model call. Pipeline files were not picked, so they scope the
+	// search through the pipeline, not as a file list.
+	const picked = opts.filesFrom === "pipeline" ? [] : (opts.files ?? []);
+	const find = detectFindRequest(request, picked);
+	if (find) {
+		return withUpgradeNotice(
+			await runFindTurn(find, {
+				transcript: clipDirectorTranscript(opts.transcript ?? ""),
+				picked,
+				pipelineId: opts.pipelineId ?? workingPipelineId(),
+				onStatus: opts.onStatus,
+			}),
+		);
+	}
+	const storyboard = await runStoryboardTurn({
+		message: opts.message,
+		request,
+		files: opts.files,
+		filesFrom: opts.filesFrom,
+		texts: opts.texts,
+		pipelineId: opts.pipelineId,
+		groupId: opts.groupId,
+		transcript: opts.transcript,
+		slideDraft: opts.slideDraft,
+		signal: opts.signal,
+		onStatus: opts.onStatus,
+	});
+	if (storyboard) return withUpgradeNotice(storyboard);
+
+	const transcript = clipDirectorTranscript(opts.transcript ?? "");
+	// A browser model, or Built In AI answering from this browser after a
+	// fallback. The account's own key is a cloud model: it gets the open loop.
+	const browser =
+		isBrowserDirectorChoice(await resolveDirectorModelChoice()) || (await directorDeckProfile()) !== "box";
+	if (browser) {
+		if (offerRoute) return offeredTurn();
+		const complete = (step: DirectorCompleteOpts) =>
+			completeDirectorPrompt({ ...step, signal: step.signal ?? opts.signal, onStatus: opts.onStatus });
+		const intent = await detectIntent(
+			request,
+			{
+				transcript: opts.transcript,
+				hasFiles: (opts.files?.length ?? 0) > 0,
+				hasTextSources: (opts.texts?.length ?? 0) > 0,
+				hasPipeline: Boolean(opts.pipelineId),
+			},
+			complete,
+		);
+		if (intent.intent === "question" || intent.intent === "help") {
+			const reply = await explainDirectorStep({
+				message: opts.message,
+				signal: opts.signal,
+				onStatus: opts.onStatus,
+			});
+			return { reply, transcript, waiting: false, slideDraft: null };
+		}
+		return withUpgradeNotice(
+			await runConstrainedTurn({
+			message: opts.message,
+			request,
+			transcript,
+			history: opts.history,
+				pipelineId: opts.pipelineId,
+				signal: opts.signal,
+				onStatus: opts.onStatus,
+			}),
+		);
+	}
+
+	const catalog = await directorToolCatalogText();
+	const engine = await directorAnswerEngine(opts.signal);
+	const twoStep = directorPlanInTwoSteps(engine);
+	return withUpgradeNotice(
+		await runToolLoop({
+			message: opts.message,
+			transcript,
+			slideDraft: opts.slideDraft ?? null,
+			system: buildDirectorSystem(twoStep, catalog),
+			prompt: buildDirectorPrompt({ message: opts.message, history: opts.history, transcript }),
+			twoStep,
+			signal: opts.signal,
+			onStatus: opts.onStatus,
+		}),
+	);
+}

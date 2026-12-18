@@ -1,0 +1,564 @@
+/*
+ * Document editor styles, scoped to [data-document-root] so they do not leak
+ * into the rest of the app. Colours come from the theme's scales
+ * (app/theme/colors.css, tokens.css), so the editor follows light and dark
+ * mode and the accent colour; the page itself (.document-stage-frame) stays
+ * white because it is the printed page. Text sizes follow the Text size setting.
+ */
+
+[data-document-root] {
+	color: var(--gray-12);
+	background:
+		radial-gradient(1200px 600px at 10% -10%, var(--accent-a3) 0%, transparent 55%),
+		radial-gradient(900px 500px at 100% 0%, var(--gray-a3) 0%, transparent 50%),
+		var(--gray-2);
+	min-height: 100vh;
+	font-family: var(--font-ui);
+}
+
+[data-document-root] *,
+[data-document-root] *::before,
+[data-document-root] *::after {
+	box-sizing: border-box;
+}
+
+[data-document-root] button,
+[data-document-root] input,
+[data-document-root] select,
+[data-document-root] textarea {
+	font: inherit;
+	color: inherit;
+}
+
+.document-shell {
+	display: grid;
+	grid-template-rows: auto auto 1fr;
+	min-height: 100vh;
+}
+
+.document-banner {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	margin: 0;
+	padding: 0.55rem 1rem;
+	background: var(--accent-3);
+	color: var(--accent-12);
+	font-size: calc(13px * var(--text-scale, 1));
+}
+
+.document-banner strong {
+	color: var(--accent-11);
+	font-weight: 600;
+}
+
+.document-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.6rem;
+	padding: 0.75rem 1rem;
+	border-bottom: 1px solid var(--gray-6);
+	background: color-mix(in srgb, var(--gray-1) 86%, transparent);
+	backdrop-filter: blur(8px);
+}
+
+.document-toolbar h1 {
+	font-size: var(--font-size-4);
+	font-weight: 650;
+	margin: 0 0.5rem 0 0;
+	letter-spacing: -0.02em;
+}
+
+.document-toolbar .grow {
+	flex: 1;
+}
+
+.document-btn {
+	appearance: none;
+	border: 1px solid var(--gray-8);
+	background: var(--gray-1);
+	border-radius: 0.4rem;
+	padding: 0.4rem 0.7rem;
+	cursor: pointer;
+	font-size: var(--font-size-2);
+}
+
+.document-btn:hover:not(:disabled) {
+	border-color: var(--gray-9);
+	background: var(--gray-2);
+}
+
+.document-btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.document-btn.primary {
+	background: var(--accent-9);
+	border-color: var(--accent-9);
+	color: white;
+}
+
+.document-btn.primary:hover:not(:disabled) {
+	background: var(--accent-10);
+}
+
+.document-btn.ghost {
+	border-color: transparent;
+	background: transparent;
+}
+
+.document-workspace {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr) 260px;
+	min-height: 0;
+}
+
+@media (max-width: 960px) {
+	.document-workspace {
+		grid-template-columns: 1fr;
+	}
+}
+
+.document-rail,
+.document-inspector {
+	padding: 0.85rem;
+	border-right: 1px solid var(--gray-6);
+	background: color-mix(in srgb, var(--gray-1) 72%, transparent);
+	overflow: auto;
+}
+
+.document-inspector {
+	border-right: none;
+	border-left: 1px solid var(--gray-6);
+}
+
+.document-stage-wrap {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.document-stage-scroll {
+	flex: 1;
+	overflow: auto;
+	padding: 1.25rem;
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+}
+
+.document-stage-frame {
+	box-shadow: var(--shadow-xl);
+	background: var(--paper); /* the page itself, white in either mode */
+	line-height: 0;
+}
+
+.document-status {
+	margin: 0;
+	padding: 0.45rem 1rem;
+	font-size: calc(13px * var(--text-scale, 1));
+	color: var(--gray-12);
+	border-top: 1px solid var(--gray-5);
+	background: color-mix(in srgb, var(--gray-2) 95%, transparent);
+}
+
+.document-page-item {
+	width: 100%;
+	text-align: left;
+	border: 1px solid var(--gray-6);
+	background: var(--gray-1);
+	border-radius: 0.4rem;
+	padding: 0.55rem 0.65rem;
+	margin-bottom: 0.45rem;
+	cursor: pointer;
+}
+
+.document-page-item.active {
+	border-color: var(--accent-9);
+	box-shadow: inset 0 0 0 1px var(--accent-9);
+}
+
+.document-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	margin-bottom: 0.65rem;
+	font-size: calc(13px * var(--text-scale, 1));
+}
+
+.document-field label,
+.document-field > span:first-child {
+	color: var(--gray-11);
+	font-weight: 600;
+}
+
+.document-field input,
+.document-field select {
+	border: 1px solid var(--gray-8);
+	border-radius: 0.35rem;
+	padding: 0.35rem 0.5rem;
+	background: var(--gray-1);
+}
+
+.document-index {
+	max-width: 720px;
+	margin: 0 auto;
+	padding: 2.5rem 1.25rem 4rem;
+}
+
+.document-index h1 {
+	font-size: calc(clamp(1.8rem, 4vw, 2.4rem) * var(--text-scale, 1));
+	letter-spacing: -0.03em;
+	margin: 0 0 0.4rem;
+}
+
+.document-index .lede {
+	color: var(--gray-11);
+	margin: 0 0 1.5rem;
+	max-width: 40rem;
+	line-height: 1.5;
+}
+
+.document-card-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+	margin-top: 1.25rem;
+}
+
+.document-card {
+	display: block;
+	text-decoration: none;
+	color: inherit;
+	border: 1px solid var(--gray-6);
+	background: color-mix(in srgb, var(--gray-1) 90%, transparent);
+	border-radius: 0.55rem;
+	padding: 0.85rem 1rem;
+}
+
+.document-card:hover {
+	border-color: var(--gray-11);
+}
+
+.document-card h2 {
+	margin: 0 0 0.25rem;
+	font-size: var(--font-size-3);
+}
+
+.document-card p {
+	margin: 0;
+	font-size: calc(13px * var(--text-scale, 1));
+	color: var(--gray-11);
+}
+
+.document-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.55rem;
+	margin-bottom: 0.5rem;
+}
+
+.document-muted {
+	color: var(--gray-11);
+	font-size: calc(13px * var(--text-scale, 1));
+}
+
+/* —— Spreadsheet (workbook) —— */
+.sheet-shell .document-toolbar {
+	flex-wrap: wrap;
+}
+
+.sheet-formula-bar {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.4rem 0.75rem;
+	border-bottom: 1px solid var(--gray-6);
+	background: var(--gray-2);
+}
+
+.sheet-formula-a1 {
+	min-width: 3rem;
+	font-weight: 700;
+	font-size: calc(13px * var(--text-scale, 1));
+	color: var(--gray-12);
+}
+
+.sheet-formula-fx {
+	color: var(--gray-11);
+	font-size: calc(13px * var(--text-scale, 1));
+	font-weight: 600;
+}
+
+.sheet-formula-input {
+	flex: 1;
+	border: 1px solid var(--gray-8);
+	border-radius: 0.3rem;
+	padding: 0.3rem 0.5rem;
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+	font-size: calc(13px * var(--text-scale, 1));
+	background: var(--gray-1);
+}
+
+.sheet-workspace {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	background: var(--gray-5);
+}
+
+.sheet-grid-wrap {
+	overflow: auto;
+	max-height: calc(100vh - 14rem);
+	background: var(--gray-1);
+}
+
+.sheet-grid {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	grid-template-rows: auto 1fr;
+	font-size: calc(13px * var(--text-scale, 1));
+}
+
+.sheet-grid-corner {
+	position: sticky;
+	left: 0;
+	top: 0;
+	z-index: 3;
+	background: var(--gray-5);
+	border-right: 1px solid var(--gray-6);
+	border-bottom: 1px solid var(--gray-6);
+}
+
+.sheet-grid-cols {
+	display: flex;
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	background: var(--gray-3);
+}
+
+.sheet-col-h,
+.sheet-row-h {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--gray-3);
+	border-right: 1px solid var(--gray-5);
+	border-bottom: 1px solid var(--gray-5);
+	color: var(--gray-11);
+	font-weight: 600;
+	user-select: none;
+}
+
+.sheet-col-h.active,
+.sheet-row-h.active {
+	background: var(--accent-4);
+	color: var(--accent-12);
+}
+
+.sheet-grid-body {
+	grid-column: 1 / -1;
+	overflow: auto;
+}
+
+.sheet-row {
+	display: flex;
+	position: absolute;
+	left: 0;
+}
+
+.sheet-row-h {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+}
+
+.sheet-cell {
+	box-sizing: border-box;
+	border-right: 1px solid var(--gray-5);
+	border-bottom: 1px solid var(--gray-5);
+	padding: 0.2rem 0.35rem;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	background: var(--gray-1);
+	cursor: cell;
+	user-select: none;
+}
+
+.sheet-cell.selected {
+	background: var(--accent-3);
+}
+
+.sheet-cell.active {
+	outline: 2px solid var(--accent-9);
+	outline-offset: -2px;
+	z-index: 1;
+}
+
+.sheet-cell.error {
+	color: var(--red-11);
+}
+
+.sheet-tabs {
+	display: flex;
+	gap: 0.25rem;
+	padding: 0.35rem 0.75rem;
+	border-top: 1px solid var(--gray-6);
+	background: var(--gray-2);
+	overflow-x: auto;
+}
+
+.sheet-tab {
+	border: 1px solid var(--gray-6);
+	background: var(--gray-1);
+	border-radius: 0.35rem 0.35rem 0 0;
+	padding: 0.25rem 0.65rem;
+	font-size: calc(13px * var(--text-scale, 1));
+	cursor: pointer;
+}
+
+.sheet-tab.active {
+	background: var(--accent-4);
+	border-color: var(--accent-7);
+	font-weight: 600;
+}
+
+.sheet-tab.add {
+	min-width: 2rem;
+}
+
+.sheet-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	background: var(--overlay-scrim);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: var(--layer-modal);
+	padding: 1rem;
+}
+
+.sheet-modal {
+	background: var(--gray-1);
+	border-radius: 0.65rem;
+	padding: 1.1rem 1.25rem;
+	max-width: 36rem;
+	width: 100%;
+	max-height: 90vh;
+	overflow: auto;
+	box-shadow: var(--shadow-2xl);
+}
+
+.sheet-modal h2 {
+	margin: 0 0 0.35rem;
+	font-size: var(--font-size-4);
+}
+
+.sheet-col-checks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.45rem 0.75rem;
+	margin-top: 0.35rem;
+}
+
+.sheet-range-row {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.65rem;
+}
+
+.sheet-check {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: calc(13px * var(--text-scale, 1));
+	margin-top: 0.65rem;
+}
+
+.document-field select,
+.document-field input[type="number"] {
+	border: 1px solid var(--gray-8);
+	border-radius: 0.3rem;
+	padding: 0.3rem 0.45rem;
+	background: var(--gray-1);
+}
+
+.document-insert-bar,
+.document-export-menu {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	padding: 0.4rem 0.75rem;
+	border-bottom: 1px solid var(--gray-6);
+	background: var(--gray-2);
+}
+
+.document-page-block {
+	margin-bottom: 0.35rem;
+}
+
+.document-page-ops {
+	display: flex;
+	gap: 0.25rem;
+	margin: 0.25rem 0 0.5rem;
+}
+
+.document-page-ops .document-btn {
+	padding: 0.15rem 0.4rem;
+	font-size: var(--font-size-1);
+}
+
+.sheet-col-h,
+.sheet-row-h {
+	position: relative;
+}
+
+.sheet-resize-col {
+	position: absolute;
+	top: 0;
+	right: -3px;
+	width: 6px;
+	height: 100%;
+	cursor: col-resize;
+	z-index: 2;
+}
+
+.sheet-resize-row {
+	position: absolute;
+	left: 0;
+	bottom: -3px;
+	width: 100%;
+	height: 6px;
+	cursor: row-resize;
+	z-index: 2;
+}
+
+.sheet-cell-frozen,
+.sheet-row-h-frozen {
+	background: var(--gray-2) !important;
+	box-shadow: 0 1px 0 var(--gray-6);
+}
+
+.sheet-freeze-line {
+	background: var(--accent-9);
+}
+
+.document-btn.active-toggle {
+	background: var(--accent-4);
+	border-color: var(--accent-7);
+	font-weight: 600;
+}
+
+.sheet-resize-col,
+.sheet-resize-row {
+	appearance: none;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	background: transparent;
+}

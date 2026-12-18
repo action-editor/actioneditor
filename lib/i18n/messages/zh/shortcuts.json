@@ -1,0 +1,176 @@
+{
+	"title": "键盘快捷键",
+	"search": "搜索快捷键...",
+	"preset": "预设",
+	"resetAll": "全部重置",
+	"resetAllConfirm": "将所有快捷键恢复为默认设置？",
+	"conflict": "此快捷键已用于“{name}”。请选择其他按键。",
+	"all": "全部",
+	"pressKeys": "请按下按键...",
+	"resetToDefault": "恢复默认",
+	"none": "未找到快捷键",
+	"footer": "点击快捷键的按键即可修改 • 按 <kbd>?</kbd> 打开或关闭此窗口",
+	"categories": {
+		"playback": "播放",
+		"editing": "编辑",
+		"selection": "选择",
+		"timeline": "时间线",
+		"view": "视图",
+		"file": "文件",
+		"tools": "工具"
+	},
+	"items": {
+		"playback": {
+			"playPause": {
+				"name": "播放/暂停",
+				"description": "播放或暂停"
+			},
+			"frameBack": {
+				"name": "后退一帧",
+				"description": "后退一帧"
+			},
+			"frameForward": {
+				"name": "前进一帧",
+				"description": "前进一帧"
+			},
+			"secondBack": {
+				"name": "后退一秒",
+				"description": "后退一秒"
+			},
+			"secondForward": {
+				"name": "前进一秒",
+				"description": "前进一秒"
+			},
+			"jump5Back": {
+				"name": "后退 5 秒",
+				"description": "后退 5 秒"
+			},
+			"jump5Forward": {
+				"name": "前进 5 秒",
+				"description": "前进 5 秒"
+			},
+			"goToStart": {
+				"name": "跳到开头",
+				"description": "跳到时间线开头"
+			},
+			"goToEnd": {
+				"name": "跳到结尾",
+				"description": "跳到时间线结尾"
+			},
+			"prevClip": {
+				"name": "上一个片段",
+				"description": "跳到上一个片段的边缘"
+			},
+			"nextClip": {
+				"name": "下一个片段",
+				"description": "跳到下一个片段的边缘"
+			}
+		},
+		"editing": {
+			"undo": {
+				"name": "撤销",
+				"description": "撤销上一步操作"
+			},
+			"redo": {
+				"name": "重做",
+				"description": "重做上一步撤销的操作"
+			},
+			"cut": {
+				"name": "剪切",
+				"description": "剪切所选片段"
+			},
+			"copy": {
+				"name": "复制",
+				"description": "复制所选片段"
+			},
+			"paste": {
+				"name": "粘贴",
+				"description": "在播放头处粘贴片段"
+			},
+			"duplicate": {
+				"name": "创建副本",
+				"description": "为所选片段创建副本"
+			},
+			"delete": {
+				"name": "删除",
+				"description": "移除所选片段并留下空隙"
+			},
+			"rippleDelete": {
+				"name": "波纹删除",
+				"description": "移除所选片段并合拢该轨道上的空隙"
+			},
+			"split": {
+				"name": "分割",
+				"description": "在播放头处分割片段"
+			},
+			"trimStart": {
+				"name": "修剪开头",
+				"description": "将片段开头修剪到播放头"
+			},
+			"trimEnd": {
+				"name": "修剪结尾",
+				"description": "将片段结尾修剪到播放头"
+			}
+		},
+		"selection": {
+			"selectAll": {
+				"name": "全选",
+				"description": "选择所有片段"
+			},
+			"deselect": {
+				"name": "取消选择",
+				"description": "清除选择"
+			}
+		},
+		"timeline": {
+			"toggleSnap": {
+				"name": "开关吸附",
+				"description": "开启或关闭吸附"
+			},
+			"zoomIn": {
+				"name": "放大",
+				"description": "放大时间线"
+			},
+			"zoomOut": {
+				"name": "缩小",
+				"description": "缩小时间线"
+			},
+			"fitTimeline": {
+				"name": "适应时间线",
+				"description": "让时间线适应视图"
+			}
+		},
+		"canvas": {
+			"toggleGridSnap": {
+				"name": "网格吸附",
+				"description": "开启或关闭画布上元素的网格吸附"
+			}
+		},
+		"view": {
+			"showShortcuts": {
+				"name": "显示快捷键",
+				"description": "显示键盘快捷键"
+			}
+		},
+		"file": {
+			"save": {
+				"name": "保存",
+				"description": "保存项目"
+			},
+			"export": {
+				"name": "导出",
+				"description": "导出视频"
+			}
+		},
+		"tools": {
+			"addText": {
+				"name": "添加文字",
+				"description": "添加文字片段"
+			},
+			"addMarker": {
+				"name": "添加标记",
+				"description": "在播放头处添加标记"
+			}
+		}
+	}
+}

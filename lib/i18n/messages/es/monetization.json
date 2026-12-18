@@ -1,0 +1,73 @@
+{
+	"panel": {
+		"title": "Monetización",
+		"close": "Cerrar",
+		"tabs": {
+			"affiliate": "Afiliados",
+			"products": "Productos",
+			"clipping": "Clipping"
+		}
+	},
+	"clipping": {
+		"intro": "Plataformas de clipping con campañas a las que te puedes unir. Cada una se abre en una pestaña nueva."
+	},
+	"programs": {
+		"heading": "Programas de afiliados recomendados",
+		"highlevel": {
+			"pitch": "Promociona el CRM <highlevel>HighLevel</highlevel> y gana 40% de comisiones recurrentes.",
+			"learnMore": "Más información sobre HighLevel",
+			"join": "Unirme al programa de afiliados"
+		},
+		"beehiiv": {
+			"pitch": "Ganas 50% de comisión durante 12 meses. Tu audiencia recibe una prueba de 14 días + 20% de descuento durante 3 meses.",
+			"detail": "El plan gratis incluye la opción de usar un <link>dominio propio</link> para el boletín y envíos gratis a hasta 2,500 suscriptores. Tú pones el dominio.",
+			"learnMore": "Más información sobre beehiiv",
+			"join": "Empezar con beehiiv"
+		},
+		"sparkloop": {
+			"pitch": "Ganarás 50% de las comisiones de plataforma de <sparkloop>Sparkloop</sparkloop> por todo lo que gasten y ganen en <sparkloop>SparkLoop</sparkloop> durante 12 meses.",
+			"detail": "Ten un boletín con al menos 5–10 publicaciones de calidad antes de postularte.",
+			"join": "Postularme a SparkLoop"
+		}
+	},
+	"handoff": {
+		"savedOnDevice": "{count, plural, one {# enlace de afiliado está guardado} other {# enlaces de afiliado están guardados}} en este dispositivo desde antes de que te registraras.",
+		"saving": "Guardando…",
+		"saveToAccount": "Guardar en mi cuenta",
+		"notNow": "Ahora no",
+		"couldNotSaveOne": "No se pudo guardar {name}: {error}",
+		"errorStatus": "error {status}",
+		"couldNotSaveAll": "No se pudieron guardar en tu cuenta"
+	},
+	"links": {
+		"disclosure": "Aviso: algunos enlaces de esta página son enlaces de afiliado. Esto significa que, sin costo para ti, ganaré una comisión de afiliado si haces clic y completas una compra.",
+		"heading": "Tus enlaces de afiliado",
+		"hintDevice": "Ponle nombre a un programa y agrega páginas de destino. Elige una en el llamado a la acción de un pipeline.",
+		"hintAccount": "Ponle nombre a un programa y agrega páginas de destino. Elige una como destino de una redirección o en el llamado a la acción de un pipeline.",
+		"guestNote": "Guardado en este dispositivo. <link>Regístrate gratis</link> para conservarlos en tu cuenta.",
+		"namePlaceholder": "Nombre",
+		"urlPlaceholder": "Enlace de afiliado (https://)",
+		"loginPlaceholder": "Página de inicio de sesión de afiliado (opcional)",
+		"descriptionPlaceholder": "Descripción (opcional)",
+		"yourCommission": "tu comisión",
+		"signupPlaceholder": "Enlace de registro de afiliados (opcional)",
+		"secondTierCommission": "comisión de segundo nivel",
+		"pageNamePlaceholder": "Nombre de la página",
+		"anotherPagePlaceholder": "Otra página de destino",
+		"remove": "Quitar",
+		"addPage": "Agregar otra página de destino",
+		"save": "Guardar",
+		"add": "Agregar",
+		"cancel": "Cancelar",
+		"empty": "Aún no hay enlaces de afiliado.",
+		"landingPages": "{count} páginas de destino",
+		"signup": "Registro: {url}",
+		"secondTier": "Segundo nivel {commission}",
+		"login": "Inicio de sesión: {url}",
+		"edit": "Editar {name}",
+		"delete": "Eliminar {name}",
+		"couldNotLoad": "No se pudieron cargar los enlaces de afiliado",
+		"couldNotSave": "No se pudo guardar",
+		"couldNotDelete": "No se pudo eliminar"
+	}
+}

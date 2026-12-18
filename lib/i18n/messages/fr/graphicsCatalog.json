@@ -1,0 +1,225 @@
+{
+	"panel": {
+		"look": "Style",
+		"looks": {
+			"clean": "Épuré",
+			"punchy": "Percutant",
+			"playful": "Ludique",
+			"corporate": "Professionnel",
+			"cinematic": "Cinématique"
+		},
+		"hint": "Cliquez pour ajouter à la tête de lecture, ou faites glisser sur une piste. Un type à image utilise l’élément surligné dans la Médiathèque, et un type avec du texte ou une cible ouvre d’abord ses champs.",
+		"groups": {
+			"media": "Médias",
+			"diagram": "Diagrammes",
+			"text": "Texte",
+			"shape": "Formes",
+			"particle": "Particules",
+			"lottie": "Lottie",
+			"mine": "Les miens",
+			"team": "Équipe",
+			"clipKinds": "Clips animés"
+		},
+		"emptyMine": "Rien d’enregistré pour l’instant. Sélectionnez des clips et utilisez Enregistrer comme mon graphique dans la section Animation.",
+		"emptyTeam": "Rien n’a encore été partagé avec vous.",
+		"empty": "Vide.",
+		"toastTitle": "Animations graphiques",
+		"insertFailed": "Impossible d’insérer le graphique."
+	},
+	"form": {
+		"picture": "Image : {name}",
+		"highlightedItem": "l’élément surligné",
+		"pickMedia": "Cliquez sur une image ou un clip dans la Médiathèque. Ce que vous saisissez ici est conservé.",
+		"optional": "(facultatif)",
+		"onePerLine": "Un par ligne",
+		"cancel": "Annuler",
+		"addAtPlayhead": "Ajouter à la tête de lecture",
+		"cancelPick": "Annuler la sélection",
+		"pickOnPreview": "Choisir sur l’aperçu",
+		"choices": {
+			"face": "Visage",
+			"hand": "Main"
+		},
+		"fields": {
+			"TEXT": "Texte",
+			"LABEL": "Libellé",
+			"LABELS": "Libellés",
+			"NAME": "Nom",
+			"ROLE": "Rôle",
+			"STAT": "Statistique",
+			"ITEMS": "Éléments",
+			"TITLE": "Titre",
+			"NUMBER": "Nombre",
+			"QUOTE": "Citation",
+			"ATTRIBUTION": "Auteur",
+			"TARGET": "Cible",
+			"URL": "URL",
+			"EMOJI": "Emoji",
+			"SVG": "SVG",
+			"LOTTIE": "Lottie"
+		},
+		"errors": {
+			"noMedia": "{name} a besoin d’une image ou d’un clip : cliquez d’abord sur l’un d’eux dans la Médiathèque.",
+			"missing": "{field} est requis.",
+			"invalid": "{field} : choisissez un point sur l’aperçu ou saisissez x,y,w,h en fractions de l’image.",
+			"invalidWithChoices": "{field} : choisissez un point sur l’aperçu, choisissez {choices}, ou saisissez x,y,w,h en fractions de l’image."
+		}
+	},
+	"targetPick": {
+		"hint": "Tracez un cadre ou cliquez sur un point. Esc pour annuler."
+	},
+	"kinds": {
+		"floating_clip": {
+			"name": "Clip flottant",
+			"description": "Un clip arrive à côté de l’intervenant, flotte, puis repart. L’incrustation incontournable."
+		},
+		"orbit_clip": {
+			"name": "Clip en orbite",
+			"description": "Un clip décrit un arc autour du visage de l’intervenant jusqu’à un coin."
+		},
+		"media_swap": {
+			"name": "Alternance de médias",
+			"description": "Deux à quatre clips se relaient dans une même zone : poussée, pile ou carrousel."
+		},
+		"broll_push": {
+			"name": "B-roll en zoom",
+			"description": "B-roll plein cadre avec un zoom avant lent pendant que l’intervenant continue de parler."
+		},
+		"tracked_clip": {
+			"name": "Clip suivi",
+			"description": "Un clip qui suit le visage, une main ou une zone personnalisée.",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"split_vs": {
+			"name": "Face-à-face",
+			"description": "Deux clips surgissent de leurs côtés avec un libellé facultatif entre eux.",
+			"hints": {
+				"LABEL": "VS"
+			}
+		},
+		"phone_frame": {
+			"name": "Cadre téléphone",
+			"description": "Un enregistrement d’écran pivote dans un téléphone incliné du côté libre."
+		},
+		"laptop_frame": {
+			"name": "Cadre ordinateur",
+			"description": "Un enregistrement d’écran se déploie dans un ordinateur portable."
+		},
+		"stack_3d": {
+			"name": "Pile 3D",
+			"description": "Deux à cinq cartes en éventail en 3D ; une bascule vers l’avant à chaque temps."
+		},
+		"circle_bubble": {
+			"name": "Bulle ronde",
+			"description": "Une bulle de réaction ronde apparaît et oscille. Un second intervenant ou une réaction."
+		},
+		"zoom_still": {
+			"name": "Zoom sur image",
+			"description": "Une capture d’écran tenue au centre pendant que la caméra avance vers un coin."
+		},
+		"grid_wall": {
+			"name": "Mur en grille",
+			"description": "Quatre à neuf tuiles tombent une par une."
+		},
+		"before_after": {
+			"name": "Avant / après",
+			"description": "Un volet révèle l’image de droite par-dessus celle de gauche."
+		},
+		"converge": {
+			"name": "Convergence",
+			"description": "Deux ou trois éléments volent des bords vers le centre et fusionnent en une cible. A + B = C.",
+			"hints": {
+				"LABELS": "un par élément"
+			}
+		},
+		"cycle": {
+			"name": "Cycle",
+			"description": "Des éléments en boucle reliés par des flèches ; un parcourt la boucle à chaque temps."
+		},
+		"flow": {
+			"name": "Flux",
+			"description": "Des éléments avancent le long d’une flèche dans l’ordre, en marquant une pause à chaque étape."
+		},
+		"keyword_pop": {
+			"name": "Mot-clé",
+			"description": "Un mot surgit à l’écran le temps d’un instant."
+		},
+		"callout_box": {
+			"name": "Encadré",
+			"description": "Une courte note dans un cadre arrive du côté libre."
+		},
+		"lower_third": {
+			"name": "Bandeau-titre",
+			"description": "Nom et rôle, en bas à gauche."
+		},
+		"number_counter": {
+			"name": "Compteur",
+			"description": "Un nombre défile avec son libellé.",
+			"hints": {
+				"STAT": "contient un chiffre"
+			}
+		},
+		"step_list": {
+			"name": "Liste d’étapes",
+			"description": "Deux à cinq lignes s’accumulent du côté libre."
+		},
+		"chapter_card": {
+			"name": "Carton de chapitre",
+			"description": "Un titre plein cadre sur un fondu au noir."
+		},
+		"quote_card": {
+			"name": "Carton de citation",
+			"description": "Une citation sur un bandeau couvrant les deux tiers inférieurs."
+		},
+		"arrow_pointer": {
+			"name": "Flèche",
+			"description": "Une flèche se trace le long d’un chemin jusqu’à une cible.",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"highlight_box": {
+			"name": "Cadre de surbrillance",
+			"description": "Trace un cadre ou un cercle autour d’une cible et assombrit le reste.",
+			"hints": {
+				"TARGET": "x,y,w,h"
+			}
+		},
+		"url_bar": {
+			"name": "Barre d’URL",
+			"description": "Un lien dans une pastille au-dessus de la bande de sous-titres."
+		},
+		"sticker": {
+			"name": "Autocollant",
+			"description": "Un emoji ou un SVG apparaît et se balance.",
+			"hints": {
+				"SVG": "SVG intégré"
+			}
+		},
+		"progress_bar": {
+			"name": "Barre de progression",
+			"description": "Une barre se remplit en bas de l’écran."
+		},
+		"confetti": {
+			"name": "Confettis",
+			"description": "Une explosion de confettis."
+		},
+		"sparkle": {
+			"name": "Étincelles",
+			"description": "Un scintillement d’étincelles."
+		},
+		"smoke": {
+			"name": "Fumée",
+			"description": "De la fumée qui dérive."
+		},
+		"custom_lottie": {
+			"name": "Lottie personnalisé",
+			"description": "Votre propre export After Effects / LottieFiles avec les mêmes réglages d’entrée, de repos, d’attente et de sortie.",
+			"hints": {
+				"LOTTIE": "url, mediaId ou JSON intégré"
+			}
+		}
+	}
+}

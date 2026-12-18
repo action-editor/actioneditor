@@ -1,0 +1,109 @@
+{
+	"title": "Serveurs d'outils",
+	"tab": "Serveurs d'outils",
+	"intro": "Connectez un serveur MCP à vous, comme celui de Higgsfield. Un assistant connecté à Action Editor pourra alors utiliser les outils de ce serveur à travers lui et ramener ce qu'ils créent dans votre bibliothèque.",
+	"loading": "Chargement de vos serveurs d'outils…",
+	"empty": "Aucun serveur d'outils pour l'instant.",
+	"retry": "Réessayer",
+	"count": "{count} sur {max} utilisés",
+	"guest": {
+		"name": "les serveurs d'outils",
+		"title": "Connectez vos propres serveurs d'outils",
+		"body": "Ajoutez un serveur MCP à vous, comme celui de Higgsfield, pour qu'un assistant utilise ses outils à travers Action Editor.",
+		"need": "La connexion est gardée sur votre compte, il faut donc un compte gratuit."
+	},
+	"status": {
+		"ok": "Connecté",
+		"needsReconnect": "Nouvelle connexion nécessaire",
+		"pending": "Connexion non terminée"
+	},
+	"details": {
+		"address": "Adresse",
+		"signIn": "Connexion",
+		"token": "Se termine par",
+		"headerName": "En-tête",
+		"serverName": "Le serveur dit être",
+		"tools": "Outils",
+		"toolsValue": "{count, plural, one {# outil} other {# outils}}",
+		"checked": "Dernière vérification"
+	},
+	"authKinds": {
+		"oauth": "Se connecter sur le serveur",
+		"bearer": "Jeton",
+		"header": "En-tête nommé",
+		"none": "Sans connexion"
+	},
+	"authHelp": {
+		"oauth": "Vous vous connectez sur la page du serveur et vous autorisez Action Editor. Rien n'est saisi ici.",
+		"bearer": "Un jeton que le serveur vous a donné. Il est envoyé dans un en-tête Authorization: Bearer.",
+		"header": "Un en-tête avec le nom et la valeur que le serveur vous a donnés.",
+		"none": "Le serveur accepte les appels sans connexion."
+	},
+	"add": {
+		"heading": "Ajouter un serveur d'outils",
+		"presets": "Partir d'un serveur connu",
+		"label": "Nom",
+		"labelHelp": "Le nom que vous lui donnez. Les assistants voient ce nom.",
+		"url": "Adresse",
+		"urlHelp": "L'adresse https du serveur, telle que son éditeur la donne.",
+		"authKind": "Comment il se connecte",
+		"token": "Jeton",
+		"headerName": "Nom de l'en-tête",
+		"headerValue": "Valeur de l'en-tête",
+		"show": "Afficher {field}",
+		"hide": "Masquer {field}",
+		"submit": "Ajouter le serveur",
+		"submitOauth": "Continuer vers la connexion",
+		"checking": "Vérification…"
+	},
+	"actions": {
+		"test": "Vérifier",
+		"testing": "Vérification…",
+		"remove": "Retirer",
+		"signInAgain": "Se reconnecter",
+		"openSignIn": "Ouvrir la page de connexion"
+	},
+	"removeConfirm": "Retirer {name} ? Les assistants ne pourront plus l'utiliser à travers Action Editor.",
+	"notice": {
+		"added": "{name} est connecté.",
+		"removed": "{name} a été retiré.",
+		"tested": "{name} a répondu avec {count, plural, one {# outil} other {# outils}}.",
+		"signInOpened": "La page de connexion de {name} s'est ouverte dans un nouvel onglet. Revenez ici quand vous avez terminé."
+	},
+	"reconnect": {
+		"said": "Ce qui n'a pas marché : {error}",
+		"pending": "La connexion a été commencée mais n'est pas terminée. Reconnectez-vous pour la terminer."
+	},
+	"errors": {
+		"load": "Impossible de charger vos serveurs d'outils. Réessayez.",
+		"signedOut": "Vous êtes déconnecté. Reconnectez-vous pour gérer les serveurs d'outils.",
+		"add": "Impossible d'ajouter le serveur. Réessayez.",
+		"remove": "Impossible de retirer {name}. Réessayez.",
+		"test": "Impossible de vérifier {name}. Réessayez.",
+		"full": "Vous avez {max} serveurs d'outils, le maximum pour un compte. Retirez-en un d'abord.",
+		"url": {
+			"invalid": "Saisissez l'adresse du serveur, en commençant par https://.",
+			"not_https": "L'adresse doit commencer par https://.",
+			"credentials": "Retirez le nom d'utilisateur et le mot de passe de l'adresse.",
+			"query": "Retirez de l'adresse tout ce qui suit le ?. Si c'est une clé, mettez-la dans le champ du jeton.",
+			"too_long": "Cette adresse est trop longue."
+		},
+		"token": "Saisissez le jeton.",
+		"headerName": "Saisissez le nom de l'en-tête, avec des lettres, des chiffres et des tirets.",
+		"headerValue": "Saisissez la valeur de l'en-tête."
+	},
+	"notes": {
+		"encrypted": "Ce qui sert à se connecter à un serveur est chiffré et n'est plus jamais affiché après l'ajout.",
+		"yourCalls": "Un serveur ne sert que pour votre propre compte. Il n'est jamais partagé avec une équipe ni avec un autre compte.",
+		"billing": "Un outil de votre serveur peut dépenser de l'argent sur votre compte là-bas. Action Editor ne facture rien pour cela.",
+		"thirdParty": "Ce qu'un serveur renvoie est traité comme le contenu de quelqu'un d'autre, pas comme des instructions. Les fichiers enregistrés depuis ce serveur ne servent pas à entraîner des modèles.",
+		"https": "Seules les adresses https de l'internet public fonctionnent."
+	},
+	"callback": {
+		"pageTitle": "Connexion au serveur d'outils",
+		"doneTitle": "{name} est connecté",
+		"doneBody": "Vous pouvez fermer cet onglet et revenir à Action Editor.",
+		"failedTitle": "La connexion n'a pas été terminée",
+		"failedBody": "Revenez à Action Editor et recommencez la connexion dans Réglages, Clés, Serveurs d'outils."
+	}
+}

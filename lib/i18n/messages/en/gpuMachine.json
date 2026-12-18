@@ -1,0 +1,192 @@
+{
+	"run": {
+		"sending": "Sending to the machine…",
+		"queued": "Queued on the machine.",
+		"running": "Running…",
+		"runningPct": "Running {pct}%…",
+		"waiting": "Waiting for the machine…",
+		"waking": "Your Hugging Face studio is waking up. It takes a few minutes after a quiet spell…",
+		"adding": "Adding to your media library…",
+		"added": "Added {count, plural, one {# file} other {# files}} to the media library.",
+		"nothingAdded": "Done, but nothing could be added.",
+		"toastAdded": "{label} from your GPU machine is in the media library.",
+		"toastFailed": "{label} on your GPU machine: {message}"
+	},
+	"field": {
+		"defaultVoice": "Default voice",
+		"machineDefault": "Machine default"
+	},
+	"status": {
+		"checking": "Checking the machine…",
+		"connected": "Connected.",
+		"connectedStarting": "Connected. The machine is still starting its models; jobs wait until it's ready.",
+		"needAddress": "Enter the machine's address, like https://52.91.173.157.",
+		"needKey": "Paste an MCP key from the machine's panel (it starts with lg_).",
+		"notKept": "Connected in this browser, but your account didn't keep it. It will try again next time.",
+		"disconnectedGuest": "Disconnected. The key is no longer kept in this browser.",
+		"disconnected": "Disconnected. The key is no longer kept in this browser or on your account.",
+		"disconnectFailed": "Disconnected in this browser, but your account still has the machine. Try Disconnect again."
+	},
+	"compactHint": "Connect your GPU machine under Settings → My GPU to make video on it.",
+	"title": "My GPU machine",
+	"intro": "Run images, video, narration and 3D on your own GPU machine. Jobs go from this page straight to the machine. On the machine's panel, click Get a trusted certificate, then create an MCP key under Direct access and paste it here.",
+	"keptGuest": "The address and key stay in this browser. Sign up free to keep them on your account and connect every browser you use.",
+	"keptAccount": "The address and key are kept on your account (the key encrypted), so every browser you sign in from is connected.",
+	"yourMachine": "Your machine",
+	"busy": "busy",
+	"idle": "idle",
+	"disconnect": "Disconnect",
+	"useForJobs": "Use it for AI images and video. Generate Image and AI agents working in this editor (the AI chat, or an AI connected to it) send their pictures, picture edits and image-to-video here, on any plan, with no cloud credits spent. Off keeps it for the form below.",
+	"address": "Machine address",
+	"key": "MCP key",
+	"connect": "Connect",
+	"job": "Job",
+	"runButton": "Run on my machine",
+	"missing": "Add {field} first.",
+	"later": {
+		"label": "{job} on your GPU",
+		"scheduled": "Scheduled. An open tab of the editor sends it to your GPU machine then; the files land in Sources → This computer."
+	},
+	"localAi": {
+		"title": "Local AI: your own ComfyUI",
+		"intro": "Make AI images on this computer with ComfyUI. Connect the ComfyUI you already run; the list below shows what each feature needs. Pictures made here never leave this computer and cost no credits.",
+		"desktopOnly": "Local AI runs in the Action Editor desktop app, on a ComfyUI on the same computer.",
+		"find": "Find ComfyUI on this computer",
+		"foundNone": "No ComfyUI is answering on this computer. Start it, then look again, or type its address below.",
+		"foundDesktopNotRunning": "ComfyUI Desktop is installed but not running. Start it, then look again.",
+		"foundAsk": "ComfyUI {version} found at {address}. Use it?",
+		"useIt": "Use it",
+		"addressLabel": "ComfyUI address",
+		"addressHint": "An address on this computer only, like 127.0.0.1:8188.",
+		"connect": "Connect",
+		"connectedTo": "Connected to ComfyUI {version} at {address}",
+		"notAnswering": "ComfyUI at {address} is not answering. Start it, then refresh.",
+		"refresh": "Refresh",
+		"disconnect": "Disconnect",
+		"useForJobs": "Use it for AI images (Generate image and Edit image)",
+		"onNetwork": "This ComfyUI listens on your network, and ComfyUI has no password: anyone on that network can use it. Start it without --listen to keep it to this computer.",
+		"checklist": "What each feature needs",
+		"beta": "Beta",
+		"downloadButton": "Download",
+		"slow": "Will be slow: this graphics card or memory is below what the model is comfortable with.",
+		"downloading": "Downloading {file}: {done} of {total} GB",
+		"folderLabel": "Your ComfyUI folder",
+		"folderHint": "The folder that holds ComfyUI's main.py. Downloads go into a folder of the app's own, linked into this ComfyUI; your own folders are left alone.",
+		"folderSave": "Save",
+		"linkedThrough": "Downloaded models are linked in through {file}.",
+		"status": {
+			"ready": "Ready: runs on this computer.",
+			"download": "{files, plural, one {# file} other {# files}} to download ({gb} GB).",
+			"restart": "Downloaded. Restart ComfyUI so it reads the new files.",
+			"updateComfy": "Update ComfyUI: this version lacks {nodes}.",
+			"installNodes": "Downloaded. Install Action Editor nodes below to run it."
+		},
+		"reason": {
+			"later": "Coming in a later update. Runs in the cloud for now.",
+			"apple-fp8": "Not on Apple chips yet. Runs in the cloud for now.",
+			"amd": "Not on AMD graphics cards yet. Runs in the cloud for now.",
+			"intel": "Not on Intel graphics yet. Runs in the cloud for now.",
+			"cpu": "ComfyUI is running without a graphics card. Runs in the cloud for now.",
+			"other": "Not on this computer yet. Runs in the cloud for now.",
+			"small-mac": "Needs the Wan 2.2 14B (64 GB of memory; this Mac has {gb} GB). Runs on your own GPU machine or in the cloud."
+		},
+		"reasonGuest": {
+			"later": "Coming in a later update. Sign up free to run it in the cloud for now.",
+			"apple-fp8": "Not on Apple chips yet. Sign up free to run it in the cloud for now.",
+			"amd": "Not on AMD graphics cards yet. Sign up free to run it in the cloud for now.",
+			"intel": "Not on Intel graphics yet. Sign up free to run it in the cloud for now.",
+			"cpu": "ComfyUI is running without a graphics card. Sign up free to run it in the cloud for now.",
+			"other": "Not on this computer yet. Sign up free to run it in the cloud for now.",
+			"small-mac": "Needs the Wan 2.2 14B (64 GB of memory; this Mac has {gb} GB). Runs on your own GPU machine, or sign up free for the cloud."
+		},
+		"feature": {
+			"generate-image": "Generate image",
+			"edit-image": "Edit image",
+			"animate-image": "Animate image",
+			"text-to-video": "Text to video",
+			"talking-video": "Talking video",
+			"talking-scene": "Talking scene",
+			"product-3d": "Product 3D",
+			"upscale": "Upscale",
+			"picture-checks": "Picture checks",
+			"interview": "Street interviews",
+			"fast-previews": "Fast previews",
+			"edit-image-2511": "Edit image (Qwen Edit 2511)",
+			"fast-video": "Fast video (Wan 5B)"
+		},
+		"smallMac": {
+			"on5b": "This Mac has {gb} GB of memory; the standard Wan 2.2 14B needs 64 GB. Animate image and Text to video run here on the smaller Wan 2.2 5B: a 13 GB download, softer pictures, no end frames. Talking video and Fast previews go elsewhere.",
+			"useElsewhere": "Send them elsewhere instead",
+			"elsewhere": "This Mac has {gb} GB of memory; the standard Wan 2.2 14B needs 64 GB. Animate image and Text to video go to your own GPU machine (Settings → My GPU) when one is connected, otherwise to the cloud.",
+			"elsewhereGuest": "This Mac has {gb} GB of memory; the standard Wan 2.2 14B needs 64 GB. Animate image and Text to video go to your own GPU machine (Settings → My GPU) when one is connected. Sign up free to run them in the cloud otherwise.",
+			"use5b": "Use the smaller model on this Mac",
+			"tooSmall": "This Mac has {gb} GB of memory, too little for any Wan video model (the smaller one needs 16 GB). Video goes to your own GPU machine (Settings → My GPU) or to the cloud.",
+			"rowNote": "On the smaller Wan 2.2 5B model."
+		},
+		"setup": {
+			"title": "No ComfyUI yet?",
+			"body": "The app can install ComfyUI for you: about 5 GB on a Mac and up to 14 GB with an NVIDIA or AMD card, before any model. It runs on this computer only and starts with the app.",
+			"folder": "Installs into {folder}",
+			"chooseFolder": "Choose folder…",
+			"start": "Set up ComfyUI",
+			"step": {
+				"uv": "Downloading uv",
+				"python": "Installing Python",
+				"comfyui": "Downloading ComfyUI",
+				"torch": "Installing PyTorch ({build})",
+				"packages": "Installing ComfyUI's packages",
+				"start": "Starting ComfyUI"
+			},
+			"progress": "Step {n} of {total}: {step}",
+			"failed": "Set up stopped: {error}",
+			"retry": "Try again",
+			"managedBy": "Set up by Action Editor in {folder}",
+			"starting": "Starting ComfyUI…",
+			"remove": "Remove ComfyUI",
+			"removeAsk": "This deletes {folder} and everything in it, models included. Click Remove ComfyUI again to confirm.",
+			"build": {
+				"cuda": "NVIDIA CUDA",
+				"rocm": "AMD ROCm",
+				"mps": "Apple Metal",
+				"cpu": "processor only"
+			}
+		},
+		"copy": {
+			"button": "Copy our workflows to ComfyUI",
+			"done": "In ComfyUI's workflow list under Action Editor: {names}.",
+			"skipped": "Not copied: {name} ({error})"
+		},
+		"account": {
+			"title": "Run my account's image jobs here",
+			"body": "While Available, Generate image, Edit image and Upscale jobs from anywhere in your account (the director, Run later, another browser) run on this computer with no credits spent. Busy or closed, they run in the cloud.",
+			"goAvailable": "Available",
+			"goBusy": "Go Busy",
+			"off": "Busy: your account's jobs run in the cloud.",
+			"on": "Available: taking {kinds}.",
+			"nothingReady": "Available, but nothing is ready here, so jobs run in the cloud.",
+			"running": "Running one of your jobs: {percent}%",
+			"linkFailed": "This computer could not be linked to your account.",
+			"kind": {
+				"txt2img": "Generate image",
+				"image_edit": "Edit image",
+				"upscale": "Upscale"
+			}
+		},
+		"nodes": {
+			"title": "Action Editor nodes",
+			"button": "Install",
+			"body": "Our ComfyUI nodes, with WanVideoWrapper and VideoHelperSuite at the versions our machines use, for the features ComfyUI's own nodes cannot run. Installed into your ComfyUI's custom_nodes only when you press Install; Torch is never changed.",
+			"step": {
+				"ours": "Installing our nodes…",
+				"wan-wrapper": "Downloading WanVideoWrapper…",
+				"video-helper": "Downloading VideoHelperSuite…",
+				"packages": "Installing Python packages…",
+				"restart": "Restarting ComfyUI…"
+			},
+			"installed": "Installed.",
+			"noFolder": "Choose your ComfyUI folder above first (the one with main.py).",
+			"pip": "Files are in place. Run this with the Python that runs your ComfyUI, then restart ComfyUI:",
+			"kept": "Kept your own copy: {folders}."
+		}
+	}
+}

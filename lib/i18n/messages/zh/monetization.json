@@ -1,0 +1,73 @@
+{
+	"panel": {
+		"title": "变现",
+		"close": "关闭",
+		"tabs": {
+			"affiliate": "联盟推广",
+			"products": "产品",
+			"clipping": "剪辑"
+		}
+	},
+	"clipping": {
+		"intro": "提供可加入活动的剪辑平台。每个都会在新标签页中打开。"
+	},
+	"programs": {
+		"heading": "推荐的联盟计划",
+		"highlevel": {
+			"pitch": "推广 <highlevel>HighLevel</highlevel> CRM，赚取 40% 的持续佣金。",
+			"learnMore": "了解 HighLevel",
+			"join": "加入联盟计划"
+		},
+		"beehiiv": {
+			"pitch": "你可在 12 个月内赚取 50% 佣金。你的受众可获得 14 天试用，以及前 3 个月 8 折优惠。",
+			"detail": "免费套餐支持为新闻通讯使用<link>自定义域名</link>，并可免费发送给最多 2,500 位订阅者。域名需自备。",
+			"learnMore": "了解 beehiiv",
+			"join": "开始使用 beehiiv"
+		},
+		"sparkloop": {
+			"pitch": "在 12 个月内，你将获得 <sparkloop>Sparkloop</sparkloop> 平台费用的 50%，涵盖他们在 <sparkloop>SparkLoop</sparkloop> 上的所有支出和收入。",
+			"detail": "申请前，你的新闻通讯应至少已有 5–10 篇优质内容。",
+			"join": "申请加入 SparkLoop"
+		}
+	},
+	"handoff": {
+		"savedOnDevice": "{count, plural, one {有 # 个联盟链接} other {有 # 个联盟链接}}是你注册前保存在此设备上的。",
+		"saving": "正在保存…",
+		"saveToAccount": "保存到我的账户",
+		"notNow": "暂不",
+		"couldNotSaveOne": "无法保存 {name}：{error}",
+		"errorStatus": "错误 {status}",
+		"couldNotSaveAll": "无法将它们保存到你的账户"
+	},
+	"links": {
+		"disclosure": "披露：本页部分链接为联盟链接。这意味着，如果你点击并完成购买，我将获得联盟佣金，而你无需支付任何额外费用。",
+		"heading": "你的联盟链接",
+		"hintDevice": "为计划命名并添加落地页。可在流水线的“行动号召”中选择其一。",
+		"hintAccount": "为计划命名并添加落地页。可选择其一作为跳转目标，或在流水线的“行动号召”中使用。",
+		"guestNote": "已保存在此设备上。<link>免费注册</link>即可保存在你的账户中。",
+		"namePlaceholder": "名称",
+		"urlPlaceholder": "联盟链接（https://）",
+		"loginPlaceholder": "联盟登录页（可选）",
+		"descriptionPlaceholder": "描述（可选）",
+		"yourCommission": "你的佣金",
+		"signupPlaceholder": "联盟注册链接（可选）",
+		"secondTierCommission": "二级佣金",
+		"pageNamePlaceholder": "页面名称",
+		"anotherPagePlaceholder": "另一个落地页",
+		"remove": "移除",
+		"addPage": "添加另一个落地页",
+		"save": "保存",
+		"add": "添加",
+		"cancel": "取消",
+		"empty": "还没有联盟链接。",
+		"landingPages": "{count} 个落地页",
+		"signup": "注册：{url}",
+		"secondTier": "二级 {commission}",
+		"login": "登录：{url}",
+		"edit": "编辑 {name}",
+		"delete": "删除 {name}",
+		"couldNotLoad": "无法加载联盟链接",
+		"couldNotSave": "无法保存",
+		"couldNotDelete": "无法删除"
+	}
+}

@@ -1,0 +1,28 @@
+{
+	"name": "action-editor-mcp",
+	"version": "0.1.2",
+	"description": "Lets an AI client on your computer (Claude Desktop, Claude Code, Cursor) drive the Action Editor video editor open in your browser. No account; nothing passes through Action Editor's servers.",
+	"license": "MIT",
+	"author": {
+		"name": "John Cook",
+		"email": "support@actioneditor.com",
+		"url": "https://actioneditor.com"
+	},
+	"homepage": "https://actioneditor.com",
+	"type": "module",
+	"bin": {
+		"action-editor-mcp": "dist/action-editor-bridge.mjs"
+	},
+	"files": [
+		"dist/action-editor-bridge.mjs",
+		"README.md",
+		"LICENSE",
+		"THIRD-PARTY-LICENSES.txt"
+	],
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"build": "node build.mjs"
+	}
+}

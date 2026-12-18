@@ -1,0 +1,10 @@
+waves.ogg
+  Cut from https://commons.wikimedia.org/wiki/File:Waves.ogg
+  Recorded by Dsw4 on the shore of Lake Ontario, Webster, NY, fall 2008.
+  Released into the public domain by its author ({{PD-self}} on the file page, read 2026-11-22).
+  Our cut: 8 s to 100 s, 80 Hz high-pass, 0.3 s fade in, 0.4 s fade out, Vorbis q4.
+    ffmpeg -ss 8 -to 100 -i Waves.ogg \
+      -af "highpass=f=80,afade=t=in:d=0.3,afade=t=out:st=91.6:d=0.4" \
+      -c:a libvorbis -q:a 4 waves.ogg
+  The source has a near-silent stretch at 120-165 s and fades out after 240 s,
+  so it cannot loop under speech as downloaded.
