@@ -1,22 +1,40 @@
-# Extensible Content
+# Action Editor
 
-Extensible Content (Action Editor / Content Rewards AI): a TanStack Start app with an in-browser video editor, AI chat, the clip, caption and narration pipeline, social posting, and a GoHighLevel integration, backed by Supabase. `AGENTS.md` has the full list of commands and caveats.
+Action Editor is an open-source video editor that runs in the browser. It edits video on a timeline, cuts clips from long recordings, adds captions and narration, has an AI assistant that can do the editing for you, and posts finished videos to social accounts. It also runs as a desktop app (macOS, Windows, Linux) and inside HighLevel.
 
-## Finding your way around
+The live site is [actioneditor.com](https://www.actioneditor.com). The code is MIT licensed (`LICENSE`).
 
-`docs/ARCHITECTURE.md` maps the repository: the top-level folders, the `lib/` feature folders, how a request travels, and the import rules CI checks.
+## What is in this repository
+
+- **The web app**: TanStack Start (Vite) and React 19, with a Supabase database.
+- **The desktop app** (`desktop/`): an Electron app that bundles the editor and runs AI models on your own computer.
+- **Worker images** (`workers/`): optional GPU machines for transcription, vision and image or video generation.
+- **Integrations** (`integrations/`): HighLevel, payments, storage and other services, each one optional.
+
+`docs/ARCHITECTURE.md` maps the folders, how a request travels, and the import rules CI checks. `AGENTS.md` has the full list of commands and caveats.
+
+## Guides
+
+| To do this | Read |
+|---|---|
+| Host your own site on HighLevel AI Studio, and keep it updated | `docs/self-host-ai-studio.md` |
+| Run the app on your computer against your site | `docs/local-development.md` |
+| Change the database | `docs/database.md` |
+| Write a plugin for the editor | `docs/PLUGINS.md` |
+| Drive Action Editor from an AI assistant (MCP) | `docs/mcp/overview.md` |
+| Contribute | `CONTRIBUTING.md` |
 
 ## Running locally
 
 1. Install dependencies: `pnpm i`
 2. Copy `.env.example` to `.env.local` and fill in the values:
 	- **Supabase**: [Supabase dashboard](https://supabase.com/dashboard) → your project → Settings → API (Project URL, `anon` key, and `service_role` key)
-	- **GoHighLevel**: [GHL Marketplace](https://marketplace.gohighlevel.com/) → your app → Manage → Secrets (Client ID & Client Secret)
+	- **HighLevel** (optional): [HighLevel Marketplace](https://marketplace.gohighlevel.com/) → your app → Manage → Secrets (Client ID & Client Secret)
 3. Run `pnpm dev` and open `http://localhost:3000`.
 
 ## Deploying
 
-The site is hosted on HighLevel AI Studio, which builds the export of this repository written by `scripts/tanstack/ai-studio-export.mjs`. To host it yourself, run `pnpm build` and then `pnpm start` (a Node server from `.output/`) with the variables from `.env.local` set.
+actioneditor.com is hosted on HighLevel AI Studio, which builds the export of this repository written by `scripts/tanstack/ai-studio-export.mjs`; `docs/self-host-ai-studio.md` has the steps for an install of your own. To host it anywhere else, run `pnpm build` and then `pnpm start` (a Node server from `.output/`) with the variables from `.env.local` set.
 
 ## Database
 
@@ -39,9 +57,13 @@ pnpm db:migrate
 
 **Every page returns 500?** Make sure `.env.local` exists. Never commit `.env.local` or `.env.development`; they are gitignored.
 
-## GoHighLevel Integration
+## Desktop app
 
-The app integrates with GoHighLevel via a Marketplace App for media library and social planner access.
+`pnpm desktop:build` builds the app for the system you are on, into `desktop/release/`. The "Build desktop app" GitHub workflow builds the macOS, Windows and Linux installers.
+
+## HighLevel integration (optional)
+
+The app can connect to HighLevel (GoHighLevel, GHL) through a Marketplace app, for the media library and social planner. Skip this section if you do not use HighLevel.
 
 ### Required Environment Variables
 
