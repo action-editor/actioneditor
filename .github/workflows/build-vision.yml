@@ -112,9 +112,11 @@ jobs:
           secret-envs: |
             hf_token=HF_TOKEN
           # The model mirror the image fetches from (no default in the Dockerfile).
+          # HF_MIRROR_BASE: the model mirror when the repository has its secrets, else empty,
+          # and the image downloads from huggingface.co (a fork or copy builds with no secrets).
           build-args: |
             WORKER_IMAGE_TAG=vision-sha-${{ steps.pin.outputs.short }}
-            HF_MIRROR_BASE=${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}/storage/v1/object/public/${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+            HF_MIRROR_BASE=${{ (secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL) && format('{0}/storage/v1/object/public/{1}', secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL, vars.MODEL_MIRROR_BUCKET || 'models') || '' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
 

@@ -234,6 +234,8 @@ jobs:
           # check the weights this tier streams instead of bakes. Derived from the same
           # secrets mirror-models.yml publishes with, so the build checks the bucket
           # that workflow fills rather than a URL pasted twice.
+          # HF_MIRROR_BASE: the model mirror when the repository has its secrets, else empty,
+          # and the image downloads from huggingface.co (a fork or copy builds with no secrets).
           build-args: |
             PREWARM_BROWSER_AI=${{ steps.flags.outputs.prewarm }}
             MODEL_BAKE=${{ steps.flags.outputs.model_bake }}
@@ -241,7 +243,7 @@ jobs:
             INCLUDE_STREAM=${{ steps.flags.outputs.include_stream }}
             INCLUDE_LLM=${{ steps.flags.outputs.include_llm }}
             INSTALL_COMFY_RIG=${{ steps.flags.outputs.install_comfy_rig }}
-            HF_MIRROR_BASE=${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}/storage/v1/object/public/${{ vars.MODEL_MIRROR_BUCKET || 'models' }}
+            HF_MIRROR_BASE=${{ (secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL) && format('{0}/storage/v1/object/public/{1}', secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL, vars.MODEL_MIRROR_BUCKET || 'models') || '' }}
             WORKER_IMAGE_TAG=${{ steps.pin.outputs.tag }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}

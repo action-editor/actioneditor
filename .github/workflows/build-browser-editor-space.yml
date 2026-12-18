@@ -97,6 +97,6 @@ jobs:
           # build gets none and its boxes refuse to start until a Space sets it.
           build-args: |
             BASE_IMAGE=ghcr.io/${{ github.repository_owner }}/action-editor-browser-editor:browser-editor
-            AE_APP_URL=${{ vars.AE_APP_URL || (github.repository_owner == 'contentrewardsai' && 'https://www.actioneditor.com' || '') }}
+            AE_APP_URL=${{ vars.AE_APP_URL || ((github.repository_owner == 'contentrewardsai' || github.repository_owner == 'action-editor') && 'https://www.actioneditor.com' || '') }}
           cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/action-editor-browser-editor-space:browser-editor-space
           cache-to: type=inline
