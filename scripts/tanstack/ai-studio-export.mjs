@@ -6,6 +6,9 @@
  *   node scripts/tanstack/ai-studio-export.mjs <target-dir>
  *   node scripts/tanstack/ai-studio-export.mjs <target-dir> --offline   no npm registry look-ups
  *   node scripts/tanstack/ai-studio-export.mjs <target-dir> --verbose   name each file written
+ *   node scripts/tanstack/ai-studio-export.mjs <target-dir> --overwrite replace files changed in the target by hand
+ *   node scripts/tanstack/ai-studio-export.mjs <target-dir> --keep-remote-assets
+ *                                                    ship the committed list of large files, do not rebuild it
  *
  * AI Studio cannot take an existing repository: each project makes its own,
  * and builds it with bun and its own Vite wrapper
@@ -27,12 +30,21 @@
  *
  * Never copied: `.env*`, `node_modules`, build output, tests.
  *
+ * Changes made in the target by hand (or by AI Studio's assistant) to a file
+ * this script owns would be lost. Each run leaves a record of what it wrote
+ * (`.action-editor-export.json`: path and a short hash), and the next run
+ * compares the target with it before writing anything: a file changed since,
+ * or a new file in a folder this script replaces, is listed and the run stops
+ * with exit code 3. `--overwrite` goes ahead and replaces them. Changes that
+ * should last belong in the app's repository (a fork), not in the target.
+ *
  * It ends by scanning everything it wrote for strings that look like secrets
  * (and for the values in this checkout's `.env.local`, which it compares
  * without ever printing) and exits 1 if it finds one: AI Studio blocks a push
  * that carries a secret, and so should we, earlier.
  */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	copyFileSync,
 	existsSync,
@@ -51,6 +63,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);
 const offline = args.includes("--offline");
 const verbose = args.includes("--verbose");
+const overwrite = args.includes("--overwrite");
+const keepRemoteAssets = args.includes("--keep-remote-assets");
 const targetArg = args.find((a) => !a.startsWith("--"));
 if (!targetArg) {
 	console.error("usage: node scripts/tanstack/ai-studio-export.mjs <target-dir> [--offline]");
@@ -174,6 +188,7 @@ const END = "# ai-studio-export: end";
 // ---------------------------------------------------------------------------
 
 const written = new Map(); // target-relative path -> size
+const notesEarly = [];
 let changed = 0;
 let removed = 0;
 
@@ -259,10 +274,70 @@ function prune(rel, keep = () => false) {
 
 mkdirSync(TARGET, { recursive: true });
 
+// ---------------------------------------------------------------------------
+// Changes made in the target since the last export
+// ---------------------------------------------------------------------------
+
+/** The record of the last export, at the target's root: `{ files: { <path>: <short hash> } }`. */
+const RECORD = ".action-editor-export.json";
+/** Files the target's own build rewrites inside the folders this script owns. */
+const REBUILT_IN_TARGET = new Set(["src/routeTree.gen.ts"]);
+
+function shortHash(file) {
+	return createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 16);
+}
+
+/** AI Studio's own files inside the folders this script replaces: kept, never listed as changes. */
+function keepInTarget(rel) {
+	return (
+		// AI Studio's dev server writes this one into src/ itself.
+		rel === "src/tailwind.config.vibe.json" || rel === "src/start.ts" || rel.startsWith("src/lib/") || rel.startsWith("src/integrations/")
+	);
+}
+
+const OWNED_FOLDERS = [...new Set([...TREES, ...GLOBS.map(([folder]) => folder), "public"])];
+
+{
+	let record = null;
+	try {
+		record = JSON.parse(readFileSync(join(TARGET, RECORD), "utf8"));
+	} catch {}
+	if (!record || typeof record.files !== "object" || record.files === null) {
+		notesEarly.push("no record of an earlier export in the target, so changes made there by hand could not be looked for");
+	} else {
+		const edited = [];
+		const added = [];
+		for (const [rel, hash] of Object.entries(record.files)) {
+			if (REBUILT_IN_TARGET.has(rel)) continue;
+			const file = join(TARGET, rel);
+			if (existsSync(file) && shortHash(file) !== hash) edited.push(rel);
+		}
+		for (const top of OWNED_FOLDERS) {
+			for (const rel of walk(join(TARGET, top), top)) {
+				if (rel in record.files || keepInTarget(rel) || REBUILT_IN_TARGET.has(rel)) continue;
+				added.push(rel);
+			}
+		}
+		if (edited.length || added.length) {
+			const say = overwrite ? console.log : console.error;
+			say(`\n${overwrite ? "REPLACING" : "STOPPED:"} ${edited.length + added.length} file(s) changed in the target since the last export${overwrite ? " (--overwrite)" : ""}.`);
+			for (const rel of edited.sort().slice(0, 100)) say(`  changed  ${rel}`);
+			for (const rel of added.sort().slice(0, 100)) say(`  added    ${rel}`);
+			if (edited.length + added.length > 200) say("  … and more");
+			if (!overwrite) {
+				console.error("\nThis export would replace the changed files and remove the added ones. Nothing was written.");
+				console.error("To keep a change, make it in the app's repository (your fork) and export from there.");
+				console.error("To go ahead and lose them, run again with --overwrite.");
+				process.exit(3);
+			}
+		}
+	}
+}
+
 // The list of heavy files the target's /setup page copies into its storage,
 // with their hashes: brought up to date in the app first, then copied with
 // scripts/tanstack like any other file there.
-if (writeRemoteManifest()) {
+if (!keepRemoteAssets && writeRemoteManifest()) {
 	console.log("  scripts/tanstack/remote-assets.json updated in the app: commit it, and publish the files with");
 	console.log("  scripts/tanstack/publish-editor-files.py before pushing, or /setup cannot copy them");
 }
@@ -829,13 +904,7 @@ for (const [rel, text] of Object.entries(AI_STUDIO_SEEDS)) {
 	if (verbose) console.log(`  seeded ${rel}`);
 }
 
-const keepInTarget = (rel) =>
-	// AI Studio's dev server writes this one into src/ itself.
-	rel === "src/tailwind.config.vibe.json" ||
-	rel === "src/start.ts" ||
-	rel.startsWith("src/lib/") ||
-	rel.startsWith("src/integrations/");
-for (const top of new Set([...TREES, ...GLOBS.map(([folder]) => folder), "public"])) prune(top, keepInTarget);
+for (const top of OWNED_FOLDERS) prune(top, keepInTarget);
 // Folders earlier exports wrote that the repository no longer has (the workers moved to workers/).
 for (const gone of ["salad-worker"]) {
 	if (existsSync(join(TARGET, gone))) {
@@ -990,3 +1059,14 @@ if (findings.length) {
 	process.exit(1);
 }
 console.log("  secret scan: clean");
+
+// The record the next export compares the target with. Written last: a run that stopped left the old one.
+{
+	const files = {};
+	for (const rel of [...written.keys()].sort()) {
+		const file = join(TARGET, rel);
+		if (existsSync(file)) files[rel] = shortHash(file);
+	}
+	writeFileSync(join(TARGET, RECORD), `${JSON.stringify({ note: "Written by Action Editor's export. Do not edit.", files }, null, "\t")}\n`);
+}
+for (const note of notesEarly) console.log(`  note: ${note}`);

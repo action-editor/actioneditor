@@ -174,6 +174,8 @@ After either way:
 - `/admin` → **Database** → **Check database**, and **Update database** if it lists updates.
 - `/admin` → **Editor files** → **Check files**, and **Copy files** if any changed.
 
+**Changes made in the install's repository are not kept.** The export replaces the app's folders (`app`, `components`, `integrations`, `lib`, `packages`, `sites`, `src`, `public` and a few more) with the version being installed. If a file there was changed or added by hand, or by AI Studio's assistant, the update stops before writing anything and lists the files; run it again with **Replace files that were changed…** ticked (`--overwrite` by hand) to go ahead and lose them. To keep a change through updates, make it in your fork of Action Editor and install from the fork (below). Plugins, pages and everything set in `/admin` are not in these folders and are never touched. The check starts with the second update: the first one has no record of an earlier export to compare with.
+
 The workflow takes the app from the main Action Editor repository, not from your fork, so the fork does not have to be kept in step. To install from another copy (your own changed version), set the variable `AE_UPSTREAM` to its `owner/name`.
 
 ## What runs where

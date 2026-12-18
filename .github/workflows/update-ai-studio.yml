@@ -31,6 +31,10 @@ on:
         description: "Build the result the way AI Studio does before pushing it"
         type: boolean
         default: true
+      overwrite:
+        description: "Replace files that were changed in the install's repository by hand (they are lost)"
+        type: boolean
+        default: false
       dry_run:
         description: "Stop before the push and only list what would change"
         type: boolean
@@ -99,13 +103,34 @@ jobs:
           GIT_SSH_COMMAND="ssh -i ~/.ssh/ai_studio -o IdentitiesOnly=yes" \
             git clone --depth 1 "git@github.com:${TARGET_REPO}.git" install
 
+      # --keep-remote-assets: the list of large files an install copies from the
+      # published copy is the committed one; a list rebuilt here could name files
+      # that copy does not hold.
+      #
+      # The export stops (exit code 3) before writing anything when the install's
+      # repository has files changed or added by hand in the folders it replaces,
+      # and lists them. Run again with "Replace files…" ticked to go ahead.
       - name: Export the app into it
         working-directory: app
+        env:
+          OVERWRITE: ${{ inputs.overwrite && '--overwrite' || '' }}
         run: |
-          node scripts/tanstack/ai-studio-export.mjs ../install
-          # The list of large files an install copies from the published copy is the
-          # committed one: a list rebuilt here could name files that copy does not hold.
-          git show HEAD:scripts/tanstack/remote-assets.json > ../install/scripts/tanstack/remote-assets.json
+          set +e
+          node scripts/tanstack/ai-studio-export.mjs ../install --keep-remote-assets $OVERWRITE 2>&1 | tee ../export.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" = "3" ]; then
+            {
+              echo "### Stopped: your install's repository has changes made by hand"
+              echo "Nothing was written. This update would replace or remove these files:"
+              echo '```'
+              grep -E '^  (changed|added) ' ../export.log | head -n 200
+              echo '```'
+              echo "To keep a change, make it in your fork of Action Editor and set the variable \`AE_UPSTREAM\` to the fork. To go ahead and lose them, run again with **Replace files that were changed…** ticked."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::The install's repository has files changed by hand. See the run's summary."
+          fi
+          exit "$status"
 
       - name: Setup bun
         if: ${{ inputs.build_check }}
