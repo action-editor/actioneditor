@@ -27,7 +27,7 @@ import modal
 
 IMAGE = os.environ.get(
     "AE_IMAGE",
-    "ghcr.io/contentrewardsai/action-editor-browser-editor-space:browser-editor-space",
+    "ghcr.io/action-editor/action-editor-browser-editor-space:browser-editor-space",
 )
 GPU = os.environ.get("AE_GPU") or None
 IDLE_MINUTES = int(os.environ.get("AE_IDLE_MINUTES", "15"))
