@@ -90,6 +90,19 @@ const LINK_ICONS: Readonly<Record<SiteLinkId, React.ComponentType<{ size?: numbe
 	hfCpuSpace: Cloud,
 };
 
+/**
+ * Which way a link's name opens: toward the row's roomier side, so it is not
+ * cut off at the panel's edge. Set on the link as data-grow (start | end).
+ */
+function growAway(e: React.SyntheticEvent<HTMLAnchorElement>): void {
+	const link = e.currentTarget;
+	const row = link.closest("ul");
+	if (!row) return;
+	const l = link.getBoundingClientRect();
+	const r = row.getBoundingClientRect();
+	link.dataset.grow = l.left + l.width / 2 - r.left > r.width / 2 ? "end" : "start";
+}
+
 /** One icon per link the site owner set; nothing when none is set. */
 const SiteLinksRow: React.FC = () => {
 	const t = useTranslations("toolbar.accountHub.links");
@@ -104,21 +117,31 @@ const SiteLinksRow: React.FC = () => {
 					const Icon = LINK_ICONS[id];
 					return (
 						<li key={id}>
+							{/*
+							 * The link keeps its icon-only size, so the row never re-wraps:
+							 * the name slides out on a label drawn over the neighbouring
+							 * icons. (Widening the link itself pushed it to the next line,
+							 * out from under the pointer, and it flickered.) A link in the
+							 * row's right half opens to the left, away from the panel edge.
+							 */}
 							<a
 								href={links[id]}
 								target="_blank"
 								rel="noopener noreferrer"
 								aria-label={t(id)}
 								data-site-link={id}
-								className="group h-9 px-2.5 inline-flex items-center rounded-md border border-border text-text-secondary hover:text-text-primary hover:bg-background-tertiary focus-visible:text-text-primary focus-visible:bg-background-tertiary"
+								onPointerEnter={growAway}
+								onFocus={growAway}
+								className="group relative block h-9 w-[38px] rounded-md focus-visible:z-10 hover:z-10"
 							>
-								<Icon size={16} aria-hidden className="shrink-0" />
-								{/* The name slides out beside the icon on hover or keyboard focus. */}
-								<span
-									aria-hidden
-									className="max-w-0 overflow-hidden whitespace-nowrap text-1 opacity-0 transition-all duration-200 motion-reduce:transition-none group-hover:ml-2 group-hover:max-w-[14rem] group-hover:opacity-100 group-focus-visible:ml-2 group-focus-visible:max-w-[14rem] group-focus-visible:opacity-100"
-								>
-									{t(id)}
+								<span className="pointer-events-none absolute top-0 left-0 h-9 px-2.5 inline-flex items-center rounded-md border border-border bg-background-secondary text-text-secondary group-data-[grow=end]:left-auto group-data-[grow=end]:right-0 group-data-[grow=end]:flex-row-reverse group-hover:text-text-primary group-hover:bg-background-tertiary group-focus-visible:text-text-primary group-focus-visible:bg-background-tertiary">
+									<Icon size={16} aria-hidden className="shrink-0" />
+									<span
+										aria-hidden
+										className="max-w-0 overflow-hidden whitespace-nowrap text-1 opacity-0 transition-all duration-200 motion-reduce:transition-none group-hover:max-w-[14rem] group-hover:opacity-100 group-focus-visible:max-w-[14rem] group-focus-visible:opacity-100 group-data-[grow=start]:group-hover:ml-2 group-data-[grow=start]:group-focus-visible:ml-2 group-data-[grow=end]:group-hover:mr-2 group-data-[grow=end]:group-focus-visible:mr-2"
+									>
+										{t(id)}
+									</span>
 								</span>
 							</a>
 						</li>
