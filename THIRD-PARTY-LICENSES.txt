@@ -16766,7 +16766,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ==============================================================================
-@hono/node-server@2.1.5  (MIT)
+@hono/node-server@2.1.13  (MIT)
 ==============================================================================
 
 MIT License
@@ -23495,7 +23495,7 @@ lru-cache@5.1.1  (ISC)
 mute-stream@2.0.0  (ISC)
 once@1.4.0  (ISC)
 semver@6.3.2  (ISC)
-semver@7.8.5  (ISC)
+semver@7.8.6  (ISC)
 which@2.0.2  (ISC)
 wrappy@1.0.2  (ISC)
 yallist@3.1.1  (ISC)
@@ -26740,7 +26740,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 
 ==============================================================================
-hono@4.13.14  (MIT)
+hono@4.13.27  (MIT)
 ==============================================================================
 
 MIT License
@@ -38988,7 +38988,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ==============================================================================
-protobufjs@7.6.5  (BSD-3-Clause)
+protobufjs@7.6.6  (BSD-3-Clause)
 ==============================================================================
 
 This license applies to all parts of protobuf.js except those files
