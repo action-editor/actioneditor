@@ -44,8 +44,8 @@
 	"mcpDocs": {
 		"notFound": "नहीं मिला",
 		"metaTitle": "MCP दस्तावेज़",
-		"metaDescription": "Extensible Content MCP सर्वर के लिए निर्देश दस्तावेज़।",
-		"title": "Extensible Content MCP दस्तावेज़",
+		"metaDescription": "Action Editor MCP सर्वर के लिए निर्देश दस्तावेज़।",
+		"title": "Action Editor MCP दस्तावेज़",
 		"intro": "MCP क्लाइंट (ChatGPT, Claude Desktop, Cursor) के लिए निर्देश गाइड। ये दस्तावेज़ <code></code> पर MCP संसाधनों के रूप में भी उपलब्ध हैं।",
 		"endpoint": "MCP एंडपॉइंट:",
 		"breadcrumb": "MCP दस्तावेज़",

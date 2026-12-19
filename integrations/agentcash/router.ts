@@ -65,7 +65,7 @@ function buildRouter(): ServiceRouter {
 	const contact = discoveryContact(process.env);
 
 	const base = routerConfigFromEnv({
-		title: "Content Rewards AI Video API",
+		title: "Action Editor Video API",
 		description:
 			"Pay-per-call video rendering on x402/MPP: watermarked staging, production at $0.10/min, frame stills for QC.",
 		...(contact ? { contact } : {}),
@@ -73,7 +73,7 @@ function buildRouter(): ServiceRouter {
 		// MPP only with a real secret (mppDecision).
 		protocols: mpp.enabled ? ["x402", "mpp"] : ["x402"],
 		guidance:
-			"Content Rewards AI Video API. Discovery: GET /openapi.json, GET /llms.txt, GET /.well-known/x402 (also under /api/agent/). " +
+			"Action Editor Video API. Discovery: GET /openapi.json, GET /llms.txt, GET /.well-known/x402 (also under /api/agent/). " +
 			"Edit JSON docs (construct from scratch — slideshows, trim/clip source video, captions, overlays, html text): " +
 			"https://shotstack.io/docs/api/ (Edit API schema), " +
 			"https://shotstack.io/docs/guide/getting-started/hello-world-using-curl/ (minimal render), " +
@@ -85,7 +85,7 @@ function buildRouter(): ServiceRouter {
 			"(3) GET /api/agent/shotstack/render/{id} until done; optionally POST /api/agent/shotstack/render/{id}/frames (SIWX, free stills) or POST /api/agent/shotstack/frames { render_id, times } for production stills at $0.002/frame. " +
 			"(4) POST /api/agent/shotstack/render for production at $0.10/min USDC of the edit's own timeline (latest clip start + length; numeric lengths or \"end\", at most 1 hour, up to 1080p), billed by the second, rounded to $0.001. " +
 			"Pay USDC via x402/MPP. This is the only paid ShotStack path — subscriptions do not include render minutes.",
-		serviceName: "ContentRewardsAI",
+		serviceName: "ActionEditor",
 		tags: ["video", "slideshow", "frames", "render"],
 		plugin: loggingPlugin,
 	});

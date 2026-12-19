@@ -431,7 +431,7 @@ function UgcView({
 			});
 		}
 
-		// CRAI Fee
+		// Action Editor fee
 		const craiFee = craiMonthlyFee(d.craiUsers);
 		(d.craiFeeType === "act" ? actualItems : estimatedItems).push({
 			name: t("costCrai"), value: craiFee,

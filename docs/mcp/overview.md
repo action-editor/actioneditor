@@ -1,10 +1,10 @@
-# Extensible Content MCP — Overview
+# Action Editor MCP — Overview
 
-Use this skill when driving the Extensible Content platform via MCP: content pipelines, auto-clipping, review queue, social scheduling, template authoring, and bulk generation.
+Use this skill when driving the Action Editor platform via MCP: content pipelines, auto-clipping, review queue, social scheduling, template authoring, and bulk generation.
 
 ## What this MCP does
 
-The Extensible Content MCP server exposes tools for end-to-end short-form video workflows:
+The Action Editor MCP server exposes tools for end-to-end short-form video workflows:
 
 - **Pipelines** — create and configure clip/generation settings
 - **Sources** — import media from URLs, folders, or uploads
@@ -19,7 +19,7 @@ Endpoint: `https://www.actioneditor.com/api/mcp`
 ## Prerequisites
 
 1. **API key** — create one in the app under **API Keys & MCP Access**. Keys look like `ec_<64 hex chars>` and are shown only once.
-2. **Signed-in browser tab** — many tools run in the user's browser (local AI, WebCodecs render, Whisper transcription). Keep an Extensible Content tab open and signed in to the same account as the API key.
+2. **Signed-in browser tab** — many tools run in the user's browser (local AI, WebCodecs render, Whisper transcription). Keep an Action Editor tab open and signed in to the same account as the API key.
 3. **No experience id** — tools take no `experienceId`. The id came from Whop; no tool reads one, and a value a caller sends is ignored.
 
 ## Authentication

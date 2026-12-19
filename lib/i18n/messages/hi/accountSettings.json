@@ -2,7 +2,7 @@
 	"title": "सेटिंग्स",
 	"languageHeading": "भाषा",
 	"emailUpdates": "ईमेल अपडेट",
-	"emailUpdatesHint": "चुनें कि Content Rewards AI आपको ईमेल भेजे या नहीं। बदलाव तुरंत लागू होते हैं।",
+	"emailUpdatesHint": "चुनें कि Action Editor आपको ईमेल भेजे या नहीं। बदलाव तुरंत लागू होते हैं।",
 	"storage": {
 		"heading": "स्टोरेज कनेक्शन",
 		"hint": "फ़ाइलें सहेजने के लिए अपना Dropbox, Google Drive, Amazon S3 या Hugging Face खाता जोड़ें। Dropbox, S3 और Hugging Face कनेक्शन आपके चिपकाए निजी लिंक और फ़ोल्डर भी पढ़ते हैं; Google Drive लिंक को “लिंक वाला कोई भी व्यक्ति” के साथ शेयर किया होना चाहिए। आप जो दर्ज करते हैं वह एन्क्रिप्ट करके रखा जाता है और फिर कभी नहीं दिखाया जाता।",

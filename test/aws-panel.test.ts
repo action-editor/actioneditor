@@ -51,10 +51,10 @@ test("AWS leaves Lightning's blocks out of the page; Lightning hides AWS's", () 
 	// The optional Action Editor key box stays, worded as a question, with no sale.
 	assert.ok(awsPage.includes('id="account-key"') && awsPage.includes("Already use Action Editor?"));
 	assert.match(awsPage, /any plan, Free included/);
-	assert.doesNotMatch(awsPage, /UPGRADE_URL|Content Rewards API key/);
+	assert.doesNotMatch(awsPage, /UPGRADE_URL/);
 	assert.match(awsPage, /if \(\$\("update-wf"\)\) \$\("update-wf"\)\.onclick/);
 	const page = read("workers/gpu-panel/gpu-panel.html");
-	// The Content Rewards key, the workflow update and the upgrade card are Lightning's.
+	// The Action Editor key, the workflow update and the upgrade card are Lightning's.
 	for (const marker of [
 		'<p data-host="lightning"><button id="update-wf"',
 		'<p data-host="lightning"><button id="update-wf"',

@@ -44,8 +44,8 @@
 	"mcpDocs": {
 		"notFound": "未找到",
 		"metaTitle": "MCP 文档",
-		"metaDescription": "Extensible Content MCP 服务器的说明文档。",
-		"title": "Extensible Content MCP 文档",
+		"metaDescription": "Action Editor MCP 服务器的说明文档。",
+		"title": "Action Editor MCP 文档",
 		"intro": "面向 MCP 客户端（ChatGPT、Claude Desktop、Cursor）的说明指南。这些文档也作为 MCP 资源发布在 <code></code>。",
 		"endpoint": "MCP 端点：",
 		"breadcrumb": "MCP 文档",

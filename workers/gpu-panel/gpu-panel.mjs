@@ -3,7 +3,7 @@
  *
  * Jobs run on this machine. ChatGPT and Zapier call /mcp or /api/v1/jobs
  * with a key created here. The key can sit in the URL (/mcp?key=lg_… or
- * /mcp/lg_…) because ChatGPT often has no header field. Content Rewards AI
+ * /mcp/lg_…) because ChatGPT often has no header field. Action Editor
  * is optional.
  *
  * Workflows are read from workers/ai-image-video/comfy/workflows (git is the source
@@ -253,13 +253,13 @@ const JOBS = {
 	},
 	fleet_scene: {
 		label: "Scene",
-		blurb: "A Content Rewards scene or walked still. Text-to-video, talking video (Wan 2.2 S2V), or a 4-step draft.",
+		blurb: "An Action Editor scene or walked still. Text-to-video, talking video (Wan 2.2 S2V), or a 4-step draft.",
 		workflow: null,
 		fields: [],
 	},
 	fleet_still: {
 		label: "Stills",
-		blurb: "A Content Rewards image or compose. Up to 16 stills, the nudity check, face match, required text, a transparent cutout, and a body-hold edit of each person.",
+		blurb: "An Action Editor image or compose. Up to 16 stills, the nudity check, face match, required text, a transparent cutout, and a body-hold edit of each person.",
 		workflow: null,
 		fields: [],
 	},
@@ -4547,7 +4547,7 @@ function writeWorkerLink(link) {
 async function linkContentRewardsAccount(apiKey) {
 	const key = String(apiKey || "").trim();
 	if (!/^ec_[a-f0-9]{64}$/.test(key)) {
-		throw new Error(HOST.id === "aws" ? "Paste an Action Editor API key. It starts with ec_." : "Paste a Content Rewards API key. It starts with ec_.");
+		throw new Error("Paste an Action Editor API key. It starts with ec_.");
 	}
 	const name = HOST.id === "aws" ? (await ec2InstanceId()) || "aws-gpu" : process.env.LIGHTNING_CLOUDSPACE_HOST || "gpu";
 	const studio = String(name)
@@ -4568,7 +4568,7 @@ async function linkContentRewardsAccount(apiKey) {
 		body: JSON.stringify({ studio: studio || "gpu" }),
 	});
 	const data = await res.json().catch(() => ({}));
-	if (!res.ok) throw new Error(data.error || (HOST.id === "aws" ? "Action Editor did not accept that key." : "Content Rewards did not accept that key."));
+	if (!res.ok) throw new Error(data.error || "Action Editor did not accept that key.");
 	writeWorkerLink(data);
 	startAccountJobs();
 	return { ok: true, instanceId: data.instanceId };

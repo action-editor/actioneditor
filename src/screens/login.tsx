@@ -15,7 +15,7 @@ import "@/app/theme/marketing.css";
 
 /**
  * The sign-in page, in the look of the site it was opened on:
- * actioneditor.com (the sign-up card over the live editor) or Content Rewards.
+ * actioneditor.com (the sign-up card over the live editor) or the old Content Rewards one.
  *
  * Two routes show it: /login and, on actioneditor.com with the guest editor
  * switched off, the root (src/routes/index.tsx).

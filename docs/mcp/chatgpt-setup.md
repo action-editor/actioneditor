@@ -1,12 +1,12 @@
 # ChatGPT Setup
 
-Connect Extensible Content as a ChatGPT developer-mode app (MCP).
+Connect Action Editor as a ChatGPT developer-mode app (MCP).
 
 ## Prerequisites
 
 - ChatGPT **Plus** or **Pro** (Developer mode)
-- An Extensible Content API key (`ec_...`) — create under **API Keys & MCP Access**
-- For browser tools: keep a signed-in Extensible Content tab open
+- An Action Editor API key (`ec_...`) — create under **API Keys & MCP Access**
+- For browser tools: keep a signed-in Action Editor tab open
 
 ## 1. Enable Developer mode
 
@@ -25,7 +25,7 @@ connector with the URL and key below.
 
 | Field | Value |
 |-------|-------|
-| **Name** | Extensible Content |
+| **Name** | Action Editor |
 | **Description** | Auto-clip videos, manage content pipelines, schedule social posts, and author video templates. Requires a signed-in browser tab for rendering and local AI tools. |
 | **MCP server URL** | `https://www.actioneditor.com/api/mcp?key=ec_YOUR_KEY_HERE` |
 
@@ -58,7 +58,7 @@ A saved app is **not active** until you enable it in each chat:
 1. Open a new chat
 2. Click **+** in the message composer
 3. **Developer mode → Add sources** (or the composer **+** → connectors)
-4. Enable **Extensible Content**
+4. Enable **Action Editor**
 
 ## 5. Using tools
 
@@ -82,7 +82,7 @@ Example prompt:
 
 ## 6. Browser tools
 
-These require a signed-in Extensible Content browser tab on the same account:
+These require a signed-in Action Editor browser tab on the same account:
 
 - All `editor_*` tools (`editor_begin`, `editor_open`, add/set/render/save, AI scene/image/photo)
 - `source_transcribe`, `source_rechunk`, `provider_browse`
@@ -135,7 +135,7 @@ ChatGPT can read these MCP resources for workflow guidance:
 | No Create button | Enable Developer mode first |
 | Connection fails | Check URL and key; try `?key=` format |
 | Tools not in chat | Enable app per conversation via + menu |
-| Browser tool errors | Open signed-in Extensible Content tab |
+| Browser tool errors | Open signed-in Action Editor tab |
 | Unauthorized on tools | Key revoked or wrong key in URL |
 
 Full docs: https://www.actioneditor.com/mcp/docs

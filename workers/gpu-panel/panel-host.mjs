@@ -2,7 +2,7 @@
  * Where the GPU panel runs, and what that machine offers.
  *
  * EC_PANEL_HOST=lightning (the default) is the Lightning studio: the
- * Content Rewards account link, the upgrade card, workflow
+ * Action Editor account link, the upgrade card, workflow
  * updates from GitHub, and the template ignore file.
  *
  * EC_PANEL_HOST=aws is the AWS Marketplace AMI. The buyer pays AWS by the
@@ -71,7 +71,7 @@ export function panelHost(env = process.env) {
  */
 export function pageForHost(html, host) {
 	let page = String(html);
-	// AWS: Lightning's blocks (the Content Rewards key, git
+	// AWS: Lightning's blocks (the Action Editor key, git
 	// workflow updates) are not sent at all, not just hidden.
 	if (host.id !== "lightning") page = dropHostBlocks(dropLightningOnly(page), "lightning");
 	return page.replace(/data-host="([a-z]+)"(\s+hidden)?/g, (_m, id) =>

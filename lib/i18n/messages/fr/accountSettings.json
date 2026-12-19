@@ -2,7 +2,7 @@
 	"title": "Paramètres",
 	"languageHeading": "Langue",
 	"emailUpdates": "Actualités par e-mail",
-	"emailUpdatesHint": "Choisissez si Content Rewards AI peut vous envoyer des e-mails. Les modifications prennent effet immédiatement.",
+	"emailUpdatesHint": "Choisissez si Action Editor peut vous envoyer des e-mails. Les modifications prennent effet immédiatement.",
 	"storage": {
 		"heading": "Connexions de stockage",
 		"hint": "Connectez votre propre compte Dropbox, Google Drive, Amazon S3 ou Hugging Face pour y enregistrer des fichiers. Les connexions Dropbox, S3 et Hugging Face lisent aussi les liens et dossiers privés que vous collez ; un lien Google Drive doit être partagé avec « Tous les utilisateurs disposant du lien ». Ce que vous saisissez est chiffré et n'est plus jamais affiché.",

@@ -177,7 +177,7 @@ export const GHL_ACCESS_PAID_TIER: PlanTier = {
 	productId: GHL_ACCESS_PRODUCT_ID,
 	rank: 1,
 	name: "HighLevel Access",
-	tagline: "Keep Content Rewards AI if you leave HighLevel.",
+	tagline: "Keep Action Editor if you leave HighLevel.",
 	features: PAID_FEATURES_INDIVIDUAL,
 	maxSeats: 1,
 	maxStorageBytes: PAID_TIER_MAX_STORAGE_BYTES,

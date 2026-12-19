@@ -277,7 +277,7 @@
 		"solo": "轨道独奏"
 	},
 	"aiWindow": {
-		"connected": "已连接到你的 Extensible Content 标签页。此窗口打开期间，模型会在这里加载。",
+		"connected": "已连接到你的 Action Editor 标签页。此窗口打开期间，模型会在这里加载。",
 		"waiting": "正在连接打开此窗口的标签页…",
 		"orphan": "此窗口不是从应用中打开的。请在你的标签页中通过“设置 → AI 模型”打开。",
 		"disconnected": "标签页已断开连接。请关闭此窗口，或从“设置 → AI 模型”重新打开。",

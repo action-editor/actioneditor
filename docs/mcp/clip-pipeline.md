@@ -212,7 +212,7 @@ Ask the user *when* to post: a specific date/time → `queue_schedule` with e.g.
 
 | Error | Fix |
 |-------|-----|
-| No connected browser | Open signed-in Extensible Content tab |
+| No connected browser | Open signed-in Action Editor tab |
 | Transcribe before clip ideas | Run `source_transcribe` first |
 | generate_videos_from_clips rendered 0 / refused a ratio | Assign that group's `templatesByRatio` first, with a bound `CLIP_SRC` (or similar) slot on each template |
 | `errors[]`: render came out black / has no sound / is N s, expected M s | The render check refused the file and it was not queued. Check the template's footage slot binds `CLIP_SRC` (`template_get`) and the source plays in this browser, then render again |

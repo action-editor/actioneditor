@@ -44,8 +44,8 @@
 	"mcpDocs": {
 		"notFound": "見つかりません",
 		"metaTitle": "MCP ドキュメント",
-		"metaDescription": "Extensible Content MCP サーバーの手順ドキュメント。",
-		"title": "Extensible Content MCP ドキュメント",
+		"metaDescription": "Action Editor MCP サーバーの手順ドキュメント。",
+		"title": "Action Editor MCP ドキュメント",
 		"intro": "MCP クライアント（ChatGPT、Claude Desktop、Cursor）向けの手順ガイドです。これらのドキュメントは <code></code> の MCP リソースとしても公開されています。",
 		"endpoint": "MCP エンドポイント:",
 		"breadcrumb": "MCP ドキュメント",

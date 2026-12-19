@@ -1,4 +1,4 @@
-# Content Rewards AI Video API (`/api/agent`)
+# Action Editor Video API (`/api/agent`)
 
 Pay-per-call video rendering (and optional social insight packs) for agents / wallets. This is the **only** paid ShotStack path — subscriptions do not include render minutes. In-app users export in the browser.
 

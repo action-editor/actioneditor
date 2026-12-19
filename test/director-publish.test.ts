@@ -169,7 +169,7 @@ test("the deck trims to its target and ends on a CTA", () => {
 
 test("a closing slide that asks for a trial becomes the CTA, and an added CTA has words", () => {
 	const { slides } = parseSlidePlan([
-		{ format: "title", title: "Content Rewards AI", lines: ["Stop guessing"], spoken: "Stop guessing which content wins." },
+		{ format: "title", title: "Action Editor", lines: ["Stop guessing"], spoken: "Stop guessing which content wins." },
 		{ format: "stat", title: "3x Organic Growth", lines: ["Triple your reach"], stat: "3x", spoken: "Triple your organic reach." },
 		{
 			format: "bullets",

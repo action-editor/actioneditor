@@ -4,11 +4,11 @@ import { headFromMetadata } from "@/src/web/metadata";
 import { googleFontLinks } from "@/src/font-links";
 import "@/app/(marketing)/coming-soon/styles.css";
 
-/** /coming-soon: the early-access page of Content Rewards AI. */
+/** /coming-soon: the early-access page of Action Editor. */
 export const Route = createFileRoute("/coming-soon")({
 	head: () => {
 		const head = headFromMetadata({
-			title: "Content Rewards AI — Coming Soon",
+			title: "Action Editor — Coming Soon",
 			description:
 				"Something powerful is coming. AI-powered video creation, automated clipping campaigns, and monetization — all in one platform. Sign up for early access.",
 		});

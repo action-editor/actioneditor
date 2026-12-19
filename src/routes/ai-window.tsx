@@ -8,7 +8,7 @@ import { AiWindowHostView } from "@/src/browser-only";
  */
 export const Route = createFileRoute("/ai-window")({
 	head: () => ({
-		meta: [{ title: "AI window · Extensible Content" }, { name: "robots", content: "noindex, nofollow" }],
+		meta: [{ title: "AI window · Action Editor" }, { name: "robots", content: "noindex, nofollow" }],
 	}),
 	component: AiWindowRoute,
 });

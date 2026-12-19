@@ -277,7 +277,7 @@
 		"solo": "Poner la pista en solo"
 	},
 	"aiWindow": {
-		"connected": "Conectado a tu pestaña de Extensible Content. Los modelos se cargan aquí mientras esta ventana esté abierta.",
+		"connected": "Conectado a tu pestaña de Action Editor. Los modelos se cargan aquí mientras esta ventana esté abierta.",
 		"waiting": "Conectando con la pestaña que abrió esta ventana…",
 		"orphan": "Esta ventana no se abrió desde la app. Ábrela desde Ajustes → Modelos de IA en tu pestaña.",
 		"disconnected": "La pestaña se desconectó. Cierra esta ventana o vuelve a abrirla desde Ajustes → Modelos de IA.",

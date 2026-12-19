@@ -2,7 +2,7 @@
 	"title": "設定",
 	"languageHeading": "言語",
 	"emailUpdates": "メールでのお知らせ",
-	"emailUpdatesHint": "Content Rewards AI からメールを受け取るかどうかを選択します。変更はすぐに反映されます。",
+	"emailUpdatesHint": "Action Editor からメールを受け取るかどうかを選択します。変更はすぐに反映されます。",
 	"storage": {
 		"heading": "ストレージ接続",
 		"hint": "自分の Dropbox、Google Drive、Amazon S3、Hugging Face のアカウントを接続すると、そこにファイルを保存できます。Dropbox、S3、Hugging Face の接続では、貼り付けた非公開のリンクやフォルダーも読み取れます。Google Drive のリンクは「リンクを知っている全員」に共有されている必要があります。入力した内容は暗号化して保存され、再表示されることはありません。",

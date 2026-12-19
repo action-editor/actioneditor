@@ -537,7 +537,7 @@ function grantsPriority(features: readonly Feature[]): number | null {
 
 /**
  * The plan's class, or null when it pays for no cloud work (Free, or the
- * Content Rewards add-on alone). Several products: the highest.
+ * catalog add-on alone). Several products: the highest.
  */
 export function planPriority(plan: PlanForPriority): number | null {
 	if (!plan) return null;

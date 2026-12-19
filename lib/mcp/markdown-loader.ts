@@ -63,7 +63,7 @@ export const MCP_DOCS: McpDocMeta[] = [
 		filename: "overview.md",
 		name: "overview",
 		description:
-			"Extensible Content MCP overview: auth, browser-relay requirements, long-running jobs, and recommended reading order. Read before calling tools on unfamiliar workflows.",
+			"Action Editor MCP overview: auth, browser-relay requirements, long-running jobs, and recommended reading order. Read before calling tools on unfamiliar workflows.",
 		resourceUri: "action-editor://skills/overview",
 		get publicUrl() {
 			return `${mcpDocsBaseUrl()}/overview`;
@@ -231,7 +231,7 @@ export const MCP_DOCS: McpDocMeta[] = [
 		filename: "chatgpt-setup.md",
 		name: "chatgpt-setup",
 		description:
-			"Connect Extensible Content as a ChatGPT developer-mode app: Developer mode, ?key= URL, per-chat enablement, browser tab requirement.",
+			"Connect Action Editor as a ChatGPT developer-mode app: Developer mode, ?key= URL, per-chat enablement, browser tab requirement.",
 		resourceUri: "action-editor://skills/chatgpt-setup",
 		get publicUrl() {
 			return `${mcpDocsBaseUrl()}/chatgpt-setup`;

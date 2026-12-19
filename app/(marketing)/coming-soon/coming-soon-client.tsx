@@ -26,7 +26,7 @@ export function ComingSoonClient() {
 				{/* Brand */}
 				<div className="cs-brand">
 					<span className="cs-brand-dot" />
-					Content Rewards<span className="cs-brand-accent">AI</span>
+					Action <span className="cs-brand-accent">Editor</span>
 				</div>
 
 				{/* Badge */}

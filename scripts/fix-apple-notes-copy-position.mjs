@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * One-off: update Position Y of the "Content Rewards AI" title clip
+ * One-off: update Position Y of the "Action Editor" title clip
  * (AD_APPLE_NOTES_NAME_1) in ALL Apple Notes templates (builtin + copies).
  *
  * Sets padding.top to 120 → inspector Position Y = (120 - 540) = -420 px

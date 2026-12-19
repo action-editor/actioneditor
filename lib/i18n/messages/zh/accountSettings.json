@@ -2,7 +2,7 @@
 	"title": "设置",
 	"languageHeading": "语言",
 	"emailUpdates": "邮件通知",
-	"emailUpdatesHint": "选择是否接收 Content Rewards AI 的邮件。更改会立即生效。",
+	"emailUpdatesHint": "选择是否接收 Action Editor 的邮件。更改会立即生效。",
 	"storage": {
 		"heading": "存储连接",
 		"hint": "连接你自己的 Dropbox、Google Drive、Amazon S3 或 Hugging Face 账户，即可把文件保存到那里。Dropbox、S3 和 Hugging Face 连接还能读取你粘贴的私有链接和文件夹；Google Drive 链接需要设置为“知道链接的任何人”可查看。你输入的内容会加密保存，且不会再次显示。",

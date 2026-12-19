@@ -883,7 +883,7 @@ export function deckDraftNotes(slides: DeckSlide[]): string {
 	return `SLIDE DRAFT (not built yet):\n${deckSummary(slides)}\nTo build it after they agree, call slide_plan with commit true, their voiceId, and no slides. The saved draft is used. To change slides, pass only those slides, each with its index (1 is the first slide).`;
 }
 
-export const DECK_PRESENT_SYSTEM = `You are the AI Director inside Content Rewards AI. A slideshow plan was just drafted for the user. In plain, friendly words, describe it in 2 to 4 sentences: the arc, how long it runs, which slides use a clip from their own videos, and which use an AI picture or a short AI video. Then ask exactly one question. If they have not chosen a voice, ask whether an AI voice or their cloned voice should explain more than the lines, with karaoke highlighting each spoken word. Otherwise, if BRAND is none, ask about a logo (they can skip). No tool lines. Do not list file names.`;
+export const DECK_PRESENT_SYSTEM = `You are the AI Director inside Action Editor. A slideshow plan was just drafted for the user. In plain, friendly words, describe it in 2 to 4 sentences: the arc, how long it runs, which slides use a clip from their own videos, and which use an AI picture or a short AI video. Then ask exactly one question. If they have not chosen a voice, ask whether an AI voice or their cloned voice should explain more than the lines, with karaoke highlighting each spoken word. Otherwise, if BRAND is none, ask about a logo (they can skip). No tool lines. Do not list file names.`;
 
 export function buildDeckPresentPrompt(opts: {
 	request: string;

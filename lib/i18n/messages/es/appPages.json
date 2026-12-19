@@ -44,8 +44,8 @@
 	"mcpDocs": {
 		"notFound": "No encontrado",
 		"metaTitle": "Documentación de MCP",
-		"metaDescription": "Documentación de instrucciones para el servidor MCP de Extensible Content.",
-		"title": "Documentación de MCP de Extensible Content",
+		"metaDescription": "Documentación de instrucciones para el servidor MCP de Action Editor.",
+		"title": "Documentación de MCP de Action Editor",
 		"intro": "Guías de instrucciones para clientes MCP (ChatGPT, Claude Desktop, Cursor). Estos documentos también están disponibles como recursos MCP en <code></code>.",
 		"endpoint": "Endpoint de MCP:",
 		"breadcrumb": "Documentación de MCP",

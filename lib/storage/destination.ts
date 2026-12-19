@@ -4,12 +4,12 @@ import { requireSharedGhlLocationId, sharedGhlLocationId } from "@/lib/ghl/share
 /**
  * Resolved upload destination.
  *
- * `supabase` = our existing post-media buckets ("Content Rewards AI account storage").
+ * `supabase` = our existing post-media buckets ("Action Editor account storage").
  * `ghl` = a HighLevel Media Library, uploaded via `POST /medias/upload-file`.
  *
  * `fallbackReason` is set when the resolver *wanted* to use GHL (user preference
  * or project override was 'ghl'/'auto') but couldn't, and ended up returning
- * supabase anyway. Callers can use this to surface "Saved to CRAI — GHL not
+ * supabase anyway. Callers can use this to surface "Saved to Action Editor — GHL not
  * available because X" in the UI.
  */
 export type StorageTarget =
@@ -238,11 +238,11 @@ export function describeFallback(reason: StorageFallbackReason, stores: { from?:
 	}
 	switch (reason) {
 		case "no_ghl_connection":
-			return "No HighLevel connection found — saved to Content Rewards AI storage instead.";
+			return "No HighLevel connection found — saved to Action Editor storage instead.";
 		case "no_location":
-			return "Couldn't resolve a HighLevel location to upload to — saved to Content Rewards AI storage instead.";
+			return "Couldn't resolve a HighLevel location to upload to — saved to Action Editor storage instead.";
 		case "upload_failed":
-			return "HighLevel upload failed — saved to Content Rewards AI storage instead.";
+			return "HighLevel upload failed — saved to Action Editor storage instead.";
 		default:
 			return "";
 	}

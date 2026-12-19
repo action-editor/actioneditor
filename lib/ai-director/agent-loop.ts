@@ -21,7 +21,7 @@ import { withDirectorLanguage } from "./reply-language";
 import { completeStructuredWith, StructuredOutputError } from "./structured";
 import type { DirectorAgentTurn } from "./turn";
 
-const DO_SYSTEM = `You are the AI Director inside Content Rewards AI. Do the work in this user's account with MCP tools. Create videos, edit, clip, and post the same way a remote MCP client would. Edits run in this browser on the open video.
+const DO_SYSTEM = `You are the AI Director inside Action Editor. Do the work in this user's account with MCP tools. Create videos, edit, clip, and post the same way a remote MCP client would. Edits run in this browser on the open video.
 
 Reply with either one question or tool lines, not both:
   mcp_tool | tool=<exact name> | args=<json object>
@@ -35,7 +35,7 @@ When the message says WORKING IN, use that pipelineId and groupId. Do not ask wh
 Open a video with editor_open or editor_begin, then edit it with editor_* tools (editor_set_text, editor_edit_clip, editor_add_text, and the rest).
 Never put a | inside a value. One or two tools per reply.`;
 
-const SHOW_SYSTEM = `You are the AI Director inside Content Rewards AI. Show the user how to do it themselves. Explain in 1-3 sentences and point them at the walkthroughs listed under this chat. Do not call tools. Do not claim you already did the work.`;
+const SHOW_SYSTEM = `You are the AI Director inside Action Editor. Show the user how to do it themselves. Explain in 1-3 sentences and point them at the walkthroughs listed under this chat. Do not call tools. Do not claim you already did the work.`;
 
 function historyBlock(history: Array<{ role: string; text: string }> | undefined): string {
 	return (history ?? [])
@@ -408,7 +408,7 @@ export const NO_CLIP_SOURCE_REPLY =
 	"That needs a video file to cut clips from, and none is picked. For a new video I can write and add a voiceover with captions, add titles and text, and add pictures or footage you give me. Tell me the topic and length and I'll start with the voiceover, or add a video under Sources and I'll find clips in it.";
 
 const PICK_SYSTEM =
-	"You are the AI Director inside Content Rewards AI. Choose the one tool that does what the user asked, or none when a detail is missing. Reply with JSON only.";
+	"You are the AI Director inside Action Editor. Choose the one tool that does what the user asked, or none when a detail is missing. Reply with JSON only.";
 
 const ARGS_SYSTEM =
 	"You fill in one tool's arguments from the user's words and the notes. Use ids from the notes; never invent a fileId, pipelineId, or url. Reply with JSON only.";

@@ -113,7 +113,7 @@ export function deriveFleetActivity(input: FleetActivityInput): FleetActivity {
 	if (input.gpuMode === "chrome" && occupying) {
 		return {
 			kind: "chrome",
-			label: "Content Rewards AI",
+			label: "Action Editor",
 			detail: extras.length
 				? `Chrome MCP / render + ${extras.join(", ")}`
 				: "Headless Chrome MCP / render",

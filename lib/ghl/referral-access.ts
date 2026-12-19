@@ -2,7 +2,7 @@
  * Access + dunning math for HighLevel affiliate referrals.
  *
  * HighLevel trial is 14 days. During that window (and as soon as we see a
- * real lead email) they get Content Rewards AI. After the trial, access
+ * real lead email) they get Action Editor. After the trial, access
  * continues only if they pay HighLevel or the $39/mo HighLevel Access
  * plan. A referral who paid HighLevel for at least one month then fails
  * billing keeps access for HighLevel's one-month grace plus one more month

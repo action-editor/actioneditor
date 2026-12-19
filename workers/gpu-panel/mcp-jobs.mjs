@@ -482,7 +482,7 @@ export function sceneAccountSummary(args = {}) {
 }
 
 /**
- * Content Rewards tool → studio job. An account scene, including a walk of
+ * Action Editor tool → studio job. An account scene, including a walk of
  * one still, keeps the 3090 backend (text-to-video, talking
  * video, walk plus lip sync, draft). Stills use the 3090 batch, gate, and
  * compose. Mesh, rigging, and Blender rooms stay on Clore.

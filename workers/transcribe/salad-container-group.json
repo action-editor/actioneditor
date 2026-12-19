@@ -1,7 +1,7 @@
 {
 	"_note": "Salad container group for the transcription image. Fill gpu_classes from Salad's gpu-classes list when the group is created. Do not guess the GTX 1650 id. Strip underscore keys before POST.",
 	"name": "action-editor-transcribe",
-	"display_name": "Extensible Content Transcription",
+	"display_name": "Action Editor Transcription",
 	"container": {
 		"image": "ghcr.io/OWNER/action-editor-transcribe:transcribe",
 		"resources": {

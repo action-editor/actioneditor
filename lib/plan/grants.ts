@@ -211,7 +211,7 @@ function maxSocial(a: number | null, b: number | null): number | null {
 /**
  * Union of every grant the user holds, on top of Free. Order does not matter.
  * `extraFeatures` carries features kept beyond a membership, such as a Team
- * payer's Content Rewards.
+ * payer's catalog.
  */
 export function mergeGrants(
 	grants: ReadonlyArray<PlanGrants | null | undefined>,

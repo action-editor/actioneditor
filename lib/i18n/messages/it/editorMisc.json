@@ -277,7 +277,7 @@
 		"solo": "Traccia in solo"
 	},
 	"aiWindow": {
-		"connected": "Connesso alla tua scheda di Extensible Content. I modelli si caricano qui finché questa finestra resta aperta.",
+		"connected": "Connesso alla tua scheda di Action Editor. I modelli si caricano qui finché questa finestra resta aperta.",
 		"waiting": "Connessione alla scheda che ha aperto questa finestra…",
 		"orphan": "Questa finestra non è stata aperta dall’app. Aprila da Impostazioni → Modelli IA nella tua scheda.",
 		"disconnected": "La scheda si è disconnessa. Chiudi questa finestra o riaprila da Impostazioni → Modelli IA.",

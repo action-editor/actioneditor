@@ -58,7 +58,7 @@ export const workerFleetTools: ToolDef[] = [
 	{
 		name: "worker_fleet",
 		description:
-			"Support@ only. List Clore/Salad GPU boxes with lifecycle status, image family (ai-image-video, browser-editor, vision, transcribe) and the editor's LLM tier, shared vs user-managed (dedicated owner email/name), what they are doing (ComfyUI, Content Rewards AI Chrome work, livestream), llm ready/downloading/missing, the current mcp_jobs row, the box's SSH line and rental password (Clore boxes rented through the app), and its outbound RTMP dest (url+key live on the box, not Postgres). Optional instanceId. Does not return control URLs or tokens.",
+			"Support@ only. List Clore/Salad GPU boxes with lifecycle status, image family (ai-image-video, browser-editor, vision, transcribe) and the editor's LLM tier, shared vs user-managed (dedicated owner email/name), what they are doing (ComfyUI, Action Editor Chrome work, livestream), llm ready/downloading/missing, the current mcp_jobs row, the box's SSH line and rental password (Clore boxes rented through the app), and its outbound RTMP dest (url+key live on the box, not Postgres). Optional instanceId. Does not return control URLs or tokens.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",

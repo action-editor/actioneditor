@@ -67,7 +67,7 @@ async function ensureProduct(entry: CatalogEntry, existing: CatalogProduct[]): P
 			method: "POST",
 			body: {
 				name: entry.name,
-				description: `${entry.name} (Content Rewards AI)`,
+				description: `${entry.name} (Action Editor)`,
 				type: "SERVICE",
 				category: "SOFTWARE",
 			},

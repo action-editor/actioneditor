@@ -729,10 +729,10 @@ const pipelineVideo = {
 };
 
 test("pipeline files are material unless the user picked them or points at their footage", () => {
-	assert.equal(sourceStance("Make a 45 second slideshow about Content Rewards AI", "pipeline"), "material");
-	assert.equal(sourceStance("Make a 45 second slideshow about Content Rewards AI", "picked"), "subject");
-	assert.equal(sourceStance("Make a 45 second slideshow about Content Rewards AI", "none"), "subject");
-	assert.equal(sourceStance("Make a 45 second slideshow about Content Rewards AI", undefined), "subject");
+	assert.equal(sourceStance("Make a 45 second slideshow about Action Editor", "pipeline"), "material");
+	assert.equal(sourceStance("Make a 45 second slideshow about Action Editor", "picked"), "subject");
+	assert.equal(sourceStance("Make a 45 second slideshow about Action Editor", "none"), "subject");
+	assert.equal(sourceStance("Make a 45 second slideshow about Action Editor", undefined), "subject");
 	assert.equal(sourceStance("Make a slideshow from my videos", "pipeline"), "subject");
 	assert.equal(sourceStance("Turn this footage into a 30 second deck", "pipeline"), "subject");
 	assert.equal(sourceStance("Make the video 45 seconds", "pipeline"), "material");
@@ -745,14 +745,14 @@ test("a slideshow about a subject never sees the pipeline's unrelated videos, in
 	const prompts: Record<string, string[]> = { outline: [], slide: [], review: [] };
 	const run = (filesFrom: "pipeline" | "picked") =>
 		writeSlideDeck({
-			request: "Make 3 slides about Content Rewards AI",
+			request: "Make 3 slides about Action Editor",
 			files: [pipelineVideo],
 			filesFrom,
 			complete: async (step) => {
 				const kind = step.systemPrompt.startsWith("You plan") ? "outline" : step.systemPrompt.startsWith("You write") ? "slide" : "review";
 				prompts[kind].push(step.prompt);
 				if (kind === "outline") {
-					return JSON.stringify({ title: "Content Rewards AI", slides: [{ id: 1, point: "hook" }, { id: 2, point: "how" }, { id: 3, point: "start" }] });
+					return JSON.stringify({ title: "Action Editor", slides: [{ id: 1, point: "hook" }, { id: 2, point: "how" }, { id: 3, point: "start" }] });
 				}
 				if (kind === "slide") {
 					return JSON.stringify({ title: "A slide", lines: ["one", "two"], spoken: "Two sentences.", visual: "a picture", stat: null });
@@ -810,10 +810,10 @@ test("the review prompt fits the question queue's 12,000-character cap with six 
 
 test("a review that is refused keeps the written slides and places media by rules", async () => {
 	const deck = await writeSlideDeck({
-		request: "Make 3 slides about Content Rewards AI",
+		request: "Make 3 slides about Action Editor",
 		complete: async (step) => {
 			if (step.systemPrompt.startsWith("You plan")) {
-				return JSON.stringify({ title: "Content Rewards AI", slides: [{ id: 1, point: "hook" }, { id: 2, point: "how" }, { id: 3, point: "start" }] });
+				return JSON.stringify({ title: "Action Editor", slides: [{ id: 1, point: "hook" }, { id: 2, point: "how" }, { id: 3, point: "start" }] });
 			}
 			if (step.systemPrompt.startsWith("You write")) {
 				return JSON.stringify({ title: "A slide", lines: ["one", "two"], spoken: "Two sentences.", visual: "a picture", stat: null });
@@ -830,13 +830,13 @@ test("a review that is refused keeps the written slides and places media by rule
 test("with no files and no pipeline sources the deck is written from the request alone", async () => {
 	const prompts: string[] = [];
 	const deck = await writeSlideDeck({
-		request: "Make 3 slides about Content Rewards AI",
+		request: "Make 3 slides about Action Editor",
 		files: [],
 		filesFrom: "none",
 		complete: async (step) => {
 			prompts.push(step.prompt);
 			if (step.systemPrompt.startsWith("You plan")) {
-				return JSON.stringify({ title: "Content Rewards AI", slides: [{ id: 1, point: "hook" }, { id: 2, point: "how" }, { id: 3, point: "start" }] });
+				return JSON.stringify({ title: "Action Editor", slides: [{ id: 1, point: "hook" }, { id: 2, point: "how" }, { id: 3, point: "start" }] });
 			}
 			if (step.systemPrompt.startsWith("You write")) {
 				return JSON.stringify({ title: "A slide", lines: ["one", "two"], spoken: "Two sentences.", visual: "a picture", stat: null });
@@ -848,7 +848,7 @@ test("with no files and no pipeline sources the deck is written from the request
 		},
 	});
 	assert.ok(prompts.every((p) => !/SOURCES/.test(p)), "no source block anywhere");
-	assert.equal(deck.title, "Content Rewards AI");
+	assert.equal(deck.title, "Action Editor");
 	assert.equal(deck.slides.length, 3);
 	assert.ok(!deck.slides.some((s) => s.format === "clip"), "nothing to clip from");
 });

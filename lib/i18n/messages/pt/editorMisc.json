@@ -277,7 +277,7 @@
 		"solo": "Solo da faixa"
 	},
 	"aiWindow": {
-		"connected": "Conectado à sua aba do Extensible Content. Os modelos carregam aqui enquanto esta janela estiver aberta.",
+		"connected": "Conectado à sua aba do Action Editor. Os modelos carregam aqui enquanto esta janela estiver aberta.",
 		"waiting": "Conectando à aba que abriu esta janela…",
 		"orphan": "Esta janela não foi aberta pelo app. Abra-a em Configurações → Modelos de IA na sua aba.",
 		"disconnected": "A aba foi desconectada. Feche esta janela ou abra-a de novo em Configurações → Modelos de IA.",

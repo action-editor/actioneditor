@@ -277,7 +277,7 @@
 		"solo": "Mettre la piste en solo"
 	},
 	"aiWindow": {
-		"connected": "Connecté à votre onglet Extensible Content. Les modèles se chargent ici tant que cette fenêtre est ouverte.",
+		"connected": "Connecté à votre onglet Action Editor. Les modèles se chargent ici tant que cette fenêtre est ouverte.",
 		"waiting": "Connexion à l’onglet qui a ouvert cette fenêtre…",
 		"orphan": "Cette fenêtre n’a pas été ouverte depuis l’application. Ouvrez-la depuis Paramètres → Modèles d’IA dans votre onglet.",
 		"disconnected": "L’onglet s’est déconnecté. Fermez cette fenêtre ou rouvrez-la depuis Paramètres → Modèles d’IA.",

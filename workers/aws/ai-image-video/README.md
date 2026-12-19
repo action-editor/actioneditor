@@ -1,6 +1,6 @@
 # AI Generation Machine on AWS
 
-This AMI is Content Rewards AI's image and video generation stack. It is the same
+This AMI is Action Editor's image and video generation stack. It is the same
 ComfyUI workflows and job code the app runs on its own GPUs, with a web panel
 and an MCP / REST endpoint, all on your own EC2 instance. You pay AWS by the
 hour. Nothing on the instance signs in to, or sends your work to, Content
@@ -94,7 +94,7 @@ still needs the key.
 The **Fast Start** listing ships without the model weights, so the image (and the
 disk you pay for) is smaller and the first job starts in minutes instead of about
 an hour. On the first boot, `ec-models` downloads the weights (about 134 GB) from
-Content Rewards AI's Amazon S3 bucket in your instance's Region:
+Action Editor's Amazon S3 bucket in your instance's Region:
 
 - **This product requires an internet connection (or an S3 gateway endpoint and a
   route to our model service) on its first boot.** The following are downloaded on

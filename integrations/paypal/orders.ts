@@ -32,7 +32,7 @@ export async function startPayPalOrder(
 		customId: userId,
 		amount: entry.amount,
 		currency: entry.currency,
-		description: entry.key === "ACCESS" ? entry.name : `${entry.name} (Content Rewards AI)`,
+		description: entry.key === "ACCESS" ? entry.name : `${entry.name} (Action Editor)`,
 	});
 	await reportOrder(supabase, {
 		provider: PAYPAL,

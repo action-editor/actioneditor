@@ -1,7 +1,7 @@
 {
 	"_note": "Salad container group for the vision image. Fill gpu_classes from Salad's gpu-classes list with 12 GB classes whose nodes run driver 550+ (CUDA 12.4). Strip underscore keys before POST. WORKER_CONTROL_URL is this group's access domain, so editor_compare_media can reach /control/compare.",
 	"name": "action-editor-vision",
-	"display_name": "Extensible Content Vision",
+	"display_name": "Action Editor Vision",
 	"container": {
 		"image": "ghcr.io/OWNER/action-editor-vision:vision",
 		"resources": {

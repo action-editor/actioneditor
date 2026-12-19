@@ -2,7 +2,7 @@
 	"title": "Settings",
 	"languageHeading": "Language",
 	"emailUpdates": "Email updates",
-	"emailUpdatesHint": "Choose whether Content Rewards AI emails you. Changes take effect right away.",
+	"emailUpdatesHint": "Choose whether Action Editor emails you. Changes take effect right away.",
 	"storage": {
 		"heading": "Storage connections",
 		"hint": "Connect your own Dropbox, Google Drive, Amazon S3 or Hugging Face account to save files there. Dropbox, S3 and Hugging Face connections also read the private links and folders you paste; a Google Drive link has to be shared with “Anyone with the link”. What you enter is kept encrypted and is never shown again.",

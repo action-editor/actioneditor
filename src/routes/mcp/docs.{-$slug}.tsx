@@ -43,7 +43,7 @@ const getMcpDocsPage = createServerFn({ method: "GET" })
 
 		const markdown = readMcpDocMarkdown(docSlug);
 		return {
-			title: `${doc.name} — Extensible Content MCP`,
+			title: `${doc.name} — Action Editor MCP`,
 			description: doc.description,
 			view: "doc",
 			name: doc.name,

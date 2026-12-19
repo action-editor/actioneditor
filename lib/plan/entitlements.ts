@@ -200,7 +200,7 @@ function isFeature(value: unknown): value is Feature {
 }
 
 interface StoredEntitlementRow {
-	/** Features kept beyond any membership (a Team payer's Content Rewards). */
+	/** Features kept beyond any membership (a Team payer's catalog). */
 	permanentFeatures: Feature[];
 	/** Null when the row is missing or unreadable, which never starts grace. */
 	grace: StoredGraceState | null;

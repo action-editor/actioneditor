@@ -277,7 +277,7 @@
 		"solo": "Solo track"
 	},
 	"aiWindow": {
-		"connected": "Connected to your Extensible Content tab. Models load here while this window is open.",
+		"connected": "Connected to your Action Editor tab. Models load here while this window is open.",
 		"waiting": "Connecting to the tab that opened this window…",
 		"orphan": "This window was not opened from the app. Open it from Settings → AI Models in your tab.",
 		"disconnected": "The tab disconnected. Close this window, or reopen it from Settings → AI Models.",
