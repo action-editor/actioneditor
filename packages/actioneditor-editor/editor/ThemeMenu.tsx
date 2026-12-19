@@ -118,20 +118,42 @@ export function ThemeMenuItems() {
   );
 }
 
+/**
+ * A switch drawn without a <button> of its own, for a row that is already a button: Switch is a
+ * <button>, and one inside another is invalid HTML (React warns, and hydration can break).
+ * Same look as Switch at scale-75; the row button carries role="switch" and aria-checked.
+ */
+function SwitchLook({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden
+      data-state={checked ? "checked" : "unchecked"}
+      className="inline-flex h-6 w-11 shrink-0 scale-75 items-center rounded-full border-2 border-transparent transition-colors data-[state=checked]:bg-primary data-[state=unchecked]:bg-input"
+    >
+      <span
+        data-state={checked ? "checked" : "unchecked"}
+        className="block h-5 w-5 rounded-full bg-background shadow-lg transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+      />
+    </span>
+  );
+}
+
 /** For the phone menu, which is a list of plain buttons. */
 export function ThemeMenuButtons({ buttonClassName }: { buttonClassName: string }) {
   const s = useThemeSwitches();
   const t = useTranslations("themeMenu");
   return (
     <>
-      <button type="button" onClick={s.toggleDark} className={buttonClassName}>
+      <button type="button" role="switch" aria-checked={s.dark} onClick={s.toggleDark} className={buttonClassName}>
         <Moon size={16} className="text-text-secondary" />
         <span className="flex-1 text-left">{t("darkMode")}</span>
-        <Switch checked={s.dark} tabIndex={-1} aria-hidden className="pointer-events-none scale-75" />
+        <SwitchLook checked={s.dark} />
       </button>
       <TextSizeChoice iconSize={16} />
       <button
         type="button"
+        role="switch"
+        aria-checked={s.onAccount}
         onClick={s.toggleAccount}
         disabled={s.accountDisabled}
         className={`${buttonClassName} disabled:opacity-50`}
@@ -141,13 +163,7 @@ export function ThemeMenuButtons({ buttonClassName }: { buttonClassName: string 
           <span>{t("saveToAccount")}</span>
           <span className="text-11px text-text-muted">{s.accountNote}</span>
         </span>
-        <Switch
-          checked={s.onAccount}
-          disabled={s.accountDisabled}
-          tabIndex={-1}
-          aria-hidden
-          className="pointer-events-none scale-75"
-        />
+        <SwitchLook checked={s.onAccount} />
       </button>
     </>
   );
