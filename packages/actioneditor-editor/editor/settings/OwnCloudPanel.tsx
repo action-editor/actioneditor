@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Cloud, ExternalLink, Loader2, Power, Unlink } from "lucide-react";
+import { Cloud, ExternalLink, Loader2, Power, Sparkles, Unlink } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { getEditorHost } from "@/packages/editor-host";
 import { Button, Input, Label } from "@actioneditor/ui";
+import { deviceHuggingFaceToken, listDeviceComputeConnections } from "@/lib/compute/device";
+import { HF_BASE_SCOPES, HfSignInReplaced, HF_SPACE_SCOPE, signInWithHuggingFace } from "@/lib/compute/hf-oauth";
+import { createWorkerSpace, hfAccountOf } from "@/lib/compute/hf-worker-space";
 import { toast } from "../../stores/notification-store";
 
 /**
@@ -35,6 +38,12 @@ interface Setup {
 
 const API = "/api/user/own-cloud";
 
+/** The account's Hugging Face sign-in as Settings → Connections keeps it (app/api/user/compute-connections). */
+interface HfOnAccount {
+  method: string;
+  scopes?: string[];
+}
+
 async function call(method: string, body?: unknown, query = ""): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const res = await fetch(`${API}${query}`, {
     method,
@@ -58,6 +67,24 @@ export function OwnCloudPanel() {
   const [spaceUrl, setSpaceUrl] = useState("");
   const [modalUrl, setModalUrl] = useState("");
   const [modalSecret, setModalSecret] = useState("");
+  // For "Set up my Space": the site's Hugging Face app and the account's sign-in, read up front so the
+  // sign-in popup (when one is needed) opens on the click itself.
+  const [hfClientId, setHfClientId] = useState<string | null>(null);
+  const [hfOnAccount, setHfOnAccount] = useState<HfOnAccount | null>(null);
+  const [hfSignInFirst, setHfSignInFirst] = useState(false);
+
+  const readHf = useCallback(async () => {
+    const res = await fetch("/api/user/compute-connections", { credentials: "same-origin" }).catch(() => null);
+    const data = res?.ok ? ((await res.json().catch(() => null)) as Record<string, unknown> | null) : null;
+    if (!data) return;
+    setHfClientId(typeof data.huggingFaceClientId === "string" ? data.huggingFaceClientId : null);
+    const providers = (data.providers as { id?: string; connection: HfOnAccount | null }[]) ?? [];
+    setHfOnAccount(providers.find((p) => p.id === "huggingface")?.connection ?? null);
+  }, []);
+
+  useEffect(() => {
+    if (accountKept) void readHf();
+  }, [accountKept, readHf]);
 
   const refresh = useCallback(async () => {
     const { ok, data } = await call("GET");
@@ -88,6 +115,76 @@ export function OwnCloudPanel() {
     },
     [refresh, t],
   );
+
+  /**
+   * "Set up my Space" (lib/compute/hf-worker-space.ts): copies our worker Space into the person's
+   * Hugging Face account with a new Action Editor key as its secret, and saves its address. A sign-in
+   * kept on the account: our server does it. One kept in this browser: this tab does it, so that token
+   * stays here. No sign-in yet (or one that may not create a Space): signs in first, onto the account.
+   */
+  const setUpSpace = () =>
+    run(
+      "hf-create",
+      async () => {
+        const onDevice = listDeviceComputeConnections().find((c) => c.provider === "huggingface");
+        const mayCreate = (scopes?: readonly string[]) => (scopes ?? []).includes(HF_SPACE_SCOPE);
+        const accountNeedsSignIn = !hfOnAccount || (hfOnAccount.method === "oauth" && !mayCreate(hfOnAccount.scopes));
+        if (onDevice && !hfOnAccount && !hfSignInFirst) return setUpSpaceHere();
+        if (accountNeedsSignIn || hfSignInFirst) {
+          if (!hfClientId) return { ok: false, data: { error: t("hf.oneClickNoApp") } };
+          let tokens: Awaited<ReturnType<typeof signInWithHuggingFace>>;
+          try {
+            tokens = await signInWithHuggingFace({ clientId: hfClientId, scopes: [...HF_BASE_SCOPES, HF_SPACE_SCOPE] });
+          } catch (e) {
+            if (e instanceof HfSignInReplaced) return { ok: false, data: { error: t("hf.oneClickCancelled") } };
+            return { ok: false, data: { error: e instanceof Error ? e.message : t("failed") } };
+          }
+          const saved = await fetch("/api/user/compute-connections", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+              provider: "huggingface",
+              oauth: {
+                access_token: tokens.accessToken,
+                refresh_token: tokens.refreshToken,
+                expires_in: tokens.expiresAt ? Math.round((tokens.expiresAt - Date.now()) / 1000) : undefined,
+                scope: tokens.scopes.join(" "),
+              },
+            }),
+          }).catch(() => null);
+          if (!saved?.ok) {
+            const said = saved ? ((await saved.json().catch(() => ({}))) as { error?: unknown }).error : null;
+            return { ok: false, data: { error: typeof said === "string" ? said : t("failed") } };
+          }
+          setHfSignInFirst(false);
+          await readHf();
+        }
+        const made = await call("POST", { host: "hf_space", action: "create" });
+        // A sign-in that may not create a Space: the next press signs in again, asking for it.
+        if (!made.ok && made.data.code === "needs_scope") setHfSignInFirst(true);
+        return made;
+      },
+      t("hf.oneClickDone"),
+    );
+
+  /** The same with a Hugging Face sign-in kept in this browser's key vault. */
+  const setUpSpaceHere = async (): Promise<{ ok: boolean; data: Record<string, unknown> }> => {
+    const vault = await import("../../services/secure-storage");
+    const token = await deviceHuggingFaceToken(vault, { hfClientId: async () => hfClientId });
+    if (!token.ok) return { ok: false, data: { error: token.message } };
+    const account = await hfAccountOf(token.token);
+    if (!account) return { ok: false, data: { error: t("hf.oneClickSignInAgain") } };
+    const key = await call("POST", { host: "hf_space", action: "key" });
+    if (!key.ok || typeof key.data.key !== "string" || typeof key.data.appUrl !== "string") return key.ok ? { ok: false, data: {} } : key;
+    const made = await createWorkerSpace({ token: token.token, account, apiKey: key.data.key, appUrl: key.data.appUrl });
+    if (!made.ok) {
+      // The key was made for this Space only: it goes with the attempt.
+      await fetch(`/api/api-keys?id=${encodeURIComponent(String(key.data.keyId))}`, { method: "DELETE", credentials: "same-origin" }).catch(() => null);
+      return { ok: false, data: { error: made.message } };
+    }
+    return call("PUT", { host: "hf_space", spaceUrl: made.spaceUrl });
+  };
 
   if (!accountKept) {
     return (
@@ -215,6 +312,12 @@ export function OwnCloudPanel() {
       <div className="space-y-2 rounded-md border border-border p-3">
         <h4 className="text-sm font-medium">Hugging Face</h4>
         <p className="text-xs text-text-secondary">{t("hf.about")}</p>
+        <Button size="sm" disabled={busy != null} onClick={() => void setUpSpace()}>
+          {busy === "hf-create" ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <Sparkles className="w-3 h-3" aria-hidden="true" />}
+          {byHost("hf_space") ? t("hf.oneClickAgain") : t("hf.oneClick")}
+        </Button>
+        <p className="text-xs text-text-secondary">{t("hf.oneClickAbout")}</p>
+        <p className="text-xs text-text-secondary">{t("hf.manual")}</p>
         {link(setup?.hfSpaceUrl ? `${setup.hfSpaceUrl}?duplicate=true` : null, t("hf.duplicate"))}
         <p className="text-xs text-text-secondary">{t("hf.secret")}</p>
         {status(byHost("hf_space"))}

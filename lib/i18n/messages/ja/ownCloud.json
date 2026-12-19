@@ -30,6 +30,14 @@
 	},
 	"hf": {
 		"about": "Hugging Face の PRO プラン（月 9 ドル）が必要です。Hugging Face は無料アカウントではこの種類の Space を実行しなくなりました。PRO なら無料の CPU ハードウェアで編集と書き出しができますが、GPU より遅く、大きい AI モデルは動きません。",
+		"oneClick": "自分の Space をセットアップ",
+		"oneClickAgain": "新しい Space をセットアップ",
+		"oneClickAbout": "必要なら Hugging Face にサインインし、新しい Action Editor API キーを入れた状態で、あなたの Hugging Face アカウントに当社の Space のコピーを作り、ここに接続します。Hugging Face アカウントは PRO が必要です。",
+		"oneClickDone": "Hugging Face で Space を作成中です。数分で起動し、ここに準備完了と表示されます。",
+		"oneClickNoApp": "このサイトには Hugging Face のサインインが設定されていません。下の手順を使ってください。",
+		"oneClickCancelled": "Hugging Face のサインインは新しいサインインに置き換えられました。",
+		"oneClickSignInAgain": "このブラウザーに保存された Hugging Face のサインインが受け付けられませんでした。接続で Hugging Face をもう一度接続してください。",
+		"manual": "または手動で行う:",
 		"duplicate": "Space を複製",
 		"secret": "Hugging Face に求められたら、AE_API_KEY という名前のシークレットに Action Editor の API キーを追加してください（アカウントメニューの「API キーと MCP アクセス」）。",
 		"address": "Space のアドレス"

@@ -1,10 +1,15 @@
 import { cookies } from "@/src/web/request";
 import { hfStudioConnection } from "@/lib/compute/hf-studio-call";
+import { createWorkerSpace, hfAccountOf } from "@/lib/compute/hf-worker-space";
+import { personSessionRefusal } from "@/lib/auth/person-session";
+import { generateApiKey } from "@/lib/mcp/api-key";
+import { EDITOR_SPACE_TO_DUPLICATE } from "@/lib/node-link/browser-spaces";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import {
 	listOwnCloudConnections,
 	loadOwnCloudMachine,
 	ownCloudRunpodEnv,
+	ownCloudAppBaseUrl,
 	ownCloudRunpodImage,
 	sealOwnCloudSecret,
 	stopOwnCloud,
@@ -29,6 +34,12 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  *        { host: "hf_space", spaceUrl }
  *        { host: "modal", wakeUrl, wakeSecret }
  * POST   { host, action: "wake" | "stop" }
+ *        { host: "hf_space", action: "create" }   "Set up my Space": copies our worker Space into the
+ *        account's own Hugging Face account with its Hugging Face sign-in (lib/compute/hf-worker-space.ts),
+ *        with a new Action Editor key as its secret, and saves its address → { ok, spaceId, spaceUrl }.
+ *        409 { code: "not_connected" | "needs_scope" | "needs_pro" | … } with the words to show.
+ *        { host: "hf_space", action: "key" }   a new key named for the Space, for a tab that makes the
+ *        Space itself with a sign-in kept in that browser → { key, keyId, appUrl }
  * DELETE ?host=…   RunPod: the pod is terminated (no more storage charges)
  *
  * Session cookie only; secrets are stored encrypted and never returned.
@@ -104,7 +115,7 @@ export async function GET() {
 			connections,
 			setup: {
 				runpodReferralUrl: process.env.RUNPOD_REFERRAL_URL || "https://runpod.io",
-				hfSpaceUrl: process.env.OWN_CLOUD_HF_SPACE_URL || null,
+				hfSpaceUrl: process.env.OWN_CLOUD_HF_SPACE_URL || EDITOR_SPACE_TO_DUPLICATE,
 				modalAppUrl: process.env.OWN_CLOUD_MODAL_APP_URL || null,
 				gpus: RUNPOD_GPU_CHOICES,
 			},
@@ -202,6 +213,22 @@ export async function POST(request: Request) {
 	const body = ((await request.json().catch(() => null)) ?? {}) as { host?: unknown; action?: unknown };
 	if (!isOwnCloudHost(body.host)) return bad("Choose RunPod, Hugging Face or Modal.");
 	const supabase = getServiceSupabase();
+	if (body.host === "hf_space" && (body.action === "key" || body.action === "create")) {
+		// A box's session never makes keys (as for /api/api-keys).
+		const refused = await personSessionRefusal((await cookies()).get(SESSION_COOKIE)?.value);
+		if (refused) return refused;
+	}
+	if (body.host === "hf_space" && body.action === "key") {
+		let appUrl: string;
+		try {
+			appUrl = ownCloudAppBaseUrl();
+		} catch (e) {
+			return bad(e instanceof Error ? e.message : "This site has no public address set.", 500);
+		}
+		const made = await newSpaceKey(userId);
+		return made ? Response.json({ key: made.key, keyId: made.id, appUrl }, { headers: NO_STORE }) : bad("Could not make an API key. Try again.", 500);
+	}
+	if (body.host === "hf_space" && body.action === "create") return createSpace(userId);
 	const conn = (await listOwnCloudConnections(supabase, userId)).find((c) => c.host === body.host);
 	if (!conn) return bad("That machine is not connected.", 404);
 	if (body.action === "stop") {
@@ -215,6 +242,46 @@ export async function POST(request: Request) {
 	if (body.action !== "wake") return bad("action must be wake or stop.");
 	const woke = await wakeOwnCloud(supabase, { ...conn, lastWakeAt: null });
 	return woke.error ? bad(woke.error, 502) : Response.json({ ok: true }, { headers: NO_STORE });
+}
+
+/** An Action Editor key for one Space: the raw key comes back once, as for API Keys & MCP Access. */
+async function newSpaceKey(userId: string): Promise<{ key: string; id: string } | null> {
+	const { key, hash, prefix } = generateApiKey();
+	const { data, error } = await getServiceSupabase()
+		.from("api_keys")
+		.insert({ user_id: userId, name: "Hugging Face Space", key_hash: hash, key_prefix: prefix })
+		.select("id")
+		.single();
+	return error || !data ? null : { key, id: String(data.id) };
+}
+
+async function createSpace(userId: string): Promise<Response> {
+	const refuse = (code: string, error: string) => Response.json({ code, error }, { status: 409, headers: NO_STORE });
+	const connection = await hfStudioConnection(userId).catch(() => null);
+	if (!connection) return refuse("not_connected", "Connect Hugging Face first.");
+	const account = await hfAccountOf(connection.token);
+	if (!account) return refuse("needs_scope", "Hugging Face did not accept this sign-in. Connect Hugging Face again.");
+	let appUrl: string;
+	try {
+		appUrl = ownCloudAppBaseUrl();
+	} catch (e) {
+		return bad(e instanceof Error ? e.message : "This site has no public address set.", 500);
+	}
+	const key = await newSpaceKey(userId);
+	if (!key) return bad("Could not make an API key. Try again.", 500);
+	const made = await createWorkerSpace({ token: connection.token, account, apiKey: key.key, appUrl });
+	if (!made.ok) {
+		// The key was made for this Space only: it goes with the attempt.
+		await getServiceSupabase().from("api_keys").update({ revoked_at: new Date().toISOString() }).eq("id", key.id).eq("user_id", userId);
+		return refuse(made.reason, made.message);
+	}
+	try {
+		await saveConnection(userId, "hf_space", { wake_url: made.spaceUrl });
+	} catch (e) {
+		console.error("[own-cloud] Space made but not saved:", e);
+		return bad(`Your Space ${made.spaceId} was made, but saving its address failed. Paste ${made.spaceUrl} below.`, 500);
+	}
+	return Response.json({ ok: true, spaceId: made.spaceId, spaceUrl: made.spaceUrl }, { headers: NO_STORE });
 }
 
 export async function DELETE(request: Request) {

@@ -30,6 +30,14 @@
 	},
 	"hf": {
 		"about": "Hugging Face का PRO प्लान ($9 प्रति माह) चाहिए: Hugging Face अब मुफ़्त खातों पर इस तरह का Space नहीं चलाता। PRO के साथ, इसका मुफ़्त CPU हार्डवेयर एडिटिंग और एक्सपोर्ट संभालता है, GPU से धीमे, और बड़ा AI मॉडल नहीं चलता।",
+		"oneClick": "मेरा Space सेट करें",
+		"oneClickAgain": "नया Space सेट करें",
+		"oneClickAbout": "ज़रूरत हो तो Hugging Face में साइन इन करता है, आपके Hugging Face खाते में हमारे Space की आपकी अपनी कॉपी बनाता है जिसमें नई Action Editor API कुंजी पहले से होती है, और उसे यहाँ जोड़ता है। आपके Hugging Face खाते में PRO होना चाहिए।",
+		"oneClickDone": "आपका Space Hugging Face पर बन रहा है। यह कुछ मिनटों में शुरू होगा और फिर यहाँ तैयार दिखेगा।",
+		"oneClickNoApp": "इस साइट पर Hugging Face साइन-इन सेट नहीं है। नीचे दिए चरण अपनाएँ।",
+		"oneClickCancelled": "Hugging Face साइन-इन की जगह नए साइन-इन ने ले ली।",
+		"oneClickSignInAgain": "Hugging Face ने इस ब्राउज़र में रखा साइन-इन स्वीकार नहीं किया। कनेक्शन में Hugging Face फिर से जोड़ें।",
+		"manual": "या इसे खुद करें:",
 		"duplicate": "हमारा Space डुप्लिकेट करें",
 		"secret": "जब Hugging Face पूछे, तो AE_API_KEY नाम का एक सीक्रेट जोड़ें जिसमें Action Editor की API कुंजी हो (खाता मेनू में API कुंजियाँ और MCP एक्सेस)।",
 		"address": "आपके Space का पता"

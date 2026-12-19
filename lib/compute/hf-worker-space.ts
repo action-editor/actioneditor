@@ -1,0 +1,105 @@
+/**
+ * "Set up my Space": copies our public worker Space (EDITOR_SPACE_TO_DUPLICATE) into the person's
+ * own Hugging Face account with their Hugging Face sign-in, with the Action Editor key it links
+ * with already set as its AE_API_KEY secret, and this site's address as AE_APP_URL. Replaces the
+ * manual Duplicate → paste a key → paste the address steps of Settings → Your own cloud machine.
+ *
+ * Our server runs it for a sign-in kept on the account (app/api/user/own-cloud, action "create");
+ * the tab runs it for one kept in this browser (OwnCloudPanel), so that token never reaches us.
+ * Needs the contribute-repos scope (creating a repository; HF_SPACE_SCOPE in hf-oauth.ts).
+ *
+ * Pure apart from the fetch it is given; tested in test/hf-worker-space.test.ts.
+ */
+
+import { EDITOR_SPACE_TO_DUPLICATE } from "@/lib/node-link/browser-spaces";
+
+const HUB = "https://huggingface.co";
+
+/** The template's id (owner/name), from its address. */
+export const WORKER_SPACE_TEMPLATE_ID = EDITOR_SPACE_TO_DUPLICATE.replace(/^https:\/\/huggingface\.co\/spaces\//, "");
+
+/** The new Space's name; a taken name moves on to name-2, name-3, … */
+export const WORKER_SPACE_NAME = "action-editor-worker";
+const MAX_TRIES = 5;
+
+type FetchLike = typeof fetch;
+
+export type WorkerSpaceResult =
+	| { ok: true; spaceId: string; spaceUrl: string }
+	| { ok: false; reason: "needs_pro" | "needs_scope" | "taken" | "refused" | "unreachable"; message: string };
+
+export interface HfAccount {
+	name: string;
+	isPro: boolean;
+}
+
+const UNREACHABLE = { ok: false, reason: "unreachable", message: "Hugging Face did not answer. Try again in a minute." } as const;
+
+/** The token's account and whether it has PRO (Hugging Face runs Docker Spaces only on paid accounts). */
+export async function hfAccountOf(token: string, fetchImpl: FetchLike = fetch): Promise<HfAccount | null> {
+	const res = await fetchImpl(`${HUB}/api/whoami-v2`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+	if (!res?.ok) return null;
+	const body = (await res.json().catch(() => null)) as { name?: unknown; isPro?: unknown } | null;
+	return typeof body?.name === "string" && body.name ? { name: body.name, isPro: body.isPro === true } : null;
+}
+
+/** The Space's own address, as Hugging Face names it: owner-name.hf.space, lower case, dots and underscores as dashes. */
+export function workerSpaceUrl(spaceId: string): string {
+	return `https://${spaceId.replace(/[/_.]/g, "-").toLowerCase()}.hf.space`;
+}
+
+/** The candidate names, in order. */
+export function workerSpaceNames(): string[] {
+	return Array.from({ length: MAX_TRIES }, (_, i) => (i === 0 ? WORKER_SPACE_NAME : `${WORKER_SPACE_NAME}-${i + 1}`));
+}
+
+/**
+ * Duplicates the template into `account`'s namespace. `apiKey` is the Action Editor key the Space
+ * links with (made for it just before); `appUrl` the site it links to.
+ */
+export async function createWorkerSpace(
+	opts: { token: string; account: HfAccount; apiKey: string; appUrl: string },
+	fetchImpl: FetchLike = fetch,
+): Promise<WorkerSpaceResult> {
+	if (!opts.account.isPro) {
+		return {
+			ok: false,
+			reason: "needs_pro",
+			message: "Hugging Face runs this kind of Space only on paid accounts. Get Hugging Face PRO ($9 a month), then press Set up again.",
+		};
+	}
+	for (const name of workerSpaceNames()) {
+		const spaceId = `${opts.account.name}/${name}`;
+		const res = await fetchImpl(`${HUB}/api/spaces/${WORKER_SPACE_TEMPLATE_ID}/duplicate`, {
+			method: "POST",
+			headers: { authorization: `Bearer ${opts.token}`, "content-type": "application/json" },
+			body: JSON.stringify({
+				repository: spaceId,
+				hardware: "cpu-basic",
+				secrets: [{ key: "AE_API_KEY", value: opts.apiKey, description: "Your Action Editor API key (made by Set up my Space)" }],
+				variables: [{ key: "AE_APP_URL", value: opts.appUrl }],
+			}),
+			signal: AbortSignal.timeout(60_000),
+		}).catch(() => null);
+		if (!res) return UNREACHABLE;
+		if (res.ok) return { ok: true, spaceId, spaceUrl: workerSpaceUrl(spaceId) };
+		if (res.status === 409) continue;
+		const said = await res
+			.json()
+			.then((b: { error?: unknown }) => (typeof b?.error === "string" ? b.error : ""))
+			.catch(() => "");
+		if (res.status === 401 || res.status === 403) {
+			return {
+				ok: false,
+				reason: "needs_scope",
+				message: "This Hugging Face sign-in may not create a Space. Press Set up again and allow creating repositories.",
+			};
+		}
+		return { ok: false, reason: "refused", message: `Hugging Face refused to make the Space${said ? `: ${said}` : ` (${res.status})`}.` };
+	}
+	return {
+		ok: false,
+		reason: "taken",
+		message: `Your Hugging Face account already has Spaces named ${WORKER_SPACE_NAME} through ${WORKER_SPACE_NAME}-${MAX_TRIES}. Delete one you no longer use, then press Set up again.`,
+	};
+}

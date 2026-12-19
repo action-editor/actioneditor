@@ -30,6 +30,14 @@
 	},
 	"hf": {
 		"about": "需要 Hugging Face PRO 方案（每月 9 美元）：Hugging Face 已不再为免费账户运行这类 Space。有了 PRO，其免费 CPU 硬件可以处理编辑和导出，但比 GPU 慢，较大的 AI 模型无法运行。",
+		"oneClick": "设置我的 Space",
+		"oneClickAgain": "设置新的 Space",
+		"oneClickAbout": "需要时登录 Hugging Face,在你的 Hugging Face 账号中创建我们 Space 的副本,并预先放入新的 Action Editor API 密钥,然后在这里连接。你的 Hugging Face 账号需要 PRO。",
+		"oneClickDone": "正在 Hugging Face 上创建你的 Space。几分钟后启动,随后在这里显示为就绪。",
+		"oneClickNoApp": "此网站没有设置 Hugging Face 登录。请改用下面的步骤。",
+		"oneClickCancelled": "Hugging Face 登录已被更新的登录取代。",
+		"oneClickSignInAgain": "Hugging Face 不接受此浏览器中保存的登录。请在“连接”中重新连接 Hugging Face。",
+		"manual": "或者手动操作:",
 		"duplicate": "复制我们的 Space",
 		"secret": "当 Hugging Face 提示时，添加一个名为 AE_API_KEY 的密钥，填入 Action Editor 的 API 密钥（在账户菜单的「API 密钥和 MCP 访问」中）。",
 		"address": "你的 Space 地址"

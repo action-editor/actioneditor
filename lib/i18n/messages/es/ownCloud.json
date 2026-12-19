@@ -30,6 +30,14 @@
 	},
 	"hf": {
 		"about": "Necesita el plan PRO de Hugging Face (9 $ al mes): Hugging Face ya no ejecuta este tipo de Space en cuentas gratuitas. Con PRO, su hardware de CPU gratuito se encarga de la edición y las exportaciones, más despacio que una GPU, y el modelo de IA más grande no funciona.",
+		"oneClick": "Configurar mi Space",
+		"oneClickAgain": "Configurar un Space nuevo",
+		"oneClickAbout": "Inicia sesión en Hugging Face si hace falta, crea tu propia copia de nuestro Space en tu cuenta de Hugging Face con una nueva clave de API de Action Editor ya incluida y lo conecta aquí. Tu cuenta de Hugging Face necesita PRO.",
+		"oneClickDone": "Tu Space se está creando en Hugging Face. Arranca en unos minutos y luego aparece aquí como listo.",
+		"oneClickNoApp": "Este sitio no tiene configurado el inicio de sesión con Hugging Face. Sigue los pasos de abajo.",
+		"oneClickCancelled": "El inicio de sesión en Hugging Face fue reemplazado por uno más reciente.",
+		"oneClickSignInAgain": "Hugging Face no aceptó el inicio de sesión guardado en este navegador. Vuelve a conectar Hugging Face en Conexiones.",
+		"manual": "O hazlo a mano:",
 		"duplicate": "Duplicar nuestro Space",
 		"secret": "Cuando Hugging Face lo pida, añade un secreto llamado AE_API_KEY con una clave API de Action Editor (Claves API y acceso MCP, en el menú de la cuenta).",
 		"address": "Dirección de tu Space"

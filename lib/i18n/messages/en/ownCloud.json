@@ -30,6 +30,14 @@
 	},
 	"hf": {
 		"about": "Needs a Hugging Face PRO plan ($9 a month): Hugging Face no longer runs this kind of Space on free accounts. With PRO, its free CPU hardware handles editing and exports, more slowly than a GPU, and the larger AI model doesn't run.",
+		"oneClick": "Set up my Space",
+		"oneClickAgain": "Set up a new Space",
+		"oneClickAbout": "Signs in to Hugging Face if needed, makes your own copy of our Space in your Hugging Face account with a new Action Editor API key already in it, and connects it here. Your Hugging Face account needs PRO.",
+		"oneClickDone": "Your Space is being made on Hugging Face. It starts in a few minutes and then shows as ready here.",
+		"oneClickNoApp": "This site has no Hugging Face sign-in set up. Use the steps below instead.",
+		"oneClickCancelled": "The Hugging Face sign-in was replaced by a newer one.",
+		"oneClickSignInAgain": "Hugging Face did not accept the sign-in kept in this browser. Connect Hugging Face again in Connections.",
+		"manual": "Or do it by hand:",
 		"duplicate": "Duplicate our Space",
 		"secret": "When Hugging Face asks, add a secret named AE_API_KEY with an Action Editor API key (API Keys & MCP Access, in the account menu).",
 		"address": "Your Space address"
