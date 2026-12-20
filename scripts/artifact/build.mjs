@@ -161,7 +161,15 @@ const leftOut = [];
 // What the shared copy carries in parts anyway: asking the person for these stops everyday work
 // (transcribing reads a video's sound with lib/ffmpeg; the editor decodes with ffmpeg-core/st,
 // since the artifact's frame is not cross-origin isolated and never takes the mt build).
-const SHARED_IN_PARTS = new Set(["lib/ffmpeg-core/st/ffmpeg-core.wasm"]);
+const SHARED_IN_PARTS = new Set([
+	"lib/ffmpeg-core/st/ffmpeg-core.wasm",
+	// MediaPipe's models (12.9 MiB in all), a type the artifact does not serve under its own name:
+	// face finding (reframe follows the speaker), person cut-out, body pose, object finding.
+	"lib/mediapipe/blaze_face_short_range.tflite",
+	"lib/mediapipe/selfie_segmenter.tflite",
+	"lib/mediapipe/pose_landmarker_lite.task",
+	"lib/mediapipe/efficientdet_lite0.tflite",
+]);
 // Files the shared copy answers with another, byte-identical one it carries (bridge.js: ALIAS).
 // lib/ffmpeg's core is the same build as ffmpeg-core/st's; carrying both cost 24 MB of the 256 MiB.
 const SHARED_ALIASES = SHARED ? { "lib/ffmpeg/ffmpeg-core.wasm": "lib/ffmpeg-core/st/ffmpeg-core.wasm" } : {};
