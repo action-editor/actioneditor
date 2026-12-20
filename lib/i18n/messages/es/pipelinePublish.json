@@ -413,6 +413,22 @@
 			"generate": "La generación automática está en pausa. No empieza nada hasta que la reanudes.",
 			"post": "La publicación automática está en pausa. No se programan publicaciones nuevas hasta que la reanudes.",
 			"resume": "Reanudar"
+		},
+		"tabAuto": {
+			"title": "Generación automática con esta pestaña abierta",
+			"help": "Cada pocas horas Claude escribe ideas nuevas a partir de los documentos de este pipeline, y cada una se convierte en un video de diapositivas que llega a Publicar. Solo funciona mientras Action Editor siga abierto en esta pestaña.",
+			"every": "Cada",
+			"hours": "{count, plural, one {# hora} other {# horas}}",
+			"needsDocs": "Primero añade un documento en Fuentes: la programación escribe sus ideas a partir de documentos.",
+			"running": "Ejecutándose ahora…",
+			"next": "Próxima ejecución hacia {time}",
+			"last": "Última ejecución {time}: {result}",
+			"result": {
+				"videos": "{ideas, plural, one {# idea nueva} other {# ideas nuevas}}, {videos, plural, one {# video} other {# videos}}",
+				"noIdeas": "no hay ideas nuevas (ya se usaron todas las secciones de los documentos)",
+				"noDocs": "no hay documentos de los que escribir",
+				"failed": "se detuvo: {error}"
+			}
 		}
 	},
 	"reviewCard": {

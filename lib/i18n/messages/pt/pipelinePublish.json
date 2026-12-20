@@ -413,6 +413,22 @@
 			"generate": "A geração automática está em pausa. Nada começa até você retomar.",
 			"post": "A postagem automática está em pausa. Nenhuma postagem nova é agendada até você retomar.",
 			"resume": "Retomar"
+		},
+		"tabAuto": {
+			"title": "Geração automática com esta aba aberta",
+			"help": "A cada poucas horas o Claude escreve novas ideias a partir dos documentos deste pipeline, e cada uma vira um vídeo de slides que chega em Publicar. Só funciona enquanto o Action Editor continuar aberto nesta aba.",
+			"every": "A cada",
+			"hours": "{count, plural, one {# hora} other {# horas}}",
+			"needsDocs": "Primeiro adicione um documento em Fontes: a programação escreve as ideias a partir de documentos.",
+			"running": "Em execução…",
+			"next": "Próxima execução por volta de {time}",
+			"last": "Última execução {time}: {result}",
+			"result": {
+				"videos": "{ideas, plural, one {# ideia nova} other {# ideias novas}}, {videos, plural, one {# vídeo} other {# vídeos}}",
+				"noIdeas": "nenhuma ideia nova (todas as seções dos documentos já foram usadas)",
+				"noDocs": "nenhum documento para escrever",
+				"failed": "parou: {error}"
+			}
 		}
 	},
 	"reviewCard": {

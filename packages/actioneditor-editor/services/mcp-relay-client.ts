@@ -339,6 +339,23 @@ async function ensurePipelineForJob(job: PendingJob): Promise<boolean> {
 	return relayPipelineId === jobPipeline;
 }
 
+/**
+ * Open a pipeline's Generate tab in this editor and wait until its Generate
+ * section has mounted, for work started in the page itself (the Claude
+ * artifact's tab-open Auto schedule) rather than claimed from the server.
+ */
+export async function openPipelineGenerateTab(pipelineId: string): Promise<boolean> {
+	if (relayPipelineId === pipelineId) return true;
+	const switched = await requestMcpPipelineSwitch(pipelineId);
+	if (!switched) return false;
+	const deadline = Date.now() + 8_000;
+	while (Date.now() < deadline) {
+		if (relayPipelineId === pipelineId) return true;
+		await new Promise((r) => setTimeout(r, 50));
+	}
+	return relayPipelineId === pipelineId;
+}
+
 // ─── Stale bundle (tab left open across a deploy) ─────────────────────────────
 /**
  * A tab holds the chunk manifest of the deploy it loaded. After a new deploy the

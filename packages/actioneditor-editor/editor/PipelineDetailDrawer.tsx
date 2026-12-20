@@ -168,6 +168,7 @@ import {
 	AgentKaraokeCaptions,
 	AgentNarrateSlides,
 	type LegacyPostingRules,
+	ArtifactAutoSchedule,
 	PipelineAgentSection,
 	PipelinePostingSection,
 	PublishingAccountsHeader,
@@ -188,6 +189,7 @@ import { ReviewQueueRail } from "./ReviewQueueRail";
 import { VoicesButton } from "./VoicesButton";
 import { platformBrand } from "./platform-brand-colors";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import type { AutoIdeasOutcome } from "../services/artifact-auto-schedule";
 
 /* ------------------------------------------------------------------ */
 /*  Types (mirrored from content-pipelines.tsx exports)                */
@@ -4190,48 +4192,55 @@ const ClipIdeasGenerateSection: React.FC<{
 		};
 	}, [runsHere, pipelineId]);
 
+	/** Load the model when needed; throws with the words to show when it cannot. */
+	const ensureModelHere = async () => {
+		const { BrowserLLMEngine } = await import("@/lib/llm/engine");
+		if (BrowserLLMEngine.getInstance().status === "ready") return;
+		setHereStatus(tc("loadingModel"));
+		try {
+			await ctrl()?.loadModel();
+		} catch (err) {
+			throw new Error(err instanceof Error && err.message ? err.message : tc("modelNotLoaded"));
+		}
+		if (BrowserLLMEngine.getInstance().status !== "ready") throw new Error(tc("loadModelFirst"));
+	};
+
+	/** Generate Ideas Now's document half: the model writes ideas from the pipeline's documents. */
+	const writeDocIdeasHere = async () => {
+		const svc = await import("../services/local-doc-ideas");
+		const settings = docIdeaSettingsFromPipeline({
+			agent: {
+				...agent,
+				brandIdeasPerRun: Math.max(1, agent.brandIdeasPerRun || 5),
+				// An AI storyline needs outside AI backends: the Claude artifact makes slideshows only.
+				...(isClaudeArtifact() ? { documentTreatment: "slideshow" as const } : {}),
+			},
+			clipLength,
+		});
+		const result = await svc.runLocalDocIdeas({
+			pipelineId,
+			docs: documentFiles,
+			settings,
+			onProgress: setHereStatus,
+		});
+		setHereIdeas(result.all);
+		return result;
+	};
+
 	const handleGenerateHere = async () => {
 		if (!canRunHere || ideasBusy) return;
 		setIdeasBusy(true);
 		setIdeasError(undefined);
 		setGraphLabel(null);
 		try {
-			if (!isReady) {
-				setHereStatus(tc("loadingModel"));
-				try {
-					await ctrl()?.loadModel();
-				} catch (err) {
-					setIdeasError(
-						err instanceof Error && err.message
-							? err.message
-							: tc("modelNotLoaded"),
-					);
-					return;
-				}
-				const { BrowserLLMEngine } = await import("@/lib/llm/engine");
-				if (BrowserLLMEngine.getInstance().status !== "ready") {
-					setIdeasError(tc("loadModelFirst"));
-					return;
-				}
+			try {
+				await ensureModelHere();
+			} catch (err) {
+				setIdeasError(err instanceof Error ? err.message : tc("modelNotLoaded"));
+				return;
 			}
 			if (documentFiles.length > 0) {
-				const svc = await import("../services/local-doc-ideas");
-				const settings = docIdeaSettingsFromPipeline({
-					agent: {
-						...agent,
-						brandIdeasPerRun: Math.max(1, agent.brandIdeasPerRun || 5),
-						// An AI storyline needs outside AI backends: the Claude artifact makes slideshows only.
-						...(isClaudeArtifact() ? { documentTreatment: "slideshow" as const } : {}),
-					},
-					clipLength,
-				});
-				const result = await svc.runLocalDocIdeas({
-					pipelineId,
-					docs: documentFiles,
-					settings,
-					onProgress: setHereStatus,
-				});
-				setHereIdeas(result.all);
+				const result = await writeDocIdeasHere();
 				const n = result.ideas.length;
 				const fromText = result.ideas.filter((i) => i.from === "outline").length;
 				const parts: string[] = [];
@@ -4303,6 +4312,60 @@ const ClipIdeasGenerateSection: React.FC<{
 			setIdeasBusy(false);
 		}
 	};
+
+	// The Claude artifact's tab-open Auto schedule (services/artifact-auto-schedule.ts)
+	// runs Generate Ideas Now and Make videos through this panel, then Generate.
+	const autoRunRef = useRef<() => Promise<AutoIdeasOutcome>>(async () => ({ groupIds: [], ideas: 0 }));
+	const bulkGenerateRef = useRef(bulkGenerate);
+	bulkGenerateRef.current = bulkGenerate;
+	autoRunRef.current = async () => {
+		if (documentFiles.length === 0) return { groupIds: [], ideas: 0, noDocs: true };
+		setIdeasBusy(true);
+		setIdeasError(undefined);
+		setGraphLabel(null);
+		try {
+			await ensureModelHere();
+			const result = await writeDocIdeasHere();
+			if (result.ideas.length === 0) return { groupIds: [], ideas: 0 };
+			const svc = await import("../services/local-doc-ideas");
+			const made = await svc.ideasToTemplateGroups({
+				pipelineId,
+				ideas: result.all,
+				config: bulkGenerateRef.current,
+				onProgress: setHereStatus,
+			});
+			onBulkGenerateChange(made.config);
+			setHereIdeas(made.ideas);
+			const groupIds = made.groups.map((g) => g.id);
+			// Generate reads the groups from the saved config: wait for it to hold them.
+			const deadline = Date.now() + 5_000;
+			while (Date.now() < deadline) {
+				const have = new Set((bulkGenerateRef.current.groups ?? []).map((g) => g.id));
+				if (groupIds.every((id) => have.has(id))) break;
+				await new Promise((r) => setTimeout(r, 50));
+			}
+			await new Promise((r) => setTimeout(r, 150));
+			return { groupIds, ideas: result.ideas.length };
+		} catch (err) {
+			setIdeasError(err instanceof Error ? err.message : tc("generateFailed"));
+			throw err;
+		} finally {
+			setHereStatus(null);
+			setIdeasBusy(false);
+		}
+	};
+	useEffect(() => {
+		if (!isClaudeArtifact() || !runsHere) return;
+		let off: (() => void) | null = null;
+		let cancelled = false;
+		void import("../services/artifact-auto-schedule").then((m) => {
+			if (!cancelled) off = m.registerAutoIdeasRunner(pipelineId, () => autoRunRef.current());
+		});
+		return () => {
+			cancelled = true;
+			off?.();
+		};
+	}, [runsHere, pipelineId]);
 
 	const copyIdea = async (index: number) => {
 		const idea = hereIdeas[index];
@@ -4425,8 +4488,10 @@ const ClipIdeasGenerateSection: React.FC<{
 			data-tour="clip-ideas-generate"
 			className="rounded-lg border border-border bg-background-tertiary p-2.5 space-y-2"
 		>
-			{/* No schedule runs in the Claude artifact, and avatar looks need outside AI: Auto generation is left out. */}
-			{isClaudeArtifact() ? null : (
+			{/* The Claude artifact keeps its own schedule while the tab is open; avatar looks need outside AI. */}
+			{isClaudeArtifact() ? (
+				<ArtifactAutoSchedule pipelineId={pipelineId} hasDocuments={documentFiles.length > 0} />
+			) : (
 				<PipelineAgentSection
 					embedded
 					agent={agent}

@@ -413,6 +413,22 @@
 			"generate": "自动生成已暂停。恢复之前不会开始任何工作。",
 			"post": "自动发布已暂停。恢复之前不会安排新的帖子。",
 			"resume": "恢复"
+		},
+		"tabAuto": {
+			"title": "此标签页打开期间自动生成",
+			"help": "每隔几小时，Claude 会根据此流水线的文档写出新创意，每个创意都会制作成幻灯片视频并进入“发布”。只有在 Action Editor 在此标签页中保持打开时才会运行。",
+			"every": "每隔",
+			"hours": "{count, plural, other {# 小时}}",
+			"needsDocs": "请先在“来源”中添加文档：计划会根据文档写出创意。",
+			"running": "正在运行…",
+			"next": "下次运行约在 {time}",
+			"last": "上次运行 {time}：{result}",
+			"result": {
+				"videos": "{ideas, plural, other {# 个新创意}}，{videos, plural, other {# 个视频}}",
+				"noIdeas": "没有新创意（文档的所有部分都已用过）",
+				"noDocs": "没有可用于写作的文档",
+				"failed": "已停止：{error}"
+			}
 		}
 	},
 	"reviewCard": {

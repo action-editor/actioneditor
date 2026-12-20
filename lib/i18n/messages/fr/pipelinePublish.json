@@ -413,6 +413,22 @@
 			"generate": "La génération auto est en pause. Rien ne démarre avant la reprise.",
 			"post": "La publication auto est en pause. Aucune nouvelle publication n’est programmée avant la reprise.",
 			"resume": "Reprendre"
+		},
+		"tabAuto": {
+			"title": "Génération auto tant que cet onglet est ouvert",
+			"help": "Toutes les quelques heures, Claude écrit de nouvelles idées à partir des documents de ce pipeline, et chacune devient une vidéo en diaporama qui arrive dans Publier. Cela ne fonctionne que tant qu'Action Editor reste ouvert dans cet onglet.",
+			"every": "Toutes les",
+			"hours": "{count, plural, one {# heure} other {# heures}}",
+			"needsDocs": "Ajoutez d'abord un document dans Sources : la planification écrit ses idées à partir de documents.",
+			"running": "En cours…",
+			"next": "Prochaine exécution vers {time}",
+			"last": "Dernière exécution {time} : {result}",
+			"result": {
+				"videos": "{ideas, plural, one {# nouvelle idée} other {# nouvelles idées}}, {videos, plural, one {# vidéo} other {# vidéos}}",
+				"noIdeas": "aucune nouvelle idée (toutes les sections des documents ont été utilisées)",
+				"noDocs": "aucun document à partir duquel écrire",
+				"failed": "arrêt : {error}"
+			}
 		}
 	},
 	"reviewCard": {

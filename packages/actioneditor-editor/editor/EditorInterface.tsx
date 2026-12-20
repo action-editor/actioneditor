@@ -13,6 +13,7 @@ import { loadInstalledPresetPacks } from "@/lib/presets/installed-packs";
 import { parseIdList } from "@/lib/source/project-kit";
 import type { ReviewQueueItem } from "@/lib/clip/review-actions";
 import { setMcpPipelineSwitchHandler } from "@/packages/actioneditor-editor/services/mcp-relay-client";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import {
 	disposeEffectsBridge,
 	initializeEffectsBridge,
@@ -807,6 +808,23 @@ export const EditorInterface: React.FC = () => {
 		});
 		return () => setMcpPipelineSwitchHandler(null);
 	}, [pipelines]);
+
+	// The Claude artifact has no server to wake its Auto schedule: the tab keeps
+	// it, running each due pipeline while it stays open.
+	const pipelineIdsRef = useRef<string[]>([]);
+	pipelineIdsRef.current = pipelines.map((p) => p.id);
+	useEffect(() => {
+		if (!isClaudeArtifact()) return;
+		let stop: (() => void) | null = null;
+		let cancelled = false;
+		void import("../services/artifact-auto-schedule").then((m) => {
+			if (!cancelled) stop = m.startArtifactAutoScheduler(() => pipelineIdsRef.current);
+		});
+		return () => {
+			cancelled = true;
+			stop?.();
+		};
+	}, []);
 
 	const {
 		keyframeEditorOpen,

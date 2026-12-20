@@ -1153,6 +1153,107 @@ function PausedNote({ text, resume, onResume }: { text: string; resume: string; 
 	);
 }
 
+/**
+ * The Claude artifact's Auto generation: no server wakes it, so it runs on a
+ * clock this tab keeps (services/artifact-auto-schedule.ts), every few hours
+ * while the tab is open. Documents become slideshow videos in Publish.
+ */
+export function ArtifactAutoSchedule({
+	pipelineId,
+	hasDocuments,
+}: {
+	pipelineId: string;
+	hasDocuments: boolean;
+}): React.ReactElement {
+	const t = useTranslations("pipelinePublish.agent.tabAuto");
+	const tAgent = useTranslations("pipelinePublish.agent");
+	const locale = useLocale();
+	const everyId = useId();
+	type Mod = typeof import("../services/artifact-auto-schedule");
+	const [mod, setMod] = useState<Mod | null>(null);
+	const [, bump] = useState(0);
+	useEffect(() => {
+		let off: (() => void) | null = null;
+		let cancelled = false;
+		void import("../services/artifact-auto-schedule").then((m) => {
+			if (cancelled) return;
+			setMod(m);
+			off = m.subscribeAutoSchedule(() => bump((n) => n + 1));
+		});
+		// The "next run" time moves on with the clock.
+		const timer = window.setInterval(() => bump((n) => n + 1), 30_000);
+		return () => {
+			cancelled = true;
+			off?.();
+			window.clearInterval(timer);
+		};
+	}, []);
+	const schedule = mod?.loadAutoSchedule(pipelineId) ?? { enabled: false, everyHours: 6 };
+	const runningHere = mod?.autoRunningPipeline() === pipelineId;
+	const next = mod?.nextAutoRunAt(schedule) ?? null;
+	const timeOf = (ms: number) =>
+		new Date(ms).toLocaleString(locale, { weekday: "short", hour: "numeric", minute: "2-digit" });
+	const resultText = (r: NonNullable<typeof schedule.lastResult>): string => {
+		switch (r.kind) {
+			case "videos":
+				return t("result.videos", { ideas: r.ideas, videos: r.videos });
+			case "noIdeas":
+				return t("result.noIdeas");
+			case "noDocs":
+				return t("result.noDocs");
+			default:
+				return t("result.failed", { error: r.error });
+		}
+	};
+	return (
+		<div data-tour="auto-generation" className="space-y-2">
+			<div className="flex items-center justify-between gap-2">
+				<span className="text-11px font-medium text-text-secondary">{t("title")}</span>
+				<Toggle
+					checked={schedule.enabled}
+					label={schedule.enabled ? tAgent("on") : tAgent("off")}
+					onChange={(enabled) => mod?.saveAutoSchedule(pipelineId, { enabled })}
+				/>
+			</div>
+			<p className="text-10px text-text-muted leading-relaxed">{t("help")}</p>
+			{schedule.enabled ? (
+				<>
+					<label htmlFor={everyId} className="flex items-center justify-between gap-2">
+						<span className="text-11px font-medium text-text-primary">{t("every")}</span>
+						<select
+							id={everyId}
+							value={schedule.everyHours}
+							onChange={(e) => mod?.saveAutoSchedule(pipelineId, { everyHours: Number(e.target.value) })}
+							className="rounded border border-border bg-background-secondary px-1.5 py-1 text-11px text-text-primary"
+						>
+							{(mod?.AUTO_EVERY_HOURS ?? [1, 2, 3, 6, 12, 24]).map((h) => (
+								<option key={h} value={h}>
+									{t("hours", { count: h })}
+								</option>
+							))}
+						</select>
+					</label>
+					{!hasDocuments ? (
+						<p className="text-10px text-accent-11 leading-relaxed">{t("needsDocs")}</p>
+					) : null}
+					<p className="text-10px text-text-muted leading-relaxed" aria-live="polite">
+						{runningHere
+							? t("running")
+							: next !== null
+								? t("next", { time: timeOf(Math.max(next, Date.now())) })
+								: null}
+					</p>
+					{schedule.lastResult && schedule.lastRunAt ? (
+						<p className="text-10px text-text-muted leading-relaxed">
+							{t("last", { time: timeOf(schedule.lastRunAt), result: resultText(schedule.lastResult) })}
+						</p>
+					) : null}
+				</>
+			) : null}
+		</div>
+	);
+}
+
 export function PipelineAgentSection({
 	agent,
 	onChange,

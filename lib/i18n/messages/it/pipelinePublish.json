@@ -413,6 +413,22 @@
 			"generate": "La generazione automatica è in pausa. Non parte nulla finché non la riprendi.",
 			"post": "La pubblicazione automatica è in pausa. Nessun nuovo post viene programmato finché non la riprendi.",
 			"resume": "Riprendi"
+		},
+		"tabAuto": {
+			"title": "Generazione automatica con questa scheda aperta",
+			"help": "Ogni poche ore Claude scrive nuove idee dai documenti di questa pipeline, e ognuna diventa un video a diapositive che arriva in Pubblica. Funziona solo finché Action Editor resta aperto in questa scheda.",
+			"every": "Ogni",
+			"hours": "{count, plural, one {# ora} other {# ore}}",
+			"needsDocs": "Aggiungi prima un documento in Fonti: la pianificazione scrive le sue idee dai documenti.",
+			"running": "In esecuzione…",
+			"next": "Prossima esecuzione verso {time}",
+			"last": "Ultima esecuzione {time}: {result}",
+			"result": {
+				"videos": "{ideas, plural, one {# nuova idea} other {# nuove idee}}, {videos, plural, one {# video} other {# video}}",
+				"noIdeas": "nessuna nuova idea (tutte le sezioni dei documenti sono già state usate)",
+				"noDocs": "nessun documento da cui scrivere",
+				"failed": "si è fermata: {error}"
+			}
 		}
 	},
 	"reviewCard": {

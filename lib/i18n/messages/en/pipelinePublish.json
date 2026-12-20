@@ -413,6 +413,22 @@
 			"generate": "Auto generation is paused. Nothing starts until you resume it.",
 			"post": "Auto post is paused. No new posts are scheduled until you resume it.",
 			"resume": "Resume"
+		},
+		"tabAuto": {
+			"title": "Auto generation while this tab is open",
+			"help": "Every few hours Claude writes new ideas from this pipeline's documents, and each one is made into a slideshow video that lands in Publish. It runs only while Action Editor stays open in this tab.",
+			"every": "Every",
+			"hours": "{count, plural, one {# hour} other {# hours}}",
+			"needsDocs": "Add a document under Sources first: the schedule writes its ideas from documents.",
+			"running": "Running now…",
+			"next": "Next run about {time}",
+			"last": "Last run {time}: {result}",
+			"result": {
+				"videos": "{ideas, plural, one {# new idea} other {# new ideas}}, {videos, plural, one {# video} other {# videos}}",
+				"noIdeas": "no new ideas (every section of the documents has been used)",
+				"noDocs": "no documents to write from",
+				"failed": "it stopped: {error}"
+			}
 		}
 	},
 	"reviewCard": {
