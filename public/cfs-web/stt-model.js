@@ -27,6 +27,11 @@ export const STT_SMALL_REPO = "onnx-community/whisper-small_timestamped";
 /** The English-only model transcripts made before multilingual name. */
 export const STT_SMALL_EN_REPO = "onnx-community/whisper-small.en_timestamped";
 export const STT_WORKER_REPO = STT_SMALL_REPO;
+/**
+ * The Claude artifact's Whisper: base, timestamped and multilingual like small, carried in the
+ * artifact itself (scripts/artifact/build.mjs). Small's 238 MiB of weights do not fit there.
+ */
+export const STT_ARTIFACT_REPO = "onnx-community/whisper-base_timestamped";
 export const STT_WORKER_UA = "salad-headless-worker";
 
 /** WebGPU dtype: fp32 encoder is required for a non-empty transcript. */
@@ -137,9 +142,12 @@ function dtypeLabel(dtype) {
  * transformers.js `pipeline`. Caller configures `env` first.
  */
 export async function loadAsrPipeline(pipelineFn, opts = {}) {
-	const webgpu = await checkWebGPU();
+	// opts.forceWasm: the Claude artifact carries only the processor (q8) files, so it never asks for the graphics-card ones.
+	const webgpu = opts.forceWasm ? { available: false } : await checkWebGPU();
 	const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
 	let plan = resolveSttLoadPlan({ userAgent: ua, webgpu: !!webgpu.available });
+	// opts.repo: the model to load in place of the usual one (the Claude artifact's own).
+	if (opts.repo) plan = { ...plan, repo: opts.repo };
 	let lastErr;
 	let lastPlan = plan;
 	while (plan) {

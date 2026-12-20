@@ -853,6 +853,8 @@ async function requireBrowserSocialModel(): Promise<void> {
 	if ((window as unknown as { __isSaladWorker?: boolean }).__isSaladWorker === true) return;
 	// The account's own key writes the copy: no model on this device has to be big enough.
 	if (ownKeyAnswers("contentWriting")) return;
+	// Claude writes in the artifact (claude-plan-backend.ts).
+	if ((await import("@/lib/llm/backends/claude-plan-backend")).claudePlan()) return;
 	const { useSettingsStore } = await import(
 		"@/packages/actioneditor-editor/stores/settings-store"
 	);

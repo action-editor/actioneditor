@@ -52,4 +52,40 @@ off();
 const unreg = m.registerAutoIdeasRunner("p1", async () => ({ groupIds: [], ideas: 0 }));
 unreg();
 
+
+// Clip groups name their video and moment: the next run is told which moments are taken.
+{
+	const { ideaTemplateGroupId } = await import("../lib/bulk-generate/idea-template-groups");
+	const prefixFor = (fileId: string) => ideaTemplateGroupId(fileId, 0, 0).slice(0, -4);
+	const a = ideaTemplateGroupId("vidA", 10, 40);
+	const b = ideaTemplateGroupId("vidB", 5.5, 20);
+	const joined = `${ideaTemplateGroupId("vidA", 100, 130)}_jabc`;
+	const used = m.clipRangesFromGroupIds([a, b, joined, "group_1", "slice_x"], ["vidA", "vidB"], prefixFor);
+	assert.deepEqual(used, {
+		vidA: [
+			{ start_sec: 10, end_sec: 40 },
+			{ start_sec: 100, end_sec: 130 },
+		],
+		vidB: [{ start_sec: 5.5, end_sec: 20 }],
+	});
+	// The same moment a little shifted is not new; a different one, or one on another video, is.
+	const shifted = ideaTemplateGroupId("vidA", 12, 41);
+	const other = ideaTemplateGroupId("vidA", 50, 80);
+	const elsewhere = ideaTemplateGroupId("vidB", 30, 60);
+	const brushing = ideaTemplateGroupId("vidA", 35, 70);
+	assert.deepEqual(
+		m.newClipGroupIds([shifted, other, elsewhere, brushing, "group_2"], used, ["vidA", "vidB"], prefixFor),
+		[other, elsewhere, brushing],
+	);
+}
+
+// A clip group's template binds CLIP_SRC at the size it is for.
+{
+	const edit = m.clipWrapEdit("9:16") as { timeline: { tracks: Array<{ clips: Array<{ asset: { src: string } }> }> }; output: { size: { width: number; height: number } } };
+	assert.equal(edit.timeline.tracks[0].clips[0].asset.src, "{{ CLIP_SRC }}");
+	assert.deepEqual(edit.output.size, { width: 1080, height: 1920 });
+	const { readClipTiming } = await import("../lib/clip/timing");
+	assert.equal(readClipTiming(edit.timeline.tracks[0].clips[0] as never)?.length, "source", "the clip is as long as its moment");
+}
+
 console.log("artifact-auto-schedule ok");

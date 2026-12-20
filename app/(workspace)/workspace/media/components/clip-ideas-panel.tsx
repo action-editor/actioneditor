@@ -38,6 +38,7 @@ import { BrowserAiModelPicker } from "@/packages/actioneditor-editor/components/
 import { isDownloadConsentError } from "@/lib/browser-ai/download-consent";
 import type { LLMBackendId } from "@/lib/llm/backends/types";
 import { isBuiltinLLMBackendId } from "@/lib/llm/backends/registry";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { isRegisteredBackendChoice, resolveLlmChoice } from "@/lib/browser-ai/browser-ai-preference";
 import {
 	recordLoadPhase,
@@ -159,11 +160,19 @@ export interface ClipIdeasController {
   loadModel: () => void | Promise<void>;
   unloadModel: () => void;
   generate: () => void;
+  /**
+   * Generate, resolved when the ideas are written. avoidRanges names moments per file
+   * that already have videos, so a later run finds new ones (the Claude artifact's Auto schedule).
+   */
+  generateAsync?: (opts?: { avoidRanges?: ClipAvoidRanges }) => Promise<void>;
   setBackend: (b: LLMBackendId) => void;
   setModelId: (id: string) => void;
 }
 
 /** Snapshot of the panel's model + analysis state, reported to external hosts. */
+/** Moments per source file id that a run should leave alone. */
+export type ClipAvoidRanges = Record<string, Array<{ start_sec: number; end_sec: number }>>;
+
 export interface ClipIdeasControllerState {
   llmStatus: LLMStatus;
   llmAvailable: boolean | null;
@@ -1231,7 +1240,8 @@ export function ClipIdeasPanel({
 	// The account's own AI key answers clipping in this tab: nothing loads on this
 	// device (a phone included) and nothing is handed to the cloud worker.
 	const clippingKey = useOwnKeyChoice("clipping");
-	const useCloudOffload = exportCaps.ready && exportCaps.isMobile && !clippingKey;
+	// The Claude artifact has no server: Claude finds the moments, on a phone too.
+	const useCloudOffload = exportCaps.ready && exportCaps.isMobile && !clippingKey && !isClaudeArtifact();
 
 	// Resolve the effective caption style for a clip: the clip's suggested
 	// platform override wins, else the all-scope default. Returns undefined when
@@ -2344,7 +2354,7 @@ Exactly ${count} numbers:`;
 	const handleAnalyze = useCallback(async (resumeOptions?: {
 		startFromChunk: number;
 		existingSegments: LLMDetectedSegment[];
-	}) => {
+	}, avoidRanges?: ClipAvoidRanges) => {
 		if (analyzing || analyzableFiles.length === 0) return;
 		setAnalyzing(true);
 		setAnalysisError(null);
@@ -2392,10 +2402,13 @@ Exactly ${count} numbers:`;
 							sceneLinesForLocalSpans(file, sceneFrames, spans),
 						startFromChunk: resumeOptions?.startFromChunk,
 						existingSegments: resumeOptions?.existingSegments,
-						existingClipRanges: collected.map((c) => ({
-							start_sec: c.start_sec,
-							end_sec: c.end_sec,
-						})),
+						existingClipRanges: [
+							...(avoidRanges?.[file.id] ?? []),
+							...collected.map((c) => ({
+								start_sec: c.start_sec,
+								end_sec: c.end_sec,
+							})),
+						],
 						onChunkProgress: (info) => {
 							setChunkDetail(info);
 							setAnalysisProgress({
@@ -2553,7 +2566,7 @@ Exactly ${count} numbers:`;
 	);
 
 	const runHeuristicFallback = useCallback(
-		(reason: string) => {
+		(reason: string, avoidRanges?: ClipAvoidRanges) => {
 			const remaining = Math.max(
 				1,
 				brandIdeasPerRun ?? ideasPerRun ?? 5,
@@ -2568,11 +2581,21 @@ Exactly ${count} numbers:`;
 					end: w.end,
 				}));
 				if (words.length < 10) continue;
+				const avoid = avoidRanges?.[file.id] ?? [];
 				const segments = detectSegments(words, {
 					minDurationSec: minClipLength ?? 8,
 					maxDurationSec: maxClipLength ?? 90,
-					maxSegments: left,
-				});
+					maxSegments: left + avoid.length,
+				})
+					.filter(
+						(seg) =>
+							!avoid.some(
+								(r) =>
+									Math.min(r.end_sec, seg.end_sec) - Math.max(r.start_sec, seg.start_sec) >
+									0.5 * Math.min(r.end_sec - r.start_sec, seg.end_sec - seg.start_sec),
+							),
+					)
+					.slice(0, left);
 				const ideas = segments
 					.map(heuristicSegmentToClipIdea)
 					.map((c) => ({ ...c, sourceFileId: file.id }));
@@ -2777,6 +2800,13 @@ Exactly ${count} numbers:`;
 				// the clipping model is loaded (the Load model button above).
 				else if (!getEditorHost().compute.cloud) runHeuristicFallback(t("guestTranscriptOnly"));
 				else void handleAnalyzeCloud();
+			},
+			generateAsync: async (opts) => {
+				if (localQuoteModelReady) {
+					await handleAnalyze(undefined, opts?.avoidRanges);
+					if (!getEditorHost().libraries.account) await addLocalVisualIdeas(Math.max(1, ideasPerRun ?? 5));
+				} else if (!getEditorHost().compute.cloud) runHeuristicFallback(t("guestTranscriptOnly"), opts?.avoidRanges);
+				else await handleAnalyzeCloud();
 			},
 			setBackend: (b) => applyClippingModel(b, selectedModelId, { picked: true }),
 			setModelId: (id) => applyClippingModel(selectedBackend, id, { picked: true }),

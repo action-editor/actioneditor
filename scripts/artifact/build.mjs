@@ -63,7 +63,7 @@ const MAX_FILE = 15 * 1000 * 1000;
 /** Files over this are published in parts, which bridge.js puts back together on fetch. */
 const PART = 14 * 1024 * 1024;
 const MAX_FILES = 512;
-const MAX_TOTAL = 256 * 1024 * 1024;
+const MAX_TOTAL = (Number(process.env.AE_ARTIFACT_MAX_TOTAL_MIB) || 256) * 1024 * 1024;
 const BATCH_FILES = 250;
 const BATCH_BYTES = 60 * 1024 * 1024;
 
@@ -116,6 +116,12 @@ fs.cpSync(PUBLIC, OUT, {
 		if (/^(landing|fleet-fixtures)$/.test(parts[0]) || (parts[0] === "pdfjs-dist" && parts[1] === "cmaps") || rel.endsWith(".map")) {
 			return false;
 		}
+		// The local LLM engine: in the shared copy Claude answers every model question (lib/llm/engine.ts).
+		if (SHARED && parts[0] === "wllama") return false;
+		// The built-in presenters: their models never fit, and the artifact lists none (lib/video-template/avatar.ts).
+		if (SHARED && parts[0] === "avatars") return false;
+		// MediaPipe's build for browsers without WebAssembly SIMD (every current one has it): 10 MiB.
+		if (SHARED && /^lib\/mediapipe\/wasm\/vision_wasm_nosimd_internal\./.test(parts.join("/"))) return false;
 		if (parts[0].startsWith("_") || parts[0].startsWith(".")) {
 			skipped.push(rel);
 			return false;
@@ -152,6 +158,13 @@ const assetPlan = [];
 // .pfb fonts). The features that need them fail as they do on a missing file.
 const PLAIN = new Set(["wasm", "json", "txt"]);
 const leftOut = [];
+// What the shared copy carries in parts anyway: asking the person for these stops everyday work
+// (transcribing reads a video's sound with lib/ffmpeg; the editor decodes with ffmpeg-core/st,
+// since the artifact's frame is not cross-origin isolated and never takes the mt build).
+const SHARED_IN_PARTS = new Set(["lib/ffmpeg-core/st/ffmpeg-core.wasm"]);
+// Files the shared copy answers with another, byte-identical one it carries (bridge.js: ALIAS).
+// lib/ffmpeg's core is the same build as ffmpeg-core/st's; carrying both cost 24 MB of the 256 MiB.
+const SHARED_ALIASES = SHARED ? { "lib/ffmpeg/ffmpeg-core.wasm": "lib/ffmpeg-core/st/ffmpeg-core.wasm" } : {};
 function zipOne(file, rel) {
 	const data = fs.readFileSync(file);
 	const packed = zlib.deflateRawSync(data, { level: 9 });
@@ -205,6 +218,11 @@ function zipOne(file, rel) {
 			if (SHARED) {
 				// The shared copy holds only files that are what their names say
 				// (see below): this one stays as it is, or is left out.
+				if (SHARED_IN_PARTS.has(rel)) continue; // stored in parts in step 5b
+				if (SHARED_ALIASES[rel]) {
+					fs.rmSync(file); // served from its twin
+					continue;
+				}
 				if (PLAIN.has(ext) && size <= MAX_FILE) {
 					// The publisher refuses text with U+FFFD in it: HeadTTS's dictionary has one such line (a mis-encoded word).
 					if (ext === "txt") {
@@ -369,7 +387,7 @@ const stored = {};
 		const ext = entry.name.includes(".") ? entry.name.split(".").pop().toLowerCase() : "";
 		const size = fs.statSync(file).size;
 		if (SERVED.has(ext) && size <= MAX_FILE) continue;
-		if (SHARED) {
+		if (SHARED && !SHARED_IN_PARTS.has(rel)) {
 			leftOut.push(rel);
 			local[rel] = size;
 			fs.rmSync(file);
@@ -427,6 +445,14 @@ if (SHARED) {
 		// Every Kokoro voice too (55 files, ~29 MB): each is a separate add otherwise, after the model.
 		{ repo: "onnx-community/Kokoro-82M-v1.0-ONNX", revision: "main", also: (p) => /^voices\/[^/]+\.bin$/.test(p) },
 		{ repo: "onnx-community/whisper-small_timestamped", revision: "main" },
+		// The shared copy transcribes with Whisper base (timestamped, every language), weights and all
+		// (22 + 51 MiB in parts): small's 238 MiB does not fit the 256 MiB an artifact may hold.
+		// public/cfs-web/stt-model.js loads it on the processor there (forceWasm, repo).
+		{
+			repo: "onnx-community/whisper-base_timestamped",
+			revision: "main",
+			also: (p) => p === "onnx/encoder_model_quantized.onnx" || p === "onnx/decoder_model_merged_quantized.onnx",
+		},
 		{ repo: "onnx-community/whisper-small.en_timestamped", revision: "main" },
 		{ repo: "Xenova/whisper-tiny.en", revision: "main" },
 		{ repo: "Xenova/clip-vit-base-patch32", revision: "6b7c523703ae26e39be4b03774966f8571c7f523" },
@@ -456,10 +482,23 @@ if (SHARED) {
 			// A type the artifact does not serve (the voices' .bin) is stored as <file>.ae.wasm; the
 			// bridge answers with the bytes as a plain binary file (added-files.ts: carriedResponse).
 			const ext = f.path.split(".").pop().toLowerCase();
+			const key = `https://huggingface.co/${repo}/resolve/${revision}/${f.path}`;
+			fs.mkdirSync(path.dirname(path.join(OUT, `hf/${repo}/${revision}/${f.path}`)), { recursive: true });
+			if (fs.statSync(cached).size > MAX_FILE) {
+				// Over the per-file limit: <file>.ae<n>.wasm parts, listed in order (added-files.ts joins them).
+				const bytes = fs.readFileSync(cached);
+				const parts = [];
+				for (let i = 0, n = 0; i < bytes.length; i += PART, n++) {
+					const part = `hf/${repo}/${revision}/${f.path}.ae${n}.wasm`;
+					fs.writeFileSync(path.join(OUT, part), bytes.subarray(i, i + PART));
+					parts.push(part);
+				}
+				map[key] = parts;
+				continue;
+			}
 			const rel = `hf/${repo}/${revision}/${f.path}${SERVED.has(ext) ? "" : ".ae.wasm"}`;
-			fs.mkdirSync(path.dirname(path.join(OUT, rel)), { recursive: true });
 			fs.copyFileSync(cached, path.join(OUT, rel));
-			map[`https://huggingface.co/${repo}/resolve/${revision}/${f.path}`] = rel;
+			map[key] = rel;
 		}
 	}
 	fs.writeFileSync(path.join(OUT, "ae-bridge", "hf-files.json"), JSON.stringify(map));
@@ -550,7 +589,7 @@ await build({
 	format: "iife",
 	target: "chrome120",
 	minify: true,
-	define: { __AE_VERSION__: JSON.stringify(version), __AE_VFS__: "{}", __AE_STORED__: JSON.stringify(stored), __AE_LOCAL__: JSON.stringify(local), __AE_SIDECAR_SHA256__: JSON.stringify(sidecarSha256) },
+	define: { __AE_VERSION__: JSON.stringify(version), __AE_VFS__: "{}", __AE_STORED__: JSON.stringify(stored), __AE_ALIAS__: JSON.stringify(SHARED_ALIASES), __AE_LOCAL__: JSON.stringify(local), __AE_SIDECAR_SHA256__: JSON.stringify(sidecarSha256) },
 	outfile: path.join(OUT, "ae-bridge/bridge.js"),
 	logLevel: "warning",
 });
@@ -567,7 +606,7 @@ const files = [];
 	}
 })(OUT);
 if (files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL) {
-	console.error(`[artifact:build] ${(files.reduce((n, f) => n + f.size, 0) / 1048576).toFixed(0)} MB: an artifact may hold at most 256 MiB`);
+	console.error(`[artifact:build] ${(files.reduce((n, f) => n + f.size, 0) / 1048576).toFixed(0)} MB: an artifact may hold at most ${MAX_TOTAL / 1048576} MiB`);
 	process.exit(1);
 }
 if (files.length > MAX_FILES) {

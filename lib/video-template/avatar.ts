@@ -43,6 +43,13 @@ let avatarManifestCache: AvatarManifest | null = null;
 /** Load the preset avatar manifest (cached). Never throws. */
 export async function loadAvatarManifest(): Promise<AvatarManifest> {
 	if (avatarManifestCache) return avatarManifestCache;
+	// The Claude artifact carries no built-in presenters (their models are too big for it):
+	// the list is empty there, and a person's own .vrm still works.
+	const { isClaudeArtifact } = await import("@/lib/llm/backends/claude-plan-backend");
+	if (isClaudeArtifact()) {
+		avatarManifestCache = { version: 2, format: "vrm", avatars: [] };
+		return avatarManifestCache;
+	}
 	try {
 		const res = await fetch("/avatars/manifest.json", { credentials: "omit" });
 		if (res.ok) {

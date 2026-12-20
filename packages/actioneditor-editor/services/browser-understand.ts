@@ -261,6 +261,8 @@ export async function withPictureModel<T>(
 	/** A cancel from the work list: ends the model load or the generation under way, and every later ask throws "Stopped". */
 	signal?: AbortSignal,
 ): Promise<T> {
+	// The Claude artifact: Claude looks at the pictures, never a downloaded model.
+	await (await import("@/lib/llm/backends/claude-plan-backend")).requireClaudeInArtifact(15_000, signal);
 	// The editor shell's boot registers the families; a box's headless page
 	// (lib/fleet/editor-vision-fallback.ts) has no boot, and the manager grants an
 	// unregistered family a lease without loading anything, so the ask then

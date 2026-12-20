@@ -18,6 +18,7 @@ import { runExclusive } from "../browser-ai/work-gate";
 import { getModelById } from "../llm/backends/model-catalog";
 import { wllamaGpuWasmSupported } from "../llm/backends/wllama-backend";
 import { isMobileBrowser } from "../device/mobile";
+import { claudePlan } from "../llm/backends/claude-plan-backend";
 import { phoneRefusedMessage } from "../device/phone-local-ai";
 import { DeviceRefusedError } from "../browser-ai/device-refused";
 import { browserQwenBlockedReason, browserQwenNote } from "./local-fallback";
@@ -266,7 +267,7 @@ async function browserGpuUsable(): Promise<boolean> {
 
 /** What this device can do with the browser model: its graphics card, its processor (slower), or nothing (a phone). */
 export async function browserModelFit(): Promise<"gpu" | "cpu" | "none"> {
-	if (isMobileBrowser()) return "none";
+	if (isMobileBrowser()) return claudePlan() ? "cpu" : "none"; // Claude answers in the artifact
 	return (await browserGpuUsable()) ? "gpu" : "cpu";
 }
 

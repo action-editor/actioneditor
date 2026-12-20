@@ -71,6 +71,26 @@ export async function copyForRenderedOutput(opts: {
 			/* fall through to the template's own text */
 		}
 	}
+	const { isClaudeArtifact } = await import("@/lib/llm/backends/claude-plan-backend");
+	const artifact = isClaudeArtifact();
+	// The Claude artifact's clip videos (an idea_ group per moment): the moment's own title and words.
+	if (artifact && opts.groupId?.startsWith("idea_")) {
+		try {
+			const { readLocalPipeline } = await import("./local-pipelines");
+			const row = await readLocalPipeline(opts.pipelineId);
+			const groups = (row?.generation_settings as { bulkGenerate?: { groups?: Array<Record<string, unknown>> } } | undefined)?.bulkGenerate?.groups ?? [];
+			const group = groups.find((g) => g.id === opts.groupId) as
+				| { mergeData?: { rows?: Array<{ clipIdeas?: { CLIP_SRC?: { title?: string; text?: string } } }> } }
+				| undefined;
+			const idea = group?.mergeData?.rows?.[0]?.clipIdeas?.CLIP_SRC;
+			if (idea?.title || idea?.text) {
+				const title = (idea.title ?? "").replace(/…$/, "").trim();
+				return postCopyFromTexts(title || opts.label, [title, idea.text ?? ""].filter(Boolean));
+			}
+		} catch {
+			/* fall through to the template's own text */
+		}
+	}
 	let texts: string[] = [];
 	try {
 		const { readLocalTemplate } = await import("./local-projects");
@@ -80,6 +100,8 @@ export async function copyForRenderedOutput(opts: {
 		/* no edit: the label is the title */
 	}
 	if (texts.length === 0) texts = Object.values(opts.values);
+	// A footage or picture address (blob:, https:, data:) is not copy for a post.
+	if (artifact) texts = texts.filter((t) => !/^(blob:|data:|https?:\/\/|local:)/i.test(t.trim()));
 	return postCopyFromTexts(opts.label.replace(/\s+·\s+\d+:\d+$/, ""), texts);
 }
 

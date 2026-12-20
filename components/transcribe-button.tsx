@@ -16,6 +16,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslations } from "use-intl";
 import { desktopBridge } from "@/lib/desktop/bridge";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { browserFallbackAllowed, isMachineUnavailable, withBrowserAllowed } from "@/lib/desktop/machine-fallback";
 import { desktopCaptionsReady } from "@/lib/desktop/native-transcribe";
 import { reportDeviceActivity } from "@/lib/device/activity";
@@ -363,7 +364,9 @@ export function TranscribeButton({
 		// On a machine that may not hand captions to the browser, there is no browser
 		// download to confirm: the machine runs it or says why.
 		const machineOnly = Boolean(desktopBridge()?.stt) && !browserFallbackAllowed();
-		if (!machineOnly && !localStorage.getItem(MODEL_READY_KEY) && !(await desktopCaptionsReady())) {
+		// The Claude artifact carries Whisper inside it: nothing downloads, so there is nothing to confirm.
+		if (isClaudeArtifact()) downloadAgreedRef.current = true;
+		else if (!machineOnly && !localStorage.getItem(MODEL_READY_KEY) && !(await desktopCaptionsReady())) {
 			if (phase !== "confirm-download") {
 				setPhase("confirm-download");
 				return;

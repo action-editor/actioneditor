@@ -495,6 +495,13 @@ export async function reframeClipToRatios(
 				}
 			}
 
+			// The Claude artifact keeps everything in this browser: the trimmed footage is used from
+			// memory for this run, never uploaded (it has no server to send it to).
+			const { isClaudeArtifact } = await import("@/lib/llm/backends/claude-plan-backend");
+			if (isClaudeArtifact()) {
+				urlsByRatio[variant.ratio] = URL.createObjectURL(exported.blob);
+				continue;
+			}
 			opts.onPhase?.("Uploading footage…");
 			let uploadedUrl = "";
 			await exportAndUpload({

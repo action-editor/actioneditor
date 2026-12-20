@@ -288,6 +288,8 @@ export async function acquireOwnKeyLlm(
 /** Load (or join) the model a task wants and hold it. */
 export async function acquireLlm(opts: AcquireLlmOptions): Promise<LlmLease> {
 	const scope: LlmScope = opts.task ?? "contentWriting";
+	// The Claude artifact: Claude answers, never a downloaded model.
+	await (await import("@/lib/llm/backends/claude-plan-backend")).requireClaudeInArtifact(15_000, opts.signal);
 	// A person's own key first, before any model is resolved, asked about or
 	// counted: a phone that can load nothing still does this work through a key.
 	// A key kept on this device may be locked. Work a person started asks for the

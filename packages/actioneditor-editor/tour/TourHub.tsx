@@ -1914,20 +1914,23 @@ export const TourHub: React.FC = () => {
                         )}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTeamOpen(false);
-                        if (historyOpen) setHistoryOpen(false);
-                        else openHistory();
-                      }}
-                      aria-label={t("pastChats")}
-                      aria-pressed={historyOpen}
-                      title={t("pastChats")}
-                      className={`p-1.5 rounded hover:bg-background-tertiary text-text-muted hover:text-text-primary transition-colors disabled:opacity-40 disabled:pointer-events-none ${historyOpen ? "bg-primary/10 text-primary" : ""}`}
-                    >
-                      <History size={14} />
-                    </button>
+                    {/* The Claude artifact keeps no chats to pull back up. */}
+                    {!isClaudeArtifact() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTeamOpen(false);
+                          if (historyOpen) setHistoryOpen(false);
+                          else openHistory();
+                        }}
+                        aria-label={t("pastChats")}
+                        aria-pressed={historyOpen}
+                        title={t("pastChats")}
+                        className={`p-1.5 rounded hover:bg-background-tertiary text-text-muted hover:text-text-primary transition-colors disabled:opacity-40 disabled:pointer-events-none ${historyOpen ? "bg-primary/10 text-primary" : ""}`}
+                      >
+                        <History size={14} />
+                      </button>
+                    )}
                     <button
                       onClick={() => setSpeakReplies((v) => !v)}
                       title={speakReplies ? t("muteReplies") : t("speakReplies")}

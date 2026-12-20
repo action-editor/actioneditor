@@ -75,6 +75,7 @@ import type { TypedPair } from "./links/store";
 import { typePairsWith } from "./links/typed";
 import type { ClipLink } from "./links/types";
 import { type ClipSpan, normalizeClipSpans } from "../bulk-generate/clip-spans";
+import { claudePlan } from "../llm/backends/claude-plan-backend";
 
 async function askModel(prompt: string, opts?: LlmCompleteOpts): Promise<string> {
 	// A box job's slot first; in a tab, the account's key while a clipping lease
@@ -115,6 +116,8 @@ export function typeClipLinkPairs(pairs: TypedPair[]): Promise<ClipLink[]> {
  */
 function clipBoardWanted(slotted: boolean, engine: BrowserLLMEngine): boolean {
 	if (slotted) return true;
+	// Claude holds to a JSON schema (claude-plan-backend.ts), whatever stand-in id the engine carries.
+	if (claudePlan()) return true;
 	try {
 		return structuredOutputModelOk(engine.modelId);
 	} catch {

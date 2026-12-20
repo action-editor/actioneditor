@@ -125,6 +125,25 @@ export function isClaudeArtifact(): boolean {
 	return typeof document !== "undefined" && typeof document.getElementById === "function" && document.getElementById("claude-artifacts-manifest") !== null;
 }
 
+/**
+ * In the artifact, every model question goes to Claude: nothing downloads a
+ * model there. Waits up to `ms` for the bridge to hand Claude over (it asks
+ * Claude when the page opens), then throws in plain words. Elsewhere it
+ * returns at once.
+ */
+export async function requireClaudeInArtifact(ms = 15_000, signal?: AbortSignal): Promise<void> {
+	if (!isClaudeArtifact() || claudePlan()) return;
+	const end = Date.now() + ms;
+	while (Date.now() < end) {
+		if (signal?.aborted) throw new Error("Stopped");
+		await new Promise((r) => setTimeout(r, 250));
+		if (claudePlan()) return;
+	}
+	throw new Error(
+		"Claude is not available to Action Editor here yet. Reopen the app and choose Allow when Claude asks, or use the website.",
+	);
+}
+
 /** What to tell the person, by Claude's error code. */
 const WHY: Record<string, string> = {
 	not_granted: "Claude was not allowed for Action Editor. Reopen the app and choose Allow when Claude asks, or use the website.",

@@ -1192,8 +1192,18 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 						measureDuration,
 						reframeClip: fullCtx
 							? async ({ sourceUrl, startSec, endSec, provider, fileId }) => {
+									// The Claude artifact: a file on this computer is saved with a blob: address from the
+									// visit it was added in, which is gone after a reload. Read it afresh by its id.
+									let liveUrl = sourceUrl;
+									if (provider === "Local" && fileId) {
+										const { isClaudeArtifact } = await import("@/lib/llm/backends/claude-plan-backend");
+										if (isClaudeArtifact()) {
+											const { localSourceUrl } = await import("../../services/local-sources");
+											liveUrl = (await localSourceUrl(fileId)) ?? sourceUrl;
+										}
+									}
 									const r = await reframeClipToRatios({
-										sourceVideoUrl: sourceUrl,
+										sourceVideoUrl: liveUrl,
 										videoName: "clip.mp4",
 										startSec,
 										endSec,

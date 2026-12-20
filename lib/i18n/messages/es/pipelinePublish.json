@@ -416,17 +416,17 @@
 		},
 		"tabAuto": {
 			"title": "Generación automática con esta pestaña abierta",
-			"help": "Cada pocas horas Claude escribe ideas nuevas a partir de los documentos de este pipeline, y cada una se convierte en un video de diapositivas que llega a Publicar. Solo funciona mientras Action Editor siga abierto en esta pestaña.",
+			"help": "Cada pocas horas Claude escribe ideas nuevas a partir de los documentos de este pipeline y elige momentos nuevos de sus videos transcritos. Cada idea de documento se convierte en un video de diapositivas y cada momento en un clip, y llegan a Publicar. Solo funciona mientras Action Editor siga abierto en esta pestaña.",
 			"every": "Cada",
 			"hours": "{count, plural, one {# hora} other {# horas}}",
-			"needsDocs": "Primero añade un documento en Fuentes: la programación escribe sus ideas a partir de documentos.",
+			"needsDocs": "Primero añade un documento o un video transcrito en Fuentes: la programación trabaja a partir de ellos.",
 			"running": "Ejecutándose ahora…",
 			"next": "Próxima ejecución hacia {time}",
 			"last": "Última ejecución {time}: {result}",
 			"result": {
 				"videos": "{ideas, plural, one {# idea nueva} other {# ideas nuevas}}, {videos, plural, one {# video} other {# videos}}",
-				"noIdeas": "no hay ideas nuevas (ya se usaron todas las secciones de los documentos)",
-				"noDocs": "no hay documentos de los que escribir",
+				"noIdeas": "no hay ideas nuevas (los documentos y videos ya no tienen partes sin usar)",
+				"noDocs": "no hay documentos ni videos transcritos con los que trabajar",
 				"failed": "se detuvo: {error}"
 			}
 		}

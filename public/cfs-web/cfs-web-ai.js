@@ -33,6 +33,14 @@
 	// this file (publishAssetOrigin in lib/storage/asset-url.ts). The worker,
 	// the Kokoro engine and stt-model.js are always this app's own files.
 	var ASSETS = (typeof global.__AE_ASSET_ORIGIN__ === "string" && global.__AE_ASSET_ORIGIN__) || ORIGIN;
+	/** The Claude artifact (its page carries this manifest): it holds Whisper's processor files only. */
+	function inClaudeArtifact() {
+		try {
+			return typeof document !== "undefined" && !!document.getElementById("claude-artifacts-manifest");
+		} catch (_) {
+			return false;
+		}
+	}
 	var REMOTE = ASSETS !== ORIGIN;
 	function heavy(path) {
 		return REMOTE ? ASSETS + path : path;
@@ -180,7 +188,8 @@
 					// string), so the worker's `ORIGIN` constant would be wrong.
 					// Prepend a line that sets it to the real page origin.
 					var preamble = "const __BLOB_ORIGIN = " + JSON.stringify(ORIGIN) + ";\n" +
-						"const __BLOB_ASSETS = " + JSON.stringify(ASSETS) + ";\n";
+						"const __BLOB_ASSETS = " + JSON.stringify(ASSETS) + ";\n" +
+						"const __BLOB_ARTIFACT = " + JSON.stringify(inClaudeArtifact()) + ";\n";
 					// The worker defines ORIGIN on line 14 as:
 					//   const ORIGIN = typeof self !== "undefined" && self.location && ...
 					// We override it by rewriting that const to use our injected value.
@@ -378,6 +387,8 @@
 			}
 		} catch (_) {}
 		var loaded = await loadAsrPipeline(pipeline, {
+			forceWasm: inClaudeArtifact(),
+			repo: inClaudeArtifact() ? sttMod.STT_ARTIFACT_REPO : undefined,
 			progress_callback: function (e) {
 				emitMainProgress("stt", e);
 			},

@@ -37,6 +37,11 @@ export async function checkSpeechDownload(kind: "tts" | "stt", opts: SpeechDownl
 	} catch {
 		/* an old bridge: look at the files */
 	}
+	// The Claude artifact carries its Whisper (scripts/artifact/build.mjs): nothing downloads.
+	if (kind === "stt") {
+		const { isClaudeArtifact } = await import("@/lib/llm/backends/claude-plan-backend");
+		if (isClaudeArtifact()) return;
+	}
 	const { speechVariantFor } = await import("./families/speech");
 	const target = kind === "tts" ? kokoroDownloadTarget() : whisperDownloadTarget(await speechVariantFor("stt"));
 	await checkDownload(target, {

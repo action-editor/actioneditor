@@ -1160,10 +1160,10 @@ function PausedNote({ text, resume, onResume }: { text: string; resume: string; 
  */
 export function ArtifactAutoSchedule({
 	pipelineId,
-	hasDocuments,
+	hasSources,
 }: {
 	pipelineId: string;
-	hasDocuments: boolean;
+	hasSources: boolean;
 }): React.ReactElement {
 	const t = useTranslations("pipelinePublish.agent.tabAuto");
 	const tAgent = useTranslations("pipelinePublish.agent");
@@ -1233,7 +1233,7 @@ export function ArtifactAutoSchedule({
 							))}
 						</select>
 					</label>
-					{!hasDocuments ? (
+					{!hasSources ? (
 						<p className="text-10px text-accent-11 leading-relaxed">{t("needsDocs")}</p>
 					) : null}
 					<p className="text-10px text-text-muted leading-relaxed" aria-live="polite">

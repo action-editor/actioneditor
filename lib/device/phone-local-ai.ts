@@ -20,6 +20,10 @@ import { deviceFitText } from "@/lib/i18n/page-text";
 import { type LocalDevice, type LocalModel, localModelFit, localModelLabel } from "@/lib/device/local-ai-fit";
 import { isAppleMobileUserAgent, isMobileUserAgent, isTabletUserAgent } from "@/lib/device/mobile";
 import type { Feature } from "@/lib/plan/grants";
+import { claudePlan } from "@/lib/llm/backends/claude-plan-backend";
+
+/** The models Claude answers in place of, where the page is the Claude artifact (claude-plan-backend.ts). */
+const CLAUDE_ANSWERS: ReadonlySet<LocalModel> = new Set(["director-llm", "writing-llm", "vlm", "translate", "translate-m2m100"]);
 
 export type { LocalModel } from "@/lib/device/local-ai-fit";
 
@@ -48,6 +52,7 @@ export function currentLocalDevice(): LocalDevice {
 export function phoneRefusal(model: LocalModel): string | null {
 	const device = currentLocalDevice();
 	if (!device.mobile) return null;
+	if (CLAUDE_ANSWERS.has(model) && claudePlan()) return null;
 	if (getEditorHost().compute.cloud) return deviceFitText("notOnPhone", { model: localModelLabel(model) });
 	const fit = localModelFit(device, model);
 	return fit.ok ? null : fit.message;

@@ -416,17 +416,17 @@
 		},
 		"tabAuto": {
 			"title": "Auto generation while this tab is open",
-			"help": "Every few hours Claude writes new ideas from this pipeline's documents, and each one is made into a slideshow video that lands in Publish. It runs only while Action Editor stays open in this tab.",
+			"help": "Every few hours Claude writes new ideas from this pipeline's documents and picks new moments from its transcribed videos. Each document idea becomes a slideshow video and each moment a clip, and they land in Publish. It runs only while Action Editor stays open in this tab.",
 			"every": "Every",
 			"hours": "{count, plural, one {# hour} other {# hours}}",
-			"needsDocs": "Add a document under Sources first: the schedule writes its ideas from documents.",
+			"needsDocs": "Add a document or a transcribed video under Sources first: the schedule works from those.",
 			"running": "Running now…",
 			"next": "Next run about {time}",
 			"last": "Last run {time}: {result}",
 			"result": {
 				"videos": "{ideas, plural, one {# new idea} other {# new ideas}}, {videos, plural, one {# video} other {# videos}}",
-				"noIdeas": "no new ideas (every section of the documents has been used)",
-				"noDocs": "no documents to write from",
+				"noIdeas": "no new ideas (the documents and videos have no unused parts left)",
+				"noDocs": "no documents or transcribed videos to work from",
 				"failed": "it stopped: {error}"
 			}
 		}

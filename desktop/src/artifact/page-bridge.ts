@@ -77,6 +77,9 @@ declare const __AE_STORED__: Record<string, number>;
  * not serve), published as <path>.ae<n>.wasm parts: path → number of parts.
  */
 const SPLIT: Record<string, number> = typeof __AE_STORED__ === "object" ? __AE_STORED__ : {};
+declare const __AE_ALIAS__: Record<string, string>;
+/** A file the copy answers with a byte-identical one it carries (build.mjs: SHARED_ALIASES). */
+const ALIAS: Record<string, string> = typeof __AE_ALIAS__ === "object" ? __AE_ALIAS__ : {};
 const MIME_BY_EXT: Record<string, string> = {
 	wasm: "application/wasm",
 	js: "text/javascript",
@@ -98,7 +101,8 @@ function splitKey(value: string): string | null {
 	}
 	if (url.origin !== ORIGIN || url.protocol === "blob:") return null;
 	const p = decodeURIComponent(url.pathname);
-	const key = p.startsWith(BASE) ? p.slice(BASE.length) : p.replace(/^\/+/, "");
+	const own = p.startsWith(BASE) ? p.slice(BASE.length) : p.replace(/^\/+/, "");
+	const key = ALIAS[own] ?? own;
 	return SPLIT[key] ? key : null;
 }
 
@@ -649,9 +653,10 @@ const nativeFetch = self.fetch.bind(self);
 const SPLIT = ${JSON.stringify(SPLIT)};
 const MIME = ${JSON.stringify(MIME_BY_EXT)};
 const LOCAL = ${JSON.stringify(LOCAL)};
+const ALIAS = ${JSON.stringify(ALIAS)};
 const localKey = (v) => { let u; try { u = new URL(v, TARGET); } catch { return null; } if (u.origin !== ORIGIN || u.protocol === "blob:") return null; const p = decodeURIComponent(u.pathname); const k = p.startsWith(BASE) ? p.slice(BASE.length) : p.replace(/^\\/+/, ""); return LOCAL[k] !== undefined ? k : null; };
-const splitKey = (v) => { let u; try { u = new URL(v, TARGET); } catch { return null; } if (u.origin !== ORIGIN || u.protocol === "blob:") return null; const p = decodeURIComponent(u.pathname); const k = p.startsWith(BASE) ? p.slice(BASE.length) : p.replace(/^\\/+/, ""); return SPLIT[k] ? k : null; };
-const joinParts = async (k) => { const parts = await Promise.all(Array.from({ length: SPLIT[k] }, (_, i) => nativeFetch(BASE + k + ".ae" + i + ".wasm").then((r) => { if (!r.ok) throw new TypeError("Failed to fetch"); return r.blob(); }))); const type = MIME[k.split(".").pop()] || "application/octet-stream"; return new Response(new Blob(parts, { type }), { status: 200, headers: { "content-type": type } }); };
+const splitKey = (v) => { let u; try { u = new URL(v, TARGET); } catch { return null; } if (u.origin !== ORIGIN || u.protocol === "blob:") return null; const p = decodeURIComponent(u.pathname); const o = p.startsWith(BASE) ? p.slice(BASE.length) : p.replace(/^\\/+/, ""); const k = ALIAS[o] || o; return SPLIT[k] ? k : null; };
+const joinParts = async (k) => { const parts = await Promise.all(Array.from({ length: SPLIT[k] }, (_, i) => nativeFetch(ORIGIN + BASE + k + ".ae" + i + ".wasm").then((r) => { if (!r.ok) throw new TypeError("Failed to fetch"); return r.blob(); }))); const type = MIME[k.split(".").pop()] || "application/octet-stream"; return new Response(new Blob(parts, { type }), { status: 200, headers: { "content-type": type } }); };
 self.fetch = (input, init) => {
   const raw = input instanceof Request ? input.url : input instanceof URL ? input.href : String(input);
   const abs = (() => { try { return new URL(raw, TARGET).href; } catch { return raw; } })();

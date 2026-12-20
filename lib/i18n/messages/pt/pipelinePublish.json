@@ -416,17 +416,17 @@
 		},
 		"tabAuto": {
 			"title": "Geração automática com esta aba aberta",
-			"help": "A cada poucas horas o Claude escreve novas ideias a partir dos documentos deste pipeline, e cada uma vira um vídeo de slides que chega em Publicar. Só funciona enquanto o Action Editor continuar aberto nesta aba.",
+			"help": "A cada poucas horas o Claude escreve novas ideias a partir dos documentos deste pipeline e escolhe novos momentos dos seus vídeos transcritos. Cada ideia de documento vira um vídeo de slides e cada momento um clipe, e eles chegam em Publicar. Só funciona enquanto o Action Editor continuar aberto nesta aba.",
 			"every": "A cada",
 			"hours": "{count, plural, one {# hora} other {# horas}}",
-			"needsDocs": "Primeiro adicione um documento em Fontes: a programação escreve as ideias a partir de documentos.",
+			"needsDocs": "Primeiro adicione um documento ou um vídeo transcrito em Fontes: a programação trabalha a partir deles.",
 			"running": "Em execução…",
 			"next": "Próxima execução por volta de {time}",
 			"last": "Última execução {time}: {result}",
 			"result": {
 				"videos": "{ideas, plural, one {# ideia nova} other {# ideias novas}}, {videos, plural, one {# vídeo} other {# vídeos}}",
-				"noIdeas": "nenhuma ideia nova (todas as seções dos documentos já foram usadas)",
-				"noDocs": "nenhum documento para escrever",
+				"noIdeas": "nenhuma ideia nova (os documentos e vídeos não têm mais partes sem uso)",
+				"noDocs": "nenhum documento ou vídeo transcrito para usar",
 				"failed": "parou: {error}"
 			}
 		}

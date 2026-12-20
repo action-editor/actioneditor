@@ -7,8 +7,10 @@
  * person would press by hand:
  *
  * 1. open the pipeline's Generate tab (the editor's own pipeline switch);
- * 2. Generate Ideas Now: Claude writes ideas from the pipeline's documents;
- * 3. Make videos: each idea becomes a slideshow template group;
+ * 2. Generate Ideas Now: Claude writes ideas from the pipeline's documents,
+ *    and picks new moments from its transcribed videos;
+ * 3. Make videos: each document idea becomes a slideshow template group, each
+ *    moment a clip template group;
  * 4. Generate: those groups render here and land in Publish as posts.
  *
  * Steps 2 and 3 run in the Generate tab's ideas panel, which registers itself
@@ -17,6 +19,8 @@
  * Settings live in this browser only (localStorage), so a pipeline taken to
  * the website or desktop app does not bring a schedule its server would run.
  */
+
+import { withClipTiming } from "@/lib/clip/timing";
 
 const STORAGE_KEY = "ae_artifact_auto_schedule";
 const CHANGED_EVENT = "ae-artifact-auto-schedule-changed";
@@ -28,6 +32,7 @@ export const DEFAULT_AUTO_EVERY_HOURS = 6;
 export type AutoRunResult =
 	| { kind: "videos"; ideas: number; videos: number }
 	| { kind: "noIdeas" }
+	/** Nothing to work from: no document and no transcribed video. */
 	| { kind: "noDocs" }
 	| { kind: "failed"; error: string };
 
@@ -117,7 +122,103 @@ export interface AutoIdeasOutcome {
 	/** Template groups made this run, ready to generate. */
 	groupIds: string[];
 	ideas: number;
+	/** No document and no transcribed video to work from. */
 	noDocs?: boolean;
+}
+
+/**
+ * The moments of each video that already have a clip group (an `idea_` group id
+ * names its file and range), so the next run asks for different ones.
+ * `prefixFor(fileId)` is ideaTemplateGroupId(fileId, 0, 0) without its "_0_0".
+ */
+export function clipRangesFromGroupIds(
+	groupIds: readonly string[],
+	fileIds: readonly string[],
+	prefixFor: (fileId: string) => string,
+): Record<string, Array<{ start_sec: number; end_sec: number }>> {
+	const out: Record<string, Array<{ start_sec: number; end_sec: number }>> = {};
+	for (const fileId of fileIds) {
+		const prefix = `${prefixFor(fileId)}_`;
+		for (const id of groupIds) {
+			if (!id.startsWith(prefix)) continue;
+			const m = /^(\d+)_(\d+)(?:_j.*)?$/.exec(id.slice(prefix.length));
+			if (!m) continue;
+			const start = Number(m[1]) / 1000;
+			const end = Number(m[2]) / 1000;
+			if (end <= start) continue;
+			const list = out[fileId] ?? [];
+			list.push({ start_sec: start, end_sec: end });
+			out[fileId] = list;
+		}
+	}
+	return out;
+}
+
+const CLIP_SIZES: Record<string, [number, number]> = {
+	"9:16": [1080, 1920],
+	"4:5": [1080, 1350],
+	"1:1": [1080, 1080],
+	"16:9": [1920, 1080],
+	"3:4": [1080, 1440],
+	"4:3": [1440, 1080],
+	"2:3": [1080, 1620],
+	"3:2": [1620, 1080],
+	"21:9": [2520, 1080],
+};
+
+/**
+ * A clip group's template in the artifact: the moment's footage filling the frame, bound to CLIP_SRC.
+ * Generate trims the source to the moment and lays it in this clip (run-merge.ts: ensureFootageSlot).
+ */
+export function clipWrapEdit(ratio: string): Record<string, unknown> {
+	const [width, height] = CLIP_SIZES[ratio] ?? [1080, 1920];
+	return {
+		timeline: {
+			background: "#000000",
+			tracks: [
+				{
+					clips: [
+						// "source": as long as the trimmed moment (run-merge.ts reads the footage's duration).
+						withClipTiming(
+							{ asset: { type: "video", src: "{{ CLIP_SRC }}", fit: "cover" }, start: 0, length: 5, fit: "cover" },
+							{ length: "source", anchor: "start" },
+							"footage",
+						),
+					],
+				},
+			],
+		},
+		output: { format: "mp4", fps: 30, size: { width, height } },
+		merge: [{ find: "CLIP_SRC", replace: "" }],
+	};
+}
+
+/** Of the clip groups a run made, those whose moment is not mostly one already used. */
+export function newClipGroupIds(
+	freshIds: readonly string[],
+	used: Record<string, Array<{ start_sec: number; end_sec: number }>>,
+	fileIds: readonly string[],
+	prefixFor: (fileId: string) => string,
+): string[] {
+	return freshIds.filter((id) => {
+		for (const fileId of fileIds) {
+			const range = clipRangesFromGroupIds([id], [fileId], prefixFor)[fileId]?.[0];
+			if (range) return !overlapsUsedRange(range, used[fileId] ?? []);
+		}
+		return false;
+	});
+}
+
+/** True when a moment shares more than half of the shorter one with a range already used. */
+export function overlapsUsedRange(
+	range: { start_sec: number; end_sec: number },
+	used: ReadonlyArray<{ start_sec: number; end_sec: number }>,
+): boolean {
+	return used.some(
+		(r) =>
+			Math.min(r.end_sec, range.end_sec) - Math.max(r.start_sec, range.start_sec) >
+			0.5 * Math.min(r.end_sec - r.start_sec, range.end_sec - range.start_sec),
+	);
 }
 
 type IdeasRunner = (pipelineId: string) => Promise<AutoIdeasOutcome>;
@@ -171,8 +272,15 @@ export async function runAutoOnce(pipelineId: string): Promise<AutoRunResult> {
 	if (made.groupIds.length === 0) return { kind: "noIdeas" };
 	const generate = getMcpRelayHandler("generate_run");
 	if (!generate) throw new Error("The pipeline's Generate section is not open.");
-	const out = (await generate({ pipelineId, groupIds: made.groupIds }, () => {})) as { count?: number } | undefined;
-	return { kind: "videos", ideas: made.ideas, videos: Number(out?.count) || 0 };
+	const out = (await generate({ pipelineId, groupIds: made.groupIds }, () => {})) as
+		| { count?: number; errors?: Array<{ job?: string; message?: string } | string> }
+		| undefined;
+	const videos = Number(out?.count) || 0;
+	const firstError = out?.errors?.[0];
+	if (videos === 0 && firstError) {
+		throw new Error(typeof firstError === "string" ? firstError : firstError.message || "Generate made no videos.");
+	}
+	return { kind: "videos", ideas: made.ideas, videos };
 }
 
 async function runDue(pipelineIds: () => string[]): Promise<void> {

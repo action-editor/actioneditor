@@ -416,17 +416,17 @@
 		},
 		"tabAuto": {
 			"title": "Generazione automatica con questa scheda aperta",
-			"help": "Ogni poche ore Claude scrive nuove idee dai documenti di questa pipeline, e ognuna diventa un video a diapositive che arriva in Pubblica. Funziona solo finché Action Editor resta aperto in questa scheda.",
+			"help": "Ogni poche ore Claude scrive nuove idee dai documenti di questa pipeline e sceglie nuovi momenti dai suoi video trascritti. Ogni idea da documento diventa un video a diapositive e ogni momento una clip, e arrivano in Pubblica. Funziona solo finché Action Editor resta aperto in questa scheda.",
 			"every": "Ogni",
 			"hours": "{count, plural, one {# ora} other {# ore}}",
-			"needsDocs": "Aggiungi prima un documento in Fonti: la pianificazione scrive le sue idee dai documenti.",
+			"needsDocs": "Aggiungi prima un documento o un video trascritto in Fonti: la pianificazione lavora da quelli.",
 			"running": "In esecuzione…",
 			"next": "Prossima esecuzione verso {time}",
 			"last": "Ultima esecuzione {time}: {result}",
 			"result": {
 				"videos": "{ideas, plural, one {# nuova idea} other {# nuove idee}}, {videos, plural, one {# video} other {# video}}",
-				"noIdeas": "nessuna nuova idea (tutte le sezioni dei documenti sono già state usate)",
-				"noDocs": "nessun documento da cui scrivere",
+				"noIdeas": "nessuna nuova idea (documenti e video non hanno più parti inutilizzate)",
+				"noDocs": "nessun documento o video trascritto da cui lavorare",
 				"failed": "si è fermata: {error}"
 			}
 		}

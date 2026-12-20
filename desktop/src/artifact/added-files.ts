@@ -92,8 +92,9 @@ export function isAskable(url: string, method: string): boolean {
  * it instead of saving it, and asking the person for it cannot work.
  */
 const COPY_BASE = typeof location === "undefined" ? "/" : location.pathname.replace(/[^/]*$/, "");
-let carriedMap: Promise<Record<string, string>> | null = null;
-function carried(): Promise<Record<string, string>> {
+/** A carried file's place in the copy, or its parts in order for a file over the per-file limit. */
+let carriedMap: Promise<Record<string, string | string[]>> | null = null;
+function carried(): Promise<Record<string, string | string[]>> {
 	if (!carriedMap) {
 		carriedMap = fetch(`${COPY_BASE}ae-bridge/hf-files.json`)
 			.then((r) => (r.ok ? r.json() : {}))
@@ -105,9 +106,21 @@ async function carriedResponse(key: string): Promise<Response | null> {
 	const rel = (await carried())[key];
 	if (!rel) return null;
 	try {
+		let body: Blob;
+		if (Array.isArray(rel)) {
+			// Model weights carried in parts (build.mjs, 5a): fetched in order and joined.
+			const parts: Blob[] = [];
+			for (const part of rel) {
+				const res = await fetch(`${COPY_BASE}${part}`);
+				if (!res.ok) return null;
+				parts.push(await res.blob());
+			}
+			body = new Blob(parts, { type: "application/octet-stream" });
+			return new Response(body, { status: 200, headers: { "content-type": "application/octet-stream", "content-length": String(body.size) } });
+		}
 		const res = await fetch(`${COPY_BASE}${rel}`);
 		if (!res.ok) return null;
-		const body = await res.blob();
+		body = await res.blob();
 		// A file of a type the artifact does not serve is published as <file>.ae.wasm (build.mjs, 5a).
 		const type = key.endsWith(".json") ? "application/json" : rel.endsWith(".ae.wasm") ? "application/octet-stream" : body.type || "application/octet-stream";
 		return new Response(body, { status: 200, headers: { "content-type": type, "content-length": String(body.size) } });

@@ -416,17 +416,17 @@
 		},
 		"tabAuto": {
 			"title": "Génération auto tant que cet onglet est ouvert",
-			"help": "Toutes les quelques heures, Claude écrit de nouvelles idées à partir des documents de ce pipeline, et chacune devient une vidéo en diaporama qui arrive dans Publier. Cela ne fonctionne que tant qu'Action Editor reste ouvert dans cet onglet.",
+			"help": "Toutes les quelques heures, Claude écrit de nouvelles idées à partir des documents de ce pipeline et choisit de nouveaux moments dans ses vidéos transcrites. Chaque idée de document devient une vidéo en diaporama et chaque moment un clip, qui arrivent dans Publier. Cela ne fonctionne que tant qu'Action Editor reste ouvert dans cet onglet.",
 			"every": "Toutes les",
 			"hours": "{count, plural, one {# heure} other {# heures}}",
-			"needsDocs": "Ajoutez d'abord un document dans Sources : la planification écrit ses idées à partir de documents.",
+			"needsDocs": "Ajoutez d'abord un document ou une vidéo transcrite dans Sources : la planification part de ceux-ci.",
 			"running": "En cours…",
 			"next": "Prochaine exécution vers {time}",
 			"last": "Dernière exécution {time} : {result}",
 			"result": {
 				"videos": "{ideas, plural, one {# nouvelle idée} other {# nouvelles idées}}, {videos, plural, one {# vidéo} other {# vidéos}}",
-				"noIdeas": "aucune nouvelle idée (toutes les sections des documents ont été utilisées)",
-				"noDocs": "aucun document à partir duquel écrire",
+				"noIdeas": "aucune nouvelle idée (les documents et les vidéos n'ont plus de parties inutilisées)",
+				"noDocs": "aucun document ni vidéo transcrite à partir duquel travailler",
 				"failed": "arrêt : {error}"
 			}
 		}

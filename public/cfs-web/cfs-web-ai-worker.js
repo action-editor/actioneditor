@@ -137,6 +137,8 @@ async function ensureAsr() {
 		}
 	}
 	const { asr, plan } = await loadAsrPipeline(pipeline, {
+		forceWasm: typeof __BLOB_ARTIFACT !== "undefined" && __BLOB_ARTIFACT === true,
+		repo: typeof __BLOB_ARTIFACT !== "undefined" && __BLOB_ARTIFACT === true ? sttMod.STT_ARTIFACT_REPO : undefined,
 		progress_callback: (e) => emitProgress("stt", e),
 		onFallback: (failed, err, next) => {
 			safePost({

@@ -4318,34 +4318,114 @@ const ClipIdeasGenerateSection: React.FC<{
 	const autoRunRef = useRef<() => Promise<AutoIdeasOutcome>>(async () => ({ groupIds: [], ideas: 0 }));
 	const bulkGenerateRef = useRef(bulkGenerate);
 	bulkGenerateRef.current = bulkGenerate;
+	const clipStateRef = useRef(state);
+	clipStateRef.current = state;
+	/** Wait until the saved config holds every group id, then a moment more for Generate to read it. */
+	const waitForGroups = async (groupIds: string[]) => {
+		const deadline = Date.now() + 5_000;
+		while (Date.now() < deadline) {
+			const have = new Set((bulkGenerateRef.current.groups ?? []).map((g) => g.id));
+			if (groupIds.every((id) => have.has(id))) break;
+			await new Promise((r) => setTimeout(r, 50));
+		}
+		await new Promise((r) => setTimeout(r, 150));
+	};
 	autoRunRef.current = async () => {
-		if (documentFiles.length === 0) return { groupIds: [], ideas: 0, noDocs: true };
+		const videosReady = footageFiles.length > 0 && (clipStateRef.current?.analyzableCount ?? 0) > 0;
+		if (documentFiles.length === 0 && !videosReady) return { groupIds: [], ideas: 0, noDocs: true };
 		setIdeasBusy(true);
 		setIdeasError(undefined);
 		setGraphLabel(null);
 		try {
 			await ensureModelHere();
-			const result = await writeDocIdeasHere();
-			if (result.ideas.length === 0) return { groupIds: [], ideas: 0 };
-			const svc = await import("../services/local-doc-ideas");
-			const made = await svc.ideasToTemplateGroups({
-				pipelineId,
-				ideas: result.all,
-				config: bulkGenerateRef.current,
-				onProgress: setHereStatus,
-			});
-			onBulkGenerateChange(made.config);
-			setHereIdeas(made.ideas);
-			const groupIds = made.groups.map((g) => g.id);
-			// Generate reads the groups from the saved config: wait for it to hold them.
-			const deadline = Date.now() + 5_000;
-			while (Date.now() < deadline) {
-				const have = new Set((bulkGenerateRef.current.groups ?? []).map((g) => g.id));
-				if (groupIds.every((id) => have.has(id))) break;
-				await new Promise((r) => setTimeout(r, 50));
+			const groupIds: string[] = [];
+			let ideas = 0;
+			if (documentFiles.length > 0) {
+				const result = await writeDocIdeasHere();
+				if (result.ideas.length > 0) {
+					const svc = await import("../services/local-doc-ideas");
+					const made = await svc.ideasToTemplateGroups({
+						pipelineId,
+						ideas: result.all,
+						config: bulkGenerateRef.current,
+						onProgress: setHereStatus,
+					});
+					onBulkGenerateChange(made.config);
+					setHereIdeas(made.ideas);
+					const ids = made.groups.map((g) => g.id);
+					await waitForGroups(ids);
+					groupIds.push(...ids);
+					ideas += result.ideas.length;
+				}
 			}
-			await new Promise((r) => setTimeout(r, 150));
-			return { groupIds, ideas: result.ideas.length };
+			// Transcribed videos: the clip-ideas panel picks moments that have no video yet,
+			// and each one it writes becomes a clip group (handleIdeasGenerated).
+			const generateClips = ctrl()?.generateAsync;
+			if (videosReady && generateClips) {
+				const [{ ideaTemplateGroupId, isIdeaTemplateGroupId }, sched] = await Promise.all([
+					import("@/lib/bulk-generate/idea-template-groups"),
+					import("../services/artifact-auto-schedule"),
+				]);
+				const fileIds = footageFiles.map((f) => f.fileId);
+				const prefixFor = (fileId: string) => ideaTemplateGroupId(fileId, 0, 0).slice(0, -4);
+				const before = (bulkGenerateRef.current.groups ?? []).map((g) => g.id);
+				const used = sched.clipRangesFromGroupIds(before, fileIds, prefixFor);
+				setHereStatus(tc("here.videosLine", { count: footageFiles.length }));
+				await generateClips({ avoidRanges: used });
+				// The panel hands its ideas up through a state update: give it a moment to land.
+				const had = new Set(before);
+				const deadline = Date.now() + 3_000;
+				let fresh: string[] = [];
+				for (;;) {
+					fresh = (bulkGenerateRef.current.groups ?? [])
+						.map((g) => g.id)
+						.filter((id) => !had.has(id) && isIdeaTemplateGroupId(id));
+					if (fresh.length > 0 || Date.now() >= deadline) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				await new Promise((r) => setTimeout(r, 300));
+				fresh = (bulkGenerateRef.current.groups ?? [])
+					.map((g) => g.id)
+					.filter((id) => !had.has(id) && isIdeaTemplateGroupId(id));
+				// A moment the model picked again, a little shifted, is not new.
+				const keep = sched.newClipGroupIds(fresh, used, fileIds, prefixFor);
+				// A clip group comes with empty sizes (on an account the server composes them). Here each
+				// empty size gets a full-frame video bound to CLIP_SRC, which Generate trims to the moment.
+				if (keep.length > 0) {
+					const { newLocalTemplateId, writeLocalTemplate } = await import("../services/local-projects");
+					const cfg = bulkGenerateRef.current;
+					const groups = await Promise.all(
+						(cfg.groups ?? []).map(async (g) => {
+							if (!keep.includes(g.id)) return g;
+							const slots = { ...(g.templatesByRatio ?? {}) };
+							for (const [ratio, id] of Object.entries(slots)) {
+								if (id?.trim()) continue;
+								const tid = newLocalTemplateId();
+								await writeLocalTemplate({ id: tid, name: `${g.name} — ${ratio}`, edit: sched.clipWrapEdit(ratio), background: true });
+								slots[ratio] = tid;
+							}
+							return { ...g, templatesByRatio: slots };
+						}),
+					);
+					onBulkGenerateChange({ ...cfg, groups });
+					const deadline2 = Date.now() + 5_000;
+					while (Date.now() < deadline2) {
+						const now = new Map((bulkGenerateRef.current.groups ?? []).map((g) => [g.id, g]));
+						if (keep.every((id) => Object.values(now.get(id)?.templatesByRatio ?? {}).some((t) => !!t?.trim()))) break;
+						await new Promise((r) => setTimeout(r, 50));
+					}
+					await new Promise((r) => setTimeout(r, 150));
+				}
+				groupIds.push(...keep);
+				ideas += keep.length;
+			}
+			// Only groups with a template go to Generate: given none, generate_run renders the selected group.
+			const withTemplate = new Set(
+				(bulkGenerateRef.current.groups ?? [])
+					.filter((g) => Object.values(g.templatesByRatio ?? {}).some((t) => !!t?.trim()))
+					.map((g) => g.id),
+			);
+			return { groupIds: groupIds.filter((id) => withTemplate.has(id)), ideas };
 		} catch (err) {
 			setIdeasError(err instanceof Error ? err.message : tc("generateFailed"));
 			throw err;
@@ -4490,7 +4570,10 @@ const ClipIdeasGenerateSection: React.FC<{
 		>
 			{/* The Claude artifact keeps its own schedule while the tab is open; avatar looks need outside AI. */}
 			{isClaudeArtifact() ? (
-				<ArtifactAutoSchedule pipelineId={pipelineId} hasDocuments={documentFiles.length > 0} />
+				<ArtifactAutoSchedule
+					pipelineId={pipelineId}
+					hasSources={documentFiles.length > 0 || (footageFiles.length > 0 && (state?.analyzableCount ?? 0) > 0)}
+				/>
 			) : (
 				<PipelineAgentSection
 					embedded

@@ -74,6 +74,8 @@ async function speechTarget(kind: "tts" | "stt", variant: string | null) {
 
 /** A family load may not start a download nobody agreed to; one for another tab waits for this tab's open question. */
 async function guardSpeechDownload(kind: "tts" | "stt", variant: string | null, signal?: AbortSignal): Promise<void> {
+	// The Claude artifact carries its Whisper (scripts/artifact/build.mjs): nothing downloads.
+	if (kind === "stt" && (await import("@/lib/llm/backends/claude-plan-backend")).isClaudeArtifact()) return;
 	const { guardDownload } = await import("../download-consent");
 	// A lease that named no build loads the one this browser picks.
 	await guardDownload(await speechTarget(kind, variant ?? (await speechVariant(kind))), signal);

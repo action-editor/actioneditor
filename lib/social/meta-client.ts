@@ -29,6 +29,8 @@ export async function browserSocialModelReady(): Promise<boolean> {
 	if (typeof window === "undefined") return false;
 	if (saladWorkerPage()) return true;
 	if (ownKeyAnswers("contentWriting")) return true;
+	// Claude writes in the artifact (claude-plan-backend.ts): no model here has to be big enough.
+	if ((await import("@/lib/llm/backends/claude-plan-backend")).claudePlan()) return true;
 	const { useSettingsStore } = await import(
 		"@/packages/actioneditor-editor/stores/settings-store"
 	);

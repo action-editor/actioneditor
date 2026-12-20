@@ -35,6 +35,8 @@ const OUTLINE_SCHEMA: Record<string, unknown> = {
 export async function tabPlannerReady(): Promise<boolean> {
 	if (typeof window === "undefined") return false;
 	if (ownKeyAnswers("contentWriting")) return true;
+	// Claude writes in the artifact (claude-plan-backend.ts): no model here has to be big enough.
+	if ((await import("@/lib/llm/backends/claude-plan-backend")).claudePlan()) return true;
 	const { useSettingsStore } = await import("@/packages/actioneditor-editor/stores/settings-store");
 	const state = useSettingsStore.getState();
 	const { modelId } = resolveLlmChoice("contentWriting", {
