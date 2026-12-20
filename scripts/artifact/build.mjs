@@ -444,8 +444,7 @@ if (SHARED) {
 	const HF_MODELS = [
 		// Every Kokoro voice too (55 files, ~29 MB): each is a separate add otherwise, after the model.
 		{ repo: "onnx-community/Kokoro-82M-v1.0-ONNX", revision: "main", also: (p) => /^voices\/[^/]+\.bin$/.test(p) },
-		{ repo: "onnx-community/whisper-small_timestamped", revision: "main" },
-		// The shared copy transcribes with Whisper base (timestamped, every language), weights and all
+		// The shared copy transcribes with Whisper base only (small, small.en and tiny.en are never loaded there) (timestamped, every language), weights and all
 		// (22 + 51 MiB in parts): small's 238 MiB does not fit the 256 MiB an artifact may hold.
 		// public/cfs-web/stt-model.js loads it on the processor there (forceWasm, repo).
 		{
@@ -453,8 +452,6 @@ if (SHARED) {
 			revision: "main",
 			also: (p) => p === "onnx/encoder_model_quantized.onnx" || p === "onnx/decoder_model_merged_quantized.onnx",
 		},
-		{ repo: "onnx-community/whisper-small.en_timestamped", revision: "main" },
-		{ repo: "Xenova/whisper-tiny.en", revision: "main" },
 		{ repo: "Xenova/clip-vit-base-patch32", revision: "6b7c523703ae26e39be4b03774966f8571c7f523" },
 		{ repo: "Snowflake/snowflake-arctic-embed-m-v2.0", revision: "95c2741480856aa9666782eb4afe11959938017f" },
 	];
