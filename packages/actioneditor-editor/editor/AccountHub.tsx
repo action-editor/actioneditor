@@ -16,7 +16,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "use-intl";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-	GUEST_BENEFITS,
 	guestPanelDismissed,
 	guestSignInHref,
 	markGuestPanelDismissed,
@@ -31,6 +30,7 @@ import { useProjectStore } from "../stores/project-store";
 import { useSettingsStore } from "../stores/settings-store";
 import { useUIStore } from "../stores/ui-store";
 import { AccountDataDialog } from "./AccountDataDialog";
+import { GuestBenefits } from "./GuestBenefits";
 import { settingsAddress, settingsDialogMounted } from "./settings/settings-address";
 import { ThemeMenuButtons } from "./ThemeMenu";
 import { DevelopedBy } from "@/components/developed-by";
@@ -342,15 +342,7 @@ export const AccountHub: React.FC = () => {
 												: t("guestIntroComputer")}
 										</p>
 										<p className="text-1 font-medium text-text-primary">{t("freeAccountAdds")}</p>
-										<ul className="list-disc pl-5 text-1 text-text-secondary space-y-1">
-											{GUEST_BENEFITS.map((b, i) => (
-												<li key={b}>
-													{t.has(`benefits.b${i}` as never)
-														? t(`benefits.b${i}` as never)
-														: b}
-												</li>
-											))}
-										</ul>
+										<GuestBenefits className="list-disc pl-5 text-1 text-text-secondary space-y-1" />
 										<div className="flex flex-col gap-2">
 											<div className="flex gap-2">
 												<a

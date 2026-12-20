@@ -182,11 +182,6 @@
 			"storage": "此设备空间不足。免费账号额外提供 500 MB 托管存储空间。",
 			"social": "发布需要账号。免费账号通过你自己的 HighLevel 发布。",
 			"mobile": "此手机的浏览器无法加载该模型。免费账号会保存你的作品，你可以在电脑上打开。"
-		},
-		"guestBenefits": {
-			"saveAnywhere": "将作品保存到你的账号，并可在任何设备上打开",
-			"hostedStorage": "500 MB 托管存储空间，用于媒体和渲染结果",
-			"ownHighLevel": "通过你自己的 HighLevel 发布到你的社交账号"
 		}
 	}
 }

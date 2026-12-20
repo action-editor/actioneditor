@@ -182,11 +182,6 @@
 			"storage": "Questo dispositivo ha esaurito lo spazio. Un account gratuito aggiunge 500 MB di spazio di archiviazione ospitato.",
 			"social": "Per pubblicare serve un account. Un account gratuito pubblica tramite il tuo HighLevel.",
 			"mobile": "Il browser di questo telefono non riesce a contenere quel modello. Un account gratuito conserva il tuo lavoro, così puoi aprirlo su un computer."
-		},
-		"guestBenefits": {
-			"saveAnywhere": "Salva il tuo lavoro nel tuo account e aprilo su qualsiasi dispositivo",
-			"hostedStorage": "500 MB di spazio di archiviazione ospitato per media e render",
-			"ownHighLevel": "Pubblica sui tuoi account social tramite il tuo HighLevel"
 		}
 	}
 }

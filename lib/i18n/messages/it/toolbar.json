@@ -141,9 +141,8 @@
 		"guestIntroComputer": "Stai modificando come ospite. Il tuo lavoro resta su questo computer: modifica, trascrivi e renderizza qui gratis, per tutto il tempo che vuoi.",
 		"freeAccountAdds": "Un account gratuito aggiunge",
 		"benefits": {
-			"b0": "Salva il tuo lavoro nel tuo account e aprilo su qualsiasi dispositivo",
-			"b1": "500 MB di spazio ospitato per media e render",
-			"b2": "Pubblica sui tuoi account social tramite il tuo HighLevel"
+			"devices": "Tieni traccia del tuo lavoro su tutti i tuoi dispositivi",
+			"social": "Pubblica sui tuoi account social tramite i tuoi account <hl>HighLevel</hl> (link di affiliazione) o <up>Upload-Post</up> (link di affiliazione)"
 		},
 		"signUpFree": "Registrati gratis",
 		"logIn": "Accedi",

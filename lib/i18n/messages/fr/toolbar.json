@@ -141,9 +141,8 @@
 		"guestIntroComputer": "Vous modifiez en tant qu’invité. Votre travail reste sur cet ordinateur : modifiez, transcrivez et faites vos rendus ici gratuitement, aussi longtemps que vous le souhaitez.",
 		"freeAccountAdds": "Un compte gratuit ajoute",
 		"benefits": {
-			"b0": "Enregistrez votre travail dans votre compte et ouvrez-le sur n’importe quel appareil",
-			"b1": "500 Mo de stockage hébergé pour les médias et les rendus",
-			"b2": "Publiez sur vos comptes sociaux via votre propre HighLevel"
+			"devices": "Suivez votre travail sur tous vos appareils",
+			"social": "Publiez sur vos réseaux sociaux via vos propres comptes <hl>HighLevel</hl> (lien d’affiliation) ou <up>Upload-Post</up> (lien d’affiliation)"
 		},
 		"signUpFree": "S’inscrire gratuitement",
 		"logIn": "Se connecter",

@@ -141,9 +141,8 @@
 		"guestIntroComputer": "Você está editando como convidado. Seu trabalho fica neste computador: edite, transcreva e renderize aqui de graça, pelo tempo que quiser.",
 		"freeAccountAdds": "Uma conta gratuita adiciona",
 		"benefits": {
-			"b0": "Salve seu trabalho na sua conta e abra em qualquer dispositivo",
-			"b1": "500 MB de armazenamento hospedado para mídia e renderizações",
-			"b2": "Publique nas suas contas sociais pelo seu próprio HighLevel"
+			"devices": "Acompanhe seu trabalho em todos os seus dispositivos",
+			"social": "Publique nas suas redes sociais pelas suas próprias contas do <hl>HighLevel</hl> (link de afiliado) ou do <up>Upload-Post</up> (link de afiliado)"
 		},
 		"signUpFree": "Cadastre-se grátis",
 		"logIn": "Entrar",

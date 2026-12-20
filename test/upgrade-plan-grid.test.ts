@@ -58,7 +58,7 @@ test("the Free card: the editor on your device, your own HighLevel, 500 MB with 
 		const msgs = JSON.parse(read(`lib/i18n/messages/${lang}/plans.json`));
 		for (const key of ["freeEdit", "freeOwnStorage", "freeStorage", "freeOwnCompute"]) assert.ok(msgs.features[key], `${lang} ${key}`);
 		assert.equal(msgs.features.freeTrial, undefined, lang);
-		assert.equal(msgs.featureUpgrade.guestBenefits.cloudCredits, undefined, lang);
+		assert.equal(msgs.featureUpgrade.guestBenefits, undefined, lang); // the list is toolbar.accountHub.benefits (editor/GuestBenefits.tsx)
 		assert.doesNotMatch(JSON.stringify(msgs.featureUpgrade.signupCopy), /30/, lang);
 	}
 	assert.match(plan, /"Run AI on compute you connect: your own Hugging Face Space or GPU machine": "freeOwnCompute"/);

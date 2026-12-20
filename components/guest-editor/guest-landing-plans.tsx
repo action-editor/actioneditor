@@ -12,12 +12,11 @@
 import { useTranslations } from "use-intl";
 import { DevelopedBy } from "@/components/developed-by";
 import { usePlanText } from "@/components/plan-text";
-import { GUEST_BENEFITS, guestSignInHref } from "@/lib/editor/session";
+import { guestSignInHref } from "@/lib/editor/session";
+import { GuestBenefits } from "@/packages/actioneditor-editor/editor/GuestBenefits";
 import { UPGRADE_TIERS } from "@/lib/plan/tiers";
 import { UPGRADE_PLAN_PARAM, UPGRADE_PLAN_PATH } from "@/lib/plan/upgrade-link";
 
-/** Keys under `plans.featureUpgrade.guestBenefits`, in the order of GUEST_BENEFITS. */
-const GUEST_BENEFIT_KEYS = ["saveAnywhere", "hostedStorage", "ownHighLevel"] as const;
 
 /**
  * A plan's buy button. A visitor here has no account and checkout needs one,
@@ -28,19 +27,8 @@ function buyHref(productId: string): string {
 	return guestSignInHref({ next: `${UPGRADE_PLAN_PATH}?${UPGRADE_PLAN_PARAM}=${productId}` });
 }
 
-/** GUEST_BENEFITS in the reader's language (the sign-up prompt's lines), each falling back to its English. */
-export function useGuestBenefits(): string[] {
-	const t = useTranslations("plans.featureUpgrade.guestBenefits");
-	return GUEST_BENEFITS.map((english, i) => {
-		const key = GUEST_BENEFITS.length === GUEST_BENEFIT_KEYS.length ? GUEST_BENEFIT_KEYS[i] : undefined;
-		if (!key || !t.has(key)) return english;
-		return t(key);
-	});
-}
-
 export function GuestLandingPlans({ signUpHref }: { signUpHref: string }) {
 	const t = useTranslations("guest.landing");
-	const benefits = useGuestBenefits();
 	const plan = usePlanText();
 
 	/** A price label ("$20 / month") with the period set smaller, so it stays on one line in a narrow card. */
@@ -65,11 +53,7 @@ export function GuestLandingPlans({ signUpHref }: { signUpHref: string }) {
 					<h3>{plan.name("free", "Free")}</h3>
 					{price("$0")}
 					<p className="ael-plan-tag">{t("freeTag")}</p>
-					<ul>
-						{GUEST_BENEFITS.map((b, i) => (
-							<li key={b}>{benefits[i]}</li>
-						))}
-					</ul>
+					<GuestBenefits />
 					<a className="ael-btn ael-btn-ghost ael-plan-buy" href={signUpHref} rel="nofollow">
 						{t("signUpFree")}
 					</a>

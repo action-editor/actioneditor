@@ -182,11 +182,6 @@
 			"storage": "Este dispositivo se quedó sin espacio. Una cuenta gratis agrega 500 MB de almacenamiento alojado.",
 			"social": "Publicar necesita una cuenta. Una cuenta gratis publica con tu propio HighLevel.",
 			"mobile": "El navegador de este teléfono no puede cargar ese modelo. Una cuenta gratis guarda tu trabajo para que puedas abrirlo en una computadora."
-		},
-		"guestBenefits": {
-			"saveAnywhere": "Guarda tu trabajo en tu cuenta y ábrelo en cualquier dispositivo",
-			"hostedStorage": "500 MB de almacenamiento alojado para medios y renders",
-			"ownHighLevel": "Publica en tus cuentas sociales con tu propio HighLevel"
 		}
 	}
 }

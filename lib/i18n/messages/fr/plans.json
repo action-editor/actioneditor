@@ -182,11 +182,6 @@
 			"storage": "Cet appareil n’a plus d’espace. Un compte gratuit ajoute 500 Mo de stockage hébergé.",
 			"social": "La publication nécessite un compte. Un compte gratuit publie via votre propre HighLevel.",
 			"mobile": "Le navigateur de ce téléphone ne peut pas contenir ce modèle. Un compte gratuit conserve votre travail pour que vous puissiez l’ouvrir sur un ordinateur."
-		},
-		"guestBenefits": {
-			"saveAnywhere": "Enregistrez votre travail dans votre compte et ouvrez-le sur n’importe quel appareil",
-			"hostedStorage": "500 Mo de stockage hébergé pour les médias et les rendus",
-			"ownHighLevel": "Publiez sur vos comptes sociaux via votre propre HighLevel"
 		}
 	}
 }

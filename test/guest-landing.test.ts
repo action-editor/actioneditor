@@ -609,7 +609,7 @@ test("the guest page puts the editor in the page on the front door, and alone on
 	assert.match(src("components/pages/block-views.tsx"), /<GuestLandingPlans signUpHref=\{context\.signUpHref\} \/>/);
 	const plans = src("components/guest-editor/guest-landing-plans.tsx");
 	assert.match(plans, /import \{ UPGRADE_TIERS \} from "@\/lib\/plan\/tiers";/);
-	assert.match(plans, /\{GUEST_BENEFITS\.map\(/);
+	assert.match(plans, /<GuestBenefits \/>/);
 });
 
 test("the account panel waits for the page to close, and is not counted as shown before it", () => {

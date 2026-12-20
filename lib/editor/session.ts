@@ -250,14 +250,13 @@ export const BLANK_TEMPLATE_EDIT: Record<string, unknown> = {
 
 /**
  * What a free account adds over guest mode, in the order the sign-up screens
- * show them. No cloud credits: the Free plan stopped advertising them on
+ * show them (editor/GuestBenefits.tsx, with the two affiliate links). No cloud credits: the Free plan stopped advertising them on
  * 2026-12-11; an install with a
  * backend still meters them (lib/plan/trial-credits.ts).
  */
 export const GUEST_BENEFITS: readonly string[] = [
-	"Save your work to your account and open it on any device",
-	"500 MB of hosted storage for media and renders",
-	"Post to your social accounts through your own HighLevel",
+	"Keep track of your work across your devices",
+	"Post to your social accounts through your own HighLevel (affiliate link) or Upload-Post (affiliate link) accounts",
 ];
 
 /** A stable anonymous id for guest analytics. Never sent anywhere else. */

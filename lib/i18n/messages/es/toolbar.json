@@ -141,9 +141,8 @@
 		"guestIntroComputer": "Estás editando como invitado. Tu trabajo se queda en esta computadora: edita, transcribe y renderiza aquí gratis, todo el tiempo que quieras.",
 		"freeAccountAdds": "Una cuenta gratis te da",
 		"benefits": {
-			"b0": "Guarda tu trabajo en tu cuenta y ábrelo en cualquier dispositivo",
-			"b1": "500 MB de almacenamiento en la nube para medios y renders",
-			"b2": "Publica en tus cuentas sociales con tu propio HighLevel"
+			"devices": "Sigue tu trabajo en todos tus dispositivos",
+			"social": "Publica en tus redes sociales a través de tus propias cuentas de <hl>HighLevel</hl> (enlace de afiliado) o <up>Upload-Post</up> (enlace de afiliado)"
 		},
 		"signUpFree": "Regístrate gratis",
 		"logIn": "Iniciar sesión",

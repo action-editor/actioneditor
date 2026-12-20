@@ -141,9 +141,8 @@
 		"guestIntroComputer": "你正在以访客身份编辑。你的作品保存在此电脑上：可以在此免费编辑、转写和渲染，不限时长。",
 		"freeAccountAdds": "免费账号额外提供",
 		"benefits": {
-			"b0": "将作品保存到你的账号，并在任何设备上打开",
-			"b1": "500 MB 托管存储空间，用于媒体和渲染结果",
-			"b2": "通过你自己的 HighLevel 发布到你的社交账号"
+			"devices": "在你的所有设备上跟进你的作品",
+			"social": "通过你自己的 <hl>HighLevel</hl>（推广链接）或 <up>Upload-Post</up>（推广链接）账户发布到你的社交账号"
 		},
 		"signUpFree": "免费注册",
 		"logIn": "登录",

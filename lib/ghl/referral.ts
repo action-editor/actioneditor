@@ -12,6 +12,9 @@
  */
 export const HIGHLEVEL_REFERRAL_URL = "https://www.gohighlevel.com/?fp_ref=actioneditor";
 
+/** Our Upload-Post referral link (an affiliate link: say so where it is shown). */
+export const UPLOAD_POST_REFERRAL_URL = "https://upload-post.com/?ref=TDXZ8KPC";
+
 /**
  * Starts connecting the person's own HighLevel (OAuth location chooser). The
  * route reads who is connecting from the session cookie, never from the URL.

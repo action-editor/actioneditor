@@ -12,7 +12,7 @@ import { CreditPackOffers } from "@/components/credit-pack-offers";
 import { useEffect, useState } from "react";
 import { DevelopedBy } from "@/components/developed-by";
 import { priceLine, usePlanText } from "@/components/plan-text";
-import { GUEST_BENEFITS, guestSignInHref } from "@/lib/editor/session";
+import { guestSignInHref } from "@/lib/editor/session";
 import { logGuestEvent } from "@/lib/guest/events";
 import type { Feature } from "@/lib/plan/grants";
 import {
@@ -28,11 +28,9 @@ import {
 } from "@/lib/plan/upgrade-offers";
 import { openCheckoutForProduct } from "@/lib/plan/open-checkout";
 import { OwnHighLevelPitch } from "@/packages/actioneditor-editor/editor/OwnHighLevelPitch";
+import { GuestBenefits } from "@/packages/actioneditor-editor/editor/GuestBenefits";
 
 type RefreshState = "idle" | "checking" | "unlocked" | "still-locked" | "error";
-
-/** Keys under `plans.featureUpgrade.guestBenefits`, in the order of GUEST_BENEFITS. */
-const GUEST_BENEFIT_KEYS = ["saveAnywhere", "hostedStorage", "ownHighLevel"] as const;
 
 /** The upgrade prompt for one locked feature. Loaded only once a prompt opens. */
 export default function FeatureUpgradeDialog({
@@ -85,11 +83,6 @@ export default function FeatureUpgradeDialog({
 		const used = t(tr.bucket === "director_revision" ? "trialUsed" : "trialUsedMonthly", { credits });
 		return [used, resetSentence(tr.resetsAt)].filter(Boolean).join(" ");
 	};
-	const guestBenefit = (english: string, i: number) => {
-		const key = GUEST_BENEFITS.length === GUEST_BENEFIT_KEYS.length ? GUEST_BENEFIT_KEYS[i] : undefined;
-		if (!key || !has(`guestBenefits.${key}`)) return english;
-		return get(`guestBenefits.${key}`);
-	};
 	const signupCopy = (reason: keyof typeof SIGNUP_COPY) =>
 		has(`signupCopy.${reason}`) ? get(`signupCopy.${reason}`) : SIGNUP_COPY[reason];
 	const offers = storage
@@ -122,11 +115,7 @@ export default function FeatureUpgradeDialog({
 								: `${signup.detail ? `${signup.detail} ` : ""}${signupCopy(signup.reason)}`}
 						</DialogDescription>
 					</DialogHeader>
-					<ul className="list-disc pl-5 text-2 text-text-secondary flex flex-col gap-1">
-						{GUEST_BENEFITS.map((b, i) => (
-							<li key={b}>{guestBenefit(b, i)}</li>
-						))}
-					</ul>
+					<GuestBenefits className="list-disc pl-5 text-2 text-text-secondary flex flex-col gap-1" />
 					<div className="flex flex-wrap items-center gap-3">
 						<a
 							href={guestSignInHref()}

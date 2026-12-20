@@ -182,11 +182,6 @@
 			"storage": "This device is out of room. A free account adds 500 MB of hosted storage.",
 			"social": "Posting needs an account. A free account posts through your own HighLevel.",
 			"mobile": "This phone's browser cannot hold that model. A free account keeps your work, so you can open it on a computer."
-		},
-		"guestBenefits": {
-			"saveAnywhere": "Save your work to your account and open it on any device",
-			"hostedStorage": "500 MB of hosted storage for media and renders",
-			"ownHighLevel": "Post to your social accounts through your own HighLevel"
 		}
 	}
 }

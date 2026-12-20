@@ -9,8 +9,8 @@ import { canRunLiveEditor } from "@/components/action-editor-backdrop/can-run-li
 import { installGuestFetchGuard } from "@/components/action-editor-backdrop/guest-fetch-guard";
 import { agentBridgeEnabled } from "@/sites";
 import { DevelopedBy } from "@/components/developed-by";
-import { useGuestBenefits } from "./guest-landing-plans";
-import { GUEST_BENEFITS, guestSignInHref, setEditorSessionMode } from "@/lib/editor/session";
+import { GuestBenefits } from "@/packages/actioneditor-editor/editor/GuestBenefits";
+import { guestSignInHref, setEditorSessionMode } from "@/lib/editor/session";
 import { STANDALONE_DARK } from "@/lib/theme/standalone-page";
 
 const GuestEditor = dynamic(() => import("./guest-editor"), { ssr: false });
@@ -86,7 +86,6 @@ function GuestEditorLoading() {
 /** The still poster and sign-up card for browsers that cannot run the editor (no WebCodecs or WebGL). */
 function GuestPosterCard() {
 	const t = useTranslations("guest.page");
-	const benefits = useGuestBenefits();
 	return (
 		<div className="relative min-h-[100dvh]" style={{ backgroundColor: STANDALONE_DARK.page }}>
 			<div
@@ -106,11 +105,7 @@ function GuestPosterCard() {
 					/>
 					<p className="mb-4 text-gray-11">{t("cannotRun")}</p>
 					<p className="mb-6 text-2 text-gray-11">{t("cloudPitch")}</p>
-					<ul className="mb-6 space-y-1 text-left text-2 text-gray-11">
-						{GUEST_BENEFITS.map((b, i) => (
-							<li key={b}>• {benefits[i]}</li>
-						))}
-					</ul>
+					<GuestBenefits className="mb-6 list-disc space-y-1 pl-5 text-left text-2 text-gray-11" />
 					<div className="flex gap-3">
 						<a
 							href={guestSignInHref()}

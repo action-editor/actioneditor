@@ -141,9 +141,8 @@
 		"guestIntroComputer": "You're editing as a guest. Your work stays on this computer: edit, transcribe and render here for free, for as long as you like.",
 		"freeAccountAdds": "A free account adds",
 		"benefits": {
-			"b0": "Save your work to your account and open it on any device",
-			"b1": "500 MB of hosted storage for media and renders",
-			"b2": "Post to your social accounts through your own HighLevel"
+			"devices": "Keep track of your work across your devices",
+			"social": "Post to your social accounts through your own <hl>HighLevel</hl> (affiliate link) or <up>Upload-Post</up> (affiliate link) accounts"
 		},
 		"signUpFree": "Sign up free",
 		"logIn": "Log in",
