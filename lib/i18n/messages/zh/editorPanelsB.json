@@ -288,6 +288,7 @@
 		"ownerNeedsPlan": "产品方案所有者需要付费套餐或试用才能生成。",
 		"upgradeToGenerate": "升级以生成",
 		"guestSignUpHint": "PDF、表格和幻灯片在这里生成，并保留在此浏览器中。图片和短片需要连接你自己的 Hugging Face 或电脑，或者注册账户。",
+		"artifactBuildHint": "PDF、表格和幻灯片在这里生成，并保存在此浏览器中。图片请通过“使用此浏览器中的文件”添加你自己的。",
 		"editorsMayGenerate": "允许编辑者使用我的 GPU 套餐生成",
 		"presenterLabel": "说话头像（否则为幻灯片）",
 		"noPresenter": "幻灯片，无主持人",
@@ -505,6 +506,7 @@
 			"w3": "一个小成果（清单、打卡表）是推出高价产品或会员前的证明。"
 		},
 		"plannedBy": {
+			"claude": "由 Claude 使用你的 Claude 套餐规划。",
 			"own_key": "由 {model} 规划（使用你自己的 {provider} 密钥）。",
 			"tab": "由 {model} 规划（在浏览器中）。",
 			"cloud": "由 {model} 规划（我们的云端规划器）。",

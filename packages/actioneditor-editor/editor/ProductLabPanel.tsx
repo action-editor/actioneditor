@@ -5,6 +5,7 @@ import { askConfirm } from "@/lib/web-confirm";
 import { Dialog, DialogContent, DialogTitle } from "@actioneditor/ui";
 import { ArrowLeft, ChevronDown, ChevronUp, Copy, Loader2, Package, Plus, Share2, Trash2 } from "lucide-react";
 import JSZip from "jszip";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { useTranslations } from "use-intl";
 import { providerLabel } from "@/lib/product-lab/planned-by";
 
@@ -94,6 +95,20 @@ const MEDIA_OPTIONS: Array<Exclude<AssetKind, "file">> = [
 ];
 
 const ALL_MEDIA = [...MEDIA_OPTIONS];
+/**
+ * What the Claude artifact can build: documents, sheets and slideshows made in the page. Pictures
+ * and AI clips need a GPU it cannot reach (pictures come from the person's own files there).
+ */
+const ARTIFACT_BUILDS = new Set<AssetKind>(["pdf", "worksheet", "slideshow"]);
+const ARTIFACT_MEDIA = MEDIA_OPTIONS.filter((id) => id === "images" || ARTIFACT_BUILDS.has(id));
+/** The media choices offered, and an intake limited to them, in the Claude artifact. */
+function mediaOptions(): Array<Exclude<AssetKind, "file">> {
+	return isClaudeArtifact() ? ARTIFACT_MEDIA : MEDIA_OPTIONS;
+}
+function artifactIntake(intake: ProductLabIntake): ProductLabIntake {
+	if (!isClaudeArtifact()) return intake;
+	return { ...intake, media: (intake.media ?? ARTIFACT_MEDIA).filter((id) => ARTIFACT_MEDIA.includes(id as Exclude<AssetKind, "file">)) };
+}
 const VIDEO_KINDS = new Set<AssetKind>(["slideshow", "talking_avatar", "t2v", "i2v"]);
 
 /** Group names "Plan template groups" proposes: one per video in the stack, plus a promo. */
@@ -420,7 +435,7 @@ export function ProductLabPanel({
 			tabReady = await tabPlannerReady();
 			if (tabReady) {
 				setPlanningWhere("tab");
-				next = await planInTab(intake);
+				next = await planInTab(artifactIntake(intake));
 			}
 		} catch (e) {
 			console.warn("[product-lab] tab planner", e);
@@ -437,7 +452,7 @@ export function ProductLabPanel({
 			}
 		}
 		if (!next) {
-			next = heuristicProductPlan(intake);
+			next = heuristicProductPlan(artifactIntake(intake));
 			note = !guest
 				? t("notes.starterOutline")
 				: tabReady
@@ -727,7 +742,22 @@ export function ProductLabPanel({
 			setDocumentId(record.id);
 			if (canEdit) await keepOnServer(item.id, record);
 		}
-		if (id) window.open(`/document/${id}`, "_blank", "noopener");
+		if (!id) return;
+		// The Claude artifact has no document editor page to open: the file is downloaded instead.
+		if (isClaudeArtifact()) {
+			const saved = here ?? (await loadLocalDocument(id).catch(() => null));
+			if (!saved) throw new Error("document not found");
+			const isBook = (saved as { kind?: string }).kind === "workbook";
+			const blob = isBook
+				? await exportWorkbookToXlsxBlob(saved as Parameters<typeof exportWorkbookToXlsxBlob>[0])
+				: await exportDocumentToPdfBlob(saved as Parameters<typeof exportDocumentToPdfBlob>[0]);
+			const a = document.createElement("a");
+			a.href = URL.createObjectURL(blob);
+			a.download = `${item.title.replace(/[^\w.-]+/g, "-")}.${isBook ? "xlsx" : "pdf"}`;
+			a.click();
+			return;
+		}
+		window.open(`/document/${id}`, "_blank", "noopener");
 	};
 
 	/**
@@ -859,8 +889,9 @@ export function ProductLabPanel({
 			for (const item of items) {
 				if (item.kind === "slideshow" && item.status !== "ready" && item.status !== "generating") await buildSlideshowHere(item);
 			}
-			// Pictures and clips, one after another on the person's own compute, when they have one.
-			for (const item of items) {
+			// Pictures and clips, one after another on the person's own compute, when they have one
+			// (never in the Claude artifact, which reaches no GPU: pictures come from the person's files).
+			for (const item of isClaudeArtifact() ? [] : items) {
 				if (item.status === "ready" || item.status === "generating" || !ownComputeBuilds(item.kind)) continue;
 				if (!(await buildOnOwn(item))) {
 					setHeuristicNote(t("notes.connectOwnCompute"));
@@ -1594,19 +1625,19 @@ export function ProductLabPanel({
 							<div>
 								<p className="text-1 text-text-muted mb-2">{t("mediaToInclude")}</p>
 								<div className="flex flex-wrap gap-2">
-									{MEDIA_OPTIONS.map((id) => {
-										const selected = (intake.media ?? ALL_MEDIA).includes(id);
+									{mediaOptions().map((id) => {
+										const selected = (intake.media ?? mediaOptions()).includes(id);
 										return (
 											<button
 												key={id}
 												type="button"
 												className={`text-1 px-2 py-1 rounded border ${selected ? "border-primary text-primary" : "border-border text-text-muted"}`}
 												onClick={() => {
-													const current = intake.media ?? [...ALL_MEDIA];
+													const current = intake.media ?? [...mediaOptions()];
 													const next = selected
 														? current.filter((other) => other !== id)
 														: [...current, id];
-													setIntake({ ...intake, media: next.length ? next : [...ALL_MEDIA] });
+													setIntake({ ...intake, media: next.length ? next : [...mediaOptions()] });
 												}}
 											>
 												{t(`kind.${id}`)}
@@ -1691,7 +1722,10 @@ export function ProductLabPanel({
 							{heuristicNote ? <p className="text-1 text-amber-11">{heuristicNote}</p> : null}
 							{plan?.plannedBy && !(plan.plannedBy.where === "outline" && heuristicNote) ? (
 								<p className="text-1 text-text-muted" data-testid="product-lab-planned-by">
-									{plan.plannedBy.where === "agent" || plan.plannedBy.where === "outline"
+									{/* In the Claude artifact the tab's model is Claude on the person's plan (lib/llm/engine.ts). */}
+									{plan.plannedBy.where === "tab" && isClaudeArtifact()
+										? t("plannedBy.claude")
+										: plan.plannedBy.where === "agent" || plan.plannedBy.where === "outline"
 										? t(`plannedBy.${plan.plannedBy.where}`)
 										: t(`plannedBy.${plan.plannedBy.where}`, {
 												model: plan.plannedBy.modelLabel ?? plan.plannedBy.model ?? "",
@@ -1727,7 +1761,7 @@ export function ProductLabPanel({
 							) : null}
 							{hideCloudVideo ? (
 								<p className="text-1 text-text-muted">
-									{t("guestSignUpHint")}
+									{isClaudeArtifact() ? t("artifactBuildHint") : t("guestSignUpHint")}
 								</p>
 							) : null}
 							{isOwner && remoteId ? (
@@ -1959,6 +1993,7 @@ export function ProductLabPanel({
 											<div className="flex flex-col gap-1">
 												<button
 													type="button"
+													hidden={isClaudeArtifact() && !ARTIFACT_BUILDS.has(item.kind)}
 													disabled={
 														!canGenerate ||
 														item.status === "generating" ||

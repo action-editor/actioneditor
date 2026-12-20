@@ -288,6 +288,7 @@
 		"ownerNeedsPlan": "El propietario de la oferta necesita un plan de pago o una prueba para generar.",
 		"upgradeToGenerate": "Mejorar para generar",
 		"guestSignUpHint": "Los PDF, las hojas y las presentaciones se crean aquí y se quedan en este navegador. Las imágenes y los clips necesitan tu propio Hugging Face o computadora conectados, o una cuenta.",
+		"artifactBuildHint": "Los PDF, hojas y presentaciones se crean aquí y se quedan en este navegador. Para las imágenes, añade las tuyas con «Usar un archivo de este navegador».",
 		"editorsMayGenerate": "Los editores pueden generar con mi plan de GPU",
 		"presenterLabel": "Avatar parlante (si no, presentación)",
 		"noPresenter": "Presentación, sin presentador",
@@ -505,6 +506,7 @@
 			"w3": "Una pequeña victoria (lista, registro) es una prueba antes de algo de alto precio o una membresía."
 		},
 		"plannedBy": {
+			"claude": "Planificado por Claude, con tu plan de Claude.",
 			"own_key": "Planificado por {model}, con tu propia clave de {provider}.",
 			"tab": "Planificado por {model}, en el navegador.",
 			"cloud": "Planificado por {model}, en nuestro planificador en la nube.",

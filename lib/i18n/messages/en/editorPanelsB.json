@@ -288,6 +288,7 @@
 		"ownerNeedsPlan": "The offer owner needs a paid plan or trial to generate.",
 		"upgradeToGenerate": "Upgrade to generate",
 		"guestSignUpHint": "PDFs, sheets and slideshows build here and stay in this browser. Pictures and clips need your own Hugging Face or computer connected, or an account.",
+		"artifactBuildHint": "PDFs, sheets and slideshows build here and stay in this browser. For pictures, add your own with “Use a file from this browser”.",
 		"editorsMayGenerate": "Editors may generate on my GPU plan",
 		"presenterLabel": "Talking avatar (otherwise slideshow)",
 		"noPresenter": "Slideshow — no presenter",
@@ -505,6 +506,7 @@
 			"w3": "A small win (checklist, tracker) is proof before a high-ticket or membership."
 		},
 		"plannedBy": {
+			"claude": "Planned by Claude, on your Claude plan.",
 			"own_key": "Planned by {model}, on your own {provider} key.",
 			"tab": "Planned by {model}, in the browser.",
 			"cloud": "Planned by {model}, on our cloud planner.",

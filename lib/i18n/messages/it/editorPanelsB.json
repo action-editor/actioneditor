@@ -288,6 +288,7 @@
 		"ownerNeedsPlan": "Il proprietario dell’offerta ha bisogno di un piano a pagamento o di una prova per generare.",
 		"upgradeToGenerate": "Passa a un piano superiore per generare",
 		"guestSignUpHint": "PDF, fogli e presentazioni si creano qui e restano in questo browser. Immagini e clip richiedono il tuo Hugging Face o computer collegato, oppure un account.",
+		"artifactBuildHint": "PDF, fogli e presentazioni si creano qui e restano in questo browser. Per le immagini, aggiungi le tue con «Usa un file da questo browser».",
 		"editorsMayGenerate": "Gli editor possono generare con il mio piano GPU",
 		"presenterLabel": "Avatar parlante (altrimenti presentazione)",
 		"noPresenter": "Presentazione, senza presentatore",
@@ -505,6 +506,7 @@
 			"w3": "Una piccola vittoria (checklist, tracker) è una prova prima di un’offerta di fascia alta o di una membership."
 		},
 		"plannedBy": {
+			"claude": "Pianificato da Claude, con il tuo piano Claude.",
 			"own_key": "Pianificato da {model}, con la tua chiave {provider}.",
 			"tab": "Pianificato da {model}, nel browser.",
 			"cloud": "Pianificato da {model}, sul nostro pianificatore cloud.",

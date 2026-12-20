@@ -288,6 +288,7 @@
 		"ownerNeedsPlan": "Le propriétaire de l’offre a besoin d’un forfait payant ou d’un essai pour générer.",
 		"upgradeToGenerate": "Passer au supérieur pour générer",
 		"guestSignUpHint": "Les PDF, les feuilles et les diaporamas se créent ici et restent dans ce navigateur. Les images et les clips nécessitent votre propre Hugging Face ou ordinateur connecté, ou un compte.",
+		"artifactBuildHint": "Les PDF, feuilles et diaporamas se créent ici et restent dans ce navigateur. Pour les images, ajoutez les vôtres avec « Utiliser un fichier de ce navigateur ».",
 		"editorsMayGenerate": "Les éditeurs peuvent générer avec mon forfait GPU",
 		"presenterLabel": "Avatar parlant (sinon diaporama)",
 		"noPresenter": "Diaporama, sans présentateur",
@@ -505,6 +506,7 @@
 			"w3": "Une petite victoire (checklist, suivi) est une preuve avant une offre haut de gamme ou un abonnement."
 		},
 		"plannedBy": {
+			"claude": "Planifié par Claude, avec votre forfait Claude.",
 			"own_key": "Planifié par {model}, avec votre propre clé {provider}.",
 			"tab": "Planifié par {model}, dans le navigateur.",
 			"cloud": "Planifié par {model}, sur notre planificateur cloud.",
