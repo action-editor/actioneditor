@@ -416,6 +416,50 @@ if (SHARED) {
 	fs.writeFileSync(path.join(OUT, "ae-bridge", "sources.json"), JSON.stringify(sources));
 	say(`${Object.keys(sources).length} of them can be added by the person (ae-bridge/sources.json)`);
 }
+// 5a. The small Hugging Face files of the models the shared copy runs (configs and tokenizers). The
+// artifact cannot fetch them, and asking the person does not work for them: the hub serves a small
+// (non-LFS) file inline even with ?download=true, so a browser shows it instead of saving it. The
+// copy carries them under hf/<repo>/<revision>/<path>, and ae-bridge/hf-files.json maps each hub
+// address the app requests to it (page-bridge.ts: bundledHubFile). Big weights (LFS) download as
+// files, so those are still asked for. Fetched once into node_modules/.cache.
+if (SHARED) {
+	const HF_MODELS = [
+		{ repo: "onnx-community/Kokoro-82M-v1.0-ONNX", revision: "main" },
+		{ repo: "onnx-community/whisper-small_timestamped", revision: "main" },
+		{ repo: "onnx-community/whisper-small.en_timestamped", revision: "main" },
+		{ repo: "Xenova/whisper-tiny.en", revision: "main" },
+		{ repo: "Xenova/clip-vit-base-patch32", revision: "6b7c523703ae26e39be4b03774966f8571c7f523" },
+		{ repo: "Snowflake/snowflake-arctic-embed-m-v2.0", revision: "95c2741480856aa9666782eb4afe11959938017f" },
+	];
+	// What transformers.js asks a repository for besides the weights.
+	const WANTED = new Set(["config.json", "tokenizer.json", "tokenizer_config.json", "preprocessor_config.json", "generation_config.json"]);
+	const CACHE = path.join(ROOT, "node_modules", ".cache", "ae-artifact-hf");
+	const map = {};
+	for (const { repo, revision } of HF_MODELS) {
+		const listFile = path.join(CACHE, repo, revision, ".tree.json");
+		if (!fs.existsSync(listFile)) {
+			const res = await fetch(`https://huggingface.co/api/models/${repo}/tree/${revision}?recursive=true`);
+			if (!res.ok) throw new Error(`hub file list ${repo}@${revision}: ${res.status}`);
+			fs.mkdirSync(path.dirname(listFile), { recursive: true });
+			fs.writeFileSync(listFile, await res.text());
+		}
+		const files = JSON.parse(fs.readFileSync(listFile, "utf8")).filter((f) => f.type === "file" && !f.lfs && WANTED.has(f.path));
+		for (const f of files) {
+			const cached = path.join(CACHE, repo, revision, f.path);
+			if (!fs.existsSync(cached)) {
+				const res = await fetch(`https://huggingface.co/${repo}/resolve/${revision}/${f.path}`);
+				if (!res.ok) throw new Error(`hub file ${repo}@${revision}/${f.path}: ${res.status}`);
+				fs.writeFileSync(cached, Buffer.from(await res.arrayBuffer()));
+			}
+			const rel = `hf/${repo}/${revision}/${f.path}`;
+			fs.mkdirSync(path.dirname(path.join(OUT, rel)), { recursive: true });
+			fs.copyFileSync(cached, path.join(OUT, rel));
+			map[`https://huggingface.co/${repo}/resolve/${revision}/${f.path}`] = rel;
+		}
+	}
+	fs.writeFileSync(path.join(OUT, "ae-bridge", "hf-files.json"), JSON.stringify(map));
+	say(`${Object.keys(map).length} small Hugging Face files carried (ae-bridge/hf-files.json)`);
+}
 if (Object.keys(stored).length) say(`${Object.keys(stored).length} files stored in parts: ${Object.entries(stored).map(([f, n]) => `${f}${n > 1 ? ` (${n})` : ""}`).join(", ")}`);
 
 // 5b. Google Fonts for the canvas (lib/fonts/web-fonts.ts: artifactFontSheet). The editor loads a

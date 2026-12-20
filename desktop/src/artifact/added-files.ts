@@ -86,10 +86,41 @@ export function isAskable(url: string, method: string): boolean {
 	}
 }
 
-/** A file added earlier, as the response the request expected; null when it was never added. */
-export async function addedResponse(url: string): Promise<Response | null> {
-	if (typeof caches === "undefined") return null;
+/**
+ * Small hub files (configs, tokenizers) the shared copy carries itself (scripts/artifact/build.mjs:
+ * hf-files.json). The hub serves a small file inline even with ?download=true, so a browser shows
+ * it instead of saving it, and asking the person for it cannot work.
+ */
+const COPY_BASE = typeof location === "undefined" ? "/" : location.pathname.replace(/[^/]*$/, "");
+let carriedMap: Promise<Record<string, string>> | null = null;
+function carried(): Promise<Record<string, string>> {
+	if (!carriedMap) {
+		carriedMap = fetch(`${COPY_BASE}ae-bridge/hf-files.json`)
+			.then((r) => (r.ok ? r.json() : {}))
+			.catch(() => ({}));
+	}
+	return carriedMap;
+}
+async function carriedResponse(key: string): Promise<Response | null> {
+	const rel = (await carried())[key];
+	if (!rel) return null;
 	try {
+		const res = await fetch(`${COPY_BASE}${rel}`);
+		if (!res.ok) return null;
+		const body = await res.blob();
+		const type = key.endsWith(".json") ? "application/json" : body.type || "application/octet-stream";
+		return new Response(body, { status: 200, headers: { "content-type": type, "content-length": String(body.size) } });
+	} catch {
+		return null;
+	}
+}
+
+/** A file added earlier or carried by this copy, as the response the request expected; null when neither. */
+export async function addedResponse(url: string): Promise<Response | null> {
+	if (typeof caches === "undefined") return carriedResponse(keyOf(url)).catch(() => null);
+	try {
+		const own = await carriedResponse(keyOf(url));
+		if (own) return own;
 		const key = keyOf(url);
 		const hit = (await caches.open(cacheFor(key)).then((c) => c.match(key))) ?? null;
 		return hit ? hit.clone() : null;
@@ -273,7 +304,9 @@ function render(): void {
 		label.textContent = e.name;
 		const small = document.createElement("small");
 		const u = new URL(e.key);
-		small.textContent = [hubRepo(e.key)?.repo ?? u.hostname, e.size].filter(Boolean).join(" · ");
+		// A text file can open as a page instead of downloading (the hub serves small files inline).
+		const asPage = /\.(json|txt)$/i.test(e.name) ? `if it opens as a page, save it with ${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘S" : "Ctrl+S"}` : undefined;
+		small.textContent = [hubRepo(e.key)?.repo ?? u.hostname, e.size, asPage].filter(Boolean).join(" · ");
 		label.append(small);
 		const a = document.createElement("a");
 		a.href = downloadHref(e.key);
