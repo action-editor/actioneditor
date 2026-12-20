@@ -17,6 +17,7 @@
  */
 
 import { getEditorHost } from "@/packages/editor-host";
+import { getDeviceId } from "@/lib/clip/claim";
 import { getHostOpenTemplate } from "../editor/host-open-template";
 import { useEditorTabsStore } from "../stores/editor-tabs-store";
 import {
@@ -85,6 +86,9 @@ export async function registerEditorTab(opts: {
 				pipelineId: opts.pipelineId ?? null,
 				ghlLocationId: ghlLocationId(),
 				surface: opts.surface ?? "tab",
+				// The tab on screen holds what it shows: named on the row, so a
+				// frame in another app tab does not open a second copy of it.
+				...(opts.activate ? { deviceId: getDeviceId() } : {}),
 			}),
 		});
 		if (!res.ok) return null;

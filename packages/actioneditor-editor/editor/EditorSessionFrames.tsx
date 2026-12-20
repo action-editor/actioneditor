@@ -108,6 +108,7 @@ export function EditorSessionFrames() {
 				activeSessionId,
 				visibleTemplateId,
 				maxLiveSessions,
+				ownRealmIds: realmIds.current,
 			}),
 		[tabs, activeSessionId, visibleTemplateId, maxLiveSessions],
 	);

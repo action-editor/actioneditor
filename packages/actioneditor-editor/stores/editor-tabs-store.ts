@@ -28,6 +28,12 @@ export interface EditorTab {
 	lastEditAt: string;
 	/** Device id of the realm this page spawned for the tab, when it did. */
 	realmDeviceId?: string | null;
+	/**
+	 * The realm the registry says holds the session (any tab's, or this page's
+	 * own), when one does. With {@link realmOnline}, a session another live realm
+	 * holds gets no frame here: a second copy only splits its calls.
+	 */
+	holderDeviceId?: string | null;
 	/** What an agent is doing in this tab, for the per-tab activity badge. */
 	activity?: { tool: string; message?: string | null } | null;
 	/** Pipeline this session was opened from, when we know it. */
@@ -67,6 +73,7 @@ interface SessionPayload {
 	realmOnline: boolean;
 	lastEditAt: string;
 	pipelineId?: string | null;
+	deviceId?: string | null;
 }
 
 function tabFromSession(
@@ -84,6 +91,7 @@ function tabFromSession(
 		// Server-side state never knows which iframe this page spawned, so local
 		// realm bookkeeping survives a refresh.
 		realmDeviceId: existing?.realmDeviceId ?? null,
+		holderDeviceId: session.deviceId ?? null,
 		activity: existing?.activity ?? null,
 		pipelineId: session.pipelineId ?? existing?.pipelineId ?? null,
 	};

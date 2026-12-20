@@ -111,7 +111,13 @@ function newer(a: string, b: string): string {
  * whatever is saved here in the meantime.
  */
 export function backgroundRealmTabs<
-	T extends { sessionId: string; templateId: string | null; status: string },
+	T extends {
+		sessionId: string;
+		templateId: string | null;
+		status: string;
+		realmOnline?: boolean;
+		holderDeviceId?: string | null;
+	},
 >(
 	tabs: T[],
 	opts: {
@@ -119,6 +125,8 @@ export function backgroundRealmTabs<
 		activeSessionId: string | null;
 		visibleTemplateId: string | null;
 		maxLiveSessions: number;
+		/** The frame id this page gave each session it already mounted. */
+		ownRealmIds?: ReadonlyMap<string, string>;
 	},
 ): T[] {
 	const slots = Math.max(0, opts.maxLiveSessions - 1);
@@ -133,9 +141,22 @@ export function backgroundRealmTabs<
 				// Re-mounting it here would undo the hibernation it just did; the
 				// server marks it live again when an agent edits it, and then it
 				// comes back.
-				t.status !== "hibernated",
+				t.status !== "hibernated" &&
+				// Held by a live realm that is not this page's frame for it: the
+				// visible tab (which took the session itself), or another app tab's
+				// frame. A frame here would be a second copy, and the two used to
+				// split the session's calls, so a save landed in the copy without
+				// the edit before it.
+				!heldByOtherRealm(t, opts.ownRealmIds?.get(t.sessionId) ?? null),
 		)
 		.slice(0, slots);
+}
+
+function heldByOtherRealm(
+	tab: { realmOnline?: boolean; holderDeviceId?: string | null },
+	ownRealmId: string | null,
+): boolean {
+	return !!tab.realmOnline && !!tab.holderDeviceId && tab.holderDeviceId !== ownRealmId;
 }
 
 /** The pipeline that owns this template's group, if any. */

@@ -980,6 +980,66 @@ export async function requestEditorSessionWake(
  * sorts on.
  */
 
+/**
+ * True when another realm holds this session right now: the row is live, names a
+ * device other than `deviceId`, and that device has fresh presence.
+ *
+ * A session lives in ONE realm's memory, and only that copy has its unsaved
+ * edits. Two copies of one session used to both claim its jobs (the visible tab
+ * and a hidden frame, or frames of two app tabs), so a voiceover landed in one
+ * copy and the save that followed went to the other, which had just loaded the
+ * last save, and the template was saved without it. The claim and the park both
+ * ask this, so a second copy can neither take the session's jobs nor mark the
+ * session hibernated under the copy that holds it.
+ */
+export async function sessionHeldElsewhere(
+	supabase: Supabase,
+	userId: string,
+	sessionId: string,
+	deviceId: string,
+): Promise<boolean> {
+	if (!sessionId || !deviceId) return false;
+	try {
+		const { data } = await supabase
+			.from("editor_sessions")
+			.select("status, device_id")
+			.eq("id", sessionId)
+			.eq("user_id", userId)
+			.maybeSingle();
+		const holder = str((data as SessionRow | null)?.device_id);
+		if (!data || (data as SessionRow).status !== "live" || !holder || holder === deviceId) {
+			return false;
+		}
+		return (await getDevicePresence(supabase, userId, holder)).online;
+	} catch {
+		// Bookkeeping must never stop authoring: on a failed read, the old rule.
+		return false;
+	}
+}
+
+/**
+ * A realm stopped holding a session: stop naming it as the holder, if it still
+ * is. The row stays live, so the next call for it wakes a copy from the save.
+ */
+export async function releaseEditorSessionHolder(
+	supabase: Supabase,
+	userId: string,
+	sessionId: string,
+	deviceId: string,
+): Promise<void> {
+	if (!sessionId || !deviceId) return;
+	try {
+		await supabase
+			.from("editor_sessions")
+			.update({ device_id: null, updated_at: new Date().toISOString() })
+			.eq("id", sessionId)
+			.eq("user_id", userId)
+			.eq("device_id", deviceId);
+	} catch (err) {
+		console.warn("[editor-session] releaseEditorSessionHolder failed", err);
+	}
+}
+
 /** Park a saved session: its realm is being released, the template stays. */
 export async function hibernateEditorSession(
 	supabase: Supabase,

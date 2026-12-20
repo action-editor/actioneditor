@@ -665,7 +665,7 @@ test("waking a session is a registry change the hosts act on", () => {
 test("a realm saves its edits before it gives up its slot", () => {
 	const idle = read("packages/actioneditor-editor/services/editor-session-idle.ts");
 	assert.ok(
-		/saveHeldSession\([\s\S]{0,500}await hibernate\(/.test(idle),
+		/saveHeldSession\([\s\S]{0,1000}await hibernate\(/.test(idle),
 		"save first, then park: a parked session has to be reloadable",
 	);
 	assert.ok(

@@ -118,6 +118,49 @@ export function heldEditorSessionId(): string | null {
  * empty list means "I hold nothing yet", which is what lets a fresh realm adopt
  * an `editor_begin`.
  */
+/**
+ * The session this realm is saving and parking, if any. Its jobs are not
+ * claimed meanwhile: one claimed after the park's save started would land in a
+ * copy that is about to be marked hibernated and dropped, and the next call
+ * would wake a copy from a save that never had it.
+ */
+let parkingSessionId: string | null = null;
+
+export function setSessionParking(sessionId: string | null): void {
+	parkingSessionId = sessionId;
+}
+
+/** True while this realm is parking the session a job is pinned to. */
+export function isParkingSession(sessionId: string | null | undefined): boolean {
+	return !!sessionId && sessionId === parkingSessionId;
+}
+
+/**
+ * Told when this realm stops holding a session (it adopted another, or let go),
+ * so the registry stops naming it as the holder. The server keeps a session's
+ * calls for the realm it names while that realm is online
+ * (lib/mcp/editor-session.ts sessionHeldElsewhere): a tab that switched
+ * templates and stayed named would hold the old session with no copy of it.
+ * Listeners, not a fetch here, because this module is shared by realms that
+ * make no server calls (a guest's editor).
+ */
+const letGoListeners = new Set<(sessionId: string) => void>();
+
+export function onSessionLetGo(listener: (sessionId: string) => void): () => void {
+	letGoListeners.add(listener);
+	return () => letGoListeners.delete(listener);
+}
+
+function letGo(sessionId: string): void {
+	for (const listener of letGoListeners) {
+		try {
+			listener(sessionId);
+		} catch {
+			// A listener's failure must not stop the realm switching sessions.
+		}
+	}
+}
+
 export function heldEditorSessionIds(): string[] {
 	const current = heldEditorSession();
 	return current ? [current.sessionId] : [];
@@ -137,6 +180,7 @@ export function adoptEditorSession(
 ): void {
 	if (!sessionId) return;
 	const previous = heldEditorSession();
+	if (previous && previous.sessionId !== sessionId) letGo(previous.sessionId);
 	held = {
 		sessionId,
 		templateId:
@@ -191,7 +235,9 @@ export function noteHeldSessionTemplate(templateId: string | null): void {
 
 /** Give up the session — the realm is being torn down or hibernated. */
 export function releaseEditorSession(): void {
+	const previous = heldEditorSession();
 	held = null;
+	if (previous) letGo(previous.sessionId);
 	projectReady = false;
 	projectTitle = null;
 	sessionEdited = false;

@@ -44,10 +44,13 @@ import {
 	heldEditorSession,
 	heldEditorSessionId,
 	heldEditorSessionIds,
+	isParkingSession,
 	isSessionOnlyRealm,
 	jobSessionId,
+	onSessionLetGo,
 	setActiveJobSession,
 } from "./editor-session-realm";
+import { getEditorHost } from "@/packages/editor-host";
 import {
 	heldSessionSaved,
 	renderWouldReplaceHeldSession,
@@ -1234,6 +1237,10 @@ export function isRunnableHere(job: PendingJob): boolean {
 	// fail the job here and hand the agent a chunk error, when the server can
 	// place it on a surface that works. See markBundleStale.
 	if (staleBundle) return false;
+	// This realm is saving and parking that session. The park looks for a
+	// waiting job just before it hibernates and stays up to claim it if there is
+	// one (editor-session-idle.ts parkHeldSession).
+	if (isParkingSession(jobSessionId(job.args))) return false;
 	if (job.tool === "look_plan_ideas") return false;
 	// Editor Chrome (including Clore) must not claim generate_* unless
 	// BulkGenerateSection mounted a handler — claiming then throwing left
@@ -1576,6 +1583,26 @@ export async function runWaitingJobs(): Promise<number> {
  * Start the relay for the signed-in user. Idempotent. Registers the default
  * browser-tool handlers and begins polling.
  */
+/**
+ * A session this realm let go of stops naming it as the holder, so another copy
+ * may take its calls (editor-session-realm.ts onSessionLetGo). Registered once
+ * per realm, whether or not its relay is running: a session frame stops its relay
+ * before it releases. Fire and forget: a missed one ends when this realm's
+ * presence goes stale.
+ */
+if (typeof window !== "undefined") {
+	onSessionLetGo((sessionId) => {
+		if (!getEditorHost().sync.account) return;
+		void fetch("/api/editor/sessions", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			credentials: "include",
+			keepalive: true,
+			body: JSON.stringify({ action: "release", sessionId, deviceId: getDeviceId() }),
+		}).catch(() => {});
+	});
+}
+
 export function startMcpRelay(userId: string): void {
 	if (started || typeof window === "undefined" || !userId) return;
 	started = true;

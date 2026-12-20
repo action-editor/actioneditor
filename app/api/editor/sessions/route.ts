@@ -7,6 +7,8 @@ import {
 	hibernateEditorSession,
 	listOpenSessions,
 	openEditorSession,
+	releaseEditorSessionHolder,
+	sessionHeldElsewhere,
 	touchEditorSession,
 } from "@/lib/mcp/editor-session";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -26,6 +28,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * GET                               → this user's non-closed sessions, newest edit first
  * POST { action: "open", templateId } → create or rebind the session for a template
  * POST { action: "hibernate" | "close" | "touch", sessionId }
+ * POST { action: "holder", sessionId, deviceId } → { holder } — false while another live realm holds it
+ * POST { action: "release", sessionId, deviceId } — that realm no longer holds the session
  */
 
 async function currentUser(): Promise<string | null> {
@@ -77,7 +81,7 @@ export async function POST(request: AppRequest) {
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
 	let body: {
-		action?: "open" | "hibernate" | "close" | "touch";
+		action?: "open" | "hibernate" | "close" | "touch" | "holder" | "release";
 		sessionId?: string;
 		templateId?: string | null;
 		title?: string | null;
@@ -113,6 +117,29 @@ export async function POST(request: AppRequest) {
 			}
 			return Response.json({ session });
 		}
+		case "holder": {
+			// A parking realm asks before it saves: a copy that does not hold the
+			// session has nothing of its own to keep, and its save would write an
+			// older copy over the holder's next one.
+			if (!body.sessionId) {
+				return Response.json({ error: "sessionId required" }, { status: 400 });
+			}
+			if (!(await ownsSession(userId, body.sessionId))) {
+				return Response.json({ error: "Not found" }, { status: 404 });
+			}
+			const deviceId = body.deviceId?.trim() ?? "";
+			const elsewhere = deviceId
+				? await sessionHeldElsewhere(supabase, userId, body.sessionId, deviceId)
+				: false;
+			return Response.json({ holder: !elsewhere });
+		}
+		case "release": {
+			if (!body.sessionId || !body.deviceId?.trim()) {
+				return Response.json({ error: "sessionId and deviceId required" }, { status: 400 });
+			}
+			await releaseEditorSessionHolder(supabase, userId, body.sessionId, body.deviceId.trim());
+			return Response.json({ ok: true });
+		}
 		case "hibernate": {
 			if (!body.sessionId) {
 				return Response.json({ error: "sessionId required" }, { status: 400 });
@@ -121,6 +148,17 @@ export async function POST(request: AppRequest) {
 			// the row belongs to this user before touching it.
 			if (!(await ownsSession(userId, body.sessionId))) {
 				return Response.json({ error: "Not found" }, { status: 404 });
+			}
+			// Only the holder parks a session. A second copy going quiet used to
+			// mark the session hibernated while the copy that held it was still
+			// working, so the next call woke a third copy from the last save.
+			// Older pages send no device id and keep the old rule.
+			const parkingDevice = body.deviceId?.trim() ?? "";
+			if (
+				parkingDevice &&
+				(await sessionHeldElsewhere(supabase, userId, body.sessionId, parkingDevice))
+			) {
+				return Response.json({ ok: false, reason: "not-holder" });
 			}
 			// The start job has to run before anything is saved. Parking now would
 			// file the blank default canvas and drop the realm that is about to

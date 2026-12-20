@@ -3,6 +3,7 @@ import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import {
 	getDevicePresence,
+	sessionHeldElsewhere,
 	startsEditorSession,
 	touchClaimPresence,
 	touchEditorSession,
@@ -295,6 +296,20 @@ export async function POST(request: AppRequest) {
 		!startsEditorSession(String(existing?.tool ?? ""))
 	) {
 		return Response.json({ claimed: false, reason: "session" }, { status: 200 });
+	}
+	// One copy per session: the realm the row names keeps the session's jobs
+	// while it is alive, so a second copy (a frame mounted for a session the
+	// visible tab already holds, or one from another app tab) cannot take a save
+	// and write the last saved version over edits that live only in the holder.
+	// A start hands the session to whoever claims it, so it is exempt.
+	if (
+		pinnedSession &&
+		typeof body.deviceId === "string" &&
+		body.deviceId.trim() &&
+		!startsEditorSession(String(existing?.tool ?? "")) &&
+		(await sessionHeldElsewhere(supabase, userId, pinnedSession, body.deviceId.trim()))
+	) {
+		return Response.json({ claimed: false, reason: "held" }, { status: 200 });
 	}
 	// isRunnableHere already skips these in a user's tab; this holds when a
 	// client that says it is not a worker asks anyway.

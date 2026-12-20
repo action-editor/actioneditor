@@ -331,7 +331,7 @@ test("the guard opens the sign-up prompt for a click, stays quiet for background
 	assert.equal(src("packages/actioneditor-editor/stores/settings-store.ts").match(/if \(!getEditorHost\(\)\.storage\.account\) return/g)?.length, 2);
 	assert.match(src("packages/actioneditor-editor/stores/editor-tabs-store.ts"), /if \(!getEditorHost\(\)\.sync\.account\) return;/);
 	assert.equal(src("packages/actioneditor-editor/services/editor-tabs.ts").match(/if \(!getEditorHost\(\)\.sync\.account\) return/g)?.length, 3);
-	assert.match(src("packages/actioneditor-editor/services/editor-session-idle.ts"), /if \(!getEditorHost\(\)\.sync\.account\) return;/);
+	assert.match(src("packages/actioneditor-editor/services/editor-session-idle.ts"), /if \(!getEditorHost\(\)\.sync\.account\) return[ ;]/);
 	assert.match(src("packages/actioneditor-editor/editor/EditorTabBar.tsx"), /if \(!getEditorHost\(\)\.sync\.account\) return;\s*void refresh\(\);/);
 	const boot = src("packages/actioneditor-editor/components/browser-ai/BrowserAiBoot.tsx");
 	assert.match(boot, /telemetry\.setTelemetryEnabled\(!guest\);/);

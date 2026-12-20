@@ -23,6 +23,7 @@ import {
 	draftTemplateName,
 	IDLE_HIBERNATE_MS,
 } from "@/lib/mcp/editor-session-lifecycle";
+import { getDeviceId } from "@/lib/clip/claim";
 import { TemplateChangedError } from "@/lib/template/version";
 import { getEditorHost } from "@/packages/editor-host";
 import {
@@ -34,6 +35,7 @@ import {
 	releaseEditorSession,
 	sessionHasEdits,
 	sessionProjectTitle,
+	setSessionParking,
 } from "./editor-session-realm";
 
 /** How often to check. Well under the idle window, cheap enough to ignore. */
@@ -188,11 +190,15 @@ export async function parkSave(opts: {
 	}
 }
 
+/**
+ * Mark the session hibernated. "not-holder": another live realm holds it, so the
+ * row was left alone and this copy simply goes away.
+ */
 async function hibernate(
 	sessionId: string,
 	draft?: { templateId: string; title: string },
-): Promise<void> {
-	if (!getEditorHost().sync.account) return;
+): Promise<"hibernated" | "not-holder"> {
+	if (!getEditorHost().sync.account) return "hibernated";
 	const res = await fetch("/api/editor/sessions", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -200,12 +206,44 @@ async function hibernate(
 		body: JSON.stringify({
 			action: "hibernate",
 			sessionId,
+			deviceId: getDeviceId(),
 			...(draft ? { templateId: draft.templateId, title: draft.title } : {}),
 		}),
 	});
 	if (!res.ok) {
 		throw new Error(`hibernate failed (${res.status})`);
 	}
+	const body = (await res.json().catch(() => ({}))) as { reason?: string };
+	return body.reason === "not-holder" ? "not-holder" : "hibernated";
+}
+
+/**
+ * Whether this realm is the one holding the session. A second copy (mounted for
+ * a session the visible tab or another app tab already holds) has nothing of its
+ * own: it must not save, and it must not hibernate the holder's session.
+ * Unknown (no account, a failed check) counts as holding, the old behaviour.
+ */
+async function holdsSession(sessionId: string): Promise<boolean> {
+	if (!getEditorHost().sync.account) return true;
+	try {
+		const res = await fetch("/api/editor/sessions", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			credentials: "include",
+			body: JSON.stringify({ action: "holder", sessionId, deviceId: getDeviceId() }),
+		});
+		if (!res.ok) return true;
+		const body = (await res.json()) as { holder?: boolean };
+		return body.holder !== false;
+	} catch {
+		return true;
+	}
+}
+
+/** Drop this realm's hold and tell the host its frame can go. */
+function announceParked(sessionId: string): void {
+	releaseEditorSession();
+	channel()?.postMessage({ kind: "parked", sessionId } satisfies ParkMessage);
 }
 
 /**
@@ -301,11 +339,31 @@ export async function parkHeldSession(): Promise<boolean> {
 	// that job (or a template load) finishes. Parking here would file that blank
 	// canvas and tear the realm down before the job is claimed.
 	if (!isSessionProjectReady()) return false;
-	// An edit queued for this session has to be claimed here. Starting the
-	// save would block the relay until hibernate, and the edit would sit
-	// unclaimed until it was declared stalled.
-	if (await sessionJobWaiting(held.sessionId)) return false;
+	// From here this realm claims none of the session's jobs (isRunnableHere): a
+	// job claimed after the save started would land in a copy about to go away.
+	setSessionParking(held.sessionId);
 	try {
+		// A job the relay claimed between the idle tick and the flag.
+		if (hasActiveJob()) return false;
+		// An edit queued for this session has to be claimed here. Starting the
+		// save would block the relay until hibernate, and the edit would sit
+		// unclaimed until it was declared stalled.
+		if (await sessionJobWaiting(held.sessionId)) return false;
+		if (!(await holdsSession(held.sessionId))) {
+			// A second copy: the session and its edits live in another realm.
+			// Anything this copy changed before it lost the session is kept as a
+			// copy, never saved over the holder's template.
+			if (held.templateId && sessionHasEdits()) {
+				const templateId = held.templateId;
+				await keepDroppedEdits({
+					templateId,
+					saveCopy: () => saveRecoveryCopy(sessionProjectTitle() ?? ""),
+					restore: () => noteHeldSessionTemplate(templateId),
+				});
+			}
+			announceParked(held.sessionId);
+			return true;
+		}
 		if (held.templateId) {
 			// Bound here too: a realm can hold a template its row never heard of
 			// (an autosave after editor_begin). Without it the row hibernates with no
@@ -323,6 +381,9 @@ export async function parkHeldSession(): Promise<boolean> {
 					restore: () => noteHeldSessionTemplate(templateId),
 				});
 			}
+			// A call that arrived during the save: stay up and take it. The
+			// session's edits are saved, so the park simply tries again later.
+			if (await sessionJobWaiting(held.sessionId)) return false;
 			await hibernate(held.sessionId, {
 				templateId: held.templateId,
 				title: sessionProjectTitle() ?? "",
@@ -365,15 +426,15 @@ export async function parkHeldSession(): Promise<boolean> {
 				title: saved.name,
 			});
 		}
-		releaseEditorSession();
-		channel()?.postMessage({
-			kind: "parked",
-			sessionId: held.sessionId,
-		} satisfies ParkMessage);
+		// Hibernated, or refused because another live realm holds the session:
+		// either way this copy goes.
+		announceParked(held.sessionId);
 		return true;
 	} catch (err) {
 		console.warn("[editor-session] park failed", err);
 		return false;
+	} finally {
+		setSessionParking(null);
 	}
 }
 
