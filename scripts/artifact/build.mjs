@@ -161,6 +161,8 @@ const leftOut = [];
 // What the shared copy carries in parts anyway: asking the person for these stops everyday work
 // (transcribing reads a video's sound with lib/ffmpeg; the editor decodes with ffmpeg-core/st,
 // since the artifact's frame is not cross-origin isolated and never takes the mt build).
+// pdf.js's standard fonts (Foxit Type 1, 0.19 MiB in all): a type the artifact does not serve under its own name.
+const inParts = (rel) => SHARED_IN_PARTS.has(rel) || /^pdfjs-dist\/standard_fonts\/[^/]+\.pfb$/.test(rel);
 const SHARED_IN_PARTS = new Set([
 	"lib/ffmpeg-core/st/ffmpeg-core.wasm",
 	// MediaPipe's models (12.9 MiB in all), a type the artifact does not serve under its own name:
@@ -226,7 +228,7 @@ function zipOne(file, rel) {
 			if (SHARED) {
 				// The shared copy holds only files that are what their names say
 				// (see below): this one stays as it is, or is left out.
-				if (SHARED_IN_PARTS.has(rel)) continue; // stored in parts in step 5b
+				if (inParts(rel)) continue; // stored in parts in step 5b
 				if (SHARED_ALIASES[rel]) {
 					fs.rmSync(file); // served from its twin
 					continue;
@@ -395,7 +397,7 @@ const stored = {};
 		const ext = entry.name.includes(".") ? entry.name.split(".").pop().toLowerCase() : "";
 		const size = fs.statSync(file).size;
 		if (SERVED.has(ext) && size <= MAX_FILE) continue;
-		if (SHARED && !SHARED_IN_PARTS.has(rel)) {
+		if (SHARED && !inParts(rel)) {
 			leftOut.push(rel);
 			local[rel] = size;
 			fs.rmSync(file);
@@ -432,11 +434,21 @@ if (SHARED) {
 			.map((f) => f.slice("public/".length)),
 	);
 	const SOURCE_REPO = "https://raw.githubusercontent.com/action-editor/actioneditor/main/public/";
+	// Japanese speech's dictionary: scripts/build-speech-g2p.mjs copies kuromoji's own files unchanged,
+	// and jsDelivr serves them as downloads (application/gzip), not pages.
+	let kuromojiVersion = null;
+	try {
+		kuromojiVersion = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules/kuromoji/package.json"), "utf8")).version;
+	} catch {
+		/* no address: Japanese speech says it works on the site */
+	}
 	const sources = {};
 	for (const rel of leftOut) {
 		// pdf.js falls back to other fonts without these: asking for them would only interrupt.
 		if (rel.startsWith("pdfjs-dist/") || rel.startsWith("shared/")) continue;
-		if (synced[rel]) sources[rel] = synced[rel];
+		const kuromoji = rel.match(/^generated\/speech-g2p\/kuromoji\/([^/]+\.dat\.gz)$/);
+		if (kuromoji && kuromojiVersion) sources[rel] = `https://cdn.jsdelivr.net/npm/kuromoji@${kuromojiVersion}/dict/${kuromoji[1]}`;
+		else if (synced[rel]) sources[rel] = synced[rel];
 		else if (tracked.has(rel)) sources[rel] = SOURCE_REPO + rel.split("/").map(encodeURIComponent).join("/");
 	}
 	fs.writeFileSync(path.join(OUT, "ae-bridge", "sources.json"), JSON.stringify(sources));
