@@ -179,7 +179,7 @@
 			"cloud": "This runs on our servers, so it needs an account.",
 			"device": "This device could not run that locally. A free account keeps your work, so you can open it on a stronger computer.",
 			"save": "Your work is saved on this computer only. A free account keeps it in your account and opens it on any device.",
-			"storage": "This device is out of room. A free account adds 500 MB of hosted storage.",
+			"storage": "This device is out of room. A free account keeps track of your work across your devices.",
 			"social": "Posting needs an account. A free account posts through your own HighLevel.",
 			"mobile": "This phone's browser cannot hold that model. A free account keeps your work, so you can open it on a computer."
 		}

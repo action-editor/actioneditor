@@ -179,7 +179,7 @@
 			"cloud": "Questo gira sui nostri server, quindi serve un account.",
 			"device": "Questo dispositivo non è riuscito a eseguirlo in locale. Un account gratuito conserva il tuo lavoro, così puoi aprirlo su un computer più potente.",
 			"save": "Il tuo lavoro è salvato solo su questo computer. Un account gratuito lo conserva nel tuo account e lo apre su qualsiasi dispositivo.",
-			"storage": "Questo dispositivo ha esaurito lo spazio. Un account gratuito aggiunge 500 MB di spazio di archiviazione ospitato.",
+			"storage": "Questo dispositivo è pieno. Un account gratuito tiene traccia del tuo lavoro su tutti i tuoi dispositivi.",
 			"social": "Per pubblicare serve un account. Un account gratuito pubblica tramite il tuo HighLevel.",
 			"mobile": "Il browser di questo telefono non riesce a contenere quel modello. Un account gratuito conserva il tuo lavoro, così puoi aprirlo su un computer."
 		}

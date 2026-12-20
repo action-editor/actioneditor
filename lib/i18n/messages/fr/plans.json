@@ -179,7 +179,7 @@
 			"cloud": "Ceci tourne sur nos serveurs, il faut donc un compte.",
 			"device": "Cet appareil n’a pas pu l’exécuter localement. Un compte gratuit conserve votre travail pour que vous puissiez l’ouvrir sur un ordinateur plus puissant.",
 			"save": "Votre travail est enregistré uniquement sur cet ordinateur. Un compte gratuit le conserve dans votre compte et l’ouvre sur n’importe quel appareil.",
-			"storage": "Cet appareil n’a plus d’espace. Un compte gratuit ajoute 500 Mo de stockage hébergé.",
+			"storage": "Cet appareil n'a plus de place. Un compte gratuit suit votre travail sur tous vos appareils.",
 			"social": "La publication nécessite un compte. Un compte gratuit publie via votre propre HighLevel.",
 			"mobile": "Le navigateur de ce téléphone ne peut pas contenir ce modèle. Un compte gratuit conserve votre travail pour que vous puissiez l’ouvrir sur un ordinateur."
 		}

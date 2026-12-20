@@ -179,7 +179,7 @@
 			"cloud": "Esto se ejecuta en nuestros servidores, así que necesita una cuenta.",
 			"device": "Este dispositivo no pudo ejecutarlo localmente. Una cuenta gratis guarda tu trabajo para que puedas abrirlo en una computadora más potente.",
 			"save": "Tu trabajo solo está guardado en esta computadora. Una cuenta gratis lo guarda en tu cuenta y lo abre en cualquier dispositivo.",
-			"storage": "Este dispositivo se quedó sin espacio. Una cuenta gratis agrega 500 MB de almacenamiento alojado.",
+			"storage": "Este dispositivo no tiene espacio. Una cuenta gratis guarda tu trabajo en todos tus dispositivos.",
 			"social": "Publicar necesita una cuenta. Una cuenta gratis publica con tu propio HighLevel.",
 			"mobile": "El navegador de este teléfono no puede cargar ese modelo. Una cuenta gratis guarda tu trabajo para que puedas abrirlo en una computadora."
 		}
