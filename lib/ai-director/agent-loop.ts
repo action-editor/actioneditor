@@ -9,6 +9,8 @@
 import { getEditorHost } from "@/packages/editor-host";
 import { matchPluginTools, type PluginToolMatch } from "../desktop/plugin-tool-match";
 import { activePluginToolDescriptors, activePluginTools, looksLikePluginTool, pluginToolLines, toolLabelForChat } from "../desktop/plugin-tools";
+import { isClaudeArtifact } from "../llm/backends/claude-plan-backend";
+import { ARTIFACT_EXTRA_TOOLS, ARTIFACT_MAX_STEPS, artifactLeavesOut } from "./artifact-tools";
 import { completeDirectorPrompt, type DirectorCompleteOpts } from "./director-complete";
 import { BUILTIN_AI_ID, getDirectorModelChoice, isBrowserDirectorChoice, resolveDirectorModelChoice } from "./model-choice";
 import { OWN_KEY_DIRECTOR_ID } from "../llm/own-keys/uses";
@@ -386,6 +388,10 @@ export const BROWSER_TOOL_ALLOW_LIST = [
 const NEW_VIDEO_RULE =
 	"A picture, logo, icon or shape you are asked to draw: editor_add_svg, with SVG markup you write. editor_add_media is only for a file that already exists. clip_generate_ideas and clip_list_ideas are only for a video file named in NOTES; never for a new video. A new video with a voiceover and no source file: editor_add_voiceover, with a script you write for the length asked.";
 
+/** The Claude artifact builds a slideshow in the tab: its storyboard flow needs slide_plan, a server tool. */
+const ARTIFACT_SLIDESHOW_RULE =
+	" A slideshow or slide deck: no tool here builds a designed deck (that is Sources → a document with the notes → Generate Ideas Now, in this browser). Build it as text slides: editor_add_text for the first slide now, one slide per step, each after the last, and a voiceover after (editor_add_voiceover) when asked.";
+
 /** For a guest's list, whose media_understand can look at the canvas (lib/ai-director/guest-tools.ts: canvasTimes). */
 const LOOK_AT_CANVAS_RULE =
 	" To look at the video being edited (what the canvas shows at a time, to check an edit or say how it looks): media_understand with canvasTimes.";
@@ -470,7 +476,12 @@ export const GUEST_TOOL_ALLOW_LIST = [
  * they come and go with their plugins.
  */
 export function toolAllowListNow(): readonly string[] {
-	const fixed: readonly string[] = !getEditorHost().director.accountTools ? GUEST_TOOL_ALLOW_LIST : BROWSER_TOOL_ALLOW_LIST;
+	const listed: readonly string[] = !getEditorHost().director.accountTools ? GUEST_TOOL_ALLOW_LIST : BROWSER_TOOL_ALLOW_LIST;
+	// The Claude artifact refuses the tools that need the internet: they are not offered there.
+	// It offers the tab's other editing tools as well: Claude reads the longer list.
+	const fixed = isClaudeArtifact()
+		? [...listed.filter((name) => !artifactLeavesOut(name)), ...ARTIFACT_EXTRA_TOOLS.filter((name) => !listed.includes(name))]
+		: listed;
 	const plugins = activePluginToolDescriptors().map((t) => t.name);
 	return plugins.length ? [...fixed, ...plugins.filter((name) => !fixed.includes(name))] : fixed;
 }
@@ -617,7 +628,8 @@ export interface ConstrainedTurnOpts {
 export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<DirectorAgentTurn> {
 	const complete = (step: DirectorCompleteOpts) =>
 		completeDirectorPrompt({ ...step, signal: opts.signal, onStatus: opts.onStatus });
-	const notes = opts.transcript.trim() ? `NOTES:\n${opts.transcript.trim()}\n\n` : "";
+	const timeline = isClaudeArtifact() ? await artifactTimelineNote() : "";
+	const notes = `${opts.transcript.trim() ? `NOTES:\n${opts.transcript.trim()}\n\n` : ""}${timeline}`;
 	const prior = historyBlock(opts.history);
 	let pick: ToolPick;
 	opts.onStatus?.("Choosing what to do…");
@@ -637,7 +649,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		pick = await completeStructuredWith(complete, {
 			prompt: named
 				? `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${offeredToolsNote(allow)}TOOLS: ${allow.join(", ")}\nPick the one tool that does this, or set tool to null and ask one short question when none of them does what was asked. Reply with JSON only: {"tool":"${allow[0]}","question":null}`
-				: `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${pluginToolsNote()}${likely}TOOLS: ${allow.join(", ")}\n${NEW_VIDEO_RULE}${pageTools ? `${LOOK_AT_CANVAS_RULE}${DECK_RULE}` : ""}\nPick the one tool that does this, or set tool to null and ask one short question when a pipeline, a file, or the exact edit is missing. Reply with JSON only: {"tool":"<one name from TOOLS>","question":null}`,
+				: `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${pluginToolsNote()}${likely}TOOLS: ${allow.join(", ")}\n${isClaudeArtifact() ? await artifactToolLines(allow) : ""}${NEW_VIDEO_RULE}${isClaudeArtifact() ? ARTIFACT_SLIDESHOW_RULE : ""}${pageTools ? `${LOOK_AT_CANVAS_RULE}${DECK_RULE}` : ""}\nPick the one tool that does this, or set tool to null and ask one short question when a pipeline, a file, or the exact edit is missing. Reply with JSON only: {"tool":"<one name from TOOLS>","question":null}`,
 			// The question it may ask is shown to the user, so it is in their language.
 			systemPrompt: withDirectorLanguage(PICK_SYSTEM),
 			maxTokens: 120,
@@ -699,9 +711,13 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		if ("reply" in choice) return { reply: choice.reply, transcript: opts.transcript, waiting: true, slideDraft: null };
 		return runDeckImport(choice.args, opts);
 	}
+	// In the artifact there is no review queue on our server: social copy is written for the open video.
+	if (isClaudeArtifact() && tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
+		args = await artifactSocialMetaArgs(args, opts.message);
+	}
 	// A plugin's tool is named with its plugin, every time it runs.
 	opts.onStatus?.(`Running ${toolLabelForChat(tool)}…`);
-	const result = await runDirectorMcpTool(tool, args);
+	const result = await runDirectorMcpTool(tool, args, isClaudeArtifact() ? { detailLimit: 4000 } : undefined);
 	const transcript = clipDirectorTranscript([opts.transcript, result.detail].filter(Boolean).join("\n"));
 	const backgroundJobs = backgroundJobsFromDetails([result.detail]);
 	if (backgroundJobs.length > 0) {
@@ -713,7 +729,165 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 			slideDraft: null,
 		};
 	}
-	return { reply: result.summary, transcript, waiting: !result.ok, slideDraft: null };
+	if (!isClaudeArtifact()) return { reply: result.summary, transcript, waiting: !result.ok, slideDraft: null };
+	// The artifact's Director goes on until the message is done, as the website's tool loop does.
+	const done = [artifactStepLine(tool, args, result)];
+	let last = result;
+	for (let step = 1; last.ok && step < ARTIFACT_MAX_STEPS; step++) {
+		const next = await artifactNextStep(complete, opts, allow, done);
+		if (!next) break;
+		opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
+		last = await runDirectorMcpTool(next.tool, next.args, { detailLimit: 4000 });
+		done.push(artifactStepLine(next.tool, next.args, last));
+	}
+	const steps = done.join("\n");
+	const reply = await artifactToolReply(complete, opts.message, done.length > 1 ? "these steps" : tool, steps, last.ok ? result.summary : last.summary);
+	return { reply, transcript: clipDirectorTranscript([opts.transcript, steps].filter(Boolean).join("\n")), waiting: !last.ok, slideDraft: null };
+}
+
+/** One step the artifact's Director took: the tool, what it was given, and what came back. */
+function artifactStepLine(tool: string, args: Record<string, unknown>, run: { ok: boolean; detail: string }): string {
+	const given = JSON.stringify(args).slice(0, 800);
+	const back = run.detail.replace(/^[a-z0-9_]+:\s*/, "").slice(0, 1200);
+	return `- ${tool} ${given} -> ${run.ok ? "" : "FAILED: "}${back}`;
+}
+
+let artifactToolBlurbs: Map<string, string> | null = null;
+
+/** What each offered tool does, one short line each: Claude picks by what a tool does, not its name alone. */
+async function artifactToolLines(allow: readonly string[]): Promise<string> {
+	try {
+		if (!artifactToolBlurbs) {
+			const { guestToolDescriptors } = await import("./guest-tools");
+			artifactToolBlurbs = new Map(
+				(await guestToolDescriptors()).map((t) => [t.name, t.description.replace(/\s+/g, " ").split(/(?<=\.)\s/)[0].slice(0, 160)]),
+			);
+		}
+		const blurbs = artifactToolBlurbs;
+		const lines = allow.filter((name) => blurbs.has(name)).map((name) => `- ${name}: ${blurbs.get(name)}`);
+		return lines.length ? `WHAT EACH TOOL DOES:\n${lines.join("\n")}\n` : "";
+	} catch {
+		return "";
+	}
+}
+
+/**
+ * The next tool the message still needs in the artifact, with its arguments,
+ * or null when it is done (or the next step cannot be worked out: what ran
+ * stays, and the reply says what was done).
+ */
+async function artifactNextStep(
+	complete: (step: DirectorCompleteOpts) => Promise<string>,
+	opts: ConstrainedTurnOpts,
+	allow: readonly string[],
+	done: readonly string[],
+): Promise<{ tool: string; args: Record<string, unknown> } | null> {
+	const timeline = await artifactTimelineNote();
+	const progress = `DONE SO FAR for this message:\n${done.join("\n")}\n\n`;
+	try {
+		const pick = await completeStructuredWith(complete, {
+			prompt: `${timeline}USER: ${opts.message}\n\n${progress}TOOLS: ${allow.join(", ")}\n${await artifactToolLines(allow)}${ARTIFACT_SLIDESHOW_RULE.trim()}\nCompare the user's message with what is done so far. In "remaining", name the part of the message that no step has done yet (null when every part is done). In "tool", pick the one tool that does that part (null when nothing remains, or when it needs something you do not have). Never repeat a step that is done.`,
+			systemPrompt: withDirectorLanguage(PICK_SYSTEM),
+			// Over 128 tokens: Claude's usual tier, which reads the whole request, not the quick one.
+			maxTokens: 300,
+			temperature: 0,
+			schema: {
+				type: "object",
+				properties: {
+					remaining: { type: ["string", "null"] },
+					tool: { type: ["string", "null"], enum: [...allow, null] },
+				},
+				required: ["remaining", "tool"],
+				additionalProperties: false,
+			},
+			validate: (raw) => {
+				const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+				const tool = typeof r.tool === "string" && r.tool ? r.tool : null;
+				if (tool && !allow.includes(tool)) throw new Error("tool must be one of the listed tools or null");
+				return { tool: typeof r.remaining === "string" && r.remaining.trim() ? tool : null };
+			},
+		});
+		if (!pick.tool) return null;
+		const inputSchema = await fetchToolInputSchema(pick.tool);
+		const fields = await runDirectorMcpTool(pick.tool, { __schema: true });
+		const args = await completeStructuredWith(complete, {
+			prompt: `${timeline}USER: ${opts.message}\n\n${progress}TOOL: ${pick.tool} (the next part)\nFIELDS:\n${fields.detail}\n${opts.pipelineId ? `pipelineId: ${opts.pipelineId}\n` : ""}Write the arguments as one JSON object. Leave out fields you do not know.`,
+			systemPrompt: ARGS_SYSTEM,
+			maxTokens: pick.tool === "editor_add_svg" ? 2400 : 600,
+			temperature: 0.2,
+			schema: inputSchema ? decoderSafeSchema(inputSchema) : { type: "object" },
+			validate: (raw) => {
+				if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("the arguments must be a JSON object");
+				return raw as Record<string, unknown>;
+			},
+		});
+		if (opts.pipelineId && args.pipelineId == null && /pipelineId/.test(fields.detail)) args.pipelineId = opts.pipelineId;
+		if (pick.tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
+			return { tool: pick.tool, args: await artifactSocialMetaArgs(args, opts.message) };
+		}
+		return { tool: pick.tool, args };
+	} catch (err) {
+		if (opts.signal?.aborted) throw err;
+		return null;
+	}
+}
+
+/**
+ * The open project's tracks and clips (ids, kinds, times, text), for the
+ * Claude artifact's two steps: Claude can then name the clip "that title" means
+ * and read the words to translate, as the account's open tool loop does by
+ * calling editor_state itself. Empty when no project is open.
+ */
+async function artifactTimelineNote(): Promise<string> {
+	try {
+		const state = await runDirectorMcpTool("editor_state", {}, { detailLimit: 8000 });
+		return state.ok ? `TIMELINE (the project open in the editor; use these ids):\n${state.detail.replace(/^editor_state:\s*/, "")}\n\n` : "";
+	} catch {
+		return "";
+	}
+}
+
+/** generate_social_meta for the open video: its words on screen go in, the copy comes back in the reply. */
+async function artifactSocialMetaArgs(args: Record<string, unknown>, message: string): Promise<Record<string, unknown>> {
+	const words: string[] = [];
+	let durationSec = 0;
+	try {
+		const state = await runDirectorMcpTool("editor_state", {}, { detailLimit: 20000 });
+		const raw = state.detail.replace(/^editor_state:\s*/, "");
+		for (const m of raw.matchAll(/"text":"((?:[^"\\]|\\.)*)"/g)) words.push(JSON.parse(`"${m[1]}"`));
+		const d = raw.match(/"duration":([0-9.]+)/);
+		durationSec = d ? Number(d[1]) : 0;
+	} catch {
+		/* the request alone, then */
+	}
+	const platforms = Array.isArray(args.platforms) ? args.platforms.map(String) : undefined;
+	return {
+		inline: true,
+		transcript: [words.join("\n"), `Asked for: ${message}`].filter(Boolean).join("\n\n"),
+		durationSec,
+		...(platforms?.length ? { targetPlatforms: platforms, suggestedPlatform: platforms[0] } : {}),
+	};
+}
+
+/** What the person reads after a tool ran in the artifact: Claude says it plainly, with any text the tool produced. */
+async function artifactToolReply(
+	complete: (step: DirectorCompleteOpts) => Promise<string>,
+	message: string,
+	tool: string,
+	detail: string,
+	fallback: string,
+): Promise<string> {
+	try {
+		const text = await complete({
+			prompt: `USER: ${message}\n\nThe editor ran ${tool}. Its result:\n${detail.slice(0, 4000)}\n\nTell the user in one or two short sentences what was done. If the result holds text they asked for (social copy, a translation, an answer), give that text in full. Never mention tool names, ids or JSON.`,
+			systemPrompt: withDirectorLanguage("You are the AI Director inside Action Editor, telling the user what just happened in their editor."),
+			maxTokens: 500,
+			temperature: 0.3,
+		});
+		return text.trim() || fallback;
+	} catch {
+		return fallback;
+	}
 }
 
 function chooseDeckReply(decks: readonly LocalDeck[], message: string): string {

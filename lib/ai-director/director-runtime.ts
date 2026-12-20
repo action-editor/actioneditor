@@ -24,6 +24,7 @@ import {
 import { asksForDeckImport } from "./deck-import";
 import { getEditorHost } from "@/packages/editor-host";
 import type { PluginToolMatch } from "../desktop/plugin-tool-match";
+import { isClaudeArtifact } from "../llm/backends/claude-plan-backend";
 import { type DirectorClipFile, workingPipelineId } from "./clip-sources";
 import {
 	completeDirectorPrompt,
@@ -194,7 +195,9 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 			}),
 		);
 	}
-	const storyboard = await runStoryboardTurn({
+	// The Claude artifact has no slide_plan (a server tool): a slideshow there is the tab's own
+	// template_component_insert, which the constrained turn below picks (agent-loop.ts).
+	const storyboard = isClaudeArtifact() ? null : await runStoryboardTurn({
 		message: opts.message,
 		request,
 		files: opts.files,

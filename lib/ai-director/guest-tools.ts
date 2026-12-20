@@ -19,6 +19,7 @@ import { activePluginToolDescriptors, activePluginTools, isPluginToolActive, mer
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { TAB_UNDERSTAND_MODES } from "@/lib/mcp/understand-route";
 import { PROJECT_HOME_HOST } from "@/lib/site/project-home";
+import { artifactLeavesOut } from "./artifact-tools";
 import { catalogTextFor, type DirectorToolDescriptor, schemaTextFor } from "./catalog-format";
 
 /** Said above the plugins' tools wherever a model is shown them by name. */
@@ -64,33 +65,6 @@ export const GUEST_UNAVAILABLE_TOOLS = new Set([
 	// in this browser.
 	"source_transcribe",
 ]);
-
-/**
- * Tools a guest has that need the internet, which the Claude artifact cannot
- * reach: reading feeds and websites, building on the person's Hugging Face,
- * downloading a model, generating a picture. Left out of its Director's list;
- * editing the timeline, captions, voices, exports and the person's own files
- * all stay.
- */
-export const ARTIFACT_UNAVAILABLE_TOOLS = new Set([
-	"source_add_rss_feed",
-	"source_list_rss_feeds",
-	"source_get_rss_item",
-	"source_add_website",
-	"source_list_websites",
-	"source_get_website_page",
-	"set_generate_room",
-	"object_bake_blender",
-	"object_edit_mesh",
-	"ai_load_model",
-	"editor_generate_image",
-	"editor_ai_scene",
-]);
-
-/** A tool the Claude artifact leaves out (a guest's local tool or a browser tool). */
-function artifactLeavesOut(name: string): boolean {
-	return isClaudeArtifact() && ARTIFACT_UNAVAILABLE_TOOLS.has(name);
-}
 
 /** A browser-runtime tool left out where this page runs: for every guest, or in the Claude artifact only. */
 function leftOut(name: string): boolean {

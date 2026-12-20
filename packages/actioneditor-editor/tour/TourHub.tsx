@@ -122,7 +122,7 @@ import {
 import { DirectorAskControls, type DirectorAskAnswer } from "./DirectorAskControls";
 import { SourceFilePreviewDialog } from "../editor/SourceFilePreviewDialog";
 import { LibraryFilePicker } from "../editor/LibraryFilePicker";
-import { addLocalFiles } from "../services/local-sources";
+import { addLocalFiles, LOCAL_SOURCE_ID, listLocalSources } from "../services/local-sources";
 import { getMcpRelayPipelineId, setMcpRelayPipelineId } from "../services/mcp-relay-client";
 import {
   EMPTY_WORK_PLACE,
@@ -1294,6 +1294,12 @@ export const TourHub: React.FC = () => {
           files = sources.files;
           from = files.length ? "pipeline" : "none";
           pipelineBrand = sources.brandText;
+        }
+        // The Claude artifact has no server Sources: its files are the ones on this computer.
+        if (!files.length && isClaudeArtifact()) {
+          const local = await listLocalSources().catch(() => []);
+          files = local.slice(0, 40).map((f) => ({ fileId: f.id, provider: "Local", name: f.name, sourceId: LOCAL_SOURCE_ID, contentType: f.type }));
+          from = files.length ? "pipeline" : "none";
         }
         setOfferFiles(files);
         sources = { files, pipelineId: pipelineId || null, from };

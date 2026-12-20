@@ -843,7 +843,9 @@ test("the X on a running picture-model job stops it: the gate's signal reaches t
 
 test("a guest's paperclip in the Director picks a picture or video from this computer, not a library", () => {
 	const hub = src("packages/actioneditor-editor/tour/TourHub.tsx");
-	assert.match(hub, /import \{ addLocalFiles \} from "\.\.\/services\/local-sources";/);
+	assert.match(hub, /import \{ addLocalFiles, LOCAL_SOURCE_ID, listLocalSources \} from "\.\.\/services\/local-sources";/);
+	// In the Claude artifact, with no file picked, the Director is told the files on this computer.
+	assert.match(hub, /if \(!files\.length && isClaudeArtifact\(\)\) \{\s*const local = await listLocalSources\(\)/);
 	assert.match(hub, /onClick=\{\(\) => \(!getEditorHost\(\)\.libraries\.account \? localPickRef\.current\?\.click\(\) : setPickingFiles\(true\)\)\}/);
 	assert.match(hub, /ref=\{localPickRef\}\s*type="file"\s*accept="image\/\*,video\/\*"\s*multiple/);
 	// The picked file lands in This computer and is attached by id with provider Local,
@@ -1316,7 +1318,8 @@ test("a new video never turns into a clip job on a made-up file, and a guest's c
 	assert.match(src("lib/ai-director/agent-loop.ts"), /const invented = inventedClipSource\(tool, args, `\$\{shown\}\\n\$\{transcript\}`\);\s*if \(invented\) \{\s*lines\.push\(invented\);\s*continue;/);
 	// The one-tool turn a small model uses: told what a new video starts with, and a made-up file is answered, not run.
 	const loop = src("lib/ai-director/agent-loop.ts");
-	assert.match(loop, /TOOLS: \$\{allow\.join\(", "\)\}\\n\$\{NEW_VIDEO_RULE\}\$\{pageTools \? `\$\{LOOK_AT_CANVAS_RULE\}\$\{DECK_RULE\}` : ""\}\\nPick the one tool/);
+	// The Claude artifact adds what each tool does and its slideshow rule; elsewhere both are empty.
+	assert.match(loop, /TOOLS: \$\{allow\.join\(", "\)\}\\n\$\{isClaudeArtifact\(\) \? await artifactToolLines\(allow\) : ""\}\$\{NEW_VIDEO_RULE\}\$\{isClaudeArtifact\(\) \? ARTIFACT_SLIDESHOW_RULE : ""\}\$\{pageTools \? `\$\{LOOK_AT_CANVAS_RULE\}\$\{DECK_RULE\}` : ""\}\\nPick the one tool/);
 	assert.match(loop, /NEW_VIDEO_RULE =\s*"[^"]*clip_generate_ideas and clip_list_ideas are only for a video file named in NOTES; never for a new video\. A new video with a voiceover and no source file: editor_add_voiceover/);
 	assert.match(loop, /if \(inventedClipSource\(tool, args, [^)]*\)\) \{\s*return \{ reply: NO_CLIP_SOURCE_REPLY, transcript: opts\.transcript, waiting: true, slideDraft: null \};/);
 	// The guest check sits before the transcript request, so nothing is asked of a server.
@@ -1478,4 +1481,20 @@ test("a guest's Director imports a deck on This computer by its id, then opens i
 	const loop = src("lib/ai-director/agent-loop.ts");
 	assert.match(loop, /const deckImport = !host\.storage\.account && tool === "editor_import_pptx";/);
 	assert.match(loop, /runDirectorMcpTool\("editor_open", \{/);
+});
+
+test("the Claude artifact's Director offers the tab's editing tools, never one it refuses", async () => {
+	const { ARTIFACT_EXTRA_TOOLS, ARTIFACT_UNAVAILABLE_TOOLS, ARTIFACT_MAX_STEPS } = await import("../lib/ai-director/artifact-tools");
+	const guest = src("lib/ai-director/guest-tools.ts");
+	const unavailable = guest.slice(guest.indexOf("GUEST_UNAVAILABLE_TOOLS"), guest.indexOf("]);", guest.indexOf("GUEST_UNAVAILABLE_TOOLS")));
+	for (const name of ARTIFACT_EXTRA_TOOLS) {
+		assert.ok(!ARTIFACT_UNAVAILABLE_TOOLS.has(name), `${name} is both offered and refused in the artifact`);
+		assert.ok(!unavailable.includes(`"${name}"`), `${name} needs an account`);
+	}
+	assert.ok(ARTIFACT_MAX_STEPS >= 2);
+	const loop = src("lib/ai-director/agent-loop.ts");
+	// The refused tools leave the list, the tab's others join it, and each step reads the timeline.
+	assert.match(loop, /const fixed = isClaudeArtifact\(\)\s*\? \[\.\.\.listed\.filter\(\(name\) => !artifactLeavesOut\(name\)\), \.\.\.ARTIFACT_EXTRA_TOOLS/);
+	assert.match(loop, /const timeline = isClaudeArtifact\(\) \? await artifactTimelineNote\(\) : "";/);
+	assert.match(src("lib/ai-director/director-runtime.ts"), /const storyboard = isClaudeArtifact\(\) \? null : await runStoryboardTurn\(/);
 });
