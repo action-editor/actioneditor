@@ -3,6 +3,7 @@
 import { DropdownMenuItem, Switch } from "@actioneditor/ui";
 import { Cloud, Moon, Type } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { getEditorHost } from "@/packages/editor-host";
 import { TEXT_SIZES, useThemeStore } from "../stores/theme-store";
 
@@ -91,6 +92,8 @@ export function ThemeMenuItems() {
         </span>
       </DropdownMenuItem>
       <TextSizeChoice iconSize={14} />
+      {/* The Claude artifact has no account to save to. */}
+      {isClaudeArtifact() ? null : (
       <DropdownMenuItem
         className="gap-2"
         disabled={s.accountDisabled}
@@ -114,6 +117,7 @@ export function ThemeMenuItems() {
           />
         </span>
       </DropdownMenuItem>
+      )}
     </>
   );
 }
@@ -150,6 +154,7 @@ export function ThemeMenuButtons({ buttonClassName }: { buttonClassName: string 
         <SwitchLook checked={s.dark} />
       </button>
       <TextSizeChoice iconSize={16} />
+      {isClaudeArtifact() ? null : (
       <button
         type="button"
         role="switch"
@@ -165,6 +170,7 @@ export function ThemeMenuButtons({ buttonClassName }: { buttonClassName: string 
         </span>
         <SwitchLook checked={s.onAccount} />
       </button>
+      )}
     </>
   );
 }

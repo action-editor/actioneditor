@@ -383,5 +383,6 @@
 			"confirm": "Rimuovi",
 			"cancel": "Annulla"
 		}
-	}
+	},
+	"descriptionArtifact": "Lingua, salvataggio automatico, dimensioni della tela, pacchetti di preset e plugin."
 }

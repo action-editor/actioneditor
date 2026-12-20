@@ -2130,14 +2130,14 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 										<button
 											data-tour="settings-btn"
 											onClick={() => openSettings()}
-											aria-label={t("settingsApiKeys")}
+											aria-label={t(isClaudeArtifact() ? "settingsOnly" : "settingsApiKeys")}
 											className="p-2 rounded-lg hover:bg-background-elevated text-text-secondary hover:text-text-primary transition-colors"
 										>
 											<Settings size={16} />
 										</button>
 									</TooltipTrigger>
 									<TooltipContent>
-										<p>{t("settingsApiKeys")}</p>
+										<p>{t(isClaudeArtifact() ? "settingsOnly" : "settingsApiKeys")}</p>
 									</TooltipContent>
 								</Tooltip>
 
@@ -2269,7 +2269,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 										className="gap-2"
 									>
 										<Settings size={14} />
-										<span>{t("settingsApiKeys")}</span>
+										<span>{t(isClaudeArtifact() ? "settingsOnly" : "settingsApiKeys")}</span>
 									</DropdownMenuItem>
 									<DropdownMenuItem
 										onClick={() =>
@@ -2462,7 +2462,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 								<ThemeMenuButtons buttonClassName="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-2 text-text-primary hover:bg-background-secondary transition-colors" />
 								{[
 									{
-										label: t("settingsApiKeys"),
+										label: t(isClaudeArtifact() ? "settingsOnly" : "settingsApiKeys"),
 										icon: Settings,
 										onClick: () => openSettings(),
 										tour: "settings-btn",

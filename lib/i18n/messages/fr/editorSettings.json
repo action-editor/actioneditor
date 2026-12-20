@@ -383,5 +383,6 @@
 			"confirm": "Retirer",
 			"cancel": "Annuler"
 		}
-	}
+	},
+	"descriptionArtifact": "Langue, enregistrement automatique, taille du canevas, packs de préréglages et plugins."
 }

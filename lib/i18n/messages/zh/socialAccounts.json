@@ -22,7 +22,9 @@
 		"connectOwn": "连接你的 HighLevel 或 Upload-Post",
 		"connectThroughOurs": "通过我们的 HighLevel 连接",
 		"connectInto": "将账号连接到 {service} · {name}",
-		"manageOwn": "管理你的 HighLevel 和 Upload-Post"
+		"manageOwn": "管理你的 HighLevel 和 Upload-Post",
+		"artifactNote": "社交账号和发布功能在网站上。请在这里下载视频，然后在 {site} 上发布。",
+		"artifactOpen": "打开 {site}"
 	},
 	"row": {
 		"unknown": "未知",

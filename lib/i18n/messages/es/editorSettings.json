@@ -383,5 +383,6 @@
 			"confirm": "Quitar",
 			"cancel": "Cancelar"
 		}
-	}
+	},
+	"descriptionArtifact": "Idioma, guardado automático, tamaño del lienzo, paquetes de ajustes y complementos."
 }

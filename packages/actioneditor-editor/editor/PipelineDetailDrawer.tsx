@@ -2472,12 +2472,15 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 					</button>
 				</div>
 
-				<PlanLinkSettings
-					key={pipelineId}
-					pipelineId={pipelineId}
-					settings={pipeline?.generation_settings}
-					onPlanSaved={onPlanSaved}
-				/>
+				{/* A plan link is a page on our server, which the Claude artifact cannot reach. */}
+				{isClaudeArtifact() ? null : (
+					<PlanLinkSettings
+						key={pipelineId}
+						pipelineId={pipelineId}
+						settings={pipeline?.generation_settings}
+						onPlanSaved={onPlanSaved}
+					/>
+				)}
 
 				{/* Wraps between stats, never inside one ("9 Pending / Review"). */}
 				<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-10px text-text-muted">
@@ -4214,7 +4217,12 @@ const ClipIdeasGenerateSection: React.FC<{
 			if (documentFiles.length > 0) {
 				const svc = await import("../services/local-doc-ideas");
 				const settings = docIdeaSettingsFromPipeline({
-					agent: { ...agent, brandIdeasPerRun: Math.max(1, agent.brandIdeasPerRun || 5) },
+					agent: {
+						...agent,
+						brandIdeasPerRun: Math.max(1, agent.brandIdeasPerRun || 5),
+						// An AI storyline needs outside AI backends: the Claude artifact makes slideshows only.
+						...(isClaudeArtifact() ? { documentTreatment: "slideshow" as const } : {}),
+					},
 					clipLength,
 				});
 				const result = await svc.runLocalDocIdeas({
@@ -4417,12 +4425,15 @@ const ClipIdeasGenerateSection: React.FC<{
 			data-tour="clip-ideas-generate"
 			className="rounded-lg border border-border bg-background-tertiary p-2.5 space-y-2"
 		>
-			<PipelineAgentSection
-				embedded
-				agent={agent}
-				onChange={onAgentChange}
-				avatarIds={avatarIds}
-			/>
+			{/* No schedule runs in the Claude artifact, and avatar looks need outside AI: Auto generation is left out. */}
+			{isClaudeArtifact() ? null : (
+				<PipelineAgentSection
+					embedded
+					agent={agent}
+					onChange={onAgentChange}
+					avatarIds={avatarIds}
+				/>
+			)}
 			<AgentClipIdeasMix agent={agent} onChange={onAgentChange} />
 			<AgentClaimStrength agent={agent} onChange={onAgentChange} />
 
@@ -4436,9 +4447,12 @@ const ClipIdeasGenerateSection: React.FC<{
 				/>
 			</div>
 
-			<div className="border-t border-border pt-2 space-y-2">
-				<AgentDocumentTreatment agent={agent} onChange={onAgentChange} />
-			</div>
+			{/* The Claude artifact turns documents into slideshows only, so there is nothing to choose. */}
+			{isClaudeArtifact() ? null : (
+				<div className="border-t border-border pt-2 space-y-2">
+					<AgentDocumentTreatment agent={agent} onChange={onAgentChange} />
+				</div>
+			)}
 
 			<div className="border-t border-border pt-2 space-y-2">
 				<AgentNarrateSlides agent={agent} onChange={onAgentChange} />
@@ -4471,6 +4485,8 @@ const ClipIdeasGenerateSection: React.FC<{
 				/>
 			</div>
 
+			{/* An endpoint is on the internet, which the Claude artifact cannot reach. */}
+			{isClaudeArtifact() ? null : (
 			<div className="border-t border-border pt-2">
 				<ApiExportControls
 					value={apiExport ?? emptyApiExport()}
@@ -4479,7 +4495,14 @@ const ClipIdeasGenerateSection: React.FC<{
 					defaultExpanded={false}
 				/>
 			</div>
+			)}
 
+			{/* In the Claude artifact Claude writes the ideas: no model to load in the tab, no fleet. */}
+			{isClaudeArtifact() ? (
+				<p className="border-t border-border pt-2 text-11px text-text-secondary flex items-start gap-1.5">
+					<Sparkles size={12} className="text-primary mt-0.5 shrink-0" /> {tc("claudeWritesIdeas")}
+				</p>
+			) : (
 			<div className="border-t border-border pt-2 space-y-2">
 				<div className="flex items-center justify-between">
 					<span className="text-11px font-medium text-text-secondary flex items-center gap-1.5">
@@ -4503,6 +4526,7 @@ const ClipIdeasGenerateSection: React.FC<{
 					footnote={tc("modelFootnote")}
 				/>
 			</div>
+			)}
 
 			<div className="border-t border-border pt-2 space-y-2">
 				{analyzing ? (
@@ -4597,7 +4621,7 @@ const ClipIdeasGenerateSection: React.FC<{
 						) : null}
 						{runsHere && canRunHere && (
 							<p className="text-10px text-text-muted text-center leading-relaxed">
-								{tc("here.runsHereHelp")}
+								{tc(isClaudeArtifact() ? "here.runsHereArtifact" : "here.runsHereHelp")}
 							</p>
 						)}
 						{runsHere && hereIdeas.length > 0 && (

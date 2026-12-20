@@ -410,8 +410,8 @@
 			}
 		},
 		"artifact": {
-			"note": "現在、画像は Higgsfield か HeyGen で作成します。そこで作成して、メディアライブラリにドロップしてください。",
-			"open": "{name} を開く"
+			"note": "画像は Hugging Face 上の AI 生成 Space で作成します。そこで作成してから、メディアライブラリにドロップしてください。",
+			"openSpace": "Hugging Face Space を開く"
 		},
 		"localAi": "このコンピューターのComfyUIで実行（設定 → ローカルAI）"
 	},
@@ -462,6 +462,10 @@
 				"talking": "話すシーン",
 				"clip": "クリップ"
 			}
+		},
+		"artifact": {
+			"note": "AI 動画は Hugging Face 上の AI 生成 Space で作成します。そこで作成してから、メディアライブラリにドロップしてください。下のカメラ移動はここで動作します。",
+			"openSpace": "Hugging Face Space を開く"
 		}
 	},
 	"composeStill": {

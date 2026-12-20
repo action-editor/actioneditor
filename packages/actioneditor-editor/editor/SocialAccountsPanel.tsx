@@ -18,6 +18,8 @@ import { openExternalUrl } from "./open-external-url";
 import { OwnHighLevelPitch } from "./OwnHighLevelPitch";
 import { platformBadge } from "./platform-brand-colors";
 import { LinkedText } from "@/components/linked-text";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { PROJECT_HOME, PROJECT_HOME_HOST } from "@/lib/site/project-home";
 
 /**
  * A social media account connected to the current user (or shared with them).
@@ -99,7 +101,55 @@ interface SocialAccountsPanelProps {
   onClose: () => void;
 }
 
-export const SocialAccountsPanel: React.FC<SocialAccountsPanelProps> = ({
+export const SocialAccountsPanel: React.FC<SocialAccountsPanelProps> = (props) =>
+  isClaudeArtifact() ? <ArtifactSocialAccounts {...props} /> : <AccountSocialAccounts {...props} />;
+
+/**
+ * The Claude artifact has no account and no internet: social accounts and
+ * posting live on the website, so the panel says so and links there.
+ */
+const ArtifactSocialAccounts: React.FC<SocialAccountsPanelProps> = ({ isOpen, onClose }) => {
+  const t = useTranslations("socialAccounts.panel");
+  if (!isOpen) return null;
+  const site = PROJECT_HOME_HOST.replace(/^www\./, "");
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        data-tour="social-panel"
+        className="grid-cols-[minmax(0,1fr)] max-w-md p-0 gap-0 top-[10vh] translate-y-0 bg-background-secondary border-border rounded-2xl overflow-hidden"
+        hideCloseButton
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+          <DialogTitle className="text-2 font-bold text-text-primary tracking-tight">{t("title")}</DialogTitle>
+          <button
+            type="button"
+            data-tour="social-close"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-background-elevated text-text-muted hover:text-text-primary"
+            aria-label={t("close")}
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <div className="flex flex-col items-start gap-3 px-5 py-5">
+          <Users size={22} className="text-text-muted" aria-hidden="true" />
+          <p className="text-2 text-text-secondary">{t("artifactNote", { site })}</p>
+          <a
+            href={`${PROJECT_HOME}/app`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-2 font-semibold text-primary-foreground hover:opacity-90"
+          >
+            {t("artifactOpen", { site })}
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+const AccountSocialAccounts: React.FC<SocialAccountsPanelProps> = ({
   isOpen,
   onClose,
 }) => {

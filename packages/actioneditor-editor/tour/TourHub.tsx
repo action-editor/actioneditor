@@ -1,5 +1,8 @@
 "use client";
 
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { PROJECT_HOME } from "@/lib/site/project-home";
+import { HELP_CHAT_PATH } from "@/lib/support-chat/widget";
 import { writeActiveRail } from "@/lib/editor/active-rail";
 import { isAppPagePath } from "@/lib/experience/app";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -390,6 +393,11 @@ export const TourHub: React.FC = () => {
     void loadLearnedHelpFacts({ signedIn: Boolean(host.storage.account && !host.identity.promptForAccount) });
   }, [isOpen]);
   const openTeam = useCallback((draft: string) => {
+    // The Claude artifact cannot reach our server: our team's live chat opens on the website, in its own window.
+    if (isClaudeArtifact()) {
+      window.open(`${PROJECT_HOME}${HELP_CHAT_PATH}`, "ae-team-chat", "popup,width=420,height=680");
+      return;
+    }
     setHistoryOpen(false);
     setTeamDraft(draft);
     setTeamOpen(true);
@@ -1218,7 +1226,7 @@ export const TourHub: React.FC = () => {
       setInput("");
       speech.stop();
       // Asking for a person goes to the team, not the Director.
-      if (team.visible && !label && wantsPerson(text)) {
+      if ((team.visible || isClaudeArtifact()) && !label && wantsPerson(text)) {
         openTeam(text);
         return;
       }
@@ -1890,7 +1898,7 @@ export const TourHub: React.FC = () => {
                     >
                       <SquarePen size={14} />
                     </button>
-                    {team.visible && (
+                    {(team.visible || isClaudeArtifact()) && (
                       <button
                         type="button"
                         onClick={() => (teamOpen ? setTeamOpen(false) : openTeam(""))}
@@ -2155,7 +2163,7 @@ export const TourHub: React.FC = () => {
                       </div>
                     )}
                     {m.role === "assistant" &&
-                      team.visible &&
+                      (team.visible || isClaudeArtifact()) &&
                       m.id === lastMessageId &&
                       !m.pending &&
                       (couldNotAnswer(m.modelText ?? m.text) ||

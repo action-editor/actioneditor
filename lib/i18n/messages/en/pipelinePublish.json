@@ -209,7 +209,8 @@
 			"machine": "Videos you generate are kept {where}, with their title, description and hashtags. Download them and post them yourself, or sign in with Action Editor on this machine's settings page to send them to your account and post from there. Posting for you needs your own HighLevel (any plan) or a paid plan.",
 			"account": "Videos you generate are kept {where}, with their title, description and hashtags. Download them and post them yourself, or send them to your account's review queue to schedule, auto-post or post now. Posting for you needs your own HighLevel (any plan) or a paid plan.",
 			"desktop": "Videos you generate are kept {where}, with their title, description and hashtags. Download them and post them yourself, or open Action Editor signed in (they come with you) to send them to your account and post from there. Posting for you needs your own HighLevel (any plan) or a paid plan.",
-			"guest": "Videos you generate are kept {where}, with their title, description and hashtags. Download them and post them yourself. To have them posted for you, on a schedule or straight to TikTok, YouTube or Instagram, sign up free and connect your own HighLevel, or choose a paid plan."
+			"guest": "Videos you generate are kept {where}, with their title, description and hashtags. Download them and post them yourself. To have them posted for you, on a schedule or straight to TikTok, YouTube or Instagram, sign up free and connect your own HighLevel, or choose a paid plan.",
+			"artifact": "Videos you generate are kept {where}, with their title, description and hashtags. Download them and post them yourself, or post them from {site}."
 		},
 		"signInOnMachine": "Sign in with Action Editor on this machine",
 		"openSignedIn": "Open Action Editor signed in",
@@ -217,7 +218,8 @@
 		"emptyTitle": "No videos yet",
 		"emptyHint": "Press Generate All Selected Templates on the Generate tab; each video lands here.",
 		"sendLater": "Send later",
-		"sendLaterScheduled": "Scheduled. An open tab on this machine sends it to your account then; change or cancel it under Upcoming in the bottom bar."
+		"sendLaterScheduled": "Scheduled. An open tab on this machine sends it to your account then; change or cancel it under Upcoming in the bottom bar.",
+		"postFromSite": "Post from {site}"
 	},
 	"reviewQueue": {
 		"clipRange": "Clip {start}s – {end}s",
@@ -282,7 +284,8 @@
 		},
 		"mix": {
 			"ideasPerRun": "Ideas per run",
-			"helpBrand": "Each Auto generation wake — and Generate Ideas Now — adds up to this many own-brand groups. Documents and RSS use the budget first; footage fills what is left."
+			"helpBrand": "Each Auto generation wake — and Generate Ideas Now — adds up to this many own-brand groups. Documents and RSS use the budget first; footage fills what is left.",
+			"helpArtifact": "Generate Ideas Now adds up to this many groups. Documents use the budget first; footage fills what is left."
 		},
 		"photoTime": {
 			"title": "Photo time of day",

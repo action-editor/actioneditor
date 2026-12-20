@@ -209,7 +209,8 @@
 			"machine": "I video che generi vengono conservati {where}, con titolo, descrizione e hashtag. Scaricali e pubblicali tu, oppure accedi con Action Editor nella pagina delle impostazioni di questa macchina per inviarli al tuo account e pubblicarli da lì. Per la pubblicazione al posto tuo serve il tuo HighLevel (qualsiasi piano) o un piano a pagamento.",
 			"account": "I video che generi vengono conservati {where}, con titolo, descrizione e hashtag. Scaricali e pubblicali tu, oppure inviali alla coda di revisione del tuo account per programmarli, pubblicarli automaticamente o pubblicarli subito. Per la pubblicazione al posto tuo serve il tuo HighLevel (qualsiasi piano) o un piano a pagamento.",
 			"desktop": "I video che generi vengono conservati {where}, con titolo, descrizione e hashtag. Scaricali e pubblicali tu, oppure apri Action Editor con l’accesso effettuato (ti seguono) per inviarli al tuo account e pubblicarli da lì. Per la pubblicazione al posto tuo serve il tuo HighLevel (qualsiasi piano) o un piano a pagamento.",
-			"guest": "I video che generi vengono conservati {where}, con titolo, descrizione e hashtag. Scaricali e pubblicali tu. Per farli pubblicare al posto tuo, con una programmazione o direttamente su TikTok, YouTube o Instagram, registrati gratis e collega il tuo HighLevel, oppure scegli un piano a pagamento."
+			"guest": "I video che generi vengono conservati {where}, con titolo, descrizione e hashtag. Scaricali e pubblicali tu. Per farli pubblicare al posto tuo, con una programmazione o direttamente su TikTok, YouTube o Instagram, registrati gratis e collega il tuo HighLevel, oppure scegli un piano a pagamento.",
+			"artifact": "I video che generi sono conservati {where}, con titolo, descrizione e hashtag. Scaricali e pubblicali tu, oppure pubblicali da {site}."
 		},
 		"signInOnMachine": "Accedi con Action Editor su questa macchina",
 		"openSignedIn": "Apri Action Editor con l’accesso",
@@ -217,7 +218,8 @@
 		"emptyTitle": "Ancora nessun video",
 		"emptyHint": "Premi Genera tutti i modelli selezionati nella scheda Genera; ogni video arriva qui.",
 		"sendLater": "Invia più tardi",
-		"sendLaterScheduled": "Programmato. Una scheda aperta su questa macchina lo invia al tuo account a quell’ora; modificalo o annullalo in In programma, nella barra in basso."
+		"sendLaterScheduled": "Programmato. Una scheda aperta su questa macchina lo invia al tuo account a quell’ora; modificalo o annullalo in In programma, nella barra in basso.",
+		"postFromSite": "Pubblica da {site}"
 	},
 	"reviewQueue": {
 		"clipRange": "Clip {start}s – {end}s",
@@ -282,7 +284,8 @@
 		},
 		"mix": {
 			"ideasPerRun": "Idee per esecuzione",
-			"helpBrand": "Ogni avvio di Generazione automatica, e Genera idee ora, aggiunge fino a questo numero di gruppi del brand proprio. Documenti e RSS usano prima il budget; il girato riempie ciò che resta."
+			"helpBrand": "Ogni avvio di Generazione automatica, e Genera idee ora, aggiunge fino a questo numero di gruppi del brand proprio. Documenti e RSS usano prima il budget; il girato riempie ciò che resta.",
+			"helpArtifact": "Genera idee ora aggiunge fino a questo numero di gruppi. I documenti usano prima il budget; il girato riempie il resto."
 		},
 		"photoTime": {
 			"title": "Ora del giorno della foto",

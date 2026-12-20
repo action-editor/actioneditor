@@ -22,7 +22,9 @@
 		"connectOwn": "Connecter votre HighLevel ou Upload-Post",
 		"connectThroughOurs": "Connecter via notre HighLevel",
 		"connectInto": "Connecter des comptes à {service} · {name}",
-		"manageOwn": "Gérer votre HighLevel et Upload-Post"
+		"manageOwn": "Gérer votre HighLevel et Upload-Post",
+		"artifactNote": "Les comptes sociaux et la publication se trouvent sur le site web. Téléchargez vos vidéos ici, puis publiez-les depuis {site}.",
+		"artifactOpen": "Ouvrir {site}"
 	},
 	"row": {
 		"unknown": "Inconnu",

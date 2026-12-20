@@ -22,7 +22,9 @@
 		"connectOwn": "Connect your HighLevel or Upload-Post",
 		"connectThroughOurs": "Connect through our HighLevel",
 		"connectInto": "Connect accounts to {service} · {name}",
-		"manageOwn": "Manage your HighLevel and Upload-Post"
+		"manageOwn": "Manage your HighLevel and Upload-Post",
+		"artifactNote": "Social accounts and posting are on the website. Download your videos here, then post them from {site}.",
+		"artifactOpen": "Open {site}"
 	},
 	"row": {
 		"unknown": "Unknown",

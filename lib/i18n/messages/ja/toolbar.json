@@ -164,7 +164,9 @@
 			"linuxAppImage": "Linux アプリ (AppImage)",
 			"linuxDeb": "Linux アプリ (.deb)",
 			"hfGpuSpace": "Hugging Face GPU Space",
-			"hfCpuSpace": "Hugging Face CPU Space"
+			"hfCpuSpace": "Hugging Face CPU Space",
+			"macApp": "Mac アプリ",
+			"linuxApp": "Linux アプリ"
 		}
 	},
 	"pipelineSidebar": {
@@ -197,7 +199,9 @@
 		"opening": "開いています…",
 		"openDownloadedZip": "ダウンロードしたパイプラインを開く（.zip）",
 		"openDownloaded": "ダウンロードしたパイプラインを開く",
-		"createLivestream": "ライブ配信プレイリストを作成"
+		"createLivestream": "ライブ配信プレイリストを作成",
+		"communityOnWebsite": "{site} のコミュニティ",
+		"livestreamOnWebsite": "{site} のライブ配信"
 	},
 	"rail": {
 		"init": {
@@ -230,5 +234,6 @@
 		"toggleInspector": "インスペクターの表示切替",
 		"showTimeline": "タイムラインを表示",
 		"resizeTimeline": "ドラッグしてタイムラインのサイズを変更"
-	}
+	},
+	"settingsOnly": "設定"
 }

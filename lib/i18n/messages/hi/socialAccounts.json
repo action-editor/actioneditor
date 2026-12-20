@@ -22,7 +22,9 @@
 		"connectOwn": "अपना HighLevel या Upload-Post कनेक्ट करें",
 		"connectThroughOurs": "हमारे HighLevel से कनेक्ट करें",
 		"connectInto": "{service} · {name} में अकाउंट कनेक्ट करें",
-		"manageOwn": "अपना HighLevel और Upload-Post मैनेज करें"
+		"manageOwn": "अपना HighLevel और Upload-Post मैनेज करें",
+		"artifactNote": "सोशल अकाउंट और पोस्टिंग वेबसाइट पर हैं। अपने वीडियो यहाँ डाउनलोड करें, फिर उन्हें {site} से पोस्ट करें।",
+		"artifactOpen": "{site} खोलें"
 	},
 	"row": {
 		"unknown": "अज्ञात",

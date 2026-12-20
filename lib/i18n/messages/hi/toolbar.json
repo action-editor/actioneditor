@@ -164,7 +164,9 @@
 			"linuxAppImage": "Linux ऐप (AppImage)",
 			"linuxDeb": "Linux ऐप (.deb)",
 			"hfGpuSpace": "Hugging Face GPU Space",
-			"hfCpuSpace": "Hugging Face CPU Space"
+			"hfCpuSpace": "Hugging Face CPU Space",
+			"macApp": "Mac ऐप",
+			"linuxApp": "Linux ऐप"
 		}
 	},
 	"pipelineSidebar": {
@@ -197,7 +199,9 @@
 		"opening": "खुल रहा है…",
 		"openDownloadedZip": "डाउनलोड की गई पाइपलाइन (.zip) खोलें",
 		"openDownloaded": "डाउनलोड की गई पाइपलाइन खोलें",
-		"createLivestream": "लाइवस्ट्रीम प्लेलिस्ट बनाएँ"
+		"createLivestream": "लाइवस्ट्रीम प्लेलिस्ट बनाएँ",
+		"communityOnWebsite": "{site} पर कम्युनिटी",
+		"livestreamOnWebsite": "{site} पर लाइवस्ट्रीम"
 	},
 	"rail": {
 		"init": {
@@ -230,5 +234,6 @@
 		"toggleInspector": "इंस्पेक्टर दिखाएँ/छिपाएँ",
 		"showTimeline": "टाइमलाइन दिखाएँ",
 		"resizeTimeline": "टाइमलाइन का आकार बदलने के लिए खींचें"
-	}
+	},
+	"settingsOnly": "सेटिंग्स"
 }

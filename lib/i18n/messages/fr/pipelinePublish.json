@@ -209,7 +209,8 @@
 			"machine": "Les vidéos que vous générez sont conservées {where}, avec leur titre, leur description et leurs hashtags. Téléchargez-les et publiez-les vous-même, ou connectez-vous à Action Editor sur la page des paramètres de cette machine pour les envoyer à votre compte et publier depuis celui-ci. La publication à votre place nécessite votre propre HighLevel (n’importe quel forfait) ou un forfait payant.",
 			"account": "Les vidéos que vous générez sont conservées {where}, avec leur titre, leur description et leurs hashtags. Téléchargez-les et publiez-les vous-même, ou envoyez-les dans la file de vérification de votre compte pour les programmer, les publier automatiquement ou les publier maintenant. La publication à votre place nécessite votre propre HighLevel (n’importe quel forfait) ou un forfait payant.",
 			"desktop": "Les vidéos que vous générez sont conservées {where}, avec leur titre, leur description et leurs hashtags. Téléchargez-les et publiez-les vous-même, ou ouvrez Action Editor en étant connecté (elles vous suivent) pour les envoyer à votre compte et publier depuis celui-ci. La publication à votre place nécessite votre propre HighLevel (n’importe quel forfait) ou un forfait payant.",
-			"guest": "Les vidéos que vous générez sont conservées {where}, avec leur titre, leur description et leurs hashtags. Téléchargez-les et publiez-les vous-même. Pour qu’elles soient publiées à votre place, selon un calendrier ou directement sur TikTok, YouTube ou Instagram, inscrivez-vous gratuitement et connectez votre propre HighLevel, ou choisissez un forfait payant."
+			"guest": "Les vidéos que vous générez sont conservées {where}, avec leur titre, leur description et leurs hashtags. Téléchargez-les et publiez-les vous-même. Pour qu’elles soient publiées à votre place, selon un calendrier ou directement sur TikTok, YouTube ou Instagram, inscrivez-vous gratuitement et connectez votre propre HighLevel, ou choisissez un forfait payant.",
+			"artifact": "Les vidéos que vous générez sont conservées {where}, avec leur titre, leur description et leurs hashtags. Téléchargez-les et publiez-les vous-même, ou publiez-les depuis {site}."
 		},
 		"signInOnMachine": "Se connecter à Action Editor sur cette machine",
 		"openSignedIn": "Ouvrir Action Editor en étant connecté",
@@ -217,7 +218,8 @@
 		"emptyTitle": "Aucune vidéo pour l’instant",
 		"emptyHint": "Appuyez sur Générer tous les modèles sélectionnés dans l’onglet Générer ; chaque vidéo arrive ici.",
 		"sendLater": "Envoyer plus tard",
-		"sendLaterScheduled": "Programmé. Un onglet ouvert sur cette machine l’envoie à votre compte à ce moment-là ; modifiez-le ou annulez-le sous À venir, dans la barre du bas."
+		"sendLaterScheduled": "Programmé. Un onglet ouvert sur cette machine l’envoie à votre compte à ce moment-là ; modifiez-le ou annulez-le sous À venir, dans la barre du bas.",
+		"postFromSite": "Publier depuis {site}"
 	},
 	"reviewQueue": {
 		"clipRange": "Clip {start}s – {end}s",
@@ -282,7 +284,8 @@
 		},
 		"mix": {
 			"ideasPerRun": "Idées par exécution",
-			"helpBrand": "Chaque réveil de génération auto — et Générer des idées maintenant — ajoute jusqu’à ce nombre de groupes de marque propre. Les documents et le RSS utilisent le budget en premier ; les images comblent le reste."
+			"helpBrand": "Chaque réveil de génération auto — et Générer des idées maintenant — ajoute jusqu’à ce nombre de groupes de marque propre. Les documents et le RSS utilisent le budget en premier ; les images comblent le reste.",
+			"helpArtifact": "Générer des idées maintenant ajoute jusqu'à ce nombre de groupes. Les documents utilisent d'abord le budget ; les vidéos complètent le reste."
 		},
 		"photoTime": {
 			"title": "Moment de la journée des photos",

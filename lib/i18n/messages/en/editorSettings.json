@@ -383,5 +383,6 @@
 			"confirm": "Remove",
 			"cancel": "Cancel"
 		}
-	}
+	},
+	"descriptionArtifact": "Language, auto-save, canvas size, preset packs and plugins."
 }

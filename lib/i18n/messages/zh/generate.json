@@ -410,8 +410,8 @@
 			}
 		},
 		"artifact": {
-			"note": "目前图片通过 Higgsfield 或 HeyGen 制作。在那里生成后，将其拖入媒体库。",
-			"open": "打开 {name}"
+			"note": "图片在我们 Hugging Face 上的 AI 生成 Space 中制作。在那里生成后，再拖入媒体库。",
+			"openSpace": "打开我们的 Hugging Face Space"
 		},
 		"localAi": "在这台电脑的 ComfyUI 上运行（设置 → 本地 AI）"
 	},
@@ -462,6 +462,10 @@
 				"talking": "说话场景",
 				"clip": "片段"
 			}
+		},
+		"artifact": {
+			"note": "AI 视频在我们 Hugging Face 上的 AI 生成 Space 中制作。在那里生成后，再拖入媒体库。下方的镜头运动可在这里运行。",
+			"openSpace": "打开我们的 Hugging Face Space"
 		}
 	},
 	"composeStill": {

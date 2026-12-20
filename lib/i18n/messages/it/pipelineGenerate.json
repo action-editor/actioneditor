@@ -475,7 +475,9 @@
 			"ai": "IA",
 			"aiStoryline": "Trama IA",
 			"slideshow": "presentazione",
-			"selectFirst": "Seleziona prima un file di testo, un PDF o un video trascritto nella scheda Fonti."
-		}
+			"selectFirst": "Seleziona prima un file di testo, un PDF o un video trascritto nella scheda Fonti.",
+			"runsHereArtifact": "Funziona con Claude. Ogni sezione di un documento diventa un'idea di presentazione, scritta secondo la forza delle affermazioni, la durata e l'invito all'azione qui sopra. I video trascritti diventano idee per clip qui sotto."
+		},
+		"claudeWritesIdeas": "Claude scrive le idee per le clip quando premi Genera idee ora."
 	}
 }

@@ -475,7 +475,9 @@
 			"ai": "IA",
 			"aiStoryline": "Trame IA",
 			"slideshow": "diaporama",
-			"selectFirst": "Sélectionnez d’abord un fichier texte, un PDF ou une vidéo transcrite dans l’onglet Sources."
-		}
+			"selectFirst": "Sélectionnez d’abord un fichier texte, un PDF ou une vidéo transcrite dans l’onglet Sources.",
+			"runsHereArtifact": "Fonctionne avec Claude. Chaque section d'un document devient une idée de diaporama, rédigée selon la force des affirmations, la durée et l'appel à l'action ci-dessus. Les vidéos transcrites deviennent des idées de clips ci-dessous."
+		},
+		"claudeWritesIdeas": "Claude rédige les idées de clips lorsque vous appuyez sur Générer des idées maintenant."
 	}
 }

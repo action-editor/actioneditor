@@ -35,7 +35,8 @@ import { settingsAddress, settingsDialogMounted } from "./settings/settings-addr
 import { ThemeMenuButtons } from "./ThemeMenu";
 import { DevelopedBy } from "@/components/developed-by";
 import { getExternalHost } from "@/packages/editor-host";
-import { SITE_LINK_IDS, type SiteLinkId } from "@/lib/site/links";
+import { ARTIFACT_LINK_LABELS, SITE_LINK_IDS, type SiteLinkId } from "@/lib/site/links";
+import { PROJECT_HOME } from "@/lib/site/project-home";
 import { useSiteLinks } from "../services/site-links";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
@@ -104,11 +105,25 @@ function growAway(e: React.SyntheticEvent<HTMLAnchorElement>): void {
 	link.dataset.grow = l.left + l.width / 2 - r.left > r.width / 2 ? "end" : "start";
 }
 
+/**
+ * The Claude artifact signs no one in: Sign up free and Log in open the
+ * website's sign-in in a new tab. No `updates` value, so the site ticks the
+ * updates box by the visitor's country (lib/marketing/copy.ts).
+ */
+function artifactSignInHref(): string {
+	return `${PROJECT_HOME}/login?${new URLSearchParams({ next: "/app", site: "action-editor" })}`;
+}
+
 /** One icon per link the site owner set; nothing when none is set. */
 const SiteLinksRow: React.FC = () => {
 	const t = useTranslations("toolbar.accountHub.links");
 	const links = useSiteLinks();
 	const shown = SITE_LINK_IDS.filter((id) => links[id]);
+	const artifact = isClaudeArtifact();
+	const linkLabel = (id: SiteLinkId) => {
+		const key = artifact ? ARTIFACT_LINK_LABELS[id] : undefined;
+		return key ? t(key) : t(id);
+	};
 	if (shown.length === 0) return null;
 	return (
 		<nav aria-label={t("getTheApp")} className="border-t border-border pt-3">
@@ -129,7 +144,7 @@ const SiteLinksRow: React.FC = () => {
 								href={links[id]}
 								target="_blank"
 								rel="noopener noreferrer"
-								aria-label={t(id)}
+								aria-label={linkLabel(id)}
 								data-site-link={id}
 								onPointerEnter={growAway}
 								onFocus={growAway}
@@ -141,7 +156,7 @@ const SiteLinksRow: React.FC = () => {
 										aria-hidden
 										className="max-w-0 overflow-hidden whitespace-nowrap text-1 opacity-0 transition-all duration-200 motion-reduce:transition-none group-hover:max-w-[14rem] group-hover:opacity-100 group-focus-visible:max-w-[14rem] group-focus-visible:opacity-100 group-data-[grow=start]:group-hover:ml-2 group-data-[grow=start]:group-focus-visible:ml-2 group-data-[grow=end]:group-hover:mr-2 group-data-[grow=end]:group-focus-visible:mr-2"
 									>
-										{t(id)}
+										{linkLabel(id)}
 									</span>
 								</span>
 							</a>
@@ -242,8 +257,9 @@ export const AccountHub: React.FC = () => {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [isOpen, close]);
 
-	// The Claude artifact has no sign-in: its work stays in Claude, and Export → Account Data moves it.
-	if (!isOwner || isClaudeArtifact()) return null;
+	// The Claude artifact signs no one in (its work stays in Claude; Export → Account Data moves it).
+	// There the guest panel is the pitch: signing up opens the website, and the download links come with the artifact.
+	if (!isOwner) return null;
 
 	const plan = currentProductId ? getPlanTier(currentProductId) : null;
 	const planName = plan?.name ?? (entitled ? t("paidPlan") : t("free"));
@@ -338,14 +354,16 @@ export const AccountHub: React.FC = () => {
 										<div className="flex flex-col gap-2">
 											<div className="flex gap-2">
 												<a
-													href={guestSignInHref()}
+													href={isClaudeArtifact() ? artifactSignInHref() : guestSignInHref()}
+													{...(isClaudeArtifact() ? { target: "_blank", rel: "noopener noreferrer" } : {})}
 													onClick={() => logGuestEvent("signup_prompt_clicked", { reason: "panel" })}
 													className="flex-1 text-center text-2 px-3 py-2 rounded-md bg-primary text-primary-foreground hover:bg-primary/80 font-semibold"
 												>
 													{t("signUpFree")}
 												</a>
 												<a
-													href={guestSignInHref({ updates: false })}
+													href={isClaudeArtifact() ? artifactSignInHref() : guestSignInHref({ updates: false })}
+													{...(isClaudeArtifact() ? { target: "_blank", rel: "noopener noreferrer" } : {})}
 													className="flex-1 text-center text-2 px-3 py-2 rounded-md border border-border text-text-primary hover:bg-background-tertiary"
 												>
 													{t("logIn")}

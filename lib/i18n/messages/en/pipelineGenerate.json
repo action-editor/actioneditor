@@ -475,7 +475,9 @@
 			"ai": "AI",
 			"aiStoryline": "AI storyline",
 			"slideshow": "slideshow",
-			"selectFirst": "Select a text file, a PDF or a transcribed video on the Sources tab first."
-		}
+			"selectFirst": "Select a text file, a PDF or a transcribed video on the Sources tab first.",
+			"runsHereArtifact": "Runs with Claude. Each document section becomes one slideshow idea, written to the claim strength, length and call to action above. Transcribed videos become clip ideas below."
+		},
+		"claudeWritesIdeas": "Claude writes the clip ideas when you press Generate Ideas Now."
 	}
 }

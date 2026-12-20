@@ -22,7 +22,9 @@
 		"connectOwn": "ご自身の HighLevel または Upload-Post を接続",
 		"connectThroughOurs": "当社の HighLevel で接続",
 		"connectInto": "{service} · {name} にアカウントを接続",
-		"manageOwn": "HighLevel と Upload-Post を管理"
+		"manageOwn": "HighLevel と Upload-Post を管理",
+		"artifactNote": "ソーシャルアカウントと投稿はウェブサイトにあります。ここで動画をダウンロードし、{site} から投稿してください。",
+		"artifactOpen": "{site} を開く"
 	},
 	"row": {
 		"unknown": "不明",

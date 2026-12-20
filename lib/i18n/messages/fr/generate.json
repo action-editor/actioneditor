@@ -410,8 +410,8 @@
 			}
 		},
 		"artifact": {
-			"note": "Pour l'instant, les images se créent avec Higgsfield ou HeyGen. Créez-en une là-bas, puis déposez-la dans la bibliothèque de médias.",
-			"open": "Ouvrir {name}"
+			"note": "Les images sont créées dans notre Space de génération IA sur Hugging Face. Créez-en une là-bas, puis déposez-la dans la médiathèque.",
+			"openSpace": "Ouvrir notre Space Hugging Face"
 		},
 		"localAi": "S’exécute sur ComfyUI sur cet ordinateur (Paramètres → IA locale)"
 	},
@@ -462,6 +462,10 @@
 				"talking": "Scène parlée",
 				"clip": "Clip"
 			}
+		},
+		"artifact": {
+			"note": "Les vidéos IA sont créées dans notre Space de génération IA sur Hugging Face. Créez-en une là-bas, puis déposez-la dans la médiathèque. Le mouvement de caméra ci-dessous fonctionne ici.",
+			"openSpace": "Ouvrir notre Space Hugging Face"
 		}
 	},
 	"composeStill": {

@@ -35,6 +35,7 @@ import { storylinesKeptHereFor } from "../services/local-storylines";
 import { StreetInterviewPanel } from "./StreetInterviewPanel";
 import { VideoPromptsList } from "./VideoPromptsList";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { ARTIFACT_SITE_LINKS } from "@/lib/site/links";
 
 // Labels come from generate.video.tabs.<id>.
 const TABS: ReadonlyArray<{
@@ -154,6 +155,21 @@ export function GenerateVideoPanel({
 										? t("hints.storylineOwn")
 										: t("hints.storyline")}
 						</p>
+
+						{/* The Claude artifact reaches no GPU of ours: AI video is made in our generation Space. */}
+						{inArtifact ? (
+							<div className="rounded-lg border border-border bg-background-tertiary p-3 space-y-2">
+								<p className="text-1 text-text-secondary">{t("artifact.note")}</p>
+								<a
+									href={ARTIFACT_SITE_LINKS.hfGpuSpace}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-1 font-medium bg-primary text-primary-foreground"
+								>
+									{t("artifact.openSpace")}
+								</a>
+							</div>
+						) : null}
 
 						{mode === "local" ? null : <VideoPromptsList />}
 

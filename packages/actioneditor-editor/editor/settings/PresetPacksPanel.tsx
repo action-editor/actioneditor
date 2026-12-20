@@ -1,4 +1,5 @@
 import type React from "react";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AlertCircle, CheckCircle2, Puzzle, Trash2 } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -15,7 +16,8 @@ import {
 } from "@/lib/presets/pack-review";
 
 /** A small pack to try the screen with (third-party/assets.json, `preset-pack-sample`). */
-const SAMPLE_PACK = "/samples/preset-pack-sample.json";
+// The Claude artifact is served under a folder of its own: the site's root is not its root.
+const samplePack = () => (isClaudeArtifact() ? "samples/preset-pack-sample.json" : "/samples/preset-pack-sample.json");
 
 const BADGE = "inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-1 text-text-secondary";
 
@@ -206,7 +208,7 @@ export const PresetPacksPanel: React.FC = () => {
 						{dragging ? t("add.drop") : t("add.hint", { size: PRESET_PACK_MAX_MEGABYTES })} {t("add.local")}
 					</p>
 					<p className="text-1">
-						<a href={SAMPLE_PACK} download className="text-primary underline underline-offset-2" data-preset-packs-sample>
+						<a href={samplePack()} download className="text-primary underline underline-offset-2" data-preset-packs-sample>
 							{t("add.sample")}
 						</a>
 					</p>

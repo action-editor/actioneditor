@@ -1,5 +1,6 @@
 "use client";
 
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { RECIPE_FAMILIES, recipeById, STYLE_RECIPES } from "@/lib/ai-director/style-recipes";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 import type React from "react";
@@ -366,9 +367,10 @@ export function AgentClipIdeasMix({
 				/>
 			</label>
 			<p className="text-10px text-text-muted leading-relaxed">
-				{t("mix.helpBrand")}
+				{t(isClaudeArtifact() ? "mix.helpArtifact" : "mix.helpBrand")}
 			</p>
-			<AgentPhotoTimeOfDay agent={agent} onChange={onChange} />
+			{/* Generated photos need outside AI, which the Claude artifact cannot reach. */}
+			{isClaudeArtifact() ? null : <AgentPhotoTimeOfDay agent={agent} onChange={onChange} />}
 		</div>
 	);
 }

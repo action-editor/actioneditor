@@ -40,6 +40,7 @@ import {
 import { seedFromText } from "@/lib/image/seed";
 import { getEditorHost } from "@/packages/editor-host";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { ARTIFACT_SITE_LINKS } from "@/lib/site/links";
 import { isMcpJobCancelled } from "@/lib/mcp/job-cancelled";
 import { saveBlobToComputer } from "../services/save-to-computer";
 import { machineRunGoing, useGenerateImageStore } from "../stores/generate-image-store";
@@ -81,11 +82,6 @@ import { cancelMcpJob } from "./cancel-mcp-job";
 import { useMcpJobProgress } from "./use-mcp-job-progress";
 import { FeatureLockBadge } from "./feature-lock";
 
-/** Where a picture is made from the Claude artifact, which has no GPU of ours to ask. */
-const ARTIFACT_IMAGE_SITES = [
-	{ name: "Higgsfield", href: "https://higgsfield.ai" },
-	{ name: "HeyGen", href: "https://www.heygen.com" },
-] as const;
 
 type PromptHistoryRow = {
 	id: string;
@@ -1021,20 +1017,16 @@ export function GenerateImagePanel({
 						{phase === "draft" && isClaudeArtifact() ? (
 							<div className="rounded-lg border border-border bg-background-tertiary p-3 space-y-2">
 								<p className="text-1 text-text-secondary">{t("artifact.note")}</p>
-								<div className="flex flex-wrap gap-2">
-									{ARTIFACT_IMAGE_SITES.map((site) => (
-										<a
-											key={site.href}
-											href={site.href}
-											target="_blank"
-											rel="noopener noreferrer"
-											className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-1 font-medium bg-primary text-primary-foreground"
-										>
-											<ImageIcon size={12} />
-											{t("artifact.open", { name: site.name })}
-										</a>
-									))}
-								</div>
+								{/* Where a picture is made from the Claude artifact, which has no GPU of ours to ask: our generation Space. */}
+								<a
+									href={ARTIFACT_SITE_LINKS.hfGpuSpace}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-1 font-medium bg-primary text-primary-foreground"
+								>
+									<ImageIcon size={12} />
+									{t("artifact.openSpace")}
+								</a>
 							</div>
 						) : phase === "draft" ? (
 							<>

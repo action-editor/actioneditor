@@ -16,7 +16,9 @@
  */
 
 import { activePluginToolDescriptors, activePluginTools, isPluginToolActive, mergePluginTools, pluginToolLines } from "@/lib/desktop/plugin-tools";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { TAB_UNDERSTAND_MODES } from "@/lib/mcp/understand-route";
+import { PROJECT_HOME_HOST } from "@/lib/site/project-home";
 import { catalogTextFor, type DirectorToolDescriptor, schemaTextFor } from "./catalog-format";
 
 /** Said above the plugins' tools wherever a model is shown them by name. */
@@ -62,6 +64,38 @@ export const GUEST_UNAVAILABLE_TOOLS = new Set([
 	// in this browser.
 	"source_transcribe",
 ]);
+
+/**
+ * Tools a guest has that need the internet, which the Claude artifact cannot
+ * reach: reading feeds and websites, building on the person's Hugging Face,
+ * downloading a model, generating a picture. Left out of its Director's list;
+ * editing the timeline, captions, voices, exports and the person's own files
+ * all stay.
+ */
+export const ARTIFACT_UNAVAILABLE_TOOLS = new Set([
+	"source_add_rss_feed",
+	"source_list_rss_feeds",
+	"source_get_rss_item",
+	"source_add_website",
+	"source_list_websites",
+	"source_get_website_page",
+	"set_generate_room",
+	"object_bake_blender",
+	"object_edit_mesh",
+	"ai_load_model",
+	"editor_generate_image",
+	"editor_ai_scene",
+]);
+
+/** A tool the Claude artifact leaves out (a guest's local tool or a browser tool). */
+function artifactLeavesOut(name: string): boolean {
+	return isClaudeArtifact() && ARTIFACT_UNAVAILABLE_TOOLS.has(name);
+}
+
+/** A browser-runtime tool left out where this page runs: for every guest, or in the Claude artifact only. */
+function leftOut(name: string): boolean {
+	return GUEST_UNAVAILABLE_TOOLS.has(name) || artifactLeavesOut(name);
+}
 
 /** `signal` aborts when the guest cancels the job from the work list (lib/browser-ai/work-gate.ts). */
 type GuestToolRun = (args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
@@ -780,7 +814,8 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 const LOCAL_BY_NAME = new Map(GUEST_LOCAL_TOOLS.map((t) => [t.name, t]));
 
 export function guestLocalTool(name: string): GuestLocalTool | undefined {
-	return LOCAL_BY_NAME.get(name.trim());
+	const key = name.trim();
+	return artifactLeavesOut(key) ? undefined : LOCAL_BY_NAME.get(key);
 }
 
 let browserToolsPromise: Promise<DirectorToolDescriptor[]> | null = null;
@@ -825,7 +860,7 @@ export function loadGuestBrowserTools(): Promise<DirectorToolDescriptor[]> {
 			.then(async (res) => {
 				if (!res.ok) return [];
 				const data = (await res.json()) as { tools?: DirectorToolDescriptor[] };
-				return (data.tools ?? []).filter((t) => !GUEST_UNAVAILABLE_TOOLS.has(t.name)).map(guestToolForCatalog);
+				return (data.tools ?? []).filter((t) => !leftOut(t.name)).map(guestToolForCatalog);
 			})
 			.catch(() => []);
 	}
@@ -842,7 +877,10 @@ export function loadGuestBrowserTools(): Promise<DirectorToolDescriptor[]> {
 export async function guestToolDescriptors(): Promise<DirectorToolDescriptor[]> {
 	const browser = await loadGuestBrowserTools();
 	const localNames = new Set(GUEST_LOCAL_TOOLS.map((t) => t.name));
-	const own: DirectorToolDescriptor[] = [...GUEST_LOCAL_TOOLS, ...browser.filter((t) => !localNames.has(t.name))];
+	const own: DirectorToolDescriptor[] = [
+		...GUEST_LOCAL_TOOLS.filter((t) => !artifactLeavesOut(t.name)),
+		...browser.filter((t) => !localNames.has(t.name)),
+	];
 	return mergePluginTools(own, activePluginTools());
 }
 
@@ -867,9 +905,10 @@ export async function guestToolInputSchema(name: string): Promise<Record<string,
 
 /** Whether a guest's tab can run the tool: a local tool, or a browser tool that needs no account. */
 export async function guestCanRunTool(name: string): Promise<boolean> {
-	if (LOCAL_BY_NAME.has(name)) return true;
 	// A desktop plugin's tool, registered and switched on: it runs in this page, through its plugin.
 	if (isPluginToolActive(name)) return true;
+	if (artifactLeavesOut(name)) return false;
+	if (LOCAL_BY_NAME.has(name)) return true;
 	if (GUEST_UNAVAILABLE_TOOLS.has(name)) return false;
 	const browser = await loadGuestBrowserTools();
 	return browser.some((t) => t.name === name);
@@ -891,6 +930,10 @@ const GUEST_NOT_OPEN_YET: Record<string, string> = {
 
 /** The line the model reads when a guest asks for something an account does. */
 export function guestToolUnavailable(tool: string): string {
+	if (isClaudeArtifact()) {
+		const site = PROJECT_HOME_HOST.replace(/^www\./, "");
+		return `${tool} is not available in this Claude artifact: it needs the internet or an account, which the artifact cannot reach. Everything on this device still works (editing every kind of track, captions, voices, exports, the person's own files). For this, the person can use ${site} or the desktop app.`;
+	}
 	const here = GUEST_RENDER_HERE[tool];
 	const why = GUEST_NOT_OPEN_YET[tool] ?? "it runs on our servers";
 	return `${tool} needs a free account: ${why}.${

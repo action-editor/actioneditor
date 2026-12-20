@@ -410,8 +410,8 @@
 			}
 		},
 		"artifact": {
-			"note": "Pictures are made with Higgsfield or HeyGen for now. Make one there, then drop it into the Media Library.",
-			"open": "Open {name}"
+			"note": "Pictures are made in our AI generation Space on Hugging Face. Make one there, then drop it into the Media Library.",
+			"openSpace": "Open our Hugging Face Space"
 		},
 		"localAi": "Runs on ComfyUI on this computer (Settings → Local AI)"
 	},
@@ -462,6 +462,10 @@
 				"talking": "Talking scene",
 				"clip": "Clip"
 			}
+		},
+		"artifact": {
+			"note": "AI video is made in our AI generation Space on Hugging Face. Make one there, then drop it into the Media Library. The camera move below runs here.",
+			"openSpace": "Open our Hugging Face Space"
 		}
 	},
 	"composeStill": {

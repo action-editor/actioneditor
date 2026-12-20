@@ -475,7 +475,9 @@
 			"ai": "AI",
 			"aiStoryline": "AI 故事线",
 			"slideshow": "幻灯片",
-			"selectFirst": "请先在“素材源”标签页中选择文本文件、PDF 或已转录的视频。"
-		}
+			"selectFirst": "请先在“素材源”标签页中选择文本文件、PDF 或已转录的视频。",
+			"runsHereArtifact": "由 Claude 运行。文档的每个章节都会按上方的主张强度、时长和行动号召，成为一个幻灯片创意。已转录的视频会在下方成为剪辑创意。"
+		},
+		"claudeWritesIdeas": "按下“立即生成创意”时，由 Claude 撰写剪辑创意。"
 	}
 }

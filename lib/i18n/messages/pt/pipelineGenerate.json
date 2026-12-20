@@ -475,7 +475,9 @@
 			"ai": "IA",
 			"aiStoryline": "Roteiro de IA",
 			"slideshow": "apresentação de slides",
-			"selectFirst": "Selecione um arquivo de texto, um PDF ou um vídeo transcrito na aba Fontes primeiro."
-		}
+			"selectFirst": "Selecione um arquivo de texto, um PDF ou um vídeo transcrito na aba Fontes primeiro.",
+			"runsHereArtifact": "Funciona com o Claude. Cada seção de um documento vira uma ideia de apresentação de slides, escrita conforme a força das afirmações, a duração e a chamada para ação acima. Os vídeos transcritos viram ideias de clipes abaixo."
+		},
+		"claudeWritesIdeas": "O Claude escreve as ideias de clipes quando você pressiona Gerar ideias agora."
 	}
 }

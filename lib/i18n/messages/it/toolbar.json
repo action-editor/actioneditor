@@ -164,7 +164,9 @@
 			"linuxAppImage": "App per Linux (AppImage)",
 			"linuxDeb": "App per Linux (.deb)",
 			"hfGpuSpace": "Space Hugging Face con GPU",
-			"hfCpuSpace": "Space Hugging Face con CPU"
+			"hfCpuSpace": "Space Hugging Face con CPU",
+			"macApp": "App per Mac",
+			"linuxApp": "App per Linux"
 		}
 	},
 	"pipelineSidebar": {
@@ -197,7 +199,9 @@
 		"opening": "Apertura…",
 		"openDownloadedZip": "Apri una pipeline scaricata (.zip)",
 		"openDownloaded": "Apri una pipeline scaricata",
-		"createLivestream": "Crea playlist di diretta"
+		"createLivestream": "Crea playlist di diretta",
+		"communityOnWebsite": "Community su {site}",
+		"livestreamOnWebsite": "Dirette su {site}"
 	},
 	"rail": {
 		"init": {
@@ -230,5 +234,6 @@
 		"toggleInspector": "Mostra/nascondi Ispettore",
 		"showTimeline": "Mostra timeline",
 		"resizeTimeline": "Trascina per ridimensionare la timeline"
-	}
+	},
+	"settingsOnly": "Impostazioni"
 }

@@ -209,7 +209,8 @@
 			"machine": "Los videos que generas se guardan {where}, con su título, descripción y hashtags. Descárgalos y publícalos tú, o inicia sesión con Action Editor en la página de ajustes de esta máquina para enviarlos a tu cuenta y publicar desde ahí. Para publicar por ti se necesita tu propio HighLevel (cualquier plan) o un plan de pago.",
 			"account": "Los videos que generas se guardan {where}, con su título, descripción y hashtags. Descárgalos y publícalos tú, o envíalos a la cola de revisión de tu cuenta para programarlos, publicarlos automáticamente o publicarlos ahora. Para publicar por ti se necesita tu propio HighLevel (cualquier plan) o un plan de pago.",
 			"desktop": "Los videos que generas se guardan {where}, con su título, descripción y hashtags. Descárgalos y publícalos tú, o abre Action Editor con tu sesión iniciada (se vienen contigo) para enviarlos a tu cuenta y publicar desde ahí. Para publicar por ti se necesita tu propio HighLevel (cualquier plan) o un plan de pago.",
-			"guest": "Los videos que generas se guardan {where}, con su título, descripción y hashtags. Descárgalos y publícalos tú. Para que se publiquen por ti, con programación o directo en TikTok, YouTube o Instagram, regístrate gratis y conecta tu propio HighLevel, o elige un plan de pago."
+			"guest": "Los videos que generas se guardan {where}, con su título, descripción y hashtags. Descárgalos y publícalos tú. Para que se publiquen por ti, con programación o directo en TikTok, YouTube o Instagram, regístrate gratis y conecta tu propio HighLevel, o elige un plan de pago.",
+			"artifact": "Los videos que generas se guardan {where}, con su título, descripción y hashtags. Descárgalos y publícalos tú mismo, o publícalos desde {site}."
 		},
 		"signInOnMachine": "Inicia sesión con Action Editor en esta máquina",
 		"openSignedIn": "Abrir Action Editor con sesión iniciada",
@@ -217,7 +218,8 @@
 		"emptyTitle": "Todavía no hay videos",
 		"emptyHint": "Pulsa Generar todas las plantillas seleccionadas en la pestaña Generar; cada video llega aquí.",
 		"sendLater": "Enviar más tarde",
-		"sendLaterScheduled": "Programado. Una pestaña abierta en esta máquina lo envía a tu cuenta a esa hora; cámbialo o cancélalo en Próximo, en la barra inferior."
+		"sendLaterScheduled": "Programado. Una pestaña abierta en esta máquina lo envía a tu cuenta a esa hora; cámbialo o cancélalo en Próximo, en la barra inferior.",
+		"postFromSite": "Publicar desde {site}"
 	},
 	"reviewQueue": {
 		"clipRange": "Clip {start}s – {end}s",
@@ -282,7 +284,8 @@
 		},
 		"mix": {
 			"ideasPerRun": "Ideas por ejecución",
-			"helpBrand": "Cada activación de Generación automática, y Generar ideas ahora, agrega hasta esta cantidad de grupos de marca propia. Los documentos y el RSS usan primero el presupuesto; el material llena lo que queda."
+			"helpBrand": "Cada activación de Generación automática, y Generar ideas ahora, agrega hasta esta cantidad de grupos de marca propia. Los documentos y el RSS usan primero el presupuesto; el material llena lo que queda.",
+			"helpArtifact": "Generar ideas ahora añade hasta esta cantidad de grupos. Los documentos usan primero el presupuesto; el material de video completa el resto."
 		},
 		"photoTime": {
 			"title": "Hora del día de la foto",

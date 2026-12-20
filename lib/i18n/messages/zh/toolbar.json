@@ -164,7 +164,9 @@
 			"linuxAppImage": "Linux 应用（AppImage）",
 			"linuxDeb": "Linux 应用（.deb）",
 			"hfGpuSpace": "Hugging Face GPU Space",
-			"hfCpuSpace": "Hugging Face CPU Space"
+			"hfCpuSpace": "Hugging Face CPU Space",
+			"macApp": "Mac 应用",
+			"linuxApp": "Linux 应用"
 		}
 	},
 	"pipelineSidebar": {
@@ -197,7 +199,9 @@
 		"opening": "正在打开…",
 		"openDownloadedZip": "打开已下载的流水线（.zip）",
 		"openDownloaded": "打开已下载的流水线",
-		"createLivestream": "创建直播播放列表"
+		"createLivestream": "创建直播播放列表",
+		"communityOnWebsite": "{site} 上的社区",
+		"livestreamOnWebsite": "{site} 上的直播"
 	},
 	"rail": {
 		"init": {
@@ -230,5 +234,6 @@
 		"toggleInspector": "显示/隐藏检查器",
 		"showTimeline": "显示时间线",
 		"resizeTimeline": "拖动以调整时间线大小"
-	}
+	},
+	"settingsOnly": "设置"
 }

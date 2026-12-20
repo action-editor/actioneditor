@@ -13,7 +13,10 @@ import {
   ChevronDown,
   PanelLeftOpen,
   Upload,
+  ExternalLink,
 } from "lucide-react";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { PROJECT_HOME, PROJECT_HOME_HOST } from "@/lib/site/project-home";
 import {
   Tooltip,
   TooltipContent,
@@ -231,6 +234,28 @@ function RailTip({
     </Tooltip>
   );
 }
+
+/**
+ * The Claude artifact cannot reach the site: community boards and streaming
+ * (which needs a player window or the desktop app) open on the website.
+ */
+function WebsiteSquare({ label }: { label: string }) {
+  return (
+    <RailTip label={label}>
+      <a
+        href={`${PROJECT_HOME}/app`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={label}
+        className="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-background-tertiary"
+      >
+        <ExternalLink size={16} aria-hidden="true" />
+      </a>
+    </RailTip>
+  );
+}
+
+const PROJECT_HOME_SITE = PROJECT_HOME_HOST.replace(/^www\./, "");
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
@@ -554,7 +579,9 @@ export const PipelineSidebar: React.FC<PipelineSidebarProps> = ({
         }}
       />
     ),
-    community: (
+    community: isClaudeArtifact() ? (
+      <WebsiteSquare label={t("communityOnWebsite", { site: PROJECT_HOME_SITE })} />
+    ) : (
       <CommunityRailItems
         onChoose={() => {
           // A board fills the main area too: it closes the pipeline or livestream.
@@ -564,7 +591,11 @@ export const PipelineSidebar: React.FC<PipelineSidebarProps> = ({
       />
     ),
     pipelines: pipelinesBody,
-    livestream: livestreamBody,
+    livestream: isClaudeArtifact() ? (
+      <WebsiteSquare label={t("livestreamOnWebsite", { site: PROJECT_HOME_SITE })} />
+    ) : (
+      livestreamBody
+    ),
   };
 
   return (

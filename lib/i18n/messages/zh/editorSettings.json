@@ -383,5 +383,6 @@
 			"confirm": "移除",
 			"cancel": "取消"
 		}
-	}
+	},
+	"descriptionArtifact": "语言、自动保存、画布尺寸、预设包和插件。"
 }

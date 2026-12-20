@@ -37,6 +37,9 @@ import {
 	updateLocalPost,
 } from "../services/local-posts";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { PROJECT_HOME, PROJECT_HOME_HOST } from "@/lib/site/project-home";
+
+const PROJECT_HOME_SITE = PROJECT_HOME_HOST.replace(/^www\./, "");
 
 function useObjectUrl(blob: Blob | undefined): string | null {
 	// Made inside the effect (not useMemo) so a dev double-mount can't revoke the URL the card still shows.
@@ -351,6 +354,8 @@ export function LocalPostsPanel({
 				<p className="text-10px text-text-muted leading-relaxed">
 					{(() => {
 						const note = toReviewNoteKeys({ guest, files: postsAreFiles(), machine, machineAccount, desktopBundled });
+						// The Claude artifact has no account: posting is on the website, linked below.
+						if (isClaudeArtifact()) return t("note.artifact", { where: t(`note.where.${note.where}`), site: PROJECT_HOME_SITE });
 						return t(`note.${note.variant}`, { where: t(`note.where.${note.where}`) });
 					})()}
 				</p>
@@ -371,7 +376,16 @@ export function LocalPostsPanel({
 					>
 						{t("openSignedIn")}
 					</button>
-				) : guest && !machine && !isClaudeArtifact() ? (
+				) : isClaudeArtifact() ? (
+					<a
+						href={`${PROJECT_HOME}/app`}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="inline-block text-10px font-semibold text-primary hover:underline"
+					>
+						{t("postFromSite", { site: PROJECT_HOME_SITE })}
+					</a>
+				) : guest && !machine ? (
 					<a
 						href={guestSignInHref()}
 						className="inline-block text-10px font-semibold text-primary hover:underline"

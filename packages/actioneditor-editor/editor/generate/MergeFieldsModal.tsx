@@ -1,5 +1,6 @@
 "use client";
 
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { useTranslations } from "use-intl";
 import { askConfirm } from "@/lib/web-confirm";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -596,6 +597,9 @@ export const MergeFieldsModal: React.FC<{
 					</div>
 
 					<section className="space-y-1.5">
+						{/* The ingest address and the webhook are on the internet, which the Claude artifact cannot reach; pasted JSON below works anywhere. */}
+						{isClaudeArtifact() ? null : (
+						<>
 						<span className="flex items-center gap-1.5 text-10px font-semibold uppercase tracking-wider text-text-secondary">
 							<Link2 size={12} className="text-primary" /> {t("ingestUrl")}
 						</span>
@@ -636,6 +640,8 @@ export const MergeFieldsModal: React.FC<{
 								</button>
 							</div>
 						)}
+						</>
+						)}
 						<pre className="overflow-x-auto rounded border border-border/60 bg-background-secondary px-2 py-1.5 font-mono text-9px leading-relaxed text-text-muted">
 							{exampleJson}
 						</pre>
@@ -675,6 +681,7 @@ export const MergeFieldsModal: React.FC<{
 						</button>
 					</div>
 
+					{isClaudeArtifact() ? null : (
 					<section>
 						<ApiExportControls
 							value={apiExport}
@@ -684,6 +691,7 @@ export const MergeFieldsModal: React.FC<{
 							hint={t("webhookHint", { example: '{ "9:16": url, "16:9": url }' })}
 						/>
 					</section>
+					)}
 				</div>
 			</DialogContent>
 		</Dialog>

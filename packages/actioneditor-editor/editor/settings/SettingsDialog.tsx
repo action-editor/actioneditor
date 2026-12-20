@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@actioneditor/ui";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { useSettingsStore, type SettingsTab } from "../../stores/settings-store";
 import { GeneralPanel } from "./GeneralPanel";
 import { OwnAiKeysPanel } from "./OwnAiKeysPanel";
@@ -105,6 +106,8 @@ const _idsMatchTabs: TabIds<typeof TABS> = null as unknown as typeof SETTINGS_TA
 void _tabsMatchIds;
 void _idsMatchTabs;
 
+const ARTIFACT_TABS = new Set<SettingsTabId>(["general", "preset-packs", "plugins"]);
+
 export const SettingsDialog: React.FC = () => {
   const { settingsOpen, settingsTab: storedTab, closeSettings, openSettings } = useSettingsStore();
   const t = useTranslations("editorSettings");
@@ -118,7 +121,13 @@ export const SettingsDialog: React.FC = () => {
   // stored choice is left alone: it comes back with the tab.
   const hiddenParts = useHiddenParts();
   const tabs = useMemo(
-    () => TABS.filter((tab) => !isPartHidden(builtinPart("settings", tab.id), hiddenParts)),
+    () =>
+      TABS.filter(
+        (tab) =>
+          !isPartHidden(builtinPart("settings", tab.id), hiddenParts) &&
+          // The Claude artifact has no account, no internet and Claude as its AI: only the tabs that work in it.
+          (!isClaudeArtifact() || ARTIFACT_TABS.has(tab.id)),
+      ),
     [hiddenParts],
   );
   const settingsTab = resolveSettingsTab(storedTab, hiddenParts);
@@ -165,7 +174,7 @@ export const SettingsDialog: React.FC = () => {
             <Settings size={18} className="text-primary" />
             {t("title")}
           </DialogTitle>
-          <DialogDescription>{t("description")}</DialogDescription>
+          <DialogDescription>{t(isClaudeArtifact() ? "descriptionArtifact" : "description")}</DialogDescription>
         </DialogHeader>
 
         <div role="tablist" aria-label={t("title")} className="flex flex-wrap gap-1 p-1 bg-muted rounded-md">

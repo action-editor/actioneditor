@@ -29,6 +29,31 @@ export type SiteLinkId = (typeof SITE_LINK_IDS)[number];
 /** Only the links that are set, each an https address. */
 export type SiteLinks = Partial<Record<SiteLinkId, string>>;
 
+/**
+ * The links the Claude artifact shows. It has no internet, so it cannot read
+ * them from a site's manifest: they are written here and come with each
+ * publish. Each one names the latest release, not a version, so it stays good
+ * when the desktop app or the WordPress plugin ships again. The desktop
+ * entries share the desktop release page (its installers carry the version in
+ * their names), which works while the project's repository publishes only
+ * desktop releases.
+ */
+const DESKTOP_RELEASE = "https://github.com/action-editor/actioneditor/releases/latest";
+export const ARTIFACT_SITE_LINKS: SiteLinks = {
+	wordpress: "https://github.com/action-editor/action-editor-wp/releases/latest",
+	macArm64: DESKTOP_RELEASE,
+	windows: DESKTOP_RELEASE,
+	linuxAppImage: DESKTOP_RELEASE,
+	hfGpuSpace: "https://huggingface.co/spaces/actioneditor/action-editor-studio",
+	hfCpuSpace: "https://huggingface.co/spaces/actioneditor/action-editor-worker",
+};
+
+/** In the artifact a desktop link opens the release page, so it is named by system alone. */
+export const ARTIFACT_LINK_LABELS: Partial<Record<SiteLinkId, "macApp" | "linuxApp">> = {
+	macArm64: "macApp",
+	linuxAppImage: "linuxApp",
+};
+
 /** The owner page's labels (English, like the other owner tabs). */
 export const SITE_LINK_LABELS: Readonly<Record<SiteLinkId, { label: string; hint: string }>> = {
 	wordpress: { label: "WordPress plugin", hint: "The plugin's page on WordPress.org, or its download." },
