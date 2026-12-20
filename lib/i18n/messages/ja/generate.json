@@ -532,7 +532,8 @@
 		"panel": {
 			"title": "音声",
 			"close": "閉じる",
-			"selectPipeline": "パイプラインを選択すると、そのパイプラインで使う音声を選べます。ここでは引き続き音声の試聴とクローン作成ができます。"
+			"selectPipeline": "パイプラインを選択すると、そのパイプラインで使う音声を選べます。ここでは引き続き音声の試聴とクローン作成ができます。",
+			"selectPipelineArtifact": "パイプラインを選ぶと、使う声を選べます。選ばなくてもここで声を試聴できます。"
 		},
 		"preview": {
 			"previewVoice": "音声を試聴",
@@ -541,6 +542,7 @@
 		"pipeline": {
 			"heading": "音声",
 			"intro": "Kokoroのすべての音声とカスタムクローンを試聴し、このパイプラインで使う音声にチェックを入れてください。カスタムの紹介音声は「This is a test of [name] voice in the Action Editor」としてバックグラウンドで生成されます。",
+			"introArtifact": "Kokoro の声をすべて試聴し、このパイプラインで使う声にチェックを入れます。",
 			"saySomething": "話させる",
 			"linePlaceholder": "この音声で聞きたいセリフを入力…",
 			"play": "再生",

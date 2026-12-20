@@ -532,7 +532,8 @@
 		"panel": {
 			"title": "声音",
 			"close": "关闭",
-			"selectPipeline": "选择一条流水线，以选择它应使用的声音。你仍可以在这里试听和克隆声音。"
+			"selectPipeline": "选择一条流水线，以选择它应使用的声音。你仍可以在这里试听和克隆声音。",
+			"selectPipelineArtifact": "选择一个流水线来决定它要使用的声音。不选也可以在这里试听声音。"
 		},
 		"preview": {
 			"previewVoice": "试听声音",
@@ -541,6 +542,7 @@
 		"pipeline": {
 			"heading": "声音",
 			"intro": "试听所有 Kokoro 声音和你的自定义克隆声音，并勾选此流水线应使用的声音。自定义介绍会在后台生成，内容为 “This is a test of [name] voice in the Action Editor”。",
+			"introArtifact": "试听每个 Kokoro 声音，并勾选此流水线要使用的声音。",
 			"saySomething": "说点什么",
 			"linePlaceholder": "输入一句话来试听这个声音…",
 			"play": "播放",

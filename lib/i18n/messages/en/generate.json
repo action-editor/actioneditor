@@ -532,7 +532,8 @@
 		"panel": {
 			"title": "Voices",
 			"close": "Close",
-			"selectPipeline": "Select a pipeline to choose the voices it should draw from. You can still preview and clone voices here."
+			"selectPipeline": "Select a pipeline to choose the voices it should draw from. You can still preview and clone voices here.",
+			"selectPipelineArtifact": "Select a pipeline to choose the voices it should draw from. You can still preview voices here."
 		},
 		"preview": {
 			"previewVoice": "Preview voice",
@@ -541,6 +542,7 @@
 		"pipeline": {
 			"heading": "Voices",
 			"intro": "Hear every Kokoro voice and your custom clones, and tick the ones this pipeline should draw from. Custom intros generate in the background as “This is a test of [name] voice in the Action Editor”.",
+			"introArtifact": "Hear every Kokoro voice and tick the ones this pipeline should draw from.",
 			"saySomething": "Say something",
 			"linePlaceholder": "Type a line to hear this voice…",
 			"play": "Play",

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Download, Library, Loader2, Pause, Play } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { generateTTS } from "@/lib/editor/service-bridge";
 import { useProjectStore } from "../stores/project-store";
 import { toast } from "../stores/notification-store";
@@ -148,7 +149,7 @@ export function PipelineVoicesSection({
 				</h4>
 			)}
 			<p className="text-10px text-text-muted leading-relaxed">
-				{t("intro")}
+				{t(isClaudeArtifact() ? "introArtifact" : "intro")}
 			</p>
 			<div className="rounded-lg border border-border bg-background-tertiary p-3 space-y-3">
 				<div>
