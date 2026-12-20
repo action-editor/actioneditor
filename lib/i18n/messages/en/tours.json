@@ -884,10 +884,7 @@
 		"steps": {
 			"welcome": {
 				"title": "Voices",
-				"description": "Preview Kokoro voices and your clones, tick a kit for the open pipeline, or record a sample to clone.",
-				"artifact": {
-					"description": "Preview Kokoro voices and tick a kit for the open pipeline."
-				}
+				"description": "Preview Kokoro voices and your clones, tick a kit for the open pipeline, or record a sample to clone."
 			},
 			"open": {
 				"title": "Open Generate",
@@ -896,18 +893,11 @@
 			},
 			"panel": {
 				"title": "The Voices Panel",
-				"description": "Select a pipeline to choose which voices it draws from. You can still preview and clone without one.",
-				"artifact": {
-					"description": "Select a pipeline to choose which voices it draws from. You can still preview voices without one."
-				}
+				"description": "Select a pipeline to choose which voices it draws from. You can still preview and clone without one."
 			},
 			"preview": {
 				"title": "Preview, Kit, Clones",
-				"description": "Type a line and Play. Tick Kokoro or clone voices for this pipeline. Record a sample to create a clone.",
-				"artifact": {
-					"title": "Preview & Kit",
-					"description": "Type a line and Play. Tick the Kokoro voices this pipeline should draw from."
-				}
+				"description": "Type a line and Play. Tick Kokoro or clone voices for this pipeline. Record a sample to create a clone."
 			},
 			"complete": {
 				"title": "Voices Ready",
@@ -998,10 +988,7 @@
 			},
 			"voices-button": {
 				"title": "Voices",
-				"description": "The Voice tab previews Kokoro voices, ticks a kit for the open pipeline, or records a sample to clone.",
-				"artifact": {
-					"description": "The Voice tab previews Kokoro voices and ticks a kit for the open pipeline."
-				}
+				"description": "The Voice tab previews Kokoro voices, ticks a kit for the open pipeline, or records a sample to clone."
 			},
 			"voices-preview": {
 				"title": "Preview & Kit",
@@ -1009,7 +996,10 @@
 			},
 			"voices-clone": {
 				"title": "Voice Cloning",
-				"description": "New clone — record 5–10 seconds, pick a file from the library, or upload audio. Name it and Create voice clone. First use downloads the model (~1.5 GB, then cached)."
+				"description": "New clone — record 5–10 seconds, pick a file from the library, or upload audio. Name it and Create voice clone. First use downloads the model (~1.5 GB, then cached).",
+				"artifact": {
+					"description": "New clone: record 5–10 seconds, pick a file from the library, or upload audio, then Create voice clone. The first time, it asks you to download the voice model (about 1.5 GB) from Hugging Face and add it here. It stays in this browser after that."
+				}
 			},
 			"mcp-button": {
 				"title": "API Keys & MCP",

@@ -18,7 +18,6 @@
 import { Dialog, DialogContent, DialogTitle } from "@actioneditor/ui";
 import { Mic, X } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { useEffect, useRef } from "react";
 import { isLocalPipelineId } from "@/lib/editor/session";
 import { useVoicesStore } from "../stores/voices-store";
@@ -134,7 +133,7 @@ export function VoicesPanel({
 				<div className="overflow-y-auto max-h-[72vh] px-5 py-4 space-y-3">
 					{!pipelineId ? (
 						<p className="text-11px text-text-muted">
-							{t(isClaudeArtifact() ? "selectPipelineArtifact" : "selectPipeline")}
+							{t("selectPipeline")}
 						</p>
 					) : null}
 					<PipelineVoicesSection

@@ -114,7 +114,7 @@ test("look and find never both claim a message, whichever is asked first", () =>
 	// The router asks the look first, then the find, both before any flow.
 	const runtime = read("lib/ai-director/director-runtime.ts");
 	const lookAt = runtime.indexOf("detectLookRequest(request, opts.files)");
-	const findAt = runtime.indexOf("detectFindRequest(request, picked)");
+	const findAt = runtime.indexOf("detectFindRequest(findText, picked)");
 	assert.ok(lookAt > 0 && findAt > lookAt, "look before find");
 	assert.ok(findAt < runtime.indexOf("await runStoryboardTurn({"), "find before the storyboard");
 });
@@ -504,4 +504,64 @@ test("files not searched and too many matches read differently", () => {
 	assert.match(more, /More matched than I ranked/);
 	assert.doesNotMatch(more, /not searched/);
 	assert.equal(mediaSearchOutputOf({ ...hit, moreMatches: true }).moreMatches, true);
+});
+
+test("a file the message names is the one searched or clipped, not every file", async () => {
+	const { filesNamedIn, withoutFileNames } = await import("../lib/ai-director/named-files");
+	const files = [
+		{ fileId: "f1", provider: "Local", name: "interview-169.mp4" },
+		{ fileId: "f2", provider: "Local", name: "interview-1.mp4" },
+		{ fileId: "f3", provider: "Local", name: "beach.mov" },
+	];
+	assert.deepEqual(filesNamedIn("Find the best moments in interview-169.mp4", files).map((f) => f.fileId), ["f1"]);
+	assert.deepEqual(filesNamedIn("clip interview-169 please", files).map((f) => f.fileId), ["f1"]);
+	assert.deepEqual(filesNamedIn("find where she says free shipping", files), []);
+	// A short bare name is an ordinary word: "beach" alone does not name beach.mov.
+	assert.deepEqual(filesNamedIn("find the beach shots", files), []);
+	assert.deepEqual(filesNamedIn("find the shots in beach.mov", files).map((f) => f.fileId), ["f3"]);
+	const named = filesNamedIn("find where she says free shipping in interview-169.mp4", files);
+	const text = withoutFileNames("find where she says free shipping in interview-169.mp4", named);
+	assert.equal(text, "find where she says free shipping");
+	const req = detectFindRequest(text, named);
+	assert.equal(req?.query, "free shipping");
+	const { pinNamedFiles } = await import("../lib/ai-director/agent-loop");
+	assert.deepEqual(pinNamedFiles({ q: "x" }, named, new Set(["q", "fileIds"])), { q: "x", fileIds: ["f1"] });
+	assert.deepEqual(
+		pinNamedFiles({ fileId: "f2", sourceVideoUrl: "blob:x" }, named, new Set(["fileId", "provider", "sourceVideoUrl", "sourceVideoName"])),
+		{ fileId: "f1", provider: "Local", sourceVideoName: "interview-169.mp4" },
+	);
+	assert.deepEqual(pinNamedFiles({ text: "hi" }, named, new Set(["text"])), { text: "hi" });
+	const runtime = read("lib/ai-director/director-runtime.ts");
+	assert.match(runtime, /scope: "picked" as const, pinned: true/);
+});
+
+test("the tab Director's replies show no slideshow choices; an account's still do", async () => {
+	const { directorAskForReply } = await import("../lib/ai-director/choice-prompts");
+	const reply = "Done. Want me to add a voiceover that reads the slides?";
+	assert.equal(directorAskForReply(reply)?.kind, "voice");
+	assert.equal(directorAskForReply(reply, { slideChoices: false }), null);
+	assert.equal(directorAskForReply("Which video should I use?", { slideChoices: false })?.kind, "file");
+	assert.match(read("packages/actioneditor-editor/tour/TourHub.tsx"), /directorAskForReply\(shown, \{ slideChoices: !tabDirector\(\) \}\)/);
+});
+
+test("a slideshow from the tab Director is built from the Generate Ideas Now designs and opened", async () => {
+	const { GUEST_TOOL_ALLOW_LIST } = await import("../lib/ai-director/agent-loop");
+	assert.ok((GUEST_TOOL_ALLOW_LIST as readonly string[]).includes("editor_make_slideshow"));
+	const tools = read("lib/ai-director/guest-tools.ts");
+	assert.match(tools, /name: "editor_make_slideshow"[\s\S]*ideaTemplate\(/);
+	const loop = read("lib/ai-director/agent-loop.ts");
+	assert.match(loop, /madeBy !== "editor_make_slideshow"[\s\S]*runDirectorMcpTool\("editor_open"/);
+	// The storyboard flow needs slide_plan on our server: the tab Director never enters it.
+	assert.match(read("lib/ai-director/director-runtime.ts"), /tabDirector\(\) \? null : await runStoryboardTurn\(/);
+});
+
+test("a new slideshow request is told apart from an edit to slides already made", async () => {
+	const { wantsNewSlideshow } = await import("../lib/ai-director/slide-deck");
+	for (const yes of ["Make a slideshow from my notes: warm up first.", "turn my notes into a slide deck", "Create slides about kettlebell safety", "I want a slideshow on squats"]) {
+		assert.ok(wantsNewSlideshow(yes), yes);
+	}
+	for (const no of ["change slide 3 to say hello", "add a slide at the end", "make the slides blue", "import my deck.pptx", "make a video from my PowerPoint", "delete the last slide"]) {
+		assert.ok(!wantsNewSlideshow(no), no);
+	}
+	assert.match(read("lib/ai-director/director-runtime.ts"), /wantsNewSlideshow\(request\)\) \{[\s\S]*?tool: "editor_make_slideshow"/);
 });

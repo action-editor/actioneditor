@@ -318,7 +318,7 @@ test("the router sends a match to its tool and leaves every other message where 
 	assert.match(loop, /const named = opts\.offer\?\.strength === "named" && offered\.length > 0;\s*const allow = named \? offered : all;/);
 	assert.match(loop, /prompt: named\s*\? `\$\{notes\}/);
 	assert.match(loop, /USER: \$\{opts\.message\}\\n\\n\$\{offeredToolsNote\(allow\)\}TOOLS: \$\{allow\.join\(", "\)\}\\nPick the one tool/);
-	assert.match(loop, /\$\{pluginToolsNote\(\)\}\$\{likely\}TOOLS: \$\{allow\.join\(", "\)\}\\n\$\{isClaudeArtifact\(\) \? await artifactToolLines\(allow\) : ""\}\$\{NEW_VIDEO_RULE\}/);
+	assert.match(loop, /\$\{pluginToolsNote\(\)\}\$\{likely\}TOOLS: \$\{allow\.join\(", "\)\}\\n\$\{tab \? await artifactToolLines\(allow\) : ""\}\$\{NEW_VIDEO_RULE\}/);
 	assert.match(loop, /\.\.\.\(named \? \{ schema: toolPickSchemaFor\(allow\) \} : pluginPickSchema\(allow, fixedAllow\.length\)\),/);
 	// A plugin tool's fields are read on this page: its name is in no request.
 	assert.match(loop, /async function fetchToolInputSchema\(tool: string\)[^{]*\{\s*\/\/[^\n]*\n\s*if \(looksLikePluginTool\(tool\)\) \{/);

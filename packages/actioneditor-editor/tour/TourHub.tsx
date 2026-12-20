@@ -1,6 +1,7 @@
 "use client";
 
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { tabDirector } from "@/lib/ai-director/artifact-tools";
 import { PROJECT_HOME } from "@/lib/site/project-home";
 import { HELP_CHAT_PATH } from "@/lib/support-chat/widget";
 import { writeActiveRail } from "@/lib/editor/active-rail";
@@ -1155,7 +1156,8 @@ export const TourHub: React.FC = () => {
         const fallbackKey = helpMode === "show" ? "walkthroughsBelow" : "couldNotDo";
         const answered = reply.trim() || factReply;
         const shown = answered || t(fallbackKey);
-        const ask = directorAskForReply(shown);
+        // The tab Director has no storyboard flow: its replies get no slideshow choices.
+        const ask = directorAskForReply(shown, { slideChoices: !tabDirector() });
         const onThisPage = new Set(routeFilteredTours.map((tour) => tour.config.id));
         const source = sourceShowMe(text);
         const showMe = [
@@ -1295,8 +1297,8 @@ export const TourHub: React.FC = () => {
           from = files.length ? "pipeline" : "none";
           pipelineBrand = sources.brandText;
         }
-        // The Claude artifact has no server Sources: its files are the ones on this computer.
-        if (!files.length && isClaudeArtifact()) {
+        // The tab Director (the Claude artifact's, a website guest's) has no server Sources: its files are the ones on this computer.
+        if (!files.length && tabDirector()) {
           const local = await listLocalSources().catch(() => []);
           files = local.slice(0, 40).map((f) => ({ fileId: f.id, provider: "Local", name: f.name, sourceId: LOCAL_SOURCE_ID, contentType: f.type }));
           from = files.length ? "pipeline" : "none";
@@ -1309,7 +1311,8 @@ export const TourHub: React.FC = () => {
           fileNote += `\n\nBRAND the user chose. Use it on the slides. Do not ask about a logo, colors, or fonts.\n${chosenBrand}`;
         } else if (pipelineBrand) {
           fileNote += `\n\nBRAND on this pipeline. Use it on the slides. Do not ask about a logo, colors, or fonts.\n${pipelineBrand}`;
-        } else if (/\b(slides?|slideshow|deck)\b/i.test(text)) {
+        } else if (!tabDirector() && /\b(slides?|slideshow|deck)\b/i.test(text)) {
+          // The storyboard flow's questions: the tab Director has no storyboard flow (it builds the slideshow at once).
           fileNote +=
             "\nBRAND: none. Ask about a logo (they can skip), then colors, then fonts, one question at a time. Do not list options.";
         }

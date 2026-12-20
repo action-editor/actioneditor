@@ -145,7 +145,6 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "voices-button",
-    artifact: { description: "The Voice tab previews Kokoro voices and ticks a kit for the open pipeline." },
     target: "[data-tour='toolbar-generate'], [data-tour='toolbar-menu']",
     title: "Voices",
     description:
@@ -166,7 +165,10 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "voices-clone",
-    artifactSkip: true,
+    artifact: {
+      description:
+        "New clone: record 5–10 seconds, pick a file from the library, or upload audio, then Create voice clone. The first time, it asks you to download the voice model (about 1.5 GB) from Hugging Face and add it here. It stays in this browser after that.",
+    },
     target: "[data-tour='voices-clone']",
     title: "Voice Cloning",
     description:

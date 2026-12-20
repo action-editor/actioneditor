@@ -884,10 +884,7 @@
 		"steps": {
 			"welcome": {
 				"title": "Voci",
-				"description": "Ascolta le voci Kokoro e i tuoi cloni, spunta un kit per la pipeline aperta o registra un campione da clonare.",
-				"artifact": {
-					"description": "Ascolta le voci Kokoro e spunta un kit per la pipeline aperta."
-				}
+				"description": "Ascolta le voci Kokoro e i tuoi cloni, spunta un kit per la pipeline aperta o registra un campione da clonare."
 			},
 			"open": {
 				"title": "Apri Genera",
@@ -896,18 +893,11 @@
 			},
 			"panel": {
 				"title": "Il pannello Voci",
-				"description": "Seleziona una pipeline per scegliere da quali voci attinge. Puoi comunque ascoltare e clonare anche senza.",
-				"artifact": {
-					"description": "Seleziona una pipeline per scegliere da quali voci attinge. Puoi ascoltare le voci anche senza."
-				}
+				"description": "Seleziona una pipeline per scegliere da quali voci attinge. Puoi comunque ascoltare e clonare anche senza."
 			},
 			"preview": {
 				"title": "Ascolto, kit, cloni",
-				"description": "Scrivi una frase e premi Riproduci. Spunta le voci Kokoro o clonate per questa pipeline. Registra un campione per creare un clone.",
-				"artifact": {
-					"title": "Ascolto e kit",
-					"description": "Scrivi una frase e premi Riproduci. Spunta le voci Kokoro che questa pipeline deve usare."
-				}
+				"description": "Scrivi una frase e premi Riproduci. Spunta le voci Kokoro o clonate per questa pipeline. Registra un campione per creare un clone."
 			},
 			"complete": {
 				"title": "Voci pronte",
@@ -998,10 +988,7 @@
 			},
 			"voices-button": {
 				"title": "Voci",
-				"description": "La scheda Voce fa ascoltare le voci Kokoro, spunta un kit per la pipeline aperta o registra un campione da clonare.",
-				"artifact": {
-					"description": "La scheda Voce fa ascoltare le voci Kokoro e spunta un kit per la pipeline aperta."
-				}
+				"description": "La scheda Voce fa ascoltare le voci Kokoro, spunta un kit per la pipeline aperta o registra un campione da clonare."
 			},
 			"voices-preview": {
 				"title": "Ascolto e kit",
@@ -1009,7 +996,10 @@
 			},
 			"voices-clone": {
 				"title": "Clonazione vocale",
-				"description": "Nuovo clone: registra 5–10 secondi, scegli un file dalla libreria o carica un audio. Dagli un nome e fai clic su Crea clone vocale. Al primo utilizzo viene scaricato il modello (~1,5 GB, poi memorizzato nella cache)."
+				"description": "Nuovo clone: registra 5–10 secondi, scegli un file dalla libreria o carica un audio. Dagli un nome e fai clic su Crea clone vocale. Al primo utilizzo viene scaricato il modello (~1,5 GB, poi memorizzato nella cache).",
+				"artifact": {
+					"description": "Nuovo clone: registra 5–10 secondi, scegli un file dalla libreria o carica un audio, poi Crea clone vocale. La prima volta ti chiede di scaricare il modello vocale (circa 1,5 GB) da Hugging Face e di aggiungerlo qui. Dopo resta in questo browser."
+				}
 			},
 			"mcp-button": {
 				"title": "Chiavi API e MCP",

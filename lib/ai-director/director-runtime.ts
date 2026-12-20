@@ -24,7 +24,6 @@ import {
 import { asksForDeckImport } from "./deck-import";
 import { getEditorHost } from "@/packages/editor-host";
 import type { PluginToolMatch } from "../desktop/plugin-tool-match";
-import { isClaudeArtifact } from "../llm/backends/claude-plan-backend";
 import { type DirectorClipFile, workingPipelineId } from "./clip-sources";
 import {
 	completeDirectorPrompt,
@@ -34,9 +33,11 @@ import {
 } from "./director-complete";
 import { detectIntent } from "./intent";
 import { isBrowserDirectorChoice, resolveDirectorModelChoice } from "./model-choice";
-import type { DeckTextSource } from "./slide-deck";
+import { type DeckTextSource, wantsNewSlideshow } from "./slide-deck";
 import { detectFindRequest, detectLookRequest, runFindTurn, runLookTurn } from "./look";
 import { runStoryboardTurn } from "./storyboard-flow";
+import { tabDirector } from "./artifact-tools";
+import { filesNamedIn, withoutFileNames } from "./named-files";
 import { takeUpgradeNotice } from "./run-mcp-tool";
 import { upgradeFromRequest } from "./entitlement-gate";
 
@@ -144,6 +145,7 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 				transcript: clipDirectorTranscript(opts.transcript ?? ""),
 				history: opts.history,
 				pipelineId: opts.pipelineId,
+				files: opts.files,
 				offer,
 				signal: opts.signal,
 				onStatus: opts.onStatus,
@@ -164,12 +166,30 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 					transcript: clipDirectorTranscript(opts.transcript ?? ""),
 					history: opts.history,
 					pipelineId: opts.pipelineId,
+					files: opts.files,
 					tool: "editor_import_pptx",
 					signal: opts.signal,
 					onStatus: opts.onStatus,
 				}),
 			);
 		}
+	}
+	// "Make a slideshow from my notes": the tab Director builds it with editor_make_slideshow (the
+	// Generate Ideas Now designs). Settled here, not left to the pick, which asked about a logo instead.
+	if (tabDirector() && !(opts.slideDraft && Array.isArray(opts.slideDraft.slides)) && wantsNewSlideshow(request)) {
+		return withUpgradeNotice(
+			await runConstrainedTurn({
+				message: opts.message,
+				request,
+				transcript: clipDirectorTranscript(opts.transcript ?? ""),
+				history: opts.history,
+				pipelineId: opts.pipelineId,
+				files: opts.files,
+				tool: "editor_make_slideshow",
+				signal: opts.signal,
+				onStatus: opts.onStatus,
+			}),
+		);
 	}
 	// "What is in this video?" goes to the vision model before any flow can
 	// read the link as a page to make a video from.
@@ -183,8 +203,12 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 	// shipping" is a search over the media: the moments come back as a list,
 	// with no model call. Pipeline files were not picked, so they scope the
 	// search through the pipeline, not as a file list.
-	const picked = opts.filesFrom === "pipeline" ? [] : (opts.files ?? []);
-	const find = detectFindRequest(request, picked);
+	// A file the message names is searched alone, whichever list it came from, and its name is not searched for.
+	const named = filesNamedIn(request, opts.files ?? []);
+	const picked = named.length ? named : opts.filesFrom === "pipeline" ? [] : (opts.files ?? []);
+	const findText = named.length ? withoutFileNames(request, named) : request;
+	const found = detectFindRequest(findText, picked);
+	const find = found && named.length ? { ...found, scope: "picked" as const, pinned: true } : found;
 	if (find) {
 		return withUpgradeNotice(
 			await runFindTurn(find, {
@@ -195,9 +219,9 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 			}),
 		);
 	}
-	// The Claude artifact has no slide_plan (a server tool): a slideshow there is the tab's own
-	// template_component_insert, which the constrained turn below picks (agent-loop.ts).
-	const storyboard = isClaudeArtifact() ? null : await runStoryboardTurn({
+	// The tab Director (the Claude artifact's, a website guest's) has no slide_plan (a server tool):
+	// a slideshow there is the tab's own editor_make_slideshow, which the constrained turn below picks (agent-loop.ts).
+	const storyboard = tabDirector() ? null : await runStoryboardTurn({
 		message: opts.message,
 		request,
 		files: opts.files,
@@ -246,6 +270,7 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 			transcript,
 			history: opts.history,
 				pipelineId: opts.pipelineId,
+				files: opts.files,
 				signal: opts.signal,
 				onStatus: opts.onStatus,
 			}),

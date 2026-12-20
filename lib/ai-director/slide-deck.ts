@@ -170,6 +170,19 @@ export function wantsSlideDeck(
 	return /\b(slide\s*shows?|slideshows?|slides|slide deck|deck)\b/i.test(request);
 }
 
+/**
+ * A request for a new slideshow ("make a slideshow from my notes", "turn this
+ * into a slide deck"), not an edit to slides already made ("change slide 3",
+ * "add a slide") nor a PowerPoint import. The tab Director (agent-loop.ts)
+ * sends it straight to editor_make_slideshow.
+ */
+export function wantsNewSlideshow(request: string): boolean {
+	const text = request.trim();
+	if (!text || /\.pptx?\b|powerpoint/i.test(text)) return false;
+	if (/\b(?:slide|scene)\s*#?\d+\b|\b(?:this|that|the|current|each|every|all)\s+slides?\b|\b(?:add|remove|delete|edit|change|move|another|next|last|first)\s+(?:a\s+|the\s+)?slides?\b/i.test(text)) return false;
+	return /\b(?:make|create|build|turn|generate|write|put together|give me|want|need|draft|design)\b[\s\S]{0,60}\b(?:slide\s*shows?|slideshows?|slide decks?|decks?|slides)\b/i.test(text);
+}
+
 const NUMBER_WORDS: Record<string, number> = {
 	a: 1,
 	an: 1,

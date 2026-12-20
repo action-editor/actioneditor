@@ -26,12 +26,25 @@ const OTHER_CACHE = "ae-added-files";
 /** Files that always go together: asked for at once, so the person downloads them in one go. */
 const HUB = "https://huggingface.co";
 const KOKORO = "onnx-community/Kokoro-82M-v1.0-ONNX";
-const TOGETHER: Record<string, { path: string; size?: string }[]> = {
+/** A hub file, or with `app` a file the shared copy left out (its address is in ae-bridge/sources.json). */
+const TOGETHER: Record<string, { path: string; size?: string; app?: true }[]> = {
 	[KOKORO]: [
 		{ path: "config.json" },
 		{ path: "tokenizer.json" },
 		{ path: "tokenizer_config.json" },
 		{ path: "onnx/model_quantized.onnx", size: "92 MB" },
+	],
+	// Voice cloning (public/cfs-web/chatterbox-tts.worker.js): the parts every device loads.
+	// The language model's build (q4 here, q4f16 on a GPU with f16) is asked for when it is loaded.
+	"onnx-community/chatterbox-ONNX": [
+		{ path: "onnx/speech_encoder.onnx", size: "1 MB" },
+		{ path: "onnx/speech_encoder.onnx_data", size: "591 MB" },
+		{ path: "onnx/embed_tokens.onnx" },
+		{ path: "onnx/embed_tokens.onnx_data", size: "62 MB" },
+		{ path: "onnx/conditional_decoder.onnx", size: "6 MB" },
+		{ path: "onnx/conditional_decoder.onnx_data", size: "534 MB" },
+		// The clone engine's own runtime, asked for once the files above load: listed now, so it is one round.
+		{ path: "lib/chatterbox/ort-wasm-simd-threaded.asyncify.wasm", size: "24 MB", app: true },
 	],
 	"onnx-community/whisper-small_timestamped": [
 		{ path: "config.json" },
@@ -40,6 +53,12 @@ const TOGETHER: Record<string, { path: string; size?: string }[]> = {
 		{ path: "tokenizer.json" },
 		{ path: "tokenizer_config.json" },
 	],
+};
+
+/** Sizes of hub files asked for on their own (not in TOGETHER), shown under their names. */
+const SIZE_OF: Record<string, string> = {
+	"onnx-community/chatterbox-ONNX/onnx/language_model_q4.onnx_data": "354 MB",
+	"onnx-community/chatterbox-ONNX/onnx/language_model_q4f16.onnx_data": "305 MB",
 };
 
 /** What a file the shared copy left out is for, by its folder (shown under its name). */
@@ -129,8 +148,35 @@ async function carriedResponse(key: string): Promise<Response | null> {
 	}
 }
 
+/** Every file of each repository this copy knows (build.mjs, 5a: hf-trees.json), by "owner/name@revision". */
+let treesMap: Promise<Record<string, string[]>> | null = null;
+function trees(): Promise<Record<string, string[]>> {
+	if (!treesMap) {
+		treesMap = fetch(`${COPY_BASE}ae-bridge/hf-trees.json`)
+			.then((r) => (r.ok ? r.json() : {}))
+			.catch(() => ({}));
+	}
+	return treesMap;
+}
+
+/**
+ * Whether the hub has no such file, by the repository's file list this copy
+ * carries. Transformers.js asks for optional files (Chatterbox: onnx/model.onnx)
+ * and goes on when the hub says 404; asking the person for one would stall it.
+ */
+export async function hubFileMissing(url: string): Promise<boolean> {
+	const key = keyOf(url);
+	const hub = hubRepo(key);
+	if (!hub) return false;
+	const list = (await trees())[`${hub.repo}@${hub.revision}`];
+	if (!list) return false;
+	const path = key.slice(`${HUB}/${hub.repo}/resolve/${hub.revision}/`.length);
+	return !list.includes(decodeURIComponent(path));
+}
+
 /** A file added earlier or carried by this copy, as the response the request expected; null when neither. */
 export async function addedResponse(url: string): Promise<Response | null> {
+	if (await hubFileMissing(url).catch(() => false)) return new Response("Entry not found", { status: 404, statusText: "Not Found" });
 	if (typeof caches === "undefined") return carriedResponse(keyOf(url)).catch(() => null);
 	try {
 		const own = await carriedResponse(keyOf(url));
@@ -171,7 +217,9 @@ const needed = new Map<string, Needed>();
 export function askForFile(url: string, appPath?: string): Promise<Response> {
 	const key = keyOf(url);
 	return new Promise((ok, no) => {
-		const entry = needed.get(key) ?? { key, name: key.split("/").pop() || key, size: appPath ? whatFor(appPath) : undefined, waiters: [] };
+		const hubAt = hubRepo(key);
+		const sized = hubAt ? SIZE_OF[`${hubAt.repo}/${key.slice(`${HUB}/${hubAt.repo}/resolve/${hubAt.revision}/`.length)}`] : undefined;
+		const entry = needed.get(key) ?? { key, name: key.split("/").pop() || key, size: appPath ? whatFor(appPath) : sized, waiters: [] };
 		entry.waiters.push({ ok, no });
 		needed.set(key, entry);
 		const hub = hubRepo(key);
@@ -179,7 +227,8 @@ export function askForFile(url: string, appPath?: string): Promise<Response> {
 		if (hub && together) {
 			void (async () => {
 				for (const f of together) {
-					const k = `${HUB}/${hub.repo}/resolve/${hub.revision}/${f.path}`;
+					const k = f.app ? await leftOutSource(f.path) : `${HUB}/${hub.repo}/resolve/${hub.revision}/${f.path}`;
+					if (!k) continue;
 					if (needed.has(k)) {
 						if (f.size) needed.get(k)!.size = f.size;
 						continue;
@@ -192,6 +241,18 @@ export function askForFile(url: string, appPath?: string): Promise<Response> {
 		}
 		render();
 	});
+}
+
+/** Where a file the shared copy left out downloads from (build.mjs: ae-bridge/sources.json), without query. */
+let sourcesMap: Promise<Record<string, string>> | null = null;
+async function leftOutSource(appPath: string): Promise<string | null> {
+	if (!sourcesMap) {
+		sourcesMap = fetch(`${COPY_BASE}ae-bridge/sources.json`)
+			.then((r) => (r.ok ? r.json() : {}))
+			.catch(() => ({}));
+	}
+	const url = (await sourcesMap)[appPath];
+	return url ? keyOf(url) : null;
 }
 
 /** The name a browser saved a download under, without the " (1)" it adds to a repeat. */

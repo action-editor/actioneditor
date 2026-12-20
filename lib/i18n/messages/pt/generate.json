@@ -532,8 +532,7 @@
 		"panel": {
 			"title": "Vozes",
 			"close": "Fechar",
-			"selectPipeline": "Selecione um pipeline para escolher as vozes que ele deve usar. Você ainda pode ouvir e clonar vozes aqui.",
-			"selectPipelineArtifact": "Selecione um pipeline para escolher as vozes que ele deve usar. Você ainda pode ouvir vozes aqui."
+			"selectPipeline": "Selecione um pipeline para escolher as vozes que ele deve usar. Você ainda pode ouvir e clonar vozes aqui."
 		},
 		"preview": {
 			"previewVoice": "Ouvir voz",
@@ -542,7 +541,6 @@
 		"pipeline": {
 			"heading": "Vozes",
 			"intro": "Ouça todas as vozes Kokoro e seus clones personalizados, e marque as que este pipeline deve usar. As introduções personalizadas são geradas em segundo plano como “This is a test of [name] voice in the Action Editor”.",
-			"introArtifact": "Ouça cada voz Kokoro e marque as que este pipeline deve usar.",
 			"saySomething": "Diga algo",
 			"linePlaceholder": "Digite uma frase para ouvir esta voz…",
 			"play": "Reproduzir",

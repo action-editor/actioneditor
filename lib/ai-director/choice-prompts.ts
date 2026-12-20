@@ -51,12 +51,18 @@ function asking(text: string, topic: RegExp): boolean {
 	return /\?/.test(text) || /\b(pick|choose|which|what|want)\b/i.test(text);
 }
 
-/** The control to show under a director reply, when the reply is a choice. */
-export function directorAskForReply(text: string): DirectorAsk | null {
+/**
+ * The control to show under a director reply, when the reply is a choice.
+ * `slideChoices: false` (the tab Director, which has no storyboard flow) shows
+ * only the file picker: a reply that mentions a voice or colors there is not
+ * one of the slideshow's questions.
+ */
+export function directorAskForReply(text: string, opts: { slideChoices?: boolean } = {}): DirectorAsk | null {
 	const raw = text.trim();
 	if (!raw) return null;
 	const dumped = FILE_DUMP.test(raw);
 	const body = stripFileDump(raw);
+	if (opts.slideChoices === false) return fileAsk(raw, body, dumped);
 	if (asking(raw, /\blogo\b/i)) {
 		return { kind: "logo", text: body || "Want a logo on the slides? You can skip it." };
 	}
@@ -81,6 +87,10 @@ export function directorAskForReply(text: string): DirectorAsk | null {
 	if (asking(raw, /\b(how long|seconds long|length)\b/i) && /\b(slide|video|deck)/i.test(raw)) {
 		return { kind: "length", text: body || "How long should it run?" };
 	}
+	return fileAsk(raw, body, dumped);
+}
+
+function fileAsk(raw: string, body: string, dumped: boolean): DirectorAsk | null {
 	if (
 		dumped ||
 		/\b(which file|pick a file|choose a file|which video|pick a video|which source|file id|fileId|provider and file)\b/i.test(

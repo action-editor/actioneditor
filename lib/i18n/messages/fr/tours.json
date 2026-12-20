@@ -884,10 +884,7 @@
 		"steps": {
 			"welcome": {
 				"title": "Voix",
-				"description": "Écoutez les voix Kokoro et vos clones, cochez un kit pour le pipeline ouvert, ou enregistrez un échantillon à cloner.",
-				"artifact": {
-					"description": "Écoutez les voix Kokoro et cochez un kit pour le pipeline ouvert."
-				}
+				"description": "Écoutez les voix Kokoro et vos clones, cochez un kit pour le pipeline ouvert, ou enregistrez un échantillon à cloner."
 			},
 			"open": {
 				"title": "Ouvrir Générer",
@@ -896,18 +893,11 @@
 			},
 			"panel": {
 				"title": "Le panneau Voix",
-				"description": "Sélectionnez un pipeline pour choisir les voix qu’il utilise. Vous pouvez quand même écouter et cloner sans pipeline.",
-				"artifact": {
-					"description": "Sélectionnez un pipeline pour choisir les voix qu’il utilise. Vous pouvez écouter les voix sans pipeline."
-				}
+				"description": "Sélectionnez un pipeline pour choisir les voix qu’il utilise. Vous pouvez quand même écouter et cloner sans pipeline."
 			},
 			"preview": {
 				"title": "Écoute, kit, clones",
-				"description": "Tapez une phrase et cliquez sur Lire. Cochez des voix Kokoro ou clonées pour ce pipeline. Enregistrez un échantillon pour créer un clone.",
-				"artifact": {
-					"title": "Écoute et kit",
-					"description": "Tapez une phrase et cliquez sur Lecture. Cochez les voix Kokoro que ce pipeline doit utiliser."
-				}
+				"description": "Tapez une phrase et cliquez sur Lire. Cochez des voix Kokoro ou clonées pour ce pipeline. Enregistrez un échantillon pour créer un clone."
 			},
 			"complete": {
 				"title": "Voix prêtes",
@@ -998,10 +988,7 @@
 			},
 			"voices-button": {
 				"title": "Voix",
-				"description": "L’onglet Voix permet d’écouter les voix Kokoro, de cocher un kit pour le pipeline ouvert ou d’enregistrer un échantillon à cloner.",
-				"artifact": {
-					"description": "L’onglet Voix fait écouter les voix Kokoro et coche un kit pour le pipeline ouvert."
-				}
+				"description": "L’onglet Voix permet d’écouter les voix Kokoro, de cocher un kit pour le pipeline ouvert ou d’enregistrer un échantillon à cloner."
 			},
 			"voices-preview": {
 				"title": "Écoute et kit",
@@ -1009,7 +996,10 @@
 			},
 			"voices-clone": {
 				"title": "Clonage de voix",
-				"description": "Nouveau clone — enregistrez 5 à 10 secondes, choisissez un fichier dans la bibliothèque ou importez un audio. Nommez-le puis cliquez sur Créer un clone de voix. La première utilisation télécharge le modèle (~1,5 Go, ensuite mis en cache)."
+				"description": "Nouveau clone — enregistrez 5 à 10 secondes, choisissez un fichier dans la bibliothèque ou importez un audio. Nommez-le puis cliquez sur Créer un clone de voix. La première utilisation télécharge le modèle (~1,5 Go, ensuite mis en cache).",
+				"artifact": {
+					"description": "Nouveau clone : enregistrez 5 à 10 secondes, choisissez un fichier de la médiathèque ou importez un son, puis Créer le clone de voix. La première fois, il vous demande de télécharger le modèle de voix (environ 1,5 Go) depuis Hugging Face et de l’ajouter ici. Il reste ensuite dans ce navigateur."
+				}
 			},
 			"mcp-button": {
 				"title": "Clés API et MCP",

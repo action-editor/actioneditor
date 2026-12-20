@@ -14,7 +14,6 @@ import {
 	Plus,
 } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import {
 	useClonedVoicesStore,
 	type ClonedVoice,
@@ -48,11 +47,11 @@ function encodeWav(samples: Float32Array, sampleRate = 24000): Blob {
 type ClonedVoicesSectionProps = Parameters<typeof ClonedVoicesSectionBody>[0];
 
 /**
- * Not in the Claude artifact: a clone needs the Chatterbox model (~1.5 GB),
- * which is not carried there and cannot be downloaded with no internet.
+ * In the Claude artifact the Chatterbox model (~1.5 GB) is not carried: the
+ * first clone asks the person to download its files from Hugging Face and add
+ * them (desktop/src/artifact/added-files.ts), and this browser keeps them.
  */
 export function ClonedVoicesSection(props: ClonedVoicesSectionProps) {
-	if (isClaudeArtifact()) return null;
 	return <ClonedVoicesSectionBody {...props} />;
 }
 

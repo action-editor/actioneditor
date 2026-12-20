@@ -8,6 +8,7 @@
  */
 
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { getEditorHost } from "@/packages/editor-host";
 
 export const ARTIFACT_UNAVAILABLE_TOOLS: ReadonlySet<string> = new Set([
 	"source_add_rss_feed",
@@ -30,10 +31,20 @@ export function artifactLeavesOut(name: string): boolean {
 }
 
 /**
+ * The Director that works in the tab: the Claude artifact's, and a website
+ * guest's (nobody signed in). It reads the timeline, the files on This
+ * computer, a longer tool list, and takes several steps for one message.
+ * An account's Director has the box's open tool loop instead.
+ */
+export function tabDirector(): boolean {
+	return isClaudeArtifact() || !getEditorHost().director.accountTools;
+}
+
+/**
  * Tools a guest's tab runs with no network that the small-model allow-list
  * (agent-loop.ts GUEST_TOOL_ALLOW_LIST) leaves out to keep its pick short.
- * Claude answers the artifact's Director and reads a longer list well, so
- * there they are offered too: what the website's open tool loop reaches.
+ * Offered to the tab Director (`tabDirector`) with a line on what each does:
+ * what the website's open tool loop reaches.
  */
 export const ARTIFACT_EXTRA_TOOLS: readonly string[] = [
 	"editor_animate_text",
@@ -62,5 +73,7 @@ export const ARTIFACT_EXTRA_TOOLS: readonly string[] = [
 	"ai_list_voices",
 ];
 
-/** Steps the artifact's Director may take for one message: one tool each. */
+/** Steps the tab Director may take for one message: one tool each. */
 export const ARTIFACT_MAX_STEPS = 8;
+/** The same for a model running in this browser, slower and more likely to wander after a few steps. */
+export const BROWSER_MODEL_MAX_STEPS = 3;

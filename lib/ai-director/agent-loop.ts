@@ -10,7 +10,9 @@ import { getEditorHost } from "@/packages/editor-host";
 import { matchPluginTools, type PluginToolMatch } from "../desktop/plugin-tool-match";
 import { activePluginToolDescriptors, activePluginTools, looksLikePluginTool, pluginToolLines, toolLabelForChat } from "../desktop/plugin-tools";
 import { isClaudeArtifact } from "../llm/backends/claude-plan-backend";
-import { ARTIFACT_EXTRA_TOOLS, ARTIFACT_MAX_STEPS, artifactLeavesOut } from "./artifact-tools";
+import { ARTIFACT_EXTRA_TOOLS, ARTIFACT_MAX_STEPS, artifactLeavesOut, BROWSER_MODEL_MAX_STEPS, tabDirector } from "./artifact-tools";
+import { type DirectorClipFile } from "./clip-sources";
+import { filesNamedIn } from "./named-files";
 import { completeDirectorPrompt, type DirectorCompleteOpts } from "./director-complete";
 import { BUILTIN_AI_ID, getDirectorModelChoice, isBrowserDirectorChoice, resolveDirectorModelChoice } from "./model-choice";
 import { OWN_KEY_DIRECTOR_ID } from "../llm/own-keys/uses";
@@ -388,9 +390,12 @@ export const BROWSER_TOOL_ALLOW_LIST = [
 const NEW_VIDEO_RULE =
 	"A picture, logo, icon or shape you are asked to draw: editor_add_svg, with SVG markup you write. editor_add_media is only for a file that already exists. clip_generate_ideas and clip_list_ideas are only for a video file named in NOTES; never for a new video. A new video with a voiceover and no source file: editor_add_voiceover, with a script you write for the length asked.";
 
-/** The Claude artifact builds a slideshow in the tab: its storyboard flow needs slide_plan, a server tool. */
+/**
+ * The tab Director builds a slideshow in the tab: the storyboard flow needs slide_plan, a server tool.
+ * editor_make_slideshow builds it from the slide designs Generate Ideas Now uses.
+ */
 const ARTIFACT_SLIDESHOW_RULE =
-	" A slideshow or slide deck: no tool here builds a designed deck (that is Sources → a document with the notes → Generate Ideas Now, in this browser). Build it as text slides: editor_add_text for the first slide now, one slide per step, each after the last, and a voiceover after (editor_add_voiceover) when asked.";
+	" A slideshow, slide deck or video made of slides from notes or a topic: editor_make_slideshow, with a title, a hook and the points you write from the notes (it saves the new video and opens it); then a voiceover (editor_add_voiceover) only when asked.";
 
 /** For a guest's list, whose media_understand can look at the canvas (lib/ai-director/guest-tools.ts: canvasTimes). */
 const LOOK_AT_CANVAS_RULE =
@@ -445,6 +450,7 @@ export const GUEST_TOOL_ALLOW_LIST = [
 	"editor_add_voiceover",
 	"editor_export_video",
 	"editor_import_pptx",
+	"editor_make_slideshow",
 	"clip_generate_ideas",
 	"clip_list_ideas",
 	"generate_social_meta",
@@ -478,8 +484,9 @@ export const GUEST_TOOL_ALLOW_LIST = [
 export function toolAllowListNow(): readonly string[] {
 	const listed: readonly string[] = !getEditorHost().director.accountTools ? GUEST_TOOL_ALLOW_LIST : BROWSER_TOOL_ALLOW_LIST;
 	// The Claude artifact refuses the tools that need the internet: they are not offered there.
-	// It offers the tab's other editing tools as well: Claude reads the longer list.
-	const fixed = isClaudeArtifact()
+	// The tab Director (the artifact's, a website guest's) offers the tab's other editing tools as well,
+	// each with a line on what it does.
+	const fixed = tabDirector()
 		? [...listed.filter((name) => !artifactLeavesOut(name)), ...ARTIFACT_EXTRA_TOOLS.filter((name) => !listed.includes(name))]
 		: listed;
 	const plugins = activePluginToolDescriptors().map((t) => t.name);
@@ -614,6 +621,8 @@ export interface ConstrainedTurnOpts {
 	 * line that points at them.
 	 */
 	offer?: PluginToolMatch | null;
+	/** The files on offer for this message (picked, the pipeline's, or This computer's): a file the message names is used alone. */
+	files?: readonly DirectorClipFile[];
 	/** The tool the message already settles (a guest's deck import, `asksForDeckImport`): no pick is asked for. */
 	tool?: string;
 	signal?: AbortSignal;
@@ -628,8 +637,15 @@ export interface ConstrainedTurnOpts {
 export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<DirectorAgentTurn> {
 	const complete = (step: DirectorCompleteOpts) =>
 		completeDirectorPrompt({ ...step, signal: opts.signal, onStatus: opts.onStatus });
-	const timeline = isClaudeArtifact() ? await artifactTimelineNote() : "";
-	const notes = `${opts.transcript.trim() ? `NOTES:\n${opts.transcript.trim()}\n\n` : ""}${timeline}`;
+	const tab = tabDirector();
+	const timeline = tab ? await artifactTimelineNote() : "";
+	// A file the message names ("the best moments in interview-169.mp4"): that file only.
+	// The person's own words: the message also carries the file list.
+	const namedFiles = filesNamedIn(opts.request, opts.files ?? []);
+	const namedNote = namedFiles.length
+		? `THE MESSAGE NAMES ${namedFiles.length === 1 ? "THIS FILE" : "THESE FILES"} (work on ${namedFiles.length === 1 ? "it" : "them"} only):\n${namedFiles.map((f) => `- ${f.name} (provider: ${f.provider}, fileId: ${f.fileId})`).join("\n")}\n\n`
+		: "";
+	const notes = `${opts.transcript.trim() ? `NOTES:\n${opts.transcript.trim()}\n\n` : ""}${namedNote}${timeline}`;
 	const prior = historyBlock(opts.history);
 	let pick: ToolPick;
 	opts.onStatus?.("Choosing what to do…");
@@ -649,7 +665,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		pick = await completeStructuredWith(complete, {
 			prompt: named
 				? `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${offeredToolsNote(allow)}TOOLS: ${allow.join(", ")}\nPick the one tool that does this, or set tool to null and ask one short question when none of them does what was asked. Reply with JSON only: {"tool":"${allow[0]}","question":null}`
-				: `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${pluginToolsNote()}${likely}TOOLS: ${allow.join(", ")}\n${isClaudeArtifact() ? await artifactToolLines(allow) : ""}${NEW_VIDEO_RULE}${isClaudeArtifact() ? ARTIFACT_SLIDESHOW_RULE : ""}${pageTools ? `${LOOK_AT_CANVAS_RULE}${DECK_RULE}` : ""}\nPick the one tool that does this, or set tool to null and ask one short question when a pipeline, a file, or the exact edit is missing. Reply with JSON only: {"tool":"<one name from TOOLS>","question":null}`,
+				: `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${pluginToolsNote()}${likely}TOOLS: ${allow.join(", ")}\n${tab ? await artifactToolLines(allow) : ""}${NEW_VIDEO_RULE}${tab ? ARTIFACT_SLIDESHOW_RULE : ""}${pageTools ? `${LOOK_AT_CANVAS_RULE}${DECK_RULE}` : ""}\nPick the one tool that does this, or set tool to null and ask one short question when a pipeline, a file, or the exact edit is missing. Reply with JSON only: {"tool":"<one name from TOOLS>","question":null}`,
 			// The question it may ask is shown to the user, so it is in their language.
 			systemPrompt: withDirectorLanguage(PICK_SYSTEM),
 			maxTokens: 120,
@@ -711,13 +727,14 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		if ("reply" in choice) return { reply: choice.reply, transcript: opts.transcript, waiting: true, slideDraft: null };
 		return runDeckImport(choice.args, opts);
 	}
-	// In the artifact there is no review queue on our server: social copy is written for the open video.
-	if (isClaudeArtifact() && tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
+	if (namedFiles.length) args = pinNamedFiles(args, namedFiles, schemaFields(inputSchema));
+	// The tab Director has no review queue on our server: social copy is written for the open video.
+	if (tab && tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
 		args = await artifactSocialMetaArgs(args, opts.message);
 	}
 	// A plugin's tool is named with its plugin, every time it runs.
 	opts.onStatus?.(`Running ${toolLabelForChat(tool)}…`);
-	const result = await runDirectorMcpTool(tool, args, isClaudeArtifact() ? { detailLimit: 4000 } : undefined);
+	const result = await runDirectorMcpTool(tool, args, tab ? { detailLimit: 4000 } : undefined);
 	const transcript = clipDirectorTranscript([opts.transcript, result.detail].filter(Boolean).join("\n"));
 	const backgroundJobs = backgroundJobsFromDetails([result.detail]);
 	if (backgroundJobs.length > 0) {
@@ -729,20 +746,69 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 			slideDraft: null,
 		};
 	}
-	if (!isClaudeArtifact()) return { reply: result.summary, transcript, waiting: !result.ok, slideDraft: null };
-	// The artifact's Director goes on until the message is done, as the website's tool loop does.
+	if (!tab) return { reply: result.summary, transcript, waiting: !result.ok, slideDraft: null };
+	// The tab Director goes on until the message is done, as the website's tool loop does.
 	const done = [artifactStepLine(tool, args, result)];
 	let last = result;
-	for (let step = 1; last.ok && step < ARTIFACT_MAX_STEPS; step++) {
+	// A new slideshow is saved, then opened here: the steps after it edit it.
+	const openMade = async (made: typeof result, madeBy: string) => {
+		if (madeBy !== "editor_make_slideshow" || !made.ok) return made;
+		const raw = rawToolResult(made) as { templateId?: unknown } | undefined;
+		const templateId = typeof raw?.templateId === "string" ? raw.templateId : "";
+		if (!templateId) return made;
+		opts.onStatus?.(`Running ${toolLabelForChat("editor_open")}…`);
+		const openArgs = { templateId, ...(opts.pipelineId ? { pipelineId: opts.pipelineId } : {}) };
+		const opened = await runDirectorMcpTool("editor_open", openArgs, { detailLimit: 4000 });
+		done.push(artifactStepLine("editor_open", openArgs, opened));
+		return opened;
+	};
+	last = await openMade(result, tool);
+	const maxSteps = (await browserModelNow()) ? BROWSER_MODEL_MAX_STEPS : ARTIFACT_MAX_STEPS;
+	for (let step = 1; last.ok && step < maxSteps; step++) {
 		const next = await artifactNextStep(complete, opts, allow, done);
 		if (!next) break;
 		opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
-		last = await runDirectorMcpTool(next.tool, next.args, { detailLimit: 4000 });
-		done.push(artifactStepLine(next.tool, next.args, last));
+		const nextArgs = namedFiles.length ? pinNamedFiles(next.args, namedFiles, schemaFields(await fetchToolInputSchema(next.tool))) : next.args;
+		last = await runDirectorMcpTool(next.tool, nextArgs, { detailLimit: 4000 });
+		done.push(artifactStepLine(next.tool, nextArgs, last));
+		last = await openMade(last, next.tool);
 	}
 	const steps = done.join("\n");
-	const reply = await artifactToolReply(complete, opts.message, done.length > 1 ? "these steps" : tool, steps, last.ok ? result.summary : last.summary);
+	const reply = await artifactToolReply(complete, opts.request, done.length > 1 ? "these steps" : tool, steps, last.ok ? result.summary : last.summary);
 	return { reply, transcript: clipDirectorTranscript([opts.transcript, steps].filter(Boolean).join("\n")), waiting: !last.ok, slideDraft: null };
+}
+
+/** A model in this browser answers this turn (not Claude in the artifact, nor a guest's own key). */
+async function browserModelNow(): Promise<boolean> {
+	if (isClaudeArtifact()) return false;
+	return isBrowserDirectorChoice(await resolveDirectorModelChoice());
+}
+
+/**
+ * The files a message named, put in the arguments the model wrote: a clip job
+ * takes one file, a search a list. Arguments without a file field stay as written.
+ */
+export function pinNamedFiles(
+	args: Record<string, unknown>,
+	named: readonly DirectorClipFile[],
+	fields: ReadonlySet<string>,
+): Record<string, unknown> {
+	if (!named.length) return args;
+	const out = { ...args };
+	if (fields.has("fileIds")) out.fileIds = [...new Set(named.map((f) => f.fileId))];
+	if (fields.has("fileId")) {
+		out.fileId = named[0].fileId;
+		if (fields.has("provider") && named[0].provider) out.provider = named[0].provider;
+		delete out.sourceVideoUrl;
+		if (fields.has("sourceVideoName")) out.sourceVideoName = named[0].name;
+	}
+	return out;
+}
+
+/** The argument names a tool's input schema lists. */
+function schemaFields(schema: Record<string, unknown> | null): ReadonlySet<string> {
+	const props = schema?.properties;
+	return new Set(props && typeof props === "object" ? Object.keys(props) : []);
 }
 
 /** One step the artifact's Director took: the tool, what it was given, and what came back. */

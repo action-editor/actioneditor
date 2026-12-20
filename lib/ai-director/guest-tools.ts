@@ -743,6 +743,51 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		},
 	},
 	{
+		name: "editor_make_slideshow",
+		description:
+			"A designed slideshow video from notes or a topic, built with the slide designs Generate Ideas Now uses: a title slide with the hook under it, one slide per point, and a closing call to action when given. Saved on this device as a new video; open it with editor_open (templateId). Write the words yourself from the person's notes: short lines, no markdown.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				title: { type: "string", description: "The video's title, on the first slide." },
+				hook: { type: "string", description: "One sentence under the title that makes people watch." },
+				points: {
+					type: "array",
+					items: { type: "string" },
+					minItems: 1,
+					maxItems: 12,
+					description: "One short line per slide, in order (a slide per point).",
+				},
+				cta: { type: "string", description: "The closing slide's call to action. Left out: no closing slide." },
+				ratio: { type: "string", enum: ["9:16", "16:9", "1:1", "4:5"], description: "The video's shape. Default 9:16." },
+			},
+			required: ["title", "points"],
+		},
+		run: async (args) => {
+			const title = str(args.title);
+			const points = (strList(args.points) ?? []).slice(0, 12);
+			if (!title || points.length === 0) throw new Error("A slideshow needs a title and at least one point.");
+			const ratio = ["9:16", "16:9", "1:1", "4:5"].includes(str(args.ratio)) ? str(args.ratio) : "9:16";
+			const { ideaTemplate } = await import("@/lib/pipeline/agent/local-idea-template");
+			const { newLocalTemplateId, writeLocalTemplate } = await import("@/packages/actioneditor-editor/services/local-projects");
+			const built = ideaTemplate(
+				{ title, hook: str(args.hook), points, caption: "", source: "AI Director", ctaLine: str(args.cta) || undefined, from: "model" },
+				ratio,
+			);
+			const row = await writeLocalTemplate({ id: newLocalTemplateId(), name: built.name, edit: built.edit, background: true });
+			return {
+				ok: true,
+				templateId: row.id,
+				name: built.name,
+				ratio,
+				slides: built.slideCount,
+				durationSec: Number(built.durationSec.toFixed(1)),
+				savedTo: "this device",
+				nextStep: { tool: "editor_open", args: { templateId: row.id }, label: "Open the new slideshow in the editor." },
+			};
+		},
+	},
+	{
 		name: "ai_list_voices",
 		description: "The voices that speak on this device (Kokoro), by language.",
 		inputSchema: {

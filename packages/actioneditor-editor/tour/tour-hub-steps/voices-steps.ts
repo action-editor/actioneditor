@@ -4,7 +4,6 @@ import { closeToolbarPanels, ensureGenerateTab } from "../tour-prelude";
 const VOICES_STEPS: TourStep[] = [
   {
     id: "welcome",
-    artifact: { description: "Preview Kokoro voices and tick a kit for the open pipeline." },
     target: null,
     title: "Voices",
     description:
@@ -24,7 +23,6 @@ const VOICES_STEPS: TourStep[] = [
   },
   {
     id: "panel",
-    artifact: { description: "Select a pipeline to choose which voices it draws from. You can still preview voices without one." },
     target: "[data-tour='voices-panel']",
     title: "The Voices Panel",
     description:
@@ -34,7 +32,6 @@ const VOICES_STEPS: TourStep[] = [
   },
   {
     id: "preview",
-    artifact: { title: "Preview & Kit", description: "Type a line and Play. Tick the Kokoro voices this pipeline should draw from." },
     target: "[data-tour='voices-preview']",
     title: "Preview, Kit, Clones",
     description:

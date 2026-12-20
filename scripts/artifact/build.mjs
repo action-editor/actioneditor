@@ -478,12 +478,19 @@ if (SHARED) {
 			also: (p) => p === "onnx/encoder_model_quantized.onnx" || p === "onnx/decoder_model_merged_quantized.onnx",
 		},
 		{ repo: "Xenova/clip-vit-base-patch32", revision: "6b7c523703ae26e39be4b03774966f8571c7f523" },
+		// Voice cloning's configs and tokenizer only (30 KB): its weights (about 1.5 GB) are added by the
+		// person the first time (desktop/src/artifact/added-files.ts lists them together).
+		{ repo: "onnx-community/chatterbox-ONNX", revision: "main" },
 		{ repo: "Snowflake/snowflake-arctic-embed-m-v2.0", revision: "95c2741480856aa9666782eb4afe11959938017f" },
 	];
 	// What transformers.js asks a repository for besides the weights.
 	const WANTED = new Set(["config.json", "tokenizer.json", "tokenizer_config.json", "preprocessor_config.json", "generation_config.json"]);
 	const CACHE = path.join(ROOT, "node_modules", ".cache", "ae-artifact-hf");
 	const map = {};
+	// Every file each repository holds, so the bridge answers a request for one it lacks as the hub
+	// does (404): transformers.js probes for optional files (Chatterbox asked for onnx/model.onnx),
+	// which the artifact would otherwise ask the person to download (added-files.ts: hubFileMissing).
+	const trees = {};
 	for (const { repo, revision, also } of HF_MODELS) {
 		const listFile = path.join(CACHE, repo, revision, ".tree.json");
 		if (!fs.existsSync(listFile)) {
@@ -492,7 +499,9 @@ if (SHARED) {
 			fs.mkdirSync(path.dirname(listFile), { recursive: true });
 			fs.writeFileSync(listFile, await res.text());
 		}
-		const files = JSON.parse(fs.readFileSync(listFile, "utf8")).filter((f) => f.type === "file" && ((!f.lfs && WANTED.has(f.path)) || also?.(f.path)));
+		const tree = JSON.parse(fs.readFileSync(listFile, "utf8")).filter((f) => f.type === "file");
+		trees[`${repo}@${revision}`] = tree.map((f) => f.path);
+		const files = tree.filter((f) => (!f.lfs && WANTED.has(f.path)) || also?.(f.path));
 		for (const f of files) {
 			const cached = path.join(CACHE, repo, revision, f.path);
 			if (!fs.existsSync(cached)) {
@@ -524,6 +533,7 @@ if (SHARED) {
 		}
 	}
 	fs.writeFileSync(path.join(OUT, "ae-bridge", "hf-files.json"), JSON.stringify(map));
+	fs.writeFileSync(path.join(OUT, "ae-bridge", "hf-trees.json"), JSON.stringify(trees));
 	say(`${Object.keys(map).length} Hugging Face files carried (ae-bridge/hf-files.json)`);
 }
 if (Object.keys(stored).length) say(`${Object.keys(stored).length} files stored in parts: ${Object.entries(stored).map(([f, n]) => `${f}${n > 1 ? ` (${n})` : ""}`).join(", ")}`);
