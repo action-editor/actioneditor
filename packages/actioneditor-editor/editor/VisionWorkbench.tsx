@@ -25,6 +25,7 @@ import {
 } from "@/lib/source/vision/details-shape";
 import { searchCloudFile } from "../services/file-moment-search";
 import { LOCAL_PROVIDER } from "../services/local-vision";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { WHOLE_SHARE } from "@/lib/media/search/coverage";
 import { useObjectLabel } from "./use-object-label";
 import { getEditorHost } from "@/packages/editor-host";
@@ -484,7 +485,7 @@ export function VisionWorkbench({
 					onChange={onReframeChange}
 					track={reframeTrack}
 					speakersStatus={fileStatus?.passes?.speakers ?? overview?.status.speakers}
-					speakersFile={isLocal || !getEditorHost().libraries.account ? undefined : indexFile}
+					speakersFile={isLocal ? (isClaudeArtifact() ? indexFile : undefined) : !getEditorHost().libraries.account ? undefined : indexFile}
 					onSpeakersAsked={refreshVisionStatus}
 					snapshot={snapshot}
 					rows={details.rowsNear}

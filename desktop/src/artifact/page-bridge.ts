@@ -80,11 +80,15 @@ const SPLIT: Record<string, number> = typeof __AE_STORED__ === "object" ? __AE_S
 declare const __AE_ALIAS__: Record<string, string>;
 /** A file the copy answers with a byte-identical one it carries (build.mjs: SHARED_ALIASES). */
 const ALIAS: Record<string, string> = typeof __AE_ALIAS__ === "object" ? __AE_ALIAS__ : {};
+declare const __AE_GZIP__: string[];
+/** Files of those whose one part is gzipped (build.mjs: SHARED_GZIP): unpacked as they are read. */
+const GZIP = new Set<string>(typeof __AE_GZIP__ === "object" ? __AE_GZIP__ : []);
 const MIME_BY_EXT: Record<string, string> = {
 	wasm: "application/wasm",
 	js: "text/javascript",
 	mjs: "text/javascript",
 	json: "application/json",
+	txt: "text/plain; charset=utf-8",
 	gz: "application/gzip",
 	vrm: "model/gltf-binary",
 	glb: "model/gltf-binary",
@@ -117,6 +121,10 @@ async function joinParts(key: string): Promise<Response> {
 		),
 	);
 	const type = MIME_BY_EXT[key.split(".").pop() || ""] || "application/octet-stream";
+	if (GZIP.has(key)) {
+		const body = new Blob(parts).stream().pipeThrough(new DecompressionStream("gzip"));
+		return new Response(body, { status: 200, headers: { "content-type": type } });
+	}
 	return new Response(new Blob(parts, { type }), { status: 200, headers: { "content-type": type } });
 }
 
@@ -654,9 +662,10 @@ const SPLIT = ${JSON.stringify(SPLIT)};
 const MIME = ${JSON.stringify(MIME_BY_EXT)};
 const LOCAL = ${JSON.stringify(LOCAL)};
 const ALIAS = ${JSON.stringify(ALIAS)};
+const GZIP = new Set(${JSON.stringify([...GZIP])});
 const localKey = (v) => { let u; try { u = new URL(v, TARGET); } catch { return null; } if (u.origin !== ORIGIN || u.protocol === "blob:") return null; const p = decodeURIComponent(u.pathname); const k = p.startsWith(BASE) ? p.slice(BASE.length) : p.replace(/^\\/+/, ""); return LOCAL[k] !== undefined ? k : null; };
 const splitKey = (v) => { let u; try { u = new URL(v, TARGET); } catch { return null; } if (u.origin !== ORIGIN || u.protocol === "blob:") return null; const p = decodeURIComponent(u.pathname); const o = p.startsWith(BASE) ? p.slice(BASE.length) : p.replace(/^\\/+/, ""); const k = ALIAS[o] || o; return SPLIT[k] ? k : null; };
-const joinParts = async (k) => { const parts = await Promise.all(Array.from({ length: SPLIT[k] }, (_, i) => nativeFetch(ORIGIN + BASE + k + ".ae" + i + ".wasm").then((r) => { if (!r.ok) throw new TypeError("Failed to fetch"); return r.blob(); }))); const type = MIME[k.split(".").pop()] || "application/octet-stream"; return new Response(new Blob(parts, { type }), { status: 200, headers: { "content-type": type } }); };
+const joinParts = async (k) => { const parts = await Promise.all(Array.from({ length: SPLIT[k] }, (_, i) => nativeFetch(ORIGIN + BASE + k + ".ae" + i + ".wasm").then((r) => { if (!r.ok) throw new TypeError("Failed to fetch"); return r.blob(); }))); const type = MIME[k.split(".").pop()] || "application/octet-stream"; if (GZIP.has(k)) return new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream("gzip")), { status: 200, headers: { "content-type": type } }); return new Response(new Blob(parts, { type }), { status: 200, headers: { "content-type": type } }); };
 self.fetch = (input, init) => {
   const raw = input instanceof Request ? input.url : input instanceof URL ? input.href : String(input);
   const abs = (() => { try { return new URL(raw, TARGET).href; } catch { return raw; } })();

@@ -938,8 +938,10 @@
 			"running": "Ricerca di chi parla in corso. L’opzione per seguirli appare qui al termine.",
 			"skipped": "Non è stato trovato parlato in questo video, quindi non c’è nessuno che parla da seguire.",
 			"noMatch": "Nessuno che parla qui è stato associato a un volto.",
+			"doneLocal": "Chi parla è nella trascrizione: ogni riga indica quale parlante la dice.",
 			"failed": "La ricerca di chi parla non è riuscita.",
 			"intro": "Trova chi parla per seguire ogni persona che parla, passando dall’una all’altra, e per mostrare l’immagine intera quando chi parla è solo una miniatura accanto a uno schermo condiviso. Viene eseguito su una macchina di visione e richiede diversi minuti per un’ora di video.",
+			"introLocal": "Trova chi parla per segnare ogni riga della trascrizione come Parlante 1, Parlante 2 e così via. Avviene su questo computer solo dal suono, quindi nessun volto viene associato a una voce.",
 			"tryAgain": "Riprova",
 			"find": "Trova chi parla"
 		}

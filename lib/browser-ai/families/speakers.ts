@@ -14,8 +14,11 @@ export const speakersFamily: FamilySpec = {
 	singleVariant: true,
 	load: async (_variant, { onProgress, signal }) => {
 		// Asked where the work started (browser-speakers/client.ts); here only checked.
-		const [{ guardDownload }, { speakersDownloadTarget }] = await Promise.all([import("../download-consent"), import("../model-downloads")]);
-		await guardDownload(speakersDownloadTarget(), signal);
+		// The Claude artifact carries the two models (scripts/artifact/build.mjs): nothing to ask.
+		if (!(await import("@/lib/llm/backends/claude-plan-backend")).isClaudeArtifact()) {
+			const [{ guardDownload }, { speakersDownloadTarget }] = await Promise.all([import("../download-consent"), import("../model-downloads")]);
+			await guardDownload(speakersDownloadTarget(), signal);
+		}
 		const { loadSpeakerModels } = await import("@/packages/actioneditor-editor/services/browser-speakers/client");
 		await loadSpeakerModels({ onProgress, signal });
 	},

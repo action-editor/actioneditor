@@ -938,8 +938,10 @@
 			"running": "Finding who is talking. Following them shows up here when it finishes.",
 			"skipped": "No speech was found in this video, so there is nobody talking to follow.",
 			"noMatch": "Nobody talking here could be matched to a face.",
+			"doneLocal": "Who is talking is in the transcript: each line says which speaker says it.",
 			"failed": "Finding who is talking failed.",
 			"intro": "Find who is talking to follow each speaker, cutting between them, and to show the whole picture when the speaker is only a thumbnail beside a shared screen. It runs on a vision box and takes several minutes for an hour of video.",
+			"introLocal": "Find who is talking to label each line of the transcript Speaker 1, Speaker 2 and so on. It runs on this computer from the sound alone, so no face is matched to a voice.",
 			"tryAgain": "Try again",
 			"find": "Find who is talking"
 		}

@@ -938,8 +938,10 @@
 			"running": "Procurando quem está falando. A opção de segui-los aparece aqui quando terminar.",
 			"skipped": "Nenhuma fala foi encontrada neste vídeo, então não há ninguém falando para seguir.",
 			"noMatch": "Ninguém falando aqui pôde ser associado a um rosto.",
+			"doneLocal": "Quem está falando já está na transcrição: cada linha indica qual falante a diz.",
 			"failed": "Falha ao procurar quem está falando.",
 			"intro": "Encontre quem está falando para seguir cada pessoa que fala, alternando entre elas, e para mostrar a imagem inteira quando quem fala é só uma miniatura ao lado de uma tela compartilhada. Roda em uma máquina de visão e leva vários minutos para cada hora de vídeo.",
+			"introLocal": "Descubra quem está falando para marcar cada linha da transcrição como Falante 1, Falante 2 e assim por diante. Isso é feito neste computador só pelo som, então nenhum rosto é associado a uma voz.",
 			"tryAgain": "Tentar novamente",
 			"find": "Encontrar quem está falando"
 		}

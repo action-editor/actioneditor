@@ -101,6 +101,8 @@ export interface LocalSourceRecord {
 	mediaIds?: string[];
 	/** What the vision models in this browser saw in the file, if it was indexed here. */
 	vision?: LocalVisionIndex | null;
+	/** Who is talking, found in this browser from the sound alone (services/local-speakers.ts; the Claude artifact). */
+	speakers?: LocalSpeakers | null;
 	/** The file's speech cards as a model in this browser left them: checked cuts, summaries, roles, topics, links. */
 	cards?: SavedCards | null;
 }
@@ -165,6 +167,19 @@ export interface LocalVisionIndex {
 	momentsModel?: string | null;
 	/** Why the captions pass failed or was skipped. */
 	momentsError?: string;
+}
+
+/**
+ * Who is talking in a file, from its sound alone: the voice separator's turns
+ * (lib/source/vision/speaker-shots.ts SpeakerTurn), with no face matched to a voice.
+ */
+export interface LocalSpeakers {
+	status: "running" | "done" | "failed";
+	updatedAt: number;
+	turns?: Array<{ voice: number; start: number; end: number }>;
+	/** How many voices were heard. */
+	voices?: number;
+	error?: string;
 }
 
 /** The last still (seconds) whose rows are saved, as the tab's indexer counts them (lib/source/vision/shared/index-resume.ts). */
@@ -1075,6 +1090,12 @@ export async function updateLocalSourceVision(
 /** What a model wrote on the file's cards. Quiet: the file list does not change. */
 export async function setLocalSourceCards(id: string, cards: SavedCards | null): Promise<void> {
 	await writeRecord(id, (row) => ({ ...row, cards }));
+}
+
+/** Who is talking in a file (services/local-speakers.ts). Shown at once: the file's preview reads it. */
+export async function setLocalSourceSpeakers(id: string, speakers: LocalSpeakers | null): Promise<void> {
+	await writeRecord(id, (row) => ({ ...row, speakers }));
+	emit();
 }
 
 /** What a data import (services/local-source-bundle.ts) may put on a file. */

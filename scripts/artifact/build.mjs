@@ -450,8 +450,13 @@ if (SHARED) {
 // files, so those are still asked for. Fetched once into node_modules/.cache.
 if (SHARED) {
 	const HF_MODELS = [
-		// Every Kokoro voice too (55 files, ~29 MB): each is a separate add otherwise, after the model.
-		{ repo: "onnx-community/Kokoro-82M-v1.0-ONNX", revision: "main", also: (p) => /^voices\/[^/]+\.bin$/.test(p) },
+		// Kokoro's configs only: the model and each voice (27 MiB for all 55) are added by the person,
+		// so the voice separator's models fit (below).
+		{ repo: "onnx-community/Kokoro-82M-v1.0-ONNX", revision: "main" },
+		// Who is talking from the sound alone (services/local-speakers.ts): the separator's two models
+		// (44 MiB) at the commits lib/source/vision/shared/speakers-models.ts pins.
+		{ repo: "csukuangfj/sherpa-onnx-pyannote-segmentation-3-0", revision: "9403a6902bb58e3d5ae8c7e77c3422de279db2e0", also: (p) => p === "model.onnx" },
+		{ repo: "csukuangfj/speaker-embedding-models", revision: "0743f301363dec56491a490f6d6cbc9d67f9a3bf", also: (p) => p === "nemo_en_titanet_small.onnx" },
 		// The shared copy transcribes with Whisper base only (small, small.en and tiny.en are never loaded there) (timestamped, every language), weights and all
 		// (22 + 51 MiB in parts): small's 238 MiB does not fit the 256 MiB an artifact may hold.
 		// public/cfs-web/stt-model.js loads it on the processor there (forceWasm, repo).
@@ -562,6 +567,37 @@ if (SHARED) {
 	say(`${sheets.length} of ${families.length} Google font families in fonts/google/fonts.css (${(all.length / 1048576).toFixed(1)} MB)`);
 }
 
+// 5c. Room in the shared copy. Kokoro's English dictionaries (14.7 MiB of text) are kept gzipped as
+// <path>.ae0.wasm and unpacked as they are read (page-bridge.ts: GZIP); moved out, they could not be
+// added, as a browser opens a text file instead of saving it. The whiteboard hands' pictures are only
+// the picker's thumbnails (SVGSection.tsx; the animation draws the .svg files): 1536 px wide, 14 MiB.
+const SHARED_GZIP = [];
+if (SHARED) {
+	for (const rel of [
+		"generated/speech-g2p/misaki/us_gold.json",
+		"generated/speech-g2p/misaki/us_silver.json",
+		"generated/speech-g2p/misaki/gb_gold.json",
+		"generated/speech-g2p/misaki/gb_silver.json",
+		"generated/speech-g2p/headtts/en-us.txt",
+	]) {
+		const file = path.join(OUT, rel);
+		if (!fs.existsSync(file)) continue;
+		fs.writeFileSync(`${file}.ae0.wasm`, zlib.gzipSync(fs.readFileSync(file), { level: 9 }));
+		fs.rmSync(file);
+		stored[rel] = 1;
+		SHARED_GZIP.push(rel);
+	}
+	const hands = path.join(OUT, "whiteboard-hands");
+	if (fs.existsSync(hands)) {
+		const sharp = (await import("sharp")).default;
+		for (const name of fs.readdirSync(hands).filter((n) => n.endsWith(".png"))) {
+			const file = path.join(hands, name);
+			const small = await sharp(file).resize({ width: 256, withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
+			fs.writeFileSync(file, small);
+		}
+	}
+}
+
 // 6. The bridge (with the pack index) and the helper.
 const version = JSON.parse(fs.readFileSync(path.join(ROOT, "desktop", "package.json"), "utf8")).version;
 await build({
@@ -594,7 +630,7 @@ await build({
 	format: "iife",
 	target: "chrome120",
 	minify: true,
-	define: { __AE_VERSION__: JSON.stringify(version), __AE_VFS__: "{}", __AE_STORED__: JSON.stringify(stored), __AE_ALIAS__: JSON.stringify(SHARED_ALIASES), __AE_LOCAL__: JSON.stringify(local), __AE_SIDECAR_SHA256__: JSON.stringify(sidecarSha256) },
+	define: { __AE_VERSION__: JSON.stringify(version), __AE_VFS__: "{}", __AE_STORED__: JSON.stringify(stored), __AE_ALIAS__: JSON.stringify(SHARED_ALIASES), __AE_GZIP__: JSON.stringify(SHARED_GZIP), __AE_LOCAL__: JSON.stringify(local), __AE_SIDECAR_SHA256__: JSON.stringify(sidecarSha256) },
 	outfile: path.join(OUT, "ae-bridge/bridge.js"),
 	logLevel: "warning",
 });

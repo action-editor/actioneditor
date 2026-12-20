@@ -25,6 +25,7 @@ import {
 } from "@/lib/source/vision/reframe-options";
 import { buildShots, canFollowTalking, cutAt, type SpeakerCut, speakerCuts } from "@/lib/source/vision/speaker-shots";
 import { enqueueSourceVision, type VisionEnqueueFile } from "./use-source-vision";
+import { LOCAL_PROVIDER } from "../services/local-vision";
 import { useObjectLabel } from "./use-object-label";
 import { useVideoClock } from "./use-video-clock";
 
@@ -483,10 +484,15 @@ function FindSpeakers({
 	const t = useTranslations("editorPanelsB.visionReframe.speakers");
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
+	const [progress, setProgress] = useState<string | null>(null);
 	const note = "text-11px text-text-muted";
-	if (status === "running") return <p className={note}>{t("running")}</p>;
+	// A file of this computer, in the Claude artifact (VisionWorkbench passes one only there):
+	// who is talking from the sound alone, in this tab (services/local-speakers.ts).
+	const local = file?.provider === LOCAL_PROVIDER;
+	if (status === "running") return <p className={note}>{local && progress ? progress : t("running")}</p>;
 	if (status === "skipped") return <p className={note}>{t("skipped")}</p>;
 	if (status === "done") {
+		if (local) return <p className={note}>{t("doneLocal")}</p>;
 		// The rows near the playhead may have no turns yet, or no voice matched a face.
 		return hasCut ? null : <p className={note}>{t("noMatch")}</p>;
 	}
@@ -495,13 +501,23 @@ function FindSpeakers({
 		<div className="space-y-1">
 			<p className={note}>
 				{status === "failed" ? `${t("failed")} ` : ""}
-				{t("intro")}
+				{local ? t("introLocal") : t("intro")}
 			</p>
 			<button
 				type="button"
 				disabled={busy}
 				onClick={async () => {
 					setBusy(true);
+					setMessage(null);
+					if (local) {
+						const { findLocalSpeakers } = await import("../services/local-speakers");
+						const out = await findLocalSpeakers(file.fileId, { onProgress: (p) => setProgress(p.message) });
+						setMessage(out.ok ? null : `${t("failed")} ${out.message ?? ""}`.trim());
+						setProgress(null);
+						setBusy(false);
+						onAsked?.();
+						return;
+					}
 					// A press, like VisionIndexControl's: only the who-is-talking pass, for this file.
 					const out = await enqueueSourceVision({ files: [file], speakers: "only" });
 					setMessage(out.message ?? null);

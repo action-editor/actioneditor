@@ -429,6 +429,37 @@ export interface TabSpeakersResult {
 	files: Array<Record<string, unknown>>;
 }
 
+/**
+ * Who is talking in a file of this computer, from its sound alone: the voice
+ * separator's turns, with no face matched to any voice (the face models do not
+ * fit in the Claude artifact; services/local-speakers.ts runs it there). The
+ * separator's models are carried by the artifact, so nothing is asked first.
+ */
+export async function localSpeakersOf(
+	file: Blob,
+	onProgress: (p: { progress: number; message: string }) => void,
+	signal?: AbortSignal,
+): Promise<{ turns: Array<{ voice: number; start: number; end: number }>; voices: number; durationSec: number }> {
+	const { registerDefaultFamilies } = await import("@/lib/browser-ai/families");
+	await registerDefaultFamilies();
+	onProgress({ progress: 2, message: "Reading the sound" });
+	const samples = await soundOf(file);
+	if (samples.length / SPEAKER_SAMPLE_RATE > MAX_SECONDS) throw new Error("the file is longer than three hours");
+	const result = await speakersFromParts({
+		samples,
+		// No picture: no people counted, no face matched.
+		frameAt: async () => {
+			throw new Error("no faces from the sound alone");
+		},
+		faces: async () => [],
+		separate: (sound, numClusters, threshold) => separateVoices(sound, numClusters, threshold, signal),
+		voiceprints: (sound, spans) => voiceprintsOf(sound, spans, signal),
+		gray: async () => [],
+		onProgress,
+	});
+	return { turns: result.turns, voices: result.voices.length, durationSec: result.durationSec };
+}
+
 /** The `source_index_speakers` job in this tab: the box's result shape. */
 export async function speakersInTab(args: Record<string, unknown>, onProgress: McpProgress, signal?: AbortSignal): Promise<TabSpeakersResult> {
 	const files = parseFiles(args.files);

@@ -57,6 +57,7 @@ import type {
 	WorkerTextRow,
 } from "@/lib/source/vision/types";
 import { stillTimes } from "@/lib/source/vision/shared/decode";
+import { isLocalSpeakersRunning } from "./local-speakers";
 import {
 	fileVectors,
 	getLocalFile,
@@ -1064,7 +1065,7 @@ export async function localVisionSource(fileId: string): Promise<VisionSource | 
 }
 
 /** localVisionSource for a record already read (services/local-card-index.ts reads each file once). */
-export async function localVisionSourceOf(row: Pick<LocalSourceRecord, "id" | "vision">): Promise<VisionSource> {
+export async function localVisionSourceOf(row: Pick<LocalSourceRecord, "id" | "vision"> & Pick<Partial<LocalSourceRecord>, "speakers">): Promise<VisionSource> {
 	const listed = [{ id: row.id, vision: row.vision ?? null }];
 	await settleStoppedFiles(listed).catch(() => false);
 	const vision = listed[0].vision ?? undefined;
@@ -1090,9 +1091,19 @@ export async function localVisionSourceOf(row: Pick<LocalSourceRecord, "id" | "v
 			index: vision?.status ?? "none",
 			moments: vision?.momentsStatus ?? "none",
 			segments: "none",
+			...(row.speakers ? { speakers: localSpeakersStatus(row.id, row.speakers) } : {}),
 		},
 		frame: framed ? { width: framed.frameWidth, height: framed.frameHeight } : null,
+		// Who is talking from the sound alone (services/local-speakers.ts): turns, no faces.
+		...(row.speakers?.status === "done" && row.speakers.turns?.length ? { turns: row.speakers.turns } : {}),
 	};
+}
+
+/** A "running" left on the record by a closed tab reads as failed, so the button comes back. */
+function localSpeakersStatus(fileId: string, speakers: NonNullable<LocalSourceRecord["speakers"]>): string {
+	if (speakers.status === "running" && !isLocalSpeakersRunning(fileId)) return "failed";
+	if (speakers.status === "done" && (speakers.voices ?? 0) === 0) return "skipped";
+	return speakers.status;
 }
 
 // ── Search inside a file, in this browser ────────────────────────────────────

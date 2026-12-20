@@ -938,8 +938,10 @@
 			"running": "Recherche de qui parle. L’option pour les suivre apparaît ici une fois terminé.",
 			"skipped": "Aucune parole n’a été trouvée dans cette vidéo, il n’y a donc personne qui parle à suivre.",
 			"noMatch": "Personne qui parle ici n’a pu être associé à un visage.",
+			"doneLocal": "Qui parle figure dans la transcription : chaque ligne indique quel intervenant la dit.",
 			"failed": "La recherche de qui parle a échoué.",
 			"intro": "Trouvez qui parle pour suivre chaque intervenant, en passant de l’un à l’autre, et pour montrer l’image entière quand l’intervenant n’est qu’une vignette à côté d’un écran partagé. Cela s’exécute sur une machine de vision et prend plusieurs minutes par heure de vidéo.",
+			"introLocal": "Trouvez qui parle pour marquer chaque ligne de la transcription Intervenant 1, Intervenant 2, etc. Cela se fait sur cet ordinateur à partir du son seul : aucun visage n’est associé à une voix.",
 			"tryAgain": "Réessayer",
 			"find": "Trouver qui parle"
 		}
