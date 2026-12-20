@@ -424,7 +424,8 @@ if (SHARED) {
 // files, so those are still asked for. Fetched once into node_modules/.cache.
 if (SHARED) {
 	const HF_MODELS = [
-		{ repo: "onnx-community/Kokoro-82M-v1.0-ONNX", revision: "main" },
+		// Every Kokoro voice too (55 files, ~29 MB): each is a separate add otherwise, after the model.
+		{ repo: "onnx-community/Kokoro-82M-v1.0-ONNX", revision: "main", also: (p) => /^voices\/[^/]+\.bin$/.test(p) },
 		{ repo: "onnx-community/whisper-small_timestamped", revision: "main" },
 		{ repo: "onnx-community/whisper-small.en_timestamped", revision: "main" },
 		{ repo: "Xenova/whisper-tiny.en", revision: "main" },
@@ -435,7 +436,7 @@ if (SHARED) {
 	const WANTED = new Set(["config.json", "tokenizer.json", "tokenizer_config.json", "preprocessor_config.json", "generation_config.json"]);
 	const CACHE = path.join(ROOT, "node_modules", ".cache", "ae-artifact-hf");
 	const map = {};
-	for (const { repo, revision } of HF_MODELS) {
+	for (const { repo, revision, also } of HF_MODELS) {
 		const listFile = path.join(CACHE, repo, revision, ".tree.json");
 		if (!fs.existsSync(listFile)) {
 			const res = await fetch(`https://huggingface.co/api/models/${repo}/tree/${revision}?recursive=true`);
@@ -443,22 +444,26 @@ if (SHARED) {
 			fs.mkdirSync(path.dirname(listFile), { recursive: true });
 			fs.writeFileSync(listFile, await res.text());
 		}
-		const files = JSON.parse(fs.readFileSync(listFile, "utf8")).filter((f) => f.type === "file" && !f.lfs && WANTED.has(f.path));
+		const files = JSON.parse(fs.readFileSync(listFile, "utf8")).filter((f) => f.type === "file" && ((!f.lfs && WANTED.has(f.path)) || also?.(f.path)));
 		for (const f of files) {
 			const cached = path.join(CACHE, repo, revision, f.path);
 			if (!fs.existsSync(cached)) {
 				const res = await fetch(`https://huggingface.co/${repo}/resolve/${revision}/${f.path}`);
 				if (!res.ok) throw new Error(`hub file ${repo}@${revision}/${f.path}: ${res.status}`);
+				fs.mkdirSync(path.dirname(cached), { recursive: true });
 				fs.writeFileSync(cached, Buffer.from(await res.arrayBuffer()));
 			}
-			const rel = `hf/${repo}/${revision}/${f.path}`;
+			// A type the artifact does not serve (the voices' .bin) is stored as <file>.ae.wasm; the
+			// bridge answers with the bytes as a plain binary file (added-files.ts: carriedResponse).
+			const ext = f.path.split(".").pop().toLowerCase();
+			const rel = `hf/${repo}/${revision}/${f.path}${SERVED.has(ext) ? "" : ".ae.wasm"}`;
 			fs.mkdirSync(path.dirname(path.join(OUT, rel)), { recursive: true });
 			fs.copyFileSync(cached, path.join(OUT, rel));
 			map[`https://huggingface.co/${repo}/resolve/${revision}/${f.path}`] = rel;
 		}
 	}
 	fs.writeFileSync(path.join(OUT, "ae-bridge", "hf-files.json"), JSON.stringify(map));
-	say(`${Object.keys(map).length} small Hugging Face files carried (ae-bridge/hf-files.json)`);
+	say(`${Object.keys(map).length} Hugging Face files carried (ae-bridge/hf-files.json)`);
 }
 if (Object.keys(stored).length) say(`${Object.keys(stored).length} files stored in parts: ${Object.entries(stored).map(([f, n]) => `${f}${n > 1 ? ` (${n})` : ""}`).join(", ")}`);
 

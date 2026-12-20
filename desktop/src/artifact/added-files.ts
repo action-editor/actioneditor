@@ -108,7 +108,8 @@ async function carriedResponse(key: string): Promise<Response | null> {
 		const res = await fetch(`${COPY_BASE}${rel}`);
 		if (!res.ok) return null;
 		const body = await res.blob();
-		const type = key.endsWith(".json") ? "application/json" : body.type || "application/octet-stream";
+		// A file of a type the artifact does not serve is published as <file>.ae.wasm (build.mjs, 5a).
+		const type = key.endsWith(".json") ? "application/json" : rel.endsWith(".ae.wasm") ? "application/octet-stream" : body.type || "application/octet-stream";
 		return new Response(body, { status: 200, headers: { "content-type": type, "content-length": String(body.size) } });
 	} catch {
 		return null;
