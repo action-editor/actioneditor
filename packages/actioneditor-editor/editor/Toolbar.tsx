@@ -21,6 +21,7 @@ import {
 	type VideoExportSettings,
 } from "@actioneditor/core";
 import { desktopH264Ready } from "@actioneditor/core/export/desktop-h264";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { type LinkedSpace, workPlan } from "@/lib/node-link/browser-spaces";
 import type { RunStep } from "@/lib/node-link/router";
 import { scheduleToolCallLater } from "./RunLater";
@@ -567,7 +568,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 			},
 			tour: "toolbar-api-keys",
 		},
-	] satisfies ToolbarNavItem[];
+		// In the Claude artifact Claude is the AI and there is no account: no keys or MCP access to set up.
+	].filter((item) => !(item.tour === "toolbar-api-keys" && isClaudeArtifact())) satisfies ToolbarNavItem[];
 
 	const { track } = useAnalytics();
 

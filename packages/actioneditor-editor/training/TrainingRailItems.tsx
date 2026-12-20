@@ -7,7 +7,7 @@
  * The site's owners also get a link to write training in /admin.
  */
 
-import { Compass, Loader2, Lock, PenLine } from "lucide-react";
+import { Compass, ExternalLink, Loader2, Lock, PenLine } from "lucide-react";
 import { useTranslations } from "use-intl";
 import React, { useEffect } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@actioneditor/ui";
@@ -15,6 +15,8 @@ import { courseHasLocked } from "@/lib/training/types";
 import { learnSourceName } from "@/lib/learn/sources";
 import { gradient, RailSquare as Square, TIP } from "../editor/RailSquare";
 import { TOURS_COURSE_ID, useTrainingStore } from "./training-store";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { PROJECT_HOME, PROJECT_HOME_HOST } from "@/lib/site/project-home";
 
 export function TrainingRailItems({ onChoose }: { onChoose: () => void }) {
 	const t = useTranslations("training");
@@ -80,6 +82,25 @@ export function TrainingRailItems({ onChoose }: { onChoose: () => void }) {
 					</div>
 				</Square>
 			))}
+			{isClaudeArtifact() ? (
+				// The Claude artifact cannot reach the site's courses: they open on the website, where they can be bought and watched.
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<a
+							href={`${PROJECT_HOME}/app`}
+							target="_blank"
+							rel="noopener noreferrer"
+							aria-label={t("onWebsite", { site: PROJECT_HOME_HOST.replace(/^www\./, "") })}
+							className="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-background-tertiary"
+						>
+							<ExternalLink size={16} aria-hidden="true" />
+						</a>
+					</TooltipTrigger>
+					<TooltipContent side="right" sideOffset={8} className={TIP}>
+						{t("onWebsite", { site: PROJECT_HOME_HOST.replace(/^www\./, "") })}
+					</TooltipContent>
+				</Tooltip>
+			) : null}
 			{loading && !courses.length ? <Loader2 size={16} className="animate-spin text-text-muted my-2" aria-hidden="true" /> : null}
 			{owner ? (
 				<Tooltip>

@@ -349,6 +349,8 @@
 				"label": "设置",
 				"desc": "布局、模型选择和其他偏好"
 			}
-		}
+		},
+		"groupExport": "导出",
+		"groupImport": "导入"
 	}
 }

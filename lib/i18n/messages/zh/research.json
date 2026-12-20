@@ -49,6 +49,7 @@
 	"following": {
 		"privateHint": "私密。将某人添加到列表即可共享。",
 		"onDeviceHint": "只保存在此浏览器中。注册后即可分享列表。",
+		"onDeviceArtifact": "仅保存在此浏览器中。导出 → 账户数据可将其带走。",
 		"namePlaceholder": "名称（可选）",
 		"profilePlaceholder": "主页 URL 或 @用户名",
 		"add": "添加",

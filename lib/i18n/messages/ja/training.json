@@ -37,5 +37,6 @@
 		"article": "記事",
 		"video": "動画",
 		"tour": "ツアー"
-	}
+	},
+	"onWebsite": "{site} のトレーニングとコース"
 }

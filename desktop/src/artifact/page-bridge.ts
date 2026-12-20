@@ -22,6 +22,7 @@
 import type { HelperToPage, PageToHelper } from "./protocol";
 import { PROJECT_HOME, PROJECT_HOME_HOST } from "../../../lib/site/project-home";
 import { STANDALONE_DARK as D, STANDALONE_FONT } from "../../../lib/theme/standalone-page";
+import { addedResponse, askForFile, isAskable } from "./added-files";
 import { type Floating, type FloatingDesktop, startFloating } from "./floating";
 
 declare const __AE_VERSION__: string;
@@ -355,6 +356,8 @@ async function tunnel(req: TunnelRequest): Promise<Response> {
 	try {
 		await whenReady();
 	} catch {
+		// Browser mode has no network: a model file the person added is used, or they are asked for it (added-files.ts).
+		if (isAskable(req.url, req.method)) return (await addedResponse(req.url)) ?? askForFile(req.url);
 		throw new TypeError("Failed to fetch");
 	}
 	const id = nextId++;
@@ -867,6 +870,17 @@ function assets(): Promise<Record<string, string>> {
 	return assetMap;
 }
 
+/** Where each file the shared copy left out can be downloaded (scripts/artifact/build.mjs: sources.json). */
+let sourceMap: Promise<Record<string, string>> | null = null;
+function sources(): Promise<Record<string, string>> {
+	if (!sourceMap) {
+		sourceMap = nativeFetch(`${BASE}ae-bridge/sources.json`)
+			.then((r) => (r.ok ? r.json() : {}))
+			.catch(() => ({}));
+	}
+	return sourceMap;
+}
+
 const SITE = `${PROJECT_HOME}/app`;
 /** The project site's name as people say it: `actioneditor.com`. */
 const SITE_NAME = PROJECT_HOME_HOST.replace(/^www\./, "");
@@ -915,6 +929,9 @@ async function fetchLocal(key: string, signal?: AbortSignal | null): Promise<Res
 	}
 	const address = (await assets())[key];
 	if (!address) {
+		// The shared copy left it out: the person can download it from where it comes from and add it (added-files.ts).
+		const source = (await sources())[key];
+		if (source) return (await addedResponse(source)) ?? askForFile(source, key);
 		sayMissing(key);
 		throw new TypeError("Failed to fetch");
 	}
@@ -1300,9 +1317,15 @@ function goBrowser(why: string, action?: { label: string; run: () => void }, qui
 	// The floating view is a few hundred pixels: the strip would cover it, and says nothing new there.
 	if (quiet) return;
 	if (!manifestAsksFullAccess()) {
-		// The shared copy: say what it goes without (MISSING) and where everything works.
+		// The shared copy: said once per browser, since the strip sits over the editor's own windows.
+		try {
+			if (localStorage.getItem("ae.artifact.introSeen") === "1") return;
+			localStorage.setItem("ae.artifact.introSeen", "1");
+		} catch {
+			/* said every time */
+		}
 		ui.show(
-			`AI here is Claude on your own Claude plan: Claude asks you first. This shared copy leaves out FFmpeg, voice cloning, 3D avatars and tracking; everything works at ${SITE_NAME}.`,
+			`AI here is Claude on your own Claude plan: Claude asks you first. A Claude artifact cannot download from the internet, so when a feature needs a file (a voice or speech model, FFmpeg) Action Editor asks you to download it and add it, once. Your work stays in this browser; Export → Account Data takes it with you.`,
 			action ? [action, OPEN_SITE] : OPEN_SITE,
 			undefined,
 			true,

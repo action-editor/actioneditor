@@ -15,6 +15,7 @@ import { ModalTabs } from "./ModalTabs";
 import { ProviderAccountsPanel } from "./providers/ProviderAccountsPanel";
 import { useProviderPanelStore } from "./providers/provider-panel-store";
 import { VoicesPanel } from "./VoicesPanel";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
 type GenerateTab = "image" | "video" | "voice" | "links" | "accounts";
 
@@ -178,7 +179,8 @@ export function GenerateHubPanel() {
 						value={tab}
 						onChange={select}
 						tabs={[
-							...TABS.map((item) => ({ id: item.id, label: t(`tabs.${item.label}`) })),
+							// Short links need an fRedirect account on the internet, which the Claude artifact cannot reach.
+							...TABS.filter((item) => !(item.id === "links" && isClaudeArtifact())).map((item) => ({ id: item.id, label: t(`tabs.${item.label}`) })),
 							// Guests have no account to keep a key on, so the tab is not offered to them.
 							...(!getEditorHost().libraries.account ? [] : [{ id: "accounts" as const, label: tAccounts("tab") }]),
 						]}

@@ -38,6 +38,7 @@
  * not there yet.
  */
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import zlib from "node:zlib";
 import path from "node:path";
@@ -382,7 +383,91 @@ const stored = {};
 	}
 })(OUT);
 if (leftOut.length) say(`${leftOut.length} files left out of the shared copy: ${leftOut.join(", ")}`);
+// Where each left-out file can be downloaded in a browser (ae-bridge/sources.json): the artifact
+// cannot fetch it, so it asks the person to download it and add it (desktop/src/artifact/added-files.ts).
+// The address the asset sync got it from, or this repository's copy on GitHub.
+if (SHARED) {
+	const sync = fs.readFileSync(path.join(ROOT, "scripts", "sync-extension-assets.mjs"), "utf8");
+	const vars = Object.fromEntries([...sync.matchAll(/const (\w+) = "([^"]+)";/g)].map((m) => [m[1], m[2]]));
+	try {
+		vars.ORT_WEBGPU_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules/onnxruntime-web/package.json"), "utf8")).version;
+	} catch {
+		/* left unresolved: that file gets the GitHub address or none */
+	}
+	const synced = {};
+	for (const m of sync.matchAll(/out:\s*"public\/([^"]+)",\s*url:\s*[`"]([^`"]+)[`"]/g)) {
+		const url = m[2].replace(/\$\{(\w+)\}/g, (_, k) => vars[k] ?? "\u0000");
+		if (!url.includes("\u0000")) synced[m[1]] = url;
+	}
+	const tracked = new Set(
+		execFileSync("git", ["ls-files", "public"], { cwd: ROOT, encoding: "utf8" })
+			.split("\n")
+			.filter(Boolean)
+			.map((f) => f.slice("public/".length)),
+	);
+	const SOURCE_REPO = "https://raw.githubusercontent.com/action-editor/actioneditor/main/public/";
+	const sources = {};
+	for (const rel of leftOut) {
+		// pdf.js falls back to other fonts without these: asking for them would only interrupt.
+		if (rel.startsWith("pdfjs-dist/") || rel.startsWith("shared/")) continue;
+		if (synced[rel]) sources[rel] = synced[rel];
+		else if (tracked.has(rel)) sources[rel] = SOURCE_REPO + rel.split("/").map(encodeURIComponent).join("/");
+	}
+	fs.writeFileSync(path.join(OUT, "ae-bridge", "sources.json"), JSON.stringify(sources));
+	say(`${Object.keys(sources).length} of them can be added by the person (ae-bridge/sources.json)`);
+}
 if (Object.keys(stored).length) say(`${Object.keys(stored).length} files stored in parts: ${Object.entries(stored).map(([f, n]) => `${f}${n > 1 ? ` (${n})` : ""}`).join(", ")}`);
+
+// 5b. Google Fonts for the canvas (lib/fonts/web-fonts.ts: artifactFontSheet). The editor loads a
+// template's font from fonts.googleapis.com, which an artifact cannot reach, so captions and titles
+// fell back to another face in the preview and the export. The shared copy carries the fonts the
+// font picker offers (lib/fonts/categories.ts; SIL Open Font License or Apache 2.0), Latin only, in
+// one stylesheet (fonts/google/fonts.css) with each font file inside it as a data: address, so the
+// fonts cost one of the artifact's 512 files. A browser downloads none until a text uses it.
+// Fetched once into node_modules/.cache.
+if (SHARED) {
+	const cats = fs.readFileSync(path.join(ROOT, "lib", "fonts", "categories.ts"), "utf8");
+	const system = new Set((/System:\s*\[([^\]]*)\]/.exec(cats)?.[1] ?? "").match(/"[^"]+"/g)?.map((q) => q.slice(1, -1)) ?? []);
+	const families = [...new Set(cats.match(/"[^"]+"(?=,|\s*\])/g)?.map((q) => q.slice(1, -1)) ?? [])].filter((f) => !system.has(f));
+	const CACHE = path.join(ROOT, "node_modules", ".cache", "ae-artifact-fonts-v2");
+	fs.mkdirSync(CACHE, { recursive: true });
+	// A browser's agent, so Google answers with woff2.
+	const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+	const slug = (f) => f.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+	const sheets = [];
+	for (const family of families) {
+		const cssFile = path.join(CACHE, `${slug(family)}.css`);
+		if (!fs.existsSync(cssFile)) {
+			const q = encodeURIComponent(family).replace(/%20/g, "+");
+			let css = "";
+			for (const axis of [":wght@100..900", ":wght@400;700", ""]) {
+				const r = await fetch(`https://fonts.googleapis.com/css2?family=${q}${axis}&display=swap`, { headers: { "user-agent": UA } }).catch(() => null);
+				if (r?.ok) {
+					css = await r.text();
+					break;
+				}
+			}
+			if (!css) {
+				say(`font ${family}: Google Fonts did not answer; the shared copy goes without it`);
+				continue;
+			}
+			const out = [];
+			for (const block of css.split(/(?=\/\*)/).filter((b) => /\/\* latin \*\//.test(b))) {
+				const url = /url\((https:[^)]+\.woff2)\)/.exec(block)?.[1];
+				if (!url) continue;
+				const r = await fetch(url, { headers: { "user-agent": UA } });
+				if (!r.ok) continue;
+				out.push(block.replace(url, `data:font/woff2;base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`));
+			}
+			fs.writeFileSync(cssFile, out.join(""));
+		}
+		sheets.push(fs.readFileSync(cssFile, "utf8"));
+	}
+	fs.mkdirSync(path.join(OUT, "fonts", "google"), { recursive: true });
+	const all = sheets.join("");
+	fs.writeFileSync(path.join(OUT, "fonts", "google", "fonts.css"), all);
+	say(`${sheets.length} of ${families.length} Google font families in fonts/google/fonts.css (${(all.length / 1048576).toFixed(1)} MB)`);
+}
 
 // 6. The bridge (with the pack index) and the helper.
 const version = JSON.parse(fs.readFileSync(path.join(ROOT, "desktop", "package.json"), "utf8")).version;

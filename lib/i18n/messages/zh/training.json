@@ -37,5 +37,6 @@
 		"article": "文章",
 		"video": "视频",
 		"tour": "导览"
-	}
+	},
+	"onWebsite": "{site} 上的培训和课程"
 }

@@ -37,6 +37,7 @@ import { DevelopedBy } from "@/components/developed-by";
 import { getExternalHost } from "@/packages/editor-host";
 import { SITE_LINK_IDS, type SiteLinkId } from "@/lib/site/links";
 import { useSiteLinks } from "../services/site-links";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
 /**
  * The account button beside the "?" help button in the bottom-right corner,
@@ -241,7 +242,8 @@ export const AccountHub: React.FC = () => {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [isOpen, close]);
 
-	if (!isOwner) return null;
+	// The Claude artifact has no sign-in: its work stays in Claude, and Export → Account Data moves it.
+	if (!isOwner || isClaudeArtifact()) return null;
 
 	const plan = currentProductId ? getPlanTier(currentProductId) : null;
 	const planName = plan?.name ?? (entitled ? t("paidPlan") : t("free"));

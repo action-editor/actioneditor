@@ -23,6 +23,8 @@ import {
 	saveLocalAffiliateLink,
 } from "../services/local-affiliate-links";
 import { useUIStore } from "../stores/ui-store";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { GroupDataButtons } from "./GroupDataButtons";
 
 export type AffiliateLink = AffiliateLinkRecord;
 
@@ -436,7 +438,8 @@ export function AffiliateLinksPanel({
 					? t("hintDevice")
 					: t("hintAccount")}
 			</p>
-			{onDevice ? (
+			{onDevice ? <GroupDataButtons group="affiliateLinks" /> : null}
+			{onDevice && !isClaudeArtifact() ? (
 				<p data-local-affiliate-note className="text-11px text-text-muted">
 					{t.rich("guestNote", {
 						link: (chunks) => (

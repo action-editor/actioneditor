@@ -349,6 +349,8 @@
 				"label": "Settings",
 				"desc": "Layout, model choices and other preferences"
 			}
-		}
+		},
+		"groupExport": "Export",
+		"groupImport": "Import"
 	}
 }

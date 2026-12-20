@@ -349,6 +349,8 @@
 				"label": "Impostazioni",
 				"desc": "Layout, scelte dei modelli e altre preferenze"
 			}
-		}
+		},
+		"groupExport": "Esporta",
+		"groupImport": "Importa"
 	}
 }

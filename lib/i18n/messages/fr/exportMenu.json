@@ -349,6 +349,8 @@
 				"label": "Réglages",
 				"desc": "Disposition, choix de modèles et autres préférences"
 			}
-		}
+		},
+		"groupExport": "Exporter",
+		"groupImport": "Importer"
 	}
 }

@@ -68,6 +68,7 @@ import {
 	mediaItemHasSound,
 	timelineLibraryAccept,
 } from "../library-file-kind";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
 const AiHistoryPickerDialog = React.lazy(() =>
 	import("../AiHistoryPickerDialog").then((m) => ({
@@ -135,6 +136,8 @@ export const TrackAddButton: React.FC<TrackAddButtonProps> = ({
 	className,
 }) => {
 	const t = useTranslations("timeline.addButton");
+	// The Claude artifact has no library on a server: files come from this computer (Upload).
+	const inArtifact = isClaudeArtifact();
 	const tc = useTranslations("timeline.clip");
 	const tDialogs = useTranslations("editorDialogs.trackAddButton");
 	const { aiScenes } = useAiRecipes();
@@ -564,23 +567,30 @@ export const TrackAddButton: React.FC<TrackAddButtonProps> = ({
 							<Upload size={14} className="text-green-11" />
 							<span>{t("uploadVideo")}</span>
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={() => openLibrary("video")}>
-							<Film size={14} className="text-green-11" />
-							<span>{t("fromLibrary")}</span>
-						</DropdownMenuItem>
+						{!inArtifact && (
+							<DropdownMenuItem onClick={() => openLibrary("video")}>
+								<Film size={14} className="text-green-11" />
+								<span>{t("fromLibrary")}</span>
+							</DropdownMenuItem>
+						)}
 						<DropdownMenuItem onClick={() => setHistoryOpen(true)}>
 							<History size={14} className="text-cyan-11" />
 							<span>{t("useExisting")}</span>
 						</DropdownMenuItem>
 						<DropdownMenuSeparator />
-						<DropdownMenuItem onClick={() => newAiScene("t2v")}>
-							<Sparkles size={14} className="text-fuchsia-11" />
-							<span>{t("aiSceneT2v")}</span>
-						</DropdownMenuItem>
-						<DropdownMenuItem onClick={() => newAiScene("i2v")}>
-							<Sparkles size={14} className="text-fuchsia-11" />
-							<span>{t("aiSceneI2v")}</span>
-						</DropdownMenuItem>
+						{/* Text and image to video run on a cloud worker or GPU, which the Claude artifact cannot reach. */}
+						{!inArtifact && (
+							<>
+								<DropdownMenuItem onClick={() => newAiScene("t2v")}>
+									<Sparkles size={14} className="text-fuchsia-11" />
+									<span>{t("aiSceneT2v")}</span>
+								</DropdownMenuItem>
+								<DropdownMenuItem onClick={() => newAiScene("i2v")}>
+									<Sparkles size={14} className="text-fuchsia-11" />
+									<span>{t("aiSceneI2v")}</span>
+								</DropdownMenuItem>
+							</>
+						)}
 						<DropdownMenuItem onClick={() => newAiScene("local")}>
 							<Sparkles size={14} className="text-fuchsia-11/60" />
 							<span>{t("aiSceneLocal")}</span>
@@ -597,23 +607,30 @@ export const TrackAddButton: React.FC<TrackAddButtonProps> = ({
 							<Upload size={14} className="text-purple-11" />
 							<span>{t("uploadImage")}</span>
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={() => openLibrary("image")}>
-							<ImageIcon size={14} className="text-purple-11" />
-							<span>{t("fromLibrary")}</span>
-						</DropdownMenuItem>
-						<DropdownMenuSeparator />
-						<DropdownMenuItem onClick={() => newAiImage("t2i")}>
-							<Wand2 size={14} className="text-fuchsia-11" />
-							<span>{t("textToImage")}</span>
-						</DropdownMenuItem>
-						<DropdownMenuItem onClick={() => newAiImage("i2i")}>
-							<Wand2 size={14} className="text-fuchsia-11" />
-							<span>{t("imageToImage")}</span>
-						</DropdownMenuItem>
-						<DropdownMenuItem onClick={() => newAiImage("compose")}>
-							<Layers size={14} className="text-fuchsia-11" />
-							<span>{t("composeScene")}</span>
-						</DropdownMenuItem>
+						{!inArtifact && (
+							<DropdownMenuItem onClick={() => openLibrary("image")}>
+								<ImageIcon size={14} className="text-purple-11" />
+								<span>{t("fromLibrary")}</span>
+							</DropdownMenuItem>
+						)}
+						{/* AI pictures are made on a cloud worker or GPU, which the Claude artifact cannot reach. */}
+						{!inArtifact && (
+							<>
+								<DropdownMenuSeparator />
+								<DropdownMenuItem onClick={() => newAiImage("t2i")}>
+									<Wand2 size={14} className="text-fuchsia-11" />
+									<span>{t("textToImage")}</span>
+								</DropdownMenuItem>
+								<DropdownMenuItem onClick={() => newAiImage("i2i")}>
+									<Wand2 size={14} className="text-fuchsia-11" />
+									<span>{t("imageToImage")}</span>
+								</DropdownMenuItem>
+								<DropdownMenuItem onClick={() => newAiImage("compose")}>
+									<Layers size={14} className="text-fuchsia-11" />
+									<span>{t("composeScene")}</span>
+								</DropdownMenuItem>
+							</>
+						)}
 					</>
 				)}
 				{track.type === "audio" && (
@@ -622,10 +639,12 @@ export const TrackAddButton: React.FC<TrackAddButtonProps> = ({
 							<Upload size={14} className="text-accent-11" />
 							<span>{t("uploadAudio")}</span>
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={() => openLibrary("audio")}>
-							<Music size={14} className="text-accent-11" />
-							<span>{t("fromLibrary")}</span>
-						</DropdownMenuItem>
+						{!inArtifact && (
+							<DropdownMenuItem onClick={() => openLibrary("audio")}>
+								<Music size={14} className="text-accent-11" />
+								<span>{t("fromLibrary")}</span>
+							</DropdownMenuItem>
+						)}
 						<DropdownMenuItem onClick={() => setMusicOpen(true)}>
 							<Music size={14} className="text-pink-11" />
 							<span>{t("musicAndSounds")}</span>

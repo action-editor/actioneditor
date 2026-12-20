@@ -76,6 +76,7 @@ import { MediaImg } from "../LocalMediaElements";
 import { VoiceSelect } from "../VoiceSelect";
 import { ClonedVoicesSection } from "./ClonedVoicesSection";
 import { StorylineField } from "./StorylineField";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
 const AvatarEditorDialog = React.lazy(() =>
 	import("../AvatarEditorDialog").then((m) => ({
@@ -887,7 +888,8 @@ export const AiSceneInspectorSection: React.FC<
 			<div className="space-y-1">
 				<div className="flex items-center gap-1.5 flex-wrap">
 					<span className={labelCls}>{t("mode")}</span>
-					{MODES.map((mode) => (
+					{/* Text and image to video need a cloud worker or GPU, which the Claude artifact cannot reach. */}
+					{MODES.filter((mode) => !isClaudeArtifact() || mode === "local" || mode === scene.mode).map((mode) => (
 						<button
 							key={mode}
 							type="button"

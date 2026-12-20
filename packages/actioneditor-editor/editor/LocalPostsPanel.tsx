@@ -36,6 +36,7 @@ import {
 	postsAreFiles,
 	updateLocalPost,
 } from "../services/local-posts";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
 function useObjectUrl(blob: Blob | undefined): string | null {
 	// Made inside the effect (not useMemo) so a dev double-mount can't revoke the URL the card still shows.
@@ -370,7 +371,7 @@ export function LocalPostsPanel({
 					>
 						{t("openSignedIn")}
 					</button>
-				) : guest && !machine ? (
+				) : guest && !machine && !isClaudeArtifact() ? (
 					<a
 						href={guestSignInHref()}
 						className="inline-block text-10px font-semibold text-primary hover:underline"
@@ -378,7 +379,7 @@ export function LocalPostsPanel({
 						{t("signUpFree")}
 					</a>
 				) : null}
-				<OwnHighLevelPitch signedIn={!guest} />
+				{isClaudeArtifact() ? null : <OwnHighLevelPitch signedIn={!guest} />}
 			</div>
 			{posts === null ? null : posts.length === 0 ? (
 				<div className="flex flex-col items-center justify-center py-6 text-center gap-1">

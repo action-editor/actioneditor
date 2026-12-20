@@ -34,6 +34,7 @@ import { PipelineAiContentSection } from "./PipelineAiContentSection";
 import { storylinesKeptHereFor } from "../services/local-storylines";
 import { StreetInterviewPanel } from "./StreetInterviewPanel";
 import { VideoPromptsList } from "./VideoPromptsList";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
 // Labels come from generate.video.tabs.<id>.
 const TABS: ReadonlyArray<{
@@ -58,7 +59,10 @@ export function GenerateVideoPanel({
 }) {
 	const pipelineId = useGenerateVideoStore((s) => s.pipelineId);
 	const sourceFiles = useGenerateVideoStore((s) => s.sourceFiles);
-	const mode = useGenerateVideoStore((s) => s.mode);
+	// The Claude artifact reaches no cloud worker, GPU machine or Hugging Face: only Local (drawn in this browser) can run there.
+	const inArtifact = isClaudeArtifact();
+	const storedMode = useGenerateVideoStore((s) => s.mode);
+	const mode: GenerateVideoMode = inArtifact ? "local" : storedMode;
 	const setMode = useGenerateVideoStore((s) => s.setMode);
 	const localStillMediaId = useGenerateVideoStore((s) => s.localStillMediaId);
 	// The person's own GPU machine (Settings → My GPU), connected for AI video in this browser.
@@ -118,7 +122,7 @@ export function GenerateVideoPanel({
 						 * browser with no model, so it runs on any machine.
 						 */}
 						<div className="flex rounded-lg border border-border p-0.5">
-							{TABS.map((tab) => {
+							{TABS.filter((tab) => !inArtifact || tab.id === "local").map((tab) => {
 								const Icon = tab.icon;
 								return (
 									<button

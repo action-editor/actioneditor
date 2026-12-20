@@ -9,7 +9,8 @@
 
 import { type FontAlias, fontAlias, fontFamilyStack } from "@actioneditor/core/text/font-aliases";
 import { runsForText, type StyledRuns } from "@actioneditor/core/text/styled-runs";
-import { FONT_CATEGORIES } from "@/lib/fonts/categories";
+import { ALL_FONTS, FONT_CATEGORIES } from "@/lib/fonts/categories";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { registeredFont } from "@/lib/fonts/font-packs";
 
 const SYSTEM_FONTS = new Set((FONT_CATEGORIES.System ?? []).map((f) => f.toLowerCase()));
@@ -26,10 +27,25 @@ export function isWebFont(family: string): boolean {
 	return !SYSTEM_FONTS.has(lower) && !GENERIC.has(lower) && !registeredFont(name);
 }
 
+/**
+ * The Claude artifact cannot reach Google Fonts: its shared copy carries the
+ * font picker's families itself (scripts/artifact/build.mjs, step 5b), all in
+ * one stylesheet. Null for a family it does not carry.
+ */
+function artifactFontSheet(family: string): string | null {
+	if (!isClaudeArtifact() || !ARTIFACT_FONTS.has(family.toLowerCase())) return null;
+	return "/fonts/google/fonts.css";
+}
+const ARTIFACT_FONTS = new Set(ALL_FONTS.filter((f) => !(FONT_CATEGORIES.System ?? []).includes(f)).map((f) => f.toLowerCase()));
+
 /** The Google Fonts stylesheet URL for these families at these weights. */
 export function webFontStylesheetUrl(families: string[], weights: number[] = [400, 700]): string | null {
 	const unique = [...new Set(families.map((f) => f.trim().replace(/^["']|["']$/g, "")).filter(isWebFont))];
 	if (unique.length === 0) return null;
+	if (unique.length === 1) {
+		const local = artifactFontSheet(unique[0]);
+		if (local) return local;
+	}
 	const wght = [...new Set(weights)].sort((a, b) => a - b).join(";");
 	const query = unique
 		.map((family) => `family=${encodeURIComponent(family).replace(/%20/g, "+")}:wght@${wght}`)

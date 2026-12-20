@@ -49,6 +49,7 @@
 	"following": {
 		"privateHint": "Privado. Agrega a alguien a una lista para compartirlo.",
 		"onDeviceHint": "Se guarda solo en este navegador. Regístrate para compartir listas.",
+		"onDeviceArtifact": "Solo se guarda en este navegador. Exportar → Datos de la cuenta lo lleva contigo.",
 		"namePlaceholder": "Nombre (opcional)",
 		"profilePlaceholder": "URL del perfil o @usuario",
 		"add": "Agregar",

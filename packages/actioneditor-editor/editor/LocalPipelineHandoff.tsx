@@ -6,6 +6,7 @@ import { guestSignInHref, LOCAL_PIPELINES_CHANGED_EVENT } from "@/lib/editor/ses
 import { getEditorHost } from "@/packages/editor-host";
 import { type LocalPipelineRow, patchLocalPipeline, readLocalPipeline } from "../services/local-pipelines";
 import { useUIStore } from "../stores/ui-store";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
 /**
  * At the top of a pipeline saved in this browser. A guest is told it stays
@@ -47,6 +48,8 @@ export function LocalPipelineHandoff({
 
 	if (!row) return null;
 
+	// The Claude artifact has no account to move it into: Download a copy is the way out.
+	if (guest && isClaudeArtifact()) return null;
 	if (guest) {
 		return (
 			<p data-local-pipeline-note className="px-3 py-1.5 text-10px text-text-muted border-b border-border bg-background-tertiary/50">

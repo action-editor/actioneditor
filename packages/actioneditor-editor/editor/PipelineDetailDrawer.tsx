@@ -187,6 +187,7 @@ import { NewPostForm } from "./NewPostForm";
 import { ReviewQueueRail } from "./ReviewQueueRail";
 import { VoicesButton } from "./VoicesButton";
 import { platformBrand } from "./platform-brand-colors";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
 /* ------------------------------------------------------------------ */
 /*  Types (mirrored from content-pipelines.tsx exports)                */
@@ -2507,14 +2508,15 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 				{/* Sharing + Delete (owner only) */}
 				{isOwner ? (
 					<div className="flex items-center gap-2">
-						<button
+						{/* Sharing needs our server, which the Claude artifact cannot reach: the download button beside it makes a copy to pass on. */}
+						{!isClaudeArtifact() && <button
 							type="button"
 							onClick={() => setShowShare(true)}
 							className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-background-tertiary border border-border text-1 font-medium text-text-primary hover:bg-background-elevated hover:border-primary/40 transition-all"
 						>
 							<UserPlus size={13} />
 							{tDrawer("share")}
-						</button>
+						</button>}
 						{!confirmingDelete ? (
 							<button
 								type="button"

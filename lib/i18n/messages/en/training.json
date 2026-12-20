@@ -37,5 +37,6 @@
 		"article": "Article",
 		"video": "Video",
 		"tour": "Tour"
-	}
+	},
+	"onWebsite": "Training and courses on {site}"
 }

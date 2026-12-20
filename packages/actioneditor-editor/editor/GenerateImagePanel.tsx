@@ -1017,7 +1017,26 @@ export function GenerateImagePanel({
 							</div>
 						) : null}
 
-						{phase === "draft" ? (
+						{/* The Claude artifact reaches no GPU and no cloud worker: no prompt or mode is offered, only where pictures can be made. */}
+						{phase === "draft" && isClaudeArtifact() ? (
+							<div className="rounded-lg border border-border bg-background-tertiary p-3 space-y-2">
+								<p className="text-1 text-text-secondary">{t("artifact.note")}</p>
+								<div className="flex flex-wrap gap-2">
+									{ARTIFACT_IMAGE_SITES.map((site) => (
+										<a
+											key={site.href}
+											href={site.href}
+											target="_blank"
+											rel="noopener noreferrer"
+											className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-1 font-medium bg-primary text-primary-foreground"
+										>
+											<ImageIcon size={12} />
+											{t("artifact.open", { name: site.name })}
+										</a>
+									))}
+								</div>
+							</div>
+						) : phase === "draft" ? (
 							<>
 								<div className="flex rounded-lg border border-border p-0.5">
 									<button
@@ -1428,26 +1447,6 @@ export function GenerateImagePanel({
 										hideStatusBar
 									/>
 								</CollapseSection>
-								{/* The Claude artifact reaches no GPU of ours: pictures are made at Higgsfield or HeyGen for now. */}
-								{isClaudeArtifact() ? (
-									<div className="rounded-lg border border-border bg-background-tertiary p-3 space-y-2">
-										<p className="text-1 text-text-secondary">{t("artifact.note")}</p>
-										<div className="flex flex-wrap gap-2">
-											{ARTIFACT_IMAGE_SITES.map((site) => (
-												<a
-													key={site.href}
-													href={site.href}
-													target="_blank"
-													rel="noopener noreferrer"
-													className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-1 font-medium bg-primary text-primary-foreground"
-												>
-													<ImageIcon size={12} />
-													{t("artifact.open", { name: site.name })}
-												</a>
-											))}
-										</div>
-									</div>
-								) : null}
 								{/* The row of Settings → AI Models → "Where work runs": this computer, My GPU, Hugging Face or the cloud. */}
 								<div className={isClaudeArtifact() ? "hidden" : "flex justify-end"}>
 									<WorkRunOn

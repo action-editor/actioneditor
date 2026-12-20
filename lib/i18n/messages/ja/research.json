@@ -49,6 +49,7 @@
 	"following": {
 		"privateHint": "非公開です。共有するには、リストに追加してください。",
 		"onDeviceHint": "このブラウザにのみ保存されます。リストを共有するには登録してください。",
+		"onDeviceArtifact": "このブラウザーにのみ保存されます。エクスポート → アカウントデータで持ち出せます。",
 		"namePlaceholder": "名前（任意）",
 		"profilePlaceholder": "プロフィール URL または @ハンドル",
 		"add": "追加",

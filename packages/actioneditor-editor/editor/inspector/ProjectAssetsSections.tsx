@@ -63,6 +63,7 @@ import { useProjectStore } from "../../stores/project-store";
 import { useTimelineStore } from "../../stores/timeline-store";
 import { useUIStore } from "../../stores/ui-store";
 import { CloudSourcesSection } from "../CloudSourcesSection";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import {
 	filterMediaLibrary,
 	mediaLibraryEmptyState,
@@ -1270,15 +1271,18 @@ export const ProjectAssetsSections: React.FC = () => {
 				/>
 			</Section>
 
-			<Section title={t("cloudSources")} sectionId="cloud-sources">
-				<div className="space-y-3">
-					<CloudSourcesSection
-						searchQuery={searchQuery}
-						onImportUrl={handleImportCloudUrl}
-					/>
-					<StorageDestinationChips />
-				</div>
-			</Section>
+			{/* The Claude artifact reaches no cloud: its only source is this computer. */}
+			{!isClaudeArtifact() && (
+				<Section title={t("cloudSources")} sectionId="cloud-sources">
+					<div className="space-y-3">
+						<CloudSourcesSection
+							searchQuery={searchQuery}
+							onImportUrl={handleImportCloudUrl}
+						/>
+						<StorageDestinationChips />
+					</div>
+				</Section>
+			)}
 
 			{hasLibrary && (
 				<Section title={t("myLibrary")} sectionId="project-folders">

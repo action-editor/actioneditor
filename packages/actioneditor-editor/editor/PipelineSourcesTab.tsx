@@ -3748,7 +3748,7 @@ export const PipelineSourcesTab: React.FC<PipelineSourcesTabProps> = ({
 					</div>
 				)}
 
-				{isGuest && !restrictToSelection && (
+				{isGuest && !inArtifact && !restrictToSelection && (
 					<p data-guest-sources-note className="text-10px text-text-muted px-3 py-2.5 border-b border-border">
 						{t("guestSourcesNote")}{" "}
 						<a href={guestSignInHref()} className="text-primary hover:underline">

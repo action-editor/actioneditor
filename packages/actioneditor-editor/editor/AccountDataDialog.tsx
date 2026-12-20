@@ -27,8 +27,8 @@ import { saveBlobToComputer } from "../services/save-to-computer";
 import { toast } from "../stores/notification-store";
 
 export type AccountDataMode = "export" | "import";
-/** "server": Choose items with only the account's data on our server ticked. */
-export type AccountDataPreset = "server";
+/** "server": Choose items with only the account's data on our server ticked; a group's id: only that group. */
+export type AccountDataPreset = "server" | AccountDataCategoryId;
 
 type Scope = "all" | "noVideo" | "pick";
 
@@ -134,14 +134,14 @@ function useToggleSet<T>(initial: Iterable<T>) {
 
 function ExportBody({ preset, onClose }: { preset?: AccountDataPreset; onClose: () => void }) {
 	const t = useTranslations("exportMenu.accountData");
-	const [scope, setScope] = useState<Scope>(preset === "server" ? "pick" : "noVideo");
+	const [scope, setScope] = useState<Scope>(preset ? "pick" : "noVideo");
 	const [includeVideo, setIncludeVideo] = useState(false);
 	const [counts, setCounts] = useState<Record<AccountDataCategoryId, number> | null>(null);
-	const [picked, toggle] = useToggleSet<AccountDataCategoryId>(preset === "server" ? [] : ALL_IDS);
+	const [picked, toggle] = useToggleSet<AccountDataCategoryId>(preset === "server" ? [] : preset ? [preset] : ALL_IDS);
 	const [busy, setBusy] = useState<string | null>(null);
 	// A guest, the desktop app and the Claude artifact have nothing on our server.
 	const signedIn = getEditorHost().storage.account;
-	const [pickServer, setPickServer] = useState(true);
+	const [pickServer, setPickServer] = useState(!preset || preset === "server");
 
 	useEffect(() => {
 		let live = true;

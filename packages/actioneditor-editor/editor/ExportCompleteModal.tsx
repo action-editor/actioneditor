@@ -22,6 +22,7 @@ import { saveBlobToComputer } from "../services/save-to-computer";
 import { MachineSaveButtons } from "./MachineSaveButtons";
 import { PluginSendButtons } from "./PluginSendButtons";
 import { desktopBridge } from "@/lib/desktop/bridge";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
 const PLATFORM_LABELS: Record<string, string> = {
   facebook: "Facebook",
@@ -543,7 +544,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
             <Download size={14} />
             {savedLocally ? t("downloadAgain") : t("downloadToComputer")}
           </button>
-          {signUp && !wpHost && !desktopBridge()?.saveTo && (
+          {signUp && !wpHost && !desktopBridge()?.saveTo && !isClaudeArtifact() && (
             <p data-guest-export-note className="text-11px text-text-muted text-center">
               {t("guestNote")}{" "}
               <a href={guestSignInHref()} className="text-primary hover:underline">

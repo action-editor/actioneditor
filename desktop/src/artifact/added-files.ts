@@ -1,0 +1,329 @@
+/**
+ * Files the shared artifact cannot download, added by the person instead.
+ *
+ * A Claude artifact shared outside our organization has no network: a fetch to
+ * another host fails. The on-device AI (Kokoro voices, Whisper transcription,
+ * the vision index) loads its model files from Hugging Face, so in the artifact
+ * it stopped at "Failed to fetch". This module catches such a request, lists
+ * the file in a small panel with a link that downloads it in the person's own
+ * browser, and takes the downloaded file back through a file picker. The file
+ * is kept in this browser's Cache Storage under the address that was asked for
+ * (Transformers.js's own "transformers-cache" for Hugging Face files, so its
+ * cache check finds it next time), and the request that waited goes on with it.
+ *
+ * Only the browser mode of the artifact uses this (page-bridge.ts: tunnel): the
+ * desktop helper fetches files itself.
+ */
+
+import { STANDALONE_DARK as D, STANDALONE_FONT } from "../../../lib/theme/standalone-page";
+
+/** Hosts whose files are worth asking for: model weights and their configs. Other hosts fail as before. */
+const ASKABLE_HOSTS = new Set(["huggingface.co", "cdn.jsdelivr.net", "raw.githubusercontent.com", "storage.googleapis.com"]);
+/** Transformers.js keeps hub files here under their hub address (lib/browser-ai/model-downloads.ts). */
+const HUB_CACHE = "transformers-cache";
+const OTHER_CACHE = "ae-added-files";
+
+/** Files that always go together: asked for at once, so the person downloads them in one go. */
+const HUB = "https://huggingface.co";
+const KOKORO = "onnx-community/Kokoro-82M-v1.0-ONNX";
+const TOGETHER: Record<string, { path: string; size?: string }[]> = {
+	[KOKORO]: [
+		{ path: "config.json" },
+		{ path: "tokenizer.json" },
+		{ path: "tokenizer_config.json" },
+		{ path: "onnx/model_quantized.onnx", size: "92 MB" },
+	],
+	"onnx-community/whisper-small_timestamped": [
+		{ path: "config.json" },
+		{ path: "generation_config.json" },
+		{ path: "preprocessor_config.json" },
+		{ path: "tokenizer.json" },
+		{ path: "tokenizer_config.json" },
+	],
+};
+
+/** What a file the shared copy left out is for, by its folder (shown under its name). */
+const WHAT: Record<string, string> = {
+	"lib/transformers": "On-device AI runtime",
+	"lib/ffmpeg": "FFmpeg",
+	"lib/ffmpeg-core": "FFmpeg",
+	"lib/mediapipe": "Tracking and background removal",
+	"lib/ort-asyncify": "On-device AI runtime",
+	"lib/chatterbox": "Voice cloning",
+	avatars: "3D avatar",
+	"generated/speech-g2p": "Japanese speech",
+	"pdfjs-dist/standard_fonts": "PDF font",
+};
+function whatFor(appPath: string): string | undefined {
+	const parts = appPath.split("/");
+	return WHAT[parts.slice(0, 2).join("/")] ?? WHAT[parts[0]];
+}
+
+/** The address a file is kept under: no query or fragment. */
+function keyOf(url: string): string {
+	const u = new URL(url);
+	return `${u.origin}${u.pathname}`;
+}
+
+function cacheFor(key: string): string {
+	return key.startsWith(`${HUB}/`) ? HUB_CACHE : OTHER_CACHE;
+}
+
+/** The hub repository an address is in ("owner/name"), or null. */
+function hubRepo(key: string): { repo: string; revision: string } | null {
+	const m = /^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/([^/]+)\//.exec(key);
+	return m ? { repo: m[1], revision: m[2] } : null;
+}
+
+/** Whether a failed request is one to ask the person for. */
+export function isAskable(url: string, method: string): boolean {
+	if (method !== "GET") return false;
+	try {
+		const u = new URL(url);
+		return u.protocol === "https:" && ASKABLE_HOSTS.has(u.hostname);
+	} catch {
+		return false;
+	}
+}
+
+/** A file added earlier, as the response the request expected; null when it was never added. */
+export async function addedResponse(url: string): Promise<Response | null> {
+	if (typeof caches === "undefined") return null;
+	try {
+		const key = keyOf(url);
+		const hit = (await caches.open(cacheFor(key)).then((c) => c.match(key))) ?? null;
+		return hit ? hit.clone() : null;
+	} catch {
+		return null;
+	}
+}
+
+async function keep(key: string, file: Blob): Promise<Response> {
+	const type = file.type || (key.endsWith(".json") ? "application/json" : "application/octet-stream");
+	const headers = { "content-type": type, "content-length": String(file.size) };
+	await caches.open(cacheFor(key)).then((c) => c.put(key, new Response(file, { status: 200, headers })));
+	return new Response(file, { status: 200, headers });
+}
+
+/* ------------------------------------------------------------------ */
+/* What is waiting                                                     */
+/* ------------------------------------------------------------------ */
+
+interface Needed {
+	key: string;
+	name: string;
+	size?: string;
+	/** Requests waiting for it; empty for a file listed only because it goes with one. */
+	waiters: { ok: (r: Response) => void; no: (e: Error) => void }[];
+}
+const needed = new Map<string, Needed>();
+
+/**
+ * Lists the file (and the files that go with it) in the panel, and resolves
+ * with it once the person adds it. Rejects as a failed fetch when they choose
+ * Not now.
+ */
+export function askForFile(url: string, appPath?: string): Promise<Response> {
+	const key = keyOf(url);
+	return new Promise((ok, no) => {
+		const entry = needed.get(key) ?? { key, name: key.split("/").pop() || key, size: appPath ? whatFor(appPath) : undefined, waiters: [] };
+		entry.waiters.push({ ok, no });
+		needed.set(key, entry);
+		const hub = hubRepo(key);
+		const together = hub ? TOGETHER[hub.repo] : undefined;
+		if (hub && together) {
+			void (async () => {
+				for (const f of together) {
+					const k = `${HUB}/${hub.repo}/resolve/${hub.revision}/${f.path}`;
+					if (needed.has(k)) {
+						if (f.size) needed.get(k)!.size = f.size;
+						continue;
+					}
+					if (await addedResponse(k)) continue;
+					needed.set(k, { key: k, name: f.path.split("/").pop() || f.path, size: f.size, waiters: [] });
+				}
+				render();
+			})();
+		}
+		render();
+	});
+}
+
+/** The name a browser saved a download under, without the " (1)" it adds to a repeat. */
+function plainName(name: string): string {
+	return name.replace(/ \(\d+\)(?=(\.[^.]*)?$)/, "");
+}
+
+/** Keeps a file as the one a listed entry waits for, and lets the requests waiting for it go on. */
+async function fill(entry: Needed, file: File): Promise<boolean> {
+	try {
+		const res = await keep(entry.key, file);
+		needed.delete(entry.key);
+		entry.waiters.forEach((w, i) => w.ok(i === 0 ? res : res.clone()));
+		return true;
+	} catch (err) {
+		note = `${file.name} could not be kept in this browser: ${err instanceof Error ? err.message : String(err)}`;
+		return false;
+	}
+}
+
+/** Files picked with "Add downloaded files…": each goes to the listed file of its name. */
+async function addFiles(files: FileList): Promise<void> {
+	const unmatched: string[] = [];
+	const ambiguous: string[] = [];
+	note = "";
+	for (const file of Array.from(files)) {
+		const name = plainName(file.name);
+		const entries = [...needed.values()].filter((e) => e.name === name);
+		if (!entries.length) unmatched.push(file.name);
+		// Two listed files of one name (two models' model_quantized.onnx): only the row's own Add knows which.
+		else if (entries.length > 1) ambiguous.push(name);
+		else if (!(await fill(entries[0], file))) break;
+	}
+	if (!note) {
+		const notes = [];
+		if (ambiguous.length) notes.push(`More than one listed file is named ${[...new Set(ambiguous)].join(", ")}: use Add beside the one it is.`);
+		if (unmatched.length) notes.push(`Not one of the files listed: ${unmatched.join(", ")}`);
+		note = notes.join(" ");
+	}
+	settle();
+}
+
+/** A file picked with a row's own Add, whatever it is named. */
+async function addOne(entry: Needed, file: File): Promise<void> {
+	note = "";
+	await fill(entry, file);
+	settle();
+}
+
+function settle(): void {
+	// Files listed only beside others stay listed while something still waits.
+	if (![...needed.values()].some((e) => e.waiters.length)) needed.clear();
+	render();
+}
+
+function notNow(): void {
+	for (const e of needed.values()) for (const w of e.waiters) w.no(new TypeError("Failed to fetch"));
+	needed.clear();
+	note = "";
+	render();
+}
+
+/* ------------------------------------------------------------------ */
+/* The panel                                                           */
+/* ------------------------------------------------------------------ */
+
+let host: HTMLElement | null = null;
+let root: ShadowRoot | null = null;
+let note = "";
+
+const CSS = `
+:host{all:initial}
+.card{box-sizing:border-box;position:fixed;right:16px;top:72px;z-index:2147483646;width:min(calc(100vw - 32px),440px);max-height:min(80vh,560px);overflow:auto;
+  background:${D.surface};color:${D.text};border:1px solid ${D.border};border-radius:14px;padding:16px;font:14px/1.45 ${STANDALONE_FONT};box-shadow:0 8px 30px rgba(0,0,0,.45)}
+h2{font-size:15px;margin:0 0 6px}
+p{margin:0 0 10px;color:${D.muted}}
+ol{margin:0 0 12px;padding:0;list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+li{min-width:0;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid ${D.border};border-radius:10px}
+li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li small{display:block;color:${D.muted};font-size:12px}
+a{color:${D.accent};font-weight:600;text-decoration:none;white-space:nowrap}
+a:focus-visible,button:focus-visible{outline:2px solid ${D.accent};outline-offset:2px}
+.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+button{font:600 14px ${STANDALONE_FONT};min-height:36px;padding:0 14px;border-radius:9px;border:0;background:${D.accent};color:${D.onAccent};cursor:pointer}
+button.ghost{background:transparent;color:${D.muted};border:1px solid ${D.borderStrong}}
+.note{color:${D.text};font-size:13px}
+.acts{display:flex;gap:8px;align-items:center;flex-shrink:0}
+button.small{min-height:28px;padding:0 10px;font-size:13px}`;
+
+/** The address that downloads the file in a browser tab. */
+function downloadHref(key: string): string {
+	return key.startsWith(`${HUB}/`) ? `${key}?download=true` : key;
+}
+
+function render(): void {
+	if (!needed.size) {
+		host?.remove();
+		host = null;
+		root = null;
+		return;
+	}
+	if (!root) {
+		host = document.createElement("action-editor-files");
+		// Open, so a browser test can reach its file input.
+		root = host.attachShadow({ mode: "open" });
+		(document.body || document.documentElement).append(host);
+	}
+	root.replaceChildren();
+	const style = document.createElement("style");
+	style.textContent = CSS;
+	const card = document.createElement("div");
+	card.className = "card";
+	card.setAttribute("role", "dialog");
+	card.setAttribute("aria-label", "Files Action Editor needs");
+	const h = document.createElement("h2");
+	h.textContent = needed.size === 1 ? "Action Editor needs a file" : `Action Editor needs ${needed.size} files`;
+	const p = document.createElement("p");
+	p.textContent =
+		"Claude artifacts cannot download from the internet. Download each file in your browser, then add it here. It stays in this browser, so you only do this once.";
+	const list = document.createElement("ol");
+	for (const e of needed.values()) {
+		const li = document.createElement("li");
+		const label = document.createElement("span");
+		label.textContent = e.name;
+		const small = document.createElement("small");
+		const u = new URL(e.key);
+		small.textContent = [hubRepo(e.key)?.repo ?? u.hostname, e.size].filter(Boolean).join(" · ");
+		label.append(small);
+		const a = document.createElement("a");
+		a.href = downloadHref(e.key);
+		a.target = "_blank";
+		a.rel = "noopener";
+		a.textContent = "Download";
+		a.setAttribute("aria-label", `Download ${e.name}`);
+		const pick = document.createElement("input");
+		pick.type = "file";
+		pick.hidden = true;
+		pick.onchange = () => {
+			const f = pick.files?.[0];
+			if (f) void addOne(e, f);
+		};
+		const one = document.createElement("button");
+		one.className = "ghost small";
+		one.textContent = "Add…";
+		one.setAttribute("aria-label", `Add ${e.name}`);
+		one.onclick = () => pick.click();
+		const actions = document.createElement("div");
+		actions.className = "acts";
+		actions.append(a, one, pick);
+		li.append(label, actions);
+		list.append(li);
+	}
+	const input = document.createElement("input");
+	input.type = "file";
+	input.multiple = true;
+	input.hidden = true;
+	input.onchange = () => {
+		if (input.files?.length) void addFiles(input.files);
+	};
+	const row = document.createElement("div");
+	row.className = "row";
+	const later = document.createElement("button");
+	later.className = "ghost";
+	later.textContent = "Not now";
+	later.onclick = notNow;
+	const add = document.createElement("button");
+	add.textContent = "Add downloaded files…";
+	add.onclick = () => input.click();
+	row.append(later, add);
+	card.append(h, p, list);
+	if (note) {
+		const n = document.createElement("p");
+		n.className = "note";
+		n.setAttribute("role", "status");
+		n.textContent = note;
+		card.append(n);
+	}
+	card.append(row, input);
+	root.append(style, card);
+}

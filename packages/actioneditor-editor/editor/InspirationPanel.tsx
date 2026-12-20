@@ -52,6 +52,8 @@ import {
 	markLocalFollowingSaved,
 	markLocalListSaved,
 } from "../services/local-research";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { GroupDataButtons } from "./GroupDataButtons";
 
 type LibraryRow = ResearchListRow;
 type LibraryItem = ResearchListItem;
@@ -468,8 +470,9 @@ export function InspirationPanel({
 					{tab === "following" && (
 						<div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
 							<p className="text-11px text-text-muted">
-								{store.onDevice ? t("following.onDeviceHint") : t("following.privateHint")}
+								{store.onDevice ? (isClaudeArtifact() ? t("following.onDeviceArtifact") : t("following.onDeviceHint")) : t("following.privateHint")}
 							</p>
+							<GroupDataButtons group="research" />
 							<div className="space-y-2 rounded-xl border border-border bg-background px-3 py-3">
 								<input
 									value={newPersonName}

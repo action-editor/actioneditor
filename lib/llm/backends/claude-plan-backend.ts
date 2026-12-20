@@ -122,7 +122,7 @@ export function claudePlan(): ClaudePlan | null {
  * (`claudePlan()` arrives later); for what the artifact should never show.
  */
 export function isClaudeArtifact(): boolean {
-	return typeof document !== "undefined" && document.getElementById("claude-artifacts-manifest") !== null;
+	return typeof document !== "undefined" && typeof document.getElementById === "function" && document.getElementById("claude-artifacts-manifest") !== null;
 }
 
 /** What to tell the person, by Claude's error code. */
