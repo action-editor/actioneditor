@@ -74,6 +74,7 @@ const GENERATE_IMAGE_STEPS: TourStep[] = [
 export const generateImageTour = createTour({
   id: "generate-image",
   label: "Generate Image",
+  artifactHidden: true,
   steps: GENERATE_IMAGE_STEPS,
   onEnd: closeToolbarPanels,
   storageKey: "generate-image-tour-complete-v1",

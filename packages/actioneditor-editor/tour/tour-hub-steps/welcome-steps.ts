@@ -24,6 +24,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "how-it-works",
+    artifact: { description: "Four stages, all in one place: footage from this computer (or Record), a pipeline that clips and generates, review in the canvas, then download. Everything stays in this browser.", tips: ["Pipelines automate clipping and review", "The AI Director (bottom right) can do any of this for you"] },
     target: null,
     title: "How It Works",
     description:
@@ -46,6 +47,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "toolbar",
+    artifact: { description: "The top bar is Research, Monetization, Generate and Social Accounts. Settings is under More. We'll open the ones you'll use first." },
     target: "[data-tour='toolbar']",
     title: "Toolbar",
     description:
@@ -56,6 +58,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "social-button",
+    artifactSkip: true,
     target: "[data-tour='toolbar-social'], [data-tour='toolbar-menu']",
     title: "Social Accounts",
     description:
@@ -66,6 +69,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "social-panel",
+    artifactSkip: true,
     target: "[data-tour='social-panel']",
     title: "Connect a Platform",
     description:
@@ -97,6 +101,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "generate-image-button",
+    artifact: { description: "Image, Video and Voice share this window. Pictures and AI video are made in our Hugging Face Space: make one there, then drop it into the Media Library." },
     target: "[data-tour='toolbar-generate'], [data-tour='toolbar-menu']",
     title: "Generate",
     description:
@@ -107,6 +112,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "generate-image-panel",
+    artifactSkip: true,
     target: "[data-tour='generate-image-panel']",
     title: "Text and References",
     description:
@@ -117,6 +123,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "generate-video-button",
+    artifactSkip: true,
     target: "[data-tour='toolbar-generate'], [data-tour='toolbar-menu']",
     title: "Generate Video",
     description:
@@ -127,6 +134,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "generate-video-panel",
+    artifactSkip: true,
     target: "[data-tour='generate-video-panel']",
     title: "Storyline, Interview, Local",
     description:
@@ -137,6 +145,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "voices-button",
+    artifact: { description: "The Voice tab previews Kokoro voices and ticks a kit for the open pipeline." },
     target: "[data-tour='toolbar-generate'], [data-tour='toolbar-menu']",
     title: "Voices",
     description:
@@ -157,6 +166,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "voices-clone",
+    artifactSkip: true,
     target: "[data-tour='voices-clone']",
     title: "Voice Cloning",
     description:
@@ -167,6 +177,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "mcp-button",
+    artifactSkip: true,
     target: "[data-tour='toolbar-api-keys'], [data-tour='toolbar-menu']",
     title: "API Keys & MCP",
     description:
@@ -177,6 +188,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "mcp-create",
+    artifactSkip: true,
     target: "[data-tour='api-key-create']",
     title: "Create a Key",
     description:
@@ -187,6 +199,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "mcp-connectors",
+    artifactSkip: true,
     target: "[data-tour='mcp-connectors']",
     title: "Add the URL in a Client",
     description:
@@ -202,6 +215,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "mcp-claude",
+    artifactSkip: true,
     target: "[data-tour='mcp-connector-claude']",
     title: "Claude",
     description:
@@ -212,6 +226,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "mcp-chatgpt",
+    artifactSkip: true,
     target: "[data-tour='mcp-connector-chatgpt']",
     title: "ChatGPT",
     description:
@@ -222,6 +237,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "mcp-gemini",
+    artifactSkip: true,
     target: "[data-tour='mcp-connector-gemini']",
     title: "Gemini",
     description:
@@ -232,6 +248,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "help-panel",
+    artifact: { description: "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Captions, Exporting, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel." },
     target: "[data-tour='help-launcher']",
     title: "Step-by-Step Walkthroughs",
     description:
@@ -242,6 +259,7 @@ const WELCOME_STEPS: TourStep[] = [
   },
   {
     id: "complete",
+    artifact: { description: "That's the big picture. We'll begin with a quick tour of the editor itself — then dive into Tracks, Voices, and Pipelines from the help panel whenever you're ready." },
     target: null,
     title: "Let's Get You Started",
     description:

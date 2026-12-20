@@ -4,6 +4,7 @@ import { clickAnchor, closeToolbarPanels, ensureGenerateTab } from "../tour-prel
 const GENERATE_VIDEO_STEPS: TourStep[] = [
   {
     id: "welcome",
+    artifact: { description: "AI video is made in our Hugging Face Space. Here, Local adds a camera move to a still, drawn in this browser." },
     target: null,
     title: "Generate Video",
     description:
@@ -23,6 +24,7 @@ const GENERATE_VIDEO_STEPS: TourStep[] = [
   },
   {
     id: "panel",
+    artifactSkip: true,
     target: "[data-tour='generate-video-panel']",
     title: "Storyline, Interview, Local",
     description:

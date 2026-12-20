@@ -1,3 +1,4 @@
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { useUIStore } from "../stores/ui-store";
 import type { TourConfig, TourHookReturn } from "./createTour";
 
@@ -21,7 +22,8 @@ export function registerTour(tour: RegisteredTour) {
 
 export function getRegisteredTours(): RegisteredTour[] {
   const guest = useUIStore.getState().sessionMode === "guest";
-  return guest ? registry.filter((t) => !t.config.accountOnly) : registry;
+  const inArtifact = isClaudeArtifact();
+  return registry.filter((t) => !(guest && t.config.accountOnly) && !(inArtifact && t.config.artifactHidden));
 }
 
 export function getTourById(id: string): RegisteredTour | undefined {

@@ -19,7 +19,7 @@ export const GenericTour: React.FC<GenericTourProps> = ({ useTour, theme }) => {
     targetRect: wholeTarget,
     isFirstStep,
     isLastStep,
-    totalSteps,
+    countedSteps,
     waitForMet,
     next,
     prev,
@@ -179,7 +179,7 @@ export const GenericTour: React.FC<GenericTourProps> = ({ useTour, theme }) => {
           placement={placement}
           onCardSize={onCardSize}
           currentStep={currentStep}
-          totalSteps={totalSteps}
+          countedSteps={countedSteps}
           isFirstStep={isFirstStep}
           isLastStep={isLastStep}
           waitForMet={waitForMet}

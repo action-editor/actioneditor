@@ -23,6 +23,7 @@ const DEEP_DIVE_STEPS: TourStep[] = [
   },
   {
     id: "settings",
+    artifact: { description: "The gear (or More / hamburger on compact layouts) opens your preferences: language, auto-save, canvas size, preset packs and plugins." },
     target: "[data-tour='settings-btn']",
     title: "Settings",
     description:
@@ -32,6 +33,7 @@ const DEEP_DIVE_STEPS: TourStep[] = [
   },
   {
     id: "inspector-always",
+    artifact: { description: "Media Library and Record stay available with no clip selected. They are how you get footage onto the timeline." },
     target: "[data-tour='inspector']",
     title: "Always-On Inspector",
     description:

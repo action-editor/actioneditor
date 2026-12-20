@@ -21,6 +21,7 @@ const TRACKS_STEPS: TourStep[] = [
   },
   {
     id: "video",
+    artifact: { description: "A video lane. Its + menu: Upload, Use existing, Local motion, Local talking portrait." },
     target: "[data-tour='add-track-video']",
     title: "Video",
     description: "A video lane. Its + menu: Upload, From library, Use existing, AI Scene (text-to-video, image-to-video, local motion), Local talking portrait.",
@@ -30,6 +31,7 @@ const TRACKS_STEPS: TourStep[] = [
   },
   {
     id: "audio",
+    artifact: { description: "An audio lane. + : Upload, Music & sound effects, AI voiceover." },
     target: "[data-tour='add-track-audio']",
     title: "Audio",
     description: "An audio lane. + : Upload, From library, Music & sound effects, AI voiceover.",
@@ -39,6 +41,7 @@ const TRACKS_STEPS: TourStep[] = [
   },
   {
     id: "image",
+    artifact: { description: "An image lane. + : Upload. Pictures made in our Hugging Face Space go in from the Media Library." },
     target: "[data-tour='add-track-image']",
     title: "Image",
     description: "An image lane. + : Upload, From library, Text to image, Image to image, Compose scene.",
@@ -135,6 +138,7 @@ const TRACKS_STEPS: TourStep[] = [
   },
   {
     id: "video-plus",
+    artifact: { description: "Upload, Use existing, Local motion, Local talking portrait." },
     target: "[data-tour='track-add'][data-track-type='video']",
     title: "Video + Menu",
     description:

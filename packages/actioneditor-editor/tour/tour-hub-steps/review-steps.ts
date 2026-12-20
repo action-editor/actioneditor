@@ -40,6 +40,7 @@ const REVIEW_STEPS: TourStep[] = [
   },
   {
     id: "schedule-panel",
+    artifact: { title: "Download and Post", description: "Approved videos stay in this browser with their title, description and hashtags. Download them and post them yourself, or post them from actioneditor.com." },
     target: "[data-tour='status-bar']",
     title: "Approved Clips Get Scheduled",
     description:

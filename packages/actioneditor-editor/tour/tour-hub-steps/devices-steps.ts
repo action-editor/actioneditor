@@ -48,6 +48,7 @@ const DEVICES_STEPS: TourStep[] = [
 export const devicesTour = createTour({
   id: "devices",
   label: "Your Devices",
+  artifactHidden: true,
   steps: DEVICES_STEPS,
   onEnd: closeToolbarPanels,
   storageKey: "devices-tour-complete-v2",

@@ -101,6 +101,7 @@ const INTEGRATIONS_STEPS: TourStep[] = [
 export const integrationsTour = createTour({
   id: "integrations",
   label: "Connect Integrations",
+  artifactHidden: true,
   steps: INTEGRATIONS_STEPS,
   onEnd: closeToolbarPanels,
   storageKey: "integrations-tour-complete-v3",

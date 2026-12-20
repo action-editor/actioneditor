@@ -94,11 +94,21 @@
 					"0": "Load a model to outline and write bullets in this tab",
 					"1": "Ideas per run is the budget for each Auto wake (documents and photos first, then footage)",
 					"2": "Karaoke captions (Generate settings) add word highlighting when a clip or generated voice has audio"
+				},
+				"artifact": {
+					"description": "On Generate, click Generate Ideas Now (or leave Auto on while this tab is open). Claude writes the ideas: documents and photos become slideshow groups; footage becomes clip-idea groups.",
+					"tips": {
+						"0": "Ideas per run is the budget for each Auto wake (documents and photos first, then footage)",
+						"1": "Karaoke captions (Generate settings) add word highlighting when a clip or generated voice has audio"
+					}
 				}
 			},
 			"handoff": {
 				"title": "Groups appear, then generate",
-				"description": "Each idea is a template group. Groups show up as soon as they are outlined. Stills attach next, then generate. Finished videos land in Publish for review, then Schedule."
+				"description": "Each idea is a template group. Groups show up as soon as they are outlined. Stills attach next, then generate. Finished videos land in Publish for review, then Schedule.",
+				"artifact": {
+					"description": "Each idea is a template group. Groups show up as soon as they are outlined. Stills attach next, then generate. Finished videos land in Publish for review and download."
+				}
 			},
 			"complete": {
 				"title": "Sources → Auto or Now → groups generate",
@@ -221,11 +231,17 @@
 			},
 			"settings": {
 				"title": "Settings",
-				"description": "The gear (or More / hamburger on compact layouts) opens your preferences, storage, connections, AI models, and your own keys for other services. MCP / personal keys are a separate toolbar button — see the API Keys walkthrough."
+				"description": "The gear (or More / hamburger on compact layouts) opens your preferences, storage, connections, AI models, and your own keys for other services. MCP / personal keys are a separate toolbar button — see the API Keys walkthrough.",
+				"artifact": {
+					"description": "The gear (or More / hamburger on compact layouts) opens your preferences: language, auto-save, canvas size, preset packs and plugins."
+				}
 			},
 			"inspector-always": {
 				"title": "Always-On Inspector",
-				"description": "Media Library, Record, and Cloud Sources stay available with no clip selected. They are how you get footage onto the timeline."
+				"description": "Media Library, Record, and Cloud Sources stay available with no clip selected. They are how you get footage onto the timeline.",
+				"artifact": {
+					"description": "Media Library and Record stay available with no clip selected. They are how you get footage onto the timeline."
+				}
 			},
 			"inspector-clip": {
 				"title": "Clip-Gated Inspector",
@@ -297,7 +313,10 @@
 			},
 			"complete": {
 				"title": "Ready to Export!",
-				"description": "Save to keep the template. EXPORT to render a video, an audio mix, a still frame, or a GIF, and send it to the storage you picked."
+				"description": "Save to keep the template. EXPORT to render a video, an audio mix, a still frame, or a GIF, and send it to the storage you picked.",
+				"artifact": {
+					"description": "Save to keep the template. EXPORT to render a video, an audio mix, a still frame, or a GIF, and save it to this computer."
+				}
 			}
 		}
 	},
@@ -340,7 +359,10 @@
 		"steps": {
 			"welcome": {
 				"title": "Generate Video",
-				"description": "This is the AI-video path: a storyline (cast, scenes, queue) on the cloud worker, a street interview, or Local camera moves drawn in this browser."
+				"description": "This is the AI-video path: a storyline (cast, scenes, queue) on the cloud worker, a street interview, or Local camera moves drawn in this browser.",
+				"artifact": {
+					"description": "AI video is made in our Hugging Face Space. Here, Local adds a camera move to a still, drawn in this browser."
+				}
 			},
 			"open": {
 				"title": "Open Generate",
@@ -513,6 +535,12 @@
 				"description": "Pick footage from This computer, My Files, or HighLevel. To reuse the same sources on another pipeline, duplicate the pipeline.",
 				"tips": {
 					"0": "Transcribe media to unlock AI clip analysis"
+				},
+				"artifact": {
+					"description": "Pick footage from This computer. To reuse the same sources on another pipeline, duplicate the pipeline.",
+					"tips": {
+						"0": "Transcribe media to unlock AI clip analysis"
+					}
 				}
 			},
 			"generate-tab": {
@@ -525,7 +553,10 @@
 			},
 			"publish-tab": {
 				"title": "3. Publish",
-				"description": "Publish settings hold the Auto post times and Publishing Profiles (captions and privacy per platform). AI settings write titles and descriptions. To Review lists the clips waiting on you: click one to open it, then approve, reject (the X), or Schedule."
+				"description": "Publish settings hold the Auto post times and Publishing Profiles (captions and privacy per platform). AI settings write titles and descriptions. To Review lists the clips waiting on you: click one to open it, then approve, reject (the X), or Schedule.",
+				"artifact": {
+					"description": "To Review lists the videos you made, kept in this browser with their title, description and hashtags: click one to open it. Download them and post them yourself, or post them from actioneditor.com."
+				}
 			},
 			"uniqueness": {
 				"title": "Uniqueness",
@@ -541,7 +572,10 @@
 			},
 			"complete": {
 				"title": "Pipeline Ready!",
-				"description": "That's the loop: sources, generate, review, schedule. Select or create a pipeline in the left rail to get started."
+				"description": "That's the loop: sources, generate, review, schedule. Select or create a pipeline in the left rail to get started.",
+				"artifact": {
+					"description": "That's the loop: sources, generate, review, download. Select or create a pipeline in the left rail to get started."
+				}
 			}
 		}
 	},
@@ -580,11 +614,18 @@
 		"steps": {
 			"welcome": {
 				"title": "Record & Cloud Sources",
-				"description": "Get footage in without leaving the editor: Record (mic / cam / screen) and Cloud Sources (HighLevel, My Files)."
+				"description": "Get footage in without leaving the editor: Record (mic / cam / screen) and Cloud Sources (HighLevel, My Files).",
+				"artifact": {
+					"title": "Record",
+					"description": "Get footage in from this computer: Record (mic / cam / screen) opens the recorder on actioneditor.com, and Add your recording brings the saved take in."
+				}
 			},
 			"inspector": {
 				"title": "Inspector Assets",
-				"description": "With no clip selected, the Inspector still shows Media Library, Record, and Cloud Sources."
+				"description": "With no clip selected, the Inspector still shows Media Library, Record, and Cloud Sources.",
+				"artifact": {
+					"description": "With no clip selected, the Inspector still shows Media Library and Record."
+				}
 			},
 			"cloud": {
 				"title": "Cloud Sources",
@@ -630,7 +671,11 @@
 			},
 			"schedule-panel": {
 				"title": "Approved Clips Get Scheduled",
-				"description": "Approved posts get the next Auto post time from Publish settings. See and change what is coming under Upcoming in the bottom bar; what posted is under Publish → Past posts."
+				"description": "Approved posts get the next Auto post time from Publish settings. See and change what is coming under Upcoming in the bottom bar; what posted is under Publish → Past posts.",
+				"artifact": {
+					"title": "Download and Post",
+					"description": "Approved videos stay in this browser with their title, description and hashtags. Download them and post them yourself, or post them from actioneditor.com."
+				}
 			},
 			"complete": {
 				"title": "Reviewed & Ready",
@@ -733,15 +778,24 @@
 			},
 			"video": {
 				"title": "Video",
-				"description": "A video lane. Its + menu: Upload, From library, Use existing, AI Scene (text-to-video, image-to-video, local motion), Local talking portrait."
+				"description": "A video lane. Its + menu: Upload, From library, Use existing, AI Scene (text-to-video, image-to-video, local motion), Local talking portrait.",
+				"artifact": {
+					"description": "A video lane. Its + menu: Upload, Use existing, Local motion, Local talking portrait."
+				}
 			},
 			"audio": {
 				"title": "Audio",
-				"description": "An audio lane. + : Upload, From library, Music & sound effects, AI voiceover."
+				"description": "An audio lane. + : Upload, From library, Music & sound effects, AI voiceover.",
+				"artifact": {
+					"description": "An audio lane. + : Upload, Music & sound effects, AI voiceover."
+				}
 			},
 			"image": {
 				"title": "Image",
-				"description": "An image lane. + : Upload, From library, Text to image, Image to image, Compose scene."
+				"description": "An image lane. + : Upload, From library, Text to image, Image to image, Compose scene.",
+				"artifact": {
+					"description": "An image lane. + : Upload. Pictures made in our Hugging Face Space go in from the Media Library."
+				}
 			},
 			"text": {
 				"title": "Text",
@@ -781,7 +835,10 @@
 			},
 			"video-plus": {
 				"title": "Video + Menu",
-				"description": "Upload, From library, Use existing, AI Scene (text to video, image to video, local motion), Local talking portrait."
+				"description": "Upload, From library, Use existing, AI Scene (text to video, image to video, local motion), Local talking portrait.",
+				"artifact": {
+					"description": "Upload, Use existing, Local motion, Local talking portrait."
+				}
 			},
 			"scene-hop": {
 				"title": "AI Scene Segments",
@@ -827,7 +884,10 @@
 		"steps": {
 			"welcome": {
 				"title": "Voices",
-				"description": "Preview Kokoro voices and your clones, tick a kit for the open pipeline, or record a sample to clone."
+				"description": "Preview Kokoro voices and your clones, tick a kit for the open pipeline, or record a sample to clone.",
+				"artifact": {
+					"description": "Preview Kokoro voices and tick a kit for the open pipeline."
+				}
 			},
 			"open": {
 				"title": "Open Generate",
@@ -836,11 +896,18 @@
 			},
 			"panel": {
 				"title": "The Voices Panel",
-				"description": "Select a pipeline to choose which voices it draws from. You can still preview and clone without one."
+				"description": "Select a pipeline to choose which voices it draws from. You can still preview and clone without one.",
+				"artifact": {
+					"description": "Select a pipeline to choose which voices it draws from. You can still preview voices without one."
+				}
 			},
 			"preview": {
 				"title": "Preview, Kit, Clones",
-				"description": "Type a line and Play. Tick Kokoro or clone voices for this pipeline. Record a sample to create a clone."
+				"description": "Type a line and Play. Tick Kokoro or clone voices for this pipeline. Record a sample to create a clone.",
+				"artifact": {
+					"title": "Preview & Kit",
+					"description": "Type a line and Play. Tick the Kokoro voices this pipeline should draw from."
+				}
 			},
 			"complete": {
 				"title": "Voices Ready",
@@ -874,6 +941,13 @@
 				"tips": {
 					"0": "Pipelines automate clipping, review, and scheduling",
 					"1": "Everything can also be driven end-to-end via MCP"
+				},
+				"artifact": {
+					"description": "Four stages, all in one place: footage from this computer (or Record), a pipeline that clips and generates, review in the canvas, then download. Everything stays in this browser.",
+					"tips": {
+						"0": "Pipelines automate clipping and review",
+						"1": "The AI Director (bottom right) can do any of this for you"
+					}
 				}
 			},
 			"pipeline-rail": {
@@ -882,7 +956,10 @@
 			},
 			"toolbar": {
 				"title": "Toolbar",
-				"description": "The top bar is Research, Monetization, Generate, Social Accounts, and API Keys & MCP Access. AI Models live in Settings. We'll open the ones you'll use first."
+				"description": "The top bar is Research, Monetization, Generate, Social Accounts, and API Keys & MCP Access. AI Models live in Settings. We'll open the ones you'll use first.",
+				"artifact": {
+					"description": "The top bar is Research, Monetization, Generate and Social Accounts. Settings is under More. We'll open the ones you'll use first."
+				}
 			},
 			"social-button": {
 				"title": "Social Accounts",
@@ -902,7 +979,10 @@
 			},
 			"generate-image-button": {
 				"title": "Generate",
-				"description": "Image, Video, Voice, Links, and AI accounts share this window. Image turns a prompt — or reference photos — into stills that land in your library."
+				"description": "Image, Video, Voice, Links, and AI accounts share this window. Image turns a prompt — or reference photos — into stills that land in your library.",
+				"artifact": {
+					"description": "Image, Video and Voice share this window. Pictures and AI video are made in our Hugging Face Space: make one there, then drop it into the Media Library."
+				}
 			},
 			"generate-image-panel": {
 				"title": "Text and References",
@@ -918,7 +998,10 @@
 			},
 			"voices-button": {
 				"title": "Voices",
-				"description": "The Voice tab previews Kokoro voices, ticks a kit for the open pipeline, or records a sample to clone."
+				"description": "The Voice tab previews Kokoro voices, ticks a kit for the open pipeline, or records a sample to clone.",
+				"artifact": {
+					"description": "The Voice tab previews Kokoro voices and ticks a kit for the open pipeline."
+				}
 			},
 			"voices-preview": {
 				"title": "Preview & Kit",
@@ -959,11 +1042,17 @@
 			},
 			"help-panel": {
 				"title": "Step-by-Step Walkthroughs",
-				"description": "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Generate Image, API Keys & MCP, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel."
+				"description": "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Generate Image, API Keys & MCP, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel.",
+				"artifact": {
+					"description": "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Captions, Exporting, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel."
+				}
 			},
 			"complete": {
 				"title": "Let's Get You Started",
-				"description": "That's the big picture. We'll begin with a quick tour of the editor itself — then dive into Generate Image, Voices, and Pipelines from the help panel whenever you're ready."
+				"description": "That's the big picture. We'll begin with a quick tour of the editor itself — then dive into Generate Image, Voices, and Pipelines from the help panel whenever you're ready.",
+				"artifact": {
+					"description": "That's the big picture. We'll begin with a quick tour of the editor itself — then dive into Tracks, Voices, and Pipelines from the help panel whenever you're ready."
+				}
 			}
 		}
 	},
@@ -980,7 +1069,10 @@
 			},
 			"sources": {
 				"title": "2. Sources",
-				"description": "The pipeline opens here. Its Sources tab is what it works from: videos, audio, photos, documents, RSS feeds and websites."
+				"description": "The pipeline opens here. Its Sources tab is what it works from: videos, audio, photos, documents, RSS feeds and websites.",
+				"artifact": {
+					"description": "The pipeline opens here. Its Sources tab is what it works from: videos, audio, photos and documents from this computer."
+				}
 			},
 			"add-files": {
 				"title": "Add your videos",

@@ -32,6 +32,7 @@ const STEPS: TourStep[] = [
 export const websiteSourcesTour = createTour({
 	id: "website-sources",
 	label: "Websites and RSS",
+	artifactHidden: true,
 	steps: STEPS,
 	storageKey: "website-sources-tour-complete-v1",
 	theme: { accent: "blue-500" },

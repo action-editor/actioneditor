@@ -94,11 +94,21 @@
 					"0": "Carga un modelo para crear el esquema y escribir las viñetas en esta pestaña",
 					"1": "Ideas por ejecución es el presupuesto de cada activación de Auto (primero documentos y fotos, luego metraje)",
 					"2": "Los subtítulos karaoke (ajustes de Generar) resaltan palabras cuando un clip o una voz generada tiene audio"
+				},
+				"artifact": {
+					"description": "En Generar, haz clic en Generar ideas ahora (o deja Auto activado mientras esta pestaña esté abierta). Claude escribe las ideas: los documentos y las fotos se convierten en grupos de presentación; el metraje, en grupos de ideas de clips.",
+					"tips": {
+						"0": "Ideas por ejecución es el presupuesto de cada activación de Auto (primero documentos y fotos, luego metraje)",
+						"1": "Los subtítulos karaoke (ajustes de Generar) resaltan palabras cuando un clip o una voz generada tiene audio"
+					}
 				}
 			},
 			"handoff": {
 				"title": "Aparecen los grupos y luego se generan",
-				"description": "Cada idea es un grupo de plantillas. Los grupos aparecen en cuanto tienen esquema. Después se adjuntan las imágenes fijas y se generan. Los videos terminados llegan a Publicar para revisión y luego a Programar."
+				"description": "Cada idea es un grupo de plantillas. Los grupos aparecen en cuanto tienen esquema. Después se adjuntan las imágenes fijas y se generan. Los videos terminados llegan a Publicar para revisión y luego a Programar.",
+				"artifact": {
+					"description": "Cada idea es un grupo de plantillas. Los grupos aparecen en cuanto tienen su esquema. Después se añaden las imágenes y se generan. Los videos terminados llegan a Publicar para revisarlos y descargarlos."
+				}
 			},
 			"complete": {
 				"title": "Fuentes → Auto o Ahora → se generan los grupos",
@@ -221,11 +231,17 @@
 			},
 			"settings": {
 				"title": "Ajustes",
-				"description": "El engranaje (o Más / el menú de hamburguesa en diseños compactos) abre tus preferencias, el almacenamiento, las conexiones, los modelos de IA y tus propias claves para otros servicios. Las claves MCP y personales están en otro botón de la barra de herramientas: consulta el recorrido de Claves API."
+				"description": "El engranaje (o Más / el menú de hamburguesa en diseños compactos) abre tus preferencias, el almacenamiento, las conexiones, los modelos de IA y tus propias claves para otros servicios. Las claves MCP y personales están en otro botón de la barra de herramientas: consulta el recorrido de Claves API.",
+				"artifact": {
+					"description": "El engranaje (o Más / menú en pantallas pequeñas) abre tus preferencias: idioma, guardado automático, tamaño del lienzo, paquetes de ajustes y plugins."
+				}
 			},
 			"inspector-always": {
 				"title": "Inspector siempre disponible",
-				"description": "Biblioteca de medios, Grabar y Fuentes en la nube siguen disponibles sin ningún clip seleccionado. Con ellas llevas material a la línea de tiempo."
+				"description": "Biblioteca de medios, Grabar y Fuentes en la nube siguen disponibles sin ningún clip seleccionado. Con ellas llevas material a la línea de tiempo.",
+				"artifact": {
+					"description": "Biblioteca de medios y Grabar siguen disponibles sin ningún clip seleccionado. Con ellas llevas material a la línea de tiempo."
+				}
 			},
 			"inspector-clip": {
 				"title": "Inspector según el clip",
@@ -297,7 +313,10 @@
 			},
 			"complete": {
 				"title": "¡Listo para exportar!",
-				"description": "Guardar conserva la plantilla. EXPORTAR genera un video, una mezcla de audio, un fotograma fijo o un GIF, y lo envía al almacenamiento que elegiste."
+				"description": "Guardar conserva la plantilla. EXPORTAR genera un video, una mezcla de audio, un fotograma fijo o un GIF, y lo envía al almacenamiento que elegiste.",
+				"artifact": {
+					"description": "Guardar conserva la plantilla. EXPORTAR genera un video, una mezcla de audio, un fotograma o un GIF, y lo guarda en este ordenador."
+				}
 			}
 		}
 	},
@@ -340,7 +359,10 @@
 		"steps": {
 			"welcome": {
 				"title": "Generar video",
-				"description": "Esta es la ruta de video con IA: un guion (reparto, escenas, cola) en el worker en la nube, una entrevista callejera o movimientos de cámara Local dibujados en este navegador."
+				"description": "Esta es la ruta de video con IA: un guion (reparto, escenas, cola) en el worker en la nube, una entrevista callejera o movimientos de cámara Local dibujados en este navegador.",
+				"artifact": {
+					"description": "El video con IA se crea en nuestro Space de Hugging Face. Aquí, Local añade un movimiento de cámara a una imagen fija, dibujado en este navegador."
+				}
 			},
 			"open": {
 				"title": "Abre Generar",
@@ -513,6 +535,12 @@
 				"description": "Elige material de Esta computadora, Mis archivos o HighLevel. Para reutilizar las mismas fuentes en otro pipeline, duplica el pipeline.",
 				"tips": {
 					"0": "Transcribe los medios para activar el análisis de clips con IA"
+				},
+				"artifact": {
+					"description": "Elige metraje de Este ordenador. Para usar las mismas fuentes en otro pipeline, duplica el pipeline.",
+					"tips": {
+						"0": "Transcribe los medios para activar el análisis de clips con IA"
+					}
 				}
 			},
 			"generate-tab": {
@@ -525,7 +553,10 @@
 			},
 			"publish-tab": {
 				"title": "3. Publicar",
-				"description": "Los Ajustes de publicación guardan los horarios de Publicación automática y los Perfiles de publicación (textos y privacidad por plataforma). Los Ajustes de IA escriben títulos y descripciones. Por revisar lista los clips que esperan tu decisión: haz clic en uno para abrirlo y luego apruébalo, recházalo (la X) o Programar."
+				"description": "Los Ajustes de publicación guardan los horarios de Publicación automática y los Perfiles de publicación (textos y privacidad por plataforma). Los Ajustes de IA escriben títulos y descripciones. Por revisar lista los clips que esperan tu decisión: haz clic en uno para abrirlo y luego apruébalo, recházalo (la X) o Programar.",
+				"artifact": {
+					"description": "Por revisar lista los videos que hiciste, guardados en este navegador con su título, descripción y hashtags: haz clic en uno para abrirlo. Descárgalos y publícalos tú mismo, o publícalos desde actioneditor.com."
+				}
 			},
 			"uniqueness": {
 				"title": "Unicidad",
@@ -541,7 +572,10 @@
 			},
 			"complete": {
 				"title": "¡Pipeline listo!",
-				"description": "Ese es el ciclo: fuentes, generar, revisar, programar. Selecciona o crea un pipeline en la barra izquierda para empezar."
+				"description": "Ese es el ciclo: fuentes, generar, revisar, programar. Selecciona o crea un pipeline en la barra izquierda para empezar.",
+				"artifact": {
+					"description": "Ese es el ciclo: fuentes, generar, revisar, descargar. Selecciona o crea un pipeline en el carril izquierdo para empezar."
+				}
 			}
 		}
 	},
@@ -580,11 +614,18 @@
 		"steps": {
 			"welcome": {
 				"title": "Grabar y fuentes en la nube",
-				"description": "Trae metraje sin salir del editor: Grabar (micrófono / cámara / pantalla) y Fuentes en la nube (HighLevel, Mis archivos)."
+				"description": "Trae metraje sin salir del editor: Grabar (micrófono / cámara / pantalla) y Fuentes en la nube (HighLevel, Mis archivos).",
+				"artifact": {
+					"title": "Grabar",
+					"description": "Trae metraje desde este ordenador: Grabar (micrófono / cámara / pantalla) abre la grabadora en actioneditor.com, y Añadir tu grabación trae la toma guardada."
+				}
 			},
 			"inspector": {
 				"title": "Recursos del Inspector",
-				"description": "Sin ningún clip seleccionado, el Inspector igual muestra Biblioteca de medios, Grabar y Fuentes en la nube."
+				"description": "Sin ningún clip seleccionado, el Inspector igual muestra Biblioteca de medios, Grabar y Fuentes en la nube.",
+				"artifact": {
+					"description": "Sin ningún clip seleccionado, el Inspector sigue mostrando Biblioteca de medios y Grabar."
+				}
 			},
 			"cloud": {
 				"title": "Fuentes en la nube",
@@ -630,7 +671,11 @@
 			},
 			"schedule-panel": {
 				"title": "Los clips aprobados se programan",
-				"description": "Las publicaciones aprobadas toman el siguiente horario de Publicación automática de Ajustes de publicación. Ve y cambia lo que viene en Próximo, en la barra inferior; lo que ya se publicó está en Publicar → Publicaciones anteriores."
+				"description": "Las publicaciones aprobadas toman el siguiente horario de Publicación automática de Ajustes de publicación. Ve y cambia lo que viene en Próximo, en la barra inferior; lo que ya se publicó está en Publicar → Publicaciones anteriores.",
+				"artifact": {
+					"title": "Descargar y publicar",
+					"description": "Los videos aprobados se quedan en este navegador con su título, descripción y hashtags. Descárgalos y publícalos tú mismo, o publícalos desde actioneditor.com."
+				}
 			},
 			"complete": {
 				"title": "Revisado y listo",
@@ -733,15 +778,24 @@
 			},
 			"video": {
 				"title": "Video",
-				"description": "Un carril de video. Su menú +: Subir, Desde la biblioteca, Usar existente, Escena con IA (texto a video, imagen a video, movimiento local), Retrato parlante local."
+				"description": "Un carril de video. Su menú +: Subir, Desde la biblioteca, Usar existente, Escena con IA (texto a video, imagen a video, movimiento local), Retrato parlante local.",
+				"artifact": {
+					"description": "Un carril de video. Su menú +: Subir, Usar existente, Movimiento local, Retrato parlante local."
+				}
 			},
 			"audio": {
 				"title": "Audio",
-				"description": "Un carril de audio. +: Subir, Desde la biblioteca, Música y efectos de sonido, Voz en off con IA."
+				"description": "Un carril de audio. +: Subir, Desde la biblioteca, Música y efectos de sonido, Voz en off con IA.",
+				"artifact": {
+					"description": "Un carril de audio. +: Subir, Música y efectos de sonido, Voz en off con IA."
+				}
 			},
 			"image": {
 				"title": "Imagen",
-				"description": "Un carril de imagen. +: Subir, Desde la biblioteca, Texto a imagen, Imagen a imagen, Componer escena."
+				"description": "Un carril de imagen. +: Subir, Desde la biblioteca, Texto a imagen, Imagen a imagen, Componer escena.",
+				"artifact": {
+					"description": "Un carril de imagen. +: Subir. Las imágenes creadas en nuestro Space de Hugging Face entran desde la Biblioteca de medios."
+				}
 			},
 			"text": {
 				"title": "Texto",
@@ -781,7 +835,10 @@
 			},
 			"video-plus": {
 				"title": "Menú + de video",
-				"description": "Subir, Desde la biblioteca, Usar uno existente, Escena con IA (texto a video, imagen a video, movimiento local), Retrato parlante local."
+				"description": "Subir, Desde la biblioteca, Usar uno existente, Escena con IA (texto a video, imagen a video, movimiento local), Retrato parlante local.",
+				"artifact": {
+					"description": "Subir, Usar existente, Movimiento local, Retrato parlante local."
+				}
 			},
 			"scene-hop": {
 				"title": "Segmentos de Escena con IA",
@@ -827,7 +884,10 @@
 		"steps": {
 			"welcome": {
 				"title": "Voces",
-				"description": "Escucha las voces de Kokoro y tus clones, marca un kit para el pipeline abierto o graba una muestra para clonar."
+				"description": "Escucha las voces de Kokoro y tus clones, marca un kit para el pipeline abierto o graba una muestra para clonar.",
+				"artifact": {
+					"description": "Escucha las voces de Kokoro y marca un kit para el pipeline abierto."
+				}
 			},
 			"open": {
 				"title": "Abrir Generar",
@@ -836,11 +896,18 @@
 			},
 			"panel": {
 				"title": "El panel Voces",
-				"description": "Selecciona un pipeline para elegir de qué voces toma. Aun sin uno, puedes escuchar y clonar voces."
+				"description": "Selecciona un pipeline para elegir de qué voces toma. Aun sin uno, puedes escuchar y clonar voces.",
+				"artifact": {
+					"description": "Selecciona un pipeline para elegir de qué voces toma. Puedes escuchar voces sin uno."
+				}
 			},
 			"preview": {
 				"title": "Escuchar, kit, clones",
-				"description": "Escribe una frase y haz clic en Reproducir. Marca voces de Kokoro o clonadas para este pipeline. Graba una muestra para crear un clon."
+				"description": "Escribe una frase y haz clic en Reproducir. Marca voces de Kokoro o clonadas para este pipeline. Graba una muestra para crear un clon.",
+				"artifact": {
+					"title": "Escuchar y kit",
+					"description": "Escribe una frase y pulsa Reproducir. Marca las voces de Kokoro que debe usar este pipeline."
+				}
 			},
 			"complete": {
 				"title": "Voces listas",
@@ -874,6 +941,13 @@
 				"tips": {
 					"0": "Los pipelines automatizan el recorte, la revisión y la programación",
 					"1": "Todo también se puede manejar de principio a fin por MCP"
+				},
+				"artifact": {
+					"description": "Cuatro etapas en un solo lugar: metraje de este ordenador (o Grabar), un pipeline que recorta y genera, revisión en el lienzo y luego descarga. Todo se queda en este navegador.",
+					"tips": {
+						"0": "Los pipelines automatizan el recorte y la revisión",
+						"1": "El Director de IA (abajo a la derecha) puede hacer todo esto por ti"
+					}
 				}
 			},
 			"pipeline-rail": {
@@ -882,7 +956,10 @@
 			},
 			"toolbar": {
 				"title": "Barra de herramientas",
-				"description": "La barra superior contiene Investigación, Monetización, Generar, Redes sociales y Claves API y acceso MCP. Los Modelos de IA están en Ajustes. Abriremos primero los que vas a usar."
+				"description": "La barra superior contiene Investigación, Monetización, Generar, Redes sociales y Claves API y acceso MCP. Los Modelos de IA están en Ajustes. Abriremos primero los que vas a usar.",
+				"artifact": {
+					"description": "La barra superior tiene Investigación, Monetización, Generar y Cuentas sociales. Ajustes está en Más. Abriremos las que usarás primero."
+				}
 			},
 			"social-button": {
 				"title": "Redes sociales",
@@ -902,7 +979,10 @@
 			},
 			"generate-image-button": {
 				"title": "Generar",
-				"description": "Imagen, Video, Voz, Enlaces y Cuentas de IA comparten esta ventana. Imagen convierte un prompt, o fotos de referencia, en imágenes fijas que llegan a tu biblioteca."
+				"description": "Imagen, Video, Voz, Enlaces y Cuentas de IA comparten esta ventana. Imagen convierte un prompt, o fotos de referencia, en imágenes fijas que llegan a tu biblioteca.",
+				"artifact": {
+					"description": "Imagen, Video y Voz comparten esta ventana. Las imágenes y el video con IA se crean en nuestro Space de Hugging Face: crea uno allí y luego suéltalo en la Biblioteca de medios."
+				}
 			},
 			"generate-image-panel": {
 				"title": "Texto y referencias",
@@ -918,7 +998,10 @@
 			},
 			"voices-button": {
 				"title": "Voces",
-				"description": "La pestaña Voz te deja escuchar voces de Kokoro, marcar un kit para el pipeline abierto o grabar una muestra para clonar."
+				"description": "La pestaña Voz te deja escuchar voces de Kokoro, marcar un kit para el pipeline abierto o grabar una muestra para clonar.",
+				"artifact": {
+					"description": "La pestaña Voz te deja escuchar las voces de Kokoro y marcar un kit para el pipeline abierto."
+				}
 			},
 			"voices-preview": {
 				"title": "Vista previa y kit",
@@ -959,11 +1042,17 @@
 			},
 			"help-panel": {
 				"title": "Recorridos paso a paso",
-				"description": "Cuando quieras un recorrido guiado por una función, abre este botón de ayuda (abajo a la derecha). Lista todos los recorridos (Pipelines, Pistas, Generar imagen, Claves API y MCP, y más) y puedes repetir cualquiera cuando quieras. Pulsa ? para ver los atajos de teclado, no este panel."
+				"description": "Cuando quieras un recorrido guiado por una función, abre este botón de ayuda (abajo a la derecha). Lista todos los recorridos (Pipelines, Pistas, Generar imagen, Claves API y MCP, y más) y puedes repetir cualquiera cuando quieras. Pulsa ? para ver los atajos de teclado, no este panel.",
+				"artifact": {
+					"description": "Cuando quieras un recorrido guiado por una función, abre este botón de ayuda (abajo a la derecha). Lista todos los recorridos (Pipelines, Pistas, Subtítulos, Exportar, y más) y puedes repetir cualquiera cuando quieras. Pulsa ? para ver los atajos de teclado, no este panel."
+				}
 			},
 			"complete": {
 				"title": "Empecemos",
-				"description": "Ese es el panorama general. Empezaremos con un recorrido rápido por el editor y luego podrás explorar Generar imagen, Voces y Pipelines desde el panel de ayuda cuando quieras."
+				"description": "Ese es el panorama general. Empezaremos con un recorrido rápido por el editor y luego podrás explorar Generar imagen, Voces y Pipelines desde el panel de ayuda cuando quieras.",
+				"artifact": {
+					"description": "Esa es la idea general. Empezaremos con un recorrido rápido por el editor y luego, cuando quieras, Pistas, Voces y Pipelines desde el panel de ayuda."
+				}
 			}
 		}
 	},
@@ -980,7 +1069,10 @@
 			},
 			"sources": {
 				"title": "2. Fuentes",
-				"description": "El pipeline se abre aquí. Su pestaña Fuentes es con lo que trabaja: videos, audio, fotos, documentos, feeds RSS y sitios web."
+				"description": "El pipeline se abre aquí. Su pestaña Fuentes es con lo que trabaja: videos, audio, fotos, documentos, feeds RSS y sitios web.",
+				"artifact": {
+					"description": "El pipeline se abre aquí. Su pestaña Fuentes es con lo que trabaja: videos, audio, fotos y documentos de este ordenador."
+				}
 			},
 			"add-files": {
 				"title": "Agrega tus videos",

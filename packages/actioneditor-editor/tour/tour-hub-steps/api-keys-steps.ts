@@ -84,6 +84,7 @@ const API_KEYS_STEPS: TourStep[] = [
 export const apiKeysTour = createTour({
   id: "api-keys",
   label: "API Keys & MCP",
+  artifactHidden: true,
   steps: API_KEYS_STEPS,
   onEnd: closeToolbarPanels,
   storageKey: "api-keys-tour-complete-v4",

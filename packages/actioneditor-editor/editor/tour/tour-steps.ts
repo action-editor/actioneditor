@@ -54,6 +54,7 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: "sources",
+    artifact: { description: "The pipeline opens here. Its Sources tab is what it works from: videos, audio, photos and documents from this computer." },
     target: "[data-tour='pipeline-drawer']",
     title: "2. Sources",
     description:

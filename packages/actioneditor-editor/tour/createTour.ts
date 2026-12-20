@@ -3,6 +3,7 @@ import { guestPanelDismissed } from "@/lib/editor/session";
 import { guestLandingOpen } from "@/lib/guest/landing-state";
 import { getEditorHost } from "@/packages/editor-host";
 import { useState, useCallback, useEffect, useSyncExternalStore } from "react";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { resolveStep } from "./resolve-step";
 import { railSectionForTarget, requestRailSection } from "@/lib/rail/sections";
 
@@ -139,6 +140,10 @@ export interface TourStep {
   nextDisabled?: boolean;
   /** Read before `onEnter`, so never skip on something `onEnter` opens. */
   skipIf?: () => boolean;
+  /** Left out in the Claude artifact: what it shows is hidden there or needs the internet. */
+  artifactSkip?: boolean;
+  /** The words shown instead in the Claude artifact, where part of what the step describes is hidden. */
+  artifact?: { title?: string; description?: string; tips?: string[] };
 
   loopTo?: string;
   loopLabel?: string;
@@ -164,6 +169,8 @@ export interface TourConfig {
   guestAutoStart?: boolean;
   /** About something only an account has: left out of a guest's lists. */
   accountOnly?: boolean;
+  /** About something the Claude artifact hides or cannot reach (no account, no internet): left out of its lists. */
+  artifactHidden?: boolean;
   /** Runs when the tour is finished or closed: shut the dialogs and menus it opened. */
   onEnd?: () => void;
   theme?: TourTheme;
@@ -186,6 +193,8 @@ export interface TourHookReturn {
   isFirstStep: boolean;
   isLastStep: boolean;
   totalSteps: number;
+  /** The steps the counter and the dots count: in the Claude artifact, not the ones it skips. */
+  countedSteps: number[];
   waitForMet: boolean;
   start: () => void;
   next: () => void;
@@ -231,7 +240,7 @@ export function createTour(config: TourConfig) {
   function resolveStepIndex(targetIndex: number, direction: 1 | -1 = 1): number {
     // skipIf callbacks query the DOM; on the server there is nothing to skip.
     if (typeof document === "undefined") return targetIndex;
-    return resolveStep(steps, targetIndex, direction, shown);
+    return resolveStep(steps, targetIndex, direction, shown, isClaudeArtifact());
   }
 
   function startTour() {
@@ -534,6 +543,7 @@ export function createTour(config: TourConfig) {
       isFirstStep,
       isLastStep,
       totalSteps: steps.length,
+      countedSteps: steps.flatMap((s, i) => (s.artifactSkip && isClaudeArtifact() ? [] : [i])),
       waitForMet,
       start,
       next,

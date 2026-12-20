@@ -42,6 +42,7 @@ const PIPELINE_STEPS: TourStep[] = [
   },
   {
     id: "sources-tab",
+    artifact: { description: "Pick footage from This computer. To reuse the same sources on another pipeline, duplicate the pipeline.", tips: ["Transcribe media to unlock AI clip analysis"] },
     target: "[data-tour='pipeline-tab-sources']",
     title: "1. Sources",
     description:
@@ -69,6 +70,7 @@ const PIPELINE_STEPS: TourStep[] = [
   },
   {
     id: "publish-tab",
+    artifact: { description: "To Review lists the videos you made, kept in this browser with their title, description and hashtags: click one to open it. Download them and post them yourself, or post them from actioneditor.com." },
     target: "[data-tour='pipeline-tab-publish']",
     title: "3. Publish",
     description:
@@ -79,6 +81,7 @@ const PIPELINE_STEPS: TourStep[] = [
   },
   {
     id: "uniqueness",
+    artifactSkip: true,
     target: "[data-tour='pipeline-uniqueness']",
     title: "Uniqueness",
     description:
@@ -109,6 +112,7 @@ const PIPELINE_STEPS: TourStep[] = [
   },
   {
     id: "complete",
+    artifact: { description: "That's the loop: sources, generate, review, download. Select or create a pipeline in the left rail to get started." },
     target: null,
     title: "Pipeline Ready!",
     description:

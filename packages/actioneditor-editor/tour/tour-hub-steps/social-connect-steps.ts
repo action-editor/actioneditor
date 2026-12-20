@@ -72,6 +72,7 @@ const SOCIAL_CONNECT_STEPS: TourStep[] = [
 export const socialConnectTour = createTour({
   id: "social-connect",
   label: "Connect Social Media",
+  artifactHidden: true,
   steps: SOCIAL_CONNECT_STEPS,
   storageKey: "social-connect-tour-complete-v2",
   autoStart: true,

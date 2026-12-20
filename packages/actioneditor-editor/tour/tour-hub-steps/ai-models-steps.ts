@@ -60,6 +60,7 @@ const AI_MODELS_STEPS: TourStep[] = [
 export const aiModelsTour = createTour({
   id: "ai-models",
   label: "Choose AI Models",
+  artifactHidden: true,
   steps: AI_MODELS_STEPS,
   onEnd: closeSettings,
   storageKey: "ai-models-tour-complete-v2",

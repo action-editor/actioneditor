@@ -1,3 +1,4 @@
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import React, { useLayoutEffect, useMemo, useRef } from "react";
 import type { PopoverPlacement } from "./popover-placement";
 import { motion } from "motion/react";
@@ -14,7 +15,8 @@ interface TourPopoverProps {
   /** The size the card needs, measured: the placement is worked out from it. */
   onCardSize: (size: { width: number; height: number }) => void;
   currentStep: number;
-  totalSteps: number;
+  /** The step indexes the counter and the dots count. */
+  countedSteps: number[];
   isFirstStep: boolean;
   isLastStep: boolean;
   waitForMet: boolean;
@@ -50,7 +52,7 @@ export const TourPopover: React.FC<TourPopoverProps> = ({
   placement,
   onCardSize,
   currentStep,
-  totalSteps,
+  countedSteps,
   isFirstStep,
   isLastStep,
   waitForMet,
@@ -68,11 +70,14 @@ export const TourPopover: React.FC<TourPopoverProps> = ({
     const base = `${tourId}.steps.${sourceStep.id}`;
     const word = (key: string, english: string | undefined) =>
       english !== undefined && tTours.has(`${base}.${key}` as never) ? tTours(`${base}.${key}` as never) : english;
+    // The Claude artifact has its own words for a step whose subject is partly hidden there.
+    const alt = isClaudeArtifact() ? sourceStep.artifact : undefined;
+    const tips = alt?.tips ? alt.tips.map((tip, i) => word(`artifact.tips.${i}`, tip) ?? tip) : sourceStep.tips?.map((tip, i) => word(`tips.${i}`, tip) ?? tip);
     return {
       ...sourceStep,
-      title: word("title", sourceStep.title) ?? sourceStep.title,
-      description: word("description", sourceStep.description) ?? sourceStep.description,
-      tips: sourceStep.tips?.map((tip, i) => word(`tips.${i}`, tip) ?? tip),
+      title: (alt?.title ? word("artifact.title", alt.title) : word("title", sourceStep.title)) ?? sourceStep.title,
+      description: (alt?.description ? word("artifact.description", alt.description) : word("description", sourceStep.description)) ?? sourceStep.description,
+      tips,
       actionLabel: word("actionLabel", sourceStep.actionLabel),
       loopLabel: word("loopLabel", sourceStep.loopLabel),
       exitLabel: word("exitLabel", sourceStep.exitLabel),
@@ -179,7 +184,7 @@ export const TourPopover: React.FC<TourPopoverProps> = ({
             <div>
               <h3 className="text-gray-12 font-semibold text-2">{step.title}</h3>
               <p className="text-gray-11 text-10px">
-                {t("stepOf", { current: currentStep + 1, total: totalSteps })}
+                {t("stepOf", { current: Math.max(countedSteps.indexOf(currentStep), 0) + 1, total: countedSteps.length })}
               </p>
             </div>
             <button
@@ -245,11 +250,11 @@ export const TourPopover: React.FC<TourPopoverProps> = ({
           )}
 
           <div className="flex items-center justify-center gap-1.5 mb-4">
-            {Array.from({ length: totalSteps }).map((_, index) => (
+            {countedSteps.map((index, n) => (
               <button
                 key={index}
                 type="button"
-                aria-label={t("stepOf", { current: index + 1, total: totalSteps })}
+                aria-label={t("stepOf", { current: n + 1, total: countedSteps.length })}
                 aria-current={index === currentStep ? "step" : undefined}
                 onClick={() => onGoToStep(index)}
                 className={`h-1.5 rounded-full transition-all ${

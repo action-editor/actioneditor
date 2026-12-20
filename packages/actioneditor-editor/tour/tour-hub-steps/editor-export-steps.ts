@@ -66,6 +66,7 @@ const EXPORT_STEPS: TourStep[] = [
   },
   {
     id: "export-sources",
+    artifactSkip: true,
     target: "[data-tour='export-sources']",
     title: "Sharpen the Footage First",
     description:
@@ -81,6 +82,7 @@ const EXPORT_STEPS: TourStep[] = [
   },
   {
     id: "complete",
+    artifact: { description: "Save to keep the template. EXPORT to render a video, an audio mix, a still frame, or a GIF, and save it to this computer." },
     target: null,
     title: "Ready to Export!",
     description:

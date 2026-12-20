@@ -5,6 +5,7 @@ import { ensurePipelineOpen, noPipelines } from "../tour-prelude";
 const RECORD_STEPS: TourStep[] = [
   {
     id: "welcome",
+    artifact: { title: "Record", description: "Get footage in from this computer: Record (mic / cam / screen) opens the recorder on actioneditor.com, and Add your recording brings the saved take in." },
     target: null,
     title: "Record & Cloud Sources",
     description:
@@ -13,6 +14,7 @@ const RECORD_STEPS: TourStep[] = [
   },
   {
     id: "inspector",
+    artifact: { description: "With no clip selected, the Inspector still shows Media Library and Record." },
     target: "[data-tour='inspector']",
     title: "Inspector Assets",
     description:
@@ -22,6 +24,7 @@ const RECORD_STEPS: TourStep[] = [
   },
   {
     id: "cloud",
+    artifactSkip: true,
     target: "[data-section-id='cloud-sources']",
     title: "Cloud Sources",
     description:

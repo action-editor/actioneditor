@@ -4,6 +4,7 @@
  * Track button its "top" step pointed at.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { resolveStep } from "@/packages/actioneditor-editor/tour/resolve-step";
 import { placePopover, type PlacementRect } from "@/packages/actioneditor-editor/tour/popover-placement";
 
@@ -162,6 +163,23 @@ assert.equal(placePopover(rect(600, 600, 120, 30), { width: 340, height: 260 }, 
 	assert.equal(resolveStep(steps, 2, -1, new Set([0, 3])), 0);
 	assert.equal(resolveStep([inPanel], 0, 1, new Set()), 1);
 	assert.equal(resolveStep([inPanel], 0, -1, new Set()), -1);
+}
+
+// The Claude artifact skips the steps marked artifactSkip, and only there.
+{
+	const steps = [{}, { artifactSkip: true }, {}];
+	assert.equal(resolveStep(steps, 1, 1, new Set([0])), 1);
+	assert.equal(resolveStep(steps, 1, 1, new Set([0]), true), 2);
+	assert.equal(resolveStep(steps, 1, -1, new Set([0]), true), 0);
+}
+
+// The Claude artifact leaves out the tours about what it hides.
+{
+	const dir = "packages/actioneditor-editor/tour/tour-hub-steps";
+	for (const f of ["api-keys", "devices", "website-sources", "integrations", "ai-models", "generate-image"]) {
+		assert.match(readFileSync(`${dir}/${f}-steps.ts`, "utf8"), /artifactHidden: true/, f);
+	}
+	assert.match(readFileSync("packages/actioneditor-editor/tour/TourRegistry.ts", "utf8"), /inArtifact && t\.config\.artifactHidden/);
 }
 
 console.log("tour-popover-placement: ok");

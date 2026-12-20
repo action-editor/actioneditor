@@ -57,6 +57,7 @@ const GHL_SETTINGS_STEPS: TourStep[] = [
 export const ghlSettingsTour = createTour({
   id: "ghl-settings",
   label: "HighLevel Settings",
+  artifactHidden: true,
   steps: GHL_SETTINGS_STEPS,
   storageKey: "ghl-settings-tour-complete-v1",
   autoStart: true,

@@ -34,6 +34,7 @@ const AUTO_CLIP_STEPS: TourStep[] = [
   },
   {
     id: "clip-ideas",
+    artifact: { description: "On Generate, click Generate Ideas Now (or leave Auto on while this tab is open). Claude writes the ideas: documents and photos become slideshow groups; footage becomes clip-idea groups.", tips: ["Ideas per run is the budget for each Auto wake (documents and photos first, then footage)", "Karaoke captions (Generate settings) add word highlighting when a clip or generated voice has audio"] },
     target: "[data-tour='clip-ideas-generate']",
     title: "Generate Ideas → Groups",
     description:
@@ -49,6 +50,7 @@ const AUTO_CLIP_STEPS: TourStep[] = [
   },
   {
     id: "handoff",
+    artifact: { description: "Each idea is a template group. Groups show up as soon as they are outlined. Stills attach next, then generate. Finished videos land in Publish for review and download." },
     target: null,
     title: "Groups appear, then generate",
     description:

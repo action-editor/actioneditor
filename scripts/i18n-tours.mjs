@@ -84,6 +84,21 @@ export function extractTours() {
 				if (ts.isArrayLiteralExpression(tips)) entry.tips = Object.fromEntries(tips.elements.map((t, i) => [String(i), text(t, `${where}#${sid}`)]));
 				else problems.push(`${where}#${sid}: tips is not an array literal`);
 			}
+			// The Claude artifact's own words for the step (TourStep.artifact).
+			const alt = value(el, "artifact");
+			if (alt) {
+				if (!ts.isObjectLiteralExpression(alt)) problems.push(`${where}#${sid}: artifact is not an object literal`);
+				else {
+					const words = {};
+					for (const key of ["title", "description"]) {
+						const v = value(alt, key);
+						if (v) words[key] = text(v, `${where}#${sid}`);
+					}
+					const altTips = value(alt, "tips");
+					if (altTips && ts.isArrayLiteralExpression(altTips)) words.tips = Object.fromEntries(altTips.elements.map((t, i) => [String(i), text(t, `${where}#${sid}`)]));
+					entry.artifact = words;
+				}
+			}
 			for (const key of ["actionLabel", "loopLabel", "exitLabel"]) {
 				const v = value(el, key);
 				if (v) entry[key] = text(v, `${where}#${sid}`);

@@ -1,3 +1,4 @@
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { getRegisteredTours } from "./TourRegistry";
 import type { TourWords } from "./use-tour-words";
 
@@ -51,6 +52,8 @@ export function buildSearchIndex(words?: TourWords): SearchableItem[] {
     const tourLabel = words ? words.tour(tour.config.id, tour.config.label) : tour.config.label;
     for (let i = 0; i < tour.config.steps.length; i++) {
       const step = tour.config.steps[i];
+      // Steps the Claude artifact skips are not offered there either.
+      if (step.artifactSkip && isClaudeArtifact()) continue;
       const title = words ? words.step(tour.config.id, step.id, "title", step.title) : step.title;
       const tips = (step.tips || []).map((tip, n) => (words ? words.step(tour.config.id, step.id, `tips.${n}`, tip) : tip));
       const english = words ? [step.title, step.description, tour.config.label, ...(step.tips || [])] : [];
