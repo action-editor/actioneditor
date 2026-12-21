@@ -214,14 +214,32 @@ const needed = new Map<string, Needed>();
  * with it once the person adds it. Rejects as a failed fetch when they choose
  * Not now.
  */
-export function askForFile(url: string, appPath?: string): Promise<Response> {
+export function askForFile(url: string, appPath?: string, signal?: AbortSignal | null): Promise<Response> {
 	const key = keyOf(url);
 	return new Promise((ok, no) => {
+		if (signal?.aborted) {
+			no(new DOMException("The operation was aborted.", "AbortError"));
+			return;
+		}
 		const hubAt = hubRepo(key);
 		const sized = hubAt ? SIZE_OF[`${hubAt.repo}/${key.slice(`${HUB}/${hubAt.repo}/resolve/${hubAt.revision}/`.length)}`] : undefined;
 		const entry = needed.get(key) ?? { key, name: key.split("/").pop() || key, size: appPath ? whatFor(appPath) : sized, waiters: [] };
-		entry.waiters.push({ ok, no });
+		const waiter = { ok, no };
+		entry.waiters.push(waiter);
 		needed.set(key, entry);
+		// Cancelled (the model download offer's Cancel): this request stops waiting, and
+		// once nothing waits on any listed file the panel closes.
+		signal?.addEventListener(
+			"abort",
+			() => {
+				const at = needed.get(key);
+				if (at) at.waiters = at.waiters.filter((w) => w !== waiter);
+				no(new DOMException("The operation was aborted.", "AbortError"));
+				if (![...needed.values()].some((e) => e.waiters.length)) needed.clear();
+				render();
+			},
+			{ once: true },
+		);
 		const hub = hubRepo(key);
 		const together = hub ? TOGETHER[hub.repo] : undefined;
 		if (hub && together) {

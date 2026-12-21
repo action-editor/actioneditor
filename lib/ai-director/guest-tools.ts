@@ -850,7 +850,8 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 			let clones: { id: string; name: string; engine: string }[] = [];
 			try {
 				const { listLocalVoices } = await import("@/packages/actioneditor-editor/services/local-voices");
-				clones = (await listLocalVoices()).map((v) => ({ id: v.id, name: v.name, engine: "chatterbox" }));
+				const { toCloneVoiceId } = await import("@/lib/tts/cloned-voice-ids");
+				clones = (await listLocalVoices()).map((v) => ({ id: toCloneVoiceId(v.uuid), name: v.name, engine: "chatterbox" }));
 			} catch {
 				// No clone store in this browser: Kokoro alone.
 			}

@@ -369,7 +369,7 @@ async function tunnel(req: TunnelRequest): Promise<Response> {
 		await whenReady();
 	} catch {
 		// Browser mode has no network: a model file the person added is used, or they are asked for it (added-files.ts).
-		if (isAskable(req.url, req.method)) return (await addedResponse(req.url)) ?? askForFile(req.url);
+		if (isAskable(req.url, req.method)) return (await addedResponse(req.url)) ?? askForFile(req.url, undefined, req.signal);
 		throw new TypeError("Failed to fetch");
 	}
 	const id = nextId++;

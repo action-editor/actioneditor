@@ -6,6 +6,7 @@
  * panel asks for its files once (desktop/src/artifact/added-files.ts).
  */
 
+import { toCloneVoiceId } from "@/lib/tts/cloned-voice-ids";
 import {
 	concatFloat32,
 	decodeAudioTo24kHz,
@@ -57,5 +58,6 @@ export async function createLocalClonedVoice(input: {
 	const voice = await createLocalVoice({ name, referenceAudioUrl, sampleUrls, previewUrl, exaggeration: 0.5 });
 	const { useClonedVoicesStore } = await import("@/packages/actioneditor-editor/stores/cloned-voices-store");
 	useClonedVoicesStore.getState().addLocal(voice);
-	return { voiceId: voice.id, uuid: voice.uuid, name: voice.name, seconds: Number(seconds.toFixed(1)), previewUrl: voice.previewUrl };
+	// The id narration takes (editor_add_voiceover, generateTTS): `clone:<uuid>`; the bare uuid read as a Kokoro voice.
+	return { voiceId: toCloneVoiceId(voice.uuid), uuid: voice.uuid, name: voice.name, seconds: Number(seconds.toFixed(1)), previewUrl: voice.previewUrl };
 }

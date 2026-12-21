@@ -1510,6 +1510,9 @@ test("the tab Director clones a voice in this browser and lists the clones", () 
 	assert.match(src("lib/ai-director/artifact-tools.ts"), /"ai_create_cloned_voice",\n\];/);
 	assert.match(src("lib/ai-director/agent-loop.ts"), /ARTIFACT_SLIDESHOW_RULE\}\$\{VOICE_CLONE_RULE\}/);
 	assert.match(src("lib/tts/local-clone.ts"), /createLocalVoice\(/);
+	// Narration takes clone:<uuid>; a bare uuid was read as an unknown Kokoro voice (2026-12-20).
+	assert.match(src("lib/tts/local-clone.ts"), /voiceId: toCloneVoiceId\(voice\.uuid\)/);
+	assert.match(tools, /id: toCloneVoiceId\(v\.uuid\)/);
 	// Adding a file in the artifact's "needs a file" panel keeps the dialog that asked for it.
 	assert.match(src("packages/actioneditor-ui/src/components/dialog.tsx"), /closest\?\.\("action-editor-files"\)/);
 });
@@ -1521,4 +1524,11 @@ test("the artifact's file panel keeps the waiter of a file asked for while its g
 	assert.match(loop, /if \(await addedResponse\(k\)\) continue;\s*(\/\/[^\n]*\n\s*)*if \(needed\.has\(k\)\)/);
 	const prefetch = readFileSync("lib/browser-ai/voice-models-prefetch.ts", "utf8");
 	assert.match(prefetch, /void res\.body\.cancel\(\)/, "a clone's cancel is never awaited");
+});
+
+test("cancelling a request the artifact's file panel waits on stops the wait and closes an empty panel", () => {
+	const src = readFileSync("desktop/src/artifact/added-files.ts", "utf8");
+	assert.match(src, /export function askForFile\(url: string, appPath\?: string, signal\?: AbortSignal \| null\)/);
+	assert.match(src, /signal\?\.addEventListener\(\s*"abort"[\s\S]*?needed\.clear\(\)/);
+	assert.match(readFileSync("desktop/src/artifact/page-bridge.ts", "utf8"), /askForFile\(req\.url, undefined, req\.signal\)/);
 });
