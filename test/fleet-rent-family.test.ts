@@ -134,7 +134,7 @@ test("each family resolves its own package and pin under the CLORE_IMAGE owner",
 		await import("../lib/fleet/clore-image");
 	const { IMAGE_FAMILIES } = await import("../lib/fleet/image-family");
 	assert.equal(registryOwner("ghcr.io/contentrewardsai/extensible-content-salad-worker:clore"), "ghcr.io/contentrewardsai");
-	assert.equal(registryOwner(""), "ghcr.io/contentrewardsai");
+	assert.equal(registryOwner(""), "ghcr.io/action-editor");
 	const seen: string[] = [];
 	const editor = await resolveCloreCreateImage({
 		cloreImage: "ghcr.io/contentrewardsai/extensible-content-salad-worker:clore",

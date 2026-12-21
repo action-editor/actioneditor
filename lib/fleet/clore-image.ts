@@ -25,7 +25,8 @@ export const LEGACY_CLORE_SHA_PREFIX = "clore-sha-";
 export const LEGACY_CLORE_PACKAGE = "extensible-content-salad-worker";
 /** Pin the renamed workflow still publishes for deployments on the old code. */
 export const CLORE_IMAGE_PIN_NAME = "clore-image.json";
-export const DEFAULT_REGISTRY_OWNER = "ghcr.io/contentrewardsai";
+/** Where the images built from the public repository (github.com/action-editor/actioneditor) are published. */
+export const DEFAULT_REGISTRY_OWNER = "ghcr.io/action-editor";
 
 export type CloreImagePin = {
 	tag: string;
