@@ -1,5 +1,7 @@
 "use client";
 
+import { requestSignup } from "@/lib/plan/upgrade-offers";
+import { getEditorHost } from "@/packages/editor-host";
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, Bot, Brain, Check, ChevronDown, Loader2, PenLine, Search, Shapes, Zap } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -514,6 +516,7 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 
 	// ── menu: the Director's one select ─────────────────────────────────────
 	if (variant === "menu") {
+		const guestDirector = scope === "director" && !getEditorHost().director.accountTools;
 		const value = ownKey ? OWN_KEY_DIRECTOR_ID : builtin || !choice ? BUILTIN_AI_ID : choice.modelId;
 		// Built In AI and the account's key have nothing to load or download here.
 		const hint = builtin || ownKey || !choice
@@ -539,12 +542,20 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 						value={value}
 						disabled={disabled}
 						onChange={(e) => {
+							// A guest has no Built In AI (it runs on our servers): the choice would not stick
+							// (model-choice.ts getDirectorModelChoice), so it asks for the free account instead.
+							if (guestDirector && e.target.value === BUILTIN_AI_ID) {
+								requestSignup("cloud_compute", "cloud", undefined, BUILTIN_AI_LABEL);
+								return;
+							}
 							setChoice(e.target.value);
 							onPicked?.(e.target.value);
 						}}
 						className={t.select}
 					>
-						<option value={BUILTIN_AI_ID}>{BUILTIN_AI_LABEL}</option>
+						<option value={BUILTIN_AI_ID}>
+							{guestDirector ? tr("menu.builtinNeedsAccount", { name: BUILTIN_AI_LABEL }) : BUILTIN_AI_LABEL}
+						</option>
 						{ownKeyLabel ? (
 							<optgroup label={tr("menu.yourKey")}>
 								<option value={OWN_KEY_DIRECTOR_ID}>{ownKeyLabel}</option>

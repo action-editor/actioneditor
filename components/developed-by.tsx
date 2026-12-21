@@ -9,6 +9,8 @@ import { platformAccent } from "@/packages/actioneditor-editor/editor/platform-b
  */
 
 import { useTranslations } from "use-intl";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
+import { PROJECT_HOME } from "@/lib/site/project-home";
 
 export const DEVELOPER_LINKEDIN_URL = "https://www.linkedin.com/in/johntcook/";
 export const DEVELOPER_CALL_URL = "https://johncook.org/call";
@@ -27,6 +29,17 @@ export function DevelopedBy({ className = "" }: { className?: string }) {
 				})}
 			</p>
 			<DeveloperLinks bookCall={t("bookCall")} emailTitle={t("emailTitle", { email: DEVELOPER_EMAIL })} />
+			{/* The licenses of our code and of every library, model and font it uses. The Claude artifact
+			    has no /licenses page: it carries the same text (licenses/ in the artifact) and links to the
+			    project site's page. */}
+			<a
+				href={isClaudeArtifact() ? `${PROJECT_HOME}/licenses` : "/licenses"}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="text-1 underline opacity-70 hover:opacity-100"
+			>
+				{t("licenses")}
+			</a>
 		</div>
 	);
 }

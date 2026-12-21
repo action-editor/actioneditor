@@ -271,6 +271,7 @@
 		"notDownloadedAsk": "Not downloaded yet. You are asked before it downloads.",
 		"notDownloadedAskSize": "Not downloaded yet ({size}). You are asked before it downloads.",
 		"menu": {
+			"builtinNeedsAccount": "{name} (free account)",
 			"loadingPct": "Loading… {pct}%",
 			"ready": "Ready in this browser",
 			"couldNotLoad": "Could not load",

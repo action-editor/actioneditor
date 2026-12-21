@@ -1559,6 +1559,10 @@ test("the tab Director looks at the moments its canvas steps changed", async () 
 	assert.match(loop, /last\.ok && isClaudeArtifact\(\) \? lookTimes\(ran\) : \[\]/);
 	assert.match(loop, /lookAtResult\(opts\.message, done\.join\("\\n"\), times, opts\.signal\)/);
 	assert.match(loop, /step < LOOK_FIX_STEPS/);
+	// After a fix it looks once more, and says what is still wrong instead of passing it off as done.
+	assert.match(loop, /look < LOOK_ROUNDS/);
+	assert.match(loop, /still needs fixing/);
+	assert.match(loop, /Checking the fix…/);
 });
 
 test("a website or feed the browser could not read is a failed Director step with the desktop app as the way", () => {

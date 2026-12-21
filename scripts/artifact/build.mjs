@@ -561,7 +561,32 @@ if (SHARED) {
 	const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 	const slug = (f) => f.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 	const sheets = [];
+	// Each family's own license (its copyright line and the SIL Open Font License, Apache 2.0 or the
+	// Ubuntu Font Licence), from the Google Fonts repository as scripts/desktop/fetch-fonts.mjs gets
+	// them, all in fonts/google/LICENSES.txt: the fonts may be bundled only with their licenses. A
+	// family whose license cannot be found is left out.
+	const licenses = [];
+	const licenseOf = async (family) => {
+		const file = path.join(CACHE, `${slug(family)}.license.txt`);
+		if (fs.existsSync(file)) return fs.readFileSync(file, "utf8");
+		const dir = family.toLowerCase().replace(/[^a-z0-9]/g, "");
+		for (const [kind, name] of [["ofl", "OFL.txt"], ["apache", "LICENSE.txt"], ["ufl", "UFL.txt"]]) {
+			const r = await fetch(`https://raw.githubusercontent.com/google/fonts/main/${kind}/${dir}/${name}`).catch(() => null);
+			if (r?.ok) {
+				const text = await r.text();
+				fs.writeFileSync(file, text);
+				return text;
+			}
+		}
+		return null;
+	};
 	for (const family of families) {
+		const license = await licenseOf(family);
+		if (!license) {
+			say(`font ${family}: no license file in the Google Fonts repository; the shared copy goes without it`);
+			continue;
+		}
+		licenses.push(`${"=".repeat(78)}\n${family}\n${"=".repeat(78)}\n\n${license.trim()}\n`);
 		const cssFile = path.join(CACHE, `${slug(family)}.css`);
 		if (!fs.existsSync(cssFile)) {
 			const q = encodeURIComponent(family).replace(/%20/g, "+");
@@ -592,8 +617,20 @@ if (SHARED) {
 	fs.mkdirSync(path.join(OUT, "fonts", "google"), { recursive: true });
 	const all = sheets.join("");
 	fs.writeFileSync(path.join(OUT, "fonts", "google", "fonts.css"), all);
+	fs.writeFileSync(
+		path.join(OUT, "fonts", "google", "LICENSES.txt"),
+		`The font families bundled in fonts.css, each under its own license below. They are not under Action Editor's MIT license.\n\n${licenses.join("\n")}`,
+	);
 	say(`${sheets.length} of ${families.length} Google font families in fonts/google/fonts.css (${(all.length / 1048576).toFixed(1)} MB)`);
 }
+
+// 5b2. The licenses: Action Editor's own and THIRD-PARTY-LICENSES.txt (pnpm licenses:generate, from
+// third-party/assets.json), which names every library, model and font the artifact carries, so the
+// copies it hands out go with their notices. The page links to them (components/developed-by.tsx).
+// Named so the walk above, which drops LICENSE* files, would keep them.
+fs.mkdirSync(path.join(OUT, "licenses"), { recursive: true });
+fs.copyFileSync(path.join(ROOT, "THIRD-PARTY-LICENSES.txt"), path.join(OUT, "licenses", "THIRD-PARTY-LICENSES.txt"));
+fs.copyFileSync(path.join(ROOT, "LICENSE"), path.join(OUT, "licenses", "action-editor-license.txt"));
 
 // 5c. Room in the shared copy. Kokoro's English dictionaries (14.7 MiB of text) are kept gzipped as
 // <path>.ae0.wasm and unpacked as they are read (page-bridge.ts: GZIP); moved out, they could not be

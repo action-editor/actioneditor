@@ -664,7 +664,252 @@
 			"licenseFiles": [
 				"texts/Apache-2.0.txt"
 			],
-			"notes": "Downloaded by the browser, and kept by the desktop app."
+			"notes": "Downloaded by the browser, and kept by the desktop app. The Claude artifact carries its own copy (hf/ in the artifact).",
+			"models": [
+				"onnx-community/Kokoro-82M-v1.0-ONNX",
+				"hexgrad/Kokoro-82M"
+			]
+		},
+		{
+			"id": "whisper-models",
+			"name": "OpenAI Whisper speech recognition models (tiny.en, base, small, small.en, medium; ONNX conversions)",
+			"files": [],
+			"models": [
+				"onnx-community/whisper-*",
+				"Xenova/whisper-*",
+				"openai/whisper*"
+			],
+			"source": "https://github.com/openai/whisper (ONNX conversions: https://huggingface.co/onnx-community/whisper-base_timestamped, onnx-community/whisper-small_timestamped, onnx-community/whisper-small.en_timestamped, onnx-community/whisper-medium.en_timestamped, Xenova/whisper-tiny.en)",
+			"license": "MIT",
+			"copyright": "Copyright (c) 2022 OpenAI",
+			"licenseFiles": [
+				"texts/MIT.txt"
+			],
+			"notes": "Transcription and word timings in the browser through Transformers.js. Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app. The Claude artifact carries its own copy of these files (hf/ in the artifact), so it works with no internet. (whisper-base). The desktop app uses whisper.cpp with the same weights (desktop-whisper-cli). OpenAI's repository releases the code and weights under MIT; the openai/whisper-* model cards on Hugging Face say Apache-2.0, and the onnx-community conversions declare no license of their own (checked 21 December 2026)."
+		},
+		{
+			"id": "chatterbox-model",
+			"name": "Chatterbox voice cloning model (ONNX)",
+			"files": [],
+			"models": [
+				"onnx-community/chatterbox-ONNX",
+				"ResembleAI/chatterbox*"
+			],
+			"source": "https://github.com/resemble-ai/chatterbox (ONNX conversion: https://huggingface.co/onnx-community/chatterbox-ONNX)",
+			"license": "MIT",
+			"copyright": "Copyright (c) 2025 Resemble AI",
+			"licenseFiles": [
+				"texts/MIT.txt"
+			],
+			"notes": "Voice cloning in the browser. Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app. The Claude artifact carries its own copy of these files (hf/ in the artifact), so it works with no internet."
+		},
+		{
+			"id": "arctic-embed-m-v2",
+			"name": "Snowflake Arctic Embed M v2.0 text embedding model",
+			"files": [],
+			"models": [
+				"Snowflake/snowflake-arctic-embed-m-v2.0"
+			],
+			"source": "https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v2.0",
+			"license": "Apache-2.0",
+			"copyright": "Copyright Snowflake Inc.",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "Meaning search over source cards. Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app. The Claude artifact carries its own copy of these files (hf/ in the artifact), so it works with no internet."
+		},
+		{
+			"id": "bge-small-en",
+			"name": "BGE small English v1.5 text embedding model",
+			"files": [],
+			"models": [
+				"BAAI/bge-small-en-v1.5",
+				"Xenova/bge-small-en-v1.5"
+			],
+			"source": "https://huggingface.co/BAAI/bge-small-en-v1.5 (ONNX: https://huggingface.co/Xenova/bge-small-en-v1.5)",
+			"license": "MIT",
+			"copyright": "Copyright (c) BAAI (Beijing Academy of Artificial Intelligence)",
+			"licenseFiles": [
+				"texts/MIT.txt"
+			],
+			"notes": "Card meaning vectors on the vision boxes and in older browser indexes."
+		},
+		{
+			"id": "clip-vit-b32",
+			"name": "OpenAI CLIP ViT-B/32 image and text model (ONNX)",
+			"files": [],
+			"models": [
+				"Xenova/clip-vit-base-patch32",
+				"openai/clip-vit-base-patch32"
+			],
+			"source": "https://github.com/openai/CLIP (ONNX conversion: https://huggingface.co/Xenova/clip-vit-base-patch32)",
+			"license": "MIT",
+			"copyright": "Copyright (c) 2021 OpenAI",
+			"licenseFiles": [
+				"texts/MIT.txt"
+			],
+			"notes": "Look search (find a moment by what it looks like). Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app. The Claude artifact carries its own copy of these files (hf/ in the artifact), so it works with no internet. OpenAI's CLIP repository releases the code and weights under MIT; the openai/clip-vit-base-patch32 card declares no license and calls deployed use out of scope for its research release, which is a stated intended use, not a license term. Xenova's conversion declares MIT (checked 21 December 2026)."
+		},
+		{
+			"id": "pyannote-segmentation-3",
+			"name": "pyannote segmentation 3.0 speaker segmentation model (sherpa-onnx export)",
+			"files": [],
+			"models": [
+				"csukuangfj/sherpa-onnx-pyannote-segmentation-3-0",
+				"pyannote/segmentation-3.0"
+			],
+			"source": "https://huggingface.co/pyannote/segmentation-3.0 (ONNX export by the sherpa-onnx project: https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0)",
+			"license": "MIT",
+			"copyright": "Copyright (c) the pyannote.audio authors (Hervé Bredin and contributors)",
+			"licenseFiles": [
+				"texts/MIT.txt"
+			],
+			"notes": "Who is talking, with TitaNet (titanet-small). Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app. The Claude artifact carries its own copy of these files (hf/ in the artifact), so it works with no internet. pyannote's own repository is gated behind a click-through; the sherpa-onnx export used here is not, and both declare MIT."
+		},
+		{
+			"id": "yolos-tiny",
+			"name": "YOLOS-tiny object detection model (ONNX)",
+			"files": [],
+			"models": [
+				"Xenova/yolos-tiny",
+				"hustvl/yolos-tiny"
+			],
+			"source": "https://huggingface.co/hustvl/yolos-tiny (ONNX: https://huggingface.co/Xenova/yolos-tiny)",
+			"license": "Apache-2.0",
+			"copyright": "Copyright the YOLOS authors (HUST Vision Lab)",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "Vision index (objects). Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app."
+		},
+		{
+			"id": "dinov2-small",
+			"name": "DINOv2 small image embedding model (ONNX)",
+			"files": [],
+			"models": [
+				"Xenova/dinov2-small",
+				"facebook/dinov2-small"
+			],
+			"source": "https://huggingface.co/facebook/dinov2-small (ONNX: https://huggingface.co/Xenova/dinov2-small)",
+			"license": "Apache-2.0",
+			"copyright": "Copyright (c) Meta Platforms, Inc. and affiliates",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "Vision index (similar shots). Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app."
+		},
+		{
+			"id": "yunet",
+			"name": "YuNet face detection model (OpenCV Zoo)",
+			"files": [],
+			"models": [
+				"opencv/face_detection_yunet"
+			],
+			"source": "https://huggingface.co/opencv/face_detection_yunet (https://github.com/opencv/opencv_zoo)",
+			"license": "MIT",
+			"copyright": "Copyright (c) 2020 Shiqi Yu",
+			"licenseFiles": [
+				"texts/MIT.txt"
+			],
+			"notes": "Vision index (faces). Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app."
+		},
+		{
+			"id": "auraface-v1",
+			"name": "AuraFace v1 face recognition model (glintr100.onnx only)",
+			"files": [],
+			"models": [
+				"fal/AuraFace-v1"
+			],
+			"source": "https://huggingface.co/fal/AuraFace-v1",
+			"license": "Apache-2.0",
+			"copyright": "Copyright fal.ai",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "Vision index (recognising the same person). Only the recognition model is used; the repository's InsightFace files are not. Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app."
+		},
+		{
+			"id": "pp-ocr",
+			"name": "PP-OCRv4 / PP-OCRv3 text detection and recognition models (RapidOCR ONNX exports) and PaddleOCR character lists",
+			"files": [],
+			"models": [
+				"SWHL/RapidOCR",
+				"PaddlePaddle/PaddleOCR"
+			],
+			"source": "https://huggingface.co/SWHL/RapidOCR and https://github.com/PaddlePaddle/PaddleOCR (ppocr/utils/ppocr_keys_v1.txt, en_dict.txt)",
+			"license": "Apache-2.0",
+			"copyright": "Copyright (c) PaddlePaddle Authors",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "Vision index (on-screen text). Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app."
+		},
+		{
+			"id": "nsfw-384",
+			"name": "Marqo nsfw-image-detection-384 (ICIJ ONNX conversion)",
+			"files": [],
+			"models": [
+				"ICIJ/nsfw-image-detection-384-onnx",
+				"Marqo/nsfw-image-detection-384"
+			],
+			"source": "https://huggingface.co/Marqo/nsfw-image-detection-384 (ONNX: https://huggingface.co/ICIJ/nsfw-image-detection-384-onnx)",
+			"license": "Apache-2.0",
+			"copyright": "Copyright Marqo",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "Nudity check in the vision index. Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app. Also baked into the vision worker image."
+		},
+		{
+			"id": "qwen-gguf",
+			"name": "Qwen writing models, GGUF builds (Qwen3-VL 2B, Qwen3 0.6B and 1.7B, Qwen2.5 Coder 1.5B, Qwen3.5 4B and 9B)",
+			"files": [],
+			"models": [
+				"Qwen/Qwen3-VL-2B-Instruct-GGUF",
+				"unsloth/Qwen3-0.6B-GGUF",
+				"unsloth/Qwen3-1.7B-GGUF",
+				"unsloth/Qwen3.5-4B-GGUF",
+				"unsloth/Qwen3.5-9B-GGUF",
+				"bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF"
+			],
+			"source": "https://huggingface.co/Qwen (GGUF builds: Qwen/Qwen3-VL-2B-Instruct-GGUF, unsloth/Qwen3-0.6B-GGUF, unsloth/Qwen3-1.7B-GGUF, unsloth/Qwen3.5-4B-GGUF, unsloth/Qwen3.5-9B-GGUF, bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF)",
+			"license": "Apache-2.0",
+			"copyright": "Qwen Team, Alibaba Cloud",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "The AI Director and writing models a website guest can run in the browser (wllama), and the desktop app's llama-server. Downloaded only when chosen. Quantised conversions of Qwen's Apache-2.0 weights stay under Apache-2.0."
+		},
+		{
+			"id": "phi-3.5-mini-gguf",
+			"name": "Phi-3.5-mini-instruct, GGUF build",
+			"files": [],
+			"models": [
+				"bartowski/Phi-3.5-mini-instruct-GGUF",
+				"microsoft/Phi-3.5-mini-instruct"
+			],
+			"source": "https://huggingface.co/microsoft/Phi-3.5-mini-instruct (GGUF: https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF)",
+			"license": "MIT",
+			"copyright": "Copyright (c) Microsoft Corporation",
+			"licenseFiles": [
+				"texts/MIT.txt"
+			],
+			"notes": "A writing model a website guest can choose in the browser. Downloaded only when chosen."
+		},
+		{
+			"id": "webllm-model-libs",
+			"name": "WebLLM model libraries (mlc-ai/binary-mlc-llm-libs)",
+			"files": [],
+			"models": [
+				"mlc-ai/binary-mlc-llm-libs"
+			],
+			"source": "https://github.com/mlc-ai/binary-mlc-llm-libs",
+			"license": "Apache-2.0",
+			"copyright": "Copyright the MLC LLM authors",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "The compiled WebGPU programs the MLC Qwen 3.5 builds (qwen3.5-mlc) run with. Downloaded by the browser only when chosen. The repository states no license of its own; the libraries are compiled by MLC LLM, which is Apache-2.0 (checked 21 December 2026)."
 		},
 		{
 			"id": "site-fonts",
@@ -689,14 +934,14 @@
 		},
 		{
 			"id": "google-fonts",
-			"name": "Google Fonts families (desktop app and browser-editor image)",
+			"name": "Google Fonts families (desktop app, browser-editor image and Claude artifact)",
 			"files": [],
-			"source": "https://fonts.google.com (families listed in workers/ai-image-video/scripts/install-fonts.mjs)",
+			"source": "https://fonts.google.com (families listed in workers/ai-image-video/scripts/install-fonts.mjs; the Claude artifact carries the font picker's families from lib/fonts/categories.ts and the PowerPoint stand-ins from lib/fonts/office-stand-ins.ts, such as Carlito for Calibri and Caladea for Cambria)",
 			"license": "OFL-1.1",
 			"licenseFiles": [
 				"vendored/google-fonts/OFL-sample-Inter.txt"
 			],
-			"notes": "Each family is under the SIL Open Font License 1.1 with its own copyright line, except Permanent Marker, Rock Salt, Roboto Slab, Satisfy and Yellowtail (Apache-2.0) and Ubuntu (Ubuntu Font Licence 1.0); the text shown is Inter's as an example of the license. The desktop app ships every family's own license file beside its fonts (fonts/licenses/<Family>.txt, from the Google Fonts repository by scripts/desktop/fetch-fonts.mjs). Fonts may be bundled and redistributed, but not sold by themselves.",
+			"notes": "Each family is under the SIL Open Font License 1.1 with its own copyright line, except Permanent Marker, Rock Salt, Roboto Slab, Satisfy and Yellowtail (Apache-2.0) and Ubuntu (Ubuntu Font Licence 1.0); the text shown is Inter's as an example of the license. The desktop app ships every family's own license file beside its fonts (fonts/licenses/<Family>.txt, from the Google Fonts repository by scripts/desktop/fetch-fonts.mjs).  The Claude artifact ships every bundled family's own license in fonts/google/LICENSES.txt (scripts/artifact/build.mjs). The website does not host these fonts: a browser loads them from fonts.googleapis.com. Fonts may be bundled and redistributed, but not sold by themselves.",
 			"exception": "OFL-1.1 permits bundling with software; fonts are not relicensed under MIT."
 		},
 		{
@@ -706,8 +951,12 @@
 			"source": "https://huggingface.co/nvidia/speakerverification_en_titanet_small (sherpa-onnx export: https://huggingface.co/csukuangfj/speaker-embedding-models)",
 			"license": "CC-BY-4.0",
 			"attribution": "\"TitaNet small\" by NVIDIA, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Converted to ONNX by the sherpa-onnx project.",
-			"notes": "Downloaded by the browser for speaker separation, and baked into the vision image.",
-			"exception": "Attribution-only; the attribution is published here."
+			"notes": "Downloaded by the browser for speaker separation, and baked into the vision image. The Claude artifact carries its own copy.",
+			"exception": "Attribution-only; the attribution is published here.",
+			"models": [
+				"csukuangfj/speaker-embedding-models",
+				"nvidia/speakerverification_en_titanet_small"
+			]
 		},
 		{
 			"id": "ambient-beds",
@@ -737,7 +986,10 @@
 			"licenseFiles": [
 				"texts/Apache-2.0.txt"
 			],
-			"notes": "Downloaded by the browser (WebLLM) and copied into the model mirror bucket. The mlc-ai repositories carry no license tag; they are 4-bit conversions of Qwen's Apache-2.0 weights, and a conversion of Apache-2.0 weights stays under Apache-2.0. Qwen's release repository (github.com/QwenLM/Qwen3.8) is Apache-2.0; the Hugging Face model cards were not read for this entry. The compiled WebLLM model libraries come from github.com/mlc-ai/binary-mlc-llm-libs, whose license was not checked."
+			"notes": "Downloaded by the browser (WebLLM) and copied into the model mirror bucket. The mlc-ai repositories carry no license tag; they are 4-bit conversions of Qwen's Apache-2.0 weights, and a conversion of Apache-2.0 weights stays under Apache-2.0. Qwen's release repository (github.com/QwenLM/Qwen3.8) is Apache-2.0; the Hugging Face model cards were not read for this entry. The compiled WebLLM model libraries come from github.com/mlc-ai/binary-mlc-llm-libs, whose license was not checked.",
+			"models": [
+				"mlc-ai/Qwen3.5-*"
+			]
 		},
 		{
 			"id": "desktop-comfyui",

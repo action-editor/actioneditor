@@ -10,6 +10,7 @@
 	"developedBy": {
 		"line": "Développé par : <strong>{name}</strong>",
 		"bookCall": "Réserver un appel",
+		"licenses": "Licences",
 		"emailTitle": "Écrire à {email}"
 	},
 	"notFound": {

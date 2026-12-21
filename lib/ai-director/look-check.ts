@@ -44,6 +44,9 @@ export const LOOK_TOOLS: ReadonlySet<string> = new Set([
 /** Fix steps the Director may take after a look found a problem. */
 export const LOOK_FIX_STEPS = 2;
 
+/** Looks at most: the first, and one more after a fix to see that it worked. Each is one Claude call with the frames. */
+export const LOOK_ROUNDS = 2;
+
 /** One step the loop ran: its tool, its arguments and what came back. */
 export interface LookStep {
 	tool: string;

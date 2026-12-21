@@ -565,3 +565,48 @@ test("a new slideshow request is told apart from an edit to slides already made"
 	}
 	assert.match(read("lib/ai-director/director-runtime.ts"), /wantsNewSlideshow\(request\)\) \{[\s\S]*?tool: "editor_make_slideshow"/);
 });
+
+test("a Director reply never tells the person a tool name or an id", async () => {
+	const { withoutToolTalk } = await import("../lib/ai-director/agent-loop");
+	const tools = ["editor_begin", "pipeline_create", "source_add_website"];
+	// Seen from Qwen 3.5 4B for a guest (2026-12-21).
+	assert.equal(
+		withoutToolTalk(
+			'The "Web Test" pipeline has been successfully created and is ready to use. You can now pass the pipeline ID to `editor_begin` or `editor_save_template` to attach a video to it.',
+			tools,
+			"Done.",
+		),
+		'The "Web Test" pipeline has been successfully created and is ready to use.',
+	);
+	assert.equal(
+		withoutToolTalk("Please provide a pipeline ID (e.g., 'local_123') so I can add the website.", tools, "Which video?"),
+		"Which video?",
+	);
+	assert.equal(withoutToolTalk("Added a lower third. It reads Alex Rivera, Coach.", tools, "x"), "Added a lower third. It reads Alex Rivera, Coach.");
+	assert.equal(withoutToolTalk("The site does not let a browser read it; use the desktop app.", tools, "x"), "The site does not let a browser read it; use the desktop app.");
+});
+
+test("a guest is never asked for a pipeline: the tools use the open one or make one", () => {
+	const tools = readFileSync("lib/ai-director/guest-tools.ts", "utf8");
+	for (const name of ["source_add_rss_feed", "source_add_website"]) {
+		const at = tools.indexOf(`name: "${name}"`);
+		const block = tools.slice(at, tools.indexOf("run: async", at));
+		assert.match(block, /required: \["url"\]/, `${name} does not require pipelineId`);
+		assert.match(block, /Never ask the person for an id/);
+	}
+	assert.match(tools, /const pipeline = await guestToolPipeline\(args\.pipelineId\);\n\t\t\tconst added = await createLocalSite/);
+	const pipelines = readFileSync("packages/actioneditor-editor/services/local-pipelines.ts", "utf8");
+	assert.match(pipelines, /export async function localPipelineForTool/);
+	assert.match(pipelines, /readActiveRail\("pipeline", "guest"\)/);
+	const loop = readFileSync("lib/ai-director/agent-loop.ts", "utf8");
+	assert.match(loop, /a pipeline never is: the tools use the one open in this browser, or make one/);
+	// The Director's header names a guest's pipeline, and the Director is told it.
+	const hub = readFileSync("packages/actioneditor-editor/tour/TourHub.tsx", "utf8");
+	assert.match(hub, /workPlace\.pipelineName \?\? guestPipeline\?\.name \?\? t\("noPipeline"\)/);
+	assert.match(hub, /WORKING IN pipelineId=\$\{guestPipeline\.id\}/);
+});
+
+test("a guest who picks Built In AI is asked for a free account, not silently switched back", () => {
+	const picker = readFileSync("packages/actioneditor-editor/components/browser-ai/BrowserAiModelPicker.tsx", "utf8");
+	assert.match(picker, /if \(guestDirector && e\.target\.value === BUILTIN_AI_ID\) \{\n\s*requestSignup\("cloud_compute", "cloud"/);
+});

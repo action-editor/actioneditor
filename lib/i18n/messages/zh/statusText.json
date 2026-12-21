@@ -10,6 +10,7 @@
 	"developedBy": {
 		"line": "开发者：<strong>{name}</strong>",
 		"bookCall": "预约通话",
+		"licenses": "许可证",
 		"emailTitle": "发送邮件至 {email}"
 	},
 	"notFound": {

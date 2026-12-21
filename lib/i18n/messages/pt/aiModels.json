@@ -271,6 +271,7 @@
 		"notDownloadedAsk": "Ainda não baixado. Você será consultado antes do download.",
 		"notDownloadedAskSize": "Ainda não baixado ({size}). Você será consultado antes do download.",
 		"menu": {
+			"builtinNeedsAccount": "{name} (conta gratuita)",
 			"loadingPct": "Carregando… {pct}%",
 			"ready": "Pronto neste navegador",
 			"couldNotLoad": "Não foi possível carregar",

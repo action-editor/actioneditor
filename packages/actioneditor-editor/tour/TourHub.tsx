@@ -157,6 +157,7 @@ import {
 import { helpFactsPromptBlock, matchHelpFacts } from "@/lib/help/knowledge";
 import { loadLearnedHelpFacts, matchLearnedFact } from "@/lib/help/learned";
 import { dispatchHelpPanel, HELP_PANEL_CLOSE_EVENT } from "@/lib/help/panel-queue";
+import { LOCAL_PIPELINES_CHANGED_EVENT } from "@/lib/editor/session";
 
 const TOUR_ICONS: Record<string, React.ReactNode> = {
   welcome: <Rocket size={14} />,
@@ -418,6 +419,29 @@ export const TourHub: React.FC = () => {
   const [pickingFiles, setPickingFiles] = useState(false);
   const [workPlace, setWorkPlace] = useState<DirectorWorkPlace>(EMPTY_WORK_PLACE);
   const [placeLoaded, setPlaceLoaded] = useState(false);
+  // A guest has no account pipelines (workPlace stays empty): the pipeline saved in this browser that the
+  // editor has open, or the newest, is the one the header names and the Director works in.
+  const [guestPipeline, setGuestPipeline] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    if (getEditorHost().libraries.account) return;
+    let live = true;
+    const read = () => {
+      void import("@/packages/actioneditor-editor/services/local-pipelines")
+        .then((m) => m.currentLocalPipeline())
+        .then((row) => {
+          if (live) setGuestPipeline(row ? { id: row.id, name: row.name } : null);
+        })
+        .catch(() => {});
+    };
+    read();
+    window.addEventListener(LOCAL_PIPELINES_CHANGED_EVENT, read);
+    window.addEventListener("storage", read);
+    return () => {
+      live = false;
+      window.removeEventListener(LOCAL_PIPELINES_CHANGED_EVENT, read);
+      window.removeEventListener("storage", read);
+    };
+  }, []);
   const helpMode = "do" as "do" | "show";
   const setupOfferedRef = useRef(false);
   const catalogRef = useRef<DirectorCatalog | null>(null);
@@ -1113,14 +1137,16 @@ export const TourHub: React.FC = () => {
                   fileNote,
                   workPlace.pipelineId
                     ? `WORKING IN pipelineId=${workPlace.pipelineId} name=${workPlace.pipelineName ?? ""} groupId=${workPlace.groupId ?? ""} group=${workPlace.groupName ?? "none"}`
-                    : "",
+                    : guestPipeline
+                      ? `WORKING IN pipelineId=${guestPipeline.id} name=${guestPipeline.name} (saved in this browser)`
+                      : "",
                 ]
                   .filter(Boolean)
                   .join("\n\n"),
                 request: text,
                 files: sources?.files,
                 filesFrom: sources?.from,
-                pipelineId: sources?.pipelineId ?? workPlace.pipelineId ?? null,
+                pipelineId: sources?.pipelineId ?? workPlace.pipelineId ?? guestPipeline?.id ?? null,
                 groupId: workPlace.groupId ?? null,
                 history,
                 transcript: taskRef.current,
@@ -1215,7 +1241,7 @@ export const TourHub: React.FC = () => {
         if (next) void helpReplyRef.current(next);
       }
     },
-    [pushMessage, updateMessage, speakReplies, speech, helpMode, messages, workPlace.pipelineId, workPlace.pipelineName, workPlace.groupId, workPlace.groupName, routeFilteredTours, watchJob, t, canned, tourWords],
+    [pushMessage, updateMessage, speakReplies, speech, helpMode, messages, workPlace.pipelineId, workPlace.pipelineName, workPlace.groupId, workPlace.groupName, guestPipeline, routeFilteredTours, watchJob, t, canned, tourWords],
   );
   helpReplyRef.current = helpReply;
 
@@ -1964,11 +1990,11 @@ export const TourHub: React.FC = () => {
                 <DirectorModelMenu className="mt-2" />
                 <div className="mt-1.5 flex min-w-0 items-center gap-2 text-10px text-text-muted">
                   <span className="truncate">
-                    {workPlace.pipelineName ?? t("noPipeline")}
+                    {workPlace.pipelineName ?? guestPipeline?.name ?? t("noPipeline")}
                     {" · "}
                     {workPlace.groupName ?? t("noGroup")}
                   </span>
-                  {!workPlace.pipelineId && (
+                  {!workPlace.pipelineId && !guestPipeline && (
                     <button
                       type="button"
                       onClick={() => {

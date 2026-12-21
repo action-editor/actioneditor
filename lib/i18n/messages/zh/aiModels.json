@@ -271,6 +271,7 @@
 		"notDownloadedAsk": "尚未下载。下载前会先询问你。",
 		"notDownloadedAskSize": "尚未下载（{size}）。下载前会先询问你。",
 		"menu": {
+			"builtinNeedsAccount": "{name}（免费账户）",
 			"loadingPct": "正在加载… {pct}%",
 			"ready": "已在此浏览器中就绪",
 			"couldNotLoad": "无法加载",

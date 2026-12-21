@@ -271,6 +271,7 @@
 		"notDownloadedAsk": "अभी डाउनलोड नहीं हुआ। डाउनलोड से पहले आपसे पूछा जाएगा।",
 		"notDownloadedAskSize": "अभी डाउनलोड नहीं हुआ ({size})। डाउनलोड से पहले आपसे पूछा जाएगा।",
 		"menu": {
+			"builtinNeedsAccount": "{name} (मुफ़्त खाता)",
 			"loadingPct": "लोड हो रहा है… {pct}%",
 			"ready": "इस ब्राउज़र में तैयार",
 			"couldNotLoad": "लोड नहीं हो सका",

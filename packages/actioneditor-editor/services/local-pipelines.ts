@@ -222,3 +222,33 @@ export function accountPipelineBody(
 		leftBehind: { files, templates },
 	};
 }
+
+/**
+ * The pipeline a guest is working in: the one open in the editor's rail (lib/editor/active-rail.ts),
+ * else the one changed last. Null when the browser has none. The Director's header shows it, and the
+ * Director's tools use it when the model names none, so a guest is never asked for an id.
+ */
+export async function currentLocalPipeline(): Promise<LocalPipelineRow | null> {
+	const { readActiveRail } = await import("@/lib/editor/active-rail");
+	const open = readActiveRail("pipeline", "guest");
+	const rows = await listLocalPipelines();
+	return rows.find((r) => r.id === open) ?? [...rows].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+}
+
+/**
+ * The pipeline a Director tool works in: the id it was given when this browser has it, else the one
+ * the guest is working in, else a new one (named `name`), which becomes the open one. `created` is set
+ * when it was made here, so the result can say so.
+ */
+export async function localPipelineForTool(id: unknown, name = "My videos"): Promise<{ id: string; name: string; created: boolean }> {
+	const asked = typeof id === "string" ? id.trim() : "";
+	const given = asked ? await readLocalPipeline(asked) : null;
+	const row = given ?? (await currentLocalPipeline());
+	if (row) return { id: row.id, name: row.name, created: false };
+	const made = await createLocalPipeline(name);
+	const { writeActiveRail } = await import("@/lib/editor/active-rail");
+	writeActiveRail("pipeline", "guest", made.id);
+	// Again, now that it is the open one: the Director's header reads which is open.
+	window.dispatchEvent(new Event(LOCAL_PIPELINES_CHANGED_EVENT));
+	return { id: made.id, name: made.name, created: true };
+}

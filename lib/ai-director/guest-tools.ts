@@ -16,6 +16,7 @@
  */
 
 import { activePluginToolDescriptors, activePluginTools, isPluginToolActive, mergePluginTools, pluginToolLines } from "@/lib/desktop/plugin-tools";
+import { LOCAL_PIPELINES_CHANGED_EVENT } from "@/lib/editor/session";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { TAB_UNDERSTAND_MODES } from "@/lib/mcp/understand-route";
 import { PROJECT_HOME_HOST } from "@/lib/site/project-home";
@@ -86,6 +87,22 @@ async function localSources() {
 }
 
 /** The store and the tab's own fetch for feeds and websites kept in this browser. */
+/**
+ * The pipeline a guest tool works in: the one named when this browser has it, else the open one, else a
+ * new "My videos" (local-pipelines.ts localPipelineForTool). The answer says which, and whether it was made.
+ */
+async function guestToolPipeline(id: unknown): Promise<{ id: string; name: string; created: boolean }> {
+	const { localPipelineForTool } = await import("@/packages/actioneditor-editor/services/local-pipelines");
+	return localPipelineForTool(id);
+}
+
+/** For reading: the pipeline named, else the open one; "" when the browser has none (nothing is made). */
+async function guestReadPipelineId(id: unknown): Promise<string> {
+	const { readLocalPipeline, currentLocalPipeline } = await import("@/packages/actioneditor-editor/services/local-pipelines");
+	const asked = str(id);
+	return (asked && (await readLocalPipeline(asked))?.id) || (await currentLocalPipeline())?.id || "";
+}
+
 async function localWebDeps() {
 	return (await import("@/packages/actioneditor-editor/services/local-web-sources")).localWebDeps();
 }
@@ -640,6 +657,11 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 			if (!name) throw new Error("pipeline_create needs a name.");
 			const { createLocalPipeline } = await import("@/packages/actioneditor-editor/services/local-pipelines");
 			const row = await createLocalPipeline(name);
+			// The open one from now on: the Director's header and its next steps use it.
+			const { writeActiveRail } = await import("@/lib/editor/active-rail");
+			writeActiveRail("pipeline", "guest", row.id);
+			// Again, now that it is the open one: the Director's header reads which is open.
+			window.dispatchEvent(new Event(LOCAL_PIPELINES_CHANGED_EVENT));
 			return { ok: true, pipelineId: row.id, name: row.name, savedTo: "this browser", note: "Pass pipelineId on editor_begin or editor_save_template to put a video on it." };
 		},
 	},
@@ -650,7 +672,7 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		inputSchema: {
 			type: "object",
 			properties: {
-				pipelineId: { type: "string" },
+				pipelineId: { type: "string", description: "Leave it out to use the pipeline open in this browser (or a new one when there is none). Never ask the person for an id." },
 				url: { type: "string" },
 				title: { type: "string" },
 				cadence: { type: "string", enum: ["daily", "weekly", "biweekly", "monthly"] },
@@ -658,26 +680,27 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 				historyLimit: { type: "number" },
 				maxFeedMb: { type: "number", description: "Largest feed read, in MB (default 50; 0 = no limit)." },
 			},
-			required: ["pipelineId", "url"],
+			required: ["url"],
 		},
 		run: async (args) => {
 			const { createLocalFeed } = await import("@/lib/local-web-sources/core");
-			const added = await createLocalFeed(await localWebDeps(), { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...args });
+			const pipeline = await guestToolPipeline(args.pipelineId);
+			const added = await createLocalFeed(await localWebDeps(), { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...args, pipelineId: pipeline.id });
 			// Kept in Sources with its error, but a feed this computer could not read is a failed step, not a done one:
 			// the reason (a site that does not let a browser read it: use the desktop app) is what the Director tells the person.
 			if (added.error) throw new Error(added.error);
-			return added;
+			return { ...added, pipeline };
 		},
 	},
 	{
 		name: "source_list_rss_feeds",
 		description: "The RSS feeds on a pipeline saved in this browser, each with its items (newest first): title, link, whether it has text or a media address.",
-		inputSchema: { type: "object", properties: { pipelineId: { type: "string" } }, required: ["pipelineId"] },
+		inputSchema: { type: "object", properties: { pipelineId: { type: "string", description: "Leave it out to use the pipeline open in this browser (or a new one when there is none). Never ask the person for an id." }, } },
 		run: async (args) => {
 			const { listLocalFeeds, listLocalFeedItems } = await import("@/lib/local-web-sources/core");
 			const deps = await localWebDeps();
 			const feeds = [];
-			for (const feed of await listLocalFeeds(deps, str(args.pipelineId))) {
+			for (const feed of await listLocalFeeds(deps, await guestReadPipelineId(args.pipelineId))) {
 				feeds.push({ ...feed, items: (await listLocalFeedItems(deps, feed.id)).filter((i) => i.status === "ingested").slice(0, 50) });
 			}
 			return { feeds };
@@ -699,32 +722,33 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		inputSchema: {
 			type: "object",
 			properties: {
-				pipelineId: { type: "string" },
+				pipelineId: { type: "string", description: "Leave it out to use the pipeline open in this browser (or a new one when there is none). Never ask the person for an id." },
 				url: { type: "string" },
 				title: { type: "string" },
 				mode: { type: "string", enum: ["page", "pages", "discover"] },
 				pageUrls: { type: "array", items: { type: "string" } },
 			},
-			required: ["pipelineId", "url"],
+			required: ["url"],
 		},
 		run: async (args) => {
 			const { createLocalSite } = await import("@/lib/local-web-sources/core");
-			const added = await createLocalSite(await localWebDeps(), args);
+			const pipeline = await guestToolPipeline(args.pipelineId);
+			const added = await createLocalSite(await localWebDeps(), { ...args, pipelineId: pipeline.id });
 			// No page read: kept in Sources with its error, and a failed step whose reason the Director tells the person
 			// (most sites do not let a browser tab read them; the desktop app reads any public page).
 			if (added.error && added.result.ingested === 0 && added.result.unchanged === 0) throw new Error(added.error);
-			return added;
+			return { ...added, pipeline };
 		},
 	},
 	{
 		name: "source_list_websites",
 		description: "The websites on a pipeline saved in this browser, each with its pages: title, address, whether it has text, and its image, video and audio addresses.",
-		inputSchema: { type: "object", properties: { pipelineId: { type: "string" } }, required: ["pipelineId"] },
+		inputSchema: { type: "object", properties: { pipelineId: { type: "string", description: "Leave it out to use the pipeline open in this browser (or a new one when there is none). Never ask the person for an id." }, } },
 		run: async (args) => {
 			const { listLocalSites, listLocalSitePages } = await import("@/lib/local-web-sources/core");
 			const deps = await localWebDeps();
 			const websites = [];
-			for (const site of await listLocalSites(deps, str(args.pipelineId))) {
+			for (const site of await listLocalSites(deps, await guestReadPipelineId(args.pipelineId))) {
 				websites.push({ ...site, pages: await listLocalSitePages(deps, site.id) });
 			}
 			return { websites };

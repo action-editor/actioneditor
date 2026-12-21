@@ -271,6 +271,7 @@
 		"notDownloadedAsk": "まだダウンロードされていません。ダウンロード前に確認します。",
 		"notDownloadedAskSize": "まだダウンロードされていません（{size}）。ダウンロード前に確認します。",
 		"menu": {
+			"builtinNeedsAccount": "{name}（無料アカウント）",
 			"loadingPct": "読み込み中… {pct}%",
 			"ready": "このブラウザーで利用可能",
 			"couldNotLoad": "読み込めませんでした",

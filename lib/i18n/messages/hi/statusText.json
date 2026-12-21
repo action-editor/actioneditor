@@ -10,6 +10,7 @@
 	"developedBy": {
 		"line": "डेवलपर: <strong>{name}</strong>",
 		"bookCall": "कॉल बुक करें",
+		"licenses": "लाइसेंस",
 		"emailTitle": "{email} पर ईमेल करें"
 	},
 	"notFound": {

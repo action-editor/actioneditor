@@ -11,7 +11,7 @@ import { matchPluginTools, type PluginToolMatch } from "../desktop/plugin-tool-m
 import { activePluginToolDescriptors, activePluginTools, looksLikePluginTool, pluginToolLines, toolLabelForChat } from "../desktop/plugin-tools";
 import { isClaudeArtifact } from "../llm/backends/claude-plan-backend";
 import { ARTIFACT_EXTRA_TOOLS, ARTIFACT_MAX_STEPS, artifactLeavesOut, BROWSER_MODEL_MAX_STEPS, tabDirector } from "./artifact-tools";
-import { LOOK_FIX_STEPS, type LookStep, lookAtResult, lookTimes } from "./look-check";
+import { LOOK_FIX_STEPS, LOOK_ROUNDS, type LookStep, lookAtResult, lookTimes } from "./look-check";
 import { type DirectorClipFile } from "./clip-sources";
 import { filesNamedIn } from "./named-files";
 import { completeDirectorPrompt, type DirectorCompleteOpts } from "./director-complete";
@@ -673,7 +673,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		pick = await completeStructuredWith(complete, {
 			prompt: named
 				? `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${offeredToolsNote(allow)}TOOLS: ${allow.join(", ")}\nPick the one tool that does this, or set tool to null and ask one short question when none of them does what was asked. Reply with JSON only: {"tool":"${allow[0]}","question":null}`
-				: `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${pluginToolsNote()}${likely}TOOLS: ${allow.join(", ")}\n${tab ? await artifactToolLines(allow) : ""}${NEW_VIDEO_RULE}${tab ? `${ARTIFACT_SLIDESHOW_RULE}${VOICE_CLONE_RULE}` : ""}${pageTools ? `${LOOK_AT_CANVAS_RULE}${DECK_RULE}` : ""}\nPick the one tool that does this, or set tool to null and ask one short question when a pipeline, a file, or the exact edit is missing. Reply with JSON only: {"tool":"<one name from TOOLS>","question":null}`,
+				: `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${pluginToolsNote()}${likely}TOOLS: ${allow.join(", ")}\n${tab ? await artifactToolLines(allow) : ""}${NEW_VIDEO_RULE}${tab ? `${ARTIFACT_SLIDESHOW_RULE}${VOICE_CLONE_RULE}` : ""}${pageTools ? `${LOOK_AT_CANVAS_RULE}${DECK_RULE}` : ""}\nPick the one tool that does this, or set tool to null and ask one short question when ${pageTools ? "a file or the exact edit is missing (a pipeline never is: the tools use the one open in this browser, or make one)" : "a pipeline, a file, or the exact edit is missing"}. Reply with JSON only: {"tool":"<one name from TOOLS>","question":null}`,
 			// The question it may ask is shown to the user, so it is in their language.
 			systemPrompt: withDirectorLanguage(PICK_SYSTEM),
 			maxTokens: 120,
@@ -689,7 +689,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		return { reply, transcript: opts.transcript, waiting: true, slideDraft: null };
 	}
 	if (!pick.tool) {
-		const reply = pick.question || "Which video should I work on?";
+		const reply = withoutToolTalk(pick.question, allow, "Which video should I work on, and what should change?") || "Which video should I work on?";
 		return { reply, transcript: opts.transcript, waiting: true, slideDraft: null };
 	}
 	const tool = pick.tool;
@@ -785,24 +785,35 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		ran.push({ tool: next.tool, ok: last.ok, args: nextArgs, detail: last.detail });
 		last = await openMade(last, next.tool);
 	}
-	// Claude looks at what it made (look-check.ts): a frame of each changed moment, then a step or two to fix what it saw.
+	// Claude looks at what it made (look-check.ts): a frame of each changed moment, then a step or two to
+	// fix what it saw, then one more look at the same moments, so a fix that did not work is not passed
+	// off as done. What is still wrong after that is said in the reply (the summary reads `done`).
 	const times = last.ok && isClaudeArtifact() ? lookTimes(ran) : [];
-	if (times.length) {
-		opts.onStatus?.("Checking how it looks…");
+	const at = times.join(" s and ");
+	for (let look = 0; times.length && look < LOOK_ROUNDS; look++) {
+		opts.onStatus?.(look === 0 ? "Checking how it looks…" : "Checking the fix…");
 		const problems = await lookAtResult(opts.message, done.join("\n"), times, opts.signal);
-		if (problems) {
-			done.push(`- looked at the video at ${times.join(" s and ")} s -> needs fixing: ${problems}`);
-			const fixOpts = { ...opts, message: `${opts.message}\n\nA look at the result found: ${problems} Fix that by changing what the steps above made. Do not add anything new.` };
-			for (let step = 0; last.ok && step < LOOK_FIX_STEPS; step++) {
-				const next = await artifactNextStep(complete, fixOpts, allow, done);
-				if (!next) break;
-				opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
-				last = await runDirectorMcpTool(next.tool, next.args, { detailLimit: 4000 });
-				done.push(artifactStepLine(next.tool, next.args, last));
-			}
-		} else {
-			done.push(`- looked at the video at ${times.join(" s and ")} s -> it shows what was asked`);
+		if (!problems) {
+			done.push(`- looked at the video at ${at} s -> ${look === 0 ? "it shows what was asked" : "the fix worked"}`);
+			break;
 		}
+		if (look === LOOK_ROUNDS - 1) {
+			done.push(`- looked again at ${at} s -> still needs fixing: ${problems} (not fixed: tell the person plainly what is still wrong)`);
+			break;
+		}
+		done.push(`- looked at the video at ${at} s -> needs fixing: ${problems}`);
+		const fixOpts = { ...opts, message: `${opts.message}\n\nA look at the result found: ${problems} Fix that by changing what the steps above made. Do not add anything new.` };
+		let fixed = 0;
+		for (let step = 0; last.ok && step < LOOK_FIX_STEPS; step++) {
+			const next = await artifactNextStep(complete, fixOpts, allow, done);
+			if (!next) break;
+			opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
+			last = await runDirectorMcpTool(next.tool, next.args, { detailLimit: 4000 });
+			done.push(artifactStepLine(next.tool, next.args, last));
+			fixed++;
+		}
+		// Nothing was changed, or a fix failed: another look would see the same frame.
+		if (!fixed || !last.ok) break;
 	}
 	const steps = done.join("\n");
 	const reply = await artifactToolReply(complete, opts.request, done.length > 1 ? "these steps" : tool, steps, last.ok ? result.summary : last.summary);
@@ -981,10 +992,29 @@ async function artifactToolReply(
 			maxTokens: 500,
 			temperature: 0.3,
 		});
-		return text.trim() || fallback;
+		return withoutToolTalk(text, toolAllowListNow(), fallback) || fallback;
 	} catch {
 		return fallback;
 	}
+}
+
+/**
+ * A reply with the sentences that name a tool (editor_begin), an id field (pipelineId, "pipeline ID")
+ * or a made-up id (local_123) taken out. The prompts already say never to; a small browser model
+ * (Qwen 3.5 4B) still did, and told a guest to "pass the pipeline ID to editor_begin" (2026-12-21).
+ * When every sentence goes, `fallback` is the reply.
+ */
+export function withoutToolTalk(text: string, tools: readonly string[], fallback: string): string {
+	const names = new Set(tools);
+	const internal = (sentence: string) =>
+		[...sentence.matchAll(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g)].some((m) => names.has(m[0])) ||
+		/\b(pipeline|template|file|group|clip|track|session|queueItem)Ids?\b|\b(pipeline|template|group) IDs?\b|\blocal_[\w-]+|`[a-z]+(_[a-z]+)+`/i.test(sentence);
+	// "e.g." and "i.e." do not end a sentence.
+	const held = text.trim().replace(/\b(e\.g|i\.e|etc|vs)\./gi, (m) => m.replace(/\./g, "\u2024"));
+	const parts = held.match(/[^.!?\n]+(?:[.!?]+|$)\s*|\n+/g) ?? [];
+	if (!parts.some(internal)) return text.trim();
+	const kept = parts.filter((part) => !internal(part)).join("").replace(/\u2024/g, ".").trim();
+	return kept || fallback;
 }
 
 function chooseDeckReply(decks: readonly LocalDeck[], message: string): string {
