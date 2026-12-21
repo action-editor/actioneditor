@@ -1513,3 +1513,12 @@ test("the tab Director clones a voice in this browser and lists the clones", () 
 	// Adding a file in the artifact's "needs a file" panel keeps the dialog that asked for it.
 	assert.match(src("packages/actioneditor-ui/src/components/dialog.tsx"), /closest\?\.\("action-editor-files"\)/);
 });
+
+test("the artifact's file panel keeps the waiter of a file asked for while its group was being listed", () => {
+	const src = readFileSync("desktop/src/artifact/added-files.ts", "utf8");
+	const loop = src.slice(src.indexOf("for (const f of together)"), src.indexOf("render();", src.indexOf("for (const f of together)")));
+	// Checked again after the await: the file's own request may have made its entry meanwhile.
+	assert.match(loop, /if \(await addedResponse\(k\)\) continue;\s*(\/\/[^\n]*\n\s*)*if \(needed\.has\(k\)\)/);
+	const prefetch = readFileSync("lib/browser-ai/voice-models-prefetch.ts", "utf8");
+	assert.match(prefetch, /void res\.body\.cancel\(\)/, "a clone's cancel is never awaited");
+});

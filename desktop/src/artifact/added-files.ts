@@ -234,6 +234,12 @@ export function askForFile(url: string, appPath?: string): Promise<Response> {
 						continue;
 					}
 					if (await addedResponse(k)) continue;
+					// Asked for meanwhile (its own request arrived during the check): that
+					// entry holds the waiter, and replacing it lost the answer (2026-12-20).
+					if (needed.has(k)) {
+						if (f.size) needed.get(k)!.size = f.size;
+						continue;
+					}
 					needed.set(k, { key: k, name: f.path.split("/").pop() || f.path, size: f.size, waiters: [] });
 				}
 				render();

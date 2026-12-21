@@ -68,7 +68,9 @@ export async function prefetchVoiceModels(
 			if (!res.ok || !res.body) throw new Error(`Could not download ${url.split("/").pop()} (${res.status})`);
 			// The artifact's bridge keeps a hub file it was given in this cache already.
 			if (await cache.match(url)) {
-				await res.body.cancel();
+				// Not awaited: the bridge's answer can be a clone, and cancelling one
+				// copy of a cloned body settles only once the other copy is cancelled too.
+				void res.body.cancel().catch(() => {});
 			} else {
 				await cache.put(url, new Response(res.body, { headers: res.headers }));
 			}
