@@ -570,8 +570,10 @@ if (SHARED) {
 		const file = path.join(CACHE, `${slug(family)}.license.txt`);
 		if (fs.existsSync(file)) return fs.readFileSync(file, "utf8");
 		const dir = family.toLowerCase().replace(/[^a-z0-9]/g, "");
+		// Families Google Fonts has since delisted: the last commit that had them (as scripts/desktop/fetch-fonts.mjs).
+		const ref = { "Fredoka One": "be2838a23fd2918408e22b25c54135da76525ff6" }[family] ?? "main";
 		for (const [kind, name] of [["ofl", "OFL.txt"], ["apache", "LICENSE.txt"], ["ufl", "UFL.txt"]]) {
-			const r = await fetch(`https://raw.githubusercontent.com/google/fonts/main/${kind}/${dir}/${name}`).catch(() => null);
+			const r = await fetch(`https://raw.githubusercontent.com/google/fonts/${ref}/${kind}/${dir}/${name}`).catch(() => null);
 			if (r?.ok) {
 				const text = await r.text();
 				fs.writeFileSync(file, text);
