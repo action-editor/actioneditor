@@ -22,6 +22,9 @@ const ASKABLE_HOSTS = new Set(["huggingface.co", "cdn.jsdelivr.net", "raw.github
 /** Transformers.js keeps hub files here under their hub address (lib/browser-ai/model-downloads.ts). */
 const HUB_CACHE = "transformers-cache";
 const OTHER_CACHE = "ae-added-files";
+/** The meaning search model (lib/text-embed/shared/multilingual.ts) and the cache its worker keeps it in (text-embed.worker.ts). */
+const MEANING = "Snowflake/snowflake-arctic-embed-m-v2.0";
+const MEANING_CACHE = "openreel-browser-ai-v1-text-embed";
 
 /** Files that always go together: asked for at once, so the person downloads them in one go. */
 const HUB = "https://huggingface.co";
@@ -45,6 +48,13 @@ const TOGETHER: Record<string, { path: string; size?: string; app?: true }[]> = 
 		{ path: "onnx/conditional_decoder.onnx_data", size: "534 MB" },
 		// The clone engine's own runtime, asked for once the files above load: listed now, so it is one round.
 		{ path: "lib/chatterbox/ort-wasm-simd-threaded.asyncify.wasm", size: "24 MB", app: true },
+	],
+	// Meaning search: the tokenizer is too large to carry (17 MB), and the runtime is asked for
+	// when the model loads: listed now, so it is one round.
+	[MEANING]: [
+		{ path: "tokenizer.json", size: "17 MB" },
+		{ path: "onnx/model_quantized.onnx", size: "311 MB" },
+		{ path: "lib/ort-asyncify/ort-wasm-simd-threaded.asyncify.wasm", size: "24 MB", app: true },
 	],
 	"onnx-community/whisper-small_timestamped": [
 		{ path: "config.json" },
@@ -85,6 +95,8 @@ function keyOf(url: string): string {
 }
 
 function cacheFor(key: string): string {
+	// Kept once, where the model's own worker looks first: a second copy would be another 330 MB.
+	if (key.startsWith(`${HUB}/${MEANING}/`)) return MEANING_CACHE;
 	return key.startsWith(`${HUB}/`) ? HUB_CACHE : OTHER_CACHE;
 }
 

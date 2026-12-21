@@ -89,7 +89,7 @@
 		"done": "AI Directorはこのブラウザーでナレーション、音声クローン、動画内の検索を使えるようになりました。",
 		"failed": "ダウンロードが止まりました：{error}",
 		"retry": "もう一度",
-		"vision": "動画検索（Vision Index）約320 MB",
+		"vision": "動画検索（Vision Index）約650 MB",
 		"visionHave": "動画検索（Vision Index）：ダウンロード済み"
 	}
 }

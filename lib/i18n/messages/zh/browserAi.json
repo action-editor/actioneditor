@@ -89,7 +89,7 @@
 		"done": "AI Director 现在可以在此浏览器中配音、克隆声音并搜索你的视频。",
 		"failed": "下载已停止：{error}",
 		"retry": "重试",
-		"vision": "视频搜索（Vision Index），约 320 MB",
+		"vision": "视频搜索（Vision Index），约 650 MB",
 		"visionHave": "视频搜索（Vision Index）：已下载"
 	}
 }

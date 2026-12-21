@@ -89,7 +89,7 @@
 		"done": "O AI Director já pode narrar, clonar vozes e buscar nos seus vídeos neste navegador.",
 		"failed": "O download parou: {error}",
 		"retry": "Tentar de novo",
-		"vision": "Busca nos vídeos (Vision Index), cerca de 320 MB",
+		"vision": "Busca nos vídeos (Vision Index), cerca de 650 MB",
 		"visionHave": "Busca nos vídeos (Vision Index): já está aqui"
 	}
 }
