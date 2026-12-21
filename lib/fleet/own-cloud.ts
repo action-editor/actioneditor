@@ -35,6 +35,7 @@ import {
 	type OwnCloudHost,
 	releaseHold,
 	shouldHoldForOwnCloud,
+	spaceAddress,
 } from "./own-cloud-hosts";
 import { RunpodClient, runpodNeedsStart } from "./providers/runpod";
 import { DEFAULT_REGISTRY_OWNER } from "./clore-image";
@@ -43,6 +44,7 @@ import { familyImageRef } from "./image-family";
 import { asMachine } from "./registry";
 import type { MachineView } from "./types";
 import { publicFetch } from "@/lib/util/url-bytes";
+import { wakeSleepingSpace } from "@/lib/compute/hf-worker-space";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
 
@@ -295,6 +297,8 @@ export async function wakeOwnCloud(
 	conn: OwnCloudConnection,
 	now = Date.now(),
 	fetchImpl: typeof fetch = fetch,
+	/** The owner's Hugging Face sign-in kept on the account, for a private Space (default: hfStudioConnection). */
+	hfSignIn: (userId: string) => Promise<string | null> = accountHfSignIn,
 ): Promise<{ woke: boolean; error?: string }> {
 	if (conn.lastWakeAt && now - conn.lastWakeAt < OWN_CLOUD_WAKE_EVERY_MS) return { woke: false };
 	let error: string | null = null;
@@ -308,9 +312,25 @@ export async function wakeOwnCloud(
 			if (pod.status === "TERMINATED") throw new Error("The RunPod pod was deleted. Reconnect RunPod in Settings.");
 		} else if (conn.host === "hf_space") {
 			if (!conn.wakeUrl) throw new Error("Add your Space address in Settings.");
-			await wakeRequest(conn.wakeUrl, { method: "GET", timeoutMs: 15_000 }, fetchImpl)
-				.then((res) => res.body?.cancel())
-				.catch(() => {});
+			// A visit wakes a public Space. A private one answers a visitor with no sign-in 404 and
+			// sleeps on, so with the owner's Hugging Face sign-in the visit carries it (only to the
+			// Space's own *.hf.space address) and a Space still asleep is restarted through the Hub.
+			const token = spaceAddress(conn.wakeUrl) ? await hfSignIn(conn.userId).catch(() => null) : null;
+			const visit = await wakeRequest(
+				conn.wakeUrl,
+				{ method: "GET", timeoutMs: 15_000, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
+				fetchImpl,
+			).catch(() => null);
+			await visit?.body?.cancel().catch(() => {});
+			if (token) {
+				const woke = await wakeSleepingSpace(token, conn.wakeUrl, fetchImpl);
+				if (woke === "paused") throw new Error("Your Space is paused on Hugging Face. Restart it there to use it.");
+				if (woke === "refused") {
+					throw new Error("Hugging Face did not let this sign-in restart your Space. Connect Hugging Face again in Settings → My GPU.");
+				}
+			} else if (visit?.status === 404) {
+				throw new Error("Your Space is private, so it can be woken only with your Hugging Face sign-in. Connect Hugging Face in Settings → My GPU.");
+			}
 		} else {
 			const secret = secretOf(conn);
 			if (!conn.wakeUrl || !secret) throw new Error("Add your Modal wake address in Settings.");
@@ -332,6 +352,12 @@ export async function wakeOwnCloud(
 	}
 	await recordWake(supabase, conn, now, error);
 	return error ? { woke: false, error } : { woke: true };
+}
+
+/** The owner's Hugging Face sign-in kept on the account (Settings → My GPU), or null. */
+async function accountHfSignIn(userId: string): Promise<string | null> {
+	const { hfStudioConnection } = await import("@/lib/compute/hf-studio-call");
+	return (await hfStudioConnection(userId))?.token ?? null;
 }
 
 /** Stop a RunPod pod (the box asks when idle; Disconnect asks too). Others stop themselves. */

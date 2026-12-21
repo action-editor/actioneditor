@@ -103,3 +103,58 @@ export async function createWorkerSpace(
 		message: `Your Hugging Face account already has Spaces named ${WORKER_SPACE_NAME} through ${WORKER_SPACE_NAME}-${MAX_TRIES}. Delete one you no longer use, then press Set up again.`,
 	};
 }
+
+/** How a Space answered being woken (wakeSleepingSpace). */
+export type SpaceWake = "restarted" | "awake" | "paused" | "not_found" | "refused" | "unreachable";
+
+/**
+ * The Space id (owner/name) whose address is `spaceAddress` (https://owner-name.hf.space), among
+ * the Spaces of the token's account and its organisations. The address alone cannot be read back
+ * into an id: dashes, dots and underscores all become dashes in it.
+ */
+export async function spaceIdForAddress(token: string, spaceAddress: string, fetchImpl: FetchLike = fetch): Promise<string | null | "unreachable"> {
+	let origin: string;
+	try {
+		origin = new URL(spaceAddress).origin.toLowerCase();
+	} catch {
+		return null;
+	}
+	const auth = { authorization: `Bearer ${token}` };
+	const who = await fetchImpl(`${HUB}/api/whoami-v2`, { headers: auth, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+	if (!who) return "unreachable";
+	if (!who.ok) return null;
+	const body = (await who.json().catch(() => null)) as { name?: unknown; orgs?: Array<{ name?: unknown }> } | null;
+	const owners = [body?.name, ...(body?.orgs ?? []).map((o) => o?.name)].filter((n): n is string => typeof n === "string" && n !== "");
+	const host = new URL(origin).hostname;
+	for (const owner of owners) {
+		if (!host.startsWith(`${owner.replace(/[_.]/g, "-").toLowerCase()}-`)) continue;
+		const res = await fetchImpl(`${HUB}/api/spaces?author=${encodeURIComponent(owner)}&limit=1000`, { headers: auth, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+		if (!res) return "unreachable";
+		if (!res.ok) continue;
+		const spaces = (await res.json().catch(() => [])) as Array<{ id?: unknown }>;
+		const found = spaces.find((s) => typeof s?.id === "string" && workerSpaceUrl(s.id) === origin);
+		if (found) return found.id as string;
+	}
+	return null;
+}
+
+/**
+ * Wakes the person's own Space with their Hugging Face sign-in. A visit wakes a public Space, but a
+ * private one answers a visitor with no sign-in 404 and stays asleep. So: its state from the Hub,
+ * and a restart when it sleeps. A Space its owner paused is left paused.
+ */
+export async function wakeSleepingSpace(token: string, spaceAddress: string, fetchImpl: FetchLike = fetch): Promise<SpaceWake> {
+	const id = await spaceIdForAddress(token, spaceAddress, fetchImpl);
+	if (id === "unreachable") return "unreachable";
+	if (!id) return "not_found";
+	const auth = { authorization: `Bearer ${token}` };
+	const runtime = await fetchImpl(`${HUB}/api/spaces/${id}/runtime`, { headers: auth, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+	if (!runtime) return "unreachable";
+	if (!runtime.ok) return runtime.status === 401 || runtime.status === 403 ? "refused" : "not_found";
+	const stage = String(((await runtime.json().catch(() => null)) as { stage?: unknown } | null)?.stage ?? "").toUpperCase();
+	if (stage === "PAUSED") return "paused";
+	if (stage !== "SLEEPING") return "awake";
+	const restart = await fetchImpl(`${HUB}/api/spaces/${id}/restart`, { method: "POST", headers: auth, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+	if (!restart) return "unreachable";
+	return restart.ok ? "restarted" : "refused";
+}
