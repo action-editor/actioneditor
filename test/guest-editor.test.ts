@@ -1540,3 +1540,31 @@ test("the artifact carries the free fonts an imported PowerPoint's Office fonts 
 	assert.match(readFileSync("lib/fonts/web-fonts.ts", "utf8"), /\.\.\.FONT_STAND_INS\.values\(\)/);
 	assert.match(readFileSync("scripts/artifact/build.mjs", "utf8"), /"lib", "fonts", "office-stand-ins\.ts"/);
 });
+
+test("the tab Director looks at the moments its canvas steps changed", async () => {
+	const { lookTimes, lookVerdict } = await import("../lib/ai-director/look-check");
+	// The lower third placed at 0 for 5 s is looked at in its middle; a step with no time, one second in.
+	const lower = { tool: "editor_add_text", ok: true, args: { text: "Alex Rivera, Coach" }, detail: 'editor_add_text: {"ok":true,"start":0,"duration":5}' };
+	assert.deepEqual(lookTimes([lower]), [2.5]);
+	assert.deepEqual(lookTimes([{ tool: "editor_set_project", ok: true, args: {}, detail: "{}" }]), [1]);
+	// Steps that change nothing on the canvas, or failed, are not looked at.
+	assert.deepEqual(lookTimes([{ tool: "editor_export_video", ok: true, args: {}, detail: "{}" }, { ...lower, ok: false }]), []);
+	// At most two moments, the latest first.
+	const at = (start: number) => ({ ...lower, detail: `{"start":${start},"duration":2}` });
+	assert.deepEqual(lookTimes([at(0), at(4), at(8)]), [9, 5]);
+	assert.equal(lookVerdict('{"ok":true,"problems":null}'), null);
+	assert.equal(lookVerdict('{"ok":false,"problems":"the name is too small"}'), "the name is too small");
+	assert.equal(lookVerdict("not json"), null, "a look that cannot be read never blocks the turn");
+	const loop = readFileSync("lib/ai-director/agent-loop.ts", "utf8");
+	assert.match(loop, /last\.ok && isClaudeArtifact\(\) \? lookTimes\(ran\) : \[\]/);
+	assert.match(loop, /lookAtResult\(opts\.message, done\.join\("\\n"\), times, opts\.signal\)/);
+	assert.match(loop, /step < LOOK_FIX_STEPS/);
+});
+
+test("a website or feed the browser could not read is a failed Director step with the desktop app as the way", () => {
+	const tools = readFileSync("lib/ai-director/guest-tools.ts", "utf8");
+	assert.match(tools, /const added = await createLocalFeed\([\s\S]*?if \(added\.error\) throw new Error\(added\.error\)/);
+	assert.match(tools, /const added = await createLocalSite\([\s\S]*?added\.result\.ingested === 0 && added\.result\.unchanged === 0\) throw new Error\(added\.error\)/);
+	assert.match(readFileSync("lib/local-web-sources/core.ts", "utf8"), /Use the Action Editor desktop app, which can read any public/);
+	assert.match(readFileSync("lib/ai-director/agent-loop.ts", "utf8"), /If a step FAILED, say plainly what could not be done and why/);
+});

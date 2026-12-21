@@ -11,6 +11,7 @@ import { matchPluginTools, type PluginToolMatch } from "../desktop/plugin-tool-m
 import { activePluginToolDescriptors, activePluginTools, looksLikePluginTool, pluginToolLines, toolLabelForChat } from "../desktop/plugin-tools";
 import { isClaudeArtifact } from "../llm/backends/claude-plan-backend";
 import { ARTIFACT_EXTRA_TOOLS, ARTIFACT_MAX_STEPS, artifactLeavesOut, BROWSER_MODEL_MAX_STEPS, tabDirector } from "./artifact-tools";
+import { LOOK_FIX_STEPS, type LookStep, lookAtResult, lookTimes } from "./look-check";
 import { type DirectorClipFile } from "./clip-sources";
 import { filesNamedIn } from "./named-files";
 import { completeDirectorPrompt, type DirectorCompleteOpts } from "./director-complete";
@@ -756,6 +757,8 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 	if (!tab) return { reply: result.summary, transcript, waiting: !result.ok, slideDraft: null };
 	// The tab Director goes on until the message is done, as the website's tool loop does.
 	const done = [artifactStepLine(tool, args, result)];
+	// What each step was given and answered, for the look at the result after the last one.
+	const ran: LookStep[] = [{ tool, ok: result.ok, args, detail: result.detail }];
 	let last = result;
 	// A new slideshow is saved, then opened here: the steps after it edit it.
 	const openMade = async (made: typeof result, madeBy: string) => {
@@ -767,6 +770,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		const openArgs = { templateId, ...(opts.pipelineId ? { pipelineId: opts.pipelineId } : {}) };
 		const opened = await runDirectorMcpTool("editor_open", openArgs, { detailLimit: 4000 });
 		done.push(artifactStepLine("editor_open", openArgs, opened));
+		ran.push({ tool: "editor_open", ok: opened.ok, args: openArgs, detail: opened.detail });
 		return opened;
 	};
 	last = await openMade(result, tool);
@@ -778,7 +782,27 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		const nextArgs = namedFiles.length ? pinNamedFiles(next.args, namedFiles, schemaFields(await fetchToolInputSchema(next.tool))) : next.args;
 		last = await runDirectorMcpTool(next.tool, nextArgs, { detailLimit: 4000 });
 		done.push(artifactStepLine(next.tool, nextArgs, last));
+		ran.push({ tool: next.tool, ok: last.ok, args: nextArgs, detail: last.detail });
 		last = await openMade(last, next.tool);
+	}
+	// Claude looks at what it made (look-check.ts): a frame of each changed moment, then a step or two to fix what it saw.
+	const times = last.ok && isClaudeArtifact() ? lookTimes(ran) : [];
+	if (times.length) {
+		opts.onStatus?.("Checking how it looks…");
+		const problems = await lookAtResult(opts.message, done.join("\n"), times, opts.signal);
+		if (problems) {
+			done.push(`- looked at the video at ${times.join(" s and ")} s -> needs fixing: ${problems}`);
+			const fixOpts = { ...opts, message: `${opts.message}\n\nA look at the result found: ${problems} Fix that by changing what the steps above made. Do not add anything new.` };
+			for (let step = 0; last.ok && step < LOOK_FIX_STEPS; step++) {
+				const next = await artifactNextStep(complete, fixOpts, allow, done);
+				if (!next) break;
+				opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
+				last = await runDirectorMcpTool(next.tool, next.args, { detailLimit: 4000 });
+				done.push(artifactStepLine(next.tool, next.args, last));
+			}
+		} else {
+			done.push(`- looked at the video at ${times.join(" s and ")} s -> it shows what was asked`);
+		}
 	}
 	const steps = done.join("\n");
 	const reply = await artifactToolReply(complete, opts.request, done.length > 1 ? "these steps" : tool, steps, last.ok ? result.summary : last.summary);
@@ -952,7 +976,7 @@ async function artifactToolReply(
 ): Promise<string> {
 	try {
 		const text = await complete({
-			prompt: `USER: ${message}\n\nThe editor ran ${tool}. Its result:\n${detail.slice(0, 4000)}\n\nTell the user in one or two short sentences what was done. If the result holds text they asked for (social copy, a translation, an answer), give that text in full. Never mention tool names, ids or JSON.`,
+			prompt: `USER: ${message}\n\nThe editor ran ${tool}. Its result:\n${detail.slice(0, 4000)}\n\nTell the user in one or two short sentences what was done. If the result holds text they asked for (social copy, a translation, an answer), give that text in full. If a step FAILED, say plainly what could not be done and why, and what they can do instead, as its result says (for a website or feed the browser could not read: the site does not let a browser read it, and the Action Editor desktop app can). Never mention tool names, ids or JSON.`,
 			systemPrompt: withDirectorLanguage("You are the AI Director inside Action Editor, telling the user what just happened in their editor."),
 			maxTokens: 500,
 			temperature: 0.3,

@@ -662,7 +662,11 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		},
 		run: async (args) => {
 			const { createLocalFeed } = await import("@/lib/local-web-sources/core");
-			return createLocalFeed(await localWebDeps(), { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...args });
+			const added = await createLocalFeed(await localWebDeps(), { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...args });
+			// Kept in Sources with its error, but a feed this computer could not read is a failed step, not a done one:
+			// the reason (a site that does not let a browser read it: use the desktop app) is what the Director tells the person.
+			if (added.error) throw new Error(added.error);
+			return added;
 		},
 	},
 	{
@@ -705,7 +709,11 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		},
 		run: async (args) => {
 			const { createLocalSite } = await import("@/lib/local-web-sources/core");
-			return createLocalSite(await localWebDeps(), args);
+			const added = await createLocalSite(await localWebDeps(), args);
+			// No page read: kept in Sources with its error, and a failed step whose reason the Director tells the person
+			// (most sites do not let a browser tab read them; the desktop app reads any public page).
+			if (added.error && added.result.ingested === 0 && added.result.unchanged === 0) throw new Error(added.error);
+			return added;
 		},
 	},
 	{
