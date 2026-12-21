@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createWorkerSpace, hfAccountOf, WORKER_SPACE_TEMPLATE_ID, workerSpaceNames, workerSpaceUrl } from "../lib/compute/hf-worker-space";
+import {
+	createWorkerSpace,
+	hfAccountOf,
+	spaceIdForAddress,
+	wakeSleepingSpace,
+	WORKER_SPACE_TEMPLATE_ID,
+	workerSpaceNames,
+	workerSpaceUrl,
+} from "../lib/compute/hf-worker-space";
+import { type OwnCloudConnection, wakeOwnCloud } from "../lib/fleet/own-cloud";
 
 type Call = { url: string; init?: RequestInit };
 
@@ -99,4 +108,82 @@ test("the route makes keys only for a person's own session, and drops a key whos
 	// A sign-in kept in this browser makes the Space from the tab: that token never reaches our server.
 	assert.match(panel, /setUpSpaceHere/);
 	assert.match(panel, /action: "key"/);
+});
+
+// ─── Waking a private Space ─────────────────────────────────────────────────
+
+const ADDRESS = "https://actioneditor-action-editor-worker-local.hf.space";
+const whoami = { status: 200, body: { name: "someone", orgs: [{ name: "actioneditor" }] } };
+const spaces = { status: 200, body: [{ id: "actioneditor/action-editor-worker" }, { id: "actioneditor/action-editor-worker-local" }] };
+
+test("a Space's id is found from its address among the account's and its organisations' Spaces", async () => {
+	const calls: Call[] = [];
+	assert.equal(await spaceIdForAddress("hf_tok", ADDRESS, fakeFetch([whoami, spaces], calls)), "actioneditor/action-editor-worker-local");
+	// The account's own name does not start the address, so only the organisation's Spaces are listed.
+	assert.equal(calls.length, 2);
+	assert.match(calls[1]?.url ?? "", /\/api\/spaces\?author=actioneditor&limit=1000$/);
+	assert.equal((calls[1]?.init?.headers as Record<string, string>).authorization, "Bearer hf_tok");
+	assert.equal(await spaceIdForAddress("hf_tok", ADDRESS, fakeFetch([whoami, { status: 200, body: [] }], [])), null);
+	assert.equal(await spaceIdForAddress("hf_tok", ADDRESS, fakeFetch([{ status: 401 }], [])), null);
+});
+
+test("a sleeping Space is restarted; a running or paused one is left as it is", async () => {
+	const calls: Call[] = [];
+	const asleep = fakeFetch([whoami, spaces, { status: 200, body: { stage: "SLEEPING" } }, { status: 200 }], calls);
+	assert.equal(await wakeSleepingSpace("hf_tok", ADDRESS, asleep), "restarted");
+	assert.equal(calls[3]?.url, "https://huggingface.co/api/spaces/actioneditor/action-editor-worker-local/restart");
+	assert.equal(calls[3]?.init?.method, "POST");
+	assert.equal(await wakeSleepingSpace("hf_tok", ADDRESS, fakeFetch([whoami, spaces, { status: 200, body: { stage: "RUNNING" } }], [])), "awake");
+	assert.equal(await wakeSleepingSpace("hf_tok", ADDRESS, fakeFetch([whoami, spaces, { status: 200, body: { stage: "PAUSED" } }], [])), "paused");
+	assert.equal(
+		await wakeSleepingSpace("hf_tok", ADDRESS, fakeFetch([whoami, spaces, { status: 200, body: { stage: "SLEEPING" } }, { status: 403 }], [])),
+		"refused",
+	);
+});
+
+function fakeSupabase(updates: Array<Record<string, unknown>>) {
+	const chain = { eq: () => chain, then: (ok: (v: unknown) => void) => ok({ error: null }) };
+	return { from: () => ({ update: (row: Record<string, unknown>) => (updates.push(row), chain) }) } as never;
+}
+
+const space: OwnCloudConnection = {
+	userId: "u1",
+	host: "hf_space",
+	instanceId: "hfspace-u1",
+	podId: null,
+	gpu: null,
+	wakeUrl: ADDRESS,
+	secretCiphertext: null,
+	idleMinutes: 15,
+	enabled: true,
+	lastWakeAt: null,
+	lastError: null,
+};
+
+test("waking a private Space: the visit carries the owner's sign-in, then a sleeping Space is restarted", async () => {
+	const calls: Call[] = [];
+	const updates: Array<Record<string, unknown>> = [];
+	const fetchImpl = fakeFetch([{ status: 200 }, whoami, spaces, { status: 200, body: { stage: "SLEEPING" } }, { status: 200 }], calls);
+	const woke = await wakeOwnCloud(fakeSupabase(updates), space, Date.now(), fetchImpl, async () => "hf_tok");
+	assert.deepEqual(woke, { woke: true });
+	assert.equal(calls[0]?.url, ADDRESS);
+	assert.equal((calls[0]?.init?.headers as Record<string, string>).authorization, "Bearer hf_tok");
+	assert.ok(calls.some((c) => c.url.endsWith("/restart")));
+	assert.equal(updates[0]?.last_error, null);
+});
+
+test("a private Space with no sign-in says how to wake it; the sign-in never goes to another address", async () => {
+	const updates: Array<Record<string, unknown>> = [];
+	const woke = await wakeOwnCloud(fakeSupabase(updates), space, Date.now(), fakeFetch([{ status: 404 }], []), async () => null);
+	assert.equal(woke.woke, false);
+	assert.match(String(woke.error), /private.*Hugging Face sign-in/);
+	assert.match(String(updates[0]?.last_error), /private/);
+	const calls: Call[] = [];
+	let asked = false;
+	await wakeOwnCloud(fakeSupabase([]), { ...space, wakeUrl: "https://example.com/wake" }, Date.now(), fakeFetch([{ status: 200 }], calls), async () => {
+		asked = true;
+		return "hf_tok";
+	});
+	assert.equal(asked, false, "no sign-in is looked up for an address that is not a Space's");
+	assert.equal(calls[0]?.init?.headers, undefined);
 });
