@@ -406,7 +406,16 @@ async function tunnel(req: TunnelRequest): Promise<Response> {
 				resolve(res);
 				if (noBody) streams.delete(id);
 			},
-			data: (u8) => controller?.enqueue(u8),
+			// Bytes still on their way after the reader cancelled: an enqueue on the closed stream threw,
+			// uncaught, and in a worker that killed it (the voice clone's load, 2026-12-20).
+			data: (u8) => {
+				try {
+					controller?.enqueue(u8);
+				} catch {
+					streams.delete(id);
+					toHelper({ t: "http-cancel", id });
+				}
+			},
 			end: () => {
 				streams.delete(id);
 				try {
@@ -639,7 +648,7 @@ self.addEventListener("message", (e) => {
     e.stopImmediatePropagation();
     port = e.ports[0];
     port.onmessage = (ev) => { const m = ev.data; const p = pending.get(m.id); if (!p) return;
-      if (m.t === "head") { p.head(m); } else if (m.t === "data") { p.ctrl && p.ctrl.enqueue(new Uint8Array(m.buf)); } else if (m.t === "end") { pending.delete(m.id); try { p.ctrl && p.ctrl.close(); } catch {} } else if (m.t === "error") { pending.delete(m.id); if (!p.done) p.no(new TypeError("Failed to fetch")); else try { p.ctrl && p.ctrl.error(new TypeError(m.error)); } catch {} } };
+      if (m.t === "head") { p.head(m); } else if (m.t === "data") { try { p.ctrl && p.ctrl.enqueue(new Uint8Array(m.buf)); } catch { pending.delete(m.id); port.postMessage({ t: "cancel", id: m.id }); } } else if (m.t === "end") { pending.delete(m.id); try { p.ctrl && p.ctrl.close(); } catch {} } else if (m.t === "error") { pending.delete(m.id); if (!p.done) p.no(new TypeError("Failed to fetch")); else try { p.ctrl && p.ctrl.error(new TypeError(m.error)); } catch {} } };
     for (const w of waiting.splice(0)) w();
   }
 });
@@ -651,7 +660,7 @@ const viaPage = async (req) => {
   const headers = []; req.headers.forEach((v, k) => headers.push([k, v]));
   return new Promise((ok, no) => {
     const p = { no, done: false, ctrl: null, head: (m) => { p.done = true; const nb = [101, 204, 205, 304].includes(m.status) || req.method === "HEAD";
-      const rs = nb ? null : new ReadableStream({ start: (c) => { p.ctrl = c; }, cancel: () => port.postMessage({ t: "cancel", id }) });
+      const rs = nb ? null : new ReadableStream({ start: (c) => { p.ctrl = c; }, cancel: () => { pending.delete(id); port.postMessage({ t: "cancel", id }); } });
       const res = new Response(rs, { status: m.status, statusText: m.statusText, headers: m.headers }); Object.defineProperty(res, "url", { value: req.url }); ok(res); } };
     pending.set(id, p);
     port.postMessage({ t: "fetch", id, url: req.url, method: req.method, headers, body }, body ? [body] : []);

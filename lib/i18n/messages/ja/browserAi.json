@@ -70,5 +70,26 @@
 		"inBrowser": "このブラウザで翻訳中…",
 		"captionsProgress": "キャプションを翻訳中 {done}/{total}…",
 		"slideProgress": "スライドを翻訳中 {n}/{total}…"
+	},
+	"voiceOffer": {
+		"title": "AIモデルを準備しますか？",
+		"body": "今一度ダウンロードすれば、以後AI Directorがナレーション、音声クローン、動画内の検索を使えます。このブラウザーに保存されます。",
+		"kokoro": "AI音声（Kokoro）約93 MB",
+		"kokoroHave": "AI音声（Kokoro）：ダウンロード済み",
+		"clone": "音声クローン 約1.4 GB",
+		"cloneHave": "音声クローン：ダウンロード済み",
+		"artifactNote": "Claudeのartifactは自分でダウンロードできません。パネルに、Hugging Faceからダウンロードしてここに追加するファイルがまとめて表示されます。",
+		"later": "後で",
+		"download": "ダウンロード",
+		"downloading": "AIモデルをダウンロード中… {percent}%",
+		"cancel": "キャンセル",
+		"hide": "隠す",
+		"close": "閉じる",
+		"doneTitle": "AIモデルの準備完了",
+		"done": "AI Directorはこのブラウザーでナレーション、音声クローン、動画内の検索を使えるようになりました。",
+		"failed": "ダウンロードが止まりました：{error}",
+		"retry": "もう一度",
+		"vision": "動画検索（Vision Index）約320 MB",
+		"visionHave": "動画検索（Vision Index）：ダウンロード済み"
 	}
 }

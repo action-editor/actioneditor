@@ -73,6 +73,10 @@ const DialogContent = React.forwardRef<
       onInteractOutside={(event) => {
         const kind = event.detail.originalEvent.type;
         if (kind === "focusin" || kind === "focusout") event.preventDefault();
+        // The Claude artifact's "needs a file" panel (<action-editor-files>, desktop/src/artifact/added-files.ts)
+        // sits over the page: adding a file there closed the dialog that asked for it, and lost a voice clone.
+        const target = event.target as Element | null;
+        if (target?.closest?.("action-editor-files")) event.preventDefault();
         onInteractOutside?.(event);
       }}
     >

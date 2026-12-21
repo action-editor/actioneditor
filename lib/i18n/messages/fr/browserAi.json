@@ -70,5 +70,26 @@
 		"inBrowser": "Traduction dans ce navigateur…",
 		"captionsProgress": "Traduction des sous-titres {done} sur {total}…",
 		"slideProgress": "Traduction de la diapositive {n} sur {total}…"
+	},
+	"voiceOffer": {
+		"title": "Préparer les modèles d’IA ?",
+		"body": "Téléchargez-les une fois maintenant, et l’AI Director pourra narrer, cloner des voix et chercher dans vos vidéos ensuite. Ils restent dans ce navigateur.",
+		"kokoro": "Voix IA (Kokoro), environ 93 Mo",
+		"kokoroHave": "Voix IA (Kokoro) : déjà là",
+		"clone": "Clonage de voix, environ 1,4 Go",
+		"cloneHave": "Clonage de voix : déjà là",
+		"artifactNote": "Un artifact Claude ne peut pas télécharger seul : un panneau liste les fichiers à télécharger sur Hugging Face et à ajouter ici, en une seule fois.",
+		"later": "Pas maintenant",
+		"download": "Télécharger",
+		"downloading": "Téléchargement des modèles d’IA… {percent} %",
+		"cancel": "Annuler",
+		"hide": "Masquer",
+		"close": "Fermer",
+		"doneTitle": "Modèles d’IA prêts",
+		"done": "L’AI Director peut maintenant narrer, cloner des voix et chercher dans vos vidéos dans ce navigateur.",
+		"failed": "Le téléchargement s’est arrêté : {error}",
+		"retry": "Réessayer",
+		"vision": "Recherche dans les vidéos (Vision Index), environ 320 Mo",
+		"visionHave": "Recherche dans les vidéos (Vision Index) : déjà là"
 	}
 }

@@ -57,7 +57,6 @@ export const GUEST_UNAVAILABLE_TOOLS = new Set([
 	// editor_ai_scene and editor_generate_image stay reachable: the local media
 	// gate (lib/browser-ai/local-media-gate.ts) runs them in the tab or answers
 	// with a plate, and never routes a guest to a box.
-	"ai_create_cloned_voice",
 	"provider_browse",
 	"source_rechunk",
 	// The account tool of this name takes a provider and an address. A guest's
@@ -788,8 +787,52 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		},
 	},
 	{
+		name: "ai_create_cloned_voice",
+		description:
+			"Clone the person's voice in this browser from a recording on This computer (fileId from source_list_files: about 10 seconds of clear speech, one speaker), and keep the clone here. The first clone downloads the voice model (about 1.5 GB) after asking. Answers with the voiceId (clone:...) for editor_add_voiceover.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				name: { type: "string", description: "What to call the voice, such as the person's name." },
+				fileId: { type: "string", description: "A video or audio file from source_list_files with the voice in it." },
+				fileIds: { type: "array", items: { type: "string" }, description: "More than one recording of the same voice." },
+			},
+			required: ["name"],
+		},
+		run: async (args) => {
+			const ids = [...new Set([str(args.fileId), ...(strList(args.fileIds) ?? [])].filter(Boolean))];
+			if (!ids.length) {
+				return {
+					ok: false,
+					askUser:
+						"Which recording should I clone from? Add about 10 seconds of you speaking under Sources (a video or a sound file), or record one in Voices → New clone.",
+				};
+			}
+			const { readLocalSource, localSourceUrl } = await localSources();
+			const { mediaKindOf } = await import("@/packages/actioneditor-editor/services/local-media-names");
+			const urls: string[] = [];
+			for (const id of ids) {
+				const row = await readLocalSource(id);
+				if (!row) throw new Error("No such file on this computer.");
+				const kind = mediaKindOf(row.type, row.name);
+				if (kind !== "video" && kind !== "audio") throw new Error(`${row.name} has no sound to clone from.`);
+				const url = await localSourceUrl(id);
+				if (!url) throw new Error(`${row.name} could not be read. Ask the person to click the file in Sources, then try again.`);
+				urls.push(url);
+			}
+			const { createLocalClonedVoice } = await import("@/lib/tts/local-clone");
+			const made = await createLocalClonedVoice({ name: str(args.name), sources: urls });
+			return {
+				ok: true,
+				...made,
+				savedTo: "this browser",
+				nextStep: { tool: "editor_add_voiceover", args: { voiceId: made.voiceId }, label: "Narrate with the new voice." },
+			};
+		},
+	},
+	{
 		name: "ai_list_voices",
-		description: "The voices that speak on this device (Kokoro), by language.",
+		description: "The voices that speak on this device: Kokoro voices by language, and the person's cloned voices kept in this browser (clone:...).",
 		inputSchema: {
 			type: "object",
 			properties: { language: { type: "string", description: "Two-letter code such as en, es, ja. All when omitted." } },
@@ -804,7 +847,18 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 				gender: v.gender,
 				language: v.language,
 			}));
-			return { voices };
+			let clones: { id: string; name: string; engine: string }[] = [];
+			try {
+				const { listLocalVoices } = await import("@/packages/actioneditor-editor/services/local-voices");
+				clones = (await listLocalVoices()).map((v) => ({ id: v.id, name: v.name, engine: "chatterbox" }));
+			} catch {
+				// No clone store in this browser: Kokoro alone.
+			}
+			return {
+				voices,
+				clones,
+				...(clones.length ? {} : { note: "No cloned voice yet. ai_create_cloned_voice clones one from a recording on This computer." }),
+			};
 		},
 	},
 	{

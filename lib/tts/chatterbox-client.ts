@@ -167,7 +167,7 @@ export function invalidateSpeakerEncoding(id: string): void {
  * public/cfs-web/chatterbox-tts.worker.js chooses it: q4f16 on a WebGPU
  * adapter with `shader-f16`, q4 everywhere else.
  */
-async function chatterboxBuildHere(): Promise<ChatterboxBuild> {
+export async function chatterboxBuildHere(): Promise<ChatterboxBuild> {
 	try {
 		type Adapter = { features?: { has(feature: string): boolean } } | null;
 		const gpu = (globalThis.navigator as unknown as { gpu?: { requestAdapter(): Promise<Adapter> } } | undefined)?.gpu;

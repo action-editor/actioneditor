@@ -70,5 +70,26 @@
 		"inBrowser": "Translating in this browser…",
 		"captionsProgress": "Translating captions {done} of {total}…",
 		"slideProgress": "Translating slide {n} of {total}…"
+	},
+	"voiceOffer": {
+		"title": "Get the AI models ready?",
+		"body": "Download them once now, and the AI Director can narrate, clone voices and search your videos from then on. They stay in this browser.",
+		"kokoro": "AI voices (Kokoro), about 93 MB",
+		"kokoroHave": "AI voices (Kokoro): already here",
+		"clone": "Voice cloning, about 1.4 GB",
+		"cloneHave": "Voice cloning: already here",
+		"artifactNote": "A Claude artifact cannot download by itself: a panel lists the files to download from Hugging Face and add here, all in one go.",
+		"later": "Not now",
+		"download": "Download",
+		"downloading": "Downloading the AI models… {percent}%",
+		"cancel": "Cancel",
+		"hide": "Hide",
+		"close": "Close",
+		"doneTitle": "AI models ready",
+		"done": "The AI Director can now narrate, clone voices and search your videos in this browser.",
+		"failed": "The download stopped: {error}",
+		"retry": "Try again",
+		"vision": "Video search (Vision Index), about 320 MB",
+		"visionHave": "Video search (Vision Index): already here"
 	}
 }

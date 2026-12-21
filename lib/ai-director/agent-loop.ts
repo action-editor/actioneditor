@@ -397,6 +397,13 @@ const NEW_VIDEO_RULE =
 const ARTIFACT_SLIDESHOW_RULE =
 	" A slideshow, slide deck or video made of slides from notes or a topic: editor_make_slideshow, with a title, a hook and the points you write from the notes (it saves the new video and opens it); then a voiceover (editor_add_voiceover) only when asked.";
 
+/**
+ * The tab Director clones a voice in this browser (lib/tts/local-clone.ts). Without
+ * this line a model told "clone my voice" said it could not (2026-12-20).
+ */
+const VOICE_CLONE_RULE =
+	" Voices: editor_add_voiceover takes a Kokoro voiceId or a cloned one (clone:...); ai_list_voices lists both. To clone the person's voice: ai_create_cloned_voice with a recording from FILES (about 10 seconds of clear speech); it runs in this browser.";
+
 /** For a guest's list, whose media_understand can look at the canvas (lib/ai-director/guest-tools.ts: canvasTimes). */
 const LOOK_AT_CANVAS_RULE =
 	" To look at the video being edited (what the canvas shows at a time, to check an edit or say how it looks): media_understand with canvasTimes.";
@@ -665,7 +672,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		pick = await completeStructuredWith(complete, {
 			prompt: named
 				? `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${offeredToolsNote(allow)}TOOLS: ${allow.join(", ")}\nPick the one tool that does this, or set tool to null and ask one short question when none of them does what was asked. Reply with JSON only: {"tool":"${allow[0]}","question":null}`
-				: `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${pluginToolsNote()}${likely}TOOLS: ${allow.join(", ")}\n${tab ? await artifactToolLines(allow) : ""}${NEW_VIDEO_RULE}${tab ? ARTIFACT_SLIDESHOW_RULE : ""}${pageTools ? `${LOOK_AT_CANVAS_RULE}${DECK_RULE}` : ""}\nPick the one tool that does this, or set tool to null and ask one short question when a pipeline, a file, or the exact edit is missing. Reply with JSON only: {"tool":"<one name from TOOLS>","question":null}`,
+				: `${notes}${prior ? `${prior}\n` : ""}USER: ${opts.message}\n\n${pluginToolsNote()}${likely}TOOLS: ${allow.join(", ")}\n${tab ? await artifactToolLines(allow) : ""}${NEW_VIDEO_RULE}${tab ? `${ARTIFACT_SLIDESHOW_RULE}${VOICE_CLONE_RULE}` : ""}${pageTools ? `${LOOK_AT_CANVAS_RULE}${DECK_RULE}` : ""}\nPick the one tool that does this, or set tool to null and ask one short question when a pipeline, a file, or the exact edit is missing. Reply with JSON only: {"tool":"<one name from TOOLS>","question":null}`,
 			// The question it may ask is shown to the user, so it is in their language.
 			systemPrompt: withDirectorLanguage(PICK_SYSTEM),
 			maxTokens: 120,
@@ -852,7 +859,7 @@ async function artifactNextStep(
 	const progress = `DONE SO FAR for this message:\n${done.join("\n")}\n\n`;
 	try {
 		const pick = await completeStructuredWith(complete, {
-			prompt: `${timeline}USER: ${opts.message}\n\n${progress}TOOLS: ${allow.join(", ")}\n${await artifactToolLines(allow)}${ARTIFACT_SLIDESHOW_RULE.trim()}\nCompare the user's message with what is done so far. In "remaining", name the part of the message that no step has done yet (null when every part is done). In "tool", pick the one tool that does that part (null when nothing remains, or when it needs something you do not have). Never repeat a step that is done.`,
+			prompt: `${timeline}USER: ${opts.message}\n\n${progress}TOOLS: ${allow.join(", ")}\n${await artifactToolLines(allow)}${ARTIFACT_SLIDESHOW_RULE.trim()}${VOICE_CLONE_RULE}\nCompare the user's message with what is done so far. In "remaining", name the part of the message that no step has done yet (null when every part is done). In "tool", pick the one tool that does that part (null when nothing remains, or when it needs something you do not have). Never repeat a step that is done.`,
 			systemPrompt: withDirectorLanguage(PICK_SYSTEM),
 			// Over 128 tokens: Claude's usual tier, which reads the whole request, not the quick one.
 			maxTokens: 300,

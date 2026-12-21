@@ -71,6 +71,7 @@ export const ARTIFACT_EXTRA_TOOLS: readonly string[] = [
 	"editor_captions_io",
 	"editor_save_template",
 	"ai_list_voices",
+	"ai_create_cloned_voice",
 ];
 
 /** Steps the tab Director may take for one message: one tool each. */

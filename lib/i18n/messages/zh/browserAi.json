@@ -70,5 +70,26 @@
 		"inBrowser": "正在此浏览器中翻译…",
 		"captionsProgress": "正在翻译字幕 {done}/{total}…",
 		"slideProgress": "正在翻译幻灯片 {n}/{total}…"
+	},
+	"voiceOffer": {
+		"title": "准备好 AI 模型吗？",
+		"body": "现在下载一次，之后 AI Director 就能配音、克隆声音并搜索你的视频。文件保存在此浏览器中。",
+		"kokoro": "AI 语音（Kokoro），约 93 MB",
+		"kokoroHave": "AI 语音（Kokoro）：已下载",
+		"clone": "声音克隆，约 1.4 GB",
+		"cloneHave": "声音克隆：已下载",
+		"artifactNote": "Claude artifact 无法自行下载：面板会一次列出需要从 Hugging Face 下载并添加到这里的文件。",
+		"later": "以后再说",
+		"download": "下载",
+		"downloading": "正在下载 AI 模型… {percent}%",
+		"cancel": "取消",
+		"hide": "隐藏",
+		"close": "关闭",
+		"doneTitle": "AI 模型已就绪",
+		"done": "AI Director 现在可以在此浏览器中配音、克隆声音并搜索你的视频。",
+		"failed": "下载已停止：{error}",
+		"retry": "重试",
+		"vision": "视频搜索（Vision Index），约 320 MB",
+		"visionHave": "视频搜索（Vision Index）：已下载"
 	}
 }

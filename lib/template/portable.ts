@@ -185,14 +185,17 @@ function portableAsset(asset: Obj): Obj {
 		const n = (type === "title" ? undefined : asset[dim]) as unknown;
 		if (typeof n === "number") out[dim] = Math.round(n);
 	}
+	// The render API takes only "typewriter" on a `text` asset ("expected
+	// \"typewriter\" at ...animation.preset", 2026-12-20); a fade or a slide is
+	// kept with the saved asset and comes back on a paste into the editor.
 	if (type === "text" && isObj(asset.animation)) {
 		const { preset, duration } = asset.animation;
-		const anim: Obj = {};
-		if (preset !== undefined) anim.preset = preset;
-		if (duration !== undefined) anim.duration = duration;
-		if (Object.keys(anim).length > 0) out.animation = anim;
-		else delete out.animation;
-	}
+		if (preset === "typewriter") {
+			const anim: Obj = { preset };
+			if (duration !== undefined) anim.duration = duration;
+			out.animation = anim;
+		} else delete out.animation;
+	} else delete out.animation;
 	if (type === "title" && typeof asset.background === "string" && asset.background) {
 		out.background = { color: asset.background };
 	}

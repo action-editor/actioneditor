@@ -191,3 +191,12 @@ test("a rich-text's vertical alignment and animation copy in ShotStack's words, 
 	});
 	sameJson(fromPortableShotstack(copy), edit, "our form back");
 });
+
+test("a text fade, which ShotStack's render API refuses on a text asset, is left out of the copy and comes back", () => {
+	// The API answered `expected "typewriter" at ...asset.animation.preset` for our slideshows (2026-12-20).
+	const asset = { type: "text", text: "Home Gym Safety", width: 907, animation: { preset: "fade", duration: 0.5 } };
+	const edit: Json = { timeline: { tracks: [{ clips: [{ asset, start: 0, length: 5 }] }] } };
+	const copy: Json = toPortableShotstack(edit);
+	assert.equal(copy.timeline.tracks[0].clips[0].asset.animation, undefined);
+	sameJson(fromPortableShotstack(copy), edit, "the fade back");
+});

@@ -1319,7 +1319,7 @@ test("a new video never turns into a clip job on a made-up file, and a guest's c
 	// The one-tool turn a small model uses: told what a new video starts with, and a made-up file is answered, not run.
 	const loop = src("lib/ai-director/agent-loop.ts");
 	// The Claude artifact adds what each tool does and its slideshow rule; elsewhere both are empty.
-	assert.match(loop, /TOOLS: \$\{allow\.join\(", "\)\}\\n\$\{tab \? await artifactToolLines\(allow\) : ""\}\$\{NEW_VIDEO_RULE\}\$\{tab \? ARTIFACT_SLIDESHOW_RULE : ""\}\$\{pageTools \? `\$\{LOOK_AT_CANVAS_RULE\}\$\{DECK_RULE\}` : ""\}\\nPick the one tool/);
+	assert.match(loop, /TOOLS: \$\{allow\.join\(", "\)\}\\n\$\{tab \? await artifactToolLines\(allow\) : ""\}\$\{NEW_VIDEO_RULE\}\$\{tab \? `\$\{ARTIFACT_SLIDESHOW_RULE\}\$\{VOICE_CLONE_RULE\}` : ""\}\$\{pageTools \? `\$\{LOOK_AT_CANVAS_RULE\}\$\{DECK_RULE\}` : ""\}\\nPick the one tool/);
 	assert.match(loop, /NEW_VIDEO_RULE =\s*"[^"]*clip_generate_ideas and clip_list_ideas are only for a video file named in NOTES; never for a new video\. A new video with a voiceover and no source file: editor_add_voiceover/);
 	assert.match(loop, /if \(inventedClipSource\(tool, args, [^)]*\)\) \{\s*return \{ reply: NO_CLIP_SOURCE_REPLY, transcript: opts\.transcript, waiting: true, slideDraft: null \};/);
 	// The guest check sits before the transcript request, so nothing is asked of a server.
@@ -1499,4 +1499,17 @@ test("the tab Director (the Claude artifact's, a website guest's) offers the tab
 	assert.match(loop, /const fixed = tabDirector\(\)\s*\? \[\.\.\.listed\.filter\(\(name\) => !artifactLeavesOut\(name\)\), \.\.\.ARTIFACT_EXTRA_TOOLS/);
 	assert.match(loop, /const timeline = tab \? await artifactTimelineNote\(\) : "";/);
 	assert.match(src("lib/ai-director/director-runtime.ts"), /const storyboard = tabDirector\(\) \? null : await runStoryboardTurn\(/);
+});
+
+test("the tab Director clones a voice in this browser and lists the clones", () => {
+	const tools = src("lib/ai-director/guest-tools.ts");
+	const unavailable = tools.slice(tools.indexOf("GUEST_UNAVAILABLE_TOOLS"), tools.indexOf("function leftOut"));
+	assert.doesNotMatch(unavailable, /"ai_create_cloned_voice"/);
+	assert.match(tools, /name: "ai_create_cloned_voice"[\s\S]*createLocalClonedVoice/);
+	assert.match(tools, /listLocalVoices\(\)\)\.map/);
+	assert.match(src("lib/ai-director/artifact-tools.ts"), /"ai_create_cloned_voice",\n\];/);
+	assert.match(src("lib/ai-director/agent-loop.ts"), /ARTIFACT_SLIDESHOW_RULE\}\$\{VOICE_CLONE_RULE\}/);
+	assert.match(src("lib/tts/local-clone.ts"), /createLocalVoice\(/);
+	// Adding a file in the artifact's "needs a file" panel keeps the dialog that asked for it.
+	assert.match(src("packages/actioneditor-ui/src/components/dialog.tsx"), /closest\?\.\("action-editor-files"\)/);
 });

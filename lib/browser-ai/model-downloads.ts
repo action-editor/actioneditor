@@ -103,6 +103,13 @@ export function kokoroDownloadTarget(): DownloadTarget {
 	};
 }
 
+/** Every hub file Kokoro loads with its default voice: what the first-use offer downloads. */
+export function kokoroHubUrls(voice = "af_heart"): string[] {
+	return ["config.json", "tokenizer.json", "tokenizer_config.json", KOKORO_MODEL.path, `voices/${voice}.bin`].map((p) =>
+		hubUrl(KOKORO_REPO, "main", p),
+	);
+}
+
 // ── Chatterbox ───────────────────────────────────────────────────────────────
 //
 // onnx-community/chatterbox-ONNX at main, as public/cfs-web/chatterbox-tts.worker.js
@@ -146,6 +153,14 @@ export function chatterboxDownloadTarget(build: ChatterboxBuild): DownloadTarget
 		memoryBytes: null,
 		present: () => areUrlsCached(TRANSFORMERS_CACHE, files.map((f) => hubUrl(CHATTERBOX_REPO, "main", f.path))),
 	};
+}
+
+/** Every hub file Chatterbox loads with the language model `build`: what the first-use offer downloads. */
+export function chatterboxHubUrls(build: ChatterboxBuild): string[] {
+	const small = ["config.json", "generation_config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json"];
+	return [...small, ...[...CHATTERBOX_PARTS, ...CHATTERBOX_LANGUAGE_MODEL[build]].map((f) => f.path)].map((p) =>
+		hubUrl(CHATTERBOX_REPO, "main", p),
+	);
 }
 
 // ── Translation ──────────────────────────────────────────────────────────────
