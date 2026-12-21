@@ -137,7 +137,7 @@
 		},
 		"testEmail": {
 			"title": "Enviar um e-mail de teste",
-			"hint": "Envia um e-mail de AUTH_EMAIL_FROM pelo seu provedor de e-mail (Resend), para verificar os e-mails que o próprio site envia: convites, avisos da equipe, lembretes. Os códigos de login são enviados pelo serviço de e-mail do banco de dados, não por aqui.",
+			"hint": "Envia um e-mail de AUTH_EMAIL_FROM pelo seu provedor de e-mail (Resend), para verificar os e-mails que o próprio site envia: convites, avisos da equipe, lembretes e códigos de login. Se um código não puder ser enviado assim, o serviço de e-mail do banco de dados o envia.",
 			"to": "Enviar para (um endereço de e-mail)",
 			"send": "Enviar e-mail de teste",
 			"sending": "Enviando…",
@@ -180,7 +180,17 @@
 			"payments": "Pagamentos e e-mail",
 			"tutorials": "Tutoriais"
 		},
-		"signInButton": "Entrar"
+		"signInButton": "Entrar",
+		"saved": {
+			"hint": "O token de configuração deste site está salvo neste navegador, criptografado. Sua senha mestra o desbloqueia.",
+			"button": "Entrar com a senha mestra",
+			"forget": "Esquecer o token salvo",
+			"remember": "Salvar este token neste navegador, criptografado com minha senha mestra",
+			"refused": "O site não aceitou o token salvo. Se o SETUP_TOKEN foi alterado, digite o novo abaixo e salve-o de novo.",
+			"failed": "Não foi possível ler ou alterar o token salvo. Digite o token de configuração abaixo.",
+			"notSaved": "Você entrou, mas não foi possível salvar o token neste navegador.",
+			"continue": "Continuar"
+		}
 	},
 	"tutorials": {
 		"title": "Tutoriais",

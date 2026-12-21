@@ -10,8 +10,10 @@ import {
 	MAX_INSTALL_KEY_CHARS,
 	maskedGroupPreview,
 	readInstallKeys,
+	SETUP_TOKEN_NAME,
 	withInstallKey,
 	writeInstallKeys,
+	writeSetupToken,
 } from "@/lib/setup/key-vault";
 import { CODE, FOCUS, INPUT, MUTED, PRIMARY, SECONDARY } from "@/src/screens/install-setup";
 
@@ -19,7 +21,8 @@ import { CODE, FOCUS, INPUT, MUTED, PRIMARY, SECONDARY } from "@/src/screens/ins
  * /admin → Keys: type the install's keys in this browser and copy each
  * group's JSON for AI Studio → Secrets (lib/setup/key-vault.ts). The values
  * are encrypted in the editor's vault, under the same master password, and
- * never leave the browser except through Copy.
+ * never leave the browser except through Copy (the setup token also signs in to
+ * /admin, src/screens/admin-token-vault.tsx).
  *
  * Text in installSetup.keys.vault (lib/i18n/messages/<locale>/installSetup.json).
  */
@@ -36,7 +39,7 @@ export interface InstallKeyVaultState {
 }
 
 let vaultModule: Promise<Vault> | null = null;
-const loadVault = (): Promise<Vault> => (vaultModule ??= import("@/packages/actioneditor-editor/services/secure-storage"));
+export const loadVault = (): Promise<Vault> => (vaultModule ??= import("@/packages/actioneditor-editor/services/secure-storage"));
 
 /** The vault's state, its lock bar and its dialogs, for KeysSection. */
 export function useInstallKeyVault(): InstallKeyVaultState {
@@ -90,7 +93,8 @@ export function useInstallKeyVault(): InstallKeyVaultState {
 			const v = await loadVault();
 			if (!v.isSessionUnlocked()) return false;
 			const next = withInstallKey(valuesRef.current, name, value);
-			await writeInstallKeys(v, next);
+			if (name === SETUP_TOKEN_NAME) await writeSetupToken(v, value);
+			else await writeInstallKeys(v, next);
 			valuesRef.current = next;
 			setValues(next);
 			return true;

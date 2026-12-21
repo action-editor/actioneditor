@@ -137,7 +137,7 @@
 		},
 		"testEmail": {
 			"title": "Send a test email",
-			"hint": "Sends one email from AUTH_EMAIL_FROM through your email provider (Resend), to check the email the site sends itself: invites, team notices, reminders. Sign-in codes are sent by the database's own mailer, not this way.",
+			"hint": "Sends one email from AUTH_EMAIL_FROM through your email provider (Resend), to check the email the site sends itself: invites, team notices, reminders and sign-in codes. If a sign-in code cannot be sent this way, the database's own mailer sends it.",
 			"to": "Send to (an email address)",
 			"send": "Send test email",
 			"sending": "Sending…",
@@ -180,7 +180,17 @@
 			"payments": "Payments & email",
 			"tutorials": "Tutorials"
 		},
-		"signInButton": "Sign in"
+		"signInButton": "Sign in",
+		"saved": {
+			"hint": "This site's setup token is saved in this browser, encrypted. Your master password unlocks it.",
+			"button": "Sign in with master password",
+			"forget": "Forget saved token",
+			"remember": "Save this token in this browser, encrypted with my master password",
+			"refused": "The site did not accept the saved token. If SETUP_TOKEN was changed, enter the new one below and save it again.",
+			"failed": "The saved token could not be read or changed. Enter the setup token below.",
+			"notSaved": "You are signed in, but the token could not be saved in this browser.",
+			"continue": "Continue"
+		}
 	},
 	"tutorials": {
 		"title": "Tutorials",

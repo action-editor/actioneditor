@@ -137,7 +137,7 @@
 		},
 		"testEmail": {
 			"title": "Envoyer un e-mail de test",
-			"hint": "Envoie un e-mail depuis AUTH_EMAIL_FROM via votre fournisseur d'e-mail (Resend), pour vérifier les e-mails que le site envoie lui-même : invitations, avis d'équipe, rappels. Les codes de connexion sont envoyés par le service d'e-mail de la base de données, pas par ici.",
+			"hint": "Envoie un e-mail depuis AUTH_EMAIL_FROM via votre fournisseur d'e-mail (Resend), pour vérifier les e-mails que le site envoie lui-même : invitations, avis d'équipe, rappels et codes de connexion. Si un code ne peut pas être envoyé ainsi, le service d'e-mail de la base de données l'envoie.",
 			"to": "Envoyer à (une adresse e-mail)",
 			"send": "Envoyer l'e-mail de test",
 			"sending": "Envoi…",
@@ -180,7 +180,17 @@
 			"payments": "Paiements et e-mail",
 			"tutorials": "Tutoriels"
 		},
-		"signInButton": "Se connecter"
+		"signInButton": "Se connecter",
+		"saved": {
+			"hint": "Le jeton de configuration de ce site est enregistré dans ce navigateur, chiffré. Votre mot de passe principal le déverrouille.",
+			"button": "Se connecter avec le mot de passe principal",
+			"forget": "Oublier le jeton enregistré",
+			"remember": "Enregistrer ce jeton dans ce navigateur, chiffré avec mon mot de passe principal",
+			"refused": "Le site n'a pas accepté le jeton enregistré. Si SETUP_TOKEN a changé, saisissez le nouveau ci-dessous et enregistrez-le à nouveau.",
+			"failed": "Impossible de lire ou de modifier le jeton enregistré. Saisissez le jeton de configuration ci-dessous.",
+			"notSaved": "Vous êtes connecté, mais le jeton n'a pas pu être enregistré dans ce navigateur.",
+			"continue": "Continuer"
+		}
 	},
 	"tutorials": {
 		"title": "Tutoriels",

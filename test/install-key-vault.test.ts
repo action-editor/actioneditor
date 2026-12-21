@@ -3,14 +3,18 @@ import { envGroups, expandEnvGroups } from "../lib/env/groups";
 import {
 	filledNames,
 	groupSecretValue,
+	INSTALL_KEYS_PREFIX,
 	INSTALL_KEYS_SECRET,
 	type InstallKeyVault,
 	maskedGroupPreview,
 	maskSecret,
 	parseInstallKeys,
 	readInstallKeys,
+	readSetupToken,
+	SETUP_TOKEN_SECRET,
 	withInstallKey,
 	writeInstallKeys,
+	writeSetupToken,
 } from "../lib/setup/key-vault";
 import { setupKeySections } from "../lib/setup/keys";
 
@@ -74,6 +78,28 @@ const vault: InstallKeyVault = {
 await writeInstallKeys(vault, values);
 assert.deepEqual(await readInstallKeys(vault), values);
 await writeInstallKeys(vault, {});
+assert.equal(store.has(INSTALL_KEYS_SECRET), false);
+
+// The setup token has its own record: the /admin sign-in sees it while the vault is locked.
+assert.ok(SETUP_TOKEN_SECRET.startsWith(INSTALL_KEYS_PREFIX), "the editor never lists it as a left-over key");
+store.clear();
+await writeSetupToken(vault, "  tok-1 ");
+assert.equal(await readSetupToken(vault), "tok-1");
+assert.deepEqual(await readInstallKeys(vault), { SETUP_TOKEN: "tok-1" });
+// Saving other keys, from a tab that never saw the token or saw an older one, leaves it alone.
+await writeInstallKeys(vault, { A: "1" });
+await writeInstallKeys(vault, { A: "1", SETUP_TOKEN: "older" });
+assert.equal(await readSetupToken(vault), "tok-1");
+assert.equal(store.get(INSTALL_KEYS_SECRET), '{"A":"1"}');
+await writeSetupToken(vault, "");
+assert.equal(store.has(SETUP_TOKEN_SECRET), false);
+// A token typed on Keys before it had its own record moves there on the first read; a newer one wins.
+store.set(INSTALL_KEYS_SECRET, '{"A":"1","SETUP_TOKEN":"typed"}');
+assert.deepEqual(await readInstallKeys(vault), { SETUP_TOKEN: "typed", A: "1" });
+assert.equal(store.get(SETUP_TOKEN_SECRET), "typed");
+assert.equal(store.get(INSTALL_KEYS_SECRET), '{"A":"1"}');
+store.set(INSTALL_KEYS_SECRET, '{"SETUP_TOKEN":"typed-old"}');
+assert.deepEqual(await readInstallKeys(vault), { SETUP_TOKEN: "typed" });
 assert.equal(store.has(INSTALL_KEYS_SECRET), false);
 
 console.log("install-key-vault: ok");

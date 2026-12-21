@@ -14,6 +14,7 @@ import { PagesSection } from "@/src/screens/admin-pages";
 import { DesignSection } from "@/src/screens/admin-design";
 import { LinksSection } from "@/src/screens/admin-links";
 import { AccessSection } from "@/src/screens/admin-access";
+import { lockAdminTokenVault, useAdminTokenVault } from "@/src/screens/admin-token-vault";
 import { AffiliatesSection } from "@/src/screens/admin-affiliates";
 import { TutorialPanel, TutorialsSection } from "@/src/screens/admin-tutorials";
 import { CommunitySection } from "@/src/screens/admin-community";
@@ -40,7 +41,7 @@ import {
 /**
  * /admin: where whoever runs this install manages it (lib/admin/session.ts).
  * Sign in with the setup token (the SETUP_TOKEN secret; a new install makes
- * one here first); once `ADMIN_EMAILS` is set, also with an account on that
+ * one here first), or the master password of a browser it was saved in; once `ADMIN_EMAILS` is set, also with an account on that
  * list. Tabs:
  * - Keys: every secret, what it is for, where to get it, added or missing.
  * - Database: setup and updates (/api/setup/database).
@@ -111,6 +112,7 @@ function AdminPage() {
 
 	async function signOut() {
 		await fetch("/api/admin/session", { method: "DELETE", credentials: "same-origin" });
+		await lockAdminTokenVault();
 		await router.invalidate();
 	}
 
@@ -157,36 +159,78 @@ function AdminPage() {
 	);
 }
 
-/** The setup token, checked by the token step, then exchanged for the admin cookie. */
+/**
+ * The setup token, checked by the token step, then exchanged for the admin cookie. A token saved in
+ * this browser signs in with the master password instead (src/screens/admin-token-vault.tsx).
+ */
 function SignIn({ needsOwner }: { needsOwner: boolean }) {
 	const t = useTranslations("installSetup.admin");
 	const router = useRouter();
+	const vault = useAdminTokenVault();
 	const [token, setToken] = useState("");
+	const [remember, setRemember] = useState(false);
 	const [error, setError] = useState("");
+	const [notSaved, setNotSaved] = useState(false);
 	const [busy, setBusy] = useState(false);
 
-	async function signIn(confirmed: string) {
+	async function run(work: () => Promise<void>) {
+		if (busy) return;
 		setError("");
 		setBusy(true);
 		try {
-			await exchange(confirmed);
+			await work();
+		} catch {
+			setError(t("saved.failed"));
 		} finally {
 			setBusy(false);
 		}
 	}
 
-	async function exchange(confirmed: string) {
+	const signIn = (confirmed: string) =>
+		run(async () => {
+			if (!(await exchange(confirmed))) return;
+			// Only a token the site just accepted is saved. Closing the password dialog signs in without saving.
+			if (remember) {
+				try {
+					if (await vault.open()) await vault.save(confirmed);
+				} catch {
+					setNotSaved(true);
+					return;
+				}
+			}
+			await router.invalidate();
+		});
+
+	const signInSaved = () =>
+		run(async () => {
+			if (!(await vault.open())) return;
+			const saved = await vault.read();
+			if (!saved) setError(t("saved.failed"));
+			else if (await exchange(saved, true)) await router.invalidate();
+		});
+
+	const forget = () =>
+		run(async () => {
+			if (await vault.open()) await vault.save("");
+		});
+
+	/** True once the admin cookie is set; otherwise the reason is on the page. */
+	async function exchange(confirmed: string, fromVault = false): Promise<boolean> {
 		const resp = await fetch("/api/admin/session", {
 			method: "POST",
 			credentials: "same-origin",
 			headers: { "x-setup-token": confirmed },
+		}).catch((err: unknown) => {
+			setError(err instanceof Error ? err.message : String(err));
+			return null;
 		});
-		if (resp.ok) {
-			await router.invalidate();
-			return;
-		}
+		if (!resp) return false;
+		if (resp.ok) return true;
 		const body = (await resp.json().catch(() => ({}))) as { code?: string; error?: string };
-		setError(body.code === "needs_owner" ? t("needsOwner") : (body.error ?? `HTTP ${resp.status}`));
+		if (body.code === "needs_owner") setError(t("needsOwner"));
+		else if (fromVault && body.code === "wrong_setup_token") setError(t("saved.refused"));
+		else setError(body.error ?? `HTTP ${resp.status}`);
+		return false;
 	}
 
 	return (
@@ -203,8 +247,25 @@ function SignIn({ needsOwner }: { needsOwner: boolean }) {
 					</a>
 				</p>
 			)}
+			{vault.saved && (
+				<div className={`mt-4 ${CARD}`} data-admin-saved-token>
+					<p className="text-2 text-gray-12">{t("saved.hint")}</p>
+					<div className="mt-3 flex flex-wrap gap-2">
+						<button type="button" className={PRIMARY} disabled={busy} onClick={() => void signInSaved()}>
+							{t("saved.button")}
+						</button>
+						<button type="button" className={SECONDARY} disabled={busy} onClick={() => void forget()}>
+							{t("saved.forget")}
+						</button>
+					</div>
+				</div>
+			)}
 			<TokenSection token={token} setToken={setToken} onConfirmed={signIn} />
-			<button type="button" className={`mt-3 ${PRIMARY}`} disabled={!token || busy} onClick={() => void signIn(token)}>
+			<label className="mt-3 flex items-start gap-2 text-2 text-gray-12">
+				<input type="checkbox" className={`mt-0.5 ${FOCUS}`} checked={remember} disabled={busy} onChange={(e) => setRemember(e.target.checked)} />
+				<span>{t("saved.remember")}</span>
+			</label>
+			<button type="button" className={`mt-3 ${vault.saved ? SECONDARY : PRIMARY}`} disabled={!token || busy} onClick={() => void signIn(token)}>
 				{t("signInButton")}
 			</button>
 			{error && (
@@ -212,6 +273,15 @@ function SignIn({ needsOwner }: { needsOwner: boolean }) {
 					{error}
 				</p>
 			)}
+			{notSaved && (
+				<div role="alert" className="mt-3 text-2 text-amber-11">
+					<p>{t("saved.notSaved")}</p>
+					<button type="button" className={`mt-2 ${SECONDARY}`} onClick={() => void router.invalidate()}>
+						{t("saved.continue")}
+					</button>
+				</div>
+			)}
+			{vault.dialogs}
 		</section>
 	);
 }

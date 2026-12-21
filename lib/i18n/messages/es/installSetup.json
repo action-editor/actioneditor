@@ -137,7 +137,7 @@
 		},
 		"testEmail": {
 			"title": "Enviar un correo de prueba",
-			"hint": "Envía un correo desde AUTH_EMAIL_FROM a través de tu proveedor de correo (Resend), para comprobar los correos que envía el propio sitio: invitaciones, avisos del equipo, recordatorios. Los códigos de inicio de sesión los envía el servicio de correo de la base de datos, no por aquí.",
+			"hint": "Envía un correo desde AUTH_EMAIL_FROM a través de tu proveedor de correo (Resend), para comprobar los correos que envía el propio sitio: invitaciones, avisos del equipo, recordatorios y códigos de inicio de sesión. Si un código no se puede enviar así, lo envía el servicio de correo de la base de datos.",
 			"to": "Enviar a (una dirección de correo)",
 			"send": "Enviar correo de prueba",
 			"sending": "Enviando…",
@@ -180,7 +180,17 @@
 			"payments": "Pagos y correo",
 			"tutorials": "Tutoriales"
 		},
-		"signInButton": "Iniciar sesión"
+		"signInButton": "Iniciar sesión",
+		"saved": {
+			"hint": "El token de configuración de este sitio está guardado en este navegador, cifrado. Tu contraseña maestra lo desbloquea.",
+			"button": "Iniciar sesión con la contraseña maestra",
+			"forget": "Olvidar el token guardado",
+			"remember": "Guardar este token en este navegador, cifrado con mi contraseña maestra",
+			"refused": "El sitio no aceptó el token guardado. Si se cambió SETUP_TOKEN, introduce el nuevo abajo y guárdalo otra vez.",
+			"failed": "No se pudo leer ni cambiar el token guardado. Introduce el token de configuración abajo.",
+			"notSaved": "Has iniciado sesión, pero no se pudo guardar el token en este navegador.",
+			"continue": "Continuar"
+		}
 	},
 	"tutorials": {
 		"title": "Tutoriales",
