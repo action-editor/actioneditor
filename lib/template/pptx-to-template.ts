@@ -22,6 +22,7 @@
 
 import { EXT_SCHEMA_VERSION, OPENREEL_EXT_MERGE_KEY, serializeExtensions } from "@/lib/editor/extensions";
 import { chartToSvg } from "@/lib/template/pptx-chart-svg";
+import { FONT_STAND_INS } from "@/lib/fonts/office-stand-ins";
 import type {
 	PptxFill,
 	PptxGeometry,
@@ -145,49 +146,6 @@ function even(n: number): number {
 	return Math.max(2, Math.round(n / 2) * 2);
 }
 
-/**
- * Office fonts that cannot be shipped, and the free family that stands in
- * (P3). Lowercased keys; a family not listed is used as named (most decks'
- * other fonts are Google families, loaded on demand).
- */
-const FONT_STAND_INS: ReadonlyMap<string, string> = new Map([
-	["calibri", "Carlito"],
-	["calibri light", "Carlito"],
-	["cambria", "Caladea"],
-	["aptos", "Inter"],
-	["aptos display", "Inter"],
-	["aptos narrow", "Inter"],
-	["segoe ui", "Open Sans"],
-	["segoe ui light", "Open Sans"],
-	["segoe ui semibold", "Open Sans"],
-	["century gothic", "Didact Gothic"],
-	["gill sans mt", "Lato"],
-	["gill sans", "Lato"],
-	["franklin gothic book", "Libre Franklin"],
-	["franklin gothic medium", "Libre Franklin"],
-	["franklin gothic demi", "Libre Franklin"],
-	["garamond", "EB Garamond"],
-	["book antiqua", "EB Garamond"],
-	["palatino linotype", "EB Garamond"],
-	["trebuchet ms", "Fira Sans"],
-	["tahoma", "Open Sans"],
-	["consolas", "Inconsolata"],
-	["courier new", "Courier Prime"],
-	["arial narrow", "Archivo Narrow"],
-	["arial black", "Archivo Black"],
-	["impact", "Anton"],
-	["comic sans ms", "Comic Neue"],
-	["candara", "Lato"],
-	["corbel", "Lato"],
-	["constantia", "Lora"],
-	["rockwell", "Roboto Slab"],
-	["baskerville", "Libre Baskerville"],
-	["avenir", "Nunito Sans"],
-	["avenir next", "Nunito Sans"],
-	["futura", "Jost"],
-	["helvetica neue", "Inter"],
-	["segoe print", "Patrick Hand"],
-]);
 
 /** The family to draw a deck font with (P3). */
 export function standInFont(family: string): string {

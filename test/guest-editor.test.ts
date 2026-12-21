@@ -1532,3 +1532,11 @@ test("cancelling a request the artifact's file panel waits on stops the wait and
 	assert.match(src, /signal\?\.addEventListener\(\s*"abort"[\s\S]*?needed\.clear\(\)/);
 	assert.match(readFileSync("desktop/src/artifact/page-bridge.ts", "utf8"), /askForFile\(req\.url, undefined, req\.signal\)/);
 });
+
+test("the artifact carries the free fonts an imported PowerPoint's Office fonts are drawn with", () => {
+	// Calibri is drawn as Carlito: the export reported "Carlito couldn't load" in the artifact (2026-12-20).
+	assert.match(readFileSync("lib/fonts/office-stand-ins.ts", "utf8"), /\["calibri", "Carlito"\]/);
+	assert.match(readFileSync("lib/template/pptx-to-template.ts", "utf8"), /import \{ FONT_STAND_INS \} from "@\/lib\/fonts\/office-stand-ins"/);
+	assert.match(readFileSync("lib/fonts/web-fonts.ts", "utf8"), /\.\.\.FONT_STAND_INS\.values\(\)/);
+	assert.match(readFileSync("scripts/artifact/build.mjs", "utf8"), /"lib", "fonts", "office-stand-ins\.ts"/);
+});

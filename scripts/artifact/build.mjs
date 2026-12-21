@@ -548,7 +548,13 @@ if (Object.keys(stored).length) say(`${Object.keys(stored).length} files stored 
 if (SHARED) {
 	const cats = fs.readFileSync(path.join(ROOT, "lib", "fonts", "categories.ts"), "utf8");
 	const system = new Set((/System:\s*\[([^\]]*)\]/.exec(cats)?.[1] ?? "").match(/"[^"]+"/g)?.map((q) => q.slice(1, -1)) ?? []);
-	const families = [...new Set(cats.match(/"[^"]+"(?=,|\s*\])/g)?.map((q) => q.slice(1, -1)) ?? [])].filter((f) => !system.has(f));
+	// The picker's fonts, then the free families an imported PowerPoint's Office fonts are drawn with
+	// (lib/fonts/office-stand-ins.ts: Calibri is Carlito, Cambria is Caladea…). lib/fonts/web-fonts.ts
+	// sends both lists to this stylesheet in the artifact.
+	const pptx = fs.readFileSync(path.join(ROOT, "lib", "fonts", "office-stand-ins.ts"), "utf8");
+	const standIns = (/FONT_STAND_INS[^[]*\[([\s\S]*?)\]\);/.exec(pptx)?.[1] ?? "").match(/,\s*"[^"]+"\]/g)?.map((m) => m.replace(/^,\s*"|"\]$/g, "")) ?? [];
+	if (!standIns.length) throw new Error("artifact build: no PowerPoint font stand-ins read from lib/fonts/office-stand-ins.ts");
+	const families = [...new Set([...(cats.match(/"[^"]+"(?=,|\s*\])/g)?.map((q) => q.slice(1, -1)) ?? []), ...standIns])].filter((f) => !system.has(f));
 	const CACHE = path.join(ROOT, "node_modules", ".cache", "ae-artifact-fonts-v2");
 	fs.mkdirSync(CACHE, { recursive: true });
 	// A browser's agent, so Google answers with woff2.

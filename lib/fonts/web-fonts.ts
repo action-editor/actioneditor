@@ -12,6 +12,7 @@ import { runsForText, type StyledRuns } from "@actioneditor/core/text/styled-run
 import { ALL_FONTS, FONT_CATEGORIES } from "@/lib/fonts/categories";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { registeredFont } from "@/lib/fonts/font-packs";
+import { FONT_STAND_INS } from "@/lib/fonts/office-stand-ins";
 
 const SYSTEM_FONTS = new Set((FONT_CATEGORIES.System ?? []).map((f) => f.toLowerCase()));
 const GENERIC = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"]);
@@ -29,14 +30,17 @@ export function isWebFont(family: string): boolean {
 
 /**
  * The Claude artifact cannot reach Google Fonts: its shared copy carries the
- * font picker's families itself (scripts/artifact/build.mjs, step 5b), all in
- * one stylesheet. Null for a family it does not carry.
+ * font picker's families and the free families an imported PowerPoint's Office
+ * fonts are drawn with (office-stand-ins.ts) itself (scripts/artifact/build.mjs,
+ * step 5b), all in one stylesheet. Null for a family it does not carry.
  */
 function artifactFontSheet(family: string): string | null {
 	if (!isClaudeArtifact() || !ARTIFACT_FONTS.has(family.toLowerCase())) return null;
 	return "/fonts/google/fonts.css";
 }
-const ARTIFACT_FONTS = new Set(ALL_FONTS.filter((f) => !(FONT_CATEGORIES.System ?? []).includes(f)).map((f) => f.toLowerCase()));
+const ARTIFACT_FONTS = new Set(
+	[...ALL_FONTS.filter((f) => !(FONT_CATEGORIES.System ?? []).includes(f)), ...FONT_STAND_INS.values()].map((f) => f.toLowerCase()),
+);
 
 /** The Google Fonts stylesheet URL for these families at these weights. */
 export function webFontStylesheetUrl(families: string[], weights: number[] = [400, 700]): string | null {
