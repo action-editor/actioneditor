@@ -26,7 +26,10 @@ export type OrtWebGpuModule = typeof import("onnxruntime-web/webgpu");
 export function ortWebGpuWasmPrefix(origin?: string): string {
   // With an asset origin set the pair comes from there (ORT fetches a
   // cross-origin .mjs itself and imports it from a blob).
-  const own = origin || (typeof self !== "undefined" ? self.location?.origin : "") || "";
+  // In the Claude artifact the app's files sit under a path, not at the origin's root, and an
+  // import() cannot be redirected there the way a fetch is: its bridge names the root (__AE_ROOT__).
+  const artifactRoot = (globalThis as { __AE_ROOT__?: string }).__AE_ROOT__;
+  const own = artifactRoot || origin || (typeof self !== "undefined" ? self.location?.origin : "") || "";
   return `${absoluteAssetUrl(ORT_ASYNCIFY_PUBLIC_DIR, own)}/`;
 }
 

@@ -1,7 +1,7 @@
 /**
  * Download the on-device models once, ahead of use: Kokoro (AI voices, ~93 MB),
- * Chatterbox (voice cloning, ~1.4 GB) and the Vision Index's (video search,
- * ~320 MB), into the caches their loaders read, so the Director, the Voices
+ * Chatterbox (voice cloning, ~1.4 GB) and video search's (the Vision Index's,
+ * ~320 MB, and the meaning search model, ~330 MB), into the caches their loaders read, so the Director, the Voices
  * panel and Vision Index use them later without a wait. The first-use offer (editor/VoiceModelsOffer.tsx) starts it.
  *
  * In the Claude artifact the same fetches reach its bridge, which asks the
@@ -19,25 +19,43 @@ const VISION_INDEX_CACHE = "openreel-browser-ai-v1-vision-index";
 export type VoiceModel = "kokoro" | "clone" | "vision";
 export const VOICE_MODELS: readonly VoiceModel[] = ["kokoro", "clone", "vision"];
 
-function cacheFor(model: VoiceModel): string {
-	return model === "vision" ? VISION_INDEX_CACHE : TRANSFORMERS_CACHE;
+/** services/browser-text-embed/text-embed.worker.ts CACHE_NAME. */
+const TEXT_EMBED_CACHE = "openreel-browser-ai-v1-text-embed";
+
+/** Each file of a model and the cache its loader reads it from. */
+export async function voiceModelFiles(model: VoiceModel): Promise<{ url: string; cache: string }[]> {
+	if (model === "kokoro") return kokoroHubUrls().map((url) => ({ url, cache: TRANSFORMERS_CACHE }));
+	if (model === "vision") {
+		// Video search: what is in the picture (the Vision Index) and what a card means (the meaning model).
+		const { VISION_INDEX_FILES } = await import("@/lib/source/vision/shared/models");
+		const { MEANING_FILES, meaningFileUrl } = await import("@/lib/text-embed/shared/multilingual");
+		return [
+			...VISION_INDEX_FILES.map((f) => ({ url: f.url, cache: VISION_INDEX_CACHE })),
+			...Object.values(MEANING_FILES).map((f) => ({ url: meaningFileUrl(f), cache: TEXT_EMBED_CACHE })),
+		];
+	}
+	const { chatterboxBuildHere } = await import("@/lib/tts/chatterbox-client");
+	return chatterboxHubUrls(await chatterboxBuildHere()).map((url) => ({ url, cache: TRANSFORMERS_CACHE }));
 }
 
-export async function voiceModelUrls(model: VoiceModel): Promise<string[]> {
-	if (model === "kokoro") return kokoroHubUrls();
-	if (model === "vision") return (await import("@/lib/source/vision/shared/models")).VISION_INDEX_FILES.map((f) => f.url);
-	const { chatterboxBuildHere } = await import("@/lib/tts/chatterbox-client");
-	return chatterboxHubUrls(await chatterboxBuildHere());
+/** The files of `files` this browser lacks; null when a cache cannot be read. */
+async function missingFiles(files: { url: string; cache: string }[]): Promise<{ url: string; cache: string }[] | null> {
+	const have = new Map<string, Set<string>>();
+	for (const name of new Set(files.map((f) => f.cache))) {
+		const got = await cachedUrls(name, files.filter((f) => f.cache === name).map((f) => f.url));
+		if (!got) return null;
+		have.set(name, got);
+	}
+	return files.filter((f) => !have.get(f.cache)?.has(f.url));
 }
 
 /** Which of the models are already in this browser (null when the cache cannot be read). */
 export async function voiceModelsPresent(): Promise<Record<VoiceModel, boolean> | null> {
 	const out = {} as Record<VoiceModel, boolean>;
 	for (const model of VOICE_MODELS) {
-		const urls = await voiceModelUrls(model);
-		const have = await cachedUrls(cacheFor(model), urls);
-		if (!have) return null;
-		out[model] = urls.every((u) => have.has(u));
+		const missing = await missingFiles(await voiceModelFiles(model));
+		if (!missing) return null;
+		out[model] = missing.length === 0;
 	}
 	return out;
 }
@@ -53,9 +71,8 @@ export async function prefetchVoiceModels(
 	void requestPersistentStorage();
 	const jobs: { url: string; cache: string }[] = [];
 	for (const model of models) {
-		const urls = await voiceModelUrls(model);
-		const have = (await cachedUrls(cacheFor(model), urls)) ?? new Set<string>();
-		for (const url of urls) if (!have.has(url)) jobs.push({ url, cache: cacheFor(model) });
+		const files = await voiceModelFiles(model);
+		jobs.push(...((await missingFiles(files)) ?? files));
 	}
 	opts.onProgress?.(0);
 	// All at once, so the Claude artifact's panel lists every file in one round; the hub

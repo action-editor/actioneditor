@@ -89,7 +89,7 @@
 		"done": "The AI Director can now narrate, clone voices and search your videos in this browser.",
 		"failed": "The download stopped: {error}",
 		"retry": "Try again",
-		"vision": "Video search (Vision Index), about 320 MB",
+		"vision": "Video search (Vision Index), about 650 MB",
 		"visionHave": "Video search (Vision Index): already here"
 	}
 }

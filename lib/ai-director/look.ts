@@ -736,7 +736,7 @@ function record(v: unknown): Record<string, unknown> {
 	return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
-const MATCH_SOURCES: readonly MatchSource[] = ["name", "transcript", "caption", "ocr", "object", "entity", "visual"];
+const MATCH_SOURCES: readonly MatchSource[] = ["name", "transcript", "caption", "ocr", "object", "entity", "visual", "meaning"];
 
 function momentOf(v: unknown): MomentHit | null {
 	const m = record(v);
