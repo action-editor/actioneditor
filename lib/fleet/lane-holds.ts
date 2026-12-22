@@ -24,6 +24,17 @@ import { isStaleDeployError } from "@/lib/util/stale-deploy-reload";
 
 export const LANE_FAILS_TO_HOLD = 3;
 
+/**
+ * Whether a failed job says something about the machine. A publish does not: the page asked for a
+ * code file the site had not finished serving, or the page reloaded onto the new site mid-job. Three
+ * of those in a row held a person's own Space off its clip ideas (2026-12-22).
+ */
+export function failureCountsAgainstMachine(error: string | null | undefined): boolean {
+	if (!error) return true;
+	if (isStaleDeployError(new Error(error))) return false;
+	return !/execution context was destroyed/i.test(error);
+}
+
 export type HoldReason = "stalled" | "step_stuck" | "failed_in_a_row";
 
 export interface LaneHold {

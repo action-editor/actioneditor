@@ -102,3 +102,18 @@ test("a retry is held for the person's own machine, and the hold covers a transc
 	assert.match(ownCloud, /const ownTranscript = kind === "box_chrome_light" && isSaladTranscribeTool\(opts\.tool\);/);
 	assert.match(ownCloud, /keyedPage \|\|\s*ownTranscript \|\|/);
 });
+
+test("a publish mid-job does not count toward holding a machine's lane", async () => {
+	const { failureCountsAgainstMachine } = await import("../lib/fleet/lane-holds");
+	assert.equal(
+		failureCountsAgainstMachine(
+			"page.evaluate: TypeError: Failed to fetch dynamically imported module: https://site.example/assets/clip-ideas-browser-run-C4pCZdoa.js",
+		),
+		false,
+	);
+	assert.equal(failureCountsAgainstMachine("page.evaluate: Execution context was destroyed, most likely because of a navigation."), false);
+	assert.equal(failureCountsAgainstMachine("Whisper ran out of memory"), true);
+	assert.equal(failureCountsAgainstMachine(null), true);
+	const route = readFileSync("app/api/worker/jobs/route.ts", "utf8");
+	assert.match(route, /countsAgainstMachine &&\s*caller &&\s*checkInRunner\(caller\) === "machine"/);
+});

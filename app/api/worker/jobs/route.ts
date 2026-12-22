@@ -84,7 +84,7 @@ import {
 	type StoredResult,
 	storeJobResult,
 } from "@/lib/mcp/job-results";
-import { recordLaneOutcome } from "@/lib/fleet/lane-holds";
+import { failureCountsAgainstMachine, recordLaneOutcome } from "@/lib/fleet/lane-holds";
 import { laneForTool } from "@/lib/mcp/job-lanes";
 import { checkInRunner } from "@/lib/mcp/job-staleness";
 
@@ -527,7 +527,16 @@ export async function PATCH(req: AppRequest) {
 	// Three failed jobs of one lane in a row and that machine is not given that
 	// lane again until it is cleared (lib/fleet/lane-holds.ts). Rented and own
 	// machines only: a page's or the desktop app's handbacks are not failures.
-	if ((body.status === "done" || body.status === "error") && caller && checkInRunner(caller) === "machine" && row?.tool) {
+	// A publish mid-job (a missing code file, a page that reloaded) is not the machine's failure.
+	const countsAgainstMachine =
+		body.status === "done" || failureCountsAgainstMachine(typeof body.error === "string" ? body.error : null);
+	if (
+		(body.status === "done" || body.status === "error") &&
+		countsAgainstMachine &&
+		caller &&
+		checkInRunner(caller) === "machine" &&
+		row?.tool
+	) {
 		const lane = laneForTool(String(row.tool), (row.args as Record<string, unknown> | null) ?? null);
 		if (lane) {
 			const supabaseForHolds = supabase;
