@@ -378,6 +378,8 @@ async function drainTickSteps(pool, bgUsers, tick) {
 		prefetchRequests,
 		runtimeRev,
 	} = pending;
+	// A tick that stalls names the jobs it was handed (drain-timing.mjs).
+	tick.handed((comfyJobs ?? []).map((job) => job?.jobId));
 	// Claim v2 for this box's Comfy and sidecar lanes (controller-claims.mjs).
 	// Without `claimV2` in the reply every group stays "v1": comfyJobs, as before.
 	const v2Plan = claimPlanFor(pending);
@@ -1088,6 +1090,10 @@ async function patchJob(body) {
 			},
 		);
 		const reply = await res.json().catch(() => ({}));
+		// A refused start leaves the row pending with no sign on it, while the box runs the job anyway.
+		if (!res.ok && body?.status === "running") {
+			console.warn(`[drain] ${body.jobId} start refused: ${res.status} ${reply?.error ?? ""}`.trim());
+		}
 		// The row was cancelled from its X while this box had it: every write
 		// from here is skipped, so stop the work too (job-cancel.mjs kills the
 		// job's children and interrupts Comfy; the next step check ends it).
@@ -1098,7 +1104,8 @@ async function patchJob(body) {
 			if (cancelJob(body.jobId)) console.log(`[drain] ${body.jobId} is held by another box now: stopped`);
 		}
 		return reply;
-	} catch {
+	} catch (e) {
+		if (body?.status === "running") console.warn(`[drain] ${body.jobId} start not sent:`, e?.message ?? e);
 		return {};
 	}
 }
