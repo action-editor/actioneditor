@@ -208,3 +208,22 @@ test("wake access is asked for on request and kept by later sign-ins", () => {
 	assert.deepEqual(hfSignInScopes(wake), wake, "a sign-in again keeps wake access");
 	assert.equal(hfMayWakeAnySpace(["read-repos"]), false, "reading alone cannot restart a Space");
 });
+
+test("a refused restart carries Hugging Face's own answer into the reason (2026-12-22 live test)", async () => {
+	const answers: string[] = [];
+	const refused = fakeFetch([whoami, spaces, { status: 200, body: { stage: "SLEEPING" } }, { status: 403, body: { error: "Insufficient scope" } }], []);
+	assert.equal(await wakeSleepingSpace("hf_tok", ADDRESS, refused, (a) => answers.push(a)), "refused");
+	assert.deepEqual(answers, ["403: Insufficient scope"]);
+	const updates: Array<Record<string, unknown>> = [];
+	const fetchImpl = fakeFetch([{ status: 404 }, whoami, spaces, { status: 200, body: { stage: "SLEEPING" } }, { status: 403, body: { error: "Insufficient scope" } }], []);
+	const woke = await wakeOwnCloud(fakeSupabase(updates), space, Date.now(), fetchImpl, async () => "hf_tok");
+	assert.match(String(woke.error), /it answered 403: Insufficient scope/);
+	assert.match(String(updates[0]?.last_error), /Let Action Editor wake my private Space/);
+});
+
+test("wake access asks for manage-repos too, and a sign-in with part of it asks for all of it again", () => {
+	const usual = [...HF_BASE_SCOPES, HF_SPACE_SCOPE];
+	const before = [...usual, "read-repos", "write-repos"];
+	assert.equal(hfMayWakeAnySpace(before), false, "without manage-repos a sleeping Space was not restarted");
+	assert.ok(hfSignInScopes(before).includes("manage-repos"));
+});

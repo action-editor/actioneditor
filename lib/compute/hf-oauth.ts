@@ -21,20 +21,25 @@ export const HF_CALLBACK_PATH = "/oauth/hf-callback.html";
 export const HF_BASE_SCOPES = ["openid", "profile", "inference-api", "jobs"] as const;
 export const HF_SPACE_SCOPE = "contribute-repos";
 /**
- * Read and restart the person's own repositories, Spaces they made themselves included. contribute-repos
+ * Read, change and restart the person's own repositories, Spaces they made themselves included: restarting
+ * a Space was refused with read-repos + write-repos alone (2026-12-22), so manage-repos too. contribute-repos
  * reaches only what this app made, so a private Space made by hand stays out of sight and can't be woken
  * (own-cloud.ts). Asked for only from "Let Action Editor wake my private Space", and kept by later sign-ins.
  */
-export const HF_WAKE_SCOPES = ["read-repos", "write-repos"] as const;
+export const HF_WAKE_SCOPES = ["read-repos", "write-repos", "manage-repos"] as const;
 
 /** A sign-in that may see and restart any of the person's Spaces. */
 export function hfMayWakeAnySpace(scopes: readonly string[] | null | undefined): boolean {
 	return HF_WAKE_SCOPES.every((s) => (scopes ?? []).includes(s));
 }
 
-/** What a new sign-in asks for: the usual scopes, plus wake access when the sign-in it replaces had it (or `wake`). */
+/**
+ * What a new sign-in asks for: the usual scopes, plus wake access when the sign-in it replaces had any of
+ * it (one granted before manage-repos joined the set asks for the whole set again), or `wake`.
+ */
 export function hfSignInScopes(had?: readonly string[] | null, wake = false): string[] {
-	return [...HF_BASE_SCOPES, HF_SPACE_SCOPE, ...(wake || hfMayWakeAnySpace(had) ? HF_WAKE_SCOPES : [])];
+	const hadWake = HF_WAKE_SCOPES.some((s) => (had ?? []).includes(s));
+	return [...HF_BASE_SCOPES, HF_SPACE_SCOPE, ...(wake || hadWake ? HF_WAKE_SCOPES : [])];
 }
 
 /** A token as Hugging Face hands it back. */

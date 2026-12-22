@@ -42,7 +42,7 @@
 		"secret": "जब Hugging Face पूछे, तो AE_API_KEY नाम का एक सीक्रेट जोड़ें जिसमें Action Editor की API कुंजी हो (खाता मेनू में API कुंजियाँ और MCP एक्सेस)।",
 		"address": "आपके Space का पता",
 		"wakeAccess": "Action Editor को मेरा निजी Space जगाने दें",
-		"wakeAccessAbout": "केवल उस निजी Space के लिए जो आपने खुद बनाया है; मेरा Space सेट करें से बने Space को और कुछ नहीं चाहिए। Hugging Face आपसे Action Editor को आपकी रिपॉज़िटरी पढ़ने और बदलने की अनुमति माँगता है, ताकि वह आपका Space देख सके और सोने पर उसे फिर से शुरू कर सके।",
+		"wakeAccessAbout": "केवल उस निजी Space के लिए जो आपने खुद बनाया है; मेरा Space सेट करें से बने Space को और कुछ नहीं चाहिए। Hugging Face आपसे Action Editor को आपकी रिपॉज़िटरी का पूरा नियंत्रण देने को कहता है, जिसमें उन्हें बनाना और हटाना भी शामिल है, क्योंकि सोए हुए Space को फिर से शुरू करने के लिए यह ज़रूरी है। Action Editor इसका उपयोग केवल आपका Space देखने और उसे फिर से शुरू करने के लिए करता है।",
 		"wakeAccessDone": "Action Editor अब आपका निजी Space जगा सकता है।",
 		"wakeAccessNotGranted": "Hugging Face ने आपकी रिपॉज़िटरी तक पहुँच नहीं दी, इसलिए आपका निजी Space अभी भी जगाया नहीं जा सकता।"
 	},

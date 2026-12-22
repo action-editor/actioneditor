@@ -143,18 +143,44 @@ export async function spaceIdForAddress(token: string, spaceAddress: string, fet
  * private one answers a visitor with no sign-in 404 and stays asleep. So: its state from the Hub,
  * and a restart when it sleeps. A Space its owner paused is left paused.
  */
-export async function wakeSleepingSpace(token: string, spaceAddress: string, fetchImpl: FetchLike = fetch): Promise<SpaceWake> {
+export async function wakeSleepingSpace(
+	token: string,
+	spaceAddress: string,
+	fetchImpl: FetchLike = fetch,
+	/** Hugging Face's own answer when it refuses ("403: …"), so the refusal can say why. */
+	onRefused?: (answer: string) => void,
+): Promise<SpaceWake> {
 	const id = await spaceIdForAddress(token, spaceAddress, fetchImpl);
 	if (id === "unreachable") return "unreachable";
 	if (!id) return "not_found";
 	const auth = { authorization: `Bearer ${token}` };
 	const runtime = await fetchImpl(`${HUB}/api/spaces/${id}/runtime`, { headers: auth, signal: AbortSignal.timeout(20_000) }).catch(() => null);
 	if (!runtime) return "unreachable";
-	if (!runtime.ok) return runtime.status === 401 || runtime.status === 403 ? "refused" : "not_found";
+	if (!runtime.ok) {
+		if (runtime.status !== 401 && runtime.status !== 403) return "not_found";
+		onRefused?.(await hubAnswer(runtime));
+		return "refused";
+	}
 	const stage = String(((await runtime.json().catch(() => null)) as { stage?: unknown } | null)?.stage ?? "").toUpperCase();
 	if (stage === "PAUSED") return "paused";
 	if (stage !== "SLEEPING") return "awake";
 	const restart = await fetchImpl(`${HUB}/api/spaces/${id}/restart`, { method: "POST", headers: auth, signal: AbortSignal.timeout(30_000) }).catch(() => null);
 	if (!restart) return "unreachable";
-	return restart.ok ? "restarted" : "refused";
+	if (restart.ok) return "restarted";
+	onRefused?.(await hubAnswer(restart));
+	return "refused";
+}
+
+/** A refusal from the Hub in a few words: its status and its own error text ("403: …"). */
+async function hubAnswer(res: Response): Promise<string> {
+	const text = (await res.text().catch(() => "")).trim();
+	let said = text;
+	try {
+		const body = JSON.parse(text) as { error?: unknown; message?: unknown };
+		said = String(body.error ?? body.message ?? text);
+	} catch {
+		// Not JSON: the text as it came.
+	}
+	said = said.replace(/\s+/g, " ").slice(0, 200);
+	return said ? `${res.status}: ${said}` : String(res.status);
 }

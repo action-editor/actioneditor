@@ -42,7 +42,7 @@
 		"secret": "Quando o Hugging Face pedir, adicione um segredo chamado AE_API_KEY com uma chave de API do Action Editor (Chaves de API e acesso MCP, no menu da conta).",
 		"address": "Endereço do seu Space",
 		"wakeAccess": "Permitir que o Action Editor desperte meu Space privado",
-		"wakeAccessAbout": "Só para um Space privado que você mesmo criou; um criado com Configurar meu Space não precisa de mais nada. O Hugging Face pede que você permita ao Action Editor ler e alterar seus repositórios, para que ele veja seu Space e o reinicie quando estiver dormindo.",
+		"wakeAccessAbout": "Só para um Space privado que você mesmo criou; um criado com Configurar meu Space não precisa de mais nada. O Hugging Face pede que você dê ao Action Editor controle total dos seus repositórios, incluindo criá-los e excluí-los, porque reiniciar um Space adormecido exige isso. O Action Editor só usa isso para ver seu Space e reiniciá-lo.",
 		"wakeAccessDone": "O Action Editor agora pode despertar seu Space privado.",
 		"wakeAccessNotGranted": "O Hugging Face não concedeu acesso aos seus repositórios, então seu Space privado ainda não pode ser despertado."
 	},

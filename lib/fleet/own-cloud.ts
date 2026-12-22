@@ -325,7 +325,10 @@ export async function wakeOwnCloud(
 			).catch(() => null);
 			await visit?.body?.cancel().catch(() => {});
 			if (token) {
-				const woke = await wakeSleepingSpace(token, conn.wakeUrl, fetchImpl);
+				let answer = "";
+				const woke = await wakeSleepingSpace(token, conn.wakeUrl, fetchImpl, (said) => {
+					answer = said;
+				});
 				if (woke === "paused") throw new Error("Your Space is paused on Hugging Face. Restart it there to use it.");
 				if (woke === "not_found") {
 					throw new Error(
@@ -333,7 +336,9 @@ export async function wakeOwnCloud(
 					);
 				}
 				if (woke === "refused") {
-					throw new Error("Hugging Face did not let this sign-in restart your Space. Connect Hugging Face again in Settings → My GPU.");
+					throw new Error(
+						`Hugging Face did not let this sign-in restart your Space${answer ? ` (it answered ${answer})` : ""}. In Settings → My GPU, press Let Action Editor wake my private Space.`,
+					);
 				}
 			} else if (visit?.status === 404) {
 				throw new Error("Your Space is private, so it can be woken only with your Hugging Face sign-in. Connect Hugging Face in Settings → My GPU.");

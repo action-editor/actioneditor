@@ -42,7 +42,7 @@
 		"secret": "Hugging Face に求められたら、AE_API_KEY という名前のシークレットに Action Editor の API キーを追加してください（アカウントメニューの「API キーと MCP アクセス」）。",
 		"address": "Space のアドレス",
 		"wakeAccess": "Action Editor に非公開の Space を起こすことを許可",
-		"wakeAccessAbout": "自分で作った非公開の Space の場合だけ必要です。「自分の Space をセットアップ」で作った Space には何も要りません。Hugging Face から、Action Editor にリポジトリの読み取りと変更を許可するよう求められます。これで Space を確認し、スリープ中なら再起動できます。",
+		"wakeAccessAbout": "自分で作った非公開の Space の場合だけ必要です。「自分の Space をセットアップ」で作った Space には何も要りません。スリープ中の Space を再起動するには必要なため、Hugging Face から、リポジトリの作成と削除を含む完全な管理権限を Action Editor に与えるよう求められます。Action Editor はこれを Space の確認と再起動にだけ使います。",
 		"wakeAccessDone": "Action Editor が非公開の Space を起こせるようになりました。",
 		"wakeAccessNotGranted": "Hugging Face がリポジトリへのアクセスを許可しなかったため、非公開の Space はまだ起こせません。"
 	},

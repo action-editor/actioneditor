@@ -42,7 +42,7 @@
 		"secret": "When Hugging Face asks, add a secret named AE_API_KEY with an Action Editor API key (API Keys & MCP Access, in the account menu).",
 		"address": "Your Space address",
 		"wakeAccess": "Let Action Editor wake my private Space",
-		"wakeAccessAbout": "Only for a private Space you made yourself; one made with Set up my Space needs nothing more. Hugging Face asks you to let Action Editor read and change your repositories, so it can see your Space and restart it when it sleeps.",
+		"wakeAccessAbout": "Only for a private Space you made yourself; one made with Set up my Space needs nothing more. Hugging Face asks you to give Action Editor full control of your repositories, including making and deleting them, because restarting a sleeping Space needs it. Action Editor uses it only to see your Space and restart it.",
 		"wakeAccessDone": "Action Editor can now wake your private Space.",
 		"wakeAccessNotGranted": "Hugging Face did not grant access to your repositories, so your private Space still can't be woken."
 	},
