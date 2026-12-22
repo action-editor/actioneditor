@@ -9,6 +9,7 @@ import {
 	groupCheckState,
 	parseSlotKey,
 	pruneGenerateSelection,
+	runConfigSnapshot,
 	ratioCheckState,
 	seedFocusedGroup,
 	selectAllSlots,
@@ -198,4 +199,31 @@ test("slotsFromGenerateArgs reads slots or expands groupIds", () => {
 		[{ groupId: "vsl", ratioId: "9:16" }],
 	);
 	assert.equal(slotsFromGenerateArgs({}, [hooks]), undefined);
+});
+
+test("run snapshot: a new group that is not the focused one changes it, so the page waits for it", () => {
+	const before = {
+		selectedGroupId: "default",
+		groups: [group("default", { "9:16": "" })],
+	};
+	const after = {
+		selectedGroupId: "default",
+		groups: [...before.groups, group("idea_a_0_10", { "9:16": "tpl-1" })],
+	};
+	assert.notEqual(runConfigSnapshot(before), runConfigSnapshot(after));
+	assert.equal(runConfigSnapshot(after), runConfigSnapshot(JSON.parse(JSON.stringify(after))));
+	// A template assigned to another group counts as well.
+	const assigned = {
+		selectedGroupId: "default",
+		groups: [before.groups[0], group("idea_a_0_10", { "9:16": "tpl-2" })],
+	};
+	assert.notEqual(runConfigSnapshot(after), runConfigSnapshot(assigned));
+});
+
+test("run wiring: the page waits on the whole snapshot, and a slot run with no group here says so", async () => {
+	const { readFileSync } = await import("node:fs");
+	const section = readFileSync("packages/actioneditor-editor/editor/BulkGenerateSection.tsx", "utf8");
+	assert.match(section, /runConfigSnapshot\(normalizeBulkGenerate\(configRef\.current\)\) === want/);
+	const run = readFileSync("packages/actioneditor-editor/editor/generate/use-generate-run.ts", "utf8");
+	assert.match(run, /if \(targets\.length === 0\) \{\s+const none = /);
 });

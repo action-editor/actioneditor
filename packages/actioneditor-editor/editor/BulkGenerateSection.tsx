@@ -86,6 +86,7 @@ import {
 	seedFocusedGroup,
 	selectAllSlots,
 	slotKey,
+	runConfigSnapshot,
 	slotsFromGenerateArgs,
 	slotsFromKeys,
 	toggleGroup,
@@ -1745,18 +1746,10 @@ export const BulkGenerateSection: React.FC<{
 		// that only touches outputQuality would otherwise match immediately and
 		// let the render use the old quality.
 		if (nextBulk) {
-			const snap = (c: BulkGenerateConfig) =>
-				JSON.stringify({
-					rf: c.reframe ?? {},
-					g: c.selectedGroupId,
-					t: selectedGroup(c).templatesByRatio,
-					m: selectedGroup(c).mergeData ?? { rows: [] },
-					cm: selectedGroup(c).clipMatch ?? {},
-				});
-			const want = snap(nextBulk);
+			const want = runConfigSnapshot(nextBulk);
 			const started = Date.now();
 			while (Date.now() - started < 3000) {
-				if (snap(configRef.current) === want) break;
+				if (runConfigSnapshot(normalizeBulkGenerate(configRef.current)) === want) break;
 				await new Promise((r) => setTimeout(r, 50));
 			}
 		}

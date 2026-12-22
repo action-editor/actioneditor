@@ -1058,6 +1058,15 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 				}
 			}
 
+			// A run that names slots and finds none of their groups here used to end
+			// as "Generated 0 videos" with no error.
+			if (targets.length === 0) {
+				const none = "None of the groups chosen for this run has a template assigned on this page.";
+				setErrors([none]);
+				lastErrorsRef.current = [none];
+				return [];
+			}
+
 			const produced: ProducedVideo[] = [];
 			const runErrors: string[] = [];
 			const pendingByJob = new Map<string, RenderedVideoResult[]>();

@@ -3,7 +3,7 @@
  * CTA will render. Independent of `selectedGroupId` (edit focus).
  */
 
-import type { TemplateGroup } from "./types";
+import { type BulkGenerateConfig, selectedGroup, type TemplateGroup } from "./types";
 import {
 	flattenVideosInTreeOrder,
 	isFolder,
@@ -70,6 +70,29 @@ export function assignedSlots(
 	groups: Array<Pick<TemplateGroup, "id" | "templatesByRatio">>,
 ): GenerateSlot[] {
 	return groups.flatMap(assignedSlotsForGroup);
+}
+
+/**
+ * Everything a generate run reads from the config, as one string. A page that
+ * has just fetched the saved settings waits until its own state gives the same
+ * string before it runs. Every group counts, not only the focused one: a run
+ * that names slots renders other groups, and an agent's new idea groups reach
+ * the page this way. Told by the focused group alone, the wait ended before
+ * the new groups arrived and the run rendered nothing.
+ */
+export function runConfigSnapshot(c: BulkGenerateConfig): string {
+	const focused = selectedGroup(c);
+	const part = (g: Pick<TemplateGroup, "templatesByRatio" | "mergeData" | "clipMatch">) => ({
+		t: g.templatesByRatio,
+		m: g.mergeData ?? { rows: [] },
+		cm: g.clipMatch ?? {},
+	});
+	return JSON.stringify({
+		rf: c.reframe ?? {},
+		g: c.selectedGroupId,
+		...part(focused),
+		groups: (c.groups ?? []).map((g) => ({ id: g.id, ...part(g) })),
+	});
 }
 
 /** Parse generate_run `slots` / `groupIds` from MCP args. */
