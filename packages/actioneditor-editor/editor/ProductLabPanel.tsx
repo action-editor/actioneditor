@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { Dialog, DialogContent, DialogTitle } from "@actioneditor/ui";
 import { ArrowLeft, ChevronDown, ChevronUp, Copy, Loader2, Package, Plus, Share2, Trash2 } from "lucide-react";
 import JSZip from "jszip";

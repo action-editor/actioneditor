@@ -12,7 +12,7 @@ import {
 	Trash2,
 	X,
 } from "lucide-react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { useLocale, useTranslations } from "use-intl";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ReplayTakeControls } from "./ReplayTakeControls";

@@ -42,7 +42,7 @@ import {
 } from "@/lib/generators/types";
 import { isChildRelatedPrompt } from "@/lib/image/gen";
 import { MCP_JOB_CANCELLED } from "@/lib/mcp/job-cancelled";
-import { getProviderSecrets, markProviderNeedsReconnect } from "@/lib/provider-credentials";
+import { getProviderSecrets, markProviderNeedsReconnect } from "@/lib/credentials/provider-credentials";
 
 /** The tool name external rows carry when no editor tool started them (the generate panel, provider_generate). */
 export const PROVIDER_GENERATE_TOOL = "provider_generate";

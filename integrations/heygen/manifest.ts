@@ -1,7 +1,7 @@
 import { defineIntegration } from "../define";
 
 // A person's own HeyGen account, reached with the API key they type in Settings. Nothing here is
-// switched on by an env var: the key is per account (lib/provider-credentials.ts). README.md has
+// switched on by an env var: the key is per account (lib/credentials/provider-credentials.ts). README.md has
 // what HeyGen needs, what it leaves in the account, and the terms an operator should read.
 export default defineIntegration({
 	id: "heygen",
@@ -18,7 +18,7 @@ export default defineIntegration({
 	crons: [],
 	tables: [],
 	mcpTools: [],
-	dependsOn: ["lib/generators (the provider contract, the job row and the import)", "lib/provider-credentials.ts (the person's stored key)"],
+	dependsOn: ["lib/generators (the provider contract, the job row and the import)", "lib/credentials/provider-credentials.ts (the person's stored key)"],
 	provider: {
 		capabilities: ["video.generate", "image.generate", "account.browse"],
 		credentialFields: [{ key: "apiKey", label: "API key", secret: true }],

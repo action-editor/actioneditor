@@ -1,11 +1,11 @@
 import { cookies } from "@/src/web/request";
 import { generatorProvider, listedProviders } from "@/lib/generators/registry";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { connectProvider, deleteProviderConnection, listProviderConnections } from "@/lib/provider-credentials";
+import { connectProvider, deleteProviderConnection, listProviderConnections } from "@/lib/credentials/provider-credentials";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
- * A person's own keys for third-party AI accounts (Settings → Keys), lib/provider-credentials.ts.
+ * A person's own keys for third-party AI accounts (Settings → Keys), lib/credentials/provider-credentials.ts.
  *
  * GET    → { providers: [{ id, label, summary, descriptor, connection | null }] }
  * PUT    { provider, secrets: { <field>: "…" } } → { connection }   (the vendor is asked first)

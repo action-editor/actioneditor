@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Eye, EyeOff, Loader2, Plug } from "lucide-react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { useLocale, useTranslations } from "use-intl";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { getEditorHost } from "@/packages/editor-host";

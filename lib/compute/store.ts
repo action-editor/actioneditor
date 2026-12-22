@@ -3,7 +3,7 @@
  * `compute_connections` table. The device-only kind lives in the browser vault instead
  * (lib/compute/device.ts) and never reaches this file.
  *
- * The rules, as for provider keys (lib/provider-credentials.ts):
+ * The rules, as for provider keys (lib/credentials/provider-credentials.ts):
  * - One owner: (user_id, provider). The id comes from the session or the job row, never a body.
  * - Secrets never leave the server: not to a tab, a box, a log or mcp_jobs.args. A page sees
  *   the provider, the method, the non-secret fields, a hint and what the provider said.

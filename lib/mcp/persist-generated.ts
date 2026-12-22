@@ -19,7 +19,7 @@ import {
 	isFleetArtifactPath,
 	parseSupabaseObjectUrl,
 } from "@/lib/mcp/hosted-import";
-import { stampDerived } from "@/lib/media-provenance";
+import { stampDerived } from "@/lib/media/provenance";
 import { isOwnFolderFileUrl, keepGeneratedModel } from "@/lib/storage/models";
 import { attachGeneratedMeshFromJob } from "@/lib/object/mesh-destination";
 import { attachGeneratedRoomFromJob } from "@/lib/sets/room-destination";
@@ -757,7 +757,7 @@ export async function finalizeGeneratedMediaResult(opts: {
 		}
 	}
 	// Made from a third-party provider's file: the outputs are stamped as derived from it
-	// (lib/media-provenance.ts). Our engines' other output gets no row.
+	// (lib/media/provenance.ts). Our engines' other output gets no row.
 	await stampDerived(opts.supabase, {
 		userId: opts.userId,
 		tool: opts.tool,

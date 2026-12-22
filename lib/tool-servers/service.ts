@@ -470,7 +470,7 @@ export interface SavedServerFile {
 
 /**
  * The id a connected server's files are stamped with: its host name. No integration has a dot
- * in its id, so lib/media-provenance.ts finds no manifest for it and treats the file as a third
+ * in its id, so lib/media/provenance.ts finds no manifest for it and treats the file as a third
  * party's output: kept out of training.
  */
 export function provenanceIdOf(info: Pick<ToolServerInfo, "url">): string {

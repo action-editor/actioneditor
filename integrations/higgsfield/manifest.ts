@@ -14,7 +14,7 @@ export default defineIntegration({
 	crons: [],
 	tables: [],
 	mcpTools: [],
-	dependsOn: ["lib/generators (the provider contract, the job row and the import)", "lib/provider-credentials.ts (the person's stored key)"],
+	dependsOn: ["lib/generators (the provider contract, the job row and the import)", "lib/credentials/provider-credentials.ts (the person's stored key)"],
 	provider: {
 		capabilities: ["image.generate", "video.generate", "account.browse"],
 		// Sent as `Authorization: Key <id>:<secret>`. The pair pasted whole ("id:secret") into either box is split by the adapter.

@@ -6,7 +6,7 @@
  * No React and no server imports: test/ai-accounts-panel.test.ts runs these in Node.
  */
 import type { ProviderBrowseKind, ProviderCredentialField, ProviderDescriptor } from "@/integrations/define";
-import type { ProviderConnectionInfo } from "@/lib/provider-credentials";
+import type { ProviderConnectionInfo } from "@/lib/credentials/provider-credentials";
 
 /** One entry of `GET /api/user/provider-credentials`. */
 export interface AiAccountProvider {

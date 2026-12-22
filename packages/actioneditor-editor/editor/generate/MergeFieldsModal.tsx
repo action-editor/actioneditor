@@ -2,7 +2,7 @@
 
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { useTranslations } from "use-intl";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	Braces,

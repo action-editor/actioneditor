@@ -1,7 +1,7 @@
 "use client";
 
 import { Link2 } from "lucide-react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { useTranslations } from "use-intl";
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { GuestSignupCard, useGuestSession } from "./GuestSignupCard";

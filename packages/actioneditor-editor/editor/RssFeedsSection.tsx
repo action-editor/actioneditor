@@ -13,7 +13,7 @@ import {
   Rss,
   Trash2,
 } from "lucide-react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import React, { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { selectedFileLookupKey } from "@/lib/pipeline/selected-files";

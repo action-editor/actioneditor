@@ -4,7 +4,7 @@
  */
 
 import { libraryTextText } from "@/lib/i18n/page-text";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { useShotstackMetadataStore } from "../stores/shotstack-metadata-store";
 import {
 	findAppliedCell,

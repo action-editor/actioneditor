@@ -2,9 +2,9 @@
  * The contract between core and a third-party AI account a person connects with their own key
  * (HeyGen, Higgsfield): phases 1 and 2.
  *
- * Core owns the records and the rules: the stored key (lib/provider-credentials.ts), the job row
+ * Core owns the records and the rules: the stored key (lib/credentials/provider-credentials.ts), the job row
  * and its settling (lib/generators/external-job.ts), what is imported into the library
- * (lib/generators/import.ts), provenance and the training rule (lib/media-provenance.ts), prompt
+ * (lib/generators/import.ts), provenance and the training rule (lib/media/provenance.ts), prompt
  * checks and moderation. A provider (integrations/<id>/) owns everything that knows the vendor:
  * its requests, its status values, what its account can list.
  *

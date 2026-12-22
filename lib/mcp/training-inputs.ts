@@ -1,14 +1,14 @@
 /**
  * The training guard for MCP tools: which arguments of which tools are media that a clone or a
  * reusable model is built from, and the refusal a tool call gets when one of them is third-party
- * output (lib/media-provenance.ts holds the rule and the inventory).
+ * output (lib/media/provenance.ts holds the rule and the inventory).
  *
  * A tool that is not listed costs nothing: no lookup is made.
  *
  * Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { assertTrainable, mediaRefsIn, NotTrainableError } from "@/lib/media-provenance";
+import { assertTrainable, mediaRefsIn, NotTrainableError } from "@/lib/media/provenance";
 import { McpToolError } from "./types";
 
 /** tool → the arguments holding the media it builds a voice or a model from. */

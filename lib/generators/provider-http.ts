@@ -25,7 +25,7 @@ import type {
 	ProviderModel,
 	ProviderSecrets,
 } from "@/lib/generators/types";
-import { getProviderSecrets, markProviderNeedsReconnect } from "@/lib/provider-credentials";
+import { getProviderSecrets, markProviderNeedsReconnect } from "@/lib/credentials/provider-credentials";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 const NO_STORE = { "Cache-Control": "no-store" };

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { askConfirm, nobodyToAnswer } from "../lib/web-confirm";
+import { askConfirm, nobodyToAnswer } from "../lib/editor/web-confirm";
 
 /**
- * The editor asks "are you sure?" in the page (lib/web-confirm.ts). The
+ * The editor asks "are you sure?" in the page (lib/editor/web-confirm.ts). The
  * browser's own confirm, alert and prompt are blocked in a Claude artifact,
  * where `confirm` answers no at once: every Delete there did nothing.
  */
@@ -40,7 +40,7 @@ test("the editor opens none of the browser's own dialogs", () => {
 	assert.deepEqual(
 		files.filter((f) => NATIVE.test(readFileSync(path.join(ROOT, f), "utf8"))),
 		[],
-		"Use askConfirm (lib/web-confirm.ts) or a toast: a Claude artifact blocks the browser's own dialogs.",
+		"Use askConfirm (lib/editor/web-confirm.ts) or a toast: a Claude artifact blocks the browser's own dialogs.",
 	);
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "use-intl";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import {
 	announceStorageChanged,

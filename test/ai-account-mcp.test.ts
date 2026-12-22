@@ -47,7 +47,7 @@ import { AI_ACCOUNT_OPS, type AiAccountDeps, runAiAccount, runAiAccountGenerate,
 import { CAPABILITY_RECIPES } from "../lib/mcp/tools/guided";
 import { type McpToolContext, McpToolError } from "../lib/mcp/types";
 import { validateToolArgs } from "../lib/mcp/validate-args";
-import type { ProviderConnectionInfo } from "../lib/provider-credentials";
+import type { ProviderConnectionInfo } from "../lib/credentials/provider-credentials";
 
 const KEY = "sk-live-0123456789abcdef";
 const SECRETS = { apiKey: KEY };

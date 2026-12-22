@@ -8,7 +8,7 @@ import {
 	mapClonedVoiceRow,
 	toCloneVoiceId,
 } from "@/lib/tts/cloned-voice-access";
-import { assertTrainable, NotTrainableError } from "@/lib/media-provenance";
+import { assertTrainable, NotTrainableError } from "@/lib/media/provenance";
 
 async function getUserId() {
 	const cookieStore = await cookies();
@@ -109,7 +109,7 @@ export async function POST(request: AppRequest) {
 		body.gender === "male" || body.gender === "female" ? body.gender : null;
 
 	const supabase = getServiceSupabase();
-	// A voice is never cloned from a third-party provider's output (lib/media-provenance.ts).
+	// A voice is never cloned from a third-party provider's output (lib/media/provenance.ts).
 	try {
 		await assertTrainable(supabase, userId, [referenceAudioUrl, ...sampleUrls]);
 	} catch (e) {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { Download, Pencil, Share2, Trash2, Plus, Upload } from "lucide-react";
 import { useTranslations } from "use-intl";
 import type { PipelineAvatarsSettings, PipelineAvatarPresence } from "@/lib/avatar/types";

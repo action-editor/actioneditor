@@ -8,7 +8,7 @@ import {
 	parseCloneVoiceId,
 	toCloneVoiceId,
 } from "@/lib/tts/cloned-voice-access";
-import { assertTrainable, NotTrainableError } from "@/lib/media-provenance";
+import { assertTrainable, NotTrainableError } from "@/lib/media/provenance";
 
 async function getUserId() {
 	const cookieStore = await cookies();
@@ -124,7 +124,7 @@ export async function PATCH(
 		);
 	}
 
-	// New reference audio or samples: never a third-party provider's output (lib/media-provenance.ts).
+	// New reference audio or samples: never a third-party provider's output (lib/media/provenance.ts).
 	const replaced = [patch.reference_audio_url, ...(Array.isArray(patch.sample_urls) ? patch.sample_urls : [])].filter(
 		(u): u is string => typeof u === "string",
 	);

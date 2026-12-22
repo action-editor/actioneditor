@@ -19,7 +19,7 @@ import { CAPABILITY_RECIPES } from "../lib/mcp/tools/guided";
 import { runToolServer, runToolServerCall, THIRD_PARTY_NOTICE } from "../lib/mcp/tools/tool-servers";
 import type { McpToolContext } from "../lib/mcp/types";
 import { McpToolError } from "../lib/mcp/types";
-import { recordProvenance } from "../lib/media-provenance";
+import { recordProvenance } from "../lib/media/provenance";
 import { assertPublicHttpUrl } from "../lib/rss/public-url";
 import { callRemoteTool, listRemoteTools, MAX_RESULT_TEXT_CHARS, shapeToolResult } from "../lib/tool-servers/client";
 import { handleAddToolServer, handleDeleteToolServer, handleListToolServers, handleTestToolServer, handleToolServerCallback } from "../lib/tool-servers/http";

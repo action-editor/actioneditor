@@ -12,7 +12,7 @@
  * site's fRedirect, any other is a copy's origin. Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { deleteProviderConnection, getProviderSecrets, saveProviderConnection, setDefaultProviderConnection } from "@/lib/provider-credentials";
+import { deleteProviderConnection, getProviderSecrets, saveProviderConnection, setDefaultProviderConnection } from "@/lib/credentials/provider-credentials";
 import { accessOrigin, connectionKeyFor, FredirectError, listFredirectConnections, sendToFredirect } from "./client";
 import { FREDIRECT_PROVIDER, fredirectClient, fredirectOrigin, fredirectRedirectUri, ownFredirectOrigin } from "./config";
 

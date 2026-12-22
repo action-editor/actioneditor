@@ -8,7 +8,7 @@
 
 import type { ImportedProviderFile } from "@/lib/generators/import";
 import type { ProviderBrowsePage, ProviderDescriptor, ProviderModel } from "@/lib/generators/types";
-import type { ProviderConnectionInfo } from "@/lib/provider-credentials";
+import type { ProviderConnectionInfo } from "@/lib/credentials/provider-credentials";
 
 export type { ImportedProviderFile, ProviderConnectionInfo };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "use-intl";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { LinkedText } from "@/components/linked-text";
 import type { PublisherCredentialField, PublisherInfo as DeclaredPublisher } from "@/lib/posting/types";

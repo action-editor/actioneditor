@@ -1,6 +1,6 @@
 /**
  * Provenance and the forced training exclusion for third-party output
- * (lib/media-provenance.ts; the media_provenance table and its trigger in supabase/schema.sql).
+ * (lib/media/provenance.ts; the media_provenance table and its trigger in supabase/schema.sql).
  *
  * The library runs against an in-memory stand-in for the two tables it reads. The trigger runs
  * for real in PGlite, on the table built from the schema's own statements, when PGLITE_ENTRY is
@@ -25,7 +25,7 @@ import {
 	provenanceLabel,
 	recordProvenance,
 	stampDerived,
-} from "../lib/media-provenance";
+} from "../lib/media/provenance";
 import {
 	SCHEMA_ACCESS_RULES,
 	schemaColumn,

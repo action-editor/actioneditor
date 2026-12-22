@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { toast } from "../stores/notification-store";
 import { Keyboard, Search, RotateCcw, ChevronDown } from "lucide-react";
 import {

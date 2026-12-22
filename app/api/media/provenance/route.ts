@@ -1,12 +1,12 @@
 import { cookies } from "@/src/web/request";
 import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { provenanceFor, provenanceLabel, providerLabel } from "@/lib/media-provenance";
+import { provenanceFor, provenanceLabel, providerLabel } from "@/lib/media/provenance";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
  * Which of a set of stored files a third-party AI account made, for the label a media row and
- * the source previewer show (lib/media-provenance.ts).
+ * the source previewer show (lib/media/provenance.ts).
  *
  * GET  /api/media/provenance?refs=<address>&refs=<address>
  * POST /api/media/provenance   { refs: string[] }   (the same answer, for a long list)

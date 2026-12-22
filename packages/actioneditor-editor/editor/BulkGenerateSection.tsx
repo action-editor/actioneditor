@@ -40,7 +40,7 @@ import {
 	Wand2,
 	X,
 } from "lucide-react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { useTranslations } from "use-intl";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

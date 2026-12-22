@@ -175,7 +175,7 @@ test("own copy: this site's fRedirect with a refused token is not saved", async 
 	});
 });
 
-/** Just the query shapes lib/provider-credentials.ts sends, over one in-memory table. */
+/** Just the query shapes lib/credentials/provider-credentials.ts sends, over one in-memory table. */
 function fakeCredentials() {
 	const rows: Record<string, unknown>[] = [];
 	function from() {
@@ -235,7 +235,7 @@ const COPY_A = "ec_copya000000000000000";
 const COPY_B = "ec_copyb000000000000000";
 
 async function threeConnections() {
-	const { saveProviderConnection } = await import("../lib/provider-credentials");
+	const { saveProviderConnection } = await import("../lib/credentials/provider-credentials");
 	const db = fakeCredentials();
 	await saveProviderConnection(db.client, "u1", "fredirect", { apiKey: SITE_KEY }, { label: "me@example.test" }, "");
 	await saveProviderConnection(db.client, "u1", "fredirect", { apiKey: COPY_A, source: "token" }, { label: "a.example.com" }, "https://a.example.com");
@@ -272,7 +272,7 @@ test("several fRedirects: each address keeps its own key; the default is this si
 
 test("several fRedirects: a key saved for one address does not open as another", () =>
 	withEnv({ CREDENTIALS_KEY: "test-credentials-key" }, async () => {
-		const { getProviderSecrets } = await import("../lib/provider-credentials");
+		const { getProviderSecrets } = await import("../lib/credentials/provider-credentials");
 		const db = await threeConnections();
 		const a = db.rows.find((r) => r.connection === "https://a.example.com");
 		const b = db.rows.find((r) => r.connection === "https://b.example.com");

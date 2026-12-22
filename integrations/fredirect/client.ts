@@ -9,7 +9,7 @@
  * key only ever goes to the host the person named. Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getProviderSecrets, listProviderConnections, markProviderNeedsReconnect } from "@/lib/provider-credentials";
+import { getProviderSecrets, listProviderConnections, markProviderNeedsReconnect } from "@/lib/credentials/provider-credentials";
 import { PublicUrlRefused, requestPublicUrl } from "@/lib/rss/public-url";
 import { FREDIRECT_PROVIDER, fredirectOrigin, ownFredirectOrigin } from "./config";
 

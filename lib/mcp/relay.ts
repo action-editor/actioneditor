@@ -1772,7 +1772,7 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		return runToolOnAccount(opts.tool, account, opts.args ?? {}, { userId: opts.userId, supabase: getServiceSupabase() });
 	}
 	const supabase = getServiceSupabase();
-	// A cloned voice or a mesh is never built from a third-party provider's output (lib/media-provenance.ts).
+	// A cloned voice or a mesh is never built from a third-party provider's output (lib/media/provenance.ts).
 	await refuseExcludedToolInputs(supabase, opts.userId, opts.tool, opts.args);
 	// A HighLevel workflow's voice, render, transcription or AI media: its scope's own Hugging Face Space,
 	// or a machine of its Clore or SaladCloud pool, by a stamp signed for this user

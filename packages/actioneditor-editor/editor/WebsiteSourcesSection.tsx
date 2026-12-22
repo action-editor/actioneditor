@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronRight, Globe, Plus } from "lucide-react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { selectedFileLookupKey } from "@/lib/pipeline/selected-files";

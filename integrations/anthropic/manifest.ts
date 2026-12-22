@@ -8,7 +8,7 @@ export default defineIntegration({
 		"Answers AI Director, clip idea, writing and SVG requests with Claude, on the Anthropic key a person adds to their own account.",
 	enabledWhen: [],
 	// No env var switches it on: each person brings their own key. These seal the stored keys, and
-	// every other credential kept on an account (lib/provider-credentials.ts): one secret for all.
+	// every other credential kept on an account (lib/credentials/provider-credentials.ts): one secret for all.
 	env: [
 		{
 			name: "CREDENTIALS_KEY",

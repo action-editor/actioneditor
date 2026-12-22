@@ -13,7 +13,7 @@ import {
 import { resolveAvatarVoiceBinding } from "@/lib/avatar/voice";
 import { enqueueAvatarLooksInspect } from "@/lib/avatar/looks";
 import { syncEntityVisionOnSave } from "@/lib/source/vision/enqueue";
-import { NotTrainableError } from "@/lib/media-provenance";
+import { NotTrainableError } from "@/lib/media/provenance";
 
 export async function GET(
 	_request: AppRequest,

@@ -7,7 +7,7 @@ each finished file to their library. A generation on a person's own key costs no
 
 **Nothing to set up on the install.** There are no env vars, routes or tables of this
 integration's own: the key store, the job row, the webhook route and the import belong to core
-(`lib/provider-credentials.ts`, `lib/generators/`). `AI_PROVIDERS` (comma-separated ids) can leave
+(`lib/credentials/provider-credentials.ts`, `lib/generators/`). `AI_PROVIDERS` (comma-separated ids) can leave
 `higgsfield` out.
 
 Nothing in this folder has been run against a live key. Every request and answer shape was read
@@ -81,7 +81,7 @@ When a key is checked, the adapter asks for the last 30 whole days in day bucket
 `cost`, and `verify` answers `spent: { amount, unit: "USD", days: 30 }`.
 
 **Today a person sees nothing of it.** `ProviderAccount.spent` is new, and two places in core
-still drop it: `cleanAccount` in `lib/provider-credentials.ts` keeps only `accountId`, `label` and
+still drop it: `cleanAccount` in `lib/credentials/provider-credentials.ts` keeps only `accountId`, `label` and
 `balance`, and the connect card (`AiAccountsPanel.tsx`) draws only a label and a balance. Once
 both pass it on, the card can say "Spent in the last 30 days: $16.18 (Higgsfield's estimate)".
 It must not be worded as a balance or a bill: "Usage analytics is not a billing record. Data can

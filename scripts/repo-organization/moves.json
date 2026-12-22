@@ -527,5 +527,8 @@
 	"lib/ghl/folder-index.ts": "integrations/highlevel/folder-index.ts",
 	"lib/ghl/own-location-files.ts": "integrations/highlevel/own-location-files.ts",
 	"lib/ghl/url-copy.ts": "integrations/highlevel/url-copy.ts",
-	"app/api/cron/worker-monitor/route.ts": "lib/mcp/job-staleness.ts"
+	"app/api/cron/worker-monitor/route.ts": "lib/mcp/job-staleness.ts",
+	"lib/media-provenance.ts": "lib/media/provenance.ts",
+	"lib/provider-credentials.ts": "lib/credentials/provider-credentials.ts",
+	"lib/web-confirm.ts": "lib/editor/web-confirm.ts"
 }

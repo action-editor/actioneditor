@@ -19,7 +19,7 @@ export default defineIntegration({
 	crons: [],
 	tables: [],
 	mcpTools: ["link_list", "link_domains", "link_create", "link_stats"],
-	dependsOn: ["lib/provider-credentials.ts (the person's key, provider 'fredirect')"],
+	dependsOn: ["lib/credentials/provider-credentials.ts (the person's key, provider 'fredirect')"],
 	operatorSetup: {
 		url: "https://fredirect.com",
 		label: "fRedirect",

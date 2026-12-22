@@ -4,7 +4,7 @@
  */
 
 import { libraryTextText } from "@/lib/i18n/page-text";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { canvasRatioId, pickForkId } from "@/lib/bulk-generate/row-templates";
 import { restoreAuthoredContent } from "./generate/row-preview";
 import { useMergeDataStore } from "../stores/merge-data-store";

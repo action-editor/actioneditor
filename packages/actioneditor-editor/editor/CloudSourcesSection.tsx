@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { PptxToVideoButton } from "./PptxToVideoButton";
 import { fetchAllBrowsePages } from "@/lib/util/browse-all-pages";
 import { useMyFilesHomeLabel } from "@/lib/storage/my-files-home-label";

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { assertTrainable } from "@/lib/media-provenance";
+import { assertTrainable } from "@/lib/media/provenance";
 import { toCloneVoiceId } from "@/lib/tts/cloned-voice-access";
 
 export const DEFAULT_TALKING_VOICE_ID = "af_heart";
@@ -65,7 +65,7 @@ export async function ensureCloneVoiceFromSamples(
 	if (opts.voiceId?.trim()) return opts.voiceId.trim();
 	const samples = opts.sampleUrls.filter((u) => typeof u === "string" && u.trim());
 	if (samples.length === 0) return null;
-	// A voice is never cloned from a third-party provider's output (lib/media-provenance.ts).
+	// A voice is never cloned from a third-party provider's output (lib/media/provenance.ts).
 	await assertTrainable(supabase, userId, samples);
 	const reference = samples[0];
 	const { data, error } = await supabase

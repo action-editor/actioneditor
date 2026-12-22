@@ -67,7 +67,7 @@ Tables (supabase/schema.sql, service role only):
 `provider_usage` (one row per answered call: the use, the model, tokens in and out,
 `billed_to: 'user_key'`, cost 0). `user_llm_keys` is not `user_provider_credentials`: that table
 holds third-party generation accounts (HeyGen, Higgsfield) and belongs to
-`lib/provider-credentials.ts`, which lists every row a person has there. The two stores share the
+`lib/credentials/provider-credentials.ts`, which lists every row a person has there. The two stores share the
 seal (`lib/credentials/seal.ts`, each under its own purpose) and nothing else.
 
 ## One answer, start to finish

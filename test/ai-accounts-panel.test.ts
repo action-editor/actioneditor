@@ -174,7 +174,7 @@ test("the panel is fetch-only, sends the key once, and is mounted wherever the K
 	const panel = read("packages/actioneditor-editor/editor/AiAccountsPanel.tsx");
 	assert.match(panel, /^"use client";/);
 	assert.doesNotMatch(panel, /localStorage|sessionStorage|indexedDB|console\./, "a key is never kept or logged in the browser");
-	assert.doesNotMatch(panel, /import (?!type)[^;]*from "@\/lib\/provider-credentials"/, "only the type comes from the server module");
+	assert.doesNotMatch(panel, /import (?!type)[^;]*from "@\/lib\/credentials\/provider-credentials"/, "only the type comes from the server module");
 	assert.match(panel, /GuestSignupCard/);
 	assert.match(panel, /if \(guest \|\| !getEditorHost\(\)\.libraries\.account\) return;/, "a guest never asks the server");
 	assert.match(panel, /openExternalUrl\(keysUrl\)/);

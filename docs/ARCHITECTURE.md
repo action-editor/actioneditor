@@ -53,7 +53,7 @@ domain's pages and rules). Each has its own top-level folder: core is `app/`, `s
 
 Each feature has one folder. A folder's `index.ts`, where there is one, is what `@/lib/<feature>`
 imports; other files are imported by path (`@/lib/ghl/shared-location`). New code goes in the folder of
-the feature it belongs to; there are no loose files in `lib/`.
+the feature it belongs to; there are no loose files in `lib/` (`test/lib-feature-folders.test.ts` checks).
 
 - **Editor and media:** `editor/` (app-side editor glue, sidebands, sessions), `template/`,
   `video-template/`, `render/` (render gates, QC, export), `media/`, `library-media/`, `fonts/`,

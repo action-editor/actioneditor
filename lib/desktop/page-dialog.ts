@@ -3,7 +3,7 @@
  * permission prompt of plugins kept by a browser page
  * (lib/desktop/browser-plugins.ts), and the confirm before a plugin's account
  * call (packages/actioneditor-editor/services/plugins/handlers-account.ts), and
- * the editor's own "are you sure?" (lib/web-confirm.ts).
+ * the editor's own "are you sure?" (lib/editor/web-confirm.ts).
  * A plugin's frame is on another origin and cannot reach it. Refusing is the
  * default, and Escape refuses.
  */

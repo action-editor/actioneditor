@@ -22,7 +22,7 @@
 import type { ProviderRouteDeps } from "@/lib/generators/provider-http";
 import type { ListedProvider } from "@/lib/generators/registry";
 import type { ProviderModel } from "@/lib/generators/types";
-import type { ProviderConnectionInfo } from "@/lib/provider-credentials";
+import type { ProviderConnectionInfo } from "@/lib/credentials/provider-credentials";
 import { guestNeedsAccountMessage, signupReply } from "../account-asks";
 import { accountRequestInput } from "../account-provider";
 import {
@@ -179,7 +179,7 @@ export async function runAiAccount(args: Body, ctx: McpToolContext, deps: AiAcco
 	const listed = await offered(deps);
 
 	if (op === "list") {
-		const list = deps.listProviderConnections ?? (await import("@/lib/provider-credentials")).listProviderConnections;
+		const list = deps.listProviderConnections ?? (await import("@/lib/credentials/provider-credentials")).listProviderConnections;
 		const connections = await list(deps.supabase ?? ctx.supabase, ctx.userId);
 		const accounts = listed.map((p) => accountRow(p, connections.find((c) => c.provider === p.id)));
 		return {

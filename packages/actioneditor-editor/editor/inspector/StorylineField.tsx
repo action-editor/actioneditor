@@ -21,7 +21,7 @@
  */
 
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { useTranslations } from "use-intl";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";

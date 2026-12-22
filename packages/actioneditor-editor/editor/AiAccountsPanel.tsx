@@ -1,12 +1,12 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, ExternalLink, Eye, EyeOff, FolderOpen, Loader2, Sparkles } from "lucide-react";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { useLocale, useTranslations } from "use-intl";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ProviderBrowseKind, ProviderCredentialField } from "@/integrations/define";
 import { getEditorHost } from "@/packages/editor-host";
-import type { ProviderConnectionInfo } from "@/lib/provider-credentials";
+import type { ProviderConnectionInfo } from "@/lib/credentials/provider-credentials";
 import {
 	type AiAccountProvider,
 	apiErrorMessage,

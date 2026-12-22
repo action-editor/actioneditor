@@ -1,6 +1,6 @@
 /**
  * Copy a file out of a person's third-party AI account into their library (My Files), stamped
- * with where it came from (lib/media-provenance.ts).
+ * with where it came from (lib/media/provenance.ts).
  *
  * Where it goes is where a generated clip goes (lib/mcp/persist-generated.ts): the bytes through
  * `uploadForUser` (the person's own HighLevel location, else their folder of the shared one, else
@@ -32,8 +32,8 @@ import { uploadForUser } from "@/lib/my-files/upload";
 import { mapProviderError } from "@/lib/generators/provider-errors";
 import { generatorProvider } from "@/lib/generators/registry";
 import type { FetchLike, GeneratorProvider, ProviderErrorCode, ProviderImportFile } from "@/lib/generators/types";
-import { recordProvenance } from "@/lib/media-provenance";
-import { getProviderSecrets, markProviderNeedsReconnect } from "@/lib/provider-credentials";
+import { recordProvenance } from "@/lib/media/provenance";
+import { getProviderSecrets, markProviderNeedsReconnect } from "@/lib/credentials/provider-credentials";
 import { PublicUrlRefused, requestPublicUrl } from "@/lib/rss/public-url";
 import { StorageFullError } from "@/lib/storage/usage";
 import { isHighLevelFileHost } from "@/lib/storage/urls";

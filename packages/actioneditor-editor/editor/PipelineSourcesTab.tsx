@@ -7,7 +7,7 @@
  */
 
 import { getExternalHost } from "@/packages/editor-host";
-import { askConfirm } from "@/lib/web-confirm";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import {
 	Check,
 	ChevronDown,

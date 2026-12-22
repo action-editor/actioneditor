@@ -1,5 +1,5 @@
 /**
- * A person's own key for a third-party AI account (lib/provider-credentials.ts):
+ * A person's own key for a third-party AI account (lib/credentials/provider-credentials.ts):
  * it is stored encrypted and bound to the account it
  * was typed into, never listed back, checked with the vendor before it is kept, hidden once the
  * vendor refuses it, and one account's key is nothing to another account.
@@ -27,7 +27,7 @@ import {
 	providerErrorStatus,
 	recordProviderVerified,
 	saveProviderConnection,
-} from "../lib/provider-credentials";
+} from "../lib/credentials/provider-credentials";
 
 const TABLE = "user_provider_credentials";
 const KEY_A = "hg-live-0123456789abcdefa91f";
@@ -44,7 +44,7 @@ function resetEnv() {
 test.beforeEach(resetEnv);
 
 /**
- * Just the query shapes lib/provider-credentials.ts sends. `select` returns only the columns
+ * Just the query shapes lib/credentials/provider-credentials.ts sends. `select` returns only the columns
  * asked for, as PostgREST does, so a listing that never asks for the ciphertext never gets it.
  * `missing` answers every query as a database without the table would.
  */
@@ -456,7 +456,7 @@ test("an account export leaves the ciphertext out, and the route never logs or r
 	assert.ok(!/authorization|bearer/i.test(route));
 	assert.ok(!/getProviderSecrets|ciphertext\b.*select|from\(/.test(route), "the route reads connections only through the listing");
 	for (const line of route.split("\n").filter((l) => l.includes("console."))) assert.ok(!/body|secrets/.test(line), line);
-	const lib = read("lib/provider-credentials.ts");
+	const lib = read("lib/credentials/provider-credentials.ts");
 	for (const line of lib.split("\n").filter((l) => l.includes("console."))) assert.ok(!/secrets|plain|ciphertext\b(?!.*could not)/.test(line), line);
 
 	const sql = schemaTableStatements("user_provider_credentials");
