@@ -6,6 +6,7 @@ import {
 	watchMissingThumbnails,
 	withThumbnails,
 } from "../packages/actioneditor-editor/services/restore-thumbnails";
+import { readSource } from "./helpers/read-source";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -105,17 +106,15 @@ test("the watcher draws a file present at load and one that lands later, each on
 });
 
 test("the preview composes and copies one offscreen canvas, and a resize never swaps it for a display-sized one", () => {
-	const preview = src("packages/actioneditor-editor/editor/Preview.tsx");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	const observer = preview.slice(
 		preview.indexOf("new ResizeObserver"),
 		preview.indexOf("resizeObserver.observe(canvas)"),
 	);
 	assert.ok(observer.length > 0);
 	assert.doesNotMatch(observer, /offscreenCanvasRef\.current\s*=/);
-	const direct = preview.slice(
-		preview.indexOf("const renderFrameDirectly = useCallback"),
-		preview.indexOf("const renderFrameDirectlyRef"),
-	);
+	const render = readSource("packages/actioneditor-editor/editor/preview/use-render-frame.ts");
+	const direct = render.slice(render.indexOf("export function useRenderFrameDirectly("));
 	assert.match(direct, /const offscreen = offscreenCanvasRef\.current;/);
 	assert.match(direct, /mainCtx\.drawImage\(offscreen, 0, 0\)/);
 	assert.match(src("packages/actioneditor-editor/editor/EditorInterface.tsx"), /useRestoreThumbnails\(\);/);

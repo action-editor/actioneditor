@@ -476,7 +476,7 @@ const timeline = (
 		"the providers must be registered from the engine store — a headless export mounts no Preview",
 	);
 
-	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.ok(
 		preview.includes("renderScene3DTrackToCanvas"),
 		"the preview must call the shared renderer rather than one of its own",

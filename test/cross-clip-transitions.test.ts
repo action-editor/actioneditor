@@ -237,7 +237,7 @@ test("each side of a blend sits where the clip does, at its own fit and transfor
 	const draw = engine.slice(engine.indexOf("const pair = this.findActiveTransition"));
 	assert.match(draw.slice(0, 10000), /this\.drawClipFrame\(ctx,/, "normal playback draws through the same helper");
 
-	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	const previewSide = preview.slice(preview.indexOf("const placeTransitionSide = useCallback("));
 	assert.match(
 		previewSide.slice(0, 4000),

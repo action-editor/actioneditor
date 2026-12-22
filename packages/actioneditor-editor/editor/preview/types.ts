@@ -1,6 +1,22 @@
+import type {
+  LottieClip,
+  PluginClip,
+  ShapeClip,
+  StickerClip,
+  SVGClip,
+} from "@actioneditor/core";
+
 export type HandlePosition = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
 export type InteractionMode = "none" | "move" | "resize";
+
+/** Everything that lives on a `graphics` track and draws through one renderer. */
+export type GraphicClipUnion =
+  | ShapeClip
+  | SVGClip
+  | StickerClip
+  | LottieClip
+  | PluginClip;
 
 export interface ClipTransform {
   position: { x: number; y: number };

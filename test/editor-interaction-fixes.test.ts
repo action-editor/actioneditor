@@ -453,7 +453,7 @@ test("8. a small box in the preview keeps its handles off what it selects", () =
 
 	// Pictures and videos, titles, then shapes, SVGs, stickers and 3D scenes
 	// all draw the one overlay.
-	const preview = read(`${EDITOR}/Preview.tsx`);
+	const preview = readSource(`${EDITOR}/Preview.tsx`);
 	assert.equal((preview.match(/<SelectionOverlay\s/g) ?? []).length, 3);
 	for (const tone of ["media", "text", "shape"]) assert.match(preview, new RegExp(`tone="${tone}"`));
 	assert.equal(
@@ -1012,14 +1012,14 @@ test("20. the canvas path editor is drawn at the preview's size, and opens for t
 	const overlay = read(`${EDITOR}/preview/MotionPathOverlay.tsx`);
 	assert.doesNotMatch(overlay, /canvasWidth \/ 2 \+ point\.x/, "no project pixels on screen");
 	assert.match(overlay, /width=\{displayWidth\}/);
-	const preview = read(`${EDITOR}/Preview.tsx`);
+	const preview = readSource(`${EDITOR}/Preview.tsx`);
 	assert.match(preview, /return motionPathClipFor\(motionPathClipId\);/, "titles and graphics too, not only timeline clips");
 	assert.match(preview, /space=\{motionPathClip\.space\}/);
 	assert.match(preview, /displayWidth=\{canvasDisplayRect\.actualWidth\}/);
 });
 
 test("21. a title's or a graphic's selection box follows it along a path", () => {
-	const preview = read(`${EDITOR}/Preview.tsx`);
+	const preview = readSource(`${EDITOR}/Preview.tsx`);
 	assert.match(
 		preview,
 		/const transform = getAnimatedTransform\(\n\s*selectedTextClip\.transform as ClipTransform,\n\s*selectedTextClip\.keyframes,/,
@@ -1089,7 +1089,7 @@ test("23. a move or resize of a clip with keyframes is written into the keyframe
 	near(twice[2].value as number, 6);
 	assert.equal(twice[3].value, 1, "other properties are left alone");
 
-	const preview = read(`${EDITOR}/Preview.tsx`);
+	const preview = readSource(`${EDITOR}/Preview.tsx`);
 	assert.equal(preview.match(/const started = canvasEditStart\(/g)?.length, 6, "every move and resize starts from what is drawn");
 	assert.equal(preview.match(/const rest = restingPartOf\(/g)?.length, 4, "every store write of a drag goes through the keyframes first");
 	assert.match(preview, /const clipTransform = getAnimatedTransform\(/, "a media clip's box is where it is drawn");
@@ -1109,7 +1109,7 @@ test("24. a move or resize of a keyframed clip is one undo step", async () => {
 	history.undoGroup();
 	assert.equal(history.canUndo(), false, "the whole drag came back in one undo");
 
-	const preview = read(`${EDITOR}/Preview.tsx`);
+	const preview = readSource(`${EDITOR}/Preview.tsx`);
 	assert.match(preview, /if \(edit && !dragHistoryGroupRef\.current\) \{\s*useProjectStore\.getState\(\)\.actionHistory\.beginGroup\("Move or resize"\)/, "a keyframed drag opens a group");
 	const mouseUp = preview.slice(preview.indexOf("const handleMouseUp"));
 	assert.match(mouseUp.slice(0, 2500), /endDragHistoryGroup\(\);/, "the release closes it");
@@ -1230,7 +1230,7 @@ test("25. a video or image clip's selection box is the size of the picture drawn
 	near(unknown.width, 1080);
 	near(unknown.height, 1920);
 
-	const preview = read(`${EDITOR}/Preview.tsx`);
+	const preview = readSource(`${EDITOR}/Preview.tsx`);
 	assert.match(preview, /const drawn = drawnMediaBox\(/, "the box is placed from the drawn picture");
 	assert.match(preview, /const scaleDeltaX = deltaX \/ displayScale \/ \(clipBounds\.baseWidth \/ 2\);/, "a resize follows the picture's own size");
 });
@@ -1272,7 +1272,7 @@ test("26. a click in the preview lands on a title or graphic only where it is dr
 	assert.ok(!pointInHitBox(title, 0.5, 0.5), "a title at the top does not take a click in the middle");
 
 	const { readFileSync } = await import("node:fs");
-	const preview = readFileSync(new URL("../packages/actioneditor-editor/editor/Preview.tsx", import.meta.url), "utf8");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.match(preview, /const box = textHitBox\(/);
 	assert.match(preview, /const box = graphicHitBox\(/);
 	assert.match(preview, /estimateTextSize\(text, style\)/, "the selection box uses the same estimate");
@@ -1309,7 +1309,7 @@ test("27. a click on a 3D object in the preview selects it", async () => {
 	assert.match(renderer, /export function peekScene3DRenderer\(\)/, "a click never creates the WebGL context");
 	const helper = read("preview/scene3d-preview.ts");
 	assert.match(helper, /sceneEngine\.getActiveObjectsForScene\(timeline as Timeline, scene\.id, time\)/, "hidden rows and clips off the playhead are left out");
-	const preview = read("Preview.tsx");
+	const preview = readSource(`${EDITOR}/Preview.tsx`);
 	assert.match(preview, /if \(hit\) selectItem\(\{ type: "clip", id: hit\.id, trackId: hit\.trackId \}\);\s*else selectBeneath\(\);/);
 	assert.match(preview, /\.catch\(\(\) => selectBeneath\(\)\)/);
 });

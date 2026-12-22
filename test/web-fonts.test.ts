@@ -803,7 +803,7 @@ test("a paused preview is told once when fonts stop arriving, and not after it u
 	await new Promise((r) => setTimeout(r, 40));
 	assert.equal(calls, 1);
 
-	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	const effect = preview.slice(preview.indexOf("onFontsSettled(() => {"));
 	assert.ok(
 		effect.indexOf("if (!isPlayingRef.current)") > 0 &&

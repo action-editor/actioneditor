@@ -53,7 +53,7 @@ test("export and every preview paint sort use the one comparator", () => {
 	const engine = read("packages/actioneditor-core/src/video/video-engine.ts");
 	assert.ok(engine.includes("compareTrackPaintOrder("));
 	assert.doesNotMatch(engine, /originalIndex - [ab]\.originalIndex/, "the engine keeps no copy of the rule");
-	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.ok(
 		(preview.match(/compareTrackPaintOrder\(/g) ?? []).length >= 4,
 		"paused/scrub, the fallback frame, multi-track playback and the overlay pass",
@@ -490,7 +490,7 @@ test("a presenter row with a baked overlay plays through the canvas path, never 
 	assert.equal(gpuCompositeKeepsRowOrder(order(["text", "presenter", "video"]), all), false);
 	assert.equal(gpuCompositeKeepsRowOrder(order(["text", "presenter", "video"]), emptyOf("presenter")), true);
 
-	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.match(
 		preview,
 		/track\.type === "background" \|\|\s*track\.type === "presenter"\s*\?\s*validFrames\.some\(/,
@@ -509,11 +509,10 @@ test("a presenter row with a baked overlay plays through the canvas path, never 
 });
 
 test("a paused frame inside a transition draws every row, the transition's as its blend", () => {
-	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
-	const start = preview.indexOf("const renderFrameDirectly = useCallback(");
-	const end = preview.indexOf("const renderFrameDirectlyRef = useRef(");
-	assert.ok(start > 0 && end > start);
-	const paused = preview.slice(start, end);
+	const render = readSource("packages/actioneditor-editor/editor/preview/use-render-frame.ts");
+	const start = render.indexOf("export function useRenderFrameDirectly(");
+	assert.ok(start > 0);
+	const paused = render.slice(start);
 	const transition = paused.slice(paused.indexOf("if (transitionInfo) {"), paused.indexOf("if (!hasRenderedFrame) {"));
 	assert.ok(transition.length > 0);
 	assert.doesNotMatch(transition, /hasRenderedFrame = true|ctx\.drawImage|renderOverlayClipsInTrackOrder/, "the blend is not drawn on its own");

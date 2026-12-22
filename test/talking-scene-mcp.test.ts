@@ -1100,7 +1100,7 @@ test("Chrome job PATCH and worker done stamp duration_ms", () => {
 	const runtime = read("workers/ai-image-video/src/comfy-runtime.mjs");
 	assert.match(runtime, /uploadComfyImage\(src, `input-\$\{stamp\}\.png`, canvas\)/);
 	assert.match(runtime, /resolveSceneSize/);
-	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.match(preview, /decodeBlob \? 25_000 : 45_000/);
 	const addMedia = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(addMedia, /hydrateProjectMediaBlobs\(\{ requireVideoBlobs: true \}\)/);

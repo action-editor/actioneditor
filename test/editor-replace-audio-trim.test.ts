@@ -67,6 +67,7 @@ import {
 	useProjectMediaStore,
 } from "../packages/actioneditor-editor/stores/project-media-store";
 import { commitPendingClipHistory, useProjectStore } from "../packages/actioneditor-editor/stores/project-store";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -1196,7 +1197,7 @@ test("a file dropped on the preview goes onto a new track; anywhere else it is r
 		read("packages/actioneditor-editor/editor/Timeline.tsx"),
 		/watchStrayFileDrops\(\(\) => useTimelineStore\.getState\(\)\.playheadPosition\)/,
 	);
-	assert.ok(read("packages/actioneditor-editor/editor/Preview.tsx").includes('data-tour="preview"'));
+	assert.ok(readSource("packages/actioneditor-editor/editor/Preview.tsx").includes('data-tour="preview"'));
 });
 
 test("a file pulled from Project media or HighLevel is saved by its URL; a shared link's file is uploaded instead", async () => {

@@ -244,7 +244,7 @@ test("the export unpacks before compositing", () => {
 });
 
 test("the preview unpacks the same way", () => {
-	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.match(preview, /unpackAlphaMatteFrame\(video\)/);
 	const helper = read(
 		"packages/actioneditor-editor/editor/preview/alpha-matte-frame.ts",

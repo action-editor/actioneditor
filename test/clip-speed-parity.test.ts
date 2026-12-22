@@ -244,7 +244,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 }
 
 {
-	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	const speedReads = preview.match(/readClipSpeed\(/g) ?? [];
 	assert.ok(
 		speedReads.length >= 3,

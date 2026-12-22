@@ -18,6 +18,7 @@ import {
 	registerPluginClipKind,
 } from "../packages/actioneditor-editor/services/plugins/clip-kinds";
 import { pluginCallSpec } from "../packages/actioneditor-editor/services/plugins/call-table";
+import { readSource } from "./helpers/read-source";
 
 /** Node has no ImageBitmap: a stand-in the kind accepts as one. */
 class FakeBitmap {
@@ -241,7 +242,7 @@ test("a clip whose plugin is off keeps its kind's name and says which plugin to 
 	assert.equal(pluginClipKindName(id), null, "a removed plugin is forgotten: its clips say not installed");
 	const broker = readFileSync(new URL("../packages/actioneditor-editor/services/plugins/broker.ts", import.meta.url), "utf8");
 	assert.match(broker, /rememberPluginClipKindNames\(list\)/, "read from every plugin the app lists, on or off");
-	const preview = readFileSync(new URL("../packages/actioneditor-editor/editor/Preview.tsx", import.meta.url), "utf8");
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.match(preview, /t\("missingClipKindPluginOff", \{ kind: named\.label, plugin: named\.plugin \}\)/);
 	const row = readFileSync(new URL("../packages/actioneditor-editor/editor/timeline/ShapeClipComponent.tsx", import.meta.url), "utf8");
 	assert.match(row, /t\("missingKindPluginOff", \{ kind: pluginOff\.label, plugin: pluginOff\.plugin \}\)/);

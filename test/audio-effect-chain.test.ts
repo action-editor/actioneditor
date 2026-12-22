@@ -23,6 +23,7 @@ import {
 	isChainedAudioEffect,
 } from "../packages/actioneditor-core/src/audio/audio-effect-chain";
 import type { Effect } from "../packages/actioneditor-core/src/types/timeline";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 
@@ -582,10 +583,7 @@ function reachable(start: FakeNode): FakeNode[] {
 		"the clip's pan is applied in the preview too",
 	);
 
-	const preview = readFileSync(
-		join(ROOT, "packages/actioneditor-editor/editor/Preview.tsx"),
-		"utf8",
-	);
+	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.ok(
 		!preview.includes("updateTrackEffects("),
 		"Preview no longer routes clip effects through the track chain",

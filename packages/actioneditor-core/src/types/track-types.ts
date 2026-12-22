@@ -50,11 +50,14 @@
  * each of them by hand (file: function):
  *
  * Draws it (preview)
- *   - packages/actioneditor-editor/editor/Preview.tsx: renderFrameDirectly,
- *     renderFallbackFrame, renderOverlayClipsInTrackOrder,
- *     canUseNativeVideoPlayback, collectAlignmentCandidates, handleCanvasClick,
- *     setupAudioFromAudioTrack, preDecodeAllAudioBuffers, and the playback
- *     effects that filter tracks by type
+ *   - packages/actioneditor-editor/editor/Preview.tsx: renderFallbackFrame,
+ *     renderOverlayClipsInTrackOrder, canUseNativeVideoPlayback,
+ *     collectAlignmentCandidates, setupAudioFromAudioTrack,
+ *     preDecodeAllAudioBuffers
+ *   - packages/actioneditor-editor/editor/preview/: useRenderFrameDirectly
+ *     (use-render-frame.ts), useCanvasClick (use-canvas-pointer.ts), and the
+ *     playback that filters tracks by type (use-playback-loop.ts,
+ *     use-native-playback.ts)
  *   - packages/actioneditor-editor/editor/preview/playback-order.ts:
  *     nativePlaybackKeepsRowOrder, gpuCompositeKeepsRowOrder
  *   - packages/actioneditor-editor/editor/preview/canvas-renderers.ts
@@ -81,9 +84,11 @@
  *     canAcceptMediaType; timeline/clip-manager.ts: canTrackAcceptClip;
  *     timeline/ripple-range.ts: planRippleRange
  *   - packages/actioneditor-editor/stores/project-store/: addTrack
- *     (tracks-slice.ts), addScene3DTrack and addObject3DTrack (scene3d-slice.ts),
- *     the clip undo/redo "is the row empty" checks (history-slice.ts); stores/project/project-helpers.ts: calculateContentDuration,
- *     syncBackgroundTrackLength; stores/project/types.ts (`trackType` unions)
+ *     (tracks-slice.ts), addScene3DTrack and addObject3DTrack
+ *     (scene3d-slice.ts), the clip undo/redo "is the row empty" checks
+ *     (history-slice.ts); stores/project/project-helpers.ts:
+ *     calculateContentDuration, syncBackgroundTrackLength;
+ *     stores/project/types.ts (`trackType` unions)
  *   - packages/actioneditor-editor/services/mcp-editor-ops/: editorAddTrack
  *     (lifecycle.ts) and the per-type add_* ops
  * Shows it
