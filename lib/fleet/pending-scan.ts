@@ -144,8 +144,10 @@ export function pendingScansForMachine(machine: FamilyMachine, opts: { userOwned
 			// (scheduler.ts keyedPageLanguageJob); the scheduler hands this tier no other language job.
 			// A person's own Space also sees their rooms and bakes: it may have Blender (studio-space-blender.md
 			// stage 4; the scheduler hands one over only when it reports comfy_set_cuboid).
+			// It also transcribes its owner's files (scheduler.ts ownLightTakesTranscript): its page loads Whisper.
 			const blender = opts.userOwned ? ["set_generate_room", "object_bake_blender", "object_edit_mesh"] : [];
-			return [{ kind: "tools", tools: ["generate_social_meta", "clip_generate_ideas", ...blender] }, { kind: "editor" }];
+			const scans: PendingScan[] = [{ kind: "tools", tools: ["generate_social_meta", "clip_generate_ideas", ...blender] }, { kind: "editor" }];
+			return opts.userOwned ? [{ kind: "tools", tools: SALAD_TRANSCRIBE_TOOLS }, ...scans] : scans;
 		}
 		return [
 			{ kind: "tools", tools: SALAD_TRANSCRIBE_TOOLS },

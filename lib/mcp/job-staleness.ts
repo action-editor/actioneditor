@@ -70,6 +70,7 @@ import { hasExternalStamp } from "../generators/external-marker";
 import { hasWorkflowKeyArg } from "../llm/own-keys/job-tools";
 import { offerJob } from "@/lib/fleet/job-offer";
 import { holdLane } from "@/lib/fleet/lane-holds";
+import { holdForOwnCloud } from "@/lib/fleet/own-cloud";
 
 type Supabase = ReturnType<typeof getServiceSupabase>;
 
@@ -406,8 +407,17 @@ export function machineWasLost(lastSeenAt: string | number | null | undefined, n
 }
 
 /** How many attempts a stalled job of this tool may have had and still be retried. */
+/**
+ * A transcription resumes from its saved chunks (lib/fleet/transcribe-persist.ts), so each retry
+ * starts where the last page stopped. A box page that goes quiet partway (box-page-transcribe-loop)
+ * would otherwise end a long file on its second stall: a CPU Space, retrying on itself, finishes it.
+ */
+export const TRANSCRIBE_MAX_RETRIES = 3;
+
 export function stallRetryCap(tool: string | null | undefined, machineLost: boolean): number {
-	return machineLost && isResumableIndexPass(tool) ? LOST_MACHINE_MAX_RETRIES : CONTAINER_MAX_RETRIES;
+	if (machineLost && isResumableIndexPass(tool)) return LOST_MACHINE_MAX_RETRIES;
+	if (isSaladTranscribeTool(tool)) return TRANSCRIBE_MAX_RETRIES;
+	return CONTAINER_MAX_RETRIES;
 }
 
 /**
@@ -805,12 +815,19 @@ async function enqueueWorkerRetry(
 	const retryArgs = await withoutDeadPin(supabase, cleanArgs);
 	const tabArgs = await tabVisionFallback(supabase, row.user_id, { tool: row.tool, args: retryArgs });
 	if (tabArgs) console.log(`[mcp] ${row.tool} retry offered to the user's tab: the backend failed it`);
+	// The person's own machine (a Space, a RunPod pod) takes the retry when it can, as it would a
+	// new job (lib/mcp/relay.ts enqueueJob): a retry is never handed to our machines past it.
+	const workerArgs = tabArgs ? null : workerRetryArgs(row, retryArgs, Date.now());
+	const held =
+		workerArgs && row.user_id
+			? await holdForOwnCloud(supabase as never, { userId: row.user_id, tool: row.tool, args: workerArgs }).catch(() => null)
+			: null;
 	const { data: retry } = await supabase
 		.from("mcp_jobs")
 		.insert({
 			user_id: row.user_id,
 			tool: row.tool,
-			args: tabArgs ?? workerRetryArgs(row, retryArgs, Date.now()),
+			args: tabArgs ?? held?.args ?? workerArgs,
 			status: "pending",
 			attempts: (row.attempts ?? 0) + 1,
 			...workerRetryPlace(row, tabArgs != null),
@@ -818,7 +835,7 @@ async function enqueueWorkerRetry(
 		.select("id")
 		.maybeSingle();
 	const retryId = (retry?.id as string | undefined) ?? null;
-	if (retryId && !tabArgs) offerJob({ id: retryId, tool: row.tool, args: retryArgs });
+	if (retryId && !tabArgs) offerJob({ id: retryId, tool: row.tool, args: held?.args ?? retryArgs });
 	return retryId;
 }
 

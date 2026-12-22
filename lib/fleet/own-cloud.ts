@@ -43,6 +43,7 @@ import { DEFAULT_REGISTRY_OWNER } from "./clore-image";
 import { buildCreateOrderEnv, parseFleetEnv } from "./env";
 import { familyImageRef } from "./image-family";
 import { asMachine } from "./registry";
+import { isSaladTranscribeTool } from "./transcribe-replica";
 import type { MachineView } from "./types";
 import { publicFetch } from "@/lib/util/url-bytes";
 import { wakeSleepingSpace } from "@/lib/compute/hf-worker-space";
@@ -155,10 +156,14 @@ export async function holdForOwnCloud(
 		(opts.tool === "clip_generate_ideas" || opts.tool === "generate_social_meta") &&
 		(kind === "box_chrome" || kind === "box_chrome_light") &&
 		(hasWorkflowKeyArg(opts.args) || (kind === "box_chrome_light" && (await ownKeyAnswersTool(supabase as never, opts.userId, opts.tool))));
+	// A transcript on a person's own light Space: its page loads Whisper as a tab does, so the
+	// CPU tier runs it (scheduler.ts ownLightTakesTranscript), for its owner only.
+	const ownTranscript = kind === "box_chrome_light" && isSaladTranscribeTool(opts.tool);
 	// A room or bake only for a Space that reported Blender (studio-space-blender.md stage 4); one
 	// without it would hold work for minutes that it can never run.
 	const servesJob =
 		keyedPage ||
+		ownTranscript ||
 		(runnerKindsFor(opts.tool, opts.args).includes(kind) &&
 			(laneForTool(opts.tool, opts.args) !== "blender" || (await ownCloudRunsBlender(supabase, opts.userId))));
 	if (!shouldHoldForOwnCloud({ args: opts.args, servesJob })) return null;

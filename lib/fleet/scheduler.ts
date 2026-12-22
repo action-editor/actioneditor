@@ -639,13 +639,32 @@ function editorWhisperTabs(
  */
 export const EDITOR_TRANSCRIBE_GRACE_MS = 45_000;
 
+/**
+ * A person's own light machine (a free CPU Space) takes its owner's transcripts: its page
+ * downloads Whisper itself, as a tab does, and nobody else's work ever reaches it. It goes
+ * first, ahead of our transcribe machine: the owner's machine runs the owner's work.
+ */
+function ownLightTakesTranscript(
+	machine: Pick<MachineView, "imageTag" | "features"> &
+		Partial<Pick<MachineView, "imageFamily" | "llmTier" | "instanceId" | "provider" | "dedicatedUserId">>,
+	job: Partial<Pick<PendingJob, "userId">>,
+): boolean {
+	return (
+		isLightEditor(machine) &&
+		isUserOwnedMachine({ instanceId: machine.instanceId ?? "", provider: machine.provider ?? null }) &&
+		!!machine.dedicatedUserId &&
+		machine.dedicatedUserId === job.userId
+	);
+}
+
 function editorTakesTranscript(
 	machine: Pick<MachineView, "imageTag" | "features"> &
-		Partial<Pick<MachineView, "imageFamily" | "llmTier">>,
-	job: Pick<PendingJob, "createdAt">,
+		Partial<Pick<MachineView, "imageFamily" | "llmTier" | "instanceId" | "provider" | "dedicatedUserId">>,
+	job: Pick<PendingJob, "createdAt"> & Partial<Pick<PendingJob, "userId">>,
 	machines: MachineView[],
 	now: number,
 ): boolean {
+	if (ownLightTakesTranscript(machine, job)) return true;
 	return (
 		editorWhisperTabs(machine) &&
 		(!transcribeReplicaReady(machines, now) || now - job.createdAt >= EDITOR_TRANSCRIBE_GRACE_MS)

@@ -1,4 +1,5 @@
 import { ownKeyGrantForJob } from "@/lib/llm/own-keys/job-pass";
+import { holdForOwnCloud } from "@/lib/fleet/own-cloud";
 import { ownMachineTakes } from "@/lib/fleet/own-gpu";
 import type { AppRequest } from "@/src/web/http";
 import { mintArtifactUploadUrl, mintAuthorizeUrl } from "@/lib/fleet/authorize";
@@ -730,6 +731,12 @@ export async function GET(req: AppRequest) {
 		// wait clock (lib/mcp/job-staleness.ts workerRetryPlace).
 		const retrySource = { tool: (j.tool as string) ?? "", created_at: j.created_at as string | undefined };
 		const retryArgs: Record<string, unknown> = tabArgs ?? workerRetryArgs(retrySource, unpinned, now);
+		// The person's own machine (a Space, a RunPod pod) takes the retry when it can, as it would a
+		// new job (lib/mcp/relay.ts enqueueJob), never our machines past it.
+		if (!tabArgs) {
+			const held = await holdForOwnCloud(supabase as never, { userId, tool: String(j.tool ?? ""), args: retryArgs }).catch(() => null);
+			if (held) Object.assign(retryArgs, held.args);
+		}
 		if (!tabArgs && shouldStampComfyJob((j.tool as string) ?? "", retryArgs)) {
 			retryArgs.__comfyJob = true;
 		}

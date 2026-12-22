@@ -105,7 +105,7 @@ test("a box-routed job is offered to the tab after two minutes unclaimed", () =>
 test("the retries and the tab's job list are wired to the fallback", () => {
 	const staleness = read("lib/mcp/job-staleness.ts");
 	assert.match(staleness, /const tabArgs = await tabVisionFallback\(supabase, row\.user_id, \{ tool: row\.tool, args: retryArgs \}\);/);
-	assert.match(staleness, /args: tabArgs \?\? workerRetryArgs\(row, retryArgs, Date\.now\(\)\),/);
+	assert.match(staleness, /const workerArgs = tabArgs \? null : workerRetryArgs\(row, retryArgs, Date\.now\(\)\);[\s\S]{0,400}args: tabArgs \?\? held\?\.args \?\? workerArgs,/);
 	assert.match(staleness, /if \(row\.tool === "queue_qc_render" && !tabFallback\) return false;/);
 	assert.match(staleness, /const resubmit = canResubmitPending\(row, tabFallback\);/);
 
