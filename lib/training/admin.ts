@@ -8,7 +8,7 @@
 import { salesPageColumnMissing } from "@/lib/access/sales";
 import { SALES_PAGE_MAX } from "@/lib/access/types";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { isXetUpload } from "@/lib/storage/direct-upload";
+import type { DirectUploadAddress } from "@/lib/storage/direct-upload";
 import { connectionWriter } from "@/lib/storage/output-destination";
 import { destinationConnections } from "@/lib/storage/connections";
 import { COURSE_COLORS, defaultLessonAccess, LESSON_KINDS, type LessonVideo, parseLessonVideo, parseTourSteps } from "./types";
@@ -183,7 +183,7 @@ export async function lessonVideoUpload(
 	ownerId: string,
 	lessonId: string,
 	body: Record<string, unknown>,
-): Promise<{ upload: { url: string; method: string; headers: Record<string, string> }; video: LessonVideo }> {
+): Promise<{ upload: DirectUploadAddress; video: LessonVideo }> {
 	if (!UUID.test(lessonId)) throw new TrainingInputError("Unknown lesson.");
 	const connectionId = typeof body.connection_id === "string" ? body.connection_id : "";
 	const provider = typeof body.provider === "string" ? body.provider : "";
@@ -198,11 +198,9 @@ export async function lessonVideoUpload(
 		folder: typeof body.folder === "string" && body.folder.trim() ? body.folder : "training",
 	});
 	const direct = await got.writer.directUpload(got.creds, location, { name: `${lessonId}-${Date.now()}-${name}`, contentType });
-	if (direct.form || isXetUpload({ upload_headers: direct.headers })) {
-		throw new TrainingInputError("This storage cannot take a lesson video from the browser; use S3, or Hugging Face connected with S3 keys.");
-	}
+	// Whatever shape the storage offers (a PUT, a form, Hugging Face's chunked upload): the tab sends it with sendDirectUpload.
 	return {
-		upload: { url: direct.url, method: direct.method, headers: direct.headers },
+		upload: { upload_url: direct.url, upload_method: direct.method, upload_headers: direct.headers, ...(direct.form ? { upload_form: direct.form } : {}) },
 		video: { connection_id: connectionId, owner_user_id: ownerId, provider, ref: direct.ref, name, content_type: contentType, size: null },
 	};
 }

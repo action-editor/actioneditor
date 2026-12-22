@@ -245,16 +245,27 @@ async function fetchUploadTarget(
 	}
 }
 
+/**
+ * Why this tab's own upload to a store's address did not go through, kept for
+ * the proxy to be told: a file the server then keeps somewhere else is
+ * reported with this, not with the server's own reason.
+ */
+interface DirectFailure {
+	reason?: string;
+}
+
 /** Browser → another account store's own address, then the ledger route confirms it. */
 async function uploadToStoreTarget(
 	target: StorePutTarget,
 	options: AppStorageUploadOptions,
 	contentType: string,
+	failure: DirectFailure,
 ): Promise<AppStorageUpload | null> {
 	try {
 		const put = await sendDirectUpload(target, options.blob, { name: options.filename });
 		if (!put.ok) {
 			console.warn(`[app-storage-upload] ${target.store} upload failed (${put.status})`);
+			failure.reason = `It refused the upload from your browser (${put.status}).`;
 			return null;
 		}
 		const res = await fetch(LEDGER_URL, {
@@ -277,6 +288,7 @@ async function uploadToStoreTarget(
 		return { url: json.url || target.file_url, mediaId: null, viaProxy: false, storage: target.store, ...(target.fallback_message ? { notice: target.fallback_message } : {}) };
 	} catch (err) {
 		console.warn(`[app-storage-upload] ${target.store} upload error:`, err);
+		failure.reason ??= "Your browser could not reach it.";
 		return null;
 	}
 }
@@ -290,11 +302,12 @@ async function uploadDirect(
 	options: AppStorageUploadOptions,
 	contentType: string,
 	sampled: SampledFile | null,
+	failure: DirectFailure,
 ): Promise<AppStorageUpload | null> {
 	try {
 		const target = await fetchUploadTarget(options, false);
 		if (!target?.upload_url) return null;
-		if (target.storage === "put") return uploadToStoreTarget(target, options, contentType);
+		if (target.storage === "put") return uploadToStoreTarget(target, options, contentType, failure);
 		// The relay stores the bytes under the user's own folder (the ticket's);
 		// their own location has no per-user folder, and none is named for it.
 		// A request that could not be made counts as refused: a host that takes
@@ -316,7 +329,7 @@ async function uploadDirect(
 			// HighLevel (or the relay to it) refused it: a folder of the person's own
 			// storage when they chose one, rather than the size-capped proxy.
 			const fallback = await fetchUploadTarget(options, true);
-			return fallback?.storage === "put" ? uploadToStoreTarget(fallback, options, contentType) : null;
+			return fallback?.storage === "put" ? uploadToStoreTarget(fallback, options, contentType, failure) : null;
 		}
 
 		const { url, mediaId } = readGhlResponse(
@@ -346,6 +359,7 @@ async function uploadDirect(
 async function uploadViaProxy(
 	options: AppStorageUploadOptions,
 	contentType: string,
+	failure: DirectFailure = {},
 ): Promise<AppStorageUpload> {
 	const form = new FormData();
 	form.append("file", options.blob, options.filename);
@@ -353,6 +367,7 @@ async function uploadViaProxy(
 	form.append("content_type", contentType);
 	if (options.purpose) form.append("purpose", options.purpose);
 	if (options.made) form.append("made", "1");
+	if (failure.reason) form.append("direct_failed", failure.reason);
 
 	const res = await fetch(options.proxyUrl ?? DEFAULT_PROXY_URL, {
 		method: "POST",
@@ -407,8 +422,9 @@ async function uploadWhole(
 	contentType: string,
 	sampled: SampledFile | null,
 ): Promise<AppStorageUpload> {
-	const direct = await uploadDirect(options, contentType, sampled);
-	const stored = direct ?? (await uploadViaProxy(options, contentType));
+	const failure: DirectFailure = {};
+	const direct = await uploadDirect(options, contentType, sampled, failure);
+	const stored = direct ?? (await uploadViaProxy(options, contentType, failure));
 	showUploadNotice(stored.notice);
 	return stored;
 }

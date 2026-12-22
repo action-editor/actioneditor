@@ -19,10 +19,10 @@
  * - A tab or a box's page uploads with Hugging Face's library, which sends the
  *   file to Hugging Face's Xet storage in chunks (lib/storage/direct-upload.ts).
  *   The page holds a ticket for that one file, never the token (./hub-upload.ts).
- * - The server cannot send bytes that way on every host (the library compiles
- *   WebAssembly as it runs, which some hosts forbid), so `upload` writes only
- *   an empty file (a folder's marker, the write check) and refuses the rest
- *   with what to do. Core then keeps such a file in account storage.
+ * - The server sends bytes it already holds the same way (./hub-send.ts), up
+ *   to 16 MB: the library works on the whole file in memory. A larger one is
+ *   refused with what to do, and core then keeps it in account storage. An
+ *   empty file (a folder's marker, the write check) is one request.
  * - Copying and deleting are one request each; a file is read through a signed
  *   address on Hugging Face's file host, which serves ranges.
  * - The bucket is made when it is missing, and when none is named: the
@@ -36,8 +36,9 @@
  * asked, s3.hf.co in its path form.
  *
  * Browser-safe like reader.ts (plain fetch, lib/storage/providers/sigv4.ts),
- * but for the ticket of a signed-in connection's upload, which the server
- * makes (./hub-upload.ts is loaded only there).
+ * but for two things only the server does with a signed-in connection, each
+ * loaded when asked for: the ticket of a page's upload (./hub-upload.ts) and
+ * its own upload of bytes it holds (./hub-send.ts).
  */
 
 import { awsKeyPath, presignAwsUrl, signAwsRequest } from "@/lib/storage/providers/sigv4";
@@ -252,13 +253,13 @@ export const huggingFaceWriter: StorageWriter = {
 		const key = `${location.prefix ?? ""}${file.name}`;
 		const signIn = signInOf(creds);
 		if (signIn) {
-			if (file.bytes.byteLength > 0) {
-				throw new StorageConnectError(
-					"provider",
-					"A file this site holds cannot be sent to a Hugging Face bucket connected by signing in: only your own pages can upload there. Connect Hugging Face with S3 keys to have these saved to your bucket too.",
-				);
+			if (file.bytes.byteLength === 0) {
+				await hubAddEmptyFile(signIn.token, at, markerOf(key), "the upload", fetchOf(opts));
+				return { namespace: at.namespace, bucket: at.bucket, key };
 			}
-			await hubAddEmptyFile(signIn.token, at, markerOf(key), "the upload", fetchOf(opts));
+			// Loaded only here: the server's sender, and Hugging Face's library behind it.
+			const { hubSendBytes } = await import("./hub-send");
+			await hubSendBytes(signIn.token, at, key, file.bytes);
 			return { namespace: at.namespace, bucket: at.bucket, key };
 		}
 		const keys = keysOf(creds);

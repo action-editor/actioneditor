@@ -63,6 +63,7 @@ export async function POST(request: Request) {
 			contentType,
 			bytes,
 			made: form.get("made") === "1",
+			directFailed: typeof form.get("direct_failed") === "string" ? String(form.get("direct_failed")) : undefined,
 		});
 
 		return Response.json({

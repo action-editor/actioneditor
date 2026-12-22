@@ -26,10 +26,20 @@ export interface DirectUploadAddress {
  * Face's library asks for its two Hub requests (a pass to the Xet storage, and
  * adding the file), and the headers name the repository, the path and the
  * token it sends. A sender that cannot speak it (an agent with an HTTP client)
- * must not be handed such an offer: `isXetUpload` tells.
+ * must not be handed such an offer as it is: `isXetUpload` tells, and
+ * `xetRelayOf` gives the address of this site that takes the bytes in one
+ * request and uploads them itself, when the offer names one.
  */
 export const XET_UPLOAD_PROTOCOL = "xet";
-export const XET_UPLOAD_HEADERS = { protocol: "x-ae-upload-protocol", repo: "x-ae-xet-repo", path: "x-ae-xet-path" } as const;
+export const XET_UPLOAD_HEADERS = {
+	protocol: "x-ae-upload-protocol",
+	repo: "x-ae-xet-repo",
+	path: "x-ae-xet-path",
+	/** A path of this site that takes the file's bytes as one POST, with the offer's Authorization. */
+	relay: "x-ae-upload-relay",
+	/** The largest file that address takes, in bytes. */
+	relayMax: "x-ae-upload-relay-max",
+} as const;
 
 function headerOf(headers: Record<string, string>, name: string): string {
 	const want = name.toLowerCase();
@@ -40,6 +50,20 @@ function headerOf(headers: Record<string, string>, name: string): string {
 /** Whether an offer's file must be sent as a Xet upload, which only this module's sender does. */
 export function isXetUpload(to: { upload_headers?: Record<string, string> | null }): boolean {
 	return headerOf(to.upload_headers ?? {}, XET_UPLOAD_HEADERS.protocol) === XET_UPLOAD_PROTOCOL;
+}
+
+/**
+ * For a sender that cannot speak Xet: where it POSTs the file's bytes
+ * instead, with what header, and how large the file may be. Null when the
+ * offer names no such address.
+ */
+export function xetRelayOf(to: { upload_headers?: Record<string, string> | null }): { path: string; authorization: string; maxBytes: number } | null {
+	const headers = to.upload_headers ?? {};
+	const path = headerOf(headers, XET_UPLOAD_HEADERS.relay);
+	const maxBytes = Number(headerOf(headers, XET_UPLOAD_HEADERS.relayMax));
+	const authorization = headerOf(headers, "authorization");
+	if (!isXetUpload(to) || !path.startsWith("/") || !authorization || !(maxBytes > 0)) return null;
+	return { path, authorization, maxBytes };
 }
 
 /**

@@ -26,7 +26,7 @@ import {
 	replaceKitDocument,
 	sharedDocumentSourceRef,
 } from "@/lib/mcp/create-document";
-import { isXetUpload } from "@/lib/storage/direct-upload";
+import { isXetUpload, xetRelayOf } from "@/lib/storage/direct-upload";
 import { markGhlFileDeleted, markStorageObjectDeleted, recordStorageObject } from "@/lib/storage/object-ledger";
 import { confirmAccountUpload, MyFilesError, offerAccountUpload } from "@/lib/storage/account";
 import { readGhlUploadReceipt } from "@/integrations/highlevel";
@@ -1991,11 +1991,33 @@ export const sourceTools: ToolDef[] = [
 			}
 			if (offer.target !== "put") throw new McpToolError(`Unexpected upload address (${offer.target}).`, 502);
 			// A Xet upload is sent by this app's own pages (lib/storage/direct-upload.ts): an HTTP client cannot.
+			// It sends the bytes to this site with the offer's ticket, and this site uploads them, up to the size the offer names.
 			if (isXetUpload(offer)) {
-				throw new McpToolError(
-					"This file would go to your Hugging Face bucket, which was connected by signing in and takes uploads only from this app's own pages. Upload the file in My Files, or connect Hugging Face with S3 keys in Settings.",
-					409,
-				);
+				const relay = xetRelayOf(offer);
+				const mb = relay ? Math.floor(relay.maxBytes / 1024 / 1024) : 0;
+				if (!relay || sizeBytes > relay.maxBytes) {
+					throw new McpToolError(
+						`This file would go to your own storage, which takes ${relay ? `a file over ${mb} MB` : "uploads"} only from this app's own pages. Upload the file in My Files, or connect that storage with S3 keys in Settings.`,
+						relay ? 413 : 409,
+					);
+				}
+				const uploadUrl = `${requireAppOrigin({}, "Upload addresses")}${relay.path}`;
+				const uploadHost = uploadHostOf(uploadUrl);
+				return {
+					uploadUrl,
+					uploadMethod: "POST",
+					uploadHeaders: { Authorization: relay.authorization, "Content-Type": contentType },
+					uploadRef: offer.upload_ref,
+					fileUrl: "",
+					filePath: "",
+					bucket: "own",
+					projectId,
+					contentType,
+					uploadHost,
+					ifBlocked: uploadBlockedAdvice(uploadHost),
+					...notice,
+					nextStep: `This goes to a folder of your own. POST the raw bytes (at most ${mb} MB) to uploadUrl with uploadHeaders, then call source_add_from_url with uploadRef (and name/mediaType), not a url. The address is good for an hour.`,
+				};
 			}
 			const uploadHost = uploadHostOf(offer.upload_url);
 			return {

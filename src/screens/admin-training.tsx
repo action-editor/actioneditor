@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { LessonBody } from "@/packages/actioneditor-editor/training/LessonBody";
 import { SALES_PAGE_MAX } from "@/lib/access/types";
+import { type DirectUploadAddress, isXetUpload, sendDirectUpload } from "@/lib/storage/direct-upload";
 import { COURSE_COLORS, type LessonTourStep } from "@/lib/training/types";
 import { CARD, INPUT, MUTED, PRIMARY, SECONDARY } from "@/src/screens/install-setup";
 
@@ -709,16 +710,23 @@ function VideoEditor({
 				folder: folder.trim() || undefined,
 				name: file.name,
 				content_type: file.type || "video/mp4",
-			})) as { upload: { url: string; method: string; headers: Record<string, string> }; video: unknown };
-			await new Promise<void>((resolve, reject) => {
-				const xhr = new XMLHttpRequest();
-				xhr.open(got.upload.method || "PUT", got.upload.url);
-				for (const [k, v] of Object.entries(got.upload.headers ?? {})) xhr.setRequestHeader(k, v);
-				xhr.upload.onprogress = (e) => e.lengthComputable && setProgress(Math.round((e.loaded / e.total) * 100));
-				xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(`The upload failed (${xhr.status}).`)));
-				xhr.onerror = () => reject(new Error("The upload failed."));
-				xhr.send(file);
-			});
+			})) as { upload: DirectUploadAddress; video: unknown };
+			if (got.upload.upload_form || isXetUpload(got.upload)) {
+				// A form, or Hugging Face's chunked upload: sent the one shared way, which cannot say how far it is.
+				setProgress(-1);
+				const sent = await sendDirectUpload(got.upload, file, { name: file.name });
+				if (!sent.ok) throw new Error(`The upload failed (${sent.status}).`);
+			} else {
+				await new Promise<void>((resolve, reject) => {
+					const xhr = new XMLHttpRequest();
+					xhr.open(got.upload.upload_method || "PUT", got.upload.upload_url);
+					for (const [k, v] of Object.entries(got.upload.upload_headers ?? {})) xhr.setRequestHeader(k, v);
+					xhr.upload.onprogress = (e) => e.lengthComputable && setProgress(Math.round((e.loaded / e.total) * 100));
+					xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(`The upload failed (${xhr.status}).`)));
+					xhr.onerror = () => reject(new Error("The upload failed."));
+					xhr.send(file);
+				});
+			}
 			await post("confirmVideo", { id: lesson.id, video: got.video });
 			await onUploaded();
 		} catch (e) {
@@ -800,7 +808,7 @@ function VideoEditor({
 						</label>
 						{progress !== null ? (
 							<p role="status" className="text-2 sm:col-span-3">
-								Uploading… {progress}%
+								Uploading…{progress >= 0 ? ` ${progress}%` : ""}
 							</p>
 						) : null}
 					</div>

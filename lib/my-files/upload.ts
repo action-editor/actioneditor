@@ -98,6 +98,12 @@ export async function uploadToSharedMyFiles(params: {
 	parentFolderId?: string;
 	/** Something the person made here (an export from the editor): their outputs folder when they chose one. */
 	made?: boolean;
+	/**
+	 * Why the tab's own upload to the person's storage did not go through, when
+	 * that is why the bytes came here. If the server cannot put the file there
+	 * either, the person is told this and not the server's own reason.
+	 */
+	directFailed?: string;
 }): Promise<AccountUploadResult> {
 	const role = params.made ? await roleForMadeFile(getServiceSupabase(), params.internalUserId) : undefined;
 	return storeMyFile({
@@ -129,6 +135,8 @@ async function storeMyFile(params: {
 	useOwn?: boolean;
 	folderId?: string;
 	role?: "input" | "output" | "account";
+	/** See uploadToSharedMyFiles. */
+	directFailed?: string;
 	where: string;
 }): Promise<AccountUploadResult> {
 	const { internalUserId, filename, contentType, bytes } = params;
@@ -156,7 +164,16 @@ async function storeMyFile(params: {
 		// Kept where My Files usually is: nothing to say. Kept on the account-storage
 		// shelf because the person's own folder did not take it: they are told.
 		...(stored.fallbackReason && (!stored.myFilesHome || stored.myFilesShelf)
-			? { fallbackMessage: accountFallbackMessage(stored.fallbackReason, stored.fallbackFrom, stored.label, stored.fallbackDetail, stored.store === OWN_STORE_ID) }
+			? {
+					fallbackMessage: accountFallbackMessage(
+						stored.fallbackReason,
+						stored.fallbackFrom,
+						stored.label,
+						// The tab's own upload failed first: that is what the person can act on.
+						(stored.fallbackReason === "upload_failed" && tabFailure(params.directFailed)) || stored.fallbackDetail,
+						stored.store === OWN_STORE_ID,
+					),
+				}
 			: {}),
 	};
 	// Awaited: the host stops work still running once the answer is sent (lib/util/wait-until.ts). Never throws.
@@ -173,6 +190,11 @@ async function storeMyFile(params: {
 		kind: params.ledgerKind,
 	});
 	return result;
+}
+
+/** A tab's own word on why its upload failed, as one short plain line (it is shown back to that tab only). */
+function tabFailure(said: string | undefined): string {
+	return (said ?? "").replace(/[^\x20-\x7e]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
 }
 
 /** The name a store that places by path gives the file: dated, so two uploads of one name never collide. */

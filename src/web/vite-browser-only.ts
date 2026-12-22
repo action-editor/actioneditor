@@ -22,9 +22,13 @@
  * subclassed and read at module level (`class X extends Object3D`) and throw
  * the same message when called.
  *
+ * One package is swapped for a file of this repository instead
+ * (`SERVER_STAND_INS`): the server does run the code that imports it.
+ *
  * The browser build and the dev server are untouched.
  */
 import { dirname, resolve as resolvePath } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
 /** Folders whose files are browser code when loaded with `import()`. */
@@ -48,11 +52,19 @@ export const BROWSER_PACKAGES = [
 	"lottie-web",
 	"@mediapipe/tasks-vision",
 	"@huggingface/transformers",
-	// A page's Xet upload (lib/storage/direct-upload.ts). It compiles WebAssembly as it runs, which a Workers-style host forbids.
-	"@huggingface/hub",
 	"onnxruntime-web",
 	"@wllama/wllama",
 ];
+
+/**
+ * Packages the server build swaps for a file of this repository that does the
+ * same work without what a Workers-style host forbids. `gearhash-jit` (inside
+ * @huggingface/hub, which the server uploads to Hugging Face's Xet storage
+ * with: integrations/huggingface/hub-send.ts) compiles WebAssembly as it runs.
+ */
+export const SERVER_STAND_INS: Record<string, string> = {
+	"gearhash-jit": fileURLToPath(new URL("../../integrations/huggingface/gearhash-plain.ts", import.meta.url)),
+};
 
 const PREFIX = "\0browser-only:";
 
@@ -114,6 +126,7 @@ export function browserOnlyCode(): Plugin {
 		enforce: "pre",
 		resolveId(source, importer, options) {
 			if (this.environment.name === "client" || source.startsWith("\0")) return undefined;
+			if (SERVER_STAND_INS[source]) return SERVER_STAND_INS[source];
 			const dynamic = (options as { kind?: string }).kind === "dynamic-import";
 			if (isBrowserPackage(source)) return `${PREFIX}${dynamic ? "refuse" : "placeholder"}:${source}`;
 			if (!dynamic || !importer) return undefined;

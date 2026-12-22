@@ -462,6 +462,7 @@ import { Route as ApiHostsConnectionsLinksIndexRouteImport } from './routes/api/
 import { Route as ApiHostsLinkConfirmIndexRouteImport } from './routes/api/hosts/link/confirm/index'
 import { Route as ApiHostsLinkStartIndexRouteImport } from './routes/api/hosts/link/start/index'
 import { Route as ApiHuggingfaceAuthStartIndexRouteImport } from './routes/api/huggingface/auth/start/index'
+import { Route as ApiHuggingfaceHubUploadIndexRouteImport } from './routes/api/huggingface/hub/upload/index'
 import { Route as ApiInspirationLibrariesIdIndexRouteImport } from './routes/api/inspiration/libraries/$id/index'
 import { Route as ApiLibraryMediaItemIdIndexRouteImport } from './routes/api/library/media/$itemId/index'
 import { Route as ApiLibraryMediaClipAnalysisIndexRouteImport } from './routes/api/library/media/clip-analysis/index'
@@ -3037,6 +3038,12 @@ const ApiHuggingfaceAuthStartIndexRoute =
     path: '/api/huggingface/auth/start/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiHuggingfaceHubUploadIndexRoute =
+  ApiHuggingfaceHubUploadIndexRouteImport.update({
+    id: '/api/huggingface/hub/upload/',
+    path: '/api/huggingface/hub/upload/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiInspirationLibrariesIdIndexRoute =
   ApiInspirationLibrariesIdIndexRouteImport.update({
     id: '/api/inspiration/libraries/$id/',
@@ -4117,6 +4124,7 @@ export interface FileRoutesByFullPath {
   '/api/hosts/link/confirm/': typeof ApiHostsLinkConfirmIndexRoute
   '/api/hosts/link/start/': typeof ApiHostsLinkStartIndexRoute
   '/api/huggingface/auth/start/': typeof ApiHuggingfaceAuthStartIndexRoute
+  '/api/huggingface/hub/upload/': typeof ApiHuggingfaceHubUploadIndexRoute
   '/api/inspiration/libraries/$id/': typeof ApiInspirationLibrariesIdIndexRoute
   '/api/library/media/$itemId/': typeof ApiLibraryMediaItemIdIndexRoute
   '/api/library/media/clip-analysis/': typeof ApiLibraryMediaClipAnalysisIndexRoute
@@ -4675,6 +4683,7 @@ export interface FileRoutesByTo {
   '/api/hosts/link/confirm': typeof ApiHostsLinkConfirmIndexRoute
   '/api/hosts/link/start': typeof ApiHostsLinkStartIndexRoute
   '/api/huggingface/auth/start': typeof ApiHuggingfaceAuthStartIndexRoute
+  '/api/huggingface/hub/upload': typeof ApiHuggingfaceHubUploadIndexRoute
   '/api/inspiration/libraries/$id': typeof ApiInspirationLibrariesIdIndexRoute
   '/api/library/media/$itemId': typeof ApiLibraryMediaItemIdIndexRoute
   '/api/library/media/clip-analysis': typeof ApiLibraryMediaClipAnalysisIndexRoute
@@ -5237,6 +5246,7 @@ export interface FileRoutesById {
   '/api/hosts/link/confirm/': typeof ApiHostsLinkConfirmIndexRoute
   '/api/hosts/link/start/': typeof ApiHostsLinkStartIndexRoute
   '/api/huggingface/auth/start/': typeof ApiHuggingfaceAuthStartIndexRoute
+  '/api/huggingface/hub/upload/': typeof ApiHuggingfaceHubUploadIndexRoute
   '/api/inspiration/libraries/$id/': typeof ApiInspirationLibrariesIdIndexRoute
   '/api/library/media/$itemId/': typeof ApiLibraryMediaItemIdIndexRoute
   '/api/library/media/clip-analysis/': typeof ApiLibraryMediaClipAnalysisIndexRoute
@@ -5800,6 +5810,7 @@ export interface FileRouteTypes {
     | '/api/hosts/link/confirm/'
     | '/api/hosts/link/start/'
     | '/api/huggingface/auth/start/'
+    | '/api/huggingface/hub/upload/'
     | '/api/inspiration/libraries/$id/'
     | '/api/library/media/$itemId/'
     | '/api/library/media/clip-analysis/'
@@ -6358,6 +6369,7 @@ export interface FileRouteTypes {
     | '/api/hosts/link/confirm'
     | '/api/hosts/link/start'
     | '/api/huggingface/auth/start'
+    | '/api/huggingface/hub/upload'
     | '/api/inspiration/libraries/$id'
     | '/api/library/media/$itemId'
     | '/api/library/media/clip-analysis'
@@ -6919,6 +6931,7 @@ export interface FileRouteTypes {
     | '/api/hosts/link/confirm/'
     | '/api/hosts/link/start/'
     | '/api/huggingface/auth/start/'
+    | '/api/huggingface/hub/upload/'
     | '/api/inspiration/libraries/$id/'
     | '/api/library/media/$itemId/'
     | '/api/library/media/clip-analysis/'
@@ -7457,6 +7470,7 @@ export interface RootRouteChildren {
   ApiHostsLinkConfirmIndexRoute: typeof ApiHostsLinkConfirmIndexRoute
   ApiHostsLinkStartIndexRoute: typeof ApiHostsLinkStartIndexRoute
   ApiHuggingfaceAuthStartIndexRoute: typeof ApiHuggingfaceAuthStartIndexRoute
+  ApiHuggingfaceHubUploadIndexRoute: typeof ApiHuggingfaceHubUploadIndexRoute
   ApiInspirationLibrariesIdIndexRoute: typeof ApiInspirationLibrariesIdIndexRoute
   ApiLibraryMediaItemIdIndexRoute: typeof ApiLibraryMediaItemIdIndexRoute
   ApiLibraryMediaClipAnalysisIndexRoute: typeof ApiLibraryMediaClipAnalysisIndexRoute
@@ -10737,6 +10751,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHuggingfaceAuthStartIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/huggingface/hub/upload/': {
+      id: '/api/huggingface/hub/upload/'
+      path: '/api/huggingface/hub/upload'
+      fullPath: '/api/huggingface/hub/upload/'
+      preLoaderRoute: typeof ApiHuggingfaceHubUploadIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/inspiration/libraries/$id/': {
       id: '/api/inspiration/libraries/$id/'
       path: '/api/inspiration/libraries/$id'
@@ -12041,6 +12062,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHostsLinkConfirmIndexRoute: ApiHostsLinkConfirmIndexRoute,
   ApiHostsLinkStartIndexRoute: ApiHostsLinkStartIndexRoute,
   ApiHuggingfaceAuthStartIndexRoute: ApiHuggingfaceAuthStartIndexRoute,
+  ApiHuggingfaceHubUploadIndexRoute: ApiHuggingfaceHubUploadIndexRoute,
   ApiInspirationLibrariesIdIndexRoute: ApiInspirationLibrariesIdIndexRoute,
   ApiLibraryMediaItemIdIndexRoute: ApiLibraryMediaItemIdIndexRoute,
   ApiLibraryMediaClipAnalysisIndexRoute: ApiLibraryMediaClipAnalysisIndexRoute,

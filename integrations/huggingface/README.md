@@ -40,7 +40,7 @@ nothing else of the person's: a bucket they made themselves answers 404, and the
 choose another name or connect with S3 keys. There is no bucket to make first: a destination
 saved with no bucket named uses `<site's bucket name>-files`, made private on first use.
 
-**S3 keys.** For buckets the person made themselves, and for files the server holds (below):
+**S3 keys.** For buckets the person made themselves, and for files over 16 MB that the server holds (below):
 the person's username (or an organization's) and S3 keys. They make the keys at
 huggingface.co/settings/tokens: create a token (a **write** token to save files there), open its
 menu, choose **Generate S3 credentials**. The key ID starts `HFAK`; the secret is shown once. The
@@ -73,11 +73,18 @@ Face's content store, then the file added by its hash):
   returns Hugging Face's 15-minute pass for the content store, and `routes/hub/batch.ts`, which
   lets through exactly one `addFile` at the ticket's path); the bytes go from the page straight
   to Hugging Face. The person's token never reaches a page.
-- The server cannot run that library (the host compiles no WebAssembly at run time), so it writes
-  only empty files (a folder's `.keep` marker, the test write): `hubAddEmptyFile` in `hub.ts`.
-  Bytes the server itself holds are refused with a message, and the caller falls back to the
-  account's storage. An agent's `source_upload_url` and the training lesson form refuse such a
-  bucket too: neither can speak Xet.
+- The server sends bytes it holds with the same library and the sign-in's own token
+  (`hub-send.ts`), up to 16 MB: the library works on the whole file in memory (about three times
+  its size while it runs) and the host has some 100 MB. A larger file is refused with a message,
+  and the caller falls back to the account's storage. The library finds chunk boundaries with
+  `gearhash-jit`, which compiles WebAssembly as it runs; the host forbids that, so the server
+  build swaps in `gearhash-plain.ts` (`SERVER_STAND_INS` in `src/web/vite-browser-only.ts`), the
+  same hash in plain JavaScript. The library's BLAKE3 falls back to plain JavaScript by itself.
+  An empty file (a folder's `.keep` marker, the test write) is one request: `hubAddEmptyFile`.
+- An agent cannot run the library: `source_upload_url` gives it `POST /api/huggingface/hub/upload`
+  (`routes/hub/upload.ts`) with the same ticket. It sends the bytes there and this site uploads
+  them, up to 16 MB.
+- The training lesson form sends its video as any page does (`sendDirectUpload`).
 - Stat is `paths-info`, copy and delete are one `batch` line each, a folder is listed with `tree`.
 - A file is read through `/api/storage/output/<token>`, which makes a presigned GET (one hour) at
   each use; it redirects to the CDN, which serves ranges, so a video plays and seeks in place.
@@ -97,7 +104,8 @@ removed, an export saved there, and the ticket refusing another path, a delete, 
 changed ticket and another bucket.
 
 Not built: multipart uploads from a tab with S3 keys (a presigned PUT takes one request; S3's
-limit for that is 5 GB), server-held bytes into a signed-in bucket, and private repositories.
+limit for that is 5 GB), server-held bytes over 16 MB into a signed-in bucket, and private
+repositories.
 
 ## Files
 

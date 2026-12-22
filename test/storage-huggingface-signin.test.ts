@@ -2,7 +2,8 @@
  * Hugging Face storage connected by signing in (integrations/huggingface):
  * the connection and its renewal, the writer over the Hub's own API, the
  * upload ticket and the two routes a page's upload asks, the reader with a
- * token, and the sender's Xet shape. fetch is stubbed: Hugging Face is not
+ * token, the sender's Xet shape, and the server's own upload (the plain
+ * hasher its build swaps in, the route an agent sends bytes to). fetch is stubbed: Hugging Face is not
  * asked. The answers are the shapes Hugging Face gave on 2026-12-22.
  */
 
@@ -20,12 +21,16 @@ import { huggingFaceVerifier } from "../integrations/huggingface/routes/auth/sta
 import { GET as callbackRoute } from "../integrations/huggingface/routes/callback";
 import { oauthBindingCookieName, startOAuthBinding } from "../lib/auth/oauth-browser-binding";
 import { SESSION_COOKIE, signSessionCookie, signState } from "../lib/ghl/sso";
-import { HF_HUB_UPLOAD_PATH, hubUploadOffer, readHubUploadTicket, sealHubToken } from "../integrations/huggingface/hub-upload";
+import { createRequire } from "node:module";
+import { Hasher as PlainHasher, GEAR_TABLE as PLAIN_TABLE } from "../integrations/huggingface/gearhash-plain";
+import { HUB_SERVER_UPLOAD_MAX } from "../integrations/huggingface/hub-send";
+import { HF_HUB_RELAY_PATH, HF_HUB_UPLOAD_PATH, hubUploadOffer, readHubUploadTicket, sealHubToken } from "../integrations/huggingface/hub-upload";
+import { POST as relayRoute } from "../integrations/huggingface/routes/hub/upload";
 import { huggingFaceShareReader } from "../integrations/huggingface/reader";
 import { POST as batchRoute } from "../integrations/huggingface/routes/hub/batch";
 import { GET as passRoute } from "../integrations/huggingface/routes/hub/xet-write-token";
 import { HF_DEFAULT_BUCKET, huggingFaceWriter } from "../integrations/huggingface/writer";
-import { isXetUpload, sendDirectUpload, XET_UPLOAD_HEADERS } from "../lib/storage/direct-upload";
+import { isXetUpload, sendDirectUpload, XET_UPLOAD_HEADERS, xetRelayOf } from "../lib/storage/direct-upload";
 import { StorageConnectError } from "../lib/storage/providers/connect";
 import type { FetchLike } from "../lib/storage/providers/types";
 import type { AppRequest } from "../src/web/http";
@@ -75,6 +80,8 @@ const invalid = (pattern: RegExp) => (e: unknown) => e instanceof StorageConnect
 function hub(c: Call): Response {
 	if (c.url.endsWith("/xet-write-token")) return json({ accessToken: "xet-pass", casUrl: "https://cas-server.xethub.hf.co", exp: Math.floor(Date.now() / 1000) + 900 });
 	if (c.url === "https://cas-server.xethub.hf.co/v1/shards") return json({ result: 0 });
+	// The store is asked whether it already holds a chunk (it does not), then sent the rest.
+	if (c.url.startsWith("https://cas-server.xethub.hf.co/")) return c.method === "GET" ? json({ error: "not found" }, 404) : json({ result: 0, was_inserted: true });
 	if (c.url.endsWith("/batch")) return json({ success: true, processed: 1, succeeded: 1, failed: [] });
 	if (c.url.endsWith("/paths-info")) {
 		const asked = (JSON.parse(c.body) as { paths: string[] }).paths[0];
@@ -230,7 +237,7 @@ test("writer: the empty file's record is Hugging Face's own, with the time it wa
 	assert.equal(new DataView(shard.buffer).getBigUint64(296, true), 1_797_962_864n);
 });
 
-test("writer: the server writes an empty file (a folder's marker) and refuses bytes; stat, copy, delete and read are one Hub request each", async () => {
+test("writer: the server writes an empty file (a folder's marker) and sends bytes up to 16 MB itself; stat, copy, delete and read are one Hub request each", async () => {
 	const { fetch, calls } = stub(hub);
 	const at = { namespace: "acme", bucket: "media", prefix: "clips/" };
 
@@ -239,10 +246,29 @@ test("writer: the server writes an empty file (a folder's marker) and refuses by
 	assert.deepEqual(folder, { namespace: "acme", bucket: "media", key: "clips/New folder/" });
 	assert.equal(calls.at(-1)?.body, JSON.stringify({ type: "addFile", path: "clips/New folder/.keep", xetHash: EMPTY_XET_HASH }));
 
+	// Bytes the server holds: Hugging Face's library, with the sign-in's own token, straight to the Hub.
+	// (The library asks with the global fetch, whatever it is handed.)
+	const bytes = new Uint8Array(70_000).map((_, i) => (i * 31) % 251).buffer;
+	const { result: sent, calls: made } = await withFetch(hub, () => huggingFaceWriter.upload(signIn(), at, { name: "a.mp4", contentType: "video/mp4", bytes }, { fetch }));
+	assert.deepEqual(sent, { namespace: "acme", bucket: "media", key: "clips/a.mp4" });
+	const urls = made.map((c) => `${c.method} ${c.url.replace(/[0-9a-f]{64}/, "<hash>")}`);
+	// The pass for the store is the library's to keep for some minutes: asked for here unless an earlier upload got it.
+	assert.ok(urls.includes("POST https://cas-server.xethub.hf.co/v1/xorbs/default/<hash>"));
+	assert.ok(urls.includes("POST https://cas-server.xethub.hf.co/v1/shards"));
+	assert.equal(urls.at(-1), `POST ${API}/batch`);
+	for (const c of made) assert.equal(c.headers.authorization, c.url.startsWith(API) ? `Bearer ${TOKEN}` : "Bearer xet-pass");
+	const added = JSON.parse(made.at(-1)?.body ?? "{}") as { type: string; path: string; xetHash: string };
+	assert.equal(added.type, "addFile");
+	assert.equal(added.path, "clips/a.mp4");
+	assert.match(added.xetHash, /^[0-9a-f]{64}$/);
+
+	// The library needs the whole file in memory, several times over: a larger one is left to a page.
+	const asked = calls.length;
 	await assert.rejects(
-		huggingFaceWriter.upload(signIn(), at, { name: "a.mp4", contentType: "video/mp4", bytes: new Uint8Array([1, 2, 3]).buffer }, { fetch }),
-		(e: unknown) => e instanceof StorageConnectError && /only your own pages can upload there/.test(e.message),
+		huggingFaceWriter.upload(signIn(), at, { name: "big.mp4", contentType: "video/mp4", bytes: new ArrayBuffer(HUB_SERVER_UPLOAD_MAX + 1) }, { fetch }),
+		invalid(/over 16 MB .* only from your own browser/),
 	);
+	assert.equal(calls.length, asked);
 
 	const ref = { namespace: "acme", bucket: "media", key: "clips/a.mp4" };
 	assert.deepEqual(await huggingFaceWriter.stat(signIn(), ref, { fetch }), { size: 1234 });
@@ -276,6 +302,9 @@ test("upload: a page is offered a Xet upload with a ticket for one path; the tic
 	assert.equal(offer.headers[XET_UPLOAD_HEADERS.repo], "buckets/acme/media");
 	assert.equal(offer.headers[XET_UPLOAD_HEADERS.path], encodeURIComponent("clips/a é.mp4"));
 	assert.ok(isXetUpload({ upload_headers: offer.headers }));
+	// A sender that cannot speak Xet is told where this site takes the bytes, and up to what size.
+	assert.deepEqual(xetRelayOf({ upload_headers: offer.headers }), { path: HF_HUB_RELAY_PATH, authorization: offer.headers.Authorization, maxBytes: HUB_SERVER_UPLOAD_MAX });
+	assert.equal(xetRelayOf({ upload_headers: { "Content-Type": "video/mp4" } }), null);
 	assert.ok(!isXetUpload({ upload_headers: { "Content-Type": "video/mp4" } }));
 	assert.match(offer.headers.Authorization, /^Bearer hf_/);
 	assert.ok(!JSON.stringify(offer).includes(TOKEN));
@@ -421,12 +450,103 @@ test("reader: a signed-in connection lists a private bucket through the Hub, hid
 
 // ── What must not be handed a Xet upload ─────────────────────────────────────
 
-test("wiring: an agent and the training form are never handed a Xet upload; the callback page forwards a storage sign-in; the server build leaves the library out", () => {
+// ── The server's own upload, and an agent's ─────────────────────────────────
+
+test("server build: the plain hasher finds the same chunk boundaries as the library's WebAssembly one", () => {
+	// The package is the library's own dependency, two steps in.
+	const hubRequire = createRequire(createRequire(import.meta.url).resolve("@huggingface/hub"));
+	const theirs = createRequire(hubRequire.resolve("@huggingface/xetchunk-wasm"))("gearhash-jit") as { Hasher: typeof PlainHasher; GEAR_TABLE: bigint[] };
+	assert.equal(theirs.GEAR_TABLE.length, 256);
+	assert.deepEqual([...PLAIN_TABLE], theirs.GEAR_TABLE);
+	// The same bytes each run (xorshift).
+	let seed = 0x9e3779b9;
+	const data = new Uint8Array(1_500_000).map(() => {
+		seed ^= seed << 13;
+		seed ^= seed >>> 17;
+		seed ^= seed << 5;
+		return seed & 0xff;
+	});
+	// Xet's own mask, one that matches often and one that seldom does.
+	for (const mask of [0xffff000000000000n, 0x0000d90003530000n, 0x3n]) {
+		const a = new theirs.Hasher(mask);
+		const b = new PlainHasher(mask);
+		let off = 0;
+		let turn = 0;
+		let found = 0;
+		while (off < data.length) {
+			// Pieces of changing length, the hash carried from one to the next.
+			const piece = data.subarray(off, Math.min(data.length, off + 50_000 + (turn % 5) * 7_000));
+			const x = a.nextMatch(piece);
+			assert.equal(b.nextMatch(piece), x);
+			assert.deepEqual([...b.hash], [...a.hash]);
+			if (x === -1) off += piece.length;
+			else {
+				off += x;
+				found++;
+				if (turn % 2) {
+					a.resetHash();
+					b.resetHash();
+				}
+			}
+			turn++;
+		}
+		assert.ok(found > 0, `mask ${mask.toString(16)} found a boundary`);
+	}
+});
+
+test("upload relay: an agent's bytes are sent on with the ticket's token to its one path; no ticket, an empty body and a large file are refused", async () => {
+	const offer = hubUploadOffer({ namespace: "acme", bucket: "media" }, "clips/from agent.bin", sealHubToken("acme", TOKEN));
+	const url = `https://app.test${HF_HUB_RELAY_PATH}`;
+	const post = (headers: Record<string, string>, body?: Uint8Array) => relayRoute(new Request(url, { method: "POST", headers, body: body as BodyInit | undefined }) as unknown as AppRequest);
+	const authorization = offer.headers.Authorization;
+
+	const none = await withFetch(hub, () => post({}, new Uint8Array([1])));
+	assert.equal(none.result.status, 401);
+	const changed = await withFetch(hub, () => post({ authorization: `${authorization}x` }, new Uint8Array([1])));
+	assert.equal(changed.result.status, 401);
+	const empty = await withFetch(hub, () => post({ authorization }));
+	assert.equal(empty.result.status, 400);
+	// Refused by the length it names, before a byte is read.
+	const big = await withFetch(hub, () => post({ authorization, "content-length": String(HUB_SERVER_UPLOAD_MAX + 1) }, new Uint8Array([1])));
+	assert.equal(big.result.status, 413);
+	assert.match(((await big.result.json()) as { error: string }).error, /over 16 MB/);
+	for (const r of [none, changed, empty, big]) assert.equal(r.calls.length, 0);
+
+	const sent = await withFetch(hub, () => post({ authorization, "content-type": "application/octet-stream" }, new Uint8Array(70_000).map((_, i) => (i * 17) % 253)));
+	assert.equal(sent.result.status, 200);
+	assert.deepEqual(await sent.result.json(), { ok: true, path: "clips/from agent.bin", size: 70_000 });
+	for (const c of sent.calls) assert.equal(c.headers.authorization, c.url.startsWith(API) ? `Bearer ${TOKEN}` : "Bearer xet-pass");
+	const line = JSON.parse(sent.calls.at(-1)?.body ?? "{}") as { type: string; path: string };
+	assert.equal(sent.calls.at(-1)?.url, `${API}/batch`);
+	assert.deepEqual([line.type, line.path], ["addFile", "clips/from agent.bin"]);
+
+	// Hugging Face no longer takes the sign-in: the agent is told to connect again.
+	// (Another bucket: the library keeps a bucket's pass for some minutes.)
+	const other = hubUploadOffer({ namespace: "acme", bucket: "stale" }, "a.bin", sealHubToken("acme", TOKEN)).headers.Authorization;
+	const stale = await withFetch(
+		(c) => (c.url.endsWith("/xet-write-token") ? json({ error: "Invalid credentials" }, 401) : hub(c)),
+		() => post({ authorization: other }, new Uint8Array([1, 2, 3])),
+	);
+	assert.equal(stale.result.status, 409);
+});
+
+test("wiring: an agent is handed the relay and the training form sends as any page; the callback page forwards a storage sign-in; the server build swaps the hasher", () => {
 	const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
-	assert.match(read("lib/mcp/tools/sources.ts"), /if \(isXetUpload\(offer\)\) \{\s*throw new McpToolError\(/);
-	assert.match(read("lib/training/admin.ts"), /if \(direct\.form \|\| isXetUpload\(\{ upload_headers: direct\.headers \}\)\) \{\s*throw new TrainingInputError\(/);
+	const sources = read("lib/mcp/tools/sources.ts");
+	assert.match(sources, /if \(isXetUpload\(offer\)\) \{\s*const relay = xetRelayOf\(offer\);[\s\S]{0,120}if \(!relay \|\| sizeBytes > relay\.maxBytes\) \{\s*throw new McpToolError\(/);
+	assert.match(sources, /requireAppOrigin\(\{\}, "Upload addresses"\)\}\$\{relay\.path\}/);
+	assert.doesNotMatch(read("lib/training/admin.ts"), /isXetUpload/);
+	assert.match(read("src/screens/admin-training.tsx"), /got\.upload\.upload_form \|\| isXetUpload\(got\.upload\)\) \{[\s\S]{0,200}sendDirectUpload\(got\.upload, file/);
 	assert.match(read("public/oauth/hf-callback.html"), /indexOf\("srv\."\) === 0\) \{\s*location\.replace\("\/api\/huggingface\/callback" \+ location\.search\);/);
-	assert.match(read("src/web/vite-browser-only.ts"), /"@huggingface\/hub",/);
+	// The server carries the library, with the one package that compiles WebAssembly swapped.
+	const serverBuild = read("src/web/vite-browser-only.ts");
+	assert.doesNotMatch(serverBuild, /^\t"@huggingface\/hub",/m);
+	assert.match(serverBuild, /"gearhash-jit": fileURLToPath\(new URL\("\.\.\/\.\.\/integrations\/huggingface\/gearhash-plain\.ts"/);
+	assert.match(serverBuild, /if \(SERVER_STAND_INS\[source\]\) return SERVER_STAND_INS\[source\];/);
+	// A file kept elsewhere after the tab's own upload failed says the tab's reason, not the server's.
+	assert.match(read("lib/storage/app-upload.ts"), /if \(failure\.reason\) form\.append\("direct_failed", failure\.reason\);/);
+	assert.match(read("app/api/editor/upload-to-shared-ghl/route.ts"), /directFailed: typeof form\.get\("direct_failed"\) === "string"/);
+	assert.match(read("lib/my-files/upload.ts"), /stored\.fallbackReason === "upload_failed" && tabFailure\(params\.directFailed\)\) \|\| stored\.fallbackDetail/);
 	// Every client that sends an offer goes through the one sender, so each speaks Xet.
 	for (const file of ["lib/editor/export-bridge.ts", "lib/storage/app-upload.ts", "app/(shared)/upload/upload-client.tsx", "packages/actioneditor-editor/services/model-save.ts"]) {
 		assert.match(read(file), /sendDirectUpload\(/, file);

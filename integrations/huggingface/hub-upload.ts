@@ -21,6 +21,10 @@
  * visitor or a box's page holds such a ticket like a presigned address: it
  * writes that one file and nothing else.
  *
+ * An agent cannot run the library, so it is given a third route
+ * (./routes/hub/upload.ts): it sends the bytes there with the same ticket and
+ * this site uploads them (./hub-send.ts), up to 16 MB.
+ *
  * Server only.
  */
 
@@ -29,6 +33,7 @@ import { signState, verifyState } from "@/lib/ghl/sso";
 import type { StorageDirectUpload } from "@/lib/storage/providers/writer";
 import { XET_UPLOAD_HEADERS, XET_UPLOAD_PROTOCOL } from "@/lib/storage/direct-upload";
 import type { HubBucket } from "./hub";
+import { HUB_SERVER_UPLOAD_MAX } from "./hub-send";
 
 /** Where Hugging Face's library is pointed instead of the Hub: this site's two routes live under it. */
 export const HF_HUB_UPLOAD_PATH = "/api/huggingface/hub";
@@ -65,6 +70,9 @@ export function hubUploadOffer(at: HubBucket, path: string, sealedToken: string,
 			[XET_UPLOAD_HEADERS.repo]: `buckets/${at.namespace}/${at.bucket}`,
 			// A header's value is Latin-1: the path travels percent-encoded.
 			[XET_UPLOAD_HEADERS.path]: encodeURIComponent(path),
+			// For a client that cannot run the library (an agent): this site takes the bytes and uploads them.
+			[XET_UPLOAD_HEADERS.relay]: HF_HUB_RELAY_PATH,
+			[XET_UPLOAD_HEADERS.relayMax]: String(HUB_SERVER_UPLOAD_MAX),
 			Authorization: `Bearer ${TICKET_PREFIX}${ticket}`,
 		},
 		ref: { namespace: at.namespace, bucket: at.bucket, key: path },
@@ -72,14 +80,21 @@ export function hubUploadOffer(at: HubBucket, path: string, sealedToken: string,
 	};
 }
 
-/** The ticket of a request's Authorization header, when it is ours, in date and for this bucket. */
-export function readHubUploadTicket(authorization: string | null | undefined, at: HubBucket, now: number = Date.now()): HubUploadTicket | null {
+/** Where a client that cannot speak Xet (an agent) sends a file's bytes with its ticket: ./routes/hub/upload.ts. */
+export const HF_HUB_RELAY_PATH = `${HF_HUB_UPLOAD_PATH}/upload`;
+
+/**
+ * The ticket of a request's Authorization header, when it is ours and in
+ * date. With `at`, only one for that bucket (a route named by bucket); null
+ * for a route that takes the bucket from the ticket itself.
+ */
+export function readHubUploadTicket(authorization: string | null | undefined, at: HubBucket | null, now: number = Date.now()): HubUploadTicket | null {
 	const sent = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
 	if (!sent.startsWith(TICKET_PREFIX)) return null;
 	const data = verifyState<Partial<TicketPayload>>(sent.slice(TICKET_PREFIX.length));
 	if (!data || data.k !== "hf_upload" || typeof data.ns !== "string" || typeof data.b !== "string" || typeof data.p !== "string") return null;
 	if (typeof data.x !== "number" || data.x < now || typeof data.s !== "string") return null;
-	if (data.ns !== at.namespace || data.b !== at.bucket) return null;
+	if (at && (data.ns !== at.namespace || data.b !== at.bucket)) return null;
 	try {
 		return { namespace: data.ns, bucket: data.b, path: data.p, token: open(SEAL_PURPOSE, data.ns, data.s) };
 	} catch {

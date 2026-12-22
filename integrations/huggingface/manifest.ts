@@ -19,6 +19,7 @@ export default defineIntegration({
 		"lib/storage/connections.ts (storage_connections: the record of a person's sign-in or S3 keys)",
 		"lib/compute/hf-oauth.ts and lib/site/manifest.ts huggingFaceClientId (the site's Hugging Face app and its sign-in, shared with the person's own Space)",
 		"lib/storage/direct-upload.ts (a page's Xet upload into a signed-in connection's bucket, with Hugging Face's library)",
+		"src/web/vite-browser-only.ts SERVER_STAND_INS (the server build's stand-in for the library's WebAssembly hasher: ./gearhash-plain.ts)",
 		"public/oauth/hf-callback.html (the app's one return address, which hands a storage sign-in to ./routes/callback.ts)",
 		"integrations/s3 (its My Files browser, reused over Hugging Face's S3-compatible endpoint)",
 	],
