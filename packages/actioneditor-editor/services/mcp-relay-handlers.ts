@@ -884,7 +884,7 @@ const clipGenerateIdeas: McpRelayHandler = async (args, onProgress, signal) => {
 		const { runClipIdeasJobInBrowser } = await import("./clip-ideas-browser-run");
 		const ran = await runClipIdeasJobInBrowser(queuedJobId, args, {
 			signal,
-			sceneTimeline: (timelineArgs) => mediaUnderstand(timelineArgs, onProgress, signal),
+			sceneTimeline: (timelineArgs, stop) => mediaUnderstand(timelineArgs, onProgress, stop ?? signal),
 			steerLine: async () => {
 				const { steerLineForPipeline } = await import("../editor/clip-steer-store");
 				return steerLineForPipeline(typeof args.pipelineId === "string" ? args.pipelineId : undefined, args.steerList);

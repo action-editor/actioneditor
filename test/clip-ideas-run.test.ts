@@ -122,7 +122,7 @@ test("a queued job's clip ideas run on the page through the shared core; the fil
 	assert.match(run, /const typed = await typeClipLinkPairs\(pairs\);/);
 	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 	assert.match(handlers, /const queuedJobId = currentRelayJobId\(\);\n\tif \(queuedJobId\) \{/);
-	assert.match(handlers, /sceneTimeline: \(timelineArgs\) => mediaUnderstand\(timelineArgs, onProgress, signal\),/);
+	assert.match(handlers, /sceneTimeline: \(timelineArgs, stop\) => mediaUnderstand\(timelineArgs, onProgress, stop \?\? signal\),/);
 	// The server's own run uses the same core.
 	assert.match(read("lib/fleet/qwen38-text-job.ts"), /return runClipIdeasOnTranscript\(\{/);
 });
@@ -198,4 +198,12 @@ test("ideas from pause detection say so where the person pressed, and in the art
 		const flat = JSON.stringify(msgs);
 		assert.ok(flat.includes('"fallbackNoClaude"') && flat.includes('"modelFallback"') && flat.includes("Claude"), `${lang} has both notes`);
 	}
+});
+
+test("the page's span timeline stops after the server's wait, so the ideas are still saved", () => {
+	const run = readFileSync("packages/actioneditor-editor/services/clip-ideas-browser-run.ts", "utf8");
+	assert.match(run, /setTimeout\(\(\) => stop\.abort\(new Error\("span timeline took too long"\)\), SPAN_TIMELINE_WAIT_MAX_MS\)/);
+	assert.match(run, /Promise\.race\(\[timeline, stopped\]\)/);
+	const handlers = readFileSync("packages/actioneditor-editor/services/mcp-relay-handlers.ts", "utf8");
+	assert.match(handlers, /sceneTimeline: \(timelineArgs, stop\) => mediaUnderstand\(timelineArgs, onProgress, stop \?\? signal\)/);
 });

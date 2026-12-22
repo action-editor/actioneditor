@@ -20,7 +20,7 @@ import { type ClipIdeasMix, type ClipIdeasPort, type ClipIdeasSource, type ClipS
 import type { TypedPair } from "@/lib/clip/links/store";
 import type { ClipLink } from "@/lib/clip/links/types";
 import { askRunModelStructured, typeClipLinkPairs } from "@/lib/clip/segment-detection-llm";
-import { SPAN_TIMELINE_ARG, VISION_GAVE_UP_ARG } from "@/lib/fleet/vision-wait";
+import { SPAN_TIMELINE_ARG, SPAN_TIMELINE_WAIT_MAX_MS, VISION_GAVE_UP_ARG } from "@/lib/fleet/vision-wait";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { clipSourceGate, normalizeVisionFrames, type VisionFrame } from "@/lib/vision/clip-fallback";
 
@@ -60,8 +60,8 @@ export async function runClipIdeasJobInBrowser(
 	args: Record<string, unknown>,
 	opts: {
 		signal?: AbortSignal;
-		/** The page's own scene timeline (its media_understand handler), or none. */
-		sceneTimeline?: (args: Record<string, unknown>) => Promise<unknown>;
+		/** The page's own scene timeline (its media_understand handler), or none. It stops when `signal` aborts. */
+		sceneTimeline?: (args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
 		/** The style line from a list kept in this browser, when the job's list is one. */
 		steerLine?: () => Promise<string>;
 	} = {},
@@ -104,20 +104,38 @@ export async function runClipIdeasJobInBrowser(
 		},
 		spanTimeline: async (times) => {
 			if (!opts.sceneTimeline) return undefined;
+			// Scoring works without these frames, so the page waits for them no longer than the
+			// server's run does (SPAN_TIMELINE_WAIT_MAX_MS), then stops the timeline. A CPU Space
+			// reading an 85 MB file's stills sat here with the ideas unsaved.
+			const stop = new AbortController();
+			const timer = setTimeout(() => stop.abort(new Error("span timeline took too long")), SPAN_TIMELINE_WAIT_MAX_MS);
+			const onAbort = () => stop.abort(opts.signal?.reason);
+			opts.signal?.addEventListener("abort", onAbort, { once: true });
 			try {
-				const out = (await opts.sceneTimeline({
-					mode: "describe",
-					clipTimeline: true,
-					videoUrl,
-					times,
-					keepImages: false,
-					...(start.timelineFile ? { file: start.timelineFile } : {}),
-					[SPAN_TIMELINE_ARG]: true,
-				})) as { frames?: unknown; result?: { frames?: unknown } } | null;
+				const timeline = opts.sceneTimeline(
+					{
+						mode: "describe",
+						clipTimeline: true,
+						videoUrl,
+						times,
+						keepImages: false,
+						...(start.timelineFile ? { file: start.timelineFile } : {}),
+						[SPAN_TIMELINE_ARG]: true,
+					},
+					stop.signal,
+				);
+				const stopped = new Promise<never>((_, reject) => {
+					stop.signal.addEventListener("abort", () => reject(stop.signal.reason), { once: true });
+				});
+				const out = (await Promise.race([timeline, stopped])) as { frames?: unknown; result?: { frames?: unknown } } | null;
 				return normalizeVisionFrames(out?.frames ?? out?.result?.frames ?? out);
 			} catch (err) {
+				if (opts.signal?.aborted) throw err;
 				console.warn("[clip ideas] span timeline skipped", err);
 				return undefined;
+			} finally {
+				clearTimeout(timer);
+				opts.signal?.removeEventListener("abort", onAbort);
 			}
 		},
 		readSignals: async () => start.signals,
