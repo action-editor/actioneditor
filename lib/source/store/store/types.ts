@@ -164,8 +164,19 @@ export interface FileRecordsOptions {
 	t1?: number;
 }
 
+/**
+ * The end of the id of a spoken card's second vector, made from its sentence
+ * alone. Its first is made from the ready text, which adds what is seen
+ * while it runs; a plain paraphrase of the words scores about 0.08 lower
+ * against that (measured 2026-12-22 on 525 cards), so both are kept and a
+ * search takes the higher.
+ */
+export const OWN_VECTOR_SUFFIX = "~own";
+
 export interface CardVectorIn {
 	card: Pick<CardRecord, "id" | "file" | "card_kind" | "t0_ms" | "t1_ms">;
+	/** "own": the vector of the card's sentence alone, kept as a second row (OWN_VECTOR_SUFFIX). */
+	part?: "own";
 	vector: readonly number[];
 	/**
 	 * 16 hex: the hash of the text the vector was made from (the card

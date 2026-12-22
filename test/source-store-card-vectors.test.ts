@@ -29,11 +29,14 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addressKey, canonicalOfMany } from "../lib/source/identity";
-import { cardsNeedingVectors, cardText, cardTextHash } from "../lib/source/store/card-vectors";
+import { cardOwnText, cardsNeedingVectors, cardText, cardTextHash, cardVectorParts } from "../lib/source/store/card-vectors";
 import { OWN_VECTORS_PER_ASK, ownCardsToEmbed, readOwnVector, saveOwnCardVectors } from "../lib/source/store/card-vectors-own";
 import type { CardRecord } from "../lib/source/store/records/types";
 import { sourceCardVectorsOn } from "../lib/source/store/records-hooks";
+import { hash64 } from "../lib/source/store/store/query";
+import { cardsOfVectorHits } from "../lib/source/store/store/rows";
 import { turbopufferStore } from "../lib/source/store/store/tpuf";
+import { OWN_VECTOR_SUFFIX } from "../lib/source/store/store/types";
 import { EMBED_CARDS_MODEL, packVector } from "../lib/text-embed/cards-job";
 import { MEANING_DIM, MEANING_NAME } from "../lib/text-embed/shared/multilingual";
 import { identityDb } from "./helpers/identity-db";
@@ -126,12 +129,27 @@ test("an ask gives the cards that need a vector, 64 at a time, each with its tex
 	assert.equal(first.texts.length, OWN_VECTORS_PER_ASK);
 	assert.equal(OWN_VECTORS_PER_ASK, 64);
 	const byId = new Map(w.cards.map((c) => [c.id, c]));
+	let seconds = 0;
 	for (const t of first.texts) {
-		const card = byId.get(t.id);
+		// A spoken card with something around it is asked for twice: its ready text, then its sentence alone.
+		const own = t.id.endsWith(OWN_VECTOR_SUFFIX);
+		const card = byId.get(own ? t.id.slice(0, -OWN_VECTOR_SUFFIX.length) : t.id);
 		assert.ok(card);
-		assert.equal(t.text, cardText(card));
-		assert.equal(t.textHash, cardTextHash(card));
+		if (own) {
+			seconds += 1;
+			assert.equal(card.card_kind, "speech");
+			assert.equal(t.text, cardOwnText(card));
+			assert.match(t.text, /^Said: \S/);
+			assert.ok(!t.text.includes("\n") && cardText(card).startsWith(`${t.text}\n`), "the ready text's first line, and no more");
+			assert.equal(t.textHash, hash64(t.text));
+		} else {
+			assert.equal(t.text, cardText(card));
+			assert.equal(t.textHash, cardTextHash(card));
+		}
 	}
+	assert.ok(seconds > 0, "the fixture has spoken cards with something around them");
+	assert.equal(w.cards.filter((c) => c.card_kind !== "speech" && cardOwnText(c)).length, 0, "only a spoken card has a second");
+	assert.equal(cardOwnText({ card_kind: "speech", content: "Hello there.", ready: "Said: Hello there." }), "", "a sentence with nothing around it has one vector");
 	assert.equal(jobs(w).length, 0, "asking queues nothing");
 	assert.equal(marks(w).length, 0, "and marks nothing");
 });
@@ -147,16 +165,26 @@ test("a file that is not in the store has nothing to embed, and says why", async
 
 test("a save keeps each vector with the model's name and the hash of its text; the next ask gives the rest, and after the last none wait", async () => {
 	const w = await world();
+	const all = w.cards.flatMap(cardVectorParts);
+	assert.ok(all.length > 70, "some cards have two vectors");
 	const first = await ask(w);
-	assert.deepEqual(await save(w, made(first.texts)), { stored: 64, refused: 0, waiting: 6 });
+	// Waiting counts cards: one whose second vector is not made yet still waits.
+	const left = (stamps: ReadonlyMap<string, unknown>) => new Set(all.filter((p) => !stamps.has(p.id)).map((p) => p.card.id)).size;
+	const saved = await save(w, made(first.texts));
 	const stamps = await store(w).cardVectorStamps(w.canonical);
+	assert.deepEqual(saved, { stored: 64, refused: 0, waiting: left(stamps) });
 	assert.equal(stamps.size, 64);
 	for (const t of first.texts) assert.deepEqual(stamps.get(t.id), { model: EMBED_CARDS_MODEL, textHash: t.textHash });
-	const second = await ask(w);
-	assert.equal(second.waiting, 6);
-	assert.equal(second.texts.length, 6);
-	assert.ok(second.texts.every((t) => !stamps.has(t.id)), "none asked for twice");
-	assert.deepEqual(await save(w, made(second.texts, 64)), { stored: 6, refused: 0, waiting: 0 });
+	let asked = 64;
+	for (let round = 0; round < 4; round++) {
+		const next = await ask(w);
+		if (!next.texts.length) break;
+		const held = await store(w).cardVectorStamps(w.canonical);
+		assert.ok(next.texts.every((t) => !held.has(t.id)), "none asked for twice");
+		asked += next.texts.length;
+		assert.equal((await save(w, made(next.texts, asked))).refused, 0);
+	}
+	assert.equal(asked, all.length, "every vector asked for once");
 	const done = await ask(w);
 	assert.deepEqual({ texts: done.texts, cards: done.cards, waiting: done.waiting }, { texts: [], cards: 70, waiting: 0 });
 	assert.equal(cardsNeedingVectors(w.cards, await store(w).cardVectorStamps(w.canonical)).length, 0);
@@ -198,10 +226,12 @@ test("a bad vector, one for a card that is gone or whose words changed, and one 
 		null,
 		"text",
 	];
-	assert.deepEqual(await save(w, sent), { stored: 1, refused: 8, waiting: 69 });
+	// The one vector kept may be the first of a card's two: the card waits until both are made.
+	const waiting = cardVectorParts(w.cards.find((c) => c.id === texts[0].id) as CardRecord).length > 1 ? 70 : 69;
+	assert.deepEqual(await save(w, sent), { stored: 1, refused: 8, waiting });
 	assert.deepEqual([...(await store(w).cardVectorStamps(w.canonical)).keys()], [texts[0].id]);
-	assert.deepEqual(await save(w, []), { stored: 0, refused: 0, waiting: 69 });
-	assert.deepEqual(await save(w, "nothing"), { stored: 0, refused: 0, waiting: 69 });
+	assert.deepEqual(await save(w, []), { stored: 0, refused: 0, waiting });
+	assert.deepEqual(await save(w, "nothing"), { stored: 0, refused: 0, waiting });
 });
 
 test("another model's vectors are refused whole, and nothing of them is stored", async () => {
@@ -214,9 +244,10 @@ test("another model's vectors are refused whole, and nothing of them is stored",
 test("an unchanged card is never asked for again; one whose words changed is, and its old vector does not count", async () => {
 	const w = await world(ADDRESS, 10);
 	const first = await ask(w);
-	assert.deepEqual(await save(w, made(first.texts)), { stored: 10, refused: 0, waiting: 0 });
+	assert.deepEqual(await save(w, made(first.texts)), { stored: w.cards.flatMap(cardVectorParts).length, refused: 0, waiting: 0 });
 	assert.equal((await ask(w)).texts.length, 0);
-	const changed: CardRecord = { ...w.cards[4], ready: `${w.cards[4].ready} And one more thing.` };
+	// What is around the card changed, not what was said: only the ready text's vector is made again.
+	const changed: CardRecord = { ...w.cards[4], ready: `${w.cards[4].ready}\nOn screen: one more thing` };
 	await store(w).putRecords([changed]);
 	const again = await ask(w);
 	assert.deepEqual(again.texts.map((t) => t.id), [changed.id]);
@@ -224,6 +255,42 @@ test("an unchanged card is never asked for again; one whose words changed is, an
 	// The tab's answer to the old words arrives late: refused.
 	assert.deepEqual(await save(w, made([{ id: changed.id, textHash: cardTextHash(w.cards[4]) }])), { stored: 0, refused: 1, waiting: 1 });
 	assert.deepEqual(await save(w, made(again.texts)), { stored: 1, refused: 0, waiting: 0 });
+});
+
+test("a spoken card's two vectors are kept as two rows, fold into one card, and both go when the card does", async () => {
+	const w = await world(ADDRESS, 10);
+	const spoken = w.cards.find((c) => cardVectorParts(c).length === 2);
+	assert.ok(spoken, "a spoken card with something around it");
+	const [full, own] = cardVectorParts(spoken);
+	assert.deepEqual([own.part, own.id], ["own", `${spoken.id}${OWN_VECTOR_SUFFIX}`]);
+	// The sentence alone points along the search, the fuller text only partly.
+	const partly = new Float32Array(MEANING_DIM);
+	partly[0] = 0.6;
+	partly[1] = 0.8;
+	const sent = [
+		{ id: full.id, textHash: full.textHash, vector: packVector(partly) },
+		{ id: own.id, textHash: own.textHash, vector: packVector(unit(0)) },
+	];
+	assert.deepEqual(await save(w, sent), { stored: 2, refused: 0, waiting: 9 });
+	assert.deepEqual([...(await store(w).cardVectorStamps(w.canonical)).keys()].sort(), [full.id, own.id].sort());
+	assert.deepEqual(
+		cardsOfVectorHits(
+			[
+				{ id: "a", file: "f", similarity: 0.5 },
+				{ id: `b${OWN_VECTOR_SUFFIX}`, file: "f", similarity: 0.45 },
+				{ id: `a${OWN_VECTOR_SUFFIX}`, file: "f", similarity: 0.4 },
+				{ id: "b", file: "f", similarity: 0.3 },
+				{ id: "c", file: "f", similarity: 0.2 },
+			],
+			2,
+		),
+		[
+			{ id: "a", file: "f", similarity: 0.5 },
+			{ id: "b", file: "f", similarity: 0.45 },
+		],
+	);
+	await store(w).deleteRecords(w.canonical, [spoken.id]);
+	assert.equal((await store(w).cardVectorStamps(w.canonical)).size, 0, "neither vector outlives its card");
 });
 
 test("nothing automatic is left: no queue after a records write, no sweep, no line where a job ends", () => {

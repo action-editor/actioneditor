@@ -562,6 +562,20 @@ test("card meanings: 768 numbers under the card's id, nearest first, words alone
 	assert.deepEqual(await findCards(bundle, scope, { words: "price", vector: { values: unit(5), model: MODEL }, count: 8 }), fused);
 	assert.ok(fused.cards.some((c) => c.id === localId(speech[5].id)));
 
+	// A spoken card's second vector, of its sentence alone: a second row, one card to a search, at the higher score.
+	const far = 700;
+	for (const store of [bundle, tp] as SourceStore[]) {
+		assert.equal((await store.putCardVectors([{ card: speech[7], part: "own", vector: unit(far) }], MODEL)).written, 1);
+		assert.equal((await store.cardVectorStamps(CANONICAL)).has(`${speech[7].id}~own`), true);
+		const own = await store.searchCardVectors(scope, { vector: unit(far), model: MODEL, limit: 3 });
+		assert.deepEqual([own.items[0].id, round(own.items[0].similarity)], [speech[7].id, 1], "found by its sentence, under the card's id");
+		const full = await store.searchCardVectors(scope, { vector: unit(7), model: MODEL, limit: 12 });
+		assert.equal(full.items.filter((h) => h.id === speech[7].id).length, 1, "the card once");
+		assert.ok(full.items.every((h) => !h.id.endsWith("~own")));
+		assert.equal(round(full.items[0].similarity), 1, "and still by its fuller text");
+	}
+	assert.match((await findCards(tp, scope, { vector: { values: unit(far), model: MODEL }, count: 3 })).cards[0].why, /^meaning 1\.00/);
+
 	// A store whose card namespace was never written: words alone answer, and the answer is whole.
 	const fresh = turbopufferStore({ env: ENV, fetch: fake.fetch, textNamespace: "test-text", cardNamespace: "test-card-empty" });
 	const wordsOnly = await findCards(fresh, scope, { words: "price", vector: { values: unit(5), model: MODEL }, count: 5 });
@@ -574,7 +588,8 @@ test("delete: a file's records and meanings go, the other file's stay", async ()
 	const { bundle, tp, fake, a, b } = await setup();
 	for (const store of [bundle, tp] as SourceStore[]) {
 		const gone = await store.deleteFileRecords(CANONICAL);
-		assert.equal(gone.deleted, a.records.length + 12);
+		// Twelve cards' vectors and one card's second (its sentence alone).
+		assert.equal(gone.deleted, a.records.length + 13);
 		assert.equal((await store.existingIds(a.file.key, "frame")).size, 0);
 		assert.equal((await store.existingIds(b.file.key, "frame")).size, 1200);
 		assert.deepEqual(await store.deleteFileRecords(a.file.key), { deleted: 0 });

@@ -19,7 +19,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addressKey, canonicalOfMany } from "@/lib/source/identity";
 import { EMBED_CARDS_MODEL } from "@/lib/text-embed/cards-job";
-import { cardsNeedingVectors, cardText, cardTextHash } from "./card-vectors";
+import { cardsNeedingVectors, cardText, cardVectorParts, vectorsNeeded } from "./card-vectors";
 import type { CardRecord } from "./records/types";
 import { turbopufferStore } from "./store/tpuf";
 import { CARD_MEANING_DIM, type CardVectorIn, type SourceStore } from "./store/types";
@@ -67,12 +67,14 @@ export async function ownCardsToEmbed(db: Db, at: Address, opts: OwnVectorOption
 	const file = await fileCards(db, at, opts);
 	if ("why" in file) return { model: EMBED_CARDS_MODEL, texts: [], cards: 0, waiting: 0, why: file.why };
 	const withWords = file.cards.filter((c) => cardText(c).trim());
-	const need = cardsNeedingVectors(file.cards, await file.store.cardVectorStamps(file.canonicalId));
+	const stamps = await file.store.cardVectorStamps(file.canonicalId);
+	// A spoken card with something around it is two texts: its ready text, and its sentence alone.
+	const need = vectorsNeeded(file.cards, stamps);
 	return {
 		model: EMBED_CARDS_MODEL,
-		texts: need.slice(0, OWN_VECTORS_PER_ASK).map((c) => ({ id: c.id, text: cardText(c), textHash: cardTextHash(c) })),
+		texts: need.slice(0, OWN_VECTORS_PER_ASK).map((n) => ({ id: n.id, text: n.text, textHash: n.textHash })),
 		cards: withWords.length,
-		waiting: need.length,
+		waiting: cardsNeedingVectors(file.cards, stamps).length,
 		...(withWords.length ? {} : { why: "This file has no cards in the search store yet." }),
 	};
 }
@@ -117,17 +119,17 @@ export async function saveOwnCardVectors(
 	const list = (Array.isArray(sent.vectors) ? sent.vectors : []).slice(0, OWN_VECTORS_PER_SAVE) as Array<Record<string, unknown>>;
 	const file = await fileCards(db, at, opts);
 	if ("why" in file) return { stored: 0, refused: list.length, waiting: 0 };
-	const byId = new Map(file.cards.map((c) => [c.id, c]));
+	const byId = new Map(file.cards.flatMap(cardVectorParts).map((part) => [part.id, part]));
 	const rows: CardVectorIn[] = [];
 	const seen = new Set<string>();
 	for (const item of list) {
 		const id = typeof item?.id === "string" ? item.id : "";
-		const card = byId.get(id);
+		const part = byId.get(id);
 		const vector = readOwnVector(item?.vector);
 		// The hash is of the text the tab was given: a card whose words changed since keeps waiting.
-		if (!card || !vector || seen.has(id) || !cardText(card).trim() || item?.textHash !== cardTextHash(card)) continue;
+		if (!part || !vector || seen.has(id) || item?.textHash !== part.textHash) continue;
 		seen.add(id);
-		rows.push({ card, vector: Array.from(vector), textHash: cardTextHash(card) });
+		rows.push({ card: part.card, ...(part.part ? { part: part.part } : {}), vector: Array.from(vector), textHash: part.textHash });
 	}
 	if (rows.length) await file.store.putCardVectors(rows, EMBED_CARDS_MODEL);
 	const waiting = cardsNeedingVectors(file.cards, await file.store.cardVectorStamps(file.canonicalId)).length;

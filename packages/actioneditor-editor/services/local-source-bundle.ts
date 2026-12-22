@@ -137,7 +137,7 @@ export async function exportLocalSourceBundle(fileId: string, opts: { includeFil
 		data.cardMeaning = {
 			model: meaning.model,
 			dim: meaning.dim,
-			rows: meaning.rows.map(({ kind, t0, t1, textHash, snippet }) => ({ kind, t0, t1, textHash, snippet })),
+			rows: meaning.rows.map(({ kind, t0, t1, textHash, snippet, own }) => ({ kind, t0, t1, textHash, snippet, ...(own ? { own } : {}) })),
 			vectors: bytesToFloats(meaning.bytes),
 		};
 	}

@@ -95,7 +95,7 @@ export interface BundleData {
 export interface BundleCardMeaning {
 	model: string;
 	dim: number;
-	rows: Array<{ kind: "speech" | "scene"; t0: number; t1: number; textHash: string; snippet: string }>;
+	rows: Array<{ kind: "speech" | "scene"; t0: number; t1: number; textHash: string; snippet: string; /** A spoken card's second vector, of its sentence alone (lib/cards/meaning.ts). */ own?: true }>;
 	vectors: Float32Array;
 }
 
@@ -669,7 +669,7 @@ export function readBundleEntries(entries: BundleEntries): ReadBundle {
 			data.cardMeaning = {
 				model: meaning.model,
 				dim: meaning.dim,
-				rows: rows.map((r) => ({ kind: r.kind as "speech" | "scene", t0: r.t0 as number, t1: r.t1 as number, textHash: r.textHash as string, snippet: typeof r.snippet === "string" ? r.snippet : "" })),
+				rows: rows.map((r) => ({ kind: r.kind as "speech" | "scene", t0: r.t0 as number, t1: r.t1 as number, textHash: r.textHash as string, snippet: typeof r.snippet === "string" ? r.snippet : "", ...(r.own === true ? { own: true as const } : {}) })),
 				vectors: bytesToFloats(meaningBytes),
 			};
 		}

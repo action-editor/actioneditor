@@ -13,6 +13,14 @@
  * Speech and scene cards get a vector. The things in frame and the text on
  * screen ride in the texts of the cards they overlap, as there.
  *
+ * A spoken card with something around it gets a second vector, of its
+ * sentence alone (`own`), and a search takes the higher score. Measured
+ * 2026-12-22 on 525 cards: a plain paraphrase of the words scored 0.42 on
+ * average against the sentence and 0.345 against the fuller text (37 and 30
+ * of 40 shown), while "a document on screen while he talks about the team"
+ * scored 0.19 and 0.44. The account store keeps the same two
+ * (lib/source/store/card-vectors.ts cardOwnText).
+ *
  * Pure: no storage, no model, no browser. services/local-card-meaning.ts
  * holds those.
  */
@@ -32,7 +40,12 @@ export interface MeaningRow {
 	textHash: string;
 	/** A line to show for the match: the words said, or the scene. */
 	snippet: string;
+	/** The spoken card's second vector, of its sentence alone. */
+	own?: true;
 }
+
+/** What tells one vector of a block from another: the card, and which of its two. */
+export const meaningKey = (row: Pick<MeaningRow, "id" | "own">): string => (row.own ? `${row.id}~own` : row.id);
 
 /** A row with the text to embed. */
 export interface MeaningText extends MeaningRow {
@@ -104,7 +117,13 @@ export function cardMeaningText(card: Card, around: readonly Card[]): string {
 		.join("\n");
 }
 
-/** The cards of a file that get a vector, each with its text. Two cards over the same range keep the first. */
+/** A spoken card's sentence alone, as its second vector is made from it; "" for any other card. */
+export function cardOwnMeaningText(card: Card): string {
+	const said = card.kind === "speech" ? clean(card.text) : "";
+	return said ? `Said: ${said}` : "";
+}
+
+/** The cards of a file that get a vector, each with its text: a spoken card with something around it twice. Two cards over the same range keep the first. */
 export function meaningTexts(file: { provider: string; fileId: string }, cards: readonly Card[]): MeaningText[] {
 	const out: MeaningText[] = [];
 	const seen = new Set<string>();
@@ -115,7 +134,10 @@ export function meaningTexts(file: { provider: string; fileId: string }, cards: 
 		const id = noteId({ provider: file.provider, fileId: file.fileId, t0: card.t0, t1: card.t1 });
 		if (seen.has(id)) continue;
 		seen.add(id);
-		out.push({ id, kind: card.kind, t0: card.t0, t1: card.t1, textHash: meaningTextHash(text), snippet: clean(card.summary || card.text, 240), text });
+		const row = { id, kind: card.kind, t0: card.t0, t1: card.t1, snippet: clean(card.summary || card.text, 240) };
+		out.push({ ...row, textHash: meaningTextHash(text), text });
+		const own = cardOwnMeaningText(card);
+		if (own && own !== text) out.push({ ...row, own: true, textHash: meaningTextHash(own), text: own });
 	}
 	return out;
 }
@@ -123,14 +145,15 @@ export function meaningTexts(file: { provider: string; fileId: string }, cards: 
 /** The texts that have no current vector in `block`: none kept, another model's, or made from other words. */
 export function meaningTextsWaiting(texts: readonly MeaningText[], block: Pick<MeaningBlock, "model" | "rows"> | null, model: string): MeaningText[] {
 	if (!block || block.model !== model) return [...texts];
-	const kept = new Map(block.rows.map((r) => [r.id, r.textHash]));
-	return texts.filter((t) => kept.get(t.id) !== t.textHash);
+	const kept = new Map(block.rows.map((r) => [meaningKey(r), r.textHash]));
+	return texts.filter((t) => kept.get(meaningKey(t)) !== t.textHash);
 }
 
 /**
  * A file's block after new vectors were made: the rows of `texts` that have
  * a vector, old or new, in the texts' order. A card that is gone or whose
- * words changed loses its old vector. Null when no card has one.
+ * words changed loses its old vector. Null when no card has one. `made.ids`
+ * are the texts' keys (meaningKey).
  */
 export function mergeMeaningBlock(
 	texts: readonly MeaningText[],
@@ -139,16 +162,16 @@ export function mergeMeaningBlock(
 ): MeaningBlock | null {
 	const { model, dim } = made;
 	const fresh = new Map(made.ids.map((id, i) => [id, i]));
-	const before = old && old.model === model && old.dim === dim ? new Map(old.rows.map((r, i) => [r.id, { hash: r.textHash, i }])) : null;
+	const before = old && old.model === model && old.dim === dim ? new Map(old.rows.map((r, i) => [meaningKey(r), { hash: r.textHash, i }])) : null;
 	const rows: MeaningRow[] = [];
 	const parts: Float32Array[] = [];
 	for (const t of texts) {
-		const at = fresh.get(t.id);
-		const was = before?.get(t.id);
+		const at = fresh.get(meaningKey(t));
+		const was = before?.get(meaningKey(t));
 		const vector =
 			at !== undefined ? made.vectors.subarray(at * dim, (at + 1) * dim) : was && was.hash === t.textHash && old ? old.vectors.subarray(was.i * dim, (was.i + 1) * dim) : null;
 		if (!vector || vector.length !== dim) continue;
-		rows.push({ id: t.id, kind: t.kind, t0: t.t0, t1: t.t1, textHash: t.textHash, snippet: t.snippet });
+		rows.push({ id: t.id, kind: t.kind, t0: t.t0, t1: t.t1, textHash: t.textHash, snippet: t.snippet, ...(t.own ? { own: true as const } : {}) });
 		parts.push(vector);
 	}
 	if (!rows.length) return null;
@@ -157,17 +180,23 @@ export function mergeMeaningBlock(
 	return { model, dim, rows, vectors };
 }
 
-/** Every card of a block scored against a search's vector, best first. A vector of another size scores nothing. */
+/** Every card of a block scored against a search's vector, best first: a card with two vectors once, at the higher score. A vector of another size scores nothing. */
 export function scoreMeaning(query: ArrayLike<number>, block: MeaningBlock): MeaningHit[] {
 	const { dim, rows, vectors } = block;
 	if (query.length !== dim || vectors.length < rows.length * dim) return [];
-	const hits: MeaningHit[] = [];
+	const best = new Map<string, MeaningHit>();
 	for (let r = 0; r < rows.length; r++) {
 		let dot = 0;
 		const base = r * dim;
 		for (let d = 0; d < dim; d++) dot += query[d] * vectors[base + d];
-		if (Number.isFinite(dot)) hits.push({ ...rows[r], score: dot });
+		if (!Number.isFinite(dot)) continue;
+		const held = best.get(rows[r].id);
+		if (!held || dot > held.score) {
+			const { own: _own, ...row } = rows[r];
+			best.set(row.id, { ...row, score: dot });
+		}
 	}
+	const hits = [...best.values()];
 	return hits.sort((a, b) => b.score - a.score || a.t0 - b.t0);
 }
 

@@ -19,6 +19,7 @@ import {
 	MEANING_WITHIN,
 	meaningMatchScore,
 	type MeaningBlock,
+	meaningKey,
 	meaningTexts,
 	meaningTextsWaiting,
 	mergeMeaningBlock,
@@ -66,36 +67,45 @@ test("a card's text is what was said or seen in it, then what is seen, in frame 
 
 test("speech and scene cards get a row: an id from the file and the range, the hash of the text, a line to show", () => {
 	const texts = meaningTexts(FILE, CARDS);
-	assert.deepEqual(texts.map((t) => [t.id, t.kind, t.t0, t.t1]), [
+	assert.deepEqual(texts.map((t) => [meaningKey(t), t.kind, t.t0, t.t1]), [
 		["Local:f1:0-5000", "speech", 0, 5],
+		["Local:f1:0-5000~own", "speech", 0, 5],
 		["Local:f1:2000-9000", "scene", 2, 9],
 		["Local:f1:20000-25000", "speech", 20, 25],
 	]);
-	assert.equal(texts[0].snippet, "The drive to the coast", "the summary when a model wrote one");
-	assert.equal(texts[2].snippet, "Lunch was fish and chips.");
-	assert.match(texts[0].textHash, /^[0-9a-f]{16}$/);
+	// A spoken card with something around it has a second text, its sentence alone, under the same card id.
+	assert.deepEqual([texts[1].id, texts[1].own, texts[1].text], ["Local:f1:0-5000", true, "Said: We drove out to the coast that morning."]);
 	assert.notEqual(texts[0].textHash, texts[1].textHash);
+	assert.equal(texts[3].own, undefined, "a sentence with nothing around it is one text");
+	assert.equal(texts.filter((t) => t.kind === "scene" && t.own).length, 0, "a scene is one text");
+	assert.equal(texts[0].snippet, "The drive to the coast", "the summary when a model wrote one");
+	assert.equal(texts[3].snippet, "Lunch was fish and chips.");
+	assert.match(texts[0].textHash, /^[0-9a-f]{16}$/);
+	assert.notEqual(texts[0].textHash, texts[2].textHash);
 	// Two cards over one range keep the first.
 	assert.equal(meaningTexts(FILE, [CARDS[4], { ...CARDS[4], text: "Again." }]).length, 1);
 });
 
 test("a file's block keeps a vector per card: new ones in, unchanged ones kept, changed and gone ones dropped, another model's all remade", () => {
 	const texts = meaningTexts(FILE, CARDS);
-	assert.equal(meaningTextsWaiting(texts, null, MODEL).length, 3);
-	const first = mergeMeaningBlock(texts, null, { model: MODEL, dim: DIM, ids: [texts[0].id, texts[1].id], vectors: flat(axis(0), axis(1)) });
+	const keys = texts.map(meaningKey);
+	assert.equal(meaningTextsWaiting(texts, null, MODEL).length, 4);
+	// A block made before the second vector existed: the coast card's fuller text and the scene.
+	const first = mergeMeaningBlock(texts, null, { model: MODEL, dim: DIM, ids: [keys[0], keys[2]], vectors: flat(axis(0), axis(1)) });
 	assert.ok(first);
-	assert.deepEqual(first.rows.map((r) => r.id), [texts[0].id, texts[1].id]);
-	assert.deepEqual(meaningTextsWaiting(texts, first, MODEL).map((t) => t.id), [texts[2].id], "the next press makes only the rest");
-	const second = mergeMeaningBlock(texts, first, { model: MODEL, dim: DIM, ids: [texts[2].id], vectors: flat(axis(2)) });
+	assert.deepEqual(first.rows.map(meaningKey), [keys[0], keys[2]]);
+	assert.deepEqual(meaningTextsWaiting(texts, first, MODEL).map(meaningKey), [keys[1], keys[3]], "the next press makes only the rest: the coast card's sentence alone, and lunch");
+	const second = mergeMeaningBlock(texts, first, { model: MODEL, dim: DIM, ids: [keys[1], keys[3]], vectors: flat(axis(3), axis(2)) });
 	assert.ok(second);
-	assert.deepEqual([...second.vectors], [...flat(axis(0), axis(1), axis(2))]);
+	assert.deepEqual([...second.vectors], [...flat(axis(0), axis(3), axis(1), axis(2))], "in the texts' order, the old vectors kept");
+	assert.deepEqual(second.rows.map((r) => r.own), [undefined, true, undefined, undefined]);
 	assert.equal(meaningTextsWaiting(texts, second, MODEL).length, 0);
-	assert.equal(meaningTextsWaiting(texts, second, "another-model").length, 3);
+	assert.equal(meaningTextsWaiting(texts, second, "another-model").length, 4);
 	// The lunch card's words change, the scene is gone.
 	const later = meaningTexts(FILE, [CARDS[0], CARDS[2], CARDS[3], { ...CARDS[4], text: "Lunch was a sandwich." }]);
-	assert.deepEqual(meaningTextsWaiting(later, second, MODEL).map((t) => t.t0), [0, 20], "the coast card too: the scene left its text");
+	assert.deepEqual(meaningTextsWaiting(later, second, MODEL).map(meaningKey), ["Local:f1:0-5000", "Local:f1:20000-25000"], "the coast card's fuller text too: the scene left it. Its sentence alone did not change");
 	const kept = mergeMeaningBlock(later, second, { model: MODEL, dim: DIM, ids: [], vectors: new Float32Array(0) });
-	assert.equal(kept, null, "no old vector stands for other words");
+	assert.deepEqual(kept?.rows.map(meaningKey), ["Local:f1:0-5000~own"], "no old vector stands for other words; the unchanged sentence keeps its own");
 	const same = mergeMeaningBlock(texts, second, { model: MODEL, dim: DIM, ids: [], vectors: new Float32Array(0) });
 	assert.deepEqual(same?.rows, second.rows);
 });
@@ -103,9 +113,14 @@ test("a file's block keeps a vector per card: new ones in, unchanged ones kept, 
 test("a search's vector scores every card; a match stands above the floor and close to the best", () => {
 	const texts = meaningTexts(FILE, CARDS);
 	const mix = (a: number, b: number) => Float32Array.from([a, b, 0, 0]);
-	const block = mergeMeaningBlock(texts, null, { model: MODEL, dim: DIM, ids: texts.map((t) => t.id), vectors: flat(mix(0.5, 0), mix(0.42, 0), mix(0.25, 0)) }) as MeaningBlock;
+	// The coast card's fuller text scores 0.31 and its sentence alone 0.5: the card is found once, at the higher.
+	const block = mergeMeaningBlock(texts, null, { model: MODEL, dim: DIM, ids: texts.map(meaningKey), vectors: flat(mix(0.31, 0), mix(0.5, 0), mix(0.42, 0), mix(0.25, 0)) }) as MeaningBlock;
 	const scored = scoreMeaning(axis(0), block);
-	assert.deepEqual(scored.map((h) => [h.t0, Number(h.score.toFixed(2))]), [[0, 0.5], [2, 0.42], [20, 0.25]]);
+	assert.deepEqual(scored.map((h) => [h.id, h.t0, Number(h.score.toFixed(2))]), [["Local:f1:0-5000", 0, 0.5], ["Local:f1:2000-9000", 2, 0.42], ["Local:f1:20000-25000", 20, 0.25]]);
+	assert.ok(scored.every((h) => !("own" in h)), "a hit is a card, whichever of its vectors matched");
+	// The other way round: a search for what is on screen matches the fuller text.
+	const seen = mergeMeaningBlock(texts, null, { model: MODEL, dim: DIM, ids: texts.map(meaningKey), vectors: flat(mix(0.44, 0), mix(0.19, 0), mix(0, 1), mix(0, 1)) }) as MeaningBlock;
+	assert.deepEqual(scoreMeaning(axis(0), seen).slice(0, 1).map((h) => [h.t0, Number(h.score.toFixed(2))]), [[0, 0.44]]);
 	assert.deepEqual(pickMeaningHits(scored).map((h) => h.t0), [0, 2], "0.25 is what an unrelated card scores");
 	assert.deepEqual(pickMeaningHits(scored, { limit: 1 }).map((h) => h.t0), [0]);
 	assert.deepEqual(pickMeaningHits([{ score: 0.29 }, { score: 0.27 }]), [], "nothing reaches the floor");

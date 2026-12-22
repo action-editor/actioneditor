@@ -56,7 +56,7 @@ import { CARD_NAMESPACE, cardMeaningSchema, fromStoreRow, TEXT_NAMESPACE, TEXT_S
 import type { RecordKind, SourceRecord } from "../records/types";
 import { isStoreUnavailable, STORE_WRITE_ROWS, type StoreFetch, storeQuery, storeRequest } from "../turbopuffer";
 import { clampLimit, DIGEST, type Filter, LONG_WORDS, MAX_ROWS, mergeRows, planSearch, readFilter, recordFilters, TEXT_ROW_ATTRIBUTES } from "./query";
-import { assertQueryVector, recordRows, type StoreRow, vectorRows } from "./rows";
+import { assertQueryVector, cardsOfVectorHits, recordRows, type StoreRow, vectorRows } from "./rows";
 import { assertScope, fileKeyOf, filesIn, readable, scopeNotes, skipped } from "./scope";
 import {
 	CARD_MEANING_DIM,
@@ -65,6 +65,7 @@ import {
 	type FileReadAccess,
 	type FileRecordsOptions,
 	MEANINGS_PASS,
+	OWN_VECTOR_SUFFIX,
 	type PutResult,
 	type Read,
 	type ReadNotes,
@@ -350,7 +351,8 @@ export function turbopufferStore(opts: TurbopufferStoreOptions = {}): Turbopuffe
 			let deleted: number | null = 0;
 			for (const [namespace, list] of [
 				[textNs, mine],
-				[cardNs, mine.filter(isCardId)],
+				// A spoken card's two vector rows go with it.
+				[cardNs, mine.filter(isCardId).flatMap((id) => [id, `${id}${OWN_VECTOR_SUFFIX}`])],
 			] as const) {
 				for (let i = 0; i < list.length; i += IDS_PER_DELETE) {
 					const filter = ["And", [["file", "Eq", key], ["id", "In", list.slice(i, i + IDS_PER_DELETE)]]];
@@ -382,7 +384,8 @@ export function turbopufferStore(opts: TurbopufferStoreOptions = {}): Turbopuffe
 			const queries = groups(files).map((group) => ({
 				rank_by: ["meaning", "ANN", [...query.vector]],
 				filters: readFilter(group, [["model", "Eq", query.model], ...recordFilters({ sub: query.sub })]),
-				limit: Math.min(limit + 1, MAX_ROWS),
+				// A spoken card may answer twice (its two vectors): twice the rows, then each card once.
+				limit: Math.min(limit * 2 + 1, MAX_ROWS),
 				include_attributes: ["file", "t0_ms", "t1_ms"],
 			}));
 			try {
@@ -390,12 +393,13 @@ export function turbopufferStore(opts: TurbopufferStoreOptions = {}): Turbopuffe
 				const { rows, more } = mergeRows(
 					answers.map((a) => a.filter((r) => inScope(scope, r))),
 					"distance",
-					limit,
+					limit * 2,
 				);
+				const hits = rows.map((r) => ({ id: String(r.id), file: String(r.file), similarity: 1 - Number(r.$dist) }));
 				return {
 					...notes,
 					...(more ? { more } : {}),
-					items: rows.map((r) => ({ id: String(r.id), file: String(r.file), similarity: 1 - Number(r.$dist) })),
+					items: cardsOfVectorHits(hits, limit),
 				};
 			} catch (e) {
 				return { ...skipped(notes, MEANINGS_PASS, failure(e)), items: [] };

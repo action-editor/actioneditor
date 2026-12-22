@@ -12,7 +12,7 @@
  * answers nothing, and the words still match.
  */
 
-import { type MeaningBlock, type MeaningHit, type MeaningText, meaningTexts, meaningTextsWaiting, mergeMeaningBlock, pickMeaningHits, scoreMeaning } from "@/lib/cards/meaning";
+import { type MeaningBlock, type MeaningHit, type MeaningText, meaningKey, meaningTexts, meaningTextsWaiting, mergeMeaningBlock, pickMeaningHits, scoreMeaning } from "@/lib/cards/meaning";
 import { bytesToFloats, floatsToBytes } from "@/lib/source/bundle/format";
 import { EMBED_CARDS_MODEL } from "@/lib/text-embed/cards-job";
 /** The provider of a file kept in this browser (./local-vision.ts LOCAL_PROVIDER; named here to keep that module out of this one). */
@@ -37,7 +37,9 @@ export async function localMeaningState(fileId: string): Promise<{ on: boolean; 
 	const texts = await textsOf(fileId);
 	if (!texts) return { on: true, cards: 0, waiting: 0 };
 	const block = blockOf(await readLocalCardMeaning(fileId));
-	return { on: true, cards: texts.length, waiting: meaningTextsWaiting(texts, block, EMBED_CARDS_MODEL).length };
+	// Counted as cards: a spoken card's two vectors are one card, waiting while either is missing.
+	const ids = (list: readonly MeaningText[]) => new Set(list.map((t) => t.id)).size;
+	return { on: true, cards: ids(texts), waiting: ids(meaningTextsWaiting(texts, block, EMBED_CARDS_MODEL)) };
 }
 
 // What a search reads, kept until a file or its vectors change.
@@ -86,7 +88,7 @@ export async function makeLocalMeaning(
 			throw err;
 		}
 		if (made.model !== EMBED_CARDS_MODEL) throw new Error("This page is out of date. Reload it and try again.");
-		block = mergeMeaningBlock(texts, block, { model: made.model, dim: made.dim, ids: batch.map((t) => t.id), vectors: made.vectors });
+		block = mergeMeaningBlock(texts, block, { model: made.model, dim: made.dim, ids: batch.map(meaningKey), vectors: made.vectors });
 		if (!block || !(await writeLocalCardMeaning(fileId, { model: block.model, dim: block.dim, rows: block.rows, bytes: floatsToBytes(block.vectors) }))) {
 			throw new Error("Couldn't save to this browser's storage");
 		}

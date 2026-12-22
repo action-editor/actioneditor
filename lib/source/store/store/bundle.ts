@@ -11,7 +11,7 @@
 import { fromStoreRow } from "../records/namespaces";
 import type { RecordKind, SourceRecord } from "../records/types";
 import { clampLimit, DIGEST, type Filter, LONG_WORDS, mergeRows, planSearch, readFilter, recordFilters, rowDigest, rowHolds } from "./query";
-import { assertQueryVector, recordRows, vectorRows } from "./rows";
+import { assertQueryVector, cardsOfVectorHits, recordRows, vectorRows } from "./rows";
 import { assertScope, fileKeyOf, filesIn, scopeNotes, skipped } from "./scope";
 import { Bm25Index } from "./text";
 import type {
@@ -29,7 +29,7 @@ import type {
 	VectorHit,
 	VectorQuery,
 } from "./types";
-import { RECORDS_PASS, StoreScopeError } from "./types";
+import { OWN_VECTOR_SUFFIX, RECORDS_PASS, StoreScopeError } from "./types";
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -198,7 +198,8 @@ export function bundleStore(seed: { rows?: readonly Row[]; vectors?: readonly Ro
 					drop(id);
 					deleted += 1;
 				}
-				if (meanings.get(id)?.file === key && meanings.delete(id)) deleted += 1;
+				// A spoken card's two vector rows go with it.
+				for (const row of [id, `${id}${OWN_VECTOR_SUFFIX}`]) if (meanings.get(row)?.file === key && meanings.delete(row)) deleted += 1;
 			}
 			return { deleted };
 		},
@@ -232,11 +233,14 @@ export function bundleStore(seed: { rows?: readonly Row[]; vectors?: readonly Ro
 			const hits = [...meanings.values()]
 				.filter((r) => rowHolds(r, filter))
 				.map((r): Row => ({ ...r, $dist: 1 - cosine(r.meaning as number[], query.vector) }));
-			const { rows, more } = mergeRows([hits], "distance", limit);
+			const { rows, more } = mergeRows([hits], "distance", limit * 2);
 			return {
 				...notes,
 				...(more ? { more } : {}),
-				items: rows.map((r) => ({ id: r.id, file: String(r.file), similarity: 1 - Number(r.$dist) })),
+				items: cardsOfVectorHits(
+					rows.map((r) => ({ id: r.id, file: String(r.file), similarity: 1 - Number(r.$dist) })),
+					limit,
+				),
 			};
 		},
 
