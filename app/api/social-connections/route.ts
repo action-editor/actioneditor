@@ -12,9 +12,9 @@ import { POSTING_KEYS_PATH } from "@/lib/posting/hosted";
 import { postingAbility } from "@/lib/posting/accounts";
 import { knownPublisher } from "@/lib/posting/publishers";
 import { publisherIdOf } from "@/lib/posting/types";
-import { checkSocialConnectQuota, socialLimitResponse } from "@/lib/social/connect-quota";
+import { checkSocialConnectQuota, socialLimitResponse } from "@/lib/posting/connect-quota";
 import { isSharedGhlLocation, requireSharedGhlLocationId } from "@/lib/ghl/shared-location";
-import { checkAccountIdClaim, isSocialConnectPlatform, resolveConnectOwner, socialConnectUrl } from "@/lib/social/connect-token";
+import { checkAccountIdClaim, isSocialConnectPlatform, resolveConnectOwner, socialConnectUrl } from "@/lib/posting/connect-token";
 
 const GHL_API_BASE =
 	process.env.GHL_API_BASE || "https://services.leadconnectorhq.com";
@@ -38,7 +38,7 @@ type ConnectionRow = {
  * (`can_post`) and why not (`cannot_post_reason`), and whether it is the
  * person's own (`is_owner`). user_id is not sent, nor, on a row that is not
  * the caller's, the HighLevel account id (with it anyone could save the
- * account under themselves; lib/social/connect-token.ts checkAccountIdClaim).
+ * account under themselves; lib/posting/connect-token.ts checkAccountIdClaim).
  */
 function describe(rows: readonly ConnectionRow[], isOwner: (row: ConnectionRow) => boolean) {
 	const seen = new Set<string>();
@@ -174,7 +174,7 @@ export async function GET(request: AppRequest) {
 		ownConnectLinks(supabase, userId, request.nextUrl.origin).catch(() => []),
 	]);
 	const canConnect = quota.allowed;
-	// A signed link that expires (lib/social/connect-token.ts): an account id is not a permission.
+	// A signed link that expires (lib/posting/connect-token.ts): an account id is not a permission.
 	let connectUrl = "";
 	if (canConnect) {
 		try {
@@ -455,7 +455,7 @@ export async function POST(request: AppRequest) {
 
 	// HighLevel hands the accountId to the browser only, so the server cannot
 	// tie it to this person's OAuth: an id someone else already saved is theirs
-	// unless they shared it (lib/social/connect-token.ts).
+	// unless they shared it (lib/posting/connect-token.ts).
 	const claim = await checkAccountIdClaim(supabase, { ownerId: userId, accountId }).catch(() => null);
 	if (!claim) {
 		return Response.json({ error: "Could not check this account. Try again." }, { status: 500 });

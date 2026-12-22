@@ -43,7 +43,7 @@ export interface PlanGrants {
 	/**
 	 * Social accounts connected through our shared HighLevel, on each platform
 	 * (three YouTube channels and three TikTok accounts on a limit of 3).
-	 * `null` = no limit. A team shares one count (lib/social/connect-quota.ts).
+	 * `null` = no limit. A team shares one count (lib/posting/connect-quota.ts).
 	 */
 	maxHostedSocialAccounts: number | null;
 	/** True when the cap is one pool shared by the owner and every team member. */

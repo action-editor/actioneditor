@@ -18,7 +18,7 @@ import { requireAppOrigin } from "@/lib/site/app-origin";
 import { postingAbility } from "@/lib/posting/accounts";
 import { hostedPostingEnabled, POSTING_KEYS_PATH } from "@/lib/posting/hosted";
 import { publisherIdOf } from "@/lib/posting/types";
-import { socialConnectUrl } from "@/lib/social/connect-token";
+import { socialConnectUrl } from "@/lib/posting/connect-token";
 import {
 	assertPipelineAccess,
 	PipelineAccessError,
@@ -92,7 +92,7 @@ function appOrigin(): string {
 
 /**
  * The link for connecting accounts into `ownerId`: signed and expiring
- * (lib/social/connect-token.ts). Only ever minted for the caller's own
+ * (lib/posting/connect-token.ts). Only ever minted for the caller's own
  * account; for a pipeline someone else owns there is no link to hand out.
  */
 function connectUrlFor(ownerId: string, callerId: string): string {

@@ -13,7 +13,7 @@ import {
 	requireMeshDestination,
 } from "@/lib/object/mesh-destination";
 import { outputFileOwner } from "@/lib/storage/output-destination";
-import { isPrivateImportHost } from "@/lib/sites/private-import-host";
+import { isPrivateImportHost } from "@/lib/util/private-import-host";
 import { blenderBoxReady } from "@/lib/sets/generate-room";
 import { ROOM3D_NOWHERE, room3dRunner, STUDIO_OBJECT_BAKE_TOOL, TAB_HF_STAMPS } from "@/lib/sets/room3d-route";
 import { RUN_ON_ARG } from "@/lib/mcp/scheduled-run-on";

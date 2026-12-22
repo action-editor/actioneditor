@@ -2,7 +2,7 @@ import type { AppRequest } from "@/src/web/http";
 import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { entitlementsEnforced, getEntitlements } from "@/lib/plan/entitlements-read";
-import { checkSocialConnectQuota } from "@/lib/social/connect-quota";
+import { checkSocialConnectQuota } from "@/lib/posting/connect-quota";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { getTrialMeter } from "@/lib/plan/trial-credits";
 

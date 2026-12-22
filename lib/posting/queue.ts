@@ -31,7 +31,7 @@ import {
 	publisherSchedules,
 	publisherSupports,
 } from "./types";
-import type { RequiredTextRule } from "@/lib/social/required-text-rules";
+import type { RequiredTextRule } from "@/lib/posting/required-text-rules";
 
 /** What a test swaps: the database, the publishers present, and where a clip's required text comes from. */
 export interface PostingDeps {

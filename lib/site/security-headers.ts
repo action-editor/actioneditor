@@ -70,7 +70,7 @@
  * `<meta property="csp-nonce">` its client reads back.
  *
  * API answers get nothing from here: a route that answers HTML sets its own
- * (app/api/oauth/authorize, lib/social/oauth-popup-page.ts), and in both
+ * (app/api/oauth/authorize, lib/posting/oauth-popup-page.ts), and in both
  * builds what the proxy sets would replace it.
  *
  * Pure: no imports.

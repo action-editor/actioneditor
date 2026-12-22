@@ -8,7 +8,7 @@ import { readFirstPartyInternalUserId } from "@/lib/auth/first-party-session";
 import { updatesBoxStartsTicked, visitorCountry } from "@/lib/marketing/copy";
 import { freeEditorAccessEnabled, internalUserHasEditorAccess } from "@/lib/plan/entitlements";
 import { guestEditorEnabled, isActionEditorSurface } from "@/sites";
-import { safeNextPath } from "@/lib/sites/cra-site";
+import { safeNextPath } from "@/lib/site/account-pages";
 import { searchText } from "@/src/search";
 import { googleSignInEnabled } from "@/lib/auth/google-enabled";
 import "@/app/theme/marketing.css";

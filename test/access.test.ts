@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { productReferralLink } from "../lib/affiliates/types";
-import { safeNextPath } from "../lib/sites/cra-site";
+import { safeNextPath } from "../lib/site/account-pages";
 import { schemaColumn, schemaHasRls, schemaPrivileges } from "./helpers/schema-sql";
 import {
 	ACCESS_PRODUCT_PREFIX,

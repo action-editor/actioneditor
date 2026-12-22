@@ -20,7 +20,7 @@ import { requestUpgrade } from "@/lib/plan/upgrade-offers";
 import { ghlContextQs } from "@/lib/ghl/ext-helpers";
 import { LightScope } from "@/app/(embeds)/ext/light-scope";
 import { platformAccent, platformTint } from "@/packages/actioneditor-editor/editor/platform-brand-colors";
-import { socialOAuthMessage } from "@/lib/social/oauth-message";
+import { socialOAuthMessage } from "@/lib/posting/oauth-message";
 
 /**
  * Renders an <img>, swapping to `fallback` if the image fails to load. Social

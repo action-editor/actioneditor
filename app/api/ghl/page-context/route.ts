@@ -8,7 +8,7 @@ import {
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { linkedToSubaccount, pickableFromSubaccount, recordSubaccountUser } from "@/lib/ghl/subaccount-links";
 import { getGhlLocationActivation } from "@/lib/ghl/location-activation";
-import { canConnectSocialAccounts } from "@/lib/social/connect-entitlement";
+import { canConnectSocialAccounts } from "@/lib/posting/connect-entitlement";
 import { internalUserHasEditorAccess } from "@/lib/plan/entitlements";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { visibleTemplateOrFilter } from "@/lib/editor/template-routes";

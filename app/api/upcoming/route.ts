@@ -6,7 +6,7 @@ import { listSharedPipelines } from "@/lib/pipeline/access";
 import { normalizePipelineAgent } from "@/lib/pipeline/agent/settings";
 import { pausedWakeKinds, projectUpcomingWakes } from "@/lib/pipeline/agent/upcoming-wakes";
 import { listScheduledCalls } from "@/lib/mcp/scheduled-calls-edit";
-import { readPostingSchedule } from "@/lib/social/posting-schedule";
+import { readPostingSchedule } from "@/lib/posting/schedule";
 
 /**
  * GET /api/upcoming?days=7

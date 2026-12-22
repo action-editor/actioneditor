@@ -3,7 +3,7 @@ import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { resolvePipelineQueueActor, PipelineAccessError } from "@/lib/pipeline/access";
-import { readPostingSchedule } from "@/lib/social/posting-schedule";
+import { readPostingSchedule } from "@/lib/posting/schedule";
 import { isQueueItemPaused } from "@/lib/pipeline/queue-pause";
 import { waitingOrderToWrite } from "@/lib/pipeline/waiting-order";
 
@@ -137,7 +137,7 @@ export async function POST(request: AppRequest) {
 		.map((s) => new Date(s.scheduled_for as string));
 
 	// ── 3. Compute new slot times for the reordered items ────────────────────
-	const { getNextAvailableSlots } = await import("@/lib/social/schedule-utils");
+	const { getNextAvailableSlots } = await import("@/lib/posting/schedule-utils");
 	const newSlots = getNextAvailableSlots(
 		rules,
 		fixedTimes,

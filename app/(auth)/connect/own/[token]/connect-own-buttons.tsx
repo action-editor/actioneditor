@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { socialOAuthMessage } from "@/lib/social/oauth-message";
+import { socialOAuthMessage } from "@/lib/posting/oauth-message";
 
 /**
  * The connect buttons. Upload-Post: one button to its own page, which comes

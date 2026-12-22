@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getNextAvailableSlots, type PostingRules } from "../lib/social/schedule-utils";
+import { getNextAvailableSlots, type PostingRules } from "../lib/posting/schedule-utils";
 
 const eastern: PostingRules = {
 	posts_per_day: 2,

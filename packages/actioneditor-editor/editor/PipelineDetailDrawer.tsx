@@ -103,7 +103,7 @@ import {
 	emptyApiExport,
 	normalizeBulkGenerate,
 } from "@/lib/bulk-generate/types";
-import { attachRulesToProfiles, stripProfileTextRules } from "@/lib/social/publishing-profile-rules";
+import { attachRulesToProfiles, stripProfileTextRules } from "@/lib/posting/publishing-profile-rules";
 import type { LLMDetectedSegment } from "@/lib/clip/segment-detection-llm";
 import { BrowserAiModelPicker } from "../components/browser-ai/BrowserAiModelPicker";
 import type { LLMStatus } from "@/lib/llm/engine";
@@ -476,7 +476,7 @@ function buildEntriesFromSettings(
 ): PublishingProfileEntry[] {
 	if (Array.isArray(gs.publishingProfiles)) {
 		// The cards' text rules come from requiredText.rules, the one place they
-		// are stored (lib/social/publishing-profile-rules.ts). Stored profile textRules
+		// are stored (lib/posting/publishing-profile-rules.ts). Stored profile textRules
 		// are only read for an old pipeline with no requiredText yet.
 		return seedPostFlagsFromAgent(
 			seedAllVideoDefaults(

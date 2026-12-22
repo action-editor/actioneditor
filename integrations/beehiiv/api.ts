@@ -1,4 +1,4 @@
-import { getBeehiivPublicationId } from "@/lib/sites/cra-site";
+import { getBeehiivPublicationId } from "@/lib/site/account-pages";
 
 /**
  * BeeHiiv's API, as this integration uses it. Nothing here touches our

@@ -11,7 +11,7 @@ import {
 	isLocalAffiliateId,
 	localAffiliateRow,
 	pendingAccountCopies,
-} from "../lib/affiliate/local-links";
+} from "../lib/affiliate-links/local-links";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 

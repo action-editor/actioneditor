@@ -24,7 +24,7 @@ export const RESERVED_PATHS: readonly string[] = [
 	"content-rewards-ai", "developers", "document", "ext", "guest", "help", "host", "inspiration-invite", "licenses", "live",
 	"login", "mcp", "oauth", "object-invite", "plan", "plugins", "recorder", "set", "set-invite", "setup", "signup",
 	"social", "start", "storyline-invite", "team", "u", "ugc", "unlock", "upgrade", "upload", "worker", "workspace",
-	// Addresses another rule answers (proxy.ts, src/site-rules.ts, lib/sites/cra-site.ts) and the server's own
+	// Addresses another rule answers (proxy.ts, src/site-rules.ts, lib/site/account-pages.ts) and the server's own
 	"app", "assets", "experiences", "extension", "node_modules", "src",
 	// Folders under public/
 	"action-editor-demo", "avatars", "cfs-web", "desktop", "fleet-fixtures", "fonts", "generated", "graphics-previews", "landing", "lib",

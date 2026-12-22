@@ -15,7 +15,7 @@ process.env.GHL_EXT_AUTH_CLIENT_SECRET = "client-secret-1";
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("safeNextPath keeps same-site paths and refuses what a URL parser turns into another site", async () => {
-	const { safeNextPath } = await import("../lib/sites/cra-site");
+	const { safeNextPath } = await import("../lib/site/account-pages");
 	for (const ok of ["/app", "/workspace/media/editor/abc", "/app?from=guest&project=local_1", "/team/invite/x#top", "/a/b?q=1#h"]) {
 		assert.equal(safeNextPath(ok), ok, ok);
 	}

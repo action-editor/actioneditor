@@ -6,7 +6,7 @@
  * HighLevel's mapping.
  */
 import type { PipelineQueueItem } from "../../lib/pipeline/ghl-sync";
-import type { RequiredTextRule } from "../../lib/social/required-text-rules";
+import type { RequiredTextRule } from "../../lib/posting/required-text-rules";
 
 export interface PayloadCase {
 	name: string;

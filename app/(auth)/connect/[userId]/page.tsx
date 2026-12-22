@@ -3,7 +3,7 @@
 import { useTranslations } from "use-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { proxiedAvatarUrl } from "@/lib/avatar";
-import { socialOAuthMessage } from "@/lib/social/oauth-message";
+import { socialOAuthMessage } from "@/lib/posting/oauth-message";
 import { platformAccent, platformTint } from "../../../../packages/actioneditor-editor/editor/platform-brand-colors";
 import { GenericTour, TourHub } from "../../../../packages/actioneditor-editor/tour";
 import { socialConnectTour } from "../../../../packages/actioneditor-editor/tour/tour-hub-steps/social-connect-steps";
@@ -14,7 +14,7 @@ import { socialConnectTour } from "../../../../packages/actioneditor-editor/tour
  * This page can be shared as a URL with anyone. No sign-in or HighLevel
  * login is required. The user simply clicks a platform button, completes
  * the OAuth flow in the popup, and the social account is saved under the
- * owner the link's signed, expiring token names (lib/social/connect-token.ts;
+ * owner the link's signed, expiring token names (lib/posting/connect-token.ts;
  * the layout refuses a token that does not verify). The segment is still
  * called `userId` so the route keeps its place; it holds the token.
  *

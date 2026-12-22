@@ -3,7 +3,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
  * Whether this account may connect another social account through our shared
- * HighLevel: room under its plan's limit (lib/social/connect-quota.ts).
+ * HighLevel: room under its plan's limit (lib/posting/connect-quota.ts).
  */
 export async function canConnectSocialAccounts(
 	supabase: SupabaseClient,
@@ -11,7 +11,7 @@ export async function canConnectSocialAccounts(
 ): Promise<boolean> {
 	if (!internalUserId) return false;
 	// Lazy: the quota module imports plan code this module must not load eagerly.
-	const { checkSocialConnectQuota } = await import("@/lib/social/connect-quota");
+	const { checkSocialConnectQuota } = await import("@/lib/posting/connect-quota");
 	return (await checkSocialConnectQuota(supabase, internalUserId, { where: "canConnectSocialAccounts" })).allowed;
 }
 

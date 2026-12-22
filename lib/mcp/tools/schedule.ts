@@ -3,7 +3,7 @@
  * schedule and bulk auto-scheduling of approved clips.
  *
  * A pipeline's schedule is its Auto post times (Publish → Publish settings,
- * `agent.posting`), read and written through lib/posting-schedule.ts, the same
+ * `agent.posting`), read and written through lib/posting/schedule.ts, the same
  * as app/api/posting-rules. Without a pipeline, the account default is the
  * legacy posting_rules row. getNextAvailableSlots fills approved clips into the
  * next open slots, syncing each to the GHL Social Planner (via syncScheduleToGhl).
@@ -24,10 +24,10 @@ import {
 	PostingScheduleError,
 	readPostingSchedule,
 	savePipelinePostingSchedule,
-} from "@/lib/social/posting-schedule";
-import { savePostingRules } from "@/lib/social/posting-rules-save";
+} from "@/lib/posting/schedule";
+import { savePostingRules } from "@/lib/posting/rules-save";
 import { queuePauseOf } from "@/lib/pipeline/queue-pause";
-import { getNextAvailableSlots, type PostingRules } from "@/lib/social/schedule-utils";
+import { getNextAvailableSlots, type PostingRules } from "@/lib/posting/schedule-utils";
 import {
 	type JsonSchemaNode,
 	type McpToolContext,
@@ -79,7 +79,7 @@ async function resolveScheduleActor(
 
 /**
  * The effective posting schedule for an owner: the pipeline's Auto post times,
- * else the legacy rows (lib/social/posting-schedule.ts), else built-in defaults.
+ * else the legacy rows (lib/posting/schedule.ts), else built-in defaults.
  */
 async function loadRules(
 	ctx: McpToolContext,

@@ -6,7 +6,7 @@
  * it rows they loaded their own way.
  */
 
-import type { RequiredTextRule } from "@/lib/social/required-text-rules";
+import type { RequiredTextRule } from "@/lib/posting/required-text-rules";
 
 export interface QueueClipIdea {
 	title?: string;

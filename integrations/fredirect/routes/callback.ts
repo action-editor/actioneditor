@@ -1,7 +1,7 @@
 /** GET /api/fredirect/callback: fRedirect's Connect page returns here with a one-time code. */
 import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { safeNextPath } from "@/lib/sites/cra-site";
+import { safeNextPath } from "@/lib/site/account-pages";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { finishFredirectConnect } from "../connection";
 import { readFredirectState } from "../state";

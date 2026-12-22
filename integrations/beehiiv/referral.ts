@@ -1,5 +1,5 @@
 import { siteSettings } from "@/lib/site/settings";
-import { getBeehiivPublicationId } from "@/lib/sites/cra-site";
+import { getBeehiivPublicationId } from "@/lib/site/account-pages";
 import type { GhlReferralPhase, GhlReminderKind } from "@/lib/ghl/referral-access";
 import { reminderAutomationKey } from "@/lib/ghl/referral-access";
 import { type GhlSaasLevel, ghlSaasLevelFromReferral } from "@/lib/ghl/referral-level";

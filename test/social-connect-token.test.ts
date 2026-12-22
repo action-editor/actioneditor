@@ -17,7 +17,7 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 
 test("a connect token names its owner and cannot be forged, edited, reused for someone else or kept past expiry", async () => {
 	const { mintSocialConnectToken, readSocialConnectToken, socialConnectUrl, SOCIAL_CONNECT_TOKEN_TTL_MS } = await import(
-		"../lib/social/connect-token"
+		"../lib/posting/connect-token"
 	);
 	const now = Date.parse("2026-12-08T12:00:00Z");
 	const token = mintSocialConnectToken("owner-1", { now });
@@ -70,7 +70,7 @@ test("a connect token names its owner and cannot be forged, edited, reused for s
 });
 
 test("without a session, an account id in the body or address names nobody", async () => {
-	const { mintSocialConnectToken, resolveConnectOwner } = await import("../lib/social/connect-token");
+	const { mintSocialConnectToken, resolveConnectOwner } = await import("../lib/posting/connect-token");
 	// The old way in: no session, forUserId in the body. There is nothing to read it from any more.
 	assert.equal(resolveConnectOwner({ sessionUserId: null }), null);
 	assert.equal(resolveConnectOwner({ sessionUserId: null, connectToken: "victim-user-id" }), null);
@@ -106,7 +106,7 @@ test("without a session, an account id in the body or address names nobody", asy
 });
 
 test("a HighLevel accountId belongs to whoever saved it first, unless they shared it", async () => {
-	const { checkAccountIdClaim } = await import("../lib/social/connect-token");
+	const { checkAccountIdClaim } = await import("../lib/posting/connect-token");
 	const db = fakeTables({
 		user_social_connections: [
 			{ id: "c-b", user_id: "B", ghl_account_id: "acct-b", ghl_location_id: "LOC" },
@@ -138,7 +138,7 @@ test("other people's HighLevel account ids are not listed", () => {
 });
 
 test("the OAuth popup's error page escapes what it shows and checks the platform first", async () => {
-	const { escapeHtml, oauthPopupErrorPage, OAUTH_POPUP_ERROR_HEADERS } = await import("../lib/social/oauth-popup-page");
+	const { escapeHtml, oauthPopupErrorPage, OAUTH_POPUP_ERROR_HEADERS } = await import("../lib/posting/oauth-popup-page");
 	assert.equal(escapeHtml(`<img src=x onerror="alert(1)">'&\``), "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&#39;&amp;&#96;");
 	const html = oauthPopupErrorPage("<script>t()</script>", `"><script>alert(document.cookie)</script>`);
 	assert.ok(!html.includes("<script>"), "no script from the input");
@@ -147,7 +147,7 @@ test("the OAuth popup's error page escapes what it shows and checks the platform
 	assert.match(OAUTH_POPUP_ERROR_HEADERS["Content-Type"], /^text\/html/);
 	assert.equal(OAUTH_POPUP_ERROR_HEADERS["X-Content-Type-Options"], "nosniff");
 
-	const { isSocialConnectPlatform } = await import("../lib/social/connect-token");
+	const { isSocialConnectPlatform } = await import("../lib/posting/connect-token");
 	assert.equal(isSocialConnectPlatform("tiktok"), true);
 	for (const bad of ["<script>", "Facebook", "x", "", undefined]) assert.equal(isSocialConnectPlatform(bad), false, String(bad));
 
@@ -159,7 +159,7 @@ test("the OAuth popup's error page escapes what it shows and checks the platform
 });
 
 test("pages act only on messages from the popup they opened, from our origin or HighLevel's", async () => {
-	const { isTrustedSocialOAuthOrigin, socialOAuthMessage } = await import("../lib/social/oauth-message");
+	const { isTrustedSocialOAuthOrigin, socialOAuthMessage } = await import("../lib/posting/oauth-message");
 	const own = "https://www.actioneditor.com";
 	const popup = { name: "popup" };
 	const data = { page: "social_media_posting", actionType: "close", platform: "tiktok", accountId: "a1" };

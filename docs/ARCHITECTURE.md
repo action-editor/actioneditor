@@ -66,10 +66,14 @@ the feature it belongs to; there are no loose files in `lib/` (`test/lib-feature
   `bulk-generate/`, `clip/`, `cards/`, `linking/`, `inspiration/`, `rss/`, `website/`, `workflow/`,
   `project-bundle/`,
   `local-web-sources/`.
-- **Publishing:** `social/`, `livestream/`, `share/`, `following/`. Short links live in fRedirect,
-  its own app; this one is a client of it (`integrations/fredirect/`).
+- **Publishing:** `posting/` (posting to social accounts, below), `social/` (social review plans and
+  boards, and the AI that writes a clip's social copy), `livestream/`, `share/`, `following/`. Short
+  links live in fRedirect, its own app; this one is a client of it (`integrations/fredirect/`).
 - **Accounts and money:** `auth/`, `account/`, `experience/`, `team/`, `plan/` (tiers,
-  entitlements, trials, upgrades), `affiliate/`, `upload/`, `storage/`, `my-files/`.
+  entitlements, trials, upgrades), `payments/` (what we sell and the record of what was paid; each payment
+  method is an integration), `affiliates/` (the site's own referral program: codes, ledger, payouts),
+  `affiliate-links/` (the affiliate links a creator promotes, `/api/affiliate-links`), `upload/`,
+  `storage/`, `my-files/`.
 - **Jobs and workers:** `mcp/` (the MCP server and the `mcp_jobs` queue; see its `AGENTS.md`),
   `fleet/` (GPU and browser workers; see its `AGENTS.md`), `job/`, `gpu/`,
   `agent-bridge/`, `oauth/` (the app's own OAuth server for MCP clients), `recorder/`, `device/`,
@@ -94,14 +98,14 @@ the feature it belongs to; there are no loose files in `lib/` (`test/lib-feature
   queue's schedule / move / cancel in `queue.ts`, posting now in `lib/pipeline/post.ts` and
   `direct.ts`, the one post history `publish_receipts` in `receipts.ts`, a person's own key in
   `publisher_connections` through `connections.ts`, `/api/posting/connections`, Settings →
-  Keys). People post through their own accounts: the install's shared HighLevel location is
-  off unless `HIGHLEVEL_HOSTED_POSTING=1` (`hosted.ts`). Each publisher is a plugin behind `lib/posting/types.ts`:
+  Keys; connecting accounts in `connect-*.ts` and `oauth-*.ts`, the posting schedule in `schedule.ts`,
+  `schedule-utils.ts` and `rules-save.ts`, required text in `required-text-rules.ts`). People post
+  through their own accounts: the install's shared HighLevel location is off unless `HIGHLEVEL_HOSTED_POSTING=1` (`hosted.ts`). Each publisher is a plugin behind `lib/posting/types.ts`:
   `integrations/highlevel` and `integrations/upload-post`, listed in `lib/posting/publishers.ts`.
   `lib/pipeline/ghl-sync.ts` keeps the old function names as shims.
-- **Sites:** the site itself is in `sites/`. Two leftovers stay in `lib/sites/`: `cra-site.ts`
-  (the old Content Rewards domains: what forwards to actioneditor.com and what stays on them;
-  kept as is for now) and `site-metadata.ts` (metadata for the TanStack root, taking the site's
-  from `@/sites`). `private-import-host.ts` there is an address guard for imports, not a site.
+- **Sites:** the site itself is in `sites/`. `lib/site/` is what its operator sets in /admin (address,
+  forwarding domains, design, links, plugin directory), the headers and metadata every page starts from,
+  and the values the sign-in and account pages share (`account-pages.ts`).
 - **Shared plumbing:** `supabase/` (clients for browser, server and service role), `email/` (the
   app's own email: `sendEmail()` and what a bounce means; Resend is the transport), `marketing/`
   (marketing audiences: consent, the events providers such as BeeHiiv and HighLevel act on, and
@@ -118,7 +122,7 @@ the feature it belongs to; there are no loose files in `lib/` (`test/lib-feature
 browser / HighLevel iframe / worker box / AI client
         │
         ▼
-proxy.ts ── desktop guard; old domains → forwarded (lib/sites/cra-site.ts);
+proxy.ts ── desktop guard; other domains → forwarded (lib/site/forward-hosts.ts);
         │   the site's front door: / → guest editor or sign-up (sites/, frontDoorPath())
         ▼
 app/…/page.tsx, app/api/…/route.ts (or src/routes/… under TanStack Start)

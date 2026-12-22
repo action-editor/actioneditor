@@ -667,7 +667,7 @@ export async function ghlFetchForPosting(
 	const supabase = getSupabase();
 	if (creating) {
 		// A new post on the shared location needs a plan that posts there, or accounts a paid owner shared.
-		const { checkSharedPosting, postBodyAccountIds } = await import("@/lib/social/shared-posting-plan");
+		const { checkSharedPosting, postBodyAccountIds } = await import("@/lib/posting/shared-posting-plan");
 		const access = await checkSharedPosting(supabase, userId, postBodyAccountIds(options?.body));
 		if (!access.ok) {
 			return new Response(JSON.stringify({ error: access.error, code: "shared_posting_needs_plan" }), {

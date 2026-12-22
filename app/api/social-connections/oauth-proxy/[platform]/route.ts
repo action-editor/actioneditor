@@ -4,8 +4,8 @@ import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { getValidLocationToken } from "@/lib/ghl";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { isSocialConnectPlatform, resolveConnectOwner } from "@/lib/social/connect-token";
-import { OAUTH_POPUP_ERROR_HEADERS, oauthPopupErrorPage as errorPage } from "@/lib/social/oauth-popup-page";
+import { isSocialConnectPlatform, resolveConnectOwner } from "@/lib/posting/connect-token";
+import { OAUTH_POPUP_ERROR_HEADERS, oauthPopupErrorPage as errorPage } from "@/lib/posting/oauth-popup-page";
 import { requireSharedGhlLocationId } from "@/lib/ghl/shared-location";
 
 /**
@@ -25,7 +25,7 @@ const GHL_API_BASE =
  * (which can't be set via window.open()). The flow:
  *
  *   1. Know who it is for: the signed-in session, or a signed connect token
- *      (`?t=`, lib/social/connect-token.ts) from the shareable /connect/<token>
+ *      (`?t=`, lib/posting/connect-token.ts) from the shareable /connect/<token>
  *      page. An account id on its own (the old `?for_user=`) is not accepted.
  *   2. Get a valid location token for the shared HighLevel location
  *   3. Fetch GHL's OAuth start endpoint server-side with proper auth

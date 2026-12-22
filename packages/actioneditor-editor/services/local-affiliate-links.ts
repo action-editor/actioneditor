@@ -1,7 +1,7 @@
 /**
  * Affiliate links a guest keeps in this browser: IndexedDB
  * (`openreel-local-affiliate-links`) in place of /api/affiliate-links. The
- * checks and the row shape are in lib/affiliate/local-links.ts. The
+ * checks and the row shape are in lib/affiliate-links/local-links.ts. The
  * Monetization dialog's Affiliate tab writes them, a pipeline's Call to action
  * offers them, and after sign-up the Affiliate tab offers to copy them to the
  * account.
@@ -15,7 +15,7 @@ import {
 	LOCAL_AFFILIATE_LINKS_CHANGED_EVENT,
 	type LocalAffiliateLinkRow,
 	localAffiliateRow,
-} from "@/lib/affiliate/local-links";
+} from "@/lib/affiliate-links/local-links";
 
 const DB_NAME = "openreel-local-affiliate-links";
 const DB_VERSION = 1;

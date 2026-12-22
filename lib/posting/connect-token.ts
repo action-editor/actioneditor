@@ -1,5 +1,5 @@
 /**
- * lib/social/connect-token.ts — who a social account is being connected FOR,
+ * lib/posting/connect-token.ts — who a social account is being connected FOR,
  * on our shared HighLevel location, when the person connecting is not signed in.
  *
  * An account owner can send someone a link (`/connect/<token>`) to connect a

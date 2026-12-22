@@ -8,7 +8,7 @@ import { scheduleRefusal } from "@/lib/posting/schedule-check";
 import { CLAIM_LEASE_MS } from "@/lib/clip/claim";
 import { assertPipelineAccess, resolvePipelineQueueActor, getPipelineMembership, PipelineAccessError } from "@/lib/pipeline/access";
 import { loadRulesForQueueItem } from "@/lib/clip/copy-context-db";
-import { applyRulesToSocialMeta, readdedNote } from "@/lib/social/required-text-rules";
+import { applyRulesToSocialMeta, readdedNote } from "@/lib/posting/required-text-rules";
 import { queuePauseOf, resumeTimeOf, withQueuePause, withoutQueuePause } from "@/lib/pipeline/queue-pause";
 
 /**
@@ -814,8 +814,8 @@ export async function PATCH(request: AppRequest) {
 		if (canAutoSchedule) {
 			try {
 				// The pipeline's Auto post times (Publish settings), else the
-				// legacy posting_rules rows (lib/social/posting-schedule.ts).
-				const { readPostingSchedule } = await import("@/lib/social/posting-schedule");
+				// legacy posting_rules rows (lib/posting/schedule.ts).
+				const { readPostingSchedule } = await import("@/lib/posting/schedule");
 				const rules = await readPostingSchedule(supabase, effectiveUserId, data.pipeline_id);
 
 				console.log(`[pipeline-queue] Posting schedule for ${id}:`, {
@@ -843,7 +843,7 @@ export async function PATCH(request: AppRequest) {
 					// Compute several candidate slots so we can retry if another
 					// device grabs the same slot first (the partial unique index
 					// uq_pipeline_queue_scheduled_slot enforces no double-booking).
-					const { getNextAvailableSlots } = await import("@/lib/social/schedule-utils");
+					const { getNextAvailableSlots } = await import("@/lib/posting/schedule-utils");
 					const candidates = getNextAvailableSlots(rules as Parameters<typeof getNextAvailableSlots>[0], takenTimes, 5);
 
 					console.log(`[pipeline-queue] Slot calculation for ${id}:`, {

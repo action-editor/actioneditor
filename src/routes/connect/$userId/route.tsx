@@ -4,8 +4,8 @@ import { useTranslations } from "use-intl";
 import { UpgradePlanGrid } from "@/components/upgrade-plan-grid";
 import { plansOnSale } from "@/lib/plan/tiers";
 import { hostedPostingEnabled, POSTING_KEYS_PATH } from "@/lib/posting/hosted";
-import { canConnectSocialAccounts } from "@/lib/social/connect-entitlement";
-import { readSocialConnectToken } from "@/lib/social/connect-token";
+import { canConnectSocialAccounts } from "@/lib/posting/connect-entitlement";
+import { readSocialConnectToken } from "@/lib/posting/connect-token";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { headFromMetadata } from "@/src/web/metadata";
 import { getTranslations } from "@/src/web/intl-server";
@@ -15,7 +15,7 @@ import { getTranslations } from "@/src/web/intl-server";
  * HighLevel, in Settings, unless this install offers its shared HighLevel
  * location (lib/posting/hosted.ts): when it does not, the page says so before
  * the link is read. The segment (still called userId) is a signed,
- * expiring connect token naming the owner (lib/social/connect-token.ts); old
+ * expiring connect token naming the owner (lib/posting/connect-token.ts); old
  * links with a bare account id, forged and expired ones show "this link no
  * longer works". Then whether the owner's plan lets it connect social
  * accounts: the page under it is shown when it does, the plans when it does

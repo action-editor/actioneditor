@@ -3,7 +3,7 @@ import type { EditorCapabilities } from "@/lib/plan/upgrade-offers";
 import { isUserEntitled, type EntitlementReason } from "@/lib/plan/user-entitlement";
 import { listActivePlanMemberships } from "@/lib/plan/entitlements";
 import { pickHighestTier } from "@/lib/plan/tiers";
-import { canConnectSocialAccounts } from "@/lib/social/connect-entitlement";
+import { canConnectSocialAccounts } from "@/lib/posting/connect-entitlement";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 export interface EditorBilling {

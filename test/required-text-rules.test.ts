@@ -13,7 +13,7 @@ import {
 	type RequiredTextRule,
 	ruleFieldFor,
 	stripRuleEchoes,
-} from "../lib/social/required-text-rules";
+} from "../lib/posting/required-text-rules";
 import { pipelineRulesFromSettings } from "../lib/clip/copy-context";
 
 // The live QA rule from pipeline da73a110 (2026-11-08).

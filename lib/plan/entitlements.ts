@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { freeEditorAccessEnabled } from "@/lib/sites/cra-site";
+import { freeEditorAccessEnabled } from "@/lib/site/account-pages";
 import {
 	activeLifetimeLicenseForUser,
 	getLifetimePlan,
@@ -248,7 +248,7 @@ async function readStoredEntitlementRow(
  * is gated by feature (lib/plan/entitlements-read.ts) and storage by cap
  * (lib/storage/usage.ts), so letting Free in costs only what Free is allowed.
  */
-export { freeEditorAccessEnabled } from "@/lib/sites/cra-site";
+export { freeEditorAccessEnabled } from "@/lib/site/account-pages";
 
 /**
  * Whether this account may open the editor: a paid row, free access on, or an

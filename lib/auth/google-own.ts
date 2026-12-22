@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SignInContext } from "@/lib/auth/app";
 import { isInstallOwner } from "@/lib/auth/admin";
 import { siteSettings } from "@/lib/site/settings";
-import { safeNextPath } from "@/lib/sites/cra-site";
+import { safeNextPath } from "@/lib/site/account-pages";
 
 /**
  * Google sign-in run by this app, for a Supabase project whose Google

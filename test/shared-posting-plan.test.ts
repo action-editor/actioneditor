@@ -1,5 +1,5 @@
 /**
- * Who may post where (lib/social/shared-posting-plan.ts, lib/ghl/index.ts
+ * Who may post where (lib/posting/shared-posting-plan.ts, lib/ghl/index.ts
  * ghlFetchForPosting, BulkGenerateSection, LocalPostsPanel): guests, Free and
  * paid all generate; posting for them needs their own HighLevel (any plan) or
  * a paid plan's accounts on our shared location. A Free account left with
@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { isCreatePostCall, postingTokenSource } from "../lib/ghl";
 import { SHARED_GHL_LOCATION_ID } from "./helpers/shared-location";
-import { postBodyAccountIds, sharedPostingAllowed } from "../lib/social/shared-posting-plan";
+import { postBodyAccountIds, sharedPostingAllowed } from "../lib/posting/shared-posting-plan";
 import { toReviewNote } from "../packages/actioneditor-editor/editor/LocalPostsPanel";
 
 // This site's shared HighLevel location, as Action Editor's own sites set it.
@@ -60,7 +60,7 @@ test("the shared location's posts go through the plan check; the user's own High
 	const check = fn.indexOf("checkSharedPosting(");
 	assert.ok(ownReturn > 0 && check > ownReturn, "own HighLevel returns before the plan check");
 	assert.match(fn, /status: 402/);
-	assert.match(read("lib/social/shared-posting-plan.ts"), /if \(!entitlementsEnforced\(\)\) \{\s*console\.warn\("\[social\] would deny post"/);
+	assert.match(read("lib/posting/shared-posting-plan.ts"), /if \(!entitlementsEnforced\(\)\) \{\s*console\.warn\("\[social\] would deny post"/);
 });
 
 test("To review says posting needs your own HighLevel or a paid plan", () => {

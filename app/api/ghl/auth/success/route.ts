@@ -1,5 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
-import { escapeHtml } from "@/lib/social/oauth-popup-page";
+import { escapeHtml } from "@/lib/posting/oauth-popup-page";
 import { standaloneCss } from "@/lib/theme/standalone-page";
 
 /**

@@ -127,7 +127,7 @@ export function gateNeed(ent: DirectorEntitlements | null, need: DirectorNeed): 
 	if (need === "hosted_account") {
 		// The limit is per platform and this need names none: only a plan with
 		// no hosted accounts at all is gated here. A full platform is refused,
-		// with its name, by the connect itself (lib/social/connect-quota.ts).
+		// with its name, by the connect itself (lib/posting/connect-quota.ts).
 		if (ent.maxHostedSocialAccounts !== 0) return null;
 		return {
 			feature,

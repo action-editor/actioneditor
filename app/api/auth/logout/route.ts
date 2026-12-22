@@ -1,5 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
-import { safeNextPath } from "@/lib/sites/cra-site";
+import { safeNextPath } from "@/lib/site/account-pages";
 import { clearSessionCookieHeaders } from "@/lib/ghl/sso";
 
 /** Clears the first-party session and returns to a same-site path. */

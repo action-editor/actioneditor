@@ -20,7 +20,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { newestRulesFirst } from "@/lib/social/posting-rules-save";
+import { newestRulesFirst } from "@/lib/posting/rules-save";
 
 type Settings = Record<string, unknown>;
 

@@ -10,7 +10,7 @@
  * posts. The plugin (integrations/<id>) owns everything that knows the vendor.
  *
  * Accounts held this way are the person's own: they never count toward the
- * plan's social account limit (lib/social/connect-quota.ts counts the shared
+ * plan's social account limit (lib/posting/connect-quota.ts counts the shared
  * HighLevel location only) and post on any plan.
  *
  * Server only.

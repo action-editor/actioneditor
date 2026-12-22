@@ -5,7 +5,7 @@ import { authSignInErrorMessage, type SignInContext } from "@/lib/auth/app";
 import { normalizeAuthEmail } from "@/lib/auth/app-user";
 import { guestCheckoutCaller, guestCheckoutRateLimited } from "@/lib/payments/guest-checkout";
 import { wantsContentRewardsUpdates } from "@/lib/marketing/copy";
-import { safeNextPath } from "@/lib/sites/cra-site";
+import { safeNextPath } from "@/lib/site/account-pages";
 
 /**
  * What the Supabase Auth route handlers share: the JSON body, the sign-in

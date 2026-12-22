@@ -86,7 +86,7 @@ test("posting paths use ghlFetchForPosting; raw proxies keep the strict ghlFetch
 });
 
 test("only shared-location accounts count toward the plan's social limit", () => {
-	assert.match(read("lib/social/connect-quota.ts"), /\.eq\("ghl_location_id", requireSharedGhlLocationId\(\)\)/);
+	assert.match(read("lib/posting/connect-quota.ts"), /\.eq\("ghl_location_id", requireSharedGhlLocationId\(\)\)/);
 });
 
 test("signing in to HighLevel imports its accounts", () => {

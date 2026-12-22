@@ -13,7 +13,7 @@
  * (test/cross-site-guard.test.ts) and loaded by the proxy on any runtime.
  */
 
-import { FIRST_PARTY_SESSION_COOKIE } from "@/lib/sites/cra-site";
+import { FIRST_PARTY_SESSION_COOKIE } from "@/lib/site/account-pages";
 
 /** The session cookie the API trusts (the same name as `SESSION_COOKIE` in lib/ghl/sso.ts). */
 export const GUARDED_SESSION_COOKIE = FIRST_PARTY_SESSION_COOKIE;

@@ -20,7 +20,7 @@
  * reconnecting one of them is allowed; only adding another is not. On Free
  * (a limit of 0) they stay connected but do not post: posting through the
  * shared location needs a plan that connects accounts there
- * (lib/social/shared-posting-plan.ts); their own HighLevel posts on any plan.
+ * (lib/posting/shared-posting-plan.ts); their own HighLevel posts on any plan.
  *
  * Shadow mode (ENTITLEMENTS_ENFORCE=0) logs `[social] would deny` and
  * allows.

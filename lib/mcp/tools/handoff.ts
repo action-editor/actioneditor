@@ -12,7 +12,7 @@
  *     that starts an upload through it (lib/upload/auth.ts, lib/upload/link-ledger.ts).
  *   - `account_record_link` — signed recorder token, already project-scoped
  *     (lib/recorder/auth.ts).
- *   - `account_connect_link` — signed and expiring (lib/social/connect-token.ts):
+ *   - `account_connect_link` — signed and expiring (lib/posting/connect-token.ts):
  *     whoever holds it can connect social accounts INTO the caller's account,
  *     so an account id on its own is not enough. It carries no budget, unlike
  *     the upload link: the platform's own login still does the authenticating.
@@ -20,7 +20,7 @@
 
 import { requireAppOrigin } from "@/lib/site/app-origin";
 import { hostedPostingEnabled, POSTING_KEYS_PATH } from "@/lib/posting/hosted";
-import { socialConnectUrl } from "@/lib/social/connect-token";
+import { socialConnectUrl } from "@/lib/posting/connect-token";
 import {
 	assertPipelineAccess,
 	PipelineAccessError,

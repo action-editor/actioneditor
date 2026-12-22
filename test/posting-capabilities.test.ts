@@ -13,7 +13,7 @@ import { allPublisherConnects, publisherConnect } from "../lib/posting/connectio
 import { HOSTED_POSTING_ENDED_MESSAGE, hostedPostingEnabled } from "../lib/posting/hosted";
 import { ALL_PUBLISHERS, describePublishers, knownPublisher, publisherFor, publisherLabel, summarizePostPayload } from "../lib/posting/publishers";
 import { LEGACY_DEFAULT_PUBLISHER, type Publisher, publisherIdOf, publisherSchedules } from "../lib/posting/types";
-import { postSummaryOf, toPlannerPost } from "../lib/social/planner-targets";
+import { postSummaryOf, toPlannerPost } from "../lib/posting/planner-targets";
 
 process.env.GHL_SHARED_SECRET ||= "test-secret-for-connect-links";
 
@@ -109,7 +109,7 @@ test("labels and post summaries come from the publishers and match the old map a
 		null,
 		"text",
 	];
-	// The old parser, as it was in lib/social/planner-targets.ts.
+	// The old parser, as it was in lib/posting/planner-targets.ts.
 	const old = (payload: unknown): string => {
 		if (!payload || typeof payload !== "object") return "";
 		const p = payload as Record<string, unknown>;
@@ -233,7 +233,7 @@ test("no publisher id is written into the core seam", () => {
 		"lib/posting/direct.ts",
 		"lib/posting/publishers.ts",
 		"lib/posting/queue.ts",
-		"lib/social/planner-targets.ts",
+		"lib/posting/planner-targets.ts",
 		"components/posting-connections.tsx",
 		"app/api/social-connections/route.ts",
 		"lib/mcp/tools/accounts.ts",

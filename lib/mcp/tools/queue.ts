@@ -11,9 +11,9 @@ import {
 } from "@/lib/pipeline/access";
 import { canQueueSchedule, GHL_SCHEDULE_BUFFER_MS } from "@/lib/ghl/schedule-decisions";
 import { postPipelineQueueItem, PipelinePostError } from "@/lib/pipeline/post";
-import { readPostingSchedule } from "@/lib/social/posting-schedule";
+import { readPostingSchedule } from "@/lib/posting/schedule";
 import { loadRulesForQueueItem } from "@/lib/clip/copy-context-db";
-import { readdedNote } from "@/lib/social/required-text-rules";
+import { readdedNote } from "@/lib/posting/required-text-rules";
 import { type CopyTarget, hasOwnText, layerAt, type PostCopy, readCopy, resolveCopy, setLayer, writeCopy } from "@/lib/posting/copy";
 import { applyRulesToCopy } from "@/lib/posting/copy-rules";
 import { allPlatforms } from "@/lib/posting/platforms";
@@ -1099,7 +1099,7 @@ export const queueTools: ToolDef[] = [
 				.filter((s) => !orderedIds.includes(s.id as string))
 				.map((s) => new Date(s.scheduled_for as string));
 
-			const { getNextAvailableSlots } = await import("@/lib/social/schedule-utils");
+			const { getNextAvailableSlots } = await import("@/lib/posting/schedule-utils");
 			const newSlots = getNextAvailableSlots(
 				rules,
 				fixedTimes,

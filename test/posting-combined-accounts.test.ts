@@ -11,7 +11,7 @@ import { SHARED_GHL_LOCATION_ID } from "./helpers/shared-location";
 import { loadPostingAccounts, type PostingAccountRow, postingAbility, toListedAccounts } from "../lib/posting/accounts";
 import { HOSTED_POSTING_ENDED_MESSAGE } from "../lib/posting/hosted";
 import { postKindOf } from "../lib/posting/post-kind";
-import { postSummaryOf, toPlannerPost } from "../lib/social/planner-targets";
+import { postSummaryOf, toPlannerPost } from "../lib/posting/planner-targets";
 import { resolvePost } from "../lib/posting/resolve-post";
 import { fakeTables } from "./helpers/fake-tables";
 

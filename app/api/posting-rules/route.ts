@@ -3,12 +3,12 @@ import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { resolvePipelineQueueActor, PipelineAccessError } from "@/lib/pipeline/access";
-import { savePostingRules } from "@/lib/social/posting-rules-save";
+import { savePostingRules } from "@/lib/posting/rules-save";
 import {
 	PostingScheduleError,
 	readPostingSchedule,
 	savePipelinePostingSchedule,
-} from "@/lib/social/posting-schedule";
+} from "@/lib/posting/schedule";
 
 /**
  * Posting schedule API

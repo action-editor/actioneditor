@@ -111,7 +111,7 @@ test("the authorize GET mints nothing: it opens the consent page with a signed r
 test("signed out, the consent page sends to sign-in with a safe next back to itself", async () => {
 	const { authorize, requestFrom } = await setup();
 	const { highLevelConsentView } = await import("../lib/ghl/external-auth-consent-page");
-	const { safeNextPath } = await import("../lib/sites/cra-site");
+	const { safeNextPath } = await import("../lib/site/account-pages");
 	const token = requestFrom(await authorize(new URLSearchParams({ redirect_uri: CALLBACK, state: "s" }).toString()));
 
 	const view = await highLevelConsentView({ query: `?request=${token}`, cookie: null, postTo: "/api/ext-auth/consent" });

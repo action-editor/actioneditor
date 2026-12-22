@@ -21,8 +21,8 @@ import {
 } from "@/lib/pipeline/brand-guide";
 import { absorbDeprecatedPreset } from "@/lib/bulk-generate/absorb-preset";
 import { withoutIngestTokens } from "@/lib/bulk-generate/merge-ingest";
-import type { RequiredTextRule } from "@/lib/social/required-text-rules";
-import { foldProfileTextRules, stripProfileTextRules } from "@/lib/social/publishing-profile-rules";
+import type { RequiredTextRule } from "@/lib/posting/required-text-rules";
+import { foldProfileTextRules, stripProfileTextRules } from "@/lib/posting/publishing-profile-rules";
 import { pipelineRulesFromSettings } from "@/lib/clip/copy-context";
 import { compactValue, VERBOSE_PROP, wantsVerbose } from "../compact";
 import {

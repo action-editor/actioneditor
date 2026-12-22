@@ -1,7 +1,7 @@
 /** GET /api/fredirect/connect?next=/path: sends the signed-in person to fRedirect's Connect page. */
 import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { safeNextPath } from "@/lib/sites/cra-site";
+import { safeNextPath } from "@/lib/site/account-pages";
 import { fredirectConnectUrl } from "../connection";
 import { signFredirectState } from "../state";
 

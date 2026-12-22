@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readOwnerRules, savePostingRules } from "@/lib/social/posting-rules-save";
+import { readOwnerRules, savePostingRules } from "@/lib/posting/rules-save";
 import { clipTools } from "@/lib/mcp/tools/clips";
 import { generationTools } from "@/lib/mcp/tools/generation";
 import { guidedTools } from "@/lib/mcp/tools/guided";
@@ -58,7 +58,7 @@ const libs = [
 	"lib/pipeline/duplicate.ts",
 	"lib/pipeline/ghl-sync.ts",
 	"lib/pipeline/post.ts",
-	"lib/social/posting-rules-save.ts",
+	"lib/posting/rules-save.ts",
 	"lib/social/pipeline.ts",
 	"lib/social/board-actions.ts",
 	"lib/rss/feeds.ts",
@@ -81,7 +81,7 @@ assert.doesNotMatch(read("lib/pipeline/access.ts"), /experienceId/, "pipeline me
 assert.ok(!existsSync("lib/pipeline/experience-column.ts"), "the experience_id write helper is back");
 
 // Posting rules: one row per owner and pipeline, found by owner and pipeline.
-const rulesSave = read("lib/social/posting-rules-save.ts");
+const rulesSave = read("lib/posting/rules-save.ts");
 assert.doesNotMatch(rulesSave, /onConflict|\.upsert\(/, "no conflict target that names experience_id");
 assert.match(rulesSave, /\.eq\("user_id", row\.user_id\)/);
 assert.match(rulesSave, /\.is\("pipeline_id", null\)/, "the owner's default row is pipeline_id null");
@@ -218,10 +218,10 @@ assert.doesNotMatch(read("app/(workspace)/workspace/media/components/render-form
 // ── Posting rules: without the install in the filter, two installs' rows can
 // match one owner and pipeline. Every single-row read goes through
 // readOwnerRules (newest wins); a bare maybeSingle would error on two rows.
-// The readers go through readPostingSchedule (lib/social/posting-schedule.ts), which
+// The readers go through readPostingSchedule (lib/posting/schedule.ts), which
 // reads the legacy rows with readOwnerRules. ──
-assert.match(read("lib/social/posting-schedule.ts"), /readOwnerRules\(/);
-assert.doesNotMatch(read("lib/social/posting-schedule.ts"), /\.from\("posting_rules"\)/);
+assert.match(read("lib/posting/schedule.ts"), /readOwnerRules\(/);
+assert.doesNotMatch(read("lib/posting/schedule.ts"), /\.from\("posting_rules"\)/);
 for (const file of [
 	"app/api/posting-rules/route.ts",
 	"app/api/pipeline-queue/route.ts",

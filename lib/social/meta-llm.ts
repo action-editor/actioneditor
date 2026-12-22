@@ -30,7 +30,7 @@ import {
 	rulesForField,
 	stripRuleEchoes,
 	titleFieldLimit,
-} from "./required-text-rules";
+} from "../posting/required-text-rules";
 import {
 	aspectRatioIn,
 	type GroundingChoice,
@@ -222,7 +222,7 @@ export interface GenerateSocialMetaOptions {
 	visual?: string;
 	/**
 	 * Required text rules to merge with or replace generated content. The text
-	 * is added after generation (lib/social/required-text-rules.ts), exactly once, only
+	 * is added after generation (lib/posting/required-text-rules.ts), exactly once, only
 	 * in the field and platform each rule names; it is never shown to the model.
 	 */
 	requiredTextRules?: RequiredTextRule[];
@@ -729,7 +729,7 @@ export function mergeSuggestedHashtags(
 
 // ─── Required Text Post-Processing ──────────────────────────────────────────
 // Matching, exactly-once merging and source scoping live in
-// lib/social/required-text-rules.ts. A rule never targets call_to_action: CTA is not
+// lib/posting/required-text-rules.ts. A rule never targets call_to_action: CTA is not
 // posted, and a description rule there showed up three times on YouTube.
 
 type Rules = NonNullable<GenerateSocialMetaOptions["requiredTextRules"]>;

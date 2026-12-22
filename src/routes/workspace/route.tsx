@@ -13,7 +13,7 @@ import { getPlanGraceNotice } from "@/lib/plan/grace-notice";
 import { pageHasRunningExternalJobs } from "@/lib/generators/external-job-http";
 import { ExternalJobsWatcher } from "@/app/(workspace)/workspace/external-jobs-watcher";
 import { guestEditorEnabled, isActionEditorHost } from "@/sites";
-import { safeNextPath } from "@/lib/sites/cra-site";
+import { safeNextPath } from "@/lib/site/account-pages";
 import { signInReturnPath } from "@/lib/experience/app";
 import { cookies } from "@/src/web/request";
 

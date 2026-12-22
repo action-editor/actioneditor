@@ -3,7 +3,7 @@ import { getSessionUserForRequest } from "@/lib/auth/session";
 import { cancelReceipt } from "@/lib/posting/queue";
 import { listDirectPosts, receiptById } from "@/lib/posting/receipts";
 import { settleOpenReceipts } from "@/lib/posting/settle";
-import { toPlannerPost } from "@/lib/social/planner-targets";
+import { toPlannerPost } from "@/lib/posting/planner-targets";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /** The list waits this long for the services' answers; later ones show the next time it opens. */

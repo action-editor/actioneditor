@@ -3,7 +3,7 @@
  * the Monetization dialog's Affiliate tab saves their links here instead of
  * through /api/affiliate-links. This module holds the rules: the same checks
  * and messages a save gets from the routes (with the same cleaners from
- * lib/affiliate/link-fields.ts), the row a save makes, and the body that
+ * lib/affiliate-links/link-fields.ts), the row a save makes, and the body that
  * copies one to an account after sign-up. Pure and browser-safe; the rows are
  * read and written by packages/actioneditor-editor/services/local-affiliate-links.ts.
  */
@@ -16,7 +16,7 @@ import {
 	cleanAffiliatePages,
 	cleanAffiliateUrl,
 	cleanOptionalAffiliateUrl,
-} from "@/lib/affiliate/link-fields";
+} from "@/lib/affiliate-links/link-fields";
 
 /** Prefix of an affiliate link kept in this browser. */
 export const LOCAL_AFFILIATE_PREFIX = "laff_";

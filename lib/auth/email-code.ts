@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailSendingOn, sendEmail } from "@/lib/email/send";
-import { getAppExperienceName } from "@/lib/sites/cra-site";
+import { getAppExperienceName } from "@/lib/site/account-pages";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { STANDALONE_FONT, STANDALONE_LIGHT as L, STANDALONE_RADIUS, standaloneEmailButton } from "@/lib/theme/standalone-page";
 

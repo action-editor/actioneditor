@@ -6,7 +6,7 @@ import { waitUntil } from "@/lib/util/wait-until";
 import { SignupsClosedError, ensureInternalUserFromAuth, linkedInternalUserId } from "@/lib/auth/app-user";
 import { announceMarketingEvent, type MarketingEvent, setNewsletterOptIn } from "@/lib/marketing";
 import { newsletterChoiceAtSignIn } from "@/lib/marketing/copy";
-import { safeNextPath } from "@/lib/sites/cra-site";
+import { safeNextPath } from "@/lib/site/account-pages";
 import { serializeSessionCookie, signSessionCookie } from "@/lib/ghl/sso";
 import { revokeSessions } from "@/lib/auth/session-revocation";
 import { syncUserEntitlementsById } from "@/lib/plan/entitlements";

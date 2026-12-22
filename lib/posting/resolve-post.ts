@@ -14,7 +14,7 @@
  * Pure. test/posting-highlevel-payload-golden.test.ts pins what it produces.
  */
 
-import { applyRulesToPost, hashtagStringToList, type RequiredTextRule } from "@/lib/social/required-text-rules";
+import { applyRulesToPost, hashtagStringToList, type RequiredTextRule } from "@/lib/posting/required-text-rules";
 import { toHashtag, truncateAtWord } from "@/lib/social/copy-text";
 import { copyIsCurrent, readCopy, resolveCopy } from "./copy";
 import { postKindOf, postMediaUrl } from "./post-kind";

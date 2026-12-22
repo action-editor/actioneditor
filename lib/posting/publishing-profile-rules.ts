@@ -18,7 +18,7 @@
  * Pure: no browser or server imports.
  */
 
-import type { RequiredTextRule } from "@/lib/social/required-text-rules";
+import type { RequiredTextRule } from "@/lib/posting/required-text-rules";
 
 /** The rule shape a publishing-profile card holds (scope comes from the card). */
 export interface ProfileTextRuleLike {

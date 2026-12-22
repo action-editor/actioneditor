@@ -11,7 +11,7 @@ import { uploadPostPublisher } from "../integrations/upload-post";
 import { ghlFetchForPosting } from "../lib/ghl";
 import { SHARED_GHL_LOCATION_ID } from "./helpers/shared-location";
 import { HOSTED_POSTING_ENDED_CODE, HOSTED_POSTING_ENDED_MESSAGE, hostedPostingEnabled, POSTING_KEYS_PATH } from "../lib/posting/hosted";
-import { checkSocialConnectQuota, socialLimitResponse } from "../lib/social/connect-quota";
+import { checkSocialConnectQuota, socialLimitResponse } from "../lib/posting/connect-quota";
 
 // This site's shared HighLevel location, as Action Editor's own sites set it.
 process.env.GHL_SHARED_LOCATION_ID = SHARED_GHL_LOCATION_ID;
@@ -82,7 +82,7 @@ test("every way in to the shared connect flow checks the switch", () => {
 
 test("the message's affiliate addresses become links on the popup page", async () => {
 	const { linkParts } = await import("../lib/text/link-parts");
-	const { linkedHtml } = await import("../lib/social/oauth-popup-page");
+	const { linkedHtml } = await import("../lib/posting/oauth-popup-page");
 	const links = linkParts(HOSTED_POSTING_ENDED_MESSAGE).filter((p) => p.kind === "link").map((p) => (p as { href: string }).href);
 	assert.deepEqual(links, ["https://upload-post.com/?ref=TDXZ8KPC", "https://www.gohighlevel.com/?fp_ref=actioneditor"]);
 	assert.match(HOSTED_POSTING_ENDED_MESSAGE, /affiliate links/);

@@ -1,7 +1,7 @@
 import { activeEmailTransport } from "@/lib/email/transports";
 import type { OutgoingEmail } from "@/lib/email/types";
 import { guestCheckoutEmail } from "@/lib/payments/guest-checkout";
-import { getAppExperienceName } from "@/lib/sites/cra-site";
+import { getAppExperienceName } from "@/lib/site/account-pages";
 import { applyStoredSettings } from "@/lib/settings/store";
 
 /**

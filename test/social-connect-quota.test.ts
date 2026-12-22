@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countSocialProfiles, socialLimitResponse, socialQuotaAllows } from "../lib/social/connect-quota";
+import { countSocialProfiles, socialLimitResponse, socialQuotaAllows } from "../lib/posting/connect-quota";
 import { upgradeProductsForSocial } from "../lib/plan/grants";
 import { upgradeFromBody, upgradeOffersForSocial } from "../lib/plan/upgrade-offers";
 

@@ -16,13 +16,13 @@ import {
 	type ProfileLike,
 	profileTextRulesToRequired,
 	stripProfileTextRules,
-} from "../lib/social/publishing-profile-rules";
+} from "../lib/posting/publishing-profile-rules";
 import {
 	applyRulesToPost,
 	applyRulesToSocialMeta,
 	countText,
 	type RequiredTextRule,
-} from "../lib/social/required-text-rules";
+} from "../lib/posting/required-text-rules";
 import { buildPlatformSettingsFromMeta } from "../lib/social/meta-llm";
 
 // Pipeline 4a1a81fc (Sparkl), generation_settings as stored 2026-11-09.

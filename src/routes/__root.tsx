@@ -14,7 +14,7 @@ import { CheckoutHost } from "@/components/checkout-host";
 import { PUBLIC_ENV_GLOBAL, publicEnvScript, publicEnvSnapshot } from "@/lib/env/public-env";
 import { UpgradeRequiredListener } from "@/components/upgrade-required-listener";
 import type { Locale } from "@/lib/i18n/locales";
-import { siteMetadataForHost } from "@/lib/sites/site-metadata";
+import { siteMetadataForHost } from "@/lib/site/metadata";
 import { appOrigin } from "@/lib/site/app-origin";
 import { siteName } from "@/lib/site/name";
 import { setPublicSite } from "@/lib/site/public-site";

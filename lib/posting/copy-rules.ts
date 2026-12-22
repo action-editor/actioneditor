@@ -6,7 +6,7 @@
  * per account as the final guarantee (lib/posting/resolve-post.ts).
  */
 
-import { applyRulesToPost, type RequiredTextRule } from "@/lib/social/required-text-rules";
+import { applyRulesToPost, type RequiredTextRule } from "@/lib/posting/required-text-rules";
 import { type CopyLayer, hasOwnText, type PostCopy } from "./copy";
 
 function applyToLayer(

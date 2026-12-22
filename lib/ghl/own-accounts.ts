@@ -8,7 +8,7 @@
  * location the user has linked by signing in to HighLevel, with
  * `ghl_location_id` set to that location. They post with the user's own link
  * (ghlFetch), never count toward the plan's social limit
- * (lib/social/connect-quota.ts counts the shared location only), and are
+ * (lib/posting/connect-quota.ts counts the shared location only), and are
  * imported after HighLevel sign-in and whenever Social Accounts asks.
  *
  * Accounts later removed in HighLevel are reported as `missing`, not deleted:

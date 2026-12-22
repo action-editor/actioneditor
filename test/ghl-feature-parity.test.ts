@@ -14,11 +14,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
 
 test("canConnectSocialAccounts is the plan's social limit — never has_upgraded or a trial", () => {
-	const entitlement = read("lib/social/connect-entitlement.ts");
+	const entitlement = read("lib/posting/connect-entitlement.ts");
 	assert.match(entitlement, /checkSocialConnectQuota/);
 	assert.equal(entitlement.includes("has_upgraded:"), false);
 	assert.doesNotMatch(entitlement, /trial/i);
-	// The connect route checks the plan's social limit itself (lib/social/connect-quota.ts).
+	// The connect route checks the plan's social limit itself (lib/posting/connect-quota.ts).
 	assert.match(read("app/api/social-connections/route.ts"), /checkSocialConnectQuota/);
 	assert.match(read("src/routes/connect/$userId/route.tsx"), /canConnectSocialAccounts/);
 	assert.match(

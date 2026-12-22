@@ -3,7 +3,7 @@
  *
  * Auto-posting, posting now and scheduling go through the user's own
  * HighLevel on any plan, Free included, or through the social accounts a paid
- * plan connects on our shared location (lib/social/connect-quota.ts). Free
+ * plan connects on our shared location (lib/posting/connect-quota.ts). Free
  * connects none there, so the only way a Free account still has accounts on
  * it is a downgrade: those stay connected, but do not post until the plan
  * connects accounts there again.
@@ -18,7 +18,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { entitlementsEnforced } from "@/lib/plan/entitlements-read";
-import { hostedSocialLimit } from "@/lib/social/connect-quota";
+import { hostedSocialLimit } from "@/lib/posting/connect-quota";
 import { requireSharedGhlLocationId } from "@/lib/ghl/shared-location";
 
 export const SHARED_POSTING_NEEDS_PLAN =

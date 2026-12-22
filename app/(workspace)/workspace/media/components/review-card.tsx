@@ -1,6 +1,6 @@
 "use client";
 
-import { containsText } from "@/lib/social/required-text-rules";
+import { containsText } from "@/lib/posting/required-text-rules";
 import { createContext, useState, useEffect, useCallback, useContext, useId, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import {
 	Check, X, Plus, Search, ChevronDown, RefreshCw, Edit2, Save,

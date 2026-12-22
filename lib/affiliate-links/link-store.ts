@@ -3,7 +3,7 @@ import {
 	AFFILIATE_LINK_COLUMNS,
 	type AffiliateLandingPage,
 	presentAffiliateLink,
-} from "@/lib/affiliate/link-fields";
+} from "@/lib/affiliate-links/link-fields";
 
 type PageInput = { id: string | null; label: string; url: string };
 

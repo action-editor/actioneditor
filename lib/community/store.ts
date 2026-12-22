@@ -15,7 +15,7 @@ import { sendEmail } from "@/lib/email/send";
 import { guestCheckoutEmail } from "@/lib/payments/guest-checkout";
 import { appOrigin } from "@/lib/site/app-origin";
 import { siteSettings } from "@/lib/site/settings";
-import { getAppExperienceName } from "@/lib/sites/cra-site";
+import { getAppExperienceName } from "@/lib/site/account-pages";
 import { accessForUser } from "@/lib/access/store";
 import { ALL_ACCESS, NO_ACCESS } from "@/lib/access/types";
 import { getServiceSupabase } from "@/lib/supabase/service";

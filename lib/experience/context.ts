@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { cookies } from "@/src/web/request";
-import { getAppExperienceName } from "@/lib/sites/cra-site";
+import { getAppExperienceName } from "@/lib/site/account-pages";
 import { isAppAdmin } from "@/lib/auth/admin";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { getServiceSupabase } from "@/lib/supabase/service";

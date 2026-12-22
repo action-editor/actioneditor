@@ -7,7 +7,7 @@ import {
 	type AffiliateCommissionKind,
 	type AffiliateLinkRecord,
 	formatAffiliateCommission,
-} from "@/lib/affiliate/link-fields";
+} from "@/lib/affiliate-links/link-fields";
 import { guestSignInHref } from "@/lib/editor/session";
 import {
 	type AffiliateLinkInput,
@@ -15,7 +15,7 @@ import {
 	LOCAL_AFFILIATE_LINKS_CHANGED_EVENT,
 	type LocalAffiliateLinkRow,
 	pendingAccountCopies,
-} from "@/lib/affiliate/local-links";
+} from "@/lib/affiliate-links/local-links";
 import {
 	deleteLocalAffiliateLink,
 	listLocalAffiliateLinks,

@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import type { SocialPlannerPost } from "@/lib/social/planner-targets";
+import type { SocialPlannerPost } from "@/lib/posting/planner-targets";
 import { UPCOMING_CHANGED_EVENT } from "./upcoming-list";
 
 export function PostHistoryList() {

@@ -1,5 +1,5 @@
 /**
- * posting-schedule.ts — the one posting schedule.
+ * lib/posting/schedule.ts — the one posting schedule.
  *
  * A pipeline's posting times are `generation_settings.agent.posting` (Publish →
  * Publish settings → Auto post). Manual approve, queue reorder and
@@ -19,8 +19,8 @@ import {
 	sanitizeTimezone,
 } from "@/lib/pipeline/agent/settings";
 import type { PipelineAgentSlot } from "@/lib/pipeline/agent/types";
-import { readOwnerRules } from "@/lib/social/posting-rules-save";
-import type { PostingRules } from "@/lib/social/schedule-utils";
+import { readOwnerRules } from "@/lib/posting/rules-save";
+import type { PostingRules } from "@/lib/posting/schedule-utils";
 
 export type PostingScheduleSource = "pipeline" | "legacy_pipeline" | "legacy_default";
 

@@ -268,7 +268,7 @@ export function toReviewNote(opts: ToReviewNoteOpts): string {
 	const kept = `Videos you generate are kept ${where}, with their title, description and hashtags. Download them and post them yourself`;
 	// Posting for you (now, on a schedule, or auto-posting) needs your own
 	// HighLevel, on any plan, or a paid plan's social accounts: a free account
-	// connects no accounts through ours (lib/social/connect-quota.ts).
+	// connects no accounts through ours (lib/posting/connect-quota.ts).
 	const posting = "Posting for you needs your own HighLevel (any plan) or a paid plan.";
 	if (opts.machine) {
 		return opts.machineAccount

@@ -24,12 +24,12 @@ import {
 	CLAIM_STRENGTH_LABELS,
 	normalizeClaimStrength,
 } from "@/lib/pipeline/agent/claim-strength";
-import { COMMON_TIMEZONES } from "@/lib/social/schedule-utils";
+import { COMMON_TIMEZONES } from "@/lib/posting/schedule-utils";
 import {
 	DEFAULT_SUBTITLE_SETTINGS,
 	type SubtitleSettings,
 } from "@/lib/caption/subtitle-builder";
-import { LOCAL_AFFILIATE_LINKS_CHANGED_EVENT } from "@/lib/affiliate/local-links";
+import { LOCAL_AFFILIATE_LINKS_CHANGED_EVENT } from "@/lib/affiliate-links/local-links";
 import {
 	accountIdsForSocialCopy,
 	accountIdsFromPublishingProfiles,
@@ -1402,7 +1402,7 @@ export function PipelinePostingSection({
 	autoPostAccountCount?: number;
 	/**
 	 * Posting Rules saved in the old Schedule panel. Approving still uses them
-	 * until Auto post has times (lib/social/posting-schedule.ts).
+	 * until Auto post has times (lib/posting/schedule.ts).
 	 */
 	legacyRules?: LegacyPostingRules | null;
 }): React.ReactElement {

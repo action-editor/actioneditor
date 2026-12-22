@@ -14,7 +14,7 @@ import {
 	postingRulesFromLegacyRow,
 	readPostingSchedule,
 	savePipelinePostingSchedule,
-} from "../lib/social/posting-schedule";
+} from "../lib/posting/schedule";
 
 type Rows = Record<string, Record<string, unknown>[]>;
 

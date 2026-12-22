@@ -4,7 +4,7 @@ import { originOf, siteSlug } from "@/lib/auth/app-route";
 import { readDesktopSignInCode } from "@/lib/auth/desktop-sign-in";
 import { DESKTOP_SIGN_IN_HEADER } from "@/lib/desktop/sign-in-link";
 import { serializeSessionCookie, signSessionCookie } from "@/lib/ghl/sso";
-import { safeNextPath } from "@/lib/sites/cra-site";
+import { safeNextPath } from "@/lib/site/account-pages";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**

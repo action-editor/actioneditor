@@ -1,5 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
-import { authorizeAffiliate } from "@/lib/affiliate/access";
+import { authorizeAffiliate } from "@/lib/affiliate-links/access";
 import {
 	cleanAffiliateCommission,
 	cleanAffiliateDescription,
@@ -7,11 +7,11 @@ import {
 	cleanAffiliatePages,
 	cleanAffiliateUrl,
 	cleanOptionalAffiliateUrl,
-} from "@/lib/affiliate/link-fields";
+} from "@/lib/affiliate-links/link-fields";
 import {
 	loadAffiliateLink,
 	replaceAffiliatePages,
-} from "@/lib/affiliate/link-store";
+} from "@/lib/affiliate-links/link-store";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /** Only the program's owner edits or deletes it. */
