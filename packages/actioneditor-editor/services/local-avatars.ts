@@ -6,7 +6,7 @@
  * (stores/avatars-store.ts `AvatarPublic`), so the Avatars list shows both
  * alike. Their pictures and videos are blobs in the media store, named
  * `local://<id>`, filed under one project id of their own so no template's
- * cleanup or orphan sweep frees them (stores/project-store.ts and
+ * cleanup or orphan sweep frees them (stores/project-store/helpers.ts and
  * services/guest-library-keep.ts ask about them).
  *
  * An avatar moves between browsers, the artifact and an account as a zip

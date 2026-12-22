@@ -160,8 +160,8 @@ export interface ClipHistoryEntry {
 
 /**
  * @deprecated Unused, and drifted from the interface the store actually
- * implements. The live one is `ProjectState` in `stores/project-store.ts`; add
- * store members there.
+ * implements. The live one is `ProjectState` in `stores/project-store/state.ts`;
+ * add store members there.
  */
 export interface ProjectState {
   project: Project;

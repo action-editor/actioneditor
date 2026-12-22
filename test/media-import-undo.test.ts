@@ -22,6 +22,7 @@ import { ActionHistory } from "../packages/actioneditor-core/src/actions/action-
 import { LAST_ADDED } from "../packages/actioneditor-core/src/types/actions";
 import type { Action } from "../packages/actioneditor-core/src/types/actions";
 import type { MediaItem, Project } from "../packages/actioneditor-core/src/types/project";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 
@@ -264,10 +265,7 @@ async function run(): Promise<void> {
 	// --- the import the editor performs is recorded on the history ---
 
 	{
-		const store = readFileSync(
-			join(ROOT, "packages/actioneditor-editor/stores/project-store.ts"),
-			"utf8",
-		);
+		const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 		const importBody = store.slice(
 			store.indexOf("importMedia: async (file: File"),
 			store.indexOf("deleteMedia: async (mediaId: string)"),

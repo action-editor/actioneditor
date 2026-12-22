@@ -10,7 +10,7 @@
  * so a generation that stamps the logo into a template (lib/template/
  * components/compose.ts) needs nothing more: the template resolves it on open.
  * The blobs are filed under one project id of their own, so no template's
- * cleanup or orphan sweep frees them (stores/project-store.ts asks
+ * cleanup or orphan sweep frees them (stores/project-store/helpers.ts asks
  * `brandMediaBlobIds` too), and a pipeline zip carries them
  * (services/pipeline-transfer.ts).
  */

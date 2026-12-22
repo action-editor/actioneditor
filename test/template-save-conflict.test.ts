@@ -1308,7 +1308,7 @@ test("the editor sends its version, stops at a newer one, and autosave never mak
 	);
 	assert.match(loader, /if \(keyedAsLoaded && keyed > 0\) autoSaveManager\.markProjectLoaded\(\);/);
 	// What the open does later and is not an edit carries the mark.
-	assert.match(read("packages/actioneditor-editor/stores/project-store.ts"), /\nautoSaveManager\.attachProject\(getAutoSaveProject\);\n/);
+	assert.match(readSource("packages/actioneditor-editor/stores/project-store.ts"), /\nautoSaveManager\.attachProject\(getAutoSaveProject\);\n/);
 	assert.match(
 		read("packages/actioneditor-editor/stores/engine-project-state.ts"),
 		/autoSaveManager\.carryProjectSaved\(\(\) => \{\n\s*maskEngine\.resize\([^\n]*\n\s*maskEngine\.loadMasks\(/,

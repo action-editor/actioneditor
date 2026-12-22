@@ -153,7 +153,7 @@ const action = (type: string): Action =>
 
 // ── The store actually uses the predicates ──
 {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		store.includes("shouldUndoClipEntry(") && store.includes("shouldRedoClipEntry("),
 		"undo/redo route their stack choice through the predicates",
@@ -170,7 +170,7 @@ const action = (type: string): Action =>
 
 // ── Every clip history entry is stamped when it is recorded ──
 {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	// The type makes `timestamp` required, so an unstamped entry cannot compile.
 	// What the type cannot enforce is *which* time the debounced paths record: a
 	// property, mask or speed edit is committed up to 600ms after the user's last
@@ -200,7 +200,7 @@ const action = (type: string): Action =>
 		"it renders the timestamp the store recorded",
 	);
 	assert.ok(
-		read("packages/actioneditor-editor/stores/project-store.ts").includes("timestamp: entry.timestamp"),
+		readSource("packages/actioneditor-editor/stores/project-store.ts").includes("timestamp: entry.timestamp"),
 		"which the store takes straight off the history entry",
 	);
 	assert.ok(
@@ -211,7 +211,7 @@ const action = (type: string): Action =>
 
 // ── A new edit invalidates the redo future on both stacks ──
 {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		store.includes("subscribeToPush(") && store.includes("clearRedo()"),
 		"the two stacks cross-invalidate, so Ctrl+Y cannot replay a stale action from before the newest edit",
@@ -236,7 +236,7 @@ const action = (type: string): Action =>
 
 // ── Every history reset wires the store's listeners ──
 {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const constructions = (store.match(/new ActionHistory\(\)/g) ?? []).length;
 	const wirings = (store.match(/wireHistory\(/g) ?? []).length;
 	assert.ok(constructions >= 4, "new project, load, and recovery each reset the history");
@@ -356,7 +356,7 @@ const action = (type: string): Action =>
 		"an undone pair lists in the order it was made, not the order it was undone",
 	);
 
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		/clipUndone: fromClip\(\[\.\.\.clipRedoStack\]\.reverse\(\)\)/.test(store),
 		"the store reverses the redo stack rather than relying on the merge to sort a tie it cannot see",
@@ -368,7 +368,7 @@ const action = (type: string): Action =>
 	// A property edit on a clip that was just created folds into that create entry.
 	// Two entries in the same millisecond have no order a timestamp can recover, and
 	// the pair is what made redo report "Nothing to redo" with a full stack.
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		/top\.action === "create" &&\s*\n?\s*top\.clipId === clipId/.test(store),
 		"commitPropertySnapshot folds into an immediately preceding create for the same clip",
@@ -388,10 +388,10 @@ const action = (type: string): Action =>
 	// Re-creating minted a fresh id, so the entry — and every later entry naming
 	// that clip — pointed at something that no longer existed. The next undo could
 	// not delete it and the next property-change redo failed.
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const redoBody = store.slice(
-		store.indexOf("      redo: async () => {"),
-		store.indexOf("      canUndo: () => {"),
+		store.indexOf("    redo: async () => {"),
+		store.indexOf("    canUndo: () => {"),
 	);
 	assert.ok(redoBody.length > 0, "found the redo implementation");
 	for (const restore of [
@@ -422,10 +422,10 @@ const action = (type: string): Action =>
 	// canRedo counts both stacks, so falling through to an empty action stack
 	// reported "Nothing to redo" while clipRedoStack was full — which reads as redo
 	// being broken rather than one entry being unusable.
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const redoBody = store.slice(
-		store.indexOf("      redo: async () => {"),
-		store.indexOf("      canUndo: () => {"),
+		store.indexOf("    redo: async () => {"),
+		store.indexOf("    canUndo: () => {"),
 	);
 	assert.ok(
 		/Could not redo/.test(redoBody),
@@ -535,7 +535,7 @@ const action = (type: string): Action =>
 {
 	const history = read("packages/actioneditor-core/src/actions/action-history.ts");
 	assert.ok(/getSnapshot\(id: string\)/.test(history), "a snapshot can be looked up by id");
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		store.includes("restoreHistorySnapshot:") && store.includes("jumpToHistoryIndex:"),
 		"the store can walk to a snapshot or to a listed position",
@@ -714,7 +714,7 @@ const action = (type: string): Action =>
 	// store actions, and this guards against a "don't record my writes" flag being
 	// added later to quieten a noisy agent run.
 	const opsSource = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
-	const storeSource = read("packages/actioneditor-editor/stores/project-store.ts");
+	const storeSource = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	for (const escapeHatch of [
 		"suppressHistory",
 		"skipHistory",
@@ -770,7 +770,7 @@ const action = (type: string): Action =>
 		"the newest edit is on top, so the next undo reverts the last thing done",
 	);
 
-	const storeSource = read("packages/actioneditor-editor/stores/project-store.ts");
+	const storeSource = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		/MAX_CLIP_HISTORY_ENTRIES = \d+/.test(storeSource),
 		"the clip stack has a cap too; it used to grow without bound",
@@ -814,7 +814,7 @@ const action = (type: string): Action =>
 	history.endGroup();
 	assert.deepEqual(seen, [outer], "unsubscribed");
 
-	const storeSource = read("packages/actioneditor-editor/stores/project-store.ts");
+	const storeSource = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		/history\.onGroupClose\(commitPendingClipHistory\)/.test(storeSource),
 		"the store commits pending clip snapshots as a group closes",

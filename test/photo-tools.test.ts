@@ -181,7 +181,7 @@ test("a new layer arrives with pixels", () => {
 	assert.match(add, /resolveInitImage\(store, imageRef\)/);
 	assert.match(add, /addPhotoLayerFromImage\(/);
 	assert.match(
-		read("packages/actioneditor-editor/stores/project-store.ts"),
+		readSource("packages/actioneditor-editor/stores/project-store.ts"),
 		/addPhotoLayerFromImage: async \([\s\S]{0,900}commitPhotoLayerPixels\(/,
 		"a layer added with content but no stored id comes back empty after a reload",
 	);

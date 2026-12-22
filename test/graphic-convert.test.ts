@@ -24,6 +24,7 @@ import {
   type StickerClip,
   type SVGClip,
 } from "../packages/actioneditor-core/src/graphics/types";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -172,7 +173,7 @@ test("converting a missing clip reports rather than inventing one", () => {
 });
 
 test("undo/redo routes graphics restores on the snapshot's own kind", () => {
-  const src = read("packages/actioneditor-editor/stores/project-store.ts");
+  const src = readSource("packages/actioneditor-editor/stores/project-store.ts");
   const restore = src.slice(
     src.indexOf("function restoreClipFromSnapshot"),
     src.indexOf('if (clipType === "timeline")'),
@@ -192,7 +193,7 @@ test("undo/redo routes graphics restores on the snapshot's own kind", () => {
 });
 
 test("a conversion keeps the shape side-band honest", () => {
-  const store = read("packages/actioneditor-editor/stores/project-store.ts");
+  const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
   // lastIndexOf: the name appears first in the ProjectState interface.
   const implementation = store.lastIndexOf("convertGraphicClip: (");
   const convert = store.slice(

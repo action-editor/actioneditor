@@ -252,7 +252,7 @@ test("only the engines that were wired are claimed", () => {
 
 test("every engine the save path persists can also be undone", () => {
 	const persisted = read("packages/actioneditor-editor/stores/engine-project-state.ts");
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 
 	// The save path is the definition of "state the user can lose", so it is the
 	// list history has to match. Masks and speed predate this and use their own
@@ -278,7 +278,7 @@ test("every engine the save path persists can also be undone", () => {
 
 test("each recorder reads and writes the same shape the save path does", () => {
 	const persisted = read("packages/actioneditor-editor/stores/engine-project-state.ts");
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 
 	// A recorder capturing through a different getter than the save path is how a
 	// snapshot ends up missing half the state it claims to restore.
@@ -332,7 +332,7 @@ test("the engines announce their edits, so nothing depends on call sites", () =>
 });
 
 test("the store starts the recorders where a session can begin", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	// Both entry points: opening a saved project, and an editor session on a new
 	// one that was never loaded.
 	assert.equal(
@@ -355,7 +355,7 @@ test("the store starts the recorders where a session can begin", () => {
 });
 
 test("a pending engine edit is flushed before anything reads history", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const fn = store.slice(
 		store.indexOf("export function commitPendingClipHistory"),
 		store.indexOf("// ── Runtime-engine undo"),
@@ -374,7 +374,7 @@ test("a pending engine edit is flushed before anything reads history", () => {
 });
 
 test("undo restores an engine entry instead of falling through", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const restore = store.slice(
 		store.indexOf("function restoreClipFromSnapshot"),
 		store.indexOf('if (clipType === "subtitle")'),
@@ -393,7 +393,7 @@ test("undo restores an engine entry instead of falling through", () => {
 });
 
 test("a null snapshot is a state, not a missing one", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	// `if (entry.beforeSnapshot)` skipped the entry when the previous state was
 	// "no speed data at all" / "engine empty", leaving those edits un-undoable.
 	assert.match(store, /entry\.beforeSnapshot !== undefined/);
@@ -499,10 +499,10 @@ test("one enormous engine snapshot does not evict the rest of the history", () =
 // ── batch operations are one step ────────────────────────────────────────────
 
 test("adding a sticker is undoable like adding a shape", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const create = store.slice(
-		store.indexOf("      createStickerClip:"),
-		store.indexOf("      getStickerClip:"),
+		store.indexOf("    createStickerClip:"),
+		store.indexOf("    getStickerClip:"),
 	);
 	assert.match(create, /type: "sticker"/);
 	assert.match(create, /action: "create"/);
@@ -511,10 +511,10 @@ test("adding a sticker is undoable like adding a shape", () => {
 });
 
 test("a text animation preset can be taken back off", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const fn = store.slice(
-		store.indexOf("      applyTextAnimationPreset:"),
-		store.indexOf("      getAvailableAnimationPresets:"),
+		store.indexOf("    applyTextAnimationPreset:"),
+		store.indexOf("    getAvailableAnimationPresets:"),
 	);
 	assert.match(fn, /beginPropertySnapshot\(clipId\)/);
 	assert.ok(
@@ -524,10 +524,10 @@ test("a text animation preset can be taken back off", () => {
 });
 
 test("pasting a selection is one undo press, not one per clip", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const fn = store.slice(
-		store.indexOf("      pasteClips:"),
-		store.indexOf("      duplicateClip:"),
+		store.indexOf("    pasteClips:"),
+		store.indexOf("    duplicateClip:"),
 	);
 	assert.match(fn, /beginGroup\(/);
 	assert.match(fn, /endGroup\(\)/);
@@ -543,12 +543,12 @@ test("pasting a selection is one undo press, not one per clip", () => {
 });
 
 test("captioning a clip is one undo press, not one per cue", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 
 	const bulk = store.slice(
-		store.indexOf("      addSubtitles:"),
-		store.indexOf("      /**\n       * Remove a subtitle"),
+		store.indexOf("    addSubtitles:"),
+		store.indexOf("    /**\n     * Remove a subtitle"),
 	);
 	assert.match(bulk, /pushTimelineListEntry\("subtitles", before\)/);
 	assert.equal(

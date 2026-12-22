@@ -25,12 +25,13 @@ import {
   type PhotoProject,
 } from "../packages/actioneditor-core/src/photo/types";
 import { photoContentIdsIn } from "../packages/actioneditor-editor/services/media-orphan-sweep";
+import { readSource } from "./helpers/read-source";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 const read = (rel: string) => readFileSync(resolve(repoRoot, rel), "utf8");
 
-const store = read("packages/actioneditor-editor/stores/project-store.ts");
+const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 const content = read("packages/actioneditor-editor/services/photo-content.ts");
 const section = read("packages/actioneditor-editor/editor/inspector/PhotoEditorSection.tsx");
 const inspector = read("packages/actioneditor-editor/editor/InspectorPanel.tsx");

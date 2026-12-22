@@ -273,7 +273,7 @@ test("identity only survives a replace that is the same asset", () => {
 	// Carrying `sourceLineage` across an arbitrary "Replace asset" leaves the new
 	// footage pointing at a parent it did not come from, and the export scan
 	// trusts lineage — so it would skip an upscale the new footage needs.
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.match(
 		store,
 		/const sameAsset = options\?\.relink === true/,

@@ -133,7 +133,7 @@ test("local projects: saved edits name their blobs with local:// and the sweep k
 	assert.match(host, /useGuestDestinations\(\)/);
 	assert.match(host, /\{savesLocally \? t\("savedOnDevice"\) : t\("saved"\)\}/);
 	assert.match(src("lib/i18n/messages/en/editorMisc.json"), /"savedOnDevice": "Saved on this device"/);
-	assert.match(src("packages/actioneditor-editor/stores/project-store.ts"), /\.\.\.localMediaIdsIn\(project\.mediaLibrary\.items\),/);
+	assert.match(readSource("packages/actioneditor-editor/stores/project-store.ts"), /\.\.\.localMediaIdsIn\(project\.mediaLibrary\.items\),/);
 	const switcher = src("packages/actioneditor-editor/editor/ProjectSwitcher.tsx");
 	assert.match(switcher, /if \(tpl\.local\) return true;/);
 	assert.match(switcher, /t\("onDevice"\)/);
@@ -765,7 +765,7 @@ test("auto-save saves the project where it lives, once a minute by default, unde
 		autoSaveManager.setProjectSaver(null);
 	}
 	assert.match(src("packages/actioneditor-editor/stores/settings-store.ts"), /autoSaveInterval: 1,/);
-	assert.match(src("packages/actioneditor-editor/stores/project-store.ts"), /interval: Math\.max\(1, s\.autoSaveInterval\) \* 60_000,/);
+	assert.match(readSource("packages/actioneditor-editor/stores/project-store.ts"), /interval: Math\.max\(1, s\.autoSaveInterval\) \* 60_000,/);
 	const host = src("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
 	assert.match(host, /const canAutoSave = savesLocally \|\| \(activeOwned && !activeBuiltin\);/);
 	// rethrow: a failed save must reach the tick, which then keeps the old hash and retries.

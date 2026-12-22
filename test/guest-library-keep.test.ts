@@ -462,7 +462,7 @@ test("the guest editor keeps, lists and restores its library; accounts are untou
 	const loader = src("lib/ai-director/load-template-into-store.ts");
 	assert.match(loader, /const localOnly = !getEditorHost\(\)\.storage\.account;[\s\S]*?if \(device && localOnly\) \{[\s\S]*?restoreKeptLibrary\(project\.mediaLibrary\.items, templateId\)/);
 
-	const store = src("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.match(store, /if \(getEditorHost\(\)\.storage\.account && !isLocalTemplateId\(projectId\)\) return new Set\(\);/, "an account's template reads nothing");
 	assert.match(
 		store,

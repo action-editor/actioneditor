@@ -19,6 +19,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -157,7 +158,7 @@ test("a take that finishes replaces the clip and re-snaps its length", () => {
 
 	// A WAV's duration is decoded, not assumed: a clip left at the placeholder
 	// length plays silence or truncates the voice.
-	const projectStore = read("packages/actioneditor-editor/stores/project-store.ts");
+	const projectStore = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.match(projectStore, /decodeAudioData/);
 });
 

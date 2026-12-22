@@ -25,6 +25,7 @@ import {
 	scheduleClipPlaybackRate,
 	type SpeedMapping,
 } from "../packages/actioneditor-core/src/audio/playback-rate-schedule";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 
@@ -260,7 +261,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 }
 
 {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		store.includes("setClipSpeed: ("),
 		"there must be one store action that writes both speed stores",

@@ -246,7 +246,7 @@ const CANVAS = { width: 1080, height: 1920 };
 }
 
 {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	// Creation and restyle are the two points that must reach the side-band: one so
 	// the shape exists in the save at all, the other because nothing else carries
 	// its colours.
@@ -285,7 +285,7 @@ const CANVAS = { width: 1080, height: 1920 };
 		"list entries need a sentinel clipId that cannot collide with a real clip",
 	);
 
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		store.includes("function pushTimelineListEntry("),
 		"a helper must record list-level edits",
@@ -405,7 +405,7 @@ const CANVAS = { width: 1080, height: 1920 };
 			"the upload is awaited before the replace, and its URL goes on the item",
 		);
 		// Guests and local saves: the stored blob follows the replace.
-		const storeSrc = read("packages/actioneditor-editor/stores/project-store.ts");
+		const storeSrc = readSource("packages/actioneditor-editor/stores/project-store.ts");
 		const replaceBody = storeSrc.slice(
 			storeSrc.indexOf("replaceMediaAsset: async ("),
 			storeSrc.indexOf("renameMedia: async ("),
@@ -541,7 +541,7 @@ const CANVAS = { width: 1080, height: 1920 };
 		"a duplicated shape needs its own side-band entry at the source's size",
 	);
 
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const retime = store.slice(
 		store.lastIndexOf("updateEngineClipTiming: ("),
 		store.lastIndexOf("// Text animation actions"),

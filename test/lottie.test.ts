@@ -189,7 +189,7 @@ const schema = (
   // Graphics clips are saved by the store rather than through
   // `collectEngineProjectState`, and every load path has to hydrate them or the
   // clips come back on some routes into the editor and not others.
-  const store = read("packages/actioneditor-editor/stores/project-store.ts");
+  const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
   assert.ok(
     /lottieClips:\s*graphicsEngine\?\.getAllLottieClips/.test(store),
     "the auto-save snapshot must include Lottie clips",
@@ -227,7 +227,7 @@ const schema = (
 {
   // A clip you can drag and resize but not undo is worse than one you cannot
   // edit at all, and the failure is silent: the entry is simply never recorded.
-  const store = read("packages/actioneditor-editor/stores/project-store.ts");
+  const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
   assert.ok(
     /getLottieClip\(clipId\);\s*\n\s*if \(lottie\)/.test(store),
     "captureClipSnapshot must recognise a Lottie clip, or a move records no undo entry",

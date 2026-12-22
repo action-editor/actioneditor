@@ -386,7 +386,7 @@ test("auto-save follows the settings the General panel writes", () => {
 		"disabling auto-save stops it queueing work, not just the interval",
 	);
 
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		/autoSaveManager\.configure\(\{\s*enabled: s\.autoSave/.test(store),
 		"the toggle reaches the manager",

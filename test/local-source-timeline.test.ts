@@ -18,6 +18,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { installMemoryIndexedDb, quietly } from "./helpers/memory-indexeddb";
+import { readSource } from "./helpers/read-source";
 
 
 installMemoryIndexedDb();
@@ -559,7 +560,7 @@ test("a guest's sweep keeps a blob another project saved on this device names, a
 // ── The wiring ───────────────────────────────────────────────────────────
 
 test("the store files a kept file under its own src without writing it again; a photo export takes the picture's name", () => {
-	const store = src("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const body = store.slice(store.indexOf("importMedia: async (file: File, opts?: ImportMediaOptions)"), store.indexOf("deleteMedia: async"));
 	assert.match(body, /const itemId = opts\?\.id \|\| uuidv4\(\);/);
 	assert.match(body, /const writeBytes = opts\?\.stored !== true;/);

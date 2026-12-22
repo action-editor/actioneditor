@@ -330,6 +330,21 @@
 				"lib/ghl/media-relocate"
 			],
 			"existing": []
+		},
+		{
+			"name": "the project store's parts are imported through stores/project-store.ts",
+			"why": "The store's slices and helpers (packages/actioneditor-editor/stores/project-store/) import the store back from stores/project-store.ts. Loaded through that file, every part is ready before the store is created; a part imported first would have the store created while that part is still loading, before its constants exist. Import the store, its types and its helpers from stores/project-store.",
+			"from": [
+				"**"
+			],
+			"except": [
+				"packages/actioneditor-editor/stores/project-store.ts",
+				"packages/actioneditor-editor/stores/project-store/**"
+			],
+			"forbid": [
+				"packages/actioneditor-editor/stores/project-store/**"
+			],
+			"existing": []
 		}
 	]
 }

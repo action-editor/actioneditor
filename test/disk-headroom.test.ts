@@ -18,6 +18,7 @@ import {
 	isQuotaExceeded,
 } from "../packages/actioneditor-core/src/storage/disk-headroom";
 import { parseLeadingTimestamp } from "../packages/actioneditor-core/src/storage/opfs-staging";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -206,7 +207,7 @@ test("saveMedia distinguishes out-of-space from a generic database error", () =>
 });
 
 test("an import that cannot be persisted is not reported as a clean success", () => {
-	const src = read("packages/actioneditor-editor/stores/project-store.ts");
+	const src = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const importBody = src.slice(
 		src.indexOf("importMedia: async (file: File"),
 		src.indexOf("deleteMedia: async (mediaId: string)"),

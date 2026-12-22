@@ -524,7 +524,7 @@ test("the store's unread list of presets is gone, and nothing reads it", () => {
 	const presets = read("packages/actioneditor-core/src/text/caption-style-presets.ts");
 	assert.ok(!presets.includes("storeSubtitleStylePresets"));
 	// The store applies a named style through SubtitleEngine, and the MCP tool through the store.
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(store.includes("subtitleEngine.applyStylePreset("));
 	assert.ok(store.includes("subtitleEngine.getStylePresets()"));
 	assert.ok(!/\bSUBTITLE_PRESETS\b/.test(store));

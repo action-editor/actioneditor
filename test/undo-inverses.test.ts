@@ -19,6 +19,7 @@ import { ActionExecutor } from "../packages/actioneditor-core/src/actions/action
 import { ActionHistory } from "../packages/actioneditor-core/src/actions/action-history";
 import type { Action } from "../packages/actioneditor-core/src/types/actions";
 import type { Project } from "../packages/actioneditor-core/src/types/project";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -348,10 +349,10 @@ test("a shape redo does not consume the action stack a second time", () => {
 	// branch then hit an empty stack and surfaced its "Nothing to redo" — with
 	// canRedo still true and the shape still waiting, which is what made redo
 	// look broken after every editor_add_shape.
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const redoBody = store.slice(
-		store.indexOf("      redo: async () => {"),
-		store.indexOf("      canUndo: () => {"),
+		store.indexOf("    redo: async () => {"),
+		store.indexOf("    canUndo: () => {"),
 	);
 	assert.match(
 		redoBody,
@@ -368,7 +369,7 @@ test("a shape redo does not consume the action stack a second time", () => {
 // ─── the restore path, which needs a browser to run ──────────────────────────
 
 test("engine-held clips are restored whole, not field by field", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	const body = store.slice(
 		store.indexOf("function restoreClipFromSnapshot"),
 		store.indexOf('if (clipType === "timeline")'),

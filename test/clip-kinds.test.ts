@@ -183,7 +183,7 @@ test("a new clip of a kind gets its own row, size and name", () => {
 		"and has a visible backdrop, so white digits read on a white picture",
 	);
 	assert.match(
-		src("packages/actioneditor-editor/stores/project-store.ts"),
+		readSource("packages/actioneditor-editor/stores/project-store.ts"),
 		/kind\.defaultScale \? \{ scale: \{ \.\.\.kind\.defaultScale \} \}/,
 		"createPluginClip sizes a new clip from its kind",
 	);
@@ -297,7 +297,7 @@ test("search finds clip settings and Lottie playback; Lottie and stickers move f
 		assert.ok(fs.items["clip-settings"]?.name && fs.items["lottie-playback"]?.name, `${loc} names both entries`);
 	}
 
-	const store = src("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.match(store, /getStickerClip\(clipId\) \?\? graphicsEngine\.getLottieClip\(clipId\)/, "inspector transform reaches stickers and Lottie");
 	assert.match(store, /const lottieClip = graphicsEngine\.getLottieClip\(clipId\);\s*if \(lottieClip\) \{\s*const updatedClip = graphicsEngine\.updateLottieClip\(clipId, \{\s*transform/, "canvas drag reaches Lottie");
 	assert.match(store, /getLottieClip\(clipId\)\s*\? graphicsEngine\.updateLottieClip\(clipId, \{ keyframes \}\)/, "keyframes reach Lottie");
@@ -313,7 +313,7 @@ test("emphasis works on clip-kind and Lottie clips, the same in preview and expo
 	assert.match(engine, /const rect = viewportRect\(this\.graphicTransformAt\(clip, time\), width, height\);/, "export places a clip-kind clip with its emphasis");
 	const preview = src("packages/actioneditor-editor/editor/preview/canvas-renderers.ts");
 	assert.doesNotMatch(preview, /clip\.type !== "plugin" &&\s*clip\.emphasisAnimation/, "the preview no longer skips emphasis for a clip kind");
-	const store = src("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.match(store, /getPluginClip\(clipId\)\) \{\s*graphicsEngine\.updatePluginClip\(clipId, \{ emphasisAnimation \}\)/, "the store keeps emphasis on a clip-kind clip");
 	assert.match(store, /getLottieClip\(clipId\)\) \{\s*graphicsEngine\.updateLottieClip\(clipId, \{ emphasisAnimation \}\)/, "and on a Lottie");
 	const inspector = src("packages/actioneditor-editor/editor/InspectorPanel.tsx");

@@ -80,9 +80,9 @@
  *   - packages/actioneditor-core/src/timeline/track-manager.ts:
  *     canAcceptMediaType; timeline/clip-manager.ts: canTrackAcceptClip;
  *     timeline/ripple-range.ts: planRippleRange
- *   - packages/actioneditor-editor/stores/project-store.ts: addTrack,
- *     addScene3DTrack, addObject3DTrack, the clip undo/redo "is the row empty"
- *     checks; stores/project/project-helpers.ts: calculateContentDuration,
+ *   - packages/actioneditor-editor/stores/project-store/: addTrack
+ *     (tracks-slice.ts), addScene3DTrack and addObject3DTrack (scene3d-slice.ts),
+ *     the clip undo/redo "is the row empty" checks (history-slice.ts); stores/project/project-helpers.ts: calculateContentDuration,
  *     syncBackgroundTrackLength; stores/project/types.ts (`trackType` unions)
  *   - packages/actioneditor-editor/services/mcp-editor-ops/: editorAddTrack
  *     (lifecycle.ts) and the per-type add_* ops

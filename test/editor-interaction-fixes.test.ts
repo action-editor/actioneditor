@@ -85,6 +85,7 @@ import {
 	slotIndexAt,
 	trackHeaderHoldTarget,
 } from "../packages/actioneditor-editor/editor/timeline/track-touch-reorder";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -1216,8 +1217,8 @@ test("25. a video or image clip's selection box is the size of the picture drawn
 	// A row's engine-held clips go with the row.
 	{
 		const { readFileSync } = await import("node:fs");
-		const store = readFileSync(new URL("../packages/actioneditor-editor/stores/project-store.ts", import.meta.url), "utf8");
-		const remove = store.slice(store.indexOf("      removeTrack: async"), store.indexOf("      renameTrack: "));
+		const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
+		const remove = store.slice(store.indexOf("    removeTrack: async"), store.indexOf("    renameTrack: "));
 		assert.match(remove, /const onRow = engineClipsOnTrack\(trackId\);/);
 		assert.match(remove, /history\.beginGroup\("Remove track"\);/);
 		for (const kind of ["deleteTextClip", "deleteShapeClip", "deleteSVGClip", "deleteStickerClip", "deleteLottieClip", "deleteSceneClip", "deleteObject3DClip"]) {

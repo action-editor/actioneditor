@@ -17,7 +17,7 @@
  *
  * Stills, clips and last frames are blobs in the media store, named
  * `local://<id>`, filed under STORYLINE_MEDIA_PROJECT so no template's cleanup
- * frees them (stores/project-store.ts, services/guest-library-keep.ts).
+ * frees them (stores/project-store/helpers.ts, services/guest-library-keep.ts).
  */
 
 import {

@@ -1,0 +1,104 @@
+/**
+ * Helpers more than one slice uses.
+ * Part of the project store (../project-store.ts).
+ */
+import type { Project } from "@actioneditor/core";
+import { getEffectsBridge } from "../../bridges/effects-bridge";
+import { getTransitionBridge } from "../../bridges/transition-bridge";
+import { useEngineStore } from "../engine-store";
+import { collectEngineProjectState } from "../engine-project-state";
+import { isLocalTemplateId } from "@/lib/editor/session";
+import { getEditorHost } from "@/packages/editor-host";
+import { stripDeadPlaceholders } from "../../services/media-hygiene";
+import { useProjectStore } from "../project-store";
+
+/**
+ * Media blobs something besides this project's library still needs: the files
+ * under Sources → This computer made of them (a guest's library media kept
+ * there, services/guest-library-keep.ts; a file put on a timeline,
+ * services/local-source-timeline.ts), and the clips of the projects saved on
+ * this device, which name blobs by `local://` src (this one's last save
+ * too, which a reload opens), and a brand guide's images and a guest's
+ * avatars kept in this browser (services/local-brand-media.ts, local-avatars.ts). One file on This computer can be in several
+ * projects, and its blob is filed under the first. Only a guest's project or
+ * one saved on this device can have any, so an account's template reads
+ * nothing. Null when either store cannot be read: then no blob may be freed.
+ */
+export async function blobsKeptOnThisComputer(projectId: string): Promise<Set<string> | null> {
+  if (getEditorHost().storage.account && !isLocalTemplateId(projectId)) return new Set();
+  const [{ localSourceMediaBlobIds }, { localTemplateBlobIds }, { brandMediaBlobIds }, { avatarMediaBlobIds }, { storylineMediaBlobIds }] = await Promise.all([
+    import("../../services/local-sources"),
+    import("../../services/local-projects"),
+    import("../../services/local-brand-media"),
+    import("../../services/local-avatars"),
+    import("../../services/local-storylines"),
+  ]);
+  const [files, projects, brand, avatars, storylines] = await Promise.all([
+    localSourceMediaBlobIds(),
+    localTemplateBlobIds(),
+    // A brand guide's logo or watermark, which a generated template stamps in.
+    brandMediaBlobIds(),
+    // An avatar's pictures and videos, which a template may have used.
+    avatarMediaBlobIds(),
+    // A guest's storyline stills and clips, which a scene placed on the timeline names.
+    storylineMediaBlobIds(),
+  ]);
+  if (!files || !projects || !brand || !avatars || !storylines) return null;
+  return new Set([...files, ...projects, ...brand, ...avatars, ...storylines]);
+}
+
+/**
+ * The project as auto-save should see it: store state plus the engine-owned
+ * clips and state that live outside `project` but must survive recovery.
+ */
+export function getAutoSaveProject(): Project {
+  const { project } = useProjectStore.getState();
+  const titleEngine = useEngineStore.getState().getTitleEngine();
+  const graphicsEngine = useEngineStore.getState().getGraphicsEngine();
+
+  // A failed generation stays visible in the Assets panel for the rest of the
+  // session, but it must not ride into the recovery snapshot: it has no blob and
+  // no worker, so persisting it means it returns on every reload forever.
+  return {
+    ...stripDeadPlaceholders(project),
+    textClips: titleEngine?.getAllTextClips() || [],
+    shapeClips: graphicsEngine?.getAllShapeClips() || [],
+    svgClips: graphicsEngine?.getAllSVGClips() || [],
+    stickerClips: graphicsEngine?.getAllStickerClips() || [],
+    lottieClips: graphicsEngine?.getAllLottieClips() || [],
+    pluginClips: graphicsEngine?.getAllPluginClips() || [],
+    ...collectEngineProjectState(),
+  };
+}
+
+/**
+ * Push `clip.effects` back into the effects bridge for every clip.
+ *
+ * Undo and redo rewrite clips wholesale — a restored snapshot, an `effect/*`
+ * inverse — and neither goes through the bridge that preview renders from. Left
+ * alone, undoing an effect change reverts the exported video and the saved
+ * project while the canvas keeps showing the old chain. Called after any history
+ * step rather than per action, since one step can touch several clips.
+ */
+export function syncEffectsBridgeFromProject(): void {
+  const bridge = getEffectsBridge();
+  if (!bridge.isInitialized()) return;
+  const { project } = useProjectStore.getState();
+  for (const track of project.timeline.tracks) {
+    for (const clip of track.clips) {
+      bridge.replaceEffects(clip.id, clip.effects ?? []);
+    }
+  }
+}
+
+/**
+ * Same problem as the effects bridge, for transitions: the preview draws the
+ * blend from the transition bridge's own map, so an undone or redone
+ * `transition/*` action has to be mirrored into it or the canvas keeps showing a
+ * transition the project no longer has.
+ */
+export function syncTransitionBridgeFromProject(): void {
+  const bridge = getTransitionBridge();
+  if (!bridge.isInitialized()) return;
+  bridge.syncFromTracks(useProjectStore.getState().project.timeline.tracks);
+}

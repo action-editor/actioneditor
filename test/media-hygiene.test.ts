@@ -18,6 +18,7 @@ import {
 	isDeadGenerationPlaceholder,
 	stripDeadPlaceholders,
 } from "../packages/actioneditor-editor/services/media-hygiene";
+import { readSource } from "./helpers/read-source";
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
@@ -222,7 +223,7 @@ test("an un-generated AI Scene / AI Image slot is spared", () => {
 });
 
 test("both boundaries call the stripper", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		/getAutoSaveProject\(\)[\s\S]{0,600}stripDeadPlaceholders\(project\)/.test(
 			store,

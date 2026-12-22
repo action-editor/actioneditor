@@ -15,6 +15,7 @@ import {
 	collectRecoverableMediaIds,
 	planOrphanSweep,
 } from "../packages/actioneditor-editor/services/media-orphan-sweep";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -92,7 +93,7 @@ test("the plan is pure, so a dry run and a real run agree by construction", () =
 	};
 	assert.deepEqual(planOrphanSweep(input), planOrphanSweep(input));
 
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		/sweepOrphanMediaBlobs: async \(dryRun = false\)/.test(store),
 		"the store exposes the dry run",
@@ -104,7 +105,7 @@ test("the plan is pure, so a dry run and a real run agree by construction", () =
 });
 
 test("the sweep runs when a project loads, and cannot break loading", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		/void get\(\)\.sweepOrphanMediaBlobs\(\);/.test(store),
 		"loadProject triggers it — that is the moment both stacks reset",

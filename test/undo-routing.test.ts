@@ -22,6 +22,7 @@ import { ActionHistory } from "../packages/actioneditor-core/src/actions/action-
 import { ActionValidator } from "../packages/actioneditor-core/src/actions/action-validator";
 import type { Action } from "../packages/actioneditor-core/src/types/actions";
 import type { Project } from "../packages/actioneditor-core/src/types/project";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -330,14 +331,14 @@ test("the validator accepts the new forms and still rejects nonsense", () => {
 // ── the store actually reaches those inverses ───────────────────────────────
 
 test("every effect mutation in the store records something", () => {
-	const src = read("packages/actioneditor-editor/stores/project-store.ts");
+	const src = readSource("packages/actioneditor-editor/stores/project-store.ts");
 
-	// The six-space indent picks the implementation rather than the interface
-	// declaration of the same name higher up the file.
+	// The four-space indent picks the implementation in its slice rather than the
+	// interface declaration of the same name in state.ts.
 	const between = (start: string, end: string) => {
-		const from = src.indexOf(`      ${start}`);
+		const from = src.indexOf(`    ${start}`);
 		assert.ok(from > 0, `${start} implementation not found`);
-		const to = src.indexOf(`      ${end}`, from);
+		const to = src.indexOf(`    ${end}`, from);
 		assert.ok(to > from, `${end} not found after ${start}`);
 		return src.slice(from, to);
 	};
@@ -380,7 +381,7 @@ test("every effect mutation in the store records something", () => {
 });
 
 test("keyframe writes are recorded wherever the clip lives", () => {
-	const src = read("packages/actioneditor-editor/stores/project-store.ts");
+	const src = readSource("packages/actioneditor-editor/stores/project-store.ts");
 
 	const media = src.slice(src.indexOf("updateClipKeyframes: ("));
 	assert.match(media, /type: "keyframe\/setAll"/);
@@ -419,14 +420,14 @@ test("the entry/exit panel no longer writes through the engine's own object", ()
 });
 
 test("undo puts the effects bridge back in step with the clip", () => {
-	const src = read("packages/actioneditor-editor/stores/project-store.ts");
+	const src = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.match(src, /function syncEffectsBridgeFromProject/);
 
 	// Both history paths: the executor stacks and the clip snapshots.
 	// `undo`/`redo` only loop over a group; the steps hold the bodies.
-	const undo = src.slice(src.indexOf("      undoStep: async ()"), src.indexOf("      redoStep: async ()"));
+	const undo = src.slice(src.indexOf("    undoStep: async ()"), src.indexOf("    redoStep: async ()"));
 	assert.match(undo, /syncEffectsBridgeFromProject\(\)/);
-	const redo = src.slice(src.indexOf("      redoStep: async ()"), src.indexOf("      canUndo:"));
+	const redo = src.slice(src.indexOf("    redoStep: async ()"), src.indexOf("    canUndo:"));
 	assert.match(redo, /syncEffectsBridgeFromProject\(\)/);
 
 	const restore = src.slice(
@@ -459,7 +460,7 @@ test("the bridge replacement keeps ids and order and leaves grading alone", () =
 test("bulk subtitle edits are recorded as one list-level step", () => {
 	// addSubtitle / importSRT / applySubtitleStylePreset rewrite the whole cue list.
 	// One entry per cue would make undoing a restyle of 200 captions unusable.
-	const src = read("packages/actioneditor-editor/stores/project-store.ts");
+	const src = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	for (const name of ["addSubtitle: async", "importSRT: async", "applySubtitleStylePreset: async"]) {
 		const from = src.indexOf(name);
 		assert.ok(from > 0, `${name} not found`);
@@ -473,7 +474,7 @@ test("bulk subtitle edits are recorded as one list-level step", () => {
 });
 
 test("clip levels stay on the debounced snapshot, which restores them whole", () => {
-	const src = read("packages/actioneditor-editor/stores/project-store.ts");
+	const src = readSource("packages/actioneditor-editor/stores/project-store.ts");
 
 	// setClipVolume / setClipPan / setClipVolumeAutomation go through the clip
 	// snapshot rather than audio/setVolume: they are dragged, and a full project

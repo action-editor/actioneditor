@@ -182,6 +182,10 @@ shared code to the side that is allowed to own it and delete the file's line.
    (`shared-storage.ts`), its folder index, ledger sync, URL copies and the `app/api/ghl/media/*`
    handlers (`routes/media/`). Core asks `@/integrations/highlevel`, or its browser-safe
    `@/integrations/highlevel/browser`; HighLevel's tokens and sign-in stay in `lib/ghl/`.
+10. **The project store's parts are imported through `stores/project-store.ts`.** Its slices and
+   helpers (`packages/actioneditor-editor/stores/project-store/`) import the store back from that
+   file, so loaded through it every part is ready before the store is created. A part imported
+   first would have the store created while that part is still loading.
 
 ## Names kept on purpose
 

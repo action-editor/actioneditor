@@ -23,7 +23,7 @@ const inspector = read(
 	"packages/actioneditor-editor/editor/inspector/TransitionInspector.tsx",
 );
 const panel = read("packages/actioneditor-editor/editor/InspectorPanel.tsx");
-const store = read("packages/actioneditor-editor/stores/project-store.ts");
+const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 const engine = read("packages/actioneditor-core/src/video/video-engine.ts");
 const executor = read("packages/actioneditor-core/src/actions/action-executor.ts");
 const inverses = read(

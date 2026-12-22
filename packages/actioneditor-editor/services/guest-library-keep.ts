@@ -28,7 +28,7 @@
  * blob unless a clip or the open project still has it; the open library keeps
  * such an item for the session, it is not kept again, and the next open leaves
  * it out (the sweep then frees the blob). The sweep and deleteMedia never free
- * a blob a file here is (stores/project-store.ts).
+ * a blob a file here is (blobsKeptOnThisComputer in stores/project-store/helpers.ts).
  *
  * Nothing here talks to a server.
  */

@@ -20,6 +20,7 @@ import {
 	setEffectEnabled,
 } from "../packages/actioneditor-core/src/video/effect-chain";
 import { RENDERED_EFFECT_TYPES } from "../packages/actioneditor-core/src/video/video-effects-engine";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 
@@ -118,16 +119,13 @@ assert.deepEqual(
 // ── both store actions reach clip.effects ────────────────────────────────────
 
 {
-	const store = readFileSync(
-		join(ROOT, "packages/actioneditor-editor/stores/project-store.ts"),
-		"utf8",
-	);
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 
 	for (const action of ["toggleVideoEffect", "reorderVideoEffects"]) {
-		// Six spaces of indentation picks the implementation inside the store
-		// factory; the two-space match is the ProjectState interface declaration,
-		// which of course contains no call at all.
-		const start = store.indexOf(`      ${action}: (`);
+		// Four spaces of indentation picks the implementation inside its slice
+		// (stores/project-store/*-slice.ts); the two-space match is the ProjectState
+		// interface declaration, which of course contains no call at all.
+		const start = store.indexOf(`    ${action}: (`);
 		assert.ok(start > 0, `${action} is implemented in the store`);
 		const body = store.slice(start, start + 1800);
 		assert.ok(

@@ -30,6 +30,7 @@ import {
 	gpuCompositeKeepsRowOrder,
 	nativePlaybackKeepsRowOrder,
 } from "../packages/actioneditor-editor/editor/preview/playback-order";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -456,7 +457,7 @@ test("a dropped file, a duplicate, an AI scene and a 3D scene land where they ca
 });
 
 test("a new Lottie or sticker row goes to the front, and the sticker waits for its row", () => {
-	const store = read("packages/actioneditor-editor/stores/project-store.ts");
+	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 	assert.ok(
 		store.includes('contentRowInsertIndex(get().project.timeline.tracks, "graphics")'),
 		"createLottieClip's new graphics row",
