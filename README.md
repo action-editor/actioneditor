@@ -2,7 +2,7 @@
 
 Action Editor is an open-source video editor that runs in the browser. It edits video on a timeline, cuts clips from long recordings, adds captions and narration, has an AI assistant that can do the editing for you, and posts finished videos to social accounts. It also runs as a desktop app (macOS, Windows, Linux) and inside HighLevel.
 
-The live site is [actioneditor.com](https://www.actioneditor.com). The code is MIT licensed (`LICENSE`).
+The live site is [actioneditor.com](https://www.actioneditor.com). The code is MIT licensed (`LICENSE`). Third-party software, models and media included in or shipped with this project are under their own licenses: see `THIRD-PARTY-LICENSES.txt`.
 
 ## What is in this repository
 
