@@ -1527,6 +1527,26 @@ test("the artifact's file panel keeps the waiter of a file asked for while its g
 	assert.match(prefetch, /void res\.body\.cancel\(\)/, "a clone's cancel is never awaited");
 });
 
+test("the artifact's file panel asks for a model's files in one round and keeps one copy of each", () => {
+	const src = readFileSync("desktop/src/artifact/added-files.ts", "utf8");
+	// A model's runtime is listed beside its files with no request waiting on it yet: it stays until it is added,
+	// where the panel used to close on the last model file and come back for the runtime at the first search.
+	assert.match(src, /waiters: \[\], \.\.\.\(f\.app \? \{ stays: true as const \} : \{\}\) \}/);
+	assert.match(src, /if \(!\[\.\.\.needed\.values\(\)\]\.some\(\(e\) => e\.waiters\.length \|\| e\.stays\)\) needed\.clear\(\);/);
+	// The Vision Index's nine files and its runtime are listed at the first one asked for (they were nine rounds).
+	assert.match(src, /import \{ VISION_INDEX_FILES \} from "\.\.\/\.\.\/\.\.\/lib\/source\/vision\/shared\/models";/);
+	assert.match(src, /if \(VISION_FILES\.has\(key\)\) \{[\s\S]*?for \(const \[k, bytes\] of VISION_FILES\)[\s\S]*?leftOutSource\(RUNTIME\.path\)[\s\S]*?stays: true \}\);/);
+	// Kept where the index's own worker keeps them, so not a second time in the hub cache (305 MB);
+	// a copy from before is still read, and dropped once the worker's own is there.
+	assert.match(src, /if \(VISION_FILES\.has\(key\)\) return VISION_CACHE;/);
+	assert.match(readFileSync("packages/actioneditor-editor/services/browser-vision-index/index.worker.ts", "utf8"), /const CACHE_NAME = "openreel-browser-ai-v1-vision-index";/);
+	assert.match(src, /const VISION_CACHE = "openreel-browser-ai-v1-vision-index";/);
+	assert.match(src, /if \(plain !== own\) void caches\.open\(plain\)\.then\(\(c\) => c\.delete\(key\)\)/);
+	assert.match(src, /const before = plain === own \? null : /);
+	// Two listed files of one name (yolos and dino are both model_quantized.onnx): told apart by size.
+	assert.match(src, /const sized = entries\.filter\(\(e\) => e\.bytes === file\.size\);\s*if \(sized\.length !== 1\) ambiguous\.push\(name\);/);
+});
+
 test("cancelling a request the artifact's file panel waits on stops the wait and closes an empty panel", () => {
 	const src = readFileSync("desktop/src/artifact/added-files.ts", "utf8");
 	assert.match(src, /export function askForFile\(url: string, appPath\?: string, signal\?: AbortSignal \| null\)/);

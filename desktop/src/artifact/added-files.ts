@@ -15,6 +15,7 @@
  * desktop helper fetches files itself.
  */
 
+import { VISION_INDEX_FILES } from "../../../lib/source/vision/shared/models";
 import { STANDALONE_DARK as D, STANDALONE_FONT } from "../../../lib/theme/standalone-page";
 
 /** Hosts whose files are worth asking for: model weights and their configs. Other hosts fail as before. */
@@ -25,6 +26,12 @@ const OTHER_CACHE = "ae-added-files";
 /** The meaning search model (lib/text-embed/shared/multilingual.ts) and the cache its worker keeps it in (text-embed.worker.ts). */
 const MEANING = "Snowflake/snowflake-arctic-embed-m-v2.0";
 const MEANING_CACHE = "openreel-browser-ai-v1-text-embed";
+/** The Vision Index's files (lib/source/vision/shared/models.ts) and the cache its worker keeps them in (browser-vision-index/index.worker.ts). */
+const VISION_CACHE = "openreel-browser-ai-v1-vision-index";
+const megabytes = (bytes: number) => (bytes >= 1_000_000 ? `${Math.round(bytes / 1_000_000)} MB` : undefined);
+const VISION_FILES = new Map(VISION_INDEX_FILES.map((f) => [f.url, f.bytes]));
+/** The runtime the on-device models load once their files are in (services/browser-ai/ort-asyncify.ts). */
+const RUNTIME = { path: "lib/ort-asyncify/ort-wasm-simd-threaded.asyncify.wasm", size: "24 MB" } as const;
 
 /** Files that always go together: asked for at once, so the person downloads them in one go. */
 const HUB = "https://huggingface.co";
@@ -54,7 +61,7 @@ const TOGETHER: Record<string, { path: string; size?: string; app?: true }[]> = 
 	[MEANING]: [
 		{ path: "tokenizer.json", size: "17 MB" },
 		{ path: "onnx/model_quantized.onnx", size: "311 MB" },
-		{ path: "lib/ort-asyncify/ort-wasm-simd-threaded.asyncify.wasm", size: "24 MB", app: true },
+		{ ...RUNTIME, app: true },
 	],
 	"onnx-community/whisper-small_timestamped": [
 		{ path: "config.json" },
@@ -94,10 +101,17 @@ function keyOf(url: string): string {
 	return `${u.origin}${u.pathname}`;
 }
 
-function cacheFor(key: string): string {
-	// Kept once, where the model's own worker looks first: a second copy would be another 330 MB.
-	if (key.startsWith(`${HUB}/${MEANING}/`)) return MEANING_CACHE;
+/** Where a file of that address is kept when nothing of its own keeps it. */
+function plainCacheFor(key: string): string {
 	return key.startsWith(`${HUB}/`) ? HUB_CACHE : OTHER_CACHE;
+}
+
+function cacheFor(key: string): string {
+	// Kept once, where the model's own worker looks first: a second copy would be another 330 MB
+	// (the meaning model) or 305 MB (the Vision Index).
+	if (key.startsWith(`${HUB}/${MEANING}/`)) return MEANING_CACHE;
+	if (VISION_FILES.has(key)) return VISION_CACHE;
+	return plainCacheFor(key);
 }
 
 /** The hub repository an address is in ("owner/name"), or null. */
@@ -191,11 +205,20 @@ export async function addedResponse(url: string): Promise<Response | null> {
 	if (await hubFileMissing(url).catch(() => false)) return new Response("Entry not found", { status: 404, statusText: "Not Found" });
 	if (typeof caches === "undefined") return carriedResponse(keyOf(url)).catch(() => null);
 	try {
-		const own = await carriedResponse(keyOf(url));
-		if (own) return own;
 		const key = keyOf(url);
-		const hit = (await caches.open(cacheFor(key)).then((c) => c.match(key))) ?? null;
-		return hit ? hit.clone() : null;
+		const carriedHere = await carriedResponse(key);
+		if (carriedHere) return carriedHere;
+		const own = cacheFor(key);
+		const plain = plainCacheFor(key);
+		const hit = (await caches.open(own).then((c) => c.match(key))) ?? null;
+		if (hit) {
+			// A second copy from before the file had a cache of its own: dropped, the first is the one read.
+			if (plain !== own) void caches.open(plain).then((c) => c.delete(key)).catch(() => {});
+			return hit.clone();
+		}
+		// Added before the file had a cache of its own: still here, so it is not asked for again.
+		const before = plain === own ? null : ((await caches.open(plain).then((c) => c.match(key))) ?? null);
+		return before ? before.clone() : null;
 	} catch {
 		return null;
 	}
@@ -218,6 +241,14 @@ interface Needed {
 	size?: string;
 	/** Requests waiting for it; empty for a file listed only because it goes with one. */
 	waiters: { ok: (r: Response) => void; no: (e: Error) => void }[];
+	/** Its exact size where known: tells two listed files of one name apart. */
+	bytes?: number;
+	/**
+	 * Listed beside others and sure to be asked for when they load (a model's own
+	 * runtime): it stays listed once they are in, until it is added or Not now.
+	 * Without this the panel closed on the last model file and came back for it later.
+	 */
+	stays?: true;
 }
 const needed = new Map<string, Needed>();
 
@@ -270,7 +301,24 @@ export function askForFile(url: string, appPath?: string, signal?: AbortSignal |
 						if (f.size) needed.get(k)!.size = f.size;
 						continue;
 					}
-					needed.set(k, { key: k, name: f.path.split("/").pop() || f.path, size: f.size, waiters: [] });
+					needed.set(k, { key: k, name: f.path.split("/").pop() || f.path, size: f.size, waiters: [], ...(f.app ? { stays: true as const } : {}) });
+				}
+				render();
+			})();
+		}
+		// The Vision Index loads its nine files one after another: all listed at the first, so it is one round.
+		if (VISION_FILES.has(key)) {
+			entry.bytes = VISION_FILES.get(key);
+			entry.size ??= megabytes(entry.bytes ?? 0);
+			void (async () => {
+				for (const [k, bytes] of VISION_FILES) {
+					if (needed.has(k) || (await addedResponse(k)) || needed.has(k)) continue;
+					needed.set(k, { key: k, name: k.split("/").pop() || k, size: megabytes(bytes), bytes, waiters: [] });
+				}
+				// Its worker loads the runtime after them: listed now, so it is one round.
+				const k = await leftOutSource(RUNTIME.path);
+				if (k && !needed.has(k) && !(await addedResponse(k)) && !needed.has(k)) {
+					needed.set(k, { key: k, name: RUNTIME.path.split("/").pop() || RUNTIME.path, size: RUNTIME.size, waiters: [], stays: true });
 				}
 				render();
 			})();
@@ -318,9 +366,13 @@ async function addFiles(files: FileList): Promise<void> {
 		const name = plainName(file.name);
 		const entries = [...needed.values()].filter((e) => e.name === name);
 		if (!entries.length) unmatched.push(file.name);
-		// Two listed files of one name (two models' model_quantized.onnx): only the row's own Add knows which.
-		else if (entries.length > 1) ambiguous.push(name);
-		else if (!(await fill(entries[0], file))) break;
+		// Two listed files of one name (two models' model_quantized.onnx): the one of exactly this size,
+		// and where no size settles it only the row's own Add knows which.
+		else if (entries.length > 1) {
+			const sized = entries.filter((e) => e.bytes === file.size);
+			if (sized.length !== 1) ambiguous.push(name);
+			else if (!(await fill(sized[0], file))) break;
+		} else if (!(await fill(entries[0], file))) break;
 	}
 	if (!note) {
 		const notes = [];
@@ -339,8 +391,8 @@ async function addOne(entry: Needed, file: File): Promise<void> {
 }
 
 function settle(): void {
-	// Files listed only beside others stay listed while something still waits.
-	if (![...needed.values()].some((e) => e.waiters.length)) needed.clear();
+	// Files listed only beside others stay listed while something still waits, and a runtime until it is added.
+	if (![...needed.values()].some((e) => e.waiters.length || e.stays)) needed.clear();
 	render();
 }
 

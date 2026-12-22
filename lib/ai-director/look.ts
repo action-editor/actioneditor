@@ -719,6 +719,26 @@ export interface FindTurnContext {
 	now?: () => number;
 	/** Nobody signed in: the reply offers what the tab can do. Default: the host gives the Director no account tools (`!director.accountTools`). */
 	guest?: boolean;
+	/**
+	 * An account's cards that mean what the search means, as moments. Default:
+	 * this browser makes the search's vector and asks the account's cards
+	 * (services/cards-meaning.ts), which is what the Sources search box does;
+	 * it never asks to download the model. A guest's own search already
+	 * covers its cards. Tests inject one.
+	 */
+	meaning?: (query: string, at: { pipelineId?: string | null; fileIds?: readonly string[] }) => Promise<MomentHit[]>;
+}
+
+/** The account's cards by meaning, from this browser. Empty outside a page, with no model here, or on any failure. */
+async function accountMeaningMoments(query: string, at: { pipelineId?: string | null; fileIds?: readonly string[] }): Promise<MomentHit[]> {
+	if (typeof window === "undefined") return [];
+	try {
+		const { searchAccountCardsByMeaning } = await import("@/packages/actioneditor-editor/services/account-meaning-search");
+		// The reply lists each moment with its line, so a possible match (marked as one) is offered when nothing sure was found.
+		return (await searchAccountCardsByMeaning(query, undefined, { possible: true, ...at })).moments;
+	} catch {
+		return [];
+	}
 }
 
 /** media_search's args for a find: the picked files, or the pipeline, or neither for everything. */
@@ -1024,9 +1044,17 @@ export async function runFindTurn(req: FindRequest, ctx: FindTurnContext): Promi
 	const base = { transcript: ctx.transcript, waiting: false, slideDraft: null } as const;
 	ctx.onStatus?.(`Searching for “${oneLine(req.query, 60)}”…`);
 	const search = async (searchReq: FindRequest) => {
-		const res = await invoke("media_search", findSearchArgs(searchReq, ctx));
+		const args = findSearchArgs(searchReq, ctx);
+		// An account's cards by meaning, beside the server's search of the words: the server makes no vector.
+		const meant = guest
+			? Promise.resolve<MomentHit[]>([])
+			: (ctx.meaning ?? accountMeaningMoments)(searchReq.query, {
+					pipelineId: typeof args.pipelineId === "string" ? args.pipelineId : null,
+					fileIds: Array.isArray(args.fileIds) ? (args.fileIds as string[]) : undefined,
+				}).catch(() => []);
+		const res = await invoke("media_search", args);
 		if (!res.ok) return { failed: res.error ?? "the search did not answer" };
-		let output = mediaSearchOutputOf(res.result);
+		let output = mergeFoundMoments(mediaSearchOutputOf(res.result), await meant);
 		let visualPending: string | null = null;
 		let visualNote: string | null = null;
 		const visual = output.visual;

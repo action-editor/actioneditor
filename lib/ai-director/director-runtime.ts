@@ -266,8 +266,16 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 			);
 		}
 		if (intent.intent === "question" || intent.intent === "help") {
+			// A question about what a file holds, in the tab Director: its transcript goes with the question.
+			let facts = "";
+			if (tabDirector()) {
+				const [{ asksAboutFiles, filesSayFacts }, { invokeDirectorServerTool }] = await Promise.all([import("./file-facts"), import("./run-mcp-tool")]);
+				const about = (named.length ? named : (opts.files ?? [])).filter((f) => f.provider === "Local");
+				if (about.length && asksAboutFiles(request, named.length)) facts = await filesSayFacts(about, invokeDirectorServerTool);
+			}
 			const reply = await explainDirectorStep({
 				message: opts.message,
+				...(facts ? { facts } : {}),
 				signal: opts.signal,
 				onStatus: opts.onStatus,
 			});

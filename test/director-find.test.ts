@@ -246,6 +246,46 @@ test("a find turn searches once, keeps the ids for the follow-up, and calls no m
 	assert.equal(failed.waiting, false);
 });
 
+test("an account's find also asks its cards by meaning, within the same files, and a guest's does not", async () => {
+	const asked: Array<{ query: string; at: unknown }> = [];
+	const meaning = async (query: string, at: { pipelineId?: string | null; fileIds?: readonly string[] }) => {
+		asked.push({ query, at });
+		return [moment({ fileId: "v2", name: "market.mp4", t0: 3, t1: 8, score: 0.5, matchedOn: ["meaning"], snippet: "An old man at a street market." })];
+	};
+	const turn = await runFindTurn(
+		{ query: "senior citizen at a bazaar", visual: false, scope: "pipeline" },
+		{ transcript: "", pipelineId: "p1", guest: false, meaning, invoke: async () => ({ ok: true, result: { results: [], moments: [] } }) },
+	);
+	assert.deepEqual(asked, [{ query: "senior citizen at a bazaar", at: { pipelineId: "p1", fileIds: undefined } }]);
+	assert.match(turn.reply, /^Found 1 moment for \u201csenior citizen at a bazaar\u201d in this pipeline's Sources:\n1\. market\.mp4 0:03–0:08 — An old man at a street market\. \(means the same\)/);
+	assert.equal(turn.waiting, true, "a moment found by meaning alone is an answer, so the search does not widen");
+
+	const picked = await runFindTurn(
+		{ query: "bazaar", visual: false, scope: "picked" },
+		{ transcript: "", picked: [VIDEO], guest: false, meaning, invoke: async () => ({ ok: true, result: { results: [], moments: [moment()] } }) },
+	);
+	assert.deepEqual(asked[1], { query: "bazaar", at: { pipelineId: null, fileIds: ["v1"] } });
+	assert.match(picked.reply, /^Found 2 moments/);
+
+	// A failed meaning search leaves the words' answer whole; a guest's own search already covers its cards.
+	const broken = await runFindTurn(
+		{ query: "cup", visual: false, scope: "all" },
+		{ transcript: "", guest: false, meaning: async () => Promise.reject(new Error("offline")), invoke: async () => ({ ok: true, result: { results: [], moments: [moment()] } }) },
+	);
+	assert.match(broken.reply, /^Found 1 moment/);
+	const before = asked.length;
+	await runFindTurn({ query: "cup", visual: false, scope: "all" }, { transcript: "", guest: true, meaning, invoke: async () => ({ ok: true, result: { results: [], moments: [] } }) });
+	assert.equal(asked.length, before);
+	const look = readFileSync("lib/ai-director/look.ts", "utf8");
+	assert.match(look, /if \(typeof window === "undefined"\) return \[\];/, "outside a page there is no model to make the search's vector");
+	assert.match(look, /searchAccountCardsByMeaning\(query, undefined, \{ possible: true, \.\.\.at \}\)/, "the search box's own path, narrowed as the find is");
+	const service = readFileSync("packages/actioneditor-editor/services/account-meaning-search.ts", "utf8");
+	assert.match(service, /embedMeaningQueryQuietly\(words/, "never asks to download the model");
+	assert.match(service, /\.\.\.withinBody\(within\) \}, signal\)/);
+	const route = readFileSync("app/api/cards/search/route.ts", "utf8");
+	assert.equal(route.match(/recentReachableKeys\(supabase, userId, within\)/g)?.length, 2, "the pipeline or the files narrow what the server names, with a store or without");
+});
+
 test("a looks-like search waits on its job, follows a retry, and merges the moments with their names", async () => {
 	const { now, sleep } = clock();
 	const polled: string[] = [];

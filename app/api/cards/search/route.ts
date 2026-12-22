@@ -72,7 +72,7 @@ function placeHits(picked: ReadonlyArray<BrowserMeaningHit & { possible?: true }
 }
 
 /**
- * POST /api/cards/search { words, vector, model }
+ * POST /api/cards/search { words, vector, model, pipelineId?, fileIds? }
  * The cards across the person's files closest in meaning to a search. The
  * vector is the search's own, made in the person's browser with the model
  * the cards' vectors were made with: this server makes none. `on: false`
@@ -95,6 +95,10 @@ export async function POST(request: AppRequest) {
 	const words = typeof body.words === "string" ? body.words.trim().slice(0, 400) : "";
 	if (!words) return Response.json({ error: "words are required" }, { status: 400 });
 	const possible = body.possible === true;
+	// `pipelineId` (viewer access) keeps only that pipeline's files and `fileIds` only those files, as they do for media_search.
+	const pipelineId = typeof body.pipelineId === "string" ? body.pipelineId.trim() : "";
+	const fileIds = Array.isArray(body.fileIds) ? body.fileIds.filter((id): id is string => typeof id === "string" && id !== "").slice(0, 200) : [];
+	const within = { ...(pipelineId ? { pipelineId } : {}), ...(fileIds.length ? { fileIds } : {}) };
 	// A person whose search storage is used up keeps their vectors in the browser, as on a site with no store.
 	const place = await cardMeaningPlaceFor(userId, "read", cardMeaningPlace());
 	if (place === "off") return Response.json({ on: false, results: [], moments: [] });
@@ -104,7 +108,7 @@ export async function POST(request: AppRequest) {
 		const picked = pickMeaningHits(readBrowserMeaningHits(body.hits), { limit: 16, possible });
 		if (!picked.length) return Response.json({ ...keep, results: [], moments: [] });
 		try {
-			return Response.json({ ...keep, ...placeHits(picked, await recentReachableKeys(supabase, userId)) });
+			return Response.json({ ...keep, ...placeHits(picked, await recentReachableKeys(supabase, userId, within)) });
 		} catch (err) {
 			return Response.json({ error: err instanceof Error ? err.message : "Couldn't search the cards" }, { status: 500 });
 		}
@@ -124,7 +128,7 @@ export async function POST(request: AppRequest) {
 		}
 		const picked = pickMeaningHits(scored, { limit: 16, possible });
 		if (!picked.length) return Response.json({ on: true, results: [], moments: [] });
-		return Response.json({ on: true, ...placeHits(picked, await recentReachableKeys(supabase, userId)) });
+		return Response.json({ on: true, ...placeHits(picked, await recentReachableKeys(supabase, userId, within)) });
 	} catch (err) {
 		if (err instanceof McpToolError) return Response.json({ error: err.message }, { status: err.status });
 		return Response.json({ error: err instanceof Error ? err.message : "Couldn't search the cards" }, { status: 500 });
