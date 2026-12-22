@@ -53,6 +53,7 @@
 		"cloudUnavailable": "L’IA dans le cloud n’est pas disponible ({error}). Suggestions heuristiques affichées à la place.",
 		"noClipsReturned": "Le modèle de langage n’a renvoyé aucun clip.",
 		"guestTranscriptOnly": "Chargez le modèle de découpage pour des clips choisis par l’IA ; ceux-ci viennent de la transcription seule.",
+		"fallbackNoClaude": "Claude n'a pas servi pour celles-ci : il n'a pas répondu, elles viennent donc des pauses de la transcription. Appuyez de nouveau sur Générer des idées maintenant pour les demander à Claude.",
 		"ideaGone": "Cette idée n’existe plus.",
 		"noPlayableLink": "Ce fichier n’a pas de lien lisible ici, il ne peut donc pas être découpé dans ce clip.",
 		"heading": "Idées de clips",

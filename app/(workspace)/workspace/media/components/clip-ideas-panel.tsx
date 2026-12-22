@@ -184,6 +184,8 @@ export interface ClipIdeasControllerState {
   analyzableCount: number;
   selectedBackend: LLMBackendId;
   selectedModelId: string;
+  /** Said when the last ideas did not come from the model (pause detection); empty otherwise. */
+  notice: string;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -2358,6 +2360,8 @@ Exactly ${count} numbers:`;
 		if (analyzing || analyzableFiles.length === 0) return;
 		setAnalyzing(true);
 		setAnalysisError(null);
+		// The model is answering now: drop a note left by an earlier pause-detection run.
+		setCloudMessage("");
 		setPartialAnalysis(null);
 		if (!resumeOptions) {
 			setClips([]);
@@ -2793,6 +2797,8 @@ Exactly ${count} numbers:`;
 				? quoteProtocolViable(OWN_KEY_CONTEXT_SIZE)
 				: BrowserLLMEngine.getInstance().status === "ready" &&
 					quoteProtocolViable(BrowserLLMEngine.getInstance().contextSize ?? 0);
+		// In the Claude artifact there is no model to load: say that Claude was not used.
+		const fallbackReason = () => (isClaudeArtifact() ? t("fallbackNoClaude") : t("guestTranscriptOnly"));
 		controllerRef.current = {
 			loadModel: () => handleInitLLM(),
 			unloadModel: () => {
@@ -2807,14 +2813,14 @@ Exactly ${count} numbers:`;
 				}
 				// A guest has no cloud: ideas come from the transcript alone until
 				// the clipping model is loaded (the Load model button above).
-				else if (!getEditorHost().compute.cloud) runHeuristicFallback(t("guestTranscriptOnly"));
+				else if (!getEditorHost().compute.cloud) runHeuristicFallback(fallbackReason());
 				else void handleAnalyzeCloud();
 			},
 			generateAsync: async (opts) => {
 				if (quoteReadyNow()) {
 					await handleAnalyze(undefined, opts?.avoidRanges);
 					if (!getEditorHost().libraries.account) await addLocalVisualIdeas(Math.max(1, ideasPerRun ?? 5));
-				} else if (!getEditorHost().compute.cloud) runHeuristicFallback(t("guestTranscriptOnly"), opts?.avoidRanges);
+				} else if (!getEditorHost().compute.cloud) runHeuristicFallback(fallbackReason(), opts?.avoidRanges);
 				else await handleAnalyzeCloud();
 			},
 			setBackend: (b) => applyClippingModel(b, selectedModelId, { picked: true }),
@@ -2837,6 +2843,7 @@ Exactly ${count} numbers:`;
 			analyzableCount: analyzableFiles.length,
 			selectedBackend,
 			selectedModelId,
+			notice: cloudPhase === "idle" ? cloudMessage : "",
 		});
 	}, [
 		onControllerStateChange,
@@ -2850,6 +2857,8 @@ Exactly ${count} numbers:`;
 		analyzableFiles.length,
 		selectedBackend,
 		selectedModelId,
+		cloudPhase,
+		cloudMessage,
 	]);
 
 	const handleResumeAnalysis = useCallback(() => {
@@ -3770,6 +3779,10 @@ Exactly ${count} numbers:`;
 						</div>
 					)}
 
+					{/* Ideas that did not come from the model say so (the cloud card below says it when it shows). */}
+					{!resultsOnly && (clippingKey || !(useCloudOffload || modelLoadFailed)) && cloudPhase === "idle" && cloudMessage && (
+						<p className="text-10px text-amber-11 leading-relaxed">{cloudMessage}</p>
+					)}
 					{/* Cloud offload card — mobile/constrained devices generate clip
 					    ideas on the always-on cloud worker instead of loading the
 					    memory-heavy model in this webview — or when the on-device

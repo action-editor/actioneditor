@@ -4740,6 +4740,11 @@ const ClipIdeasGenerateSection: React.FC<{
 								{ideasError}
 							</p>
 						)}
+						{!ideasBusy && state?.notice && (
+							<p className="text-10px text-amber-11 text-center">
+								{state.notice}
+							</p>
+						)}
 						<button
 							type="button"
 							disabled={runsHere ? !canRunHere : !canAnalyze}

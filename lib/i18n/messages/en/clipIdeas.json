@@ -53,6 +53,7 @@
 		"cloudUnavailable": "Cloud AI unavailable ({error}). Showing heuristic suggestions instead.",
 		"noClipsReturned": "The language model returned no clips.",
 		"guestTranscriptOnly": "Load the clipping model for AI-picked clips; these come from the transcript alone.",
+		"fallbackNoClaude": "Claude was not used for these: it did not answer, so they come from pauses in the transcript. Press Generate Ideas Now again to ask Claude.",
 		"ideaGone": "That idea is gone.",
 		"noPlayableLink": "That file has no playable link here, so it can't be cut into this clip.",
 		"heading": "Clip Ideas",

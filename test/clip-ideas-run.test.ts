@@ -183,3 +183,17 @@ test("Generate Ideas Now's first press uses the model it just loaded, not pause 
 	assert.ok(!block.includes("localQuoteModelReady"), "no render-time readiness in the controller");
 	assert.ok(/const quoteReadyNow = \(\) =>[\s\S]{0,200}BrowserLLMEngine\.getInstance\(\)\.status === "ready"/.test(src));
 });
+
+test("ideas from pause detection say so where the person pressed, and in the artifact name Claude", () => {
+	const panel = readFileSync(new URL("../app/(workspace)/workspace/media/components/clip-ideas-panel.tsx", import.meta.url), "utf8");
+	const drawer = readFileSync(new URL("../packages/actioneditor-editor/editor/PipelineDetailDrawer.tsx", import.meta.url), "utf8");
+	assert.match(panel, /notice: cloudPhase === "idle" \? cloudMessage : ""/, "the controller state carries the note");
+	assert.match(panel, /isClaudeArtifact\(\) \? t\("fallbackNoClaude"\) : t\("guestTranscriptOnly"\)/);
+	assert.match(panel, /setCloudMessage\(""\);/, "a model run clears an old note");
+	assert.match(drawer, /state\?\.notice && \(/, "the drawer shows it under Generate Ideas Now");
+	for (const lang of ["en", "es", "fr", "hi", "it", "ja", "pt", "zh"]) {
+		const msgs = JSON.parse(readFileSync(new URL(`../lib/i18n/messages/${lang}/clipIdeas.json`, import.meta.url), "utf8"));
+		const flat = JSON.stringify(msgs);
+		assert.ok(flat.includes('"fallbackNoClaude"') && flat.includes("Claude"), `${lang} has fallbackNoClaude`);
+	}
+});
