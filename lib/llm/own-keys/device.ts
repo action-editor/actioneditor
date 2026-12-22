@@ -13,8 +13,8 @@
  *  - which kind of work uses which provider and model, and a provider's refusal: `localStorage`
  *    (`ec.deviceAiKeys`). Not secret, and needed while the vault is locked.
  *
- * A device key works in this browser, while this tab is open. Queued jobs that run with no tab
- * (lib/mcp/own-key-jobs.ts) never see it.
+ * A device key works in this browser, while this tab is open. Queued jobs another machine's page
+ * runs (./job-pass.ts) never see it.
  *
  * Never on a worker box's page or in the AI window (`./page.ts`). Browser only.
  */

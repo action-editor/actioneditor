@@ -1,6 +1,6 @@
 /**
- * Job upkeep without scheduled jobs: what the worker-monitor, own-cloud,
- * own-key-jobs and scheduled-calls crons did, run on the traffic that is there anyway.
+ * Job upkeep without scheduled jobs: what the worker-monitor, own-cloud
+ * and scheduled-calls crons did, run on the traffic that is there anyway.
  *
  * Machines ask for work all the time (`/api/worker/pending`, `/api/worker/claim`),
  * and people's tabs and AI clients poll the jobs they wait on. Each of those
@@ -17,9 +17,6 @@
  *     (integrations/highlevel-workflows, only when a workflow subscribes);
  *   - makes the Run later calls whose time has come, and marks ones more than a
  *     day late as missed (lib/mcp/scheduled-calls.ts runDueScheduledCalls);
- *   - runs a slice of the queued clip ideas and captions answered by an AI key
- *     on the site (lib/mcp/own-key-jobs.ts sweepOwnKeyJobs).
- *     Nothing else resumes a job that parked on a scene timeline;
  *   - runs one timed job that is due: payments sweep, token refresh,
  *     reminders, grace months, the storage ledger, marketing status
  *     (./scheduled-upkeep.ts, which records each run so several processes do
@@ -46,14 +43,6 @@ import { sweepOwnCloudHolds } from "./own-cloud";
 
 /** At most one upkeep pass this often per server process. */
 export const UPKEEP_EVERY_MS = 15_000;
-
-/**
- * How long one pass gives queued AI-key jobs, and how many it takes. Work after a reply is cut off
- * at 30 s on AI Studio; a slice that runs out leaves its job idle for the next pass, where it resumes
- * from the answers it saved.
- */
-export const OWN_KEY_UPKEEP_MS = 20_000;
-export const OWN_KEY_UPKEEP_JOBS = 2;
 
 /** Run later calls one pass starts; the next pass takes the rest. */
 export const RUN_LATER_PER_PASS = 3;
@@ -89,13 +78,6 @@ export async function runUpkeep(): Promise<void> {
 				]);
 				return runDueScheduledCalls(supabase, runScheduledInUpkeep, new Date(), RUN_LATER_PER_PASS);
 			},
-		],
-		[
-			"own-key jobs",
-			() =>
-				import("@/lib/mcp/own-key-jobs").then((m) =>
-					m.sweepOwnKeyJobs(supabase, { deadline: Date.now() + OWN_KEY_UPKEEP_MS, limit: OWN_KEY_UPKEEP_JOBS }),
-				),
 		],
 		["timed jobs", () => import("./scheduled-upkeep").then((m) => m.runScheduledUpkeep(supabase))],
 	];

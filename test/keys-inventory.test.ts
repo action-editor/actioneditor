@@ -290,9 +290,6 @@ test("workflow calls are recorded against the scope, and each job asks for its o
 	assert.match(store, /workflowJobModel\(row\.details, job\)/);
 	const actions = read("integrations/highlevel-workflows/actions.ts");
 	assert.match(actions, /\{ job: "translation" \}/, "translation picks the translation model");
-	const jobs = read("lib/mcp/own-key-jobs.ts");
-	assert.match(jobs, /wk\.model\(db, workflow, use\)/);
-	assert.match(jobs, /\{ use, jobId: job\.id \}/);
 	// Only an editor of the scope may list its key's models or change them.
 	const settings = read("integrations/highlevel-workflows/settings.ts");
 	assert.match(settings, /async function editableKeyRef[\s\S]*editRights\(sso, locationId, location\.companyId\)/);

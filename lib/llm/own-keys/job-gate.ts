@@ -14,7 +14,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { canSeal } from "@/lib/credentials/seal";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { ownKeyChoicesFor } from "./index";
-import { hasWorkflowKeyArg, ownKeyJobUse, ownKeyUseForTool } from "./job-tools";
+import { hasWorkflowKeyArg, ownKeyUseForTool } from "./job-tools";
 import type { OwnKeyUse } from "./uses";
 
 /** Boxes poll every few seconds: one read per account and use serves them all for this long. */
@@ -50,14 +50,14 @@ export async function splitOwnKeyJobs<T extends GateJob>(jobs: T[], db?: Supabas
 	// (clip ideas, social copy). It is keyed whatever its stamp says: a box page is handed the
 	// workflow key's pass, or none, and without one the page fails the job (W2). Never our model.
 	const workflow = (job: T) => hasWorkflowKeyArg(job.args);
-	const offered = jobs.filter((job) => !workflow(job) || ownKeyJobUse(job.tool, job.args) !== null);
+	const offered = jobs.filter((job) => !workflow(job) || ownKeyUseForTool(job.tool) !== null);
 	const workflowJobs = offered.filter(workflow);
-	const keyed = offered.filter((job) => !workflow(job) && ownKeyJobUse(job.tool, job.args) !== null);
+	const keyed = offered.filter((job) => !workflow(job) && ownKeyUseForTool(job.tool) !== null);
 	if (keyed.length === 0 || !canSeal()) return { offered, keyed: new Set(workflowJobs) };
 	const now = Date.now();
 	const ask = new Map<OwnKeyUse, Set<string>>();
 	for (const job of keyed) {
-		const use = ownKeyJobUse(job.tool, job.args) as OwnKeyUse;
+		const use = ownKeyUseForTool(job.tool) as OwnKeyUse;
 		const known = seen.get(`${use}:${job.userId}`);
 		if (known && now - known.at < GATE_TTL_MS) continue;
 		if (!ask.has(use)) ask.set(use, new Set());
@@ -78,7 +78,7 @@ export async function splitOwnKeyJobs<T extends GateJob>(jobs: T[], db?: Supabas
 		offered,
 		keyed: new Set([
 			...workflowJobs,
-			...keyed.filter((job) => seen.get(`${ownKeyJobUse(job.tool, job.args) as OwnKeyUse}:${job.userId}`)?.answers === true),
+			...keyed.filter((job) => seen.get(`${ownKeyUseForTool(job.tool) as OwnKeyUse}:${job.userId}`)?.answers === true),
 		]),
 	};
 }

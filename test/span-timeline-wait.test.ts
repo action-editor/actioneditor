@@ -56,12 +56,14 @@ test("the routes and the runs follow the rule", () => {
 	const pending = readFileSync("app/api/worker/pending/route.ts", "utf8");
 	assert.match(pending, /clipJobReadyAfterVision\(args, status, \{ optional: seen\?\.optional === true \}\)/);
 	assert.match(pending, /visionGaveUpArgs\(args\)/);
-	// The run is lib/clip/ideas-run.ts since stage 4b; the server's port starts the timeline.
-	const run = ["lib/fleet/qwen38-text-job.ts", "lib/clip/ideas-run.ts"].map((p) => readFileSync(p, "utf8")).join("\n");
+	// The run is lib/clip/ideas-run.ts since stage 4b; a page's port starts the timeline.
+	const run = ["packages/actioneditor-editor/services/clip-ideas-browser-run.ts", "lib/clip/ideas-job-data.ts", "lib/clip/ideas-run.ts"]
+		.map((p) => readFileSync(p, "utf8"))
+		.join("\n");
 	assert.match(run, /if \(priorVisionWaits\(args\) >= 1\) return undefined;/);
 	assert.match(run, /\[SPAN_TIMELINE_ARG\]: true/);
 	// A timeline the run gave up on is still used if it finished meanwhile
 	// (job ec5f7d30 was let go 5 s before its timeline finished).
 	assert.match(run, /if \(!input\.waited && input\.gaveUp\) \{\s*try \{\s*const late = await port\.timelineFrames\(input\.gaveUp\)/);
-	assert.match(run, /timelineFrames: \(jobId\) => framesFromVisionJob\(supabase, jobId, 0\)/);
+	assert.match(run, /frames: await framesFromVisionJob\(supabase, timelineId, 0\)/);
 });

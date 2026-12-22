@@ -34,7 +34,6 @@ export async function POST(req: AppRequest) {
 		args?: unknown;
 		userId?: unknown;
 		completions?: unknown;
-		visionJobId?: unknown;
 		/** The mcp_jobs row: its answers are kept server-side (text-llm-answers.ts). */
 		jobId?: unknown;
 		/** The answer to the last step's prompt, under the promptKey it came with. */
@@ -121,10 +120,8 @@ export async function POST(req: AppRequest) {
 			userId,
 			completions,
 			answers,
-			visionJobId:
-				typeof body.visionJobId === "string" ? body.visionJobId : null,
 		});
-		if (step.done || !("prompt" in step)) return Response.json(step);
+		if (step.done) return Response.json(step);
 		// A chat question yields only to another chat question. Background clip
 		// ideas and social copy yield to any waiting chat question, including this
 		// user's, and to another user's text job.

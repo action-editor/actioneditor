@@ -585,9 +585,7 @@ test("clip ideas name the file their timelines read, and merge over the row's fr
 	assert.equal(relay.match(/file: timelineFile,/g)?.length, 2, "the sampled and the finer timelines");
 	assert.match(relay, /return mergeVisionFrames\(body\.items\?\.\[fileId\]\?\.vision_frames, next\);/);
 
-	const job = read("lib/fleet/qwen38-text-job.ts");
 	assert.match(read("lib/clip/ideas-data.ts"), /async function momentsFileFor\([\s\S]{0,700}await assertFileReachable\(/);
-	assert.equal(job.match(/\.\.\.\(file \? \{ file \} : \{\}\),/g)?.length, 2, "span timelines and speechless plans");
 
 	const panel = read("app/(workspace)/workspace/media/components/clip-ideas-panel.tsx");
 	assert.match(panel, /file: \{ provider: file\.provider, fileId: file\.id, name: file\.name \}/);

@@ -1,14 +1,13 @@
 /**
- * Queued language jobs a person's own AI key can answer: the names both the
- * fleet gate and the server's runner read.
+ * Queued language jobs a person's own AI key can answer: the names the fleet
+ * gate, the relay and the one-job pass read.
  *
- * Clip ideas and social captions can be queued to our machines (`mcp_jobs`).
- * When the account that owns the job row chose a key for that kind of work,
- * the server answers the job's prompts through the key and no box takes the
- * job (lib/mcp/own-key-jobs.ts). A job whose key failed carries
- * `__ownKeyOff` and is an ordinary box job from then on.
+ * Clip ideas and social captions can be queued (`mcp_jobs`). They run whole in
+ * a browser page. When the account that owns the job row chose a key for that
+ * kind of work, the page sends each prompt through a one-job pass
+ * (./job-pass.ts) and the key answers; nothing runs on the server.
  *
- * Pure: no key, no database. The marks here hold a short code, never a key
+ * Pure: no key, no database. The marks here hold a reference, never a key
  * and nothing made from one, so they are safe on a row a box reads.
  */
 
@@ -28,46 +27,6 @@ export const OWN_KEY_JOB_USES: Readonly<Record<string, OwnKeyUse>> = JOB_USES;
 /** The kind of work a queued tool is, or null for a tool no key answers. */
 export function ownKeyUseForTool(tool: string | null | undefined): OwnKeyUse | null {
 	return (tool && Object.hasOwn(JOB_USES, tool) ? JOB_USES[tool] : null) ?? null;
-}
-
-/**
- * Set on a job the key stopped answering, with why: "no_key", "key_refused",
- * "rate_limited", "unavailable", "bad_request" or "not_configured". The job is
- * a box job from then on, and the key is not tried for it again.
- */
-export const OWN_KEY_OFF_ARG = "__ownKeyOff";
-/** Beside it: the provider's name ("Claude"), kept for the note the person reads. */
-export const OWN_KEY_LABEL_ARG = "__ownKeyLabel";
-
-/** `claimed_by` while the server is answering a job with the key. */
-export const OWN_KEY_HOLDER = "own-key";
-/** `claimed_by` between two runs of the same job: the next run may take it at once. */
-export const OWN_KEY_IDLE = "own-key:idle";
-
-/** The kind of work this job's key would answer, or null: another tool, or the key was given up for this job. */
-export function ownKeyJobUse(tool: string | null | undefined, args: Record<string, unknown> | null | undefined): OwnKeyUse | null {
-	if (args?.[OWN_KEY_OFF_ARG] !== undefined) return null;
-	return ownKeyUseForTool(tool);
-}
-
-/**
- * Why the key stopped answering, as the person reads it. `label` is "Claude", "OpenAI" or
- * "Gemini". `finished` false is the line the waiting job shows, true the note on its result.
- */
-export function ownKeyOffNote(code: unknown, label = "AI", finished = true): string {
-	const then = finished ? "Built In AI finished this" : "Built In AI is finishing this";
-	if (code === "key_refused") return `Your ${label} key was not accepted, so ${then}. Add the key again in Settings.`;
-	if (code === "no_key") return `No AI key is set for this work any more, so ${then}.`;
-	if (code === "rate_limited") return `Your ${label} key reached its limit, so ${then}.`;
-	return `Your ${label} key did not answer, so ${then}.`;
-}
-
-/** The note a finished job carries when its key was given up part way, or null. */
-export function ownKeyOffNoteFromArgs(args: Record<string, unknown> | null | undefined): string | null {
-	const code = args?.[OWN_KEY_OFF_ARG];
-	if (typeof code !== "string" || !code) return null;
-	const label = args?.[OWN_KEY_LABEL_ARG];
-	return ownKeyOffNote(code, typeof label === "string" && label ? label : "AI");
 }
 
 /**

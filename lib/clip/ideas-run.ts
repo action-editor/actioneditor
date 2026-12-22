@@ -2,11 +2,11 @@
  * One clip-ideas run over a file's transcript: the same steps wherever it runs.
  *
  * Everything that reads or writes stored data goes through a `ClipIdeasPort`:
- * the server's port reaches the database directly (lib/fleet/qwen38-text-job.ts),
- * a browser machine's port calls small data routes checked against its job.
+ * a browser machine's port calls small data routes checked against its job
+ * (lib/clip/ideas-job-data.ts). No run happens on the server.
  * Every model call here goes through the ambient completion (`detectSegmentsLLM`,
- * `askRunModelStructured`), so it is answered by whatever runs the job: the
- * language box's step loop, a page's model, or an own key's pass.
+ * `askRunModelStructured`), so it is answered by whatever runs the job: a
+ * page's model or an own key's pass.
  *
  * Browser-safe: no database, no Node.
  */

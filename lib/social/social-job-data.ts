@@ -1,9 +1,8 @@
 /**
  * The stored data a social-copy job reads and writes, on the server: the clip's
  * queue row, the pipeline's brand guide and rules, what grounds the copy, and
- * the save into the copy layers. The model is asked in between by whatever
- * runs the job: the server's own run (lib/fleet/qwen38-text-job.ts) or a
- * browser machine through `POST /api/social-meta/job`.
+ * the save into the copy layers. The model is asked in between by the browser
+ * machine that runs the job, through `POST /api/social-meta/job`.
  *
  * Server only.
  */

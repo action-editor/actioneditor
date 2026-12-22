@@ -1,8 +1,8 @@
 /**
  * The stored data a clip-ideas run reads and writes, on the server: the file's
  * transcript row, the pipeline's settings, scene frames, the saved ideas.
- * Used by the server's own run (lib/fleet/qwen38-text-job.ts) and by the data
- * routes a browser machine's run calls (lib/clip/ideas-run.ts).
+ * Used by the data routes a browser machine's run calls (lib/clip/ideas-job-data.ts,
+ * lib/clip/ideas-run.ts). No run happens on the server.
  *
  * Server only.
  */
@@ -376,15 +376,6 @@ export async function framesFromVisionJob(
 		throw new Error("The vision box returned no scene lines for this file.");
 	}
 	return frames;
-}
-
-export function runningJobId(out: unknown): string | null {
-	if (!out || typeof out !== "object") return null;
-	const row = out as { status?: unknown; jobId?: unknown };
-	if (row.status === "running" && typeof row.jobId === "string" && row.jobId) {
-		return row.jobId;
-	}
-	return null;
 }
 
 export function framesFromUnknown(out: unknown): VisionFrame[] {

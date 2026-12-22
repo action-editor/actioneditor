@@ -123,8 +123,8 @@ test("a queued job's clip ideas run on the page through the shared core; the fil
 	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 	assert.match(handlers, /const queuedJobId = currentRelayJobId\(\);\n\tif \(queuedJobId\) \{/);
 	assert.match(handlers, /sceneTimeline: \(timelineArgs, stop\) => mediaUnderstand\(timelineArgs, onProgress, stop \?\? signal\),/);
-	// The server's own run uses the same core.
-	assert.match(read("lib/fleet/qwen38-text-job.ts"), /return runClipIdeasOnTranscript\(\{/);
+	// No run is left on the server: the step file only answers director questions.
+	assert.doesNotMatch(read("lib/fleet/qwen38-text-job.ts"), /runClipIdeasOnTranscript|runSpeechlessClipIdeas|generateSocialMeta/);
 });
 
 test("a file with no speech is planned from its scenes, read first when none are stored", async () => {
@@ -161,8 +161,6 @@ test("a queued social-copy job reads and saves through its own job; only the wri
 	await assert.rejects(socialMetaJobAction(db(row), "u1", { jobId: "s1", action: "publish" }), /Unknown action/);
 
 	const read = (p: string) => readFileSync(p, "utf8");
-	// The server's own run and the route share one prepare and one save.
-	assert.match(read("lib/fleet/qwen38-text-job.ts"), /const prepared = await prepareSocialMetaJob\(getServiceSupabase\(\), userId, args\);/);
 	const data = read("lib/social/social-job-data.ts");
 	assert.match(data, /settleCopy\(\s*adoptAiCopy\(/);
 	assert.doesNotMatch(data, /body\.queueItemId/);

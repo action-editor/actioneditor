@@ -15,8 +15,8 @@
  *    nobody is waiting on never asks: it goes on as if the device had no key.
  *  - Never on a worker box's page or in the AI window (`./page.ts`).
  *
- * Queued jobs with no tab (lib/mcp/own-key-jobs.ts, `./job-gate.ts`) do not come through here:
- * the server reads the account's choice itself and has never heard of a device key.
+ * Queued jobs another machine's page runs (`./job-pass.ts`, `./job-gate.ts`) do not come through
+ * here: the server reads the account's choice itself and has never heard of a device key.
  *
  * Browser-safe: fetch only.
  */

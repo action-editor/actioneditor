@@ -642,13 +642,13 @@ test("language jobs without a studio go to the 9B editor", () => {
 	assert.match(relay, /enqueueForWorker\(supabase, opts, "browser-editor-9b"\)/);
 	const social = read("lib/fleet/qwen38-text-job.ts");
 	assert.doesNotMatch(social, /niche:\s*"overall"/);
-	// The no-speech plan is the shared clip-ideas run since stage 4b; the server runs it.
+	// The no-speech plan is the shared clip-ideas run since stage 4b; a page runs it.
 	assert.match(read("lib/clip/ideas-run.ts"), /planVisionClipsLLM/);
-	assert.match(social, /runSpeechlessClipIdeas\(/);
+	assert.match(read("packages/actioneditor-editor/services/clip-ideas-browser-run.ts"), /runSpeechlessClipIdeas\(/);
 	// The social-copy prepare and save are shared with the page's job route since stage 4b.
 	assert.match(read("lib/social/social-job-data.ts"), /socialCopyHintsFromAgent\(/);
-	assert.match(social, /prepareSocialMetaJob\(/);
-	assert.match(social, /defer: true/);
+	// Neither tool runs on the server any more: the step file answers director questions only.
+	assert.doesNotMatch(social, /prepareSocialMetaJob\(|runClipIdeas|defer: true/);
 	assert.doesNotMatch(social, /Vision clip ideas stay on the vision box/);
 	const clips = read("lib/clip/segment-detection-llm.ts");
 	assert.doesNotMatch(clips, /slice\(0, 800\)/);
@@ -668,7 +668,6 @@ test("language jobs without a studio go to the 9B editor", () => {
 	assert.match(read("app/api/worker/pending/route.ts"), /textJobUsesEditorPage\(j\.tool\)/);
 	assert.match(read("app/api/worker/pending/route.ts"), /searchParams.get\("textLlm"\) === "1"/);
 	assert.match(read("workers/ai-image-video/src/controller.mjs"), /params\.set\("textLlm", "1"\)/);
-	assert.match(read("lib/fleet/qwen38-text-job.ts"), /args.inline === true/);
 	assert.doesNotMatch(read("lib/fleet/qwen38-text-job.ts"), /words\.length < 20/);
 	assert.match(read("app/(workspace)/workspace/media/components/clip-ideas-panel.tsx"), /visionFrames: sceneFrames/);
 	assert.doesNotMatch(read("app/api/clip-ideas/offload/route.ts"), /isContainerFallbackEnabled/);

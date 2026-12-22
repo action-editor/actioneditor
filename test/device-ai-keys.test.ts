@@ -504,7 +504,8 @@ test("queued jobs never hear of a device key", () => {
 		"lib/llm/own-keys/job-tools.ts",
 		"lib/llm/own-keys/index.ts",
 		"lib/llm/own-keys/session.ts",
-		"lib/mcp/own-key-jobs.ts",
+		"lib/llm/own-keys/job-pass.ts",
+		"app/api/llm/own-key/job-complete/route.ts",
 		"app/api/llm/own-key/complete/route.ts",
 		"app/api/user/ai-keys/route.ts",
 	]) {

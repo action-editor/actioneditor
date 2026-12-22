@@ -98,8 +98,8 @@ export type OwnKeyRequest = {
 /**
  * The context a gate should assume when a key answers: every hosted model
  * these providers offer is wider, and prompts sized for it stay modest.
- * One number for the tab (lib/browser-ai/own-key-route.ts) and for a job the
- * server answers (lib/mcp/own-key-jobs.ts).
+ * One number wherever a key answers: the tab and a page running a queued job
+ * (lib/browser-ai/own-key-route.ts).
  */
 export const OWN_KEY_CONTEXT_SIZE = 32768;
 

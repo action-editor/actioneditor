@@ -1028,7 +1028,7 @@ export function sceneLineWithDetails(caption: string, details: MomentDetails | n
  * Merge scene lines into the vision_frames the clip-idea code reads: the
  * file's external_media_transcripts row (its transcript columns untouched; a
  * file with no row gets one holding only these). A line at a time already there replaces it. Mirrors
- * persistSceneFrames in lib/fleet/qwen38-text-job.ts. Throws on a failed write.
+ * persistSceneFrames in lib/clip/ideas-data.ts. Throws on a failed write.
  */
 export async function dualWriteVisionFrames(
 	supabase: SupabaseClient,

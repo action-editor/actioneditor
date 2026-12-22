@@ -22,7 +22,7 @@ opens one only to share it, server-side, with a HighLevel location or agency.
   someone else's pipeline uses their own key, or none.
 - **The account comes from the session.** The routes read the signed `ae_session` cookie and
   nothing else (`session.ts`). A queued job is answered with the `user_id` of its own `mcp_jobs`
-  row (`lib/mcp/own-key-jobs.ts`), never an id in its args. No route takes an account id, a
+  row (`job-pass.ts`), never an id in its args. No route takes an account id, a
   provider or a model for a completion from the body.
 - **The same key on two accounts is two rows.** Each is sealed for its own account. Nothing compares
   keys across accounts, and removing one leaves the other.
@@ -44,9 +44,10 @@ opens one only to share it, server-side, with a HighLevel location or agency.
 | `providers.ts` | server and tab | The registry: the three providers, each an integration (`integrations/anthropic`, `openai`, `gemini`), and `ownKeyProviderInBrowser`. |
 | `index.ts` | server | The account's side: state, save (checked with the provider first), remove, uses, models, and `completeForUser`. |
 | `session.ts` | server | Who a route is answering: the session cookie's account. |
-| `job-tools.ts` | anywhere | Which queued tools a key answers, the marks a job carries once its key was given up, and the note the person reads. Pure. |
-| `job-gate.ts` | server | `ownKeyAnswersTool` (one account, one tool) and `withoutOwnKeyJobs` (the fleet gate's filter). |
-| `lib/mcp/own-key-jobs.ts` | server | Runs a queued job through the key: take it, answer its prompts, wait, hand it to a box, finish it. |
+| `job-tools.ts` | anywhere | Which queued tools a key answers, and the mark a HighLevel workflow's job carries for its scope's key. Pure. |
+| `job-gate.ts` | server | `ownKeyAnswersTool` (one account, one tool) and `splitOwnKeyJobs` (which queued jobs a key answers, for the fleet gate). |
+| `job-pass.ts` | server | The pass a machine shows to have one job's prompts answered through its owner's key: made at the claim, checked against the job row. |
+| `job-key.ts` | tab and box page | The pass as the page running the job holds it (`withJobKey`): its prompts go to `/api/llm/own-key/job-complete`. |
 | `lib/credentials/seal.ts` | server | AES-256-GCM sealing, purpose `llm-key`, bound to `<userId>:<provider>`. |
 
 Routes:
@@ -91,37 +92,34 @@ If the tab stops or closes, the request's signal ends the provider call.
 ## Queued jobs
 
 Clip ideas (`clip_generate_ideas`, use `clipping`) and social captions (`generate_social_meta`, use
-`contentWriting`) can also run as a queued job (`mcp_jobs`) that a language box answers one prompt
-at a time. When the job's owner chose a key for that use, the server answers instead:
+`contentWriting`) can also run as a queued job (`mcp_jobs`). A queued job runs whole in a browser
+page: the person's tab or desktop app, their own cloud machine, or a page on one of our boxes.
+Nothing runs it on the server. When the job's owner chose a key for that use:
 
-1. **No box is given the job.** `splitFleetJobs` (`lib/fleet/entitlement-gate.ts`) drops it with
-   `withoutOwnKeyJobs` before any plan or trial check, on both claim paths. It is not refused, and
-   no trial credit is spent. The offload routes (`app/api/clip-ideas/offload`,
-   `app/api/social-meta/offload`) skip their plan check the same way.
-2. **The server takes it.** `dispatchBrowserJob` (`lib/mcp/relay.ts`) queues the row and starts on
-   it at once (`kickOwnKeyJob`, about 40 s after the reply). The upkeep pass (`lib/fleet/upkeep.ts`),
-   run on machines' polls and tabs' job lists, takes what is left, including jobs the pipeline agent inserts itself.
-   The row is `running` with `claimed_by: "own-key"` while a run works on it.
-3. **The tool runs as it does for a box** (`stepQwen38TextJob`), but a prompt with no stored
-   answer is sent through `completeForUser` with the row's `user_id`. Each answer is stored in
-   `mcp_job_llm_answers`, so a run that reaches its time limit loses nothing: the next run replays
-   the stored answers and goes on. The row's `updated_at` is renewed every 15 s, so the stale
-   sweep leaves it alone.
-4. **Waiting.** A job that needs a scene timeline goes back to `pending` with `__visionWait`, as a
-   box would leave it, and is taken again when the timeline is done.
-5. **The key fails.** `rate_limited` and `unavailable` are tried again (after 2 s, 5 s and 15 s).
-   If that does not help, or the answer is `no_key` or `key_refused`, the job goes back to
-   `pending` with `__ownKeyOff: <code>`. From then on it is a box job with the usual plan and
-   credit rules. The box replays the answers the key gave, asks for the rest, and the result's
-   `note` says why ("Your Claude key was not accepted, so Built In AI finished this."). The
-   waiting job shows the same line as its progress message.
+1. **The job is offered keyed.** `splitOwnKeyJobs` (`job-gate.ts`), read by `splitFleetJobs`
+   (`lib/fleet/entitlement-gate.ts`), marks it. A keyed job is neither refused nor charged: no
+   plan is checked and no credit is spent.
+2. **The page gets a pass, never the key.** The claim reply carries `{ pass, provider, model }`
+   (`job-pass.ts`). While the job's handler runs (`withJobKey`, `job-key.ts`) the page sends each
+   prompt to `POST /api/llm/own-key/job-complete` with the pass. The route checks the pass against
+   the row (still running, held by that machine, owned by that account) and answers through
+   `completeForUser` with the row's `user_id`. Our machines are rented, so the key itself never
+   goes to one.
+3. **A person's own machine takes its owner's keyed jobs.** A CPU Space has no model, but with a
+   key answering it needs none (`keyedPageLanguageJob` in `lib/fleet/scheduler.ts`,
+   `holdForOwnCloud` in `lib/fleet/own-cloud.ts`). It never sees anyone else's job.
+4. **A HighLevel workflow's job** carries a signed `__workflowKey` reference to an agency's or a
+   location's key. It is never offered to a tab. It runs on the scope's editor machine, the
+   person's own Space or one of our boxes, with that key's one-job pass. With no pass, or when the
+   key fails, the job fails with `workflowKeyNote`: no model on the machine answers it.
 
-The row, its args, its answers and its result hold no key and nothing made from one: the marks are
-a short code and the provider's name. A box sees a keyed job only after the key was given up.
+With no page up, the job waits until one is.
+
+The row, its args and its result hold no key and nothing made from one.
 `generated_by` on social copy, and the model named in clip idea prompts, is the key's model.
 
-A job routed to the person's own tab is not touched: the tab asks the key itself. If no tab takes
-such a job within 90 s, the upkeep pass does. `account_clip_ideas` and `director_ask` do not use a key.
+A job the person's own tab runs asks the key itself (`here.ts`). `account_clip_ideas` and
+`director_ask` do not use a key.
 
 ## Keys kept on this device
 
@@ -142,7 +140,7 @@ not. For a guest it is the only kind of key.
   A use the device has no choice for goes to the account's choice. A guest has only the device.
   `ownKeyHere(use)` answers from what is loaded, `resolveOwnKeyHere(use, { ask })` waits for both
   places, and both give an `OwnKeyAnswer`: the choice plus `place: "account" | "device"`.
-- **Queued jobs never use a device key.** `job-gate.ts` and `lib/mcp/own-key-jobs.ts` read the
+- **Queued jobs never use a device key.** `job-gate.ts` and `job-pass.ts` read the
   account's choice on the server and know nothing of the device. Work that runs with no tab open
   needs a key on the account. The panel says so.
 - **A locked vault.** The vault locks on reload and after 30 minutes without use. Work a person
@@ -206,8 +204,8 @@ key: people would have to paste theirs again.
 
 `test/credentials-seal.test.ts` (the seal), `test/own-key-store.test.ts` (the account's side
 against a fake database and fake providers), `test/own-key-providers.test.ts` (the three adapters against a faked `fetch`),
-`test/own-key-jobs.test.ts` (queued jobs: answered through the owner's key, left alone without
-one, handed to a box when the key fails), `test/device-ai-keys.test.ts` (the device's keys, with
+`test/own-key-job-pass.test.ts` (a queued job's pass: made at the claim, checked against the row),
+`test/page-language-jobs.test.ts` (queued jobs handed whole to a page), `test/device-ai-keys.test.ts` (the device's keys, with
 the real vault over an in-memory IndexedDB: asked from the tab with no request to our origin, the
 browser headers, a guest, which place wins, the locked vault, reset, and that no error holds the
 key) and `test/own-ai-keys-panel.test.ts` (the settings panel). All are in `pnpm test:unit`.

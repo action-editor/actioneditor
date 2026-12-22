@@ -84,7 +84,7 @@ import { VOICE_TOOLS, withVoiceRow } from "@/lib/compute/device-rows";
 import { parseLanguagePreference, routeLanguageToBrowser } from "@/lib/mcp/language-route";
 import { trialAvailable } from "@/lib/plan/trial-credits";
 import { isWorkflowPoolId, WORKFLOW_MACHINE_ARG, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
-import { hasWorkflowKeyArg, ownKeyJobUse } from "@/lib/llm/own-keys/job-tools";
+import { hasWorkflowKeyArg, ownKeyUseForTool } from "@/lib/llm/own-keys/job-tools";
 import { desktopOnlyRefusal, isDesktopOnlyTool } from "@/lib/mcp/desktop-only";
 import {
 	ensureMeshDestinationAvatar,
@@ -1885,7 +1885,7 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	// one of our boxes. A job the scope sent to its own Space took the branch above.
 	// Never a tab (nobody is at a computer) and never on the server: with nothing
 	// up, the job waits.
-	if (needsLanguageBox && hasWorkflowKeyArg(opts.args) && ownKeyJobUse(opts.tool, opts.args) !== null) {
+	if (needsLanguageBox && hasWorkflowKeyArg(opts.args) && ownKeyUseForTool(opts.tool) !== null) {
 		const args: Record<string, unknown> = { ...opts.args, __workerOnly: true };
 		delete args.instanceId;
 		delete args.__instanceId;
