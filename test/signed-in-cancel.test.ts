@@ -11,13 +11,13 @@ test("a signed-in job running in the tab stops on its row's X: the relay learns 
 	// The gate lists the job under its row id and hands the handler the gate's signal.
 	assert.match(relay, /label: job\.tool,\s*jobId: job\.id,\s*signal: cancel\.signal,/);
 	// The handler runs inside withRelayJob and withJobKey (its job's id; a box page's own-key pass, lib/llm/own-keys/job-key.ts); the signal is unchanged.
-	assert.match(relay, /\(signal\) => \{\s*jobSignal = signal;\s*return withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, heartbeat\.onProgress, signal\)\)\);/);
-	assert.match(relay, /: await withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, heartbeat\.onProgress, cancel\.signal\)\)\);/);
+	assert.match(relay, /\(signal\) => \{\s*jobSignal = signal;\s*return withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, toolProgress, signal\)\)\);/);
+	assert.match(relay, /: await withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, toolProgress, cancel\.signal\)\)\);/);
 	// Every write home can carry the cancel; the heartbeat worker watches too.
 	assert.match(relay, /void patchJob\(job\.id, \{ progress: p \}\)\.then\(\(reply\) => \{\s*if \(reply\?\.cancelled\) onCancelled\(\);/);
 	assert.match(relay, /startOffThreadHeartbeat\(job\.id, job\.tool, onProgress, onCancelled, workClass !== null\)/);
 	assert.match(relay, /if \(event\.data\?\.event === "cancelled"\) onCancelled\(\);/);
-	assert.match(relay, /watchInterval: CANCEL_WATCH_INTERVAL_MS,/);
+	assert.match(relay, /watchInterval: heartbeat \|\| watch \? CANCEL_WATCH_INTERVAL_MS : 0,/);
 	// A stop is not a device failure, and the row ends cancelled either way.
 	assert.match(relay, /if \(jobSignal\.aborted \|\| cancel\.signal\.aborted \|\| isGateStop\(err\)\) \{[\s\S]{0,300}await patchJob\(job\.id, \{ error: MCP_JOB_CANCELLED, status: "error" \}\);\s*return;/);
 	assert.doesNotMatch(relay.slice(relay.indexOf("if (jobSignal.aborted"), relay.indexOf("if (isStaleBundleError(err)) markBundleStale(err);")), /noteJobFailure/);
