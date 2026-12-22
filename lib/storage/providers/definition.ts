@@ -57,6 +57,8 @@ export interface StorageProviderUi {
 	destination?: {
 		/** The bucket field's placeholder. */
 		bucketPlaceholder?: StorageUiText;
+		/** The bucket field may be left empty: the writer then chooses or makes one. */
+		bucketOptional?: boolean;
 		/** The line under the fields, the same for both roles or one each. Left out: the folder hint. */
 		help?: StorageUiText | { input: StorageUiText; output: StorageUiText };
 	};

@@ -2,9 +2,10 @@
  * My Files on a person's own Hugging Face bucket, chosen in Settings for what
  * they upload (lib/storage/account/connection-store.ts): the folder they chose
  * is the root. It is S3's My Files browser (integrations/s3, which also does
- * moves and points saved work at a moved file) over Hugging Face's
- * S3-compatible endpoint: this plugin's writer, its listing and refs that
- * carry the bucket's owner.
+ * moves and points saved work at a moved file) with this plugin's writer, its
+ * listing and refs that carry the bucket's owner: over Hugging Face's
+ * S3-compatible endpoint for a connection made with S3 keys, over the Hub's
+ * own API for one made by signing in (./writer.ts says how each writes).
  *
  * Server only.
  */
@@ -24,7 +25,7 @@ export function huggingFaceMyFiles(opts: {
 }): AccountMyFiles {
 	const namespace = opts.root.namespace || opts.creds.namespace;
 	const bucket = opts.root.bucket ?? "";
-	const keys = { accessKeyId: opts.creds.accessKeyId, secretAccessKey: opts.creds.secretAccessKey };
+	const access = "token" in opts.creds ? { token: opts.creds.token } : { keys: { accessKeyId: opts.creds.accessKeyId, secretAccessKey: opts.creds.secretAccessKey } };
 	return s3MyFiles({
 		config: () => ({ bucket, region: null }),
 		rootOf: () => (typeof opts.root.prefix === "string" ? opts.root.prefix : ""),
@@ -37,7 +38,7 @@ export function huggingFaceMyFiles(opts: {
 			list: (prefix) =>
 				huggingFaceShareReader(
 					{ provider: "huggingface", url: `hf://buckets/${namespace}/${bucket}/${prefix}`, kind: "bucket", namespace, name: bucket, revision: null, path: prefix },
-					{ keys },
+					access,
 				).list(prefix),
 		},
 	});

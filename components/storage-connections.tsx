@@ -561,7 +561,7 @@ function DestinationSection({
 							placeholder={destinationUi?.bucketPlaceholder ? uiText(t, destinationUi.bucketPlaceholder) : undefined}
 							autoComplete="off"
 							spellCheck={false}
-							required
+							required={!destinationUi?.bucketOptional}
 						/>
 					</label>
 				) : null}

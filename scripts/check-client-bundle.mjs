@@ -91,7 +91,13 @@ const options = {
 	splitting: true,
 	target: "es2022",
 	jsx: "automatic",
-	alias: { "@": ROOT },
+	alias: {
+		"@": ROOT,
+		// Its package.json names the browser build in a `browser` map beside an
+		// `exports` map, which esbuild then does not apply (Vite, which builds the
+		// site, does): without this the check would read its Node build.
+		"@huggingface/hub": path.join(ROOT, "node_modules/@huggingface/hub/dist/browser/index.mjs"),
+	},
 	define: { "process.env.NODE_ENV": '"production"' },
 	loader: Object.fromEntries(
 		[

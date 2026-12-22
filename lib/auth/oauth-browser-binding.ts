@@ -1,5 +1,5 @@
 /**
- * Ties an OAuth sign-in that connects an outside account (Google Drive, Dropbox, HighLevel)
+ * Ties an OAuth sign-in that connects an outside account (Google Drive, Dropbox, Hugging Face, HighLevel)
  * to the browser that started it.
  *
  * A signed `state` only proves that this server made it for an account. Without more, anyone
@@ -25,7 +25,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 const COOKIE_PREFIX = "ae_oauth_";
 
 /** The flows that use this: the name is part of the cookie's. */
-export type OAuthBindingFlow = "google_drive" | "dropbox" | "ghl";
+export type OAuthBindingFlow = "google_drive" | "dropbox" | "huggingface" | "ghl";
 
 export type OAuthBinding = {
 	/** Goes in the signed state (as `n`). Not a secret: it is the hash of the cookie's value. */

@@ -1,11 +1,12 @@
 /**
  * Sending a file to an upload address a storage offered (an account store's
- * `"put"` offer, a destination upload): PUT or POST of the bytes, or a
- * multipart form when the provider wants one. Every client that uploads
- * to such an address goes through here, so a provider with a new shape needs
- * no change in them.
+ * `"put"` offer, a destination upload): PUT or POST of the bytes, a
+ * multipart form when the provider wants one, or Xet's chunked upload. Every
+ * client that uploads to such an address goes through here, so a provider
+ * with a new shape needs no change in them.
  *
- * Browser-safe: plain fetch.
+ * Browser-safe: plain fetch, and for Xet Hugging Face's library, loaded only
+ * when an offer asks for it.
  */
 
 import type { DirectUploadForm } from "@/lib/storage/providers/writer";
@@ -18,8 +19,65 @@ export interface DirectUploadAddress {
 	upload_form?: DirectUploadForm;
 }
 
+/**
+ * An offer whose headers carry this is not an address to send bytes to: the
+ * file goes to Xet storage (Hugging Face's chunked, deduplicating store), which
+ * has no single request for a file. `upload_url` is then the base Hugging
+ * Face's library asks for its two Hub requests (a pass to the Xet storage, and
+ * adding the file), and the headers name the repository, the path and the
+ * token it sends. A sender that cannot speak it (an agent with an HTTP client)
+ * must not be handed such an offer: `isXetUpload` tells.
+ */
+export const XET_UPLOAD_PROTOCOL = "xet";
+export const XET_UPLOAD_HEADERS = { protocol: "x-ae-upload-protocol", repo: "x-ae-xet-repo", path: "x-ae-xet-path" } as const;
+
+function headerOf(headers: Record<string, string>, name: string): string {
+	const want = name.toLowerCase();
+	for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() === want) return v;
+	return "";
+}
+
+/** Whether an offer's file must be sent as a Xet upload, which only this module's sender does. */
+export function isXetUpload(to: { upload_headers?: Record<string, string> | null }): boolean {
+	return headerOf(to.upload_headers ?? {}, XET_UPLOAD_HEADERS.protocol) === XET_UPLOAD_PROTOCOL;
+}
+
+/**
+ * The Xet upload: Hugging Face's library cuts the file in chunks, sends the
+ * ones the store lacks, and adds the file. Answers like a fetch would, so
+ * callers check `ok` as for any other shape.
+ */
+async function sendXetUpload(to: DirectUploadAddress, file: Blob, opts: { signal?: AbortSignal }): Promise<Response> {
+	const repo = headerOf(to.upload_headers, XET_UPLOAD_HEADERS.repo);
+	const accessToken = headerOf(to.upload_headers, "authorization").replace(/^Bearer\s+/i, "");
+	let path = "";
+	try {
+		path = decodeURIComponent(headerOf(to.upload_headers, XET_UPLOAD_HEADERS.path));
+	} catch {
+		// Left empty: refused below.
+	}
+	if (!repo || !path || !accessToken) return new Response("That upload address is incomplete.", { status: 400 });
+	const base = typeof location === "undefined" ? undefined : location.href;
+	const hubUrl = new URL(to.upload_url, base).href.replace(/\/+$/, "");
+	const { uploadFilesWithProgress } = await import("@huggingface/hub");
+	try {
+		let refused = false;
+		for await (const event of uploadFilesWithProgress({ repo, hubUrl, accessToken, files: [{ path, content: file }], useXet: true, abortSignal: opts.signal })) {
+			// A file the Hub would not add is reported, not thrown.
+			if (event.event === "fileProgress" && event.state === "error") refused = true;
+		}
+		return refused ? new Response("Hugging Face did not add the file.", { status: 422 }) : new Response(null, { status: 200 });
+	} catch (err) {
+		const status = (err as { statusCode?: unknown } | null)?.statusCode;
+		// An answer that refused: the caller reads it as it would a failed PUT. Anything else could not be made.
+		if (typeof status === "number" && status >= 400 && status <= 599) return new Response(err instanceof Error ? err.message : "The upload was refused.", { status });
+		throw err;
+	}
+}
+
 /** Sends the file; the provider's answer, for the caller to check. Throws only when the request could not be made. */
 export function sendDirectUpload(to: DirectUploadAddress, file: Blob, opts: { name?: string; signal?: AbortSignal } = {}): Promise<Response> {
+	if (isXetUpload(to)) return sendXetUpload(to, file, opts);
 	if (!to.upload_form) {
 		return fetch(to.upload_url, { method: to.upload_method, headers: to.upload_headers, body: file, signal: opts.signal });
 	}

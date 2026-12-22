@@ -1,7 +1,9 @@
 /**
  * Writing to a person's own Hugging Face bucket: uploads and what
- * is made for them go in a bucket and folder they chose, with the S3 keys of
- * their Hugging Face connection, over Hugging Face's S3-compatible endpoint.
+ * is made for them go in a bucket and folder they chose. A connection is S3
+ * keys or a sign-in (./connect.ts), and each writes its own way.
+ *
+ * With S3 keys, over Hugging Face's S3-compatible endpoint:
  *
  * - A tab or a box uploads through a presigned PUT, so it never sees a key.
  *   Hugging Face's endpoint answers any site's page (CORS), so nothing needs
@@ -11,32 +13,72 @@
  *   It redirects to Hugging Face's CDN, which serves ranges, so a video plays
  *   and seeks in place.
  *
- * A location is { namespace, bucket, prefix }; a ref is { namespace, bucket,
- * key }. A file of the same name is replaced, as on S3. The bucket must exist:
- * the person makes it at huggingface.co/new-bucket (S3's CreateBucket is not
- * offered here). Only s3.hf.co is asked, in its path form.
+ * With a sign-in, through the Hub's own API (./hub.ts), since the S3 endpoint
+ * takes only keys and a sign-in cannot make them:
  *
- * Browser-safe like reader.ts (plain fetch, lib/storage/providers/sigv4.ts).
+ * - A tab or a box's page uploads with Hugging Face's library, which sends the
+ *   file to Hugging Face's Xet storage in chunks (lib/storage/direct-upload.ts).
+ *   The page holds a ticket for that one file, never the token (./hub-upload.ts).
+ * - The server cannot send bytes that way on every host (the library compiles
+ *   WebAssembly as it runs, which some hosts forbid), so `upload` writes only
+ *   an empty file (a folder's marker, the write check) and refuses the rest
+ *   with what to do. Core then keeps such a file in account storage.
+ * - Copying and deleting are one request each; a file is read through a signed
+ *   address on Hugging Face's file host, which serves ranges.
+ * - The bucket is made when it is missing, and when none is named: the
+ *   sign-in reaches only the buckets this site's Hugging Face app made, so one
+ *   the person made another way cannot be used (S3 keys can).
+ *
+ * A location is { namespace, bucket, prefix }; a ref is { namespace, bucket,
+ * key }. A file of the same name is replaced, as on S3. With S3 keys the
+ * bucket must exist: the person makes it at huggingface.co/new-bucket (S3's
+ * CreateBucket is not offered here). Only s3.hf.co and huggingface.co are
+ * asked, s3.hf.co in its path form.
+ *
+ * Browser-safe like reader.ts (plain fetch, lib/storage/providers/sigv4.ts),
+ * but for the ticket of a signed-in connection's upload, which the server
+ * makes (./hub-upload.ts is loaded only there).
  */
 
 import { awsKeyPath, presignAwsUrl, signAwsRequest } from "@/lib/storage/providers/sigv4";
+import { HF_KEEP_BUCKET_NAME } from "@/lib/compute/hf-studio";
 import { StorageConnectError } from "@/lib/storage/providers/connect";
-import type { FetchLike } from "@/lib/storage/providers/types";
+import type { FetchLike, HuggingFaceKeys, HuggingFaceSignIn } from "@/lib/storage/providers/types";
 import type { StorageLocation, StorageObjectRef, StorageWriter, WriterCredentials } from "@/lib/storage/providers/writer";
-import { cleanHuggingFacePath, HF_S3_HOST, HF_S3_REGION, parseHuggingFaceLink, validHuggingFaceName } from "./reader";
+import { hubAddEmptyFile, hubBatch, hubBucketExists, hubCreateBucket, hubFileLink, hubPathInfo } from "./hub";
+import { cleanHuggingFacePath, HF_FOLDER_MARKER, HF_S3_HOST, HF_S3_REGION, parseHuggingFaceLink, validHuggingFaceName } from "./reader";
 
 const UPLOAD_SECONDS = 3600;
 const READ_SECONDS = 3600;
 /** The marker written and removed to prove a folder can be written. */
 const WRITE_CHECK = ".action-editor-write-check";
 
-type Keys = NonNullable<WriterCredentials["huggingface"]>;
+/**
+ * The bucket made for a signed-in connection that named none: the site's own
+ * bucket name (where its Space keeps jobs) with "-files", so My Files never
+ * lists job folders.
+ */
+export const HF_DEFAULT_BUCKET = `${HF_KEEP_BUCKET_NAME}-files`;
 
-function keysOf(creds: WriterCredentials): Keys {
+type Keys = HuggingFaceKeys;
+
+function connectionOf(creds: WriterCredentials): HuggingFaceKeys | HuggingFaceSignIn {
 	if (!creds.huggingface) {
 		throw new StorageConnectError("needs_reconnect", "Writing to Hugging Face needs your Hugging Face connection. Connect it again in Settings.");
 	}
 	return creds.huggingface;
+}
+
+/** The sign-in of a connection made by signing in; null for one made with S3 keys. */
+function signInOf(creds: WriterCredentials): HuggingFaceSignIn | null {
+	const hf = connectionOf(creds);
+	return "token" in hf ? hf : null;
+}
+
+function keysOf(creds: WriterCredentials): Keys {
+	const hf = connectionOf(creds);
+	if (!("accessKeyId" in hf)) throw new StorageConnectError("invalid", "That needs a Hugging Face connection made with S3 keys.");
+	return hf;
 }
 
 /** "" or a folder path ending in "/". Null when it cannot be used. */
@@ -49,12 +91,21 @@ function cleanPrefix(raw: string): string | null {
 
 /** The owner and bucket of a location or ref; the connection's own namespace when the location names none. */
 function bucketOf(creds: WriterCredentials, at: StorageLocation | StorageObjectRef): { namespace: string; bucket: string } {
-	const namespace = at.namespace || keysOf(creds).namespace;
+	const namespace = at.namespace || connectionOf(creds).namespace;
 	const bucket = at.bucket ?? "";
 	if (!validHuggingFaceName(namespace) || !validHuggingFaceName(bucket)) {
 		throw new StorageConnectError("invalid", "That is not a Hugging Face bucket name.");
 	}
 	return { namespace, bucket };
+}
+
+/**
+ * The Hub's API has no folders and no file whose path ends in "/": an empty
+ * folder (S3's "name/" marker, which My Files writes) is kept by an empty
+ * file inside it, which the listing leaves out (reader.ts).
+ */
+function markerOf(key: string): string {
+	return key.endsWith("/") ? `${key}${HF_FOLDER_MARKER}` : key;
 }
 
 function pathOf(namespace: string, bucket: string, key: string): string {
@@ -132,6 +183,8 @@ export const huggingFaceWriter: StorageWriter = {
 			namespace = owner;
 			bucket = name;
 		}
+		// No bucket named: a signed-in connection has one made for it (checkWrite); S3 keys are asked for a name there.
+		if (!bucket && !namespace) bucket = HF_DEFAULT_BUCKET;
 		if (!validHuggingFaceName(bucket) || (namespace !== null && !validHuggingFaceName(namespace))) {
 			throw new StorageConnectError("invalid", "Enter the bucket's name, such as my-videos, or owner/my-videos.");
 		}
@@ -145,10 +198,18 @@ export const huggingFaceWriter: StorageWriter = {
 	},
 
 	async checkWrite(creds, location, opts) {
-		const keys = keysOf(creds);
 		const doFetch = fetchOf(opts);
 		const at = bucketOf(creds, location);
 		const key = `${location.prefix ?? ""}${WRITE_CHECK}`;
+		const signIn = signInOf(creds);
+		if (signIn) {
+			// The sign-in may make buckets, so a missing one is made, private. One it cannot see but that exists is refused there.
+			if (!(await hubBucketExists(signIn.token, at, doFetch))) await hubCreateBucket(signIn.token, at, doFetch);
+			await hubAddEmptyFile(signIn.token, at, key, "the test write", doFetch);
+			await hubBatch(signIn.token, at, [{ type: "deleteFile", path: key }], "the test write", doFetch).catch(() => {});
+			return { ...location, namespace: at.namespace, bucket: at.bucket };
+		}
+		const keys = keysOf(creds);
 		const put = await send(keys, pathOf(at.namespace, at.bucket, key), { method: "PUT", body: new ArrayBuffer(0), contentType: "text/plain" }, doFetch);
 		if (!put.ok) await refuse(put, at, "the test write");
 		await put.body?.cancel().catch(() => {});
@@ -160,9 +221,15 @@ export const huggingFaceWriter: StorageWriter = {
 	},
 
 	async directUpload(creds, location, file) {
-		const keys = keysOf(creds);
 		const at = bucketOf(creds, location);
 		const key = `${location.prefix ?? ""}${file.name}`;
+		const signIn = signInOf(creds);
+		if (signIn) {
+			if (!signIn.sealedToken) throw new StorageConnectError("provider", "An upload to a signed-in Hugging Face connection is offered by the site's server.");
+			const { hubUploadOffer } = await import("./hub-upload");
+			return hubUploadOffer(at, key, signIn.sealedToken);
+		}
+		const keys = keysOf(creds);
 		const now = new Date();
 		return {
 			url: await presignAwsUrl(keys, {
@@ -181,9 +248,20 @@ export const huggingFaceWriter: StorageWriter = {
 	},
 
 	async upload(creds, location, file, opts) {
-		const keys = keysOf(creds);
 		const at = bucketOf(creds, location);
 		const key = `${location.prefix ?? ""}${file.name}`;
+		const signIn = signInOf(creds);
+		if (signIn) {
+			if (file.bytes.byteLength > 0) {
+				throw new StorageConnectError(
+					"provider",
+					"A file this site holds cannot be sent to a Hugging Face bucket connected by signing in: only your own pages can upload there. Connect Hugging Face with S3 keys to have these saved to your bucket too.",
+				);
+			}
+			await hubAddEmptyFile(signIn.token, at, markerOf(key), "the upload", fetchOf(opts));
+			return { namespace: at.namespace, bucket: at.bucket, key };
+		}
+		const keys = keysOf(creds);
 		const put = await send(keys, pathOf(at.namespace, at.bucket, key), { method: "PUT", body: file.bytes, contentType: file.contentType }, fetchOf(opts));
 		if (!put.ok) await refuse(put, at, "the upload");
 		await put.body?.cancel().catch(() => {});
@@ -191,9 +269,14 @@ export const huggingFaceWriter: StorageWriter = {
 	},
 
 	async stat(creds, ref, opts) {
-		const keys = keysOf(creds);
 		const at = bucketOf(creds, ref);
 		if (!ref.key) return null;
+		const signIn = signInOf(creds);
+		if (signIn) {
+			const info = await hubPathInfo(signIn.token, at, ref.key, fetchOf(opts));
+			return info ? { size: info.size } : null;
+		}
+		const keys = keysOf(creds);
 		const head = await send(keys, pathOf(at.namespace, at.bucket, ref.key), { method: "HEAD" }, fetchOf(opts));
 		if (!head.ok) return null;
 		const size = head.headers.get("content-length");
@@ -201,11 +284,25 @@ export const huggingFaceWriter: StorageWriter = {
 	},
 
 	async copy(creds, from, to, opts) {
-		const keys = keysOf(creds);
 		const at = bucketOf(creds, from);
 		if (!from.key || !to.key || to.bucket !== at.bucket || (to.namespace && to.namespace !== at.namespace)) {
 			throw new StorageConnectError("invalid", "A copy stays in its bucket.");
 		}
+		const signIn = signInOf(creds);
+		if (signIn) {
+			// The copy names the bytes by their hash: nothing is sent again.
+			const info = await hubPathInfo(signIn.token, at, from.key, fetchOf(opts));
+			if (!info?.xetHash) throw new StorageConnectError("invalid", "Hugging Face has no such file to copy.");
+			await hubBatch(
+				signIn.token,
+				at,
+				[{ type: "copyFile", path: to.key, xetHash: info.xetHash, sourceRepoType: "bucket", sourceRepoId: `${at.namespace}/${at.bucket}` }],
+				"the copy",
+				fetchOf(opts),
+			);
+			return { namespace: at.namespace, bucket: at.bucket, key: to.key };
+		}
+		const keys = keysOf(creds);
 		const put = await send(
 			keys,
 			pathOf(at.namespace, at.bucket, to.key),
@@ -220,18 +317,26 @@ export const huggingFaceWriter: StorageWriter = {
 	},
 
 	async remove(creds, ref, opts) {
-		const keys = keysOf(creds);
 		const at = bucketOf(creds, ref);
 		if (!ref.key) throw new StorageConnectError("invalid", "That file has no key.");
+		const signIn = signInOf(creds);
+		if (signIn) {
+			// A missing file is not an error: the Hub answers the line as done.
+			await hubBatch(signIn.token, at, [{ type: "deleteFile", path: markerOf(ref.key) }], "the delete", fetchOf(opts));
+			return;
+		}
+		const keys = keysOf(creds);
 		const del = await send(keys, pathOf(at.namespace, at.bucket, ref.key), { method: "DELETE" }, fetchOf(opts));
 		if (!del.ok && del.status !== 404) await refuse(del, at, "the delete");
 		await del.body?.cancel().catch(() => {});
 	},
 
 	async read(creds, ref) {
-		const keys = keysOf(creds);
 		const at = bucketOf(creds, ref);
 		if (!ref.key) throw new StorageConnectError("invalid", "That file has no key.");
+		const signIn = signInOf(creds);
+		if (signIn) return { url: await hubFileLink(signIn.token, at, ref.key, (i, init) => fetch(i, init)), portable: true };
+		const keys = keysOf(creds);
 		const now = new Date();
 		return {
 			url: await presignAwsUrl(keys, {

@@ -187,7 +187,8 @@ test("writer: a bucket from a name, owner/name or a pasted address", () => {
 		bucket: "media",
 		prefix: "out/",
 	});
-	for (const bad of [{ bucket: "" }, { bucket: "a/b/c" }, { bucket: "media", prefix: "a/../b" }, { bucket: "https://huggingface.co/datasets/a/b" }]) {
+	// No bucket named is the site's own bucket (test/storage-huggingface-signin.test.ts).
+	for (const bad of [{ bucket: "a/b/c" }, { bucket: "media", prefix: "a/../b" }, { bucket: "https://huggingface.co/datasets/a/b" }]) {
 		assert.throws(() => huggingFaceWriter.parseLocation(bad), StorageConnectError, JSON.stringify(bad));
 	}
 });

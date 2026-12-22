@@ -8,6 +8,7 @@
 import { salesPageColumnMissing } from "@/lib/access/sales";
 import { SALES_PAGE_MAX } from "@/lib/access/types";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { isXetUpload } from "@/lib/storage/direct-upload";
 import { connectionWriter } from "@/lib/storage/output-destination";
 import { destinationConnections } from "@/lib/storage/connections";
 import { COURSE_COLORS, defaultLessonAccess, LESSON_KINDS, type LessonVideo, parseLessonVideo, parseTourSteps } from "./types";
@@ -197,7 +198,9 @@ export async function lessonVideoUpload(
 		folder: typeof body.folder === "string" && body.folder.trim() ? body.folder : "training",
 	});
 	const direct = await got.writer.directUpload(got.creds, location, { name: `${lessonId}-${Date.now()}-${name}`, contentType });
-	if (direct.form) throw new TrainingInputError("This storage cannot take a lesson video from the browser; use Hugging Face or S3.");
+	if (direct.form || isXetUpload({ upload_headers: direct.headers })) {
+		throw new TrainingInputError("This storage cannot take a lesson video from the browser; use S3, or Hugging Face connected with S3 keys.");
+	}
 	return {
 		upload: { url: direct.url, method: direct.method, headers: direct.headers },
 		video: { connection_id: connectionId, owner_user_id: ownerId, provider, ref: direct.ref, name, content_type: contentType, size: null },

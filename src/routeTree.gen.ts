@@ -264,6 +264,7 @@ import { Route as ApiHostsLaunchIndexRouteImport } from './routes/api/hosts/laun
 import { Route as ApiHostsLinkIndexRouteImport } from './routes/api/hosts/link/index'
 import { Route as ApiHostsLinksIndexRouteImport } from './routes/api/hosts/links/index'
 import { Route as ApiHostsSessionIndexRouteImport } from './routes/api/hosts/session/index'
+import { Route as ApiHuggingfaceCallbackIndexRouteImport } from './routes/api/huggingface/callback/index'
 import { Route as ApiInspirationLibrariesIndexRouteImport } from './routes/api/inspiration/libraries/index'
 import { Route as ApiInspirationPollIndexRouteImport } from './routes/api/inspiration/poll/index'
 import { Route as ApiLibraryMediaIndexRouteImport } from './routes/api/library/media/index'
@@ -460,6 +461,7 @@ import { Route as ApiHighlevelPaymentsCheckoutStatusIndexRouteImport } from './r
 import { Route as ApiHostsConnectionsLinksIndexRouteImport } from './routes/api/hosts/connections/links/index'
 import { Route as ApiHostsLinkConfirmIndexRouteImport } from './routes/api/hosts/link/confirm/index'
 import { Route as ApiHostsLinkStartIndexRouteImport } from './routes/api/hosts/link/start/index'
+import { Route as ApiHuggingfaceAuthStartIndexRouteImport } from './routes/api/huggingface/auth/start/index'
 import { Route as ApiInspirationLibrariesIdIndexRouteImport } from './routes/api/inspiration/libraries/$id/index'
 import { Route as ApiLibraryMediaItemIdIndexRouteImport } from './routes/api/library/media/$itemId/index'
 import { Route as ApiLibraryMediaClipAnalysisIndexRouteImport } from './routes/api/library/media/clip-analysis/index'
@@ -564,6 +566,8 @@ import { Route as ApiProductLabOffersOfferIdItemsItemIdIndexRouteImport } from '
 import { Route as ApiProductLabOffersOfferIdListingRewriteIndexRouteImport } from './routes/api/product-lab/offers/$offerId/listing/rewrite/index'
 import { Route as ApiProductLabOffersOfferIdItemsItemIdBuildIndexRouteImport } from './routes/api/product-lab/offers/$offerId/items/$itemId/build/index'
 import { Route as ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRouteImport } from './routes/api/product-lab/offers/$offerId/items/$itemId/document/index'
+import { Route as ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRouteImport } from './routes/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/index'
+import { Route as ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRouteImport } from './routes/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -1930,6 +1934,12 @@ const ApiHostsSessionIndexRoute = ApiHostsSessionIndexRouteImport.update({
   path: '/api/hosts/session/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHuggingfaceCallbackIndexRoute =
+  ApiHuggingfaceCallbackIndexRouteImport.update({
+    id: '/api/huggingface/callback/',
+    path: '/api/huggingface/callback/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiInspirationLibrariesIndexRoute =
   ApiInspirationLibrariesIndexRouteImport.update({
     id: '/api/inspiration/libraries/',
@@ -3021,6 +3031,12 @@ const ApiHostsLinkStartIndexRoute = ApiHostsLinkStartIndexRouteImport.update({
   path: '/api/hosts/link/start/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHuggingfaceAuthStartIndexRoute =
+  ApiHuggingfaceAuthStartIndexRouteImport.update({
+    id: '/api/huggingface/auth/start/',
+    path: '/api/huggingface/auth/start/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiInspirationLibrariesIdIndexRoute =
   ApiInspirationLibrariesIdIndexRouteImport.update({
     id: '/api/inspiration/libraries/$id/',
@@ -3631,6 +3647,20 @@ const ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRoute =
     path: '/api/product-lab/offers/$offerId/items/$itemId/document/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRoute =
+  ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRouteImport.update({
+    id: '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/',
+    path: '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRoute =
+  ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRouteImport.update(
+    {
+      id: '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/',
+      path: '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/',
+      getParentRoute: () => rootRouteImport,
+    } as any,
+  )
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -3890,6 +3920,7 @@ export interface FileRoutesByFullPath {
   '/api/hosts/link/': typeof ApiHostsLinkIndexRoute
   '/api/hosts/links/': typeof ApiHostsLinksIndexRoute
   '/api/hosts/session/': typeof ApiHostsSessionIndexRoute
+  '/api/huggingface/callback/': typeof ApiHuggingfaceCallbackIndexRoute
   '/api/inspiration/libraries/': typeof ApiInspirationLibrariesIndexRoute
   '/api/inspiration/poll/': typeof ApiInspirationPollIndexRoute
   '/api/library/media/': typeof ApiLibraryMediaIndexRoute
@@ -4085,6 +4116,7 @@ export interface FileRoutesByFullPath {
   '/api/hosts/connections/links/': typeof ApiHostsConnectionsLinksIndexRoute
   '/api/hosts/link/confirm/': typeof ApiHostsLinkConfirmIndexRoute
   '/api/hosts/link/start/': typeof ApiHostsLinkStartIndexRoute
+  '/api/huggingface/auth/start/': typeof ApiHuggingfaceAuthStartIndexRoute
   '/api/inspiration/libraries/$id/': typeof ApiInspirationLibrariesIdIndexRoute
   '/api/library/media/$itemId/': typeof ApiLibraryMediaItemIdIndexRoute
   '/api/library/media/clip-analysis/': typeof ApiLibraryMediaClipAnalysisIndexRoute
@@ -4188,6 +4220,8 @@ export interface FileRoutesByFullPath {
   '/api/product-lab/offers/$offerId/listing/rewrite/': typeof ApiProductLabOffersOfferIdListingRewriteIndexRoute
   '/api/product-lab/offers/$offerId/items/$itemId/build/': typeof ApiProductLabOffersOfferIdItemsItemIdBuildIndexRoute
   '/api/product-lab/offers/$offerId/items/$itemId/document/': typeof ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRoute
+  '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/': typeof ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRoute
+  '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/': typeof ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -4444,6 +4478,7 @@ export interface FileRoutesByTo {
   '/api/hosts/link': typeof ApiHostsLinkIndexRoute
   '/api/hosts/links': typeof ApiHostsLinksIndexRoute
   '/api/hosts/session': typeof ApiHostsSessionIndexRoute
+  '/api/huggingface/callback': typeof ApiHuggingfaceCallbackIndexRoute
   '/api/inspiration/libraries': typeof ApiInspirationLibrariesIndexRoute
   '/api/inspiration/poll': typeof ApiInspirationPollIndexRoute
   '/api/library/media': typeof ApiLibraryMediaIndexRoute
@@ -4639,6 +4674,7 @@ export interface FileRoutesByTo {
   '/api/hosts/connections/links': typeof ApiHostsConnectionsLinksIndexRoute
   '/api/hosts/link/confirm': typeof ApiHostsLinkConfirmIndexRoute
   '/api/hosts/link/start': typeof ApiHostsLinkStartIndexRoute
+  '/api/huggingface/auth/start': typeof ApiHuggingfaceAuthStartIndexRoute
   '/api/inspiration/libraries/$id': typeof ApiInspirationLibrariesIdIndexRoute
   '/api/library/media/$itemId': typeof ApiLibraryMediaItemIdIndexRoute
   '/api/library/media/clip-analysis': typeof ApiLibraryMediaClipAnalysisIndexRoute
@@ -4742,6 +4778,8 @@ export interface FileRoutesByTo {
   '/api/product-lab/offers/$offerId/listing/rewrite': typeof ApiProductLabOffersOfferIdListingRewriteIndexRoute
   '/api/product-lab/offers/$offerId/items/$itemId/build': typeof ApiProductLabOffersOfferIdItemsItemIdBuildIndexRoute
   '/api/product-lab/offers/$offerId/items/$itemId/document': typeof ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRoute
+  '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch': typeof ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRoute
+  '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token': typeof ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -5002,6 +5040,7 @@ export interface FileRoutesById {
   '/api/hosts/link/': typeof ApiHostsLinkIndexRoute
   '/api/hosts/links/': typeof ApiHostsLinksIndexRoute
   '/api/hosts/session/': typeof ApiHostsSessionIndexRoute
+  '/api/huggingface/callback/': typeof ApiHuggingfaceCallbackIndexRoute
   '/api/inspiration/libraries/': typeof ApiInspirationLibrariesIndexRoute
   '/api/inspiration/poll/': typeof ApiInspirationPollIndexRoute
   '/api/library/media/': typeof ApiLibraryMediaIndexRoute
@@ -5197,6 +5236,7 @@ export interface FileRoutesById {
   '/api/hosts/connections/links/': typeof ApiHostsConnectionsLinksIndexRoute
   '/api/hosts/link/confirm/': typeof ApiHostsLinkConfirmIndexRoute
   '/api/hosts/link/start/': typeof ApiHostsLinkStartIndexRoute
+  '/api/huggingface/auth/start/': typeof ApiHuggingfaceAuthStartIndexRoute
   '/api/inspiration/libraries/$id/': typeof ApiInspirationLibrariesIdIndexRoute
   '/api/library/media/$itemId/': typeof ApiLibraryMediaItemIdIndexRoute
   '/api/library/media/clip-analysis/': typeof ApiLibraryMediaClipAnalysisIndexRoute
@@ -5300,6 +5340,8 @@ export interface FileRoutesById {
   '/api/product-lab/offers/$offerId/listing/rewrite/': typeof ApiProductLabOffersOfferIdListingRewriteIndexRoute
   '/api/product-lab/offers/$offerId/items/$itemId/build/': typeof ApiProductLabOffersOfferIdItemsItemIdBuildIndexRoute
   '/api/product-lab/offers/$offerId/items/$itemId/document/': typeof ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRoute
+  '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/': typeof ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRoute
+  '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/': typeof ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -5561,6 +5603,7 @@ export interface FileRouteTypes {
     | '/api/hosts/link/'
     | '/api/hosts/links/'
     | '/api/hosts/session/'
+    | '/api/huggingface/callback/'
     | '/api/inspiration/libraries/'
     | '/api/inspiration/poll/'
     | '/api/library/media/'
@@ -5756,6 +5799,7 @@ export interface FileRouteTypes {
     | '/api/hosts/connections/links/'
     | '/api/hosts/link/confirm/'
     | '/api/hosts/link/start/'
+    | '/api/huggingface/auth/start/'
     | '/api/inspiration/libraries/$id/'
     | '/api/library/media/$itemId/'
     | '/api/library/media/clip-analysis/'
@@ -5859,6 +5903,8 @@ export interface FileRouteTypes {
     | '/api/product-lab/offers/$offerId/listing/rewrite/'
     | '/api/product-lab/offers/$offerId/items/$itemId/build/'
     | '/api/product-lab/offers/$offerId/items/$itemId/document/'
+    | '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/'
+    | '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -6115,6 +6161,7 @@ export interface FileRouteTypes {
     | '/api/hosts/link'
     | '/api/hosts/links'
     | '/api/hosts/session'
+    | '/api/huggingface/callback'
     | '/api/inspiration/libraries'
     | '/api/inspiration/poll'
     | '/api/library/media'
@@ -6310,6 +6357,7 @@ export interface FileRouteTypes {
     | '/api/hosts/connections/links'
     | '/api/hosts/link/confirm'
     | '/api/hosts/link/start'
+    | '/api/huggingface/auth/start'
     | '/api/inspiration/libraries/$id'
     | '/api/library/media/$itemId'
     | '/api/library/media/clip-analysis'
@@ -6413,6 +6461,8 @@ export interface FileRouteTypes {
     | '/api/product-lab/offers/$offerId/listing/rewrite'
     | '/api/product-lab/offers/$offerId/items/$itemId/build'
     | '/api/product-lab/offers/$offerId/items/$itemId/document'
+    | '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch'
+    | '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token'
   id:
     | '__root__'
     | '/'
@@ -6672,6 +6722,7 @@ export interface FileRouteTypes {
     | '/api/hosts/link/'
     | '/api/hosts/links/'
     | '/api/hosts/session/'
+    | '/api/huggingface/callback/'
     | '/api/inspiration/libraries/'
     | '/api/inspiration/poll/'
     | '/api/library/media/'
@@ -6867,6 +6918,7 @@ export interface FileRouteTypes {
     | '/api/hosts/connections/links/'
     | '/api/hosts/link/confirm/'
     | '/api/hosts/link/start/'
+    | '/api/huggingface/auth/start/'
     | '/api/inspiration/libraries/$id/'
     | '/api/library/media/$itemId/'
     | '/api/library/media/clip-analysis/'
@@ -6970,6 +7022,8 @@ export interface FileRouteTypes {
     | '/api/product-lab/offers/$offerId/listing/rewrite/'
     | '/api/product-lab/offers/$offerId/items/$itemId/build/'
     | '/api/product-lab/offers/$offerId/items/$itemId/document/'
+    | '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/'
+    | '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -7207,6 +7261,7 @@ export interface RootRouteChildren {
   ApiHostsLinkIndexRoute: typeof ApiHostsLinkIndexRoute
   ApiHostsLinksIndexRoute: typeof ApiHostsLinksIndexRoute
   ApiHostsSessionIndexRoute: typeof ApiHostsSessionIndexRoute
+  ApiHuggingfaceCallbackIndexRoute: typeof ApiHuggingfaceCallbackIndexRoute
   ApiInspirationLibrariesIndexRoute: typeof ApiInspirationLibrariesIndexRoute
   ApiInspirationPollIndexRoute: typeof ApiInspirationPollIndexRoute
   ApiLibraryMediaIndexRoute: typeof ApiLibraryMediaIndexRoute
@@ -7401,6 +7456,7 @@ export interface RootRouteChildren {
   ApiHostsConnectionsLinksIndexRoute: typeof ApiHostsConnectionsLinksIndexRoute
   ApiHostsLinkConfirmIndexRoute: typeof ApiHostsLinkConfirmIndexRoute
   ApiHostsLinkStartIndexRoute: typeof ApiHostsLinkStartIndexRoute
+  ApiHuggingfaceAuthStartIndexRoute: typeof ApiHuggingfaceAuthStartIndexRoute
   ApiInspirationLibrariesIdIndexRoute: typeof ApiInspirationLibrariesIdIndexRoute
   ApiLibraryMediaItemIdIndexRoute: typeof ApiLibraryMediaItemIdIndexRoute
   ApiLibraryMediaClipAnalysisIndexRoute: typeof ApiLibraryMediaClipAnalysisIndexRoute
@@ -7504,6 +7560,8 @@ export interface RootRouteChildren {
   ApiProductLabOffersOfferIdListingRewriteIndexRoute: typeof ApiProductLabOffersOfferIdListingRewriteIndexRoute
   ApiProductLabOffersOfferIdItemsItemIdBuildIndexRoute: typeof ApiProductLabOffersOfferIdItemsItemIdBuildIndexRoute
   ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRoute: typeof ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRoute
+  ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRoute: typeof ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRoute
+  ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRoute: typeof ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -9293,6 +9351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHostsSessionIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/huggingface/callback/': {
+      id: '/api/huggingface/callback/'
+      path: '/api/huggingface/callback'
+      fullPath: '/api/huggingface/callback/'
+      preLoaderRoute: typeof ApiHuggingfaceCallbackIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/inspiration/libraries/': {
       id: '/api/inspiration/libraries/'
       path: '/api/inspiration/libraries'
@@ -10665,6 +10730,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHostsLinkStartIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/huggingface/auth/start/': {
+      id: '/api/huggingface/auth/start/'
+      path: '/api/huggingface/auth/start'
+      fullPath: '/api/huggingface/auth/start/'
+      preLoaderRoute: typeof ApiHuggingfaceAuthStartIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/inspiration/libraries/$id/': {
       id: '/api/inspiration/libraries/$id/'
       path: '/api/inspiration/libraries/$id'
@@ -11393,6 +11465,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/': {
+      id: '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/'
+      path: '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch'
+      fullPath: '/api/huggingface/hub/api/buckets/$namespace/$bucket/batch/'
+      preLoaderRoute: typeof ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/': {
+      id: '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/'
+      path: '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token'
+      fullPath: '/api/huggingface/hub/api/buckets/$namespace/$bucket/xet-write-token/'
+      preLoaderRoute: typeof ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -11739,6 +11825,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHostsLinkIndexRoute: ApiHostsLinkIndexRoute,
   ApiHostsLinksIndexRoute: ApiHostsLinksIndexRoute,
   ApiHostsSessionIndexRoute: ApiHostsSessionIndexRoute,
+  ApiHuggingfaceCallbackIndexRoute: ApiHuggingfaceCallbackIndexRoute,
   ApiInspirationLibrariesIndexRoute: ApiInspirationLibrariesIndexRoute,
   ApiInspirationPollIndexRoute: ApiInspirationPollIndexRoute,
   ApiLibraryMediaIndexRoute: ApiLibraryMediaIndexRoute,
@@ -11953,6 +12040,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHostsConnectionsLinksIndexRoute: ApiHostsConnectionsLinksIndexRoute,
   ApiHostsLinkConfirmIndexRoute: ApiHostsLinkConfirmIndexRoute,
   ApiHostsLinkStartIndexRoute: ApiHostsLinkStartIndexRoute,
+  ApiHuggingfaceAuthStartIndexRoute: ApiHuggingfaceAuthStartIndexRoute,
   ApiInspirationLibrariesIdIndexRoute: ApiInspirationLibrariesIdIndexRoute,
   ApiLibraryMediaItemIdIndexRoute: ApiLibraryMediaItemIdIndexRoute,
   ApiLibraryMediaClipAnalysisIndexRoute: ApiLibraryMediaClipAnalysisIndexRoute,
@@ -12093,6 +12181,10 @@ const rootRouteChildren: RootRouteChildren = {
     ApiProductLabOffersOfferIdItemsItemIdBuildIndexRoute,
   ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRoute:
     ApiProductLabOffersOfferIdItemsItemIdDocumentIndexRoute,
+  ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRoute:
+    ApiHuggingfaceHubApiBucketsNamespaceBucketBatchIndexRoute,
+  ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRoute:
+    ApiHuggingfaceHubApiBucketsNamespaceBucketXetWriteTokenIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

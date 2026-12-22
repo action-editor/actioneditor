@@ -12,8 +12,16 @@
 // Hugging Face sends the sign-in back here (lib/compute/hf-oauth.ts). The code goes to the
 // window that opened this one, on this site only, and this window closes. The code is useless
 // without the verifier that window kept, so nothing else needs to be done here.
+//
+// A sign-in that connects Hugging Face for storage was started by this site's server instead
+// (integrations/huggingface/routes/auth/start.ts): its state starts "srv.", and it goes on to
+// the server's own callback, which holds what finishes it.
 (function () {
 	var q = new URLSearchParams(location.search);
+	if ((q.get("state") || "").indexOf("srv.") === 0) {
+		location.replace("/api/huggingface/callback" + location.search);
+		return;
+	}
 	var result = { type: "ae-hf-oauth", code: q.get("code"), state: q.get("state"), error: q.get("error_description") || q.get("error") };
 	var sent = false;
 	// Also on a same-site channel: if Hugging Face's pages cut this window off from its opener

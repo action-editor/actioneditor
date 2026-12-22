@@ -7,7 +7,7 @@ read from the provider's definition.
 - The contract: `lib/storage/providers/definition.ts` (`StorageProviderDefinition`).
 - The registry: `lib/storage/registry.ts`. Its header lists everything to keep in step.
 - The index of every pluggable seam: `docs/PLUGGABLE-SEAMS.md`.
-- A worked example: `integrations/huggingface/` (keys, no sign-in) or `integrations/dropbox/` (sign-in).
+- A worked example: `integrations/huggingface/` (keys or sign-in) or `integrations/dropbox/` (sign-in).
 
 ## The steps
 

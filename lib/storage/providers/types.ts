@@ -321,16 +321,37 @@ export function scrapedMediaName(name: string): boolean {
  * own key from its reader.ts by declaration merging, as for
  * `ShareLinkByProvider` above (integrations/STORAGE-PROVIDER.md, "Types").
  */
+/** A Hugging Face connection made by typing S3 keys. */
+export interface HuggingFaceKeys {
+	namespace: string;
+	accessKeyId: string;
+	secretAccessKey: string;
+}
+
+/** A Hugging Face connection made by signing in. */
+export interface HuggingFaceSignIn {
+	namespace: string;
+	/** The sign-in's access token, good for at least the next hour. */
+	token: string;
+	/**
+	 * The token as only this server can read it, for an upload ticket a page is
+	 * handed (integrations/huggingface/hub-upload.ts). Absent off the server.
+	 */
+	sealedToken?: string;
+}
+
 export interface ShareCredentials {
 	googleDrive?: { apiKey?: string | null; accessToken?: string | null; referer?: string | null } | null;
 	dropbox?: { token: string } | null;
 	/** AWS keys for a bucket that is not public: the person's own, or an assumed role's. */
 	s3?: { accessKeyId: string; secretAccessKey: string; sessionToken?: string | null } | null;
 	/**
-	 * Hugging Face S3 keys (made from an access token at huggingface.co/settings/tokens),
-	 * with the user or organization whose buckets they are for.
+	 * Hugging Face, with the user or organization whose buckets it is for: S3
+	 * keys (made from an access token at huggingface.co/settings/tokens), or the
+	 * access token of a sign-in, which reaches only the buckets this site's
+	 * Hugging Face app made (integrations/huggingface/connect.ts).
 	 */
-	huggingface?: { namespace: string; accessKeyId: string; secretAccessKey: string } | null;
+	huggingface?: HuggingFaceKeys | HuggingFaceSignIn | null;
 	/** Link passwords (Dropbox). */
 	password?: string | null;
 	fetch?: FetchLike;

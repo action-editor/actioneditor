@@ -26,6 +26,7 @@ import {
 	replaceKitDocument,
 	sharedDocumentSourceRef,
 } from "@/lib/mcp/create-document";
+import { isXetUpload } from "@/lib/storage/direct-upload";
 import { markGhlFileDeleted, markStorageObjectDeleted, recordStorageObject } from "@/lib/storage/object-ledger";
 import { confirmAccountUpload, MyFilesError, offerAccountUpload } from "@/lib/storage/account";
 import { readGhlUploadReceipt } from "@/integrations/highlevel";
@@ -1989,6 +1990,13 @@ export const sourceTools: ToolDef[] = [
 				};
 			}
 			if (offer.target !== "put") throw new McpToolError(`Unexpected upload address (${offer.target}).`, 502);
+			// A Xet upload is sent by this app's own pages (lib/storage/direct-upload.ts): an HTTP client cannot.
+			if (isXetUpload(offer)) {
+				throw new McpToolError(
+					"This file would go to your Hugging Face bucket, which was connected by signing in and takes uploads only from this app's own pages. Upload the file in My Files, or connect Hugging Face with S3 keys in Settings.",
+					409,
+				);
+			}
 			const uploadHost = uploadHostOf(offer.upload_url);
 			return {
 				uploadUrl: offer.upload_url,

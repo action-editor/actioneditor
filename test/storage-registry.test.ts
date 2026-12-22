@@ -136,7 +136,16 @@ test("Settings is sent the same providers and methods, with each one's forms", a
 						{ id: "role", available: false },
 					],
 				},
-				{ id: "huggingface", provider: "huggingface", label: "Hugging Face", methods: [{ id: "keys", available: true }] },
+				{
+					id: "huggingface",
+					provider: "huggingface",
+					label: "Hugging Face",
+					// Signing in needs the site's Hugging Face app, which this test has not set; typed keys always work.
+					methods: [
+						{ id: "oauth", available: false, startPath: "/api/huggingface/auth/start" },
+						{ id: "keys", available: true },
+					],
+				},
 			],
 		);
 		const ui = Object.fromEntries(options.map((o) => [o.provider, o.ui]));
@@ -152,7 +161,7 @@ test("Settings is sent the same providers and methods, with each one's forms", a
 			keep: true,
 		});
 		assert.deepEqual([ui.huggingface.help, ui.huggingface.connectLabel], [{ key: "hfKeysHint" }, { key: "hfConnect" }]);
-		assert.deepEqual(ui.huggingface.destination, { bucketPlaceholder: { key: "hfBucketPlaceholder" }, help: { key: "hfDestHint" } });
+		assert.deepEqual(ui.huggingface.destination, { bucketPlaceholder: { key: "hfBucketPlaceholder" }, bucketOptional: true, help: { key: "hfDestHint" } });
 		// Sign-in providers: no typed keys, the default folder hint.
 		assert.equal(ui.dropbox.fields ?? ui.dropbox.destination ?? ui.google_drive.fields ?? ui.google_drive.destination, undefined);
 		const caps = Object.fromEntries(options.map((o) => [o.provider, o.capabilities]));

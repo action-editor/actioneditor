@@ -39,6 +39,8 @@ import {
 export const HF_HUB = "https://huggingface.co";
 /** Hugging Face's S3-compatible endpoint, used in its path form. */
 export const HF_S3_HOST = "s3.hf.co";
+/** The empty file that keeps an empty folder of a signed-in connection's bucket (writer.ts): never listed. */
+export const HF_FOLDER_MARKER = ".keep";
 /** The only region the endpoint answers for. */
 export const HF_S3_REGION = "us-east-1";
 
@@ -172,8 +174,14 @@ export function parseHuggingFaceLink(link: string): HuggingFaceLink | null {
 
 export interface HuggingFaceShareOptions {
 	fetch?: FetchLike;
-	/** S3 keys for a bucket the public cannot read. Without them only public links are read. */
+	/** S3 keys for a bucket the public cannot read. Without them or a token only public links are read. */
 	keys?: AwsKeys | null;
+	/**
+	 * A sign-in's access token, for a bucket the public cannot read. It goes to
+	 * the Hub's own API (the S3 endpoint takes only keys) and reaches only the
+	 * buckets this site's Hugging Face app made (./connect.ts).
+	 */
+	token?: string | null;
 	/** The clock, for tests. */
 	now?: () => Date;
 }
@@ -230,6 +238,7 @@ type TreeEntry = { type?: string; path?: string; size?: number; uploadedAt?: str
 export function huggingFaceShareReader(link: HuggingFaceLink, opts: HuggingFaceShareOptions = {}): ShareReader {
 	const doFetch: FetchLike = opts.fetch ?? ((i, init) => fetch(i, init));
 	const keys = link.kind === "bucket" ? (opts.keys ?? null) : null;
+	const token = link.kind === "bucket" && !keys ? (opts.token ?? null) : null;
 	const now = () => opts.now?.() ?? new Date();
 	const what = link.kind === "bucket" ? "bucket" : link.kind === "dataset" ? "dataset" : "model";
 	const title = `${link.namespace}/${link.name}`;
@@ -252,7 +261,9 @@ export function huggingFaceShareReader(link: HuggingFaceLink, opts: HuggingFaceS
 			throw new ShareLinkError(
 				link.kind === "bucket" ? "needs_connection" : "not_found",
 				link.kind === "bucket"
-					? "That Hugging Face bucket is not public, or does not exist. To read a private bucket, connect Hugging Face in Settings with S3 keys."
+					? token
+						? "Your Hugging Face sign-in cannot read that bucket: it reaches only the buckets this site made. To read another private bucket, connect Hugging Face in Settings with S3 keys."
+						: "That Hugging Face bucket is not public, or does not exist. To read a private bucket, connect Hugging Face in Settings."
 					: `That Hugging Face ${what} is private or does not exist. Private ${what}s cannot be read here yet: make it public, or copy the files to a Hugging Face bucket.`,
 			);
 		}
@@ -264,7 +275,7 @@ export function huggingFaceShareReader(link: HuggingFaceLink, opts: HuggingFaceS
 		const out: ShareItem[] = [];
 		let url: string | null = hubTreeUrl(folder);
 		for (let page = 0; url && page < MAX_PAGES; page++) {
-			const res = await doFetch(url, { headers: { accept: "application/json" } });
+			const res = await doFetch(url, { headers: { accept: "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
 			if (!res.ok) await hubFail(res);
 			const entries = (await res.json().catch(() => null)) as TreeEntry[] | null;
 			if (!Array.isArray(entries)) throw new ShareLinkError("provider", "Hugging Face answered the listing in a way this site does not understand.");
@@ -272,6 +283,7 @@ export function huggingFaceShareReader(link: HuggingFaceLink, opts: HuggingFaceS
 				if (typeof e.path !== "string" || !e.path) continue;
 				const name = e.path.split("/").pop() || e.path;
 				if (e.type === "directory") out.push({ id: `${e.path}/`, type: "folder", name });
+				else if (token && name === HF_FOLDER_MARKER && e.size === 0) continue;
 				else if (e.type === "file") {
 					out.push({
 						id: e.path,
@@ -432,6 +444,15 @@ export function huggingFaceShareReader(link: HuggingFaceLink, opts: HuggingFaceS
 			if (!item.id.startsWith(r.id) || item.id.endsWith("/") || cleanHuggingFacePath(item.id) !== item.id) {
 				throw new ShareLinkError("not_found", "Not a file under that Hugging Face link.");
 			}
+			if (token) {
+				// The Hub answers a private file with a redirect to a signed address on its file host.
+				const res = await doFetch(huggingFaceFileUrl(link, item.id), { headers: { authorization: `Bearer ${token}` }, redirect: "manual" });
+				const to = res.headers.get("location");
+				await res.body?.cancel().catch(() => {});
+				if (res.status >= 300 && res.status < 400 && to && /^https:\/\//.test(to)) return { url: to, portable: true };
+				if (res.status === 404) throw new ShareLinkError("not_found", "Hugging Face says that file does not exist.");
+				await hubFail(res);
+			}
 			if (!keys) return { url: huggingFaceFileUrl(link, item.id), portable: true };
 			const at = now();
 			return {
@@ -461,7 +482,8 @@ export const huggingFaceStorage: StorageProvider = {
 		const hf = creds.huggingface;
 		return huggingFaceShareReader(link, {
 			fetch: creds.fetch,
-			keys: hf ? { accessKeyId: hf.accessKeyId, secretAccessKey: hf.secretAccessKey } : null,
+			keys: hf && "accessKeyId" in hf ? { accessKeyId: hf.accessKeyId, secretAccessKey: hf.secretAccessKey } : null,
+			token: hf && "token" in hf ? hf.token : null,
 		});
 	},
 	/** A huggingface.co link to one file (resolve or blob), as the address that answers with its bytes when it is public. */

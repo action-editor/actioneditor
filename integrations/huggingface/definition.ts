@@ -5,7 +5,7 @@
  */
 import { defineStorageProvider } from "@/lib/storage/providers/definition";
 import { huggingFaceMyFiles } from "./account-my-files";
-import { huggingFaceConnect } from "./connect";
+import { HUGGINGFACE_CALLBACK_PATH, HUGGINGFACE_START_PATH, huggingFaceConnect } from "./connect";
 import { huggingFaceStorage } from "./reader";
 import { huggingFaceWriter } from "./writer";
 
@@ -16,12 +16,14 @@ export const huggingFaceDefinition = defineStorageProvider({
 	reader: huggingFaceStorage,
 	writer: huggingFaceWriter,
 	connect: huggingFaceConnect,
-	// Public buckets and repositories need no credential; private buckets are read with the person's S3 keys.
+	// Public buckets and repositories need no credential; private buckets are read with the person's connection.
 	share: { access: "public" },
 	myFiles({ location, creds, url, store }) {
 		return creds.huggingface ? huggingFaceMyFiles({ root: location, url, store, creds: creds.huggingface }) : undefined;
 	},
 	ui: {
+		// Signing in starts and ends on this plugin's routes (./routes/); the keys form is the other way.
+		oauth: { startPath: HUGGINGFACE_START_PATH, callbackPath: HUGGINGFACE_CALLBACK_PATH },
 		help: { key: "hfKeysHint" },
 		fields: [
 			// The user or organization whose buckets the keys are for.
@@ -30,7 +32,8 @@ export const huggingFaceDefinition = defineStorageProvider({
 			{ name: "secretAccessKey", label: { key: "secretAccessKey" }, secret: true },
 		],
 		connectLabel: { key: "hfConnect" },
-		destination: { bucketPlaceholder: { key: "hfBucketPlaceholder" }, help: { key: "hfDestHint" } },
+		// No bucket named: a signed-in connection has one made (./writer.ts).
+		destination: { bucketPlaceholder: { key: "hfBucketPlaceholder" }, bucketOptional: true, help: { key: "hfDestHint" } },
 	},
 	capabilities: { connectionReadsLinks: true, myFilesFolders: "prefix" },
 	listOrder: { connect: 4, writer: 4 },

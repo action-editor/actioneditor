@@ -48,6 +48,8 @@ export const BROWSER_PACKAGES = [
 	"lottie-web",
 	"@mediapipe/tasks-vision",
 	"@huggingface/transformers",
+	// A page's Xet upload (lib/storage/direct-upload.ts). It compiles WebAssembly as it runs, which a Workers-style host forbids.
+	"@huggingface/hub",
 	"onnxruntime-web",
 	"@wllama/wllama",
 ];
