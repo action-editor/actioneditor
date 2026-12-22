@@ -224,7 +224,9 @@ export function meaningMatchScore(cosine: number): number {
  * score cannot tell them apart. A language model reading the card's words
  * can. Offered only to one (the AI Director), only when nothing reached the
  * floor, at most MEANING_POSSIBLE_MAX, and each marked as possible. A search
- * box keeps the floor: nobody reads its results before they are shown.
+ * box keeps the floor for everything it found; when a whole search finds
+ * nothing, the Sources tab lists the best two of these under one note that
+ * says they are only the closest (editor/SourceSearch.tsx).
  */
 export const MEANING_POSSIBLE_FLOOR = 0.2;
 export const MEANING_POSSIBLE_MAX = 4;

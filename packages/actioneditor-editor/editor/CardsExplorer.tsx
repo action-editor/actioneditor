@@ -604,7 +604,7 @@ function CardsMeaning({ file }: { file: CardsFile }) {
 			});
 			if (ctl.signal.aborted) return;
 			setRow((was) =>
-				was ? { ...was, running: false, waiting: out.waiting, note: out.notInSearch ? t("meaning.notInSearch", { count: out.stored }) : out.waiting > 0 ? t("meaning.partial", { made: out.stored, left: out.waiting }) : out.kept === "browser" && out.copiedTo ? t("meaning.doneHereCopied", { count: out.stored, place: out.copiedTo }) : t(out.kept === "browser" ? "meaning.doneHere" : "meaning.done", { count: out.stored }) } : was,
+				was ? { ...was, running: false, waiting: out.waiting, note: out.notInSearch ? t("meaning.notInSearch", { count: out.cards ?? out.stored }) : out.waiting > 0 ? t("meaning.partial", { made: out.cards ?? out.stored, left: out.waiting }) : out.kept === "browser" && out.copiedTo ? t("meaning.doneHereCopied", { count: out.cards ?? out.stored, place: out.copiedTo }) : t(out.kept === "browser" ? "meaning.doneHere" : "meaning.done", { count: out.cards ?? out.stored }) } : was,
 			);
 		} catch (err) {
 			if (!ctl.signal.aborted) setRow((was) => (was ? { ...was, running: false, error: err instanceof Error && err.message ? err.message : t("meaning.failed") } : was));

@@ -70,9 +70,9 @@ function everyBlock(): Promise<Array<{ fileId: string; block: MeaningBlock }>> {
 export async function makeLocalMeaning(
 	fileId: string,
 	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
-): Promise<{ stored: number; waiting: number; stopped: boolean }> {
+): Promise<{ stored: number; cards: number; waiting: number; stopped: boolean }> {
 	const texts = await textsOf(fileId);
-	if (!texts) return { stored: 0, waiting: 0, stopped: false };
+	if (!texts) return { stored: 0, cards: 0, waiting: 0, stopped: false };
 	return makeMeaningAt(fileId, texts, opts);
 }
 
@@ -85,15 +85,17 @@ export async function makeMeaningAt(
 	fileId: string,
 	texts: MeaningText[],
 	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
-): Promise<{ stored: number; waiting: number; stopped: boolean }> {
+): Promise<{ stored: number; cards: number; waiting: number; stopped: boolean }> {
 	const { signal } = opts;
+	// The cards the stored vectors belong to: both of a card's vectors are one card on the screen.
+	const madeCards = new Set<string>();
 	let block = blockOf(await readLocalCardMeaning(fileId));
 	const waiting = meaningTextsWaiting(texts, block, EMBED_CARDS_MODEL);
 	const total = waiting.length;
 	let stored = 0;
 	opts.onProgress?.(0, total);
 	for (let i = 0; i < waiting.length; i += BATCH) {
-		if (signal?.aborted) return { stored, waiting: total - stored, stopped: true };
+		if (signal?.aborted) return { stored, cards: madeCards.size, waiting: total - stored, stopped: true };
 		const batch = waiting.slice(i, i + BATCH);
 		const { embedTexts } = await import("./browser-text-embed/client");
 		let made: Awaited<ReturnType<typeof embedTexts>>;
@@ -103,7 +105,7 @@ export async function makeMeaningAt(
 				{ kind: "passage", signal },
 			);
 		} catch (err) {
-			if (signal?.aborted) return { stored, waiting: total - stored, stopped: true };
+			if (signal?.aborted) return { stored, cards: madeCards.size, waiting: total - stored, stopped: true };
 			throw err;
 		}
 		if (made.model !== EMBED_CARDS_MODEL) throw new Error("This page is out of date. Reload it and try again.");
@@ -113,6 +115,7 @@ export async function makeMeaningAt(
 		}
 		forget();
 		stored += batch.length;
+		for (const t of batch) madeCards.add(t.id);
 		opts.onProgress?.(stored, total);
 	}
 	// A card that is gone or changed since leaves no old vector behind, even when nothing new was made.
@@ -121,7 +124,7 @@ export async function makeMeaningAt(
 		await writeLocalCardMeaning(fileId, kept ? { model: kept.model, dim: kept.dim, rows: kept.rows, bytes: floatsToBytes(kept.vectors) } : null);
 		forget();
 	}
-	return { stored, waiting: 0, stopped: false };
+	return { stored, cards: madeCards.size, waiting: 0, stopped: false };
 }
 
 /** A card on This computer found by what it means. */

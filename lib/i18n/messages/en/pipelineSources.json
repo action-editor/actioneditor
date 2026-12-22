@@ -77,6 +77,7 @@
 			"deselectAllTitle": "Deselect every file",
 			"deselectAll": "Deselect all",
 			"searchPartial": "Part of the search inside files did not answer. Some matches may be missing; try again in a moment.",
+			"searchPossible": "Nothing matched your words. These are the closest by meaning, and may not be what you are looking for.",
 			"myFilesAsListed": "My Files as listed {ago}.",
 			"myFilesIncomplete": "Some of My Files could not be listed just now, so a file may be missing.",
 			"searchingFiles": "Searching files and transcripts…",

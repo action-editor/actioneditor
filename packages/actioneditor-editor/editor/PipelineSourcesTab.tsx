@@ -2166,7 +2166,7 @@ export const PipelineSourcesTab: React.FC<PipelineSourcesTabProps> = ({
 	// A filter is about one search's files; a new search starts with all of them.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the query is the trigger.
 	useEffect(() => setFileMatch(null), [searchQuery]);
-	const search = useSourceSearch(searchQuery, { local: true, ...(fileMatch ? { fileMatch } : {}) });
+	const search = useSourceSearch(searchQuery, { local: true, possible: true, ...(fileMatch ? { fileMatch } : {}) });
 
 	// ── Moments and Find similar ───────────────────────────────────────
 	// A search row's "N moments" opens where in the file the query matched,
@@ -3466,6 +3466,11 @@ export const PipelineSourcesTab: React.FC<PipelineSourcesTabProps> = ({
 					{!search.error && search.partial && (
 						<p className="px-1 pb-1.5 text-10px text-amber-11">
 							{t("searchPartial")}
+						</p>
+					)}
+					{!search.error && search.possible && (
+						<p className="px-1 pb-1.5 text-10px text-amber-11">
+							{t("searchPossible")}
 						</p>
 					)}
 					{!search.error && search.myFiles && (

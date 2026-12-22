@@ -77,6 +77,7 @@
 			"deselectAllTitle": "Désélectionner tous les fichiers",
 			"deselectAll": "Tout désélectionner",
 			"searchPartial": "Une partie de la recherche dans les fichiers n’a pas répondu. Des résultats peuvent manquer ; réessayez dans un moment.",
+			"searchPossible": "Rien ne correspond à vos mots. Voici les résultats les plus proches par le sens ; ils ne sont peut-être pas ce que vous cherchez.",
 			"myFilesAsListed": "Mes fichiers tels que listés {ago}.",
 			"myFilesIncomplete": "Une partie de Mes fichiers n’a pas pu être listée pour l’instant, un fichier peut donc manquer.",
 			"searchingFiles": "Recherche dans les fichiers et les transcriptions…",

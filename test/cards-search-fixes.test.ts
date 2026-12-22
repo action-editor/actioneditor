@@ -41,17 +41,28 @@ test("with nothing over the floor, the best few of 0.20 and over come back marke
 	assert.equal(pickMeaningHits(scored, { possible: true, limit: 2 }).length, 2);
 });
 
-test("a possible match says so in its line, and the search box does not ask for them", () => {
+test("a possible match says so in its line; the search box lists them only when nothing else matched, under one note", () => {
 	assert.ok(possibleMeaningSnippet("the sale ends Friday").startsWith(MEANING_POSSIBLE_PREFIX));
 	assert.match(read("lib/ai-director/run-mcp-tool.ts"), /possible: true/);
 	assert.match(read("lib/ai-director/guest-tools.ts"), /possibleMeaning: true/);
-	assert.doesNotMatch(read("packages/actioneditor-editor/editor/SourceSearch.tsx"), /possible/i);
+	const box = read("packages/actioneditor-editor/editor/SourceSearch.tsx");
+	// Asked for only by a list that shows the note (the Sources tab), never with a filter on.
+	assert.match(box, /const wantPossible = opts\?\.possible === true && !opts\?\.fileMatch;/);
+	assert.match(read("packages/actioneditor-editor/editor/PipelineSourcesTab.tsx"), /useSourceSearch\(searchQuery, \{ local: true, possible: true,/);
+	for (const picker of ["LibraryFilePicker.tsx", "LibraryImageTree.tsx"]) assert.doesNotMatch(read(`packages/actioneditor-editor/editor/${picker}`), /possible: true/);
+	// Shown when the whole search is finished and found nothing: no name, transcript, moment or sure card.
+	assert.match(box, /if \(!active \|\| !wantPossible \|\| loading \|\| localLoading \|\| error\) return null;\s+if \(remote\.length > 0 \|\| moments\.size > 0 \|\| \(onThisComputer\?\.hits\.length \?\? 0\) > 0 \|\| \(meantNow\?\.hits\.length \?\? 0\) > 0\) return null;/);
+	assert.match(box, /const WEAK_MAX = 2;/);
+	// The Director's note is taken off each line; the list says it once, in the person's language.
+	assert.match(box, /snippet: \(row\.snippet as string\)\.slice\(MEANING_POSSIBLE_PREFIX\.length\)/);
+	assert.match(read("packages/actioneditor-editor/editor/PipelineSourcesTab.tsx"), /search\.possible && \(\s+<p[^>]*>\s+\{t\("searchPossible"\)\}/);
+	assert.match(read("lib/i18n/messages/en/pipelineSources.json"), /"searchPossible": "Nothing matched your words\. These are the closest by meaning/);
 });
 
 // ── The look model's download prompt ─────────────────────────────────────────
 
 test("the search box searches quietly: the look model is used when it is here, never asked for", () => {
-	assert.match(read("packages/actioneditor-editor/editor/SourceSearch.tsx"), /searchLocalLibrary\(query, \{ visual: true, quiet: true \}\)/);
+	assert.match(read("packages/actioneditor-editor/editor/SourceSearch.tsx"), /searchLocalLibrary\(query, \{ visual: true, quiet: true, \.\.\.\(possible \? \{ possibleMeaning: true \} : \{\}\) \}\)/);
 	const src = read("packages/actioneditor-editor/services/local-vision.ts");
 	// A quiet search with no model answers null before the prompt is reached.
 	assert.match(src, /if \(opts\.quiet && !clipLoaded\(\)\)[\s\S]{0,200}downloadAllowed\(clipDownloadTarget\(\)\)[\s\S]{0,200}return null/);

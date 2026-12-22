@@ -181,7 +181,7 @@ export async function makeAccountMeaning(
 	owner: string,
 	file: AccountMeaningFile,
 	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
-): Promise<{ stored: number; waiting: number; stopped: boolean; copiedTo?: string }> {
+): Promise<{ stored: number; cards: number; waiting: number; stopped: boolean; copiedTo?: string }> {
 	const out = await makeMeaningAt(accountMeaningKey(owner, file), await textsOf(file, opts.signal), opts);
 	forget();
 	// What was made is also saved to the person's own folder, when they chose one.

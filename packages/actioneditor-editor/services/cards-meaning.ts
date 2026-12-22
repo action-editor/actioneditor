@@ -28,6 +28,8 @@ export interface MeaningState {
 
 export interface MeaningRunResult {
 	stored: number;
+	/** How many cards that was: a spoken card keeps two vectors (lib/cards/meaning.ts) and is one card to the person. */
+	cards?: number;
 	waiting: number;
 	stopped: boolean;
 	/** Set when the vectors were kept in this browser and not on the site (an account's file on an install with no search store). */
@@ -119,6 +121,9 @@ function packVector(vectors: Float32Array, index: number, dim: number): string {
 	return btoa(s);
 }
 
+/** The card a vector's id belongs to: a card's second vector is named after it. */
+export const cardOfVectorId = (id: string): string => (id.endsWith("~own") ? id.slice(0, -4) : id);
+
 /**
  * Make and save the vectors a file's cards lack. Throws when the model
  * cannot load here or the server refuses; a stop returns what was saved.
@@ -131,13 +136,16 @@ export async function makeFileMeaning(
 	// A file on this computer: made and kept here, nothing sent.
 	if (file.provider === LOCAL) return (await import("./local-card-meaning")).makeLocalMeaning(file.fileId, opts);
 	let stored = 0;
+	// The cards the stored vectors belong to: both of a card's vectors are one card on the screen.
+	const made = new Set<string>();
+	let copied = 0;
 	let waiting = 0;
 	let total = 0;
 	// A batch the server keeps none of (its cards changed under us) is asked for once more, then left.
 	let empty = 0;
 	// Said with the result when the person's searches do not list the file: the screen then does not claim the cards can be found.
 	let notInSearch = false;
-	const out = (r: MeaningRunResult): MeaningRunResult => (notInSearch ? { ...r, notInSearch: true } : r);
+	const out = (r: MeaningRunResult): MeaningRunResult => ({ ...r, cards: r.cards ?? Math.min(r.stored, made.size + copied), ...(notInSearch ? { notInSearch: true } : {}) });
 	// A file someone else made searchable is copied once; what the copy lacks is then made as usual.
 	let joined = false;
 	for (;;) {
@@ -150,6 +158,7 @@ export async function makeFileMeaning(
 			next = await join(file, signal);
 			// The cards that came with their vector count as made searchable.
 			stored += Math.max(0, next.cards - next.waiting);
+			copied += Math.max(0, next.cards - next.waiting);
 		}
 		notInSearch = next.inSearch === false;
 		// No search store on this site: made and kept in this browser, nothing sent back. Filed under the address the searches read.
@@ -159,9 +168,9 @@ export async function makeFileMeaning(
 		opts.onProgress?.(stored, total);
 		if (!next.on || !next.model || next.texts.length === 0) return out({ stored, waiting, stopped: false });
 		const { embedTexts } = await import("./browser-text-embed/client");
-		let made: Awaited<ReturnType<typeof embedTexts>>;
+		let vectors: Awaited<ReturnType<typeof embedTexts>>;
 		try {
-			made = await embedTexts(
+			vectors = await embedTexts(
 				next.texts.map((t) => t.text),
 				{ kind: "passage", signal },
 			);
@@ -169,7 +178,7 @@ export async function makeFileMeaning(
 			if (signal?.aborted) return out({ stored, waiting, stopped: true });
 			throw err;
 		}
-		if (made.model !== next.model) throw new Error("This page is out of date. Reload it and try again.");
+		if (vectors.model !== next.model) throw new Error("This page is out of date. Reload it and try again.");
 		const res = await fetch("/api/cards/vectors", {
 			method: "POST",
 			credentials: "same-origin",
@@ -178,8 +187,8 @@ export async function makeFileMeaning(
 				provider: file.provider,
 				fileId: file.fileId,
 				...(file.sourceId ? { sourceId: file.sourceId } : {}),
-				model: made.model,
-				vectors: next.texts.map((t, i) => ({ id: t.id, textHash: t.textHash, vector: packVector(made.vectors, i, made.dim) })),
+				model: vectors.model,
+				vectors: next.texts.map((t, i) => ({ id: t.id, textHash: t.textHash, vector: packVector(vectors.vectors, i, vectors.dim) })),
 			}),
 			signal,
 		});
@@ -187,6 +196,7 @@ export async function makeFileMeaning(
 		if (!res.ok) throw new Error(saved?.error || "Couldn't save the vectors");
 		const kept = Number(saved?.stored) || 0;
 		stored += kept;
+		if (kept > 0) for (const t of next.texts) made.add(cardOfVectorId(t.id));
 		waiting = Number(saved?.waiting) || 0;
 		opts.onProgress?.(stored, Math.max(total, stored + waiting));
 		if (waiting === 0) return out({ stored, waiting, stopped: false });

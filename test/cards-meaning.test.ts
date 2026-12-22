@@ -167,7 +167,7 @@ test("a search box never asks to download the model, and an account's search sen
 	assert.doesNotMatch(local, /embedMeaningQueryInTab|embedQuery\(/, "the quiet one only");
 	const box = read("packages/actioneditor-editor/editor/SourceSearch.tsx");
 	// The box and the Director share one path (services/account-meaning-search.ts).
-	assert.match(box, /searchAccountCardsByMeaning\(query, signal\)/);
+	assert.match(box, /searchAccountCardsByMeaning\(query, signal, possible \? \{ possible: true \} : \{\}\)/);
 	const shared = read("packages/actioneditor-editor/services/account-meaning-search.ts");
 	assert.match(shared, /embedMeaningQueryQuietly\(words, \{ signal \}\)/);
 	assert.doesNotMatch(shared, /embedMeaningQueryInTab|embedQuery\(/, "the quiet one only");
@@ -181,4 +181,11 @@ test("a search box never asks to download the model, and an account's search sen
 	// The Director's browser models may call the card search; a guest's media_search names the new matcher.
 	assert.match(read("lib/ai-director/agent-loop.ts"), /"media_find_similar",\s*\/\/[^\n]*\n\s*"source_cards",/);
 	assert.match(read("lib/ai-director/guest-tools.ts"), /"visual", "meaning"\] as const/);
+});
+
+test("the made-searchable message counts cards: a card's two vectors are one card", async () => {
+	const { cardOfVectorId } = await import("../packages/actioneditor-editor/services/cards-meaning");
+	assert.equal(new Set(["csp:0-2911", "csp:0-2911~own", "csp:3500-5620", "csp:3500-5620~own"].map(cardOfVectorId)).size, 2);
+	assert.match(read("packages/actioneditor-editor/editor/CardsExplorer.tsx"), /t\(out\.kept === "browser" \? "meaning\.doneHere" : "meaning\.done", \{ count: out\.cards \?\? out\.stored \}\)/);
+	assert.match(read("packages/actioneditor-editor/services/local-card-meaning.ts"), /for \(const t of batch\) madeCards\.add\(t\.id\);/);
 });

@@ -77,6 +77,7 @@
 			"deselectAllTitle": "Deseleccionar todos los archivos",
 			"deselectAll": "Deseleccionar todo",
 			"searchPartial": "Parte de la búsqueda dentro de los archivos no respondió. Pueden faltar algunas coincidencias; inténtalo de nuevo en un momento.",
+			"searchPossible": "Nada coincidió con tus palabras. Estos son los más cercanos por significado y puede que no sean lo que buscas.",
 			"myFilesAsListed": "Mis archivos según la lista de {ago}.",
 			"myFilesIncomplete": "No se pudieron listar algunos de Mis archivos en este momento, así que puede faltar un archivo.",
 			"searchingFiles": "Buscando en archivos y transcripciones…",

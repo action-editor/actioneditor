@@ -31,6 +31,7 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
+import { MEANING_POSSIBLE_PREFIX } from "@/lib/cards/meaning";
 import {
 	ChevronDown,
 	ChevronRight,
@@ -167,6 +168,11 @@ export interface UseSourceSearchResult {
 	/** True when part of the look inside files did not answer: matches may be missing. */
 	partial: boolean;
 	/**
+	 * True when nothing matched and what is listed is only the closest by
+	 * meaning (under the floor of lib/cards/meaning.ts): the screen says so.
+	 */
+	possible: boolean;
+	/**
 	 * Set when the My Files part of the answer came from our own record of the
 	 * person's files, or may be short: when it was true, and whether it is whole.
 	 */
@@ -264,7 +270,14 @@ export function searchAnswer(names: SearchApiResponse, inside: SearchApiResponse
 }
 
 /** What a search of the files on This computer found, in the list's own shapes. */
-type LocalAnswer = { hits: SourceSearchHit[]; moments: ReadonlyMap<string, MomentHit[]> };
+type LocalAnswer = { hits: SourceSearchHit[]; moments: ReadonlyMap<string, MomentHit[]>; weak?: WeakAnswer };
+/** The closest by meaning when nothing matched: shown only when the whole search found nothing else. */
+type WeakAnswer = { hits: SourceSearchHit[]; moments: MomentHit[] };
+/** The most weak matches a search box lists. */
+const WEAK_MAX = 2;
+const isWeak = (snippet: string | null | undefined): boolean => typeof snippet === "string" && snippet.startsWith(MEANING_POSSIBLE_PREFIX);
+/** A weak match's line without the note the AI Director reads: the search box says it once, above the list. */
+const plain = <T extends { snippet?: string | null }>(row: T): T => (isWeak(row.snippet) ? { ...row, snippet: (row.snippet as string).slice(MEANING_POSSIBLE_PREFIX.length) } : row);
 
 /**
  * Search the files on This computer in this browser: names, what is said,
@@ -272,7 +285,7 @@ type LocalAnswer = { hits: SourceSearchHit[]; moments: ReadonlyMap<string, Momen
  * cards mean where they were made searchable by meaning. Nothing is sent
  * anywhere. Empty when there are no such files.
  */
-async function searchThisComputer(query: string): Promise<LocalAnswer> {
+async function searchThisComputer(query: string, possible = false): Promise<LocalAnswer> {
 	const [{ listLocalSources, LOCAL_SOURCE_ID }, { searchLocalLibrary, LOCAL_PROVIDER }] = await Promise.all([
 		import("../services/local-sources"),
 		import("../services/local-vision"),
@@ -281,24 +294,35 @@ async function searchThisComputer(query: string): Promise<LocalAnswer> {
 	if (files.length === 0) return { hits: [], moments: NO_MOMENTS };
 	const byId = new Map(files.map((f) => [f.id, f]));
 	// Typed into a search box: stills are matched when CLIP is already here, and nobody is asked to download it.
-	const found = await searchLocalLibrary(query, { visual: true, quiet: true });
+	const found = await searchLocalLibrary(query, { visual: true, quiet: true, ...(possible ? { possibleMeaning: true } : {}) });
+	// Under the floor: kept apart, for when nothing else matched anywhere.
+	const weakMoments = found.moments.filter((m) => isWeak(m.snippet)).slice(0, WEAK_MAX);
+	const weakFiles = new Set(weakMoments.map((m) => m.fileId));
+	const sureFiles = new Set(found.moments.filter((m) => !isWeak(m.snippet)).map((m) => m.fileId));
+	const weakHits: SourceSearchHit[] = [];
 	const hits: SourceSearchHit[] = [];
 	for (const r of found.results) {
 		const file = byId.get(r.fileId);
 		if (!file) continue;
 		const matchedOn = r.matchedOn === "name" ? "name" : r.matchedOn === "transcript" ? "transcript" : "moment";
-		hits.push({
+		const weak = isWeak(r.snippet) && !sureFiles.has(r.fileId);
+		if (weak && !weakFiles.has(r.fileId)) continue;
+		(weak ? weakHits : hits).push({
 			key: `${LOCAL_SOURCE_ID}::${r.fileId}::${matchedOn}`,
 			provider: LOCAL_PROVIDER,
 			sourceId: LOCAL_SOURCE_ID,
 			accountName: "This computer",
 			item: { id: r.fileId, type: "file", name: file.name, size: file.size, contentType: file.type },
 			matchedOn,
-			...(r.snippet ? { snippet: r.snippet } : {}),
-			...(r.momentCount ? { momentCount: r.momentCount } : {}),
+			...(r.snippet ? { snippet: weak ? plain(r).snippet : r.snippet } : {}),
+			...(r.momentCount ? { momentCount: weak ? weakMoments.filter((m) => m.fileId === r.fileId).length : r.momentCount } : {}),
 		});
 	}
-	return { hits, moments: groupMoments(found.moments) };
+	return {
+		hits,
+		moments: groupMoments(found.moments.filter((m) => !isWeak(m.snippet))),
+		...(weakHits.length ? { weak: { hits: weakHits, moments: weakMoments.map(plain) } } : {}),
+	};
 }
 
 /** Past this many seconds apart, a card found by meaning is a moment of its own in its file. */
@@ -324,10 +348,24 @@ function withMeaningMoments(moments: ReadonlyMap<string, MomentHit[]>, found: re
 }
 
 /** The account's cards that mean what the search means (services/account-meaning-search.ts). Empty on any failure: the words still match. */
-async function searchAccountMeaning(query: string, signal: AbortSignal): Promise<{ hits: SourceSearchHit[]; moments: MomentHit[] }> {
+async function searchAccountMeaning(query: string, signal: AbortSignal, possible = false): Promise<{ hits: SourceSearchHit[]; moments: MomentHit[]; weak?: WeakAnswer }> {
 	const { searchAccountCardsByMeaning } = await import("../services/account-meaning-search");
-	const found = await searchAccountCardsByMeaning(query, signal);
-	return { hits: (found.results as unknown as SearchApiResult[]).map(remoteHit), moments: found.moments };
+	const found = await searchAccountCardsByMeaning(query, signal, possible ? { possible: true } : {});
+	const hits = (found.results as unknown as SearchApiResult[]).map(remoteHit);
+	// No card reached the floor: what came back is the closest few, each marked (lib/cards/meaning.ts).
+	if (found.moments.some((m) => m.possible)) {
+		const moments = found.moments.slice(0, WEAK_MAX).map(plain);
+		const files = new Set(moments.map((m) => reachableKeyOf(m.provider, m.fileId)));
+		return {
+			hits: [],
+			moments: [],
+			weak: {
+				hits: hits.filter((h) => files.has(reachableKeyOf(h.provider, h.item.id))).map((h) => ({ ...plain(h), momentCount: moments.filter((m) => m.fileId === h.item.id).length })),
+				moments,
+			},
+		};
+	}
+	return { hits, moments: found.moments };
 }
 
 type SearchAnswer = {
@@ -352,6 +390,11 @@ export function useSourceSearch(
 		fileMatch?: FileMatch;
 		/** Also search the files on This computer, in this browser (the Sources tab). */
 		local?: boolean;
+		/**
+		 * When nothing matches at all, list the closest few by meaning and say
+		 * so (`possible` in the result). For a list that can show that note.
+		 */
+		possible?: boolean;
 	},
 ): UseSourceSearchResult {
 	const trimmed = query.trim();
@@ -367,6 +410,7 @@ export function useSourceSearch(
 	const [onThisComputer, setOnThisComputer] = useState<LocalAnswer | null>(null);
 	const [localLoading, setLocalLoading] = useState(false);
 	const wantLocal = opts?.local === true;
+	const wantPossible = opts?.possible === true && !opts?.fileMatch;
 	useEffect(() => {
 		if (!active || !wantLocal) {
 			setOnThisComputer(null);
@@ -376,7 +420,7 @@ export function useSourceSearch(
 		let live = true;
 		setLocalLoading(true);
 		const timer = window.setTimeout(() => {
-			searchThisComputer(trimmed)
+			searchThisComputer(trimmed, wantPossible)
 				.then((answer) => {
 					if (live) setOnThisComputer(answer);
 				})
@@ -527,7 +571,7 @@ export function useSourceSearch(
 
 	// Cards that mean what was typed, across the account's files. After the typing stops, and only
 	// when the meaning model is already on this computer: a search box never asks to download it.
-	const [meant, setMeant] = useState<{ search: string; hits: SourceSearchHit[]; moments: MomentHit[] } | null>(null);
+	const [meant, setMeant] = useState<{ search: string; hits: SourceSearchHit[]; moments: MomentHit[]; weak?: WeakAnswer } | null>(null);
 	const wantMeaning = active && opts?.moments !== false && !opts?.fileMatch;
 	useEffect(() => {
 		if (!wantMeaning || !getEditorHost().libraries.account) {
@@ -536,14 +580,14 @@ export function useSourceSearch(
 		}
 		const abort = new AbortController();
 		const timer = window.setTimeout(async () => {
-			const found = await searchAccountMeaning(trimmed, abort.signal);
+			const found = await searchAccountMeaning(trimmed, abort.signal, wantPossible);
 			if (!abort.signal.aborted) setMeant({ search: trimmed, ...found });
 		}, MEANING_DEBOUNCE_MS);
 		return () => {
 			window.clearTimeout(timer);
 			abort.abort();
 		};
-	}, [wantMeaning, trimmed, refreshTick]);
+	}, [wantMeaning, wantPossible, trimmed, refreshTick]);
 	const meantNow = meant && meant.search === trimmed && wantMeaning ? meant : null;
 
 	const refresh = useCallback(() => {
@@ -552,8 +596,18 @@ export function useSourceSearch(
 		setRefreshTick((n) => n + 1);
 	}, []);
 
+	// The closest by meaning, from the account's cards and this computer's, when the whole search found nothing.
+	const weak = useMemo((): WeakAnswer | null => {
+		if (!active || !wantPossible || loading || localLoading || error) return null;
+		if (remote.length > 0 || moments.size > 0 || (onThisComputer?.hits.length ?? 0) > 0 || (meantNow?.hits.length ?? 0) > 0) return null;
+		const hits = [...(meantNow?.weak?.hits ?? []), ...(onThisComputer?.weak?.hits ?? [])];
+		const found = [...(meantNow?.weak?.moments ?? []), ...(onThisComputer?.weak?.moments ?? [])];
+		return hits.length > 0 ? { hits, moments: found } : null;
+	}, [active, wantPossible, loading, localLoading, error, remote, moments, onThisComputer, meantNow]);
+
 	const hits = useMemo(() => {
 		if (!active) return [];
+		if (weak) return weak.hits;
 		const lowerQ = trimmed.toLowerCase();
 		const measured = new Map(
 			remote.filter((hit) => typeof hit.coverage === "number").map((hit) => [`${hit.sourceId}::${hit.item.id}`, hit.coverage]),
@@ -590,13 +644,14 @@ export function useSourceSearch(
 		// Filtered here too, so a press narrows the rows at once; the server's
 		// answer then replaces them, since a filtered search reaches further down.
 		return opts?.fileMatch ? filterByFileMatch(listed, opts.fileMatch) : listed;
-	}, [active, trimmed, remote, onThisComputer, meantNow, opts?.fileMatch]);
+	}, [active, trimmed, remote, onThisComputer, meantNow, weak, opts?.fileMatch]);
 
 	const allMoments = useMemo(() => {
 		const local = onThisComputer?.moments;
 		const merged = !local || local.size === 0 ? moments : new Map([...moments, ...local]);
+		if (weak) return groupMoments(weak.moments);
 		return meantNow ? withMeaningMoments(merged, meantNow.moments) : merged;
-	}, [moments, onThisComputer, meantNow]);
+	}, [moments, onThisComputer, meantNow, weak]);
 
 	return {
 		hits,
@@ -606,6 +661,7 @@ export function useSourceSearch(
 		moments: active ? allMoments : NO_MOMENTS,
 		coverageCounts: active ? coverageCounts : null,
 		partial: active && partial,
+		possible: active && weak !== null,
 		myFiles: active ? myFiles : null,
 		refresh,
 	};

@@ -77,6 +77,7 @@
 			"deselectAllTitle": "取消选择所有文件",
 			"deselectAll": "全部取消选择",
 			"searchPartial": "部分文件内搜索没有响应。可能缺少一些匹配项，请稍后重试。",
+			"searchPossible": "没有与您输入的词语匹配的内容。以下是含义最接近的结果，可能不是您要找的。",
 			"myFilesAsListed": "我的文件，列出于 {ago}。",
 			"myFilesIncomplete": "刚才未能列出部分“我的文件”，因此可能缺少某个文件。",
 			"searchingFiles": "正在搜索文件和转录…",
