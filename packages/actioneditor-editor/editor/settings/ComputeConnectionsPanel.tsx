@@ -13,7 +13,7 @@ import {
   saveDeviceComputeKey,
   saveDeviceHuggingFaceOAuth,
 } from "@/lib/compute/device";
-import { HF_BASE_SCOPES, HfSignInReplaced, type HfTokens, HF_SPACE_SCOPE, signInWithHuggingFace } from "@/lib/compute/hf-oauth";
+import { HfSignInReplaced, type HfTokens, hfSignInScopes, signInWithHuggingFace } from "@/lib/compute/hf-oauth";
 import { savedJobsBucket } from "@/lib/compute/hf-saved-jobs";
 import { HF_KEEP_SCOPE, hfKeepBucketFrom } from "@/lib/compute/hf-studio";
 import {
@@ -185,7 +185,9 @@ export function ComputeConnectionsPanel() {
     withBusy("huggingface-oauth", async () => {
       if (!hfClientId) return;
       // The bucket comes with the sign-in: every Hugging Face job is saved there before it starts.
-      const tokens = await signInWithHuggingFace({ clientId: hfClientId, scopes: [...HF_BASE_SCOPES, HF_SPACE_SCOPE] });
+      // A sign-in again keeps what the one it replaces was granted (wake access for a private Space).
+      const had = keep === "account" ? accountRows.find((r) => r.provider === "huggingface")?.scopes : deviceRows.find((r) => r.provider === "huggingface")?.scopes;
+      const tokens = await signInWithHuggingFace({ clientId: hfClientId, scopes: hfSignInScopes(had) });
       let bucketError: string | null = null;
       if (keep === "account") {
         const { ok, data } = await call("PUT", { provider: "huggingface", oauth: oauthBody(tokens), keepCopy: true });
@@ -263,7 +265,7 @@ export function ComputeConnectionsPanel() {
     withBusy("huggingface-keep", async () => {
       if (connection.method === "oauth" && !(connection.scopes ?? []).includes(HF_KEEP_SCOPE)) {
         if (!hfClientId) throw new Error(t("failed"));
-        const tokens = await signInWithHuggingFace({ clientId: hfClientId, scopes: [...HF_BASE_SCOPES, HF_SPACE_SCOPE] });
+        const tokens = await signInWithHuggingFace({ clientId: hfClientId, scopes: hfSignInScopes(connection.scopes) });
         const { ok, data } = await call("PUT", { provider: "huggingface", oauth: oauthBody(tokens), keepCopy: true });
         if (!ok) throw new Error(String(data.error ?? t("failed")));
         if (typeof data.keepCopyError === "string") throw new Error(data.keepCopyError);
@@ -282,7 +284,7 @@ export function ComputeConnectionsPanel() {
       const v = await requireVault();
       if (connection.method === "oauth" && !connection.scopes.includes(HF_KEEP_SCOPE)) {
         if (!hfClientId) throw new Error(t("failed"));
-        const tokens = await signInWithHuggingFace({ clientId: hfClientId, scopes: [...HF_BASE_SCOPES, HF_SPACE_SCOPE] });
+        const tokens = await signInWithHuggingFace({ clientId: hfClientId, scopes: hfSignInScopes(connection.scopes) });
         if (!tokens.scopes.includes(HF_KEEP_SCOPE)) throw new Error(t("keepCopyNotGranted"));
         const check = await checkComputeKey("huggingface", { token: tokens.accessToken });
         await saveDeviceHuggingFaceOAuth(v, tokens, check.ok ? check.account : connection.account);

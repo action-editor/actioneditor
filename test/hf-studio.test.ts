@@ -472,7 +472,7 @@ test("storage before generation: a kept job starts only once the bucket has it, 
 test("the bucket is not optional: made at connect, and no Hugging Face job starts without it", () => {
 	const panel = read("packages/actioneditor-editor/editor/settings/ComputeConnectionsPanel.tsx");
 	assert.doesNotMatch(panel, /type="checkbox"[\s\S]{0,200}hfKeepBucketFrom/, "no switch to turn it off");
-	assert.match(panel, /signInWithHuggingFace\(\{ clientId: hfClientId, scopes: \[\.\.\.HF_BASE_SCOPES, HF_SPACE_SCOPE\] \}\);\s*let bucketError/, "connect asks for the bucket permission");
+	assert.match(panel, /signInWithHuggingFace\(\{ clientId: hfClientId, scopes: hfSignInScopes\(had\) \}\);\s*let bucketError/, "connect asks for the bucket permission (hfSignInScopes always holds it)");
 	assert.match(panel, /call\("PUT", \{ provider: "huggingface", oauth: oauthBody\(tokens\), keepCopy: true \}\)/);
 	assert.match(panel, /bucketError = await makeDeviceBucketNow\(v\);/, "a guest's bucket is made at connect too");
 	assert.match(panel, /t\("bucketMake"\)/);

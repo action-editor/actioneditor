@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Cloud, ExternalLink, Loader2, Power, Sparkles, Unlink } from "lucide-react";
+import { Cloud, ExternalLink, KeyRound, Loader2, Power, Sparkles, Unlink } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { getEditorHost } from "@/packages/editor-host";
 import { Button, Input, Label } from "@actioneditor/ui";
 import { deviceHuggingFaceToken, listDeviceComputeConnections } from "@/lib/compute/device";
-import { HF_BASE_SCOPES, HfSignInReplaced, HF_SPACE_SCOPE, signInWithHuggingFace } from "@/lib/compute/hf-oauth";
+import { HfSignInReplaced, HF_SPACE_SCOPE, hfMayWakeAnySpace, hfSignInScopes, signInWithHuggingFace } from "@/lib/compute/hf-oauth";
 import { createWorkerSpace, hfAccountOf } from "@/lib/compute/hf-worker-space";
 import { toast } from "../../stores/notification-store";
 
@@ -117,6 +117,61 @@ export function OwnCloudPanel() {
   );
 
   /**
+   * A Hugging Face sign-in in a popup (on the click itself), kept on the account. Returns the scopes
+   * Hugging Face granted, or the words to show.
+   */
+  const signInOntoAccount = async (
+    clientId: string,
+    scopes: string[],
+  ): Promise<{ ok: true; data: Record<string, unknown>; scopes: string[] } | { ok: false; data: Record<string, unknown> }> => {
+    let tokens: Awaited<ReturnType<typeof signInWithHuggingFace>>;
+    try {
+      tokens = await signInWithHuggingFace({ clientId, scopes });
+    } catch (e) {
+      if (e instanceof HfSignInReplaced) return { ok: false, data: { error: t("hf.oneClickCancelled") } };
+      return { ok: false, data: { error: e instanceof Error ? e.message : t("failed") } };
+    }
+    const saved = await fetch("/api/user/compute-connections", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        provider: "huggingface",
+        oauth: {
+          access_token: tokens.accessToken,
+          refresh_token: tokens.refreshToken,
+          expires_in: tokens.expiresAt ? Math.round((tokens.expiresAt - Date.now()) / 1000) : undefined,
+          scope: tokens.scopes.join(" "),
+        },
+      }),
+    }).catch(() => null);
+    if (!saved?.ok) {
+      const said = saved ? ((await saved.json().catch(() => ({}))) as { error?: unknown }).error : null;
+      return { ok: false, data: { error: typeof said === "string" ? said : t("failed") } };
+    }
+    return { ok: true, data: {}, scopes: tokens.scopes };
+  };
+
+  /**
+   * "Let Action Editor wake my private Space": a private Space made by hand is out of reach of a sign-in
+   * with contribute-repos only, so it sleeps on (own-cloud.ts wakeOwnCloud). Signs in again asking for
+   * the person's repositories too (HF_WAKE_SCOPES).
+   */
+  const allowWake = () =>
+    run(
+      "hf-wake-access",
+      async () => {
+        if (!hfClientId) return { ok: false, data: { error: t("hf.oneClickNoApp") } };
+        const signedIn = await signInOntoAccount(hfClientId, hfSignInScopes(hfOnAccount?.scopes, true));
+        await readHf();
+        if (!signedIn.ok) return signedIn;
+        if (!hfMayWakeAnySpace(signedIn.scopes)) return { ok: false, data: { error: t("hf.wakeAccessNotGranted") } };
+        return { ok: true, data: {} };
+      },
+      t("hf.wakeAccessDone"),
+    );
+
+  /**
    * "Set up my Space" (lib/compute/hf-worker-space.ts): copies our worker Space into the person's
    * Hugging Face account with a new Action Editor key as its secret, and saves its address. A sign-in
    * kept on the account: our server does it. One kept in this browser: this tab does it, so that token
@@ -132,31 +187,8 @@ export function OwnCloudPanel() {
         if (onDevice && !hfOnAccount && !hfSignInFirst) return setUpSpaceHere();
         if (accountNeedsSignIn || hfSignInFirst) {
           if (!hfClientId) return { ok: false, data: { error: t("hf.oneClickNoApp") } };
-          let tokens: Awaited<ReturnType<typeof signInWithHuggingFace>>;
-          try {
-            tokens = await signInWithHuggingFace({ clientId: hfClientId, scopes: [...HF_BASE_SCOPES, HF_SPACE_SCOPE] });
-          } catch (e) {
-            if (e instanceof HfSignInReplaced) return { ok: false, data: { error: t("hf.oneClickCancelled") } };
-            return { ok: false, data: { error: e instanceof Error ? e.message : t("failed") } };
-          }
-          const saved = await fetch("/api/user/compute-connections", {
-            method: "PUT",
-            headers: { "content-type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({
-              provider: "huggingface",
-              oauth: {
-                access_token: tokens.accessToken,
-                refresh_token: tokens.refreshToken,
-                expires_in: tokens.expiresAt ? Math.round((tokens.expiresAt - Date.now()) / 1000) : undefined,
-                scope: tokens.scopes.join(" "),
-              },
-            }),
-          }).catch(() => null);
-          if (!saved?.ok) {
-            const said = saved ? ((await saved.json().catch(() => ({}))) as { error?: unknown }).error : null;
-            return { ok: false, data: { error: typeof said === "string" ? said : t("failed") } };
-          }
+          const signedIn = await signInOntoAccount(hfClientId, hfSignInScopes(hfOnAccount?.scopes));
+          if (!signedIn.ok) return signedIn;
           setHfSignInFirst(false);
           await readHf();
         }
@@ -209,6 +241,15 @@ export function OwnCloudPanel() {
         </p>
         {c.rooms ? <p>{c.rooms === "linked" ? t("roomsLinked") : t("roomsBlenderOnly")}</p> : null}
         {c.lastError ? <p className="text-red-500">{c.lastError}</p> : null}
+        {c.host === "hf_space" && hfClientId && !(hfOnAccount && hfOnAccount.method !== "oauth") && !hfMayWakeAnySpace(hfOnAccount?.scopes) ? (
+          <div className="space-y-1 pt-1">
+            <Button size="sm" variant="secondary" disabled={busy != null} onClick={() => void allowWake()}>
+              {busy === "hf-wake-access" ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <KeyRound className="w-3 h-3" aria-hidden="true" />}
+              {t("hf.wakeAccess")}
+            </Button>
+            <p>{t("hf.wakeAccessAbout")}</p>
+          </div>
+        ) : null}
         <div className="flex gap-2 pt-1">
           <Button
             size="sm"

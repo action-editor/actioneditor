@@ -40,7 +40,11 @@
 		"manual": "或者手动操作:",
 		"duplicate": "复制我们的 Space",
 		"secret": "当 Hugging Face 提示时，添加一个名为 AE_API_KEY 的密钥，填入 Action Editor 的 API 密钥（在账户菜单的「API 密钥和 MCP 访问」中）。",
-		"address": "你的 Space 地址"
+		"address": "你的 Space 地址",
+		"wakeAccess": "允许 Action Editor 唤醒我的私有 Space",
+		"wakeAccessAbout": "仅适用于你自己创建的私有 Space；用“设置我的 Space”创建的 Space 无需其他操作。Hugging Face 会请你允许 Action Editor 读取和更改你的仓库，这样它才能看到你的 Space，并在其休眠时重新启动。",
+		"wakeAccessDone": "Action Editor 现在可以唤醒你的私有 Space 了。",
+		"wakeAccessNotGranted": "Hugging Face 未授予对你仓库的访问权限，因此你的私有 Space 仍无法被唤醒。"
 	},
 	"modal": {
 		"about": "Modal 每月提供免费额度，并按秒计费。设置时需要用一次电脑。",

@@ -40,7 +40,11 @@
 		"manual": "O hazlo a mano:",
 		"duplicate": "Duplicar nuestro Space",
 		"secret": "Cuando Hugging Face lo pida, añade un secreto llamado AE_API_KEY con una clave API de Action Editor (Claves API y acceso MCP, en el menú de la cuenta).",
-		"address": "Dirección de tu Space"
+		"address": "Dirección de tu Space",
+		"wakeAccess": "Permitir que Action Editor despierte mi Space privado",
+		"wakeAccessAbout": "Solo para un Space privado que creaste tú mismo; uno creado con Configurar mi Space no necesita nada más. Hugging Face te pide que permitas a Action Editor leer y cambiar tus repositorios, para que pueda ver tu Space y reiniciarlo cuando duerma.",
+		"wakeAccessDone": "Action Editor ya puede despertar tu Space privado.",
+		"wakeAccessNotGranted": "Hugging Face no concedió acceso a tus repositorios, así que tu Space privado todavía no se puede despertar."
 	},
 	"modal": {
 		"about": "Modal da un crédito gratuito mensual y cobra por segundos. Configurarlo requiere un ordenador una vez.",

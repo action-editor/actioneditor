@@ -10,6 +10,7 @@ import {
 	workerSpaceNames,
 	workerSpaceUrl,
 } from "../lib/compute/hf-worker-space";
+import { HF_BASE_SCOPES, HF_SPACE_SCOPE, hfMayWakeAnySpace, hfSignInScopes } from "../lib/compute/hf-oauth";
 import { type OwnCloudConnection, wakeOwnCloud } from "../lib/fleet/own-cloud";
 
 type Call = { url: string; init?: RequestInit };
@@ -186,4 +187,24 @@ test("a private Space with no sign-in says how to wake it; the sign-in never goe
 	});
 	assert.equal(asked, false, "no sign-in is looked up for an address that is not a Space's");
 	assert.equal(calls[0]?.init?.headers, undefined);
+});
+
+test("a Space the sign-in cannot see says so, instead of waiting in silence (2026-12-22 live test)", async () => {
+	const updates: Array<Record<string, unknown>> = [];
+	// A sign-in with contribute-repos only: the account's Space list leaves out a private Space it did not make.
+	const fetchImpl = fakeFetch([{ status: 404 }, whoami, { status: 200, body: [] }], []);
+	const woke = await wakeOwnCloud(fakeSupabase(updates), space, Date.now(), fetchImpl, async () => "hf_tok");
+	assert.equal(woke.woke, false);
+	assert.match(String(woke.error), /can't see this Space/);
+	assert.match(String(updates[0]?.last_error), /Let Action Editor wake my private Space/);
+});
+
+test("wake access is asked for on request and kept by later sign-ins", () => {
+	const usual = [...HF_BASE_SCOPES, HF_SPACE_SCOPE];
+	assert.deepEqual(hfSignInScopes(null), usual);
+	assert.deepEqual(hfSignInScopes(usual), usual, "an ordinary sign-in again asks for nothing more");
+	const wake = hfSignInScopes(usual, true);
+	assert.ok(hfMayWakeAnySpace(wake));
+	assert.deepEqual(hfSignInScopes(wake), wake, "a sign-in again keeps wake access");
+	assert.equal(hfMayWakeAnySpace(["read-repos"]), false, "reading alone cannot restart a Space");
 });
