@@ -189,6 +189,8 @@
 		"bakedModel": "Model in metres",
 		"bakeFailed": "The bake did not finish.",
 		"bakeNeedsHf": "\"Where work runs\" no longer sends 3D work to your Hugging Face. Nothing was run.",
+		"meshOnHfStarting": "Starting on your Hugging Face…",
+		"meshOnHfNote": "Made on your Hugging Face with TRELLIS, from this tab: about a minute of your GPU time, then a few minutes more for the texture. Keep Action Editor open until the model is saved to {dest}.",
 		"keepLocal": "Keep on this computer",
 		"keptHereNote": "Kept on this computer: no sharing, which our site serves. Bakes run on your Hugging Face."
 	},

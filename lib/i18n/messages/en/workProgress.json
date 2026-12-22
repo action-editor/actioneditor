@@ -117,6 +117,7 @@
 		"object_edit_mesh": "Editing object 3D",
 		"studio_set_room": "Baking room on your Hugging Face",
 		"studio_object_bake": "Baking object 3D on your Hugging Face",
+		"studio_product_mesh": "Making a 3D model on your Hugging Face",
 		"generate_social_meta": "Writing titles and captions",
 		"pipeline_plan_from_sources": "Generating ideas",
 		"provider_generate": "Generating in your AI account"

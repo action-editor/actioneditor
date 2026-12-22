@@ -407,6 +407,7 @@ const MEDIA_BY_TOOL: Record<string, MediaKind> = {
 	editor_upscale_video: "video",
 	editor_generate_mesh: "model",
 	editor_generate_product_mesh: "model",
+	studio_product_mesh: "model",
 };
 
 const NOUN: Record<MediaKind, string> = {

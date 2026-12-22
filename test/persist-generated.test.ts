@@ -336,7 +336,8 @@ test("3D models (.glb) go to a folder of the person's own, never our storage", a
 	// Each way a 3D job starts refuses first when there is no folder.
 	assert.match(read("lib/sets/generate-room.ts"), /requireModelFolder\(opts\.userId\)/);
 	assert.doesNotMatch(read("lib/sets/generate-room.ts"), /supabaseBucket|POST_MEDIA_BUCKET/, "the server room bake writes no bucket of ours");
-	assert.equal(read("lib/object/generate-mesh.ts").match(/await requireModelFolder\(opts\.userId\);/g)?.length, 2);
+	// A product's model, a character's, and a product's run from the person's tab (startObjectMeshInTab).
+	assert.equal(read("lib/object/generate-mesh.ts").match(/await requireModelFolder\(opts\.userId\);/g)?.length, 3);
 	// Blender: the server's bake and edit, and a bake or edit run from the person's tab (startObjectBakeInTab).
 	assert.equal(read("lib/object/blender.ts").match(/await requireModelFolder\(opts\.userId\);/g)?.length, 3);
 

@@ -232,6 +232,11 @@ export interface DispatchOptions {
 	 * which have a single session by construction.
 	 */
 	mcpClientId?: string | null;
+	/**
+	 * A product 3D model whose caller already chose where it runs (lib/object/generate-mesh.ts): it
+	 * goes to a box or the person's machine, and is not looked at again for their Hugging Face.
+	 */
+	meshRouted?: boolean;
 }
 
 /** Returned when a long render is still progressing past the hold window. */
@@ -1807,6 +1812,24 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		if (whenDownFor(genKind, pref) === "wait" && opts.args?.__cloudGpu !== true && opts.args?.[RUN_ON_ARG] === undefined) {
 			const down = ownMachinesDown(await loadMachines(supabase), { userId: opts.userId, tool: opts.tool, args: opts.args }, Date.now());
 			if (down) throw new McpToolError(runnersWaitMessage(down), 503);
+		}
+	}
+	// A product's 3D model whose row (or the call's own `runOn: "hf"`) sends it to the person's Hugging
+	// Face: held for a tab of theirs, which runs it on the studio Space with their sign-in and saves
+	// the model to their own folder (lib/object/mesh-route.ts). With no tab open it waits its window.
+	if (opts.tool === "editor_generate_product_mesh" && opts.meshRouted !== true && opts.args?.__instanceId === undefined) {
+		const { heldMeshArgs, STUDIO_PRODUCT_MESH_TOOL } = await import("@/lib/object/mesh-route");
+		const { productMeshRunner } = await import("@/lib/object/generate-mesh");
+		const image = typeof opts.args?.image === "string" ? opts.args.image : typeof opts.args?.imageUrl === "string" ? opts.args.imageUrl : "";
+		if ((await productMeshRunner(opts.userId, opts.args?.[RUN_ON_ARG], image)) === "tab") {
+			const args = heldMeshArgs(opts.args ?? {});
+			const dest = parseMeshDestination(args);
+			if (dest.objectId || dest.name) {
+				const ensured = await ensureMeshDestinationObject({ supabase, userId: opts.userId, objectId: dest.objectId, name: dest.name, photoUrl: /^https?:/i.test(image) ? image : null });
+				args.objectId = ensured.objectId;
+				delete args.name;
+			}
+			return dispatchBrowserJob({ ...opts, tool: STUDIO_PRODUCT_MESH_TOOL, args });
 		}
 	}
 	// Set to the person's own GPU machine (any, the desktop app's or My GPU, lib/mcp/run-on-arg.ts):

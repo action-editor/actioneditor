@@ -127,6 +127,8 @@ assert.ok(browserTools.length > 0, "the registry has browser tools");
 		// set_generate_room and the object bake tools (lib/sets/room3d-route.ts), never tools of their own.
 		"studio_set_room",
 		"studio_object_bake",
+		// A product's 3D model on the person's own Hugging Face, held for their tab the same way (lib/object/mesh-route.ts).
+		"studio_product_mesh",
 	]);
 
 	const declared = new Set(ALL_TOOLS.map((t) => t.name));

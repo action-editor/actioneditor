@@ -583,10 +583,11 @@ const EDITOR_DECODE_HEARTBEAT_TOOLS = new Set([
 ]);
 
 /**
- * Rooms and bakes held for this tab (studio-space-blender.md 3c) wait on the
- * person, such as unlocking their keys, and on the Studio Space's queue.
+ * Rooms, bakes and product models held for this tab (studio-space-blender.md 3c,
+ * lib/object/mesh-route.ts) wait on the person, such as unlocking their keys, and
+ * on the Studio Space's queue.
  */
-const HELD_STUDIO_HEARTBEAT_TOOLS = new Set(["studio_set_room", "studio_object_bake"]);
+const HELD_STUDIO_HEARTBEAT_TOOLS = new Set(["studio_set_room", "studio_object_bake", "studio_product_mesh"]);
 
 function needsOffThreadHeartbeat(tool: string): boolean {
 	return (

@@ -189,6 +189,8 @@
 		"bakedModel": "Modelo em metros",
 		"bakeFailed": "O processamento não terminou.",
 		"bakeNeedsHf": "\"Onde o trabalho é executado\" não envia mais trabalho 3D para o seu Hugging Face. Nada foi executado.",
+		"meshOnHfStarting": "Iniciando no seu Hugging Face…",
+		"meshOnHfNote": "Feito no seu Hugging Face com TRELLIS, a partir desta aba: cerca de um minuto do seu tempo de GPU e depois mais alguns minutos para a textura. Mantenha o Action Editor aberto até o modelo ser salvo em {dest}.",
 		"keepLocal": "Manter neste computador",
 		"keptHereNote": "Mantido neste computador: sem compartilhamento, que nosso site oferece. O processamento é feito no seu Hugging Face."
 	},

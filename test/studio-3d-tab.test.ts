@@ -34,7 +34,7 @@ test("the editor's AI runs the three 3D tools in the tab before the server", () 
 	const at = run.indexOf("runStudio3dToolInTab(tool, args");
 	assert.ok(at > 0 && at < run.indexOf("MACHINE_TOOLS.has(tool)) {"));
 	const tools = read("packages/actioneditor-editor/services/hf-studio-3d-tools.ts");
-	assert.match(tools, /\["set_generate_room", "object_bake_blender", "object_edit_mesh"\]/);
+	assert.match(tools, /\["set_generate_room", "object_bake_blender", "object_edit_mesh", "object_generate_mesh", "editor_generate_product_mesh"\]/);
 	assert.match(tools, /isHfStudioConfig\(/);
 });
 
@@ -94,7 +94,7 @@ test("a tab on older code leaves a job it has no handler for, once its handlers 
 	// Both ways the default bundle registers set the flag.
 	assert.equal((client.match(/registerMcpRelayHandlers\(defaultMcpRelayHandlers\);\n\t+defaultHandlersLoaded = true;/g) ?? []).length, 2);
 	// A held room or bake keeps its row alive while it waits on the person (unlocking keys).
-	assert.match(client, /HELD_STUDIO_HEARTBEAT_TOOLS = new Set\(\["studio_set_room", "studio_object_bake"\]\)/);
+	assert.match(client, /HELD_STUDIO_HEARTBEAT_TOOLS = new Set\(\["studio_set_room", "studio_object_bake", "studio_product_mesh"\]\)/);
 	assert.match(client, /EDITOR_DECODE_HEARTBEAT_TOOLS\.has\(tool\) \|\|\n\t+HELD_STUDIO_HEARTBEAT_TOOLS\.has\(tool\)/);
 });
 

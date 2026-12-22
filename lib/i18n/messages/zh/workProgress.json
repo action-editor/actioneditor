@@ -117,6 +117,7 @@
 		"object_edit_mesh": "正在编辑 3D 物体",
 		"studio_set_room": "正在您的 Hugging Face 上生成房间",
 		"studio_object_bake": "正在您的 Hugging Face 上处理 3D 对象",
+		"studio_product_mesh": "正在您的 Hugging Face 上生成 3D 模型",
 		"generate_social_meta": "正在撰写标题和文案",
 		"pipeline_plan_from_sources": "正在生成创意",
 		"provider_generate": "正在你的 AI 账户中生成"

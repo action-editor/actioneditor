@@ -287,6 +287,34 @@ export async function machineForKind(
   );
 }
 
+/**
+ * Whether a job of `kind` would run on the person's Hugging Face from this tab now, in its row's
+ * order, without asking or waiting: for a panel that shows another path otherwise (the object
+ * panel's 3D model button). A "Run on…" pick for just this job counts, and `take` uses it up.
+ */
+export async function kindGoesToHuggingFace(kind: string, opts: { take?: boolean } = {}): Promise<boolean> {
+  const gen = generationKindForMachineKind(kind);
+  if (!gen) return false;
+  const { hfStudioTakes, hfStudioReady, hfMinutesOut } = await import("./hf-studio-runner");
+  if (!hfStudioTakes(kind)) return false;
+  const pick = opts.take ? takeNextJobPick(gen) : nextJobPick(gen);
+  if (pick && pick !== "huggingface") return false;
+  const config = loadMachineConfig();
+  const routes = await workRoutePreference();
+  const set = rowIsSet(gen, routes);
+  const order = pick ? [pick] : runOrderFor(gen, routes, { gpuRunsJobs: config?.runJobs !== false });
+  for (const runner of order) {
+    if (runner === "site") return false;
+    if (runner === "desktop" && (await localMachineFor(kind))) return false;
+    if (runner === "gpu") {
+      const machine = set ? config : machineForJobs(config);
+      if (machine && (await machineAnswers(machine))) return false;
+    }
+    if (runner === "huggingface" && (await hfStudioReady()) && !hfMinutesOut()) return true;
+  }
+  return false;
+}
+
 /** Same address, key and choice. */
 export function sameMachineConfig(a: GpuMachineConfig | null | undefined, b: GpuMachineConfig | null | undefined): boolean {
   if (!a || !b) return !a && !b;

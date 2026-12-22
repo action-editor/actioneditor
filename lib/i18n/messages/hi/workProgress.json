@@ -117,6 +117,7 @@
 		"object_edit_mesh": "3D ऑब्जेक्ट एडिट हो रहा है",
 		"studio_set_room": "आपके Hugging Face पर कमरा बन रहा है",
 		"studio_object_bake": "आपके Hugging Face पर 3D ऑब्जेक्ट प्रोसेस हो रहा है",
+		"studio_product_mesh": "आपके Hugging Face पर 3D मॉडल बन रहा है",
 		"generate_social_meta": "टाइटल और कैप्शन लिखे जा रहे हैं",
 		"pipeline_plan_from_sources": "आइडिया जनरेट हो रहे हैं",
 		"provider_generate": "आपके AI खाते में जनरेट हो रहा है"

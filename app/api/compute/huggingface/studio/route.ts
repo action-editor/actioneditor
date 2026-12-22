@@ -61,7 +61,7 @@ const INPUT_TYPES: Record<string, string> = {
 	"video/webm": "webm",
 	"video/quicktime": "mov",
 };
-const KINDS = new Set(["image", "edit", "video", "talk", "interview", "upscale", "room", "object_bake"]);
+const KINDS = new Set(["image", "edit", "video", "talk", "interview", "upscale", "room", "object_bake", "product_mesh"]);
 
 function refuse(status: number, error: string, code?: string) {
 	return Response.json(code ? { error, code } : { error }, { status, headers: NO_STORE });
@@ -199,7 +199,7 @@ export async function POST(request: Request) {
 	if (fn === "start") {
 		const [kind, params] = data;
 		if (typeof kind !== "string" || !KINDS.has(kind) || !params || typeof params !== "object") {
-			return refuse(400, "start takes [kind, settings], kind image, edit, video, talk, interview, upscale, room or object_bake.");
+			return refuse(400, "start takes [kind, settings], kind image, edit, video, talk, interview, upscale, room, object_bake or product_mesh.");
 		}
 		// Storage before generation (ensureStudioBucket): a workflow job keeps nothing in a bucket.
 		if (!workflow) {

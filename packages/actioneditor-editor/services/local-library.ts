@@ -391,6 +391,29 @@ async function objectBake(body: Record<string, unknown>): Promise<Record<string,
 	throw new LocalLibraryError("op is one of: tab, attach", 400);
 }
 
+/**
+ * The product model route's tab steps (app/api/objects/generate-mesh/route.ts), on an object kept
+ * here: the model is made on the person's own Hugging Face (services/hf-studio-mesh.ts).
+ */
+async function objectMesh(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+	if (body.op === "attach") return objectBake(body);
+	const image = typeof body.imageUrl === "string" ? body.imageUrl.trim() : "";
+	if (!image) throw new LocalLibraryError("imageUrl is required", 400);
+	const objectId = typeof body.objectId === "string" ? body.objectId : "";
+	const photo = { url: image, name: typeof body.photoName === "string" && body.photoName.trim() ? body.photoName.trim() : "Photo", kind: "photo" as const };
+	let object = objectId ? await getLocalObject(objectId) : null;
+	if (objectId && !object) throw new LocalLibraryError("Object not found", 404);
+	if (!object) {
+		const name = typeof body.name === "string" ? body.name.trim() : "";
+		if (!name) throw new LocalLibraryError("Choose an object to save the 3D model to, or name a new one", 400);
+		const stills = Array.isArray(body.photos) ? (body.photos as Array<{ url?: unknown }>).filter((p) => typeof p?.url === "string") : [];
+		object = await saveLocalObject({ name, photos: stills.some((p) => p.url === image) ? stills : [photo, ...stills] }, null);
+	} else if (!object.photos.some((p) => p.url === image)) {
+		object = await putObject(object, { ...object, photos: [...object.photos, photo] as ObjectPublic["photos"], updatedAt: new Date().toISOString() });
+	}
+	return { ok: true, objectId: object.id, name: object.name, image, clearGlass: body.clearGlass === true };
+}
+
 // ── The routes ───────────────────────────────────────────────────────────────
 
 export class LocalLibraryError extends Error {
@@ -483,9 +506,17 @@ export async function libraryFetch(input: string, init?: RequestInit, opts: { lo
 			if (isLocalObjectId(body.objectId) || !account) return json(await objectBake(body));
 			return fetch(input, init);
 		}
-		if (id === "generate-mesh" && !account) {
-			// No TRELLIS or image edit on our server for a guest: the panel hides what needs them.
-			return method === "GET" ? json({ trellisReady: false, imageEditReady: false }) : json({ error: "Sign in to make a 3D model from photos." }, 403);
+		if (id === "generate-mesh") {
+			// A model the tab makes on the person's own Hugging Face, for an object kept here.
+			const tabStep = method === "POST" && (body.op === "tab" || body.op === "attach");
+			if (tabStep && (!account || isLocalObjectId(body.objectId) || body.keepLocal === true)) return json(await objectMesh(body));
+			if (!account) {
+				// No TRELLIS or image edit on our server for a guest: the panel hides what needs them.
+				return method === "GET"
+					? json({ trellisReady: false, imageEditReady: false })
+					: json({ error: "Connect Hugging Face in Settings → My GPU to make a 3D model from photos here, or sign in." }, 403);
+			}
+			return fetch(input, init);
 		}
 		if (!id) {
 			if (method === "GET") {

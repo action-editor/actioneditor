@@ -480,9 +480,17 @@ export async function runDirectorMcpTool(
 				return okRun(tool, ran, opts.detailLimit);
 			}
 		}
-		// A set room or an object bake: on the person's own Hugging Face from this tab when "Where work
-		// runs" → Set rooms in 3D puts it first and it is connected (services/hf-studio-3d-tools.ts).
-		if (!serverOnly && (tool === "set_generate_room" || tool === "object_bake_blender" || tool === "object_edit_mesh")) {
+		// A set room, an object bake or a product's 3D model: on the person's own Hugging Face from this
+		// tab when "Where work runs" (Set rooms in 3D, Product 3D) puts it first and it is connected
+		// (services/hf-studio-3d-tools.ts).
+		if (
+			!serverOnly &&
+			(tool === "set_generate_room" ||
+				tool === "object_bake_blender" ||
+				tool === "object_edit_mesh" ||
+				tool === "object_generate_mesh" ||
+				tool === "editor_generate_product_mesh")
+		) {
 			const { runStudio3dToolInTab } = await import("@/packages/actioneditor-editor/services/hf-studio-3d-tools");
 			const ran = await runStudio3dToolInTab(tool, args, { signal: opts.signal, onProgress: opts.onProgress });
 			if (ran) return okRun(tool, ran, opts.detailLimit);

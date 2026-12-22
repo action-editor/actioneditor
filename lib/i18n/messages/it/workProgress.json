@@ -117,6 +117,7 @@
 		"object_edit_mesh": "Modifica dell’oggetto 3D",
 		"studio_set_room": "Creazione della stanza sul tuo Hugging Face",
 		"studio_object_bake": "Elaborazione dell'oggetto 3D sul tuo Hugging Face",
+		"studio_product_mesh": "Creazione di un modello 3D sul tuo Hugging Face",
 		"generate_social_meta": "Scrittura di titoli e didascalie",
 		"pipeline_plan_from_sources": "Generazione di idee",
 		"provider_generate": "Generazione nel tuo account IA"

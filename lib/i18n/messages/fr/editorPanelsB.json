@@ -189,6 +189,8 @@
 		"bakedModel": "Modèle en mètres",
 		"bakeFailed": "Le traitement n'a pas abouti.",
 		"bakeNeedsHf": "« Où le travail s'exécute » n'envoie plus le travail 3D vers votre Hugging Face. Rien n'a été lancé.",
+		"meshOnHfStarting": "Démarrage sur votre Hugging Face…",
+		"meshOnHfNote": "Créé sur votre Hugging Face avec TRELLIS, depuis cet onglet : environ une minute de votre temps GPU, puis quelques minutes de plus pour la texture. Gardez Action Editor ouvert jusqu'à ce que le modèle soit enregistré dans {dest}.",
 		"keepLocal": "Garder sur cet ordinateur",
 		"keptHereNote": "Gardé sur cet ordinateur : pas de partage, que notre site fournit. Le traitement se fait sur votre Hugging Face."
 	},

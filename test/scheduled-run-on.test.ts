@@ -195,10 +195,10 @@ test("Run later offers the pick where the tool has one, and the export keeps goi
 
 test("runOn on an MCP call: the picks follow the tool's row, and become the stamps the router reads", async () => {
 	const { resolveRunOn, runOnPicksFor, scheduledRunOnFor, takeRunOn, toolTakesRunOn, withRunOnPick } = await import("../lib/mcp/run-on-arg");
-	// A row's runners: images take every runner, a talking scene no My GPU, product 3D this computer or the site.
+	// A row's runners: images take every runner, a talking scene and product 3D no My GPU.
 	assert.deepEqual(runOnPicksFor("editor_generate_image"), ["desktop", "gpu", "hf", "cloud", "machine"]);
 	assert.deepEqual(runOnPicksFor("editor_animate_scene", { script: "Hi", image: "u" }), ["desktop", "hf", "cloud", "machine"]);
-	assert.deepEqual(runOnPicksFor("editor_generate_product_mesh"), ["desktop", "cloud", "machine"]);
+	assert.deepEqual(runOnPicksFor("editor_generate_product_mesh"), ["desktop", "hf", "cloud", "machine"]);
 	// Renders, writing, transcription and voiceovers: here or the site.
 	for (const tool of ["template_render_video", "generate_social_meta", "source_transcribe", "editor_add_voiceover"]) {
 		assert.deepEqual(runOnPicksFor(tool), ["tab", "cloud"], tool);

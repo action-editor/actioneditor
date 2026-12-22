@@ -88,7 +88,7 @@
 				},
 				"mesh": {
 					"label": "3D de producto",
-					"help": "Un modelo 3D a partir de una foto de producto (editor_generate_product_mesh). La IA local de este ordenador o el sitio; los avatares y el resto del 3D se hacen en el sitio."
+					"help": "Un modelo 3D a partir de una foto de producto (editor_generate_product_mesh). La IA local de este ordenador, tu Hugging Face o el sitio; los avatares y el resto del 3D se hacen en el sitio."
 				},
 				"room3d": {
 					"label": "Salas de set en 3D",

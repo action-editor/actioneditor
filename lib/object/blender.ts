@@ -16,6 +16,7 @@ import { outputFileOwner } from "@/lib/storage/output-destination";
 import { isPrivateImportHost } from "@/lib/util/private-import-host";
 import { blenderBoxReady } from "@/lib/sets/generate-room";
 import { ROOM3D_NOWHERE, room3dRunner, STUDIO_OBJECT_BAKE_TOOL, TAB_HF_STAMPS } from "@/lib/sets/room3d-route";
+import { STUDIO_PRODUCT_MESH_TOOL } from "@/lib/object/mesh-route";
 import { RUN_ON_ARG } from "@/lib/mcp/scheduled-run-on";
 import { requireModelFolder } from "@/lib/storage/models";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -43,6 +44,8 @@ export const OBJECT_BLENDER_IN_FLIGHT =
 const TRELLIS_OBJECT_TOOLS = [
 	"editor_generate_product_mesh",
 	"object_generate_mesh",
+	// The same job held for the person's tab and their Hugging Face (lib/object/mesh-route.ts).
+	STUDIO_PRODUCT_MESH_TOOL,
 ] as const;
 const BLENDER_OBJECT_TOOLS = [
 	"object_bake_blender",
@@ -223,7 +226,7 @@ async function holdBakeForTab(userId: string, args: Record<string, unknown>, obj
 	return { status: "done", glbUrl: glb, objectId };
 }
 
-async function assertNoInFlight(
+export async function assertNoInFlight(
 	userId: string,
 	objectId: string,
 ): Promise<void> {

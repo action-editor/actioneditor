@@ -88,7 +88,7 @@
 				},
 				"mesh": {
 					"label": "प्रोडक्ट 3D",
-					"help": "एक प्रोडक्ट फ़ोटो से 3D मॉडल (editor_generate_product_mesh)। इस कंप्यूटर का Local AI या साइट; अवतार और बाकी 3D साइट पर चलते हैं।"
+					"help": "एक प्रोडक्ट फ़ोटो से 3D मॉडल (editor_generate_product_mesh)। इस कंप्यूटर का Local AI, आपका Hugging Face या साइट; अवतार और बाकी 3D साइट पर चलते हैं।"
 				},
 				"room3d": {
 					"label": "सेट के कमरे 3D में",

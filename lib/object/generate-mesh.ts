@@ -1,4 +1,5 @@
 import { fleetHasComfyFeature } from "@/lib/fleet/features";
+import { ownMachineTakes } from "@/lib/fleet/own-gpu";
 import { loadMachines } from "@/lib/fleet/registry";
 import { idempotencyArg } from "@/lib/mcp/idempotency";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
@@ -6,7 +7,9 @@ import { refuseExcludedToolInputs } from "@/lib/mcp/training-inputs";
 import { McpToolError } from "@/lib/mcp/types";
 import { AvatarAccessError } from "@/lib/avatar/access";
 import { ObjectAccessError } from "@/lib/object/access";
+import { heldMeshArgs, MESH_NOWHERE, meshRunner, STUDIO_PRODUCT_MESH_TOOL } from "@/lib/object/mesh-route";
 import {
+	attachMeshToObject,
 	ensureMeshDestinationAvatar,
 	ensureMeshDestinationObject,
 	parseMeshDestination,
@@ -14,6 +17,7 @@ import {
 } from "@/lib/object/mesh-destination";
 import { MyFilesError } from "@/lib/storage/account/errors";
 import { requireModelFolder } from "@/lib/storage/models";
+import { outputFileOwner } from "@/lib/storage/output-destination";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 export const PRODUCT_MESH_NOT_READY =
@@ -103,7 +107,74 @@ export async function assertCharacterMeshReady(): Promise<void> {
 	}
 }
 
-/** Queue TRELLIS packshot (no Mixamo) on the cloud worker. */
+/**
+ * Where a product model asked for through our server runs ("Where work runs" → Product 3D,
+ * lib/object/mesh-route.ts): a tab of the person's on their Hugging Face, or a box or their desktop
+ * app through the relay.
+ */
+export async function productMeshRunner(userId: string, runOn: unknown, image: string): Promise<"tab" | "box" | "none"> {
+	const supabase = getServiceSupabase();
+	if (runOn === "hf") return "tab";
+	const machines = await loadMachines(supabase);
+	return meshRunner(supabase, userId, runOn, {
+		boxes: async () => fleetHasComfyFeature(machines, "comfy_trellis"),
+		desktop: async () => ownMachineTakes(machines, { userId, tool: "editor_generate_product_mesh", args: { image } }, "", Date.now()),
+	});
+}
+
+/*
+ * A product model run from the person's tab on their own Hugging Face ("Where work runs" → Product
+ * 3D): TRELLIS on the studio Space, on their ZeroGPU minutes. The server checks first (a folder of
+ * their own could keep the model, the photo may be built from, no other job is filing the object)
+ * and makes or opens the object; the tab saves the model to their own folder and the server files it.
+ */
+
+/** Checks a product model for the tab and answers the object it will be filed on. */
+export async function startObjectMeshInTab(opts: {
+	userId: string;
+	imageUrl: unknown;
+	objectId?: unknown;
+	name?: unknown;
+	photoName?: unknown;
+	photos?: unknown;
+	clearGlass?: unknown;
+	/** The tab running a job our server held for it: that job is the one in flight. */
+	held?: boolean;
+}): Promise<{ objectId: string; name: string; image: string; clearGlass: boolean }> {
+	const image = parseMeshSourceImageUrl(opts.imageUrl);
+	const dest = requireMeshDestination(opts);
+	await requireModelFolder(opts.userId);
+	const supabase = getServiceSupabase();
+	// Before the object row is made: a mesh is never built from a third-party provider's output.
+	await refuseExcludedToolInputs(supabase, opts.userId, "editor_generate_product_mesh", { image });
+	const ensured = await ensureMeshDestinationObject({
+		supabase,
+		userId: opts.userId,
+		objectId: dest.objectId,
+		name: dest.name,
+		photoUrl: image,
+		photoName: typeof opts.photoName === "string" ? opts.photoName : null,
+		photos: opts.photos,
+	});
+	if (!opts.held) {
+		const { assertNoInFlight } = await import("@/lib/object/blender");
+		await assertNoInFlight(opts.userId, ensured.objectId);
+	}
+	return { objectId: ensured.objectId, name: ensured.name, image, clearGlass: parseClearGlass(opts.clearGlass) };
+}
+
+/** Files a model the tab made on the object: only a file in one of this person's own folders. */
+export async function attachObjectMeshFromTab(opts: { userId: string; objectId: unknown; glbUrl: unknown }): Promise<{ objectId: string; glbUrl: string }> {
+	if (typeof opts.objectId !== "string" || !opts.objectId.trim()) throw new Error("objectId is required");
+	const glbUrl = typeof opts.glbUrl === "string" ? opts.glbUrl.trim() : "";
+	if (!glbUrl || outputFileOwner(glbUrl) !== opts.userId) {
+		throw new ObjectAccessError("The model must be a file saved in a folder of your own storage.", 400);
+	}
+	const filed = await attachMeshToObject({ supabase: getServiceSupabase(), userId: opts.userId, objectId: opts.objectId.trim(), glbUrl });
+	return { objectId: filed.objectId, glbUrl };
+}
+
+/** Queue TRELLIS packshot (no Mixamo) on the cloud worker, or hold it for the person's tab and their Hugging Face. */
 export async function startObjectMeshGeneration(opts: {
 	userId: string;
 	imageUrl: unknown;
@@ -115,11 +186,34 @@ export async function startObjectMeshGeneration(opts: {
 	watertight?: unknown;
 	/** Carried on the job so a repeat with the same key finds it (lib/mcp/idempotency.ts). */
 	idempotencyKey?: string | null;
+	/** A per-call `runOn` (lib/mcp/run-on-arg.ts). */
+	runOn?: unknown;
+	/** The editor's own button: its tab already chose not to run it, so it never goes back to a tab. */
+	noTab?: boolean;
 }): Promise<ObjectMeshJob> {
 	const image = parseMeshSourceImageUrl(opts.imageUrl);
 	const dest = requireMeshDestination(opts);
 	const clearGlass = parseClearGlass(opts.clearGlass);
 	const watertight = parseWatertight(opts.watertight);
+	const runner = opts.noTab ? "box" : await productMeshRunner(opts.userId, opts.runOn, image);
+	if (runner === "none") throw new McpToolError(MESH_NOWHERE, 409);
+	if (runner === "tab") {
+		const plan = await startObjectMeshInTab(opts);
+		const held = await dispatchBrowserJob({
+			userId: opts.userId,
+			tool: STUDIO_PRODUCT_MESH_TOOL,
+			args: heldMeshArgs({
+				image: plan.image,
+				objectId: plan.objectId,
+				...(plan.clearGlass ? { clearGlass: true } : {}),
+				...idempotencyArg(opts.idempotencyKey),
+			}),
+			handoff: true,
+		});
+		const waiting = runningHandle(held);
+		if (waiting) return { status: "running", jobId: waiting.jobId, glbUrl: null, objectId: plan.objectId };
+		return { status: "done", glbUrl: meshUrlFromResult(held), objectId: plan.objectId };
+	}
 	await assertProductMeshReady({ clearGlass });
 	await requireModelFolder(opts.userId);
 	// Before the object row is made: a mesh is never built from a third-party provider's output.
@@ -145,6 +239,7 @@ export async function startObjectMeshGeneration(opts: {
 			...idempotencyArg(opts.idempotencyKey),
 		},
 		handoff: true,
+		meshRouted: true,
 	});
 	const running = runningHandle(result);
 	if (running) {

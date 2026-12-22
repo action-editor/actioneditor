@@ -88,7 +88,7 @@
 				},
 				"mesh": {
 					"label": "3D de produit",
-					"help": "Un modèle 3D à partir d’une photo de produit (editor_generate_product_mesh). L’IA locale de cet ordinateur ou le site ; les avatars et le reste de la 3D se font sur le site."
+					"help": "Un modèle 3D à partir d’une photo de produit (editor_generate_product_mesh). L’IA locale de cet ordinateur, votre Hugging Face ou le site ; les avatars et le reste de la 3D se font sur le site."
 				},
 				"room3d": {
 					"label": "Pièces de décor en 3D",

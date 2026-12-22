@@ -40,6 +40,14 @@ const QUEUED_AS: Record<string, string> = {
 	avatar_regenerate_segment: "editor_animate_scene",
 };
 
+/**
+ * Jobs that may have been held for the person's tab under another tool's name (a product model on
+ * their Hugging Face, lib/object/mesh-route.ts): a repeat is looked up under that name too.
+ */
+const HELD_AS: Record<string, string> = {
+	editor_generate_product_mesh: "studio_product_mesh",
+};
+
 /** `{ idempotencyKey }` for a job's args, or nothing when there is no key. */
 export function idempotencyArg(key: string | null | undefined): { idempotencyKey?: string } {
 	const k = typeof key === "string" ? key.trim().slice(0, 120) : "";
@@ -97,7 +105,9 @@ export async function findReusableJob(
 	const since = new Date(Date.now() - WINDOW_HOURS * 3_600_000).toISOString();
 	const queuedAs = QUEUED_AS[tool];
 	const base = supabase.from("mcp_jobs").select("id, status, result, args").eq("user_id", userId);
-	const { data, error } = await (queuedAs ? base.in("tool", [tool, queuedAs]) : base.eq("tool", tool))
+	const names = [tool, ...(queuedAs ? [queuedAs] : [])];
+	for (const name of [...names]) if (HELD_AS[name]) names.push(HELD_AS[name]);
+	const { data, error } = await (names.length > 1 ? base.in("tool", names) : base.eq("tool", tool))
 		.eq("args->>idempotencyKey", key)
 		.gte("created_at", since)
 		.order("created_at", { ascending: false })

@@ -88,7 +88,7 @@
 				},
 				"mesh": {
 					"label": "产品 3D",
-					"help": "用一张产品照片生成 3D 模型（editor_generate_product_mesh）。在此电脑的本地 AI 或网站上运行；头像和其他 3D 在网站上运行。"
+					"help": "用一张产品照片生成 3D 模型（editor_generate_product_mesh）。在此电脑的本地 AI、您的 Hugging Face 或网站上运行；头像和其他 3D 在网站上运行。"
 				},
 				"room3d": {
 					"label": "场景房间 3D",

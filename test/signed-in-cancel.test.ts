@@ -43,8 +43,9 @@ test("a signed-in job running in the tab stops on its row's X: the relay learns 
 	// Eight, plus the five that can go to a GPU machine or Local AI (compose, generate, animate, scene, upscale),
 	// plus the feed and website reads, which copy media into storage after the read,
 	// plus clip ideas, whose queued run on the page reads and saves through its job (stage 4b),
-	// plus a room and a bake held for the tab, run on the person's Hugging Face (studio-space-blender.md 3c).
-	assert.equal((handlers.match(/McpRelayHandler = async \(args, onProgress, signal\) =>/g) ?? []).length, 18);
+	// plus a room and a bake held for the tab, run on the person's Hugging Face (studio-space-blender.md 3c),
+	// plus a product's 3D model held the same way (lib/object/mesh-route.ts).
+	assert.equal((handlers.match(/McpRelayHandler = async \(args, onProgress, signal\) =>/g) ?? []).length, 19);
 	assert.match(handlers, /totalDurationSec: manifest\.totalDurationSec,\s*signal,/);
 	assert.equal((handlers.match(/patch,\s*onProgress,\s*signal,\s*\}\);/g) ?? []).length, 2, "every transcribe handler passes the signal");
 	assert.match(src("packages/actioneditor-editor/services/browser-qc.ts"), /\},\s*signal,\s*\);\s*\} else \{/, "the layout review's picture model takes the signal");

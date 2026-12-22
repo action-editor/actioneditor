@@ -204,7 +204,7 @@ test("Add object folds library pickers into the same modal", () => {
 	);
 	assert.match(
 		dialog,
-		/meshProgress\.job\?\.done \?/,
+		/\(meshProgress\.job\?\.done \|\| meshMadeHere\) && !meshBusy \?/,
 		"a finished job must not leave a 100% bar with no preview",
 	);
 });

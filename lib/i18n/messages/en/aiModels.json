@@ -88,7 +88,7 @@
 				},
 				"mesh": {
 					"label": "Product 3D",
-					"help": "A 3D model from one product photo (editor_generate_product_mesh). This computer's Local AI or the site; avatars and other 3D run on the site."
+					"help": "A 3D model from one product photo (editor_generate_product_mesh). This computer's Local AI, your Hugging Face or the site; avatars and other 3D run on the site."
 				},
 				"room3d": {
 					"label": "Set rooms in 3D",

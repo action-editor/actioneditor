@@ -326,7 +326,8 @@ test("pipeline_generate_ai_content and avatar_expand_clip find the Wan job their
 
 test("the key reaches the queued job on every one of those tools", () => {
 	const mesh = readFileSync("lib/object/generate-mesh.ts", "utf8");
-	assert.equal(mesh.match(/\.\.\.idempotencyArg\(opts\.idempotencyKey\)/g)?.length, 2, "both mesh dispatches carry it");
+	// A product's model on a box, the same held for the person's tab (their Hugging Face), and a character's.
+	assert.equal(mesh.match(/\.\.\.idempotencyArg\(opts\.idempotencyKey\)/g)?.length, 3, "every mesh dispatch carries it");
 	const run = readFileSync("lib/ai-content/run.ts", "utf8");
 	assert.match(run, /\.\.\.idempotencyArg\(opts\.idempotencyKey\)/, "dispatchScene carries it");
 	assert.equal(run.match(/idempotencyKey: opts\.idempotencyKey/g)?.length, 3, "start, expand and regenerate pass it to dispatchScene");

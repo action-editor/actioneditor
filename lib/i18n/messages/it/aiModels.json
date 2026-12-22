@@ -88,7 +88,7 @@
 				},
 				"mesh": {
 					"label": "3D di prodotto",
-					"help": "Un modello 3D da una foto di prodotto (editor_generate_product_mesh). L’IA locale di questo computer o il sito; avatar e altro 3D girano sul sito."
+					"help": "Un modello 3D da una foto di prodotto (editor_generate_product_mesh). L’IA locale di questo computer, il tuo Hugging Face o il sito; avatar e altro 3D girano sul sito."
 				},
 				"room3d": {
 					"label": "Stanze del set in 3D",

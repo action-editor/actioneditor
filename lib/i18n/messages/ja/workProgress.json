@@ -117,6 +117,7 @@
 		"object_edit_mesh": "3Dオブジェクトを編集中",
 		"studio_set_room": "あなたのHugging Faceで部屋を作成中",
 		"studio_object_bake": "あなたのHugging Faceで3Dオブジェクトを処理中",
+		"studio_product_mesh": "あなたのHugging Faceで3Dモデルを作成中",
 		"generate_social_meta": "タイトルとキャプションを作成中",
 		"pipeline_plan_from_sources": "アイデアを生成中",
 		"provider_generate": "お使いのAIアカウントで生成中"

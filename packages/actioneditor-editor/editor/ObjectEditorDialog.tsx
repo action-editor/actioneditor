@@ -88,6 +88,10 @@ export function ObjectEditorDialog({
 	// Blender on the person's own Hugging Face ("Where work runs" → Set rooms in 3D): shown only there.
 	const [bakeOnHf, setBakeOnHf] = useState(false);
 	const [bakeStatus, setBakeStatus] = useState<string | null>(null);
+	// A model from a photo on the person's own Hugging Face ("Where work runs" → Product 3D): made from this tab.
+	const [meshOnHf, setMeshOnHf] = useState(false);
+	const [meshStatus, setMeshStatus] = useState<string | null>(null);
+	const [meshMadeHere, setMeshMadeHere] = useState(false);
 	const meshProgress = useMcpJobProgress(meshJobId, { typicalMs: 10 * 60_000 });
 	const thisObjectId = object?.id ?? createdObjectId ?? "";
 	const destIsThis = !destObjectId || destObjectId === thisObjectId;
@@ -114,6 +118,20 @@ export function ObjectEditorDialog({
 			live = false;
 		};
 	}, [object?.id]);
+
+	useEffect(() => {
+		let live = true;
+		// A look that never asks or waits: opening this panel is not a job.
+		void import("../services/gpu-machine")
+			.then(({ kindGoesToHuggingFace }) => kindGoesToHuggingFace("product_mesh"))
+			.then((on) => {
+				if (live) setMeshOnHf(on);
+			})
+			.catch(() => {});
+		return () => {
+			live = false;
+		};
+	}, []);
 
 	/** Recenters the object's saved model and scales it to metres in Blender, on the person's Hugging Face. */
 	const bakeSavedModel = async () => {
@@ -241,6 +259,7 @@ export function ObjectEditorDialog({
 			return;
 		}
 		setMeshBusy(true);
+		setMeshMadeHere(false);
 		setError(null);
 		setMeshPickerOpen(false);
 		if (photoName || imageUrl) {
@@ -248,6 +267,35 @@ export function ObjectEditorDialog({
 		}
 		try {
 			const destId = destObjectId || thisObjectId || undefined;
+			// Checked now (and a "Run on…" pick for this job used up): where the Product 3D row sends it.
+			const { kindGoesToHuggingFace } = await import("../services/gpu-machine");
+			if (await kindGoesToHuggingFace("product_mesh", { take: true })) {
+				// On the person's own Hugging Face, from this tab (services/hf-studio-mesh.ts).
+				setMeshStatus(t("meshOnHfStarting"));
+				const { runProductMeshOnHuggingFace } = await import("../services/hf-studio-mesh");
+				const done = await runProductMeshOnHuggingFace({
+					args: {
+						imageUrl,
+						photoName,
+						objectId: destId,
+						name: destId ? undefined : name.trim(),
+						photos: destId ? undefined : photos,
+						clearGlass,
+						keepLocal: !destId && local,
+					},
+					onStatus: setMeshStatus,
+				});
+				if (done.objectId) {
+					setCreatedObjectId(done.objectId);
+					if (destIsThis) setDestObjectId(done.objectId);
+				}
+				if (destIsThis) addModel([{ url: done.glbUrl, name: "Generated mesh", kind: "model" }]);
+				void fetchObjects();
+				setMeshStatus(null);
+				setMeshMadeHere(true);
+				setMeshBusy(false);
+				return;
+			}
 			const res = await fetch("/api/objects/generate-mesh", {
 				method: "POST",
 				credentials: "include",
@@ -283,6 +331,7 @@ export function ObjectEditorDialog({
 			else if (!json.glbUrl) setMeshBusy(false);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : t("couldNotStartMesh"));
+			setMeshStatus(null);
 			setMeshBusy(false);
 		}
 	};
@@ -640,7 +689,7 @@ export function ObjectEditorDialog({
 									</select>
 								</label>
 								<p className="text-10px text-text-muted">
-									{t("upscaleNote", { dest: destLabel })}
+									{meshOnHf ? t("meshOnHfNote", { dest: destLabel }) : t("upscaleNote", { dest: destLabel })}
 								</p>
 								<label className="flex items-start gap-2 text-11px text-text-secondary">
 									<input
@@ -652,7 +701,7 @@ export function ObjectEditorDialog({
 									/>
 									<span>
 										{t("clearGlass")}
-										{clearGlass && imageEditReady === false ? (
+										{clearGlass && imageEditReady === false && !meshOnHf ? (
 											<span className="block text-10px text-text-muted">
 												{t("glassDownloading")}
 											</span>
@@ -683,8 +732,7 @@ export function ObjectEditorDialog({
 									disabled={
 										meshBusy ||
 										!destReady ||
-										trellisReady === false ||
-										(clearGlass && imageEditReady === false)
+										(!meshOnHf && (trellisReady === false || (clearGlass && imageEditReady === false)))
 									}
 									onClick={() => setMeshPickerOpen((open) => !open)}
 									className="w-full inline-flex items-center justify-center gap-1.5 text-11px px-2 py-2 rounded-lg border border-dashed border-border text-text-primary disabled:opacity-50"
@@ -702,7 +750,7 @@ export function ObjectEditorDialog({
 												? t("makeAnother")
 												: t("makePackshot")}
 								</button>
-								{trellisReady === false ? (
+								{trellisReady === false && !meshOnHf ? (
 									<p className="text-10px text-text-muted">
 										{t("modelDownloading")}
 									</p>
@@ -712,8 +760,7 @@ export function ObjectEditorDialog({
 									disabled={
 										meshBusy ||
 										!destReady ||
-										trellisReady === false ||
-										(clearGlass && imageEditReady === false)
+										(!meshOnHf && (trellisReady === false || (clearGlass && imageEditReady === false)))
 									}
 									onClick={() => meshPhotoInputRef.current?.click()}
 									className="text-10px text-text-muted hover:text-text-secondary disabled:opacity-50"
@@ -739,7 +786,7 @@ export function ObjectEditorDialog({
 							</div>
 						}
 					/>
-					{meshProgress.job?.done ? (
+					{(meshProgress.job?.done || meshMadeHere) && !meshBusy ? (
 						<p className="mt-1.5 text-10px text-text-muted">
 							{t("meshSaved", { dest: destLabel })}
 						</p>
@@ -752,9 +799,11 @@ export function ObjectEditorDialog({
 								/>
 							</div>
 							<p className="text-10px text-text-muted" title={meshProgress.label}>
-								{meshProgress.job
-									? t("savingTo", { caption: meshProgress.caption, dest: destLabel })
-									: t("queuedFor", { dest: destLabel })}
+								{meshStatus
+									? meshStatus
+									: meshProgress.job
+										? t("savingTo", { caption: meshProgress.caption, dest: destLabel })
+										: t("queuedFor", { dest: destLabel })}
 							</p>
 						</div>
 					) : (

@@ -16,6 +16,8 @@ export const TRAINING_INPUT_ARGS: Readonly<Record<string, readonly string[]>> = 
 	ai_create_cloned_voice: ["sampleUrls", "referenceAudioUrl"],
 	editor_generate_mesh: ["image", "imageUrl"],
 	editor_generate_product_mesh: ["image", "imageUrl"],
+	// The same job held for the person's tab (lib/object/mesh-route.ts).
+	studio_product_mesh: ["image", "imageUrl"],
 };
 
 export function isTrainingInputTool(tool: string): boolean {

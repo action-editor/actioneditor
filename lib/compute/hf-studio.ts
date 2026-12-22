@@ -40,6 +40,8 @@ export const HF_STUDIO_KINDS = [
 	// Blender on the Space's CPU: a set's room, a model's bake.
 	"room",
 	"object_bake",
+	// A product's 3D model from one photo: TRELLIS, as the GPU boxes make it.
+	"product_mesh",
 ] as const;
 
 export function hfStudioRunsKind(kind: string): boolean {
@@ -142,7 +144,7 @@ export function studioExactSize(width: unknown, height: unknown): { width: numbe
 
 /** What a machine job asks of the studio: its kind and settings, inputs still as `upload:<n>`. */
 export interface StudioRequest {
-	kind: "image" | "edit" | "video" | "talk" | "interview" | "upscale" | "room" | "object_bake";
+	kind: "image" | "edit" | "video" | "talk" | "interview" | "upscale" | "room" | "object_bake" | "product_mesh";
 	params: Record<string, unknown>;
 }
 

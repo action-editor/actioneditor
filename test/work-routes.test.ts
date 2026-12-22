@@ -202,13 +202,14 @@ test("D4 on the server: the person's own machines set up for the job but none on
 	assert.match(relay, /throw new McpToolError\(runnersWaitMessage\(down\), 503\)/);
 });
 
-test("3D: a product model from a photo is its own row, this computer or the site", () => {
+test("3D: a product model from a photo is its own row: this computer, the person's Hugging Face or the site", () => {
 	assert.equal(generationKindForTool("editor_generate_product_mesh", {}), "mesh");
 	assert.equal(generationKindForTool("editor_generate_mesh", {}), null);
 	assert.equal(generationKindForMachineKind("product_mesh"), "mesh");
-	assert.deepEqual(runOrderFor("mesh", null), ["desktop", "site"]);
-	// My GPU and Hugging Face are not 3D runners: a stored order keeps only the row's own.
-	assert.deepEqual(runOrderFor("mesh", { meshRun: "gpu,huggingface,site" }), ["site"]);
+	assert.deepEqual(runOrderFor("mesh", null), ["desktop", "huggingface", "site"]);
+	// My GPU is not a 3D runner: a stored order keeps only the row's own.
+	assert.deepEqual(runOrderFor("mesh", { meshRun: "gpu,huggingface,site" }), ["huggingface", "site"]);
+	assert.deepEqual(runOrderFor("mesh", { meshRun: "gpu" }), ["site"]);
 	// The site first: the desktop app leaves it for the site's boxes.
 	const stamped = stampOwnMachines("editor_generate_product_mesh", { image: "https://x.test/p.png" }, { meshRun: "site,desktop" });
 	assert.equal(stamped.__cloudGpu, true);

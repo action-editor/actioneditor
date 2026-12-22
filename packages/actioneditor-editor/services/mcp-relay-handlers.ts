@@ -2692,6 +2692,9 @@ const studioSetRoom: McpRelayHandler = async (args, onProgress, signal) =>
 	(await import("./hf-studio-3d-tools")).runHeldStudio3dJob("studio_set_room", args, { onProgress, signal });
 const studioObjectBake: McpRelayHandler = async (args, onProgress, signal) =>
 	(await import("./hf-studio-3d-tools")).runHeldStudio3dJob("studio_object_bake", args, { onProgress, signal });
+/** A product's 3D model our server held for this tab, made on the person's Hugging Face (lib/object/mesh-route.ts). */
+const studioProductMesh: McpRelayHandler = async (args, onProgress, signal) =>
+	(await import("./hf-studio-3d-tools")).runHeldStudio3dJob("studio_product_mesh", args, { onProgress, signal });
 const editorGenerateMesh: McpRelayHandler = async (args, onProgress) => {
 	const ops = await import("./mcp-editor-ops");
 	const context = buildImageRenderContext();
@@ -3634,6 +3637,7 @@ export const defaultMcpRelayHandlers: Record<string, McpRelayHandler> = {
 	editor_compose_image: editorComposeImage,
 	studio_set_room: studioSetRoom,
 	studio_object_bake: studioObjectBake,
+	studio_product_mesh: studioProductMesh,
 	editor_animate_image: editorAnimateImage,
 	editor_generate_portrait: editorGeneratePortrait,
 	editor_generate_mesh: editorGenerateMesh,

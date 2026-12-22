@@ -351,6 +351,8 @@ test("each guarded tool refuses an excluded input with the sentence, before any 
 		["ai_create_cloned_voice", { name: "Me", sampleUrls: [UPLOAD, CLIP] }],
 		["editor_generate_mesh", { image: CLIP, avatarId: "a1" }],
 		["editor_generate_product_mesh", { image: CLIP, objectId: "o1" }],
+		// The same job held for the person's tab and their Hugging Face (lib/object/mesh-route.ts).
+		["studio_product_mesh", { image: CLIP, objectId: "o1" }],
 	];
 	assert.deepEqual(Object.keys(TRAINING_INPUT_ARGS).sort(), calls.map(([tool]) => tool).sort(), "every listed tool is tried here");
 	for (const [tool, args] of calls) {

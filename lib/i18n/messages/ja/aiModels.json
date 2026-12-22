@@ -88,7 +88,7 @@
 				},
 				"mesh": {
 					"label": "商品の3D",
-					"help": "商品写真1枚から3Dモデルを作ります（editor_generate_product_mesh）。このコンピューターのローカルAIまたはサイトで実行。アバターなどその他の3Dはサイトで実行します。"
+					"help": "商品写真1枚から3Dモデルを作ります（editor_generate_product_mesh）。このコンピューターのローカルAI、あなたのHugging Face、またはサイトで実行。アバターなどその他の3Dはサイトで実行します。"
 				},
 				"room3d": {
 					"label": "セットの部屋の3D",

@@ -189,6 +189,8 @@
 		"bakedModel": "米制模型",
 		"bakeFailed": "处理未完成。",
 		"bakeNeedsHf": "“工作运行位置”已不再将 3D 工作发送到您的 Hugging Face。未运行任何内容。",
+		"meshOnHfStarting": "正在您的 Hugging Face 上启动…",
+		"meshOnHfNote": "由此标签页在您的 Hugging Face 上用 TRELLIS 生成：大约占用您一分钟的 GPU 时间，之后纹理还需要几分钟。在模型保存到 {dest} 之前，请保持 Action Editor 打开。",
 		"keepLocal": "保存在这台电脑上",
 		"keptHereNote": "保存在这台电脑上：没有我们网站提供的共享。处理在您的 Hugging Face 上进行。"
 	},

@@ -1135,6 +1135,8 @@ export function enrichToolResult(
 			break;
 		}
 		case "editor_generate_mesh":
+		// The same model held for the person's tab and their Hugging Face (lib/object/mesh-route.ts).
+		case "studio_product_mesh":
 		case "editor_generate_product_mesh": {
 			const glb =
 				typeof out.glbUrl === "string"
@@ -1145,7 +1147,7 @@ export function enrichToolResult(
 			// Even a result whose URL has not landed yet needs a hint, or the
 			// mesh is generated and then left sitting there unused.
 			out.nextStep =
-				tool === "editor_generate_product_mesh"
+				tool === "editor_generate_product_mesh" || tool === "studio_product_mesh"
 					? nextStepAfterGenerateProductMesh(glb || undefined)
 					: nextStepAfterGenerateMesh(glb || undefined);
 			break;

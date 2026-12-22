@@ -49,7 +49,9 @@ export const RUN_ORDER_FIELD = {
 /**
  * The runners a row can use. A talking scene (one still and a script, Wan S2V) and a street interview
  * run on this computer's Local AI, the person's Hugging Face or the site: My GPU has neither kind.
- * A 3D model of a product (one photo, TripoSR) runs on this computer's Local AI or the site. A set's
+ * A 3D model of a product (one photo) runs on this computer's Local AI (TripoSR), the person's
+ * Hugging Face (TRELLIS on the studio Space, on their ZeroGPU minutes, run from the tab) or the site
+ * (TRELLIS on its boxes). A set's
  * 3D room (and, from stage 3b, a Blender bake of a model) runs on the person's Hugging Face (the studio
  * Space: wall photos on their ZeroGPU minutes, Blender on its CPU, run from the tab) or the site.
  * Avatars run on the site only and have no row.
@@ -60,7 +62,7 @@ export const ROW_RUNNERS: Readonly<Record<GenerationKind, readonly WorkRunner[]>
 	video: WORK_RUNNERS,
 	talking: ["desktop", "huggingface", "site"],
 	interview: ["desktop", "huggingface", "site"],
-	mesh: ["desktop", "site"],
+	mesh: ["desktop", "huggingface", "site"],
 	room3d: ["huggingface", "site"],
 };
 

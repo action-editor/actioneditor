@@ -1578,7 +1578,7 @@ export const avatarTools: ToolDef[] = [
 	{
 		name: "object_generate_mesh",
 		description:
-			"Bake a TRELLIS packshot GLB onto a library object (sets model_url). Small source stills are Real-ESRGAN 4× (2× if 4× would exceed 4K) before the bake; already-sharp stills skip that. No Mixamo. Pass imageUrl plus objectId (existing) or name (create). Set clearGlass for see-through packaging. Set watertight to close remaining holes after remesh. Returns a running jobId to poll with mcp_job_status (tool editor_generate_product_mesh).",
+			"Bake a TRELLIS packshot GLB onto a library object (sets model_url). Small source stills are Real-ESRGAN 4× (2× if 4× would exceed 4K) before the bake; already-sharp stills skip that. No Mixamo. Pass imageUrl plus objectId (existing) or name (create). Set clearGlass for see-through packaging. Set watertight to close remaining holes after remesh. Runs on this site's GPU box, or, when Where work runs → Product 3D puts My Hugging Face ahead of the site (or no box of this site has the model), in a tab of the person's on their own Hugging Face: Action Editor must be open, and the .glb is saved to a folder of their own storage. Returns a running jobId to poll with mcp_job_status (tool editor_generate_product_mesh).",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -1604,6 +1604,7 @@ export const avatarTools: ToolDef[] = [
 					clearGlass: args.clearGlass,
 					watertight: args.watertight,
 					idempotencyKey: idempotencyKeyOf(args),
+					runOn: args.__runOn,
 				});
 				if (out.status === "running") {
 					const { nextStepPollJob } = await import("../workflow");

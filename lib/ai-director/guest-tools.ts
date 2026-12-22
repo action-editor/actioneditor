@@ -631,6 +631,27 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		},
 	},
 	{
+		name: "object_generate_mesh",
+		description:
+			"Make a 3D model of a product from one photo (imageUrl: an https address, or a local:// photo of the object) with TRELLIS on the person's Hugging Face, filed on objectId or on a new object called name. Set clearGlass for clear glass or see-through packaging. About a minute of their GPU time. The model is kept in this browser.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				imageUrl: { type: "string" },
+				objectId: { type: "string" },
+				name: { type: "string" },
+				photoName: { type: "string" },
+				clearGlass: { type: "boolean" },
+			},
+			required: ["imageUrl"],
+		},
+		run: async (args, signal) => {
+			if (!str(args.objectId) && !str(args.name)) throw new Error("object_generate_mesh needs objectId, or a name for a new object.");
+			const { runProductMeshOnHuggingFace } = await import("@/packages/actioneditor-editor/services/hf-studio-mesh");
+			return { ...(await runProductMeshOnHuggingFace({ args: { ...args, keepLocal: true }, signal })) };
+		},
+	},
+	{
 		name: "pipeline_list",
 		description: "Pipelines saved in this browser.",
 		inputSchema: { type: "object", properties: {} },
