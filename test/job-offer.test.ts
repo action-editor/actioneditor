@@ -161,6 +161,14 @@ test("the step time moves only when the step does; a machine stuck on one step i
 	assert.ok(!isStepStuck({ ...row, progress: {} }, now), "no step time, nothing to judge");
 });
 
+test("rooms and bakes get the long step window: a wall fix may wait for a studio Space to start (2026-12-22)", async () => {
+	const { toolStaleAfterMs, COMFY_STALE_AFTER_MS, JOB_STALE_AFTER_MS } = await import("../lib/mcp/job-staleness");
+	for (const tool of ["set_generate_room", "object_bake_blender", "object_edit_mesh"]) {
+		assert.equal(toolStaleAfterMs(tool, "hfspace-u1"), COMFY_STALE_AFTER_MS, tool);
+	}
+	assert.equal(toolStaleAfterMs("editor_add_text", "hfspace-u1"), JOB_STALE_AFTER_MS, "editing keeps two minutes");
+});
+
 test("the job list carries who checks in and how often", async () => {
 	const { checkInFor } = await import("../lib/mcp/job-queue-server");
 	const base = { status: "running", tool: "source_transcribe", args: {}, progress: {} };

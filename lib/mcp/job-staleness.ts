@@ -49,6 +49,7 @@ import {
 	TRANSCRIBE_STALE_AFTER_MS,
 } from "./transcribe-job-tools";
 import { isComfyTool } from "../fleet/features";
+import { laneForTool } from "./job-lanes";
 import {
 	jobExpireNoRunnerMs,
 	jobExpiryV2Enabled,
@@ -241,6 +242,9 @@ export function toolStaleAfterMs(tool?: string | null, claimedBy?: string | null
 	// Separating the voices reports every 30 s, but a long file's matching step can pause longer.
 	if (tool === "source_index_speakers") return COMFY_STALE_AFTER_MS;
 	if (tool && isComfyTool(tool)) return COMFY_STALE_AFTER_MS;
+	// Rooms and bakes: a wall fix on a person's own Space waits for their studio Space, which may first
+	// start up and load its model (up to 15 min, studio-edit.mjs). Two minutes held a working Space (2026-12-22).
+	if (laneForTool(tool) === "blender") return COMFY_STALE_AFTER_MS;
 	return JOB_STALE_AFTER_MS;
 }
 
