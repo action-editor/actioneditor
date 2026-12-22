@@ -50,6 +50,7 @@ import {
 import {
 	detectSegmentsLLM,
 	isLLMAvailable,
+	clipIdeasProvenance,
 	quoteProtocolViable,
 	type LLMDetectedSegment,
 	type ChunkProgressInfo,
@@ -2456,6 +2457,11 @@ Exactly ${count} numbers:`;
 				return;
 			}
 			setClipsPersisted(true);
+			// The model's answer could not be used for some or all of these (they were cut at
+			// pauses): say so, as the agent tools do (clipIdeasProvenance).
+			if (clipIdeasProvenance(collected).source !== "model") {
+				setCloudMessage(isClaudeArtifact() ? t("fallbackNoClaude") : t("modelFallback"));
+			}
 			resetLoadCrashCount();
 			// Ideas made here are linked like the ones a box makes; the model that wrote them types the pairs.
 			if (getEditorHost().libraries.account) {

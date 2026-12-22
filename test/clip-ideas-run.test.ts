@@ -191,9 +191,10 @@ test("ideas from pause detection say so where the person pressed, and in the art
 	assert.match(panel, /isClaudeArtifact\(\) \? t\("fallbackNoClaude"\) : t\("guestTranscriptOnly"\)/);
 	assert.match(panel, /setCloudMessage\(""\);/, "a model run clears an old note");
 	assert.match(drawer, /state\?\.notice && \(/, "the drawer shows it under Generate Ideas Now");
+	assert.match(panel, /if \(clipIdeasProvenance\(collected\)\.source !== "model"\) \{\s*setCloudMessage\(isClaudeArtifact\(\) \? t\("fallbackNoClaude"\) : t\("modelFallback"\)\);/, "a model run whose answer was unusable says so too");
 	for (const lang of ["en", "es", "fr", "hi", "it", "ja", "pt", "zh"]) {
 		const msgs = JSON.parse(readFileSync(new URL(`../lib/i18n/messages/${lang}/clipIdeas.json`, import.meta.url), "utf8"));
 		const flat = JSON.stringify(msgs);
-		assert.ok(flat.includes('"fallbackNoClaude"') && flat.includes("Claude"), `${lang} has fallbackNoClaude`);
+		assert.ok(flat.includes('"fallbackNoClaude"') && flat.includes('"modelFallback"') && flat.includes("Claude"), `${lang} has both notes`);
 	}
 });
