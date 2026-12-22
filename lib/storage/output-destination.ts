@@ -107,6 +107,21 @@ export async function loadOutputDestination(
 }
 
 /**
+ * The role a My Files upload of something the person made (an export from the
+ * editor) follows: their outputs folder when they chose one, else as any
+ * other My Files upload (undefined).
+ */
+export async function roleForMadeFile(supabase: Supabase, userId: string): Promise<"output" | undefined> {
+	try {
+		return (await loadOutputDestination(supabase, userId, "output")) ? "output" : undefined;
+	} catch (err) {
+		// A destination must never block an upload.
+		console.error("[output-destination] could not be read for a made file:", err);
+		return undefined;
+	}
+}
+
+/**
  * Set the account's default destination from what the person chose: one of
  * their connections and a place inside it. The plugin proves the connection
  * can write there first. Throws StorageConnectError.

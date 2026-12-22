@@ -71,6 +71,9 @@ export interface PresignedInput {
 	companyId?: string | null;
 }
 
+/** The label an export of the open editor is uploaded under when it names no saved template (services/mcp-export-ops.ts). */
+export const EDITOR_EXPORT_LABEL = "editor-export";
+
 /**
  * The person's own output destination, ahead of account storage
  * (lib/storage/output-destination.ts). Wraps a route's own answer:
@@ -90,16 +93,22 @@ export async function withOutputDestination(
 	let offer: Awaited<ReturnType<typeof destinationUploadFor>>;
 	const renderId = crypto.randomUUID();
 	try {
-		const { data: template } = await supabase
-			.from("shotstack_templates")
-			.select("id, name")
-			.eq("id", body.template_id)
-			.or(await visibleTemplateOrFilter(internalUserId))
-			.maybeSingle();
-		// Not theirs: the route's own answer says so.
-		if (!template) return respond();
+		// An agent's export of the open editor names no saved template
+		// (EDITOR_EXPORT_LABEL): it is still something the person made.
+		let title: string | null = null;
+		if (body.template_id !== EDITOR_EXPORT_LABEL) {
+			const { data: template } = await supabase
+				.from("shotstack_templates")
+				.select("id, name")
+				.eq("id", body.template_id)
+				.or(await visibleTemplateOrFilter(internalUserId))
+				.maybeSingle();
+			// Not theirs: the route's own answer says so.
+			if (!template) return respond();
+			title = (template.name as string | null) ?? null;
+		}
 		offer = await destinationUploadFor(supabase, internalUserId, {
-			title: (template.name as string | null) ?? null,
+			title,
 			id: renderId,
 			ext: mimeToExt(body.content_type || "video/mp4"),
 			contentType: body.content_type || "video/mp4",

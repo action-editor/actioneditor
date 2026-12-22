@@ -8,6 +8,8 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { s3Writer } from "../integrations/s3/writer";
 import { ACCOUNT_SHELF_PREFIX, copyToUploadsFolder, myFilesStoreFor, storeAccountFile, offerAccountUpload } from "../lib/storage/account";
@@ -20,6 +22,8 @@ import type { OutputDestination } from "../lib/storage/output-destination";
 process.env.PUBLIC_APP_URL ||= "https://app.example.com";
 
 process.env.GHL_SHARED_SECRET ||= "test-secret";
+
+const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 const calls: Array<{ url: string; method: string }> = [];
 const realFetch = globalThis.fetch;
@@ -294,6 +298,51 @@ test("an upload into the Account storage folder goes to account storage, and a f
 	});
 	assert.equal(fell.store, "supabase");
 	assert.equal(folders.at(-1), null);
+	// It is still listed in My Files (the shelf), and it is not where they chose: they are told.
+	assert.equal(fell.myFilesHome, true);
+	assert.equal(fell.myFilesShelf, true);
+	assert.equal(fell.fallbackReason, "upload_failed");
+	assert.equal(fell.fallbackFrom, destination.label);
+	assert.equal(into.fallbackReason, undefined, "an upload they put on the shelf themselves is no fallback");
+	assert.match(src("lib/my-files/upload.ts"), /stored\.fallbackReason && \(!stored\.myFilesHome \|\| stored\.myFilesShelf\)/);
+});
+
+test("an export saved to My Files with an outputs folder chosen is offered that folder, by a dated name, not the uploads folder", async () => {
+	const outputs: OutputDestination = { ...destination, location: { ...destination.location, prefix: "made/" }, label: "s3://my-own-bucket/made/" };
+	const install = installStore();
+	const { offer, store: id, myFilesHome } = await offerAccountUpload(
+		{ ...myFilesRequest, folderId: null, role: "output" },
+		{ name: "My video.mp4", contentType: "video/mp4", sizeBytes: 8 },
+		{ stores: [install], own: { store: own("output", outputs), label: outputs.label } },
+	);
+	assert.equal(id, OWN_STORE_ID);
+	assert.equal(myFilesHome, undefined, "the outputs folder is not where My Files lists");
+	assert.equal(offer.target, "put");
+	if (offer.target !== "put") return;
+	assert.match(new URL(offer.upload_url).pathname, /^\/made\//);
+	assert.doesNotMatch(new URL(offer.upload_url).pathname, /^\/uploads\//);
+	assert.equal(offer.fallback_message, undefined);
+});
+
+test("an export from the editor follows the outputs folder: the toolbar says the file was made, and both upload routes send it there", () => {
+	// The toolbar's export → the one browser uploader → the target route and its fallback route.
+	assert.match(src("packages/actioneditor-editor/editor/Toolbar.tsx"), /uploadAndPersistRecording\(\{[^}]*?made: true,/s);
+	assert.match(src("packages/actioneditor-editor/services/recording-persist.ts"), /tryUploadToAppStorage\(blob, filename, contentType, opts\.made === true\)/);
+	const uploader = src("lib/storage/app-upload.ts");
+	assert.match(uploader, /\.\.\.\(options\.made \? \{ made: true \} : \{\}\),/);
+	assert.match(uploader, /if \(options\.made\) form\.append\("made", "1"\);/);
+	const target = src("app/api/editor/shared-ghl-upload-target/route.ts");
+	assert.match(target, /const role = body\.made === true \? await roleForMadeFile\(getServiceSupabase\(\), userId\) : undefined;/);
+	assert.match(target, /\.\.\.\(role \? \{ role \} : \{\}\),/);
+	assert.match(src("app/api/editor/upload-to-shared-ghl/route.ts"), /made: form\.get\("made"\) === "1",/);
+	assert.match(src("lib/my-files/upload.ts"), /const role = params\.made \? await roleForMadeFile\(getServiceSupabase\(\), params\.internalUserId\) : undefined;/);
+	// With no outputs folder chosen the role is left out, so the file goes where any upload does.
+	assert.match(src("lib/storage/output-destination.ts"), /return \(await loadOutputDestination\(supabase, userId, "output"\)\) \? "output" : undefined;/);
+	// An agent's export of the open editor names no saved template, and is offered the outputs folder all the same.
+	const presigned = src("lib/upload/presigned.ts");
+	assert.match(presigned, /export const EDITOR_EXPORT_LABEL = "editor-export";/);
+	assert.match(presigned, /if \(body\.template_id !== EDITOR_EXPORT_LABEL\) \{[\s\S]*?if \(!template\) return respond\(\);/);
+	assert.match(src("packages/actioneditor-editor/services/mcp-export-ops.ts"), /await exportAndUpload\(\{\s*exportBlob: exported\.blob,\s*format,\s*templateId: "editor-export",/);
 });
 
 test("keep a copy for uploads: a tab's upload is copied to their folder from where it landed", async () => {

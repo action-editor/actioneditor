@@ -18,6 +18,7 @@ import { sampleBytes } from "@/lib/source/bundle/fingerprint";
 import { type AccountMyFiles, accountFallbackMessage, myFilesStoreFor, OWN_STORE_ID, storeAccountFile } from "@/lib/storage/account";
 import { type CopyClaim, claimCopy, releaseCopyClaim } from "@/lib/storage/copy-claim";
 import { copiedFromKey, noteRehostedFrom, recordStorageObject, rehostedCopiesOf } from "@/lib/storage/object-ledger";
+import { roleForMadeFile } from "@/lib/storage/output-destination";
 import { isOwnSupabaseStorageUrl, urlNeedsMigration } from "@/lib/storage/urls";
 import { readAllowedUrlBytes } from "@/lib/util/url-bytes";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -95,13 +96,17 @@ export async function uploadToSharedMyFiles(params: {
 	bytes: ArrayBuffer;
 	/** GHL folder under the user's My Files root. Defaults to that root. */
 	parentFolderId?: string;
+	/** Something the person made here (an export from the editor): their outputs folder when they chose one. */
+	made?: boolean;
 }): Promise<AccountUploadResult> {
+	const role = params.made ? await roleForMadeFile(getServiceSupabase(), params.internalUserId) : undefined;
 	return storeMyFile({
 		...params,
 		ledgerKind: "asset",
 		uncounted: false,
 		checkRoom: true,
 		useOwn: false,
+		...(role ? { role } : {}),
 		folderId: params.parentFolderId,
 		where: "uploadToSharedMyFiles",
 	});
@@ -148,7 +153,9 @@ async function storeMyFile(params: {
 		storage: ledger.provider,
 		...(ledger.ghlMediaId != null && ledger.ghlLocationId ? { ghl: { mediaId: ledger.ghlMediaId, locationId: ledger.ghlLocationId } } : {}),
 		...(ledger.supabaseBucket && ledger.supabasePath ? { supabase: { bucket: ledger.supabaseBucket, path: ledger.supabasePath } } : {}),
-		...(stored.fallbackReason && !stored.myFilesHome
+		// Kept where My Files usually is: nothing to say. Kept on the account-storage
+		// shelf because the person's own folder did not take it: they are told.
+		...(stored.fallbackReason && (!stored.myFilesHome || stored.myFilesShelf)
 			? { fallbackMessage: accountFallbackMessage(stored.fallbackReason, stored.fallbackFrom, stored.label, stored.fallbackDetail, stored.store === OWN_STORE_ID) }
 			: {}),
 	};

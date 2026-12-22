@@ -165,6 +165,8 @@ export interface AccountStoreResult extends AccountStored {
 	refusedType?: true;
 	/** The store that kept it holds My Files on this install (a My Files upload only). */
 	myFilesHome?: true;
+	/** It is account storage shown as a shelf inside the person's own My Files: their folder did not take the file. */
+	myFilesShelf?: true;
 }
 
 /**
@@ -250,7 +252,7 @@ export interface ChainOptions {
  */
 function requestFor(store: AccountStore, given: AccountStoreRequest, plan: ChainPlan): AccountStoreRequest {
 	if (store === plan.home) return { ...given, myFilesHome: true };
-	if (store === plan.shelf) return { ...given, myFilesHome: true, folderId: null };
+	if (store === plan.shelf) return { ...given, myFilesHome: true, myFilesShelf: true, folderId: null };
 	return given;
 }
 
@@ -339,6 +341,7 @@ async function storeInChain(given: AccountStoreRequest, file: AccountFile, plan:
 		...(fallbackReason && fallbackFrom ? { fallbackFrom } : {}),
 		...(refusedType ? { refusedType: true as const } : {}),
 		...(request.myFilesHome ? { myFilesHome: true as const } : {}),
+		...(request.myFilesShelf ? { myFilesShelf: true as const } : {}),
 	});
 	// A folder of the person's own keeps it, in place of the site's own storage; null when none could.
 	const inOwnFolder = async (): Promise<AccountStoreResult | null> => {

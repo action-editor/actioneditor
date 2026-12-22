@@ -1,7 +1,9 @@
 import type { AppRequest } from "@/src/web/http";
 import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { MyFilesError, offerAccountUpload } from "@/lib/storage/account";
+import { roleForMadeFile } from "@/lib/storage/output-destination";
 import { assertStorageRoom, StorageFullError } from "@/lib/storage/usage";
+import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
  * POST /api/editor/shared-ghl-upload-target
@@ -33,7 +35,10 @@ import { assertStorageRoom, StorageFullError } from "@/lib/storage/usage";
  * just failed, and for a type HighLevel rejects, the answer is an address in
  * a folder the person chose in their own storage (`storage: "put"`), and with
  * none an error (502, or 415 for the type) that says so. Optional body:
- * { filename, contentType, sizeBytes, fallback, parent_id }.
+ * { filename, contentType, sizeBytes, fallback, parent_id, made }. `made: true`
+ * says the file is something the person made here (an export from the editor):
+ * it goes to the folder they chose for what they make (Settings → "Where what
+ * you make is saved") when there is one, else as any other upload.
  *
  * Under STORAGE_USAGE_ENFORCE=1 it answers 413 with an upgrade offer when the
  * file would take the account past its cap.
@@ -50,6 +55,7 @@ export async function POST(request: AppRequest) {
 		sizeBytes?: unknown;
 		fallback?: unknown;
 		parent_id?: unknown;
+		made?: unknown;
 	};
 	const named = typeof body.filename === "string" && body.filename.trim() !== "";
 	const filename = named ? (body.filename as string).trim() : "file";
@@ -84,12 +90,14 @@ export async function POST(request: AppRequest) {
 	// own, or the site's own storage where it holds My Files.
 	const retry = body.fallback === true;
 	try {
+		const role = body.made === true ? await roleForMadeFile(getServiceSupabase(), userId) : undefined;
 		const answer = await offerAccountUpload(
 			{
 				userId,
 				pathPrefix: `${userId}/my-files`,
 				area: "my-files",
 				useOwn: false,
+				...(role ? { role } : {}),
 				// A store that places by folder (Supabase holding My Files) needs it
 				// now; HighLevel's answer is the user's root and the browser sets the folder.
 				folderId: typeof body.parent_id === "string" && body.parent_id ? body.parent_id : null,

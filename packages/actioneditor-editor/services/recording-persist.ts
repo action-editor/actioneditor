@@ -126,6 +126,7 @@ async function tryUploadToAppStorage(
   blob: Blob,
   filename: string,
   contentType: string,
+  made = false,
 ): Promise<UploadResult | null> {
   const sources = getCloudSources();
   try {
@@ -134,6 +135,7 @@ async function tryUploadToAppStorage(
       filename,
       contentType,
       kind: "recording",
+      ...(made ? { made: true } : {}),
       proxyUrl: sources?.sharedGhlUploadUrl ?? undefined,
     });
     // Recorded as where the bytes went: the shared HighLevel location, or
@@ -206,6 +208,11 @@ async function uploadAndPersist(opts: {
    * latest export and show a finished video's template picture.
    */
   exportOfTemplate?: string | null;
+  /**
+   * The file is an export from the editor, not something recorded or added:
+   * My Files sends it to the folder the person chose for what they make.
+   */
+  made?: boolean;
 }): Promise<string | null> {
   const { blob, filename, contentType, mediaItemId, storageDestinations, folderId } = opts;
 
@@ -260,7 +267,7 @@ async function uploadAndPersist(opts: {
           console.log(`[recording-persist] Uploaded to HighLevel (${dest.label}): ${ghlResult.url}`);
         }
       } else if (dest.type === "app-storage") {
-        const appResult = await tryUploadToAppStorage(blob, filename, contentType);
+        const appResult = await tryUploadToAppStorage(blob, filename, contentType, opts.made === true);
         if (appResult) {
           results.push(appResult);
           console.log(`[recording-persist] Uploaded to App Storage: ${appResult.url}`);

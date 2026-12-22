@@ -108,6 +108,12 @@ export interface AppStorageUploadOptions {
 	proxyUrl?: string;
 	/** Descriptive ledger tag: 'asset' | 'recording' | 'tts' | … */
 	kind?: string;
+	/**
+	 * The file is something the person made here (an export from the editor):
+	 * the server sends it to the folder they chose for what they make, when
+	 * they chose one. Left out: an upload, which follows their uploads folder.
+	 */
+	made?: boolean;
 }
 
 export const MAX_CLONE_SAMPLE_BYTES = 10 * 1024 * 1024;
@@ -224,6 +230,7 @@ async function fetchUploadTarget(
 				contentType: options.contentType ?? options.blob.type ?? null,
 				sizeBytes: options.blob.size,
 				...(fallback ? { fallback: true } : {}),
+				...(options.made ? { made: true } : {}),
 			}),
 		});
 		if (res.status === 413) {
@@ -345,6 +352,7 @@ async function uploadViaProxy(
 	form.append("filename", options.filename);
 	form.append("content_type", contentType);
 	if (options.purpose) form.append("purpose", options.purpose);
+	if (options.made) form.append("made", "1");
 
 	const res = await fetch(options.proxyUrl ?? DEFAULT_PROXY_URL, {
 		method: "POST",

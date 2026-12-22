@@ -734,6 +734,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 					contentType: blob.type || "video/mp4",
 					storageDestinations: enabledDests,
 					folderId,
+					made: true,
 					// The host's open template (set on the first load too, which the
 					// lineage is not), else the lineage's.
 					exportOfTemplate:

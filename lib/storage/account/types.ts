@@ -71,6 +71,12 @@ export interface AccountStoreRequest {
 	 * fallback and may lay it out for moving back.
 	 */
 	myFilesHome?: true;
+	/**
+	 * Set by core with myFilesHome: this store is account storage shown as a
+	 * shelf inside the person's own My Files, taking a file their folder did
+	 * not. The person is told where it went.
+	 */
+	myFilesShelf?: true;
 }
 
 export interface AccountFile {

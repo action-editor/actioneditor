@@ -11,7 +11,8 @@ import { uploadToSharedMyFiles } from "@/lib/my-files/upload";
  * a different destination, and mixing the two is how a chosen My Files
  * folder came back empty.
  *
- * Request: multipart/form-data with `file`, `filename`, `content_type`
+ * Request: multipart/form-data with `file`, `filename`, `content_type`, and
+ * `made` ("1": an export from the editor, which follows the outputs folder)
  * Response: { url, storage, mediaId? }
  */
 export async function POST(request: Request) {
@@ -61,6 +62,7 @@ export async function POST(request: Request) {
 			filename,
 			contentType,
 			bytes,
+			made: form.get("made") === "1",
 		});
 
 		return Response.json({
