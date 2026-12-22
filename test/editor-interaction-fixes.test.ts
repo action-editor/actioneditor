@@ -1216,7 +1216,6 @@ test("25. a video or image clip's selection box is the size of the picture drawn
 	}
 	// A row's engine-held clips go with the row.
 	{
-		const { readFileSync } = await import("node:fs");
 		const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
 		const remove = store.slice(store.indexOf("    removeTrack: async"), store.indexOf("    renameTrack: "));
 		assert.match(remove, /const onRow = engineClipsOnTrack\(trackId\);/);
@@ -1271,7 +1270,6 @@ test("26. a click in the preview lands on a title or graphic only where it is dr
 	assert.ok(pointInHitBox(title, 0.5, 0.1));
 	assert.ok(!pointInHitBox(title, 0.5, 0.5), "a title at the top does not take a click in the middle");
 
-	const { readFileSync } = await import("node:fs");
 	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.match(preview, /const box = textHitBox\(/);
 	assert.match(preview, /const box = graphicHitBox\(/);

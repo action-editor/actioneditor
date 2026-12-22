@@ -8,17 +8,12 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import {
 	collectRecoverableMediaIds,
 	planOrphanSweep,
 } from "../packages/actioneditor-editor/services/media-orphan-sweep";
 import { readSource } from "./helpers/read-source";
-
-const ROOT = process.cwd();
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 const rec = (id: string, size: number) => ({ id, blob: { size } as Blob });
 
