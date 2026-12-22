@@ -46,7 +46,8 @@ export async function confirmModelUpload(
 	const confirmed = await confirmDestinationUpload(supabase, userId, opts.token);
 	if (!confirmed) return null;
 	const { provider: _provider, ...ref } = confirmed.meta as Record<string, unknown>;
-	void recordStorageObject({
+	// Awaited: the host stops work still running once the answer is sent (lib/util/wait-until.ts). Never throws.
+	await recordStorageObject({
 		userId,
 		url: confirmed.fileUrl,
 		provider: OWN_STORE_ID,

@@ -73,7 +73,8 @@ async function keepInOwnFolder(input: {
 				? { from: "HighLevel", refusedType: true }
 				: { from: "HighLevel", detail: input.cause instanceof Error ? input.cause.message : String(input.cause) },
 	);
-	void recordStorageObject({
+	// Awaited: the host stops work still running once the answer is sent (lib/util/wait-until.ts). Never throws.
+	await recordStorageObject({
 		...stored.ledger,
 		userId: input.userId,
 		url: stored.url,

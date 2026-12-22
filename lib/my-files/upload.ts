@@ -152,7 +152,8 @@ async function storeMyFile(params: {
 			? { fallbackMessage: accountFallbackMessage(stored.fallbackReason, stored.fallbackFrom, stored.label, stored.fallbackDetail, stored.store === OWN_STORE_ID) }
 			: {}),
 	};
-	void recordStorageObject({
+	// Awaited: the host stops work still running once the answer is sent (lib/util/wait-until.ts). Never throws.
+	await recordStorageObject({
 		...ledger,
 		// The HighLevel columns only as a pair, as `result.ghl` has them.
 		ghlMediaId: result.ghl?.mediaId ?? null,

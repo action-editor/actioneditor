@@ -105,7 +105,8 @@ export async function performStorageUpload(input: PerformUploadInput): Promise<P
 	// A file in the person's own destination is not ours to count or clean up.
 	const { ledger, ...answer } = result;
 	if (!ledger) return answer;
-	void recordStorageObject({
+	// Awaited: the host stops work still running once the answer is sent (lib/util/wait-until.ts). Never throws.
+	await recordStorageObject({
 		...ledger,
 		userId: input.resolve.internalUserId,
 		url: result.fileUrl,

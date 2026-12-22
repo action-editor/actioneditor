@@ -62,7 +62,8 @@ export async function keepGeneratedModel(opts: {
 		{ name: opts.filename, contentType, bytes: opts.bytes },
 		{ from: "HighLevel", refusedType: true },
 	);
-	void recordStorageObject({
+	// Awaited: the host stops work still running once the answer is sent (lib/util/wait-until.ts). Never throws.
+	await recordStorageObject({
 		...stored.ledger,
 		userId: opts.userId,
 		url: stored.url,

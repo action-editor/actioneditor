@@ -256,7 +256,7 @@ test("identity is recorded at every upload choke point", () => {
 	);
 	const presigned = read("lib/upload/presigned.ts");
 	assert.ok(
-		/if \(storeLedger\) void recordStorageObject\(\{\s*\.\.\.storeLedger\.ledger,/.test(presigned),
+		/if \(storeLedger\) await recordStorageObject\(\{\s*\.\.\.storeLedger\.ledger,/.test(presigned),
 		"the confirm path records what the store said it holds",
 	);
 	assert.ok(!/supabasePath/.test(presigned), "and never a Supabase file of the browser's word");

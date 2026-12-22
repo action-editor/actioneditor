@@ -136,15 +136,16 @@ export const highLevelAccountStore: AccountStore = {
 		const companyId = (place.data.companyId as string | null | undefined) ?? null;
 		const sizeBytes = file.sizeBytes > 0 ? file.sizeBytes : null;
 		const roomInShared = async () => {
-			if (request.checkRoom === false) return;
-			await assertStorageRoom({
-				userId: request.userId,
-				destination: "shared_ghl",
-				where: request.where,
-				filename: file.name,
-				contentType: file.contentType,
-				sizeBytes,
-			});
+			if (request.checkRoom !== false) {
+				await assertStorageRoom({
+					userId: request.userId,
+					destination: "shared_ghl",
+					where: request.where,
+					filename: file.name,
+					contentType: file.contentType,
+					sizeBytes,
+				});
+			}
 		};
 		const shared = place.data.shared === true || locationId === sharedGhlLocationId();
 		if (shared) await roomInShared();
