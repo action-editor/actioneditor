@@ -839,7 +839,9 @@ test("the route: v1 untouched without the flag, the RPC claim with the realm che
 	assert.match(post, /claiming as v1/, "an RPC error falls back to the v1 claim");
 	assert.match(post, /\.eq\("status", "pending"\)\s*\.select\("id, tool, args"\)/);
 	assert.match(post, /lease \? \{ claimed: true, job: data, lease \} : \{ claimed: true, job: data \}/);
-	assert.match(post, /void touchClaimPresence\(supabase, userId, body\.deviceId\.trim\(\)\);/);
+	// Presence and the session holder go to the host's waitUntil: on Workers a bare `void` was cut off with the reply.
+	assert.match(post, /waitUntil\(touchClaimPresence\(supabase, userId, body\.deviceId\.trim\(\)\)\);/);
+	assert.match(post, /waitUntil\(touchEditorSession\(\{/);
 	// PATCH: renew on its own, and the fence on a holder's write.
 	assert.match(route, /if \(body\.renew !== undefined\) \{/);
 	assert.match(route, /renewPageLease\(supabase, pageRpcFor\(supabase\), \{ jobId: body\.jobId, userId, lease: ref \}\)/);
@@ -856,7 +858,11 @@ test("the relay: claims with claimV2, keeps the lease, renews in the Worker, sto
 	assert.match(client, /flushProgress\(\);\s*if \(leaseLost\) return;\s*if \(jobSignal\.aborted/);
 	assert.match(client, /\.\.\.\(held \? \{ renew: \{ \.\.\.leaseRef\(held\.lease\), interval: leaseRenewIntervalMs\(held\.lease\) \} \} : \{\}\),/);
 	assert.match(client, /else if \(event\.data\?\.event === "lost"\) held\?\.onLost\(\);/);
-	assert.match(client, /worker === null && !held\s*\? setInterval/, "the 5 s GET only without a lease");
+	assert.match(
+		client,
+		/worker === null && !held && \(heartbeat \|\| watch\)\s*\? setInterval/,
+		"the 5 s GET only without a lease, and only for a job with a heartbeat or a cancel watch",
+	);
 	assert.match(client, /body: JSON\.stringify\(\{ jobId, \.\.\.withLeaseFence\(body, heldLeases\.get\(jobId\)\?\.lease\) \}\),/);
 	assert.match(client, /const jobs = await fetchPendingJobs\(\);/);
 	assert.match(client, /relayJobsUrl\(\{ worker: isSaladWorker\(\), instanceId: workerInstanceId\(\) \}\)/);
