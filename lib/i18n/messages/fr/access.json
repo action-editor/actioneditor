@@ -63,7 +63,9 @@
 		"affiliateTitle": "Liens directs vers le paiement",
 		"affiliateHint": "Chacun ouvre la page de paiement d'un produit avec votre code.",
 		"affiliateCopy": "Copier le lien vers {name}",
-		"claim": "Déjà acheté ailleurs ? Obtenir l'accès"
+		"claim": "Déjà acheté ailleurs ? Obtenir l'accès",
+		"storage": "{amount} $ de stockage de recherche pour votre compte",
+		"siteStorage": "{amount} $ ajoutés à votre index de recherche hébergé"
 	},
 	"claim": {
 		"title": "Accéder à {name}",
@@ -113,5 +115,28 @@
 			"codeUsed": "Ce code a déjà été utilisé.",
 			"tooMany": "Trop d'essais. Attendez dix minutes, puis réessayez."
 		}
+	},
+	"searchStorage": {
+		"title": "Stockage de recherche",
+		"intro": "Rendre vos fichiers consultables conserve des enregistrements dans l'index de recherche de ce site. Au-delà de la part gratuite, l'indexation, la conservation et la recherche sont déduites de ce solde. Sans solde, la recherche continue par mots et votre navigateur conserve les nouveaux vecteurs de fiches.",
+		"balance": "Solde {balance}",
+		"kept": "{hours, plural, one {# heure conservée} other {# heures conservées}}",
+		"month": "Ce mois-ci : {indexed} h indexées, {searches, plural, one {# recherche} other {# recherches}}, {charged} facturés.",
+		"usedUp": "Votre stockage de recherche est épuisé. Ajoutez du solde pour continuer à indexer et à chercher par le sens.",
+		"free": "Gratuit : {hours, plural, one {# heure conservée} other {# heures conservées}} et {searches, plural, one {# recherche} other {# recherches}} par mois.",
+		"priceIndexed": "{price} par heure de vidéo ou d'audio indexée.",
+		"priceKept": "{price} par mois pour chaque heure conservée.",
+		"priceSearch": "{price} pour 1 000 recherches par heure de votre bibliothèque, et au moins {floor} pour 1 000.",
+		"credits": "Quand le solde est épuisé, un crédit cloud acheté ajoute {amount}. {count, plural, one {Vous avez # crédit acheté.} other {Vous avez # crédits achetés.}}",
+		"buy": "Ajouter {amount} pour {price}",
+		"siteTitle": "Index de recherche pour votre propre site",
+		"siteIntro": "Si vous gérez votre propre installation de cette application, elle peut utiliser l'index de recherche de ce site. Créez une clé, saisissez-la sur votre site dans Admin → Clés → Recherche et gardez ici un solde prépayé.",
+		"siteName": "Nom de votre site",
+		"siteAddress": "Son adresse (facultatif)",
+		"makeKey": "Créer ma clé",
+		"newKey": "Nouvelle clé",
+		"keyStarts": "clé {prefix}…",
+		"keyOnce": "Votre clé, affichée une seule fois. Une nouvelle clé désactive l'ancienne.",
+		"failed": "Cela n'a pas fonctionné. Réessayez."
 	}
 }

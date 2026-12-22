@@ -10,6 +10,7 @@
  * again. When the store refuses, the rows stay and a later run finishes the job.
  */
 
+import { fanOutExisting } from "./fan-out";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { storeFileKey } from "./look";
 import { recordsBeforeForget, recordsBeforeForgetFiles } from "./records-hooks";
@@ -105,7 +106,11 @@ export async function forgetFile(
 	await recordsBeforeForget(supabase, file);
 	const providers = await indexedProviders(supabase, file.fileId, file.providers);
 	for (const provider of providers) {
-		if (sourceStoreReady(opts.env)) await clearStoreKeys([await storeFileKey(provider, file.fileId)], opts);
+		if (sourceStoreReady(opts.env)) {
+			// In every account that holds the file (./fan-out.ts); the holds themselves end with the file's identity row.
+			const key = await storeFileKey(provider, file.fileId);
+			await fanOutExisting({ provider, fileId: file.fileId }, () => clearStoreKeys([key], opts));
+		}
 		await deleteFileRows(supabase, { provider, fileId: file.fileId });
 	}
 	return providers.length;
@@ -158,9 +163,11 @@ export async function forgetUserFiles(
 	const files = (await userIndexedFiles(supabase, userId)).filter((f) => !opts.providers || opts.providers.includes(f.provider));
 	await recordsBeforeForgetFiles(supabase, files);
 	if (sourceStoreReady(opts.env)) {
-		const keys: string[] = [];
-		for (const f of files) keys.push(await storeFileKey(f.provider, f.fileId));
-		await clearStoreKeys(keys, opts);
+		// File by file: each is removed from every account that holds it (./fan-out.ts), not only from this person's.
+		for (const f of files) {
+			const key = await storeFileKey(f.provider, f.fileId);
+			await fanOutExisting(f, () => clearStoreKeys([key], opts));
+		}
 	}
 	for (const f of files) await deleteFileRows(supabase, f);
 	return files;

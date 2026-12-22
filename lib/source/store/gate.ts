@@ -51,8 +51,10 @@ import {
 	SourceIdentityError,
 } from "@/lib/source/identity";
 import { type ManifestParts, partsOfManifest } from "@/lib/source/part-time";
+import { releaseUnreached } from "./holder-copy";
 import { canonicalFileKey } from "./records/ids";
 import { sealScope } from "./store/scope";
+import { sourceStoreReady } from "./turbopuffer";
 import type { ScopeAddress, ScopeFile, ScopeRange, StoreScope } from "./store/types";
 
 type Db = SupabaseClient;
@@ -75,6 +77,8 @@ export interface GateDeps {
 	fileAliases?: (supabase: Db, canonicalIds: readonly string[]) => Promise<FileAliases>;
 	/** The parts manifests some addresses hold as their own, read by the join's rules (readManifests). */
 	manifests?: (supabase: Db, addresses: readonly SourceAddress[]) => Promise<Map<string, ManifestParts>>;
+	/** Ends the person's holds on files outside a complete reach (holder-copy.ts releaseUnreached). */
+	release?: (supabase: Db, userId: string, reached: ReadonlySet<string>) => Promise<number>;
 }
 
 /** One address of a file, where it starts on it (source_file_aliases). */
@@ -392,6 +396,9 @@ async function buildCore(supabase: Db, reach: ReachableSet, deps: GateDeps): Pro
 /** One core per reach set: a set recentReachableKeys hands out again is the same object for 30 s, and so is its core. */
 const cores = new WeakMap<ReachableSet, Promise<GateCore>>();
 
+/** The reach listings whose unreached holds were already released. */
+const released = new WeakSet<ReachableSet>();
+
 function coreOf(supabase: Db, reach: ReachableSet, deps: GateDeps): Promise<GateCore> {
 	const held = cores.get(reach);
 	if (held) return held;
@@ -414,6 +421,15 @@ export async function storeGate(supabase: Db, userId: string, opts: GateOptions 
 	const core = await coreOf(supabase, reach, deps);
 	const gaps = reachGaps(reach);
 	const notSearched = reachNotSearched(reach);
+	// The whole list of what the person reaches, with nothing failed or cut: files they hold in the
+	// store and no longer reach leave their namespaces (./holder-copy.ts). Once for each listing.
+	if (!opts.pipelineId && !gaps.length && !reach.truncated && !released.has(reach) && sourceStoreReady()) {
+		released.add(reach);
+		const reached = new Set([...core.files.values()].map((f) => f.canonical));
+		void (deps.release ?? releaseUnreached)(supabase, userId, reached).catch((e) => {
+			console.warn(`[source-store] files no longer shared were not removed from an account's store: ${e instanceof Error ? e.message : String(e)}`);
+		});
+	}
 	if (!opts.requested) {
 		return sealScope({ files: core.files.values(), gaps, notSearched, truncated: reach.truncated, unnamed: core.unnamed.size });
 	}

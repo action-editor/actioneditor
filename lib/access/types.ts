@@ -140,7 +140,9 @@ export interface CheckoutPageData {
 export type CheckoutInclude =
 	| { kind: "everything" | "training" | "community" }
 	| { kind: "course" | "board"; title: string }
-	| { kind: "credits"; count: number };
+	| { kind: "credits"; count: number }
+	/** Dollars of search storage: the buyer's own on this site, or their hosted search store's. */
+	| { kind: "storage" | "siteStorage"; dollars: number };
 
 /** Pure: whether someone already opens everything a product does. */
 export function holdsAll(set: AccessSet, unlocks: readonly string[]): boolean {
@@ -337,10 +339,30 @@ export function cloudCreditsInput(value: unknown): number {
 	return n;
 }
 
-/** A product as it would be saved: something to open or credits to add, and credits only when paid once. */
-export function checkProductShape(p: { unlocks: readonly string[]; cloud_credits: number; billing: AccessBilling }): void {
+/** The most search storage one purchase adds, in dollars. */
+export const STORAGE_DOLLARS_MAX = 10_000;
+
+/** Search storage a purchase adds, in dollars: 0 to {@link STORAGE_DOLLARS_MAX}, to the cent. */
+export function storageDollarsInput(value: unknown): number {
+	const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value.trim()) : Number.NaN;
+	if (!Number.isFinite(n) || n < 0 || n > STORAGE_DOLLARS_MAX || Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) {
+		throw new AccessInputError(`Search storage is an amount from 0 to ${STORAGE_DOLLARS_MAX}, to the cent.`);
+	}
+	return Math.round(n * 100) / 100;
+}
+
+/** What a product adds to a search storage balance (lib/store-billing/orders.ts): the buyer's own on this site, and their hosted store's. */
+export interface ProductStorage {
+	account: number;
+	site: number;
+}
+
+/** A product as it would be saved: something to open, or credits or search storage to add, and those only when paid once. */
+export function checkProductShape(p: { unlocks: readonly string[]; cloud_credits: number; billing: AccessBilling; storage?: number }): void {
+	const storage = p.storage ?? 0;
 	if (p.cloud_credits > 0 && p.billing !== "one_time") throw new AccessInputError("A credit pack is paid once: set billing to one-time.");
-	if (p.unlocks.length === 0 && p.cloud_credits <= 0) throw new AccessInputError("Choose what the product unlocks, or give it cloud credits.");
+	if (storage > 0 && p.billing !== "one_time") throw new AccessInputError("Search storage is paid once: set billing to one-time.");
+	if (p.unlocks.length === 0 && p.cloud_credits <= 0 && storage <= 0) throw new AccessInputError("Choose what the product unlocks, or give it cloud credits or search storage.");
 }
 
 /** Cloud credits bought: each paid order of a pack adds its credits, and so does an owner's grant of one. */

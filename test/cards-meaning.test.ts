@@ -166,8 +166,12 @@ test("a search box never asks to download the model, and an account's search sen
 	assert.match(local, /embedMeaningQueryQuietly\(words/);
 	assert.doesNotMatch(local, /embedMeaningQueryInTab|embedQuery\(/, "the quiet one only");
 	const box = read("packages/actioneditor-editor/editor/SourceSearch.tsx");
-	assert.match(box, /embedMeaningQueryQuietly\(query, \{ signal \}\)/);
-	assert.match(box, /fetch\("\/api\/cards\/search", \{\s*method: "POST"/);
+	// The box and the Director share one path (services/account-meaning-search.ts).
+	assert.match(box, /searchAccountCardsByMeaning\(query, signal\)/);
+	const shared = read("packages/actioneditor-editor/services/account-meaning-search.ts");
+	assert.match(shared, /embedMeaningQueryQuietly\(words, \{ signal \}\)/);
+	assert.doesNotMatch(shared, /embedMeaningQueryInTab|embedQuery\(/, "the quiet one only");
+	assert.match(shared, /fetch\("\/api\/cards\/search", \{\s*method: "POST"/);
 	assert.match(box, /if \(!wantMeaning \|\| !getEditorHost\(\)\.libraries\.account\) \{/, "a guest asks the server nothing");
 	const route = read("app/api/cards/search/route.ts");
 	assert.match(route, /const userId = await linkRequestUser\(\);\s*if \(!userId\) return Response\.json\(\{ error: "Unauthorized" \}, \{ status: 401 \}\);/);

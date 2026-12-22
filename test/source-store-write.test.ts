@@ -27,6 +27,7 @@
  *   pnpm exec tsx --test test/source-store-write.test.ts
  */
 
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -129,13 +130,25 @@ interface World {
 	asked: string[];
 }
 
+/** The namespaces the requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** A store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function accountStore(): ReturnType<typeof textStore> {
+	const store = textStore();
+	const fetch: typeof store.fetch = (url, init) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
+
 const upsert = (fake: ReturnType<typeof textStore>, namespace: string, rows: Rec[]) =>
-	fake.fetch(`https://aws-us-east-1.turbopuffer.com/v2/namespaces/${namespace}`, { method: "POST", body: JSON.stringify({ upsert_rows: rows }) });
+	fake.fetch(`https://aws-us-east-1.turbopuffer.com/v2/namespaces/${ns(namespace)}`, { method: "POST", body: JSON.stringify({ upsert_rows: rows }) });
 
 /** The fixture's file in the database, its people and voices in the store as a vision index left them. */
 async function world(): Promise<World> {
 	const { fx } = await fixture();
-	const fake = textStore();
+	const fake = accountStore();
 	const identity = identityDb();
 	const mem = memoryDb(tablesOf(fx));
 	const asked: string[] = [];
@@ -358,7 +371,7 @@ test("every pass that saves a file's rows calls a hook, and nothing but the hook
 	// A delete's records go before its rows (lib/source/store/forget.ts), and a move's after the store's own records moved (rekey.ts).
 	const forget = read("lib/source/store/forget.ts");
 	assert.ok(forget.indexOf("await recordsBeforeForget(supabase, file);") < forget.indexOf("await indexedProviders("));
-	assert.ok(forget.indexOf("await recordsBeforeForgetFiles(supabase, files);") < forget.indexOf("await clearStoreKeys(keys, opts);"));
+	assert.ok(forget.indexOf("await recordsBeforeForgetFiles(supabase, files);") < forget.indexOf("await fanOutExisting(f, () => clearStoreKeys([key], opts));"));
 	assert.match(read("lib/source/store/rekey.ts"), /\} finally \{[^}]*await recordsMoved\(supabase, oldId, newId\);\s*\}/);
 	const hooks = read("lib/source/store/records-hooks.ts");
 	assert.doesNotMatch(hooks, /^import (?!type )[^;]*"\.\/write"/m);
@@ -383,6 +396,9 @@ test("on, a pass's hook marks the file due, then writes the records its rows mak
 	sameRecords(await held(w, canonical), expected, "the store");
 	const key = (await recordFile(canonical)).key;
 	assert.ok(w.fake.rows(TEXT_NAMESPACE).every((r) => r.file === key));
+	// Every request, the seeding of the people and voices included, named the account's own namespaces, never the shared names.
+	assert.ok(sentTo.has(ns(TEXT_NAMESPACE)) && sentTo.has(ns(PERSON_NAMESPACE.face)) && sentTo.has(ns(SPEAKER_NAMESPACE)));
+	assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)), [...sentTo].join(", "));
 	// The writer changes no row of the file's: only its mark.
 	assert.deepEqual([...new Set(w.mem.writes.map((x) => x.table))], [RECORD_MARKS]);
 	const mark = markOf(w);
@@ -449,7 +465,7 @@ test("a store failure keeps the rows and the file due, with one clear line; the 
 	const saved = rowsOnly();
 	let down = true;
 	const flaky: StoreFetch = (url, init) =>
-		down && url.endsWith(`/v2/namespaces/${TEXT_NAMESPACE}`) && init.method === "POST"
+		down && url.endsWith(`/v2/namespaces/${ns(TEXT_NAMESPACE)}`) && init.method === "POST"
 			? Promise.resolve(new Response("upstream failed", { status: 503 }))
 			: w.fake.fetch(url, init);
 	const marked = Date.now();
@@ -639,7 +655,7 @@ test("deleting the file's last address removes its records, card vectors include
 	await turbopufferStore({ env: ENV, fetch: w.fake.fetch }).putCardVectors([{ card, vector: unit(0) }], "bge-small-test");
 	// The steps' order, with the store's removal of the file's records among the database calls.
 	const logged: StoreFetch = (url, init) => {
-		if (url.endsWith(`/v2/namespaces/${TEXT_NAMESPACE}`) && String(init.body).includes('"delete_by_filter"')) w.asked.push("store: the file's records removed");
+		if (url.endsWith(`/v2/namespaces/${ns(TEXT_NAMESPACE)}`) && String(init.body).includes('"delete_by_filter"')) w.asked.push("store: the file's records removed");
 		return w.fake.fetch(url, init);
 	};
 	await flag(true, logged, () => forgetFile(w.db, { fileId: ADDRESS.fileId, providers: [ADDRESS.provider] }));

@@ -63,7 +63,9 @@
 		"affiliateTitle": "Links straight to checkout",
 		"affiliateHint": "Each opens one product's checkout page with your code on it.",
 		"affiliateCopy": "Copy the link to {name}",
-		"claim": "Already bought it elsewhere? Get access"
+		"claim": "Already bought it elsewhere? Get access",
+		"storage": "${amount} of search storage for your account",
+		"siteStorage": "${amount} added to your hosted search store"
 	},
 	"claim": {
 		"title": "Get access to {name}",
@@ -113,5 +115,28 @@
 			"codeUsed": "That code has already been used.",
 			"tooMany": "Too many tries. Wait ten minutes, then try again."
 		}
+	},
+	"searchStorage": {
+		"title": "Search storage",
+		"intro": "Making your files searchable keeps records of them in this site's search store. Past what is free, indexing, keeping and searching are taken from this balance. With nothing left, search goes on by words and your browser keeps new card vectors.",
+		"balance": "Balance {balance}",
+		"kept": "{hours, plural, one {# hour kept} other {# hours kept}}",
+		"month": "This month: {indexed} h indexed, {searches, plural, one {# search} other {# searches}}, {charged} charged.",
+		"usedUp": "Your search storage is used up. Add to it to keep indexing and searching by meaning.",
+		"free": "Free: {hours, plural, one {# hour kept} other {# hours kept}} and {searches, plural, one {# search} other {# searches}} a month.",
+		"priceIndexed": "{price} for each hour of video or audio indexed.",
+		"priceKept": "{price} a month for each hour kept.",
+		"priceSearch": "{price} per 1,000 searches for each hour in your library, and at least {floor} per 1,000.",
+		"credits": "When the balance runs out, one bought cloud credit adds {amount}. {count, plural, one {You have # bought credit.} other {You have # bought credits.}}",
+		"buy": "Add {amount} for {price}",
+		"siteTitle": "Search store for your own site",
+		"siteIntro": "If you run your own install of this app, it can use this site's search store. Make a key, enter it on your site under Admin → Keys → Search, and keep a prepaid balance here.",
+		"siteName": "Your site's name",
+		"siteAddress": "Its address (optional)",
+		"makeKey": "Make my key",
+		"newKey": "New key",
+		"keyStarts": "key {prefix}…",
+		"keyOnce": "Your key, shown once. A new key stops the old one.",
+		"failed": "That did not work. Try again."
 	}
 }

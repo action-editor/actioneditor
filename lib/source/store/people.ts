@@ -26,6 +26,7 @@
  * file id, name, URL or account id is sent.
  */
 
+import { fanOut, fanOutExisting } from "./fan-out";
 import { FACE_MODEL } from "@/lib/source/vision/shared/models";
 import { storeFileKey } from "./look";
 import { STORE_MAX_ROWS, STORE_WRITE_ROWS, type StoreFetch, type StoreRow, storeQuery, storeRequest, storeUpsert } from "./turbopuffer";
@@ -107,7 +108,7 @@ const TIMES_PER_DELETE = 500;
  * The removal and the first write are one request, applied in that order.
  * Throws when the store refuses.
  */
-export async function putDetections(
+async function putDetectionsHere(
 	kind: PeopleKind,
 	file: FileRef,
 	rows: Detection[],
@@ -150,7 +151,7 @@ export async function putDetections(
 }
 
 /** Remove everything the store holds of a file for this kind: its detections and its people. */
-export async function clearFilePeople(kind: PeopleKind, file: FileRef, opts: StoreOpts = {}): Promise<void> {
+async function clearFilePeopleHere(kind: PeopleKind, file: FileRef, opts: StoreOpts = {}): Promise<void> {
 	const key = await storeFileKey(file.provider, file.fileId);
 	for (const [namespace, schema] of [
 		[DETECTION_NAMESPACE[kind], detectionSchema(kind)],
@@ -275,7 +276,7 @@ export async function listDetectionModels(kind: PeopleKind, file: FileRef, opts:
 const IDS_PER_DELETE = 500;
 
 /** Remove these detections of a file, by their rows' ids. Throws when the store refuses. */
-export async function removeDetections(kind: PeopleKind, file: FileRef, rowIds: string[], opts: StoreOpts = {}): Promise<number> {
+async function removeDetectionsHere(kind: PeopleKind, file: FileRef, rowIds: string[], opts: StoreOpts = {}): Promise<number> {
 	const key = await storeFileKey(file.provider, file.fileId);
 	const ids = [...new Set(rowIds.filter(Boolean).map((id) => detectionId(key, id)))];
 	for (let i = 0; i < ids.length; i += IDS_PER_DELETE) {
@@ -373,7 +374,7 @@ export interface Person {
 }
 
 /** Replace a file's people with these. Throws when the store refuses. */
-export async function putPeople(kind: PeopleKind, file: FileRef, people: Person[], opts: StoreOpts & { model?: string } = {}): Promise<number> {
+async function putPeopleHere(kind: PeopleKind, file: FileRef, people: Person[], opts: StoreOpts & { model?: string } = {}): Promise<number> {
 	const key = await storeFileKey(file.provider, file.fileId);
 	const records: StoreRow[] = people
 		.filter((p) => whole(p.embedding, PEOPLE_DIM[kind]))
@@ -571,7 +572,7 @@ const speakerRecord = (fileKey: string, s: SpeakerVector): StoreRow => ({
  * with no whole vector (no face was matched to it) has no record. Throws when
  * the store refuses.
  */
-export async function putSpeakers(
+async function putSpeakersHere(
 	file: FileRef,
 	voices: Array<{ voice: number; embedding: number[] | null }>,
 	opts: StoreOpts & { model?: string | null } = {},
@@ -597,13 +598,22 @@ export async function putSpeakers(
  * the store refuses.
  */
 export async function addSpeakers(voices: Array<FileRef & SpeakerVector>, opts: StoreOpts = {}): Promise<{ rows: number; requests: number }> {
-	const records: StoreRow[] = [];
+	// By file: each file's voices go to every account that holds that file (./fan-out.ts).
+	const byFile = new Map<string, { file: FileRef; records: StoreRow[] }>();
 	for (const s of voices) {
 		if (!isVoice(s.voice) || !whole(s.embedding, SPEAKER_DIM)) continue;
-		records.push(speakerRecord(await storeFileKey(s.provider, s.fileId), s));
+		const key = await storeFileKey(s.provider, s.fileId);
+		const entry = byFile.get(key) ?? { file: { provider: s.provider, fileId: s.fileId }, records: [] };
+		entry.records.push(speakerRecord(key, s));
+		byFile.set(key, entry);
 	}
-	if (!records.length) return { rows: 0, requests: 0 };
-	return storeUpsert(SPEAKER_NAMESPACE, records, writeExtra(speakerSchema()), opts);
+	const out = { rows: 0, requests: 0 };
+	for (const { file, records } of byFile.values()) {
+		const done = await fanOut(file, () => storeUpsert(SPEAKER_NAMESPACE, records, writeExtra(speakerSchema()), opts));
+		out.rows += done.rows;
+		out.requests += done.requests;
+	}
+	return out;
 }
 
 /** A file's voices that have a face, in voice order. */
@@ -668,4 +678,37 @@ export async function matchSpeakers(
 		opts,
 	);
 	return found.map((list) => list.slice(0, limit).map(({ file, row, score }) => ({ ...file, voice: Number(row.speaker), score })));
+}
+
+/** `putDetectionsHere` for every account that holds the file, the current person's included (./fan-out.ts). */
+export async function putDetections(...a: Parameters<typeof putDetectionsHere>): ReturnType<typeof putDetectionsHere> {
+	return fanOut(a[1], () => putDetectionsHere(...a));
+}
+
+/** `clearFilePeopleHere` for every account that holds the file (./fan-out.ts). */
+export async function clearFilePeople(...a: Parameters<typeof clearFilePeopleHere>): ReturnType<typeof clearFilePeopleHere> {
+	let out: Awaited<ReturnType<typeof clearFilePeopleHere>> | undefined;
+	await fanOutExisting(a[1], async () => {
+		out = await clearFilePeopleHere(...a);
+	});
+	return out as Awaited<ReturnType<typeof clearFilePeopleHere>>;
+}
+
+/** `removeDetectionsHere` for every account that holds the file (./fan-out.ts). */
+export async function removeDetections(...a: Parameters<typeof removeDetectionsHere>): ReturnType<typeof removeDetectionsHere> {
+	let out: Awaited<ReturnType<typeof removeDetectionsHere>> | undefined;
+	await fanOutExisting(a[1], async () => {
+		out = await removeDetectionsHere(...a);
+	});
+	return out as Awaited<ReturnType<typeof removeDetectionsHere>>;
+}
+
+/** `putPeopleHere` for every account that holds the file, the current person's included (./fan-out.ts). */
+export async function putPeople(...a: Parameters<typeof putPeopleHere>): ReturnType<typeof putPeopleHere> {
+	return fanOut(a[1], () => putPeopleHere(...a));
+}
+
+/** `putSpeakersHere` for every account that holds the file, the current person's included (./fan-out.ts). */
+export async function putSpeakers(...a: Parameters<typeof putSpeakersHere>): ReturnType<typeof putSpeakersHere> {
+	return fanOut(a[0], () => putSpeakersHere(...a));
 }

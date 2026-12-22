@@ -360,6 +360,7 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 				toSec: num(args.toSec) ?? null,
 				limit: num(args.limit),
 				visual: args.visual === true,
+				possibleMeaning: true,
 				...(args.moments === false ? { moments: false } : {}),
 			});
 			return { ...found, note: searchNote(found) };

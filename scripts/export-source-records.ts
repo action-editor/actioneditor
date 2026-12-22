@@ -23,6 +23,12 @@
  * SOURCE_BUNDLE_WRITE=1 in the environment (and the writer's hook wired), each write also writes the
  * file's bundle, and the ledger notes its state.
  *
+ * Records are kept by account (lib/source/store/account.ts). A file is exported as the person
+ * its index row names (or --user's): the records land in every account that holds the file, and
+ * that person holds it from then on. A file with no index row (a transcript alone, or one named
+ * with --file that was never indexed) has no owner on record: name the account with
+ * --account <user id>, or it is passed over.
+ *
  * Every database request has a deadline (REQUEST_MS); the listings read small columns a page at a
  * time by primary key; nothing reads information_schema. Three failed files in a row stop the run.
  * Never prints a key.
@@ -42,7 +48,9 @@ import {
 	selectExportFiles,
 } from "../lib/source/store/export-records";
 import { turbopufferStore } from "../lib/source/store/store/tpuf";
+import { withStoreAccount } from "../lib/source/store/account";
 import { ArgsError, parseExportArgs } from "./source-bundles/args";
+import { accountFlag } from "./store-account";
 import { checkOrganization } from "./store-baselines/org-guard";
 
 /** One database request's deadline. */
@@ -72,7 +80,10 @@ async function main(): Promise<number> {
 	const { config } = (await import(dotenvModule)) as { config: (o: { path: string }) => unknown };
 	config({ path: ".env.local" });
 	const env = process.env;
-	const args = parseExportArgs(process.argv.slice(2));
+	// --account is this file's own flag: taken out before the rest is parsed.
+	const given = process.argv.slice(2);
+	const account = accountFlag(given);
+	const args = parseExportArgs(given.filter((a, i) => a !== "--account" && given[i - 1] !== "--account"));
 	const log = (s: string) => console.log(s);
 
 	const url = (env.PUBLIC_SUPABASE_URL ?? "").trim();
@@ -123,9 +134,29 @@ async function main(): Promise<number> {
 
 	if (args.mode === "list") return 0;
 
+	// Whose account each file is exported in: --user's or --account's, else the person its index row names.
+	const owners = new Map<string, string>();
+	for (const r of index as Array<{ provider?: unknown; provider_file_id?: unknown; user_id?: unknown }>) {
+		const at = `${String(r.provider ?? "").trim()}\u0000${String(r.provider_file_id ?? "").trim()}`;
+		if (r.user_id && !owners.has(at)) owners.set(at, String(r.user_id));
+	}
+	if (named && !account && !args.user) {
+		for (const f of sel.files) {
+			const { data } = await db.from("source_vision_index").select("user_id").eq("provider", f.provider).eq("provider_file_id", f.fileId).not("user_id", "is", null).limit(1).maybeSingle();
+			const id = (data as { user_id?: string | null } | null)?.user_id;
+			if (id) owners.set(`${f.provider}\u0000${f.fileId}`, String(id));
+		}
+	}
+	const ownerOf = (f: { provider: string; fileId: string }): string | null => args.user ?? account ?? owners.get(`${f.provider}\u0000${f.fileId}`) ?? null;
+	const NO_OWNER = "no owner on record (no index row names one): name the account with --account <user id>";
+
 	if (args.mode === "dry-run") {
 		log(`the first ${sel.files.length} file(s) --go would write, with the records a write would build now:`);
-		for (const f of sel.files) for (const l of await dryRunFile(db, f, { env })) log(l);
+		for (const f of sel.files) {
+			const owner = ownerOf(f);
+			if (!owner) log(`${f.provider} ${f.fileId}: ${NO_OWNER}`);
+			else for (const l of await withStoreAccount(owner, () => dryRunFile(db, f, { env }))) log(l);
+		}
 		return 0;
 	}
 
@@ -150,7 +181,13 @@ async function main(): Promise<number> {
 		const at = Date.now();
 		const f = sel.files[i];
 		try {
-			const ledger = await exportFile(db, f, { env, store, bundles: sourceBundleWriteOn(env) });
+			const owner = ownerOf(f);
+			if (!owner) {
+				tally.skipped += 1;
+				log(`[${i + 1}/${sel.files.length}] ${f.provider} ${f.fileId}: passed over; ${NO_OWNER}`);
+				continue;
+			}
+			const ledger = await withStoreAccount(owner, () => exportFile(db, f, { env, store, bundles: sourceBundleWriteOn(env) }));
 			log(line(ledger, i + 1, sel.files.length));
 			if (ledger.outcome === "failed") tally.failed += 1;
 			else if (ledger.outcome === "skipped") tally.skipped += 1;

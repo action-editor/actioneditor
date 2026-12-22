@@ -63,7 +63,9 @@
 		"affiliateTitle": "Links diretos para o pagamento",
 		"affiliateHint": "Cada um abre a página de pagamento de um produto com o seu código.",
 		"affiliateCopy": "Copiar o link de {name}",
-		"claim": "Já comprou em outro lugar? Obtenha o acesso"
+		"claim": "Já comprou em outro lugar? Obtenha o acesso",
+		"storage": "US$ {amount} de armazenamento de pesquisa para a sua conta",
+		"siteStorage": "US$ {amount} adicionados ao seu armazenamento de pesquisa hospedado"
 	},
 	"claim": {
 		"title": "Acesse {name}",
@@ -113,5 +115,28 @@
 			"codeUsed": "Esse código já foi usado.",
 			"tooMany": "Muitas tentativas. Espere dez minutos e tente de novo."
 		}
+	},
+	"searchStorage": {
+		"title": "Armazenamento de pesquisa",
+		"intro": "Tornar os seus arquivos pesquisáveis guarda registros deles no armazenamento de pesquisa deste site. Além do que é gratuito, indexar, manter e pesquisar são descontados deste saldo. Sem saldo, a pesquisa continua por palavras e o seu navegador guarda os novos vetores de cartões.",
+		"balance": "Saldo {balance}",
+		"kept": "{hours, plural, one {# hora mantida} other {# horas mantidas}}",
+		"month": "Este mês: {indexed} h indexadas, {searches, plural, one {# pesquisa} other {# pesquisas}}, {charged} cobrados.",
+		"usedUp": "O seu armazenamento de pesquisa acabou. Adicione saldo para continuar indexando e pesquisando por significado.",
+		"free": "Grátis: {hours, plural, one {# hora mantida} other {# horas mantidas}} e {searches, plural, one {# pesquisa} other {# pesquisas}} por mês.",
+		"priceIndexed": "{price} por cada hora de vídeo ou áudio indexada.",
+		"priceKept": "{price} por mês por cada hora mantida.",
+		"priceSearch": "{price} por 1.000 pesquisas por cada hora da sua biblioteca, e no mínimo {floor} por 1.000.",
+		"credits": "Quando o saldo acaba, um crédito de nuvem comprado adiciona {amount}. {count, plural, one {Você tem # crédito comprado.} other {Você tem # créditos comprados.}}",
+		"buy": "Adicionar {amount} por {price}",
+		"siteTitle": "Armazenamento de pesquisa para o seu próprio site",
+		"siteIntro": "Se você tem a sua própria instalação deste aplicativo, ela pode usar o armazenamento de pesquisa deste site. Crie uma chave, informe-a no seu site em Admin → Chaves → Pesquisa e mantenha aqui um saldo pré-pago.",
+		"siteName": "Nome do seu site",
+		"siteAddress": "O endereço dele (opcional)",
+		"makeKey": "Criar minha chave",
+		"newKey": "Nova chave",
+		"keyStarts": "chave {prefix}…",
+		"keyOnce": "A sua chave, mostrada uma única vez. Uma nova chave desativa a anterior.",
+		"failed": "Não funcionou. Tente novamente."
 	}
 }

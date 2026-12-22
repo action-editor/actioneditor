@@ -28,6 +28,7 @@ import {
 	SPEAKER_NAMESPACE,
 } from "../lib/source/store/people";
 import { moveFileRecords } from "../lib/source/store/rekey";
+import { useTrialAccount } from "./store-account";
 
 const unit = (v: number[]) => {
 	const n = Math.hypot(...v);
@@ -37,6 +38,7 @@ const unit = (v: number[]) => {
 const near = (dim: number, a: number, k: number) => unit(Array.from({ length: dim }, (_, i) => (i === a ? 1 : i === (a + 1 + k) % dim ? 0.05 * (k + 1) : 0)));
 
 async function main() {
+	useTrialAccount();
 	for (const kind of ["face", "appearance"] as PeopleKind[]) {
 		const dim = PEOPLE_DIM[kind];
 		const a = { provider: "selftest", fileId: `people-check-a-${kind}` };

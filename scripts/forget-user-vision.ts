@@ -21,6 +21,7 @@ import { forgetUserFiles, userIndexedFiles } from "../lib/source/store/forget";
 import { countLookWindows } from "../lib/source/store/look";
 import { countDetections } from "../lib/source/store/people";
 import { sourceStoreReady } from "../lib/source/store/turbopuffer";
+import { useAccountOf } from "./store-account";
 
 const arg = (name: string) => {
 	const i = process.argv.indexOf(`--${name}`);
@@ -40,6 +41,8 @@ async function main() {
 	if (!url || !key) throw new Error("Supabase is not configured in .env.local");
 	if (!sourceStoreReady()) throw new Error("TURBOPUFFER_API_KEY is not set in .env.local; nothing would be removed from the store");
 	const supabase = createClient(url, key);
+	// Their own part of the store: a file they hold with others stays in the others' accounts.
+	useAccountOf(userId);
 
 	const files = (await userIndexedFiles(supabase, userId)).filter((f) => !providers.length || providers.includes(f.provider));
 	const byProvider = new Map<string, number>();

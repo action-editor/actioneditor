@@ -34,6 +34,7 @@ import {
 } from "../lib/source/store/store";
 import { TEXT_FILES_PER_QUERY, turbopufferStore } from "../lib/source/store/store/tpuf";
 import { resetStoreBreaker, type StoreFetch, storeRequest } from "../lib/source/store/turbopuffer";
+import { useTrialAccount } from "./store-account";
 import { ADDRESS, CANONICAL, fixtureRecords, OTHER, OTHER_CANONICAL } from "../test/helpers/source-store-fixture";
 
 type Json = Record<string, unknown>;
@@ -118,6 +119,7 @@ async function main() {
 		return;
 	}
 	resetStoreBreaker();
+	useTrialAccount();
 	const stamp = `${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
 	const textNamespace = `trial-store-${stamp}-text`;
 	const cardNamespace = `trial-store-${stamp}-card`;

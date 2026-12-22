@@ -23,6 +23,7 @@
  *   pnpm exec tsx --test test/source-store-orphans.test.ts
  */
 
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,7 +43,10 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 /** A: two addresses. B: a file no address names. C: a key no file row hashes to. D: only card meanings, one address. */
 const FILES = { A: uuid(1), B: uuid(2), C: uuid(3), D: uuid(4) };
 
-/** A store stand-in, by namespace. `aggregate: false` refuses aggregates as a store without them would. */
+/** The namespaces the requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+
+/** A store stand-in, by namespace as the code names it (the account's prefix left off). `aggregate: false` refuses aggregates as a store without them would. */
 function store(opts: { aggregate?: boolean; onDelete?: (namespace: string, key: string) => void } = {}) {
 	const spaces = new Map<string, Map<string, Rec>>();
 	const asked: Array<{ namespace: string; path: string; body: Rec }> = [];
@@ -59,7 +63,8 @@ function store(opts: { aggregate?: boolean; onDelete?: (namespace: string, key: 
 	const fetch = async (url: string, init: RequestInit) => {
 		const m = /\/v2\/namespaces\/([^/?]+)(\/query)?$/.exec(url);
 		assert.ok(m, url);
-		const namespace = m[1];
+		sentTo.add(m[1]);
+		const namespace = m[1].replace(/^a[0-9a-f]{24}-/, "");
 		const path = m[2] ?? "";
 		const body = JSON.parse(String(init.body)) as Rec;
 		asked.push({ namespace, path, body });
@@ -171,6 +176,9 @@ test("a listing names every key and the two kinds of orphan, and writes nothing"
 	const w = await world();
 	const report = await run(w);
 	assert.deepEqual(ORPHAN_NAMESPACES, [TEXT_NAMESPACE, CARD_NAMESPACE]);
+	// Asked of the account's own namespaces, never the shared names.
+	assert.deepEqual([...sentTo], [ns(TEXT_NAMESPACE), ns(CARD_NAMESPACE)]);
+	assert.ok(ns(TEXT_NAMESPACE).startsWith(`a${TEST_STORE_ACCOUNT}-`));
 	assert.equal(report.keys, 4);
 	assert.equal(report.files, 3);
 	assert.equal(report.next, null);

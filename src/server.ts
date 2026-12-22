@@ -7,7 +7,11 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
 import { provideRepoFiles } from "@/lib/build/repo-files";
 import { prepareServerEnv } from "@/lib/env/prepare";
+import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { refreshSiteSettings } from "@/lib/site/settings";
+import { withStoreAccount } from "@/lib/source/store/account";
+import { provideAsyncLocalStorage } from "@/lib/source/store/server-context";
+import { installStoreBilling, withStoreBilling } from "@/lib/store-billing/install";
 import { proxy } from "@/proxy";
 import {
 	MIDDLEWARE_NEXT_HEADER,
@@ -49,7 +53,11 @@ async function readStoredSettings(): Promise<void> {
 	}
 }
 function storedSettings(): Promise<void> {
-	if (settingsApplied) return Promise.resolve();
+	// Read once already: read again when 30 s old, so a key changed on the setup page reaches this instance.
+	if (settingsApplied) {
+		if (!process.env.SETTINGS_ENCRYPTION_KEY?.trim()) return Promise.resolve();
+		return import("@/lib/settings/store").then(({ refreshStoredSettings }) => refreshStoredSettings());
+	}
 	// On Workers a request cannot wait on a database read another request
 	// started (the runtime ties I/O to the request that began it, and the wait
 	// never ends). There, each request that arrives before the settings are in
@@ -95,6 +103,9 @@ const ON_WORKERS = (globalThis as { navigator?: { userAgent?: string } }).naviga
 type KeepAlive = (promise: Promise<unknown>) => void;
 const REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
 const keepAlive = new AsyncLocalStorage<{ waitUntil?: KeepAlive }>();
+// The search store sets each request's account with the same class (lib/source/store/server-context.ts).
+provideAsyncLocalStorage(AsyncLocalStorage);
+installStoreBilling();
 
 function hostWaitUntil(request: Request): KeepAlive | undefined {
 	const given = request as Request & {
@@ -105,6 +116,30 @@ function hostWaitUntil(request: Request): KeepAlive | undefined {
 	if (typeof context?.waitUntil === "function") return (promise) => context.waitUntil?.(promise);
 	if (typeof given.waitUntil === "function") return (promise) => given.waitUntil?.(promise);
 	return undefined;
+}
+
+/**
+ * The person a request's session cookie names, read here so everything the
+ * request does in the search store reaches their namespaces and nobody
+ * else's. A request with no session (an agent's key, a worker's token) sets
+ * its account where it learns whose work it is.
+ */
+function withSessionStoreAccount<T>(request: Request, run: () => Promise<T>): Promise<T> {
+	const header = request.headers.get("cookie") ?? "";
+	if (!header.includes(`${SESSION_COOKIE}=`)) return run();
+	let userId: string | null = null;
+	for (const part of header.split(";")) {
+		const at = part.indexOf("=");
+		if (at > 0 && part.slice(0, at).trim() === SESSION_COOKIE) {
+			try {
+				userId = readSessionCookie(decodeURIComponent(part.slice(at + 1).trim()));
+			} catch {
+				userId = null;
+			}
+			break;
+		}
+	}
+	return userId ? withStoreAccount(userId, run) : run();
 }
 
 /**
@@ -246,7 +281,9 @@ function withResponseHeaders(response: Response): Response {
 
 export default createServerEntry({
 	async fetch(request, ...rest) {
-		return withResponseHeaders(await withKeepAlive(request, () => answer(request, ...rest)));
+		// A signed-in person's request works in their own search store namespaces (lib/source/store/account.ts).
+		// Where the site passes its search store's cost on to users, the request's use is gathered and charged at its end (lib/store-billing).
+		return withResponseHeaders(await withKeepAlive(request, () => withStoreBilling(() => withSessionStoreAccount(request, () => answer(request, ...rest)), hostWaitUntil(request))));
 	},
 });
 

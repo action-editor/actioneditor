@@ -237,6 +237,9 @@
 			"gettingReady": "A preparar o modelo…",
 			"making": "A ler os cartões… {done} de {total}",
 			"done": "{count, plural, one {# cartão já pode ser encontrado pelo significado.} other {# cartões já podem ser encontrados pelo significado.}}",
+			"doneHere": "{count, plural, one {# cartão já pode ser encontrado pelo significado neste navegador.} other {# cartões já podem ser encontrados pelo significado neste navegador.}} Eles ficam guardados aqui, não no site.",
+			"doneHereCopied": "{count, plural, one {# cartão já pode ser encontrado pelo significado neste navegador.} other {# cartões já podem ser encontrados pelo significado neste navegador.}} Uma cópia foi salva em {place}, para que seus outros computadores possam carregá-la.",
+			"notInSearch": "{count, plural, one {# cartão foi salvo} other {# cartões foram salvos}}, mas as suas pesquisas não incluem este arquivo, então não vão encontrá-lo daqui. Adicione a pasta dele às suas Fontes e pesquise de novo.",
 			"partial": "{made} prontos. Faltam {left}; prima de novo para os terminar.",
 			"failed": "Não foi possível preparar os cartões para a pesquisa pelo significado"
 		}

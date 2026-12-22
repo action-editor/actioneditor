@@ -14,6 +14,7 @@ import { PagesSection } from "@/src/screens/admin-pages";
 import { DesignSection } from "@/src/screens/admin-design";
 import { LinksSection } from "@/src/screens/admin-links";
 import { AccessSection } from "@/src/screens/admin-access";
+import { SearchStoreSection } from "@/src/screens/admin-search-store";
 import { lockAdminTokenVault, useAdminTokenVault } from "@/src/screens/admin-token-vault";
 import { AffiliatesSection } from "@/src/screens/admin-affiliates";
 import { TutorialPanel, TutorialsSection } from "@/src/screens/admin-tutorials";
@@ -68,7 +69,7 @@ import {
  * owner's English pages.
  */
 
-const TABS = ["keys", "database", "files", "site", "pages", "design", "links", "training", "community", "access", "affiliates", "questions", "machines", "webhooks", "payments", "tutorials"] as const;
+const TABS = ["keys", "database", "files", "site", "pages", "design", "links", "training", "community", "access", "search", "affiliates", "questions", "machines", "webhooks", "payments", "tutorials"] as const;
 type Tab = (typeof TABS)[number];
 
 /** The open tab, and the tutorial open beside it with its step. */
@@ -325,6 +326,7 @@ function AdminTabs({ owner, view }: { owner: boolean; view: Awaited<ReturnType<t
 				{tab === "training" && (owner ? <TrainingSection /> : <OwnerNeeded />)}
 				{tab === "community" && (owner ? <CommunitySection /> : <OwnerNeeded />)}
 				{tab === "access" && (owner ? <AccessSection /> : <OwnerNeeded />)}
+				{tab === "search" && (owner ? <SearchStoreSection /> : <OwnerNeeded />)}
 				{tab === "affiliates" && (owner ? <AffiliatesSection /> : <OwnerNeeded />)}
 				{tab === "questions" && (owner ? <QuestionsSection /> : <OwnerNeeded />)}
 				{tab === "machines" && <MachinesSection />}

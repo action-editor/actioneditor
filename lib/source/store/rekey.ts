@@ -6,6 +6,7 @@
  * would read as indexed and find nothing.
  */
 
+import { fanOutExisting } from "./fan-out";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LOOK_NAMESPACE, storeFileKey } from "./look";
 import { DETECTION_NAMESPACE, PERSON_NAMESPACE, SPEAKER_NAMESPACE } from "./people";
@@ -88,7 +89,12 @@ export async function rekeyMovedFile(
 		let moved = 0;
 		for (const provider of providers) {
 			const [oldKey, newKey] = await Promise.all([storeFileKey(provider, oldId), storeFileKey(provider, newId)]);
-			for (const namespace of FILE_NAMESPACES) moved += await moveFileRecords(namespace, oldKey, newKey, opts);
+			// In every account that holds the file (./fan-out.ts). The file's identity may still be under either id.
+			const move = async () => {
+				for (const namespace of FILE_NAMESPACES) moved += await moveFileRecords(namespace, oldKey, newKey, opts);
+			};
+			const at = (await fanOutExisting({ provider, fileId: newId }, move)) || (await fanOutExisting({ provider, fileId: oldId }, move));
+			if (!at) console.warn(`[source-store] a moved file's vectors were not moved: no account holds ${provider} ${newId}`);
 		}
 		return moved;
 	} finally {

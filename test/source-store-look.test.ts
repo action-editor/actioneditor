@@ -3,6 +3,7 @@
  * dual write of the plan's Track D. No network: the store's fetch is a fake.
  */
 
+import { ns } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -84,7 +85,8 @@ test("windows go to one namespace with the schema, each id once, in bounded writ
 		{ env: ON, fetch: store.fetch },
 	);
 	assert.deepEqual(out, { rows: 2, requests: 1 });
-	assert.equal(store.calls[0].url, `https://r1.turbopuffer.com/v2/namespaces/${LOOK_NAMESPACE}`);
+	// The account's own namespace (helpers/store-account.ts), never the shared name.
+	assert.equal(store.calls[0].url, `https://r1.turbopuffer.com/v2/namespaces/${ns(LOOK_NAMESPACE)}`);
 	assert.equal(store.calls[0].auth, "Bearer k");
 	assert.equal(store.calls[0].body.distance_metric, "cosine_distance");
 	assert.deepEqual(store.calls[0].body.schema, LOOK_SCHEMA);

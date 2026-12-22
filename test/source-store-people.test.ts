@@ -4,6 +4,7 @@
  * face, how a file's people are matched to a user's other files, and how the
  * vectors saved in Postgres before the move are copied over.
  */
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,9 +49,22 @@ import {
 import { FACE_MODEL, faceModelNamed, faceModelOf, VISION_INDEX_FILES } from "../lib/source/vision/shared/models";
 import type { WorkerFileIndex, WorkerVisionIndexResult } from "../lib/source/vision/types";
 import { faceCompareReady, faceStack } from "../workers/ai-image-video/src/similarity.mjs";
-import { memoryDb, memoryStore, vectorAt, withStore } from "./helpers/look-store";
+import { memoryDb, memoryStore as sharedMemoryStore, vectorAt, withStore } from "./helpers/look-store";
 
 import { schemaColumn, schemaColumns, schemaHasFunction } from "./helpers/schema-sql";
+
+
+/** The namespaces the store's requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** The helper's store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function memoryStore() {
+	const store = sharedMemoryStore();
+	const fetch: typeof store.fetch = (url, init) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const ON = { TURBOPUFFER_API_KEY: "k" };
@@ -115,6 +129,9 @@ test("a save removes the records at its still times and writes the new ones in t
 	assert.deepEqual(held.map((d) => d.rowId).sort(), [uuid(0), uuid(11), uuid(12)].sort());
 	assert.equal(await countDetections("face", f, opts), 3);
 	assert.equal(store.requests.filter((r) => r.path === "").length, 2, "one request a save");
+	// Each named the account's own namespace, never the shared name.
+	assert.ok(sentTo.has(ns(DETECTION_NAMESPACE.face)));
+	assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)), [...sentTo].join(", "));
 	// A still with nothing on it any more: a removal alone, and quiet on a namespace never written to.
 	await putDetections("appearance", f, [], [5], opts);
 	assert.equal(await countDetections("appearance", f, opts), 0);

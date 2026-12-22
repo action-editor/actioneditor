@@ -237,6 +237,9 @@
 			"gettingReady": "正在准备模型…",
 			"making": "正在读取卡片… {done} / {total}",
 			"done": "{count, plural, other {# 张卡片现在可以按含义查找。}}",
+			"doneHere": "{count, plural, other {# 张卡片现在可以在此浏览器中按含义查找。}}它们保存在这里，而不是站点上。",
+			"doneHereCopied": "{count, plural, other {现在可以在此浏览器中按含义找到 # 张卡片。}}已将副本保存到 {place}，您的其他电脑可以加载它。",
+			"notInSearch": "{count, plural, other {已保存 # 张卡片}}，但您的搜索范围不包含此文件，因此从这里搜不到它。请把它所在的文件夹添加到“来源”，然后重新搜索。",
 			"partial": "已完成 {made} 张，还剩 {left} 张；再按一次即可完成。",
 			"failed": "无法让卡片支持按含义搜索"
 		}

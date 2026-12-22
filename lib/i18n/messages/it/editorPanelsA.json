@@ -237,6 +237,9 @@
 			"gettingReady": "Preparazione del modello…",
 			"making": "Lettura delle schede… {done} di {total}",
 			"done": "{count, plural, one {# scheda ora si può trovare per significato.} other {# schede ora si possono trovare per significato.}}",
+			"doneHere": "{count, plural, one {# scheda ora si può trovare per significato in questo browser.} other {# schede ora si possono trovare per significato in questo browser.}} Sono conservate qui, non sul sito.",
+			"doneHereCopied": "{count, plural, one {# scheda ora si può trovare per significato in questo browser.} other {# schede ora si possono trovare per significato in questo browser.}} Una copia è stata salvata in {place}, così gli altri tuoi computer possono caricarla.",
+			"notInSearch": "{count, plural, one {# scheda è stata salvata} other {# schede sono state salvate}}, ma le tue ricerche non includono questo file, quindi da qui non lo troveranno. Aggiungi la sua cartella alle tue Sorgenti e cerca di nuovo.",
 			"partial": "{made} fatte. Ne restano {left}; premi di nuovo per finirle.",
 			"failed": "Impossibile preparare le schede per la ricerca per significato"
 		}

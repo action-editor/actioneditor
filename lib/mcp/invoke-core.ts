@@ -10,6 +10,7 @@
  * with `handoff`, so a browser tool returns once a tab or box claims it.
  */
 
+import { withStoreAccount } from "@/lib/source/store/account";
 import { withAgentTrial } from "@/lib/job/requirements";
 import { upgradeAskFromBody, upgradeAskFromError, upgradeReply, type UpgradeAsk } from "@/lib/mcp/account-asks";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
@@ -113,10 +114,13 @@ export async function invokeToolForUser(
 						claimTimeoutMs: opts.claimTimeoutMs,
 					})
 				: tool.handler
-					? await tool.handler(args, {
-							userId,
-							supabase: getServiceSupabase(),
-						})
+					? // The tool works in this person's own search store namespaces.
+						await withStoreAccount(userId, async () =>
+							tool.handler?.(args, {
+								userId,
+								supabase: getServiceSupabase(),
+							}),
+						)
 					: null;
 		if (result == null && tool.runtime !== "browser") {
 			return { status: 500, body: { error: `Tool ${tool.name} has no handler` } };

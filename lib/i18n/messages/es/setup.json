@@ -5,7 +5,7 @@
 		"open": "Abrir la configuración"
 	},
 	"title": "Configuración",
-	"intro": "Los proveedores de pago y de correo de esta instalación. Solo su propietario ve esta página.",
+	"intro": "Los proveedores de pago y de correo de esta instalación, y su almacén de búsqueda. Solo su propietario ve esta página.",
 	"ownerOnly": "Esta página es para el propietario de esta instalación. Para abrirla, agrega el correo con el que inicias sesión a la variable de entorno <code>ADMIN_EMAILS</code> (una lista separada por comas) y vuelve a desplegar.",
 	"back": "Volver a la configuración",
 	"storage": {
@@ -17,7 +17,8 @@
 	"coreHeading": "Qué proveedores se usan",
 	"kind": {
 		"payment": "Pago",
-		"email": "Correo"
+		"email": "Correo",
+		"search": "Almacén de búsqueda"
 	},
 	"source": {
 		"environment": "Definida en el entorno",
@@ -65,13 +66,28 @@
 		"resendNoDomain": "Resend aceptó la clave de API, pero todavía no hay ningún dominio verificado, así que solo puede enviar a tu propia dirección.",
 		"resendRestricted": "Resend aceptó la clave de API (quizá solo pueda enviar; no se verificaron sus dominios).",
 		"resendRefused": "Resend rechazó la clave de API ({status}).",
-		"resendUnreachable": "No se pudo contactar a Resend."
+		"resendUnreachable": "No se pudo contactar a Resend.",
+		"turbopufferNotSet": "TURBOPUFFER_API_KEY no está definida.",
+		"turbopufferBadRegion": "«{region}» no es una región de turbopuffer.",
+		"turbopufferAccepted": "turbopuffer aceptó la clave en {region}.",
+		"turbopufferRefused": "turbopuffer rechazó la clave en {region} ({status}). Debe poder leer, escribir y listar.",
+		"turbopufferUnreachable": "No se pudo contactar con turbopuffer.",
+		"hostedStoreNotSet": "No hay ninguna clave del almacén alojado.",
+		"hostedStoreUnused": "Hay una clave de turbopuffer propia, así que el almacén alojado no se usa.",
+		"hostedStoreBadAddress": "La dirección del sitio anfitrión debe empezar por https://.",
+		"hostedStoreUnreachable": "El sitio anfitrión no respondió.",
+		"hostedStoreOff": "Ese sitio no aloja un almacén de búsqueda.",
+		"hostedStoreRefused": "El sitio anfitrión no aceptó esta clave.",
+		"hostedStoreEmpty": "La clave se acepta, pero el saldo (${balance}) se ha agotado y se guardan {hours} horas. Añade saldo en el sitio anfitrión.",
+		"hostedStoreAccepted": "La clave se acepta. Saldo: ${balance}. Guardado: {hours} horas."
 	},
 	"providers": {
 		"paypal": "Un método de pago: los planes mensuales como suscripciones de PayPal y las compras únicas (Monetize With Ads) como órdenes de PayPal, incluido el pago sin inicio de sesión en la página de ventas de Monetize With Ads. Informa cada pago a los pagos del núcleo, que gestionan el plan que otorga.",
 		"stripe": "Un método de pago: pagos con tarjeta mediante Stripe Checkout, integrado en la hoja de pago. Los planes mensuales son suscripciones de Stripe y las compras únicas son pagos individuales, ambos al precio del catálogo. Informa cada pago a los pagos del núcleo, que gestionan el plan que otorga.",
 		"resend": "El servicio de envío de los correos que manda la propia app (el aviso de asiento de equipo, los recordatorios de meses prepagados) y el webhook que informa los rebotes al núcleo.",
-		"agentcash": "Una API de pago por llamada para agentes de IA en /api/agent (renders de ShotStack, pagados por llamada en USDC mediante x402 o MPP) y un método de pago: planes pagados en USDC desde una billetera del navegador o por un agente (/api/agent/checkout), con los planes mensuales como meses prepagados. Informa cada pago a los pagos del núcleo."
+		"agentcash": "Una API de pago por llamada para agentes de IA en /api/agent (renders de ShotStack, pagados por llamada en USDC mediante x402 o MPP) y un método de pago: planes pagados en USDC desde una billetera del navegador o por un agente (/api/agent/checkout), con los planes mensuales como meses prepagados. Informa cada pago a los pagos del núcleo.",
+		"turbopuffer": "El almacén de búsqueda de los archivos guardados en las cuentas: las tarjetas, lo que se dijo y se vio, y los vectores que encuentran un momento por su significado o su aspecto. Con una clave propia, esta instalación los guarda en tu cuenta de turbopuffer.",
+		"hosted-store": "El almacén de búsqueda de otro sitio de Action Editor, para un sitio sin clave de turbopuffer propia. Ese sitio guarda los registros de este sitio separados de los demás y cobra de un saldo prepagado lo que se indexa, se guarda y se busca. Si hay una clave de turbopuffer propia, se usa esa."
 	},
 	"webhooks": {
 		"paypal": "La API verify-webhook-signature de PayPal con PAYPAL_WEBHOOK_ID",
@@ -102,6 +118,10 @@
 		"MPP_SECRET_KEY": "Opcional. Secreto de MPP (Tempo); se deriva del beneficiario si no se define.",
 		"MPP_OPERATOR_KEY": "Opcional. Clave privada del beneficiario; habilita las rutas de sesión de MPP.",
 		"KV_REST_API_URL": "Opcional. Almacén de replay/SIWX; recomendado antes de recibir tráfico real.",
-		"KV_REST_API_TOKEN": "Opcional. Token de ese almacén."
+		"KV_REST_API_TOKEN": "Opcional. Token de ese almacén.",
+		"TURBOPUFFER_API_KEY": "Una clave de API de turbopuffer de tu propia organización. Debe poder leer, escribir y listar espacios de nombres.",
+		"TURBOPUFFER_REGION": "Opcional: la región donde están los espacios de nombres (por defecto aws-us-east-1). Elígela una sola vez: los registros no se mueven con ella.",
+		"SOURCE_STORE_HOSTED_KEY": "La clave que el sitio anfitrión creó para este sitio. Empieza por aest_ y allí se muestra una sola vez.",
+		"SOURCE_STORE_HOSTED_URL": "Opcional: la dirección del sitio que aloja el almacén. Déjalo vacío para usar el sitio del proyecto Action Editor."
 	}
 }

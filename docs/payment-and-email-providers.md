@@ -39,8 +39,9 @@ With keys entered on the page:
 
 - An environment variable of the same name still wins, and the page says so. Remove the variable
   to use the stored value.
-- Only the settings of payment and email providers can be stored, plus `PAYMENT_METHODS`,
-  `EMAIL_TRANSPORT` and `AUTH_EMAIL_FROM`. Database keys, session secrets and everything else stay
+- Only the settings of payment and email providers and of the search store
+  (`TURBOPUFFER_API_KEY`, `TURBOPUFFER_REGION`: `integrations/turbopuffer/README.md`) can be
+  stored, plus `PAYMENT_METHODS`, `EMAIL_TRANSPORT` and `AUTH_EMAIL_FROM`. Database keys, session secrets and everything else stay
   environment variables.
 - Keep `SETTINGS_ENCRYPTION_KEY` safe. Without it the stored keys cannot be read; after changing
   it, enter them again.

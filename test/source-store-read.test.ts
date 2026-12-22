@@ -14,6 +14,7 @@
  *   pnpm exec tsx --test test/source-store-read.test.ts
  */
 
+import "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

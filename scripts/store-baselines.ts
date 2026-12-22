@@ -117,6 +117,8 @@ async function liveRows(flags: Flags, user: string) {
 		if (check.org !== "production") throw new Error(`--with-store-key wants production's turbopuffer key; this one is ${check.org}'s (${check.why})`);
 		console.log(`Store key: production's (${check.why})`);
 	}
+	// The store-backed parts are read from this person's part of the store.
+	(await import("./store-account")).useAccountOf(user);
 	const { readOnlyClient } = await import("./store-baselines/live");
 	return { ...readOnlyClient(), user };
 }

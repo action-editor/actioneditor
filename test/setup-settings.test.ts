@@ -30,11 +30,12 @@ test("an install keeps keys in the environment unless it sets a long enough encr
 test("the page covers payment and email providers, and stores only their settings", () => {
 	const ids = setupIntegrations().map((m) => m.id);
 	for (const id of ["paypal", "stripe", "agentcash", "highlevel-payments", "resend"]) assert.ok(ids.includes(id), id);
+	// And the search store, so an install can keep its own turbopuffer key here.
 	// Nothing else: no storage, marketing or DNS integration is on the page.
-	assert.deepEqual([...ids].sort(), ["agentcash", "highlevel-payments", "paypal", "resend", "stripe"]);
+	assert.deepEqual([...ids].sort(), ["agentcash", "highlevel-payments", "hosted-store", "paypal", "resend", "stripe", "turbopuffer"]);
 
 	const names = storableSettingNames();
-	for (const name of ["PAYPAL_CLIENT_SECRET", "PUBLIC_PAYPAL_CLIENT_ID", "STRIPE_SECRET_KEY", "RESEND_API_KEY", "PAYMENT_METHODS", "EMAIL_TRANSPORT"]) {
+	for (const name of ["PAYPAL_CLIENT_SECRET", "PUBLIC_PAYPAL_CLIENT_ID", "STRIPE_SECRET_KEY", "RESEND_API_KEY", "PAYMENT_METHODS", "EMAIL_TRANSPORT", "TURBOPUFFER_API_KEY", "TURBOPUFFER_REGION", "SOURCE_STORE_HOSTED_KEY", "SOURCE_STORE_HOSTED_URL"]) {
 		assert.ok(names.has(name), name);
 	}
 	// Never the keys the app itself stands on, nor the encryption key, nor who the owner is.

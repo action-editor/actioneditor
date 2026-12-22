@@ -1,4 +1,5 @@
 import { priorVisionWaits, VISION_WAITS_ARG } from "@/lib/fleet/vision-wait";
+import { enterStoreAccount } from "@/lib/source/store/account";
 import { after, type AppRequest } from "@/src/web/http";
 import {
 	mergeWorkerJobProgress,
@@ -201,6 +202,8 @@ export async function PATCH(req: AppRequest) {
 		return Response.json({ error: "This machine may not write that job." }, { status: 403 });
 	}
 	if (access === "held-elsewhere") return Response.json({ ok: true, skipped: true, lost: true });
+	// What this job saves to the search store goes to its owner's namespaces (lib/source/store/account.ts).
+	if (typeof row.user_id === "string" && row.user_id) enterStoreAccount(row.user_id);
 	// Pausing a running job does not stop the box. When it finishes anyway, keep
 	// the result instead of throwing the work away; resume would only redo it.
 	const finishedWhilePaused = row?.status === "paused" && body.status === "done";

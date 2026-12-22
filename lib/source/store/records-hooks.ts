@@ -36,6 +36,23 @@ export function sourceCardVectorsOn(env: Env = process.env): boolean {
 }
 
 /**
+ * Where a file's card meaning vectors are kept on this install. `store`: the
+ * search store (a turbopuffer key is set). `browser`: there is no store, so
+ * the person's own browser keeps them beside its other vectors and searches
+ * them there (packages/actioneditor-editor/services/account-card-meaning.ts);
+ * this server holds none and only names and places what a browser found.
+ * `off`: SOURCE_CARD_VECTORS is off, and the button is not offered.
+ */
+export type CardMeaningPlace = "store" | "browser" | "off";
+export function cardMeaningPlace(env: Env = process.env): CardMeaningPlace {
+	const raw = String(env.SOURCE_CARD_VECTORS ?? "")
+		.trim()
+		.toLowerCase();
+	if (raw !== "1" && raw !== "true") return "off";
+	return sourceStoreWriteOn(env) ? "store" : "browser";
+}
+
+/**
  * A pass saved these files' rows (an index, captions, voices, names, cards,
  * links, a transcript, ideas): their records are written again from all of
  * their rows once the reply has gone. Never throws.

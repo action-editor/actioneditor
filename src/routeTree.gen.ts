@@ -119,6 +119,7 @@ import { Route as ApiSetupWebhooksRouteImport } from './routes/api/setup/webhook
 import { Route as ApiShareLinksIndexRouteImport } from './routes/api/share-links/index'
 import { Route as ApiSocialAvatarIndexRouteImport } from './routes/api/social-avatar/index'
 import { Route as ApiSocialConnectionsIndexRouteImport } from './routes/api/social-connections/index'
+import { Route as ApiStoreGatewaySplatRouteImport } from './routes/api/store-gateway/$'
 import { Route as ApiStorylinesIndexRouteImport } from './routes/api/storylines/index'
 import { Route as ApiTeamIndexRouteImport } from './routes/api/team/index'
 import { Route as ApiTemplateSourcesIndexRouteImport } from './routes/api/template-sources/index'
@@ -325,6 +326,8 @@ import { Route as ApiSiteFontIndexRouteImport } from './routes/api/site/font/ind
 import { Route as ApiSiteManifestIndexRouteImport } from './routes/api/site/manifest/index'
 import { Route as ApiSitePluginsIndexRouteImport } from './routes/api/site/plugins/index'
 import { Route as ApiSiteSettingsIndexRouteImport } from './routes/api/site/settings/index'
+import { Route as ApiSiteStoreSitesIndexRouteImport } from './routes/api/site/store-sites/index'
+import { Route as ApiSiteStoreUsersIndexRouteImport } from './routes/api/site/store-users/index'
 import { Route as ApiSiteTemplatePacksIndexRouteImport } from './routes/api/site/template-packs/index'
 import { Route as ApiSocialConnectionsImportOwnIndexRouteImport } from './routes/api/social-connections/import-own/index'
 import { Route as ApiSocialConnectionsRecoverIndexRouteImport } from './routes/api/social-connections/recover/index'
@@ -345,6 +348,7 @@ import { Route as ApiSourceVisionTextRegionsIndexRouteImport } from './routes/ap
 import { Route as ApiStorageConnectionsIndexRouteImport } from './routes/api/storage/connections/index'
 import { Route as ApiStorageModelUploadIndexRouteImport } from './routes/api/storage/model-upload/index'
 import { Route as ApiStorageOutputDestinationIndexRouteImport } from './routes/api/storage/output-destination/index'
+import { Route as ApiStoreAccountIndexRouteImport } from './routes/api/store/account/index'
 import { Route as ApiStorylinesIdIndexRouteImport } from './routes/api/storylines/$id/index'
 import { Route as ApiStorylinesInvitesIndexRouteImport } from './routes/api/storylines/invites/index'
 import { Route as ApiStorylinesSharesIndexRouteImport } from './routes/api/storylines/shares/index'
@@ -409,6 +413,7 @@ import { Route as ApiAvatarsAvatarIdClipsIndexRouteImport } from './routes/api/a
 import { Route as ApiAvatarsAvatarIdLooksDedupeIndexRouteImport } from './routes/api/avatars/$avatarId/looks-dedupe/index'
 import { Route as ApiAvatarsAvatarIdLooksInspectIndexRouteImport } from './routes/api/avatars/$avatarId/looks-inspect/index'
 import { Route as ApiAvatarsAvatarIdPeopleIndexRouteImport } from './routes/api/avatars/$avatarId/people/index'
+import { Route as ApiCardsVectorsCopyIndexRouteImport } from './routes/api/cards/vectors/copy/index'
 import { Route as ApiCommunityBoardsIdIndexRouteImport } from './routes/api/community/boards/$id/index'
 import { Route as ApiCommunityPostsIdIndexRouteImport } from './routes/api/community/posts/$id/index'
 import { Route as ApiCommunityThreadsIdIndexRouteImport } from './routes/api/community/threads/$id/index'
@@ -505,6 +510,7 @@ import { Route as ApiSiteFontHashIndexRouteImport } from './routes/api/site/font
 import { Route as ApiSitePluginsBlocklistIndexRouteImport } from './routes/api/site/plugins/blocklist/index'
 import { Route as ApiSitePluginsReviewIndexRouteImport } from './routes/api/site/plugins/review/index'
 import { Route as ApiSitePluginsSubmitIndexRouteImport } from './routes/api/site/plugins/submit/index'
+import { Route as ApiSiteStoreSitesIdIndexRouteImport } from './routes/api/site/store-sites/$id/index'
 import { Route as ApiSiteTemplatePacksReviewIndexRouteImport } from './routes/api/site/template-packs/review/index'
 import { Route as ApiSocialConnectionsOauthProxyPlatformIndexRouteImport } from './routes/api/social-connections/oauth-proxy/$platform/index'
 import { Route as ApiStorageAccountTokenIndexRouteImport } from './routes/api/storage/account/$token/index'
@@ -1125,6 +1131,11 @@ const ApiSocialConnectionsIndexRoute =
     path: '/api/social-connections/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiStoreGatewaySplatRoute = ApiStoreGatewaySplatRouteImport.update({
+  id: '/api/store-gateway/$',
+  path: '/api/store-gateway/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStorylinesIndexRoute = ApiStorylinesIndexRouteImport.update({
   id: '/api/storylines/',
   path: '/api/storylines/',
@@ -2247,6 +2258,16 @@ const ApiSiteSettingsIndexRoute = ApiSiteSettingsIndexRouteImport.update({
   path: '/api/site/settings/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSiteStoreSitesIndexRoute = ApiSiteStoreSitesIndexRouteImport.update({
+  id: '/api/site/store-sites/',
+  path: '/api/site/store-sites/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSiteStoreUsersIndexRoute = ApiSiteStoreUsersIndexRouteImport.update({
+  id: '/api/site/store-users/',
+  path: '/api/site/store-users/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSiteTemplatePacksIndexRoute =
   ApiSiteTemplatePacksIndexRouteImport.update({
     id: '/api/site/template-packs/',
@@ -2365,6 +2386,11 @@ const ApiStorageOutputDestinationIndexRoute =
     path: '/api/storage/output-destination/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiStoreAccountIndexRoute = ApiStoreAccountIndexRouteImport.update({
+  id: '/api/store/account/',
+  path: '/api/store/account/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStorylinesIdIndexRoute = ApiStorylinesIdIndexRouteImport.update({
   id: '/api/storylines/$id/',
   path: '/api/storylines/$id/',
@@ -2719,6 +2745,12 @@ const ApiAvatarsAvatarIdPeopleIndexRoute =
   ApiAvatarsAvatarIdPeopleIndexRouteImport.update({
     id: '/api/avatars/$avatarId/people/',
     path: '/api/avatars/$avatarId/people/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiCardsVectorsCopyIndexRoute =
+  ApiCardsVectorsCopyIndexRouteImport.update({
+    id: '/api/cards/vectors/copy/',
+    path: '/api/cards/vectors/copy/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiCommunityBoardsIdIndexRoute =
@@ -3277,6 +3309,12 @@ const ApiSitePluginsSubmitIndexRoute =
     path: '/api/site/plugins/submit/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSiteStoreSitesIdIndexRoute =
+  ApiSiteStoreSitesIdIndexRouteImport.update({
+    id: '/api/site/store-sites/$id/',
+    path: '/api/site/store-sites/$id/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSiteTemplatePacksReviewIndexRoute =
   ApiSiteTemplatePacksReviewIndexRouteImport.update({
     id: '/api/site/template-packs/review/',
@@ -3668,6 +3706,7 @@ export interface FileRoutesByFullPath {
   '/api/setup/models': typeof ApiSetupModelsRoute
   '/api/setup/test-email': typeof ApiSetupTestEmailRoute
   '/api/setup/webhooks': typeof ApiSetupWebhooksRoute
+  '/api/store-gateway/$': typeof ApiStoreGatewaySplatRoute
   '/ext/media/editor-session': typeof ExtMediaEditorSessionRoute
   '/host/editor/{-$templateId}': typeof HostEditorChar123TemplateIdChar125Route
   '/live/obs/player': typeof LiveObsPlayerRoute
@@ -3913,6 +3952,8 @@ export interface FileRoutesByFullPath {
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
   '/api/site/plugins/': typeof ApiSitePluginsIndexRoute
   '/api/site/settings/': typeof ApiSiteSettingsIndexRoute
+  '/api/site/store-sites/': typeof ApiSiteStoreSitesIndexRoute
+  '/api/site/store-users/': typeof ApiSiteStoreUsersIndexRoute
   '/api/site/template-packs/': typeof ApiSiteTemplatePacksIndexRoute
   '/api/social-connections/import-own/': typeof ApiSocialConnectionsImportOwnIndexRoute
   '/api/social-connections/recover/': typeof ApiSocialConnectionsRecoverIndexRoute
@@ -3934,6 +3975,7 @@ export interface FileRoutesByFullPath {
   '/api/storage/connections/': typeof ApiStorageConnectionsIndexRoute
   '/api/storage/model-upload/': typeof ApiStorageModelUploadIndexRoute
   '/api/storage/output-destination/': typeof ApiStorageOutputDestinationIndexRoute
+  '/api/store/account/': typeof ApiStoreAccountIndexRoute
   '/api/storylines/$id/': typeof ApiStorylinesIdIndexRoute
   '/api/storylines/invites/': typeof ApiStorylinesInvitesIndexRoute
   '/api/storylines/shares/': typeof ApiStorylinesSharesIndexRoute
@@ -3996,6 +4038,7 @@ export interface FileRoutesByFullPath {
   '/api/avatars/$avatarId/looks-dedupe/': typeof ApiAvatarsAvatarIdLooksDedupeIndexRoute
   '/api/avatars/$avatarId/looks-inspect/': typeof ApiAvatarsAvatarIdLooksInspectIndexRoute
   '/api/avatars/$avatarId/people/': typeof ApiAvatarsAvatarIdPeopleIndexRoute
+  '/api/cards/vectors/copy/': typeof ApiCardsVectorsCopyIndexRoute
   '/api/community/boards/$id/': typeof ApiCommunityBoardsIdIndexRoute
   '/api/community/posts/$id/': typeof ApiCommunityPostsIdIndexRoute
   '/api/community/threads/$id/': typeof ApiCommunityThreadsIdIndexRoute
@@ -4091,6 +4134,7 @@ export interface FileRoutesByFullPath {
   '/api/site/plugins/blocklist/': typeof ApiSitePluginsBlocklistIndexRoute
   '/api/site/plugins/review/': typeof ApiSitePluginsReviewIndexRoute
   '/api/site/plugins/submit/': typeof ApiSitePluginsSubmitIndexRoute
+  '/api/site/store-sites/$id/': typeof ApiSiteStoreSitesIdIndexRoute
   '/api/site/template-packs/review/': typeof ApiSiteTemplatePacksReviewIndexRoute
   '/api/social-connections/oauth-proxy/$platform/': typeof ApiSocialConnectionsOauthProxyPlatformIndexRoute
   '/api/storage/account/$token/': typeof ApiStorageAccountTokenIndexRoute
@@ -4216,6 +4260,7 @@ export interface FileRoutesByTo {
   '/api/setup/models': typeof ApiSetupModelsRoute
   '/api/setup/test-email': typeof ApiSetupTestEmailRoute
   '/api/setup/webhooks': typeof ApiSetupWebhooksRoute
+  '/api/store-gateway/$': typeof ApiStoreGatewaySplatRoute
   '/ext/media/editor-session': typeof ExtMediaEditorSessionRoute
   '/host/editor/{-$templateId}': typeof HostEditorChar123TemplateIdChar125Route
   '/live/obs/player': typeof LiveObsPlayerRoute
@@ -4461,6 +4506,8 @@ export interface FileRoutesByTo {
   '/api/site/manifest': typeof ApiSiteManifestIndexRoute
   '/api/site/plugins': typeof ApiSitePluginsIndexRoute
   '/api/site/settings': typeof ApiSiteSettingsIndexRoute
+  '/api/site/store-sites': typeof ApiSiteStoreSitesIndexRoute
+  '/api/site/store-users': typeof ApiSiteStoreUsersIndexRoute
   '/api/site/template-packs': typeof ApiSiteTemplatePacksIndexRoute
   '/api/social-connections/import-own': typeof ApiSocialConnectionsImportOwnIndexRoute
   '/api/social-connections/recover': typeof ApiSocialConnectionsRecoverIndexRoute
@@ -4482,6 +4529,7 @@ export interface FileRoutesByTo {
   '/api/storage/connections': typeof ApiStorageConnectionsIndexRoute
   '/api/storage/model-upload': typeof ApiStorageModelUploadIndexRoute
   '/api/storage/output-destination': typeof ApiStorageOutputDestinationIndexRoute
+  '/api/store/account': typeof ApiStoreAccountIndexRoute
   '/api/storylines/$id': typeof ApiStorylinesIdIndexRoute
   '/api/storylines/invites': typeof ApiStorylinesInvitesIndexRoute
   '/api/storylines/shares': typeof ApiStorylinesSharesIndexRoute
@@ -4544,6 +4592,7 @@ export interface FileRoutesByTo {
   '/api/avatars/$avatarId/looks-dedupe': typeof ApiAvatarsAvatarIdLooksDedupeIndexRoute
   '/api/avatars/$avatarId/looks-inspect': typeof ApiAvatarsAvatarIdLooksInspectIndexRoute
   '/api/avatars/$avatarId/people': typeof ApiAvatarsAvatarIdPeopleIndexRoute
+  '/api/cards/vectors/copy': typeof ApiCardsVectorsCopyIndexRoute
   '/api/community/boards/$id': typeof ApiCommunityBoardsIdIndexRoute
   '/api/community/posts/$id': typeof ApiCommunityPostsIdIndexRoute
   '/api/community/threads/$id': typeof ApiCommunityThreadsIdIndexRoute
@@ -4639,6 +4688,7 @@ export interface FileRoutesByTo {
   '/api/site/plugins/blocklist': typeof ApiSitePluginsBlocklistIndexRoute
   '/api/site/plugins/review': typeof ApiSitePluginsReviewIndexRoute
   '/api/site/plugins/submit': typeof ApiSitePluginsSubmitIndexRoute
+  '/api/site/store-sites/$id': typeof ApiSiteStoreSitesIdIndexRoute
   '/api/site/template-packs/review': typeof ApiSiteTemplatePacksReviewIndexRoute
   '/api/social-connections/oauth-proxy/$platform': typeof ApiSocialConnectionsOauthProxyPlatformIndexRoute
   '/api/storage/account/$token': typeof ApiStorageAccountTokenIndexRoute
@@ -4768,6 +4818,7 @@ export interface FileRoutesById {
   '/api/setup/models': typeof ApiSetupModelsRoute
   '/api/setup/test-email': typeof ApiSetupTestEmailRoute
   '/api/setup/webhooks': typeof ApiSetupWebhooksRoute
+  '/api/store-gateway/$': typeof ApiStoreGatewaySplatRoute
   '/ext/media/editor-session': typeof ExtMediaEditorSessionRoute
   '/host/editor/{-$templateId}': typeof HostEditorChar123TemplateIdChar125Route
   '/live/obs/player': typeof LiveObsPlayerRoute
@@ -5013,6 +5064,8 @@ export interface FileRoutesById {
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
   '/api/site/plugins/': typeof ApiSitePluginsIndexRoute
   '/api/site/settings/': typeof ApiSiteSettingsIndexRoute
+  '/api/site/store-sites/': typeof ApiSiteStoreSitesIndexRoute
+  '/api/site/store-users/': typeof ApiSiteStoreUsersIndexRoute
   '/api/site/template-packs/': typeof ApiSiteTemplatePacksIndexRoute
   '/api/social-connections/import-own/': typeof ApiSocialConnectionsImportOwnIndexRoute
   '/api/social-connections/recover/': typeof ApiSocialConnectionsRecoverIndexRoute
@@ -5034,6 +5087,7 @@ export interface FileRoutesById {
   '/api/storage/connections/': typeof ApiStorageConnectionsIndexRoute
   '/api/storage/model-upload/': typeof ApiStorageModelUploadIndexRoute
   '/api/storage/output-destination/': typeof ApiStorageOutputDestinationIndexRoute
+  '/api/store/account/': typeof ApiStoreAccountIndexRoute
   '/api/storylines/$id/': typeof ApiStorylinesIdIndexRoute
   '/api/storylines/invites/': typeof ApiStorylinesInvitesIndexRoute
   '/api/storylines/shares/': typeof ApiStorylinesSharesIndexRoute
@@ -5096,6 +5150,7 @@ export interface FileRoutesById {
   '/api/avatars/$avatarId/looks-dedupe/': typeof ApiAvatarsAvatarIdLooksDedupeIndexRoute
   '/api/avatars/$avatarId/looks-inspect/': typeof ApiAvatarsAvatarIdLooksInspectIndexRoute
   '/api/avatars/$avatarId/people/': typeof ApiAvatarsAvatarIdPeopleIndexRoute
+  '/api/cards/vectors/copy/': typeof ApiCardsVectorsCopyIndexRoute
   '/api/community/boards/$id/': typeof ApiCommunityBoardsIdIndexRoute
   '/api/community/posts/$id/': typeof ApiCommunityPostsIdIndexRoute
   '/api/community/threads/$id/': typeof ApiCommunityThreadsIdIndexRoute
@@ -5191,6 +5246,7 @@ export interface FileRoutesById {
   '/api/site/plugins/blocklist/': typeof ApiSitePluginsBlocklistIndexRoute
   '/api/site/plugins/review/': typeof ApiSitePluginsReviewIndexRoute
   '/api/site/plugins/submit/': typeof ApiSitePluginsSubmitIndexRoute
+  '/api/site/store-sites/$id/': typeof ApiSiteStoreSitesIdIndexRoute
   '/api/site/template-packs/review/': typeof ApiSiteTemplatePacksReviewIndexRoute
   '/api/social-connections/oauth-proxy/$platform/': typeof ApiSocialConnectionsOauthProxyPlatformIndexRoute
   '/api/storage/account/$token/': typeof ApiStorageAccountTokenIndexRoute
@@ -5321,6 +5377,7 @@ export interface FileRouteTypes {
     | '/api/setup/models'
     | '/api/setup/test-email'
     | '/api/setup/webhooks'
+    | '/api/store-gateway/$'
     | '/ext/media/editor-session'
     | '/host/editor/{-$templateId}'
     | '/live/obs/player'
@@ -5566,6 +5623,8 @@ export interface FileRouteTypes {
     | '/api/site/manifest/'
     | '/api/site/plugins/'
     | '/api/site/settings/'
+    | '/api/site/store-sites/'
+    | '/api/site/store-users/'
     | '/api/site/template-packs/'
     | '/api/social-connections/import-own/'
     | '/api/social-connections/recover/'
@@ -5587,6 +5646,7 @@ export interface FileRouteTypes {
     | '/api/storage/connections/'
     | '/api/storage/model-upload/'
     | '/api/storage/output-destination/'
+    | '/api/store/account/'
     | '/api/storylines/$id/'
     | '/api/storylines/invites/'
     | '/api/storylines/shares/'
@@ -5649,6 +5709,7 @@ export interface FileRouteTypes {
     | '/api/avatars/$avatarId/looks-dedupe/'
     | '/api/avatars/$avatarId/looks-inspect/'
     | '/api/avatars/$avatarId/people/'
+    | '/api/cards/vectors/copy/'
     | '/api/community/boards/$id/'
     | '/api/community/posts/$id/'
     | '/api/community/threads/$id/'
@@ -5744,6 +5805,7 @@ export interface FileRouteTypes {
     | '/api/site/plugins/blocklist/'
     | '/api/site/plugins/review/'
     | '/api/site/plugins/submit/'
+    | '/api/site/store-sites/$id/'
     | '/api/site/template-packs/review/'
     | '/api/social-connections/oauth-proxy/$platform/'
     | '/api/storage/account/$token/'
@@ -5869,6 +5931,7 @@ export interface FileRouteTypes {
     | '/api/setup/models'
     | '/api/setup/test-email'
     | '/api/setup/webhooks'
+    | '/api/store-gateway/$'
     | '/ext/media/editor-session'
     | '/host/editor/{-$templateId}'
     | '/live/obs/player'
@@ -6114,6 +6177,8 @@ export interface FileRouteTypes {
     | '/api/site/manifest'
     | '/api/site/plugins'
     | '/api/site/settings'
+    | '/api/site/store-sites'
+    | '/api/site/store-users'
     | '/api/site/template-packs'
     | '/api/social-connections/import-own'
     | '/api/social-connections/recover'
@@ -6135,6 +6200,7 @@ export interface FileRouteTypes {
     | '/api/storage/connections'
     | '/api/storage/model-upload'
     | '/api/storage/output-destination'
+    | '/api/store/account'
     | '/api/storylines/$id'
     | '/api/storylines/invites'
     | '/api/storylines/shares'
@@ -6197,6 +6263,7 @@ export interface FileRouteTypes {
     | '/api/avatars/$avatarId/looks-dedupe'
     | '/api/avatars/$avatarId/looks-inspect'
     | '/api/avatars/$avatarId/people'
+    | '/api/cards/vectors/copy'
     | '/api/community/boards/$id'
     | '/api/community/posts/$id'
     | '/api/community/threads/$id'
@@ -6292,6 +6359,7 @@ export interface FileRouteTypes {
     | '/api/site/plugins/blocklist'
     | '/api/site/plugins/review'
     | '/api/site/plugins/submit'
+    | '/api/site/store-sites/$id'
     | '/api/site/template-packs/review'
     | '/api/social-connections/oauth-proxy/$platform'
     | '/api/storage/account/$token'
@@ -6420,6 +6488,7 @@ export interface FileRouteTypes {
     | '/api/setup/models'
     | '/api/setup/test-email'
     | '/api/setup/webhooks'
+    | '/api/store-gateway/$'
     | '/ext/media/editor-session'
     | '/host/editor/{-$templateId}'
     | '/live/obs/player'
@@ -6665,6 +6734,8 @@ export interface FileRouteTypes {
     | '/api/site/manifest/'
     | '/api/site/plugins/'
     | '/api/site/settings/'
+    | '/api/site/store-sites/'
+    | '/api/site/store-users/'
     | '/api/site/template-packs/'
     | '/api/social-connections/import-own/'
     | '/api/social-connections/recover/'
@@ -6686,6 +6757,7 @@ export interface FileRouteTypes {
     | '/api/storage/connections/'
     | '/api/storage/model-upload/'
     | '/api/storage/output-destination/'
+    | '/api/store/account/'
     | '/api/storylines/$id/'
     | '/api/storylines/invites/'
     | '/api/storylines/shares/'
@@ -6748,6 +6820,7 @@ export interface FileRouteTypes {
     | '/api/avatars/$avatarId/looks-dedupe/'
     | '/api/avatars/$avatarId/looks-inspect/'
     | '/api/avatars/$avatarId/people/'
+    | '/api/cards/vectors/copy/'
     | '/api/community/boards/$id/'
     | '/api/community/posts/$id/'
     | '/api/community/threads/$id/'
@@ -6843,6 +6916,7 @@ export interface FileRouteTypes {
     | '/api/site/plugins/blocklist/'
     | '/api/site/plugins/review/'
     | '/api/site/plugins/submit/'
+    | '/api/site/store-sites/$id/'
     | '/api/site/template-packs/review/'
     | '/api/social-connections/oauth-proxy/$platform/'
     | '/api/storage/account/$token/'
@@ -6964,6 +7038,7 @@ export interface RootRouteChildren {
   ApiSetupModelsRoute: typeof ApiSetupModelsRoute
   ApiSetupTestEmailRoute: typeof ApiSetupTestEmailRoute
   ApiSetupWebhooksRoute: typeof ApiSetupWebhooksRoute
+  ApiStoreGatewaySplatRoute: typeof ApiStoreGatewaySplatRoute
   HostEditorChar123TemplateIdChar125Route: typeof HostEditorChar123TemplateIdChar125Route
   McpDocsChar123SlugChar125Route: typeof McpDocsChar123SlugChar125Route
   TeamInviteTokenRoute: typeof TeamInviteTokenRoute
@@ -7194,6 +7269,8 @@ export interface RootRouteChildren {
   ApiSiteManifestIndexRoute: typeof ApiSiteManifestIndexRoute
   ApiSitePluginsIndexRoute: typeof ApiSitePluginsIndexRoute
   ApiSiteSettingsIndexRoute: typeof ApiSiteSettingsIndexRoute
+  ApiSiteStoreSitesIndexRoute: typeof ApiSiteStoreSitesIndexRoute
+  ApiSiteStoreUsersIndexRoute: typeof ApiSiteStoreUsersIndexRoute
   ApiSiteTemplatePacksIndexRoute: typeof ApiSiteTemplatePacksIndexRoute
   ApiSocialConnectionsImportOwnIndexRoute: typeof ApiSocialConnectionsImportOwnIndexRoute
   ApiSocialConnectionsRecoverIndexRoute: typeof ApiSocialConnectionsRecoverIndexRoute
@@ -7215,6 +7292,7 @@ export interface RootRouteChildren {
   ApiStorageConnectionsIndexRoute: typeof ApiStorageConnectionsIndexRoute
   ApiStorageModelUploadIndexRoute: typeof ApiStorageModelUploadIndexRoute
   ApiStorageOutputDestinationIndexRoute: typeof ApiStorageOutputDestinationIndexRoute
+  ApiStoreAccountIndexRoute: typeof ApiStoreAccountIndexRoute
   ApiStorylinesIdIndexRoute: typeof ApiStorylinesIdIndexRoute
   ApiStorylinesInvitesIndexRoute: typeof ApiStorylinesInvitesIndexRoute
   ApiStorylinesSharesIndexRoute: typeof ApiStorylinesSharesIndexRoute
@@ -7276,6 +7354,7 @@ export interface RootRouteChildren {
   ApiAvatarsAvatarIdLooksDedupeIndexRoute: typeof ApiAvatarsAvatarIdLooksDedupeIndexRoute
   ApiAvatarsAvatarIdLooksInspectIndexRoute: typeof ApiAvatarsAvatarIdLooksInspectIndexRoute
   ApiAvatarsAvatarIdPeopleIndexRoute: typeof ApiAvatarsAvatarIdPeopleIndexRoute
+  ApiCardsVectorsCopyIndexRoute: typeof ApiCardsVectorsCopyIndexRoute
   ApiCommunityBoardsIdIndexRoute: typeof ApiCommunityBoardsIdIndexRoute
   ApiCommunityPostsIdIndexRoute: typeof ApiCommunityPostsIdIndexRoute
   ApiCommunityThreadsIdIndexRoute: typeof ApiCommunityThreadsIdIndexRoute
@@ -7371,6 +7450,7 @@ export interface RootRouteChildren {
   ApiSitePluginsBlocklistIndexRoute: typeof ApiSitePluginsBlocklistIndexRoute
   ApiSitePluginsReviewIndexRoute: typeof ApiSitePluginsReviewIndexRoute
   ApiSitePluginsSubmitIndexRoute: typeof ApiSitePluginsSubmitIndexRoute
+  ApiSiteStoreSitesIdIndexRoute: typeof ApiSiteStoreSitesIdIndexRoute
   ApiSiteTemplatePacksReviewIndexRoute: typeof ApiSiteTemplatePacksReviewIndexRoute
   ApiSocialConnectionsOauthProxyPlatformIndexRoute: typeof ApiSocialConnectionsOauthProxyPlatformIndexRoute
   ApiStorageAccountTokenIndexRoute: typeof ApiStorageAccountTokenIndexRoute
@@ -8196,6 +8276,13 @@ declare module '@tanstack/react-router' {
       path: '/api/social-connections'
       fullPath: '/api/social-connections/'
       preLoaderRoute: typeof ApiSocialConnectionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/store-gateway/$': {
+      id: '/api/store-gateway/$'
+      path: '/api/store-gateway/$'
+      fullPath: '/api/store-gateway/$'
+      preLoaderRoute: typeof ApiStoreGatewaySplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/storylines/': {
@@ -9640,6 +9727,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSiteSettingsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/site/store-sites/': {
+      id: '/api/site/store-sites/'
+      path: '/api/site/store-sites'
+      fullPath: '/api/site/store-sites/'
+      preLoaderRoute: typeof ApiSiteStoreSitesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/site/store-users/': {
+      id: '/api/site/store-users/'
+      path: '/api/site/store-users'
+      fullPath: '/api/site/store-users/'
+      preLoaderRoute: typeof ApiSiteStoreUsersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/site/template-packs/': {
       id: '/api/site/template-packs/'
       path: '/api/site/template-packs'
@@ -9778,6 +9879,13 @@ declare module '@tanstack/react-router' {
       path: '/api/storage/output-destination'
       fullPath: '/api/storage/output-destination/'
       preLoaderRoute: typeof ApiStorageOutputDestinationIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/store/account/': {
+      id: '/api/store/account/'
+      path: '/api/store/account'
+      fullPath: '/api/store/account/'
+      preLoaderRoute: typeof ApiStoreAccountIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/storylines/$id/': {
@@ -10226,6 +10334,13 @@ declare module '@tanstack/react-router' {
       path: '/api/avatars/$avatarId/people'
       fullPath: '/api/avatars/$avatarId/people/'
       preLoaderRoute: typeof ApiAvatarsAvatarIdPeopleIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cards/vectors/copy/': {
+      id: '/api/cards/vectors/copy/'
+      path: '/api/cards/vectors/copy'
+      fullPath: '/api/cards/vectors/copy/'
+      preLoaderRoute: typeof ApiCardsVectorsCopyIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/community/boards/$id/': {
@@ -10900,6 +11015,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSitePluginsSubmitIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/site/store-sites/$id/': {
+      id: '/api/site/store-sites/$id/'
+      path: '/api/site/store-sites/$id'
+      fullPath: '/api/site/store-sites/$id/'
+      preLoaderRoute: typeof ApiSiteStoreSitesIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/site/template-packs/review/': {
       id: '/api/site/template-packs/review/'
       path: '/api/site/template-packs/review'
@@ -11439,6 +11561,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSetupModelsRoute: ApiSetupModelsRoute,
   ApiSetupTestEmailRoute: ApiSetupTestEmailRoute,
   ApiSetupWebhooksRoute: ApiSetupWebhooksRoute,
+  ApiStoreGatewaySplatRoute: ApiStoreGatewaySplatRoute,
   HostEditorChar123TemplateIdChar125Route:
     HostEditorChar123TemplateIdChar125Route,
   McpDocsChar123SlugChar125Route: McpDocsChar123SlugChar125Route,
@@ -11678,6 +11801,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSiteManifestIndexRoute: ApiSiteManifestIndexRoute,
   ApiSitePluginsIndexRoute: ApiSitePluginsIndexRoute,
   ApiSiteSettingsIndexRoute: ApiSiteSettingsIndexRoute,
+  ApiSiteStoreSitesIndexRoute: ApiSiteStoreSitesIndexRoute,
+  ApiSiteStoreUsersIndexRoute: ApiSiteStoreUsersIndexRoute,
   ApiSiteTemplatePacksIndexRoute: ApiSiteTemplatePacksIndexRoute,
   ApiSocialConnectionsImportOwnIndexRoute:
     ApiSocialConnectionsImportOwnIndexRoute,
@@ -11700,6 +11825,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStorageConnectionsIndexRoute: ApiStorageConnectionsIndexRoute,
   ApiStorageModelUploadIndexRoute: ApiStorageModelUploadIndexRoute,
   ApiStorageOutputDestinationIndexRoute: ApiStorageOutputDestinationIndexRoute,
+  ApiStoreAccountIndexRoute: ApiStoreAccountIndexRoute,
   ApiStorylinesIdIndexRoute: ApiStorylinesIdIndexRoute,
   ApiStorylinesInvitesIndexRoute: ApiStorylinesInvitesIndexRoute,
   ApiStorylinesSharesIndexRoute: ApiStorylinesSharesIndexRoute,
@@ -11765,6 +11891,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAvatarsAvatarIdLooksInspectIndexRoute:
     ApiAvatarsAvatarIdLooksInspectIndexRoute,
   ApiAvatarsAvatarIdPeopleIndexRoute: ApiAvatarsAvatarIdPeopleIndexRoute,
+  ApiCardsVectorsCopyIndexRoute: ApiCardsVectorsCopyIndexRoute,
   ApiCommunityBoardsIdIndexRoute: ApiCommunityBoardsIdIndexRoute,
   ApiCommunityPostsIdIndexRoute: ApiCommunityPostsIdIndexRoute,
   ApiCommunityThreadsIdIndexRoute: ApiCommunityThreadsIdIndexRoute,
@@ -11882,6 +12009,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSitePluginsBlocklistIndexRoute: ApiSitePluginsBlocklistIndexRoute,
   ApiSitePluginsReviewIndexRoute: ApiSitePluginsReviewIndexRoute,
   ApiSitePluginsSubmitIndexRoute: ApiSitePluginsSubmitIndexRoute,
+  ApiSiteStoreSitesIdIndexRoute: ApiSiteStoreSitesIdIndexRoute,
   ApiSiteTemplatePacksReviewIndexRoute: ApiSiteTemplatePacksReviewIndexRoute,
   ApiSocialConnectionsOauthProxyPlatformIndexRoute:
     ApiSocialConnectionsOauthProxyPlatformIndexRoute,
@@ -11969,12 +12097,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

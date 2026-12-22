@@ -63,7 +63,9 @@
 		"affiliateTitle": "直达付款页的链接",
 		"affiliateHint": "每个链接都会打开一个产品的付款页，并带上你的推荐码。",
 		"affiliateCopy": "复制 {name} 的链接",
-		"claim": "已在别处购买？获取访问权限"
+		"claim": "已在别处购买？获取访问权限",
+		"storage": "为您的账户提供 ${amount} 的搜索存储",
+		"siteStorage": "向您的托管搜索存储充值 ${amount}"
 	},
 	"claim": {
 		"title": "获取 {name} 的访问权限",
@@ -113,5 +115,28 @@
 			"codeUsed": "此访问码已被使用。",
 			"tooMany": "尝试次数过多。请等待十分钟后重试。"
 		}
+	},
+	"searchStorage": {
+		"title": "搜索存储",
+		"intro": "让文件可被搜索，会在本站的搜索存储中保存它们的记录。超出免费额度后，建立索引、保存和搜索的费用从此余额中扣除。余额用完后，仍可按字词搜索，新的卡片向量由您的浏览器保存。",
+		"balance": "余额 {balance}",
+		"kept": "{hours, plural, other {已保存 # 小时}}",
+		"month": "本月：已索引 {indexed} 小时，{searches, plural, other {搜索 # 次}}，已扣 {charged}。",
+		"usedUp": "您的搜索存储已用完。请充值以继续建立索引并按含义搜索。",
+		"free": "免费：{hours, plural, other {保存 # 小时}}，每月 {searches, plural, other {搜索 # 次}}。",
+		"priceIndexed": "每索引一小时视频或音频 {price}。",
+		"priceKept": "每保存一小时每月 {price}。",
+		"priceSearch": "资料库每小时内容每 1,000 次搜索 {price}，每 1,000 次至少 {floor}。",
+		"credits": "余额用完时，一个已购云积分可增加 {amount}。{count, plural, other {您有 # 个已购积分。}}",
+		"buy": "以 {price} 充值 {amount}",
+		"siteTitle": "为您自己的网站提供搜索存储",
+		"siteIntro": "如果您运行着本应用的自有安装，它可以使用本站的搜索存储。创建密钥，在您网站的 Admin → Keys → Search 中填入，并在此保持预付余额。",
+		"siteName": "您的网站名称",
+		"siteAddress": "网站地址（可选）",
+		"makeKey": "创建我的密钥",
+		"newKey": "新密钥",
+		"keyStarts": "密钥 {prefix}…",
+		"keyOnce": "您的密钥仅显示一次。新密钥会使旧密钥失效。",
+		"failed": "操作未成功，请重试。"
 	}
 }

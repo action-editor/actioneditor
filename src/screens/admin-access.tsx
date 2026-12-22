@@ -27,6 +27,9 @@ interface AdminProduct {
 	sold: number;
 	/** Cloud credits each purchase adds (a credit pack); 0 otherwise. */
 	cloud_credits: number;
+	/** Dollars of search storage each purchase adds: to the buyer's own account, and to their hosted search store. */
+	store_dollars: number;
+	store_site_dollars: number;
 	/** Its checkout link's readable name; null: the link uses the id. */
 	link_name: string | null;
 	/** Its checkout page on this site: /buy/<link name or id>. */
@@ -169,6 +172,7 @@ export function AccessSection() {
 								>
 									{p.name} · {price(p)}
 									{p.cloud_credits > 0 ? ` · ${p.cloud_credits} credits` : ""}
+									{p.store_dollars + p.store_site_dollars > 0 ? ` · $${(p.store_dollars + p.store_site_dollars).toFixed(2)} search storage` : ""}
 									{p.on_sale ? "" : " · not on sale"}
 								</button>
 								<Mover
@@ -258,6 +262,10 @@ function ProductEditor({
 	const [summary, setSummary] = useState(product.summary);
 	const [amount, setAmount] = useState(product.amount);
 	const [credits, setCredits] = useState(String(product.cloud_credits ?? 0));
+	const [storage, setStorage] = useState(String(product.store_dollars ?? 0));
+	const [siteStorage, setSiteStorage] = useState(String(product.store_site_dollars ?? 0));
+	// A product that adds credits or search storage may unlock nothing.
+	const adds = product.cloud_credits > 0 || product.store_dollars + product.store_site_dollars > 0;
 	const base = useId();
 	// Ticks show at once and save in order, each with the whole list, so quick ticks never undo one another.
 	const [unlocks, setUnlocks] = useState(product.unlocks);
@@ -265,13 +273,13 @@ function ProductEditor({
 	const latest = useRef(product.unlocks);
 	const saving = useRef<Promise<unknown>>(Promise.resolve());
 	const has = (u: string) => unlocks.includes(u);
-	const nothingPicked = unlocks.length === 0 && !(product.cloud_credits > 0);
+	const nothingPicked = unlocks.length === 0 && !adds;
 	const toggle = (u: string, on: boolean) => {
 		const next = toggleUnlock(latest.current, u, on);
 		latest.current = next;
 		setUnlocks(next);
 		// Nothing ticked is not a product; wait for the next tick rather than refuse this one.
-		if (next.length === 0 && !(product.cloud_credits > 0)) return;
+		if (next.length === 0 && !adds) return;
 		saving.current = saving.current.then(async () => {
 			if (await onSave({ unlocks: next })) saved.current = next;
 			else if (latest.current === next) {
@@ -368,6 +376,44 @@ function ProductEditor({
 					ones. A pack is paid once and may unlock nothing else: untick everything below. While a pack is on sale, this site
 					counts as selling cloud processing, so Cloud GPU and Cloud show to everyone where the backend runs that work. Once
 					someone has bought a pack its credits stay: make a new pack to change them.
+				</p>
+			</div>
+			<div className="flex flex-col gap-1">
+				<label className="text-2 font-medium" htmlFor={`${base}-s`}>
+					Search storage each purchase adds to the buyer's account ($)
+				</label>
+				<input
+					id={`${base}-s`}
+					className={`${INPUT} w-32`}
+					inputMode="decimal"
+					value={storage}
+					data-testid="access-store-dollars"
+					onChange={(e) => setStorage(e.target.value)}
+					onBlur={() => Number(storage.trim() || 0) !== Number(product.store_dollars ?? 0) && void onSave({ store_dollars: storage.trim() || "0" })}
+				/>
+				<p className={MUTED}>
+					0: adds none. Used where this site passes its search store's cost on to its users (Search store → Who pays): the
+					amount goes on the buyer's search storage balance, which pays for indexing, keeping and searching their files past
+					the free allowance. Set the price above it for your margin, or below it for a bonus.
+				</p>
+			</div>
+			<div className="flex flex-col gap-1">
+				<label className="text-2 font-medium" htmlFor={`${base}-h`}>
+					Search storage each purchase adds to the buyer's own site ($)
+				</label>
+				<input
+					id={`${base}-h`}
+					className={`${INPUT} w-32`}
+					inputMode="decimal"
+					value={siteStorage}
+					data-testid="access-store-site-dollars"
+					onChange={(e) => setSiteStorage(e.target.value)}
+					onBlur={() => Number(siteStorage.trim() || 0) !== Number(product.store_site_dollars ?? 0) && void onSave({ store_site_dollars: siteStorage.trim() || "0" })}
+				/>
+				<p className={MUTED}>
+					0: adds none. Used where this site hosts the search store for other sites (Search store → Other sites): the amount
+					goes on the prepaid balance of the buyer's hosted search store. Both kinds are paid once, can be bought again, and
+					stay as they are once someone has bought the product.
 				</p>
 			</div>
 			<fieldset className="flex flex-col gap-1">

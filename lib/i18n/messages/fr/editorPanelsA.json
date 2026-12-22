@@ -237,6 +237,9 @@
 			"gettingReady": "Préparation du modèle…",
 			"making": "Lecture des cartes… {done} sur {total}",
 			"done": "{count, plural, one {# carte peut maintenant être trouvée par son sens.} other {# cartes peuvent maintenant être trouvées par leur sens.}}",
+			"doneHere": "{count, plural, one {# carte peut maintenant être trouvée par son sens dans ce navigateur.} other {# cartes peuvent maintenant être trouvées par leur sens dans ce navigateur.}} Elles sont conservées ici, pas sur le site.",
+			"doneHereCopied": "{count, plural, one {# fiche peut maintenant être trouvée par le sens dans ce navigateur.} other {# fiches peuvent maintenant être trouvées par le sens dans ce navigateur.}} Une copie a été enregistrée dans {place} : vos autres ordinateurs peuvent la charger.",
+			"notInSearch": "{count, plural, one {# fiche a été enregistrée} other {# fiches ont été enregistrées}}, mais vos recherches ne couvrent pas ce fichier et ne le trouveront donc pas d'ici. Ajoutez son dossier à vos Sources, puis relancez la recherche.",
 			"partial": "{made} terminées. Il en reste {left} ; appuyez de nouveau pour les terminer.",
 			"failed": "Impossible de préparer les cartes pour la recherche par le sens"
 		}

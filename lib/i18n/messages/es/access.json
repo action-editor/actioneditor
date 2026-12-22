@@ -63,7 +63,9 @@
 		"affiliateTitle": "Enlaces directos al pago",
 		"affiliateHint": "Cada uno abre la página de pago de un producto con tu código.",
 		"affiliateCopy": "Copiar el enlace de {name}",
-		"claim": "¿Ya lo compraste en otro sitio? Consigue el acceso"
+		"claim": "¿Ya lo compraste en otro sitio? Consigue el acceso",
+		"storage": "{amount} $ de almacenamiento de búsqueda para tu cuenta",
+		"siteStorage": "{amount} $ añadidos a tu almacén de búsqueda alojado"
 	},
 	"claim": {
 		"title": "Accede a {name}",
@@ -113,5 +115,28 @@
 			"codeUsed": "Ese código ya se usó.",
 			"tooMany": "Demasiados intentos. Espera diez minutos y vuelve a intentarlo."
 		}
+	},
+	"searchStorage": {
+		"title": "Almacenamiento de búsqueda",
+		"intro": "Hacer que tus archivos se puedan buscar guarda registros de ellos en el almacén de búsqueda de este sitio. Pasado lo gratuito, indexar, conservar y buscar se descuentan de este saldo. Sin saldo, la búsqueda sigue por palabras y tu navegador guarda los nuevos vectores de tarjetas.",
+		"balance": "Saldo {balance}",
+		"kept": "{hours, plural, one {# hora conservada} other {# horas conservadas}}",
+		"month": "Este mes: {indexed} h indexadas, {searches, plural, one {# búsqueda} other {# búsquedas}}, {charged} cobrados.",
+		"usedUp": "Tu almacenamiento de búsqueda se ha agotado. Añade saldo para seguir indexando y buscando por significado.",
+		"free": "Gratis: {hours, plural, one {# hora conservada} other {# horas conservadas}} y {searches, plural, one {# búsqueda} other {# búsquedas}} al mes.",
+		"priceIndexed": "{price} por cada hora de vídeo o audio indexada.",
+		"priceKept": "{price} al mes por cada hora conservada.",
+		"priceSearch": "{price} por 1.000 búsquedas por cada hora de tu biblioteca, y como mínimo {floor} por 1.000.",
+		"credits": "Cuando el saldo se agota, un crédito de nube comprado añade {amount}. {count, plural, one {Tienes # crédito comprado.} other {Tienes # créditos comprados.}}",
+		"buy": "Añadir {amount} por {price}",
+		"siteTitle": "Almacén de búsqueda para tu propio sitio",
+		"siteIntro": "Si tienes tu propia instalación de esta aplicación, puede usar el almacén de búsqueda de este sitio. Crea una clave, introdúcela en tu sitio en Admin → Claves → Búsqueda y mantén aquí un saldo prepagado.",
+		"siteName": "Nombre de tu sitio",
+		"siteAddress": "Su dirección (opcional)",
+		"makeKey": "Crear mi clave",
+		"newKey": "Clave nueva",
+		"keyStarts": "clave {prefix}…",
+		"keyOnce": "Tu clave, mostrada una sola vez. Una clave nueva anula la anterior.",
+		"failed": "No ha funcionado. Inténtalo de nuevo."
 	}
 }

@@ -8,6 +8,7 @@
  * (lib/clip/links/table.ts), and the clip_links tool's op why answers every
  * link between two moments, one per reason (lib/clip/links/why.ts).
  */
+import "./helpers/store-account";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";

@@ -253,6 +253,32 @@ async function mergeLocalLibraryHits(
 }
 
 /**
+ * Add the account's cards that mean what was searched for
+ * (packages/actioneditor-editor/services/account-meaning-search.ts). The
+ * server's media_search matches words, labels and looks; the cards' meaning
+ * is asked with a vector only a browser makes, so the Director's search
+ * gets it here, as the Sources search box does. Nothing is added when the
+ * search asked for other matchers only, for files only, or failed.
+ */
+async function mergeAccountMeaningHits(tool: string, args: Record<string, unknown>, run: McpToolRun, signal?: AbortSignal): Promise<McpToolRun> {
+	if (tool !== "media_search" || !run.ok || args.moments === false) return run;
+	const q = typeof args.q === "string" ? args.q.trim() : "";
+	if (!q) return run;
+	if (Array.isArray(args.sources) && args.sources.length > 0 && !args.sources.includes("meaning")) return run;
+	const { searchAccountCardsByMeaning } = await import("@/packages/actioneditor-editor/services/account-meaning-search");
+	// The Director reads each line before it uses it, so it is also given possible matches when nothing sure was found.
+	const found = await searchAccountCardsByMeaning(q, signal, { possible: true });
+	const only = Array.isArray(args.fileIds) && args.fileIds.length > 0 ? new Set(args.fileIds.map(String)) : null;
+	const from = typeof args.fromSec === "number" && Number.isFinite(args.fromSec) ? args.fromSec : null;
+	const to = typeof args.toSec === "number" && Number.isFinite(args.toSec) ? args.toSec : null;
+	const moments = found.moments.filter((m) => (!only || only.has(m.fileId)) && (from === null || m.t1 >= from) && (to === null || m.t0 <= to));
+	if (!moments.length) return run;
+	const { mediaSearchOutputOf, mergeFoundMoments } = await import("./look");
+	const merged = mergeFoundMoments(mediaSearchOutputOf(run.detail ? parseDetail(run.detail, tool) : null), moments);
+	return { ...run, summary: userSummary(tool, true, merged), detail: `${tool}: ${clip(merged)}` };
+}
+
+/**
  * Where a saved-template render from the chat runs (directorRenderPlace): the
  * template open in the editor on screen renders here as it stands; one this tab
  * must not load (another template over the editor on screen, or one the editor
@@ -488,7 +514,7 @@ export async function runDirectorMcpTool(
 			if (local && LIBRARY_SEARCH_TOOLS.has(tool)) {
 				const server = await runServerTool(tool, args, opts);
 				const merged = await mergeLocalLibraryHits(tool, args, server, local.run).catch(() => server);
-				return merged;
+				return mergeAccountMeaningHits(tool, args, merged, opts.signal).catch(() => merged);
 			}
 		}
 		if (!getEditorHost().director.accountTools) {

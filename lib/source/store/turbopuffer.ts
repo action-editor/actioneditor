@@ -12,6 +12,9 @@
  * and a search names the pass that did not run. Writes are always sent.
  */
 
+import { currentStoreAccount, currentStoreUser, resolveNamespace, storeMeter } from "./account";
+import { HOSTED_STORE_PAUSE_MS, pauseHostedStore, storeEndpoint, storeKeyed } from "./endpoint";
+
 type Env = Record<string, string | undefined>;
 
 function flagOn(raw: string | undefined): boolean {
@@ -21,12 +24,12 @@ function flagOn(raw: string | undefined): boolean {
 
 /** SOURCE_STORE_WRITE=1 with a key set: kinds that are still dual-written also go to the store. */
 export function sourceStoreWriteOn(env: Env = process.env): boolean {
-	return flagOn(env.SOURCE_STORE_WRITE) && Boolean((env.TURBOPUFFER_API_KEY ?? "").trim());
+	return flagOn(env.SOURCE_STORE_WRITE) && storeKeyed(env);
 }
 
-/** A key is set: the kinds that live only in the store (look-alike windows) can be written and read. */
+/** A store is set (a key of its own, or a hosted one: ./endpoint.ts): the kinds that live only in the store (look-alike windows) can be written and read. */
 export function sourceStoreReady(env: Env = process.env): boolean {
-	return Boolean((env.TURBOPUFFER_API_KEY ?? "").trim());
+	return storeKeyed(env);
 }
 
 /** Queries one request may carry, and the most rows one query returns (the service's limits). */
@@ -130,22 +133,36 @@ export async function storeRequest(
 	const env = opts.env ?? process.env;
 	const method = opts.method ?? "POST";
 	const read = isStoreRead(method, path);
-	const key = (env.TURBOPUFFER_API_KEY ?? "").trim();
-	if (!key) {
+	const at = storeEndpoint(env);
+	if (!at) {
 		// A search names the pass that did not run; a save fails, as it always has.
 		if (read) throw new StoreUnavailableError("the vector store is not set up on this server (TURBOPUFFER_API_KEY is not set)", null);
 		throw new Error("TURBOPUFFER_API_KEY is not set");
 	}
-	const region = (env.TURBOPUFFER_REGION ?? "aws-us-east-1").trim();
+	// The account's own namespace of this name (./account.ts): refused when the work was done for nobody.
+	const own = resolveNamespace(namespace);
+	// A site that passes its store's cost on to users (lib/store-billing): a person whose search storage is used up
+	// goes on as one with no store. Only their own work is held back; a removal never is.
+	const who = { account: currentStoreAccount() as string, userId: currentStoreUser() };
+	const removal = !read && body !== null && typeof body === "object" && "delete_by_filter" in body && !("upsert_rows" in body);
+	const counting = storeMeter();
+	if (counting?.refuse && who.userId && !removal) {
+		const why = await counting.refuse({ account: who.account, userId: who.userId }, read ? "read" : "write");
+		if (why) {
+			if (read) throw new StoreUnavailableError(why, null);
+			throw new Error(why);
+		}
+	}
 	const trial = read && opts.failFast !== false ? breaker.admit() : 0;
 	const started = Date.now();
+	const sent = body === undefined ? "" : JSON.stringify(body);
 	let res: Response;
 	let text: string;
 	try {
-		res = await (opts.fetch ?? fetch)(`https://${region}.turbopuffer.com/v2/namespaces/${namespace}${path}`, {
+		res = await (opts.fetch ?? fetch)(`${at.base}/v2/namespaces/${own}${path}`, {
 			method,
-			headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-			body: body === undefined ? undefined : JSON.stringify(body),
+			headers: { Authorization: `Bearer ${at.key}`, "Content-Type": "application/json" },
+			body: body === undefined ? undefined : sent,
 			signal: AbortSignal.timeout(STORE_TIMEOUT_MS),
 		});
 		text = await res.text();
@@ -153,12 +170,28 @@ export async function storeRequest(
 		breaker.settle(read, trial, isStoreRetryable(e) ? "failed" : "unknown", e);
 		throw e;
 	}
+	if (at.kind === "hosted" && res.status === 402) {
+		// The hosted store's balance is used up (lib/store-hosting): not an outage, so the breaker is told it answered,
+		// and this install goes on as one with no store until it is asked again (./endpoint.ts).
+		breaker.settle(read, trial, "answered");
+		pauseHostedStore();
+		const why = "the hosted search store's balance is used up: add to it on the site that hosts it, or set a turbopuffer key of your own";
+		if (read) throw new StoreUnavailableError(why, Date.now() + HOSTED_STORE_PAUSE_MS);
+		throw new Error(why);
+	}
 	if (!res.ok) {
 		const error = new Error(`turbopuffer ${method} ${namespace}${path} ${res.status}: ${text.slice(0, 300)}`);
 		breaker.settle(read, trial, statusOutcome(res.status, read), error);
 		throw error;
 	}
 	breaker.settle(read, trial, "answered");
+	if (counting?.used && method === "POST") {
+		try {
+			counting.used({ ...who, kind: path.startsWith("/query") ? "query" : removal ? "delete" : "write", bytes: sent.length });
+		} catch {
+			// Counting never fails a request the store answered.
+		}
+	}
 	return { ms: Date.now() - started, json: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
 }
 

@@ -28,6 +28,7 @@ import { checkRecords } from "../lib/source/store/records";
 import { bundleStore, evidenceIn, findCards, makeSequence, openCard, recordRows, type SourceStore } from "../lib/source/store/store";
 import { turbopufferStore } from "../lib/source/store/store/tpuf";
 import { resetStoreBreaker, type StoreFetch, storeRequest } from "../lib/source/store/turbopuffer";
+import { useTrialAccount } from "./store-account";
 import { compareSets, reportText } from "./store-baselines/compare";
 import { buildRecords, readDump, scopeOf } from "./store-baselines/dump";
 import { assertDevOrganization, OrgGuardError } from "./store-baselines/org-guard";
@@ -110,6 +111,7 @@ async function main() {
 		process.exitCode = 1;
 		return;
 	}
+	useTrialAccount(argv);
 	const n = Math.max(1, Math.min(50, Number(flag("files") ?? 20) || 20));
 	const repeat = Math.max(1, Math.min(5, Number(flag("repeat") ?? 3) || 3));
 

@@ -5,6 +5,7 @@
  * the same rows the table-by-table path inserts; on any error, and with the
  * flag off, it writes table by table as before.
  */
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,8 +19,21 @@ import {
 	type VisionIndexChunk,
 } from "../lib/source/vision/persist";
 import { FACE_MODEL } from "../lib/source/vision/shared/models";
-import { storeLog, withStore } from "./helpers/look-store";
+import { storeLog as sharedStoreLog, withStore } from "./helpers/look-store";
 import { schemaColumn, schemaFunction, schemaPrivileges } from "./helpers/schema-sql";
+
+
+/** The namespaces the store's requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** The helper's store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function storeLog(tick?: () => number) {
+	const store = sharedStoreLog(tick);
+	const fetch: typeof store.fetch = (url, init) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -336,6 +350,9 @@ test("the chunk's vectors go to the source store before any row, with the record
 		const { client, calls } = fakeClient();
 		await persistChunk(client, CHUNK, store);
 		assert.equal(store.requests.length, 2, "one request a kind");
+		// Each to the account's own namespace, never the shared name.
+		assert.ok(sentTo.has(ns("source-face-v1")) && sentTo.has(ns("source-appearance-v1")));
+		assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)), [...sentTo].join(", "));
 		for (const [namespace, table, dim] of [
 			["source-face-v1", "source_face_embeddings", 512],
 			["source-appearance-v1", "source_appearance_embeddings", 384],

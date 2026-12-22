@@ -40,6 +40,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addressKey, aliasesOf, canonicalOfMany, removeAlias, type SourceAlias } from "@/lib/source/identity";
 import { isEntityVisionProvider } from "@/lib/source/vision/entity-refs";
+import { fanOutTo } from "./fan-out";
+import { holdersFor, holdersOfFile } from "./holder-copy";
 import { splitWrittenNote } from "./mark-note";
 import { readPeople, readSpeakers } from "./people";
 import {
@@ -664,6 +666,35 @@ async function syncRecords(
 	return { records: built.records.length, written, removed: stale.length, refused: built.refused, refusals: built.refusals, note: built.note };
 }
 
+/** `syncRecords`' answer when no account holds the file: nothing was written, and nothing is wrong. */
+const NOT_HELD = "no account holds the file in the store; its records are written when someone indexes it or makes it searchable";
+
+/**
+ * `syncRecords` once for every account that holds the file (./holder-copy.ts):
+ * the person this write is done for holds it from now on. Each holder's
+ * namespaces end up with exactly the built records. Answers the counts of the
+ * first holder (the rows are the same for all), with every holder's writes
+ * and removals added up; null as `syncRecords` does, or when nobody holds it.
+ */
+async function syncForHolders(
+	db: Db,
+	store: SourceStore,
+	built: Built,
+	canonicalId: string,
+	opts: RecordWriteOptions,
+): Promise<{ records: number; written: number; removed: number; refused: number; refusals: RecordRefusal[]; note: string | null } | null> {
+	if (built.empty) return null;
+	const keys = await holdersFor(db, canonicalId, { env: opts.env, fetch: opts.fetch });
+	if (!keys.length) return { records: 0, written: 0, removed: 0, refused: built.refused, refusals: built.refusals, note: NOT_HELD };
+	let out = null as Awaited<ReturnType<typeof syncRecords>>;
+	await fanOutTo(keys, async () => {
+		const done = await syncRecords(store, built, canonicalId);
+		if (!done) return;
+		out = out ? { ...out, written: out.written + done.written, removed: out.removed + done.removed } : done;
+	});
+	return out;
+}
+
 /**
  * After the store holds the records: the extension point, the marks settled,
  * then (SOURCE_CARD_VECTORS) the card meaning vectors, kept on the mark of the
@@ -724,7 +755,7 @@ export async function writeFileRecords(db: Db, address: RecordAddress, opts: Rec
 			if (!aliases.some((a) => a.offsetMs > 0)) {
 				const source = await sourceOf(db, aliases, address);
 				const built = await buildAddressRecords(db, source, ref.canonicalId, opts);
-				const done = await syncRecords(store, built, ref.canonicalId);
+				const done = await syncForHolders(db, store, built, ref.canonicalId, opts);
 				if (!done) {
 					skip("no address of the file holds rows; whatever records it has are kept until its last address is forgotten");
 				} else {
@@ -751,7 +782,7 @@ export async function writeFileRecords(db: Db, address: RecordAddress, opts: Rec
 					aliases.filter((a) => addressKey(a) !== addressKey(address)),
 				);
 				const built = await buildSplitRecords(db, sources, ref.canonicalId, opts);
-				const done = await syncRecords(store, built, ref.canonicalId);
+				const done = await syncForHolders(db, store, built, ref.canonicalId, opts);
 				if (!done) {
 					skip("no part of the split file holds rows; whatever records it has are kept until its last address is forgotten");
 				} else {
@@ -1043,7 +1074,8 @@ export async function forgetAddressRecords(db: Db, files: readonly RecordAddress
 		const aliases = await aliasesOf(db, ref.canonicalId);
 		const others = aliases.filter((a) => addressKey(a) !== addressKey(address));
 		if (!others.length) {
-			await store.deleteFileRecords(ref.canonicalId);
+			// Every account that holds the file loses its copy; the holds go with the file's identity row (dropFile).
+			await fanOutTo(await holdersOfFile(db, ref.canonicalId), () => store.deleteFileRecords(ref.canonicalId));
 			// The file's bundle goes with its records. Only while bundle writing is on: with it off no
 			// bundle is being written and a delete would only add a storage listing to every forget.
 			// Turning the flag off after bundles were written leaves them for the orphan check.

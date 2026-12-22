@@ -13,7 +13,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 import { tableMissing } from "@/lib/training/types";
 import { claimPath } from "./claim-rules";
 import { claimable } from "./claims";
-import { accessForUser, PRODUCT_COLS, productCredits, toProduct } from "./store";
+import type { ProductStorage } from "./types";
+import { accessForUser, PRODUCT_COLS, productCredits, productStorage, toProduct } from "./store";
 import {
 	type AccessProductRow,
 	accessProductId,
@@ -52,7 +53,7 @@ export async function findProduct(raw: string): Promise<AccessProductRow | null>
 }
 
 /** What the product opens, by name. A course or board not published yet is not named. */
-export async function includesOf(product: AccessProductRow, credits: number): Promise<CheckoutInclude[]> {
+export async function includesOf(product: AccessProductRow, credits: number, storage: ProductStorage = { account: 0, site: 0 }): Promise<CheckoutInclude[]> {
 	const out: CheckoutInclude[] = [];
 	if (product.unlocks.includes("everything")) out.push({ kind: "everything" });
 	if (product.unlocks.includes("training:all")) out.push({ kind: "training" });
@@ -68,6 +69,8 @@ export async function includesOf(product: AccessProductRow, credits: number): Pr
 		for (const r of (data ?? []) as Array<{ title: string }>) out.push({ kind, title: r.title });
 	}
 	if (credits > 0) out.push({ kind: "credits", count: credits });
+	if (storage.account > 0) out.push({ kind: "storage", dollars: storage.account });
+	if (storage.site > 0) out.push({ kind: "siteStorage", dollars: storage.site });
 	return out;
 }
 
@@ -78,8 +81,9 @@ export async function checkoutPage(raw: string, userId: string | null): Promise<
 	// Keys entered on the setup page decide which payment methods are on.
 	await applyStoredSettings();
 	const credits = (await productCredits([product.id])).get(product.id) ?? 0;
+	const storage = (await productStorage([product.id])).get(product.id.toLowerCase()) ?? { account: 0, site: 0 };
 	const [includes, access, user, canClaim, names] = await Promise.all([
-		includesOf(product, credits),
+		includesOf(product, credits, storage),
 		accessForUser(userId),
 		userId ? getServiceSupabase().from("users").select("email").eq("id", userId).maybeSingle() : null,
 		claimable(product.id),
@@ -96,7 +100,8 @@ export async function checkoutPage(raw: string, userId: string | null): Promise<
 		},
 		canBuy: product.on_sale && methodsForEntry(catalogEntryForProduct(product)).length > 0,
 		includes,
-		held: credits === 0 && holdsAll(access, product.unlocks),
+		// Credits and search storage are used up, so a product that adds either can be bought again.
+		held: credits === 0 && storage.account + storage.site === 0 && holdsAll(access, product.unlocks),
 		signedIn: userId !== null,
 		email: guestCheckoutEmail((user?.data as { email?: string | null } | null)?.email),
 		claimPath: canClaim ? claimPath({ id: product.id, link_name: names.get(product.id.toLowerCase()) }) : null,

@@ -41,6 +41,8 @@
 export const STORE_READERS = ["transcript", "cards", "links", "details", "search", "similar", "related", "hubs"] as const;
 export type StoreReader = (typeof STORE_READERS)[number];
 
+import { storeKeyed } from "./endpoint";
+
 type Env = Record<string, string | undefined>;
 
 function listed(raw: string | undefined): Set<string> {
@@ -52,7 +54,8 @@ function listed(raw: string | undefined): Set<string> {
 	);
 }
 
-const keyed = (env: Env): boolean => Boolean((env.TURBOPUFFER_API_KEY ?? "").trim());
+/** A store is set: a turbopuffer key of the install's own, or a hosted store's key (./endpoint.ts). */
+const keyed = (env: Env): boolean => storeKeyed(env);
 
 /** lib/source/store/turbopuffer.ts sourceStoreWriteOn, without its import. */
 function writing(env: Env): boolean {

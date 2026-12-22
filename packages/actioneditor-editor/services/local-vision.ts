@@ -13,7 +13,7 @@
  * (lib/media/search/fuse.ts). Nothing here talks to a server.
  */
 
-import { meaningMatchScore } from "@/lib/cards/meaning";
+import { MEANING_POSSIBLE_SCORE, meaningMatchScore, possibleMeaningSnippet } from "@/lib/cards/meaning";
 import { browserAiText } from "@/lib/i18n/page-text";
 import type { FrameDescription, TimelineFrame } from "@/lib/clip/timeline";
 import type { VisionSource } from "@/lib/source/vision/details-shape";
@@ -539,15 +539,23 @@ export function rankClipMoments(
 		.map((m) => ({ t0: m.t0, t1: m.t1 + CLIP_STILL_SEC, score: m.score }));
 }
 
-/** The query as a CLIP vector, with the family leased for the moment. Null when the model cannot load. */
-async function embedQuery(query: string): Promise<Float32Array | null> {
+/**
+ * The query as a CLIP vector, with the family leased for the moment. Null when the model cannot load.
+ * `quiet`: a search nobody pressed a button for (a search box as it is typed in). It never asks to
+ * download CLIP: with no model on this computer there is no vector, and the search goes by words.
+ */
+async function embedQuery(query: string, opts: { quiet?: boolean } = {}): Promise<Float32Array | null> {
 	// On a phone CLIP loads only when its browser can hold it (lib/device/local-ai-fit.ts);
 	// otherwise the search goes on with the words and labels.
 	if (phoneRefusal("clip")) return null;
 	try {
+		const { askClipDownload, clipLoaded } = await import("./browser-clip/client");
+		if (opts.quiet && !clipLoaded()) {
+			const [{ downloadAllowed }, { clipDownloadTarget }] = await Promise.all([import("@/lib/browser-ai/download-consent"), import("@/lib/browser-ai/model-downloads")]);
+			if (!(await downloadAllowed(clipDownloadTarget()))) return null;
+		}
 		// CLIP's download is asked about first; after a no the search goes on without it.
-		const { askClipDownload } = await import("./browser-clip/client");
-		await askClipDownload();
+		else await askClipDownload();
 		const { acquire } = await import("@/lib/browser-ai/model-manager");
 		const lease = await acquire("clip", { reason: "local vision search", priority: "interactive" });
 		try {
@@ -1572,12 +1580,16 @@ export type LocalSearchRecord = Pick<LocalSourceRecord, "transcript" | "transcri
 export interface LocalSearchDeps {
 	listLocalSourceVision: () => Promise<Array<{ id: string; name: string; vision: LocalVisionIndex | null }>>;
 	readLocalSource: (id: string) => Promise<LocalSearchRecord | null>;
-	/** The query as a CLIP vector, or null when the model cannot load. */
-	embedQuery: (query: string) => Promise<Float32Array | null>;
+	/** The query as a CLIP vector, or null when the model cannot load (or, `quiet`, is not on this computer). */
+	embedQuery: (query: string, opts?: { quiet?: boolean }) => Promise<Float32Array | null>;
 	/** One kind of a file's vectors from the vectors store (local-sources' fileVectors), read only when a match needs them. */
 	fileVectors: (fileId: string, kind: LocalVectorKind, stamp?: string) => Promise<LocalVectorBlock | null>;
 	/** Cards that mean what the query means, from the vectors kept in this browser (./local-card-meaning.ts). None when no file has them or the model is not here. */
-	searchMeaning: (query: string, fileIds?: readonly string[]) => Promise<Array<{ fileId: string; t0: number; t1: number; score: number; snippet: string }>>;
+	searchMeaning: (
+		query: string,
+		fileIds?: readonly string[],
+		opts?: { possible?: boolean },
+	) => Promise<Array<{ fileId: string; t0: number; t1: number; score: number; snippet: string; possible?: true }>>;
 }
 
 function searchDeps(deps: Partial<LocalSearchDeps> | undefined): LocalSearchDeps {
@@ -1591,7 +1603,8 @@ function searchDeps(deps: Partial<LocalSearchDeps> | undefined): LocalSearchDeps
 			// With other parts stood in for (a test), nothing of this browser's is read.
 			(deps
 				? async () => []
-				: async (query, fileIds) => (await (await import("./local-card-meaning")).searchLocalMeaningByWords(query, { limit: 24, ...(fileIds ? { fileIds } : {}) })).hits),
+				: async (query, fileIds, opts) =>
+						(await (await import("./local-card-meaning")).searchLocalMeaningByWords(query, { limit: 24, ...(fileIds ? { fileIds } : {}), ...(opts?.possible ? { possible: true } : {}) })).hits),
 	};
 }
 
@@ -1616,6 +1629,10 @@ export interface LocalLibrarySearchOptions {
 	limit?: number;
 	/** Also match what the stills look like (CLIP), which otherwise runs only when no words matched. */
 	visual?: boolean;
+	/** Also offer weak matches by meaning when nothing reaches the floor, each marked in its line: for a reader that judges them (the AI Director), never a search box. */
+	possibleMeaning?: boolean;
+	/** Never ask to download CLIP for this search: stills are matched only when the model is already on this computer. */
+	quiet?: boolean;
 	/** Matchers to run; all of them when absent. */
 	sources?: MatchSource[];
 	/** Only moments touching fromSec..toSec on the file's clock; null is open. */
@@ -1766,7 +1783,7 @@ export async function searchLocalLibrary(
 	// outcome is known before this returns (no job to poll).
 	let visual: VisualOutcome | undefined;
 	if (allow("visual") && clips.length && (opts.visual || raw.length === 0)) {
-		const vector = await d.embedQuery(q).catch(() => null);
+		const vector = await d.embedQuery(q, { quiet: opts.quiet === true }).catch(() => null);
 		if (vector) {
 			const reader = vectorReader(d);
 			for (const { id, vision } of clips) {
@@ -1797,8 +1814,11 @@ export async function searchLocalLibrary(
 	// something else. Only for files whose cards were made searchable by meaning; never asks for the model.
 	if (allow("meaning")) {
 		const known = new Set(files.map((f) => f.id));
-		for (const m of await d.searchMeaning(q, opts.fileIds?.length ? opts.fileIds : undefined).catch(() => [])) {
-			if (known.has(m.fileId)) raw.push(rawHit(m.fileId, "meaning", m.t0, m.t1, meaningMatchScore(m.score), m.snippet));
+		for (const m of await d.searchMeaning(q, opts.fileIds?.length ? opts.fileIds : undefined, { possible: opts.possibleMeaning === true }).catch(() => [])) {
+			if (!known.has(m.fileId)) continue;
+			// A possible match (under the floor, for a reader that judges it) says so in its line and ranks under every sure one.
+			if (m.possible) raw.push(rawHit(m.fileId, "meaning", m.t0, m.t1, MEANING_POSSIBLE_SCORE, possibleMeaningSnippet(m.snippet)));
+			else raw.push(rawHit(m.fileId, "meaning", m.t0, m.t1, meaningMatchScore(m.score), m.snippet));
 		}
 	}
 	const from = typeof opts.fromSec === "number" && Number.isFinite(opts.fromSec) ? opts.fromSec : null;

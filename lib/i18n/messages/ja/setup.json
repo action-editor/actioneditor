@@ -5,7 +5,7 @@
 		"open": "セットアップを開く"
 	},
 	"title": "セットアップ",
-	"intro": "このインストールの支払いとメールのプロバイダーです。このページはオーナーだけに表示されます。",
+	"intro": "このインストールの支払いとメールのプロバイダー、および検索ストアです。このページはオーナーだけに表示されます。",
 	"ownerOnly": "このページはこのインストールのオーナー向けです。開くには、サインインに使うメールアドレスを環境変数 <code>ADMIN_EMAILS</code>（カンマ区切りのリスト）に追加して、再デプロイしてください。",
 	"back": "設定に戻る",
 	"storage": {
@@ -17,7 +17,8 @@
 	"coreHeading": "使用するプロバイダー",
 	"kind": {
 		"payment": "支払い",
-		"email": "メール"
+		"email": "メール",
+		"search": "検索ストア"
 	},
 	"source": {
 		"environment": "環境で設定済み",
@@ -65,13 +66,28 @@
 		"resendNoDomain": "Resend が API キーを受け付けましたが、まだ認証済みのドメインがないため、ご自身のアドレスにしか送信できません。",
 		"resendRestricted": "Resend が API キーを受け付けました（送信専用の可能性があり、ドメインは確認していません）。",
 		"resendRefused": "Resend が API キーを拒否しました（{status}）。",
-		"resendUnreachable": "Resend に接続できませんでした。"
+		"resendUnreachable": "Resend に接続できませんでした。",
+		"turbopufferNotSet": "TURBOPUFFER_API_KEY が設定されていません。",
+		"turbopufferBadRegion": "「{region}」は turbopuffer のリージョンではありません。",
+		"turbopufferAccepted": "turbopuffer が {region} でキーを受け付けました。",
+		"turbopufferRefused": "turbopuffer が {region} でキーを拒否しました（{status}）。読み取り、書き込み、一覧表示の権限が必要です。",
+		"turbopufferUnreachable": "turbopuffer に接続できませんでした。",
+		"hostedStoreNotSet": "ホスト型ストアのキーが設定されていません。",
+		"hostedStoreUnused": "ご自身の turbopuffer キーが設定されているため、ホスト型ストアは使われません。",
+		"hostedStoreBadAddress": "ホストするサイトのアドレスは https:// で始まる必要があります。",
+		"hostedStoreUnreachable": "ホストするサイトから応答がありませんでした。",
+		"hostedStoreOff": "そのサイトは検索ストアをホストしていません。",
+		"hostedStoreRefused": "ホストするサイトがこのキーを受け付けませんでした。",
+		"hostedStoreEmpty": "キーは受け付けられましたが、残高（${balance}）がなくなり、{hours} 時間分が保存されています。ホストするサイトで残高を追加してください。",
+		"hostedStoreAccepted": "キーは受け付けられました。残高：${balance}。保存：{hours} 時間。"
 	},
 	"providers": {
 		"paypal": "支払い方法：月額プランは PayPal のサブスクリプション、単発購入（Monetize With Ads）は PayPal の注文として扱い、Monetize With Ads の販売ページでのサインイン不要の購入にも対応します。各支払いをコアの支払い機能に報告し、付与するプランはコア側が管理します。",
 		"stripe": "支払い方法：Stripe Checkout によるカード支払いで、購入シートに埋め込まれます。月額プランは Stripe のサブスクリプション、単発購入は一回払いで、どちらもカタログの価格です。各支払いをコアの支払い機能に報告し、付与するプランはコア側が管理します。",
 		"resend": "アプリ自身が送るメール（チームの席の通知、前払い月のリマインダー）の送信手段と、バウンスをコアに報告する Webhook です。",
-		"agentcash": "/api/agent にある AI エージェント向けの従量課金 API（ShotStack のレンダリングを、x402 または MPP 経由で1回ごとに USDC で支払い）であり、支払い方法でもあります：ブラウザーのウォレットまたはエージェント（/api/agent/checkout）から USDC で支払うプランで、月額プランは前払いの月として扱います。各支払いをコアの支払い機能に報告します。"
+		"agentcash": "/api/agent にある AI エージェント向けの従量課金 API（ShotStack のレンダリングを、x402 または MPP 経由で1回ごとに USDC で支払い）であり、支払い方法でもあります：ブラウザーのウォレットまたはエージェント（/api/agent/checkout）から USDC で支払うプランで、月額プランは前払いの月として扱います。各支払いをコアの支払い機能に報告します。",
+		"turbopuffer": "アカウントに保存されたファイルの検索ストアです。カード、話された内容と映っている内容、そして意味や見た目から場面を見つけるベクトルを保持します。自分のキーを設定すると、このインストールはそれらを自分の turbopuffer アカウントに保存します。",
+		"hosted-store": "自分の turbopuffer キーを持たないサイトのための、別の Action Editor サイトの検索ストアです。そのサイトはこのサイトの記録をほかと分けて保存し、インデックス、保存、検索の分を前払い残高から差し引きます。ご自身の turbopuffer キーが設定されている場合は、そちらが使われます。"
 	},
 	"webhooks": {
 		"paypal": "PAYPAL_WEBHOOK_ID を使った PayPal の verify-webhook-signature API",
@@ -102,6 +118,10 @@
 		"MPP_SECRET_KEY": "任意。MPP（Tempo）のシークレット。未設定の場合は受取人から決まります。",
 		"MPP_OPERATOR_KEY": "任意。受取人の秘密鍵。MPP のセッションルートを有効にします。",
 		"KV_REST_API_URL": "任意。Replay/SIWX のストア。実際のトラフィックの前に設定することをおすすめします。",
-		"KV_REST_API_TOKEN": "任意。そのストアのトークン。"
+		"KV_REST_API_TOKEN": "任意。そのストアのトークン。",
+		"TURBOPUFFER_API_KEY": "自分の組織の turbopuffer API キー。名前空間の読み取り、書き込み、一覧表示の権限が必要です。",
+		"TURBOPUFFER_REGION": "任意：名前空間を置くリージョン（既定は aws-us-east-1）。一度だけ選んでください。変更してもレコードは移動しません。",
+		"SOURCE_STORE_HOSTED_KEY": "ホストするサイトがこのサイト用に作成したキーです。aest_ で始まり、そのサイトでは一度だけ表示されます。",
+		"SOURCE_STORE_HOSTED_URL": "任意：ストアをホストするサイトのアドレス。空欄にすると Action Editor プロジェクトのサイトを使います。"
 	}
 }

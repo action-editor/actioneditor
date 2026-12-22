@@ -23,6 +23,7 @@
  *   pnpm exec tsx --test test/source-store-card-vectors.test.ts
  */
 
+import "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -309,7 +310,10 @@ test("the routes: signed in, the file reachable by this account, and off while t
 	const route = read("app/api/cards/vectors/route.ts");
 	assert.equal(route.match(/const userId = await linkRequestUser\(\);\s*if \(!userId\) return Response\.json\(\{ error: "Unauthorized" \}, \{ status: 401 \}\);/g)?.length, 2);
 	assert.equal(route.match(/await assertFileReachable\(supabase, userId, /g)?.length, 2, "before either reads or writes the store");
-	assert.equal(route.match(/if \(!sourceCardVectorsOn\(\)\) return /g)?.length, 2);
+	// Off while the switch is; with no store the tab is told to keep the vectors itself, and a save is refused.
+	// A person whose search storage is used up (lib/store-billing) is answered as on a site with no store.
+	assert.equal(route.match(/const place = await cardMeaningPlaceFor\(userId, "write", cardMeaningPlace\(\)\);\s*if \(place === "off"\) return /g)?.length, 2);
+	assert.match(route, /if \(place === "browser"\) return Response\.json\(\{ error: [^}]+\}, \{ status: 409 \}\);/);
 	assert.ok(route.indexOf("assertFileReachable(supabase, userId, { provider, fileId, sourceId: typeof body") < route.indexOf("saveOwnCardVectors(supabase"));
 	// The work is the tab's: the service asks, embeds here, saves, and asks again.
 	const service = read("packages/actioneditor-editor/services/cards-meaning.ts");

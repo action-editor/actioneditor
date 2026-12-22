@@ -5,7 +5,7 @@
 		"open": "Abrir a configuração"
 	},
 	"title": "Configuração",
-	"intro": "Os provedores de pagamento e de e-mail desta instalação. Só o proprietário vê esta página.",
+	"intro": "Os provedores de pagamento e de e-mail desta instalação, e o seu armazenamento de busca. Só o proprietário vê esta página.",
 	"ownerOnly": "Esta página é para o proprietário desta instalação. Para abri-la, adicione o e-mail com que você entra à variável de ambiente <code>ADMIN_EMAILS</code> (uma lista separada por vírgulas) e faça o deploy de novo.",
 	"back": "Voltar às configurações",
 	"storage": {
@@ -17,7 +17,8 @@
 	"coreHeading": "Quais provedores são usados",
 	"kind": {
 		"payment": "Pagamento",
-		"email": "E-mail"
+		"email": "E-mail",
+		"search": "Armazenamento de busca"
 	},
 	"source": {
 		"environment": "Definida no ambiente",
@@ -65,13 +66,28 @@
 		"resendNoDomain": "O Resend aceitou a chave de API, mas nenhum domínio foi verificado ainda, então ele só pode enviar para o seu próprio endereço.",
 		"resendRestricted": "O Resend aceitou a chave de API (talvez ela só possa enviar; os domínios não foram verificados).",
 		"resendRefused": "O Resend recusou a chave de API ({status}).",
-		"resendUnreachable": "Não foi possível acessar o Resend."
+		"resendUnreachable": "Não foi possível acessar o Resend.",
+		"turbopufferNotSet": "TURBOPUFFER_API_KEY não está definida.",
+		"turbopufferBadRegion": "“{region}” não é uma região do turbopuffer.",
+		"turbopufferAccepted": "O turbopuffer aceitou a chave em {region}.",
+		"turbopufferRefused": "O turbopuffer recusou a chave em {region} ({status}). Ela precisa poder ler, escrever e listar.",
+		"turbopufferUnreachable": "Não foi possível contatar o turbopuffer.",
+		"hostedStoreNotSet": "Nenhuma chave do armazenamento hospedado está definida.",
+		"hostedStoreUnused": "Há uma chave turbopuffer sua definida, por isso o armazenamento hospedado não é usado.",
+		"hostedStoreBadAddress": "O endereço do site anfitrião deve começar com https://.",
+		"hostedStoreUnreachable": "O site anfitrião não respondeu.",
+		"hostedStoreOff": "Esse site não hospeda um armazenamento de pesquisa.",
+		"hostedStoreRefused": "O site anfitrião não aceitou esta chave.",
+		"hostedStoreEmpty": "A chave é aceita, mas o saldo (${balance}) acabou e {hours} horas estão guardadas. Adicione saldo no site anfitrião.",
+		"hostedStoreAccepted": "A chave é aceita. Saldo: ${balance}. Guardado: {hours} horas."
 	},
 	"providers": {
 		"paypal": "Um método de pagamento: planos mensais como assinaturas do PayPal e compras avulsas (Monetize With Ads) como pedidos do PayPal, incluindo o pagamento sem login na página de vendas do Monetize With Ads. Ele informa cada pagamento aos pagamentos do núcleo, que cuidam do plano concedido.",
 		"stripe": "Um método de pagamento: pagamentos com cartão pelo Stripe Checkout, embutido na janela de pagamento. Planos mensais são assinaturas do Stripe e compras avulsas são pagamentos únicos, ambos pelo preço do catálogo. Ele informa cada pagamento aos pagamentos do núcleo, que cuidam do plano concedido.",
 		"resend": "O serviço de envio dos e-mails que o próprio app manda (o aviso de vaga na equipe, os lembretes de meses pré-pagos) e o webhook que informa as devoluções ao núcleo.",
-		"agentcash": "Uma API paga por chamada para agentes de IA em /api/agent (renderizações do ShotStack, pagas por chamada em USDC via x402 ou MPP) e um método de pagamento: planos pagos em USDC por uma carteira no navegador ou por um agente (/api/agent/checkout), com planos mensais como meses pré-pagos. Ele informa cada pagamento aos pagamentos do núcleo."
+		"agentcash": "Uma API paga por chamada para agentes de IA em /api/agent (renderizações do ShotStack, pagas por chamada em USDC via x402 ou MPP) e um método de pagamento: planos pagos em USDC por uma carteira no navegador ou por um agente (/api/agent/checkout), com planos mensais como meses pré-pagos. Ele informa cada pagamento aos pagamentos do núcleo.",
+		"turbopuffer": "O armazenamento de busca dos arquivos guardados nas contas: os cartões, o que foi dito e visto, e os vetores que encontram um momento pelo significado ou pela aparência. Com uma chave própria, esta instalação os guarda na sua conta do turbopuffer.",
+		"hosted-store": "O armazenamento de pesquisa de outro site Action Editor, para um site sem chave turbopuffer própria. Esse site guarda os registros deste site separados de todos os outros e cobra de um saldo pré-pago o que é indexado, guardado e pesquisado. Uma chave turbopuffer sua, quando definida, é usada no lugar."
 	},
 	"webhooks": {
 		"paypal": "A API verify-webhook-signature do PayPal com PAYPAL_WEBHOOK_ID",
@@ -102,6 +118,10 @@
 		"MPP_SECRET_KEY": "Opcional. Secret do MPP (Tempo); derivado do recebedor quando não definido.",
 		"MPP_OPERATOR_KEY": "Opcional. Chave privada do recebedor; ativa as rotas de sessão do MPP.",
 		"KV_REST_API_URL": "Opcional. Armazenamento de replay/SIWX; recomendado antes de tráfego real.",
-		"KV_REST_API_TOKEN": "Opcional. Token desse armazenamento."
+		"KV_REST_API_TOKEN": "Opcional. Token desse armazenamento.",
+		"TURBOPUFFER_API_KEY": "Uma chave de API do turbopuffer da sua própria organização. Ela precisa poder ler, escrever e listar namespaces.",
+		"TURBOPUFFER_REGION": "Opcional: a região onde ficam os namespaces (padrão aws-us-east-1). Escolha uma única vez: os registros não se movem com ela.",
+		"SOURCE_STORE_HOSTED_KEY": "A chave que o site anfitrião criou para este site. Começa com aest_ e é mostrada lá uma única vez.",
+		"SOURCE_STORE_HOSTED_URL": "Opcional: o endereço do site que hospeda o armazenamento. Deixe vazio para usar o site do projeto Action Editor."
 	}
 }

@@ -23,6 +23,7 @@
  *   pnpm exec tsx --test test/source-records-export.test.ts
  */
 
+import { ns as accountNs, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -50,7 +51,20 @@ import { ArgsError, DEFAULT_PACE, parseExportArgs } from "../scripts/source-bund
 import { identityDb } from "./helpers/identity-db";
 import { memoryDb } from "./helpers/look-store";
 import { ADDRESS, type Fixture, fixture } from "./helpers/source-store-fixture";
-import { passes, textStore } from "./helpers/text-store";
+import { passes, textStore as sharedTextStore } from "./helpers/text-store";
+
+
+/** The namespaces the store's requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** The helper's store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function textStore() {
+	const store = sharedTextStore();
+	const fetch: typeof store.fetch = (url, init) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
 
 type Rec = Record<string, unknown>;
 
@@ -263,14 +277,15 @@ async function world() {
 	const fetch: StoreFetch = async (url, init) => {
 		const body = init.body ? (JSON.parse(String(init.body)) as Rec) : {};
 		if (body.aggregate_by) {
-			const ns = /\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "";
+			// By the name the code gave: the account's prefix is left off, as the stand-in keeps its rows.
+			const ns = /\/v2\/namespaces\/(?:a[0-9a-f]{24}-)?([^/?]+)/.exec(url)?.[1] ?? "";
 			if (!fake.namespaces().includes(ns)) return new Response("namespace not found", { status: 404 });
 			return new Response(JSON.stringify({ aggregations: { n: fake.rows(ns).filter((r) => passes(r, body.filters)).length } }), { status: 200 });
 		}
 		return fake.fetch(url, init);
 	};
 	const upsert = (namespace: string, list: Rec[]) =>
-		fake.fetch(`https://aws-us-east-1.turbopuffer.com/v2/namespaces/${namespace}`, { method: "POST", body: JSON.stringify({ upsert_rows: list }) });
+		fake.fetch(`https://aws-us-east-1.turbopuffer.com/v2/namespaces/${accountNs(namespace)}`, { method: "POST", body: JSON.stringify({ upsert_rows: list }) });
 	const key = await storeFileKey(ADDRESS.provider, ADDRESS.fileId);
 	await upsert(PERSON_NAMESPACE.face, clone(fx.facePeople));
 	await upsert(PERSON_NAMESPACE.appearance, clone(fx.appearancePeople));
@@ -308,6 +323,9 @@ test("one file exported through the records writer: the ledger balances, is kept
 	assert.ok(ledger.canonicalId);
 	assert.equal(ledger.write.refused, 0);
 	assert.equal(ledger.write.records, ledger.write.written, "a first export writes every record");
+	// Written to, and counted in, the account's own namespaces, never the shared names.
+	assert.ok(sentTo.has(accountNs("source-text-v1")) && sentTo.has(accountNs(PERSON_NAMESPACE.face)));
+	assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)), [...sentTo].join(", "));
 	const total = LEDGER_PASS_NAMES.reduce((s, n) => s + ledger.passes[n].held, 0);
 	assert.equal(total, ledger.write.records);
 	assert.equal(

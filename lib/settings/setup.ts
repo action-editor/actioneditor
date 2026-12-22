@@ -1,5 +1,6 @@
 /**
- * What the setup page shows: each payment and email provider, the settings it
+ * What the setup page shows: each payment and email provider and the search
+ * store, the settings it
  * needs and where each one comes from. Pure: the manifests
  * (`integrations/<id>/manifest.ts`) say what a provider needs; the caller
  * passes the environment and the names the setup page has stored.
@@ -26,8 +27,8 @@ export function settingsMode(env: Record<string, string | undefined> = process.e
 	return (env[SETTINGS_KEY_ENV]?.trim().length ?? 0) >= SETTINGS_KEY_MIN_LENGTH ? "database" : "environment";
 }
 
-/** The kinds of provider the setup page covers. */
-const SETUP_KINDS: readonly IntegrationManifest["kind"][] = ["payment", "email"];
+/** The kinds of provider the setup page covers: payments, email, and the search store (an install's own turbopuffer key). */
+const SETUP_KINDS: readonly IntegrationManifest["kind"][] = ["payment", "email", "search"];
 
 /**
  * Integrations of another kind that are also a payment method

@@ -3,6 +3,7 @@
  * does (lib/source/store/forget.ts), and a request never asks a namespace
  * for more query slots than it has (lib/source/store/turbopuffer.ts).
  */
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,7 +50,7 @@ test("queries are cut into requests that fit the slots, in order", () => {
 });
 
 test("matching many people sends no request over the slots and still answers each in order", async () => {
-	const store = memoryStore();
+	const store = accountStore();
 	const opts = { env: ON, fetch: store.fetch };
 	const file = { provider: "SharedStorage", fileId: "f1" };
 	await putPeople("face", file, Array.from({ length: 12 }, (_, i) => ({ cluster: i, tSec: i, count: 3, embedding: axis(512, i) })), opts);
@@ -59,8 +60,20 @@ test("matching many people sends no request over the slots and still answers eac
 	assert.deepEqual(asked, [8, 4]);
 });
 
-async function seeded() {
+/** The namespaces the requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** A store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function accountStore() {
 	const store = memoryStore();
+	const fetch = (url: string, init: RequestInit) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
+
+async function seeded() {
+	const store = accountStore();
 	const opts = { env: ON, fetch: store.fetch };
 	const files = [
 		{ provider: "SharedStorage", fileId: "gone" },
@@ -111,6 +124,9 @@ test("a deleted file's records leave every namespace, then its rows go; other fi
 	const n = await forgetFile(db.client as SupabaseClient, { fileId: "gone", providers: ["SharedStorage", "HighLevel"] }, opts);
 	assert.equal(n, 1);
 	assert.deepEqual(held(), [2, 2, 2, 2, 2, 2], "its voices too");
+	// Every write and removal named the account's own namespaces, never the shared names.
+	for (const s of [LOOK_NAMESPACE, ...Object.values(DETECTION_NAMESPACE), ...Object.values(PERSON_NAMESPACE), SPEAKER_NAMESPACE]) assert.ok(sentTo.has(ns(s)), s);
+	assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)));
 	assert.deepEqual(db.tables.source_vision_index.map((r) => r.provider_file_id), ["kept", "catalog"]);
 	assert.equal(db.tables.source_segment_index.length, 0);
 	assert.equal(db.tables.source_face_embeddings.length, 2);

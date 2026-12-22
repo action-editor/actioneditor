@@ -84,6 +84,8 @@ export interface MomentHit {
 	matchedOn: MatchSource[];
 	snippet: string;
 	stillUrl?: string | null;
+	/** A weak match by meaning, under the floor (lib/cards/meaning.ts): its line says so, and a reader decides whether it fits. */
+	possible?: boolean;
 	/** A matcher that covers most of the file, as one row (see FuseOptions.coverage). */
 	standing?: boolean;
 	/** On a standing moment: 0..1 of the file that matched. */

@@ -44,6 +44,7 @@ const stats = (xs: number[]) => {
 async function main() {
 	const look = await import("@/lib/source/store/look");
 	const { storeRequest } = await import("@/lib/source/store/turbopuffer");
+	(await import("./store-account")).useTrialAccount();
 	const sides: Record<"tab" | "box", Side> = {
 		tab: JSON.parse(readFileSync(join(DIR, "tab-windows.json"), "utf8")),
 		box: JSON.parse(readFileSync(join(DIR, "box-windows.json"), "utf8")),

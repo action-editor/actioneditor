@@ -1,3 +1,4 @@
+import { ns } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -471,7 +472,10 @@ function failing(
 ) {
 	let failed = 0;
 	const wrapped = async (url: string, init: RequestInit) => {
-		const namespace = /\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "";
+		// Every request names the account's own namespace (helpers/store-account.ts); `fails` is asked by the name the code gave.
+		const sent = /\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "";
+		const namespace = sent.replace(/^a[0-9a-f]{24}-/, "");
+		assert.equal(sent, ns(namespace), "a request to a shared namespace");
 		if (!fails(namespace, String(init.body ?? ""))) return fetch(url, init);
 		failed += 1;
 		if (how === "timeout") throw new DOMException("The operation was aborted due to timeout", "TimeoutError");

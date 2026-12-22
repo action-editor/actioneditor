@@ -8,6 +8,7 @@
  * supabase/schema.sql; these tests use fakes for the database and the
  * Worker's globals.
  */
+import "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

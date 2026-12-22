@@ -30,6 +30,7 @@
  *   pnpm exec tsx --test test/source-store-split-write.test.ts
  */
 
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
@@ -381,8 +382,20 @@ interface World {
 	db: SupabaseClient;
 }
 
+/** The namespaces the requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** A store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function accountStore(): ReturnType<typeof textStore> {
+	const store = textStore();
+	const fetch: typeof store.fetch = (url, init) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
+
 const upsert = (fake: ReturnType<typeof textStore>, namespace: string, rows: Rec[]) =>
-	fake.fetch(`https://aws-us-east-1.turbopuffer.com/v2/namespaces/${namespace}`, { method: "POST", body: JSON.stringify({ upsert_rows: rows }) });
+	fake.fetch(`https://aws-us-east-1.turbopuffer.com/v2/namespaces/${ns(namespace)}`, { method: "POST", body: JSON.stringify({ upsert_rows: rows }) });
 
 /** Part 1's rows as the database keeps them (test/source-store-write.test.ts tablesOf). */
 function headTables(fx: Fixture): Tables {
@@ -418,7 +431,7 @@ function headTables(fx: Fixture): Tables {
 /** The three parts in the database, their people and voices in the store, joined to part 1's file at their starts. */
 async function world(): Promise<World> {
 	const { fx } = await fixture();
-	const fake = textStore();
+	const fake = accountStore();
 	const identity = identityDb();
 	const tables = headTables(fx);
 	for (const [a, n] of [
@@ -509,6 +522,9 @@ test("a pass on a later part writes the whole file from every part's rows and se
 	const want = await expected(w, canonical);
 	assert.ok(want.length > 4000, `${want.length} records`);
 	sameRecords(await held(w, canonical), want, "the store");
+	// Every request named the account's own namespaces, never the shared names.
+	assert.ok(sentTo.has(ns(TEXT_NAMESPACE)));
+	assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)), [...sentTo].join(", "));
 	for (const a of [ADDRESS, PART2, PART3]) {
 		const mark = markOf(w, a);
 		assert.equal(mark?.due_at, null, `${a.fileId} settled`);
@@ -570,7 +586,7 @@ test("a failed write keeps every part due with its try counted, and the sweep wr
 	await markRecordsDue(w.db, [ADDRESS, PART2]);
 	let down = true;
 	const flaky: StoreFetch = (url, init) =>
-		down && url.endsWith(`/v2/namespaces/${TEXT_NAMESPACE}`) && init.method === "POST"
+		down && url.endsWith(`/v2/namespaces/${ns(TEXT_NAMESPACE)}`) && init.method === "POST"
 			? Promise.resolve(new Response("upstream failed", { status: 503 }))
 			: w.fake.fetch(url, init);
 	const { lines } = await warnings(() => on(flaky, () => recordsAfterPass(w.db, [PART3], "part 3's index")));

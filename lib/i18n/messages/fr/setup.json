@@ -5,7 +5,7 @@
 		"open": "Ouvrir la configuration"
 	},
 	"title": "Configuration",
-	"intro": "Les fournisseurs de paiement et d’e-mail de cette installation. Seul son propriétaire voit cette page.",
+	"intro": "Les fournisseurs de paiement et d’e-mail de cette installation, et son magasin de recherche. Seul son propriétaire voit cette page.",
 	"ownerOnly": "Cette page est réservée au propriétaire de cette installation. Pour l’ouvrir, ajoutez votre e-mail de connexion à la variable d’environnement <code>ADMIN_EMAILS</code> (une liste séparée par des virgules) et redéployez.",
 	"back": "Retour aux paramètres",
 	"storage": {
@@ -17,7 +17,8 @@
 	"coreHeading": "Fournisseurs utilisés",
 	"kind": {
 		"payment": "Paiement",
-		"email": "E-mail"
+		"email": "E-mail",
+		"search": "Magasin de recherche"
 	},
 	"source": {
 		"environment": "Définie dans l’environnement",
@@ -65,13 +66,28 @@
 		"resendNoDomain": "Resend a accepté la clé d’API, mais aucun domaine n’est encore vérifié : il ne peut donc envoyer qu’à votre propre adresse.",
 		"resendRestricted": "Resend a accepté la clé d’API (elle ne peut peut-être qu’envoyer ; ses domaines n’ont pas été vérifiés).",
 		"resendRefused": "Resend a refusé la clé d’API ({status}).",
-		"resendUnreachable": "Impossible de joindre Resend."
+		"resendUnreachable": "Impossible de joindre Resend.",
+		"turbopufferNotSet": "TURBOPUFFER_API_KEY n’est pas définie.",
+		"turbopufferBadRegion": "« {region} » n’est pas une région turbopuffer.",
+		"turbopufferAccepted": "turbopuffer a accepté la clé dans {region}.",
+		"turbopufferRefused": "turbopuffer a refusé la clé dans {region} ({status}). Elle doit pouvoir lire, écrire et lister.",
+		"turbopufferUnreachable": "turbopuffer est injoignable.",
+		"hostedStoreNotSet": "Aucune clé d'index hébergé n'est définie.",
+		"hostedStoreUnused": "Une clé turbopuffer à vous est définie : l'index hébergé n'est pas utilisé.",
+		"hostedStoreBadAddress": "L'adresse du site hébergeur doit commencer par https://.",
+		"hostedStoreUnreachable": "Le site hébergeur n'a pas répondu.",
+		"hostedStoreOff": "Ce site n'héberge pas d'index de recherche.",
+		"hostedStoreRefused": "Le site hébergeur n'a pas accepté cette clé.",
+		"hostedStoreEmpty": "La clé est acceptée, mais le solde ({balance} $) est épuisé et {hours} heures sont conservées. Ajoutez du solde sur le site hébergeur.",
+		"hostedStoreAccepted": "La clé est acceptée. Solde : {balance} $. Conservé : {hours} heures."
 	},
 	"providers": {
 		"paypal": "Un moyen de paiement : les forfaits mensuels sous forme d’abonnements PayPal et les achats ponctuels (Monetize With Ads) sous forme de commandes PayPal, y compris le paiement sans connexion sur la page de vente Monetize With Ads. Il signale chaque paiement aux paiements du cœur, qui gèrent le forfait accordé.",
 		"stripe": "Un moyen de paiement : paiements par carte via Stripe Checkout, intégré à la fenêtre de paiement. Les forfaits mensuels sont des abonnements Stripe et les achats ponctuels des paiements uniques, tous au prix du catalogue. Il signale chaque paiement aux paiements du cœur, qui gèrent le forfait accordé.",
 		"resend": "Le service d’envoi des e-mails que l’application envoie elle-même (l’avis de place d’équipe, les rappels de mois prépayés), et le webhook qui signale les rebonds au cœur.",
-		"agentcash": "Une API payée à l’appel pour les agents IA sur /api/agent (rendus ShotStack, payés à l’appel en USDC via x402 ou MPP), et un moyen de paiement : forfaits payés en USDC depuis un portefeuille du navigateur ou par un agent (/api/agent/checkout), les forfaits mensuels sous forme de mois prépayés. Il signale chaque paiement aux paiements du cœur."
+		"agentcash": "Une API payée à l’appel pour les agents IA sur /api/agent (rendus ShotStack, payés à l’appel en USDC via x402 ou MPP), et un moyen de paiement : forfaits payés en USDC depuis un portefeuille du navigateur ou par un agent (/api/agent/checkout), les forfaits mensuels sous forme de mois prépayés. Il signale chaque paiement aux paiements du cœur.",
+		"turbopuffer": "Le magasin de recherche des fichiers conservés dans les comptes : les cartes, ce qui a été dit et vu, et les vecteurs qui retrouvent un moment par son sens ou son apparence. Avec votre propre clé, cette installation les conserve dans votre compte turbopuffer.",
+		"hosted-store": "L'index de recherche d'un autre site Action Editor, pour un site sans clé turbopuffer à lui. Ce site garde les enregistrements de ce site à part de tous les autres et débite un solde prépayé pour ce qui est indexé, conservé et recherché. Une clé turbopuffer à vous, si elle est définie, est utilisée à la place."
 	},
 	"webhooks": {
 		"paypal": "L’API verify-webhook-signature de PayPal avec PAYPAL_WEBHOOK_ID",
@@ -102,6 +118,10 @@
 		"MPP_SECRET_KEY": "Facultatif. Secret MPP (Tempo) ; déduit du bénéficiaire si non défini.",
 		"MPP_OPERATOR_KEY": "Facultatif. Clé privée du bénéficiaire ; active les routes de session MPP.",
 		"KV_REST_API_URL": "Facultatif. Stockage replay/SIWX ; recommandé avant un vrai trafic.",
-		"KV_REST_API_TOKEN": "Facultatif. Jeton de ce stockage."
+		"KV_REST_API_TOKEN": "Facultatif. Jeton de ce stockage.",
+		"TURBOPUFFER_API_KEY": "Une clé d’API turbopuffer de votre propre organisation. Elle doit pouvoir lire, écrire et lister les espaces de noms.",
+		"TURBOPUFFER_REGION": "Facultatif : la région où se trouvent les espaces de noms (par défaut aws-us-east-1). Choisissez-la une seule fois : les enregistrements ne la suivent pas.",
+		"SOURCE_STORE_HOSTED_KEY": "La clé que le site hébergeur a créée pour ce site. Elle commence par aest_ et n'y est affichée qu'une fois.",
+		"SOURCE_STORE_HOSTED_URL": "Facultatif : l'adresse du site qui héberge l'index. Laissez vide pour utiliser le site du projet Action Editor."
 	}
 }

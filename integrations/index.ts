@@ -26,6 +26,8 @@ import resend from "./resend/manifest";
 import s3 from "./s3/manifest";
 import shotstack from "./shotstack/manifest";
 import stripe from "./stripe/manifest";
+import hostedStore from "./hosted-store/manifest";
+import turbopuffer from "./turbopuffer/manifest";
 import uploadPost from "./upload-post/manifest";
 import webhookPublisher from "./webhook-publisher/manifest";
 import wordpress from "./wordpress/manifest";
@@ -55,6 +57,8 @@ export const INTEGRATIONS: readonly IntegrationManifest[] = [
 	s3,
 	shotstack,
 	stripe,
+	turbopuffer,
+	hostedStore,
 	uploadPost,
 	webhookPublisher,
 	wordpress,

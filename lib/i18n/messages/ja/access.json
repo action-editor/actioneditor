@@ -63,7 +63,9 @@
 		"affiliateTitle": "購入ページへの直接リンク",
 		"affiliateHint": "それぞれ、あなたのコード付きで1つの商品の購入ページを開きます。",
 		"affiliateCopy": "{name} のリンクをコピー",
-		"claim": "別の場所で購入済みですか？利用を開始する"
+		"claim": "別の場所で購入済みですか？利用を開始する",
+		"storage": "アカウント用の検索ストレージ ${amount} 分",
+		"siteStorage": "ホスト型検索ストアに ${amount} を追加"
 	},
 	"claim": {
 		"title": "{name} を利用する",
@@ -113,5 +115,28 @@
 			"codeUsed": "そのコードはすでに使われています。",
 			"tooMany": "試行回数が多すぎます。10 分待ってからもう一度お試しください。"
 		}
+	},
+	"searchStorage": {
+		"title": "検索ストレージ",
+		"intro": "ファイルを検索できるようにすると、その記録がこのサイトの検索ストアに保存されます。無料分を超えると、インデックス作成・保存・検索の費用がこの残高から引かれます。残高がなくなっても、検索は単語で続けられ、新しいカードのベクトルはブラウザーに保存されます。",
+		"balance": "残高 {balance}",
+		"kept": "{hours, plural, other {# 時間分を保存中}}",
+		"month": "今月: インデックス {indexed} 時間、{searches, plural, other {検索 # 回}}、請求 {charged}。",
+		"usedUp": "検索ストレージを使い切りました。意味によるインデックス作成と検索を続けるには、残高を追加してください。",
+		"free": "無料: {hours, plural, other {# 時間分の保存}}と月 {searches, plural, other {# 回の検索}}。",
+		"priceIndexed": "インデックスする動画・音声 1 時間ごとに {price}。",
+		"priceKept": "保存 1 時間ごとに月 {price}。",
+		"priceSearch": "ライブラリ 1 時間ごとに検索 1,000 回あたり {price}、1,000 回あたり最低 {floor}。",
+		"credits": "残高がなくなると、購入済みクラウドクレジット 1 つで {amount} が追加されます。{count, plural, other {購入済みクレジットは # 個です。}}",
+		"buy": "{price} で {amount} を追加",
+		"siteTitle": "ご自身のサイト用の検索ストア",
+		"siteIntro": "このアプリをご自身で運用している場合、このサイトの検索ストアを利用できます。キーを作成し、ご自身のサイトの Admin → Keys → Search に入力して、ここで前払い残高を維持してください。",
+		"siteName": "サイト名",
+		"siteAddress": "アドレス（任意）",
+		"makeKey": "キーを作成",
+		"newKey": "新しいキー",
+		"keyStarts": "キー {prefix}…",
+		"keyOnce": "キーは一度だけ表示されます。新しいキーを作ると古いキーは使えなくなります。",
+		"failed": "うまくいきませんでした。もう一度お試しください。"
 	}
 }

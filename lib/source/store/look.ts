@@ -15,6 +15,7 @@
  * window belongs to a provider file, not to an account.
  */
 
+import { fanOut } from "./fan-out";
 import { STORE_MAX_ROWS, type StoreFetch, type StoreRow, storeQuery, storeRequest, storeUpsert } from "./turbopuffer";
 
 export const LOOK_NAMESPACE = "source-look-clip-v1";
@@ -77,7 +78,7 @@ export async function lookRecords(provider: string, fileId: string, windows: Loo
 }
 
 /** Write a file's windows to the store. Throws when the store refuses them. */
-export async function putLookWindows(
+async function putLookWindowsHere(
 	provider: string,
 	fileId: string,
 	windows: LookWindow[],
@@ -265,4 +266,9 @@ export async function countLookWindows(provider: string, fileId: string, opts: {
 	);
 	const n = (json.aggregations as { n?: unknown } | undefined)?.n;
 	return typeof n === "number" ? n : 0;
+}
+
+/** `putLookWindowsHere` for every account that holds the file, the current person's included (./fan-out.ts). */
+export async function putLookWindows(...a: Parameters<typeof putLookWindowsHere>): ReturnType<typeof putLookWindowsHere> {
+	return fanOut({ provider: a[0], fileId: a[1] }, () => putLookWindowsHere(...a));
 }

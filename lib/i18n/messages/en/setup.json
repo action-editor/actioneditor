@@ -5,7 +5,7 @@
 		"open": "Open setup"
 	},
 	"title": "Setup",
-	"intro": "The payment and email providers of this install. Only its owner sees this page.",
+	"intro": "The payment and email providers of this install, and its search store. Only its owner sees this page.",
 	"ownerOnly": "This page is for the owner of this install. To open it, add your sign-in email to the <code>ADMIN_EMAILS</code> environment variable (a comma list) and redeploy.",
 	"back": "Back to settings",
 	"storage": {
@@ -17,7 +17,8 @@
 	"coreHeading": "Which providers are used",
 	"kind": {
 		"payment": "Payment",
-		"email": "Email"
+		"email": "Email",
+		"search": "Search store"
 	},
 	"source": {
 		"environment": "Set in the environment",
@@ -65,13 +66,28 @@
 		"resendNoDomain": "Resend accepted the API key, but no domain is verified yet, so it can only send to your own address.",
 		"resendRestricted": "Resend accepted the API key (it may only send; its domains were not checked).",
 		"resendRefused": "Resend refused the API key ({status}).",
-		"resendUnreachable": "Resend could not be reached."
+		"resendUnreachable": "Resend could not be reached.",
+		"turbopufferNotSet": "TURBOPUFFER_API_KEY is not set.",
+		"turbopufferBadRegion": "“{region}” is not a turbopuffer region.",
+		"turbopufferAccepted": "turbopuffer accepted the key in {region}.",
+		"turbopufferRefused": "turbopuffer refused the key in {region} ({status}). It needs to read, write and list.",
+		"turbopufferUnreachable": "turbopuffer could not be reached.",
+		"hostedStoreNotSet": "No hosted store key is set.",
+		"hostedStoreUnused": "A turbopuffer key of your own is set, so the hosted store is not used.",
+		"hostedStoreBadAddress": "The hosting site's address must start with https://.",
+		"hostedStoreUnreachable": "The hosting site did not answer.",
+		"hostedStoreOff": "That site does not host a search store.",
+		"hostedStoreRefused": "The hosting site did not accept this key.",
+		"hostedStoreEmpty": "The key is accepted, but the balance (${balance}) is used up and {hours} hours are kept. Add to the balance on the hosting site.",
+		"hostedStoreAccepted": "The key is accepted. Balance: ${balance}. Kept: {hours} hours."
 	},
 	"providers": {
 		"paypal": "A payment method: monthly plans as PayPal subscriptions and one-time purchases (Monetize With Ads) as PayPal orders, including the no-sign-in checkout on the Monetize With Ads sales page. It reports each payment to core payments, which owns the plan it grants.",
 		"stripe": "A payment method: card payments through Stripe Checkout, embedded in the checkout sheet. Monthly plans are Stripe subscriptions and one-time purchases single payments, both at the catalog's price. It reports each payment to core payments, which owns the plan it grants.",
 		"resend": "The transport for the email the app sends itself (the team seat notice, the prepaid month reminders), and the webhook that reports bounces back to the core.",
-		"agentcash": "A pay-per-call API for AI agents at /api/agent (ShotStack renders, paid per call in USDC over x402 or MPP), and a payment method: plans paid in USDC from a browser wallet or by an agent (/api/agent/checkout), monthly plans as prepaid months. It reports each payment to core payments."
+		"agentcash": "A pay-per-call API for AI agents at /api/agent (ShotStack renders, paid per call in USDC over x402 or MPP), and a payment method: plans paid in USDC from a browser wallet or by an agent (/api/agent/checkout), monthly plans as prepaid months. It reports each payment to core payments.",
+		"turbopuffer": "The search store for files kept in accounts: the cards, what was said and seen, and the vectors that find a moment by its meaning or its look. With a key of your own, this install keeps them in your turbopuffer account.",
+		"hosted-store": "The search store of another Action Editor site, for a site with no turbopuffer key of its own. That site keeps this site's records apart from everyone else's and charges a prepaid balance for what is indexed, kept and searched. A turbopuffer key of your own, when set, is used instead."
 	},
 	"webhooks": {
 		"paypal": "PayPal's verify-webhook-signature API against PAYPAL_WEBHOOK_ID",
@@ -102,6 +118,10 @@
 		"MPP_SECRET_KEY": "Optional. MPP (Tempo) secret; derived from the payee when unset.",
 		"MPP_OPERATOR_KEY": "Optional. Private key of the payee; enables MPP session routes.",
 		"KV_REST_API_URL": "Optional. Replay/SIWX store; recommended before real traffic.",
-		"KV_REST_API_TOKEN": "Optional. Token for that store."
+		"KV_REST_API_TOKEN": "Optional. Token for that store.",
+		"TURBOPUFFER_API_KEY": "A turbopuffer API key of your own organization. It needs to read, write and list namespaces.",
+		"TURBOPUFFER_REGION": "Optional: the region the namespaces live in (default aws-us-east-1). Choose it once: records do not move with it.",
+		"SOURCE_STORE_HOSTED_KEY": "The key the hosting site made for this site. It starts aest_ and is shown there once.",
+		"SOURCE_STORE_HOSTED_URL": "Optional: the address of the site that hosts the store. Leave empty to use the Action Editor project's own site."
 	}
 }

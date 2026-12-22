@@ -1,6 +1,7 @@
 import React from "react";
 import { useTranslations } from "use-intl";
 import { CreditPackOffers } from "@/components/credit-pack-offers";
+import { SearchStoragePanel } from "@/components/search-storage-panel";
 import { TeamSeatsPanel } from "@/components/team-seats-panel";
 import { UpgradePlanGrid } from "@/components/upgrade-plan-grid";
 import { plansOnSale } from "@/lib/plan/tiers";
@@ -28,6 +29,7 @@ export const PlanPanel: React.FC = () => {
 			</div>
 			<UpgradePlanGrid currentProductId={currentProductId} tone="editor" />
 			<CreditPackOffers />
+			<SearchStoragePanel />
 			<TeamSeatsPanel tone="editor" />
 		</div>
 	);

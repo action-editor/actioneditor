@@ -237,6 +237,9 @@
 			"gettingReady": "Preparando el modelo…",
 			"making": "Leyendo tarjetas… {done} de {total}",
 			"done": "{count, plural, one {# tarjeta ya se puede encontrar por su significado.} other {# tarjetas ya se pueden encontrar por su significado.}}",
+			"doneHere": "{count, plural, one {# tarjeta ya se puede encontrar por su significado en este navegador.} other {# tarjetas ya se pueden encontrar por su significado en este navegador.}} Se guardan aquí, no en el sitio.",
+			"doneHereCopied": "{count, plural, one {# tarjeta ya se puede encontrar por significado en este navegador.} other {# tarjetas ya se pueden encontrar por significado en este navegador.}} Se guardó una copia en {place} para que tus otros ordenadores puedan cargarla.",
+			"notInSearch": "{count, plural, one {Se guardó # tarjeta} other {Se guardaron # tarjetas}}, pero tus búsquedas no incluyen este archivo, así que no lo encontrarán desde aquí. Añade su carpeta a tus Fuentes y vuelve a buscar.",
 			"partial": "{made} listas. Quedan {left}; pulsa de nuevo para terminarlas.",
 			"failed": "No se pudieron preparar las tarjetas para buscar por significado"
 		}

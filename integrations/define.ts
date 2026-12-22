@@ -24,6 +24,8 @@ export type IntegrationKind =
 	| "dns"
 	| "marketing"
 	| "llm"
+	/** Where derived records and vectors are kept for search (turbopuffer). */
+	| "search"
 	/** People asking the site's team for help (HighLevel chat). */
 	| "support"
 	/** Building blocks for another product's automations (HighLevel workflow triggers and actions). */

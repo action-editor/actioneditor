@@ -48,9 +48,14 @@
  * (scripts/store-baselines/org-guard.ts). The database is the env file's: the
  * run reads source_files and source_file_aliases, and writes nothing there.
  *
- *   pnpm exec tsx scripts/source-store-orphans.ts --env <file> [--list | --go]
- *     [--after <key>] [--limit <n>] [--by aggregate|ids]
+ *   pnpm exec tsx scripts/source-store-orphans.ts --env <file> --accounts
+ *   pnpm exec tsx scripts/source-store-orphans.ts --env <file> --user <id>
+ *     [--list | --go] [--after <key>] [--limit <n>] [--by aggregate|ids]
  *     [--namespaces <a,b>] [--max-share <0..1>]
+ *
+ * Records are kept by account (lib/source/store/account.ts): a run goes
+ * through one account's namespaces, --user's; --accounts lists the accounts
+ * that hold records.
  *
  * test/source-store-orphans.test.ts covers it with a stand-in store.
  */
@@ -61,6 +66,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { canonicalFileKey } from "../lib/source/store/records/ids";
 import { CARD_NAMESPACE, TEXT_NAMESPACE } from "../lib/source/store/records/namespaces";
 import { type StoreFetch, storeRequest } from "../lib/source/store/turbopuffer";
+import { holdingAccounts, useAccountOf } from "./store-account";
 import { assertDevOrganization } from "./store-baselines/org-guard";
 
 type Env = Record<string, string | undefined>;
@@ -338,9 +344,12 @@ export async function findOrphans(opts: OrphanOptions): Promise<OrphanReport> {
 
 const USAGE = `scripts/source-store-orphans.ts: records in the source store that no file names any more.
 
-  pnpm exec tsx scripts/source-store-orphans.ts --env <file> [--list | --go] [--after <key>]
+  pnpm exec tsx scripts/source-store-orphans.ts --env <file> --accounts
+  pnpm exec tsx scripts/source-store-orphans.ts --env <file> --user <id> [--list | --go] [--after <key>]
     [--limit <n>] [--by aggregate|ids] [--namespaces <a,b>] [--max-share <0..1>]
 
+  --accounts    list the accounts that hold records, with how many files each holds
+  --user        the account to go through: records are kept by account, one account a run
   --env         the env file of one setup: TURBOPUFFER_API_KEY (a Dev organization's),
                 PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
   --list        report the orphans (the default); nothing is written
@@ -385,6 +394,15 @@ async function main(argv: string[]): Promise<number> {
 	if (!url || !key) throw new Error("the env file names no PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY");
 	console.log(`database: ${new URL(url).host} (read only)`);
 	const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+	if (has("accounts")) {
+		const accounts = await holdingAccounts(db);
+		for (const a of accounts) console.log(`${a.userId}\t${a.files} files\ta${a.accountKey}-*`);
+		console.log(`${accounts.length} accounts hold records; go through one with --user <id>`);
+		return 0;
+	}
+	if (!value("user")) throw new Error("--user <id> names the account to go through (--accounts lists them)");
+	useAccountOf(value("user"));
 
 	const go = has("go");
 	const report = await findOrphans({ db, env, namespaces, after: value("after") || null, limit, go, by, maxShare });

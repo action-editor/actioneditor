@@ -237,6 +237,9 @@
 			"gettingReady": "Getting the model ready…",
 			"making": "Reading cards… {done} of {total}",
 			"done": "{count, plural, one {# card can now be found by meaning.} other {# cards can now be found by meaning.}}",
+			"doneHere": "{count, plural, one {# card can now be found by meaning in this browser.} other {# cards can now be found by meaning in this browser.}} They are kept here, not on the site.",
+			"doneHereCopied": "{count, plural, one {# card can now be found by meaning in this browser.} other {# cards can now be found by meaning in this browser.}} A copy was saved to {place}, so your other computers can load it.",
+			"notInSearch": "{count, plural, one {# card was saved} other {# cards were saved}}, but your searches don't list this file, so they won't find it from here. Add its folder to your Sources, then search again.",
 			"partial": "{made} done. {left} are left; press again to finish them.",
 			"failed": "Couldn't make the cards searchable by meaning"
 		}

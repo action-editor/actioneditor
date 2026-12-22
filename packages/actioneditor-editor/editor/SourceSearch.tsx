@@ -280,7 +280,8 @@ async function searchThisComputer(query: string): Promise<LocalAnswer> {
 	const files = await listLocalSources();
 	if (files.length === 0) return { hits: [], moments: NO_MOMENTS };
 	const byId = new Map(files.map((f) => [f.id, f]));
-	const found = await searchLocalLibrary(query, { visual: true });
+	// Typed into a search box: stills are matched when CLIP is already here, and nobody is asked to download it.
+	const found = await searchLocalLibrary(query, { visual: true, quiet: true });
 	const hits: SourceSearchHit[] = [];
 	for (const r of found.results) {
 		const file = byId.get(r.fileId);
@@ -322,29 +323,11 @@ function withMeaningMoments(moments: ReadonlyMap<string, MomentHit[]>, found: re
 	return out;
 }
 
-/** A search's own meaning vector, made in this browser, asked of the account's cards. Empty on any failure: the words still match. */
+/** The account's cards that mean what the search means (services/account-meaning-search.ts). Empty on any failure: the words still match. */
 async function searchAccountMeaning(query: string, signal: AbortSignal): Promise<{ hits: SourceSearchHit[]; moments: MomentHit[] }> {
-	const none = { hits: [], moments: [] };
-	try {
-		const { embedMeaningQueryQuietly } = await import("../services/browser-text-embed/cards");
-		const got = await embedMeaningQueryQuietly(query, { signal });
-		if (!got.ok || signal.aborted) return none;
-		const bytes = new Uint8Array(new Float32Array(got.vector).buffer);
-		let packed = "";
-		for (const b of bytes) packed += String.fromCharCode(b);
-		const res = await fetch("/api/cards/search", {
-			method: "POST",
-			credentials: "same-origin",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ words: query, model: got.model, vector: btoa(packed) }),
-			signal,
-		});
-		if (!res.ok) return none;
-		const body = (await res.json()) as { results?: SearchApiResult[]; moments?: MomentHit[] };
-		return { hits: (body.results ?? []).map(remoteHit), moments: Array.isArray(body.moments) ? body.moments : [] };
-	} catch {
-		return none;
-	}
+	const { searchAccountCardsByMeaning } = await import("../services/account-meaning-search");
+	const found = await searchAccountCardsByMeaning(query, signal);
+	return { hits: (found.results as unknown as SearchApiResult[]).map(remoteHit), moments: found.moments };
 }
 
 type SearchAnswer = {

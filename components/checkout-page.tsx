@@ -60,6 +60,7 @@ export function IncludesList({ includes }: { includes: CheckoutInclude[] }) {
 		if (item.kind === "course") return t("course", { title: item.title });
 		if (item.kind === "board") return t("board", { title: item.title });
 		if (item.kind === "credits") return t("credits", { count: item.count });
+		if (item.kind === "storage" || item.kind === "siteStorage") return t(item.kind, { amount: item.dollars.toFixed(2) });
 		return t(item.kind);
 	};
 	if (includes.length === 0) return null;

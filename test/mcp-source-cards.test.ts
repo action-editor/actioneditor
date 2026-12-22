@@ -18,6 +18,7 @@
  *   pnpm exec tsx --test test/mcp-source-cards.test.ts
  */
 
+import "./helpers/store-account";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";

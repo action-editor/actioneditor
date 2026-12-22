@@ -10,7 +10,7 @@ import { refreshSiteSettings } from "@/lib/site/settings";
 import { productLinkNames } from "./checkout-page";
 import { adminClaims, CLAIMS_NEED_UPDATE, claimSettings, closeClaimOfGrant } from "./claims";
 import { claimPath, claimSettingsInput, NO_CLAIMS } from "./claim-rules";
-import { heldProductIds, PRODUCT_COLS, productCredits, toProduct } from "./store";
+import { heldProductIds, PRODUCT_COLS, productCredits, productStorage, toProduct } from "./store";
 import {
 	ACCESS_PRODUCT_PREFIX,
 	AccessInputError,
@@ -22,6 +22,7 @@ import {
 	catalogEntryForProduct,
 	checkProductShape,
 	cloudCreditsInput,
+	storageDollarsInput,
 	GRANT_NOTE_MAX,
 	linkNameInput,
 	nameInput,
@@ -99,9 +100,10 @@ export async function adminAccess(): Promise<Record<string, unknown>> {
 		if (tableMissing(products.error)) return { tablesMissing: true, products: [], grants: [], courses: [], boards: [], methods };
 		throw new Error(products.error.message);
 	}
-	const [counts, credits, linkNames, claiming, claims] = await Promise.all([
+	const [counts, credits, storage, linkNames, claiming, claims] = await Promise.all([
 		holdings(),
 		productCredits(),
+		productStorage(),
 		productLinkNames(),
 		claimSettings(),
 		adminClaims(),
@@ -120,6 +122,8 @@ export async function adminAccess(): Promise<Record<string, unknown>> {
 			return {
 				...p,
 				cloud_credits: credits.get(p.id) ?? 0,
+				store_dollars: storage.get(p.id.toLowerCase())?.account ?? 0,
+				store_site_dollars: storage.get(p.id.toLowerCase())?.site ?? 0,
 				productId: accessProductId(p.id),
 				link_name,
 				path: buyPath({ id: p.id, link_name }),
@@ -154,8 +158,12 @@ export async function createProduct(ownerId: string, body: Record<string, unknow
 	const { data: last } = await sb.from("access_products").select("position").order("position", { ascending: false }).limit(1).maybeSingle();
 	const cloudCredits = body.cloud_credits === undefined ? 0 : cloudCreditsInput(body.cloud_credits);
 	const billing = body.billing === undefined ? "one_time" : billingInput(body.billing);
-	const unlocks = body.unlocks === undefined ? (cloudCredits > 0 ? [] : ["everything"]) : unlocksInput(body.unlocks, { allowNone: cloudCredits > 0 });
-	checkProductShape({ unlocks, cloud_credits: cloudCredits, billing });
+	const storeDollars = body.store_dollars === undefined ? 0 : storageDollarsInput(body.store_dollars);
+	const storeSiteDollars = body.store_site_dollars === undefined ? 0 : storageDollarsInput(body.store_site_dollars);
+	// A product that adds credits or search storage need open nothing.
+	const adds = cloudCredits > 0 || storeDollars + storeSiteDollars > 0;
+	const unlocks = body.unlocks === undefined ? (adds ? [] : ["everything"]) : unlocksInput(body.unlocks, { allowNone: adds });
+	checkProductShape({ unlocks, cloud_credits: cloudCredits, billing, storage: storeDollars + storeSiteDollars });
 	const { data, error } = await sb
 		.from("access_products")
 		.insert({
@@ -165,17 +173,21 @@ export async function createProduct(ownerId: string, body: Record<string, unknow
 			billing,
 			unlocks,
 			...(cloudCredits > 0 ? { cloud_credits: cloudCredits } : {}),
+			...(storeDollars > 0 ? { store_dollars: storeDollars } : {}),
+			...(storeSiteDollars > 0 ? { store_site_dollars: storeSiteDollars } : {}),
 			on_sale: false,
 			position: Number((last as { position?: number } | null)?.position ?? -1) + 1,
 			created_by: ownerId,
 		})
 		.select("id")
 		.single();
+	if (error && /store_(site_)?dollars/.test(error.message)) throw new AccessInputError(STORAGE_NEEDS_UPDATE);
 	if (error) throw new Error(cloudCredits > 0 && /cloud_credits/.test(error.message) ? CREDITS_NEED_UPDATE : error.message);
 	return String((data as { id: string }).id);
 }
 
 const LINKS_NEED_UPDATE = "Link names need a database update first: Database → Check database → Update database. The link with the id works already.";
+const STORAGE_NEEDS_UPDATE = "Search storage products need a database update first: Database → Check database → Update database.";
 const CREDITS_NEED_UPDATE = "Credit packs need a database update first: Database → Check database → Update database.";
 
 export async function updateProduct(productId: unknown, body: Record<string, unknown>): Promise<boolean> {
@@ -185,6 +197,8 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 	if (body.amount !== undefined) changes.amount = amountInput(body.amount);
 	if (body.billing !== undefined) changes.billing = billingInput(body.billing);
 	if (body.cloud_credits !== undefined) changes.cloud_credits = cloudCreditsInput(body.cloud_credits);
+	if (body.store_dollars !== undefined) changes.store_dollars = storageDollarsInput(body.store_dollars);
+	if (body.store_site_dollars !== undefined) changes.store_site_dollars = storageDollarsInput(body.store_site_dollars);
 	if (body.link_name !== undefined) changes.link_name = linkNameInput(body.link_name);
 	const claim = claimSettingsInput(body);
 	Object.assign(changes, claim);
@@ -197,14 +211,28 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 	const current = currentRow ? toProduct(currentRow as Record<string, unknown>) : null;
 	const currentCredits = (await productCredits([pid])).get(pid) ?? 0;
 	const credits = (changes.cloud_credits as number | undefined) ?? currentCredits;
-	if (body.unlocks !== undefined) changes.unlocks = unlocksInput(body.unlocks, { allowNone: credits > 0 });
+	const currentStorage = (await productStorage([pid])).get(pid) ?? { account: 0, site: 0 };
+	const storageNow = {
+		account: (changes.store_dollars as number | undefined) ?? currentStorage.account,
+		site: (changes.store_site_dollars as number | undefined) ?? currentStorage.site,
+	};
+	const storage = storageNow.account + storageNow.site;
+	if (body.unlocks !== undefined) changes.unlocks = unlocksInput(body.unlocks, { allowNone: credits > 0 || storage > 0 });
 	if (current) {
 		checkProductShape({
 			unlocks: (changes.unlocks as string[] | undefined) ?? current.unlocks,
 			cloud_credits: credits,
 			billing: (changes.billing as "one_time" | "monthly" | undefined) ?? current.billing,
+			storage,
 		});
 	}
+	const storageChanged = storageNow.account !== currentStorage.account || storageNow.site !== currentStorage.site;
+	if (storageChanged && (await holdings()).get(pid)?.sold) {
+		// What a paid order added is read from the product: changing it would change what a late or repeated confirmation adds.
+		throw new AccessInputError("People have bought this product, so its search storage stays. Make a new product instead.");
+	}
+	if (changes.store_dollars === 0 && currentStorage.account === 0) delete changes.store_dollars;
+	if (changes.store_site_dollars === 0 && currentStorage.site === 0) delete changes.store_site_dollars;
 	if (changes.billing !== undefined || changes.cloud_credits !== undefined) {
 		// Billing decides how a payment grants, and a pack's credits are what its buyers hold: changing either
 		// under people who paid would change what they have.
@@ -223,6 +251,7 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 		if (/link_name/.test(error.message)) throw new AccessInputError(LINKS_NEED_UPDATE);
 	}
 	if (error && Object.keys(claim).length > 0 && /claim_/.test(error.message)) throw new AccessInputError(CLAIMS_NEED_UPDATE);
+	if (error && /store_(site_)?dollars/.test(error.message)) throw new AccessInputError(STORAGE_NEEDS_UPDATE);
 	if (error) throw new Error(changes.cloud_credits !== undefined && /cloud_credits/.test(error.message) ? CREDITS_NEED_UPDATE : error.message);
 	if (changes.on_sale !== undefined || changes.cloud_credits !== undefined) await packsChanged();
 	return (data ?? []).length > 0;

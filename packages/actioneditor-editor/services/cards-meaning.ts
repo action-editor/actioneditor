@@ -6,6 +6,10 @@
  * back, and ask again until none are left. The server makes no vector and
  * nothing starts this but the button. Each batch is saved as it lands, so
  * Stop keeps what was made and a second press picks up where it stopped.
+ *
+ * On an install with no search store the server answers `keep: "browser"`:
+ * the vectors are made the same way and stay in this browser
+ * (./account-card-meaning.ts), where a search reads them.
  */
 
 export interface MeaningFile {
@@ -26,11 +30,29 @@ export interface MeaningRunResult {
 	stored: number;
 	waiting: number;
 	stopped: boolean;
+	/** Set when the vectors were kept in this browser and not on the site (an account's file on an install with no search store). */
+	kept?: "browser";
+	/** The folder of the person's own a copy of browser-kept vectors was saved to, by its label. */
+	copiedTo?: string;
+	/** The person's searches do not list this file under either of its addresses: the vectors are saved, and a search of theirs will not find them. */
+	notInSearch?: boolean;
 }
 
 interface Ask extends MeaningState {
 	model: string | null;
 	texts: Array<{ id: string; text: string; textHash: string }>;
+	/** Set on an install with no search store: the vectors are kept in this browser under this owner name (./account-card-meaning.ts). */
+	browserOwner: string | null;
+	/** The address the person's searches read the file under, when it is the file's other one (lib/cards/search-address.ts). */
+	address: MeaningFile | null;
+	/** False: their searches list the file under neither address. */
+	inSearch: boolean | null;
+}
+
+/** The address the server worked at, when it names one. */
+function addressOf(raw: unknown): MeaningFile | null {
+	const a = (raw ?? {}) as { provider?: unknown; fileId?: unknown };
+	return typeof a.provider === "string" && a.provider && typeof a.fileId === "string" && a.fileId ? { provider: a.provider, fileId: a.fileId } : null;
 }
 
 const query = (file: MeaningFile) => {
@@ -41,7 +63,7 @@ const query = (file: MeaningFile) => {
 
 async function ask(file: MeaningFile, signal?: AbortSignal): Promise<Ask> {
 	const res = await fetch(`/api/cards/vectors?${query(file)}`, { credentials: "same-origin", signal });
-	const body = (await res.json().catch(() => null)) as (Partial<Ask> & { error?: string }) | null;
+	const body = (await res.json().catch(() => null)) as (Partial<Omit<Ask, "address">> & { error?: string; keep?: string; owner?: string; address?: unknown }) | null;
 	if (!res.ok) throw new Error(body?.error || "Couldn't read the cards");
 	return {
 		on: body?.on === true,
@@ -49,6 +71,9 @@ async function ask(file: MeaningFile, signal?: AbortSignal): Promise<Ask> {
 		texts: Array.isArray(body?.texts) ? body.texts : [],
 		cards: Number(body?.cards) || 0,
 		waiting: Number(body?.waiting) || 0,
+		browserOwner: body?.keep === "browser" && typeof body.owner === "string" && body.owner ? body.owner : null,
+		address: addressOf(body?.address),
+		inSearch: typeof body?.inSearch === "boolean" ? body.inSearch : null,
 	};
 }
 
@@ -57,7 +82,9 @@ const LOCAL = "Local";
 /** How many of a file's cards still lack a meaning vector. A file on this computer is answered here (./local-card-meaning.ts). */
 export async function readMeaningState(file: MeaningFile, signal?: AbortSignal): Promise<MeaningState> {
 	if (file.provider === LOCAL) return (await import("./local-card-meaning")).localMeaningState(file.fileId);
-	const { on, cards, waiting } = await ask(file, signal);
+	const first = await ask(file, signal);
+	if (first.on && first.browserOwner) return (await import("./account-card-meaning")).accountMeaningState(first.browserOwner, first.address ?? file, signal);
+	const { on, cards, waiting } = first;
 	return { on, cards, waiting };
 }
 
@@ -85,13 +112,19 @@ export async function makeFileMeaning(
 	let total = 0;
 	// A batch the server keeps none of (its cards changed under us) is asked for once more, then left.
 	let empty = 0;
+	// Said with the result when the person's searches do not list the file: the screen then does not claim the cards can be found.
+	let notInSearch = false;
+	const out = (r: MeaningRunResult): MeaningRunResult => (notInSearch ? { ...r, notInSearch: true } : r);
 	for (;;) {
-		if (signal?.aborted) return { stored, waiting, stopped: true };
+		if (signal?.aborted) return out({ stored, waiting, stopped: true });
 		const next = await ask(file, signal);
+		notInSearch = next.inSearch === false;
+		// No search store on this site: made and kept in this browser, nothing sent back. Filed under the address the searches read.
+		if (next.on && next.browserOwner) return out({ ...(await (await import("./account-card-meaning")).makeAccountMeaning(next.browserOwner, next.address ?? file, opts)), kept: "browser" });
 		waiting = next.waiting;
 		total = Math.max(total, stored + next.waiting);
 		opts.onProgress?.(stored, total);
-		if (!next.on || !next.model || next.texts.length === 0) return { stored, waiting, stopped: false };
+		if (!next.on || !next.model || next.texts.length === 0) return out({ stored, waiting, stopped: false });
 		const { embedTexts } = await import("./browser-text-embed/client");
 		let made: Awaited<ReturnType<typeof embedTexts>>;
 		try {
@@ -100,7 +133,7 @@ export async function makeFileMeaning(
 				{ kind: "passage", signal },
 			);
 		} catch (err) {
-			if (signal?.aborted) return { stored, waiting, stopped: true };
+			if (signal?.aborted) return out({ stored, waiting, stopped: true });
 			throw err;
 		}
 		if (made.model !== next.model) throw new Error("This page is out of date. Reload it and try again.");
@@ -123,8 +156,8 @@ export async function makeFileMeaning(
 		stored += kept;
 		waiting = Number(saved?.waiting) || 0;
 		opts.onProgress?.(stored, Math.max(total, stored + waiting));
-		if (waiting === 0) return { stored, waiting, stopped: false };
+		if (waiting === 0) return out({ stored, waiting, stopped: false });
 		empty = kept === 0 ? empty + 1 : 0;
-		if (empty >= 2) return { stored, waiting, stopped: false };
+		if (empty >= 2) return out({ stored, waiting, stopped: false });
 	}
 }

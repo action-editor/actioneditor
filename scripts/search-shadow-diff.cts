@@ -63,6 +63,7 @@ import type { MomentHit, RawHit } from "../lib/media/search/types";
 import type { Answer, Hit } from "../lib/source/store/baselines/shapes";
 import type { CurrentFiles, ReachDeps } from "../lib/source/store/reach-read";
 import type { Read, SearchHit, SearchQuery, SourceStore, WordsFilter } from "../lib/source/store/store/types";
+import { useAccountOf } from "./store-account";
 import { checkOrganization } from "./store-baselines/org-guard";
 
 type Env = Record<string, string | undefined>;
@@ -1091,6 +1092,8 @@ async function main(): Promise<number> {
 		return 1;
 	}
 	console.log(`store: production's organization (${org.why})`);
+	// Both sides search as this person, so the shadow reads their part of the store.
+	useAccountOf(args.user);
 	const url = (env.PUBLIC_SUPABASE_URL ?? "").trim();
 	const key = (env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
 	if (!url || !key) throw new Error("PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed (.env.local)");

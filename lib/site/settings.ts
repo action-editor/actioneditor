@@ -196,6 +196,37 @@ export interface SiteSettings {
 	 */
 	localDevelopmentDatabase: boolean;
 	/**
+	 * The hosted search store (lib/store-hosting): whether other installs may
+	 * use this site's turbopuffer through /api/store-gateway, each with a key
+	 * made here and a prepaid balance. Off by default: the gateway answers 404
+	 * and nothing of this site's store is reachable from outside.
+	 */
+	storeHosting: boolean;
+	/**
+	 * What the hosted store charges and gives free: the numbers of
+	 * lib/store-hosting/pricing.ts StoreRates that differ from its defaults.
+	 * Null: the defaults.
+	 */
+	storeHostingRates: Record<string, number> | null;
+	/**
+	 * Who pays for this site's own search store (lib/store-billing): "site"
+	 * (the site does, and nobody's use is counted) or "users" (each account
+	 * has a free allowance, then pays from its search storage balance).
+	 */
+	storeBilling: "site" | "users";
+	/**
+	 * With storeBilling "users": the prices and the free allowance for each
+	 * account, the numbers of lib/store-hosting/pricing.ts StoreRates that
+	 * differ from its defaults. Null: the defaults.
+	 */
+	storeUserRates: Record<string, number> | null;
+	/**
+	 * With storeBilling "users": what one bought cloud credit adds to an
+	 * account's search storage balance, in millionths of a dollar, drawn when
+	 * the balance runs out. 0: credits are not taken for search storage.
+	 */
+	storeCreditMicros: number;
+	/**
 	 * "Ask our team" in the Director: who may
 	 * send a question to this site's team, which lands in its HighLevel
 	 * Conversations inbox. "members": anyone with an account (a guest signs up
@@ -397,6 +428,11 @@ export const SITE_SETTING_DEFAULTS: Readonly<SiteSettings> = Object.freeze({
 	localDevelopment: false,
 	localDevelopmentKeyId: null,
 	localDevelopmentDatabase: false,
+	storeHosting: false,
+	storeHostingRates: null,
+	storeBilling: "site",
+	storeUserRates: null,
+	storeCreditMicros: 0,
 	supportChat: "off",
 	supportChatInvite: true,
 	supportChatLocationId: null,
@@ -457,6 +493,7 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 		case "hostEditor":
 		case "localDevelopment":
 		case "localDevelopmentDatabase":
+		case "storeHosting":
 		case "supportChatInvite":
 		case "supportChatEmailAway":
 		case "communityApproveFirstPost":
@@ -465,6 +502,22 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 		case "memberPages":
 		case "sharePageKinds":
 			return typeof raw === "boolean" ? ok(raw) : undefined;
+		case "storeBilling":
+			return raw === "site" || raw === "users" ? ok(raw) : undefined;
+		case "storeCreditMicros":
+			return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 && raw <= 1e9 ? ok(Math.round(raw)) : undefined;
+		case "storeUserRates":
+		case "storeHostingRates": {
+			if (raw === null) return ok(null);
+			if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+			// Numbers only, under the names the pricing knows; what each may be is checked where it is read (readStoreRates).
+			const out: Record<string, number> = {};
+			for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+				if (!/^[a-zA-Z]{3,40}$/.test(key) || typeof value !== "number" || !Number.isFinite(value) || value < 0) return undefined;
+				out[key] = value;
+			}
+			return ok(Object.keys(out).length ? out : null);
+		}
 		case "followSite": {
 			if (raw === null || raw === "") return ok(null);
 			if (typeof raw !== "string") return undefined;

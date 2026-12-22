@@ -16,6 +16,8 @@
  * SOURCE_CARD_VECTORS, as the search that reads the vectors is. Server only.
  */
 
+import { fanOut } from "./fan-out";
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addressKey, canonicalOfMany } from "@/lib/source/identity";
 import { EMBED_CARDS_MODEL } from "@/lib/text-embed/cards-job";
@@ -131,7 +133,17 @@ export async function saveOwnCardVectors(
 		seen.add(id);
 		rows.push({ card: part.card, ...(part.part ? { part: part.part } : {}), vector: Array.from(vector), textHash: part.textHash });
 	}
-	if (rows.length) await file.store.putCardVectors(rows, EMBED_CARDS_MODEL);
+	// To every account that holds the file: the person who pressed the button holds it from now on (./fan-out.ts).
+	if (rows.length) await fanOut(at, async () => void (await file.store.putCardVectors(rows, EMBED_CARDS_MODEL)));
 	const waiting = cardsNeedingVectors(file.cards, await file.store.cardVectorStamps(file.canonicalId)).length;
 	return { stored: rows.length, refused: list.length - rows.length, waiting };
+}
+
+/**
+ * The name a browser files an account's vectors under: the same for every
+ * browser of one account, different for each account, and not the account's
+ * id, so two people who share a browser never search each other's cards.
+ */
+export function cardMeaningOwner(userId: string): string {
+	return createHash("sha256").update(`ae:card-meaning-owner:${userId}`).digest("hex").slice(0, 24);
 }

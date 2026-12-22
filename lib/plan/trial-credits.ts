@@ -141,10 +141,13 @@ export async function boughtCreditsLeft(userId: string, supabase: SupabaseClient
 	}
 }
 
+/** The bucket a bought credit drawn for search storage is filed under (lib/store-billing): not a trial bucket, so the month's free credits never pay for it. */
+export const SEARCH_STORAGE_BUCKET = "search_storage";
+
 /** Take one bought credit for `refId` (no monthly reset and no bucket caps). */
-async function consumeBoughtCredit(
+export async function consumeBoughtCredit(
 	userId: string,
-	bucket: TrialBucket,
+	bucket: TrialBucket | typeof SEARCH_STORAGE_BUCKET,
 	refId: string,
 	opts: { jobId?: string | null; supabase: SupabaseClient },
 ): Promise<TrialGrant> {

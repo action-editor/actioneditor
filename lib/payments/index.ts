@@ -30,6 +30,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordReferralForOrder } from "@/lib/affiliates/store";
+import { applyStorageOrder } from "@/lib/store-billing/orders";
 import { announceMarketingEvent } from "@/lib/marketing";
 import { planKeyForProduct } from "@/lib/payments/catalog";
 import {
@@ -508,6 +509,15 @@ export async function reportOrder(
 			currency: report.currency ?? existing?.currency ?? null,
 		});
 	}
+	// Search storage the product adds (lib/store-billing/orders.ts): once per order, tried on every delivery; never throws.
+	const reversedNow = Boolean(str(report.reversedAt !== undefined ? report.reversedAt : (existing?.reversed_at ?? null)));
+	await applyStorageOrder(supabase, {
+		id: report.id,
+		userId: report.userId,
+		productId: report.productId,
+		paid: report.status === "paid" && !reversedNow,
+		reversed: report.status === "paid" && reversedNow,
+	});
 	await resyncUser(supabase, report.userId);
 	return { previous: existing };
 }

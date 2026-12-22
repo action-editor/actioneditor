@@ -5,7 +5,7 @@
 		"open": "打开设置"
 	},
 	"title": "设置",
-	"intro": "此安装的支付和邮件服务商。只有所有者能看到此页面。",
+	"intro": "此安装的支付和邮件服务商，以及它的搜索存储。只有所有者能看到此页面。",
 	"ownerOnly": "此页面供此安装的所有者使用。要打开它，请把你的登录邮箱加入环境变量 <code>ADMIN_EMAILS</code>（以逗号分隔的列表），然后重新部署。",
 	"back": "返回设置",
 	"storage": {
@@ -17,7 +17,8 @@
 	"coreHeading": "使用哪些服务商",
 	"kind": {
 		"payment": "支付",
-		"email": "邮件"
+		"email": "邮件",
+		"search": "搜索存储"
 	},
 	"source": {
 		"environment": "已在环境中设置",
@@ -65,13 +66,28 @@
 		"resendNoDomain": "Resend 已接受 API 密钥，但还没有已验证的域名，因此只能发送到你自己的地址。",
 		"resendRestricted": "Resend 已接受 API 密钥（它可能只能发送邮件；未检查其域名）。",
 		"resendRefused": "Resend 拒绝了 API 密钥（{status}）。",
-		"resendUnreachable": "无法连接 Resend。"
+		"resendUnreachable": "无法连接 Resend。",
+		"turbopufferNotSet": "TURBOPUFFER_API_KEY 未设置。",
+		"turbopufferBadRegion": "“{region}”不是 turbopuffer 的区域。",
+		"turbopufferAccepted": "turbopuffer 在 {region} 接受了该密钥。",
+		"turbopufferRefused": "turbopuffer 在 {region} 拒绝了该密钥（{status}）。它需要能读取、写入并列出。",
+		"turbopufferUnreachable": "无法连接 turbopuffer。",
+		"hostedStoreNotSet": "尚未设置托管存储密钥。",
+		"hostedStoreUnused": "已设置您自己的 turbopuffer 密钥，因此不使用托管存储。",
+		"hostedStoreBadAddress": "托管站点的地址必须以 https:// 开头。",
+		"hostedStoreUnreachable": "托管站点没有应答。",
+		"hostedStoreOff": "该站点不托管搜索存储。",
+		"hostedStoreRefused": "托管站点未接受此密钥。",
+		"hostedStoreEmpty": "密钥已被接受，但余额（${balance}）已用完，目前保存了 {hours} 小时。请在托管站点充值。",
+		"hostedStoreAccepted": "密钥已被接受。余额：${balance}。已保存：{hours} 小时。"
 	},
 	"providers": {
 		"paypal": "一种支付方式：月度套餐作为 PayPal 订阅，一次性购买（Monetize With Ads）作为 PayPal 订单，包括 Monetize With Ads 销售页上的免登录结账。它会把每笔付款报告给核心支付模块，由核心管理所授予的套餐。",
 		"stripe": "一种支付方式：通过嵌入结账面板的 Stripe Checkout 进行银行卡支付。月度套餐是 Stripe 订阅，一次性购买是单笔付款，均按目录价格。它会把每笔付款报告给核心支付模块，由核心管理所授予的套餐。",
 		"resend": "应用自身发送邮件（团队席位通知、预付月份提醒）所用的发送服务，以及把退信报告回核心的 Webhook。",
-		"agentcash": "位于 /api/agent 的按次付费 AI 代理 API（ShotStack 渲染，通过 x402 或 MPP 以 USDC 按次付费），同时也是一种支付方式：通过浏览器钱包或由代理（/api/agent/checkout）以 USDC 支付套餐，月度套餐以预付月份计。它会把每笔付款报告给核心支付模块。"
+		"agentcash": "位于 /api/agent 的按次付费 AI 代理 API（ShotStack 渲染，通过 x402 或 MPP 以 USDC 按次付费），同时也是一种支付方式：通过浏览器钱包或由代理（/api/agent/checkout）以 USDC 支付套餐，月度套餐以预付月份计。它会把每笔付款报告给核心支付模块。",
+		"turbopuffer": "账户中文件的搜索存储：卡片、说过和看到的内容，以及按含义或外观找到片段的向量。填入你自己的密钥后，此安装会把它们保存在你的 turbopuffer 账户中。",
+		"hosted-store": "另一个 Action Editor 站点的搜索存储，供没有自己 turbopuffer 密钥的站点使用。该站点把本站的记录与其他站点分开保存，并从预付余额中扣除索引、保存和搜索的费用。如果设置了您自己的 turbopuffer 密钥，则改用该密钥。"
 	},
 	"webhooks": {
 		"paypal": "使用 PAYPAL_WEBHOOK_ID 调用 PayPal 的 verify-webhook-signature API",
@@ -102,6 +118,10 @@
 		"MPP_SECRET_KEY": "可选。MPP（Tempo）secret；未设置时从收款方推出。",
 		"MPP_OPERATOR_KEY": "可选。收款方的私钥；启用 MPP 会话路由。",
 		"KV_REST_API_URL": "可选。Replay/SIWX 存储；建议在真实流量之前设置。",
-		"KV_REST_API_TOKEN": "可选。该存储的令牌。"
+		"KV_REST_API_TOKEN": "可选。该存储的令牌。",
+		"TURBOPUFFER_API_KEY": "你自己组织的 turbopuffer API 密钥。它需要能读取、写入并列出命名空间。",
+		"TURBOPUFFER_REGION": "可选：命名空间所在的区域（默认 aws-us-east-1）。只选择一次：记录不会随它迁移。",
+		"SOURCE_STORE_HOSTED_KEY": "托管站点为本站创建的密钥。以 aest_ 开头，在那里只显示一次。",
+		"SOURCE_STORE_HOSTED_URL": "可选：托管该存储的站点地址。留空则使用 Action Editor 项目自己的站点。"
 	}
 }

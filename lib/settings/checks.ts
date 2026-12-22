@@ -5,10 +5,12 @@
  */
 
 import { agentCashPaymentMethod } from "@/integrations/agentcash";
+import { checkHostedStoreSetup } from "@/integrations/hosted-store";
 import { checkHighLevelPayments } from "@/integrations/highlevel-payments";
 import { checkPayPalSetup } from "@/integrations/paypal";
 import { checkResendSetup } from "@/integrations/resend";
 import { checkStripeSetup } from "@/integrations/stripe";
+import { checkTurbopufferSetup } from "@/integrations/turbopuffer";
 
 /**
  * `detail` is English, for logs and tools; `code` (with `values`) names the
@@ -22,6 +24,8 @@ const CHECKS: Readonly<Record<string, () => Promise<SetupCheck>>> = {
 	stripe: checkStripeSetup,
 	"highlevel-payments": checkHighLevelPayments,
 	resend: checkResendSetup,
+	turbopuffer: () => checkTurbopufferSetup(),
+	"hosted-store": () => checkHostedStoreSetup(),
 	agentcash: async () =>
 		agentCashPaymentMethod.configured(process.env)
 			? { ok: true, code: "agentcashSet", detail: "The payee address and Coinbase keys are set. They are checked when a payment is taken." }

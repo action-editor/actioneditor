@@ -63,7 +63,9 @@
 		"affiliateTitle": "Link diretti al pagamento",
 		"affiliateHint": "Ognuno apre la pagina di pagamento di un prodotto con il tuo codice.",
 		"affiliateCopy": "Copia il link a {name}",
-		"claim": "Già acquistato altrove? Ottieni l'accesso"
+		"claim": "Già acquistato altrove? Ottieni l'accesso",
+		"storage": "{amount} $ di archiviazione di ricerca per il tuo account",
+		"siteStorage": "{amount} $ aggiunti al tuo archivio di ricerca ospitato"
 	},
 	"claim": {
 		"title": "Accedi a {name}",
@@ -113,5 +115,28 @@
 			"codeUsed": "Quel codice è già stato usato.",
 			"tooMany": "Troppi tentativi. Aspetta dieci minuti e riprova."
 		}
+	},
+	"searchStorage": {
+		"title": "Archiviazione di ricerca",
+		"intro": "Rendere ricercabili i tuoi file conserva i loro dati nell'archivio di ricerca di questo sito. Oltre la quota gratuita, indicizzare, conservare e cercare vengono scalati da questo saldo. Senza saldo, la ricerca continua per parole e il tuo browser conserva i nuovi vettori delle schede.",
+		"balance": "Saldo {balance}",
+		"kept": "{hours, plural, one {# ora conservata} other {# ore conservate}}",
+		"month": "Questo mese: {indexed} h indicizzate, {searches, plural, one {# ricerca} other {# ricerche}}, {charged} addebitati.",
+		"usedUp": "La tua archiviazione di ricerca è esaurita. Aggiungi saldo per continuare a indicizzare e cercare per significato.",
+		"free": "Gratis: {hours, plural, one {# ora conservata} other {# ore conservate}} e {searches, plural, one {# ricerca} other {# ricerche}} al mese.",
+		"priceIndexed": "{price} per ogni ora di video o audio indicizzata.",
+		"priceKept": "{price} al mese per ogni ora conservata.",
+		"priceSearch": "{price} ogni 1.000 ricerche per ogni ora della tua libreria, e almeno {floor} ogni 1.000.",
+		"credits": "Quando il saldo si esaurisce, un credito cloud acquistato aggiunge {amount}. {count, plural, one {Hai # credito acquistato.} other {Hai # crediti acquistati.}}",
+		"buy": "Aggiungi {amount} per {price}",
+		"siteTitle": "Archivio di ricerca per il tuo sito",
+		"siteIntro": "Se gestisci una tua installazione di questa app, può usare l'archivio di ricerca di questo sito. Crea una chiave, inseriscila nel tuo sito in Admin → Chiavi → Ricerca e mantieni qui un saldo prepagato.",
+		"siteName": "Nome del tuo sito",
+		"siteAddress": "Il suo indirizzo (facoltativo)",
+		"makeKey": "Crea la mia chiave",
+		"newKey": "Nuova chiave",
+		"keyStarts": "chiave {prefix}…",
+		"keyOnce": "La tua chiave, mostrata una sola volta. Una nuova chiave disattiva la precedente.",
+		"failed": "Non ha funzionato. Riprova."
 	}
 }

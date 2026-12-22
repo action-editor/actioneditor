@@ -217,11 +217,93 @@ export function meaningMatchScore(cosine: number): number {
 	return Math.min(1, Math.max(0.3, (cosine - 0.2) / 0.4));
 }
 
-/** The hits worth showing from scored cards (of one file or many), best first, at most `limit`. */
-export function pickMeaningHits<T extends { score: number }>(scored: readonly T[], opts: { limit?: number; floor?: number; within?: number } = {}): T[] {
+/**
+ * Below the floor, for a reader that can judge: a fair paraphrase of a short
+ * card ("going to eat with a pal at noon" for a 14-word card about lunch
+ * with a friend) scores about 0.24, and so does an unrelated card, so the
+ * score cannot tell them apart. A language model reading the card's words
+ * can. Offered only to one (the AI Director), only when nothing reached the
+ * floor, at most MEANING_POSSIBLE_MAX, and each marked as possible. A search
+ * box keeps the floor: nobody reads its results before they are shown.
+ */
+export const MEANING_POSSIBLE_FLOOR = 0.2;
+export const MEANING_POSSIBLE_MAX = 4;
+/** A possible match's place beside the other matchers: under every sure one (meaningMatchScore is 0.3 at least). */
+export const MEANING_POSSIBLE_SCORE = 0.2;
+/** What a possible match's line starts with, so whoever reads it knows to check it. */
+export const MEANING_POSSIBLE_PREFIX = "Possible match (weak: check it fits what was asked): ";
+
+/** A possible match's line, marked once. */
+export function possibleMeaningSnippet(snippet: string): string {
+	return snippet.startsWith(MEANING_POSSIBLE_PREFIX) ? snippet : `${MEANING_POSSIBLE_PREFIX}${snippet}`;
+}
+
+/**
+ * The hits worth showing from scored cards (of one file or many), best first, at most `limit`.
+ * `possible`: when none reaches the floor, the best few of 0.20 and over, each marked `possible`.
+ */
+export function pickMeaningHits<T extends { score: number }>(
+	scored: readonly T[],
+	opts: { limit?: number; floor?: number; within?: number; possible?: boolean } = {},
+): Array<T & { possible?: true }> {
 	const sorted = [...scored].sort((a, b) => b.score - a.score);
 	const best = sorted[0]?.score;
 	if (best === undefined) return [];
-	const floor = Math.max(opts.floor ?? MEANING_FLOOR, best - (opts.within ?? MEANING_WITHIN));
+	const least = opts.floor ?? MEANING_FLOOR;
+	if (opts.possible && best < least) {
+		return sorted
+			.filter((h) => h.score >= MEANING_POSSIBLE_FLOOR)
+			.slice(0, Math.min(MEANING_POSSIBLE_MAX, opts.limit ?? MEANING_POSSIBLE_MAX))
+			.map((h) => ({ ...h, possible: true as const }));
+	}
+	const floor = Math.max(least, best - (opts.within ?? MEANING_WITHIN));
 	return sorted.filter((h) => h.score >= floor).slice(0, opts.limit ?? 24);
+}
+
+/** A card of an account's file that a browser found in the vectors it keeps (an install with no search store). */
+export interface BrowserMeaningHit {
+	provider: string;
+	fileId: string;
+	t0: number;
+	t1: number;
+	snippet: string;
+	/** The cosine the browser measured. */
+	score: number;
+}
+
+/** Most hits a tab may send to be placed. */
+export const BROWSER_MEANING_HITS_MAX = 64;
+
+/** What a tab sent as found, checked: an account's file, times of sense, a cosine, a short line. Anything else is dropped. */
+export function readBrowserMeaningHits(raw: unknown): BrowserMeaningHit[] {
+	if (!Array.isArray(raw)) return [];
+	const out: BrowserMeaningHit[] = [];
+	for (const item of raw.slice(0, BROWSER_MEANING_HITS_MAX)) {
+		const h = (item ?? {}) as Record<string, unknown>;
+		const provider = typeof h.provider === "string" ? h.provider.trim().slice(0, 80) : "";
+		const fileId = typeof h.fileId === "string" ? h.fileId.trim().slice(0, 400) : "";
+		const t0 = Number(h.t0);
+		const t1 = Number(h.t1);
+		const score = Number(h.score);
+		if (!provider || !fileId || provider === "Local") continue;
+		if (!Number.isFinite(t0) || !Number.isFinite(t1) || t0 < 0 || t1 < t0) continue;
+		if (!Number.isFinite(score) || score < -1 || score > 1) continue;
+		out.push({ provider, fileId, t0, t1, score, snippet: clean(h.snippet, 240) });
+	}
+	return out;
+}
+
+/**
+ * The key a browser files an account file's vectors under, beside the files
+ * on This computer: the owner name the server gave this account
+ * (lib/source/store/records-hooks.ts cardMeaningOwner), then the file's
+ * address. Null for a key that is not one of these.
+ */
+export const ACCOUNT_MEANING_PREFIX = "acct:";
+export function accountMeaningKey(owner: string, file: { provider: string; fileId: string }): string {
+	return `${ACCOUNT_MEANING_PREFIX}${owner}:${file.provider}:${file.fileId}`;
+}
+export function readAccountMeaningKey(key: string): { owner: string; provider: string; fileId: string } | null {
+	const m = /^acct:([0-9a-f]{8,64}):([^:]{1,80}):(.+)$/s.exec(key);
+	return m ? { owner: m[1], provider: m[2], fileId: m[3] } : null;
 }

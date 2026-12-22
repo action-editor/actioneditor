@@ -19,6 +19,7 @@
  *   pnpm exec tsx --test test/source-bundle-files.test.ts
  */
 
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -54,8 +55,21 @@ import { FILE_NAMESPACES } from "../lib/source/store/rekey";
 import { resetStoreBreaker } from "../lib/source/store/turbopuffer";
 import { RECORD_MARKS, type WrittenFile, type WrittenIo } from "../lib/source/store/write";
 import { ENV, seedVectors, VECTOR_COUNTS, worldRecords } from "./helpers/bundle-world";
-import { memoryDb, memoryStore } from "./helpers/look-store";
+import { memoryDb, memoryStore as sharedMemoryStore } from "./helpers/look-store";
 import { ADDRESS, CANONICAL } from "./helpers/source-store-fixture";
+
+
+/** The namespaces the store's requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** The helper's store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function memoryStore() {
+	const store = sharedMemoryStore();
+	const fetch: typeof store.fetch = (url, init) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
 
 type Rec = Record<string, unknown>;
 
@@ -400,8 +414,11 @@ test("the vector sections are the by-file namespaces, read with every attribute 
 	await seedVectors(store.fetch);
 	for (const name of VECTOR_SECTIONS) {
 		const spec = VECTOR_SPECS[name];
+		// Written under the account's own name (helpers/store-account.ts), never the shared one.
+		assert.ok(sentTo.has(ns(spec.namespace)), name);
 		const rows = store.records(spec.namespace);
 		assert.ok(rows.length > 0, name);
+		assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)), [...sentTo].join(", "));
 		const allowed = new Set(["id", ...Object.keys(spec.schema)]);
 		for (const row of rows) for (const key of Object.keys(row)) assert.ok(allowed.has(key), `${name}: the writers write ${key}, which the bundle would not read`);
 		assert.equal(String((spec.schema as Record<string, { type?: string }>)[spec.attribute]?.type), `[${spec.dim}]f16`, name);

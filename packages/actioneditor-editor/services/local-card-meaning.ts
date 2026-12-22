@@ -22,7 +22,7 @@ import { type LocalCardMeaningRecord, listLocalCardMeaning, readLocalCardMeaning
 /** Card texts embedded in one go; each batch is saved as it lands. */
 const BATCH = 32;
 
-const blockOf = (r: LocalCardMeaningRecord | null): MeaningBlock | null => (r ? { model: r.model, dim: r.dim, rows: r.rows, vectors: bytesToFloats(r.bytes) } : null);
+export const blockOf = (r: LocalCardMeaningRecord | null): MeaningBlock | null => (r ? { model: r.model, dim: r.dim, rows: r.rows, vectors: bytesToFloats(r.bytes) } : null);
 
 async function textsOf(fileId: string): Promise<MeaningText[] | null> {
 	const row = await readLocalSource(fileId);
@@ -45,8 +45,14 @@ export async function localMeaningState(fileId: string): Promise<{ on: boolean; 
 // What a search reads, kept until a file or its vectors change.
 let all: Promise<Array<{ fileId: string; block: MeaningBlock }>> | null = null;
 let listening = false;
+/** Listeners of the vectors store other than this module's own cache (./account-card-meaning.ts). */
+const alsoForget = new Set<() => void>();
+export function onMeaningWritten(fn: () => void): void {
+	alsoForget.add(fn);
+}
 function forget(): void {
 	all = null;
+	for (const fn of alsoForget) fn();
 }
 function everyBlock(): Promise<Array<{ fileId: string; block: MeaningBlock }>> {
 	if (!listening) {
@@ -65,9 +71,22 @@ export async function makeLocalMeaning(
 	fileId: string,
 	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<{ stored: number; waiting: number; stopped: boolean }> {
-	const { signal } = opts;
 	const texts = await textsOf(fileId);
 	if (!texts) return { stored: 0, waiting: 0, stopped: false };
+	return makeMeaningAt(fileId, texts, opts);
+}
+
+/**
+ * The same work for any key of the vectors store: make the vectors `texts`
+ * lack and keep them under `fileId` (a file on This computer, or an account
+ * file's key from ./account-card-meaning.ts).
+ */
+export async function makeMeaningAt(
+	fileId: string,
+	texts: MeaningText[],
+	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+): Promise<{ stored: number; waiting: number; stopped: boolean }> {
+	const { signal } = opts;
 	let block = blockOf(await readLocalCardMeaning(fileId));
 	const waiting = meaningTextsWaiting(texts, block, EMBED_CARDS_MODEL);
 	const total = waiting.length;
@@ -116,7 +135,10 @@ export async function localMeaningAny(): Promise<boolean> {
 }
 
 /** The cards on This computer closest to a search's vector, best first. `fileIds` narrows it to those files. */
-export async function searchLocalMeaning(query: ArrayLike<number>, opts: { limit?: number; fileIds?: readonly string[]; floor?: number; within?: number } = {}): Promise<LocalMeaningHit[]> {
+export async function searchLocalMeaning(
+	query: ArrayLike<number>,
+	opts: { limit?: number; fileIds?: readonly string[]; floor?: number; within?: number; possible?: boolean } = {},
+): Promise<Array<LocalMeaningHit & { possible?: true }>> {
 	const blocks = await everyBlock().catch(() => []);
 	const only = opts.fileIds ? new Set(opts.fileIds) : null;
 	const scored: LocalMeaningHit[] = [];
@@ -132,7 +154,10 @@ export async function searchLocalMeaning(query: ArrayLike<number>, opts: { limit
  * file has vectors, when the model is not on this computer (it is never
  * asked for here), or when it cannot run. Never throws.
  */
-export async function searchLocalMeaningByWords(words: string, opts: { limit?: number; fileIds?: readonly string[]; signal?: AbortSignal } = {}): Promise<{ hits: LocalMeaningHit[]; used: boolean }> {
+export async function searchLocalMeaningByWords(
+	words: string,
+	opts: { limit?: number; fileIds?: readonly string[]; signal?: AbortSignal; possible?: boolean } = {},
+): Promise<{ hits: Array<LocalMeaningHit & { possible?: true }>; used: boolean }> {
 	try {
 		if (!words.trim() || !(await localMeaningAny())) return { hits: [], used: false };
 		const { embedMeaningQueryQuietly } = await import("./browser-text-embed/cards");

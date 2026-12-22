@@ -7,6 +7,7 @@
  * ones for the next try. Where the new model found no faces, or under a
  * tenth as many, the earlier ones go only on a run shown whole.
  */
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -57,7 +58,20 @@ import { stillTimes } from "../lib/source/vision/shared/decode";
 import { FACE_MODEL } from "../lib/source/vision/shared/models";
 import type { WorkerFaceRow, WorkerFileIndex, WorkerVisionIndexResult } from "../lib/source/vision/types";
 import { detectFacesRun, embedStillFaces, makeFaceRunTally, yunetHeads } from "../workers/ai-image-video/src/vision-index.mjs";
-import { memoryDb, memoryStore, vectorAt, withStore } from "./helpers/look-store";
+import { memoryDb, memoryStore as sharedMemoryStore, vectorAt, withStore } from "./helpers/look-store";
+
+
+/** The namespaces the store's requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** The helper's store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function memoryStore() {
+	const store = sharedMemoryStore();
+	const fetch: typeof store.fetch = (url, init) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
 
 type Rec = Record<string, unknown>;
 type Ref = { provider: string; fileId: string };
@@ -313,7 +327,8 @@ function trace(s: Scene): { events: string[]; fetch: StoreFetch } {
 		return push(...w);
 	};
 	const fetch: StoreFetch = async (url, init) => {
-		const m = /\/v2\/namespaces\/([^/?]+)(\/[a-z]+)?/.exec(url);
+		// By the name the code gave: the account's prefix (helpers/store-account.ts) is left off.
+		const m = /\/v2\/namespaces\/(?:a[0-9a-f]{24}-)?([^/?]+)(\/[a-z]+)?/.exec(url);
 		if (!m?.[2]) events.push(`store ${m?.[1] ?? ""}`);
 		return s.store.fetch(url, init);
 	};
@@ -414,6 +429,9 @@ test("a chunk keeps its faces alone: no appearance, objects or text, the file's 
 		[DETECTION_NAMESPACE.face],
 		"one store write, of faces",
 	);
+	// Sent to the account's own namespaces, never the shared names.
+	assert.ok(sentTo.has(ns(DETECTION_NAMESPACE.face)) && sentTo.has(ns(PERSON_NAMESPACE.face)));
+	assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)), [...sentTo].join(", "));
 	assert.equal(indexRowOf(s).status, "done");
 	assert.equal(rowsOf(s).filter((r) => r.model === FACE_MODEL).length, 4);
 	assert.equal(legacyRows(s), 4, "the earlier faces stay until the job is done");
@@ -533,7 +551,7 @@ test("a chunk the store refuses is tried once more and then stops the job; a chu
 	const s = await scene();
 	let refused = 0;
 	const refuse: StoreFetch = async (url, init) => {
-		if (url.includes(`/namespaces/${DETECTION_NAMESPACE.face}`) && !url.includes("/query")) {
+		if (url.includes(`/namespaces/${ns(DETECTION_NAMESPACE.face)}`) && !url.includes("/query")) {
 			refused += 1;
 			return new Response("unavailable", { status: 503 });
 		}
@@ -681,7 +699,7 @@ test("a finish that fails part way leaves the earlier faces, and the next try fi
 	await saveChunk(t, chunkOf(newFaces()));
 	// Only the removal by row id fails (lib/source/store/people.ts removeDetections).
 	const refuseRemoval: StoreFetch = async (url, init) => {
-		if (url.endsWith(`/namespaces/${DETECTION_NAMESPACE.face}`) && String(init.body ?? "").includes('["id","In"')) {
+		if (url.endsWith(`/namespaces/${ns(DETECTION_NAMESPACE.face)}`) && String(init.body ?? "").includes('["id","In"')) {
 			return new Response("unavailable", { status: 503 });
 		}
 		return t.store.fetch(url, init);
@@ -1124,7 +1142,7 @@ test("a file the new model found no faces in, whose people the store does not ta
 	const keyA = await storeFileKey(A.provider, A.fileId);
 	// Every write of face people fails: the file's earlier people cannot be taken off.
 	const refusePeople: StoreFetch = async (url, init) => {
-		if (url.endsWith(`/namespaces/${PERSON_NAMESPACE.face}`)) return new Response("unavailable", { status: 503 });
+		if (url.endsWith(`/namespaces/${ns(PERSON_NAMESPACE.face)}`)) return new Response("unavailable", { status: 503 });
 		return s.store.fetch(url, init);
 	};
 	try {

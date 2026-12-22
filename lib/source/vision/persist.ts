@@ -15,7 +15,7 @@ import {
 	readDetections,
 } from "@/lib/source/store/people";
 import { recordsAfterPass } from "@/lib/source/store/records-hooks";
-import { isStoreUnavailable } from "@/lib/source/store/turbopuffer";
+import { isStoreUnavailable, sourceStoreReady } from "@/lib/source/store/turbopuffer";
 import {
 	faceReindexResultModel,
 	faceRunProof,
@@ -509,12 +509,18 @@ export function visionChunkRpcPayload(
  * still times are removed in the same request, as their rows are below. A
  * store that refuses fails the save, and the pass saves the chunk again.
  * The face vectors are FACE_MODEL's (visionChunkWrite leaves out any other).
+ *
+ * An install with no search store (no turbopuffer key) has nowhere to keep
+ * them: the rows are saved without, so captions, objects, on-screen text and
+ * who is talking still work, and only matching a face or a look across files
+ * does not. Before this the whole index failed there on its first still.
  */
 async function storeChunkVectors(
 	file: { provider: string; fileId: string },
 	write: Pick<VisionChunkWrite, "clear" | "vectors">,
 ): Promise<void> {
 	if (!write.clear.stills.length) return;
+	if (!sourceStoreReady()) return;
 	await Promise.all([
 		putDetections("face", file, write.vectors.faces, write.clear.stills, { model: FACE_MODEL }),
 		putDetections("appearance", file, write.vectors.appearance, write.clear.stills),

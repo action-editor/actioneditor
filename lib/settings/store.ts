@@ -15,9 +15,10 @@
  *   - An environment variable wins: a stored value fills only a name the
  *     environment leaves empty.
  *   - Each server instance reads the table when it starts (src/server.ts)
- *     and again at most every {@link REFRESH_MS} where money or email is
- *     about to move ({@link applyStoredSettings}), so a change reaches every
- *     instance within that time.
+ *     and again at most every {@link REFRESH_MS}, on whichever request
+ *     finds them that old ({@link refreshStoredSettings}) and where money or
+ *     email is about to move ({@link applyStoredSettings}), so a change
+ *     reaches every instance within that time.
  *   - `PUBLIC_*` values are built into the bundle, so code reads those
  *     through `publicSetting()` (lib/settings/public.ts).
  */
@@ -129,6 +130,27 @@ export async function applyStoredSettings(opts: { force?: boolean; supabase?: Su
 			reading = null;
 		});
 	await reading;
+}
+
+/**
+ * The same, for every request (src/server.ts): a key changed on the setup
+ * page reaches each running instance within {@link REFRESH_MS}, whatever the
+ * request is for (the search store reads its key on every call, and no
+ * request of its own passes through a payment or email route). The request
+ * that finds the settings old reads them itself and marks the time first, so
+ * requests arriving meanwhile go on with what is there and none waits on
+ * another's read (on Workers such a wait never ends). Never throws.
+ */
+export async function refreshStoredSettings(opts: { supabase?: SupabaseClient; now?: () => number } = {}): Promise<void> {
+	if (settingsMode() !== "database") return;
+	const now = (opts.now ?? Date.now)();
+	if (now - lastRead < REFRESH_MS) return;
+	lastRead = now;
+	try {
+		await readStore(opts.supabase ?? getServiceSupabase());
+	} catch (err) {
+		console.warn("[settings] stored settings could not be read:", err instanceof Error ? err.message : err);
+	}
 }
 
 /** What the store holds, for the setup page: every stored name, and the ones in use here. */

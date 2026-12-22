@@ -1207,6 +1207,24 @@ export async function writeLocalCardMeaning(fileId: string, block: Omit<LocalCar
 	return (await run("readwrite", (s) => s.put(record), VECTORS)) !== null;
 }
 
+/**
+ * The card meaning blocks kept under a key that is not a file on This
+ * computer: an account's files, on an install with no search store
+ * (./account-card-meaning.ts). `prefix` is the start of their keys.
+ */
+export async function listKeyedCardMeaning(prefix: string): Promise<LocalCardMeaningRecord[]> {
+	// Keys are [fileId, kind]: every key from [prefix] up to the last string that starts with it.
+	const range = IDBKeyRange.bound([prefix], [`${prefix}\uffff`, "\uffff"]);
+	const keys = (await run<IDBValidKey[]>("readonly", (s) => s.getAllKeys(range), VECTORS)) ?? [];
+	const out: LocalCardMeaningRecord[] = [];
+	for (const key of keys) {
+		if (!Array.isArray(key) || key[1] !== CARD_MEANING_KIND || typeof key[0] !== "string") continue;
+		const block = await readLocalCardMeaning(key[0]);
+		if (block) out.push(block);
+	}
+	return out;
+}
+
 /** Every file's card meaning vectors on this computer, for a search across them. */
 export async function listLocalCardMeaning(): Promise<LocalCardMeaningRecord[]> {
 	const ids = (await listLocalSourceIds()) ?? [];

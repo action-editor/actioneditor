@@ -25,6 +25,7 @@ const PAUSE_MS = 500;
 async function selftest() {
 	const { lookRecords, LOOK_SCHEMA } = await import("@/lib/source/store/look");
 	const { storeUpsert, storeRequest } = await import("@/lib/source/store/turbopuffer");
+	(await import("./store-account")).useTrialAccount(args);
 	const ns = "selftest-look-clip-v1";
 	const unit = (seed: number) => {
 		let x = seed;
@@ -60,6 +61,12 @@ async function main() {
 	const { getServiceSupabase } = await import("@/lib/supabase/service");
 	const { countLookWindows, storeFileKey, LOOK_MODEL } = await import("@/lib/source/store/look");
 	const supabase = getServiceSupabase();
+	// Records are kept by account: with --user, that person's; else each file is counted in every account that holds it.
+	const { useAccountOf } = await import("./store-account");
+	const { holdersOfAddress } = await import("@/lib/source/store/holder-copy");
+	const { withStoreAccountKey } = await import("@/lib/source/store/account");
+	const user = args.includes("--user") ? (args[args.indexOf("--user") + 1] ?? "").trim() : "";
+	if (user) useAccountOf(user);
 	const { data: files, error } = await supabase
 		.from("source_segment_index")
 		.select("provider, provider_file_id")
@@ -80,11 +87,15 @@ async function main() {
 			.eq("model", LOOK_MODEL);
 		const inRows = count ?? 0;
 		// A namespace nothing was written to yet answers 404: nothing stored.
-		const inStore = await countLookWindows(provider, fileId).catch(() => 0);
+		const counts: number[] = [];
+		if (user) counts.push(await countLookWindows(provider, fileId).catch(() => 0));
+		else for (const holder of await holdersOfAddress(supabase, { provider, fileId })) counts.push(await withStoreAccountKey(holder, () => countLookWindows(provider, fileId)).catch(() => 0));
+		const same = counts.length > 0 && counts.every((n) => n === inRows);
 		totals.files++;
-		if (inRows === inStore) totals.same++;
+		if (same) totals.same++;
 		else totals.differ++;
-		console.log(`${key}: ${inRows} rows, ${inStore} records${inRows === inStore ? "" : "  <- differ"}`);
+		const held = counts.length ? `${counts.join(", ")} records${user ? "" : ` in ${counts.length} account(s)`}` : "held by no account";
+		console.log(`${key}: ${inRows} rows, ${held}${same ? "" : "  <- differ"}`);
 		await new Promise((r) => setTimeout(r, PAUSE_MS));
 	}
 	console.log(JSON.stringify(totals));

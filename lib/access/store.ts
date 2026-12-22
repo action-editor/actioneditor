@@ -18,6 +18,7 @@ import {
 	type AccessOffer,
 	type AccessProductRow,
 	type AccessSet,
+	type ProductStorage,
 	accessProductId,
 	accessProductUuid,
 	addUnlocks,
@@ -65,6 +66,30 @@ export async function productCredits(ids?: readonly string[]): Promise<Map<strin
 		for (const r of (data ?? []) as Array<{ id: string; cloud_credits: number | null }>) out.set(String(r.id).toLowerCase(), Number(r.cloud_credits ?? 0));
 	} catch {
 		// No credits known.
+	}
+	return out;
+}
+
+/**
+ * What each product adds to a search storage balance, by product id (only those that add any).
+ * Read apart from {@link PRODUCT_COLS}, as credits are: on a database not updated yet, and on any
+ * error, no product adds storage.
+ */
+export async function productStorage(ids?: readonly string[]): Promise<Map<string, ProductStorage>> {
+	const out = new Map<string, ProductStorage>();
+	try {
+		let q = getServiceSupabase().from("access_products").select("id, store_dollars, store_site_dollars").or("store_dollars.gt.0,store_site_dollars.gt.0");
+		if (ids) {
+			if (ids.length === 0) return out;
+			q = q.in("id", [...ids]);
+		}
+		const { data, error } = await q;
+		if (error) return out;
+		for (const r of (data ?? []) as Array<{ id: string; store_dollars: number | null; store_site_dollars: number | null }>) {
+			out.set(String(r.id).toLowerCase(), { account: Number(r.store_dollars ?? 0) || 0, site: Number(r.store_site_dollars ?? 0) || 0 });
+		}
+	} catch {
+		// No storage known.
 	}
 	return out;
 }
@@ -120,6 +145,31 @@ export async function creditPackOffers(): Promise<Array<AccessOffer & { credits:
 			currency: p.currency,
 			billing: p.billing,
 			credits: credits.get(p.id) ?? 0,
+		}));
+}
+
+/** The products on sale that add search storage (lib/store-billing/orders.ts), cheapest first. Empty when none or unreadable. */
+export async function storageOffers(): Promise<Array<AccessOffer & { storage: ProductStorage }>> {
+	const storage = await productStorage();
+	if (storage.size === 0) return [];
+	const { data, error } = await getServiceSupabase()
+		.from("access_products")
+		.select(PRODUCT_COLS)
+		.eq("on_sale", true)
+		.in("id", [...storage.keys()]);
+	if (error) return [];
+	return ((data ?? []) as Record<string, unknown>[])
+		.map(toProduct)
+		.filter((p) => p.billing === "one_time")
+		.sort((a, b) => Number(a.amount) - Number(b.amount))
+		.map((p) => ({
+			productId: accessProductId(p.id),
+			name: p.name,
+			summary: p.summary,
+			amount: p.amount,
+			currency: p.currency,
+			billing: p.billing,
+			storage: storage.get(p.id.toLowerCase()) ?? { account: 0, site: 0 },
 		}));
 }
 

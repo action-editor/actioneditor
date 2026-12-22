@@ -5,7 +5,7 @@
 		"open": "Apri la configurazione"
 	},
 	"title": "Configurazione",
-	"intro": "I fornitori di pagamento e di email di questa installazione. Solo il proprietario vede questa pagina.",
+	"intro": "I fornitori di pagamento e di email di questa installazione, e il suo archivio di ricerca. Solo il proprietario vede questa pagina.",
 	"ownerOnly": "Questa pagina è per il proprietario di questa installazione. Per aprirla, aggiungi l’email con cui accedi alla variabile d’ambiente <code>ADMIN_EMAILS</code> (un elenco separato da virgole) ed esegui di nuovo il deploy.",
 	"back": "Torna alle impostazioni",
 	"storage": {
@@ -17,7 +17,8 @@
 	"coreHeading": "Quali fornitori si usano",
 	"kind": {
 		"payment": "Pagamento",
-		"email": "Email"
+		"email": "Email",
+		"search": "Archivio di ricerca"
 	},
 	"source": {
 		"environment": "Impostata nell’ambiente",
@@ -65,13 +66,28 @@
 		"resendNoDomain": "Resend ha accettato la chiave API, ma nessun dominio è ancora verificato, quindi può inviare solo al tuo indirizzo.",
 		"resendRestricted": "Resend ha accettato la chiave API (potrebbe solo inviare; i suoi domini non sono stati verificati).",
 		"resendRefused": "Resend ha rifiutato la chiave API ({status}).",
-		"resendUnreachable": "Impossibile raggiungere Resend."
+		"resendUnreachable": "Impossibile raggiungere Resend.",
+		"turbopufferNotSet": "TURBOPUFFER_API_KEY non è impostata.",
+		"turbopufferBadRegion": "“{region}” non è una regione di turbopuffer.",
+		"turbopufferAccepted": "turbopuffer ha accettato la chiave in {region}.",
+		"turbopufferRefused": "turbopuffer ha rifiutato la chiave in {region} ({status}). Deve poter leggere, scrivere ed elencare.",
+		"turbopufferUnreachable": "Impossibile raggiungere turbopuffer.",
+		"hostedStoreNotSet": "Nessuna chiave dell'archivio ospitato è impostata.",
+		"hostedStoreUnused": "È impostata una tua chiave turbopuffer, quindi l'archivio ospitato non viene usato.",
+		"hostedStoreBadAddress": "L'indirizzo del sito ospitante deve iniziare con https://.",
+		"hostedStoreUnreachable": "Il sito ospitante non ha risposto.",
+		"hostedStoreOff": "Quel sito non ospita un archivio di ricerca.",
+		"hostedStoreRefused": "Il sito ospitante non ha accettato questa chiave.",
+		"hostedStoreEmpty": "La chiave è accettata, ma il saldo ({balance} $) è esaurito e sono conservate {hours} ore. Aggiungi saldo sul sito ospitante.",
+		"hostedStoreAccepted": "La chiave è accettata. Saldo: {balance} $. Conservate: {hours} ore."
 	},
 	"providers": {
 		"paypal": "Un metodo di pagamento: i piani mensili come abbonamenti PayPal e gli acquisti una tantum (Monetize With Ads) come ordini PayPal, incluso il pagamento senza accesso nella pagina di vendita di Monetize With Ads. Segnala ogni pagamento ai pagamenti del core, che gestiscono il piano concesso.",
 		"stripe": "Un metodo di pagamento: pagamenti con carta tramite Stripe Checkout, integrato nella finestra di pagamento. I piani mensili sono abbonamenti Stripe e gli acquisti una tantum pagamenti singoli, entrambi al prezzo del catalogo. Segnala ogni pagamento ai pagamenti del core, che gestiscono il piano concesso.",
 		"resend": "Il servizio di invio delle email che l’app manda da sé (l’avviso del posto nel team, i promemoria dei mesi prepagati) e il webhook che segnala i rimbalzi al core.",
-		"agentcash": "Un’API a pagamento per chiamata per agenti IA su /api/agent (render ShotStack, pagati per chiamata in USDC tramite x402 o MPP) e un metodo di pagamento: piani pagati in USDC da un wallet del browser o da un agente (/api/agent/checkout), con i piani mensili come mesi prepagati. Segnala ogni pagamento ai pagamenti del core."
+		"agentcash": "Un’API a pagamento per chiamata per agenti IA su /api/agent (render ShotStack, pagati per chiamata in USDC tramite x402 o MPP) e un metodo di pagamento: piani pagati in USDC da un wallet del browser o da un agente (/api/agent/checkout), con i piani mensili come mesi prepagati. Segnala ogni pagamento ai pagamenti del core.",
+		"turbopuffer": "L’archivio di ricerca dei file conservati negli account: le schede, ciò che è stato detto e visto, e i vettori che trovano un momento per significato o per aspetto. Con una chiave tua, questa installazione li conserva nel tuo account turbopuffer.",
+		"hosted-store": "L'archivio di ricerca di un altro sito Action Editor, per un sito senza una propria chiave turbopuffer. Quel sito tiene i dati di questo sito separati da tutti gli altri e addebita su un saldo prepagato ciò che viene indicizzato, conservato e cercato. Se è impostata una tua chiave turbopuffer, viene usata quella."
 	},
 	"webhooks": {
 		"paypal": "L’API verify-webhook-signature di PayPal con PAYPAL_WEBHOOK_ID",
@@ -102,6 +118,10 @@
 		"MPP_SECRET_KEY": "Facoltativa. Secret MPP (Tempo); ricavato dal beneficiario se non impostato.",
 		"MPP_OPERATOR_KEY": "Facoltativa. Chiave privata del beneficiario; abilita le route di sessione MPP.",
 		"KV_REST_API_URL": "Facoltativa. Archivio replay/SIWX; consigliato prima del traffico reale.",
-		"KV_REST_API_TOKEN": "Facoltativa. Token di quell’archivio."
+		"KV_REST_API_TOKEN": "Facoltativa. Token di quell’archivio.",
+		"TURBOPUFFER_API_KEY": "Una chiave API di turbopuffer della tua organizzazione. Deve poter leggere, scrivere ed elencare i namespace.",
+		"TURBOPUFFER_REGION": "Facoltativo: la regione in cui si trovano i namespace (predefinita aws-us-east-1). Sceglila una volta sola: i record non si spostano con essa.",
+		"SOURCE_STORE_HOSTED_KEY": "La chiave che il sito ospitante ha creato per questo sito. Inizia con aest_ e lì viene mostrata una sola volta.",
+		"SOURCE_STORE_HOSTED_URL": "Facoltativo: l'indirizzo del sito che ospita l'archivio. Lascia vuoto per usare il sito del progetto Action Editor."
 	}
 }

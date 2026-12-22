@@ -18,6 +18,7 @@
  *   pnpm exec tsx --test test/source-store-rebuild.test.ts
  */
 
+import { ns as accountNs } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { memoryBundleStorage, readFileBundle, VECTOR_SECTIONS, VECTOR_SPECS, writeFileBundle } from "../lib/source/store/bundle-files";
@@ -44,7 +45,20 @@ import { ArgsError, parseRebuildArgs } from "../scripts/source-bundles/args";
 import { ENV, seedVectors, VECTOR_COUNTS, worldRecords } from "./helpers/bundle-world";
 import { memoryStore } from "./helpers/look-store";
 import { ADDRESS, CANONICAL } from "./helpers/source-store-fixture";
-import { textStore } from "./helpers/text-store";
+import { textStore as sharedTextStore } from "./helpers/text-store";
+
+
+/** The namespaces the store's requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** The helper's store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function textStore() {
+	const store = sharedTextStore();
+	const fetch: typeof store.fetch = (url, init) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
 
 type Rec = Record<string, unknown>;
 
@@ -77,6 +91,9 @@ test("a bundle rebuilds a trial's namespaces as the store held them", async () =
 	assert.equal(out.withoutVector, 0);
 	// Only the trial's namespaces were written.
 	assert.ok(target.namespaces().every((n) => n.startsWith("rebuild-test-")));
+	// Each under the account's own name (helpers/store-account.ts): a trial is one account's.
+	assert.ok(sentTo.has(accountNs(ns.text)) && sentTo.has(accountNs(ns.look)));
+	assert.ok([...sentTo].every((n) => n.startsWith(accountNs("rebuild-test-"))), [...sentTo].join(", "));
 	assert.ok(!target.namespaces().some(isLiveNamespace));
 
 	const verify = await verifyFile(bundle, ns, io);

@@ -1,3 +1,4 @@
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,9 +31,22 @@ import {
 	talkScore,
 } from "../workers/ai-image-video/src/speakers.mjs";
 import { runVisionTool } from "../workers/ai-image-video/src/vision-dispatch.mjs";
-import { memoryDb, memoryStore, vectorAt, withStore } from "./helpers/look-store";
+import { memoryDb, memoryStore as sharedMemoryStore, vectorAt, withStore } from "./helpers/look-store";
 
 import { schemaColumn, schemaColumns, schemaHasRls, schemaHasTable } from "./helpers/schema-sql";
+
+
+/** The namespaces the store's requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** The helper's store behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function memoryStore() {
+	const store = sharedMemoryStore();
+	const fetch: typeof store.fetch = (url, init) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return store.fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+	return { ...store, fetch };
+}
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -451,6 +465,9 @@ test("the save puts each voice's face in the store before any row, replacing the
 		]),
 	);
 	assert.equal(rowChangesBeforeStore, 0, "the store is written before any row changes");
+	// In the account's own namespace, never the shared name.
+	assert.ok(sentTo.has(ns(SPEAKER_NAMESPACE)));
+	assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)), [...sentTo].join(", "));
 	assert.deepEqual(db.tables.source_speakers.map((r) => r.voice), [0, 1, 2], "the earlier run's voice is replaced");
 	assert.ok(db.tables.source_speakers.every((r) => !("embedding" in r)), "a row names no vector");
 	assert.deepEqual(

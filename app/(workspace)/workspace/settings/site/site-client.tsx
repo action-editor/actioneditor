@@ -227,6 +227,8 @@ export function SiteSettingsClient() {
 				.map((s) => s.trim())
 				.filter(Boolean),
 		};
+		// The search store's settings are /admin → Search store's to set: sending the copies read when this tab opened would undo a change made there.
+		for (const name of ["storeHosting", "storeHostingRates", "storeBilling", "storeUserRates", "storeCreditMicros"]) delete body[name];
 		if (!draft.localDevelopment) body.localDevelopmentKeyId = null;
 		if (!draft.localDevelopment) body.localDevelopmentDatabase = false;
 		const res = await fetch("/api/site/settings", {

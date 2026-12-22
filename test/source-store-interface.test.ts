@@ -11,6 +11,7 @@
  *   pnpm exec tsx --test test/source-store-interface.test.ts
  */
 
+import { ns, TEST_STORE_ACCOUNT } from "./helpers/store-account";
 import assert from "node:assert/strict";
 import { builtinModules } from "node:module";
 import { join, relative } from "node:path";
@@ -75,6 +76,16 @@ const fileOf = (key: string, canonical: string, address: { provider: string; fil
 	addresses: [{ ...address, offsetMs: 0, ...(name ? { name } : {}) }],
 });
 
+/** The namespaces the requests named, as sent: the account's own (helpers/store-account.ts). */
+const sentTo = new Set<string>();
+/** The stand-in behind the account's names: it is handed each request under the name the code gave, so it keeps its records by that. */
+function underAccount(fetch: (url: string, init: RequestInit) => Promise<Response>) {
+	return (url: string, init: RequestInit) => {
+		sentTo.add(/\/v2\/namespaces\/([^/?]+)/.exec(url)?.[1] ?? "");
+		return fetch(url.replace(/(\/v2\/namespaces\/)a[0-9a-f]{24}-/, "$1"), init);
+	};
+}
+
 let world: Promise<World> | null = null;
 function setup(): Promise<World> {
 	world ??= (async () => {
@@ -84,7 +95,8 @@ function setup(): Promise<World> {
 		const all = [...a.records, ...b.records];
 		const scope = sealScope({ files: [fileOf(a.file.key, CANONICAL, ADDRESS, "The talk"), fileOf(b.file.key, OTHER_CANONICAL, OTHER, "Another cut")] });
 		const bundle = bundleStore();
-		const fake = textStore();
+		const fake = { ...textStore() };
+		fake.fetch = underAccount(fake.fetch);
 		const tp = turbopufferStore({ env: ENV, fetch: fake.fetch, textNamespace: "test-text", cardNamespace: "test-card" });
 		await bundle.putRecords(all);
 		await tp.putRecords(all);
@@ -113,6 +125,9 @@ test("the fixture is the records test's file: 2,807 records of nine kinds", asyn
 
 test("a write: every record once, 2,000 to a request, with the schema and the change condition", async () => {
 	const { fake, all } = await setup();
+	// Every request named the account's own namespace, never the shared name.
+	assert.ok(sentTo.has(ns("test-text")));
+	assert.ok([...sentTo].every((n) => n.startsWith(`a${TEST_STORE_ACCOUNT}-`)));
 	const writes = fake.requests.filter((r) => r.namespace === "test-text" && r.path === "" && r.method === "POST");
 	assert.deepEqual(
 		writes.map((w) => (w.body.upsert_rows as unknown[]).length),
@@ -544,6 +559,7 @@ test("card meanings: 768 numbers under the card's id, nearest first, words alone
 		await assert.rejects(store.searchCardVectors(scope, { vector: [1], model: MODEL }), RangeError);
 	}
 	const write = fake.requests.find((r) => r.namespace === "test-card" && r.path === "");
+	assert.ok(sentTo.has(ns("test-card")), "under the account's name");
 	assert.equal(write?.body.distance_metric, "cosine_distance");
 	const near = await tp.searchCardVectors(scope, { vector: unit(3), model: MODEL, limit: 3 });
 	assert.deepEqual(near.items[0], { id: speech[3].id, file: a.file.key, similarity: near.items[0].similarity });
