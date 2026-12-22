@@ -55,13 +55,7 @@ for (const row of matrix.rows) {
 	);
 }
 
-{
-	assert.deepEqual(
-		matrix.orphanTests,
-		[],
-		`every test/*.test.ts must be listed in package.json test:unit (orphans: ${matrix.orphanTests.join(", ")})`,
-	);
-}
+// Whether every test/*.test.ts is in package.json test:unit: test/unit-test-list.test.ts.
 
 console.log(
 	`feature-coverage-matrix: ${matrix.rowCount} rows, ${matrix.toolCount} tools`,

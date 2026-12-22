@@ -36,7 +36,7 @@ domain's pages and rules). Each has its own top-level folder: core is `app/`, `s
 | `proxy.ts` | The proxy (middleware), run by `src/server.ts` on every request before a route answers: guards the desktop build, forwards the old domains, asks the site what `/` opens, maps `/app` to `/workspace`, refreshes the session. `test/proxy-replay.test.ts` pins its answers. |
 | `supabase/` | `schema.sql` (the whole database in one file, for a new project), `migrations/` (changes made since that file was written: applied in order, never edited once applied) and `config.toml`. Postgres, Auth and Storage. |
 | `public/` | Static files and vendored editor/ML assets. Every file needs an entry in `third-party/assets.json`. |
-| `test/` | Unit tests (`tsx --test`, enumerated by hand in `package.json` `test:unit`) and Playwright tests in `test/browser/`. |
+| `test/` | Unit tests (`tsx --test`, enumerated by hand in `package.json` `test:unit`; `test/unit-test-list.test.ts` checks the list against the folder) and Playwright tests in `test/browser/`. |
 | `scripts/` | Build steps, generators and one-off tools. `scripts/repo-organization/` holds the move tool (`lib-feature-folders.mjs`) and `moves.json`, the record of every layout move. |
 | `workers/` | Everything that runs on machines outside the app's own host, one folder per image. Each builds to `ghcr.io/<owner>/action-editor-<folder>` through `.github/workflows/build-<folder>.yml` (vision: `build-vision.yml`). |
 | `workers/ai-image-video/` | The GPU worker image (Clore, Salad, and the base of the AWS AMI): headless Chrome running the real app, ComfyUI, transcription and vision code. The other images copy files from it. Has its own lockfile. |

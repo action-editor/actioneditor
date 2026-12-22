@@ -45,7 +45,7 @@ This folder holds the MCP server's tool registry and everything around a tool ca
 
 ## Tests
 
-All of these are in the `test:unit` chain in `package.json`. That chain is a list kept by hand, so a new `test/*.test.ts` file has to be added to it, and `test/feature-coverage-matrix.test.ts` fails if a test file is missing from it.
+All of these are in the `test:unit` chain in `package.json`. That chain is a list kept by hand, so a new `test/*.test.ts` file has to be added to it, and `test/unit-test-list.test.ts` fails if a test file is missing from it.
 
 - `test/mcp-tool-registry-parity.test.ts`: every browser tool has a relay handler and every handler has a tool; browser tools have no server handler; no duplicate names; descriptions and object schemas; `docs/mcp/tool-reference.md` matches `renderToolReference()`; long-running tools are named in `overview.md`.
 - `test/tool-discovery.test.ts`: `nextStep` hints, skill descriptions, job labels, the `tools/list` size limit and `outputSchema` roots.
