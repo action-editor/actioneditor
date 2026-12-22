@@ -502,7 +502,10 @@
 			"licenseFiles": [
 				"vendored/whisper.cpp@1.9.5/LICENSE"
 			],
-			"notes": "The whisper.cpp ggml models the desktop app keeps are conversions of OpenAI Whisper (MIT)."
+			"notes": "The whisper.cpp ggml models the desktop app keeps are conversions of OpenAI Whisper (MIT).",
+			"models": [
+				"ggerganov/whisper.cpp"
+			]
 		},
 		{
 			"id": "desktop-ffmpeg",
@@ -1057,7 +1060,10 @@
 				"texts/MIT.txt"
 			],
 			"copyright": "Copyright (c) 2024 Tripo AI & Stability AI",
-			"notes": "Written into the person's ComfyUI with Action Editor's node pack when they press Install. Its image encoder is DINO ViT-B/16 (facebook/dino-vitb16, Apache-2.0), whose weights are inside model.ckpt. torchmcubes (MPL-2.0) and rembg are not used: triposr_v1.py replaces them with PyMCubes (BSD-3) and the pack's own u2net cutout."
+			"notes": "Written into the person's ComfyUI with Action Editor's node pack when they press Install. Its image encoder is DINO ViT-B/16 (facebook/dino-vitb16, Apache-2.0), whose weights are inside model.ckpt. torchmcubes (MPL-2.0) and rembg are not used: triposr_v1.py replaces them with PyMCubes (BSD-3) and the pack's own u2net cutout.",
+			"models": [
+				"stabilityai/TripoSR"
+			]
 		},
 		{
 			"id": "desktop-comfy-wanvideowrapper",
@@ -1084,6 +1090,139 @@
 			],
 			"notes": "Installed into the user's own ComfyUI custom_nodes only when they press Install (Settings → Local AI → Action Editor nodes), with its LICENSE as upstream ships it, and run by their ComfyUI, a separate program.",
 			"exception": "GPL-3.0 ComfyUI node pack downloaded from its upstream source at the user's request into their own ComfyUI; nothing of it is linked into or shipped with the app."
+		},
+		{
+			"files": [],
+			"id": "desktop-wan22-models",
+			"name": "Wan 2.2 video models (image-to-video and text-to-video A14B, speech-to-video 14B, TI2V 5B, Wan VAE; ComfyUI and GGUF builds)",
+			"models": [
+				"Wan-AI/Wan2.2-*",
+				"Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+				"Comfy-Org/Wan-2.2",
+				"QuantStack/Wan2.2-*"
+			],
+			"source": "https://huggingface.co/Wan-AI (ComfyUI builds: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged; GGUF builds: https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF and its T2V, S2V and TI2V-5B siblings; revisions pinned in lib/desktop/comfy/variants.ts and workers/ai-image-video/src/stack-plan.mjs)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright Wan Team, Alibaba Group",
+			"notes": "Animate image, Text to video, Fast video, Talking video and Talking scene. Downloaded into the person's own ComfyUI by the desktop app's Local AI checklist (Settings → Local AI) only when they ask for that feature; not shipped, and never on our server for them. License read from the Hugging Face model card on 21 December 2026; not gated, no use restriction."
+		},
+		{
+			"files": [],
+			"id": "desktop-umt5-xxl",
+			"name": "UMT5-XXL text encoder (Wan's prompt encoder; fp8/fp16 and GGUF builds)",
+			"models": [
+				"google/umt5-xxl",
+				"city96/umt5-xxl-encoder-gguf"
+			],
+			"source": "https://huggingface.co/google/umt5-xxl (GGUF: https://huggingface.co/city96/umt5-xxl-encoder-gguf; ComfyUI build inside Comfy-Org/Wan_2.2_ComfyUI_Repackaged)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright Google LLC",
+			"notes": "Downloaded into the person's own ComfyUI by the desktop app's Local AI checklist (Settings → Local AI) only when they ask for that feature; not shipped, and never on our server for them. License read from the Hugging Face model card on 21 December 2026; not gated, no use restriction."
+		},
+		{
+			"files": [],
+			"id": "desktop-wav2vec2-english",
+			"name": "wav2vec2 large English audio encoder (Wan speech-to-video)",
+			"models": [
+				"facebook/wav2vec2-large-960h",
+				"jonatasgrosman/wav2vec2-large-xlsr-53-english"
+			],
+			"source": "split_files/audio_encoders/wav2vec2_large_english_fp16.safetensors in https://huggingface.co/Comfy-Org/Wan-2.2 (Wan-AI/Wan2.2-S2V-14B ships wav2vec2-large-xlsr-53-english)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright Meta Platforms, Inc. and Jonatas Grosman",
+			"notes": "Talking video and Talking scene. Downloaded into the person's own ComfyUI by the desktop app's Local AI checklist (Settings → Local AI) only when they ask for that feature; not shipped, and never on our server for them. The Comfy-Org card does not name the exact upstream file; both candidates (facebook/wav2vec2-large-960h, jonatasgrosman/wav2vec2-large-xlsr-53-english, the one Wan-AI's S2V repo ships) are Apache-2.0 (checked 21 December 2026)."
+		},
+		{
+			"files": [],
+			"id": "desktop-lightx2v-loras",
+			"name": "LightX2V 4-step distillation LoRAs (Wan 2.2 fast previews, Qwen Image Edit 2511 Lightning)",
+			"models": [
+				"lightx2v/*"
+			],
+			"source": "https://huggingface.co/lightx2v/Wan2.2-Distill-Loras and https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright LightX2V contributors",
+			"notes": "Downloaded into the person's own ComfyUI by the desktop app's Local AI checklist (Settings → Local AI) only when they ask for that feature; not shipped, and never on our server for them. License read from the Hugging Face model card on 21 December 2026; not gated, no use restriction."
+		},
+		{
+			"files": [],
+			"id": "desktop-qwen-image",
+			"name": "Qwen-Image and Qwen-Image-Edit-2511 (image generation and editing; Qwen2.5-VL 7B text encoder and Qwen-Image VAE; ComfyUI and GGUF builds)",
+			"models": [
+				"Qwen/Qwen-Image*",
+				"Comfy-Org/Qwen-Image_ComfyUI",
+				"Comfy-Org/Qwen-Image-Edit_ComfyUI",
+				"Comfy-Org/Qwen-Image",
+				"Comfy-Org/Qwen-Image-Edit",
+				"city96/Qwen-Image-gguf"
+			],
+			"source": "https://huggingface.co/Qwen/Qwen-Image and https://huggingface.co/Qwen/Qwen-Image-Edit-2511 (ComfyUI builds: Comfy-Org/Qwen-Image_ComfyUI, Comfy-Org/Qwen-Image-Edit_ComfyUI; GGUF: city96/Qwen-Image-gguf)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright Alibaba Cloud (Qwen Team)",
+			"notes": "Generate image and Edit image (2511). Downloaded into the person's own ComfyUI by the desktop app's Local AI checklist (Settings → Local AI) only when they ask for that feature; not shipped, and never on our server for them. License read from the Hugging Face model card on 21 December 2026; not gated, no use restriction."
+		},
+		{
+			"files": [],
+			"id": "desktop-flux2-klein",
+			"name": "FLUX.2 [klein] 4B (image editing) and its VAE",
+			"models": [
+				"black-forest-labs/FLUX.2-klein-*",
+				"Comfy-Org/flux2-klein-4B",
+				"Comfy-Org/Flux-2-Klein-4B"
+			],
+			"source": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B (fp8: black-forest-labs/FLUX.2-klein-4b-fp8; VAE: Comfy-Org/flux2-klein-4B)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright Black Forest Labs",
+			"notes": "Edit image. Downloaded into the person's own ComfyUI by the desktop app's Local AI checklist (Settings → Local AI) only when they ask for that feature; not shipped, and never on our server for them. License read from the Hugging Face model card on 21 December 2026; not gated, no use restriction."
+		},
+		{
+			"files": [],
+			"id": "desktop-qwen3-text-encoders",
+			"name": "Qwen3 4B text encoder (FLUX.2 klein) and Qwen3-VL 8B Instruct GGUF (local vision)",
+			"models": [
+				"Qwen/Qwen3-4B",
+				"Comfy-Org/z_image_turbo",
+				"Comfy-Org/Z-Image-Turbo",
+				"Qwen/Qwen3-VL-8B-Instruct-GGUF"
+			],
+			"source": "https://huggingface.co/Qwen/Qwen3-4B (ComfyUI build qwen_3_4b.safetensors from Comfy-Org/z_image_turbo) and https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright Alibaba Cloud (Qwen Team)",
+			"notes": "Downloaded into the person's own ComfyUI by the desktop app's Local AI checklist (Settings → Local AI) only when they ask for that feature; not shipped, and never on our server for them. License read from the Hugging Face model card on 21 December 2026; not gated, no use restriction."
+		},
+		{
+			"files": [],
+			"id": "desktop-comfy-gguf",
+			"name": "ComfyUI-GGUF (downloaded by the desktop app's \"Install Action Editor nodes\", not shipped)",
+			"version": "6ea2651e7df66d7585f6ffee804b20e92fb38b8a",
+			"source": "https://github.com/city96/ComfyUI-GGUF (commit zip pinned in lib/desktop/comfy/node-pack.ts)",
+			"license": "Apache-2.0",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"copyright": "Copyright city96 and contributors",
+			"notes": "Loads the GGUF builds on Macs and smaller cards. Installed into the user's own ComfyUI custom_nodes only when they press Install, with its LICENSE as upstream ships it."
 		}
 	]
 }
