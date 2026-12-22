@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
 	generatedCopiesToFilesafe,
+	generatedCopyOf,
 	generatedPersistSpec,
 	isFilesafeCdnUrl,
 } from "../lib/mcp/persist-generated";
@@ -198,7 +199,7 @@ test("finalize byte-copies fleet staging onto filesafe (not a hosted bookmark) a
 		/assertStorageQuota/,
 		"a finished copy is never refused for quota: the GPU work is done and it counts toward usage instead",
 	);
-	assert.match(persist, /uploaded\.storage === "supabase"/, "a Supabase fallback copy is kept, not rejected");
+	assert.match(persist, /uploaded\.storage !== "ghl"/, "a Supabase or own-folder copy is kept, not rejected");
 	assert.doesNotMatch(
 		persist,
 		/if \(typeof raw\.url !== "string" && persisted\.kept/,
@@ -347,4 +348,21 @@ test("3D models (.glb) go to a folder of the person's own, never our storage", a
 	assert.equal(isOwnFolderFileUrl(`${appOrigin()}/api/storage/account/abc`), false);
 	assert.equal(isOwnFolderFileUrl("not a url"), false);
 	assert.match(MODEL_FOLDER_NEEDED, /Settings/);
+});
+
+test("a copy kept in the person's own Outputs folder is a copy, not a refused HighLevel bookmark (2026-12-22 room photos)", () => {
+	const drive = "https://www.actioneditor.com/api/storage/output/eyJvIjoxfQ.sig";
+	assert.deepEqual(generatedCopyOf({ url: drive, storage: "own" }, 10), { url: drive, storage: "own", mediaId: null, locationId: null, bytes: 10 });
+	const supa = "https://api.example.com/storage/v1/object/public/post-media/u/a.png";
+	assert.equal(generatedCopyOf({ url: supa, storage: "supabase" }, 1).storage, "supabase");
+	const ghl = "https://assets.cdn.filesafe.space/loc/media/a.png";
+	assert.deepEqual(generatedCopyOf({ url: ghl, storage: "ghl", ghl: { mediaId: "m1", locationId: "l1" } }, 3), {
+		url: ghl,
+		storage: "ghl",
+		mediaId: "m1",
+		locationId: "l1",
+		bytes: 3,
+	});
+	// A HighLevel answer that is only a bookmark of the staging URL is still refused.
+	assert.throws(() => generatedCopyOf({ url: supa, storage: "ghl" }, 1));
 });

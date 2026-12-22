@@ -286,8 +286,8 @@ async function copyToFilesafe(opts: {
 	stagingOnly?: boolean;
 }): Promise<{
 	url: string;
-	// Not on the seam yet: a copy's store is one of these two names, and the callers below branch on them, keep in step with lib/storage/account/index.ts.
-	storage: "ghl" | "supabase";
+	// Not on the seam yet: the callers below branch on "ghl" (a HighLevel file with an id) and treat any other store as a plain URL, keep in step with lib/storage/account/index.ts.
+	storage: string;
 	mediaId: string | null;
 	/** The HighLevel location the copy went into, when it went into one. */
 	locationId: string | null;
@@ -309,9 +309,22 @@ async function copyToFilesafe(opts: {
 		checkRoom: false,
 		ledgerKind: opts.ledgerKind,
 	});
-	// Shared HighLevel was down: the copy is in the user's Supabase My Files.
-	if (uploaded.storage === "supabase") {
-		return { url: uploaded.url, storage: "supabase", mediaId: null, locationId: null, bytes: bytes.byteLength };
+	return generatedCopyOf(uploaded, bytes.byteLength);
+}
+
+/**
+ * What a generated file's copy is, from the upload that made it. Only a copy on HighLevel is held to
+ * HighLevel's rules (its own storage, not a hosted bookmark). One in the user's Supabase My Files (shared
+ * HighLevel was down) or in a folder of their own (Settings → Outputs: Google Drive, S3…) is already a
+ * real copy: refusing it dropped every room photo and failed every generated still once an Outputs
+ * folder was chosen, after the file had been saved (2026-12-22).
+ */
+export function generatedCopyOf(
+	uploaded: { url: string; storage: string; ghl?: { mediaId: string; locationId: string } },
+	byteLength: number,
+): { url: string; storage: string; mediaId: string | null; locationId: string | null; bytes: number } {
+	if (uploaded.storage !== "ghl") {
+		return { url: uploaded.url, storage: uploaded.storage, mediaId: null, locationId: null, bytes: byteLength };
 	}
 	let url: string;
 	try {
@@ -333,7 +346,7 @@ async function copyToFilesafe(opts: {
 		storage: "ghl",
 		mediaId: uploaded.ghl?.mediaId ?? null,
 		locationId: uploaded.ghl?.locationId ?? null,
-		bytes: bytes.byteLength,
+		bytes: byteLength,
 	};
 }
 
