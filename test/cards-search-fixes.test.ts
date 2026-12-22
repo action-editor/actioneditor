@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MEANING_POSSIBLE_MAX, MEANING_POSSIBLE_PREFIX, type MeaningBlock, pickMeaningHits, possibleMeaningSnippet } from "../lib/cards/meaning";
 import { searchAddressIn, searchAddressOf, twinAddress } from "../lib/cards/search-address";
-import { listVectorCopies, loadVectorCopy, saveVectorCopy, VECTOR_COPIES, type VectorCopyDeps } from "../lib/cards/vector-copies";
+import { confirmVectorCopy, listVectorCopies, offerVectorCopy, VECTOR_COPIES, type VectorCopyDeps, vectorCopyRead } from "../lib/cards/vector-copies";
 import { blockOfVectorCopy, packVectorCopy, readVectorCopy, VECTOR_COPY_MAX_ROWS } from "../lib/cards/vector-copy";
 import { reachableKeyOf } from "../lib/media/search/types";
 import type { StorageWriter } from "../lib/storage/providers/writer";
@@ -189,89 +189,152 @@ function copiesDb() {
 	return { rows, client: client as any };
 }
 
-/** A person's folder in memory: a writer that numbers what it keeps. */
-function folder(opts: { fail?: boolean } = {}) {
-	const kept = new Map<string, string>();
+/** A person's folder in memory: a writer that offers one-file addresses, as a provider does. */
+function folder(opts: { fresh?: boolean; needsToken?: boolean } = {}) {
+	/** What the "provider" holds: key → size. A tab's upload is played by `put`. */
+	const kept = new Map<string, number>();
 	const removed: string[] = [];
 	let n = 0;
 	const writer = {
 		provider: "s3",
-		upload: async (_creds: unknown, _location: unknown, file: { name: string; contentType: string; bytes: ArrayBuffer }) => {
-			if (opts.fail) throw new Error("no write access");
+		directUpload: async (_creds: unknown, _location: unknown, file: { name: string; contentType: string; origin?: string }) => {
 			assert.match(file.name, /^action-editor-search-[0-9a-f]{16}\.json$/);
 			assert.equal(file.contentType, "application/json");
-			const key = `k${++n}`;
-			kept.set(key, new TextDecoder().decode(file.bytes));
-			return { key };
+			assert.equal(file.origin, "https://site.example");
+			// S3 writes over one key; a provider like Drive makes a new object each time (`fresh`).
+			const key = opts.fresh ? `k${++n}` : file.name;
+			return { url: `https://bucket.example/${key}?signed=1`, method: "PUT" as const, headers: { "Content-Type": file.contentType }, ref: { key }, expiresAt: "" };
 		},
-		read: async (_creds: unknown, ref: { key: string }) => ({ url: `https://bucket.example/${ref.key}`, portable: true }),
+		upload: async () => {
+			throw new Error("the server never writes the copy itself");
+		},
+		stat: async (_creds: unknown, ref: { key: string }) => (kept.has(ref.key) ? { size: kept.get(ref.key) ?? null } : null),
+		read: async (_creds: unknown, ref: { key: string }) =>
+			opts.needsToken
+				? { url: `https://api.example/files/${ref.key}`, headers: { Authorization: "Bearer person-token" }, portable: false, crossSiteBlocked: true }
+				: { url: `https://bucket.example/${ref.key}?read=1`, portable: true },
 		remove: async (_creds: unknown, ref: { key: string }) => {
 			removed.push(ref.key);
 			kept.delete(ref.key);
 		},
 	} as unknown as StorageWriter;
 	const creds = {} as never;
+	let clock = Date.parse("2026-12-22T10:00:00Z");
 	const deps: VectorCopyDeps = {
 		place: async () => ({ provider: "s3", connectionId: "c1", location: { bucket: "b" }, label: "S3: b/search", writer, creds }),
 		writerOf: async (_user, provider, connectionId) => (provider === "s3" && connectionId === "c1" ? { writer, creds } : null),
-		fetch: (async (url: string) => {
-			const body = kept.get(String(url).split("/").pop() ?? "");
-			return body === undefined ? new Response("", { status: 404 }) : new Response(body);
-		}) as typeof fetch,
-		now: () => new Date("2026-12-22T10:00:00Z"),
+		sign: (data) => `signed:${JSON.stringify(data)}`,
+		verify: (signed) => (signed.startsWith("signed:") ? JSON.parse(signed.slice(7)) : null),
+		origin: () => "https://site.example",
+		throughUrl: (_u, c, p, r) => `https://site.example/api/storage/output/${p}-${c}-${r.key}`,
+		now: () => new Date(clock),
 	};
-	return { kept, removed, deps };
+	/** The tab's own upload to the offered address. */
+	const put = (url: string, size = 900) => kept.set(new URL(url).pathname.slice(1), size);
+	return { kept, removed, deps, put, later: (ms: number) => (clock += ms) };
 }
 
-test("a copy is written to the person's folder, listed, and read back checked", async () => {
+test("the tab is offered an address in the person's folder, uploads there itself, and the confirm notes where the file is", async () => {
 	const db = copiesDb();
 	const f = folder();
-	const copy = packVectorCopy(address, block(3));
-	const saved = await saveVectorCopy(db.client, "ana", address, copy, "m-v2", f.deps);
-	assert.deepEqual(saved, { kept: true, place: "S3: b/search", cards: 3 });
+	const offer = await offerVectorCopy(db.client, "ana", address, f.deps);
+	assert.ok(offer.offered);
+	assert.equal(offer.upload_method, "PUT");
+	assert.equal(offer.place, "S3: b/search");
+	assert.match(offer.upload_url, /^https:\/\/bucket\.example\/action-editor-search-[0-9a-f]{16}\.json\?signed=1$/);
+	// Nothing is noted until the file is there.
+	assert.deepEqual(await confirmVectorCopy(db.client, "ana", address, { ticket: offer.ticket, model: "m-v2", cards: 3 }, f.deps), { kept: false, reason: "not-there" });
+	assert.equal(db.rows.length, 0);
+
+	f.put(offer.upload_url);
+	assert.deepEqual(await confirmVectorCopy(db.client, "ana", address, { ticket: offer.ticket, model: "m-v2", cards: 3 }, f.deps), { kept: true, place: "S3: b/search", cards: 3 });
 	assert.equal(db.rows.length, 1);
-	// The database holds where the file is, and none of its vectors.
-	assert.deepEqual(db.rows[0].ref, { key: "k1" });
-	assert.ok(!JSON.stringify(db.rows[0]).includes(copy?.vectors ?? "x"));
+	assert.equal(db.rows[0].bytes, 900);
 	assert.deepEqual(await listVectorCopies(db.client, "ana", "m-v2"), [{ provider: "HighLevel", fileId: "f1", cards: 3, updatedAt: "2026-12-22T10:00:00.000Z" }]);
 	assert.deepEqual(await listVectorCopies(db.client, "ben", "m-v2"), []);
 
-	const back = await loadVectorCopy(db.client, "ana", address, "m-v2", f.deps);
-	assert.deepEqual(back, copy);
-	// Another model's copy, another person's, another file's: none.
-	assert.equal(await loadVectorCopy(db.client, "ana", address, "m-v3", f.deps), null);
-	assert.equal(await loadVectorCopy(db.client, "ben", address, "m-v2", f.deps), null);
-	assert.equal(await loadVectorCopy(db.client, "ana", { provider: "HighLevel", fileId: "f2" }, "m-v2", f.deps), null);
+	// The tab reads from the provider's own address; nobody else's copy, no other model's, no other file's.
+	const key = String((db.rows[0].ref as { key: string }).key);
+	assert.deepEqual(await vectorCopyRead(db.client, "ana", address, "m-v2", f.deps), { url: `https://bucket.example/${key}?read=1`, through: false });
+	assert.equal(await vectorCopyRead(db.client, "ana", address, "m-v3", f.deps), null);
+	assert.equal(await vectorCopyRead(db.client, "ben", address, "m-v2", f.deps), null);
+	assert.equal(await vectorCopyRead(db.client, "ana", { provider: "HighLevel", fileId: "f2" }, "m-v2", f.deps), null);
 
-	// A second save replaces the first, and the older object is removed.
-	await saveVectorCopy(db.client, "ana", address, packVectorCopy(address, block(4)), "m-v2", f.deps);
+	// Written over in place: the same object is the new copy, and it is not removed.
+	const again = await offerVectorCopy(db.client, "ana", address, f.deps);
+	assert.ok(again.offered);
+	f.put(again.upload_url, 1200);
+	await confirmVectorCopy(db.client, "ana", address, { ticket: again.ticket, model: "m-v2", cards: 4 }, f.deps);
 	assert.equal(db.rows.length, 1);
 	assert.equal(db.rows[0].cards, 4);
+	assert.deepEqual(f.removed, []);
+	assert.equal(f.kept.size, 1);
+});
+
+test("a provider that makes a new object each time has its older copy removed", async () => {
+	const db = copiesDb();
+	const f = folder({ fresh: true });
+	for (const cards of [2, 5]) {
+		const offer = await offerVectorCopy(db.client, "ana", address, f.deps);
+		assert.ok(offer.offered);
+		f.put(offer.upload_url);
+		await confirmVectorCopy(db.client, "ana", address, { ticket: offer.ticket, model: "m-v2", cards }, f.deps);
+	}
 	assert.deepEqual(f.removed, ["k1"]);
 	assert.deepEqual([...f.kept.keys()], ["k2"]);
+	assert.deepEqual(db.rows[0].ref, { key: "k2" });
 });
 
-test("what is in the folder is not trusted: an edited file, or one of another file, loads nothing", async () => {
+test("a ticket is good only for its person, its file and half an hour, and only as signed", async () => {
 	const db = copiesDb();
 	const f = folder();
-	await saveVectorCopy(db.client, "ana", address, packVectorCopy(address, block(2)), "m-v2", f.deps);
-	f.kept.set("k1", "not json");
-	assert.equal(await loadVectorCopy(db.client, "ana", address, "m-v2", f.deps), null);
-	f.kept.set("k1", JSON.stringify(packVectorCopy({ provider: "HighLevel", fileId: "other" }, block(2))));
-	assert.equal(await loadVectorCopy(db.client, "ana", address, "m-v2", f.deps), null);
-	f.kept.delete("k1");
-	assert.equal(await loadVectorCopy(db.client, "ana", address, "m-v2", f.deps), null);
+	const offer = await offerVectorCopy(db.client, "ana", address, f.deps);
+	assert.ok(offer.offered);
+	f.put(offer.upload_url);
+	const bad = { kept: false, reason: "bad-ticket" };
+	const given = { ticket: offer.ticket, model: "m-v2", cards: 3 };
+	assert.deepEqual(await confirmVectorCopy(db.client, "ben", address, given, f.deps), bad);
+	assert.deepEqual(await confirmVectorCopy(db.client, "ana", { provider: "HighLevel", fileId: "f2" }, given, f.deps), bad);
+	assert.deepEqual(await confirmVectorCopy(db.client, "ana", address, { ...given, ticket: offer.ticket.slice(7) }, f.deps), bad);
+	assert.deepEqual(await confirmVectorCopy(db.client, "ana", address, { ...given, ticket: { vc: 1 } }, f.deps), bad);
+	f.later(31 * 60_000);
+	assert.deepEqual(await confirmVectorCopy(db.client, "ana", address, given, f.deps), bad);
+	assert.equal(db.rows.length, 0);
 });
 
-test("no folder, a wrong model or a failed write keeps nothing and says why", async () => {
+test("no folder offers nothing, and a file too large to be a copy is removed and not noted", async () => {
 	const db = copiesDb();
-	const copy = packVectorCopy(address, block(2));
-	assert.deepEqual(await saveVectorCopy(db.client, "ana", address, copy, "m-v2", { place: async () => null }), { kept: false, reason: "no-folder" });
-	assert.deepEqual(await saveVectorCopy(db.client, "ana", address, copy, "m-v3", folder().deps), { kept: false, reason: "empty" });
-	assert.deepEqual(await saveVectorCopy(db.client, "ana", address, { nonsense: true }, "m-v2", folder().deps), { kept: false, reason: "empty" });
-	const failed = await saveVectorCopy(db.client, "ana", address, copy, "m-v2", folder({ fail: true }).deps);
-	assert.deepEqual(failed, { kept: false, reason: "failed", detail: "no write access" });
+	assert.deepEqual(await offerVectorCopy(db.client, "ana", address, { place: async () => null }), { offered: false, reason: "no-folder" });
+	const f = folder();
+	const offer = await offerVectorCopy(db.client, "ana", address, f.deps);
+	assert.ok(offer.offered);
+	f.put(offer.upload_url, 20_000_000);
+	assert.deepEqual(await confirmVectorCopy(db.client, "ana", address, { ticket: offer.ticket, model: "m-v2", cards: 3 }, f.deps), { kept: false, reason: "too-large" });
 	assert.equal(db.rows.length, 0);
+	assert.equal(f.kept.size, 0);
+});
+
+test("a provider that reads only with the person's token is read through the site's address, and the token never goes to the tab", async () => {
+	const db = copiesDb();
+	const f = folder({ needsToken: true });
+	const offer = await offerVectorCopy(db.client, "ana", address, f.deps);
+	assert.ok(offer.offered);
+	f.put(offer.upload_url);
+	await confirmVectorCopy(db.client, "ana", address, { ticket: offer.ticket, model: "m-v2", cards: 3 }, f.deps);
+	const read = await vectorCopyRead(db.client, "ana", address, "m-v2", f.deps);
+	assert.ok(read?.through);
+	assert.match(read.url, /^https:\/\/site\.example\/api\/storage\/output\//);
+	assert.ok(!JSON.stringify(read).includes("person-token"));
+});
+
+test("the server has no code that takes or hands out a copy's contents", () => {
+	const lib = read("lib/cards/vector-copies.ts");
+	assert.doesNotMatch(lib, /writer\.upload\(|\bfetch\(|import \{[^}]*readVectorCopy/);
+	const route = read("app/api/cards/vectors/copy/route.ts");
+	assert.doesNotMatch(route, /body\.copy|copy:/);
+	const tab = read("packages/actioneditor-editor/services/account-card-meaning.ts");
+	assert.match(tab, /sendDirectUpload\(/);
+	assert.match(tab, /const got = await fetch\(from, \{ signal \}\)/);
 });
 
 test("the copy's table is closed to browsers, and the route checks the file can be opened", () => {

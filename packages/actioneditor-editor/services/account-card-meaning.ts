@@ -11,7 +11,7 @@
  * asked to name and place the cards a search found (POST /api/cards/search
  * with `hits`), and it leaves out a file the person can no longer reach.
  * The one time vectors leave this browser is the copy for the person's own
- * folder, below: the server passes it on to their storage and keeps none of it.
+ * folder, below: this tab sends it straight to their storage, not to the site.
  *
  * Each block is filed under the owner name the server gives the account, so
  * two people who use one browser never search each other's cards. What is
@@ -26,6 +26,7 @@ import { accountMeaningKey, ACCOUNT_MEANING_PREFIX, type BrowserMeaningHit, type
 import type { Card } from "@/lib/cards/types";
 import { blockOfVectorCopy, packVectorCopy, readVectorCopy } from "@/lib/cards/vector-copy";
 import { floatsToBytes } from "@/lib/source/bundle/format";
+import { type DirectUploadAddress, sendDirectUpload } from "@/lib/storage/direct-upload";
 import { EMBED_CARDS_MODEL } from "@/lib/text-embed/cards-job";
 import { blockOf, makeMeaningAt, onMeaningWritten } from "./local-card-meaning";
 import { listKeyedCardMeaning, readLocalCardMeaning, writeLocalCardMeaning } from "./local-sources";
@@ -60,6 +61,20 @@ export async function accountMeaningState(owner: string, file: AccountMeaningFil
 }
 
 // ── A copy in the person's own storage (lib/cards/vector-copies.ts) ─────────
+// The vectors go from this tab to the person's storage and back. The site is
+// asked only for the address to send to or read from, and told when a file is there.
+
+async function copyCall(file: AccountMeaningFile, body: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown> | null> {
+	const res = await fetch("/api/cards/vectors/copy", {
+		method: "POST",
+		credentials: "same-origin",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ provider: file.provider, fileId: file.fileId, ...(file.sourceId ? { sourceId: file.sourceId } : {}), ...body }),
+		signal,
+	});
+	const answer = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+	return res.ok ? answer : null;
+}
 
 interface CopyListing {
 	/** The folder's label; null when the person chose none. */
@@ -98,15 +113,13 @@ export async function saveAccountMeaningCopy(owner: string, file: AccountMeaning
 		if (!list.place) return null;
 		const copy = packVectorCopy(file, blockOf(await readLocalCardMeaning(accountMeaningKey(owner, file))));
 		if (!copy) return null;
-		const res = await fetch("/api/cards/vectors/copy", {
-			method: "POST",
-			credentials: "same-origin",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ provider: file.provider, fileId: file.fileId, ...(file.sourceId ? { sourceId: file.sourceId } : {}), copy }),
-			signal,
-		});
-		const body = (await res.json().catch(() => null)) as { kept?: unknown; place?: unknown } | null;
-		if (!res.ok || body?.kept !== true) return null;
+		const offer = await copyCall(file, { action: "offer" }, signal);
+		if (offer?.offered !== true || typeof offer.upload_url !== "string" || typeof offer.ticket !== "string") return null;
+		// Straight to the person's storage: the site never has the file.
+		const sent = await sendDirectUpload(offer as unknown as DirectUploadAddress, new Blob([JSON.stringify(copy)], { type: "application/json" }), { name: "search.json", signal });
+		if (!sent.ok) return null;
+		const body = await copyCall(file, { action: "confirm", ticket: offer.ticket, cards: copy.rows.length }, signal);
+		if (body?.kept !== true) return null;
 		if (!list.copies.some((c) => c.provider === file.provider && c.fileId === file.fileId)) list.copies.push({ provider: file.provider, fileId: file.fileId });
 		return { place: typeof body.place === "string" && body.place ? body.place : list.place };
 	} catch {
@@ -128,8 +141,12 @@ export async function loadAccountMeaningCopy(owner: string, file: AccountMeaning
 		const q = new URLSearchParams({ provider: file.provider, fileId: file.fileId });
 		if (file.sourceId) q.set("sourceId", file.sourceId);
 		const res = await fetch(`/api/cards/vectors/copy?${q}`, { credentials: "same-origin", signal });
-		const body = (await res.json().catch(() => null)) as { copy?: unknown } | null;
-		const copy = res.ok ? readVectorCopy(body?.copy) : null;
+		const body = (await res.json().catch(() => null)) as { read?: { url?: unknown } | null } | null;
+		const from = res.ok && typeof body?.read?.url === "string" ? body.read.url : "";
+		if (!from) return false;
+		// Fetched from the person's storage by this tab (or, for a provider that gives a browser no address, streamed by the site).
+		const got = await fetch(from, { signal });
+		const copy = got.ok ? readVectorCopy(await got.json().catch(() => null)) : null;
 		const block = copy && copy.model === EMBED_CARDS_MODEL && copy.provider === file.provider && copy.fileId === file.fileId ? blockOfVectorCopy(copy) : null;
 		if (!block) return false;
 		// Made here meanwhile: what this browser made stays.

@@ -1,5 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
-import { vectorCopyPlace, listVectorCopies, loadVectorCopy, saveVectorCopy } from "@/lib/cards/vector-copies";
+import { confirmVectorCopy, listVectorCopies, offerVectorCopy, vectorCopyPlace, vectorCopyRead } from "@/lib/cards/vector-copies";
 import { linkRequestUser } from "@/lib/clip/links/request";
 import { assertFileReachable } from "@/lib/media/search/reachable";
 import { McpToolError } from "@/lib/mcp/types";
@@ -19,8 +19,11 @@ function fail(err: unknown, fallback: string): Response {
  * folder's label, null when they chose none) and the files that have one.
  *
  * GET /api/cards/vectors/copy?provider=&fileId=
- * One file's copy, read from their storage (lib/cards/vector-copies.ts);
- * `copy: null` when there is none. A file they can no longer open answers 404.
+ * Where the tab reads one file's copy from (lib/cards/vector-copies.ts):
+ * `read: { url, through }`, the provider's own short-lived address, or this
+ * site's streamed one when the provider gives a browser none (`through`).
+ * `read: null` when there is no copy. A file they can no longer open answers
+ * 404. The copy itself is never in this answer.
  */
 export async function GET(request: AppRequest) {
 	const userId = await linkRequestUser();
@@ -36,18 +39,23 @@ export async function GET(request: AppRequest) {
 		}
 		if (!provider || !fileId) return Response.json({ error: "provider and fileId are required" }, { status: 400 });
 		await assertFileReachable(supabase, userId, { provider, fileId, sourceId: q.get("sourceId") ?? undefined });
-		return Response.json({ copy: await loadVectorCopy(supabase, userId, { provider, fileId }, EMBED_CARDS_MODEL) });
+		return Response.json({ read: await vectorCopyRead(supabase, userId, { provider, fileId }, EMBED_CARDS_MODEL) }, { headers: { "Cache-Control": "no-store" } });
 	} catch (err) {
 		return fail(err, "Couldn't read the copy");
 	}
 }
 
 /**
- * POST /api/cards/vectors/copy { provider, fileId, copy }
- * Writes one file's vectors, as the tab packed them (lib/cards/vector-copy.ts),
- * to the folder the person chose in their own storage. Nothing of it is
- * kept here but where the file is. `kept: false` with a reason when there
- * is no folder or the write failed: the browser's vectors are as they were.
+ * POST /api/cards/vectors/copy { provider, fileId, action: "offer" }
+ * An address in the folder the person chose in their own storage, for the tab
+ * to send one file's vectors to itself (lib/storage/direct-upload.ts), with a
+ * `ticket`. `offered: false` with a reason when there is no folder.
+ *
+ * POST /api/cards/vectors/copy { provider, fileId, action: "confirm", ticket, cards }
+ * After the tab's upload: the provider is asked whether the file is there,
+ * and where it is gets noted. `kept: false` with a reason otherwise.
+ *
+ * No vector is in either request: they go from the tab to the person's storage.
  */
 export async function POST(request: AppRequest) {
 	const userId = await linkRequestUser();
@@ -59,7 +67,9 @@ export async function POST(request: AppRequest) {
 	const supabase = getServiceSupabase();
 	try {
 		await assertFileReachable(supabase, userId, { provider, fileId, sourceId: typeof body.sourceId === "string" ? body.sourceId : undefined });
-		return Response.json(await saveVectorCopy(supabase, userId, { provider, fileId }, body.copy, EMBED_CARDS_MODEL));
+		if (body.action === "offer") return Response.json(await offerVectorCopy(supabase, userId, { provider, fileId }), { headers: { "Cache-Control": "no-store" } });
+		if (body.action === "confirm") return Response.json(await confirmVectorCopy(supabase, userId, { provider, fileId }, { ticket: body.ticket, model: EMBED_CARDS_MODEL, cards: body.cards }));
+		return Response.json({ error: "action must be offer or confirm" }, { status: 400 });
 	} catch (err) {
 		return fail(err, "Couldn't save the copy");
 	}

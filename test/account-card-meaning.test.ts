@@ -104,13 +104,19 @@ test("with no store the routes hand the work to the browser, and the browser nev
 	assert.ok(vectors.indexOf("assertFileReachable") < vectors.indexOf('keep: "browser"'));
 	const search = read("app/api/cards/search/route.ts");
 	assert.match(search, /readBrowserMeaningHits\(body\.hits\)/);
-	assert.match(search, /placeHits\(picked, await recentReachableKeys\(supabase, userId\)\)/);
+	assert.match(search, /placeHits\(picked, await recentReachableKeys\(supabase, userId, within\)\)/);
 	const client = read("packages/actioneditor-editor/services/account-meaning-search.ts");
-	assert.match(client, /ask\(\{ words, hits, \.\.\.\(possible \? \{ possible: true \} : \{\}\) \}, signal\)/);
+	assert.match(client, /ask\(\{ words, hits, \.\.\.\(possible \? \{ possible: true \} : \{\}\), \.\.\.withinBody\(within\) \}, signal\)/);
 	const kept = read("packages/actioneditor-editor/services/account-card-meaning.ts");
-	// A search never posts a vector. The one POST is the copy for the person's own folder (lib/cards/vector-copies.ts), sent only when they chose one.
+	// No vector is posted to the site. The one POST asks for, or confirms, an upload address in the person's own folder
+	// (lib/cards/vector-copies.ts); the copy itself goes straight to their storage.
 	assert.equal(kept.match(/method: "POST"/g)?.length, 1);
-	assert.match(kept, /if \(!list\.place\) return null;[\s\S]{0,400}fetch\("\/api\/cards\/vectors\/copy", \{\s*method: "POST"/);
+	const call = kept.slice(kept.indexOf("async function copyCall"), kept.indexOf("interface CopyListing"));
+	assert.match(call, /fetch\("\/api\/cards\/vectors\/copy"/);
+	// What it is called with: an action, and on confirm the ticket and a count. Never the copy.
+	assert.deepEqual(kept.match(/copyCall\(file, \{[^}]*\}/g), ['copyCall(file, { action: "offer" }', 'copyCall(file, { action: "confirm", ticket: offer.ticket, cards: copy.rows.length }']);
+	assert.match(kept, /sendDirectUpload\(offer as unknown as DirectUploadAddress, new Blob\(\[JSON\.stringify\(copy\)\]/);
+	assert.doesNotMatch(read("app/api/cards/vectors/copy/route.ts"), /body\.copy/);
 	// One search path for the search box and the Director.
 	assert.match(read("packages/actioneditor-editor/editor/SourceSearch.tsx"), /searchAccountCardsByMeaning/);
 	assert.match(read("lib/ai-director/run-mcp-tool.ts"), /searchAccountCardsByMeaning/);
