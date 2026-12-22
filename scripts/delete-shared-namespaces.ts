@@ -21,7 +21,6 @@
  * Never prints a key.
  */
 
-import { config } from "dotenv";
 import { checkOrganization, listNamespaces, namespaceSize, PRODUCTION_MARKER } from "./store-baselines/org-guard";
 import { deleteNamespace, markProduction, sharedNamespacesOf } from "./store-baselines/shared-namespaces";
 
@@ -86,14 +85,20 @@ export async function run(args: { yes: boolean; production: boolean }, io: { env
 }
 
 if (/(^|[\\/])delete-shared-namespaces\.[cm]?[jt]s$/.test(process.argv[1] ?? "")) {
-	config({ path: ".env.local" });
 	const argv = process.argv.slice(2);
 	const unknown = argv.filter((a) => a !== "--yes" && a !== "--production");
 	if (unknown.length) {
 		console.error(`unknown argument(s): ${unknown.join(" ")}`);
 		process.exit(2);
 	}
-	run({ yes: argv.includes("--yes"), production: argv.includes("--production") })
+	// Named through a variable: a test imports this file, and dotenv is only
+	// installed beside the dev tools, so it is loaded only when the script runs.
+	const dotenvModule = "dotenv";
+	(import(dotenvModule) as Promise<{ config: (o: { path: string }) => unknown }>)
+		.then(({ config }) => {
+			config({ path: ".env.local" });
+			return run({ yes: argv.includes("--yes"), production: argv.includes("--production") });
+		})
 		.then((r) => process.exit(r.refused ? 1 : 0))
 		.catch((e) => {
 			console.error(e instanceof Error ? e.message : String(e));
