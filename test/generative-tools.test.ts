@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { editorTools } from "../lib/mcp/tools/editor";
 import { generationTools } from "../lib/mcp/tools/generation";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -50,7 +51,7 @@ test("both tools exist as long-running browser work with a handler behind them",
 	const relay = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 	assert.match(relay, /editor_animate_image: editorAnimateImage/);
 	assert.match(relay, /editor_generate_portrait: editorGeneratePortrait/);
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /export async function editorAnimateImage/);
 	assert.match(ops, /export async function editorGeneratePortrait/);
 });
@@ -82,7 +83,7 @@ test("which engine ran is part of the answer, not a detail in a log", () => {
 	assert.match(String(portrait?.description), /READ THE RETURNED `mode`/);
 	assert.match(String(portrait?.description), /mouth/i);
 
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(
 		/mode: res\.mode,[\s\S]{0,700}does not invent new content/.test(
 			ops,
@@ -107,7 +108,7 @@ test("the clip's length comes from the generator, not from the caller", () => {
 		/length is set by how long the speech takes/i,
 	);
 
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(
 		/durationSec: res\.audioDuration,/.test(ops),
 		"the timeline clip is as long as the audio",
@@ -129,7 +130,7 @@ test("the clip's length comes from the generator, not from the caller", () => {
 });
 
 test("no WebGPU is an error for a portrait; an animation needs none", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(
 		/async function requireWebGpu[\s\S]{0,400}There is no cloud fallback for it/.test(
 			ops,

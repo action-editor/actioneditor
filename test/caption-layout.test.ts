@@ -21,6 +21,7 @@ import {
 	poppedWordX,
 	spaceWidth,
 } from "../packages/actioneditor-core/src/text/caption-layout";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -158,7 +159,7 @@ test("captions an agent makes from audio, and transcript text, are joined the wa
 	const { readFileSync } = await import("node:fs");
 	// editor_captions_from_audio has its own cue builder (mcp-editor-ops): it
 	// joined Chinese and Japanese words with spaces ("你好, 我是") until 2026-11-24.
-	const ops = readFileSync("packages/actioneditor-editor/services/mcp-editor-ops.ts", "utf8");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /text: joinCaptionWords\(chunk\.map\(\(w\) => w\.text\)\)/);
 	assert.match(ops, /\/\[\.!\?。！？\]\$\/\.test\(wt\.text\)/, "a cue ends at a Chinese or Japanese full stop too");
 	for (const file of [

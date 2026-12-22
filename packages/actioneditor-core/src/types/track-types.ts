@@ -12,8 +12,8 @@
  *   - actions/action-executor.ts: a new row's default name (track/add)
  *   - lib/media/drop-plan.ts: NON_MEDIA_TRACK_TYPES, trackCanHoldMedia,
  *     whatTrackHolds, isPictureRow
- *   - lib/mcp/tools/editor.ts: editor_add_track's `type` enum, and the same
- *     list in packages/actioneditor-editor/services/mcp-editor-ops.ts
+ *   - lib/mcp/tools/editor/session.ts: editor_add_track's `type` enum, and the
+ *     same list in packages/actioneditor-editor/services/mcp-editor-ops/lifecycle.ts
  *     (editorAddTrack)
  *   - packages/actioneditor-editor/editor/timeline/utils.ts: getTrackInfo,
  *     getClipStyle, and the Add Track menu (TRACK_TYPE_UI, ADD_TRACK_MENU);
@@ -84,8 +84,8 @@
  *     addScene3DTrack, addObject3DTrack, the clip undo/redo "is the row empty"
  *     checks; stores/project/project-helpers.ts: calculateContentDuration,
  *     syncBackgroundTrackLength; stores/project/types.ts (`trackType` unions)
- *   - packages/actioneditor-editor/services/mcp-editor-ops.ts: editorAddTrack
- *     and the per-type add_* ops
+ *   - packages/actioneditor-editor/services/mcp-editor-ops/: editorAddTrack
+ *     (lifecycle.ts) and the per-type add_* ops
  * Shows it
  *   - packages/actioneditor-editor/editor/timeline/TrackLane.tsx,
  *     TrackHeader.tsx, TrackAddButton.tsx (the row's own "+" menu, one

@@ -19,6 +19,7 @@ import { avatarTools } from "../lib/mcp/tools/avatars";
 import { editorTools } from "../lib/mcp/tools/editor";
 import { enrichToolResult } from "../lib/mcp/workflow";
 import { applyWorkflowInputs } from "../workers/ai-image-video/src/comfy-runtime.mjs";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -50,7 +51,7 @@ test("editor_animate_scene is a long-running browser tool with a relay handler",
 	);
 	const relay = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 	assert.match(relay, /editor_animate_scene: editorAnimateScene/);
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /export async function editorAnimateScene/);
 	assert.match(ops, /claimed by the ComfyUI controller/);
 });
@@ -1101,7 +1102,7 @@ test("Chrome job PATCH and worker done stamp duration_ms", () => {
 	assert.match(runtime, /resolveSceneSize/);
 	const preview = read("packages/actioneditor-editor/editor/Preview.tsx");
 	assert.match(preview, /decodeBlob \? 25_000 : 45_000/);
-	const addMedia = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const addMedia = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(addMedia, /hydrateProjectMediaBlobs\(\{ requireVideoBlobs: true \}\)/);
 });
 

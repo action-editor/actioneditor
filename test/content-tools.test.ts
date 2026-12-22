@@ -37,6 +37,7 @@ import {
 } from "../packages/actioneditor-editor/stores/graphics-sideband";
 import { editorTools } from "../lib/mcp/tools/editor";
 import { mediaItemHasSound } from "../packages/actioneditor-editor/editor/library-file-kind";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -324,7 +325,7 @@ const CANVAS = { width: 1080, height: 1920 };
 
 {
 	const relay = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 
 	for (const [name, fn] of [
 		["editor_add_shape", "editorAddShape"],
@@ -453,7 +454,7 @@ const CANVAS = { width: 1080, height: 1920 };
 	// cannot see it". Motion path failed the same way on a star it could animate
 	// perfectly well: the keyframe writer handles graphics, the timing lookup
 	// ahead of it only knew text, SVG and media.
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 
 	const timing = ops.slice(
 		ops.indexOf("function findClipTiming("),
@@ -607,7 +608,7 @@ const CANVAS = { width: 1080, height: 1920 };
 // video".
 
 {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const state = ops.slice(
 		ops.indexOf("export async function editorState()"),
 		ops.indexOf("/**\n * Full, Inspector-level detail for one clip"),
@@ -647,7 +648,7 @@ const CANVAS = { width: 1080, height: 1920 };
 // only after import, so that is where editor_add_media decides: before a clip
 // is made, with the same has-sound test the web editor can use.
 {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const a = ops.indexOf("const mediaId = await importAndGetMediaId(store, file);");
 	const b = ops.indexOf("const clipId = await addClipAndGet(store, trackId, mediaId, start);");
 	assert.ok(a > 0 && b > a, "editor_add_media imports, then places");

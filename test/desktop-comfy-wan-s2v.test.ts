@@ -26,6 +26,7 @@ import {
 	wanS2vNodes,
 	wavSeconds,
 } from "../lib/desktop/comfy/wan-s2v-builtin";
+import { readSource } from "./helpers/read-source";
 
 const NODES = "workers/ai-image-video/comfy/custom_nodes/openreel_locked/nodes.py";
 const DURATIONS = [0.1, 1, 1.3, 2, 3.3, 4.8, 4.9, 5, 6, 12];
@@ -191,7 +192,7 @@ test("Talking video and Talking scene are built, pinned, and routed", () => {
 	// The clip carries the speech: the shared join (comfy-wan-run.ts) is given it.
 	assert.match(comfy, /saveNode: "90",[\s\S]{0,120}audio: wav,/);
 	assert.match(readFileSync("desktop/src/comfy-wan-run.ts", "utf8"), /framesToMp4\(.*opts\.audio\)/);
-	const ops = readFileSync("packages/actioneditor-editor/services/mcp-editor-ops.ts", "utf8");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /editor_animate_scene: "talking_scene"/);
 	assert.match(readFileSync("packages/actioneditor-editor/services/mcp-relay-handlers.ts", "utf8"), /onOwnMachine\("editor_animate_scene"/);
 });

@@ -31,7 +31,7 @@
  * files. A new editor tool is closed to plugins until someone does that.
  *
  * One tool is open in one form only. `editor_add_media` as the AI runs it
- * (`addOneMedia` in services/mcp-editor-ops.ts) fetches `src`, or a part of a
+ * (`addOneMedia` in services/mcp-editor-ops/media.ts) fetches `src`, or a part of a
  * source named by `provider` and `sourceFileId`, and imports what comes back.
  * Read to the end, its second half only puts a library item on a row
  * (`placeMediaClip`: the row rules, the clip's time, place and fades), with no

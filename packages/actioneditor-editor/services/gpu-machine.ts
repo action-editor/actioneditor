@@ -264,7 +264,7 @@ function runnerNames(runners: ReadonlyArray<WorkRunner>): string {
  * computer's Local AI, the connected My GPU machine and the person's Hugging
  * Face that the kind's row puts ahead of the site and that is up, else null
  * (the site); D4 as routedMachine says. The same rule as the tool path
- * (mcp-editor-ops.ts runToolOnMachine).
+ * (mcp-editor-ops/own-machine.ts runToolOnMachine).
  */
 export async function machineForKind(
   kind: string,

@@ -41,7 +41,7 @@
  *     (each appends the registered animations itself);
  *   - CAPTION_ANIMATION_ALIASES below, when ShotStack's name for it is not
  *     its id;
- *   - CAPTION_ANIMATION_NAMES in lib/mcp/tools/editor.ts, the names the AI
+ *   - CAPTION_ANIMATION_NAMES in lib/mcp/tools/editor/shared.ts, the names the AI
  *     editing tools' schemas list (a registered id needs no change there);
  *   - labels: `inspectorSections.captionStyleSection.animStyles.<name>` and
  *     `editorDialogs.subtitleControls.animations.<name>` in lib/i18n/messages.

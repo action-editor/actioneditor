@@ -73,6 +73,7 @@ import { GB } from "../lib/browser-ai/types";
 import { getModelById } from "../lib/llm/backends/model-catalog";
 import type { LLMBackend } from "../lib/llm/backends/types";
 import { BrowserLLMEngine } from "../lib/llm/engine";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
@@ -756,7 +757,7 @@ test("every way Whisper, Kokoro and the other big models load asks first, or use
 		"lib/video-template/generate-video-template.ts",
 		"packages/actioneditor-editor/services/mcp-editor-ops.ts",
 	]) {
-		assert.match(read(f), /generateSTT\(\w+(?:\.\w+)?, \{ download: "never" \}\)/, `${f}: a timing pass uses only a Whisper that is here`);
+		assert.match(readSource(f), /generateSTT\(\w+(?:\.\w+)?, \{ download: "never" \}\)/, `${f}: a timing pass uses only a Whisper that is here`);
 	}
 	assert.match(read("components/transcribe-button.tsx"), /const download = downloadAgreedRef\.current \? "granted" : "ask";/, "the button's own notice is the yes");
 	assert.match(

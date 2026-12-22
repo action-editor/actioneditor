@@ -25,6 +25,7 @@ import {
 	unpackAlphaMatte,
 	unpackedMatteSize,
 } from "../packages/actioneditor-core/src/video/alpha-matte";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -183,7 +184,7 @@ test("neither bake waits for a frame nobody is going to paint", () => {
 test("the presenter says which stage it is in", () => {
 	// One unchanging "baking…" is indistinguishable from a hang to whoever is
 	// waiting on the job, which is the other half of the same bug report.
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const presenter = ops.slice(
 		ops.indexOf("history.beginGroup(`Add ${mode} presenter`)"),
 	);
@@ -312,7 +313,7 @@ test("the packing flag survives a save and reload", () => {
 test("the presenter's transparency is no longer described as impossible", () => {
 	// The tools told callers the presenter could not be transparent. It can now,
 	// and a tool description that lies is how an agent builds the wrong thing.
-	const tools = read("lib/mcp/tools/editor.ts");
+	const tools = readSource("lib/mcp/tools/editor.ts");
 	assert.doesNotMatch(
 		tools,
 		/NOT transparent/,

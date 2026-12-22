@@ -35,6 +35,7 @@ import {
 	wanSize,
 	wanStepSplit,
 } from "../lib/desktop/comfy/wan-builtin";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(p, "utf8");
 const NODES = "workers/ai-image-video/comfy/custom_nodes/openreel_locked/nodes.py";
@@ -232,7 +233,7 @@ test("Text to video graph: T2V experts on an empty latent, the I2V loaders and h
 	// The submit route once refused t2v: it was missing from the kinds it knows.
 	assert.match(read("desktop/src/comfy.ts"), /const known = [^\n]*kind === "t2v"/);
 	// The editor sends a silent backend t2v scene here, and nothing with a script or a clip.
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /if \(tool === "editor_animate_scene" && localTextToVideo\(args\)\) return "t2v";/);
 	assert.match(ops, /function localTextToVideo[\s\S]{0,400}str\(args\.script\)\.trim\(\)[\s\S]{0,200}args\.continueFrom/);
 });

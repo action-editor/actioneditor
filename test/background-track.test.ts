@@ -43,6 +43,7 @@ import {
 	MIN_BACKGROUND_DURATION_SEC,
 	syncBackgroundTrackLength,
 } from "../packages/actioneditor-editor/stores/project/project-helpers";
+import { readSource } from "./helpers/read-source";
 
 /* ------------------------------------------------------------------ */
 /*  Fixtures                                                           */
@@ -412,7 +413,7 @@ test("pipeline generate no longer stamps a pipeline-wide backdrop", () => {
 });
 
 test("MCP retiming resyncs the backdrop, and never measures it", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 
 	// setClipTiming and bumpTimelineDuration write the store directly, so they
 	// have to ask for the resync themselves.

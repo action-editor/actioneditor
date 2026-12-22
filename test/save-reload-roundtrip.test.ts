@@ -38,6 +38,7 @@ import { shotstackTextAnimation, textClipSidebandRecord } from "../lib/editor/si
 import { GraphicsEngine } from "../packages/actioneditor-core/src/graphics/graphics-engine";
 import { TitleEngine } from "../packages/actioneditor-core/src/text/title-engine";
 import { withShapeSideband } from "../packages/actioneditor-editor/stores/graphics-sideband";
+import { readSource } from "./helpers/read-source";
 
 // biome-ignore lint/suspicious/noExplicitAny: test fixtures reach into loose project shapes.
 type Json = Record<string, any>;
@@ -928,7 +929,7 @@ test("the editor and the agent saves run these same steps", () => {
 	// Every delete of a title, SVG or shape goes through the store's delete for
 	// its kind, which takes the saved record (tested above): the MCP's
 	// editor_edit_clip delete, the Delete key and the director's slide removal.
-	const mcp = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const mcp = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(mcp, /kind === "text"\s*\?\s*s\(\)\.deleteTextClip\(clipId\)\s*:\s*kind === "shape"\s*\?\s*s\(\)\.deleteShapeClip\(clipId\)\s*:\s*kind === "svg"\s*\?\s*s\(\)\.deleteSVGClip\(clipId\)/);
 	const keys = read("packages/actioneditor-editor/hooks/useKeyboardShortcuts.ts");
 	const handleDelete = keys.slice(keys.indexOf("const handleDelete"), keys.indexOf("const handleRippleDelete"));

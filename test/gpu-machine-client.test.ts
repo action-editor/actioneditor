@@ -33,6 +33,7 @@ import {
 import { editorCatalog } from "../workers/gpu-panel/panel-host.mjs";
 import { decryptMachineKey, encryptMachineKey, parseMachineConnection } from "../lib/gpu/machine-connection";
 import { readFileSync } from "node:fs";
+import { readSource } from "./helpers/read-source";
 
 const require = createRequire(import.meta.url);
 
@@ -311,7 +312,7 @@ test("runMachineJob sends the kind's form, waits, and downloads the files", asyn
 
 test("the tab sends images and video to a connected machine before any plan check, a guest's too", () => {
 	const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-	const ops = src("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /editor_generate_image: "txt2img",\s*editor_compose_image: "image_edit",\s*editor_animate_image: "i2v",/);
 	assert.match(ops, /tool === "editor_animate_image" && str\(args\.provider\)\.toLowerCase\(\) === "chrome"/);
 	const handlers = src("packages/actioneditor-editor/services/mcp-relay-handlers.ts");

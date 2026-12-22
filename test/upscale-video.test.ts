@@ -26,6 +26,7 @@ import {
 	stillScaleForTrellis,
 	TRELLIS_SKIP_LONG,
 } from "../workers/ai-image-video/src/upscale-job.mjs";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -41,7 +42,7 @@ test("editor_upscale_video is a long-running worker-only tool", () => {
 	assert.match(String(upscale?.description), /not by raising generate size/);
 	const relay = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 	assert.match(relay, /editor_upscale_video: editorUpscaleVideo/);
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /export async function editorUpscaleVideo/);
 	assert.match(ops, /claimed by the ComfyUI controller/);
 });

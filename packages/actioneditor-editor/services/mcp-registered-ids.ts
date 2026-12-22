@@ -5,14 +5,14 @@
  *
  * A tool's schema is written on a server that cannot know what this editor
  * has loaded, so it lists the built-in names and lets any `owner/name` id
- * through (lib/mcp/tools/editor.ts). Each function here reads the live
+ * through (builtInOrRegistered in lib/mcp/tools/editor/shared.ts). Each function here reads the live
  * registry when the call arrives: a built-in or a registered id is returned,
  * and anything else is refused with a message that names it and lists what is
  * registered. Nothing is swapped for a default.
  *
  * Apart from `mcp-editor-ops` so it loads outside a browser and can be tested
  * (test/mcp-registered-ids.test.ts). Cross-clip transitions have the same
- * check in the ops file (`requireCrossClipTransition`).
+ * check in the ops (`requireCrossClipTransition` in mcp-editor-ops/properties.ts).
  */
 
 import {

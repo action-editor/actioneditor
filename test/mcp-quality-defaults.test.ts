@@ -36,6 +36,7 @@ import {
 	nextStepAfterEditorEdit,
 	nextStepAfterRenderPreview,
 } from "../lib/mcp/workflow";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -224,7 +225,7 @@ async function main() {
 		assert.doesNotMatch(server, /args\.quality === "fast"/, "the server no longer drops draft|standard|final");
 		assert.equal((server.match(/quality: qualityOf\(args\)/g) ?? []).length, 4, "every server path forwards it");
 
-		const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+		const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 		const aiScene = exportedFn(ops, "editorAiScene");
 		assert.match(aiScene, /const quality = aiSceneQuality\(args\.quality\);/);
 		assert.match(
@@ -314,7 +315,7 @@ async function main() {
 	// ── handler wiring (browser) ─────────────────────────────────────────────
 
 	{
-		const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+		const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 		assert.doesNotMatch(ops, /function defaultCaptionFontSize/, "one copy of the default, in quality-defaults");
 		assert.doesNotMatch(
 			read("packages/actioneditor-editor/services/caption-generation.ts"),

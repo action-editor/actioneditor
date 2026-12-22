@@ -8,8 +8,8 @@
  * `resolveExportDimensions` the dialog uses so `width: 1000` means the same
  * pixels in both places.
  *
- * These live apart from `mcp-editor-ops.ts` only because that file is already
- * ten thousand lines; they are ordinary editor-session ops and mutate/read the
+ * These sit beside the editing ops of `mcp-editor-ops.ts` (one file per area in
+ * mcp-editor-ops/); they are ordinary editor-session ops and mutate/read the
  * same `useProjectStore` singleton.
  */
 

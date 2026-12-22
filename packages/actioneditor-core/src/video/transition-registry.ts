@@ -52,9 +52,9 @@
  * Keep in step when the built-in list changes:
  *   - `TransitionType` in types/effects.ts;
  *   - the `type` enum and description of `editor_set_transition` in
- *     lib/mcp/tools/editor.ts. A registered id needs no change there: the
- *     schema lets any `owner/name` through, and `requireCrossClipTransition`
- *     in packages/actioneditor-editor/services/mcp-editor-ops.ts checks it
+ *     lib/mcp/tools/editor/motion.ts. A registered id needs no change there:
+ *     the schema lets any `owner/name` through, and `requireCrossClipTransition`
+ *     in packages/actioneditor-editor/services/mcp-editor-ops/properties.ts checks it
  *     against this registry;
  *   - packages/actioneditor-editor/bridges/transition-bridge.ts:
  *     BUILT_IN_WITH_PARAMS, BUILT_IN_WITH_DIRECTION;

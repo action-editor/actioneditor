@@ -50,7 +50,7 @@ export interface McpToolRun {
  * server answered.
  */
 
-/** Tools a connected GPU machine runs from the tab (MACHINE_TOOL_KINDS in services/mcp-editor-ops.ts). */
+/** Tools a connected GPU machine runs from the tab (MACHINE_TOOL_KINDS in services/mcp-editor-ops/own-machine.ts). */
 const MACHINE_TOOLS: ReadonlySet<string> = new Set(["editor_generate_image", "editor_compose_image", "editor_animate_image"]);
 const rawResults = new WeakMap<McpToolRun, unknown>();
 

@@ -16,6 +16,7 @@ import { kokoroIds, kokoroPieces, kokoroStyle, kokoroVocab, KOKORO_MAX_TOKENS, w
 import { DESKTOP_LOCAL_KINDS, ownGpuTakesComfy } from "../lib/fleet/own-gpu";
 import { h264Args } from "../workers/ai-image-video/src/h264-encode.mjs";
 import { interviewResult } from "../workers/ai-image-video/src/interview-job.mjs";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -257,7 +258,7 @@ test("the editor tab sends a whole Kokoro interview to Local AI on its own compu
 	assert.match(comfy, /if \(!tabRunsInterviewLocally\(args\)\) return json\(res, 400/);
 	// The tab: the tool's kind, this computer's Local AI (still behind D19) or the person's Hugging Face in
 	// the interview row's order (2026-12-09), and no relay handler (a cloud interview is never claimed by a tab).
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /editor_interview: "interview",/);
 	assert.match(ops, /if \(tool === "editor_interview"\) \{\n\t\t\/\/ Local AI's interview, only once D19 is met\.\n\t\tconst \{ tabRunsInterviewLocally \} = await import\("@\/lib\/desktop\/comfy\/fleet-job"\);\n\t\tif \(!tabRunsInterviewLocally\(args\)\) return null;/);
 	assert.match(ops, /return hfStudioTakesInterview\(args\);/);

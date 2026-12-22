@@ -21,6 +21,7 @@ import {
 	unclaimedPastFallback,
 	VISION_TAB_FALLBACK_MS,
 } from "../lib/mcp/vision-fallback";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const GB = 1024 ** 3;
@@ -155,7 +156,7 @@ test("a guest's media_understand has every tab mode and the scene timeline; the 
 	assert.deepEqual(compareProps, ["images", "referenceImage", "minFaceSimilarity", "minBodySimilarity", "requireFace"]);
 	assert.deepEqual((compare.inputSchema as { required: string[] }).required, ["images"]);
 	// Same fields as the account's tool.
-	const editor = read("lib/mcp/tools/editor.ts");
+	const editor = readSource("lib/mcp/tools/editor.ts");
 	const accountSchema = editor.slice(editor.indexOf('name: "editor_compare_media"'));
 	for (const key of compareProps) assert.match(accountSchema.slice(0, 1500), new RegExp(`\\b${key}:`), key);
 

@@ -19,6 +19,7 @@ import { productLabTools } from "../lib/mcp/tools/product-lab";
 import { scheduleTools } from "../lib/mcp/tools/schedule";
 import type { McpToolContext } from "../lib/mcp/types";
 import { presenterModeFor } from "../packages/actioneditor-editor/services/presenter-mode";
+import { readSource } from "./helpers/read-source";
 
 // ─── A small in-memory Supabase ──────────────────────────────────────────────
 
@@ -283,7 +284,7 @@ test("an in-scene presenter defaults to avatar mode", () => {
 });
 
 test("editor_add_presenter takes its mode from presenterModeFor", () => {
-	const ops = readFileSync("packages/actioneditor-editor/services/mcp-editor-ops.ts", "utf8");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /const mode = presenterModeFor\(args\);/);
 	assert.doesNotMatch(ops, /str\(args\.mode, "talking-object"\)/);
 });

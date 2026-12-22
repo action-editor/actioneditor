@@ -281,7 +281,7 @@ export interface AddedMediaDeps extends Pick<CloudImportDeps, "adoptUrl" | "pers
 
 /**
  * The agent's editor_add_media and the previewer's range add, under the drop's
- * rule. `add` (mcp-editor-ops.ts editorAddMedia) fetches each `src` and keeps
+ * rule. `add` (mcp-editor-ops/media.ts editorAddMedia) fetches each `src` and keeps
  * the item by the address it read, so a link that expires would go into the
  * template. Each item the add brought in by an address that expires is kept by
  * a copy in the account's storage instead (keepFetchedMedia), also when the
@@ -333,7 +333,7 @@ async function defaultAddedMediaDepsUnless(given?: Partial<AddedMediaDeps>): Pro
 					},
 				},
 			});
-			// The add gave its history entry the address too (mcp-editor-ops.ts
+			// The add gave its history entry the address too (mcp-editor-ops/shared.ts
 			// setMediaOriginalUrl), so an undo and a redo would bring the link back.
 			const history = state.actionHistory.getHistory();
 			for (let i = history.length - 1; i >= 0; i--) {

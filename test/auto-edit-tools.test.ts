@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { editorTools } from "../lib/mcp/tools/editor";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -136,7 +137,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 }
 
 {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(ops.includes("editorAutoEdit"), "the handler must exist");
 	// Each destructive pass makes many edits; without a group, every cut is its own
 	// undo step and Ctrl+Z unpicks a montage one split at a time. syncToBeats groups

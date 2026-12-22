@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { schemaColumn } from "./helpers/schema-sql";
+import { readSource } from "./helpers/read-source";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -79,7 +80,7 @@ test("a guest is asked to sign up, not to upgrade", async () => {
 	assert.match(planCopy, /"keepEditingAsGuest": "Keep editing as a guest"/);
 	// Transcription never falls back to the cloud for a guest: the reason is shown, with
 	// sign-up as a button after it (offerCloudToGuest), not the sign-up prompt.
-	assert.match(src("packages/actioneditor-editor/services/mcp-editor-ops.ts"), /if \(!getEditorHost\(\)\.compute\.cloud\) \{[\s\S]{0,300}offerCloudToGuest\(deviceFitText\("captionsNotOnDevice"\)\)/);
+	assert.match(readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts"), /if \(!getEditorHost\(\)\.compute\.cloud\) \{[\s\S]{0,300}offerCloudToGuest\(deviceFitText\("captionsNotOnDevice"\)\)/);
 	assert.match(src("components/transcribe-button.tsx"), /handoff && getEditorHost\(\)\.compute\.cloud \? await beginLocalTranscribeHandoff/);
 	assert.match(src("components/transcribe-button.tsx"), /offerCloudToGuest\(t\("couldNotRunOnDevice"\)\);/);
 	assert.match(src("lib/i18n/messages/en/pipelineSources.json"), /"couldNotRunOnDevice": "Transcription could not run on this device\."/);
@@ -372,7 +373,7 @@ test("transcripts made here are reused: the person's edits, captions on the time
 		assert.doesNotMatch(src(p), /\/api\/transcript-edits/, p);
 	}
 	assert.match(src("packages/actioneditor-editor/editor/SourceFilePreviewDialog.tsx"), /if \(file\.provider === "Local"\) \{[\s\S]{0,200}setLocalSourceTranscript\(persistId, transcript\)/);
-	assert.match(src("packages/actioneditor-editor/services/mcp-editor-ops.ts"), /const reused = await captionsFromLocalTranscript\(/);
+	assert.match(readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts"), /const reused = await captionsFromLocalTranscript\(/);
 	assert.match(src("packages/actioneditor-editor/services/caption-generation.ts"), /const kept = await wordsFromLocalTranscript\(entry\.clip, entry\.media, from, to\);/);
 	const modal = src("packages/actioneditor-editor/editor/ExportCompleteModal.tsx");
 	assert.match(modal, /const known = await transcriptAlreadyInProject\(\);/);
@@ -710,9 +711,9 @@ test("captions and social copy can be made in a chosen language, in the tab and 
 		assert.match(src(p), /OUTPUT_LANGUAGES\.map/, p);
 	}
 	assert.match(src("lib/i18n/messages/en/inspector.json"), /"sameAsSpoken": "Same as spoken"/);
-	const ops = src("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.equal((ops.match(/await translateSubtitles\(/g) ?? []).length, 3, "add, from audio, from the Sources transcript");
-	const tools = src("lib/mcp/tools/editor.ts");
+	const tools = readSource("lib/mcp/tools/editor.ts");
 	assert.equal((tools.match(/language: \{\s*type: "string",\s*description: "ISO 639-1 code/g) ?? []).length, 2);
 	assert.match(src("lib/mcp/tools/pipelines.ts"), /if \(language !== undefined\) patch\.language = language;/);
 	assert.match(src("lib/ai-director/pipeline-settings-schema.ts"), /"aiSettings\.language": \{/);
@@ -1197,8 +1198,8 @@ test("a guest's editor_save_template saves the open project, refuses another one
 	assert.equal(saves.length, written);
 	// editor_save_template goes here for a guest, before any account step.
 	assert.match(
-		src("packages/actioneditor-editor/services/mcp-editor-ops.ts"),
-		/if \(!getEditorHost\(\)\.storage\.account\) \{\s*const \{ guestSaveDeps, saveGuestTemplate \} = await import\("\.\/guest-local-template"\);\s*const out = await saveGuestTemplate\(args, await guestSaveDeps\(context\)\);/,
+		readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts"),
+		/if \(!getEditorHost\(\)\.storage\.account\) \{\s*const \{ guestSaveDeps, saveGuestTemplate \} = await import\("\.\.\/guest-local-template"\);\s*const out = await saveGuestTemplate\(args, await guestSaveDeps\(context\)\);/,
 	);
 });
 
@@ -1293,7 +1294,7 @@ test("a guest's saved template joins a pipeline kept in this browser, and the an
 	assert.equal(assigned.length, before);
 	// The guest save runs it, and a guest's agent can make a pipeline.
 	assert.match(
-		src("packages/actioneditor-editor/services/mcp-editor-ops.ts"),
+		readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts"),
 		/return \{ \.\.\.out, \.\.\.\(await attachGuestTemplateToPipeline\(out, args, await rememberDestinationPipeline\(args\)\)\) \};/,
 	);
 	const { guestToolDescriptors } = await import("../lib/ai-director/guest-tools");
@@ -1410,7 +1411,7 @@ test("a guest's export is sharpened only on their own machines: with neither, pr
 	assert.match(run.reason ?? "", /sharpens it on our servers, which needs a free account/);
 	assert.equal(uploads, 0);
 	// editor_generate_image draws nothing in a tab now, so there is no still to check and no server is asked.
-	const editor = src("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const editor = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(editor, /export async function editorGenerateImage\([^)]*\): Promise<Record<string, unknown>> \{\s*throw new Error\(IMAGE_GENERATION_NOT_IN_TAB\);\s*\}/);
 	assert.doesNotMatch(editor, /gateChromeStill|\/api\/editor\/gate-image/);
 });

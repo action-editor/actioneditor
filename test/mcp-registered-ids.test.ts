@@ -42,6 +42,7 @@ import {
 	requireSvgAnimation,
 	requireTextAnimation,
 } from "../packages/actioneditor-editor/services/mcp-registered-ids";
+import { readSource } from "./helpers/read-source";
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -206,7 +207,7 @@ test("a cross-clip transition's params: the defaults, then the caller's values f
 		unregisterTransition("acme/glitch");
 	}
 
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const op = ops.slice(ops.indexOf("export async function editorSetTransition("));
 	assert.match(op.slice(0, 3500), /crossClipTransitionParams\(\s*type,\s*args\.params,?\s*\)/);
 	assert.match(op.slice(0, 3500), /ignoredParams/);
@@ -222,7 +223,7 @@ test("a cross-clip transition's params: the defaults, then the caller's values f
 // ── the ops call them ────────────────────────────────────────────────────────
 
 test("the ops ask the registries and keep no list of built-in ids", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	for (const gone of ["TEXT_PRESETS", "GRAPHIC_ANIMS", "PIP_PRESET_IDS", "PARTICLE_PRESETS"])
 		assert.ok(!ops.includes(gone), `${gone} is gone from the ops`);
 	const body = (fn: string, length: number) => {

@@ -5,7 +5,7 @@
  * yet, transcribed there, and its words come back in file seconds.
  *
  * The same steps as the editor_captions_from_audio tool's cloud place
- * (services/mcp-editor-ops.ts), for the editor's Captions button.
+ * (services/mcp-editor-ops/captions.ts), for the editor's Captions button.
  */
 
 import type { MediaItem } from "@actioneditor/core";

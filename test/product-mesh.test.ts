@@ -11,6 +11,7 @@ import {
 	requiredMachineFeature,
 } from "../lib/fleet/features";
 import { parseClearGlass, parseWatertight } from "../lib/object/generate-mesh";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -259,7 +260,7 @@ test("watertight is an explicit checkbox only", () => {
 	assert.match(start, /\.\.\.\(watertight \? \{ watertight: true \} : \{\}\)/);
 	const route = read("app/api/objects/generate-mesh/route.ts");
 	assert.match(route, /watertight: body.watertight/);
-	const editor = read("lib/mcp/tools/editor.ts");
+	const editor = readSource("lib/mcp/tools/editor.ts");
 	assert.match(editor, /watertight:/);
 	const avatars = read("lib/mcp/tools/avatars.ts");
 	assert.match(avatars, /watertight: args.watertight/);
@@ -373,7 +374,7 @@ test("object dialog and presenter prefill contracts", () => {
 	);
 	assert.match(presenter, /libraryWithMesh/);
 	assert.match(presenter, /avatarCustomGlbUrl: row.modelUrl/);
-	const add = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const add = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(add, /args.avatarId/);
 	assert.match(add, /modelUrl/);
 });

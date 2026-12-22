@@ -32,6 +32,7 @@ import {
 	serializeHistory,
 } from "../packages/actioneditor-editor/stores/history-persistence";
 import type { ClipHistoryEntry } from "../packages/actioneditor-editor/stores/project/types";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -543,7 +544,7 @@ test("pasting a selection is one undo press, not one per clip", () => {
 
 test("captioning a clip is one undo press, not one per cue", () => {
 	const store = read("packages/actioneditor-editor/stores/project-store.ts");
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 
 	const bulk = store.slice(
 		store.indexOf("      addSubtitles:"),
@@ -639,7 +640,7 @@ test("auto-reframe is one step across the resize, keyframes and crop", () => {
 });
 
 test("adding a presenter is one step across its track, video and audio", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const fn = ops.slice(
 		ops.indexOf("export async function editorAddPresenter"),
 		ops.indexOf("async function clearExistingCaptions"),
@@ -653,7 +654,7 @@ test("adding a presenter is one step across its track, video and audio", () => {
 });
 
 test("adding a voiceover is one step across audio, captions and cues", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const fn = ops.slice(
 		ops.indexOf("export async function editorAddVoiceover"),
 		ops.indexOf("const VOICE_NAME_BY_ID"),
@@ -669,7 +670,7 @@ test("adding a voiceover is one step across audio, captions and cues", () => {
 });
 
 test("clearing captions before a voiceover is one undo press", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const fn = ops.slice(
 		ops.indexOf("async function clearExistingCaptions"),
 		ops.indexOf("async function wordTimingsForVoiceover"),

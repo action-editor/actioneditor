@@ -77,6 +77,7 @@ import {
 	interviewSinglePrompt,
 	interviewSingleMatches,
 } from "../workers/gpu-panel/interview.mjs";
+import { readSource } from "./helpers/read-source";
 
 test("a short line stays near four seconds and a long line caps at eight", () => {
 	assert.equal(interviewBeatSeconds("Hello there"), 4);
@@ -623,7 +624,7 @@ test("the still cache keys the graph and its inputs, and the option turns it off
 	assert.match(route, /fleet\/\$\{userId\}\/cache\/\$\{key\}\.\$\{ext\}/);
 	assert.match(route, /\^\[a-f0-9\]\{64\}\$/);
 	// The option reaches the MCP tool, the studio's field list and the panel.
-	assert.match(readFileSync("lib/mcp/tools/editor.ts", "utf8"), /stillCache: \{ type: "boolean"/);
+	assert.match(readSource("lib/mcp/tools/editor.ts"), /stillCache: \{ type: "boolean"/);
 	assert.match(readFileSync("workers/gpu-panel/mcp-jobs.mjs", "utf8"), /"plateCandidates", "stillCache"/);
 	assert.match(readFileSync("packages/actioneditor-editor/editor/StreetInterviewPanel.tsx", "utf8"), /setStillCache/);
 	// The studio page has its own Redo buttons and route.
@@ -1070,7 +1071,7 @@ test("a saved interview's lines are added, inserted, removed or rewritten throug
 	const route = readFileSync("app/api/ai-content/interview/route.ts", "utf8");
 	assert.match(route, /const fromInterviewId = String\(body\.fromInterviewId \?\? ""\)\.trim\(\);/);
 	assert.match(route, /interviewRowFromRecord\(await getInterviewRow\(getServiceSupabase\(\), userId, id\), fromVersion\)/);
-	const tools = readFileSync("lib/mcp/tools/editor.ts", "utf8");
+	const tools = readSource("lib/mcp/tools/editor.ts");
 	assert.match(tools, /keep: \{\n\t+type: "object",\n\t+additionalProperties: \{ type: "number" \},/);
 	assert.ok(schemaHasTable("user_interviews"));
 	for (const path of ["app/api/ai-content/interviews/route.ts", "app/api/ai-content/interviews/[id]/route.ts"]) {

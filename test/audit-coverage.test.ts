@@ -21,6 +21,7 @@ import {
 	MUSIC_GENRES,
 	SFX_CATEGORIES,
 } from "../packages/actioneditor-core/src/types/sound-library";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 
@@ -387,10 +388,7 @@ for (const [finding, closures] of Object.entries(UNAVAILABLE)) {
 		"its handler builds the render context, because adding a sound uploads it",
 	);
 
-	const ops = readFileSync(
-		join(ROOT, "packages/actioneditor-editor/services/mcp-editor-ops.ts"),
-		"utf8",
-	);
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const start = ops.indexOf("export async function editorAddSound");
 	assert.ok(start > 0, "editorAddSound is implemented");
 	const body = ops.slice(

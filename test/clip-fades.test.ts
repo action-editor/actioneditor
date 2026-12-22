@@ -22,6 +22,7 @@ import {
 	readClipFades,
 	withClipFades,
 } from "../packages/actioneditor-editor/editor/clip-fades";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -159,7 +160,7 @@ test("every writer of a fade goes through the shared module", () => {
 	assert.ok(!/function detectCurrentTransitions/.test(inspector), "the reader lives in the module");
 	assert.ok(!inspector.includes("`kf-entry-opacity-0`") || inspector.includes("fadeKeyframes("));
 
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(!/function mediaTransitionKeyframes/.test(ops), "the MCP has no copy of the generator");
 	assert.ok(/entryDuration: asked/.test(ops), "editor_set_transition passes duration through");
 	assert.ok(ops.includes("setClipFades(clipId"), "editor_add_media fades through the store");

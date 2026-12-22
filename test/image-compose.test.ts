@@ -44,6 +44,7 @@ import {
 	kleinSizeFor,
 	withKleinRefTags,
 } from "../workers/ai-image-video/src/comfy-runtime.mjs";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -624,7 +625,7 @@ test("PNG IHDR size is read without a default canvas", () => {
 		read("lib/mcp/relay.ts"),
 		/steps: opts\.args\?\.steps \?\? COMPOSE_EDIT_FULL_SAMPLER\.steps/,
 	);
-	assert.match(read("lib/mcp/tools/editor.ts"), /skipLightning/);
+	assert.match(readSource("lib/mcp/tools/editor.ts"), /skipLightning/);
 });
 
 test("keepScene compose plans a background split and forwards removeBackground only when set", async () => {

@@ -25,6 +25,7 @@ import {
 	type WorkRunOnContext,
 	workRunOptions,
 } from "../lib/browser-ai/run-on";
+import { readSource } from "./helpers/read-source";
 
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -213,7 +214,7 @@ test("a Storyline take run on the person's own compute is prepared, not queued, 
 	const generate = read("app/api/ai-content/generate/route.ts");
 	assert.match(generate, /if \(!inTab\) \{\s*const upgrade = await featureGateForRequest/);
 	// A silent scene from its start still is the machine's Animate image, with its last frame for the next scene.
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /if \(tool === "editor_animate_scene" && silentSceneClip\(args\)\) return "i2v";/);
 	assert.match(ops, /!localTalkingScene\(args\) && !silentSceneClip\(args\)\) return false;/);
 	assert.match(ops, /const lastFrameUrl = await uploadLastFrame\(context, video\)/);

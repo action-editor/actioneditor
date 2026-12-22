@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -82,7 +83,7 @@ test("nothing writes or reads experience_id on the session, presence and storage
 });
 
 test("the editor's MCP tools ask for no experience id", () => {
-	assert.ok(!/experienceId/.test(read("lib/mcp/tools/editor.ts")));
+	assert.ok(!/experienceId/.test(readSource("lib/mcp/tools/editor.ts")));
 });
 
 test("box pages are opened without an experience, and old addresses are ignored", () => {
@@ -131,7 +132,7 @@ test("the tab sends no experience id to these routes and keeps none of its own",
 	assert.ok(!read("lib/editor/export-bridge.ts").includes("...context.browserRenderFields"));
 	assert.ok(!read("lib/editor/service-bridge.ts").includes("...context.browserRenderFields"));
 	assert.ok(!/experienceId: opts\.experienceId/.test(read("packages/actioneditor-editor/services/editor-tabs.ts")));
-	assert.ok(!/experienceId: context\.browserRenderFields/.test(read("packages/actioneditor-editor/services/mcp-editor-ops.ts")));
+	assert.ok(!/experienceId: context\.browserRenderFields/.test(readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts")));
 	assert.ok(!/experienceId/.test(read("app/api/editor/gate-image/route.ts").replace(/\/\/.*$/gm, "")));
 });
 
@@ -140,7 +141,7 @@ test("an in-tab tool call never asks for an experience id", () => {
 	// The Director turns a "required" error into a question for the user.
 	assert.ok(!/experienceId and \w+ (?:is|are) required/.test(handlers), "a check names the id as missing");
 	assert.ok(!/experienceIdOf|args\.experienceId/.test(handlers), "a handler asks a call for its experience");
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(!ops.includes("Pass experienceId"));
 	assert.ok(!/str\(args\.experienceId\)/.test(ops));
 });

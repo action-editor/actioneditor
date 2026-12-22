@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { mergeFilledPhotos } from "../lib/sets/room-destination";
 import { SET_TOUR_AMBIENT_SOUND_ID } from "../lib/sets/types";
 import { facesToEdit, refsForFace } from "../workers/ai-image-video/src/set-cuboid.mjs";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -114,7 +115,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 	const relay = read("lib/mcp/relay.ts");
 	assert.match(relay, /opts\.tool === "set_generate_room"/);
 
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /SET_TOUR_AMBIENT_SOUND_ID/);
 	assert.match(ops, /editorAddSound/);
 	assert.equal(SET_TOUR_AMBIENT_SOUND_ID, "ambient-interior-room-1");

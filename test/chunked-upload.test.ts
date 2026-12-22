@@ -23,6 +23,7 @@ import {
 	SPLIT_THRESHOLD_BYTES,
 } from "../lib/bulk-generate/source-parts";
 import { sampleFile } from "../lib/source/bundle/fingerprint";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -214,7 +215,7 @@ test("readers resolve a window to a part instead of fetching the whole source", 
 		"the logical row itself is never fetched",
 	);
 
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /resolveSourceManifest\(/, "editor_add_media resolves too");
 	assert.match(
 		ops,

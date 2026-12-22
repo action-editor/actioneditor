@@ -39,6 +39,7 @@ import {
 } from "../packages/actioneditor-editor/plugins/builtin/countdown";
 import { buildExtensionsFromEngines } from "../lib/editor/ext-sync";
 import { ENGINE_ROW_TYPE } from "../lib/editor/engine-clips-reopen";
+import { readSource } from "./helpers/read-source";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -193,7 +194,7 @@ test("a new clip of a kind gets its own row, size and name", () => {
 		/clipKindText\.label\(pluginKindId\)/,
 		"the inspector names the clip by its kind, not its id",
 	);
-	const ops = src("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /getPluginClip\?\.\(clipId\)/, "editor_get_clip finds a clip-kind clip");
 	assert.match(ops, /installed: Boolean\(getClipKind\(pluginClip\.kind\)\)/, "and says whether its kind is here");
 	assert.match(
@@ -278,7 +279,7 @@ test("an agent can list kinds, add a clip and change its settings (editor_plugin
 	assert.deepEqual(props.op.enum, ["kinds", "add", "update"]);
 	for (const arg of ["kind", "clipId", "data", "start", "duration", "x", "y", "scale", "opacity"]) assert.ok(props[arg], `takes ${arg}`);
 	assert.ok(src("packages/actioneditor-editor/services/mcp-relay-handlers.ts").includes("editor_plugin_clip: editorPluginClip"), "the tab handles it");
-	const ops = src("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /export async function editorPluginClip/);
 	assert.match(ops, /await ensureTrack\("graphics", start, duration\)/, "a new clip goes on a free row, as from the panel");
 	assert.match(ops, /ignored = Object\.keys\(given\)\.filter/, "unknown settings are reported, not stored");

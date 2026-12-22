@@ -18,6 +18,7 @@ import {
 	type TimedWord,
 } from "../lib/caption/translation";
 import { groupWordsIntoSubtitles } from "../lib/caption/subtitle-builder";
+import { readSource } from "./helpers/read-source";
 
 /** A translator that answers from a table, and remembers what it was asked. */
 function fakeTranslator(table: Record<string, string>) {
@@ -287,6 +288,6 @@ test("a run someone is watching keeps its captions when the translation model is
 	assert.match(service, /if \(!opts\.onNotTranslated \|\| !isDownloadConsentError\(err\)\) throw err;\n\t\topts\.onNotTranslated\(err\.message\);\n\t\treturn \[\.\.\.cues\];/);
 	// The editor's caption run asks for it; an agent's job does not, so its error can still send it to a cloud worker.
 	assert.match(readFileSync("packages/actioneditor-editor/services/caption-generation.ts", "utf8"), /onNotTranslated: \(reason\) => \{/);
-	assert.doesNotMatch(readFileSync("packages/actioneditor-editor/services/mcp-editor-ops.ts", "utf8"), /onNotTranslated/);
+	assert.doesNotMatch(readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts"), /onNotTranslated/);
 	assert.match(readFileSync("packages/actioneditor-editor/editor/inspector/CaptionGeneratePanel.tsx", "utf8"), /if \(result\.notTranslated\) \{/);
 });

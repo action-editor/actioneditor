@@ -16,7 +16,7 @@ This folder holds the MCP server's tool registry and everything around a tool ca
 ## Layout
 
 - `tools/`: one file per tool family, each exporting a `ToolDef[]` (for example `pipelines.ts`, `editor.ts`, `jobs.ts`, `guided.ts`).
-- `tools/editor.ts`: the browser-runtime `editor_*` tools. They have no handler. `editorToolNames` is built from `editorTools`.
+- `tools/editor.ts`: the browser-runtime `editor_*` tools. They have no handler. The definitions are in `tools/editor/`, one file per group in tools/list order; `editor.ts` joins them, and `editorToolNames` is built from `editorTools`.
 - `tools/guided.ts`: the macro tools and `capabilities_find` (its recipes are in `CAPABILITY_RECIPES`).
 - `guided-names.ts`: the tool names the `guided` catalog shows. `link-catalog.ts`: `allowMcpTool` and `resolveCatalog`.
 - `validate-args.ts`: checks arguments against `inputSchema` and repairs near-miss keys, enum spellings and types.

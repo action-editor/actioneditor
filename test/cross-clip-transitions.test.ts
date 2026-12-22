@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -252,8 +253,8 @@ test("each side of a blend sits where the clip does, at its own fit and transfor
 });
 
 test("an agent can reach it too, and is told the blend types", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
-	const tool = read("lib/mcp/tools/editor.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const tool = readSource("lib/mcp/tools/editor.ts");
 	const setTransition = ops.slice(
 		ops.indexOf("export async function editorSetTransition"),
 	);

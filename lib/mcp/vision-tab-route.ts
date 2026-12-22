@@ -130,7 +130,7 @@ export async function tabVisionArgs(supabase: ServiceClient, input: TabVisionInp
 	if (args.__workerOnly === true) return null;
 	// The compare reaches the relay only when no GPU box can run
 	// /control/compare, or when the user put this device first
-	// (lib/mcp/tools/editor.ts): no box counts as live for it.
+	// (lib/mcp/tools/editor/generation.ts): no box counts as live for it.
 	const compare = input.tool === "editor_compare_media";
 	const pinned =
 		(typeof args.instanceId === "string" && args.instanceId.trim() !== "") ||

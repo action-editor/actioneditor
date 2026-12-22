@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { detectScriptLang, kokoroVoiceLang, translationPair } from "../lib/speech/script-lang";
+import { readSource } from "./helpers/read-source";
 
 test("a Spanish line for an English Kokoro voice needs a translation", () => {
 	assert.equal(detectScriptLang("Hola, esta es una prueba para el video"), "es");
@@ -20,7 +21,7 @@ test("the same language, and a voice clone, stay on the original script", () => 
 });
 
 test("speech tools accept an edited translation", () => {
-	const editor = readFileSync("lib/mcp/tools/editor.ts", "utf8");
+	const editor = readSource("lib/mcp/tools/editor.ts");
 	const voice = editor.slice(editor.indexOf('name: "editor_add_voiceover"'));
 	const presenter = editor.slice(
 		editor.indexOf('name: "editor_add_presenter"'),

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { extractJpegFrameArgs } from "../workers/ai-image-video/src/ffmpeg-media.mjs";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -79,7 +80,7 @@ test("stills are gated before any Storage PUT", () => {
 	assert.match(rest, /\/control\/nudenet/);
 	// A tab draws no still (its engine was removed 2026-11-21), so it has none
 	// to gate: the tool is refused there and every still comes from the box path above.
-	const chrome = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const chrome = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(
 		chrome,
 		/export async function editorGenerateImage\([^)]*\): Promise<Record<string, unknown>> \{\s*throw new Error\(IMAGE_GENERATION_NOT_IN_TAB\);\s*\}/,
@@ -124,7 +125,7 @@ test("MCP nextStep wires QC before approve", () => {
 	assert.match(wf, /editor_animate_scene/);
 	const queue = read("lib/mcp/tools/queue.ts");
 	assert.match(queue, /name: "queue_qc_render"/);
-	const editor = read("lib/mcp/tools/editor.ts");
+	const editor = readSource("lib/mcp/tools/editor.ts");
 	assert.match(editor, /name: "editor_compare_media"/);
 	assert.match(editor, /enum: \["chrome", "comfy", \.\.\.ACCOUNT_PROVIDER_IDS\]/);
 });

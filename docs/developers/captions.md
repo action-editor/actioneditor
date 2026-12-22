@@ -115,7 +115,7 @@ When the built-in list changes:
 - `OPENREEL_CAPTION_ANIMATIONS` and `shotstackCaptionStyleToOpenReel` in `lib/template/converter.ts`, which decide what a saved style name reopens as;
 - the two lists that offer animations by ShotStack's style name: `PIPELINE_ANIMATION_STYLES` in `lib/caption/subtitle-builder.ts` and `ANIM_STYLES` in `packages/actioneditor-editor/editor/inspector/CaptionStyleSection.tsx` (each appends the registered animations itself);
 - `CAPTION_ANIMATION_ALIASES` in the defining file, when ShotStack's name for the animation is not its id;
-- `CAPTION_ANIMATION_NAMES` in `lib/mcp/tools/editor.ts`, the names the AI editing tools' schemas list (a registered id needs no change there);
+- `CAPTION_ANIMATION_NAMES` in `lib/mcp/tools/editor/shared.ts`, the names the AI editing tools' schemas list (a registered id needs no change there);
 - the labels `inspectorSections.captionStyleSection.animStyles.<name>` and `editorDialogs.subtitleControls.animations.<name>` in the i18n messages.
 
 Do not add a `switch` on `animationStyle` where a caption is drawn.

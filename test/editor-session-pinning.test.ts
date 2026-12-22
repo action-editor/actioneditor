@@ -25,6 +25,7 @@ import {
 	resolveEditorSessionDevice,
 	WORKER_USER_AGENT,
 } from "../lib/mcp/editor-session";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -349,7 +350,7 @@ test("both claim paths and the drain loop honor the pin", () => {
 });
 
 test("a saved session hands the store back to the page", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(
 		/export function releaseMcpStore/.test(ops),
 		"there is an explicit release, not just the 30-minute expiry",

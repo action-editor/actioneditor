@@ -20,6 +20,7 @@ import { CLOUD_OPTION_LINE, DeviceRefusedError } from "../lib/browser-ai/device-
 import { phoneNeedsCloud, phoneRefusal, phoneRefusedMessage, refuseOnPhone } from "../lib/device/phone-local-ai";
 import { useNotificationStore } from "../packages/actioneditor-editor/stores/notification-store";
 import { SIGNUP_COPY, UPGRADE_REQUIRED_EVENT, upgradeFromBody } from "../lib/plan/upgrade-offers";
+import { readSource } from "./helpers/read-source";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -344,5 +345,5 @@ test("the guest Director renders the open project in the tab and never posts to 
 	const ops = src("packages/actioneditor-editor/services/mcp-export-ops.ts");
 	assert.equal((ops.match(/!getEditorHost\(\)\.storage\.account\s*\?\s*await keepGuestRender\(/g) ?? []).length, 3);
 	assert.match(ops, /savedTo: "this computer" as const,/);
-	assert.match(src("packages/actioneditor-editor/services/mcp-editor-ops.ts"), /if \(!getEditorHost\(\)\.storage\.account\) \{\s*\/\/ A guest has no account to upload to: the still stays in this page\.\s*imageUrl = URL\.createObjectURL\(blob\);/);
+	assert.match(readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts"), /if \(!getEditorHost\(\)\.storage\.account\) \{\s*\/\/ A guest has no account to upload to: the still stays in this page\.\s*imageUrl = URL\.createObjectURL\(blob\);/);
 });

@@ -30,6 +30,7 @@ import {
 	visionReadiness,
 	visionToolNeedsLlm,
 } from "../workers/ai-image-video/src/vision-ready.mjs";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const now = Date.now();
@@ -412,7 +413,7 @@ test("face_compare is a feature the heartbeat stamps and the compare prefers", (
 	assert.match(hb, /const faceCompare = p\.get\("faceCompare"\);/);
 	assert.match(hb, /feature: "face_compare",/);
 	assert.match(hb, /row\.control_url = controlUrl;/);
-	const editor = read("lib/mcp/tools/editor.ts");
+	const editor = readSource("lib/mcp/tools/editor.ts");
 	// The compare asks a box for the model, by the feature the box reports, and for no bundle.
 	assert.ok(editor.indexOf('pickIdleControlBox({ needFeature: "face_compare" })') > 0);
 	assert.doesNotMatch(editor, /pickIdleControlBox\(\{ needFeature: "comfy_talking_scene" \}\)/);

@@ -522,7 +522,7 @@ test("every render path waits for the live project's fonts before it draws", () 
 	assert.ok(live.includes("_shotstack?.fonts"), "and the template's own fonts are registered");
 
 	const before = (file: string, from: string, wait: string, draw: string) => {
-		const src = read(file);
+		const src = readSource(file);
 		const body = src.slice(src.indexOf(from));
 		const w = body.indexOf(wait);
 		const d = body.indexOf(draw);
@@ -592,7 +592,7 @@ test("every render path waits for the live project's fonts before it draws", () 
 		"packages/actioneditor-editor/services/mcp-export-ops.ts",
 		"packages/actioneditor-editor/editor/motion/contact-sheet.ts",
 	]) {
-		assert.ok(read(file).includes("fontsMissing"), `${file} reports the fonts that did not load`);
+		assert.ok(readSource(file).includes("fontsMissing"), `${file} reports the fonts that did not load`);
 	}
 	const engine = read("packages/actioneditor-core/src/video/video-engine.ts");
 	assert.ok(!/px "\$\{fontFamily\}"`/.test(engine), "caption font strings carry a sans-serif fallback");
@@ -1017,6 +1017,7 @@ test("a template open loads the families its HTML clips name", async () => {
 import * as ReactModule from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GenerateFontNotices } from "../packages/actioneditor-editor/editor/generate/GenerateFontNotices";
+import { readSource } from "./helpers/read-source";
 
 const { createElement } = ReactModule;
 // tsx compiles files the root tsconfig excludes (packages/actioneditor-editor) with

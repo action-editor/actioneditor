@@ -61,7 +61,7 @@ export const LLM_FEATURES = [
  * uses, stamped from the heartbeat's `faceCompare`. The Salad vision image
  * bakes it; a Comfy box fetches it (workers/ai-image-video/src/face-models.mjs) and
  * fails this until the fetch is done. It is the one thing
- * editor_compare_media asks of a box (lib/mcp/tools/editor.ts).
+ * editor_compare_media asks of a box (lib/mcp/tools/editor/generation.ts).
  */
 /**
  * segments_clip: the CLIP ViT-B/32 files for sentence windows and their

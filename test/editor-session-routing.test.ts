@@ -43,6 +43,7 @@ import {
 	renderLaneBlocker,
 } from "../lib/mcp/job-queue";
 import { saveBelongsToRecovery } from "../packages/actioneditor-editor/services/auto-save";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -865,7 +866,7 @@ test("session realms hear of new jobs from the primary realm's poll", () => {
 });
 
 test("editor tools accept sessionId and begin/open return it", () => {
-	const editor = read("lib/mcp/tools/editor.ts");
+	const editor = readSource("lib/mcp/tools/editor.ts");
 	assert.ok(
 		/sessionId: sessionIdProp/.test(editor),
 		"every editor_* input schema gains an optional sessionId",
@@ -903,7 +904,7 @@ test("a hidden realm claims its start job before anything is saved", () => {
 		/if \(!isSessionProjectReady\(\)\) return false/.test(idle),
 		"an unmaterialized session is not parked — that save is the blank default canvas",
 	);
-	const begin = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const begin = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(
 		/adoptEditorSession\(activeJobSessionId\(\)\)[\s\S]{0,120}noteSessionProjectReady\(/.test(
 			begin,

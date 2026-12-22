@@ -32,6 +32,7 @@ import {
 	parseExtensions,
 	serializeExtensions,
 } from "../lib/editor/extensions";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -240,12 +241,12 @@ test("Local is offered everywhere the other modes are", () => {
 		"the timeline + can create one",
 	);
 
-	const tool = read("lib/mcp/tools/editor.ts");
+	const tool = readSource("lib/mcp/tools/editor.ts");
 	assert.ok(
 		/enum: \["t2v", "i2v", "local"\]/.test(tool),
 		"editor_ai_scene accepts it",
 	);
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(
 		/args\.mode === "local"/.test(ops),
 		"and the op actually validates it through rather than falling back to t2v",

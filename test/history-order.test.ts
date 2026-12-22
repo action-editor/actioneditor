@@ -25,6 +25,7 @@ import {
 import { ActionHistory } from "../packages/actioneditor-core/src/actions/action-history";
 import type { Action } from "../packages/actioneditor-core/src/types/actions";
 import { editorTools } from "../lib/mcp/tools/editor";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -674,7 +675,7 @@ const action = (type: string): Action =>
 		"the advertised ops are the ones the handler implements",
 	);
 
-	const opsSource = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const opsSource = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	for (const op of ops) {
 		assert.ok(
 			new RegExp(`case "${op}"`).test(opsSource),
@@ -712,7 +713,7 @@ const action = (type: string): Action =>
 	// the MCP path may skip, batch, or tag recording — the tools go through the same
 	// store actions, and this guards against a "don't record my writes" flag being
 	// added later to quieten a noisy agent run.
-	const opsSource = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const opsSource = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const storeSource = read("packages/actioneditor-editor/stores/project-store.ts");
 	for (const escapeHatch of [
 		"suppressHistory",

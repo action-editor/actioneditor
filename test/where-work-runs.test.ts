@@ -31,6 +31,7 @@ import {
 } from "../lib/browser-ai/account-route-fields";
 import { parseThreeWay, transcribeRoute, translateOrder } from "../lib/mcp/where-work-runs";
 import { MAX_STILLS, STRIDE_SEC, stillCapFor, stillStride, stillTimes } from "../lib/source/vision/shared/decode";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const device = { isMobile: false, ramBudgetBytes: 8 * 1024 ** 3 };
@@ -274,7 +275,7 @@ test("the background layout QC and the compare follow the Describe, ask and comp
 	assert.match(route, /if \(!TAB_VISION_TOOLS\.includes\(input\.tool\)\) return null;\s*if \(args\.__workerOnly === true\) return null;/);
 	assert.match(route, /browserAiPreferenceField\(supabase, input\.userId, "understandInBrowser"\)/);
 	assert.match(route, /__browserIndex: true,\s*preferContainer: false,\s*\.\.\.\(tabOnly \? \{ __tabOnly: true \} : \{\}\)/);
-	const editor = read("lib/mcp/tools/editor.ts");
+	const editor = readSource("lib/mcp/tools/editor.ts");
 	assert.match(editor, /userBrowserAiPreference\(ctx\.userId, "understandInBrowser"\)[\s\S]{0,80}"browser-first" && \(await userTabCanRun\(ctx\.userId, "editor_compare_media"\)/);
 	// A box whose heartbeat reports a face recognition model (the Salad vision image, or a Comfy box).
 	assert.match(editor, /if \(!deviceFirst\) \{[\s\S]{0,500}pickIdleControlBox\(\{ needFeature: "face_compare" \}\)/);

@@ -104,7 +104,7 @@ const TOOL_KINDS: Readonly<Record<WorkKind, readonly string[]>> = {
 		"editor_export_video",
 		"editor_export_audio",
 	],
-	// The ones the Space's page sends to our studio Space (mcp-editor-ops.ts runToolOnMachine). The other
+	// The ones the Space's page sends to our studio Space (mcp-editor-ops/own-machine.ts runToolOnMachine). The other
 	// AI media tools (editor_ai_image, editor_ai_scene, editor_upscale_video, pipeline_generate_ai_content,
 	// talking_scene, editor_interview) start work elsewhere first: a workflow cannot run them yet (null).
 	media: ["editor_generate_image", "editor_compose_image", "editor_animate_image", "editor_animate_scene"],

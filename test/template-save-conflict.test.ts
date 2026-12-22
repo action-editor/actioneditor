@@ -46,6 +46,7 @@ import {
 	boundTemplateFor,
 	resetProjectTemplateBindings,
 } from "../packages/actioneditor-editor/services/project-template-binding";
+import { readSource } from "./helpers/read-source";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const HOST = "app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx";
@@ -306,7 +307,7 @@ test("editor_state says where the project is saved and whether edits exist only 
 	const fresh = savedStateFields({ templateId: null, savedVersion: null, unsavedEdits: true });
 	assert.equal(fresh.templateId, undefined);
 	assert.match(fresh.unsavedNote ?? "", /never been saved/);
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /\.\.\.savedStateFields\(\{/, "editor_state returns these fields");
 	assert.match(ops, /sessionHasEdits\(\) \|\| autoSaveManager\.hasUnsavedProjectChanges\(\) === true/);
 });

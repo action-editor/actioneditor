@@ -67,6 +67,7 @@ import { SUBTITLE_STYLE_PRESETS, SubtitleEngine } from "../packages/actioneditor
 import { CAPTION_ACTIVE_POP, CAPTION_POP_PEAK, captionPopScale } from "../packages/actioneditor-core/src/text/caption-layout";
 import type { Subtitle } from "../packages/actioneditor-core/src/types/timeline";
 import * as storeSubtitleHelpers from "../packages/actioneditor-editor/stores/project/subtitle-helpers";
+import { readSource } from "./helpers/read-source";
 
 // ─── What each consumer sees ─────────────────────────────────────────────────
 
@@ -528,7 +529,7 @@ test("the store's unread list of presets is gone, and nothing reads it", () => {
 	assert.ok(store.includes("subtitleEngine.getStylePresets()"));
 	assert.ok(!/\bSUBTITLE_PRESETS\b/.test(store));
 	for (const path of ["packages/actioneditor-editor/services/mcp-editor-ops.ts", "lib/mcp/tools/editor.ts"]) {
-		assert.ok(!/\bSUBTITLE_PRESETS\b|storeSubtitleStylePresets/.test(read(path)), path);
+		assert.ok(!/\bSUBTITLE_PRESETS\b|storeSubtitleStylePresets/.test(readSource(path)), path);
 	}
 });
 

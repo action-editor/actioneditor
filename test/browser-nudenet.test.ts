@@ -15,6 +15,7 @@ import { test } from "node:test";
 
 import { defaultBrowserAiPreference, normalizeBrowserAiPreference } from "../lib/browser-ai/browser-ai-preference";
 import { familiesForTool } from "../lib/browser-ai/model-sizes";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const device = { isMobile: false, ramBudgetBytes: 8 * 1024 ** 3 };
@@ -34,7 +35,7 @@ test("the preference holds a local level that may be off and a cloud level that 
 });
 
 test("a tab draws no picture and gates none; its nudity check serves render QC and the compare", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	// The in-tab generator went with SD-Turbo, and the gate for its stills with it.
 	assert.match(ops, /export async function editorGenerateImage\([\s\S]{0,200}\{\s*throw new Error\(IMAGE_GENERATION_NOT_IN_TAB\);\s*\}/);
 	assert.match(ops, /export const IMAGE_GENERATION_NOT_IN_TAB =\s*'Pictures are no longer drawn in the browser tab\./);

@@ -16,6 +16,7 @@ import {
 } from "../lib/node-link/router";
 import { wordsInWindow } from "../packages/actioneditor-editor/services/cloud-caption-words";
 import { wordsFromCues } from "../packages/actioneditor-editor/services/peer-captions";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const A: PeerInfo = { url: "https://a-x.hf.space", nodeId: "a".repeat(26), name: "a-x" };
@@ -77,7 +78,7 @@ test("captions from a Space: words out of the cues, in order, each once", () => 
 });
 
 test("wiring: captions run as one loop over the person's order; no Realtime and no idle polling in node-link", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /const plan = captionsPlan\(getEditorHost\(\)\.compute\.cloud\);/);
 	assert.match(ops, /if \(failure\?\.reason === "declined"\) throw worded;/);
 	assert.match(ops, /return await viaSpace\(step\.space\);/);

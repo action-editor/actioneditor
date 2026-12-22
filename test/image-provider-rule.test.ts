@@ -18,6 +18,7 @@ import type { DeviceCapabilities } from "../lib/mcp/device-capability-routing";
 import { editorTools } from "../lib/mcp/tools/editor";
 import { validateToolArgs } from "../lib/mcp/validate-args";
 import { IMAGE_EDIT_IS_COMPOSE, providerRefusal, resolveImageProvider, tabCanGenerate, wantsImageEdit } from "../lib/mcp/image-provider-rule";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -107,7 +108,7 @@ test("the tab takes a chrome animation and leaves the rest to Comfy", () => {
 });
 
 test("the tool definitions carry provider on both tools and stay under the discovery cap", () => {
-	const editor = read("lib/mcp/tools/editor.ts");
+	const editor = readSource("lib/mcp/tools/editor.ts");
 	const animate = editor.slice(editor.indexOf('name: "editor_animate_image"'));
 	assert.match(animate.slice(0, 6000), /provider: \{\s*type: "string",\s*enum: \["chrome", "comfy", \.\.\.ACCOUNT_PROVIDER_IDS\]/);
 	assert.match(editor, /nothing is drawn in the browser tab/);

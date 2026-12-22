@@ -45,6 +45,7 @@ import {
 	TEMPLATE_LOADING_RENDER_TOOLS,
 } from "../lib/mcp/visible-editor";
 import { parseCapabilities } from "../lib/mcp/device-capability-routing";
+import { readSource } from "./helpers/read-source";
 
 const NOW = Date.parse("2026-11-19T12:00:00Z");
 const seen = new Date(NOW - 10_000).toISOString();
@@ -439,11 +440,11 @@ test("a render over the session it may replace leaves it bound, saved and quiet"
 		/const edit = openReelToShotstack\(project as any\);[\s\S]{0,300}const savedHash =\s*opts\?\.markSaved &&\s*useProjectStore\.getState\(\)\.project === project &&\s*!useProjectStore\.getState\(\)\.generationInProgress\s*\? autoSaveManager\.projectHash\(\)\s*: "";/,
 	);
 	assert.match(save, /bindProjectToTemplate\(project\.id, templateId\);\s*if \(savedHash\) autoSaveManager\.markProjectSaved\(savedHash\);/);
-	const ops = readFileSync(join(process.cwd(), "packages/actioneditor-editor/services/mcp-editor-ops.ts"), "utf8");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /\.\.\.\(expectedUpdatedAt \? \{ expectedUpdatedAt \} : \{\}\),\s*markSaved: !visibleEditorOpen\(\),/);
 	assert.match(
 		ops,
-		/noteSessionMatchesTemplate\(\);[\s\S]{0,500}if \(!visibleEditorOpen\(\) && !store\.getState\(\)\.generationInProgress\) \{\s*const \{ autoSaveManager \} = await import\("\.\/auto-save"\);\s*autoSaveManager\.markProjectSaved\(\);\s*\}/,
+		/noteSessionMatchesTemplate\(\);[\s\S]{0,500}if \(!visibleEditorOpen\(\) && !store\.getState\(\)\.generationInProgress\) \{\s*const \{ autoSaveManager \} = await import\("\.\.\/auto-save"\);\s*autoSaveManager\.markProjectSaved\(\);\s*\}/,
 	);
 	// The save's hint names the render, which saves the template's session first.
 	assert.equal(

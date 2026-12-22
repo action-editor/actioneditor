@@ -26,6 +26,7 @@ import { join } from "node:path";
 import { AnimationImporter } from "../packages/actioneditor-core/src/animation/animation-importer";
 import type { AnimationSchema } from "../packages/actioneditor-core/src/animation/animation-schema";
 import { editorTools } from "../lib/mcp/tools/editor";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -279,7 +280,7 @@ const schema = (
     "editor_add_lottie needs a relay handler or the browser never hears about it",
   );
 
-  const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+  const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
   assert.ok(
     /"lottie"\)/.test(ops) || /,\s*"lottie"\)/.test(ops),
     "editor_state must list Lottie clips, which live in the GraphicsEngine",

@@ -93,7 +93,7 @@ A `TransitionSpec` is JSON: 1 to 8 layers drawn in order (the outgoing frame, th
 When the built-in list changes:
 
 - `TransitionType` in `packages/actioneditor-core/src/types/effects.ts`;
-- the `type` enum and description of `editor_set_transition` in `lib/mcp/tools/editor.ts`. A registered id needs no change there: the schema lets any `owner/name` through, and `requireCrossClipTransition` in `packages/actioneditor-editor/services/mcp-editor-ops.ts` checks it against the registry;
+- the `type` enum and description of `editor_set_transition` in `lib/mcp/tools/editor/motion.ts`. A registered id needs no change there: the schema lets any `owner/name` through, and `requireCrossClipTransition` in `packages/actioneditor-editor/services/mcp-editor-ops.ts` checks it against the registry;
 - `BUILT_IN_WITH_PARAMS` and `BUILT_IN_WITH_DIRECTION` in `packages/actioneditor-editor/bridges/transition-bridge.ts`;
 - the card's CSS stand-in and `renderTypeParams` in `packages/actioneditor-editor/editor/inspector/TransitionInspector.tsx`;
 - `inspectorSections.transitionInspector.types.<id>` in the i18n messages;

@@ -108,7 +108,7 @@ export function openProjectIsLocal(): boolean {
 	return isLocalTemplateId(getLiveEditorTemplateId());
 }
 
-/** editor_export_video's arguments from the dialog's settings (lib/mcp/tools/editor.ts). */
+/** editor_export_video's arguments from the dialog's settings (lib/mcp/tools/editor/render.ts). */
 export function spaceExportArgs(settings: Pick<VideoExportSettings, "format" | "codec" | "width" | "height" | "frameRate" | "copyJoin">): Record<string, unknown> {
 	return {
 		format: settings.format,

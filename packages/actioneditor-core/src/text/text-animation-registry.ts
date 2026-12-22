@@ -39,7 +39,7 @@
  *     `getDefaultParams` still have a case per built-in. A registered
  *     animation skips both: `applyRegistered` draws it and its `defaults`
  *     are read in `createAnimationPreset`;
- *   - TEXT_ANIMATION_NAMES in lib/mcp/tools/editor.ts (the names the AI
+ *   - TEXT_ANIMATION_NAMES in lib/mcp/tools/editor/shared.ts (the names the AI
  *     editing tools' schemas list) and the preset names in those tools'
  *     descriptions. A registered id needs no change there: the schemas let
  *     any `owner/name` through, and `requireTextAnimation` in

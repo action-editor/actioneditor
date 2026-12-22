@@ -25,6 +25,7 @@ import {
 	workflowMachineId,
 	workflowMachineOf,
 } from "../lib/fleet/workflow-stamp";
+import { readSource } from "./helpers/read-source";
 
 const ENV = { GHL_WORKFLOW_ACTION_SECRET: "workflow-secret-for-tests" };
 process.env.GHL_WORKFLOW_ACTION_SECRET = ENV.GHL_WORKFLOW_ACTION_SECRET;
@@ -328,7 +329,7 @@ test("AI images and video: the route takes a workflow call only from a box page,
 
 	// The Space's page: a stamped media call goes to the studio with the stamp, whatever its own settings,
 	// and never to the site's cloud generation.
-	const ops = fs.readFileSync(new URL("../packages/actioneditor-editor/services/mcp-editor-ops.ts", import.meta.url), "utf8");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /if \(args\[WORKFLOW_MACHINE_ARG\] !== undefined\) return true;/, "the stamp is an object: any stamp, never only a string");
 	assert.match(ops, /return \{ config: \{ \.\.\.HF_STUDIO_CONFIG, workflow \}, local: false \};/);
 	const runner = fs.readFileSync(new URL("../packages/actioneditor-editor/services/hf-studio-runner.ts", import.meta.url), "utf8");

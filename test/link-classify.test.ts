@@ -31,6 +31,7 @@ import {
 	parseDriveEmbeddedFolder,
 } from "../lib/share/folder-files";
 import { waitFor, withStandInNet } from "./helpers/public-net";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -526,7 +527,7 @@ test("every URL entry point runs the classifier", () => {
 		"the caller's original link is kept for provenance",
 	);
 
-	const editorOps = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const editorOps = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(
 		editorOps,
 		/contentTypeVerdict\(blob\.type/,

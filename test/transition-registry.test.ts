@@ -43,6 +43,7 @@ import {
 	unregisterTransition,
 } from "../packages/actioneditor-core/src/video/transition-registry";
 import { type DrawLog, drawAllCases, FROM, installFakeCanvas, TO } from "./transition-registry.cases";
+import { readSource } from "./helpers/read-source";
 
 const BUILT_INS = ["crossfade", "dipToBlack", "dipToWhite", "wipe", "slide", "zoom", "push"];
 
@@ -477,7 +478,7 @@ test("no cast narrows a registered id back to the built-ins", () => {
 		"packages/actioneditor-editor/editor/inspector/TransitionInspector.tsx",
 		"packages/actioneditor-editor/services/mcp-editor-ops.ts",
 	]) {
-		assert.doesNotMatch(read(file), /as (TransitionType|TransitionId)\b/, file);
+		assert.doesNotMatch(readSource(file), /as (TransitionType|TransitionId)\b/, file);
 	}
 	const actions = read("packages/actioneditor-core/src/types/actions.ts");
 	assert.match(actions, /transitionType: TransitionId;/);
@@ -572,7 +573,7 @@ test("the page decides whether a registered id is one it has", () => {
 	}
 	assert.ok(!isRegisteredTransition("acme/glitch"), "and not after its plugin is switched off");
 
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const require_ = ops.slice(ops.indexOf("function requireCrossClipTransition("));
 	assert.match(require_.slice(0, 700), /if \(isRegisteredTransition\(id\)\) return id;/);
 	assert.match(require_.slice(0, 700), /is not registered in this editor/);

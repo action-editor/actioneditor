@@ -31,6 +31,7 @@ import {
 	type TimedWord,
 	wordLengthCap,
 } from "../lib/transcript/words";
+import { readSource } from "./helpers/read-source";
 
 type Word = TimedWord;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -882,7 +883,7 @@ test("every path that joins or reads words uses these rules", () => {
 	const preview = read("packages/actioneditor-editor/editor/SourceFilePreviewDialog.tsx");
 	assert.match(preview, /const shared = normalizeTranscriptWords\(json\?\.words \?\? \[\]\)/);
 	assert.match(preview, /overlay = normalizeTranscriptWords\(overlay\)/);
-	const captions = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const captions = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(captions, /await placeNew\(cp\.partialWords, cp\.settledUntil/);
 	assert.doesNotMatch(captions, /cp\.partialWords\.slice\(placed\)/);
 	assert.match(captions, /const words = normalizeTranscriptWords\(localTranscriptWords\(row\)\)/);

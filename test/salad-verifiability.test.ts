@@ -36,6 +36,7 @@ import { isRetryableBrowserError } from "../lib/mcp/retryable";
 import { editorTools } from "../lib/mcp/tools/editor";
 import { generationTools } from "../lib/mcp/tools/generation";
 import { jobTools } from "../lib/mcp/tools/jobs";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -450,7 +451,7 @@ test("the tools an agent has to force declare the argument that forces them", ()
 
 	// One source for the shared wording, so a third tool cannot describe the same
 	// argument differently.
-	const editorSource = read("lib/mcp/tools/editor.ts");
+	const editorSource = readSource("lib/mcp/tools/editor.ts");
 	const generationSource = read("lib/mcp/tools/generation.ts");
 	for (const [file, source] of [
 		["editor.ts", editorSource],

@@ -30,6 +30,7 @@ import {
 } from "../packages/actioneditor-core/src/video/lut-parser";
 import { editorTools } from "../lib/mcp/tools/editor";
 import { RENDERED_EFFECT_TYPES } from "../packages/actioneditor-core/src/video/video-effects-engine";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 
@@ -376,7 +377,7 @@ assert.throws(() => requireOneOf(7, ["a"], "f", "t"), /got 7/);
 	const units = (keyframes.inputSchema.properties as Record<string, { enum?: string[] }>).units;
 	assert.deepEqual(units?.enum, [...POSITION_UNITS], "the schema offers what the handler accepts");
 	assert.match(keyframes.description, /media: px from canvas centre; text and graphics: 0\.\.1; or set units/);
-	const ops = readFileSync(join(ROOT, "packages/actioneditor-editor/services/mcp-editor-ops.ts"), "utf8");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(
 		/requireOneOf\(args\.units, POSITION_UNITS, "units", "editor_set_keyframes"\)/.test(ops),
 		"editorSetKeyframes reads units and refuses a value it does not know",
@@ -480,10 +481,7 @@ assert.throws(() => requireOneOf(7, ["a"], "f", "t"), /got 7/);
 	// Every handler commits the debounced clip-history snapshot. MCP calls are
 	// one-shot, so without this the edit stays uncommitted until some later timer
 	// fires and editor_history would not show it.
-	const ops = readFileSync(
-		join(ROOT, "packages/actioneditor-editor/services/mcp-editor-ops.ts"),
-		"utf8",
-	);
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	for (const handler of [
 		"editorSetText",
 		"editorSetEffects",
@@ -544,10 +542,7 @@ assert.throws(() => requireOneOf(7, ["a"], "f", "t"), /got 7/);
 	// first apply returned null. The editor UI awaits initialization when it
 	// mounts; an agent session has no mount, and a preview render warmed it by
 	// accident.
-	const ops = readFileSync(
-		join(ROOT, "packages/actioneditor-editor/services/mcp-editor-ops.ts"),
-		"utf8",
-	);
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const start = ops.indexOf("export async function editorSetEffects(");
 	const body = ops.slice(start, ops.indexOf("\nexport ", start + 10));
 	assert.ok(

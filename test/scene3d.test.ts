@@ -34,6 +34,7 @@ import {
 import { visemesFromAudio } from "../packages/actioneditor-core/src/scene3d/audio-visemes";
 import type { Timeline } from "../packages/actioneditor-core/src/types/timeline";
 import { editorTools } from "../lib/mcp/tools/editor";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -354,7 +355,7 @@ const timeline = (
 	assert.match(renderer, /applyAttachments/);
 	assert.match(renderer, /findNamedBone/);
 	assert.match(renderer, /attachTo/);
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /attachClipId/);
 	assert.match(ops, /attachBone/);
 }
@@ -648,7 +649,7 @@ const timeline = (
 	// primitive/color/mediaId sit at the top level next to op:"update", so an
 	// agent will reasonably pass them to recolour or swap something. The handler
 	// has to act on them: ignoring them is a silent no-op with an ok:true.
-	const editorOps = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const editorOps = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const updateBranch = editorOps.slice(
 		editorOps.indexOf("export async function editorAddObject3d"),
 	);
@@ -721,7 +722,7 @@ const timeline = (
 	}
 
 	// An unbound object is invisible with no explanation on the timeline.
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.ok(
 		ops.includes("not bound to a scene and will not render"),
 		"editor_state must warn about objects with a dangling sceneId",

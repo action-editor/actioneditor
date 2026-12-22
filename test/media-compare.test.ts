@@ -27,6 +27,7 @@ import {
 	decideSimilarity as boxDecide,
 	rgbHistogram as boxHistogram,
 } from "../workers/ai-image-video/src/similarity.mjs";
+import { readSource } from "./helpers/read-source";
 
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -104,7 +105,7 @@ test("the tab handler, the tool and the relay take the compare when no GPU box c
 	assert.match(handler, /embedStillFaces\(frame\)/);
 	assert.match(handler, /rgbHistogram\(ctx\.getImageData\(0, 0, HISTOGRAM_SIDE, HISTOGRAM_SIDE\)\.data, 4\)/);
 	assert.match(handler, /where: "browser"/);
-	const editor = read("lib/mcp/tools/editor.ts");
+	const editor = readSource("lib/mcp/tools/editor.ts");
 	assert.match(editor, /pickIdleControlBox\(\{ needFeature: "face_compare" \}\)/, "with no box that has a face recognition model, the compare goes to the browser");
 	assert.match(editor, /tool: "editor_compare_media",\n\t\t\t\targs: \{ \.\.\.payload, __trial: true \}/);
 	assert.match(editor, /handoff: true,\n\t\t\t\}\);\n\t\t\},\n\t\},/);

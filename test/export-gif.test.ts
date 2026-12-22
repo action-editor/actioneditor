@@ -27,6 +27,7 @@ import {
 	isImageExport,
 	type ExportRequest,
 } from "../packages/actioneditor-editor/editor/export-request";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -225,7 +226,7 @@ test("the dialog and the MCP tools size through the one helper", () => {
 	const dialog = read("packages/actioneditor-editor/editor/ExportDialog.tsx");
 	const mcp = read("packages/actioneditor-editor/services/mcp-export-ops.ts");
 	const relay = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
-	const editorOps = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const editorOps = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 
 	assert.match(dialog, /resolveExportDimensions/);
 	assert.match(mcp, /resolveExportDimensions/);
@@ -256,7 +257,7 @@ test("extend-trim is reachable, not just implemented", () => {
 		"and must be able to act on the answer",
 	);
 
-	const editorOps = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const editorOps = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(
 		editorOps,
 		/planClipExtendTrim\(/,

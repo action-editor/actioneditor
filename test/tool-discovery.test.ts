@@ -24,6 +24,7 @@ import {
 import { MCP_JOB_TOOL_LABELS } from "../lib/mcp/job-labels";
 import { ALL_TOOLS, listToolDescriptors } from "../lib/mcp/registry";
 import { MCP_DOCS } from "../lib/mcp/markdown-loader";
+import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
 
@@ -60,10 +61,7 @@ const ROOT = process.cwd();
 }
 
 {
-	const ops = readFileSync(
-		join(ROOT, "packages/actioneditor-editor/services/mcp-editor-ops.ts"),
-		"utf8",
-	);
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(
 		ops,
 		/rememberDestinationPipeline/,

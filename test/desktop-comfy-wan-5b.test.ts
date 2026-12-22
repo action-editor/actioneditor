@@ -16,6 +16,7 @@ import {
 	wan5bNodes,
 	wanModelFor,
 } from "../lib/desktop/comfy/wan-5b";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(import.meta.dirname, "..", p), "utf8");
 
@@ -114,7 +115,7 @@ test("the app: the choice is saved, the 5B's graphs run, the account route and t
 });
 
 test("an Animate image with an end frame: the editor sends it, Local AI's 14B draws it, a 5B Mac passes it on", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /if \(end\) values\.endImage = imageFile\(\(await resolveInitImage\(store, end\)\)\.blob, "animate-end"\)/);
 	// A 5B chosen by the call drops the end frame instead (2026-12-07), so that rule is for the 14B.
 	assert.match(ops, /if \(tool === "editor_animate_image" && str\(args\.endImage\)\.trim\(\) && !wantsWan5bModel\(args\)\) \{\n\t\tconst \{ WAN_5B_KIND \}/);

@@ -110,7 +110,7 @@
 				"packages/actioneditor-editor/editor/inspector/PresenterPanel.tsx",
 				"packages/actioneditor-editor/editor/inspector/presenter-context.ts",
 				"packages/actioneditor-editor/services/guest-local-template.ts",
-				"packages/actioneditor-editor/services/mcp-editor-ops.ts",
+				"packages/actioneditor-editor/services/mcp-editor-ops/shared.ts",
 				"packages/actioneditor-editor/services/mcp-export-ops.ts",
 				"packages/actioneditor-editor/services/mcp-relay-handlers.ts",
 				"packages/actioneditor-editor/tour/TourHub.tsx"

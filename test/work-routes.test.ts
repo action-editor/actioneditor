@@ -33,6 +33,7 @@ import {
 	subscribeNextJobPicks,
 	takeNextJobPick,
 } from "../lib/compute/next-job-pick";
+import { readSource } from "./helpers/read-source";
 
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -128,7 +129,7 @@ test("wired in: the relay stamps, the editor routes by row, Settings shows the r
 	const relay = read("lib/mcp/relay.ts");
 	assert.match(relay, /stampOwnMachines\(opts\.tool, withRowModel\(opts\.tool, opts\.args \?\? \{\}, pref\), pref\)/);
 	assert.match(read("packages/actioneditor-editor/services/gpu-machine.ts"), /const gen = generationKindForMachineKind\(kind\);[\s\S]{0,300}return routedMachine\(\s*gen,/);
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /const args = withRowModel\(tool, rawArgs, await workRoutePreference\(\)\)/);
 	assert.match(ops, /routedMachine\(generationKindForTool\(tool, args\)[\s\S]{0,160}pick: runnerForRunOn\(args\[RUN_ON_ARG\]\)/);
 	assert.match(read("packages/actioneditor-editor/editor/AiModelsPanel.tsx"), /<GenerationRoutes /);
@@ -270,7 +271,7 @@ test("Run on for just the next job: used once, by the next job of that row, neve
 	assert.equal(runnerForRunOn("tab"), null);
 	assert.equal(runnerForRunOn(undefined), null);
 	// The tool path carries the pick on the call, so its two looks agree; the buttons use it up.
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /const next = takeNextJobPick\(gen\);\s*if \(next\) \{\s*rawArgs\[RUN_ON_ARG\] = runOnValueForRunner\(next\);/);
 	assert.match(ops, /if \(pick === "site"\) return false;/);
 	assert.match(ops, /onlyHere: runnerForRunOn\(args\[RUN_ON_ARG\]\) !== null/);

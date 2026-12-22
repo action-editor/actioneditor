@@ -13,16 +13,13 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import {
 	alignScriptToTranscript,
 	alignTokens,
 	wordSimilarity,
 } from "../lib/caption/script-align";
-
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+import { readSource } from "./helpers/read-source";
 
 const texts = (words: { text: string }[]) => words.map((w) => w.text);
 
@@ -140,7 +137,7 @@ test("the pairing is by sound-alike, not by equality", () => {
 });
 
 test("the voiceover captions go through it", () => {
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(
 		ops,
 		/alignScriptToTranscript\(script, stt\.words \?\? \[\]\)/,

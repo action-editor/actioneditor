@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { MediaMetadata } from "@actioneditor/core";
 import { failWrites, installMemoryIndexedDb, quietly } from "./helpers/memory-indexeddb";
+import { readSource } from "./helpers/read-source";
 
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -475,7 +476,7 @@ test("the guest editor keeps, lists and restores its library; accounts are untou
 	assert.match(del, /if \(deleted && removed\) \{[\s\S]*?releaseLocalSourceFile\(linkOf\(removed\)\)/, "freed only once the file is gone");
 	assert.match(local, /if \(row\.mediaBlobId\) \{\s*const blob = await loadMediaBlob\(row\.mediaBlobId\)/);
 
-	const ops = src("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /str\(args\.provider\) === "Local" \? str\(args\.sourceFileId\) : ""[\s\S]{0,200}!getEditorHost\(\)\.storage\.account[\s\S]{0,120}linkLocalSourceMedia\(localFileId, mediaId\)/);
 
 	const keepSrc = src("packages/actioneditor-editor/services/guest-library-keep.ts");

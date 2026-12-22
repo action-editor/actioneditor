@@ -27,12 +27,13 @@ import {
 	PHOTO_BLEND_MODES,
 	RETOUCH_TOOLS,
 } from "../packages/actioneditor-core/src/photo/types";
+import { readSource } from "./helpers/read-source";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 const read = (rel: string) => readFileSync(resolve(repoRoot, rel), "utf8");
 
-const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 
 const tool = (name: string) => {

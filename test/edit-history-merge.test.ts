@@ -41,6 +41,7 @@ import {
 } from "../packages/actioneditor-editor/stores/history-persistence";
 import { historyBaseFor, noteHistoryBase, resetSyncedTemplates } from "../lib/template/sync";
 import { TemplateChangedError } from "../lib/template/version";
+import { readSource } from "./helpers/read-source";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -640,7 +641,7 @@ test("a save says which steps the caps left out, to its log and to the tool's re
 	);
 	assert.match(note, new RegExp(`leaves out ${pastCap(3).source}`));
 	assert.ok(lastWarnings.some((w) => w.includes(note)), "and the log has it");
-	const ops = read("packages/actioneditor-editor/services/mcp-editor-ops.ts");
+	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	const save = ops.slice(ops.indexOf("const saveOnto = (id: string | undefined, expectedUpdatedAt: string) =>"));
 	assert.match(save, /onHistoryNote: \(note\) => \{\s*historyNote = note;/);
 	assert.equal((save.match(/\.\.\.\(historyNote \? \{ historyNote \} : \{\}\),/g) ?? []).length, 2, "both of editor_save_template's results");

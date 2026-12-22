@@ -26,6 +26,7 @@ import {
 } from "../lib/site/settings";
 import { AccessInputError, boughtCreditsTotal, checkProductShape, cloudCreditsInput, unlocksInput } from "../lib/access/types";
 import { parseSiteCloudOffers, parseSiteGpuOffer, siteCloudOffer, siteCloudUnlock, siteGpuOffer, siteGpuShown } from "../lib/site/site-gpu";
+import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(import.meta.dirname, "..", p), "utf8");
 
@@ -153,7 +154,7 @@ test("the routes pass the site's offer; the menus and settings rows read it", ()
 	assert.match(read("packages/actioneditor-editor/components/RunOnChoice.tsx"), /siteGpuShown\(useSiteGpuOffer\(\), cloud\)/);
 	assert.match(read("packages/actioneditor-editor/editor/settings/GenerationRoutes.tsx"), /useSiteGpuOffer\(\)/);
 	assert.match(read("packages/actioneditor-editor/services/gpu-machine.ts"), /siteGpu: await siteGpuForMe\(\)/);
-	assert.match(read("packages/actioneditor-editor/services/mcp-editor-ops.ts"), /siteGpuForMe\(\)/);
+	assert.match(readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts"), /siteGpuForMe\(\)/);
 	assert.match(read("app/(workspace)/workspace/settings/site/site-client.tsx"), /site-gpu-choice/);
 	assert.match(read("app/(workspace)/workspace/settings/site/site-client.tsx"), /free-cloud-credits/);
 	assert.match(read("packages/actioneditor-editor/components/RunOnChoice.tsx"), /useRunOnContext\(field\)/);

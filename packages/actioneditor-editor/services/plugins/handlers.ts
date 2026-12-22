@@ -152,7 +152,7 @@ export function makePluginHandlers(ctx: PluginHandlerContext): PluginCallHandler
 		},
 		"storage.delete": async (params) => done(await ctx.plugins.storageDelete(ctx.id, storageParams(params).key)),
 
-		// The state `editor_state` gives the AI, from the same function (services/mcp-editor-ops.ts).
+		// The state `editor_state` gives the AI, from the same function (services/mcp-editor-ops/lifecycle.ts).
 		"project.state": async () => {
 			const ops = await import("../mcp-editor-ops");
 			// Through JSON: what goes to the plugin is data, with nothing a message cannot carry.
@@ -238,7 +238,7 @@ export function makePluginHandlers(ctx: PluginHandlerContext): PluginCallHandler
 				// (ActionHistory.beginGroup; a group the tool opens itself folds into it).
 				const history = spec.edits ? useProjectStore.getState().actionHistory : null;
 				if (library) {
-					// The placing half of editor_add_media only (services/mcp-editor-ops.ts): the tool's own handler
+					// The placing half of editor_add_media only (services/mcp-editor-ops/media.ts): the tool's own handler
 					// fetches, and is never called for a plugin. A file the project does not have is refused there
 					// before anything is changed.
 					const ops = await import("../mcp-editor-ops");

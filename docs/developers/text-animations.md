@@ -65,7 +65,7 @@ When the built-in list changes:
 
 - `TextAnimationPreset` in the text types file;
 - `TextAnimationEngine` in `packages/actioneditor-core/src/text/text-animation.ts`: `applyPreset` and `getDefaultParams` still have a case per built-in. A registered animation skips both;
-- `TEXT_ANIMATION_NAMES` in `lib/mcp/tools/editor.ts` (the names the AI editing tools' schemas list) and the preset names in those tools' descriptions. A registered id needs no change there: the schemas let any `owner/name` through, and `requireTextAnimation` in `packages/actioneditor-editor/services/mcp-registered-ids.ts` checks it against the registry when the call runs;
+- `TEXT_ANIMATION_NAMES` in `lib/mcp/tools/editor/shared.ts` (the names the AI editing tools' schemas list) and the preset names in those tools' descriptions. A registered id needs no change there: the schemas let any `owner/name` through, and `requireTextAnimation` in `packages/actioneditor-editor/services/mcp-registered-ids.ts` checks it against the registry when the call runs;
 - the per-preset settings blocks in `packages/actioneditor-editor/editor/inspector/TextAnimationSection.tsx` (a registered animation needs none: see "Settings in the inspector");
 - `inspectorSections.textAnimationSection.presets.<id in camelCase>` in the i18n messages.
 
