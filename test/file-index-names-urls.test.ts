@@ -268,13 +268,13 @@ function addresses(): Row[] {
 		urlRow("u1", "HighLevel", "sel-only", "https://cdn.test/sel-only-selected", 60_000),
 		urlRow("location", "HighLevel", "bad-url", "blob:https://x/1", 60_000),
 		urlRow("location", "HighLevel", "folder-1", "https://cdn.test/folder-1", 60_000, { type: "folder" }),
-		urlRow("location", "IncludedStorage", "inc-1", "https://cdn.test/inc-1-listed", 60_000),
+		urlRow("location", "GoogleDrive", "gd-1", "https://cdn.test/gd-1-listed", 60_000),
 	];
 }
 
 test("an address is one a listing saw: the newest live row a walk or our location listing wrote, never a selection's", async () => {
 	const db = fileIndexDb({ provider_file_index: addresses() });
-	const urls = await indexedFileUrls(db.client, ["hl-1", "my-1", "gone-1", "sel-only", "bad-url", "folder-1", "inc-1", "nobody", ""]);
+	const urls = await indexedFileUrls(db.client, ["hl-1", "my-1", "gone-1", "sel-only", "bad-url", "folder-1", "gd-1", "nobody", ""]);
 	assert.deepEqual(Object.fromEntries(urls), {
 		"hl-1": "https://cdn.test/hl-1-listed",
 		"my-1": "https://cdn.test/my-1-new",
@@ -305,14 +305,14 @@ test("withIndexedUrls replaces HighLevel and My Files addresses it holds and lea
 	const db = fileIndexDb({ provider_file_index: addresses() });
 	const files = [
 		{ provider: "HighLevel", fileId: "hl-1", url: "https://cdn.test/hl-1-frozen" },
-		{ provider: "IncludedStorage", fileId: "inc-1", url: "https://cdn.test/inc-1" },
+		{ provider: "GoogleDrive", fileId: "gd-1", url: "https://cdn.test/gd-1" },
 		{ provider: "SharedStorage", fileId: "unknown", url: "https://cdn.test/unknown" },
 		{ provider: "SharedStorage", fileId: "my-1" },
 	];
 	const out = await withIndexedUrls(db.client, files);
 	assert.deepEqual(
 		out.map((f) => f.url),
-		["https://cdn.test/hl-1-listed", "https://cdn.test/inc-1", "https://cdn.test/unknown", "https://cdn.test/my-1-new"],
+		["https://cdn.test/hl-1-listed", "https://cdn.test/gd-1", "https://cdn.test/unknown", "https://cdn.test/my-1-new"],
 	);
 	assert.equal(out[1], files[1], "a file left alone is the same object");
 	assert.equal(files[0].url, "https://cdn.test/hl-1-frozen", "the caller's list is not changed");
@@ -373,7 +373,7 @@ test("the reach set gives a selected file our listing's address, keeps My Files'
 		["pick-hl", { provider: "HighLevel", sourceId: "loc-1", url: "https://cdn.test/pick-hl-frozen", via: "pipeline" }],
 		["pick-my", { provider: "SharedStorage", sourceId: "__shared_storage__", url: "https://cdn.test/pick-my-frozen", via: "pipeline" }],
 		["pick-sel", { provider: "HighLevel", sourceId: "loc-1", url: "https://cdn.test/pick-sel-frozen", via: "pipeline" }],
-		["pick-inc", { provider: "IncludedStorage", sourceId: "__included_storage__", url: "https://cdn.test/pick-inc", via: "pipeline" }],
+		["pick-gd", { provider: "GoogleDrive", sourceId: "drive-conn-1", url: "https://cdn.test/pick-gd", via: "pipeline" }],
 	]);
 	const set = await listReachableKeys(db.client, "u1", {}, {
 		reachableFileRefsListing: async () => ({ files: refs, complete: true }),
@@ -389,7 +389,7 @@ test("the reach set gives a selected file our listing's address, keeps My Files'
 	assert.equal(set.names.get("HighLevel::pick-hl")?.url, "https://cdn.test/pick-hl-listed");
 	assert.equal(url("SharedStorage::pick-my"), "https://cdn.test/pick-my-live", "My Files was just listed");
 	assert.equal(url("HighLevel::pick-sel"), "https://cdn.test/pick-sel-frozen", "a selection's row is not a listing");
-	assert.equal(url("IncludedStorage::pick-inc"), "https://cdn.test/pick-inc");
+	assert.equal(url("GoogleDrive::pick-gd"), "https://cdn.test/pick-gd");
 	assert.equal(url("HighLevel::idx-1"), "https://cdn.test/idx-1-listed", "a file only indexed gets one too");
 });
 
@@ -413,7 +413,7 @@ test("a vision index job fetches a HighLevel file from our listing's address", a
 		userId: "u1",
 		files: [
 			{ provider: "HighLevel", fileId: "vid-1", url: "https://cdn.test/vid-1-frozen", name: "vid-1.mp4", contentType: "video/mp4" },
-			{ provider: "IncludedStorage", fileId: "inc-1", url: "https://cdn.test/inc-1.mp4", name: "inc-1.mp4", contentType: "video/mp4" },
+			{ provider: "GoogleDrive", fileId: "gd-1", url: "https://cdn.test/gd-1.mp4", name: "gd-1.mp4", contentType: "video/mp4" },
 		],
 		browserOnly: true,
 		captions: false,
@@ -426,7 +426,7 @@ test("a vision index job fetches a HighLevel file from our listing's address", a
 	// Every pass that fetches the files fetches them from there.
 	for (const job of relay.jobs) {
 		const urls = Object.fromEntries(((job.args.files ?? []) as Array<{ fileId: string; url: string }>).map((f) => [f.fileId, f.url]));
-		assert.deepEqual(urls, { "vid-1": "https://cdn.test/vid-1-listed", "inc-1": "https://cdn.test/inc-1.mp4" }, job.tool);
+		assert.deepEqual(urls, { "vid-1": "https://cdn.test/vid-1-listed", "gd-1": "https://cdn.test/gd-1.mp4" }, job.tool);
 	}
 	const enqueue = read("lib/source/vision/enqueue.ts");
 	const body = enqueue.slice(enqueue.indexOf("export async function enqueueSourceVisionIndex"));

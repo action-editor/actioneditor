@@ -488,7 +488,9 @@ test("the report lists the joined parts no manifest proves, by reading only; its
 		/array_remove\(array\[u\.ghl_shared_folder_id\] \|\| coalesce\(u\.ghl_shared_folder_copies, '\{\}'::text\[\]\), null\) as roots,[\s\S]*left join public\.users u on u\.id = t\.created_by/,
 	);
 	assert.match(UNPROVEN_JOINS_SQL, /!~ '\(\^\|\/\)\(\\\.\\\.\?\)\?\(\/\|\$\)'/, "no empty, . or .. segment, as ownSupabaseAddress");
-	assert.match(UNPROVEN_JOINS_SQL, /starts_with\(j\.file_id, l\.author \|\| '\/included\/'\)/);
+	assert.match(UNPROVEN_JOINS_SQL, /starts_with\(j\.file_id, l\.author \|\| '\/my-files\/'\)/);
+	// Included Storage is gone: its path proves nothing in the SQL either, as provePartsHeld.
+	assert.doesNotMatch(UNPROVEN_JOINS_SQL, /IncludedStorage|\/included\//);
 
 	// The script prints that SQL or runs over a client handed in: it makes none, and reads no keys.
 	const src = read("scripts/split-parts-proof-report.ts");

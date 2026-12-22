@@ -85,7 +85,7 @@ function fakeDb(seed: Record<string, Row[]>) {
 	return { client: { from } as any, tables, updates };
 }
 
-const P = "IncludedStorage";
+const P = "SharedStorage";
 const file = (fileId: string) => ({ provider: P, fileId, url: `https://x/${fileId}`, name: fileId });
 
 test("segments: a done file is skipped and a half-done file resumes at its saved windows", async () => {

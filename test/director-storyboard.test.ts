@@ -722,7 +722,7 @@ import { stripThinkBlocks } from "../lib/llm/backends/webllm-backend";
 
 const pipelineVideo = {
 	fileId: "jordan-50",
-	provider: "IncludedStorage",
+	provider: "SharedStorage",
 	name: "Jordan-50.mp4",
 	url: "https://example.com/jordan-50.mp4",
 	contentType: "video/mp4",
@@ -790,7 +790,7 @@ test("the review prompt fits the question queue's 12,000-character cap with six 
 	const words = Array.from({ length: 900 }, (_, i) => ({ text: `word${i}`, start: i * 0.4, end: i * 0.4 + 0.3 }));
 	const sources: DeckSource[] = Array.from({ length: 6 }, (_, i) => ({
 		letter: String.fromCharCode(65 + i),
-		file: { fileId: `v${i}`, provider: "IncludedStorage", name: `Video ${i}.mp4`, url: `https://example.com/v${i}.mp4` },
+		file: { fileId: `v${i}`, provider: "SharedStorage", name: `Video ${i}.mp4`, url: `https://example.com/v${i}.mp4` },
 		kind: "video",
 		lines: deckLinesFromWords(words),
 		durationSec: 360,

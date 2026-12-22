@@ -131,7 +131,7 @@ function reachFn(whole: ReachableSet, narrow?: (fileIds: string[]) => ReachableS
 
 const GHL_COPY = { provider: "HighLevel", fileId: "hl-copy-of-the-talk" };
 const DRIVE = { provider: "Drive", fileId: "drive-copy-nobody-shared" };
-const UNNAMED = { provider: "IncludedStorage", fileId: "never-indexed" };
+const UNNAMED = { provider: "SharedStorage", fileId: "never-indexed" };
 
 let built: Promise<{ store: BundleStore; keyA: string; keyB: string }> | null = null;
 function world() {
@@ -177,7 +177,7 @@ test("a requested file outside reach is dropped and counted, never looked up or 
 	const { store, keyA } = await world();
 	const id = identity(ALIASES);
 	const { reach, calls } = reachFn(reachOf([ADDRESS, OTHER]));
-	const asked: SourceAddress[] = [ADDRESS, DRIVE, { provider: "IncludedStorage", fileId: ADDRESS.fileId }, { provider: OTHER.provider, fileId: CANONICAL }, { provider: "x", fileId: keyA }];
+	const asked: SourceAddress[] = [ADDRESS, DRIVE, { provider: "SharedStorage", fileId: ADDRESS.fileId }, { provider: OTHER.provider, fileId: CANONICAL }, { provider: "x", fileId: keyA }];
 	const scope = await storeGate(DB, USER, { requested: asked }, { reach, canonicalOfMany: id.canonicalOfMany, partStarts: id.partStarts });
 	assert.deepEqual([...scope.files.keys()], [keyA]);
 	assert.equal(scope.dropped, 4, "the Drive copy, a wrong provider, a canonical id and a file key given as file ids");
@@ -522,8 +522,8 @@ test("partOneOf: the one address at offset 0 whose own manifest names the file's
 		]),
 	]);
 	assert.equal(partOneOf([...file, at("a-copy", 0)], early), null);
-	// The parts copied elsewhere (Included Storage at the same starts) are still covered by the named starts.
-	assert.equal(partOneOf([...file, at("b-copy", 600_000, "IncludedStorage")], honest), addressKey(at("a", 0)));
+	// The parts copied elsewhere (My Files at the same starts) are still covered by the named starts.
+	assert.equal(partOneOf([...file, at("b-copy", 600_000, "SharedStorage")], honest), addressKey(at("a", 0)));
 });
 
 test("readManifests: parts_json of the asked addresses only, by the join's rules, and a failed read stops the gate", async () => {

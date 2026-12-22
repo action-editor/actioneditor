@@ -436,6 +436,6 @@ test("sourceForProvider maps the accordion providers", () => {
 	assert.equal(sourceForProvider("HighLevel"), "ghl");
 	assert.equal(sourceForProvider("Local"), "local");
 	assert.equal(sourceForProvider("SharedStorage"), "shared");
-	assert.equal(sourceForProvider("IncludedStorage"), "shared");
+	assert.equal(sourceForProvider("GoogleDrive"), "shared");
 	assert.equal(reachableKeyOf("HighLevel", "f1"), "HighLevel::f1");
 });

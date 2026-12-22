@@ -59,8 +59,8 @@ type Address = { provider: string; fileId: string };
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 const ENV = { TURBOPUFFER_API_KEY: "test-key" };
-/** An Included Storage copy of the same bytes, joined to the file by identity. */
-const COPY = { provider: "IncludedStorage", fileId: "user_2f9/included/talk.mp4" };
+/** A My Files copy of the same bytes, joined to the file by identity. */
+const COPY = { provider: "SharedStorage", fileId: "user_2f9/my-files/talk.mp4" };
 /** The fixture's file after a HighLevel move gave it a new media id. */
 const MOVED = { provider: ADDRESS.provider, fileId: "66f2a9c4e1b7d30012ab99ff" };
 
@@ -711,7 +711,7 @@ test("a move with identity off: the old address is forgotten, and the new one wr
 
 for (const [order, steps] of [
 	["HighLevel's: the rekey, then the original goes", ["rekey", "gone"]],
-	["Included Storage's: the original goes, then the rekey", ["gone", "rekey"]],
+	["the other order: the original goes, then the rekey", ["gone", "rekey"]],
 ] as const) {
 	test(`a move identity joined (${order}) keeps the records under the file's id and removes none`, async () => {
 		const w = await world();

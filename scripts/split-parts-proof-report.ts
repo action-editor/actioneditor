@@ -138,11 +138,10 @@ function myFilesSql(author: string, id: string, roots: string): string {
 function heldSql(author: string, provider: string, id: string, roots: string): string {
 	return `case
            when ${author} is null then false
-           when ${provider} = 'IncludedStorage' or strpos(${id}, '/') > 0 then
+           when strpos(${id}, '/') > 0 then
                 ${id} !~ '(^|/)(\\.\\.?)?(/|$)'
-                and ((${provider} = 'IncludedStorage' and starts_with(${id}, ${author} || '/included/'))
-                  or (${provider} = 'SharedStorage'
-                      and (starts_with(${id}, ${author} || '/my-files/') or starts_with(${id}, 'trial-outputs/' || ${author} || '/'))))
+                and ${provider} = 'SharedStorage'
+                and (starts_with(${id}, ${author} || '/my-files/') or starts_with(${id}, 'trial-outputs/' || ${author} || '/'))
            when ${provider} in ('SharedStorage', 'HighLevel') then ${myFilesSql(author, id, roots)}
              or (${provider} = 'HighLevel' and exists (
                 select 1 from public.provider_file_index o

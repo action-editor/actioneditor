@@ -194,9 +194,9 @@ test("the export's command line", () => {
 		retry: true,
 		maxMinutes: 90,
 	});
-	assert.deepEqual(parseExportArgs(["--dry-run", "--file", "ghl:66f2", "--file", "IncludedStorage:user_2f9/included/talk.mp4"]).files, [
+	assert.deepEqual(parseExportArgs(["--dry-run", "--file", "ghl:66f2", "--file", "SharedStorage:user_2f9/my-files/talk.mp4"]).files, [
 		{ provider: "ghl", fileId: "66f2" },
-		{ provider: "IncludedStorage", fileId: "user_2f9/included/talk.mp4" },
+		{ provider: "SharedStorage", fileId: "user_2f9/my-files/talk.mp4" },
 	]);
 	for (const bad of [
 		[],

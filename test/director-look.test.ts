@@ -32,9 +32,9 @@ test("two picture links and 'same' is a compare", () => {
 test("a picked file on This computer is looked at by id; a picked cloud file by url", () => {
 	const local = detectLookRequest("What's in this video?", [{ fileId: "f1", provider: "Local", name: "clip.mp4" }]);
 	assert.deepEqual(local, { mode: "describe", fileId: "f1", provider: "Local" });
-	const cloud = detectLookRequest("Describe this picture", [{ fileId: "f2", provider: "IncludedStorage", name: "still.png", url: "https://x.test/still.png" }]);
+	const cloud = detectLookRequest("Describe this picture", [{ fileId: "f2", provider: "SharedStorage", name: "still.png", url: "https://x.test/still.png" }]);
 	// The account's file rides along, so what the model saw is kept as searchable moments.
-	assert.deepEqual(cloud, { mode: "describe", images: ["https://x.test/still.png"], file: { provider: "IncludedStorage", fileId: "f2" } });
+	assert.deepEqual(cloud, { mode: "describe", images: ["https://x.test/still.png"], file: { provider: "SharedStorage", fileId: "f2" } });
 });
 
 test("media_understand gets the picked account file as `file`; a file on This computer never leaves the browser", () => {

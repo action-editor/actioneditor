@@ -839,7 +839,7 @@ test("an index pass whose machine went away is retried past the single retry; a 
 			tool: "source_index_segments",
 			attempts,
 			instance_id: "salad-vision-af812932",
-			args: { files: [{ provider: "IncludedStorage", fileId: "a.mp4" }] },
+			args: { files: [{ provider: "SharedStorage", fileId: "a.mp4" }] },
 			updated_at: new Date(now - 11 * 60_000).toISOString(),
 		});
 	const gone = new Date(now - 11 * 60_000).toISOString();
