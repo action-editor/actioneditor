@@ -49,7 +49,6 @@ import {
 	TRANSCRIBE_STALE_AFTER_MS,
 } from "./transcribe-job-tools";
 import { isComfyTool } from "../fleet/features";
-import { laneForTool } from "./job-lanes";
 import {
 	jobExpireNoRunnerMs,
 	jobExpiryV2Enabled,
