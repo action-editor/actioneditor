@@ -131,6 +131,28 @@ test("lane holds: parsed safely, one per lane, cleared one or all; three failure
 	assert.deepEqual(nextLaneFailures(f, "comfy", true).failures, {}, "a finished job resets the count");
 });
 
+test("a job that failed on a page older than the site's build is not counted against the machine", async () => {
+	const { recordLaneOutcome, LANE_FAILS_TO_HOLD } = await import("../lib/fleet/lane-holds");
+	const row = { held_lanes: [] as unknown, lane_failures: { language: LANE_FAILS_TO_HOLD - 1 } as unknown };
+	let writes = 0;
+	const db = {
+		from: () => ({
+			select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row }) }) }),
+			update: (patch: Record<string, unknown>) => {
+				writes += 1;
+				Object.assign(row, patch);
+				return { eq: async () => ({ error: null }) };
+			},
+		}),
+	};
+	const stale = "page.evaluate: TypeError: Failed to fetch dynamically imported module: https://x/assets/clip-ideas-browser-run-C4pCZdoa.js";
+	await recordLaneOutcome(db as never, "hfspace-1", "language", { ok: false, jobId: "j1", tool: "clip_generate_ideas", error: stale });
+	assert.equal(writes, 0, "the count stays, and nothing is held");
+	await recordLaneOutcome(db as never, "hfspace-1", "language", { ok: false, jobId: "j2", tool: "clip_generate_ideas", error: "The model returned nothing." });
+	assert.equal(writes, 1);
+	assert.equal((row.held_lanes as { lane: string }[])[0]?.lane, "language", "a real third failure still holds the lane");
+});
+
 test("a held lane is neither offered nor claimed", async () => {
 	const { claimLanesFor } = await import("../lib/fleet/claim-v2");
 	const now = Date.now();

@@ -1437,7 +1437,7 @@ async function runSidecarJob(job, pool, lease = null) {
 		if (isPageLanguageTool(job.tool)) {
 			// Clip ideas and social copy run whole in the person's page (page-language-job.mjs).
 			if (!runsInPage(job)) throw new Error("This job runs in a browser page, and this box was given no page to open for it.");
-			const out = await runLanguageJobInPage(pool, job);
+			const out = await runLanguageJobInPage(pool, job, { onProgress: makeProgressReporter(job.jobId) });
 			if (out?.ran === true) {
 				await patchJob({ jobId: job.jobId, status: "done", result: out.result });
 				return;

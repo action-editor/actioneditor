@@ -13,7 +13,37 @@
  * stage 4d). A page whose bundle has no `runJob` yet answers `{ ran: false }`,
  * and the controller puts the job back in the queue for the next poll, by
  * which time the page has reloaded the new bundle.
+ *
+ * A page opened before a publish asks for script files the publish removed
+ * ("Failed to fetch dynamically imported module"), and the page's own recovery
+ * may reload it under the job ("Execution context was destroyed"). Neither is
+ * the job's fault: the page is reloaded onto the current build and the job run
+ * once more. Three such failures in a row used to stop the machine getting
+ * writing jobs at all (lib/fleet/lane-holds.ts).
+ *
+ * The page keeps the job's latest progress line in `window.__workerJobProgress`
+ * (worker-bridge.ts runJob); it is read every few seconds and passed on, so
+ * the job does not sit at its first line for the whole run.
  */
+
+/** How often the page's progress line is read while its job runs. */
+export const PAGE_PROGRESS_EVERY_MS = 4_000;
+
+const STALE_PAGE_PATTERNS = [
+	/ChunkLoadError/i,
+	/Loading (CSS )?chunk [\w-]+ failed/i,
+	/Failed to fetch dynamically imported module/i,
+	/error loading dynamically imported module/i,
+	/Importing a module script failed/i,
+	/Failed to load chunk/i,
+	/Execution context was destroyed/i,
+];
+
+/** The page ran an older build than the site serves, or was reloaded under the job: a reload fixes it. */
+export function isStalePageError(err) {
+	const text = `${err?.name ?? ""} ${err?.message ?? err ?? ""}`;
+	return STALE_PAGE_PATTERNS.some((re) => re.test(text));
+}
 
 const PAGE_LANGUAGE_TOOLS = new Set(["clip_generate_ideas", "generate_social_meta"]);
 
@@ -27,15 +57,49 @@ export function runsInPage(job) {
 	return isPageLanguageTool(job?.tool) && typeof job.authorizeUrl === "string" && job.authorizeUrl.length > 0;
 }
 
-/** Run the job in the person's page. `{ ran: false }` when the page cannot. */
-export async function runLanguageJobInPage(pool, job) {
-	return pool.evaluate(
-		{ userId: job.userId, authorizeUrl: job.authorizeUrl, pipelineId: job.pipelineId ?? null },
-		async (payload) => {
-			const bridge = window.__worker;
-			if (!bridge || typeof bridge.runJob !== "function") return { ran: false };
-			return { ran: true, result: await bridge.runJob(payload) };
-		},
-		{ jobId: job.jobId, tool: job.tool, args: job.args ?? {}, ownKey: job.ownKey ?? null },
-	);
+/**
+ * Run the job in the person's page. `{ ran: false }` when the page cannot.
+ * `onProgress` gets the page's progress lines while the job runs.
+ *
+ * @param {any} pool
+ * @param {any} job
+ * @param {{ onProgress?: (line: any) => unknown, progressEveryMs?: number }} [opts]
+ */
+export async function runLanguageJobInPage(pool, job, { onProgress, progressEveryMs = PAGE_PROGRESS_EVERY_MS } = {}) {
+	const seat = { userId: job.userId, authorizeUrl: job.authorizeUrl, pipelineId: job.pipelineId ?? null };
+	const payload = { jobId: job.jobId, tool: job.tool, args: job.args ?? {}, ownKey: job.ownKey ?? null };
+	const run = () =>
+		pool.evaluate(
+			seat,
+			async (handed) => {
+				const bridge = window.__worker;
+				if (!bridge || typeof bridge.runJob !== "function") return { ran: false };
+				return { ran: true, result: await bridge.runJob(handed) };
+			},
+			payload,
+		);
+	const watch =
+		typeof onProgress === "function" && typeof pool.evaluateOnExisting === "function"
+			? setInterval(() => {
+					pool
+						.evaluateOnExisting(job.userId, (jobId) => window.__workerJobProgress?.[jobId] ?? null, job.jobId)
+						.then((line) => {
+							if (line && typeof line === "object") onProgress(line);
+						})
+						// No page yet, or it is reloading: the next read finds it.
+						.catch(() => {});
+				}, progressEveryMs)
+			: null;
+	try {
+		try {
+			return await run();
+		} catch (err) {
+			if (!isStalePageError(err) || typeof pool.reloadPage !== "function") throw err;
+			console.log(`[drain] ${job.tool} page is on an older build (${String(err?.message ?? err).slice(0, 120)}); reloading it and running once more`);
+			await pool.reloadPage(job.userId);
+			return await run();
+		}
+	} finally {
+		if (watch) clearInterval(watch);
+	}
 }

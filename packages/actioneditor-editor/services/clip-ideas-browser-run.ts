@@ -64,8 +64,11 @@ export async function runClipIdeasJobInBrowser(
 		sceneTimeline?: (args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
 		/** The style line from a list kept in this browser, when the job's list is one. */
 		steerLine?: () => Promise<string>;
+		/** Told at each step of the run, so the job's line moves while a slow machine works. */
+		onProgress?: (p: { phase?: string; message?: string; progress?: number }) => void;
 	} = {},
 ): Promise<Record<string, unknown> | null> {
+	const say = (phase: string, message: string, progress: number) => opts.onProgress?.({ phase, message, progress });
 	const provider = String(args.provider ?? "");
 	const fileId = String(args.fileId ?? "");
 	const sourceId = typeof args.sourceId === "string" && args.sourceId ? args.sourceId : undefined;
@@ -92,6 +95,8 @@ export async function runClipIdeasJobInBrowser(
 		if (line) mix.steerHint = line;
 	}
 	const file = { provider, fileId, ...(sourceId ? { sourceId } : {}) };
+	// The cards are read twice: before the ideas, and once more after they are saved.
+	let saved = false;
 
 	const port: ClipIdeasPort = {
 		timelineFrames: async (timelineJobId) => {
@@ -107,6 +112,7 @@ export async function runClipIdeasJobInBrowser(
 			// Scoring works without these frames, so the page waits for them no longer than the
 			// server's run does (SPAN_TIMELINE_WAIT_MAX_MS), then stops the timeline. A CPU Space
 			// reading an 85 MB file's stills sat here with the ideas unsaved.
+			say("scenes", "Looking at the scenes in each idea…", 55);
 			const stop = new AbortController();
 			const timer = setTimeout(() => stop.abort(new Error("span timeline took too long")), SPAN_TIMELINE_WAIT_MAX_MS);
 			const onAbort = () => stop.abort(opts.signal?.reason);
@@ -136,10 +142,13 @@ export async function runClipIdeasJobInBrowser(
 			} finally {
 				clearTimeout(timer);
 				opts.signal?.removeEventListener("abort", onAbort);
+				say("scoring", "Scoring the ideas…", 75);
 			}
 		},
 		readSignals: async () => start.signals,
 		labelCards: async () => {
+			if (saved) say("cards", "Updating the file's topics…", 97);
+			else say("cards", "Sorting what is said into topics…", 20);
 			await runAccountCards(file, askRunModelStructured, { signal: opts.signal });
 			const q = new URLSearchParams({ provider, fileId, links: "1" });
 			if (sourceId) q.set("sourceId", sourceId);
@@ -147,13 +156,17 @@ export async function runClipIdeasJobInBrowser(
 			if (!res.ok) throw new Error(`Couldn't read the cards (${res.status})`);
 			const json = (await res.json()) as { cards?: Card[]; links?: ClipLink[] };
 			const cards = (json.cards ?? []).map((c) => ({ ...c, signposts: Array.isArray(c.signposts) ? c.signposts : [] }));
+			if (!saved) say("ideas", "Finding clip ideas…", 35);
 			return { cards, links: json.links ?? [] };
 		},
 		saveAnalysis: async (tagged, frames) => {
+			say("saving", "Saving the ideas…", 88);
 			await jobCall(jobId, "save", { ideas: tagged, ...(frames ? { frames } : {}) }, opts.signal);
+			saved = true;
 		},
 		fileTimeline: async (times) => {
 			if (!opts.sceneTimeline) throw new Error("This page cannot read the file's scenes.");
+			say("scenes", "Reading the file's scenes…", 25);
 			const out = (await opts.sceneTimeline({
 				mode: "describe",
 				clipTimeline: true,
@@ -162,9 +175,11 @@ export async function runClipIdeasJobInBrowser(
 				keepImages: false,
 				...(start.timelineFile ? { file: start.timelineFile } : {}),
 			})) as { frames?: unknown; result?: { frames?: unknown } } | null;
+			say("ideas", "Planning clips from the scenes…", 60);
 			return normalizeVisionFrames(out?.frames ?? out?.result?.frames ?? out);
 		},
 		rebuildLinks: async () => {
+			say("links", "Linking related moments…", 93);
 			// Links are an extra: a failure here never fails the run.
 			try {
 				const first = await rebuildLinks(file);
@@ -181,6 +196,7 @@ export async function runClipIdeasJobInBrowser(
 	};
 
 	const waited = typeof args.__visionWait === "string" ? args.__visionWait : null;
+	say("ideas", speechless ? "Reading the file…" : "Finding clip ideas…", 15);
 	if (speechless) {
 		return runSpeechlessClipIdeas({ args, source, mix, port, workflow: hasWorkflowKeyArg(args), waited, videoUrl });
 	}

@@ -12,7 +12,7 @@
  * cross the page.evaluate boundary cleanly.
  */
 
-import type { McpRelayHandler } from "@/packages/actioneditor-editor/services/mcp-relay-client";
+import type { McpProgress, McpRelayHandler } from "@/packages/actioneditor-editor/services/mcp-relay-client";
 
 type RelayLookup = (name: string) => McpRelayHandler | undefined;
 
@@ -235,7 +235,20 @@ export function installWorkerBridge({ getRelayHandler }: { getRelayHandler: Rela
 			// A HighLevel workflow's job runs only through its key's pass; without one it fails (W2).
 			const keyless = workflowJobWithoutKey(job.args ?? {}, job.ownKey ?? null);
 			if (keyless) throw new Error(keyless);
-			return withRelayJob(job.jobId, () => withJobKey(job.ownKey ?? null, () => handler(job.args ?? {}, () => {})));
+			// The machine's controller reads this line every few seconds and writes it on the job
+			// (workers/ai-image-video/src/page-language-job.mjs). A step that names no number
+			// keeps the last one, and the number never goes back.
+			const lines = ((window as unknown as { __workerJobProgress?: Record<string, unknown> }).__workerJobProgress ??= {});
+			let shown = 0;
+			const report: McpProgress = (p) => {
+				if (typeof p.progress === "number" && Number.isFinite(p.progress)) shown = Math.max(shown, Math.round(p.progress));
+				lines[job.jobId] = { ...(p.phase ? { phase: p.phase } : {}), ...(p.message ? { message: p.message } : {}), progress: shown };
+			};
+			try {
+				return await withRelayJob(job.jobId, () => withJobKey(job.ownKey ?? null, () => handler(job.args ?? {}, report)));
+			} finally {
+				delete lines[job.jobId];
+			}
 		},
 	};
 

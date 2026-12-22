@@ -43,9 +43,73 @@ test("the controller hands the job to the page, and puts it back in the queue wh
 	assert.deepEqual(await runLanguageJobInPage(pool({ runTool: async () => null }), job), { ran: false }, "a page on an older bundle");
 
 	const controller = read("workers/ai-image-video/src/controller.mjs");
-	assert.match(controller, /if \(isPageLanguageTool\(job\.tool\)\) \{[\s\S]*?const out = await runLanguageJobInPage\(pool, job\);\s*if \(out\?\.ran === true\) \{\s*await patchJob\(\{ jobId: job\.jobId, status: "done", result: out\.result \}\);\s*return;\s*\}[\s\S]*?await patchJob\(\{ jobId: job\.jobId, questionYield: true, completions: \[\] \}\);\s*console\.log[^\n]*\n\s*return;\s*\}\s*if \(isQwen38TextTool\(job\.tool\)\) \{/);
+	assert.match(controller, /if \(isPageLanguageTool\(job\.tool\)\) \{[\s\S]*?const out = await runLanguageJobInPage\(pool, job, \{ onProgress: makeProgressReporter\(job\.jobId\) \}\);\s*if \(out\?\.ran === true\) \{\s*await patchJob\(\{ jobId: job\.jobId, status: "done", result: out\.result \}\);\s*return;\s*\}[\s\S]*?await patchJob\(\{ jobId: job\.jobId, questionYield: true, completions: \[\] \}\);\s*console\.log[^\n]*\n\s*return;\s*\}\s*if \(isQwen38TextTool\(job\.tool\)\) \{/);
 	// The app no longer steps them (stage 4d).
 	assert.match(read("app/api/worker/text-llm/route.ts"), /if \(isPageLanguageTool\(tool\)\) \{\s*return Response\.json\([\s\S]*?\{ status: 410 \},/);
+});
+
+test("a page on an older build is reloaded and the job run once more; any other failure is the job's", async () => {
+	const { runLanguageJobInPage, isStalePageError } = await import("../workers/ai-image-video/src/page-language-job.mjs");
+	const job = { jobId: "j1", userId: "u1", tool: "clip_generate_ideas", args: {}, authorizeUrl: "https://x/worker/authorize?t=1" };
+	const stale = "page.evaluate: TypeError: Failed to fetch dynamically imported module: https://x/assets/clip-ideas-browser-run-C4pCZdoa.js";
+	assert.equal(isStalePageError(new Error(stale)), true);
+	assert.equal(isStalePageError(new Error("page.evaluate: Execution context was destroyed, most likely because of a navigation.")), true);
+	assert.equal(isStalePageError(new Error("This file has no completed transcript yet.")), false);
+
+	const pool = (fails: string[]) => {
+		const log: string[] = [];
+		return {
+			log,
+			evaluate: async () => {
+				log.push("run");
+				const next = fails.shift();
+				if (next) throw new Error(next);
+				return { ran: true, result: { ok: true } };
+			},
+			reloadPage: async (userId: string) => {
+				log.push(`reload ${userId}`);
+				return true;
+			},
+		};
+	};
+	const once = pool([stale]);
+	assert.deepEqual(await runLanguageJobInPage(once, job), { ran: true, result: { ok: true } });
+	assert.deepEqual(once.log, ["run", "reload u1", "run"]);
+	const twice = pool([stale, stale]);
+	await assert.rejects(runLanguageJobInPage(twice, job), /dynamically imported module/);
+	assert.deepEqual(twice.log, ["run", "reload u1", "run"], "one reload, not a loop");
+	const other = pool(["No relay handler registered"]);
+	await assert.rejects(runLanguageJobInPage(other, job), /No relay handler/);
+	assert.deepEqual(other.log, ["run"]);
+	assert.match(read("workers/ai-image-video/src/context-pool.mjs"), /async reloadPage\(userId\) \{[\s\S]*?await e\.page\.reload\(/);
+});
+
+test("the page's progress line is read while its job runs and passed on", async () => {
+	const { runLanguageJobInPage } = await import("../workers/ai-image-video/src/page-language-job.mjs");
+	const job = { jobId: "j1", userId: "u1", tool: "clip_generate_ideas", args: {}, authorizeUrl: "https://x/worker/authorize?t=1" };
+	const lines: unknown[] = [];
+	let finish: (v: unknown) => void = () => {};
+	const page = { j1: { phase: "ideas", message: "Finding clip ideas…", progress: 35 } } as Record<string, unknown>;
+	const pool = {
+		evaluate: () => new Promise((resolve) => (finish = resolve)),
+		evaluateOnExisting: async (_userId: string, fn: (id: string) => unknown, id: string) => {
+			(globalThis as { window?: unknown }).window = { __workerJobProgress: page };
+			try {
+				return fn(id);
+			} finally {
+				delete (globalThis as { window?: unknown }).window;
+			}
+		},
+	};
+	const running = runLanguageJobInPage(pool, job, { onProgress: (p: unknown) => lines.push(p), progressEveryMs: 5 });
+	await new Promise((r) => setTimeout(r, 40));
+	finish({ ran: true, result: 1 });
+	assert.deepEqual(await running, { ran: true, result: 1 });
+	assert.ok(lines.length >= 1);
+	assert.deepEqual(lines[0], { phase: "ideas", message: "Finding clip ideas…", progress: 35 });
+	const after = lines.length;
+	await new Promise((r) => setTimeout(r, 30));
+	assert.equal(lines.length, after, "the reads stop when the job ends");
 });
 
 test("the app marks the job and runs it in the page as its own job, with the pass", () => {
@@ -53,7 +117,10 @@ test("the app marks the job and runs it in the page as its own job, with the pas
 	assert.match(pending, /const pageRun = isPageLanguageTool\(j\.tool\) && authorizeUrl !== null;/);
 	assert.match(pending, /\.\.\.\(pageRun \? \{ pageRun: true \} : \{\}\),\s*\.\.\.\(ownKey \? \{ ownKey \} : \{\}\),/);
 	const bridge = read("app/(embeds)/worker/worker-bridge.ts");
-	assert.match(bridge, /return withRelayJob\(job\.jobId, \(\) => withJobKey\(job\.ownKey \?\? null, \(\) => handler\(job\.args \?\? \{\}, \(\) => \{\}\)\)\);/);
+	assert.match(bridge, /return await withRelayJob\(job\.jobId, \(\) => withJobKey\(job\.ownKey \?\? null, \(\) => handler\(job\.args \?\? \{\}, report\)\)\);/);
+	// The page keeps the job's latest line where the controller reads it, and drops it when the job ends.
+	assert.match(bridge, /lines\[job\.jobId\] = \{[^\n]*progress: shown \};/);
+	assert.match(bridge, /finally \{\s*delete lines\[job\.jobId\];/);
 	// The relay no longer starts a person's key job on the server; it queues for a page.
 	const relay = read("lib/mcp/relay.ts");
 	assert.doesNotMatch(relay, /ownKeyAnswersJob/);

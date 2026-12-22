@@ -882,9 +882,12 @@ const clipGenerateIdeas: McpRelayHandler = async (args, onProgress, signal) => {
 	if (queuedJobId) {
 		onProgress({ phase: "loading", message: "Loading transcript…", progress: 5 });
 		const { runClipIdeasJobInBrowser } = await import("./clip-ideas-browser-run");
+		// The scene read counts on its own 0 to 100: its words are shown, its number is not.
+		const sceneProgress: McpProgress = (p) => onProgress({ phase: p.phase, message: p.message });
 		const ran = await runClipIdeasJobInBrowser(queuedJobId, args, {
 			signal,
-			sceneTimeline: (timelineArgs, stop) => mediaUnderstand(timelineArgs, onProgress, stop ?? signal),
+			onProgress,
+			sceneTimeline: (timelineArgs, stop) => mediaUnderstand(timelineArgs, sceneProgress, stop ?? signal),
 			steerLine: async () => {
 				const { steerLineForPipeline } = await import("../editor/clip-steer-store");
 				return steerLineForPipeline(typeof args.pipelineId === "string" ? args.pipelineId : undefined, args.steerList);

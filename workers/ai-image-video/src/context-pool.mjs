@@ -769,6 +769,19 @@ export class ContextPool {
 	}
 
 	/**
+	 * Reload one person's /worker page onto the current app build: its job met a
+	 * script file a publish removed (page-language-job.mjs). False with no open page.
+	 */
+	async reloadPage(userId) {
+		const e = this.entries.get(userId);
+		if (!e || e.page.isClosed()) return false;
+		poolEvent("reload-page", { userId });
+		await e.page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
+		e.lastUsed = Date.now();
+		return true;
+	}
+
+	/**
 	 * Reload /worker pages so they pick up a newly deployed app bundle.
 	 * Skips pinned live-compositor contexts unless force.
 	 */

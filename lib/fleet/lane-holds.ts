@@ -9,7 +9,10 @@
  *   - it kept checking in on a job whose step did not move for the job's own
  *     window (sweepStuckSteps);
  *   - it failed {@link LANE_FAILS_TO_HOLD} jobs of one lane in a row
- *     (recordLaneOutcome, from PATCH /api/worker/jobs).
+ *     (recordLaneOutcome, from PATCH /api/worker/jobs). A job that failed
+ *     because its page ran an older build than the site serves (a publish
+ *     removed a script file the page asked for) is not counted: the machine
+ *     did nothing wrong, and its next page loads the current build.
  *
  * A machine that does not answer at all is marked unhealthy instead, which
  * keeps every lane from it.
@@ -17,6 +20,7 @@
  * Stored on worker_instances (held_lanes, lane_failures). Pure helpers first.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isStaleDeployError } from "@/lib/util/stale-deploy-reload";
 
 export const LANE_FAILS_TO_HOLD = 3;
 
@@ -140,6 +144,8 @@ export async function recordLaneOutcome(
 	lane: string,
 	outcome: { ok: boolean; jobId?: string | null; tool?: string | null; error?: string | null },
 ): Promise<void> {
+	// Neither a failure of the machine nor a job it finished: the count stays as it is.
+	if (!outcome.ok && outcome.error && isStaleDeployError({ message: outcome.error })) return;
 	try {
 		const row = await readRow(db, instanceId);
 		if (!row) return;

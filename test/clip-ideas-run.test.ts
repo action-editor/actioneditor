@@ -122,7 +122,13 @@ test("a queued job's clip ideas run on the page through the shared core; the fil
 	assert.match(run, /const typed = await typeClipLinkPairs\(pairs\);/);
 	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 	assert.match(handlers, /const queuedJobId = currentRelayJobId\(\);\n\tif \(queuedJobId\) \{/);
-	assert.match(handlers, /sceneTimeline: \(timelineArgs, stop\) => mediaUnderstand\(timelineArgs, onProgress, stop \?\? signal\),/);
+	assert.match(handlers, /sceneTimeline: \(timelineArgs, stop\) => mediaUnderstand\(timelineArgs, sceneProgress, stop \?\? signal\),/);
+	// Each step of the page's run says where it is; the scene read's own 0 to 100 is not passed on.
+	assert.match(handlers, /const sceneProgress: McpProgress = \(p\) => onProgress\(\{ phase: p\.phase, message: p\.message \}\);/);
+	assert.match(handlers, /signal,\n\t\t\tonProgress,\n\t\t\tsceneTimeline:/);
+	for (const line of ["Finding clip ideas…", "Looking at the scenes in each idea…", "Scoring the ideas…", "Saving the ideas…", "Linking related moments…"]) {
+		assert.ok(run.includes(`"${line}"`), `the run says "${line}"`);
+	}
 	// No run is left on the server: the step file only answers director questions.
 	assert.doesNotMatch(read("lib/fleet/qwen38-text-job.ts"), /runClipIdeasOnTranscript|runSpeechlessClipIdeas|generateSocialMeta/);
 });
@@ -203,5 +209,5 @@ test("the page's span timeline stops after the server's wait, so the ideas are s
 	assert.match(run, /setTimeout\(\(\) => stop\.abort\(new Error\("span timeline took too long"\)\), SPAN_TIMELINE_WAIT_MAX_MS\)/);
 	assert.match(run, /Promise\.race\(\[timeline, stopped\]\)/);
 	const handlers = readFileSync("packages/actioneditor-editor/services/mcp-relay-handlers.ts", "utf8");
-	assert.match(handlers, /sceneTimeline: \(timelineArgs, stop\) => mediaUnderstand\(timelineArgs, onProgress, stop \?\? signal\)/);
+	assert.match(handlers, /sceneTimeline: \(timelineArgs, stop\) => mediaUnderstand\(timelineArgs, sceneProgress, stop \?\? signal\)/);
 });
