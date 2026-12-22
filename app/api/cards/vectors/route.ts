@@ -3,7 +3,7 @@ import { linkRequestUser } from "@/lib/clip/links/request";
 import { McpToolError } from "@/lib/mcp/types";
 import { searchAddressOf } from "@/lib/cards/search-address";
 import { assertFileReachable } from "@/lib/media/search/reachable";
-import { cardMeaningOwner, ownCardsToEmbed, saveOwnCardVectors } from "@/lib/source/store/card-vectors-own";
+import { cardMeaningOwner, cardsToCopy, joinFileCards, ownCardsToEmbed, saveOwnCardVectors } from "@/lib/source/store/card-vectors-own";
 import { cardMeaningPlaceFor } from "@/lib/store-billing/install";
 import { cardMeaningPlace } from "@/lib/source/store/records-hooks";
 import { EMBED_CARDS_MODEL } from "@/lib/text-embed/cards-job";
@@ -32,6 +32,10 @@ const OFF = { on: false, model: null, texts: [], cards: 0, waiting: 0 };
  * (lib/cards/search-address.ts), which may be the file's other address:
  * `address` says which, and `inSearch` whether their searches list the file
  * at all (false: the cards would be saved where no search of theirs looks).
+ *
+ * `copy: true`: the person's part of the store holds nothing of the file and
+ * someone else's does. `waiting` is then the cards a press would copy, and
+ * `texts` is empty: nothing is made again (POST join).
  */
 export async function GET(request: AppRequest) {
 	const userId = await linkRequestUser();
@@ -49,7 +53,11 @@ export async function GET(request: AppRequest) {
 		const at = await searchAddressOf(supabase, userId, { provider, fileId });
 		const where = { address: { provider: at.provider, fileId: at.fileId }, inSearch: at.inSearch };
 		if (place === "browser") return Response.json({ on: true, keep: "browser", owner: cardMeaningOwner(userId), model: EMBED_CARDS_MODEL, texts: [], cards: 0, waiting: 0, ...where });
-		return Response.json({ on: true, ...(await ownCardsToEmbed(supabase, { provider: at.provider, fileId: at.fileId })), ...where });
+		const own = await ownCardsToEmbed(supabase, { provider: at.provider, fileId: at.fileId });
+		// Nothing of the file in this person's part of the store, and someone else keeps it: the press copies it (POST join).
+		const copy = own.cards === 0 ? await cardsToCopy(supabase, { provider: at.provider, fileId: at.fileId }, userId) : 0;
+		if (copy > 0) return Response.json({ on: true, model: own.model, texts: [], cards: copy, waiting: copy, copy: true, ...where });
+		return Response.json({ on: true, ...own, ...where });
 	} catch (err) {
 		return fail(err, "Couldn't read the cards");
 	}
@@ -59,6 +67,11 @@ export async function GET(request: AppRequest) {
  * POST /api/cards/vectors { provider, fileId, model, vectors: [{ id, textHash, vector }] }
  * The vectors a tab made for those cards. Each is checked and kept only for
  * a card the store still holds with the same words.
+ *
+ * POST { provider, fileId, join: true }: the button pressed on a file whose
+ * cards another account already made searchable (GET said `copy: true`).
+ * The person starts holding the file with a copy of those records, and the
+ * answer is what a GET would now say: the cards still to embed, if any.
  */
 export async function POST(request: AppRequest) {
 	const userId = await linkRequestUser();
@@ -76,6 +89,10 @@ export async function POST(request: AppRequest) {
 		await assertFileReachable(supabase, userId, { provider, fileId, sourceId: typeof body.sourceId === "string" ? body.sourceId : undefined });
 		// The same address the cards were read at (GET): where the person's searches read the file.
 		const at = await searchAddressOf(supabase, userId, { provider, fileId });
+		if (body.join === true) {
+			const after = await joinFileCards(supabase, { provider: at.provider, fileId: at.fileId });
+			return Response.json({ on: true, joined: true, ...after, address: { provider: at.provider, fileId: at.fileId }, inSearch: at.inSearch });
+		}
 		const saved = await saveOwnCardVectors(supabase, { provider: at.provider, fileId: at.fileId }, { model: body.model, vectors: body.vectors });
 		return Response.json({ ...saved, address: { provider: at.provider, fileId: at.fileId }, inSearch: at.inSearch });
 	} catch (err) {

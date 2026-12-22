@@ -47,6 +47,8 @@ interface Ask extends MeaningState {
 	address: MeaningFile | null;
 	/** False: their searches list the file under neither address. */
 	inSearch: boolean | null;
+	/** Someone else already made this file searchable: a press copies their records, and nothing is made again. */
+	copy: boolean;
 }
 
 /** The address the server worked at, when it names one. */
@@ -61,10 +63,30 @@ const query = (file: MeaningFile) => {
 	return q;
 };
 
+type AskBody = (Partial<Omit<Ask, "address">> & { error?: string; keep?: string; owner?: string; address?: unknown }) | null;
+
 async function ask(file: MeaningFile, signal?: AbortSignal): Promise<Ask> {
 	const res = await fetch(`/api/cards/vectors?${query(file)}`, { credentials: "same-origin", signal });
-	const body = (await res.json().catch(() => null)) as (Partial<Omit<Ask, "address">> & { error?: string; keep?: string; owner?: string; address?: unknown }) | null;
+	const body = (await res.json().catch(() => null)) as AskBody;
 	if (!res.ok) throw new Error(body?.error || "Couldn't read the cards");
+	return readAsk(body);
+}
+
+/** The press on a file someone else made searchable: their records are copied for this person, and the answer is what is left to embed. */
+async function join(file: MeaningFile, signal?: AbortSignal): Promise<Ask> {
+	const res = await fetch("/api/cards/vectors", {
+		method: "POST",
+		credentials: "same-origin",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ provider: file.provider, fileId: file.fileId, ...(file.sourceId ? { sourceId: file.sourceId } : {}), join: true }),
+		signal,
+	});
+	const body = (await res.json().catch(() => null)) as AskBody;
+	if (!res.ok) throw new Error(body?.error || "Couldn't copy the cards");
+	return readAsk(body);
+}
+
+function readAsk(body: AskBody): Ask {
 	return {
 		on: body?.on === true,
 		model: typeof body?.model === "string" ? body.model : null,
@@ -74,6 +96,7 @@ async function ask(file: MeaningFile, signal?: AbortSignal): Promise<Ask> {
 		browserOwner: body?.keep === "browser" && typeof body.owner === "string" && body.owner ? body.owner : null,
 		address: addressOf(body?.address),
 		inSearch: typeof body?.inSearch === "boolean" ? body.inSearch : null,
+		copy: body?.copy === true,
 	};
 }
 
@@ -115,9 +138,19 @@ export async function makeFileMeaning(
 	// Said with the result when the person's searches do not list the file: the screen then does not claim the cards can be found.
 	let notInSearch = false;
 	const out = (r: MeaningRunResult): MeaningRunResult => (notInSearch ? { ...r, notInSearch: true } : r);
+	// A file someone else made searchable is copied once; what the copy lacks is then made as usual.
+	let joined = false;
 	for (;;) {
 		if (signal?.aborted) return out({ stored, waiting, stopped: true });
-		const next = await ask(file, signal);
+		let next = await ask(file, signal);
+		if (next.copy) {
+			if (joined) return out({ stored, waiting: next.waiting, stopped: false });
+			joined = true;
+			total = Math.max(total, next.waiting);
+			next = await join(file, signal);
+			// The cards that came with their vector count as made searchable.
+			stored += Math.max(0, next.cards - next.waiting);
+		}
 		notInSearch = next.inSearch === false;
 		// No search store on this site: made and kept in this browser, nothing sent back. Filed under the address the searches read.
 		if (next.on && next.browserOwner) return out({ ...(await (await import("./account-card-meaning")).makeAccountMeaning(next.browserOwner, next.address ?? file, opts)), kept: "browser" });

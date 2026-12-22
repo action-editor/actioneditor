@@ -16,7 +16,9 @@
  * SOURCE_CARD_VECTORS, as the search that reads the vectors is. Server only.
  */
 
+import { storeAccountForProcess, storeAccountKey, withStoreAccountKey } from "./account";
 import { fanOut } from "./fan-out";
+import { holdersOf } from "./holders";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addressKey, canonicalOfMany } from "@/lib/source/identity";
@@ -41,6 +43,8 @@ export interface OwnVectorOptions {
 	env?: Record<string, string | undefined>;
 	fetch?: StoreFetch;
 	store?: SourceStore;
+	/** Writes the file's text records for its holders (a test's stand-in for ./write.ts writeFileRecords). */
+	writeRecords?: (db: Db, at: Address) => Promise<unknown>;
 }
 
 export interface CardsToEmbed {
@@ -79,6 +83,55 @@ export async function ownCardsToEmbed(db: Db, at: Address, opts: OwnVectorOption
 		waiting: cardsNeedingVectors(file.cards, stamps).length,
 		...(withWords.length ? {} : { why: "This file has no cards in the search store yet." }),
 	};
+}
+
+/**
+ * How many cards with words another account keeps for a file: what a press
+ * of the button copies into the namespaces of a person who has none of them
+ * (`joinFileCards`), with nothing made again. 0 when nobody else holds the
+ * file, or when the other copy cannot be read.
+ */
+export async function cardsToCopy(db: Db, at: Address, userId: string, opts: OwnVectorOptions = {}): Promise<number> {
+	// A script or a test working for one account throughout has nobody to copy from (./fan-out.ts).
+	if (storeAccountForProcess()) return 0;
+	const ref = (await canonicalOfMany(db as Parameters<typeof canonicalOfMany>[0], [at], { create: false })).get(addressKey(at));
+	if (!ref) return 0;
+	const keys = await holdersOf(db, ref.canonicalId);
+	const mine = storeAccountKey(userId);
+	const other = keys.find((k) => k !== mine);
+	if (!other) return 0;
+	const store = opts.store ?? turbopufferStore({ env: opts.env, fetch: opts.fetch });
+	const held = await withStoreAccountKey(other, () => store.fileRecords(ref.canonicalId, { internal: true, kinds: ["card"] })).catch(() => null);
+	if (!held?.complete) return 0;
+	return held.items.filter((r): r is CardRecord => r.kind === "card").filter((c) => cardText(c).trim()).length;
+}
+
+/**
+ * The button pressed on a file someone else already made searchable: the
+ * person starts holding it, with a copy of what the other holder keeps
+ * (./holder-copy.ts joinHolders: the vectors, then the text records from
+ * the file's rows). Answers what is still to embed afterwards: nothing,
+ * when every card came with its vector.
+ *
+ * A person who held the file already and has none of its cards (their text
+ * records were never written) is given them from the file's rows here.
+ * Throws when the cards are still not there, so the press can be tried again
+ * and never reports cards it did not bring.
+ */
+export async function joinFileCards(db: Db, at: Address, opts: OwnVectorOptions = {}): Promise<CardsToEmbed> {
+	const { joinHolders } = await import("./holder-copy");
+	await joinHolders(db, at, { env: opts.env, fetch: opts.fetch });
+	let out = await ownCardsToEmbed(db, at, opts);
+	if (out.cards === 0) {
+		if (opts.writeRecords) await opts.writeRecords(db, at);
+		else {
+			const { sourceStoreWriteOn } = await import("./turbopuffer");
+			if (sourceStoreWriteOn(opts.env)) await (await import("./write")).writeFileRecords(db as Parameters<typeof import("./write").writeFileRecords>[0], at, { env: opts.env, fetch: opts.fetch });
+		}
+		out = await ownCardsToEmbed(db, at, opts);
+	}
+	if (out.cards === 0) throw new Error("The cards could not be copied yet. Try again in a minute.");
+	return out;
 }
 
 /** One vector as a tab sends it: 768 float32 numbers, little-endian, in base64, or the numbers themselves. */
