@@ -11,7 +11,8 @@
  * throws: no browser code sets a store account.
  */
 
-type Als<T> = { run<R>(store: T, fn: () => R): R; enterWith(store: T): void; getStore(): T | undefined };
+// No `enterWith`: the site's host (Cloudflare Workers) does not implement it, so a value is only ever set around a call.
+type Als<T> = { run<R>(store: T, fn: () => R): R; getStore(): T | undefined };
 type AlsClass = new <T>() => Als<T>;
 
 let given: AlsClass | null = null;
@@ -39,7 +40,6 @@ export function serverContext<T>(): Als<T> {
 	};
 	return {
 		run: (store, fn) => get().run(store, fn),
-		enterWith: (store) => get().enterWith(store),
 		// Reading where nothing was ever set (a browser, or before the first request) answers nothing.
 		getStore: () => (made ? made.getStore() : given || builtin("node:async_hooks") ? get().getStore() : undefined),
 	};

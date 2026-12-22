@@ -1,5 +1,5 @@
 import { priorVisionWaits, VISION_WAITS_ARG } from "@/lib/fleet/vision-wait";
-import { enterStoreAccount } from "@/lib/source/store/account";
+import { withStoreAccount } from "@/lib/source/store/account";
 import { after, type AppRequest } from "@/src/web/http";
 import {
 	mergeWorkerJobProgress,
@@ -103,7 +103,7 @@ import { checkInRunner } from "@/lib/mcp/job-staleness";
 const JOB_ROW_COLUMNS = "user_id, tool, args, progress, started_at, status, instance_id, claimed_by, error";
 
 export async function PATCH(req: AppRequest) {
-	const body = (await req.json().catch(() => ({}))) as {
+	const sent = (await req.json().catch(() => ({}))) as {
 		jobId?: string;
 		status?: "running" | "done" | "error";
 		result?: unknown;
@@ -159,12 +159,14 @@ export async function PATCH(req: AppRequest) {
 	// The acting machine is the one whose token was presented. The operator's
 	// shared token may name one (query or body); a machine's own token acts
 	// only as that machine, and a body naming another one is refused.
-	const who = await authenticateWorker(req, getServiceSupabase(), { bodyInstanceId: body.instance_id });
+	const who = await authenticateWorker(req, getServiceSupabase(), { bodyInstanceId: sent.instance_id });
 	if (!who) {
 		return Response.json({ error: "unauthorized" }, { status: 401 });
 	}
 	const caller = who.instanceId;
-	if (!body.jobId) return Response.json({ error: "jobId required" }, { status: 400 });
+	if (!sent.jobId) return Response.json({ error: "jobId required" }, { status: 400 });
+	// With the job id known to be there, for the part of the handler that runs inside the owner's account.
+	const body = { ...sent, jobId: sent.jobId };
 	if (body.renew !== undefined) {
 		return renewLease(body.jobId, caller, body.renew);
 	}
@@ -203,7 +205,10 @@ export async function PATCH(req: AppRequest) {
 	}
 	if (access === "held-elsewhere") return Response.json({ ok: true, skipped: true, lost: true });
 	// What this job saves to the search store goes to its owner's namespaces (lib/source/store/account.ts).
-	if (typeof row.user_id === "string" && row.user_id) enterStoreAccount(row.user_id);
+	// The rest of the handler runs inside that account. Not AsyncLocalStorage.enterWith: the site's host
+	// (Cloudflare Workers) does not implement it, and from 2026-12-22 17:56 to the fix every machine's
+	// job update failed here, so no machine could start, report or finish a job.
+	const rest = async (): Promise<Response> => {
 	// Pausing a running job does not stop the box. When it finishes anyway, keep
 	// the result instead of throwing the work away; resume would only redo it.
 	const finishedWhilePaused = row?.status === "paused" && body.status === "done";
@@ -911,6 +916,8 @@ export async function PATCH(req: AppRequest) {
 		}
 	}
 	return Response.json({ ok: true, saved: chunkSaved });
+	};
+	return typeof row.user_id === "string" && row.user_id ? withStoreAccount(row.user_id, rest) : rest();
 }
 
 /** Memory and model-load failures are the device's; a bad argument is not. */

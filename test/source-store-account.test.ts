@@ -265,7 +265,13 @@ test("the access gate releases only on a whole, complete listing, and the reques
 		const src = readFileSync(file, "utf8");
 		assert.equal(src.match(/tool\.handler\??\.?\(/g)?.length, src.match(/withStoreAccount\([^)]*, async \(\) =>\s*tool\.handler\?\.\(/g)?.length, file);
 	}
-	assert.match(readFileSync("app/api/worker/jobs/route.ts", "utf8"), /if \(typeof row\.user_id === "string" && row\.user_id\) enterStoreAccount\(row\.user_id\);/);
+	// The machines' job route runs the rest of its handler inside the job owner's account.
+	const jobsRoute = readFileSync("app/api/worker/jobs/route.ts", "utf8");
+	assert.match(jobsRoute, /return typeof row\.user_id === "string" && row\.user_id \? withStoreAccount\(row\.user_id, rest\) : rest\(\);/);
+	// The site's host (Cloudflare Workers) does not implement AsyncLocalStorage.enterWith: an account is set around a call, never entered.
+	for (const file of ["app/api/worker/jobs/route.ts", "lib/source/store/account.ts", "lib/source/store/server-context.ts"]) {
+		assert.doesNotMatch(readFileSync(file, "utf8").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ""), /enterWith|enterStoreAccount/, file);
+	}
 	assert.match(readFileSync("lib/source/store/turbopuffer.ts", "utf8"), /const own = resolveNamespace\(namespace\);[\s\S]{0,2000}\/v2\/namespaces\/\$\{own\}\$\{path\}/);
 	// A script or a test that set one account writes for it alone.
 	useStoreAccountForProcess("ana");

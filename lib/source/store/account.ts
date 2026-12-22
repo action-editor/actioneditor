@@ -48,16 +48,6 @@ export function withStoreAccountKey<T>(key: string, work: () => Promise<T>, user
 }
 
 /**
- * From here to the end of the calling function, the work is done for this
- * person: for a handler that learns whose work it is part-way (a worker's
- * route, once it has read the job). Call it in the handler itself, not in a
- * helper it awaits: the account does not travel back to a caller.
- */
-export function enterStoreAccount(userId: string): void {
-	current.enterWith({ key: storeAccountKey(userId), userId });
-}
-
-/**
  * For a script or a test that works for one person from start to end: the
  * account every request reaches when none is set around it. Never called by
  * the app (test/source-store-account.test.ts holds that): a request path
