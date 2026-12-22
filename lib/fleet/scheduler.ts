@@ -679,13 +679,19 @@ function socialCopyRunnableOnMachine(
 }
 
 /**
- * Clip ideas or social copy a HighLevel workflow queued on an agency's or a
- * location's key. The page sends every prompt through the key's one-job pass,
- * so it needs no model on the machine: any editor page runs it, a CPU Space's
- * light tier included.
+ * Clip ideas or social copy whose prompts a key answers through a one-job
+ * pass, so the machine needs no model and an editor page runs it, a CPU
+ * Space's light tier included:
+ * - a HighLevel workflow's job on an agency's or a location's key, on any
+ *   editor page that may take it;
+ * - a person's job their own key answers (`ownKeyAnswers`), only on a machine
+ *   that person owns (their Space, RunPod pod or Modal app). Our boxes keep
+ *   needing the 9B for these, and nobody else's machine ever sees the job.
  */
-function keyedPageLanguageJob(job: Pick<PendingJob, "tool" | "args">): boolean {
-	return isPageLanguageTool(job.tool) && hasWorkflowKeyArg(job.args);
+function keyedPageLanguageJob(job: Pick<PendingJob, "tool" | "args" | "userId" | "ownKeyAnswers">, machine: MachineView): boolean {
+	if (!isPageLanguageTool(job.tool)) return false;
+	if (hasWorkflowKeyArg(job.args)) return true;
+	return job.ownKeyAnswers === true && isUserOwnedMachine(machine) && !!machine.dedicatedUserId && machine.dedicatedUserId === job.userId;
 }
 
 /** Language jobs. No box runs Qwen 3.8 27B, whatever its capability row says. */
@@ -695,7 +701,7 @@ function qwen38TextRunnableOnMachine(
 	now: number,
 	textLlm: boolean,
 ): boolean {
-	if (keyedPageLanguageJob(job)) return editorReplicaUp(machine, now);
+	if (keyedPageLanguageJob(job, machine)) return editorReplicaUp(machine, now);
 	if (!textLlm) return false;
 	if (job.tool === "director_ask") {
 		return directorAskRunnableOnMachine(machine, job, now);
@@ -1207,7 +1213,7 @@ export function assignForInstance(input: AssignInput): AssignResult {
 		// Qwen 3.5 9B answers social copy, director questions, and auto clip
 		// ideas in the editor page.
 		return jobs.some(
-			(j) => textJobUsesEditorPage(j.tool) && runnable(j) && (isFullEditor(machine) || keyedPageLanguageJob(j)),
+			(j) => textJobUsesEditorPage(j.tool) && runnable(j) && (isFullEditor(machine) || keyedPageLanguageJob(j, machine)),
 		);
 	};
 

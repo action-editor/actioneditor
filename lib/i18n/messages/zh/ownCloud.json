@@ -29,7 +29,7 @@
 		"created": "你的 RunPod 机器正在启动。首次启动需要 10–20 分钟。"
 	},
 	"hf": {
-		"about": "需要 Hugging Face PRO 方案（每月 9 美元）：Hugging Face 已不再为免费账户运行这类 Space。有了 PRO，其免费 CPU 硬件可以处理编辑和导出，但比 GPU 慢，较大的 AI 模型无法运行。",
+		"about": "需要 Hugging Face PRO 方案（每月 9 美元）：Hugging Face 已不再为免费账户运行这类 Space。有了 PRO，其免费 CPU 硬件可以处理编辑和导出，但比 GPU 慢，较大的 AI 模型无法运行。 有了你自己的 AI 密钥（设置 → 你自己的 AI 密钥），它还会撰写你的剪辑创意和帖子文案，并且只运行你自己的工作。",
 		"oneClick": "设置我的 Space",
 		"oneClickAgain": "设置新的 Space",
 		"oneClickAbout": "需要时登录 Hugging Face,在你的 Hugging Face 账号中创建我们 Space 的副本,并预先放入新的 Action Editor API 密钥,然后在这里连接。你的 Hugging Face 账号需要 PRO。",

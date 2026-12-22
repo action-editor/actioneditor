@@ -29,7 +29,7 @@
 		"created": "Votre machine RunPod démarre. Le premier démarrage prend 10 à 20 minutes."
 	},
 	"hf": {
-		"about": "Nécessite l'offre PRO de Hugging Face (9 $ par mois) : Hugging Face n'exécute plus ce type de Space sur les comptes gratuits. Avec PRO, son matériel CPU gratuit gère le montage et les exports, plus lentement qu'un GPU, et le plus grand modèle d'IA ne tourne pas.",
+		"about": "Nécessite l'offre PRO de Hugging Face (9 $ par mois) : Hugging Face n'exécute plus ce type de Space sur les comptes gratuits. Avec PRO, son matériel CPU gratuit gère le montage et les exports, plus lentement qu'un GPU, et le plus grand modèle d'IA ne tourne pas. Avec votre propre clé d'IA (Réglages → Vos propres clés IA), il écrit aussi vos idées de clips et le texte de vos publications, et n'exécute que votre propre travail.",
 		"oneClick": "Configurer mon Space",
 		"oneClickAgain": "Configurer un nouveau Space",
 		"oneClickAbout": "Vous connecte à Hugging Face si besoin, crée votre propre copie de notre Space dans votre compte Hugging Face avec une nouvelle clé API Action Editor déjà ajoutée, puis la connecte ici. Votre compte Hugging Face doit être PRO.",

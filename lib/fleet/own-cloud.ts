@@ -15,6 +15,7 @@
  * Server only.
  */
 
+import { ownKeyAnswersTool } from "@/lib/llm/own-keys/job-gate";
 import { requireAppOrigin } from "@/lib/site/app-origin";
 import { randomBytes } from "node:crypto";
 import { isLegacyV1 } from "@/lib/credentials/legacy-v1";
@@ -147,12 +148,13 @@ export async function holdForOwnCloud(
 	const picked = await pickConnection(supabase, opts.userId, now);
 	if (!picked) return null;
 	const kind = ownCloudRunnerKind(picked.conn, picked.machine);
-	// Clip ideas or social copy on a HighLevel workflow's key need only an editor page: the key
-	// answers through a one-job pass, so a CPU Space's light tier runs them too (scheduler.ts).
+	// Clip ideas or social copy on a HighLevel workflow's key, or on the person's own key, need
+	// only an editor page: the key answers through a one-job pass, so a CPU Space's light tier
+	// runs them too (scheduler.ts). The Space is the person's own: it takes nobody else's jobs.
 	const keyedPage =
 		(opts.tool === "clip_generate_ideas" || opts.tool === "generate_social_meta") &&
-		hasWorkflowKeyArg(opts.args) &&
-		(kind === "box_chrome" || kind === "box_chrome_light");
+		(kind === "box_chrome" || kind === "box_chrome_light") &&
+		(hasWorkflowKeyArg(opts.args) || (kind === "box_chrome_light" && (await ownKeyAnswersTool(supabase as never, opts.userId, opts.tool))));
 	// A room or bake only for a Space that reported Blender (studio-space-blender.md stage 4); one
 	// without it would hold work for minutes that it can never run.
 	const servesJob =

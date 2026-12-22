@@ -29,7 +29,7 @@
 		"created": "RunPod のマシンを起動しています。初回の起動には10〜20分かかります。"
 	},
 	"hf": {
-		"about": "Hugging Face の PRO プラン（月 9 ドル）が必要です。Hugging Face は無料アカウントではこの種類の Space を実行しなくなりました。PRO なら無料の CPU ハードウェアで編集と書き出しができますが、GPU より遅く、大きい AI モデルは動きません。",
+		"about": "Hugging Face の PRO プラン（月 9 ドル）が必要です。Hugging Face は無料アカウントではこの種類の Space を実行しなくなりました。PRO なら無料の CPU ハードウェアで編集と書き出しができますが、GPU より遅く、大きい AI モデルは動きません。 ご自身の AI キー（設定 → 自分の AI キー）があれば、クリップのアイデアと投稿文も書き、あなた自身の作業だけを実行します。",
 		"oneClick": "自分の Space をセットアップ",
 		"oneClickAgain": "新しい Space をセットアップ",
 		"oneClickAbout": "必要なら Hugging Face にサインインし、新しい Action Editor API キーを入れた状態で、あなたの Hugging Face アカウントに当社の Space のコピーを作り、ここに接続します。Hugging Face アカウントは PRO が必要です。",

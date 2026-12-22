@@ -32,6 +32,7 @@ import { chargesKeyedOnContent } from "@/lib/fleet/trial-credit-ref";
 import { trialCoversJob } from "@/lib/plan/trial-credits";
 import { FEATURE_COPY } from "@/lib/plan/upgrade-offers";
 import { splitOwnKeyJobs } from "@/lib/llm/own-keys/job-gate";
+import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { isWorkflowMachineId, workflowJobAllowed } from "./workflow-stamp";
 import { laneForTool } from "@/lib/mcp/job-lanes";
 import { backendServesLane } from "@/lib/site/settings";
@@ -166,14 +167,17 @@ export async function splitFleetJobs<T extends GateJob>(
 	refused: Array<{ job: T; feature: Feature; backendOff?: true }>;
 	/** Allowed only because a free trial credit covers them; they queue behind paid work. */
 	trialJobIds: Set<string>;
+	/** Allowed jobs the owner's own AI key answers (not a HighLevel workflow's key). */
+	ownKeyed: Set<T>;
 }> {
 	const trialJobIds = new Set<string>();
 	const split = await ownKeyJobs(jobs);
+	const ownKeyed = new Set([...split.keyed].filter((job) => !hasWorkflowKeyArg(job.args)));
 	jobs = split.offered;
 	// A HighLevel workflow's job goes to its scope's own machine only, and runs there on
 	// their backend: no plan check, no credit, no trial (lib/fleet/workflow-stamp.ts).
 	jobs = jobs.filter((job) => workflowJobAllowed(machine, job.args, job.userId));
-	if (isWorkflowMachineId(machine.instanceId)) return { allowed: jobs, refused: [], trialJobIds };
+	if (isWorkflowMachineId(machine.instanceId)) return { allowed: jobs, refused: [], trialJobIds, ownKeyed };
 	jobs = jobs.filter((job) => boxBelongsToUser(machine, job.userId) || !ownerMachineTakes(job));
 	const refused: Array<{ job: T; feature: Feature; backendOff?: true }> = [];
 	// The site's backend does not serve this lane: no shared box takes it.
@@ -184,7 +188,7 @@ export async function splitFleetJobs<T extends GateJob>(
 		refused.push({ job, feature: fleetFeatureForJob(job.tool, job.args), backendOff: true });
 		return false;
 	});
-	if (jobs.length === 0) return { allowed: jobs, refused, trialJobIds };
+	if (jobs.length === 0) return { allowed: jobs, refused, trialJobIds, ownKeyed };
 	const verdicts = await Promise.all(
 		jobs.map((job) => (split.keyed.has(job) ? { allowed: true as const } : fleetJobAllowed(job, machine, covered, trial))),
 	);
@@ -206,7 +210,7 @@ export async function splitFleetJobs<T extends GateJob>(
 		if (enforced) refused.push({ job, feature: verdict.feature });
 		else allowed.push(job);
 	});
-	return { allowed, refused, trialJobIds };
+	return { allowed, refused, trialJobIds, ownKeyed };
 }
 
 /** The jobs this box may be handed. */

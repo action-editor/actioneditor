@@ -29,7 +29,7 @@
 		"created": "Your RunPod machine is starting. The first start takes 10–20 minutes."
 	},
 	"hf": {
-		"about": "Needs a Hugging Face PRO plan ($9 a month): Hugging Face no longer runs this kind of Space on free accounts. With PRO, its free CPU hardware handles editing and exports, more slowly than a GPU, and the larger AI model doesn't run.",
+		"about": "Needs a Hugging Face PRO plan ($9 a month): Hugging Face no longer runs this kind of Space on free accounts. With PRO, its free CPU hardware handles editing and exports, more slowly than a GPU, and the larger AI model doesn't run. With your own AI key (Settings → Your own AI keys), it also writes your clip ideas and post copy, and runs only your own work.",
 		"oneClick": "Set up my Space",
 		"oneClickAgain": "Set up a new Space",
 		"oneClickAbout": "Signs in to Hugging Face if needed, makes your own copy of our Space in your Hugging Face account with a new Action Editor API key already in it, and connects it here. Your Hugging Face account needs PRO.",

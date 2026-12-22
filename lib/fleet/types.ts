@@ -129,6 +129,12 @@ export interface PendingJob {
 	createdAt: number;
 	queuePosition?: number | null;
 	status?: string;
+	/**
+	 * The job's own user's AI key answers it (the fleet gate's read,
+	 * lib/llm/own-keys/job-gate.ts). Set by the pending route only, never from
+	 * args: their own Space's light tier may then run clip ideas or social copy.
+	 */
+	ownKeyAnswers?: boolean;
 }
 
 export interface AssignedUser {

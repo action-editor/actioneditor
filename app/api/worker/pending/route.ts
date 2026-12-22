@@ -976,8 +976,11 @@ export async function GET(req: AppRequest) {
 	const held = new Set(machine.heldLanes ?? []);
 	const notHeld = (job: { tool: string; args?: Record<string, unknown> | null }) =>
 		held.size === 0 || !held.has(laneForTool(job.tool, job.args ?? null) ?? "");
-	const paidInteractiveJobs = interactiveGate.allowed.filter(notHeld);
-	const paidBackgroundJobs = backgroundGate.allowed.filter(notHeld);
+	// A job the owner's own key answers says so: their own Space's light tier may run it (scheduler.ts).
+	const markOwnKey = (gate: { allowed: PendingJob[]; ownKeyed: Set<PendingJob> }) =>
+		gate.allowed.filter(notHeld).map((job) => (gate.ownKeyed.has(job) ? { ...job, ownKeyAnswers: true } : job));
+	const paidInteractiveJobs = markOwnKey(interactiveGate);
+	const paidBackgroundJobs = markOwnKey(backgroundGate);
 	await failRefusedJobs(supabase, [...interactiveGate.refused, ...backgroundGate.refused]);
 
 	const assigned = assignForInstance({
