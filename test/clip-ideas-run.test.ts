@@ -171,3 +171,15 @@ test("a queued social-copy job reads and saves through its own job; only the wri
 	assert.match(handlers, /const \{ options \} = \(await jobCall\(\{ action: "start" \}\)\)/);
 	assert.match(handlers, /return jobCall\(\{ action: "save", meta \}\);/);
 });
+
+test("Generate Ideas Now's first press uses the model it just loaded, not pause detection", () => {
+	const src = readFileSync(new URL("../app/(workspace)/workspace/media/components/clip-ideas-panel.tsx", import.meta.url), "utf8");
+	const start = src.indexOf("controllerRef.current = {");
+	const block = src.slice(start, src.indexOf("setModelId:", start));
+	// The drawer loads the model and calls generate() before React re-renders: the
+	// controller must read the engine then, not the render's localQuoteModelReady.
+	assert.ok(block.includes("generate: () => {\n\t\t\t\tif (quoteReadyNow())"), "generate() reads the engine as it is now");
+	assert.ok(/generateAsync: async \(opts\) => \{\n\t+if \(quoteReadyNow\(\)\)/.test(block), "generateAsync() too");
+	assert.ok(!block.includes("localQuoteModelReady"), "no render-time readiness in the controller");
+	assert.ok(/const quoteReadyNow = \(\) =>[\s\S]{0,200}BrowserLLMEngine\.getInstance\(\)\.status === "ready"/.test(src));
+});

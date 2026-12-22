@@ -2784,6 +2784,15 @@ Exactly ${count} numbers:`;
 	// ── Expose imperative controller + report state to external hosts ──────
 	useEffect(() => {
 		if (!controllerRef) return;
+		// Read the engine as it is now, not as this render saw it: Generate Ideas Now
+		// loads the model (Claude, in the artifact) and then calls generate() on this
+		// same object before React re-renders, so localQuoteModelReady here is still
+		// false and the first press fell back to pause detection.
+		const quoteReadyNow = () =>
+			clippingKey
+				? quoteProtocolViable(OWN_KEY_CONTEXT_SIZE)
+				: BrowserLLMEngine.getInstance().status === "ready" &&
+					quoteProtocolViable(BrowserLLMEngine.getInstance().contextSize ?? 0);
 		controllerRef.current = {
 			loadModel: () => handleInitLLM(),
 			unloadModel: () => {
@@ -2791,7 +2800,7 @@ Exactly ${count} numbers:`;
 				setLlmNotice(null);
 			},
 			generate: () => {
-				if (localQuoteModelReady) {
+				if (quoteReadyNow()) {
 					void handleAnalyze().then(() => {
 						if (!getEditorHost().libraries.account) void addLocalVisualIdeas(Math.max(1, ideasPerRun ?? 5));
 					});
@@ -2802,7 +2811,7 @@ Exactly ${count} numbers:`;
 				else void handleAnalyzeCloud();
 			},
 			generateAsync: async (opts) => {
-				if (localQuoteModelReady) {
+				if (quoteReadyNow()) {
 					await handleAnalyze(undefined, opts?.avoidRanges);
 					if (!getEditorHost().libraries.account) await addLocalVisualIdeas(Math.max(1, ideasPerRun ?? 5));
 				} else if (!getEditorHost().compute.cloud) runHeuristicFallback(t("guestTranscriptOnly"), opts?.avoidRanges);
@@ -2814,7 +2823,7 @@ Exactly ${count} numbers:`;
 		return () => {
 			if (controllerRef) controllerRef.current = null;
 		};
-	}, [controllerRef, handleInitLLM, handleAnalyze, handleAnalyzeCloud, runHeuristicFallback, addLocalVisualIdeas, ideasPerRun, localQuoteModelReady, applyClippingModel, selectedBackend, selectedModelId]);
+	}, [controllerRef, handleInitLLM, handleAnalyze, handleAnalyzeCloud, runHeuristicFallback, addLocalVisualIdeas, ideasPerRun, clippingKey, applyClippingModel, selectedBackend, selectedModelId]);
 
 	useEffect(() => {
 		onControllerStateChange?.({
