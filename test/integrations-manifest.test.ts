@@ -82,7 +82,7 @@ for (const m of INTEGRATIONS) {
 		for (const t of m.tables) assert.ok(schemaHasTable(t), `${t} is a table in supabase/schema.sql`);
 		for (const t of m.mcpTools) {
 			assert.ok(
-				readdirSync(join(root, "lib/mcp/tools"), { recursive: true }).some((f) => f.endsWith(".ts") && read(`lib/mcp/tools/${f}`).includes(`name: "${t}"`)),
+				readdirSync(join(root, "lib/mcp/tools"), { recursive: true, encoding: "utf8" }).some((f) => f.endsWith(".ts") && read(`lib/mcp/tools/${f}`).includes(`name: "${t}"`)),
 				`MCP tool ${t}`,
 			);
 		}
