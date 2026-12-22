@@ -541,9 +541,12 @@ export async function detectSegmentsLLM(
 			),
 		);
 	}
+	// In the Claude artifact the engine keeps a stand-in model id while Claude answers (clipBoardWanted).
 	const modelLabel = slotted
 		? (llmSlotAnsweredBy() ?? "the language box model")
-		: (lease?.modelId ?? engine.modelId ?? "the clipping model");
+		: claudePlan()
+			? "Claude"
+			: (lease?.modelId ?? engine.modelId ?? "the clipping model");
 	let chunksAsked = 0;
 	let chunkErrors = 0;
 	let lastChunkError = "";

@@ -191,6 +191,7 @@ test("ideas from pause detection say so where the person pressed, and in the art
 	assert.match(panel, /isClaudeArtifact\(\) \? t\("fallbackNoClaude"\) : t\("guestTranscriptOnly"\)/);
 	assert.match(panel, /setCloudMessage\(""\);/, "a model run clears an old note");
 	assert.match(drawer, /state\?\.notice && \(/, "the drawer shows it under Generate Ideas Now");
+	assert.match(readFileSync("lib/clip/segment-detection-llm.ts", "utf8"), /: claudePlan\(\)\s*\? "Claude"\s*: \(lease\?\.modelId/, "the reason names Claude, not the engine's stand-in id");
 	assert.match(panel, /if \(clipIdeasProvenance\(collected\)\.source !== "model"\) \{\s*setCloudMessage\(isClaudeArtifact\(\) \? t\("fallbackNoClaude"\) : t\("modelFallback"\)\);/, "a model run whose answer was unusable says so too");
 	for (const lang of ["en", "es", "fr", "hi", "it", "ja", "pt", "zh"]) {
 		const msgs = JSON.parse(readFileSync(new URL(`../lib/i18n/messages/${lang}/clipIdeas.json`, import.meta.url), "utf8"));
