@@ -41,8 +41,11 @@ export function readyLlmModelId(caps: DeviceCapabilities | null | undefined): st
 }
 
 /** A desktop tab holding a model good enough for the copy, with room to run it. */
-export function tabCanWriteLanguage(tool: string, caps: DeviceCapabilities | null | undefined): boolean {
+export function tabCanWriteLanguage(tool: string, caps: DeviceCapabilities | null | undefined, ownKey = false): boolean {
 	if (!caps || caps.headless === true || caps.isMobile === true) return false;
+	// The person's own AI key answers the prompts: the tab loads no model, so none has to be ready
+	// and no memory is asked of it. Only a tab that is out of memory is left alone.
+	if (ownKey) return caps.pressure !== "critical";
 	const model = readyLlmModelId(caps);
 	if (!model || !socialBrowserModelOk(model)) return false;
 	return deviceCanHandle("model", caps, tool);
@@ -54,6 +57,8 @@ export interface LanguageRouteInput {
 	preference: LanguagePreference;
 	/** A Qwen 9B browser editor is up right now. */
 	boxLive: boolean;
+	/** The account's own AI key answers this tool (lib/llm/own-keys/job-gate.ts): an open desktop tab runs it with no model of its own. */
+	ownKey?: boolean;
 }
 
 export type LanguageRoute = { browser: true; reason: string } | { browser: false; reason: string };
@@ -61,6 +66,9 @@ export type LanguageRoute = { browser: true; reason: string } | { browser: false
 export function routeLanguageToBrowser(input: LanguageRouteInput): LanguageRoute {
 	if (!LANGUAGE_TAB_TOOLS.includes(input.tool)) return { browser: false, reason: "not a tab language tool" };
 	if (input.preference === "box-first") return { browser: false, reason: "preference: box first" };
+	const keyed = input.ownKey === true ? input.devices.find((d) => tabCanWriteLanguage(input.tool, d, true)) : undefined;
+	// With the person's key and a tab of theirs open, no machine is waited on, ours or their own.
+	if (keyed) return { browser: true, reason: "the person's own AI key answers it in their open tab" };
 	const capable = input.devices.find((d) => tabCanWriteLanguage(input.tool, d));
 	if (!capable) return { browser: false, reason: "no connected desktop has a suitable model ready" };
 	const model = readyLlmModelId(capable) ?? "a model";

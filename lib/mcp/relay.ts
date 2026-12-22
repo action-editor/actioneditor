@@ -84,6 +84,7 @@ import { VOICE_TOOLS, withVoiceRow } from "@/lib/compute/device-rows";
 import { parseLanguagePreference, routeLanguageToBrowser } from "@/lib/mcp/language-route";
 import { trialAvailable } from "@/lib/plan/trial-credits";
 import { isWorkflowPoolId, WORKFLOW_MACHINE_ARG, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
+import { ownKeyAnswersTool } from "@/lib/llm/own-keys/job-gate";
 import { hasWorkflowKeyArg, ownKeyUseForTool } from "@/lib/llm/own-keys/job-tools";
 import { desktopOnlyRefusal, isDesktopOnlyTool } from "@/lib/mcp/desktop-only";
 import {
@@ -1475,10 +1476,12 @@ async function browserLanguageRoute(
 	if (opts.args?.__workerOnly === true) return null;
 	// A Run later call set to the person's browser: the tab or nothing.
 	const tabPick = opts.args?.[RUN_ON_ARG] === "tab";
-	const [devices, machines, preference] = await Promise.all([
+	const [devices, machines, preference, ownKey] = await Promise.all([
 		onlineDeviceCapabilities(supabase, opts.userId),
 		loadMachines(supabase),
 		tabPick ? Promise.resolve("browser-first" as const) : languagePreference(supabase, opts.userId),
+		// A HighLevel workflow's job has nobody at a tab; a failed read is "no key", as before keys existed.
+		hasWorkflowKeyArg(opts.args ?? {}) ? Promise.resolve(false) : ownKeyAnswersTool(supabase, opts.userId, opts.tool).catch(() => false),
 	]);
 	const now = Date.now();
 	const route = routeLanguageToBrowser({
@@ -1486,6 +1489,7 @@ async function browserLanguageRoute(
 		devices,
 		preference,
 		boxLive: readyBrowserEditor(machines, now) !== null,
+		ownKey,
 	});
 	if (!route.browser && tabPick) throw new McpToolError(RUN_ON_TAB_MISSING, 503);
 	if (!route.browser) return null;

@@ -61,6 +61,16 @@ test("auto takes the tab only when no box is live; browser-first whenever it qua
 	assert.equal(routeLanguageToBrowser({ tool, devices: [bigModelTab], preference: "box-first", boxLive: false }).browser, false);
 	assert.equal(routeLanguageToBrowser({ tool, devices: [tinyModelTab, idleTab], preference: "browser-first", boxLive: false }).browser, false);
 	assert.equal(routeLanguageToBrowser({ tool: "director_ask", devices: [bigModelTab], preference: "browser-first", boxLive: false }).browser, false);
+	// The person's own AI key answers the prompts: an open desktop tab with no model runs it, machine or not.
+	assert.equal(tabCanWriteLanguage(tool, idleTab, true), true);
+	assert.equal(tabCanWriteLanguage(tool, { ...idleTab, isMobile: true }, true), false);
+	assert.equal(tabCanWriteLanguage(tool, { ...idleTab, headless: true }, true), false, "a machine's page is not the person's tab");
+	assert.equal(tabCanWriteLanguage(tool, { ...idleTab, pressure: "critical" }, true), false);
+	assert.equal(routeLanguageToBrowser({ tool, devices: [idleTab], preference: "auto", boxLive: true, ownKey: true }).browser, true);
+	assert.equal(routeLanguageToBrowser({ tool, devices: [idleTab], preference: "auto", boxLive: false, ownKey: false }).browser, false);
+	assert.equal(routeLanguageToBrowser({ tool, devices: [idleTab], preference: "box-first", boxLive: true, ownKey: true }).browser, false, "a set preference is kept");
+	assert.equal(routeLanguageToBrowser({ tool, devices: [], preference: "auto", boxLive: false, ownKey: true }).browser, false, "no tab open");
+	assert.match(readFileSync("lib/mcp/relay.ts", "utf8"), /ownKeyAnswersTool\(supabase, opts\.userId, opts\.tool\)\.catch\(\(\) => false\),\s*\]\);[\s\S]{0,400}?ownKey,\s*\}\);/);
 });
 
 test("the preference parses defensively", () => {
