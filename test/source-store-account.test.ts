@@ -256,6 +256,15 @@ test("the access gate releases only on a whole, complete listing, and the reques
 	assert.match(gate, /if \(!opts\.pipelineId && !gaps\.length && !reach\.truncated && !released\.has\(reach\) && sourceStoreReady\(\)\)/);
 	assert.match(readFileSync("src/server.ts", "utf8"), /withStoreBilling\(\(\) => withSessionStoreAccount\(request, \(\) => answer\(request, \.\.\.rest\)\), hostWaitUntil\(request\)\)/);
 	assert.match(readFileSync("lib/mcp/invoke-core.ts", "utf8"), /await withStoreAccount\(userId, async \(\) =>\s+tool\.handler\?\.\(args,/);
+	// An agent's key has no session cookie: the MCP route and the fleet agent set the account around the tool themselves
+	// (without it source_cards answered "a store request ... was made for no account" on the live site, 2026-12-22).
+	assert.match(readFileSync("app/api/mcp/route.ts", "utf8"), /return withStoreAccount\(user\.userId, async \(\) =>\s+tool\.handler\?\.\(args,/);
+	assert.match(readFileSync("lib/fleet/agent-exec.ts", "utf8"), /await withStoreAccount\(opts\.userId, async \(\) => tool\.handler\?\.\(args, ctx\)\)/);
+	// Every direct run of a tool's handler is one of those three.
+	for (const file of ["app/api/mcp/route.ts", "lib/fleet/agent-exec.ts", "lib/mcp/invoke-core.ts"]) {
+		const src = readFileSync(file, "utf8");
+		assert.equal(src.match(/tool\.handler\??\.?\(/g)?.length, src.match(/withStoreAccount\([^)]*, async \(\) =>\s*tool\.handler\?\.\(/g)?.length, file);
+	}
 	assert.match(readFileSync("app/api/worker/jobs/route.ts", "utf8"), /if \(typeof row\.user_id === "string" && row\.user_id\) enterStoreAccount\(row\.user_id\);/);
 	assert.match(readFileSync("lib/source/store/turbopuffer.ts", "utf8"), /const own = resolveNamespace\(namespace\);[\s\S]{0,2000}\/v2\/namespaces\/\$\{own\}\$\{path\}/);
 	// A script or a test that set one account writes for it alone.

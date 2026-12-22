@@ -53,6 +53,7 @@ import {
 	describeCorrections,
 	validateToolArgs,
 } from "@/lib/mcp/validate-args";
+import { withStoreAccount } from "@/lib/source/store/account";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { withAgentTrial } from "@/lib/job/requirements";
 import { trialNoticeForTool } from "@/lib/plan/trial-credits";
@@ -350,13 +351,17 @@ async function executeTool(
 			: dispatchWithinClientWindow(dispatch, keepRunningAfterResponse);
 	}
 	if (tool.handler) {
-		return tool.handler(args, {
-			userId: user.userId,
-			supabase: getServiceSupabase(),
-			invoke,
-			catalog,
-			keepRunning: nested ? undefined : keepRunningAfterResponse,
-		});
+		// An agent's key carries no session cookie, so the account the search store works in is set here
+		// (lib/source/store/account.ts): without it every store request of the tool is refused.
+		return withStoreAccount(user.userId, async () =>
+			tool.handler?.(args, {
+				userId: user.userId,
+				supabase: getServiceSupabase(),
+				invoke,
+				catalog,
+				keepRunning: nested ? undefined : keepRunningAfterResponse,
+			}),
+		);
 	}
 	throw new McpToolError(`Tool ${tool.name} has no handler`, 500);
 }

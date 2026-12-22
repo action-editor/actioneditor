@@ -2,6 +2,7 @@
  * Execute one allowlisted fleet-agent tool. Tokens stay on the app's server.
  */
 
+import { withStoreAccount } from "@/lib/source/store/account";
 import {
 	filterAgentTools,
 	isToolAllowed,
@@ -85,7 +86,8 @@ export async function executeAgentTool(opts: {
 		if (!tool?.handler) {
 			return { error: `no server handler for ${opts.name}` };
 		}
-		const result = await tool.handler(args, ctx);
+		// The fleet agent works for one person: their own search store namespaces (lib/source/store/account.ts).
+		const result = await withStoreAccount(opts.userId, async () => tool.handler?.(args, ctx));
 		return result && typeof result === "object"
 			? (result as Record<string, unknown>)
 			: { ok: true, result };
