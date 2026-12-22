@@ -87,7 +87,9 @@ export const PERSON_ONLY_ROUTES: readonly Rule[] = [
 	write("/api/account/newsletter"),
 	// The person's own keys and machines. The GPU machine's answer carries its key.
 	all("/api/user/ai-keys"),
-	all("/api/llm/own-key"),
+	// The account's key through the person's own session. Not job-complete beside it: a box page
+	// runs a queued job there on the job's one-job pass (lib/llm/own-keys/job-pass.ts), never the cookie.
+	all("/api/llm/own-key/complete"),
 	all("/api/user/gpu-machine"),
 	write("/api/user/provider-credentials"),
 	write("/api/user/compute-connections"),

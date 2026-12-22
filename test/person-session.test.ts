@@ -355,6 +355,8 @@ test("a box's session is refused on every route that makes a credential or chang
 		["GET", "/api/mcp/jobs"],
 		["PATCH", "/api/mcp/jobs"],
 		["POST", "/api/mcp/invoke"],
+		// A queued job's pass is the credential here, not the cookie: a box page must reach it.
+		["POST", "/api/llm/own-key/job-complete"],
 		["PATCH", "/api/editor/shotstack-templates/t1"],
 		["POST", "/api/editor/shotstack-templates/upload-video"],
 		["POST", "/api/storage/included/upload-target"],
