@@ -106,7 +106,17 @@
   "This Space has no GPU: on its CPU it sharpens pictures and videos up to {max} seconds.": "Este Space no tiene GPU: en su CPU mejora la nitidez de imágenes y vídeos de hasta {max} segundos.",
   "This Space has no GPU: here it only sharpens pictures and short videos (Upscale).": "Este Space no tiene GPU: aquí solo mejora la nitidez de imágenes y vídeos cortos (Upscale).",
   "CPU time: {secs} s ({mins} min) in {calls} calls": "Tiempo de CPU: {secs} s ({mins} min) en {calls} llamadas",
-  "CPU time: {secs} s": "Tiempo de CPU: {secs} s"
+  "CPU time: {secs} s": "Tiempo de CPU: {secs} s",
+  "Add a photo of the product.": "Añade una foto del producto.",
+  "The 3D model maker is still being set up on this Space. Try again in a few minutes.": "El generador de modelos 3D aún se está preparando en este Space. Inténtalo de nuevo en unos minutos.",
+  "Preparing a solid stand-in for the glass…": "Preparando un sustituto opaco para el vidrio…",
+  "Sharpening the photo…": "Mejorando la nitidez de la foto…",
+  "Putting the product on a plain backdrop…": "Poniendo el producto sobre un fondo liso…",
+  "Building the 3D model…": "Creando el modelo 3D…",
+  "The model came out flat. Trying once more…": "El modelo salió plano. Probando una vez más…",
+  "The 3D model came out flat. Try a photo of the whole product on a plain background.": "El modelo 3D salió plano. Prueba con una foto del producto entero sobre un fondo liso.",
+  "Could not tell the product from its background. Try a photo on a plain background.": "No se pudo distinguir el producto de su fondo. Prueba con una foto sobre un fondo liso.",
+  "3D model made ({size} MB). {summary}": "Modelo 3D creado ({size} MB). {summary}"
  },
  "fr": {
   "**Pieces: {kept}, {secs} s** ({gone} deleted, still here to restore).": "**Morceaux : {kept}, {secs} s** ({gone} supprimés, toujours là pour les restaurer).",
@@ -215,7 +225,17 @@
   "This Space has no GPU: on its CPU it sharpens pictures and videos up to {max} seconds.": "Ce Space n’a pas de GPU : sur son processeur, il rend plus nets les images et les vidéos de {max} secondes au plus.",
   "This Space has no GPU: here it only sharpens pictures and short videos (Upscale).": "Ce Space n’a pas de GPU : ici, il rend seulement plus nettes les images et les vidéos courtes (Upscale).",
   "CPU time: {secs} s ({mins} min) in {calls} calls": "Temps CPU : {secs} s ({mins} min) en {calls} appels",
-  "CPU time: {secs} s": "Temps CPU : {secs} s"
+  "CPU time: {secs} s": "Temps CPU : {secs} s",
+  "Add a photo of the product.": "Ajoutez une photo du produit.",
+  "The 3D model maker is still being set up on this Space. Try again in a few minutes.": "Le générateur de modèles 3D est encore en cours d'installation sur ce Space. Réessayez dans quelques minutes.",
+  "Preparing a solid stand-in for the glass…": "Préparation d'un substitut opaque pour le verre…",
+  "Sharpening the photo…": "Amélioration de la netteté de la photo…",
+  "Putting the product on a plain backdrop…": "Placement du produit sur un fond uni…",
+  "Building the 3D model…": "Création du modèle 3D…",
+  "The model came out flat. Trying once more…": "Le modèle est sorti plat. Nouvel essai…",
+  "The 3D model came out flat. Try a photo of the whole product on a plain background.": "Le modèle 3D est sorti plat. Essayez une photo du produit entier sur un fond uni.",
+  "Could not tell the product from its background. Try a photo on a plain background.": "Impossible de distinguer le produit de son arrière-plan. Essayez une photo sur un fond uni.",
+  "3D model made ({size} MB). {summary}": "Modèle 3D créé ({size} Mo). {summary}"
  },
  "it": {
   "**Pieces: {kept}, {secs} s** ({gone} deleted, still here to restore).": "**Pezzi: {kept}, {secs} s** ({gone} eliminati, ancora qui da ripristinare).",
@@ -324,7 +344,17 @@
   "This Space has no GPU: on its CPU it sharpens pictures and videos up to {max} seconds.": "Questo Space non ha una GPU: sulla sua CPU rende più nitide immagini e video fino a {max} secondi.",
   "This Space has no GPU: here it only sharpens pictures and short videos (Upscale).": "Questo Space non ha una GPU: qui rende più nitide solo immagini e video brevi (Upscale).",
   "CPU time: {secs} s ({mins} min) in {calls} calls": "Tempo CPU: {secs} s ({mins} min) in {calls} chiamate",
-  "CPU time: {secs} s": "Tempo CPU: {secs} s"
+  "CPU time: {secs} s": "Tempo CPU: {secs} s",
+  "Add a photo of the product.": "Aggiungi una foto del prodotto.",
+  "The 3D model maker is still being set up on this Space. Try again in a few minutes.": "Il generatore di modelli 3D è ancora in preparazione su questo Space. Riprova tra qualche minuto.",
+  "Preparing a solid stand-in for the glass…": "Preparo un sostituto opaco per il vetro…",
+  "Sharpening the photo…": "Aumento la nitidezza della foto…",
+  "Putting the product on a plain backdrop…": "Metto il prodotto su uno sfondo uniforme…",
+  "Building the 3D model…": "Creo il modello 3D…",
+  "The model came out flat. Trying once more…": "Il modello è uscito piatto. Riprovo una volta…",
+  "The 3D model came out flat. Try a photo of the whole product on a plain background.": "Il modello 3D è uscito piatto. Prova con una foto del prodotto intero su uno sfondo uniforme.",
+  "Could not tell the product from its background. Try a photo on a plain background.": "Non è stato possibile distinguere il prodotto dallo sfondo. Prova con una foto su uno sfondo uniforme.",
+  "3D model made ({size} MB). {summary}": "Modello 3D creato ({size} MB). {summary}"
  },
  "pt": {
   "**Pieces: {kept}, {secs} s** ({gone} deleted, still here to restore).": "**Pedaços: {kept}, {secs} s** ({gone} apagados, ainda aqui para restaurar).",
@@ -433,7 +463,17 @@
   "This Space has no GPU: on its CPU it sharpens pictures and videos up to {max} seconds.": "Este Space não tem GPU: no seu CPU ele dá nitidez a imagens e vídeos de até {max} segundos.",
   "This Space has no GPU: here it only sharpens pictures and short videos (Upscale).": "Este Space não tem GPU: aqui ele apenas deixa mais nítidas imagens e vídeos curtos (Upscale).",
   "CPU time: {secs} s ({mins} min) in {calls} calls": "Tempo de CPU: {secs} s ({mins} min) em {calls} chamadas",
-  "CPU time: {secs} s": "Tempo de CPU: {secs} s"
+  "CPU time: {secs} s": "Tempo de CPU: {secs} s",
+  "Add a photo of the product.": "Adicione uma foto do produto.",
+  "The 3D model maker is still being set up on this Space. Try again in a few minutes.": "O gerador de modelos 3D ainda está sendo preparado neste Space. Tente de novo em alguns minutos.",
+  "Preparing a solid stand-in for the glass…": "Preparando um substituto opaco para o vidro…",
+  "Sharpening the photo…": "Aumentando a nitidez da foto…",
+  "Putting the product on a plain backdrop…": "Colocando o produto em um fundo liso…",
+  "Building the 3D model…": "Criando o modelo 3D…",
+  "The model came out flat. Trying once more…": "O modelo saiu plano. Tentando mais uma vez…",
+  "The 3D model came out flat. Try a photo of the whole product on a plain background.": "O modelo 3D saiu plano. Tente uma foto do produto inteiro em um fundo liso.",
+  "Could not tell the product from its background. Try a photo on a plain background.": "Não foi possível separar o produto do fundo. Tente uma foto em um fundo liso.",
+  "3D model made ({size} MB). {summary}": "Modelo 3D criado ({size} MB). {summary}"
  },
  "hi": {
   "**Pieces: {kept}, {secs} s** ({gone} deleted, still here to restore).": "**टुकड़े: {kept}, {secs} s** ({gone} हटाए गए, वापस लाने के लिए अभी यहीं हैं)।",
@@ -542,7 +582,17 @@
   "This Space has no GPU: on its CPU it sharpens pictures and videos up to {max} seconds.": "इस Space में GPU नहीं है: अपने CPU पर यह तस्वीरें और {max} सेकंड तक के वीडियो शार्प करता है।",
   "This Space has no GPU: here it only sharpens pictures and short videos (Upscale).": "इस Space में GPU नहीं है: यहाँ यह केवल तस्वीरों और छोटे वीडियो को शार्प करता है (Upscale)।",
   "CPU time: {secs} s ({mins} min) in {calls} calls": "CPU समय: {secs} s ({mins} मिनट), {calls} कॉल में",
-  "CPU time: {secs} s": "CPU समय: {secs} s"
+  "CPU time: {secs} s": "CPU समय: {secs} s",
+  "Add a photo of the product.": "उत्पाद की एक तस्वीर जोड़ें।",
+  "The 3D model maker is still being set up on this Space. Try again in a few minutes.": "इस Space पर 3D मॉडल बनाने वाला अभी तैयार हो रहा है। कुछ मिनट बाद फिर कोशिश करें।",
+  "Preparing a solid stand-in for the glass…": "काँच की जगह एक ठोस रूप तैयार हो रहा है…",
+  "Sharpening the photo…": "तस्वीर को साफ़ किया जा रहा है…",
+  "Putting the product on a plain backdrop…": "उत्पाद को सादे बैकग्राउंड पर रखा जा रहा है…",
+  "Building the 3D model…": "3D मॉडल बनाया जा रहा है…",
+  "The model came out flat. Trying once more…": "मॉडल चपटा बना। एक बार और कोशिश हो रही है…",
+  "The 3D model came out flat. Try a photo of the whole product on a plain background.": "3D मॉडल चपटा बना। सादे बैकग्राउंड पर पूरे उत्पाद की तस्वीर आज़माएँ।",
+  "Could not tell the product from its background. Try a photo on a plain background.": "उत्पाद को उसके बैकग्राउंड से अलग नहीं किया जा सका। सादे बैकग्राउंड वाली तस्वीर आज़माएँ।",
+  "3D model made ({size} MB). {summary}": "3D मॉडल बन गया ({size} MB)। {summary}"
  },
  "ja": {
   "**Pieces: {kept}, {secs} s** ({gone} deleted, still here to restore).": "**ピース: {kept} 個、{secs} 秒**（削除 {gone} 個、ここから元に戻せます）。",
@@ -651,7 +701,17 @@
   "This Space has no GPU: on its CPU it sharpens pictures and videos up to {max} seconds.": "この Space には GPU がありません。CPU では画像と {max} 秒までの動画をシャープにします。",
   "This Space has no GPU: here it only sharpens pictures and short videos (Upscale).": "この Space には GPU がありません。ここでは画像と短い動画の鮮明化(Upscale)のみ行えます。",
   "CPU time: {secs} s ({mins} min) in {calls} calls": "CPU 時間: {secs} 秒（{mins} 分）、{calls} 回の呼び出し",
-  "CPU time: {secs} s": "CPU 時間: {secs} 秒"
+  "CPU time: {secs} s": "CPU 時間: {secs} 秒",
+  "Add a photo of the product.": "商品の写真を追加してください。",
+  "The 3D model maker is still being set up on this Space. Try again in a few minutes.": "このSpaceでは3Dモデル作成の準備がまだ終わっていません。数分後にもう一度お試しください。",
+  "Preparing a solid stand-in for the glass…": "ガラスの代わりになる不透明な形を準備しています…",
+  "Sharpening the photo…": "写真を鮮明にしています…",
+  "Putting the product on a plain backdrop…": "商品を無地の背景に置いています…",
+  "Building the 3D model…": "3Dモデルを作成しています…",
+  "The model came out flat. Trying once more…": "モデルが平らになりました。もう一度試します…",
+  "The 3D model came out flat. Try a photo of the whole product on a plain background.": "3Dモデルが平らになりました。無地の背景で商品全体が写った写真をお試しください。",
+  "Could not tell the product from its background. Try a photo on a plain background.": "商品と背景を区別できませんでした。無地の背景の写真をお試しください。",
+  "3D model made ({size} MB). {summary}": "3Dモデルができました（{size} MB）。{summary}"
  },
  "zh": {
   "**Pieces: {kept}, {secs} s** ({gone} deleted, still here to restore).": "**片段：{kept} 个，{secs} 秒**（已删除 {gone} 个，仍可在这里恢复）。",
@@ -760,6 +820,16 @@
   "This Space has no GPU: on its CPU it sharpens pictures and videos up to {max} seconds.": "此 Space 没有 GPU：在 CPU 上只能锐化图片和不超过 {max} 秒的视频。",
   "This Space has no GPU: here it only sharpens pictures and short videos (Upscale).": "此 Space 没有 GPU:这里只能锐化图片和短视频(Upscale)。",
   "CPU time: {secs} s ({mins} min) in {calls} calls": "CPU 时间：{secs} 秒（{mins} 分钟），共 {calls} 次调用",
-  "CPU time: {secs} s": "CPU 时间：{secs} 秒"
+  "CPU time: {secs} s": "CPU 时间：{secs} 秒",
+  "Add a photo of the product.": "请添加一张产品照片。",
+  "The 3D model maker is still being set up on this Space. Try again in a few minutes.": "此 Space 上的 3D 模型生成器仍在准备中。请几分钟后再试。",
+  "Preparing a solid stand-in for the glass…": "正在为玻璃准备不透明的替代形状…",
+  "Sharpening the photo…": "正在锐化照片…",
+  "Putting the product on a plain backdrop…": "正在把产品放到纯色背景上…",
+  "Building the 3D model…": "正在生成 3D 模型…",
+  "The model came out flat. Trying once more…": "模型是扁平的。正在再试一次…",
+  "The 3D model came out flat. Try a photo of the whole product on a plain background.": "3D 模型是扁平的。请换一张纯色背景、拍到整个产品的照片。",
+  "Could not tell the product from its background. Try a photo on a plain background.": "无法把产品和背景分开。请换一张纯色背景的照片。",
+  "3D model made ({size} MB). {summary}": "3D 模型已生成（{size} MB）。{summary}"
  }
 }

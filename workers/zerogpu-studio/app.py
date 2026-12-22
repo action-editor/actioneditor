@@ -45,6 +45,7 @@ import gradio as gr
 from huggingface_hub import HfApi, hf_hub_download
 
 import blender as BLENDER
+import product_mesh as MESH
 from look import CSS as LOOK_CSS
 from look import HEAD as LOOK_HEAD
 from look import theme as look_theme
@@ -271,6 +272,9 @@ setup()
 # Rooms and object bakes run Blender on this Space's CPU (blender.py): it downloads in the background.
 BLENDER.start_download()
 BOOT["blender"] = BLENDER.STATE
+# A product's 3D model (TRELLIS v1, product_mesh.py): its pinned code and weights, where there is a card to run it.
+if HAS_GPU:
+    BOOT["mesh"] = MESH.setup(COMFY)
 
 sys.path.insert(0, COMFY)
 os.chdir(COMFY)
@@ -309,6 +313,9 @@ sys.argv = [
     "--disable-cuda-malloc",
     "--disable-nvml-pressure",
     "--disable-all-custom-nodes",
+    # xformers is installed for TRELLIS (product_mesh.py) alone: ComfyUI would take it for every model's attention,
+    # and it has no float32 attention for the ZeroGPU card. ComfyUI keeps torch's own, as before.
+    "--disable-xformers",
     "--gpu-only" if HAS_GPU else "--cpu",
     "--cache-none",
     # No prompt or workflow written inside the pictures and videos it saves: a shared file would carry it.
@@ -1957,6 +1964,107 @@ def upscale(video, image, scale, budget, run=None):
     shutil.rmtree(work, ignore_errors=True)
     yield dest, None, say("Upscaled to {size}. {summary}", size=f"{tw}×{th}", summary=run.summary())
 
+# ── a product's 3D model from one photo (API kind "product_mesh", the 3D model tab): TRELLIS v1 as the GPU boxes
+# make it. product_mesh.py runs the boxes' own node and after-steps; this is the order a box works in
+# (workers/ai-image-video/src/comfy-jobs.mjs runProductMeshJob and buildTrellisMesh).
+
+MESH_NODE_EXE = os.environ.get("GRADIO_NODE_PATH") or shutil.which("node") or "node"
+
+
+def _through(gen):
+    """An inner job's generator run inside this one: its pauses (Waiting) pass up, and its last answer comes back."""
+    last = None
+    for out in gen:
+        if isinstance(out, Waiting):
+            yield out
+        else:
+            last = out
+    return last
+
+
+def _klein_redraw(run, src, prompt, step):
+    """The box's flux2_klein_edit: the picture drawn again to the prompt, at its own shape. Returns the new picture."""
+    w, h = same_size_as(src)
+    g, outs = klein_graph(prompt, 1, w, h, run.prefix(step), refs=[stage(src)])
+    yield from run.gpu_wait(g, outs, 15, step)
+    return files(run.prefix(step), ".png")[-1]
+
+
+def _mesh_pass(run, src, plate, step):
+    """The node once: its model call on the card, the rest on this Space's CPU. Returns the node's GLB."""
+    try:
+        cond, seed = MESH.conditioned(src, plate)
+    except Exception as err:  # noqa: BLE001
+        if type(err).__name__ == "NoPlainBackdrop":
+            raise gr.Error(say("Could not tell the product from its background. Try a photo on a plain background.")) from err
+        raise
+    got = {}
+
+    def call(reserve):
+        verts, faces, colors, took = MESH.gpu_mesh(cond, seed, reserve)
+        got["arrays"] = (verts, faces, colors)
+        return took
+
+    yield from run.gpu_wait(None, None, 30, step, call=call)
+    t = time.time()
+    out = MESH.build_glb(src, plate, got["arrays"], os.path.join(OUT, "zg", f"{run.id}_{step}_raw.glb"))
+    run.log.append(f"{step} bake: {time.time() - t:.0f} s on the CPU")
+    return out
+
+
+def product_mesh(image, clear_glass, budget, run=None):
+    """A photo of one product → its 3D model (.glb). Yields (model, file, status)."""
+    run = run or Run(budget)
+    if not image:
+        raise gr.Error(say("Add a photo of the product."))
+    if not MESH.STATE.get("ready"):
+        raise gr.Error(say("The 3D model maker is still being set up on this Space. Try again in a few minutes."))
+    from PIL import Image
+
+    src = image
+    if clear_glass:
+        yield None, None, say("Preparing a solid stand-in for the glass…")
+        src = yield from _klein_redraw(run, src, MESH.GLASS_STANDIN_PROMPT, "glass")
+    with Image.open(src) as im:
+        scale = MESH.still_scale(*im.size)
+    if scale:
+        yield None, None, say("Sharpening the photo…")
+        try:
+            sharper = yield from _through(upscale(None, src, scale, None, run=run))
+            if sharper and sharper[1]:
+                src = sharper[1]
+        except Stopped:
+            raise
+        except Exception as err:  # noqa: BLE001
+            # As on a box: a photo that cannot be sharpened is used as it is.
+            log.warning("product_mesh: sharpening skipped: %s", err)
+    if not MESH.has_plain_backdrop(src):
+        yield None, None, say("Putting the product on a plain backdrop…")
+        src = yield from _klein_redraw(run, src, MESH.PLAIN_BACKDROP_PROMPT, "backdrop")
+    yield None, None, say("Building the 3D model…")
+    raw = yield from _mesh_pass(run, src, "", "mesh")
+    solid_path = os.path.join(OUT, "zg", f"{run.id}_mesh_solid.glb")
+    try:
+        solid = MESH.post("solidify", raw, solid_path, MESH_NODE_EXE)
+        median = (solid.get("plate") or {}).get("foregroundMedian")
+        if solid["husk"] and median is not None and median < MESH.DARK_SUBJECT_MEDIAN:
+            # A dark product on the light plate can come out as a flat card: once more on the other plate.
+            yield None, None, say("The model came out flat. Trying once more…")
+            raw = yield from _mesh_pass(run, src, "flip", "mesh2")
+            again_path = os.path.join(OUT, "zg", f"{run.id}_mesh2_solid.glb")
+            again = MESH.post("solidify", raw, again_path, MESH_NODE_EXE)
+            if not again["husk"]:
+                solid, solid_path = again, again_path
+        if solid["rejects"]:
+            raise gr.Error(say("The 3D model came out flat. Try a photo of the whole product on a plain background."))
+        final = os.path.join(OUT, "zg", f"{run.id}_model.glb")
+        MESH.post("finish", solid_path, final, MESH_NODE_EXE)
+    except RuntimeError as err:
+        raise gr.Error(f"3D model: {err}") from err
+    _drop(glob.glob(os.path.join(OUT, "zg", f"{run.id}_mesh*.glb")))
+    yield final, final, say("3D model made ({size} MB). {summary}", size=f"{os.path.getsize(final) / 1e6:.1f}", summary=run.summary())
+
+
 def logged(fn):
     """Log a handler's traceback and show its message; Gradio hides both by default."""
     import functools
@@ -2237,7 +2345,8 @@ NEW_BUCKET_URL = "https://huggingface.co/new-bucket"
 
 # ── Past jobs: the jobs saved in the picked bucket, seen again and opened in their tab ─────────────────────────────
 
-KIND_TAB = {"image": "ae_tab_image", "edit": "ae_tab_edit", "video": "ae_tab_video", "talk": "ae_tab_talking", "interview": "ae_tab_interview"}
+KIND_TAB = {"image": "ae_tab_image", "edit": "ae_tab_edit", "video": "ae_tab_video", "talk": "ae_tab_talking", "interview": "ae_tab_interview",
+            "upscale": "ae_tab_upscale", "product_mesh": "ae_tab_mesh"}
 JOB_FOLDER = re.compile(r"^(\d{4}-\d{2}-\d{2})/(\d{6})-([a-z_]+)-([0-9a-f]+)/")
 PAST_DIR = os.path.join(OUT, "zg", "past")
 PAST_LIST_MAX = 50
@@ -2868,7 +2977,9 @@ def _job_generator(kind, p, run):
         return make_room(p.get("room"), run)
     if kind == "object_bake":
         return bake_object(_fetch_for(run, p.get("source"), "model"), p.get("ops"), run)
-    raise gr.Error("kind is one of: image, edit, video, talk, interview, upscale, room, object_bake")
+    if kind == "product_mesh":
+        return product_mesh(_fetch_for(run, p.get("image"), "image"), bool(p.get("clear_glass")), p.get("budget", 5), run=run)
+    raise gr.Error("kind is one of: image, edit, video, talk, interview, upscale, room, object_bake, product_mesh")
 
 
 # ── rooms and object bakes: Blender on this Space's CPU (blender.py), no GPU call, so no ZeroGPU minutes.
@@ -2966,7 +3077,7 @@ def api_start(kind: str, params: dict, request: gr.Request = None) -> dict:
     """Start an image, video, talking clip, street interview or upscale on this Space's ZeroGPU, billed to the caller's Hugging Face account, or a 3D room or object bake in Blender on its CPU (no GPU minutes). Returns {"job": id}: then call step_job with that id until "done" is true (each step is at most one GPU call). Pictures and sounds are https links.
 
     Args:
-        kind: One of image, edit, video, talk, interview, upscale, room, object_bake.
+        kind: One of image, edit, video, talk, interview, upscale, room, object_bake, product_mesh.
         params: The job's settings. image: prompt, model ("qwen" or "klein"), size ("9:16", "2:3", "4:5", "3:4", "1:1", "3:2", "4:3", "16:9" or "21:9"), negative, seed. edit: prompt, images (up to 3 links), model ("qwen" or "klein"), size ("same", the default: picture 1's shape; or a ratio as for image), seed. video: prompt, start_image (link, optional), model ("a14b" or "Fast"), size ("Landscape 480p", "Portrait 480p", "Landscape 720p", "Portrait 720p"), seconds (5 to 60), piece ("5 s" or "2.5 s"), seed. talk: image (link), text (or audio, a link), voice (a Kokoro voice in 8 languages, such as af_heart, bm_george, ef_dora, ff_siwis, jf_alpha, zf_xiaobei), language (the text's: en, es, fr, it, pt, hi, ja, zh, or auto), translate (default true: text in another language than the voice's is translated to it first), prompt, shape ("Landscape" or "Portrait"), quality ("Fast" or "Standard"). interview: script (lines "A: ..." and "B: ..."), left, right, place (descriptions) or left_image, right_image, place_image (links), voice_a, voice_b, language, translate (each line goes into its speaker's voice language), shape. upscale: video (link, up to 60 s) or image (link), scale (1.1 to 4; Real-ESRGAN, long side at most 3840). room: room ({sizeMeters: {x, y, z} in metres, photos: [{url, face}] with face PosZ, NegZ, PosX, NegX, floor or ceiling, name, kind ("room", "stairwell" or "shaft"), storey}); a .glb photo-mapped box, the photos used as given (fix them first with edit jobs). object_bake: source (link to a .glb, up to 40 MB), ops (any of recenter, unitScale, flipY, decimate, reexport; default recenter and unitScale). Any kind: budget (most GPU minutes to use), save (true keeps results in a private bucket of the caller's), save_inputs, save_settings, bucket ("name/bucket").
     """
     hear(None)
@@ -3154,6 +3265,7 @@ print(r["status"], r["files"])
 | `upscale` | `video` (URL, up to 60 s, sound kept) or `image` (URL), `scale` 2 (1.1 to 4; Real-ESRGAN, long side at most 3840), `budget` 10 |
 | `room` | `room`: `sizeMeters` {{x, y, z}} in metres, `photos` [{{url, face}}] (face PosZ \\| NegZ \\| PosX \\| NegX \\| floor \\| ceiling), `name`, `kind` room \\| stairwell \\| shaft, `storey`. A photo-mapped box as a .glb, built in Blender on this Space's CPU: no GPU minutes. Photos are used as given; straighten or fill them first with `edit` jobs |
 | `object_bake` | `source` (URL of a .glb, up to 40 MB), `ops` recenter, unitScale (any of recenter \\| unitScale \\| flipY \\| decimate \\| reexport). Blender on the CPU, no GPU minutes |
+| `product_mesh` | `image` (URL of a photo of one product), `clear_glass` false (true for clear glass or see-through packaging), `budget` 5. A 3D model as a .glb, made with TRELLIS as Action Editor's GPU machines make it: about a minute of GPU time, the texture baked on the CPU |
 
 Pictures and sounds are given as **https URLs**. A file this Space made (from `files`) can be passed straight back in.
 `budget` is the most GPU minutes the job may use: a job that would go past it stops the same way and keeps what is
@@ -3424,6 +3536,20 @@ with gr.Blocks(title="Action Editor Studio · ZeroGPU", theme=look_theme(), css=
                     up_pic = gr.Image(type="filepath", label=T("ae_image"))
                     up_info = gr.Markdown()
             wire(up_go, upscale, [up_video, up_image, up_scale, up_budget], [up_out, up_pic, up_info], "upscale")
+
+        with gr.Tab(T("ae_tab_mesh"), id="mesh"):
+            tmd(T("ae_mesh_intro"))
+            with gr.Row():
+                with gr.Column():
+                    mesh_photo = gr.Image(type="filepath", label=T("ae_mesh_photo"))
+                    mesh_glass = gr.Checkbox(label=T("ae_mesh_glass"), value=False)
+                    mesh_budget = gr.Number(label=T("ae_budget"), value=5)
+                    mesh_go = gr.Button(T("ae_mesh_go"), variant="primary")
+                with gr.Column():
+                    mesh_view = gr.Model3D(label=T("ae_mesh_view"))
+                    mesh_file = gr.File(label=T("ae_mesh_file"), interactive=False)
+                    mesh_info = gr.Markdown()
+            wire(mesh_go, product_mesh, [mesh_photo, mesh_glass, mesh_budget], [mesh_view, mesh_file, mesh_info], "product_mesh")
 
         with gr.Tab(T("ae_tab_past"), id="past"):
             tmd(T("ae_past_help"))

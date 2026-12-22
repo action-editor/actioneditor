@@ -128,7 +128,14 @@
     "ae_up_video": "A video (up to 60 seconds)",
     "ae_up_picture": "Or a picture",
     "ae_up_scale": "Times larger",
-    "ae_up_go": "Upscale"
+    "ae_up_go": "Upscale",
+    "ae_tab_mesh": "3D model",
+    "ae_mesh_intro": "A photo of one product becomes a 3D model (.glb) with TRELLIS, made the way Action Editor's GPU machines make it: about a minute of your own GPU time. A photo on a plain background works best; any other is drawn again on one first.",
+    "ae_mesh_photo": "Photo of the product",
+    "ae_mesh_glass": "Clear glass or see-through packaging",
+    "ae_mesh_go": "Make the 3D model",
+    "ae_mesh_view": "3D model",
+    "ae_mesh_file": "Model file (.glb)"
   },
   "es": {
     "ae_title": "Action Editor Studio · ZeroGPU",
@@ -259,7 +266,14 @@
     "ae_up_video": "Un vídeo (hasta 60 segundos)",
     "ae_up_picture": "O una imagen",
     "ae_up_scale": "Veces más grande",
-    "ae_up_go": "Ampliar"
+    "ae_up_go": "Ampliar",
+    "ae_tab_mesh": "Modelo 3D",
+    "ae_mesh_intro": "La foto de un producto se convierte en un modelo 3D (.glb) con TRELLIS, hecho como lo hacen las máquinas con GPU de Action Editor: cerca de un minuto de tu propio tiempo de GPU. Una foto sobre un fondo liso funciona mejor; cualquier otra se vuelve a dibujar primero sobre uno.",
+    "ae_mesh_photo": "Foto del producto",
+    "ae_mesh_glass": "Vidrio transparente o envase translúcido",
+    "ae_mesh_go": "Crear el modelo 3D",
+    "ae_mesh_view": "Modelo 3D",
+    "ae_mesh_file": "Archivo del modelo (.glb)"
   },
   "fr": {
     "ae_title": "Action Editor Studio · ZeroGPU",
@@ -390,7 +404,14 @@
     "ae_up_video": "Une vidéo (jusqu'à 60 secondes)",
     "ae_up_picture": "Ou une image",
     "ae_up_scale": "Fois plus grand",
-    "ae_up_go": "Agrandir"
+    "ae_up_go": "Agrandir",
+    "ae_tab_mesh": "Modèle 3D",
+    "ae_mesh_intro": "La photo d'un produit devient un modèle 3D (.glb) avec TRELLIS, fait comme le font les machines GPU d'Action Editor : environ une minute de votre propre temps GPU. Une photo sur fond uni convient le mieux ; toute autre est d'abord redessinée sur un fond uni.",
+    "ae_mesh_photo": "Photo du produit",
+    "ae_mesh_glass": "Verre transparent ou emballage translucide",
+    "ae_mesh_go": "Créer le modèle 3D",
+    "ae_mesh_view": "Modèle 3D",
+    "ae_mesh_file": "Fichier du modèle (.glb)"
   },
   "it": {
     "ae_title": "Action Editor Studio · ZeroGPU",
@@ -521,7 +542,14 @@
     "ae_up_video": "Un video (fino a 60 secondi)",
     "ae_up_picture": "Oppure un'immagine",
     "ae_up_scale": "Volte più grande",
-    "ae_up_go": "Ingrandisci"
+    "ae_up_go": "Ingrandisci",
+    "ae_tab_mesh": "Modello 3D",
+    "ae_mesh_intro": "La foto di un prodotto diventa un modello 3D (.glb) con TRELLIS, fatto come lo fanno le macchine GPU di Action Editor: circa un minuto del tuo tempo GPU. Una foto su sfondo uniforme funziona meglio; qualsiasi altra viene prima ridisegnata su uno sfondo uniforme.",
+    "ae_mesh_photo": "Foto del prodotto",
+    "ae_mesh_glass": "Vetro trasparente o confezione traslucida",
+    "ae_mesh_go": "Crea il modello 3D",
+    "ae_mesh_view": "Modello 3D",
+    "ae_mesh_file": "File del modello (.glb)"
   },
   "pt": {
     "ae_title": "Action Editor Studio · ZeroGPU",
@@ -652,7 +680,14 @@
     "ae_up_video": "Um vídeo (até 60 segundos)",
     "ae_up_picture": "Ou uma imagem",
     "ae_up_scale": "Vezes maior",
-    "ae_up_go": "Ampliar"
+    "ae_up_go": "Ampliar",
+    "ae_tab_mesh": "Modelo 3D",
+    "ae_mesh_intro": "A foto de um produto vira um modelo 3D (.glb) com o TRELLIS, feito como as máquinas com GPU do Action Editor o fazem: cerca de um minuto do seu próprio tempo de GPU. Uma foto em fundo liso funciona melhor; qualquer outra é primeiro redesenhada sobre um.",
+    "ae_mesh_photo": "Foto do produto",
+    "ae_mesh_glass": "Vidro transparente ou embalagem translúcida",
+    "ae_mesh_go": "Criar o modelo 3D",
+    "ae_mesh_view": "Modelo 3D",
+    "ae_mesh_file": "Arquivo do modelo (.glb)"
   },
   "hi": {
     "ae_title": "Action Editor Studio · ZeroGPU",
@@ -783,7 +818,14 @@
     "ae_up_video": "एक वीडियो (60 सेकंड तक)",
     "ae_up_picture": "या एक तस्वीर",
     "ae_up_scale": "कितने गुना बड़ा",
-    "ae_up_go": "बड़ा करें"
+    "ae_up_go": "बड़ा करें",
+    "ae_tab_mesh": "3D मॉडल",
+    "ae_mesh_intro": "एक उत्पाद की तस्वीर TRELLIS से 3D मॉडल (.glb) बनती है, वैसे ही जैसे Action Editor की GPU मशीनें बनाती हैं: आपके अपने GPU समय का लगभग एक मिनट। सादे बैकग्राउंड वाली तस्वीर सबसे अच्छा काम करती है; कोई और तस्वीर पहले सादे बैकग्राउंड पर दोबारा बनाई जाती है।",
+    "ae_mesh_photo": "उत्पाद की तस्वीर",
+    "ae_mesh_glass": "पारदर्शी काँच या आर-पार दिखने वाली पैकेजिंग",
+    "ae_mesh_go": "3D मॉडल बनाएँ",
+    "ae_mesh_view": "3D मॉडल",
+    "ae_mesh_file": "मॉडल फ़ाइल (.glb)"
   },
   "ja": {
     "ae_title": "Action Editor Studio · ZeroGPU",
@@ -914,7 +956,14 @@
     "ae_up_video": "動画（60 秒まで）",
     "ae_up_picture": "または画像",
     "ae_up_scale": "拡大倍率",
-    "ae_up_go": "高解像度化"
+    "ae_up_go": "高解像度化",
+    "ae_tab_mesh": "3Dモデル",
+    "ae_mesh_intro": "商品1点の写真が、TRELLISで3Dモデル（.glb）になります。Action EditorのGPUマシンと同じ作り方で、ご自身のGPU時間を約1分使います。無地の背景の写真が最適です。それ以外の写真は、まず無地の背景に描き直されます。",
+    "ae_mesh_photo": "商品の写真",
+    "ae_mesh_glass": "透明なガラスや透ける包装",
+    "ae_mesh_go": "3Dモデルを作る",
+    "ae_mesh_view": "3Dモデル",
+    "ae_mesh_file": "モデルファイル（.glb）"
   },
   "zh": {
     "ae_title": "Action Editor Studio · ZeroGPU",
@@ -1045,6 +1094,13 @@
     "ae_up_video": "一段视频（最长 60 秒）",
     "ae_up_picture": "或一张图片",
     "ae_up_scale": "放大倍数",
-    "ae_up_go": "放大"
+    "ae_up_go": "放大",
+    "ae_tab_mesh": "3D 模型",
+    "ae_mesh_intro": "一张产品照片会用 TRELLIS 变成 3D 模型（.glb），做法与 Action Editor 的 GPU 机器相同：大约用掉你自己一分钟的 GPU 时间。纯色背景的照片效果最好；其他照片会先重绘到纯色背景上。",
+    "ae_mesh_photo": "产品照片",
+    "ae_mesh_glass": "透明玻璃或透明包装",
+    "ae_mesh_go": "生成 3D 模型",
+    "ae_mesh_view": "3D 模型",
+    "ae_mesh_file": "模型文件（.glb）"
   }
 }

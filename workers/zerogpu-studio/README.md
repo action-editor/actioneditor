@@ -26,6 +26,15 @@ photo-mapped box from a room's size and wall photos (straighten or fill the phot
 a separate program, downloaded from download.blender.org when the Space starts; its source is at
 https://download.blender.org/source/.
 
+A product's 3D model (`product_mesh`, the 3D model tab) is made from one photo with TRELLIS, the way Action
+Editor's GPU machines make it: clear glass gets a solid stand-in first if you tick it, a small photo is sharpened, a
+photo with no plain backdrop is drawn again on one (FLUX.2 klein), then one GPU call of about a minute makes the mesh.
+Unwrapping it, baking its texture and closing its back run on the Space's CPU, so they use no GPU minutes. The
+result is a `.glb`. Code: microsoft/TRELLIS (MIT, commit `193e050`) with FlexiCubes (Apache-2.0), TRELLIS-image-large
+weights (MIT), DINOv2 ViT-L/14-reg (Apache-2.0), spconv (Apache-2.0) and xformers (BSD-3-Clause). Only the mesh is
+made: TRELLIS' renderers with non-commercial licences (nvdiffrast, diffoctreerast, diff-gaussian-rasterization) and
+kaolin are not installed and are blocked from loading.
+
 Long work runs as many short GPU calls (2.5 s or 5 s of video each), so a
 30-second video or a whole interview fits within ZeroGPU's per-call limit.
 Each result shows the GPU seconds it used. A long job can be paused after any piece, resumed

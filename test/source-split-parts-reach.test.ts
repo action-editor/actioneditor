@@ -273,6 +273,8 @@ test("a transcript row is claimed only with the reach that reads it; another acc
 		assert.deepEqual(await transcriptWriteVerdict(writeOf({ provider, fileId, parts: manifestOf([fileId, `${U}/my-files/b.mp4`], [0, 600]) }), deps), { ok: true, reach: "path" });
 		assert.deepEqual(asked, []);
 	}
+	// Included Storage is gone, and "IncludedStorage" here is deliberate: an old row of it is still
+	// claimed only with reach (CLAIMED_WITH_REACH), and its path gives none, the writer's own included.
 	{
 		const { deps } = verdictDeps();
 		const theirs = `${V}/included/talk.mp4`;
@@ -295,6 +297,7 @@ test("a transcript row is claimed only with the reach that reads it; another acc
 		assert.equal((await transcriptWriteVerdict(writeOf({ provider }), nothing.deps)).ok, false);
 	}
 	// My Files and campaign media have no source to stand in: holdsSource is never asked.
+	// Nor has an old Included Storage row (deliberate: the provider is no longer written).
 	for (const provider of [SS, "Campaign", "IncludedStorage"]) {
 		const { deps, asked } = verdictDeps({ holds: true });
 		assert.equal((await transcriptWriteVerdict(writeOf({ provider }), deps)).ok, false);
