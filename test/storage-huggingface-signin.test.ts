@@ -532,6 +532,10 @@ test("upload relay: an agent's bytes are sent on with the ticket's token to its 
 
 test("wiring: an agent is handed the relay and the training form sends as any page; the callback page forwards a storage sign-in; the server build swaps the hasher", () => {
 	const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+	// The lesson form's folder reaches the storage under the name every storage reads (it once went as `folder`, and the video landed at the top of the bucket).
+	const lessonPlace = read("lib/training/admin.ts").match(/parseLocation\(\{[\s\S]*?\}\)/)?.[0] ?? "";
+	assert.match(lessonPlace, /prefix: typeof body\.folder/);
+	assert.doesNotMatch(lessonPlace, /\bfolder:/);
 	const sources = read("lib/mcp/tools/sources.ts");
 	assert.match(sources, /if \(isXetUpload\(offer\)\) \{\s*const relay = xetRelayOf\(offer\);[\s\S]{0,120}if \(!relay \|\| sizeBytes > relay\.maxBytes\) \{\s*throw new McpToolError\(/);
 	assert.match(sources, /requireAppOrigin\(\{\}, "Upload addresses"\)\}\$\{relay\.path\}/);

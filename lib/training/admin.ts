@@ -193,9 +193,10 @@ export async function lessonVideoUpload(
 	const got = await connectionWriter(getServiceSupabase(), ownerId, provider, connectionId);
 	if (!got) throw new TrainingInputError("That storage connection is not yours or no longer works.");
 	// Where in that storage: the bucket (Hugging Face, S3) and a folder, "training" when none is given.
+	// Every storage reads the folder as `prefix`: under another name the video landed at the top of the bucket.
 	const { location } = got.writer.parseLocation({
 		bucket: typeof body.bucket === "string" ? body.bucket : undefined,
-		folder: typeof body.folder === "string" && body.folder.trim() ? body.folder : "training",
+		prefix: typeof body.folder === "string" && body.folder.trim() ? body.folder : "training",
 	});
 	const direct = await got.writer.directUpload(got.creds, location, { name: `${lessonId}-${Date.now()}-${name}`, contentType });
 	// Whatever shape the storage offers (a PUT, a form, Hugging Face's chunked upload): the tab sends it with sendDirectUpload.
