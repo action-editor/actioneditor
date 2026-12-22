@@ -737,3 +737,30 @@ test("My Files names the folder of the person's own it shows, in every source li
 		assert.match(readFileSync(p, "utf8"), /myFilesHome\s*\?/, p);
 	}
 });
+
+test("wiring: an offer into the shared HighLevel location checks the cap; an agent's upload goes to My Files; an export's ledger row is awaited", async () => {
+	const { readFileSync } = await import("node:fs");
+	const read = (p: string) => readFileSync(p, "utf8");
+
+	// Exports and an agent's upload address reach HighLevel through offerUpload:
+	// without a cap check there a full account kept filling (found live 2026-12-22).
+	const hl = read("integrations/highlevel/storage.ts");
+	const offer = hl.slice(hl.indexOf("async offerUpload("), hl.indexOf("async deleteObject("));
+	assert.match(offer, /assertStorageRoom\(\{[\s\S]*destination: "shared_ghl"/);
+	assert.match(offer, /if \(shared\) await roomInShared\(\);/);
+	// The shared location as the fallback of a linked one is checked too.
+	assert.match(offer, /await roomInShared\(\);\s*return \{ \.\.\.\(await resolveGhlUploadHandoff\(\{ internalUserId: request\.userId, locationId: requireSharedGhlLocationId\(\)/);
+
+	// The agent's upload address is My Files' (the shared folder), never a location the account linked.
+	const tool = read("lib/mcp/tools/sources.ts");
+	assert.match(tool, /area: "my-files", role: "input", useOwn: false, where: "mcp\/source_upload_url"/);
+
+	// A file deleted in My Files stops counting: its ledger row is marked deleted.
+	const myFiles = read("integrations/highlevel/my-files.ts");
+	assert.match(myFiles, /await deleteHighLevelMedia\(target\.token, target\.location_id, opts\.id\);[\s\S]*?await markGhlFileDeleted\(\{ userId, locationId: target\.location_id, mediaId: id, urls: \[\] \}, "deleted in My Files"\);/);
+
+	// The confirm route's ledger write is its last work: un-awaited, the host drops it.
+	const confirm = read("lib/upload/presigned.ts");
+	assert.doesNotMatch(confirm, /void recordStorageObject/);
+	assert.equal(confirm.match(/await recordStorageObject\(/g)?.length, 2);
+});

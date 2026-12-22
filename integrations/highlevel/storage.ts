@@ -126,17 +126,35 @@ export const highLevelAccountStore: AccountStore = {
 	// location's token is never answered. A location of the account's own that
 	// can't take an upload falls back to its folder in the shared location, as
 	// the editor's upload route always has.
-	// No cap or type check here: browser uploads to HighLevel never had one.
+	// The shared location is ours, so an offer into it checks the cap as an
+	// upload does (`checkRoom`): a full account is refused here, and core hands
+	// the file to a folder of the person's own (lib/storage/account
+	// `ownWhenFull`). Exports and an agent's upload address had no check before
+	// 2026-12-22 and kept filling a full account. No type check here.
 	async offerUpload(place, request, file) {
 		const locationId = String(place.data.locationId);
 		const companyId = (place.data.companyId as string | null | undefined) ?? null;
 		const sizeBytes = file.sizeBytes > 0 ? file.sizeBytes : null;
+		const roomInShared = async () => {
+			if (request.checkRoom === false) return;
+			await assertStorageRoom({
+				userId: request.userId,
+				destination: "shared_ghl",
+				where: request.where,
+				filename: file.name,
+				contentType: file.contentType,
+				sizeBytes,
+			});
+		};
+		const shared = place.data.shared === true || locationId === sharedGhlLocationId();
+		if (shared) await roomInShared();
 		// Copied into a plain object: the handoff's interface is not a record to the offer's type.
 		try {
 			return { ...(await resolveGhlUploadHandoff({ internalUserId: request.userId, locationId, companyId, sizeBytes })) };
 		} catch (err) {
-			if (place.data.shared === true || locationId === sharedGhlLocationId()) throw err;
+			if (shared) throw err;
 			console.warn("[storage] HighLevel location handoff failed, trying the shared location:", err);
+			await roomInShared();
 			return { ...(await resolveGhlUploadHandoff({ internalUserId: request.userId, locationId: requireSharedGhlLocationId(), sizeBytes })) };
 		}
 	},

@@ -367,7 +367,10 @@ export async function handleConfirmUpload(
 	// The render row keeps the URL; the ledger keeps what a delete needs. Both,
 	// because a render can be superseded while its bytes live on. A file in the
 	// person's own storage is not ours to count or clean up.
-	if (storeLedger) void recordStorageObject({
+	// Awaited: this is the last work before the answer, and the host stops what
+	// is still running once the answer is sent (lib/util/wait-until.ts), so an
+	// un-awaited write here was never made and the export went uncounted.
+	if (storeLedger) await recordStorageObject({
 		...storeLedger.ledger,
 		userId: owner_id,
 		url: finalFileUrl,
@@ -377,7 +380,7 @@ export async function handleConfirmUpload(
 		projectId: project_id ?? null,
 		templateId: template_id ?? null,
 	});
-	else if (storageType === "ghl") void recordStorageObject({
+	else if (storageType === "ghl") await recordStorageObject({
 		userId: owner_id,
 		provider: storageType,
 		url: finalFileUrl,

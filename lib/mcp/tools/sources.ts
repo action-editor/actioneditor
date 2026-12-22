@@ -1952,8 +1952,11 @@ export const sourceTools: ToolDef[] = [
 			// install's Supabase.
 			let offered: Awaited<ReturnType<typeof offerAccountUpload>>;
 			try {
+				// useOwn: false, as the editor's My Files route: the file goes to the
+				// account's My Files folder (counted, so a full account gets a folder of
+				// its own), never to a HighLevel location the account linked.
 				offered = await offerAccountUpload(
-					{ userId: ownerId, pathPrefix: `${ownerId}/my-files`, area: "my-files", role: "input", where: "mcp/source_upload_url" },
+					{ userId: ownerId, pathPrefix: `${ownerId}/my-files`, area: "my-files", role: "input", useOwn: false, where: "mcp/source_upload_url" },
 					{ name: filename, contentType, sizeBytes },
 					{ checkType: true },
 				);

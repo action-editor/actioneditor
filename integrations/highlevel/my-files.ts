@@ -21,6 +21,7 @@ import { deleteGhlMediaWithToken } from "./media-upload";
 import { sharedStorageDestination } from "@/lib/source/file-move";
 import { MyFilesError } from "@/lib/storage/account/errors";
 import type { AccountMyFiles, MyFilesListing } from "@/lib/storage/account/types";
+import { markGhlFileDeleted } from "@/lib/storage/object-ledger";
 import { markGhlStorageChanged } from "@/lib/storage/provider-file-index";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -224,6 +225,10 @@ export const highLevelMyFiles: AccountMyFiles = {
 						(await inOwnTree(userId, target, { folderId: id }));
 		if (!mine) throw new MyFilesError(403, "That item is not in your files");
 		await deleteHighLevelMedia(target.token, target.location_id, opts.id);
+		// The ledger row is what the cap counts (lib/storage/usage.ts): left live,
+		// a deleted file kept counting and nothing here runs later to notice
+		// (found live 2026-12-22). A folder's id matches no row. Never throws.
+		await markGhlFileDeleted({ userId, locationId: target.location_id, mediaId: id, urls: [] }, "deleted in My Files");
 		// Our index of this person's files is behind until the next listing.
 		await markGhlStorageChanged(getServiceSupabase(), userId, target.location_id);
 	},
