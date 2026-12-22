@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { getDeviceId } from "@/lib/clip/claim";
 import {
+	giveUpUnloadedSession,
 	listenForParkRequests,
 	startSessionIdleHibernation,
 } from "@/packages/actioneditor-editor/services/editor-session-idle";
@@ -83,7 +84,6 @@ export function EditorSessionBoot({
 	templateId: string | null;
 }) {
 	const [status, setStatus] = useState("starting");
-	const loadedRef = useRef(false);
 
 	useEffect(() => {
 		if (!sessionId) {
@@ -147,16 +147,19 @@ export function EditorSessionBoot({
 	// uses — media is re-resolved through the provider endpoints, because provider
 	// download URLs can expire and a snapshot of blobs would wake with dead media.
 	useEffect(() => {
-		if (!sessionId || !templateId || loadedRef.current) return;
-		loadedRef.current = true;
+		// No once-only guard: React runs this effect, cleans it up and runs it again
+		// in development, and a guard set by the first run (which the cleanup then
+		// cancels) left a dev page's frames never loading their template. A run that
+		// was cancelled stops before it touches the store, so the second one loads.
+		if (!sessionId || !templateId) return;
 		let cancelled = false;
 		void (async () => {
 			try {
 				setStatus("loading template");
-				const { loadSessionTemplate } = await import(
+				const { loadSessionTemplateWithRetry } = await import(
 					"@/packages/actioneditor-editor/services/editor-session-load"
 				);
-				await loadSessionTemplate({
+				await loadSessionTemplateWithRetry({
 					sessionId,
 					templateId,
 					isCancelled: () => cancelled,
@@ -165,7 +168,11 @@ export function EditorSessionBoot({
 				setStatus("holding template");
 			} catch (err) {
 				console.warn("[editor-session] failed to load template", err);
+				if (cancelled) return;
 				setStatus("template load failed");
+				// Holding a blank canvas, every call for the session waited and
+				// failed. Give it up: the next call gets a fresh frame.
+				await giveUpUnloadedSession(sessionId);
 			}
 		})();
 		return () => {

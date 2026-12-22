@@ -243,6 +243,7 @@ export function releaseEditorSession(): void {
 	sessionEdited = false;
 	templateVersion = null;
 	wakingSessionId = null;
+	loadFailedSessionId = null;
 	const w = realmWindow();
 	if (w) {
 		delete w.__editorSessionId;
@@ -402,10 +403,28 @@ export function noteSessionWake(sessionId: string | null): void {
 	wakingSessionId = sessionId;
 }
 
+/**
+ * The session whose template this realm could not load, after its retries
+ * (editor-session-load.ts loadSessionTemplateWithRetry). Its store is the
+ * blank default canvas: a call for it fails at once, saying to call again,
+ * instead of waiting two minutes for a load that is not coming. Cleared when
+ * the realm lets the session go.
+ */
+let loadFailedSessionId: string | null = null;
+
+export function noteSessionLoadFailed(sessionId: string | null): void {
+	loadFailedSessionId = sessionId;
+}
+
+export function sessionLoadFailed(sessionId: string | null): boolean {
+	return sessionId != null && loadFailedSessionId === sessionId;
+}
+
 export type SessionJobPreparation =
 	| { kind: "none" }
 	| { kind: "load"; sessionId: string; templateId: string }
-	| { kind: "wait"; sessionId: string };
+	| { kind: "wait"; sessionId: string }
+	| { kind: "failed"; sessionId: string };
 
 /**
  * What this realm must do before a session-pinned job can run. The store of a realm
@@ -430,6 +449,7 @@ export function sessionJobPreparation(
 			: { kind: "none" };
 	}
 	if (current.sessionId !== sessionId || projectReady) return { kind: "none" };
+	if (sessionLoadFailed(sessionId)) return { kind: "failed", sessionId };
 	return isSessionOnlyRealm() || wakingSessionId === sessionId
 		? { kind: "wait", sessionId }
 		: { kind: "none" };

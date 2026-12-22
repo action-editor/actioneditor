@@ -32,6 +32,7 @@ import {
 	isSessionProjectReady,
 	msSinceSessionActivity,
 	noteHeldSessionTemplate,
+	noteSessionLoadFailed,
 	releaseEditorSession,
 	sessionHasEdits,
 	sessionProjectTitle,
@@ -245,6 +246,49 @@ function announceParked(sessionId: string): void {
 	releaseEditorSession();
 	channel()?.postMessage({ kind: "parked", sessionId } satisfies ParkMessage);
 }
+
+/**
+ * A session frame whose template would not load, after its retries, gives the
+ * session up. Its store is the blank default canvas, so nothing is saved (a
+ * save would write that blank canvas over the template): the row is
+ * hibernated as it stands, and the host drops this frame. A call already
+ * waiting here fails at once saying to call again, and the next call mounts a
+ * fresh frame that loads the template afresh. Before this the frame kept the
+ * session, and every call for it waited two minutes and failed.
+ */
+export async function giveUpUnloadedSession(
+	sessionId: string,
+	deps: { sleep?: (ms: number) => Promise<void>; hibernate?: typeof hibernate } = {},
+): Promise<void> {
+	if (heldEditorSession()?.sessionId !== sessionId) return;
+	const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+	noteSessionLoadFailed(sessionId);
+	// The server parks no session with a call for it still open (409), and the
+	// call waiting here is failing right now: let it finish first. A session left
+	// live with no holder had the page mount a fresh frame for it at once, which
+	// failed the same way, with no call asking for it.
+	for (let waited = 0; hasActiveJob() && waited < GIVE_UP_JOB_WAIT_MS; waited += 100) await sleep(100);
+	for (let attempt = 0; ; attempt++) {
+		try {
+			await (deps.hibernate ?? hibernate)(sessionId);
+			break;
+		} catch (err) {
+			if (attempt < GIVE_UP_HIBERNATE_TRIES - 1) {
+				await sleep(1_000);
+				continue;
+			}
+			// The let-go below still stops the row naming this frame.
+			console.warn("[editor-session] could not hibernate a session that did not load", err);
+			break;
+		}
+	}
+	announceParked(sessionId);
+}
+
+/** How long a give-up waits for the call it just failed to finish. */
+const GIVE_UP_JOB_WAIT_MS = 10_000;
+/** Tries at parking a session that did not load, a second apart (a call still settling refuses it). */
+const GIVE_UP_HIBERNATE_TRIES = 4;
 
 /**
  * "Launch", then "Launch 2" once that name is already a template. No pipeline

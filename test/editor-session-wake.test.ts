@@ -15,14 +15,19 @@ import {
 	unclaimedSessionWakeNeedsWorker,
 } from "../lib/mcp/editor-session";
 import { getEditorSessionMode, setEditorSessionMode } from "../lib/editor/session";
-import { prepareSessionJob } from "../packages/actioneditor-editor/services/editor-session-load";
+import {
+	loadSessionTemplateWithRetry,
+	prepareSessionJob,
+} from "../packages/actioneditor-editor/services/editor-session-load";
 import {
 	adoptEditorSession,
 	canRunSessionJobHere,
 	heldEditorSession,
+	noteSessionLoadFailed,
 	noteSessionProjectReady,
 	releaseEditorSession,
 	sessionJobPreparation,
+	sessionLoadFailed,
 	setEditorRealmRole,
 } from "../packages/actioneditor-editor/services/editor-session-realm";
 
@@ -230,7 +235,110 @@ async function main() {
 		"a saved session handed to the box gets a page as well",
 	);
 
+	// 2026-12-22, reproduced locally: a frame whose template load failed (the
+	// engine timing out on a machine short of memory) kept the session with a
+	// blank canvas, and every call for it waited two minutes and failed.
+	await loadFailures();
+
 	console.log("editor-session-wake: ok");
+}
+
+async function loadFailures() {
+	const req = { sessionId: "s1", templateId: "tpl-1" };
+	const timedOut = () => new Error("Engine initialization timed out");
+
+	// A passing failure is tried again after each delay; then it loads.
+	let calls = 0;
+	const slept: number[] = [];
+	await loadSessionTemplateWithRetry(req, {
+		load: async () => {
+			calls += 1;
+			if (calls < 3) throw timedOut();
+		},
+		delaysMs: [3_000, 10_000],
+		sleep: async (ms) => {
+			slept.push(ms);
+		},
+	});
+	assert.equal(calls, 3);
+	assert.deepEqual(slept, [3_000, 10_000]);
+
+	// Out of tries: the last error is thrown.
+	calls = 0;
+	await assert.rejects(
+		loadSessionTemplateWithRetry(req, { load: async () => (calls++, Promise.reject(timedOut())), delaysMs: [0, 0], sleep: async () => {} }),
+		/timed out/,
+	);
+	assert.equal(calls, 3);
+
+	// A failure that would repeat (the template is gone) is not tried again.
+	calls = 0;
+	await assert.rejects(
+		loadSessionTemplateWithRetry(req, {
+			load: async () => (calls++, Promise.reject(new Error("Template not found"))),
+			delaysMs: [0, 0],
+			sleep: async () => {},
+		}),
+		/not found/,
+	);
+	assert.equal(calls, 1);
+
+	// A tab that wakes a session and cannot load it lets it go, clears what the
+	// load left in the store, and tells the caller to call again.
+	page();
+	setEditorRealmRole("primary");
+	let undone = 0;
+	await assert.rejects(
+		prepareSessionJob({
+			tool: "editor_set_text",
+			args: job,
+			load: async () => Promise.reject(timedOut()),
+			retryDelaysMs: [0, 0],
+			guardStore: async () => () => {
+				undone += 1;
+			},
+			watchIdle: () => assert.fail("nothing to watch"),
+		}),
+		/could not be reloaded for this call \(Engine initialization timed out\), so nothing was changed\. Call it again/,
+	);
+	assert.equal(heldEditorSession(), null);
+	assert.equal(undone, 1);
+
+	// A session frame that gave up: a call fails at once instead of waiting.
+	setEditorRealmRole("session");
+	adoptEditorSession("s1", "tpl-1");
+	noteSessionLoadFailed("s1");
+	assert.equal(sessionJobPreparation("editor_state", job).kind, "failed");
+	const started = Date.now();
+	await assert.rejects(prepareSessionJob({ tool: "editor_state", args: job }), /Call it again/);
+	assert.ok(Date.now() - started < 1_000, "no two-minute wait");
+
+	// A call already waiting fails as soon as the load gives up.
+	noteSessionLoadFailed(null);
+	const waiting = prepareSessionJob({ tool: "editor_state", args: job });
+	setTimeout(() => noteSessionLoadFailed("s1"), 150);
+	await assert.rejects(waiting, /Call it again/);
+
+	// Letting the session go clears the mark.
+	releaseEditorSession();
+	assert.equal(sessionLoadFailed("s1"), false);
+	setEditorRealmRole("primary");
+
+	// Wiring a unit test cannot reach.
+	const boot = readFileSync("app/(workspace)/workspace/media/editor-session/editor-session-boot.tsx", "utf8");
+	assert.match(boot, /loadSessionTemplateWithRetry\(/, "a frame tries its load again");
+	assert.match(boot, /await giveUpUnloadedSession\(sessionId\)/, "a frame that cannot load gives the session up");
+	const idle = readFileSync("packages/actioneditor-editor/services/editor-session-idle.ts", "utf8");
+	const giveUp = idle.slice(idle.indexOf("export async function giveUpUnloadedSession"));
+	const giveUpBody = giveUp.slice(0, giveUp.indexOf("\n}\n"));
+	assert.doesNotMatch(giveUpBody, /save/i, "the blank canvas is never saved over the template");
+	assert.match(
+		giveUpBody,
+		/noteSessionLoadFailed\(sessionId\)[\s\S]*hasActiveJob\(\)[\s\S]*hibernate\)\(sessionId\)[\s\S]*announceParked\(sessionId\)/,
+		"marked failed, then waits for the failing call, then parks, then lets go",
+	);
+	const load = readFileSync("packages/actioneditor-editor/services/editor-session-load.ts", "utf8");
+	assert.match(load, /import\.meta\.env\.DEV && globalThis\.localStorage\?\.getItem\("ae_test_fail_session_load"\)/, "the test switch is dev only");
 }
 
 main().catch((err) => {
