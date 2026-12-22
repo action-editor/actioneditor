@@ -2,7 +2,7 @@
  * editor_add_captions and editor_captions_from_audio. Joined into editorTools by
  * lib/mcp/tools/editor.ts.
  */
-import { type ToolDef } from "../../types";
+import type { ToolDef } from "../../types";
 import {
 	CAPTION_ANIMATION_NAMES,
 	browserResult,

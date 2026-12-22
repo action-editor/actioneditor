@@ -2,7 +2,7 @@
  * editor_* tools for shapes, caption files, markers, project settings and history. Joined into
  * editorTools by lib/mcp/tools/editor.ts.
  */
-import { type ToolDef } from "../../types";
+import type { ToolDef } from "../../types";
 import { orientationProp, ratioProp, resolutionProp } from "../video-format";
 import { browserResult } from "./shared";
 

@@ -2,7 +2,7 @@
  * editor_* tools that edit what is there: clips, tracks, text, effects, masks, crop. Joined into
  * editorTools by lib/mcp/tools/editor.ts.
  */
-import { type ToolDef } from "../../types";
+import type { ToolDef } from "../../types";
 import { TEXT_RUNS_SCHEMA, browserResult } from "./shared";
 
 export const editorEditingTools: ToolDef[] = [

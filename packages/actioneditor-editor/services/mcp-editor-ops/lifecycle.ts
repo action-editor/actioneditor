@@ -4,7 +4,7 @@
  * Re-exported by ../mcp-editor-ops.ts.
  */
 import { runsForText } from "@actioneditor/core/text/styled-runs";
-import { type ClipTimingPolicy } from "@/lib/clip/timing";
+import type { ClipTimingPolicy } from "@/lib/clip/timing";
 import { canvasSummary } from "@/lib/mcp/quality-defaults";
 import {
 	RESOLUTION_SHORT_SIDE,

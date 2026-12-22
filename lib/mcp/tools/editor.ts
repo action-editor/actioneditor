@@ -16,7 +16,7 @@
  * schemas two groups share are in ./editor/shared.ts. This file joins the groups, adds sessionId to
  * every input schema and derives editorToolNames.
  */
-import { type ToolDef } from "../types";
+import type { ToolDef } from "../types";
 import { editorSessionTools } from "./editor/session";
 import { editorContentTools } from "./editor/content";
 import { editorCaptionTools } from "./editor/captions";

@@ -14,7 +14,7 @@ import type {
 import { planMediaDrop } from "@/lib/media/drop-plan";
 import { assertActiveJobSession } from "../editor-session-realm";
 import { requireStr } from "../mcp-arg-coercion";
-import { type TrackTypeId } from "@/packages/actioneditor-core/src/types/track-types";
+import type { TrackTypeId } from "@/packages/actioneditor-core/src/types/track-types";
 export type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 
 export type ProjectStore = typeof import("../../stores/project-store")["useProjectStore"];

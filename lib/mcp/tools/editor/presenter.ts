@@ -1,7 +1,7 @@
 /**
  * editor_add_presenter and editor_add_voiceover. Joined into editorTools by lib/mcp/tools/editor.ts.
  */
-import { type ToolDef } from "../../types";
+import type { ToolDef } from "../../types";
 import {
 	CAPTION_ANIMATION_NAMES,
 	browserResult,

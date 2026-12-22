@@ -2,7 +2,7 @@
  * editor_* tools that put things on the timeline: media, text, SVG, Lottie, plugin clips.
  * Joined into editorTools by lib/mcp/tools/editor.ts.
  */
-import { type ToolDef } from "../../types";
+import type { ToolDef } from "../../types";
 import {
 	TEXT_ANIMATION_NAMES,
 	TEXT_RUNS_SCHEMA,

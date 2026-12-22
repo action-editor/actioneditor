@@ -2,7 +2,7 @@
  * editor_* tools for sound, speed and movement over time: audio, sounds, speed, auto edit,
  * motion tracking. Joined into editorTools by lib/mcp/tools/editor.ts.
  */
-import { type ToolDef } from "../../types";
+import type { ToolDef } from "../../types";
 import { browserResult } from "./shared";
 
 export const editorAudioMotionTools: ToolDef[] = [

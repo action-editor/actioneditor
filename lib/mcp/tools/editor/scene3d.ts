@@ -2,7 +2,7 @@
  * editor_add_scene3d, editor_add_object3d and editor_add_particle. Joined into editorTools by
  * lib/mcp/tools/editor.ts.
  */
-import { type ToolDef } from "../../types";
+import type { ToolDef } from "../../types";
 import { browserResult } from "./shared";
 
 export const editorScene3dTools: ToolDef[] = [

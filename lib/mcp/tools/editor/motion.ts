@@ -2,7 +2,7 @@
  * editor_* tools for a clip's properties and movement: props, transitions, keyframes, motion
  * paths, text animation. Joined into editorTools by lib/mcp/tools/editor.ts.
  */
-import { type ToolDef } from "../../types";
+import type { ToolDef } from "../../types";
 import {
 	TEXT_ANIMATION_NAMES,
 	browserResult,
