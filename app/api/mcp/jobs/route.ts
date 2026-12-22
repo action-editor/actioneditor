@@ -1,4 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
+import { waitUntil } from "@/lib/util/wait-until";
 import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import {
@@ -377,20 +378,23 @@ export async function POST(request: AppRequest) {
 	}
 	if (!data) return Response.json({ claimed: false }, { status: 200 });
 	if (typeof body.deviceId === "string" && body.deviceId.trim()) {
-		void touchClaimPresence(supabase, userId, body.deviceId.trim());
+		waitUntil(touchClaimPresence(supabase, userId, body.deviceId.trim()));
 	}
 	if (pinnedSession) {
 		// The realm that just claimed the work is the realm that holds the session
 		// from now on. This is how a woken session — and a freshly started one —
 		// gets its device id, and it keeps the LRU clock honest for a session an
 		// agent is actively driving.
-		void touchEditorSession({
+		// Handed to the host: on AI Studio (Workers) work left running after the
+		// response is cut off, and a claim whose holder was never written left the
+		// session with no holder, so every open tab mounted its own copy of it.
+		waitUntil(touchEditorSession({
 			supabase,
 			sessionId: pinnedSession,
 			deviceId: body.deviceId ?? null,
 			instanceId: body.instanceId ?? null,
 			surface: body.surface === "iframe" ? "iframe" : null,
-		});
+		}));
 	}
 	const ownKey = await ownKeyPassForClaim(supabase, {
 		userId,
