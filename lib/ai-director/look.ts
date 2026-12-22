@@ -439,6 +439,11 @@ const FIND_STORE = `(?:${STORE_WORDS})`;
 /** Words between the verb and the noun: "the", "all the", "the exact", "every". */
 const FIND_DET =
 	"(?:\\s+(?:the|a|an|any|all|some|every|each|my|our|those|these|that|this|of|exact|first|last|other|specific|particular|main|best|one|few|couple))*";
+/** A place said between the noun and the thing: "the moment in my files where …". */
+const FIND_PLACE = `(?:\\s+(?:in|on|across|from|through|inside|among|within)\\s+(?:all\\s+(?:of\\s+)?|any\\s+of\\s+|each\\s+of\\s+)?(?:my|our|the|these|those|this|that)\\s+(?:pipeline(?:'s)?\\s+)?(?:${STORE_WORDS}|computer))?`;
+/** What to report, asked after the search: "… and tell me the file and time". The reply lists both already. */
+const FIND_TELL =
+	/(?:\s*[,;]\s*(?:and\s+)?(?:then\s+)?|\s+(?:and|then)\s+(?:then\s+)?)(?:tell|show|give)\s+me\s+(?:(?:the|which|what)\s+)?(?:files?|videos?|clips?|names?|times?|timestamps?|time\s*codes?|moments?|where|when)\b(?:\s+(?:and|or|,)?\s*(?:the\s+)?(?:files?|videos?|clips?|names?|times?|timestamps?|time\s*codes?|moments?|it\s+is|it\s+happens|it'?s))*$/i;
 /** What joins the noun to the thing: "with", "where", "that shows", "similar to". */
 const FIND_LINK =
 	"(?:(?:that|which|where)\\s+(?:has|have|had|shows?|showed|contains?|features?|includes?|mentions?)|with|of|where|when|in\\s+which|showing|featuring|containing|including|mentioning|about|having|on|at|that|which|similar\\s+to|resembling|like)";
@@ -524,7 +529,7 @@ const FIND_PATTERNS: Array<(words: string) => FindMatch | null> = [
 	// "find every time she says free shipping"
 	(w) => {
 		const m = new RegExp(
-			`^(?:find|show|list|get|pull\\s+up|give|locate)(?:\\s+me)?${FIND_DET}\\s+${FIND_NOUN}\\s+(?:where\\s+|when\\s+|that\\s+)?${SAY_SUBJECT}\\s+${SAY_VERB}\\s+(.+)$`,
+			`^(?:find|show|list|get|pull\\s+up|give|locate)(?:\\s+me)?${FIND_DET}\\s+${FIND_NOUN}${FIND_PLACE}\\s+(?:where\\s+|when\\s+|that\\s+)?${SAY_SUBJECT}\\s+${SAY_VERB}\\s+(.+)$`,
 			"i",
 		).exec(w);
 		return m ? { query: m[1], spoken: true } : null;
@@ -532,7 +537,7 @@ const FIND_PATTERNS: Array<(words: string) => FindMatch | null> = [
 	// "find the shot with the coffee cup", "find clips of dogs", "show me the part where …"
 	(w) => {
 		const m = new RegExp(
-			`^(?:find|search(?:\\s+for)?|look\\s+for|locate|pull\\s+up|bring\\s+up|get|grab|show|give)(?:\\s+me)?${FIND_DET}\\s+${FIND_NOUN}\\s+${FIND_LINK}\\s+(.+)$`,
+			`^(?:find|search(?:\\s+for)?|look\\s+for|locate|pull\\s+up|bring\\s+up|get|grab|show|give)(?:\\s+me)?${FIND_DET}\\s+${FIND_NOUN}${FIND_PLACE}\\s+${FIND_LINK}\\s+(.+)$`,
 			"i",
 		).exec(w);
 		return m ? { query: m[1] } : null;
@@ -672,6 +677,7 @@ export function detectFindRequest(text: string, picked: readonly DirectorClipFil
 	while (before !== words) {
 		before = words;
 		words = words.replace(/[\s?.!,;:]+$/, "").replace(/\s+(?:please|for\s+me|thanks|thank\s+you)$/i, "");
+		words = words.replace(FIND_TELL, "");
 	}
 	if (!words || /[.!?;]\s+\S/.test(words)) return null;
 	if (FIND_MAKE.test(words) || FIND_THEN.test(words) || FIND_ELSEWHERE.test(words)) return null;

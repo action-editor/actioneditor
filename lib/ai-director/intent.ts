@@ -120,7 +120,7 @@ function buildIntentPrompt(request: string, ctx: IntentContext): string {
 	return `${facts}
 USER: ${request.trim()}
 
-Intents: slideshow (a narrated slide video from notes, a page, or sources), talking_avatar (an AI presenter speaks a script), broll_vo (footage under a voiceover), clip_wrap (a clip of their video with an intro and outro), screen_steps (a step-by-step screen tutorial), clip (cut the best moments out of their video), edit (change something in an open video or plan, including adding motion graphics over it), publish (post, schedule, or approve a finished video), question (they want an answer, not work), help (how to do something themselves).
+Intents: slideshow (a narrated slide video from notes, a page, or sources), talking_avatar (an AI presenter speaks a script), broll_vo (footage under a voiceover), clip_wrap (a clip of their video with an intro and outro), screen_steps (a step-by-step screen tutorial), clip (cut the best moments out of their video), edit (change something in an open video or plan, including adding motion graphics over it), publish (post, schedule, or approve a finished video), find (look in their own videos and files for a moment, a person, a thing or something said; put what to look for in sourceHint), question (they want an answer, not work), help (how to do something themselves).
 Reply with JSON only: {"intent":"slideshow","lengthSeconds":45,"wantsVoice":true,"sourceHint":null}`;
 }
 

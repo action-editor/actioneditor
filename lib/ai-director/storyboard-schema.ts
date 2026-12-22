@@ -38,6 +38,7 @@ export const INTENTS = [
 	"clip",
 	"edit",
 	"publish",
+	"find",
 	"question",
 	"help",
 ] as const;

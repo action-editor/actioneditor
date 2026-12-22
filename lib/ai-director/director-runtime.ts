@@ -255,6 +255,16 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 			},
 			complete,
 		);
+		// A search no pattern caught ("find the moment in my files where …"): the same search, with what the model read as the thing to find.
+		const sought = intent.intent === "find" ? (intent.sourceHint ?? "").trim() : "";
+		if (sought) {
+			return withUpgradeNotice(
+				await runFindTurn(
+					{ query: sought, visual: false, scope: picked.length ? "picked" : "pipeline" },
+					{ transcript, picked, pipelineId: opts.pipelineId ?? workingPipelineId(), onStatus: opts.onStatus },
+				),
+			);
+		}
 		if (intent.intent === "question" || intent.intent === "help") {
 			const reply = await explainDirectorStep({
 				message: opts.message,

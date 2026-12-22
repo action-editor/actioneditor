@@ -71,6 +71,17 @@ test("a search for a moment is a find, with the thing to find and no asking word
 	assert.equal(detectFindRequest("when does the chef use the knife")?.query, "chef knife");
 	// Words said keep their "and": a second step is "and add it", not "and save".
 	assert.equal(detectFindRequest("where does she say buy now and save")?.query, "buy now and save");
+	// The place between the noun and the thing, and what to report after it.
+	assert.deepEqual(detectFindRequest("Find the moment in my files where a senior citizen is at a bazaar, and tell me the file and time."), {
+		query: "senior citizen is at a bazaar",
+		visual: false,
+		scope: "all",
+	});
+	assert.equal(detectFindRequest("find the clip in my videos with the red car")?.query, "red car");
+	assert.equal(detectFindRequest("find the part on this computer where she mentions the discount code")?.query, "discount code");
+	assert.equal(detectFindRequest("find the shot with the coffee cup and tell me which file")?.query, "coffee cup");
+	assert.equal(detectFindRequest("find the shot with the coffee cup, then show me the timestamp")?.query, "coffee cup");
+	assert.equal(detectFindRequest("find where the hosts show me the files")?.query, "hosts show me the files");
 });
 
 test("a request to make something, a look, or footage from elsewhere is not a find", () => {
@@ -117,6 +128,17 @@ test("look and find never both claim a message, whichever is asked first", () =>
 	const findAt = runtime.indexOf("detectFindRequest(findText, picked)");
 	assert.ok(lookAt > 0 && findAt > lookAt, "look before find");
 	assert.ok(findAt < runtime.indexOf("await runStoryboardTurn({"), "find before the storyboard");
+});
+
+test("a search no pattern caught is still a search: the model names it, and the thing to find", async () => {
+	const { validateIntent } = await import("../lib/ai-director/storyboard-schema");
+	assert.deepEqual(validateIntent({ intent: "find", sourceHint: "a senior citizen at a bazaar" }), { intent: "find", sourceHint: "a senior citizen at a bazaar" });
+	assert.match(read("lib/ai-director/intent.ts"), /find \(look in their own videos and files[^)]*sourceHint\)/);
+	// It runs the find, before the help text answers.
+	const runtime = read("lib/ai-director/director-runtime.ts");
+	const soughtAt = runtime.indexOf('intent.intent === "find"');
+	assert.ok(soughtAt > 0 && soughtAt < runtime.indexOf('intent.intent === "question" || intent.intent === "help"'), "find before help");
+	assert.match(runtime.slice(soughtAt, soughtAt + 500), /runFindTurn\(\s*\{ query: sought/);
 });
 
 test("looks like, similar to and resembles ask for the looks-like pass; a spoken phrase never does", () => {
