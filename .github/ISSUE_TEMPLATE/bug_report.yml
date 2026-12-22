@@ -1,0 +1,46 @@
+name: Bug report
+description: Something is broken or does not work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Leave out passwords, API keys, account details and private media.
+
+        Found a security problem? Do not open an issue. Email support@actioneditor.com instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did step by step, what you saw, and what you expected instead.
+      placeholder: |
+        1. Opened ...
+        2. Clicked ...
+        3. Saw ... but expected ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen
+      options:
+        - actioneditor.com, signed in
+        - actioneditor.com, without an account
+        - Desktop app
+        - Inside HighLevel
+        - Through an AI assistant (MCP)
+        - A site I host or run myself
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Browser or app version, and system
+      placeholder: Chrome on Windows 11, or desktop app 0.1.4 on macOS 26
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Screenshots, error messages or logs
+      description: In the desktop app, Help → Export Diagnostics… saves a text file you can drag in here.
