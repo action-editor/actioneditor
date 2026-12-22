@@ -78,6 +78,16 @@ function emitProgress(stage, ev) {
 	});
 }
 
+// The Claude artifact runs these models on the CPU and carries only the CPU
+// build of onnxruntime (ort-wasm-simd-threaded.{mjs,wasm}, 11 MB). Naming
+// that pair keeps transformers.js (a WebGPU build) from asking for the 21.6 MB
+// .jsep.wasm, which the artifact cannot hold. The website keeps the folder.
+const inArtifact = () => typeof __BLOB_ARTIFACT !== "undefined" && __BLOB_ARTIFACT === true;
+function ortWasmPaths() {
+	const base = `${ASSETS}/lib/transformers/`;
+	return inArtifact() ? { mjs: `${base}ort-wasm-simd-threaded.mjs`, wasm: `${base}ort-wasm-simd-threaded.wasm` } : base;
+}
+
 // Kokoro speech: model through transformers.js, phonemes from
 // /generated/speech-g2p (kokoro-engine.js says why not kokoro-js).
 let kokoroEngine = null;
@@ -88,7 +98,7 @@ async function getKokoroEngine() {
 		kokoroEngine = createKokoroEngine({
 			origin: ORIGIN,
 			assets: ASSETS,
-			wasmPaths: `${ASSETS}/lib/transformers/`,
+			wasmPaths: ortWasmPaths(),
 			onProgress: (e) => emitProgress("tts", e),
 		});
 	}
@@ -125,7 +135,7 @@ async function ensureAsr() {
 	const { loadAsrPipeline } = sttMod;
 	if (!pipeline) throw new Error("transformers.min.js did not export pipeline");
 	if (!loadAsrPipeline) throw new Error("stt-model.js did not export loadAsrPipeline");
-	const wasmBase = `${ASSETS}/lib/transformers/`;
+	const wasmBase = ortWasmPaths();
 	if (env) {
 		env.allowLocalModels = false;
 		env.useBrowserCache = true;
@@ -137,8 +147,8 @@ async function ensureAsr() {
 		}
 	}
 	const { asr, plan } = await loadAsrPipeline(pipeline, {
-		forceWasm: typeof __BLOB_ARTIFACT !== "undefined" && __BLOB_ARTIFACT === true,
-		repo: typeof __BLOB_ARTIFACT !== "undefined" && __BLOB_ARTIFACT === true ? sttMod.STT_ARTIFACT_REPO : undefined,
+		forceWasm: inArtifact(),
+		repo: inArtifact() ? sttMod.STT_ARTIFACT_REPO : undefined,
 		progress_callback: (e) => emitProgress("stt", e),
 		onFallback: (failed, err, next) => {
 			safePost({

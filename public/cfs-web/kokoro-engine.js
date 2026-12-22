@@ -37,7 +37,7 @@ export const KOKORO_VOICE_IDS = [
 ];
 
 /**
- * @param {{ origin: string, assets?: string, wasmPaths: string, onProgress?: (ev: unknown) => void }} opts
+ * @param {{ origin: string, assets?: string, wasmPaths: string | { mjs: string, wasm: string }, onProgress?: (ev: unknown) => void }} opts
  *   `assets`: where Transformers.js and the speech data are when that is not `origin`.
  */
 export function createKokoroEngine(opts) {

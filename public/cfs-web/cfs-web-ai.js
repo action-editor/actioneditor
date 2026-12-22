@@ -45,7 +45,10 @@
 	function heavy(path) {
 		return REMOTE ? ASSETS + path : path;
 	}
-	var ORT_WASM_BASE = ASSETS + "/lib/transformers/";
+	// In the Claude artifact: the CPU build's own pair (cfs-web-ai-worker.js ortWasmPaths says why).
+	var ORT_WASM_BASE = inClaudeArtifact()
+		? { mjs: ASSETS + "/lib/transformers/ort-wasm-simd-threaded.mjs", wasm: ASSETS + "/lib/transformers/ort-wasm-simd-threaded.wasm" }
+		: ASSETS + "/lib/transformers/";
 
 	var listeners = new Set();
 	function emit(d) {
