@@ -70,6 +70,26 @@ export interface DownloadAsk {
 /** The progress line a load shows while its download question is on screen. */
 export const DOWNLOAD_WAIT_MESSAGE = "Waiting for your answer about the download…";
 
+/**
+ * A running agent job's progress while this page waits on a download
+ * question (mcp-relay-client watchDownloadAsk). DOWNLOAD_WAIT_MESSAGE is
+ * written to the person; this one is for the agent, which has to tell them
+ * to answer in the tab.
+ */
+export function downloadAskJobProgress(ask: { label: string; downloadBytes: number | null }): {
+	phase: string;
+	message: string;
+	progress: number;
+} {
+	const mb = ask.downloadBytes && ask.downloadBytes > 0 ? Math.round(ask.downloadBytes / 1_048_576) : null;
+	const what = mb ? `${ask.label} (about ${mb} MB)` : ask.label;
+	return {
+		phase: "waiting_for_person",
+		message: `Waiting for the person at the browser tab to allow downloading ${what}. Ask them to click Download in their Action Editor tab, or Not now to cancel this call.`,
+		progress: 5,
+	};
+}
+
 export interface CheckDownloadOptions {
 	mode?: DownloadMode;
 	purpose?: string | null;

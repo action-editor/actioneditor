@@ -733,6 +733,18 @@ export interface OpenEditorSessionInput {
 export async function openEditorSession(
 	input: OpenEditorSessionInput,
 ): Promise<EditorSession | null> {
+	const session = await openEditorSessionRow(input);
+	// The realm this open names holds this session and no other.
+	const deviceId = str(input.deviceId ?? null);
+	if (session && deviceId) {
+		await releaseOtherSessionsOf(input.supabase, input.userId, deviceId, session.id);
+	}
+	return session;
+}
+
+async function openEditorSessionRow(
+	input: OpenEditorSessionInput,
+): Promise<EditorSession | null> {
 	const { supabase, userId } = input;
 	if (!userId) return null;
 	const stamp = new Date().toISOString();
@@ -933,7 +945,17 @@ export async function touchEditorSession(opts: {
 		patch.surface = opts.surface;
 	}
 	try {
-		await supabase.from("editor_sessions").update(patch).eq("id", sessionId);
+		const { data } = await supabase
+			.from("editor_sessions")
+			.update(patch)
+			.eq("id", sessionId)
+			.select("user_id")
+			.maybeSingle();
+		const userId = str((data as SessionRow | null)?.user_id);
+		// A claim names this realm the holder; it holds nothing else now.
+		if (opts.deviceId && opts.edited !== false && userId) {
+			await releaseOtherSessionsOf(supabase, userId, opts.deviceId, sessionId);
+		}
 	} catch (err) {
 		console.warn("[editor-session] touchEditorSession failed", err);
 	}
@@ -1037,6 +1059,33 @@ export async function releaseEditorSessionHolder(
 			.eq("device_id", deviceId);
 	} catch (err) {
 		console.warn("[editor-session] releaseEditorSessionHolder failed", err);
+	}
+}
+
+/**
+ * A realm holds one session: once `deviceId` holds `keepSessionId`, it is no
+ * longer the holder of any other. A tab that moved to another template (a new
+ * page load, which runs no let-go) stayed named on the session it left, and
+ * with that tab online the session counted as held: no other copy could take
+ * its calls, and the tab itself refused them, so an agent's call waited with
+ * nothing to run it.
+ */
+export async function releaseOtherSessionsOf(
+	supabase: Supabase,
+	userId: string,
+	deviceId: string,
+	keepSessionId: string,
+): Promise<void> {
+	if (!userId || !deviceId || !keepSessionId) return;
+	try {
+		await supabase
+			.from("editor_sessions")
+			.update({ device_id: null, updated_at: new Date().toISOString() })
+			.eq("user_id", userId)
+			.eq("device_id", deviceId)
+			.neq("id", keepSessionId);
+	} catch (err) {
+		console.warn("[editor-session] releaseOtherSessionsOf failed", err);
 	}
 }
 

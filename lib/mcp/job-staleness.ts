@@ -526,6 +526,18 @@ export function machineStalledMessage(progress: unknown, idleMs: number, answer:
 }
 
 /**
+ * Said after a stalled editor call. Such a call changes a project held in a
+ * page's memory, and a page that went quiet (a background tab Chrome slowed
+ * down, say) can still finish it after the job was failed: the edit is then on
+ * the timeline, and calling again adds it a second time.
+ */
+export function editMayHaveLandedNote(tool: string): string {
+	return tool.startsWith("editor_") && tool !== "editor_state"
+		? " It may still have been applied in that tab: call editor_state before calling it again."
+		: "";
+}
+
+/**
  * Mark one stalled job errored and, when it's retryable, enqueue a worker-only
  * attempt. The UPDATE re-checks status and the staleness cutoff, so a job that
  * heartbeats between the read and the write keeps running.
@@ -540,9 +552,9 @@ export async function resolveStalledJob(
 	if (hasExternalStamp(row.args)) return { failed: false, retryJobId: null, error: stalledJobMessage(row.progress, idleMs) };
 	const redispatch = canRedispatch(row, await holderMachineLost(supabase, row, now));
 	const machine = claimedByMachine(row.claimed_by, row.progress) ? await askMachine(supabase, String(row.claimed_by)) : null;
-	const error = machine
-		? machineStalledMessage(row.progress, idleMs, machine, redispatch)
-		: stalledJobMessage(row.progress, idleMs);
+	const error = `${
+		machine ? machineStalledMessage(row.progress, idleMs, machine, redispatch) : stalledJobMessage(row.progress, idleMs)
+	}${editMayHaveLandedNote(row.tool)}`;
 	const args = row.args ?? {};
 
 	const update: Record<string, unknown> = {

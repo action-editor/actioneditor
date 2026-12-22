@@ -25,8 +25,12 @@
 // A page from before leases sends no `renew` and gets exactly the old worker.
 //
 // Protocol:
-//   main -> worker: { event: "start", jobId, interval, watchInterval, progress, renew? }
+//   main -> worker: { event: "start", jobId, interval, watchInterval, progress, renew?, firstAfter? }
 //                   interval 0 = no heartbeat PATCH (cancel watch only)
+//                   firstAfter = ms before the first PATCH (0: at once). A light edit
+//                   that finishes in a moment then writes nothing; one stuck in a
+//                   background tab, where Chrome slows the page's own timers to about
+//                   once a minute, still reads as alive.
 //                   renew = { owner, epoch, interval }: renew instead of the row GET
 //   main -> worker: { event: "progress", progress: { phase, message, progress } }
 //   main -> worker: { event: "stop" }
@@ -36,6 +40,7 @@
 let timer = null;
 let watchTimer = null;
 let renewTimer = null;
+let firstTimer = null;
 let jobId = null;
 let startedAt = 0;
 let lease = null;
@@ -61,6 +66,8 @@ function stopAll() {
 	if (timer !== null) clearInterval(timer);
 	if (watchTimer !== null) clearInterval(watchTimer);
 	if (renewTimer !== null) clearInterval(renewTimer);
+	if (firstTimer !== null) clearTimeout(firstTimer);
+	firstTimer = null;
 	timer = null;
 	watchTimer = null;
 	renewTimer = null;
@@ -169,7 +176,14 @@ addEventListener("message", function (event) {
 		}
 		lease = jobId ? parseRenew(data.renew) : null;
 		const interval = typeof data.interval === "number" ? data.interval : 12000;
-		if (interval > 0) {
+		const firstAfter = typeof data.firstAfter === "number" && data.firstAfter > 0 ? data.firstAfter : 0;
+		if (interval > 0 && firstAfter > 0) {
+			firstTimer = setTimeout(function () {
+				firstTimer = null;
+				tick();
+				timer = setInterval(tick, interval);
+			}, firstAfter);
+		} else if (interval > 0) {
 			tick();
 			timer = setInterval(tick, interval);
 		}

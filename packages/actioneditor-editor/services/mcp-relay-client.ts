@@ -616,12 +616,25 @@ function defaultHeartbeatProgress(tool: string): Parameters<McpProgress>[0] {
 	if (tool === "editor_add_svg") {
 		return { phase: "decode", message: "Adding SVG…", progress: 20 };
 	}
-	return {
-		phase: "transcribing",
-		message: "Local Browser · Transcribing",
-		progress: 20,
-	};
+	if (isTranscribeJobTool(tool)) {
+		return {
+			phase: "transcribing",
+			message: "Local Browser · Transcribing",
+			progress: 20,
+		};
+	}
+	return { phase: "running", message: "Working in the browser tab…", progress: 20 };
 }
+
+/**
+ * When a light tool (an edit, a list) sends its first heartbeat. Such a call
+ * finishes in a moment and writes nothing; in a background tab Chrome runs the
+ * page's own timers about once a minute after five minutes hidden, and an edit
+ * that waited on a few of them sent nothing for two minutes. The stall sweep
+ * then failed it while it went on to finish, and the caller retried an edit
+ * that had been made (a second copy of it on the timeline).
+ */
+export const LIGHT_JOB_HEARTBEAT_AFTER_MS = 20_000;
 
 /**
  * Renew a held lease from this thread: a light tool (no Worker), a page
@@ -655,7 +668,9 @@ function startOffThreadHeartbeat(
 	// A v2 claim's lease: renewed once a minute, and the renew reply replaces
 	// the 5 s row GET as the cancel watch.
 	const held = heldLeases.get(jobId) ?? null;
-	if ((!heartbeat && !watch) || typeof window === "undefined") {
+	// Every job gets the Worker's heartbeat; a light one only after
+	// LIGHT_JOB_HEARTBEAT_AFTER_MS, so a quick edit writes nothing extra.
+	if (typeof window === "undefined" || typeof Worker === "undefined") {
 		const renew = held && typeof window !== "undefined" ? renewOnThisThread(jobId, held, onCancelled) : null;
 		return { onProgress, stop: () => renew?.stop() };
 	}
@@ -681,8 +696,9 @@ function startOffThreadHeartbeat(
 		worker.postMessage({
 			event: "start",
 			jobId,
-			interval: heartbeat ? 12_000 : 0,
-			watchInterval: CANCEL_WATCH_INTERVAL_MS,
+			interval: 12_000,
+			firstAfter: heartbeat ? 0 : LIGHT_JOB_HEARTBEAT_AFTER_MS,
+			watchInterval: heartbeat || watch ? CANCEL_WATCH_INTERVAL_MS : 0,
 			progress: latest,
 			...(held ? { renew: { ...leaseRef(held.lease), interval: leaseRenewIntervalMs(held.lease) } } : {}),
 		});
@@ -697,7 +713,7 @@ function startOffThreadHeartbeat(
 	}
 	if (worker === null && held) renewHere = renewOnThisThread(jobId, held, onCancelled);
 	const watchFallback =
-		worker === null && !held
+		worker === null && !held && (heartbeat || watch)
 			? setInterval(() => {
 					void jobRowCancelled(jobId).then((cancelled) => {
 						if (cancelled) onCancelled();
@@ -748,6 +764,36 @@ function startOffThreadHeartbeat(
 			}
 		},
 	};
+}
+
+/**
+ * Tell the job's caller while this page asks the person about a model
+ * download (lib/browser-ai/download-consent.ts). The load waits for a click,
+ * and the job's progress went on saying "Synthesizing narration…" for minutes:
+ * the agent had no way to know someone had to answer in the tab. `report`
+ * gets the progress line while the question is up, then null once answered.
+ */
+async function watchDownloadAsk(
+	report: (progress: Parameters<McpProgress>[0] | null) => void,
+): Promise<() => void> {
+	try {
+		const consent = await import("@/lib/browser-ai/download-consent");
+		let shown: number | null = null;
+		const check = () => {
+			const ask = consent.currentDownloadAsk();
+			if (ask && ask.id !== shown) {
+				shown = ask.id;
+				report(consent.downloadAskJobProgress(ask));
+			} else if (!ask && shown !== null) {
+				shown = null;
+				report(null);
+			}
+		};
+		check();
+		return consent.subscribeDownloadAsks(check);
+	} catch {
+		return () => {};
+	}
 }
 
 async function runJob(job: {
@@ -879,11 +925,26 @@ async function runJob(job: {
 	// One spoken summary of what the job changed on the timeline,
 	// said as the job ends.
 	let remoteEditsDone: (() => void) | null = null;
+	let stopAskWatch: () => void = () => {};
 
 	try {
 		const { runExclusive, toolWorkClass } = await import("@/lib/browser-ai/work-gate");
 		const workClass = toolWorkClass(job.tool);
 		heartbeat = startOffThreadHeartbeat(job.id, job.tool, onProgress, onCancelled, workClass !== null);
+		const jobProgress = heartbeat.onProgress;
+		let lastToolProgress: Parameters<McpProgress>[0] | null = null;
+		let asking = false;
+		// The handler reports through this, so a download question on screen
+		// (watchDownloadAsk) is not overwritten by a progress line from behind it.
+		const toolProgress: McpProgress = (p) => {
+			lastToolProgress = p;
+			if (!asking) jobProgress(p);
+		};
+		stopAskWatch = await watchDownloadAsk((ask) => {
+			asking = ask != null;
+			if (ask) jobProgress(ask);
+			else if (lastToolProgress) jobProgress(lastToolProgress);
+		});
 		const handler = handlers.get(job.tool);
 		if (!handler) {
 			// Phrased so lib/mcp/retryable.ts classifies it as environmental: the
@@ -919,10 +980,10 @@ async function runJob(job: {
 					},
 					(signal) => {
 						jobSignal = signal;
-						return withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, heartbeat.onProgress, signal)));
+						return withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, toolProgress, signal)));
 					},
 				)
-			: await withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, heartbeat.onProgress, cancel.signal)));
+			: await withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, toolProgress, cancel.signal)));
 		flushProgress();
 		noteJobSuccess(job.tool);
 		// Before the result, so the caller's next call is placed on what this
@@ -947,6 +1008,7 @@ async function runJob(job: {
 		});
 	} finally {
 		remoteEditsDone?.();
+		stopAskWatch();
 		heartbeat.stop();
 		heldLeases.delete(job.id);
 		if (flushTimer) {
@@ -1600,6 +1662,18 @@ export async function runWaitingJobs(): Promise<number> {
  * Start the relay for the signed-in user. Idempotent. Registers the default
  * browser-tool handlers and begins polling.
  */
+/** Tell the server this realm took or let go of a session. A guest's editor has no rows. */
+function postSessionHolder(body: Record<string, unknown>): void {
+	if (!getEditorHost().sync.account) return;
+	void fetch("/api/editor/sessions", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		credentials: "include",
+		keepalive: true,
+		body: JSON.stringify({ ...body, deviceId: getDeviceId() }),
+	}).catch(() => {});
+}
+
 /**
  * A session this realm let go of stops naming it as the holder, so another copy
  * may take its calls (editor-session-realm.ts onSessionLetGo). Registered once
@@ -1608,15 +1682,21 @@ export async function runWaitingJobs(): Promise<number> {
  * presence goes stale.
  */
 if (typeof window !== "undefined") {
-	onSessionLetGo((sessionId) => {
-		if (!getEditorHost().sync.account) return;
-		void fetch("/api/editor/sessions", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			credentials: "include",
-			keepalive: true,
-			body: JSON.stringify({ action: "release", sessionId, deviceId: getDeviceId() }),
-		}).catch(() => {});
+	onSessionLetGo((sessionId) => postSessionHolder({ action: "release", sessionId }));
+	// A page load runs no let-go: leaving the editor for the dashboard kept this
+	// tab named on its session while the tab stayed online, so the session's
+	// calls waited for a page that no longer had it. (Opening another template
+	// is cleared by the server: releaseOtherSessionsOf.)
+	window.addEventListener("pagehide", () => {
+		const held = heldEditorSession();
+		if (held) postSessionHolder({ action: "release", sessionId: held.sessionId });
+	});
+	// Back from the browser's back/forward cache with the session still loaded:
+	// this page holds it again.
+	window.addEventListener("pageshow", (event) => {
+		if (!event.persisted || isSessionOnlyRealm()) return;
+		const held = heldEditorSession();
+		if (held?.templateId) postSessionHolder({ action: "open", templateId: held.templateId, surface: "tab" });
 	});
 }
 

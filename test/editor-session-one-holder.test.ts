@@ -12,8 +12,11 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { backgroundRealmTabs } from "../lib/editor/tab-groups";
-import { sessionHeldElsewhere } from "../lib/mcp/editor-session";
+import { releaseOtherSessionsOf, sessionHeldElsewhere } from "../lib/mcp/editor-session";
+import { editMayHaveLandedNote } from "../lib/mcp/job-staleness";
+import { downloadAskJobProgress } from "../lib/browser-ai/download-consent";
 import {
 	adoptEditorSession,
 	isParkingSession,
@@ -122,6 +125,43 @@ async function main() {
 	assert.deepEqual(letGo, ["s1", "s2"], "releasing nothing says nothing");
 	stop();
 
+	// releaseOtherSessionsOf clears this user's other rows naming the device.
+	const calls: Array<[string, unknown]> = [];
+	const updater = {
+		from(table: string) {
+			calls.push(["from", table]);
+			const chain = {
+				update(patch: unknown) {
+					calls.push(["update", patch]);
+					return chain;
+				},
+				eq(col: string, value: unknown) {
+					calls.push([`eq:${col}`, value]);
+					return chain;
+				},
+				neq(col: string, value: unknown) {
+					calls.push([`neq:${col}`, value]);
+					return Promise.resolve({ data: null, error: null });
+				},
+			};
+			return chain;
+		},
+	} as never;
+	await releaseOtherSessionsOf(updater, "u1", "dev_a", "keep");
+	assert.deepEqual(
+		calls.filter(([k]) => k !== "update"),
+		[
+			["from", "editor_sessions"],
+			["eq:user_id", "u1"],
+			["eq:device_id", "dev_a"],
+			["neq:id", "keep"],
+		],
+	);
+	assert.equal((calls.find(([k]) => k === "update")?.[1] as { device_id: unknown }).device_id, null);
+	calls.length = 0;
+	await releaseOtherSessionsOf(updater, "u1", "", "keep");
+	assert.equal(calls.length, 0, "no device, nothing cleared");
+
 	// Wiring that a unit test cannot reach.
 	const relay = readFileSync("packages/actioneditor-editor/services/mcp-relay-client.ts", "utf8");
 	const claim = readFileSync("app/api/mcp/jobs/route.ts", "utf8");
@@ -133,7 +173,41 @@ async function main() {
 	assert.match(sessions, /case "release":[\s\S]{0,300}releaseEditorSessionHolder/, "a realm that let go is no longer named");
 	const lib = readFileSync("lib/mcp/editor-session.ts", "utf8");
 	assert.match(lib, /releaseEditorSessionHolder[\s\S]{0,600}\.eq\("device_id", deviceId\)/, "a release clears only its own name");
-	assert.match(relay, /onSessionLetGo\(\(sessionId\) => \{\s*if \(!getEditorHost\(\)\.sync\.account\) return;/, "a guest's editor makes no release call");
+	assert.match(relay, /function postSessionHolder[\s\S]{0,120}if \(!getEditorHost\(\)\.sync\.account\) return;/, "a guest's editor makes no release call");
+	assert.match(relay, /onSessionLetGo\(\(sessionId\) => postSessionHolder\(\{ action: "release", sessionId \}\)\)/);
+	assert.match(relay, /addEventListener\("pagehide"[\s\S]{0,200}action: "release"/, "leaving the page lets its session go");
+
+	// 2026-12-21 two-tab test: a tab that opened another template (a page load,
+	// so no let-go ran) stayed named on the session it left, and that session's
+	// calls waited on it. Opening or claiming a session clears the realm from the rest.
+	assert.match(lib, /export async function openEditorSession\([\s\S]{0,400}releaseOtherSessionsOf\(input\.supabase, input\.userId, deviceId, session\.id\)/);
+	assert.match(lib, /touchEditorSession[\s\S]{0,2500}releaseOtherSessionsOf\(supabase, userId, opts\.deviceId, sessionId\)/);
+
+	// A stalled editor call says it may have landed; a read does not.
+	assert.match(editMayHaveLandedNote("editor_add_text"), /call editor_state before calling it again/);
+	assert.equal(editMayHaveLandedNote("editor_state"), "");
+	assert.equal(editMayHaveLandedNote("source_transcribe"), "");
+
+	// Every relay job gets the off-thread heartbeat; a light edit's first beat waits.
+	const worker = readFileSync("public/mcp/job-heartbeat-worker.js", "utf8");
+	assert.match(worker, /firstAfter/);
+	assert.match(relay, /interval: 12_000,\s*firstAfter: heartbeat \? 0 : LIGHT_JOB_HEARTBEAT_AFTER_MS/);
+	// The worker itself: a light job's first beat waits for firstAfter, and a
+	// job stopped before then writes nothing.
+	const beats = await runHeartbeatWorker(worker, { firstAfter: 60, stopAt: 200 });
+	assert.ok(beats.length >= 1, "a light job still going after firstAfter beats");
+	assert.ok(beats[0] >= 50, `first beat waited (${beats[0]} ms)`);
+	assert.equal((await runHeartbeatWorker(worker, { firstAfter: 150, stopAt: 40 })).length, 0, "a quick job writes nothing");
+	assert.ok((await runHeartbeatWorker(worker, { firstAfter: 0, stopAt: 40 }))[0] < 30, "a heavy job beats at once");
+
+	// A download question on screen is in the job's progress, for the agent to relay.
+	const asked = downloadAskJobProgress({ label: "Kokoro voice model", downloadBytes: 93_323_264 });
+	assert.equal(asked.phase, "waiting_for_person");
+	assert.match(asked.message, /Kokoro voice model \(about 89 MB\)/);
+	assert.match(asked.message, /click Download/);
+	assert.match(downloadAskJobProgress({ label: "X", downloadBytes: null }).message, /downloading X\. /);
+	assert.match(relay, /stopAskWatch = await watchDownloadAsk/);
+	assert.match(relay, /handler\(args, toolProgress, signal\)/);
 	const tabs = readFileSync("packages/actioneditor-editor/services/editor-tabs.ts", "utf8");
 	assert.match(tabs, /opts\.activate \? \{ deviceId: getDeviceId\(\) \}/, "the tab on screen is named as holder of what it opens");
 	assert.match(relay, /isParkingSession\(jobSessionId\(job\.args\)\)/, "a parking realm leaves the session's jobs alone");
@@ -143,6 +217,36 @@ async function main() {
 	assert.ok(park.indexOf("holdsSession(held.sessionId)") < park.indexOf("saveHeldSession(templateId)"), "a second copy never saves over the holder");
 	assert.match(park, /finally \{\s*setSessionParking\(null\);/, "a park that stops lets the session's jobs through again");
 	console.log("editor-session-one-holder: ok");
+}
+
+/** Run the heartbeat worker script with a fake fetch; the ms after start of each PATCH. */
+async function runHeartbeatWorker(source: string, opts: { firstAfter: number; stopAt: number }): Promise<number[]> {
+	let onMessage: ((event: { data: unknown }) => void) | null = null;
+	const beats: number[] = [];
+	const started = Date.now();
+	runInNewContext(source, {
+		addEventListener: (type: string, fn: (event: { data: unknown }) => void) => {
+			if (type === "message") onMessage = fn;
+		},
+		postMessage: () => {},
+		fetch: async (_url: string, init?: { method?: string }) => {
+			if (init?.method === "PATCH") beats.push(Date.now() - started);
+			return { ok: true, json: async () => ({}) };
+		},
+		setTimeout,
+		clearTimeout,
+		setInterval,
+		clearInterval,
+		Date,
+		JSON,
+		Math,
+		console,
+	});
+	const send = (data: unknown) => (onMessage as ((event: { data: unknown }) => void) | null)?.({ data });
+	send({ event: "start", jobId: "job-1", interval: 10_000, firstAfter: opts.firstAfter, watchInterval: 0, progress: { message: "x" } });
+	await new Promise((resolve) => setTimeout(resolve, opts.stopAt));
+	send({ event: "stop" });
+	return beats;
 }
 
 main().catch((err) => {
