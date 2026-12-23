@@ -146,3 +146,64 @@ export async function recordCapabilityFromOutcome(
 	}
 	return found.feature;
 }
+
+/** The feature a finished job proves on the box that ran it, or null. */
+export function capabilityProvenByOutcome(input: Pick<JobOutcome, "tool" | "args">): MachineFeature | null {
+	if (isSaladTranscribeTool(input.tool)) return "stt_whisper";
+	if (isNarratedRender(input.tool, input.args ?? {})) return "tts_kokoro";
+	return null;
+}
+
+type CapabilityReadClient = CapabilityClient & {
+	from: (table: string) => {
+		select: (columns: string) => {
+			eq: (column: string, value: string) => {
+				eq: (column: string, value: string) => {
+					maybeSingle: () => PromiseLike<{ data: CapabilityRow | null }>;
+				};
+			};
+		};
+		upsert: (row: Record<string, unknown>, opts: { onConflict: string }) => PromiseLike<unknown>;
+	};
+};
+
+/**
+ * A job that finished on a box takes back a `fail` an earlier job wrote for the
+ * same feature: it is newer evidence of the same kind. A `fail` from a self-test,
+ * a probe or the heartbeat's file check stays; those are put right by their own
+ * next run. Returns the feature cleared, or null.
+ */
+export async function clearCapabilityFromSuccess(
+	supabase: CapabilityReadClient,
+	input: Pick<JobOutcome, "tool" | "args"> & { instanceId: string | null | undefined; jobId: string },
+	now = Date.now(),
+): Promise<MachineFeature | null> {
+	if (!input.instanceId) return null;
+	const feature = capabilityProvenByOutcome(input);
+	if (!feature) return null;
+	try {
+		const { data } = await supabase
+			.from("machine_capabilities")
+			.select("status, detail")
+			.eq("instance_id", input.instanceId)
+			.eq("feature", feature)
+			.maybeSingle();
+		const source = ((data?.detail ?? {}) as { source?: unknown }).source;
+		if (data?.status !== "fail" || source !== "job") return null;
+		const nowIso = new Date(now).toISOString();
+		await supabase.from("machine_capabilities").upsert(
+			{
+				instance_id: input.instanceId,
+				feature,
+				status: "pass",
+				checked_at: nowIso,
+				detail: { source: "job", tool: input.tool, jobId: input.jobId, at: nowIso },
+			},
+			{ onConflict: "instance_id,feature" },
+		);
+		return feature;
+	} catch (e) {
+		console.warn("[capability-outcome] clear failed", e instanceof Error ? e.message : e);
+		return null;
+	}
+}

@@ -694,3 +694,29 @@ test("the queue says which kind of machine a job waits for", async () => {
 		assert.equal(label(row({})), null);
 	});
 });
+
+test("a person's own Space counts as a live runner for their keyed clip ideas and their transcripts, for them only", () => {
+	const space = lightEditor({
+		instanceId: "hfspace-user-1",
+		provider: "hf_space",
+		dedicatedUserId: "user-1",
+	});
+	const live = liveRunnerKinds([space], [], NOW);
+	const ideas = { fileId: "f1", __comfyJob: true };
+	// Handed to the Space's loop (stamped __comfyJob): still a runner, so the 15-minute expiry waits.
+	assert.equal(toolHasLiveRunner("clip_generate_ideas", ideas, live, { userId: "user-1" }), true);
+	assert.equal(toolHasLiveRunner("generate_social_meta", {}, live, { userId: "user-1" }), true);
+	assert.equal(toolHasLiveRunner("source_transcribe", { fileId: "f1" }, live, { userId: "user-1" }), true);
+	// Nobody else's work.
+	assert.equal(toolHasLiveRunner("clip_generate_ideas", ideas, live, { userId: "user-2" }), false);
+	assert.equal(toolHasLiveRunner("source_transcribe", { fileId: "f1" }, live, { userId: "user-2" }), false);
+	// Other language work is still the 9B editor's.
+	assert.equal(toolHasLiveRunner("director_ask", {}, live, { userId: "user-1" }), false);
+});
+
+test("a shared light editor takes a HighLevel workflow's keyed clip ideas but no one's transcripts", () => {
+	const live = liveRunnerKinds([lightEditor()], [], NOW);
+	assert.equal(toolHasLiveRunner("clip_generate_ideas", { fileId: "f1", __workflowKey: "stamp" }, live, { userId: "user-1" }), true);
+	assert.equal(toolHasLiveRunner("clip_generate_ideas", { fileId: "f1" }, live, { userId: "user-1" }), false);
+	assert.equal(toolHasLiveRunner("source_transcribe", { fileId: "f1" }, live, { userId: "user-1" }), false);
+});

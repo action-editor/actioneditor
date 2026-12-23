@@ -463,3 +463,62 @@ test("the capability probe posts what it has when the self-test throws or the Co
 	assert.ok(upscale > 0 && flushAfterChrome > upscale, "flush after the Chrome stage");
 	assert.ok(comfyStage < 0 || flushAfterChrome < comfyStage, "flush lands before the Comfy stage");
 });
+
+test("a job that finished on a box takes back the fail an earlier job wrote there, and only that kind", async () => {
+	const { capabilityProvenByOutcome, clearCapabilityFromSuccess } = await import("../lib/fleet/capability-outcome");
+	assert.equal(capabilityProvenByOutcome({ tool: "source_transcribe" }), "stt_whisper");
+	assert.equal(capabilityProvenByOutcome({ tool: "generate_run", args: { narrateSlides: true } }), "tts_kokoro");
+	assert.equal(capabilityProvenByOutcome({ tool: "generate_run", args: {} }), null);
+	assert.equal(capabilityProvenByOutcome({ tool: "clip_generate_ideas" }), null);
+
+	const fake = (current: { status: string; detail: unknown } | null) => {
+		const writes: Array<Record<string, unknown>> = [];
+		const reads: string[] = [];
+		const client = {
+			from: () => ({
+				select: () => ({
+					eq: (_c: string, id: string) => ({
+						eq: (_c2: string, feature: string) => ({
+							maybeSingle: async () => {
+								reads.push(`${id}:${feature}`);
+								return { data: current };
+							},
+						}),
+					}),
+				}),
+				upsert: async (row: Record<string, unknown>) => {
+					writes.push(row);
+				},
+			}),
+		};
+		return { client, writes, reads };
+	};
+	const now = Date.parse("2026-12-22T23:00:00Z");
+	const jobFail = { status: "fail", detail: { source: "job", at: "2026-12-22T15:26:49Z" } };
+	const done = { instanceId: "hfspace-u1", jobId: "j9", tool: "source_transcribe", args: {} };
+
+	const a = fake(jobFail);
+	assert.equal(await clearCapabilityFromSuccess(a.client as never, done, now), "stt_whisper");
+	assert.deepEqual(a.reads, ["hfspace-u1:stt_whisper"]);
+	assert.equal(a.writes.length, 1);
+	assert.equal(a.writes[0].status, "pass");
+	assert.equal(a.writes[0].feature, "stt_whisper");
+	assert.deepEqual(a.writes[0].detail, { source: "job", tool: "source_transcribe", jobId: "j9", at: new Date(now).toISOString() });
+
+	// Already passing, or failed by a self-test or the file check: left alone.
+	for (const current of [
+		{ status: "pass", detail: { source: "heartbeat" } },
+		{ status: "fail", detail: { source: "selftest" } },
+		{ status: "fail", detail: { source: "heartbeat" } },
+		null,
+	]) {
+		const b = fake(current);
+		assert.equal(await clearCapabilityFromSuccess(b.client as never, done, now), null);
+		assert.equal(b.writes.length, 0);
+	}
+	// No box, or a job that proves nothing about one: no read at all.
+	const c = fake(jobFail);
+	assert.equal(await clearCapabilityFromSuccess(c.client as never, { ...done, instanceId: null }, now), null);
+	assert.equal(await clearCapabilityFromSuccess(c.client as never, { ...done, tool: "clip_generate_ideas" }, now), null);
+	assert.equal(c.reads.length, 0);
+});

@@ -521,10 +521,21 @@ export async function PATCH(request: AppRequest) {
 	if (update.status === "done") {
 		const { data: job } = await supabase
 			.from("mcp_jobs")
-			.select("tool, args, result")
+			.select("tool, args, result, instance_id")
 			.eq("id", body.jobId)
 			.eq("user_id", userId)
 			.maybeSingle();
+		if (job?.instance_id && job.tool) {
+			// A box's Chrome tab that finished a transcription or a narrated render takes back
+			// the `fail` an earlier job wrote there (lib/fleet/capability-outcome.ts).
+			const { clearCapabilityFromSuccess } = await import("@/lib/fleet/capability-outcome");
+			await clearCapabilityFromSuccess(supabase as never, {
+				instanceId: String(job.instance_id),
+				jobId: body.jobId,
+				tool: String(job.tool),
+				args: (job.args ?? null) as Record<string, unknown> | null,
+			});
+		}
 		if (job?.tool === "clip_generate_ideas") {
 			const { applyClipIdeasFromJob } = await import(
 				"@/lib/pipeline/agent/apply-clip-ideas"

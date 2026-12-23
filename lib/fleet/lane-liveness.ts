@@ -18,6 +18,7 @@
  */
 
 import { EDITOR_REALM_PRESENCE_TOPIC } from "@/lib/editor/realm-presence";
+import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { type DeviceCapabilities, mobileCannotRun, parseCapabilities, toolDemand } from "@/lib/mcp/device-capability-routing";
 import { WORKER_USER_AGENT } from "@/lib/mcp/editor-session";
 import { INDEX_TAB_TOOLS, tabCanIndex } from "@/lib/mcp/index-route";
@@ -34,12 +35,14 @@ import {
 	DIRECTOR_ASK_TOOL,
 	extraRequiredMachineFeatures,
 	featurePasses,
+	isPageLanguageTool,
 	type MachineFeature,
 	QWEN38_TEXT_TOOLS,
 	requiredMachineFeature,
 } from "./features";
 import { familyFromTag, machineFamily, parseImageFamily } from "./image-family";
 import { OWN_GPU_PROVIDER, ownGpuTakesComfy, ownGpuTakesCompare } from "./own-gpu";
+import { isUserOwnedMachine } from "./machine-owner";
 import { isOwnCloudProvider } from "./own-cloud-hosts";
 import {
 	BROWSER_EDITOR_NAMED_EDIT_TOOLS,
@@ -289,7 +292,9 @@ export function liveRunnerKinds(
 
 /** This machine's pending scans return the tool. */
 export function scansSeeTool(machine: LaneMachine, tool: string): boolean {
-	return pendingScansForMachine(machine).some((scan) => {
+	// A person's own machine also scans for its owner's transcripts (pending-scan.ts).
+	const userOwned = isUserOwnedMachine({ instanceId: machine.instanceId ?? "", provider: machine.provider ?? null });
+	return pendingScansForMachine(machine, { userOwned }).some((scan) => {
 		if (scan.kind === "all") return true;
 		if (scan.kind === "editor") return isEditorScanTool(tool);
 		return scan.tools.includes(tool);
@@ -384,6 +389,16 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 			// A person's own Space built with Blender runs their rooms in its loop (studio-space-blender.md
 			// stage 4); servesUser already keeps it to its owner. Shared light editors have no Blender.
 			if (lane === "blender") return isOwnCloudProvider(machine.provider) && machine.features?.comfy_set_cuboid === "pass";
+			// Clip ideas and social copy a key answers, run whole in the page (scheduler.ts
+			// keyedPageLanguageJob): a HighLevel workflow's key on any light editor, the owner's own
+			// key on their Space. The job is stamped `__comfyJob` once handed to the loop, so this
+			// comes before that check. A person with no key of their own is not told apart here:
+			// their job waits while their Space is up, as it would for any machine that might take it.
+			if (lane === "language") {
+				return isPageLanguageTool(tool) && (hasWorkflowKeyArg(args) || isOwnCloudProvider(machine.provider));
+			}
+			// The owner's transcripts: its page loads Whisper, as a tab does (scheduler.ts ownLightTakesTranscript).
+			if (lane === "transcribe") return isOwnCloudProvider(machine.provider);
 			if (args.__comfyJob === true) return false;
 			return (lane === "editor" || lane === "render") && !isFullEditorOnlyTool(tool, args);
 		case "clore_comfy":

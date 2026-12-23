@@ -45,7 +45,7 @@ import {
 import { isSaladTranscribeTool } from "@/lib/fleet/transcribe-replica";
 import { isSaladVisionTool } from "@/lib/fleet/vision-replica";
 import type { SegmentChunk } from "@/lib/source/vision/segments";
-import { recordCapabilityFromOutcome } from "@/lib/fleet/capability-outcome";
+import { clearCapabilityFromSuccess, recordCapabilityFromOutcome } from "@/lib/fleet/capability-outcome";
 import { toolDemand } from "@/lib/mcp/device-capability-routing";
 import { isBreakerClass, parseBreakerState, recordFailure } from "@/lib/mcp/device-circuit-breaker";
 import { isDeclinedDownloadError, isRetryableBrowserError } from "@/lib/mcp/retryable";
@@ -770,6 +770,13 @@ export async function PATCH(req: AppRequest) {
 			});
 		}
 		if (body.status === "done" && row?.tool) {
+			// A job that finished here takes back the `fail` an earlier job wrote (capability-outcome.ts).
+			await clearCapabilityFromSuccess(supabase as never, {
+				instanceId: heldBy ?? caller ?? null,
+				jobId: body.jobId,
+				tool: String(row.tool),
+				args: row.args as Record<string, unknown>,
+			});
 			try {
 				await syncProductLabOnJobDone(
 					supabase,
