@@ -180,15 +180,15 @@ export function userCharge(
 	tally: Pick<Tally, "writtenBytes" | "writes" | "queries">,
 	rates: StoreRates,
 	now: number,
-): { billedBytes: number; micros: number; keptByteHours: number; storage: { from: number; to: number } | null } {
+): { billedBytes: number; micros: number; keepingMicros: number; keptByteHours: number; storage: { from: number; to: number } | null } {
 	const write = tally.writes ? writeCharge(tally.writtenBytes, row.storedBytes, rates) : { billedBytes: 0, micros: 0 };
 	let micros = write.micros;
 	// Each query at the count it was the month's n-th: the free searches end part-way through a request.
 	for (let i = 0; i < tally.queries; i += 1) micros += queryCharge(row.storedBytes, row.queries + i, rates);
 	const elapsed = now - row.storageChargedAt;
-	if (elapsed < KEEPING_EVERY_MS) return { billedBytes: write.billedBytes, micros, keptByteHours: 0, storage: null };
+	if (elapsed < KEEPING_EVERY_MS) return { billedBytes: write.billedBytes, micros, keepingMicros: 0, keptByteHours: 0, storage: null };
 	const keeping = keepingCharge(row.storedBytes, elapsed, rates);
-	return { billedBytes: write.billedBytes, micros: micros + keeping.micros, keptByteHours: keeping.byteHours, storage: { from: row.storageChargedAt, to: now } };
+	return { billedBytes: write.billedBytes, micros: micros + keeping.micros, keepingMicros: keeping.micros, keptByteHours: keeping.byteHours, storage: { from: row.storageChargedAt, to: now } };
 }
 
 /** Charge what `gatherStoreUse` gathered. Never throws: a charge that fails is logged and lost, not retried. */
@@ -231,6 +231,8 @@ export async function flushStoreUse(held: { use: Map<string, Tally>; rows: Map<s
 				p_micros: Number(charge.micros.toFixed(4)),
 				p_storage_from: charge.storage ? new Date(charge.storage.from).toISOString() : null,
 				p_storage_to: charge.storage ? new Date(charge.storage.to).toISOString() : null,
+				// The keeping part by itself: left out when another request already charged this stretch.
+				p_keeping_micros: Number(charge.keepingMicros.toFixed(4)),
 			});
 			if (error) throw new Error(error.message);
 			let balance = Number(data) || 0;

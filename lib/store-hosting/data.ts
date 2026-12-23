@@ -25,6 +25,7 @@ export function gatewayData(db: Db): GatewayData {
 				p_micros: Number(c.micros.toFixed(4)),
 				p_storage_from: c.storage ? new Date(c.storage.from).toISOString() : null,
 				p_storage_to: c.storage ? new Date(c.storage.to).toISOString() : null,
+				p_keeping_micros: Number((c.keepingMicros ?? 0).toFixed(4)),
 			});
 			if (error) throw new Error(error.message);
 			return Number(data) || 0;

@@ -202,3 +202,23 @@ test("a product may add search storage, paid once, and the store asks and report
 	assert.match(hook, /ref: `site:\$\{ref\}`/);
 	assert.match(readFileSync("src/server.ts", "utf8"), /installStoreBilling\(\);/);
 });
+
+test("a search is charged though the keeping clock holds microseconds", () => {
+	// Found live 2026-12-23: the clock (default now(), microseconds) never equalled the milliseconds sent, and a miss set the whole charge to 0.
+	const kept = 300 * R.storedBytesPerHour;
+	const past = R.freeSearchesPerMonth * R.requestsPerSearch;
+	const due = userCharge({ storedBytes: kept, queries: past, storageChargedAt: 2_000 - 5 * HOUR }, { writtenBytes: 0, writes: 0, queries: 3 }, R, 2_000);
+	near(due.keepingMicros, keepingCharge(kept, 5 * HOUR, R).micros);
+	near(due.micros - due.keepingMicros, 3 * queryCharge(kept, past, R));
+	const quick = userCharge({ storedBytes: kept, queries: past, storageChargedAt: 2_000 }, { writtenBytes: 0, writes: 0, queries: 3 }, R, 2_000);
+	assert.equal(quick.keepingMicros, 0);
+	const sql = readFileSync("supabase/migrations/20261223110000_store_charge_keeping_clock.sql", "utf8");
+	for (const fn of ["store_user_charge", "store_site_charge"]) {
+		const body = sql.slice(sql.indexOf(`create or replace function public.${fn}(`));
+		assert.match(body, /date_trunc\('milliseconds', storage_charged_at\) = date_trunc\('milliseconds', p_storage_from\)/, `${fn} compares the clock to the millisecond`);
+		assert.match(body, /p_micros := greatest\(0, p_micros - coalesce\(p_keeping_micros, 0\)\);/, `${fn} leaves out only the keeping`);
+		assert.doesNotMatch(body.slice(0, body.indexOf("$$;")), /p_micros := 0;/);
+	}
+	assert.match(readFileSync("lib/store-billing/users.ts", "utf8"), /p_keeping_micros: Number\(charge\.keepingMicros\.toFixed\(4\)\)/);
+	assert.match(readFileSync("lib/store-hosting/data.ts", "utf8"), /p_keeping_micros: Number\(\(c\.keepingMicros \?\? 0\)\.toFixed\(4\)\)/);
+});

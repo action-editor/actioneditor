@@ -64,6 +64,8 @@ export interface GatewayCharge {
 	queries: number;
 	keptByteHours: number;
 	micros: number;
+	/** The part of `micros` that is for keeping: left out when another request already charged the stretch. */
+	keepingMicros?: number;
 	/** Set when keeping is charged: the clock moves from `from` to `to`, unless another request moved it first. */
 	storage?: { from: number; to: number };
 }
@@ -205,6 +207,7 @@ export async function settleKeeping(site: StoreSite, rates: StoreRates, deps: Pi
 		const keeping = keepingCharge(next.storedBytes, elapsed, rates);
 		charge.keptByteHours = keeping.byteHours;
 		charge.micros += keeping.micros;
+		charge.keepingMicros = keeping.micros;
 		charge.storage = { from: site.storageChargedAt, to: now };
 		next.storageChargedAt = now;
 	}
