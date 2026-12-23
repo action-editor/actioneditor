@@ -274,6 +274,21 @@ export function movementOutsideCentre(
   return outside / moved;
 }
 
+/** A subject whose middle stays within this share of the window (all but its few furthest points) is held, not followed. */
+const STEADY_SUBJECT_SHARE = 0.25;
+
+function staysPut(points: readonly TrackPoint[], cropWidth: number, cropHeight: number): boolean {
+  const spread = (values: number[]) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const lo = sorted[Math.floor((sorted.length - 1) * 0.05)];
+    const hi = sorted[Math.ceil((sorted.length - 1) * 0.95)];
+    return hi - lo;
+  };
+  const xs = points.map((p) => p.box.x + p.box.width / 2);
+  const ys = points.map((p) => p.box.y + p.box.height / 2);
+  return spread(xs) <= cropWidth * STEADY_SUBJECT_SHARE && spread(ys) <= cropHeight * STEADY_SUBJECT_SHARE;
+}
+
 /** One subject per shot, and where it is on every frame. */
 export function planShots(input: PlanShotsInput): ShotPlan {
   const { totalFrames, frameRate } = input;
@@ -377,6 +392,13 @@ export function planShots(input: PlanShotsInput): ShotPlan {
       });
       const outside = movementOutsideCentre(frames, input.thumbnails.columns, input.cropWidth / input.sourceWidth);
       if (outside != null && outside > MOVEMENT_OUTSIDE_LIMIT) mode = "whole";
+    }
+
+    // A subject that stays in one place gets a window that stays still: a
+    // seated person's head moves a little all the time, and a window that
+    // follows every bit of it reads as a shaky camera.
+    if (points && points.length > 1 && staysPut(points, input.cropWidth, input.cropHeight)) {
+      points = [{ frame: startFrame, box: medianBox(points) }];
     }
 
     if (points?.length) {

@@ -50,8 +50,10 @@ test("frame difference is the mean brightness change", () => {
 
 test("one person in a shot is followed, and the window jumps at a cut", () => {
 	// Shot 1 (frames 0-149): a close-up on the right. Shot 2 (150-299): a close-up on the left.
-	const samples = samplesOf(300, (f) => (f < 150 ? [face(1300 + f * 0.2)] : [face(300)]));
+	// The person on the right walks 300 px, more than a quarter of the window, so the window goes with them.
+	const samples = samplesOf(300, (f) => (f < 150 ? [face(1300 + f * 2)] : [face(300)]));
 	const plan = planShots({ totalFrames: 300, frameRate: 30, samples, cutFrames: [150], ...CROP });
+	assert.ok((plan.subjects[140]?.x ?? 0) - (plan.subjects[10]?.x ?? 0) > 200);
 	assert.equal(plan.shots.length, 2);
 	assert.deepEqual(plan.shots.map((s) => s.mode), ["face", "face"]);
 	assert.equal(plan.shots[1].startFrame, 150);
@@ -266,6 +268,16 @@ test("a wide shot whose speaker is labelled on only some stills is still framed 
 	]);
 	assert.equal(plan.subjects[727]?.x, 712);
 	for (const f of [728, 900, 1100, 1414]) assert.equal(plan.subjects[f]?.x, 892);
+});
+
+test("a subject that stays put gets a window that stays still", () => {
+	// A seated person: the head sways 40 px either way, with one stray detection far off.
+	const samples = samplesOf(300, (f) => [face(f === 100 ? 200 : 900 + Math.round(40 * Math.sin(f / 7)))]);
+	const plan = planShots({ totalFrames: 300, frameRate: 30, samples, cutFrames: [], ...CROP });
+	const xs = new Set(plan.subjects.map((b) => b?.x));
+	assert.equal(xs.size, 1);
+	const held = plan.subjects[0]?.x ?? 0;
+	assert.ok(held > 860 && held < 940, `held at ${held}`);
 });
 
 test("a voice's label is carried along one face, both ways, and stops at a cut", () => {
