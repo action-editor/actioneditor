@@ -30,6 +30,7 @@
 		"reindexTitle": "Vuelve a ejecutar caras, objetos y texto, búsqueda de parecidos, descripciones y quién habla con la configuración actual. Los resultados guardados se conservan.",
 		"runsInTab": "Se ejecuta en esta pestaña del navegador.",
 		"runsTrial": "Se ejecuta en una máquina en la nube o en este navegador. En la nube puede usar 1 crédito gratis para este archivo; terminarlo o reintentarlo no usa otro.",
+		"runsCredit": "Se ejecuta en una máquina en la nube o en este navegador. En la nube puede usar 1 crédito para este archivo; terminarlo o reintentarlo no usa otro.",
 		"runsCloud": "Se ejecuta en una máquina en la nube, o en este navegador cuando no hay ninguna encendida.",
 		"stoppedNote": "Se detuvo antes de terminar. Terminar de indexar continúa desde lo que se guardó.",
 		"progress": {

@@ -1,4 +1,4 @@
-import { getTrialMeter } from "@/lib/plan/trial-credits";
+import { getEditorTrialMeter } from "@/lib/plan/editor-trial-meter";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
 
 /**
@@ -9,7 +9,7 @@ export async function GET() {
 	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 	try {
-		return Response.json({ buckets: await getTrialMeter(userId) });
+		return Response.json({ buckets: await getEditorTrialMeter(userId) });
 	} catch (err) {
 		return Response.json(
 			{ error: err instanceof Error ? err.message : "Could not read your free credits" },

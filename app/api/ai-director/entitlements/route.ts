@@ -4,7 +4,7 @@ import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { entitlementsEnforced, getEntitlements } from "@/lib/plan/entitlements-read";
 import { checkSocialConnectQuota } from "@/lib/posting/connect-quota";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { getTrialMeter } from "@/lib/plan/trial-credits";
+import { getEditorTrialMeter } from "@/lib/plan/editor-trial-meter";
 
 /**
  * GET /api/ai-director/entitlements
@@ -21,7 +21,7 @@ export async function GET(_request: AppRequest) {
 	try {
 		const [entitlements, trial, social] = await Promise.all([
 			getEntitlements(userId, supabase),
-			getTrialMeter(userId, supabase).catch(() => null),
+			getEditorTrialMeter(userId, supabase).catch(() => null),
 			checkSocialConnectQuota(supabase, userId).catch(() => null),
 		]);
 		return Response.json({

@@ -30,6 +30,7 @@
 		"reindexTitle": "Run faces, objects and text, look-alike search, captions and who is talking again at today's settings. Saved results stay.",
 		"runsInTab": "Runs in this browser tab.",
 		"runsTrial": "Runs on a cloud worker or in this browser. In the cloud it can use 1 free credit for this file; finishing or retrying it does not use another.",
+		"runsCredit": "Runs on a cloud worker or in this browser. In the cloud it can use 1 credit for this file; finishing or retrying it does not use another.",
 		"runsCloud": "Runs on a cloud worker, or in this browser when none is on.",
 		"stoppedNote": "Stopped before it finished. Finish indexing carries on from what was saved.",
 		"progress": {

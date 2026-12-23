@@ -30,6 +30,7 @@
 		"reindexTitle": "Executa de novo rostos, objetos e texto, busca por semelhança, descrições e quem está falando com as configurações atuais. Os resultados salvos continuam.",
 		"runsInTab": "Roda nesta aba do navegador.",
 		"runsTrial": "Roda em uma máquina na nuvem ou neste navegador. Na nuvem, pode usar 1 crédito grátis para este arquivo; concluir ou tentar de novo não usa outro.",
+		"runsCredit": "Roda em uma máquina na nuvem ou neste navegador. Na nuvem, pode usar 1 crédito para este arquivo; concluir ou tentar de novo não usa outro.",
 		"runsCloud": "Roda em uma máquina na nuvem, ou neste navegador quando nenhuma está ligada.",
 		"stoppedNote": "Parou antes de terminar. Concluir indexação continua a partir do que foi salvo.",
 		"progress": {

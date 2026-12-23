@@ -15,7 +15,7 @@ import {
 	type TrialNote,
 } from "@/lib/plan/upgrade-offers";
 
-type Meter = Partial<Record<TrialBucket, { limit: number; remaining: number; resetsAt?: string | null } | null>>;
+type Meter = Partial<Record<TrialBucket, { limit: number; remaining: number; resetsAt?: string | null; free?: boolean } | null>>;
 
 /** Null until the first read lands. */
 let meter: Meter | null = null;
@@ -66,6 +66,7 @@ function install(): void {
 				limit: note.limit || known?.limit || 0,
 				remaining: note.remaining,
 				resetsAt: note.resetsAt ?? known?.resetsAt ?? null,
+				...(known?.free === false ? { free: false } : {}),
 			},
 		};
 		emit();
@@ -93,6 +94,11 @@ function subscribe(listener: () => void): () => void {
 export function trialLeft(bucket: TrialBucket): number | null | undefined {
 	if (meter === null) return undefined;
 	return meter[bucket]?.remaining ?? null;
+}
+
+/** False when the credits left in `bucket` were bought, not the month's free ones; true otherwise and before the first read. */
+export function trialFree(bucket: TrialBucket): boolean {
+	return meter?.[bucket]?.free !== false;
 }
 
 export function useTrialLeft(bucket: TrialBucket | undefined): number | null | undefined {

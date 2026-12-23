@@ -170,6 +170,8 @@ export interface TrialCredits {
 	remaining: number;
 	/** ISO timestamp of the next monthly reset. */
 	resetsAt: string | null;
+	/** False when what is left was bought (a credit pack), not the month's free credits: it is then not called free. */
+	free?: boolean;
 }
 
 export interface TrialBalance {
@@ -227,7 +229,7 @@ export async function getTrialBalance(
 			remaining = Math.max(limit - Number(used ?? 0), 0);
 		}
 		if (pool) remaining = Math.min(remaining, pool.remaining);
-		buckets[bucket] = { limit: (eligible ? limit : 0) + bought, remaining: (eligible ? remaining : 0) + bought, resetsAt };
+		buckets[bucket] = { limit: (eligible ? limit : 0) + bought, remaining: (eligible ? remaining : 0) + bought, resetsAt, free: eligible };
 	}
 	return { eligible, bought, pool: eligible ? pool : pool ? { ...pool, remaining: 0 } : null, buckets };
 }

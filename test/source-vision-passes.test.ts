@@ -160,3 +160,15 @@ test("selecting, adding, uploading and recording a file start no index", () => {
 test("captions are only forced when the request says so", () => {
 	assert.match(read("app/api/source-vision/index/route.ts"), /body\.captions === "force" \? \{ captions: "force" as const \} : \{\}/);
 });
+
+test("a press that started nothing counts down no credit", () => {
+	const route = read("app/api/source-vision/index/route.ts");
+	assert.match(route, /const started = out\.available && \(out\.status === "running" \|\| out\.status === "done"\);/);
+	assert.match(route, /return started \? withTrialNote\(request, Response\.json\(out\)\) : Response\.json\(out\);/);
+});
+
+test("the Finish indexing control calls a pass whose download was declined not run, not failed", () => {
+	const control = read("packages/actioneditor-editor/editor/VisionIndexControl.tsx");
+	assert.match(control, /const declinedLocal = localNote !== null && downloadConsentDeclined\(new Error\(localNote\)\) === true;/);
+	assert.match(control, /row\.state !== "failed" \? row\.state : stoppedLocal \? "stopped" : declinedLocal \? "none" : row\.state/);
+});

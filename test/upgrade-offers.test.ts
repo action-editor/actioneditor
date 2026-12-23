@@ -125,3 +125,36 @@ test("the trial note names what is left and, with no plan on sale, where the wor
 	assert.match(out.body, /free model in this tab/);
 	assert.equal(out.urgent, true);
 });
+
+test("bought credits are not called free", async () => {
+	const { trialLeftLabel, trialNoteCopy } = await import("../lib/plan/upgrade-offers");
+	assert.equal(trialLeftLabel(5), "5 free left");
+	assert.equal(trialLeftLabel(5, false), "5 credits left");
+	assert.equal(trialLeftLabel(1, false), "1 credit left");
+	const used = trialNoteCopy({ bucket: "vision_index", remaining: 4, limit: 5, resetsAt: "2027-01-10" }, false);
+	assert.equal(used.title, "That used 1 of your 5 cloud credits. 4 left.", "no 'free', no month");
+	const last = trialNoteCopy({ bucket: "cloud_transcribe", remaining: 0, limit: 5, resetsAt: "2027-01-10" }, false);
+	assert.equal(last.title, "That was your last cloud credit.");
+	assert.doesNotMatch(last.body, /reset/i, "bought credits do not come back on a day of the month");
+	// The balance says which they are, and the badge, the index's line and the note read it.
+	const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+	assert.match(read("lib/plan/trial-credits.ts"), /resetsAt, free: eligible \}/);
+	assert.match(read("packages/actioneditor-editor/editor/feature-lock.tsx"), /trialLeftLabel\(trialLeft, free\)/);
+	assert.match(read("components/trial-left-badge.tsx"), /trialLeftLabel\(left, trialFree\(bucket\)\)/);
+	assert.match(read("components/upgrade-required-listener.tsx"), /trialNoteCopy\(note, trialFree\(note\.bucket\)\)/);
+	assert.match(read("packages/actioneditor-editor/editor/VisionIndexControl.tsx"), /lock\.trialFree \? "runsTrial" : "runsCredit"/);
+	for (const lang of ["en", "es", "fr", "hi", "it", "ja", "pt", "zh"]) {
+		const vision = JSON.parse(read(`lib/i18n/messages/${lang}/workProgress.json`)).vision;
+		assert.ok(vision.runsCredit, `${lang} has the line`);
+		assert.notEqual(vision.runsCredit, vision.runsTrial, lang);
+	}
+	assert.doesNotMatch(JSON.parse(read("lib/i18n/messages/en/workProgress.json")).vision.runsCredit, /free/i);
+});
+
+test("no credit is counted for the vision index where no cloud worker can run it", () => {
+	const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+	assert.match(read("lib/plan/editor-trial-meter.ts"), /return isContainerFallbackEnabled\(\) \? meter : \{ \.\.\.meter, vision_index: null \};/);
+	// Both reads the editor counts from go through it.
+	assert.match(read("app/api/entitlements/trial/route.ts"), /await getEditorTrialMeter\(userId\)/);
+	assert.match(read("app/api/ai-director/entitlements/route.ts"), /getEditorTrialMeter\(userId, supabase\)/);
+});

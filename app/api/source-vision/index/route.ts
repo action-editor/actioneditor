@@ -100,5 +100,8 @@ export async function POST(request: AppRequest) {
 			? { provider: files[0].provider, folderId: body.folderId }
 			: undefined,
 	});
-	return withTrialNote(request, Response.json(out));
+	// A credit is counted down only for a press that started work: one that was
+	// refused, or found nothing left to do, used none.
+	const started = out.available && (out.status === "running" || out.status === "done");
+	return started ? withTrialNote(request, Response.json(out)) : Response.json(out);
 }

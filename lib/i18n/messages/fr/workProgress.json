@@ -30,6 +30,7 @@
 		"reindexTitle": "Relance visages, objets et texte, recherche de plans similaires, descriptions et qui parle avec les réglages actuels. Les résultats enregistrés sont conservés.",
 		"runsInTab": "S’exécute dans cet onglet du navigateur.",
 		"runsTrial": "S’exécute sur une machine dans le cloud ou dans ce navigateur. Dans le cloud, cela peut utiliser 1 crédit gratuit pour ce fichier ; le terminer ou le relancer n’en utilise pas d’autre.",
+		"runsCredit": "S’exécute sur une machine dans le cloud ou dans ce navigateur. Dans le cloud, cela peut utiliser 1 crédit pour ce fichier ; le terminer ou le relancer n’en utilise pas d’autre.",
 		"runsCloud": "S’exécute sur une machine dans le cloud, ou dans ce navigateur quand aucune n’est allumée.",
 		"stoppedNote": "Arrêté avant la fin. Terminer l’indexation reprend à partir de ce qui a été enregistré.",
 		"progress": {

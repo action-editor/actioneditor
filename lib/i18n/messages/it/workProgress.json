@@ -30,6 +30,7 @@
 		"reindexTitle": "Esegui di nuovo volti, oggetti e testo, ricerca di somiglianze, descrizioni e chi parla con le impostazioni di oggi. I risultati salvati restano.",
 		"runsInTab": "Viene eseguito in questa scheda del browser.",
 		"runsTrial": "Viene eseguito su una macchina nel cloud o in questo browser. Nel cloud può usare 1 credito gratuito per questo file; completarlo o riprovarlo non ne usa un altro.",
+		"runsCredit": "Viene eseguito su una macchina nel cloud o in questo browser. Nel cloud può usare 1 credito per questo file; completarlo o riprovarlo non ne usa un altro.",
 		"runsCloud": "Viene eseguito su una macchina nel cloud, o in questo browser quando nessuna è accesa.",
 		"stoppedNote": "Fermato prima della fine. Completa l’indicizzazione riprende da ciò che è stato salvato.",
 		"progress": {

@@ -196,18 +196,23 @@ export interface TrialNoteCopy {
 	urgent: boolean;
 }
 
-/** The note after a free credit was used, with the cheapest plan on sale that removes the limit, if any. */
-export function trialNoteCopy(note: TrialNote): TrialNoteCopy {
+/**
+ * The note after a credit was used, with the cheapest plan on sale that removes the limit, if any.
+ * `free` false: the credits were bought, so they are not called free and no month or reset is named.
+ */
+export function trialNoteCopy(note: TrialNote, free = true): TrialNoteCopy {
 	const feature = TRIAL_BUCKET_FEATURE[note.bucket];
-	const month = monthly(note.bucket) ? " this month" : "";
+	const month = free && monthly(note.bucket) ? " this month" : "";
+	const credits = free ? TRIAL_COPY[note.bucket] : TRIAL_COPY[note.bucket].replace(/^free /, "");
+	const unit = free ? TRIAL_UNIT[note.bucket] : TRIAL_UNIT[note.bucket].replace(/^free /, "");
 	const title = note.exhausted
-		? `You've used your ${TRIAL_COPY[note.bucket]}${monthly(note.bucket) ? " for this month" : ""}.`
+		? `You've used your ${credits}${free && monthly(note.bucket) ? " for this month" : ""}.`
 		: note.remaining === 0
-			? `That was your last ${TRIAL_UNIT[note.bucket]}${month}.`
-			: `That used 1 of your ${note.limit} ${TRIAL_COPY[note.bucket]}${month}. ${note.remaining} left.`;
+			? `That was your last ${unit}${month}.`
+			: `That used 1 of your ${note.limit} ${credits}${month}. ${note.remaining} left.`;
 	const offer = upgradeOffersForFeature(feature)[0];
 	const local = note.exhausted && note.bucket.startsWith("director_") ? "The director keeps going on the free model in this tab. " : "";
-	const reset = note.remaining === 0 || note.exhausted ? trialResetSentence(note.resetsAt) : "";
+	const reset = free && (note.remaining === 0 || note.exhausted) ? trialResetSentence(note.resetsAt) : "";
 	return {
 		title,
 		body: `${local}${reset}${offer ? `${offer.name} (${offer.priceLabel}) lifts the limit.` : FEATURE_COPY[feature].body}`,
@@ -215,9 +220,10 @@ export function trialNoteCopy(note: TrialNote): TrialNoteCopy {
 	};
 }
 
-/** "3 free left" on a button that would spend a credit. */
-export function trialLeftLabel(remaining: number): string {
-	return `${remaining} free left`;
+/** "3 free left" on a button that would spend a credit; "3 credits left" when they were bought (`free` false). */
+export function trialLeftLabel(remaining: number, free = true): string {
+	if (free) return `${remaining} free left`;
+	return remaining === 1 ? "1 credit left" : `${remaining} credits left`;
 }
 
 /**

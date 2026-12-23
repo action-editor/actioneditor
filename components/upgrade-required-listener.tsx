@@ -3,6 +3,7 @@
 import dynamic from "@/src/web/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { TRIAL_BUCKET_FEATURE } from "@/lib/job/requirements";
+import { trialFree } from "@/lib/plan/trial-meter";
 import {
 	announceTrialUsed,
 	BACKGROUND_REQUEST_HEADER,
@@ -82,7 +83,7 @@ const URGENT_NOTE_MS = 15_000;
 
 /** "That used 1 of your 10 free generations", with the plan on sale that lifts the limit, if any. */
 function TrialNoteCard({ note, onClose }: { note: TrialNote; onClose: () => void }) {
-	const copy = trialNoteCopy(note);
+	const copy = trialNoteCopy(note, trialFree(note.bucket));
 	const feature = TRIAL_BUCKET_FEATURE[note.bucket];
 	// "See plans" only while a plan for this is on sale (lib/plan/tiers.ts UPGRADE_TIERS).
 	const plans = upgradeOffersForFeature(feature).length > 0;

@@ -1,7 +1,7 @@
 "use client";
 
 import type { TrialBucket } from "@/lib/job/requirements";
-import { useTrialLeft } from "@/lib/plan/trial-meter";
+import { trialFree, useTrialLeft } from "@/lib/plan/trial-meter";
 import { trialLeftLabel } from "@/lib/plan/upgrade-offers";
 
 /**
@@ -19,7 +19,7 @@ export function TrialLeftBadge({ bucket }: { bucket: TrialBucket }) {
 				left > 0 ? "bg-emerald-9/15 text-emerald-11" : "bg-amber-9/15 text-amber-11"
 			}`}
 		>
-			{left > 0 ? trialLeftLabel(left) : "Upgrade"}
+			{left > 0 ? trialLeftLabel(left, trialFree(bucket)) : "Upgrade"}
 		</span>
 	);
 }

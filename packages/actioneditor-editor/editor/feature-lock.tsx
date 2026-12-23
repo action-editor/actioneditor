@@ -2,7 +2,7 @@ import { Lock } from "lucide-react";
 import type React from "react";
 import type { TrialBucket } from "@/lib/job/requirements";
 import type { Feature } from "@/lib/plan/grants";
-import { useTrialLeft } from "@/lib/plan/trial-meter";
+import { trialFree, useTrialLeft } from "@/lib/plan/trial-meter";
 import {
 	featureLocked,
 	requestSignup,
@@ -29,7 +29,7 @@ export function useFeatureLock(
 	feature: Feature,
 	bucket?: TrialBucket,
 	signupReason: SignupReason = "cloud",
-): { locked: boolean; guest: boolean; trialLeft: number | null; guard: () => boolean } {
+): { locked: boolean; guest: boolean; trialLeft: number | null; trialFree: boolean; guard: () => boolean } {
 	const guest = useUIStore((s) => s.sessionMode === "guest");
 	const planLocked = useUIStore((s) => featureLocked(s.capabilities, feature));
 	const left = useTrialLeft(planLocked && !guest ? bucket : undefined);
@@ -39,6 +39,8 @@ export function useFeatureLock(
 		locked,
 		guest,
 		trialLeft: !guest && planLocked && typeof left === "number" && left > 0 ? left : null,
+		// Bought credits are not called free.
+		trialFree: bucket ? trialFree(bucket) : true,
 		guard: () => {
 			if (!locked) return true;
 			if (guest) requestSignup(feature, signupReason);
@@ -50,14 +52,14 @@ export function useFeatureLock(
 
 /** Small "Upgrade" mark for a button whose work needs a paid plan, "Sign up" for a guest, or "3 free left" while credits last. */
 export const FeatureLockBadge: React.FC<{ feature: Feature; bucket?: TrialBucket }> = ({ feature, bucket }) => {
-	const { locked, guest, trialLeft } = useFeatureLock(feature, bucket);
+	const { locked, guest, trialLeft, trialFree: free } = useFeatureLock(feature, bucket);
 	if (trialLeft !== null) {
 		return (
 			<span
 				data-trial-left={trialLeft}
 				className="inline-flex items-center rounded px-1 py-px text-9px font-semibold uppercase tracking-wide bg-emerald-9/15 text-emerald-11"
 			>
-				{trialLeftLabel(trialLeft)}
+				{trialLeftLabel(trialLeft, free)}
 			</span>
 		);
 	}

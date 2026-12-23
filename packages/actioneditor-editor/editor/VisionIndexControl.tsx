@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import type React from "react";
 import { useState } from "react";
+import { downloadConsentDeclined } from "@/lib/browser-ai/download-consent";
 import { useWorkLabels } from "@/lib/i18n/use-work-labels";
 import { BUNDLE_STOPPED_ERROR } from "@/lib/source/bundle/format";
 import { visionPasses, visionProgress } from "@/lib/source/vision/passes";
@@ -78,6 +79,8 @@ export const VisionIndexControl: React.FC<{
 	const localNote = isLocal && !running && !busy && progress.phase === "partial" ? (status?.error ?? null) : null;
 	// A pass the user stopped, or a reload cut short, did not fail.
 	const stoppedLocal = localNote?.startsWith("Stopped") === true;
+	// A download answered "Not now" did not fail either: its pass was not run.
+	const declinedLocal = localNote !== null && downloadConsentDeclined(new Error(localNote)) === true;
 	const localNoteText =
 		localNote === LOCAL_STOPPED_ERROR || localNote === BUNDLE_STOPPED_ERROR
 			? t("stoppedNote")
@@ -201,7 +204,7 @@ export const VisionIndexControl: React.FC<{
 							>
 								{t("rowItem", {
 									pass: passLabel(row.key),
-									state: stateLabel(stoppedLocal && row.state === "failed" ? "stopped" : row.state),
+									state: stateLabel(row.state !== "failed" ? row.state : stoppedLocal ? "stopped" : declinedLocal ? "none" : row.state),
 								})}
 							</span>
 						))}
@@ -212,7 +215,7 @@ export const VisionIndexControl: React.FC<{
 			{localNoteText && !message ? <span className="text-10px text-amber-11">{localNoteText}</span> : null}
 			{detailed && !running ? (
 				<span className="text-10px text-text-muted">
-					{isLocal ? t("runsInTab") : lock.trialLeft !== null ? t("runsTrial") : t("runsCloud")}
+					{isLocal ? t("runsInTab") : lock.trialLeft !== null ? t(lock.trialFree ? "runsTrial" : "runsCredit") : t("runsCloud")}
 				</span>
 			) : null}
 		</span>
