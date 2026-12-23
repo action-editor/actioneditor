@@ -2,6 +2,7 @@ import "@/app/(marketing)/docs-article.css";
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useTranslations } from "use-intl";
+import { OpenSourceLink } from "@/components/open-source-link";
 import { DEVELOPER_DOC_GROUPS, DEVELOPER_DOCS_INDEX, DEVELOPER_DOCS_PATH, type DeveloperDocGroup } from "@/lib/developers/docs";
 import { type DeveloperDocNavItem, type DeveloperDocPage, loadDeveloperDocPage } from "@/lib/developers/page";
 import { getTranslations } from "@/src/web/intl-server";
@@ -92,6 +93,7 @@ function DeveloperDocsPage() {
 					</summary>
 					<div className="border-t border-gray-6 px-3 py-4">
 						<DocsNav nav={data.nav} current={data.slug} />
+						<OpenSourceLink className="mt-5 px-2.5 text-gray-11" />
 					</div>
 				</details>
 
@@ -99,6 +101,8 @@ function DeveloperDocsPage() {
 					<div className="sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto pr-2">
 						<div className="mb-4 text-3 font-bold tracking-tight">{t("navLabel")}</div>
 						<DocsNav nav={data.nav} current={data.slug} />
+						{/* The code these pages describe: its repository. */}
+						<OpenSourceLink className="mt-5 px-2.5 text-gray-11" />
 					</div>
 				</aside>
 

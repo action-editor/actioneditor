@@ -5,10 +5,12 @@ import { platformAccent } from "@/packages/actioneditor-editor/editor/platform-b
  * icon and Book a Call, both opening in a new tab, and an email icon. Shown wherever the free
  * account's list (GUEST_BENEFITS) is. Colours are inherited from where it
  * sits, except the icon, which is LinkedIn's blue. The words are translated
- * (statusText.developedBy); the name is not.
+ * (statusText.developedBy); the name is not. Under it: that the code is open
+ * source, with a link to star it on GitHub, and the licenses.
  */
 
 import { useTranslations } from "use-intl";
+import { OpenSourceLink } from "@/components/open-source-link";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { PROJECT_HOME } from "@/lib/site/project-home";
 
@@ -29,6 +31,7 @@ export function DevelopedBy({ className = "" }: { className?: string }) {
 				})}
 			</p>
 			<DeveloperLinks bookCall={t("bookCall")} emailTitle={t("emailTitle", { email: DEVELOPER_EMAIL })} />
+			<OpenSourceLink />
 			{/* The licenses of our code and of every library, model and font it uses. The Claude artifact
 			    has no /licenses page: it carries the same text (licenses/ in the artifact) and links to the
 			    project site's page. */}

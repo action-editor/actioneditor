@@ -11,6 +11,7 @@
 		"line": "Desarrollado por: <strong>{name}</strong>",
 		"bookCall": "Agenda una llamada",
 		"licenses": "Licencias",
+		"openSource": "Código abierto · Danos una estrella en GitHub",
 		"emailTitle": "Escribir a {email}"
 	},
 	"notFound": {

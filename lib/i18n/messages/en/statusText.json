@@ -11,6 +11,7 @@
 		"line": "Developed By: <strong>{name}</strong>",
 		"bookCall": "Book a Call",
 		"licenses": "Licenses",
+		"openSource": "Open source · Star on GitHub",
 		"emailTitle": "Email {email}"
 	},
 	"notFound": {

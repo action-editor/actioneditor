@@ -11,6 +11,7 @@
 		"line": "开发者：<strong>{name}</strong>",
 		"bookCall": "预约通话",
 		"licenses": "许可证",
+		"openSource": "开源 · 在 GitHub 上点亮 Star",
 		"emailTitle": "发送邮件至 {email}"
 	},
 	"notFound": {

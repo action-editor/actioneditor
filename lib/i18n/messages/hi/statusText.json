@@ -11,6 +11,7 @@
 		"line": "डेवलपर: <strong>{name}</strong>",
 		"bookCall": "कॉल बुक करें",
 		"licenses": "लाइसेंस",
+		"openSource": "ओपन सोर्स · GitHub पर स्टार दें",
 		"emailTitle": "{email} पर ईमेल करें"
 	},
 	"notFound": {

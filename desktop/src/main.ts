@@ -40,6 +40,7 @@ import { initPlugins, lockPluginFrames, openPluginFile, openPluginLink, pluginRe
 import { pluginFilesFromArgv } from "../../lib/desktop/plugin-open";
 import { PLUGIN_LINK_SCHEME, pluginLinksFromArgv } from "../../lib/desktop/plugin-link";
 import { urlForLog } from "../../lib/desktop/plugin-frames";
+import { PROJECT_REPOSITORY } from "../../lib/site/project-home";
 import {
 	isAppOrigin,
 	isExternalWebLink,
@@ -388,6 +389,8 @@ function buildMenu(): void {
 			role: "help",
 			submenu: [
 				{ label: "Action Editor Website", click: () => void shell.openExternal(liveOrigin()) },
+				// The project's own repository, whichever site the app is set to open.
+				{ label: "Open Source: Star on GitHub", click: () => void shell.openExternal(PROJECT_REPOSITORY) },
 				{
 					label: "Open Source Licenses",
 					click: () => void mainWindow?.loadURL(`${LOCAL_ORIGIN}/licenses`),

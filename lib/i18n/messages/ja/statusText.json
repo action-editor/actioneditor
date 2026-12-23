@@ -11,6 +11,7 @@
 		"line": "開発者：<strong>{name}</strong>",
 		"bookCall": "通話を予約",
 		"licenses": "ライセンス",
+		"openSource": "オープンソース · GitHub でスターを付ける",
 		"emailTitle": "{email} にメール"
 	},
 	"notFound": {

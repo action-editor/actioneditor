@@ -27,6 +27,13 @@ function homeFrom(raw: string | undefined): string {
 /** `https://host`, no trailing slash. */
 export const PROJECT_HOME: string = homeFrom(typeof process !== "undefined" ? process.env.PUBLIC_PROJECT_HOME : undefined);
 
+/**
+ * The project's source code: where "Open source · Star on GitHub" leads from the landing page,
+ * the editor's account panel, the developer docs and the desktop app's Help menu. Like the
+ * address above it names the Action Editor project itself, whatever site the code runs on.
+ */
+export const PROJECT_REPOSITORY = "https://github.com/action-editor/actioneditor";
+
 /** The host alone: `www.actioneditor.com`. */
 export const PROJECT_HOME_HOST: string = new URL(PROJECT_HOME).host;
 
