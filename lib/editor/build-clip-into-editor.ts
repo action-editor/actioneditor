@@ -111,7 +111,13 @@ export async function buildClipIntoEditor(
 			sourceWidth: width,
 			sourceHeight: height,
 			targetRatio: opts.ratio,
-			videoLayout: opts.ratioConfig?.videoLayout ?? DEFAULT_VIDEO_LAYOUT,
+			// With no layout chosen for this size, the space around the picture is
+			// filled the way the pipeline's reframe setting says (a blurred copy unless
+			// it says black): black bars read as a broken video.
+			videoLayout: opts.ratioConfig?.videoLayout ?? {
+				...DEFAULT_VIDEO_LAYOUT,
+				fillMode: opts.expandedFillMode === "black" ? "black" : "blur",
+			},
 		});
 	} else if (opts.reframeResult) {
 		await applyReframeToClip({

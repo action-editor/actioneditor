@@ -32,6 +32,8 @@ import {
 import { buildClipIntoEditor } from "@/lib/editor/build-clip-into-editor";
 import { withGenerationLock } from "@/lib/editor/generation-queue";
 import { fetchIndexedTextForClip, TEXT_CLIPPED_ZOOM_OUT } from "@/lib/source/vision/reframe-text";
+import { fetchTalkingSubjectsForClip } from "@/lib/source/vision/reframe-subjects";
+import { chooseFraming, describeFraming, type ReframeFraming } from "./reframe-framing";
 
 /** The label reframed footage is uploaded under: a working file, not something to keep in the outputs folder. */
 export const REFRAME_FOOTAGE_LABEL = "reframe-footage";
@@ -63,6 +65,8 @@ export interface ReframeClipResult {
 	urlsByRatio: Record<string, string>;
 	/** Footage duration (seconds) = clip length. */
 	durationSec: number;
+	/** How each size was framed and why (reframe-framing.ts), in the order rendered. */
+	framing: ReframeFraming[];
 }
 
 type ReframeEngineResult =
@@ -245,6 +249,8 @@ export async function reframeClipToRatios(
 
 		// ── Face-tracking analysis (skipped when reframe off or force-zoom-out) ──
 		let reframeResults: Map<string, ReframeEngineResult> | null = null;
+		let analysisError: string | undefined;
+		const framing: ReframeFraming[] = [];
 		if (reframeEnabled && !forceZoomedOut) {
 			try {
 				opts.onPhase?.("Analyzing footage…");
@@ -293,6 +299,16 @@ export async function reframeClipToRatios(
 					videoWidth: videoEl.videoWidth || srcW,
 					videoHeight: videoEl.videoHeight || srcH,
 				});
+				// Who is talking, when the file's index and who-is-talking pass say:
+				// each shot is then framed on that person.
+				const subjects = await fetchTalkingSubjectsForClip({
+					provider: opts.sourceProvider,
+					fileId: opts.sourceFileId,
+					startSec: opts.startSec,
+					endSec: opts.endSec,
+					videoWidth: videoEl.videoWidth || srcW,
+					videoHeight: videoEl.videoHeight || srcH,
+				});
 
 				reframeResults = await engine.analyzeForMultipleRatios(
 					videoEl,
@@ -304,6 +320,7 @@ export async function reframeClipToRatios(
 						endTime: opts.endSec,
 						sampleInterval: 5,
 						textRegions,
+						subjects,
 					},
 				);
 
@@ -311,6 +328,7 @@ export async function reframeClipToRatios(
 				videoEl.remove();
 			} catch (err) {
 				console.warn("[ReframeClip] Reframe analysis failed (non-fatal):", err);
+				analysisError = err instanceof Error ? err.message : String(err);
 				reframeResults = null;
 			}
 		}
@@ -343,16 +361,21 @@ export async function reframeClipToRatios(
 			if (opts.signal?.aborted) break;
 			const variant = variants[vi];
 			const ratioConfig = opts.reframe?.ratioConfigs?.[variant.ratio];
-			// Zoom-out (letterbox to the target ratio) when explicitly forced, when
-			// there's no per-ratio crop to apply (analysis missing) for a non-source
-			// ratio, or when the crop keyframes were too jittery to use.
-			const useZoomedOut =
-				forceZoomedOut ||
-				(!variant.reframeResult && variant.ratio !== "source") ||
-				(!!variant.reframeResult?.jittery &&
-					(variant.reframeResult?.jitterScore ?? 0) >= jitterThreshold) ||
-				(variant.reframeResult?.textSource === "index" &&
-					(variant.reframeResult?.textClippedRatio ?? 0) >= TEXT_CLIPPED_ZOOM_OUT);
+			// The whole picture for the whole clip when that is forced, when the
+			// analysis gave nothing, or when its window was too jittery or cut text
+			// off (reframe-framing.ts). The note says which, for the run's result.
+			const chosen = chooseFraming({
+				ratio: variant.ratio,
+				reframeEnabled,
+				forceZoomedOut,
+				result: variant.reframeResult,
+				jitterThreshold,
+				textClippedLimit: TEXT_CLIPPED_ZOOM_OUT,
+				analysisError,
+			});
+			const useZoomedOut = chosen.useZoomedOut;
+			framing.push(chosen.framing);
+			console.log(`[ReframeClip] ${describeFraming(chosen.framing)}`);
 
 			const expandedFillMode = opts.reframe?.expandedFillMode as
 				| "blur"
@@ -523,6 +546,6 @@ export async function reframeClipToRatios(
 			urlsByRatio[variant.ratio] = uploadedUrl;
 		}
 
-		return { urlsByRatio, durationSec };
+		return { urlsByRatio, durationSec, framing };
 	});
 }

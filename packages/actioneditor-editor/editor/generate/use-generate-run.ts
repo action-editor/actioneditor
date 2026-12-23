@@ -33,6 +33,7 @@ import { runSttOnVideo } from "@/lib/clip/pipeline";
 import { spanHasOwnFile } from "@/lib/bulk-generate/clip-spans";
 import { resolveWindowToPart } from "@/lib/bulk-generate/source-parts";
 import { reframeClipToRatios } from "@/lib/bulk-generate/reframe-clip";
+import { describeFraming } from "@/lib/bulk-generate/reframe-framing";
 import {
 	resolveLikedClipSourceUrl,
 	type LikedClip,
@@ -380,6 +381,8 @@ export interface GenerateRunState {
 		report?: McpProgress,
 	) => Promise<ProducedVideo[]>;
 	lastErrors: () => string[];
+	/** How the last run framed each clip's footage and why, one line per clip and size. */
+	lastFraming: () => string[];
 }
 
 export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
@@ -415,6 +418,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 	// State updates are async, so the MCP relay cannot read `errors` back after
 	// the run resolves — it reads this instead.
 	const lastErrorsRef = useRef<string[]>([]);
+	const lastFramingRef = useRef<string[]>([]);
 	// Per-job transcript from the caption pass, reused for the queue entry so a
 	// rendered video is not transcribed twice.
 	const transcriptsRef = useRef<
@@ -1108,6 +1112,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			setProgress(null);
 			transcriptsRef.current = new Map();
 			lastErrorsRef.current = [];
+			lastFramingRef.current = [];
 
 			try {
 				// The run renders each template as saved, so the one this page holds
@@ -1226,6 +1231,11 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 											emit("reframe", msg, stagePct("reframe", msg));
 										},
 									});
+									for (const f of r.framing) {
+										lastFramingRef.current.push(
+											`${startSec.toFixed(1)}–${endSec.toFixed(1)} s, ${describeFraming(f)}`,
+										);
+									}
 									return { urlsByRatio: r.urlsByRatio, durationSec: r.durationSec };
 								}
 							: undefined,
@@ -1428,5 +1438,6 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 		jobs,
 		run,
 		lastErrors: () => lastErrorsRef.current,
+		lastFraming: () => lastFramingRef.current,
 	};
 }

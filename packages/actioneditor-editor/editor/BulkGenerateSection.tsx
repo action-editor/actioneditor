@@ -1709,6 +1709,7 @@ export const BulkGenerateSection: React.FC<{
 	const publishRef = useRef(publish);
 	publishRef.current = publish;
 	const lastErrors = runState.lastErrors;
+	const lastFraming = runState.lastFraming;
 
 	/**
 	 * Render against the pipeline's *persisted* settings, not whatever this tab
@@ -1919,6 +1920,8 @@ export const BulkGenerateSection: React.FC<{
 				count: videos.length,
 				videos,
 				errors: lastErrors(),
+				// How each clip's footage was framed and why (lib/bulk-generate/reframe-framing.ts).
+				framing: lastFraming(),
 			};
 			const { enrichToolResult } = await import("@/lib/mcp/workflow");
 			return enrichToolResult(
@@ -1976,7 +1979,7 @@ export const BulkGenerateSection: React.FC<{
 			}
 			return result;
 		});
-	}, [pipelineId, mergeKeysByTemplateId, setStoreData, onChange, lastErrors]);
+	}, [pipelineId, mergeKeysByTemplateId, setStoreData, onChange, lastErrors, lastFraming]);
 
 	return (
 		<div data-tour="bulk-generate" className="space-y-2.5">

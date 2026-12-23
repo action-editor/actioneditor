@@ -151,6 +151,10 @@ export interface ReframeKeyframe {
   textExpanded?: boolean;
   /** True if a text line still crosses the crop edge at the expansion cap */
   textClipped?: boolean;
+  /** A new shot starts on this frame: the window jumps here, it does not slide. */
+  cut?: boolean;
+  /** The whole picture shows on this frame (the crop is the full frame). */
+  whole?: boolean;
 }
 
 /** How to fill gaps when crop is expanded for text-awareness */
@@ -342,9 +346,19 @@ export interface ReframeResult {
   jitterScore?: number;
   /** True if the jitter score exceeds the threshold and zoomed-out fallback is recommended. */
   jittery?: boolean;
+  /** The shots the clip was read as, and what each frames (reframe-shots.ts). */
+  shots?: import("./reframe-shots").ShotSummary;
+  /** Which face finder read the frames (native, mediapipe, heuristic), when one did. */
+  faceDetector?: string;
+  /** Share of the looked-at frames with a face on them. */
+  faceShare?: number;
 }
 
 type ProgressCallback = (progress: number, message: string) => void;
+
+/** Size of the brightness thumbnail kept per looked-at frame (cuts, and movement in a shot nobody was found in). */
+const SIGNATURE_COLUMNS = 32;
+const SIGNATURE_ROWS = 18;
 
 export class AutoReframeEngine {
   private canvas: OffscreenCanvas | null = null;
@@ -354,6 +368,12 @@ export class AutoReframeEngine {
   private faceDetector: import("./face-detector-provider").FaceDetectorProvider | null = null;
   private textTimelineCache: import("./text-region-detector").TextDetectionResult | null = null;
   private indexedTextCache: IndexedTextRegion[] | null = null;
+  /** What the last video analysis looked at, kept so each further ratio plans its own shots from it. */
+  private sampleCache: Array<{ frame: number; faces: DetectedFace[] }> = [];
+  private cutFrameCache: number[] = [];
+  private signatureCache: Array<Uint8Array | null> = [];
+  private hintCache: import("./reframe-shots").SubjectHint[] | null = null;
+  private signatureCanvas: OffscreenCanvas | null = null;
 
   /** Text active at `time` (clip seconds): index boxes first, else the heuristic. */
   private activeTextAt(
@@ -492,13 +512,18 @@ export class AutoReframeEngine {
       startTime?: number;
       /** End time in seconds (default: video.duration) */
       endTime?: number;
-      /** Audio buffer for speaker tracking (optional) */
+      /** Not read: who is talking comes from `subjects`. Kept so older callers still compile. */
       audioBuffer?: AudioBuffer;
       /**
        * Text boxes from the vision index, times relative to `startTime`. When
        * set (even empty) the edge heuristic is skipped.
        */
       textRegions?: IndexedTextRegion[];
+      /**
+       * Who is talking, from the vision index, times relative to `startTime`
+       * (reframe-shots.ts SubjectHint). Each shot is then framed on that person.
+       */
+      subjects?: import("./reframe-shots").SubjectHint[];
     },
   ): Promise<ReframeResult> {
     if (!this.initialized) {
@@ -513,6 +538,10 @@ export class AutoReframeEngine {
 
     // Clear caches from any previous analysis to prevent cross-segment pollution
     this.faceCache.clear();
+    this.sampleCache = [];
+    this.signatureCache = [];
+    this.cutFrameCache = [];
+    this.hintCache = null;
     this.textTimelineCache = null;
     this.indexedTextCache = options?.textRegions
       ? markPersistentText(options.textRegions)
@@ -532,8 +561,8 @@ export class AutoReframeEngine {
     onProgress?.(0, "Extracting video frames...");
 
     // Phase 1: Extract frames + detect faces + detect text (sampled)
-    const faceTimeline: DetectedFace[][] = [];
-    const sampledFaces: Map<number, DetectedFace[]> = new Map();
+    const samples: Array<{ frame: number; faces: DetectedFace[] }> = [];
+    const signatures: Array<Uint8Array | null> = [];
 
     // Text-aware reframing
     const textExpansion = settings.textAwareExpansion ?? 0.25;
@@ -549,23 +578,16 @@ export class AutoReframeEngine {
     const sampledTextRegions: Map<number, import("./text-region-detector").TextRegion[]> = new Map();
 
     for (let i = 0; i < totalFrames; i += sampleInterval) {
-      const time = startTime + i / frameRate;
       const progress = Math.round((i / totalFrames) * 60);
       onProgress?.(progress, `Detecting faces: frame ${i + 1}/${totalFrames}`);
 
-      // Seek and grab frame
-      video.currentTime = time;
-      await new Promise<void>((resolve) => {
-        const handler = () => { video.removeEventListener("seeked", handler); resolve(); };
-        video.addEventListener("seeked", handler);
-        // Fallback timeout
-        setTimeout(resolve, 500);
-      });
+      await this.seekVideo(video, startTime + i / frameRate);
 
       try {
         const bitmap = await createImageBitmap(video);
         const faces = await this.detectFaces(bitmap, i);
-        sampledFaces.set(i, faces);
+        samples.push({ frame: i, faces });
+        signatures.push(this.frameSignature(bitmap));
         // Text detection on the same sampled frames (no extra seeking)
         if (textDetector) {
           const textRegions = textDetector.detectTextRegions(bitmap, i);
@@ -575,45 +597,51 @@ export class AutoReframeEngine {
         }
         bitmap.close();
       } catch {
-        sampledFaces.set(i, []);
+        samples.push({ frame: i, faces: [] });
+        signatures.push(null);
       }
     }
 
-    // Interpolate faces for non-sampled frames
-    for (let i = 0; i < totalFrames; i++) {
-      if (sampledFaces.has(i)) {
-        faceTimeline.push(sampledFaces.get(i)!);
-      } else {
-        // Find nearest sampled frames
-        const prevSample = Math.floor(i / sampleInterval) * sampleInterval;
-        const nextSample = Math.min(prevSample + sampleInterval, totalFrames - 1);
-        const prevFaces = sampledFaces.get(prevSample) ?? [];
-        const nextFaces = sampledFaces.get(nextSample) ?? prevFaces;
+    onProgress?.(60, "Finding camera cuts...");
 
-        // Linear interpolation between sampled face positions
-        const t = (i - prevSample) / Math.max(1, nextSample - prevSample);
-        const interpolated = this.interpolateFaces(prevFaces, nextFaces, t);
-        faceTimeline.push(interpolated);
+    // Phase 2: where the picture cuts. Two neighbouring samples that differ far
+    // more than the ones around them have a cut between them; a few more
+    // frames in that gap say which frame it is on.
+    const { frameDifference, findCuts } = await import("./reframe-shots");
+    const differences: number[] = [];
+    for (let k = 0; k + 1 < samples.length; k++) {
+      const a = signatures[k];
+      const b = signatures[k + 1];
+      differences.push(a && b ? frameDifference(a, b) : 0);
+    }
+    const cutFrames: number[] = [];
+    for (const k of findCuts(differences)) {
+      let lo = samples[k].frame;
+      let hi = samples[k + 1].frame;
+      const before = signatures[k] as Uint8Array;
+      const after = signatures[k + 1] as Uint8Array;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        await this.seekVideo(video, startTime + mid / frameRate);
+        let here: Uint8Array | null = null;
+        try {
+          const bitmap = await createImageBitmap(video);
+          here = this.frameSignature(bitmap);
+          bitmap.close();
+        } catch {
+          here = null;
+        }
+        if (!here) break;
+        if (frameDifference(before, here) > frameDifference(here, after)) hi = mid;
+        else lo = mid;
       }
+      cutFrames.push(hi);
     }
 
-    onProgress?.(60, "Building speaker timeline...");
-
-    // Phase 2: Speaker tracking (if audio is available)
-    let speakerPanTimeline: number[] | undefined;
-    if (options?.audioBuffer && settings.followSubject) {
-      try {
-        const { analyzeSpeechEnergy, correlateSpeakersWithFaces, buildSpeakerPanTimeline } =
-          await import("./speaker-tracking");
-        const speechEnergy = await analyzeSpeechEnergy(options.audioBuffer, frameRate);
-        const speakerSegments = correlateSpeakersWithFaces(
-          speechEnergy, faceTimeline, frameRate,
-        );
-        speakerPanTimeline = buildSpeakerPanTimeline(speakerSegments, totalFrames, frameRate);
-      } catch (err) {
-        console.warn("[AutoReframeEngine] Speaker tracking failed:", err);
-      }
-    }
+    this.sampleCache = samples;
+    this.signatureCache = signatures;
+    this.cutFrameCache = cutFrames;
+    this.hintCache = options?.subjects?.length ? options.subjects : null;
 
     onProgress?.(65, "Analyzing text regions...");
 
@@ -632,84 +660,169 @@ export class AutoReframeEngine {
 
     onProgress?.(70, "Computing crop keyframes...");
 
-    // Phase 3: Compute crop keyframes
-    const keyframes: ReframeKeyframe[] = [];
-    const textByFrame: Array<import("./text-region-detector").TextRegion[] | undefined> = [];
-    let lastCropX = 0;
-    let lastCropY = 0;
-
-    for (let i = 0; i < totalFrames; i++) {
-      const time = i / frameRate;
-      let faces = faceTimeline[i] || [];
-
-      // If we have speaker pan data, prioritize the active speaker's face
-      if (speakerPanTimeline && speakerPanTimeline[i] >= 0 && faces.length > 1) {
-        const activeSpeaker = speakerPanTimeline[i];
-        if (activeSpeaker < faces.length) {
-          // Put the active speaker first so calculateOptimalCrop prioritizes it
-          const reordered = [faces[activeSpeaker], ...faces.filter((_, idx) => idx !== activeSpeaker)];
-          // Boost active speaker's confidence
-          reordered[0] = { ...reordered[0], confidence: Math.max(reordered[0].confidence, 0.95) };
-          faces = reordered;
-        }
-      }
-
-      const activeTextRegions = this.activeTextAt(time, textExpansion);
-      textByFrame.push(activeTextRegions);
-
-      const crop = this.calculateOptimalCrop(
-        sourceWidth, sourceHeight, targetConfig.ratio,
-        faces, settings, lastCropX, lastCropY,
-        activeTextRegions,
-      );
-
-      lastCropX = crop.x;
-      lastCropY = crop.y;
-
-      keyframes.push({
-        time,
-        cropX: crop.x,
-        cropY: crop.y,
-        cropWidth: crop.width,
-        cropHeight: crop.height,
-        scale: 1,
-        textExpanded: crop.textExpanded,
-        textClipped: crop.textClipped,
-      });
-
-      if (i % 30 === 0) {
-        const progress = 70 + Math.round((i / totalFrames) * 25);
-        onProgress?.(progress, `Computing crop: ${Math.round((i / totalFrames) * 100)}%`);
-      }
-    }
-
-    const smoothedKeyframes = this.refitTextAfterSmoothing(
-      this.smoothKeyframes(keyframes, settings.smoothing),
-      textByFrame, sourceWidth, sourceHeight,
+    // Phase 3: one subject per shot, then the crop on every frame
+    const computed = await this.computeShotKeyframes(
+      sourceWidth, sourceHeight, targetConfig, settings, totalFrames, frameRate,
+      (share) => onProgress?.(70 + Math.round(share * 25), `Computing crop: ${Math.round(share * 100)}%`),
     );
 
-    // Measure jitter to determine if face-tracking crop is too choppy
-    const jitterScore = this.measureJitter(smoothedKeyframes);
-    const jittery = jitterScore >= 0.8;
+    const jittery = computed.jitterScore >= 0.8;
     if (jittery) {
       console.log(
-        `[AutoReframeEngine] High jitter detected (score: ${jitterScore.toFixed(2)}) — ` +
+        `[AutoReframeEngine] High jitter detected (score: ${computed.jitterScore.toFixed(2)}) — ` +
         `zoomed-out fallback recommended`,
       );
     }
+    const withFace = samples.filter((x) => x.faces.length > 0).length;
+    console.log(
+      `[AutoReframeEngine] ${computed.shots.shots} shot(s) from ${cutFrames.length} cut(s): ` +
+      `${computed.shots.face} on one person, ${computed.shots.people} on two, ` +
+      `${computed.shots.whole} whole, ${computed.shots.center} centred` +
+      (computed.shots.talking ? `; ${computed.shots.talking} on whoever is talking` : "") +
+      `; a face on ${withFace} of ${samples.length} frames looked at (${this.faceDetector?.name ?? "no detector"})`,
+    );
 
     onProgress?.(100, "Analysis complete");
 
     return {
-      keyframes: smoothedKeyframes,
+      keyframes: computed.keyframes,
       outputWidth: targetConfig.width,
       outputHeight: targetConfig.height,
       success: true,
       textRegions: textTimeline?.regions,
       textSource: indexedText ? "index" : textTimeline ? "heuristic" : undefined,
-      textClippedRatio: textClippedRatio(smoothedKeyframes),
-      jitterScore,
+      textClippedRatio: textClippedRatio(computed.keyframes),
+      jitterScore: computed.jitterScore,
       jittery,
+      shots: computed.shots,
+      faceDetector: this.faceDetector?.name,
+      faceShare: samples.length ? withFace / samples.length : 0,
+    };
+  }
+
+  /** Seek and wait for the frame. A seek that never reports back is given up on, so one bad frame cannot hang the job. */
+  private async seekVideo(video: HTMLVideoElement, time: number): Promise<void> {
+    await new Promise<void>((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const done = () => {
+        video.removeEventListener("seeked", done);
+        if (timer) clearTimeout(timer);
+        resolve();
+      };
+      video.addEventListener("seeked", done);
+      timer = setTimeout(done, 1500);
+      video.currentTime = time;
+    });
+  }
+
+  /** A small brightness thumbnail of a frame, to tell a cut from motion. */
+  private frameSignature(frame: ImageBitmap): Uint8Array | null {
+    const w = SIGNATURE_COLUMNS;
+    const h = SIGNATURE_ROWS;
+    if (!this.signatureCanvas) this.signatureCanvas = new OffscreenCanvas(w, h);
+    const ctx = this.signatureCanvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(frame, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    const out = new Uint8Array(w * h);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = Math.round(0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]);
+    }
+    return out;
+  }
+
+  /**
+   * The crop on every frame for one target shape, from what the last video
+   * analysis looked at: one subject per shot (reframe-shots.ts), eased and
+   * smoothed inside a shot and never across a cut.
+   */
+  private async computeShotKeyframes(
+    sourceWidth: number,
+    sourceHeight: number,
+    targetConfig: AspectRatioConfig,
+    settings: ReframeSettings,
+    totalFrames: number,
+    frameRate: number,
+    onShare?: (share: number) => void,
+  ): Promise<{
+    keyframes: ReframeKeyframe[];
+    jitterScore: number;
+    shots: import("./reframe-shots").ShotSummary;
+  }> {
+    const { planShots, summarizeShots } = await import("./reframe-shots");
+    const sourceRatio = sourceWidth / sourceHeight;
+    const cropHeight = sourceRatio > targetConfig.ratio ? sourceHeight : sourceWidth / targetConfig.ratio;
+    const cropWidth = sourceRatio > targetConfig.ratio ? sourceHeight * targetConfig.ratio : sourceWidth;
+    const plan = settings.followSubject
+      ? planShots({
+          totalFrames,
+          frameRate,
+          samples: this.sampleCache,
+          cutFrames: this.cutFrameCache,
+          cropWidth,
+          cropHeight,
+          hints: this.hintCache ?? undefined,
+          thumbnails: { columns: SIGNATURE_COLUMNS, frames: this.signatureCache },
+          sourceWidth,
+        })
+      : planShots({ totalFrames, frameRate, samples: [], cutFrames: [], cropWidth, cropHeight });
+    const textExpansion = settings.textAwareExpansion ?? 0.25;
+
+    const smoothed: ReframeKeyframe[] = [];
+    let jitterSum = 0;
+    let jitterFrames = 0;
+    for (const shot of plan.shots) {
+      const keyframes: ReframeKeyframe[] = [];
+      const textByFrame: Array<import("./text-region-detector").TextRegion[] | undefined> = [];
+      let lastCropX = 0;
+      let lastCropY = 0;
+      for (let i = shot.startFrame; i < shot.endFrame; i++) {
+        const time = i / frameRate;
+        const cut = i === shot.startFrame && i > 0 ? { cut: true } : {};
+        if (shot.mode === "whole") {
+          textByFrame.push(undefined);
+          keyframes.push({
+            time, cropX: 0, cropY: 0,
+            cropWidth: sourceWidth, cropHeight: sourceHeight, scale: 1,
+            whole: true, ...cut,
+          });
+          continue;
+        }
+        const subject = plan.subjects[i];
+        const faces: DetectedFace[] = subject ? [{ ...subject, confidence: 1 }] : [];
+        const activeTextRegions = this.activeTextAt(time, textExpansion);
+        textByFrame.push(activeTextRegions);
+        // 0, 0 at a shot's first frame: the window starts on its subject, it does not ease in from the last shot.
+        const crop = this.calculateOptimalCrop(
+          sourceWidth, sourceHeight, targetConfig.ratio,
+          faces, settings, lastCropX, lastCropY,
+          activeTextRegions,
+        );
+        lastCropX = crop.x;
+        lastCropY = crop.y;
+        keyframes.push({
+          time, cropX: crop.x, cropY: crop.y,
+          cropWidth: crop.width, cropHeight: crop.height, scale: 1,
+          textExpanded: crop.textExpanded,
+          textClipped: crop.textClipped,
+          ...cut,
+        });
+        if (i % 30 === 0) onShare?.(i / totalFrames);
+      }
+      const settled = shot.mode === "whole"
+        ? keyframes
+        : this.refitTextAfterSmoothing(
+            this.smoothKeyframes(keyframes, settings.smoothing),
+            textByFrame, sourceWidth, sourceHeight,
+          );
+      jitterSum += this.measureJitter(settled) * settled.length;
+      jitterFrames += settled.length;
+      for (const kf of settled) smoothed.push(kf);
+    }
+    return {
+      keyframes: smoothed,
+      jitterScore: jitterFrames > 0 ? jitterSum / jitterFrames : 0,
+      shots: summarizeShots(plan.shots),
     };
   }
 
@@ -728,6 +841,7 @@ export class AutoReframeEngine {
       endTime?: number;
       audioBuffer?: AudioBuffer;
       textRegions?: IndexedTextRegion[];
+      subjects?: import("./reframe-shots").SubjectHint[];
     },
   ): Promise<Map<AspectRatioPreset, ReframeResult>> {
     const results = new Map<AspectRatioPreset, ReframeResult>();
@@ -769,52 +883,23 @@ export class AutoReframeEngine {
       const progressBase = 60 + Math.round((ri / ratios.length) * 35);
       onProgress?.(progressBase, `Computing crop for ${ratio}...`);
 
-      const keyframes: ReframeKeyframe[] = [];
-      const textByFrame: Array<import("./text-region-detector").TextRegion[] | undefined> = [];
-      let lastCropX = 0;
-      let lastCropY = 0;
-
-      for (let i = 0; i < totalFrames; i++) {
-        const time = i / frameRate;
-        const faces = this.faceCache.get(i) ?? [];
-
-        // Reuse the primary pass's text (index boxes or heuristic timeline)
-        const activeTextRegions = this.activeTextAt(
-          time, ratioSettings.textAwareExpansion ?? 0.25,
-        );
-        textByFrame.push(activeTextRegions);
-
-        const crop = this.calculateOptimalCrop(
-          sourceWidth, sourceHeight, targetConfig.ratio,
-          faces, ratioSettings, lastCropX, lastCropY,
-          activeTextRegions,
-        );
-
-        lastCropX = crop.x;
-        lastCropY = crop.y;
-
-        keyframes.push({
-          time, cropX: crop.x, cropY: crop.y,
-          cropWidth: crop.width, cropHeight: crop.height, scale: 1,
-          textExpanded: crop.textExpanded,
-          textClipped: crop.textClipped,
-        });
-      }
-
-      const smoothedKfs = this.refitTextAfterSmoothing(
-        this.smoothKeyframes(keyframes, settings.smoothing),
-        textByFrame, sourceWidth, sourceHeight,
+      // The shots are planned again for this shape: two people who do not fit
+      // a tall window may fit a square one.
+      const computed = await this.computeShotKeyframes(
+        sourceWidth, sourceHeight, targetConfig, ratioSettings, totalFrames, frameRate,
       );
-      const jScore = this.measureJitter(smoothedKfs);
       results.set(ratio, {
-        keyframes: smoothedKfs,
+        keyframes: computed.keyframes,
         outputWidth: targetConfig.width,
         outputHeight: targetConfig.height,
         success: true,
         textSource: primaryResult.textSource,
-        textClippedRatio: textClippedRatio(smoothedKfs),
-        jitterScore: jScore,
-        jittery: jScore >= 0.8,
+        textClippedRatio: textClippedRatio(computed.keyframes),
+        jitterScore: computed.jitterScore,
+        jittery: computed.jitterScore >= 0.8,
+        shots: computed.shots,
+        faceDetector: primaryResult.faceDetector,
+        faceShare: primaryResult.faceShare,
       });
     }
 
@@ -924,36 +1009,6 @@ export class AutoReframeEngine {
 
     this.faceCache.set(frameIndex, faces);
     return faces;
-  }
-
-  /**
-   * Interpolate face positions between two sampled frames.
-   */
-  private interpolateFaces(
-    prevFaces: DetectedFace[],
-    nextFaces: DetectedFace[],
-    t: number,
-  ): DetectedFace[] {
-    if (prevFaces.length === 0) return nextFaces;
-    if (nextFaces.length === 0) return prevFaces;
-
-    const maxFaces = Math.max(prevFaces.length, nextFaces.length);
-    const result: DetectedFace[] = [];
-
-    for (let i = 0; i < maxFaces; i++) {
-      const prev = prevFaces[Math.min(i, prevFaces.length - 1)];
-      const next = nextFaces[Math.min(i, nextFaces.length - 1)];
-
-      result.push({
-        x: prev.x + (next.x - prev.x) * t,
-        y: prev.y + (next.y - prev.y) * t,
-        width: prev.width + (next.width - prev.width) * t,
-        height: prev.height + (next.height - prev.height) * t,
-        confidence: prev.confidence + (next.confidence - prev.confidence) * t,
-      });
-    }
-
-    return result;
   }
 
   private calculateOptimalCrop(

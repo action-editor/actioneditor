@@ -193,6 +193,9 @@ export async function waitForEditorReady(): Promise<void> {
 
 // ─── 2. Load Clip as Project ─────────────────────────────────────────────────
 
+/** How many times loadClipProject fetches and imports a clip before it fails. */
+const CLIP_IMPORT_ATTEMPTS = 3;
+
 /**
  * Create a new OpenReel project and import a video clip into it.
  *
@@ -237,19 +240,42 @@ export async function loadClipProject(opts: LoadClipOptions): Promise<LoadClipRe
 
 	console.log(`[openreel-automation] Created project ${width}×${height} @ ${frameRate}fps (engines cleared)`);
 
-	// Step 2: Fetch the video blob
-	const response = await fetch(opts.sourceVideoUrl);
-	if (!response.ok) throw new Error(`Failed to fetch video: ${response.status}`);
-	const videoBlob = await response.blob();
+	// Steps 2 and 3: fetch the video and import it into the media library.
+	// A download that arrives short, or a file whose length the reader could not
+	// make out, is fetched again (past the browser's cache) before giving up:
+	// the same file has imported on a second try within seconds.
+	const what = opts.sourceVideoUrl.startsWith("blob:") ? "the trimmed clip" : "the source file";
+	let imported = false;
+	let lastProblem = "";
+	for (let attempt = 1; attempt <= CLIP_IMPORT_ATTEMPTS && !imported; attempt++) {
+		if (attempt > 1) {
+			console.warn(`[openreel-automation] Import of ${what} failed (${lastProblem}); attempt ${attempt} of ${CLIP_IMPORT_ATTEMPTS}`);
+			await new Promise((resolve) => setTimeout(resolve, 750 * (attempt - 1)));
+		}
+		const refetch = attempt > 1 && !opts.sourceVideoUrl.startsWith("blob:");
+		const response = await fetch(opts.sourceVideoUrl, refetch ? { cache: "reload" } : undefined);
+		if (!response.ok) throw new Error(`Failed to fetch video: ${response.status}`);
+		const videoBlob = await response.blob();
+		const expected = Number(response.headers.get("content-length"));
+		const encoded = response.headers.get("content-encoding");
+		if (!encoded && Number.isFinite(expected) && expected > 0 && videoBlob.size < expected) {
+			lastProblem = `the download stopped at ${videoBlob.size} of ${expected} bytes`;
+			continue;
+		}
 
-	// Step 3: Import into media library
-	const file = new File([videoBlob], opts.videoName, {
-		type: videoBlob.type || "video/mp4",
-	});
+		const file = new File([videoBlob], opts.videoName, {
+			type: videoBlob.type || "video/mp4",
+		});
 
-	const importResult = await useProjectStore.getState().importMedia(file);
-	if (!importResult.success) {
-		throw new Error(`Failed to import media: ${importResult.error?.message || "Unknown error"}`);
+		const importResult = await useProjectStore.getState().importMedia(file);
+		if (importResult.success) {
+			imported = true;
+			break;
+		}
+		lastProblem = `${importResult.error?.message || "Unknown error"}; ${videoBlob.size} bytes, ${videoBlob.type || "no type"}`;
+	}
+	if (!imported) {
+		throw new Error(`Failed to import media: ${what} did not import after ${CLIP_IMPORT_ATTEMPTS} tries (${lastProblem})`);
 	}
 
 	// Find the imported media item
@@ -1614,9 +1640,12 @@ export async function applyReframeToClip(opts: ApplyReframeOptions): Promise<voi
 
 /**
  * Subsample reframe keyframes to reduce count while preserving key moments.
- * Keeps every Nth keyframe + ensures first and last are always included.
+ * Keeps every Nth keyframe of each shot, and always a shot's first and last:
+ * a keyframe marked `cut` starts a new shot, and keeping the frame before it
+ * and the frame it is on makes the window jump there instead of sliding
+ * across the picture.
  */
-function subsampleReframeKeyframes(
+export function subsampleReframeKeyframes(
 	keyframes: ReframeKeyframe[],
 	targetFps: number,
 ): ReframeKeyframe[] {
@@ -1626,18 +1655,17 @@ function subsampleReframeKeyframes(
 	const sourceFps = keyframes.length / Math.max(duration, 0.001);
 	const step = Math.max(1, Math.round(sourceFps / targetFps));
 
-	const result: ReframeKeyframe[] = [keyframes[0]];
-
-	for (let i = step; i < keyframes.length - 1; i += step) {
-		result.push(keyframes[i]);
+	const result: ReframeKeyframe[] = [];
+	let start = 0;
+	for (let i = 1; i <= keyframes.length; i++) {
+		if (i < keyframes.length && !keyframes[i].cut) continue;
+		// One shot: keyframes[start .. i - 1]
+		const last = i - 1;
+		result.push(keyframes[start]);
+		for (let j = start + step; j < last; j += step) result.push(keyframes[j]);
+		if (last > start) result.push(keyframes[last]);
+		start = i;
 	}
-
-	// Always include the last keyframe
-	const last = keyframes[keyframes.length - 1];
-	if (result[result.length - 1].time !== last.time) {
-		result.push(last);
-	}
-
 	return result;
 }
 
