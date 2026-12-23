@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { NO_GUESTS_ORIGIN, NO_GUESTS_PORT, ORIGIN, START_PORT } from "./test/start/servers";
 
 /**
  * Pages of the TanStack Start build, opened in a real Chromium from the
@@ -15,9 +16,39 @@ import { defineConfig, devices } from "@playwright/test";
  * away. `ACTION_EDITOR_ANY_HOST=1` makes localhost the Action Editor site, as
  * the AI Studio export does for its preview and publish addresses
  * (sites/action-editor/host.ts).
+ *
+ * The build is started twice (test/start/servers.ts): as it ships, and on the
+ * next port with guests off, because a signed-in address sends a visitor who
+ * is not signed in to the guest editor in the first and to sign in in the
+ * second (src/routes/workspace/route.tsx).
  */
-const PORT = Number(process.env.START_PORT || 3200);
-const ORIGIN = `http://127.0.0.1:${PORT}`;
+
+/** One copy of the build on `port`, with no keys. `env` is what this copy sets differently. */
+function server(port: number, origin: string, env: Record<string, string>) {
+	return {
+		command: "node .output/server/index.mjs",
+		url: `${origin}/login`,
+		// A server left running by hand (the same command) is used as it is.
+		reuseExistingServer: !process.env.CI,
+		timeout: 60_000,
+		stdout: "pipe" as const,
+		stderr: "pipe" as const,
+		env: {
+			NODE_ENV: "production",
+			PORT: String(port),
+			HOST: "127.0.0.1",
+			NITRO_HOST: "127.0.0.1",
+			NITRO_PORT: String(port),
+			ACTION_EDITOR_ANY_HOST: "1",
+			// Never a real project's, whatever the shell holds.
+			SUPABASE_URL: "",
+			SUPABASE_SERVICE_ROLE_KEY: "",
+			AE_SUPABASE_SERVICE_ROLE_KEY: "",
+			CRON_SECRET: "",
+			...env,
+		},
+	};
+}
 
 export default defineConfig({
 	testDir: "test/start",
@@ -31,27 +62,9 @@ export default defineConfig({
 	timeout: 90_000,
 	expect: { timeout: 15_000 },
 	use: { ...devices["Desktop Chrome"], baseURL: ORIGIN },
-	webServer: {
-		command: "node .output/server/index.mjs",
-		url: `${ORIGIN}/login`,
-		// A server left running by hand (the same command) is used as it is.
-		reuseExistingServer: !process.env.CI,
-		timeout: 60_000,
-		stdout: "pipe",
-		stderr: "pipe",
-		env: {
-			NODE_ENV: "production",
-			PORT: String(PORT),
-			HOST: "127.0.0.1",
-			NITRO_HOST: "127.0.0.1",
-			NITRO_PORT: String(PORT),
-			ACTION_EDITOR_ANY_HOST: "1",
-			// Never a real project's, whatever the shell holds.
-			SUPABASE_URL: "",
-			SUPABASE_SERVICE_ROLE_KEY: "",
-			AE_SUPABASE_SERVICE_ROLE_KEY: "",
-			CRON_SECRET: "",
-		},
-	},
+	webServer: [
+		server(START_PORT, ORIGIN, { PUBLIC_GUEST_EDITOR: "1" }),
+		server(NO_GUESTS_PORT, NO_GUESTS_ORIGIN, { PUBLIC_GUEST_EDITOR: "0" }),
+	],
 	projects: [{ name: "start" }],
 });

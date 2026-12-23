@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { NO_GUESTS_ORIGIN } from "./servers";
 
 /**
  * What a visitor who is not signed in gets from the TanStack Start build
@@ -49,10 +50,21 @@ test("/ opens the guest editor, and /guest is the same page", async ({ page }) =
 	await expect(page).toHaveTitle(/Action Editor/);
 });
 
-test("a signed-in address sends a visitor to sign in, with the way back", async ({ page }) => {
+// Where /app sends a visitor who is not signed in is the workspace route's choice
+// (src/routes/workspace/route.tsx): the guest editor while guests are on, as in the build as it ships.
+test("a signed-in address opens the guest editor for a visitor who is not signed in", async ({ page }) => {
 	const errors: string[] = [];
 	expect(await open(page, "/app", errors)).toBe(200);
+	expect(new URL(page.url()).pathname).toBe("/guest");
+	expect(errors).toEqual([]);
+});
+
+// The same build with PUBLIC_GUEST_EDITOR=0, on its own port (./servers.ts).
+test("with guests off, a signed-in address sends a visitor to sign in, with the way back", async ({ page }) => {
+	const errors: string[] = [];
+	expect(await open(page, `${NO_GUESTS_ORIGIN}/app`, errors)).toBe(200);
 	const url = new URL(page.url());
+	expect(url.origin).toBe(NO_GUESTS_ORIGIN);
 	expect(url.pathname).toBe("/login");
 	expect(url.searchParams.get("next")).toBe("/app");
 	expect(errors).toEqual([]);
