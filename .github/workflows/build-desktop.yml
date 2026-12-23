@@ -69,9 +69,14 @@ jobs:
             gh release edit "$tag" --target "$GITHUB_SHA"
             echo "Release ${tag} already exists; its files will be replaced."
           else
+            # The draft starts with the notes every release carries: which file is
+            # for which system and how to open an unsigned app (desktop/release-notes.md).
+            # What changed in this version is added by hand before publishing.
+            sed -e "s/{{version}}/${version}/g" -e "s/{{sha}}/${GITHUB_SHA}/g" \
+              desktop/release-notes.md > "$RUNNER_TEMP/release-notes.md"
             gh release create "$tag" --draft --target "$GITHUB_SHA" \
               --title "Action Editor desktop ${version}" \
-              --notes "Unsigned installers built from ${GITHUB_SHA}."
+              --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
 
   build:
