@@ -1,0 +1,83 @@
+name: Build App
+
+# The app's own image, from the Dockerfile at the repository root: what
+# `docker run ghcr.io/<owner>/action-editor` starts. It is built, started twice
+# with no keys (as it ships, and with a setting changed at `docker run`) and
+# asked for its pages (scripts/check-served-site.mjs). Only an image that
+# answers is published, and only from main: as :latest and :sha-<commit>.
+# A pull request that changes the image's own files, and a manual run on
+# another branch, build and check it and publish nothing.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - "Dockerfile.dockerignore"
+      - "scripts/check-served-site.mjs"
+      - ".github/workflows/build-app.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: build-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/action-editor
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # The command the README gives, so a build that works here works for a reader.
+      - name: Build the image
+        run: |
+          docker build \
+            --build-arg "PUBLIC_ASSET_VERSION=${GITHUB_SHA:0:12}" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag action-editor:built .
+          docker image ls action-editor:built
+
+      - name: Start it with no keys
+        run: |
+          docker run -d --name app -p 127.0.0.1:3000:3000 action-editor:built
+          docker run -d --name app-guests-off -p 127.0.0.1:3001:3000 -e PUBLIC_GUEST_EDITOR=0 action-editor:built
+
+      - name: Ask it for its pages
+        run: node scripts/check-served-site.mjs http://127.0.0.1:3000 --guests-off http://127.0.0.1:3001
+
+      - name: What the servers printed
+        if: ${{ always() }}
+        run: |
+          docker logs app || true
+          docker logs app-guests-off || true
+
+      - name: Log in to GHCR
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        run: |
+          short="${GITHUB_SHA:0:7}"
+          docker tag action-editor:built "$IMAGE:latest"
+          docker tag action-editor:built "$IMAGE:sha-$short"
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:sha-$short"
+          {
+            echo "### Published"
+            echo ""
+            echo "- \`$IMAGE:latest\`"
+            echo "- \`$IMAGE:sha-$short\`"
+          } >> "$GITHUB_STEP_SUMMARY"

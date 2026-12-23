@@ -1,0 +1,39 @@
+# What `docker build .` leaves out when it builds the app's image (Dockerfile).
+# BuildKit reads this file, named after the Dockerfile, in place of the root
+# .dockerignore, which belongs to the worker images.
+
+# Never part of an image: keys, and the repository's history.
+.env
+.env.*
+!.env.example
+*.pem
+.git
+
+# Installed and built inside the image.
+**/node_modules
+.output*
+.nitro*
+.tanstack
+.vercel
+.artifact*
+out
+build
+coverage
+
+# The desktop app's own build and the models and programs fetched for it.
+desktop/dist
+desktop/release
+desktop/resources/models
+desktop/resources/fonts
+desktop/resources/bin
+desktop/examples/*.aeplugin
+
+# Local scratch and test output.
+.tmp
+.tmp-*
+tmp-*
+test-results
+playwright-report*
+supabase/.temp
+*.log
+.DS_Store

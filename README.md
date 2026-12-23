@@ -26,7 +26,8 @@
   <a href="https://www.actioneditor.com"><b>Try it in your browser</b></a> ·
   <a href="https://github.com/action-editor/actioneditor/releases/latest"><b>Get the desktop app</b></a> ·
   <a href="#connect-your-ai"><b>Connect your AI</b></a> ·
-  <a href="#run-it-from-source"><b>Run it from source</b></a>
+  <a href="#run-it-from-source"><b>Run it from source</b></a> ·
+  <a href="#run-it-with-docker"><b>Docker</b></a>
 </p>
 
 <p align="center">
@@ -119,6 +120,14 @@ pnpm dev
 
 Open `http://localhost:3000`. That is the full editor, with no account, no keys and no database. The first run needs a network connection: it downloads editor assets into `public/`.
 
+### Run it with Docker
+
+```bash
+docker run -p 3000:3000 ghcr.io/action-editor/action-editor
+```
+
+Open `http://localhost:3000`: the same editor, served from a container, with no account, no keys and no database. The image (`linux/amd64`) is built from the [`Dockerfile`](Dockerfile) on every push to `main`. To build it yourself, on ARM too, run `docker build -t action-editor .` in a clone; the build needs about 8 GB of memory.
+
 ## Accounts, hosting and the database
 
 The editor works without any of this. A copy of the app needs a database only for accounts: signing in, work kept across devices, and posting.
@@ -127,7 +136,7 @@ The editor works without any of this. A copy of the app needs a database only fo
 |---|---|
 | Sign in on your own copy | Create a [Supabase](https://supabase.com/dashboard) project and apply `supabase/schema.sql` to it. Copy `.env.example` to `.env.local` and set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `GHL_SHARED_SECRET` (any long random string: it signs the sign-in cookie). [`docs/database.md`](docs/database.md) covers the database. |
 | Host your own site on HighLevel AI Studio, and keep it updated | [`docs/self-host-ai-studio.md`](docs/self-host-ai-studio.md). This is how actioneditor.com is hosted. |
-| Host it anywhere else | `pnpm build`, then `pnpm start` (a Node server from `.output/`) with the variables from `.env.local` set. |
+| Host it anywhere else | One command with Docker: `docker run -p 3000:3000 --env-file .env.local ghcr.io/action-editor/action-editor`. The container reads the variables when it starts, so no key is built into the image; Docker reads the file as written, so leave values unquoted. On a domain of your own, set `PUBLIC_APP_URL` to the site's address. Without Docker: `pnpm build`, then `pnpm start` (a Node server from `.output/`) with the same variables set. |
 | Run the app on your computer against your site | [`docs/local-development.md`](docs/local-development.md) |
 | Connect HighLevel (optional) | [`docs/highlevel-app.md`](docs/highlevel-app.md) |
 | Use your own payment and email providers | [`docs/payment-and-email-providers.md`](docs/payment-and-email-providers.md) |
