@@ -36,9 +36,10 @@ pnpm check:client        # browser files must not reach Node-only code
 pnpm test:unit           # the unit tests
 ```
 
+- A few unit tests read files that `pnpm dev` builds first (`pnpm assets` builds them without starting the server). On a clone that has run neither, those tests fail with a missing file under `public/generated`.
 - A new `test/*.test.ts` file does not run until it is added to the `test:unit` script in `package.json`.
 - `pnpm lint` only lints. Do not run a formatter over files you did not change: most files were never formatted by Biome, and a formatter rewrites them whole.
-- CI also runs the browser tests (`pnpm test:browser`) when a change touches what they cover.
+- CI also runs the browser tests (`pnpm test:browser`) when a change touches what they cover, and builds the site and opens its pages (`pnpm build:start`, then `pnpm test:start`).
 - Keep a pull request to one change. Say what it does and how you tested it; for something people can see, add a screenshot or a short recording.
 
 ## License of contributions

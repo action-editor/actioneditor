@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Runs typecheck, lint, the client-bundle check and the unit tests before a
-# push to main.
+# Runs typecheck, lint, the client-bundle check, the unit tests and the license
+# checks before a push to main.
 #
-# CI no longer runs on most pushes to main (see the top of .github/workflows/ci.yml),
-# so this is the check those pushes get. It runs the same three steps as CI,
-# on this machine instead of GitHub's. Browser tests are left to CI on PRs.
+# CI runs on every push to main too (see the top of .github/workflows/ci.yml),
+# but only after the push has landed. This runs the same steps first, on this
+# machine instead of GitHub's, so a failure stops the push. Browser tests and
+# the site's build are left to CI.
 #
 # Installed by `pnpm install` (the `prepare` script sets core.hooksPath to
 # .githooks). Skip it once with `git push --no-verify`, or SKIP_PREPUSH=1.

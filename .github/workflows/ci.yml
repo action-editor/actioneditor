@@ -11,29 +11,34 @@ name: CI
 # on a machine with a GPU (locally via `pnpm test:gpu:hardware`, or on a
 # SaladCloud node).
 
-# Not on every push to main: each push there repeated the typecheck, lint and
-# unit tests already run locally before it, at ~10 minutes a push. Run it by
-# hand (Actions → CI → Run workflow) when a direct push to main wants the check.
+# On every pull request, on every push to main, and by hand (Actions → CI → Run
+# workflow, on any branch).
 #
-# A lockfile change on main still runs it. That is the push most worth checking,
-# and it is also what keeps main's caches (pnpm store, Chromium, tsc state)
-# current: a PR can restore caches saved on main, never ones saved on another PR,
-# so without any main runs every PR would start cold.
+# Every push to main, because the pre-push hook (.githooks/pre-push) checks only
+# the machine it runs on: it has the asset build's files and that machine's
+# Node, it can be skipped, and it never runs the browser tests or the build.
+# main's result is the badge at the top of the README. A push that changes only
+# docs or images passes in seconds, and one that cannot reach the browser tests
+# skips them (the two "scope" steps below), as on a pull request.
+#
+# The runs on main also keep main's caches (pnpm store, Chromium, tsc state)
+# current: a PR can restore caches saved on main, never ones saved on another
+# PR, so without them every PR would start cold.
 on:
   pull_request:
   push:
     branches: [main]
-    paths:
-      - "pnpm-lock.yaml"
   workflow_dispatch: {}
 
 permissions:
   contents: read
   pull-requests: read # gh pr diff, for the change scope below
 
-# A new push to a PR makes the in-flight run obsolete.
+# A new push to a PR makes the in-flight run obsolete. A push to main is its own
+# group, so each commit there keeps its own result instead of being cancelled by
+# the next push.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -62,20 +67,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # A PR that only touches docs or images skips every check below and passes
-      # in seconds. This is a step-level skip, not `paths-ignore`, on purpose: a
-      # workflow skipped by `paths-ignore` never reports, so a required check
-      # would sit at "Expected — waiting" and block the merge. A manual run, or
-      # a PR whose files cannot be listed, counts as code.
+      # A PR or a push that only touches docs or images skips every check below
+      # and passes in seconds. This is a step-level skip, not `paths-ignore`, on
+      # purpose: a workflow skipped by `paths-ignore` never reports, so a required
+      # check would sit at "Expected — waiting" and block the merge. A manual
+      # run, or a change whose files cannot be listed, counts as code.
+      #
+      # A push's files are the ones between the commit main was at and this one.
+      # GitHub lists at most 300 for a comparison, so a longer list is treated
+      # as one that could not be read.
       - name: Change scope
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          PUSH_BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: |
           : > "$RUNNER_TEMP/changed.txt"
           if [ -n "$PR_NUMBER" ]; then
             gh pr diff "$PR_NUMBER" --name-only > "$RUNNER_TEMP/changed.txt" || : > "$RUNNER_TEMP/changed.txt"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/compare/$PUSH_BEFORE...$GITHUB_SHA" --jq '.files[].filename' > "$RUNNER_TEMP/changed.txt" || : > "$RUNNER_TEMP/changed.txt"
+            if [ "$(wc -l < "$RUNNER_TEMP/changed.txt")" -ge 300 ]; then : > "$RUNNER_TEMP/changed.txt"; fi
           fi
           if [ -s "$RUNNER_TEMP/changed.txt" ] &&
             ! grep -qvE '^docs/|\.(md|png|jpe?g|gif|webp)$' "$RUNNER_TEMP/changed.txt"; then
@@ -168,6 +181,18 @@ jobs:
         if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
         run: pnpm check:client
 
+      # A few unit tests read files that `pnpm assets` writes and git ignores
+      # (public/generated: the speech dictionaries, the Director's list of
+      # browser tools). `pnpm dev` runs it first on every developer's machine,
+      # so the tests have them there; a fresh checkout here has none, and the
+      # chain stopped at the first such test. The whole asset build, not only
+      # the two steps read today, so the next test to read one of its files
+      # does not turn this job red.
+      - name: Asset build
+        id: assets
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
+        run: pnpm assets
+
       - name: Unit tests
         id: tests
         if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
@@ -243,6 +268,7 @@ jobs:
             echo "| Typecheck | ${{ steps.typecheck.outcome }} |"
             echo "| Lint | ${{ steps.lint.outcome }} |"
             echo "| Client bundle | ${{ steps.client.outcome }} |"
+            echo "| Asset build | ${{ steps.assets.outcome }} |"
             echo "| Unit tests | ${{ steps.tests.outcome }} |"
             echo "| Browser tests (CPU) | ${{ steps.browser.outcome }} |"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -268,10 +294,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          PUSH_BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: |
           : > "$RUNNER_TEMP/changed.txt"
           if [ -n "$PR_NUMBER" ]; then
             gh pr diff "$PR_NUMBER" --name-only > "$RUNNER_TEMP/changed.txt" || : > "$RUNNER_TEMP/changed.txt"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/compare/$PUSH_BEFORE...$GITHUB_SHA" --jq '.files[].filename' > "$RUNNER_TEMP/changed.txt" || : > "$RUNNER_TEMP/changed.txt"
+            if [ "$(wc -l < "$RUNNER_TEMP/changed.txt")" -ge 300 ]; then : > "$RUNNER_TEMP/changed.txt"; fi
           fi
           if [ -s "$RUNNER_TEMP/changed.txt" ] &&
             ! grep -qvE '^docs/|\.(md|png|jpe?g|gif|webp)$' "$RUNNER_TEMP/changed.txt"; then
