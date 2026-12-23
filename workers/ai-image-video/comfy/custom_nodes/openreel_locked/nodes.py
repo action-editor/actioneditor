@@ -2490,7 +2490,10 @@ class TrellisProductMesh:
 
 	def _adaptive_plate(self, image, mask):
 		"""Black plate when the subject is light enough to read. A dark subject
-		goes on light gray, or the encoder sees an empty frame."""
+		goes on light gray, or the encoder sees an empty frame. A vivid red, blue
+		or purple subject scores dark on luma (green carries 72% of it) yet reads
+		well on black, and on gray it came out as a flat shell: its strongest
+		channel decides for it."""
 		import torch
 		import torch.nn.functional as F
 
@@ -2517,8 +2520,11 @@ class TrellisProductMesh:
 		coverage = float(covered.float().mean()) if covered.numel() else 0.0
 		median = 0.0 if vals.numel() == 0 else float(vals.median())
 		median255 = median * 255.0 if median <= 1.0 else median
+		peaks = rgb.max(dim=-1).values[covered]
+		peak = 0.0 if peaks.numel() == 0 else float(peaks.median())
+		peak255 = peak * 255.0 if peak <= 1.0 else peak
 		override = getattr(self, "_plate_override", "") or ""
-		use_black = median255 >= 80.0
+		use_black = median255 >= 80.0 or peak255 >= 128.0
 		if override == "black":
 			use_black = True
 		elif override == "gray":
@@ -2532,11 +2538,12 @@ class TrellisProductMesh:
 			hard = hard[0]
 		stats = {
 			"foregroundMedian": round(median255, 2),
+			"foregroundPeak": round(peak255, 2),
 			"coverage": round(coverage, 4),
 			"plate": "black" if use_black else "gray",
 		}
 		print(
-			f"[openreel] plate median={stats['foregroundMedian']} "
+			f"[openreel] plate median={stats['foregroundMedian']} peak={stats['foregroundPeak']} "
 			f"coverage={stats['coverage']} plate={stats['plate']}",
 			flush=True,
 		)

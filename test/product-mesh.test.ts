@@ -328,6 +328,9 @@ test("locked workflow and stack-plan pin TRELLIS v1", () => {
 	assert.match(nodes, /"watertight": \("BOOLEAN"/);
 	assert.match(nodes, /"character": \("BOOLEAN"/);
 	assert.match(nodes, /def _adaptive_plate/);
+	// A vivid red or blue product is dark on luma but reads on black: its strongest channel sends it there first.
+	assert.match(nodes, /use_black = median255 >= 80\.0 or peak255 >= 128\.0/);
+	assert.match(nodes, /"foregroundPeak": round\(peak255, 2\)/);
 	assert.match(nodes, /def _bhw_mask/);
 	assert.match(nodes, /def _is_mouth_loop/);
 	assert.match(nodes, /radius < 0\.09 \* span\[1\]/);
