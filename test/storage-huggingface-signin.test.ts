@@ -536,6 +536,8 @@ test("wiring: an agent is handed the relay and the training form sends as any pa
 	const lessonPlace = read("lib/training/admin.ts").match(/parseLocation\(\{[\s\S]*?\}\)/)?.[0] ?? "";
 	assert.match(lessonPlace, /prefix: typeof body\.folder/);
 	assert.doesNotMatch(lessonPlace, /\bfolder:/);
+	// The folder is set up before the address is asked for (Drive needs its id), and the address names the page that sends.
+	assert.match(read("lib/training/admin.ts"), /const location = await got\.writer\.checkWrite\(got\.creds, parsed\.location\);[\s\S]{0,260}directUpload\(got\.creds, location, \{[\s\S]{0,200}origin: appOrigin\(\)/);
 	const sources = read("lib/mcp/tools/sources.ts");
 	assert.match(sources, /if \(isXetUpload\(offer\)\) \{\s*const relay = xetRelayOf\(offer\);[\s\S]{0,120}if \(!relay \|\| sizeBytes > relay\.maxBytes\) \{\s*throw new McpToolError\(/);
 	assert.match(sources, /requireAppOrigin\(\{\}, "Upload addresses"\)\}\$\{relay\.path\}/);
