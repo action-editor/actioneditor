@@ -104,6 +104,13 @@ const SHAPES: Array<{ id: ShapeType; label: string }> = [
 
 export type TrackAddVariant = "playhead" | "header" | "group-end";
 
+/**
+ * How close to a lane's start its `+` may be centred: half of the 24px press
+ * area. The lane begins where the track names end, so a `+` centred on a
+ * playhead at 0:00 had its left half under them, unseen and not pressable.
+ */
+const LANE_START_INSET = 12;
+
 interface TrackAddButtonProps {
 	track: Track;
 	/** Timeline second the new item should land on. */
@@ -742,7 +749,7 @@ export const TrackAddButton: React.FC<TrackAddButtonProps> = ({
 			) : (
 				<div
 					className="absolute z-30 -translate-x-1/2"
-					style={{ left: `${left ?? 0}px`, top: "50%", marginTop: -10 }}
+					style={{ left: `${Math.max(left ?? 0, LANE_START_INSET)}px`, top: "50%", marginTop: -10 }}
 				>
 					{trigger}
 				</div>

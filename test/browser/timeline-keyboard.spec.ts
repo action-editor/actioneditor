@@ -739,17 +739,18 @@ test("a track's + buttons answer a press anywhere in 24px", async ({ page }) => 
 	// The first is a track header's, the last a lane's.
 	for (const button of [buttons.first(), buttons.last()]) {
 		await button.scrollIntoViewIfNeeded();
-		const box = await button.boundingBox();
-		if (!box) throw new Error("no layout");
-		const cx = box.x + box.width / 2;
-		const cy = box.y + box.height / 2;
-		for (const [dx, dy] of [[-11.5, 0], [11.5, 0], [0, -11.5], [0, 11.5]]) {
-			const hit = await page.evaluate(
-				([px, py]) => document.elementFromPoint(px, py)?.closest('[data-tour="track-add"]') !== null,
-				[cx + dx, cy + dy] as const,
-			);
-			expect(hit, `${dx},${dy} from the centre`).toBe(true);
-		}
+		// Measured and pressed in one step, and the press has to reach this button. The lane's sits
+		// at the playhead, at the start of the lane here, beside the track names: another track's +
+		// there once answered for it, on the frames before the names caught up with the scroll.
+		const missed = await button.evaluate((el) => {
+			const box = el.getBoundingClientRect();
+			const cx = box.x + box.width / 2;
+			const cy = box.y + box.height / 2;
+			return [[-11.5, 0], [11.5, 0], [0, -11.5], [0, 11.5]]
+				.filter(([dx, dy]) => document.elementFromPoint(cx + dx, cy + dy)?.closest('[data-tour="track-add"]') !== el)
+				.map(([dx, dy]) => `${dx},${dy} from the centre`);
+		});
+		expect(missed).toEqual([]);
 	}
 });
 
