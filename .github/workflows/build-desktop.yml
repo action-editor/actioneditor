@@ -93,13 +93,13 @@ jobs:
         include: >-
           ${{ fromJSON('{
             "all": [
-              {"name": "macOS (Apple silicon)", "os": "macos-15", "builder_args": "--mac --arm64"},
-              {"name": "macOS (Intel)", "os": "macos-15-intel", "builder_args": "--mac --x64"},
+              {"name": "macOS (Apple silicon)", "os": "macos-26", "builder_args": "--mac --arm64"},
+              {"name": "macOS (Intel)", "os": "macos-26-intel", "builder_args": "--mac --x64"},
               {"name": "Windows", "os": "windows-latest", "builder_args": "--win --x64"},
               {"name": "Linux", "os": "ubuntu-latest", "builder_args": "--linux --x64"}
             ],
-            "mac-arm64": [{"name": "macOS (Apple silicon)", "os": "macos-15", "builder_args": "--mac --arm64"}],
-            "mac-intel": [{"name": "macOS (Intel)", "os": "macos-15-intel", "builder_args": "--mac --x64"}],
+            "mac-arm64": [{"name": "macOS (Apple silicon)", "os": "macos-26", "builder_args": "--mac --arm64"}],
+            "mac-intel": [{"name": "macOS (Intel)", "os": "macos-26-intel", "builder_args": "--mac --x64"}],
             "windows": [{"name": "Windows", "os": "windows-latest", "builder_args": "--win --x64"}],
             "linux": [{"name": "Linux", "os": "ubuntu-latest", "builder_args": "--linux --x64"}]
           }')[inputs.system || 'all'] }}
@@ -153,7 +153,7 @@ jobs:
           key: desktop-native-${{ matrix.os }}-${{ hashFiles('scripts/desktop/build-native.mjs') }}
 
       - name: Assembler for FFmpeg (Intel Mac)
-        if: matrix.os == 'macos-15-intel'
+        if: matrix.os == 'macos-26-intel'
         run: brew install nasm
 
       - name: Compile whisper.cpp (and FFmpeg on a Mac)
