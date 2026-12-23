@@ -1,6 +1,6 @@
 {
 	"name": "action-editor-mcp",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"description": "Lets an AI client on your computer (Claude Desktop, Claude Code, Cursor) drive the Action Editor video editor open in your browser. No account; nothing passes through Action Editor's servers.",
 	"license": "MIT",
 	"author": {

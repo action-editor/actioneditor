@@ -28,7 +28,7 @@ import { startHttpLink } from "../../lib/agent-bridge/node/http-link";
 import { createBridgeMcpServer } from "../../lib/agent-bridge/node/mcp-server";
 import { AGENT_PAGE_ORIGINS, pairingUrl } from "../../lib/agent-bridge/protocol";
 
-const VERSION = "0.1.2";
+const VERSION = "0.1.3";
 
 interface Options {
 	/** The desktop app's own MCP address; everything is passed to it. */
