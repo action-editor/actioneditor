@@ -3,6 +3,13 @@
  * Bundles the agent bridge into one file with nothing to install beside it:
  * bridge/dist/action-editor-bridge.mjs. Run from anywhere: `node bridge/build.mjs`.
  * esbuild and the MCP SDK come from the repository's own node_modules.
+ *
+ * A release: put the new version in package.json, src/main.ts (VERSION) and
+ * server.json (twice), run this, then `npm publish --access public` in this
+ * folder. server.json is the package's record in the MCP Registry
+ * (registry.modelcontextprotocol.io), which checks that its name is the
+ * `mcpName` of the version on npm: publish to npm first, then
+ * `mcp-publisher publish` in this folder.
  */
 import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";

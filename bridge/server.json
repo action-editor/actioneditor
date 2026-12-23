@@ -1,0 +1,23 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+	"name": "io.github.action-editor/action-editor-mcp",
+	"title": "Action Editor",
+	"description": "Drive the Action Editor video editor open in your browser from your AI client. No account needed.",
+	"websiteUrl": "https://actioneditor.com",
+	"repository": {
+		"url": "https://github.com/action-editor/actioneditor",
+		"source": "github",
+		"subfolder": "bridge"
+	},
+	"version": "0.1.3",
+	"packages": [
+		{
+			"registryType": "npm",
+			"identifier": "action-editor-mcp",
+			"version": "0.1.3",
+			"transport": {
+				"type": "stdio"
+			}
+		}
+	]
+}

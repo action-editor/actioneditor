@@ -219,6 +219,26 @@ test("--app takes only the app's own address or the one it shares", () => {
 	assert.match(APP_SETUP_STEPS.web, /No authentication/);
 });
 
+test("the bridge's version and name are the same in its package file, its program and its MCP Registry record", () => {
+	const pkg = JSON.parse(src("bridge/package.json")) as { name: string; version: string; mcpName: string };
+	const record = JSON.parse(src("bridge/server.json")) as {
+		name: string;
+		description: string;
+		version: string;
+		packages: Array<{ registryType: string; identifier: string; version: string }>;
+	};
+	assert.ok(src("bridge/src/main.ts").includes(`const VERSION = "${pkg.version}";`));
+	assert.equal(record.version, pkg.version);
+	// The registry looks for this name in the version on npm.
+	assert.equal(record.name, pkg.mcpName);
+	assert.deepEqual(
+		record.packages.map((p) => [p.registryType, p.identifier, p.version]),
+		[["npm", pkg.name, pkg.version]],
+	);
+	// The registry refuses a longer description.
+	assert.ok(record.description.length <= 100, `${record.description.length} characters`);
+});
+
 test("the page answers the app's calls with the same runner, one result each, and stops them when switched off", async () => {
 	const sent: TabToBridge[] = [];
 	const running: Array<string | null> = [];
