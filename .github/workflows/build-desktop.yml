@@ -4,7 +4,7 @@ name: Build desktop app
 # on GitHub's runners and attached to a draft release named after the app's
 # version (desktop-v<version>), not kept as run artifacts: artifacts count
 # against the account's small Actions storage, release files do not. A draft
-# in this private repo is seen only by people with access. Unsigned: no
+# is seen only by people who can write to the repository. Unsigned: no
 # certificate, no notarization; publishing the draft is a separate step.
 #
 # Not part of CI. Run it by hand (Actions → Build desktop app → Run workflow),
