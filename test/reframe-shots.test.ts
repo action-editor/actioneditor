@@ -280,6 +280,26 @@ test("a subject that stays put gets a window that stays still", () => {
 	assert.ok(held > 860 && held < 940, `held at ${held}`);
 });
 
+test("text read on only some stills of a shot does not make the window hop", async () => {
+	// A close-up (1280×720) with a slogan on the person's shirt, read on a few scattered stills.
+	const { AutoReframeEngine, DEFAULT_REFRAME_SETTINGS } = await import("../packages/actioneditor-core/src/ai/auto-reframe-engine");
+	// biome-ignore lint/suspicious/noExplicitAny: the test fills the engine's caches the way an analysis does
+	const engine = new AutoReframeEngine() as any;
+	engine.sampleCache = samplesOf(600, () => [{ x: 710, y: 90, width: 160, height: 226, confidence: 0.9 }]);
+	engine.cutFrameCache = [];
+	engine.signatureCache = engine.sampleCache.map(() => null);
+	engine.hintCache = null;
+	engine.indexedTextCache = [0.4, 8, 11, 14].map((time) => ({ time, x: 638, y: 475, width: 363, height: 111, confidence: 0.9 }));
+	const settings = { ...DEFAULT_REFRAME_SETTINGS, followSubject: true };
+	const out = await engine.computeShotKeyframes(1280, 720, { ratio: 9 / 16 }, settings, 600, 30);
+	const xs = new Set(out.keyframes.map((k: { cropX: number }) => Math.round(k.cropX)));
+	assert.equal(xs.size, 1, `window x values ${[...xs].join(", ")}`);
+	const x = [...xs][0] as number;
+	// The slogan (638–1001) is inside the 405-wide window for the whole shot.
+	assert.ok(x <= 638 && x + 405 >= 1001, `window at ${x}`);
+	assert.equal(out.jitterScore, 0);
+});
+
 test("a voice's label is carried along one face, both ways, and stops at a cut", () => {
 	const at = (t: number, x: number, speaker?: number) => ({ tSec: t, box: { x, y: 100, width: 100, height: 100 }, ...(speaker == null ? {} : { speaker }) });
 	const stills = carrySpeakerLabels(groupStills([at(0, 200), at(0.5, 204, 3), at(1, 208), at(1.5, 900), at(2, 900), at(6, 210)]));

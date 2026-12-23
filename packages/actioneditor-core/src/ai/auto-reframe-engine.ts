@@ -391,6 +391,23 @@ export class AutoReframeEngine {
     return undefined;
   }
 
+  /** Every text region in view at some frame of a shot, each once. */
+  private textInShot(
+    startFrame: number,
+    endFrame: number,
+    frameRate: number,
+    expansion: number,
+  ): import("./text-region-detector").TextRegion[] | undefined {
+    const seen = new Map<string, import("./text-region-detector").TextRegion>();
+    for (let i = startFrame; i < endFrame; i++) {
+      for (const region of this.activeTextAt(i / frameRate, expansion) ?? []) {
+        const key = `${region.x},${region.y},${region.width},${region.height}`;
+        if (!seen.has(key)) seen.set(key, region);
+      }
+    }
+    return seen.size ? [...seen.values()] : undefined;
+  }
+
   async initialize(onProgress?: ProgressCallback): Promise<void> {
     if (this.initialized) return;
 
@@ -776,6 +793,12 @@ export class AutoReframeEngine {
       const textByFrame: Array<import("./text-region-detector").TextRegion[] | undefined> = [];
       let lastCropX = 0;
       let lastCropY = 0;
+      // Text read anywhere in the shot is kept in view for all of it: text on
+      // a shirt or a wall is read on some stills and missed on others, and a
+      // window that makes room for it only when it is read hops about.
+      const shotText = shot.mode === "whole"
+        ? undefined
+        : this.textInShot(shot.startFrame, shot.endFrame, frameRate, textExpansion);
       for (let i = shot.startFrame; i < shot.endFrame; i++) {
         const time = i / frameRate;
         const cut = i === shot.startFrame && i > 0 ? { cut: true } : {};
@@ -790,7 +813,7 @@ export class AutoReframeEngine {
         }
         const subject = plan.subjects[i];
         const faces: DetectedFace[] = subject ? [{ ...subject, confidence: 1 }] : [];
-        const activeTextRegions = this.activeTextAt(time, textExpansion);
+        const activeTextRegions = shotText;
         textByFrame.push(activeTextRegions);
         // 0, 0 at a shot's first frame: the window starts on its subject, it does not ease in from the last shot.
         const crop = this.calculateOptimalCrop(
