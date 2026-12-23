@@ -19,6 +19,7 @@
 
 import { getValidLocationToken } from "@/lib/ghl";
 import { importOwnHighLevelAccounts, ownHighLevelLocations } from "@/lib/ghl/own-accounts";
+import { extractAllProfiles } from "@/lib/ghl/social-profiles";
 import { type PublisherConnect, PublisherConnectError } from "@/lib/posting/types";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -104,6 +105,72 @@ export const highLevelConnect: PublisherConnect = {
 				if (next.startsWith("https://")) return { redirect: next };
 			} catch {}
 			return { html: body, contentType: res.headers.get("content-type") || "text/html" };
+		},
+
+		/**
+		 * HighLevel's sign-in window ends with an account id and nothing added
+		 * yet: the channels or pages behind it are read with the location's
+		 * token, and the chosen one is attached to the location.
+		 */
+		async attachAccount(workspaceId, opts, ctx) {
+			const platform = (opts.platform ?? "").toLowerCase();
+			if (!(HIGHLEVEL_CONNECT_PLATFORMS as readonly string[]).includes(platform)) {
+				throw new PublisherConnectError("invalid", "Pick a platform to connect.");
+			}
+			const accountId = (opts.accountId ?? "").trim();
+			if (!accountId || accountId.length > 200) throw new PublisherConnectError("invalid", "The sign-in did not finish. Try again.");
+			const supabase = getServiceSupabase();
+			const { data: loc } = await supabase
+				.from("ghl_locations")
+				.select("id, location_id")
+				.eq("location_id", workspaceId)
+				.eq("is_active", true)
+				.limit(1)
+				.maybeSingle();
+			if (!loc || !(await ownHighLevelLocations(supabase, ctx.userId, [workspaceId])).length) {
+				throw new PublisherConnectError("invalid", "This HighLevel location is no longer connected.", 404);
+			}
+			const token = await getValidLocationToken(loc.id as string);
+			const base = process.env.GHL_API_BASE || "https://services.leadconnectorhq.com";
+			const url = `${base}/social-media-posting/oauth/${encodeURIComponent(workspaceId)}/${encodeURIComponent(platform)}/accounts/${encodeURIComponent(accountId)}`;
+			const headers = { Accept: "application/json", Authorization: `Bearer ${token}`, Version: "2021-07-28" };
+			const doFetch = ctx.fetch ?? fetch;
+
+			const listRes = await doFetch(url, { headers });
+			if (!listRes.ok) {
+				console.warn("[highlevel connect] reading the sign-in's accounts failed", listRes.status, (await listRes.text().catch(() => "")).slice(0, 300));
+				throw new PublisherConnectError("provider", `HighLevel could not list what was signed in to (${listRes.status}). Try again.`);
+			}
+			const profiles = extractAllProfiles(platform, (await listRes.json()) as Record<string, unknown>);
+			if (profiles.length === 0) {
+				throw new PublisherConnectError("provider", "HighLevel found nothing to connect on that sign-in. Check that the account has a channel or page, then try again.", 422);
+			}
+			if (profiles.length > 1 && !opts.selectedOriginId) {
+				return {
+					needsSelection: true,
+					profiles: profiles.map((p) => ({ originId: p.originId, name: p.name, avatar: p.avatar, type: p.type, isConnected: p.isConnected })),
+				};
+			}
+			const chosen = opts.selectedOriginId ? profiles.find((p) => p.originId === opts.selectedOriginId) : profiles[0];
+			if (!chosen) throw new PublisherConnectError("invalid", "That choice is not on the list. Try again.");
+
+			const reconnectAccounts = (opts.reconnectAccounts ?? []).filter((a) => typeof a === "string" && a.length <= 200).slice(0, 20);
+			const attachRes = await doFetch(url, {
+				method: "POST",
+				headers: { ...headers, "Content-Type": "application/json" },
+				body: JSON.stringify({
+					type: chosen.attachType,
+					originId: chosen.originId,
+					name: chosen.name,
+					avatar: chosen.avatar,
+					...(reconnectAccounts.length ? { reconnectAccounts } : {}),
+				}),
+			});
+			if (!attachRes.ok) {
+				console.warn("[highlevel connect] attach failed", attachRes.status, (await attachRes.text().catch(() => "")).slice(0, 300));
+				throw new PublisherConnectError("provider", `HighLevel did not add ${chosen.name || "the account"} (${attachRes.status}). Try again.`);
+			}
+			return { attached: { name: chosen.name } };
 		},
 
 		async importWorkspace(workspaceId, ctx) {

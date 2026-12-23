@@ -197,3 +197,35 @@ test("the address a connect link for a person's own service gives has a page", (
 	assert.match(route, /importAfterConnect\(/);
 	assert.match(read("src/routeTree.gen.ts"), /routes\/connect\/own\.\$token/);
 });
+
+test("a connect link's HighLevel sign-in is finished: the channel behind the account id is added to the location", async () => {
+	const { extractAllProfiles } = await import("../lib/ghl/social-profiles");
+	// One YouTube channel: attached without asking.
+	const one = extractAllProfiles("youtube", { results: { accounts: [{ id: "UC123", name: "My Channel", avatar: "a.png" }] } });
+	assert.equal(one.length, 1);
+	assert.deepEqual([one[0].originId, one[0].attachType, one[0].name], ["UC123", "account", "My Channel"]);
+	// Facebook pages: several, so the page asks which.
+	const many = extractAllProfiles("facebook", { results: { pages: [{ id: "1", name: "A" }, { id: "2", name: "B", isConnected: true }] } });
+	assert.deepEqual(many.map((p) => [p.originId, p.attachType, p.isConnected]), [["1", "page", false], ["2", "page", true]]);
+	assert.deepEqual(extractAllProfiles("youtube", { results: {} }), []);
+
+	// The sign-in window's message carries the account id; the page sends it on instead of only reloading.
+	const buttons = read("app/(auth)/connect/own/[token]/connect-own-buttons.tsx");
+	assert.match(buttons, /method: "POST"/);
+	assert.match(buttons, /JSON\.stringify\(\{ platform, accountId, reconnectAccounts, selectedOriginId \}\)/);
+	assert.match(buttons, /needsSelection/);
+
+	const route = read("app/api/posting/connect-link/[token]/route.ts");
+	assert.match(route, /export async function POST\(/);
+	assert.match(route, /readConnectLinkToken\(token\)/);
+	assert.match(route, /attachAfterConnect\(target, /);
+	assert.match(read("src/routes/api/posting/connect-link/$token/index.ts"), /\["GET","POST"\]/);
+
+	// HighLevel reads the choices and attaches with the owner's own location and its token.
+	const hl = read("integrations/highlevel/connect.ts");
+	const attach = hl.slice(hl.indexOf("async attachAccount("), hl.indexOf("async importWorkspace("));
+	assert.match(attach, /ownHighLevelLocations\(supabase, ctx\.userId, \[workspaceId\]\)/);
+	assert.match(attach, /social-media-posting\/oauth\/\$\{encodeURIComponent\(workspaceId\)\}\/\$\{encodeURIComponent\(platform\)\}\/accounts\/\$\{encodeURIComponent\(accountId\)\}/);
+	assert.match(attach, /method: "POST"/);
+	assert.match(attach, /needsSelection: true/);
+});

@@ -5,6 +5,6 @@ import { appRoute } from "@/src/web/route-handlers";
 
 export const Route = createFileRoute("/api/posting/connect-link/$token/")({
 	server: {
-		handlers: appRoute(() => import("@/app/api/posting/connect-link/[token]/route"), ["GET"]),
+		handlers: appRoute(() => import("@/app/api/posting/connect-link/[token]/route"), ["GET","POST"]),
 	},
 });

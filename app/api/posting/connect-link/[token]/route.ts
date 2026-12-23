@@ -1,5 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
-import { appOrigin, connectLinkUrl, readConnectLinkToken, startConnect } from "@/lib/posting/connect-link";
+import { appOrigin, attachAfterConnect, connectLinkUrl, readConnectLinkToken, startConnect } from "@/lib/posting/connect-link";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { standaloneCss } from "@/lib/theme/standalone-page";
 
@@ -25,6 +25,41 @@ export async function GET(request: AppRequest, { params }: { params: Promise<{ t
 	if ("redirect" in result) return Response.redirect(result.redirect, 302);
 	if ("html" in result) return new Response(result.html, { status: 200, headers: { "Content-Type": result.contentType } });
 	return page("Could not connect", result.error, result.status);
+}
+
+/**
+ * POST /api/posting/connect-link/:token  { platform, accountId, selectedOriginId?, reconnectAccounts? }
+ *
+ * What the link's page sends when the service's sign-in window closes with an
+ * account id (HighLevel): the channel or page behind it is added to the
+ * owner's location. Answers `{ ok, name }`, `{ needsSelection, profiles }`
+ * when there are several to pick from, or `{ error }`. The signed token is the
+ * permission, as for GET.
+ */
+export async function POST(request: AppRequest, { params }: { params: Promise<{ token: string }> }) {
+	const { token } = await params;
+	const target = readConnectLinkToken(token);
+	if (!target) return Response.json({ error: "This connect link is not valid. Ask for a new one." }, { status: 404 });
+	let body: { platform?: unknown; accountId?: unknown; selectedOriginId?: unknown; reconnectAccounts?: unknown };
+	try {
+		body = await request.json();
+	} catch {
+		return Response.json({ error: "Invalid JSON" }, { status: 400 });
+	}
+	if (typeof body.platform !== "string" || typeof body.accountId !== "string" || !body.platform || !body.accountId) {
+		return Response.json({ error: "platform and accountId are required" }, { status: 400 });
+	}
+	const result = await attachAfterConnect(target, {
+		platform: body.platform,
+		accountId: body.accountId,
+		selectedOriginId: typeof body.selectedOriginId === "string" && body.selectedOriginId ? body.selectedOriginId : undefined,
+		reconnectAccounts: Array.isArray(body.reconnectAccounts) ? body.reconnectAccounts.filter((a): a is string => typeof a === "string") : undefined,
+	});
+	// Nothing to add for this service: its sign-in already did.
+	if (!result) return Response.json({ ok: true });
+	if ("error" in result) return Response.json({ error: result.error }, { status: result.status });
+	if ("needsSelection" in result) return Response.json({ ok: false, needsSelection: true, profiles: result.profiles });
+	return Response.json({ ok: true, name: result.attached.name });
 }
 
 function escapeHtml(s: string): string {

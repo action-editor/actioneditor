@@ -14,8 +14,9 @@ import { headFromMetadata } from "@/src/web/metadata";
  * the link connects social accounts straight into that person's Upload-Post
  * profile or HighLevel location: no sign-in and no plan check here, the signed
  * token is the permission. The buttons go through
- * /api/posting/connect-link/<token>, and the visitor comes back with ?done=1,
- * which brings the new accounts in. A forged link, or one whose connection is
+ * /api/posting/connect-link/<token> (GET opens the service's sign-in, POST
+ * adds the channel or page a HighLevel sign-in ended on), and the visitor
+ * comes back with ?done=1, which brings the new accounts in. A forged link, or one whose connection is
  * gone, shows "this link no longer works".
  */
 const getConnectOwn = createServerFn({ method: "GET" })
@@ -90,6 +91,9 @@ function ConnectOwnPage() {
 						connectAnother: t("connectAnother"),
 						connectPlatform: t.raw("connectPlatform"),
 						waiting: t("waiting"),
+						attaching: t("attaching"),
+						attachFailed: t("attachFailed"),
+						pickTitle: t("pickTitle"),
 					}}
 				/>
 			</div>

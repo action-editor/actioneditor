@@ -281,6 +281,27 @@ export interface PublisherGuide {
 /** A page's answer to opening a vendor page: go there, or show what the vendor sent. */
 export type ConnectPageResult = { redirect: string } | { html: string; contentType: string };
 
+/** What a connect link's page sends after the vendor's sign-in window closes. */
+export interface ConnectAttachRequest {
+	platform: string;
+	accountId: string;
+	/** The one picked from `ConnectAttachResult.profiles`. */
+	selectedOriginId?: string;
+	/** The vendor's own list of accounts this sign-in renews, passed back as given. */
+	reconnectAccounts?: string[];
+}
+
+/** One thing the sign-in can add: a channel, a page, a profile. */
+export interface ConnectAttachProfile {
+	originId: string;
+	name: string;
+	avatar: string;
+	type: string;
+	isConnected: boolean;
+}
+
+export type ConnectAttachResult = { attached: { name: string } } | { needsSelection: true; profiles: ConnectAttachProfile[] };
+
 /**
  * "Connect my own account": the person signs in at the vendor instead of
  * typing a key (HighLevel). The sign-in routes and tokens stay where they are;
@@ -305,6 +326,14 @@ export interface PublisherOwnAccount {
 	connectPlatforms?: readonly string[];
 	/** The vendor's page for connecting a social account in one workspace. Throws PublisherConnectError. */
 	connectPage?(workspaceId: string, opts: { platform?: string; returnUrl: string }, ctx: PublisherContext): Promise<ConnectPageResult>;
+	/**
+	 * After the vendor's sign-in for one platform: add what was signed in to
+	 * (a channel, a page) to the workspace. `accountId` is what the vendor's
+	 * last page told the opener. With several to pick from and no
+	 * `selectedOriginId`, answers the list instead. Absent: the sign-in alone
+	 * adds the account. Throws PublisherConnectError.
+	 */
+	attachAccount?(workspaceId: string, opts: ConnectAttachRequest, ctx: PublisherContext): Promise<ConnectAttachResult>;
 	/** Copy a workspace's social accounts into core's list; the number imported. */
 	importWorkspace?(workspaceId: string, ctx: PublisherContext): Promise<number>;
 }

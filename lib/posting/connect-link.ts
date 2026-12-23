@@ -5,7 +5,8 @@
  * no sign-in and no plan needed: the person pays the service themselves.
  *
  *   /connect/own/<token>                  the page (app/(auth)/connect/own/[token])
- *   /api/posting/connect-link/<token>     sends the visitor on to the service's own connect page
+ *   /api/posting/connect-link/<token>     GET sends the visitor on to the service's own connect page;
+ *                                         POST adds what they signed in to (a HighLevel channel or page)
  *
  * A link names one of two things, and which publishers offer each is read
  * from what they declare (lib/posting/types.ts), never from an id:
@@ -24,7 +25,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { signState, verifyState } from "@/lib/ghl/sso";
 import { allPublisherConnects, listPublisherConnections, publisherConnect, publisherConnectUrl, syncPublisherAccounts } from "./connections";
 import { activePublishers, publisherLabel } from "./publishers";
-import { LEGACY_DEFAULT_PUBLISHER, PublisherConnectError, type PublisherOwnAccount } from "./types";
+import {
+	type ConnectAttachRequest,
+	type ConnectAttachResult,
+	LEGACY_DEFAULT_PUBLISHER,
+	PublisherConnectError,
+	type PublisherOwnAccount,
+} from "./types";
 
 export type ConnectLinkTarget =
 	/** A stored connection: `c` is the publisher_connections id. */
@@ -149,6 +156,26 @@ export async function startConnect(
 	if (!own?.connectPage) return { error: "This service is no longer available here.", status: 404 };
 	try {
 		return await own.connectPage(target.w, opts, { userId: target.u });
+	} catch (err) {
+		if (err instanceof PublisherConnectError) return { error: err.message, status: err.status };
+		throw err;
+	}
+}
+
+/**
+ * After the vendor's sign-in window closes: add what was signed in to. Only a
+ * workspace whose publisher asks for it (`attachAccount`) has this step; for
+ * the rest the sign-in itself adds the account, and this answers `null`.
+ */
+export async function attachAfterConnect(
+	target: ConnectLinkTarget,
+	opts: ConnectAttachRequest,
+): Promise<ConnectAttachResult | { error: string; status: number } | null> {
+	if (target.k !== "workspace") return null;
+	const own = ownAccountOf(target.p);
+	if (!own?.attachAccount) return null;
+	try {
+		return await own.attachAccount(target.w, opts, { userId: target.u });
 	} catch (err) {
 		if (err instanceof PublisherConnectError) return { error: err.message, status: err.status };
 		throw err;
