@@ -799,7 +799,7 @@ export function uploadHostOf(signedUrl: string): string {
 }
 
 /**
- * What to do when the PUT to a presigned URL never connects. On 2026-11-18 a
+ * What to do when the upload to the address given never connects (a PUT, or a POST for a form or this site's relay). On 2026-11-18 a
  * Claude chat minted three upload URLs and uploaded nothing: its sandbox only
  * reaches hosts on an allow-list, ours was not on it, and nothing in the
  * result said so, so the user was only told to upload in a browser.
@@ -807,10 +807,10 @@ export function uploadHostOf(signedUrl: string): string {
 export function uploadBlockedAdvice(uploadHost: string): string {
 	const host = uploadHost || "the host in uploadUrl";
 	return [
-		`If the PUT fails before reaching ${host} (blocked host, proxy 403, connection refused, timeout), your sandbox is not allowed to reach it. That is a setting on the user's side, and retrying will not help.`,
+		`If the upload fails before reaching ${host} (blocked host, proxy 403, connection refused, timeout), your sandbox is not allowed to reach it. That is a setting on the user's side, and retrying will not help.`,
 		`Tell the user both ways forward. (1) To let you upload from chat: in Claude, Settings → Capabilities → Code execution and file creation → allow network egress and add ${host} to the additional allowed domains (on Team and Enterprise plans an owner sets this), then start a new chat and ask again. Other clients: add ${host} to the sandbox's allowed outbound hosts.`,
 		"(2) To finish now: call account_upload_link and give them the link to upload the files in their browser.",
-		"A PUT that reaches the host and is refused (400, 403 or 413 from storage) is a different problem: report the status and body.",
+		"An upload that reaches the host and is refused (400, 403 or 413 from storage) is a different problem: report the status and body.",
 	].join(" ");
 }
 

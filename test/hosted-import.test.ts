@@ -163,6 +163,9 @@ test("the presigned PUT is staging, and staging gets cleaned up", async () => {
 	const advice = uploadBlockedAdvice(host);
 	assert.match(advice, /add api\.actioneditor\.com to the additional allowed/);
 	assert.match(advice, /account_upload_link/);
+	// The upload is a PUT or a POST (a form, this site's relay), so the advice names neither.
+	assert.doesNotMatch(advice, /\bPUT\b/);
+	assert.match(advice, /^If the upload fails before reaching api\.actioneditor\.com/);
 	assert.match(uploadBlockedAdvice(""), /the host in uploadUrl/);
 	assert.match(
 		String(

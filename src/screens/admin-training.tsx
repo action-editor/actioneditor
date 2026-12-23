@@ -701,7 +701,8 @@ function VideoEditor({
 	const upload = async (file: File) => {
 		if (!connection) return;
 		try {
-			setProgress(0);
+			// No percentage until an upload that can report one starts: "0%" showed while the address was being asked for.
+			setProgress(-1);
 			const got = (await post("videoUpload", {
 				id: lesson.id,
 				connection_id: connection.id,
@@ -713,7 +714,6 @@ function VideoEditor({
 			})) as { upload: DirectUploadAddress; video: unknown };
 			if (got.upload.upload_form || isXetUpload(got.upload)) {
 				// A form, or Hugging Face's chunked upload: sent the one shared way, which cannot say how far it is.
-				setProgress(-1);
 				const sent = await sendDirectUpload(got.upload, file, { name: file.name });
 				if (!sent.ok) throw new Error(`The upload failed (${sent.status}).`);
 			} else {
