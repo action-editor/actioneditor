@@ -18,6 +18,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { browserBundleAlias } from "./browser-bundle-alias.mjs";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const BROWSER_DIR = join(ROOT, "test", "browser");
@@ -29,7 +30,7 @@ const ALWAYS = [
 	/^test\/browser\//,
 	/^playwright\.config\.ts$/,
 	// Which module answers an import name in every bundle.
-	/^src\/web\/aliases\.ts$/,
+	/^scripts\/browser-bundle-alias\.mjs$/,
 	/^public\//,
 	/(^|\/)package\.json$/,
 	/^pnpm-lock\.yaml$/,
@@ -70,7 +71,7 @@ async function main() {
 		format: "iife",
 		platform: "browser",
 		target: "chrome110",
-		alias: { "@": ROOT },
+		alias: browserBundleAlias(ROOT),
 		loader: { ".css": "text" },
 		logLevel: "silent",
 	});

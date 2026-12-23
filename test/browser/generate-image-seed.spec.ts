@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
-import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, type SpecBundle, specBundle, specBundleOutput } from "./harness";
+import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, specAlias, type SpecBundle, specBundle, specBundleOutput } from "./harness";
 
 /**
  * Generate Image's Seed section, with the server faked: closed it says Random, and a run sends no
@@ -22,7 +22,7 @@ test.beforeAll(async () => {
 		format: "iife",
 		platform: "browser",
 		target: "chrome110",
-		alias: { "@": path.join(import.meta.dirname, "..", "..") },
+		alias: specAlias(),
 		banner: { js: "globalThis.process = globalThis.process || { env: { NODE_ENV: 'development' } };" },
 		loader: { ".css": "text", ".wasm": "empty" },
 		logLevel: "silent",

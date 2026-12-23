@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import type { OutputFile } from "esbuild";
+import { browserBundleAlias } from "../../scripts/browser-bundle-alias.mjs";
 
 /**
  * A secure origin for browser tests, served by request interception.
@@ -27,13 +28,22 @@ export async function gotoHarness(page: Page): Promise<void> {
 const ROOT = path.join(import.meta.dirname, "..", "..");
 
 /**
- * Spread into a spec's esbuild options: how the app's own import names are
- * found, as the TanStack Start build finds them (vite.config.mts): `@/…` is
- * the repository's root.
+ * A spec's esbuild `alias`: how the app's own import names are found, as the
+ * TanStack Start build finds them (vite.config.mts). The list is shared with
+ * the client-bundle check (scripts/browser-bundle-alias.mjs): a name missing
+ * from it fails the bundle, and with the bundle every test in the spec.
+ */
+export function specAlias(): Record<string, string> {
+	return browserBundleAlias(ROOT);
+}
+
+/**
+ * Spread into a spec's esbuild options: {@link specAlias}, and JSX compiled
+ * as Vite compiles it.
  */
 export function specResolve(): { alias: Record<string, string>; jsx: "automatic" } {
 	return {
-		alias: { "@": ROOT },
+		alias: specAlias(),
 		// As Vite compiles JSX, said outright: the modules in src/web do not
 		// import React, and compiled to React.createElement they fail ("React is
 		// not defined").

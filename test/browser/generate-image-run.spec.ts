@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { build, type Plugin } from "esbuild";
-import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, type SpecBundle, specBundle, specBundleOutput } from "./harness";
+import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, specAlias, type SpecBundle, specBundle, specBundleOutput } from "./harness";
 
 /**
  * A picture made on the person's own compute (here a fake Hugging Face) while the Generate window
@@ -35,7 +35,7 @@ test.beforeAll(async () => {
 		format: "iife",
 		platform: "browser",
 		target: "chrome110",
-		alias: { "@": path.join(import.meta.dirname, "..", "..") },
+		alias: specAlias(),
 		banner: { js: "globalThis.process = globalThis.process || { env: { NODE_ENV: 'development' } };" },
 		loader: { ".css": "text", ".wasm": "empty" },
 		logLevel: "silent",

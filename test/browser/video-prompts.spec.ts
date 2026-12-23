@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
-import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, type SpecBundle, specBundle, specBundleOutput } from "./harness";
+import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, specAlias, type SpecBundle, specBundle, specBundleOutput } from "./harness";
 
 /**
  * The video window's Prompts list: it loads when opened, shows each prompt with its kind, seed and
@@ -18,7 +18,7 @@ test.beforeAll(async () => {
 		format: "iife",
 		platform: "browser",
 		target: "chrome110",
-		alias: { "@": path.join(import.meta.dirname, "..", "..") },
+		alias: specAlias(),
 		banner: { js: "globalThis.process = globalThis.process || { env: { NODE_ENV: 'development' } };" },
 		loader: { ".css": "text", ".wasm": "empty" },
 		logLevel: "silent",
