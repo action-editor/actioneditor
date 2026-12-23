@@ -496,7 +496,7 @@ test("the enqueue queues scene captions as a third job, after marking those file
 		supabase: client,
 		userId: "u1",
 		files: [file("a"), file("b"), file("c"), file("d")],
-		browserOnly: true,
+		browserOnly: true, speakers: false,
 		dispatch: async (opts) => {
 			log.push(`dispatch:${opts.tool}`);
 			dispatched.push(opts as unknown as Record<string, unknown>);
@@ -527,6 +527,48 @@ test("the enqueue queues scene captions as a third job, after marking those file
 	assert.deepEqual(momentsUpdates(calls), [{ status: "running", model: undefined, error: null, ids: ["a", "d"] }]);
 	const running = log.indexOf("source_vision_index:update");
 	assert.ok(running >= 0 && running < log.indexOf("dispatch:source_index_moments"), "running is written before the job exists");
+});
+
+test("a tab-only press queues who is talking for the person's own tab", async () => {
+	const { enqueueSourceVisionIndex } = await import("../lib/source/vision/enqueue");
+	const answer = (call: FakeCall) => {
+		if (call.table === "source_vision_index" && call.op === "select") return [visionRow("a", "done")];
+		if (call.table === "source_segment_index") return [{ provider: "SharedStorage", provider_file_id: "a", status: "done", model: null }];
+		return [];
+	};
+	const files = [{ provider: "SharedStorage", fileId: "a", url: "https://cdn.example.com/a.mp4", name: "a.mp4", contentType: "video/mp4" }];
+	// The previewer's Reframe button: who is talking and nothing else.
+	const { client } = fakeSupabase(answer);
+	const dispatched: Array<{ tool: string; args: Record<string, unknown> }> = [];
+	const out = await enqueueSourceVisionIndex({
+		supabase: client,
+		userId: "u1",
+		files,
+		browserOnly: true,
+		speakersOnly: true,
+		trial: true,
+		dispatch: async (opts) => {
+			dispatched.push(opts as unknown as { tool: string; args: Record<string, unknown> });
+			return { status: "running", jobId: `job-${opts.tool}` };
+		},
+	});
+	assert.deepEqual(dispatched.map((d) => d.tool), ["source_index_speakers"]);
+	assert.equal(out.status, "running");
+	assert.equal(out.speakersJobId, "job-source_index_speakers");
+	assert.equal(dispatched[0].args.__tabOnly, true, "no box is shown a tab-only account's job");
+	assert.equal(dispatched[0].args.__trial, undefined, "work in the person's own tab spends no trial credit");
+	// speakers: false still leaves it out.
+	const off = fakeSupabase(answer);
+	const none = await enqueueSourceVisionIndex({
+		supabase: off.client,
+		userId: "u1",
+		files,
+		browserOnly: true,
+		captions: false,
+		speakers: false,
+		dispatch: async () => ({ status: "running", jobId: "x" }),
+	});
+	assert.equal(none.status, "skipped");
 });
 
 test("a box-bound segment pass leaves stills out; the face pass and a tab-only pass keep them", async () => {
@@ -589,7 +631,7 @@ test("captions: false queues no scene captions, and a moments job that does not 
 		supabase: off.client,
 		userId: "u1",
 		files,
-		browserOnly: true,
+		browserOnly: true, speakers: false,
 		captions: false,
 		dispatch: async () => {
 			dispatches += 1;
@@ -602,7 +644,7 @@ test("captions: false queues no scene captions, and a moments job that does not 
 
 	for (const dispatch of [async () => ({ ok: false }), async () => Promise.reject(new Error("402"))]) {
 		const on = fakeSupabase(answer);
-		const out = await enqueueSourceVisionIndex({ supabase: on.client, userId: "u1", files, browserOnly: true, dispatch });
+		const out = await enqueueSourceVisionIndex({ supabase: on.client, userId: "u1", files, browserOnly: true, speakers: false, dispatch });
 		assert.equal(out.momentsJobId, undefined);
 		assert.notEqual(out.status, "running");
 		assert.deepEqual(momentsUpdates(on.calls), [
@@ -623,7 +665,7 @@ test("captions: false queues no scene captions, and a moments job that does not 
 		supabase: entity.client,
 		userId: "u1",
 		files: [{ provider: "avatar", fileId: "av-1::0", url: "https://cdn.example.com/p.jpg" }],
-		browserOnly: true,
+		browserOnly: true, speakers: false,
 		dispatch: async () => ({ status: "running", jobId: "x" }),
 	});
 	assert.equal(photo.status, "skipped");

@@ -430,9 +430,12 @@ export interface EnqueueVisionOptions {
 }
 
 /**
- * Videos whose speakers pass is due: not photos of avatars or objects, never
- * in a tab (the voice models run only on a vision box), and not settled
- * unless forced. None when the states cannot be read.
+ * Videos whose speakers pass is due: not photos of avatars or objects, and
+ * not settled unless forced. None when the states cannot be read. A tab-only
+ * press queues it too: the person's own tab runs the boxes' voice models
+ * (packages/actioneditor-editor/services/browser-speakers/). It used to be
+ * left out there, so an account without cloud processing could never find
+ * who is talking, and Reframe and generated clips had no speaker to frame.
  */
 async function speakersToQueue(
 	supabase: SupabaseClient,
@@ -704,7 +707,7 @@ async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisi
 			? []
 			: await momentsToQueue(opts.supabase, withUrl, live.moments, opts.captions === "force" || opts.reindex === true);
 	const speakersPending =
-		opts.speakers === false || opts.browserOnly
+		opts.speakers === false
 			? []
 			: await speakersToQueue(opts.supabase, withUrl, live.speakers, opts.speakers === "force" || opts.reindex === true);
 	if (!pending.length && !segmentPending.length && !momentsPending.length && !speakersPending.length) {
@@ -897,7 +900,8 @@ async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisi
 				args: (files) => ({
 					pipelineId: opts.pipelineId ?? undefined,
 					preferContainer: true,
-					...(opts.trial ? { __trial: true } : {}),
+					...(opts.trial && !opts.browserOnly ? { __trial: true } : {}),
+					...tabOnly,
 					...reindexArgs,
 					files,
 				}),

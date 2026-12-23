@@ -444,7 +444,7 @@ const enqueue = (db: ReturnType<typeof fakeDb>, dispatch: Dispatch, ids: string[
 		supabase: db.client,
 		userId: USER,
 		files: ids.map(shared),
-		browserOnly: true,
+		browserOnly: true, speakers: false,
 		dispatch,
 		...(captions === undefined ? {} : { captions }),
 	});

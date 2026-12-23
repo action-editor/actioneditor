@@ -259,7 +259,7 @@ test("the enqueue queues all three passes for a finished file on a reindex, and 
 			supabase: client,
 			userId: "u",
 			files: [file("a"), file("b")],
-			browserOnly: true,
+			browserOnly: true, speakers: false,
 			...(reindex ? { reindex: true } : {}),
 			dispatch: async (opts) => {
 				sent.push(opts as never);
