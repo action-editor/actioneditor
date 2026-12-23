@@ -36,7 +36,7 @@ body:
     id: system
     attributes:
       label: Browser or app version, and system
-      placeholder: Chrome on Windows 11, or desktop app 0.1.4 on macOS 26
+      placeholder: Chrome on Windows 11, or desktop app 0.1.5 on macOS 26
     validations:
       required: true
   - type: textarea
