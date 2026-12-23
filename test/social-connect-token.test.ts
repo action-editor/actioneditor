@@ -187,3 +187,13 @@ test("pages act only on messages from the popup they opened, from our origin or 
 		assert.doesNotMatch(src, /\.page !== "social_media_posting"|\.page === "social_media_posting"/, file);
 	}
 });
+
+test("the address a connect link for a person's own service gives has a page", () => {
+	// connectLinkUrl() makes /connect/own/<token>; without this route the link is "page not found".
+	assert.match(read("lib/posting/connect-link.ts"), /\/connect\/own\/\$\{encodeURIComponent\(token\)\}/);
+	const route = read("src/routes/connect/own.$token.tsx");
+	assert.match(route, /createFileRoute\("\/connect\/own\/\$token"\)/);
+	assert.match(route, /readConnectLinkToken\(/);
+	assert.match(route, /importAfterConnect\(/);
+	assert.match(read("src/routeTree.gen.ts"), /routes\/connect\/own\.\$token/);
+});

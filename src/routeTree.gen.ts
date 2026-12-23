@@ -128,6 +128,7 @@ import { Route as ApiTranscribeHandoffIndexRouteImport } from './routes/api/tran
 import { Route as ApiTranscriptEditsIndexRouteImport } from './routes/api/transcript-edits/index'
 import { Route as ApiUpcomingIndexRouteImport } from './routes/api/upcoming/index'
 import { Route as ConnectUserIdIndexRouteImport } from './routes/connect/$userId/index'
+import { Route as ConnectOwnTokenRouteImport } from './routes/connect/own.$token'
 import { Route as ExtMediaIndexRouteImport } from './routes/ext/media/index'
 import { Route as ExtMediaEditorSessionRouteImport } from './routes/ext/media/editor-session'
 import { Route as ExtSignedInIndexRouteImport } from './routes/ext/signed-in/index'
@@ -1181,6 +1182,11 @@ const ConnectUserIdIndexRoute = ConnectUserIdIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => ConnectUserIdRouteRoute,
+} as any)
+const ConnectOwnTokenRoute = ConnectOwnTokenRouteImport.update({
+  id: '/connect/own/$token',
+  path: '/connect/own/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ExtMediaIndexRoute = ExtMediaIndexRouteImport.update({
   id: '/media/',
@@ -3744,6 +3750,7 @@ export interface FileRoutesByFullPath {
   '/api/setup/test-email': typeof ApiSetupTestEmailRoute
   '/api/setup/webhooks': typeof ApiSetupWebhooksRoute
   '/api/store-gateway/$': typeof ApiStoreGatewaySplatRoute
+  '/connect/own/$token': typeof ConnectOwnTokenRoute
   '/ext/media/editor-session': typeof ExtMediaEditorSessionRoute
   '/host/editor/{-$templateId}': typeof HostEditorChar123TemplateIdChar125Route
   '/live/obs/player': typeof LiveObsPlayerRoute
@@ -4303,6 +4310,7 @@ export interface FileRoutesByTo {
   '/api/setup/test-email': typeof ApiSetupTestEmailRoute
   '/api/setup/webhooks': typeof ApiSetupWebhooksRoute
   '/api/store-gateway/$': typeof ApiStoreGatewaySplatRoute
+  '/connect/own/$token': typeof ConnectOwnTokenRoute
   '/ext/media/editor-session': typeof ExtMediaEditorSessionRoute
   '/host/editor/{-$templateId}': typeof HostEditorChar123TemplateIdChar125Route
   '/live/obs/player': typeof LiveObsPlayerRoute
@@ -4866,6 +4874,7 @@ export interface FileRoutesById {
   '/api/setup/test-email': typeof ApiSetupTestEmailRoute
   '/api/setup/webhooks': typeof ApiSetupWebhooksRoute
   '/api/store-gateway/$': typeof ApiStoreGatewaySplatRoute
+  '/connect/own/$token': typeof ConnectOwnTokenRoute
   '/ext/media/editor-session': typeof ExtMediaEditorSessionRoute
   '/host/editor/{-$templateId}': typeof HostEditorChar123TemplateIdChar125Route
   '/live/obs/player': typeof LiveObsPlayerRoute
@@ -5430,6 +5439,7 @@ export interface FileRouteTypes {
     | '/api/setup/test-email'
     | '/api/setup/webhooks'
     | '/api/store-gateway/$'
+    | '/connect/own/$token'
     | '/ext/media/editor-session'
     | '/host/editor/{-$templateId}'
     | '/live/obs/player'
@@ -5989,6 +5999,7 @@ export interface FileRouteTypes {
     | '/api/setup/test-email'
     | '/api/setup/webhooks'
     | '/api/store-gateway/$'
+    | '/connect/own/$token'
     | '/ext/media/editor-session'
     | '/host/editor/{-$templateId}'
     | '/live/obs/player'
@@ -6551,6 +6562,7 @@ export interface FileRouteTypes {
     | '/api/setup/test-email'
     | '/api/setup/webhooks'
     | '/api/store-gateway/$'
+    | '/connect/own/$token'
     | '/ext/media/editor-session'
     | '/host/editor/{-$templateId}'
     | '/live/obs/player'
@@ -7106,6 +7118,7 @@ export interface RootRouteChildren {
   ApiSetupTestEmailRoute: typeof ApiSetupTestEmailRoute
   ApiSetupWebhooksRoute: typeof ApiSetupWebhooksRoute
   ApiStoreGatewaySplatRoute: typeof ApiStoreGatewaySplatRoute
+  ConnectOwnTokenRoute: typeof ConnectOwnTokenRoute
   HostEditorChar123TemplateIdChar125Route: typeof HostEditorChar123TemplateIdChar125Route
   McpDocsChar123SlugChar125Route: typeof McpDocsChar123SlugChar125Route
   TeamInviteTokenRoute: typeof TeamInviteTokenRoute
@@ -8412,6 +8425,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/connect/$userId/'
       preLoaderRoute: typeof ConnectUserIdIndexRouteImport
       parentRoute: typeof ConnectUserIdRouteRoute
+    }
+    '/connect/own/$token': {
+      id: '/connect/own/$token'
+      path: '/connect/own/$token'
+      fullPath: '/connect/own/$token'
+      preLoaderRoute: typeof ConnectOwnTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/ext/media/': {
       id: '/ext/media/'
@@ -11669,6 +11689,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSetupTestEmailRoute: ApiSetupTestEmailRoute,
   ApiSetupWebhooksRoute: ApiSetupWebhooksRoute,
   ApiStoreGatewaySplatRoute: ApiStoreGatewaySplatRoute,
+  ConnectOwnTokenRoute: ConnectOwnTokenRoute,
   HostEditorChar123TemplateIdChar125Route:
     HostEditorChar123TemplateIdChar125Route,
   McpDocsChar123SlugChar125Route: McpDocsChar123SlugChar125Route,
