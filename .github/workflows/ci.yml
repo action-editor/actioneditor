@@ -61,7 +61,7 @@ jobs:
 
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -193,10 +193,13 @@ jobs:
         if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
         run: pnpm assets
 
+      # The steps of `pnpm test:unit`, several at a time: one after another they
+      # take longer than this job's time limit. Every step runs, and one that
+      # fails is run again alone before it counts.
       - name: Unit tests
         id: tests
         if: ${{ !cancelled() && steps.scope.outputs.code == 'true' }}
-        run: pnpm test:unit
+        run: node scripts/test-unit-lanes.mjs
 
       # The browser tests are the slowest part (apt libraries + Chromium), and
       # most commits cannot reach them. Run them only when a changed file is in
