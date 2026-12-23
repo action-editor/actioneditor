@@ -266,6 +266,10 @@ export const config = {
 	// Consecutive missed pings before a single context is recycled (avoids
 	// killing a context that's momentarily busy on the main thread).
 	maxMissedPings: int(process.env.WORKER_MAX_MISSED_PINGS, 2),
+	// The same for a page whose last answer showed a running job: Whisper on a
+	// CPU holds the main thread for minutes while the job's Web Worker keeps
+	// beating (missedPingLimit). 24 checks at 30 s is about a quarter of an hour.
+	maxMissedPingsBusy: int(process.env.WORKER_MAX_MISSED_PINGS_BUSY, 24),
 	// Consecutive watchdog ticks with a wedged browser (or launch failures)
 	// before we exit(1) for a full container restart.
 	maxBrowserFailures: int(process.env.WORKER_MAX_BROWSER_FAILURES, 3),

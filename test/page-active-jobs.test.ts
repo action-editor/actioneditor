@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIVE_READ_TIMEOUT_MS, readActiveJobs } from "../workers/ai-image-video/src/page-active-jobs.mjs";
+import { ACTIVE_READ_TIMEOUT_MS, missedPingLimit, readActiveJobs } from "../workers/ai-image-video/src/page-active-jobs.mjs";
 
 const page = (evaluate: () => Promise<unknown>) => ({ evaluate });
 
@@ -36,4 +36,12 @@ test("a closed or crashed page still throws to the caller, and a rejection after
 	rejectLate(new Error("Execution context was destroyed"));
 	await new Promise((r) => setTimeout(r, 10));
 	assert.equal(ACTIVE_READ_TIMEOUT_MS, 5_000);
+});
+
+test("a page last seen running a job gets the long ping allowance; an idle or unknown page keeps the short one", () => {
+	assert.equal(missedPingLimit(1, 2, 24), 24);
+	assert.equal(missedPingLimit(0, 2, 24), 2);
+	assert.equal(missedPingLimit(undefined, 2, 24), 2);
+	// A busy allowance set below the idle one never shortens it.
+	assert.equal(missedPingLimit(3, 5, 1), 5);
 });

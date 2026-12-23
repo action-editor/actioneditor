@@ -44,3 +44,16 @@ export async function readActiveJobs(page, timeoutMs = ACTIVE_READ_TIMEOUT_MS) {
 		clearTimeout(timer);
 	}
 }
+
+/**
+ * Missed watchdog pings a page may have in a row before it is recycled. The
+ * ping runs on the page's main thread, which Whisper holds for minutes at a
+ * time on a CPU machine: on 2026-12-23 the owner's free CPU Space recycled its
+ * page mid-transcription three times, each one failing the job a chunk or two
+ * in. A page whose last answered read showed a running job has its own proof of
+ * life (the job's Web Worker heartbeat, which the site's stall rule watches), so
+ * it gets the long allowance; any other page keeps the short one.
+ */
+export function missedPingLimit(lastActiveCount, idleLimit, busyLimit) {
+	return Number(lastActiveCount) > 0 ? Math.max(idleLimit, busyLimit) : idleLimit;
+}

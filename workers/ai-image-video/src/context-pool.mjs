@@ -25,7 +25,7 @@ import { chromium } from "playwright";
 import { chmod, cp, mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { userIdFromAuthorizeUrl } from "./authorize-user.mjs";
-import { readActiveJobs } from "./page-active-jobs.mjs";
+import { missedPingLimit, readActiveJobs } from "./page-active-jobs.mjs";
 import { chromeIgnoreHttpsErrors } from "./box-guards.mjs";
 import { killProfileBrowsers } from "./chrome-orphans.mjs";
 import { config, chromeArgs, chromeLaunchEnv } from "./config.mjs";
@@ -145,6 +145,9 @@ export class ContextPool {
 				return count;
 			}
 			entry.activeReadError = null;
+			// The last answered count: the watchdog's ping allowance goes by it
+			// while the page is too busy to answer (missedPingLimit).
+			entry.lastActiveCount = count;
 			return count;
 		} catch (e) {
 			// Read as 0 below, which lets close/pack-apply paths proceed. Logged
@@ -475,7 +478,13 @@ export class ContextPool {
 				continue;
 			}
 			e.missedPings = (e.missedPings ?? 0) + 1;
-			if (e.missedPings >= config.maxMissedPings) {
+			const limit = missedPingLimit(e.lastActiveCount, config.maxMissedPings, config.maxMissedPingsBusy);
+			if (e.missedPings === config.maxMissedPings && limit > config.maxMissedPings) {
+				console.warn(
+					`[watchdog] ctx ${uid} busy on a job and not answering pings — allowing ${limit} missed pings`,
+				);
+			}
+			if (e.missedPings >= limit) {
 				if (e.pinned) {
 					console.warn(
 						`[watchdog] ctx ${uid} unresponsive but pinned (live compositor) — not recycling`,
