@@ -150,7 +150,7 @@ You do not need a site or a server to write a plugin. A plugin is a folder of we
 
 | To do this | Read |
 |---|---|
-| Write a plugin | [`docs/developers/create-a-plugin.md`](docs/developers/create-a-plugin.md) is the short path and [`docs/PLUGINS.md`](docs/PLUGINS.md) has every call. Six samples are in [`desktop/examples/`](desktop/examples). |
+| Write a plugin | [`docs/developers/create-a-plugin.md`](docs/developers/create-a-plugin.md) is the short path and [`docs/PLUGINS.md`](docs/PLUGINS.md) has every call. Five sample plugins and a sample tool server are in [`desktop/examples/`](desktop/examples). |
 | See everything that can be extended | [`docs/developers/index.md`](docs/developers/index.md), also at [actioneditor.com/developers](https://www.actioneditor.com/developers) |
 | Drive Action Editor from an AI assistant | [`docs/mcp/overview.md`](docs/mcp/overview.md) |
 | Find your way around the code | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) maps the folders, how a request travels, and the import rules CI checks. [`AGENTS.md`](AGENTS.md) has the full list of commands and caveats. |
