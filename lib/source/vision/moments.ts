@@ -340,8 +340,8 @@ export async function persistMomentChunk(
 	return rows.length;
 }
 
-/** Caption models, best first: the box's 8B over the tab's 2B (and the 3B the tab ran before it, still on older rows). */
-const MOMENT_MODEL_RANK: Record<string, number> = { "qwen3vl-8b": 2, "qwen3-vl-2b": 1, "qwen2.5-vl-3b": 1 };
+/** Caption models, best first: the box's 8B and Claude (the Claude artifact, lib/browser-ai/families/vlm.ts) over the tab's 2B (and the 3B the tab ran before it, still on older rows). */
+const MOMENT_MODEL_RANK: Record<string, number> = { "qwen3vl-8b": 2, "claude": 2, "qwen3-vl-2b": 1, "qwen2.5-vl-3b": 1 };
 const TOP_MOMENT_RANK = Math.max(...Object.values(MOMENT_MODEL_RANK));
 const momentRank = (model: unknown) => MOMENT_MODEL_RANK[String(model)] ?? 0;
 

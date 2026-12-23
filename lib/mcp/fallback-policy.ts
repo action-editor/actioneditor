@@ -85,8 +85,7 @@ export function shouldPreferContainer(ctx: FallbackContext): boolean {
 		ctx.tool === "source_index_vision" ||
 		ctx.tool === "source_index_segments" ||
 		ctx.tool === "source_search_vision" ||
-		ctx.tool === "source_index_speakers" ||
-		ctx.tool === "source_embed_cards"
+		ctx.tool === "source_index_speakers"
 	) {
 		return true;
 	}

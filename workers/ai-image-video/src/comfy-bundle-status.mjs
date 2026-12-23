@@ -271,8 +271,7 @@ export function bundlesForComfyJob(job) {
 		tool === "source_index_moments" ||
 		tool === "source_index_segments" ||
 		tool === "source_search_vision" ||
-		tool === "source_index_speakers" ||
-		tool === "source_embed_cards"
+		tool === "source_index_speakers"
 	) {
 		return [];
 	}

@@ -46,8 +46,10 @@ test("a browser-editor image scans editing, social copy, auto clip ideas, and la
 			"clip_generate_ideas",
 		],
 	});
-	// Every vision tool: the editor's Chrome is the backup for all nine
-	// (lib/fleet/editor-vision-fallback.ts).
+	// Every vision tool a box runs: the editor's Chrome is the backup for all
+	// eight (lib/fleet/editor-vision-fallback.ts). Card meaning vectors are
+	// listed with their lane only: every one is stamped `__tabOnly`, which
+	// the pending route shows to no machine, and the scheduler hands none out.
 	assert.deepEqual(scans[2], {
 		kind: "tools",
 		tools: [

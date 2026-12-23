@@ -16,7 +16,6 @@ import { coverageWarnings, fleetCoverage } from "../lib/fleet/coverage";
 import { saladControlUrl } from "../lib/fleet/worker-heartbeat";
 import { SIDECAR_FEATURES } from "../lib/fleet/features";
 import { CLIP_WEIGHTS_REVISION } from "../lib/source/vision/shared/clip-input";
-import { TEXT_EMBED_FILES } from "../lib/text-embed/shared/recipe";
 import {
 	VISION_CUDA_FILES,
 	VISION_IMAGE_ALL_FILES,
@@ -143,21 +142,11 @@ test("the ONNX index prefers the card and keeps the CPU; CLIP stays on the CPU s
 	const bake = read("workers/ai-image-video/scripts/bake-vision-weights.sh");
 	for (const path of clip) assert.ok(bake.includes(path.split("/").pop() as string), `${path} is baked`);
 	assert.ok(bake.includes(CLIP_WEIGHTS_REVISION), "the bake pins the revision the tab loads");
-	// bge-small-en-v1.5 (card meaning vectors, meaning search queries): two
-	// readiness files, fetched at the revision the tab loads, checked by
-	// SHA-256, reported to /readyz and as `textEmbed` in the heartbeat.
-	assert.match(server, /textEmbed: textEmbedFilesReady\(\),/, "/readyz says whether the text model's files are there");
-	assert.match(server, /textEmbed: textEmbedFilesReady\(\) \? "1" : "0",/, "the heartbeat says this box embeds cards");
-	const text = VISION_IMAGE_ALL_FILES.filter((p) => p.includes("bge-small-en-v1.5"));
-	assert.deepEqual([...text].sort(), ["/opt/vision-index/bge-small-en-v1.5.onnx", "/opt/vision-index/bge-small-en-v1.5.vocab.txt"]);
-	for (const path of text) assert.ok(bake.includes(path), `${path} is baked`);
-	for (const file of Object.values(TEXT_EMBED_FILES)) {
-		assert.ok(bake.includes(`resolve/${file.revision}`), "the bake pins the revision the tab loads");
-		assert.ok(bake.includes(`${file.sha256}  `), `${file.path} is checked by its SHA-256`);
-		assert.ok(bake.includes(file.path.split("/").pop() as string), `${file.path} is fetched`);
-	}
-	// A card job is left alone while the files are missing.
-	assert.match(server, /\(job\.tool !== EMBED_CARDS_TOOL \|\| textEmbedFilesReady\(\)\)/);
+	// No text embedding model: a box makes no card meaning vectors and
+	// answers no meaning query, so nothing of one is baked, reported or served.
+	assert.deepEqual(VISION_IMAGE_ALL_FILES.filter((p) => /bge|text-embed/i.test(p)), []);
+	assert.doesNotMatch(bake, /bge/i);
+	assert.doesNotMatch(server, /textEmbed|embed-query|EMBED_CARDS_TOOL/);
 });
 
 test("the boot pins the family, the instance id prefix and no Chrome", () => {

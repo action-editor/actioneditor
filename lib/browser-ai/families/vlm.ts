@@ -26,9 +26,17 @@ import { GB, type FamilyEstimate } from "../types";
  * yes/no. A device without room gets the sign-up / upgrade prompt instead.
  */
 export const VLM_DEFAULT_MODEL = "qwen3-vl-2b";
+/**
+ * The name saved with a caption Claude wrote (the Claude artifact, where
+ * Claude looks at the pictures in the picture model's place): never the name
+ * of the model it stands in for, so a row says what really made it.
+ */
+export const CLAUDE_PICTURE_MODEL = "claude";
 
 let backend: LLMBackend | null = null;
 let loadedId: string | null = null;
+/** True while Claude answers in the loaded model's place. */
+let byClaude = false;
 /** Another tab's copy, while this realm uses it instead of loading its own (shared-models/). */
 let remoteBackend: LLMBackend | null = null;
 let remoteId: string | null = null;
@@ -57,8 +65,9 @@ export function vlmBackend(): LLMBackend {
 	return b;
 }
 
+/** What makes the answers now, as a caption is saved under it. */
 export function vlmLoadedModelId(): string | null {
-	return remoteId ?? loadedId;
+	return remoteId ?? (byClaude && loadedId ? CLAUDE_PICTURE_MODEL : loadedId);
 }
 
 export const vlmFamily: FamilySpec = {
@@ -84,6 +93,7 @@ export const vlmFamily: FamilySpec = {
 			await backend?.dispose();
 			backend = new ClaudePlanBackend("wllama");
 			loadedId = id;
+			byClaude = true;
 			return;
 		}
 		const { WllamaBackend } = await import("../../llm/backends/wllama-backend");
@@ -100,11 +110,13 @@ export const vlmFamily: FamilySpec = {
 		}
 		backend = next;
 		loadedId = id;
+		byClaude = false;
 	},
 	unload: async () => {
 		const cur = backend;
 		backend = null;
 		loadedId = null;
+		byClaude = false;
 		await cur?.dispose();
 	},
 	isLoaded: (variant) => backend !== null && (variant === null || vlmModelId(variant) === loadedId),

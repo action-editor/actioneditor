@@ -73,8 +73,6 @@ export const VISION_DISPATCH_TOOLS = Object.freeze([
 	"source_index_segments",
 	"source_search_vision",
 	"source_index_speakers",
-	// Card meaning vectors: bge-small-en-v1.5 on the CPU (embed-cards.mjs).
-	"source_embed_cards",
 ]);
 
 export function isVisionDispatchTool(tool) {
@@ -213,14 +211,6 @@ export async function runVisionTool(job, deps) {
 			...extra,
 		});
 	};
-
-	if (tool === "source_embed_cards") {
-		// Card texts to vectors on the CPU: seconds for a full job, no card to
-		// hand over and nothing to save before the result. Test seam: a stub
-		// embedder as deps.embedTexts.
-		const { runEmbedCards } = await import("./embed-cards.mjs");
-		return done(await runEmbedCards(args, { embedTexts: deps.embedTexts }));
-	}
 
 	if (tool === "queue_qc_render") {
 		const { runQcOnVideo } = await import("./qc-job.mjs");

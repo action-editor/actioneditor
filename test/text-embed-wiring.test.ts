@@ -1,11 +1,12 @@
 /**
- * bge-small-en-v1.5 wired as the CLIP sentence windows are:
- * the card job's two halves agree (lib/text-embed/cards-job.ts and
- * workers/ai-image-video/src/embed-cards.mjs), a box runs it through the vision
- * dispatcher with a stub embedder, a meaning query reaches a box and comes
- * back as data whatever happens (lib/text-embed/query.ts), and the tab
- * family, the routing and the charging follow the sentence windows. No
- * model runs here; test/text-embed.test.ts holds the recipe itself.
+ * The card meaning job (`source_embed_cards`, lib/text-embed/cards-job.ts)
+ * and where it runs: only in a tab of the person's own. Its args, its packed
+ * vectors and its result shape; the search's query cache
+ * (lib/text-embed/own-query.ts); the tab family that holds the model; and
+ * the routing, which shows the job to no box and no editor box's Chrome,
+ * with no charge. No model runs here; test/text-embed-multilingual.test.ts
+ * holds the recipe and test/text-embed.test.ts the guards that no worker
+ * carries a text model.
  */
 
 import assert from "node:assert/strict";
@@ -17,49 +18,25 @@ import { textEmbedFamily } from "../lib/browser-ai/families/text-embed";
 import { labelFor } from "../lib/browser-ai/model-manager";
 import { estimateFamilyBytes, familiesForTool, toolModelBytes } from "../lib/browser-ai/model-sizes";
 import { MB, MODEL_FAMILIES } from "../lib/browser-ai/types";
+import { EDITOR_VISION_TOOLS, editorVisionCapable, visionAnswerers } from "../lib/fleet/editor-vision-fallback";
 import { FEATURE_LABELS, isSidecarTool, SIDECAR_FEATURES } from "../lib/fleet/features";
 import { VISION_INDEX_TOOLS, VISION_PENDING_TOOLS } from "../lib/fleet/pending-scan";
-import type { MachineView } from "../lib/fleet/types";
-import { fleetFeatureForJob, isPlatformJob, trialCreditsForJob } from "../lib/job/requirements";
+import { isPlatformJob, trialCreditsForJob } from "../lib/job/requirements";
 import { deviceCanHandle, toolDemand } from "../lib/mcp/device-capability-routing";
 import { INDEX_TAB_TOOLS, tabCanIndex } from "../lib/mcp/index-route";
 import { jobToolLabel } from "../lib/mcp/job-labels";
 import { ALL_TOOLS, BROWSER_TOOL_NAMES } from "../lib/mcp/registry";
 import { jobStaleAfterMs, QC_STALE_AFTER_MS } from "../lib/mcp/job-staleness";
 import * as app from "../lib/text-embed/cards-job";
-import {
-	embedMeaningQueryDirect,
-	embedMeaningQueryWith,
-	MEANING_BREAKER_FAILURES,
-	MEANING_BREAKER_HOLD_MS,
-	MEANING_QUERY_CACHE_MAX_CHARS,
-	MeaningBreaker,
-	MeaningQueryCache,
-	textEmbedTargets,
-} from "../lib/text-embed/query";
+import { MEANING_QUERY_CACHE_MAX, MEANING_QUERY_CACHE_MAX_CHARS, MeaningQueryCache } from "../lib/text-embed/own-query";
 import { MEANING_DIM, MEANING_NAME } from "../lib/text-embed/shared/multilingual";
-import { TEXT_EMBED_DIM, TEXT_EMBED_NAME } from "../lib/text-embed/shared/recipe";
 import { embedCardsInTab, embedMeaningQueryInTab } from "../packages/actioneditor-editor/services/browser-text-embed/cards";
-import * as box from "../workers/ai-image-video/src/embed-cards.mjs";
-import { runVisionTool, VISION_DISPATCH_TOOLS } from "../workers/ai-image-video/src/vision-dispatch.mjs";
+import { runnerKindsFor } from "../lib/mcp/job-lanes";
+import { isVisionDispatchTool, VISION_DISPATCH_TOOLS } from "../workers/ai-image-video/src/vision-dispatch.mjs";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const TOOL = "source_embed_cards";
-const NOW = Date.parse("2026-11-16T12:00:00Z");
-
-/** A stand-in for the model: a distinct, finite vector per text, in the embedder's reply shape. */
-function stubEmbedder(calls: Array<{ texts: string[]; kind: unknown }> = []) {
-	return async (texts: string[], opts: { kind?: unknown } = {}) => {
-		calls.push({ texts: [...texts], kind: opts.kind });
-		const vectors = new Float32Array(texts.length * TEXT_EMBED_DIM);
-		texts.forEach((text, i) => {
-			for (let d = 0; d < TEXT_EMBED_DIM; d++) vectors[i * TEXT_EMBED_DIM + d] = Math.sin(text.length + i * 7 + d * 0.01);
-		});
-		return { model: TEXT_EMBED_NAME, dim: TEXT_EMBED_DIM, vectors };
-	};
-}
-
-/** The same for the tab's model: its own length (the box half still holds bge's 384). */
+/** A stand-in for the model: a distinct, finite vector per text, at the model's own length. */
 function tabVectors(texts: string[]): Float32Array {
 	const vectors = new Float32Array(texts.length * MEANING_DIM);
 	texts.forEach((text, i) => {
@@ -73,38 +50,29 @@ const CARDS = [
 	{ id: "card:2", text: "The tiny home ships on a truck." },
 ];
 
-// ─── The job's two halves ───────────────────────────────────────────────────
+// ─── The job ────────────────────────────────────────────────────────────────
 
-test("the app and the box name the job, its model and its limits alike", () => {
+test("the job, its model and its limits", () => {
 	assert.equal(app.EMBED_CARDS_TOOL, TOOL);
-	assert.equal(box.EMBED_CARDS_TOOL, TOOL);
-	// The app's vectors are the multilingual model's, made on a person's own
-	// machine (owner, 2026-12-18). The box half still holds bge and is not
-	// asked: each refuses the other's name, so the two never share a store.
+	// The vectors are the multilingual model's, made on a person's own machine
+	// (owner, 2026-12-18). The boxes' old model's name is refused.
 	assert.equal(app.EMBED_CARDS_MODEL, MEANING_NAME);
 	assert.equal(app.EMBED_CARDS_MODEL, "Snowflake/snowflake-arctic-embed-m-v2.0#q8-cls-r1");
-	assert.equal(box.EMBED_CARDS_MODEL, TEXT_EMBED_NAME);
-	assert.equal(box.parseEmbedCardsArgs({ texts: CARDS, model: app.EMBED_CARDS_MODEL }).ok, false);
-	assert.equal(app.parseEmbedCardsArgs({ texts: CARDS, model: box.EMBED_CARDS_MODEL }).ok, false);
-	assert.deepEqual(
-		[box.EMBED_CARDS_MAX_TEXTS, box.EMBED_CARDS_MAX_CHARS, box.EMBED_CARDS_MAX_TEXT_CHARS, box.EMBED_CARDS_MAX_ID_CHARS, box.EMBED_CARDS_ENCODING],
-		[app.EMBED_CARDS_MAX_TEXTS, app.EMBED_CARDS_MAX_CHARS, app.EMBED_CARDS_MAX_TEXT_CHARS, app.EMBED_CARDS_MAX_ID_CHARS, app.EMBED_CARDS_ENCODING],
-	);
+	assert.equal(app.parseEmbedCardsArgs({ texts: CARDS, model: "BAAI/bge-small-en-v1.5#fp32-cls-r1" }).ok, false);
+	assert.equal(app.EMBED_CARDS_ENCODING, "f32le-base64");
 	assert.deepEqual([app.EMBED_CARDS_MAX_TEXTS, app.EMBED_CARDS_MAX_CHARS, app.EMBED_CARDS_MAX_TEXT_CHARS, app.EMBED_CARDS_MAX_ID_CHARS], [128, 131_072, 50_000, 200]);
 	assert.equal(app.isEmbedCardsTool(TOOL), true);
 	assert.equal(app.isEmbedCardsTool("source_index_segments"), false);
 	assert.equal(app.MEANING_SEARCH_UNAVAILABLE, "meaning search not available right now");
 });
 
-test("both halves read a job's args the same way and refuse the same ones", () => {
+test("a job's args are read one way, and a bad job is refused with the reason", () => {
 	const long = "x".repeat(app.EMBED_CARDS_MAX_TEXT_CHARS + 1);
 	const many = Array.from({ length: app.EMBED_CARDS_MAX_TEXTS + 1 }, (_, i) => ({ id: `c${i}`, text: "t" }));
 	const heavy = Array.from({ length: 3 }, (_, i) => ({ id: `c${i}`, text: "y".repeat(app.EMBED_CARDS_MAX_TEXT_CHARS) }));
-	const cases: unknown[] = [
-		{ texts: CARDS },
-		{ texts: CARDS, kind: "query" },
-		{ texts: [{ id: "  card:1  ", text: "  spaced  " }] },
-		{ texts: CARDS, kind: "document" },
+	assert.equal(app.parseEmbedCardsArgs({ texts: CARDS }).ok, true);
+	assert.deepEqual(app.parseEmbedCardsArgs({ texts: CARDS, kind: "query" }), { ok: true, texts: CARDS, kind: "query" });
+	const refused: unknown[] = [
 		{ texts: [] },
 		{},
 		null,
@@ -117,8 +85,8 @@ test("both halves read a job's args the same way and refuse the same ones", () =
 		{ texts: [{ id: "a", text: long }] },
 		{ texts: heavy },
 	];
-	for (const args of cases) {
-		assert.deepEqual(box.parseEmbedCardsArgs(args), app.parseEmbedCardsArgs(args), JSON.stringify(args)?.slice(0, 80));
+	for (const args of refused) {
+		assert.equal(app.parseEmbedCardsArgs(args).ok, false, JSON.stringify(args)?.slice(0, 80));
 	}
 	assert.deepEqual(app.parseEmbedCardsArgs({ texts: [{ id: "  card:1  ", text: "  spaced  " }] }), {
 		ok: true,
@@ -137,114 +105,22 @@ test("both halves read a job's args the same way and refuse the same ones", () =
 	}
 });
 
-test("a vector travels as the same base64 from a box and a tab, and comes back whole", () => {
+test("a vector travels as base64 and comes back whole", () => {
 	const values = Float32Array.from({ length: MEANING_DIM }, (_, i) => Math.cos(i) / 3);
 	const packed = app.packVector(values);
-	assert.equal(packed, box.packVector(values));
 	assert.equal(packed, Buffer.from(values.buffer).toString("base64"), "float32, little-endian");
 	assert.equal(packed.length, 4096);
 	assert.deepEqual(app.unpackVector(packed), values);
 	// Every length's padding.
 	for (const n of [1, 2, 3, 5]) {
 		const v = Float32Array.from({ length: n }, (_, i) => i - 0.5);
-		assert.equal(app.packVector(v), box.packVector(v));
+		assert.equal(app.packVector(v), Buffer.from(v.buffer).toString("base64"));
 		assert.deepEqual(app.unpackVector(app.packVector(v), n), v);
 	}
 	assert.equal(app.unpackVector(packed, 383), null, "another size");
 	assert.equal(app.unpackVector(`${packed.slice(0, -4)}!!!!`), null, "not base64");
 	assert.equal(app.unpackVector(app.packVector(new Float32Array(MEANING_DIM).fill(Number.NaN))), null, "not finite");
 	assert.equal(app.unpackVector(42), null);
-});
-
-// ─── On a box ───────────────────────────────────────────────────────────────
-
-test("a box runs a card job through the vision dispatcher with any embedder and saves one vector per card", async () => {
-	assert.ok(VISION_DISPATCH_TOOLS.includes(TOOL));
-	const patches: Array<Record<string, unknown>> = [];
-	const calls: Array<{ texts: string[]; kind: unknown }> = [];
-	const deps = {
-		patchJob: async (body: Record<string, unknown>) => {
-			patches.push(body);
-			return { ok: true, saved: true };
-		},
-		instanceId: "salad-vision-1",
-		appBaseUrl: "https://app.example",
-		controlToken: "t",
-		embedTexts: stubEmbedder(calls),
-	};
-	const out = (await runVisionTool({ jobId: "j1", tool: TOOL, args: { texts: CARDS, kind: "passage", model: TEXT_EMBED_NAME } }, deps)) as {
-		handled: boolean;
-		result: app.EmbedCardsResult;
-	};
-	assert.equal(out.handled, true);
-	assert.deepEqual(calls, [{ texts: CARDS.map((c) => c.text), kind: "passage" }]);
-	assert.equal(patches.length, 1, "nothing is saved before the result");
-	assert.deepEqual(patches[0], { jobId: "j1", status: "done", result: out.result });
-	assert.equal(out.result.where, "box");
-	assert.equal(app.readEmbedCardsResult(out.result), null, "a box's bge vectors are not read as the app's");
-	const expected = tabVectors(CARDS.map((c) => c.text));
-	// The tab answers in the same shape, under its own model's name and length.
-	const tab = app.embedCardsResult(CARDS, expected, "browser");
-	assert.deepEqual(Object.keys(tab).sort(), Object.keys(out.result).sort());
-	assert.deepEqual([tab.model, tab.dim, tab.encoding, tab.where], [MEANING_NAME, MEANING_DIM, out.result.encoding, "browser"]);
-	const back = app.readEmbedCardsResult(tab);
-	assert.ok(back);
-	assert.deepEqual([...back.vectors.keys()], ["card:1", "card:2"]);
-	assert.deepEqual(back.vectors.get("card:2"), expected.slice(MEANING_DIM, 2 * MEANING_DIM));
-});
-
-test("a box refuses a job it must not run, and an embedder that answers wrongly fails the job", async () => {
-	const deps = { patchJob: async () => ({ ok: true, saved: true }), instanceId: "salad-vision-1", embedTexts: stubEmbedder() };
-	await assert.rejects(runVisionTool({ jobId: "j2", tool: TOOL, args: { texts: CARDS, model: "clip_vit_b32" } }, deps), /makes BAAI/);
-	await assert.rejects(runVisionTool({ jobId: "j3", tool: TOOL, args: { texts: [] } }, deps), /texts is required/);
-	const wrongModel = async (texts: string[]) => ({ model: "other", dim: TEXT_EMBED_DIM, vectors: new Float32Array(texts.length * TEXT_EMBED_DIM) });
-	await assert.rejects(box.runEmbedCards({ texts: CARDS }, { embedTexts: wrongModel }), /answered other/);
-	const short = async () => ({ model: TEXT_EMBED_NAME, dim: TEXT_EMBED_DIM, vectors: new Float32Array(TEXT_EMBED_DIM) });
-	await assert.rejects(box.runEmbedCards({ texts: CARDS }, { embedTexts: short }), /2 texts gave 1 vectors/);
-});
-
-test("a box answers a meaning query as data, one query at a time, with the words as sent", async () => {
-	const calls: Array<{ texts: string[]; kind: unknown }> = [];
-	const ready = () => true;
-	const ok = (await box.runTextEmbedQuery({ query: "  a red car " }, { ready, embedTexts: stubEmbedder(calls) })) as {
-		ok: boolean;
-		model: string;
-		dim: number;
-		embedding: number[];
-	};
-	assert.equal(ok.ok, true);
-	assert.equal(ok.model, TEXT_EMBED_NAME);
-	assert.equal(ok.embedding.length, TEXT_EMBED_DIM);
-	assert.deepEqual(calls, [{ texts: ["  a red car "], kind: "query" }], "bge's query instruction, the tokenizer trims");
-	assert.deepEqual(await box.runTextEmbedQuery({ query: "   " }, { ready, embedTexts: stubEmbedder() }), { ok: false, error: "query required" });
-	assert.deepEqual(await box.runTextEmbedQuery({}, { ready }), { ok: false, error: "query required" });
-	assert.deepEqual(await box.runTextEmbedQuery({ query: "car" }, { ready: () => false }), {
-		ok: false,
-		error: "bge-small-en-v1.5 is not on this box",
-	});
-	const broken = async () => {
-		throw new Error("session lost");
-	};
-	assert.deepEqual(await box.runTextEmbedQuery({ query: "car" }, { ready, embedTexts: broken }), { ok: false, error: "session lost" });
-	const empty = async () => ({ model: TEXT_EMBED_NAME, dim: TEXT_EMBED_DIM, vectors: new Float32Array(0) });
-	assert.deepEqual(await box.runTextEmbedQuery({ query: "car" }, { ready, embedTexts: empty }), { ok: false, error: "the text model gave no vector" });
-	// One at a time, on the job's session.
-	let running = 0;
-	let most = 0;
-	const slow = async (texts: string[], opts: { kind?: unknown }) => {
-		running += 1;
-		most = Math.max(most, running);
-		await new Promise((resolve) => setTimeout(resolve, 5));
-		running -= 1;
-		return stubEmbedder()(texts, opts);
-	};
-	const all = await Promise.all(["a", "b", "c"].map((query) => box.runTextEmbedQuery({ query }, { ready, embedTexts: slow })));
-	assert.ok(all.every((r) => (r as { ok: boolean }).ok));
-	assert.equal(most, 1);
-	// The vision server's control route answers it, behind the control token like /control/embed-text.
-	const server = read("workers/vision/src/server.mjs");
-	assert.match(server, /if \(req\.method === "POST" && path === "\/control\/embed-query"\) \{[\s\S]*?runTextEmbedQuery\(\{ query: body\?\.query \}\)/);
-	assert.ok(server.indexOf('"/control/embed-query"') > server.indexOf('"/control/embed-text"'));
 });
 
 // ─── Jobs and results on the app's side ─────────────────────────────────────
@@ -281,7 +157,11 @@ test("a writer reads a finished job back only when it is this model's shape", as
 	const result = app.embedCardsResult(CARDS, tabVectors(CARDS.map((c) => c.text)), "browser");
 	const back = app.readEmbedCardsResult(result);
 	assert.ok(back);
-	assert.equal(app.readEmbedCardsResult(await box.runEmbedCards({ texts: CARDS }, { embedTexts: stubEmbedder() })), null, "a box's bge answer");
+	assert.deepEqual([result.model, result.dim, result.encoding, result.where], [MEANING_NAME, MEANING_DIM, "f32le-base64", "browser"]);
+	assert.deepEqual([...back.vectors.keys()], ["card:1", "card:2"]);
+	assert.deepEqual(back.vectors.get("card:2"), tabVectors(CARDS.map((c) => c.text)).slice(MEANING_DIM, 2 * MEANING_DIM));
+	const old = { ok: true, model: "BAAI/bge-small-en-v1.5#fp32-cls-r1", dim: 384, encoding: "f32le-base64", vectors: [{ id: "card:1", vector: app.packVector(new Float32Array(384).fill(0.05)) }], where: "box" };
+	assert.equal(app.readEmbedCardsResult(old), null, "the boxes' old model is not read");
 	assert.equal(back.model, MEANING_NAME);
 	assert.equal(back.vectors.size, 2);
 	assert.equal(app.readEmbedCardsResult({ ...result, model: "clip_vit_b32" }), null);
@@ -310,206 +190,38 @@ test("a full job asks and answers far inside a 4.5 MB request body", () => {
 	}
 	const texts = Array.from({ length: app.EMBED_CARDS_MAX_TEXTS }, (_, i) => ({ id: ids(i), text: "e" }));
 	const vectors = new Float32Array(app.EMBED_CARDS_MAX_TEXTS * MEANING_DIM).fill(0.05);
-	const resultBytes = Buffer.byteLength(JSON.stringify(app.embedCardsResult(texts, vectors, "box")));
+	const resultBytes = Buffer.byteLength(JSON.stringify(app.embedCardsResult(texts, vectors, "browser")));
 	assert.ok(resultBytes < 600_000, `result ${resultBytes} B`);
 	assert.ok(resultBytes * 8 < 4.5 * 1024 * 1024);
 });
 
-// ─── A meaning query on the server ──────────────────────────────────────────
+// ─── A search's words ───────────────────────────────────────────────────────
 
-type Machine = Pick<MachineView, "instanceId" | "imageTag" | "enabled" | "status" | "gpuMode" | "features" | "lastSeenAt"> & {
-	controlUrl?: string | null;
-	controlToken?: string | null;
-};
-
-const replica = (instanceId: string, over: Partial<Machine> = {}): Machine => ({
-	instanceId,
-	imageTag: "vision-sha-1234567",
-	enabled: true,
-	status: "ready",
-	gpuMode: "llm",
-	features: { vision_index: "pass", segments_clip: "pass", text_embed: "pass" },
-	lastSeenAt: NOW,
-	controlUrl: "https://vision.example/",
-	controlToken: "tok",
-	...over,
-});
-
-function answering(vector: number[] = Array.from({ length: MEANING_DIM }, (_, i) => (i - 100) / 1000)) {
-	const calls: Array<{ url: string; body: Record<string, unknown>; auth: string | null }> = [];
-	const fetch = (async (url: string, init: RequestInit) => {
-		calls.push({ url, body: JSON.parse(String(init.body)), auth: new Headers(init.headers).get("Authorization") });
-		return new Response(JSON.stringify({ ok: true, model: MEANING_NAME, dim: MEANING_DIM, embedding: vector }), { status: 200 });
-	}) as unknown as typeof globalThis.fetch;
-	return { fetch, calls, vector };
-}
-
-test("the boxes a meaning query may ask: live, ready, with the text model, one per control URL", () => {
-	const tokenFor = (m: Machine) => m.controlToken ?? null;
-	const machines = [
-		replica("a"),
-		replica("b"),
-		replica("other", { controlUrl: "https://other.example" }),
-		replica("old", { controlUrl: "https://old.example", features: { vision_index: "pass", segments_clip: "pass" } }),
-		replica("failed", { controlUrl: "https://failed.example", features: { text_embed: "fail" } }),
-		replica("gone", { controlUrl: "https://gone.example", lastSeenAt: NOW - 10 * 60_000 }),
-		replica("cordoned", { controlUrl: "https://cordoned.example", enabled: false }),
-		replica("warming", { controlUrl: "https://warming.example", status: "warming" }),
-		replica("degraded", { controlUrl: "https://degraded.example", status: "degraded" }),
-		replica("no-url", { controlUrl: null }),
-		replica("no-token", { controlUrl: "https://no-token.example", controlToken: null }),
-	];
-	assert.deepEqual(textEmbedTargets(machines, NOW, tokenFor), [
-		{ url: "https://vision.example", token: "tok" },
-		{ url: "https://other.example", token: "tok" },
-		{ url: "https://degraded.example", token: "tok" },
-	]);
-});
-
-test("a meaning query asks a box once, with the model's name, and is kept by model and words", async () => {
-	const box1 = answering();
+test("a query's vector is kept by model and words, a bounded number of them, as a copy", () => {
+	assert.equal(new MeaningQueryCache().max, MEANING_QUERY_CACHE_MAX);
+	assert.equal(MEANING_QUERY_CACHE_MAX_CHARS, 2_000);
 	const cache = new MeaningQueryCache(2);
-	const deps = { cache, breaker: new MeaningBreaker(), fetch: box1.fetch, loadTargets: async () => [{ url: "https://vision.example", token: "tok" }] };
-	const first = await embedMeaningQueryWith("  a red   car\n", deps);
-	assert.deepEqual(first, { ok: true, model: MEANING_NAME, vector: box1.vector, cached: false });
-	assert.deepEqual(box1.calls, [{ url: "https://vision.example/control/embed-query", body: { query: "a red car", model: MEANING_NAME }, auth: "Bearer tok" }]);
-	// The same words, spaced otherwise: one vector, from the cache.
-	const again = await embedMeaningQueryWith("a red car", deps);
-	assert.deepEqual(again, { ok: true, model: MEANING_NAME, vector: box1.vector, cached: true });
-	assert.equal(box1.calls.length, 1);
+	const key = (words: string) => MeaningQueryCache.key(MEANING_NAME, words);
+	cache.set(key("a red car"), [1, 2, 3]);
+	cache.set(key("b"), [4]);
 	// Bounded: the least recently used goes first.
-	await embedMeaningQueryWith("b", deps);
-	await embedMeaningQueryWith("a red car", deps);
-	await embedMeaningQueryWith("c", deps);
+	assert.deepEqual(cache.get(key("a red car")), [1, 2, 3]);
+	cache.set(key("c"), [5]);
 	assert.equal(cache.size, 2);
-	assert.ok(cache.get(MeaningQueryCache.key(MEANING_NAME, "a red car")));
-	assert.equal(cache.get(MeaningQueryCache.key(MEANING_NAME, "b")), null);
-	assert.notEqual(MeaningQueryCache.key(MEANING_NAME, "car"), MeaningQueryCache.key("clip_vit_b32", "car"), "another model is another key");
-	// A very long query is answered but not kept.
-	const long = "word ".repeat(MEANING_QUERY_CACHE_MAX_CHARS);
-	const before = box1.calls.length;
-	assert.equal((await embedMeaningQueryWith(long, deps)).ok, true);
-	assert.equal((await embedMeaningQueryWith(long, deps)).ok, true);
-	assert.equal(box1.calls.length, before + 2);
-	// A cached answer is a copy: changing it changes nothing kept.
-	const kept = await embedMeaningQueryWith("a red car", deps);
-	if (kept.ok) kept.vector[0] = 99;
-	const fresh = await embedMeaningQueryWith("a red car", deps);
-	assert.deepEqual(fresh.ok && fresh.vector, box1.vector);
-});
-
-test("no box, a broken box, a failed fleet read: meaning search is not available, as data, never thrown", async () => {
-	const unavailable = (r: unknown) => {
-		const v = r as { ok: boolean; unavailable?: boolean; message?: string; reason?: string };
-		assert.equal(v.ok, false);
-		assert.equal(v.unavailable, true);
-		assert.equal(v.message, "meaning search not available right now");
-		return v.reason ?? "";
-	};
-	const target = [{ url: "https://vision.example", token: "tok" }];
-	assert.match(unavailable(await embedMeaningQueryWith("car", { loadTargets: async () => [] })), /no box with the text model is up/);
-	assert.match(
-		unavailable(
-			await embedMeaningQueryWith("car", {
-				loadTargets: async () => {
-					throw new Error("db down");
-				},
-			}),
-		),
-		/fleet read failed \(db down\)/,
-	);
-	assert.match(unavailable(await embedMeaningQueryWith("   ", { loadTargets: async () => target })), /no words/);
-	const status = (code: number, body: unknown) =>
-		(async () => new Response(JSON.stringify(body), { status: code })) as unknown as typeof fetch;
-	assert.match(unavailable(await embedMeaningQueryWith("car", { loadTargets: async () => target, fetch: status(404, {}) })), /older image/);
-	assert.match(
-		unavailable(await embedMeaningQueryWith("car", { loadTargets: async () => target, fetch: status(400, { ok: false, error: "bge-small-en-v1.5 is not on this box" }) })),
-		/not on this box/,
-	);
-	assert.match(
-		unavailable(await embedMeaningQueryWith("car", { loadTargets: async () => target, fetch: status(200, { model: "clip_vit_b32", embedding: [1, 2] }) })),
-		/http 200/,
-		"another model's vector is no answer",
-	);
-	const throwing = (() => {
-		throw new Error("socket hang up");
-	}) as unknown as typeof fetch;
-	assert.match(unavailable(await embedMeaningQueryWith("car", { loadTargets: async () => target, fetch: throwing })), /did not answer \(socket hang up\)/);
-	// Two boxes at most, the second when the first fails.
-	let asked = 0;
-	const firstFails = (async (url: string) => {
-		asked += 1;
-		if (url.startsWith("https://a.")) throw new Error("down");
-		return new Response(JSON.stringify({ model: MEANING_NAME, embedding: new Array(MEANING_DIM).fill(0.1) }), { status: 200 });
-	}) as unknown as typeof fetch;
-	const three = ["a", "b", "c"].map((h) => ({ url: `https://${h}.example`, token: "t" }));
-	assert.ok("vector" in (await embedMeaningQueryDirect("car", three, { fetch: firstFails })));
-	assert.equal(asked, 2);
-	// The server route's own entry point, with no fleet to read, is data too.
-	const { embedMeaningQuery } = await import("../lib/text-embed/query");
-	const broken = {
-		from: () => {
-			throw new Error("no database here");
-		},
-	};
-	assert.match(unavailable(await embedMeaningQuery(broken as never, "car")), /no database here/);
-});
-
-test("after three unanswered asks the boxes are left alone for a while, then one ask tries again", async () => {
-	let clock = NOW;
-	const breaker = new MeaningBreaker();
-	breaker.now = () => clock;
-	let calls = 0;
-	let up = false;
-	const fetch = (async () => {
-		calls += 1;
-		if (!up) throw new Error("down");
-		return new Response(JSON.stringify({ model: MEANING_NAME, embedding: new Array(MEANING_DIM).fill(0.2) }), { status: 200 });
-	}) as unknown as typeof globalThis.fetch;
-	let loads = 0;
-	const deps = {
-		breaker,
-		fetch,
-		loadTargets: async () => {
-			loads += 1;
-			return [{ url: "https://vision.example", token: "tok" }];
-		},
-	};
-	for (let i = 0; i < MEANING_BREAKER_FAILURES; i++) {
-		assert.equal((await embedMeaningQueryWith(`q${i}`, deps)).ok, false);
-	}
-	assert.equal(calls, MEANING_BREAKER_FAILURES);
-	// Held: answered at once, nothing asked, the fleet not read.
-	const held = await embedMeaningQueryWith("q-held", deps);
-	assert.equal(held.ok, false);
-	assert.match(held.ok ? "" : held.reason, /asked again in 30 s/);
-	assert.equal(calls, MEANING_BREAKER_FAILURES);
-	assert.equal(loads, MEANING_BREAKER_FAILURES);
-	// The hold ends: one trial goes out; it fails, so the hold starts again.
-	clock += MEANING_BREAKER_HOLD_MS;
-	assert.equal((await embedMeaningQueryWith("q-trial", deps)).ok, false);
-	assert.equal(calls, MEANING_BREAKER_FAILURES + 1);
-	assert.equal((await embedMeaningQueryWith("q-held-again", deps)).ok, false);
-	assert.equal(calls, MEANING_BREAKER_FAILURES + 1);
-	// The box is back: the next trial answers and the breaker closes.
-	up = true;
-	clock += MEANING_BREAKER_HOLD_MS;
-	assert.equal((await embedMeaningQueryWith("q-back", deps)).ok, true);
-	assert.equal((await embedMeaningQueryWith("q-next", deps)).ok, true);
-	assert.equal(calls, MEANING_BREAKER_FAILURES + 3);
-	// No box to ask is not a box that stopped answering: it never trips the breaker.
-	const quiet = new MeaningBreaker();
-	for (let i = 0; i < 5; i++) await embedMeaningQueryWith(`none${i}`, { breaker: quiet, loadTargets: async () => [] });
-	assert.equal(quiet.held(), null);
-	// Failures spread wider than the window do not add up.
-	const spread = new MeaningBreaker();
-	let t = NOW;
-	spread.now = () => t;
-	for (let i = 0; i < 5; i++) {
-		spread.unanswered();
-		t += 31_000;
-	}
-	assert.equal(spread.held(), null);
+	assert.ok(cache.get(key("a red car")));
+	assert.equal(cache.get(key("b")), null);
+	assert.notEqual(key("car"), MeaningQueryCache.key("clip_vit_b32", "car"), "another model is another key");
+	// A kept answer is a copy: changing it changes nothing kept.
+	const kept = cache.get(key("a red car"));
+	if (kept) kept[0] = 99;
+	assert.deepEqual(cache.get(key("a red car")), [1, 2, 3]);
+	const none = new MeaningQueryCache(0);
+	none.set(key("x"), [1]);
+	assert.equal(none.size, 0);
+	// The server asks no box: the only way to a query vector is the person's own tab.
+	const cards = read("lib/mcp/source-cards.ts");
+	assert.match(cards, /import\("@\/lib\/text-embed\/own-query"\)\)\.embedMeaningQueryOnOwnMachine\(user, w\)/);
+	assert.ok(!cards.includes("text-embed/query"));
 });
 
 // ─── In a tab ───────────────────────────────────────────────────────────────
@@ -536,8 +248,11 @@ test("text-embed is a tab family of its own: sized, registered, labelled, and le
 	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 	assert.match(handlers, /source_embed_cards: sourceEmbedCards,/);
 	const client = read("packages/actioneditor-editor/services/mcp-relay-client.ts");
-	assert.match(client, /const EDITOR_VISION_TOOLS = new Set\(\[[^\]]*"source_embed_cards",[^\]]*\]\);/);
-	assert.match(client, /if \(job\.tool === "source_embed_cards" && job\.args\?\.__browserIndex !== true && !editorVisionHere\) return false;/);
+	// Offered to a tab only, and never claimed by a box's page.
+	const editorList = client.slice(client.indexOf("const EDITOR_VISION_TOOLS = new Set(["), client.indexOf("/** The box a vision job is stamped for"));
+	assert.ok(editorList.includes('"source_index_segments"') && !editorList.includes("source_embed_cards"));
+	assert.match(client, /if \(job\.tool === "source_embed_cards" && job\.args\?\.__browserIndex !== true\) return false;/);
+	assert.match(client, /if \(job\.tool === "source_embed_cards" && isSaladWorker\(\)\) return false;/);
 });
 
 test("a tab asks for the model within its budget, never on a phone or a box's headless page", () => {
@@ -569,45 +284,40 @@ test("a tab whose model cannot load gives the same 'not available' data, and ref
 	await assert.rejects(embedCardsInTab({ texts: [] }, () => {}), /texts is required/, "bad args fail before any load");
 });
 
-// ─── Routing and charging, as the sentence windows ───────────────────────────
+// ─── Routing and charging ───────────────────────────────────────────────────
 
-test("the card job routes as the sentence windows do: vision lists, sidecar, its own feature", () => {
-	for (const list of [VISION_PENDING_TOOLS, VISION_INDEX_TOOLS] as const) assert.ok((list as readonly string[]).includes(TOOL));
-	assert.equal(isSidecarTool(TOOL), true);
-	assert.ok((SIDECAR_FEATURES as readonly string[]).includes("text_embed"));
-	assert.match(FEATURE_LABELS.text_embed ?? "", /bge-small-en-v1\.5/);
+test("the card job is a tab's alone: no scan, no scheduler, no editor Chrome, no box feature", () => {
+	// Its lane keeps the vision_index name (the lanes SQL names it there), and nothing else of a box's.
+	assert.ok((VISION_INDEX_TOOLS as readonly string[]).includes(TOOL));
+	assert.ok((VISION_PENDING_TOOLS as readonly string[]).includes(TOOL), "with its lane; the stamp and the scheduler keep it off every box");
+	assert.equal(isSidecarTool(TOOL), true, "listed with its lane");
+	assert.deepEqual(runnerKindsFor(TOOL, { __browserIndex: true, __tabOnly: true }), ["tab"]);
+	assert.ok(!EDITOR_VISION_TOOLS.includes(TOOL));
+	assert.equal(editorVisionCapable({ tool: TOOL, args: {} }), false);
+	const withOldFeature = { instanceId: "v1", imageTag: "vision-sha-1234567", enabled: true, status: "ready" as const, gpuMode: "llm" as const, features: { vision_index: "pass", segments_clip: "pass", text_embed: "pass" } as never, lastSeenAt: 1_000 };
+	assert.deepEqual(visionAnswerers({ tool: TOOL, args: {} }, [withOldFeature], 1_000), [], "a box that still reports the old model answers none");
+	assert.ok(!(SIDECAR_FEATURES as readonly string[]).includes("text_embed"));
+	assert.equal((FEATURE_LABELS as Record<string, string>).text_embed, undefined);
 	assert.equal(jobStaleAfterMs(TOOL), QC_STALE_AFTER_MS);
 	assert.equal(jobToolLabel(TOOL), "Embedding card texts");
-	// The heartbeat keeps what a box reports as a feature, beside segments_clip.
-	const heartbeat = read("lib/fleet/worker-heartbeat.ts");
-	assert.match(heartbeat, /const textEmbed = p\.get\("textEmbed"\);\s*if \(textEmbed === "1" \|\| textEmbed === "0"\) wantCaps\.push\("text_embed"\);/);
-	assert.match(heartbeat, /feature: "text_embed",[\s\S]*?detail: \{ source: "heartbeat", model: TEXT_EMBED_NAME \}/);
-	// Every runner that reports it: the vision server and the controller (only where the file is).
-	assert.match(read("workers/vision/src/server.mjs"), /textEmbed: textEmbedFilesReady\(\) \? "1" : "0",/);
-	assert.match(read("workers/ai-image-video/src/controller.mjs"), /if \(existsSync\(textEmbedPaths\(\)\.onnx\)\) \{\s*params\.set\("textEmbed", textEmbedFilesReady\(\) \? "1" : "0"\);/);
-	assert.match(read("workers/ai-image-video/src/controller.mjs"), /job\.tool === EMBED_CARDS_TOOL \|\|/);
-	// The scheduler gives it only to a vision box with the files.
-	assert.match(read("lib/fleet/scheduler.ts"), /if \(isEmbedCardsTool\(tool\)\) \{\s*return textEmbedBoxSees\(machine\) && isVisionFamily\(machine\);/);
+	// The scheduler hands it to no machine, before any other rule is read.
+	assert.match(read("lib/fleet/scheduler.ts"), /if \(!isVisionBoxTool\(tool\)\) return false;[^}]*?if \(isEmbedCardsTool\(tool\)\) return false;/);
+	// A box's workers do not know the job.
+	assert.ok(!VISION_DISPATCH_TOOLS.includes(TOOL));
+	assert.equal(isVisionDispatchTool(TOOL), false);
+	assert.ok(!read("workers/ai-image-video/src/controller.mjs").includes("textEmbed"));
 	// No MCP tool of its own: tools/list is unchanged (test/mcp-tool-registry-parity.test.ts INTERNAL_ONLY).
 	assert.ok(!ALL_TOOLS.some((t) => t.name === TOOL));
 	assert.ok(!BROWSER_TOOL_NAMES.has(TOOL));
 });
 
-test("charging is the sentence windows': cloud work on the fleet, free in a tab, one trial credit per file", () => {
-	const files = [{ provider: "HighLevel", fileId: "f1" }];
-	for (const tool of [TOOL, "source_index_segments"]) {
-		assert.equal(fleetFeatureForJob(tool, { files }), "cloud_compute", tool);
-		// Only a face re-index of source_index_vision is ours since the campaign catalog went (2026-12-02).
-		assert.equal(isPlatformJob(tool, { __platform: true, files }), false, `${tool}: a stamp alone is not ours`);
-		assert.equal(isPlatformJob(tool, { __platform: true }), false, `${tool}: no files, not ours`);
-		assert.equal(isPlatformJob(tool, { files }), false, `${tool}: not stamped`);
-	}
+test("a card job costs no credit: only the person's own tab runs it", () => {
 	const mine = [{ provider: "Supabase", fileId: "f9" }];
-	// A card job and a sentence pass over one file share its one credit.
-	assert.deepEqual(trialCreditsForJob(TOOL, { __trial: true, files: mine }, "j1"), trialCreditsForJob("source_index_segments", { __trial: true, files: mine }, "j2"));
-	assert.deepEqual(trialCreditsForJob(TOOL, { __trial: true, files: mine }, "j1"), [{ bucket: "vision_index", ref: "Supabase:f9" }]);
-	assert.equal(trialCreditsForJob(TOOL, { files: mine }, "j1"), null, "background work spends nothing");
-	assert.equal(trialCreditsForJob(TOOL, { __trial: true }, "j1"), null, "no files, no credit");
+	assert.equal(isPlatformJob(TOOL, { __platform: true, files: mine }), false);
+	assert.equal(trialCreditsForJob(TOOL, { __trial: true, files: mine }, "j1"), null);
+	assert.equal(trialCreditsForJob(TOOL, { files: mine }, "j1"), null);
+	// The sentence windows, which a box may run, still share the file's one credit.
+	assert.deepEqual(trialCreditsForJob("source_index_segments", { __trial: true, files: mine }, "j2"), [{ bucket: "vision_index", ref: "Supabase:f9" }]);
 });
 
 test("the unit chain runs this file", () => {

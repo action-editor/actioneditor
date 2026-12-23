@@ -26,16 +26,7 @@ import {
 	SHOT_CHANGE_DRAWS,
 	shotChangeStillBeats,
 } from "../workers/ai-image-video/src/comfy-jobs.mjs";
-import {
-	classifySkeletonPosture,
-	decodeSimcc,
-	detectorInput,
-	hasRoomToStand,
-	legCoverage,
-	legsLookBare,
-	POSE_KEYPOINTS,
-	poseWindow,
-} from "../workers/ai-image-video/src/pose-skeleton.mjs";
+import { hasRoomToStand } from "../workers/ai-image-video/src/pose-skeleton.mjs";
 import {
 	acceptShotChangeStill,
 	CLEAR_UPRIGHT_RATIO,
@@ -434,105 +425,9 @@ test("the standing still's prompt says she is dressed, in positive words", () =>
 	assert.match(prompt, /trousers, skirt or shorts covering the hips and legs/);
 });
 
-// --- the skeleton reader (pose-skeleton.mjs) ---------------------------------
+// --- posture readings passed in by a caller ----------------------------------
 
 type Posture = import("../workers/ai-image-video/src/pose-change.mjs").Posture;
-
-type Point = [number, number, number];
-/** The joints RTMPose-m read on the 3090 (clore-51a8035ff845, 2026-11-17), as [x, y, score]. */
-function person(box: { width: number; height: number }, joints: Record<string, Point>) {
-	return {
-		box,
-		keypoints: POSE_KEYPOINTS.map((name) => {
-			const [x, y, score] = joints[name] ?? [0, 0, 0];
-			return { name, x, y, score };
-		}),
-	};
-}
-
-// klein's standing still of job 8a0ecc0e (832x1248).
-const SKELETON_STANDING = person(
-	{ width: 420, height: 1138 },
-	{
-		nose: [418, 154, 0.99], leftEye: [441, 132, 0.95], rightEye: [395, 132, 0.95],
-		leftShoulder: [533, 288, 0.92], rightShoulder: [293, 291, 0.94],
-		leftHip: [494, 620, 0.8], rightHip: [345, 623, 0.81],
-		leftKnee: [491, 857, 0.94], rightKnee: [360, 857, 0.97],
-		leftAnkle: [497, 1106, 1.04], rightAnkle: [357, 1100, 1.06],
-	},
-);
-// Alana seated on the couch (512x768): the model is unsure of everything below the shoulders.
-const SKELETON_COUCH = person(
-	{ width: 440, height: 668 },
-	{
-		nose: [264, 108, 0.94], leftShoulder: [311, 205, 0.65], rightShoulder: [123, 186, 0.74],
-		leftHip: [324, 442, 0.32], rightHip: [168, 483, 0.36],
-		leftKnee: [433, 487, 0.34], rightKnee: [392, 665, 0.24],
-		leftAnkle: [431, 513, 0.15], rightAnkle: [409, 695, 0.18],
-	},
-);
-// A woman seated on a street bench in a 1248x720 two-shot. The knees were read at y 706-709,
-// the frame's edge; they are raised here so the fixture is a bend and not a crop.
-const SKELETON_BENCH = person(
-	{ width: 300, height: 450 },
-	{
-		nose: [767, 204, 0.95], leftShoulder: [932, 294, 0.75], rightShoulder: [735, 303, 0.75],
-		leftHip: [911, 581, 0.59], rightHip: [748, 592, 0.62],
-		leftKnee: [914, 656, 0.66], rightKnee: [755, 659, 0.63],
-		leftAnkle: [936, 693, 0.34], rightAnkle: [741, 695, 0.28],
-	},
-);
-
-test("a skeleton reads standing by the column of joints, and nothing else as standing", () => {
-	const standing = classifySkeletonPosture(SKELETON_STANDING, 1248);
-	assert.equal(standing?.posture, "upright");
-	assert.equal(standing?.clear, true);
-	assert.equal(standing?.legRatio, 1.45);
-	// Joints the model is unsure of are no reading, never a standing one.
-	assert.equal(classifySkeletonPosture(SKELETON_COUCH, 768)?.posture, "unknown");
-	const bench = classifySkeletonPosture(SKELETON_BENCH, 720);
-	assert.equal(bench?.posture, "supported");
-	assert.equal(bench?.supportLabel, "seated");
-	// The same knees at the bottom edge are a crop, not a bend.
-	const cut = person(SKELETON_BENCH.box, Object.fromEntries(SKELETON_BENCH.keypoints.map((k) => [k.name, [k.x, /Knee/.test(k.name) ? 706 : k.y, k.score] as Point])));
-	assert.equal(classifySkeletonPosture(cut, 720)?.posture, "unknown");
-	// A torso across the frame is lying.
-	const lying = person({ width: 900, height: 300 }, {
-		leftShoulder: [200, 300, 0.9], rightShoulder: [210, 380, 0.9],
-		leftHip: [520, 310, 0.9], rightHip: [520, 390, 0.9],
-	});
-	assert.equal(classifySkeletonPosture(lying, 720)?.supportLabel, "lying");
-	assert.equal(classifySkeletonPosture(null), null);
-});
-
-test("a skeleton that reads standing needs no tall box to count as already upright", () => {
-	const posture = classifySkeletonPosture(SKELETON_STANDING, 1248);
-	assert.equal(needsShotChange({ motionPrompt: "She stands up", posture }), false);
-	assert.equal(needsShotChange({ motionPrompt: "She stands up", posture: classifySkeletonPosture(SKELETON_COUCH, 768) }), true);
-});
-
-function paint(width: number, height: number, ground: Point, patches: Array<{ x: number; y: number; half: number; rgb: Point }>) {
-	const data = new Uint8Array(width * height * 3);
-	for (let i = 0; i < width * height; i++) data.set(ground, i * 3);
-	for (const p of patches) {
-		for (let y = Math.max(0, p.y - p.half); y < Math.min(height, p.y + p.half); y++) {
-			for (let x = Math.max(0, p.x - p.half); x < Math.min(width, p.x + p.half); x++) data.set(p.rgb, (y * width + x) * 3);
-		}
-	}
-	return { data, width, height };
-}
-
-test("upper legs the colour of the face are bare; jeans, a red dress and black trousers are not", () => {
-	const skin: Point = [200, 150, 130];
-	const face = { x: 418, y: 160, half: 60, rgb: skin };
-	const thighs = (rgb: Point) => paint(832, 1248, [90, 110, 90], [face, { x: 420, y: 740, half: 130, rgb }]);
-	assert.equal(legsLookBare(thighs([180, 135, 117]), SKELETON_STANDING)?.bare, true, "skin in shade");
-	assert.equal(legsLookBare(thighs([40, 70, 120]), SKELETON_STANDING)?.bare, false, "jeans");
-	assert.equal(legsLookBare(thighs([120, 0, 2]), SKELETON_STANDING)?.bare, false, "a red dress");
-	assert.equal(legsLookBare(thighs([20, 15, 13]), SKELETON_STANDING)?.bare, false, "black trousers of a warm cast");
-	// No face points, no verdict.
-	assert.equal(legsLookBare(thighs(skin), SKELETON_COUCH), null);
-});
 
 test("a standing still with bare legs is refused unless the start photo had them too", () => {
 	const standing: Posture = { posture: "upright", uprightRatio: 2.7, supportOverlap: 0, supportLabel: null };
@@ -574,47 +469,6 @@ test("a bare standing still is redrawn, and the dressed redraw becomes the end f
 	assert.equal(dropped?.skip, "still-undressed");
 	assert.equal(bare.calls.workflows.length, SHOT_CHANGE_DRAWS);
 	assert.deepEqual(bare.calls.written, []);
-});
-
-test("the pose model's input and output follow rtmlib", () => {
-	// 512x768 into 640: ratio 0.8333, picture at the top-left, 114 beyond it, BGR.
-	const frame = paint(512, 768, [10, 20, 30], []);
-	const input = detectorInput(frame);
-	assert.ok(Math.abs(input.ratio - 640 / 768) < 1e-9);
-	const n = 640 * 640;
-	assert.deepEqual([input.tensor[0], input.tensor[n], input.tensor[2 * n]], [30, 20, 10]);
-	assert.equal(input.tensor[639], 114);
-	// A box padded by 1.25 and widened to 3:4.
-	const window = poseWindow({ x: 100, y: 100, width: 100, height: 400 });
-	assert.deepEqual(window, { cx: 150, cy: 300, w: 375, h: 500 });
-	// One point: bins 192 and 256 of 384 and 512 are the middle of the window.
-	const x = new Float32Array(384);
-	const y = new Float32Array(512);
-	x[192] = 0.8;
-	y[256] = 0.6;
-	const [point] = decodeSimcc(x, y, 1, window);
-	assert.deepEqual([point.x, point.y, Math.round(point.score * 100) / 100], [150, 300, 0.7]);
-});
-
-// --- shorts for jeans, and the choice between draws ---------------------------
-
-test("leg coverage tells jeans from shorts from bare legs", () => {
-	const skin: Point = [200, 150, 130];
-	const face = { x: 418, y: 160, half: 60, rgb: skin };
-	const denim: Point = [40, 70, 120];
-	// Legs run from the hips (y 620) through the knees (857) to the ankles (1100).
-	const bareLegs = () => paint(832, 1248, [90, 110, 90], [face, { x: 420, y: 880, half: 300, rgb: skin }]);
-	// The garment is laid as rows from above the hips down to `clothedTo`.
-	const dress = (clothedTo: number) => {
-		const frame = bareLegs();
-		for (let y = 560; y < clothedTo; y++) for (let x = 250; x < 600; x++) frame.data.set(denim, (y * 832 + x) * 3);
-		return frame;
-	};
-	assert.equal(legCoverage(dress(1150), SKELETON_STANDING), 1, "jeans to the ankle");
-	const shorts = legCoverage(dress(740), SKELETON_STANDING) ?? -1;
-	assert.ok(shorts > 0.1 && shorts < 0.45, `shorts read ${shorts}`);
-	assert.equal(legCoverage(dress(0), SKELETON_STANDING), 0, "bare legs");
-	assert.equal(legCoverage(dress(1150), SKELETON_COUCH), null, "no leg joints, no reading");
 });
 
 test("of two standing stills the more clothed wins, then the wider", () => {

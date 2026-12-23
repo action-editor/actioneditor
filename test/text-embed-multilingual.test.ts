@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EMBED_CARDS_MODEL, EMBED_CARDS_TOOL, embedCardsResult, MEANING_SEARCH_UNAVAILABLE } from "../lib/text-embed/cards-job";
 import { embedMeaningQueryOnOwnMachine, OWN_QUERY_WAIT_MS } from "../lib/text-embed/own-query";
-import { MeaningQueryCache } from "../lib/text-embed/query";
+import { MeaningQueryCache } from "../lib/text-embed/own-query";
 import {
 	createMeaningTokenizer,
 	MEANING_DIM,

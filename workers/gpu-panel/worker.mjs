@@ -11,7 +11,6 @@ import { ensureWorkerPage } from "./chrome-session.mjs";
 import { runQueueQc } from "./run-qc.mjs";
 import { runMediaUnderstand } from "./run-vision.mjs";
 import { ensureTextOcrWeights } from "../ai-image-video/src/text-ocr.mjs";
-import { textEmbedFilesReady } from "../ai-image-video/src/embed-cards.mjs";
 
 const HOME = homedir();
 const MODELS = join(HOME, "ec-models");
@@ -45,10 +44,6 @@ const CLIP_FILES = [
 function clipWeightsReady() {
 	return CLIP_FILES.every((path) => existsSync(path));
 }
-
-// bge-small-en-v1.5 for card meaning vectors (/opt/vision-index, as on a
-// vision box). Not part of a studio template made before 2026-11-16: such a
-// studio reports textEmbed 0 and is given no card work.
 
 let pair = null;
 let children = [];
@@ -102,7 +97,6 @@ async function tick() {
       vision: visionWeightsReady() ? "1" : "0",
       visionIndex: indexWeightsReady() ? "1" : "0",
       segmentsClip: clipWeightsReady() ? "1" : "0",
-      textEmbed: textEmbedFilesReady() ? "1" : "0",
     });
     const res = await fetch(`${APP}/api/worker/pending?${q}`, {
       headers: { Authorization: `Bearer ${TOKEN}` },
@@ -126,15 +120,12 @@ async function tick() {
     if (
       tool === "source_index_vision" ||
       tool === "source_index_segments" ||
-      tool === "source_search_vision" ||
-      tool === "source_embed_cards"
+      tool === "source_search_vision"
     ) {
       const weightsReady =
         tool === "source_index_vision"
           ? indexWeightsReady()
-          : tool === "source_embed_cards"
-            ? textEmbedFilesReady()
-            : clipWeightsReady();
+          : clipWeightsReady();
       if (!weightsReady) {
         console.warn("[ec] index weights missing");
         return;

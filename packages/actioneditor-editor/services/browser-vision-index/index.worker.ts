@@ -132,6 +132,20 @@ async function fetchFile(id: string, file: VisionModelFile): Promise<ArrayBuffer
 		post({ type: "progress", id, file: file.key, loaded: buf.byteLength, total: buf.byteLength });
 		return buf;
 	}
+	// Kept under an address the file had before (lib/source/vision/shared/models.ts `was`): the same bytes, filed under today's.
+	for (const old of file.was ?? []) {
+		const before = await cache?.match(old).catch(() => undefined);
+		if (!before || !cache) continue;
+		const buf = await before.arrayBuffer();
+		try {
+			await cache.put(file.url, new Response(buf.slice(0), { headers: { "content-type": "application/octet-stream" } }));
+			await cache.delete(old);
+		} catch {
+			/* quota: the old copy stays and is read again next time */
+		}
+		post({ type: "progress", id, file: file.key, loaded: buf.byteLength, total: buf.byteLength });
+		return buf;
+	}
 	const res = await fetch(file.url);
 	if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${file.key}`);
 	const total = Number(res.headers.get("content-length") || 0) || file.bytes;

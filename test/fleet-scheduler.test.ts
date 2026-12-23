@@ -749,7 +749,7 @@ test("a vision box does not take work whose weights are still downloading", () =
 	assert.equal(none.comfyJobs.length, 0);
 });
 
-test("card meaning vectors go only to a vision box that reports the bge-small files", () => {
+test("card meaning vectors go to no machine: only a person's own tab makes them", () => {
 	const now = Date.now();
 	const vision = (instanceId: string, features: Record<string, "pass" | "fail">, imageTag = "vision-sha-d0fdd00") =>
 		machine({ instanceId, provider: "salad", imageTag, gpuMode: "llm", features, lastSeenAt: now });
@@ -783,12 +783,11 @@ test("card meaning vectors go only to a vision box that reports the bge-small fi
 			quantumJobs: 1,
 			quantumSec: 0,
 		}).comfyJobs.map((j) => j.tool);
-	assert.ok(takes(withText).includes("source_embed_cards"));
-	assert.ok(takes(cloreVision).includes("source_embed_cards"), "a Clore vision box once its bake fetched the files");
-	for (const m of [before, missing, gpu, comfy]) {
+	// A box on an older image may still report the retired text model (text_embed): it changes nothing.
+	for (const m of [withText, cloreVision, before, missing, gpu, comfy]) {
 		assert.ok(!takes(m).includes("source_embed_cards"), `${m.instanceId} gets no card work`);
 	}
-	// The CLIP rule is unchanged beside it: the files decide, not the text model.
+	// The CLIP rule is unchanged beside it: the files decide.
 	assert.ok(takes(before).includes("source_index_segments"));
 	assert.ok(!takes(gpu).includes("source_index_segments"));
 });

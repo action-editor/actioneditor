@@ -69,20 +69,12 @@ export const LLM_FEATURES = [
  * heartbeat's `segmentsClip`. A box on an image from before CLIP replaced
  * Cosmos-Embed1 does not report it and is never given a segment job.
  */
-/**
- * text_embed: the two bge-small-en-v1.5 files for card meaning vectors and a
- * meaning search's words (workers/ai-image-video/src/embed-cards.mjs), stamped from the
- * heartbeat's `textEmbed`. A box without them is never given a card job
- * (lib/fleet/editor-vision-fallback.ts textEmbedBoxSees) and is not asked
- * for a query vector (lib/text-embed/query.ts).
- */
 export const SIDECAR_FEATURES = [
 	"nudenet",
 	"vision_index",
 	"segments_clip",
 	"face_compare",
 	"speakers",
-	"text_embed",
 ] as const;
 
 export type MachineFeature =
@@ -158,7 +150,6 @@ export const FEATURE_LABELS: Record<string, string> = {
 	nudenet: "Marqo NSFW 384 (CPU nudity gate)",
 	vision_index: "DINOv2 + YOLOS-tiny (CPU appearance / objects)",
 	segments_clip: "CLIP ViT-B/32 (looks-like windows and search)",
-	text_embed: "bge-small-en-v1.5 (card meaning vectors and meaning search)",
 	face_compare: "Face recognition model (face compare)",
 	speakers: "Who is talking (pyannote + TitaNet)",
 };
@@ -357,6 +348,8 @@ export function isSidecarTool(
 		tool === "source_index_segments" ||
 		tool === "source_search_vision" ||
 		tool === "source_index_speakers" ||
+		// Listed with its lane (vision_index, and the soft-pin list in the lanes
+		// SQL). No box takes one: a card job is a tab's alone (lib/mcp/relay.ts).
 		tool === "source_embed_cards" ||
 		tool === "set_generate_room" ||
 		isBlenderObjectTool(tool)
@@ -534,7 +527,6 @@ const EDITOR_VISION_SEAT_TOOLS = new Set([
 	"source_index_vision",
 	"source_index_segments",
 	"source_search_vision",
-	"source_embed_cards",
 	"source_index_speakers",
 ]);
 function isChromeIndexJob(tool: string, args: Record<string, unknown>): boolean {

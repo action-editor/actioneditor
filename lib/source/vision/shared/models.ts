@@ -18,6 +18,12 @@ export interface VisionModelFile {
 	/** Approximate bytes, for the ledger before the download reports its size. */
 	bytes: number;
 	kind: "onnx" | "text";
+	/**
+	 * Addresses the same bytes were fetched from before: a copy a browser kept
+	 * under one is used, and filed under `url`, so nobody downloads or adds the
+	 * file a second time.
+	 */
+	was?: readonly string[];
 }
 
 const HF = "https://huggingface.co";
@@ -26,11 +32,18 @@ const YUNET = `${HF}/opencv/face_detection_yunet/resolve/3cc26e7f1014a5ee5d74a42
 /** AuraFace v1 (Apache 2.0): only its recognition model. The repository's other files are InsightFace's and are not used. */
 const AURAFACE = `${HF}/fal/AuraFace-v1/resolve/af6d057c9b0ec4071d4c49c80e3539258798b609`;
 const RAPID = `${HF}/SWHL/RapidOCR/resolve/1cfba2e90fc938db55889873735088de210cc173`;
+/**
+ * One revision each, as every other file here: a change upstream would make a
+ * tab's and a box's vectors stop matching the ones already saved. The bytes
+ * are the ones `main` served until 2026-12-22 (same size and SHA-256).
+ */
+const YOLOS = `${HF}/Xenova/yolos-tiny/resolve/4c9a10a995f309a4183e74e0f5e9963418e7462d`;
+const DINO = `${HF}/Xenova/dinov2-small/resolve/c2bb04a51fab207c420665f1946016107bffc701`;
 const PADDLE = "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/8cce9b6fd7ccb50226d0c38f94054d81c29b8184/ppocr/utils";
 
 export const VISION_INDEX_FILES: readonly VisionModelFile[] = [
-	{ key: "yolos", family: "detector", url: `${HF}/Xenova/yolos-tiny/resolve/main/onnx/model_quantized.onnx`, bytes: 9_661_148, kind: "onnx" },
-	{ key: "dino", family: "dino", url: `${HF}/Xenova/dinov2-small/resolve/main/onnx/model_quantized.onnx`, bytes: 24_451_943, kind: "onnx" },
+	{ key: "yolos", family: "detector", url: `${YOLOS}/onnx/model_quantized.onnx`, bytes: 9_661_148, kind: "onnx", was: [`${HF}/Xenova/yolos-tiny/resolve/main/onnx/model_quantized.onnx`] },
+	{ key: "dino", family: "dino", url: `${DINO}/onnx/model_quantized.onnx`, bytes: 24_451_943, kind: "onnx", was: [`${HF}/Xenova/dinov2-small/resolve/main/onnx/model_quantized.onnx`] },
 	{ key: "yunet", family: "face-embed", url: `${YUNET}/face_detection_yunet_2023mar.onnx`, bytes: 232_589, kind: "onnx" },
 	{ key: "auraface", family: "face-embed", url: `${AURAFACE}/glintr100.onnx`, bytes: 260_694_151, kind: "onnx" },
 	{ key: "ocrDet", family: "ocr", url: `${RAPID}/PP-OCRv4/ch_PP-OCRv4_det_infer.onnx`, bytes: 4_745_517, kind: "onnx" },

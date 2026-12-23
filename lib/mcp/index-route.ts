@@ -28,9 +28,10 @@
  * what an index asks for. Its box is a vision replica reporting `speakers`.
  *
  * Card meaning vectors (`source_embed_cards`, lib/text-embed/cards-job.ts)
- * follow it as well: bge-small runs in the tab and on a box with one recipe,
- * so either may embed a card. Like CLIP it is one model (about 350 MB held),
- * a load rather than the index set. Its box is one reporting `text_embed`.
+ * are a tab's alone: no box and no editor box's Chrome makes one, so the
+ * relay never asks this rule about them (lib/mcp/relay.ts
+ * embedCardsTabRoute). The tool is listed here for what a tab needs to run
+ * it: like CLIP it is one model, a load rather than the index set.
  * Pure; the relay supplies rows.
  */
 
@@ -52,7 +53,7 @@ export const SPEAKERS_TAB_TOOL = "source_index_speakers";
 /** The CLIP pair: one ~350 MB model, a load rather than the four-family index. */
 export const CLIP_TAB_TOOLS: readonly string[] = ["source_index_segments", "source_search_vision"];
 
-/** Card meaning vectors: bge-small, also one ~350 MB model. */
+/** Card meaning vectors: snowflake-arctic-embed-m-v2.0, also one model, and only ever in a tab. */
 export const TEXT_EMBED_TAB_TOOL = "source_embed_cards";
 
 /** The index tools a tab runs with one model, asked of a device as a model load, not an index. */

@@ -21,7 +21,6 @@ import { heartbeatIdentityColumns, isUserOwnedMachine } from "@/lib/fleet/machin
 import type { MachineStatus } from "@/lib/fleet/types";
 import { assertPublicHttpUrl } from "@/lib/rss/public-url";
 import type { getServiceSupabase } from "@/lib/supabase/service";
-import { TEXT_EMBED_NAME } from "@/lib/text-embed/shared/recipe";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
 
@@ -293,8 +292,8 @@ export async function writeWorkerHeartbeat(
 	if (speakers === "1" || speakers === "0") wantCaps.push("speakers");
 	const segmentsClip = p.get("segmentsClip");
 	if (segmentsClip === "1" || segmentsClip === "0") wantCaps.push("segments_clip");
-	const textEmbed = p.get("textEmbed");
-	if (textEmbed === "1" || textEmbed === "0") wantCaps.push("text_embed");
+	// `textEmbed` (a box's retired text model) is still sent by images built
+	// before it was removed. It is not read: nothing is stamped for it.
 	// A desktop app names the Local AI kinds ready now; every kind it could name is stamped pass or fail.
 	const localKinds = isDesktopGpuInstanceId(instanceId) ? p.get("localKinds") : null;
 	if (localKinds != null) for (const kind of DESKTOP_LOCAL_KINDS) wantCaps.push(`local_${kind}`);
@@ -573,23 +572,6 @@ export async function writeWorkerHeartbeat(
 					status: next,
 					checked_at: nowIso,
 					detail: { source: "heartbeat", model: "clip_vit_b32" },
-				},
-				{ onConflict: "instance_id,feature" },
-			);
-		}
-	}
-
-	if (textEmbed === "1" || textEmbed === "0") {
-		const next = textEmbed === "1" ? "pass" : "fail";
-		const cur = caps.get("text_embed");
-		if (cur?.status !== next) {
-			await supabase.from("machine_capabilities").upsert(
-				{
-					instance_id: instanceId,
-					feature: "text_embed",
-					status: next,
-					checked_at: nowIso,
-					detail: { source: "heartbeat", model: TEXT_EMBED_NAME },
 				},
 				{ onConflict: "instance_id,feature" },
 			);

@@ -7,7 +7,7 @@
  * (user, job class) — Chrome work does not occupy the Comfy slot.
  */
 
-import { editorVisionStampedFor, segmentBoxSees, textEmbedBoxSees } from "./editor-vision-fallback";
+import { editorVisionStampedFor, segmentBoxSees } from "./editor-vision-fallback";
 import { isSegmentTool } from "@/lib/source/vision/segments";
 import { isEmbedCardsTool } from "@/lib/text-embed/cards-job";
 import { isDedicatedBoxUp, ownersHeldToDedicated } from "./dedicated";
@@ -597,12 +597,9 @@ function visionToolOnThisMachine(
 	args?: Record<string, unknown>,
 ): boolean {
 	if (!isVisionBoxTool(tool)) return false;
-	// Card meaning vectors need the bge-small files on this box (`text_embed`):
-	// a vision box that reports them. Any other box
-	// leaves the job to one of those, an editor's Chrome or a tab.
-	if (isEmbedCardsTool(tool)) {
-		return textEmbedBoxSees(machine) && isVisionFamily(machine);
-	}
+	// Card meaning vectors are made only in a tab of the person's own: no box
+	// holds a text model, so no machine is ever handed the job.
+	if (isEmbedCardsTool(tool)) return false;
 	// Sentence windows and their search need the CLIP files on this box; one
 	// without them leaves the job to another box, an editor's Chrome or a tab
 	// (lib/fleet/editor-vision-fallback.ts).

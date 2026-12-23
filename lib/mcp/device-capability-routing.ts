@@ -216,7 +216,7 @@ const LOCAL_MODEL_TOOLS = new Set([
 	"queue_qc_render",
 	// Scene captions: the same picture model as media_understand.
 	"source_index_moments",
-	// Card meaning vectors: bge-small, one ~350 MB model (lib/mcp/index-route.ts).
+	// Card meaning vectors: snowflake-arctic-embed-m-v2.0, one model, in a tab only (lib/text-embed/cards-job.ts).
 	"source_embed_cards",
 ]);
 

@@ -232,7 +232,7 @@ export function toolStaleAfterMs(tool?: string | null, claimedBy?: string | null
 		tool === "source_index_moments" ||
 		tool === "source_index_segments" ||
 		tool === "source_search_vision" ||
-		// Card meaning vectors: seconds of work, but a tab's first load fetches 133 MB.
+		// Card meaning vectors: seconds of work, but a tab's first load fetches its model.
 		tool === "source_embed_cards"
 	) {
 		return QC_STALE_AFTER_MS;

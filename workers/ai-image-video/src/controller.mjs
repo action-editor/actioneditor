@@ -28,8 +28,6 @@ import {
 import { completeLlm, isLlmPinned, languageModeBlocked, llmBinariesPresent, llmWeightsPresent, setLlmWanted, stopLlm } from "./llm-runtime.mjs";
 import { isQwen38TextTool, runQwen38TextJob } from "./text-llm-job.mjs";
 import { isPageLanguageTool, runLanguageJobInPage, runsInPage } from "./page-language-job.mjs";
-import { EMBED_CARDS_TOOL, textEmbedFilesReady } from "./embed-cards.mjs";
-import { textEmbedPaths } from "./text-embed.mjs";
 import { gpuGateStatus, whenGpuGateSettled } from "./gpu-gate.mjs";
 import {
 	browserEditorReady,
@@ -188,11 +186,6 @@ async function pendingQueryParams(pool, bgUsers) {
 			existsSync("/opt/vision-index/clip-vit-b32-text-q8.onnx") &&
 			existsSync("/opt/vision-index/clip-vit-b32.tokenizer.json");
 		params.set("segmentsClip", clipOnDisk ? "1" : "0");
-	}
-	// bge-small-en-v1.5 card meaning vectors in this process (embed-cards.mjs),
-	// on a box that has the files; an editor's Chrome embeds in its page either way.
-	if (existsSync(textEmbedPaths().onnx)) {
-		params.set("textEmbed", textEmbedFilesReady() ? "1" : "0");
 	}
 	// AuraFace on disk: the app routes editor_compare_media only to a box that
 	// passes face_compare (lib/mcp/tools/editor.ts). A generation box fetches
@@ -581,7 +574,6 @@ async function drainTickSteps(pool, bgUsers, tick) {
 			job.tool === "source_index_segments" ||
 			job.tool === "source_search_vision" ||
 			job.tool === "source_index_speakers" ||
-			job.tool === EMBED_CARDS_TOOL ||
 			job.tool === "set_generate_room" ||
 			job.tool === "object_bake_blender" ||
 			job.tool === "object_edit_mesh" ||

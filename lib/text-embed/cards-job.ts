@@ -1,25 +1,20 @@
 /**
  * The card meaning job, `source_embed_cards`: card texts in, snowflake-arctic-embed-m-v2.0
- * vectors out (lib/text-embed/shared/recipe.ts), and nothing else. It runs
- * on a box that reports `text_embed` (workers/ai-image-video/src/embed-cards.mjs, the
- * Salad vision image and the free CPU studio), in an editor box's Chrome or
- * in the owner's tab (packages/actioneditor-editor/services/browser-text-embed/cards.ts),
- * routed the way the CLIP sentence windows are (lib/mcp/index-route.ts,
- * lib/fleet/editor-vision-fallback.ts). Every runner gives the same numbers.
+ * vectors out (lib/text-embed/shared/multilingual.ts), and nothing else. It
+ * runs only in a tab of the person's own
+ * (packages/actioneditor-editor/services/browser-text-embed/cards.ts): our
+ * boxes make no vectors and the server makes none, so the relay shows the job
+ * to no box and to no editor box's Chrome (lib/mcp/relay.ts).
  *
  * Nothing here reads the database or keeps a vector. A caller builds the
  * card texts and queues jobs with embedCardsJobArgs; a writer reads a
  * finished job with readEmbedCardsResult (through lib/mcp/job-results.ts
  * readJobResult, since a large result may sit in mcp_job_results) and stores
- * the vectors under EMBED_CARDS_MODEL. The box's copy of the limits and the
- * packing is workers/ai-image-video/src/embed-cards.mjs; test/text-embed-wiring.test.ts
- * holds the two together.
+ * the vectors under EMBED_CARDS_MODEL.
  *
- * Sizes. A job's args go out whole with every poll of the box it is assigned
- * to (app/api/worker/pending/route.ts) and a result comes back in one PATCH
- * or POST: Vercel takes 4.5 MB a body. A vector is 768 float32 numbers,
- * 4,096 base64 characters, about 4.2 KB with its id, so a full job of 128
- * texts answers in about 540 KB and asks with at most 128 KiB of text.
+ * Sizes. A result comes back in one PATCH or POST. A vector is 768 float32
+ * numbers, 4,096 base64 characters, about 4.2 KB with its id, so a full job
+ * of 128 texts answers in about 540 KB and asks with at most 128 KiB of text.
  *
  * Pure, no Node or DOM imports: the server, a tab and the tests read it.
  */
@@ -43,7 +38,7 @@ export const EMBED_CARDS_MAX_TEXTS = 128;
 export const EMBED_CARDS_MAX_CHARS = 131_072;
 
 /**
- * Characters of one text. The recipe reads no further (recipe.ts
+ * Characters of one text. The recipe reads no further (shared/multilingual.ts
  * MAX_TEXT_CHARS, 50,000 for a passage), so a longer text is cut here
  * with no change to its vector.
  */
@@ -92,7 +87,8 @@ export interface EmbedCardsResult {
 	dim: number;
 	encoding: typeof EMBED_CARDS_ENCODING;
 	vectors: EmbedCardsVector[];
-	where: "box" | "browser";
+	/** Always a tab: no box makes these. */
+	where: "browser";
 }
 
 // ─── Packing ─────────────────────────────────────────────────────────────────

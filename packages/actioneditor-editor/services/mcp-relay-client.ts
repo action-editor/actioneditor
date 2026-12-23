@@ -1177,7 +1177,7 @@ export function canRunToolHere(tool: string): boolean {
 	return true;
 }
 
-/** The nine vision tools the editor box's Chrome answers (lib/fleet/editor-vision-fallback.ts). */
+/** The eight vision tools the editor box's Chrome answers (lib/fleet/editor-vision-fallback.ts). */
 const EDITOR_VISION_TOOLS = new Set([
 	"media_understand",
 	"queue_qc_render",
@@ -1186,7 +1186,6 @@ const EDITOR_VISION_TOOLS = new Set([
 	"source_index_vision",
 	"source_index_segments",
 	"source_search_vision",
-	"source_embed_cards",
 	"source_index_speakers",
 ]);
 
@@ -1228,9 +1227,9 @@ export function stampsAllowJob(job: PendingJob, editorVisionHere: boolean): bool
 	// Who is talking: offered here (`__browserIndex`), or stamped for this
 	// editor box's Chrome; the vision box's copies stay unclaimed here.
 	if (job.tool === "source_index_speakers" && job.args?.__browserIndex !== true && !editorVisionHere) return false;
-	// Card meaning vectors, as the index: offered here (`__browserIndex`), or
-	// stamped for this editor box's Chrome; a box's copy stays unclaimed.
-	if (job.tool === "source_embed_cards" && job.args?.__browserIndex !== true && !editorVisionHere) return false;
+	// Card meaning vectors are made only in a person's own tab: taken when the
+	// relay offered them here (`__browserIndex`); isRunnableHere keeps them off a box's page.
+	if (job.tool === "source_embed_cards" && job.args?.__browserIndex !== true) return false;
 	// Comfy-only tools throw in Chrome ("claimed by the ComfyUI controller").
 	// Skip by tool name so a tab cannot claim them before __comfyJob is stamped.
 	// An animation the relay resolved to `provider: "chrome"` is this tab's to
@@ -1338,7 +1337,7 @@ export function isRunnableHere(job: PendingJob): boolean {
 	// claimed it in 45 s and no vision replica answers it idle
 	// (lib/fleet/editor-vision-fallback.ts): a describe, a layout QC, a
 	// compare, scene captions, the index, sentence windows or their search,
-	// card meaning vectors, or who is talking.
+	// or who is talking.
 	// A box page takes no other one: a vision replica, a GPU box, or the
 	// user's own tab answers those. The two older stamp names are read for
 	// one release.
@@ -1350,6 +1349,8 @@ export function isRunnableHere(job: PendingJob): boolean {
 			(window as unknown as { __workerInstanceId?: string }).__workerInstanceId;
 	if (editorVisionTool && isSaladWorker() && !editorVisionHere) return false;
 	if (job.args?.__sidecarJob === true && !editorVisionHere) return false;
+	// Card meaning vectors are never made on a box, in its Chrome either.
+	if (job.tool === "source_embed_cards" && isSaladWorker()) return false;
 	// Who may take the row. On v2 its lane columns say it (the lanes
 	// migration's trigger fills them from the tool and the stamps, and the
 	// claim RPC reads the same columns); a row without them, or a page the

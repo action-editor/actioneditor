@@ -48,7 +48,11 @@ export const VISION_PENDING_TOOLS = [
 	"source_index_moments",
 	// Who is talking: sherpa-onnx on the CPU, only on a box reporting `speakers`.
 	"source_index_speakers",
-	// Card meaning vectors: bge-small on the CPU, only on a box reporting `text_embed`.
+	// Card meaning vectors. Named here only because the lanes SQL
+	// (supabase/schema.sql mcp_job_lane_for) puts the tool in vision_index,
+	// and a lane's machines and their scans must agree (test/job-lanes.test.ts).
+	// No box ever runs one: the relay stamps every card job `__tabOnly`, which
+	// the pending route shows to no machine, and the scheduler hands none out.
 	"source_embed_cards",
 ] as const;
 
@@ -62,7 +66,14 @@ export function isVisionBoxTool(tool: string): boolean {
 	return (VISION_PENDING_TOOLS as readonly string[]).includes(tool);
 }
 
-/** CPU index. Not Qwen3-VL understand or layout QC. Card meaning vectors run on the CPU beside it. */
+/**
+ * The vision_index lane's tools (lib/mcp/job-lanes.ts, and the lanes SQL in
+ * supabase/schema.sql that names the same four). The first three are the CPU
+ * index on a box, not Qwen3-VL understand or layout QC. Card meaning vectors
+ * (`source_embed_cards`) keep the lane's name only: they run in a tab of the
+ * person's own and nowhere else: the relay stamps every one `__tabOnly`
+ * and the scheduler gives none to a machine (visionToolOnThisMachine).
+ */
 export const VISION_INDEX_TOOLS = [
 	"source_index_vision",
 	"source_index_segments",

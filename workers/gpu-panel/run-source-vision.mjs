@@ -1,9 +1,8 @@
 /**
  * Run one source vision job on this CPU studio.
- * Index, segment embed, text search and card meaning vectors. No GPU teardown.
+ * Index, segment embed and text search. No GPU teardown.
  */
 
-import { runEmbedCards } from "../ai-image-video/src/embed-cards.mjs";
 import { runSegmentIndex, runSegmentQuery } from "../ai-image-video/src/segment-embed.mjs";
 import { runVisionIndex } from "../ai-image-video/src/vision-index.mjs";
 
@@ -65,7 +64,6 @@ export async function runSourceVision(opts) {
 		}
 		else if (tool === "source_index_segments") result = await runSegmentIndex(args);
 		else if (tool === "source_search_vision") result = await runSegmentQuery(args);
-		else if (tool === "source_embed_cards") result = await runEmbedCards(args);
 		else throw new Error(`not an index job: ${tool}`);
 		await patch(app, token, instanceId, { jobId, status: "done", result });
 	} catch (err) {

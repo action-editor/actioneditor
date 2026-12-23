@@ -75,7 +75,7 @@ import { accountProviderOf } from "@/lib/mcp/account-provider";
 import { IMAGE_EDIT_IS_COMPOSE, providerRefusal, resolveImageProvider, wantsImageEdit } from "@/lib/mcp/image-provider-rule";
 import { parseIndexPreference, routeIndexToBrowser, tabCanIndex } from "@/lib/mcp/index-route";
 import { TAB_VISION_TOOLS, tabCanUnderstand } from "@/lib/mcp/understand-route";
-import { editorVisionLive, segmentBoxLive, textEmbedBoxLive } from "@/lib/fleet/editor-vision-fallback";
+import { editorVisionLive, segmentBoxLive } from "@/lib/fleet/editor-vision-fallback";
 import { isSegmentTool } from "@/lib/source/vision/segments";
 import { isEmbedCardsTool } from "@/lib/text-embed/cards-job";
 import { parseThreeWay, transcribeRoute } from "@/lib/mcp/where-work-runs";
@@ -1379,6 +1379,34 @@ export async function userTabCanRun(userId: string, tool: string): Promise<boole
 }
 
 /**
+ * Card meaning vectors (`source_embed_cards`, lib/text-embed/cards-job.ts)
+ * run only in a tab of the person's own: our boxes make no vectors and the
+ * server makes none. Whatever the fleet, the preference and the caller's
+ * stamps say, the job is stamped `__tabOnly`, so no box and no editor box's
+ * Chrome is shown it (lib/mcp/job-lanes.ts runnerKindsFor, the pending
+ * route), and a box pin or `__workerOnly` is dropped. With no tab open it
+ * waits its window and fails; it never falls back to a machine of ours.
+ */
+export function embedCardsTabRoute(opts: DispatchOptions): DispatchOptions {
+	const args: Record<string, unknown> = {
+		...opts.args,
+		__browserIndex: true,
+		__tabOnly: true,
+		preferContainer: false,
+	};
+	delete args.__instanceId;
+	delete args.instanceId;
+	delete args.__workerOnly;
+	return {
+		...opts,
+		args,
+		// The caller's own waits stand: a search waits a few seconds for its words (lib/text-embed/own-query.ts), not the index's minutes.
+		idleTimeoutMs: opts.idleTimeoutMs ?? 12 * 60_000,
+		hardCapMs: opts.hardCapMs ?? 60 * 60_000,
+	};
+}
+
+/**
  * The vision index in the user's own tab (lib/mcp/index-route.ts): the opts
  * to enqueue for the tab, or null to keep the sidecar box path. The tab job
  * gets the hour a wasm index of a long file can take; a box that claims it
@@ -1406,12 +1434,8 @@ async function browserIndexRoute(
 	const segmentJob = isSegmentTool(opts.tool);
 	const segmentRunnerLive =
 		segmentBoxLive(machines, now) || editorVisionLive(machines, now);
-	// Card meaning vectors the same way: a box with the bge-small files, or an
-	// editor's Chrome, or else only the tab.
-	const embedJob = isEmbedCardsTool(opts.tool);
-	const embedRunnerLive = textEmbedBoxLive(machines, now) || editorVisionLive(machines, now);
 	const tabOnly =
-		opts.args?.__tabOnly === true || (embedJob && !embedRunnerLive) || (segmentJob && !segmentRunnerLive) || free;
+		opts.args?.__tabOnly === true || (segmentJob && !segmentRunnerLive) || free;
 	// Who is talking: a vision replica with the voice models, or an editor's Chrome.
 	const speakersJob = opts.tool === "source_index_speakers";
 	const route = routeIndexToBrowser({
@@ -1420,11 +1444,9 @@ async function browserIndexRoute(
 		preference: parseIndexPreference(preference),
 		boxLive: segmentJob
 			? segmentRunnerLive
-			: embedJob
-				? embedRunnerLive
-				: speakersJob
-					? fleetHasComfyFeature(machines, "speakers") || editorVisionLive(machines, now)
-					: fleetHasComfyFeature(machines, "vision_index"),
+			: speakersJob
+				? fleetHasComfyFeature(machines, "speakers") || editorVisionLive(machines, now)
+				: fleetHasComfyFeature(machines, "vision_index"),
 		tabOnly,
 	});
 	if (!route.browser) return null;
@@ -2148,16 +2170,17 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		await nudgeWorkerOnline(opts);
 		return enqueueForWorker(supabase, opts, "sidecar");
 	}
-	// The face/object/text index, sentence windows and their search (CLIP),
+	// Card meaning vectors go to a tab of the person's own and nowhere else
+	// (embedCardsTabRoute). The face/object/text index, sentence windows and their search (CLIP),
 	// a media_understand (the scene timeline too) and scene captions may run in
 	// a strong desktop tab when the preference (or an idle fleet, or a plan
 	// without cloud processing) says so; they then take the ordinary tab path below.
-	const indexInTab =
-		opts.tool === "source_embed_cards" ||
-		opts.tool === "source_index_vision" ||
-		opts.tool === "source_index_segments" ||
-		opts.tool === "source_search_vision" ||
-		opts.tool === "source_index_speakers"
+	const indexInTab = isEmbedCardsTool(opts.tool)
+		? embedCardsTabRoute(opts)
+		: opts.tool === "source_index_vision" ||
+				opts.tool === "source_index_segments" ||
+				opts.tool === "source_search_vision" ||
+				opts.tool === "source_index_speakers"
 			? await browserIndexRoute(supabase, opts)
 			: opts.tool === "source_index_moments" || opts.tool === "media_understand" || opts.tool === "queue_qc_render" || opts.tool === "editor_compare_media"
 				? await browserUnderstandRoute(supabase, opts)
@@ -2173,9 +2196,7 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		opts.tool === "source_index_segments" ||
 		opts.tool === "source_search_vision" ||
 		// Who is talking: CPU on a vision box, unless the tab was offered it above.
-		opts.tool === "source_index_speakers" ||
-		// Card meaning vectors: CPU on a box with the bge-small files, the same way.
-		opts.tool === "source_embed_cards"
+		opts.tool === "source_index_speakers"
 	) {
 		opts = {
 			...opts,

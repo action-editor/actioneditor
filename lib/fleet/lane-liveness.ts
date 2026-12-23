@@ -26,7 +26,7 @@ import { TAB_VISION_TOOLS, tabCanUnderstand } from "@/lib/mcp/understand-route";
 import { tabVisionFallbackEligible } from "@/lib/mcp/vision-fallback";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import { editorTier, isChromeImageGen, isFullEditorOnlyTool, isLightEditor } from "./browser-editor-replica";
-import { editorVisionCapable, segmentBoxSees, textEmbedBoxSees } from "./editor-vision-fallback";
+import { editorVisionCapable, segmentBoxSees } from "./editor-vision-fallback";
 import { isSegmentTool } from "@/lib/source/vision/segments";
 import { isEmbedCardsTool } from "@/lib/text-embed/cards-job";
 import {
@@ -304,12 +304,10 @@ interface LaneJob {
 }
 
 /**
- * The files a vision_index job loads on a vision box: the
- * bge-small pair for card meaning vectors, CLIP for sentence windows and
- * their search, the ONNX index set for the rest.
+ * The files a vision_index job loads on a vision box: CLIP for sentence
+ * windows and their search, the ONNX index set for the rest.
  */
 function indexWeightsFor(machine: LaneMachine, tool: string): boolean {
-	if (isEmbedCardsTool(tool)) return textEmbedBoxSees(machine);
 	return isSegmentTool(tool) ? segmentBoxSees(machine) : featurePasses(machine, "vision_index");
 }
 
@@ -351,6 +349,8 @@ function comfyCouldRun(machine: LaneMachine, job: LaneJob, machines: LaneMachine
 function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, live: LaneLiveness): boolean {
 	const { tool, args, lane } = job;
 	if (args.__tabOnly === true) return false;
+	// Card meaning vectors are a tab's alone, stamped or not: no machine of ours makes a vector.
+	if (isEmbedCardsTool(tool)) return false;
 	if (!scansSeeTool(machine, tool)) return false;
 	if (!servesUser(kind, machine, job, live)) return false;
 	switch (kind) {

@@ -722,22 +722,6 @@
 			"notes": "Meaning search over source cards. Downloaded by the browser (the website and the Claude artifact) only when the person uses the feature, and kept by the desktop app. The Claude artifact carries its own copy of these files (hf/ in the artifact), so it works with no internet."
 		},
 		{
-			"id": "bge-small-en",
-			"name": "BGE small English v1.5 text embedding model",
-			"files": [],
-			"models": [
-				"BAAI/bge-small-en-v1.5",
-				"Xenova/bge-small-en-v1.5"
-			],
-			"source": "https://huggingface.co/BAAI/bge-small-en-v1.5 (ONNX: https://huggingface.co/Xenova/bge-small-en-v1.5)",
-			"license": "MIT",
-			"copyright": "Copyright (c) BAAI (Beijing Academy of Artificial Intelligence)",
-			"licenseFiles": [
-				"texts/MIT.txt"
-			],
-			"notes": "Card meaning vectors on the vision boxes and in older browser indexes."
-		},
-		{
 			"id": "clip-vit-b32",
 			"name": "OpenAI CLIP ViT-B/32 image and text model (ONNX)",
 			"files": [],

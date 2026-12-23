@@ -1,8 +1,8 @@
 #!/bin/bash
 # Weights for the vision editor image. Qwen3-VL for understand and layout QC,
-# the CPU index, CLIP ViT-B/32 (picture ONNX, text ONNX and tokenizer) for
-# the sentence windows, and bge-small-en-v1.5 (ONNX and vocabulary) for card
-# meaning vectors.
+# the CPU index, and CLIP ViT-B/32 (picture ONNX, text ONNX and tokenizer) for
+# the sentence windows. No text embedding model: a box makes no card meaning
+# vectors (only a person's own browser tab does).
 set -euo pipefail
 
 auth=()
@@ -41,13 +41,16 @@ fetch \
 	"/opt/llm/mmproj-Qwen3VL-8B-Instruct-F16.gguf" \
 	600000000
 fetch \
-	"https://huggingface.co/Xenova/dinov2-small/resolve/main/onnx/model_quantized.onnx" \
+	"https://huggingface.co/Xenova/dinov2-small/resolve/c2bb04a51fab207c420665f1946016107bffc701/onnx/model_quantized.onnx" \
 	"/opt/vision-index/dinov2-small.onnx" \
 	8000000
 fetch \
-	"https://huggingface.co/Xenova/yolos-tiny/resolve/main/onnx/model_quantized.onnx" \
+	"https://huggingface.co/Xenova/yolos-tiny/resolve/4c9a10a995f309a4183e74e0f5e9963418e7462d/onnx/model_quantized.onnx" \
 	"/opt/vision-index/yolos-tiny.onnx" \
 	5000000
+# One revision each, checked: a tab loads the same two files (lib/source/vision/shared/models.ts).
+echo "3afdc8bc63b50558d6e5770f5b799bb82455c2311183a2de43803f343a29d917  /opt/vision-index/dinov2-small.onnx" | sha256sum -c -
+echo "82b5c1de8aaaffd763c67d67b09b742a1c53628acfee3077af3fa59233e86b6b  /opt/vision-index/yolos-tiny.onnx" | sha256sum -c -
 # PP-OCRv4 mobile text detection + recognition (Apache-2.0, RapidOCR exports)
 # and PaddleOCR's dictionary. Keep in step with TEXT_OCR_FILES in text-ocr.mjs.
 fetch \
@@ -91,32 +94,6 @@ fetch \
 	"${CLIP_REPO}/tokenizer.json" \
 	"/opt/vision-index/clip-vit-b32.tokenizer.json" \
 	1500000
-
-# bge-small-en-v1.5, fp32: card meaning vectors and a search's words
-# (workers/ai-image-video/src/text-embed.mjs, embed-cards.mjs). The same two files a
-# browser tab loads (packages/openreel-ui/services/browser-text-embed), at one
-# revision and checked by SHA-256 (lib/text-embed/shared/recipe.ts
-# TEXT_EMBED_FILES), so a box and a tab make the same vectors.
-BGE_REPO="https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
-fetch \
-	"${BGE_REPO}/onnx/model.onnx" \
-	"/opt/vision-index/bge-small-en-v1.5.onnx" \
-	133000000
-fetch \
-	"${BGE_REPO}/vocab.txt" \
-	"/opt/vision-index/bge-small-en-v1.5.vocab.txt" \
-	230000
-# A file that fails its checksum is removed, so the next run (load-after-boot.sh
-# retries this script) fetches it again instead of keeping a bad copy.
-for want in \
-	"828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35  /opt/vision-index/bge-small-en-v1.5.onnx" \
-	"07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3  /opt/vision-index/bge-small-en-v1.5.vocab.txt"; do
-	if ! echo "$want" | sha256sum -c -; then
-		rm -f "${want#*  }"
-		echo "[vision-bake] checksum mismatch, removed: ${want#*  }" >&2
-		exit 1
-	fi
-done
 
 # Faces: YuNet (OpenCV Zoo, MIT) finds them and AuraFace v1 (Apache 2.0)
 # makes their vectors. Only glintr100.onnx is taken from the AuraFace

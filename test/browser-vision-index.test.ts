@@ -415,19 +415,16 @@ test("the relay offers a vision index to the tab only through browserIndexRoute"
 	// files and no editor's Chrome is up.
 	assert.match(relay, /const segmentRunnerLive =\s*segmentBoxLive\(machines, now\) \|\| editorVisionLive\(machines, now\);/);
 	assert.match(relay, /\(segmentJob && !segmentRunnerLive\) \|\| free/);
-	// Card meaning vectors take the same road: offered to the tab here, and
-	// tab-only when no box has the bge-small files and no editor's Chrome is up.
-	assert.match(relay, /const indexInTab =\s*opts\.tool === "source_embed_cards" \|\|\s*opts\.tool === "source_index_vision" \|\|/);
-	assert.match(relay, /const embedRunnerLive = textEmbedBoxLive\(machines, now\) \|\| editorVisionLive\(machines, now\);/);
-	assert.match(relay, /\(embedJob && !embedRunnerLive\) \|\| \(segmentJob && !segmentRunnerLive\) \|\| free/);
-	assert.match(relay, /: embedJob\s*\? embedRunnerLive/);
+	// Card meaning vectors do not ask this rule: they go to the tab and
+	// nowhere else, whatever the fleet and the preference say.
+	assert.match(relay, /const indexInTab = isEmbedCardsTool\(opts\.tool\)\s*\? embedCardsTabRoute\(opts\)\s*: opts\.tool === "source_index_vision" \|\|/);
+	assert.doesNotMatch(relay, /embedRunnerLive|textEmbedBoxLive/);
 	assert.doesNotMatch(relay, /clipSearch|cosmos/i);
 	assert.match(relay, /\.\.\.\(tabOnly \? \{ __tabOnly: true \} : \{\}\)/);
 });
 
 test("routeIndexToBrowser: the CLIP pair takes the same rule, and tab-only ignores the preference and the fleet", () => {
-	// Card meaning vectors (bge-small) take it too.
-	for (const tool of ["source_index_segments", "source_search_vision", "source_embed_cards"]) {
+	for (const tool of ["source_index_segments", "source_search_vision"]) {
 		const base = { tool, devices: [WORKER, PHONE, STRONG] };
 		assert.equal(routeIndexToBrowser({ ...base, preference: "box-first", boxLive: false }).browser, false);
 		assert.equal(routeIndexToBrowser({ ...base, preference: "auto", boxLive: true }).browser, false);
@@ -437,7 +434,7 @@ test("routeIndexToBrowser: the CLIP pair takes the same rule, and tab-only ignor
 	}
 	// CLIP is one small model: a desktop without WebGPU or eight cores can still hold it.
 	assert.equal(tabCanIndex("source_index_segments", WEAK), deviceCanHandle("model", WEAK, "source_index_segments"));
-	// So is bge-small, asked of the device as a model load with its own size; a phone is never asked.
+	// So is the card meaning model, asked of the device as a model load with its own size; a phone is never asked.
 	for (const caps of [STRONG, WEAK, PHONE, WORKER]) {
 		assert.equal(tabCanIndex("source_embed_cards", caps), caps === WORKER ? false : deviceCanHandle("model", caps, "source_embed_cards"));
 	}
@@ -649,4 +646,45 @@ test("the box's Chrome indexes a still a second and runs waiting jobs between st
 	assert.match(relay, /if \(!isSaladWorker\(\) \|\| runningWaiting\) return 0;/);
 	assert.match(relay, /cls !== "render" && cls !== "stt" && cls !== "index" && isRunnableHere\(job\)/);
 	assert.match(relay, /await lendWork\(/);
+});
+
+test("every vision model file is fetched at one revision, the same one on a box and in a tab", async () => {
+	const { VISION_INDEX_FILES } = await import("../lib/source/vision/shared/models");
+	for (const f of VISION_INDEX_FILES) {
+		assert.doesNotMatch(f.url, /\/(resolve|raw)\/main\//, `${f.key} follows a branch`);
+		assert.match(f.url, /[0-9a-f]{40}|\/releases\/download\/|\/v\d/, `${f.key} names no revision`);
+	}
+	const bake = read("workers/ai-image-video/scripts/bake-vision-weights.sh");
+	const plan = read("workers/ai-image-video/src/stack-plan.mjs");
+	for (const key of ["yolos", "dino"] as const) {
+		const file = VISION_INDEX_FILES.find((f) => f.key === key);
+		assert.ok(file);
+		assert.ok(bake.includes(`"${file.url}"`), `the box bakes another ${key} file`);
+		assert.ok(plan.includes(`url: "${file.url}"`), `the box's plan names another ${key} file`);
+		// The address it had before: a copy kept under it is still read.
+		assert.equal(file.was?.length, 1);
+		assert.match(file.was?.[0] ?? "", /\/resolve\/main\/onnx\/model_quantized\.onnx$/);
+	}
+	assert.match(bake, /3afdc8bc63b50558d6e5770f5b799bb82455c2311183a2de43803f343a29d917 {2}\/opt\/vision-index\/dinov2-small\.onnx/);
+	assert.match(bake, /82b5c1de8aaaffd763c67d67b09b742a1c53628acfee3077af3fa59233e86b6b {2}\/opt\/vision-index\/yolos-tiny\.onnx/);
+	const worker = read("packages/actioneditor-editor/services/browser-vision-index/index.worker.ts");
+	assert.match(worker, /for \(const old of file\.was \?\? \[\]\)/);
+	const added = read("desktop/src/artifact/added-files.ts");
+	assert.match(added, /for \(const old of VISION_WAS\.get\(key\) \?\? \[\]\)/);
+});
+
+test("a caption Claude wrote is saved under Claude's name, ranked with the best", async () => {
+	const vlm = read("lib/browser-ai/families/vlm.ts");
+	assert.match(vlm, /export const CLAUDE_PICTURE_MODEL = "claude";/);
+	assert.match(vlm, /return remoteId \?\? \(byClaude && loadedId \? CLAUDE_PICTURE_MODEL : loadedId\);/);
+	assert.match(vlm, /new ClaudePlanBackend\("wllama"\);\n\t\t\tloadedId = id;\n\t\t\tbyClaude = true;/);
+	const { FRAME_MODEL_RANK } = await import("../lib/source/store/records/frames");
+	assert.equal(FRAME_MODEL_RANK.claude, FRAME_MODEL_RANK["qwen3vl-8b"]);
+	assert.ok(FRAME_MODEL_RANK.claude > FRAME_MODEL_RANK["qwen3-vl-2b"]);
+});
+
+test("the removed body-pose reader has no code left on a box", () => {
+	const pose = read("workers/ai-image-video/src/pose-skeleton.mjs");
+	assert.doesNotMatch(pose, /onnxruntime|InferenceSession|\/opt\/pose|\.onnx/);
+	assert.match(pose, /export function hasRoomToStand\(/);
 });

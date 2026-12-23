@@ -30,6 +30,8 @@ const MEANING_CACHE = "openreel-browser-ai-v1-text-embed";
 const VISION_CACHE = "openreel-browser-ai-v1-vision-index";
 const megabytes = (bytes: number) => (bytes >= 1_000_000 ? `${Math.round(bytes / 1_000_000)} MB` : undefined);
 const VISION_FILES = new Map(VISION_INDEX_FILES.map((f) => [f.url, f.bytes]));
+/** A Vision Index file's earlier addresses (models.ts `was`): one added under them is the same file. */
+const VISION_WAS = new Map(VISION_INDEX_FILES.filter((f) => f.was?.length).map((f) => [f.url, f.was ?? []]));
 /** The runtime the on-device models load once their files are in (services/browser-ai/ort-asyncify.ts). */
 const RUNTIME = { path: "lib/ort-asyncify/ort-wasm-simd-threaded.asyncify.wasm", size: "24 MB" } as const;
 
@@ -218,7 +220,15 @@ export async function addedResponse(url: string): Promise<Response | null> {
 		}
 		// Added before the file had a cache of its own: still here, so it is not asked for again.
 		const before = plain === own ? null : ((await caches.open(plain).then((c) => c.match(key))) ?? null);
-		return before ? before.clone() : null;
+		if (before) return before.clone();
+		// Added when the file had another address: the same bytes, so it is not asked for again.
+		for (const old of VISION_WAS.get(key) ?? []) {
+			for (const name of new Set([own, plainCacheFor(old)])) {
+				const earlier = (await caches.open(name).then((c) => c.match(old))) ?? null;
+				if (earlier) return earlier.clone();
+			}
+		}
+		return null;
 	} catch {
 		return null;
 	}

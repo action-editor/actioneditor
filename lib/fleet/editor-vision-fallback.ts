@@ -8,10 +8,11 @@
  * describe / ask / compare, the layout QC and scene captions
  * (browser-understand.ts, browser-qc.ts, browser-moments-index.ts), the ONNX
  * index (browser-vision-index), CLIP ViT-B/32 sentence windows and their
- * search (browser-segments.ts), card meaning vectors with bge-small
- * (browser-text-embed/cards.ts), the face compare (browser-compare.ts),
+ * search (browser-segments.ts), the face compare (browser-compare.ts),
  * and who is talking (browser-speakers/, the boxes' voice separator built
- * for the browser, on the CPU). A user's own desktop tab gets the first 45 s
+ * for the browser, on the CPU). Card meaning vectors (`source_embed_cards`)
+ * are not among them: only a tab of the person's own makes those
+ * (lib/mcp/relay.ts embedCardsTabRoute). A user's own desktop tab gets the first 45 s
  * (lib/mcp/index-route.ts, understand-route.ts); the editor's Chrome comes
  * after that grace.
  *
@@ -37,7 +38,7 @@ import { featurePasses } from "./features";
 import { pinnedSinceMs, type SoftPinEnv, softPinMs } from "./retry-pin";
 import { type MachineView, PRESENCE_WINDOW_MS, type PendingJob } from "./types";
 
-/** The nine vision tools the editor's Chrome answers. */
+/** The eight vision tools the editor's Chrome answers. */
 export const EDITOR_VISION_TOOLS: readonly string[] = [
 	"media_understand",
 	"queue_qc_render",
@@ -46,7 +47,6 @@ export const EDITOR_VISION_TOOLS: readonly string[] = [
 	"source_index_vision",
 	"source_index_segments",
 	"source_search_vision",
-	"source_embed_cards",
 	"source_index_speakers",
 ];
 
@@ -167,20 +167,6 @@ export function segmentBoxLive(machines: EditorVisionMachine[], now: number): bo
 	return machines.some((m) => machineUp(m, now) && segmentBoxSees(m));
 }
 
-/**
- * A box that makes card meaning vectors itself: the bge-small files are on
- * its disk (`text_embed`, from the heartbeat). Any other box leaves a card
- * job to one that has them, an editor's Chrome or a tab.
- */
-export function textEmbedBoxSees(machine: Pick<MachineView, "features">): boolean {
-	return featurePasses(machine, "text_embed");
-}
-
-/** A heartbeating box that makes card meaning vectors is in the fleet. */
-export function textEmbedBoxLive(machines: EditorVisionMachine[], now: number): boolean {
-	return machines.some((m) => machineUp(m, now) && textEmbedBoxSees(m));
-}
-
 /** A heartbeating machine that answers with Qwen3-VL right now. */
 export function qwenVisionUp(machines: EditorVisionMachine[], now: number): boolean {
 	return machines.some((m) => machineUp(m, now) && featurePasses(m, "llm_qwen38_vision"));
@@ -190,7 +176,7 @@ export function qwenVisionUp(machines: EditorVisionMachine[], now: number): bool
  * The live machines that answer this job themselves: Qwen3-VL for a
  * describe, the layout QC and scene captions; the ONNX index set for the
  * index; the CLIP files for sentence windows and their search; the
- * bge-small files for card meaning vectors; the voice models (speakers)
+ * voice models (speakers)
  * for who is talking; a box with a face recognition model (face_compare)
  * for the compare, which the Comfy scan takes as a sidecar.
  */
@@ -209,7 +195,8 @@ export function visionAnswerers(
 		case "source_search_vision":
 			return up.filter((m) => segmentBoxSees(m));
 		case "source_embed_cards":
-			return up.filter((m) => textEmbedBoxSees(m));
+			// A tab's alone: no box makes a card meaning vector.
+			return [];
 		case "source_index_speakers":
 			return up.filter((m) => featurePasses(m, "speakers"));
 		default:
@@ -227,7 +214,7 @@ export function boxAnswersVisionJob(
 }
 
 /**
- * The editor's Chrome has a handler for this job: any of the nine tools,
+ * The editor's Chrome has a handler for this job: any of the eight tools,
  * where a media_understand must be a mode the tab answers or a scene timeline.
  */
 export function editorVisionCapable(job: Pick<PendingJob, "tool" | "args">): boolean {

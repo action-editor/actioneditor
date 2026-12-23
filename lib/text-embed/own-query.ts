@@ -6,7 +6,7 @@
  * card search has words, the server asks a tab of the person's that is open
  * right now, through the card job with one text of kind "query" (the job a
  * tab already runs: packages/actioneditor-editor/services/browser-text-embed/cards.ts),
- * stamped `__tabOnly` so no box is shown it. It waits a few seconds and no
+ * which only a tab is ever shown (lib/mcp/relay.ts). It waits a few seconds and no
  * longer: with no tab open, or no answer in time, the search answers by
  * words and says so. A search never waits for a machine to come up.
  *
@@ -15,7 +15,49 @@
  */
 
 import { EMBED_CARDS_MODEL, EMBED_CARDS_TOOL, MEANING_SEARCH_UNAVAILABLE, readEmbedCardsResult } from "./cards-job";
-import { MEANING_QUERY_CACHE_MAX_CHARS, MeaningQueryCache, type MeaningQueryVector } from "./query";
+
+/** Answers kept, oldest out first. */
+export const MEANING_QUERY_CACHE_MAX = 500;
+/** A longer query is answered but not kept. */
+export const MEANING_QUERY_CACHE_MAX_CHARS = 2_000;
+
+export type MeaningQueryVector =
+	| { ok: true; model: string; vector: number[]; cached: boolean }
+	| { ok: false; unavailable: true; message: string; reason: string };
+
+/** Answers by model and text, at most `max` (about 6 KB each), the least recently used out first. */
+export class MeaningQueryCache {
+	private readonly entries = new Map<string, readonly number[]>();
+	constructor(readonly max: number = MEANING_QUERY_CACHE_MAX) {}
+
+	static key(model: string, query: string): string {
+		return `${model}\n${query}`;
+	}
+
+	get size(): number {
+		return this.entries.size;
+	}
+
+	get(key: string): number[] | null {
+		const hit = this.entries.get(key);
+		if (!hit) return null;
+		this.entries.delete(key);
+		this.entries.set(key, hit);
+		// A copy: a caller that changes its vector changes nothing kept.
+		return [...hit];
+	}
+
+	set(key: string, vector: readonly number[]): void {
+		if (this.max <= 0) return;
+		this.entries.delete(key);
+		this.entries.set(key, [...vector]);
+		while (this.entries.size > this.max) {
+			const oldest = this.entries.keys().next().value;
+			if (oldest === undefined) break;
+			this.entries.delete(oldest);
+		}
+	}
+}
 
 /** How long an agent's search waits for the person's tab to answer. A tab asks for work every few seconds. */
 export const OWN_QUERY_WAIT_MS = 8_000;

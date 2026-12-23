@@ -530,12 +530,13 @@ test("runner coverage follows the pending scans", () => {
 	const withClip = liveRunnerKinds([visionReplica({ features: { vision_index: "pass", segments_clip: "pass" } })], [], NOW);
 	assert.equal(toolHasLiveRunner("source_search_vision", {}, withClip, { userId: "user-1" }), true, "a replica with the CLIP files searches");
 	assert.equal(toolHasLiveRunner("source_index_segments", {}, withClip, { userId: "user-1" }), true);
-	// Card meaning vectors the same way, with the bge-small files (text_embed):
-	// neither replica above reports them, and the CLIP files are not them.
+	// Card meaning vectors have no runner among machines: only a person's
+	// own tab makes them, whatever a replica on an older image still reports.
 	assert.equal(has("source_embed_cards"), false);
 	assert.equal(toolHasLiveRunner("source_embed_cards", {}, withClip, { userId: "user-1" }), false);
-	const withText = liveRunnerKinds([visionReplica({ features: { vision_index: "pass", text_embed: "pass" } })], [], NOW);
-	assert.equal(toolHasLiveRunner("source_embed_cards", {}, withText, { userId: "user-1" }), true, "a replica with the text model embeds cards");
+	const withText = liveRunnerKinds([visionReplica({ features: { vision_index: "pass", text_embed: "pass" } as never })], [], NOW);
+	assert.equal(toolHasLiveRunner("source_embed_cards", {}, withText, { userId: "user-1" }), false, "a replica that still reports the retired text model embeds no cards");
+	assert.equal(toolHasLiveRunner("source_embed_cards", { __browserIndex: true, __tabOnly: true }, withText, { userId: "user-1" }), false);
 	assert.equal(toolHasLiveRunner("source_index_segments", {}, withText, { userId: "user-1" }), false, "and is no CLIP runner");
 	assert.equal(has("editor_add_text"), true, "the light editor edits");
 	assert.equal(has("editor_generate_portrait"), false, "but not the full editor's models");

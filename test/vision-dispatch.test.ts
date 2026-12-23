@@ -20,8 +20,12 @@ import { VISION_PENDING_TOOLS } from "../lib/fleet/pending-scan";
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 test("the dispatcher covers exactly the app's vision pending tools", () => {
-	assert.deepEqual([...VISION_DISPATCH_TOOLS].sort(), [...VISION_PENDING_TOOLS].sort());
-	for (const tool of VISION_PENDING_TOOLS) assert.ok(isVisionDispatchTool(tool), tool);
+	// Card meaning vectors are in the app's list with their lane only: no box
+	// runs one (a person's own tab does), so the dispatcher does not know the job.
+	const boxTools = VISION_PENDING_TOOLS.filter((tool) => tool !== "source_embed_cards");
+	assert.deepEqual([...VISION_DISPATCH_TOOLS].sort(), [...boxTools].sort());
+	for (const tool of boxTools) assert.ok(isVisionDispatchTool(tool), tool);
+	assert.equal(isVisionDispatchTool("source_embed_cards"), false);
 	assert.equal(isVisionDispatchTool("set_generate_room"), false);
 });
 

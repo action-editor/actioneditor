@@ -14,11 +14,10 @@
  * orphan and dies cleanly on SIGTERM.
  *
  * Control: POST /control/compare (face keep/discard, the same handler
- * as rest.mjs), POST /control/translate (opus-mt / M2M100, translate-box.mjs), POST /control/embed-text
- * (a CLIP search query on the CPU, beside whatever job runs) and POST
- * /control/embed-query (a meaning search's words as a bge-small vector, the
- * same way; lib/text-embed/query.ts), all behind the control token; GET
- * /healthz and /readyz for Salad's probes.
+ * as rest.mjs), POST /control/translate (opus-mt / M2M100, translate-box.mjs) and POST /control/embed-text
+ * (a CLIP search query on the CPU, beside whatever job runs), all behind the control token; GET
+ * /healthz and /readyz for Salad's probes. A box makes no card meaning
+ * vector and embeds no meaning search's words: a person's own tab does that.
  */
 
 import { existsSync } from "node:fs";
@@ -26,7 +25,6 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 
 import { config } from "../../ai-image-video/src/config.mjs";
-import { EMBED_CARDS_TOOL, runTextEmbedQuery, textEmbedFilesReady } from "../../ai-image-video/src/embed-cards.mjs";
 import { gateGeneratedBatch } from "../../ai-image-video/src/gate-still.mjs";
 import {
 	llmAlive,
@@ -143,8 +141,6 @@ export async function readiness() {
 		clip: segmentBackend(),
 		cudaFiles: visionCudaAvailable(),
 		onnx: ortBackends(),
-		// bge-small-en-v1.5 on disk: card meaning vectors and meaning-search queries.
-		textEmbed: textEmbedFilesReady(),
 		lastPending: loop.lastPending(),
 	};
 }
@@ -164,8 +160,6 @@ function heartbeatParams() {
 		speakers: speakersReady() ? "1" : "0",
 		// CLIP sentence windows and their search (lib/fleet/features.ts segments_clip).
 		segmentsClip: segmentsClipReady() ? "1" : "0",
-		// bge-small card meaning vectors and query vectors (lib/fleet/features.ts text_embed).
-		textEmbed: textEmbedFilesReady() ? "1" : "0",
 	};
 	if (config.imageTag) params.imageTag = config.imageTag;
 	if (config.appVersion) params.appVersion = config.appVersion;
@@ -188,9 +182,7 @@ const loop = createSaladJobLoop({
 	// in lib/fleet/scheduler.ts).
 	pendingKeys: ["comfyJobs"],
 	// An offer made before llama-server went down, or an orphan, is left alone.
-	// A card embed is left alone while the bge files are missing (the
-	// heartbeat says textEmbed 0 then, so none should be offered).
-	accept: (job) => isVisionDispatchTool(job.tool) && (!visionToolNeedsLlm(job.tool) || llmState.serving) && (job.tool !== EMBED_CARDS_TOOL || textEmbedFilesReady()),
+	accept: (job) => isVisionDispatchTool(job.tool) && (!visionToolNeedsLlm(job.tool) || llmState.serving),
 	ready: async () => {
 		const r = await readiness();
 		return { ok: r.ok, reason: r.problems.join(", ") };
@@ -321,13 +313,6 @@ const server = createServer(async (req, res) => {
 				// holds the slot for hours (lib/media/search/visual-runner.ts).
 				const body = await readJson(req);
 				const out = await runSegmentQueryNow({ query: body?.query });
-				return send(res, out.ok ? 200 : 400, out);
-			}
-			if (req.method === "POST" && path === "/control/embed-query") {
-				// A meaning search's words, outside the job slot as above
-				// (lib/text-embed/query.ts caches the answer by text and model).
-				const body = await readJson(req);
-				const out = await runTextEmbedQuery({ query: body?.query });
 				return send(res, out.ok ? 200 : 400, out);
 			}
 			if (req.method === "POST" && path === "/control/translate") {

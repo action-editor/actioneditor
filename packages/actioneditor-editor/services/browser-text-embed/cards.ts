@@ -1,10 +1,10 @@
 /**
- * Card meaning vectors in this tab or an editor box's Chrome: the
- * `source_embed_cards` job with snowflake-arctic-embed-m-v2.0, the job's answer shape
- * (lib/text-embed/cards-job.ts; the box is workers/ai-image-video/src/embed-cards.mjs),
- * and a meaning search's words as a vector for a search the tab runs itself.
- * The relay offers the job here the way it offers CLIP's sentence windows
- * (lib/mcp/index-route.ts); the browser AI manager holds the model as the
+ * Card meaning vectors in this tab: the `source_embed_cards` job with
+ * snowflake-arctic-embed-m-v2.0, the job's answer shape
+ * (lib/text-embed/cards-job.ts), and a meaning search's words as a vector
+ * for a search the tab runs itself. Only a person's own tab runs the job:
+ * the relay shows it to no box and no editor box's Chrome
+ * (lib/mcp/relay.ts embedCardsTabRoute). The browser AI manager holds the model as the
  * `text-embed` family, so a device whose budget cannot hold it is refused
  * rather than pushed out of memory.
  */
@@ -38,7 +38,7 @@ async function leaseTextEmbed(priority: "background" | "interactive", reason: st
 	}
 }
 
-/** The `source_embed_cards` job here: one vector per card text, packed as a box packs them. */
+/** The `source_embed_cards` job here: one vector per card text, packed as the job's answer (lib/text-embed/cards-job.ts). */
 export async function embedCardsInTab(
 	args: Record<string, unknown>,
 	onProgress: McpProgress,

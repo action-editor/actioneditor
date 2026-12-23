@@ -88,7 +88,6 @@ const VISION_TOOLS = new Set([
 	"source_index_segments",
 	"source_index_moments",
 	"source_index_speakers",
-	"source_embed_cards",
 ]);
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");

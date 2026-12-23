@@ -3519,8 +3519,8 @@ const sourceSearchVision: McpRelayHandler = async (args, onProgress) => {
 	return searchSegmentsInTab(args, onProgress);
 };
 
-// Card meaning vectors with bge-small, when the relay offers them to this tab
-// or an editor box's Chrome (lib/mcp/index-route.ts): the box's answer shape.
+// Card meaning vectors (snowflake-arctic-embed-m-v2.0), when the relay asks this
+// tab for them (lib/mcp/relay.ts embedCardsTabRoute). Only a person's own tab makes them.
 const sourceEmbedCards: McpRelayHandler = async (args, onProgress, signal) => {
 	const { embedCardsInTab } = await import("./browser-text-embed/cards");
 	return embedCardsInTab(args, onProgress, signal);

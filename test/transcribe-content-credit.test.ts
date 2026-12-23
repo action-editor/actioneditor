@@ -163,12 +163,12 @@ test("every pass of a vision index takes the same ref; parts of a split upload s
 		{ provider: "Supabase", fileId: "part-2", url: p2, creditFileId: "part-1" },
 	];
 	const refs: string[][] = [];
-	for (const tool of ["source_index_vision", "source_index_segments", "source_index_moments", "source_index_speakers", "source_embed_cards"]) {
+	for (const tool of ["source_index_vision", "source_index_segments", "source_index_moments", "source_index_speakers"]) {
 		const job = { id: `job-pass-${tool}`, tool, args: { __trial: true, files } };
 		const keyed = await chargesKeyedOnContent(job, trialCreditsForJob(tool, job.args, job.id)!, read);
 		refs.push(keyed.map((c) => c.ref));
 	}
-	assert.equal(new Set(refs.map((r) => r.join("|"))).size, 1, "five passes, one ref");
+	assert.equal(new Set(refs.map((r) => r.join("|"))).size, 1, "four passes, one ref");
 	assert.equal(refs[0].length, 1, "the two parts are one charge");
 	assert.ok(refs[0][0].startsWith(`content:${BIG.length}:`));
 	assert.ok(reads.every((r) => r.startsWith(p1)), "only part 1 is read, and once");

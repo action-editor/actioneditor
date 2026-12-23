@@ -68,7 +68,7 @@ import {
 } from "@/lib/source/store/store";
 import { turbopufferStore } from "@/lib/source/store/store/tpuf";
 import { sourceStoreWriteOn } from "@/lib/source/store/turbopuffer";
-import type { MeaningQueryVector } from "@/lib/text-embed/query";
+import type { MeaningQueryVector } from "@/lib/text-embed/own-query";
 import { McpToolError } from "./types";
 
 type Db = SupabaseClient;

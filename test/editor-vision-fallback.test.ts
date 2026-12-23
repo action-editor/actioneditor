@@ -19,13 +19,12 @@ import {
 	editorVisionLive,
 	editorVisionStamp,
 	editorVisionStampedFor,
+	isEditorVisionTool,
 	qwenVisionUp,
 	segmentBoxLive,
 	segmentBoxSees,
 	shouldStampEditorVision,
 	stripEditorVisionStamp,
-	textEmbedBoxLive,
-	textEmbedBoxSees,
 } from "../lib/fleet/editor-vision-fallback";
 import { jobClassFor, requiredMachineFeature } from "../lib/fleet/features";
 import { pendingScansForMachine } from "../lib/fleet/pending-scan";
@@ -136,7 +135,7 @@ const past = EDITOR_VISION_GRACE_MS + 1_000;
 const chromeJob = (tool: string, ageMs: number, args: Record<string, unknown> = {}, now = Date.now()) =>
 	job(tool, ageMs, tool === "source_search_vision" ? { model: "clip_vit_b32", ...args } : args, now);
 
-test("the nine tools, one stamp, and the two older names read for one release", () => {
+test("the eight tools, one stamp, and the two older names read for one release", () => {
 	assert.deepEqual([...EDITOR_VISION_TOOLS], [
 		"media_understand",
 		"queue_qc_render",
@@ -145,9 +144,9 @@ test("the nine tools, one stamp, and the two older names read for one release", 
 		"source_index_vision",
 		"source_index_segments",
 		"source_search_vision",
-		"source_embed_cards",
 		"source_index_speakers",
 	]);
+	assert.equal(isEditorVisionTool("source_embed_cards"), false, "card meaning vectors are a tab's alone");
 	assert.equal(EDITOR_VISION_STAMP, "__editorVision");
 	assert.equal(editorVisionStamp({ __editorVision: "a" }), "a");
 	assert.equal(editorVisionStamp({ __chromeIndex: "b" }), "b");
@@ -233,22 +232,20 @@ test("who answers a job: Qwen3-VL, the index set, the CLIP files, a face recogni
 		assert.equal(boxAnswersVisionJob(job(tool, 0, { model: "clip_vit_b32" }), [editor(), vision()], now), true, tool);
 	}
 	assert.equal(boxAnswersVisionJob(job("source_index_vision", 0), [editor(), visionOldImage()], now), true, "the rest of the index is unchanged");
-	// Card meaning vectors go to a box that reports the bge-small files
-	// (text_embed). The CLIP files are not the text model: a replica on an
-	// image from before it keeps everything else and is never given cards.
-	const withText = (m: MachineView): MachineView => ({ ...m, features: { ...m.features, text_embed: "pass" } });
-	assert.equal(textEmbedBoxSees(vision()), false);
-	assert.equal(textEmbedBoxSees(withText(vision())), true);
-	assert.equal(textEmbedBoxSees({ ...vision(), features: { ...vision().features, text_embed: "fail" } }), false, "files missing");
-	assert.equal(textEmbedBoxSees(withText(editor())), true, "any box that reports the files");
-	assert.equal(textEmbedBoxLive([editor(), vision()], now), false);
-	assert.equal(textEmbedBoxLive([editor(), withText(vision())], now), true);
-	assert.equal(textEmbedBoxLive([{ ...withText(vision()), lastSeenAt: now - 120_000 }], now), false, "gone");
-	assert.equal(textEmbedBoxLive([{ ...withText(vision()), enabled: false }], now), false, "cordoned");
-	assert.equal(boxAnswersVisionJob(job("source_embed_cards", 0), [editor(), vision()], now), false, "an image from before the text model");
-	assert.equal(boxAnswersVisionJob(job("source_embed_cards", 0), [editor(), withText(vision())], now), true);
-	assert.equal(boxAnswersVisionJob(job("source_embed_cards", 0), [editor(), comfy()], now), false, "no text model on a 3090");
-	assert.equal(boxAnswersVisionJob(job("source_index_segments", 0, { model: "clip_vit_b32" }), [editor(), withText(visionOldImage())], now), false, "the text model is not the CLIP files");
+	// Card meaning vectors are made only in a person's own tab. No box
+	// answers one, not even a replica on an older image that still reports
+	// the retired text model (text_embed), and no editor's Chrome is stamped.
+	const withText = (m: MachineView): MachineView => ({ ...m, features: { ...m.features, text_embed: "pass" } as MachineView["features"] });
+	for (const fleet of [[editor(), vision()], [editor(), withText(vision())], [withText(editor()), comfy()]]) {
+		assert.equal(boxAnswersVisionJob(job("source_embed_cards", 0), fleet, now), false);
+	}
+	assert.equal(editorVisionCapable(job("source_embed_cards", 0)), false);
+	assert.equal(
+		shouldStampEditorVision({ machine: editor(), job: job("source_embed_cards", 10 * 60_000, {}, now), machines: [editor()], now }),
+		false,
+		"however long it has waited",
+	);
+	assert.equal(boxAnswersVisionJob(job("source_index_segments", 0, { model: "clip_vit_b32" }), [editor(), withText(visionOldImage())], now), false, "the old text model is not the CLIP files");
 });
 
 test("all seven tools stamp after the 45 s grace while no replica answers; never before; never on the 3090", () => {

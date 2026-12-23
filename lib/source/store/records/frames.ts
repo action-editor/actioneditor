@@ -58,7 +58,7 @@ import {
 } from "./types";
 
 /** lib/source/vision/moments.ts MOMENT_MODEL_RANK: the better picture model is listed and named first. */
-export const FRAME_MODEL_RANK: Readonly<Record<string, number>> = Object.freeze({ "qwen3vl-8b": 2, "qwen3-vl-2b": 1, "qwen2.5-vl-3b": 1 });
+export const FRAME_MODEL_RANK: Readonly<Record<string, number>> = Object.freeze({ "qwen3vl-8b": 2, claude: 2, "qwen3-vl-2b": 1, "qwen2.5-vl-3b": 1 });
 /** The longest a frame stands for the stills after it (the widest captions grid). */
 export const FRAME_STEP_MAX_MS = 4000;
 /** A frame's labels kept for the filter: the store's filterable values are at most 4 KiB. */

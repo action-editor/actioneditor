@@ -206,8 +206,8 @@ export function trialCreditsForJob(
 		return itemId ? [{ bucket: "cloud_transcribe", ref: `project_item:${itemId}` }] : null;
 	}
 	// Every vision pass over a file (faces and objects, sentence windows,
-	// scene captions, who is talking, and the meaning vectors of its cards)
-	// shares its one credit. As with transcription this id ref is the
+	// scene captions and who is talking) shares its one credit. The meaning
+	// vectors of its cards cost none: only the person's own tab makes them. As with transcription this id ref is the
 	// fallback: the fleet gate keys it on the file's content, and the pool
 	// counts a file once across transcription and vision, so a file
 	// transcribed and indexed is one credit (lib/fleet/trial-credit-ref.ts).
@@ -215,8 +215,7 @@ export function trialCreditsForJob(
 		tool === "source_index_vision" ||
 		tool === "source_index_segments" ||
 		tool === "source_index_moments" ||
-		tool === "source_index_speakers" ||
-		tool === "source_embed_cards"
+		tool === "source_index_speakers"
 	) {
 		const files = Array.isArray(args.files) ? args.files : [];
 		// A reindex is new work: its passes share one more credit.

@@ -29,11 +29,6 @@ export const VISION_IMAGE_FILES = Object.freeze({
 		"/opt/vision-index/clip-vit-b32-text-q8.onnx",
 		"/opt/vision-index/clip-vit-b32.tokenizer.json",
 	],
-	// bge-small-en-v1.5 for card meaning vectors (text-embed.mjs).
-	textEmbed: [
-		"/opt/vision-index/bge-small-en-v1.5.onnx",
-		"/opt/vision-index/bge-small-en-v1.5.vocab.txt",
-	],
 	faces: [
 		"/opt/vision-index/yunet.onnx",
 		"/opt/vision-index/auraface.onnx",
