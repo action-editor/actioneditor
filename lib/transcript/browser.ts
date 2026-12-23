@@ -601,6 +601,13 @@ async function transcribeMediaUrlNow(
 		if (signal) signal.removeEventListener("abort", onExternalAbort);
 	}
 
+	// Stop still counts once the file is here: the listener above lived only for the
+	// download, and Whisper cannot be interrupted mid-chunk, so the signal is read
+	// around each chunk and what a chunk heard after a Stop is not kept.
+	const stopIfAsked = () => {
+		if (controller.signal.aborted || signal?.aborted) throw makeAbortError();
+	};
+
 	// 3. Try chunked processing (requires decoded audio samples).
 	let audioSamples: Float32Array | null = null;
 	const maybeChunkable =
@@ -614,6 +621,7 @@ async function transcribeMediaUrlNow(
 			audioSamples = await decodeToSamples(mediaBlob, mediaType);
 			if (audioSamples.length === 0) audioSamples = null;
 		} catch (decodeErr) {
+			if (signal?.aborted) throw makeAbortError();
 			console.warn(
 				"[Transcribe] Audio decode failed, falling back to single-shot:",
 				decodeErr,
@@ -635,7 +643,7 @@ async function transcribeMediaUrlNow(
 		let allWords: TranscriptWord[] =
 			startChunk > 0 ? repairTranscriptWords(partialWords, { boundLengths: false }).words : [];
 		for (let i = startChunk; i < totalChunks; i++) {
-			if (controller.signal.aborted) throw makeAbortError();
+			stopIfAsked();
 			const chunkStartSample = i * CHUNK_STRIDE_SAMPLES;
 			const chunkEndSample = Math.min(
 				chunkStartSample + SAMPLES_PER_CHUNK,
@@ -645,6 +653,7 @@ async function transcribeMediaUrlNow(
 			const offsetSec = chunkStartSample / SAMPLE_RATE;
 
 			const chunkResult = await runWhisperOnSamples(chunkSamples, language);
+			stopIfAsked();
 			if (!language && chunkResult.words?.length && chunkResult.language) language = chunkResult.language;
 			const offsetWords = (chunkResult.words ?? []).map((w) => ({
 				text: (w.text ?? w.word ?? "").trim(),
@@ -676,7 +685,7 @@ async function transcribeMediaUrlNow(
 		if (gaps.length > 0) {
 			onProgress?.({ phase: "gap-fill" });
 			for (const gap of gaps) {
-				if (controller.signal.aborted) throw makeAbortError();
+				stopIfAsked();
 				const gapAudioStart = Math.max(
 					0,
 					Math.floor((gap.startSec - GAP_BUFFER_SEC) * SAMPLE_RATE),
@@ -712,6 +721,7 @@ async function transcribeMediaUrlNow(
 			}
 		}
 
+		stopIfAsked();
 		// Each word ends where the transcript's own timing says words end, not
 		// where the next one starts after a pause.
 		const words = normalizeTranscriptWords(allWords);
@@ -725,8 +735,10 @@ async function transcribeMediaUrlNow(
 	}
 
 	// ── Single-shot fallback: hand the blob to the STT engine directly. ──
+	stopIfAsked();
 	onProgress?.({ phase: "transcribing", chunksDone: 0, chunksTotal: 1 });
 	const sttResult = await sttGenerate(mediaBlob, { word_timestamps: true, language });
+	stopIfAsked();
 	const words: TranscriptWord[] = normalizeTranscriptWords(
 		(sttResult.words ?? []).map((w) => ({
 			text: (w.text ?? w.word ?? "").trim(),

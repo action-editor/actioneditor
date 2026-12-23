@@ -2,7 +2,7 @@ import type { AppRequest } from "@/src/web/http";
 import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { isContainerFallbackEnabled } from "@/lib/mcp/fallback-policy";
-import { readVisionPasses } from "@/lib/source/vision/enqueue";
+import { readVisionPassesAndWaits } from "@/lib/source/vision/enqueue";
 import { listVisionStatuses } from "@/lib/source/vision/queries";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -26,14 +26,16 @@ export async function GET(request: AppRequest) {
 		})
 		.filter((f): f is { provider: string; fileId: string } => Boolean(f));
 	const supabase = getServiceSupabase();
-	const [statuses, passes] = await Promise.all([
+	const [statuses, { passes, waits }] = await Promise.all([
 		listVisionStatuses(supabase, userId, files),
-		readVisionPasses(supabase, files),
+		readVisionPassesAndWaits(supabase, files),
 	]);
 	return Response.json({
 		files: statuses.map((s) => {
-			const held = passes.get(`${s.provider}::${s.fileId}`);
-			return held ? { ...s, passes: held } : s;
+			const key = `${s.provider}::${s.fileId}`;
+			const held = passes.get(key);
+			const waitingOn = waits.get(key);
+			return held ? { ...s, passes: held, ...(waitingOn ? { waitingOn } : {}) } : s;
 		}),
 		needsWorker: !isContainerFallbackEnabled(),
 	});

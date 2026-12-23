@@ -97,7 +97,15 @@ export type VisionFileStatus = {
 	error?: string | null;
 	/** Every pass, whoever's job ran it. */
 	passes?: VisionPasses;
+	/**
+	 * A running pass whose job no machine has taken yet, and the kind of machine
+	 * it waits for ("a vision machine"): the job queue's own "Waiting on" line
+	 * (lib/fleet/lane-liveness.ts queueMachineWait), so the file says it too.
+	 */
+	waitingOn?: VisionPassWaits;
 };
+
+export type VisionPassWaits = Partial<Record<keyof VisionPasses, string>>;
 
 export type AppearsInFile = {
 	provider: string;

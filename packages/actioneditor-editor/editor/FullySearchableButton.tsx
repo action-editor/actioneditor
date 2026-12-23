@@ -5,6 +5,7 @@ import { useTranslations } from "use-intl";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TranscribeActions, TranscribePhase, TranscribeWiring } from "@/components/transcribe-button";
+import { downloadConsentDeclined } from "@/lib/browser-ai/download-consent";
 import { useWorkLabels } from "@/lib/i18n/use-work-labels";
 import {
 	runFullySearchable,
@@ -17,7 +18,7 @@ import {
 	summarizeFullySearchable,
 } from "@/lib/source/fully-searchable";
 import { visionPasses, visionProgress } from "@/lib/source/vision/passes";
-import type { VisionFileStatus } from "@/lib/source/vision/types";
+import type { VisionFileStatus, VisionPasses } from "@/lib/source/vision/types";
 import { LOCAL_PROVIDER } from "../services/local-vision";
 import { abortLocalVisionJob, useLocalVisionJob } from "../services/local-vision-jobs";
 import { type CardsFile, cardsWriteDoing, cardsWriteNote, meaningRunNote, readCards, unreadCardCount } from "./CardsExplorer";
@@ -110,6 +111,17 @@ function indexStanding(status: VisionFileStatus | null | undefined) {
 	return visionProgress(own);
 }
 
+/** True when these words are a model download the person answered "Not now" to: an answer, not a failure. */
+function saidNoToDownload(text: string | null | undefined): boolean {
+	return Boolean(text) && downloadConsentDeclined(new Error(text ?? "")) === true;
+}
+
+/** The passes each step waits on, for the line that says a job is still waiting for a machine. */
+const WAIT_PASSES: Partial<Record<SearchableStepId, ReadonlyArray<keyof VisionPasses>>> = {
+	index: ["index", "segments", "captions"],
+	speakers: ["speakers"],
+};
+
 const BUSY: readonly TranscribePhase[] = ["loading-model", "fetching", "extracting", "transcribing"];
 
 interface Snapshot {
@@ -124,6 +136,8 @@ interface Snapshot {
 	indexSome: boolean;
 	/** The passes still missing, in words, and why the index stopped. */
 	indexNote: string | null;
+	/** The index stopped at a model download answered "Not now": that sentence. */
+	indexDeclined: string | null;
 	speakers: string;
 }
 
@@ -201,6 +215,7 @@ export function FullySearchableButton({
 	const standing = indexStanding(status);
 	const missing = standing.rows.filter((row) => row.state !== "done");
 	const stopError = status?.error ? labels.message(status.error) : null;
+	const indexDeclined = saidNoToDownload(status?.error) ? stopError : null;
 	const indexNote =
 		[
 			missing
@@ -220,6 +235,7 @@ export function FullySearchableButton({
 		index: standing.phase === "done" ? "done" : standing.phase === "running" ? "running" : "todo",
 		indexSome: standing.doneCount > 0,
 		indexNote,
+		indexDeclined,
 		speakers: speakersStatus ?? "none",
 	};
 	const { waitFor, recheck, read } = useWaiters(snapshot);
@@ -323,7 +339,11 @@ export function FullySearchableButton({
 				return { settle, holdMs: 1000 };
 			}, signal);
 			// Stopped while a cloud machine has the job: there is no cancel for that here, so it carries on.
-			if (out === ABORTED) return read().cloud.phase === "running" ? { status: "stopped", stillRunning: true } : { status: "stopped" };
+			if (out === ABORTED) {
+				// Finished in the moment Stop was pressed: said as it is.
+				if (read().transcript === "done") return { status: "done" };
+				return read().cloud.phase === "running" ? { status: "stopped", stillRunning: true } : { status: "stopped" };
+			}
 			return out;
 		} finally {
 			stopCtl.current?.signal.removeEventListener("abort", onStop);
@@ -348,7 +368,7 @@ export function FullySearchableButton({
 				if (out.refused) return { status: "declined", reason: "signup" };
 				if (out.asked === "upgrade") return { status: "declined", reason: "upgrade" };
 				if (out.asked === "nothing") return { status: "done", reason: "alreadyDone" };
-				if (out.message) return { status: "failed", detail: labels.message(out.message) };
+				if (out.message) return { status: saidNoToDownload(out.message) ? "declined" : "failed", detail: labels.message(out.message) };
 				if (out.settled) {
 					await Promise.race([out.settled, new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }))]);
 					if (signal.aborted) return { status: "stopped" };
@@ -361,7 +381,10 @@ export function FullySearchableButton({
 					return undefined;
 				}
 				if (s.index === "done") return { settle: { status: "done" } };
-				const settle: SearchableOutcome = { status: s.indexSome ? "partial" : "failed", detail: s.indexNote ?? undefined };
+				// "Not now" to a model's download is the person's answer: said as that, not as passes that failed.
+				const settle: SearchableOutcome = s.indexDeclined
+					? { status: s.indexSome ? "partial" : "declined", detail: s.indexDeclined }
+					: { status: s.indexSome ? "partial" : "failed", detail: s.indexNote ?? undefined };
 				return { settle, holdMs: seen ? 2500 : 30_000 };
 			}, signal);
 			if (end === ABORTED) return isLocal ? { status: "stopped" } : { status: "stopped", stillRunning: true };
@@ -430,6 +453,7 @@ export function FullySearchableButton({
 			return { status: out.unread > 0 ? "partial" : "done", detail: note };
 		} catch (err) {
 			if (signal.aborted) return { status: "stopped" };
+			if (downloadConsentDeclined(err) === true) return { status: "declined", detail: (err as Error).message };
 			return { status: "failed", detail: err instanceof Error && err.message ? err.message : tc("writeFailed") };
 		} finally {
 			onCardsChanged?.();
@@ -453,6 +477,7 @@ export function FullySearchableButton({
 			return { status: out.notInSearch || out.waiting > 0 ? "partial" : "done", detail: meaningRunNote(tc, out) };
 		} catch (err) {
 			if (signal.aborted) return { status: "stopped" };
+			if (downloadConsentDeclined(err) === true) return { status: "declined", detail: (err as Error).message };
 			return { status: "failed", detail: err instanceof Error && err.message ? err.message : tc("meaning.failed") };
 		} finally {
 			onCardsChanged?.();
@@ -544,7 +569,14 @@ export function FullySearchableButton({
 		p?.id === "index" && p.action !== "check" && localJob
 			? `${labels.message(localJob.message)}${localJob.pct !== null ? ` · ${localJob.pct}%` : ""}`
 			: null;
-	const detail = run.detail ?? indexDetail;
+	// A job sent to another machine that none has taken yet: said here as the job queue says it, so the wait has a reason.
+	const waits = !isLocal && p && p.action !== "check" ? status?.waitingOn : undefined;
+	const waitDetail =
+		(waits && p ? (WAIT_PASSES[p.id] ?? []) : [])
+			.filter((pass) => waits?.[pass])
+			.map((pass) => t("waitingOnMachine", { pass: tv(`passes.${pass}` as never), machine: labels.label(waits?.[pass] ?? "") }))
+			.join(" ") || null;
+	const detail = run.detail ?? indexDetail ?? waitDetail;
 	const summary = run.results ? summarizeFullySearchable(run.results) : null;
 	const small = "rounded-md border border-border px-1.5 py-0.5 text-text-secondary hover:text-text-primary disabled:opacity-60";
 

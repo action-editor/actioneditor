@@ -315,6 +315,22 @@ test("each step is its single button's own press, not a second implementation", 
 	assert.doesNotMatch(button, /enqueueSourceVision|indexLocalSourceVision|findLocalSpeakers|transcribeMediaUrl|fetch\(/);
 });
 
+test("a download answered Not now is said as that, not as a step that failed", () => {
+	const button = read("packages/actioneditor-editor/editor/FullySearchableButton.tsx");
+	// The index reads the person's answer from why it stopped, in any language (lib/browser-ai/download-consent.ts).
+	assert.match(button, /downloadConsentDeclined\(new Error\(text \?\? ""\)\) === true/);
+	assert.match(button, /s\.indexDeclined\s*\? \{ status: s\.indexSome \? "partial" : "declined", detail: s\.indexDeclined \}/);
+	// The two cards steps load a model too.
+	assert.equal(button.match(/downloadConsentDeclined\(err\) === true\) return \{ status: "declined"/g)?.length, 2);
+	// A declined step leaves the run "not every step finished", and the steps after it still run.
+	assert.equal(summarizeFullySearchable([{ id: "index", status: "declined" }, { id: "meaning", status: "done" }]).headline, "some");
+});
+
+test("a transcript that finished as Stop was pressed is said as done", () => {
+	const button = read("packages/actioneditor-editor/editor/FullySearchableButton.tsx");
+	assert.match(button, /if \(out === ABORTED\) \{[^}]*read\(\)\.transcript === "done"\) return \{ status: "done" \}/);
+});
+
 test("only a press starts it, and it adds no polling, cron or channel", () => {
 	const button = read("packages/actioneditor-editor/editor/FullySearchableButton.tsx");
 	assert.match(button, /onClick=\{\(\) => void start\(\)\}/);

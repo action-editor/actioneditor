@@ -1053,6 +1053,7 @@
 			},
 			"stop": "Parar",
 			"stopping": "Parando…",
+			"waitingOnMachine": "{pass}: à espera de {machine}. Começa quando houver uma livre, e continua se você pressionar Parar ou fechar isto.",
 			"steps": {
 				"transcribe": "Transcrição",
 				"index": "Índice do vídeo",

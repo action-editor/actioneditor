@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { readVisionPasses } from "../lib/source/vision/enqueue";
+import { liveJobWaits, readVisionPasses, readVisionPassesAndWaits } from "../lib/source/vision/enqueue";
 import { visionPasses, visionProgress } from "../lib/source/vision/passes";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -73,6 +73,59 @@ test("a pass marked running with no live job reads as interrupted, and a live on
 	assert.equal(out.get("Campaign::a")?.captions, "skipped");
 	assert.equal(out.get("Campaign::b")?.index, "running");
 	assert.deepEqual(out.get("Campaign::never"), { index: "none", segments: "none", captions: "none" });
+});
+
+test("a running pass whose job no machine has taken says what it waits on, as the job queue does", async () => {
+	const was = process.env.JOB_EXPIRY_V2;
+	process.env.JOB_EXPIRY_V2 = "1";
+	try {
+		const old = new Date(Date.now() - 10 * 60_000).toISOString();
+		const fresh = new Date(Date.now() - 5_000).toISOString();
+		const file = (fileId: string) => ({ files: [{ provider: "Campaign", fileId }] });
+		const jobs = [
+			{ id: "j1", tool: "source_index_moments", status: "pending", created_at: old, args: file("a") },
+			// Just queued: the queue says nothing for the first minute.
+			{ id: "j2", tool: "source_index_moments", status: "pending", created_at: fresh, args: file("b") },
+			// A machine has it.
+			{ id: "j3", tool: "source_index_vision", status: "running", created_at: old, args: file("c") },
+			// Parked behind a live index run: it waits on that, not on a machine.
+			{ id: "j4", tool: "source_index_moments", status: "pending", created_at: old, args: { ...file("c"), __visionWait: "j3" } },
+		];
+		const waits = liveJobWaits(jobs);
+		assert.deepEqual(waits.get("Campaign::a"), { captions: "a vision machine" });
+		assert.equal(waits.get("Campaign::b"), undefined);
+		assert.equal(waits.get("Campaign::c"), undefined);
+
+		const db = fakeDb({
+			source_vision_index: [
+				{ provider: "Campaign", provider_file_id: "a", status: "done", moments_status: "running" },
+				// Its captions are done: a job still queued for them says nothing on the file.
+				{ provider: "Campaign", provider_file_id: "d", status: "running", moments_status: "done" },
+			],
+			mcp_jobs: [
+				jobs[0],
+				{ id: "j5", tool: "source_index_moments", status: "pending", created_at: old, args: file("d") },
+				{ id: "j6", tool: "source_index_vision", status: "running", created_at: old, args: file("d") },
+			],
+		});
+		const out = await readVisionPassesAndWaits(db.client, [
+			{ provider: "Campaign", fileId: "a" },
+			{ provider: "Campaign", fileId: "d" },
+		]);
+		assert.equal(out.passes.get("Campaign::a")?.captions, "running");
+		assert.deepEqual(out.waits.get("Campaign::a"), { captions: "a vision machine" });
+		assert.equal(out.waits.get("Campaign::d"), undefined);
+	} finally {
+		if (was === undefined) delete process.env.JOB_EXPIRY_V2;
+		else process.env.JOB_EXPIRY_V2 = was;
+	}
+});
+
+test("the status route hands the wait to the file, and the one button says it", () => {
+	assert.match(read("app/api/source-vision/status/route.ts"), /waitingOn \? \{ waitingOn \} : \{\}/);
+	const button = read("packages/actioneditor-editor/editor/FullySearchableButton.tsx");
+	assert.match(button, /t\("waitingOnMachine"/);
+	assert.match(button, /status\?\.waitingOn/);
 });
 
 test("settled files never read the job table", async () => {

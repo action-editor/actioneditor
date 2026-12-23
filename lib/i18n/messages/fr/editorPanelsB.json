@@ -1053,6 +1053,7 @@
 			},
 			"stop": "Arrêter",
 			"stopping": "Arrêt…",
+			"waitingOnMachine": "{pass} : en attente de {machine}. Cela démarre dès qu’une machine est libre, et continue si vous appuyez sur Arrêter ou fermez ceci.",
 			"steps": {
 				"transcribe": "Transcription",
 				"index": "Index de la vidéo",

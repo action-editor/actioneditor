@@ -1053,6 +1053,7 @@
 			},
 			"stop": "Stop",
 			"stopping": "Stopping…",
+			"waitingOnMachine": "{pass}: waiting on {machine}. It starts when one is free, and carries on if you press Stop or close this.",
 			"steps": {
 				"transcribe": "Transcript",
 				"index": "Video index",

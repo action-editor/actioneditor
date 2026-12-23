@@ -8,6 +8,7 @@ import { autoMediaAnalysisOn } from "@/lib/media/auto-analysis";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseManifest } from "@/lib/bulk-generate/source-parts";
 import { clearFilePeople } from "@/lib/source/store/people";
+import { queueMachineWait } from "@/lib/fleet/lane-liveness";
 import { isContainerFallbackEnabled } from "@/lib/mcp/fallback-policy";
 import { dispatchBrowserJob, userTabCanRun } from "@/lib/mcp/relay";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
@@ -29,7 +30,7 @@ import {
 import { listSegmentStatuses, markSegmentError, markSegmentRunning, type SegmentModel } from "./segments";
 import { isAudioOnlyFile, isImageFile, isVideoFile } from "./files";
 import { listSpeakerStates, markSpeakersStatus } from "./speakers";
-import type { SourceVisionFileRef, VisionPasses, VisionPassState, WorkerVisionIndexResult } from "./types";
+import type { SourceVisionFileRef, VisionPasses, VisionPassState, VisionPassWaits, WorkerVisionIndexResult } from "./types";
 
 export { isAudioOnlyFile } from "./files";
 
@@ -134,24 +135,55 @@ export function indexSettled(
 const LIVE_JOBS_PAGE = 1000;
 const LIVE_JOBS_MAX_PAGES = 20;
 
+type LiveIndexJob = { id?: unknown; tool?: unknown; args?: unknown; status?: unknown; created_at?: unknown };
+
+const PASS_OF_TOOL: Record<string, keyof VisionPasses> = {
+	source_index_vision: "index",
+	source_index_segments: "segments",
+	source_index_moments: "captions",
+	source_index_speakers: "speakers",
+};
+
+/**
+ * Per file, the passes whose job is still waiting for a machine, with the
+ * job queue's own words for what it waits on (queueMachineWait: nothing for
+ * the first minute, or for a job parked behind a live one).
+ */
+export function liveJobWaits(jobs: LiveIndexJob[], now = Date.now()): Map<string, VisionPassWaits> {
+	const out = new Map<string, VisionPassWaits>();
+	const siblings = jobs.map((j) => ({ id: String(j.id ?? ""), status: String(j.status ?? "") }));
+	for (const job of jobs) {
+		const pass = typeof job.tool === "string" ? PASS_OF_TOOL[job.tool] : undefined;
+		if (!pass || job.status !== "pending" || typeof job.created_at !== "string") continue;
+		const args = job.args && typeof job.args === "object" && !Array.isArray(job.args) ? (job.args as Record<string, unknown>) : null;
+		const machine = queueMachineWait({ tool: job.tool as string, status: "pending", args, createdAt: job.created_at }, siblings, now);
+		if (!machine) continue;
+		for (const f of fileRefs(job.args)) {
+			const key = `${f.provider}::${f.fileId}`;
+			out.set(key, { ...out.get(key), [pass]: machine });
+		}
+	}
+	return out;
+}
+
 async function loadLiveIndexKeys(
 	supabase: SupabaseClient,
-): Promise<{ vision: Set<string>; segments: Set<string>; moments: Set<string>; speakers: Set<string> }> {
+): Promise<{ vision: Set<string>; segments: Set<string>; moments: Set<string>; speakers: Set<string>; waits: Map<string, VisionPassWaits> }> {
 	// Paged by id: with a job per file per pass (lib/source/vision/batch.ts)
 	// the live index jobs can outgrow one 1000-row PostgREST answer.
-	const jobs: Array<{ id?: unknown; tool?: unknown; args?: unknown }> = [];
+	const jobs: LiveIndexJob[] = [];
 	let after: string | null = null;
 	for (let page = 0; page < LIVE_JOBS_MAX_PAGES; page++) {
 		let query = supabase
 			.from("mcp_jobs")
-			.select("id, tool, args")
+			.select("id, tool, args, status, created_at")
 			.in("tool", ["source_index_vision", "source_index_segments", "source_index_moments", "source_index_speakers"])
 			.in("status", ["pending", "running", "paused"])
 			.order("id", { ascending: true })
 			.limit(LIVE_JOBS_PAGE);
 		if (after) query = query.gt("id", after);
 		const { data } = await query;
-		const rows = (data ?? []) as Array<{ id?: unknown; tool?: unknown; args?: unknown }>;
+		const rows = (data ?? []) as LiveIndexJob[];
 		jobs.push(...rows);
 		const last = rows[rows.length - 1]?.id;
 		if (rows.length < LIVE_JOBS_PAGE || typeof last !== "string") break;
@@ -162,6 +194,7 @@ async function loadLiveIndexKeys(
 		segments: liveJobFileKeys(jobs, "source_index_segments"),
 		moments: liveJobFileKeys(jobs, "source_index_moments"),
 		speakers: liveJobFileKeys(jobs, "source_index_speakers"),
+		waits: liveJobWaits(jobs),
 	};
 }
 
@@ -179,13 +212,22 @@ export async function readVisionPasses(
 	supabase: SupabaseClient,
 	files: Array<{ provider: string; fileId: string }>,
 ): Promise<Map<string, VisionPasses>> {
+	return (await readVisionPassesAndWaits(supabase, files)).passes;
+}
+
+/** readVisionPasses, and for each file the running passes still waiting for a machine (from the same read of the live jobs). */
+export async function readVisionPassesAndWaits(
+	supabase: SupabaseClient,
+	files: Array<{ provider: string; fileId: string }>,
+): Promise<{ passes: Map<string, VisionPasses>; waits: Map<string, VisionPassWaits> }> {
 	const out = new Map<string, VisionPasses>();
-	if (!files.length) return out;
+	const waits = new Map<string, VisionPassWaits>();
+	if (!files.length) return { passes: out, waits };
 	const { data, error } = await supabase
 		.from("source_vision_index")
 		.select("provider, provider_file_id, status, moments_status, speakers_status")
 		.in("provider_file_id", [...new Set(files.map((f) => f.fileId))]);
-	if (error) return out;
+	if (error) return { passes: out, waits };
 	const rows = new Map(
 		((data ?? []) as Array<Record<string, unknown>>).map((r) => [`${r.provider}::${r.provider_file_id}`, r]),
 	);
@@ -210,17 +252,27 @@ export async function readVisionPasses(
 	);
 	const live = anyRunning
 		? await loadLiveIndexKeys(supabase)
-		: { vision: new Set<string>(), segments: new Set<string>(), moments: new Set<string>(), speakers: new Set<string>() };
+		: {
+				vision: new Set<string>(),
+				segments: new Set<string>(),
+				moments: new Set<string>(),
+				speakers: new Set<string>(),
+				waits: new Map<string, VisionPassWaits>(),
+			};
 	for (const p of raw) {
-		out.set(p.key, {
+		const passes: VisionPasses = {
 			index: liveState(p.index, p.key, live.vision),
 			segments: liveState(p.segments, p.key, live.segments),
 			captions: liveState(p.captions, p.key, live.moments),
 			// Shown once it has run or been asked for; files indexed before it existed are not "partial" for it.
 			...(p.speakers !== "none" ? { speakers: liveState(p.speakers, p.key, live.speakers) } : {}),
-		});
+		};
+		out.set(p.key, passes);
+		// Only for a pass this file shows as running: a job queued for a pass already done says nothing here.
+		const waiting = Object.entries(live.waits.get(p.key) ?? {}).filter(([pass]) => passes[pass as keyof VisionPasses] === "running");
+		if (waiting.length) waits.set(p.key, Object.fromEntries(waiting));
 	}
-	return out;
+	return { passes: out, waits };
 }
 
 /**

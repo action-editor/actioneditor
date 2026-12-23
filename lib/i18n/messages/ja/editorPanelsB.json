@@ -1053,6 +1053,7 @@
 			},
 			"stop": "停止",
 			"stopping": "停止中…",
+			"waitingOnMachine": "{pass}：{machine}を待っています。空きができると始まり、停止を押したりここを閉じたりしても続きます。",
 			"steps": {
 				"transcribe": "文字起こし",
 				"index": "動画のインデックス",

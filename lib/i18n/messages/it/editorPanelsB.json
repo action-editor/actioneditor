@@ -1053,6 +1053,7 @@
 			},
 			"stop": "Ferma",
 			"stopping": "Arresto…",
+			"waitingOnMachine": "{pass}: in attesa di {machine}. Parte quando una è libera, e continua anche se premi Interrompi o chiudi questa finestra.",
 			"steps": {
 				"transcribe": "Trascrizione",
 				"index": "Indice del video",

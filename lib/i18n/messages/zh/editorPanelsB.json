@@ -1053,6 +1053,7 @@
 			},
 			"stop": "停止",
 			"stopping": "正在停止…",
+			"waitingOnMachine": "{pass}：正在等待{machine}。有空闲的机器时就会开始，按下停止或关闭此窗口后仍会继续。",
 			"steps": {
 				"transcribe": "转录",
 				"index": "视频索引",

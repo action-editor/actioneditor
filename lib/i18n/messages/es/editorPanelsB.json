@@ -1053,6 +1053,7 @@
 			},
 			"stop": "Detener",
 			"stopping": "Deteniendo…",
+			"waitingOnMachine": "{pass}: esperando {machine}. Empieza cuando haya una libre, y continúa aunque pulses Detener o cierres esto.",
 			"steps": {
 				"transcribe": "Transcripción",
 				"index": "Índice del video",

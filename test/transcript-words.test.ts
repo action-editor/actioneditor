@@ -851,6 +851,54 @@ for (const mode of ["late", "exact"] as const) {
 	});
 }
 
+test("Stop while Whisper is on a chunk ends the run there: that chunk is not kept and no later one starts", async () => {
+	const { transcribeMediaUrl } = await import("../lib/transcript/browser");
+	const isAbort = (err: unknown) => err instanceof Error && err.name === "AbortError";
+
+	// Three chunks; Stop is pressed while the second is being heard.
+	const stop = new AbortController();
+	const hear = standIn(SAID, () => 0);
+	const tab = installTab(116, (slice) => {
+		if (slice.call === 1) stop.abort();
+		return hear(slice);
+	});
+	const saved: number[] = [];
+	await assert.rejects(
+		transcribeMediaUrl({
+			url: "blob:synthetic",
+			mediaType: "audio",
+			signal: stop.signal,
+			onChunkComplete: (cp) => {
+				saved.push(cp.chunksDone);
+			},
+		}),
+		isAbort,
+	);
+	assert.deepEqual(saved, [1], "the chunk finished before Stop is kept, the one Stop interrupted is not");
+	assert.equal(tab.calls.length, 2, "no chunk starts after Stop");
+
+	// A short file is one chunk: Stop during it leaves no transcript at all.
+	const stopShort = new AbortController();
+	const short = installTab(20, (slice) => {
+		stopShort.abort();
+		return hear(slice);
+	});
+	const savedShort: number[] = [];
+	await assert.rejects(
+		transcribeMediaUrl({
+			url: "blob:synthetic",
+			mediaType: "audio",
+			signal: stopShort.signal,
+			onChunkComplete: (cp) => {
+				savedShort.push(cp.chunksDone);
+			},
+		}),
+		isAbort,
+	);
+	assert.deepEqual(savedShort, []);
+	assert.equal(short.calls.length, 1);
+});
+
 test("split parts merge by the same join (mergeTranscriptParts)", async () => {
 	const { mergeTranscriptParts } = await import("../lib/transcript/browser");
 	const doc = (words: Word[], duration: number) => ({ model: "m", language: "en", text: texts(words), words, duration_sec: duration });
