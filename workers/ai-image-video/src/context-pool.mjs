@@ -26,6 +26,7 @@ import { chmod, cp, mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { userIdFromAuthorizeUrl } from "./authorize-user.mjs";
 import { missedPingLimit, readActiveJobs } from "./page-active-jobs.mjs";
+import { withTimeout } from "./with-timeout.mjs";
 import { chromeIgnoreHttpsErrors } from "./box-guards.mjs";
 import { killProfileBrowsers } from "./chrome-orphans.mjs";
 import { config, chromeArgs, chromeLaunchEnv } from "./config.mjs";
@@ -41,6 +42,9 @@ import { nvidiaVramMiB, tierTextModel } from "./llm-tier.mjs";
  * browser is reported unready before the watchdog restarts the container.
  */
 const UNREADY_AFTER_FAILURES = 2;
+
+/** How long a page may take to save itself before a close gives up on it. */
+const PARK_TIMEOUT_MS = 60_000;
 
 /**
  * One line per page/context lifecycle step, so the controller log
@@ -446,6 +450,11 @@ export class ContextPool {
 	 * ticks). A briefly-busy page is tolerated for `maxMissedPings` cycles before
 	 * recycling. Tracks a browser-wide failure streak so the controller can
 	 * restart the container when Chrome is wedged. Returns a small summary.
+	 *
+	 * Only a context that was really closed counts as reaped. On 2026-12-23 a
+	 * CPU Space's page was busy transcribing: every close was skipped, every skip
+	 * counted as a failed check, and after three the controller exited. A Space
+	 * does not restart itself, so it stayed down until its owner restarted it.
 	 */
 	async runHealthCheck(timeoutMs) {
 		let healthy = 0;
@@ -453,8 +462,7 @@ export class ContextPool {
 		for (const [uid, e] of [...this.entries]) {
 			if (e.page.isClosed()) {
 				if (e.pinned) continue;
-				await this.close(uid);
-				reaped++;
+				if (await this.close(uid)) reaped++;
 				continue;
 			}
 			if (await this._ping(e, timeoutMs)) {
@@ -470,9 +478,12 @@ export class ContextPool {
 					console.warn(
 						`[watchdog] ctx ${uid} is running a stale bundle and has stopped claiming jobs — recycling`,
 					);
-					await this.close(uid);
-					reaped++;
-					continue;
+					// A page that would not save keeps its slot: it answered, so it
+					// counts as healthy, never as a failed check.
+					if (await this.close(uid)) {
+						reaped++;
+						continue;
+					}
 				}
 				healthy++;
 				continue;
@@ -494,8 +505,11 @@ export class ContextPool {
 				console.warn(
 					`[watchdog] ctx ${uid} unresponsive (${e.missedPings} missed pings) — recycling`,
 				);
-				await this.close(uid);
-				reaped++;
+				// Forced: a page that answers nothing cannot save or report its
+				// jobs, and asking it first left the slot held (close skipped)
+				// while each skip counted as a failed check. The site retries the
+				// job it held once its check-ins stop (lib/mcp/job-staleness.ts).
+				if (await this.close(uid, { force: true })) reaped++;
 			}
 		}
 
@@ -851,17 +865,22 @@ export class ContextPool {
 			if (page && page !== entry.page && !page.isClosed()) pages.push(page);
 		}
 		for (const page of pages) {
+			// Timed: a page that does not answer counts as busy and keeps its
+			// slot, so a hung page never holds the caller (the drain tick, the
+			// idle sweep). The watchdog closes that one by force.
 			let active = 0;
 			try {
-				active = await page.evaluate(() => window.__workerActiveJobs || 0);
+				active = (await readActiveJobs(page)).count;
 			} catch {
 				active = 0;
 			}
 			if (active > 0) return false;
 			let parked = true;
 			try {
-				parked = await page.evaluate(() =>
-					window.__parkSession ? window.__parkSession() : true,
+				parked = await withTimeout(
+					page.evaluate(() => (window.__parkSession ? window.__parkSession() : true)),
+					PARK_TIMEOUT_MS,
+					"page park",
 				);
 			} catch {
 				parked = false;
@@ -871,9 +890,10 @@ export class ContextPool {
 		return true;
 	}
 
+	/** True when the context was closed (or was already gone); false when the close was skipped. */
 	async close(userId, { force = false } = {}) {
 		const entry = this.entries.get(userId);
-		if (!entry) return;
+		if (!entry) return true;
 		poolEvent("close", {
 			userId,
 			force,
@@ -890,21 +910,22 @@ export class ContextPool {
 				console.warn(
 					`[ctx:${userId}] close skipped — export in progress or the page did not save`,
 				);
-				return;
+				return false;
 			}
 		}
 		if (entry.pinned && !force) {
 			console.warn(`[ctx:${userId}] close skipped — pinned (live compositor)`);
-			return;
+			return false;
 		}
 		this.entries.delete(userId);
 		try {
+			let closeTimer;
 			await Promise.race([
 				entry.context.close(),
-				new Promise((_, reject) =>
-					setTimeout(() => reject(new Error("close timed out after 15s")), 15_000),
-				),
-			]);
+				new Promise((_, reject) => {
+					closeTimer = setTimeout(() => reject(new Error("close timed out after 15s")), 15_000);
+				}),
+			]).finally(() => clearTimeout(closeTimer));
 		} catch (e) {
 			console.warn(`[ctx:${userId}] close error:`, e?.message ?? e);
 		}
@@ -912,6 +933,24 @@ export class ContextPool {
 		this.reapOrphans();
 		// Leave the profile dir on disk so the next launch reuses the warm cache.
 		console.log(`[ctx:${userId}] closed (pool size ${this.entries.size})`);
+		return true;
+	}
+
+	/**
+	 * What the watchdog does about a wedged browser on a host that does not
+	 * start the container again after an exit (a person's own Space): close
+	 * every context by force and kill what is left of Chrome, so the next job
+	 * opens a fresh one. Returns how many contexts were closed.
+	 */
+	async recoverInPlace() {
+		const open = this.entries.size;
+		poolEvent("recover-in-place", { contexts: open });
+		for (const uid of [...this.entries.keys()]) {
+			await this.close(uid, { force: true });
+		}
+		this.reapOrphans();
+		this.consecutiveHealthFailures = 0;
+		return open;
 	}
 
 	async sweepIdle() {

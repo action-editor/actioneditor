@@ -9,6 +9,9 @@
  * - WORKER_IDLE_EXIT_MS: after this long with no Chrome page, Chrome job or
  *   Comfy work, run WORKER_IDLE_EXIT_CMD (a RunPod pod asks /api/worker/own-cloud-idle) and
  *   exit 0, which boot.mjs does not relaunch.
+ * - OWN_CLOUD_HOST (set by the Space/Modal image): the host does not start the
+ *   container again after an exit, so a wedged browser is recovered in place
+ *   (exitRestartsBox).
  */
 
 import { spawnSync } from "node:child_process";
@@ -28,6 +31,17 @@ export function cpuEditorEnabled(env = process.env) {
 export function editorGpuPass(gateStatus, env = process.env) {
 	if (gateStatus === "pass") return true;
 	return cpuEditorEnabled(env) && gateStatus === "not-applicable";
+}
+
+/**
+ * Whether exiting brings up a fresh container. Salad and our rented boxes do
+ * that. A person's own Space does not: it shows "Runtime error" and stays down
+ * until its owner restarts it (2026-12-23), so the watchdog there closes
+ * Chrome and carries on instead of exiting.
+ * @param {Env} [env]
+ */
+export function exitRestartsBox(env = process.env) {
+	return String(env.OWN_CLOUD_HOST ?? "").trim() === "";
 }
 
 /**

@@ -98,7 +98,7 @@ import {
 } from "./comfy-prefetch.mjs";
 import { comfyCodeReady, getComfyInstallStatus, llmOnlyBox, llmOnlySettled, startComfyInstall } from "./comfy-install.mjs";
 import { localRuntimeRev, maybeApplyRuntimePack } from "./runtime-pack.mjs";
-import { editorGpuPass, idleExitDue, idleExitMs, runIdleExitCmd } from "./own-cloud.mjs";
+import { editorGpuPass, exitRestartsBox, idleExitDue, idleExitMs, runIdleExitCmd } from "./own-cloud.mjs";
 import { ensureTextOcrWeights } from "./text-ocr.mjs";
 import {
 	getLivestreamMode,
@@ -1918,6 +1918,15 @@ async function main() {
 					console.error(
 						`[watchdog] browser wedged (${r.consecutiveHealthFailures} consecutive failures) but a stream is live — not exiting`,
 					);
+					return;
+				}
+				if (!exitRestartsBox()) {
+					// Nothing starts this container again (a person's own Space): an
+					// exit would leave it down, with its owner's jobs waiting on it.
+					console.error(
+						`[watchdog] browser wedged (${r.consecutiveHealthFailures} consecutive failures) — closing Chrome and carrying on (this host does not restart itself)`,
+					);
+					await pool.recoverInPlace().catch((e) => console.warn("[watchdog] recovery failed:", e?.message ?? e));
 					return;
 				}
 				console.error(

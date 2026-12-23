@@ -6,10 +6,12 @@ import { ownersHeldToDedicated } from "../lib/fleet/dedicated";
 import {
 	holdArgs,
 	isOwnCloudProvider,
+	OWN_CLOUD_UNCLAIMED_MS,
 	OWN_CLOUD_WAIT_ARG,
 	OWN_CLOUD_WAIT_MS,
 	ownCloudControlBase,
 	ownCloudHoldExpired,
+	ownCloudHoldUnclaimed,
 	ownCloudInstanceId,
 	ownCloudMachineUp,
 	releaseHold,
@@ -65,6 +67,24 @@ test("hold pins, marks the time, and release gives the job back with its session
 	assert.equal(back.__sessionId, "s1");
 	assert.equal(back.__workerOnly, true);
 	assert.equal(back.text, "hi");
+});
+
+test("a machine that is up but claims nothing gives its held job back; one busy on another job keeps it", () => {
+	const held = holdArgs({}, "hfspace-u1", NOW);
+	const late = NOW + OWN_CLOUD_UNCLAIMED_MS;
+	// Longer than the wait for a machine that is down.
+	assert.ok(OWN_CLOUD_UNCLAIMED_MS > OWN_CLOUD_WAIT_MS);
+	assert.equal(ownCloudHoldUnclaimed(held, late - 1, null), false);
+	assert.equal(ownCloudHoldUnclaimed(held, late, null), true);
+	// It checked in on a job a minute ago: the held job waits its turn.
+	assert.equal(ownCloudHoldUnclaimed(held, late, late - 60_000), false);
+	// Its last job write is as old as the wait: nothing is running there.
+	assert.equal(ownCloudHoldUnclaimed(held, late, late - OWN_CLOUD_UNCLAIMED_MS), true);
+	assert.equal(ownCloudHoldUnclaimed({}, late, null), false);
+	const sweep = readFileSync(join(process.cwd(), "lib/fleet/own-cloud.ts"), "utf8");
+	assert.match(sweep, /if \(up && instanceId && ownCloudHoldExpired\(args, now, OWN_CLOUD_UNCLAIMED_MS\)\)/);
+	// A failed read of the machine's jobs gives nothing back.
+	assert.match(sweep, /if \(error\) return now;/);
 });
 
 test("machine up needs ready/degraded, enabled and a fresh heartbeat", () => {

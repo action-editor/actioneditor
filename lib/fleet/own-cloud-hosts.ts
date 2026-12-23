@@ -86,6 +86,30 @@ export function ownCloudHoldExpired(
 	return now - since >= waitMs;
 }
 
+/**
+ * How long a job may stay held for a machine that is up and has not touched a
+ * job in that time. A machine that checks in but claims nothing (its page slot
+ * taken by something else, a browser that will not open) would otherwise keep
+ * its owner's jobs pending for good: only a machine that is down gave them back.
+ */
+export const OWN_CLOUD_UNCLAIMED_MS = 10 * 60_000;
+
+/**
+ * The machine is up, but the job has been held this long and the machine has
+ * worked on nothing meanwhile (`lastJobActivityAt`: the newest write to any job
+ * it holds or held, null for none). A machine busy on another job keeps the
+ * hold: the job waits its turn there.
+ */
+export function ownCloudHoldUnclaimed(
+	args: Record<string, unknown> | null | undefined,
+	now: number,
+	lastJobActivityAt: number | null,
+	waitMs = OWN_CLOUD_UNCLAIMED_MS,
+): boolean {
+	if (!ownCloudHoldExpired(args, now, waitMs)) return false;
+	return lastJobActivityAt == null || now - lastJobActivityAt >= waitMs;
+}
+
 /** Args with the hold removed; the rest (session, workerOnly) stays. */
 export function releaseHold(args: Record<string, unknown>): Record<string, unknown> {
 	const { __instanceId: _pin, instanceId: _named, [OWN_CLOUD_WAIT_ARG]: _since, ...rest } = args;

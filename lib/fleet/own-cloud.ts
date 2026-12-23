@@ -28,10 +28,12 @@ import {
 	holdArgs,
 	isOwnCloudHost,
 	OWN_CLOUD_HOSTS,
+	OWN_CLOUD_UNCLAIMED_MS,
 	OWN_CLOUD_WAIT_ARG,
 	OWN_CLOUD_WAKE_EVERY_MS,
 	ownCloudControlBase,
 	ownCloudHoldExpired,
+	ownCloudHoldUnclaimed,
 	ownCloudMachineUp,
 	type OwnCloudHost,
 	releaseHold,
@@ -436,8 +438,62 @@ export function ownCloudAppBaseUrl(env: Record<string, string | undefined> = pro
 }
 
 /**
- * Cron: wake machines whose held jobs still wait, and give back to our cloud
- * the jobs whose hold ran out (the plan gate then decides, as for anyone).
+ * The newest write to any job the machine holds or held within the unclaimed
+ * window (a running job's check-in, a finished job's result), epoch ms; null
+ * for none. A failed read counts as activity now, so nothing is given back on it.
+ */
+async function lastJobActivityAt(
+	supabase: ServiceClient,
+	userId: string,
+	instanceId: string,
+	now: number,
+): Promise<number | null> {
+	try {
+		const { data, error } = await supabase
+			.from("mcp_jobs")
+			.select("updated_at")
+			.eq("user_id", userId)
+			.eq("instance_id", instanceId)
+			.gte("updated_at", new Date(now - OWN_CLOUD_UNCLAIMED_MS).toISOString())
+			.order("updated_at", { ascending: false })
+			.limit(1);
+		if (error) return now;
+		const at = Date.parse(String((data?.[0] as { updated_at?: string } | undefined)?.updated_at ?? ""));
+		return Number.isFinite(at) ? at : null;
+	} catch {
+		return now;
+	}
+}
+
+/** Whether a held job waits on another live job of its owner (a prerequisite, the render lane): its turn has not come. */
+async function heldBehindLiveJob(
+	supabase: ServiceClient,
+	row: { id: unknown; user_id: string; tool?: unknown; args: Record<string, unknown>; created_at?: unknown; updated_at?: unknown },
+): Promise<boolean> {
+	try {
+		// Imported here: job-staleness imports this file for a retry's hold.
+		const { waitingOnLiveJob } = await import("@/lib/mcp/job-staleness");
+		return await waitingOnLiveJob(supabase as never, {
+			id: String(row.id),
+			user_id: row.user_id,
+			tool: String(row.tool ?? ""),
+			args: row.args,
+			attempts: null,
+			progress: null,
+			status: "pending",
+			created_at: typeof row.created_at === "string" ? row.created_at : undefined,
+			updated_at: String(row.updated_at ?? row.created_at ?? ""),
+		});
+	} catch {
+		return true;
+	}
+}
+
+/**
+ * Upkeep: wake machines whose held jobs still wait, and give back to our cloud
+ * the jobs whose hold ran out (the plan gate then decides, as for anyone): after
+ * OWN_CLOUD_WAIT_MS with the machine down, or after OWN_CLOUD_UNCLAIMED_MS with
+ * it up but working on nothing.
  */
 export async function sweepOwnCloudHolds(
 	supabase: ServiceClient,
@@ -445,11 +501,12 @@ export async function sweepOwnCloudHolds(
 ): Promise<{ held: number; released: number; woken: number }> {
 	const { data } = await supabase
 		.from("mcp_jobs")
-		.select("id, user_id, args")
+		.select("id, user_id, tool, args, created_at, updated_at")
 		.eq("status", "pending")
 		.not(`args->>${OWN_CLOUD_WAIT_ARG}`, "is", null)
 		.limit(200);
 	const rows = data ?? [];
+	const activity = new Map<string, number | null>();
 	let released = 0;
 	let woken = 0;
 	const wokenUsers = new Set<string>();
@@ -466,6 +523,27 @@ export async function sweepOwnCloudHolds(
 				.eq("id", row.id)
 				.eq("status", "pending");
 			if (!error) released++;
+			continue;
+		}
+		// Up, yet it has claimed nothing for the whole wait and this job is not
+		// waiting behind another: the job would sit pending for as long as the
+		// machine keeps checking in.
+		if (up && instanceId && ownCloudHoldExpired(args, now, OWN_CLOUD_UNCLAIMED_MS)) {
+			if (!activity.has(instanceId)) activity.set(instanceId, await lastJobActivityAt(supabase, userId, instanceId, now));
+			if (
+				ownCloudHoldUnclaimed(args, now, activity.get(instanceId) ?? null) &&
+				!(await heldBehindLiveJob(supabase, { ...row, user_id: userId, args }))
+			) {
+				const { error } = await supabase
+					.from("mcp_jobs")
+					.update({ args: releaseHold(args), updated_at: new Date(now).toISOString() })
+					.eq("id", row.id)
+					.eq("status", "pending");
+				if (!error) {
+					released++;
+					console.warn(`[own-cloud] ${instanceId} is up but claimed nothing in ${Math.round(OWN_CLOUD_UNCLAIMED_MS / 60_000)} min; job ${row.id} given back`);
+				}
+			}
 			continue;
 		}
 		if (!up && !wokenUsers.has(userId)) {
