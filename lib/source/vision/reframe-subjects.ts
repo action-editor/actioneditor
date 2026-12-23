@@ -10,12 +10,71 @@
  */
 
 import type { SubjectHint } from "@actioneditor/core/ai/reframe-shots";
-import { groupStills } from "./box-motion";
-import type { DetailBox, VisionDetailRows, VisionOverview } from "./details-shape";
-import { buildShots, canFollowTalking, cutAt, speakerCuts, speakerFace, speakerIsThumbnail } from "./speaker-shots";
+import { groupStills, type Still, sameSubject } from "./box-motion";
+import type { DetailBox, DetailFace, VisionDetailRows, VisionOverview } from "./details-shape";
+import { buildShots, canFollowTalking, cutAt, type SpeakerHeld, speakerCuts, THUMBNAIL_SHARE } from "./speaker-shots";
 
 /** Read this far past each end of the clip, so the voice and the still in force at its first frame are there. */
 const EDGE_SEC = 6;
+/** Stills further apart than this are not one run: a voice's face is not carried across the gap. */
+const CARRY_GAP_SEC = 2;
+/** A small face whose middle is this close to a side (or to the top or bottom) is a tile of a screen share. */
+const TILE_EDGE_X = 0.15;
+const TILE_EDGE_Y = 0.12;
+
+/**
+ * The who-is-talking pass matches a voice to a face on the stills where it is
+ * sure, so in one shot a person is labelled on some stills and not on others.
+ * This carries a voice's label along the same face (same place and size from
+ * one still to the next, both ways) to the stills in between, and stops where
+ * the face is gone: a cut. A face another voice has is left alone.
+ */
+export function carrySpeakerLabels(stills: ReadonlyArray<Still<DetailFace>>): Array<Still<DetailFace>> {
+	const out = stills.map((s) => ({ t: s.t, rows: s.rows.map((r) => ({ ...r })) }));
+	const pass = (order: number[]) => {
+		const last = new Map<number, { t: number; box: DetailBox }>();
+		for (const i of order) {
+			const still = out[i];
+			for (const [voice, held] of [...last]) {
+				if (Math.abs(still.t - held.t) > CARRY_GAP_SEC) {
+					last.delete(voice);
+					continue;
+				}
+				if (still.rows.some((r) => r.speaker === voice)) continue;
+				const same = still.rows.find((r) => r.speaker == null && sameSubject(r.box, held.box));
+				if (same) same.speaker = voice;
+				else last.delete(voice);
+			}
+			for (const row of still.rows) if (row.speaker != null) last.set(row.speaker, { t: still.t, box: row.box });
+		}
+	};
+	const forward = out.map((_, i) => i);
+	pass(forward);
+	pass([...forward].reverse());
+	return out;
+}
+
+/**
+ * The talking face to frame on one still. A reframed video's window is as tall
+ * as the picture, so a small face in a wide shot is still worth centring on;
+ * only a small face at the picture's edge (a screen share's tile) shows whole.
+ */
+export function talkingFace(
+	rows: ReadonlyArray<{ box: DetailBox; speaker?: number | null }>,
+	voice: number | null,
+	frameWidth: number,
+	frameHeight: number,
+): SpeakerHeld {
+	if (voice == null) return { box: null, whole: false };
+	const own = rows.filter((r) => r.speaker === voice).sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height);
+	const box = own[0]?.box;
+	if (!box) return { box: null, whole: false };
+	if (box.width >= frameWidth * THUMBNAIL_SHARE) return { box, whole: false };
+	const cx = (box.x + box.width / 2) / frameWidth;
+	const cy = (box.y + box.height / 2) / frameHeight;
+	const tile = cx < TILE_EDGE_X || cx > 1 - TILE_EDGE_X || cy < TILE_EDGE_Y || cy > 1 - TILE_EDGE_Y;
+	return tile ? { box: null, whole: true } : { box, whole: false };
+}
 
 /**
  * The hints for a clip window from a page of index rows. `frame` is the size
@@ -36,8 +95,10 @@ export function talkingHints(
 	const scaled = (box: DetailBox | null) =>
 		box ? { x: box.x * sx, y: box.y * sy, width: box.width * sx, height: box.height * sy } : null;
 
-	const stills = groupStills(rows.faces);
-	const cuts = speakerCuts(buildShots(rows.turns ?? []), stills, frameWidth);
+	const stills = carrySpeakerLabels(groupStills(rows.faces));
+	const faceOf = (faces: ReadonlyArray<{ box: DetailBox; speaker?: number | null }>, voice: number) =>
+		talkingFace(faces, voice, frameWidth, frameHeight);
+	const cuts = speakerCuts(buildShots(rows.turns ?? []), stills, frameWidth, faceOf);
 	if (!cuts.length) return [];
 
 	const hints: SubjectHint[] = [];
@@ -58,8 +119,7 @@ export function talkingHints(
 		if (still.t <= opts.startSec || still.t >= opts.endSec) continue;
 		const cut = cutAt(cuts, still.t);
 		if (!cut || cut.voice == null) continue;
-		const box = speakerFace(still.rows, cut.voice, frameWidth);
-		const whole = !box && speakerIsThumbnail(still.rows, cut.voice, frameWidth);
+		const { box, whole } = faceOf(still.rows, cut.voice);
 		if (!box && !whole) continue;
 		hints.push({ time: still.t - opts.startSec, box: scaled(box), ...(whole ? { whole: true } : {}) });
 	}

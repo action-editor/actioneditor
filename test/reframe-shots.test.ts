@@ -16,7 +16,8 @@ import {
 } from "../packages/actioneditor-core/src/ai/reframe-shots";
 import { subsampleReframeKeyframes } from "../lib/editor/automation";
 import { chooseFraming, describeFraming } from "../lib/bulk-generate/reframe-framing";
-import { talkingHints } from "../lib/source/vision/reframe-subjects";
+import { carrySpeakerLabels, talkingFace, talkingHints } from "../lib/source/vision/reframe-subjects";
+import { groupStills } from "../lib/source/vision/box-motion";
 
 const face = (x: number, y = 300, size = 200): ShotFace => ({ x, y, width: size, height: size, confidence: 0.9 });
 /** A 1920×1080 source cut to 9:16: the window is 607.5 wide. */
@@ -225,6 +226,64 @@ test("index rows become hints in the video's own pixels, clip time", () => {
 	assert.deepEqual(talkingHints({ faces, turns: [] }, null, { startSec: 5, endSec: 20, videoWidth: 1920, videoHeight: 1080 }), []);
 	const unmatched = faces.map((f) => ({ tSec: f.tSec, box: f.box }));
 	assert.deepEqual(talkingHints({ faces: unmatched, turns }, null, { startSec: 5, endSec: 20, videoWidth: 1920, videoHeight: 1080 }), []);
+});
+
+test("a wide shot whose speaker is labelled on only some stills is still framed on the speaker", () => {
+	// The pattern of a real interview (1280×720): a close-up of the speaker, then a wide shot of two people
+	// where the who-is-talking pass labelled her small face on some stills and not on others.
+	const labelled = new Set([147.5, 148, 148.5, 149, 150.5, 152.5, 156.5, 158, 158.5, 160, 160.5, 161, 161.5, 162, 162.5, 163, 163.5, 168, 168.5, 169.5, 170]);
+	const faces: Array<{ tSec: number; box: { x: number; y: number; width: number; height: number }; speaker?: number }> = [];
+	for (let t = 117; t <= 177; t += 0.5) {
+		if (t < 123.5 || t >= 172) faces.push({ tSec: t, box: { x: 450, y: 100, width: 176, height: 240 } });
+		else if (t < 147.5) faces.push({ tSec: t, box: { x: 710, y: 90, width: 160, height: 226 }, speaker: 0 });
+		else {
+			faces.push({ tSec: t, box: { x: 337, y: 174, width: 37, height: 53 } });
+			faces.push({ tSec: t, box: { x: 892, y: 171, width: 41, height: 61 }, ...(labelled.has(t) ? { speaker: 0 } : {}) });
+			faces.push({ tSec: t, box: { x: 973, y: 26, width: 40, height: 48 } });
+		}
+	}
+	const turns = [
+		{ voice: 1, start: 110.5, end: 122.5 },
+		{ voice: 0, start: 123.2, end: 170.7 },
+		{ voice: 2, start: 171.9, end: 182 },
+	];
+	const startSec = 123.14;
+	const hints = talkingHints({ faces, turns }, { width: 1280, height: 720 }, { startSec, endSec: 170.32, videoWidth: 1280, videoHeight: 720 });
+	// Every still of the wide shot names her face, none says "whole" and none says nobody.
+	const wide = hints.filter((h) => h.time > 147.5 - startSec);
+	assert.equal(wide.length, 45);
+	assert.ok(wide.every((h) => h.box && h.box.x === 892 && !h.whole));
+	// The one change inside her turn is at the camera's cut.
+	const changes = hints.filter((h) => h.cut && h.time > 1);
+	assert.deepEqual(changes.map((h) => Math.round(h.time * 10) / 10), [24.4]);
+
+	// The engine finds her in the close-up and nobody in the wide shot; the camera cut is at frame 728.
+	const samples = samplesOf(1415, (f) => (f < 728 ? [{ x: 712, y: 92, width: 158, height: 224, confidence: 0.9 }] : []));
+	const plan = planShots({ totalFrames: 1415, frameRate: 30, samples, cutFrames: [728], hints, cropWidth: 405, cropHeight: 720 });
+	assert.deepEqual(plan.shots.map((s) => [s.startFrame, s.mode, s.source]), [
+		[0, "face", "talking"],
+		[728, "face", "talking"],
+	]);
+	assert.equal(plan.subjects[727]?.x, 712);
+	for (const f of [728, 900, 1100, 1414]) assert.equal(plan.subjects[f]?.x, 892);
+});
+
+test("a voice's label is carried along one face, both ways, and stops at a cut", () => {
+	const at = (t: number, x: number, speaker?: number) => ({ tSec: t, box: { x, y: 100, width: 100, height: 100 }, ...(speaker == null ? {} : { speaker }) });
+	const stills = carrySpeakerLabels(groupStills([at(0, 200), at(0.5, 204, 3), at(1, 208), at(1.5, 900), at(2, 900), at(6, 210)]));
+	// Before and after the labelled still, on the same face; the face across the cut and the one after a long gap stay unlabelled.
+	assert.deepEqual(stills.map((s) => s.rows[0].speaker ?? null), [3, 3, 3, null, null, null]);
+	// A face another voice has keeps its own.
+	const two = carrySpeakerLabels(groupStills([at(0, 200, 1), at(0.5, 204, 2)]));
+	assert.deepEqual(two.map((s) => s.rows[0].speaker), [1, 2]);
+});
+
+test("a small talking face is framed in a wide shot and shows whole as a tile at the edge", () => {
+	const small = (x: number, y: number) => [{ box: { x, y, width: 41, height: 61 }, speaker: 0 }];
+	assert.deepEqual(talkingFace(small(892, 171), 0, 1280, 720), { box: { x: 892, y: 171, width: 41, height: 61 }, whole: false });
+	assert.deepEqual(talkingFace(small(1200, 620), 0, 1280, 720), { box: null, whole: true });
+	assert.deepEqual(talkingFace(small(600, 20), 0, 1280, 720), { box: null, whole: true });
+	assert.deepEqual(talkingFace(small(892, 171), 1, 1280, 720), { box: null, whole: false });
 });
 
 /** A 32×18 thumbnail: flat grey, with the given columns set to `level`. */

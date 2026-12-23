@@ -103,6 +103,9 @@ export function canFollowTalking(turns: readonly SpeakerTurn[] | undefined, face
  */
 export type SpeakerCut = { start: number; voice: number | null; box: DetailBox | null; whole?: true };
 
+/** The talking face on one still: its box, or `whole` when the picture should show whole instead. */
+export type SpeakerHeld = { box: DetailBox | null; whole: boolean };
+
 /** A still this close to a shot's start can frame it when none falls inside. */
 const EDGE_STILL_SEC = 4;
 
@@ -117,12 +120,15 @@ export function speakerCuts(
 	shots: readonly SpeakerTurn[],
 	stills: ReadonlyArray<Still<DetailFace>>,
 	frameWidth: number,
+	/** How a still's talking face is read. Default: speakerFace, with a thumbnail showing whole. */
+	faceOf?: (rows: ReadonlyArray<{ box: DetailBox; speaker?: number | null }>, voice: number) => SpeakerHeld,
 ): SpeakerCut[] {
 	const cuts: SpeakerCut[] = [];
-	type Held = { box: DetailBox | null; whole: boolean };
+	type Held = SpeakerHeld;
 	const none: Held = { box: null, whole: false };
 	const faceAt = (still: Still<DetailFace> | undefined, voice: number): Held => {
 		if (!still) return none;
+		if (faceOf) return faceOf(still.rows, voice);
 		const box = speakerFace(still.rows, voice, frameWidth);
 		return { box, whole: !box && speakerIsThumbnail(still.rows, voice, frameWidth) };
 	};
