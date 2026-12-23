@@ -190,6 +190,13 @@
 		"bakeFailed": "प्रोसेसिंग पूरी नहीं हुई।",
 		"bakeNeedsHf": "\"काम कहाँ चलता है\" अब 3D काम आपके Hugging Face पर नहीं भेजता। कुछ नहीं चलाया गया।",
 		"meshOnHfStarting": "आपके Hugging Face पर शुरू हो रहा है…",
+		"meshOnHfWaking": "आपका Hugging Face स्टूडियो शुरू हो रहा है…",
+		"meshOnHfGlass": "काँच के लिए ठोस विकल्प तैयार किया जा रहा है…",
+		"meshOnHfSharpening": "फ़ोटो को साफ़ किया जा रहा है…",
+		"meshOnHfBackdrop": "उत्पाद को सादे बैकग्राउंड पर रखा जा रहा है…",
+		"meshOnHfBuilding": "3D मॉडल बनाया जा रहा है…",
+		"meshOnHfRetry": "मॉडल सपाट बना। एक बार फिर कोशिश हो रही है…",
+		"meshOnHfSaving": "मॉडल आपके स्टोरेज में सहेजा जा रहा है…",
 		"meshOnHfNote": "यह आपके Hugging Face पर TRELLIS से, इसी टैब से बनता है: आपके GPU समय का लगभग एक मिनट, फिर टेक्सचर के लिए कुछ और मिनट। मॉडल {dest} में सहेजे जाने तक Action Editor खुला रखें।",
 		"keepLocal": "इस कंप्यूटर पर रखें",
 		"keptHereNote": "इस कंप्यूटर पर रखा गया: शेयरिंग नहीं, जो हमारी साइट देती है। प्रोसेसिंग आपके Hugging Face पर होती है।"

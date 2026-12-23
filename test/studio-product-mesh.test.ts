@@ -73,7 +73,7 @@ test("the server: the editor's button never goes back to a tab; an agent's call 
 	// The tab's steps check the folder and the photo before the object row is made.
 	assert.match(start, /export async function startObjectMeshInTab[\s\S]*requireModelFolder\(opts\.userId\)[\s\S]*refuseExcludedToolInputs\([\s\S]*ensureMeshDestinationObject\(/);
 	assert.match(start, /const runner = opts\.noTab \? "box" : await productMeshRunner\(/);
-	assert.match(start, /if \(runner === "tab"\) \{[\s\S]*tool: STUDIO_PRODUCT_MESH_TOOL[\s\S]*\}\n\tawait assertProductMeshReady\(\{ clearGlass \}\);/);
+	assert.match(start, /if \(runner === "tab"\) \{[\s\S]*tool: STUDIO_PRODUCT_MESH_TOOL[\s\S]*\}\n\tawait assertProductMeshReady\(\{ clearGlass, userId: opts\.userId \}\);/);
 	assert.match(start, /meshRouted: true/);
 	const relay = read("lib/mcp/relay.ts");
 	assert.match(relay, /opts\.tool === "editor_generate_product_mesh" && opts\.meshRouted !== true/);
@@ -114,4 +114,57 @@ test("the object panel and the editor's AI look at the Product 3D row first", ()
 		const jobs = JSON.parse(read(`lib/i18n/messages/${locale}/workProgress.json`)).jobs as Record<string, string>;
 		assert.ok(jobs.studio_product_mesh, locale);
 	}
+});
+
+test("a progress row shows the step without the Space's bucket link, and the panel its stage", async () => {
+	const { stepLine } = await import("../packages/actioneditor-editor/services/hf-studio-runner");
+	const { studioMeshStage } = await import("../packages/actioneditor-editor/services/hf-studio-mesh");
+	const status = "Building the 3D model…\n\nSaved in your bucket: [me/action-editor](https://huggingface.co/buckets/me/action-editor) › 2026-12-22/job";
+	assert.equal(stepLine(status), "Building the 3D model…");
+	assert.equal(stepLine("Could not save to your bucket me/x: full."), "Could not save to your bucket me/x: full.");
+	assert.equal(stepLine(""), "");
+	// Each status the Space's product_mesh says has a stage; another job's words have none.
+	const app = read("workers/zerogpu-studio/app.py");
+	for (const [text, stage] of [
+		["Preparing a solid stand-in for the glass…", "glass"],
+		["Sharpening the photo…", "sharpening"],
+		["Putting the product on a plain backdrop…", "backdrop"],
+		["Building the 3D model…", "building"],
+		["The model came out flat. Trying once more…", "retry"],
+	] as const) {
+		assert.ok(app.includes(`say("${text}")`), text);
+		assert.equal(studioMeshStage(text), stage);
+	}
+	assert.equal(studioMeshStage("Upscaling 2×…"), null);
+	// The panel shows the stage in the person's language, in every language.
+	const dialog = read("packages/actioneditor-editor/editor/ObjectEditorDialog.tsx");
+	assert.match(dialog, /onStage: \(stage\) => setMeshStatus\(t\(MESH_STAGE_KEY\[stage\]\)\)/);
+	for (const lang of ["en", "es", "fr", "it", "pt", "hi", "ja", "zh"]) {
+		const words = JSON.parse(read(`lib/i18n/messages/${lang}/editorPanelsB.json`)).objectEditorDialog;
+		for (const key of ["meshOnHfWaking", "meshOnHfGlass", "meshOnHfSharpening", "meshOnHfBackdrop", "meshOnHfBuilding", "meshOnHfRetry", "meshOnHfSaving"]) {
+			assert.ok(typeof words[key] === "string" && words[key], `${lang} ${key}`);
+		}
+	}
+	// TRELLIS always closes cracks: the tick is not offered for Hugging Face.
+	assert.match(dialog, /\{meshOnHf \? null : <label/);
+});
+
+test("object_generate_mesh takes the picks of the model it makes, and a box pick carries its stamps", async () => {
+	const { runOnPicksFor, toolTakesRunOn, withRunOnPick } = await import("../lib/mcp/run-on-arg");
+	const args = { imageUrl: "https://x.test/p.png" };
+	assert.deepEqual(runOnPicksFor("object_generate_mesh", args), runOnPicksFor("editor_generate_product_mesh", { image: "https://x.test/p.png" }));
+	assert.equal(toolTakesRunOn("object_generate_mesh"), true);
+	assert.equal(withRunOnPick("object_generate_mesh", args, "hf").__runOn, "hf");
+	assert.deepEqual(withRunOnPick("object_generate_mesh", args, "desktop").__ownMachines, ["desktop"]);
+	assert.throws(() => withRunOnPick("object_generate_mesh", args, "here"), /can run on/);
+	const start = read("lib/object/generate-mesh.ts");
+	assert.match(start, /isBoxPick\(opts\.runOn\) \? runOnStamps\("editor_generate_product_mesh", \{ image \}, opts\.runOn\)/);
+});
+
+test("the person's own desktop app counts as a place to make a model, without clear glass", () => {
+	const start = read("lib/object/generate-mesh.ts");
+	assert.match(start, /trellisReady: boxes \|\| desktop,/);
+	assert.match(start, /imageEditReady: boxes && fleetHasComfyFeature\(machines, "comfy_image_edit"\)/);
+	assert.match(start, /assertProductMeshReady\(\{ clearGlass, userId: opts\.userId \}\)/);
+	assert.match(read("app/api/objects/generate-mesh/route.ts"), /productMeshReadiness\(userId\)/);
 });

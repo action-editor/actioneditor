@@ -23,6 +23,17 @@ import { EntityVisionIndexButton } from "./EntityVisionIndexButton";
 
 type Media = { url: string; name?: string; kind?: "photo" | "glb_frame" | "model" };
 
+/** The line the panel shows for each stage of a model made on Hugging Face (services/hf-studio-mesh.ts). */
+const MESH_STAGE_KEY = {
+	waking: "meshOnHfWaking",
+	glass: "meshOnHfGlass",
+	sharpening: "meshOnHfSharpening",
+	backdrop: "meshOnHfBackdrop",
+	building: "meshOnHfBuilding",
+	retry: "meshOnHfRetry",
+	saving: "meshOnHfSaving",
+} as const;
+
 function uniqueByUrl<T extends { url: string }>(items: T[]): T[] {
 	const seen = new Set<string>();
 	return items.filter((item) => {
@@ -283,7 +294,8 @@ export function ObjectEditorDialog({
 						clearGlass,
 						keepLocal: !destId && local,
 					},
-					onStatus: setMeshStatus,
+					// The stages in the person's language (the job's own status texts are English).
+					onStage: (stage) => setMeshStatus(t(MESH_STAGE_KEY[stage])),
 				});
 				if (done.objectId) {
 					setCreatedObjectId(done.objectId);
@@ -712,7 +724,8 @@ export function ObjectEditorDialog({
 										)}
 									</span>
 								</label>
-								<label className="flex items-start gap-2 text-11px text-text-secondary">
+								{/* TRELLIS always closes cracks (Hugging Face and our boxes); the tick is the desktop app's. */}
+								{meshOnHf ? null : <label className="flex items-start gap-2 text-11px text-text-secondary">
 									<input
 										type="checkbox"
 										checked={watertight}
@@ -726,7 +739,7 @@ export function ObjectEditorDialog({
 											{t("watertightHint")}
 										</span>
 									</span>
-								</label>
+								</label>}
 								<button
 									type="button"
 									disabled={

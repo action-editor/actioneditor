@@ -190,6 +190,13 @@
 		"bakeFailed": "处理未完成。",
 		"bakeNeedsHf": "“工作运行位置”已不再将 3D 工作发送到您的 Hugging Face。未运行任何内容。",
 		"meshOnHfStarting": "正在您的 Hugging Face 上启动…",
+		"meshOnHfWaking": "正在唤醒你的 Hugging Face 工作室…",
+		"meshOnHfGlass": "正在为玻璃准备不透明的替代物…",
+		"meshOnHfSharpening": "正在锐化照片…",
+		"meshOnHfBackdrop": "正在将产品放到纯色背景上…",
+		"meshOnHfBuilding": "正在生成 3D 模型…",
+		"meshOnHfRetry": "模型是扁平的。正在重试一次…",
+		"meshOnHfSaving": "正在将模型保存到你的存储空间…",
 		"meshOnHfNote": "由此标签页在您的 Hugging Face 上用 TRELLIS 生成：大约占用您一分钟的 GPU 时间，之后纹理还需要几分钟。在模型保存到 {dest} 之前，请保持 Action Editor 打开。",
 		"keepLocal": "保存在这台电脑上",
 		"keptHereNote": "保存在这台电脑上：没有我们网站提供的共享。处理在您的 Hugging Face 上进行。"

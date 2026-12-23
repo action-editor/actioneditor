@@ -190,6 +190,13 @@
 		"bakeFailed": "処理が完了しませんでした。",
 		"bakeNeedsHf": "「作業の実行場所」が3D作業をHugging Faceに送らなくなりました。何も実行されていません。",
 		"meshOnHfStarting": "あなたのHugging Faceで開始しています…",
+		"meshOnHfWaking": "Hugging Face スタジオを起動しています…",
+		"meshOnHfGlass": "ガラスの代わりになる不透明な素材を準備しています…",
+		"meshOnHfSharpening": "写真を鮮明にしています…",
+		"meshOnHfBackdrop": "商品を無地の背景に配置しています…",
+		"meshOnHfBuilding": "3D モデルを作成しています…",
+		"meshOnHfRetry": "モデルが平らになりました。もう一度試しています…",
+		"meshOnHfSaving": "モデルをストレージに保存しています…",
 		"meshOnHfNote": "このタブから、あなたのHugging Face上でTRELLISを使って作成します。GPU時間は約1分で、その後テクスチャにさらに数分かかります。モデルが{dest}に保存されるまでAction Editorを開いたままにしてください。",
 		"keepLocal": "このコンピューターに保存",
 		"keptHereNote": "このコンピューターに保存済み：当サイトが提供する共有はありません。処理はあなたのHugging Faceで行われます。"

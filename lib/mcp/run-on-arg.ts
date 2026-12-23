@@ -77,6 +77,16 @@ const RUNNER_PICK: Readonly<Record<WorkRunner, RunOnPick>> = {
 	site: "cloud",
 };
 
+/**
+ * A server tool that starts another tool's job takes that tool's picks: `object_generate_mesh` makes
+ * the product model `editor_generate_product_mesh` makes, filed on an object (lib/object/generate-mesh.ts).
+ */
+const RUNS_AS: Readonly<Record<string, string>> = { object_generate_mesh: "editor_generate_product_mesh" };
+
+function rowTool(tool: string): string {
+	return RUNS_AS[tool] ?? tool;
+}
+
 /** Tools that run in a tab or on a cloud editor, beyond the Run later list (transcription, voiceovers). */
 function tabOrCloud(tool: string): boolean {
 	return runOnChoicesFor(tool).includes("tab") || isSaladTranscribeTool(tool) || VOICE_TOOLS.has(tool);
@@ -87,7 +97,7 @@ function tabOrCloud(tool: string): boolean {
  * on its arguments (a scene with a script is a talking scene).
  */
 export function runOnPicksFor(tool: string, args?: Record<string, unknown> | null): RunOnPick[] {
-	const kind = generationKindForTool(tool, args ?? {});
+	const kind = generationKindForTool(rowTool(tool), args ?? {});
 	if (kind) {
 		const runners = ROW_RUNNERS[kind];
 		const picks: RunOnPick[] = runners.map((r) => RUNNER_PICK[r]);
@@ -150,7 +160,7 @@ export function resolveRunOn(tool: string, args: Record<string, unknown>, raw: u
 
 /** Image, video, 3D and upscale work: what the site's cloud GPU runs. */
 function gpuWorkTool(tool: string, args: Record<string, unknown>): boolean {
-	return generationKindForTool(tool, args) !== null || runOnChoicesFor(tool).includes("machine");
+	return generationKindForTool(rowTool(tool), args) !== null || runOnChoicesFor(tool).includes("machine");
 }
 
 /**

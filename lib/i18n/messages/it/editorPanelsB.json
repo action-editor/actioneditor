@@ -190,6 +190,13 @@
 		"bakeFailed": "L'elaborazione non è terminata.",
 		"bakeNeedsHf": "\"Dove viene eseguito il lavoro\" non invia più il lavoro 3D al tuo Hugging Face. Non è stato eseguito nulla.",
 		"meshOnHfStarting": "Avvio sul tuo Hugging Face…",
+		"meshOnHfWaking": "Avvio del tuo studio Hugging Face…",
+		"meshOnHfGlass": "Preparazione di un sostituto opaco per il vetro…",
+		"meshOnHfSharpening": "Miglioramento della nitidezza della foto…",
+		"meshOnHfBackdrop": "Posizionamento del prodotto su uno sfondo uniforme…",
+		"meshOnHfBuilding": "Creazione del modello 3D…",
+		"meshOnHfRetry": "Il modello è risultato piatto. Nuovo tentativo…",
+		"meshOnHfSaving": "Salvataggio del modello nel tuo spazio di archiviazione…",
 		"meshOnHfNote": "Creato sul tuo Hugging Face con TRELLIS, da questa scheda: circa un minuto del tuo tempo GPU, poi qualche minuto in più per la texture. Tieni aperto Action Editor finché il modello non è salvato in {dest}.",
 		"keepLocal": "Conserva su questo computer",
 		"keptHereNote": "Conservato su questo computer: nessuna condivisione, offerta dal nostro sito. L'elaborazione avviene sul tuo Hugging Face."

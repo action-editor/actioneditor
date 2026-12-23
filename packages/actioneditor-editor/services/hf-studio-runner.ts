@@ -297,6 +297,18 @@ export async function uploadToSpace(fetchImpl: FetchLike, files: File[], types: 
 	return (paths as string[]).map((p) => `${HF_STUDIO_ORIGIN}/gradio_api/file=${p}`);
 }
 
+/**
+ * A step's status as one line for a progress row: the Space adds where it saved the job as a
+ * Markdown link ("Saved in your bucket: [name](address) › folder"), which a row would show raw.
+ */
+export function stepLine(status: string): string {
+	return status
+		.split(/\n+/)
+		.map((line) => line.trim())
+		.filter((line) => line && !/\[[^\]]*\]\(https?:\/\//.test(line))
+		.join(" ");
+}
+
 /** The Space's own words about the bucket, from a status, for the card ("Could not save to your bucket …"). */
 export function bucketNote(status: string): string {
 	return status
@@ -399,7 +411,8 @@ export async function openStudioSession(opts: { signal?: AbortSignal; fetchImpl?
 					markHfMinutesOut(true);
 					throw new HfMinutesOutError();
 				}
-				if (answer.status) onStatus?.(answer.status);
+				const line = stepLine(answer.status);
+				if (line) onStatus?.(line);
 			}
 			markHfMinutesOut(false);
 			return { files: answer.files, status: answer.status };

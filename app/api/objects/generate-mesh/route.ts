@@ -12,7 +12,7 @@ export async function GET() {
 	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 	try {
-		return Response.json(await productMeshReadiness());
+		return Response.json(await productMeshReadiness(userId));
 	} catch (e) {
 		return Response.json(
 			{ error: e instanceof Error ? e.message : "Could not check packshot readiness" },

@@ -47,6 +47,22 @@ export interface StudioMeshResult {
 	ranOn: "huggingface";
 }
 
+/**
+ * Where a model is, for a caller that shows it in the person's language (the object panel): the
+ * status texts are English, as the Space's API answers.
+ */
+export type StudioMeshStage = "waking" | "glass" | "sharpening" | "backdrop" | "building" | "retry" | "saving";
+
+/** The stage a status of the Space's `product_mesh` names (workers/zerogpu-studio/app.py), else null. */
+export function studioMeshStage(status: string): StudioMeshStage | null {
+	if (status.startsWith("Preparing a solid stand-in")) return "glass";
+	if (status.startsWith("Sharpening the photo")) return "sharpening";
+	if (status.startsWith("Putting the product on a plain backdrop")) return "backdrop";
+	if (status.startsWith("Building the 3D model")) return "building";
+	if (status.startsWith("The model came out flat")) return "retry";
+	return null;
+}
+
 function str(v: unknown): string {
 	return typeof v === "string" ? v.trim() : "";
 }
@@ -71,13 +87,17 @@ export async function runProductMeshOnHuggingFace(opts: {
 	args: Record<string, unknown>;
 	signal?: AbortSignal;
 	onStatus?: (text: string) => void;
+	onStage?: (stage: StudioMeshStage) => void;
 	fetchImpl?: FetchLike;
 	photoBytes?: (ref: string) => Promise<Blob | null>;
 }): Promise<StudioMeshResult> {
 	const fetchImpl = opts.fetchImpl ?? ((url, init) => fetch(url, init));
 	// The object steps: our server, or this browser for an object kept here.
 	const routeFetch: FetchLike = opts.fetchImpl ?? libraryFetch;
-	const say = (text: string) => opts.onStatus?.(text);
+	const say = (text: string, stage?: StudioMeshStage | null) => {
+		opts.onStatus?.(text);
+		if (stage) opts.onStage?.(stage);
+	};
 	const a = opts.args;
 	const photo = str(a.image) || str(a.imageUrl);
 	if (!photo) throw new Error("A 3D model needs a photo of the product.");
@@ -101,7 +121,7 @@ export async function runProductMeshOnHuggingFace(opts: {
 				keepLocal: a.keepLocal === true,
 				held: a.held === true,
 			});
-	const session = await openStudioSession({ signal: opts.signal, fetchImpl, onWaking: () => say("Waking your Hugging Face studio…") });
+	const session = await openStudioSession({ signal: opts.signal, fetchImpl, onWaking: () => say("Waking your Hugging Face studio…", "waking") });
 	// The Space reads an address. A photo kept in this browser, or named by a media id, is sent to it first.
 	let source = plan?.image ?? photo;
 	if (!/^https?:\/\//i.test(source)) {
@@ -111,11 +131,11 @@ export async function runProductMeshOnHuggingFace(opts: {
 		[source] = await uploadToSpace(fetchImpl, [new File([blob], "photo", { type })], [type]);
 		if (!source) throw new Error("Your Hugging Face studio did not take the photo.");
 	}
-	say(`Making the 3D model${plan?.name ? ` of ${plan.name}` : ""} on your Hugging Face…`);
-	const made = await session.run({ kind: "product_mesh", params: { image: source, clear_glass: clearGlass, budget: STUDIO_MESH_BUDGET } }, (status) => say(status));
+	say(`Making the 3D model${plan?.name ? ` of ${plan.name}` : ""} on your Hugging Face…`, "building");
+	const made = await session.run({ kind: "product_mesh", params: { image: source, clear_glass: clearGlass, budget: STUDIO_MESH_BUDGET } }, (status) => say(status, studioMeshStage(status)));
 	const at = made.files.find((f) => /\.glb$/i.test(f));
 	if (!at) throw new Error(made.status ? `Hugging Face: ${made.status}` : "Hugging Face made no model.");
-	say("Saving the model to your storage…");
+	say("Saving the model to your storage…", "saving");
 	const res = await fetchImpl(at, { signal: opts.signal });
 	if (!res.ok) throw new Error(`Couldn't download the result from Hugging Face (${res.status}).`);
 	const model = await res.blob();

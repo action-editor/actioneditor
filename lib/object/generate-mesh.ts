@@ -7,6 +7,7 @@ import { refuseExcludedToolInputs } from "@/lib/mcp/training-inputs";
 import { McpToolError } from "@/lib/mcp/types";
 import { AvatarAccessError } from "@/lib/avatar/access";
 import { ObjectAccessError } from "@/lib/object/access";
+import { runOnStamps } from "@/lib/mcp/run-on-arg";
 import { heldMeshArgs, MESH_NOWHERE, meshRunner, STUDIO_PRODUCT_MESH_TOOL } from "@/lib/object/mesh-route";
 import {
 	attachMeshToObject,
@@ -60,6 +61,10 @@ export function meshUrlFromResult(result: unknown): string | null {
 	return null;
 }
 
+function isBoxPick(runOn: unknown): runOn is "cloud" | "machine" | "desktop" | "gpu" {
+	return runOn === "cloud" || runOn === "machine" || runOn === "desktop" || runOn === "gpu";
+}
+
 function runningHandle(result: unknown): { status: "running"; jobId: string } | null {
 	if (!result || typeof result !== "object") return null;
 	const row = result as Record<string, unknown>;
@@ -77,21 +82,33 @@ export type AvatarMeshJob =
 	| { status: "running"; jobId: string; glbUrl: null; avatarId: string }
 	| { status: "done"; jobId?: string; glbUrl: string | null; avatarId: string };
 
-export async function productMeshReadiness(): Promise<{
+/**
+ * Whether a product model can be made now. `trellisReady`: a TRELLIS box is up, or the person's own
+ * desktop app is, which makes the model itself (TripoSR, lib/desktop/comfy/fleet-job.ts
+ * desktopRunsProductMesh). `imageEditReady`: clear glass can be made, which needs a box for both the
+ * stand-in and the model (the desktop app's route draws no stand-in).
+ */
+export async function productMeshReadiness(userId?: string | null): Promise<{
 	trellisReady: boolean;
 	imageEditReady: boolean;
 }> {
 	const machines = await loadMachines(getServiceSupabase());
+	const boxes = fleetHasComfyFeature(machines, "comfy_trellis");
+	const desktop = Boolean(userId) && ownMachineTakes(machines, { userId, tool: "editor_generate_product_mesh", args: { image: DESKTOP_PROBE_PHOTO } }, "", Date.now());
 	return {
-		trellisReady: fleetHasComfyFeature(machines, "comfy_trellis"),
-		imageEditReady: fleetHasComfyFeature(machines, "comfy_image_edit"),
+		trellisReady: boxes || desktop,
+		imageEditReady: boxes && fleetHasComfyFeature(machines, "comfy_image_edit"),
 	};
 }
 
+/** A photo address for asking whether a desktop app takes product models at all. */
+const DESKTOP_PROBE_PHOTO = "https://example.com/photo.png";
+
 export async function assertProductMeshReady(opts: {
 	clearGlass?: boolean;
+	userId?: string | null;
 }): Promise<void> {
-	const ready = await productMeshReadiness();
+	const ready = await productMeshReadiness(opts.userId);
 	if (!ready.trellisReady) {
 		throw new McpToolError(PRODUCT_MESH_NOT_READY, 409);
 	}
@@ -214,7 +231,7 @@ export async function startObjectMeshGeneration(opts: {
 		if (waiting) return { status: "running", jobId: waiting.jobId, glbUrl: null, objectId: plan.objectId };
 		return { status: "done", glbUrl: meshUrlFromResult(held), objectId: plan.objectId };
 	}
-	await assertProductMeshReady({ clearGlass });
+	await assertProductMeshReady({ clearGlass, userId: opts.userId });
 	await requireModelFolder(opts.userId);
 	// Before the object row is made: a mesh is never built from a third-party provider's output.
 	await refuseExcludedToolInputs(getServiceSupabase(), opts.userId, "editor_generate_product_mesh", { image });
@@ -237,6 +254,8 @@ export async function startObjectMeshGeneration(opts: {
 			...(clearGlass ? { clearGlass: true } : {}),
 			...(watertight ? { watertight: true } : {}),
 			...idempotencyArg(opts.idempotencyKey),
+			// A per-call pick (site, desktop, machine): the relay reads its stamps and refuses as it does for any job.
+			...(isBoxPick(opts.runOn) ? runOnStamps("editor_generate_product_mesh", { image }, opts.runOn) : {}),
 		},
 		handoff: true,
 		meshRouted: true,
