@@ -442,6 +442,21 @@ export function ownCloudAppBaseUrl(env: Record<string, string | undefined> = pro
  * window (a running job's check-in, a finished job's result), epoch ms; null
  * for none. A failed read counts as activity now, so nothing is given back on it.
  */
+/**
+ * Take the hold off a job that is still pending. False when the job was
+ * claimed between the sweep's read and this write: nothing was given back, so
+ * it is neither counted nor logged as such.
+ */
+async function giveBack(supabase: ServiceClient, id: unknown, args: Record<string, unknown>, now: number): Promise<boolean> {
+	const { data, error } = await supabase
+		.from("mcp_jobs")
+		.update({ args: releaseHold(args), updated_at: new Date(now).toISOString() })
+		.eq("id", id)
+		.eq("status", "pending")
+		.select("id");
+	return !error && (data?.length ?? 0) > 0;
+}
+
 async function lastJobActivityAt(
 	supabase: ServiceClient,
 	userId: string,
@@ -517,12 +532,7 @@ export async function sweepOwnCloudHolds(
 		const machine = instanceId ? await loadOwnCloudMachine(supabase, instanceId) : null;
 		const up = Boolean(machine && ownCloudMachineUp(machine, now));
 		if (!up && ownCloudHoldExpired(args, now)) {
-			const { error } = await supabase
-				.from("mcp_jobs")
-				.update({ args: releaseHold(args), updated_at: new Date(now).toISOString() })
-				.eq("id", row.id)
-				.eq("status", "pending");
-			if (!error) released++;
+			if (await giveBack(supabase, row.id, args, now)) released++;
 			continue;
 		}
 		// Up, yet it has claimed nothing for the whole wait and this job is not
@@ -534,12 +544,7 @@ export async function sweepOwnCloudHolds(
 				ownCloudHoldUnclaimed(args, now, activity.get(instanceId) ?? null) &&
 				!(await heldBehindLiveJob(supabase, { ...row, user_id: userId, args }))
 			) {
-				const { error } = await supabase
-					.from("mcp_jobs")
-					.update({ args: releaseHold(args), updated_at: new Date(now).toISOString() })
-					.eq("id", row.id)
-					.eq("status", "pending");
-				if (!error) {
+				if (await giveBack(supabase, row.id, args, now)) {
 					released++;
 					console.warn(`[own-cloud] ${instanceId} is up but claimed nothing in ${Math.round(OWN_CLOUD_UNCLAIMED_MS / 60_000)} min; job ${row.id} given back`);
 				}

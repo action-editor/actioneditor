@@ -252,6 +252,11 @@ interface WorkerEditorSession {
 	templateId: string | null;
 	pipelineId: string | null;
 	authorizeUrl: string;
+	/**
+	 * The same sign-in with no session in it: what the box opens the person's
+	 * ordinary page with when this session is the first thing it opens for them.
+	 */
+	contextAuthorizeUrl: string | null;
 }
 
 /**
@@ -367,6 +372,12 @@ async function workerEditorSessions(
 			templateId,
 			pipelineId: (row.pipeline_id as string | null) ?? null,
 			authorizeUrl,
+			contextAuthorizeUrl: mintAuthorizeUrl({
+				userId,
+				pipelineId: (row.pipeline_id as string | null) ?? null,
+				instanceId: opts.instanceId,
+				appBaseUrl: opts.appBaseUrl,
+			}),
 		});
 	}
 	return out;

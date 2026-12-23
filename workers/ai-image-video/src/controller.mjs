@@ -551,6 +551,7 @@ async function drainTickSteps(pool, bgUsers, tick) {
 					authorizeUrl: s.authorizeUrl,
 					sessionId: s.sessionId,
 					pipelineId: s.pipelineId ?? null,
+					contextAuthorizeUrl: s.contextAuthorizeUrl ?? null,
 				});
 				noteChromeOpenSuccess();
 			} catch (e) {

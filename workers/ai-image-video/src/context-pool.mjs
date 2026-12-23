@@ -592,8 +592,10 @@ export class ContextPool {
 	 * for. Past `maxSessionPages` the least-recently-used *idle* session page is
 	 * closed — the session itself is not lost, it goes back to being a row the app
 	 * can reopen later.
+	 *
+	 * @param {{ userId: string, authorizeUrl: string, sessionId: string, pipelineId?: string | null, contextAuthorizeUrl?: string | null }} opts
 	 */
-	async ensureSessionPage({ userId, authorizeUrl, sessionId, pipelineId = null }) {
+	async ensureSessionPage({ userId, authorizeUrl, sessionId, pipelineId = null, contextAuthorizeUrl = null }) {
 		if (!sessionId) {
 			const err = new Error("sessionId is required");
 			err.status = 400;
@@ -607,15 +609,24 @@ export class ContextPool {
 			throw err;
 		}
 		this._assertAuthorizeUser(userId, authorizeUrl);
+		if (contextAuthorizeUrl) this._assertAuthorizeUser(userId, contextAuthorizeUrl);
 		return this._withLock(userId, async () => {
 			// The session page lives inside the user's context, so the context has to
 			// exist first. It also keeps the pool accounting honest: one slot per user,
 			// however many templates they hold. A page opened with another user's
 			// authorize URL would replace the cookie for every page in this profile.
-			const entry =
-				this.entries.get(userId) && !this.entries.get(userId).page.isClosed()
-					? this.entries.get(userId)
-					: await this._launch(userId, authorizeUrl, pipelineId);
+			//
+			// The context's first page is the person's ordinary page, opened with
+			// the address that names no session. Opened with the session's own
+			// address it became a second copy of that session, which refuses every
+			// other job: the person's transcriptions and renders then sat pending
+			// behind an editor session (a Space, 2026-12-23). A site from before
+			// `contextAuthorizeUrl` sends none, and the old address is used.
+			let entry = this.entries.get(userId);
+			if (!entry || entry.page.isClosed()) {
+				if (entry) await this.close(userId);
+				entry = await this._launch(userId, contextAuthorizeUrl || authorizeUrl, pipelineId);
+			}
 			entry.lastUsed = Date.now();
 
 			const open = entry.sessionPages.get(sessionId);
