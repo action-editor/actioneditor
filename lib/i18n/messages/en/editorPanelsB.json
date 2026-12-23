@@ -1039,6 +1039,62 @@
 		"noDetails": "No details for this video.",
 		"notIndexed": "This video has not been indexed, so there is nothing saved to show yet.",
 		"indexThisVideo": "Index this video",
+		"fullySearchable": {
+			"button": "Make this file fully searchable",
+			"title": "Runs what this file still needs, one step after the other: transcript, video index, who is talking, card summaries, search by meaning. Steps already done are left alone.",
+			"checking": "Step {step} of {total}: checking what is left…",
+			"stepOf": "Step {step} of {total}: {doing}",
+			"doing": {
+				"transcribe": "Transcribing…",
+				"index": "Indexing the video…",
+				"speakers": "Finding who is talking…",
+				"summaries": "Writing the card summaries…",
+				"meaning": "Making the cards searchable by meaning…"
+			},
+			"stop": "Stop",
+			"stopping": "Stopping…",
+			"steps": {
+				"transcribe": "Transcript",
+				"index": "Video index",
+				"speakers": "Who is talking",
+				"summaries": "Card summaries",
+				"meaning": "Search by meaning"
+			},
+			"headline": {
+				"all": "This file is now fully searchable.",
+				"already": "This file is already fully searchable.",
+				"nothing": "None of the steps can run for this file here.",
+				"some": "Not every step finished.",
+				"stopped": "Stopped before the end."
+			},
+			"line": "{step}: {outcome}",
+			"outcome": {
+				"done": "done.",
+				"already": "already done.",
+				"noSpeech": "done. No speech was found.",
+				"partial": "partly done.",
+				"failed": "did not finish.",
+				"declined": "not run.",
+				"stopped": "stopped.",
+				"stillRunning": "stopped here. The job already sent to another machine carries on there.",
+				"notReached": "not started, because it was stopped first."
+			},
+			"skipped": {
+				"alreadyDone": "already done.",
+				"notOffered": "not available for this file here.",
+				"noSpeech": "nothing to do. No speech was found in this video.",
+				"noTranscript": "skipped, because this file has no transcript.",
+				"noCards": "skipped, because this file has no cards yet."
+			},
+			"reason": {
+				"signup": "It needs an account.",
+				"upgrade": "It needs a plan with cloud processing, or free credits.",
+				"notStarted": "It could not start.",
+				"notFinished": "The run that was going ended without a transcript.",
+				"notSaved": "The transcript was made, but could not be read back.",
+				"checkFailed": "Could not read where it stands."
+			}
+		},
 		"findLikeVideo": "Find footage like this video",
 		"findLikeMoment": "Find footage like this moment",
 		"looksLocal": "Looks through the indexed files on this computer.",

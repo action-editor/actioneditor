@@ -55,7 +55,7 @@ import { useUIStore } from "@/packages/actioneditor-editor/stores/ui-store";
 // lib/transcript/browser.ts so the MCP `source_transcribe` tool shares it.
 export type { TranscriptWord, TranscriptResult, ChunkProgress, TranscribePartInput };
 
-type TranscribePhase =
+export type TranscribePhase =
 	| "idle"
 	| "confirm-download"
 	| "loading-model"
@@ -66,6 +66,26 @@ type TranscribePhase =
 	| "error"
 	/** The local run failed; asking whether to spend a free cloud transcription on it. */
 	| "trial-offer";
+
+/**
+ * One mounted button's press and its Stop, for a caller that presses it itself
+ * (the previewer's "Make this file fully searchable"). `start` is the button's
+ * own click; it resolves when that click's work has ended or is waiting on the
+ * person (the download notice, the free-credit offer).
+ */
+export interface TranscribeActions {
+	start: () => Promise<void>;
+	cancel: () => void;
+}
+
+/** What such a caller hands a Transcribe control: where to put the actions, and where to hear how it goes. */
+export interface TranscribeWiring {
+	actions?: React.MutableRefObject<TranscribeActions | null>;
+	/** The button's phase, and its error text while it shows one. */
+	onPhase?: (phase: TranscribePhase, error: string | null) => void;
+	/** A finished transcript's word count, before it is saved. */
+	onResult?: (words: number) => void;
+}
 
 interface FetchProgress {
 	loaded: number;
@@ -107,6 +127,9 @@ interface TranscribeButtonProps {
 	compact?: boolean;
 	/** A phone: shown only while one of the person's machines is picked, as this browser cannot hold Whisper. */
 	deviceOff?: boolean;
+	/** Filled with this button's press and Stop while it is mounted (TranscribeActions). */
+	actions?: TranscribeWiring["actions"];
+	onPhase?: TranscribeWiring["onPhase"];
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -163,6 +186,8 @@ export function TranscribeButton({
 	label,
 	compact = false,
 	deviceOff = false,
+	actions,
+	onPhase,
 }: TranscribeButtonProps) {
 	const t = useTranslations("pipelineSources.transcribeButton");
 	const [phase, setPhase] = useState<TranscribePhase>(
@@ -560,6 +585,38 @@ export function TranscribeButton({
 		localStorage.setItem(MODEL_READY_KEY, "pending");
 		setTimeout(() => handleTranscribe(), 50);
 	}, [handleTranscribe]);
+
+	// The press and the Stop, for a caller that runs this button as one step of its own.
+	const startRef = useRef(handleTranscribe);
+	startRef.current = handleTranscribe;
+	const onPhaseRef = useRef(onPhase);
+	onPhaseRef.current = onPhase;
+	useEffect(() => {
+		onPhaseRef.current?.(phase, error);
+	}, [phase, error]);
+	useEffect(() => {
+		if (!actions) return;
+		const mine: TranscribeActions = {
+			start: () => Promise.resolve(startRef.current()),
+			cancel: () => {
+				// A free-credit offer left unanswered is a no.
+				const offer = trialOfferRef.current;
+				if (offer) {
+					trialOfferRef.current = null;
+					setTrialOffer(null);
+					offer.handoff.cancel();
+					setPhase("idle");
+					return;
+				}
+				if (transcribingRef.current) handleCancel();
+				else setPhase((now) => (now === "confirm-download" ? "idle" : now));
+			},
+		};
+		actions.current = mine;
+		return () => {
+			if (actions.current === mine) actions.current = null;
+		};
+	}, [actions, handleCancel]);
 
 	// ─── Render ────────────────────────────────────────────────────────────────
 

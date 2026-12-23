@@ -11,7 +11,34 @@ import type { VisionFileStatus } from "@/lib/source/vision/types";
 import { LOCAL_PROVIDER, LOCAL_STOPPED_ERROR } from "../services/local-vision";
 import { useLocalVisionJob } from "../services/local-vision-jobs";
 import { FeatureLockBadge, useFeatureLock } from "./feature-lock";
-import { enqueueSourceVision, type VisionEnqueueFile } from "./use-source-vision";
+import { enqueueSourceVision, type VisionAsked, type VisionEnqueueFile } from "./use-source-vision";
+
+/**
+ * The index press for one file: the control below calls it, and so does the
+ * previewer's "Make this file fully searchable". `refuse()` is the guest's
+ * sign-up prompt for a file that is not on this computer (true when it opened);
+ * `ask()` runs the passes that are missing, or all of them again for a reindex.
+ */
+export function useVisionIndexAsk(file: VisionEnqueueFile, status: VisionFileStatus | null | undefined) {
+	const isLocal = file.provider === LOCAL_PROVIDER;
+	const lock = useFeatureLock("cloud_compute", "vision_index");
+	const progress = visionProgress(visionPasses(status));
+	// A plan without credits may still index in its own tab, which only the
+	// server can tell, so only a guest stops here.
+	const refuse = (): boolean => {
+		if (isLocal || !lock.guest) return false;
+		lock.guard();
+		return true;
+	};
+	const ask = async (reindex = false): Promise<VisionAsked & { refused?: "signup" }> => {
+		if (refuse()) return { refused: "signup" };
+		return enqueueSourceVision({
+			files: [file],
+			...(reindex ? { reindex: true } : progress.forceCaptions ? { captions: "force" as const } : {}),
+		});
+	};
+	return { isLocal, lock, progress, refuse, ask };
+}
 
 /**
  * The one way to index a file: nothing else starts it for a selection, an
@@ -35,9 +62,7 @@ export const VisionIndexControl: React.FC<{
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const [confirming, setConfirming] = useState(false);
-	const isLocal = file.provider === LOCAL_PROVIDER;
-	const lock = useFeatureLock("cloud_compute", "vision_index");
-	const progress = visionProgress(visionPasses(status));
+	const { isLocal, lock, progress, refuse, ask: askIndex } = useVisionIndexAsk(file, status);
 	const passLabel = (key: string) => t(`passes.${key}` as never);
 	const stateLabel = (state: string) => t(`states.${state}` as never);
 	const summary = progress.rows
@@ -58,18 +83,10 @@ export const VisionIndexControl: React.FC<{
 			? t("stoppedNote")
 			: localNote && labels.message(localNote);
 	const ask = async (reindex = false) => {
-		// A plan without credits may still index in its own tab, which only the
-		// server can tell, so only a guest stops here.
-		if (!isLocal && lock.guest) {
-			lock.guard();
-			return;
-		}
+		if (refuse()) return;
 		setBusy(true);
 		setMessage(null);
-		const out = await enqueueSourceVision({
-			files: [file],
-			...(reindex ? { reindex: true } : progress.forceCaptions ? { captions: "force" as const } : {}),
-		});
+		const out = await askIndex(reindex);
 		setBusy(false);
 		if (out.message) setMessage(out.message);
 		onAsked?.();

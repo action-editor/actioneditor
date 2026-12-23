@@ -1039,6 +1039,62 @@
 		"noDetails": "No hay detalles para este video.",
 		"notIndexed": "Este video no se ha indexado, así que todavía no hay nada guardado para mostrar.",
 		"indexThisVideo": "Indexar este video",
+		"fullySearchable": {
+			"button": "Hacer que este archivo se pueda buscar por completo",
+			"title": "Ejecuta lo que aún le falta a este archivo, un paso tras otro: transcripción, índice del video, quién habla, resúmenes de las tarjetas y búsqueda por significado. Los pasos ya hechos no se repiten.",
+			"checking": "Paso {step} de {total}: comprobando lo que falta…",
+			"stepOf": "Paso {step} de {total}: {doing}",
+			"doing": {
+				"transcribe": "Transcribiendo…",
+				"index": "Indexando el video…",
+				"speakers": "Buscando quién habla…",
+				"summaries": "Escribiendo los resúmenes de las tarjetas…",
+				"meaning": "Haciendo que las tarjetas se puedan buscar por significado…"
+			},
+			"stop": "Detener",
+			"stopping": "Deteniendo…",
+			"steps": {
+				"transcribe": "Transcripción",
+				"index": "Índice del video",
+				"speakers": "Quién habla",
+				"summaries": "Resúmenes de las tarjetas",
+				"meaning": "Búsqueda por significado"
+			},
+			"headline": {
+				"all": "Este archivo ya se puede buscar por completo.",
+				"already": "Este archivo ya se podía buscar por completo.",
+				"nothing": "Ninguno de los pasos puede ejecutarse aquí para este archivo.",
+				"some": "No terminaron todos los pasos.",
+				"stopped": "Se detuvo antes del final."
+			},
+			"line": "{step}: {outcome}",
+			"outcome": {
+				"done": "hecho.",
+				"already": "ya estaba hecho.",
+				"noSpeech": "hecho. No se encontró voz.",
+				"partial": "hecho en parte.",
+				"failed": "no terminó.",
+				"declined": "no se ejecutó.",
+				"stopped": "detenido.",
+				"stillRunning": "detenido aquí. El trabajo ya enviado a otra máquina sigue allí.",
+				"notReached": "no se inició, porque se detuvo antes."
+			},
+			"skipped": {
+				"alreadyDone": "ya estaba hecho.",
+				"notOffered": "no está disponible aquí para este archivo.",
+				"noSpeech": "nada que hacer. No se encontró voz en este video.",
+				"noTranscript": "omitido, porque este archivo no tiene transcripción.",
+				"noCards": "omitido, porque este archivo aún no tiene tarjetas."
+			},
+			"reason": {
+				"signup": "Necesita una cuenta.",
+				"upgrade": "Necesita un plan con procesamiento en la nube o créditos gratuitos.",
+				"notStarted": "No pudo iniciarse.",
+				"notFinished": "La ejecución en curso terminó sin transcripción.",
+				"notSaved": "La transcripción se hizo, pero no se pudo volver a leer.",
+				"checkFailed": "No se pudo leer en qué estado está."
+			}
+		},
 		"findLikeVideo": "Buscar material como este video",
 		"findLikeMoment": "Buscar material como este momento",
 		"looksLocal": "Busca en los archivos indexados de esta computadora.",

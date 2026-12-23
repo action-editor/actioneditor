@@ -1039,6 +1039,62 @@
 		"noDetails": "Nenhum detalhe para este vídeo.",
 		"notIndexed": "Este vídeo não foi indexado, então ainda não há nada salvo para mostrar.",
 		"indexThisVideo": "Indexar este vídeo",
+		"fullySearchable": {
+			"button": "Tornar este arquivo totalmente pesquisável",
+			"title": "Executa o que ainda falta neste arquivo, uma etapa após a outra: transcrição, índice do vídeo, quem está falando, resumos dos cartões e busca por significado. As etapas já feitas não são repetidas.",
+			"checking": "Etapa {step} de {total}: verificando o que falta…",
+			"stepOf": "Etapa {step} de {total}: {doing}",
+			"doing": {
+				"transcribe": "Transcrevendo…",
+				"index": "Indexando o vídeo…",
+				"speakers": "Procurando quem está falando…",
+				"summaries": "Escrevendo os resumos dos cartões…",
+				"meaning": "Tornando os cartões pesquisáveis por significado…"
+			},
+			"stop": "Parar",
+			"stopping": "Parando…",
+			"steps": {
+				"transcribe": "Transcrição",
+				"index": "Índice do vídeo",
+				"speakers": "Quem está falando",
+				"summaries": "Resumos dos cartões",
+				"meaning": "Busca por significado"
+			},
+			"headline": {
+				"all": "Este arquivo agora é totalmente pesquisável.",
+				"already": "Este arquivo já é totalmente pesquisável.",
+				"nothing": "Nenhuma das etapas pode ser executada aqui para este arquivo.",
+				"some": "Nem todas as etapas terminaram.",
+				"stopped": "Parado antes do fim."
+			},
+			"line": "{step}: {outcome}",
+			"outcome": {
+				"done": "feito.",
+				"already": "já estava feito.",
+				"noSpeech": "feito. Nenhuma fala foi encontrada.",
+				"partial": "feito em parte.",
+				"failed": "não terminou.",
+				"declined": "não executado.",
+				"stopped": "parado.",
+				"stillRunning": "parado aqui. O trabalho já enviado a outra máquina continua lá.",
+				"notReached": "não iniciado, porque foi parado antes."
+			},
+			"skipped": {
+				"alreadyDone": "já estava feito.",
+				"notOffered": "não disponível aqui para este arquivo.",
+				"noSpeech": "nada a fazer. Nenhuma fala foi encontrada neste vídeo.",
+				"noTranscript": "ignorado, porque este arquivo não tem transcrição.",
+				"noCards": "ignorado, porque este arquivo ainda não tem cartões."
+			},
+			"reason": {
+				"signup": "É preciso ter uma conta.",
+				"upgrade": "É preciso um plano com processamento na nuvem ou créditos gratuitos.",
+				"notStarted": "Não foi possível iniciar.",
+				"notFinished": "A execução em andamento terminou sem transcrição.",
+				"notSaved": "A transcrição foi feita, mas não pôde ser lida de volta.",
+				"checkFailed": "Não foi possível ler em que ponto está."
+			}
+		},
 		"findLikeVideo": "Encontrar imagens como este vídeo",
 		"findLikeMoment": "Encontrar imagens como este momento",
 		"looksLocal": "Procura nos arquivos indexados deste computador.",

@@ -57,6 +57,8 @@ import { useVoiceThumbs } from "./use-voice-thumbs";
 import { useVisionDetails } from "./use-vision-details";
 import { readVisionBoxToggles, saveVisionBoxToggles, VisionBoxOverlay, type VisionBoxToggles } from "./VisionBoxOverlay";
 import { type VisionClipRange, VisionWorkbench } from "./VisionWorkbench";
+import type { SearchableTranscribe } from "./FullySearchableButton";
+import type { TranscribeWiring } from "@/components/transcribe-button";
 import { ImageTemplatePanel } from "./ImageTemplatePanel";
 import { joinCaptionWords } from "@/packages/actioneditor-core/src/text/caption-layout";
 
@@ -254,6 +256,8 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 	const [transcribe, setTranscribe] = useState<{ phase: "idle" | "starting" | "running" | "error"; message?: string }>({
 		phase: "idle",
 	});
+	// "Make this file fully searchable" has this file's Transcribe control mounted for its first step.
+	const [sequenceTranscribing, setSequenceTranscribing] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [applying, setApplying] = useState(false);
 	const [localTime, setLocalTime] = useState(0);
@@ -387,6 +391,7 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 		setTranscriptStatus("");
 		setTranscriptError(null);
 		setTranscribe({ phase: "idle" });
+		setSequenceTranscribing(false);
 	}, [logicalKey]);
 
 	// A transcription of this local file running in this tab (here or in the Sources row).
@@ -1063,16 +1068,57 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 			localTranscribeJob != null);
 	// Transcribe for a file on this computer runs here, in this tab; it sits in
 	// the vision index row (or above the transcript when there is no vision).
+	const localCanTranscribe =
+		file.provider === "Local" && Boolean(file.fileId) && (kind === "video" || kind === "audio") && /^(blob:|https?:)/i.test(transcribeUrl);
+	// `wiring`: "Make this file fully searchable" mounting this same control to press it (FullySearchableButton.tsx).
+	const localTranscribeControl = (wiring?: TranscribeWiring) => (
+		<LocalTranscribeControl fileId={file.fileId ?? ""} url={transcribeUrl} mediaType={kind === "audio" ? "audio" : "video"} wiring={wiring} />
+	);
 	const localTranscribe =
-		file.provider === "Local" &&
-		file.fileId &&
-		(kind === "video" || kind === "audio") &&
+		localCanTranscribe &&
 		// Words so far (a run going, or one cut short) keep it: it shows the count or a resume.
 		transcriptStatus !== "done" &&
-		!transcriptLoading &&
-		/^(blob:|https?:)/i.test(transcribeUrl) ? (
-			<LocalTranscribeControl fileId={file.fileId} url={transcribeUrl} mediaType={kind === "audio" ? "audio" : "video"} />
+		!transcriptLoading
+			? localTranscribeControl()
+			: null;
+	const previewTranscribeControl = (wiring?: TranscribeWiring) =>
+		kind === "video" || kind === "audio" ? (
+			<PreviewTranscribeControl
+				key={`${transcribeProvider}:${transcribeTarget}`}
+				provider={transcribeProvider}
+				fileId={transcribeTarget}
+				sourceId={file.sourceId}
+				name={transcribeName}
+				mediaType={kind}
+				url={transcribeUrl}
+				parts={parts}
+				onSaved={() => setTranscriptReload((n) => n + 1)}
+				onCloudJob={(jobId) => setTranscribe({ phase: "running", message: jobId })}
+				onCloud={() => void startTranscribe()}
+				wiring={wiring}
+			/>
 		) : null;
+
+	// Where the transcript stands, for "Make this file fully searchable": done when the control above would not be offered for want of words.
+	const isLocalFile = file.provider === "Local";
+	const transcriptReady = isLocalFile ? transcriptStatus === "done" : words.length > 0 || !!fallbackText;
+	const transcriptRunning = isLocalFile
+		? localTranscribeJob != null
+		: transcribe.phase === "starting" || transcribe.phase === "running" || transcriptStatus === "processing";
+	const transcribeStep: SearchableTranscribe = {
+		status: transcriptReady
+			? "done"
+			: transcriptLoading || transcriptStatus === ""
+				? "unknown"
+				: transcriptRunning
+					? "running"
+					: (isLocalFile ? localCanTranscribe : canTranscribe)
+						? "todo"
+						: "hidden",
+		cloud: transcribe,
+		render: (wiring) => (isLocalFile ? localTranscribeControl(wiring) : previewTranscribeControl(wiring)),
+		onActive: setSequenceTranscribing,
+	};
 
 	const header = (
 		<div
@@ -1352,25 +1398,14 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 				transcribe.phase === "starting" ||
 				transcribe.phase === "running" ||
 				transcriptStatus === "processing" ||
-				localTranscribeJob != null
+				localTranscribeJob != null ||
+				sequenceTranscribing
 			}
 			transcribeError={transcribe.phase === "error" ? (transcribe.message ?? null) : null}
 			transcribeControl={
-				canTranscribe && words.length === 0 && !fallbackText && (kind === "video" || kind === "audio") ? (
-					<PreviewTranscribeControl
-						key={`${transcribeProvider}:${transcribeTarget}`}
-						provider={transcribeProvider}
-						fileId={transcribeTarget}
-						sourceId={file.sourceId}
-						name={transcribeName}
-						mediaType={kind}
-						url={transcribeUrl}
-						parts={parts}
-						onSaved={() => setTranscriptReload((n) => n + 1)}
-						onCloudJob={(jobId) => setTranscribe({ phase: "running", message: jobId })}
-						onCloud={() => void startTranscribe()}
-					/>
-				) : undefined
+				canTranscribe && words.length === 0 && !fallbackText && (kind === "video" || kind === "audio")
+					? (previewTranscribeControl() ?? undefined)
+					: undefined
 			}
 			hasEdits={hasEdits}
 			saving={saving}
@@ -1443,7 +1478,8 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 					selection={selection}
 					onSelectionChange={setSelection}
 					transcript={pane}
-					rowControl={localTranscribe}
+					rowControl={sequenceTranscribing ? null : localTranscribe}
+					transcribeStep={transcribeStep}
 					clipRanges={clipRanges}
 					addToTimeline={addRangeToTimeline}
 					toggles={boxToggles}

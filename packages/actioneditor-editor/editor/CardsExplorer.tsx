@@ -5,7 +5,7 @@ import { useTranslations } from "use-intl";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildCardGraph, type CardGraph, cardNodeId, cardTitle, type GraphCard, type GraphLink, graphSignposts, postNodeId, searchCards } from "@/lib/cards/graph";
 import type { HubNote, HubsAnswer } from "@/lib/cards/signpost-index";
-import type { CardsRunProgress } from "@/lib/cards/tab-run";
+import type { CardsRunProgress, CardsRunResult } from "@/lib/cards/tab-run";
 import type { CardKind, CardRole } from "@/lib/cards/types";
 import type { LinkKind, RelatedNote } from "@/lib/clip/links/types";
 import { isUnnamedVoice, SIGNPOSTS } from "@/lib/linking/registry";
@@ -54,7 +54,7 @@ class CardsReadError extends Error {
 type CardsBody = { cards?: GraphCard[]; links?: GraphLink[]; labelled?: boolean; refined?: boolean };
 
 /** A device-only file's cards are cut in this browser from what it holds; a library file's come from the server. */
-async function readCards(file: CardsFile): Promise<CardsBody> {
+export async function readCards(file: CardsFile): Promise<CardsBody> {
 	if (file.provider === "Local") {
 		const { readLocalCards } = await import("../services/cards-work");
 		const set = await readLocalCards(file);
@@ -67,6 +67,11 @@ async function readCards(file: CardsFile): Promise<CardsBody> {
 	const body = await res.json().catch(() => null);
 	if (!res.ok) throw body?.error ? new Error(body.error) : new CardsReadError("readFailed");
 	return body as CardsBody;
+}
+
+/** How many spoken cards have words and no summary, role or topics yet: what "Write them now" has left to write. */
+export function unreadCardCount(cards: ReadonlyArray<Pick<GraphCard, "kind" | "labelled" | "text">>): number {
+	return cards.filter((c) => c.kind === "speech" && !c.labelled && (c.text ?? "").trim()).length;
 }
 
 /** A file's cards and the links between them, read once per file and again on `reload`. */
@@ -453,6 +458,35 @@ function CardsList({
 	);
 }
 
+type CardsT = ReturnType<typeof useTranslations<"editorPanelsA.cardsExplorer">>;
+
+/** The line a "Write them now" run leaves, or none (stopped, or nothing was written). "Make this file fully searchable" says the same. */
+export function cardsWriteNote(t: CardsT, out: Pick<CardsRunResult, "stopped" | "unread" | "labelled">): string | null {
+	return out.stopped
+		? null
+		: out.unread > 0
+			? t("notePartial", { written: out.labelled, unread: out.unread })
+			: out.labelled > 0
+				? t("noteDone", { count: out.labelled })
+				: null;
+}
+
+/** The step a cards run is on, in words. */
+export function cardsWriteDoing(t: CardsT, p: CardsRunProgress | null): string {
+	return !p
+		? t("gettingReady")
+		: p.step === "cuts"
+			? p.total > 0
+				? t("checkingCutsOf", { done: p.done, total: p.total })
+				: t("checkingCuts")
+			: t("writingSummaries", { done: p.done, total: p.total });
+}
+
+/** The line a "Make searchable by meaning" run leaves. "Make this file fully searchable" says the same. */
+export function meaningRunNote(t: CardsT, out: { stored: number; cards?: number; waiting: number; kept?: "browser"; copiedTo?: string; notInSearch?: boolean }): string {
+	return out.notInSearch ? t("meaning.notInSearch", { count: out.cards ?? out.stored }) : out.waiting > 0 ? t("meaning.partial", { made: out.cards ?? out.stored, left: out.waiting }) : out.kept === "browser" && out.copiedTo ? t("meaning.doneHereCopied", { count: out.cards ?? out.stored, place: out.copiedTo }) : t(out.kept === "browser" ? "meaning.doneHere" : "meaning.done", { count: out.cards ?? out.stored });
+}
+
 type WriterState = { running: boolean; progress: CardsRunProgress | null; where: string | null; status: string | null; note: string | null; error: string | null };
 
 const IDLE: WriterState = { running: false, progress: null, where: null, status: null, note: null, error: null };
@@ -504,16 +538,7 @@ function CardsWriter({ file, unread, onChanged }: { file: CardsFile; unread: num
 					}),
 			});
 			if (ctl.signal.aborted) return;
-			setState({
-				...IDLE,
-				note: out.stopped
-					? null
-					: out.unread > 0
-						? t("notePartial", { written: out.labelled, unread: out.unread })
-						: out.labelled > 0
-							? t("noteDone", { count: out.labelled })
-							: null,
-			});
+			setState({ ...IDLE, note: cardsWriteNote(t, out) });
 		} catch (err) {
 			if (!ctl.signal.aborted) setState({ ...IDLE, error: err instanceof Error && err.message ? err.message : t("writeFailed") });
 		} finally {
@@ -522,14 +547,7 @@ function CardsWriter({ file, unread, onChanged }: { file: CardsFile; unread: num
 		}
 	};
 
-	const p = state.progress;
-	const doing = !p
-		? t("gettingReady")
-		: p.step === "cuts"
-			? p.total > 0
-				? t("checkingCutsOf", { done: p.done, total: p.total })
-				: t("checkingCuts")
-			: t("writingSummaries", { done: p.done, total: p.total });
+	const doing = cardsWriteDoing(t, state.progress);
 	return (
 		<div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-4 py-1.5 text-10px text-text-muted" data-cards-writer>
 			{state.running ? (
@@ -604,7 +622,7 @@ function CardsMeaning({ file }: { file: CardsFile }) {
 			});
 			if (ctl.signal.aborted) return;
 			setRow((was) =>
-				was ? { ...was, running: false, waiting: out.waiting, note: out.notInSearch ? t("meaning.notInSearch", { count: out.cards ?? out.stored }) : out.waiting > 0 ? t("meaning.partial", { made: out.cards ?? out.stored, left: out.waiting }) : out.kept === "browser" && out.copiedTo ? t("meaning.doneHereCopied", { count: out.cards ?? out.stored, place: out.copiedTo }) : t(out.kept === "browser" ? "meaning.doneHere" : "meaning.done", { count: out.cards ?? out.stored }) } : was,
+				was ? { ...was, running: false, waiting: out.waiting, note: meaningRunNote(t, out) } : was,
 			);
 		} catch (err) {
 			if (!ctl.signal.aborted) setRow((was) => (was ? { ...was, running: false, error: err instanceof Error && err.message ? err.message : t("meaning.failed") } : was));
@@ -684,7 +702,7 @@ export function CardsExplorer({
 	if (errorCode) return <Status>{t(`errors.${errorCode}`)}</Status>;
 	if (!data || data.cards.length === 0) return <Status>{t("noCards")}</Status>;
 
-	const unread = data.cards.filter((c) => c.kind === "speech" && !c.labelled && (c.text ?? "").trim()).length;
+	const unread = unreadCardCount(data.cards);
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
 			{unread > 0 ? <CardsWriter file={file} unread={unread} onChanged={reload} /> : null}

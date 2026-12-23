@@ -24,7 +24,7 @@ import {
 	wholeFrame,
 } from "@/lib/source/vision/reframe-options";
 import { buildShots, canFollowTalking, cutAt, type SpeakerCut, speakerCuts } from "@/lib/source/vision/speaker-shots";
-import { enqueueSourceVision, type VisionEnqueueFile } from "./use-source-vision";
+import { enqueueSourceVision, type VisionAsked, type VisionEnqueueFile } from "./use-source-vision";
 import { LOCAL_PROVIDER } from "../services/local-vision";
 import { useObjectLabel } from "./use-object-label";
 import { useVideoClock } from "./use-video-clock";
@@ -469,6 +469,25 @@ export function VisionReframePanel({
 	);
 }
 
+/**
+ * The "Find who is talking" press, for one file: the button below calls it, and
+ * so does the previewer's "Make this file fully searchable". A file of this
+ * computer is read in this tab (services/local-speakers.ts) and the answer
+ * says how it went; any other file is a job for a vision box, asked for alone,
+ * and the answer is the request's (the file's status says when the pass ends).
+ */
+export async function askFindSpeakers(
+	file: VisionEnqueueFile,
+	opts: { onProgress?: (p: { progress: number; message: string }) => void; signal?: AbortSignal } = {},
+): Promise<VisionAsked & { local?: { ok: boolean; voices?: number; message?: string } }> {
+	if (file.provider === LOCAL_PROVIDER) {
+		const { findLocalSpeakers } = await import("../services/local-speakers");
+		return { local: await findLocalSpeakers(file.fileId, opts) };
+	}
+	// A press, like VisionIndexControl's: only the who-is-talking pass, for this file.
+	return enqueueSourceVision({ files: [file], speakers: "only" });
+}
+
 /** Where the who-is-talking pass stands, and a way to start it. */
 function FindSpeakers({
 	status = "none",
@@ -509,18 +528,12 @@ function FindSpeakers({
 				onClick={async () => {
 					setBusy(true);
 					setMessage(null);
-					if (local) {
-						const { findLocalSpeakers } = await import("../services/local-speakers");
-						const out = await findLocalSpeakers(file.fileId, { onProgress: (p) => setProgress(p.message) });
-						setMessage(out.ok ? null : `${t("failed")} ${out.message ?? ""}`.trim());
+					// The press itself is askFindSpeakers above, which "Make this file fully searchable" calls too.
+					const out = await askFindSpeakers(file, { onProgress: (p) => setProgress(p.message) });
+					if (out.local) {
+						setMessage(out.local.ok ? null : `${t("failed")} ${out.local.message ?? ""}`.trim());
 						setProgress(null);
-						setBusy(false);
-						onAsked?.();
-						return;
-					}
-					// A press, like VisionIndexControl's: only the who-is-talking pass, for this file.
-					const out = await enqueueSourceVision({ files: [file], speakers: "only" });
-					setMessage(out.message ?? null);
+					} else setMessage(out.message ?? null);
 					setBusy(false);
 					onAsked?.();
 				}}

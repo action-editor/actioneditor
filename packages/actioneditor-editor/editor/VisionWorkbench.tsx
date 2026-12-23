@@ -25,11 +25,10 @@ import {
 } from "@/lib/source/vision/details-shape";
 import { searchCloudFile } from "../services/file-moment-search";
 import { LOCAL_PROVIDER } from "../services/local-vision";
-import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { WHOLE_SHARE } from "@/lib/media/search/coverage";
 import { useObjectLabel } from "./use-object-label";
-import { getEditorHost } from "@/packages/editor-host";
-import { useSourceVisionStatuses } from "./use-source-vision";
+import { FullySearchableButton, type SearchableTranscribe } from "./FullySearchableButton";
+import { speakersFileFor, useSourceVisionStatuses } from "./use-source-vision";
 import { VisionIndexControl } from "./VisionIndexControl";
 import { visionPasses, visionProgress } from "@/lib/source/vision/passes";
 import type { VisionDetailsState } from "./use-vision-details";
@@ -138,6 +137,7 @@ export function VisionWorkbench({
 	onSelectionChange,
 	transcript,
 	rowControl,
+	transcribeStep,
 	clipRanges,
 	addToTimeline,
 	toggles,
@@ -165,6 +165,8 @@ export function VisionWorkbench({
 	transcript: React.ReactNode;
 	/** Kept in the index control's row: the Transcribe for a file on this computer. */
 	rowControl?: React.ReactNode;
+	/** The previewer's Transcribe for this file, for "Make this file fully searchable" to run as its first step. */
+	transcribeStep?: SearchableTranscribe;
 	clipRanges?: (ranges: VisionClipRange[]) => Promise<void>;
 	addToTimeline?: (range: VisionClipRange) => Promise<void>;
 	toggles: VisionBoxToggles;
@@ -204,6 +206,8 @@ export function VisionWorkbench({
 	const [similar, setSimilar] = useState<{ loading: boolean; moments: MomentHit[]; note?: string } | null>(null);
 	// Under the side-by-side width the two sections take turns in one panel.
 	const [stackedPane, setStackedPane] = useState<"transcript" | "vision">("transcript");
+	// Counts the cards steps "Make this file fully searchable" has saved: the Cards view reads the file again.
+	const [cardsTick, setCardsTick] = useState(0);
 	const hasResults = results !== null;
 	useEffect(() => {
 		// Results land in the vision section, so a search shows them.
@@ -485,7 +489,7 @@ export function VisionWorkbench({
 					onChange={onReframeChange}
 					track={reframeTrack}
 					speakersStatus={fileStatus?.passes?.speakers ?? overview?.status.speakers}
-					speakersFile={isLocal ? (isClaudeArtifact() ? indexFile : undefined) : !getEditorHost().libraries.account ? undefined : indexFile}
+					speakersFile={speakersFileFor(indexFile)}
 					onSpeakersAsked={refreshVisionStatus}
 					snapshot={snapshot}
 					rows={details.rowsNear}
@@ -906,6 +910,18 @@ export function VisionWorkbench({
 					}}
 				/>
 			</div>
+			{/* One press for everything this file still needs: the five single buttons stay where they are. */}
+			<FullySearchableButton
+				key={`${file.provider}:${file.fileId}`}
+				file={file}
+				indexFile={indexFile}
+				status={fileStatus}
+				speakersStatus={fileStatus?.passes?.speakers ?? overview?.status.speakers}
+				transcribe={transcribeStep}
+				refreshStatus={refreshVisionStatus}
+				refreshDetails={refreshDetails}
+				onCardsChanged={() => setCardsTick((n) => n + 1)}
+			/>
 			{indexed && (rowControl || (fileStatus && (indexProgress.phase === "partial" || indexProgress.phase === "running"))) ? (
 				<div className="border-t border-border bg-background-secondary px-4 py-1.5">
 					{fileStatus ? (
@@ -1083,7 +1099,7 @@ export function VisionWorkbench({
 							</div>
 							{scope === "cards" || scope === "graph" ? (
 								<div className="mt-1.5 flex min-h-0 flex-1 flex-col border-t border-border">
-									<CardsExplorer file={file} view={scope} onView={setScope} timeSec={timeSec} onSeek={onSeek} onPlayRange={onPlayRange} onOpenFile={onOpenFile} />
+									<CardsExplorer key={cardsTick} file={file} view={scope} onView={setScope} timeSec={timeSec} onSeek={onSeek} onPlayRange={onPlayRange} onOpenFile={onOpenFile} />
 								</div>
 							) : (
 								<>

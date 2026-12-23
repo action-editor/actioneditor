@@ -2,8 +2,15 @@
 
 import { Loader2 } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
-import { TranscribeButton, type ChunkProgress, type TranscriptResult, type TranscriptWord } from "@/components/transcribe-button";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	TranscribeButton,
+	type ChunkProgress,
+	type TranscribeActions,
+	type TranscribeWiring,
+	type TranscriptResult,
+	type TranscriptWord,
+} from "@/components/transcribe-button";
 import { loadedSttModelId } from "@/lib/transcript/stt-model";
 import {
 	beginLocalTranscribeJob,
@@ -26,23 +33,49 @@ export const LocalTranscribeControl: React.FC<{
 	/** A URL this tab can read the file from (blob:). */
 	url: string;
 	mediaType: "video" | "audio";
-}> = ({ fileId, url, mediaType }) => {
+	/** "Make this file fully searchable" presses this control itself (TranscribeWiring). */
+	wiring?: TranscribeWiring;
+}> = ({ fileId, url, mediaType, wiring }) => {
 	const job = useLocalTranscribeJob(fileId);
 	const [mine, setMine] = useState(false);
 	const [resume, setResume] = useState<{ done: number; total: number; words: TranscriptWord[] } | null>(null);
 
+	// Whether the words of a run cut short have been looked for: a press before that would start from the top.
+	const [resumeRead, setResumeRead] = useState(false);
+
 	useEffect(() => {
 		let cancelled = false;
-		void import("../services/local-sources").then(async ({ readLocalSource }) => {
-			const row = await readLocalSource(fileId);
-			const partial = row?.transcript ? null : row?.transcriptPartial;
-			if (cancelled || !partial || partial.words.length === 0) return;
-			setResume({ done: partial.chunksDone, total: partial.chunksTotal, words: partial.words as TranscriptWord[] });
-		});
+		setResumeRead(false);
+		void import("../services/local-sources")
+			.then(async ({ readLocalSource }) => {
+				const row = await readLocalSource(fileId);
+				const partial = row?.transcript ? null : row?.transcriptPartial;
+				if (cancelled || !partial || partial.words.length === 0) return;
+				setResume({ done: partial.chunksDone, total: partial.chunksTotal, words: partial.words as TranscriptWord[] });
+			})
+			.catch(() => {})
+			.finally(() => {
+				if (!cancelled) setResumeRead(true);
+			});
 		return () => {
 			cancelled = true;
 		};
 	}, [fileId]);
+
+	// The button's own actions are handed on once it knows where to carry on from.
+	const buttonActions = useRef<TranscribeActions | null>(null);
+	const outer = wiring?.actions;
+	useEffect(() => {
+		if (!outer || !resumeRead) return;
+		const mine: TranscribeActions = {
+			start: () => buttonActions.current?.start() ?? Promise.resolve(),
+			cancel: () => buttonActions.current?.cancel(),
+		};
+		outer.current = mine;
+		return () => {
+			if (outer.current === mine) outer.current = null;
+		};
+	}, [outer, resumeRead]);
 
 	const onChunkComplete = useCallback(
 		(p: ChunkProgress) => {
@@ -62,13 +95,15 @@ export const LocalTranscribeControl: React.FC<{
 		[fileId],
 	);
 
+	const onResult = wiring?.onResult;
 	const onComplete = useCallback(
 		(result: TranscriptResult) => {
+			onResult?.(result.words?.length ?? 0);
 			void import("../services/local-sources").then(({ setLocalSourceTranscript }) =>
 				setLocalSourceTranscript(fileId, result as unknown as Record<string, unknown>),
 			);
 		},
-		[fileId],
+		[fileId, onResult],
 	);
 
 	if (job && !mine) {
@@ -92,6 +127,8 @@ export const LocalTranscribeControl: React.FC<{
 			partialWords={resume?.words}
 			onChunkComplete={onChunkComplete}
 			onComplete={onComplete}
+			actions={outer ? buttonActions : undefined}
+			onPhase={wiring?.onPhase}
 			onBusyChange={(busy) => {
 				setMine(busy);
 				if (busy) beginLocalTranscribeJob(fileId);

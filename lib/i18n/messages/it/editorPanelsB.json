@@ -1039,6 +1039,62 @@
 		"noDetails": "Nessun dettaglio per questo video.",
 		"notIndexed": "Questo video non è stato indicizzato, quindi non c’è ancora nulla di salvato da mostrare.",
 		"indexThisVideo": "Indicizza questo video",
+		"fullySearchable": {
+			"button": "Rendi questo file completamente ricercabile",
+			"title": "Esegue ciò che manca ancora a questo file, un passaggio dopo l'altro: trascrizione, indice del video, chi parla, riassunti delle schede, ricerca per significato. I passaggi già fatti non vengono ripetuti.",
+			"checking": "Passaggio {step} di {total}: controllo di ciò che manca…",
+			"stepOf": "Passaggio {step} di {total}: {doing}",
+			"doing": {
+				"transcribe": "Trascrizione in corso…",
+				"index": "Indicizzazione del video…",
+				"speakers": "Ricerca di chi parla…",
+				"summaries": "Scrittura dei riassunti delle schede…",
+				"meaning": "Preparazione della ricerca delle schede per significato…"
+			},
+			"stop": "Ferma",
+			"stopping": "Arresto…",
+			"steps": {
+				"transcribe": "Trascrizione",
+				"index": "Indice del video",
+				"speakers": "Chi parla",
+				"summaries": "Riassunti delle schede",
+				"meaning": "Ricerca per significato"
+			},
+			"headline": {
+				"all": "Questo file ora è completamente ricercabile.",
+				"already": "Questo file è già completamente ricercabile.",
+				"nothing": "Nessuno dei passaggi può essere eseguito qui per questo file.",
+				"some": "Non tutti i passaggi sono terminati.",
+				"stopped": "Fermato prima della fine."
+			},
+			"line": "{step}: {outcome}",
+			"outcome": {
+				"done": "fatto.",
+				"already": "già fatto.",
+				"noSpeech": "fatto. Non è stato trovato parlato.",
+				"partial": "fatto in parte.",
+				"failed": "non terminato.",
+				"declined": "non eseguito.",
+				"stopped": "fermato.",
+				"stillRunning": "fermato qui. Il lavoro già inviato a un'altra macchina prosegue lì.",
+				"notReached": "non avviato, perché è stato fermato prima."
+			},
+			"skipped": {
+				"alreadyDone": "già fatto.",
+				"notOffered": "non disponibile qui per questo file.",
+				"noSpeech": "niente da fare. In questo video non è stato trovato parlato.",
+				"noTranscript": "saltato, perché questo file non ha una trascrizione.",
+				"noCards": "saltato, perché questo file non ha ancora schede."
+			},
+			"reason": {
+				"signup": "Serve un account.",
+				"upgrade": "Serve un piano con elaborazione nel cloud, oppure crediti gratuiti.",
+				"notStarted": "Non è stato possibile avviarlo.",
+				"notFinished": "L'elaborazione in corso è terminata senza trascrizione.",
+				"notSaved": "La trascrizione è stata fatta, ma non è stato possibile rileggerla.",
+				"checkFailed": "Impossibile leggere a che punto è."
+			}
+		},
 		"findLikeVideo": "Trova filmati come questo video",
 		"findLikeMoment": "Trova filmati come questo momento",
 		"looksLocal": "Cerca nei file indicizzati su questo computer.",

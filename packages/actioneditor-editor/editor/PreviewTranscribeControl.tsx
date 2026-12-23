@@ -3,8 +3,8 @@
 import { Cloud } from "lucide-react";
 import { useTranslations } from "use-intl";
 import type React from "react";
-import { useRef } from "react";
-import { TranscribeButton, type TranscriptResult } from "@/components/transcribe-button";
+import { useEffect, useRef } from "react";
+import { TranscribeButton, type TranscribeActions, type TranscribeWiring, type TranscriptResult } from "@/components/transcribe-button";
 import type { SourcePart } from "@/lib/bulk-generate/source-parts";
 import { useExportCapabilities } from "@/lib/render/use-export-capabilities";
 import { TranscribeRunOn, useTranscribeMachines } from "../components/RunOnChoice";
@@ -31,7 +31,9 @@ export const PreviewTranscribeControl: React.FC<{
 	onCloudJob: (jobId: string) => void;
 	/** Straight to the cloud (a phone, whose browser cannot hold the speech model). */
 	onCloud: () => void;
-}> = ({ provider, fileId, sourceId, name, mediaType, url, parts, onSaved, onCloudJob, onCloud }) => {
+	/** "Make this file fully searchable" presses this control itself (TranscribeWiring). */
+	wiring?: TranscribeWiring;
+}> = ({ provider, fileId, sourceId, name, mediaType, url, parts, onSaved, onCloudJob, onCloud, wiring }) => {
 	const t = useTranslations("pipelineSources");
 	const caps = useExportCapabilities();
 	const phone = caps.ready && caps.isMobile;
@@ -53,10 +55,24 @@ export const PreviewTranscribeControl: React.FC<{
 		return chain.current;
 	};
 
+	// On a phone with no machine picked the control is the cloud button below: that is the press.
+	const cloudOnly = phone && !picked;
+	const onCloudRef = useRef(onCloud);
+	onCloudRef.current = onCloud;
+	const actions = wiring?.actions;
+	useEffect(() => {
+		if (!actions || !cloudOnly) return;
+		const mine: TranscribeActions = { start: async () => onCloudRef.current(), cancel: () => {} };
+		actions.current = mine;
+		return () => {
+			if (actions.current === mine) actions.current = null;
+		};
+	}, [actions, cloudOnly]);
+
 	const whole = parts && parts.length > 1 && parts.every((p) => p.url) ? parts : null;
 	const totalDurationSec = whole ? Math.max(...whole.map((p) => p.endSec)) : null;
 
-	if (phone && !picked) {
+	if (cloudOnly) {
 		return (
 			<span data-tour="transcribe" className="inline-flex flex-wrap items-center gap-1.5">
 				<button
@@ -84,8 +100,11 @@ export const PreviewTranscribeControl: React.FC<{
 					args: { url, mediaType, name, provider, fileId, ...(whole ? { parts: whole, totalDurationSec } : {}) },
 				}}
 				onComplete={(transcript: TranscriptResult) => {
+					wiring?.onResult?.(transcript.words?.length ?? 0);
 					void save({ status: "done", transcript }).then(onSaved);
 				}}
+				actions={cloudOnly ? undefined : actions}
+				onPhase={wiring?.onPhase}
 				onError={(error) => void save({ status: "failed", error })}
 				onCloudJob={onCloudJob}
 				deviceOff={phone}

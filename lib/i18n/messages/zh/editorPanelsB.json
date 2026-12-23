@@ -1039,6 +1039,62 @@
 		"noDetails": "此视频没有详细信息。",
 		"notIndexed": "此视频尚未建立索引，因此还没有可显示的已保存内容。",
 		"indexThisVideo": "为此视频建立索引",
+		"fullySearchable": {
+			"button": "让此文件可被完整搜索",
+			"title": "依次运行此文件还缺少的步骤：转录、视频索引、谁在说话、卡片摘要、按含义搜索。已完成的步骤不会重复运行。",
+			"checking": "第 {step} 步，共 {total} 步：正在检查还缺什么…",
+			"stepOf": "第 {step} 步，共 {total} 步：{doing}",
+			"doing": {
+				"transcribe": "正在转录…",
+				"index": "正在为视频建立索引…",
+				"speakers": "正在查找谁在说话…",
+				"summaries": "正在撰写卡片摘要…",
+				"meaning": "正在让卡片可按含义搜索…"
+			},
+			"stop": "停止",
+			"stopping": "正在停止…",
+			"steps": {
+				"transcribe": "转录",
+				"index": "视频索引",
+				"speakers": "谁在说话",
+				"summaries": "卡片摘要",
+				"meaning": "按含义搜索"
+			},
+			"headline": {
+				"all": "此文件现在可被完整搜索。",
+				"already": "此文件已经可被完整搜索。",
+				"nothing": "此文件在这里没有可以运行的步骤。",
+				"some": "并非所有步骤都已完成。",
+				"stopped": "在结束前已停止。"
+			},
+			"line": "{step}：{outcome}",
+			"outcome": {
+				"done": "已完成。",
+				"already": "之前已完成。",
+				"noSpeech": "已完成。未发现语音。",
+				"partial": "部分完成。",
+				"failed": "未完成。",
+				"declined": "未运行。",
+				"stopped": "已停止。",
+				"stillRunning": "已在此处停止。已发送到另一台机器的任务会在那里继续运行。",
+				"notReached": "未开始，因为之前已停止。"
+			},
+			"skipped": {
+				"alreadyDone": "之前已完成。",
+				"notOffered": "此文件在这里不可用。",
+				"noSpeech": "无需处理。此视频中未发现语音。",
+				"noTranscript": "已跳过，因为此文件没有转录。",
+				"noCards": "已跳过，因为此文件还没有卡片。"
+			},
+			"reason": {
+				"signup": "需要账户。",
+				"upgrade": "需要包含云端处理的方案，或免费额度。",
+				"notStarted": "无法开始。",
+				"notFinished": "正在进行的运行已结束，但没有产生转录。",
+				"notSaved": "转录已生成，但无法读回。",
+				"checkFailed": "无法读取当前状态。"
+			}
+		},
 		"findLikeVideo": "查找与此视频相似的素材",
 		"findLikeMoment": "查找与此刻相似的素材",
 		"looksLocal": "在此电脑上的已索引文件中查找。",
