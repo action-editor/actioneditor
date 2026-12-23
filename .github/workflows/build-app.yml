@@ -1,12 +1,15 @@
 name: Build App
 
 # The app's own image, from the Dockerfile at the repository root: what
-# `docker run ghcr.io/<owner>/action-editor` starts. It is built, started twice
-# with no keys (as it ships, and with a setting changed at `docker run`) and
-# asked for its pages (scripts/check-served-site.mjs). Only an image that
-# answers is published, and only from main: as :latest and :sha-<commit>.
-# A pull request that changes the image's own files, and a manual run on
-# another branch, build and check it and publish nothing.
+# `docker run ghcr.io/<owner>/action-editor` starts, on Intel/AMD machines and
+# on ARM ones (Apple Silicon included). Each architecture is built on a runner
+# of its own kind, started twice with no keys (as it ships, and with a setting
+# changed at `docker run`) and asked for its pages
+# (scripts/check-served-site.mjs). Only images that answer are published, and
+# only from main: each as :sha-<commit>-<architecture>, then the two together
+# as :latest and :sha-<commit>, which give a machine the image for its own
+# architecture. A pull request that changes the image's own files, and a manual
+# run on another branch, build and check both and publish nothing.
 
 on:
   push:
@@ -23,27 +26,48 @@ concurrency:
   group: build-app-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/action-editor
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: build (${{ matrix.arch }})
+    strategy:
+      # One architecture failing says nothing about the other: let both finish.
+      fail-fast: false
+      matrix:
+        # The same Ubuntu release for both, so both images are built and pushed
+        # by the same Docker. GitHub has no `latest` label for its ARM runners.
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
-    env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/action-editor
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # The command the README gives, so a build that works here works for a reader.
+      # The command the README gives, so a build that works here works for a
+      # reader. Without the provenance record the image is one plain manifest,
+      # which is what the two-architecture list is made from below.
       - name: Build the image
         run: |
           docker build \
+            --provenance=false \
             --build-arg "PUBLIC_ASSET_VERSION=${GITHUB_SHA:0:12}" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag action-editor:built .
           docker image ls action-editor:built
+          built="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' action-editor:built)"
+          if [ "$built" != "linux/${{ matrix.arch }}" ]; then
+            echo "::error::This runner built $built, not linux/${{ matrix.arch }}."
+            exit 1
+          fi
 
       - name: Start it with no keys
         run: |
@@ -67,17 +91,55 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish
+      - name: Publish this architecture
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         run: |
+          tag="$IMAGE:sha-${GITHUB_SHA:0:7}-${{ matrix.arch }}"
+          docker tag action-editor:built "$tag"
+          docker push "$tag"
+
+  # :latest and :sha-<commit> are a list naming both images above, so
+  # `docker run` on any machine gets the one for its own architecture. It is
+  # written only when both architectures built, answered and were pushed.
+  publish:
+    name: publish
+    needs: build
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish
+        run: |
           short="${GITHUB_SHA:0:7}"
-          docker tag action-editor:built "$IMAGE:latest"
-          docker tag action-editor:built "$IMAGE:sha-$short"
-          docker push "$IMAGE:latest"
-          docker push "$IMAGE:sha-$short"
+          docker buildx imagetools create \
+            --tag "$IMAGE:latest" \
+            --tag "$IMAGE:sha-$short" \
+            "$IMAGE:sha-$short-amd64" "$IMAGE:sha-$short-arm64"
+
+          # What was just published must name one image for each architecture.
+          docker buildx imagetools inspect --raw "$IMAGE:sha-$short" > "$RUNNER_TEMP/published.json"
+          for arch in amd64 arm64; do
+            if ! jq -e --arg arch "$arch" '[.manifests[]? | select(.platform.os == "linux" and .platform.architecture == $arch)] | length == 1' "$RUNNER_TEMP/published.json" > /dev/null; then
+              echo "::error::$IMAGE:sha-$short does not name exactly one linux/$arch image."
+              exit 1
+            fi
+          done
+
           {
             echo "### Published"
             echo ""
             echo "- \`$IMAGE:latest\`"
             echo "- \`$IMAGE:sha-$short\`"
+            echo ""
+            echo "Both name the images for \`linux/amd64\` (\`sha-$short-amd64\`) and \`linux/arm64\` (\`sha-$short-arm64\`)."
           } >> "$GITHUB_STEP_SUMMARY"

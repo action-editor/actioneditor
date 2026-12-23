@@ -126,7 +126,7 @@ Open `http://localhost:3000`. That is the full editor, with no account, no keys 
 docker run -p 3000:3000 ghcr.io/action-editor/action-editor
 ```
 
-Open `http://localhost:3000`: the same editor, served from a container, with no account, no keys and no database. The image (`linux/amd64`) is built from the [`Dockerfile`](Dockerfile) on every push to `main`. To build it yourself, on ARM too, run `docker build -t action-editor .` in a clone; the build needs about 8 GB of memory.
+Open `http://localhost:3000`: the same editor, served from a container, with no account, no keys and no database. The image is built from the [`Dockerfile`](Dockerfile) on every push to `main`, for Intel/AMD machines (`linux/amd64`) and ARM ones (`linux/arm64`, Apple Silicon included); Docker picks the one for your machine. To build it yourself, run `docker build -t action-editor .` in a clone; the build needs about 8 GB of memory.
 
 ## Accounts, hosting and the database
 
