@@ -429,18 +429,41 @@ export class ContextPool {
 		}
 	}
 
-	/** Ping a page's JS event loop with a timeout; false if crashed/unresponsive. */
+	/**
+	 * Ping a page's JS event loop with a timeout; false if crashed/unresponsive.
+	 *
+	 * A ping answered after the timeout still clears the missed count. Whisper
+	 * on a CPU Space holds the page's thread for minutes at a time, so a page
+	 * can miss every ping on time and still be working: on 2026-12-23 one missed
+	 * 24 in a row while its transcription went from chunk 9 to chunk 12, and was
+	 * closed by force. Such a page answers each ping late, between chunks; a
+	 * page that is really hung answers none, and is still closed at its limit.
+	 */
 	async _ping(entry, timeoutMs) {
+		let timer;
 		try {
+			const answer = entry.page.evaluate(() => 1 + 1);
+			let late = false;
+			answer.then(
+				(value) => {
+					if (late && value === 2) entry.missedPings = 0;
+				},
+				() => {},
+			);
 			const result = await Promise.race([
-				entry.page.evaluate(() => 1 + 1),
-				new Promise((_, reject) =>
-					setTimeout(() => reject(new Error("ping timeout")), timeoutMs),
-				),
+				answer,
+				new Promise((_, reject) => {
+					timer = setTimeout(() => {
+						late = true;
+						reject(new Error("ping timeout"));
+					}, timeoutMs);
+				}),
 			]);
 			return result === 2;
 		} catch {
 			return false;
+		} finally {
+			clearTimeout(timer);
 		}
 	}
 

@@ -98,6 +98,22 @@ test("a page last seen on a job gets the long allowance before the forced close"
 	assert.equal(hung.state.contextClosed, 1);
 });
 
+test("a busy page that answers its pings late is never closed", async () => {
+	const p = pool();
+	// Holds its thread for 60 ms at a time: every ping (10 ms) times out, and each is answered afterwards.
+	const slow = (source: string) =>
+		source.includes("1 + 1") ? new Promise((resolve) => setTimeout(() => resolve(2), 60)) : hungPage(source);
+	const working = entry(slow, { lastActiveCount: 1 });
+	p.entries.set("u1", working.entry as never);
+	for (let i = 0; i < config.maxMissedPingsBusy * 2; i++) {
+		const r = await p.runHealthCheck(10);
+		assert.equal(r.reaped, 0, `check ${i}`);
+		await new Promise((resolve) => setTimeout(resolve, 70));
+		assert.equal((working.entry as { missedPings: number }).missedPings, 0);
+	}
+	assert.equal(working.state.contextClosed, 0);
+});
+
 test("a pinned page is never closed by the watchdog", async () => {
 	const p = pool();
 	const hung = entry(hungPage, { pinned: true });
