@@ -35,6 +35,10 @@ export const HIGHLEVEL_CONNECT_PLATFORMS = [
 	"threads",
 ] as const;
 
+/** HighLevel refused the location's token: it was issued before the app asked for the Social Planner sign-in permissions. */
+const NEEDS_RELINK =
+	"This HighLevel location has to be linked again before accounts can be added through a link. Ask the person who sent this link to remove HighLevel in Action Editor's settings and connect it again, then send you a new link.";
+
 export const highLevelConnect: PublisherConnect = {
 	publisher: "highlevel",
 	// A sign-in only: there is no key to type.
@@ -137,6 +141,11 @@ export const highLevelConnect: PublisherConnect = {
 			const doFetch = ctx.fetch ?? fetch;
 
 			const listRes = await doFetch(url, { headers });
+			if (listRes.status === 401 || listRes.status === 403) {
+				// The location was linked before the app asked for socialplanner/oauth.*: only linking it again grants them.
+				console.warn("[highlevel connect] the location's token may not add social accounts", listRes.status, (await listRes.text().catch(() => "")).slice(0, 300));
+				throw new PublisherConnectError("provider", NEEDS_RELINK);
+			}
 			if (!listRes.ok) {
 				console.warn("[highlevel connect] reading the sign-in's accounts failed", listRes.status, (await listRes.text().catch(() => "")).slice(0, 300));
 				throw new PublisherConnectError("provider", `HighLevel could not list what was signed in to (${listRes.status}). Try again.`);
@@ -166,6 +175,10 @@ export const highLevelConnect: PublisherConnect = {
 					...(reconnectAccounts.length ? { reconnectAccounts } : {}),
 				}),
 			});
+			if (attachRes.status === 401 || attachRes.status === 403) {
+				console.warn("[highlevel connect] the location's token may not add social accounts", attachRes.status, (await attachRes.text().catch(() => "")).slice(0, 300));
+				throw new PublisherConnectError("provider", NEEDS_RELINK);
+			}
 			if (!attachRes.ok) {
 				console.warn("[highlevel connect] attach failed", attachRes.status, (await attachRes.text().catch(() => "")).slice(0, 300));
 				throw new PublisherConnectError("provider", `HighLevel did not add ${chosen.name || "the account"} (${attachRes.status}). Try again.`);

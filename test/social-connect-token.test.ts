@@ -229,3 +229,12 @@ test("a connect link's HighLevel sign-in is finished: the channel behind the acc
 	assert.match(attach, /method: "POST"/);
 	assert.match(attach, /needsSelection: true/);
 });
+
+test("linking HighLevel asks for the permissions that adding a social account needs", () => {
+	// HighLevel answers 401 to the accounts read and the attach without these two.
+	const start = read("app/api/ghl/auth/start/route.ts");
+	assert.match(start, /socialplanner\/oauth\.readonly/);
+	assert.match(start, /socialplanner\/oauth\.write/);
+	// A location linked before then says so, instead of a bare status code.
+	assert.match(read("integrations/highlevel/connect.ts"), /listRes\.status === 401[\s\S]*NEEDS_RELINK/);
+});

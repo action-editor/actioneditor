@@ -61,7 +61,7 @@ export async function GET(request: AppRequest) {
 		client_id: clientId,
 		redirect_uri: redirectUri,
 		scope:
-			"medias.readonly medias.write socialplanner/post.readonly socialplanner/post.write socialplanner/account.readonly oauth.readonly oauth.write locations.readonly contacts.readonly contacts.write conversations.readonly conversations.write conversations/message.readonly conversations/message.write workflows.readonly",
+			"medias.readonly medias.write socialplanner/post.readonly socialplanner/post.write socialplanner/account.readonly socialplanner/oauth.readonly socialplanner/oauth.write oauth.readonly oauth.write locations.readonly contacts.readonly contacts.write conversations.readonly conversations.write conversations/message.readonly conversations/message.write workflows.readonly",
 		state,
 		version_id: versionId,
 	});

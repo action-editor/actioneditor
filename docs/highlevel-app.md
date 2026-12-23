@@ -22,7 +22,7 @@ What the app does with HighLevel once it is connected (account storage, posting,
 
 1. Create a Private app at [marketplace.gohighlevel.com](https://marketplace.gohighlevel.com)
 2. Target User: Sub-Account, Who Can Install: Both Agency & Sub-Account
-3. Add scopes: `medias.readonly`, `medias.write`, `socialplanner/post.readonly`, `socialplanner/post.write`, `socialplanner/account.readonly`, `oauth.readonly`, `oauth.write`
+3. Add scopes: `medias.readonly`, `medias.write`, `socialplanner/post.readonly`, `socialplanner/post.write`, `socialplanner/account.readonly`, `socialplanner/oauth.readonly`, `socialplanner/oauth.write` (a connect link adds the channel or page a sign-in ended on with these two; a location linked before they were asked for has to be unlinked and linked again), `oauth.readonly`, `oauth.write`
 4. Set Redirect URL to `GHL_REDIRECT_URI`
 5. Set Webhook URL to `https://your-domain.com/api/ghl/webhooks`
 6. Generate Client Keys and store in `.env.local`
