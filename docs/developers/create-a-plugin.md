@@ -28,6 +28,8 @@ There is no build step: plain files work. If you use a bundler, put its output i
 - **The page must load `/sdk/v1.js`.** A page that has not loaded it within 15 seconds is marked Failed.
 - **Scripts must be files.** The frame's policy allows scripts from the plugin's own files only: a `<script>` written inside the HTML does not run, and neither does `eval`.
 
+To start from files that already work, press **Use this template** on the [plugin template](https://github.com/action-editor/action-editor-plugin-template). It gives you a repository of your own holding the hello sample: one command that counts the clips in the open project.
+
 ## plugin.json
 
 The manifest is read when the plugin is added and again on every start. It is checked by `parsePluginManifest` in `lib/desktop/plugin-manifest.ts`. **A field the app does not know is refused**, at every level, so a plugin written for a newer app fails with one sentence and never runs half-working.

@@ -21,7 +21,7 @@ Open `http://localhost:3000`. That is the full editor, with no account, no keys 
 
 - **Report a bug or suggest something.** Open an issue; the forms ask for what is needed. For a security problem, see `SECURITY.md` instead.
 - **Fix something.** Issues labelled `good first issue` or `help wanted` are the ones to pick up first. For anything larger than a small fix, open an issue before you write it, so the approach is agreed first.
-- **Write a plugin.** You do not need a site or a server. `docs/developers/create-a-plugin.md` is the short path, `docs/PLUGINS.md` has every call, and `desktop/examples/` has six working samples. A plugin does not have to be merged here to be used.
+- **Write a plugin.** You do not need a site or a server. `docs/developers/create-a-plugin.md` is the short path, `docs/PLUGINS.md` has every call, and `desktop/examples/` has six working samples. The [plugin template](https://github.com/action-editor/action-editor-plugin-template) is the smallest of them as a repository to start from. A plugin does not have to be merged here to be used.
 - **Add a case to a list**: a clip kind, a transition, a caption look, a publisher, a storage provider. `docs/PLUGGABLE-SEAMS.md` lists each list and the file that defines it. Add a case to the registry, never an id branch at a call site.
 - **Translate.** The interface text is in `lib/i18n/messages/<language>/`, with the same files and keys as `en/`. The comment at the top of `lib/i18n/locales.ts` says how to add a language.
 

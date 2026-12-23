@@ -1195,7 +1195,7 @@ The update **arrives switched off**. The permissions the person had approved car
 
 Each sample is a folder under `desktop/examples/`. Load one with Developer → Load a folder…, or pack it with `node scripts/desktop/pack-example.mjs desktop/examples/<name>` and add the file.
 
-**`desktop/examples/hello`.** The smallest useful plugin: one command, "Count the clips", that reads the project (`project.read`), saves how many times it ran (`storage`), shows a toast and writes to its log. It also listens with `project.onChange`. Nothing else needs to be running.
+**`desktop/examples/hello`.** The smallest useful plugin: one command, "Count the clips", that reads the project (`project.read`), saves how many times it ran (`storage`), shows a toast and writes to its log. It also listens with `project.onChange`. Nothing else needs to be running. The same files are a template repository: press **Use this template** on [action-editor-plugin-template](https://github.com/action-editor/action-editor-plugin-template) to start a plugin of your own from them.
 
 **`desktop/examples/clip-list`.** A side panel (`ui.panel`). It lists the clips in the open project and keeps the list fresh, adds a text clip with `editor.call("editor_add_text", …)`, and puts the first file of the project's library on the timeline with `editor_add_media` by its id. A third button passes an id that is not in the project, to show what a refusal looks like. Run its command "Show the clip list" to open the panel.
 
