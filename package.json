@@ -1,9 +1,29 @@
 {
-	"name": "extensiblecontent",
+	"name": "actioneditor",
 	"version": "0.2.0",
+	"description": "Action Editor: an open-source video editor that runs in the browser, with AI clips, captions and narration, an MCP server, a desktop app and plugins.",
 	"private": true,
 	"type": "module",
 	"license": "MIT",
+	"homepage": "https://www.actioneditor.com",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/action-editor/actioneditor.git"
+	},
+	"bugs": {
+		"url": "https://github.com/action-editor/actioneditor/issues"
+	},
+	"keywords": [
+		"video-editor",
+		"video-editing",
+		"ai-video-editor",
+		"captions",
+		"mcp",
+		"mcp-server",
+		"webcodecs",
+		"webgpu",
+		"electron"
+	],
 	"scripts": {
 		"assets": "node scripts/sync-extension-assets.mjs && node scripts/sync-pdfjs-assets.mjs && node scripts/build-speech-g2p.mjs && pnpm exec tsx scripts/build-worker-runtime-pack.ts && pnpm exec tsx scripts/build-director-browser-tools.ts",
 		"dev": "pnpm assets && pnpm dev:start",

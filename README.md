@@ -1,89 +1,158 @@
-# Action Editor
+<p align="center">
+  <a href="https://www.actioneditor.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="public/action-editor-logo-dark.png">
+      <img src="public/action-editor-logo.png" alt="Action Editor" width="440">
+    </picture>
+  </a>
+</p>
 
-Action Editor is an open-source video editor that runs in the browser. It edits video on a timeline, cuts clips from long recordings, adds captions and narration, has an AI assistant that can do the editing for you, and posts finished videos to social accounts. It also runs as a desktop app (macOS, Windows, Linux) and inside HighLevel.
+<p align="center"><b>The open-source video editor your AI can run.</b></p>
 
-The live site is [actioneditor.com](https://www.actioneditor.com). The code is MIT licensed (`LICENSE`). Third-party software, models and media included in or shipped with this project are under their own licenses: see `THIRD-PARTY-LICENSES.txt`.
+<p align="center">
+  Turn long videos into captioned short-form clips, edit them on a timeline in your browser,<br>
+  and let Claude, ChatGPT or Gemini do the editing through more than 350 MCP tools.
+</p>
 
-## What is in this repository
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="https://github.com/action-editor/actioneditor/releases/latest"><img src="https://img.shields.io/github/v/release/action-editor/actioneditor" alt="Latest desktop release"></a>
+  <a href="https://www.npmjs.com/package/action-editor-mcp"><img src="https://img.shields.io/npm/v/action-editor-mcp?label=action-editor-mcp" alt="action-editor-mcp on npm"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="Pull requests welcome"></a>
+</p>
 
-- **The web app**: TanStack Start (Vite) and React 19, with a Supabase database.
-- **The desktop app** (`desktop/`): an Electron app that bundles the editor and runs AI models on your own computer.
-- **Worker images** (`workers/`): optional GPU machines for transcription, vision and image or video generation.
-- **Integrations** (`integrations/`): HighLevel, payments, storage and other services, each one optional.
+<p align="center">
+  <a href="https://www.actioneditor.com"><b>Try it in your browser</b></a> ·
+  <a href="https://github.com/action-editor/actioneditor/releases/latest"><b>Get the desktop app</b></a> ·
+  <a href="#connect-your-ai"><b>Connect your AI</b></a> ·
+  <a href="#run-it-from-source"><b>Run it from source</b></a>
+</p>
 
-`docs/ARCHITECTURE.md` maps the folders, how a request travels, and the import rules CI checks. `AGENTS.md` has the full list of commands and caveats.
+<p align="center">
+  <a href="https://www.actioneditor.com">
+    <img src="public/landing/editor-1600.webp" alt="The Action Editor workspace: a video preview, the timeline, and the pipeline panel">
+  </a>
+</p>
 
-## Guides
+Action Editor is a video editor that runs in the browser. It cuts short clips from long recordings, adds captions and narration, edits on a multi-track timeline, and schedules the finished videos to your social accounts. You can do every step by hand, or connect an AI assistant and have it do them. It is an open-source alternative to tools like OpusClip and CapCut: the code is MIT licensed, and the editor runs on your own device.
+
+No account is needed to try it. Open [actioneditor.com](https://www.actioneditor.com) and the editor is on the page.
+
+## What it does
+
+- **Long video in, short clips out.** It finds the best moments in webinars, podcasts and interviews and makes vertical clips with captions. You review them before anything is posted.
+- **A full timeline.** Tracks for video, audio, images, text, graphics, captions, presenters and 3D scenes, with keyframes, masks, transitions, effects and motion graphics. Preview and export run in the browser, on WebCodecs and WebGPU.
+- **An AI that does the work.** The MCP server gives Claude, ChatGPT, Gemini or any other MCP client more than 350 tools: browse files, cut and arrange clips, write captions, add narration, render, schedule. Ask for "Turn my 1-hour webinar into 15 TikToks", then review the result.
+- **AI on your own computer.** Transcription (Whisper), narration (Kokoro, 54 voices), translation, background removal and small language models run in the browser tab or the desktop app. Heavier jobs can run on compute you connect: your own Hugging Face Space or GPU machine.
+- **Posting from the same place.** Write the copy for each platform, then schedule to the accounts you connect through your own HighLevel or Upload-Post account.
+- **Made to be extended.** Plugins add commands, panels, clip kinds, export destinations and tools for the AI. Preset packs, template packs and server integrations plug in beside them.
+- **Eight languages.** English, Español, Français, Italiano, Português, हिन्दी, 日本語 and 中文.
+
+<table>
+  <tr>
+    <td width="50%"><img src="public/landing/short-form-950.webp" alt="A vertical clip in the editor's preview with the spoken word highlighted in its caption"></td>
+    <td width="50%"><img src="public/landing/schedule-852.webp" alt="The editor's generate tools and media library beside the schedule panel and its upcoming posts"></td>
+  </tr>
+  <tr>
+    <td align="center">A vertical clip, with the spoken word highlighted in its caption</td>
+    <td align="center">The schedule and its upcoming posts, beside the media library</td>
+  </tr>
+</table>
+
+## Try it
+
+### In your browser
+
+Open [actioneditor.com](https://www.actioneditor.com). The editor is on the page and needs no account; editing runs in your browser. A free account keeps your work across your devices.
+
+### Connect your AI
+
+**An AI app on your computer** (Claude Desktop, Claude Code, Cursor), with no account. The bridge program opens the editor in a browser tab, where you press **Allow**. The work runs in that tab: your tool calls and files do not pass through Action Editor's servers.
+
+```bash
+claude mcp add action-editor -- npx -y action-editor-mcp
+```
+
+For Claude Desktop or Cursor, put the same command in the app's MCP config:
+
+```json
+{
+  "mcpServers": {
+    "action-editor": { "command": "npx", "args": ["-y", "action-editor-mcp"] }
+  }
+}
+```
+
+**An AI on the web** (claude.ai, ChatGPT, Gemini). Sign up free, create a key under **API Keys & MCP Access** in the editor, then paste this address into your client's connector page:
+
+```
+https://www.actioneditor.com/api/mcp
+```
+
+[`docs/mcp/overview.md`](docs/mcp/overview.md) has the details, and [`docs/mcp/tool-reference.md`](docs/mcp/tool-reference.md) lists every tool.
+
+### Desktop app
+
+[Download the latest release](https://github.com/action-editor/actioneditor/releases/latest) for macOS (Apple silicon or Intel), Windows or Linux. The app bundles the editor, works offline, and runs AI models on your own computer.
+
+The installers are not signed yet. On macOS, right-click the app and choose **Open** the first time; if macOS still refuses, run `xattr -dr com.apple.quarantine "/Applications/Action Editor.app"`. On Windows, choose **More info**, then **Run anyway**.
+
+### Run it from source
+
+You need Node 22 and pnpm 9 (`corepack enable` picks the pinned version).
+
+```bash
+git clone --depth 1 https://github.com/action-editor/actioneditor.git
+cd actioneditor
+pnpm i
+pnpm dev
+```
+
+Open `http://localhost:3000`. That is the full editor, with no account, no keys and no database. The first run needs a network connection: it downloads editor assets into `public/`.
+
+## Accounts, hosting and the database
+
+The editor works without any of this. A copy of the app needs a database only for accounts: signing in, work kept across devices, and posting.
 
 | To do this | Read |
 |---|---|
-| Host your own site on HighLevel AI Studio, and keep it updated | `docs/self-host-ai-studio.md` |
-| Run the app on your computer against your site | `docs/local-development.md` |
-| Change the database | `docs/database.md` |
-| Write a plugin for the editor | `docs/PLUGINS.md` |
-| Drive Action Editor from an AI assistant (MCP) | `docs/mcp/overview.md` |
-| Contribute | `CONTRIBUTING.md` |
+| Sign in on your own copy | Create a [Supabase](https://supabase.com/dashboard) project and apply `supabase/schema.sql` to it. Copy `.env.example` to `.env.local` and set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `GHL_SHARED_SECRET` (any long random string: it signs the sign-in cookie). [`docs/database.md`](docs/database.md) covers the database. |
+| Host your own site on HighLevel AI Studio, and keep it updated | [`docs/self-host-ai-studio.md`](docs/self-host-ai-studio.md). This is how actioneditor.com is hosted. |
+| Host it anywhere else | `pnpm build`, then `pnpm start` (a Node server from `.output/`) with the variables from `.env.local` set. |
+| Run the app on your computer against your site | [`docs/local-development.md`](docs/local-development.md) |
+| Connect HighLevel (optional) | [`docs/highlevel-app.md`](docs/highlevel-app.md) |
+| Use your own payment and email providers | [`docs/payment-and-email-providers.md`](docs/payment-and-email-providers.md) |
+| Build the desktop app | `pnpm desktop:build` builds it for the system you are on, into `desktop/release/`. The "Build desktop app" GitHub workflow builds the macOS, Windows and Linux installers. [`desktop/README.md`](desktop/README.md) has the rest. |
 
-## Running locally
+Never commit `.env.local`; it is gitignored. If a signed-in editor says it saved and the edit is gone after a reload, `GHL_SHARED_SECRET` is missing: the save is refused without it.
 
-1. Install dependencies: `pnpm i`
-2. Copy `.env.example` to `.env.local` and fill in the values:
-	- **Supabase**: [Supabase dashboard](https://supabase.com/dashboard) → your project → Settings → API (Project URL, `anon` key, and `service_role` key)
-	- **HighLevel** (optional): [HighLevel Marketplace](https://marketplace.gohighlevel.com/) → your app → Manage → Secrets (Client ID & Client Secret)
-3. Run `pnpm dev` and open `http://localhost:3000`.
+## Extend it
 
-## Deploying
+You do not need a site or a server to write a plugin. A plugin is a folder of web files that runs in a locked frame inside the editor.
 
-actioneditor.com is hosted on HighLevel AI Studio, which builds the export of this repository written by `scripts/tanstack/ai-studio-export.mjs`; `docs/self-host-ai-studio.md` has the steps for an install of your own. To host it anywhere else, run `pnpm build` and then `pnpm start` (a Node server from `.output/`) with the variables from `.env.local` set.
-
-## Database
-
-The whole database is one file, `supabase/schema.sql`. Apply it once to a new, empty Supabase project, in the SQL editor or with `psql`:
-
-```bash
-psql "<your project's connection string>" -f supabase/schema.sql
-```
-
-Changes made after that file was written are migrations in `supabase/migrations/`. Link your project (one-time) and run them:
-
-```bash
-supabase link --project-ref <your-project-ref>
-pnpm db:migrate
-```
-
-`docs/database.md` has how to change the database and how the one file is rebuilt.
-
-## Troubleshooting
-
-**Every page returns 500?** Make sure `.env.local` exists. Never commit `.env.local` or `.env.development`; they are gitignored.
-
-## Desktop app
-
-`pnpm desktop:build` builds the app for the system you are on, into `desktop/release/`. The "Build desktop app" GitHub workflow builds the macOS, Windows and Linux installers.
-
-## HighLevel integration (optional)
-
-The app can connect to HighLevel (GoHighLevel, GHL) through a Marketplace app, for the media library and social planner. Skip this section if you do not use HighLevel.
-
-### Required Environment Variables
-
-| Variable | Source |
+| To do this | Read |
 |---|---|
-| `GHL_CLIENT_ID` | GHL Marketplace → Manage → Secrets → Client Keys |
-| `GHL_CLIENT_SECRET` | Generated alongside Client ID (copy immediately, shown once) |
-| `GHL_REDIRECT_URI` | Your OAuth callback, e.g. `https://your-domain.com/api/ghl/auth/callback` |
-| `GHL_APP_VERSION_ID` | GHL Marketplace → your app → Versions tab → Live version row → 24-char hex id (for a Draft app it equals the app id, the prefix of `GHL_CLIENT_ID`, which is also the fallback). Sent as `version_id` on the `marketplace.gohighlevel.com/v2/oauth/chooselocation` install URL, the one the portal shows under "Install link"; the old `appVersionId` form fails with `error.noAppVersionIdFound`. |
-| `GHL_API_BASE` | `https://services.leadconnectorhq.com` |
-| `GHL_SHARED_SECRET` | GHL Marketplace → Manage → Secrets → Shared Secret Key |
-| `GHL_EXT_AUTH_CLIENT_ID` | Self-generated (`openssl rand -hex 16`), entered in GHL External Auth config |
-| `GHL_EXT_AUTH_CLIENT_SECRET` | Self-generated (`openssl rand -hex 32`), entered in GHL External Auth config |
-| `GHL_EXT_AUTH_REDIRECT_URI` | GHL's External Auth callback URL (provided by GHL in the form) |
+| Write a plugin | [`docs/developers/create-a-plugin.md`](docs/developers/create-a-plugin.md) is the short path and [`docs/PLUGINS.md`](docs/PLUGINS.md) has every call. Six samples are in [`desktop/examples/`](desktop/examples). |
+| See everything that can be extended | [`docs/developers/index.md`](docs/developers/index.md), also at [actioneditor.com/developers](https://www.actioneditor.com/developers) |
+| Drive Action Editor from an AI assistant | [`docs/mcp/overview.md`](docs/mcp/overview.md) |
+| Find your way around the code | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) maps the folders, how a request travels, and the import rules CI checks. [`AGENTS.md`](AGENTS.md) has the full list of commands and caveats. |
 
-### GHL Marketplace App Setup
+## What is in this repository
 
-1. Create a Private app at [marketplace.gohighlevel.com](https://marketplace.gohighlevel.com)
-2. Target User: Sub-Account, Who Can Install: Both Agency & Sub-Account
-3. Add scopes: `medias.readonly`, `medias.write`, `socialplanner/post.readonly`, `socialplanner/post.write`, `socialplanner/account.readonly`, `oauth.readonly`, `oauth.write`
-4. Set Redirect URL to `GHL_REDIRECT_URI`
-5. Set Webhook URL to `https://your-domain.com/api/ghl/webhooks`
-6. Generate Client Keys and store in `.env.local`
+- **The web app**: TanStack Start (Vite) and React 19, with a Supabase database. The editor and its media engine are in `packages/`.
+- **The desktop app** (`desktop/`): an Electron app that bundles the editor and runs AI models on your own computer.
+- **The agent bridge** (`bridge/`): `action-editor-mcp`, the npm program that lets an AI app on your computer drive the editor.
+- **Worker images** (`workers/`): optional GPU machines for transcription, vision and image or video generation.
+- **Integrations** (`integrations/`): HighLevel, payments, storage and other services, each one optional.
+
+## Contributing
+
+Bug reports, fixes, plugins and translations are welcome. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the setup, where to start, and the rules for commits and third-party files. To report a security problem, see [`SECURITY.md`](SECURITY.md).
+
+If Action Editor is useful to you, a star helps other people find it.
+
+## License
+
+The code is MIT licensed ([`LICENSE`](LICENSE)). Third-party software, models and media included in or shipped with this project are under their own licenses: see [`THIRD-PARTY-LICENSES.txt`](THIRD-PARTY-LICENSES.txt).
+
+The editor began as [OpenReel Video](https://github.com/Augani/openreel-video) (MIT).

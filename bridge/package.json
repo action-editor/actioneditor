@@ -9,6 +9,24 @@
 		"url": "https://actioneditor.com"
 	},
 	"homepage": "https://actioneditor.com",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/action-editor/actioneditor.git",
+		"directory": "bridge"
+	},
+	"bugs": {
+		"url": "https://github.com/action-editor/actioneditor/issues"
+	},
+	"keywords": [
+		"mcp",
+		"mcp-server",
+		"modelcontextprotocol",
+		"video-editor",
+		"video-editing",
+		"claude",
+		"cursor",
+		"ai-agents"
+	],
 	"type": "module",
 	"bin": {
 		"action-editor-mcp": "dist/action-editor-bridge.mjs"

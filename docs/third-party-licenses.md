@@ -503,7 +503,7 @@ Every package `pnpm licenses list --prod` reported, grouped by the license field
 
 Direct dependencies are the tables that follow. The full closure is grouped under them.
 
-### Direct dependencies of `extensiblecontent`
+### Direct dependencies of `actioneditor`
 
 | Package | Version | License | Declared in |
 | --- | --- | --- | --- |
