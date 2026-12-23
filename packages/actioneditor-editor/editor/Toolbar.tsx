@@ -1746,7 +1746,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 					data-account-data-import
 					aria-label={tm("importTooltip")}
 					onClick={() => setAccountDataMode("import")}
-					className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all font-medium text-2 bg-green-9 hover:bg-green-10 active:bg-green-10 text-white shadow-[0_0_12px_color-mix(in_srgb,var(--green-9)_25%,transparent)]"
+					className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all font-medium text-2 bg-primary hover:bg-primary/90 active:bg-primary/90 text-primary-foreground shadow-[0_0_12px_color-mix(in_srgb,var(--brand)_25%,transparent)]"
 				>
 					<FileUp size={14} />
 					{!isMobile && !headerTight && <span className="whitespace-nowrap">{tm("import")}</span>}

@@ -12,7 +12,7 @@ import { useTranslations } from "use-intl";
 import { HIGHLEVEL_REFERRAL_URL, UPLOAD_POST_REFERRAL_URL } from "@/lib/ghl/referral";
 
 const link = (href: string) => (chunks: React.ReactNode) => (
-	<a href={href} target="_blank" rel="noopener noreferrer sponsored" className="text-primary underline underline-offset-2 hover:opacity-80">
+	<a href={href} target="_blank" rel="noopener noreferrer sponsored" className="text-(--brand-text) underline underline-offset-2 hover:opacity-80">
 		{chunks}
 	</a>
 );
