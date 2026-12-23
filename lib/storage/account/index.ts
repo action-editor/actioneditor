@@ -209,15 +209,17 @@ export async function storeAccountFile(
 export async function copyToUploadsFolder(
 	userId: string,
 	file: { name: string; contentType?: string | null } & ({ bytes: ArrayBuffer } | { url: string }),
-	deps: { own?: OwnStore | null; read?: typeof readUrlBytes } = {},
+	deps: { own?: OwnStore | null; read?: typeof readUrlBytes; role?: "input" | "output" } = {},
 ): Promise<boolean> {
 	try {
-		const own = deps.own !== undefined ? deps.own : await ownStoreFor(userId, "input");
+		// Something the person made (an export) follows their outputs folder, as its upload does.
+		const role = deps.role ?? "input";
+		const own = deps.own !== undefined ? deps.own : await ownStoreFor(userId, role);
 		if (!own?.store || !own.keepCopy) return false;
 		const got = "bytes" in file ? { bytes: file.bytes, contentType: file.contentType ?? "" } : await (deps.read ?? readUrlBytes)(file.url);
 		await own.store.upload(
 			{ store: OWN_STORE_ID, data: {} },
-			{ userId, pathPrefix: "", role: "input", where: "copy-to-uploads-folder" },
+			{ userId, pathPrefix: "", role, where: "copy-to-uploads-folder" },
 			{ name: file.name, contentType: file.contentType || got.contentType || "application/octet-stream", bytes: got.bytes },
 		);
 		return true;

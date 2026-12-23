@@ -360,6 +360,22 @@ test("keep a copy for uploads: a tab's upload is copied to their folder from whe
 	assert.equal(await copyToUploadsFolder("u1", { name: "clip.mp4", bytes: new ArrayBuffer(3) }, { own: { store, keepCopy: true } }), false);
 });
 
+test("keep a copy for something made: the copy of an export goes to the outputs folder, not the uploads folder", async () => {
+	answer = () => new Response("", { status: 200 });
+	calls.length = 0;
+	const store = own("output");
+	const copied = await copyToUploadsFolder("u1", { name: "export.mp4", bytes: new ArrayBuffer(3), contentType: "video/mp4" }, { own: { store, keepCopy: true }, role: "output" });
+	assert.equal(copied, true);
+	assert.ok(calls.some((c) => c.method === "PUT" && c.url.includes("export.mp4")));
+	// The tab says the file was made, and the report's copy asks for that role's folder.
+	const tab = src("lib/storage/app-upload.ts");
+	assert.equal((tab.match(/\.\.\.\(options\.made \? \{ made: true \} : \{\}\),\n\t\t\t\}\),/g) ?? []).length >= 2, true);
+	const route = src("app/api/editor/record-direct-upload/route.ts");
+	assert.match(route, /const role = \(made && \(await roleForMadeFile\(getServiceSupabase\(\), userId\)\)\) \|\| "input";\s*await copyToUploadsFolder\(userId, \{[^}]*\}, \{ role \}\);/);
+	assert.equal((route.match(/body\.made === true\);/g) ?? []).length, 2);
+	assert.match(src("lib/storage/account/index.ts"), /await ownStoreFor\(userId, role\);/);
+});
+
 test("the tab's My Files upload route lets the chain find the person's own storage; a retry says only that the upload failed", async () => {
 	const { readFileSync } = await import("node:fs");
 	const src = readFileSync(new URL("../app/api/editor/shared-ghl-upload-target/route.ts", import.meta.url), "utf8");

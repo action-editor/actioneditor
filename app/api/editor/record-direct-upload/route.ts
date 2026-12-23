@@ -7,6 +7,7 @@ import { waitUntil } from "@/lib/util/wait-until";
 import { confirmAccountUpload, copyToUploadsFolder, OWN_STORE_ID } from "@/lib/storage/account";
 import { recordStorageObject } from "@/lib/storage/object-ledger";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { roleForMadeFile } from "@/lib/storage/output-destination";
 
 /**
  * POST /api/editor/record-direct-upload
@@ -58,6 +59,8 @@ export async function POST(request: AppRequest) {
 		path?: unknown;
 		sampled?: unknown;
 		upload_ref?: unknown;
+		/** The file is something the person made here (an export): its kept copy follows the outputs folder. */
+		made?: unknown;
 	};
 	try {
 		body = await request.json();
@@ -81,7 +84,7 @@ export async function POST(request: AppRequest) {
 			kind: typeof body.kind === "string" && body.kind ? body.kind : "asset",
 		});
 		// Already in their own folder: nothing to copy there.
-		if (stored.store !== OWN_STORE_ID) copyLater(userId, stored.url, stored.name ?? body.filename, body.contentType);
+		if (stored.store !== OWN_STORE_ID) copyLater(userId, stored.url, stored.name ?? body.filename, body.contentType, body.made === true);
 		return Response.json({
 			ok: true,
 			url: stored.url,
@@ -131,7 +134,7 @@ export async function POST(request: AppRequest) {
 		// Nothing here can check that the media id is this account's.
 		fileIdFromBrowser: true,
 	});
-	copyLater(userId, url, body.filename, body.contentType);
+	copyLater(userId, url, body.filename, body.contentType, body.made === true);
 
 	return Response.json({ ok: true });
 }
@@ -141,10 +144,15 @@ export async function POST(request: AppRequest) {
  * never passed through the server, so its copy is read back from where it
  * landed, after the answer. Nothing happens for a person without that choice.
  */
-function copyLater(userId: string, url: string, filename: unknown, contentType: unknown): void {
+function copyLater(userId: string, url: string, filename: unknown, contentType: unknown, made: boolean): void {
 	const name = typeof filename === "string" && filename ? filename : url.split("?")[0].split("/").pop() || "file";
 	waitUntil(
-		copyToUploadsFolder(userId, { url, name, contentType: typeof contentType === "string" ? contentType : null }),
+		(async () => {
+			// Something the person made (an export) is copied to their outputs folder when they chose one,
+			// as its upload follows that folder; anything else to the uploads folder.
+			const role = (made && (await roleForMadeFile(getServiceSupabase(), userId))) || "input";
+			await copyToUploadsFolder(userId, { url, name, contentType: typeof contentType === "string" ? contentType : null }, { role });
+		})(),
 	);
 }
 

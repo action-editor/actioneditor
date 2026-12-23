@@ -197,6 +197,8 @@ async function recordUpload(
 				sizeBytes: options.blob.size,
 				kind: options.kind ?? "asset",
 				...(sampled ? { sampled } : {}),
+				// Says which folder a kept copy belongs in (the outputs folder for an export).
+				...(options.made ? { made: true } : {}),
 			}),
 		});
 	} catch (err) {
@@ -281,6 +283,7 @@ async function uploadToStoreTarget(
 				contentType,
 				sizeBytes: options.blob.size,
 				kind: options.kind ?? "asset",
+				...(options.made ? { made: true } : {}),
 			}),
 		});
 		const json = (await res.json().catch(() => ({}))) as { url?: string };
