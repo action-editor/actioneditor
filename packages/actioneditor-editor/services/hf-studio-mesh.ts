@@ -51,7 +51,7 @@ export interface StudioMeshResult {
  * Where a model is, for a caller that shows it in the person's language (the object panel): the
  * status texts are English, as the Space's API answers.
  */
-export type StudioMeshStage = "waking" | "glass" | "sharpening" | "backdrop" | "building" | "retry" | "saving";
+export type StudioMeshStage = "waking" | "starting" | "glass" | "sharpening" | "backdrop" | "building" | "retry" | "saving";
 
 /** The stage a status of the Space's `product_mesh` names (workers/zerogpu-studio/app.py), else null. */
 export function studioMeshStage(status: string): StudioMeshStage | null {
@@ -131,7 +131,8 @@ export async function runProductMeshOnHuggingFace(opts: {
 		[source] = await uploadToSpace(fetchImpl, [new File([blob], "photo", { type })], [type]);
 		if (!source) throw new Error("Your Hugging Face studio did not take the photo.");
 	}
-	say(`Making the 3D model${plan?.name ? ` of ${plan.name}` : ""} on your Hugging Face…`, "building");
+	// "starting", not "building": the Space's first steps (the glass stand-in, the backdrop) come before the build.
+	say(`Making the 3D model${plan?.name ? ` of ${plan.name}` : ""} on your Hugging Face…`, "starting");
 	const made = await session.run({ kind: "product_mesh", params: { image: source, clear_glass: clearGlass, budget: STUDIO_MESH_BUDGET } }, (status) => say(status, studioMeshStage(status)));
 	const at = made.files.find((f) => /\.glb$/i.test(f));
 	if (!at) throw new Error(made.status ? `Hugging Face: ${made.status}` : "Hugging Face made no model.");

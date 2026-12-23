@@ -136,6 +136,10 @@ test("a progress row shows the step without the Space's bucket link, and the pan
 		assert.equal(studioMeshStage(text), stage);
 	}
 	assert.equal(studioMeshStage("Upscaling 2×…"), null);
+	// The tab's own opening line is not the build stage: the backdrop step comes before the build.
+	const meshSrc = read("packages/actioneditor-editor/services/hf-studio-mesh.ts");
+	assert.match(meshSrc, /on your Hugging Face…`, "starting"\)/);
+	assert.doesNotMatch(meshSrc, /on your Hugging Face…`, "building"\)/);
 	// The panel shows the stage in the person's language, in every language.
 	const dialog = read("packages/actioneditor-editor/editor/ObjectEditorDialog.tsx");
 	assert.match(dialog, /onStage: \(stage\) => setMeshStatus\(t\(MESH_STAGE_KEY\[stage\]\)\)/);

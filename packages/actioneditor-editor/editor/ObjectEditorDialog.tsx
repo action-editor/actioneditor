@@ -26,6 +26,7 @@ type Media = { url: string; name?: string; kind?: "photo" | "glb_frame" | "model
 /** The line the panel shows for each stage of a model made on Hugging Face (services/hf-studio-mesh.ts). */
 const MESH_STAGE_KEY = {
 	waking: "meshOnHfWaking",
+	starting: "meshOnHfStarting",
 	glass: "meshOnHfGlass",
 	sharpening: "meshOnHfSharpening",
 	backdrop: "meshOnHfBackdrop",
