@@ -1,0 +1,46 @@
+/**
+ * How many relay jobs a page is running, read with a time limit.
+ *
+ * The read runs in the page. A page whose main thread is busy (Whisper
+ * decoding a chunk, a stuck script, a page left on an old build) answers late
+ * or never, and the drain tick that asked waited with it: on 2026-12-23 the
+ * owner's CPU Space sat two minutes and more "open after editor-sessions" at
+ * this read while its page transcribed, starting none of the jobs it was handed.
+ *
+ * A page that does not answer in time counts as busy (one job): the callers use
+ * the count to avoid closing, switching or restarting under a running job.
+ */
+
+/** How long one page may take to answer. */
+export const ACTIVE_READ_TIMEOUT_MS = 5_000;
+
+/** Thrown, then counted as busy, when a page does not answer in time. */
+export class ActiveReadTimeout extends Error {
+	constructor(ms) {
+		super(`page did not answer the active-job read in ${ms} ms`);
+		this.name = "ActiveReadTimeout";
+	}
+}
+
+/**
+ * `{ count, timedOut }`. A thrown read (a closed or crashed page) is the caller's
+ * to handle, as before.
+ */
+export async function readActiveJobs(page, timeoutMs = ACTIVE_READ_TIMEOUT_MS) {
+	let timer;
+	const timeout = new Promise((_, reject) => {
+		timer = setTimeout(() => reject(new ActiveReadTimeout(timeoutMs)), timeoutMs);
+	});
+	const read = page.evaluate(() => window.__workerActiveJobs || 0);
+	// A late answer after the timeout is dropped, never an unhandled rejection.
+	read.catch(() => {});
+	try {
+		const count = await Promise.race([read, timeout]);
+		return { count: Number(count) || 0, timedOut: false };
+	} catch (e) {
+		if (e instanceof ActiveReadTimeout) return { count: 1, timedOut: true };
+		throw e;
+	} finally {
+		clearTimeout(timer);
+	}
+}

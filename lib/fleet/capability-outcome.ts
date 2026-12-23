@@ -154,7 +154,7 @@ export function capabilityProvenByOutcome(input: Pick<JobOutcome, "tool" | "args
 	return null;
 }
 
-type CapabilityReadClient = CapabilityClient & {
+type CapabilityReadClient = {
 	from: (table: string) => {
 		select: (columns: string) => {
 			eq: (column: string, value: string) => {

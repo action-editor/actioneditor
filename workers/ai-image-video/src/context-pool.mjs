@@ -25,6 +25,7 @@ import { chromium } from "playwright";
 import { chmod, cp, mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { userIdFromAuthorizeUrl } from "./authorize-user.mjs";
+import { readActiveJobs } from "./page-active-jobs.mjs";
 import { chromeIgnoreHttpsErrors } from "./box-guards.mjs";
 import { killProfileBrowsers } from "./chrome-orphans.mjs";
 import { config, chromeArgs, chromeLaunchEnv } from "./config.mjs";
@@ -129,12 +130,22 @@ export class ContextPool {
 		return n;
 	}
 
-	/** How many relay jobs a context is actively running (0 if unknown/idle). */
+	/**
+	 * How many relay jobs a context is actively running (0 if unknown/idle). A page
+	 * too busy to answer within ACTIVE_READ_TIMEOUT_MS counts as one (page-active-jobs.mjs).
+	 */
 	async _activeJobs(entry) {
 		try {
-			const n = await entry.page.evaluate(() => window.__workerActiveJobs || 0);
+			const { count, timedOut } = await readActiveJobs(entry.page);
+			if (timedOut) {
+				if (entry.activeReadError !== "timeout") {
+					entry.activeReadError = "timeout";
+					poolEvent("active-read-timeout", { deviceId: entry.deviceId ?? null, caller: callerChain(1, 4) });
+				}
+				return count;
+			}
 			entry.activeReadError = null;
-			return n;
+			return count;
 		} catch (e) {
 			// Read as 0 below, which lets close/pack-apply paths proceed. Logged
 			// once per distinct error so a dead page shows up in the log.
