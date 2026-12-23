@@ -5,6 +5,7 @@ import { enqueueSourceVisionIndex } from "@/lib/source/vision/enqueue";
 import { assertFileReachable } from "@/lib/media/search/reachable";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { featureAllowed, featureGateForRequest, withTrialNote } from "@/lib/plan/entitlements-read";
+import { isContainerFallbackEnabled } from "@/lib/mcp/fallback-policy";
 import { userTabCanRun } from "@/lib/mcp/relay";
 import { BACKGROUND_REQUEST_HEADER } from "@/lib/plan/upgrade-offers";
 
@@ -20,12 +21,14 @@ export async function POST(request: AppRequest) {
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 	// A plan without cloud processing indexes in its own tab when that desktop
 	// can (the same models, plus CLIP for sentence windows) and spends nothing.
-	// Otherwise a trial credit, and when those are gone the upgrade prompt.
+	// Otherwise a trial credit, and when those are gone the upgrade prompt: but
+	// only where a cloud worker could run it. With none, no credit or plan
+	// helps, and the answer says what does (an open tab with room).
 	let browserOnly = false;
 	if (!(await featureAllowed(userId, "cloud_compute", "source-vision/index"))) {
 		if (await userTabCanRun(userId, "source_index_vision")) {
 			browserOnly = true;
-		} else {
+		} else if (isContainerFallbackEnabled()) {
 			const upgrade = await featureGateForRequest(request, userId, "cloud_compute", "source-vision/index", {
 				trial: "vision_index",
 			});

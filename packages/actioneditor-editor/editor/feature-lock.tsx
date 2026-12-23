@@ -9,6 +9,7 @@ import {
 	requestUpgrade,
 	type SignupReason,
 	trialLeftLabel,
+	upgradeOffersForFeature,
 } from "@/lib/plan/upgrade-offers";
 import { useUIStore } from "../stores/ui-store";
 
@@ -64,6 +65,8 @@ export const FeatureLockBadge: React.FC<{ feature: Feature; bucket?: TrialBucket
 		);
 	}
 	if (!locked) return null;
+	// "Upgrade" promises a plan: a site that sells none for this shows no mark (the click still says where it can run).
+	if (!guest && upgradeOffersForFeature(feature).length === 0) return null;
 	return (
 		<span
 			data-feature-lock={guest ? "signup" : "upgrade"}

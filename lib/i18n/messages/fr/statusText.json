@@ -126,6 +126,7 @@
 		"nothingStarted": "Rien n’a pu être lancé pour ce fichier.",
 		"noFetchableUrl": "Aucune URL téléchargeable — résolvez la source avant d’indexer les visuels.",
 		"visualsNeedWorker": "Les visuels nécessitent une machine cloud, ou cet éditeur ouvert dans un navigateur capable de les traiter.",
+		"visualsTabFull": "Cet onglet du navigateur garde trop de choses en mémoire pour indexer maintenant. Rechargez cette page, puis appuyez de nouveau.",
 		"activityRenderingVideo": "Rendu d’une vidéo",
 		"activityRenderingAudio": "Rendu de l’audio",
 		"activityRenderingStill": "Rendu d’une image fixe",

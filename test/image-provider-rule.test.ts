@@ -46,7 +46,7 @@ test("without the grant, a free credit still goes to Comfy; after that the tab t
 	// No engine draws a picture in a tab (SD-Turbo was removed), whatever the desktop can do.
 	const picture = resolveImageProvider({ ...base, entitled: false, devices: [gpuDesktop] });
 	assert.equal(picture.provider, "refuse");
-	assert.match(picture.reason, /no free credit is left/);
+	assert.match(picture.reason, /no credit is left/);
 	assert.equal(resolveImageProvider({ ...base, entitled: false, enforced: false, devices: [gpuDesktop] }).provider, "comfy");
 });
 

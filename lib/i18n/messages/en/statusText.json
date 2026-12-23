@@ -126,6 +126,7 @@
 		"nothingStarted": "Nothing could be started for this file.",
 		"noFetchableUrl": "No fetchable URL — resolve the source before indexing visuals.",
 		"visualsNeedWorker": "Visuals need a cloud worker, or this editor open in a browser that can run them.",
+		"visualsTabFull": "This browser tab is holding too much in memory to index right now. Reload this page, then press again.",
 		"activityRenderingVideo": "Rendering a video",
 		"activityRenderingAudio": "Rendering audio",
 		"activityRenderingStill": "Rendering a still",

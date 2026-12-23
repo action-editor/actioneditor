@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TranscribeActions, TranscribePhase, TranscribeWiring } from "@/components/transcribe-button";
 import { downloadConsentDeclined } from "@/lib/browser-ai/download-consent";
 import { useWorkLabels } from "@/lib/i18n/use-work-labels";
+import { upgradeOffersForFeature } from "@/lib/plan/upgrade-offers";
 import {
 	runFullySearchable,
 	type SearchableOutcome,
@@ -112,6 +113,11 @@ function indexStanding(status: VisionFileStatus | null | undefined) {
 }
 
 /** True when these words are a model download the person answered "Not now" to: an answer, not a failure. */
+/** The words for a step a plan would unlock: on a site that sells none, where it can run instead. */
+function upgradeReason(): "upgrade" | "siteRunsNone" {
+	return upgradeOffersForFeature("cloud_compute").length > 0 ? "upgrade" : "siteRunsNone";
+}
+
 function saidNoToDownload(text: string | null | undefined): boolean {
 	return Boolean(text) && downloadConsentDeclined(new Error(text ?? "")) === true;
 }
@@ -366,7 +372,7 @@ export function FullySearchableButton({
 				const out = await askIndex.current();
 				refreshStatus();
 				if (out.refused) return { status: "declined", reason: "signup" };
-				if (out.asked === "upgrade") return { status: "declined", reason: "upgrade" };
+				if (out.asked === "upgrade") return { status: "declined", reason: upgradeReason() };
 				if (out.asked === "nothing") return { status: "done", reason: "alreadyDone" };
 				if (out.message) return { status: saidNoToDownload(out.message) ? "declined" : "failed", detail: labels.message(out.message) };
 				if (out.settled) {
@@ -408,7 +414,7 @@ export function FullySearchableButton({
 				if (out.local.ok) return out.local.voices === 0 ? { status: "done", reason: "noSpeech" } : { status: "done" };
 				return signal.aborted ? { status: "stopped" } : { status: "failed", detail: out.local.message };
 			}
-			if (out.asked === "upgrade") return { status: "declined", reason: "upgrade" };
+			if (out.asked === "upgrade") return { status: "declined", reason: upgradeReason() };
 			if (out.asked === "nothing") return { status: "done", reason: "alreadyDone" };
 			if (out.message) return { status: "failed", detail: labels.message(out.message) };
 			if (out.asked !== "started") return { status: "failed", reason: "notStarted" };

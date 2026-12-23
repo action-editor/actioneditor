@@ -126,6 +126,7 @@
 		"nothingStarted": "Non è stato possibile avviare nulla per questo file.",
 		"noFetchableUrl": "Nessun URL scaricabile — risolvi la fonte prima di indicizzare le immagini.",
 		"visualsNeedWorker": "Le immagini richiedono una macchina cloud, oppure questo editor aperto in un browser in grado di elaborarle.",
+		"visualsTabFull": "Questa scheda del browser ha troppo in memoria per indicizzare adesso. Ricarica questa pagina, poi premi di nuovo.",
 		"activityRenderingVideo": "Rendering di un video",
 		"activityRenderingAudio": "Rendering dell’audio",
 		"activityRenderingStill": "Rendering di un’immagine fissa",

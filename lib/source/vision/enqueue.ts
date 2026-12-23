@@ -10,6 +10,8 @@ import { parseManifest } from "@/lib/bulk-generate/source-parts";
 import { clearFilePeople } from "@/lib/source/store/people";
 import { queueMachineWait } from "@/lib/fleet/lane-liveness";
 import { isContainerFallbackEnabled } from "@/lib/mcp/fallback-policy";
+import { tabIndexBlock, VISION_TAB_FULL_REASON } from "@/lib/mcp/index-route";
+import { onlineDeviceCapabilities } from "@/lib/mcp/online-devices";
 import { dispatchBrowserJob, userTabCanRun } from "@/lib/mcp/relay";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
 import { withIndexedUrls } from "@/lib/storage/provider-file-index";
@@ -715,10 +717,12 @@ async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisi
 	}
 
 	if (!opts.browserOnly && !isContainerFallbackEnabled()) {
+		// A tab that is open but full of models says so: a reload is all it needs.
+		const full = tabIndexBlock("source_index_vision", await onlineDeviceCapabilities(opts.supabase, opts.userId)) === "full";
 		return {
 			available: false,
 			status: "none",
-			reason: "Visuals need a cloud worker, or this editor open in a browser that can run them.",
+			reason: full ? VISION_TAB_FULL_REASON : "Visuals need a cloud worker, or this editor open in a browser that can run them.",
 			skipped: pending.length + segmentPending.length + momentsPending.length + speakersPending.length,
 		};
 	}

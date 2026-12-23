@@ -688,3 +688,27 @@ test("the removed body-pose reader has no code left on a box", () => {
 	assert.doesNotMatch(pose, /onnxruntime|InferenceSession|\/opt\/pose|\.onnx/);
 	assert.match(pose, /export function hasRoomToStand\(/);
 });
+
+test("a tab that is open but full of models is told apart from no tab that could index", async () => {
+	const { tabIndexBlock, VISION_TAB_FULL_REASON } = await import("../lib/mcp/index-route");
+	const GB = 1024 ** 3;
+	const roomy = { webgpu: true, cpuCores: 8, budgetBytes: 8 * GB, loadedBytes: 0 };
+	const full = { ...roomy, loadedBytes: 8 * GB };
+	const tool = "source_index_vision";
+	assert.equal(tabCanIndex(tool, roomy), true);
+	assert.equal(tabCanIndex(tool, full), false, "no room left");
+	assert.equal(tabIndexBlock(tool, [full]), "full", "a reload would free it");
+	assert.equal(tabIndexBlock(tool, [{ ...roomy, pressure: "elevated" as const }]), "full");
+	assert.equal(tabIndexBlock(tool, []), "none", "no tab open");
+	assert.equal(tabIndexBlock(tool, [{ ...full, isMobile: true }]), "none", "a phone could not index even when empty");
+	assert.equal(tabIndexBlock(tool, [{ webgpu: false, cpuCores: 2 }]), "none", "a weak desktop could not either");
+	assert.match(VISION_TAB_FULL_REASON, /Reload this page/);
+	// The refusal uses it, and the credit gate is skipped where no cloud worker could run the index.
+	const fs = await import("node:fs");
+	const src = (path: string) => fs.readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+	assert.match(src("lib/source/vision/enqueue.ts"), /reason: full \? VISION_TAB_FULL_REASON : "Visuals need a cloud worker/);
+	assert.match(src("app/api/source-vision/index/route.ts"), /\} else if \(isContainerFallbackEnabled\(\)\) \{/);
+	for (const lang of ["en", "es", "fr", "hi", "it", "ja", "pt", "zh"]) {
+		assert.ok(JSON.stringify(JSON.parse(src(`lib/i18n/messages/${lang}/statusText.json`))).includes('"visualsTabFull"'), lang);
+	}
+});

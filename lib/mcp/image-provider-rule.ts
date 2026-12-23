@@ -62,7 +62,7 @@ export function resolveImageProvider(input: ImageProviderInput): ImageProviderDe
 	if (requested === "comfy") {
 		if (input.ownMachine) return { provider: "comfy", reason: "the user's own GPU machine takes it" };
 		if (enforced && !entitled && !trialLeft) {
-			return { provider: "refuse", reason: "this plan does not include ComfyUI generation and no free credit is left" };
+			return { provider: "refuse", reason: "this plan does not include ComfyUI generation and no credit is left" };
 		}
 		return { provider: "comfy", reason: "asked for" };
 	}
@@ -72,7 +72,7 @@ export function resolveImageProvider(input: ImageProviderInput): ImageProviderDe
 	}
 	if (input.ownMachine) return { provider: "comfy", reason: "the user's own GPU machine takes it" };
 	if (entitled) return { provider: "comfy", reason: "the plan includes ComfyUI generation" };
-	if (enforced && trialLeft) return { provider: "comfy", reason: "a free credit covers it" };
+	if (enforced && trialLeft) return { provider: "comfy", reason: "a credit covers it" };
 	if (tabHasEngine && tabCanGenerate(input.tool, input.devices)) {
 		return { provider: "chrome", reason: "no ComfyUI plan; a connected desktop GPU renders it" };
 	}
@@ -81,7 +81,7 @@ export function resolveImageProvider(input: ImageProviderInput): ImageProviderDe
 		provider: "refuse",
 		reason: tabHasEngine
 			? "this plan does not include ComfyUI generation and no connected desktop has a GPU"
-			: "this plan does not include ComfyUI generation and no free credit is left",
+			: "this plan does not include ComfyUI generation and no credit is left",
 	};
 }
 

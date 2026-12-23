@@ -12,7 +12,7 @@ export async function GET() {
 		return Response.json({ buckets: await getEditorTrialMeter(userId) });
 	} catch (err) {
 		return Response.json(
-			{ error: err instanceof Error ? err.message : "Could not read your free credits" },
+			{ error: err instanceof Error ? err.message : "Could not read your credits" },
 			{ status: 500 },
 		);
 	}

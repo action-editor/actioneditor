@@ -1089,7 +1089,8 @@
 			},
 			"reason": {
 				"signup": "Serve un account.",
-				"upgrade": "Serve un piano con elaborazione nel cloud, oppure crediti gratuiti.",
+				"upgrade": "Serve un piano con elaborazione nel cloud, oppure crediti cloud.",
+				"siteRunsNone": "Questo sito non lo esegue sulle proprie macchine. Viene eseguito in questo browser quando la scheda ha spazio: ricarica questa pagina, poi premi di nuovo.",
 				"notStarted": "Non è stato possibile avviarlo.",
 				"notFinished": "L'elaborazione in corso è terminata senza trascrizione.",
 				"notSaved": "La trascrizione è stata fatta, ma non è stato possibile rileggerla.",

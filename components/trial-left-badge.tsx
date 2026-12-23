@@ -1,8 +1,8 @@
 "use client";
 
-import type { TrialBucket } from "@/lib/job/requirements";
+import { TRIAL_BUCKET_FEATURE, type TrialBucket } from "@/lib/job/requirements";
 import { trialFree, useTrialLeft } from "@/lib/plan/trial-meter";
-import { trialLeftLabel } from "@/lib/plan/upgrade-offers";
+import { trialLeftLabel, upgradeOffersForFeature } from "@/lib/plan/upgrade-offers";
 
 /**
  * "3 free left" on a button that spends a free credit, for pages outside the
@@ -12,6 +12,8 @@ import { trialLeftLabel } from "@/lib/plan/upgrade-offers";
 export function TrialLeftBadge({ bucket }: { bucket: TrialBucket }) {
 	const left = useTrialLeft(bucket);
 	if (typeof left !== "number") return null;
+	// "Upgrade" promises a plan: a site that sells none for this shows no mark.
+	if (left <= 0 && upgradeOffersForFeature(TRIAL_BUCKET_FEATURE[bucket]).length === 0) return null;
 	return (
 		<span
 			data-trial-left={left}

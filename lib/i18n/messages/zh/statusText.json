@@ -126,6 +126,7 @@
 		"nothingStarted": "无法为此文件启动任何任务。",
 		"noFetchableUrl": "没有可获取的 URL — 请先解析素材源再索引画面。",
 		"visualsNeedWorker": "画面分析需要云端机器，或在能运行它的浏览器中打开此编辑器。",
+		"visualsTabFull": "此浏览器标签页占用的内存过多，暂时无法建立索引。请重新加载此页面，然后再按一次。",
 		"activityRenderingVideo": "正在渲染视频",
 		"activityRenderingAudio": "正在渲染音频",
 		"activityRenderingStill": "正在渲染静态图片",

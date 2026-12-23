@@ -430,9 +430,14 @@ export async function trialNoticeForTool(
 			trialLimit: credits.limit,
 			upgradeUrl: offer?.url ?? null,
 			text:
-				credits.remaining > 0
-					? `Free plan: ${credits.remaining} of ${credits.limit} ${TRIAL_COPY[bucket]} left this month (every cloud task uses one; a retry of the same one is free).${resets}${upgrade}`
-					: `Free plan: the ${TRIAL_COPY[bucket]} for this month are used up.${resets}${upgrade}`,
+				// Bought credits (a credit pack) are not called free and have no month.
+				credits.free === false
+					? credits.remaining > 0
+						? `${credits.remaining} bought ${TRIAL_COPY[bucket].replace(/^free /, "")} left (every cloud task uses one; a retry of the same one uses none).${upgrade}`
+						: `The bought ${TRIAL_COPY[bucket].replace(/^free /, "")} are used up.${upgrade}`
+					: credits.remaining > 0
+						? `Free plan: ${credits.remaining} of ${credits.limit} ${TRIAL_COPY[bucket]} left this month (every cloud task uses one; a retry of the same one is free).${resets}${upgrade}`
+						: `Free plan: the ${TRIAL_COPY[bucket]} for this month are used up.${resets}${upgrade}`,
 		};
 	} catch {
 		return null;

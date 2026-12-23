@@ -1089,7 +1089,8 @@
 			},
 			"reason": {
 				"signup": "Necesita una cuenta.",
-				"upgrade": "Necesita un plan con procesamiento en la nube o créditos gratuitos.",
+				"upgrade": "Necesita un plan con procesamiento en la nube o créditos de nube.",
+				"siteRunsNone": "Este sitio no lo ejecuta en sus propias máquinas. Se ejecuta en este navegador cuando la pestaña tiene espacio: vuelve a cargar esta página y pulsa de nuevo.",
 				"notStarted": "No pudo iniciarse.",
 				"notFinished": "La ejecución en curso terminó sin transcripción.",
 				"notSaved": "La transcripción se hizo, pero no se pudo volver a leer.",

@@ -163,6 +163,11 @@ export const STATUS_MESSAGE_TEMPLATES: Template[] = [
 		key: "visualsNeedWorker",
 		example: "Visuals need a cloud worker, or this editor open in a browser that can run them.",
 	},
+	{
+		re: /^This browser tab is holding too much in memory to index right now\. Reload this page, then press again\.$/,
+		key: "visualsTabFull",
+		example: "This browser tab is holding too much in memory to index right now. Reload this page, then press again.",
+	},
 	// In-browser models (lib/browser-ai): lines other code compares, so they stay English.
 	{ re: /^Waiting for your answer about the download…$/, key: "downloadWait", example: "Waiting for your answer about the download…" },
 	{ re: /^Loading the translation model…$/, key: "loadingTranslationModel", example: "Loading the translation model…" },

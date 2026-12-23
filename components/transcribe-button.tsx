@@ -43,7 +43,7 @@ import { cloudFromCapabilities, routeGoesToCloudFirst } from "@/lib/browser-ai/r
 import { pickedTranscribeMachine } from "@/lib/transcript/machine-pick";
 import type { LinkedSpace } from "@/lib/node-link/browser-spaces";
 import { siteGpuShown } from "@/lib/site/site-gpu";
-import { trialLeft } from "@/lib/plan/trial-meter";
+import { trialFree, trialLeft } from "@/lib/plan/trial-meter";
 import { loadSiteCloudOffers, siteCloudOfferKnown } from "@/packages/actioneditor-editor/services/site-gpu-offer";
 import { TranscribeRunOn } from "@/packages/actioneditor-editor/components/RunOnChoice";
 import { useSettingsStore } from "@/packages/actioneditor-editor/stores/settings-store";
@@ -653,12 +653,14 @@ export function TranscribeButton({
 	};
 
 	if (phase === "trial-offer" && trialOffer) {
+		// Bought credits are not called free.
+		const creditsFree = trialFree("cloud_transcribe");
 		return (
 			<span className="inline-flex flex-col gap-1" data-trial-offer="cloud_transcribe">
 				<span className={`${compact ? "text-1" : "text-2"} text-gray-11`}>
 					{trialOfferRef.current?.message === CLOUD_NOT_ON_PLAN
-						? t("trialOfferPlan", { remaining: trialOffer.remaining })
-						: t("trialOfferDevice", { remaining: trialOffer.remaining })}
+						? t(creditsFree ? "trialOfferPlan" : "creditOfferPlan", { remaining: trialOffer.remaining })
+						: t(creditsFree ? "trialOfferDevice" : "creditOfferDevice", { remaining: trialOffer.remaining })}
 				</span>
 				<span className="inline-flex gap-1.5">
 					<button
@@ -666,7 +668,7 @@ export function TranscribeButton({
 						onClick={() => void answerTrialOffer(true)}
 						className={`rounded-md border px-2 py-0.5 ${compact ? "text-1" : "text-2"} bg-blue-a3 text-blue-11 border-blue-a5 hover:bg-blue-a4 transition-colors`}
 					>
-						{t("useFreeCredit")}
+						{t(creditsFree ? "useFreeCredit" : "useCredit")}
 					</button>
 					<button
 						type="button"

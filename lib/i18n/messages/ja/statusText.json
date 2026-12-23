@@ -126,6 +126,7 @@
 		"nothingStarted": "このファイルでは何も開始できませんでした。",
 		"noFetchableUrl": "取得できる URL がありません — 映像をインデックスする前にソースを解決してください。",
 		"visualsNeedWorker": "映像の処理には、クラウドのマシンか、処理できるブラウザーでこのエディターを開いておく必要があります。",
+		"visualsTabFull": "このブラウザータブはメモリを使いすぎていて、今はインデックスを作成できません。このページを再読み込みしてから、もう一度押してください。",
 		"activityRenderingVideo": "動画をレンダリング中",
 		"activityRenderingAudio": "音声をレンダリング中",
 		"activityRenderingStill": "静止画をレンダリング中",

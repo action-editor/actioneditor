@@ -1089,7 +1089,8 @@
 			},
 			"reason": {
 				"signup": "It needs an account.",
-				"upgrade": "It needs a plan with cloud processing, or free credits.",
+				"upgrade": "It needs a plan with cloud processing, or cloud credits.",
+				"siteRunsNone": "This site does not run it on its own machines. It runs in this browser when the tab has room: reload this page, then press again.",
 				"notStarted": "It could not start.",
 				"notFinished": "The run that was going ended without a transcript.",
 				"notSaved": "The transcript was made, but could not be read back.",

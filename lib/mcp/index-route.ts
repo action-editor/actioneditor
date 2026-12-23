@@ -92,3 +92,19 @@ export function routeIndexToBrowser(input: IndexRouteInput): IndexRoute {
 	if (input.boxLive) return { browser: false, reason: "a vision box is live" };
 	return { browser: true, reason: `no vision box is live; a desktop with ${what} is connected` };
 }
+
+/**
+ * Why none of a person's open tabs can index: "full", a desktop tab is open and could index but is
+ * holding too much in memory right now (a reload empties it); "none", no desktop tab that could.
+ */
+export function tabIndexBlock(tool: string, devices: (DeviceCapabilities | null | undefined)[]): "full" | "none" {
+	for (const caps of devices) {
+		if (!caps || tabCanIndex(tool, caps)) continue;
+		const emptied = { ...caps, pressure: undefined, ...(typeof caps.loadedBytes === "number" ? { loadedBytes: 0 } : {}) };
+		if (tabCanIndex(tool, emptied)) return "full";
+	}
+	return "none";
+}
+
+/** The refusal when no cloud worker can index and the person's open tab is too full to. */
+export const VISION_TAB_FULL_REASON = "This browser tab is holding too much in memory to index right now. Reload this page, then press again.";

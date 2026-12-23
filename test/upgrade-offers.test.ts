@@ -158,3 +158,41 @@ test("no credit is counted for the vision index where no cloud worker can run it
 	assert.match(read("app/api/entitlements/trial/route.ts"), /await getEditorTrialMeter\(userId\)/);
 	assert.match(read("app/api/ai-director/entitlements/route.ts"), /getEditorTrialMeter\(userId, supabase\)/);
 });
+
+test("the transcribe offer, the agent's notice and the tool text do not call bought credits free", () => {
+	const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+	const button = read("components/transcribe-button.tsx");
+	assert.match(button, /const creditsFree = trialFree\("cloud_transcribe"\);/);
+	assert.match(button, /t\(creditsFree \? "trialOfferPlan" : "creditOfferPlan"/);
+	assert.match(button, /t\(creditsFree \? "trialOfferDevice" : "creditOfferDevice"/);
+	assert.match(button, /t\(creditsFree \? "useFreeCredit" : "useCredit"\)/);
+	for (const lang of ["en", "es", "fr", "hi", "it", "ja", "pt", "zh"]) {
+		const text = read(`lib/i18n/messages/${lang}/pipelineSources.json`);
+		for (const key of ["creditOfferPlan", "creditOfferDevice", "useCredit"]) assert.ok(text.includes(`"${key}"`), `${lang} ${key}`);
+	}
+	const en = read("lib/i18n/messages/en/pipelineSources.json");
+	for (const key of ["creditOfferPlan", "creditOfferDevice", "useCredit"]) {
+		assert.doesNotMatch(en.split("\n").find((l) => l.includes(`"${key}"`)) ?? "free", /free/i, key);
+	}
+	assert.match(read("lib/plan/trial-credits.ts"), /credits\.free === false\s*\? credits\.remaining > 0\s*\? `\$\{credits\.remaining\} bought /);
+	assert.doesNotMatch(read("lib/mcp/image-provider-rule.ts"), /free credit/);
+	assert.doesNotMatch(read("lib/mcp/tools/editor/generation.ts"), /free credits are spent/);
+	assert.match(read("lib/i18n/messages/en/editorPanelsB.json"), /It needs a plan with cloud processing, or cloud credits\./);
+});
+
+test("a site that runs nothing on its own machines shows no credit counts and no Upgrade mark where no plan is sold", () => {
+	const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+	const meter = read("lib/plan/editor-trial-meter.ts");
+	assert.match(meter, /if \(!siteSettings\(\)\.backend\) \{/);
+	assert.match(meter, /if \(meter\[bucket\]\) meter\[bucket\] = \{ limit: 0, remaining: 0, resetsAt: null, free: false \};/);
+	assert.match(read("packages/actioneditor-editor/editor/feature-lock.tsx"), /if \(!guest && upgradeOffersForFeature\(feature\)\.length === 0\) return null;/);
+	assert.match(read("components/trial-left-badge.tsx"), /left <= 0 && upgradeOffersForFeature\(TRIAL_BUCKET_FEATURE\[bucket\]\)\.length === 0\) return null;/);
+	// The one-press button says where the step can run instead of asking for a plan nobody sells.
+	const button = read("packages/actioneditor-editor/editor/FullySearchableButton.tsx");
+	assert.match(button, /upgradeOffersForFeature\("cloud_compute"\)\.length > 0 \? "upgrade" : "siteRunsNone"/);
+	assert.equal(button.match(/reason: upgradeReason\(\)/g)?.length, 2);
+	assert.match(read("lib/i18n/messages/en/editorPanelsB.json"), /"siteRunsNone": "This site does not run it on its own machines\. It runs in this browser/);
+	for (const lang of ["en", "es", "fr", "hi", "it", "ja", "pt", "zh"]) {
+		assert.match(read(`lib/i18n/messages/${lang}/editorPanelsB.json`), /"siteRunsNone": ".+"/, lang);
+	}
+});

@@ -1089,7 +1089,8 @@
 			},
 			"reason": {
 				"signup": "Il faut un compte.",
-				"upgrade": "Il faut une offre avec traitement dans le cloud, ou des crédits gratuits.",
+				"upgrade": "Il faut une offre avec traitement dans le cloud, ou des crédits cloud.",
+				"siteRunsNone": "Ce site ne l’exécute pas sur ses propres machines. Cela s’exécute dans ce navigateur quand l’onglet a la place : rechargez cette page, puis appuyez de nouveau.",
 				"notStarted": "Le démarrage a échoué.",
 				"notFinished": "Le traitement en cours s'est terminé sans transcription.",
 				"notSaved": "La transcription a été faite, mais n'a pas pu être relue.",
