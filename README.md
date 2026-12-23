@@ -15,6 +15,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/action-editor/actioneditor/actions/workflows/ci.yml"><img src="https://github.com/action-editor/actioneditor/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI on main"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <a href="https://github.com/action-editor/actioneditor/releases/latest"><img src="https://img.shields.io/github/v/release/action-editor/actioneditor" alt="Latest desktop release"></a>
   <a href="https://www.npmjs.com/package/action-editor-mcp"><img src="https://img.shields.io/npm/v/action-editor-mcp?label=action-editor-mcp" alt="action-editor-mcp on npm"></a>
@@ -29,14 +30,22 @@
 </p>
 
 <p align="center">
-  <a href="https://www.actioneditor.com">
-    <img src="public/landing/editor-1600.webp" alt="The Action Editor workspace: a video preview, the timeline, and the pipeline panel">
+  <a href="https://www.youtube.com/watch?v=klMtcf5WG2A">
+    <img src="https://img.youtube.com/vi/klMtcf5WG2A/maxresdefault.jpg" alt="Demo video: Claude edits a video in Action Editor from a chat" width="720">
   </a>
+  <br>
+  <a href="https://www.youtube.com/watch?v=klMtcf5WG2A"><b>▶ Watch the 23-second demo</b></a>: Claude edits a video from a chat
 </p>
 
 Action Editor is a video editor that runs in the browser. It cuts short clips from long recordings, adds captions and narration, edits on a multi-track timeline, and schedules the finished videos to your social accounts. You can do every step by hand, or connect an AI assistant and have it do them. It is an open-source alternative to tools like OpusClip and CapCut: the code is MIT licensed, and the editor runs on your own device.
 
 No account is needed to try it. Open [actioneditor.com](https://www.actioneditor.com) and the editor is on the page.
+
+<p align="center">
+  <a href="https://www.actioneditor.com">
+    <img src="public/landing/editor-1600.webp" alt="The Action Editor workspace: a video preview, the timeline, and the pipeline panel">
+  </a>
+</p>
 
 ## What it does
 
