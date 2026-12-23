@@ -19,3 +19,13 @@ test("template ids and anything path-like are checked", () => {
 		assert.equal(isUploadLabel(id), false, id);
 	}
 });
+
+test("reframed clip footage is uploaded under a label, never an empty id (the server refuses one)", async () => {
+	const { readFileSync } = await import("node:fs");
+	const { join } = await import("node:path");
+	const src = readFileSync(join(process.cwd(), "lib/bulk-generate/reframe-clip.ts"), "utf8");
+	const label = src.match(/export const REFRAME_FOOTAGE_LABEL = "([^"]+)";/)?.[1] ?? "";
+	assert.equal(isUploadLabel(label), true, label);
+	assert.match(src, /templateId: REFRAME_FOOTAGE_LABEL,/);
+	assert.doesNotMatch(src, /templateId: "",/);
+});

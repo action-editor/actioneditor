@@ -33,6 +33,9 @@ import { buildClipIntoEditor } from "@/lib/editor/build-clip-into-editor";
 import { withGenerationLock } from "@/lib/editor/generation-queue";
 import { fetchIndexedTextForClip, TEXT_CLIPPED_ZOOM_OUT } from "@/lib/source/vision/reframe-text";
 
+/** The label reframed footage is uploaded under: a working file, not something to keep in the outputs folder. */
+export const REFRAME_FOOTAGE_LABEL = "reframe-footage";
+
 export interface ReframeClipOptions {
 	sourceVideoUrl: string;
 	videoName: string;
@@ -507,8 +510,10 @@ export async function reframeClipToRatios(
 			await exportAndUpload({
 				exportBlob: exported.blob,
 				format: "mp4",
-				// No template to attach to — this is an intermediate footage upload.
-				templateId: "",
+				// No template to attach to: this is an intermediate footage upload, sent under a label
+				// (isUploadLabel in lib/upload/presigned.ts). An empty id was refused by the server
+				// ("filename and template_id are required"), which failed every reframed clip.
+				templateId: REFRAME_FOOTAGE_LABEL,
 				context: opts.context,
 				onProgress: (ep: ExportProgress) => {
 					if (ep.fileUrl) uploadedUrl = ep.fileUrl;
