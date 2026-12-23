@@ -66,7 +66,8 @@ import { DEFAULT_STORAGE_PREFERENCE, describeFallback } from "@/lib/storage/dest
 import { StorageQuotaError } from "@/lib/storage/quota";
 import { StorageFullError } from "@/lib/storage/usage";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { readUrlBytes } from "@/lib/util/url-bytes";
+import { readTrustedOrPublicUrlBytes, type readUrlBytes } from "@/lib/util/url-bytes";
+import { isHighLevelFileHost } from "@/lib/storage/urls";
 import { type OwnStore, OWN_STORE_ID, ownStoreFor, ownStoreForRef, roleOfRequest } from "./connection-store";
 import { accountShelfInner, isAccountShelfId, withAccountShelf } from "./account-shelf";
 import { MyFilesError } from "./errors";
@@ -197,6 +198,16 @@ export async function storeAccountFile(
 }
 
 /**
+ * A tab's upload read back from where it landed. HighLevel's own file host is
+ * asked as given: it is served from Cloudflare, and on the Workers host a
+ * checked socket cannot reach a Cloudflare address, so the public-only read
+ * failed there and no copy was ever made. Any other address, and any redirect,
+ * still goes through the public-only read.
+ */
+const readWhereItLanded: typeof readUrlBytes = (url, opts) =>
+	readTrustedOrPublicUrlBytes(url, (u) => u.protocol === "https:" && isHighLevelFileHost(u.hostname), opts);
+
+/**
  * "Keep a copy" for uploads (Settings, "Where your uploads are saved"):
  * account storage keeps My Files and the folder the person chose gets a copy
  * of each upload. storeAccountFile makes that copy itself; this is for an
@@ -216,7 +227,7 @@ export async function copyToUploadsFolder(
 		const role = deps.role ?? "input";
 		const own = deps.own !== undefined ? deps.own : await ownStoreFor(userId, role);
 		if (!own?.store || !own.keepCopy) return false;
-		const got = "bytes" in file ? { bytes: file.bytes, contentType: file.contentType ?? "" } : await (deps.read ?? readUrlBytes)(file.url);
+		const got = "bytes" in file ? { bytes: file.bytes, contentType: file.contentType ?? "" } : await (deps.read ?? readWhereItLanded)(file.url);
 		await own.store.upload(
 			{ store: OWN_STORE_ID, data: {} },
 			{ userId, pathPrefix: "", role, where: "copy-to-uploads-folder" },

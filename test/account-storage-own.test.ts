@@ -360,6 +360,15 @@ test("keep a copy for uploads: a tab's upload is copied to their folder from whe
 	assert.equal(await copyToUploadsFolder("u1", { name: "clip.mp4", bytes: new ArrayBuffer(3) }, { own: { store, keepCopy: true } }), false);
 });
 
+test("keep a copy: a file that landed in HighLevel is read from its own file host as given (a checked socket cannot reach it on the live host)", async () => {
+	const landed = "https://files.leadconnectorhq.com/file/6b2b2cb92398f67a23b2caa5/export.mp4";
+	answer = (url, method) => (method === "GET" && url === landed ? new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "video/mp4" } }) : new Response("", { status: 200 }));
+	const copied = await copyToUploadsFolder("u1", { name: "export.mp4", url: landed }, { own: { store: own("output"), keepCopy: true }, role: "output" });
+	assert.equal(copied, true);
+	assert.ok(calls.some((c) => c.method === "GET" && c.url === landed), "asked with fetch, not a pinned socket");
+	assert.ok(calls.some((c) => c.method === "PUT" && c.url.includes("export.mp4")));
+});
+
 test("keep a copy for something made: the copy of an export goes to the outputs folder, not the uploads folder", async () => {
 	answer = () => new Response("", { status: 200 });
 	calls.length = 0;
