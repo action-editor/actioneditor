@@ -34,6 +34,8 @@ interface Sample {
 	child: ChildProcess;
 	port: number;
 	lines: string[];
+	/** The pages {@link printed} asked for whose lines have arrived. */
+	marks: Set<string>;
 }
 
 /** Start the sample server on a port of the system's choosing. */
@@ -41,16 +43,22 @@ function startSample(args: string[] = []): Promise<Sample> {
 	return new Promise((resolve, reject) => {
 		const child = spawn(process.execPath, [SERVER, "--port", "0", "--key", KEY, ...args], { stdio: ["ignore", "pipe", "inherit"] });
 		const lines: string[] = [];
+		const marks = new Set<string>();
 		let found = false;
 		child.stdout?.on("data", (chunk: Buffer) => {
 			for (const line of chunk.toString("utf8").split("\n")) {
 				if (!line) continue;
 				// Only the lines that are requests ("12:00:00 POST /mcp …") are kept: the two it prints at start can arrive late.
-				if (/^\d\d:\d\d:\d\d /.test(line)) lines.push(line);
+				if (/^\d\d:\d\d:\d\d /.test(line)) {
+					// A line that `printed` asked for is its mark, not a request a test counts.
+					const mark = /^\S+ GET (\/printed-\d+) /.exec(line);
+					if (mark) marks.add(mark[1]);
+					else lines.push(line);
+				}
 				const port = /listening at http:\/\/127\.0\.0\.1:(\d+)\/mcp/.exec(line);
 				if (port && !found) {
 					found = true;
-					resolve({ child, port: Number(port[1]), lines });
+					resolve({ child, port: Number(port[1]), lines, marks });
 				}
 			}
 		});
@@ -64,6 +72,26 @@ function stop(sample: Sample): Promise<void> {
 		sample.child.once("exit", () => resolve());
 		sample.child.kill();
 	});
+}
+
+let marksAsked = 0;
+
+/**
+ * How many request lines the server has printed so far. A line can reach this
+ * process after the answer it was printed for, so a count taken straight after
+ * a call can miss that call's last line, which then turns up among the next
+ * call's. This asks the server for a page it prints a line for as well and
+ * waits for that line: lines arrive in the order they were printed, so every
+ * earlier one is here by then.
+ */
+async function printed(sample: Sample): Promise<number> {
+	const mark = `/printed-${++marksAsked}`;
+	await (await fetch(`http://127.0.0.1:${sample.port}${mark}`)).arrayBuffer();
+	for (let waited = 0; !sample.marks.has(mark); waited += 5) {
+		if (waited >= 10_000) throw new Error("the sample server's lines did not arrive");
+		await new Promise((resolve) => setTimeout(resolve, 5));
+	}
+	return sample.lines.length;
 }
 
 /** The app's list, as a test keeps it: one row per tool server. */
@@ -152,7 +180,7 @@ test("initialize, the session id, tools/list and tools/call against a server on 
 	const row = add(`local:${json.port}/mcp`);
 	const server = row.manifest.contributes.mcpServers?.[0];
 	assert.ok(server);
-	const before = json.lines.length;
+	const before = await printed(json);
 	const listed = await listToolServerTools(engineFetch, row.manifest.id, server);
 	assert.deepEqual(
 		listed.tools.map((tool) => tool.name),
@@ -160,6 +188,7 @@ test("initialize, the session id, tools/list and tools/call against a server on 
 	);
 	assert.equal(listed.server.name, "action-editor-sample-tools");
 	// The server refuses a request without the session id it handed out, so the list arriving shows the id was carried.
+	await printed(json);
 	const asked = json.lines.slice(before).map((line) => line.split(" ").slice(1).join(" "));
 	assert.ok(asked[0].startsWith("POST /mcp initialize"), asked.join(" | "));
 	assert.ok(asked.some((line) => line.startsWith("POST /mcp notifications/initialized")));
@@ -192,14 +221,15 @@ test("the key is filled in by the engine for that server alone, and is in no log
 	assert.ok(server);
 
 	// No key entered yet: nothing is sent, and the sentence says what is missing.
-	const sentBefore = json.lines.length;
+	const sentBefore = await printed(json);
 	await assert.rejects(listToolServerTools(engineFetch, id, server), (err) => err instanceof ToolServerError && /has not been entered/.test(err.message));
-	assert.equal(json.lines.length, sentBefore, "no request left without the key");
+	assert.equal(await printed(json), sentBefore, "no request left without the key");
 
 	secrets.set(`${id}:key`, KEY);
 	const note = await callToolServerTool(engineFetch, id, server, { name: "secret_note", arguments: {} });
 	assert.equal(note.result.isError, false);
 	assert.match(note.result.text, /eagle lands at noon/);
+	await printed(json);
 	assert.ok(json.lines.slice(sentBefore).every((line) => line.endsWith("key=right")), "every request to that server carried the key");
 
 	// A wrong key is the tool's own answer; the key itself is never in what comes back.
@@ -215,9 +245,10 @@ test("the key is filled in by the engine for that server alone, and is in no log
 	const plain = add(`http://127.0.0.1:${json.port}/mcp`);
 	const plainServer = plain.manifest.contributes.mcpServers?.[0];
 	assert.ok(plainServer);
-	const at = json.lines.length;
+	const at = await printed(json);
 	const none = await callToolServerTool(engineFetch, plain.manifest.id, plainServer, { name: "secret_note", arguments: {} });
 	assert.equal(none.result.isError, true);
+	await printed(json);
 	assert.ok(json.lines.slice(at).every((line) => line.endsWith("key=none")));
 
 	assert.ok(log.length > 0, "the engine wrote its first request to each place");
@@ -230,7 +261,7 @@ test("what the app's own list does not allow is refused before anything is sent"
 	const id = row.manifest.id;
 	const server = row.manifest.contributes.mcpServers?.[0];
 	assert.ok(server);
-	const at = json.lines.length;
+	const at = await printed(json);
 	// Switched off.
 	row.enabled = false;
 	await assert.rejects(listToolServerTools(engineFetch, id, server), (err) => err instanceof ToolServerError && err.code === "refused" && /That tool server is switched off/.test(err.message));
@@ -243,7 +274,7 @@ test("what the app's own list does not allow is refused before anything is sent"
 	await assert.rejects(listToolServerTools(engineFetch, "toolserver.u0000000.nobody", server), (err) => err instanceof ToolServerError && /not installed/.test(err.message));
 	// Another address than the one approved, under this entry's name.
 	await assert.rejects(listToolServerTools(engineFetch, id, { url: `http://127.0.0.1:${sse.port}/mcp` }), (err) => err instanceof ToolServerError && err.code === "refused");
-	assert.equal(json.lines.length, at, "nothing reached the server");
+	assert.equal(await printed(json), at, "nothing reached the server");
 });
 
 test("a server that sends the app elsewhere is followed only to an approved address", async () => {
@@ -260,9 +291,9 @@ test("a server that sends the app elsewhere is followed only to an approved addr
 			const row = add(`local:${port}${pathName}`);
 			const server = row.manifest.contributes.mcpServers?.[0];
 			assert.ok(server);
-			const at = json.lines.length;
+			const at = await printed(json);
 			await assert.rejects(listToolServerTools(engineFetch, row.manifest.id, server), (err) => err instanceof ToolServerError && err.code === "refused" && /redirected there/.test(err.message));
-			assert.equal(json.lines.length, at, "the other server was not asked");
+			assert.equal(await printed(json), at, "the other server was not asked");
 		}
 	} finally {
 		redirector.closeAllConnections();
