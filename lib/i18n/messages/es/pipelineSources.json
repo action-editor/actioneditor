@@ -828,7 +828,10 @@
 		"baked": "{count, plural, one {# horneada} other {# horneadas}}",
 		"tourOn": "Recorrido activado",
 		"sharedWithYou": "Compartido contigo",
-		"confirmDelete": "¿Eliminar {name}?"
+		"confirmDelete": "¿Eliminar {name}?",
+		"editSet": "Editar {name}",
+		"shareSet": "Compartir {name}",
+		"deleteSet": "Eliminar {name}"
 	},
 	"drawer": {
 		"planLink": {

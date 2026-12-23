@@ -94,6 +94,8 @@ export function PipelineSetsSection({
 										<button
 											type="button"
 											onClick={() => setEditing(s)}
+											title={t("editSet", { name: s.name })}
+											aria-label={t("editSet", { name: s.name })}
 											className="p-1 text-text-muted hover:text-text-primary"
 										>
 											<Pencil size={12} />
@@ -103,6 +105,8 @@ export function PipelineSetsSection({
 											<button
 												type="button"
 												onClick={() => setSharing(s)}
+												title={t("shareSet", { name: s.name })}
+												aria-label={t("shareSet", { name: s.name })}
 												className="p-1 text-text-muted hover:text-text-primary"
 											>
 												<Share2 size={12} />
@@ -117,6 +121,8 @@ export function PipelineSetsSection({
 													credentials: "include",
 												}).then(() => fetchSets());
 											}}
+											title={t("deleteSet", { name: s.name })}
+											aria-label={t("deleteSet", { name: s.name })}
 											className="p-1 text-text-muted hover:text-red-11"
 										>
 											<Trash2 size={12} />

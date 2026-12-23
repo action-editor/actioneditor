@@ -828,7 +828,10 @@
 		"baked": "{count} बेक किए गए",
 		"tourOn": "टूर चालू",
 		"sharedWithYou": "आपके साथ शेयर किया गया",
-		"confirmDelete": "{name} डिलीट करें?"
+		"confirmDelete": "{name} डिलीट करें?",
+		"editSet": "{name} संपादित करें",
+		"shareSet": "{name} साझा करें",
+		"deleteSet": "{name} हटाएँ"
 	},
 	"drawer": {
 		"planLink": {

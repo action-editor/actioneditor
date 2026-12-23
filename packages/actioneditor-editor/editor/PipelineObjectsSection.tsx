@@ -111,12 +111,12 @@ export function PipelineObjectsSection({
 								</label>
 								{o.role === "owner" && !restrictToSelection ? (
 									<div className="flex items-center gap-1">
-										<button type="button" onClick={() => setEditing(o)} className="p-1 text-text-muted hover:text-text-primary">
+										<button type="button" onClick={() => setEditing(o)} title={t("editObject", { name: o.name })} aria-label={t("editObject", { name: o.name })} className="p-1 text-text-muted hover:text-text-primary">
 											<Pencil size={12} />
 										</button>
 										{/* Sharing is a page our site serves: none for an object kept on this computer. */}
 										{!isLocalObjectId(o.id) ? (
-											<button type="button" onClick={() => setSharing(o)} className="p-1 text-text-muted hover:text-text-primary">
+											<button type="button" onClick={() => setSharing(o)} title={t("shareObject", { name: o.name })} aria-label={t("shareObject", { name: o.name })} className="p-1 text-text-muted hover:text-text-primary">
 												<Share2 size={12} />
 											</button>
 										) : null}
@@ -128,6 +128,8 @@ export function PipelineObjectsSection({
 													() => fetchObjects(),
 												);
 											}}
+											title={t("deleteObject", { name: o.name })}
+											aria-label={t("deleteObject", { name: o.name })}
 											className="p-1 text-text-muted hover:text-red-11"
 										>
 											<Trash2 size={12} />

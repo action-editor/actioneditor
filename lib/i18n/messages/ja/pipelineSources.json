@@ -828,7 +828,10 @@
 		"baked": "{count} 件ベイク済み",
 		"tourOn": "ツアーオン",
 		"sharedWithYou": "あなたと共有",
-		"confirmDelete": "{name} を削除しますか？"
+		"confirmDelete": "{name} を削除しますか？",
+		"editSet": "{name} を編集",
+		"shareSet": "{name} を共有",
+		"deleteSet": "{name} を削除"
 	},
 	"drawer": {
 		"planLink": {

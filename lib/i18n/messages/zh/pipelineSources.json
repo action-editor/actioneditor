@@ -828,7 +828,10 @@
 		"baked": "{count} 个已烘焙",
 		"tourOn": "漫游已开启",
 		"sharedWithYou": "与您共享",
-		"confirmDelete": "删除 {name}？"
+		"confirmDelete": "删除 {name}？",
+		"editSet": "编辑 {name}",
+		"shareSet": "共享 {name}",
+		"deleteSet": "删除 {name}"
 	},
 	"drawer": {
 		"planLink": {

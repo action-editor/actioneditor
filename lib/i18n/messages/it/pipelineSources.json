@@ -828,7 +828,10 @@
 		"baked": "{count} elaborati",
 		"tourOn": "Tour attivo",
 		"sharedWithYou": "Condiviso con te",
-		"confirmDelete": "Eliminare {name}?"
+		"confirmDelete": "Eliminare {name}?",
+		"editSet": "Modifica {name}",
+		"shareSet": "Condividi {name}",
+		"deleteSet": "Elimina {name}"
 	},
 	"drawer": {
 		"planLink": {
