@@ -64,6 +64,8 @@ export interface ChunkProgress {
 	 * fill at the end may still add a word in a pause anywhere.
 	 */
 	settledUntil?: number;
+	/** The language the chunks so far were heard in (told, or named by Whisper), when there is one yet. */
+	language?: string | null;
 }
 
 export type TranscribePhase =
@@ -691,6 +693,7 @@ async function transcribeMediaUrlNow(
 				chunksTotal: totalChunks,
 				partialWords: normalizeTranscriptWords(allWords),
 				settledUntil: i + 1 < totalChunks ? nextChunkSec - SAME_WORD_SEC : Number.POSITIVE_INFINITY,
+				language,
 			});
 		}
 
@@ -853,7 +856,7 @@ export async function transcribeMultiPart(
 		 * finished parts. Those parts are not heard again when the counts are
 		 * parts of this same split (lib/transcript/page-resume.ts).
 		 */
-		resume?: { partsDone: number; partsTotal: number; words: TranscriptWord[] } | null;
+		resume?: { partsDone: number; partsTotal: number; words: TranscriptWord[]; language?: string | null } | null;
 	},
 ): Promise<TranscriptResult> {
 	// One row for the whole source, which says which part it is on.
@@ -866,6 +869,13 @@ export async function transcribeMultiPart(
 			totalChunks: parts.length,
 		});
 		const before = firstPart > 0 ? (opts.resume?.words ?? []) : [];
+		// The finished parts' language: the rest are heard in it, as they are
+		// in a run that was never stopped.
+		const heard = firstPart > 0 ? opts.resume?.language || null : null;
+		const whole = (): TranscriptResult => {
+			const merged = mergeTranscriptParts(done, opts.totalDurationSec, before);
+			return heard ? { ...merged, language: heard } : merged;
+		};
 		for (let i = firstPart; i < parts.length; i++) {
 			if (opts.signal?.aborted) throw makeAbortError();
 			const part = parts[i];
@@ -874,17 +884,16 @@ export async function transcribeMultiPart(
 				mediaType: opts.mediaType,
 				signal: opts.signal,
 				download: opts.download,
-				language: opts.language ?? done[0]?.result.language ?? null,
+				language: opts.language ?? heard ?? done[0]?.result.language ?? null,
 				onProgress: (inner) => {
 					report(inner, { index: i, total: parts.length });
 					opts.onProgress?.({ partIndex: i, partsTotal: parts.length, inner });
 				},
 			});
 			done.push({ startSec: part.startSec, result, overlapSec: part.overlapSec });
-			const merged = mergeTranscriptParts(done, opts.totalDurationSec, before);
-			opts.onPartComplete?.(merged, i);
+			opts.onPartComplete?.(whole(), i);
 		}
-		return mergeTranscriptParts(done, opts.totalDurationSec, before);
+		return whole();
 	});
 }
 

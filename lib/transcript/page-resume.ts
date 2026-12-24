@@ -25,6 +25,12 @@ export interface PageTranscribeResume {
 	 * each run takes only its own kind.
 	 */
 	unit: "chunks" | "parts";
+	/**
+	 * The language the saved words were heard in, when the save said
+	 * (languageHeard). The rest of the file is heard in it too: left to name
+	 * the language again from a later stretch, Whisper can pick another one.
+	 */
+	language: string | null;
 }
 
 /** On the saved body of a split source's part-way save: its counts are parts. */
@@ -50,7 +56,7 @@ export function pageTranscribeResume(
 	const done = Number(row.transcript_chunks_done);
 	const total = Number(row.transcript_chunks_total);
 	if (!Number.isInteger(done) || !Number.isInteger(total) || done < 1 || done >= total) return null;
-	const body = row.transcript_json as { words?: unknown; resumeUnit?: unknown } | null | undefined;
+	const body = row.transcript_json as { words?: unknown; resumeUnit?: unknown; languageHeard?: unknown } | null | undefined;
 	const raw = body?.words;
 	if (!Array.isArray(raw)) return null;
 	const words: ResumeWord[] = [];
@@ -63,7 +69,14 @@ export function pageTranscribeResume(
 		words.push({ text, start, end });
 	}
 	if (words.length === 0) return null;
-	return { startChunk: done, chunksTotal: total, words, unit: body?.resumeUnit === "parts" ? "parts" : "chunks" };
+	const heard = typeof body?.languageHeard === "string" ? body.languageHeard.trim() : "";
+	return {
+		startChunk: done,
+		chunksTotal: total,
+		words,
+		unit: body?.resumeUnit === "parts" ? "parts" : "chunks",
+		language: heard || null,
+	};
 }
 
 /**

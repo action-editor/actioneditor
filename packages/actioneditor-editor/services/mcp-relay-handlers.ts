@@ -393,6 +393,7 @@ async function transcribeAndPersist(opts: {
 					startChunk: opts.resume.startChunk,
 					partialWords: opts.resume.words,
 					partialChunksTotal: opts.resume.chunksTotal,
+					language: opts.resume.language,
 				}
 			: {}),
 		onProgress: (p) => {
@@ -462,10 +463,12 @@ async function transcribeAndPersist(opts: {
 				status: "processing",
 				transcript: {
 					model: loadedSttModelId(),
-					language: "en",
+					language: cp.language || "en",
 					text: joinCaptionWords(cp.partialWords.map((w) => w.text)),
 					words: cp.partialWords,
 					duration_sec: null,
+					// What a retry hears the rest of the file in.
+					...(cp.language ? { languageHeard: cp.language } : {}),
 				},
 				chunksDone: cp.chunksDone,
 				chunksTotal: cp.chunksTotal,
@@ -636,7 +639,7 @@ const sourceTranscribe: McpRelayHandler = async (args, onProgress, signal) => {
 			signal,
 			resume:
 				resume?.unit === "parts"
-					? { partsDone: resume.startChunk, partsTotal: resume.chunksTotal, words: resume.words }
+					? { partsDone: resume.startChunk, partsTotal: resume.chunksTotal, words: resume.words, language: resume.language }
 					: null,
 			onProgress: (mp) => {
 				const base = (mp.partIndex / partsTotal) * 90 + 5;
@@ -650,7 +653,7 @@ const sourceTranscribe: McpRelayHandler = async (args, onProgress, signal) => {
 				void patch({
 					status: "processing",
 					// The counts are parts: a retry reads that from the mark.
-					transcript: { ...mergedSoFar, ...PARTS_RESUME_MARK },
+					transcript: { ...mergedSoFar, ...PARTS_RESUME_MARK, languageHeard: mergedSoFar.language },
 					chunksDone: partIndex + 1,
 					chunksTotal: partsTotal,
 				});

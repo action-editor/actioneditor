@@ -24,7 +24,7 @@ test("a row that stopped part-way resumes after its saved chunks", () => {
 		transcript_chunks_done: 11,
 		transcript_chunks_total: 13,
 	});
-	assert.deepEqual(resume, { startChunk: 11, chunksTotal: 13, words, unit: "chunks" });
+	assert.deepEqual(resume, { startChunk: 11, chunksTotal: 13, words, unit: "chunks", language: null });
 });
 
 test("a failed row keeps its saved chunks", () => {
@@ -101,8 +101,8 @@ test("a split source's save says its counts are parts, and only a split run resu
 	};
 	assert.equal(pageTranscribeResume(row)?.unit, "parts");
 	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
-	assert.match(handlers, /transcript: \{ \.\.\.mergedSoFar, \.\.\.PARTS_RESUME_MARK \}/);
-	assert.match(handlers, /resume\?\.unit === "parts"\s*\? \{ partsDone: resume\.startChunk, partsTotal: resume\.chunksTotal, words: resume\.words \}/);
+	assert.match(handlers, /transcript: \{ \.\.\.mergedSoFar, \.\.\.PARTS_RESUME_MARK, languageHeard: mergedSoFar\.language \}/);
+	assert.match(handlers, /resume\?\.unit === "parts"\s*\? \{ partsDone: resume\.startChunk, partsTotal: resume\.chunksTotal, words: resume\.words, language: resume\.language \}/);
 	const browser = read("lib/transcript/browser.ts");
 	assert.match(browser, /for \(let i = firstPart; i < parts\.length; i\+\+\)/);
 });
@@ -127,4 +127,23 @@ test("parts merged onto saved words give the transcript all the parts give toget
 	assert.deepEqual(resumed.words.map((w) => w.text), whole.words.map((w) => w.text));
 	assert.equal(resumed.text, "a b c d e f g h i j k l m n");
 	assert.equal(resumed.duration_sec, 14);
+});
+
+test("a retry hears the rest of the file in the language the saved part was heard in", () => {
+	// A split source's third part, left to name its own language on a retry,
+	// came back as Welsh on a person's Space (an English speech).
+	const row = {
+		transcript_status: "processing",
+		transcript_json: { words, languageHeard: "en" },
+		transcript_chunks_done: 2,
+		transcript_chunks_total: 5,
+	};
+	assert.equal(pageTranscribeResume(row)?.language, "en");
+	// A save from before the language was kept says nothing: Whisper names it.
+	assert.equal(pageTranscribeResume({ ...row, transcript_json: { words, language: "en" } })?.language, null);
+	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
+	assert.match(handlers, /language: opts\.resume\.language,/);
+	assert.match(handlers, /\.\.\.\(cp\.language \? \{ languageHeard: cp\.language \} : \{\}\)/);
+	const browser = read("lib/transcript/browser.ts");
+	assert.match(browser, /language: opts\.language \?\? heard \?\? done\[0\]\?\.result\.language \?\? null/);
 });
