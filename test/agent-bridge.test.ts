@@ -24,7 +24,7 @@ import {
 	refuseBridgeRequest,
 } from "../lib/agent-bridge/protocol";
 import { type ModelContextLike, modelContextOf, registerWebMcpTools } from "../lib/agent-bridge/web-mcp";
-import { agentToolRefusal, type AgentToolOutcome, DEFAULT_AGENT_TOOL_SETTINGS, DIRECTOR_CHAT_DESCRIPTOR, DIRECTOR_CHAT_TOOL, inlineBlobImages, MAX_INLINE_IMAGE_BYTES, runGuestAgentTool } from "../lib/agent-bridge/run-tool";
+import { _resetAccountToolsForTests, accountToolRefusal, agentToolCatalog, agentToolRefusal, type AgentToolOutcome, DEFAULT_AGENT_TOOL_SETTINGS, DIRECTOR_CHAT_DESCRIPTOR, DIRECTOR_CHAT_TOOL, inlineBlobImages, JOB_STATUS_DESCRIPTOR, JOB_STATUS_TOOL, MAX_INLINE_IMAGE_BYTES, runGuestAgentTool } from "../lib/agent-bridge/run-tool";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const src = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -335,6 +335,172 @@ test("tools that read an address the agent names are off until the person switch
 	assert.equal(agentToolRefusal("editor_state", DEFAULT_AGENT_TOOL_SETTINGS), null);
 });
 
+test("a signed-in tab runs for an agent only the tools it listed: a server tool's name is refused before the chat's runner is asked", async () => {
+	const session = await import("../lib/editor/session");
+	const { PLUGIN_TOOL_PREFIX } = await import("../lib/desktop/plugin-tools");
+	const listed: AgentTool[] = [...TOOLS, JOB_STATUS_DESCRIPTOR, DIRECTOR_CHAT_DESCRIPTOR, { name: "project_put_local", description: "", inputSchema: { type: "object", properties: {} }, core: false }];
+	const catalog = async () => listed;
+	const asked: string[] = [];
+	const director = async (tool: string) => {
+		asked.push(tool);
+		return { ok: true, summary: "done", detail: `${tool}: {}` };
+	};
+	const hooks = { settings: DEFAULT_AGENT_TOOL_SETTINGS, director, catalog };
+	const networkOn = { ...DEFAULT_AGENT_TOOL_SETTINGS, network: true };
+	session.setEditorSessionMode("account");
+	try {
+		// A tool the tab listed runs as it did.
+		assert.equal((await runGuestAgentTool("editor_state", {}, hooks)).ok, true);
+		assert.deepEqual(asked, ["editor_state"]);
+
+		// The chat's runner would post any of these to /api/mcp/invoke as the account: posting, deleting, sharing,
+		// a link that signs its holder in, renting a machine, another server's tools, and plain reads.
+		const serverTools = ["queue_post_now", "queue_schedule", "pipeline_delete", "pipeline_share", "livestream_obs_link", "worker_rent", "tool_server_call", "pipeline_list", "capabilities_find", "mcp_job_list", "mcp_job_cancel", "mcp_job_delete"];
+		for (const tool of serverTools) {
+			const out = await runGuestAgentTool(tool, { id: "x" }, hooks);
+			assert.equal(out.ok, false, tool);
+			const error = (out as { error: string }).error;
+			assert.ok(error.startsWith(`${tool} is not a tool this editor runs for an AI app connected to it.`), `${tool}: ${error}`);
+			assert.match(error, /account's own MCP address with an API key/, tool);
+		}
+		// Asking for a tool's fields is a request to the server too.
+		assert.equal((await runGuestAgentTool("queue_post_now", { __schema: true }, hooks)).ok, false);
+		// A name that is no tool anywhere gets the same answer: the tab does not ask a server to find out.
+		assert.equal((await runGuestAgentTool("not_a_real_tool", {}, hooks)).ok, false);
+		assert.deepEqual(asked, ["editor_state"], "the chat's runner was asked for nothing the tab did not list");
+
+		// A listed tool that left work running answered with a jobId: reading that job is in the list, so its result can be had.
+		assert.equal((await runGuestAgentTool(JOB_STATUS_TOOL, { jobId: "j1", waitMs: 0 }, hooks)).ok, true);
+		assert.deepEqual(asked.splice(1), [JOB_STATUS_TOOL]);
+
+		// What the tab adds to its list is the tab's to run, and a plugin's tool is answered by the runner (it reaches no server).
+		assert.equal(await accountToolRefusal(DIRECTOR_CHAT_TOOL, DEFAULT_AGENT_TOOL_SETTINGS, catalog), null);
+		assert.equal(await accountToolRefusal("project_put_local", DEFAULT_AGENT_TOOL_SETTINGS, catalog), null);
+		assert.equal(await accountToolRefusal(`${PLUGIN_TOOL_PREFIX}hello_say`, DEFAULT_AGENT_TOOL_SETTINGS, catalog), null);
+
+		// The two tools the person switches on by name: off, the switch answers; on, they run though no list names them.
+		const off = (await runGuestAgentTool("source_add_website", { url: "https://example.com" }, hooks)) as { error: string };
+		assert.match(off.error, /switched off for AI agents/);
+		for (const tool of AGENT_NETWORK_TOOLS) assert.equal(await accountToolRefusal(tool, networkOn, catalog), null, tool);
+		assert.equal((await runGuestAgentTool("source_add_website", { url: "https://example.com" }, { ...hooks, settings: networkOn })).ok, true);
+		assert.deepEqual(asked, ["editor_state", "source_add_website"]);
+		// The switch covers those two names and no others.
+		assert.notEqual(await accountToolRefusal("queue_post_now", networkOn, catalog), null);
+
+		// A list that cannot be read (no page here to fetch it from) runs nothing, and the answer says that and not "no such tool".
+		const unread = await runGuestAgentTool("editor_state", {}, { settings: DEFAULT_AGENT_TOOL_SETTINGS, director });
+		assert.equal(unread.ok, false);
+		assert.match((unread as { error: string }).error, /could not read its list of tools just now, so it ran nothing/);
+		assert.deepEqual(asked, ["editor_state", "source_add_website"]);
+
+		// A guest's tab is held to no list here: its runner never asks a server, and answers with the free-account question.
+		session.setEditorSessionMode("guest");
+		for (const tool of serverTools) assert.equal(await accountToolRefusal(tool, DEFAULT_AGENT_TOOL_SETTINGS, catalog), null, tool);
+	} finally {
+		session.setEditorSessionMode("account");
+	}
+
+	// The check sits ahead of every path a call can take, the chat's runner and the tab's own two tools alike.
+	const runSrc = src("lib/agent-bridge/run-tool.ts");
+	const check = "const refusal = agentToolRefusal(tool, hooks.settings) ?? (await accountToolRefusal(tool, hooks.settings, hooks.catalog));\n\tif (refusal) return { ok: false, error: refusal };";
+	assert.ok(runSrc.includes(check));
+	for (const later of ["if (tool === DIRECTOR_CHAT_TOOL) {", 'if (tool === "project_put_local") {', "runDirectorMcpTool(tool, args,"]) {
+		assert.ok(runSrc.indexOf(check) < runSrc.indexOf(later), later);
+	}
+	// And every way in from outside the page takes that one path: the bridge's line, the desktop app's address
+	// (its own and the shared one), and the browser's own tool registry. None of them reaches the chat's runner itself.
+	for (const file of ["lib/agent-bridge/local-link.ts", "lib/agent-bridge/serve.ts", "lib/agent-bridge/web-mcp.ts"]) {
+		assert.match(src(file), /runGuestAgentTool/, file);
+	}
+	for (const file of ["lib/agent-bridge/local-link.ts", "lib/agent-bridge/serve.ts", "lib/agent-bridge/web-mcp.ts", "lib/agent-bridge/desktop-link.ts"]) {
+		assert.doesNotMatch(src(file), /run-mcp-tool|runDirectorMcpTool|\/api\/mcp/, file);
+	}
+	assert.match(src("lib/agent-bridge/desktop-link.ts"), /createBridgeCallServer\(/);
+});
+
+test("a signed-in tab reads its own list once a page; while the read fails nothing of the page's runs, and the next call reads again", async () => {
+	const session = await import("../lib/editor/session");
+	const realFetch = globalThis.fetch;
+	let fail = true;
+	let reads = 0;
+	globalThis.fetch = (async (input: unknown) => {
+		reads += 1;
+		assert.equal(String(input), "/generated/director-browser-tools.json");
+		if (fail) return new Response("no", { status: 503 });
+		return Response.json({ version: 1, tools: [{ name: "editor_state", description: "The open project.", inputSchema: { type: "object", properties: {} } }] });
+	}) as typeof fetch;
+	const asked: string[] = [];
+	const director = async (tool: string) => {
+		asked.push(tool);
+		return { ok: true, summary: "done", detail: `${tool}: {}` };
+	};
+	const hooks = { settings: DEFAULT_AGENT_TOOL_SETTINGS, director };
+	_resetAccountToolsForTests();
+	session.setEditorSessionMode("account");
+	try {
+		// The file does not answer: a tool of the page's and a tool of the server's get the same "try again", and nothing runs.
+		for (const tool of ["editor_state", "queue_post_now"]) {
+			const out = (await runGuestAgentTool(tool, {}, hooks)) as { ok: boolean; error: string };
+			assert.equal(out.ok, false, tool);
+			assert.equal(out.error, `This editor could not read its list of tools just now, so it ran nothing. Call ${tool} again in a moment.`);
+		}
+		assert.deepEqual(asked, []);
+		// The tab's own two tools are in its list whatever the file did, and the hello still goes out with them.
+		assert.equal(await accountToolRefusal(DIRECTOR_CHAT_TOOL, DEFAULT_AGENT_TOOL_SETTINGS), null);
+		assert.equal(await accountToolRefusal("project_put_local", DEFAULT_AGENT_TOOL_SETTINGS), null);
+		assert.deepEqual((await agentToolCatalog(DEFAULT_AGENT_TOOL_SETTINGS)).map((t) => t.name), [JOB_STATUS_TOOL, DIRECTOR_CHAT_TOOL, "project_put_local"]);
+
+		// It answers: the failed read was not kept, so this call reads again and runs.
+		fail = false;
+		assert.equal((await runGuestAgentTool("editor_state", {}, hooks)).ok, true);
+		const readsOnceRead = reads;
+		assert.equal((await runGuestAgentTool("editor_state", {}, hooks)).ok, true);
+		const refused = (await runGuestAgentTool("queue_post_now", { id: "x" }, hooks)) as { ok: boolean; error: string };
+		assert.equal(refused.ok, false);
+		assert.match(refused.error, /^queue_post_now is not a tool this editor runs for an AI app connected to it\./);
+		assert.deepEqual((await agentToolCatalog(DEFAULT_AGENT_TOOL_SETTINGS)).map((t) => t.name), ["editor_state", JOB_STATUS_TOOL, DIRECTOR_CHAT_TOOL, "project_put_local"]);
+		assert.equal(reads, readsOnceRead, "the list is read once a page, not once a call");
+		assert.deepEqual(asked, ["editor_state", "editor_state"]);
+	} finally {
+		globalThis.fetch = realFetch;
+		_resetAccountToolsForTests();
+		session.setEditorSessionMode("account");
+	}
+});
+
+test("the list a signed-in tab keeps to holds the page's own tools and none that run only on our servers", async () => {
+	const { buildDirectorBrowserTools } = await import("../lib/ai-director/browser-tools-build");
+	const { ALL_TOOLS } = await import("../lib/mcp/registry");
+	const runtime = new Map(ALL_TOOLS.map((t) => [t.name, t.runtime]));
+	const page = buildDirectorBrowserTools().tools.map((t) => t.name);
+	assert.ok(page.length > 40, "the page's list is read");
+	for (const name of page) assert.equal(runtime.get(name), "browser", name);
+	// What an AI app with a key reaches at /api/mcp and a connected AI app must not: none of it is in the page's list.
+	for (const name of ["queue_post_now", "queue_schedule", "queue_delete", "pipeline_delete", "pipeline_share", "source_delete", "template_delete", "account_record_link", "livestream_obs_link", "worker_rent", "tool_server_call", "ai_account_generate", "scheduled_call"]) {
+		assert.equal(runtime.get(name), "server", name);
+		assert.ok(!page.includes(name), name);
+	}
+	// The tab reads that list from the file the build writes, and adds switched-on plugin tools, its own two tools,
+	// and one tool of the server's: reading a job, which a signed-in tab needs and a guest's has no use for.
+	const runSrc = src("lib/agent-bridge/run-tool.ts");
+	assert.match(runSrc, /\.concat\(pluginAgentTools\(\), JOB_STATUS_DESCRIPTOR, DIRECTOR_CHAT_DESCRIPTOR, await projectPutLocalDescriptor\(\)\);/);
+	assert.equal(runSrc.match(/JOB_STATUS_DESCRIPTOR,/g)?.length, 1, "in a signed-in tab's list only");
+	// Eight of the page's tools always hand their work to the server for an account and answer with a jobId, and many more say to poll.
+	const { directorYieldsTool } = await import("../lib/ai-director/run-mcp-tool");
+	assert.ok(page.filter((name) => directorYieldsTool(name)).length >= 4);
+	assert.ok(buildDirectorBrowserTools().tools.filter((t) => t.description.includes(JOB_STATUS_TOOL)).length >= 10);
+	// What the tab says of that tool is the server's own: the same fields, the same one required.
+	const serverJobStatus = ALL_TOOLS.find((t) => t.name === JOB_STATUS_TOOL);
+	assert.equal(serverJobStatus?.runtime, "server");
+	const serverSchema = serverJobStatus?.inputSchema as { properties: Record<string, { type: string }>; required: string[] };
+	const tabSchema = JOB_STATUS_DESCRIPTOR.inputSchema as { properties: Record<string, { type: string }>; required: string[] };
+	assert.deepEqual(Object.keys(tabSchema.properties), Object.keys(serverSchema.properties));
+	for (const [key, field] of Object.entries(tabSchema.properties)) assert.equal(field.type, serverSchema.properties[key].type, key);
+	assert.deepEqual(tabSchema.required, serverSchema.required);
+	assert.equal(JOB_STATUS_DESCRIPTOR.core, true, "in the short list: the listed tools' results point at it");
+	assert.match(runSrc, /if \(!res\.ok\) throw new Error\(/);
+});
+
 test("the tab and the bridge talk over 127.0.0.1: pairing, a call, its result, and every wrong caller refused", async () => {
 	const core = new AgentBridgeCore({ pairingLink: () => "LINK" });
 	const refused: string[] = [];
@@ -432,6 +598,64 @@ test("a browser with its own tool registry is offered the short list; one withou
 	stop();
 	assert.equal(registered[0].signal?.aborted, true, "switching it off takes the tools away");
 	assert.doesNotMatch(src("lib/agent-bridge/web-mcp.ts"), /fetch\(|["'`]\/api\//);
+});
+
+test("over the real line, a signed-in tab answers a server tool's name itself: nothing is asked of a server of ours", async () => {
+	const session = await import("../lib/editor/session");
+	const core = new AgentBridgeCore({ pairingLink: () => "LINK" });
+	const link = await startHttpLink(core, { port: 0, log: () => {} });
+	const realFetch = globalThis.fetch;
+	// The page's own requests: its tool list is a file, and anything else with no host would be a server of ours.
+	const serverAsked: Array<{ url: string; tool?: string }> = [];
+	globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+		const url = String(input);
+		if (url.startsWith("http://127.0.0.1:")) return realFetch(url, init);
+		if (url === "/generated/director-browser-tools.json") {
+			return Response.json({ version: 1, tools: [{ name: "editor_state", description: "The open project.", inputSchema: { type: "object", properties: {} } }] });
+		}
+		const sent = typeof init?.body === "string" ? (JSON.parse(init.body) as { tool?: string }) : {};
+		serverAsked.push({ url, ...(sent.tool ? { tool: sent.tool } : {}) });
+		return Response.json({ result: { jobId: "j1", tool: "editor_export_video", status: "running", done: false, stale: false, ok: true } });
+	}) as typeof fetch;
+	const asPage = ((url: string, init: RequestInit = {}) =>
+		realFetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), origin: ORIGIN } })) as typeof fetch;
+	_resetAgentLinkForTests();
+	_resetAccountToolsForTests();
+	session.setEditorSessionMode("account");
+	try {
+		// The tab's own list and its own runner: nothing here is a stand-in but the two requests above.
+		const done = connectAgentBridge(link.code, { fetch: asPage, projectName: () => "My video", answer: () => {} });
+		assert.equal(body(await core.callTool(CONNECT_TOOL, {})).connected, true);
+		assert.deepEqual(core.listTools().map((t) => t.name), [CONNECT_TOOL, CALL_TOOL, "editor_state", JOB_STATUS_TOOL]);
+
+		// Through editor_call and by its bare name, as an AI app can send either.
+		const calls = [
+			() => core.callTool(CALL_TOOL, { tool: "queue_post_now", args: { id: "x" } }),
+			() => core.callTool("pipeline_delete", { id: "x" }),
+			() => core.callTool(CALL_TOOL, { tool: "pipeline_share", args: { __schema: true } }),
+		];
+		for (const call of calls) {
+			const out = await call();
+			assert.equal(out.isError, true);
+			assert.match(JSON.stringify(out), /is not a tool this editor runs for an AI app connected to it/);
+		}
+		assert.deepEqual(serverAsked, [], "no request left the page for a server of ours");
+
+		// The one tool of the server's in the list is the one request that does leave: reading a job.
+		const job = await core.callTool(JOB_STATUS_TOOL, { jobId: "j1", waitMs: 0 });
+		assert.notEqual(job.isError, true);
+		assert.equal(body(job).status, "running");
+		assert.deepEqual(serverAsked, [{ url: "/api/mcp/invoke", tool: JOB_STATUS_TOOL }]);
+
+		disconnectAgentBridge();
+		await done;
+	} finally {
+		globalThis.fetch = realFetch;
+		_resetAgentLinkForTests();
+		_resetAccountToolsForTests();
+		session.setEditorSessionMode("account");
+		await link.close();
+	}
 });
 
 test("a connect whose first request fails is tried once more, as after the browser's permission question", async () => {
