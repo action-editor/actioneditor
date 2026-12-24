@@ -332,11 +332,10 @@ test("point 3: through the agent bridge, a guest's server-only tool is the free-
 		});
 		assert.equal(broken.ok, false);
 
-		// A signed-in tab whose call hit its plan: the upgrade question. (The tool is one the tab lists: it runs in the page.)
+		// A signed-in tab whose call hit its plan: the upgrade question.
 		session.setEditorSessionMode("account");
 		const plan = await runGuestAgentTool("editor_animate_scene", {}, {
 			settings: DEFAULT_AGENT_TOOL_SETTINGS,
-			catalog: async () => [{ name: "editor_animate_scene", description: "", inputSchema: {}, core: false }],
 			director: async () => ({ ok: false, summary: "This needs a plan with comfy", detail: "", upgrade: { feature: "comfy" as const } }),
 		});
 		assert.equal(plan.ok, true);

@@ -4,8 +4,7 @@
  * The call goes through the Director's own runner (lib/ai-director/run-mcp-tool.ts),
  * so what a guest's tab may run, the work gate and the "needs a free account"
  * answer are the chat's, not a second copy. A signed-in tab runs the call as
- * its chat does, as the account, and only when the call names a tool the tab
- * told the agent about (accountToolRefusal). What this adds is what an outside
+ * its chat does, as the account. What this adds is what an outside
  * caller needs: the whole result instead of a clipped line, one call at a time,
  * and the download question passed on so the AI can put it to the person.
  *
@@ -53,8 +52,6 @@ export interface AgentCallHooks {
 	onAsk?: (askId: number, question: DownloadQuestion) => void;
 	/** The Director's runner (lib/ai-director/run-mcp-tool.ts), swappable in tests. */
 	director?: typeof import("@/lib/ai-director/run-mcp-tool").runDirectorMcpTool;
-	/** What this tab tells an agent it may call (agentToolCatalog), swappable in tests. */
-	catalog?: (settings: AgentToolSettings) => Promise<AgentTool[]>;
 }
 
 export function downloadQuestion(ask: Pick<DownloadAsk, "key" | "label" | "purpose" | "downloadBytes" | "memoryBytes" | "lowSpace">): DownloadQuestion {
@@ -72,36 +69,17 @@ export function downloadQuestion(ask: Pick<DownloadAsk, "key" | "label" | "purpo
 /** DIRECTOR_BROWSER_TOOLS_PATH (lib/ai-director/browser-tools-build.ts, which only a server may import). */
 const BROWSER_TOOLS_FILE = "/generated/director-browser-tools.json";
 
-let accountTools: Promise<AgentTool[]> | null = null;
-
-/** For tests: forget the list a signed-in tab read earlier in this process. */
-export function _resetAccountToolsForTests(): void {
-	accountTools = null;
-}
-
 /**
  * A signed-in tab: the tools this page runs itself, from the static list the
  * build writes. A call runs as the editor's own AI chat runs it, as the
  * account. Tools that run only on our servers are not listed here; an API key
  * and /api/mcp give an AI client those.
- *
- * Read once a page, since every call is checked against it and the list
- * changes only with a new build. A read that failed rejects and is not kept:
- * the next call reads again.
  */
-function accountToolCatalog(): Promise<AgentTool[]> {
-	accountTools ??= readAccountToolCatalog().catch((err: unknown) => {
-		accountTools = null;
-		throw err;
-	});
-	return accountTools;
-}
-
-async function readAccountToolCatalog(): Promise<AgentTool[]> {
+async function accountToolCatalog(): Promise<AgentTool[]> {
 	const { BROWSER_TOOL_ALLOW_LIST } = await import("@/lib/ai-director/agent-loop");
 	const core: ReadonlySet<string> = new Set(BROWSER_TOOL_ALLOW_LIST);
 	const res = await fetch(BROWSER_TOOLS_FILE, { credentials: "omit" });
-	if (!res.ok) throw new Error(`The editor's tool list answered ${res.status}.`);
+	if (!res.ok) return [];
 	const data = (await res.json()) as { tools?: Array<Pick<AgentTool, "name" | "description" | "inputSchema">> };
 	return (data.tools ?? []).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, core: core.has(t.name) }));
 }
@@ -146,35 +124,10 @@ export const DIRECTOR_CHAT_DESCRIPTOR: AgentTool = {
 	core: false,
 };
 
-/**
- * Reading a job: the one tool of our servers a signed-in tab lists. For an
- * account, tools in the page's own list hand long work to the server, which
- * decides where it runs, and answer `status: "running"` with a jobId (an
- * export, a generated picture, a generation run). The result is read with
- * this; without it an agent could start that work and never see it finish.
- * Listing, cancelling and deleting jobs stay with a key.
- */
-export const JOB_STATUS_TOOL = "mcp_job_status";
-
-export const JOB_STATUS_DESCRIPTOR: AgentTool = {
-	name: JOB_STATUS_TOOL,
-	description:
-		"Read a job that a tool here left running: a result with status running and a jobId, such as an export or a generated picture. Returns status, done, progress and, once it is finished, the result. While it runs, call again with waitMs (up to 55000) and do not call the first tool again.",
-	inputSchema: {
-		type: "object",
-		properties: {
-			jobId: { type: "string", description: "The jobId from the result that said running." },
-			waitMs: { type: "number", description: "How long to wait for the job to finish before answering, in ms (at most 55000). 0 answers at once." },
-		},
-		required: ["jobId"],
-	},
-	core: true,
-};
-
 /** The tools an agent may call in this tab, as the tab would tell a bridge. */
 export async function agentToolCatalog(settings: AgentToolSettings): Promise<AgentTool[]> {
 	// No tool of the server's is named like a plugin's (test/plugin-ai.test.ts), so the two lists cannot meet.
-	if (getEditorHost().director.accountTools) return (await accountToolCatalog().catch(() => [])).filter((t) => settings.network || !AGENT_NETWORK_TOOLS.has(t.name)).concat(pluginAgentTools(), JOB_STATUS_DESCRIPTOR, DIRECTOR_CHAT_DESCRIPTOR, await projectPutLocalDescriptor());
+	if (getEditorHost().director.accountTools) return (await accountToolCatalog().catch(() => [])).filter((t) => settings.network || !AGENT_NETWORK_TOOLS.has(t.name)).concat(pluginAgentTools(), DIRECTOR_CHAT_DESCRIPTOR, await projectPutLocalDescriptor());
 	const [{ guestToolDescriptors }, { GUEST_TOOL_ALLOW_LIST }] = await Promise.all([
 		import("@/lib/ai-director/guest-tools"),
 		import("@/lib/ai-director/agent-loop"),
@@ -200,46 +153,6 @@ export function agentToolRefusal(tool: string, settings: AgentToolSettings): str
 		return `${tool} makes this browser read an address you name. The person has that switched off for AI agents; they can switch it on under "Connect an AI agent".`;
 	}
 	return null;
-}
-
-/**
- * Why a signed-in tab will not run this name for an agent, or null.
- *
- * The chat's runner sends what this page cannot run to our servers as the
- * account (POST /api/mcp/invoke). That is right for the chat, where the person
- * is the one typing. An agent outside the page gets the tools the tab told it
- * about (agentToolCatalog) and no others: before this check, a call that named
- * a server tool ran it, so one Allow gave an AI app the account's posting,
- * deleting and sharing with no key (seen live 2026-12-23). Those tools are
- * /api/mcp's, with a key the person makes on purpose. The list holds one tool
- * of the server's, for reading a job that a listed tool left running
- * (JOB_STATUS_DESCRIPTOR).
- *
- * A guest's tab keeps to no list here: its runner never asks a server, and
- * answers a server tool's name with the free-account question.
- *
- * `listed` is for tests; without it the tab's own list is read.
- */
-export async function accountToolRefusal(
-	tool: string,
-	settings: AgentToolSettings,
-	listed?: (settings: AgentToolSettings) => Promise<AgentTool[]>,
-): Promise<string | null> {
-	if (!getEditorHost().director.accountTools) return null;
-	// A plugin's tool runs in this page or not at all, and the runner's own answer says which.
-	if (looksLikePluginTool(tool)) return null;
-	// Adding feeds and websites: the person switched those two on for agents by name, beside the connection.
-	if (settings.network && AGENT_NETWORK_TOOLS.has(tool)) return null;
-	// The page's own tools first: read once and kept, so the list below is made from the same read.
-	const read = listed ? true : await accountToolCatalog().then(
-		() => true,
-		() => false,
-	);
-	const tools = await (listed ?? agentToolCatalog)(settings);
-	if (tools.some((t) => t.name === tool)) return null;
-	// The page's own list could not be read: nothing runs, and the answer says that and not "no such tool".
-	if (!read) return `This editor could not read its list of tools just now, so it ran nothing. Call ${tool} again in a moment.`;
-	return `${tool} is not a tool this editor runs for an AI app connected to it. It runs the tools it listed for you, the ones that work in this page. A tool that works on Action Editor's servers (pipelines, the review queue, posting, sharing) is reached at the account's own MCP address with an API key, which the person creates in the editor under API Keys & MCP Access.`;
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -277,7 +190,7 @@ export function runGuestAgentTool(
 
 async function runOne(tool: string, args: Record<string, unknown>, hooks: AgentCallHooks): Promise<AgentToolOutcome> {
 	if (hooks.signal?.aborted) return { ok: false, error: `${tool} was stopped before it started.` };
-	const refusal = agentToolRefusal(tool, hooks.settings) ?? (await accountToolRefusal(tool, hooks.settings, hooks.catalog));
+	const refusal = agentToolRefusal(tool, hooks.settings);
 	if (refusal) return { ok: false, error: refusal };
 
 	// A call from the agent is a new request, as a click is: a no from a
