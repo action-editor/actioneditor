@@ -155,6 +155,25 @@ export async function patchLocalPipeline(
 	return next;
 }
 
+/**
+ * Write a pipeline's whole settings: for a caller that read them, changed them
+ * and writes them back (a guest's pipeline tools). A key the change took out
+ * stays out, which the merge in patchLocalPipeline cannot do. With the drawer
+ * open on this pipeline, call it between beforeLocalPipelineWrite and
+ * afterLocalPipelineWrite (local-pipeline-drawer-sync.ts).
+ */
+export async function replaceLocalPipelineSettings(
+	id: string,
+	generationSettings: Record<string, unknown>,
+): Promise<LocalPipelineRow | null> {
+	const row = await readLocalPipeline(id);
+	if (!row) return null;
+	const next: LocalPipelineRow = { ...row, generation_settings: generationSettings, updatedAt: Date.now() };
+	await run("readwrite", (s) => s.put(next));
+	announce();
+	return next;
+}
+
 export async function deleteLocalPipeline(id: string): Promise<void> {
 	await run("readwrite", (s) => s.delete(id));
 	// Its RSS feeds and websites are in a store of their own (services/local-web-sources.ts).

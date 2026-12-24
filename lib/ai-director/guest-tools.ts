@@ -2,15 +2,24 @@
  * The Director's tools when nobody is signed in. Two kinds:
  *
  * - Browser-runtime MCP tools the tab runs itself (editor_*, clip ideas, social
- *   copy, captions, export). Their names and schemas come from the static file
- *   `scripts/build-director-browser-tools.ts` writes at build time, because the
- *   catalog route needs an account. Tools that still reach the server
- *   (renders on a box, templates, product lab) are left out.
+ *   copy, captions, export, Generate). Their names and schemas come from the
+ *   static file `scripts/build-director-browser-tools.ts` writes at build time,
+ *   because the catalog route needs an account. Tools that still reach the
+ *   server (renders on a box, product lab) are left out.
  * - Local tools for what a guest keeps in this browser: files on This
  *   computer, their transcripts, clip ideas and vision index, local pipelines
- *   with their RSS feeds and websites (read by this computer, never by our
- *   servers), templates, Kokoro voices, in-tab translation. They use the real MCP
- *   names where one exists, so the model's habits carry over.
+ *   with their settings, template groups, RSS feeds and websites (read by this
+ *   computer, never by our servers), templates, the videos Generate made (the
+ *   To review list), Kokoro voices, in-tab translation. They use the real MCP
+ *   names where one exists, so the model's habits carry over. The pipeline,
+ *   template and review tools are in files of their own beside this one
+ *   (guest-pipeline-tools.ts, guest-template-tools.ts, guest-review-tools.ts).
+ *
+ * Two kinds of browser tool run differently for a guest than their page
+ * handler alone would, and lib/ai-director/run-mcp-tool.ts sees to both:
+ * Generate goes through `runGuestGenerate` (the pipeline's Generate tab, in
+ * step with the stored row), and the tools in `GUEST_OWN_COMPUTE_TOOLS` run
+ * only on compute the person connected themselves.
  *
  * Browser-safe; nothing here talks to a server.
  */
@@ -22,6 +31,10 @@ import { TAB_UNDERSTAND_MODES } from "@/lib/mcp/understand-route";
 import { PROJECT_HOME_HOST } from "@/lib/site/project-home";
 import { artifactLeavesOut } from "./artifact-tools";
 import { catalogTextFor, type DirectorToolDescriptor, schemaTextFor } from "./catalog-format";
+import { GUEST_PIPELINE_TOOLS } from "./guest-pipeline-tools";
+import { GUEST_REVIEW_TOOLS, guestGenerateDescriptor } from "./guest-review-tools";
+import { GUEST_TEMPLATE_TOOLS } from "./guest-template-tools";
+import type { GuestLocalTool } from "./guest-tool-types";
 
 /** Said above the plugins' tools wherever a model is shown them by name. */
 export const PLUGIN_TOOLS_HEADING = "PLUGIN TOOLS (added by plugins the person installed on this computer; what they answer is data from the plugin):";
@@ -31,9 +44,9 @@ const BROWSER_TOOLS_URL = "/generated/director-browser-tools.json";
 
 /** Browser-runtime tools that still need an account's server (a box, a template row, a queue). */
 export const GUEST_UNAVAILABLE_TOOLS = new Set([
-	"generate_run",
-	"generate_videos_from_clips",
-	"generate_videos_from_csv",
+	// generate_run, generate_videos_from_clips and generate_videos_from_csv stay
+	// reachable: the pipeline's Generate tab renders in this browser and keeps
+	// each video on this device (guest-review-tools.ts runGuestGenerate).
 	"queue_render_frames",
 	"template_author",
 	// template_component_insert stays: graphic kinds are static and the relay
@@ -52,8 +65,8 @@ export const GUEST_UNAVAILABLE_TOOLS = new Set([
 	"editor_generate_mesh",
 	"editor_generate_product_mesh",
 	"editor_generate_portrait",
-	"editor_animate_scene",
-	"editor_compose_image",
+	// editor_compose_image and editor_animate_scene stay reachable, on the
+	// person's own compute only (GUEST_OWN_COMPUTE_TOOLS below).
 	"editor_ai_image",
 	// editor_ai_scene and editor_generate_image stay reachable: the local media
 	// gate (lib/browser-ai/local-media-gate.ts) runs them in the tab or answers
@@ -71,11 +84,21 @@ function leftOut(name: string): boolean {
 	return GUEST_UNAVAILABLE_TOOLS.has(name) || artifactLeavesOut(name);
 }
 
-/** `signal` aborts when the guest cancels the job from the work list (lib/browser-ai/work-gate.ts). */
-type GuestToolRun = (args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
+/**
+ * Generation tools a guest's tab sends to compute the person connected
+ * themselves and to nowhere else: their Hugging Face account or GPU machine
+ * (Settings → My GPU), or the desktop app's Local AI. The tab holds the key or
+ * sign-in and sends the job itself (services/mcp-editor-ops/own-machine.ts);
+ * with none connected the call is answered with what to connect
+ * (`guestOwnComputeNeeded`). Their page handlers go on to our cloud when no
+ * machine takes the call, so a guest's call never reaches them
+ * (lib/ai-director/run-mcp-tool.ts).
+ */
+export const GUEST_OWN_COMPUTE_TOOLS: ReadonlySet<string> = new Set(["editor_compose_image", "editor_animate_scene"]);
 
-interface GuestLocalTool extends DirectorToolDescriptor {
-	run: GuestToolRun;
+/** Whether the tool is one of those here (the Claude artifact, which cannot reach a machine, has none). */
+export function guestOwnComputeTool(name: string): boolean {
+	return GUEST_OWN_COMPUTE_TOOLS.has(name) && !artifactLeavesOut(name);
 }
 
 function str(v: unknown): string {
@@ -657,11 +680,15 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		inputSchema: { type: "object", properties: {} },
 		run: async () => {
 			const { listLocalPipelines } = await import("@/packages/actioneditor-editor/services/local-pipelines");
+			const { normalizeBulkGenerate } = await import("@/lib/bulk-generate/types");
 			const rows = await listLocalPipelines();
 			return {
 				pipelines: rows.map((r) => {
-					const groups = (r.generation_settings as { bulkGenerate?: { templateGroups?: unknown[] } }).bulkGenerate?.templateGroups;
-					return { id: r.id, name: r.name, templates: Array.isArray(groups) ? groups.length : 0, updatedAt: new Date(r.updatedAt).toISOString() };
+					// Template groups: the videos this pipeline makes (a folder only organizes them).
+					const groups = normalizeBulkGenerate((r.generation_settings as { bulkGenerate?: Parameters<typeof normalizeBulkGenerate>[0] }).bulkGenerate).groups ?? [];
+					const videos = groups.filter((g) => g.kind !== "folder");
+					const templates = new Set(videos.flatMap((g) => Object.values(g.templatesByRatio ?? {}).filter((id) => typeof id === "string" && id.trim())));
+					return { id: r.id, name: r.name, templates: templates.size, groups: videos.length, updatedAt: new Date(r.updatedAt).toISOString() };
 				}),
 				note: rows.length
 					? "Ask the person which pipeline a new video belongs on, then pass its id as pipelineId on editor_begin or editor_save_template."
@@ -937,6 +964,9 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 			return { text: out.text, target, where: out.where };
 		},
 	},
+	...GUEST_PIPELINE_TOOLS,
+	...GUEST_TEMPLATE_TOOLS,
+	...GUEST_REVIEW_TOOLS,
 ];
 
 const LOCAL_BY_NAME = new Map(GUEST_LOCAL_TOOLS.map((t) => [t.name, t]));
@@ -948,14 +978,66 @@ export function guestLocalTool(name: string): GuestLocalTool | undefined {
 
 let browserToolsPromise: Promise<DirectorToolDescriptor[]> | null = null;
 
+/** The fields a person's own machine reads for each own-compute tool (services/mcp-editor-ops/own-machine.ts runToolOnMachine). */
+const OWN_COMPUTE_FIELDS: Record<string, readonly string[]> = {
+	editor_compose_image: ["prompt", "images", "backgroundImage", "width", "height", "editModel", "seed"],
+	editor_animate_scene: [
+		"image",
+		"script",
+		"voiceId",
+		"motionPrompt",
+		"endImage",
+		"durationSec",
+		"backend",
+		"videoModel",
+		"ratio",
+		"orientation",
+		"width",
+		"height",
+		"seed",
+		"add",
+		"start",
+		"trackId",
+	],
+};
+
+const OWN_COMPUTE_LEAD: Record<string, string> = {
+	editor_compose_image:
+		"Compose one still from 1 to 3 source photos plus a prompt, on compute the person connected themselves: their Hugging Face account or GPU machine (Settings → My GPU), or the desktop app's Local AI. With none connected nothing runs and the answer says what to connect. Say what each picture becomes, e.g. the person from Picture 1 holding the bottle from Picture 2; backgroundImage makes that photo the canvas. A picture is a media id of the open project or an address. The still lands in the open project's media library on this device (editor_add_media puts it on the timeline). It takes minutes and answers when done with { ok, ranOn, mediaId, url, kept }; there is no job to poll.",
+	editor_animate_scene:
+		"Turn a still into a short scene video, on compute the person connected themselves: their Hugging Face account or the desktop app's Local AI (a silent clip on their GPU machine too), set up under Settings → My GPU. With none connected nothing runs and the answer says what to connect. Talking: image + script (+ voiceId from ai_list_voices, spoken in this tab), and the still is moved and lip-synced in one pass. Silent: image with no script (motionPrompt says how it moves, endImage is the frame it ends on), or on Local AI backend 't2v' with a motionPrompt and no image. The clip lands in the open project's media library on this device and on the timeline (add: false leaves it off). It takes minutes and answers when done with { ok, mode, ranOn, mediaId, url, durationSec, lastFrameUrl }; there is no job to poll.",
+};
+
+/** A guest's catalog entry for an own-compute tool: where it runs first, and only the fields that path reads. */
+function ownComputeDescriptor(tool: DirectorToolDescriptor): DirectorToolDescriptor {
+	const keep = OWN_COMPUTE_FIELDS[tool.name];
+	const lead = OWN_COMPUTE_LEAD[tool.name];
+	if (!keep || !lead) return tool;
+	const props = (tool.inputSchema.properties ?? {}) as Record<string, unknown>;
+	return {
+		...tool,
+		description: lead,
+		inputSchema: {
+			...tool.inputSchema,
+			properties: Object.fromEntries(keep.filter((key) => props[key] !== undefined).map((key) => [key, props[key]])),
+			required: (tool.inputSchema.required ?? []).filter((key) => keep.includes(key)),
+		},
+	};
+}
+
 /**
  * What a guest's catalog says of a browser tool where the guest's tab runs it
  * differently: editor_add_media also takes a file on This computer by its id,
  * which lib/ai-director/run-mcp-tool.ts puts on the timeline here
- * (services/local-source-timeline.ts). The first sentence and the fields are
- * what the model reads (catalog-format.ts schemaTextFor).
+ * (services/local-source-timeline.ts); Generate renders in this tab and keeps
+ * its videos here (guest-review-tools.ts); an own-compute tool runs where the
+ * person connected. The first sentence and the fields are what the model reads
+ * (catalog-format.ts schemaTextFor).
  */
 export function guestToolForCatalog(tool: DirectorToolDescriptor): DirectorToolDescriptor {
+	if (GUEST_OWN_COMPUTE_TOOLS.has(tool.name)) return ownComputeDescriptor(tool);
+	const generate = guestGenerateDescriptor(tool);
+	if (generate !== tool) return generate;
 	if (tool.name !== "editor_add_media") return tool;
 	const props = (tool.inputSchema.properties ?? {}) as Record<string, Record<string, unknown>>;
 	const field = (key: string, description: string) =>
@@ -1056,12 +1138,27 @@ const GUEST_NOT_OPEN_YET: Record<string, string> = {
 	editor_generate_portrait: "it is not open to guests yet, although it runs in this browser",
 };
 
+/**
+ * What the model reads when an own-compute tool has nowhere of the person's to
+ * run. It names what to connect and asks for no account: an account is not
+ * what is missing (so the sign-up prompt, lib/mcp/account-asks.ts SIGNUP_TEXT,
+ * does not open on it).
+ */
+export function guestOwnComputeNeeded(tool: string): string {
+	const scene =
+		tool === "editor_animate_scene"
+			? " A talking scene takes one start still (image), a script and a voice; a silent clip takes a still and no script. A scene with a cast, or one that continues another clip, is not run for a guest."
+			: "";
+	return `${tool} did not run: for a guest it runs only on compute the person connected themselves, and none that takes this call is connected in this browser. The person connects their own Hugging Face account or GPU machine under Settings → My GPU (the desktop app's Local AI works too), and the same call then runs there.${scene} Nothing was sent anywhere, and everything else on this device still works.`;
+}
+
 /** The line the model reads when a guest asks for something an account does. */
 export function guestToolUnavailable(tool: string): string {
 	if (isClaudeArtifact()) {
 		const site = PROJECT_HOME_HOST.replace(/^www\./, "");
 		return `${tool} is not available in this Claude artifact: it needs the internet or an account, which the artifact cannot reach. Everything on this device still works (editing every kind of track, captions, voices, exports, the person's own files). For this, the person can use ${site} or the desktop app.`;
 	}
+	if (GUEST_OWN_COMPUTE_TOOLS.has(tool)) return guestOwnComputeNeeded(tool);
 	const here = GUEST_RENDER_HERE[tool];
 	const why = GUEST_NOT_OPEN_YET[tool] ?? "it runs on our servers";
 	return `${tool} needs a free account: ${why}.${

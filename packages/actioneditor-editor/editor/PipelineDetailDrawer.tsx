@@ -40,6 +40,7 @@ import type React from "react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { isLocalPipelineId } from "@/lib/editor/session";
+import { registerOpenPipelineDrawer } from "../services/local-pipeline-drawer-sync";
 import { useUIStore } from "../stores/ui-store";
 import { LocalPipelineHandoff } from "./LocalPipelineHandoff";
 import { LocalPostsPanel } from "./LocalPostsPanel";
@@ -2106,6 +2107,49 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 		pipelineBrandGuide,
 		pipelineId,
 	]);
+
+	// ── A tool in this page writes this pipeline's stored row ───────
+	// Only a pipeline kept in this browser: an account's is re-read on a poll
+	// (reloadGenerationSettings). A guest's pipeline tools call these around
+	// their write (services/local-pipeline-drawer-sync.ts): the edit waiting
+	// here is saved first, and the row is read again afterwards, so this
+	// drawer shows the change and its next save does not undo it. A tool that
+	// deletes the pipeline closes the drawer, as its own delete button does.
+	const closeRef = useRef(onClose);
+	closeRef.current = onClose;
+	useEffect(() => {
+		if (!pipelineId || !isLocalPipelineId(pipelineId)) return;
+		return registerOpenPipelineDrawer({
+			pipelineId,
+			close: () => {
+				// Nothing waiting here is for a pipeline that exists.
+				pendingSaveRef.current = null;
+				if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+				closeRef.current();
+			},
+			saveNow: async () => {
+				const pending = pendingSaveRef.current;
+				if (!pending || pending.pipelineId !== pipelineId) return;
+				pendingSaveRef.current = null;
+				if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+				await pending.run();
+			},
+			reread: async () => {
+				// A switch to this pipeline may still be reading the row: let it
+				// finish, then read again, since its read may be the older one.
+				const started = Date.now();
+				while (initializedPipelineIdRef.current !== pipelineId && Date.now() - started < 2000) {
+					await new Promise((r) => setTimeout(r, 50));
+				}
+				if (initializedPipelineIdRef.current !== pipelineId) return;
+				const cfg = await fetchStoredPipelineConfig(pipelineId);
+				if (!cfg?.generation_settings || initializedPipelineIdRef.current !== pipelineId) return;
+				hydrate(cfg.generation_settings, cfg.name ?? "");
+				// Let the state above commit, so a run started next reads it.
+				await new Promise((r) => setTimeout(r, 100));
+			},
+		});
+	}, [pipelineId, hydrate]);
 
 	// ── Debounced name save ─────────────────────────────────────────
 	const nameSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

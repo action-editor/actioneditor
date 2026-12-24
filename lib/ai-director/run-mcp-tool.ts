@@ -528,7 +528,7 @@ export async function runDirectorMcpTool(
 		if (!getEditorHost().director.accountTools) {
 			// A tool over what this browser holds runs here; a tool that needs the
 			// server is answered with why, never with a request.
-			const { guestLocalTool, guestCanRunTool, guestToolUnavailable } = await import("./guest-tools");
+			const { guestLocalTool, guestCanRunTool, guestOwnComputeNeeded, guestOwnComputeTool, guestToolUnavailable } = await import("./guest-tools");
 			const local = guestLocalTool(tool);
 			if (local) {
 				// The guest's heavy tools (the picture model, the face compare) take
@@ -544,6 +544,28 @@ export async function runDirectorMcpTool(
 						? await runExclusive(workClass, { priority: "interactive", label: tool, signal: stop }, (gate) => local.run(args, gate))
 						: await runExclusive(workClass, { priority: "interactive", label: tool }, (signal) => local.run(args, signal));
 				return okRun(tool, result, opts.detailLimit);
+			}
+			// Generate: the pipeline's Generate tab renders it in this browser, opened
+			// on the pipeline and in step with what the pipeline tools stored
+			// (guest-review-tools.ts). The tab takes the render slot itself
+			// (work-gate.ts SELF_GATED_TOOLS), so no gate here.
+			const { GUEST_GENERATE_TOOLS, runGuestGenerate } = await import("./guest-review-tools");
+			if (GUEST_GENERATE_TOOLS.has(tool)) {
+				const result = await runGuestGenerate(tool, args, opts.signal, opts.onProgress);
+				return okRun(tool, result, opts.detailLimit);
+			}
+			// A tool that runs only on compute the person connected themselves: there,
+			// or answered with what to connect. Its page handler goes on to our cloud
+			// when no machine takes the call, so a guest's call never reaches it.
+			if (guestOwnComputeTool(tool)) {
+				const ops = await import("@/packages/actioneditor-editor/services/mcp-editor-ops");
+				if (!(await ops.machineTakesTool(tool, args, opts.signal))) {
+					const detail = guestOwnComputeNeeded(tool);
+					return { ok: false, summary: detail, detail };
+				}
+				const { buildImageRenderContext } = await import("@/packages/actioneditor-editor/services/mcp-relay-handlers");
+				const ran = await ops.runToolOnMachine(buildImageRenderContext(), tool, args, opts.onProgress ?? (() => {}), opts.signal);
+				return okRun(tool, ran, opts.detailLimit);
 			}
 			if (!(await guestCanRunTool(tool)) || !getMcpRelayHandler(tool)) {
 				const detail = guestToolUnavailable(tool);

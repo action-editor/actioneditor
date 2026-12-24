@@ -104,9 +104,12 @@ test("no tool that spends credits, posts, renders, saves or reads outside the pr
 test("a tool a guest may not run is refused in the words the AI gets", () => {
 	// The same function the AI's runner answers a guest with (lib/ai-director/run-mcp-tool.ts).
 	assert.equal(
-		guestToolUnavailable("editor_animate_scene"),
-		"editor_animate_scene needs a free account: it runs on our servers. Everything on this device still works; the person can sign up from the account button.",
+		guestToolUnavailable("editor_upscale_video"),
+		"editor_upscale_video needs a free account: it runs on our servers. Everything on this device still works; the person can sign up from the account button.",
 	);
+	// A tool that runs on the person's own Hugging Face or GPU machine names that, and asks for no account.
+	assert.match(guestToolUnavailable("editor_animate_scene"), /^editor_animate_scene did not run: for a guest it runs only on compute the person connected themselves/);
+	assert.ok(!/free account/.test(guestToolUnavailable("editor_animate_scene")));
 	assert.match(guestToolUnavailable("queue_post_now"), /^queue_post_now needs a free account: it runs on our servers\./);
 	assert.match(guestToolUnavailable("template_render_video"), /editor_export_video renders the open project in this browser instead/);
 	// A tool a guest could run and a plugin may not has a sentence of its own, which never says "account".

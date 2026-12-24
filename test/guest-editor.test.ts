@@ -425,7 +425,10 @@ test("the Director has tools for a guest: the tab's own, plus what this browser 
 	assert.equal(new Set(localNames).size, localNames.length);
 	assert.ok(guestLocalTool("translate"));
 	assert.ok(guestLocalTool("source_get_transcript"));
-	assert.match(guestToolUnavailable("queue_list"), /free account/);
+	// The videos kept on this device are a guest's to list; approving one for posting is an account's.
+	assert.ok(guestLocalTool("queue_list"));
+	assert.equal(guestLocalTool("queue_approve"), undefined);
+	assert.match(guestToolUnavailable("queue_approve"), /free account/);
 	const { GUEST_TOOL_ALLOW_LIST } = await import("../lib/ai-director/agent-loop");
 	for (const tool of GUEST_TOOL_ALLOW_LIST) {
 		assert.ok(localNames.includes(tool) || (names.includes(tool) && !GUEST_UNAVAILABLE_TOOLS.has(tool)), tool);

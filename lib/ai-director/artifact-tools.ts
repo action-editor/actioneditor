@@ -1,7 +1,7 @@
 /**
  * Tools a guest has that need the internet, which the Claude artifact cannot
  * reach: reading feeds and websites, building on the person's Hugging Face,
- * downloading a model, generating a picture. Left out of its Director's list
+ * downloading a model, generating a picture or a scene. Left out of its Director's list
  * and refused if named; editing the timeline, captions, voices, exports and
  * the person's own files all stay. Its own file so the Director's allow-list
  * (agent-loop.ts) reads it without loading guest-tools.ts.
@@ -23,6 +23,9 @@ export const ARTIFACT_UNAVAILABLE_TOOLS: ReadonlySet<string> = new Set([
 	"ai_load_model",
 	"editor_generate_image",
 	"editor_ai_scene",
+	// The person's own Hugging Face or GPU machine (guest-tools.ts GUEST_OWN_COMPUTE_TOOLS).
+	"editor_compose_image",
+	"editor_animate_scene",
 ]);
 
 /** A tool the Claude artifact leaves out (a guest's local tool or a browser tool). */
