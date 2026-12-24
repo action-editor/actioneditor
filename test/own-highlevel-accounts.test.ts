@@ -10,6 +10,7 @@ import test from "node:test";
 import { postingTokenSource } from "../lib/ghl";
 import { SHARED_GHL_LOCATION_ID } from "./helpers/shared-location";
 import { isOwnLocation, ownAccountRows, parseGhlSocialAccounts } from "../lib/ghl/own-accounts";
+import { postingAbility } from "../lib/posting/accounts";
 
 // This site's shared HighLevel location, as Action Editor's own sites set it.
 process.env.GHL_SHARED_LOCATION_ID = SHARED_GHL_LOCATION_ID;
@@ -59,8 +60,14 @@ test("imported rows sit on the user's own location, never the shared one", () =>
 		account_type: "page",
 		avatar_url: null,
 		ghl_location_id: "ownLoc",
+		hosting: "own",
 		updated_at: "2026-11-27T00:00:00.000Z",
 	});
+	// Hosted posting is off on most installs: an own row has to post all the same.
+	assert.equal(
+		postingAbility({ publisher: "highlevel", platform: "youtube", hosting: row.hosting as "own", needsReconnect: false }, { env: {} }).canPost,
+		true,
+	);
 	assert.equal(isOwnLocation("ownLoc"), true);
 	assert.equal(isOwnLocation(SHARED_GHL_LOCATION_ID), false);
 	assert.equal(isOwnLocation(`location/${SHARED_GHL_LOCATION_ID}`), false);

@@ -104,6 +104,8 @@ export function ownAccountRows(
 		account_type: a.type,
 		avatar_url: a.avatar || null,
 		ghl_location_id: locationId,
+		// The person's own HighLevel: posts on any plan (lib/posting/accounts.ts postingAbility). Without it the row reads as the site's shared location.
+		hosting: "own",
 		updated_at: nowIso,
 	}));
 }
