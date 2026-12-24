@@ -145,6 +145,13 @@ test("Sources accordion does not re-open when the user collapses it", () => {
 	assert.match(read("lib/i18n/messages/en/pipelineSources.json"), /"accounts": "Accounts"/);
 });
 
+test("a viewer's group of the owner's files stays open: the open group is checked against the groups shown", () => {
+	const tab = read("packages/actioneditor-editor/editor/PipelineSourcesTab.tsx");
+	assert.match(tab, /const shownSources = restrictToSelection \? sharedFileGroups : fileSources;/);
+	assert.match(tab, /!shownSources\.some\(\(s\) => s\.id === expandedSourceId\)/);
+	assert.doesNotMatch(tab, /!fileSources\.some\(\(s\) => s\.id === expandedSourceId\)/);
+});
+
 test("source file rows open an in-page preview box like social / MCP", async () => {
 	const { previewKindForSourceFile, canPreviewSourceFile } = await import(
 		"../packages/actioneditor-editor/editor/source-file-preview"

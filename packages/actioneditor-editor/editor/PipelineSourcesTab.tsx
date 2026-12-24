@@ -2307,22 +2307,28 @@ export const PipelineSourcesTab: React.FC<PipelineSourcesTabProps> = ({
 	// expandSource; without this the source opened for the user read "No files
 	// found" until it was closed and opened again.
 	const [autoBrowse, setAutoBrowse] = useState<{ id: string; provider: string } | null>(null);
+	// The groups on screen: a viewer of a shared pipeline sees the groups of its
+	// selected files, which are the owner's accounts and not the viewer's own.
+	// Checked against the viewer's own sources, the owner's HighLevel group was
+	// replaced the moment it was opened, so it never opened.
+	const shownSources = restrictToSelection ? sharedFileGroups : fileSources;
 	useEffect(() => {
-		if (fileSources.length === 0) return;
+		if (shownSources.length === 0) return;
 		if (!didAutoExpandRef.current) {
-			setExpandedSourceId(fileSources[0].id);
-			setAutoBrowse({ id: fileSources[0].id, provider: fileSources[0].provider });
+			setExpandedSourceId(shownSources[0].id);
+			// A viewer's list is the selection itself: nothing to read from the provider.
+			if (!restrictToSelection) setAutoBrowse({ id: shownSources[0].id, provider: shownSources[0].provider });
 			didAutoExpandRef.current = true;
 			return;
 		}
 		if (
 			expandedSourceId &&
-			!fileSources.some((s) => s.id === expandedSourceId)
+			!shownSources.some((s) => s.id === expandedSourceId)
 		) {
-			setExpandedSourceId(fileSources[0].id);
-			setAutoBrowse({ id: fileSources[0].id, provider: fileSources[0].provider });
+			setExpandedSourceId(shownSources[0].id);
+			if (!restrictToSelection) setAutoBrowse({ id: shownSources[0].id, provider: shownSources[0].provider });
 		}
-	}, [fileSources, expandedSourceId]);
+	}, [shownSources, expandedSourceId, restrictToSelection]);
 
 	// Unified browse across GHL location / shared storage. Returns the
 	// items in the requested folder (empty string = source root).
