@@ -8,8 +8,9 @@
  * server.json (twice), run this, then `npm publish --access public` in this
  * folder. server.json is the package's record in the MCP Registry
  * (registry.modelcontextprotocol.io), which checks that its name is the
- * `mcpName` of the version on npm: publish to npm first, then
- * `mcp-publisher publish` in this folder.
+ * `mcpName` of the version on npm: publish to npm first, then run the
+ * workflow "Publish to the MCP Registry" by hand
+ * (.github/workflows/publish-mcp.yml), which signs in as this repository.
  */
 import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";

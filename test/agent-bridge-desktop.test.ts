@@ -239,6 +239,26 @@ test("the bridge's version and name are the same in its package file, its progra
 	assert.ok(record.description.length <= 100, `${record.description.length} characters`);
 });
 
+test("the workflow that lists the bridge in the MCP Registry runs only by hand, on main, with a pinned tool whose signature is checked", () => {
+	const workflow = src(".github/workflows/publish-mcp.yml");
+	// Nothing starts it but a person: no push, tag, schedule or other workflow.
+	assert.match(workflow, /\non:\n {2}workflow_dispatch:\n\npermissions:/);
+	assert.doesNotMatch(workflow, /\n {2}(push|pull_request|pull_request_target|schedule|workflow_run|release):/);
+	assert.ok(workflow.includes("github.ref == 'refs/heads/main'"));
+	// It signs in as the repository: no secret, and no more than it needs.
+	assert.match(workflow, /\npermissions:\n {2}contents: read\n {2}id-token: write[^\n]*\n\n/);
+	assert.doesNotMatch(workflow, /secrets\./);
+	assert.ok(workflow.includes("login github-oidc"));
+	// The tool is one named release, checked before it runs, and it publishes the bridge's record.
+	assert.match(workflow, /MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+\n/);
+	assert.doesNotMatch(workflow, /releases\/latest/);
+	assert.ok(workflow.indexOf("cosign verify-blob") < workflow.indexOf("tar -xzf"));
+	assert.ok(workflow.includes("publish bridge/server.json"));
+	// The record's first package is the one the wait step looks up on npm.
+	const record = JSON.parse(src("bridge/server.json")) as { packages: Array<{ registryType: string }> };
+	assert.equal(record.packages[0]?.registryType, "npm");
+});
+
 test("the page answers the app's calls with the same runner, one result each, and stops them when switched off", async () => {
 	const sent: TabToBridge[] = [];
 	const running: Array<string | null> = [];

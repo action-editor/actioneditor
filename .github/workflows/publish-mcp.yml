@@ -1,0 +1,115 @@
+name: Publish to the MCP Registry
+
+# Lists the agent bridge (bridge/, `action-editor-mcp` on npm) in the official
+# MCP Registry (registry.modelcontextprotocol.io) from its record,
+# bridge/server.json. The registry keeps the record only: it reads the package
+# from npm and takes a record whose name is the `mcpName` of that version
+# there, so the version has to be on npm first (bridge/build.mjs has the
+# release steps).
+#
+# Not part of CI, and it never runs by itself: run it by hand after the npm
+# publish (Actions → Publish to the MCP Registry → Run workflow). It signs in
+# as this repository with GitHub's own token for a run (OIDC), so there is no
+# secret to keep and no person signs in: the registry gives a repository the
+# names under io.github.<its owner>/. Only main publishes, so the record that
+# is listed is the one on main.
+#
+# A version's record cannot be changed once the registry has it: a correction
+# is a new version.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # the registry sign-in
+
+concurrency:
+  group: publish-mcp
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish bridge/server.json
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The registry's publishing tool. Pinned, and its signature is checked
+      # before it runs: change the tag on purpose when upgrading, never to
+      # the moving "latest" address.
+      MCP_PUBLISHER_VERSION: v1.8.41
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download the registry's publishing tool and check its signature
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$RUNNER_TEMP/$archive" "$base/$archive"
+          curl --fail --location --silent --show-error --output "$RUNNER_TEMP/$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$RUNNER_TEMP/$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$RUNNER_TEMP/$archive"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" mcp-publisher
+
+      - name: Check the record
+        run: |
+          set -euo pipefail
+          record="$(jq -r '.name' bridge/server.json)"
+          named="$(jq -r '.mcpName' bridge/package.json)"
+          if [ "$record" != "$named" ]; then
+            echo "::error::bridge/server.json is named \"$record\" and bridge/package.json says \"$named\" (mcpName)."
+            exit 1
+          fi
+          "$RUNNER_TEMP/mcp-publisher" validate bridge/server.json
+
+      # A version published a moment ago can take a minute to show. Before the
+      # sign-in, so the wait does not use up the sign-in's few minutes.
+      - name: Wait for the version on npm
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          record="$(jq -r '.name' bridge/server.json)"
+          package="$(jq -r '.packages[0].identifier' bridge/server.json)"
+          version="$(jq -r '.packages[0].version' bridge/server.json)"
+          url="https://registry.npmjs.org/${package}/${version}"
+          while true; do
+            code="$(curl --silent --show-error --location --output "$RUNNER_TEMP/npm.json" --write-out '%{http_code}' "$url" || echo 000)"
+            if [ "$code" = "200" ]; then break; fi
+            if [ "$code" != "404" ]; then
+              echo "::error::npm answered HTTP $code for $url"
+              exit 1
+            fi
+            echo "$package@$version is not on npm yet: publish it first (bridge/build.mjs has the steps). Looking again in 15 s."
+            sleep 15
+          done
+          named="$(jq -r '.mcpName // ""' "$RUNNER_TEMP/npm.json")"
+          if [ "$named" != "$record" ]; then
+            echo "::error::$package@$version on npm names \"$named\" as its MCP server, and the record is \"$record\". The registry would refuse it: the name has to be in that version's package.json (mcpName)."
+            exit 1
+          fi
+          echo "$package@$version is on npm and names $record."
+
+      - name: Sign in to the registry as this repository
+        run: '"$RUNNER_TEMP/mcp-publisher" login github-oidc'
+
+      - name: Publish the record
+        run: '"$RUNNER_TEMP/mcp-publisher" publish bridge/server.json'
+
+      - name: Read the record back from the registry
+        run: |
+          set -euo pipefail
+          record="$(jq -r '.name' bridge/server.json)"
+          version="$(jq -r '.version' bridge/server.json)"
+          path="$(jq -rn --arg name "$record" --arg version "$version" '"/v0.1/servers/" + ($name | @uri) + "/versions/" + ($version | @uri)')"
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --output "$RUNNER_TEMP/listed.json" "https://registry.modelcontextprotocol.io${path}"
+          jq '{name: .server.name, version: .server.version, packages: [.server.packages[]? | .registryType + " " + .identifier + "@" + .version], registry: ._meta}' "$RUNNER_TEMP/listed.json"
+          echo "Listed: \`$record\` $version" >> "$GITHUB_STEP_SUMMARY"
