@@ -9,6 +9,8 @@
 		"ignoreUnknown": true,
 		"includes": [
 			"**",
+			"!playwright-report*",
+			"!test-results",
 			"!.output",
 			"!.nitro",
 			"!.output-desktop",
