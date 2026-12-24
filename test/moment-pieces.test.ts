@@ -12,24 +12,23 @@ const FILES = [
 	{ provider: "HighLevel", fileId: "b", url: "https://x/b.mp4" },
 ];
 
-test("a piece writes at least one caption, then ends once its time is used", async () => {
+test("the first caption starts the clock, and the piece ends once its time is used", async () => {
 	const { momentPiece, isPieceOver } = await import("../packages/actioneditor-editor/services/browser-moments-index");
 	let t = 0;
 	const piece = momentPiece(1000, () => t);
 	piece.before();
-	t = 5000;
-	// Nothing written yet: a slow first caption does not end the piece empty-handed.
+	// A slow first caption (the model loads during it) is not counted.
+	t = 50_000;
 	assert.equal(piece.over(), false);
+	piece.wrote();
+	piece.before();
+	t += 999;
 	piece.before();
 	piece.wrote();
+	assert.equal(piece.over(), false);
+	t += 1;
 	assert.equal(piece.over(), true);
 	assert.throws(() => piece.before(), (e) => isPieceOver(e));
-	const quick = momentPiece(1000, () => t);
-	quick.before();
-	quick.wrote();
-	t += 999;
-	quick.before();
-	assert.equal(quick.over(), false);
 });
 
 test("only the files a result marks as having more are carried on", async () => {
@@ -156,6 +155,8 @@ test("a file left for the next piece stays running, and both job routes queue th
 		assert.match(src, /&& !momentsContinue\) \{\s*try \{\s*const \{ finishReindexJob \}/, route);
 	}
 	const page = readFileSync("packages/actioneditor-editor/services/browser-moments-index.ts", "utf8");
+	const tool = readFileSync("lib/mcp/tools/jobs.ts", "utf8");
+	assert.match(tool, /if \(retryJobId && data\.status === "done"\) \{[\s\S]{0,260}?out\.done = false;/);
 	assert.match(page, /stopped\(\);\s*\/\/ Between two captions: the walk saves what it has and stops here\.\s*piece\.before\(\);/);
 	assert.match(page, /if \(isPieceOver\(e\)\) \{[\s\S]{0,160}?out\.push\(\{ \.\.\.ref, count: 0, more: true \}\);/);
 });

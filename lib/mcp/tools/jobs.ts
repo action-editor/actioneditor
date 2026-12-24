@@ -313,7 +313,13 @@ export const jobTools: ToolDef[] = [
 				out.nextStep = reply.nextStep;
 				return out;
 			}
-			if (retryJobId) {
+			if (retryJobId && data.status === "done") {
+				// A captions job handed its remaining files to the next piece (lib/source/vision/moment-pieces.ts).
+				out.retryJobId = retryJobId;
+				out.done = false;
+				out.waiting = `This piece is finished and its captions are saved. The rest continues as job ${retryJobId}: poll that jobId instead.`;
+				out.nextStep = nextStepPollJob(retryJobId, data.tool);
+			} else if (retryJobId) {
 				out.retryJobId = retryJobId;
 				out.error = `${data.error ?? "The job failed."} It has been re-dispatched to the cloud render worker as job ${retryJobId} — poll that jobId instead.`;
 				out.nextStep = nextStepPollJob(retryJobId, data.tool);

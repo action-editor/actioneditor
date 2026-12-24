@@ -47,8 +47,9 @@ class PieceOver extends Error {
 }
 
 /**
- * This job's piece: captions start the clock, and once it has run MOMENT_PIECE_MS the next
- * caption is left for the next job. A piece always writes at least one caption.
+ * This job's piece: the first caption written starts the clock (a page loads the picture model
+ * during it, minutes on a slow machine, and that is not captioning time), and once the clock
+ * has run MOMENT_PIECE_MS the next caption is left for the next job.
  */
 export function momentPiece(budgetMs = MOMENT_PIECE_MS, now: () => number = () => Date.now()) {
 	let startedAt: number | null = null;
@@ -56,15 +57,15 @@ export function momentPiece(budgetMs = MOMENT_PIECE_MS, now: () => number = () =
 	return {
 		/** Before a caption: throws PieceOver when the piece is used up. */
 		before(): void {
-			if (startedAt === null) startedAt = now();
-			if (captions > 0 && now() - startedAt >= budgetMs) throw new PieceOver();
+			if (startedAt !== null && now() - startedAt >= budgetMs) throw new PieceOver();
 		},
 		/** After a caption was written. */
 		wrote(): void {
 			captions += 1;
+			if (startedAt === null) startedAt = now();
 		},
 		over(): boolean {
-			return startedAt !== null && captions > 0 && now() - startedAt >= budgetMs;
+			return startedAt !== null && now() - startedAt >= budgetMs;
 		},
 	};
 }
