@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseManifest } from "@/lib/bulk-generate/source-parts";
 import { clearFilePeople } from "@/lib/source/store/people";
 import { queueMachineWait } from "@/lib/fleet/lane-liveness";
+import { hasOwnCloud } from "@/lib/fleet/own-cloud";
 import { OWN_MACHINE_INDEX_ARG } from "@/lib/fleet/own-machine-index";
 import { isContainerFallbackEnabled } from "@/lib/mcp/fallback-policy";
 import { tabIndexBlock, VISION_TAB_FULL_REASON } from "@/lib/mcp/index-route";
@@ -608,6 +609,12 @@ async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisi
 	if (!opts.ownMachine && !opts.browserOnly && !isContainerFallbackEnabled() && (await userTabCanRun(opts.userId, "source_index_vision"))) {
 		opts = { ...opts, browserOnly: true };
 	}
+	// No cloud worker here and no tab with room: the person's own cloud machine
+	// takes it (lib/fleet/own-machine-index.ts) rather than the press being
+	// refused. The tab comes first: it is usually the faster of the two.
+	if (!opts.ownMachine && !opts.browserOnly && !isContainerFallbackEnabled() && (await hasOwnCloud(opts.supabase, opts.userId).catch(() => false))) {
+		opts = { ...opts, ownMachine: true, trial: false };
+	}
 	const dispatch = opts.dispatch ?? dispatchBrowserJob;
 	let avatarIds = opts.avatarIds ?? [];
 	let objectIds = opts.objectIds ?? [];
@@ -708,7 +715,7 @@ async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisi
 		return !indexSettled(segmentState.get(key), key, live.segments);
 	});
 	const momentsPending =
-		opts.captions === false || opts.speakersOnly || opts.ownMachine
+		opts.captions === false || opts.speakersOnly
 			? []
 			: await momentsToQueue(opts.supabase, withUrl, live.moments, opts.captions === "force" || opts.reindex === true);
 	const speakersPending =

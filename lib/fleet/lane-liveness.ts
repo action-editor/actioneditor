@@ -400,8 +400,8 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 			}
 			// The owner's transcripts: its page loads Whisper, as a tab does (scheduler.ts ownLightTakesTranscript).
 			if (lane === "transcribe") return isOwnCloudProvider(machine.provider);
-			// The index or who-is-talking its owner sent to it by name (own-machine-index.ts).
-			if (lane === "vision_index" || lane === "speakers") {
+			// The index, who-is-talking or scene captions its owner's press sent to it (own-machine-index.ts).
+			if (lane === "vision_index" || lane === "speakers" || lane === "vision_llm") {
 				return isOwnCloudProvider(machine.provider) && isOwnMachineIndexJob(tool, args);
 			}
 			if (args.__comfyJob === true) return false;

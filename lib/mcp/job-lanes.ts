@@ -256,6 +256,7 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 			kinds.add("salad_vision");
 			if (editorVisionCapable({ tool, args })) {
 				kinds.add("box_chrome");
+				if (ownMachineIndex) kinds.add("box_chrome_light");
 				if (offeredToTab) kinds.add("tab");
 			}
 			break;
