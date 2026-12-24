@@ -718,8 +718,22 @@ export async function PATCH(req: AppRequest) {
 				console.warn("[worker/jobs] moments persist failed", e);
 			}
 		}
-		// A reindex: what the new pass did not write again goes now it is done.
-		if (body.status === "done" && row) {
+		// Captions left for a next piece are queued behind whatever else is waiting (moment-pieces.ts).
+		let momentsContinue = false;
+		if (body.status === "done" && row?.tool === "source_index_moments" && typeof row.user_id === "string") {
+			try {
+				const { continueMomentsJob } = await import("@/lib/source/vision/moment-pieces");
+				momentsContinue = !!(await continueMomentsJob(
+					supabase,
+					{ id: body.jobId, tool: row.tool, userId: row.user_id, args: row.args },
+					update.result ?? body.result,
+				));
+			} catch (e) {
+				console.warn("[worker/jobs] next captions piece not queued", e);
+			}
+		}
+		// A reindex: what the new pass did not write again goes now it is done. Once, after the last piece.
+		if (body.status === "done" && row && !momentsContinue) {
 			try {
 				const { finishReindexJob } = await import("@/lib/source/vision/reindex");
 				await finishReindexJob(supabase, { id: body.jobId, tool: row.tool, args: row.args });

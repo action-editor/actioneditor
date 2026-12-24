@@ -13,6 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FrameDescription, TimelineFrame } from "@/lib/clip/timeline";
 import { recordsAfterPass } from "@/lib/source/store/records-hooks";
 import { mergeVisionFrames } from "@/lib/vision/clip-fallback";
+import { momentFileHasMore } from "./moment-pieces";
 import { jobHoldingFile } from "./persist";
 import { fileTranscript } from "@/lib/transcript/file";
 
@@ -962,6 +963,8 @@ export async function saveMomentsFromJob(
 		const error = nonEmpty(got?.error);
 		const skip = nonEmpty(got?.skipped);
 		if (!got) add(failed, jobError ?? "the job did not report this file", f);
+		// Left for the next piece (moment-pieces.ts): still running.
+		else if (momentFileHasMore(got)) continue;
 		else if (error) add(failed, error, f);
 		else if (skip) add(skipped, skip, f);
 		else done.push(f);

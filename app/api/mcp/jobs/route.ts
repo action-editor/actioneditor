@@ -730,8 +730,22 @@ export async function PATCH(request: AppRequest) {
 				console.warn("[mcp/jobs] moments persist failed", e instanceof Error ? e.message : e);
 			}
 		}
-		// A reindex the tab ran: the same finish as the worker PATCH.
-		if (job) {
+		// Captions left for a next piece are queued behind whatever else is waiting (moment-pieces.ts).
+		let momentsContinue = false;
+		if (job?.tool === "source_index_moments") {
+			try {
+				const { continueMomentsJob } = await import("@/lib/source/vision/moment-pieces");
+				momentsContinue = !!(await continueMomentsJob(
+					supabase,
+					{ id: String(body.jobId), tool: job.tool, userId, args: job.args },
+					job.result ?? body.result,
+				));
+			} catch (e) {
+				console.warn("[mcp/jobs] next captions piece not queued", e instanceof Error ? e.message : e);
+			}
+		}
+		// A reindex the tab ran: the same finish as the worker PATCH. Once, after the last piece.
+		if (job && !momentsContinue) {
 			try {
 				const { finishReindexJob } = await import("@/lib/source/vision/reindex");
 				await finishReindexJob(supabase, { id: String(body.jobId), tool: job.tool, args: job.args });

@@ -25,6 +25,9 @@ export function reindexToken(args: unknown): string | null {
 /** For a resume: a reindex job reads only the moments it wrote itself. */
 export function momentsResumeSince(job: { args?: unknown; created_at?: unknown } | null | undefined): string | null {
 	if (!job || !reindexToken(job.args)) return null;
+	// A later piece of a captions job (moment-pieces.ts) resumes from its first piece's start.
+	const since = (job.args as { __reindexSince?: unknown } | null)?.__reindexSince;
+	if (typeof since === "string" && since) return since;
 	return typeof job.created_at === "string" && job.created_at ? job.created_at : null;
 }
 

@@ -12,6 +12,7 @@
  */
 
 import { buildClipTimeline, keyframeTimes, sceneWindows, TIMELINE_LONG_SIDE } from "@/lib/clip/timeline";
+import { MOMENT_PIECE_MS } from "@/lib/source/vision/moment-pieces";
 import { framesFromMoments } from "@/lib/source/vision/moments";
 import {
 	describeTimelineStill,
@@ -38,10 +39,44 @@ interface MomentJobFile {
 	name?: string;
 }
 
+/** Thrown between two captions when this job's piece is over (lib/source/vision/moment-pieces.ts). */
+class PieceOver extends Error {
+	constructor() {
+		super("piece over");
+	}
+}
+
+/**
+ * This job's piece: captions start the clock, and once it has run MOMENT_PIECE_MS the next
+ * caption is left for the next job. A piece always writes at least one caption.
+ */
+export function momentPiece(budgetMs = MOMENT_PIECE_MS, now: () => number = () => Date.now()) {
+	let startedAt: number | null = null;
+	let captions = 0;
+	return {
+		/** Before a caption: throws PieceOver when the piece is used up. */
+		before(): void {
+			if (startedAt === null) startedAt = now();
+			if (captions > 0 && now() - startedAt >= budgetMs) throw new PieceOver();
+		},
+		/** After a caption was written. */
+		wrote(): void {
+			captions += 1;
+		},
+		over(): boolean {
+			return startedAt !== null && captions > 0 && now() - startedAt >= budgetMs;
+		},
+	};
+}
+
+export const isPieceOver = (e: unknown): boolean => e instanceof PieceOver;
+
 export interface MomentFileResult {
 	provider: string;
 	fileId: string;
 	count: number;
+	/** Not finished in this job: the rest is queued as the next piece. */
+	more?: true;
 	skipped?: string;
 	error?: string;
 }
@@ -94,6 +129,7 @@ async function captionFile(
 	ask: (request: PictureAsk) => Promise<string>,
 	report: (share: number, message: string) => void,
 	stopped: () => void,
+	piece: ReturnType<typeof momentPiece>,
 ) {
 	const ref: LibraryFileRef = { provider: file.provider, fileId: file.fileId, tOffsetSec: 0 };
 	report(0, "Reading the file");
@@ -123,9 +159,15 @@ async function captionFile(
 					onProgress: (info) => report(from + (info.total > 0 ? info.done / info.total : 0) * (to - from), info.message),
 					extractFrame: async (t) => {
 						stopped();
+						// Between two captions: the walk saves what it has and stops here.
+						piece.before();
 						return frameToJpeg(await source.frameAt(t), TIMELINE_LONG_SIDE);
 					},
-					describeFrame: (jpeg) => describeTimelineStill(ask, jpeg),
+					describeFrame: async (jpeg) => {
+						const answer = await describeTimelineStill(ask, jpeg);
+						piece.wrote();
+						return answer;
+					},
 					sceneChanges: (fromSec, toSec) =>
 						scanSceneChanges(
 							(t) => {
@@ -170,9 +212,15 @@ export async function momentsIndexInTab(
 		"scene captions",
 		async (ask, model) => {
 			const out: MomentFileResult[] = [];
+			const piece = momentPiece();
 			for (const [index, file] of files.entries()) {
 				stopped();
 				const ref = { provider: file.provider, fileId: file.fileId };
+				// The piece ended in an earlier file: this one waits for the next job.
+				if (piece.over()) {
+					out.push({ ...ref, count: 0, more: true });
+					continue;
+				}
 				if (!file.url) {
 					out.push({ ...ref, count: 0, error: "no fetchable url" });
 					continue;
@@ -185,7 +233,7 @@ export async function momentsIndexInTab(
 						progress: 70 + Math.round(((index + Math.min(1, share)) / files.length) * 30),
 					});
 				try {
-					const timeline = await captionFile(file, model, ask, report, stopped);
+					const timeline = await captionFile(file, model, ask, report, stopped, piece);
 					out.push({
 						...ref,
 						count: timeline.frames.length,
@@ -193,6 +241,11 @@ export async function momentsIndexInTab(
 					});
 				} catch (e) {
 					if (signal?.aborted) throw e;
+					if (isPieceOver(e)) {
+						report(1, "Saved so far; the rest is queued");
+						out.push({ ...ref, count: 0, more: true });
+						continue;
+					}
 					out.push({ ...ref, count: 0, error: String(e instanceof Error ? e.message : e).slice(0, 300) });
 				}
 			}
