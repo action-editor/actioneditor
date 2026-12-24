@@ -180,7 +180,7 @@ function loadMissingCopies(owner: string): void {
 export async function makeAccountMeaning(
 	owner: string,
 	file: AccountMeaningFile,
-	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void; onModelProgress?: (fraction: number) => void } = {},
 ): Promise<{ stored: number; cards: number; waiting: number; stopped: boolean; copiedTo?: string }> {
 	const out = await makeMeaningAt(accountMeaningKey(owner, file), await textsOf(file, opts.signal), opts);
 	forget();

@@ -236,6 +236,7 @@
 			"waiting": "{count, plural, one {# cartão ainda não pode ser encontrado pelo significado.} other {# cartões ainda não podem ser encontrados pelo significado.}}",
 			"make": "Tornar pesquisável pelo significado",
 			"gettingReady": "A preparar o modelo…",
+			"loading": "Carregando o modelo… {percent}%",
 			"making": "A ler os cartões… {done} de {total}",
 			"done": "{count, plural, one {# cartão já pode ser encontrado pelo significado.} other {# cartões já podem ser encontrados pelo significado.}}",
 			"doneHere": "{count, plural, one {# cartão já pode ser encontrado pelo significado neste navegador.} other {# cartões já podem ser encontrados pelo significado neste navegador.}} Eles ficam guardados aqui, não no site.",

@@ -80,6 +80,9 @@ async function main(): Promise<number> {
 	const { config } = (await import(dotenvModule)) as { config: (o: { path: string }) => unknown };
 	config({ path: ".env.local" });
 	const env = process.env;
+	// A hosted site hands out no database key: with AE_DEV_SITE and AE_DEV_SITE_KEY in .env.local the
+	// database calls go through the site's gateway, as the development server's do (lib/dev-site/local.ts).
+	await (await import("../lib/dev-site/local")).installDevSite(env);
 	// --account is this file's own flag: taken out before the rest is parsed.
 	const given = process.argv.slice(2);
 	const account = accountFlag(given);

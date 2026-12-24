@@ -134,16 +134,31 @@ if (typeof globalThis !== "undefined") {
 	(globalThis as unknown as { __ecTextEmbedLoaded?: () => boolean }).__ecTextEmbedLoaded = textEmbedLoaded;
 }
 
+/** A load's progress as a fraction, 0 to 1; null when it names neither bytes nor a fraction. */
+export function loadFraction(p: LoadProgress | null | undefined): number | null {
+	if (!p || typeof p !== "object") return null;
+	const raw = typeof p.loaded === "number" && typeof p.total === "number" && p.total > 0 ? p.loaded / p.total : typeof p.pct === "number" ? p.pct : null;
+	return raw === null || !Number.isFinite(raw) ? null : Math.min(1, Math.max(0, raw));
+}
+
 /**
  * One unit vector per text, laid end to end (`dim` numbers each). `kind` is
  * "passage" for card texts (the default), "query" for what a search types.
  */
 export async function embedTexts(
 	texts: string[],
-	opts: { kind?: TextEmbedKind; signal?: AbortSignal } = {},
+	opts: { kind?: TextEmbedKind; signal?: AbortSignal; onModelProgress?: (fraction: number) => void } = {},
 ): Promise<{ model: string; dim: number; vectors: Float32Array }> {
 	if (!texts.length) return { model: TEXT_EMBED_NAME, dim: TEXT_EMBED_DIM, vectors: new Float32Array(0) };
 	const kind = opts.kind ?? "passage";
+	// How far the model's load is, 0 to 1, for the line that waits on it.
+	const report = opts.onModelProgress;
+	const onLoad = report
+		? (p: LoadProgress) => {
+				const fraction = loadFraction(p);
+				if (fraction !== null) report(fraction);
+			}
+		: undefined;
 	// About 313 MB the first time: asked here, in the tab the work started in,
 	// before the texts go to whichever tab holds the model (lib/browser-ai/download-consent.ts).
 	if (!loaded && typeof window !== "undefined") {
@@ -158,8 +173,10 @@ export async function embedTexts(
 		variant: null,
 		task: "embed",
 		payload: { texts, kind },
-		local: () => embedTextsLocal(texts, kind, opts.signal),
+		local: () => embedTextsLocal(texts, kind, opts.signal, onLoad),
 		signal: opts.signal,
+		// The tab (or the shared worker) that holds the model reports its load the same way.
+		onProgress: onLoad ? (data) => onLoad(data as LoadProgress) : undefined,
 		priority: kind === "query" ? "interactive" : "background",
 		reason: "meaning vectors",
 	});
@@ -175,12 +192,14 @@ async function embedTextsLocal(
 	texts: string[],
 	kind: TextEmbedKind,
 	signal?: AbortSignal,
+	onLoad?: (p: LoadProgress) => void,
 ): Promise<{ model: string; dim: number; vectors: Float32Array }> {
 	const lease = await sharedBridge()?.acquire("text-embed", {
 		reason: "meaning vectors",
 		priority: "background",
 		sharedLocalOnly: true,
 		signal,
+		onProgress: onLoad,
 	});
 	try {
 		const res = await request({ type: "embed", texts, kind }, { signal });

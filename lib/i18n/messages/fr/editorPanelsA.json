@@ -236,6 +236,7 @@
 			"waiting": "{count, plural, one {# carte ne peut pas encore être trouvée par son sens.} other {# cartes ne peuvent pas encore être trouvées par leur sens.}}",
 			"make": "Rendre la recherche par le sens possible",
 			"gettingReady": "Préparation du modèle…",
+			"loading": "Chargement du modèle… {percent} %",
 			"making": "Lecture des cartes… {done} sur {total}",
 			"done": "{count, plural, one {# carte peut maintenant être trouvée par son sens.} other {# cartes peuvent maintenant être trouvées par leur sens.}}",
 			"doneHere": "{count, plural, one {# carte peut maintenant être trouvée par son sens dans ce navigateur.} other {# cartes peuvent maintenant être trouvées par leur sens dans ce navigateur.}} Elles sont conservées ici, pas sur le site.",

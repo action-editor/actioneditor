@@ -4,7 +4,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { build } from "esbuild";
-import ExcelJS from "exceljs";
+import type ExcelJSModule from "exceljs";
 import { addSpecBundle, gotoHarness, type SpecBundle, specBundle, specBundleOutput, specResolve } from "./harness";
 
 /**
@@ -48,8 +48,18 @@ test.beforeAll(async () => {
 	css = await appCss();
 });
 
+/**
+ * ExcelJS's one-file build. Its Node entry requires uuid, which is an ES
+ * module since uuid 12, and a require of an ES module fails under
+ * Playwright's loader ("is from a module not been linked"): no test of the
+ * suite could start. The one-file build carries its own copy.
+ */
+function excelJs(): typeof ExcelJSModule {
+	return createRequire(import.meta.filename)("exceljs/dist/exceljs.min.js");
+}
+
 async function workbook(secondSheet: boolean): Promise<Buffer> {
-	const wb = new ExcelJS.Workbook();
+	const wb = new (excelJs().Workbook)();
 	const ws = wb.addWorksheet("Leads");
 	ws.addRow(["Spring leads"]);
 	ws.addRow(["First Name", "PRICE", "OFF", "SIGNED", "TOTAL"]);

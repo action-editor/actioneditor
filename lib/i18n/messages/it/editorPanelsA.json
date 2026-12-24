@@ -236,6 +236,7 @@
 			"waiting": "{count, plural, one {# scheda non si può ancora trovare per significato.} other {# schede non si possono ancora trovare per significato.}}",
 			"make": "Rendi ricercabile per significato",
 			"gettingReady": "Preparazione del modello…",
+			"loading": "Caricamento del modello… {percent}%",
 			"making": "Lettura delle schede… {done} di {total}",
 			"done": "{count, plural, one {# scheda ora si può trovare per significato.} other {# schede ora si possono trovare per significato.}}",
 			"doneHere": "{count, plural, one {# scheda ora si può trovare per significato in questo browser.} other {# schede ora si possono trovare per significato in questo browser.}} Sono conservate qui, non sul sito.",

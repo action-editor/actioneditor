@@ -22,7 +22,7 @@ import { visionPasses, visionProgress } from "@/lib/source/vision/passes";
 import type { VisionFileStatus, VisionPasses } from "@/lib/source/vision/types";
 import { LOCAL_PROVIDER } from "../services/local-vision";
 import { abortLocalVisionJob, useLocalVisionJob } from "../services/local-vision-jobs";
-import { type CardsFile, cardsWriteDoing, cardsWriteNote, meaningRunNote, readCards, unreadCardCount } from "./CardsExplorer";
+import { type CardsFile, cardsWriteDoing, cardsWriteNote, meaningRunNote, meaningWaitLine, readCards, unreadCardCount } from "./CardsExplorer";
 import { speakersFileFor, type VisionEnqueueFile } from "./use-source-vision";
 import { useVisionIndexAsk } from "./VisionIndexControl";
 import { askFindSpeakers } from "./VisionReframe";
@@ -478,6 +478,7 @@ export function FullySearchableButton({
 			const out = await makeFileMeaning(file, {
 				signal,
 				onProgress: (done, total) => setDetail(done > 0 ? tc("meaning.making", { done, total }) : tc("meaning.gettingReady")),
+				onModelProgress: (model) => setDetail(meaningWaitLine(tc, model)),
 			});
 			if (out.stopped) return { status: "stopped" };
 			return { status: out.notInSearch || out.waiting > 0 ? "partial" : "done", detail: meaningRunNote(tc, out) };

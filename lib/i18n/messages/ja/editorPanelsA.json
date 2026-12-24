@@ -236,6 +236,7 @@
 			"waiting": "{count, plural, other {# 枚のカードはまだ意味で検索できません。}}",
 			"make": "意味で検索できるようにする",
 			"gettingReady": "モデルを準備しています…",
+			"loading": "モデルを読み込み中… {percent}%",
 			"making": "カードを読み込んでいます… {done} / {total}",
 			"done": "{count, plural, other {# 枚のカードが意味で検索できるようになりました。}}",
 			"doneHere": "{count, plural, other {# 枚のカードがこのブラウザーで意味から検索できるようになりました。}}サイトではなく、ここに保存されます。",

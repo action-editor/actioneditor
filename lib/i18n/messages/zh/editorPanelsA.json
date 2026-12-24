@@ -236,6 +236,7 @@
 			"waiting": "{count, plural, other {# 张卡片还不能按含义查找。}}",
 			"make": "设为可按含义搜索",
 			"gettingReady": "正在准备模型…",
+			"loading": "正在加载模型… {percent}%",
 			"making": "正在读取卡片… {done} / {total}",
 			"done": "{count, plural, other {# 张卡片现在可以按含义查找。}}",
 			"doneHere": "{count, plural, other {# 张卡片现在可以在此浏览器中按含义查找。}}它们保存在这里，而不是站点上。",

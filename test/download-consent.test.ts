@@ -1127,8 +1127,26 @@ test("a press in the Cards panel asks about a refused download again, and the ro
 	const cards = read("packages/actioneditor-editor/editor/CardsExplorer.tsx");
 	assert.equal(cards.match(/const start = async \(\) => \{\s*\/\/[^\n]*\n\s*forgetDownloadDeclines\(\);/g)?.length, 2, "Write them now and Make searchable by meaning, and their Try again");
 	assert.match(cards, /useSyncExternalStore\(subscribeDownloadAsks, downloadQuestionUp, \(\) => false\)/);
-	assert.match(cards, /asking \? tStatus\("downloadWait"\) : t\("meaning\.gettingReady"\)/, "under the question the row does not claim the model is loading");
+	assert.match(cards, /asking \? tStatus\("downloadWait"\) : meaningWaitLine\(t, row\.model\)/, "under the question the row does not claim the model is loading");
 	assert.match(read("lib/i18n/messages/en/statusText.json"), /"downloadWait": "Waiting for your answer about the download…"/);
 	const whole = read("packages/actioneditor-editor/editor/FullySearchableButton.tsx");
 	assert.match(whole, /if \(run\.running\) return;\s*\/\/[^\n]*\n\s*forgetDownloadDeclines\(\);/, "Make this file fully searchable too");
+});
+
+test("the meaning run says how far the model's load is", async () => {
+	const { loadFraction } = await import("../packages/actioneditor-editor/services/browser-text-embed/client");
+	assert.equal(loadFraction({ loaded: 50, total: 200 }), 0.25);
+	assert.equal(loadFraction({ pct: 0.5 }), 0.5);
+	assert.equal(loadFraction({ loaded: 300, total: 200 }), 1, "never past the end");
+	assert.equal(loadFraction({ message: "model.onnx" }), null, "a line with no size says nothing");
+	assert.equal(loadFraction(null), null);
+	const client = read("packages/actioneditor-editor/services/browser-text-embed/client.ts");
+	assert.match(client, /onProgress: onLoad \? \(data\) => onLoad\(data as LoadProgress\) : undefined/, "a load another tab runs is reported too");
+	assert.match(client, /sharedLocalOnly: true,\s*signal,\s*onProgress: onLoad,/, "and this tab's own load");
+	for (const file of ["cards-meaning.ts", "local-card-meaning.ts"]) {
+		assert.match(read(`packages/actioneditor-editor/services/${file}`), /\{ kind: "passage", signal, onModelProgress: opts\.onModelProgress \}/, file);
+	}
+	const cards = read("packages/actioneditor-editor/editor/CardsExplorer.tsx");
+	assert.match(cards, /model !== null && model < 1 \? t\("meaning\.loading", \{ percent: Math\.floor\(model \* 100\) \}\) : t\("meaning\.gettingReady"\)/);
+	assert.match(read("packages/actioneditor-editor/editor/FullySearchableButton.tsx"), /onModelProgress: \(model\) => setDetail\(meaningWaitLine\(tc, model\)\)/);
 });

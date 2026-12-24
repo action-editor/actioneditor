@@ -130,7 +130,12 @@ export const cardOfVectorId = (id: string): string => (id.endsWith("~own") ? id.
  */
 export async function makeFileMeaning(
 	file: MeaningFile,
-	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+	opts: {
+		signal?: AbortSignal;
+		onProgress?: (done: number, total: number) => void;
+		/** How far the model's load is, 0 to 1 (a first download is about 313 MB): the wait before the first card. */
+		onModelProgress?: (fraction: number) => void;
+	} = {},
 ): Promise<MeaningRunResult> {
 	const { signal } = opts;
 	// A file on this computer: made and kept here, nothing sent.
@@ -172,7 +177,7 @@ export async function makeFileMeaning(
 		try {
 			vectors = await embedTexts(
 				next.texts.map((t) => t.text),
-				{ kind: "passage", signal },
+				{ kind: "passage", signal, onModelProgress: opts.onModelProgress },
 			);
 		} catch (err) {
 			if (signal?.aborted) return out({ stored, waiting, stopped: true });

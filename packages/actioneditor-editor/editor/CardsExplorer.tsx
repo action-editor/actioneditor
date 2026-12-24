@@ -483,6 +483,11 @@ export function cardsWriteDoing(t: CardsT, p: CardsRunProgress | null): string {
 			: t("writingSummaries", { done: p.done, total: p.total });
 }
 
+/** The line while the meaning model is not ready: how far its load is (a first download of about 313 MB, or the read of the kept copy). "Make this file fully searchable" says the same. */
+export function meaningWaitLine(t: CardsT, model: number | null): string {
+	return model !== null && model < 1 ? t("meaning.loading", { percent: Math.floor(model * 100) }) : t("meaning.gettingReady");
+}
+
 /** The line a "Make searchable by meaning" run leaves. "Make this file fully searchable" says the same. */
 export function meaningRunNote(t: CardsT, out: { stored: number; cards?: number; waiting: number; kept?: "browser"; copiedTo?: string; notInSearch?: boolean }): string {
 	return out.notInSearch ? t("meaning.notInSearch", { count: out.cards ?? out.stored }) : out.waiting > 0 ? t("meaning.partial", { made: out.cards ?? out.stored, left: out.waiting }) : out.kept === "browser" && out.copiedTo ? t("meaning.doneHereCopied", { count: out.cards ?? out.stored, place: out.copiedTo }) : t(out.kept === "browser" ? "meaning.doneHere" : "meaning.done", { count: out.cards ?? out.stored });
@@ -583,7 +588,8 @@ function CardsWriter({ file, unread, onChanged }: { file: CardsFile; unread: num
 
 const downloadQuestionUp = () => currentDownloadAsk() !== null;
 
-type MeaningRow = { waiting: number; running: boolean; done: number; total: number; note: string | null; error: string | null };
+/** `model`: how far the model's load is, 0 to 1; null before it starts. */
+type MeaningRow = { waiting: number; running: boolean; done: number; total: number; model: number | null; note: string | null; error: string | null };
 
 /**
  * The line above the cards while some have no meaning vector: a button that
@@ -605,7 +611,7 @@ function CardsMeaning({ file }: { file: CardsFile }) {
 		void import("../services/cards-meaning")
 			.then(({ readMeaningState }) => readMeaningState(file, ctl.signal))
 			.then((s) => {
-				if (!ctl.signal.aborted && s.on && s.waiting > 0) setRow({ waiting: s.waiting, running: false, done: 0, total: s.waiting, note: null, error: null });
+				if (!ctl.signal.aborted && s.on && s.waiting > 0) setRow({ waiting: s.waiting, running: false, done: 0, total: s.waiting, model: null, note: null, error: null });
 			})
 			// The row is an offer: a file whose state cannot be read shows none.
 			.catch(() => {});
@@ -621,13 +627,16 @@ function CardsMeaning({ file }: { file: CardsFile }) {
 		forgetDownloadDeclines();
 		const ctl = new AbortController();
 		stop.current = ctl;
-		setRow((was) => (was ? { ...was, running: true, done: 0, total: was.waiting, note: null, error: null } : was));
+		setRow((was) => (was ? { ...was, running: true, done: 0, total: was.waiting, model: null, note: null, error: null } : was));
 		try {
 			const { makeFileMeaning } = await import("../services/cards-meaning");
 			const out = await makeFileMeaning(file, {
 				signal: ctl.signal,
 				onProgress: (done, total) => {
 					if (!ctl.signal.aborted) setRow((was) => (was ? { ...was, done, total } : was));
+				},
+				onModelProgress: (model) => {
+					if (!ctl.signal.aborted) setRow((was) => (was ? { ...was, model } : was));
 				},
 			});
 			if (ctl.signal.aborted) return;
@@ -645,7 +654,7 @@ function CardsMeaning({ file }: { file: CardsFile }) {
 			{row.running ? (
 				<>
 					<Loader2 size={11} className="animate-spin" />
-					<span aria-live="polite">{row.done > 0 ? t("meaning.making", { done: row.done, total: row.total }) : asking ? tStatus("downloadWait") : t("meaning.gettingReady")}</span>
+					<span aria-live="polite">{row.done > 0 ? t("meaning.making", { done: row.done, total: row.total }) : asking ? tStatus("downloadWait") : meaningWaitLine(t, row.model)}</span>
 					<button
 						type="button"
 						onClick={() => {

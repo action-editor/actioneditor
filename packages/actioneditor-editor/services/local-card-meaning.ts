@@ -69,7 +69,7 @@ function everyBlock(): Promise<Array<{ fileId: string; block: MeaningBlock }>> {
 /** Make and keep the vectors a local file's cards lack. A stop returns what was kept; a second run picks up there. */
 export async function makeLocalMeaning(
 	fileId: string,
-	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void; onModelProgress?: (fraction: number) => void } = {},
 ): Promise<{ stored: number; cards: number; waiting: number; stopped: boolean }> {
 	const texts = await textsOf(fileId);
 	if (!texts) return { stored: 0, cards: 0, waiting: 0, stopped: false };
@@ -84,7 +84,7 @@ export async function makeLocalMeaning(
 export async function makeMeaningAt(
 	fileId: string,
 	texts: MeaningText[],
-	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+	opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void; onModelProgress?: (fraction: number) => void } = {},
 ): Promise<{ stored: number; cards: number; waiting: number; stopped: boolean }> {
 	const { signal } = opts;
 	// The cards the stored vectors belong to: both of a card's vectors are one card on the screen.
@@ -102,7 +102,7 @@ export async function makeMeaningAt(
 		try {
 			made = await embedTexts(
 				batch.map((t) => t.text),
-				{ kind: "passage", signal },
+				{ kind: "passage", signal, onModelProgress: opts.onModelProgress },
 			);
 		} catch (err) {
 			if (signal?.aborted) return { stored, cards: madeCards.size, waiting: total - stored, stopped: true };

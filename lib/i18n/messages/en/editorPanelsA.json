@@ -236,6 +236,7 @@
 			"waiting": "{count, plural, one {# card can't be found by meaning yet.} other {# cards can't be found by meaning yet.}}",
 			"make": "Make searchable by meaning",
 			"gettingReady": "Getting the model ready…",
+			"loading": "Loading the model… {percent}%",
 			"making": "Reading cards… {done} of {total}",
 			"done": "{count, plural, one {# card can now be found by meaning.} other {# cards can now be found by meaning.}}",
 			"doneHere": "{count, plural, one {# card can now be found by meaning in this browser.} other {# cards can now be found by meaning in this browser.}} They are kept here, not on the site.",
