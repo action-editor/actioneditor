@@ -28,7 +28,6 @@ import {
 	getPlanTier,
 	isTeamPlan,
 	pickHighestTier,
-	statusGrantsPlanAccess,
 	type PlanTier,
 } from "@/lib/plan/tiers";
 import { ownTeamPlanGrants } from "@/lib/team/plan";

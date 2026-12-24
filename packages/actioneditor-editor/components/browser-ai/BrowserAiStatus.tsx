@@ -289,7 +289,7 @@ const ChipPopover: React.FC<{ anchor: HTMLElement | null; onClose: () => void }>
 		>
 			<div className="flex items-center justify-between mb-2">
 				<span className="text-1 font-semibold text-text-primary">{t("inBrowserAi")}</span>
-				<button type="button" onClick={onClose} className="p-1 rounded text-text-muted hover:text-text-primary">
+				<button type="button" onClick={onClose} aria-label={t("close")} className="p-1 rounded text-text-muted hover:text-text-primary">
 					<X size={12} />
 				</button>
 			</div>

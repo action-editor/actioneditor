@@ -97,7 +97,9 @@
 		"addScene": "Add scene",
 		"previous": "Previous",
 		"position": "Scene {current} of {total}",
-		"next": "Next"
+		"next": "Next",
+		"previousScene": "Previous scene",
+		"nextScene": "Next scene"
 	},
 	"templatesBrowser": {
 		"builtIn": "Built-in",
@@ -216,7 +218,8 @@
 			"callouts": "Callouts",
 			"social": "Social media",
 			"custom": "Custom"
-		}
+		},
+		"clearSearch": "Clear search"
 	},
 	"svgImporter": {
 		"notSvg": "Please select an SVG file (.svg)",

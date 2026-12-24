@@ -242,6 +242,7 @@ export const StickerPicker: React.FC<StickerPickerProps> = ({
         {searchQuery && (
           <button
             onClick={clearSearch}
+            aria-label={t("clearSearch")}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-background-secondary z-10"
           >
             <X size={12} className="text-text-muted" />

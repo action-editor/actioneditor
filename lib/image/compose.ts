@@ -4,7 +4,6 @@
  */
 
 import {
-	classifyComposePoseRisk,
 	shouldSkipComposeBodyLock,
 } from "../ai-content/compose-pose-risk";
 import { isChildRelatedPrompt } from "./gen";

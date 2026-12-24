@@ -183,5 +183,15 @@
 			"social": "投稿にはアカウントが必要です。無料アカウントでは、ご自身の HighLevel を通じて投稿できます。",
 			"mobile": "このスマートフォンのブラウザーではそのモデルを読み込めません。無料アカウントなら作業が保存され、コンピューターで開けます。"
 		}
+	},
+	"graceBanner": {
+		"teamEnded": "チームプランが終了しました。",
+		"planEnded": "プランが終了しました。",
+		"keepAfterToday": "今日を過ぎると Action Editor (Starter) になります。",
+		"keepUntil": "{days, plural, other {# 日}}後の {date} に Action Editor (Starter) になります。",
+		"upgradeToKeep": "{features} を使い続けるにはアップグレードしてください。",
+		"stays": "ファイル、共有パイプライン、接続はそのまま残ります。",
+		"upgrade": "アップグレード",
+		"dismiss": "閉じる"
 	}
 }

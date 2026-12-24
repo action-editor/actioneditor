@@ -873,6 +873,7 @@ export function LivestreamDetailDrawer(props: {
 									<GripVertical size={12} className="text-text-muted shrink-0" />
 									<button
 										type="button"
+										aria-label={t("moveUp")}
 										disabled={i === 0}
 										onClick={() => {
 											const ids = items.map((x) => x.id);
@@ -884,6 +885,7 @@ export function LivestreamDetailDrawer(props: {
 									</button>
 									<button
 										type="button"
+										aria-label={t("moveDown")}
 										disabled={i === items.length - 1}
 										onClick={() => {
 											const ids = items.map((x) => x.id);

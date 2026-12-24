@@ -166,7 +166,8 @@
 		"copyLink": "Copiar link",
 		"copyInviteLink": "Copiar o link de convite para {email}",
 		"inviteEmailed": "Convite enviado por e-mail para {email}. Você também pode copiar o link abaixo.",
-		"inviteNotEmailed": "Não foi possível enviar o e-mail para {email}. Copie o link de convite abaixo e envie você mesmo."
+		"inviteNotEmailed": "Não foi possível enviar o e-mail para {email}. Copie o link de convite abaixo e envie você mesmo.",
+		"close": "Fechar"
 	},
 	"cardsExplorer": {
 		"searchPlaceholder": "Pesquise nos cartões: uma palavra, um nome, um tema",
@@ -864,6 +865,8 @@
 		"noGroups": "Nenhum grupo de modelos de vídeo nos seus pipelines.",
 		"addToLivestream": "Adicionar à transmissão ao vivo",
 		"offSlatePickerTitle": "Tela de pausa — exibida enquanto a transmissão está desligada",
-		"deletePlaylist": "Excluir playlist"
+		"deletePlaylist": "Excluir playlist",
+		"moveUp": "Mover para cima",
+		"moveDown": "Mover para baixo"
 	}
 }

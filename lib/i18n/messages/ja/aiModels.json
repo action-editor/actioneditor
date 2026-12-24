@@ -474,6 +474,7 @@
 			"clearCaches": "モデルのキャッシュを消去",
 			"pausedAfterCrash": "クラッシュ後に一時停止：",
 			"allowAgain": "このモデルを再度許可"
-		}
+		},
+		"close": "閉じる"
 	}
 }

@@ -166,7 +166,8 @@
 		"copyLink": "复制链接",
 		"copyInviteLink": "复制发给 {email} 的邀请链接",
 		"inviteEmailed": "已向 {email} 发送邀请邮件。你也可以在下方复制链接。",
-		"inviteNotEmailed": "无法向 {email} 发送邮件。请复制下方的邀请链接并自行发送。"
+		"inviteNotEmailed": "无法向 {email} 发送邮件。请复制下方的邀请链接并自行发送。",
+		"close": "关闭"
 	},
 	"cardsExplorer": {
 		"searchPlaceholder": "搜索卡片：一个词、一个名字、一个话题",
@@ -864,6 +865,8 @@
 		"noGroups": "你的流水线上没有视频模板组。",
 		"addToLivestream": "添加到直播",
 		"offSlatePickerTitle": "停播画面 — 推流关闭时显示",
-		"deletePlaylist": "删除播放列表"
+		"deletePlaylist": "删除播放列表",
+		"moveUp": "上移",
+		"moveDown": "下移"
 	}
 }

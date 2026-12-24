@@ -51,7 +51,6 @@ import {
 } from "./transcribe-replica";
 import {
 	browserEditorModelReady,
-	browserEditorReplicaReady,
 	editorReplicaUp,
 	isBrowserEditorReplica,
 	isBrowserEditorTool,

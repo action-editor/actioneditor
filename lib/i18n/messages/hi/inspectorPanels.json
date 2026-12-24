@@ -97,7 +97,9 @@
 		"addScene": "सीन जोड़ें",
 		"previous": "पिछला",
 		"position": "सीन {current} / {total}",
-		"next": "अगला"
+		"next": "अगला",
+		"previousScene": "पिछला दृश्य",
+		"nextScene": "अगला दृश्य"
 	},
 	"templatesBrowser": {
 		"builtIn": "बिल्ट-इन",
@@ -216,7 +218,8 @@
 			"callouts": "कॉलआउट",
 			"social": "सोशल मीडिया",
 			"custom": "कस्टम"
-		}
+		},
+		"clearSearch": "खोज साफ़ करें"
 	},
 	"svgImporter": {
 		"notSvg": "कृपया एक SVG फ़ाइल (.svg) चुनें",

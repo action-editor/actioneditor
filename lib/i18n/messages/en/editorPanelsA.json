@@ -166,7 +166,8 @@
 		"copyLink": "Copy link",
 		"copyInviteLink": "Copy the invite link for {email}",
 		"inviteEmailed": "Invite emailed to {email}. You can also copy its link below.",
-		"inviteNotEmailed": "Couldn't email {email}. Copy the invite link below and send it yourself."
+		"inviteNotEmailed": "Couldn't email {email}. Copy the invite link below and send it yourself.",
+		"close": "Close"
 	},
 	"cardsExplorer": {
 		"searchPlaceholder": "Search the cards: a word, a name, a topic",
@@ -864,6 +865,8 @@
 		"noGroups": "No video template groups on your pipelines.",
 		"addToLivestream": "Add to livestream",
 		"offSlatePickerTitle": "Off slate — shown while Stream is Off",
-		"deletePlaylist": "Delete playlist"
+		"deletePlaylist": "Delete playlist",
+		"moveUp": "Move up",
+		"moveDown": "Move down"
 	}
 }

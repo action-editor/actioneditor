@@ -183,5 +183,15 @@
 			"social": "La publication nécessite un compte. Un compte gratuit publie via votre propre HighLevel.",
 			"mobile": "Le navigateur de ce téléphone ne peut pas contenir ce modèle. Un compte gratuit conserve votre travail pour que vous puissiez l’ouvrir sur un ordinateur."
 		}
+	},
+	"graceBanner": {
+		"teamEnded": "Votre forfait d'équipe a pris fin.",
+		"planEnded": "Votre forfait a pris fin.",
+		"keepAfterToday": "Vous gardez Action Editor (Starter) après aujourd'hui.",
+		"keepUntil": "Vous gardez Action Editor (Starter) dans {days, plural, one {# jour} other {# jours}}, le {date}.",
+		"upgradeToKeep": "Passez à un forfait supérieur pour garder {features}.",
+		"stays": "Vos fichiers, pipelines partagés et connexions restent.",
+		"upgrade": "Changer de forfait",
+		"dismiss": "Ignorer"
 	}
 }

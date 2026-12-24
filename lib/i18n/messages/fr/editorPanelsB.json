@@ -199,7 +199,8 @@
 		"meshOnHfSaving": "Enregistrement du modèle dans votre stockage…",
 		"meshOnHfNote": "Créé sur votre Hugging Face avec TRELLIS, depuis cet onglet : environ une minute de votre temps GPU, puis quelques minutes de plus pour la texture. Gardez Action Editor ouvert jusqu'à ce que le modèle soit enregistré dans {dest}.",
 		"keepLocal": "Garder sur cet ordinateur",
-		"keptHereNote": "Gardé sur cet ordinateur : pas de partage, que notre site fournit. Le traitement se fait sur votre Hugging Face."
+		"keptHereNote": "Gardé sur cet ordinateur : pas de partage, que notre site fournit. Le traitement se fait sur votre Hugging Face.",
+		"close": "Fermer"
 	},
 	"objectShareModal": {
 		"title": "Partager l’objet",
@@ -209,7 +210,8 @@
 		"failed": "Échec",
 		"linkCopied": "Lien copié",
 		"createLink": "Créer un lien de partage",
-		"removeTitle": "Retirer {name}"
+		"removeTitle": "Retirer {name}",
+		"close": "Fermer"
 	},
 	"pipelineTeamShareRow": {
 		"failed": "Échec du partage avec l’équipe",
@@ -239,7 +241,8 @@
 		"videos": "Vidéos",
 		"saveFailed": "Échec de l’enregistrement",
 		"saving": "Enregistrement…",
-		"save": "Enregistrer le lieu"
+		"save": "Enregistrer le lieu",
+		"close": "Fermer"
 	},
 	"productLabPanel": {
 		"title": "Product Lab",
@@ -521,7 +524,9 @@
 			"cloud": "Planifié par {model}, sur notre planificateur cloud.",
 			"outline": "Plan de départ : aucun modèle d'IA n'a rédigé ce plan.",
 			"agent": "Planifié par un agent IA via les outils d'Action Editor."
-		}
+		},
+		"moveUp": "Monter",
+		"moveDown": "Descendre"
 	},
 	"projectSwitcher": {
 		"justNow": "à l’instant",
@@ -667,7 +672,8 @@
 		"failed": "Échec",
 		"linkCopied": "Lien copié",
 		"createLink": "Créer un lien de partage",
-		"removeTitle": "Retirer {name}"
+		"removeTitle": "Retirer {name}",
+		"close": "Fermer"
 	},
 	"sourceFilePreviewDialog": {
 		"previous": "Précédent",
@@ -717,7 +723,8 @@
 		"linkRow": "Lien · {role} · {path}",
 		"revokeLinkTitle": "Révoquer le lien d’invitation",
 		"linkLabel": "le lien d’invitation",
-		"empty": "Aucun collaborateur pour l’instant."
+		"empty": "Aucun collaborateur pour l’instant.",
+		"close": "Fermer"
 	},
 	"streetInterviewPanel": {
 		"chosenPhoto": "Photo choisie",

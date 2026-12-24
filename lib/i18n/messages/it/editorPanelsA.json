@@ -166,7 +166,8 @@
 		"copyLink": "Copia link",
 		"copyInviteLink": "Copia il link d'invito per {email}",
 		"inviteEmailed": "Invito inviato via email a {email}. Puoi anche copiarne il link qui sotto.",
-		"inviteNotEmailed": "Impossibile inviare l'email a {email}. Copia il link d'invito qui sotto e invialo tu."
+		"inviteNotEmailed": "Impossibile inviare l'email a {email}. Copia il link d'invito qui sotto e invialo tu.",
+		"close": "Chiudi"
 	},
 	"cardsExplorer": {
 		"searchPlaceholder": "Cerca nelle schede: una parola, un nome, un argomento",
@@ -864,6 +865,8 @@
 		"noGroups": "Nessun gruppo di modelli video nelle tue pipeline.",
 		"addToLivestream": "Aggiungi alla diretta",
 		"offSlatePickerTitle": "Schermata di pausa — mostrata quando la trasmissione è disattivata",
-		"deletePlaylist": "Elimina playlist"
+		"deletePlaylist": "Elimina playlist",
+		"moveUp": "Sposta su",
+		"moveDown": "Sposta giù"
 	}
 }

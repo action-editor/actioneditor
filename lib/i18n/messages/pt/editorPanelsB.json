@@ -199,7 +199,8 @@
 		"meshOnHfSaving": "Salvando o modelo no seu armazenamento…",
 		"meshOnHfNote": "Feito no seu Hugging Face com TRELLIS, a partir desta aba: cerca de um minuto do seu tempo de GPU e depois mais alguns minutos para a textura. Mantenha o Action Editor aberto até o modelo ser salvo em {dest}.",
 		"keepLocal": "Manter neste computador",
-		"keptHereNote": "Mantido neste computador: sem compartilhamento, que nosso site oferece. O processamento é feito no seu Hugging Face."
+		"keptHereNote": "Mantido neste computador: sem compartilhamento, que nosso site oferece. O processamento é feito no seu Hugging Face.",
+		"close": "Fechar"
 	},
 	"objectShareModal": {
 		"title": "Compartilhar objeto",
@@ -209,7 +210,8 @@
 		"failed": "Falhou",
 		"linkCopied": "Link copiado",
 		"createLink": "Criar link compartilhável",
-		"removeTitle": "Remover {name}"
+		"removeTitle": "Remover {name}",
+		"close": "Fechar"
 	},
 	"pipelineTeamShareRow": {
 		"failed": "Falha ao compartilhar com a equipe",
@@ -239,7 +241,8 @@
 		"videos": "Vídeos",
 		"saveFailed": "Falha ao salvar",
 		"saving": "Salvando…",
-		"save": "Salvar local"
+		"save": "Salvar local",
+		"close": "Fechar"
 	},
 	"productLabPanel": {
 		"title": "Product Lab",
@@ -521,7 +524,9 @@
 			"cloud": "Planejado por {model}, no nosso planejador na nuvem.",
 			"outline": "Esboço inicial: nenhum modelo de IA escreveu este plano.",
 			"agent": "Planejado por um agente de IA pelas ferramentas do Action Editor."
-		}
+		},
+		"moveUp": "Mover para cima",
+		"moveDown": "Mover para baixo"
 	},
 	"projectSwitcher": {
 		"justNow": "agora mesmo",
@@ -667,7 +672,8 @@
 		"failed": "Falhou",
 		"linkCopied": "Link copiado",
 		"createLink": "Criar link compartilhável",
-		"removeTitle": "Remover {name}"
+		"removeTitle": "Remover {name}",
+		"close": "Fechar"
 	},
 	"sourceFilePreviewDialog": {
 		"previous": "Anterior",
@@ -717,7 +723,8 @@
 		"linkRow": "Link · {role} · {path}",
 		"revokeLinkTitle": "Revogar link de convite",
 		"linkLabel": "o link de convite",
-		"empty": "Nenhum colaborador ainda."
+		"empty": "Nenhum colaborador ainda.",
+		"close": "Fechar"
 	},
 	"streetInterviewPanel": {
 		"chosenPhoto": "Foto escolhida",

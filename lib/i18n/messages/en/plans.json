@@ -183,5 +183,15 @@
 			"social": "Posting needs an account. A free account posts through your own HighLevel.",
 			"mobile": "This phone's browser cannot hold that model. A free account keeps your work, so you can open it on a computer."
 		}
+	},
+	"graceBanner": {
+		"teamEnded": "Your team plan ended.",
+		"planEnded": "Your plan ended.",
+		"keepAfterToday": "You keep Action Editor (Starter) after today.",
+		"keepUntil": "You keep Action Editor (Starter) in {days, plural, one {# day} other {# days}}, on {date}.",
+		"upgradeToKeep": "Upgrade to keep {features}.",
+		"stays": "Your files, shared pipelines and connections stay.",
+		"upgrade": "Upgrade",
+		"dismiss": "Dismiss"
 	}
 }

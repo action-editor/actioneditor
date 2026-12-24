@@ -2007,6 +2007,7 @@ export function ProductLabPanel({
 												</button>
 												<button
 													type="button"
+													aria-label={t("moveUp")}
 													className="text-1 px-1 rounded border border-border"
 													onClick={() => void moveItem(item.id, -1)}
 												>
@@ -2014,6 +2015,7 @@ export function ProductLabPanel({
 												</button>
 												<button
 													type="button"
+													aria-label={t("moveDown")}
 													className="text-1 px-1 rounded border border-border"
 													onClick={() => void moveItem(item.id, 1)}
 												>

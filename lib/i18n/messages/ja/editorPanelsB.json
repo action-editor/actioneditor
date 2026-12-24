@@ -199,7 +199,8 @@
 		"meshOnHfSaving": "モデルをストレージに保存しています…",
 		"meshOnHfNote": "このタブから、あなたのHugging Face上でTRELLISを使って作成します。GPU時間は約1分で、その後テクスチャにさらに数分かかります。モデルが{dest}に保存されるまでAction Editorを開いたままにしてください。",
 		"keepLocal": "このコンピューターに保存",
-		"keptHereNote": "このコンピューターに保存済み：当サイトが提供する共有はありません。処理はあなたのHugging Faceで行われます。"
+		"keptHereNote": "このコンピューターに保存済み：当サイトが提供する共有はありません。処理はあなたのHugging Faceで行われます。",
+		"close": "閉じる"
 	},
 	"objectShareModal": {
 		"title": "オブジェクトを共有",
@@ -209,7 +210,8 @@
 		"failed": "失敗しました",
 		"linkCopied": "リンクをコピーしました",
 		"createLink": "共有リンクを作成",
-		"removeTitle": "{name} を削除"
+		"removeTitle": "{name} を削除",
+		"close": "閉じる"
 	},
 	"pipelineTeamShareRow": {
 		"failed": "チームと共有できませんでした",
@@ -239,7 +241,8 @@
 		"videos": "動画",
 		"saveFailed": "保存に失敗しました",
 		"saving": "保存中…",
-		"save": "場所を保存"
+		"save": "場所を保存",
+		"close": "閉じる"
 	},
 	"productLabPanel": {
 		"title": "プロダクトラボ",
@@ -521,7 +524,9 @@
 			"cloud": "{model} が作成（クラウドのプランナー）。",
 			"outline": "スターターアウトライン：AI モデルは使われていません。",
 			"agent": "Action Editor のツールを通じて AI エージェントが作成しました。"
-		}
+		},
+		"moveUp": "上へ移動",
+		"moveDown": "下へ移動"
 	},
 	"projectSwitcher": {
 		"justNow": "たった今",
@@ -667,7 +672,8 @@
 		"failed": "失敗しました",
 		"linkCopied": "リンクをコピーしました",
 		"createLink": "共有リンクを作成",
-		"removeTitle": "{name} を削除"
+		"removeTitle": "{name} を削除",
+		"close": "閉じる"
 	},
 	"sourceFilePreviewDialog": {
 		"previous": "前へ",
@@ -717,7 +723,8 @@
 		"linkRow": "リンク · {role} · {path}",
 		"revokeLinkTitle": "招待リンクを取り消す",
 		"linkLabel": "招待リンク",
-		"empty": "まだ共同編集者はいません。"
+		"empty": "まだ共同編集者はいません。",
+		"close": "閉じる"
 	},
 	"streetInterviewPanel": {
 		"chosenPhoto": "選択した写真",

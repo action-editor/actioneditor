@@ -474,6 +474,7 @@
 			"clearCaches": "Clear model caches",
 			"pausedAfterCrash": "Paused after a crash:",
 			"allowAgain": "Allow this model again"
-		}
+		},
+		"close": "Close"
 	}
 }

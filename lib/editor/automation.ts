@@ -1493,7 +1493,6 @@ export async function addSubtitlesToProject(opts: {
 import type {
 	ReframeResult,
 	ReframeKeyframe,
-	AspectRatioPreset,
 } from "@actioneditor/core/ai/auto-reframe-engine";
 
 export interface ApplyReframeOptions {

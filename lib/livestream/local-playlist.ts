@@ -49,7 +49,6 @@ import {
 	type SourceMediaKind,
 	type SourcePlaylistItem,
 	sourceItemInputValid,
-	type TemplateGroupPlaylistItem,
 	tickLivestreamClock,
 } from "./settings";
 

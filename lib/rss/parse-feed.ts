@@ -11,7 +11,7 @@ import {
 	type ParsedRssItem,
 	ITEM_TEXT_MAX_CHARS,
 } from "./types";
-import { discoverFeedHref, looksLikeFeed, looksLikeHtml } from "./discover";
+import { looksLikeFeed } from "./discover";
 
 export { discoverFeedHref, looksLikeFeed, looksLikeHtml } from "./discover";
 

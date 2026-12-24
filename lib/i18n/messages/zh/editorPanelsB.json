@@ -199,7 +199,8 @@
 		"meshOnHfSaving": "正在将模型保存到你的存储空间…",
 		"meshOnHfNote": "由此标签页在您的 Hugging Face 上用 TRELLIS 生成：大约占用您一分钟的 GPU 时间，之后纹理还需要几分钟。在模型保存到 {dest} 之前，请保持 Action Editor 打开。",
 		"keepLocal": "保存在这台电脑上",
-		"keptHereNote": "保存在这台电脑上：没有我们网站提供的共享。处理在您的 Hugging Face 上进行。"
+		"keptHereNote": "保存在这台电脑上：没有我们网站提供的共享。处理在您的 Hugging Face 上进行。",
+		"close": "关闭"
 	},
 	"objectShareModal": {
 		"title": "分享对象",
@@ -209,7 +210,8 @@
 		"failed": "失败",
 		"linkCopied": "链接已复制",
 		"createLink": "创建分享链接",
-		"removeTitle": "移除 {name}"
+		"removeTitle": "移除 {name}",
+		"close": "关闭"
 	},
 	"pipelineTeamShareRow": {
 		"failed": "团队共享失败",
@@ -239,7 +241,8 @@
 		"videos": "视频",
 		"saveFailed": "保存失败",
 		"saving": "正在保存…",
-		"save": "保存地点"
+		"save": "保存地点",
+		"close": "关闭"
 	},
 	"productLabPanel": {
 		"title": "产品实验室",
@@ -521,7 +524,9 @@
 			"cloud": "由 {model} 规划（我们的云端规划器）。",
 			"outline": "入门大纲：此计划并非由 AI 模型撰写。",
 			"agent": "由 AI 代理通过 Action Editor 的工具规划。"
-		}
+		},
+		"moveUp": "上移",
+		"moveDown": "下移"
 	},
 	"projectSwitcher": {
 		"justNow": "刚刚",
@@ -667,7 +672,8 @@
 		"failed": "失败",
 		"linkCopied": "链接已复制",
 		"createLink": "创建共享链接",
-		"removeTitle": "移除 {name}"
+		"removeTitle": "移除 {name}",
+		"close": "关闭"
 	},
 	"sourceFilePreviewDialog": {
 		"previous": "上一个",
@@ -717,7 +723,8 @@
 		"linkRow": "链接 · {role} · {path}",
 		"revokeLinkTitle": "撤销邀请链接",
 		"linkLabel": "邀请链接",
-		"empty": "暂无协作者。"
+		"empty": "暂无协作者。",
+		"close": "关闭"
 	},
 	"streetInterviewPanel": {
 		"chosenPhoto": "已选照片",

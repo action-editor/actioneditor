@@ -50,7 +50,7 @@ import {
 	selectedFileCompositeKey,
 } from "@/lib/pipeline/selected-files";
 import { ensureAccountLibraryId } from "@/lib/account/library";
-import { assertStorageQuota, StorageQuotaError } from "@/lib/storage/quota";
+import { StorageQuotaError } from "@/lib/storage/quota";
 import { indexSelectedFiles } from "@/lib/storage/provider-file-index";
 import type { SourceKitFiles } from "@/lib/source/project-kit";
 import {
@@ -59,7 +59,6 @@ import {
 	partMoveError,
 } from "@/lib/source/file-move";
 import { supabaseBucket } from "@/lib/storage/account/supabase-files";
-import { POST_MEDIA_BUCKET_PUBLIC } from "@/lib/storage/post-media";
 import { ensureMyFilesNamedFolder, uploadToSharedMyFiles } from "@/lib/my-files/upload";
 import { classifyMediaLink, type MediaKind, mediaKindForFile, mediaLinkRejection } from "../classify-media-link";
 import { addDocumentFromUrl, addStoredDocument, DOCUMENT_READ_TIMEOUT_MS, DocumentUrlError } from "../document-from-url";

@@ -199,7 +199,8 @@
 		"meshOnHfSaving": "Salvataggio del modello nel tuo spazio di archiviazione…",
 		"meshOnHfNote": "Creato sul tuo Hugging Face con TRELLIS, da questa scheda: circa un minuto del tuo tempo GPU, poi qualche minuto in più per la texture. Tieni aperto Action Editor finché il modello non è salvato in {dest}.",
 		"keepLocal": "Conserva su questo computer",
-		"keptHereNote": "Conservato su questo computer: nessuna condivisione, offerta dal nostro sito. L'elaborazione avviene sul tuo Hugging Face."
+		"keptHereNote": "Conservato su questo computer: nessuna condivisione, offerta dal nostro sito. L'elaborazione avviene sul tuo Hugging Face.",
+		"close": "Chiudi"
 	},
 	"objectShareModal": {
 		"title": "Condividi oggetto",
@@ -209,7 +210,8 @@
 		"failed": "Non riuscito",
 		"linkCopied": "Link copiato",
 		"createLink": "Crea link condivisibile",
-		"removeTitle": "Rimuovi {name}"
+		"removeTitle": "Rimuovi {name}",
+		"close": "Chiudi"
 	},
 	"pipelineTeamShareRow": {
 		"failed": "Condivisione con il team non riuscita",
@@ -239,7 +241,8 @@
 		"videos": "Video",
 		"saveFailed": "Salvataggio non riuscito",
 		"saving": "Salvataggio…",
-		"save": "Salva luogo"
+		"save": "Salva luogo",
+		"close": "Chiudi"
 	},
 	"productLabPanel": {
 		"title": "Product Lab",
@@ -521,7 +524,9 @@
 			"cloud": "Pianificato da {model}, sul nostro pianificatore cloud.",
 			"outline": "Schema iniziale: nessun modello di IA ha scritto questo piano.",
 			"agent": "Pianificato da un agente IA tramite gli strumenti di Action Editor."
-		}
+		},
+		"moveUp": "Sposta su",
+		"moveDown": "Sposta giù"
 	},
 	"projectSwitcher": {
 		"justNow": "proprio ora",
@@ -667,7 +672,8 @@
 		"failed": "Non riuscito",
 		"linkCopied": "Link copiato",
 		"createLink": "Crea link condivisibile",
-		"removeTitle": "Rimuovi {name}"
+		"removeTitle": "Rimuovi {name}",
+		"close": "Chiudi"
 	},
 	"sourceFilePreviewDialog": {
 		"previous": "Precedente",
@@ -717,7 +723,8 @@
 		"linkRow": "Link · {role} · {path}",
 		"revokeLinkTitle": "Revoca link di invito",
 		"linkLabel": "il link di invito",
-		"empty": "Ancora nessun collaboratore."
+		"empty": "Ancora nessun collaboratore.",
+		"close": "Chiudi"
 	},
 	"streetInterviewPanel": {
 		"chosenPhoto": "Foto scelta",

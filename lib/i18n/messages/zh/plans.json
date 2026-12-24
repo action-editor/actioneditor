@@ -183,5 +183,15 @@
 			"social": "发布需要账号。免费账号通过你自己的 HighLevel 发布。",
 			"mobile": "此手机的浏览器无法加载该模型。免费账号会保存你的作品，你可以在电脑上打开。"
 		}
+	},
+	"graceBanner": {
+		"teamEnded": "你的团队方案已结束。",
+		"planEnded": "你的方案已结束。",
+		"keepAfterToday": "今天之后你将保留 Action Editor (Starter)。",
+		"keepUntil": "{days, plural, other {# 天}}后（{date}）你将保留 Action Editor (Starter)。",
+		"upgradeToKeep": "升级以保留{features}。",
+		"stays": "你的文件、共享的流水线和连接都会保留。",
+		"upgrade": "升级",
+		"dismiss": "关闭"
 	}
 }

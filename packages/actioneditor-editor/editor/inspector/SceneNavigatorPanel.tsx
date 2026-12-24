@@ -121,6 +121,7 @@ export const SceneNavigatorPanel: React.FC<SceneNavigatorPanelProps> = ({
       <div className="flex items-center gap-2">
         <button
           onClick={handlePrevious}
+          aria-label={t("previousScene")}
           disabled={currentSceneIndex === 0}
           className="p-1.5 rounded hover:bg-background-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
@@ -139,6 +140,7 @@ export const SceneNavigatorPanel: React.FC<SceneNavigatorPanelProps> = ({
 
         <button
           onClick={handleNext}
+          aria-label={t("nextScene")}
           disabled={currentSceneIndex === scenes.length - 1}
           className="p-1.5 rounded hover:bg-background-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
@@ -173,6 +175,7 @@ export const SceneNavigatorPanel: React.FC<SceneNavigatorPanelProps> = ({
         <div className="flex items-center gap-1">
           <button
             onClick={handlePrevious}
+            aria-label={t("previousScene")}
             disabled={currentSceneIndex === 0}
             className="p-1.5 rounded hover:bg-background-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
@@ -207,6 +210,7 @@ export const SceneNavigatorPanel: React.FC<SceneNavigatorPanelProps> = ({
 
           <button
             onClick={handleNext}
+            aria-label={t("nextScene")}
             disabled={currentSceneIndex === scenes.length - 1}
             className="p-1.5 rounded hover:bg-background-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >

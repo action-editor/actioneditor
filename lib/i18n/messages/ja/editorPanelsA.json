@@ -166,7 +166,8 @@
 		"copyLink": "リンクをコピー",
 		"copyInviteLink": "{email} への招待リンクをコピー",
 		"inviteEmailed": "{email} に招待メールを送りました。下からリンクをコピーすることもできます。",
-		"inviteNotEmailed": "{email} にメールを送れませんでした。下の招待リンクをコピーして、ご自身で送ってください。"
+		"inviteNotEmailed": "{email} にメールを送れませんでした。下の招待リンクをコピーして、ご自身で送ってください。",
+		"close": "閉じる"
 	},
 	"cardsExplorer": {
 		"searchPlaceholder": "カードを検索：単語、名前、トピック",
@@ -864,6 +865,8 @@
 		"noGroups": "パイプラインに動画テンプレートグループがありません。",
 		"addToLivestream": "ライブ配信に追加",
 		"offSlatePickerTitle": "オフ画面 — 配信がオフの間に表示",
-		"deletePlaylist": "プレイリストを削除"
+		"deletePlaylist": "プレイリストを削除",
+		"moveUp": "上へ移動",
+		"moveDown": "下へ移動"
 	}
 }

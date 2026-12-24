@@ -183,5 +183,15 @@
 			"social": "Per pubblicare serve un account. Un account gratuito pubblica tramite il tuo HighLevel.",
 			"mobile": "Il browser di questo telefono non riesce a contenere quel modello. Un account gratuito conserva il tuo lavoro, così puoi aprirlo su un computer."
 		}
+	},
+	"graceBanner": {
+		"teamEnded": "Il tuo piano team è terminato.",
+		"planEnded": "Il tuo piano è terminato.",
+		"keepAfterToday": "Dopo oggi mantieni Action Editor (Starter).",
+		"keepUntil": "Mantieni Action Editor (Starter) tra {days, plural, one {# giorno} other {# giorni}}, il {date}.",
+		"upgradeToKeep": "Passa a un piano superiore per mantenere {features}.",
+		"stays": "I tuoi file, le pipeline condivise e le connessioni restano.",
+		"upgrade": "Cambia piano",
+		"dismiss": "Ignora"
 	}
 }

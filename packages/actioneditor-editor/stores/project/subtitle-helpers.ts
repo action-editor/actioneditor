@@ -16,7 +16,11 @@ export function parseSRT(content: string): {
 } {
   const subtitles: Subtitle[] = [];
   const errors: string[] = [];
-  const blocks = content.trim().split(/\n\n+/);
+  // A file saved on Windows ends its lines with \r\n (an old Mac one with \r).
+  const blocks = content
+    .replace(/\r\n?/g, "\n")
+    .trim()
+    .split(/\n\n+/);
 
   for (let i = 0; i < blocks.length; i++) {
     const lines = blocks[i].split("\n").filter((line) => line.trim());

@@ -1,7 +1,6 @@
 import { PipelineAccessError } from "@/lib/pipeline/access";
 import {
 	InspirationAccessError,
-	assertInspirationAccess,
 	listAccessibleLibraries,
 	resolvePendingInspirationInvites,
 } from "@/lib/inspiration/access";

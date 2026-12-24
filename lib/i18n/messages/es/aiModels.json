@@ -474,6 +474,7 @@
 			"clearCaches": "Borrar cachés de modelos",
 			"pausedAfterCrash": "En pausa tras un fallo:",
 			"allowAgain": "Permitir este modelo de nuevo"
-		}
+		},
+		"close": "Cerrar"
 	}
 }

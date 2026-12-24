@@ -183,5 +183,15 @@
 			"social": "Publicar necesita una cuenta. Una cuenta gratis publica con tu propio HighLevel.",
 			"mobile": "El navegador de este teléfono no puede cargar ese modelo. Una cuenta gratis guarda tu trabajo para que puedas abrirlo en una computadora."
 		}
+	},
+	"graceBanner": {
+		"teamEnded": "Tu plan de equipo terminó.",
+		"planEnded": "Tu plan terminó.",
+		"keepAfterToday": "Conservas Action Editor (Starter) después de hoy.",
+		"keepUntil": "Conservas Action Editor (Starter) en {days, plural, one {# día} other {# días}}, el {date}.",
+		"upgradeToKeep": "Mejora tu plan para conservar {features}.",
+		"stays": "Tus archivos, pipelines compartidos y conexiones se quedan.",
+		"upgrade": "Mejorar plan",
+		"dismiss": "Descartar"
 	}
 }

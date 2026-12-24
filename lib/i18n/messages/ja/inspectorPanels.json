@@ -97,7 +97,9 @@
 		"addScene": "シーンを追加",
 		"previous": "前へ",
 		"position": "シーン {current} / {total}",
-		"next": "次へ"
+		"next": "次へ",
+		"previousScene": "前のシーン",
+		"nextScene": "次のシーン"
 	},
 	"templatesBrowser": {
 		"builtIn": "組み込み",
@@ -216,7 +218,8 @@
 			"callouts": "吹き出し",
 			"social": "ソーシャルメディア",
 			"custom": "カスタム"
-		}
+		},
+		"clearSearch": "検索をクリア"
 	},
 	"svgImporter": {
 		"notSvg": "SVG ファイル（.svg）を選択してください",

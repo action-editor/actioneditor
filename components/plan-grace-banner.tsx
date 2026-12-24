@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import type { Feature } from "@/lib/plan/grants";
 import { requestUpgrade } from "@/lib/plan/upgrade-offers";
 
@@ -28,6 +29,8 @@ export function PlanGraceBanner({
 	losing: string[];
 	upgradeFeature: Feature;
 }) {
+	const t = useTranslations("plans.graceBanner");
+	const format = useFormatter();
 	const daysLeft = Math.max(0, Math.ceil((Date.parse(graceUntil) - Date.now()) / DAY_MS));
 	const key = `ec:grace-dismissed:${graceUntil}:${stage(daysLeft)}`;
 	const [hidden, setHidden] = useState(true);
@@ -40,18 +43,20 @@ export function PlanGraceBanner({
 	}, [key]);
 	if (hidden) return null;
 
-	const ends = new Date(graceUntil).toLocaleDateString(undefined, { month: "long", day: "numeric" });
-	const title = reason === "team_ended" ? "Your team plan ended." : "Your plan ended.";
-	const when = daysLeft <= 1 ? "after today" : `in ${daysLeft} days, on ${ends}`;
+	const title = reason === "team_ended" ? t("teamEnded") : t("planEnded");
+	const keep =
+		daysLeft <= 1
+			? t("keepAfterToday")
+			: t("keepUntil", { days: daysLeft, date: format.dateTime(new Date(graceUntil), { month: "long", day: "numeric" }) });
 	return (
 		<div
 			role="status"
 			className="mx-3 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-8/40 bg-amber-9/10 px-3 py-2"
 		>
 			<p className="text-1 text-text-secondary">
-				<span className="font-semibold text-text-primary">{title}</span> You keep Action Editor (Starter){" "}
-				{when}.{losing.length > 0 ? ` Upgrade to keep ${losing.join(", ")}.` : ""} Your files, shared
-				pipelines and connections stay.
+				<span className="font-semibold text-text-primary">{title}</span> {keep}
+				{losing.length > 0 ? ` ${t("upgradeToKeep", { features: format.list(losing, { type: "conjunction" }) })}` : ""}{" "}
+				{t("stays")}
 			</p>
 			<div className="flex items-center gap-2">
 				<button
@@ -59,11 +64,10 @@ export function PlanGraceBanner({
 					onClick={() => requestUpgrade(upgradeFeature)}
 					className="rounded-md bg-amber-9 px-2.5 py-1 text-1 font-semibold text-black hover:bg-amber-10"
 				>
-					Upgrade
+					{t("upgrade")}
 				</button>
 				<button
 					type="button"
-					aria-label="Dismiss"
 					onClick={() => {
 						try {
 							window.localStorage.setItem(key, "1");
@@ -72,7 +76,7 @@ export function PlanGraceBanner({
 					}}
 					className="rounded-md px-2 py-1 text-1 text-text-secondary hover:text-text-primary"
 				>
-					Dismiss
+					{t("dismiss")}
 				</button>
 			</div>
 		</div>

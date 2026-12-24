@@ -23,7 +23,7 @@ import {
 	pickEmptyBackground,
 	type LookIdea,
 } from "./look-ideas";
-import { LOOK_COMPOSE_JOB_ARG, LOOK_PLATE_JOB_ARG, createLookCanvasTemplate, lookComposeTargetFromArgs, templateBindsClipSrc, writePipelineGeneration } from "./look-compose-sync";
+import { LOOK_COMPOSE_JOB_ARG, LOOK_PLATE_JOB_ARG, createLookCanvasTemplate, templateBindsClipSrc, writePipelineGeneration } from "./look-compose-sync";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { normalizePipelineAgent } from "./settings";
 

@@ -97,7 +97,9 @@
 		"addScene": "Adicionar cena",
 		"previous": "Anterior",
 		"position": "Cena {current} de {total}",
-		"next": "Próxima"
+		"next": "Próxima",
+		"previousScene": "Cena anterior",
+		"nextScene": "Próxima cena"
 	},
 	"templatesBrowser": {
 		"builtIn": "Integrado",
@@ -216,7 +218,8 @@
 			"callouts": "Balões",
 			"social": "Redes sociais",
 			"custom": "Personalizados"
-		}
+		},
+		"clearSearch": "Limpar busca"
 	},
 	"svgImporter": {
 		"notSvg": "Selecione um arquivo SVG (.svg)",

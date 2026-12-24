@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isPlaceholderAuthEmail } from "@/lib/auth/app-user";
 import { activeMarketingProviders } from "./providers";
 import { loadMarketingSubscriptions, mergeMarketingOutcome, saveMarketingSubscription } from "./record";
-import type { MarketingContact, MarketingEvent, MarketingProvider, MarketingSubscription } from "./types";
+import type { MarketingContact, MarketingEvent, MarketingProvider } from "./types";
 
 /**
  * Marketing audiences: core announces what happened to a person and every

@@ -26,7 +26,6 @@ import {
 	type MouthKit,
 	type FaceAnchors,
 	CENTERED_ANCHORS,
-	loadMouthKits,
 	resolveKit,
 	loadTalkingObjectAssets,
 	drawTalkingObjectFrame,

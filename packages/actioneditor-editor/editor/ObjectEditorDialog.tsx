@@ -419,7 +419,7 @@ export function ObjectEditorDialog({
 					<h3 className="text-2 font-semibold text-text-primary">
 						{object ? t("editTitle") : t("addTitle")}
 					</h3>
-					<button type="button" onClick={onClose} className="p-1 text-text-muted">
+					<button type="button" onClick={onClose} aria-label={t("close")} className="p-1 text-text-muted">
 						<X size={16} />
 					</button>
 				</div>

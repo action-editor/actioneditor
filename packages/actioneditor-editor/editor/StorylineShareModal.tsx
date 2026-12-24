@@ -134,7 +134,7 @@ export function StorylineShareModal({
 							{t("subtitle", { name: storylineName })}
 						</p>
 					</div>
-					<button type="button" onClick={onClose} className="p-1 rounded-md text-text-muted hover:text-text-primary">
+					<button type="button" onClick={onClose} aria-label={t("close")} className="p-1 rounded-md text-text-muted hover:text-text-primary">
 						<X size={16} />
 					</button>
 				</div>

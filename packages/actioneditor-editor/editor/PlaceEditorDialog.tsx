@@ -119,7 +119,7 @@ export function PlaceEditorDialog({
 				<div className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-4 shadow-xl space-y-3">
 					<div className="flex items-start justify-between">
 						<h3 className="text-2 font-semibold">{place ? t("editTitle") : t("addTitle")}</h3>
-						<button type="button" onClick={onClose} className="p-1 text-text-muted">
+						<button type="button" onClick={onClose} aria-label={t("close")} className="p-1 text-text-muted">
 							<X size={16} />
 						</button>
 					</div>

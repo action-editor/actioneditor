@@ -297,7 +297,7 @@ export function SetEditorDialog({
 								{t("subtitle")}
 							</p>
 						</div>
-						<button type="button" onClick={onClose} className="p-1 rounded-md text-text-muted">
+						<button type="button" onClick={onClose} aria-label={t("close")} className="p-1 rounded-md text-text-muted">
 							<X size={16} />
 						</button>
 					</div>

@@ -12,6 +12,7 @@ import { ThemeScript } from "@/app/theme-script";
 import { AssetRecovery } from "@/components/asset-recovery";
 import { CheckoutHost } from "@/components/checkout-host";
 import { PUBLIC_ENV_GLOBAL, publicEnvScript, publicEnvSnapshot } from "@/lib/env/public-env";
+import { SkipLink } from "@/components/skip-link";
 import { UpgradeRequiredListener } from "@/components/upgrade-required-listener";
 import type { Locale } from "@/lib/i18n/locales";
 import { siteMetadataForHost } from "@/lib/site/metadata";
@@ -161,6 +162,8 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 			<body className="antialiased">
 				{/* The app's text in the request's language (lib/i18n). */}
 				<IntlProvider locale={locale} messages={messages} timeZone={timeZone}>
+					{/* The first Tab stop on every page; it reads its text from the provider above. */}
+					<SkipLink />
 					<SiteLookContext.Provider value={{ logo: look.logo }}>
 						<AppTheme>
 							<ThemeSyncProvider />

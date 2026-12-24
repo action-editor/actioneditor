@@ -15,7 +15,6 @@ import {
 } from "./merge-imports";
 import {
 	firstVideoInTreeOrder,
-	isFolder,
 	sanitizeAndReindexGroups,
 } from "./template-group-tree";
 

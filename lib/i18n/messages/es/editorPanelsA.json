@@ -166,7 +166,8 @@
 		"copyLink": "Copiar enlace",
 		"copyInviteLink": "Copiar el enlace de invitación para {email}",
 		"inviteEmailed": "Invitación enviada por correo a {email}. También puedes copiar su enlace abajo.",
-		"inviteNotEmailed": "No se pudo enviar el correo a {email}. Copia el enlace de invitación de abajo y envíalo tú."
+		"inviteNotEmailed": "No se pudo enviar el correo a {email}. Copia el enlace de invitación de abajo y envíalo tú.",
+		"close": "Cerrar"
 	},
 	"cardsExplorer": {
 		"searchPlaceholder": "Busca en las tarjetas: una palabra, un nombre, un tema",
@@ -864,6 +865,8 @@
 		"noGroups": "No hay grupos de plantillas de video en tus pipelines.",
 		"addToLivestream": "Agregar a la transmisión en vivo",
 		"offSlatePickerTitle": "Pantalla de pausa — se muestra mientras la transmisión está desactivada",
-		"deletePlaylist": "Eliminar playlist"
+		"deletePlaylist": "Eliminar playlist",
+		"moveUp": "Subir",
+		"moveDown": "Bajar"
 	}
 }

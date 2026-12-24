@@ -199,7 +199,8 @@
 		"meshOnHfSaving": "मॉडल आपके स्टोरेज में सहेजा जा रहा है…",
 		"meshOnHfNote": "यह आपके Hugging Face पर TRELLIS से, इसी टैब से बनता है: आपके GPU समय का लगभग एक मिनट, फिर टेक्सचर के लिए कुछ और मिनट। मॉडल {dest} में सहेजे जाने तक Action Editor खुला रखें।",
 		"keepLocal": "इस कंप्यूटर पर रखें",
-		"keptHereNote": "इस कंप्यूटर पर रखा गया: शेयरिंग नहीं, जो हमारी साइट देती है। प्रोसेसिंग आपके Hugging Face पर होती है।"
+		"keptHereNote": "इस कंप्यूटर पर रखा गया: शेयरिंग नहीं, जो हमारी साइट देती है। प्रोसेसिंग आपके Hugging Face पर होती है।",
+		"close": "बंद करें"
 	},
 	"objectShareModal": {
 		"title": "ऑब्जेक्ट शेयर करें",
@@ -209,7 +210,8 @@
 		"failed": "विफल",
 		"linkCopied": "लिंक कॉपी हुआ",
 		"createLink": "शेयर करने लायक लिंक बनाएँ",
-		"removeTitle": "{name} को हटाएँ"
+		"removeTitle": "{name} को हटाएँ",
+		"close": "बंद करें"
 	},
 	"pipelineTeamShareRow": {
 		"failed": "टीम के साथ शेयर नहीं हो सका",
@@ -239,7 +241,8 @@
 		"videos": "वीडियो",
 		"saveFailed": "सेव नहीं हो सका",
 		"saving": "सेव हो रहा है…",
-		"save": "जगह सेव करें"
+		"save": "जगह सेव करें",
+		"close": "बंद करें"
 	},
 	"productLabPanel": {
 		"title": "प्रोडक्ट लैब",
@@ -521,7 +524,9 @@
 			"cloud": "{model} द्वारा योजना, हमारे क्लाउड प्लानर पर।",
 			"outline": "शुरुआती रूपरेखा: यह योजना किसी AI मॉडल ने नहीं लिखी।",
 			"agent": "Action Editor के टूल से एक AI एजेंट द्वारा योजना।"
-		}
+		},
+		"moveUp": "ऊपर ले जाएँ",
+		"moveDown": "नीचे ले जाएँ"
 	},
 	"projectSwitcher": {
 		"justNow": "अभी-अभी",
@@ -667,7 +672,8 @@
 		"failed": "विफल",
 		"linkCopied": "लिंक कॉपी हो गया",
 		"createLink": "शेयर करने योग्य लिंक बनाएं",
-		"removeTitle": "{name} को हटाएं"
+		"removeTitle": "{name} को हटाएं",
+		"close": "बंद करें"
 	},
 	"sourceFilePreviewDialog": {
 		"previous": "पिछला",
@@ -717,7 +723,8 @@
 		"linkRow": "लिंक · {role} · {path}",
 		"revokeLinkTitle": "आमंत्रण लिंक रद्द करें",
 		"linkLabel": "आमंत्रण लिंक",
-		"empty": "अभी कोई सहयोगी नहीं।"
+		"empty": "अभी कोई सहयोगी नहीं।",
+		"close": "बंद करें"
 	},
 	"streetInterviewPanel": {
 		"chosenPhoto": "चुनी गई फ़ोटो",

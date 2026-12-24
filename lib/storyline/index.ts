@@ -15,7 +15,6 @@ import {
 	assertStorylineAccess,
 	canEditStoryline,
 	listAccessibleStorylines,
-	mapStorylineRow,
 	resolvePendingStorylineInvites,
 } from "./access";
 import {
@@ -23,7 +22,6 @@ import {
 	type StorylineSceneDraft,
 	mergeAiContentSettings,
 	parseClipUrls,
-	parseSelectedMap,
 	parseStorylineLayout,
 	pinnedStorylineIdFromSettings,
 	scenesFromGenerationSegments,

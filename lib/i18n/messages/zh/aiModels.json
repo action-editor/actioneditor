@@ -474,6 +474,7 @@
 			"clearCaches": "清除模型缓存",
 			"pausedAfterCrash": "崩溃后已暂停：",
 			"allowAgain": "重新允许此模型"
-		}
+		},
+		"close": "关闭"
 	}
 }

@@ -199,7 +199,8 @@
 		"meshOnHfSaving": "Saving the model to your storage…",
 		"meshOnHfNote": "Made on your Hugging Face with TRELLIS, from this tab: about a minute of your GPU time, then a few minutes more for the texture. Keep Action Editor open until the model is saved to {dest}.",
 		"keepLocal": "Keep on this computer",
-		"keptHereNote": "Kept on this computer: no sharing, which our site serves. Bakes run on your Hugging Face."
+		"keptHereNote": "Kept on this computer: no sharing, which our site serves. Bakes run on your Hugging Face.",
+		"close": "Close"
 	},
 	"objectShareModal": {
 		"title": "Share object",
@@ -209,7 +210,8 @@
 		"failed": "Failed",
 		"linkCopied": "Link copied",
 		"createLink": "Create shareable link",
-		"removeTitle": "Remove {name}"
+		"removeTitle": "Remove {name}",
+		"close": "Close"
 	},
 	"pipelineTeamShareRow": {
 		"failed": "Team share failed",
@@ -239,7 +241,8 @@
 		"videos": "Videos",
 		"saveFailed": "Save failed",
 		"saving": "Saving…",
-		"save": "Save place"
+		"save": "Save place",
+		"close": "Close"
 	},
 	"productLabPanel": {
 		"title": "Product Lab",
@@ -521,7 +524,9 @@
 			"cloud": "Planned by {model}, on our cloud planner.",
 			"outline": "Starter outline: no AI model wrote this plan.",
 			"agent": "Planned by an AI agent through Action Editor's tools."
-		}
+		},
+		"moveUp": "Move up",
+		"moveDown": "Move down"
 	},
 	"projectSwitcher": {
 		"justNow": "just now",
@@ -667,7 +672,8 @@
 		"failed": "Failed",
 		"linkCopied": "Link copied",
 		"createLink": "Create shareable link",
-		"removeTitle": "Remove {name}"
+		"removeTitle": "Remove {name}",
+		"close": "Close"
 	},
 	"sourceFilePreviewDialog": {
 		"previous": "Previous",
@@ -717,7 +723,8 @@
 		"linkRow": "Link · {role} · {path}",
 		"revokeLinkTitle": "Revoke invite link",
 		"linkLabel": "the invite link",
-		"empty": "No collaborators yet."
+		"empty": "No collaborators yet.",
+		"close": "Close"
 	},
 	"streetInterviewPanel": {
 		"chosenPhoto": "Chosen photo",

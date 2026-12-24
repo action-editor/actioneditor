@@ -1,4 +1,3 @@
-import type { AppRequest } from "@/src/web/http";
 import { ensureAccountLibraryId } from "@/lib/account/library";
 import { confirmAccountUpload, MyFilesError, offerAccountUpload } from "@/lib/storage/account";
 import { StorageQuotaError } from "@/lib/storage/quota";
