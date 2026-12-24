@@ -34,7 +34,7 @@ scheduler: one live occupancy per (user, job class), round-robin by `last_served
 after a quantum. `ensureCloudWorker` is keep-alive only. Jobs are claimed
 atomically (`mcp_jobs` `UPDATE … WHERE status='pending'`).
 
-See the local-AI inventory at [`docs/mcp/local-ai-inventory.md`](../docs/mcp/local-ai-inventory.md).
+See the local-AI inventory at [`docs/mcp/local-ai-inventory.md`](../../docs/mcp/local-ai-inventory.md).
 
 ## How it fits together
 
