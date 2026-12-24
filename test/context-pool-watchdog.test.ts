@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { ContextPool } from "../workers/ai-image-video/src/context-pool.mjs";
 import { config } from "../workers/ai-image-video/src/config.mjs";
 import { exitRestartsBox } from "../workers/ai-image-video/src/own-cloud.mjs";
-import { IDLE_CONFIRM_MS, missedPingLimit, noteActiveAnswer, pageKnownIdle } from "../workers/ai-image-video/src/page-active-jobs.mjs";
+import { missedPingLimit } from "../workers/ai-image-video/src/page-active-jobs.mjs";
 
 type Fake = { closed: boolean; contextClosed: number };
 
@@ -115,56 +115,30 @@ test("a busy page that answers its pings late is never closed", async () => {
 	assert.equal(working.state.contextClosed, 0);
 });
 
-test("on a person's own machine a page not known to be idle gets the long allowance", async () => {
-	// The owner's CPU Space, 2026-12-24: a page opened for a waiting job took
-	// it and went silent before any read said "one job"; two missed pings
-	// closed it a minute into the transcription, twice in a row.
+test("on a person's own machine every silent page gets the long allowance", async () => {
+	// The owner's CPU Space, 2026-12-24: a page took a waiting job and went
+	// silent before any read said "one job" (a page just opened, and one that
+	// had sat idle for minutes); two missed pings closed it a minute into the
+	// transcription, nine attempts in ten.
 	const before = process.env.OWN_CLOUD_HOST;
 	process.env.OWN_CLOUD_HOST = "hf_space";
 	try {
 		const p = pool();
-		// Never answered a read, and answered "no jobs" only at its start.
 		const fresh = entry(hungPage);
-		const justOpened = entry(hungPage);
-		noteActiveAnswer(justOpened.entry as never, 0, 1_000);
-		noteActiveAnswer(justOpened.entry as never, 0, 9_000);
-		// Kept answering "no jobs" for over a minute, then hung: idle, short allowance.
-		const idle = entry(hungPage);
-		noteActiveAnswer(idle.entry as never, 0, 1_000);
-		noteActiveAnswer(idle.entry as never, 0, 1_000 + IDLE_CONFIRM_MS);
+		const idle = entry(hungPage, { lastActiveCount: 0 });
 		p.entries.set("fresh", fresh.entry as never);
-		p.entries.set("opened", justOpened.entry as never);
 		p.entries.set("idle", idle.entry as never);
-		for (let i = 0; i < config.maxMissedPings; i++) await p.runHealthCheck(1);
-		assert.equal(idle.state.contextClosed, 1);
-		assert.equal(fresh.state.contextClosed, 0);
-		assert.equal(justOpened.state.contextClosed, 0);
-		for (let i = config.maxMissedPings; i < config.maxMissedPingsBusy; i++) await p.runHealthCheck(1);
-		assert.equal(fresh.state.contextClosed, 1);
-		assert.equal(justOpened.state.contextClosed, 1);
+		for (let i = 1; i < config.maxMissedPingsBusy; i++) assert.equal((await p.runHealthCheck(1)).reaped, 0, `check ${i}`);
+		assert.equal(fresh.state.contextClosed + idle.state.contextClosed, 0);
+		assert.equal((await p.runHealthCheck(1)).reaped, 2);
 	} finally {
 		if (before === undefined) delete process.env.OWN_CLOUD_HOST;
 		else process.env.OWN_CLOUD_HOST = before;
 	}
-});
-
-test("a page that ran a job and then said \"no jobs\" briefly is not yet known idle", () => {
-	const e: Record<string, unknown> = {};
-	noteActiveAnswer(e as never, 1, 0);
-	assert.equal(pageKnownIdle(e as never), false);
-	noteActiveAnswer(e as never, 0, 10_000);
-	noteActiveAnswer(e as never, 0, 20_000);
-	assert.equal(pageKnownIdle(e as never), false);
-	noteActiveAnswer(e as never, 0, 10_000 + IDLE_CONFIRM_MS);
-	assert.equal(pageKnownIdle(e as never), true);
-	// A job again: the idle stretch starts over.
-	noteActiveAnswer(e as never, 2, 200_000);
-	noteActiveAnswer(e as never, 0, 201_000);
-	assert.equal(pageKnownIdle(e as never), false);
-	// Elsewhere (a rented box restarts on exit) the short allowance stays.
-	assert.equal(missedPingLimit(0, 2, 24, { unknownIsBusy: false, knownIdle: false }), 2);
-	assert.equal(missedPingLimit(0, 2, 24, { unknownIsBusy: true, knownIdle: false }), 24);
-	assert.equal(missedPingLimit(0, 2, 24, { unknownIsBusy: true, knownIdle: true }), 2);
+	// A rented box restarts on exit and keeps the short allowance for an idle page.
+	assert.equal(missedPingLimit(0, 2, 24), 2);
+	assert.equal(missedPingLimit(0, 2, 24, { alwaysLong: true }), 24);
+	assert.equal(missedPingLimit(1, 2, 24), 24);
 });
 
 test("a pinned page is never closed by the watchdog", async () => {

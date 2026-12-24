@@ -25,7 +25,7 @@ import { chromium } from "playwright";
 import { chmod, cp, mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { userIdFromAuthorizeUrl } from "./authorize-user.mjs";
-import { missedPingLimit, noteActiveAnswer, pageKnownIdle, readActiveJobs } from "./page-active-jobs.mjs";
+import { missedPingLimit, readActiveJobs } from "./page-active-jobs.mjs";
 import { exitRestartsBox } from "./own-cloud.mjs";
 import { withTimeout } from "./with-timeout.mjs";
 import { chromeIgnoreHttpsErrors } from "./box-guards.mjs";
@@ -152,7 +152,7 @@ export class ContextPool {
 			entry.activeReadError = null;
 			// The last answered count: the watchdog's ping allowance goes by it
 			// while the page is too busy to answer (missedPingLimit).
-			noteActiveAnswer(entry, count);
+			entry.lastActiveCount = count;
 			return count;
 		} catch (e) {
 			// Read as 0 below, which lets close/pack-apply paths proceed. Logged
@@ -513,11 +513,15 @@ export class ContextPool {
 				continue;
 			}
 			e.missedPings = (e.missedPings ?? 0) + 1;
-			// On a host that does not restart its container (a person's own
-			// CPU machine), a page not known to be idle gets the long allowance.
+			// A person's own machine (a host that does not restart its container)
+			// always gets the long allowance. Its page takes a job and holds its
+			// thread within seconds, on a CPU machine before any read has said
+			// "one job": on 2026-12-24 the owner's CPU Space closed such a page a
+			// minute into a transcription, nine attempts in ten, both a page just
+			// opened and one that had sat idle. The cost is a page that really
+			// hangs while idle there: it is closed after the long allowance.
 			const limit = missedPingLimit(e.lastActiveCount, config.maxMissedPings, config.maxMissedPingsBusy, {
-				unknownIsBusy: !exitRestartsBox(),
-				knownIdle: pageKnownIdle(e),
+				alwaysLong: !exitRestartsBox(),
 			});
 			if (e.missedPings === config.maxMissedPings && limit > config.maxMissedPings) {
 				console.warn(
