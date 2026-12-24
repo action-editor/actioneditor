@@ -1,0 +1,18 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+	"name": "io.github.action-editor/action-editor",
+	"title": "Action Editor",
+	"description": "Cut long videos into captioned shorts and edit them on a timeline. 350+ tools, with a free account.",
+	"websiteUrl": "https://actioneditor.com",
+	"repository": {
+		"url": "https://github.com/action-editor/actioneditor",
+		"source": "github"
+	},
+	"version": "0.2.0",
+	"remotes": [
+		{
+			"type": "streamable-http",
+			"url": "https://www.actioneditor.com/api/mcp"
+		}
+	]
+}

@@ -1,23 +1,37 @@
 name: Publish to the MCP Registry
 
-# Lists the agent bridge (bridge/, `action-editor-mcp` on npm) in the official
-# MCP Registry (registry.modelcontextprotocol.io) from its record,
-# bridge/server.json. The registry keeps the record only: it reads the package
-# from npm and takes a record whose name is the `mcpName` of that version
-# there, so the version has to be on npm first (bridge/build.mjs has the
-# release steps).
+# Lists Action Editor in the official MCP Registry
+# (registry.modelcontextprotocol.io). There are two records, and a run
+# publishes the one it is asked for:
 #
-# Not part of CI, and it never runs by itself: run it by hand after the npm
-# publish (Actions → Publish to the MCP Registry → Run workflow). It signs in
-# as this repository with GitHub's own token for a run (OIDC), so there is no
-# secret to keep and no person signs in: the registry gives a repository the
-# names under io.github.<its owner>/. Only main publishes, so the record that
-# is listed is the one on main.
+#   bridge  bridge/server.json: the agent bridge, `action-editor-mcp` on npm.
+#           The registry reads the package from npm and takes a record whose
+#           name is the `mcpName` of that version there, so the version has
+#           to be on npm first (bridge/build.mjs has the release steps).
+#   hosted  server.json: the account's MCP on the project's own site
+#           (/api/mcp there). An address only, no package. Its version is the
+#           one that server gives for itself (SERVER_INFO in
+#           app/api/mcp/route.ts).
+#
+# Not part of CI, and it never runs by itself: run it by hand (Actions →
+# Publish to the MCP Registry → Run workflow) after the npm publish, or after
+# the hosted record changes. It signs in as this repository with GitHub's own
+# token for a run (OIDC), so there is no secret to keep and no person signs
+# in: the registry gives a repository the names under io.github.<its owner>/.
+# Only main publishes, so the record that is listed is the one on main.
 #
 # A version's record cannot be changed once the registry has it: a correction
 # is a new version.
 on:
   workflow_dispatch:
+    inputs:
+      record:
+        description: "Which record to publish"
+        type: choice
+        default: bridge
+        options:
+          - bridge
+          - hosted
 
 permissions:
   contents: read
@@ -29,7 +43,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish bridge/server.json
+    name: Publish the ${{ inputs.record }} record
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -38,6 +52,7 @@ jobs:
       # before it runs: change the tag on purpose when upgrading, never to
       # the moving "latest" address.
       MCP_PUBLISHER_VERSION: v1.8.41
+      RECORD: ${{ inputs.record == 'hosted' && 'server.json' || 'bridge/server.json' }}
 
     steps:
       - name: Checkout
@@ -63,53 +78,97 @@ jobs:
       - name: Check the record
         run: |
           set -euo pipefail
-          record="$(jq -r '.name' bridge/server.json)"
-          named="$(jq -r '.mcpName' bridge/package.json)"
-          if [ "$record" != "$named" ]; then
-            echo "::error::bridge/server.json is named \"$record\" and bridge/package.json says \"$named\" (mcpName)."
-            exit 1
+          echo "Record: $RECORD ($(jq -r '.name + " " + .version' "$RECORD"))"
+          if [ "$RECORD" = "bridge/server.json" ]; then
+            record="$(jq -r '.name' "$RECORD")"
+            named="$(jq -r '.mcpName' bridge/package.json)"
+            if [ "$record" != "$named" ]; then
+              echo "::error::bridge/server.json is named \"$record\" and bridge/package.json says \"$named\" (mcpName)."
+              exit 1
+            fi
           fi
-          "$RUNNER_TEMP/mcp-publisher" validate bridge/server.json
+          "$RUNNER_TEMP/mcp-publisher" validate "$RECORD"
 
       # A version published a moment ago can take a minute to show. Before the
-      # sign-in, so the wait does not use up the sign-in's few minutes.
-      - name: Wait for the version on npm
+      # sign-in, so the wait does not use up the sign-in's few minutes. A
+      # record with no npm package (the hosted one) has nothing to wait for.
+      - name: Wait for the record's npm versions
         timeout-minutes: 6
         run: |
           set -euo pipefail
-          record="$(jq -r '.name' bridge/server.json)"
-          package="$(jq -r '.packages[0].identifier' bridge/server.json)"
-          version="$(jq -r '.packages[0].version' bridge/server.json)"
-          url="https://registry.npmjs.org/${package}/${version}"
-          while true; do
-            code="$(curl --silent --show-error --location --output "$RUNNER_TEMP/npm.json" --write-out '%{http_code}' "$url" || echo 000)"
-            if [ "$code" = "200" ]; then break; fi
-            if [ "$code" != "404" ]; then
-              echo "::error::npm answered HTTP $code for $url"
+          record="$(jq -r '.name' "$RECORD")"
+          jq -r '.packages // [] | .[] | select(.registryType == "npm") | .identifier + " " + .version' "$RECORD" > "$RUNNER_TEMP/npm-packages.txt"
+          if [ ! -s "$RUNNER_TEMP/npm-packages.txt" ]; then
+            echo "No npm package in this record."
+            exit 0
+          fi
+          while read -r package version; do
+            url="https://registry.npmjs.org/${package}/${version}"
+            while true; do
+              code="$(curl --silent --show-error --location --output "$RUNNER_TEMP/npm.json" --write-out '%{http_code}' "$url" || echo 000)"
+              if [ "$code" = "200" ]; then break; fi
+              if [ "$code" != "404" ]; then
+                echo "::error::npm answered HTTP $code for $url"
+                exit 1
+              fi
+              echo "$package@$version is not on npm yet: publish it first (bridge/build.mjs has the steps). Looking again in 15 s."
+              sleep 15
+            done
+            named="$(jq -r '.mcpName // ""' "$RUNNER_TEMP/npm.json")"
+            if [ "$named" != "$record" ]; then
+              echo "::error::$package@$version on npm names \"$named\" as its MCP server, and the record is \"$record\". The registry would refuse it: the name has to be in that version's package.json (mcpName)."
               exit 1
             fi
-            echo "$package@$version is not on npm yet: publish it first (bridge/build.mjs has the steps). Looking again in 15 s."
-            sleep 15
-          done
-          named="$(jq -r '.mcpName // ""' "$RUNNER_TEMP/npm.json")"
-          if [ "$named" != "$record" ]; then
-            echo "::error::$package@$version on npm names \"$named\" as its MCP server, and the record is \"$record\". The registry would refuse it: the name has to be in that version's package.json (mcpName)."
-            exit 1
+            echo "$package@$version is on npm and names $record."
+          done < "$RUNNER_TEMP/npm-packages.txt"
+
+      # The registry does not look at a hosted address, and a record cannot be
+      # corrected afterwards: an address that does not answer as an MCP server
+      # stops the run here. A record with no address (the bridge's) has
+      # nothing to ask.
+      - name: Ask the record's hosted addresses who they are
+        run: |
+          set -euo pipefail
+          version="$(jq -r '.version' "$RECORD")"
+          jq -r '.remotes // [] | .[] | .url' "$RECORD" > "$RUNNER_TEMP/remotes.txt"
+          if [ ! -s "$RUNNER_TEMP/remotes.txt" ]; then
+            echo "No hosted address in this record."
+            exit 0
           fi
-          echo "$package@$version is on npm and names $record."
+          hello='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"publish-mcp","version":"1"}}}'
+          while read -r url; do
+            code="$(curl --silent --show-error --max-time 30 --request POST --header 'Content-Type: application/json' --header 'Accept: application/json, text/event-stream' --data "$hello" --output "$RUNNER_TEMP/hello.txt" --write-out '%{http_code}' "$url" || echo 000)"
+            if [ "$code" != "200" ]; then
+              echo "::error::$url answered HTTP $code to an MCP initialize, not 200."
+              exit 1
+            fi
+            # The answer is one JSON object, or the same object on an event stream's last data line.
+            said="$( (grep '^data:' "$RUNNER_TEMP/hello.txt" | tail -n 1 | sed 's/^data: *//') || true)"
+            if [ -z "$said" ]; then said="$(cat "$RUNNER_TEMP/hello.txt")"; fi
+            name="$(jq -r '.result.serverInfo.name // ""' <<<"$said" 2>/dev/null || true)"
+            serves="$(jq -r '.result.serverInfo.version // ""' <<<"$said" 2>/dev/null || true)"
+            if [ -z "$name" ]; then
+              echo "::error::$url did not answer as an MCP server (no serverInfo in its answer)."
+              exit 1
+            fi
+            echo "$url is \"$name\" $serves."
+            if [ "$serves" != "$version" ]; then
+              echo "::warning::The record says version $version and $url gives $serves. Publish the site first if the record is ahead of it."
+            fi
+          done < "$RUNNER_TEMP/remotes.txt"
 
       - name: Sign in to the registry as this repository
         run: '"$RUNNER_TEMP/mcp-publisher" login github-oidc'
 
       - name: Publish the record
-        run: '"$RUNNER_TEMP/mcp-publisher" publish bridge/server.json'
+        run: '"$RUNNER_TEMP/mcp-publisher" publish "$RECORD"'
 
       - name: Read the record back from the registry
         run: |
           set -euo pipefail
-          record="$(jq -r '.name' bridge/server.json)"
-          version="$(jq -r '.version' bridge/server.json)"
+          record="$(jq -r '.name' "$RECORD")"
+          version="$(jq -r '.version' "$RECORD")"
           path="$(jq -rn --arg name "$record" --arg version "$version" '"/v0.1/servers/" + ($name | @uri) + "/versions/" + ($version | @uri)')"
           curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --output "$RUNNER_TEMP/listed.json" "https://registry.modelcontextprotocol.io${path}"
-          jq '{name: .server.name, version: .server.version, packages: [.server.packages[]? | .registryType + " " + .identifier + "@" + .version], registry: ._meta}' "$RUNNER_TEMP/listed.json"
+          jq '{name: .server.name, version: .server.version, packages: [.server.packages[]? | .registryType + " " + .identifier + "@" + .version], remotes: [.server.remotes[]? | .type + " " + .url], registry: ._meta}' "$RUNNER_TEMP/listed.json"
           echo "Listed: \`$record\` $version" >> "$GITHUB_STEP_SUMMARY"

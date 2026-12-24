@@ -239,24 +239,60 @@ test("the bridge's version and name are the same in its package file, its progra
 	assert.ok(record.description.length <= 100, `${record.description.length} characters`);
 });
 
-test("the workflow that lists the bridge in the MCP Registry runs only by hand, on main, with a pinned tool whose signature is checked", () => {
+test("the workflow that lists Action Editor in the MCP Registry runs only by hand, on main, with a pinned tool whose signature is checked", () => {
 	const workflow = src(".github/workflows/publish-mcp.yml");
 	// Nothing starts it but a person: no push, tag, schedule or other workflow.
-	assert.match(workflow, /\non:\n {2}workflow_dispatch:\n\npermissions:/);
+	assert.match(workflow, /\non:\n {2}workflow_dispatch:\n {4}inputs:\n {6}record:\n/);
 	assert.doesNotMatch(workflow, /\n {2}(push|pull_request|pull_request_target|schedule|workflow_run|release):/);
 	assert.ok(workflow.includes("github.ref == 'refs/heads/main'"));
 	// It signs in as the repository: no secret, and no more than it needs.
 	assert.match(workflow, /\npermissions:\n {2}contents: read\n {2}id-token: write[^\n]*\n\n/);
 	assert.doesNotMatch(workflow, /secrets\./);
 	assert.ok(workflow.includes("login github-oidc"));
-	// The tool is one named release, checked before it runs, and it publishes the bridge's record.
+	// The tool is one named release, checked before it runs.
 	assert.match(workflow, /MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+\n/);
 	assert.doesNotMatch(workflow, /releases\/latest/);
 	assert.ok(workflow.indexOf("cosign verify-blob") < workflow.indexOf("tar -xzf"));
-	assert.ok(workflow.includes("publish bridge/server.json"));
-	// The record's first package is the one the wait step looks up on npm.
-	const record = JSON.parse(src("bridge/server.json")) as { packages: Array<{ registryType: string }> };
-	assert.equal(record.packages[0]?.registryType, "npm");
+	// A run publishes one of the two records, each from its own file.
+	assert.match(workflow, /\n {8}options:\n {10}- bridge\n {10}- hosted\n/);
+	assert.ok(workflow.includes("inputs.record == 'hosted' && 'server.json' || 'bridge/server.json'"));
+	assert.ok(workflow.includes('publish "$RECORD"'));
+	// The bridge's record names one npm package, which the wait step looks up; the hosted one names an address.
+	const bridge = JSON.parse(src("bridge/server.json")) as { packages: Array<{ registryType: string }>; remotes?: unknown };
+	assert.deepEqual(bridge.packages.map((entry) => entry.registryType), ["npm"]);
+	assert.equal(bridge.remotes, undefined);
+});
+
+test("the hosted server's MCP Registry record gives the address, name and version that the server gives for itself", () => {
+	const record = JSON.parse(src("server.json")) as {
+		name: string;
+		title: string;
+		description: string;
+		version: string;
+		repository: { url: string; source: string };
+		packages?: unknown;
+		remotes: Array<{ type: string; url: string }>;
+	};
+	const bridge = JSON.parse(src("bridge/server.json")) as { name: string };
+	const home = src("lib/site/project-home.ts");
+	// A name of its own beside the bridge's, both under the names the registry gives this repository's owner.
+	assert.ok(home.includes(`export const PROJECT_REPOSITORY = "${record.repository.url}";`));
+	const owner = /^https:\/\/github\.com\/([^/]+)\/[^/]+$/.exec(record.repository.url)?.[1];
+	const [namespace, serverName] = record.name.split("/");
+	assert.equal(namespace, `io.github.${owner}`);
+	assert.equal(bridge.name.split("/")[0], namespace);
+	assert.notEqual(record.name, bridge.name);
+	// What the server answers to `initialize`. A new version there is a new record: change both, then
+	// publish it (Actions → Publish to the MCP Registry → hosted).
+	assert.ok(
+		src("app/api/mcp/route.ts").includes(`const SERVER_INFO = { name: "${serverName}", title: "${record.title}", version: "${record.version}" };`),
+		"server.json and SERVER_INFO in app/api/mcp/route.ts give the same name, title and version",
+	);
+	// An address on the project's own site, and no package.
+	const site = /const BUILT_IN = "(https:\/\/[^"]+)";/.exec(home)?.[1];
+	assert.deepEqual(record.remotes, [{ type: "streamable-http", url: `${site}/api/mcp` }]);
+	assert.equal(record.packages, undefined);
+	assert.ok(record.description.length <= 100, `${record.description.length} characters`);
 });
 
 test("the page answers the app's calls with the same runner, one result each, and stops them when switched off", async () => {
