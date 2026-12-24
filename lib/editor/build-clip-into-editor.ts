@@ -130,6 +130,36 @@ export async function buildClipIntoEditor(
 		});
 	}
 
+	// ── A clip that opens or ends on a few frames of another shot holds the
+	// picture next to them (Clip.holdPicture). Every clip of this footage gets
+	// it: the whole-picture layout adds a blurred copy behind. ──
+	const hold = opts.reframeResult?.holdPicture;
+	if (hold && clipId) {
+		const { useProjectStore } = await import(
+			"@/packages/actioneditor-editor/stores/project-store"
+		);
+		const project = useProjectStore.getState().project;
+		const mediaId = project.timeline.tracks
+			.flatMap((track) => track.clips)
+			.find((clip) => clip.id === clipId)?.mediaId;
+		if (mediaId) {
+			useProjectStore.setState({
+				project: {
+					...project,
+					timeline: {
+						...project.timeline,
+						tracks: project.timeline.tracks.map((track) => ({
+							...track,
+							clips: track.clips.map((clip) =>
+								clip.mediaId === mediaId ? { ...clip, holdPicture: hold } : clip,
+							),
+						})),
+					},
+				},
+			});
+		}
+	}
+
 	// ── Intro/outro segments (Feature 6) — compose [intro]+[main]+[outro] ──
 	let segDurations = { introDuration: 0, mainDuration: opts.endSec - opts.startSec, outroDuration: 0 };
 	const wantsSegments =

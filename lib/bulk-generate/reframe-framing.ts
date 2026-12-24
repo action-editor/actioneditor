@@ -99,5 +99,8 @@ export function describeFraming(f: ReframeFraming): string {
 	const talking = s.talking
 		? ` ${s.talking} of them framed on whoever is talking, from the file's index.`
 		: " The file has no who-is-talking data, so each shot was framed from the faces found.";
-	return `${f.ratio}: ${s.shots} shot${s.shots === 1 ? "" : "s"}: ${parts.join(", ")}.${talking}${found}`;
+	const closer = s.closer
+		? ` ${s.closer} moved in closer on someone far from the camera.`
+		: "";
+	return `${f.ratio}: ${s.shots} shot${s.shots === 1 ? "" : "s"}: ${parts.join(", ")}.${talking}${closer}${found}`;
 }

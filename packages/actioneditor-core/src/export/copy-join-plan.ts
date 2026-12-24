@@ -210,6 +210,7 @@ function clipReason(project: Project, track: Track, clip: Clip): string | null {
   const speed = clip.speed ?? 1;
   if (!near(speed, 1)) return "its speed is changed";
   if (clip.reversed) return "it plays backwards";
+  if (clip.holdPicture) return "its picture is held at an end";
   if (clip.effects?.some((e) => e.enabled !== false)) return "it has an effect";
   if (clip.keyframes?.length) return "it is animated";
   if (clip.emphasisAnimation) return "it is animated";

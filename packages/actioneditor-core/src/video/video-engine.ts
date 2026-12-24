@@ -80,6 +80,7 @@ import {
   type TransitionEngine,
 } from "./transition-engine";
 import type { MaskEngine } from "./mask-engine";
+import { parkVideoOn, type SeekableVideo, type VideoSeekState } from "./video-element-seek";
 import { ColorGradingEngine } from "./color-grading-engine";
 import {
   applyColorGrading,
@@ -218,7 +219,7 @@ export class VideoEngine {
   private useParallelDecoding = true;
   private videoElementCache: Map<
     string,
-    { video: HTMLVideoElement; url: string }
+    { video: HTMLVideoElement; url: string; seek: VideoSeekState }
   > = new Map();
 
   private gpuCompositor: GPUCompositor | null = null;
@@ -622,59 +623,22 @@ export class VideoEngine {
         setTimeout(() => reject(new Error("Video load timeout")), 25_000);
       });
 
-      cached = { video, url };
+      cached = { video, url, seek: { frameMisses: 0 } };
       this.videoElementCache.set(mediaId, cached);
     }
 
     const { video } = cached;
 
-    // Wait for the seek to the requested time to actually complete. Seeking deep
-    // into a long source (e.g. a clip ~1h into a 2h video) can take well over a
-    // second on the first frame, so allow a generous window. Critically, we only
-    // proceed once the `seeked` event has fired AND the element has decoded frame
-    // data at (approximately) the target time — otherwise we'd draw a stale or
-    // blank frame and silently ship black video.
-    //
-    // The `seeked` listener is registered BEFORE assigning `currentTime` so a
-    // fast seek can't fire (and be missed) before we're listening.
-    const SEEK_TIMEOUT_MS = 15_000;
-    const SEEK_TOLERANCE_S = 0.1; // ~3 frames @ 30fps
-    const seekCompleted = await new Promise<boolean>((resolve) => {
-      let resolved = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const finish = (ok: boolean) => {
-        if (resolved) return;
-        resolved = true;
-        video.removeEventListener("seeked", onSeeked);
-        if (timer) clearTimeout(timer);
-        resolve(ok);
-      };
-      const onSeeked = () => finish(true);
-      video.addEventListener("seeked", onSeeked);
-      // Already parked at (near) the target with frame data — no seek needed.
-      if (video.readyState >= 2 && Math.abs(video.currentTime - time) < 0.05) {
-        finish(true);
-        return;
-      }
-      timer = setTimeout(() => finish(false), SEEK_TIMEOUT_MS);
-      // Kick off the seek now that the listener is registered.
-      video.currentTime = time;
-    });
-
-    // Treat as a failure (return null, never draw) if the seek timed out, the
-    // element still has no decoded frame data, OR it landed at the wrong time.
-    // The last case is the silent-black bug: `seeked` can fire with a stale
-    // currentTime, which previously drew a black/stale frame that counted as a
-    // successful decode. The caller treats a null decode as a tracked failure.
-    if (
-      !seekCompleted ||
-      video.readyState < 2 ||
-      Math.abs(video.currentTime - time) > SEEK_TOLERANCE_S
-    ) {
+    // Seek, and wait for the picture of that moment to be the one a draw reads
+    // (video-element-seek.ts). Anything else is a failure (return null, never
+    // draw): a stale or blank frame that counted as decoded is how black and
+    // repeated frames were shipped. The caller tracks a null decode as a failure.
+    const outcome = await parkVideoOn(video as unknown as SeekableVideo, time, cached.seek);
+    if (outcome !== "ok") {
       console.warn(
         `[VideoEngine] Video-element seek to ${time.toFixed(2)}s did not complete ` +
-          `(readyState=${video.readyState}, currentTime=${video.currentTime.toFixed(2)}s, ` +
-          `completed=${seekCompleted}) — returning null frame`,
+          `(${outcome}, readyState=${video.readyState}, currentTime=${video.currentTime.toFixed(2)}s) ` +
+          "— returning null frame",
       );
       return null;
     }
@@ -2359,10 +2323,17 @@ export class VideoEngine {
   private createClipRenderInfo(clip: Clip, time: number): VideoClipRenderInfo {
     const clipLocalTime = time - clip.startTime;
 
+    // A clip that opens or ends on a few frames of another shot holds the
+    // picture next to them instead (Clip.holdPicture). Only the picture: the
+    // transform and effects below keep the real time.
+    const hold = clip.holdPicture;
+    const pictureTime = hold
+      ? Math.min(Math.max(clipLocalTime, hold.until ?? 0), hold.from ?? Number.POSITIVE_INFINITY)
+      : clipLocalTime;
     const speedEngine = getSpeedEngine();
     const sourceTime =
       clip.inPoint +
-      speedEngine.getSourceTimeAtPlaybackTime(clip.id, clipLocalTime);
+      speedEngine.getSourceTimeAtPlaybackTime(clip.id, pictureTime);
 
     const animatedTransform = this.getAnimatedTransform(clip, clipLocalTime);
     const animatedEffects = this.getAnimatedEffects(clip, clipLocalTime);

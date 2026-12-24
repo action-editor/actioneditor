@@ -7,10 +7,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	FAR_FACE_SHARE,
+	MAX_PUNCH_IN,
+	edgeSlivers,
 	findCuts,
 	frameDifference,
 	movementOutsideCentre,
 	planShots,
+	punchInFor,
 	summarizeShots,
 	type ShotFace,
 } from "../packages/actioneditor-core/src/ai/reframe-shots";
@@ -363,4 +367,115 @@ test("a shot nobody was found in shows the whole picture when what moves is at t
 		sourceWidth: 1920,
 	});
 	assert.equal(still.shots[0].mode, "center");
+});
+
+test("a cut a few frames from a clip's start or end marks a sliver of another shot", () => {
+	// 47 s at 30 a second: a cut on frame 4, one mid-clip, and one 5 frames before the end.
+	assert.deepEqual(edgeSlivers([4, 728, 1410], 1415, 30), { leadFrame: 4, tailFrame: 1410 });
+	// Cuts well inside the clip are ordinary shots.
+	assert.deepEqual(edgeSlivers([300, 728], 1415, 30), { leadFrame: null, tailFrame: null });
+	// Two cuts in the opening frames are quick cutting, not a sliver.
+	assert.equal(edgeSlivers([3, 9], 1415, 30).leadFrame, null);
+	// A clip too short to have a sliver and a shot.
+	assert.equal(edgeSlivers([4], 40, 30).leadFrame, null);
+});
+
+test("the window moves in on one far person, by one amount for the shot, and never past its limit", async () => {
+	assert.equal(punchInFor(235, 720), 1);
+	assert.equal(punchInFor(0, 720), 1);
+	assert.ok(Math.abs(punchInFor(86.4, 720) - FAR_FACE_SHARE / 0.12) < 1e-9);
+	assert.equal(punchInFor(62, 720), MAX_PUNCH_IN);
+
+	// A wide shot (1280×720): a seated speaker with a 41×62 face at the right.
+	const { AutoReframeEngine, DEFAULT_REFRAME_SETTINGS } = await import("../packages/actioneditor-core/src/ai/auto-reframe-engine");
+	// biome-ignore lint/suspicious/noExplicitAny: the test fills the engine's caches the way an analysis does
+	const engine = new AutoReframeEngine() as any;
+	engine.sampleCache = samplesOf(600, () => [{ x: 893, y: 171, width: 41, height: 62, confidence: 0.9 }]);
+	engine.cutFrameCache = [];
+	engine.signatureCache = engine.sampleCache.map(() => null);
+	engine.hintCache = null;
+	engine.indexedTextCache = null;
+	const settings = { ...DEFAULT_REFRAME_SETTINGS, followSubject: true };
+	const out = await engine.computeShotKeyframes(1280, 720, { ratio: 9 / 16 }, settings, 600, 30);
+	const widths = new Set(out.keyframes.map((k: { cropWidth: number }) => k.cropWidth));
+	assert.deepEqual([...widths], [300]);
+	const first = out.keyframes[0] as { cropX: number; cropY: number; cropWidth: number; cropHeight: number };
+	assert.equal(first.cropHeight, 533);
+	// The face's centre (913.5) is in the middle third of the window, and the window is inside the picture.
+	const across = (913.5 - first.cropX) / first.cropWidth;
+	assert.ok(across >= 1 / 3 - 0.01 && across <= 2 / 3 + 0.01, `face ${across.toFixed(2)} across the window`);
+	assert.ok(first.cropY >= 0 && first.cropY + first.cropHeight <= 720);
+	assert.ok(first.cropY <= 171 && first.cropY + first.cropHeight >= 233);
+	assert.equal(out.shots.closer, 1);
+	assert.equal(out.jitterScore, 0);
+
+	// Text the smaller window would cut or have to widen for: the shot keeps the full window.
+	engine.indexedTextCache = [1, 5, 9].map((time) => ({ time, x: 640, y: 400, width: 380, height: 60, confidence: 0.9 }));
+	const withText = await engine.computeShotKeyframes(1280, 720, { ratio: 9 / 16 }, settings, 600, 30);
+	assert.equal(withText.keyframes[0].cropWidth, 405);
+	assert.equal(withText.shots.closer, undefined);
+
+	// A close-up is left as it is.
+	engine.indexedTextCache = null;
+	engine.sampleCache = samplesOf(600, () => [{ x: 710, y: 90, width: 160, height: 226, confidence: 0.9 }]);
+	const close = await engine.computeShotKeyframes(1280, 720, { ratio: 9 / 16 }, settings, 600, 30);
+	assert.equal(close.keyframes[0].cropWidth, 405);
+});
+
+test("a clip that opens on a sliver of another shot is told to hold the picture", async () => {
+	const { AutoReframeEngine, DEFAULT_REFRAME_SETTINGS } = await import("../packages/actioneditor-core/src/ai/auto-reframe-engine");
+	// biome-ignore lint/suspicious/noExplicitAny: the test fills the engine's caches the way an analysis does
+	const engine = new AutoReframeEngine() as any;
+	engine.sampleCache = samplesOf(600, () => [{ x: 710, y: 90, width: 160, height: 226, confidence: 0.9 }]);
+	engine.cutFrameCache = [4];
+	engine.signatureCache = engine.sampleCache.map(() => null);
+	engine.hintCache = null;
+	engine.indexedTextCache = null;
+	const settings = { ...DEFAULT_REFRAME_SETTINGS, followSubject: true };
+	const out = await engine.computeShotKeyframes(1280, 720, { ratio: 9 / 16 }, settings, 600, 30);
+	assert.equal(out.shots.shots, 1);
+	assert.deepEqual(out.holdPicture, { until: 4 / 30 });
+	engine.cutFrameCache = [300];
+	const plain = await engine.computeShotKeyframes(1280, 720, { ratio: 9 / 16 }, settings, 600, 30);
+	assert.equal(plain.holdPicture, undefined);
+});
+
+test("the framing note says when a shot moved in closer", () => {
+	const note = describeFraming({
+		ratio: "9:16",
+		layout: "followed",
+		shots: { shots: 2, face: 2, people: 0, whole: 0, center: 0, talking: 2, wholeShare: 0, closer: 1 },
+	} as never);
+	assert.match(note, /1 moved in closer on someone far from the camera\./);
+});
+
+test("a clip told to hold its picture shows the frame next to the sliver, at either end", async () => {
+	const { VideoEngine } = await import("../packages/actioneditor-core/src/video/video-engine");
+	// biome-ignore lint/suspicious/noExplicitAny: reads the engine's own source-time rule
+	const engine = new VideoEngine() as any;
+	const clip = {
+		id: "held-clip",
+		mediaId: "m",
+		trackId: "t",
+		startTime: 2,
+		duration: 10,
+		inPoint: 100,
+		outPoint: 110,
+		effects: [],
+		audioEffects: [],
+		transform: { position: { x: 0, y: 0 }, scale: { x: 1, y: 1 }, rotation: 0, anchor: { x: 0.5, y: 0.5 }, opacity: 1 },
+		volume: 1,
+		keyframes: [],
+		holdPicture: { until: 4 / 30, from: 9.8 },
+	};
+	const at = (time: number) => engine.createClipRenderInfo(clip, time).sourceTime as number;
+	// Timeline 2.0 s is the clip's first frame: the picture is the one 4 frames in.
+	assert.ok(Math.abs(at(2) - (100 + 4 / 30)) < 1e-9);
+	assert.ok(Math.abs(at(2 + 2 / 30) - (100 + 4 / 30)) < 1e-9);
+	// Past the sliver the picture runs as usual.
+	assert.ok(Math.abs(at(5) - 103) < 1e-9);
+	// And the last frames hold the picture before the tail sliver.
+	assert.ok(Math.abs(at(11.95) - 109.8) < 1e-9);
+	const plain = { ...clip, id: "plain-clip", holdPicture: undefined };
+	assert.ok(Math.abs((engine.createClipRenderInfo(plain, 2).sourceTime as number) - 100) < 1e-9);
 });

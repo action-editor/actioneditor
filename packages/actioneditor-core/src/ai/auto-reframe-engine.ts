@@ -1,3 +1,5 @@
+import { PUNCH_IN_SIDE_MARGIN } from "./reframe-shots";
+
 export type AspectRatioPreset =
   | "16:9"
   | "9:16"
@@ -352,6 +354,12 @@ export interface ReframeResult {
   faceDetector?: string;
   /** Share of the looked-at frames with a face on them. */
   faceShare?: number;
+  /**
+   * The clip opens or ends on a few frames of another shot (reframe-shots.ts
+   * edgeSlivers). Seconds from the clip's start: before `until` the picture to
+   * show is the one at `until`, after `from` the one at `from`.
+   */
+  holdPicture?: { until?: number; from?: number };
 }
 
 type ProgressCallback = (progress: number, message: string) => void;
@@ -712,6 +720,7 @@ export class AutoReframeEngine {
       jitterScore: computed.jitterScore,
       jittery,
       shots: computed.shots,
+      ...(computed.holdPicture ? { holdPicture: computed.holdPicture } : {}),
       faceDetector: this.faceDetector?.name,
       faceShare: samples.length ? withFace / samples.length : 0,
     };
@@ -765,8 +774,9 @@ export class AutoReframeEngine {
     keyframes: ReframeKeyframe[];
     jitterScore: number;
     shots: import("./reframe-shots").ShotSummary;
+    holdPicture?: { until?: number; from?: number };
   }> {
-    const { planShots, summarizeShots } = await import("./reframe-shots");
+    const { planShots, summarizeShots, edgeSlivers, punchInFor } = await import("./reframe-shots");
     const sourceRatio = sourceWidth / sourceHeight;
     const cropHeight = sourceRatio > targetConfig.ratio ? sourceHeight : sourceWidth / targetConfig.ratio;
     const cropWidth = sourceRatio > targetConfig.ratio ? sourceHeight * targetConfig.ratio : sourceWidth;
@@ -789,10 +799,26 @@ export class AutoReframeEngine {
     let jitterSum = 0;
     let jitterFrames = 0;
     for (const shot of plan.shots) {
-      const keyframes: ReframeKeyframe[] = [];
-      const textByFrame: Array<import("./text-region-detector").TextRegion[] | undefined> = [];
+      let keyframes: ReframeKeyframe[] = [];
+      let textByFrame: Array<import("./text-region-detector").TextRegion[] | undefined> = [];
       let lastCropX = 0;
       let lastCropY = 0;
+      // One person who is far away: the window moves in on them, by the same
+      // amount for the whole shot so its size never changes inside one.
+      const faceHeights: number[] = [];
+      if (shot.mode === "face") {
+        for (let i = shot.startFrame; i < shot.endFrame; i++) {
+          const subject = plan.subjects[i];
+          if (subject) faceHeights.push(subject.height);
+        }
+      }
+      faceHeights.sort((a, b) => a - b);
+      let punchIn = faceHeights.length ? punchInFor(faceHeights[faceHeights.length >> 1], cropHeight) : 1;
+      for (let attempt = 0; attempt < 2; attempt++) {
+      keyframes = [];
+      textByFrame = [];
+      lastCropX = 0;
+      lastCropY = 0;
       // Text read anywhere in the shot is kept in view for all of it: text on
       // a shirt or a wall is read on some stills and missed on others, and a
       // window that makes room for it only when it is read hops about.
@@ -820,6 +846,7 @@ export class AutoReframeEngine {
           sourceWidth, sourceHeight, targetConfig.ratio,
           faces, settings, lastCropX, lastCropY,
           activeTextRegions,
+          punchIn,
         );
         lastCropX = crop.x;
         lastCropY = crop.y;
@@ -832,6 +859,15 @@ export class AutoReframeEngine {
         });
         if (i % 30 === 0) onShare?.(i / totalFrames);
       }
+      // Moving in must not cost the shot its text: when the smaller window
+      // had to widen for text or cut it, the shot keeps the full window.
+      if (punchIn > 1 && keyframes.some((kf) => kf.textExpanded || kf.textClipped)) {
+        punchIn = 1;
+        continue;
+      }
+      break;
+      }
+      if (punchIn > 1) shot.punchIn = punchIn;
       const settled = shot.mode === "whole"
         ? keyframes
         : this.refitTextAfterSmoothing(
@@ -842,10 +878,21 @@ export class AutoReframeEngine {
       jitterFrames += settled.length;
       for (const kf of settled) smoothed.push(kf);
     }
+    const slivers = settings.followSubject
+      ? edgeSlivers(this.cutFrameCache, totalFrames, frameRate)
+      : { leadFrame: null, tailFrame: null };
+    const holdPicture =
+      slivers.leadFrame !== null || slivers.tailFrame !== null
+        ? {
+            ...(slivers.leadFrame !== null ? { until: slivers.leadFrame / frameRate } : {}),
+            ...(slivers.tailFrame !== null ? { from: (slivers.tailFrame - 1) / frameRate } : {}),
+          }
+        : undefined;
     return {
       keyframes: smoothed,
       jitterScore: jitterFrames > 0 ? jitterSum / jitterFrames : 0,
       shots: summarizeShots(plan.shots),
+      ...(holdPicture ? { holdPicture } : {}),
     };
   }
 
@@ -921,6 +968,7 @@ export class AutoReframeEngine {
         jitterScore: computed.jitterScore,
         jittery: computed.jitterScore >= 0.8,
         shots: computed.shots,
+        ...(computed.holdPicture ? { holdPicture: computed.holdPicture } : {}),
         faceDetector: primaryResult.faceDetector,
         faceShare: primaryResult.faceShare,
       });
@@ -1043,6 +1091,8 @@ export class AutoReframeEngine {
     lastCropX: number,
     lastCropY: number,
     textRegions?: import("./text-region-detector").TextRegion[],
+    /** How far to move in on a far subject (reframe-shots.ts punchInFor); 1 is the full window. */
+    punchIn = 1,
   ): {
     x: number;
     y: number;
@@ -1062,6 +1112,10 @@ export class AutoReframeEngine {
     } else {
       cropWidth = sourceWidth;
       cropHeight = cropWidth / targetRatio;
+    }
+    if (punchIn > 1) {
+      cropWidth /= punchIn;
+      cropHeight /= punchIn;
     }
 
     let targetX = (sourceWidth - cropWidth) / 2;
@@ -1088,6 +1142,14 @@ export class AutoReframeEngine {
       targetY =
         targetY * (1 - settings.centerBias) +
         ((sourceHeight - cropHeight) / 2) * settings.centerBias;
+      // A smaller window has less room to spare: the pull to the middle of
+      // the picture must not leave its subject against a side.
+      if (punchIn > 1) {
+        targetX = Math.max(
+          faceCenterX - cropWidth * (1 - PUNCH_IN_SIDE_MARGIN),
+          Math.min(targetX, faceCenterX - cropWidth * PUNCH_IN_SIDE_MARGIN),
+        );
+      }
     }
 
     targetX = Math.max(0, Math.min(targetX, sourceWidth - cropWidth));

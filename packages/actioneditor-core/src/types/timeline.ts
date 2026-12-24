@@ -153,6 +153,13 @@ export interface Clip {
    * entry whose default is that fallback. See `lib/clip/merge.ts`.
    */
   readonly mergeKey?: string;
+  /**
+   * Hold the picture at the clip's ends, in seconds from the clip's start:
+   * before `until` the picture shown is the one at `until`, after `from` the
+   * one at `from`. The sound is not held. Set by reframe for a clip that opens
+   * or ends on a few frames of another shot (reframe-shots.ts edgeSlivers).
+   */
+  readonly holdPicture?: { readonly until?: number; readonly from?: number };
 }
 
 /** Where a clip's length comes from. See `lib/clip/timing.ts`. */

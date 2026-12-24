@@ -56,6 +56,8 @@ export interface PlannedShot {
   mode: ShotMode;
   /** talking: the vision index said who is talking. faces: chosen from the faces found. */
   source: "talking" | "faces";
+  /** How far the window moved in on a far subject (punchInFor): 1 or absent is the full-height window. */
+  punchIn?: number;
 }
 
 export interface ShotPlan {
@@ -410,6 +412,56 @@ export function planShots(input: PlanShotsInput): ShotPlan {
   return { shots, subjects };
 }
 
+/** A sliver of another shot at a clip's start or end, from the picture cuts. */
+export interface EdgeSlivers {
+  /** The clip opens on a sliver of another shot: the frame the first real shot starts on. */
+  leadFrame: number | null;
+  /** The clip ends on a sliver of another shot: the frame that sliver starts on. */
+  tailFrame: number | null;
+}
+
+/**
+ * A clip is cut by its words, so it can start a few frames before the camera
+ * cuts to the speaker, or run a few frames past the cut away from them. Those
+ * frames show somebody else for a blink. A picture cut closer than
+ * MIN_SHOT_SEC to either end marks one; two or more cuts that close together
+ * are quick cutting, not a sliver, and are left alone.
+ */
+export function edgeSlivers(cutFrames: readonly number[], totalFrames: number, frameRate: number): EdgeSlivers {
+  const minFrames = Math.max(1, Math.round(MIN_SHOT_SEC * frameRate));
+  const none: EdgeSlivers = { leadFrame: null, tailFrame: null };
+  if (totalFrames < minFrames * 4) return none;
+  const cuts = cutFrames.map((f) => Math.round(f)).filter((f) => f > 0 && f < totalFrames);
+  const lead = cuts.filter((f) => f < minFrames);
+  const tail = cuts.filter((f) => totalFrames - f < minFrames);
+  return {
+    leadFrame: lead.length === 1 ? lead[0] : null,
+    tailFrame: tail.length === 1 ? tail[0] : null,
+  };
+}
+
+/** A face shorter than this share of the window's height is far away. */
+export const FAR_FACE_SHARE = 0.14;
+/**
+ * The most the window moves in on a far face. The picture is enlarged by this
+ * much on top of the reframe's own enlargement, so it stays modest.
+ */
+export const MAX_PUNCH_IN = 1.35;
+/** A window that moved in keeps its subject's centre this far from its sides, as a share of its width. */
+export const PUNCH_IN_SIDE_MARGIN = 1 / 3;
+
+/**
+ * How far to move the window in on one person: 1 leaves the full-height
+ * window. A speaker in a wide shot is a small figure in a tall frame; a
+ * smaller window makes them bigger, up to MAX_PUNCH_IN.
+ */
+export function punchInFor(faceHeight: number, cropHeight: number): number {
+  if (!(faceHeight > 0) || !(cropHeight > 0)) return 1;
+  const share = faceHeight / cropHeight;
+  if (share >= FAR_FACE_SHARE) return 1;
+  return Math.min(MAX_PUNCH_IN, FAR_FACE_SHARE / share);
+}
+
 /** The shot a frame is in. */
 export function shotAt(shots: readonly PlannedShot[], frame: number): PlannedShot | null {
   for (const shot of shots) if (frame >= shot.startFrame && frame < shot.endFrame) return shot;
@@ -426,6 +478,8 @@ export interface ShotSummary {
   center: number;
   /** Shots framed on whoever the vision index said was talking. */
   talking: number;
+  /** Shots whose window moved in on a far subject. */
+  closer?: number;
   /** Share of the clip's frames that show the whole picture. */
   wholeShare: number;
 }
@@ -437,6 +491,7 @@ export function summarizeShots(shots: readonly PlannedShot[]): ShotSummary {
   for (const shot of shots) {
     out[shot.mode] += 1;
     if (shot.source === "talking") out.talking += 1;
+    if ((shot.punchIn ?? 1) > 1) out.closer = (out.closer ?? 0) + 1;
     const length = shot.endFrame - shot.startFrame;
     frames += length;
     if (shot.mode === "whole") wholeFrames += length;
