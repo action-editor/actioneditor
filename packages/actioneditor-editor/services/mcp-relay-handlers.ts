@@ -43,6 +43,7 @@ import {
 	type McpRelayHandler,
 } from "./mcp-relay-client";
 import { splitResumedTabFiles } from "@/lib/source/vision/tab-resume";
+import { PARTS_RESUME_MARK, type PageTranscribeResume, pageTranscribeResume } from "@/lib/transcript/page-resume";
 import { BACKGROUND_REQUEST_HEADER } from "@/lib/plan/upgrade-offers";
 import { joinCaptionWords } from "@/packages/actioneditor-core/src/text/caption-layout";
 import { copyMediaIntoStorage } from "./copy-media";
@@ -372,6 +373,11 @@ async function transcribeAndPersist(opts: {
 	 * worker" (lib/mcp/retryable.ts). A box's Chrome downloads either way.
 	 */
 	download?: DownloadMode;
+	/**
+	 * What an earlier run of this file saved before it stopped: its chunks are
+	 * not heard again (lib/transcript/page-resume.ts).
+	 */
+	resume?: PageTranscribeResume | null;
 }) {
 	const { transcribeMediaUrl } = await import("@/lib/transcript/browser");
 	const { applyNoSpeechGuard } = await import("@/lib/transcript/no-speech");
@@ -382,6 +388,13 @@ async function transcribeAndPersist(opts: {
 		mediaType: opts.mediaType,
 		signal: opts.signal,
 		download: opts.download,
+		...(opts.resume?.unit === "chunks"
+			? {
+					startChunk: opts.resume.startChunk,
+					partialWords: opts.resume.words,
+					partialChunksTotal: opts.resume.chunksTotal,
+				}
+			: {}),
 		onProgress: (p) => {
 			switch (p.phase) {
 				case "loading-model": {
@@ -496,12 +509,16 @@ const sourceTranscribe: McpRelayHandler = async (args, onProgress, signal) => {
 	const existingRes = await fetch(`/api/external-transcripts?${existingQs}`, {
 		credentials: "include",
 	});
+	// What a run that stopped part-way saved: a retry picks up after it.
+	let resume: PageTranscribeResume | null = null;
 	if (existingRes.ok) {
 		const { items } = (await existingRes.json()) as {
 			items?: Record<
 				string,
 				{
 					transcript_status?: string;
+					transcript_chunks_done?: number;
+					transcript_chunks_total?: number;
 					transcript_json?: {
 						words?: unknown[];
 						text?: string;
@@ -512,6 +529,7 @@ const sourceTranscribe: McpRelayHandler = async (args, onProgress, signal) => {
 		};
 		const { isStaleNoSpeechTranscript } = await import("@/lib/transcript/no-speech");
 		const found = items?.[fileId];
+		resume = pageTranscribeResume(found);
 		// "You" saved over music before the no-speech guard ran on writes is
 		// not reused: transcribe again so the save stores it as no speech.
 		const entry =
@@ -616,6 +634,10 @@ const sourceTranscribe: McpRelayHandler = async (args, onProgress, signal) => {
 			mediaType: mediaType as "video" | "audio",
 			totalDurationSec: manifest.totalDurationSec,
 			signal,
+			resume:
+				resume?.unit === "parts"
+					? { partsDone: resume.startChunk, partsTotal: resume.chunksTotal, words: resume.words }
+					: null,
 			onProgress: (mp) => {
 				const base = (mp.partIndex / partsTotal) * 90 + 5;
 				onProgress({
@@ -627,7 +649,8 @@ const sourceTranscribe: McpRelayHandler = async (args, onProgress, signal) => {
 			onPartComplete: (mergedSoFar, partIndex) => {
 				void patch({
 					status: "processing",
-					transcript: mergedSoFar,
+					// The counts are parts: a retry reads that from the mark.
+					transcript: { ...mergedSoFar, ...PARTS_RESUME_MARK },
 					chunksDone: partIndex + 1,
 					chunksTotal: partsTotal,
 				});
@@ -660,6 +683,7 @@ const sourceTranscribe: McpRelayHandler = async (args, onProgress, signal) => {
 		patch,
 		onProgress,
 		signal,
+		resume,
 	});
 
 	onProgress({ phase: "saving", message: "Saving transcript…", progress: 97 });

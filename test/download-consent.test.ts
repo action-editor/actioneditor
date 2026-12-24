@@ -787,7 +787,7 @@ test("every way Whisper, Kokoro and the other big models load asks first, or use
 		relay.match(/\/\/ The scan's background work: no question, and no download in a\s*\/\/ person's tab \(the always-on worker downloads as before\)\.\s*download: "never",\s*patch,\s*onProgress,\s*signal,\s*\}\);/g)?.length,
 		1,
 	);
-	assert.match(relay, /const result = await transcribeAndPersist\(\{\s*url: link\.fetchUrl,\s*mediaType: mediaType as "video" \| "audio",\s*patch,\s*onProgress,\s*signal,\s*\}\);/, "source_transcribe, asked for, asks in a visible tab");
+	assert.match(relay, /const result = await transcribeAndPersist\(\{\s*url: link\.fetchUrl,\s*mediaType: mediaType as "video" \| "audio",\s*patch,\s*onProgress,\s*signal,\s*resume,\s*\}\);/, "source_transcribe, asked for, asks in a visible tab");
 
 	// Captions: the model not loading stops the run in its own words; decode and silence are told apart.
 	const captions = read("packages/actioneditor-editor/services/caption-generation.ts");

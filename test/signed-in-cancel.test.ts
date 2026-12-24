@@ -47,7 +47,7 @@ test("a signed-in job running in the tab stops on its row's X: the relay learns 
 	// plus a product's 3D model held the same way (lib/object/mesh-route.ts).
 	assert.equal((handlers.match(/McpRelayHandler = async \(args, onProgress, signal\) =>/g) ?? []).length, 19);
 	assert.match(handlers, /totalDurationSec: manifest\.totalDurationSec,\s*signal,/);
-	assert.equal((handlers.match(/patch,\s*onProgress,\s*signal,\s*\}\);/g) ?? []).length, 2, "every transcribe handler passes the signal");
+	assert.equal((handlers.match(/patch,\s*onProgress,\s*signal,\s*(?:resume,\s*)?\}\);/g) ?? []).length, 2, "every transcribe handler passes the signal");
 	assert.match(src("packages/actioneditor-editor/services/browser-qc.ts"), /\},\s*signal,\s*\);\s*\} else \{/, "the layout review's picture model takes the signal");
 });
 

@@ -167,6 +167,9 @@ export async function GET(request: AppRequest) {
 			transcript_json?: unknown;
 			transcript_text?: string;
 			transcript_error?: string;
+			/** How far a run that stopped part-way got (lib/transcript/page-resume.ts). */
+			transcript_chunks_done?: number;
+			transcript_chunks_total?: number;
 			clip_analysis_status?: string;
 			clip_analysis_json?: unknown;
 			clip_analysis_chunks_done?: number;
@@ -179,6 +182,8 @@ export async function GET(request: AppRequest) {
 		items[row.provider_file_id as string] = {
 			...reportedTranscript(row),
 			transcript_error: row.transcript_error as string | undefined,
+			transcript_chunks_done: (row.transcript_chunks_done as number) ?? 0,
+			transcript_chunks_total: (row.transcript_chunks_total as number) ?? 0,
 			clip_analysis_status: (row.clip_analysis_status as string) || "none",
 			clip_analysis_json: row.clip_analysis_json,
 			clip_analysis_chunks_done: (row.clip_analysis_chunks_done as number) ?? 0,

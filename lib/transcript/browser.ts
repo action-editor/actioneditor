@@ -9,6 +9,7 @@
  * Browser-only: relies on window/AudioContext and the __CFS_sttGenerate bridge.
  */
 
+import { resumeStartChunk } from "@/lib/transcript/page-resume";
 import { loadedSttModelId } from "@/lib/transcript/stt-model";
 import { joinCaptionWords } from "@/packages/actioneditor-core/src/text/caption-layout";
 import {
@@ -97,6 +98,12 @@ export interface TranscribeParams {
 	startChunk?: number;
 	/** Words already transcribed from earlier chunks (for resume). */
 	partialWords?: TranscriptWord[];
+	/**
+	 * The chunk count startChunk was saved against, when known: a run that
+	 * counts a different number of chunks starts from chunk 0
+	 * (lib/transcript/page-resume.ts).
+	 */
+	partialChunksTotal?: number | null;
 	/** Phase/progress updates. */
 	onProgress?: (p: TranscribeProgress) => void;
 	/** Fires after each chunk completes (for incremental persistence). */
@@ -636,13 +643,21 @@ async function transcribeMediaUrlNow(
 			1,
 			Math.ceil((audioSamples.length - SAMPLES_PER_CHUNK) / CHUNK_STRIDE_SAMPLES) + 1,
 		);
-		onProgress?.({ phase: "transcribing", chunksDone: startChunk, chunksTotal: totalChunks });
+		// Saved words that cannot be placed in this run are dropped and the
+		// file heard from chunk 0 (lib/transcript/page-resume.ts).
+		const firstChunk = resumeStartChunk({
+			startChunk,
+			savedWords: partialWords.length,
+			savedTotal: params.partialChunksTotal,
+			totalChunks,
+		});
+		onProgress?.({ phase: "transcribing", chunksDone: firstChunk, chunksTotal: totalChunks });
 
-		// A resume keeps the words of the chunks before startChunk; a run from
+		// A resume keeps the words of the chunks before firstChunk; a run from
 		// chunk 0 hears them again, so it starts empty.
 		let allWords: TranscriptWord[] =
-			startChunk > 0 ? repairTranscriptWords(partialWords, { boundLengths: false }).words : [];
-		for (let i = startChunk; i < totalChunks; i++) {
+			firstChunk > 0 ? repairTranscriptWords(partialWords, { boundLengths: false }).words : [];
+		for (let i = firstChunk; i < totalChunks; i++) {
 			stopIfAsked();
 			const chunkStartSample = i * CHUNK_STRIDE_SAMPLES;
 			const chunkEndSample = Math.min(
@@ -786,8 +801,10 @@ export interface MultiPartProgress {
 export function mergeTranscriptParts(
 	parts: Array<{ startSec: number; result: TranscriptResult; overlapSec?: number }>,
 	totalDurationSec?: number | null,
+	/** Words of the parts before `parts`, in global seconds (a resumed run's saved words). */
+	before: TranscriptWord[] = [],
 ): TranscriptResult {
-	let words: TranscriptWord[] = [];
+	let words: TranscriptWord[] = before.map((w) => ({ text: w.text, start: w.start, end: w.end }));
 	/** Where the previous part's audio ended (global seconds), when it said. */
 	let audioEnd: number | null = null;
 	for (const { startSec, result, overlapSec } of parts) {
@@ -831,12 +848,25 @@ export async function transcribeMultiPart(
 		download?: DownloadMode;
 		/** See TranscribeParams.language; without it, every part is heard in the first part's language. */
 		language?: string | null;
+		/**
+		 * What an earlier run saved before it stopped: the merged words of its
+		 * finished parts. Those parts are not heard again when the counts are
+		 * parts of this same split (lib/transcript/page-resume.ts).
+		 */
+		resume?: { partsDone: number; partsTotal: number; words: TranscriptWord[] } | null;
 	},
 ): Promise<TranscriptResult> {
 	// One row for the whole source, which says which part it is on.
 	return withTranscribeRow(opts, async (report) => {
 		const done: Array<{ startSec: number; result: TranscriptResult; overlapSec?: number }> = [];
-		for (let i = 0; i < parts.length; i++) {
+		const firstPart = resumeStartChunk({
+			startChunk: opts.resume?.partsDone ?? 0,
+			savedWords: opts.resume?.words.length ?? 0,
+			savedTotal: opts.resume?.partsTotal ?? null,
+			totalChunks: parts.length,
+		});
+		const before = firstPart > 0 ? (opts.resume?.words ?? []) : [];
+		for (let i = firstPart; i < parts.length; i++) {
 			if (opts.signal?.aborted) throw makeAbortError();
 			const part = parts[i];
 			const result = await transcribeMediaUrlNow({
@@ -851,10 +881,10 @@ export async function transcribeMultiPart(
 				},
 			});
 			done.push({ startSec: part.startSec, result, overlapSec: part.overlapSec });
-			const merged = mergeTranscriptParts(done, opts.totalDurationSec);
+			const merged = mergeTranscriptParts(done, opts.totalDurationSec, before);
 			opts.onPartComplete?.(merged, i);
 		}
-		return mergeTranscriptParts(done, opts.totalDurationSec);
+		return mergeTranscriptParts(done, opts.totalDurationSec, before);
 	});
 }
 
