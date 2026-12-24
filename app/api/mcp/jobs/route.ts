@@ -753,6 +753,11 @@ export async function PATCH(request: AppRequest) {
 				console.warn("[mcp/jobs] reindex cleanup failed", e instanceof Error ? e.message : e);
 			}
 		}
+		// A copy of each file's index in the person's own storage, once its passes are at rest (index-copy.ts). Never throws.
+		if (job && !momentsContinue && job.tool.startsWith("source_index_")) {
+			const { saveIndexCopiesAfterJob } = await import("@/lib/source/vision/index-copy");
+			await saveIndexCopiesAfterJob(supabase, { tool: job.tool, userId, args: job.args });
+		}
 		// The QC verdict onto the review item, the same as the worker PATCH.
 		if (job?.tool === "queue_qc_render") {
 			try {

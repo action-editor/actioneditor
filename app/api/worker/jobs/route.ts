@@ -741,6 +741,11 @@ export async function PATCH(req: AppRequest) {
 				console.warn("[worker/jobs] reindex cleanup failed", e);
 			}
 		}
+		// A copy of each file's index in the person's own storage, once its passes are at rest (index-copy.ts). Never throws.
+		if (body.status === "done" && row && !momentsContinue && typeof row.user_id === "string" && String(row.tool).startsWith("source_index_")) {
+			const { saveIndexCopiesAfterJob } = await import("@/lib/source/vision/index-copy");
+			await saveIndexCopiesAfterJob(supabase, { tool: String(row.tool), userId: row.user_id, args: row.args });
+		}
 		// The QC verdict onto the review item (lib/pipeline/queue-qc.ts).
 		if (body.status === "done" && row?.tool === "queue_qc_render") {
 			try {
