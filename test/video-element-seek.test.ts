@@ -11,6 +11,8 @@ import {
 	parkVideoOn,
 	type SeekableVideo,
 	type VideoSeekState,
+	INSIDE_FRAME_S,
+	seekMoment,
 } from "../packages/actioneditor-core/src/video/video-element-seek";
 
 const TIMINGS = { seekTimeoutMs: 60, frameWaitMs: 30 };
@@ -139,4 +141,18 @@ test("a seek that never reports, lands elsewhere or has no picture is a failure,
 	const empty = fakeVideo();
 	empty.readyState = 1;
 	assert.equal(await parkVideoOn(empty, 1, { frameMisses: 0 }, TIMINGS), "no-data");
+});
+
+test("a seek aims just inside the frame, and never past the end of the file", () => {
+	// A 30 frames a second file read 30 times a second: every moment asked for is where a frame starts.
+	for (let frame = 1; frame <= 90; frame++) {
+		const start = frame / 30;
+		const aim = seekMoment(start, 47.2);
+		assert.ok(aim > start && aim < start + 1 / 240, `frame ${frame} aims inside itself`);
+	}
+	assert.equal(seekMoment(2, 10), 2 + INSIDE_FRAME_S);
+	assert.equal(seekMoment(10, 10), 10);
+	assert.equal(seekMoment(9.999, 10), 10);
+	// A file that has not reported its length yet.
+	assert.equal(seekMoment(2, Number.NaN), 2 + INSIDE_FRAME_S);
 });

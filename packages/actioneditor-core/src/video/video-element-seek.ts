@@ -13,6 +13,11 @@
  *    new picture is the one a draw reads. On a busy page the picture arrives a
  *    little later, and a draw right after `seeked` copies the old one.
  *
+ *  - a moment that is exactly where a frame starts (a 30 frames a second file
+ *    read 30 times a second, which is what a template render does with
+ *    reframed footage) landed on the frame before it about one time in three,
+ *    measured in Chrome. `seekMoment` asks for a moment just inside the frame.
+ *
  * So a seek is skipped only when the element is already on that exact moment,
  * and after `seeked` the picture is waited for (requestVideoFrameCallback)
  * where the browser can say when it arrives.
@@ -51,6 +56,18 @@ export const SEEK_TOLERANCE_S = 0.1;
  * on every frame would only slow its export down.
  */
 export const FRAME_MISS_LIMIT = 3;
+
+/** How far past the moment asked for a seek aims, so it lands inside that moment's frame and not on its edge. */
+export const INSIDE_FRAME_S = 0.002;
+
+/**
+ * The moment to seek to for the picture at `time`: just inside the frame, and
+ * never past the end of the file.
+ */
+export function seekMoment(time: number, duration: number): number {
+  const inside = time + INSIDE_FRAME_S;
+  return Number.isFinite(duration) && duration > 0 ? Math.min(inside, Math.max(time, duration)) : inside;
+}
 
 export const DEFAULT_SEEK_TIMINGS: VideoSeekTimings = {
   // Seeking deep into a long source can take well over a second on the first frame.

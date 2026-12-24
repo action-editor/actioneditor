@@ -80,7 +80,7 @@ import {
   type TransitionEngine,
 } from "./transition-engine";
 import type { MaskEngine } from "./mask-engine";
-import { parkVideoOn, type SeekableVideo, type VideoSeekState } from "./video-element-seek";
+import { parkVideoOn, seekMoment, type SeekableVideo, type VideoSeekState } from "./video-element-seek";
 import { ColorGradingEngine } from "./color-grading-engine";
 import {
   applyColorGrading,
@@ -633,7 +633,11 @@ export class VideoEngine {
     // (video-element-seek.ts). Anything else is a failure (return null, never
     // draw): a stale or blank frame that counted as decoded is how black and
     // repeated frames were shipped. The caller tracks a null decode as a failure.
-    const outcome = await parkVideoOn(video as unknown as SeekableVideo, time, cached.seek);
+    const outcome = await parkVideoOn(
+      video as unknown as SeekableVideo,
+      seekMoment(time, video.duration),
+      cached.seek,
+    );
     if (outcome !== "ok") {
       console.warn(
         `[VideoEngine] Video-element seek to ${time.toFixed(2)}s did not complete ` +
