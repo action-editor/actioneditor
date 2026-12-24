@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseManifest } from "@/lib/bulk-generate/source-parts";
 import { clearFilePeople } from "@/lib/source/store/people";
 import { queueMachineWait } from "@/lib/fleet/lane-liveness";
+import { OWN_MACHINE_INDEX_ARG } from "@/lib/fleet/own-machine-index";
 import { isContainerFallbackEnabled } from "@/lib/mcp/fallback-policy";
 import { tabIndexBlock, VISION_TAB_FULL_REASON } from "@/lib/mcp/index-route";
 import { onlineDeviceCapabilities } from "@/lib/mcp/online-devices";
@@ -407,6 +408,8 @@ export interface EnqueueVisionOptions {
 	 * and no credit is spent.
 	 */
 	browserOnly?: boolean;
+	/** Send it to the person's own cloud machine, asked for by name (lib/fleet/own-machine-index.ts). */
+	ownMachine?: boolean;
 	/**
 	 * Caption each file's moments (source_index_moments: a picture model's
 	 * text per keyframe, kept for search) beside the index. On unless false:
@@ -602,7 +605,7 @@ async function queuePass(input: {
 async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisionResult> {
 	// No cloud worker on this server: the person's own open editor runs the
 	// index (the same models a box does) rather than the press being refused.
-	if (!opts.browserOnly && !isContainerFallbackEnabled() && (await userTabCanRun(opts.userId, "source_index_vision"))) {
+	if (!opts.ownMachine && !opts.browserOnly && !isContainerFallbackEnabled() && (await userTabCanRun(opts.userId, "source_index_vision"))) {
 		opts = { ...opts, browserOnly: true };
 	}
 	const dispatch = opts.dispatch ?? dispatchBrowserJob;
@@ -705,7 +708,7 @@ async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisi
 		return !indexSettled(segmentState.get(key), key, live.segments);
 	});
 	const momentsPending =
-		opts.captions === false || opts.speakersOnly
+		opts.captions === false || opts.speakersOnly || opts.ownMachine
 			? []
 			: await momentsToQueue(opts.supabase, withUrl, live.moments, opts.captions === "force" || opts.reindex === true);
 	const speakersPending =
@@ -716,7 +719,7 @@ async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisi
 		return { available: true, status: "skipped", skipped: withUrl.length };
 	}
 
-	if (!opts.browserOnly && !isContainerFallbackEnabled()) {
+	if (!opts.ownMachine && !opts.browserOnly && !isContainerFallbackEnabled()) {
 		// A tab that is open but full of models says so: a reload is all it needs.
 		const full = tabIndexBlock("source_index_vision", await onlineDeviceCapabilities(opts.supabase, opts.userId)) === "full";
 		return {
@@ -726,7 +729,7 @@ async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisi
 			skipped: pending.length + segmentPending.length + momentsPending.length + speakersPending.length,
 		};
 	}
-	const tabOnly = opts.browserOnly ? { __tabOnly: true } : {};
+	const tabOnly = opts.ownMachine ? { [OWN_MACHINE_INDEX_ARG]: true } : opts.browserOnly ? { __tabOnly: true } : {};
 	// VISION_PER_FILE_JOBS: a row per file per pass, one press id for them all.
 	const press = visionPerFileJobsEnabled() ? randomUUID() : null;
 	const started: QueuedPass[] = [];
@@ -991,6 +994,8 @@ export async function enqueueEntityVisionLink(opts: {
 	/** Someone pressed the button, so a Free account may spend a trial credit. */
 	trial?: boolean;
 	browserOnly?: boolean;
+	/** Send it to the person's own cloud machine, asked for by name (lib/fleet/own-machine-index.ts). */
+	ownMachine?: boolean;
 }): Promise<EnqueueVisionResult> {
 	const files = await resolveEntityIndexFiles({
 		supabase: opts.supabase,

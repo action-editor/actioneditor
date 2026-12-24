@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { hasOwnCloud } from "@/lib/fleet/own-cloud";
 import { enqueueSourceVisionIndex } from "@/lib/source/vision/enqueue";
 import { assertFileReachable } from "@/lib/media/search/reachable";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -45,6 +46,8 @@ export async function POST(request: AppRequest) {
 		reindex?: boolean;
 		/** "only": just find who is talking (the previewer's Reframe); "force": again, even when done. */
 		speakers?: "only" | "force";
+		/** Run it on the person's own cloud machine (lib/fleet/own-machine-index.ts). Never chosen for them. */
+		ownMachine?: boolean;
 		files?: Array<{
 			provider?: string;
 			fileId?: string;
@@ -86,6 +89,11 @@ export async function POST(request: AppRequest) {
 			return Response.json({ error: `File not found: ${f.provider} ${f.fileId}` }, { status: 404 });
 		}
 	}
+	// Their own machine, asked for by name: its owner's work costs nothing, so no credit either.
+	const ownMachine = body.ownMachine === true;
+	if (ownMachine && !(await hasOwnCloud(supabase, userId).catch(() => false))) {
+		return Response.json({ error: "No cloud machine of your own is connected." }, { status: 400 });
+	}
 	const out = await enqueueSourceVisionIndex({
 		supabase,
 		userId,
@@ -97,8 +105,9 @@ export async function POST(request: AppRequest) {
 		...(body.speakers === "only" ? { speakersOnly: true } : {}),
 		...(body.speakers === "force" ? { speakers: "force" as const, speakersOnly: true } : {}),
 		// A button press, not indexing that followed an upload.
-		trial: request.headers.get(BACKGROUND_REQUEST_HEADER) !== "1",
-		browserOnly,
+		trial: !ownMachine && request.headers.get(BACKGROUND_REQUEST_HEADER) !== "1",
+		browserOnly: browserOnly && !ownMachine,
+		...(ownMachine ? { ownMachine: true } : {}),
 		folderHint: body.folderId
 			? { provider: files[0].provider, folderId: body.folderId }
 			: undefined,

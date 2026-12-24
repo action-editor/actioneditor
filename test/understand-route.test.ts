@@ -162,11 +162,11 @@ test("a guest's Director has a local media_understand, and a Free account's inde
 	assert.match(guest, /understandInTab\(/);
 	const index = read("app/api/source-vision/index/route.ts");
 	assert.match(index, /userTabCanRun\(userId, "source_index_vision"\)/);
-	assert.match(index, /browserOnly,/);
+	assert.match(index, /browserOnly: browserOnly && !ownMachine,/);
 	const search = read("app/api/source-vision/search/route.ts");
 	assert.match(search, /if \(!isClipSegmentModel\(index\.model\)\)/, "a CLIP index is searched on any plan");
 	const enqueue = read("lib/source/vision/enqueue.ts");
-	assert.match(enqueue, /const tabOnly = opts\.browserOnly \? \{ __tabOnly: true \} : \{\};/);
+	assert.match(enqueue, /opts\.browserOnly \? \{ __tabOnly: true \} : \{\};/);
 	assert.match(enqueue, /opts\.trial && !opts\.browserOnly \? \{ __trial: true \}/, "no credit is spent on a tab index");
 });
 

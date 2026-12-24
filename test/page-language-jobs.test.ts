@@ -193,7 +193,7 @@ test("a workflow's writing goes to the scope's editor machine when linked, and t
 	assert.match(actions, /if \(workflowKey && !workflowMachines\.render\) \{\s*const editor = pickBackends\(\["render"\], rows, deps\.runnable\);/);
 	const ownCloud = read("lib/fleet/own-cloud.ts");
 	assert.match(ownCloud, /\(kind === "box_chrome" \|\| kind === "box_chrome_light"\) &&\s*\(hasWorkflowKeyArg\(opts\.args\) \|\|/);
-	assert.match(ownCloud, /const servesJob =\s*keyedPage \|\|\s*ownTranscript \|\|\s*\(runnerKindsFor\(opts\.tool, opts\.args\)\.includes\(kind\) &&/);
+	assert.match(ownCloud, /const servesJob =\s*keyedPage \|\|\s*ownTranscript \|\|\s*ownIndex \|\|\s*\(runnerKindsFor\(opts\.tool, opts\.args\)\.includes\(kind\) &&/);
 	const relay = read("lib/mcp/relay.ts");
 	assert.doesNotMatch(relay, /if \(!hasWorkflowKeyArg\(args\)\) \{\n\t+const held/);
 	assert.match(relay, /\t\t\tconst held = await holdForOwnCloud\(supabase, \{/);

@@ -36,6 +36,7 @@ import {
 	isLightEditor,
 } from "@/lib/fleet/browser-editor-replica";
 import { EDITOR_VISION_GRACE_MS, editorVisionCapable } from "@/lib/fleet/editor-vision-fallback";
+import { isOwnMachineIndexJob } from "@/lib/fleet/own-machine-index";
 import {
 	cloreRunsComfy,
 	DIRECTOR_ASK_TOOL,
@@ -239,6 +240,8 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 	// The relay offered it to the user's tab (index-route.ts, vision-tab-route.ts,
 	// vision-fallback.ts); `__tabOnly` and `__tabFallback` always come with it.
 	const offeredToTab = args.__browserIndex === true || args.__tabOnly === true;
+	// Sent by name to the person's own machine, a light one included (lib/fleet/own-machine-index.ts).
+	const ownMachineIndex = isOwnMachineIndexJob(tool, args);
 	switch (lane) {
 		case "transcribe":
 			kinds.add("salad_transcribe");
@@ -262,6 +265,7 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 			// check (lib/fleet/lane-liveness.ts).
 			kinds.add("salad_vision");
 			kinds.add("box_chrome");
+			if (ownMachineIndex) kinds.add("box_chrome_light");
 			if (offeredToTab) kinds.add("tab");
 			break;
 		case "speakers":
@@ -270,6 +274,7 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 			// editor box's Chrome does as the vision backup.
 			kinds.add("salad_vision");
 			kinds.add("box_chrome");
+			if (ownMachineIndex) kinds.add("box_chrome_light");
 			if (offeredToTab) kinds.add("tab");
 			break;
 		case "compare":
@@ -375,7 +380,10 @@ export function runnerKindsFor(tool: string | null | undefined, args?: Args | nu
 	if (a.__comfyJob === true || a.__sidecarJob === true) {
 		for (const kind of kinds) {
 			if (!pageClaims(kind, lane)) continue;
-			const stampedVision = a.__comfyJob !== true && kind === "box_chrome" && EDITOR_VISION_LANES.has(lane);
+			const stampedVision =
+				a.__comfyJob !== true &&
+				EDITOR_VISION_LANES.has(lane) &&
+				(kind === "box_chrome" || (kind === "box_chrome_light" && isOwnMachineIndexJob(tool, a)));
 			if (!stampedVision) kinds.delete(kind);
 		}
 	}

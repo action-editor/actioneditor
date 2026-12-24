@@ -2,6 +2,7 @@ import { editorTier, type FamilyMachine } from "@/lib/fleet/browser-editor-repli
 import { isComfyTool, QWEN38_TEXT_TOOLS } from "@/lib/fleet/features";
 import { machineFamily } from "@/lib/fleet/image-family";
 import { OWN_GPU_IMAGE_TAG } from "@/lib/fleet/own-gpu";
+import { OWN_MACHINE_INDEX_TOOLS } from "@/lib/fleet/own-machine-index";
 import { SALAD_TRANSCRIBE_TOOLS } from "@/lib/fleet/transcribe-replica";
 
 /**
@@ -158,7 +159,11 @@ export function pendingScansForMachine(machine: FamilyMachine, opts: { userOwned
 			// It also transcribes its owner's files (scheduler.ts ownLightTakesTranscript): its page loads Whisper.
 			const blender = opts.userOwned ? ["set_generate_room", "object_bake_blender", "object_edit_mesh"] : [];
 			const scans: PendingScan[] = [{ kind: "tools", tools: ["generate_social_meta", "clip_generate_ideas", ...blender] }, { kind: "editor" }];
-			return opts.userOwned ? [{ kind: "tools", tools: SALAD_TRANSCRIBE_TOOLS }, ...scans] : scans;
+			// And the index or who-is-talking its owner sent to it by name (own-machine-index.ts);
+			// the scheduler hands over only a job stamped for this machine.
+			return opts.userOwned
+				? [{ kind: "tools", tools: SALAD_TRANSCRIBE_TOOLS }, { kind: "tools", tools: [...OWN_MACHINE_INDEX_TOOLS] }, ...scans]
+				: scans;
 		}
 		return [
 			{ kind: "tools", tools: SALAD_TRANSCRIBE_TOOLS },

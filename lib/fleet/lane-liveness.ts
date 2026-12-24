@@ -28,6 +28,7 @@ import { tabVisionFallbackEligible } from "@/lib/mcp/vision-fallback";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import { editorTier, isChromeImageGen, isFullEditorOnlyTool, isLightEditor } from "./browser-editor-replica";
 import { editorVisionCapable, segmentBoxSees } from "./editor-vision-fallback";
+import { isOwnMachineIndexJob } from "./own-machine-index";
 import { isSegmentTool } from "@/lib/source/vision/segments";
 import { isEmbedCardsTool } from "@/lib/text-embed/cards-job";
 import {
@@ -399,6 +400,10 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 			}
 			// The owner's transcripts: its page loads Whisper, as a tab does (scheduler.ts ownLightTakesTranscript).
 			if (lane === "transcribe") return isOwnCloudProvider(machine.provider);
+			// The index or who-is-talking its owner sent to it by name (own-machine-index.ts).
+			if (lane === "vision_index" || lane === "speakers") {
+				return isOwnCloudProvider(machine.provider) && isOwnMachineIndexJob(tool, args);
+			}
 			if (args.__comfyJob === true) return false;
 			return (lane === "editor" || lane === "render") && !isFullEditorOnlyTool(tool, args);
 		case "clore_comfy":

@@ -38,6 +38,7 @@ import type { MachineView } from "@/lib/fleet/types";
 import { ownersHeldToDedicated } from "@/lib/fleet/dedicated";
 import { ownMachinesDown, ownMachineTakes, runnersWaitMessage } from "@/lib/fleet/own-gpu";
 import { hasOwnCloud, holdForOwnCloud } from "@/lib/fleet/own-cloud";
+import { isOwnMachineIndexJob } from "@/lib/fleet/own-machine-index";
 import {
 	liveOccupancyForUser,
 	loadMachines,
@@ -1818,6 +1819,11 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		const { wakeWorkflowSpace } = await import("@/integrations/highlevel-workflows");
 		void wakeWorkflowSpace(supabase, target).catch(() => undefined);
 		return enqueueForWorker(supabase, { ...opts, args }, "workflow-space");
+	}
+	// The index or who-is-talking sent by name to the person's own cloud machine
+	// (lib/fleet/own-machine-index.ts): held for it at enqueue (holdForOwnCloud), never a tab or our boxes.
+	if (isOwnMachineIndexJob(opts.tool, opts.args)) {
+		return enqueueForWorker(supabase, { ...opts, args: { ...opts.args, __workerOnly: true } }, "own-machine-index");
 	}
 	// A Run later call that carries where it runs (lib/mcp/scheduled-run-on.ts).
 	if (opts.args?.[RUN_ON_ARG] !== undefined) opts = { ...opts, args: withPickedContainer(opts.args ?? {}) };

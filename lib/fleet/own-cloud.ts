@@ -23,6 +23,8 @@ import { open as openSealed, seal } from "@/lib/credentials/seal";
 import { decryptMachineKey } from "@/lib/gpu/machine-connection";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { laneForTool, runnerKindForMachine, runnerKindsFor, type RunnerKind } from "@/lib/mcp/job-lanes";
+import { EDITOR_VISION_STAMP, EDITOR_VISION_STAMP_AT } from "./editor-vision-fallback";
+import { isOwnMachineIndexJob } from "./own-machine-index";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import {
 	holdArgs,
@@ -163,15 +165,21 @@ export async function holdForOwnCloud(
 	const ownTranscript = kind === "box_chrome_light" && isSaladTranscribeTool(opts.tool);
 	// A room or bake only for a Space that reported Blender (studio-space-blender.md stage 4); one
 	// without it would hold work for minutes that it can never run.
+	// The index or who-is-talking the person sent here by name (own-machine-index.ts): any tier's page.
+	const ownIndex = (kind === "box_chrome" || kind === "box_chrome_light") && isOwnMachineIndexJob(opts.tool, opts.args);
 	const servesJob =
 		keyedPage ||
 		ownTranscript ||
+		ownIndex ||
 		(runnerKindsFor(opts.tool, opts.args).includes(kind) &&
 			(laneForTool(opts.tool, opts.args) !== "blender" || (await ownCloudRunsBlender(supabase, opts.userId))));
 	if (!shouldHoldForOwnCloud({ args: opts.args, servesJob })) return null;
 	const up = Boolean(picked.machine && ownCloudMachineUp(picked.machine, now));
 	if (!up) void wakeOwnCloud(supabase, picked.conn, now).catch(() => {});
-	return { args: holdArgs(opts.args, picked.conn.instanceId, now), host: picked.conn.host, up };
+	const held = holdArgs(opts.args, picked.conn.instanceId, now);
+	// The machine's page claims a vision job only when it is stamped for that machine.
+	if (ownIndex) Object.assign(held, { [EDITOR_VISION_STAMP]: picked.conn.instanceId, [EDITOR_VISION_STAMP_AT]: now });
+	return { args: held, host: picked.conn.host, up };
 }
 
 /**
