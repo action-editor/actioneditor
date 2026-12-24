@@ -3,6 +3,9 @@
 	"version": "0.2.0",
 	"description": "Action Editor: an open-source video editor that runs in the browser, with AI clips, captions and narration, an MCP server, a desktop app and plugins.",
 	"private": true,
+	"engines": {
+		"node": ">=22"
+	},
 	"type": "module",
 	"license": "MIT",
 	"homepage": "https://www.actioneditor.com",
