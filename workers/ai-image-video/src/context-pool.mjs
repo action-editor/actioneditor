@@ -25,7 +25,8 @@ import { chromium } from "playwright";
 import { chmod, cp, mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { userIdFromAuthorizeUrl } from "./authorize-user.mjs";
-import { missedPingLimit, readActiveJobs } from "./page-active-jobs.mjs";
+import { missedPingLimit, noteActiveAnswer, pageKnownIdle, readActiveJobs } from "./page-active-jobs.mjs";
+import { exitRestartsBox } from "./own-cloud.mjs";
 import { withTimeout } from "./with-timeout.mjs";
 import { chromeIgnoreHttpsErrors } from "./box-guards.mjs";
 import { killProfileBrowsers } from "./chrome-orphans.mjs";
@@ -151,7 +152,7 @@ export class ContextPool {
 			entry.activeReadError = null;
 			// The last answered count: the watchdog's ping allowance goes by it
 			// while the page is too busy to answer (missedPingLimit).
-			entry.lastActiveCount = count;
+			noteActiveAnswer(entry, count);
 			return count;
 		} catch (e) {
 			// Read as 0 below, which lets close/pack-apply paths proceed. Logged
@@ -512,7 +513,12 @@ export class ContextPool {
 				continue;
 			}
 			e.missedPings = (e.missedPings ?? 0) + 1;
-			const limit = missedPingLimit(e.lastActiveCount, config.maxMissedPings, config.maxMissedPingsBusy);
+			// On a host that does not restart its container (a person's own
+			// CPU machine), a page not known to be idle gets the long allowance.
+			const limit = missedPingLimit(e.lastActiveCount, config.maxMissedPings, config.maxMissedPingsBusy, {
+				unknownIsBusy: !exitRestartsBox(),
+				knownIdle: pageKnownIdle(e),
+			});
 			if (e.missedPings === config.maxMissedPings && limit > config.maxMissedPings) {
 				console.warn(
 					`[watchdog] ctx ${uid} busy on a job and not answering pings — allowing ${limit} missed pings`,

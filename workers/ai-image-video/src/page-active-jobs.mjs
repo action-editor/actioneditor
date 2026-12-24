@@ -54,6 +54,40 @@ export async function readActiveJobs(page, timeoutMs = ACTIVE_READ_TIMEOUT_MS) {
  * life (the job's Web Worker heartbeat, which the site's stall rule watches), so
  * it gets the long allowance; any other page keeps the short one.
  */
-export function missedPingLimit(lastActiveCount, idleLimit, busyLimit) {
-	return Number(lastActiveCount) > 0 ? Math.max(idleLimit, busyLimit) : idleLimit;
+export function missedPingLimit(lastActiveCount, idleLimit, busyLimit, opts = {}) {
+	if (Number(lastActiveCount) > 0) return Math.max(idleLimit, busyLimit);
+	// Not known to be idle: see pageKnownIdle.
+	if (opts.unknownIsBusy && !opts.knownIdle) return Math.max(idleLimit, busyLimit);
+	return idleLimit;
+}
+
+/** How long a page must keep answering "no jobs" before it is known to be idle. */
+export const IDLE_CONFIRM_MS = 60_000;
+
+/**
+ * Notes one answered read on the page's entry: the count, and since when the
+ * page has answered "no jobs" without a break.
+ */
+export function noteActiveAnswer(entry, count, now = Date.now()) {
+	entry.lastActiveCount = count;
+	if (count > 0) {
+		entry.idleSince = null;
+		entry.idleAnsweredAt = null;
+		return;
+	}
+	entry.idleSince ??= now;
+	entry.idleAnsweredAt = now;
+}
+
+/**
+ * Whether a page that stopped answering was idle when it did. A page opened
+ * for a waiting job takes the job and loads Whisper within seconds, and on a
+ * CPU machine it answers nothing from then on: its last answered read, if it
+ * answered one at all, said "no jobs". On 2026-12-24 the owner's CPU Space
+ * closed such a page twice in a row a minute into a transcription. So "no
+ * jobs" counts only once the page has kept saying it for IDLE_CONFIRM_MS.
+ */
+export function pageKnownIdle(entry) {
+	if (entry.idleSince == null || entry.idleAnsweredAt == null) return false;
+	return entry.idleAnsweredAt - entry.idleSince >= IDLE_CONFIRM_MS;
 }
