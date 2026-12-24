@@ -5,7 +5,7 @@ import { useTranslations } from "use-intl";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TranscribeActions, TranscribePhase, TranscribeWiring } from "@/components/transcribe-button";
-import { downloadConsentDeclined } from "@/lib/browser-ai/download-consent";
+import { downloadConsentDeclined, forgetDownloadDeclines } from "@/lib/browser-ai/download-consent";
 import { useWorkLabels } from "@/lib/i18n/use-work-labels";
 import { upgradeOffersForFeature } from "@/lib/plan/upgrade-offers";
 import {
@@ -492,6 +492,8 @@ export function FullySearchableButton({
 
 	const start = async () => {
 		if (run.running) return;
+		// A press is a new request: a model download refused a moment ago is asked about again.
+		forgetDownloadDeclines();
 		const ctl = new AbortController();
 		runCtl.current = ctl;
 		stopCtl.current = new AbortController();

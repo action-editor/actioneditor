@@ -2,7 +2,8 @@
 
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { currentDownloadAsk, forgetDownloadDeclines, subscribeDownloadAsks } from "@/lib/browser-ai/download-consent";
 import { buildCardGraph, type CardGraph, cardNodeId, cardTitle, type GraphCard, type GraphLink, graphSignposts, postNodeId, searchCards } from "@/lib/cards/graph";
 import type { HubNote, HubsAnswer } from "@/lib/cards/signpost-index";
 import type { CardsRunProgress, CardsRunResult } from "@/lib/cards/tab-run";
@@ -509,6 +510,8 @@ function CardsWriter({ file, unread, onChanged }: { file: CardsFile; unread: num
 	}, [file.provider, file.fileId]);
 
 	const start = async () => {
+		// A press is a new request: a model download refused a moment ago is asked about again.
+		forgetDownloadDeclines();
 		const ctl = new AbortController();
 		stop.current = ctl;
 		setState({ ...IDLE, running: true });
@@ -578,6 +581,8 @@ function CardsWriter({ file, unread, onChanged }: { file: CardsFile; unread: num
 	);
 }
 
+const downloadQuestionUp = () => currentDownloadAsk() !== null;
+
 type MeaningRow = { waiting: number; running: boolean; done: number; total: number; note: string | null; error: string | null };
 
 /**
@@ -588,6 +593,9 @@ type MeaningRow = { waiting: number; running: boolean; done: number; total: numb
  */
 function CardsMeaning({ file }: { file: CardsFile }) {
 	const t = useTranslations("editorPanelsA.cardsExplorer");
+	const tStatus = useTranslations("statusText.messages");
+	// The model's download question is on screen: the run waits for the answer, and says so.
+	const asking = useSyncExternalStore(subscribeDownloadAsks, downloadQuestionUp, () => false);
 	const [row, setRow] = useState<MeaningRow | null>(null);
 	const stop = useRef<AbortController | null>(null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: another file, or leaving the view, stops the run
@@ -609,6 +617,8 @@ function CardsMeaning({ file }: { file: CardsFile }) {
 
 	if (!row) return null;
 	const start = async () => {
+		// A press is a new request: a download refused a moment ago is asked about again (Try again after Not now).
+		forgetDownloadDeclines();
 		const ctl = new AbortController();
 		stop.current = ctl;
 		setRow((was) => (was ? { ...was, running: true, done: 0, total: was.waiting, note: null, error: null } : was));
@@ -635,7 +645,7 @@ function CardsMeaning({ file }: { file: CardsFile }) {
 			{row.running ? (
 				<>
 					<Loader2 size={11} className="animate-spin" />
-					<span aria-live="polite">{row.done > 0 ? t("meaning.making", { done: row.done, total: row.total }) : t("meaning.gettingReady")}</span>
+					<span aria-live="polite">{row.done > 0 ? t("meaning.making", { done: row.done, total: row.total }) : asking ? tStatus("downloadWait") : t("meaning.gettingReady")}</span>
 					<button
 						type="button"
 						onClick={() => {

@@ -1122,3 +1122,13 @@ test("the question and its refusal are in the page's language", () => {
 		g.document = before;
 	}
 });
+
+test("a press in the Cards panel asks about a refused download again, and the row says it waits for the answer", () => {
+	const cards = read("packages/actioneditor-editor/editor/CardsExplorer.tsx");
+	assert.equal(cards.match(/const start = async \(\) => \{\s*\/\/[^\n]*\n\s*forgetDownloadDeclines\(\);/g)?.length, 2, "Write them now and Make searchable by meaning, and their Try again");
+	assert.match(cards, /useSyncExternalStore\(subscribeDownloadAsks, downloadQuestionUp, \(\) => false\)/);
+	assert.match(cards, /asking \? tStatus\("downloadWait"\) : t\("meaning\.gettingReady"\)/, "under the question the row does not claim the model is loading");
+	assert.match(read("lib/i18n/messages/en/statusText.json"), /"downloadWait": "Waiting for your answer about the download…"/);
+	const whole = read("packages/actioneditor-editor/editor/FullySearchableButton.tsx");
+	assert.match(whole, /if \(run\.running\) return;\s*\/\/[^\n]*\n\s*forgetDownloadDeclines\(\);/, "Make this file fully searchable too");
+});
