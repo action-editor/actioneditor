@@ -697,15 +697,16 @@ function socialCopyRunnableOnMachine(
  * Clip ideas or social copy whose prompts a key answers through a one-job
  * pass, so the machine needs no model and an editor page runs it, a CPU
  * Space's light tier included:
- * - a HighLevel workflow's job on an agency's or a location's key, on any
- *   editor page that may take it;
+ * - a HighLevel workflow's job on an agency's or a location's key, only on the
+ *   machine of that scope its `__workflowMachine` stamp names (never one of this
+ *   site's boxes, never the linked person's own machine; with no such stamp, nowhere);
  * - a person's job their own key answers (`ownKeyAnswers`), only on a machine
  *   that person owns (their Space, RunPod pod or Modal app). Our boxes keep
  *   needing the 9B for these, and nobody else's machine ever sees the job.
  */
 function keyedPageLanguageJob(job: Pick<PendingJob, "tool" | "args" | "userId" | "ownKeyAnswers">, machine: MachineView): boolean {
 	if (!isPageLanguageTool(job.tool)) return false;
-	if (hasWorkflowKeyArg(job.args)) return true;
+	if (hasWorkflowKeyArg(job.args)) return workflowHereFor(machine, job.args, job.userId);
 	return job.ownKeyAnswers === true && isUserOwnedMachine(machine) && !!machine.dedicatedUserId && machine.dedicatedUserId === job.userId;
 }
 

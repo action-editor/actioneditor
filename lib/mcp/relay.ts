@@ -86,7 +86,7 @@ import { parseLanguagePreference, routeLanguageToBrowser } from "@/lib/mcp/langu
 import { trialAvailable } from "@/lib/plan/trial-credits";
 import { isWorkflowPoolId, WORKFLOW_MACHINE_ARG, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
 import { ownKeyAnswersTool } from "@/lib/llm/own-keys/job-gate";
-import { hasWorkflowKeyArg, ownKeyUseForTool } from "@/lib/llm/own-keys/job-tools";
+import { hasWorkflowKeyArg, WORKFLOW_WRITING_NEEDS_MACHINE } from "@/lib/llm/own-keys/job-tools";
 import { desktopOnlyRefusal, isDesktopOnlyTool } from "@/lib/mcp/desktop-only";
 import {
 	ensureMeshDestinationAvatar,
@@ -686,6 +686,11 @@ async function enqueueJob(
 	}: { workerOnly: boolean; attempt: number },
 ): Promise<string> {
 	const args: Record<string, unknown> = { ...opts.args };
+	// A HighLevel workflow's writing (its key answers) with no machine of its scope's own to run
+	// on is not queued at all: never one of this site's boxes, never the linked person's machine.
+	if (hasWorkflowKeyArg(args) && !workflowMachineOf(args, opts.userId)) {
+		throw new McpToolError(WORKFLOW_WRITING_NEEDS_MACHINE, 409);
+	}
 	// A HighLevel workflow's job already says where it runs (its stamp, and a pin for one Space): never
 	// pinned to one of our boxes nor held for the person's own cloud, which the stamp refuses anyway.
 	const workflowJob = args[WORKFLOW_MACHINE_ARG] !== undefined;
@@ -712,7 +717,7 @@ async function enqueueJob(
 			delete args.__instanceId;
 			// The user's own RunPod / Hugging Face / Modal machine takes it when it
 			// can (woken if asleep); lib/fleet/own-cloud.ts. No connection = no change.
-			// A HighLevel workflow's key job too: the Space's page gets the key's pass.
+			// Never a HighLevel workflow's job: holdForOwnCloud answers null for one.
 			const held = await holdForOwnCloud(supabase, {
 				userId: opts.userId,
 				tool: opts.tool,
@@ -1820,6 +1825,10 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		void wakeWorkflowSpace(supabase, target).catch(() => undefined);
 		return enqueueForWorker(supabase, { ...opts, args }, "workflow-space");
 	}
+	// A workflow's writing that names its scope's key but no machine of that scope's own: refused
+	// here, before anything is queued. It used to wait for the person's own Space or one of our
+	// boxes; a workflow run never uses either (enqueueJob refuses it too).
+	if (hasWorkflowKeyArg(opts.args)) throw new McpToolError(WORKFLOW_WRITING_NEEDS_MACHINE, 409);
 	// The index or who-is-talking sent by name to the person's own cloud machine
 	// (lib/fleet/own-machine-index.ts): held for it at enqueue (holdForOwnCloud), never a tab or our boxes.
 	if (isOwnMachineIndexJob(opts.tool, opts.args)) {
@@ -1934,19 +1943,8 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		await nudgeWorkerOnline(opts);
 		return enqueueForWorker(supabase, opts, "transcribe-box-first");
 	}
-	// A HighLevel workflow's clip ideas and social copy run in an editor page, with
-	// the agency's or location's key answering each prompt through a one-job pass:
-	// the person's own Space when they have one (held for it in enqueueJob), else
-	// one of our boxes. A job the scope sent to its own Space took the branch above.
-	// Never a tab (nobody is at a computer) and never on the server: with nothing
-	// up, the job waits.
-	if (needsLanguageBox && hasWorkflowKeyArg(opts.args) && ownKeyUseForTool(opts.tool) !== null) {
-		const args: Record<string, unknown> = { ...opts.args, __workerOnly: true };
-		delete args.instanceId;
-		delete args.__instanceId;
-		await nudgeWorkerOnline({ ...opts, args });
-		return enqueueForWorker(supabase, { ...opts, args }, "workflow-key-box");
-	}
+	// (A HighLevel workflow's clip ideas and social copy never reach here: with its scope's own
+	// editor machine they took the workflow branch above, and without one they were refused there.)
 	// Social copy and clip ideas may run in the user's own tab when it holds a
 	// suitable model and the preference (or an idle fleet) says so; the job then
 	// takes the ordinary tab path below. See lib/mcp/language-route.ts.

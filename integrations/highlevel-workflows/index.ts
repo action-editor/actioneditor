@@ -11,11 +11,47 @@ import { resumeFinishedRuns } from "./resume";
 import { sweepWorkflowSpaceJobs } from "./space";
 import { fireEventNow, sweepWorkflowTriggers } from "./sweep";
 
-export { completeWithWorkflowKey, workflowKeyModel } from "./backend-store";
+export { completeWithWorkflowKey, workflowKeyLabel, workflowKeyModel } from "./backend-store";
 export { isWorkflowLinkCode, linkWorkflowSpace, wakeWorkflowSpace, workflowSpaceToken } from "./space";
 export { linkPoolReplica } from "./pool";
-export { forgetLocation } from "./store";
+export { forgetLocation, sharedLocationAllowed } from "./store";
+export { WORKFLOW_SAVE_BUCKET, workflowSaveBucket, workflowSaveCredentials } from "./save";
 export { type RemoteKeys, linkKeyToWorkflow, type WorkflowKeysView, workflowKeysForPage } from "./keys";
+
+/**
+ * One translation through a scope's own AI key (./actions.ts), for the `translate` tool when a
+ * workflow's saved call carries the scope's stamp. Loaded on the call: the actions reach the
+ * whole tool list, which this file's other callers do not need.
+ */
+export async function translateWithKey(
+	supabase: SupabaseClient,
+	ref: { scope: "company" | "location"; id: string; provider: "anthropic" | "openai" | "gemini" },
+	input: string,
+	target: string,
+	source: string,
+): Promise<string> {
+	const actions = await import("./actions");
+	return actions.translateWithKey(supabase, ref, input, target, source);
+}
+
+/**
+ * The app was uninstalled for a location, or for a whole agency (`company`): forget the
+ * location's triggers, and close what the scope ran in its own accounts for its workflows (Clore
+ * rentals, SaladCloud groups, its Hugging Face Space) before its connections are forgotten
+ * (./uninstall.ts). Never throws; what a provider did not confirm closed is kept for upkeep.
+ */
+export async function forgetWorkflowInstall(
+	supabase: SupabaseClient,
+	scope: { scope: "company" | "location"; id: string },
+): Promise<{ kept: string[] }> {
+	try {
+		const { forgetWorkflowScope } = await import("./uninstall");
+		return await forgetWorkflowScope(supabase, scope);
+	} catch (e) {
+		console.warn("[highlevel-workflows] uninstall cleanup failed:", e instanceof Error ? e.message : e);
+		return { kept: [] };
+	}
+}
 
 /** One upkeep pass: fire new events, then resume steps whose jobs ended. */
 export async function runWorkflowUpkeep(supabase: SupabaseClient): Promise<void> {

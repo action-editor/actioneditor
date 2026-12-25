@@ -86,10 +86,12 @@ const NO_WORK_TOOLS: ReadonlySet<string> = new Set([
 	"source_add_from_url",
 	"social_accounts_list",
 	"calendar_get_week",
+	// Builds scenes from the slides it is given and writes template rows: no model is called.
+	"slide_plan",
 ]);
 
 const TOOL_KINDS: Readonly<Record<WorkKind, readonly string[]>> = {
-	writing: ["generate_social_meta", "clip_generate_ideas", "translate", "slide_plan"],
+	writing: ["generate_social_meta", "clip_generate_ideas", "translate"],
 	voice: ["ai_preview_voice", "narrate", "editor_add_voiceover"],
 	render: [
 		"template_render_video",
@@ -118,10 +120,18 @@ const TOOL_KINDS: Readonly<Record<WorkKind, readonly string[]>> = {
  */
 const FAN_OUT_TOOLS: ReadonlySet<string> = new Set(["generate_run", "video_from_clips", "generate_videos_from_clips", "generate_videos_from_csv"]);
 
+/**
+ * Writing that runs whole in an editor page (many prompts over minutes, each answered by the scope's
+ * AI key): the page is on the scope's own editor machine, the one its renders use. Never one of this
+ * site's boxes, so these need a machine as well as a key. A Hugging Face CPU Basic Space is enough (their account needs PRO for it; the hardware is then free).
+ */
+const WRITING_IN_A_PAGE: ReadonlySet<string> = new Set(["generate_social_meta", "clip_generate_ideas"]);
+
 /** The kinds a tool needs: [] for no heavy work, null for a tool a workflow cannot run yet. */
 export function toolKinds(tool: string): WorkKind[] | null {
 	if (NO_WORK_TOOLS.has(tool)) return [];
 	if (FAN_OUT_TOOLS.has(tool)) return ["render", "writing", "media"];
+	if (WRITING_IN_A_PAGE.has(tool)) return ["writing", "render"];
 	for (const kind of WORK_KINDS) if (TOOL_KINDS[kind].includes(tool)) return [kind];
 	return null;
 }
@@ -149,8 +159,11 @@ export function actionNeeds(key: string, data: Record<string, unknown>, savedToo
 		case "post_video":
 			return { kinds: [] };
 		case "write_social_copy":
+			return { kinds: toolKinds("generate_social_meta") ?? ["writing", "render"] };
 		case "generate_clip_ideas":
+			return { kinds: toolKinds("clip_generate_ideas") ?? ["writing", "render"] };
 		case "translate":
+			// Answered here, on the server, through the scope's key: no machine.
 			return { kinds: ["writing"] };
 		case "narrate":
 			return { kinds: ["voice"] };
@@ -195,9 +208,87 @@ export function effectiveBackends(rows: BackendRow[]): BackendRow[] {
 	return [...out.values()];
 }
 
-/** The Action Editor site every action is forwarded to, when the scope connected one. */
+/** The Action Editor site every action is forwarded to, when the scope connected one (rows after payerRows). */
 export function forwardingSite(rows: BackendRow[]): BackendRow | null {
 	return effectiveBackends(rows).find((r) => r.provider === "site" && r.status !== "needs_reconnect") ?? null;
+}
+
+/**
+ * Who pays for a location's workflow runs, as its agency set it: the agency ("agency": the location
+ * may run on the agency's backends, as well as its own) or the sub-account ("location": only the
+ * backends the location connected itself; the agency's are never used for it).
+ */
+export type Payer = "agency" | "location";
+
+export function isPayer(v: unknown): v is Payer {
+	return v === "agency" || v === "location";
+}
+
+/** The rows a location's runs may use under its payer rule. */
+export function payerRows<T extends { scope: "company" | "location" }>(rows: readonly T[], payer: Payer): T[] {
+	return payer === "location" ? rows.filter((r) => r.scope === "location") : [...rows];
+}
+
+/** One backend a workflow step names: whose it is and which provider. Never an id: it is read against the calling location. */
+export type BackendChoice = { scope: "company" | "location"; provider: BackendProvider };
+
+/** A step's field value for a backend: `location:<provider>` or `company:<provider>`. */
+export function choiceValue(c: BackendChoice): string {
+	return `${c.scope}:${c.provider}`;
+}
+
+/**
+ * A step's choice of backend: null for Automatic (empty, absent or "auto", as in a workflow saved
+ * before the field existed), "invalid" for anything else that does not name one.
+ */
+export function parseBackendChoice(v: unknown): BackendChoice | null | "invalid" {
+	const raw = typeof v === "string" ? v.trim() : v && typeof v === "object" && typeof (v as { value?: unknown }).value === "string" ? ((v as { value: string }).value).trim() : "";
+	if (!raw || raw.toLowerCase() === "auto") return null;
+	const [scope, provider, ...rest] = raw.split(":");
+	if (rest.length || (scope !== "company" && scope !== "location") || !isBackendProvider(provider) || provider === "site") return "invalid";
+	return { scope, provider };
+}
+
+/** What a step chose: the AI key that writes, and the machines that do voice, renders and AI media. */
+export interface StepChoice {
+	key?: BackendChoice | null;
+	machine?: BackendChoice | null;
+}
+
+const WHOSE: Readonly<Record<"company" | "location", string>> = { company: "The agency's", location: "This location's" };
+export const PROVIDER_NAME: Readonly<Record<BackendProvider, string>> = {
+	anthropic: "Claude",
+	openai: "OpenAI",
+	gemini: "Gemini",
+	huggingface: "Hugging Face",
+	clore: "Clore",
+	salad: "SaladCloud",
+	site: "Action Editor site",
+};
+
+/** How a choice reads in a dropdown and in a refusal: "This location's Hugging Face Space". */
+export function choiceLabel(c: BackendChoice, what: "key" | "machine" | "bucket"): string {
+	const noun =
+		what === "key" ? "key" : what === "bucket" ? "bucket" : c.provider === "huggingface" ? "Space" : "machines";
+	return `${WHOSE[c.scope]} ${PROVIDER_NAME[c.provider]} ${noun}`;
+}
+
+/**
+ * The backends a step can name for one kind of choice, from the rows its location may use (after
+ * payerRows): every connected one that can run in this build, the location's own first. Unlike
+ * effectiveBackends, a location's row does not hide the agency's: the step says which.
+ */
+export function choicesFor(what: "key" | "machine", rows: readonly BackendRow[], runnable: ReadonlySet<string> = RUNNABLE): BackendChoice[] {
+	const kinds: WorkKind[] = what === "key" ? ["writing"] : ["render", "voice", "media"];
+	const out: BackendChoice[] = [];
+	for (const scope of ["location", "company"] as const) {
+		for (const r of rows) {
+			if (r.scope !== scope || r.status === "needs_reconnect") continue;
+			if (!kinds.some((k) => KIND_PROVIDERS[k].includes(r.provider) && runnable.has(`${r.provider}:${k}`))) continue;
+			out.push({ scope: r.scope, provider: r.provider });
+		}
+	}
+	return out;
 }
 
 export type KindPick = { kind: WorkKind; provider: BackendProvider; scope: "company" | "location" };
@@ -210,12 +301,30 @@ export function pickBackends(
 	needs: WorkKind[],
 	rows: BackendRow[],
 	runnable: ReadonlySet<string> = RUNNABLE,
+	/** What the step named. A named backend is used or the step is refused: never another in its place, which could move the cost. */
+	choice: StepChoice = {},
 ): { picks: KindPick[] } | { refusal: string } {
 	const usable = effectiveBackends(rows).filter((r) => r.status !== "needs_reconnect");
 	const picks: KindPick[] = [];
 	const missing: WorkKind[] = [];
 	const notYet: WorkKind[] = [];
 	for (const kind of needs) {
+		const named = kind === "writing" ? choice.key : choice.machine;
+		if (named) {
+			const what = kind === "writing" ? "key" : "machine";
+			const row = rows.find((r) => r.scope === named.scope && r.provider === named.provider);
+			if (!row) {
+				return { refusal: `${choiceLabel(named, what)}, chosen in this step, is not connected for this location's workflows. Connect it under Workflows in Action Editor's HighLevel settings, or choose another in the step. Nothing was run.` };
+			}
+			if (row.status === "needs_reconnect") {
+				return { refusal: `${choiceLabel(named, what)}, chosen in this step, needs connecting again in Action Editor's HighLevel settings. Nothing was run.` };
+			}
+			if (!KIND_PROVIDERS[kind].includes(named.provider) || !runnable.has(`${named.provider}:${kind}`)) {
+				return { refusal: `${choiceLabel(named, what)}, chosen in this step, cannot do ${KIND_LABEL[kind]}. Choose another in the step. Nothing was run.` };
+			}
+			picks.push({ kind, provider: named.provider, scope: named.scope });
+			continue;
+		}
 		const connected = KIND_PROVIDERS[kind].filter((p) => usable.some((r) => r.provider === p));
 		const pick = connected.find((p) => runnable.has(`${p}:${kind}`));
 		const row = pick ? usable.find((r) => r.provider === pick) : undefined;

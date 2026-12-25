@@ -7,10 +7,37 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { invokeToolForUser } from "@/lib/mcp/invoke-core";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { loadBackendRows } from "./backend-store";
+import { type BackendRow, choiceLabel, choicesFor, choiceValue, payerRows } from "./backends";
 import type { Choice, OptionsSource } from "./catalog";
+import { loadPayer } from "./policy";
 import { accountForAction, loadLocationAccounts, sharedLocationAllowed } from "./store";
 
-const SOURCES: readonly OptionsSource[] = ["templates", "pipelines", "social_accounts", "feeds", "voices", "folders", "saved_calls"];
+const SOURCES: readonly OptionsSource[] = ["templates", "pipelines", "social_accounts", "feeds", "voices", "folders", "saved_calls", "ai_keys", "run_on", "save_to"];
+
+/** The sources that list the location's and its agency's connections, not anything of an account's. */
+type BackendSource = "ai_keys" | "run_on" | "save_to";
+const BACKEND_SOURCES: readonly string[] = ["ai_keys", "run_on", "save_to"];
+
+/** What a step's field offers when it is left alone. */
+export const AUTO_CHOICE: Choice = { label: "Automatic (this location's own, else the agency's)", value: "auto" };
+export const HIGHLEVEL_SAVE_CHOICE: Choice = { label: "This location's HighLevel media library", value: "highlevel" };
+
+/**
+ * The choices of a backend field, from the rows the location may use (after payerRows): Automatic
+ * first, then each connection by whose it is. A location whose agency bills the sub-account never
+ * sees the agency's. Pure.
+ */
+export function backendChoices(source: BackendSource, rows: readonly BackendRow[]): Choice[] {
+	if (source === "save_to") {
+		const buckets = choicesFor("machine", rows)
+			.filter((c) => c.provider === "huggingface")
+			.map((c) => ({ label: choiceLabel(c, "bucket"), value: choiceValue(c) }));
+		return [HIGHLEVEL_SAVE_CHOICE, ...buckets];
+	}
+	const what = source === "ai_keys" ? "key" : "machine";
+	return [AUTO_CHOICE, ...choicesFor(what, rows).map((c) => ({ label: choiceLabel(c, what), value: choiceValue(c) }))];
+}
 
 export function isOptionsSource(v: string): v is OptionsSource {
 	return (SOURCES as readonly string[]).includes(v);
@@ -38,7 +65,7 @@ async function viaTool(userId: string, tool: string, args: Record<string, unknow
 }
 
 /** The choices one source offers an account. */
-export async function listChoices(supabase: SupabaseClient, userId: string, source: OptionsSource): Promise<Choice[]> {
+export async function listChoices(supabase: SupabaseClient, userId: string, source: Exclude<OptionsSource, BackendSource>): Promise<Choice[]> {
 	let list: Array<Choice | null> = [];
 	switch (source) {
 		case "templates":
@@ -83,8 +110,18 @@ export async function handleOptionsRequest(
 	const supabase = getServiceSupabase();
 	const location = (await loadLocationAccounts(supabase, [locationId])).get(locationId);
 	if (!location || (location.shared && !sharedLocationAllowed())) return { status: 200, body: { options: [] } };
+	if (BACKEND_SOURCES.includes(source)) {
+		// The location's connections, whoever its account is. Unread, only the safe default is offered.
+		const fallback = source === "save_to" ? [HIGHLEVEL_SAVE_CHOICE] : [AUTO_CHOICE];
+		try {
+			const [rows, payer] = await Promise.all([loadBackendRows(supabase, location.companyId, locationId), loadPayer(supabase, location.companyId, locationId)]);
+			return { status: 200, body: { options: backendChoices(source as BackendSource, payerRows(rows, payer.effective)) } };
+		} catch {
+			return { status: 200, body: { options: fallback } };
+		}
+	}
 	const userId = await accountForAction(supabase, location, contactId);
 	if (!userId) return { status: 200, body: { options: [] } };
-	const options = await listChoices(supabase, userId, source);
+	const options = await listChoices(supabase, userId, source as Exclude<OptionsSource, BackendSource>);
 	return { status: 200, body: { options } };
 }

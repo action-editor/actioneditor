@@ -205,7 +205,7 @@ test("an unclaimed layout check fails after ten minutes and is resubmitted only 
 	// No checking machine came: the user's own tab is the only second chance (lib/mcp/vision-fallback.ts).
 	assert.match(src, /if \(row\.tool === "queue_qc_render" && !tabFallback\) return false;/);
 	assert.match(src, /new Date\(now - QC_PENDING_UNCLAIMED_MS\)\.toISOString\(\)/);
-	assert.match(src, /\.lt\("created_at", new Date\(now - pendingUnclaimedMs\(row\.tool\)\)\.toISOString\(\)\)/);
+	assert.match(src, /\.lt\("created_at", new Date\(now - pendingUnclaimedMs\(row\.tool, row\.args\)\)\.toISOString\(\)\)/);
 });
 
 test("a question is not held for the user's fleet Chrome page, which cannot answer it", () => {

@@ -38,7 +38,7 @@ import {
 	primeOwnKeysHere,
 	resolveOwnKeyHere,
 } from "../llm/own-keys/here";
-import { jobKeyFor } from "../llm/own-keys/job-key";
+import { jobKeyFor, parseJobKey, withJobKey } from "../llm/own-keys/job-key";
 import { workflowKeyNote } from "../llm/own-keys/job-tools";
 import { isOwnKeyUse, OWN_KEY_CONTEXT_SIZE, type OwnKeyAnswer, type OwnKeyChoice } from "../llm/own-keys/uses";
 import type { LlmScope } from "./browser-ai-preference";
@@ -250,7 +250,48 @@ export function completeForTask(
 ): Promise<string> {
 	const route = routes.get(scope);
 	if (route && keyMayAnswerHere(scope)) return completeOnRoute(scope, route, prompt, options);
+	// A HighLevel workflow's job: only its scope's key answers, lease or no lease. The route is
+	// opened for this one prompt, and a model on this machine is never asked (W2).
+	const job = workflowJobAnswer(scope);
+	if (job) {
+		const handle = openOwnKeyRoute(scope, job);
+		return handle.complete(prompt, options).finally(() => handle.close());
+	}
 	return device(prompt, options);
+}
+
+/** The key of the HighLevel workflow job running this kind of work on this page, or null. */
+function workflowJobAnswer(scope: LlmScope): OwnKeyAnswer | null {
+	if (!isOwnKeyUse(scope)) return null;
+	const key = jobKeyFor(scope);
+	return key?.workflow ? { provider: key.provider, model: key.model, place: "job", workflow: true } : null;
+}
+
+/**
+ * Runs a queued job's handler with its key (`withJobKey`) and that key's route open from start
+ * to finish, so every prompt of that kind of work goes to the key: the ones asked under a lease
+ * and the ones asked between leases (a clip-ideas run labels cards, plans a joined idea and
+ * types links outside its detection lease). A job with no key runs as it is.
+ */
+export function withJobKeyRoute<T>(raw: unknown, run: () => Promise<T>): Promise<T> {
+	const key = parseJobKey(raw);
+	if (!key) return run();
+	return withJobKey(raw, async () => {
+		const held = jobKeyFor(key.use);
+		const handle = held
+			? openOwnKeyRoute(key.use, {
+					provider: held.provider,
+					model: held.model,
+					place: "job",
+					...(held.workflow ? { workflow: true as const } : {}),
+				})
+			: null;
+		try {
+			return await run();
+		} finally {
+			handle?.close();
+		}
+	});
 }
 
 /** True for the error a prompt throws once the key is gone, refused or (a device key) locked mid-job. */

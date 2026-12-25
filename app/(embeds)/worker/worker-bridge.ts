@@ -224,14 +224,17 @@ export function installWorkerBridge({ getRelayHandler }: { getRelayHandler: Rela
 		async runTool(tool, args) {
 			const handler = getRelayHandler(tool);
 			if (!handler) throw new Error(`No relay handler registered for "${tool}"`);
-			return handler(args, () => {});
+			const { withJobSave } = await import("@/lib/storage/workflow-save-context");
+			return withJobSave(args, async () => handler(args, () => {}));
 		},
 
 		async runJob(job) {
 			const handler = getRelayHandler(job.tool);
 			if (!handler) throw new Error(`No relay handler registered for "${job.tool}"`);
 			const { withRelayJob } = await import("@/packages/actioneditor-editor/services/relay-job-context");
-			const { withJobKey, workflowJobWithoutKey } = await import("@/lib/llm/own-keys/job-key");
+			const { workflowJobWithoutKey } = await import("@/lib/llm/own-keys/job-key");
+			const { withJobKeyRoute } = await import("@/lib/browser-ai/own-key-route");
+			const { withJobSave } = await import("@/lib/storage/workflow-save-context");
 			// A HighLevel workflow's job runs only through its key's pass; without one it fails (W2).
 			const keyless = workflowJobWithoutKey(job.args ?? {}, job.ownKey ?? null);
 			if (keyless) throw new Error(keyless);
@@ -245,7 +248,8 @@ export function installWorkerBridge({ getRelayHandler }: { getRelayHandler: Rela
 				lines[job.jobId] = { ...(p.phase ? { phase: p.phase } : {}), ...(p.message ? { message: p.message } : {}), progress: shown };
 			};
 			try {
-				return await withRelayJob(job.jobId, () => withJobKey(job.ownKey ?? null, () => handler(job.args ?? {}, report)));
+				// A HighLevel workflow job's save stamp rides on this page's uploads while its handler runs (lib/storage/workflow-save.ts).
+				return await withJobSave(job.args, () => withRelayJob(job.jobId, () => withJobKeyRoute(job.ownKey ?? null, () => handler(job.args ?? {}, report))));
 			} finally {
 				delete lines[job.jobId];
 			}

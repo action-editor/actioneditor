@@ -270,7 +270,36 @@ export async function connectionWriter(
 	return credsForToken(supabase, { o: 1, u: userId, c: connectionId, p: provider, r: {} });
 }
 
+/**
+ * A token's connection when the file is not in a person's own storage but in the
+ * Hugging Face account an agency or a location connected for its HighLevel workflows
+ * (lib/storage/workflow-save.ts): `wf:company:<id>` or `wf:location:<id>`. A person's
+ * connection id is a uuid, so the two never meet. The token still names the account
+ * the file was made for (`u`), which is what {@link outputFileOwner} answers.
+ */
+const WORKFLOW_CONNECTION = /^wf:(company|location):([A-Za-z0-9_-]+)$/;
+
+export function workflowConnectionId(scope: "company" | "location", id: string): string {
+	return `wf:${scope}:${id}`;
+}
+
+/** The scope a workflow connection id names, or null for a person's connection. */
+export function workflowConnectionScope(connectionId: string): { scope: "company" | "location"; id: string } | null {
+	const m = WORKFLOW_CONNECTION.exec(connectionId);
+	return m ? { scope: m[1] as "company" | "location", id: m[2] } : null;
+}
+
 async function credsForToken(supabase: Supabase, t: OutputPayload): Promise<{ writer: StorageWriter; creds: WriterCredentials } | null> {
+	const scope = workflowConnectionScope(t.c);
+	if (scope) {
+		// Loaded on the call: the integration's index reaches the whole tool list.
+		const { workflowSaveCredentials } = await import("@/integrations/highlevel-workflows");
+		const writer = storageWriter(t.p);
+		if (!writer) return null;
+		// A connection that was removed or no longer works reads as gone (404), as a person's does.
+		const got = await workflowSaveCredentials(supabase, scope).catch(() => null);
+		return got ? { writer, creds: got.creds } : null;
+	}
 	const writer = storageWriter(t.p);
 	if (!writer) return null;
 	const [mine] = await destinationCredentials(supabase, t.u, writer.provider, { preferId: t.c, limit: 1 });
@@ -282,7 +311,11 @@ export async function readOutputFile(supabase: Supabase, token: string): Promise
 	const t = readToken(token);
 	if (!t) return null;
 	const got = await credsForToken(supabase, t);
-	return got ? got.writer.read(got.creds, t.r) : null;
+	if (!got) return null;
+	const read = await got.writer.read(got.creds, t.r);
+	// A workflow's file: its bytes are never carried by this site when the address alone serves them
+	// (Hugging Face's file host answers other sites' pages), so a page's own fetch is redirected too.
+	return workflowConnectionScope(t.c) && read.portable ? { ...read, pageReadable: true } : read;
 }
 
 // ── Uploads ──────────────────────────────────────────────────────────────────

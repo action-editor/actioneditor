@@ -117,7 +117,7 @@ test("the app marks the job and runs it in the page as its own job, with the pas
 	assert.match(pending, /const pageRun = isPageLanguageTool\(j\.tool\) && authorizeUrl !== null;/);
 	assert.match(pending, /\.\.\.\(pageRun \? \{ pageRun: true \} : \{\}\),\s*\.\.\.\(ownKey \? \{ ownKey \} : \{\}\),/);
 	const bridge = read("app/(embeds)/worker/worker-bridge.ts");
-	assert.match(bridge, /return await withRelayJob\(job\.jobId, \(\) => withJobKey\(job\.ownKey \?\? null, \(\) => handler\(job\.args \?\? \{\}, report\)\)\);/);
+	assert.match(bridge, /return await withJobSave\(job\.args, \(\) => withRelayJob\(job\.jobId, \(\) => withJobKeyRoute\(job\.ownKey \?\? null, \(\) => handler\(job\.args \?\? \{\}, report\)\)\)\);/);
 	// The page keeps the job's latest line where the controller reads it, and drops it when the job ends.
 	assert.match(bridge, /lines\[job\.jobId\] = \{[^\n]*progress: shown \};/);
 	assert.match(bridge, /finally \{\s*delete lines\[job\.jobId\];/);
@@ -127,7 +127,7 @@ test("the app marks the job and runs it in the page as its own job, with the pas
 	assert.match(relay, /no prompt is answered here\.\s*if \(isQwen38TextTool\(opts\.tool\)\) \{/);
 });
 
-test("a HighLevel workflow's key job runs on any editor page, a CPU Space's light tier included; other language jobs still need the 9B", async () => {
+test("a HighLevel workflow's key job runs only on its scope's own machine, a CPU Space's light tier included; never the person's Space", async () => {
 	const { assignForInstance } = await import("../lib/fleet/scheduler");
 	const { pendingScansForMachine } = await import("../lib/fleet/pending-scan");
 	const now = Date.now();
@@ -180,21 +180,46 @@ test("a HighLevel workflow's key job runs on any editor page, a CPU Space's ligh
 			quantumJobs: 1,
 			quantumSec: 0,
 		});
+	// The linked person's own Space is not the agency's or the location's: a workflow's writing never runs there.
 	const keyed = on(job("wf-1", { fileId: "f", __workflowKey: { scope: "company" }, __workerOnly: true }));
-	assert.ok(keyed.comfyJobs.some((c) => c.jobId === "wf-1"), "the workflow key's job is handed to the Space");
+	assert.equal(keyed.comfyJobs.length, 0, "a key-only workflow job is handed to no machine");
 	const plain = on(job("plain-1", { fileId: "f", __workerOnly: true }));
 	assert.equal(plain.comfyJobs.length, 0, "no model to answer it here");
+
+	// The scope's own Space (no owner, a workflow machine) takes the job stamped for it, and only that one.
+	const { workflowMachineArgs, workflowMachineId } = await import("../lib/fleet/workflow-stamp");
+	const before = process.env.GHL_WORKFLOW_ACTION_SECRET;
+	process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
+	try {
+		const wfId = workflowMachineId("company", "co1");
+		const wfSpace = { ...(space as Record<string, unknown>), instanceId: wfId, dedicatedUserId: null } as never;
+		const onWf = (j: ReturnType<typeof job>) =>
+			assignForInstance({ instanceId: wfId, machine: wfSpace, machines: [wfSpace], occupancy: [], interactiveJobs: [j], backgroundJobs: [], now, quantumJobs: 1, quantumSec: 0 });
+		const stamped = { fileId: "f", __workflowKey: { scope: "company" }, ...workflowMachineArgs(wfId, "u1") };
+		assert.ok(onWf(job("wf-2", stamped)).comfyJobs.some((c) => c.jobId === "wf-2"), "handed to the scope's own Space");
+		assert.equal(on(job("wf-3", stamped)).comfyJobs.length, 0, "not to the person's own Space");
+		assert.equal(onWf(job("wf-4", { fileId: "f", __workflowKey: { scope: "company" }, __workerOnly: true })).comfyJobs.length, 0, "a workflow machine takes no job without its stamp");
+	} finally {
+		if (before === undefined) delete process.env.GHL_WORKFLOW_ACTION_SECRET;
+		else process.env.GHL_WORKFLOW_ACTION_SECRET = before;
+	}
 });
 
-test("a workflow's writing goes to the scope's editor machine when linked, and to the person's own Space when held for it", () => {
+test("a workflow's writing goes to the scope's editor machine, and is never held for the person's own Space", () => {
 	const actions = read("integrations/highlevel-workflows/actions.ts");
-	assert.match(actions, /const editor = deps\.workflowMachines\?\.render \?\? wm;\s*if \(!editor\) return stamp;/);
-	assert.match(actions, /return \{ \.\.\.machine, \.\.\.stamp \};/);
-	assert.match(actions, /if \(workflowKey && !workflowMachines\.render\) \{\s*const editor = pickBackends\(\["render"\], rows, deps\.runnable\);/);
+	// The key's stamp never goes out alone for writing that runs in a page: no machine of the scope's, no job.
+	assert.match(actions, /if \(machineKind\) \{\s*if \(!target\) throw new Error\("This step has no machine of the location's or its agency's to run on\. Nothing was run\."\);/);
+	assert.match(actions, /out = \{ \.\.\.out, \.\.\.stamp \};/);
+	const backends = read("integrations/highlevel-workflows/backends.ts");
+	assert.match(backends, /if \(WRITING_IN_A_PAGE\.has\(tool\)\) return \["writing", "render"\];/);
 	const ownCloud = read("lib/fleet/own-cloud.ts");
-	assert.match(ownCloud, /\(kind === "box_chrome" \|\| kind === "box_chrome_light"\) &&\s*\(hasWorkflowKeyArg\(opts\.args\) \|\|/);
+	assert.match(ownCloud, /if \(hasWorkflowMachineArg\(opts\.args\) \|\| hasWorkflowKeyArg\(opts\.args\)\) return null;\s*const picked = await pickConnection\(/);
 	assert.match(ownCloud, /const servesJob =\s*keyedPage \|\|\s*ownTranscript \|\|\s*ownIndex \|\|\s*\(runnerKindsFor\(opts\.tool, opts\.args\)\.includes\(kind\) &&/);
 	const relay = read("lib/mcp/relay.ts");
 	assert.doesNotMatch(relay, /if \(!hasWorkflowKeyArg\(args\)\) \{\n\t+const held/);
 	assert.match(relay, /\t\t\tconst held = await holdForOwnCloud\(supabase, \{/);
+	// A key with no machine of the scope's own is refused before anything is queued, at both doors.
+	assert.match(relay, /if \(hasWorkflowKeyArg\(args\) && !workflowMachineOf\(args, opts\.userId\)\) \{\s*throw new McpToolError\(WORKFLOW_WRITING_NEEDS_MACHINE, 409\);/);
+	assert.match(relay, /if \(hasWorkflowKeyArg\(opts\.args\)\) throw new McpToolError\(WORKFLOW_WRITING_NEEDS_MACHINE, 409\);/);
+	assert.doesNotMatch(relay, /workflow-key-box/);
 });

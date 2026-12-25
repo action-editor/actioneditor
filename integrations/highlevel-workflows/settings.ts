@@ -9,7 +9,7 @@
  */
 
 import { disableWorkflowMachine, prepareWorkflowSpace } from "./space";
-import { closeScopePool, poolSettingsInput, prepareSaladGroup, readPoolSettings, saladApi, saladGroupName } from "./pool";
+import { closeScopePoolsForUninstall, poolSettingsInput, prepareSaladGroup, readPoolSettings, saladApi, saladGroupName } from "./pool";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GhlSsoContext } from "@/lib/ghl/sso";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -27,7 +27,8 @@ import { OwnKeyAccountError } from "@/lib/llm/own-keys";
 import type { WorkflowKeyRef } from "@/lib/llm/own-keys/job-tools";
 import type { OwnKeyModel } from "@/lib/llm/own-keys/uses";
 import { cleanModelId, isWorkflowKeyJob } from "@/lib/llm/own-keys/workflow-models";
-import { isBackendProvider } from "./backends";
+import { isBackendProvider, isPayer, type Payer } from "./backends";
+import { loadPayer, type PayerView, savePayer } from "./policy";
 import { ACTIONS, TRIGGERS } from "./catalog";
 import { resumeUrl } from "./fire";
 import { monthStart } from "./logic";
@@ -53,6 +54,11 @@ export interface WorkflowSettingsView {
 	/** Connected backends that apply here: the agency's and this location's own. */
 	backends: BackendView[];
 	hasAgency: boolean;
+	/**
+	 * Who pays for this location's workflow runs, as the agency set it: "agency" (this location may run
+	 * on the agency's connections) or "location" (only on its own). Null when it could not be read.
+	 */
+	payer: PayerView | null;
 }
 
 /** What the SSO payload lets its user change here. */
@@ -100,6 +106,7 @@ export async function loadWorkflowSettings(
 			.limit(50),
 		loadBackendViews(supabase, companyId, locationId).catch(() => [] as BackendView[]),
 	]);
+	const payer = await loadPayer(supabase, companyId, locationId).catch(() => null);
 	const subCounts = new Map<string, number>();
 	for (const s of (subs.data ?? []) as Array<{ trigger_key: string }>) subCounts.set(s.trigger_key, (subCounts.get(s.trigger_key) ?? 0) + 1);
 	const runCounts = new Map<string, number>();
@@ -138,7 +145,34 @@ export async function loadWorkflowSettings(
 		})),
 		backends,
 		hasAgency: !!companyId,
+		payer,
 	};
+}
+
+export interface PayerChange {
+	/** "company": the agency's default for every location. "location": this location alone. */
+	scope: "location" | "company";
+	/** null: remove the rule (a location then follows the agency's default; the default goes back to "agency"). */
+	payer: Payer | null;
+}
+
+/**
+ * Set who pays for workflow runs: only an agency admin, for the agency's default or for one of its
+ * locations. A location's own admin cannot move its cost onto the agency. An error message, or null.
+ */
+export async function saveWorkflowPayer(
+	locationId: string,
+	sso: GhlSsoContext | null,
+	change: PayerChange,
+	setBy: string,
+	supabase: SupabaseClient = getServiceSupabase(),
+): Promise<string | null> {
+	const location = (await loadLocationAccounts(supabase, [locationId])).get(locationId);
+	if (!location) return "This location is not connected.";
+	if (!location.companyId) return "This location has no agency.";
+	if (!editRights(sso, locationId, location.companyId).company) return "Only an agency admin can set who pays for workflow runs.";
+	if (change.payer !== null && !isPayer(change.payer)) return "Choose the agency or the sub-account.";
+	return savePayer(supabase, location.companyId, change.scope === "company" ? null : locationId, change.payer, setBy);
 }
 
 export interface BackendChange {
@@ -171,8 +205,16 @@ export async function saveWorkflowBackend(
 		change.scope === "company" ? { scope: "company", id: location.companyId as string } : { scope: "location", id: locationId };
 	if (!change.values) {
 		if (change.provider === "huggingface") await disableWorkflowMachine(supabase, scope.scope, scope.id);
-		// Their Clore rentals are cancelled and their SaladCloud group deleted: nothing keeps billing them.
-		if (change.provider === "clore" || change.provider === "salad") await closeScopePool(supabase, change.provider, scope);
+		if (change.provider === "clore" || change.provider === "salad") {
+			// Their Clore rentals are cancelled and their SaladCloud group deleted, and the connection goes only
+			// once the provider confirmed it. Until then it is kept, turned off and marked closing: its key is the
+			// only way to cancel what is left, and upkeep tries again every few minutes, then removes it.
+			// Forgetting it now would leave machines billing them.
+			const { closing } = await closeScopePoolsForUninstall(supabase, scope, {}, Date.now(), { provider: change.provider, why: "Disconnected" });
+			if (closing.length === 0) return null;
+			const label = change.provider === "clore" ? "Clore" : "SaladCloud";
+			return `${label} did not confirm that every machine was cancelled. The connection is turned off and kept so Action Editor can keep trying; it disappears here once they are gone. Check your ${label} account if it is still listed in an hour.`;
+		}
 		return removeBackend(supabase, scope, change.provider);
 	}
 	const checked = await checkBackend(change.provider, change.values, fetchImpl);

@@ -33,11 +33,18 @@ export function ownKeyUseForTool(tool: string | null | undefined): OwnKeyUse | n
  * Set on a job a HighLevel workflow queued for an agency's or a location's own
  * AI key: which
  * connection answers it. A reference only, never the key. Such a job is never
- * offered to a tab. Since 2026-12-17 it waits for one of our boxes, whose page
- * runs it with that key's one-job pass (lib/llm/own-keys/job-pass.ts); with no
- * pass, or when the key fails, it fails: no model on the machine answers it (W2).
+ * offered to a tab, to one of this site's boxes or to the linked person's own
+ * cloud machine: it runs only on a machine of the agency's or the location's own
+ * (its `__workflowMachine` stamp, lib/fleet/workflow-stamp.ts), whose page runs it
+ * with that key's one-job pass (lib/llm/own-keys/job-pass.ts). Without that
+ * machine stamp it is refused when queued (WORKFLOW_WRITING_NEEDS_MACHINE); with
+ * no pass, or when the key fails, it fails: no model on the machine answers it (W2).
  */
 export const WORKFLOW_KEY_ARG = "__workflowKey";
+
+/** What a workflow's writing job is told when it names a key but no machine of the scope's own. */
+export const WORKFLOW_WRITING_NEEDS_MACHINE =
+	"This workflow's writing needs a machine of the agency's or location's own (Hugging Face, Clore or SaladCloud) connected for HighLevel workflows; nothing was run.";
 
 export type WorkflowKeyRef = { scope: "company" | "location"; id: string; provider: "anthropic" | "openai" | "gemini" };
 
@@ -70,4 +77,13 @@ export function workflowKeyNote(code: string, label: string): string {
 	if (code === "no_key") return `The ${label} key connected for HighLevel workflows was removed.`;
 	if (code === "rate_limited") return `The ${label} key connected for HighLevel workflows reached its limit.`;
 	return `The ${label} key connected for HighLevel workflows did not answer.`;
+}
+
+/**
+ * A failed job's error is the "reached its limit" line above: the step that waited on the job
+ * takes Limit reached, not Failed (integrations/highlevel-workflows/resume.ts). A job row keeps
+ * its error as text, so the line itself is what is read.
+ */
+export function isWorkflowKeyLimitNote(error: string | null | undefined): boolean {
+	return typeof error === "string" && / key connected for HighLevel workflows reached its limit\.\s*$/.test(error);
 }

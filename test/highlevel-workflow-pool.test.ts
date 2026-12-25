@@ -123,7 +123,11 @@ test("their machines get our editor image's settings only: none of our keys", as
 	assert.equal(env.SALAD_CONTROL_TOKEN, "ct", "its own control token, not our fleet's");
 	assert.equal(env.WORKER_BACKGROUND_DRAIN, "0");
 	assert.equal(env.LIVESTREAM_ENABLED, "0");
-	for (const k of Object.keys(env)) assert.doesNotMatch(k, /RTMP|HF_TOKEN|API_KEY|SECRET|MIRROR/, k);
+	for (const k of Object.keys(env)) assert.doesNotMatch(k, /RTMP|HF_TOKEN|API_KEY|SECRET/, k);
+	// Models never come from this site's storage, which the image names as its mirror: the box is
+	// pointed at Hugging Face itself, and what it sends a mirror is not its control token.
+	assert.equal(env.HF_MIRROR_BASE, "https://huggingface.co");
+	assert.equal(env.MODEL_PROXY_TOKEN, "none");
 	assert.deepEqual(SALAD_START_COMMAND.slice(0, 2), ["sh", "-c"]);
 	const src = readFileSync(new URL("../integrations/highlevel-workflows/pool.ts", import.meta.url), "utf8");
 	assert.doesNotMatch(src, /buildCreateOrderEnv|rentCloreMachine\(/, "never the fleet's own order env");
@@ -156,6 +160,7 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
 		const filters: Array<(r: Record<string, unknown>) => boolean> = [];
 		let patch: Record<string, unknown> | null = null;
 		let insert: Record<string, unknown> | null = null;
+		let del = false;
 		const rows = () => (tables[name] ??= []).filter((r) => filters.every((f) => f(r)));
 		const q = {
 			select: () => q,
@@ -163,16 +168,21 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
 			neq: (c: string, v: unknown) => (filters.push((r) => get(r, c) !== v), q),
 			in: (c: string, vs: unknown[]) => (filters.push((r) => vs.includes(get(r, c))), q),
 			is: (c: string, v: unknown) => (filters.push((r) => (get(r, c) ?? null) === v), q),
-			not: (c: string, _op: string, _v: unknown) => (filters.push((r) => get(r, c) != null), q),
+			not: (c: string, op: string, v: unknown) =>
+				(filters.push(op === "in" ? (r) => !String(v).replace(/^\(|\)$/g, "").split(",").includes(String(get(r, c))) : (r) => get(r, c) != null), q),
 			like: (c: string, pattern: string) => (filters.push((r) => String(get(r, c) ?? "").startsWith(pattern.replace(/%$/, ""))), q),
 			limit: () => q,
 			update: (p: Record<string, unknown>) => ((patch = p), q),
 			insert: (p: Record<string, unknown>) => ((insert = p), q),
+			delete: () => ((del = true), q),
 			maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
 			then: (ok: (v: { data: unknown; error: null }) => unknown, no?: (e: unknown) => unknown) => {
 				try {
 					if (insert) tables[name].push({ ...insert });
-					else if (patch) for (const r of rows()) Object.assign(r, patch);
+					else if (del) {
+						const gone = new Set(rows());
+						tables[name] = (tables[name] ?? []).filter((r) => !gone.has(r));
+					} else if (patch) for (const r of rows()) Object.assign(r, patch);
 					return Promise.resolve(ok({ data: insert || patch ? null : rows(), error: null }));
 				} catch (e) {
 					return no ? Promise.resolve(no(e)) : Promise.reject(e);
@@ -371,12 +381,15 @@ test("the media pool: its own sizes, ComfyUI settings, and nothing rented until 
 	const s = readPoolSettings({ keep: "2", max: "3", mediaKeep: "1", mediaMax: "2" });
 	assert.deepEqual([familySettings(s, "media").keep, familySettings(s, "media").max], [1, 2]);
 
-	const editor = workflowBoxEnv({ appBaseUrl: "https://a", hfMirrorBase: "https://mirror" });
+	const editor = workflowBoxEnv({ appBaseUrl: "https://a" });
 	assert.equal(editor.FLEET_ENABLE_COMFY, "0");
-	assert.equal(editor.HF_MIRROR_BASE, undefined);
-	const media = workflowBoxEnv({ appBaseUrl: "https://a", family: "media", hfMirrorBase: "https://mirror" });
+	assert.equal(editor.HF_MIRROR_BASE, "https://huggingface.co");
+	const media = workflowBoxEnv({ appBaseUrl: "https://a", family: "media" });
 	assert.deepEqual([media.WORKER_IMAGE_FAMILY, media.FLEET_ENABLE_COMFY, media.INSTALL_COMFY_ON_BOOT], ["ai-image-video", "1", "1"]);
-	assert.equal(media.HF_MIRROR_BASE, "https://mirror");
+	// A ComfyUI box downloads its weights from Hugging Face, never from this site's mirror.
+	assert.equal(media.HF_MIRROR_BASE, "https://huggingface.co");
+	const poolSrc = readFileSync(new URL("../integrations/highlevel-workflows/pool.ts", import.meta.url), "utf8");
+	assert.doesNotMatch(poolSrc, /workflowBoxEnv\(\{[^}]*hfMirrorBase/, "our mirror's address is never handed to their machines");
 	assert.equal(media.LIVESTREAM_ENABLED, "0");
 	assert.equal(media.WORKER_BACKGROUND_DRAIN, "0");
 
@@ -472,4 +485,287 @@ test("a workflow job is never pinned to one of our boxes nor held for the person
 	const src = readFileSync(new URL("../lib/mcp/relay.ts", import.meta.url), "utf8");
 	assert.match(src, /const workflowJob = args\[WORKFLOW_MACHINE_ARG\] !== undefined;/);
 	assert.match(src, /if \(workerOnly && !workflowJob\) \{\n\t\targs\.__workerOnly = true;\n\t\tconst cls = occupancyClassForTool/);
+});
+
+test("a pool whose key cannot be opened fails its waiting steps saying why, and says so on the settings page", async () => {
+	const { runWorkflowPools } = await import("../integrations/highlevel-workflows/pool");
+	const args = workflowMachineArgs(POOL, BOB, NOW);
+	const backend = { ...(await sealedBackend("clore", { keep: "1", max: "2" })), secret_sealed: "not-a-sealed-key" };
+	const tables: Record<string, Record<string, unknown>[]> = {
+		ghl_workflow_backends: [backend],
+		worker_instances: [upMachine(`${POOL}-a`, { contexts: 1 })],
+		mcp_jobs: [
+			{ id: "waits", status: "pending", created_at: new Date(NOW - 60_000).toISOString(), args },
+			{ id: "runs", status: "running", created_at: new Date(NOW - 120_000).toISOString(), args },
+		],
+	};
+	const deps = { rentClore: async () => assert.fail("nothing is rented without the key"), cancelClore: async () => assert.fail("nor cancelled") } as never;
+	await runWorkflowPools(fakeDb(tables), NOW, deps);
+	assert.equal(tables.mcp_jobs[0].status, "error", "not left to wait three hours");
+	assert.match(String(tables.mcp_jobs[0].error), /Clore key connected for HighLevel workflows could not be read/);
+	assert.equal(tables.mcp_jobs[1].status, "running", "a step already on a machine is left alone");
+	assert.match((tables.ghl_workflow_backends[0].details as Record<string, string>).note, /could not be read/);
+});
+
+test("a Clore machine is retired only when Clore confirmed the cancel, or no longer lists the order", async () => {
+	const { cancelPoolClore, cancelPending, CANCEL_PENDING_NOTE } = await import("../integrations/highlevel-workflows/pool");
+	const client = (cancel: () => Promise<void>, orders: () => Promise<Array<{ id: number; expired?: boolean }>>) => ({ cancelOrder: cancel, myOrders: orders }) as never;
+	const refuse = async () => {
+		throw new Error("Clore /cancel_order → 500");
+	};
+	const run = async (c: never) => {
+		const tables = { worker_instances: [upMachine(`${POOL}-a`) as Record<string, unknown>] };
+		const ok = await cancelPoolClore(fakeDb(tables), tables.worker_instances[0] as never, "k", c);
+		return { ok, row: tables.worker_instances[0] };
+	};
+	const taken = await run(client(async () => undefined, async () => assert.fail("not asked")));
+	assert.deepEqual([taken.ok, taken.row.status, taken.row.enabled], [true, "terminated", false]);
+
+	// Clore refused and still lists the order: the row stays, off and marked, for upkeep to try again.
+	const kept = await run(client(refuse, async () => [{ id: 77 }]));
+	assert.deepEqual([kept.ok, kept.row.status, kept.row.enabled], [false, "ready", false]);
+	assert.ok(String(kept.row.notes).startsWith(CANCEL_PENDING_NOTE));
+	assert.ok(cancelPending(kept.row as never));
+
+	// Refused, but the order is not in their list (or ended there): it is gone.
+	assert.equal((await run(client(refuse, async () => []))).row.status, "terminated");
+	assert.equal((await run(client(refuse, async () => [{ id: 77, expired: true }]))).row.status, "terminated");
+	// Their list could not be read either: not confirmed.
+	assert.equal((await run(client(refuse, refuse as never))).row.status, "ready");
+});
+
+test("Clore upkeep: an unconfirmed cancel is tried again every few minutes, not on every pass, and the admin is told", async () => {
+	const { runWorkflowPools, CANCEL_PENDING_NOTE, CANCEL_RETRY_MS } = await import("../integrations/highlevel-workflows/pool");
+	const asked: string[] = [];
+	let confirm = false;
+	const deps = {
+		rentClore: async () => assert.fail("the pool is at its size"),
+		cancelClore: async (_db: unknown, m: Record<string, unknown>) => {
+			asked.push(String(m.instance_id));
+			if (confirm) Object.assign(m, { status: "terminated", enabled: false });
+			else Object.assign(m, { enabled: false, notes: `${CANCEL_PENDING_NOTE}: Clore did not answer` });
+			return confirm;
+		},
+	} as never;
+	const tables: Record<string, Record<string, unknown>[]> = {
+		ghl_workflow_backends: [await sealedBackend("clore", { keep: "1", max: "2" })],
+		worker_instances: [upMachine(`${POOL}-a`), upMachine(`${POOL}-b`, { rented_at: new Date(NOW - 600_000).toISOString() })],
+		mcp_jobs: [],
+	};
+	const details = () => tables.ghl_workflow_backends[0].details as Record<string, string>;
+	await runWorkflowPools(fakeDb(tables), NOW, deps);
+	assert.deepEqual(asked, [`${POOL}-b`]);
+	assert.equal(tables.worker_instances[1].status, "ready", "not written off: it may still be billing them");
+	assert.match(details().cancelError, /did not confirm the cancel of 1 machine/);
+
+	// The next passes inside the window ask Clore nothing more.
+	await runWorkflowPools(fakeDb(tables), NOW + 15_000, deps);
+	await runWorkflowPools(fakeDb(tables), NOW + 60_000, deps);
+	assert.deepEqual(asked, [`${POOL}-b`], "one attempt, not one per pass");
+	assert.match(details().cancelError, /did not confirm/);
+
+	confirm = true;
+	await runWorkflowPools(fakeDb(tables), NOW + CANCEL_RETRY_MS + 1_000, deps);
+	assert.deepEqual(asked, [`${POOL}-b`, `${POOL}-b`]);
+	assert.equal(tables.worker_instances[1].status, "terminated");
+	assert.equal(details().cancelError, undefined);
+});
+
+test("Clore upkeep: a refused rental is not asked for again for ten minutes, and the reason stays shown", async () => {
+	const { runWorkflowPools, RENT_RETRY_MS } = await import("../integrations/highlevel-workflows/pool");
+	let tries = 0;
+	let refuse = true;
+	const deps = {
+		rentClore: async (_db: unknown, o: { pool: string }) => {
+			tries++;
+			return refuse ? { error: "Clore refused the rental: not enough balance" } : { instanceId: `${o.pool}-new` };
+		},
+		cancelClore: async () => true,
+	} as never;
+	const tables: Record<string, Record<string, unknown>[]> = {
+		ghl_workflow_backends: [await sealedBackend("clore", { keep: "1", max: "2" })],
+		worker_instances: [],
+		mcp_jobs: [],
+	};
+	const details = () => tables.ghl_workflow_backends[0].details as Record<string, string>;
+	await runWorkflowPools(fakeDb(tables), NOW, deps);
+	assert.equal(tries, 1);
+	assert.match(details().rentError, /not enough balance/);
+	for (const later of [15_000, 60_000, RENT_RETRY_MS - 1_000]) await runWorkflowPools(fakeDb(tables), NOW + later, deps);
+	assert.equal(tries, 1, "no rental asked for on every upkeep pass");
+	assert.match(details().rentError, /not enough balance/, "the last failure stays on the settings page");
+	assert.equal(tables.worker_instances.length, 0, "and no row is left behind for a rental that never was");
+
+	refuse = false;
+	await runWorkflowPools(fakeDb(tables), NOW + RENT_RETRY_MS + 1_000, deps);
+	assert.equal(tries, 2);
+	assert.deepEqual([details().rentError, details().rentTriedAt], [undefined, undefined]);
+
+	// A rental Clore refuses leaves no worker row (the real rent, with a client that refuses the order).
+	const src = readFileSync(new URL("../integrations/highlevel-workflows/pool.ts", import.meta.url), "utf8");
+	assert.match(src, /const \{ error: gone \} = await supabase\.from\("worker_instances"\)\.delete\(\)\.eq\("instance_id", instanceId\);/);
+});
+
+test("closing a pool: SaladCloud rows are retired only when the group's delete was taken; without the key nothing is written off", async () => {
+	const { closePool, cancelPending } = await import("../integrations/highlevel-workflows/pool");
+	const SALAD = workflowPoolId("salad", "editor", "company", "co1");
+	const scope = { scope: "company" as const, id: "co1" };
+	const details = { organization: "acme", group: "g-editor" };
+	const make = () => ({ worker_instances: [upMachine(`${SALAD}-r1`) as Record<string, unknown>] });
+	const removed: string[] = [];
+	const salad = (fail: boolean) =>
+		(() => ({
+			remove: async (g: string) => {
+				if (fail) throw new Error("SaladCloud: HTTP 500");
+				removed.push(g);
+			},
+		})) as never;
+
+	let t = make();
+	assert.deepEqual(await closePool(fakeDb(t), "salad", scope, "key", details, { salad: salad(false) }), { left: 0 });
+	assert.deepEqual([removed, t.worker_instances[0].status], [["g-editor"], "terminated"]);
+
+	t = make();
+	assert.deepEqual(await closePool(fakeDb(t), "salad", scope, "key", details, { salad: salad(true) }), { left: 1 });
+	assert.ok(cancelPending(t.worker_instances[0] as never), "kept, off and marked");
+
+	// No readable key: the group cannot be deleted, so its machines are not recorded as gone.
+	t = make();
+	assert.deepEqual(await closePool(fakeDb(t), "salad", scope, null, details, { salad: salad(false) }), { left: 1 });
+	assert.equal(t.worker_instances[0].status, "ready");
+
+	// Clore without a key: the same.
+	const c = { worker_instances: [upMachine(`${POOL}-a`) as Record<string, unknown>] };
+	assert.deepEqual(await closePool(fakeDb(c), "clore", scope, null, {}, { cancelClore: async () => assert.fail("no key to cancel with") } as never), { left: 1 });
+	assert.ok(cancelPending(c.worker_instances[0] as never));
+});
+
+test("uninstall: the scope's pools are closed with its own keys, its Space paused and its connections forgotten", async () => {
+	const { forgetWorkflowScope } = await import("../integrations/highlevel-workflows/uninstall");
+	const { seal } = await import("../lib/credentials/seal");
+	const cancelled: string[] = [];
+	const hfCalls: string[] = [];
+	const fetchHf = (async (url: string, init?: { method?: string; headers?: Record<string, string> }) => {
+		hfCalls.push(`${init?.method} ${url} ${init?.headers?.authorization}`);
+		return new Response("{}", { status: 200 });
+	}) as never;
+	const tables: Record<string, Record<string, unknown>[]> = {
+		ghl_workflow_backends: [
+			await sealedBackend("clore", { keep: "1", max: "2" }),
+			{
+				company_id: "co1",
+				location_id: null,
+				provider: "huggingface",
+				secret_sealed: seal("ghl-workflow-backends", "company:co1:huggingface", "hf-token"),
+				details: { space: "acme/action-editor-workflows", machine: "wf-hfspace-c-co1" },
+			},
+			{ company_id: "co1", location_id: null, provider: "openai", secret_sealed: "x", details: {} },
+			// Another agency's, and a location's own: not this scope's.
+			{ company_id: "co2", location_id: null, provider: "openai", secret_sealed: "x", details: {} },
+			{ company_id: "co1", location_id: "loc9", provider: "openai", secret_sealed: "x", details: {} },
+		],
+		worker_instances: [upMachine(`${POOL}-a`), { instance_id: "wf-hfspace-c-co1", status: "ready", enabled: true }],
+		ghl_workflow_subscriptions: [],
+		mcp_jobs: [],
+	};
+	const pool = {
+		cancelClore: async (_db: unknown, m: Record<string, unknown>, key: string) => {
+			cancelled.push(`${m.instance_id}:${key}`);
+			Object.assign(m, { status: "terminated", enabled: false });
+			return true;
+		},
+	} as never;
+	const out = await forgetWorkflowScope(fakeDb(tables), { scope: "company", id: "co1" }, { pool, fetch: fetchHf });
+	assert.deepEqual(out, { kept: [] });
+	assert.deepEqual(cancelled, [`${POOL}-a:clore-key`], "cancelled in their account, with their key");
+	assert.deepEqual(hfCalls, ["POST https://huggingface.co/api/spaces/acme/action-editor-workflows/pause Bearer hf-token"]);
+	assert.equal(tables.worker_instances[1].enabled, false, "the Space's machine takes nothing more");
+	assert.deepEqual(
+		tables.ghl_workflow_backends.map((r) => `${r.company_id}/${r.location_id}/${r.provider}`),
+		["co2/null/openai", "co1/loc9/openai"],
+		"only this scope's connections are forgotten",
+	);
+});
+
+test("uninstall: a pool Clore did not confirm closed keeps its connection, and upkeep finishes the close", async () => {
+	const { forgetWorkflowScope } = await import("../integrations/highlevel-workflows/uninstall");
+	const { runWorkflowPools, CANCEL_PENDING_NOTE, CANCEL_RETRY_MS } = await import("../integrations/highlevel-workflows/pool");
+	let confirm = false;
+	let asked = 0;
+	const pool = {
+		rentClore: async () => assert.fail("a closing pool rents nothing"),
+		cancelClore: async (_db: unknown, m: Record<string, unknown>) => {
+			asked++;
+			if (confirm) Object.assign(m, { status: "terminated", enabled: false });
+			else Object.assign(m, { enabled: false, notes: `${CANCEL_PENDING_NOTE}: Clore did not answer` });
+			return confirm;
+		},
+	} as never;
+	const args = workflowMachineArgs(POOL, BOB, NOW);
+	const tables: Record<string, Record<string, unknown>[]> = {
+		ghl_workflow_backends: [await sealedBackend("clore", { keep: "1", max: "2" }), { company_id: "co1", location_id: null, provider: "openai", secret_sealed: "x", details: {} }],
+		worker_instances: [upMachine(`${POOL}-a`)],
+		ghl_workflow_subscriptions: [],
+		mcp_jobs: [{ id: "j1", status: "pending", created_at: new Date(NOW - 60_000).toISOString(), args }],
+	};
+	const out = await forgetWorkflowScope(fakeDb(tables), { scope: "company", id: "co1" }, { pool, fetch: (async () => new Response("{}")) as never });
+	assert.deepEqual(out, { kept: ["clore"] });
+	assert.equal(tables.ghl_workflow_backends.length, 1, "the AI key is forgotten; the Clore key stays: it is the only way to cancel");
+	const row = tables.ghl_workflow_backends[0];
+	assert.deepEqual([row.provider, row.status, (row.details as Record<string, string>).closing], ["clore", "needs_reconnect", "1"]);
+	assert.match((row.details as Record<string, string>).note, /did not confirm/);
+	assert.equal(tables.worker_instances[0].status, "ready", "not recorded as gone");
+
+	// Upkeep: nothing rented for a closing pool, its waiting step fails, and the close waits its turn.
+	const started = Number((row.details as Record<string, string>).closeTriedAt);
+	await runWorkflowPools(fakeDb(tables), started + 30_000, pool);
+	assert.equal(asked, 1, "not asked again on every pass");
+	assert.match(String(tables.mcp_jobs[0].error), /app was uninstalled/);
+	confirm = true;
+	await runWorkflowPools(fakeDb(tables), started + CANCEL_RETRY_MS + 1_000, pool);
+	assert.equal(asked, 2);
+	assert.equal(tables.worker_instances[0].status, "terminated");
+	assert.equal(tables.ghl_workflow_backends.length, 0, "forgotten once its machines are confirmed gone");
+});
+
+test("the page claim lets only the stamp's own machine take a workflow job", () => {
+	const route = readFileSync(new URL("../app/api/mcp/jobs/route.ts", import.meta.url), "utf8");
+	assert.match(
+		route,
+		/hasWorkflowMachineArg\(args\) &&\s*!machineInWorkflowTarget\(typeof body\.instanceId === "string" \? body\.instanceId\.trim\(\) : "", workflowMachineOf\(args, userId\)\)/,
+	);
+	// What that check answers for a pool's job, which carries no pin.
+	const args = workflowMachineArgs(POOL, BOB, NOW);
+	const mayClaim = (instanceId: string, a: unknown, user = BOB) => machineInWorkflowTarget(instanceId, workflowMachineOf(a, user, NOW));
+	assert.ok(mayClaim(`${POOL}-ab12`, args), "a page on a machine of the pool");
+	assert.ok(!mayClaim("clore-42", args), "a page on one of this site's boxes, open as the same user");
+	assert.ok(!mayClaim("", args), "the person's own tab");
+	assert.ok(!mayClaim(`${POOL}-ab12`, { ...args, __workflowMachine: { instance: POOL, user: BOB, exp: NOW + 1000, sig: "typed" } }), "a stamp that does not verify lets no page in");
+	// The page filters the same way before it asks (it cannot check the signature).
+	const page = readFileSync(new URL("../packages/actioneditor-editor/services/mcp-relay-client.ts", import.meta.url), "utf8");
+	assert.match(page, /if \(hasWorkflowMachineArg\(job\.args\)\) \{[\s\S]{0,260}if \(!machineInWorkflowTarget\(workerInstanceId\(\) \?\? "", target\)\) return false;/);
+});
+
+test("a pool's job is not expired by the plain hour, never resubmitted, and its retry is not held for the person's own machine", async () => {
+	const { isPendingUnclaimed, pendingUnclaimedMs, pendingNoRunnerMs, PENDING_UNCLAIMED_MS, WORKFLOW_PENDING_UNCLAIMED_MS } = await import("../lib/mcp/job-staleness");
+	const { POOL_JOB_WAIT_MS } = await import("../integrations/highlevel-workflows/pool");
+	const { SPACE_START_WAIT_MS } = await import("../integrations/highlevel-workflows/space");
+	const args = workflowMachineArgs(POOL, BOB, NOW) as Record<string, unknown>;
+	assert.ok(WORKFLOW_PENDING_UNCLAIMED_MS > POOL_JOB_WAIT_MS && WORKFLOW_PENDING_UNCLAIMED_MS > SPACE_START_WAIT_MS, "the scope's own upkeep fails it first");
+	assert.equal(pendingUnclaimedMs("template_render_video", args), WORKFLOW_PENDING_UNCLAIMED_MS);
+	assert.equal(pendingUnclaimedMs("template_render_video", {}), PENDING_UNCLAIMED_MS);
+	assert.equal(pendingNoRunnerMs({ tool: "template_render_video", args }), null, "our fleet's liveness says nothing about their machines");
+	const row = (ageMs: number, a: Record<string, unknown>) => ({ status: "pending", tool: "template_render_video", args: a, created_at: new Date(NOW - ageMs).toISOString(), updated_at: new Date(NOW - ageMs).toISOString() });
+	assert.equal(isPendingUnclaimed(row(2 * 3_600_000, args), NOW), false, "two hours in, the pool may still bring a machine up");
+	assert.equal(isPendingUnclaimed(row(2 * 3_600_000, {}), NOW), true);
+	assert.equal(isPendingUnclaimed(row(WORKFLOW_PENDING_UNCLAIMED_MS + 60_000, args), NOW), true, "the backstop when its connection is gone");
+
+	const staleness = readFileSync(new URL("../lib/mcp/job-staleness.ts", import.meta.url), "utf8");
+	assert.match(staleness, /if \(hasWorkflowKeyArg\(args\) \|\| hasWorkflowMachineArg\(args\)\) return false;/);
+	assert.match(staleness, /workerArgs && row\.user_id && !workflowJob\s*\? await holdForOwnCloud\(/);
+	// Wherever a job is held for a person's own cloud machine, a workflow's job is not.
+	const { holdForOwnCloud } = await import("../lib/fleet/own-cloud");
+	const noDb = { from: () => assert.fail("a workflow job reads no connection") } as never;
+	assert.equal(await holdForOwnCloud(noDb, { userId: BOB, tool: "template_render_video", args }), null);
+	assert.equal(await holdForOwnCloud(noDb, { userId: BOB, tool: "generate_social_meta", args: { __workflowKey: { scope: "company" } } }), null);
 });

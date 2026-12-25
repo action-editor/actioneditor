@@ -23,6 +23,7 @@ import {
 	planVisionClipsLLM,
 } from "@/lib/clip/segment-detection-llm";
 import { isLlmPause } from "@/lib/llm/complete-slot";
+import { workflowKeyFailed } from "@/lib/llm/own-keys/job-key";
 import {
 	coarseSampleTimes,
 	ideasFromSceneLines,
@@ -111,6 +112,16 @@ export interface ClipIdeasRunInput {
 	videoUrl: string;
 }
 
+/**
+ * A HighLevel workflow's job whose key failed on a prompt stops here with the key's line
+ * (lib/llm/own-keys/job-key.ts): ideas cut at pauses in place of the key's answer are never
+ * saved for a workflow. Every other run goes on with what it has, as before.
+ */
+function stopOnWorkflowKeyFailure(): void {
+	const failed = workflowKeyFailed("clipping");
+	if (failed) throw failed;
+}
+
 /** The ideas for a file with a usable transcript, saved, with their links. */
 export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promise<Record<string, unknown>> {
 	const { args, source, mix, port } = input;
@@ -167,6 +178,7 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 		} catch (err) {
 			// A pause asks the language box for this prompt; swallowing it would skip card ideas on every resume.
 			if (isLlmPause(err)) throw err;
+			stopOnWorkflowKeyFailure();
 			console.warn("[clip ideas] card ideas skipped, reading the transcript instead", err);
 		}
 		for (const segment of fromCards) tagged.push(segment);
@@ -204,6 +216,7 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 	}
 	// A later pass keeps the file's earlier ideas and links them with the new ones; its result is the new ones.
 	const kept = morePass ? [...((source.priorIdeas ?? []) as Segment[]), ...tagged] : tagged;
+	stopOnWorkflowKeyFailure();
 	await port.saveAnalysis(kept, sceneFrames.length > 0 ? sceneFrames : undefined);
 	const links = await port.rebuildLinks(kept);
 	// The ideas are saved; the next request finds the cards labelled.
@@ -277,6 +290,7 @@ export async function runSpeechlessClipIdeas(
 		planned = ideasFromSceneLines(frames, { minDurationSec, maxDurationSec, maxSegments: brandCount, durationSec: source.durationSec });
 	}
 	planned = planned.filter((segment) => !repeatsTakenMoment(segment, taken));
+	stopOnWorkflowKeyFailure();
 	const kept = morePass ? [...((source.priorIdeas ?? []) as Segment[]), ...(planned as unknown as Segment[])] : (planned as unknown as Segment[]);
 	await port.saveAnalysis(kept, frames);
 	return {

@@ -10,7 +10,18 @@
  */
 
 /** Where a dynamic field's choices come from (POST /api/highlevel-workflows/options/<source>). */
-export type OptionsSource = "templates" | "pipelines" | "social_accounts" | "feeds" | "voices" | "folders" | "saved_calls";
+export type OptionsSource =
+	| "templates"
+	| "pipelines"
+	| "social_accounts"
+	| "feeds"
+	| "voices"
+	| "folders"
+	| "saved_calls"
+	// What the location may run on and save to: its own connections and, when its agency pays, the agency's.
+	| "ai_keys"
+	| "run_on"
+	| "save_to";
 
 export interface Choice {
 	label: string;
@@ -88,6 +99,34 @@ export const LANGUAGE_CHOICES: Choice[] = [
 	{ label: "Portuguese", value: "pt" },
 	{ label: "Chinese", value: "zh" },
 ];
+
+/**
+ * The three fields a step uses to say whose resources it runs on. Their choices are the location's
+ * own connections and, when its agency absorbs the cost, the agency's (options.ts). Left empty, a
+ * step runs on the location's own connection when it has one, else the agency's, and saves to the
+ * location's HighLevel media library. Never this site's machines, keys or storage.
+ */
+const AI_KEY_FIELD: ActionField = {
+	key: "aiKey",
+	label: "AI key",
+	type: "dynamic",
+	dynamic: "ai_keys",
+	help: "Whose Claude, OpenAI or Gemini key writes this. Empty = automatic: this location's own key, else the agency's.",
+};
+const RUN_ON_FIELD: ActionField = {
+	key: "runOn",
+	label: "Where it runs",
+	type: "dynamic",
+	dynamic: "run_on",
+	help: "Whose Hugging Face Space, Clore or SaladCloud machines do the work. Empty = automatic: this location's own, else the agency's.",
+};
+const SAVE_TO_FIELD: ActionField = {
+	key: "saveTo",
+	label: "Where to save",
+	type: "dynamic",
+	dynamic: "save_to",
+	help: "Empty = this location's HighLevel media library. Or a Hugging Face bucket of this location's or the agency's.",
+};
 
 /** Minutes before a scheduled post that `post_upcoming` can fire. */
 export const UPCOMING_MINUTES = [15, 60, 1440] as const;
@@ -351,6 +390,8 @@ export const ACTIONS: readonly ActionDef[] = [
 				type: "select",
 				options: ["480p", "720p", "1080p", "4k"].map((q) => ({ label: q, value: q })),
 			},
+			RUN_ON_FIELD,
+			SAVE_TO_FIELD,
 		],
 		long: true,
 		sample: { jobId: "6f1c2b9e-0000-4000-8000-000000000003", fileUrl: "https://cdn.example.com/render.mp4", status: "done" },
@@ -388,6 +429,8 @@ export const ACTIONS: readonly ActionDef[] = [
 			{ key: "folderId", label: "Folder", type: "dynamic", dynamic: "folders" },
 			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines" },
 			{ key: "transcribe", label: "Transcribe it", type: "toggle" },
+			{ ...RUN_ON_FIELD, label: "Where transcribing runs" },
+			SAVE_TO_FIELD,
 		],
 		long: true,
 		sample: { sourceId: "lib_1", title: "Product demo", url: "https://cdn.example.com/demo.mp4", jobId: "" },
@@ -432,10 +475,12 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "write_social_copy",
 		name: "Write a caption",
-		description: "Write platform-specific social copy (title, description, hashtags) for a queued video and save it on the video. Runs on the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs.",
+		description: "Write platform-specific social copy (title, description, hashtags) for a queued video and save it on the video. Written by the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs, on a machine connected there too (a Hugging Face Space on CPU Basic is enough); without both it takes Limit reached.",
 		fields: [
 			{ key: "videoId", label: "Video id", type: "string", required: true },
 			{ key: "platforms", label: "Platforms", type: "multiselect", options: PLATFORM_CHOICES },
+			AI_KEY_FIELD,
+			RUN_ON_FIELD,
 		],
 		long: true,
 		sample: { videoId: "6f1c2b9e-0000-4000-8000-000000000001", title: "3 hooks that doubled our views", caption: "…", hashtags: "#shorts #marketing" },
@@ -443,11 +488,13 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "generate_clip_ideas",
 		name: "Generate clip ideas",
-		description: "Find clip ideas in a transcribed source. Transcribe it first (Add a source → Transcribe it). Runs on the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs.",
+		description: "Find clip ideas in a transcribed source. Transcribe it first (Add a source → Transcribe it). Written by the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs, on a machine connected there too (a Hugging Face Space on CPU Basic is enough); without both it takes Limit reached.",
 		fields: [
 			{ key: "sourceId", label: "Source id", type: "string", required: true },
 			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines" },
 			{ key: "count", label: "How many", type: "number" },
+			AI_KEY_FIELD,
+			RUN_ON_FIELD,
 		],
 		long: true,
 		sample: { count: 2, ideas: [{ title: "The one mistake", startSec: 12.5, endSec: 41, score: 0.91 }] },
@@ -460,6 +507,8 @@ export const ACTIONS: readonly ActionDef[] = [
 			{ key: "text", label: "Text", type: "textarea", required: true },
 			{ key: "voiceId", label: "Voice", type: "dynamic", dynamic: "voices" },
 			{ key: "speed", label: "Speed (0.5–2)", type: "number" },
+			RUN_ON_FIELD,
+			SAVE_TO_FIELD,
 		],
 		long: true,
 		sample: { audioUrl: "https://cdn.example.com/voice.mp3" },
@@ -472,6 +521,7 @@ export const ACTIONS: readonly ActionDef[] = [
 			{ key: "text", label: "Text", type: "textarea", required: true },
 			{ key: "languages", label: "Languages", type: "multiselect", required: true, options: LANGUAGE_CHOICES },
 			{ key: "source", label: "From (empty = detect)", type: "select", options: LANGUAGE_CHOICES },
+			AI_KEY_FIELD,
 		],
 		long: true,
 		sample: { results: [{ language: "es", text: "Hola" }], text: "Hola" },
@@ -480,7 +530,12 @@ export const ACTIONS: readonly ActionDef[] = [
 		key: "run_saved_call",
 		name: "Run a saved call",
 		description: "Run one of the account's saved Run later calls now, on whatever that call needs (an AI key, Hugging Face, Clore or SaladCloud) as connected in the app's settings, under Where the work runs.",
-		fields: [{ key: "scheduledId", label: "Saved call", type: "dynamic", dynamic: "saved_calls", required: true }],
+		fields: [
+			{ key: "scheduledId", label: "Saved call", type: "dynamic", dynamic: "saved_calls", required: true },
+			AI_KEY_FIELD,
+			RUN_ON_FIELD,
+			SAVE_TO_FIELD,
+		],
 		long: true,
 		sample: { result: {} },
 	},

@@ -20,8 +20,81 @@ pnpm exec tsx scripts/highlevel-workflow-modules.ts https://www.actioneditor.com
 - The site's shared location uses them only with `GHL_WORKFLOWS_ON_SHARED_LOCATION=1`. There an
   action runs as the contact's account (`users.ghl_contact_id`) and triggers fire for every
   account, so its workflows should filter on the contact.
-- Actions need a paid plan. A free account's step takes the **Limit reached** branch. Each run also
-  uses the account's credits and storage like any other job, and the same plan checks apply.
+- Every plan may run actions. Their work runs only on what the location or its agency connected:
+  an AI key, a Hugging Face account, Clore or SaladCloud machines (or the scope's own site). A step
+  with nothing connected for its work takes the **Limit reached** branch. A run never uses this
+  site's machines, keys or storage, and spends no credits or trial.
+- Translation needs only an AI key. Captions (write social copy) and clip ideas need an AI key
+  **and** a machine; a Hugging Face Space on CPU Basic is enough (Hugging Face runs it on PRO or team accounts). With only a key the step takes
+  **Limit reached**.
+
+### What keeps a run off this site's bill
+
+- A stamped job goes to the stamp's machine only. A page open on another machine (one of this
+  site's boxes, the person's own tab) may not claim it (`POST /api/mcp/jobs`), and a stamp that no
+  longer verifies is handed to no machine.
+- A writing job that carries the scope's AI key but no verified machine stamp is refused where it is
+  queued (`WORKFLOW_WRITING_NEEDS_MACHINE`). It is never offered to this site's boxes and never
+  held for a person's own cloud machine.
+- Their machines download models from Hugging Face itself (`WORKFLOW_MODEL_SOURCE`): our images
+  name this site's storage as their mirror, so `HF_MIRROR_BASE` is set on every Clore and SaladCloud
+  machine and as a variable of the scope's Space.
+- A stamped job waits for its own machines (a pool brings one up for up to three hours), so the
+  queue's plain one-hour expiry and its retry-in-a-tab do not apply to it; its retry is not held for
+  the person's own machine either.
+
+### Their machines are theirs to be billed for, so nothing is written off unconfirmed
+
+- A Clore rental is marked gone only when Clore took the cancel or no longer lists the order. A
+  SaladCloud group's machines are marked gone only when the group's delete was taken. Otherwise the
+  machine stays, turned off and marked `cancel not confirmed`; upkeep asks again every 5 minutes
+  (`CANCEL_RETRY_MS`) and the Workflows card says so (`cancelError`).
+- A rental Clore refused is not asked for again for 10 minutes (`RENT_RETRY_MS`); the card keeps the
+  reason (`rentError`), and no machine row is left for it.
+- A pool whose key can no longer be opened fails its waiting steps with the reason and shows a note.
+- Uninstall (`forgetWorkflowInstall`, `uninstall.ts`; a location, or the whole agency when the
+  webhook names no location): the scope's pools are closed and its Space paused with its own keys,
+  then its connections are removed. A Clore or SaladCloud connection whose close was not confirmed is
+  kept, marked `closing` and unusable for new steps; upkeep finishes the close and then removes it.
+
+## Who pays
+
+The agency chooses, in the **Workflows** card of the HighLevel settings page ("Who pays for
+workflow runs"), for all its locations and, if it wants, for one location differently:
+
+- `agency` (the default, and how it worked before the setting): a location may run on the
+  agency's connections as well as its own. The agency absorbs the cost.
+- `location`: a location runs only on connections it made itself. The sub-account pays; the
+  agency's are never used for it.
+
+The rules are rows of `ghl_workflow_payers` (one with no location for the agency's default, one per
+location set differently), read and written in `policy.ts`. `payerRows` in `backends.ts` applies
+the rule: it drops the agency's rows before anything picks a backend. Only an agency admin may
+change it (`PUT /api/highlevel-workflows/settings` with `{ scope: "company" | "location", payer:
+"agency" | "location" | null }`; null removes the rule). A failed read refuses the run; it never guesses.
+
+## A step's own choices
+
+Three optional fields on a step in HighLevel's builder say whose connection it uses:
+
+| Field | Key | Options source (`options.ts`) | Values |
+|---|---|---|---|
+| AI key | `aiKey` | `ai_keys` | `auto`, `location:<provider>`, `company:<provider>` |
+| Where it runs | `runOn` | `run_on` | `auto`, `location:<provider>`, `company:<provider>` |
+| Where to save | `saveTo` | `save_to` | `highlevel`, `location:huggingface`, `company:huggingface` |
+
+Left empty (or `auto`), a step uses the location's own connection when it has one, else the
+agency's when the agency pays. The lists offer only what the location may use, so a location whose
+agency bills sub-accounts never sees the agency's. A connection a step names is used, or the step
+is refused; it is never replaced with another.
+
+## Where files are saved
+
+A file a workflow makes goes to the media library of the workflow's own location in HighLevel
+(`highlevel`, the default) or to a Hugging Face bucket of the location's or the agency's. It never
+goes to this site's storage or its shared HighLevel location. The choice travels with the job as a
+signed `__workflowSave` stamp (`lib/fleet/workflow-stamp.ts`), made by this server
+with the workflow secret; one that does not verify counts as no stamp.
 
 ## Where the keys are added
 
@@ -51,8 +124,9 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
 
 1. Set `GHL_WORKFLOW_ACTION_SECRET` (any long random string). It is also the on switch: unset,
    every call is refused (401) and the sweep does nothing.
-2. The database needs its four tables, which are part of `supabase/schema.sql`
-   (`ghl_workflow_subscriptions`, `ghl_workflow_runs`, `ghl_workflow_limits`, `ghl_workflow_sweeps`).
+2. The database needs its six tables (`ghl_workflow_subscriptions`, `ghl_workflow_runs`,
+   `ghl_workflow_limits`, `ghl_workflow_sweeps`, `ghl_workflow_backends`, `ghl_workflow_payers`):
+   part of `supabase/schema.sql`, or a change in `supabase/migrations/` when made since.
 3. In the HighLevel developer portal, open the app → Modules → Workflows and add each trigger and
    action. **Admin → Webhooks** (`/admin?tab=webhooks`, `src/screens/admin-webhooks.tsx`) lists
    every entry for this site's own address with copy buttons, makes a secret value in the browser,
@@ -76,6 +150,16 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
    - Action URL: `<site>/api/highlevel-workflows/actions?action=<key>`, branches `done`,
      `limit_reached`, `failed`.
    - Dynamic fields: `<site>/api/highlevel-workflows/options?source=<source>`.
+   - The three fields of "A step's own choices" must be added by hand to each action's entry in
+     the portal, also on entries made before they existed. Each is a Dynamic field: type Select,
+     option type External API, the options URL above with its source, and the secret header.
+     - `render_template`: `runOn`, `saveTo`
+     - `add_source`: `runOn` (label "Where transcribing runs"), `saveTo`
+     - `write_social_copy`: `aiKey`, `runOn`
+     - `generate_clip_ideas`: `aiKey`, `runOn`
+     - `narrate`: `runOn`, `saveTo`
+     - `translate`: `aiKey`
+     - `run_saved_call`: `aiKey`, `runOn`, `saveTo`
    - Submit each for review: HighLevel shows modules to sub-accounts, the developer's own
      included, only once approved. The portal's "Test your request" sends no location, so it is
      refused.

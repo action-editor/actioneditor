@@ -10,9 +10,9 @@ test("a signed-in job running in the tab stops on its row's X: the relay learns 
 	assert.match(relay, /export type McpRelayHandler = \(\s*args: Record<string, unknown>,\s*onProgress: McpProgress,\s*signal\?: AbortSignal,\s*\) => Promise<unknown>;/);
 	// The gate lists the job under its row id and hands the handler the gate's signal.
 	assert.match(relay, /label: job\.tool,\s*jobId: job\.id,\s*signal: cancel\.signal,/);
-	// The handler runs inside withRelayJob and withJobKey (its job's id; a box page's own-key pass, lib/llm/own-keys/job-key.ts); the signal is unchanged.
-	assert.match(relay, /\(signal\) => \{\s*jobSignal = signal;\s*return withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, toolProgress, signal\)\)\);/);
-	assert.match(relay, /: await withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, toolProgress, cancel\.signal\)\)\);/);
+	// The handler runs inside withRelayJob and withJobKeyRoute (its job's id; a box page's own-key pass, lib/llm/own-keys/job-key.ts); the signal is unchanged.
+	assert.match(relay, /\(signal\) => \{\s*jobSignal = signal;\s*return withRelayJob\(job\.id, \(\) => withJobKeyRoute\(ownKey, \(\) => handler\(args, toolProgress, signal\)\)\);/);
+	assert.match(relay, /: withRelayJob\(job\.id, \(\) => withJobKeyRoute\(ownKey, \(\) => handler\(args, toolProgress, cancel\.signal\)\)\),/);
 	// Every write home can carry the cancel; the heartbeat worker watches too.
 	assert.match(relay, /void patchJob\(job\.id, \{ progress: p \}\)\.then\(\(reply\) => \{\s*if \(reply\?\.cancelled\) onCancelled\(\);/);
 	assert.match(relay, /startOffThreadHeartbeat\(job\.id, job\.tool, onProgress, onCancelled, workClass !== null\)/);

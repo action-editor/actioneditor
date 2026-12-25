@@ -44,6 +44,7 @@ import {
 import { familyFromTag, machineFamily, parseImageFamily } from "./image-family";
 import { OWN_GPU_PROVIDER, ownGpuTakesComfy, ownGpuTakesCompare } from "./own-gpu";
 import { isUserOwnedMachine } from "./machine-owner";
+import { isWorkflowMachineId } from "./workflow-stamp";
 import { isOwnCloudProvider } from "./own-cloud-hosts";
 import {
 	BROWSER_EDITOR_NAMED_EDIT_TOOLS,
@@ -391,12 +392,12 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 			// stage 4); servesUser already keeps it to its owner. Shared light editors have no Blender.
 			if (lane === "blender") return isOwnCloudProvider(machine.provider) && machine.features?.comfy_set_cuboid === "pass";
 			// Clip ideas and social copy a key answers, run whole in the page (scheduler.ts
-			// keyedPageLanguageJob): a HighLevel workflow's key on any light editor, the owner's own
-			// key on their Space. The job is stamped `__comfyJob` once handed to the loop, so this
+			// keyedPageLanguageJob): a HighLevel workflow's key only on a workflow machine (its scope's
+			// own, never a shared light editor or a person's Space), the owner's own key on their Space. The job is stamped `__comfyJob` once handed to the loop, so this
 			// comes before that check. A person with no key of their own is not told apart here:
 			// their job waits while their Space is up, as it would for any machine that might take it.
 			if (lane === "language") {
-				return isPageLanguageTool(tool) && (hasWorkflowKeyArg(args) || isOwnCloudProvider(machine.provider));
+				return isPageLanguageTool(tool) && (hasWorkflowKeyArg(args) ? isWorkflowMachineId(machine.instanceId) : isOwnCloudProvider(machine.provider));
 			}
 			// The owner's transcripts: its page loads Whisper, as a tab does (scheduler.ts ownLightTakesTranscript).
 			if (lane === "transcribe") return isOwnCloudProvider(machine.provider);

@@ -74,7 +74,7 @@ test("the pass reaches a box page with its claim, and its prompts go through the
 	assert.match(grant, /if \(!opts\.instanceId \|\| !opts\.jobId \|\| typeof opts\.tool !== "string"\) return null;/);
 	assert.match(grant, /mintOwnKeyJobPass\(\{ userId: opts\.userId, jobId: opts\.jobId, instanceId: opts\.instanceId \}\)/);
 	const relay = readFileSync("packages/actioneditor-editor/services/mcp-relay-client.ts", "utf8");
-	assert.equal((relay.match(/withJobKey\(ownKey, \(\) => handler\(/g) ?? []).length, 2);
+	assert.equal((relay.match(/withJobKeyRoute\(ownKey, \(\) => handler\(/g) ?? []).length, 2);
 	const here = readFileSync("lib/llm/own-keys/here.ts", "utf8");
 	assert.match(here, /const job = jobAnswer\(use\);\n\tif \(job\) return job;\n\tif \(!ownKeyAllowedHere\(\)\) return null;/);
 	assert.match(here, /return completeViaJobKey\(key, request, signal\);/);
@@ -117,4 +117,113 @@ test("a HighLevel workflow's job runs on a box page only through its key's pass,
 	assert.match(read("lib/browser-ai/own-key-route.ts"), /if \(choice\.workflow\) return new OwnKeyError\(workflowKeyNote\(err\.code, provider\), err\.code, err\.status\);/);
 	// Nobody is at a computer: a file without a transcript fails the step on the page too.
 	assert.match(read("packages/actioneditor-editor/services/clip-ideas-browser-run.ts"), /if \(gate === "missing" && hasWorkflowKeyArg\(args\)\) \{\s*throw new Error\("This file has no completed transcript yet/);
+});
+
+test("a HighLevel workflow's job: every prompt goes to its key, and a failed key fails the job", async () => {
+	const { withJobKey, workflowKeyFailed, _resetJobKeysForTests } = await import("../lib/llm/own-keys/job-key");
+	const { completeForTask, withJobKeyRoute, ownKeyRouteActive, _resetOwnKeyRoutesForTests } = await import("../lib/browser-ai/own-key-route");
+	const { isWorkflowKeyLimitNote } = await import("../lib/llm/own-keys/job-tools");
+	_resetJobKeysForTests();
+	_resetOwnKeyRoutesForTests();
+	const realFetch = globalThis.fetch;
+	const sent: Array<{ url: string; pass: string }> = [];
+	let reply: () => Response = () => Response.json({ text: "from the key" });
+	globalThis.fetch = (async (url: unknown, init?: { headers?: Record<string, string> }) => {
+		sent.push({ url: String(url), pass: String(init?.headers?.Authorization ?? "") });
+		return reply();
+	}) as typeof fetch;
+	let deviceAsked = 0;
+	const device = async () => {
+		deviceAsked++;
+		return "from the machine";
+	};
+	try {
+		const workflow = { pass: "wp", use: "clipping", provider: "anthropic", model: "claude-x", workflow: true };
+		const own = { pass: "op", use: "clipping", provider: "openai", model: "gpt-x" };
+
+		// No lease is open (a clip-ideas run labels cards and types links outside its detection
+		// lease): the workflow's prompt still goes to the key, and the machine's model is not asked.
+		const out = await withJobKey(workflow, () => completeForTask("clipping", device, "label these"));
+		assert.equal(out, "from the key");
+		assert.equal(deviceAsked, 0);
+		assert.deepEqual(sent, [{ url: "/api/llm/own-key/job-complete", pass: "Bearer wp" }]);
+		assert.equal(ownKeyRouteActive("clipping"), false, "the route was opened for that one prompt");
+
+		// A person's own job with a pass and no lease open asks what it asked before.
+		assert.equal(await withJobKey(own, () => completeForTask("clipping", device, "p")), "from the machine");
+		assert.equal(deviceAsked, 1);
+		// No job at all: the device, as ever.
+		assert.equal(await completeForTask("clipping", device, "p"), "from the machine");
+		assert.equal(deviceAsked, 2);
+
+		// The page runners hold the key's route for the whole job, so prompts between leases go to the key.
+		sent.length = 0;
+		const held = await withJobKeyRoute(own, async () => {
+			assert.equal(ownKeyRouteActive("clipping"), true);
+			return completeForTask("clipping", device, "p");
+		});
+		assert.equal(held, "from the key");
+		assert.equal(sent[0]?.pass, "Bearer op");
+		assert.equal(deviceAsked, 2);
+		assert.equal(ownKeyRouteActive("clipping"), false, "closed when the job ends");
+		assert.equal(await withJobKeyRoute(null, async () => ownKeyRouteActive("clipping")), false, "a job with no key opens nothing");
+
+		// The key is rate limited on one prompt and the work goes on with a stand-in: the job still
+		// fails, with the line the HighLevel step reports, and later prompts are not sent.
+		reply = () => Response.json({ error: "429 from the provider", code: "rate_limited" }, { status: 429 });
+		sent.length = 0;
+		let during: unknown = null;
+		const failing = withJobKeyRoute(workflow, async () => {
+			const first = await completeForTask("clipping", device, "chunk 1").catch(() => "ideas cut at pauses");
+			during = workflowKeyFailed("clipping");
+			await completeForTask("clipping", device, "chunk 2").catch(() => "");
+			return { ideas: [first] };
+		});
+		await assert.rejects(failing, (err: Error & { code?: string }) => {
+			assert.equal(err.message, "The Claude key connected for HighLevel workflows reached its limit.");
+			assert.equal(err.code, "rate_limited");
+			assert.ok(isWorkflowKeyLimitNote(err.message), "the paused step reads it as Limit reached");
+			return true;
+		});
+		assert.ok(during, "code that would save a stand-in can see the failure and stop");
+		assert.equal(sent.length, 1, "the second prompt was not sent");
+		assert.equal(deviceAsked, 2, "and no model on the machine answered");
+		assert.equal(workflowKeyFailed("clipping"), null, "nothing is left after the job");
+		assert.equal(isWorkflowKeyLimitNote("The Claude key connected for HighLevel workflows did not answer."), false);
+		assert.equal(isWorkflowKeyLimitNote(null), false);
+
+		// The same failure on a person's own job leaves today's fallback alone: the job goes on.
+		const kept = await withJobKeyRoute(own, async () => completeForTask("clipping", device, "p").catch(() => "ideas cut at pauses"));
+		assert.equal(kept, "ideas cut at pauses");
+	} finally {
+		globalThis.fetch = realFetch;
+		_resetJobKeysForTests();
+		_resetOwnKeyRoutesForTests();
+	}
+
+	const read = (path: string) => readFileSync(path, "utf8");
+	// Captions and clip ideas stop before saving stock copy or pause-cut ideas for a workflow.
+	assert.match(read("lib/social/meta-llm.ts"), /const keyFailed = workflowKeyFailed\("contentWriting"\);\s*if \(keyFailed\) throw keyFailed;\s*console\.error\(`\[SocialMetaLLM\] Failed to generate \$\{platform\}:`, err\);\s*platforms\.push\(getDefaultPlatformMeta\(platform\)\);/);
+	assert.match(read("lib/clip/ideas-run.ts"), /stopOnWorkflowKeyFailure\(\);\s*await port\.saveAnalysis\(/);
+	// A rate-limited key resumes the paused step on Limit reached.
+	assert.match(read("integrations/highlevel-workflows/resume.ts"), /isWorkflowKeyLimitNote\(job\.error\) \? "limit_reached" : "failed"/);
+});
+
+test("a saved translate call run from a workflow is answered by the scope's key or not at all", async () => {
+	process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
+	const { aiModelTools } = await import("../lib/mcp/tools/ai-models");
+	const translate = aiModelTools.find((t) => t.name === "translate");
+	assert.ok(translate?.handler);
+	// A stamp nobody signed here: refused, and nothing is asked of a tab, a machine or a box.
+	let touched = 0;
+	const supabase = new Proxy({}, { get: () => () => { touched++; throw new Error("the database was reached"); } });
+	await assert.rejects(
+		translate.handler({ text: "Hello", source: "en", target: "es", __workflowKey: "typed-by-hand" }, { userId: "u1", supabase } as never),
+		/AI key connected for this HighLevel workflow could not be used/,
+	);
+	assert.equal(touched, 0);
+	const src = readFileSync("lib/mcp/tools/ai-models.ts", "utf8");
+	assert.match(src, /const viaWorkflowKey = hasWorkflowKeyArg\(args\) \? await workflowKeyTranslator\(args, ctx\) : null;/);
+	assert.match(src, /return await translateWithKey\(ctx\.supabase as never, ref, text, target, source\);/);
+	assert.match(src, /source !== target && graphics\.length === 0 && !viaWorkflowKey/);
 });

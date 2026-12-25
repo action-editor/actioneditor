@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { getInternalUserForGhl } from "@/lib/ghl/shotstack-auth";
 import { handlePresignedUpload, type PresignedInput, withOutputDestination } from "@/lib/upload/presigned";
+import { refuseUnstampedWorkflowUpload } from "@/lib/storage/workflow-save";
 
 /**
  * POST /api/ghl/shotstack/presigned-upload
@@ -15,6 +16,10 @@ export async function POST(request: AppRequest) {
 	} catch {
 		return Response.json({ error: "Invalid JSON" }, { status: 400 });
 	}
+
+	// A HighLevel workflow machine's page sends its job's save stamp with every upload; one without is refused (lib/storage/workflow-save.ts).
+	const unstamped = refuseUnstampedWorkflowUpload(request, body?.workflow_save);
+	if (unstamped) return unstamped;
 
 	const locationId = body.locationId || null;
 	const companyId = body.companyId || null;

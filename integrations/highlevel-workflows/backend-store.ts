@@ -347,9 +347,11 @@ export async function backendSecret(
 	companyId: string | null,
 	locationId: string,
 	provider: BackendProvider,
+	/** Whose connection, when the caller already picked one (the payer rule, a step's choice); else the location's own, then the agency's. */
+	scope?: "company" | "location",
 ): Promise<{ secret: string; details: Record<string, string> } | null> {
 	const rows = (await loadStored(supabase, companyId, locationId)).filter((r) => r.provider === provider);
-	const row = rows.find((r) => r.location_id) ?? rows[0];
+	const row = scope ? rows.find((r) => (scope === "location" ? !!r.location_id : !r.location_id)) : (rows.find((r) => r.location_id) ?? rows[0]);
 	if (!row) return null;
 	return { secret: await openRowSecret(supabase, row), details: row.details ?? {} };
 }

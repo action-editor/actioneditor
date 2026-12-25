@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { KEYS_CHANGED_EVENT } from "@/lib/keys/inventory";
-import { type BackendView, WorkflowBackendsCard } from "./workflow-backends-card";
+import { type BackendView, type PayerView, WorkflowBackendsCard, WorkflowPayerCard } from "./workflow-backends-card";
 
 interface LimitView {
 	scope: "location" | "company";
@@ -24,6 +24,8 @@ interface SettingsView {
 	recentRuns: Array<{ id: string; kind: string; key: string; status: string; error: string | null; createdAt: string }>;
 	backends: BackendView[];
 	hasAgency: boolean;
+	/** Who pays for this location's runs; null when it could not be read. */
+	payer?: PayerView | null;
 }
 
 const box: React.CSSProperties = { border: "1px solid #e5e7eb", borderRadius: 8, padding: 12, marginTop: 12 };
@@ -139,10 +141,13 @@ export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPa
 			<WorkflowBackendsCard
 				backends={view.backends ?? []}
 				hasAgency={view.hasAgency}
+				payer={view.payer ?? null}
 				canEditLocation={view.canEditLocation}
 				canEditCompany={view.canEditCompany}
 				send={sendBackend}
 			/>
+
+			{view.hasAgency && view.payer && <WorkflowPayerCard payer={view.payer} canEditCompany={view.canEditCompany} send={sendBackend} />}
 
 			<div style={box}>
 				<h3 style={{ fontSize: 14, margin: 0 }}>{t("triggersHeading")}</h3>

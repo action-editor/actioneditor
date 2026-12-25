@@ -9,6 +9,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isWorkflowKeyLimitNote } from "@/lib/llm/own-keys/job-tools";
 import { postToHighLevel, resumeUrl } from "./fire";
 import { type ActionAnswer, actionOutput, answer, highLevelBranchId } from "./logic";
 import { loadLocationAccounts } from "./store";
@@ -63,14 +64,15 @@ export async function resumeFinishedRuns(supabase: SupabaseClient, now = Date.no
 			job?.status === "done"
 				? answer("done", { ...(run.result?.fields ?? {}), ...actionOutput(run.key, job.result, data), jobId: run.job_id })
 				: answer(
-						"failed",
+						// The scope's own AI key was rate limited: Limit reached, as the same failure in a direct step.
+						job && ended && isWorkflowKeyLimitNote(job.error) ? "limit_reached" : "failed",
 						{ ...(run.result?.fields ?? {}), jobId: run.job_id },
 						!job ? "The job is gone." : expired && !ended ? "The job did not finish within a day." : (job.error ?? "The job failed."),
 					);
 		// Claim the row first, so a second server resumes nothing.
 		const { data: claimed } = await supabase
 			.from("ghl_workflow_runs")
-			.update({ status: step.ok ? "done" : "failed", error: step.ok ? null : step.reason, updated_at: new Date().toISOString() })
+			.update({ status: step.ok ? "done" : step.branchId === "limit_reached" ? "limit" : "failed", error: step.ok ? null : step.reason, updated_at: new Date().toISOString() })
 			.eq("id", run.id)
 			.eq("status", "paused")
 			.select("id");

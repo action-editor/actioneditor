@@ -47,7 +47,7 @@
 	"kind_media": "AI 图片和视频",
 	"noBackend": "没有后端",
 	"noWorkActions": "获取账户状态、批准或拒绝、发布或排期不需要后端。",
-	"comingSoon": "文字工作用你的 AI 密钥运行；语音、渲染、转写以及 AI 图片和视频在你的 Hugging Face、Clore 或 SaladCloud 上运行。流水线正在加入；在此之前，需要它们的操作会进入 Limit reached，不会运行任何内容。",
+	"comingSoon": "翻译只需你的 AI 密钥；文案和剪辑创意还需要一台机器；语音、渲染、转写以及 AI 图片和视频在你的 Hugging Face、Clore 或 SaladCloud 上运行。流水线正在加入；在此之前，需要它们的操作会进入 Limit reached，不会运行任何内容。",
 	"needsReconnect": "需要重新连接",
 	"unchecked": "首次使用时检查",
 	"remove": "移除",
@@ -80,5 +80,17 @@
 	"poolMediaOff": "AI 图片和视频：这些机器上已关闭",
 	"spaceLink": "你的 Space",
 	"keysMoved": "在上方的“密钥”中添加、共享或移除它们运行所用的密钥。",
-	"keysLink": "前往密钥"
+	"keysLink": "前往密钥",
+	"payerHeading": "谁为工作流运行付费",
+	"payerAgencyNow": "此地点的工作流除了使用自己的连接，也可以使用代理商的连接运行。",
+	"payerLocationNow": "此地点的工作流只使用为此地点建立的连接运行，不会使用代理商的连接。",
+	"payerAllLabel": "所有地点(默认)",
+	"payerOptAgency": "代理商付费",
+	"payerOptEach": "各子账户付费",
+	"payerOptFollow": "跟随默认设置",
+	"payerOptLocation": "子账户付费",
+	"payerAdminOnly": "只有代理商的管理员可以更改此设置。",
+	"payerAgencyRowUnused": "不用于此地点:代理商向子账户收费",
+	"autoNote": "这是工作流步骤的字段保持 Automatic 时所用的连接。步骤也可以自己指定连接。",
+	"writingNeeds": "文案和剪辑创意需要 AI 密钥和一台机器(CPU Basic 的 Hugging Face Space 就够)。翻译只需要密钥。"
 }

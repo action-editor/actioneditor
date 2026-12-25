@@ -17,6 +17,8 @@
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 import { uploadToAppStorage } from "@/lib/storage/app-upload";
 import { sendDirectUpload, sendHighLevelUpload } from "@/lib/storage/direct-upload";
+import { currentWorkflowSave } from "@/lib/storage/workflow-save-context";
+import { uploadForWorkflowSave } from "@/lib/storage/workflow-save-upload";
 import type { DirectUploadForm } from "@/lib/storage/providers/writer";
 import { getEditorHost } from "@/packages/editor-host";
 import {
@@ -409,6 +411,24 @@ export async function exportAndUpload(opts: {
 	const contentType = exportBlob.type || `video/${ext}`;
 	const filename = `render.${ext}`;
 
+	// A HighLevel workflow's job: the render goes where its save stamp says, or the export
+	// fails (lib/storage/workflow-save.ts). None of the places below is asked.
+	const workflowSave = currentWorkflowSave();
+	if (workflowSave !== undefined) {
+		const mb = (exportBlob.size / 1e6).toFixed(1);
+		onProgress({ phase: `Uploading ${filename} (${mb} MB)...`, progress: 92, complete: false, error: null });
+		const saved = await uploadForWorkflowSave(workflowSave, { blob: exportBlob, filename, contentType, templateId, kind: "render" });
+		onProgress({
+			phase: saved.storageType === "ghl" ? "Uploaded to HighLevel Media Library." : "Saved to the workflow's Hugging Face bucket.",
+			progress: 100,
+			complete: true,
+			error: null,
+			fileUrl: saved.url,
+			storageType: saved.storageType,
+		});
+		return;
+	}
+
 	let result: UploadOutcome;
 
 	if (context.resolveUploadTargetUrl) {
@@ -514,6 +534,19 @@ export async function uploadMediaBlob(opts: {
 }): Promise<string> {
 	const { blob, filename, contentType, context } = opts;
 	if (!getEditorHost().storage.account) return URL.createObjectURL(blob);
+
+	// A HighLevel workflow's job: the stamp's place or a failure, with none of the steps below.
+	const workflowSave = currentWorkflowSave();
+	if (workflowSave !== undefined) {
+		const saved = await uploadForWorkflowSave(workflowSave, {
+			blob,
+			filename,
+			contentType,
+			templateId: opts.templateId,
+			kind: contentType.startsWith("audio/") ? "tts" : "asset",
+		});
+		return saved.url;
+	}
 
 	// ── 1. Use the dedicated upload endpoints (GHL-first via account storage) ──
 	const isImage = contentType.startsWith("image/");

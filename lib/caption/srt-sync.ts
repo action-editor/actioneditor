@@ -72,7 +72,15 @@ function resolveLength(val: unknown): number {
  */
 export async function processTemplateCaptionsForSave(
 	edit: Record<string, unknown>,
-	options: { internalUserId: string },
+	options: {
+		internalUserId: string;
+		/**
+		 * False: no new SRT is hosted, and a caption that needs one keeps its shape until a later
+		 * save. For a save made by a HighLevel workflow machine's page, whose files never go to the
+		 * account's My Files (lib/auth/workflow-machine-session.ts).
+		 */
+		hostNew?: boolean;
+	},
 ): Promise<ProcessResult> {
 	const { internalUserId } = options;
 	const result: ProcessResult = { edit, captionAssets: [], changed: false };
@@ -129,6 +137,8 @@ export async function processTemplateCaptionsForSave(
 				});
 				continue;
 			}
+
+			if (options.hostNew === false) continue;
 
 			// Host a fresh SRT in the person's My Files (HighLevel .txt, else their own folder).
 			try {

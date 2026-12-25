@@ -109,9 +109,13 @@ Nothing runs it on the server. When the job's owner chose a key for that use:
    key answering it needs none (`keyedPageLanguageJob` in `lib/fleet/scheduler.ts`,
    `holdForOwnCloud` in `lib/fleet/own-cloud.ts`). It never sees anyone else's job.
 4. **A HighLevel workflow's job** carries a signed `__workflowKey` reference to an agency's or a
-   location's key. It is never offered to a tab. It runs on the scope's editor machine, the
-   person's own Space or one of our boxes, with that key's one-job pass. With no pass, or when the
-   key fails, the job fails with `workflowKeyNote`: no model on the machine answers it.
+   location's key. It runs only on that scope's own editor machine (its Hugging Face Space, or
+   its Clore or SaladCloud machines; the job's signed `__workflowMachine` stamp names it), with
+   that key's one-job pass: never a tab, never the linked person's own machine and never one of
+   this site's boxes. A job with the key reference and no machine stamp is refused when it is
+   queued (`WORKFLOW_WRITING_NEEDS_MACHINE`, `lib/mcp/relay.ts`) and no machine is offered it
+   (`splitOwnKeyJobs`, `keyedPageLanguageJob`, `holdForOwnCloud`). With no pass, or when the key
+   fails, the job fails with `workflowKeyNote`: no model on the machine answers it.
 
 With no page up, the job waits until one is.
 

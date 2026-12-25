@@ -10,6 +10,8 @@
 import { apiAuthHeaders } from "@/lib/auth/api-headers";
 import { sendDirectUpload, sendHighLevelUpload } from "@/lib/storage/direct-upload";
 import { showUploadNotice } from "@/lib/storage/upload-notice";
+import { currentWorkflowSave } from "@/lib/storage/workflow-save-context";
+import { uploadForWorkflowSave } from "@/lib/storage/workflow-save-upload";
 import type { DirectUploadForm } from "@/lib/storage/providers/writer";
 import {
 	partContainer,
@@ -247,7 +249,17 @@ async function uploadSingleFile(
 	sourceId: string,
 	parentFolderId: string,
 	file: File,
+	/** The stamp of the job this upload is for, handed down by its handler (a person's tab); else the page's (a machine's page). */
+	jobSave?: unknown,
 ): Promise<UploadedSourceFile> {
+	// A HighLevel workflow's job (a source its tab pulled from a link): the file goes
+	// where the job's save stamp says, whichever provider was asked for, or the
+	// upload fails (lib/storage/workflow-save.ts).
+	const workflowSave = jobSave !== undefined ? jobSave : currentWorkflowSave();
+	if (workflowSave !== undefined) {
+		const saved = await uploadForWorkflowSave(workflowSave, { blob: file, filename: file.name, contentType: file.type || undefined, kind: "source" });
+		return { fileId: saved.fileId ?? saved.url, name: file.name, url: saved.url, contentType: file.type || undefined };
+	}
 	if (provider === "SharedStorage") {
 		const res = await fetch("/api/editor/shared-ghl-upload-target", {
 			method: "POST",
@@ -407,6 +419,12 @@ export async function uploadToSource(opts: {
 	file: File;
 	/** Progress for large-file splitting/upload (multi-part path only). */
 	onProgress?: (msg: string) => void;
+	/**
+	 * The save stamp of the HighLevel workflow job this upload is made for (the job's
+	 * `__workflowSave` argument, as it came): the file goes where it says or the upload
+	 * fails (lib/storage/workflow-save.ts). Only this upload carries it.
+	 */
+	workflowSave?: unknown;
 }): Promise<UploadedSourceFile> {
 	const { file, onProgress } = opts;
 	const { provider, sourceId, parentFolderId } = opts;
@@ -422,7 +440,7 @@ export async function uploadToSource(opts: {
 		file,
 		onProgress,
 		upload: async (part) => {
-			const one = await uploadSingleFile(provider, sourceId, parentFolderId, part);
+			const one = await uploadSingleFile(provider, sourceId, parentFolderId, part, opts.workflowSave);
 			notice ??= one.notice;
 			return one;
 		},

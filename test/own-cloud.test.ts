@@ -212,5 +212,5 @@ test("an export too large for the tab goes to the person's own machine before an
 	assert.match(route, /if \(!ownMachine\) \{\n\t\tconst upgrade = await featureGateForRequest/);
 	// The relay then holds the render for that machine and wakes it.
 	const relay = readFileSync(join(import.meta.dirname, "..", "lib/mcp/relay.ts"), "utf8");
-	assert.match(relay, /No connection = no change\.\n\t+\/\/ A HighLevel workflow's key job too[^\n]*\n\t\t\tconst held = await holdForOwnCloud\(/);
+	assert.match(relay, /No connection = no change\.\n\t+\/\/ Never a HighLevel workflow's job[^\n]*\n\t\t\tconst held = await holdForOwnCloud\(/);
 });

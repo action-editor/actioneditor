@@ -34,7 +34,8 @@ export default defineIntegration({
 		{ path: "/api/highlevel-workflows/options", verifiedBy: "X-AE-Workflow-Secret header" },
 	],
 	crons: [],
-	tables: ["ghl_workflow_subscriptions", "ghl_workflow_runs", "ghl_workflow_limits", "ghl_workflow_sweeps"],
+	tables: ["ghl_workflow_subscriptions", "ghl_workflow_runs", "ghl_workflow_limits", "ghl_workflow_sweeps", "ghl_workflow_backends"],
+	// ghl_workflow_payers too (who pays, policy.ts): add it here once supabase/schema.sql is rebuilt with its migration.
 	mcpTools: [],
 	dependsOn: [
 		"lib/ghl (location tokens, SSO payload, installs)",

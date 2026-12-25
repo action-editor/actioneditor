@@ -12,8 +12,11 @@
  * a session" — so remote MCP and local chat run identical browser tools.
  */
 
-import { withJobKey, workflowJobWithoutKey } from "@/lib/llm/own-keys/job-key";
+import { workflowJobWithoutKey } from "@/lib/llm/own-keys/job-key";
+import { withJobKeyRoute } from "@/lib/browser-ai/own-key-route";
 import { withRelayJob } from "./relay-job-context";
+// A HighLevel workflow job's save stamp rides on this page's uploads while its handler runs (lib/storage/workflow-save.ts).
+import { withJobSave } from "@/lib/storage/workflow-save-context";
 import { acquireKeepAlive, primeKeepAlive } from "@/lib/util/browser-keepalive";
 import { getDeviceId } from "@/lib/clip/claim";
 import { canAfford, getEnforceMode } from "@/lib/browser-ai/model-manager";
@@ -33,6 +36,7 @@ import {
 	recordSuccess,
 } from "@/lib/mcp/device-circuit-breaker";
 import { EDITOR_SESSION_WINDOW_MS } from "@/lib/mcp/editor-session-lifecycle";
+import { hasWorkflowMachineArg, machineInWorkflowTarget, WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
 import { isLlmLongJobTool } from "@/lib/mcp/llm-job-tools";
 import { isMcpJobCancelled, MCP_JOB_CANCELLED } from "@/lib/mcp/job-cancelled";
 import { isTranscribeJobTool } from "@/lib/mcp/transcribe-job-tools";
@@ -970,21 +974,29 @@ async function runJob(job: {
 		// A HighLevel workflow's job runs only through its key's pass; without one it fails here (W2).
 		const keyless = workflowJobWithoutKey(args, ownKey);
 		if (keyless) throw new Error(keyless);
-		const result = workClass
-			? await runExclusive(
-					workClass,
-					{
-						priority: jobPriority(job) > 0 ? "interactive" : "background",
-						label: job.tool,
-						jobId: job.id,
-						signal: cancel.signal,
-					},
-					(signal) => {
-						jobSignal = signal;
-						return withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, toolProgress, signal)));
-					},
-				)
-			: await withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, toolProgress, cancel.signal)));
+		// A machine's page carries a stamped job's save stamp on every upload made while the job
+		// runs, and holds a job that saves elsewhere until then (lib/storage/workflow-save-context.ts):
+		// outside the work gate, so a held job keeps no slot another job's handler may need. A
+		// person's own tab carries none: its one stamped job, a pulled file, passes its stamp to its
+		// own upload (source_pull_url), and what the person uploads by hand meanwhile is theirs.
+		const withSave = <T>(run: () => Promise<T>): Promise<T> => (workerInstanceId() ? withJobSave(args, run) : run());
+		const result = await withSave(() =>
+			workClass
+				? runExclusive(
+						workClass,
+						{
+							priority: jobPriority(job) > 0 ? "interactive" : "background",
+							label: job.tool,
+							jobId: job.id,
+							signal: cancel.signal,
+						},
+						(signal) => {
+							jobSignal = signal;
+							return withRelayJob(job.id, () => withJobKeyRoute(ownKey, () => handler(args, toolProgress, signal)));
+						},
+					)
+				: withRelayJob(job.id, () => withJobKeyRoute(ownKey, () => handler(args, toolProgress, cancel.signal))),
+		);
 		flushProgress();
 		noteJobSuccess(job.tool);
 		// Before the result, so the caller's next call is placed on what this
@@ -1484,6 +1496,14 @@ export function isRunnableHere(job: PendingJob): boolean {
 						.__workerInstanceId ?? null)
 				: null;
 		if (here !== pinInstance.trim()) return false;
+	}
+	// A HighLevel workflow's job is for its scope's own machine: the one its stamp names, or any
+	// machine of the pool it names (a pool's job carries no pin). This page cannot check the
+	// signature; POST /api/mcp/jobs does, and refuses every other page.
+	if (hasWorkflowMachineArg(job.args)) {
+		const stamp = job.args?.[WORKFLOW_MACHINE_ARG] as { instance?: unknown } | null;
+		const target = typeof stamp?.instance === "string" ? stamp.instance : null;
+		if (!machineInWorkflowTarget(workerInstanceId() ?? "", target)) return false;
 	}
 	if (isSaladWorker()) {
 		const jobPipeline =

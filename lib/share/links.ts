@@ -401,10 +401,12 @@ export async function addShareLinkToLibrary(opts: {
  * Drive), where any browser request (it sends Sec-Fetch-Mode) is streamed.
  */
 export function shouldStreamShareRead(
-	read: { portable: boolean; crossSiteBlocked?: boolean },
+	read: { portable: boolean; crossSiteBlocked?: boolean; pageReadable?: boolean },
 	request: { headers: Headers; url: string },
 ): boolean {
 	if (!read.portable) return true;
+	// A file that must never pass through this site (a HighLevel workflow's): always the redirect.
+	if (read.pageReadable) return false;
 	if (new URL(request.url).searchParams.get("stream") === "1") return true;
 	const mode = request.headers.get("sec-fetch-mode");
 	if (read.crossSiteBlocked && mode && mode !== "navigate") return true;
