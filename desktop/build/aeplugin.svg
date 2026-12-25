@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <!--
     The icon of an Action Editor plugin file (.aeplugin): a page with a folded
-    corner, the Action Editor mark (app/icon.svg) on it, and the word PLUGIN.
+    corner, the Action Editor mark (public/icon.svg) on it, and the word PLUGIN.
     desktop/build/aeplugin.icns and .ico are made from this file by
     scripts/desktop/make-plugin-icon.mjs.
   -->
@@ -24,7 +24,7 @@
         fill="url(#paper)" stroke="#D5DBD7" stroke-width="6" filter="url(#shadow)"/>
   <path d="M 652 64 V 222 Q 652 264 694 264 H 852 Z" fill="#E2E8E4" stroke="#D5DBD7" stroke-width="6" stroke-linejoin="round"/>
 
-  <!-- The Action Editor mark, as in app/icon.svg (a 90 x 65 drawing), scaled 5x. -->
+  <!-- The Action Editor mark, as in public/icon.svg (a 90 x 65 drawing), scaled 5x. -->
   <g transform="translate(281 250) scale(5)">
     <rect x="0" y="0" width="65" height="65" rx="16" fill="url(#green)"/>
     <path d="M 25 20 L 45 32 L 25 45 Z" fill="#FFFFFF"/>

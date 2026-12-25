@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <!--
-    The desktop app's icon: the Action Editor mark (app/icon.svg) in white on
+    The desktop app's icon: the Action Editor mark (public/icon.svg) in white on
     its green tile, drawn to the macOS icon grid (an 824 tile in a 1024 square).
     desktop/build/icon.icns, icon.ico and icon.png are made from this file by
     scripts/desktop/make-plugin-icon.mjs; electron-builder takes them by name.
@@ -17,7 +17,7 @@
 
   <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#green)" filter="url(#shadow)"/>
 
-  <!-- The mark's play triangle and its two arcs, as in app/icon.svg, scaled 8x and centred. -->
+  <!-- The mark's play triangle and its two arcs, as in public/icon.svg, scaled 8x and centred. -->
   <g transform="translate(40 252) scale(8)">
     <path d="M 25 14 L 53 32.5 L 25 51 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
     <path d="M 70 15 A 40 40 0 0 1 70 50" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.75"/>

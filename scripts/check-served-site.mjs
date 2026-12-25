@@ -18,7 +18,7 @@
 const args = process.argv.slice(2);
 const flag = args.indexOf("--guests-off");
 const guestsOffOrigin = flag === -1 ? null : args[flag + 1];
-const origin = args.find((arg, index) => !arg.startsWith("--") && index !== flag + 1);
+const origin = args.find((arg, index) => !arg.startsWith("--") && (flag === -1 || index !== flag + 1));
 if (!origin || (flag !== -1 && !guestsOffOrigin)) {
 	console.error("usage: check-served-site.mjs <origin> [--guests-off <origin>]");
 	process.exit(2);
@@ -65,6 +65,14 @@ function publicEnv(html) {
 	}
 }
 
+/** The address of the icon a page names for the browser tab (src/routes/__root.tsx), or null when it names none. */
+function tabIcon(html) {
+	for (const [tag] of html.matchAll(/<link\b[^>]*>/g)) {
+		if (/\brel="icon"/.test(tag)) return /\bhref="([^"]+)"/.exec(tag)?.[1] ?? null;
+	}
+	return null;
+}
+
 /** Where a redirect leads, as path and query, whatever host it names. */
 function target(base, location) {
 	if (!location) return "(no Location header)";
@@ -97,6 +105,17 @@ async function checkSite(base) {
 		toolsParse = true;
 	} catch {}
 	check(tools.status === 200 && toolsParse, `a file from the asset build is served: /generated/director-browser-tools.json (HTTP ${tools.status})`);
+
+	// The browser tab's icon: the one the page names, and the address asked for when a page names none.
+	const icon = tabIcon(guestPage);
+	if (icon) {
+		const file = await get(base, icon);
+		check(file.status === 200 && file.type.startsWith("image/"), `the page's icon ${icon} is served (HTTP ${file.status}, ${file.type || "no type"})`);
+	} else {
+		check(false, "/guest names an icon for the browser tab");
+	}
+	const favicon = await get(base, "/favicon.ico");
+	check(favicon.status === 200 && favicon.type.startsWith("image/"), `/favicon.ico is served (HTTP ${favicon.status}, ${favicon.type || "no type"})`);
 
 	const env = publicEnv(guestPage);
 	check(Boolean(env?.PUBLIC_ASSET_VERSION), `the page hands the browser its settings (asset version ${env?.PUBLIC_ASSET_VERSION ?? "missing"})`);

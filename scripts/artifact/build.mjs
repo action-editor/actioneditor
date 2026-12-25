@@ -701,7 +701,7 @@ await build({
 	outfile: path.join(OUT, "ae-bridge/bridge.js"),
 	logLevel: "warning",
 });
-fs.copyFileSync(path.join(ROOT, "app/icon.svg"), path.join(OUT, "ae-bridge/icon.svg"));
+fs.copyFileSync(path.join(ROOT, "public/icon.svg"), path.join(OUT, "ae-bridge/icon.svg"));
 say("bridge.js and sidecar.js built");
 
 // 7. Publish batches.

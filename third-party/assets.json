@@ -3,12 +3,14 @@
 	"assets": [
 		{
 			"id": "site-images",
-			"name": "Logos and landing images",
+			"name": "Logos, the browser tab icon and landing images",
 			"owner": "project",
 			"license": "MIT",
 			"source": "this repository",
 			"files": [
 				"public/action-editor-*.png",
+				"public/favicon.ico",
+				"public/icon.svg",
 				"public/landing/**"
 			]
 		},
