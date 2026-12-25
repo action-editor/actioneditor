@@ -121,10 +121,31 @@ test("every relay and drain retry records the new job id on the original", () =>
 });
 
 test("background jobs are not hidden forever behind an idle worker Chrome", () => {
+	const pending = read("app/api/worker/pending/route.ts");
 	assert.match(
-		read("app/api/worker/pending/route.ts"),
-		/!onlineWorker\.has\(j\.user_id as string\) \|\|\s*new Date\(j\.created_at as string\)\.getTime\(\) < stalledBefore/,
+		pending,
+		/const workerPageFirst = \([^)]*\) =>\s*onlineWorker\.has\(j\.user_id as string\) &&\s*leftToWorkerPage\(j\.tool as string, now - new Date\(j\.created_at as string\)\.getTime\(\), STALLED_MS\);/,
 	);
+	assert.match(pending, /let backgroundJobs: PendingJob\[\] = backgroundJobsRaw\s*\.filter\(\(j\) => !workerPageFirst\(j\)\)/);
+	// A pipeline's render asked for by name waits the same few seconds.
+	assert.match(pending, /if \(needsPipelinePage\(j\.tool as string\) && workerPageFirst\(j\)\) continue;\s*interactiveJobs\.push\(\{/);
+});
+
+test("a render with no sound is saved without asking for its words", () => {
+	// Live 2026-12-25 (d73be2d4): the transcript of a silent render failed in the page and again as a job.
+	const run = read("packages/actioneditor-editor/editor/generate/use-generate-run.ts");
+	const add = run.slice(run.indexOf("const addToReviewQueue"), run.indexOf('fetch("/api/pipeline-queue"'));
+	const skip = add.indexOf('if (!entry && r.renderCheck?.hasAudioTrack === false) entry = { words: [], text: "" };');
+	assert.ok(skip > 0, "a file with no sound track has no words");
+	assert.ok(skip < add.indexOf("await transcribeVideo(r.videoUrl)"), "decided before the transcript starts");
+});
+
+test("a machine's page writing clip ideas or social copy is not closed for other work", () => {
+	const pending = read("app/api/worker/pending/route.ts");
+	// Only a job this machine runs: one in the person's own tab says nothing about the machine's page.
+	assert.match(pending, /if \(row\.instance_id === instanceId && isPageLanguageTool\(row\.tool as string\)\) \{\s*writingUserIds\.add/);
+	assert.match(pending, /\.select\("user_id, tool, instance_id"\)/);
+	assert.match(pending, /if \(now - connected >= STALLED_MS && !writingUserIds\.has\(u\.userId\)\) u\.stalled = true;/);
 });
 
 test("a job that finishes while paused keeps its result", () => {

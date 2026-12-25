@@ -38,7 +38,7 @@ import type { MachineView } from "@/lib/fleet/types";
 import { ownersHeldToDedicated } from "@/lib/fleet/dedicated";
 import { ownMachinesDown, ownMachineTakes, runnersWaitMessage } from "@/lib/fleet/own-gpu";
 import { hasOwnCloud, holdForOwnCloud, wakeOwnCloudOf } from "@/lib/fleet/own-cloud";
-import { OWN_CLOUD_WAIT_ARG } from "@/lib/fleet/own-cloud-hosts";
+import { OWN_CLOUD_HOSTS, OWN_CLOUD_WAIT_ARG, ownCloudInstanceId } from "@/lib/fleet/own-cloud-hosts";
 import { QC_QUICK_ARG } from "@/lib/render/qc";
 import { isOwnMachineCardsJob, isOwnMachineJob, OWN_MACHINE_ASK_TOOLS, OWN_MACHINE_INDEX_ARG } from "@/lib/fleet/own-machine-index";
 import { OWN_MACHINE_LANGUAGE_ARG, OWN_MACHINE_LANGUAGE_TOOLS } from "@/lib/fleet/own-machine-language";
@@ -154,10 +154,12 @@ import { declinedDownloadEndsJob, isRetryableBrowserError } from "./retryable";
 import {
 	cloudRetryRefusal,
 	type HeldSession,
+	machinePageTaking,
 	NEVER_CLAIMED_BY_CLOUD_ERROR,
 	NEVER_CLAIMED_ERROR,
 	noPageRefusal,
 	PAGE_RUNNER_COLUMNS,
+	type PageQuery,
 	type PageRow,
 	type PageWait,
 	pageRuleApplies,
@@ -298,6 +300,18 @@ async function pageWaitFor(
 	tool: string,
 	args: Record<string, unknown> | undefined,
 ): Promise<PageWait> {
+	const query = await pageQueryFor(supabase, userId, tool, args);
+	if (!query) return (await hasOnlineSession(supabase, userId)) ? "page" : "no-tab";
+	return pageWait(query);
+}
+
+/** The pages the rule reads for one job (lib/mcp/page-runner.ts); null when they could not be read. */
+async function pageQueryFor(
+	supabase: ReturnType<typeof getServiceSupabase>,
+	userId: string,
+	tool: string,
+	args: Record<string, unknown> | undefined,
+): Promise<PageQuery | null> {
 	const since = new Date(Date.now() - PRESENCE_WINDOW_MS).toISOString();
 	const [{ data, error }, held] = await Promise.all([
 		supabase
@@ -308,15 +322,8 @@ async function pageWaitFor(
 			.gte("last_seen_at", since),
 		heldSessionsFor(supabase, userId, tool),
 	]);
-	if (error) return (await hasOnlineSession(supabase, userId)) ? "page" : "no-tab";
-	return pageWait({
-		tool,
-		args,
-		rows: (data ?? []) as unknown as PageRow[],
-		userId,
-		now: Date.now(),
-		held,
-	});
+	if (error) return null;
+	return { tool, args, rows: (data ?? []) as unknown as PageRow[], userId, now: Date.now(), held };
 }
 
 /**
@@ -1914,8 +1921,17 @@ export async function pendingJobWaitNote(
 		// Vision, index and language work have their own offers to tabs and boxes.
 		return "Not started yet: queued until your tab or a machine that runs this kind of work takes it (mcp_job_list shows what is ahead of it). Poll mcp_job_status with this jobId; do not call the tool again.";
 	}
-	const wait = workerOnly ? "no-tab" : await pageWaitFor(supabase, userId, tool, args);
-	return unclaimedNote({ workerOnly, hasPage: wait === "page", wait });
+	const query = workerOnly ? null : await pageQueryFor(supabase, userId, tool, args);
+	const wait = workerOnly ? "no-tab" : query ? pageWait(query) : await pageWaitFor(supabase, userId, tool, args);
+	// With no tab open the page that takes it can be the one on their own Space, or on a cloud editor.
+	const machine = query ? machinePageTaking(query) : null;
+	const own = machine !== null && OWN_CLOUD_HOSTS.some((host) => ownCloudInstanceId(host, userId) === machine);
+	return unclaimedNote({
+		workerOnly,
+		hasPage: wait === "page",
+		wait,
+		machinePage: machine === null ? null : own ? "own" : "cloud",
+	});
 }
 
 /** A client's own call: a poll handle inside the client's timeout, the dispatch running on. */

@@ -66,6 +66,8 @@ import { CONTAINER_MAX_RETRIES } from "@/lib/mcp/fallback-policy";
 import {
 	type HeldSession,
 	heldSessionsByUser,
+	leftToWorkerPage,
+	needsPipelinePage,
 	PAGE_RUNNER_COLUMNS,
 	type PageRow,
 	pendingCoverage,
@@ -676,6 +678,12 @@ export async function GET(req: AppRequest) {
 	];
 
 	const stalledBefore = now - STALLED_MS;
+	// The person's page on a machine gets first go at their jobs. A pipeline's render it can take
+	// only with that pipeline open, so that one waits seconds here, not two minutes
+	// (lib/mcp/page-runner.ts), and then the drain opens the right page.
+	const workerPageFirst = (j: { user_id: unknown; tool: unknown; created_at: unknown }) =>
+		onlineWorker.has(j.user_id as string) &&
+		leftToWorkerPage(j.tool as string, now - new Date(j.created_at as string).getTime(), STALLED_MS);
 	const interactiveJobs: PendingJob[] = [];
 	for (const j of interactiveJobsRaw) {
 		const userId = j.user_id as string;
@@ -697,6 +705,7 @@ export async function GET(req: AppRequest) {
 			const age = new Date(j.created_at as string).getTime();
 			if (!(age < stalledBefore)) continue;
 		}
+		if (needsPipelinePage(j.tool as string) && workerPageFirst(j)) continue;
 		interactiveJobs.push({
 			id: j.id as string,
 			userId,
@@ -786,13 +795,10 @@ export async function GET(req: AppRequest) {
 
 	// The user's worker Chrome gets first go, as with interactive jobs. It turns
 	// these down when it shows another pipeline, is in llm mode, or has no
-	// Generate mounted, so past STALLED_MS they go to the fleet like any other.
+	// Generate mounted, so past STALLED_MS (a pipeline's render: sooner) they go
+	// to the fleet like any other.
 	let backgroundJobs: PendingJob[] = backgroundJobsRaw
-		.filter(
-			(j) =>
-				!onlineWorker.has(j.user_id as string) ||
-				new Date(j.created_at as string).getTime() < stalledBefore,
-		)
+		.filter((j) => !workerPageFirst(j))
 		.map((j) => ({
 			id: j.id as string,
 			userId: j.user_id as string,
@@ -952,6 +958,7 @@ export async function GET(req: AppRequest) {
 	];
 	const editorLastEditAt = new Map<string, number>();
 	const renderingUserIds = new Set<string>();
+	const writingUserIds = new Set<string>();
 	if (activityUserIds.length > 0) {
 		const [{ data: edits }, { data: running }] = await Promise.all([
 			supabase
@@ -960,7 +967,7 @@ export async function GET(req: AppRequest) {
 				.in("user_id", activityUserIds),
 			supabase
 				.from("mcp_jobs")
-				.select("user_id, tool")
+				.select("user_id, tool, instance_id")
 				.eq("status", "running")
 				.in("user_id", activityUserIds)
 				.limit(100),
@@ -975,6 +982,9 @@ export async function GET(req: AppRequest) {
 		for (const row of running ?? []) {
 			if (browserExportInProgress(row.tool as string)) {
 				renderingUserIds.add(row.user_id as string);
+			}
+			if (row.instance_id === instanceId && isPageLanguageTool(row.tool as string)) {
+				writingUserIds.add(row.user_id as string);
 			}
 		}
 	}
@@ -1113,7 +1123,9 @@ export async function GET(req: AppRequest) {
 		if (connected == null) continue;
 		// A presence row is not a stall. The drain closes a stalled context, and a
 		// page that connected this tick has not mounted Generate or claimed yet.
-		if (now - connected >= STALLED_MS) u.stalled = true;
+		// Nor is a page this machine has writing clip ideas or social copy: it runs those in the
+		// page (page-language-job.mjs), whose own count of running jobs leaves them out.
+		if (now - connected >= STALLED_MS && !writingUserIds.has(u.userId)) u.stalled = true;
 	}
 
 	if (assigned.backgroundUsers.length > 0) {

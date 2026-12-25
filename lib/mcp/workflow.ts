@@ -1181,14 +1181,18 @@ export function enrichToolResult(
 		}
 		case "queue_qc_render": {
 			const qid = typeof out.queueItemId === "string" ? out.queueItemId : "";
-			const pass = out.verdict && typeof out.verdict === "object"
-				? (out.verdict as { pass?: boolean }).pass === true
-				: false;
+			const verdict = out.verdict && typeof out.verdict === "object"
+				? (out.verdict as { pass?: boolean; quick?: boolean })
+				: {};
+			const pass = verdict.pass === true;
 			out.nextStep = pass
 				? {
 						workflow: "template-publish",
 						step: 6,
-						label: "QC passed — generate social copy then approve",
+						label:
+							verdict.quick === true
+								? "QC passed, but the layout was not looked at: look at the video, then generate social copy and approve"
+								: "QC passed — generate social copy then approve",
 						tool: "generate_social_meta",
 						args: qid ? { queueItemId: qid } : {},
 						remaining: "queue_approve → queue_auto_schedule",

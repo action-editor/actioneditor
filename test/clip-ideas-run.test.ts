@@ -204,6 +204,29 @@ test("ideas from pause detection say so where the person pressed, and in the art
 	}
 });
 
+test("a machine with no graphics card scores the ideas on the words, without waiting for stills", async () => {
+	const { stillsTakeMinutesHere } = await import("../packages/actioneditor-editor/services/browser-understand");
+	const g = globalThis as { window?: unknown };
+	const before = Object.getOwnPropertyDescriptor(g, "window");
+	try {
+		assert.equal(await stillsTakeMinutesHere(), false, "not a machine's page");
+		// A machine's page: this process has no graphics card either, as a free Space has none.
+		Object.defineProperty(g, "window", { value: { __isSaladWorker: true }, configurable: true, writable: true });
+		assert.equal(await stillsTakeMinutesHere(), true);
+		Object.defineProperty(g, "window", { value: {}, configurable: true, writable: true });
+		assert.equal(await stillsTakeMinutesHere(), false, "a person's own tab still looks at the scenes");
+	} finally {
+		if (before) Object.defineProperty(g, "window", before);
+		else delete g.window;
+	}
+	const run = readFileSync("packages/actioneditor-editor/services/clip-ideas-browser-run.ts", "utf8");
+	const span = run.slice(run.indexOf("spanTimeline: async"), run.indexOf("readSignals: async"));
+	assert.match(span, /if \(await stillsTakeMinutesHere\(\)\.catch\(\(\) => false\)\) return undefined;/);
+	assert.ok(span.indexOf("stillsTakeMinutesHere") < span.indexOf("SPAN_TIMELINE_WAIT_MAX_MS"), "asked before the wait starts");
+	// A file with no speech has nothing but its scenes: still read there.
+	assert.doesNotMatch(run.slice(run.indexOf("fileTimeline: async")), /stillsTakeMinutesHere/);
+});
+
 test("the page's span timeline stops after the server's wait, so the ideas are still saved", () => {
 	const run = readFileSync("packages/actioneditor-editor/services/clip-ideas-browser-run.ts", "utf8");
 	assert.match(run, /setTimeout\(\(\) => stop\.abort\(new Error\("span timeline took too long"\)\), SPAN_TIMELINE_WAIT_MAX_MS\)/);

@@ -23,6 +23,7 @@ import { askRunModelStructured, typeClipLinkPairs } from "@/lib/clip/segment-det
 import { SPAN_TIMELINE_ARG, SPAN_TIMELINE_WAIT_MAX_MS, VISION_GAVE_UP_ARG } from "@/lib/fleet/vision-wait";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { clipSourceGate, normalizeVisionFrames, type VisionFrame } from "@/lib/vision/clip-fallback";
+import { stillsTakeMinutesHere } from "./browser-understand";
 
 type Start = {
 	source: ClipIdeasSource;
@@ -109,6 +110,9 @@ export async function runClipIdeasJobInBrowser(
 		},
 		spanTimeline: async (times) => {
 			if (!opts.sceneTimeline) return undefined;
+			// No still would be read inside the wait below, so the ideas are scored on the words now.
+			// A file with no speech is still read whole (fileTimeline): its ideas come from the scenes.
+			if (await stillsTakeMinutesHere().catch(() => false)) return undefined;
 			// Scoring works without these frames, so the page waits for them no longer than the
 			// server's run does (SPAN_TIMELINE_WAIT_MAX_MS), then stops the timeline. A CPU Space
 			// reading an 85 MB file's stills sat here with the ideas unsaved.

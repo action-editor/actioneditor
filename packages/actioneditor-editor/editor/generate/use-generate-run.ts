@@ -867,6 +867,9 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			}
 			const transcriptKey = jobTranscriptKey(r.groupId ?? "", r.jobIndex);
 			let entry = transcriptsRef.current.get(transcriptKey);
+			// A file with no sound track has no words: asking for them failed there, and queued a
+			// transcript job that failed too (2026-12-25).
+			if (!entry && r.renderCheck?.hasAudioTrack === false) entry = { words: [], text: "" };
 			if (!entry) {
 				try {
 					setStatus(`${r.jobLabel}: Transcribing for social copy…`);

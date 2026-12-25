@@ -38,6 +38,21 @@ export function isWorkerPage(): boolean {
 }
 
 /**
+ * A machine's page with no real graphics card (a free Hugging Face Space): the picture model reads
+ * on its processor there, about seven minutes a still (measured 2026-12-25), and everything queued
+ * behind it waits. What only sharpens an answer is left out there. False in a person's own tab, and
+ * where Claude reads the pictures.
+ */
+export async function stillsTakeMinutesHere(): Promise<boolean> {
+	if (!isWorkerPage()) return false;
+	const [{ claudePlan }, { isWebGpuUsable }] = await Promise.all([
+		import("@/lib/llm/backends/claude-plan-backend"),
+		import("@/lib/browser-ai/device-probe"),
+	]);
+	return !claudePlan() && !(await isWebGpuUsable());
+}
+
+/**
  * The rule the server applies before it hands a job to a tab, applied here
  * too, before any download: a phone, a tab out of memory, or no room in the
  * budget for the picture model. A guest's Director and a plan without cloud

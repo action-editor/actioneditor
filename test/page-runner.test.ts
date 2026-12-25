@@ -18,10 +18,14 @@ import { WORKER_USER_AGENT } from "../lib/mcp/editor-session";
 import {
 	cloudRetryRefusal,
 	coveredByUserPage,
+	leftToWorkerPage,
 	livePageRows,
+	machinePageTaking,
 	NEVER_CLAIMED_BY_CLOUD_ERROR,
 	NEVER_CLAIMED_ERROR,
+	needsPipelinePage,
 	noPageRefusal,
+	PIPELINE_PAGE_HEAD_START_MS,
 	type PageWait,
 	pageCouldTake,
 	pageRuleApplies,
@@ -94,6 +98,37 @@ test("a session pin on a start does not make a realm count", () => {
 test("a box's primary page takes editor and render work", () => {
 	assert.equal(could("editor_begin", [boxPrimaryPage]), true);
 	assert.equal(could("template_render_image", [boxPrimaryPage]), true);
+});
+
+const PIPELINE_RENDERS = ["generate_run", "generate_videos_from_clips", "generate_videos_from_csv"];
+
+test("a pipeline's render does not wait on a box's primary page, which has no pipeline open", () => {
+	// Live 2026-12-25 (688667ae): with no tab open and the person's Space awake, the relay left the
+	// run to the Space's own page. It turned the run down, which started two minutes later.
+	for (const tool of PIPELINE_RENDERS) {
+		assert.equal(needsPipelinePage(tool), true, tool);
+		assert.equal(could(tool, [boxPrimaryPage]), false, `${tool}: the box's page`);
+		assert.equal(could(tool, [tab]), true, `${tool}: a tab opens the pipeline for it`);
+		assert.equal(could(tool, [boxPrimaryPage, tab]), true, `${tool}: a tab beside it`);
+	}
+	for (const tool of ["editor_begin", "template_render_video", "generate_social_meta", "", null, undefined]) {
+		assert.equal(needsPipelinePage(tool), false, String(tool));
+	}
+	// The page's own list of tools that need the pipeline open; social copy among them has its own route.
+	const client = readFileSync(join(process.cwd(), "packages/actioneditor-editor/services/mcp-relay-client.ts"), "utf8");
+	const list = client.match(/GENERATE_TAB_TOOLS[^=]*= new Set[^(]*\(\[([^\]]*)\]/)?.[1] ?? "";
+	assert.deepEqual([...list.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).sort(), [...PIPELINE_RENDERS, "generate_social_meta"].sort());
+});
+
+test("the machine opens a pipeline's page after seconds, and gives other work its two minutes", () => {
+	const STALLED = 120_000;
+	for (const tool of PIPELINE_RENDERS) {
+		assert.equal(leftToWorkerPage(tool, 5_000, STALLED), true, `${tool}: a page already on that pipeline asks every 10 s`);
+		assert.equal(leftToWorkerPage(tool, PIPELINE_PAGE_HEAD_START_MS + 1, STALLED), false, tool);
+	}
+	assert.equal(leftToWorkerPage("template_render_video", 60_000, STALLED), true);
+	assert.equal(leftToWorkerPage("template_render_video", 120_001, STALLED), false);
+	assert.ok(PIPELINE_PAGE_HEAD_START_MS > 10_000 && PIPELINE_PAGE_HEAD_START_MS < 30_000);
 });
 
 test("another user's tab is not this user's page", () => {
@@ -626,6 +661,56 @@ test("a worker-only job is held back only for the user's own box page that may t
 	assert.equal(covered("editor_open", [boxSessionPage], { __workerOnly: true }), false);
 	assert.equal(covered("editor_open", [tab], { __workerOnly: true }), false);
 	assert.equal(covered("editor_open", [{ ...box, disconnected_at: new Date(NOW).toISOString() }], { __workerOnly: true }), false);
+	// A pipeline's render: the box opens that pipeline's page itself, whichever box was named.
+	for (const tool of PIPELINE_RENDERS) {
+		assert.equal(covered(tool, [box], { __workerOnly: true }), false, tool);
+		assert.equal(covered(tool, [box], { __workerOnly: true, __instanceId: "box-1" }), false, tool);
+	}
+});
+
+test("a waiting job names the machine whose page takes it, not a tab that is not open", () => {
+	const taking = (tool: string, rows: unknown[], args: Record<string, unknown> = {}) =>
+		machinePageTaking({ tool, args, rows: rows as never, userId: USER, now: NOW });
+	const space = { ...boxPrimaryPage, capabilities: { headless: true, instanceId: "hfspace-user-1" } };
+	assert.equal(taking("template_render_video", [space]), "hfspace-user-1");
+	assert.equal(taking("template_render_video", [boxPrimaryPage]), "", "a page that does not say which machine");
+	assert.equal(taking("template_render_video", [space, tab]), null, "a tab can take it");
+	assert.equal(taking("template_render_video", [tab]), null);
+	assert.equal(taking("template_render_video", []), null);
+	assert.equal(taking("generate_run", [space]), null, "that page does not take it");
+	// The tab has the editor on screen, so the Space's page is the one.
+	const editing = { ...tab, capabilities: { editorOpen: true } };
+	assert.equal(taking("template_render_video", [editing, space]), "hfspace-user-1");
+
+	const own = unclaimedNote({ hasPage: true, workerOnly: false, wait: "page", machinePage: "own" });
+	assert.match(own, /waiting for your own cloud machine, which is already running/);
+	const cloud = unclaimedNote({ hasPage: true, workerOnly: false, wait: "page", machinePage: "cloud" });
+	assert.match(cloud, /waiting for a cloud editor, which is already running/);
+	for (const note of [own, cloud]) {
+		assert.doesNotMatch(note, /\btab\b|to the front/);
+		assert.match(note, /do not call the tool again\.$/);
+	}
+	assert.match(unclaimedNote({ hasPage: true, workerOnly: false, wait: "page", machinePage: null }), /bringing it to the front starts it/);
+});
+
+test("the note a caller polls names the person's own Space when its page is the only one up", async () => {
+	const { pendingJobWaitNote } = await import("../lib/mcp/relay");
+	const live = new Date().toISOString();
+	const noteFor = (tool: string, rows: unknown[]) => {
+		// Every filter returns the query; awaiting it gives the rows of the table asked for.
+		const query = (data: unknown) => {
+			const q: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null, count: 0 }).then(ok) };
+			for (const m of ["select", "eq", "is", "gte", "in", "order", "limit"]) q[m] = () => q;
+			return q;
+		};
+		const supabase = { from: (table: string) => query(table === "device_sessions" ? rows : []) };
+		return pendingJobWaitNote(supabase as never, USER, tool, {});
+	};
+	const page = (instanceId: string) => ({ ...boxPrimaryPage, last_seen_at: live, capabilities: { headless: true, instanceId } });
+	assert.match(await noteFor("template_render_video", [page(`hfspace-${USER}`)]), /waiting for your own cloud machine, which is already running/);
+	assert.match(await noteFor("template_render_video", [page("clore-123")]), /waiting for a cloud editor, which is already running/);
+	assert.match(await noteFor("template_render_video", [{ ...tab, last_seen_at: live }]), /waiting for the open Action Editor tab/);
+	assert.match(await noteFor("generate_run", [page(`hfspace-${USER}`)]), /no open Action Editor tab of yours can take it/);
 });
 
 test("refusals say why, what to do, and keep the gate's prefix for a plan", () => {

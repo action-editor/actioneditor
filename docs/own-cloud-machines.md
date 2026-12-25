@@ -54,6 +54,10 @@ Each of these is sent to the machine only when the person has no tab open that c
 
 On a machine with no graphics card the picture model needs about seven minutes for each picture (a free Space, 2026-12-25: 14 minutes for a describe of one picture with the model already there, 23 for a layout check of a 5 second video), and the page does its describes, checks, edits and studio requests one after another. So the layout check written after a render is the quick one there (`QC_QUICK_ARG` in `lib/render/qc.ts`): the file (black, silent, short) and nudity, about 12 seconds. Its verdict carries `quick: true`, the review queue says "QC passed (layout not checked)", and it never releases a post by itself (`queueQcPassed` and `qcResultPassed` with `inFull`). `queue_qc_render` called by name looks at the pictures.
 
+Clip ideas are scored on the words alone there: the stills that only sharpen the score are left out (`stillsTakeMinutesHere` in `packages/actioneditor-editor/services/browser-understand.ts`), since none was read inside the six minutes a run waits for them. A file with no speech is still read whole, as its ideas come from its scenes.
+
+A pipeline's own render (`generate_run`, videos from clips or a CSV) runs only in a page with that pipeline open. The machine's ordinary page is not counted as able to take it (`needsPipelinePage` in `lib/mcp/page-runner.ts`). A page already on that pipeline has 15 seconds to take the job, then the machine reopens its page on it, unless that page is running a job or writing clip ideas or social copy.
+
 A kind of work that failed three times in a row on a machine is held back from it (`lib/fleet/lane-holds.ts`). On our boxes the hold stays until Admin → Machines lifts it; on a person's own machine it ends after 30 minutes (`OWN_MACHINE_HOLD_MS`), since nobody else does their work.
 
 `director_ask` is not sent: a box's controller steps it against a 9B, and no page runs it. A picture, edit, clip or talking scene that nothing at all can run is refused at once (`relay.ts` `nothingCanGenerate`).

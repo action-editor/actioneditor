@@ -97,7 +97,8 @@ export function MachinesSection() {
 				<p className={`mt-1 ${MUTED}`}>
 					A machine that stops working on a job while it still answers, keeps checking in on a step that never moves,
 					or fails three jobs of one kind in a row is not given that kind of work again until you clear it here. It
-					still takes its other work. A machine that does not answer at all is marked unhealthy and gets no work.
+					still takes its other work. A person&apos;s own machine gets that kind of work again by itself after half
+					an hour. A machine that does not answer at all is marked unhealthy and gets no work.
 				</p>
 				{troubled.length === 0 ? (
 					<p className={`mt-3 ${MUTED}`}>None held, unhealthy or failing.</p>

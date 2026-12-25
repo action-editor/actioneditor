@@ -81,6 +81,37 @@ function isWorkerRow(row: PageRow, caps: DeviceCapabilities | null): boolean {
 	return row.user_agent === WORKER_USER_AGENT || caps?.headless === true;
 }
 
+/**
+ * A pipeline's own renders run only in a page with that pipeline's Generate open
+ * (mcp-relay-client.ts GENERATE_TAB_TOOLS). A tab opens it for the job; a machine's main page does
+ * not, and turns the job down. The machine opens the right page once the job is handed to it
+ * (workers/ai-image-video/src/controller.mjs), so that page is no reason to leave the job to "the
+ * open tab" or to hold it back: on 2026-12-25 a run sat two minutes that way beside an idle Space.
+ */
+const PIPELINE_PAGE_TOOLS: ReadonlySet<string> = new Set([
+	"generate_run",
+	"generate_videos_from_clips",
+	"generate_videos_from_csv",
+]);
+
+export function needsPipelinePage(tool: string | null | undefined): boolean {
+	return typeof tool === "string" && PIPELINE_PAGE_TOOLS.has(tool);
+}
+
+/**
+ * How long such a render is still held back for a page the person already has up on a machine: it
+ * may be the one with that pipeline open, and an idle page looks for jobs every 10 seconds.
+ */
+export const PIPELINE_PAGE_HEAD_START_MS = 15_000;
+
+/**
+ * Whether a job this old is still left to the page the person has up on a machine, before the
+ * machine opens another for it. `stalledMs`: how long a page has for work it can do as it stands.
+ */
+export function leftToWorkerPage(tool: string | null | undefined, ageMs: number, stalledMs: number): boolean {
+	return !(ageMs > (needsPipelinePage(tool) ? PIPELINE_PAGE_HEAD_START_MS : stalledMs));
+}
+
 function isBrowserWideRow(row: PageRow): boolean {
 	return typeof row.device_id === "string" && row.device_id.startsWith("pdev_");
 }
@@ -150,6 +181,7 @@ export function pageWait(input: PageQuery): PageWait {
 	let reason: PageWait = "no-tab";
 	for (const row of rows) {
 		const caps = parseCapabilities(row.capabilities);
+		if (isWorkerRow(row, caps) && needsPipelinePage(tool)) continue;
 		if (!isWorkerRow(row, caps)) {
 			// The tab refuses a render that would load a template over the project
 			// on screen, or over a session it holds that would lose work to it
@@ -194,6 +226,19 @@ export function pageWait(input: PageQuery): PageWait {
 export function pageCouldTake(input: PageQuery): boolean {
 	const wait = pageWait(input);
 	return wait === "page" || wait === "busy";
+}
+
+/**
+ * The machine whose page the job waits for, when no tab of theirs would take it: the `instanceId`
+ * that page reports ("" when it reports none). Null when a tab takes it, or no page does.
+ */
+export function machinePageTaking(input: PageQuery): string | null {
+	if (pageWait(input) !== "page") return null;
+	const machines = input.rows.filter((row) => isWorkerRow(row, parseCapabilities(row.capabilities)));
+	const tabs = input.rows.filter((row) => !machines.includes(row));
+	if (pageWait({ ...input, rows: tabs }) === "page") return null;
+	const taker = machines.find((row) => pageWait({ ...input, rows: [row] }) === "page");
+	return taker ? (parseCapabilities(taker.capabilities)?.instanceId ?? "") : null;
 }
 
 /** A tab that would take a saved-template render once the session it holds is parked. */
@@ -242,6 +287,7 @@ export function parkCandidates(input: PageQuery): ParkCandidate[] {
 export function coveredByUserPage(input: PageQuery): boolean {
 	const args = input.args ?? {};
 	if (args.__workerOnly === true) {
+		if (needsPipelinePage(input.tool)) return false;
 		const pin = typeof args.__instanceId === "string" ? args.__instanceId.trim() : "";
 		return livePageRows(input.rows, input.userId, input.now).some((row) => {
 			const caps = parseCapabilities(row.capabilities);
@@ -379,6 +425,8 @@ export function cloudRetryRefusal(error: string, wait: PageWait): string {
  * Why a job nobody has claimed is still waiting, for the caller's poll handle. `ownMachine`: it is
  * held for the person's own cloud machine (lib/fleet/own-cloud.ts), so no tab and no cloud editor of
  * ours comes for it. `looksAtPictures`: the picture model answers it, slowly without a graphics card.
+ * `machinePage`: the page that takes it is a machine's (machinePageTaking), so there is no tab to
+ * bring to the front.
  */
 export function unclaimedNote(input: {
 	hasPage: boolean;
@@ -386,6 +434,8 @@ export function unclaimedNote(input: {
 	wait?: PageWait;
 	ownMachine?: boolean;
 	looksAtPictures?: boolean;
+	/** No tab of theirs takes it: the page already up on their own machine, or on a cloud editor, does. */
+	machinePage?: "own" | "cloud" | null;
 }): string {
 	const poll = "Poll mcp_job_status with this jobId; do not call the tool again.";
 	if (input.ownMachine) {
@@ -397,6 +447,10 @@ export function unclaimedNote(input: {
 	}
 	if (input.wait === "busy") {
 		return `Not started yet: ${pageWaitSentence("busy")}. Switching it to Available starts it there; with cloud processing a cloud editor takes it within a minute or two. ${poll}`;
+	}
+	if (input.hasPage && input.machinePage) {
+		const where = input.machinePage === "own" ? "your own cloud machine" : "a cloud editor";
+		return `Not started yet: waiting for ${where}, which is already running and does most jobs one after another. ${poll}`;
 	}
 	if (input.hasPage) {
 		return `Not started yet: waiting for the open Action Editor tab to pick it up (a background tab can be slow to respond; bringing it to the front starts it). ${poll}`;

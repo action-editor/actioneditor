@@ -87,6 +87,14 @@ test("a quick check says what it did not look at, and never releases a post by i
 	const page = read("packages/actioneditor-editor/services/browser-qc.ts");
 	assert.match(page, /const vision = !quick && !nudity && render\.pass && \(await tabRefusal\(\)\) === null;/);
 	assert.match(page, /\.\.\.\(quick \? \{ quick: true \} : \{\}\),/);
+	// The next step says it too, in the caller's words.
+	const { enrichToolResult } = await import("../lib/mcp/workflow");
+	const next = (verdict: Record<string, unknown>) =>
+		(enrichToolResult("queue_qc_render", { ok: true, queueItemId: "q1", verdict }) as { nextStep: { label: string; tool: string } }).nextStep;
+	assert.match(next(result.verdict).label, /the layout was not looked at/);
+	assert.equal(next(result.verdict).tool, "generate_social_meta");
+	assert.equal(next({ pass: true }).label, "QC passed — generate social copy then approve");
+	assert.match(next({ pass: false, quick: true }).label, /^QC failed/);
 	// A check asked for by name does not ride on the quick one under way.
 	assert.match(read("lib/mcp/tools/queue.ts"), /\.is\(`args->>\$\{QC_QUICK_ARG\}`, null\)/);
 });
