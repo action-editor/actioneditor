@@ -161,6 +161,16 @@ export function brandTextVerdict(
 	return { status: "missing", lines };
 }
 
+/**
+ * On the check queued by itself after a pipeline's render, when it goes to the person's own machine
+ * and that has no graphics card (lib/mcp/vision-tab-route.ts): the file and the nudity check only.
+ * The picture model takes about seven minutes a picture there (a free Hugging Face Space,
+ * 2026-12-25: 23 minutes for three), and the machine's page does one such job at a time. The verdict
+ * says `quick`, so nothing posts by itself on it (lib/pipeline/agent/dispatch.ts). A check asked for
+ * by name looks at the pictures.
+ */
+export const QC_QUICK_ARG = "__quickCheck";
+
 export const LAYOUT_SYSTEM = `You are a visual QC reviewer for short social videos.
 Look only at the still frames. Reply with a single JSON object, no markdown:
 {"text":string,"cutoff":boolean,"subjectCropped":boolean,"safeArea":boolean,"unreadable":boolean,"notes":string}

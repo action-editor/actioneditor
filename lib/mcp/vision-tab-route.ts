@@ -18,6 +18,7 @@ import { type AccountRouteField, newestAccountField } from "@/lib/browser-ai/acc
 import { entitlementsEnforced, hasFeatureFor } from "@/lib/plan/entitlements-read";
 import { fleetHasComfyFeature } from "@/lib/fleet/features";
 import { loadMachines } from "@/lib/fleet/registry";
+import { QC_QUICK_ARG } from "@/lib/render/qc";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { parseIndexPreference } from "./index-route";
 import { onlineDeviceCapabilities } from "./online-devices";
@@ -175,9 +176,11 @@ export async function tabRoutedArgs(
 	userId: string,
 	tool: string,
 	args: Record<string, unknown>,
+	/** `full`: the verdict lets a post go out with nobody looking, so the pictures are looked at however long it takes. */
+	opts: { full?: boolean } = {},
 ): Promise<Record<string, unknown>> {
 	const routed = await tabVisionArgs(supabase, { userId, tool, args }).catch(() => null);
-	if (!routed) return (await ownMachineRowArgs(supabase, userId, tool, args).catch(() => null)) ?? args;
+	if (!routed) return (await ownMachineRowArgs(supabase, userId, tool, args, opts).catch(() => null)) ?? args;
 	console.log(`[mcp] ${tool} runs in the user's tab: ${routed.reason}`);
 	return routed.args;
 }
@@ -186,12 +189,15 @@ export async function tabRoutedArgs(
  * The same row when no tab takes it and this site has no cloud worker: held for the person's own
  * cloud machine, whose page answers it (lib/fleet/own-machine-index.ts), as the relay does for a
  * called one (relay.ts ownMachineAsk). Null with no such machine, or a row that says where it runs.
+ * On a machine with no graphics card the check looks at the file and for nudity only (QC_QUICK_ARG),
+ * unless `full` is asked for: it runs after every render, and would hold the machine for 20 minutes.
  */
 async function ownMachineRowArgs(
 	supabase: ServiceClient,
 	userId: string,
 	tool: string,
 	args: Record<string, unknown>,
+	opts: { full?: boolean },
 ): Promise<Record<string, unknown> | null> {
 	const { OWN_MACHINE_ASK_TOOLS, OWN_MACHINE_INDEX_ARG } = await import("@/lib/fleet/own-machine-index");
 	if (!OWN_MACHINE_ASK_TOOLS.includes(tool)) return null;
@@ -202,6 +208,7 @@ async function ownMachineRowArgs(
 	const { holdForOwnCloud } = await import("@/lib/fleet/own-cloud");
 	const held = await holdForOwnCloud(supabase as never, { userId, tool, args: { ...args, [OWN_MACHINE_INDEX_ARG]: true, __workerOnly: true } });
 	if (!held) return null;
-	console.log(`[mcp] ${tool} runs on the person's own cloud machine: no cloud worker here and no tab took it`);
-	return held.args;
+	const quick = tool === "queue_qc_render" && held.kind === "box_chrome_light" && !opts.full;
+	console.log(`[mcp] ${tool} runs on the person's own cloud machine${quick ? ", the quick check" : ""}: no cloud worker here and no tab took it`);
+	return quick ? { ...held.args, [QC_QUICK_ARG]: true } : held.args;
 }

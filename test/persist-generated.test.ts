@@ -351,6 +351,33 @@ test("3D models (.glb) go to a folder of the person's own, never our storage", a
 	assert.match(MODEL_FOLDER_NEEDED, /Settings/);
 });
 
+test("a file its maker already saved to the person's own folder is the copy: nothing is fetched or saved again", async () => {
+	const { persistKeeperUrls } = await import("../lib/mcp/persist-generated");
+	const { outputFileUrl, outputToken } = await import("../lib/storage/output-destination");
+	const before = { app: process.env.PUBLIC_APP_URL, secret: process.env.GHL_SHARED_SECRET, fetch: globalThis.fetch };
+	process.env.PUBLIC_APP_URL = "https://app.test";
+	process.env.GHL_SHARED_SECRET = "persist-generated-test-secret";
+	const fetched: string[] = [];
+	globalThis.fetch = (async (input: unknown) => {
+		fetched.push(String(input));
+		throw new TypeError("fetch failed");
+	}) as typeof fetch;
+	try {
+		const url = outputFileUrl(outputToken("user-1", "conn-1", "google_drive", { fileId: "f1" }));
+		const save = (userId: string) => persistKeeperUrls({ supabase: {} as never, userId, args: {}, keepers: [{ url }], tool: "editor_generate_image" });
+		const { kept } = await save("user-1");
+		assert.deepEqual(kept.map((k) => [k.url, k.storage]), [[url, "own"]]);
+		assert.deepEqual(fetched, []);
+		await assert.rejects(save("user-2"), "another person's file is not taken for theirs");
+	} finally {
+		globalThis.fetch = before.fetch;
+		for (const [name, value] of [["PUBLIC_APP_URL", before.app], ["GHL_SHARED_SECRET", before.secret]] as const) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
+	}
+});
+
 test("a copy kept in the person's own Outputs folder is a copy, not a refused HighLevel bookmark (2026-12-22 room photos)", () => {
 	const drive = "https://www.actioneditor.com/api/storage/output/eyJvIjoxfQ.sig";
 	assert.deepEqual(generatedCopyOf({ url: drive, storage: "own" }, 10), { url: drive, storage: "own", mediaId: null, locationId: null, bytes: 10 });

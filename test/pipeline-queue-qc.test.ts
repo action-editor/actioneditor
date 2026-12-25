@@ -64,6 +64,33 @@ test("the row's verdict reads back as pass and a one-line summary", () => {
 	assert.equal(queueQcSummary({ pass: false, issues: [] }), "QC failed");
 });
 
+test("a quick check says what it did not look at, and never releases a post by itself", async () => {
+	const { qcResultPassed } = await import("../lib/pipeline/agent/harvest");
+	const result = { ok: true, where: "browser", frames: [], verdict: { pass: true, nsfw: false, issues: [], visionReady: false, quick: true } };
+	const record = qcRecordFromResult(result, { jobId: "job-2", now: NOW });
+	assert.equal(record?.quick, true);
+	assert.equal(record?.visionReady, false);
+	assert.equal("quick" in (qcRecordFromResult({ verdict: { pass: true } }, { jobId: "j", now: NOW }) ?? {}), false, "a full check carries no mark");
+	assert.equal(queueQcSummary(record), "QC passed (layout not checked)");
+	assert.equal(queueQcSummary({ ...record, nsfw: true }), "QC passed (NSFW, layout not checked)");
+	assert.equal(queueQcSummary({ ...record, pass: false, issues: ["black"] }), "QC failed: black");
+	// A person reviews the video: the quick pass is a pass. Nobody looks: it is not.
+	assert.equal(queueQcPassed(record), true);
+	assert.equal(queueQcPassed(record, true), false);
+	assert.equal(queueQcPassed({ pass: true }, true), true);
+	assert.equal(qcResultPassed(result), true);
+	assert.equal(qcResultPassed(result, true), false);
+	assert.equal(qcResultPassed({ verdict: { pass: true } }, true), true);
+	const dispatch = read("lib/pipeline/agent/dispatch.ts");
+	assert.match(dispatch, /const postsItself = agent\.posting\.publish !== "review";/);
+	assert.match(dispatch, /\}, \{ full: postsItself \}\),/, "the check that releases a post looks at the pictures");
+	const page = read("packages/actioneditor-editor/services/browser-qc.ts");
+	assert.match(page, /const vision = !quick && !nudity && render\.pass && \(await tabRefusal\(\)\) === null;/);
+	assert.match(page, /\.\.\.\(quick \? \{ quick: true \} : \{\}\),/);
+	// A check asked for by name does not ride on the quick one under way.
+	assert.match(read("lib/mcp/tools/queue.ts"), /\.is\(`args->>\$\{QC_QUICK_ARG\}`, null\)/);
+});
+
 test("saveQueueQcFromJob updates pipeline_queue.qc for the job's item, and nothing without a verdict", async () => {
 	const updates: Array<{ payload: Record<string, unknown>; id: string }> = [];
 	const supabase = {
@@ -102,7 +129,8 @@ test("both job routes write the record when a QC job finishes, the agent and the
 	assert.match(tab, /if \(job\?\.tool === "queue_qc_render"\) \{[\s\S]*?saveQueueQcFromJob\(supabase, \{\s*id: String\(body\.jobId\),[\s\S]*?where: "browser",/);
 	const dispatch = read("lib/pipeline/agent/dispatch.ts");
 	assert.match(dispatch, /\.select\("id, status, social_meta, trimmed_video_url, qc"\)/);
-	assert.equal((dispatch.match(/queueQcPassed\(item\.qc\) \|\|/g) ?? []).length, 2, "the row first at both gates, the job table as the fallback");
+	assert.match(dispatch, /queueQcPassed\(item\.qc, postsItself\) \|\|\s*\(qcJobs \?\? \[\]\)\.some\(/, "the row first, the job table as the fallback");
+	assert.equal((dispatch.match(/qcPassed\(item\)/g) ?? []).length, 2, "the same rule at both gates");
 	assert.match(read("lib/mcp/tools/queue.ts"), /social_meta, qc, created_at/, "queue_list returns the verdict");
 	const rail = read("packages/actioneditor-editor/editor/ReviewQueueRail.tsx");
 	assert.match(rail, /const qc = queueQcSummary\(item\.qc\);/);

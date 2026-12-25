@@ -117,7 +117,7 @@ test("lane holds: parsed safely, one per lane, cleared one or all; three failure
 	assert.deepEqual(parseLaneHolds(null), []);
 	const holds = parseLaneHolds([{ lane: "comfy", reason: "stalled", at: 1 }, { lane: "comfy", reason: "x" }, { nope: 1 }, { lane: "vision_llm", reason: "odd" }]);
 	assert.deepEqual(holds.map((h) => [h.lane, h.reason]), [["comfy", "stalled"], ["vision_llm", "stalled"]]);
-	assert.deepEqual(heldLanesOf(holds), ["comfy", "vision_llm"]);
+	assert.deepEqual(heldLanesOf(holds, { instanceId: "salad-1", provider: "salad" }), ["comfy", "vision_llm"], "a site's machine waits for the owner, however long");
 	assert.equal(withHold(holds, { lane: "comfy", reason: "step_stuck", jobId: null, tool: null, at: 2 }).length, 2);
 	assert.deepEqual(withoutHold(holds, "comfy").map((h) => h.lane), ["vision_llm"]);
 	assert.deepEqual(withoutHold(holds, null), []);
@@ -151,6 +151,34 @@ test("a job that failed on a page older than the site's build is not counted aga
 	await recordLaneOutcome(db as never, "hfspace-1", "language", { ok: false, jobId: "j2", tool: "clip_generate_ideas", error: "The model returned nothing." });
 	assert.equal(writes, 1);
 	assert.equal((row.held_lanes as { lane: string }[])[0]?.lane, "language", "a real third failure still holds the lane");
+});
+
+test("a hold on a person's own machine ends by itself, and one more failure puts it back", async () => {
+	const { heldLanesOf, OWN_MACHINE_HOLD_MS, recordLaneOutcome } = await import("../lib/fleet/lane-holds");
+	const { adminMachineFromRow } = await import("../lib/fleet/admin-machines");
+	const { asMachine } = await import("../lib/fleet/registry");
+	const now = Date.now();
+	const hold = (ago: number) => [{ lane: "language", reason: "failed_in_a_row", jobId: null, tool: "generate_social_meta", at: now - ago }];
+	const space = { instanceId: "hfspace-u1", provider: "hf_space", now };
+	assert.deepEqual(heldLanesOf(hold(60_000), space), ["language"], "held at first");
+	assert.deepEqual(heldLanesOf(hold(OWN_MACHINE_HOLD_MS + 1), space), [], "then given the work again");
+	assert.deepEqual(heldLanesOf(hold(OWN_MACHINE_HOLD_MS + 1), { instanceId: "clore-1", provider: "clore", now }), ["language"], "a site's machine is not");
+
+	const lapsed: Record<string, unknown> = { instance_id: "hfspace-u1", provider: "hf_space", held_lanes: hold(2 * OWN_MACHINE_HOLD_MS), lane_failures: { language: 3 } };
+	assert.deepEqual(asMachine(lapsed, {}).heldLanes, [], "routing hands it the next job");
+	assert.deepEqual(adminMachineFromRow(lapsed).holds, [], "and Admin → Machines does not call it held");
+	const db = {
+		from: () => ({
+			select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: lapsed }) }) }),
+			update: (patch: Record<string, unknown>) => {
+				Object.assign(lapsed, patch);
+				return { eq: async () => ({ error: null }) };
+			},
+		}),
+	};
+	await recordLaneOutcome(db as never, "hfspace-u1", "language", { ok: false, jobId: "j9", tool: "generate_social_meta", error: "The model returned nothing." });
+	assert.deepEqual(asMachine(lapsed, {}).heldLanes, ["language"], "the next failure holds it again");
+	assert.equal((lapsed.held_lanes as unknown[]).length, 1, "with one hold, not two");
 });
 
 test("a held lane is neither offered nor claimed", async () => {

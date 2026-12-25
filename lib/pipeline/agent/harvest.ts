@@ -12,14 +12,15 @@ export function socialMetaHasCopy(meta: unknown): boolean {
 	return Array.isArray(r.platforms) && r.platforms.length > 0;
 }
 
-export function qcResultPassed(result: unknown): boolean {
+/** A finished check's result passed. `inFull`: it looked at the pictures too, not the quick check (lib/render/qc.ts QC_QUICK_ARG). */
+export function qcResultPassed(result: unknown, inFull = false): boolean {
 	if (!result || typeof result !== "object") return false;
 	const r = result as Record<string, unknown>;
 	const verdict =
 		r.verdict && typeof r.verdict === "object"
 			? (r.verdict as Record<string, unknown>)
 			: null;
-	return verdict?.pass === true;
+	return verdict?.pass === true && !(inFull && verdict.quick === true);
 }
 
 export function qcQuestionForCta(ctaLine: string): string {

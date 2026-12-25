@@ -17,6 +17,7 @@ import {
 	setEditorRealmRole,
 } from "@/packages/actioneditor-editor/services/editor-session-realm";
 import {
+	ensureDefaultMcpRelayHandlers,
 	getMcpRelayActiveCount,
 	getMcpRelayHandler,
 	startMcpRelay,
@@ -187,7 +188,7 @@ export function WorkerBoot({
 
 		// Install the direct-invocation bridge (raw TTS/STT/LLM/SVG + generic
 		// relay-tool runner) the REST shim calls via page.evaluate.
-		installWorkerBridge({ getRelayHandler: getMcpRelayHandler });
+		installWorkerBridge({ getRelayHandler: getMcpRelayHandler, loadRelayHandlers: ensureDefaultMcpRelayHandlers });
 
 		const isSessionRealm = Boolean(sessionId);
 		void postPresence(

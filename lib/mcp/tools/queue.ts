@@ -20,6 +20,7 @@ import { allPlatforms } from "@/lib/posting/platforms";
 import { normalizePlatform } from "@/lib/posting/types";
 import { normalizeTagList } from "@/lib/social/copy-text";
 import { isQueueItemPaused, queuePauseOf, withoutQueuePause } from "@/lib/pipeline/queue-pause";
+import { QC_QUICK_ARG } from "@/lib/render/qc";
 import { dispatchBrowserJob, type RunningJobHandle } from "../relay";
 import {
 	type JsonSchemaNode,
@@ -177,7 +178,7 @@ async function deleteQueueItem(ctx: McpToolContext, id: string) {
 }
 
 /** Resolve the effective owner for an existing queue row, enforcing role. */
-/** A check already queued or running for this clip in the last while. */
+/** A check already queued or running for this clip in the last while: one that looks at the pictures, as this call does, not the quick one queued by itself. */
 async function activeQcJob(
 	ctx: McpToolContext,
 	queueItemId: string,
@@ -192,6 +193,7 @@ async function activeQcJob(
 		.eq("tool", "queue_qc_render")
 		.in("status", ["pending", "running"])
 		.eq("args->>queueItemId", queueItemId)
+		.is(`args->>${QC_QUICK_ARG}`, null)
 		.gte("created_at", since)
 		.order("created_at", { ascending: false })
 		.limit(1);

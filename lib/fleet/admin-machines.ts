@@ -5,7 +5,7 @@
  * machine once it is fixed.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type LaneHold, parseLaneHolds } from "./lane-holds";
+import { holdsInForce, type LaneHold } from "./lane-holds";
 
 export interface AdminMachine {
 	instanceId: string;
@@ -49,7 +49,7 @@ export function adminMachineFromRow(row: Record<string, unknown>): AdminMachine 
 		notes: text(row.notes),
 		gpuModel: text(row.gpu_model),
 		lastSeenAt: text(row.last_seen_at),
-		holds: parseLaneHolds(row.held_lanes),
+		holds: holdsInForce(row.held_lanes, { instanceId: String(row.instance_id ?? ""), provider: text(row.provider) }),
 		failures: failuresOf(row.lane_failures),
 	};
 }

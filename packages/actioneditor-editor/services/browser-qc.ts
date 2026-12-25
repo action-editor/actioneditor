@@ -14,6 +14,9 @@
  * black file skips the nudity check too, since there is nothing to look at. The
  * 2026-11-08 QA clip, black from end to end, took ~7 min to come back with
  * "text cutoff" and the black frame only in a note.
+ *
+ * With QC_QUICK_ARG set (the check queued by itself after a render, on a person's machine with no
+ * graphics card) it stops there: the file and nudity, no picture model, and the verdict says `quick`.
  */
 
 import {
@@ -27,6 +30,7 @@ import {
 	layoutNeedsOcr,
 	layoutTimes,
 	parseLayout,
+	QC_QUICK_ARG,
 	type QcBeatWindow,
 	type QcLayout,
 	type QcOcrRead,
@@ -74,6 +78,7 @@ export async function qcRenderInTab(
 	const question = typeof args.question === "string" ? args.question.trim() : "";
 	const brandTerms = Array.isArray(args.brandTerms) ? (args.brandTerms as unknown[]).map(String).filter(Boolean) : [];
 	const level = args.strict === true ? "strict" : "default";
+	const quick = args[QC_QUICK_ARG] === true;
 
 	onProgress({ phase: "download", message: "Reading the video", progress: 5 });
 	const { openVideo } = await import("./browser-vision-index/client");
@@ -132,7 +137,7 @@ export async function qcRenderInTab(
 		// not down yet (visionReady false).
 		// A file that failed the cheap checks has already failed: the picture
 		// model adds nothing to a black or silent render, so it is not fetched.
-		const vision = !nudity && render.pass && (await tabRefusal()) === null;
+		const vision = !quick && !nudity && render.pass && (await tabRefusal()) === null;
 		let onScreenOk = true;
 		const beatResults: BeatResult[] = [];
 		const needsOcr = beats.some((b) => b.onScreenAny.length || (brandTerms.length && /\bbrand\b|say|shown|name|logo/i.test(b.label)));
@@ -256,6 +261,7 @@ export async function qcRenderInTab(
 				// Findings that do not fail the check: a cropped face, a text flag OCR did not bear out.
 				...(notes.length ? { notes } : {}),
 				visionReady: vision,
+				...(quick ? { quick: true } : {}),
 				nudenetReady: true,
 				onScreenOk,
 				...(beats.length ? { beatsChecked: beatResults.length, ocrReady } : {}),

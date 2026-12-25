@@ -27,6 +27,7 @@
  */
 
 import { type PublicRequestDeps, PublicUrlRefused, requestPublicUrl } from "@/lib/rss/public-url";
+import type { ShareRead } from "@/lib/storage/providers/types";
 import { isOwnSupabaseStorageUrl } from "@/lib/storage/urls";
 
 /** The most a copy reads into memory for one file. */
@@ -149,9 +150,22 @@ interface AnswerInit {
 	 * through the public-address check like any other.
 	 */
 	trusted?: (url: URL) => boolean;
+	/** Opens a file address of this site's own where the file is kept: {@link ownFile}, for the server's readers. */
+	own?: (url: URL) => Promise<ShareRead | null | undefined>;
 }
 
 const REDIRECTS = [301, 302, 303, 307, 308];
+
+/**
+ * How to read a file at one of this site's own file addresses from where it is kept
+ * (lib/storage/own-file-read.ts), since the live site cannot ask itself for it. undefined: any
+ * other address; null: the file can no longer be read. Loaded only for an address that may be one.
+ */
+async function ownFile(url: URL): Promise<ShareRead | null | undefined> {
+	if (!url.pathname.startsWith("/api/")) return undefined;
+	const { readOwnFileAddress } = await import("@/lib/storage/own-file-read");
+	return readOwnFileAddress(url);
+}
 
 /**
  * The answer to `url`, after redirects that each pass the public-address
@@ -159,7 +173,8 @@ const REDIRECTS = [301, 302, 303, 307, 308];
  * never followed blind: an address `trusted` takes is asked with fetch and its
  * redirect read by hand; every other one goes through requestPublicUrl. A 303,
  * and a 301 or 302 to a POST, is followed with a GET and no body, as fetch
- * does.
+ * does. An address `own` knows is read from the storage its file is in, and a
+ * redirect from there is checked like any other.
  */
 async function publicAnswer(
 	url: string,
@@ -184,11 +199,17 @@ async function publicAnswer(
 			!parsed.username &&
 			!parsed.password &&
 			init.trusted(parsed);
+		const kept = parsed ? await init.own?.(parsed) : undefined;
+		if (kept === null) return new Response(null, { status: 404 });
 		let res: Response;
 		try {
-			res = own
-				? await fetch(current, { method, signal, redirect: "manual", ...(init.headers ? { headers: init.headers } : {}), ...(body !== undefined ? { body: body as BodyInit } : {}) })
-				: await requestPublicUrl(current, { method, signal, ...(init.headers ? { headers: init.headers } : {}), ...(body !== undefined ? { body } : {}) }, net);
+			if (kept) {
+				res = await fetch(kept.url, { method: kept.method ?? "GET", signal, redirect: "manual", headers: { ...init.headers, ...kept.headers } });
+			} else {
+				res = own
+					? await fetch(current, { method, signal, redirect: "manual", ...(init.headers ? { headers: init.headers } : {}), ...(body !== undefined ? { body: body as BodyInit } : {}) })
+					: await requestPublicUrl(current, { method, signal, ...(init.headers ? { headers: init.headers } : {}), ...(body !== undefined ? { body } : {}) }, net);
+			}
 		} catch (err) {
 			if (err instanceof PublicUrlRefused) {
 				throw new UrlReadError("refused", "the address does not resolve to a public http(s) address, so it was not read");
@@ -199,7 +220,7 @@ async function publicAnswer(
 		if (!location) return res;
 		await res.body?.cancel().catch(() => {});
 		try {
-			current = new URL(location, current).toString();
+			current = new URL(location, kept?.url ?? current).toString();
 		} catch {
 			throw new UrlReadError("refused", "the address redirected to something that is not a URL, so it was not read");
 		}
@@ -332,13 +353,14 @@ export async function readAllowedUrlBytes(
 /**
  * The bytes of a file a user named by URL: read from this install's own
  * Supabase storage when it is there (which a self-hosted install may serve
- * from a private address), else through the public-only read.
+ * from a private address), or from the storage a file address of this site's
+ * own names, else through the public-only read.
  */
 export async function readStoredOrPublicUrlBytes(url: string, opts: { cap?: number; timeoutMs?: number; net?: PublicRequestDeps } = {}): Promise<UrlBytes> {
 	if (isOwnSupabaseStorageUrl(url)) {
 		return readAllowedUrlBytes(url, (u) => isOwnSupabaseStorageUrl(u.toString()), opts);
 	}
-	return readUrlBytes(url, opts);
+	return readTrustedOrPublicUrlBytes(url, () => false, opts);
 }
 
 /**
@@ -347,7 +369,8 @@ export async function readStoredOrPublicUrlBytes(url: string, opts: { cap?: numb
  * may answer from a private address or redirect to a provider. Every hop is
  * judged by itself: one `trusted` takes is asked as given, its redirect read
  * by hand; any other goes through the public-only read. So a trusted address
- * cannot be used to reach a private one by a redirect. Otherwise as
+ * cannot be used to reach a private one by a redirect. A file address of this
+ * site's own is read from the storage it is in. Otherwise as
  * {@link readUrlBytes}.
  */
 export async function readTrustedOrPublicUrlBytes(
@@ -359,7 +382,7 @@ export async function readTrustedOrPublicUrlBytes(
 	const signal = AbortSignal.timeout(opts.timeoutMs ?? URL_COPY_TIMEOUT_MS);
 	let res: Response;
 	try {
-		res = await publicAnswer(url, signal, opts.net, { trusted });
+		res = await publicAnswer(url, signal, opts.net, { trusted, own: ownFile });
 	} catch (err) {
 		if (err instanceof UrlReadError) throw err;
 		throw new UrlReadError("unanswered", `the address did not answer (${said(err)})`, { detail: said(err) });

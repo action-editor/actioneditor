@@ -375,9 +375,23 @@ export function cloudRetryRefusal(error: string, wait: PageWait): string {
 	return `upgrade_required:cloud_compute: ${first} Running it on a cloud editor instead needs a paid plan (cloud processing), and ${sentence}. ${pageWaitRemedy(wait)}.`;
 }
 
-/** Why a job nobody has claimed is still waiting, for the caller's poll handle. */
-export function unclaimedNote(input: { hasPage: boolean; workerOnly: boolean; wait?: PageWait }): string {
+/**
+ * Why a job nobody has claimed is still waiting, for the caller's poll handle. `ownMachine`: it is
+ * held for the person's own cloud machine (lib/fleet/own-cloud.ts), so no tab and no cloud editor of
+ * ours comes for it. `looksAtPictures`: the picture model answers it, slowly without a graphics card.
+ */
+export function unclaimedNote(input: {
+	hasPage: boolean;
+	workerOnly: boolean;
+	wait?: PageWait;
+	ownMachine?: boolean;
+	looksAtPictures?: boolean;
+}): string {
 	const poll = "Poll mcp_job_status with this jobId; do not call the tool again.";
+	if (input.ownMachine) {
+		const slow = input.looksAtPictures ? " With no graphics card it needs about seven minutes for each picture it looks at." : "";
+		return `Not started yet: waiting for your own cloud machine (one that sleeps takes a minute or two to start, and it does most jobs one after another).${slow} ${poll}`;
+	}
 	if (input.workerOnly) {
 		return `Not started yet: waiting for a cloud editor to pick it up (one that is starting takes a minute or two). ${poll}`;
 	}

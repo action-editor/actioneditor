@@ -103,7 +103,7 @@ export function asMachine(
 			: null,
 		providerServerId: (row.provider_server_id as string | null) ?? null,
 		providerOrderId: (row.provider_order_id as string | null) ?? null,
-		heldLanes: heldLanesOf(row.held_lanes),
+		heldLanes: heldLanesOf(row.held_lanes, { instanceId: String(row.instance_id), provider: (row.provider as string | null) ?? null }),
 	};
 }
 

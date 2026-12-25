@@ -17,6 +17,33 @@ test("clip ideas and social copy are page work; director questions are not", () 
 	assert.equal(isPageLanguageTool(undefined), false);
 });
 
+test("a job handed to a page whose tools are still loading waits for them", async () => {
+	const { installWorkerBridge } = await import("../app/(embeds)/worker/worker-bridge");
+	type Bridge = { runJob(job: unknown): Promise<unknown>; runTool(tool: string, args: unknown): Promise<unknown> };
+	const page = {} as { __worker?: Bridge };
+	const handlers = new Map<string, (args: Record<string, unknown>) => Promise<unknown>>();
+	let loads = 0;
+	(globalThis as { window?: unknown }).window = page;
+	try {
+		installWorkerBridge({
+			getRelayHandler: (name) => handlers.get(name) as never,
+			loadRelayHandlers: async () => {
+				loads += 1;
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				handlers.set("clip_generate_ideas", async (args) => ({ ok: true, fileId: args.fileId }));
+			},
+		});
+		const bridge = page.__worker as Bridge;
+		assert.deepEqual(await bridge.runJob({ jobId: "j1", tool: "clip_generate_ideas", args: { fileId: "f1" } }), { ok: true, fileId: "f1" });
+		assert.deepEqual(await bridge.runTool("clip_generate_ideas", { fileId: "f2" }), { ok: true, fileId: "f2" });
+		assert.equal(loads, 1, "loaded once, by the first job");
+		await assert.rejects(bridge.runJob({ jobId: "j2", tool: "no_such_tool", args: {} }), /No relay handler registered for "no_such_tool"/);
+	} finally {
+		delete (globalThis as { window?: unknown }).window;
+	}
+	assert.match(read("app/(embeds)/worker/worker-boot.tsx"), /installWorkerBridge\(\{ getRelayHandler: getMcpRelayHandler, loadRelayHandlers: ensureDefaultMcpRelayHandlers \}\)/);
+});
+
 test("the controller hands the job to the page, and puts it back in the queue when the page cannot yet", async () => {
 	const { runLanguageJobInPage, runsInPage } = await import("../workers/ai-image-video/src/page-language-job.mjs");
 	const job = { jobId: "j1", userId: "u1", tool: "clip_generate_ideas", args: { fileId: "f" }, pageRun: true, authorizeUrl: "https://x/worker/authorize?t=1", ownKey: { pass: "p" } };

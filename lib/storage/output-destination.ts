@@ -237,6 +237,11 @@ function readToken(token: string): OutputPayload | null {
 	return v?.o === 1 && typeof v.u === "string" && typeof v.c === "string" && typeof v.p === "string" && v.r ? (v as OutputPayload) : null;
 }
 
+/** Whose file a token names, or null when this site did not sign it. */
+export function outputTokenOwner(token: string): string | null {
+	return readToken(token)?.u ?? null;
+}
+
 /**
  * Whose file an address of ours names: the user id signed into a `/api/storage/output/<token>`
  * address on this site, or null for any other address (or a token not signed by us).
@@ -252,7 +257,7 @@ export function outputFileOwner(url: string): string | null {
 	const prefix = "/api/storage/output/";
 	if (!parsed.pathname.startsWith(prefix)) return null;
 	const token = decodeURIComponent(parsed.pathname.slice(prefix.length));
-	return token && !token.includes("/") ? (readToken(token)?.u ?? null) : null;
+	return token && !token.includes("/") ? outputTokenOwner(token) : null;
 }
 
 /** The permanent address an output in the person's storage is fetched by. */

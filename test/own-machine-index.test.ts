@@ -285,8 +285,41 @@ test("card meaning vectors go to the owner's machine only when sent there, and n
 
 test("the layout check written after a render is held for the person's own machine when nothing else takes it", () => {
 	const route = readFileSync("lib/mcp/vision-tab-route.ts", "utf8");
-	assert.match(route, /if \(!routed\) return \(await ownMachineRowArgs\(supabase, userId, tool, args\)\.catch\(\(\) => null\)\) \?\? args;/);
+	assert.match(route, /if \(!routed\) return \(await ownMachineRowArgs\(supabase, userId, tool, args, opts\)\.catch\(\(\) => null\)\) \?\? args;/);
 	const fn = route.slice(route.indexOf("async function ownMachineRowArgs"));
 	assert.match(fn, /if \(isContainerFallbackEnabled\(\)\) return null;/);
 	assert.match(fn, /holdForOwnCloud\(supabase as never, \{ userId, tool, args: \{ \.\.\.args, \[OWN_MACHINE_INDEX_ARG\]: true, __workerOnly: true \} \}\)/);
+});
+
+test("on a machine with no graphics card the check after a render is the quick one, unless its verdict lets a post go out by itself", async () => {
+	const { tabRoutedArgs } = await import("../lib/mcp/vision-tab-route");
+	const db = (rows: Record<string, unknown[]>) => ({
+		from(table: string) {
+			const answer = { data: rows[table] ?? [], error: null };
+			const chain: Record<string, unknown> = {
+				maybeSingle: async () => ({ data: answer.data[0] ?? null, error: null }),
+				// biome-ignore lint/suspicious/noThenProperty: a query is awaited as it stands
+				then: (done: (a: unknown) => unknown) => Promise.resolve(answer).then(done),
+			};
+			for (const step of ["select", "eq", "in", "is", "not", "gte", "order", "limit", "update"]) chain[step] = () => chain;
+			return chain;
+		},
+	});
+	const seen = new Date().toISOString();
+	const space = db({
+		own_cloud_connections: [{ user_id: "u1", host: "hf_space", instance_id: "hfspace-u1", enabled: true }],
+		worker_instances: [{ instance_id: "hfspace-u1", provider: "hf_space", status: "ready", enabled: true, last_seen_at: seen, llm_tier: "gemma270m", image_family: "browser-editor", dedicated_user_id: "u1", cpu_cores: 2 }],
+	});
+	const pod = db({ own_cloud_connections: [{ user_id: "u1", host: "runpod", instance_id: "runpod-u1", enabled: true }] });
+	const row = { queueItemId: "q1", videoUrl: "https://cdn.example/v.mp4", __background: true };
+	const onSpace = await tabRoutedArgs(space as never, "u1", "queue_qc_render", row);
+	assert.equal(onSpace.__instanceId, "hfspace-u1");
+	assert.equal(onSpace.__quickCheck, true);
+	const forPosting = await tabRoutedArgs(space as never, "u1", "queue_qc_render", row, { full: true });
+	assert.equal(forPosting.__instanceId, "hfspace-u1");
+	assert.equal("__quickCheck" in forPosting, false);
+	const onPod = await tabRoutedArgs(pod as never, "u1", "queue_qc_render", row);
+	assert.equal(onPod.__instanceId, "runpod-u1");
+	assert.equal("__quickCheck" in onPod, false, "a graphics card looks at the pictures");
+	assert.deepEqual(await tabRoutedArgs(db({}) as never, "u1", "queue_qc_render", row), row, "no machine of their own: as given");
 });

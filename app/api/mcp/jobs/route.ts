@@ -489,6 +489,28 @@ export async function PATCH(request: AppRequest) {
 		}
 		// A finished row holds no lease (the sweeps read lease_until).
 		if (fence?.owner) update.lease_until = null;
+		// A search this page embedded with CLIP: the hits come from the stored windows here and go in
+		// with the finish itself, as in the worker PATCH. Written a moment after "done", a caller that
+		// read the row in between found the bare embedding and called the search failed.
+		if (update.status === "done" && row?.tool === "source_search_vision") {
+			try {
+				const { finishSegmentSearch } = await import("@/lib/source/vision/segments");
+				const finished = await finishSegmentSearch({
+					supabase,
+					args: (row.args ?? {}) as Record<string, unknown>,
+					result: body.result,
+				});
+				if (finished) {
+					update.result = finished;
+					if (!finished.ok) {
+						update.status = "error";
+						update.error = String(finished.error ?? "search failed");
+					}
+				}
+			} catch (e) {
+				console.warn("[mcp/jobs] segment search finish failed", e instanceof Error ? e.message : e);
+			}
+		}
 	}
 	let write = supabase.from("mcp_jobs").update(update).eq("id", body.jobId).eq("user_id", userId);
 	// A v2 holder writes only while its lease holds the row: a page that lost
@@ -667,27 +689,6 @@ export async function PATCH(request: AppRequest) {
 				});
 			} catch (e) {
 				console.warn("[mcp/jobs] speakers persist failed", e instanceof Error ? e.message : e);
-			}
-		}
-		// A search the tab embedded with CLIP: the hits come from the stored
-		// windows here, and replace the embedding as the job's result.
-		if (job?.tool === "source_search_vision") {
-			try {
-				const { finishSegmentSearch } = await import("@/lib/source/vision/segments");
-				const finished = await finishSegmentSearch({
-					supabase,
-					args: (job.args ?? {}) as Record<string, unknown>,
-					result: job.result ?? body.result,
-				});
-				if (finished) {
-					await supabase
-						.from("mcp_jobs")
-						.update({ result: finished, ...(finished.ok ? {} : { status: "error", error: String(finished.error ?? "search failed") }) })
-						.eq("id", body.jobId)
-						.eq("user_id", userId);
-				}
-			} catch (e) {
-				console.warn("[mcp/jobs] segment search finish failed", e instanceof Error ? e.message : e);
 			}
 		}
 		if (job?.tool === "media_understand") {

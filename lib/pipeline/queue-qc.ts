@@ -23,6 +23,8 @@ export interface QueueQcRecord {
 	issues: string[];
 	frames: QueueQcFrame[];
 	visionReady: boolean | null;
+	/** The file and nudity only, no look at the pictures (lib/render/qc.ts QC_QUICK_ARG). */
+	quick?: true;
 	onScreenOk: boolean | null;
 	beatsChecked?: number;
 	jobId: string;
@@ -77,6 +79,7 @@ export function qcRecordFromResult(
 		issues: strings(verdict.issues, MAX_ISSUES),
 		frames,
 		visionReady: typeof verdict.visionReady === "boolean" ? verdict.visionReady : null,
+		...(verdict.quick === true ? { quick: true as const } : {}),
 		onScreenOk: typeof verdict.onScreenOk === "boolean" ? verdict.onScreenOk : null,
 		...(typeof verdict.beatsChecked === "number" ? { beatsChecked: verdict.beatsChecked } : {}),
 		jobId: ctx.jobId,
@@ -118,16 +121,20 @@ export async function saveQueueQcFromJob(
 	return record;
 }
 
-/** The row's verdict: pass when the last check passed. */
-export function queueQcPassed(qc: unknown): boolean {
-	return asRecord(qc)?.pass === true;
+/** The row's verdict: pass when the last check passed. `inFull`: the pictures were looked at too, which a quick check does not do. */
+export function queueQcPassed(qc: unknown, inFull = false): boolean {
+	const r = asRecord(qc);
+	return r?.pass === true && !(inFull && r.quick === true);
 }
 
-/** One line for a queue listing: "QC passed", "QC failed: text cutoff at 3s", "QC: nudity". */
+/** One line for a queue listing: "QC passed", "QC passed (layout not checked)", "QC failed: text cutoff at 3s", "QC: nudity". */
 export function queueQcSummary(qc: unknown): string | null {
 	const r = asRecord(qc);
 	if (!r || typeof r.pass !== "boolean") return null;
-	if (r.pass) return r.nsfw === true ? "QC passed (NSFW)" : "QC passed";
+	if (r.pass) {
+		const said = [r.nsfw === true ? "NSFW" : "", r.quick === true ? "layout not checked" : ""].filter(Boolean).join(", ");
+		return said ? `QC passed (${said})` : "QC passed";
+	}
 	if (r.kind === "nudity") return "QC: nudity";
 	const first = strings(r.issues, 1)[0];
 	return first ? `QC failed: ${first}` : "QC failed";

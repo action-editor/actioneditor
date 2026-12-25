@@ -251,10 +251,41 @@ test("a file no longer reached leaves that person's namespaces alone; what they 
 	assert.equal((await heldBy(db.client, "ana")).size, 2);
 });
 
+test("the session cookie is read once the environment is ready: any earlier, a new instance's first request names nobody", async () => {
+	const { readSessionCookie, signSessionCookie } = await import("../lib/ghl/sso");
+	const { prepareServerEnv } = await import("../lib/env/prepare");
+	const before = { ...process.env };
+	const build = globalThis as { __AE_BUILT_PUBLIC_ENV__?: Record<string, string> };
+	try {
+		process.env.GHL_SHARED_SECRET = "store-account-test-secret";
+		process.env.PUBLIC_SUPABASE_URL = "https://new.supabase.co";
+		const cookie = signSessionCookie("ana");
+		// A new instance: the build knows the database's address, process.env does not yet.
+		delete process.env.PUBLIC_SUPABASE_URL;
+		build.__AE_BUILT_PUBLIC_ENV__ = { PUBLIC_SUPABASE_URL: "https://new.supabase.co" };
+		assert.equal(readSessionCookie(cookie), null);
+		prepareServerEnv(process.env, "https://site.test");
+		assert.equal(readSessionCookie(cookie), "ana");
+	} finally {
+		delete build.__AE_BUILT_PUBLIC_ENV__;
+		for (const name of Object.keys(process.env)) if (!(name in before)) delete process.env[name];
+		Object.assign(process.env, before);
+	}
+	const server = readFileSync("src/server.ts", "utf8");
+	const answer = server.slice(server.indexOf("async function answer("), server.indexOf("async function route("));
+	const order = [
+		"prepareServerEnv(process.env, url.origin);",
+		"await refreshSiteSettings();",
+		"withSessionStoreAccount(request, () => route(request, url, ...rest));",
+	].map((step) => answer.indexOf(step));
+	assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), `in this order: ${order.join(", ")}`);
+	assert.equal(server.split("withSessionStoreAccount(request").length - 1, 1, "and nowhere earlier");
+});
+
 test("the access gate releases only on a whole, complete listing, and the request entry points set the account", () => {
 	const gate = readFileSync("lib/source/store/gate.ts", "utf8");
 	assert.match(gate, /if \(!opts\.pipelineId && !gaps\.length && !reach\.truncated && !released\.has\(reach\) && sourceStoreReady\(\)\)/);
-	assert.match(readFileSync("src/server.ts", "utf8"), /withStoreBilling\(\(\) => withSessionStoreAccount\(request, \(\) => answer\(request, \.\.\.rest\)\), hostWaitUntil\(request\)\)/);
+	assert.match(readFileSync("src/server.ts", "utf8"), /return withSessionStoreAccount\(request, \(\) => route\(request, url, \.\.\.rest\)\);/);
 	assert.match(readFileSync("lib/mcp/invoke-core.ts", "utf8"), /await withStoreAccount\(userId, async \(\) =>\s+tool\.handler\?\.\(args,/);
 	// An agent's key has no session cookie: the MCP route and the fleet agent set the account around the tool themselves
 	// (without it source_cards answered "a store request ... was made for no account" on the live site, 2026-12-22).

@@ -151,7 +151,7 @@ export async function holdForOwnCloud(
 	supabase: ServiceClient,
 	opts: { userId: string; tool: string; args: Record<string, unknown> },
 	now = Date.now(),
-): Promise<{ args: Record<string, unknown>; host: OwnCloudHost; up: boolean } | null> {
+): Promise<{ args: Record<string, unknown>; host: OwnCloudHost; up: boolean; kind: RunnerKind } | null> {
 	const picked = await pickConnection(supabase, opts.userId, now);
 	if (!picked) return null;
 	const kind = ownCloudRunnerKind(picked.conn, picked.machine);
@@ -187,7 +187,7 @@ export async function holdForOwnCloud(
 	const held = holdArgs(opts.args, picked.conn.instanceId, now);
 	// The machine's page claims a vision job only when it is stamped for that machine.
 	if (ownIndex) Object.assign(held, { [EDITOR_VISION_STAMP]: picked.conn.instanceId, [EDITOR_VISION_STAMP_AT]: now });
-	return { args: held, host: picked.conn.host, up };
+	return { args: held, host: picked.conn.host, up, kind };
 }
 
 /**

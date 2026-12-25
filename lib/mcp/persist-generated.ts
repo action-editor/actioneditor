@@ -21,6 +21,7 @@ import {
 } from "@/lib/mcp/hosted-import";
 import { stampDerived } from "@/lib/media/provenance";
 import { isOwnFolderFileUrl, keepGeneratedModel } from "@/lib/storage/models";
+import { outputFileOwner } from "@/lib/storage/output-destination";
 import { attachGeneratedMeshFromJob } from "@/lib/object/mesh-destination";
 import { attachGeneratedRoomFromJob } from "@/lib/sets/room-destination";
 import {
@@ -295,6 +296,13 @@ async function copyToFilesafe(opts: {
 }> {
 	if (isFilesafeCdnUrl(opts.fileUrl)) {
 		return { url: opts.fileUrl, storage: "ghl", mediaId: null, locationId: null, bytes: 0 };
+	}
+	// Their page, or their own machine's, already saved it to a folder of theirs: that file is the
+	// copy. The live server cannot fetch its own address, so every picture and clip a person's
+	// Hugging Face made ended in "Could not fetch generated file for My Files", and what follows
+	// the copy (the library row, the avatar scene's status) never ran (2026-12-25).
+	if (outputFileOwner(opts.fileUrl) === opts.userId) {
+		return { url: opts.fileUrl, storage: "own", mediaId: null, locationId: null, bytes: 0 };
 	}
 	const read = await readGeneratedFile(opts.fileUrl, { userId: opts.userId, stagingOnly: opts.stagingOnly });
 	const bytes = read.bytes;

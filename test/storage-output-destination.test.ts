@@ -210,6 +210,52 @@ test("an export gets an upload address with no key in it, and a confirm is belie
 	assert.match((await destinationUploadFor(supabase, "user-1", file)).problem ?? "", /removed or needs connecting again/);
 });
 
+test("the server reads a file in a person's own folder from their storage, never through this site's own address", async () => {
+	const { destinationUploadFor, outputFileUrl } = await import("../lib/storage/output-destination");
+	const { readStoredOrPublicUrlBytes, UrlReadError } = await import("../lib/util/url-bytes");
+	const db = fakeSupabase();
+	// biome-ignore lint/suspicious/noExplicitAny: fake client
+	const supabase = db as any;
+	const id = await connected(supabase);
+	db.tables.users[0].output_destination = {
+		v: 1, provider: "s3", connectionId: id, label: "s3://my-media/renders/", keepCopy: false,
+		location: { bucket: "my-media", prefix: "renders/", region: "eu-west-1" },
+	};
+	const offer = await destinationUploadFor(supabase, "user-1", { title: "Room", id: "1a2b3c4d-9999", ext: "glb", contentType: "model/gltf-binary" });
+	const url = outputFileUrl(offer.primary?.output_token ?? "");
+	const before = { url: process.env.PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
+	process.env.PUBLIC_SUPABASE_URL = "https://db.test";
+	process.env.SUPABASE_SERVICE_ROLE_KEY = "service-key";
+	try {
+		let file = () => new Response("glTF-room");
+		const calls = withFetch((c) => {
+			if (c.url.startsWith("https://db.test/rest/v1/storage_connections")) return Response.json(db.tables.storage_connections);
+			return c.url.startsWith("https://my-media.s3.eu-west-1.amazonaws.com/renders/room-") ? file() : undefined;
+		});
+		assert.equal(new TextDecoder().decode((await readStoredOrPublicUrlBytes(url)).bytes), "glTF-room");
+		assert.ok(calls.every((c) => !c.url.startsWith("https://app.test")), "this site was not asked");
+
+		// The storage cannot send the server on to a private address.
+		file = () => new Response(null, { status: 302, headers: { location: "http://127.0.0.1/secret" } });
+		await assert.rejects(readStoredOrPublicUrlBytes(url), (e) => e instanceof UrlReadError && e.reason === "refused");
+
+		// Gone with the connection, as the address itself answers.
+		db.tables.storage_connections.length = 0;
+		await assert.rejects(readStoredOrPublicUrlBytes(url), (e) => e instanceof UrlReadError && e.status === 404);
+
+		// Another install's file address is asked for like any address.
+		const asked: string[] = [];
+		const lookup = async (host: string) => (asked.push(host), [{ address: "10.0.0.1", family: 4 }]);
+		await assert.rejects(readStoredOrPublicUrlBytes("https://other-install.test/api/storage/output/abc.def", { net: { lookup } }));
+		assert.deepEqual(asked, ["other-install.test"]);
+	} finally {
+		if (before.url === undefined) delete process.env.PUBLIC_SUPABASE_URL;
+		else process.env.PUBLIC_SUPABASE_URL = before.url;
+		if (before.key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+		else process.env.SUPABASE_SERVICE_ROLE_KEY = before.key;
+	}
+});
+
 test("keep a copy offers the address as a second upload, and server-held bytes are written or the failure is said", async () => {
 	const { destinationUploadFor, uploadToDestination } = await import("../lib/storage/output-destination");
 	const db = fakeSupabase();

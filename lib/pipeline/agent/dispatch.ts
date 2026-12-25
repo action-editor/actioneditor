@@ -747,6 +747,17 @@ async function harvestPipeline(opts: {
 		.eq("tool", "queue_qc_render")
 		.order("created_at", { ascending: false })
 		.limit(80);
+	// The verdict on the row (lib/pipeline/queue-qc.ts), else a finished job's. Where videos go out
+	// with nobody looking, only a check that looked at the pictures counts, not the quick one.
+	const postsItself = agent.posting.publish !== "review";
+	const qcPassed = (item: { id: unknown; qc?: unknown }) =>
+		queueQcPassed(item.qc, postsItself) ||
+		(qcJobs ?? []).some(
+			(job) =>
+				job.status === "done" &&
+				qcJobMatchesItem(job.args, String(item.id)) &&
+				qcResultPassed(job.result, postsItself),
+		);
 
 	for (const item of items ?? []) {
 		const hasCopy = socialMetaHasCopy(item.social_meta);
@@ -766,18 +777,9 @@ async function harvestPipeline(opts: {
 				attempts: 0,
 			});
 		}
-		// The verdict on the row (lib/pipeline/queue-qc.ts), else a finished job's.
-		const passed =
-			queueQcPassed(item.qc) ||
-			(qcJobs ?? []).some(
-				(job) =>
-					job.status === "done" &&
-					qcJobMatchesItem(job.args, String(item.id)) &&
-					qcResultPassed(job.result),
-			);
 		// The worker downloads the render itself. A row without one waits for the next run.
 		const videoUrl = String(item.trimmed_video_url ?? "").trim();
-		if (!passed && videoUrl) {
+		if (!qcPassed(item) && videoUrl) {
 			const question = qcQuestionForCta(resolveAgentCta(agent).line);
 			// The user's own desktop when "Describe, ask and compare" or an idle
 			// fleet says so, else the box as before (lib/mcp/vision-tab-route.ts).
@@ -791,7 +793,7 @@ async function harvestPipeline(opts: {
 					trimmed_video_url: videoUrl,
 					__background: true,
 					...(question ? { question } : {}),
-				}),
+				}, { full: postsItself }),
 				status: "pending",
 				attempts: 0,
 			});
@@ -827,14 +829,7 @@ async function harvestPipeline(opts: {
 	const { scheduleTools } = await import("@/lib/mcp/tools/schedule");
 	const ctx = { supabase, userId: opts.userId };
 	for (const item of items ?? []) {
-		const qcPass =
-			queueQcPassed(item.qc) ||
-			(qcJobs ?? []).some(
-				(job) =>
-					job.status === "done" &&
-					qcJobMatchesItem(job.args, String(item.id)) &&
-					qcResultPassed(job.result),
-			);
+		const qcPass = qcPassed(item);
 		const socialMeta = item.social_meta;
 		if (
 			!shouldAutoApproveItem({

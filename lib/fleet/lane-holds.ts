@@ -17,12 +17,22 @@
  * A machine that does not answer at all is marked unhealthy instead, which
  * keeps every lane from it.
  *
+ * On a person's own machine (their Space, pod, desktop app or GPU) a hold ends
+ * by itself after {@link OWN_MACHINE_HOLD_MS}. Its owner never sees Admin →
+ * Machines and no other machine does their work, so a hold that waited for the
+ * site owner left their jobs waiting for good. The failure count stays, so one
+ * more failure holds the lane again.
+ *
  * Stored on worker_instances (held_lanes, lane_failures). Pure helpers first.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isStaleDeployError } from "@/lib/util/stale-deploy-reload";
+import { isUserOwnedMachine } from "./machine-owner";
 
 export const LANE_FAILS_TO_HOLD = 3;
+
+/** How long a kind of work is kept from a person's own machine that got stuck on it. */
+export const OWN_MACHINE_HOLD_MS = 30 * 60_000;
 
 /**
  * Whether a failed job says something about the machine. A publish does not: the page asked for a
@@ -71,9 +81,24 @@ export function parseLaneHolds(raw: unknown): LaneHold[] {
 	return out;
 }
 
+/** The machine a held_lanes value belongs to, and the time it is read at. */
+export interface HeldMachine {
+	instanceId: string;
+	provider?: string | null;
+	now?: number;
+}
+
+/** Pure: the holds in force. One on a person's own machine ends after {@link OWN_MACHINE_HOLD_MS}. */
+export function holdsInForce(raw: unknown, machine: HeldMachine): LaneHold[] {
+	const holds = parseLaneHolds(raw);
+	if (!isUserOwnedMachine(machine)) return holds;
+	const now = machine.now ?? Date.now();
+	return holds.filter((h) => now - h.at < OWN_MACHINE_HOLD_MS);
+}
+
 /** Pure: the lanes held, for routing. */
-export function heldLanesOf(raw: unknown): string[] {
-	return parseLaneHolds(raw).map((h) => h.lane);
+export function heldLanesOf(raw: unknown, machine: HeldMachine): string[] {
+	return holdsInForce(raw, machine).map((h) => h.lane);
 }
 
 /** Pure: the holds with one more (a lane already held keeps its first reason). */
@@ -111,13 +136,19 @@ export function nextLaneFailures(
 
 type Db = Pick<SupabaseClient, "from">;
 
-async function readRow(db: Db, instanceId: string): Promise<{ held_lanes: unknown; lane_failures: unknown } | null> {
+interface HoldsRow {
+	provider?: string | null;
+	held_lanes: unknown;
+	lane_failures: unknown;
+}
+
+async function readRow(db: Db, instanceId: string): Promise<HoldsRow | null> {
 	const { data } = await db
 		.from("worker_instances")
-		.select("held_lanes, lane_failures")
+		.select("provider, held_lanes, lane_failures")
 		.eq("instance_id", instanceId)
 		.maybeSingle();
-	return (data as { held_lanes: unknown; lane_failures: unknown } | null) ?? null;
+	return (data as HoldsRow | null) ?? null;
 }
 
 /** Hold `lane` on the machine. Never throws. */
@@ -125,7 +156,7 @@ export async function holdLane(db: Db, instanceId: string, hold: Omit<LaneHold, 
 	try {
 		const row = await readRow(db, instanceId);
 		if (!row) return false;
-		const holds = parseLaneHolds(row.held_lanes);
+		const holds = holdsInForce(row.held_lanes, { instanceId, provider: row.provider });
 		if (holds.some((h) => h.lane === hold.lane)) return false;
 		const next = withHold(holds, { ...hold, at: hold.at ?? Date.now() });
 		await db.from("worker_instances").update({ held_lanes: next }).eq("instance_id", instanceId);
@@ -162,7 +193,7 @@ export async function recordLaneOutcome(
 		if (!row) return;
 		const { failures, hold } = nextLaneFailures(row.lane_failures, lane, outcome.ok);
 		const before = JSON.stringify(row.lane_failures ?? {});
-		const holds = parseLaneHolds(row.held_lanes);
+		const holds = holdsInForce(row.held_lanes, { instanceId, provider: row.provider });
 		const nextHolds =
 			hold && !holds.some((h) => h.lane === lane)
 				? withHold(holds, {

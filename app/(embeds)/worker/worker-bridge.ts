@@ -108,8 +108,31 @@ declare global {
 }
 
 /** Install `window.__worker`. Idempotent. */
-export function installWorkerBridge({ getRelayHandler }: { getRelayHandler: RelayLookup }): void {
+export function installWorkerBridge({
+	getRelayHandler,
+	loadRelayHandlers,
+}: {
+	getRelayHandler: RelayLookup;
+	/** Loads the page's tools; called again, the same load. */
+	loadRelayHandlers: () => Promise<void>;
+}): void {
 	if (typeof window === "undefined" || window.__workerBridgeReady) return;
+
+	/**
+	 * A tool's handler, once the page's tools are loaded. The bridge is up a moment before they are,
+	 * and the machine hands a page it just opened its job as soon as the bridge is: looked up at
+	 * once, the first job of a machine that had just woken failed with "No relay handler
+	 * registered", and three of those in a row held a person's own Space off its writing
+	 * (lib/fleet/lane-holds.ts, 2026-12-23).
+	 */
+	const relayHandler = async (tool: string): Promise<McpRelayHandler> => {
+		const ready = getRelayHandler(tool);
+		if (ready) return ready;
+		await loadRelayHandlers();
+		const loaded = getRelayHandler(tool);
+		if (!loaded) throw new Error(`No relay handler registered for "${tool}"`);
+		return loaded;
+	};
 
 	const bridge: WorkerBridge = {
 		async tts(text, opts) {
@@ -208,8 +231,7 @@ export function installWorkerBridge({ getRelayHandler }: { getRelayHandler: Rela
 				const notBlack = pix[0] > 80;
 				return { ok: notBlack, ready: notBlack, missing: notBlack ? [] : ["black-frame"] };
 			}
-			const handler = getRelayHandler("ai_load_model");
-			if (!handler) throw new Error("ai_load_model relay handler is not registered");
+			const handler = await relayHandler("ai_load_model");
 			const out = (await handler({ category: task }, () => {})) as {
 				ok?: boolean;
 				ready?: boolean;
@@ -223,14 +245,12 @@ export function installWorkerBridge({ getRelayHandler }: { getRelayHandler: Rela
 		},
 
 		async runTool(tool, args) {
-			const handler = getRelayHandler(tool);
-			if (!handler) throw new Error(`No relay handler registered for "${tool}"`);
+			const handler = await relayHandler(tool);
 			return handler(args, () => {});
 		},
 
 		async runJob(job) {
-			const handler = getRelayHandler(job.tool);
-			if (!handler) throw new Error(`No relay handler registered for "${job.tool}"`);
+			const handler = await relayHandler(job.tool);
 			const { withRelayJob } = await import("@/packages/actioneditor-editor/services/relay-job-context");
 			const { withJobKey, workflowJobWithoutKey } = await import("@/lib/llm/own-keys/job-key");
 			// A HighLevel workflow's job runs only through its key's pass; without one it fails (W2).

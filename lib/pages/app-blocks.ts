@@ -17,14 +17,12 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppRequest } from "@/src/web/http";
-import { readAccountS3File } from "@/integrations/s3";
 import { readAccountLibraryId } from "@/lib/account/library";
 import { parseSceneLines } from "@/lib/ai-content/storyboard";
 import { signState, verifyState } from "@/lib/ghl/sso";
 import { storagePathFromUrl } from "@/lib/product-lab/resolve-file";
-import { libraryItemIdFromToken, readLinkedItem } from "@/lib/share/links";
 import { supabaseBucket } from "@/lib/storage/account/supabase-files";
-import { readOutputFile } from "@/lib/storage/output-destination";
+import { readOwnFileAddress } from "@/lib/storage/own-file-read";
 import { POST_MEDIA_BUCKET_PUBLIC } from "@/lib/storage/post-media";
 import type { ShareRead } from "@/lib/storage/providers/types";
 import { serveStorageRead } from "@/lib/storage/serve-read";
@@ -92,8 +90,6 @@ export function blocksChoose(blocks: PageBlock[], m: MediaKind, ref: string): bo
 
 // ── Reading a stored file afresh ─────────────────────────────────────────────
 
-const OUR_FILE_ROUTE = /^\/api\/(storage\/output|storage\/account|share-links\/file)\/([^/?#]+)$/;
-
 /**
  * A fresh read of a file the member keeps, from the address stored with it:
  * their own storage connection, this site's account bucket, a pasted share
@@ -109,14 +105,8 @@ export async function freshRead(db: Db, url: string | null | undefined): Promise
 	} catch {
 		return null;
 	}
-	const ours = parsed.pathname.match(OUR_FILE_ROUTE);
-	if (ours) {
-		const token = decodeURIComponent(ours[2]);
-		if (ours[1] === "storage/output") return readOutputFile(db, token);
-		if (ours[1] === "storage/account") return readAccountS3File(token);
-		const itemId = libraryItemIdFromToken(token);
-		return itemId ? readLinkedItem(db, itemId).catch(() => null) : null;
-	}
+	const ours = await readOwnFileAddress(parsed, db);
+	if (ours !== undefined) return ours;
 	if (!/^https:\/\//i.test(url)) return null;
 	const own = storagePathFromUrl(url);
 	if (own) {

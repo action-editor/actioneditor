@@ -36,6 +36,19 @@ function rejectChild(text: unknown) {
 	if (isChildRelatedPrompt(String(text ?? ""))) throw new Error(CHILD);
 }
 
+/**
+ * The two people's voices. A side with none named speaks in the panel's own (left af_heart, right
+ * am_adam), never in the other side's: a call that named neither gave both people one voice.
+ */
+export function interviewVoices(left: unknown, right: unknown): { leftVoice: string; rightVoice: string } {
+	const l = String(left ?? "").trim();
+	const r = String(right ?? "").trim();
+	return {
+		leftVoice: l || (r === "af_heart" ? "am_adam" : "af_heart"),
+		rightVoice: r || (l === "am_adam" ? "af_heart" : "am_adam"),
+	};
+}
+
 export function interviewJobArgs(raw: Record<string, unknown>) {
 	rejectChild(raw.leftPrompt);
 	rejectChild(raw.rightPrompt);
@@ -48,7 +61,7 @@ export function interviewJobArgs(raw: Record<string, unknown>) {
 		rejectChild(beat.motion);
 		rejectChild(beat.backgroundPrompt);
 	}
-	const parsed = mcpInterview(raw) as {
+	const parsed = mcpInterview({ ...raw, ...interviewVoices(raw.leftVoice, raw.rightVoice) }) as {
 		left: InterviewSide;
 		right: InterviewSide;
 		background: { prompt: string; imageUrl: string };

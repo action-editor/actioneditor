@@ -110,6 +110,9 @@ export function isOwnerStoredHttpsUrl(
 	) {
 		return true;
 	}
+	// A file in a folder of their own (Google Drive, S3, their Hugging Face…): our address for it
+	// has the owner's id signed into it.
+	if (userId && outputFileOwner(normalized) === userId) return true;
 	const supabase = process.env.PUBLIC_SUPABASE_URL;
 	if (!supabase || !userId) return false;
 	try {

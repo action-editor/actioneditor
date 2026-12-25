@@ -47,10 +47,14 @@ Each of these is sent to the machine only when the person has no tab open that c
 | Work | When | Where it is decided |
 |---|---|---|
 | An edit, a render, a new editor session | no editor is up for it | `lib/mcp/relay.ts` `enqueueOnBrowserEditor`, `sessionStartWithoutPage`; a parked session there wakes it (`wakeOwnCloudOf`) |
-| A search of sentence windows, a compare, a describe, a layout check (also the one written after a render) | the site has no cloud worker | `lib/fleet/own-machine-index.ts` `OWN_MACHINE_ASK_TOOLS`; `relay.ts` `ownMachineAsk`; `lib/mcp/vision-tab-route.ts` `ownMachineRowArgs` |
+| A search of sentence windows, a compare, a describe, a layout check (the one written after a render is the quick one on a machine with no graphics card, below) | the site has no cloud worker | `lib/fleet/own-machine-index.ts` `OWN_MACHINE_ASK_TOOLS`; `relay.ts` `ownMachineAsk`; `lib/mcp/vision-tab-route.ts` `ownMachineRowArgs` |
 | Card meaning vectors | always (never a box of ours) | `relay.ts` `ownMachineCards` |
 | A room, bake, product model, picture, picture edit, clip, talking scene or interview for the person's Hugging Face GPU studio | the account holds a Hugging Face sign-in; the page only sends the requests | `lib/fleet/own-machine-studio.ts`; `relay.ts` `studioOnOwnMachine` |
 | Clip ideas and social copy with no AI key | the site has no cloud worker; the page loads the 4B on the processor for the job | `lib/fleet/own-machine-language.ts`; `app/(embeds)/worker/worker-bridge.ts` `runJob` |
+
+On a machine with no graphics card the picture model needs about seven minutes for each picture (a free Space, 2026-12-25: 14 minutes for a describe of one picture with the model already there, 23 for a layout check of a 5 second video), and the page does its describes, checks, edits and studio requests one after another. So the layout check written after a render is the quick one there (`QC_QUICK_ARG` in `lib/render/qc.ts`): the file (black, silent, short) and nudity, about 12 seconds. Its verdict carries `quick: true`, the review queue says "QC passed (layout not checked)", and it never releases a post by itself (`queueQcPassed` and `qcResultPassed` with `inFull`). `queue_qc_render` called by name looks at the pictures.
+
+A kind of work that failed three times in a row on a machine is held back from it (`lib/fleet/lane-holds.ts`). On our boxes the hold stays until Admin → Machines lifts it; on a person's own machine it ends after 30 minutes (`OWN_MACHINE_HOLD_MS`), since nobody else does their work.
 
 `director_ask` is not sent: a box's controller steps it against a 9B, and no page runs it. A picture, edit, clip or talking scene that nothing at all can run is refused at once (`relay.ts` `nothingCanGenerate`).
 

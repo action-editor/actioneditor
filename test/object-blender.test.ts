@@ -16,6 +16,7 @@ import {
 	parseObjectMeshOps,
 	storedObjectUrls,
 } from "../lib/object/blender";
+import { outputFileUrl, outputToken } from "../lib/storage/output-destination";
 import { isSafeImportUrl } from "../workers/ai-image-video/src/object-bake.mjs";
 
 const ROOT = process.cwd();
@@ -86,6 +87,22 @@ test("import URL allowlist is https + owner-stored, not private hosts", () => {
 	} finally {
 		if (prev === undefined) delete process.env.PUBLIC_SUPABASE_URL;
 		else process.env.PUBLIC_SUPABASE_URL = prev;
+	}
+	// A model in the person's own folder is theirs wherever the folder is; nobody else's is.
+	const before = { app: process.env.PUBLIC_APP_URL, secret: process.env.GHL_SHARED_SECRET };
+	process.env.PUBLIC_APP_URL = "https://app.test";
+	process.env.GHL_SHARED_SECRET = "object-blender-test-secret";
+	try {
+		const mine = outputFileUrl(outputToken("user-1", "conn-1", "google_drive", { fileId: "f1" }));
+		assert.equal(isOwnerStoredHttpsUrl(mine, "user-1", []), true);
+		assert.equal(isOwnerStoredHttpsUrl(mine, "user-2", []), false, "the owner is signed into the address");
+		assert.equal(isOwnerStoredHttpsUrl(`${mine}x`, "user-1", []), false, "a changed address names nobody");
+		assert.equal(isOwnerStoredHttpsUrl(mine.replace("app.test", "evil.test"), "user-1", []), false);
+	} finally {
+		for (const [name, value] of [["PUBLIC_APP_URL", before.app], ["GHL_SHARED_SECRET", before.secret]] as const) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
 	}
 	assert.deepEqual(
 		storedObjectUrls({

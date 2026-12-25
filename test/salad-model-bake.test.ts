@@ -287,7 +287,7 @@ const modelPack = read(
 	// Warming through ai_load_model is what makes the report trustworthy: it is
 	// the same path a real job takes, so "ready" means ready for that job.
 	assert.ok(
-		bridge.includes('getRelayHandler("ai_load_model")'),
+		bridge.includes('relayHandler("ai_load_model")'),
 		"generative warm must go through the same handler jobs use, not a parallel loader",
 	);
 	assert.ok(

@@ -123,6 +123,12 @@ function hostWaitUntil(request: Request): KeepAlive | undefined {
  * request does in the search store reaches their namespaces and nobody
  * else's. A request with no session (an agent's key, a worker's token) sets
  * its account where it learns whose work it is.
+ *
+ * Called once the environment is ready (`answer`), never around it: the cookie
+ * names the database it was made for, and on AI Studio that address is only in
+ * `process.env` after prepareServerEnv. Read a step earlier, the first request
+ * of every new server instance had no account, and its store work was refused
+ * (seen on the live site 2026-12-25).
  */
 function withSessionStoreAccount<T>(request: Request, run: () => Promise<T>): Promise<T> {
 	const header = request.headers.get("cookie") ?? "";
@@ -281,9 +287,8 @@ function withResponseHeaders(response: Response): Response {
 
 export default createServerEntry({
 	async fetch(request, ...rest) {
-		// A signed-in person's request works in their own search store namespaces (lib/source/store/account.ts).
 		// Where the site passes its search store's cost on to users, the request's use is gathered and charged at its end (lib/store-billing).
-		return withResponseHeaders(await withKeepAlive(request, () => withStoreBilling(() => withSessionStoreAccount(request, () => answer(request, ...rest)), hostWaitUntil(request))));
+		return withResponseHeaders(await withKeepAlive(request, () => withStoreBilling(() => answer(request, ...rest), hostWaitUntil(request))));
 	},
 });
 
@@ -293,7 +298,7 @@ async function answer(request: Request, ...rest: Rest): Promise<Response> {
 	const url = new URL(request.url);
 	const { pathname } = url;
 	// Grouped secrets, switches and public values (lib/env/prepare.ts), before
-	// anything reads the environment, static files included.
+	// anything reads the environment, static files and the session cookie included.
 	prepareServerEnv(process.env, url.origin);
 	if (SKIP.test(pathname)) {
 		const response = await handler.fetch(request, ...rest);
@@ -304,7 +309,13 @@ async function answer(request: Request, ...rest: Rest): Promise<Response> {
 	await storedSettings();
 	// The site's own settings (lib/site/settings.ts), at most every 30 s.
 	await refreshSiteSettings();
+	// A signed-in person's request works in their own search store namespaces (lib/source/store/account.ts).
+	return withSessionStoreAccount(request, () => route(request, url, ...rest));
+}
 
+/** The answer itself, once the environment, the settings and the person's store account are in place. */
+async function route(request: Request, url: URL, ...rest: Rest): Promise<Response> {
+	const { pathname } = url;
 	const moved = redirectFor(pathname);
 	if (moved) {
 		return new Response(null, { status: 308, headers: { location: new URL(moved + url.search, url).href } });

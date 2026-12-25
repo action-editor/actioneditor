@@ -132,9 +132,16 @@ test("the tab answers both relay jobs in the box's shape, and the Director never
 	assert.match(segments, /promptCloudForDevice\(CLIP_REFUSED_DETAIL\)/);
 	const jobs = read("app/api/mcp/jobs/route.ts");
 	assert.match(jobs, /job\?\.tool === "source_index_segments"/);
-	assert.match(jobs, /finishSegmentSearch\(/);
 	const worker = read("app/api/worker/jobs/route.ts");
-	assert.match(worker, /finishSegmentSearch\(/);
+	// The hits go in with the finish: written a moment after "done", a caller that read the row in
+	// between found the bare embedding and said "vision search did not start" (2026-12-25).
+	for (const [name, route, write] of [
+		["page", jobs, 'let write = supabase.from("mcp_jobs").update(update)'],
+		["machine", worker, "const fields = withRowExtras(update, {"],
+	] as const) {
+		assert.equal(route.split("finishSegmentSearch({").length - 1, 1, `${name}: one place`);
+		assert.ok(route.indexOf("finishSegmentSearch({") < route.indexOf(write), `${name}: before the write`);
+	}
 });
 
 test("every vision mode has a schema that names the fields its prompt asks for, and no minor field", async () => {

@@ -140,3 +140,21 @@ test("a person and an agent can give a seed", () => {
 	assert.match(read("app/api/ai-content/generate-image/route.ts"), /seed: body\.seed/);
 	assert.match(read("app/api/ai-content/compose/route.ts"), /seed: body\.seed/);
 });
+
+test("an interview that names no voices gives the two people different ones", async () => {
+	const { interviewJobArgs, interviewVoices } = await import("@/lib/interview/job");
+	const call = {
+		leftPrompt: "a woman in a green coat",
+		rightPrompt: "a man in a navy raincoat",
+		backgroundPrompt: "a quiet street",
+		beats: [{ who: "right", text: "Good morning." }],
+	};
+	const none = interviewJobArgs(call);
+	assert.equal(none.leftVoice, "af_heart");
+	assert.equal(none.rightVoice, "am_adam");
+	const named = interviewJobArgs({ ...call, leftVoice: "bf_emma", rightVoice: "bm_george" });
+	assert.deepEqual([named.leftVoice, named.rightVoice], ["bf_emma", "bm_george"]);
+	assert.deepEqual(interviewVoices("am_adam", ""), { leftVoice: "am_adam", rightVoice: "af_heart" });
+	assert.deepEqual(interviewVoices(undefined, "af_heart"), { leftVoice: "am_adam", rightVoice: "af_heart" });
+	assert.deepEqual(interviewVoices("af_heart", "af_heart"), { leftVoice: "af_heart", rightVoice: "af_heart" }, "named the same on purpose");
+});
