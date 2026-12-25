@@ -12,6 +12,7 @@
  * cross the page.evaluate boundary cleanly.
  */
 
+import { isOwnMachineLanguageJob, OWN_MACHINE_LANGUAGE_MODEL } from "@/lib/fleet/own-machine-language";
 import type { McpProgress, McpRelayHandler } from "@/packages/actioneditor-editor/services/mcp-relay-client";
 
 type RelayLookup = (name: string) => McpRelayHandler | undefined;
@@ -244,9 +245,21 @@ export function installWorkerBridge({ getRelayHandler }: { getRelayHandler: Rela
 				if (typeof p.progress === "number" && Number.isFinite(p.progress)) shown = Math.max(shown, Math.round(p.progress));
 				lines[job.jobId] = { ...(p.phase ? { phase: p.phase } : {}), ...(p.message ? { message: p.message } : {}), progress: shown };
 			};
+			// Clip ideas or social copy sent to the person's own machine with no key (lib/fleet/
+			// own-machine-language.ts): this page answers with the 4B on the processor, for this job
+			// only. No smaller model stands in: under the floor the writing is not usable.
+			const ownModel = !job.ownKey && isOwnMachineLanguageJob(job.tool, job.args ?? {});
+			const engine = ownModel ? await import("@/lib/llm/engine") : null;
+			if (engine) {
+				for (const category of ["clipping", "contentWriting"] as const) {
+					engine.setWorkerTaskModel(category, { modelId: OWN_MACHINE_LANGUAGE_MODEL, backendId: "wllama" });
+				}
+				report({ phase: "model", message: "Loading the 4B language model on this machine's processor (about 2.7 GB the first time)…" });
+			}
 			try {
 				return await withRelayJob(job.jobId, () => withJobKey(job.ownKey ?? null, () => handler(job.args ?? {}, report)));
 			} finally {
+				engine?.clearWorkerTaskModels();
 				delete lines[job.jobId];
 			}
 		},

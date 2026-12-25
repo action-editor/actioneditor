@@ -37,8 +37,10 @@ import {
 import type { MachineView } from "@/lib/fleet/types";
 import { ownersHeldToDedicated } from "@/lib/fleet/dedicated";
 import { ownMachinesDown, ownMachineTakes, runnersWaitMessage } from "@/lib/fleet/own-gpu";
-import { hasOwnCloud, holdForOwnCloud } from "@/lib/fleet/own-cloud";
-import { isOwnMachineIndexJob } from "@/lib/fleet/own-machine-index";
+import { hasOwnCloud, holdForOwnCloud, wakeOwnCloudOf } from "@/lib/fleet/own-cloud";
+import { isOwnMachineCardsJob, isOwnMachineJob, OWN_MACHINE_ASK_TOOLS, OWN_MACHINE_INDEX_ARG } from "@/lib/fleet/own-machine-index";
+import { OWN_MACHINE_LANGUAGE_ARG, OWN_MACHINE_LANGUAGE_TOOLS } from "@/lib/fleet/own-machine-language";
+import { OWN_MACHINE_STUDIO_ARG, OWN_MACHINE_STUDIO_GEN_TOOLS, OWN_MACHINE_STUDIO_TOOLS } from "@/lib/fleet/own-machine-studio";
 import {
 	liveOccupancyForUser,
 	loadMachines,
@@ -76,7 +78,7 @@ import { accountProviderOf } from "@/lib/mcp/account-provider";
 import { IMAGE_EDIT_IS_COMPOSE, providerRefusal, resolveImageProvider, wantsImageEdit } from "@/lib/mcp/image-provider-rule";
 import { parseIndexPreference, routeIndexToBrowser, tabCanIndex } from "@/lib/mcp/index-route";
 import { TAB_VISION_TOOLS, tabCanUnderstand } from "@/lib/mcp/understand-route";
-import { editorVisionLive, segmentBoxLive } from "@/lib/fleet/editor-vision-fallback";
+import { editorVisionCapable, editorVisionLive, segmentBoxLive } from "@/lib/fleet/editor-vision-fallback";
 import { isSegmentTool } from "@/lib/source/vision/segments";
 import { isEmbedCardsTool } from "@/lib/text-embed/cards-job";
 import { parseThreeWay, transcribeRoute } from "@/lib/mcp/where-work-runs";
@@ -98,9 +100,11 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 import { onlineDeviceCapabilities } from "./online-devices";
 import { browserAiPreferenceField, browserAiPreferenceFields, lacksCloudCompute, tabVisionArgs } from "./vision-tab-route";
 import {
+	type GenerationKind,
 	generationKindForTool,
 	ROW_MODEL_FIELDS,
 	RUN_ORDER_FIELDS,
+	runOrderFor,
 	stampOwnMachines,
 	WHEN_DOWN_FIELDS,
 	whenDownFor,
@@ -1115,7 +1119,14 @@ async function enqueueOnBrowserEditor(
 				(m) => editorReplicaUp(m, now) && isFullEditor(m) && proven(m),
 			) ?? null)
 		: readyBrowserEditor(machines.filter(proven), now);
-	if (!editor) return null;
+	if (!editor) {
+		// No editor is up, but the person's own cloud machine can run it: held for that machine,
+		// which is woken (lib/fleet/own-cloud.ts), as a transcript or an index is.
+		const own = await holdForOwnCloud(supabase, { userId: opts.userId, tool: opts.tool, args: opts.args ?? {} }).catch(() => null);
+		if (!own || typeof own.args.__instanceId !== "string") return null;
+		const where = own.up ? "your own cloud machine" : "your own cloud machine, which is waking up";
+		return enqueueForWorker(supabase, { ...opts, args: own.args }, why ? `${where}, because ${why}` : "own-cloud");
+	}
 	const pinned: DispatchOptions = {
 		...opts,
 		args: { ...opts.args, __instanceId: editor.instanceId },
@@ -1261,7 +1272,7 @@ async function sessionStartHost(
 async function sessionStartWithoutPage(
 	supabase: ReturnType<typeof getServiceSupabase>,
 	opts: DispatchOptions,
-): Promise<string | null> {
+): Promise<{ note: string; host?: string; args?: Record<string, unknown> } | null> {
 	// A beat of presence lag is normal (60 s heartbeats), so look a few times.
 	let wait: PageWait = "no-tab";
 	for (let i = 0; i < 4; i++) {
@@ -1272,12 +1283,22 @@ async function sessionStartWithoutPage(
 	if (opts.args?.preferContainer === false) {
 		throw new McpToolError(noPageRefusal(wait, "opted-out"), 503);
 	}
+	const sentence = pageWaitSentence(wait);
+	const said = `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`;
+	// The person's own cloud machine before ours, woken when it sleeps (lib/fleet/own-cloud.ts).
+	const own = await holdForOwnCloud(supabase, { userId: opts.userId, tool: opts.tool, args: opts.args ?? {} }).catch(() => null);
+	if (own && typeof own.args.__instanceId === "string") {
+		return {
+			note: `${said}, so this session opens on your own cloud machine${own.up ? "" : ", which is waking up (a few minutes)"}, and its later editor_* calls run there.`,
+			host: own.args.__instanceId,
+			args: own.args,
+		};
+	}
 	if (!isContainerFallbackEnabled()) throw new McpToolError(noPageRefusal(wait, "none"), 503);
 	if (await cloudEditorRefusesUser(supabase, opts)) {
 		throw new McpToolError(noPageRefusal(wait, "plan"), 402);
 	}
-	const sentence = pageWaitSentence(wait);
-	return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}, so this session opened on a cloud editor, and its later editor_* calls run there.`;
+	return { note: `${said}, so this session opened on a cloud editor, and its later editor_* calls run there.` };
 }
 
 /**
@@ -1377,6 +1398,131 @@ export async function userTabCanRun(userId: string, tool: string): Promise<boole
 		return devices.some((d) => tabCanUnderstand(d, tool));
 	}
 	return devices.some((d) => tabCanIndex(tool, d));
+}
+
+/** The rows a picture, an edit, a clip and a talking scene belong to (lib/compute/work-routes.ts). */
+const NO_RUNNER_KINDS: ReadonlySet<string> = new Set(["imageGen", "imageEdit", "video", "talking"]);
+
+export const NO_GENERATION_RUNNER =
+	"Nothing that can make this is on. This site runs no cloud GPU, and none of your own is reachable right now. Open Action Editor in a browser tab (it sends the job to your Hugging Face, Settings → AI Models), or turn on your GPU machine or the desktop app, and run it again. Nothing was started.";
+
+/**
+ * True when a generation call has no runner at all: the call picked none, it is not pinned,
+ * the site offers its cloud GPU to nobody (lib/site/site-gpu.ts), no machine of the person's
+ * takes it and no tab of theirs is open. A failed read answers false: the call goes on as before.
+ */
+async function nothingCanGenerate(
+	supabase: ReturnType<typeof getServiceSupabase>,
+	opts: DispatchOptions,
+): Promise<boolean> {
+	const args = opts.args ?? {};
+	if (args[RUN_ON_ARG] !== undefined || args[WORKFLOW_MACHINE_ARG] !== undefined || args.__cloudGpu === true) return false;
+	if ([args.instanceId, args.__instanceId].some((pin) => typeof pin === "string" && pin.trim() !== "")) return false;
+	try {
+		const { refreshSiteSettings, siteGpuOfferNow } = await import("@/lib/site/settings");
+		await refreshSiteSettings();
+		if (siteGpuOfferNow() !== "nobody") return false;
+		const [machines, devices] = await Promise.all([loadMachines(supabase), onlineDeviceCapabilities(supabase, opts.userId)]);
+		if (ownMachineTakes(machines, { userId: opts.userId, tool: opts.tool, args }, "", Date.now())) return false;
+		return !devices.some((caps) => caps?.headless !== true);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * A job for the person's Hugging Face studio when no tab of theirs is open and they have a cloud
+ * machine of their own and a Hugging Face sign-in kept on the account: the opts that hand it to
+ * that machine's page (lib/fleet/own-machine-studio.ts), else null and the call goes on as before.
+ * Any open tab comes first: it is there already.
+ *
+ * Two ways in. A job already held for a tab (`__tabOnly` with `__runOn: "hf"`: the call's own
+ * `runOn: "hf"`, or a room, bake or product model whose row puts Hugging Face first). And, with
+ * `autoKind`, a generation call that picked nowhere and that nothing else can run
+ * (nothingCanGenerate, checked by the caller), when its "Where work runs" row lists Hugging Face.
+ */
+async function studioOnOwnMachine(
+	supabase: ReturnType<typeof getServiceSupabase>,
+	opts: DispatchOptions,
+	autoKind?: GenerationKind,
+): Promise<DispatchOptions | null> {
+	const args = opts.args ?? {};
+	if (!OWN_MACHINE_STUDIO_TOOLS.includes(opts.tool) || args[OWN_MACHINE_STUDIO_ARG] === true) return null;
+	const held = args.__tabOnly === true && args[RUN_ON_ARG] === "hf";
+	if (!held) {
+		if (!autoKind || !OWN_MACHINE_STUDIO_GEN_TOOLS.includes(opts.tool)) return null;
+		const pref = await browserAiPreferenceFields(supabase, opts.userId, [...RUN_ORDER_FIELDS]).catch(() => null);
+		if (!runOrderFor(autoKind, pref).includes("huggingface")) return null;
+	} else {
+		const devices = await onlineDeviceCapabilities(supabase, opts.userId);
+		if (devices.some((caps) => caps?.headless !== true)) return null;
+	}
+	if (!(await hasOwnCloud(supabase, opts.userId).catch(() => false))) return null;
+	const { hfStudioConnection } = await import("@/lib/compute/hf-studio-call");
+	if (!(await hfStudioConnection(opts.userId).catch(() => null))) return null;
+	const { __tabOnly: _tab, ...rest } = args;
+	console.log(`[mcp] ${opts.tool} is sent to the person's Hugging Face from their own cloud machine: no tab of theirs is open`);
+	const generation = OWN_MACHINE_STUDIO_GEN_TOOLS.includes(opts.tool);
+	return {
+		...opts,
+		args: { ...rest, [RUN_ON_ARG]: "hf", [OWN_MACHINE_STUDIO_ARG]: true, __workerOnly: true },
+		// The machine may first have to wake, and the studio queues behind other people's jobs.
+		...(generation
+			? { idleTimeoutMs: Math.max(opts.idleTimeoutMs ?? 0, 20 * 60_000), hardCapMs: Math.max(opts.hardCapMs ?? 0, 90 * 60_000) }
+			: {}),
+	};
+}
+
+/**
+ * A search of the sentence windows, a compare, a describe or a layout check with nowhere else
+ * to run: this site has no cloud worker and no tab of the person's that could run it is open,
+ * so their own cloud machine's page answers it with the models its index loads
+ * (lib/fleet/own-machine-index.ts). The opts to enqueue (held and woken by holdForOwnCloud),
+ * or null to leave the call as it was. A call pinned to a box or kept to a tab stays as asked.
+ */
+async function ownMachineAsk(
+	supabase: ReturnType<typeof getServiceSupabase>,
+	opts: DispatchOptions,
+): Promise<DispatchOptions | null> {
+	if (!OWN_MACHINE_ASK_TOOLS.includes(opts.tool) || isContainerFallbackEnabled()) return null;
+	const args = opts.args ?? {};
+	if (args.__workerOnly === true || args.__tabOnly === true || args[RUN_ON_ARG] !== undefined) return null;
+	const pinned = [args.instanceId, args.__instanceId].some((pin) => typeof pin === "string" && pin.trim() !== "");
+	if (pinned || !editorVisionCapable({ tool: opts.tool, args })) return null;
+	if (await userTabCanRun(opts.userId, opts.tool).catch(() => true)) return null;
+	if (!(await hasOwnCloud(supabase, opts.userId).catch(() => false))) return null;
+	console.log(`[mcp] ${opts.tool} runs on the person's own cloud machine: no cloud worker here and no tab that could run it`);
+	return {
+		...opts,
+		args: { ...args, [OWN_MACHINE_INDEX_ARG]: true, __workerOnly: true },
+		// A processor answers slowly, and the machine may first have to wake.
+		idleTimeoutMs: Math.max(opts.idleTimeoutMs ?? 0, 12 * 60_000),
+		hardCapMs: Math.max(opts.hardCapMs ?? 0, opts.tool === "source_search_vision" ? 15 * 60_000 : 30 * 60_000),
+	};
+}
+
+/**
+ * Card meaning vectors with no tab of the person's open that could make them, and a cloud machine
+ * of their own: its page makes them (lib/fleet/own-machine-index.ts). Null leaves the job to a
+ * tab, as embedCardsTabRoute has it. A search's own words are not sent this way: they are wanted
+ * in seconds, and a sleeping machine takes minutes to wake (the caller's short wait says which).
+ */
+async function ownMachineCards(
+	supabase: ReturnType<typeof getServiceSupabase>,
+	opts: DispatchOptions,
+): Promise<DispatchOptions | null> {
+	if (!isEmbedCardsTool(opts.tool) || isOwnMachineCardsJob(opts.tool, opts.args)) return null;
+	if (opts.idleTimeoutMs !== undefined && opts.idleTimeoutMs < 60_000) return null;
+	if (await userTabCanRun(opts.userId, opts.tool).catch(() => true)) return null;
+	if (!(await hasOwnCloud(supabase, opts.userId).catch(() => false))) return null;
+	const { __tabOnly: _tab, __browserIndex: _offered, instanceId: _named, __instanceId: _pin, ...rest } = opts.args ?? {};
+	console.log("[mcp] source_embed_cards runs on the person's own cloud machine: no tab of theirs that could make the vectors is open");
+	return {
+		...opts,
+		args: { ...rest, [OWN_MACHINE_INDEX_ARG]: true, __workerOnly: true },
+		idleTimeoutMs: Math.max(opts.idleTimeoutMs ?? 0, 20 * 60_000),
+		hardCapMs: Math.max(opts.hardCapMs ?? 0, 2 * 60 * 60_000),
+	};
 }
 
 /**
@@ -1638,6 +1784,8 @@ async function requireSessionWake(
 	await requestEditorSessionWake(supabase, session.id);
 	if (session.surface === "worker") {
 		await nudgeWorkerOnline(opts, session);
+		// A session on the person's own cloud machine: that machine is asked to start.
+		await wakeOwnCloudOf(supabase, opts.userId).catch(() => {});
 		return;
 	}
 	// A page that can start a realm for it: a hidden realm or a box's session
@@ -1822,9 +1970,13 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	}
 	// The index or who-is-talking sent by name to the person's own cloud machine
 	// (lib/fleet/own-machine-index.ts): held for it at enqueue (holdForOwnCloud), never a tab or our boxes.
-	if (isOwnMachineIndexJob(opts.tool, opts.args)) {
+	if (isOwnMachineJob(opts.tool, opts.args)) {
 		return enqueueForWorker(supabase, { ...opts, args: { ...opts.args, __workerOnly: true } }, "own-machine-index");
 	}
+	// A room, bake or product model held for a tab to run on the person's Hugging Face, with no tab
+	// of theirs open: their own cloud machine's page sends it instead (lib/fleet/own-machine-studio.ts).
+	const studioHere = await studioOnOwnMachine(supabase, opts);
+	if (studioHere) return enqueueForWorker(supabase, studioHere, "own-machine-studio");
 	// A Run later call that carries where it runs (lib/mcp/scheduled-run-on.ts).
 	if (opts.args?.[RUN_ON_ARG] !== undefined) opts = { ...opts, args: withPickedContainer(opts.args ?? {}) };
 	// "Where work runs" (lib/compute/work-routes.ts): the row's model when the call names none, and
@@ -1869,6 +2021,17 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		!ownMachineTakes(await loadMachines(supabase), { userId: opts.userId, tool: opts.tool, args: opts.args }, "", Date.now())
 	) {
 		throw new McpToolError(machineOff, 503);
+	}
+	// A picture, an edit, a clip or a talking scene that nothing can make right now: this site runs
+	// no cloud GPU for anyone, no machine of the person's is on for it and no tab of theirs is open
+	// to send it to their Hugging Face. Said at once, where it used to wait an hour for a box that
+	// this site does not have.
+	// With a cloud machine of their own and a Hugging Face sign-in on the account, that machine's
+	// page sends it to their Hugging Face studio instead (lib/fleet/own-machine-studio.ts).
+	if (genKind && (await nothingCanGenerate(supabase, opts))) {
+		const handed = await studioOnOwnMachine(supabase, opts, genKind);
+		if (handed) return enqueueForWorker(supabase, handed, "own-machine-studio");
+		if (NO_RUNNER_KINDS.has(genKind)) throw new McpToolError(NO_GENERATION_RUNNER, 503);
 	}
 	// Voiceovers (Where work runs → Voice, lib/compute/device-rows.ts): set to the cloud first, a cloud
 	// editor runs it even when a tab of the person's is open; only on a plan with cloud processing.
@@ -1963,10 +2126,27 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		// with the job as a one-job pass:
 		// no prompt is answered here.
 		if (isQwen38TextTool(opts.tool)) {
-			const args = { ...opts.args };
+			const args: Record<string, unknown> = { ...opts.args };
 			delete args.instanceId;
 			delete args.__instanceId;
 			opts = { ...opts, args };
+			// No key of their own, no cloud worker on this site and no tab that could write it: the
+			// person's own cloud machine answers with the 4B on its processor (own-machine-language.ts).
+			if (
+				OWN_MACHINE_LANGUAGE_TOOLS.includes(opts.tool) &&
+				!isContainerFallbackEnabled() &&
+				!hasWorkflowKeyArg(args) &&
+				!(await ownKeyAnswersTool(supabase, opts.userId, opts.tool).catch(() => false)) &&
+				(await hasOwnCloud(supabase, opts.userId).catch(() => false))
+			) {
+				console.log(`[mcp] ${opts.tool} is answered by the person's own cloud machine's own model`);
+				opts = {
+					...opts,
+					args: { ...args, [OWN_MACHINE_LANGUAGE_ARG]: true, __workerOnly: true },
+					idleTimeoutMs: Math.max(opts.idleTimeoutMs ?? 0, 30 * 60_000),
+					hardCapMs: Math.max(opts.hardCapMs ?? 0, 3 * 60 * 60_000),
+				};
+			}
 			await nudgeWorkerOnline(opts);
 			return enqueueForWorker(supabase, opts, "browser-editor-9b");
 		}
@@ -2181,6 +2361,8 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	// a media_understand (the scene timeline too) and scene captions may run in
 	// a strong desktop tab when the preference (or an idle fleet, or a plan
 	// without cloud processing) says so; they then take the ordinary tab path below.
+	const onOwnMachine = (await ownMachineAsk(supabase, opts)) ?? (await ownMachineCards(supabase, opts));
+	if (onOwnMachine) return enqueueForWorker(supabase, onOwnMachine, "own-machine-ask");
 	const indexInTab = isEmbedCardsTool(opts.tool)
 		? embedCardsTabRoute(opts)
 		: opts.tool === "source_index_vision" ||
@@ -2246,9 +2428,11 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		// fall to the user's tab: the pin below skips the prefer-container branch.
 		// Both are decided before the session row exists, so a refusal leaves no
 		// session behind for the sweep.
-		const start = await sessionStartHost(supabase, opts);
+		const named = await sessionStartHost(supabase, opts);
+		const pageless = named?.host ? null : await sessionStartWithoutPage(supabase, opts);
+		const start = named?.host ? named : pageless?.host ? { host: pageless.host, args: pageless.args } : null;
 		const host = start?.host ?? null;
-		startedOnCloudNote = host ? null : await sessionStartWithoutPage(supabase, opts);
+		startedOnCloudNote = pageless?.note ?? null;
 		pinnedSession = await openEditorSession({
 			supabase,
 			userId: opts.userId,

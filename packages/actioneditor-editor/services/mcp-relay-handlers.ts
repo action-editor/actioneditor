@@ -2745,6 +2745,16 @@ const editorAnimateScene: McpRelayHandler = async (args, onProgress, signal) => 
 	const context = buildImageRenderContext();
 	return ops.editorAnimateScene(context, args, onProgress);
 };
+/**
+ * A street interview reaches a page only when it was handed to the person's own machine to send to
+ * their Hugging Face studio (lib/fleet/own-machine-studio.ts); in the editor the Interview panel
+ * runs it. Anything else is an interview box's work.
+ */
+const editorInterview: McpRelayHandler = async (args, onProgress, signal) => {
+	const machine = await onOwnMachine("editor_interview", args, onProgress, signal);
+	if (machine) return machine;
+	throw new Error("editor_interview runs on an interview box or on your Hugging Face, and neither could take this one. Nothing was run.");
+};
 const editorUpscaleVideo: McpRelayHandler = async (args, onProgress, signal) => {
 	const ops = await import("./mcp-editor-ops");
 	const context = buildImageRenderContext();
@@ -3670,6 +3680,7 @@ export const defaultMcpRelayHandlers: Record<string, McpRelayHandler> = {
 	editor_generate_mesh: editorGenerateMesh,
 	editor_generate_product_mesh: editorGenerateProductMesh,
 	editor_animate_scene: editorAnimateScene,
+	editor_interview: editorInterview,
 	editor_open_saved_job: editorOpenSavedJob,
 	editor_upscale_video: editorUpscaleVideo,
 	editor_photo: editorPhoto,

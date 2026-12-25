@@ -43,6 +43,9 @@ import type {
 import { OCCUPANCY_LEASE_MS, PRESENCE_WINDOW_MS } from "./types";
 import { OWN_GPU_PROVIDER, ownGpuTakes, ownGpuTakesComfy, ownGpuTakesCompare, ownMachineTakes } from "./own-gpu";
 import { isUserOwnedMachine, machineMayServeUser, workflowHereFor } from "./machine-owner";
+import { isOwnMachineCardsJob } from "./own-machine-index";
+import { isOwnMachineLanguageJob } from "./own-machine-language";
+import { isOwnMachineStudioJob } from "./own-machine-studio";
 import { WORKFLOW_MACHINE_ARG, workflowJobAllowed } from "./workflow-stamp";
 import {
 	isSaladTranscribeTool,
@@ -706,7 +709,9 @@ function socialCopyRunnableOnMachine(
 function keyedPageLanguageJob(job: Pick<PendingJob, "tool" | "args" | "userId" | "ownKeyAnswers">, machine: MachineView): boolean {
 	if (!isPageLanguageTool(job.tool)) return false;
 	if (hasWorkflowKeyArg(job.args)) return true;
-	return job.ownKeyAnswers === true && isUserOwnedMachine(machine) && !!machine.dedicatedUserId && machine.dedicatedUserId === job.userId;
+	// Or one sent there to answer with the page's own model (own-machine-language.ts).
+	const ownModel = isOwnMachineLanguageJob(job.tool, job.args) && pinnedInstanceId(job.args) === machine.instanceId;
+	return (job.ownKeyAnswers === true || ownModel) && isUserOwnedMachine(machine) && !!machine.dedicatedUserId && machine.dedicatedUserId === job.userId;
 }
 
 /** Language jobs. No box runs Qwen 3.8 27B, whatever its capability row says. */
@@ -734,6 +739,11 @@ function jobsRunnableOnMachine(
 ): PendingJob[] {
 	return jobs.filter((j) => {
 		if (editorVisionStampedFor(machine, j)) return true;
+		// A studio job or card vectors handed to their owner's own machine's page
+		// (own-machine-studio.ts, own-machine-index.ts).
+		if (isOwnMachineStudioJob(j.tool, j.args) || isOwnMachineCardsJob(j.tool, j.args)) {
+			return ownMachinePageJob(machine, j);
+		}
 		if (isVisionBoxTool(j.tool)) {
 			return visionToolOnThisMachine(machine, j.tool, machines, now, j.args);
 		}
@@ -820,6 +830,12 @@ function sortWaitingSlots(
 			a.userId.localeCompare(b.userId) || a.jobClass.localeCompare(b.jobClass)
 		);
 	});
+}
+
+/** A studio job or card vectors handed to this machine's page: only its owner's own machine, only when held for it. */
+function ownMachinePageJob(machine: MachineView, j: Pick<PendingJob, "tool" | "args">): boolean {
+	if (!isOwnMachineStudioJob(j.tool, j.args) && !isOwnMachineCardsJob(j.tool, j.args)) return false;
+	return isUserOwnedMachine(machine) && pinnedInstanceId(j.args) === machine.instanceId;
 }
 
 /** Pin a fleet-console test (or any job) to one box. Other instances skip it. */
@@ -1026,7 +1042,7 @@ export function assignForInstance(input: AssignInput): AssignResult {
 		// A vision job past its grace window, stamped for this editor's Chrome
 		// (lib/fleet/editor-vision-fallback.ts), takes a Chrome seat like
 		// editing work.
-		if (editorVisionStampedFor(machine, j)) {
+		if (editorVisionStampedFor(machine, j) || ownMachinePageJob(machine, j)) {
 			interactiveJobs.push(j);
 			continue;
 		}

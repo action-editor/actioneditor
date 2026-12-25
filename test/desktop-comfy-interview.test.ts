@@ -257,14 +257,20 @@ test("the editor tab sends a whole Kokoro interview to Local AI on its own compu
 	assert.match(comfy, /if \(kind === INTERVIEW_KIND\) return submitInterview\(form, res, settings\.origin\);/);
 	assert.match(comfy, /if \(!tabRunsInterviewLocally\(args\)\) return json\(res, 400/);
 	// The tab: the tool's kind, this computer's Local AI (still behind D19) or the person's Hugging Face in
-	// the interview row's order (2026-12-09), and no relay handler (a cloud interview is never claimed by a tab).
+	// the interview row's order (2026-12-09). Its relay handler is only for a job handed to the person's own
+	// cloud machine's page (lib/fleet/own-machine-studio.ts): the page refuses every other interview, so a
+	// cloud interview is never claimed by a tab.
 	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
 	assert.match(ops, /editor_interview: "interview",/);
 	assert.match(ops, /if \(tool === "editor_interview"\) \{\n\t\t\/\/ Local AI's interview, only once D19 is met\.\n\t\tconst \{ tabRunsInterviewLocally \} = await import\("@\/lib\/desktop\/comfy\/fleet-job"\);\n\t\tif \(!tabRunsInterviewLocally\(args\)\) return null;/);
 	assert.match(ops, /return hfStudioTakesInterview\(args\);/);
 	assert.match(ops, /values\.args = JSON\.stringify\(args\);/);
 	assert.match(read("lib/ai-director/run-mcp-tool.ts"), /if \(!serverOnly && tool === "editor_interview"\) \{/);
-	assert.doesNotMatch(read("packages/actioneditor-editor/services/mcp-relay-handlers.ts"), /\beditor_interview:/);
+	assert.match(read("packages/actioneditor-editor/services/mcp-relay-handlers.ts"), /\beditor_interview: editorInterview,/);
+	assert.match(
+		read("packages/actioneditor-editor/services/mcp-relay-client.ts"),
+		/if \(job\.args\?\.__ownMachineStudio === true && job\.args\?\.__runOn === "hf" && isSaladWorker\(\)\) return true;\n\t\/\/ No other interview is a page's[^\n]*\n\tif \(job\.tool === "editor_interview"\) return false;/,
+	);
 });
 
 test("account Animate image and product 3D on a desktop: the box's scene job in the job host, TripoSR for meshes", async () => {

@@ -1203,6 +1203,13 @@ function editorVisionStampOf(args: Record<string, unknown> | undefined): string 
  * lanes trigger never filled on v2. The lane columns say the same (lib/mcp/
  * job-lanes.ts runnerKindsFor; test/mcp-relay-claim-v2.test.ts compares them).
  */
+/** Card meaning vectors held for this page on the person's own machine (lib/fleet/own-machine-index.ts). */
+function ownMachineCards(job: PendingJob): boolean {
+	if (job.tool !== "source_embed_cards" || job.args?.__ownMachineIndex !== true || !isSaladWorker()) return false;
+	const here = (window as unknown as { __workerInstanceId?: string }).__workerInstanceId;
+	return typeof here === "string" && here !== "" && job.args?.__instanceId === here;
+}
+
 export function stampsAllowJob(job: PendingJob, editorVisionHere: boolean): boolean {
 	// Layout QC and the compare are this tab's only when the relay offered
 	// them (`__browserIndex`, lib/mcp/understand-route.ts); the box's copies
@@ -1229,12 +1236,17 @@ export function stampsAllowJob(job: PendingJob, editorVisionHere: boolean): bool
 	if (job.tool === "source_index_speakers" && job.args?.__browserIndex !== true && !editorVisionHere) return false;
 	// Card meaning vectors are made only in a person's own tab: taken when the
 	// relay offered them here (`__browserIndex`); isRunnableHere keeps them off a box's page.
-	if (job.tool === "source_embed_cards" && job.args?.__browserIndex !== true) return false;
+	if (job.tool === "source_embed_cards" && job.args?.__browserIndex !== true && !ownMachineCards(job)) return false;
 	// Comfy-only tools throw in Chrome ("claimed by the ComfyUI controller").
 	// Skip by tool name so a tab cannot claim them before __comfyJob is stamped.
 	// An animation the relay resolved to `provider: "chrome"` is this tab's to
 	// make (lib/mcp/image-provider-rule.ts). The relay sends every picture to
 	// Comfy; one that still reaches a tab is answered with a clear refusal.
+	// Handed to this page on the person's own machine to send to their Hugging Face studio
+	// (lib/fleet/own-machine-studio.ts): the handler runs it there, never in this page's GPU.
+	if (job.args?.__ownMachineStudio === true && job.args?.__runOn === "hf" && isSaladWorker()) return true;
+	// No other interview is a page's: the Interview panel runs its own, and a box runs the rest.
+	if (job.tool === "editor_interview") return false;
 	if (
 		job.tool === "editor_animate_scene" ||
 		(job.tool === "editor_animate_image" &&
@@ -1348,9 +1360,10 @@ export function isRunnableHere(job: PendingJob): boolean {
 		editorVisionStampOf(job.args) ===
 			(window as unknown as { __workerInstanceId?: string }).__workerInstanceId;
 	if (editorVisionTool && isSaladWorker() && !editorVisionHere) return false;
-	if (job.args?.__sidecarJob === true && !editorVisionHere) return false;
-	// Card meaning vectors are never made on a box, in its Chrome either.
-	if (job.tool === "source_embed_cards" && isSaladWorker()) return false;
+	if (job.args?.__sidecarJob === true && !editorVisionHere && !ownMachineCards(job)) return false;
+	// Card meaning vectors are never made on a box of ours, in its Chrome either; only on the
+	// person's own machine when sent there (lib/fleet/own-machine-index.ts).
+	if (job.tool === "source_embed_cards" && isSaladWorker() && !ownMachineCards(job)) return false;
 	// Who may take the row. On v2 its lane columns say it (the lanes
 	// migration's trigger fills them from the tool and the stamps, and the
 	// claim RPC reads the same columns); a row without them, or a page the

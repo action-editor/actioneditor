@@ -177,7 +177,31 @@ export async function tabRoutedArgs(
 	args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
 	const routed = await tabVisionArgs(supabase, { userId, tool, args }).catch(() => null);
-	if (!routed) return args;
+	if (!routed) return (await ownMachineRowArgs(supabase, userId, tool, args).catch(() => null)) ?? args;
 	console.log(`[mcp] ${tool} runs in the user's tab: ${routed.reason}`);
 	return routed.args;
+}
+
+/**
+ * The same row when no tab takes it and this site has no cloud worker: held for the person's own
+ * cloud machine, whose page answers it (lib/fleet/own-machine-index.ts), as the relay does for a
+ * called one (relay.ts ownMachineAsk). Null with no such machine, or a row that says where it runs.
+ */
+async function ownMachineRowArgs(
+	supabase: ServiceClient,
+	userId: string,
+	tool: string,
+	args: Record<string, unknown>,
+): Promise<Record<string, unknown> | null> {
+	const { OWN_MACHINE_ASK_TOOLS, OWN_MACHINE_INDEX_ARG } = await import("@/lib/fleet/own-machine-index");
+	if (!OWN_MACHINE_ASK_TOOLS.includes(tool)) return null;
+	if (args.__workerOnly === true || args.__tabOnly === true) return null;
+	if ([args.instanceId, args.__instanceId].some((pin) => typeof pin === "string" && pin.trim() !== "")) return null;
+	const { isContainerFallbackEnabled } = await import("./fallback-policy");
+	if (isContainerFallbackEnabled()) return null;
+	const { holdForOwnCloud } = await import("@/lib/fleet/own-cloud");
+	const held = await holdForOwnCloud(supabase as never, { userId, tool, args: { ...args, [OWN_MACHINE_INDEX_ARG]: true, __workerOnly: true } });
+	if (!held) return null;
+	console.log(`[mcp] ${tool} runs on the person's own cloud machine: no cloud worker here and no tab took it`);
+	return held.args;
 }

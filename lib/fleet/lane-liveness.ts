@@ -28,7 +28,7 @@ import { tabVisionFallbackEligible } from "@/lib/mcp/vision-fallback";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import { editorTier, isChromeImageGen, isFullEditorOnlyTool, isLightEditor } from "./browser-editor-replica";
 import { editorVisionCapable, segmentBoxSees } from "./editor-vision-fallback";
-import { isOwnMachineIndexJob } from "./own-machine-index";
+import { isOwnMachineJob } from "./own-machine-index";
 import { isSegmentTool } from "@/lib/source/vision/segments";
 import { isEmbedCardsTool } from "@/lib/text-embed/cards-job";
 import {
@@ -356,7 +356,7 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 	const { tool, args, lane } = job;
 	if (args.__tabOnly === true) return false;
 	// Card meaning vectors are a tab's alone, stamped or not: no machine of ours makes a vector.
-	if (isEmbedCardsTool(tool)) return false;
+	if (isEmbedCardsTool(tool) && !isOwnMachineJob(tool, args)) return false;
 	if (!scansSeeTool(machine, tool)) return false;
 	if (!servesUser(kind, machine, job, live)) return false;
 	switch (kind) {
@@ -401,8 +401,8 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 			// The owner's transcripts: its page loads Whisper, as a tab does (scheduler.ts ownLightTakesTranscript).
 			if (lane === "transcribe") return isOwnCloudProvider(machine.provider);
 			// The index, who-is-talking or scene captions its owner's press sent to it (own-machine-index.ts).
-			if (lane === "vision_index" || lane === "speakers" || lane === "vision_llm") {
-				return isOwnCloudProvider(machine.provider) && isOwnMachineIndexJob(tool, args);
+			if (lane === "vision_index" || lane === "speakers" || lane === "vision_llm" || lane === "compare") {
+				return isOwnCloudProvider(machine.provider) && isOwnMachineJob(tool, args);
 			}
 			if (args.__comfyJob === true) return false;
 			return (lane === "editor" || lane === "render") && !isFullEditorOnlyTool(tool, args);

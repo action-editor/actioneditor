@@ -214,3 +214,21 @@ test("an export too large for the tab goes to the person's own machine before an
 	const relay = readFileSync(join(import.meta.dirname, "..", "lib/mcp/relay.ts"), "utf8");
 	assert.match(relay, /No connection = no change\.\n\t+\/\/ A HighLevel workflow's key job too[^\n]*\n\t\t\tconst held = await holdForOwnCloud\(/);
 });
+
+test("with no editor up, an edit, a render or a session start is held for the person's own machine, which is woken", () => {
+	const relay = readFileSync(join(process.cwd(), "lib/mcp/relay.ts"), "utf8");
+	// An edit or render with no tab open: the ready-editor pin first, then the own machine's hold.
+	assert.match(
+		relay,
+		/readyBrowserEditor\(machines\.filter\(proven\), now\);\n\tif \(!editor\) \{[\s\S]{0,400}?const own = await holdForOwnCloud\(supabase, \{ userId: opts\.userId, tool: opts\.tool, args: opts\.args \?\? \{\} \}\)\.catch\(\(\) => null\);\n\t\tif \(!own \|\| typeof own\.args\.__instanceId !== "string"\) return null;[\s\S]{0,260}?return enqueueForWorker\(supabase, \{ \.\.\.opts, args: own\.args \}/,
+	);
+	// A session start no page could open: the own machine before the "no cloud editor" refusal.
+	const start = relay.slice(relay.indexOf("async function sessionStartWithoutPage"), relay.indexOf("async function cloudEditorRefusesUser"));
+	assert.ok(start.indexOf("holdForOwnCloud(") > 0 && start.indexOf("holdForOwnCloud(") < start.indexOf("isContainerFallbackEnabled()"));
+	assert.match(start, /host: own\.args\.__instanceId,\n\t\t\targs: own\.args,/);
+	assert.match(relay, /const start = named\?\.host \? named : pageless\?\.host \? \{ host: pageless\.host, args: pageless\.args \} : null;/);
+	// A parked session that lives on the machine asks it to start.
+	assert.match(relay, /if \(session\.surface === "worker"\) \{\n\t\tawait nudgeWorkerOnline\(opts, session\);[\s\S]{0,160}?await wakeOwnCloudOf\(supabase, opts\.userId\)\.catch\(\(\) => \{\}\);/);
+	const own = readFileSync(join(process.cwd(), "lib/fleet/own-cloud.ts"), "utf8");
+	assert.match(own, /export async function wakeOwnCloudOf[\s\S]{0,260}?if \(!picked \|\| \(picked\.machine && ownCloudMachineUp\(picked\.machine, now\)\)\) return false;/);
+});

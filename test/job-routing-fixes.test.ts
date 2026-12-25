@@ -97,7 +97,7 @@ test("cloud-only requests cannot land on the user's tab", () => {
 		relay,
 		/enqueueOnBrowserEditor\(supabase, opts\);\s*if \(onEditor\) return onEditor;[\s\S]{0,400}__workerOnly === true\)\s*\{\s*throw new McpToolError/,
 	);
-	assert.match(relay, /const start = await sessionStartHost\(supabase, opts\);\s*const host = start\?\.host \?\? null;/);
+	assert.match(relay, /const named = await sessionStartHost\(supabase, opts\);\s*const pageless = named\?\.host \? null : await sessionStartWithoutPage\(supabase, opts\);\s*const start = [^\n]*\n\s*const host = start\?\.host \?\? null;/);
 	const claim = read("app/api/mcp/jobs/route.ts");
 	assert.match(claim, /args\.__workerOnly === true && body\.worker === false/);
 	assert.match(read("packages/actioneditor-editor/services/mcp-relay-client.ts"), /worker: isSaladWorker\(\),/);

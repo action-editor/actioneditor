@@ -120,7 +120,7 @@ test("the app marks the job and runs it in the page as its own job, with the pas
 	assert.match(bridge, /return await withRelayJob\(job\.jobId, \(\) => withJobKey\(job\.ownKey \?\? null, \(\) => handler\(job\.args \?\? \{\}, report\)\)\);/);
 	// The page keeps the job's latest line where the controller reads it, and drops it when the job ends.
 	assert.match(bridge, /lines\[job\.jobId\] = \{[^\n]*progress: shown \};/);
-	assert.match(bridge, /finally \{\s*delete lines\[job\.jobId\];/);
+	assert.match(bridge, /finally \{\s*engine\?\.clearWorkerTaskModels\(\);\s*delete lines\[job\.jobId\];/);
 	// The relay no longer starts a person's key job on the server; it queues for a page.
 	const relay = read("lib/mcp/relay.ts");
 	assert.doesNotMatch(relay, /ownKeyAnswersJob/);
@@ -193,7 +193,7 @@ test("a workflow's writing goes to the scope's editor machine when linked, and t
 	assert.match(actions, /if \(workflowKey && !workflowMachines\.render\) \{\s*const editor = pickBackends\(\["render"\], rows, deps\.runnable\);/);
 	const ownCloud = read("lib/fleet/own-cloud.ts");
 	assert.match(ownCloud, /\(kind === "box_chrome" \|\| kind === "box_chrome_light"\) &&\s*\(hasWorkflowKeyArg\(opts\.args\) \|\|/);
-	assert.match(ownCloud, /const servesJob =\s*keyedPage \|\|\s*ownTranscript \|\|\s*ownIndex \|\|\s*\(runnerKindsFor\(opts\.tool, opts\.args\)\.includes\(kind\) &&/);
+	assert.match(ownCloud, /const servesJob =\s*keyedPage \|\|\s*ownTranscript \|\|\s*ownIndex \|\|\s*ownStudio \|\|\s*\(runnerKindsFor\(opts\.tool, opts\.args\)\.includes\(kind\) &&/);
 	const relay = read("lib/mcp/relay.ts");
 	assert.doesNotMatch(relay, /if \(!hasWorkflowKeyArg\(args\)\) \{\n\t+const held/);
 	assert.match(relay, /\t\t\tconst held = await holdForOwnCloud\(supabase, \{/);

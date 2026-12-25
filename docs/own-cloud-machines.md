@@ -40,6 +40,22 @@ A Space shows "Runtime error" and stays down when its worker exits, so the worke
 
 Translation is not a queued job: the server calls a box's `/control/translate`. A Space sends its own address (`https://$SPACE_HOST`) when it links; it is kept as the connection's `wake_url`, never in `worker_instances.control_url`, so fleet-wide calls (public page renders, the monitor's pings) never reach it. `translateOnFleet` asks the caller's own Space first (`ownCloudControlTargets`, 115 s for a first model load), then our boxes as before. A Modal app or RunPod pod has no public control address, so their owners translate on our boxes.
 
+### Work that has nowhere else to run
+
+Each of these is sent to the machine only when the person has no tab open that could run it, and is held and the machine woken like any other of its jobs. None reaches a box of ours.
+
+| Work | When | Where it is decided |
+|---|---|---|
+| An edit, a render, a new editor session | no editor is up for it | `lib/mcp/relay.ts` `enqueueOnBrowserEditor`, `sessionStartWithoutPage`; a parked session there wakes it (`wakeOwnCloudOf`) |
+| A search of sentence windows, a compare, a describe, a layout check (also the one written after a render) | the site has no cloud worker | `lib/fleet/own-machine-index.ts` `OWN_MACHINE_ASK_TOOLS`; `relay.ts` `ownMachineAsk`; `lib/mcp/vision-tab-route.ts` `ownMachineRowArgs` |
+| Card meaning vectors | always (never a box of ours) | `relay.ts` `ownMachineCards` |
+| A room, bake, product model, picture, picture edit, clip, talking scene or interview for the person's Hugging Face GPU studio | the account holds a Hugging Face sign-in; the page only sends the requests | `lib/fleet/own-machine-studio.ts`; `relay.ts` `studioOnOwnMachine` |
+| Clip ideas and social copy with no AI key | the site has no cloud worker; the page loads the 4B on the processor for the job | `lib/fleet/own-machine-language.ts`; `app/(embeds)/worker/worker-bridge.ts` `runJob` |
+
+`director_ask` is not sent: a box's controller steps it against a 9B, and no page runs it. A picture, edit, clip or talking scene that nothing at all can run is refused at once (`relay.ts` `nothingCanGenerate`).
+
+The database's copy of the lane table (`mcp_job_runner_kinds_for`) lists none of this: a box's page claims by the job's stamps while its family is on the first claim path (`JOB_CLAIM_V2_FAMILIES`).
+
 ## Hugging Face needs PRO
 
 Since late 2026 Hugging Face creates Docker and Gradio Spaces only for PRO ($9/month) or team accounts; free accounts get static Spaces only (seen on huggingface.co/new-space, 2026-12-04). CPU Basic (2 vCPU, 16 GB) stays free hardware for a PRO account. The Settings card says so.

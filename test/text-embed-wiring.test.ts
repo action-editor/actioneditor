@@ -251,8 +251,8 @@ test("text-embed is a tab family of its own: sized, registered, labelled, and le
 	// Offered to a tab only, and never claimed by a box's page.
 	const editorList = client.slice(client.indexOf("const EDITOR_VISION_TOOLS = new Set(["), client.indexOf("/** The box a vision job is stamped for"));
 	assert.ok(editorList.includes('"source_index_segments"') && !editorList.includes("source_embed_cards"));
-	assert.match(client, /if \(job\.tool === "source_embed_cards" && job\.args\?\.__browserIndex !== true\) return false;/);
-	assert.match(client, /if \(job\.tool === "source_embed_cards" && isSaladWorker\(\)\) return false;/);
+	assert.match(client, /if \(job\.tool === "source_embed_cards" && job\.args\?\.__browserIndex !== true && !ownMachineCards\(job\)\) return false;/);
+	assert.match(client, /if \(job\.tool === "source_embed_cards" && isSaladWorker\(\) && !ownMachineCards\(job\)\) return false;/);
 });
 
 test("a tab asks for the model within its budget, never on a phone or a box's headless page", () => {

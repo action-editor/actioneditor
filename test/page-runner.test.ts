@@ -779,7 +779,7 @@ test("the relay, the scheduler, the tab and the poll read the same rules", () =>
 	// A session start is placed before its row exists, so a refusal leaves none behind.
 	assert.match(
 		relay,
-		/const start = await sessionStartHost\(supabase, opts\);\s*const host = start\?\.host \?\? null;\s*startedOnCloudNote = host \? null : await sessionStartWithoutPage\(supabase, opts\);\s*pinnedSession = await openEditorSession\(/,
+		/const named = await sessionStartHost\(supabase, opts\);\s*const pageless = named\?\.host \? null : await sessionStartWithoutPage\(supabase, opts\);\s*const start = [^\n]*\n\s*const host = start\?\.host \?\? null;\s*startedOnCloudNote = pageless\?\.note \?\? null;\s*pinnedSession = await openEditorSession\(/,
 	);
 	// Every early plan refusal asks the gate's question, own box included.
 	assert.equal(relay.match(/await cloudEditorRefusesUser\(supabase, opts\)/g)?.length, 3);

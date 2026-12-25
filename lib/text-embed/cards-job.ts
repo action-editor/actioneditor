@@ -1,10 +1,12 @@
 /**
  * The card meaning job, `source_embed_cards`: card texts in, snowflake-arctic-embed-m-v2.0
  * vectors out (lib/text-embed/shared/multilingual.ts), and nothing else. It
- * runs only in a tab of the person's own
- * (packages/actioneditor-editor/services/browser-text-embed/cards.ts): our
- * boxes make no vectors and the server makes none, so the relay shows the job
- * to no box and to no editor box's Chrome (lib/mcp/relay.ts).
+ * runs in a tab of the person's own
+ * (packages/actioneditor-editor/services/browser-text-embed/cards.ts), or, with
+ * no such tab open, in the page of a cloud machine of their own
+ * (lib/fleet/own-machine-index.ts). Our boxes make no vectors and the server
+ * makes none, so the relay shows the job to no box of ours and to no editor
+ * box's Chrome (lib/mcp/relay.ts).
  *
  * Nothing here reads the database or keeps a vector. A caller builds the
  * card texts and queues jobs with embedCardsJobArgs; a writer reads a

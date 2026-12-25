@@ -1,0 +1,28 @@
+/**
+ * Clip ideas and social copy on a person's own cloud machine with no AI key of their own.
+ *
+ * These two run whole in an editor page (workers/ai-image-video/src/page-language-job.mjs).
+ * Our boxes answer them with the 9B; a person's own key answers them on any page
+ * (lib/fleet/scheduler.ts keyedPageLanguageJob). With neither, and nowhere else to run (this
+ * site has no cloud worker and no tab of theirs holds a big enough model), the job goes to the
+ * person's own machine and its page loads the Qwen 3.5 4B on the processor for this job
+ * (lib/llm/backends/model-catalog.ts, about 2.7 GB, the small-memory settings a 4 GiB wasm heap
+ * needs). The 0.6B a CPU machine keeps loaded is under the floor for this writing
+ * (SOCIAL_BROWSER_MIN_BILLION), so it is never used for it. A processor is slow at this: the
+ * job is given hours, not minutes.
+ *
+ * director_ask is not here: the box's controller steps it against a 9B, and no page runs it.
+ */
+
+/** Set on the job by lib/mcp/relay.ts. */
+export const OWN_MACHINE_LANGUAGE_ARG = "__ownMachineLanguage";
+
+/** The model the page loads for such a job (a catalog id, wllama). */
+export const OWN_MACHINE_LANGUAGE_MODEL = "qwen3.5-4b";
+
+export const OWN_MACHINE_LANGUAGE_TOOLS: readonly string[] = ["clip_generate_ideas", "generate_social_meta"];
+
+/** The job is clip ideas or social copy sent to the person's own machine to answer with its own model. */
+export function isOwnMachineLanguageJob(tool: string | null | undefined, args: Record<string, unknown> | null | undefined): boolean {
+	return typeof tool === "string" && OWN_MACHINE_LANGUAGE_TOOLS.includes(tool) && args?.[OWN_MACHINE_LANGUAGE_ARG] === true;
+}

@@ -16,6 +16,7 @@
  * same TRELLIS bake, then the worker's built-in biped rig + visemes.
  */
 
+import { isOwnMachineStudioJob } from "./own-machine-studio";
 import { namesExternalProvider } from "../generators/external-marker";
 import { type ImageFamily, machineFamily } from "./image-family";
 import { PRESENCE_WINDOW_MS, type FeatureStatus, type JobClass, type MachineView } from "./types";
@@ -316,6 +317,8 @@ export function shouldStampComfyJob(
 	args: Record<string, unknown> = {},
 ): boolean {
 	if (!isComfyTool(tool)) return false;
+	// Handed to the person's own machine's page, which sends it to their Hugging Face studio.
+	if (isOwnMachineStudioJob(tool, args)) return false;
 	// A person's own AI account (HeyGen, Higgsfield) makes it: no box of ours, so no Comfy stamp.
 	if (namesExternalProvider(args)) return false;
 	const provider = String(args.provider ?? "").trim().toLowerCase();
@@ -548,6 +551,8 @@ export function occupancyClassForTool(
 	// A job on a person's own AI account occupies no box. It is never queued for one, so the
 	// class is only ever asked by mistake; the answer is the one that reserves no GPU.
 	if (namesExternalProvider(args)) return chromeClass(args);
+	// The person's own machine's page sends it to their Hugging Face studio: a page seat, no GPU of ours.
+	if (isOwnMachineStudioJob(tool, args)) return chromeClass(args);
 	if (isQwen38TextTool(tool)) return "llm_interactive";
 	if (isChromeIndexJob(tool, args)) return "chrome_interactive";
 	if (isSidecarTool(tool, args)) return "chrome_background";
@@ -582,6 +587,7 @@ export function jobClassFor(
 ): JobClass {
 	// As in occupancyClassForTool: a person's own AI account makes it, no box does.
 	if (namesExternalProvider(args)) return chromeClass(args);
+	if (isOwnMachineStudioJob(tool, args)) return chromeClass(args);
 	if (isQwen38TextTool(tool)) return "llm_interactive";
 	if (isChromeIndexJob(tool, args)) return "chrome_interactive";
 	if (isSidecarTool(tool, args)) return "chrome_background";

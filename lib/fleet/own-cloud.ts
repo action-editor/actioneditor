@@ -24,7 +24,9 @@ import { decryptMachineKey } from "@/lib/gpu/machine-connection";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { laneForTool, runnerKindForMachine, runnerKindsFor, type RunnerKind } from "@/lib/mcp/job-lanes";
 import { EDITOR_VISION_STAMP, EDITOR_VISION_STAMP_AT } from "./editor-vision-fallback";
-import { isOwnMachineIndexJob } from "./own-machine-index";
+import { isOwnMachineJob } from "./own-machine-index";
+import { isOwnMachineLanguageJob } from "./own-machine-language";
+import { isOwnMachineStudioJob } from "./own-machine-studio";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import {
 	holdArgs,
@@ -159,18 +161,24 @@ export async function holdForOwnCloud(
 	const keyedPage =
 		(opts.tool === "clip_generate_ideas" || opts.tool === "generate_social_meta") &&
 		(kind === "box_chrome" || kind === "box_chrome_light") &&
-		(hasWorkflowKeyArg(opts.args) || (kind === "box_chrome_light" && (await ownKeyAnswersTool(supabase as never, opts.userId, opts.tool))));
+		(hasWorkflowKeyArg(opts.args) ||
+			// Sent here to answer with the page's own model (own-machine-language.ts).
+			isOwnMachineLanguageJob(opts.tool, opts.args) ||
+			(kind === "box_chrome_light" && (await ownKeyAnswersTool(supabase as never, opts.userId, opts.tool))));
 	// A transcript on a person's own light Space: its page loads Whisper as a tab does, so the
 	// CPU tier runs it (scheduler.ts ownLightTakesTranscript), for its owner only.
 	const ownTranscript = kind === "box_chrome_light" && isSaladTranscribeTool(opts.tool);
 	// A room or bake only for a Space that reported Blender (studio-space-blender.md stage 4); one
 	// without it would hold work for minutes that it can never run.
-	// The index or who-is-talking the person sent here by name (own-machine-index.ts): any tier's page.
-	const ownIndex = (kind === "box_chrome" || kind === "box_chrome_light") && isOwnMachineIndexJob(opts.tool, opts.args);
+	// The index, who-is-talking or one of the four asks sent here by name (own-machine-index.ts): any tier's page.
+	const ownIndex = (kind === "box_chrome" || kind === "box_chrome_light") && isOwnMachineJob(opts.tool, opts.args);
+	// A held studio job (own-machine-studio.ts): the page only sends requests, so any tier's does.
+	const ownStudio = (kind === "box_chrome" || kind === "box_chrome_light") && isOwnMachineStudioJob(opts.tool, opts.args);
 	const servesJob =
 		keyedPage ||
 		ownTranscript ||
 		ownIndex ||
+		ownStudio ||
 		(runnerKindsFor(opts.tool, opts.args).includes(kind) &&
 			(laneForTool(opts.tool, opts.args) !== "blender" || (await ownCloudRunsBlender(supabase, opts.userId))));
 	if (!shouldHoldForOwnCloud({ args: opts.args, servesJob })) return null;
@@ -180,6 +188,17 @@ export async function holdForOwnCloud(
 	// The machine's page claims a vision job only when it is stamped for that machine.
 	if (ownIndex) Object.assign(held, { [EDITOR_VISION_STAMP]: picked.conn.instanceId, [EDITOR_VISION_STAMP_AT]: now });
 	return { args: held, host: picked.conn.host, up };
+}
+
+/**
+ * Asks the person's own cloud machine to start when it is down (at most once a minute,
+ * wakeOwnCloud): for work already pinned to it, such as an editor session that lives there.
+ * False when they have none or it is up.
+ */
+export async function wakeOwnCloudOf(supabase: ServiceClient, userId: string, now = Date.now()): Promise<boolean> {
+	const picked = await pickConnection(supabase, userId, now);
+	if (!picked || (picked.machine && ownCloudMachineUp(picked.machine, now))) return false;
+	return (await wakeOwnCloud(supabase, picked.conn, now)).woke;
 }
 
 /**
