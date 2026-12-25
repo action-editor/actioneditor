@@ -192,6 +192,11 @@
 		"upgradeToKeep": "Passez à un forfait supérieur pour garder {features}.",
 		"stays": "Vos fichiers, pipelines partagés et connexions restent.",
 		"upgrade": "Changer de forfait",
-		"dismiss": "Ignorer"
+		"dismiss": "Ignorer",
+		"losing": {
+			"teamStorage": "les 100 Go de stockage partagé de l'équipe",
+			"teamSocialAccounts": "les 20 comptes sociaux de l'équipe sur chaque plateforme",
+			"storageBeyondFree": "le stockage au-delà de 500 Mo"
+		}
 	}
 }

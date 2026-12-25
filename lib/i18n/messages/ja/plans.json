@@ -192,6 +192,11 @@
 		"upgradeToKeep": "{features} を使い続けるにはアップグレードしてください。",
 		"stays": "ファイル、共有パイプライン、接続はそのまま残ります。",
 		"upgrade": "アップグレード",
-		"dismiss": "閉じる"
+		"dismiss": "閉じる",
+		"losing": {
+			"teamStorage": "チーム共有の 100 GB のストレージ",
+			"teamSocialAccounts": "各プラットフォームでのチームの 20 個のソーシャルアカウント",
+			"storageBeyondFree": "500 MB を超えるストレージ"
+		}
 	}
 }

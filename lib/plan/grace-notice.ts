@@ -7,13 +7,19 @@
 import { type GraceReason, isGraceActive } from "@/lib/plan/entitlement-grace";
 import { type Feature, TEAM_GRANTS } from "@/lib/plan/grants";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { FEATURE_COPY } from "@/lib/plan/upgrade-offers";
+
+/**
+ * One thing the account loses: a plan feature, or a limit the plan lifted.
+ * The banner names it in the reader's language (plans.featureUpgrade.featureCopy
+ * for a feature, plans.graceBanner.losing for a limit), so no wording is made here.
+ */
+export type GraceLoss = { feature: Feature } | { limit: "teamStorage" | "teamSocialAccounts" | "storageBeyondFree" };
 
 export interface PlanGraceNotice {
 	reason: GraceReason;
 	graceUntil: string;
-	/** What stops at the end of the month, as phrases for a list. */
-	losing: string[];
+	/** What stops at the end of the month, in the order the banner lists it. */
+	losing: GraceLoss[];
 	/** The feature whose upgrade prompt brings it all back. */
 	upgradeFeature: Feature;
 }
@@ -36,14 +42,14 @@ export function graceNoticeFromRow(
 		...(Array.isArray(row.features) ? row.features : []),
 		...(Array.isArray(row.permanent_features) ? row.permanent_features : []),
 	]);
-	const losing: string[] = [];
+	const losing: GraceLoss[] = [];
 	if (reason === "team_ended") {
 		for (const f of TEAM_GRANTS.features) {
-			if (!kept.has(f)) losing.push(FEATURE_COPY[f].title);
+			if (!kept.has(f)) losing.push({ feature: f });
 		}
-		losing.push("the team's shared 100 GB of storage", "the team's 20 social accounts on each platform");
+		losing.push({ limit: "teamStorage" }, { limit: "teamSocialAccounts" });
 	} else if (!kept.has("cloud_compute")) {
-		losing.push(FEATURE_COPY.cloud_compute.title, "storage beyond 500 MB");
+		losing.push({ feature: "cloud_compute" }, { limit: "storageBeyondFree" });
 	}
 	return {
 		reason,

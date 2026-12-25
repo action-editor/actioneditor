@@ -192,6 +192,11 @@
 		"upgradeToKeep": "Upgrade to keep {features}.",
 		"stays": "Your files, shared pipelines and connections stay.",
 		"upgrade": "Upgrade",
-		"dismiss": "Dismiss"
+		"dismiss": "Dismiss",
+		"losing": {
+			"teamStorage": "the team's shared 100 GB of storage",
+			"teamSocialAccounts": "the team's 20 social accounts on each platform",
+			"storageBeyondFree": "storage beyond 500 MB"
+		}
 	}
 }

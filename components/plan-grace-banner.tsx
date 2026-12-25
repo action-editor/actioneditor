@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
+import type { GraceLoss } from "@/lib/plan/grace-notice";
 import type { Feature } from "@/lib/plan/grants";
-import { requestUpgrade } from "@/lib/plan/upgrade-offers";
+import { FEATURE_COPY, requestUpgrade } from "@/lib/plan/upgrade-offers";
 
 const DAY_MS = 86_400_000;
 
@@ -26,10 +27,11 @@ export function PlanGraceBanner({
 }: {
 	reason: "team_ended" | "plan_ended";
 	graceUntil: string;
-	losing: string[];
+	losing: GraceLoss[];
 	upgradeFeature: Feature;
 }) {
 	const t = useTranslations("plans.graceBanner");
+	const tFeature = useTranslations("plans.featureUpgrade");
 	const format = useFormatter();
 	const daysLeft = Math.max(0, Math.ceil((Date.parse(graceUntil) - Date.now()) / DAY_MS));
 	const key = `ec:grace-dismissed:${graceUntil}:${stage(daysLeft)}`;
@@ -43,6 +45,12 @@ export function PlanGraceBanner({
 	}, [key]);
 	if (hidden) return null;
 
+	// Each loss in the reader's language; a feature with no message yet keeps its English name.
+	const lost = losing.map((loss) => {
+		if ("limit" in loss) return t(`losing.${loss.limit}`);
+		const key = `featureCopy.${loss.feature}.title`;
+		return tFeature.has(key as never) ? tFeature(key as never) : FEATURE_COPY[loss.feature].title;
+	});
 	const title = reason === "team_ended" ? t("teamEnded") : t("planEnded");
 	const keep =
 		daysLeft <= 1
@@ -55,7 +63,7 @@ export function PlanGraceBanner({
 		>
 			<p className="text-1 text-text-secondary">
 				<span className="font-semibold text-text-primary">{title}</span> {keep}
-				{losing.length > 0 ? ` ${t("upgradeToKeep", { features: format.list(losing, { type: "conjunction" }) })}` : ""}{" "}
+				{lost.length > 0 ? ` ${t("upgradeToKeep", { features: format.list(lost, { type: "conjunction" }) })}` : ""}{" "}
 				{t("stays")}
 			</p>
 			<div className="flex items-center gap-2">

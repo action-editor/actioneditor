@@ -152,7 +152,9 @@ test("the phone gate: a guest's phone runs what its browser can hold and is told
 		const events: Event[] = [];
 		assert.equal(withDevice({ ...iphone, events }, () => phoneNeedsCloud("whisper")), true);
 		assert.equal(events.length, 0, "the sign-up prompt does not open on its own");
-		await tick();
+		// The notice arrives after a lazy import: wait for it, not for a fixed time (a busy
+		// machine can take longer than one tick).
+		for (let i = 0; i < 100 && !notices().some((n) => n.title === whisperLine); i++) await tick();
 		const notice = notices().find((n) => n.title === whisperLine);
 		assert.ok(notice, "a notice names the model and both sizes");
 		assert.equal(notice?.message, CLOUD_OPTION_LINE);

@@ -84,9 +84,10 @@ test("team notice lists what the team loses", () => {
 	assert.ok(n);
 	assert.equal(n.reason, "team_ended");
 	assert.equal(n.upgradeFeature, "team_share");
-	assert.ok(n.losing.includes("AI image and video generation"));
-	assert.ok(n.losing.some((l) => l.includes("100 GB")));
-	assert.ok(n.losing.some((l) => l.includes("20 social accounts on each platform")));
+	// Keys, not wording: the banner names each one in the reader's language (test/plan-grace-notice.test.ts).
+	assert.ok(n.losing.some((l) => "feature" in l && l.feature === "comfy"));
+	assert.ok(n.losing.some((l) => "limit" in l && l.limit === "teamStorage"));
+	assert.ok(n.losing.some((l) => "limit" in l && l.limit === "teamSocialAccounts"));
 });
 
 test("no notice outside a grace month", () => {
@@ -98,7 +99,7 @@ test("no notice outside a grace month", () => {
 test("plan notice offers cloud processing", () => {
 	const n = graceNoticeFromRow(noticeRow({ grace_reason: "plan_ended" }), NOW);
 	assert.equal(n?.upgradeFeature, "cloud_compute");
-	assert.ok(n?.losing.includes("cloud processing"));
+	assert.ok(n?.losing.some((l) => "feature" in l && l.feature === "cloud_compute"));
 });
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");

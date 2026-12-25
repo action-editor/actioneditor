@@ -192,6 +192,11 @@
 		"upgradeToKeep": "Faça upgrade para manter {features}.",
 		"stays": "Seus arquivos, pipelines compartilhados e conexões continuam.",
 		"upgrade": "Fazer upgrade",
-		"dismiss": "Dispensar"
+		"dismiss": "Dispensar",
+		"losing": {
+			"teamStorage": "os 100 GB de armazenamento compartilhado da equipe",
+			"teamSocialAccounts": "as 20 contas sociais da equipe em cada plataforma",
+			"storageBeyondFree": "o armazenamento acima de 500 MB"
+		}
 	}
 }

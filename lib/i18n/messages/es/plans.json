@@ -192,6 +192,11 @@
 		"upgradeToKeep": "Mejora tu plan para conservar {features}.",
 		"stays": "Tus archivos, pipelines compartidos y conexiones se quedan.",
 		"upgrade": "Mejorar plan",
-		"dismiss": "Descartar"
+		"dismiss": "Descartar",
+		"losing": {
+			"teamStorage": "los 100 GB de almacenamiento compartido del equipo",
+			"teamSocialAccounts": "las 20 cuentas sociales del equipo en cada plataforma",
+			"storageBeyondFree": "el almacenamiento por encima de 500 MB"
+		}
 	}
 }

@@ -908,6 +908,10 @@ test("Generate, real store: the template on screen is saved before the run reads
 				templateIds: [PLAIN, GRAPHICS, ""],
 				onStatus: (m) => statuses.push(m),
 			});
+			// The save reaches the queue after two lazy imports. Let the render go only once it has
+			// said it is waiting: a fixed 50 ms is not enough on a busy machine, and a render let go
+			// early is one the save never had to wait for.
+			for (let i = 0; i < 250 && statuses.length === 0; i++) await new Promise((r) => setTimeout(r, 20));
 			await new Promise((r) => setTimeout(r, 50));
 			assert.equal(hostSaves.length, 0, "not while the render has the store");
 			finish();

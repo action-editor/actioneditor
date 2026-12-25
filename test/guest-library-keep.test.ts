@@ -19,6 +19,14 @@ installMemoryIndexedDb();
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
+/**
+ * Waits for work the store starts and does not await (a blob delete after a media delete), up to
+ * 5 s. A fixed wait fails when the machine is busy; this returns as soon as `done` says so.
+ */
+async function until(done: () => Promise<boolean>): Promise<void> {
+	for (let i = 0; i < 250 && !(await done()); i++) await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
 const META = { duration: 2, width: 64, height: 64, frameRate: 30, codec: "h264", sampleRate: 0, channels: 0 };
 
 interface TestItem {
@@ -423,6 +431,8 @@ test("a guest's sweep keeps the blobs files on This computer are and frees the r
 		await quietly(async () => {
 			await useProjectStore.getState().deleteMedia("del-kept");
 			await useProjectStore.getState().deleteMedia("del-plain");
+			await until(async () => (await loadMediaBlob("del-plain")) === null);
+			// del-kept's delete was asked for first, so it has been decided by now too.
 			await settle();
 		});
 		assert.equal(useProjectStore.getState().project.mediaLibrary.items.length, 0);

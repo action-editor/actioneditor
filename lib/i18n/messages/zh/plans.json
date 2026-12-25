@@ -192,6 +192,11 @@
 		"upgradeToKeep": "升级以保留{features}。",
 		"stays": "你的文件、共享的流水线和连接都会保留。",
 		"upgrade": "升级",
-		"dismiss": "关闭"
+		"dismiss": "关闭",
+		"losing": {
+			"teamStorage": "团队共享的 100 GB 存储空间",
+			"teamSocialAccounts": "团队在每个平台上的 20 个社交账号",
+			"storageBeyondFree": "超过 500 MB 的存储空间"
+		}
 	}
 }

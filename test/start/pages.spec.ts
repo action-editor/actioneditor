@@ -50,6 +50,37 @@ test("/ opens the guest editor, and /guest is the same page", async ({ page }) =
 	await expect(page).toHaveTitle(/Action Editor/);
 });
 
+// WCAG 2.4.1. A link that only renders is not enough: one that scrolls without moving focus
+// leaves the next Tab back in the toolbar, so the test follows the whole path.
+test("the first Tab stop is Skip to main content, and it moves focus past the toolbar into the editor", async ({ page }) => {
+	const errors: string[] = [];
+	expect(await open(page, "/guest", errors)).toBe(200);
+	await expect(page.getByRole("button", { name: /add track/i })).toBeVisible({ timeout: 60_000 });
+
+	await page.keyboard.press("Tab");
+	const skip = page.getByRole("link", { name: "Skip to main content" });
+	await expect(skip).toBeFocused();
+	await expect(skip).toBeVisible();
+
+	await page.keyboard.press("Enter");
+	const where = () =>
+		page.evaluate(() => {
+			const target = document.querySelector("[data-skip-target], #main-content");
+			const active = document.activeElement;
+			if (!target || !active) return "nothing";
+			if (active === target) return "target";
+			const position = target.compareDocumentPosition(active);
+			if (position & Node.DOCUMENT_POSITION_CONTAINED_BY) return "inside";
+			return position & Node.DOCUMENT_POSITION_FOLLOWING ? "after" : "before";
+		});
+	await expect.poll(where).toBe("target");
+
+	// The next Tab goes on from the main area, not back to the top of the page.
+	await page.keyboard.press("Tab");
+	expect(["inside", "after"]).toContain(await where());
+	expect(errors).toEqual([]);
+});
+
 // Where /app sends a visitor who is not signed in is the workspace route's choice
 // (src/routes/workspace/route.tsx): the guest editor while guests are on, as in the build as it ships.
 test("a signed-in address opens the guest editor for a visitor who is not signed in", async ({ page }) => {

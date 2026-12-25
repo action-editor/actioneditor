@@ -192,6 +192,11 @@
 		"upgradeToKeep": "Passa a un piano superiore per mantenere {features}.",
 		"stays": "I tuoi file, le pipeline condivise e le connessioni restano.",
 		"upgrade": "Cambia piano",
-		"dismiss": "Ignora"
+		"dismiss": "Ignora",
+		"losing": {
+			"teamStorage": "i 100 GB di spazio condiviso del team",
+			"teamSocialAccounts": "i 20 account social del team su ogni piattaforma",
+			"storageBeyondFree": "lo spazio oltre 500 MB"
+		}
 	}
 }
