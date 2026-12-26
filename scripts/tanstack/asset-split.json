@@ -4,6 +4,8 @@
 		"action-editor-logo.png",
 		"action-editor-logo-dark.png",
 		"action-editor-mark.png",
+		"favicon.ico",
+		"icon.svg",
 		".well-known/**",
 		"action-editor-demo/**",
 		"landing/**",

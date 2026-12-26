@@ -168,8 +168,8 @@
 		},
 		{
 			"path": "generated/speech-g2p/speech-g2p.js",
-			"size": 580200,
-			"sha256": "71eedd9b99f3b63c7e9784b25166e1a8d8f6a71918a140d581d39cb99bb416f5"
+			"size": 584096,
+			"sha256": "41c40fe55deb5e8adfd76270bcbb0b9910eb52fa2cfa6ec86633ff2d7080f0d7"
 		},
 		{
 			"path": "graphics-previews/arrow_pointer.gif",
