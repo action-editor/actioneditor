@@ -122,13 +122,14 @@ export function ownCloudRunnerKind(conn: OwnCloudConnection, machine: MachineVie
 	return "box_chrome_light";
 }
 
-/** Order: a machine that is up, then RunPod (GPU), then the rest. */
+/** Order: a machine that is up, then RunPod (GPU), then the rest. `only` leaves one machine to pick. */
 async function pickConnection(
 	supabase: ServiceClient,
 	userId: string,
 	now: number,
+	only?: string | null,
 ): Promise<{ conn: OwnCloudConnection; machine: MachineView | null } | null> {
-	const conns = (await listOwnCloudConnections(supabase, userId)).filter((c) => c.enabled);
+	const conns = (await listOwnCloudConnections(supabase, userId)).filter((c) => c.enabled && (!only || c.instanceId === only));
 	if (conns.length === 0) return null;
 	const withMachines = await Promise.all(
 		conns.map(async (conn) => ({ conn, machine: await loadOwnCloudMachine(supabase, conn.instanceId) })),
@@ -146,13 +147,14 @@ async function pickConnection(
  * Called when the relay hands a job to the worker with no box chosen. If the
  * user has an own cloud machine that can run it, returns the args holding it
  * for that machine and wakes the machine; otherwise null (nothing changes).
+ * `on`: hold it for this machine of theirs or none (the one their last job ran on).
  */
 export async function holdForOwnCloud(
 	supabase: ServiceClient,
-	opts: { userId: string; tool: string; args: Record<string, unknown> },
+	opts: { userId: string; tool: string; args: Record<string, unknown>; on?: string | null },
 	now = Date.now(),
 ): Promise<{ args: Record<string, unknown>; host: OwnCloudHost; up: boolean; kind: RunnerKind } | null> {
-	const picked = await pickConnection(supabase, opts.userId, now);
+	const picked = await pickConnection(supabase, opts.userId, now, opts.on);
 	if (!picked) return null;
 	const kind = ownCloudRunnerKind(picked.conn, picked.machine);
 	// Clip ideas or social copy on a HighLevel workflow's key, or on the person's own key, need

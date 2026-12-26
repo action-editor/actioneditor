@@ -232,3 +232,101 @@ test("with no editor up, an edit, a render or a session start is held for the pe
 	const own = readFileSync(join(process.cwd(), "lib/fleet/own-cloud.ts"), "utf8");
 	assert.match(own, /export async function wakeOwnCloudOf[\s\S]{0,260}?if \(!picked \|\| \(picked\.machine && ownCloudMachineUp\(picked\.machine, now\)\)\) return false;/);
 });
+
+const SPACE = ownCloudInstanceId("hf_space", "u1");
+const POD = ownCloudInstanceId("runpod", "u1");
+
+/**
+ * Sends jobs through the relay right after this person had one of every kind on `lastOn`, with a
+ * stand-in for the database, and returns each row queued with the note its caller gets.
+ */
+async function sendAfterWorkOn(lastOn: string, connected: string[], jobs: [string, Record<string, unknown>][]) {
+	const before = { fetch: globalThis.fetch, url: process.env.PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
+	const seen = new Date().toISOString();
+	const tables: Record<string, Record<string, unknown>[]> = {
+		worker_user_assignments: ["chrome_interactive", "chrome_background", "llm_interactive"].map((job_class) => ({
+			user_id: "u1",
+			instance_id: lastOn,
+			occupying: true,
+			assigned_at: seen,
+			last_served_at: seen,
+			job_class,
+		})),
+		own_cloud_connections: connected.map((id) => ({ user_id: "u1", host: id === POD ? "runpod" : "hf_space", instance_id: id, enabled: true })),
+		worker_instances: connected.map((id) => ({
+			instance_id: id,
+			provider: id === POD ? "runpod" : "hf_space",
+			status: "ready",
+			enabled: true,
+			last_seen_at: seen,
+			llm_tier: id === POD ? "9b" : "gemma270m",
+			image_family: "browser-editor",
+			dedicated_user_id: "u1",
+		})),
+	};
+	const out: { args: Record<string, unknown>; instanceId: unknown; note: string }[] = [];
+	const reply = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+	process.env.PUBLIC_SUPABASE_URL = "http://db.test";
+	process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = new URL(input instanceof Request ? input.url : String(input));
+		const table = url.pathname.split("/").pop() ?? "";
+		if (table === "mcp_jobs" && init?.method === "POST") {
+			const row = JSON.parse(String(init.body)) as { args: Record<string, unknown>; instance_id: unknown };
+			out.push({ args: row.args, instanceId: row.instance_id, note: "" });
+			return reply({ id: `job-${out.length}` });
+		}
+		const only = url.searchParams.get("instance_id")?.replace(/^eq\./, "");
+		return reply((tables[table] ?? []).filter((row) => !only || only.startsWith("in.") || row.instance_id === only));
+	}) as typeof fetch;
+	try {
+		const { dispatchBrowserJob } = await import("../lib/mcp/relay");
+		for (const [tool, args] of jobs) {
+			const handle = (await dispatchBrowserJob({ userId: "u1", tool, args, claimTimeoutMs: 0 })) as { note?: string };
+			out[out.length - 1].note = handle.note ?? "";
+		}
+		// The offers to machines go out after the reply.
+		await new Promise((done) => setTimeout(done, 30));
+	} finally {
+		globalThis.fetch = before.fetch;
+		if (before.url === undefined) delete process.env.PUBLIC_SUPABASE_URL;
+		else process.env.PUBLIC_SUPABASE_URL = before.url;
+		if (before.key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+		else process.env.SUPABASE_SERVICE_ROLE_KEY = before.key;
+	}
+	return out;
+}
+
+const TRANSCRIPT: [string, Record<string, unknown>] = ["source_transcribe", { provider: "HighLevel", fileId: "f1", __workerOnly: true }];
+
+test("a job sent right after another on the person's own cloud machine is held for that machine, and the caller is told so", async () => {
+	const [job] = await sendAfterWorkOn(SPACE, [POD, SPACE], [TRANSCRIPT]);
+	assert.equal(job.instanceId, SPACE, "the machine their last job ran on, not the first of their machines");
+	assert.equal(job.args.__instanceId, SPACE);
+	assert.equal(typeof job.args[OWN_CLOUD_WAIT_ARG], "number", "given back when the machine goes away");
+	assert.match(job.note, /^Not started yet: waiting for your own cloud machine/);
+	// A machine they disconnected meanwhile keeps nothing.
+	const [gone] = await sendAfterWorkOn(SPACE, [], [TRANSCRIPT]);
+	assert.equal(gone.instanceId, null);
+	assert.equal(gone.args.__instanceId, undefined);
+});
+
+test("a job sent to the person's own cloud machine goes there, whatever box their last job ran on", async () => {
+	for (const lastOn of ["clore-1", SPACE]) {
+		const [ask, copy] = await sendAfterWorkOn(lastOn, [SPACE], [
+			["media_understand", { __ownMachineIndex: true }],
+			["generate_social_meta", { queueItemId: "q1", __ownMachineLanguage: true }],
+		]);
+		assert.equal(ask.args.__editorVision, SPACE, `after one on ${lastOn}: the stamp its page takes a picture job by`);
+		for (const job of [ask, copy]) {
+			assert.equal(job.instanceId, SPACE, `after one on ${lastOn}`);
+			assert.equal(typeof job.args[OWN_CLOUD_WAIT_ARG], "number");
+			assert.match(job.note, /^Not started yet: waiting for your own cloud machine/);
+		}
+	}
+	// Any other job still follows the box their last one ran on.
+	const [other] = await sendAfterWorkOn("clore-1", [SPACE], [TRANSCRIPT]);
+	assert.equal(other.instanceId, "clore-1");
+	assert.equal(other.args[OWN_CLOUD_WAIT_ARG], undefined);
+	assert.match(other.note, /^Queued on the cloud render worker/);
+});

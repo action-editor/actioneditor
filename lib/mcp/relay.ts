@@ -38,11 +38,11 @@ import type { MachineView } from "@/lib/fleet/types";
 import { ownersHeldToDedicated } from "@/lib/fleet/dedicated";
 import { ownMachinesDown, ownMachineTakes, runnersWaitMessage } from "@/lib/fleet/own-gpu";
 import { hasOwnCloud, holdForOwnCloud, wakeOwnCloudOf } from "@/lib/fleet/own-cloud";
-import { OWN_CLOUD_HOSTS, OWN_CLOUD_WAIT_ARG, ownCloudInstanceId } from "@/lib/fleet/own-cloud-hosts";
+import { isOwnCloudInstanceId, OWN_CLOUD_HOSTS, OWN_CLOUD_WAIT_ARG, ownCloudInstanceId } from "@/lib/fleet/own-cloud-hosts";
 import { QC_QUICK_ARG } from "@/lib/render/qc";
 import { isOwnMachineCardsJob, isOwnMachineJob, OWN_MACHINE_ASK_TOOLS, OWN_MACHINE_INDEX_ARG } from "@/lib/fleet/own-machine-index";
 import { isOwnMachineLanguageJob, OWN_MACHINE_LANGUAGE_ARG } from "@/lib/fleet/own-machine-language";
-import { OWN_MACHINE_STUDIO_ARG, OWN_MACHINE_STUDIO_GEN_TOOLS, OWN_MACHINE_STUDIO_TOOLS, studioJobRunsBeside } from "@/lib/fleet/own-machine-studio";
+import { isOwnMachineStudioJob, OWN_MACHINE_STUDIO_ARG, OWN_MACHINE_STUDIO_GEN_TOOLS, OWN_MACHINE_STUDIO_TOOLS, studioJobRunsBeside } from "@/lib/fleet/own-machine-studio";
 import {
 	liveOccupancyForUser,
 	loadMachines,
@@ -713,8 +713,11 @@ async function enqueueJob(
 		const cls = occupancyClassForTool(opts.tool, args);
 		const clientPin = requestedInstanceId(args);
 		const now = Date.now();
+		// Sent to the person's own cloud machine: the box their last job ran on has no say in it.
+		const sentToOwn =
+			isOwnMachineJob(opts.tool, args) || isOwnMachineLanguageJob(opts.tool, args) || isOwnMachineStudioJob(opts.tool, args);
 		const occupancy =
-			cls === "comfy_interactive" || !clientPin
+			!sentToOwn && (cls === "comfy_interactive" || !clientPin)
 				? await loadOccupancy(supabase, now)
 				: [];
 		const resolved = resolveWorkerEnqueuePin({
@@ -725,7 +728,12 @@ async function enqueueJob(
 			now,
 		});
 		Object.assign(args, resolved.args);
-		if (!resolved.pin) {
+		// Tied to the person's own cloud machine only because their last job ran there: held for that
+		// machine like any job sent to it, or not tied to it when it cannot do this one. The tie alone
+		// told them it was on our worker, left a picture job without the stamp the machine's page
+		// looks for, and nothing gave the job back when the machine went away.
+		const leasedOwn = !clientPin && isOwnCloudInstanceId(resolved.pin) ? resolved.pin : null;
+		if (!resolved.pin || leasedOwn) {
 			delete args.instanceId;
 			delete args.__instanceId;
 			// The user's own RunPod / Hugging Face / Modal machine takes it when it
@@ -735,6 +743,7 @@ async function enqueueJob(
 				userId: opts.userId,
 				tool: opts.tool,
 				args,
+				on: leasedOwn,
 			}).catch(() => null);
 			if (held) Object.assign(args, held.args);
 		}
