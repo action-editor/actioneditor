@@ -27,7 +27,7 @@ import {
 } from "./chrome-open-error.mjs";
 import { completeLlm, isLlmPinned, languageModeBlocked, llmBinariesPresent, llmWeightsPresent, setLlmWanted, stopLlm } from "./llm-runtime.mjs";
 import { isQwen38TextTool, runQwen38TextJob } from "./text-llm-job.mjs";
-import { isPageLanguageTool, runLanguageJobInPage, runsInPage } from "./page-language-job.mjs";
+import { createWritingLine, isPageLanguageTool, runLanguageJobInPage, runsInPage } from "./page-language-job.mjs";
 import { gpuGateStatus, whenGpuGateSettled } from "./gpu-gate.mjs";
 import {
 	browserEditorReady,
@@ -331,6 +331,9 @@ async function busyDrainIntervalMs(pool) {
 /** One drain tick, timed step by step so the next poll can report the slowest. */
 const idleExitState = { lastBusyAt: 0 };
 
+/** The clip ideas or social copy this machine's page is writing, on a person's own machine. */
+const writingLine = createWritingLine();
+
 /**
  * A user's own RunPod/Modal box stops itself when nothing has run for
  * WORKER_IDLE_EXIT_MS. Unset (Clore, Salad, AWS) = never.
@@ -340,7 +343,7 @@ async function maybeIdleExit(pool) {
 	if (!limitMs) return;
 	const chromeJobs = await pool.totalActiveJobs().catch(() => 1);
 	const busy =
-		pool.size() > 0 || chromeJobs > 0 || comfyBusy() || getLivestreamMode() === "live";
+		pool.size() > 0 || chromeJobs > 0 || writingLine.jobId !== null || comfyBusy() || getLivestreamMode() === "live";
 	if (!idleExitDue({ busy, now: Date.now(), state: idleExitState, limitMs })) return;
 	console.log(`[idle-exit] nothing ran for ${Math.round(limitMs / 60000)} min; stopping`);
 	poolEvent("idle-exit", { limitMs });
@@ -381,7 +384,8 @@ async function drainTickSteps(pool, bgUsers, tick) {
 	}
 
 	try {
-		const packChromeJobs = await pool.totalActiveJobs();
+		// A writing job counts from its start: its page may still be opening.
+		const packChromeJobs = Math.max(await pool.totalActiveJobs(), writingLine.jobId === null ? 0 : 1);
 		await maybeApplyRuntimePack({
 			wantedRev: runtimeRev,
 			appBaseUrl: config.appBaseUrl,
@@ -629,9 +633,14 @@ async function drainTickSteps(pool, bgUsers, tick) {
 	tick.mark("vision-switch");
 	for (const job of sidecarRun) {
 		if (getLivestreamMode() === "live") break;
-		await runWithJobCancel(job.jobId, () => runSidecarJob(job, pool)).catch((e) =>
-			console.warn("[drain] sidecar failed:", e?.message ?? e),
-		);
+		const run = () =>
+			runWithJobCancel(job.jobId, () => runSidecarJob(job, pool)).catch((e) =>
+				console.warn("[drain] sidecar failed:", e?.message ?? e),
+			);
+		// With no graphics card a person's own machine writes for many minutes: waited for here, an
+		// edit's page would not open until it was done.
+		if (process.env.OWN_CLOUD_HOST && runsInPage(job)) writingLine.start(job.jobId, run);
+		else await run();
 	}
 	if (v2Plan.sidecar === "v2") await claimSidecarJobs(pool, v2Plan, comfyJobs);
 	tick.mark("sidecar-jobs");

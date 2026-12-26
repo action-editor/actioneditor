@@ -5,9 +5,9 @@
  * Our boxes answer them with the 9B; a person's own key answers them on any page
  * (lib/fleet/scheduler.ts keyedPageLanguageJob). With neither, and nowhere else to run (this
  * site has no cloud worker and no tab of theirs holds a big enough model), the job goes to the
- * person's own machine and its page loads the Qwen 3.5 4B on the processor for this job
- * (lib/llm/backends/model-catalog.ts, about 2.7 GB, the small-memory settings a 4 GiB wasm heap
- * needs). The 0.6B a CPU machine keeps loaded is under the floor for this writing
+ * person's own machine, which answers its page with the Qwen 3.5 4B on the processor
+ * (workers/ai-image-video/src/machine-llm.mjs, about 2.7 GB; the page loads the model itself where
+ * that cannot run). The 0.6B a CPU machine keeps loaded is under the floor for this writing
  * (SOCIAL_BROWSER_MIN_BILLION), so it is never used for it. A processor is slow at this: the
  * job is given hours, not minutes.
  *
@@ -17,7 +17,7 @@
 /** Set on the job by lib/mcp/relay.ts. */
 export const OWN_MACHINE_LANGUAGE_ARG = "__ownMachineLanguage";
 
-/** The model the page loads for such a job (a catalog id, wllama). */
+/** The model that answers such a job (a catalog id, wllama). */
 export const OWN_MACHINE_LANGUAGE_MODEL = "qwen3.5-4b";
 
 export const OWN_MACHINE_LANGUAGE_TOOLS: readonly string[] = ["clip_generate_ideas", "generate_social_meta"];

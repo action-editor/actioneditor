@@ -178,8 +178,8 @@ test("a job nobody claimed says so, and still retries on a cloud editor", () => 
 	assert.match(unclaimedNote({ hasPage: false, workerOnly: true }), /cloud editor/);
 	const own = unclaimedNote({ hasPage: false, workerOnly: true, ownMachine: true });
 	assert.match(own, /waiting for your own cloud machine/);
-	assert.doesNotMatch(own, /cloud editor|open Action Editor tab|seven minutes/);
-	assert.match(unclaimedNote({ hasPage: false, workerOnly: true, ownMachine: true, looksAtPictures: true }), /about seven minutes for each picture/);
+	assert.doesNotMatch(own, /cloud editor|open Action Editor tab|for each picture/);
+	assert.match(unclaimedNote({ hasPage: false, workerOnly: true, ownMachine: true, looksAtPictures: true }), /about a minute for each picture/);
 	for (const note of [
 		unclaimedNote({ hasPage: false, workerOnly: false }),
 		unclaimedNote({ hasPage: true, workerOnly: false }),

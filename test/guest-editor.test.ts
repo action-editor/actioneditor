@@ -841,7 +841,7 @@ test("the X on a running picture-model job stops it: the gate's signal reaches t
 	assert.match(backend, /this\.worker\?\.terminate\(\);\s*this\.worker = null;\s*reject\(new Error\("Stopped"\)\)/, "a cancelled load ends the worker and its download");
 	const worker = src("public/wllama/llm-worker.js");
 	assert.match(worker, /if \(data\?\.type === "abort"\) \{\s*aborts\.get\(data\.requestId\)\?\.abort\(\);\s*return;/, "abort is handled outside the serial queue");
-	assert.match(worker, /request\.abortSignal = abort\.signal;\s*response = await instance\.createChatCompletion\(request\)/);
+	assert.match(worker, /request\.abortSignal = signalThatTells\(abort\.signal, data\.requestId\);\s*response = await instance\.createChatCompletion\(request\)/);
 	assert.match(src("lib/ai-director/director-complete.ts"), /\(signal\) =>\s*withLlm\(/);
 });
 

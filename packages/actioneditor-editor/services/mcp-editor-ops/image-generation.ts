@@ -33,12 +33,13 @@ import {
  * `mediaId` is what the previous call returned, so "generate, then edit what you
  * just generated" needs no upload round trip.
  */
+/** `store` null: the job has no open project (own-machine.ts runToolOnMachine), so a picture comes by address. */
 export async function resolveInitImage(
-	store: ProjectStore,
+	store: ProjectStore | null,
 	ref: string,
 ): Promise<{ blob: Blob; source: "library" | "url" }> {
 	const item = store
-		.getState()
+		?.getState()
 		.project.mediaLibrary.items.find((m) => m.id === ref);
 	if (item) {
 		const { loadMediaBlob } = await import("../media-storage");
@@ -56,6 +57,7 @@ export async function resolveInitImage(
 		return { blob: await blobOfMediaUrl(ref), source: "url" };
 	}
 	if (!/^https?:|^blob:|^data:/.test(ref)) {
+		if (!store) throw new Error(`This job has no open project, so '${ref}' names no picture in one. Pass the picture's URL.`);
 		throw new Error(
 			`initImage '${ref}' is neither a mediaId in this project nor a URL. Use editor_set_project op:'listMedia' to see ids.`,
 		);
@@ -128,9 +130,10 @@ export async function uploadLastFrame(context: MediaEditorContext, video: Blob):
 	}
 }
 
+/** `store` null: the job has no open project (own-machine.ts runToolOnMachine), so the clip is saved and named by its address. */
 export async function addGeneratedVideo(
 	context: MediaEditorContext,
-	store: ProjectStore,
+	store: ProjectStore | null,
 	args: Record<string, unknown>,
 	opts: {
 		blob: Blob;
@@ -151,6 +154,10 @@ export async function addGeneratedVideo(
 		templateId: `editor-${kind}`,
 		context,
 	});
+	if (!store) {
+		report({ phase: "done", message: "Clip generated", progress: 100 });
+		return { url, added: false, durationSec };
+	}
 
 	const file = new File([blob], filename, { type: contentType });
 	const mediaId = await importAndGetMediaId(store, file);

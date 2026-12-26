@@ -98,6 +98,8 @@ export interface WorkerBridge {
 	 * ideas and social copy (workers/ai-image-video/src/page-language-job.mjs).
 	 */
 	runJob(job: { jobId: string; tool: string; args: Record<string, unknown>; ownKey?: unknown }): Promise<unknown>;
+	/** The row of a job `runJob` has under way was cancelled: its work stops here too. False when it is not running. */
+	cancelJob(jobId: string): boolean;
 }
 
 declare global {
@@ -106,6 +108,9 @@ declare global {
 		__workerBridgeReady?: boolean;
 	}
 }
+
+/** How often a job whose model is at work says so (`runJob`). */
+const WORKING_EVERY_MS = 20_000;
 
 /** Install `window.__worker`. Idempotent. */
 export function installWorkerBridge({
@@ -133,6 +138,9 @@ export function installWorkerBridge({
 		if (!loaded) throw new Error(`No relay handler registered for "${tool}"`);
 		return loaded;
 	};
+
+	/** The jobs `runJob` has under way, by id: what `cancelJob` stops. */
+	const running = new Map<string, AbortController>();
 
 	const bridge: WorkerBridge = {
 		async tts(text, opts) {
@@ -252,6 +260,7 @@ export function installWorkerBridge({
 		async runJob(job) {
 			const handler = await relayHandler(job.tool);
 			const { withRelayJob } = await import("@/packages/actioneditor-editor/services/relay-job-context");
+			const { withActiveRelayJob } = await import("@/packages/actioneditor-editor/services/mcp-relay-client");
 			const { withJobKey, workflowJobWithoutKey } = await import("@/lib/llm/own-keys/job-key");
 			// A HighLevel workflow's job runs only through its key's pass; without one it fails (W2).
 			const keyless = workflowJobWithoutKey(job.args ?? {}, job.ownKey ?? null);
@@ -261,27 +270,59 @@ export function installWorkerBridge({
 			// keeps the last one, and the number never goes back.
 			const lines = ((window as unknown as { __workerJobProgress?: Record<string, unknown> }).__workerJobProgress ??= {});
 			let shown = 0;
+			let step: { phase?: string; message?: string } = {};
+			// One answer can take minutes with no step of its own. This count goes on the line while the
+			// model works, and only then: it is how the app tells a slow job from a stuck one
+			// (lib/mcp/job-progress.ts stepAtFor). People are shown nothing of it.
+			let worked = 0;
+			let workedAt = Date.now();
+			const write = () => {
+				lines[job.jobId] = { ...step, progress: shown, ...(worked > 0 ? { value: worked } : {}) };
+			};
 			const report: McpProgress = (p) => {
 				if (typeof p.progress === "number" && Number.isFinite(p.progress)) shown = Math.max(shown, Math.round(p.progress));
-				lines[job.jobId] = { ...(p.phase ? { phase: p.phase } : {}), ...(p.message ? { message: p.message } : {}), progress: shown };
+				step = { ...(p.phase ? { phase: p.phase } : {}), ...(p.message ? { message: p.message } : {}) };
+				write();
 			};
+			const onWork = () => {
+				if (Date.now() - workedAt < WORKING_EVERY_MS) return;
+				workedAt = Date.now();
+				worked++;
+				write();
+			};
+			const stop = new AbortController();
+			running.set(job.jobId, stop);
+			let restore = () => {};
 			// Clip ideas or social copy sent to the person's own machine with no key (lib/fleet/
 			// own-machine-language.ts): this page answers with the 4B on the processor, for this job
-			// only. No smaller model stands in: under the floor the writing is not usable.
-			const ownModel = !job.ownKey && isOwnMachineLanguageJob(job.tool, job.args ?? {});
-			const engine = ownModel ? await import("@/lib/llm/engine") : null;
-			if (engine) {
-				for (const category of ["clipping", "contentWriting"] as const) {
-					engine.setWorkerTaskModel(category, { modelId: OWN_MACHINE_LANGUAGE_MODEL, backendId: "wllama" });
-				}
+			// only, and then has its own choices back. No smaller model stands in, as its writing is
+			// not usable: when the 4B will not load, social copy fails with the reason, and clip ideas
+			// are cut at the pauses and say so (lib/clip/segment-detection-llm.ts clipIdeasProvenance).
+			if (!job.ownKey && isOwnMachineLanguageJob(job.tool, job.args ?? {})) {
+				const { forceWorkerTaskModel } = await import("@/lib/llm/engine");
+				restore = forceWorkerTaskModel(["clipping", "contentWriting"], {
+					modelId: OWN_MACHINE_LANGUAGE_MODEL,
+					backendId: "wllama",
+					noFallback: true,
+					signal: stop.signal,
+					onWork,
+				});
 				report({ phase: "model", message: "Loading the 4B language model on this machine's processor (about 2.7 GB the first time)…" });
 			}
+			const run = () => withRelayJob(job.jobId, () => withJobKey(job.ownKey ?? null, () => handler(job.args ?? {}, report, stop.signal)));
 			try {
-				return await withRelayJob(job.jobId, () => withJobKey(job.ownKey ?? null, () => handler(job.args ?? {}, report)));
+				return await withActiveRelayJob(run);
 			} finally {
-				engine?.clearWorkerTaskModels();
+				restore();
+				running.delete(job.jobId);
 				delete lines[job.jobId];
 			}
+		},
+
+		cancelJob(jobId) {
+			const stop = running.get(jobId);
+			stop?.abort();
+			return stop !== undefined;
 		},
 	};
 

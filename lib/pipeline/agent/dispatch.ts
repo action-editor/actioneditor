@@ -13,6 +13,7 @@ import {
 	normalizeBulkGenerate,
 } from "@/lib/bulk-generate/types";
 import { isBrandGuideEmpty } from "@/lib/pipeline/brand-guide";
+import { ownMachineWritingArgs } from "@/lib/mcp/own-machine-writing";
 import { tabRoutedArgs } from "@/lib/mcp/vision-tab-route";
 import { pickQwen9ChromeBox } from "@/lib/fleet/qwen9-chat";
 import { completeChromeQwen9 } from "@/lib/fleet/ops";
@@ -608,7 +609,7 @@ export async function planPipeline(opts: {
 			.insert({
 				user_id: opts.userId,
 				tool: "clip_generate_ideas",
-				args: {
+				args: await ownMachineWritingArgs(supabase, opts.userId, "clip_generate_ideas", {
 					pipelineId: opts.pipelineId,
 					provider: file.provider,
 					fileId: file.fileId,
@@ -624,7 +625,7 @@ export async function planPipeline(opts: {
 					maxDurationSec: clipLen.maxDurationSec,
 					__background: true,
 					__workerOnly: true,
-				},
+				}),
 				status: "pending",
 				attempts: 0,
 			})
@@ -767,12 +768,12 @@ async function harvestPipeline(opts: {
 			await supabase.from("mcp_jobs").insert({
 				user_id: opts.userId,
 				tool: "generate_social_meta",
-				args: {
+				args: await ownMachineWritingArgs(supabase, opts.userId, "generate_social_meta", {
 					pipelineId: opts.pipelineId,
 					queueItemId: item.id,
 					__background: true,
 					__workerOnly: true,
-				},
+				}),
 				status: "pending",
 				attempts: 0,
 			});

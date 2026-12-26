@@ -46,6 +46,13 @@ export const STATUS_MESSAGE_TEMPLATES: Template[] = [
 	{ re: /^Generating on the GPU…$/, key: "generatingOnGpu", example: "Generating on the GPU…" },
 	// lib/mcp/relay.ts
 	{ re: /^Queued on the cloud render worker…$/, key: "queuedOnRenderWorker", example: "Queued on the cloud render worker…" },
+	{ re: /^Queued on your own cloud machine…$/, key: "queuedOnOwnMachine", example: "Queued on your own cloud machine…" },
+	// workers/ai-image-video/src/machine-llm.mjs: a person's own machine with no graphics card.
+	{
+		re: /^Downloading the picture model to this machine: (?<done>[\d.]+) of (?<total>[\d.]+) GB$/,
+		key: "downloadingPictureModel",
+		example: "Downloading the picture model to this machine: 1.3 of 1.6 GB",
+	},
 
 	// Transcription and captions (salad-transcribe, mcp-relay-handlers, mcp-editor-ops). "Cloud · Chunk 2 of 5"
 	// is read part by part around " · ".
@@ -172,6 +179,25 @@ export const STATUS_MESSAGE_TEMPLATES: Template[] = [
 	{ re: /^Waiting for your answer about the download…$/, key: "downloadWait", example: "Waiting for your answer about the download…" },
 	{ re: /^Loading the translation model…$/, key: "loadingTranslationModel", example: "Loading the translation model…" },
 	{ re: /^Finding clip ideas$/, key: "findingClipIdeas", example: "Finding clip ideas" },
+	// A clip-ideas run on a page (clip-ideas-browser-run.ts, worker-bridge.ts).
+	{
+		re: /^Loading the 4B language model on this machine's processor \(about 2\.7 GB the first time\)…$/,
+		key: "loadingWritingModel",
+		example: "Loading the 4B language model on this machine's processor (about 2.7 GB the first time)…",
+	},
+	{ re: /^Reading the file…$/, key: "readingFile", example: "Reading the file…" },
+	{ re: /^Sorting what is said into topics…$/, key: "sortingTopics", example: "Sorting what is said into topics…" },
+	{ re: /^Finding clip ideas…$/, key: "findingIdeas", example: "Finding clip ideas…" },
+	{ re: /^Finding clip ideas: part (?<n>\d+) of (?<total>\d+)…$/, key: "findingIdeasPart", example: "Finding clip ideas: part 2 of 6…" },
+	{ re: /^Looking at the scenes in each idea…$/, key: "lookingAtIdeaScenes", example: "Looking at the scenes in each idea…" },
+	{ re: /^Scoring the ideas…$/, key: "scoringIdeas", example: "Scoring the ideas…" },
+	{ re: /^Scoring idea (?<n>\d+) of (?<total>\d+)…$/, key: "scoringIdea", example: "Scoring idea 2 of 6…" },
+	{ re: /^Checking idea (?<n>\d+) of (?<total>\d+)…$/, key: "checkingIdea", example: "Checking idea 1 of 3…" },
+	{ re: /^Saving the ideas…$/, key: "savingIdeas", example: "Saving the ideas…" },
+	{ re: /^Linking related moments…$/, key: "linkingMoments", example: "Linking related moments…" },
+	{ re: /^Updating the file's topics…$/, key: "updatingTopics", example: "Updating the file's topics…" },
+	{ re: /^Reading the file's scenes…$/, key: "readingScenes", example: "Reading the file's scenes…" },
+	{ re: /^Planning clips from the scenes…$/, key: "planningFromScenes", example: "Planning clips from the scenes…" },
 	{ re: /^Reading the video$/, key: "readingVideo", example: "Reading the video" },
 	{ re: /^Finding the end of the video$/, key: "findingVideoEnd", example: "Finding the end of the video" },
 	{

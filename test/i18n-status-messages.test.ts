@@ -52,6 +52,20 @@ test("every status template matches its example and formats back to it", () => {
 	assert.deepEqual(Object.keys(messages).sort(), [...keys].sort(), "statusText.messages keys match the templates");
 });
 
+test("every line a clip-ideas run shows has a template", () => {
+	const run = readFileSync("packages/actioneditor-editor/services/clip-ideas-browser-run.ts", "utf8");
+	const lines = [...run.matchAll(/say\(\s*"[a-z]+",\s*(?:speechless \? )?("[^"]+"|`[^`]+`)(?: : ("[^"]+"))?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean);
+	assert.ok(lines.length >= 12, `found ${lines.length}`);
+	const bridge = readFileSync("app/(embeds)/worker/worker-bridge.ts", "utf8");
+	lines.push(...[...bridge.matchAll(/report\(\{ phase: "model", message: ("[^"]+") \}\)/g)].map((m) => m[1]));
+	for (const quoted of lines) {
+		// A number stands where the code puts one.
+		const line = quoted.slice(1, -1).replace(/\$\{[^}]+\}/g, "3");
+		assert.ok(statusMessageLine(line), `no template for "${line}"`);
+		assert.equal(english(line), line);
+	}
+});
+
 test("every vision progress template matches its example and formats back to it", () => {
 	for (const { key, example } of VISION_PROGRESS_TEMPLATES) {
 		assert.equal(statusMessageLine(example), null, `"${example}" is taken by a status template first`);

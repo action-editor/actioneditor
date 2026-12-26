@@ -557,7 +557,7 @@ test("with no claimV2 in the pending reply the drain tick runs today's paths", (
 	assert.equal(packComfyJobCount(null, -1), 0);
 	assert.match(read("workers/ai-image-video/src/runtime-pack.mjs"), /comfyJobs/);
 	// Today's sidecar and Comfy loops, unchanged; the v2 claims sit beside them.
-	assert.match(controller, /await runWithJobCancel\(job\.jobId, \(\) => runSidecarJob\(job, pool\)\)/);
+	assert.match(controller, /for \(const job of sidecarRun\) \{[\s\S]*?runWithJobCancel\(job\.jobId, \(\) => runSidecarJob\(job, pool\)\)[\s\S]*?else await run\(\);/);
 	assert.match(
 		controller,
 		/const outcome = await runWithJobCancel\(job\.jobId, \(\) => runComfyJob\(job, pool\)\);\s*\n\s*if \(outcome\?\.skipped\) continue;\s*\n\s*started = true;\s*\n\s*break;/,

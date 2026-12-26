@@ -24,7 +24,14 @@
  * The page keeps the job's latest progress line in `window.__workerJobProgress`
  * (worker-bridge.ts runJob); it is read every few seconds and passed on, so
  * the job does not sit at its first line for the whole run.
+ *
+ * With no key, a person's own machine writes with a model on its processor (lib/fleet/
+ * own-machine-language.ts), many minutes a job. So a cancel on the job's row reaches the page,
+ * which stops the model, and the controller there goes on polling while the page writes
+ * (createWritingLine): an edit still gets its page.
  */
+
+import { JobCancelledError, onJobCancel } from "./job-cancel.mjs";
 
 /** How often the page's progress line is read while its job runs. */
 export const PAGE_PROGRESS_EVERY_MS = 4_000;
@@ -66,7 +73,10 @@ export function runsInPage(job) {
  * @param {{ onProgress?: (line: any) => unknown, progressEveryMs?: number }} [opts]
  */
 export async function runLanguageJobInPage(pool, job, { onProgress, progressEveryMs = PAGE_PROGRESS_EVERY_MS } = {}) {
-	const seat = { userId: job.userId, authorizeUrl: job.authorizeUrl, pipelineId: job.pipelineId ?? null };
+	// The page as it is, whatever pipeline it was opened for: the job names its own, and a page
+	// opened again for that would lose its loaded model and close the person's editor sessions.
+	const pipelineId = pool.has?.(job.userId) ? null : (job.pipelineId ?? null);
+	const seat = { userId: job.userId, authorizeUrl: job.authorizeUrl, pipelineId };
 	const payload = { jobId: job.jobId, tool: job.tool, args: job.args ?? {}, ownKey: job.ownKey ?? null };
 	const run = () =>
 		pool.evaluate(
@@ -90,16 +100,56 @@ export async function runLanguageJobInPage(pool, job, { onProgress, progressEver
 						.catch(() => {});
 				}, progressEveryMs)
 			: null;
+	// Cancelled from its row: the page is told to stop, and nothing here waits for it to.
+	let stopWaiting = () => {};
+	const cancelled = new Promise((_, reject) => {
+		stopWaiting = onJobCancel(() => {
+			if (typeof pool.evaluateOnExisting === "function") {
+				pool.evaluateOnExisting(job.userId, (jobId) => window.__worker?.cancelJob?.(jobId), job.jobId).catch(() => {});
+			}
+			reject(new JobCancelledError());
+		});
+	});
+	cancelled.catch(() => {});
+	const runOnce = () => Promise.race([run(), cancelled]);
 	try {
 		try {
-			return await run();
+			return await runOnce();
 		} catch (err) {
 			if (!isStalePageError(err) || typeof pool.reloadPage !== "function") throw err;
 			console.log(`[drain] ${job.tool} page is on an older build (${String(err?.message ?? err).slice(0, 120)}); reloading it and running once more`);
 			await pool.reloadPage(job.userId);
-			return await run();
+			return await runOnce();
 		}
 	} finally {
+		stopWaiting();
 		if (watch) clearInterval(watch);
 	}
+}
+
+/**
+ * The writing job a person's own machine has under way. The controller starts it and comes back
+ * to its poll at once; one at a time, and the app offers the next one again on a later poll.
+ */
+export function createWritingLine() {
+	/** @type {string | null} */
+	let current = null;
+	return {
+		/** The job under way, or null. */
+		get jobId() {
+			return current;
+		},
+		/** Start it unless one is under way. `run` reports its own failure. */
+		start(jobId, run) {
+			if (current !== null) return false;
+			current = jobId;
+			Promise.resolve()
+				.then(run)
+				.catch(() => {})
+				.finally(() => {
+					current = null;
+				});
+			return true;
+		},
+	};
 }

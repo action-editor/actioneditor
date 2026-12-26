@@ -7,6 +7,7 @@
  */
 
 import { ClaudePlanBackend, claudePlan } from "../../llm/backends/claude-plan-backend";
+import { MachineLlamaBackend, machineLlama } from "../../llm/backends/machine-llama-backend";
 import { getModelById } from "../../llm/backends/model-catalog";
 import { SharedModelBackend } from "../../llm/backends/shared-backend";
 import type { CompletionOptions, LLMBackend } from "../../llm/backends/types";
@@ -96,8 +97,8 @@ export const vlmFamily: FamilySpec = {
 			byClaude = true;
 			return;
 		}
-		const { WllamaBackend } = await import("../../llm/backends/wllama-backend");
-		const next = new WllamaBackend();
+		// A person's own machine with no graphics card runs it in its own program, many times faster.
+		const next = machineLlama() ? new MachineLlamaBackend() : new (await import("../../llm/backends/wllama-backend")).WllamaBackend();
 		if (backend) {
 			await backend.dispose();
 			backend = null;
@@ -121,6 +122,8 @@ export const vlmFamily: FamilySpec = {
 	},
 	isLoaded: (variant) => backend !== null && (variant === null || vlmModelId(variant) === loadedId),
 	share: {
+		// Every page asks the machine's own program itself.
+		enabled: () => !machineLlama(),
 		attachRemote: (variant, remote) => {
 			const id = vlmModelId(variant);
 			remoteId = id;

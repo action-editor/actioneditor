@@ -17,6 +17,7 @@ import { ideasFromCards } from "@/lib/cards/ideas";
 import { finalizeIdeaSet } from "@/lib/clip/idea-finalize";
 import {
 	askRunModelStructured,
+	type ChunkProgressInfo,
 	clipIdeasProvenance,
 	detectSegmentsLLM,
 	planJoinedIdea,
@@ -73,6 +74,8 @@ export type ClipSignals = NonNullable<DetectOptions["signals"]>;
 
 /** Where the run's stored data comes from and goes to. */
 export interface ClipIdeasPort {
+	/** Told which part of the transcript, and then which clip, the model is at: for the run's progress line. */
+	onFinding?(at: ChunkProgressInfo): void;
 	/** A scene timeline's frames once its job is done; throws while it runs or when it failed. */
 	timelineFrames(jobId: string): Promise<VisionFrame[]>;
 	/** Keeps scene frames on the file, merged with what is stored now. */
@@ -109,6 +112,11 @@ export interface ClipIdeasRunInput {
 	/** A timeline the run stopped waiting on: used if it has finished since. */
 	gaveUp: string | null;
 	videoUrl: string;
+	/**
+	 * The model writes only a few words a second (a person's own machine with no graphics card): the run
+	 * asks it for the ideas and ends. The file's topics are sorted when something asks for them.
+	 */
+	slowModel?: boolean;
 }
 
 /** The ideas for a file with a usable transcript, saved, with their links. */
@@ -181,6 +189,8 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 			visionFrames: sceneFrames,
 			signals,
 			beforeScore,
+			slowModel: input.slowModel,
+			onChunkProgress: port.onFinding,
 			existingClipRanges: [...taken, ...tagged.map((segment) => ({ start_sec: segment.start_sec, end_sec: segment.end_sec }))],
 		});
 		tagged.push(...brandSegs);
@@ -207,7 +217,7 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 	await port.saveAnalysis(kept, sceneFrames.length > 0 ? sceneFrames : undefined);
 	const links = await port.rebuildLinks(kept);
 	// The ideas are saved; the next request finds the cards labelled.
-	if (!cardsRead) {
+	if (!cardsRead && !input.slowModel) {
 		await port.labelCards(words).catch((err) => {
 			if (isLlmPause(err)) throw err;
 			console.warn("[clip ideas] card labels skipped", err);

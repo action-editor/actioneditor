@@ -41,8 +41,8 @@ import { hasOwnCloud, holdForOwnCloud, wakeOwnCloudOf } from "@/lib/fleet/own-cl
 import { OWN_CLOUD_HOSTS, OWN_CLOUD_WAIT_ARG, ownCloudInstanceId } from "@/lib/fleet/own-cloud-hosts";
 import { QC_QUICK_ARG } from "@/lib/render/qc";
 import { isOwnMachineCardsJob, isOwnMachineJob, OWN_MACHINE_ASK_TOOLS, OWN_MACHINE_INDEX_ARG } from "@/lib/fleet/own-machine-index";
-import { OWN_MACHINE_LANGUAGE_ARG, OWN_MACHINE_LANGUAGE_TOOLS } from "@/lib/fleet/own-machine-language";
-import { OWN_MACHINE_STUDIO_ARG, OWN_MACHINE_STUDIO_GEN_TOOLS, OWN_MACHINE_STUDIO_TOOLS } from "@/lib/fleet/own-machine-studio";
+import { isOwnMachineLanguageJob, OWN_MACHINE_LANGUAGE_ARG } from "@/lib/fleet/own-machine-language";
+import { OWN_MACHINE_STUDIO_ARG, OWN_MACHINE_STUDIO_GEN_TOOLS, OWN_MACHINE_STUDIO_TOOLS, studioJobRunsBeside } from "@/lib/fleet/own-machine-studio";
 import {
 	liveOccupancyForUser,
 	loadMachines,
@@ -146,6 +146,7 @@ import {
 	shouldPreferContainer,
 	shouldUseContainerFallback,
 } from "./fallback-policy";
+import { ownMachineModelAnswers } from "./own-machine-writing";
 import { isRenderLaneTool } from "./job-queue";
 import { isLlmLongJobTool, LLM_STALE_AFTER_MS } from "./llm-job-tools";
 import { finalizeGenerateImageResult } from "./persist-generated";
@@ -631,15 +632,18 @@ async function enqueueForWorker(
 	opts: DispatchOptions,
 	queueNote: string,
 ): Promise<unknown> {
-	const jobId = await enqueueJob(supabase, opts, { workerOnly: true, attempt: 0 });
+	const { jobId, args: queued } = await enqueueJob(supabase, opts, { workerOnly: true, attempt: 0 });
+	// Held for the person's own cloud machine (holdForOwnCloud): no worker of ours comes for it.
+	const ownMachine = queued[OWN_CLOUD_WAIT_ARG] !== undefined;
 	opts.onProgress?.({
 		phase: "fallback",
-		message: "Queued on the cloud render worker…",
+		message: ownMachine ? "Queued on your own cloud machine…" : "Queued on the cloud render worker…",
 		progress: 1,
 	});
 
 	const claimDeadline = Date.now() + (opts.claimTimeoutMs ?? CLAIM_TIMEOUT_MS);
 	let lastProgress: JobProgress | null = null;
+	let started = false;
 	while (Date.now() < claimDeadline) {
 		await sleep(POLL_INTERVAL_MS);
 		const { data: row } = await supabase
@@ -648,6 +652,7 @@ async function enqueueForWorker(
 			.eq("id", jobId)
 			.maybeSingle();
 		if (!row) continue;
+		started = row.status === "running";
 		if (row.progress) {
 			lastProgress = row.progress as JobProgress;
 			opts.onProgress?.(lastProgress);
@@ -678,7 +683,7 @@ async function enqueueForWorker(
 		status: "running",
 		jobId,
 		progress: lastProgress,
-		note: `Queued on the cloud render worker (${queueNote}). It will run as soon as the worker is available (starting up, or finishing another job) — poll mcp_job_status with this jobId for the result. It stays queued even if you close this chat.`,
+		note: ownMachine ? ownMachineNote(opts.tool, queued, started) : `Queued on the cloud render worker (${queueNote}). It will run as soon as the worker is available (starting up, or finishing another job) — poll mcp_job_status with this jobId for the result. It stays queued even if you close this chat.`,
 		nextStep: nextStepPollJob(jobId, opts.tool),
 	} satisfies RunningJobHandle;
 }
@@ -689,7 +694,7 @@ type JobOutcome =
 	| { kind: "error"; error: string }
 	| { kind: "running"; handle: RunningJobHandle };
 
-/** Insert one browser-runtime job row (optionally worker-only) and offer it to the machines that can run it. */
+/** Insert one browser-runtime job row (optionally worker-only) and offer it to the machines that can run it. Returns its id, and its args as queued. */
 async function enqueueJob(
 	supabase: ReturnType<typeof getServiceSupabase>,
 	opts: DispatchOptions,
@@ -697,7 +702,7 @@ async function enqueueJob(
 		workerOnly,
 		attempt,
 	}: { workerOnly: boolean; attempt: number },
-): Promise<string> {
+): Promise<{ jobId: string; args: Record<string, unknown> }> {
 	const args: Record<string, unknown> = { ...opts.args };
 	// A HighLevel workflow's job already says where it runs (its stamp, and a pin for one Space): never
 	// pinned to one of our boxes nor held for the person's own cloud, which the stamp refuses anyway.
@@ -805,7 +810,7 @@ async function enqueueJob(
 	const jobId = job.id as string;
 	// Machines that run this kind of job hear of it now, not at their next poll.
 	offerJob({ id: jobId, tool: opts.tool, args });
-	return jobId;
+	return { jobId, args };
 }
 
 /** Handle-first wait: return a polling handle once the job is claimed. */
@@ -1895,6 +1900,19 @@ async function runningHandleFor(jobId: string, opts: DispatchOptions): Promise<R
 	return handle;
 }
 
+/** The note of a job held for the person's own cloud machine, before it starts there and after. */
+function ownMachineNote(tool: string, args: Record<string, unknown>, started: boolean): string {
+	return unclaimedNote({
+		hasPage: false,
+		workerOnly: true,
+		ownMachine: true,
+		started,
+		looksAtPictures: tool === "media_understand" || (tool === "queue_qc_render" && args[QC_QUICK_ARG] !== true),
+		writesItself: isOwnMachineLanguageJob(tool, args),
+		besideOthers: studioJobRunsBeside(tool, args),
+	});
+}
+
 /**
  * What a job nobody has claimed is waiting for, for the 45 s handle and for
  * mcp_job_status: a session's own page, a cloud editor, or a page of the
@@ -1913,10 +1931,7 @@ export async function pendingJobWaitNote(
 	}
 	const workerOnly =
 		args.__workerOnly === true || (typeof args.__instanceId === "string" && args.__instanceId.length > 0);
-	if (args[OWN_CLOUD_WAIT_ARG] !== undefined) {
-		const looksAtPictures = tool === "media_understand" || (tool === "queue_qc_render" && args[QC_QUICK_ARG] !== true);
-		return unclaimedNote({ workerOnly, hasPage: false, ownMachine: true, looksAtPictures });
-	}
+	if (args[OWN_CLOUD_WAIT_ARG] !== undefined) return ownMachineNote(tool, args, false);
 	if (!workerOnly && !pageRuleApplies(tool, args)) {
 		// Vision, index and language work have their own offers to tabs and boxes.
 		return "Not started yet: queued until your tab or a machine that runs this kind of work takes it (mcp_job_list shows what is ahead of it). Poll mcp_job_status with this jobId; do not call the tool again.";
@@ -2153,14 +2168,8 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 			delete args.__instanceId;
 			opts = { ...opts, args };
 			// No key of their own, no cloud worker on this site and no tab that could write it: the
-			// person's own cloud machine answers with the 4B on its processor (own-machine-language.ts).
-			if (
-				OWN_MACHINE_LANGUAGE_TOOLS.includes(opts.tool) &&
-				!isContainerFallbackEnabled() &&
-				!hasWorkflowKeyArg(args) &&
-				!(await ownKeyAnswersTool(supabase, opts.userId, opts.tool).catch(() => false)) &&
-				(await hasOwnCloud(supabase, opts.userId).catch(() => false))
-			) {
+			// person's own cloud machine answers with the 4B on its processor (own-machine-writing.ts).
+			if (await ownMachineModelAnswers(supabase, opts.userId, opts.tool, args)) {
 				console.log(`[mcp] ${opts.tool} is answered by the person's own cloud machine's own model`);
 				opts = {
 					...opts,
@@ -2701,7 +2710,7 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	let lastError = "Browser tool failed";
 	let retryClaimed = false;
 	while (true) {
-		const jobId = await enqueueJob(supabase, opts, { workerOnly, attempt });
+		const { jobId } = await enqueueJob(supabase, opts, { workerOnly, attempt });
 		opts.onEnqueued?.(jobId);
 
 		const outcome = opts.handoff

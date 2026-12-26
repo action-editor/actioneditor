@@ -276,6 +276,10 @@ Since 25 November 2026 no image installs Argos Translate (its language packs sta
 - Google Fonts, every family in `install-fonts.mjs`.
 - After boot, `workers/ai-image-video/scripts/load-after-boot.sh` runs `fetch-models.mjs` (the `image-stream` weights: Chatterbox, Whisper small and medium timestamped, Qwen2.5-Coder 1.5B), `install-llm.sh` (llama.cpp Vulkan, default tag `b10447`, MIT), `bake-vision-weights.sh`, and `install-argos.sh` (MiniSBD is AGPL-3.0).
 
+### A person's own CPU machine
+
+`workers/browser-editor-space/Dockerfile` (their Hugging Face Space or Modal app), on the same base. The first time a page there asks for the writing or the picture model, a machine with no graphics card downloads llama.cpp's own Linux x64 build `b12359` from the project's GitHub release (MIT; the archive the desktop app ships, checked against its SHA-256) and the GGUF files the page would have loaded itself (`unsloth/Qwen3.5-4B-GGUF`, `Qwen/Qwen3-VL-2B-Instruct-GGUF`, Apache-2.0): `workers/ai-image-video/src/machine-llm.mjs`. None of it is in the image.
+
 ### Vision image
 
 `workers/vision/Dockerfile`.

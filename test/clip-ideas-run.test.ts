@@ -66,6 +66,73 @@ test("the run reads through its port, saves the ideas, links them, then labels t
 	assert.deepEqual(out.links, ["L"]);
 });
 
+/** The least a JSON schema allows: a model that always answers, and says nothing. */
+function leastOf(schema: Record<string, unknown>): unknown {
+	if (Array.isArray(schema.enum)) return schema.enum[0];
+	if (schema.type === "object") return Object.fromEntries(Object.entries(schema.properties as Record<string, Record<string, unknown>>).map(([k, v]) => [k, leastOf(v)]));
+	if (schema.type === "array") return Array.from({ length: Math.max(1, Number(schema.minItems ?? 0)) }, () => leastOf(schema.items as Record<string, unknown>));
+	if (schema.type === "integer" || schema.type === "number") return schema.minimum ?? 1;
+	return schema.type === "boolean" ? false : "a line";
+}
+
+/** A model that picks two moments from every part of the talk it is shown, and tells what it was asked. */
+function pickingModel(asked: Array<{ most: number }>) {
+	return async (_prompt: string, opts?: { schema?: Record<string, unknown> }) => {
+		const clips = (opts?.schema?.properties as { clips?: { maxItems: number; items: { properties: { fromLine: { minimum: number; maximum: number } } } } } | undefined)?.clips;
+		if (!clips) return opts?.schema ? JSON.stringify(leastOf(opts.schema)) : "KEEP";
+		asked.push({ most: clips.maxItems });
+		const { minimum, maximum } = clips.items.properties.fromLine;
+		const half = Math.floor((minimum + maximum) / 2);
+		return JSON.stringify({ clips: [[minimum, minimum + 6], [half, half + 6]].map(([fromLine, toLine]) => ({ fromLine, toLine, hook: "a hook", title: "A title" })) });
+	};
+}
+
+/** A talk of so many words, ten to a sentence and four seconds long each. */
+const talkOf = (count: number) => Array.from({ length: count }, (_, i) => ({ text: i % 10 === 9 ? `word${i}.` : `word${i}`, start: i * 0.4, end: i * 0.4 + 0.35 }));
+
+test("the finder's steps reach the run's port, with the clip it is at", async () => {
+	const { runWithLlmComplete } = await import("../lib/llm/complete-slot");
+	const steps: string[] = [];
+	const port = fakePort([], {
+		onFinding: (at) => {
+			steps.push(at.clip ? `${at.phase} ${at.clip.n} of ${at.clip.total}` : `${at.phase} part ${at.done + 1} of ${at.total}`);
+		},
+	});
+	await runWithLlmComplete(pickingModel([]), 8192, () =>
+		runClipIdeasOnTranscript({ ...base, source: { ...source, words: talkOf(150), durationSec: 60 }, mix: { maxClipsBrand: 2, minDurationSec: 8, maxDurationSec: 40 }, port }),
+	);
+	assert.match(steps[0], /^analyzing part 1 of \d+$/);
+	const scoring = steps.filter((s) => s.startsWith("scoring "));
+	assert.deepEqual(scoring.slice(0, 2), ["scoring 1 of 2", "scoring 2 of 2"], steps.join(" | "));
+	assert.ok(steps.some((s) => /^quality [12] of 2$/.test(s)), steps.join(" | "));
+});
+
+test("a slow model reads the talk once, is asked for the picks the count needs, and stops at the ideas", async () => {
+	const { runWithLlmComplete } = await import("../lib/llm/complete-slot");
+	const words = talkOf(4000);
+	const run = async (slowModel: boolean) => {
+		const calls: string[] = [];
+		const asked: Array<{ most: number }> = [];
+		const out = await runWithLlmComplete(pickingModel(asked), 8192, () =>
+			runClipIdeasOnTranscript({ ...base, source: { ...source, words, durationSec: 1600 }, mix: { maxClipsBrand: 3, minDurationSec: 8, maxDurationSec: 60 }, port: fakePort(calls), slowModel }),
+		);
+		return { calls, asked, count: out.count };
+	};
+	const [slow, usual] = [await run(true), await run(false)];
+	// 1,500 words a part, 300 of them shared with the part before: the talk once, then the same shifted by half.
+	assert.equal(slow.asked.length, 4);
+	assert.equal(usual.asked.length, 7);
+	assert.deepEqual([...new Set(slow.asked.map((a) => a.most))], [3], "nine picks for the six that are scored, over four parts");
+	assert.deepEqual([...new Set(usual.asked.map((a) => a.most))], [10]);
+	assert.equal(slow.count, 3, "as many ideas as were wanted");
+	assert.equal(usual.count, 3);
+	assert.ok(slow.calls.includes("links") && !slow.calls.includes("cards"));
+	assert.ok(usual.calls.includes("cards"));
+	const page = readFileSync("packages/actioneditor-editor/services/clip-ideas-browser-run.ts", "utf8");
+	assert.match(page, /const slowModel = isOwnMachineLanguageJob\("clip_generate_ideas", args\) && \(await stillsTakeMinutesHere\(\)\.catch\(\(\) => false\)\);/);
+	assert.match(page, /pairs\.length === 0 \|\| slowModel/);
+});
+
 test("a timeline it waited on is read and kept; one it gave up on is used if it finished", async () => {
 	const calls: string[] = [];
 	await runClipIdeasOnTranscript({ ...base, waited: "T1", mix: { maxClipsBrand: 0 }, port: fakePort(calls) });

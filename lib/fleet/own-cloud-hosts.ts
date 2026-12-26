@@ -36,6 +36,11 @@ export function ownCloudInstanceId(host: OwnCloudHost, userId: string): string {
 	return `${PREFIX[host]}${userId}`;
 }
 
+/** Whether a machine's id is that of a person's own cloud machine (ownCloudInstanceId). */
+export function isOwnCloudInstanceId(instanceId: string | null | undefined): boolean {
+	return typeof instanceId === "string" && Object.values(PREFIX).some((prefix) => instanceId.startsWith(prefix));
+}
+
 /** Set on a job held for the user's own machine: when the hold started (ms). */
 export const OWN_CLOUD_WAIT_ARG = "__ownCloudSince";
 

@@ -1,0 +1,356 @@
+/**
+ * Clip ideas and social copy with no AI key, written by the person's own cloud machine
+ * (lib/fleet/own-machine-language.ts). The machine's controller hands the job to its page
+ * (workers/ai-image-video/src/page-language-job.mjs), which answers with the 4B on the processor for
+ * that job only (app/(embeds)/worker/worker-bridge.ts runJob). It takes many minutes, so the machine
+ * keeps polling meanwhile, and a cancel stops the model.
+ */
+import "./helpers/store-account";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { installWorkerBridge, type WorkerBridge } from "../app/(embeds)/worker/worker-bridge";
+import { acquireLlm } from "../lib/browser-ai/llm-session";
+import { unload } from "../lib/browser-ai/model-manager";
+import { PAGE_LANGUAGE_TOOLS } from "../lib/fleet/features";
+import { ownCloudInstanceId } from "../lib/fleet/own-cloud-hosts";
+import { OWN_MACHINE_LANGUAGE_MODEL } from "../lib/fleet/own-machine-language";
+import type { LLMBackend } from "../lib/llm/backends/types";
+import { BrowserLLMEngine, forceWorkerTaskModel, getWorkerTaskModel, setWorkerTaskModel } from "../lib/llm/engine";
+import { unclaimedNote } from "../lib/mcp/page-runner";
+import {
+	BOX_LOOP_LANGUAGE_TOOLS,
+	getMcpRelayActiveCount,
+	isRunnableHere,
+} from "../packages/actioneditor-editor/services/mcp-relay-client";
+import { fakeTables } from "./helpers/fake-tables";
+import { cancelJob, isJobCancelledError, runWithJobCancel } from "../workers/ai-image-video/src/job-cancel.mjs";
+import { createWritingLine, runLanguageJobInPage } from "../workers/ai-image-video/src/page-language-job.mjs";
+
+const read = (p: string) => readFileSync(p, "utf8");
+const SPACE = ownCloudInstanceId("hf_space", "user-1");
+/** What the machine's page keeps loaded for its own work, set when it boots (worker-boot.tsx). */
+const BOOT = { modelId: "qwen3-0.6b", backendId: "wllama" as const, fallbackModelId: "qwen3-0.6b", fallbackBackendId: "wllama" as const };
+const SVG = { modelId: "qwen38-27b", backendId: "remote" as const };
+
+function bootChoices(): void {
+	setWorkerTaskModel("clipping", BOOT);
+	setWorkerTaskModel("contentWriting", BOOT);
+	setWorkerTaskModel("svgGraphics", SVG);
+}
+
+/** Runs `fn` with a stand-in page. */
+async function asPage<T>(page: Record<string, unknown>, fn: () => Promise<T>): Promise<T> {
+	const g = globalThis as { window?: unknown };
+	const before = g.window;
+	g.window = { addEventListener: () => {}, removeEventListener: () => {}, ...page };
+	try {
+		return await fn();
+	} finally {
+		if (before === undefined) delete g.window;
+		else g.window = before;
+	}
+}
+
+/** Fake models: each records what was asked of it, `cannotLoad` fails, `waits` answers only when stopped, and a load says `loadSays`. */
+function fakeModels({ cannotLoad = [], waits = false, loadSays = [] }: { cannotLoad?: string[]; waits?: boolean; loadSays?: [number, string][] } = {}) {
+	const loads: string[] = [];
+	const prompts: string[] = [];
+	BrowserLLMEngine._resetForTests();
+	BrowserLLMEngine._setBackendFactoryForTests((backendId) => {
+		let loaded = "";
+		return {
+			name: backendId,
+			notice: null,
+			contextSize: 8192,
+			async isWebGPUAvailable() {
+				return false;
+			},
+			async initialize(modelId: string, onProgress?: (pct: number, message: string) => void) {
+				loads.push(modelId);
+				for (const [pct, message] of loadSays) onProgress?.(pct, message);
+				if (cannotLoad.includes(modelId)) throw new Error(`${modelId}: out of memory`);
+				loaded = modelId;
+			},
+			complete(prompt: string, options?: { signal?: AbortSignal }) {
+				prompts.push(prompt);
+				if (!waits) return Promise.resolve(`written by ${loaded}`);
+				return new Promise<string>((_, reject) => {
+					const stopped = () => reject(new Error("Stopped"));
+					if (options?.signal?.aborted) stopped();
+					options?.signal?.addEventListener("abort", stopped, { once: true });
+				});
+			},
+			async dispose() {},
+		} as unknown as LLMBackend;
+	});
+	return { loads, prompts };
+}
+
+test.afterEach(async () => {
+	await unload("llm").catch(() => {});
+	BrowserLLMEngine._setBackendFactoryForTests(null);
+	BrowserLLMEngine._resetForTests();
+	bootChoices();
+});
+
+test("a machine's page leaves clip ideas and social copy to its controller", async () => {
+	assert.deepEqual([...BOX_LOOP_LANGUAGE_TOOLS].sort(), [...PAGE_LANGUAGE_TOOLS].sort());
+	await asPage({ __isSaladWorker: true, __workerInstanceId: SPACE, location: { origin: "https://example.test" } }, async () => {
+		for (const tool of PAGE_LANGUAGE_TOOLS) {
+			for (const args of [
+				{ __ownMachineLanguage: true, __workerOnly: true, __instanceId: SPACE },
+				{ __workerOnly: true, __instanceId: SPACE },
+			]) {
+				assert.equal(isRunnableHere({ id: "j", tool, args }), false, `${tool} ${JSON.stringify(args)}`);
+			}
+		}
+	});
+});
+
+test("a model forced for one job gives the page its own choices back, whatever they were", () => {
+	bootChoices();
+	const forced = { modelId: OWN_MACHINE_LANGUAGE_MODEL, backendId: "wllama" as const, noFallback: true };
+	const restore = forceWorkerTaskModel(["clipping", "contentWriting"], forced);
+	assert.deepEqual(getWorkerTaskModel("clipping"), forced);
+	assert.deepEqual(getWorkerTaskModel("contentWriting"), forced);
+	assert.deepEqual(getWorkerTaskModel("svgGraphics"), SVG, "the graphics choice is never touched");
+	restore();
+	assert.deepEqual(getWorkerTaskModel("clipping"), BOOT);
+	assert.deepEqual(getWorkerTaskModel("contentWriting"), BOOT);
+	assert.deepEqual(getWorkerTaskModel("svgGraphics"), SVG);
+});
+
+test("when the 4B cannot load the job hears why, and no smaller model writes for it", async () => {
+	bootChoices();
+	const models = fakeModels({ cannotLoad: [OWN_MACHINE_LANGUAGE_MODEL] });
+	const restore = forceWorkerTaskModel(["clipping", "contentWriting"], {
+		modelId: OWN_MACHINE_LANGUAGE_MODEL,
+		backendId: "wllama",
+		noFallback: true,
+	});
+	try {
+		await assert.rejects(acquireLlm({ task: "contentWriting", reason: "test" }), /out of memory/);
+		assert.deepEqual([...new Set(models.loads)], [OWN_MACHINE_LANGUAGE_MODEL]);
+	} finally {
+		restore();
+	}
+	// The page's own work still has the model it keeps, and its stand-ins.
+	const lease = await acquireLlm({ task: "contentWriting", reason: "test" });
+	assert.equal(lease.modelId, BOOT.modelId);
+	lease.release();
+});
+
+test("a download that moves is work, and one that stands still is not", async () => {
+	const at = (gb: string): [number, string] => [Number(gb) / 2.7, `Downloading the writing model to this machine: ${gb} of 2.7 GB`];
+	fakeModels({ loadSays: [at("0.1"), at("0.1"), at("0.1"), at("0.2"), at("0.3")] });
+	let worked = 0;
+	const said: string[] = [];
+	const restore = forceWorkerTaskModel(["clipping", "contentWriting"], {
+		modelId: OWN_MACHINE_LANGUAGE_MODEL,
+		backendId: "wllama",
+		noFallback: true,
+		onWork: () => worked++,
+	});
+	try {
+		const lease = await acquireLlm({ task: "clipping", reason: "test", onProgress: (_pct, message) => said.push(message) });
+		lease.release();
+		const lines = said.filter((line) => line.startsWith("Downloading"));
+		assert.equal(lines.length, 5, "every line is still shown");
+		const moves = new Set(said).size;
+		assert.equal(worked, moves, `counted once for each new line: ${said.join(" | ")}`);
+	} finally {
+		restore();
+	}
+});
+
+test("a cancel stops the prompt under way, and the next one of that job is not asked", async () => {
+	const models = fakeModels({ waits: true });
+	const stop = new AbortController();
+	const restore = forceWorkerTaskModel(["clipping", "contentWriting"], {
+		modelId: OWN_MACHINE_LANGUAGE_MODEL,
+		backendId: "wllama",
+		noFallback: true,
+		signal: stop.signal,
+	});
+	try {
+		const lease = await acquireLlm({ task: "clipping", reason: "test" });
+		const writing = lease.complete("first");
+		await new Promise((r) => setTimeout(r, 5));
+		stop.abort();
+		await assert.rejects(writing, /Stopped/);
+		await assert.rejects(lease.complete("second"), /Stopped/);
+		lease.release();
+		await assert.rejects(acquireLlm({ task: "clipping", reason: "test" }), /Stopped/);
+		assert.deepEqual(models.loads, [OWN_MACHINE_LANGUAGE_MODEL], "nothing is reloaded or swapped in after a stop");
+	} finally {
+		restore();
+	}
+});
+
+test("the page answers such a job with the 4B, counts it as work, and stops it on a cancel", async () => {
+	bootChoices();
+	const seen: Record<string, unknown>[] = [];
+	const handler = async (_args: Record<string, unknown>, _report: unknown, signal?: AbortSignal) => {
+		seen.push({ clipping: getWorkerTaskModel("clipping")?.modelId, writing: getWorkerTaskModel("contentWriting")?.modelId, active: getMcpRelayActiveCount() });
+		if (_args.waits) {
+			await new Promise((_, reject) => signal?.addEventListener("abort", () => reject(new Error("Stopped")), { once: true }));
+		}
+		return { ok: true };
+	};
+	const page = { __isSaladWorker: true, __workerInstanceId: SPACE } as Record<string, unknown>;
+	await asPage(page, async () => {
+		installWorkerBridge({ getRelayHandler: () => handler as never, loadRelayHandlers: async () => {} });
+		const bridge = (globalThis as unknown as { window: { __worker: WorkerBridge } }).window.__worker;
+		const sent = { __ownMachineLanguage: true };
+
+		assert.deepEqual(await bridge.runJob({ jobId: "a", tool: "generate_social_meta", args: sent }), { ok: true });
+		assert.deepEqual(seen.pop(), { clipping: OWN_MACHINE_LANGUAGE_MODEL, writing: OWN_MACHINE_LANGUAGE_MODEL, active: 1 });
+		assert.equal(getMcpRelayActiveCount(), 0);
+		assert.deepEqual(getWorkerTaskModel("clipping"), BOOT);
+
+		// A key answers for itself, and a job not sent here for that keeps the page's own model.
+		await bridge.runJob({ jobId: "b", tool: "clip_generate_ideas", args: sent, ownKey: { pass: "p" } });
+		await bridge.runJob({ jobId: "c", tool: "clip_generate_ideas", args: {} });
+		assert.deepEqual(seen.map((s) => s.clipping), [BOOT.modelId, BOOT.modelId]);
+
+		const writing = bridge.runJob({ jobId: "d", tool: "clip_generate_ideas", args: { ...sent, waits: true } });
+		while (seen.length < 3) await new Promise((r) => setTimeout(r, 2));
+		assert.equal(bridge.cancelJob("another"), false);
+		assert.equal(getMcpRelayActiveCount(), 1);
+		assert.equal(bridge.cancelJob("d"), true);
+		await assert.rejects(writing, /Stopped/);
+		assert.equal(bridge.cancelJob("d"), false, "over, so there is nothing to stop");
+		assert.equal(getMcpRelayActiveCount(), 0);
+		assert.deepEqual(getWorkerTaskModel("contentWriting"), BOOT);
+	});
+});
+
+test("a model at work moves the job's line, and one that stands still does not", async (t) => {
+	bootChoices();
+	const lines: unknown[] = [];
+	const at = () => (globalThis as unknown as { window: { __workerJobProgress: Record<string, unknown> } }).window.__workerJobProgress.w;
+	let now = 1_000_000;
+	t.mock.method(Date, "now", () => now);
+	const handler = async (_args: unknown, report: (p: Record<string, unknown>) => void) => {
+		const { onWork } = getWorkerTaskModel("clipping") as { onWork: () => void };
+		report({ phase: "scoring", message: "Scoring idea 1 of 3…", progress: 60 });
+		for (const after of [5_000, 16_000, 5_000, 20_000]) {
+			now += after;
+			onWork();
+			lines.push(at());
+		}
+		report({ phase: "scoring", message: "Scoring idea 2 of 3…", progress: 65 });
+		lines.push(at());
+		return { ok: true };
+	};
+	await asPage({ __isSaladWorker: true, __workerInstanceId: SPACE }, async () => {
+		installWorkerBridge({ getRelayHandler: () => handler as never, loadRelayHandlers: async () => {} });
+		const bridge = (globalThis as unknown as { window: { __worker: WorkerBridge } }).window.__worker;
+		await bridge.runJob({ jobId: "w", tool: "clip_generate_ideas", args: { __ownMachineLanguage: true } });
+	});
+	const first = { phase: "scoring", message: "Scoring idea 1 of 3…", progress: 60 };
+	assert.deepEqual(lines, [
+		first,
+		{ ...first, value: 1 },
+		{ ...first, value: 1 },
+		{ ...first, value: 2 },
+		{ phase: "scoring", message: "Scoring idea 2 of 3…", progress: 65, value: 2 },
+	]);
+	// The app takes a changed count for a step (and shows it to nobody without a `max`).
+	const { stepAtFor } = await import("../lib/mcp/job-progress");
+	const before = { ...first, value: 1, stepAt: 5 };
+	assert.equal(stepAtFor(before, { ...first, value: 1 }, 99), 5);
+	assert.equal(stepAtFor(before, { ...first, value: 2 }, 99), 99);
+});
+
+test("a writing job queued without a call is held for the person's own machine, with a key or without one", async () => {
+	const { ownMachineWritingArgs } = await import("../lib/mcp/own-machine-writing");
+	const seen = new Date().toISOString();
+	const machine = { instance_id: SPACE, provider: "hf_space", status: "ready", enabled: true, last_seen_at: seen, llm_tier: "gemma270m", image_family: "browser-editor", dedicated_user_id: "user-1" };
+	const db = fakeTables({ own_cloud_connections: [{ user_id: "user-1", host: "hf_space", instance_id: SPACE, enabled: true }], worker_instances: [machine] }).client as never;
+	const row = { pipelineId: "p1", queueItemId: "q1", __background: true, __workerOnly: true };
+	const held = await ownMachineWritingArgs(db, "user-1", "generate_social_meta", row);
+	assert.equal(held.__instanceId, SPACE);
+	assert.equal(held.__ownMachineLanguage, true);
+	assert.equal(held.queueItemId, "q1");
+	assert.equal(await ownMachineWritingArgs(db, "someone-else", "generate_social_meta", row), row, "no machine of their own: as given");
+	assert.equal(await ownMachineWritingArgs(db, "user-1", "queue_qc_render", row), row, "another tool has its own rule");
+	// The rule is one, and every place that queues such a row uses it.
+	assert.match(read("lib/mcp/relay.ts"), /if \(await ownMachineModelAnswers\(supabase, opts\.userId, opts\.tool, args\)\) \{/);
+	for (const [file, times] of [["lib/pipeline/agent/finish-render.ts", 1], ["lib/pipeline/agent/dispatch.ts", 2], ["lib/pipeline/agent/continue-footage.ts", 1]] as const) {
+		assert.equal(read(file).match(/args: await ownMachineWritingArgs\(/g)?.length, times, file);
+		assert.equal(read(file).match(/tool: "(clip_generate_ideas|generate_social_meta)"/g)?.length, times, `${file} queues no other`);
+	}
+});
+
+test("the controller stops waiting at a cancel and tells the page, and never reopens a page that is up", async () => {
+	const job = { jobId: "j1", userId: "u1", tool: "generate_social_meta", args: {}, pipelineId: "p1", authorizeUrl: "https://x/worker/authorize?t=1" };
+	const seats: unknown[] = [];
+	const told: string[] = [];
+	const pool = (up: boolean, answer: Promise<unknown>) => ({
+		has: () => up,
+		evaluate: (seat: unknown) => {
+			seats.push(seat);
+			return answer;
+		},
+		evaluateOnExisting: (_userId: string, fn: (id: string) => unknown, id: string) =>
+			asPage({ __worker: { cancelJob: (jobId: string) => told.push(jobId) } }, async () => fn(id)),
+	});
+
+	const waiting = runWithJobCancel("j1", () => runLanguageJobInPage(pool(true, new Promise(() => {})), job));
+	await new Promise((r) => setTimeout(r, 5));
+	assert.equal(cancelJob("j1"), true);
+	await assert.rejects(waiting, (err: unknown) => isJobCancelledError(err as Error));
+	assert.deepEqual(told, ["j1"]);
+
+	const done = Promise.resolve({ ran: true, result: 1 });
+	assert.deepEqual(await runLanguageJobInPage(pool(false, done), job), { ran: true, result: 1 });
+	assert.deepEqual(
+		seats.map((s) => (s as { pipelineId: unknown }).pipelineId),
+		[null, "p1"],
+		"an open page keeps its model and its editor sessions; a new one opens on the job's pipeline",
+	);
+});
+
+test("the machine writes one job at a time and polls on meanwhile", async () => {
+	const line = createWritingLine();
+	const ran: string[] = [];
+	const ends: (() => void)[] = [];
+	const run = (name: string) => () => {
+		ran.push(name);
+		return new Promise<void>((resolve) => ends.push(resolve));
+	};
+	assert.equal(line.jobId, null);
+	assert.equal(line.start("one", run("one")), true);
+	assert.equal(line.jobId, "one", "counted from its start, before its page is up");
+	assert.equal(line.start("two", run("two")), false);
+	await new Promise((r) => setTimeout(r, 2));
+	assert.deepEqual(ran, ["one"]);
+	ends[0]();
+	await new Promise((r) => setTimeout(r, 2));
+	assert.equal(line.jobId, null);
+	assert.equal(line.start("two", () => Promise.reject(new Error("page closed"))), true);
+	await new Promise((r) => setTimeout(r, 2));
+	assert.equal(line.jobId, null, "a failure frees the line too");
+
+	const controller = read("workers/ai-image-video/src/controller.mjs");
+	assert.match(controller, /if \(process\.env\.OWN_CLOUD_HOST && runsInPage\(job\)\) writingLine\.start\(job\.jobId, run\);\n\t\telse await run\(\);/);
+	// Neither a restart onto new code nor an idle exit happens under it.
+	assert.match(controller, /const packChromeJobs = Math\.max\(await pool\.totalActiveJobs\(\), writingLine\.jobId === null \? 0 : 1\);/);
+	assert.match(controller, /const busy =\n\t\t[^\n]*writingLine\.jobId !== null/);
+});
+
+test("the caller is told the job is on their own machine, and why it is slow", () => {
+	const base = { workerOnly: true, hasPage: false, ownMachine: true } as const;
+	const writes = unclaimedNote({ ...base, writesItself: true });
+	assert.match(writes, /^Not started yet: waiting for your own cloud machine/);
+	assert.match(writes, /No AI key of yours answers this, so its own language model does/);
+	assert.match(unclaimedNote({ ...base, writesItself: true, started: true }), /^Running on your own cloud machine\. No AI key/);
+	assert.match(unclaimedNote({ ...base, started: true }), /^Running on your own cloud machine\. Poll/);
+	assert.match(unclaimedNote({ ...base, besideOthers: true, started: true }), /^Your own cloud machine sent this to your Hugging Face studio/);
+
+	const relay = read("lib/mcp/relay.ts");
+	assert.match(relay, /const ownMachine = queued\[OWN_CLOUD_WAIT_ARG\] !== undefined;/);
+	assert.match(relay, /note: ownMachine \? ownMachineNote\(opts\.tool, queued, started\) : `Queued on the cloud render worker/);
+});

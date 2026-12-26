@@ -8564,7 +8564,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 ==============================================================================
-llama.cpp llama-server (desktop app) b12359  (MIT)
+llama.cpp llama-server (desktop app; a person's own cloud machine with no graphics card downloads the same build) b12359  (MIT)
 ==============================================================================
 
 Source: https://github.com/ggml-org/llama.cpp

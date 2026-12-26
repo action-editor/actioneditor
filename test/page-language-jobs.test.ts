@@ -20,7 +20,7 @@ test("clip ideas and social copy are page work; director questions are not", () 
 test("a job handed to a page whose tools are still loading waits for them", async () => {
 	const { installWorkerBridge } = await import("../app/(embeds)/worker/worker-bridge");
 	type Bridge = { runJob(job: unknown): Promise<unknown>; runTool(tool: string, args: unknown): Promise<unknown> };
-	const page = {} as { __worker?: Bridge };
+	const page = { addEventListener: () => {} } as { __worker?: Bridge };
 	const handlers = new Map<string, (args: Record<string, unknown>) => Promise<unknown>>();
 	let loads = 0;
 	(globalThis as { window?: unknown }).window = page;
@@ -144,10 +144,11 @@ test("the app marks the job and runs it in the page as its own job, with the pas
 	assert.match(pending, /const pageRun = isPageLanguageTool\(j\.tool\) && authorizeUrl !== null;/);
 	assert.match(pending, /\.\.\.\(pageRun \? \{ pageRun: true \} : \{\}\),\s*\.\.\.\(ownKey \? \{ ownKey \} : \{\}\),/);
 	const bridge = read("app/(embeds)/worker/worker-bridge.ts");
-	assert.match(bridge, /return await withRelayJob\(job\.jobId, \(\) => withJobKey\(job\.ownKey \?\? null, \(\) => handler\(job\.args \?\? \{\}, report\)\)\);/);
-	// The page keeps the job's latest line where the controller reads it, and drops it when the job ends.
-	assert.match(bridge, /lines\[job\.jobId\] = \{[^\n]*progress: shown \};/);
-	assert.match(bridge, /finally \{\s*engine\?\.clearWorkerTaskModels\(\);\s*delete lines\[job\.jobId\];/);
+	assert.match(bridge, /withRelayJob\(job\.jobId, \(\) => withJobKey\(job\.ownKey \?\? null, \(\) => handler\(job\.args \?\? \{\}, report, stop\.signal\)\)\);/);
+	// The page keeps the job's latest line where the controller reads it, with the count of a model at
+	// work, and drops it when the job ends.
+	assert.match(bridge, /lines\[job\.jobId\] = \{ \.\.\.step, progress: shown, \.\.\.\(worked > 0 \? \{ value: worked \} : \{\}\) \};/);
+	assert.match(bridge, /finally \{\s*restore\(\);\s*running\.delete\(job\.jobId\);\s*delete lines\[job\.jobId\];/);
 	// The relay no longer starts a person's key job on the server; it queues for a page.
 	const relay = read("lib/mcp/relay.ts");
 	assert.doesNotMatch(relay, /ownKeyAnswersJob/);

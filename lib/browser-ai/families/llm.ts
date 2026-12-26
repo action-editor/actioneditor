@@ -11,6 +11,7 @@
 import { claudePlan } from "@/lib/llm/backends/claude-plan-backend";
 import { BrowserLLMEngine } from "../../llm/engine";
 import { desktopLlm } from "../../llm/backends/desktop-llama-backend";
+import { machineLlama } from "../../llm/backends/machine-llama-backend";
 import { getModelById } from "../../llm/backends/model-catalog";
 import { SharedModelBackend } from "../../llm/backends/shared-backend";
 import { isBuiltinLLMBackendId, isPluginLLMBackendId } from "../../llm/backends/registry";
@@ -123,13 +124,13 @@ export const llmFamily: FamilySpec = {
 		return cur !== null && (variant === null || cur === variant);
 	},
 	share: {
-		// A model on the GPU box, or in the desktop app's llama-server, is not in this browser.
+		// A model on the GPU box, or in the llama-server of the desktop app or of a person's own machine, is not in this browser.
 		enabled: (variant) => {
 			const parsed = parseLlmVariant(variant);
 			if (!parsed || parsed.backendId === "remote" || claudePlan()) return false;
 			// A registered backend answers from its own place; each tab asks it itself.
 			if (parsed.backendId && !isBuiltinLLMBackendId(parsed.backendId)) return false;
-			return !((parsed.backendId ?? "wllama") === "wllama" && desktopLlm());
+			return !((parsed.backendId ?? "wllama") === "wllama" && (desktopLlm() || machineLlama()));
 		},
 		attachRemote: (variant, remote) => {
 			const parsed = parseLlmVariant(variant);

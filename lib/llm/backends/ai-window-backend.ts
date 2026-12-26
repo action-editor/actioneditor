@@ -43,8 +43,8 @@ export class AiWindowBackend implements LLMBackend {
 	}
 
 	async complete(prompt: string, options?: CompletionOptions): Promise<string> {
-		// onDelta is a function: it cannot cross to the AI window.
-		const { onDelta: _onDelta, ...rest } = options ?? {};
+		// A function cannot cross to the AI window.
+		const { onDelta: _onDelta, onWork: _onWork, ...rest } = options ?? {};
 		return aiWindowCall<string>("llm.complete", { prompt, options: options ? rest : options });
 	}
 

@@ -7,6 +7,7 @@
  * when the row says Hugging Face (lib/sets/room3d-route.ts, lib/object/mesh-route.ts): runHeldStudio3dJob.
  */
 
+import { studioJobRunsBeside } from "@/lib/fleet/own-machine-studio";
 import type { McpProgress } from "./mcp-relay-client";
 
 export const STUDIO_3D_TOOLS = new Set(["set_generate_room", "object_bake_blender", "object_edit_mesh", "object_generate_mesh", "editor_generate_product_mesh"]);
@@ -26,7 +27,8 @@ async function projectPhoto(ref: string): Promise<Blob | null> {
 
 async function meshOnHuggingFace(
 	args: Record<string, unknown>,
-	opts: { signal?: AbortSignal; onProgress?: McpProgress; held?: boolean },
+	/** `beside`: the job runs beside the page's others (studioJobRunsBeside), so the open project is not its own. */
+	opts: { signal?: AbortSignal; onProgress?: McpProgress; held?: boolean; beside?: boolean },
 ): Promise<Record<string, unknown>> {
 	const { runProductMeshOnHuggingFace } = await import("./hf-studio-mesh");
 	return {
@@ -34,7 +36,7 @@ async function meshOnHuggingFace(
 			args: { ...args, held: opts.held === true },
 			signal: opts.signal,
 			onStatus: (message) => opts.onProgress?.({ phase: "huggingface", message }),
-			photoBytes: projectPhoto,
+			photoBytes: opts.beside ? undefined : projectPhoto,
 		})),
 	};
 }
@@ -89,7 +91,7 @@ export async function runHeldStudio3dJob(
 	opts: { signal?: AbortSignal; onProgress?: McpProgress } = {},
 ): Promise<Record<string, unknown>> {
 	const onStatus = (message: string) => opts.onProgress?.({ phase: "huggingface", message });
-	if (tool === "studio_product_mesh") return meshOnHuggingFace(args, { ...opts, held: true });
+	if (tool === "studio_product_mesh") return meshOnHuggingFace(args, { ...opts, held: true, beside: studioJobRunsBeside(tool, args) });
 	if (tool === "studio_set_room") {
 		const setId = str(args.setId);
 		const roomId = str(args.roomId);

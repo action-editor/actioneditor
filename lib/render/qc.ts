@@ -164,10 +164,10 @@ export function brandTextVerdict(
 /**
  * On the check queued by itself after a pipeline's render, when it goes to the person's own machine
  * and that has no graphics card (lib/mcp/vision-tab-route.ts): the file and the nudity check only.
- * The picture model takes about seven minutes a picture there (a free Hugging Face Space,
- * 2026-12-25: 23 minutes for three), and the machine's page does one such job at a time. The verdict
- * says `quick`, so nothing posts by itself on it (lib/pipeline/agent/dispatch.ts). A check asked for
- * by name looks at the pictures.
+ * The picture model takes about a minute a picture there (a free Hugging Face Space, 2026-12-25),
+ * and the machine's page does one such job at a time, while the quick check takes seconds. The
+ * verdict says `quick`, so nothing posts by itself on it (lib/pipeline/agent/dispatch.ts). A check
+ * asked for by name looks at the pictures.
  */
 export const QC_QUICK_ARG = "__quickCheck";
 

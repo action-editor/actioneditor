@@ -20,6 +20,7 @@ import { type ClipIdeasMix, type ClipIdeasPort, type ClipIdeasSource, type ClipS
 import type { TypedPair } from "@/lib/clip/links/store";
 import type { ClipLink } from "@/lib/clip/links/types";
 import { askRunModelStructured, typeClipLinkPairs } from "@/lib/clip/segment-detection-llm";
+import { isOwnMachineLanguageJob } from "@/lib/fleet/own-machine-language";
 import { SPAN_TIMELINE_ARG, SPAN_TIMELINE_WAIT_MAX_MS, VISION_GAVE_UP_ARG } from "@/lib/fleet/vision-wait";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { clipSourceGate, normalizeVisionFrames, type VisionFrame } from "@/lib/vision/clip-fallback";
@@ -96,10 +97,22 @@ export async function runClipIdeasJobInBrowser(
 		if (line) mix.steerHint = line;
 	}
 	const file = { provider, fileId, ...(sourceId ? { sourceId } : {}) };
+	// With no key of theirs, and no graphics card on their own machine, its processor writes every answer.
+	const slowModel = isOwnMachineLanguageJob("clip_generate_ideas", args) && (await stillsTakeMinutesHere().catch(() => false));
 	// The cards are read twice: before the ideas, and once more after they are saved.
 	let saved = false;
 
 	const port: ClipIdeasPort = {
+		// A slow machine spends minutes on each of these.
+		onFinding: (at) => {
+			if (at.phase === "analyzing" && at.total > 0) {
+				say("ideas", `Finding clip ideas: part ${at.done + 1} of ${at.total}…`, 35 + Math.round((at.done / at.total) * 20));
+			} else if (at.phase === "scoring" && at.clip) {
+				say("scoring", `Scoring idea ${at.clip.n} of ${at.clip.total}…`, 60 + Math.round((at.clip.n / at.clip.total) * 15));
+			} else if (at.phase === "quality" && at.clip) {
+				say("checking", `Checking idea ${at.clip.n} of ${at.clip.total}…`, 80);
+			}
+		},
 		timelineFrames: async (timelineJobId) => {
 			const out = await jobCall<{ frames?: VisionFrame[]; running?: boolean }>(jobId, "timeline", { timelineJobId }, opts.signal);
 			if (out.running) throw new Error("The scene timeline is still running.");
@@ -110,8 +123,9 @@ export async function runClipIdeasJobInBrowser(
 		},
 		spanTimeline: async (times) => {
 			if (!opts.sceneTimeline) return undefined;
-			// No still would be read inside the wait below, so the ideas are scored on the words now.
-			// A file with no speech is still read whole (fileTimeline): its ideas come from the scenes.
+			// Most of the stills would not be read inside the wait below, with the writing standing still
+			// meanwhile, so the ideas are scored on the words now. A file with no speech is still read
+			// whole (fileTimeline): its ideas come from the scenes.
 			if (await stillsTakeMinutesHere().catch(() => false)) return undefined;
 			// Scoring works without these frames, so the page waits for them no longer than the
 			// server's run does (SPAN_TIMELINE_WAIT_MAX_MS), then stops the timeline. A CPU Space
@@ -188,7 +202,8 @@ export async function runClipIdeasJobInBrowser(
 			try {
 				const first = await rebuildLinks(file);
 				const pairs = first?.pairs ?? [];
-				if (pairs.length === 0) return { links: first?.links ?? 0 };
+				// A slow model is not asked how each pair relates: the links are there without it.
+				if (pairs.length === 0 || slowModel) return { links: first?.links ?? 0 };
 				const typed = await typeClipLinkPairs(pairs);
 				const second = typed.length > 0 ? await rebuildLinks(file, typed) : null;
 				return { links: second?.links ?? first?.links ?? 0 };
@@ -213,5 +228,6 @@ export async function runClipIdeasJobInBrowser(
 		waited,
 		gaveUp: typeof args[VISION_GAVE_UP_ARG] === "string" ? (args[VISION_GAVE_UP_ARG] as string) : null,
 		videoUrl,
+		slowModel,
 	});
 }

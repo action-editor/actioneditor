@@ -30,6 +30,7 @@ import {
 import { AiWindowBackend } from "./backends/ai-window-backend";
 import { isAiWindowConnected } from "../browser-ai/ai-window";
 import { DesktopLlamaBackend, desktopLlm } from "./backends/desktop-llama-backend";
+import { MachineLlamaBackend, machineLlama } from "./backends/machine-llama-backend";
 import { isRemoteLlmReady } from "./backends/remote-backend";
 import { ClaudePlanBackend, claudePlan } from "./backends/claude-plan-backend";
 import {
@@ -80,6 +81,12 @@ export interface WorkerTaskModelOverride {
 	/** Reliable fallback if the primary (e.g. GPU/WebGPU) model can't load. */
 	fallbackModelId?: string;
 	fallbackBackendId?: LLMBackendId;
+	/** Nothing stands in for it, the category's default included: when it cannot load, the job hears why. */
+	noFallback?: boolean;
+	/** Stops the load and every prompt asked of it: the cancel of the one job it is forced for. */
+	signal?: AbortSignal;
+	/** Hears that a prompt is being worked on (CompletionOptions.onWork): how that job shows it is slow, not stuck. */
+	onWork?: () => void;
 }
 
 const workerTaskModelOverrides = new Map<TaskCategory, WorkerTaskModelOverride>();
@@ -92,9 +99,19 @@ export function setWorkerTaskModel(
 	workerTaskModelOverrides.set(category, override);
 }
 
-/** Remove all worker task overrides (restores normal preference resolution). */
-export function clearWorkerTaskModels(): void {
-	workerTaskModelOverrides.clear();
+/**
+ * Force a model for these categories until the returned function is called. That puts back what was
+ * forced before: a machine's page keeps its own choices (worker-boot.tsx) for the next job.
+ */
+export function forceWorkerTaskModel(categories: readonly TaskCategory[], override: WorkerTaskModelOverride): () => void {
+	const before = categories.map((category) => [category, workerTaskModelOverrides.get(category)] as const);
+	for (const category of categories) workerTaskModelOverrides.set(category, override);
+	return () => {
+		for (const [category, previous] of before) {
+			if (previous) workerTaskModelOverrides.set(category, previous);
+			else workerTaskModelOverrides.delete(category);
+		}
+	};
 }
 
 export function getWorkerTaskModel(
@@ -220,6 +237,8 @@ export class BrowserLLMEngine {
 		// In the Claude artifact nothing can be downloaded: Claude answers, on the person's own plan.
 		if (id !== "remote" && claudePlan()) return new ClaudePlanBackend(id);
 		if (id === "wllama" && desktopLlm()) return new DesktopLlamaBackend();
+		// On a person's own machine with no graphics card, that machine's llama-server, the same way.
+		if (id === "wllama" && machineLlama()) return new MachineLlamaBackend();
 		if (id !== "remote" && isAiWindowConnected()) return new AiWindowBackend(id);
 		// The registry (backends/registry.ts) holds the three built-ins; an id
 		// nothing registered loads WebLLM, as the old three-way choice did.
@@ -549,10 +568,16 @@ export class BrowserLLMEngine {
 
 		const backendAtRequest = this._backendId;
 		const backendObj = this.backend;
+		// The job this page's model is forced for was cancelled: no further prompt of its runs.
+		const forced = this._activeTaskCategory ? workerTaskModelOverrides.get(this._activeTaskCategory) : undefined;
+		const stop = options?.signal ?? forced?.signal;
+		if (stop) options = { ...options, signal: stop };
+		if (forced?.onWork && !options?.onWork) options = { ...options, onWork: forced.onWork };
 
 		try {
 			return await backendObj.complete(prompt, options);
 		} catch (err) {
+			if (stop?.aborted) throw err;
 			// Another tab's copy: that tab heals its own backend, and the proxy
 			// re-routes when the tab is gone. A swap here would load a second copy.
 			if ((backendObj as { shared?: unknown }).shared === true) throw err;

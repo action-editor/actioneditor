@@ -1123,8 +1123,8 @@ export async function GET(req: AppRequest) {
 		if (connected == null) continue;
 		// A presence row is not a stall. The drain closes a stalled context, and a
 		// page that connected this tick has not mounted Generate or claimed yet.
-		// Nor is a page this machine has writing clip ideas or social copy: it runs those in the
-		// page (page-language-job.mjs), whose own count of running jobs leaves them out.
+		// Nor is a page this machine has writing clip ideas or social copy (page-language-job.mjs):
+		// on a processor that takes many minutes, and the job is claimed by the machine, not the page.
 		if (now - connected >= STALLED_MS && !writingUserIds.has(u.userId)) u.stalled = true;
 	}
 

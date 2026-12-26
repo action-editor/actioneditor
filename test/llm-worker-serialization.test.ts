@@ -42,8 +42,8 @@ const SETTLE_PREFIX = "__settle__";
  * verbatim.
  */
 function createWorker(
-	completion: (callIndex: number) => unknown,
-	opts: { delayMs?: number } = {},
+	completion: (callIndex: number, request: Record<string, unknown>) => unknown,
+	opts: { delayMs?: number; clock?: { now: number } } = {},
 ): Harness {
 	const delayMs = opts.delayMs ?? 5;
 	const messages: WorkerMessage[] = [];
@@ -57,13 +57,13 @@ function createWorker(
 		}
 		async loadModelFromUrl() {}
 		async exit() {}
-		async createChatCompletion() {
+		async createChatCompletion(request: Record<string, unknown>) {
 			inFlight += 1;
 			maxConcurrent = Math.max(maxConcurrent, inFlight);
 			const index = callCount++;
 			try {
 				await new Promise((r) => setTimeout(r, delayMs));
-				return completion(index);
+				return completion(index, request);
 			} finally {
 				inFlight -= 1;
 			}
@@ -79,6 +79,7 @@ function createWorker(
 		// A cancel from the work list trips wllama's abortSignal (833e73af); a vm
 		// context has no web globals, so the worker's AbortController comes from here.
 		AbortController,
+		...(opts.clock ? { Date: { now: () => opts.clock?.now } } : {}),
 		location: { href: "http://localhost/wllama/llm-worker.js" },
 		__testWllamaModule: { Wllama: FakeWllama },
 	};
@@ -227,6 +228,37 @@ async function main() {
 			[],
 			"the completion was not killed by the dispose behind it",
 		);
+	}
+
+	// ── 5. A model at work says so, and a stop still reaches it ────────────────
+	{
+		const clock = { now: 1_000 };
+		const asked: boolean[] = [];
+		let sent = "";
+		const w = createWorker(
+			(i, request) => {
+				// wllama writes the request out as JSON, and reads the signal before every step.
+				sent = JSON.stringify(request);
+				const signal = request.abortSignal as { aborted: boolean };
+				asked.push(signal.aborted);
+				clock.now += 2_100;
+				asked.push(signal.aborted);
+				clock.now += 500;
+				asked.push(signal.aborted);
+				w.send({ type: "abort", requestId: 7 });
+				asked.push(signal.aborted);
+				return okCompletion(i);
+			},
+			{ clock },
+		);
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		w.send({ type: "complete", messages: [], requestId: 7 });
+		await w.settle();
+
+		assert.deepEqual(asked, [false, false, false, true], "the stop is seen at the next step");
+		const working = w.messages.filter((m) => m.type === "working");
+		assert.deepEqual(working.map((m) => m.requestId), [7], "told once in two seconds, and by which request");
+		assert.ok(sent.includes('"messages"') && !sent.includes("abortSignal"), "the signal is no part of the request");
 	}
 
 	console.log("llm-worker-serialization tests passed");

@@ -57,6 +57,13 @@ export interface CompletionOptions {
 	 * that sends its options there.
 	 */
 	onDelta?: (text: string) => void;
+	/**
+	 * Called every few seconds while the prompt is read or the answer written, and not when nothing
+	 * moves: how a caller tells a slow answer from a stuck one. The backends that run the model in
+	 * the page or on its machine call it (wllama-backend.ts, machine-llama-backend.ts). A function,
+	 * like `onDelta`: it does not cross to a worker or another tab.
+	 */
+	onWork?: () => void;
 }
 
 /**

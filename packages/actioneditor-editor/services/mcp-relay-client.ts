@@ -16,6 +16,8 @@ import { withJobKey, workflowJobWithoutKey } from "@/lib/llm/own-keys/job-key";
 import { withRelayJob } from "./relay-job-context";
 import { acquireKeepAlive, primeKeepAlive } from "@/lib/util/browser-keepalive";
 import { getDeviceId } from "@/lib/clip/claim";
+import { isOwnCloudInstanceId } from "@/lib/fleet/own-cloud-hosts";
+import { isOwnMachineStudioJob, studioJobRunsBeside } from "@/lib/fleet/own-machine-studio";
 import { canAfford, getEnforceMode } from "@/lib/browser-ai/model-manager";
 import { familiesForTool } from "@/lib/browser-ai/model-sizes";
 import { getPressure } from "@/lib/browser-ai/pressure-monitor";
@@ -118,6 +120,19 @@ function setActiveJobCount(n: number): void {
 	for (const l of activityListeners) l(activeJobCount);
 }
 
+/**
+ * A job this page runs for its machine's controller (app/(embeds)/worker/worker-bridge.ts runJob),
+ * counted like one the relay claimed, so the machine does not close, reload or update itself under it.
+ */
+export async function withActiveRelayJob<T>(run: () => Promise<T>): Promise<T> {
+	setActiveJobCount(activeJobCount + 1);
+	try {
+		return await run();
+	} finally {
+		setActiveJobCount(activeJobCount - 1);
+	}
+}
+
 /** Current number of relay jobs running locally in this tab. */
 export function getMcpRelayActiveCount(): number {
 	return activeJobCount;
@@ -134,8 +149,9 @@ export function subscribeMcpRelayActivity(
 }
 
 // ─── Current job + pending count (for the global status bar) ──────────────────
-// Jobs run one at a time (drain is serial), so a single "current job" snapshot
-// is enough to drive a live progress indicator. `pendingCount` reflects how many
+// Jobs run one at a time (drain is serial; a job beside it is not shown here),
+// so a single "current job" snapshot is enough to drive a live progress
+// indicator. `pendingCount` reflects how many
 // jobs are waiting (informative when the user is Busy — "N tasks waiting").
 
 export interface McpCurrentJob {
@@ -797,11 +813,15 @@ async function watchDownloadAsk(
 	}
 }
 
-async function runJob(job: {
-	id: string;
-	tool: string;
-	args: Record<string, unknown>;
-}): Promise<void> {
+async function runJob(
+	job: {
+		id: string;
+		tool: string;
+		args: Record<string, unknown>;
+	},
+	/** `beside`: started by startBeside while the page's line goes on with its own jobs. */
+	{ beside = false }: { beside?: boolean } = {},
+): Promise<void> {
 	// Atomically claim the job (pending → running).
 	let claimed = false;
 	let lease: JobLease | null = null;
@@ -850,11 +870,15 @@ async function runJob(job: {
 	// when the tab isn't foregrounded. Released in `finally`.
 	const releaseKeepAlive = acquireKeepAlive();
 	setActiveJobCount(activeJobCount + 1);
-	setCurrentJob({ tool: job.tool });
-	// Record which editor session this job belongs to before any handler runs:
-	// mutations assert against it rather than trusting that the right realm
-	// claimed the job. See editor-session-realm.ts.
-	setActiveJobSession({ tool: job.tool, sessionId: jobSessionId(job.args) });
+	// The job shown and the session edits are checked against are the line's. A
+	// job beside it has no session and changes no project.
+	if (!beside) {
+		setCurrentJob({ tool: job.tool });
+		// Record which editor session this job belongs to before any handler runs:
+		// mutations assert against it rather than trusting that the right realm
+		// claimed the job. See editor-session-realm.ts.
+		setActiveJobSession({ tool: job.tool, sessionId: jobSessionId(job.args) });
+	}
 
 	// Progress can fire very frequently (per reframe/render tick). Throttle the
 	// PATCH writes — always keep the latest, emit at most once per interval, and
@@ -907,12 +931,14 @@ async function runJob(job: {
 		latestProgress = p;
 		// Update the live UI snapshot immediately (unthrottled — local only); the
 		// server PATCH below stays throttled to avoid a write storm.
-		setCurrentJob({
-			tool: job.tool,
-			phase: p.phase,
-			message: p.message,
-			progress: p.progress,
-		});
+		if (!beside) {
+			setCurrentJob({
+				tool: job.tool,
+				phase: p.phase,
+				message: p.message,
+				progress: p.progress,
+			});
+		}
 		const since = Date.now() - lastSentAt;
 		if (since >= PROGRESS_MIN_INTERVAL_MS) {
 			flushProgress();
@@ -930,8 +956,11 @@ async function runJob(job: {
 
 	try {
 		const { runExclusive, toolWorkClass } = await import("@/lib/browser-ai/work-gate");
-		const workClass = toolWorkClass(job.tool);
-		heartbeat = startOffThreadHeartbeat(job.id, job.tool, onProgress, onCancelled, workClass !== null);
+		// Sent on to the person's Hugging Face studio, a generation is nothing heavy here: it takes
+		// no slot, so it neither waits for a model running in this browser nor holds one up.
+		const sentOn = isOwnMachineStudioJob(job.tool, job.args);
+		const workClass = sentOn ? null : toolWorkClass(job.tool);
+		heartbeat = startOffThreadHeartbeat(job.id, job.tool, onProgress, onCancelled, workClass !== null || sentOn);
 		const jobProgress = heartbeat.onProgress;
 		let lastToolProgress: Parameters<McpProgress>[0] | null = null;
 		let asking = false;
@@ -956,7 +985,7 @@ async function runJob(job: {
 			);
 		}
 		const args = { ...(job.args ?? {}) };
-		remoteEditsDone = (await import("../editor/timeline/remote-edits")).watchRemoteEdits();
+		if (!beside) remoteEditsDone = (await import("../editor/timeline/remote-edits")).watchRemoteEdits();
 		const { prepareSessionJob } = await import("./editor-session-load");
 		await prepareSessionJob({
 			tool: job.tool,
@@ -1018,8 +1047,10 @@ async function runJob(job: {
 		}
 		releaseKeepAlive();
 		setActiveJobCount(activeJobCount - 1);
-		setCurrentJob(null);
-		setActiveJobSession(null);
+		if (!beside) {
+			setCurrentJob(null);
+			setActiveJobSession(null);
+		}
 	}
 }
 
@@ -1264,9 +1295,14 @@ export function stampsAllowJob(job: PendingJob, editorVisionHere: boolean): bool
 	return true;
 }
 
-/** Clip-idea jobs a box's controller runs (outside gpuMode "llm", where the page answers them natively). */
+/**
+ * Clip ideas and social copy: a box's controller claims them and hands them to this page
+ * (worker-bridge.ts runJob), outside gpuMode "llm", where the page answers them natively. The same
+ * two as lib/fleet/features.ts isPageLanguageTool.
+ */
 export const BOX_LOOP_LANGUAGE_TOOLS: ReadonlySet<string> = new Set([
 	"clip_generate_ideas",
+	"generate_social_meta",
 ]);
 
 /**
@@ -1420,6 +1456,9 @@ export function isRunnableHere(job: PendingJob): boolean {
 			// raced it and ran the tab handler instead: no timeline, no wait, and
 			// the WebLLM copy of the model (QA 2026-11-09, jobs f18ba38e-11e8ec4d
 			// on clore-8f0f90ca2c14). The controller claims them; the page does not.
+			// Social copy too: the page of a person's CPU Space took one with no key first and
+			// wrote it with the 0.6B it keeps loaded, and the 4B the job was sent there for was
+			// never asked (2026-12-25, job 4bd98978).
 			return false;
 		} else if (
 			(job.tool === "clip_generate_ideas" ||
@@ -1561,15 +1600,63 @@ function noteJobsSeen(jobs: readonly PendingJob[]): void {
 	});
 }
 
+/**
+ * A job this page runs beside its line: on a person's own cloud machine, one it only sends on to
+ * their Hugging Face studio (lib/fleet/own-machine-studio.ts studioJobRunsBeside). In the line a
+ * three-minute clip held up every render, and a slow job on the machine's processor held up the clip.
+ */
+function runsBeside(job: PendingJob): boolean {
+	return isSaladWorker() && !isSessionOnlyRealm() && studioJobRunsBeside(job.tool, job.args);
+}
+
+/** The job running beside the line, or null: one at a time, as the studio answers many people. */
+let besideJobId: string | null = null;
+let lastBesideCheck = 0;
+
+/** Starts the first job waiting to run beside the line, unless one is running. The line goes on. */
+function startBeside(jobs: readonly PendingJob[]): void {
+	if (besideJobId) return;
+	const next = jobs.filter((job) => runsBeside(job) && isRunnableHere(job)).sort(comparePendingDrain)[0];
+	if (!next) return;
+	besideJobId = next.id;
+	void runJob(next, { beside: true })
+		.catch(() => {})
+		.finally(() => {
+			besideJobId = null;
+			// The next one starts on the next poll, whenever the line last looked.
+			lastBesideCheck = 0;
+		});
+}
+
+/**
+ * The poll, while the line is busy with a job: a person's own cloud machine still looks for a job
+ * to start beside it. No other page is handed one, so no other page asks.
+ */
+async function lookBesideLine(): Promise<void> {
+	if (besideJobId || isSessionOnlyRealm() || !isOwnCloudInstanceId(workerInstanceId())) return;
+	const now = Date.now();
+	if (now - lastBesideCheck < WAITING_CHECK_MS) return;
+	lastBesideCheck = now;
+	try {
+		const jobs = await fetchPendingJobs();
+		if (!jobs) return;
+		noteJobsSeen(jobs);
+		startBeside(jobs);
+	} catch {
+		// The next poll asks again.
+	}
+}
+
 async function drain(): Promise<void> {
-	if (draining) return;
+	if (draining) return lookBesideLine();
 	draining = true;
 	try {
 		const jobs = await fetchPendingJobs();
 		if (!jobs) return;
 		noteJobsSeen(jobs);
+		startBeside(jobs);
 		// Drop worker-only jobs on real tabs; the worker context runs those.
-		const pending = jobs.filter(isRunnableHere);
+		const pending = jobs.filter((job) => isRunnableHere(job) && !runsBeside(job));
 		setPendingCount(pending.length);
 
 		// Busy: defer interactive work only. Render jobs were already dropped
@@ -1632,6 +1719,11 @@ async function drain(): Promise<void> {
 	}
 }
 
+/** One tick of the poll, for tests. */
+export function _pollForTests(): Promise<void> {
+	return drain();
+}
+
 /** How often a paused background job looks for work waiting behind it. */
 const WAITING_CHECK_MS = 5_000;
 let lastWaitingCheck = 0;
@@ -1654,11 +1746,12 @@ export async function runWaitingJobs(): Promise<number> {
 	try {
 		const jobs = await fetchPendingJobs();
 		if (!jobs) return 0;
+		startBeside(jobs);
 		const { lendWork, toolWorkClass } = await import("@/lib/browser-ai/work-gate");
 		const waiting = jobs
 			.filter((job) => {
 				const cls = toolWorkClass(job.tool);
-				return cls !== "render" && cls !== "stt" && cls !== "index" && isRunnableHere(job);
+				return cls !== "render" && cls !== "stt" && cls !== "index" && isRunnableHere(job) && !runsBeside(job);
 			})
 			.sort(comparePendingDrain);
 		if (!waiting.length) return 0;

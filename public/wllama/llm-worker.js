@@ -22,6 +22,8 @@
  *     { type: 'progress', progress, message, cached? }
  *       cached: the model is read from this origin's OPFS copy, not downloaded.
  *     { type: 'init-done' }
+ *     { type: 'working', requestId }
+ *       The prompt is still being read or answered (at most one every WORKING_EVERY_MS).
  *     { type: 'result', content }
  *     { type: 'error', message }
  *     { type: 'disposed' }
@@ -235,6 +237,29 @@ async function loadFromMemory(source, loadOpts, progressCallback) {
 	}
 }
 
+/** How often a completion under way says so. */
+const WORKING_EVERY_MS = 2000;
+
+/**
+ * The abort signal wllama asks before every step (each piece of the prompt it reads, each word it
+ * writes). Being asked is the sign that the answer moves, however slowly: tell the page.
+ */
+function signalThatTells(signal, requestId) {
+	let toldAt = Date.now();
+	return {
+		get aborted() {
+			const now = Date.now();
+			if (now - toldAt >= WORKING_EVERY_MS) {
+				toldAt = now;
+				self.postMessage({ type: "working", requestId });
+			}
+			return signal.aborted;
+		},
+		// wllama writes the whole request out as JSON: this is not part of it.
+		toJSON: () => undefined,
+	};
+}
+
 async function handleComplete(data) {
 	if (!instance || !instance.isModelLoaded()) {
 		throw new Error("Model not loaded in worker");
@@ -281,7 +306,7 @@ async function handleComplete(data) {
 	aborts.set(data.requestId, abort);
 	let response;
 	try {
-		request.abortSignal = abort.signal;
+		request.abortSignal = signalThatTells(abort.signal, data.requestId);
 		response = await instance.createChatCompletion(request);
 	} finally {
 		aborts.delete(data.requestId);

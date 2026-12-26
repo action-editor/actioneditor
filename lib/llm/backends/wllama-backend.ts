@@ -327,6 +327,8 @@ export class WllamaBackend implements LLMBackend {
 				} else if (e.data.type === "error") {
 					settle();
 					reject(new Error(e.data.message));
+				} else if (e.data.type === "working") {
+					options?.onWork?.();
 				}
 			};
 

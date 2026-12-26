@@ -12,6 +12,7 @@ import { autoMediaAnalysisOn } from "@/lib/media/auto-analysis";
 import { gatherPlannerSources } from "./gather-sources";
 import { normalizePipelineAgent } from "./settings";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
+import { ownMachineWritingArgs } from "@/lib/mcp/own-machine-writing";
 import type { SupabaseService } from "@/lib/mcp/types";
 
 export async function continueFootageClip(opts: {
@@ -108,7 +109,7 @@ export async function continueFootageClip(opts: {
 	await opts.supabase.from("mcp_jobs").insert({
 		user_id: opts.userId,
 		tool: "clip_generate_ideas",
-		args: {
+		args: await ownMachineWritingArgs(opts.supabase, opts.userId, "clip_generate_ideas", {
 			pipelineId,
 			provider: file.provider,
 			fileId: file.fileId,
@@ -123,7 +124,7 @@ export async function continueFootageClip(opts: {
 			maxDurationSec: clipLen.maxDurationSec,
 			__background: true,
 			__workerOnly: true,
-		},
+		}),
 		status: "pending",
 		attempts: 0,
 	});

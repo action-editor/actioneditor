@@ -208,6 +208,16 @@ function getChunkConfig(contextSize: number): {
 }
 
 /**
+ * How many picks to ask of each chunk when every word the model writes counts: enough, over all the
+ * chunks, for the clips that are scored (SPREAD_POOL times the count) and half as many again, since
+ * some repeat a moment or come out too long.
+ */
+export function picksPerChunk(count: number | undefined, chunks: number, most: number): number {
+	if (!count || count <= 0) return most;
+	return clamp(Math.ceil((count * SPREAD_POOL * 1.5) / Math.max(1, chunks)), 2, most);
+}
+
+/**
  * Quote-protocol clipping needs enough context to copy a full 30–90s excerpt
  * verbatim. A 2048-token model routinely returns 0 matchable quotes; skip it.
  */
@@ -404,6 +414,8 @@ export interface ChunkProgressInfo {
 	phase: "analyzing" | "parsing" | "scoring" | "refining" | "quality" | "done";
 	/** Clips found so far across all completed chunks. */
 	clipsFoundSoFar: number;
+	/** Scoring and quality: the clip it is at, of how many. */
+	clip?: { n: number; total: number };
 }
 
 export async function detectSegmentsLLM(
@@ -423,6 +435,11 @@ export async function detectSegmentsLLM(
 		refineBoundaries?: boolean;
 		/** Set to false to skip the quality pipeline. Default: true */
 		runQualityPipeline?: boolean;
+		/**
+		 * The model writes only a few words a second (a person's own machine with no graphics card):
+		 * it reads the talk once, and is asked for no more picks than the count needs.
+		 */
+		slowModel?: boolean;
 		/** Which pass this is (1-based). Default: 1 */
 		passNumber?: number;
 		/** Existing clip time ranges to avoid (for multi-pass). */
@@ -560,13 +577,16 @@ export async function detectSegmentsLLM(
 	}
 
 	// Scale chunk size to the active model's context window
-	const { chunkSize, segmentsPerChunk, overlap, maxResponseTokens } = getChunkConfig(
+	const { chunkSize, segmentsPerChunk: mostPerChunk, overlap, maxResponseTokens } = getChunkConfig(
 		slotted ? skipCtx : (loadedCtx ?? DEFAULT_CONTEXT),
 	);
 
 	// Create two sets of overlapping chunks: aligned (0, 800, 1600...)
-	// and offset by 50% (400, 1200, 2000...) to catch boundary-crossing clips
-	const chunks = createOverlappingChunkSets(words, chunkSize, overlap);
+	// and offset by 50% (400, 1200, 2000...) to catch boundary-crossing clips.
+	// A slow model reads the aligned set only: at 8K those chunks share 300 words, two minutes of talk.
+	const slow = options?.slowModel === true;
+	const chunks = slow ? createChunks(words, chunkSize, overlap) : createOverlappingChunkSets(words, chunkSize, overlap);
+	const segmentsPerChunk = slow ? picksPerChunk(options?.maxSegments, chunks.length, mostPerChunk) : mostPerChunk;
 	// Clips are collected unscored here and scored once, after dedup. The aligned
 	// and offset chunk sets overlap heavily by design, so scoring inside the loop
 	// meant paying 6 LLM calls per match for clips that dedup then discarded.
@@ -792,7 +812,7 @@ export async function detectSegmentsLLM(
 		passNumber,
 		minDur,
 		visionFrames,
-		(done) => {
+		(done, total) => {
 			options?.onChunkProgress?.({
 				done: chunks.length,
 				total: chunks.length,
@@ -801,6 +821,7 @@ export async function detectSegmentsLLM(
 				chunkWords: 0,
 				phase: "scoring",
 				clipsFoundSoFar: done,
+				clip: { n: Math.min(done + 1, total), total },
 			});
 		},
 		structured,
@@ -869,6 +890,16 @@ export async function detectSegmentsLLM(
 				structured,
 				onProgress: (pass, done, total) => {
 					console.log(`[ClipDetectionLLM] Quality pass "${pass}": ${done}/${total}`);
+					options?.onChunkProgress?.({
+						done: chunks.length,
+						total: chunks.length,
+						chunkStartSec: 0,
+						chunkEndSec: 0,
+						chunkWords: 0,
+						phase: "quality",
+						clipsFoundSoFar: selected.length,
+						clip: { n: Math.min(Math.max(done, 1), total), total },
+					});
 				},
 			});
 
@@ -1513,6 +1544,7 @@ async function scoreProvisionalSegments(
 
 	const scored = new Map<LLMDetectedSegment, LLMDetectedSegment>();
 	let done = 0;
+	onProgress?.(0, pending.length);
 
 	for (const segment of pending) {
 		const [result] = structured

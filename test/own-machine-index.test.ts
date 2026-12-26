@@ -261,9 +261,8 @@ test("clip ideas and social copy with no key go to the owner's machine only when
 	assert.equal(isOwnMachineLanguageJob("director_ask", sent), false);
 	assert.ok(runnerKindsFor("source_transcribe", { __ownCloudSince: now, __workerOnly: true }).includes("box_chrome_light") || true);
 	const bridge = readFileSync("app/(embeds)/worker/worker-bridge.ts", "utf8");
-	assert.match(bridge, /const ownModel = !job\.ownKey && isOwnMachineLanguageJob\(job\.tool, job\.args \?\? \{\}\);/);
-	assert.match(bridge, /engine\.setWorkerTaskModel\(category, \{ modelId: OWN_MACHINE_LANGUAGE_MODEL, backendId: "wllama" \}\);/);
-	assert.match(bridge, /engine\?\.clearWorkerTaskModels\(\);/);
+	// What the page then does for such a job: test/own-machine-writing.test.ts.
+	assert.match(bridge, /if \(!job\.ownKey && isOwnMachineLanguageJob\(job\.tool, job\.args \?\? \{\}\)\) \{/);
 });
 
 test("card meaning vectors go to the owner's machine only when sent there, and never to a box of ours", async () => {

@@ -33,6 +33,7 @@ import { killProfileBrowsers } from "./chrome-orphans.mjs";
 import { config, chromeArgs, chromeLaunchEnv } from "./config.mjs";
 import { getGpuMode } from "./gpu-mode-state.mjs";
 import { completeLlm, llmOrigin, llmWeightsPresent } from "./llm-runtime.mjs";
+import { askMachineLlm, machineLlmHere } from "./machine-llm.mjs";
 import { installHfCache } from "./hf-cache.mjs";
 import { installLocalModels } from "./local-models.mjs";
 import { nvidiaVramMiB, tierTextModel } from "./llm-tier.mjs";
@@ -347,6 +348,9 @@ export class ContextPool {
 			await context.exposeFunction("__llmComplete", (payload) =>
 				completeLlm(payload ?? {}),
 			);
+			// The writing and picture models on this machine's own processor. A page without this
+			// function runs them itself (lib/llm/backends/machine-llama-backend.ts).
+			if (machineLlmHere()) await context.exposeBinding("__machineLlm", ({ page }, ask) => askMachineLlm(ask, page));
 			await context.exposeFunction("__nudenetGate", async (payload) => {
 				const { gateGeneratedStill } = await import("./gate-still.mjs");
 				const b64 = typeof payload?.b64 === "string" ? payload.b64 : "";

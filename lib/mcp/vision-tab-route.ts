@@ -190,7 +190,7 @@ export async function tabRoutedArgs(
  * cloud machine, whose page answers it (lib/fleet/own-machine-index.ts), as the relay does for a
  * called one (relay.ts ownMachineAsk). Null with no such machine, or a row that says where it runs.
  * On a machine with no graphics card the check looks at the file and for nudity only (QC_QUICK_ARG),
- * unless `full` is asked for: it runs after every render, and would hold the machine for 20 minutes.
+ * unless `full` is asked for: it runs after every render, and would hold the machine for minutes.
  */
 async function ownMachineRowArgs(
 	supabase: ServiceClient,

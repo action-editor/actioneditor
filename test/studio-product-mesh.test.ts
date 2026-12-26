@@ -57,7 +57,7 @@ test("the held job is tab-only, carries no box stamps, and the tab has its handl
 	// No lane names it: the SQL twin's default arm (tab only) is the same.
 	assert.ok(!schemaFunction("mcp_job_runner_kinds_for").includes(STUDIO_PRODUCT_MESH_TOOL));
 	assert.match(read("packages/actioneditor-editor/services/mcp-relay-handlers.ts"), /studio_product_mesh: studioProductMesh,/);
-	assert.match(read("packages/actioneditor-editor/services/hf-studio-3d-tools.ts"), /tool === "studio_product_mesh"\) return meshOnHuggingFace\(args, \{ \.\.\.opts, held: true \}\)/);
+	assert.match(read("packages/actioneditor-editor/services/hf-studio-3d-tools.ts"), /tool === "studio_product_mesh"\) return meshOnHuggingFace\(args, \{ \.\.\.opts, held: true, beside: studioJobRunsBeside\(tool, args\) \}\)/);
 	// It counts as a model in flight for its object, and a repeat with the same key finds it.
 	assert.match(read("lib/object/blender.ts"), /"object_generate_mesh",\n[^\n]*\n\tSTUDIO_PRODUCT_MESH_TOOL,/);
 	assert.match(read("lib/mcp/idempotency.ts"), /editor_generate_product_mesh: "studio_product_mesh"/);

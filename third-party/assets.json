@@ -485,7 +485,7 @@
 		},
 		{
 			"id": "desktop-llama-server",
-			"name": "llama.cpp llama-server (desktop app)",
+			"name": "llama.cpp llama-server (desktop app; a person's own cloud machine with no graphics card downloads the same build)",
 			"version": "b12359",
 			"files": [],
 			"source": "https://github.com/ggml-org/llama.cpp",

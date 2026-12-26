@@ -15,7 +15,8 @@ test("a signed-in job running in the tab stops on its row's X: the relay learns 
 	assert.match(relay, /: await withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, toolProgress, cancel\.signal\)\)\);/);
 	// Every write home can carry the cancel; the heartbeat worker watches too.
 	assert.match(relay, /void patchJob\(job\.id, \{ progress: p \}\)\.then\(\(reply\) => \{\s*if \(reply\?\.cancelled\) onCancelled\(\);/);
-	assert.match(relay, /startOffThreadHeartbeat\(job\.id, job\.tool, onProgress, onCancelled, workClass !== null\)/);
+	// Work this page holds a slot for, and a job it only sent on to the person's Hugging Face studio.
+	assert.match(relay, /startOffThreadHeartbeat\(job\.id, job\.tool, onProgress, onCancelled, workClass !== null \|\| sentOn\)/);
 	assert.match(relay, /if \(event\.data\?\.event === "cancelled"\) onCancelled\(\);/);
 	assert.match(relay, /watchInterval: heartbeat \|\| watch \? CANCEL_WATCH_INTERVAL_MS : 0,/);
 	// A stop is not a device failure, and the row ends cancelled either way.
@@ -88,7 +89,7 @@ test("a box stops a cancelled job: the patch reply names the cancel, children di
 	assert.match(route, /cancelled: row\.status === "error" && isMcpJobCancelled\(typeof row\.error === "string" \? row\.error : null\),/);
 	const controller = src("workers/ai-image-video/src/controller.mjs");
 	assert.match(controller, /if \(reply\?\.cancelled === true && typeof body\?\.jobId === "string"\) \{\s*if \(cancelJob\(body\.jobId\)\)/);
-	assert.match(controller, /await runWithJobCancel\(job\.jobId, \(\) => runSidecarJob\(job, pool\)\)/);
+	assert.match(controller, /runWithJobCancel\(job\.jobId, \(\) => runSidecarJob\(job, pool\)\)/);
 	assert.match(controller, /await runWithJobCancel\(job\.jobId, \(\) => runComfyJob\(job, pool\)\)/);
 	assert.match(controller, /\}, 10_000\);/, "the Comfy beat carries the cancel every 10 s");
 	const comfy = src("workers/ai-image-video/src/comfy-runtime.mjs");

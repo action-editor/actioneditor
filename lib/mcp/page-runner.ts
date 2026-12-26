@@ -425,6 +425,10 @@ export function cloudRetryRefusal(error: string, wait: PageWait): string {
  * Why a job nobody has claimed is still waiting, for the caller's poll handle. `ownMachine`: it is
  * held for the person's own cloud machine (lib/fleet/own-cloud.ts), so no tab and no cloud editor of
  * ours comes for it. `looksAtPictures`: the picture model answers it, slowly without a graphics card.
+ * `writesItself`: its own language model does, as no key answers (lib/fleet/own-machine-language.ts).
+ * `started`: it is running there already.
+ * `besideOthers`: that machine only sends it on to their Hugging Face studio, beside its other jobs
+ * (lib/fleet/own-machine-studio.ts studioJobRunsBeside).
  * `machinePage`: the page that takes it is a machine's (machinePageTaking), so there is no tab to
  * bring to the front.
  */
@@ -433,13 +437,25 @@ export function unclaimedNote(input: {
 	workerOnly: boolean;
 	wait?: PageWait;
 	ownMachine?: boolean;
+	started?: boolean;
 	looksAtPictures?: boolean;
+	writesItself?: boolean;
+	besideOthers?: boolean;
 	/** No tab of theirs takes it: the page already up on their own machine, or on a cloud editor, does. */
 	machinePage?: "own" | "cloud" | null;
 }): string {
 	const poll = "Poll mcp_job_status with this jobId; do not call the tool again.";
+	if (input.ownMachine && input.besideOthers) {
+		if (input.started) return `Your own cloud machine sent this to your Hugging Face studio and waits for it there. ${poll}`;
+		return `Not started yet: waiting for your own cloud machine (one that sleeps takes a minute or two to start). It sends this to your Hugging Face studio beside its other jobs, one request at a time. ${poll}`;
+	}
 	if (input.ownMachine) {
-		const slow = input.looksAtPictures ? " With no graphics card it needs about seven minutes for each picture it looks at." : "";
+		const slow = input.looksAtPictures
+			? " With no graphics card it needs about a minute for each picture it looks at."
+			: input.writesItself
+				? " No AI key of yours answers this, so its own language model does, which takes many minutes with no graphics card; with a key (Settings → Keys) it takes a minute or two."
+				: "";
+		if (input.started) return `Running on your own cloud machine.${slow} ${poll}`;
 		return `Not started yet: waiting for your own cloud machine (one that sleeps takes a minute or two to start, and it does most jobs one after another).${slow} ${poll}`;
 	}
 	if (input.workerOnly) {

@@ -2,6 +2,7 @@
  * Tools that run on the person's own GPU machine (Settings → My GPU).
  * Re-exported by ../mcp-editor-ops.ts.
  */
+import { studioJobRunsBeside } from "@/lib/fleet/own-machine-studio";
 import { WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
 import { studioClipSeconds } from "@/lib/compute/hf-studio";
 import { seedFrom } from "@/lib/image/seed";
@@ -310,6 +311,11 @@ export async function editorOpenSavedJob(
  * person's own GPU machine, sent from this tab with its key: no plan or credit
  * is involved. Pictures land in the media library; a clip goes on the timeline
  * as editor_animate_image always places it (add: false keeps it in the library).
+ *
+ * A job the page of the person's own cloud machine runs beside its others
+ * (studioJobRunsBeside) has no project: a render or an edit may have the page's
+ * one loaded. What it makes is saved in the person's files, and the result names
+ * it by address.
  */
 export async function runToolOnMachine(
 	context: MediaEditorContext,
@@ -329,8 +335,8 @@ export async function runToolOnMachine(
 	const { config, local } = picked;
 	const onHf = config.runner === "huggingface";
 	const where = local ? "ComfyUI on this computer" : onHf ? "your Hugging Face" : "your GPU machine";
-	const store = await getStoreForMutation();
-	await waitForEditorReady();
+	const store = studioJobRunsBeside(tool, rawArgs) ? null : await getStoreForMutation();
+	if (store) await waitForEditorReady();
 
 	const values: Record<string, string | number | boolean | File | File[] | undefined> & { width?: number; height?: number } = {};
 	if (tool === "editor_generate_image") {
@@ -460,7 +466,7 @@ export async function runToolOnMachine(
 			...(Number(result.fps) > 0 ? { fps: result.fps } : {}),
 			...(Array.isArray(result.lines) ? { lines: result.lines } : {}),
 			...(srt ? { captionsSrt: await srt.text() } : {}),
-			note: `Made by ${onHf ? "the studio on your Hugging Face" : "Local AI on this computer"} and kept in the media library (not in My Files' saved interviews). Put it on the timeline with editor_add_media.`,
+			note: `Made by ${onHf ? "the studio on your Hugging Face" : "Local AI on this computer"} and kept in ${store ? "the media library" : "the person's files"} (not in My Files' saved interviews). Put it on the timeline with editor_add_media${store ? "" : " { src: url }"}.`,
 		};
 	}
 	// The video window's Prompts list keeps a clip made here with its prompt and seed (cloud clips are
@@ -524,17 +530,31 @@ export async function runToolOnMachine(
 		return { ok: true, mode: "machine", ...ranOn, ...placed };
 	}
 
-	report({ phase: "saving", message: "Adding to the media library…", progress: 80 });
+	report({ phase: "saving", message: store ? "Adding to the media library…" : "Saving to your files…", progress: 80 });
 	const { uploadMediaBlob } = await import("@/lib/editor/export-bridge");
-	const stills: { mediaId: string; url: string }[] = [];
+	const stills: { mediaId?: string; url: string }[] = [];
 	for (const file of files) {
 		if (!file.type.startsWith("image/")) continue;
 		const url = await uploadMediaBlob({ blob: file, filename: file.name, contentType: file.type, templateId: "editor-machine", context });
+		if (!store) {
+			stills.push({ url });
+			continue;
+		}
 		const mediaId = await importAndGetMediaId(store, file);
 		setMediaOriginalUrl(store, mediaId, url);
 		stills.push({ mediaId, url });
 	}
 	if (stills.length === 0) throw new Error("Your GPU machine finished without a picture.");
+	if (!store) {
+		report({ phase: "done", message: "Saved to your files", progress: 100 });
+		return {
+			ok: true,
+			...ranOn,
+			url: stills[0].url,
+			kept: stills,
+			note: "Made on the person's own Hugging Face and saved in their files; no project was open for it. Put it in one with editor_add_media { src: url }.",
+		};
+	}
 	markMcpOwnsStore();
 	report({ phase: "done", message: "In the media library", progress: 100 });
 	return {

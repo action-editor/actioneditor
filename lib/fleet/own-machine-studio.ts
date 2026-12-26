@@ -44,3 +44,19 @@ export const OWN_MACHINE_STUDIO_TOOLS: readonly string[] = [...OWN_MACHINE_STUDI
 export function isOwnMachineStudioJob(tool: string | null | undefined, args: Record<string, unknown> | null | undefined): boolean {
 	return typeof tool === "string" && OWN_MACHINE_STUDIO_TOOLS.includes(tool) && args?.[OWN_MACHINE_STUDIO_ARG] === true;
 }
+
+/**
+ * A studio job that names no editor session runs beside the page's other jobs, one at a time
+ * (services/mcp-relay-client.ts startBeside). The page only waits on the studio for it, and the job
+ * ahead of it may be a render, or a description of pictures at about a minute a still.
+ *
+ * It leaves the page's one open project alone, which a render or an edit may have loaded: its
+ * pictures come by address, and what it makes is saved in the person's files and named by its
+ * address (services/mcp-editor-ops/own-machine.ts). A job that names a session is an edit of that
+ * session's project, so it keeps its turn in that session's own page.
+ */
+export function studioJobRunsBeside(tool: string | null | undefined, args: Record<string, unknown> | null | undefined): boolean {
+	if (!isOwnMachineStudioJob(tool, args)) return false;
+	const session = args?.__sessionId;
+	return !(typeof session === "string" && session.trim());
+}

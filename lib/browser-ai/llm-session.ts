@@ -305,6 +305,8 @@ export async function acquireLlm(opts: AcquireLlmOptions): Promise<LlmLease> {
 	const category = taskCategory(scope);
 	const snapshot = await readPreference();
 	const workerOverride = getWorkerTaskModel(category);
+	// A model forced for one job stops with that job.
+	if (workerOverride?.signal && !opts.signal) opts = { ...opts, signal: workerOverride.signal };
 	const explicit: Partial<LlmChoice> | null = opts.modelId
 		? { modelId: opts.modelId, backendId: opts.backendId, customGgufUrl: opts.customGgufUrl }
 		: workerOverride
@@ -316,7 +318,7 @@ export async function acquireLlm(opts: AcquireLlmOptions): Promise<LlmLease> {
 		explicit,
 	});
 	const candidates = candidateChoices(scope, chosen, {
-		noFallback: opts.noFallback,
+		noFallback: opts.noFallback || (!opts.modelId && workerOverride?.noFallback === true),
 		salad: isSaladWorkerPage(),
 		workerFallback: workerOverride?.fallbackModelId
 			? {
@@ -328,6 +330,13 @@ export async function acquireLlm(opts: AcquireLlmOptions): Promise<LlmLease> {
 
 	const engine = BrowserLLMEngine.getInstance();
 	const download: DownloadMode = opts.download ?? (opts.priority === "idle" ? "never" : "ask");
+	// A load that moves is work too: a first download may take longer than a stuck job is given.
+	let loadAt = "";
+	const onLoad: ProgressCallback = (pct, message) => {
+		if (`${pct} ${message}` !== loadAt) workerOverride?.onWork?.();
+		loadAt = `${pct} ${message}`;
+		opts.onProgress?.(pct, message);
+	};
 	let firstError: unknown = null;
 	for (let i = 0; i < candidates.length; i++) {
 		const choice = candidates[i];
@@ -354,8 +363,8 @@ export async function acquireLlm(opts: AcquireLlmOptions): Promise<LlmLease> {
 							})
 					: undefined,
 				onProgress: (p) => {
-					if (typeof p.pct === "number") opts.onProgress?.(p.pct, p.message ?? "Loading model…");
-					else if (p.message) opts.onProgress?.(0, p.message);
+					if (typeof p.pct === "number") onLoad(p.pct, p.message ?? "Loading model…");
+					else if (p.message) onLoad(0, p.message);
 				},
 			}));
 			engine.setActiveTaskCategory(category);
