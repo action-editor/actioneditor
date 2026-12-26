@@ -2211,7 +2211,9 @@ export const pipelineTools: ToolDef[] = [
 			);
 			const publish = optString(args, "publish") ?? prev.posting.publish;
 			const autoApprove =
-				optBool(args, "autoApprove") ?? prev.posting.autoApprove;
+				optBool(args, "autoApprove") ??
+				// Choosing what happens After videos is the switch, as in Publish settings.
+				(optString(args, "publish") ? publish !== "review" : prev.posting.autoApprove);
 			const brandIdeasPerRun: number =
 				typeof args.brandIdeasPerRun === "number"
 					? Number(args.brandIdeasPerRun)

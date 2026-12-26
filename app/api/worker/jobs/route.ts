@@ -760,6 +760,11 @@ export async function PATCH(req: AppRequest) {
 				console.warn("[worker/jobs] queue qc persist failed", e);
 			}
 		}
+		// After videos → Auto-approve: a clip with its text and a passed check gets its posting time. Never throws.
+		if (body.status === "done" && row?.tool && typeof row.user_id === "string") {
+			const { autoPostAfterJobSafely } = await import("@/lib/pipeline/agent/auto-post");
+			await autoPostAfterJobSafely(supabase, { tool: String(row.tool), userId: row.user_id, args: row.args });
+		}
 		if (body.status === "error" && row?.tool) {
 			// Vision / segment index rows, set room locks, generation segments,
 			// Product Lab items. The transcript row was written above.

@@ -2,6 +2,7 @@ import { useTranslations } from "use-intl";
 import React, { useState, useRef, useEffect } from "react";
 import { Check, X, Maximize2 } from "lucide-react";
 import type { Clip } from "@actioneditor/core";
+import { aspectInFractions, fitCropToAspect, resizeCropLocked } from "./crop-aspect";
 
 interface CropModeViewProps {
   clip: Clip;
@@ -163,6 +164,19 @@ export const CropModeView: React.FC<CropModeViewProps> = ({
     const deltaX = (e.clientX - dragStart.x) / (videoSize.width * scale);
     const deltaY = (e.clientY - dragStart.y) / (videoSize.height * scale);
 
+    if (lockedAspect && dragHandle !== "center") {
+      setCrop(
+        resizeCropLocked(
+          cropStart,
+          dragHandle,
+          deltaX,
+          deltaY,
+          aspectInFractions(lockedAspect, videoSize),
+        ),
+      );
+      return;
+    }
+
     let newCrop = { ...cropStart };
 
     if (dragHandle === "center") {
@@ -182,69 +196,35 @@ export const CropModeView: React.FC<CropModeViewProps> = ({
       const clampedDeltaX = Math.max(minDeltaX, Math.min(deltaX, maxDeltaX));
       const clampedDeltaY = Math.max(minDeltaY, Math.min(deltaY, maxDeltaY));
 
-      if (lockedAspect) {
-        const avgDelta = (clampedDeltaX + clampedDeltaY) / 2;
-        newCrop.x = cropStart.x + avgDelta;
-        newCrop.y = cropStart.y + avgDelta;
-        newCrop.width = cropStart.width - avgDelta;
-        newCrop.height = cropStart.height - avgDelta;
-      } else {
-        newCrop.x = cropStart.x + clampedDeltaX;
-        newCrop.y = cropStart.y + clampedDeltaY;
-        newCrop.width = cropStart.width - clampedDeltaX;
-        newCrop.height = cropStart.height - clampedDeltaY;
-      }
+      newCrop.x = cropStart.x + clampedDeltaX;
+      newCrop.y = cropStart.y + clampedDeltaY;
+      newCrop.width = cropStart.width - clampedDeltaX;
+      newCrop.height = cropStart.height - clampedDeltaY;
     } else if (dragHandle === "ne") {
       const minDeltaY = -cropStart.y;
       const maxDeltaY = cropStart.height - 0.05;
       const clampedDeltaY = Math.max(minDeltaY, Math.min(deltaY, maxDeltaY));
 
-      if (lockedAspect) {
-        const avgDelta = (-deltaX + clampedDeltaY) / 2;
-        newCrop.y = cropStart.y + avgDelta;
-        newCrop.width = cropStart.width - avgDelta;
-        newCrop.height = cropStart.height - avgDelta;
-      } else {
-        newCrop.y = cropStart.y + clampedDeltaY;
-        newCrop.width = Math.min(1 - cropStart.x, cropStart.width + deltaX);
-        newCrop.height = cropStart.height - clampedDeltaY;
-      }
+      newCrop.y = cropStart.y + clampedDeltaY;
+      newCrop.width = Math.min(1 - cropStart.x, cropStart.width + deltaX);
+      newCrop.height = cropStart.height - clampedDeltaY;
     } else if (dragHandle === "sw") {
       const minDeltaX = -cropStart.x;
       const maxDeltaX = cropStart.width - 0.05;
       const clampedDeltaX = Math.max(minDeltaX, Math.min(deltaX, maxDeltaX));
 
-      if (lockedAspect) {
-        const avgDelta = (clampedDeltaX - deltaY) / 2;
-        newCrop.x = cropStart.x + avgDelta;
-        newCrop.width = cropStart.width - avgDelta;
-        newCrop.height = cropStart.height - avgDelta;
-      } else {
-        newCrop.x = cropStart.x + clampedDeltaX;
-        newCrop.width = cropStart.width - clampedDeltaX;
-        newCrop.height = Math.min(1 - cropStart.y, cropStart.height + deltaY);
-      }
+      newCrop.x = cropStart.x + clampedDeltaX;
+      newCrop.width = cropStart.width - clampedDeltaX;
+      newCrop.height = Math.min(1 - cropStart.y, cropStart.height + deltaY);
     } else if (dragHandle === "se") {
-      if (lockedAspect) {
-        const avgDelta = (deltaX + deltaY) / 2;
-        newCrop.width = Math.min(
-          1 - cropStart.x,
-          Math.max(0.1, cropStart.width + avgDelta),
-        );
-        newCrop.height = Math.min(
-          1 - cropStart.y,
-          Math.max(0.1, cropStart.height + avgDelta),
-        );
-      } else {
-        newCrop.width = Math.min(
-          1 - cropStart.x,
-          Math.max(0.1, cropStart.width + deltaX),
-        );
-        newCrop.height = Math.min(
-          1 - cropStart.y,
-          Math.max(0.1, cropStart.height + deltaY),
-        );
-      }
+      newCrop.width = Math.min(
+        1 - cropStart.x,
+        Math.max(0.1, cropStart.width + deltaX),
+      );
+      newCrop.height = Math.min(
+        1 - cropStart.y,
+        Math.max(0.1, cropStart.height + deltaY),
+      );
     } else if (dragHandle === "n") {
       const minDelta = -cropStart.y;
       const maxDelta = cropStart.height - 0.05;
@@ -346,23 +326,7 @@ export const CropModeView: React.FC<CropModeViewProps> = ({
   const handleAspectRatio = (ratio: number | null) => {
     setLockedAspect(ratio);
     if (ratio) {
-      const currentAspect = crop.width / crop.height;
-      let newCrop;
-      if (currentAspect > ratio) {
-        const newWidth = crop.height * ratio;
-        newCrop = {
-          ...crop,
-          x: crop.x + (crop.width - newWidth) / 2,
-          width: newWidth,
-        };
-      } else {
-        const newHeight = crop.width / ratio;
-        newCrop = {
-          ...crop,
-          y: crop.y + (crop.height - newHeight) / 2,
-          height: newHeight,
-        };
-      }
+      const newCrop = fitCropToAspect(crop, aspectInFractions(ratio, videoSize));
       setCrop(newCrop);
       onCropChange(newCrop);
     }

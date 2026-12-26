@@ -87,6 +87,8 @@ export interface PlaylistPlayerSource {
 	template(slot: PlayerSlot): Promise<PlayerTemplate | null>;
 	/** Hear a change as it is made, in place of waiting for the next poll. */
 	subscribe?(onChange: () => void): () => void;
+	/** Start the page again (Restart player). Without it the page reloads at its own address. */
+	restart?(): void;
 	/** Called from a click when the state says `locked`. */
 	unlock?(): Promise<void>;
 	text?: { gestureDetail?: string; offDetail?: string };
@@ -121,6 +123,11 @@ function obsPlayerSource(initialOt: string, texts: { expired: string; gone: stri
 			if (!res.ok) return null;
 			const json = (await res.json()) as Partial<PlayerState>;
 			return json.playhead && json.slots ? { playhead: json.playhead, slots: json.slots } : null;
+		},
+		// The address still holds the token the page was opened with, which has run out by the
+		// time of a daily restart. Go in again with the token the polls have kept fresh.
+		restart() {
+			window.location.replace(`/live/obs/authorize?token=${encodeURIComponent(ot)}`);
 		},
 		async template(slot) {
 			if (!slot.templateId) return null;
@@ -395,9 +402,10 @@ export function PlaylistPlayer({ source }: { source: PlaylistPlayerSource }) {
 			return;
 		}
 		if (state.sessionEpoch !== sessionSeen.current) {
-			window.location.reload();
+			if (source.restart) source.restart();
+			else window.location.reload();
 		}
-	}, [state]);
+	}, [state, source]);
 
 	useEffect(() => {
 		const frontEl = front === 0 ? videoARef.current : videoBRef.current;

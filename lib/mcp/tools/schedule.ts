@@ -26,7 +26,9 @@ import {
 	savePipelinePostingSchedule,
 } from "@/lib/posting/schedule";
 import { savePostingRules } from "@/lib/posting/rules-save";
+import { normalizeSkipWakes } from "@/lib/pipeline/agent/settings";
 import { queuePauseOf } from "@/lib/pipeline/queue-pause";
+import { loadDuplicateTimes, slotsForClips } from "@/lib/posting/duplicate-times";
 import { getNextAvailableSlots, type PostingRules } from "@/lib/posting/schedule-utils";
 import {
 	type JsonSchemaNode,
@@ -298,7 +300,7 @@ export const scheduleTools: ToolDef[] = [
 			// oldest first among rows never moved).
 			let approvedQuery = ctx.supabase
 				.from("pipeline_queue")
-				.select("id, selected_account_ids, scheduled_for, social_meta")
+				.select("id, selected_account_ids, scheduled_for, social_meta, trimmed_video_url")
 				.eq("user_id", effectiveUserId)
 				.eq("status", "approved")
 				.order("queue_position", { ascending: true, nullsFirst: false })
@@ -330,9 +332,22 @@ export const scheduleTools: ToolDef[] = [
 			const taken = (takenRows ?? [])
 				.map((r) => r.scheduled_for as string | null)
 				.filter((s): s is string => !!s);
+			// A posting time the owner skipped under Upcoming is not given out.
+			if (pipelineId) {
+				const { data: cfg } = await ctx.supabase
+					.from("pipeline_configs")
+					.select("generation_settings")
+					.eq("id", pipelineId)
+					.maybeSingle();
+				const agentRaw = (cfg?.generation_settings as { agent?: { skipWakes?: unknown } } | null)?.agent;
+				for (const skip of normalizeSkipWakes(agentRaw?.skipWakes)) {
+					if (skip.kind === "post") taken.push(skip.at);
+				}
+			}
 
-			const slots = getNextAvailableSlots(rules, taken, approved.length + 5);
-			if (!slots.length) {
+			// The same video does not go out twice at one time on one platform.
+			const duplicateTimes = await loadDuplicateTimes(ctx.supabase, effectiveUserId, approved);
+			if (!getNextAvailableSlots(rules, taken, 1).length) {
 				throw new McpToolError(
 					"No available posting slots found in the next 90 days for the current rules.",
 					409,
@@ -348,17 +363,13 @@ export const scheduleTools: ToolDef[] = [
 			let noAccountCount = 0;
 
 			const localTaken = [...taken];
-			let slotCursor = 0;
 			for (const clip of approved) {
 				let placed = false;
 				while (!placed) {
-					if (slotCursor >= slots.length) {
-						const more = getNextAvailableSlots(rules, [...localTaken, ...slots], 1);
-						if (!more.length) break;
-						slots.push(more[0]);
-					}
-					const scheduledFor = slots[slotCursor].toISOString();
-					slotCursor++;
+					const [slot] = slotsForClips(rules, localTaken, [clip.id as string], duplicateTimes);
+					if (!slot) break;
+					const scheduledFor = slot.toISOString();
+					localTaken.push(scheduledFor);
 					const { data: updated, error: updErr } = await ctx.supabase
 						.from("pipeline_queue")
 						.update({
@@ -370,10 +381,8 @@ export const scheduleTools: ToolDef[] = [
 						.eq("user_id", effectiveUserId)
 						.select("*")
 						.maybeSingle();
-					if (updErr && (updErr as { code?: string }).code === "23505") {
-						localTaken.push(scheduledFor);
-						continue;
-					}
+					// Another post took that time first: try the next.
+					if (updErr && (updErr as { code?: string }).code === "23505") continue;
 					if (updErr || !updated) break;
 
 					let ghlSync: { ok: boolean; error?: string } | undefined;

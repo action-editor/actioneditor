@@ -107,6 +107,7 @@
 		"saved": "Enregistré.",
 		"pipelineFallback": "Pipeline",
 		"placed": "Placées dans les prochains créneaux de publication libres.",
+		"placedSome": "{placed} sur {total} placées. Les autres n'ont pas pu être placées.",
 		"placeFailed": "Impossible de les placer.",
 		"empty": "Rien de programmé dans les {days} prochains jours.",
 		"wake": {
@@ -400,7 +401,8 @@
 				"postNow": "Approbation auto → publier maintenant",
 				"afterDelay": "Approbation auto → après un délai"
 			},
-			"wakeHelp": "Chaque réveil de publication approuve une vidéo prête (texte + contrôle qualité). Les destinations sont l’interrupteur Publication auto de chaque compte.",
+			"wakeHelp": "Dès qu’une vidéo a son texte et réussit le contrôle qualité, elle est approuvée et programmée. Une vidéo qui échoue au contrôle, ou qui se termine pendant que la Publication auto est en pause, reste en révision. Les destinations sont l’interrupteur Publication auto de chaque compte.",
+			"noTimes": "Aucune heure de publication n’est définie : les vidéos resteront en révision. Ajoutez des heures ci-dessus.",
 			"noAccounts": "Après les vidéos est automatique, mais aucun compte n’a Publication auto activé — les vidéos resteront en vérification jusqu’à ce que vous activiez Publication auto sur une destination.",
 			"days": "Jours",
 			"hours": "Heures"

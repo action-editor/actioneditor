@@ -839,6 +839,10 @@ export async function PATCH(request: AppRequest) {
 						.map((s) => s.scheduled_for)
 						.filter(Boolean)
 						.map((t) => new Date(t as string));
+					// The same video does not go out twice at one time on one platform.
+					const { loadDuplicateTimes } = await import("@/lib/posting/duplicate-times");
+					const copies = await loadDuplicateTimes(supabase, effectiveUserId, [data]);
+					takenTimes.push(...(copies.get(id) ?? []).map((t) => new Date(t)));
 
 					// Compute several candidate slots so we can retry if another
 					// device grabs the same slot first (the partial unique index

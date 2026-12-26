@@ -1498,6 +1498,7 @@ export const EditorInterface: React.FC = () => {
 								<div data-main-content className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
 									<PanelErrorBoundary name="Generated Video Review">
 										<GeneratedVideoReview
+											key={reviewItem.id}
 											item={reviewItem}
 											onClose={() => {
 												setReviewItem(null);
@@ -1768,6 +1769,7 @@ export const EditorInterface: React.FC = () => {
 								<div data-main-content className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
 									<PanelErrorBoundary name="Generated Video Review">
 										<GeneratedVideoReview
+											key={reviewItem.id}
 											item={reviewItem}
 											onClose={() => {
 												setReviewItem(null);

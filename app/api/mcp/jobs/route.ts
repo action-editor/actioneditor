@@ -773,6 +773,11 @@ export async function PATCH(request: AppRequest) {
 				console.warn("[mcp/jobs] queue qc persist failed", e instanceof Error ? e.message : e);
 			}
 		}
+		// After videos → Auto-approve: a clip with its text and a passed check gets its posting time. Never throws.
+		if (job?.tool) {
+			const { autoPostAfterJobSafely } = await import("@/lib/pipeline/agent/auto-post");
+			await autoPostAfterJobSafely(supabase, { tool: String(job.tool), userId, args: job.args });
+		}
 	}
 	if (update.status === "error") {
 		// The rows a tab's index left at `running` go to `failed` so the next

@@ -1063,7 +1063,7 @@ export const queueTools: ToolDef[] = [
 			// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts).
 			const { data: pauseRows } = await ctx.supabase
 				.from("pipeline_queue")
-				.select("id, status, scheduled_for, social_meta")
+				.select("id, status, scheduled_for, social_meta, trimmed_video_url, selected_account_ids")
 				.in("id", requestedIds);
 			for (const r of pauseRows ?? []) {
 				if (isQueueItemPaused(r)) heldSet.add(r.id as string);
@@ -1101,12 +1101,14 @@ export const queueTools: ToolDef[] = [
 				.filter((s) => !orderedIds.includes(s.id as string))
 				.map((s) => new Date(s.scheduled_for as string));
 
-			const { getNextAvailableSlots } = await import("@/lib/posting/schedule-utils");
-			const newSlots = getNextAvailableSlots(
-				rules,
-				fixedTimes,
-				orderedIds.length,
+			// The same video does not go out twice at one time on one platform.
+			const { loadDuplicateTimes, slotsForClips } = await import("@/lib/posting/duplicate-times");
+			const duplicateTimes = await loadDuplicateTimes(
+				ctx.supabase,
+				actor.effectiveUserId,
+				(pauseRows ?? []).filter((r) => orderedIds.includes(r.id as string)),
 			);
+			const newSlots = slotsForClips(rules, fixedTimes, orderedIds, duplicateTimes);
 			const { cancelAllGhlPostsForItem, syncScheduleToGhl, rescheduleGhlPosts } =
 				await import("@/lib/pipeline/ghl-sync");
 			const results: Array<{

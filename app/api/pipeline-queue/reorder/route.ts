@@ -98,7 +98,7 @@ export async function POST(request: AppRequest) {
 	// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts).
 	const { data: metaRows } = await supabase
 		.from("pipeline_queue")
-		.select("id, status, scheduled_for, social_meta")
+		.select("id, status, scheduled_for, social_meta, trimmed_video_url, selected_account_ids")
 		.in("id", requestedIds);
 	for (const row of metaRows ?? []) {
 		if (isQueueItemPaused(row)) heldSet.add(row.id as string);
@@ -137,15 +137,18 @@ export async function POST(request: AppRequest) {
 		.map((s) => new Date(s.scheduled_for as string));
 
 	// ── 3. Compute new slot times for the reordered items ────────────────────
-	const { getNextAvailableSlots } = await import("@/lib/posting/schedule-utils");
-	const newSlots = getNextAvailableSlots(
-		rules,
-		fixedTimes,
-		orderedIds.length,
+	// The same video does not go out twice at one time on one platform.
+	const { loadDuplicateTimes, slotsForClips } = await import("@/lib/posting/duplicate-times");
+	const duplicateTimes = await loadDuplicateTimes(
+		supabase,
+		effectiveUserId,
+		(metaRows ?? []).filter((r) => orderedIds.includes(r.id as string)),
 	);
+	const newSlots = slotsForClips(rules, fixedTimes, orderedIds, duplicateTimes);
 
-	if (newSlots.length < orderedIds.length) {
-		console.warn(`[pipeline-queue/reorder] Only ${newSlots.length} slots for ${orderedIds.length} items`);
+	const without = newSlots.filter((slot) => !slot).length;
+	if (without > 0) {
+		console.warn(`[pipeline-queue/reorder] No slot for ${without} of ${orderedIds.length} items`);
 	}
 
 	// ── 4. Update each item's scheduled_for + queue_position ─────────────────

@@ -160,5 +160,14 @@ export async function GET(request: AppRequest) {
 	// Run later calls: the caller's own, waiting, plus the last day's results so a failure is seen.
 	const calls = await listScheduledCalls(supabase, userId, { until, includeRecent: true }).catch(() => []);
 
-	return Response.json({ now: now.toISOString(), days, posts, wakes, calls, waiting, pausedAuto });
+	// A posting time that already holds a post is listed as that post, not again as a free time.
+	const filled = new Set(
+		posts.map((p) => {
+			const row = p as { pipeline_id?: string | null; scheduled_for?: string | null };
+			return `${row.pipeline_id}:${Date.parse(row.scheduled_for ?? "")}`;
+		}),
+	);
+	const openWakes = wakes.filter((w) => w.kind !== "post" || !filled.has(`${w.pipelineId}:${Date.parse(w.at)}`));
+
+	return Response.json({ now: now.toISOString(), days, posts, wakes: openWakes, calls, waiting, pausedAuto });
 }

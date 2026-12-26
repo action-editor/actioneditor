@@ -1526,6 +1526,9 @@ export function PipelinePostingSection({
 						{t("posting.noAccounts")}
 					</p>
 				)}
+			{posting.publish === "next_slot" && posting.slots.length === 0 && !legacyRules?.time_slots.length && (
+				<p className="text-9px text-amber-11 leading-relaxed">{t("posting.noTimes")}</p>
+			)}
 			{posting.publish === "scheduled_for" && (
 				<div className="grid grid-cols-2 gap-2">
 					<label className="block text-10px text-text-secondary">

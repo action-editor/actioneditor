@@ -31,6 +31,7 @@ import {
 	queueItemToEditablePost,
 	type ReviewQueueItem,
 } from "@/lib/clip/review-actions";
+import { fitOutcome } from "@/lib/pipeline/fit-outcome";
 import { queuePauseOf } from "@/lib/pipeline/queue-pause";
 import { moveBefore, moveBy } from "@/lib/pipeline/waiting-order";
 import { ScheduledCallRow, type ScheduledCallView } from "./scheduled-call-row";
@@ -739,11 +740,17 @@ export function UpcomingList({
 				body: JSON.stringify({ pipelineId, orderedIds }),
 			});
 			const body = await res.json().catch(() => null);
-			setNotice(
-				res.ok
-					? { text: t("placed"), tone: "info" }
-					: { text: body?.error || t("placeFailed"), tone: "error" },
-			);
+			if (!res.ok) {
+				setNotice({ text: body?.error || t("placeFailed"), tone: "error" });
+				return;
+			}
+			const { placed, total, reason } = fitOutcome(body);
+			if (total > 0 && placed === total) {
+				setNotice({ text: t("placed"), tone: "info" });
+				return;
+			}
+			const text = placed > 0 ? t("placedSome", { placed, total }) : t("placeFailed");
+			setNotice({ text: reason ? `${text} ${reason}` : text, tone: "error" });
 		} catch {
 			setNotice({ text: t("placeFailed"), tone: "error" });
 		} finally {

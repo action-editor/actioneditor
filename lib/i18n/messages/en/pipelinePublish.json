@@ -107,6 +107,7 @@
 		"saved": "Saved.",
 		"pipelineFallback": "Pipeline",
 		"placed": "Placed into the next free posting times.",
+		"placedSome": "Placed {placed} of {total}. The others could not be placed.",
 		"placeFailed": "Could not place them.",
 		"empty": "Nothing scheduled in the next {days} days.",
 		"wake": {
@@ -400,7 +401,8 @@
 				"postNow": "Auto-approve → post now",
 				"afterDelay": "Auto-approve → after a delay"
 			},
-			"wakeHelp": "Each posting wake approves one ready video (copy + QC). Destinations are the Auto post switch on each account.",
+			"wakeHelp": "As soon as a video has its text and passes its check, it is approved and scheduled. A video that fails the check, or finishes while Auto post is paused, stays in review. Destinations are the Auto post switch on each account.",
+			"noTimes": "No posting times are set, so videos will stay in review. Add times above.",
 			"noAccounts": "After videos is automatic, but no account has Auto post on — videos will stay in review until you enable Auto post on a destination.",
 			"days": "Days",
 			"hours": "Hours"

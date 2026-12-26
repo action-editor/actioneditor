@@ -48,7 +48,7 @@ export default defineConfig({
 	projects: [
 		{
 			name: "cpu",
-			testMatch: /(a11y|ai-accounts|ai-scene-timeline|all-tracks-export|copy-join|export-dialog|generate-image-run|generate-image-seed|video-prompts|gpu-panel-text|graphic-convert|guest-editor|inspector-graphic|local-cross-file-links|mask-render|merge-table-import|missing-asset-recovery|motion-graphics|photo-composite|plugin-clip-kinds|provider-panel|render-audit|ripple-range|segmentation|source-preview-vision|storage-connections|timeline-keyboard|video-effects)\.spec\.ts$/,
+			testMatch: /(a11y|ai-accounts|ai-scene-timeline|all-tracks-export|copy-join|editor-modal-in-dialog|export-dialog|generate-image-run|generate-image-seed|video-prompts|gpu-panel-text|graphic-convert|guest-editor|inspector-graphic|local-cross-file-links|mask-render|merge-table-import|missing-asset-recovery|motion-graphics|photo-composite|plugin-clip-kinds|provider-panel|render-audit|ripple-range|segmentation|source-preview-vision|storage-connections|timeline-keyboard|video-effects)\.spec\.ts$/,
 			use: { ...devices["Desktop Chrome"] },
 			// Loading MediaPipe's WASM runtime and the .tflite on a cold cache is
 			// slower than a Canvas2D assertion, and the threshold sweep segments

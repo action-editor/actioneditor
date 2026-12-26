@@ -107,6 +107,7 @@
 		"saved": "Salvato.",
 		"pipelineFallback": "Pipeline",
 		"placed": "Inseriti nei prossimi orari di pubblicazione liberi.",
+		"placedSome": "Inseriti {placed} di {total}. Impossibile inserire gli altri.",
 		"placeFailed": "Impossibile inserirli.",
 		"empty": "Niente in programma nei prossimi {days} giorni.",
 		"wake": {
@@ -400,7 +401,8 @@
 				"postNow": "Approva automaticamente → pubblica ora",
 				"afterDelay": "Approva automaticamente → dopo un ritardo"
 			},
-			"wakeHelp": "Ogni avvio di pubblicazione approva un video pronto (testi + controllo qualità). Le destinazioni sono l’interruttore Pubblicazione automatica di ogni account.",
+			"wakeHelp": "Appena un video ha i suoi testi e supera il controllo qualità, viene approvato e programmato. Un video che non lo supera, o che finisce mentre la Pubblicazione automatica è in pausa, resta in revisione. Le destinazioni sono l’interruttore Pubblicazione automatica di ogni account.",
+			"noTimes": "Non ci sono orari di pubblicazione, quindi i video resteranno in revisione. Aggiungi gli orari qui sopra.",
 			"noAccounts": "Dopo i video è automatico, ma nessun account ha Pubblicazione automatica attiva: i video resteranno in revisione finché non attivi Pubblicazione automatica su una destinazione.",
 			"days": "Giorni",
 			"hours": "Ore"

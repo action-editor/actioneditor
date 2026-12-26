@@ -107,6 +107,7 @@
 		"saved": "Salvo.",
 		"pipelineFallback": "Pipeline",
 		"placed": "Colocados nos próximos horários de publicação livres.",
+		"placedSome": "{placed} de {total} colocados. Não foi possível colocar os outros.",
 		"placeFailed": "Não foi possível colocá-los.",
 		"empty": "Nada agendado nos próximos {days} dias.",
 		"wake": {
@@ -400,7 +401,8 @@
 				"postNow": "Aprovar automaticamente → publicar agora",
 				"afterDelay": "Aprovar automaticamente → após um intervalo"
 			},
-			"wakeHelp": "Cada ativação de publicação aprova um vídeo pronto (textos + controle de qualidade). Os destinos são a chave Postagem automática de cada conta.",
+			"wakeHelp": "Assim que um vídeo tem seus textos e passa no controle de qualidade, ele é aprovado e agendado. Um vídeo que não passa, ou que termina enquanto a Postagem automática está pausada, fica em revisão. Os destinos são a chave Postagem automática de cada conta.",
+			"noTimes": "Nenhum horário de publicação foi definido, então os vídeos ficarão em revisão. Adicione horários acima.",
 			"noAccounts": "Após os vídeos está no automático, mas nenhuma conta tem Postagem automática ligada — os vídeos ficarão em revisão até você ativar a Postagem automática em um destino.",
 			"days": "Dias",
 			"hours": "Horas"
