@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
-import { addSpecBundle, gotoHarness, type SpecBundle, specBundle, specBundleOutput } from "./harness";
+import { addSpecBundle, gotoHarness, type SpecBundle, specBundle, specBundleOutput, specResolve } from "./harness";
 
 /**
  * Switching a graphic's type, asserted on real pixels.
@@ -28,7 +28,10 @@ test.beforeAll(async () => {
 		format: "iife",
 		platform: "browser",
 		target: "chrome110",
+		define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", "import.meta.env": "{}" },
+		...specResolve(),
 		...specBundleOutput("graphic-convert"),
+		logLevel: "silent",
 	});
 	bundle = specBundle(result.outputFiles);
 });
@@ -100,3 +103,13 @@ test("a converted graphic stays the same clip", async ({ page }) => {
 		expect(probe.keyframes).toBe(2);
 	}
 });
+
+for (const turned of [false, true]) {
+	test(`a frame without a fill is hollow in the preview and in the export${turned ? ", turned in space too" : ""}`, async ({ page }) => {
+		const { preview, exported } = await page.evaluate((t) => window.__graphicConvertTest.hollowFrame(t), turned);
+		expect(preview.edge, "the preview draws its outline").toBeGreaterThan(200);
+		expect(preview.middle, "the preview leaves its middle open").toBe(0);
+		expect(exported.edge, "the export draws its outline").toBeGreaterThan(200);
+		expect(exported.middle, "the export leaves its middle open").toBe(0);
+	});
+}

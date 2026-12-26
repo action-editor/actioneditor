@@ -14,7 +14,9 @@
  * every video instead of a clean prefix of finished ones.
  */
 
-import { readClipTiming, resolveEditTiming, withClipTiming } from "@/lib/clip/timing";
+import { spliceClipMeta } from "@/lib/caption/srt";
+import { isBackgroundClip } from "@/lib/editor/background-track";
+import { AFTER_FOOTAGE_SLACK_SEC, EDGE_SEC, type FootageRun, readClipTiming, resolveEditTiming, withClipTiming } from "@/lib/clip/timing";
 import { readClipMergeKey, withClipMergeKey } from "@/lib/clip/merge";
 import { createEditCopies } from "@/lib/clip/copies";
 import type { ShotstackEdit } from "./combine";
@@ -406,6 +408,32 @@ export function resolveJobClip(
 	return null;
 }
 
+/**
+ * Whether what a run makes depends on the pipeline's list of liked clips: one
+ * video per clip, or a row whose clip has to be looked up in it (in the order of
+ * `resolveJobClip`). A run like that cannot go on with a list that misses some:
+ * clip 3 would be another clip, and a clip not in it the template's own footage.
+ */
+export function runNeedsClipList(
+	mergeData: MergeData,
+	clipMatch: ClipMatchSettings | undefined,
+	likedClips: GenerateLikedClip[],
+): boolean {
+	const rows = activeMergeRows(mergeData);
+	if (clipMatch?.expand === "clips×rows" || rows.length === 0) return true;
+	const listed = (id: string) => likedClips.some((c) => c.id === id);
+	return rows.some((row) => {
+		const cell = (row.values[CLIP_SRC_MERGE_KEY] ?? "").trim();
+		if (/^https?:\/\//i.test(cell)) return false;
+		const idea = row.clipIdeas?.[CLIP_SRC_MERGE_KEY];
+		const bound = row.clipBindings?.[CLIP_SRC_MERGE_KEY] ?? idea?.id;
+		// A row can keep the clip it is bound to itself.
+		if (bound) return idea?.id !== bound && !listed(bound);
+		const named = cell || clipMatch?.defaultClipId;
+		return !!named && !listed(named);
+	});
+}
+
 /** A composed deck's keys: per-slide (`S3_MEDIA`) or a named asset's (`ASSET_COIN_1`). */
 const COMPOSED_SLIDE_KEY = /^S\d+_|(^|_)ASSET_/;
 
@@ -439,10 +467,8 @@ export interface FootageSlot {
  * a row that brings footage calls this: a row without any renders as authored.
  *
  * A clip alone on the timeline takes its footage's length. Beside other clips it
- * keeps its authored timing, because `length: "source"` opens a band after every
- * fixed clip, which would move the video behind them and leave the opening black.
- * The footage is then trimmed to the authored length, as any fixed clip is; the
- * way to a variable length is an authored `setTiming`.
+ * keeps its authored timing: the footage is trimmed to the authored length, as
+ * any fixed clip is; the way to a variable length is an authored `setTiming`.
  *
  * A composed deck's footage slide (`S1_CLIP_SRC`, written by the composer with
  * no `src` at all since 74c5974c) is the slot. It used to be skipped because it
@@ -505,6 +531,7 @@ export function ensureFootageSlot(edit: ShotstackEdit): FootageSlot {
 	}
 	if (composed) return { clipId: null, composedSlide: false };
 
+	const others = (edit.timeline?.tracks ?? []).flatMap((t) => t.clips ?? []).filter((c) => !isBackgroundClip(c as Record<string, unknown>));
 	const added = withClipMergeKey(
 		withClipTiming(
 			{
@@ -512,15 +539,18 @@ export function ensureFootageSlot(edit: ShotstackEdit): FootageSlot {
 				start: 0,
 				length: 5,
 			},
-			// With other clips it goes behind them, as long as they are.
-			clipCount === 0 ? { length: "source", anchor: "start" } : { length: "fill", anchor: "start" },
+			// With other clips it goes behind them, as long as they are, and in
+			// front of a Background, which covers whatever is behind it.
+			others.length === 0 ? { length: "source", anchor: "start" } : { length: "fill", anchor: "start" },
 			"footage",
 		),
 		CLIP_SRC_MERGE_KEY,
 		"footage",
 	);
 	const tracks = edit.timeline?.tracks ? [...edit.timeline.tracks] : [];
-	tracks.push({ clips: [added] });
+	let at = tracks.length;
+	while (at > 0 && (tracks[at - 1].clips ?? []).some((c) => isBackgroundClip(c as Record<string, unknown>))) at--;
+	tracks.splice(at, 0, { clips: [added] });
 	edit.timeline = { ...(edit.timeline ?? {}), tracks };
 	upsertMergeEntry(edit, CLIP_SRC_MERGE_KEY, "", "video");
 	return { clipId: "footage", composedSlide: false };
@@ -538,10 +568,6 @@ export function pickFootageUrl(
 	if (!urlsByRatio) return undefined;
 	return urlsByRatio[ratioId] || urlsByRatio.source || undefined;
 }
-
-/** Slides that start within this much of the footage slide's end come after it (scene crossfades overlap). */
-const AFTER_FOOTAGE_SLACK_SEC = 1;
-const EDGE_SEC = 0.05;
 
 /**
  * Fit a composed deck to its footage: the footage slide plays the whole clip,
@@ -604,12 +630,12 @@ export const JOIN_PUSH_IN = 1.1;
  * (a composed deck) first grows its footage slide to the joined length, so
  * the slides after it move; in an elastic one each stretch is a source-length
  * clip, and whatever followed the footage follows its last stretch. Returns each new clip's length by id for the timing pass,
- * or null when no clip plays `CLIP_SRC`.
+ * or null when no clip plays `CLIP_SRC`. `runs` is told which clips stand where the template has one.
  */
 export function placeFootageSpans(
 	edit: ShotstackEdit,
 	parts: readonly FootagePart[],
-	opts: { pushIn?: boolean } = {},
+	opts: { pushIn?: boolean; runs?: FootageRun[] } = {},
 ): Record<string, number> | null {
 	const usable = parts.filter((p) => p.url && p.durationSec > 0);
 	if (usable.length < 2) return null;
@@ -637,6 +663,8 @@ export function placeFootageSpans(
 	const total = usable.reduce((sum, p) => sum + p.durationSec, 0);
 	if (!elastic) fitComposedFootage(edit, baseId, total);
 	const baseStart = Number(original.start) || 0;
+	opts.runs?.push({ ids, start: baseStart, length: Number(original.length) || 0 });
+	const ownTiming = readClipTiming(original);
 	const baseScale = typeof original.scale === "number" && original.scale > 0 ? original.scale : 1;
 	const asset = (original.asset && typeof original.asset === "object" ? original.asset : { type: "video" }) as Record<string, unknown>;
 	const round = (n: number) => Math.round(n * 1000) / 1000;
@@ -656,13 +684,14 @@ export function placeFootageSpans(
 		};
 		// Source-length clips side by side on one track play one after another
 		// (clip-timing.ts), so each stretch takes the footage clip's own policy.
-		if (elastic) clip = withClipTiming(clip, { length: "source", anchor: "start" }, id);
+		if (elastic) clip = withClipTiming(clip, i === 0 && ownTiming?.length === "source" ? ownTiming : { length: "source", anchor: "start" }, id);
 		at += part.durationSec;
 		return i === 0 ? clip : withClipMergeKey(clip, null, id);
 	});
 	const clips = [...(tracks[trackIndex].clips ?? [])];
 	clips.splice(clipIndex, 1, ...(next as typeof clips));
 	tracks[trackIndex].clips = clips;
+	spliceClipMeta(edit, trackIndex, clipIndex, 1, next.length);
 	// What followed the footage now follows its last stretch.
 	const lastId = ids[ids.length - 1];
 	for (const other of all) {
@@ -934,6 +963,7 @@ export async function runMergeGenerate(
 				applyRowValuesToMerge(edit, ratioValues);
 
 				// A joined clip: every stretch on the timeline, end to end.
+				const runs: FootageRun[] = [];
 				let spanDurations: Record<string, number> | null = null;
 				if (joinSpans) {
 					const parts = (spanFootage ?? []).map((part) => ({
@@ -945,7 +975,7 @@ export async function runMergeGenerate(
 							`Couldn't prepare every part of ${job.label} (${joinSpans.length} joined moments), so it was not rendered; a joined clip missing a part would say something else. Try again.`,
 						);
 					}
-					spanDurations = placeFootageSpans(edit, parts);
+					spanDurations = placeFootageSpans(edit, parts, { runs });
 					if (!spanDurations) {
 						throw new Error(`${job.label} joins ${joinSpans.length} moments, but this template has no footage clip to lay them on.`);
 					}
@@ -957,6 +987,7 @@ export async function runMergeGenerate(
 						spec.targetKey,
 						job.row.aiContent!.hops!,
 						spec.scenes.length,
+						runs,
 					);
 					if (placeErr) throw new Error(placeErr);
 				}
@@ -972,15 +1003,17 @@ export async function runMergeGenerate(
 							sourceDurations[id] = spanDurations[id];
 							continue;
 						}
-						const asset = stClip.asset as { src?: string } | undefined;
+						const asset = stClip.asset as { src?: string; trim?: number } | undefined;
 						const src = typeof asset?.src === "string" ? asset.src : "";
+						// What is left of a file from where the clip starts in it.
+						const from = Math.max(0, Number(asset?.trim) || 0);
 						const resolved = src.startsWith("{{")
 							? (edit.merge ?? []).find(
 									(m) => normalizeMergeKey(m.find) === normalizeMergeKey(src.replace(/[{}\s]/g, "")),
 								)?.replace
 							: src;
 						if (footage?.durationSec && resolved === footageUrl) {
-							sourceDurations[id] = footage.durationSec;
+							sourceDurations[id] = Math.max(0, footage.durationSec - from);
 							continue;
 						}
 						if (!resolved || !/^https?:\/\//i.test(resolved)) continue;
@@ -989,7 +1022,7 @@ export async function runMergeGenerate(
 						// video in the template was probed in turn, for nothing.
 						if (readClipTiming(stClip as Record<string, unknown>)?.length !== "source") continue;
 						const measured = await measure(resolved);
-						if (measured) sourceDurations[id] = measured;
+						if (measured) sourceDurations[id] = Math.max(0, measured - from);
 					}
 				}
 				// A composed deck's footage slide is a placeholder length: it plays
@@ -997,7 +1030,7 @@ export async function runMergeGenerate(
 				if (!spanDurations && slot?.composedSlide && slot.clipId && footageUrl && footage?.durationSec) {
 					fitComposedFootage(edit, slot.clipId, footage.durationSec);
 				}
-				const timing = resolveEditTiming(edit, { sourceDurations });
+				const timing = resolveEditTiming(edit, { sourceDurations, runs });
 				if (timing.timedClipCount > 0) {
 					edit.output = {
 						...(edit.output as Record<string, unknown>),

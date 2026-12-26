@@ -18,6 +18,10 @@ import {
   getMotionTrackingBridge,
   type MotionTrackingState,
 } from "../../bridges/motion-tracking-bridge";
+import { useProjectStore } from "../../stores/project-store";
+import { formatTimecode } from "../timeline/utils";
+import { pinClip, releaseClip } from "../motion/apply-motion";
+import { followersFor } from "../motion/pin-to-track";
 import type { Rectangle, TrackingAlgorithm } from "@actioneditor/core";
 
 interface MotionTrackingSectionProps {
@@ -35,6 +39,159 @@ const ALGORITHMS: {
 
 /** Analysing a long clip is slow, so the default run is bounded. */
 const DEFAULT_MAX_SECONDS = 10;
+
+/** Choose a clip and pin it to the tracked object. */
+const PinToObject: React.FC<{ trackId: string }> = ({ trackId }) => {
+  const t = useTranslations("inspectorSections.motionTrackingSection");
+  const tKind = useTranslations("editorPanelsA.keyframeEditorPanel.clipKinds");
+  const uid = useId();
+  // Text and graphics live in the engines; every edit of one touches the project.
+  useProjectStore((s) => s.project.modifiedAt);
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ offset: { x: 0, y: 0 }, applyScale: true, applyRotation: true });
+  const [apart, setApart] = useState(false);
+
+  const followers = followersFor(trackId);
+  const pinned = followers.filter((f) => f.pin?.trackId === trackId);
+  const follower = followers.find((f) => f.id === chosenId) ?? pinned[0];
+  const pin = follower && pinned.includes(follower) ? follower.pin : undefined;
+  const settings = pin ?? draft;
+
+  const apply = async (next: typeof draft) => {
+    if (!follower) return;
+    try {
+      await pinClip(follower.id, trackId, next);
+      setApart(false);
+    } catch {
+      setApart(true);
+    }
+  };
+  const change = (part: Partial<typeof draft>) => {
+    const next = {
+      offset: settings.offset,
+      applyScale: settings.applyScale,
+      applyRotation: settings.applyRotation,
+      ...part,
+    };
+    setDraft(next);
+    if (pin) void apply(next);
+  };
+
+  if (followers.length === 0) {
+    return <p className="text-10px text-text-muted">{t("noFollowers")}</p>;
+  }
+  return (
+    <>
+      <div className="space-y-1">
+        <label htmlFor={`${uid}-clip`} className="text-10px font-medium text-text-secondary">
+          {t("followingClip")}
+        </label>
+        <select
+          id={`${uid}-clip`}
+          value={follower?.id ?? ""}
+          onChange={(e) => {
+            setChosenId(e.target.value);
+            setApart(false);
+          }}
+          className="w-full text-11px px-2 py-1 rounded-lg border border-border bg-background text-text-primary"
+        >
+          {!follower && <option value="">{t("chooseClip")}</option>}
+          {followers.map((f) => (
+            <option key={f.id} value={f.id}>
+              {`${tKind(f.kind)} · ${f.name.slice(0, 40) || formatTimecode(f.startTime)}`}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-2">
+        <span className="text-10px font-medium text-text-secondary flex items-center gap-2">
+          <Move size={12} />
+          {t("positionOffset")}
+        </span>
+        <div className="grid grid-cols-2 gap-2">
+          {(["x", "y"] as const).map((axis) => (
+            <div key={axis} className="space-y-0.5">
+              <label htmlFor={`${uid}-offset-${axis}`} className="text-9px text-text-muted">
+                {t(axis === "x" ? "xOffset" : "yOffset")}
+              </label>
+              <input
+                id={`${uid}-offset-${axis}`}
+                type="number"
+                value={settings.offset[axis]}
+                onChange={(e) => change({ offset: { ...settings.offset, [axis]: Number(e.target.value) } })}
+                className="w-full px-2 py-1.5 text-10px bg-background-secondary border border-border rounded focus:border-primary focus:outline-none"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label className="text-10px font-medium text-text-secondary">
+          {t("transformOptions")}
+        </Label>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex items-center gap-2 p-2 bg-background-tertiary rounded-lg">
+            <Checkbox
+              id={`${uid}-scale`}
+              checked={settings.applyScale}
+              onCheckedChange={(checked) => change({ applyScale: checked === true })}
+            />
+            <Label htmlFor={`${uid}-scale`} className="flex items-center gap-1 cursor-pointer">
+              <Maximize2 size={10} className="text-text-muted" />
+              <span className="text-10px text-text-secondary">{t("scale")}</span>
+            </Label>
+          </div>
+          <div className="flex items-center gap-2 p-2 bg-background-tertiary rounded-lg">
+            <Checkbox
+              id={`${uid}-rotation`}
+              checked={settings.applyRotation}
+              onCheckedChange={(checked) => change({ applyRotation: checked === true })}
+            />
+            <Label htmlFor={`${uid}-rotation`} className="flex items-center gap-1 cursor-pointer">
+              <RotateCcw size={10} className="text-text-muted" />
+              <span className="text-10px text-text-secondary">{t("rotation")}</span>
+            </Label>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => void apply(settings)}
+        disabled={!follower}
+        className="w-full py-2.5 bg-primary/20 border border-primary/30 rounded-lg text-11px font-medium text-primary hover:bg-primary/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {t("applyToClip")}
+      </button>
+      {apart && (
+        <p role="alert" className="flex items-center gap-2 text-10px text-red-11">
+          <AlertTriangle size={12} />
+          {t("neverTogether")}
+        </p>
+      )}
+      {follower && pin && (
+        <div className="space-y-2">
+          <div className="p-2 bg-primary/10 border border-primary/20 rounded-lg">
+            <span className="flex items-center gap-2 text-10px text-primary">
+              <Check size={12} />
+              {t("applied")}
+            </span>
+            <p className="text-9px text-text-muted">{t("applyAgain")}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void releaseClip(follower.id)}
+            className="w-full py-2 bg-red-9/10 border border-red-8/30 rounded-lg text-10px text-red-11 hover:bg-red-10/20 transition-colors"
+          >
+            {t("remove")}
+          </button>
+        </div>
+      )}
+    </>
+  );
+};
 
 export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
   clipId,
@@ -60,26 +217,11 @@ export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
   const [algorithm, setAlgorithm] = useState<TrackingAlgorithm>("optical-flow");
   const [confidenceThreshold, setConfidenceThreshold] = useState(70);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [offsetX, setOffsetX] = useState(0);
-  const [offsetY, setOffsetY] = useState(0);
-  const [applyScale, setApplyScale] = useState(true);
-  const [applyRotation, setApplyRotation] = useState(true);
   const [smoothing, setSmoothing] = useState(0);
-  const [isApplied, setIsApplied] = useState(false);
 
   const bridge = getMotionTrackingBridge();
 
-  useEffect(() => {
-    const unsubscribe = bridge.subscribe(setState);
-    const existingData = bridge.getTrackingDataForClip(clipId);
-    if (existingData.length > 0) {
-      setState((prev) => ({
-        ...prev,
-        trackingData: existingData[existingData.length - 1],
-      }));
-    }
-    return unsubscribe;
-  }, [bridge, clipId]);
+  useEffect(() => bridge.subscribe(setState), [bridge]);
 
   const handleStartTracking = useCallback(async () => {
     try {
@@ -103,48 +245,11 @@ export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
     }
   }, [bridge, state.currentJob]);
 
-  const handleApplyTracking = useCallback(() => {
-    const success = bridge.applyTrackingToClip(clipId, {
-      x: offsetX,
-      y: offsetY,
-    });
-    if (success) {
-      bridge.setApplyScale(clipId, applyScale);
-      bridge.setApplyRotation(clipId, applyRotation);
-      setIsApplied(true);
-    }
-  }, [bridge, clipId, offsetX, offsetY, applyScale, applyRotation]);
-
-  const handleRemoveTracking = useCallback(() => {
-    bridge.removeAttachment(clipId);
-    setIsApplied(false);
-  }, [bridge, clipId]);
-
-  const handleOffsetChange = useCallback(
-    (axis: "x" | "y", value: number) => {
-      if (axis === "x") {
-        setOffsetX(value);
-      } else {
-        setOffsetY(value);
-      }
-      if (isApplied) {
-        bridge.setTrackingOffset(clipId, {
-          x: axis === "x" ? value : offsetX,
-          y: axis === "y" ? value : offsetY,
-        });
-      }
-    },
-    [bridge, clipId, isApplied, offsetX, offsetY],
-  );
-
-  const hasTrackingData =
-    state.trackingData !== null || bridge.hasTrackingData(clipId);
-
-  const confidences = state.trackingData?.confidence;
-  const averageConfidence =
-    confidences && confidences.length > 0
-      ? confidences.reduce((sum, c) => sum + c, 0) / confidences.length
-      : null;
+  // This clip's own latest path: the bridge's state is of whichever clip was tracked last.
+  const track = bridge.getTrackingDataForClip(clipId).at(-1);
+  const averageConfidence = track?.confidence.length
+    ? track.confidence.reduce((sum, c) => sum + c, 0) / track.confidence.length
+    : null;
 
   return (
     <div className="space-y-3">
@@ -160,7 +265,7 @@ export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
         </div>
       </div>
 
-      {!state.isTracking && !hasTrackingData && (
+      {!state.isTracking && !track && (
         <>
           <div className="space-y-2">
             <span className="text-10px font-medium text-text-secondary">
@@ -384,7 +489,7 @@ export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
         </div>
       )}
 
-      {hasTrackingData && !state.isTracking && (
+      {track && !state.isTracking && (
         <div className="space-y-3">
           <div className="flex items-center gap-2 p-2 bg-green-9/10 border border-green-8/30 rounded-lg">
             <Check size={14} className="text-green-11" />
@@ -392,126 +497,17 @@ export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
               <span className="text-10px font-medium text-green-11">
                 {t("complete")}
               </span>
-              {state.trackingData && (
-                <p className="text-9px text-green-11/70">
-                  {t("keyframesCaptured", {
-                    count: state.trackingData.keyframes.length,
-                  })}
-                  {averageConfidence !== null &&
-                    ` • ${t("avgConfidence", { percent: Math.round(averageConfidence * 100) })}`}
-                  {state.trackingData.lostFrames.length > 0 &&
-                    ` • ${t("framesLost", { count: state.trackingData.lostFrames.length })}`}
-                </p>
-              )}
+              <p className="text-9px text-green-11/70">
+                {t("keyframesCaptured", { count: track.keyframes.length })}
+                {averageConfidence !== null &&
+                  ` • ${t("avgConfidence", { percent: Math.round(averageConfidence * 100) })}`}
+                {track.lostFrames.length > 0 &&
+                  ` • ${t("framesLost", { count: track.lostFrames.length })}`}
+              </p>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <span className="text-10px font-medium text-text-secondary flex items-center gap-2">
-              <Move size={12} />
-              {t("positionOffset")}
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-0.5">
-                <label htmlFor={`${uid}-offset-x`} className="text-9px text-text-muted">{t("xOffset")}</label>
-                <input
-                  id={`${uid}-offset-x`}
-                  type="number"
-                  value={offsetX}
-                  onChange={(e) =>
-                    handleOffsetChange("x", Number(e.target.value))
-                  }
-                  className="w-full px-2 py-1.5 text-10px bg-background-secondary border border-border rounded focus:border-primary focus:outline-none"
-                />
-              </div>
-              <div className="space-y-0.5">
-                <label htmlFor={`${uid}-offset-y`} className="text-9px text-text-muted">{t("yOffset")}</label>
-                <input
-                  id={`${uid}-offset-y`}
-                  type="number"
-                  value={offsetY}
-                  onChange={(e) =>
-                    handleOffsetChange("y", Number(e.target.value))
-                  }
-                  className="w-full px-2 py-1.5 text-10px bg-background-secondary border border-border rounded focus:border-primary focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label className="text-10px font-medium text-text-secondary">
-              {t("transformOptions")}
-            </Label>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex items-center gap-2 p-2 bg-background-tertiary rounded-lg">
-                <Checkbox
-                  id="apply-scale"
-                  checked={applyScale}
-                  onCheckedChange={(checked) => {
-                    const value = checked === true;
-                    setApplyScale(value);
-                    if (isApplied) {
-                      bridge.setApplyScale(clipId, value);
-                    }
-                  }}
-                />
-                <Label
-                  htmlFor="apply-scale"
-                  className="flex items-center gap-1 cursor-pointer"
-                >
-                  <Maximize2 size={10} className="text-text-muted" />
-                  <span className="text-10px text-text-secondary">{t("scale")}</span>
-                </Label>
-              </div>
-              <div className="flex items-center gap-2 p-2 bg-background-tertiary rounded-lg">
-                <Checkbox
-                  id="apply-rotation"
-                  checked={applyRotation}
-                  onCheckedChange={(checked) => {
-                    const value = checked === true;
-                    setApplyRotation(value);
-                    if (isApplied) {
-                      bridge.setApplyRotation(clipId, value);
-                    }
-                  }}
-                />
-                <Label
-                  htmlFor="apply-rotation"
-                  className="flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw size={10} className="text-text-muted" />
-                  <span className="text-10px text-text-secondary">
-                    {t("rotation")}
-                  </span>
-                </Label>
-              </div>
-            </div>
-          </div>
-
-          {!isApplied ? (
-            <button
-              onClick={handleApplyTracking}
-              className="w-full py-2.5 bg-primary/20 border border-primary/30 rounded-lg text-11px font-medium text-primary hover:bg-primary/30 transition-colors"
-            >
-              {t("applyToClip")}
-            </button>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 p-2 bg-primary/10 border border-primary/20 rounded-lg">
-                <Check size={12} className="text-primary" />
-                <span className="text-10px text-primary">
-                  {t("applied")}
-                </span>
-              </div>
-              <button
-                onClick={handleRemoveTracking}
-                className="w-full py-2 bg-red-9/10 border border-red-8/30 rounded-lg text-10px text-red-11 hover:bg-red-10/20 transition-colors"
-              >
-                {t("remove")}
-              </button>
-            </div>
-          )}
+          <PinToObject key={track.trackId} trackId={track.trackId} />
 
           <button
             onClick={handleStartTracking}

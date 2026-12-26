@@ -21,6 +21,7 @@ import {
 } from "@/lib/pipeline/brand-guide";
 import { absorbDeprecatedPreset } from "@/lib/bulk-generate/absorb-preset";
 import { withoutIngestTokens } from "@/lib/bulk-generate/merge-ingest";
+import { privacyProblem } from "@/lib/posting/platforms";
 import type { RequiredTextRule } from "@/lib/posting/required-text-rules";
 import { foldProfileTextRules, stripProfileTextRules } from "@/lib/posting/publishing-profile-rules";
 import { pipelineRulesFromSettings } from "@/lib/clip/copy-context";
@@ -1772,7 +1773,12 @@ export const pipelineTools: ToolDef[] = [
 							accountId: { type: "string" },
 							accountName: { type: "string" },
 							platform: { type: "string" },
-							settings: { type: "object", additionalProperties: true },
+							settings: {
+								type: "object",
+								additionalProperties: true,
+								description:
+									"What every post to this account (or platform) goes out with unless the post itself says otherwise: the keys of queue_set_platform_settings. youtube: type, privacyLevel 'public'|'unlisted'|'private'. tiktok: privacyLevel 'PUBLIC_TO_EVERYONE'|'MUTUAL_FOLLOW_FRIENDS'|'SELF_ONLY', enableComment. facebook/instagram: type. An account's own win over its platform's.",
+							},
 							textRules: {
 								type: "array",
 								items: { type: "object", additionalProperties: true },
@@ -1820,6 +1826,10 @@ export const pipelineTools: ToolDef[] = [
 						`profiles[${i}].scope must be account|platform|all`,
 						400,
 					);
+				}
+				if (typeof p.platform === "string" && p.settings && typeof p.settings === "object") {
+					const problem = privacyProblem(p.platform, p.settings as Record<string, unknown>);
+					if (problem) throw new McpToolError(`profiles[${i}]: ${problem}`, 400);
 				}
 				return {
 					id:

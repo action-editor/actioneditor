@@ -1,6 +1,7 @@
 import { type FamilyMachine, isVisionFamily } from "@/lib/fleet/browser-editor-replica";
 import { browserAiText } from "../i18n/page-text";
-import { ownCloudControlTargets } from "@/lib/fleet/own-cloud";
+import { ownCloudControlTargets, startOwnCloudControl } from "@/lib/fleet/own-cloud";
+import { OWN_CLOUD_REDIRECT, OWN_SPACE_TURNED_AWAY, ownCloudHeaders, spaceTurnedAway } from "@/lib/fleet/own-cloud-hosts";
 import { controlAuthFor, loadMachines } from "@/lib/fleet/registry";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -30,31 +31,36 @@ export async function translateOnFleet(input: {
 	// A CPU Space's first load of the pair's model takes longer than a box's
 	// (the box itself allows 120 s); our boxes keep the 45 s they had.
 	const own = (userId ? await ownCloudControlTargets(supabase, userId).catch(() => []) : []).map((t) => ({
-		...t,
+		url: t.url,
+		headers: ownCloudHeaders(t),
 		timeoutMs: OWN_MACHINE_TRANSLATE_MS,
-		// The person's own Space answers what its owner makes it answer: a
-		// redirect from it is an error, never followed to another address.
-		redirect: "error" as const,
+		redirect: OWN_CLOUD_REDIRECT as RequestRedirect,
+		own: true,
 	}));
 	const machines = await loadMachines(supabase);
 	const fleet = machines
 		.filter((m) => m.controlUrl && (m.status === "ready" || m.status === "degraded"))
 		.sort((a, b) => translateMachineRank(a) - translateMachineRank(b))
-		.map((m) => ({ url: m.controlUrl, token: controlAuthFor(m), timeoutMs: 45_000, redirect: "follow" as const }));
+		.flatMap((m) => {
+			const token = controlAuthFor(m);
+			return m.controlUrl && token
+				? [{ url: m.controlUrl, headers: ownCloudHeaders({ token }), timeoutMs: 45_000, redirect: "follow" as RequestRedirect, own: false }]
+				: [];
+		});
 	let last = browserAiText("translate.noMachine");
-	for (const { url, token, timeoutMs, redirect } of [...own, ...fleet]) {
-		if (!token || !url) continue;
+	for (const { url, headers, timeoutMs, redirect, own: theirs } of [...own, ...fleet]) {
 		try {
 			const res = await fetch(`${url.replace(/\/$/, "")}/control/translate`, {
 				method: "POST",
-				headers: {
-					Authorization: `Bearer ${token}`,
-					"Content-Type": "application/json",
-				},
+				headers,
 				body: JSON.stringify(body),
 				redirect,
 				signal: AbortSignal.timeout(timeoutMs),
 			});
+			if (theirs && spaceTurnedAway(res)) {
+				last = OWN_SPACE_TURNED_AWAY;
+				continue;
+			}
 			const data = (await res.json().catch(() => ({}))) as {
 				text?: string;
 				error?: string;
@@ -62,11 +68,12 @@ export async function translateOnFleet(input: {
 			if (res.ok && typeof data.text === "string" && data.text.trim()) {
 				return data.text.trim();
 			}
-			if (typeof data.error === "string" && data.error.trim())
-				last = data.error.trim();
+			last = typeof data.error === "string" && data.error.trim() ? data.error.trim() : browserAiText("translate.noAnswer");
 		} catch {
 			last = browserAiText("translate.noAnswer");
 		}
 	}
+	// Their own machine was asleep: it is asked to start, and they are told so.
+	if (userId && own.length === 0) last = (await startOwnCloudControl(supabase, userId).catch(() => null)) ?? last;
 	throw new Error(last);
 }

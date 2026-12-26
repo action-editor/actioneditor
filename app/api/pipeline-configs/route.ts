@@ -22,7 +22,9 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  *
  * GET    /api/pipeline-configs
  * POST   /api/pipeline-configs  (create new pipeline config)
- * PATCH  /api/pipeline-configs  (update name, generation_settings, sort_order)
+ * PATCH  /api/pipeline-configs  (update name, generation_settings, sort_order,
+ *                                or `mergeTable`: a table a run on a machine's
+ *                                page imported, lib/bulk-generate/table-write.ts)
  * DELETE /api/pipeline-configs?id=...
  *
  * Listing scope: every pipeline the caller owns, plus the ones shared with
@@ -213,7 +215,12 @@ export async function PATCH(request: AppRequest) {
 	// (e.g. only subtitles) don't overwrite other settings (e.g. videoGeneration).
 	let mergedSettings: Record<string, unknown> | undefined;
 	let storedSettings: Record<string, unknown> = {};
-	if (body.generationSettings !== undefined) {
+	const { parseMergeTableWrite, writeMergeTable } = await import("@/lib/bulk-generate/table-write");
+	const tableWrite = parseMergeTableWrite(body.mergeTable);
+	if (body.mergeTable !== undefined && !tableWrite) {
+		return Response.json({ error: "mergeTable needs a groupId and an import" }, { status: 400 });
+	}
+	if (body.generationSettings !== undefined || tableWrite) {
 		const { data: existing } = await supabase
 			.from("pipeline_configs")
 			.select("generation_settings")
@@ -223,7 +230,7 @@ export async function PATCH(request: AppRequest) {
 		const prev =
 			(existing?.generation_settings as Record<string, unknown>) ?? {};
 		storedSettings = prev;
-		const patch = body.generationSettings as Record<string, unknown>;
+		const patch = (body.generationSettings ?? {}) as Record<string, unknown>;
 		mergedSettings = { ...prev, ...patch };
 
 		// `bulkGenerate` merges one level deeper than everything else, because it
@@ -248,6 +255,18 @@ export async function PATCH(request: AppRequest) {
 				nextBulk.visibleRenderTemplateIds = prevVisible;
 			}
 			mergedSettings.bulkGenerate = nextBulk;
+		}
+		if (tableWrite) {
+			let written: ReturnType<typeof writeMergeTable>;
+			try {
+				written = writeMergeTable(mergedSettings.bulkGenerate as Record<string, unknown> | undefined, tableWrite);
+			} catch (e) {
+				return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 400 });
+			}
+			if (!written) {
+				return Response.json({ error: "That video group is no longer in this pipeline." }, { status: 409 });
+			}
+			mergedSettings.bulkGenerate = written;
 		}
 		const { absorbDeprecatedPreset } = await import(
 			"@/lib/bulk-generate/absorb-preset"

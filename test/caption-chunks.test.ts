@@ -66,6 +66,24 @@ test("a caption line's character budget follows the frame width and the face", a
 	for (const cue of cues) for (const line of cue.lines) assert.ok(line.length <= 25, line);
 });
 
+test("an AI app's captions keep their length to the end of a talk with no full stops", async () => {
+	// 2026-12-25: once the first cue was full, each word after it was held against that cue's start,
+	// so from there on every word made a cue of its own.
+	const { buildSubtitlesFromWords } = await import("../packages/actioneditor-editor/services/mcp-editor-ops/captions");
+	const opts = { wordsPerChunk: 8, maxChunkDuration: 5, trackId: "t", fontFamily: "Inter", fontSize: 40, color: "#fff", backgroundColor: "#000", position: "bottom" as const, wordsPerLine: 4, lines: 2, animationStyle: "none" };
+	const spoken = (n: number, perWord: number) => timed(Array.from({ length: n }, (_, i) => `w${i}`).join(" "), 1, perWord);
+	const sizes = (cues: Array<Record<string, unknown>>) => cues.map((cue) => (cue.words as unknown[]).length);
+
+	assert.deepEqual(sizes(buildSubtitlesFromWords(spoken(43, 0.4), opts)), [8, 8, 8, 8, 8, 3], "eight words each, the rest last");
+	const slow = buildSubtitlesFromWords(spoken(30, 0.9), opts);
+	assert.deepEqual(sizes(slow), [5, 5, 5, 5, 5, 5], "slowly spoken: as many as fit in five seconds");
+	for (const cue of slow) assert.ok((cue.endTime as number) - (cue.startTime as number) <= opts.maxChunkDuration + 1e-9);
+	assert.equal(slow.map((cue) => cue.text).join(" "), spoken(30, 0.9).map((w) => w.text).join(" "), "no word is lost or said twice");
+	// A word longer than a cue may last stands alone, and the next cue is a full one again.
+	const held = [{ text: "looong", start: 0, end: 7 }, ...timed("a b c d e f g h i j", 7, 0.4)];
+	assert.deepEqual(sizes(buildSubtitlesFromWords(held, opts)), [1, 8, 2]);
+});
+
 test("a Chinese transcript (a character or two per word) makes full cues that end at 。", async () => {
 	const { chunkCaptionWords } = await import("../lib/caption/chunks");
 	const text = ["大家好，", "今天", "我", "来", "教", "大家", "如何", "剪", "辑", "一", "段", "短", "视", "频。", "首先", "打开", "应用"];

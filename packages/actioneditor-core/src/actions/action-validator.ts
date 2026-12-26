@@ -134,6 +134,18 @@ export class ActionValidator {
             message: "Settings must be an object",
             path: "params",
           });
+          break;
+        }
+        // A side that is no number (720 × NaN) draws nothing until it is undone.
+        for (const side of ["width", "height"] as const) {
+          const size = (action.params as Record<string, unknown>)[side];
+          if (size !== undefined && !(typeof size === "number" && Number.isFinite(size) && size > 0)) {
+            errors.push({
+              code: "INVALID_PARAMS",
+              message: `The canvas ${side} must be a number of pixels, not ${String(size)}`,
+              path: `params.${side}`,
+            });
+          }
         }
         break;
     }

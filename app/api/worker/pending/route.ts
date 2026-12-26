@@ -11,9 +11,9 @@ import {
 	gateFleetUsers,
 	splitFleetJobs,
 } from "@/lib/fleet/entitlement-gate";
+import { studioJobCanRunAgain } from "@/lib/fleet/own-machine-studio";
 import { dropDeadPin } from "@/lib/fleet/retry-pin";
 import { workerRetryArgs, workerRetryPlace } from "@/lib/mcp/job-staleness";
-import { hasExternalStamp } from "@/lib/generators/external-marker";
 import { tabVisionFallback } from "@/lib/mcp/vision-fallback";
 import {
 	busyVisionSince,
@@ -73,7 +73,10 @@ import {
 	pendingCoverage,
 } from "@/lib/mcp/page-runner";
 import { TEMPLATE_LOADING_RENDER_TOOLS } from "@/lib/mcp/visible-editor";
-import { declinedDownloadEndsJob, isRetryableBrowserError } from "@/lib/mcp/retryable";
+import { EDITOR_REALM_PRESENCE_TOPIC } from "@/lib/editor/realm-presence";
+import { mayRunAgain } from "@/lib/mcp/retry-chain";
+import { declinedDownloadEndsJob } from "@/lib/mcp/retryable";
+import { studioRetryArgs } from "@/lib/mcp/studio-session";
 import { lacksCloudCompute } from "@/lib/mcp/vision-tab-route";
 import { stampCloneAudioUrls } from "@/lib/mcp/stamp-clone-audio";
 import { loadTranscribeResume } from "@/lib/fleet/transcribe-persist";
@@ -88,6 +91,8 @@ import { reindexToken } from "@/lib/source/vision/reindex";
 import { SALAD_TRANSCRIBE_TOOLS } from "@/lib/fleet/transcribe-replica";
 import {
 	BROWSER_EDITOR_NAMED_EDIT_TOOLS,
+	BROWSER_EDITOR_SESSION_TOOLS,
+	editorScanKeepsRow,
 	editorToolsHeldByComfy,
 	mergePendingScanRows,
 	PENDING_SCAN_LIMIT,
@@ -226,7 +231,7 @@ async function scanPendingBacklog(
 						.not("tool", "in", `(${exclude.join(",")})`)
 						.limit(PENDING_SCAN_LIMIT),
 					pendingBacklog(supabase)
-						.in("tool", [...BROWSER_EDITOR_NAMED_EDIT_TOOLS])
+						.in("tool", [...BROWSER_EDITOR_NAMED_EDIT_TOOLS, ...BROWSER_EDITOR_SESSION_TOOLS])
 						.limit(PENDING_SCAN_LIMIT),
 				]);
 			if (prefixError) return { data: null, error: prefixError };
@@ -234,7 +239,7 @@ async function scanPendingBacklog(
 			chunks.push(
 				...mergePendingScanRows([
 					...((prefixed ?? []) as PendingRow[]),
-					...((named ?? []) as PendingRow[]),
+					...((named ?? []) as PendingRow[]).filter(editorScanKeepsRow),
 				]).slice(0, PENDING_SCAN_LIMIT),
 			);
 		}
@@ -564,16 +569,7 @@ export async function GET(req: AppRequest) {
 		.lt("attempts", CONTAINER_MAX_RETRIES)
 		.order("updated_at", { ascending: true })
 		.limit(JOB_SCAN_LIMIT);
-	const errored = ownRows(erroredRaw ?? []).filter((j) => {
-		if (j.tool === "look_plan_ideas") return false;
-		const args = (j.args ?? {}) as Record<string, unknown>;
-		if (isPinnedToRealm(args)) return false;
-		// A job on a person's own AI account (lib/generators/external-job.ts) is never a box's to retry.
-		if (hasExternalStamp(args)) return false;
-		return (
-			args.__retried !== true && isRetryableBrowserError(j.error as string)
-		);
-	});
+	const errored = ownRows(erroredRaw ?? []).filter((j) => mayRunAgain({ ...j, status: "error" }));
 
 	// Running Salad jobs: a transcription or a vision pass whose box died is
 	// offered to the next replica with what it saved (orphanSaladJobs).
@@ -630,15 +626,19 @@ export async function GET(req: AppRequest) {
 			.filter((s) => s.user_agent === WORKER_USER_AGENT)
 			.map((s) => s.user_id as string),
 	);
-	// Newest connect wins, so a page that just checked in is not stalled by an older row.
+	// Newest connect wins, so a page that just checked in is not stalled by an older row. A page
+	// opened for an edit counts only when the person's ordinary page has no row: it takes none of
+	// this work, and each new edit had a waiting video run start its two minutes again.
 	const workerConnectedAt = new Map<string, number>();
+	const editConnectedAt = new Map<string, number>();
 	for (const s of sessions ?? []) {
 		if (s.user_agent !== WORKER_USER_AGENT) continue;
 		const connected = new Date(s.connected_at as string).getTime();
 		if (!Number.isFinite(connected)) continue;
 		const userId = s.user_id as string;
-		const prev = workerConnectedAt.get(userId);
-		if (prev == null || connected > prev) workerConnectedAt.set(userId, connected);
+		const pages = s.topic === EDITOR_REALM_PRESENCE_TOPIC ? editConnectedAt : workerConnectedAt;
+		const prev = pages.get(userId);
+		if (prev == null || connected > prev) pages.set(userId, connected);
 	}
 	// Held back for a page of the user's only when that page would claim it: the
 	// relay's rule (lib/mcp/page-runner.ts). Any presence row used to count, so a
@@ -739,7 +739,10 @@ export async function GET(req: AppRequest) {
 			.select("id")
 			.maybeSingle();
 		if (!marked.data) continue;
-		const { __retried: _drop, __retryJobId: _prior, ...cleanArgs } = args;
+		const { __retried: _drop, __retryJobId: _prior, ...ownArgs } = args;
+		const cleanArgs = studioJobCanRunAgain(String(j.tool ?? ""), ownArgs)
+			? await studioRetryArgs({ supabase, userId, tool: String(j.tool ?? ""), args: ownArgs })
+			: ownArgs;
 		retryMachines ??= await loadMachines(supabase);
 		const unpinned = dropDeadPin(cleanArgs, retryMachines, now);
 		// A vision job this box failed goes to the user's own tab when a
@@ -785,6 +788,8 @@ export async function GET(req: AppRequest) {
 				.eq("status", "error");
 		}
 		reenqueued++;
+		// Made for an open edit: the next look offers that edit's own page (editorSessions).
+		if (isPinnedToRealm(retryArgs)) continue;
 		interactiveJobs.push({
 			userId,
 			tool: (j.tool as string) ?? "",
@@ -1119,7 +1124,7 @@ export async function GET(req: AppRequest) {
 	);
 
 	for (const u of users) {
-		const connected = workerConnectedAt.get(u.userId);
+		const connected = workerConnectedAt.get(u.userId) ?? editConnectedAt.get(u.userId);
 		if (connected == null) continue;
 		// A presence row is not a stall. The drain closes a stalled context, and a
 		// page that connected this tick has not mounted Generate or claimed yet.

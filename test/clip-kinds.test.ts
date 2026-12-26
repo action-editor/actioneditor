@@ -195,7 +195,7 @@ test("a new clip of a kind gets its own row, size and name", () => {
 		"the inspector names the clip by its kind, not its id",
 	);
 	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
-	assert.match(ops, /getPluginClip\?\.\(clipId\)/, "editor_get_clip finds a clip-kind clip");
+	assert.match(ops, /getPluginClip\(clipId\)\) return "plugin"/, "every tool finds a clip-kind clip");
 	assert.match(ops, /installed: Boolean\(getClipKind\(pluginClip\.kind\)\)/, "and says whether its kind is here");
 	assert.match(
 		src("packages/actioneditor-editor/editor/timeline/ShapeClipComponent.tsx"),
@@ -284,6 +284,60 @@ test("an agent can list kinds, add a clip and change its settings (editor_plugin
 	assert.match(ops, /await ensureTrack\("graphics", start, duration\)/, "a new clip goes on a free row, as from the panel");
 	assert.match(ops, /ignored = Object\.keys\(given\)\.filter/, "unknown settings are reported, not stored");
 	assert.ok(src("docs/mcp/tool-reference.md").includes("editor_plugin_clip"), "the tool reference is regenerated");
+});
+
+test("the usual clip tools find a countdown and a Lottie: settings, movement, timing, copy and delete", async () => {
+	const { useProjectStore } = await import("../packages/actioneditor-editor/stores/project-store");
+	const { useEngineStore } = await import("../packages/actioneditor-editor/stores/engine-store");
+	const ops = await import("../packages/actioneditor-editor/services/mcp-editor-ops");
+	// As the open editor has done.
+	(await import("../packages/actioneditor-editor/plugins/builtin")).registerBuiltinClipKinds();
+	const engine = new GraphicsEngine();
+	const s = () => useProjectStore.getState();
+	const before = { project: s().project, engine: useEngineStore.getState().getGraphicsEngine };
+	useEngineStore.setState({ getGraphicsEngine: () => engine } as never);
+	const { project } = s();
+	const row = { id: "g1", type: "graphics", name: "G", clips: [], transitions: [], locked: false, hidden: false, muted: false, solo: false };
+	useProjectStore.setState({ project: { ...project, timeline: { ...project.timeline, tracks: [row] } } as never });
+	const run = async (tool: (args: Record<string, unknown>) => Promise<unknown>, args: Record<string, unknown>) => (await tool(args)) as Record<string, unknown>;
+	try {
+		engine.addPluginClip(clip<CountdownData>({ id: "count", trackId: "g1", kind: COUNTDOWN_CLIP_KIND, data: countdownClipKind.defaults() }) as PluginClip);
+		engine.addLottieClip({ id: "lottie", type: "lottie", trackId: "g1", startTime: 2, duration: 3, transform, keyframes: [], loop: true, playbackRate: 1, animationJson: { fr: 30, ip: 0, op: 90, layers: [] } } as never);
+
+		for (const [id, get] of [["count", () => engine.getPluginClip("count")], ["lottie", () => engine.getLottieClip("lottie")]] as const) {
+			const set = await run(ops.editorSetProps, { clipId: id, x: 0.2, y: 0.8, scale: 0.4, opacity: 0.5, emphasis: "pulse" });
+			assert.deepEqual(set.applied, ["transform", "emphasis"]);
+			assert.deepEqual([get()?.transform.position, get()?.transform.scale, get()?.transform.opacity], [{ x: 0.2, y: 0.8 }, { x: 0.4, y: 0.4 }, 0.5]);
+			assert.equal(get()?.emphasisAnimation?.type, "pulse");
+
+			await run(ops.editorSetMotionPath, { clipId: id, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] });
+			assert.deepEqual(get()?.keyframes?.filter((k) => k.property === "position.x").map((k) => k.value), [0.1, 0.9], "canvas fractions, as this clip stores them");
+			await run(ops.editorSetKeyframes, { clipId: id, keyframes: [{ time: 0, property: "opacity", value: 0 }] });
+			assert.equal(get()?.keyframes?.length, 5, "the path stays beside a new property");
+			await assert.rejects(run(ops.editorSetTransition, { clipId: id, entry: "fade" }), /editor_set_motion/);
+			await assert.rejects(run(ops.editorSetCrop, { clipId: id, x: 0.1 }), /not drawn on it/);
+
+			await run(ops.editorEditClip, { op: "move", clipId: id, time: 4 });
+			await run(ops.editorEditClip, { op: "trim", clipId: id, outPoint: 6 });
+			assert.deepEqual([get()?.startTime, get()?.duration], [4, 2]);
+			const copy = await run(ops.editorEditClip, { op: "duplicate", clipId: id });
+			const made = engine.getPluginClip(copy.newClipId as string) ?? engine.getLottieClip(copy.newClipId as string);
+			assert.deepEqual([made?.startTime, made?.duration, made?.keyframes?.length], [6, 2, 5], "right after, with its movement");
+			assert.equal((await run(ops.editorGetClip, { clipId: id })).kind, id === "count" ? "plugin" : "lottie");
+			await run(ops.editorEditClip, { op: "delete", clipId: id });
+			assert.equal(get(), undefined);
+		}
+
+		// The export draws a countdown with its blend and a Lottie without: only one of them takes it.
+		const [plugin] = engine.getAllPluginClips();
+		const [lottie] = engine.getAllLottieClips();
+		assert.deepEqual((await run(ops.editorSetProps, { clipId: plugin.id, blendMode: "screen", rotateX: 20 })), { ok: true, clipId: plugin.id, applied: ["blendMode"], ignored: ["rotate3d"] });
+		assert.equal(engine.getPluginClip(plugin.id)?.blendMode, "screen");
+		await assert.rejects(run(ops.editorSetProps, { clipId: lottie.id, blendMode: "screen" }), /blendMode: not drawn on a lottie clip/);
+	} finally {
+		useEngineStore.setState({ getGraphicsEngine: before.engine } as never);
+		useProjectStore.setState({ project: before.project });
+	}
 });
 
 test("search finds clip settings and Lottie playback; Lottie and stickers move from every control", () => {

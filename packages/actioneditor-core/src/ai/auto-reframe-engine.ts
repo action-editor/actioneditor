@@ -601,6 +601,8 @@ export class AutoReframeEngine {
       }
     }
     const sampledTextRegions: Map<number, import("./text-region-detector").TextRegion[]> = new Map();
+    // Looking for far faces costs most: once a second while nobody is there, on every sample while somebody is.
+    let somebody = true;
 
     for (let i = 0; i < totalFrames; i += sampleInterval) {
       const progress = Math.round((i / totalFrames) * 60);
@@ -610,7 +612,8 @@ export class AutoReframeEngine {
 
       try {
         const bitmap = await createImageBitmap(video);
-        const faces = await this.detectFaces(bitmap, i);
+        const faces = await this.detectFaces(bitmap, i, somebody || i % frameRate < sampleInterval);
+        somebody = faces.length > 0;
         samples.push({ frame: i, faces });
         signatures.push(this.frameSignature(bitmap));
         // Text detection on the same sampled frames (no extra seeking)
@@ -1061,6 +1064,7 @@ export class AutoReframeEngine {
   private async detectFaces(
     frame: ImageBitmap,
     frameIndex: number,
+    far = true,
   ): Promise<DetectedFace[]> {
     if (this.faceCache.has(frameIndex)) {
       return this.faceCache.get(frameIndex)!;
@@ -1068,7 +1072,7 @@ export class AutoReframeEngine {
 
     let faces: DetectedFace[];
     if (this.faceDetector) {
-      faces = await this.faceDetector.detect(frame);
+      faces = await this.faceDetector.detect(frame, { far });
     } else {
       // Fallback: center guess
       faces = [{

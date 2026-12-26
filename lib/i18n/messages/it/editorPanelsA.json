@@ -341,6 +341,7 @@
 		"couldNotAddToReview": "Impossibile aggiungere alla revisione ({status})",
 		"queueNoId": "L’inserimento in coda non ha restituito un id",
 		"generatedPlatform": "{platform} generato…",
+		"nothingToWriteFrom": "Il video è in Da rivedere senza testo: nessuno parla e il nome dice troppo poco per scriverlo. Scrivi il testo lì.",
 		"couldNotSaveCopy": "Impossibile salvare i testi social ({status})",
 		"savedToWp": "Salvato nella tua Libreria media",
 		"savedToComputer": "Salvato sul tuo computer",

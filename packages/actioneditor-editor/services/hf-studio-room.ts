@@ -16,11 +16,12 @@
  * its `local://` photos are sent to the Space first, and the model and walls are kept in this
  * browser.
  *
- * A surface whose edit fails is left as it was, as on the box; minutes running out or Stop ends the
- * whole run with nothing filed.
+ * Every bake draws from the photos the person gave (room-walls.ts roomSources), never from the walls the
+ * last one made. A surface whose edit fails is left as it was, as on the box; minutes running out or Stop
+ * ends the whole run with nothing filed.
  */
 
-import { roomEditName, roomEditPrompt, roomEditRefs, roomEdits, ROOM_CEILING_BAND, ROOM_CEILING_BAND_SIZE, withFacePhoto, type RoomPhoto } from "@/lib/sets/room-walls";
+import { roomEditName, roomEditPrompt, roomEditRefs, roomEdits, roomPictures, roomSources, ROOM_CEILING_BAND, ROOM_CEILING_BAND_SIZE, withFacePhoto, type RoomPhoto } from "@/lib/sets/room-walls";
 import type { SetFace } from "@/lib/sets/types";
 import { uploadToAppStorage } from "@/lib/storage/app-upload";
 import { HfMinutesOutError, openStudioSession, uploadToSpace } from "./hf-studio-runner";
@@ -117,12 +118,15 @@ export async function runRoomOnHuggingFace(opts: {
 		if (Array.isArray(room.photos)) {
 			const kept: unknown[] = [];
 			for (const p of room.photos as Array<Record<string, unknown>>) {
-				if (typeof p?.url === "string" && p.url.startsWith("local://")) {
-					const blob = await loadLibraryMedia(p.url);
-					if (!blob) continue;
-					heldBytes.set(p.url, blob);
-				}
-				kept.push(p);
+				const here = async (url: unknown) => {
+					if (typeof url !== "string" || !url.startsWith("local://")) return true;
+					const blob = await loadLibraryMedia(url);
+					if (blob) heldBytes.set(url, blob);
+					return Boolean(blob);
+				};
+				if (!(await here(p?.url))) continue;
+				const { original, ...rest } = p;
+				kept.push(original && (await here(original)) ? p : rest);
 			}
 			room.photos = kept;
 		}
@@ -134,8 +138,9 @@ export async function runRoomOnHuggingFace(opts: {
 			return at;
 		};
 		const allToSpace = (urls: string[]) => Promise.all(urls.map(toSpace));
-		const uploaded = room.photos;
-		let photos: RoomPhoto[] = withoutNothing(uploaded);
+		// The person's own photos, and how the drawing stands: each surface made goes over its photo.
+		const uploaded = roomSources(room.photos);
+		let photos = uploaded;
 		// Each surface made, with its bytes when this tab has them (the ceiling strip, cut here: the
 		// Space answers 403 to a download of a file sent to its upload).
 		const made: Array<RoomPhoto & { bytes?: Blob }> = [];
@@ -172,7 +177,8 @@ export async function runRoomOnHuggingFace(opts: {
 		}
 
 		say("Building the room in Blender…");
-		const sentPhotos = await Promise.all(photos.map(async (p) => ({ ...p, url: await toSpace(p.url) })));
+		const pictures = roomPictures(room.photos, made.map(({ url, face, name }) => ({ url, face, name })));
+		const sentPhotos = await Promise.all(pictures.map(async ({ url, face, name }) => ({ url: await toSpace(url), face, name })));
 		const built = await session.run({ kind: "room", params: { room: { ...room, photos: sentPhotos } } });
 		const glbAt = built.files.find((f) => /\.glb$/i.test(f)) ?? built.files[0];
 		if (!glbAt) throw new Error(built.status ? `Hugging Face: ${built.status}` : "Blender made no room.");
@@ -214,8 +220,3 @@ export async function runRoomOnHuggingFace(opts: {
 	}
 }
 
-function withoutNothing(photos: unknown): RoomPhoto[] {
-	return (Array.isArray(photos) ? photos : []).filter(
-		(p): p is RoomPhoto => Boolean(p && typeof p === "object" && typeof (p as RoomPhoto).url === "string" && (p as RoomPhoto).face),
-	);
-}

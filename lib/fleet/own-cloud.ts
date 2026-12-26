@@ -40,6 +40,7 @@ import {
 	ownCloudHoldUnclaimed,
 	ownCloudMachineUp,
 	type OwnCloudHost,
+	type OwnCloudTarget,
 	releaseHold,
 	shouldHoldForOwnCloud,
 	spaceAddress,
@@ -52,7 +53,7 @@ import { asMachine } from "./registry";
 import { isSaladTranscribeTool } from "./transcribe-replica";
 import type { MachineView } from "./types";
 import { publicFetch } from "@/lib/util/url-bytes";
-import { wakeSleepingSpace } from "@/lib/compute/hf-worker-space";
+import { SPACE_PASS_SECONDS, spacePass, wakeSleepingSpace } from "@/lib/compute/hf-worker-space";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
 
@@ -203,25 +204,68 @@ export async function wakeOwnCloudOf(supabase: ServiceClient, userId: string, no
 	return (await wakeOwnCloud(supabase, picked.conn, now)).woke;
 }
 
+/** Passes to private Spaces, kept by person and address while they last. */
+const passes = new Map<string, { pass: string; until: number }>();
+
+async function spacePassFor(userId: string, url: string, now: number, hfSignIn: (userId: string) => Promise<string | null>): Promise<string | null> {
+	const key = `${userId} ${url}`;
+	const kept = passes.get(key);
+	if (kept && kept.until > now) return kept.pass;
+	const token = await hfSignIn(userId).catch(() => null);
+	const pass = token ? await spacePass(token, url).catch(() => null) : null;
+	for (const [k, old] of passes) if (old.until <= now) passes.delete(k);
+	// Asked again a few minutes early: a call may run for two.
+	if (pass) passes.set(key, { pass, until: now + (SPACE_PASS_SECONDS - 5 * 60) * 1000 });
+	return pass;
+}
+
 /**
  * The user's own machines the app can call directly (a Space's /control
- * routes), up now, with their control tokens. Empty for everyone else.
+ * routes), up now, with what a call to them has to carry. Empty for everyone else.
  */
 export async function ownCloudControlTargets(
 	supabase: ServiceClient,
 	userId: string,
 	now = Date.now(),
-): Promise<{ instanceId: string; url: string; token: string }[]> {
-	const out: { instanceId: string; url: string; token: string }[] = [];
+	/** The owner's Hugging Face sign-in kept on the account (default: hfStudioConnection). */
+	hfSignIn: (userId: string) => Promise<string | null> = accountHfSignIn,
+): Promise<OwnCloudTarget[]> {
+	const out: OwnCloudTarget[] = [];
 	for (const conn of await listOwnCloudConnections(supabase, userId)) {
 		const url = conn.enabled ? ownCloudControlBase(conn) : null;
 		if (!url) continue;
 		const machine = await loadOwnCloudMachine(supabase, conn.instanceId);
 		if (!machine?.controlToken || machine.dedicatedUserId !== userId) continue;
 		if (!ownCloudMachineUp(machine, now)) continue;
-		out.push({ instanceId: conn.instanceId, url, token: machine.controlToken });
+		out.push({ instanceId: conn.instanceId, url, token: machine.controlToken, pass: await spacePassFor(userId, url, now, hfSignIn) });
 	}
 	return out;
+}
+
+/** Said when the machine a call needs was asleep: the call that found it so asked it to start. */
+export const OWN_MACHINE_STARTING = "Your own cloud machine was asleep and is starting now. Try again in a minute or two.";
+
+/**
+ * For a call that found none of the person's machines up (ownCloudControlTargets): asks the one the
+ * app can call to start, and gives the sentence to show. Null when they have no such machine, or it
+ * is up after all.
+ */
+export async function startOwnCloudControl(
+	supabase: ServiceClient,
+	userId: string,
+	now = Date.now(),
+	hfSignIn: (userId: string) => Promise<string | null> = accountHfSignIn,
+): Promise<string | null> {
+	for (const conn of await listOwnCloudConnections(supabase, userId)) {
+		if (!conn.enabled || !ownCloudControlBase(conn)) continue;
+		const machine = await loadOwnCloudMachine(supabase, conn.instanceId);
+		if (machine && ownCloudMachineUp(machine, now)) return null;
+		const { woke, error } = await wakeOwnCloud(supabase, conn, now, fetch, hfSignIn);
+		// Asked less than a minute ago already: what that ask found still stands.
+		const failed = error ?? (woke ? null : conn.lastError);
+		return failed ? `Your own cloud machine is asleep and could not be started: ${failed}` : OWN_MACHINE_STARTING;
+	}
+	return null;
 }
 
 /**

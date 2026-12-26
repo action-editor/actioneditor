@@ -4,6 +4,19 @@
 import { type JsonSchemaNode, RUNNING_JOB_SCHEMA } from "../../types";
 
 /**
+ * Optional on every call that reads or changes the open project: the editor_* tools (added by
+ * ../editor.ts) and the few of other groups (lib/mcp/editor-session.ts OPEN_PROJECT_TOOLS). The
+ * connection auto-binds to its own session when this is omitted; pass it when the account has more
+ * than one template open so the edit cannot land on the wrong one. `editor_begin` / `editor_open`
+ * return the id.
+ */
+export const sessionIdProp = {
+	type: "string",
+	description:
+		"Session id from editor_begin / editor_open. Pass it when more than one template is open; else omit.",
+} as const;
+
+/**
  * Wrap an editor tool's result schema so it also accepts the relay's
  * running-job handle (slow ops like editor_add_presenter
  * may hand off to polling). Poll mcp_job_status with the jobId when returned.

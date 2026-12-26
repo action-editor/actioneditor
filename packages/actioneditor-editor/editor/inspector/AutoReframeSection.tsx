@@ -141,8 +141,11 @@ export const AutoReframeSection: React.FC<AutoReframeSectionProps> = ({
       if (!clip) throw new Error(t("errors.clipNotFound"));
 
       const mediaItem = store.getMediaItem(clip.mediaId);
-      const videoUrl = mediaItem?.originalUrl
-        || (mediaItem?.blob ? URL.createObjectURL(mediaItem.blob) : null);
+      // The file before its address: one kept in the browser is addressed
+      // `local://`, which a video element cannot load.
+      const videoUrl = mediaItem?.blob
+        ? URL.createObjectURL(mediaItem.blob)
+        : mediaItem?.originalUrl;
 
       if (!videoUrl) {
         // Fallback: just resize dimensions (original behavior)

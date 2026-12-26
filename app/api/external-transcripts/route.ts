@@ -15,12 +15,14 @@ import { fileTranscript } from "@/lib/transcript/file";
  * Persists transcripts for files from external providers (GHL, SharedStorage).
  * Files are identified by provider + provider_file_id (stable IDs, not URLs).
  *
- * GET  /api/external-transcripts?provider=HighLevel&fileIds=id1,id2,id3[&sourceId=...][&full=id1]
+ * GET  /api/external-transcripts?provider=HighLevel&fileIds=id1,id2,id3[&sourceId=...][&full=id1][&clips=1]
  *   Batch lookup transcript statuses for multiple files. With `full`, only the
  *   ids it names come back with their transcript, clip ideas and vision frames;
  *   the rest carry status and parts alone. A caller that shows one file out of
  *   a folder of a hundred (the previewer) then reads one transcript, not a
- *   hundred: an hour of speech is megabytes of word timings per file.
+ *   hundred: an hour of speech is megabytes of word timings per file. With
+ *   `clips=1`, every file comes back with its clip ideas and parts and without
+ *   its transcript: what a video run reads just before it starts.
  *
  * PATCH /api/external-transcripts
  *   Save a transcript result for an external file.
@@ -132,8 +134,9 @@ export async function GET(request: AppRequest) {
 		return Response.json({ items: {} });
 	}
 
-	// `full` narrows which ids are read with their heavy columns.
-	const fullParam = searchParams.get("full");
+	// `full` narrows which ids are read with their heavy columns; `clips=1` reads none that way.
+	const clipsOnly = searchParams.get("clips") === "1";
+	const fullParam = clipsOnly ? "" : searchParams.get("full");
 	const wanted = fullParam === null ? null : new Set(fullParam.split(",").map((s) => s.trim()).filter(Boolean));
 	const heavyIds = Array.from(allowed).filter((id) => !wanted || wanted.has(id));
 	const lightIds = Array.from(allowed).filter((id) => wanted && !wanted.has(id));
@@ -145,9 +148,7 @@ export async function GET(request: AppRequest) {
 					.in("provider_file_id", heavyIds)
 			: Promise.resolve({ data: [], error: null }),
 		lightIds.length
-			? supabase
-					.from("external_media_transcripts")
-					.select(LIGHT_COLUMNS)
+			? fileTranscript(supabase, "external_media_transcripts", clipsOnly ? `${LIGHT_COLUMNS}, clip_analysis_json` : LIGHT_COLUMNS)
 					.eq("provider", provider)
 					.in("provider_file_id", lightIds)
 			: Promise.resolve({ data: [], error: null }),
@@ -200,6 +201,7 @@ export async function GET(request: AppRequest) {
 			transcript_status: (row.transcript_status as string) || "none",
 			transcript_error: row.transcript_error as string | undefined,
 			clip_analysis_status: (row.clip_analysis_status as string) || "none",
+			...(clipsOnly ? { clip_analysis_json: row.clip_analysis_json } : {}),
 			clip_analysis_chunks_done: (row.clip_analysis_chunks_done as number) ?? 0,
 			clip_analysis_chunks_total: (row.clip_analysis_chunks_total as number) ?? 0,
 			parts_json: row.parts_json ?? null,

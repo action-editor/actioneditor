@@ -12,6 +12,8 @@
  * word lists we found do not say where their French data came from).
  */
 
+import { byLetterNames, splitStuckDigits, unitWords } from "./stuck-digits";
+
 // ── Numbers ──────────────────────────────────────────────────────────────────
 const UNITS = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf"];
 const TENS = ["", "", "vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"];
@@ -48,6 +50,20 @@ export function frenchNumber(n: number): string {
 }
 const digits = (b: string) => [...b].map((d) => UNITS[+d]).join(" ");
 
+const sayUnits = unitWords({ kg: ["un kilo", "kilos"], km: ["un kilomètre", "kilomètres"], cm: ["un centimètre", "centimètres"], h: ["une heure", "heures"], min: ["une minute", "minutes"] });
+const sayLetters = byLetterNames("a, bé, cé, dé, e, effe, gé, hache, i, ji, ka, elle, ème, ène, o, pé, ku, erre, esse, té, u, vé, double vé, ixe, i grec, zède");
+/** 1er, 2e, 21ème, 2nd. */
+const ORDINAL = /\b(\d{1,4})(er|re|ère|nde?|e|eme|ème)(?![A-Za-zÀ-ÖØ-öø-ÿ0-9])/gi;
+function frenchOrdinal(n: number, end: string): string {
+	if (n === 1) return end === "er" ? "premier" : "première";
+	if (end === "nd") return "second";
+	if (end === "nde") return "seconde";
+	const words = frenchNumber(n);
+	if (words.endsWith("cinq")) return `${words}uième`;
+	if (words.endsWith("neuf")) return `${words.slice(0, -1)}vième`;
+	return `${/(?:e|cents|vingts)$/.test(words) ? words.slice(0, -1) : words}ième`;
+}
+
 export function normalizeFrench(text: string): string {
 	let s = ` ${text} `;
 	s = s.replace(/\b(\d{1,2}) ?[h:] ?(\d{2})\b/g, (_, h, m) => `${h} heure${+h > 1 ? "s" : ""} ${m === "00" ? "" : +m}`);
@@ -60,6 +76,7 @@ export function normalizeFrench(text: string): string {
 	s = s.replace(/(\d[\d.\s]*(?:,\d{1,2})?)\s?€|€\s?(\d[\d.\s]*(?:,\d{1,2})?)/g, (_, a, b) => money((a ?? b).trim(), "euro", "euros"));
 	s = s.replace(/(\d[\d.\s]*(?:,\d{1,2})?)\s?\$|\$\s?(\d[\d.\s]*(?:,\d{1,2})?)/g, (_, a, b) => money((a ?? b).trim(), "dollar", "dollars"));
 	s = s.replace(/(\d)\s?%/g, "$1 pour cent");
+	s = splitStuckDigits(sayUnits(s).replace(ORDINAL, (_, n: string, end: string) => frenchOrdinal(+n, end.toLowerCase())), sayLetters);
 	s = s.replace(/\b(\d{1,3}(?:[.\s ]\d{3})+)\b(?![,.]\d)/g, (m) => m.replace(/[.\s ]/g, ""));
 	s = s.replace(/\b(\d+),(\d+)\b/g, (_, a, b: string) => `${frenchNumber(+a)} virgule ${b.length <= 2 && b[0] !== "0" ? frenchNumber(+b) : digits(b)}`);
 	s = s.replace(/\b(\d+)\.(\d+)\b/g, (_, a, b: string) => `${frenchNumber(+a)} point ${digits(b)}`);

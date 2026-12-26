@@ -44,8 +44,36 @@ export function taggedPhotos(photos) {
 			url: String(p.url).trim(),
 			face: p.face || (i === 0 ? "PosZ" : null),
 			name: typeof p.name === "string" ? p.name : undefined,
+			...(typeof p.original === "string" && p.original.trim() ? { original: p.original.trim() } : {}),
+			...(p.keep === true ? { keep: true } : {}),
 		}))
 		.filter((p) => SET_FACES.includes(p.face));
+}
+
+/** A picture a bake made with none of the person's photos behind it, by the name bakes give it. */
+const madePhoto = (p) => !p.original && /^(PosZ|NegZ|PosX|NegX|floor|ceiling) (wall|fill|surface)$/.test(p.name ?? "");
+
+/**
+ * What a bake draws from: the person's own photos, those behind the walls made last time included
+ * (lib/sets/room-walls.ts roomSources, the same rules). A straightened wall whose photo was not kept is used as it
+ * is: editing the edit again made it worse each time. The rest is drawn anew, unless nothing is left to draw it from.
+ */
+export function bakeSources(photos) {
+	const tagged = taggedPhotos(photos);
+	const own = tagged.filter((p) => !madePhoto(p));
+	const ownFaces = new Set(own.map((p) => p.face));
+	return tagged.flatMap((p) => {
+		if (p.original) return [{ url: p.original, face: p.face }];
+		if (!madePhoto(p)) return [p];
+		if (ownFaces.has(p.face)) return [];
+		return !own.length || p.name.endsWith(" wall") ? [{ ...p, keep: true }] : [];
+	});
+}
+
+/** The pictures Blender builds with: those made now over those the room had. */
+export function bakePictures(shown, made) {
+	const now = new Set(made.map((p) => p.face));
+	return [...taggedPhotos(shown).filter((p) => !now.has(p.face)), ...made];
 }
 
 export function missingFaces(photos) {
@@ -98,7 +126,9 @@ export function refsForFace(photos, face, uploaded = null) {
 	const givenBy = Object.fromEntries(given.map((p) => [p.face, p]));
 	if (face === "floor" || face === "ceiling") {
 		const from = given.length ? givenBy : by;
-		const walls = SET_WALLS.map((w) => from[w]).filter(Boolean);
+		// A photo as taken before a wall already straightened: only the photo shows some floor and ceiling.
+		const all = SET_WALLS.map((w) => from[w]).filter(Boolean);
+		const walls = [...all.filter((p) => !p.keep), ...all.filter((p) => p.keep)];
 		return { image1: walls[0]?.url, image2: walls[1]?.url, image3: walls[2]?.url };
 	}
 	const nbr = WALL_NEIGHBORS[face] || { left: "NegX", right: "PosX" };
@@ -130,6 +160,7 @@ export const CEILING_BAND_SIZE = { width: 1024, height: 576 };
 export function facesToEdit(photos, opts = {}) {
 	const have = taggedPhotos(photos);
 	const haveFace = new Set(have.map((p) => p.face));
+	const kept = new Set(have.filter((p) => p.keep).map((p) => p.face));
 	const out = [];
 	if (opts.rectify) {
 		for (const wall of SET_WALLS) {
@@ -142,7 +173,7 @@ export function facesToEdit(photos, opts = {}) {
 			out.push({ face: "floor", kind: "surface" });
 			out.push({ face: "ceiling", kind: "surface" });
 		}
-		return out;
+		return out.filter((edit) => !kept.has(edit.face));
 	}
 	for (const face of missingFaces(photos)) {
 		out.push({

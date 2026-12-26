@@ -36,6 +36,7 @@ import { toast } from "../../stores/notification-store";
 import { type ObjectPublic, useObjectsStore } from "../../stores/objects-store";
 import { useProjectStore } from "../../stores/project-store";
 import { useAiImageForClip } from "../ai-scene-ext";
+import { watchAiRecipes } from "../../services/ai-recipe-jobs";
 import { cancelMcpJob } from "../cancel-mcp-job";
 import { useMcpJobProgress } from "../use-mcp-job-progress";
 import { FeatureLockBadge } from "../feature-lock";
@@ -272,6 +273,7 @@ export const AiImageInspectorSection: React.FC<
 											? "portrait"
 											: "square",
 								count: 1,
+								landsOnClip: true,
 							}),
 						})
 					: await fetch("/api/ai-content/compose", {
@@ -283,6 +285,7 @@ export const AiImageInspectorSection: React.FC<
 								images: references,
 								width: recipe.width ?? 768,
 								height: recipe.height ?? 1024,
+								landsOnClip: true,
 							}),
 						});
 			const json = (await res.json()) as {
@@ -296,6 +299,8 @@ export const AiImageInspectorSection: React.FC<
 			if (json.status === "running" && json.jobId) {
 				setJobId(json.jobId);
 				patchAiImage(clipId, { status: "pending", jobId: json.jobId });
+				// This panel closes when another clip is selected; the picture still lands.
+				watchAiRecipes();
 				return;
 			}
 			const url = json.url ?? json.kept?.[0]?.url;

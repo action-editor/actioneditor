@@ -21,6 +21,9 @@ import { editorAddObject3d, editorAddScene3d } from "./scene3d";
 
 // ── AI Scenes & AI Images ────────────────────────────────────────────────────
 
+/** A picture or scene whose job has ended goes on its clip before the recipe is read out. */
+const landFinished = async () => (await import("../ai-recipe-jobs")).landFinishedAiRecipes();
+
 const AI_SCENE_OPS = [
 	"get",
 	"create",
@@ -142,6 +145,7 @@ export async function editorAiScene(
 
 	switch (op) {
 		case "get": {
+			await landFinished();
 			const { sceneId } = resolve();
 			return { ok: true, op, ...describe(sceneId) };
 		}
@@ -399,7 +403,7 @@ export async function editorAiScene(
 				str(args.clipId) || typeof args.hopIndex === "number"
 					? [hopOf(scene)]
 					: scene.segments
-							.filter((s) => op === "regenerate" || !s.outputUrl)
+							.filter((s) => op === "regenerate" || !(s.outputUrl || generate.localHopDrawn(scene, s)))
 							.map((s) => s.clipId);
 			if (targets.length === 0) {
 				return {
@@ -415,16 +419,40 @@ export async function editorAiScene(
 			// leaves the tier to the worker.
 			const quality = aiSceneQuality(args.quality);
 			const jobs: Array<{ clipId: string; jobId: string | null }> = [];
-			for (const clipId of targets) {
+			for (const [index, clipId] of targets.entries()) {
+				if (scene.mode === "local") {
+					report({
+						phase: "generating",
+						message: `Drawing segment ${index + 1} of ${targets.length}…`,
+						progress: Math.round(5 + (90 * index) / targets.length),
+					});
+				}
 				const result = await generate.generateAiSceneHop({
 					sceneId,
 					clipId,
 					regenerate: op === "regenerate",
 					...(quality ? { quality } : {}),
 				});
+				if (result.localError) {
+					markMcpOwnsStore();
+					throw new Error(
+						`Segment ${scene.segments.findIndex((s) => s.clipId === clipId) + 1} has no video: ${result.localError}`,
+					);
+				}
 				jobs.push({ clipId, jobId: result.jobId });
 			}
 			markMcpOwnsStore();
+			// Drawn in this page: nothing is left to wait for, and there is no job to ask about.
+			if (scene.mode === "local") {
+				return {
+					ok: true,
+					op,
+					status: "done",
+					...describe(sceneId),
+					nextStep:
+						"The video is on the timeline. editor_render_preview shows a frame of it; editor_save_template keeps it.",
+				};
+			}
 			return {
 				ok: true,
 				op,
@@ -434,7 +462,7 @@ export async function editorAiScene(
 				jobId: jobs[0]?.jobId ?? null,
 				...(quality ? { quality } : {}),
 				nextStep:
-					'Poll mcp_job_status for each jobId. When they finish, call editor_ai_scene op:"get" — the finished MP4s land on the timeline automatically and lastFrameUrl is stamped for chaining.',
+					'Poll mcp_job_status for each jobId. When they finish, call editor_ai_scene op:"get" — the finished MP4s land on the timeline automatically and lastFrameUrl is stamped for chaining. Do not add their url with editor_add_media as well: the video would be on the timeline twice. A segment with no jobId waits for the one before it and starts by itself.',
 			};
 		}
 
@@ -474,6 +502,7 @@ export async function editorAiImage(
 
 	switch (op) {
 		case "get": {
+			await landFinished();
 			const clipId = clipIdOf();
 			return { ok: true, op, clipId, recipe: recipeOf(clipId) };
 		}
@@ -602,6 +631,7 @@ export async function editorAiImage(
 											? "portrait"
 											: "square",
 								count: 1,
+								landsOnClip: true,
 							}),
 						})
 					: await fetch("/api/ai-content/compose", {
@@ -613,6 +643,7 @@ export async function editorAiImage(
 								images: references,
 								width: recipe.width ?? 768,
 								height: recipe.height ?? 1024,
+								landsOnClip: true,
 							}),
 						});
 			const json = (await res.json()) as {
@@ -625,6 +656,7 @@ export async function editorAiImage(
 			if (!res.ok) throw new Error(json.error || "Generate failed");
 			if (json.status === "running" && json.jobId) {
 				actions.patchAiImage(clipId, { status: "pending", jobId: json.jobId });
+				(await import("../ai-recipe-jobs")).watchAiRecipes();
 				return {
 					ok: true,
 					op,
@@ -632,7 +664,7 @@ export async function editorAiImage(
 					jobId: json.jobId,
 					clipId,
 					nextStep:
-						'Poll mcp_job_status, then call editor_ai_image op:"generate" again is NOT needed — instead pass the finished url to editor_add_media, or re-open the editor so the still lands on its clip.',
+						'Poll mcp_job_status. When it is done the still goes on this clip by itself; editor_ai_image op:"get" shows it there. Do not add the url with editor_add_media as well: the picture would be on the timeline twice.',
 				};
 			}
 			const url = json.url ?? json.kept?.[0]?.url;

@@ -72,6 +72,12 @@ test("To review is files: the MP4 is named after the title and follows it; remov
 	assert.equal(lib.removePost("lpost_000002"), false);
 });
 
+test("a video sent by its row's name keeps it on the board, and out of the post", () => {
+	const row = deviceQueueRow({ userId: "u1", pipelineId: "p1", videoUrl: "https://cdn/x.mp4", title: "row 1", description: "Corner coffee wins.", hashtags: [] });
+	assert.equal(row.clip_title, "row 1");
+	assert.equal((row.social_meta as { platforms: Array<{ title: string }> }).platforms[0].title, "");
+});
+
 test("queue_add_video makes a review row whose copy every network falls back to", () => {
 	const row = deviceQueueRow({
 		userId: "u1",

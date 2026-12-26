@@ -84,6 +84,7 @@ export async function PATCH(
 					reuseMotion: body.reuseMotion === true,
 					quality: parseSceneQuality(body.quality),
 					seed: parseSceneSeed(body.seed),
+					landsOnClip: body.landsOnClip === true,
 					inTab: body.runIn === "tab",
 				}),
 			);
@@ -125,6 +126,7 @@ export async function PATCH(
 					reuseMotion: body.reuseMotion === true,
 					quality: parseSceneQuality(body.quality),
 					seed: parseSceneSeed(body.seed),
+					landsOnClip: body.landsOnClip === true,
 					inTab: body.runIn === "tab",
 				}),
 			);

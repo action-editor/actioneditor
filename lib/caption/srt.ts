@@ -244,6 +244,24 @@ export function writeNarrationMeta(
 }
 
 /**
+ * A track's clips were spliced (`removed` taken out at `clipIndex`, `added` put
+ * in): what `edit.merge` keeps for a caption or a narration by its place goes
+ * with a clip taken out, and moves with the clips after it.
+ */
+export function spliceClipMeta(edit: unknown, trackIndex: number, clipIndex: number, removed: number, added: number): void {
+	const merge = getMergeArray(edit);
+	if (!merge) return;
+	for (const [positionOf, keyFor] of [[captionMetaPosition, captionMetaKey], [narrationMetaPosition, narrationMetaKey]] as const) {
+		for (let i = merge.length - 1; i >= 0; i--) {
+			const at = positionOf(merge[i]?.find);
+			if (at?.trackIndex !== trackIndex || at.clipIndex < clipIndex) continue;
+			if (at.clipIndex < clipIndex + removed) merge.splice(i, 1);
+			else merge[i] = { ...merge[i], find: keyFor(trackIndex, at.clipIndex + added - removed) };
+		}
+	}
+}
+
+/**
  * Stable dedupe hash for a narration clip: text + resolved voice + speed.
  * Drives both the audio filename and re-synthesis avoidance on re-save.
  */

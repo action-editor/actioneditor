@@ -65,6 +65,7 @@ import {
 	type PipelineWakeToken,
 } from "./wake-queue";
 import { enqueuePlanJobs, graphIsReady } from "./work-graph";
+import { copyIsWeak } from "@/lib/posting/copy";
 import { postKindOf } from "@/lib/posting/post-kind";
 
 export async function runDuePipelineAgents(now = new Date()): Promise<{
@@ -840,6 +841,7 @@ async function harvestPipeline(opts: {
 				autoApprove: posting.autoApprove,
 				publish: posting.publish,
 				hasAutoPostDestination: accountIds.length > 0,
+				weakCopy: copyIsWeak(socialMeta),
 			})
 		) {
 			continue;

@@ -1,18 +1,19 @@
 /**
  * Which surfaces of a room get a picture edit before Blender builds it, and from which photos:
- * the rules of the GPU box (workers/ai-image-video/src/set-cuboid.mjs `facesToEdit`,
+ * the rules of the GPU box (workers/ai-image-video/src/set-cuboid.mjs `bakeSources`, `facesToEdit`,
  * `refsForFace`, `upsertFacePhoto`), for a room run from the tab on the person's own Hugging
  * Face. test/room-walls.test.ts checks both give the
  * same answers.
  *
  * Every wall with a photo is straightened ("rectify"), every wall without one is filled from the
  * uploaded walls ("fill"), and the floor and ceiling are painted ("surface"); a room with no photo
- * at all gets no edits. Prompts are lib/sets/graph.ts's, the same words as the box's.
+ * at all gets no edits. Every bake draws from the person's own photos (`roomSources`), never from the
+ * walls the last one made. Prompts are lib/sets/graph.ts's, the same words as the box's.
  *
  * Pure.
  */
 
-import { fillWallPrompt, rectifyWallPrompt } from "@/lib/sets/graph";
+import { fillWallPrompt, isMadePhoto, rectifyWallPrompt } from "@/lib/sets/graph";
 import { SET_FACES, type SetFace } from "@/lib/sets/types";
 
 const WALLS = ["PosZ", "NegZ", "PosX", "NegX"] as const;
@@ -29,6 +30,10 @@ export interface RoomPhoto {
 	url: string;
 	face: SetFace;
 	name?: string;
+	/** The person's own photo this picture was made from (SetPhoto.original). */
+	original?: string;
+	/** Used as it is, never edited again (roomSources). */
+	keep?: true;
 }
 
 export type RoomEditKind = "rectify" | "fill" | "surface";
@@ -43,19 +48,43 @@ export function taggedRoomPhotos(photos: unknown): RoomPhoto[] {
 	const list = Array.isArray(photos) ? photos : [];
 	const out: RoomPhoto[] = [];
 	list.forEach((raw, i) => {
-		const p = (raw ?? {}) as { url?: unknown; face?: unknown; name?: unknown };
+		const p = (raw ?? {}) as { url?: unknown; face?: unknown; name?: unknown; original?: unknown; keep?: unknown };
 		if (typeof p.url !== "string" || !p.url.trim()) return;
 		const face = (p.face || (i === 0 ? "PosZ" : null)) as SetFace | null;
 		if (!face || !(SET_FACES as readonly string[]).includes(face)) return;
-		out.push({ url: p.url.trim(), face, ...(typeof p.name === "string" ? { name: p.name } : {}) });
+		out.push({
+			url: p.url.trim(),
+			face,
+			...(typeof p.name === "string" ? { name: p.name } : {}),
+			...(typeof p.original === "string" && p.original.trim() ? { original: p.original.trim() } : {}),
+			...(p.keep === true ? { keep: true as const } : {}),
+		});
 	});
 	return out;
 }
 
-/** The edits a room gets, in the box's order: walls to straighten, walls to fill, then floor and ceiling. */
+/**
+ * What a bake draws from: the person's own photos, those behind the walls made last time included. A straightened
+ * wall whose photo was not kept (a bake before 2026-12-26) is used as it is: editing the edit again made it worse
+ * each time. Filled walls, floor and ceiling are drawn anew, unless nothing of the person's is left to draw them from.
+ */
+export function roomSources(photos: unknown): RoomPhoto[] {
+	const tagged = taggedRoomPhotos(photos);
+	const own = tagged.filter((p) => !isMadePhoto(p));
+	const ownFaces = new Set(own.map((p) => p.face));
+	return tagged.flatMap((p) => {
+		if (p.original) return [{ url: p.original, face: p.face }];
+		if (!isMadePhoto(p)) return [p];
+		if (ownFaces.has(p.face)) return [];
+		return !own.length || p.name?.endsWith(" wall") ? [{ ...p, keep: true as const }] : [];
+	});
+}
+
+/** The edits a room gets from its sources, in the box's order: walls to straighten, walls to fill, then floor and ceiling. */
 export function roomEdits(photos: unknown): RoomEdit[] {
 	const have = taggedRoomPhotos(photos);
 	const haveFace = new Set(have.map((p) => p.face));
+	const kept = new Set(have.filter((p) => p.keep).map((p) => p.face));
 	const out: RoomEdit[] = [];
 	for (const wall of WALLS) if (haveFace.has(wall)) out.push({ face: wall, kind: "rectify" });
 	for (const wall of WALLS) if (!haveFace.has(wall) && have.length) out.push({ face: wall, kind: "fill" });
@@ -63,7 +92,7 @@ export function roomEdits(photos: unknown): RoomEdit[] {
 		out.push({ face: "floor", kind: "surface" });
 		out.push({ face: "ceiling", kind: "surface" });
 	}
-	return out;
+	return out.filter((edit) => !kept.has(edit.face));
 }
 
 /**
@@ -79,7 +108,9 @@ export function roomEditRefs(photos: unknown, face: SetFace, uploaded: unknown =
 	const urls = (list: Array<RoomPhoto | undefined>) => list.map((p) => p?.url).filter((u): u is string => Boolean(u)).slice(0, 3);
 	if (face === "floor" || face === "ceiling") {
 		const from = given.length ? givenBy : by;
-		return urls(WALLS.map((w) => from[w]));
+		// A photo as taken before a wall already straightened: only the photo shows some floor and ceiling.
+		const walls = WALLS.map((w) => from[w]);
+		return urls([...walls.filter((p) => !p?.keep), ...walls.filter((p) => p?.keep)]);
 	}
 	const nbr = WALL_NEIGHBORS[face as Wall] ?? { left: "NegX", right: "PosX" };
 	if (given.length && !givenBy[face]) {
@@ -91,6 +122,12 @@ export function roomEditRefs(photos: unknown, face: SetFace, uploaded: unknown =
 	if (!first) return [];
 	// The box sends image1..image3 with a gap for a missing neighbour; the Space's edit packs its pictures the same way.
 	return [first, by[nbr.left]?.url, by[nbr.right]?.url].filter((u): u is string => Boolean(u));
+}
+
+/** The pictures Blender builds with: those made now over those the room had. A surface whose edit failed keeps its look. */
+export function roomPictures(shown: unknown, made: RoomPhoto[]): RoomPhoto[] {
+	const now = new Set(made.map((p) => p.face));
+	return [...taggedRoomPhotos(shown).filter((p) => !now.has(p.face)), ...made];
 }
 
 /** The room's photos with one surface's picture put in (or replaced). */

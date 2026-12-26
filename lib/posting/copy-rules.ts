@@ -7,7 +7,7 @@
  */
 
 import { applyRulesToPost, type RequiredTextRule } from "@/lib/posting/required-text-rules";
-import { type CopyLayer, hasOwnText, type PostCopy } from "./copy";
+import { type CopyLayer, hasOwnBlock, hasOwnText, type PostCopy } from "./copy";
 
 function applyToLayer(
 	layer: CopyLayer,
@@ -18,19 +18,20 @@ function applyToLayer(
 	readded: Array<{ where: string; text: string }>,
 ): CopyLayer {
 	if (!hasOwnText(layer)) return layer;
+	// A layer with a title alone shows the text above it, and posting puts this platform's rules in that.
+	const ownBlock = hasOwnBlock(layer);
 	const applied = applyRulesToPost({
 		caption: layer.caption ?? "",
 		hashtags: layer.hashtags ?? [],
 		title: layer.title ?? "",
 		platform,
 		accountId,
-		rules,
+		rules: ownBlock ? rules : rules.filter((rule) => rule.field === "title"),
 	});
 	for (const text of applied.readded) readded.push({ where, text });
 	return {
 		...layer,
-		caption: applied.caption,
-		hashtags: applied.hashtags,
+		...(ownBlock ? { caption: applied.caption, hashtags: applied.hashtags } : {}),
 		...(layer.title?.trim() ? { title: applied.title } : {}),
 	};
 }

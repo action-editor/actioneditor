@@ -68,7 +68,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 		{ url: "https://x/left.jpg", face: "NegX" },
 	];
 	assert.deepEqual(refsForFace(two, "NegZ", two), { image1: "https://x/left.jpg", image2: "https://x/far.jpg", image3: undefined });
-	assert.match(read("workers/ai-image-video/src/controller.mjs"), /refsForFace\(spec\.photos, face, uploadedPhotos\)/);
+	assert.match(read("workers/ai-image-video/src/controller.mjs"), /refsForFace\(drawn, face, uploadedPhotos\)/);
 	// A filled wall or the floor is drawn without the colour lock written for people.
 	// Flattening an uploaded wall keeps the lock: without it the window was lost.
 	assert.match(read("workers/ai-image-video/src/controller.mjs"), /kind === "rectify" \? \{\} : \{ skipLightingLock: true \}/);

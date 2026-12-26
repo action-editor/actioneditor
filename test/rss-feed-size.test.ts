@@ -145,8 +145,8 @@ test("our server reads no feed and no website and copies none of their media: th
 	const machine = read("lib/website/own-machine.ts");
 	assert.match(machine, /ownCloudControlTargets/);
 	assert.match(machine, /\/control\/render-public-page/);
-	assert.match(machine, /redirect: "error"/);
-	assert.match(read("app/api/pipeline-websites/discover/route.ts"), /const read = await ownMachineReader\(supabase, membership\.ownerId\);\s+if \(!read\) \{\s+return Response\.json\(\{ error: NO_READER_FOR_WEBSITE \}, \{ status: 409 \}\);/);
+	assert.match(machine, /redirect: OWN_CLOUD_REDIRECT/);
+	assert.match(read("app/api/pipeline-websites/discover/route.ts"), /const read = await ownMachineReader\(supabase, membership\.ownerId\);\s+if \(!read\) \{\s+return Response\.json\(\{ error: await noWebsiteReader\(supabase, membership\.ownerId\) \}, \{ status: 409 \}\);/);
 	const section = read("packages/actioneditor-editor/editor/WebsiteSourcesSection.tsx");
 	assert.ok(section.indexOf("await discoverPagesInTab(url.trim())") < section.indexOf('sourcesFetch("/api/pipeline-websites/discover"'), "the tab is asked before the route");
 	// The computer that read the feed or the pages copies the media into storage and says where it went.

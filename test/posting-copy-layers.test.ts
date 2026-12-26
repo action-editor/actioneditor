@@ -198,3 +198,21 @@ test("a save that changed the layers but sent the old keys back unchanged keeps 
 	const legacyRow = { platforms: [{ platform: "all", title: "T", description: "Legacy", tags: [] }] };
 	assert.equal(readCopy(settleCopy(preferChangedCopy({ ...legacyRow, copy: layered }, legacyRow))).general.caption, "Edited");
 });
+
+test("a video nobody wrote copy for never posts as the row it was made from", async () => {
+	const { adoptAiCopy } = await import("../lib/posting/copy");
+	const item = (clip_title: string, social_meta: Record<string, unknown> = {}) => ({ source_video_url: "https://cdn.example.com/v.mp4", clip_title, social_meta });
+	const posted = (it: ReturnType<typeof item>, platform = "youtube") => {
+		const { caption, title } = resolvePost(it, platform, {}, undefined, "a1");
+		return { caption, title };
+	};
+	assert.deepEqual(posted(item("row 1 · 9:16")), { caption: "", title: "New post" });
+	assert.deepEqual(posted(item("row 1 · 9:16", { platforms: [{ platform: "youtube", description: "Corner coffee wins." }] })), { caption: "Corner coffee wins.", title: "Corner coffee wins." });
+	assert.deepEqual(posted(item("Street talk · 9:16")), { caption: "Street talk", title: "Street talk" });
+	assert.equal(readCopy({}, "row 1 · 9:16").general.title, undefined, "the title box is empty, not filled in with the row");
+	assert.equal(readCopy({}, "Street talk · 9:16").general.title, "Street talk");
+
+	// Copy written for one platform goes to General too when the video had no text but its row's name.
+	const written = adoptAiCopy({}, { platforms: [{ platform: "tiktok", title: "Coffee argument", description: "Corner coffee wins." }] }, { onlyPlatforms: true, clipTitle: "row 1 · 9:16" });
+	assert.equal((written.copy as PostCopy).general.caption, "Corner coffee wins.");
+});

@@ -184,7 +184,9 @@ test("detected beats are placed where the analysed clip plays them", async () =>
 		const { getBeatSyncBridge } = await load();
 		await project([{ id: "music", start: 10, duration: 3, inPoint: 1 }]);
 		const bridge = getBeatSyncBridge();
-		(bridge as unknown as { engine: unknown }).engine = {
+		const inside = bridge as unknown as { engine: unknown };
+		const real = inside.engine;
+		inside.engine = {
 			analyzeFromBlob: async () => ({
 				bpm: 60,
 				confidence: 0.9,
@@ -193,11 +195,35 @@ test("detected beats are placed where the analysed clip plays them", async () =>
 			}),
 		};
 		await bridge.analyzeAudioFromBlob(new Blob([]), "music");
+		inside.engine = real;
 		assert.deepEqual(
 			bridge.getState().beatMarkers.map((m) => m.time),
 			[10, 11, 12, 13],
 			"the beats at source 1..4 s land at 10..13 s, not at 0..6 s",
 		);
+	} finally {
+		console.log = quiet;
+	}
+});
+
+test("the marker list hands an AI app the beats the beat pass found, in timeline seconds", async () => {
+	console.log = () => {};
+	try {
+		await project([{ id: "song", start: 10, duration: 4 }]);
+		(await load()).getBeatSyncBridge().clearBeatMarkers();
+		const { editorAddMarker, editorAutoEdit } = await import("../packages/actioneditor-editor/services/mcp-editor-ops");
+		const list = async () => (await editorAddMarker({ op: "list" })) as { markers: unknown[]; beats?: unknown };
+		assert.equal((await list()).beats, undefined, "none before a beat pass");
+		await editorAutoEdit({ op: "analyzeBeats", clipId: "song", bpm: 90 });
+		await editorAddMarker({ time: 11, label: "Chorus" });
+		const after = await list();
+		assert.equal(after.markers.length, 1, "a person's own markers stay apart");
+		assert.deepEqual(after.beats, {
+			bpm: 90,
+			confidence: 1,
+			times: [10, 10.667, 11.333, 12, 12.667, 13.333],
+			downbeats: [10, 12.667],
+		});
 	} finally {
 		console.log = quiet;
 	}

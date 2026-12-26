@@ -341,6 +341,7 @@
 		"couldNotAddToReview": "Não foi possível adicionar à revisão ({status})",
 		"queueNoId": "A inserção na fila não retornou um id",
 		"generatedPlatform": "{platform} gerado…",
+		"nothingToWriteFrom": "O vídeo está em Para revisar sem texto: ninguém fala nele e o nome diz pouco demais para escrever. Escreva o texto lá.",
 		"couldNotSaveCopy": "Não foi possível salvar os textos para redes sociais ({status})",
 		"savedToWp": "Salvo na sua Biblioteca de mídia",
 		"savedToComputer": "Salvo no seu computador",

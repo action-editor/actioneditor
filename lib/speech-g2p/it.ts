@@ -11,6 +11,8 @@
  * written here (eSpeak's own dictionary is GPL and is not used).
  */
 
+import { byLetterNames, splitStuckDigits, unitWords } from "./stuck-digits";
+
 // ── Numbers ──────────────────────────────────────────────────────────────────
 const UNITS = ["zero", "uno", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove", "dieci", "undici", "dodici", "tredici", "quattordici", "quindici", "sedici", "diciassette", "diciotto", "diciannove"];
 const TENS = ["", "", "venti", "trenta", "quaranta", "cinquanta", "sessanta", "settanta", "ottanta", "novanta"];
@@ -48,6 +50,9 @@ export function italianNumber(n: number): string {
 const CURRENCY: Record<string, [string, string]> = { "€": ["euro", "euro"], $: ["dollaro", "dollari"], "£": ["sterlina", "sterline"] };
 const digits = (b: string) => [...b].map((d) => UNITS[+d]).join(" ");
 
+const sayUnits = unitWords({ kg: ["un chilo", "chili"], km: ["un chilometro", "chilometri"], cm: ["un centimetro", "centimetri"], h: ["un'ora", "ore"], min: ["un minuto", "minuti"] });
+const sayLetters = byLetterNames("a, bi, ci, di, e, effe, gi, acca, i, i lunga, cappa, elle, emme, enne, o, pi, cu, erre, esse, ti, u, vu, doppia vu, ics, ipsilon, zeta");
+
 export function normalizeItalian(text: string): string {
 	let s = ` ${text} `;
 	s = s.replace(/\b(\d{1,2})[:.](\d{2})\b(?=\s*(?:$|[^\d.,]))/g, (_, h, m) => (m === "00" ? `${+h}` : `${+h} e ${+m}`));
@@ -61,6 +66,7 @@ export function normalizeItalian(text: string): string {
 	s = s.replace(/([$€£])\s?(\d[\d.]*(?:,\d{1,2})?)/g, (_, c, n) => money(n, c));
 	s = s.replace(/(\d[\d.]*(?:,\d{1,2})?)\s?([$€£])/g, (_, n, c) => money(n, c));
 	s = s.replace(/(\d)\s?%/g, "$1 per cento");
+	s = splitStuckDigits(sayUnits(s), sayLetters);
 	s = s.replace(/\b(\d{1,3}(?:[.\s]\d{3})+)\b(?![,.]\d)/g, (m) => m.replace(/[.\s]/g, ""));
 	s = s.replace(/\b(\d+),(\d+)\b/g, (_, a, b: string) => `${italianNumber(+a)} virgola ${b.length <= 2 && b[0] !== "0" ? italianNumber(+b) : digits(b)}`);
 	s = s.replace(/\b(\d+)\.(\d+)\b/g, (_, a, b: string) => `${italianNumber(+a)} punto ${digits(b)}`);

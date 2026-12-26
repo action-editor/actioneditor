@@ -3,6 +3,7 @@ import test from "node:test";
 import {
 	aspectRatioIn,
 	chooseCopyGrounding,
+	contentTitle,
 	fitTitle,
 	isTitleSplit,
 	keywordTags,
@@ -25,6 +26,22 @@ test("ratio suffixes come off queue titles", () => {
 	assert.equal(stripAspectRatio("1:1 coaching that works"), "1:1 coaching that works");
 	assert.equal(aspectRatioIn("row 1 · 9:16"), "9:16");
 	assert.equal(aspectRatioIn("no ratio here"), null);
+});
+
+test("a name the app gave a video says nothing about it", () => {
+	for (const given of ["row 1 · 9:16", "Row 12", "row 3 · 16:9 (copy)", "Clip 2", "Clip 0s - 12s", "Untitled Clip", "Untitled", "9:16", "", null, undefined]) {
+		assert.equal(contentTitle(given), "", String(given));
+	}
+	assert.equal(contentTitle("Downtown street conversation · 9:16"), "Downtown street conversation");
+	assert.equal(contentTitle("Downtown street conversation · 9:16 (copy)"), "Downtown street conversation");
+	assert.equal(contentTitle("Row 1 seats sold out"), "Row 1 seats sold out");
+	assert.equal(contentTitle("Clip 2 of the interview"), "Clip 2 of the interview");
+});
+
+test("a row's number is not an idea to write from", () => {
+	const summary = "Two strangers argue about the best coffee in town";
+	assert.equal(chooseCopyGrounding({ ideaTitle: "row 1 · 9:16", ideaSummary: summary }).text, summary);
+	assert.equal(chooseCopyGrounding({ ideaTitle: "Clip 0s - 12s", ideaSummary: "" }).basis, "none");
 });
 
 test("copy citing the ratio as a time is scrubbed", () => {

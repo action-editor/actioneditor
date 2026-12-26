@@ -10,7 +10,7 @@ import {
 	jobStageCopy,
 	type McpJobSnapshot,
 } from "@/lib/mcp/job-progress";
-import { adoptPolledJobId } from "@/lib/job/poll";
+import { adoptPolledJobId, jobIsOver } from "@/lib/job/poll";
 
 export type { McpJobSnapshot };
 export {
@@ -60,8 +60,10 @@ export function useMcpJobProgress(
 				if (cancelled) return;
 				// The server may follow a retry and name the job it is reporting.
 				pollId = adoptPolledJobId(pollId, json);
-				setJob(json);
-				if (json.done || json.failed || json.status === "done" || json.status === "error") {
+				const over = jobIsOver(json);
+				// About to run once more: shown as waiting, not as a failure that takes itself back.
+				setJob(json.failed && !over ? { ...json, status: "pending", failed: false, error: null } : json);
+				if (over) {
 					if (t) {
 						clearInterval(t);
 						t = null;

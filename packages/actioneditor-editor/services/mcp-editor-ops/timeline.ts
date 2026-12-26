@@ -6,6 +6,8 @@ import type {
 	ActionResult,
 	BlendMode,
 	Effect,
+	LottieClip,
+	PluginClip,
 	ShapeClip,
 	StickerClip,
 	SVGClip,
@@ -19,6 +21,7 @@ import {
 	type ProjectStore,
 	bumpTimelineDuration,
 	classifyClip,
+	type EngineClip,
 	findEngineClip,
 	getStoreForMutation,
 } from "./shared";
@@ -134,7 +137,7 @@ async function requireMediaClip(
 
 /**
  * The ops editor_edit_clip can honour on a clip that has no source footage
- * behind it — a text, shape, SVG or sticker clip.
+ * behind it: a text or a graphic.
  *
  * The rest are all source-media or track-neighbour concepts, so they are refused
  * by name rather than half-applied.
@@ -172,7 +175,7 @@ const ENGINE_CLIP_REFUSALS: Record<string, string> = {
  */
 async function editEngineClip(
 	store: ProjectStore,
-	clip: TextClip | ShapeClip | SVGClip | StickerClip,
+	clip: EngineClip,
 	clipId: string,
 	op: string,
 	args: Record<string, unknown>,
@@ -200,7 +203,11 @@ async function editEngineClip(
 					? s().deleteShapeClip(clipId)
 					: kind === "svg"
 						? s().deleteSVGClip(clipId)
-						: s().deleteStickerClip(clipId);
+						: kind === "lottie"
+							? s().deleteLottieClip(clipId)
+							: kind === "plugin"
+								? s().deletePluginClip(clipId)
+								: s().deleteStickerClip(clipId);
 		if (!deleted) {
 			throw new Error(
 				`Could not delete ${kind} clip "${clipId}" — its engine is not running. Call editor_begin first.`,
@@ -287,7 +294,7 @@ function applyEngineClipTiming(
  */
 async function duplicateEngineClip(
 	store: ProjectStore,
-	clip: TextClip | ShapeClip | SVGClip | StickerClip,
+	clip: EngineClip,
 	kind: ClipKind,
 	start: number,
 ): Promise<string> {
@@ -374,6 +381,22 @@ async function duplicateEngineClip(
 			startTime: start,
 		});
 		copyEngineSideband(store, "svg", src.id, copy.id, { startTime: start });
+		return copy.id;
+	}
+
+	if (kind === "lottie") {
+		const src = clip as LottieClip;
+		const copy = await s().createLottieClip({ ...src, startTime: start });
+		if (!copy) throw notReady("lottie");
+		engine.restoreLottieClip({ ...src, id: copy.id, trackId: copy.trackId, startTime: start });
+		return copy.id;
+	}
+
+	if (kind === "plugin") {
+		const src = clip as PluginClip<Record<string, unknown>>;
+		const copy = await s().createPluginClip({ ...src, startTime: start });
+		if (!copy) throw new Error(`Could not duplicate "${clip.id}": the clip kind "${src.kind}" is not installed here.`);
+		engine.restorePluginClip({ ...src, id: copy.id, trackId: copy.trackId, startTime: start });
 		return copy.id;
 	}
 

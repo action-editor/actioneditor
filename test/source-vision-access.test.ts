@@ -16,6 +16,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { createSourceVisionTools, type SourceVisionToolDeps } from "../lib/mcp/tools/source-vision";
 import { type McpToolContext, McpToolError, type ToolDef } from "../lib/mcp/types";
+import { listReachableKeys } from "../lib/media/search/reachable";
 import { validateToolArgs } from "../lib/mcp/validate-args";
 import { enqueueEntityVisionLink, enqueueSourceVisionIndex, syncEntityVisionOnSave } from "../lib/source/vision/enqueue";
 import { entityPhotoCounts, entityPhotoLabel } from "../lib/source/vision/entity-status";
@@ -617,6 +618,37 @@ test("a file named without a URL uses the one its reachable row holds", async ()
 	assert.deepEqual(jobs[0].files, ["a"]);
 	assert.equal((jobs[0].args.files as Array<{ url: string; name: string }>)[0].url, "https://cdn.test/a.mp4");
 	assert.equal((jobs[0].args.files as Array<{ url: string; name: string }>)[0].name, "a.mp4");
+});
+
+test("a video kept in My Files by its link is indexed by its item's id, from the address the item holds; another person's is a 404", async () => {
+	const mine = "aaaaaaaa-0000-4000-8000-000000000001";
+	const theirs = "bbbbbbbb-0000-4000-8000-000000000001";
+	const kept = (id: string, user_id: string, name: string) => ({ id, user_id, source: "url", source_id: null, name, mime_type: "video/mp4", url: `https://media.example.com/${name}`, source_meta: {} });
+	const tables = { library_items: [kept(mine, USER, "talk.mp4"), kept(theirs, "u-them", "private.mp4")] };
+	const relay = dispatcher();
+	// The real file check and the real list; only HighLevel's own listing is left out.
+	const tool = createSourceVisionTools({
+		dispatch: relay.dispatch,
+		listReachableKeys: (db, user, opts) =>
+			listReachableKeys(db, user, opts, {
+				ownSharedStorageListing: async () => ({ files: [], fromIndex: false, complete: true, asOf: null }),
+				indexedFileUrls: async () => new Map(),
+			}),
+	}).find((t) => t.name === "source_index_vision");
+	assert.ok(tool);
+
+	const out = await withCloudWorker(() => run(tool, { files: [{ provider: "url", fileId: mine }] }, fakeDb(tables).client));
+	assert.equal(out.status, "running");
+	assert.equal(out.noUrl, undefined);
+	const [sent] = relay.jobs[0].args.files as Array<{ provider: string; fileId: string; url: string; name: string }>;
+	assert.deepEqual([sent.provider, sent.fileId, sent.url, sent.name], ["url", mine, "https://media.example.com/talk.mp4", "talk.mp4"]);
+
+	const before = relay.jobs.length;
+	await assert.rejects(
+		withCloudWorker(() => run(tool, { files: [{ provider: "url", fileId: theirs, url: "https://media.example.com/private.mp4" }] }, fakeDb(tables).client)),
+		is404,
+	);
+	assert.equal(relay.jobs.length, before, "nothing was queued");
 });
 
 test("a file with no URL anywhere is named, beside the files that did queue", async () => {

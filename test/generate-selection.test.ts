@@ -223,7 +223,8 @@ test("run snapshot: a new group that is not the focused one changes it, so the p
 test("run wiring: the page waits on the whole snapshot, and a slot run with no group here says so", async () => {
 	const { readFileSync } = await import("node:fs");
 	const section = readFileSync("packages/actioneditor-editor/editor/BulkGenerateSection.tsx", "utf8");
-	assert.match(section, /runConfigSnapshot\(normalizeBulkGenerate\(configRef\.current\)\) === want/);
+	assert.match(section, /if \(landed\(normalizeBulkGenerate\(configRef\.current\)\)\) return;/);
+	assert.match(section, /await waitForConfig\(\(c\) => runConfigSnapshot\(c\) === want\)/);
 	const run = readFileSync("packages/actioneditor-editor/editor/generate/use-generate-run.ts", "utf8");
 	assert.match(run, /if \(targets\.length === 0\) \{\s+const none = /);
 });

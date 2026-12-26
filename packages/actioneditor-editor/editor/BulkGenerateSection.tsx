@@ -114,8 +114,10 @@ import {
 	type MergeData,
 } from "@/lib/bulk-generate/merge-data";
 import { readTableFromUrl } from "../services/merge-table-url";
+import { clipsNotLiked, NothingToRenderError, nothingMadeMessage } from "@/lib/bulk-generate/empty-run";
 import {
 	addMergeImport,
+	assertCanAddImportRows,
 	createMergeImport,
 	ensureGroupMergeImports,
 	patchImportData,
@@ -176,6 +178,9 @@ import {
 	type TemplateGroup,
 	visibleRenderTemplateIds,
 } from "@/lib/bulk-generate/types";
+import type { MergeTableWrite } from "@/lib/bulk-generate/table-write";
+import { isPipelineRenderTool } from "@/lib/pipeline/agent/render-tools";
+import { isWebCodecsSupported } from "@/lib/render/use-export-capabilities";
 import { parseShotstackTemplateList } from "@/lib/template/list";
 import {
 	getMcpRelayPipelineId,
@@ -184,12 +189,18 @@ import {
 	setMcpRelayPipelineId,
 } from "@/packages/actioneditor-editor/services/mcp-relay-client";
 import { defaultMcpRelayHandlers } from "@/packages/actioneditor-editor/services/mcp-relay-handlers";
+import { relayJobRuns } from "@/packages/actioneditor-editor/services/relay-job-context";
 import { useMcpRelayActive } from "@/packages/actioneditor-editor/services/use-mcp-relay-activity";
 import {
 	describeRename,
 	MergeKeyRenameError,
 	renameMergeFieldEverywhere,
 } from "../services/rename-merge-field";
+import {
+	readStoredPipeline,
+	readStoredRunInputs,
+	type StoredRunInputs,
+} from "../services/stored-run-inputs";
 import { useMergeDataStore } from "../stores/merge-data-store";
 import { toast } from "../stores/notification-store";
 import { requestRatioAdapt } from "./adapt-group-ratio";
@@ -385,6 +396,11 @@ export const BulkGenerateSection: React.FC<{
 	musicBed?: "auto" | "none";
 	/** The pipeline's selected sources; Merge Data imports its spreadsheets. */
 	sourceFiles?: readonly import("./generate/useTableFileImport").MergeSourceFile[];
+	/**
+	 * Keep an imported table on the pipeline, for a host that does not save what `onChange`
+	 * gives it: a machine's page. The drawer saves the whole section, so it passes none.
+	 */
+	saveTable?: (write: MergeTableWrite) => Promise<void>;
 }> = ({
 	config,
 	onChange,
@@ -398,6 +414,7 @@ export const BulkGenerateSection: React.FC<{
 	karaoke,
 	musicBed,
 	sourceFiles,
+	saveTable,
 }) => {
 	const [templates, setTemplates] = useState<TemplateOption[]>([]);
 	const [mergeKeysByTemplateId, setMergeKeysByTemplateId] = useState<
@@ -1702,37 +1719,44 @@ export const BulkGenerateSection: React.FC<{
 
 	// Refs keep the handlers pointed at the latest closures without
 	// re-registering on every render.
-	const mcpRef = useRef({ run, jobCount, config });
-	mcpRef.current = { run, jobCount, config };
+	const mcpRef = useRef({ run });
+	mcpRef.current = { run };
 	const configRef = useRef(config);
 	configRef.current = config;
 	const publishRef = useRef(publish);
 	publishRef.current = publish;
+	const likedClipsRef = useRef(likedClips);
+	likedClipsRef.current = likedClips;
+	const saveTableRef = useRef(saveTable);
+	saveTableRef.current = saveTable;
 	const lastErrors = runState.lastErrors;
 	const lastFraming = runState.lastFraming;
+	const lastPlanned = runState.lastPlanned;
+
+	/** Wait until what the last `onChange` wrote is what a run would read (a busy machine takes a while). */
+	const waitForConfig = useCallback(async (landed: (c: BulkGenerateConfig) => boolean) => {
+		const started = Date.now();
+		while (Date.now() - started < 3000) {
+			if (landed(normalizeBulkGenerate(configRef.current))) return;
+			await new Promise((r) => setTimeout(r, 50));
+		}
+	}, []);
 
 	/**
-	 * Render against the pipeline's *persisted* settings, not whatever this tab
-	 * holds in memory. Without this a back-to-back `pipeline_set_generate_section
-	 * → generate_run` can render against the stale config, because the live-sync
-	 * broadcast has not landed yet.
+	 * Render against what the pipeline has *stored*, not whatever this page holds
+	 * in memory. Without this a back-to-back `pipeline_set_generate_section →
+	 * generate_run` can render against the stale config, because the live-sync
+	 * broadcast has not landed yet, and a clip liked since the page opened is not
+	 * in the run. Answers with the liked clips and Auto settings for the run.
 	 */
-	const syncSettingsFromDb = useCallback(async (): Promise<void> => {
+	const syncSettingsFromDb = useCallback(async (): Promise<StoredRunInputs | undefined> => {
 		// A guest's pipeline, and one saved on this device, are not in the database.
-		if (!pipelineId || guest || isLocalPipelineId(pipelineId)) return;
-		let gs: Record<string, unknown> | undefined;
-		try {
-			const res = await fetch("/api/pipeline-configs", { credentials: "include" });
-			if (!res.ok) return;
-			const data = await res.json();
-			const cfg = (data.configs ?? []).find(
-				(c: { id: string }) => c.id === pipelineId,
-			) as { generation_settings?: Record<string, unknown> } | undefined;
-			gs = cfg?.generation_settings;
-		} catch {
-			return;
-		}
-		if (!gs) return;
+		if (!pipelineId || guest || isLocalPipelineId(pipelineId)) return undefined;
+		// Unread, the run would go by what this page opened with, which can be days old: it ends here instead.
+		const stored = await readStoredPipeline(pipelineId);
+		const gs = stored?.generation_settings;
+		if (!stored || !gs) return undefined;
+		const inputs = readStoredRunInputs(stored);
 
 		const nextBulk = gs.bulkGenerate
 			? normalizeBulkGenerate(gs.bulkGenerate as BulkGenerateConfig)
@@ -1748,13 +1772,10 @@ export const BulkGenerateSection: React.FC<{
 		// let the render use the old quality.
 		if (nextBulk) {
 			const want = runConfigSnapshot(nextBulk);
-			const started = Date.now();
-			while (Date.now() - started < 3000) {
-				if (runConfigSnapshot(normalizeBulkGenerate(configRef.current)) === want) break;
-				await new Promise((r) => setTimeout(r, 50));
-			}
+			await waitForConfig((c) => runConfigSnapshot(c) === want);
 		}
-	}, [pipelineId, onChange, onClipLengthChange]);
+		return await inputs;
+	}, [pipelineId, guest, onChange, onClipLengthChange, waitForConfig]);
 	const syncRef = useRef(syncSettingsFromDb);
 	syncRef.current = syncSettingsFromDb;
 
@@ -1789,19 +1810,26 @@ export const BulkGenerateSection: React.FC<{
 			mode?: "csv" | "clips",
 		) => {
 			scoped(args);
-			await syncRef.current();
+			// The in-page AI calls this too, with no job behind it.
+			const queued = relayJobRuns(isPipelineRenderTool);
+			const stored = await syncRef.current();
+			// What went wrong beside the videos themselves; joins errors[] in the answer.
+			const notes: string[] = [];
 
 			const liveCfg = normalizeBulkGenerate(configRef.current);
 			const slots = slotsFromGenerateArgs(args, liveCfg.groups ?? []);
 
 			if (!slots && typeof args.groupId === "string" && args.groupId.trim()) {
-				onChange((prev) => selectGroup(prev, String(args.groupId)));
-				await new Promise((r) => setTimeout(r, 80));
+				const wanted = args.groupId.trim();
+				onChange((prev) => selectGroup(prev, wanted));
+				if ((liveCfg.groups ?? []).some((g) => g.id === wanted)) {
+					await waitForConfig((c) => c.selectedGroupId === wanted);
+				}
 			}
 
 			const focused = selectedGroup(normalizeBulkGenerate(configRef.current));
 			if ((mode === "csv" || mode === "clips") && isFolder(focused)) {
-				throw new Error(
+				throw new NothingToRenderError(
 					"That id is a folder. Import CSV or clips on a video group.",
 				);
 			}
@@ -1811,11 +1839,11 @@ export const BulkGenerateSection: React.FC<{
 						normalizeBulkGenerate(configRef.current).groups ?? [],
 						focused.id,
 					);
-					if (folderErr) throw new Error(folderErr);
+					if (folderErr) throw new NothingToRenderError(folderErr);
 				} else {
 					const missing = missingRatioTemplates(configRef.current);
 					if (missing.length > 0) {
-						throw new Error(
+						throw new NothingToRenderError(
 							missing[0] === "none"
 								? "This group has no template assigned. Use pipeline_set_template_group or pipeline_set_generate_section to assign one size."
 								: `Assign a template for ${missing.join(", ")} on the selected group. Each size needs its own template — use pipeline_set_generate_section with templatesByRatio (or pipeline_set_template_group).`,
@@ -1827,7 +1855,7 @@ export const BulkGenerateSection: React.FC<{
 			const csvText = typeof args.csv === "string" ? args.csv.trim() : "";
 			const fileUrl = typeof args.fileUrl === "string" ? args.fileUrl.trim() : "";
 			if (mode === "csv" && csvText && fileUrl) {
-				throw new Error("Pass csv or fileUrl, not both.");
+				throw new NothingToRenderError("Pass csv or fileUrl, not both.");
 			}
 			if (mode === "csv" && (csvText || fileUrl)) {
 				const boundKeys = [
@@ -1847,7 +1875,7 @@ export const BulkGenerateSection: React.FC<{
 					imported = importCsvIntoMergeData(csvText, boundKeys);
 				}
 				if (fileUrl && imported.rowCount === 0) {
-					throw new Error("That file has no rows under a header.");
+					throw new NothingToRenderError("That file has no rows under a header.");
 				}
 				const created = createMergeImport({
 					source: "csv",
@@ -1855,6 +1883,7 @@ export const BulkGenerateSection: React.FC<{
 					selected: true,
 					data: imported.data,
 				});
+				assertCanAddImportRows(ensureGroupMergeImports(focused), created.data.rows.length);
 				onChange((prev) => {
 					const g = selectedGroup(normalizeBulkGenerate(prev));
 					return withSelectedGroup(prev, {
@@ -1865,8 +1894,14 @@ export const BulkGenerateSection: React.FC<{
 				});
 				setStoreData(imported.data);
 				setMergeEditorImportId(created.id);
+				// Kept before anything renders: the table is there whatever becomes of the run.
+				try {
+					await saveTableRef.current?.({ groupId: focused.id, addImport: created });
+				} catch (err) {
+					notes.push(`The table was not saved on the pipeline: ${err instanceof Error ? err.message : String(err)}`);
+				}
 				// Let the write land so the run below sees the imported rows.
-				await new Promise((r) => setTimeout(r, 100));
+				await waitForConfig((c) => (selectedGroup(c).mergeImports ?? []).some((i) => i.id === created.id));
 			}
 			if (mode === "clips") {
 				const clipIds = Array.isArray(args.clipIds)
@@ -1881,13 +1916,19 @@ export const BulkGenerateSection: React.FC<{
 						},
 					}),
 				);
-				await new Promise((r) => setTimeout(r, 100));
+				await waitForConfig((c) => {
+					const match = selectedGroup(c).clipMatch;
+					return match?.expand === "clips×rows" && (!clipIds || JSON.stringify(match.clipIds) === JSON.stringify(clipIds));
+				});
+				// With some clips unread, one that is missing may well be liked.
+				for (const id of stored?.liked.unread ? [] : clipsNotLiked(clipIds, stored?.liked.clips ?? likedClipsRef.current)) {
+					notes.push(`${id} is not a liked clip on this pipeline's selected files, so it was left out.`);
+				}
 			}
 
-			const total = Math.max(1, mcpRef.current.jobCount);
 			const runMode = String(args.mode ?? "all");
 			const from = Number(args.fromRow) || 1;
-			const to = Number(args.toRow) || total;
+			const to = Number(args.toRow) || Number.MAX_SAFE_INTEGER;
 			const range =
 				runMode === "one"
 					? { from, to: from }
@@ -1910,16 +1951,25 @@ export const BulkGenerateSection: React.FC<{
 							? args.voiceId.trim()
 							: undefined,
 					...(importIds?.length ? { importIds } : {}),
+					...(stored ? { stored } : {}),
+					queued,
 				},
 				onProgress,
 			);
+			const errors = [...lastErrors(), ...notes];
+			// Answered ok, a run that made nothing sends its caller on to check and post a video there is not.
+			if (videos.length === 0) {
+				const why = nothingMadeMessage(errors);
+				// No video was tried, so none failed here, unless this browser cannot make one at all.
+				throw lastPlanned() === 0 && isWebCodecsSupported() ? new NothingToRenderError(why) : new Error(why);
+			}
 			const payload = {
 				ok: true,
 				mode: runMode,
-				jobs: total,
+				jobs: lastPlanned(),
 				count: videos.length,
 				videos,
-				errors: lastErrors(),
+				errors,
 				// How each clip's footage was framed and why (lib/bulk-generate/reframe-framing.ts).
 				framing: lastFraming(),
 			};
@@ -1928,7 +1978,7 @@ export const BulkGenerateSection: React.FC<{
 				mode === "clips" ? "generate_videos_from_clips" : "generate_run",
 				{
 					...payload,
-					publish: publishRef.current,
+					publish: stored?.agent.posting.publish ?? publishRef.current,
 				},
 			);
 		};

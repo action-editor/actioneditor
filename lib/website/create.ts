@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { RssFetchError } from "@/lib/rss/public-url";
 import { discoverWebsitePages } from "./discover-pages";
 import type { WebsiteIngestResult } from "./ingest";
-import { NO_READER_FOR_WEBSITE, type PageReader } from "./own-machine";
+import { NO_READER_FOR_WEBSITE, noWebsiteReader, ownMachineReader, type PageReader } from "./own-machine";
 import { refreshWebsiteSource } from "./refresh";
 import { createWebsiteSource, serializeWebsiteSource } from "./sources";
 import type {
@@ -83,8 +83,9 @@ export async function addAndRefreshWebsite(
 	const read = needsReader
 		? opts.read !== undefined
 			? opts.read
-			: await (await import("./own-machine")).ownMachineReader(supabase, opts.userId)
+			: await ownMachineReader(supabase, opts.userId)
 		: null;
+	if (needsReader && !read) throw new RssFetchError(await noWebsiteReader(supabase, opts.userId), 409);
 	const resolved = await resolvePagesForAdd(opts.url, opts.mode, opts.pageUrls, read);
 	const root = resolved.pageUrls[0] ?? canonicalPageUrl(opts.url);
 	const source = await createWebsiteSource(supabase, {

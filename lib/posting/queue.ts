@@ -20,6 +20,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 import { loadPostingAccounts, type PostingAccount, rememberExternalAccountId } from "./accounts";
 import { postingContext } from "./connections";
 import { CANCELLABLE_STATUSES } from "./idempotency";
+import { loadPublishSettings, type PublishSettings } from "./pipeline-settings";
 import { ALL_PUBLISHERS, publisherFor as registryPublisherFor } from "./publishers";
 import { itemReceipts, markReceipt, nextQueueReceiptKey, openReceipt, type ReceiptRow, settleReceipt } from "./receipts";
 import { type AccountOverride, resolvePost } from "./resolve-post";
@@ -33,11 +34,12 @@ import {
 } from "./types";
 import type { RequiredTextRule } from "@/lib/posting/required-text-rules";
 
-/** What a test swaps: the database, the publishers present, and where a clip's required text comes from. */
+/** What a test swaps: the database, the publishers present, and where a clip's required text and its accounts' settings come from. */
 export interface PostingDeps {
 	supabase?: SupabaseClient;
 	publishers?: readonly Publisher[];
 	loadRules?: (supabase: SupabaseClient, item: Record<string, unknown>) => Promise<readonly RequiredTextRule[]>;
+	loadSettings?: (supabase: SupabaseClient, item: { pipeline_id?: string | null }) => Promise<PublishSettings | null>;
 }
 
 function publisherIn(deps: PostingDeps | undefined, id: string | null | undefined): Publisher | null {
@@ -350,6 +352,19 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 	};
 
 	try {
+		// What the pipeline says about these accounts (privacy, post type). Read before
+		// an existing post is taken down: without it nothing is sent.
+		let publishSettings: PublishSettings | null;
+		try {
+			publishSettings = await (deps.loadSettings ?? loadPublishSettings)(supabase, item);
+		} catch (err) {
+			const live = await itemReceipts(supabase, item.id, item.user_id, CANCELLABLE_STATUSES).then((rows) => rows.length > 0, () => true);
+			if (!live) throw err;
+			const error = `${err instanceof Error ? err.message : "Unknown sync error"} The previous schedule is still in place.`;
+			await supabase.from("pipeline_queue").update({ error, updated_at: new Date().toISOString() }).eq("id", item.id);
+			return result({ receiptId: null, error, item: await readQueueSnapshot(supabase, item.id) });
+		}
+
 		// Cancel the item's existing posts before creating new ones. A failed
 		// cancel leaves that post live and aborts, so a second copy is not made.
 		// The queue row is left alone here: it is written once, at the end, against the snapshot.
@@ -422,6 +437,7 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 
 			const post = resolvePost(item, account.platform, platformSettings, perAccountOverrides[account.connectionId], account.connectionId, {
 				requiredTextRules,
+				publishSettings,
 				onReadded: (texts) =>
 					console.log(`[posting] Required text put back for ${account.platform} account ${account.connectionId}:`, texts),
 			});

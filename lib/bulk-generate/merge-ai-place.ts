@@ -6,9 +6,10 @@
  */
 
 import { assembleTimelineClips } from "@/lib/ai-content/chain";
+import { spliceClipMeta } from "@/lib/caption/srt";
 import { createEditCopies } from "@/lib/clip/copies";
 import { readClipMergeKey, withClipMergeKey } from "@/lib/clip/merge";
-import { withClipTiming } from "@/lib/clip/timing";
+import { type FootageRun, readClipTiming, withClipTiming } from "@/lib/clip/timing";
 import type { ShotstackEdit } from "./combine";
 import {
 	isHttpMediaUrl,
@@ -54,12 +55,14 @@ function hopClipsForAssemble(hops: MergeAiHop[]) {
 /**
  * Replace the clip bound to `targetKey` with one clip per finished hop.
  * Returns a reason when the gate is closed; null on success (or no-op).
+ * `runs` is told which clips stand where the template has one, for the timing pass.
  */
 export function expandBoundVideoToHops(
 	edit: ShotstackEdit,
 	targetKey: string,
 	hops: MergeAiHop[],
 	expectedCount = hops.length,
+	runs?: FootageRun[],
 ): string | null {
 	const blocked = mergeAiPlaceBlockedReason(hops, expectedCount);
 	if (blocked) return blocked;
@@ -77,12 +80,16 @@ export function expandBoundVideoToHops(
 	const asset = (original.asset && typeof original.asset === "object"
 		? { ...(original.asset as Record<string, unknown>) }
 		: { type: "video", fit: "cover" }) as Record<string, unknown>;
+	// The in-point was the template's own clip's: a shot plays from its first second.
+	delete asset.trim;
 	const baseStart = typeof original.start === "number" ? original.start : 0;
 	// Every hop after the first is a copy of the bound clip: an id no other
 	// clip has, and the bound clip's extension data under it (lib/clip/copies.ts).
 	const copies = createEditCopies(edit);
 	const baseId = typeof original.id === "string" && original.id ? original.id : copies.claimClipId("ai-hop");
 	const ids = placed.map((_, i) => (i === 0 ? baseId : copies.claimClipId(`${baseId}-hop-${i}`)));
+	runs?.push({ ids, start: baseStart, length: Number(original.length) || 0 });
+	const ownTiming = readClipTiming(original);
 
 	const nextClips = placed.map((hop, i) => {
 		const id = ids[i];
@@ -97,7 +104,7 @@ export function expandBoundVideoToHops(
 		const timed = withClipTiming(
 			srcClip,
 			i === 0
-				? { length: "source", anchor: "start" }
+				? (ownTiming?.length === "source" ? ownTiming : { length: "source", anchor: "start" })
 				: { length: "source", anchor: "after", afterClipId: prevId },
 			id,
 		);
@@ -110,6 +117,13 @@ export function expandBoundVideoToHops(
 	const clips = [...(track.clips ?? [])];
 	clips.splice(found.clipIndex, 1, ...nextClips);
 	track.clips = clips;
+	spliceClipMeta(edit, found.trackIndex, found.clipIndex, 1, nextClips.length);
+	// What followed the clip follows its last shot.
+	for (const other of edit.timeline!.tracks.flatMap((t) => (t.clips ?? []) as Array<Record<string, unknown>>)) {
+		const timing = readClipTiming(other);
+		if (timing?.afterClipId !== baseId || ids.includes(String(other.id))) continue;
+		Object.assign(other, withClipTiming(other, { ...timing, afterClipId: ids[ids.length - 1] }));
+	}
 
 	// The first hop is also the merge fallback so anything else reading the
 	// token still has a URL.

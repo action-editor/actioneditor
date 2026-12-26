@@ -13,6 +13,8 @@ import {
 	addElevator,
 	addRoom,
 	addStairwell,
+	putRoomPhotos,
+	updateRoom,
 	upsertPlacement,
 } from "@/lib/sets/graph";
 import { generateSetRoom } from "@/lib/sets/generate-room";
@@ -25,7 +27,8 @@ import {
 	McpToolError,
 	reqString,
 } from "../types";
-import { isSetWall } from "@/lib/sets/types";
+import { isSetWall, SET_FACES } from "@/lib/sets/types";
+import { sessionIdProp } from "./editor/shared";
 
 async function assertEditor(ctx: McpToolContext, pipelineId: string) {
 	try {
@@ -86,7 +89,7 @@ export const setTools: ToolDef[] = [
 	},
 	{
 		name: "set_create",
-		description: "Create an empty Set. Then set_add_room and set_generate_room.",
+		description: "Create an empty Set. Then set_add_room, set_update_room for its photos, and set_generate_room.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -113,7 +116,7 @@ export const setTools: ToolDef[] = [
 				nextStep: {
 					tool: "set_add_room",
 					label: "Add the first room",
-					hint: "Pass setId and a name, then set_generate_room after photos.",
+					hint: "Pass setId and a name. Then put its photos on the walls with set_update_room, and build it with set_generate_room.",
 				},
 			};
 		},
@@ -230,7 +233,7 @@ export const setTools: ToolDef[] = [
 	{
 		name: "set_add_room",
 		description:
-			"Add a room, door (stub adjoining room), stairwell, or elevator.",
+			"Add a room, door (stub adjoining room), stairwell, or elevator. roomId in the answer is the new room (the stairwell or the shaft for those two); set_update_room puts photos on its walls.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -268,7 +271,76 @@ export const setTools: ToolDef[] = [
 					next = addRoom(graph, { name: typeof args.name === "string" ? args.name : undefined }).graph;
 				}
 				const saved = await persistSetGraph(ctx.supabase, m.set.id, next);
-				return { ok: true, set: publicSet({ ...saved, shared: false, role: "owner" }) };
+				// The first room added is the one asked for: a stairwell's or an elevator's halls come after it.
+				const roomId = next.rooms.find((r) => !graph.rooms.some((had) => had.id === r.id))?.id;
+				return { ok: true, ...(roomId ? { roomId } : {}), set: publicSet({ ...saved, shared: false, role: "owner" }) };
+			} catch (e) {
+				accessErr(e);
+			}
+		},
+	},
+	{
+		name: "set_update_room",
+		description:
+			"Put photos on a room's walls, floor or ceiling, take them off, rename the room or change its size. A photo replaces what its face showed; the other faces keep theirs. set_generate_room then builds the room from the photos: walls without one are filled in. Use the url of a picture in My Files (folder_browse), or any https picture.",
+		runtime: "server",
+		inputSchema: {
+			type: "object",
+			properties: {
+				setId: { type: "string" },
+				roomId: { type: "string" },
+				photos: {
+					type: "array",
+					maxItems: SET_FACES.length,
+					items: {
+						type: "object",
+						properties: {
+							url: { type: "string", description: "https address of the picture." },
+							face: {
+								type: "string",
+								enum: [...SET_FACES],
+								description: "PosZ far wall, NegZ near wall (the camera's side), PosX right, NegX left. Left out: the next one without a photo, far wall first.",
+							},
+							name: { type: "string" },
+						},
+						required: ["url"],
+					},
+				},
+				removePhotos: { type: "array", items: { type: "string", enum: [...SET_FACES] }, description: "Faces to take the photo off." },
+				name: { type: "string" },
+				sizeMeters: {
+					type: "object",
+					description: "The room's width (x), height (y) and depth (z).",
+					properties: {
+						x: { type: "number", minimum: 0.5, maximum: 100 },
+						y: { type: "number", minimum: 0.5, maximum: 100 },
+						z: { type: "number", minimum: 0.5, maximum: 100 },
+					},
+				},
+			},
+			required: ["setId", "roomId"],
+		},
+		outputSchema: { type: "object", additionalProperties: true },
+		async handler(args, ctx) {
+			try {
+				const m = await assertSetAccess(ctx.supabase, reqString(args, "setId"), ctx.userId, "owner");
+				const roomId = reqString(args, "roomId");
+				const photos = Array.isArray(args.photos) ? (args.photos as Array<{ url?: unknown; face?: unknown; name?: unknown }>) : [];
+				const remove = Array.isArray(args.removePhotos) ? args.removePhotos : [];
+				const size = (args.sizeMeters && typeof args.sizeMeters === "object" ? args.sizeMeters : {}) as Record<string, unknown>;
+				const sizeMeters = Object.fromEntries((["x", "y", "z"] as const).flatMap((axis) => (typeof size[axis] === "number" && size[axis] > 0 ? [[axis, size[axis]]] : [])));
+				const name = typeof args.name === "string" ? args.name.trim() : "";
+				if (!photos.length && !remove.length && !name && !Object.keys(sizeMeters).length) {
+					throw new McpToolError("Nothing to change: pass photos, removePhotos, name or sizeMeters.", 400);
+				}
+				// Its pictures are put back when it is done, over whatever was put on meanwhile.
+				if (m.set.generating_room_ids.includes(roomId)) {
+					throw new McpToolError("That room is being built. Wait for its job to finish, then change it.", 409);
+				}
+				const put = putRoomPhotos(setGraphOf(m.set), roomId, { photos, remove });
+				const next = updateRoom(put.graph, roomId, { name: name || undefined, sizeMeters });
+				const saved = await persistSetGraph(ctx.supabase, m.set.id, next);
+				return { ok: true, roomId, putOn: put.faces, room: saved.rooms.find((r) => r.id === roomId) };
 			} catch (e) {
 				accessErr(e);
 			}
@@ -429,6 +501,7 @@ export const setTools: ToolDef[] = [
 			type: "object",
 			properties: {
 				setId: { type: "string" },
+				sessionId: sessionIdProp,
 			},
 			required: ["setId"],
 		},

@@ -5,7 +5,9 @@
  */
 import type {
 	Action,
+	LottieClip,
 	MediaItem,
+	PluginClip,
 	ShapeClip,
 	StickerClip,
 	SVGClip,
@@ -406,11 +408,11 @@ export function extFromMime(mime: string): string {
 }
 
 /** Classify a clip id so ops can dispatch to the right store method + units. */
-export type ClipKind = "text" | "svg" | "shape" | "sticker" | "media" | "unknown";
+export type ClipKind = "text" | "svg" | "shape" | "sticker" | "lottie" | "plugin" | "media" | "unknown";
 
 /**
  * Only MEDIA (regular timeline) clips store position in canvas PIXELS (center
- * origin). Text and svg/shape/sticker clips use NORMALIZED 0..1 (0.5 = center).
+ * origin). Text and every graphic use NORMALIZED 0..1 (0.5 = center).
  * Getting this wrong sends a clip far off-canvas.
  */
 export function isPixelSpace(kind: ClipKind): boolean {
@@ -423,6 +425,9 @@ export function classifyClip(store: ProjectStore, clipId: string): ClipKind {
 	if (s.getSVGClip(clipId)) return "svg";
 	if (s.getShapeClip(clipId)) return "shape";
 	if (s.getStickerClip(clipId)) return "sticker";
+	if (s.getLottieClip(clipId)) return "lottie";
+	// A clip an installed clip kind draws, such as a countdown.
+	if (s.getPluginClip(clipId)) return "plugin";
 	const regular = s.project.timeline.tracks
 		.flatMap((t) => t.clips)
 		.find((c) => c.id === clipId);
@@ -471,16 +476,17 @@ export function findClipTiming(
 	return null;
 }
 
-/** A text/shape/svg/sticker clip by id, from whichever engine holds it. */
-export function findEngineClip(
-	store: ProjectStore,
-	clipId: string,
-): TextClip | ShapeClip | SVGClip | StickerClip | undefined {
+export type EngineClip = TextClip | ShapeClip | SVGClip | StickerClip | LottieClip | PluginClip;
+
+/** A text or graphics clip by id, from whichever engine holds it. */
+export function findEngineClip(store: ProjectStore, clipId: string): EngineClip | undefined {
 	const s = store.getState();
 	return (
 		s.getTextClip(clipId) ??
 		s.getShapeClip(clipId) ??
 		s.getSVGClip(clipId) ??
-		s.getStickerClip(clipId)
+		s.getStickerClip(clipId) ??
+		s.getLottieClip(clipId) ??
+		s.getPluginClip(clipId)
 	);
 }

@@ -24,6 +24,7 @@ import {
 	redispatchFailedJob,
 	resolveStalledJob,
 } from "../lib/mcp/job-staleness";
+import { mayRunAgain } from "../lib/mcp/retry-chain";
 
 test("parseImageProvider: omit is auto; unknown throws", () => {
 	assert.equal(parseImageProvider(undefined), "auto");
@@ -452,7 +453,11 @@ test("a job on a person's own AI account is never stalled, failed by the sweep o
 	const source = readFileSync("lib/mcp/job-staleness.ts", "utf8");
 	assert.equal([...source.matchAll(/hasExternalStamp\(/g)].length, 4, "isJobStalled, canRedispatch, canResubmitPending, resolveStalledJob");
 	assert.doesNotMatch(source, /external_provider/);
-	assert.match(readFileSync("app/api/worker/pending/route.ts", "utf8"), /if \(hasExternalStamp\(args\)\) return false;/);
+	// The queue's own second try of a failed job goes by it too.
+	const failed = { tool: "provider_generate", status: "error", error: "timed out", attempts: 0 };
+	assert.equal(mayRunAgain({ ...failed, args: { __external: stamp.__external } }), false);
+	assert.equal(mayRunAgain({ ...failed, args: {} }), true, "the same failure of ours is run once more");
+	assert.match(readFileSync("app/api/worker/pending/route.ts", "utf8"), /\.filter\(\(j\) => mayRunAgain\(/);
 	assert.match(readFileSync("lib/mcp/job-pause.ts", "utf8"), /if \(existing\.external\) return null;/);
 	assert.match(readFileSync("lib/mcp/job-cancel.ts", "utf8"), /cancelExternalJob\(supabase, opts\.jobId, opts\.userId\)/);
 });

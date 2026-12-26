@@ -10,6 +10,8 @@
  * DEFAULT reading.
  */
 
+import { splitStuckDigits, unitWords } from "./stuck-digits";
+
 export type Lexicon = Record<string, string | Record<string, string | null> | null>;
 
 /** HeadTTS `Language` instance (en-us), dictionary loaded or empty. */
@@ -103,6 +105,35 @@ const CURRENCY: Record<string, [string, string, string, string]> = {
 	"£": ["pound", "pounds", "penny", "pence"],
 	"€": ["euro", "euros", "cent", "cents"],
 };
+const SCALE: Record<string, string> = { k: "thousand", m: "million", mm: "million", b: "billion", bn: "billion", t: "trillion", tn: "trillion" };
+const sayUnits = unitWords({
+	kg: ["one kilogram", "kilograms"],
+	mg: ["one milligram", "milligrams"],
+	km: ["one kilometer", "kilometers"],
+	cm: ["one centimeter", "centimeters"],
+	mm: ["one millimeter", "millimeters"],
+	ml: ["one milliliter", "milliliters"],
+	ft: ["one foot", "feet"],
+	lb: ["one pound", "pounds"],
+	lbs: ["one pound", "pounds"],
+	oz: ["one ounce", "ounces"],
+	px: ["one pixel", "pixels"],
+	ms: ["one millisecond", "milliseconds"],
+	sec: ["one second", "seconds"],
+	secs: ["one second", "seconds"],
+	min: ["one minute", "minutes"],
+	mins: ["one minute", "minutes"],
+	h: ["one hour", "hours"],
+	hr: ["one hour", "hours"],
+	hrs: ["one hour", "hours"],
+	fps: ["one frame per second", "frames per second"],
+	mph: ["one mile per hour", "miles per hour"],
+	"km/h": ["one kilometer per hour", "kilometers per hour"],
+	hz: ["one hertz", "hertz"],
+	khz: ["one kilohertz", "kilohertz"],
+	mhz: ["one megahertz", "megahertz"],
+	ghz: ["one gigahertz", "gigahertz"],
+});
 const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
 const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 const DIGIT_WORD = ["oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
@@ -153,13 +184,38 @@ function pluralWords(w: string): string {
 	return w.replace(/(\w+)$/, (x) => (x.endsWith("y") ? `${x.slice(0, -1)}ies` : `${x}s`));
 }
 
+/** A picture's or a screen's number in pairs, as a year is read: 1080 → ten eighty, 720 → seven twenty. */
+function pairWords(digits: string): string {
+	return digits.length > 2 && +digits % 100 ? yearWords(+digits) : numberWords(+digits);
+}
+/** 3D, 4K, MP4, 1920x1080, 60fps, $10k: numbers with letters against them, each written so that the rules below read it. */
+function numbersInWords(text: string): string {
+	return splitStuckDigits(
+		sayUnits(text)
+			.replace(/([$£€]\d+(?:\.\d+)?)([kmbt]|\s?(?:mm|bn|tn))\b/gi, (_, money: string, scale: string) => `${money} ${SCALE[scale.trim().toLowerCase()]}`)
+			.replace(/\b\d{1,5}(?:\s?[x×]\s?\d{1,5})+(?!\d)/g, (m) =>
+				m
+					.split(/\s?[x×]\s?/)
+					.map((d) => (d.length > 2 ? `${pairWords(d)} ` : d))
+					.join(" by "),
+			)
+			.replace(/\b(\d{3,4})([pi])\b/gi, (_, n: string, scan: string) => `${pairWords(n)} ${scan.toUpperCase()}`),
+		// Written small or alone, A is the article; CO is the word "co".
+		(letters) => (/^a$/i.test(letters) ? "[[ˈA]]" : /^[CNS]O$/.test(letters) ? [...letters].join(" ") : letters.toUpperCase()),
+		/^\d+(?:st|nd|rd|th|ers)$|^\d{2,4}s$/i,
+	);
+}
+
 /** Times, money, decimals, abbreviations, numbers → words. */
 export function normalizeEnglish(text: string): string {
 	let s = ` ${text} `;
+	// 5pm, 10 AM → p.m. and a.m., which are letters below
+	s = s.replace(/(\d)\s?([ap])m\b/gi, "$1 $2.m.");
 	// 10:30 → 10 30, 9:05 → 9 oh 5, 10:00 → 10 o'clock
 	s = s.replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h, m) => (m === "00" ? `${h} o'clock` : m.startsWith("0") ? `${h} oh ${m[1]}` : `${h} ${m}`));
 	// a.m. / p.m. as letters (an inline phoneme token)
 	s = s.replace(/\b([ap])\.?\s?m\.(?=\W)/gi, (_, x: string) => (x.toLowerCase() === "a" ? " [[ˌAˈɛm]] " : " [[pˌiˈɛm]] "));
+	s = numbersInWords(s);
 	// $4.5 million → 4.5 million dollars
 	s = s.replace(/([$£€])(\d+(?:\.\d+)?)\s?(thousand|million|billion|trillion)\b/gi, (_, c: string, n, scale) => `${n} ${scale} ${CURRENCY[c][1]}`);
 	// $19.99 → 19 dollars and 99 cents

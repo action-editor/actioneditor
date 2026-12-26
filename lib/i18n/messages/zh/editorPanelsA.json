@@ -341,6 +341,7 @@
 		"couldNotAddToReview": "无法添加到审核（{status}）",
 		"queueNoId": "加入队列时未返回 id",
 		"generatedPlatform": "已生成 {platform}…",
+		"nothingToWriteFrom": "视频已进入待审核，但没有文案：视频中没有人说话，名称也不足以据此撰写。请在那里撰写文案。",
 		"couldNotSaveCopy": "无法保存社交文案（{status}）",
 		"savedToWp": "已保存到你的媒体库",
 		"savedToComputer": "已保存到你的电脑",

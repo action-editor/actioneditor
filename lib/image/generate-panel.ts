@@ -5,6 +5,7 @@
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
 import type { SupabaseService } from "@/lib/mcp/types";
 import { McpToolError } from "@/lib/mcp/types";
+import { LANDS_ON_CLIP_ARG } from "@/lib/mcp/workflow";
 import { runningComposeHandle, snapComposeSize } from "./compose";
 import {
 	assertGeneratePrompt,
@@ -63,6 +64,8 @@ export async function startGenerateStill(opts: {
 	/** The panel's "Save to" pick; the job files the result there (lib/storage/generated-save-to.ts). */
 	saveTo?: unknown;
 	removeBackground?: boolean;
+	/** Made for a clip of the open edit, which gets it by itself (lib/mcp/workflow.ts LANDS_ON_CLIP_ARG). */
+	landsOnClip?: boolean;
 }): Promise<GeneratePanelJob> {
 	const saveTo = parseGeneratedSaveTo(opts.saveTo);
 	const prompt = assertGeneratePrompt(String(opts.prompt ?? ""));
@@ -115,6 +118,7 @@ export async function startGenerateStill(opts: {
 			...(folderId ? { folderId } : {}),
 			...(saveTo ? { saveTo } : {}),
 			...(opts.removeBackground ? { removeBackground: true } : {}),
+			...(opts.landsOnClip ? { [LANDS_ON_CLIP_ARG]: true } : {}),
 		},
 		handoff: true,
 	});

@@ -235,7 +235,7 @@ test("a queued social-copy job reads and saves through its own job; only the wri
 
 	const read = (p: string) => readFileSync(p, "utf8");
 	const data = read("lib/social/social-job-data.ts");
-	assert.match(data, /settleCopy\(\s*adoptAiCopy\(/);
+	assert.match(data, /withAiCopy\(/);
 	assert.doesNotMatch(data, /body\.queueItemId/);
 	assert.match(read("src/routes/api/social-meta/job/index.ts"), /\["POST"\]/);
 	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");

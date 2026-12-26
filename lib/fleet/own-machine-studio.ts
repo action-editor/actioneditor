@@ -46,6 +46,15 @@ export function isOwnMachineStudioJob(tool: string | null | undefined, args: Rec
 }
 
 /**
+ * A picture or clip sent to the studio can be made again though the job names an edit: nothing of
+ * the first page's memory goes into it, unlike an edit of a project. Its second run is given the
+ * edit anew (lib/mcp/studio-session.ts studioRetryArgs), since the page that held it may be gone.
+ */
+export function studioJobCanRunAgain(tool: string | null | undefined, args: Record<string, unknown> | null | undefined): boolean {
+	return isOwnMachineStudioJob(tool, args) && OWN_MACHINE_STUDIO_GEN_TOOLS.includes(tool as string);
+}
+
+/**
  * A studio job that names no editor session runs beside the page's other jobs, one at a time
  * (services/mcp-relay-client.ts startBeside). The page only waits on the studio for it, and the job
  * ahead of it may be a render, or a description of pictures at about a minute a still.

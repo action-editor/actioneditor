@@ -36,7 +36,6 @@ import {
 	noop,
 	startSessionAutoSave,
 } from "./shared";
-import { graphicsEngine } from "./timeline";
 
 // ── lifecycle ────────────────────────────────────────────────────────────────
 
@@ -78,24 +77,6 @@ export async function editorBegin(
 		channels: 2,
 	});
 	markMcpOwnsStore();
-	try {
-		const { useEngineStore } = await import("../../stores/engine-store");
-		useEngineStore.getState().titleEngine?.clear();
-		useEngineStore.getState().getGraphicsEngine?.()?.clearCache();
-	} catch {
-		/* non-fatal */
-	}
-	try {
-		// Particle emitters live on a singleton engine that createNewProject
-		// doesn't touch, so a prior session's particles leak into this fresh
-		// project (they render as stray dots). reset() only empties existing
-		// emitters — they stay registered and re-emit on the next tick — so the
-		// effect and emitter maps have to be cleared outright.
-		const { getParticleEngine } = await import("@actioneditor/core");
-		getParticleEngine().loadEffects([]);
-	} catch {
-		/* non-fatal */
-	}
 
 	if (typeof args.background === "string" && args.background.trim()) {
 		await insertBackground(args.background.trim());
@@ -164,6 +145,7 @@ export async function editorOpen(
 		const { autoSaveManager } = await import("../auto-save");
 		autoSaveManager.markProjectSaved();
 	}
+	await (await import("../editor-session-load")).landRecipesOfOpenedProject();
 	const width = project.settings.width;
 	const height = project.settings.height;
 	report({ phase: "done", message: "Template loaded", progress: 100 });
@@ -594,15 +576,9 @@ export async function editorGetClip(args: Record<string, unknown>) {
 	const width = s.project.settings.width;
 	const height = s.project.settings.height;
 	const kind = classifyClip(store, clipId);
-	// A clip drawn by a clip kind lives in the
-	// graphics engine under its own list; the classifier stays as it is, since
-	// other tools treat a kind they do not know as footage.
-	const pluginClip =
-		kind === "unknown" ? ((await graphicsEngine())?.getPluginClip?.(clipId) ?? null) : null;
-	// Lottie lives there too, in its own list.
-	const lottieClip =
-		kind === "unknown" && !pluginClip ? ((await graphicsEngine())?.getLottieClip?.(clipId) ?? null) : null;
-	if (kind === "unknown" && !pluginClip && !lottieClip) throw new Error("clip not found");
+	if (kind === "unknown") throw new Error("clip not found");
+	const pluginClip = kind === "plugin" ? s.getPluginClip(clipId) : undefined;
+	const lottieClip = kind === "lottie" ? s.getLottieClip(clipId) : undefined;
 
 	const trackId =
 		s.project.timeline.tracks.find((t) =>
@@ -611,7 +587,7 @@ export async function editorGetClip(args: Record<string, unknown>) {
 
 	let detail: Record<string, unknown> = {
 		clipId,
-		kind: pluginClip ? "plugin" : lottieClip ? "lottie" : kind,
+		kind,
 		trackId,
 	};
 

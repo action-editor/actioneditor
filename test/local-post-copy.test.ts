@@ -62,6 +62,11 @@ test("row values override the template's defaults", () => {
 	assert.deepEqual(textsInEdit(edit, { HEADLINE: "Row headline" }), ["Row headline"]);
 });
 
+test("a video that shows no text is listed by its row, which makes no hashtag", () => {
+	assert.deepEqual(postCopyFromTexts("row 1", ["https://cdn.example.com/v.mp4"]), { title: "row 1", description: "", hashtags: [] });
+	assert.deepEqual(postCopyFromTexts("Maria", []), { title: "Maria", description: "", hashtags: ["#Maria"] });
+});
+
 test("copy text for the clipboard", () => {
 	assert.equal(postCopyText({ title: "T", description: "D", hashtags: ["#a", "#b"] }), "T\n\nD\n\n#a #b");
 });

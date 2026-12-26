@@ -7,8 +7,11 @@ import { isComfyTool } from "../lib/fleet/features";
 import { COMFY_STALE_AFTER_MS, jobStaleAfterMs } from "../lib/mcp/job-staleness";
 import {
 	BROWSER_EDITOR_LLM_TOOLS,
+	BROWSER_EDITOR_NAMED_EDIT_TOOLS,
+	BROWSER_EDITOR_SESSION_TOOLS,
 	COMFY_PENDING_TOOLS,
 	VISION_PENDING_TOOLS,
+	editorScanKeepsRow,
 	editorToolsHeldByComfy,
 	mergePendingScanRows,
 	PENDING_SCAN_LIMIT,
@@ -29,6 +32,20 @@ test("a Comfy image scans ComfyUI work, not the transcription backlog", () => {
 		8,
 	);
 	assert.equal(PENDING_SCAN_LIMIT, 100);
+});
+
+test("saving a graphic from a parked edit opens that edit's page again, and stays the tab's without one", () => {
+	const save = (args: unknown) => editorScanKeepsRow({ tool: "template_component_save", args });
+	assert.equal(save({ clipIds: ["c1"], __sessionId: "s1", __wakeTemplateId: "t1" }), true);
+	assert.equal(save({ clipIds: ["c1"] }), false);
+	assert.equal(save({ clipIds: ["c1"], __sessionId: " " }), false);
+	assert.equal(save(null), false);
+	for (const tool of BROWSER_EDITOR_NAMED_EDIT_TOOLS) assert.equal(editorScanKeepsRow({ tool, args: {} }), true, tool);
+	// The poll asks for these rows, and keeps them by that rule.
+	const route = readFileSync(new URL("../app/api/worker/pending/route.ts", import.meta.url), "utf8");
+	assert.match(route, /\.in\("tool", \[\.\.\.BROWSER_EDITOR_NAMED_EDIT_TOOLS, \.\.\.BROWSER_EDITOR_SESSION_TOOLS\]\)/);
+	assert.match(route, /named \?\? \[\]\) as PendingRow\[\]\)\.filter\(editorScanKeepsRow\)/);
+	assert.deepEqual([...BROWSER_EDITOR_SESSION_TOOLS], ["template_component_save"]);
 });
 
 test("a browser-editor image scans editing, social copy, auto clip ideas, and late indexes", () => {

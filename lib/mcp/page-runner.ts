@@ -10,7 +10,8 @@
  *
  * For editor and render work this asks the question the job scheduler already
  * asks (lib/fleet/lane-liveness.ts): a box's primary page takes editor and
- * render work, a tab takes what its capabilities allow. Every other lane keeps
+ * render work (not a pipeline's render or the start of an edit: machineOpensAnotherPage),
+ * a tab takes what its capabilities allow. Every other lane keeps
  * the any-row rule: those tools have their own offers and fallbacks that place
  * them (vision, index, language), and the tab's part in them is not a plain
  * claim.
@@ -35,7 +36,7 @@ import {
 	toolDemand,
 } from "@/lib/mcp/device-capability-routing";
 import { degradedClasses, isBreakerClass, parseBreakerState } from "@/lib/mcp/device-circuit-breaker";
-import { WORKER_USER_AGENT } from "@/lib/mcp/editor-session";
+import { startsEditorSession, WORKER_USER_AGENT } from "@/lib/mcp/editor-session";
 import { TEMPLATE_LOADING_RENDER_TOOLS } from "@/lib/mcp/visible-editor";
 import {
 	laneForTool,
@@ -96,6 +97,17 @@ const PIPELINE_PAGE_TOOLS: ReadonlySet<string> = new Set([
 
 export function needsPipelinePage(tool: string | null | undefined): boolean {
 	return typeof tool === "string" && PIPELINE_PAGE_TOOLS.has(tool);
+}
+
+/**
+ * Work a machine's main page turns down though the machine does it: a pipeline's render, and the
+ * start of an edit. A machine opens a page of its own for each edit, where the project is saved when
+ * it is put away (packages/actioneditor-editor/services/editor-session-realm.ts canRunSessionJobHere).
+ * The main page once took a start for the pipeline it had open and left the rest, so a new edit for
+ * another pipeline sat unclaimed (2026-12-26).
+ */
+function machineOpensAnotherPage(tool: string | null | undefined): boolean {
+	return needsPipelinePage(tool) || (typeof tool === "string" && startsEditorSession(tool));
 }
 
 /**
@@ -181,7 +193,7 @@ export function pageWait(input: PageQuery): PageWait {
 	let reason: PageWait = "no-tab";
 	for (const row of rows) {
 		const caps = parseCapabilities(row.capabilities);
-		if (isWorkerRow(row, caps) && needsPipelinePage(tool)) continue;
+		if (isWorkerRow(row, caps) && machineOpensAnotherPage(tool)) continue;
 		if (!isWorkerRow(row, caps)) {
 			// The tab refuses a render that would load a template over the project
 			// on screen, or over a session it holds that would lose work to it
@@ -287,7 +299,7 @@ export function parkCandidates(input: PageQuery): ParkCandidate[] {
 export function coveredByUserPage(input: PageQuery): boolean {
 	const args = input.args ?? {};
 	if (args.__workerOnly === true) {
-		if (needsPipelinePage(input.tool)) return false;
+		if (machineOpensAnotherPage(input.tool)) return false;
 		const pin = typeof args.__instanceId === "string" ? args.__instanceId.trim() : "";
 		return livePageRows(input.rows, input.userId, input.now).some((row) => {
 			const caps = parseCapabilities(row.capabilities);

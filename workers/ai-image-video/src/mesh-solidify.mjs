@@ -2,8 +2,9 @@
  * Hole fill that does not replace the TRELLIS surface with the voxel grid.
  * The grid is occupancy: drop floaters, and drop inner faces only once the
  * outer surface is closed. A missing back is a smooth patch at the mesh's
- * own depth. A camera-facing opening (a mug, a bowl) stays open. A husk
- * fails the job instead of uploading.
+ * own depth. A camera-facing opening (a mug, a bowl) stays open. A husk (a
+ * flat card, a relief with nothing behind it) fails the job instead of
+ * uploading; a hollow body with thin walls is none.
  */
 
 import { parseGlb, serializeGlb } from "./viseme-morphs.mjs";
@@ -11,7 +12,8 @@ import { parseGlb, serializeGlb } from "./viseme-morphs.mjs";
 const CREASE_DEG = 50;
 const CHORD_HEIGHT = 0.02;
 const HUSK_THICKNESS = 0.012;
-const HUSK_BOUNDARY = 0.08;
+const HUSK_DEPTH = 0.08;
+const DEPTH_CELLS = 64;
 
 function aabb(positions) {
 	let minX = Infinity;
@@ -48,8 +50,10 @@ function faceNormal(positions, a, b, c) {
 	const x = by * cz - bz * cy;
 	const y = bz * cx - bx * cz;
 	const z = bx * cy - by * cx;
-	const m = Math.hypot(x, y, z) || 1;
-	return { x: x / m, y: y / m, z: z / m, area: m * 0.5 };
+	const size = Math.hypot(x, y, z);
+	const m = size || 1;
+	// A face with no area counts for none: half a unit each made a model look like all surface and no volume.
+	return { x: x / m, y: y / m, z: z / m, area: size * 0.5 };
 }
 
 /**
@@ -214,7 +218,12 @@ function isBackOpening(positions, loop, box) {
 function capLoop(positions, loop, box, deeper) {
 	const frame = loopFrame(positions, loop);
 	const spanZ = Math.max(box.maxZ - box.minZ, 1e-6);
-	const bow = 0.08 * spanZ;
+	// No further out than the hole is wide: over a pinhole the full bow stood out as a thorn.
+	let radius = 0;
+	for (const i of loop) {
+		radius += Math.hypot(positions[i * 3] - frame.cx, positions[i * 3 + 1] - frame.cy, positions[i * 3 + 2] - frame.cz) / loop.length;
+	}
+	const bow = Math.min(0.08 * spanZ, 0.5 * radius);
 	const extra = deeper ? spanZ : 0;
 	const push = (t) => ({
 		x: frame.nx * (bow * t + extra),
@@ -252,6 +261,57 @@ function capLoop(positions, loop, box, deeper) {
 	};
 }
 
+/**
+ * How far the back of the surface lies behind its front, over the width of the outline the camera sees (its area for
+ * its length). A card or a relief has one wall there, however far it bulges: about 0.03. A teapot has its whole body
+ * between two walls, however thin they are, and a pen is as deep as it is wide: about 1.
+ */
+function depthForWidth(positions, indices, box) {
+	const n = DEPTH_CELLS;
+	const near = new Float32Array(n * n).fill(-Infinity);
+	const far = new Float32Array(n * n).fill(Infinity);
+	const spans = [box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ];
+	const sx = n / Math.max(spans[0], 1e-6);
+	const sy = n / Math.max(spans[1], 1e-6);
+	const reach = (p, q, r) => [Math.max(0, Math.ceil(Math.min(p, q, r) - 0.5)), Math.min(n - 1, Math.floor(Math.max(p, q, r) - 0.5))];
+	for (let t = 0; t + 2 < indices.length; t += 3) {
+		const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3];
+		const ax = (positions[a] - box.minX) * sx;
+		const ay = (positions[a + 1] - box.minY) * sy;
+		const bx = (positions[b] - box.minX) * sx;
+		const by = (positions[b + 1] - box.minY) * sy;
+		const cx = (positions[c] - box.minX) * sx;
+		const cy = (positions[c + 1] - box.minY) * sy;
+		const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+		if (Math.abs(area) < 1e-9) continue;
+		const [x0, x1] = reach(ax, bx, cx);
+		const [y0, y1] = reach(ay, by, cy);
+		for (let y = y0; y <= y1; y++) {
+			for (let x = x0; x <= x1; x++) {
+				const px = x + 0.5;
+				const py = y + 0.5;
+				const u = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
+				const v = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
+				if (u < 0 || v < 0 || u + v > 1) continue;
+				const z = u * positions[a + 2] + v * positions[b + 2] + (1 - u - v) * positions[c + 2];
+				const cell = y * n + x;
+				if (z > near[cell]) near[cell] = z;
+				if (z < far[cell]) far[cell] = z;
+			}
+		}
+	}
+	let sum = 0;
+	let cells = 0;
+	for (let i = 0; i < near.length; i++) {
+		if (near[i] < far[i]) continue;
+		sum += near[i] - far[i];
+		cells += 1;
+	}
+	if (!cells) return 0;
+	const width = cells / (sx * sy) / Math.max(spans[0], spans[1], 1e-6);
+	return sum / cells / width;
+}
+
 function shellScore(positions, indices) {
 	const loops = boundaryLoops(indices, positions);
 	const triCount = Math.floor(indices.length / 3);
@@ -279,10 +339,10 @@ function shellScore(positions, indices) {
 	const thickness = area > 1e-8 ? volume / area : 0;
 	const boundaryFraction = loops.edges > 0 ? loops.boundaryEdges / loops.edges : 0;
 	const open = loops.boundaryEdges > 0;
-	const husk =
-		(open && boundaryFraction > HUSK_BOUNDARY && thickness / Math.max(diagonal, 1e-6) < HUSK_THICKNESS) ||
-		(open && thickness / Math.max(diagonal, 1e-6) < HUSK_THICKNESS * 0.35);
-	return { boundaryFraction, thickness, diagonal, thicknessRatio: thickness / Math.max(diagonal, 1e-6), open, husk, box, loops: loops.loops };
+	const thicknessRatio = thickness / Math.max(diagonal, 1e-6);
+	// Little volume for its surface is a card, or a hollow body with thin walls: how deep it is tells them apart.
+	const husk = open && thicknessRatio < HUSK_THICKNESS && depthForWidth(positions, indices, box) < HUSK_DEPTH;
+	return { boundaryFraction, thickness, diagonal, thicknessRatio, open, husk, box, loops: loops.loops };
 }
 
 function voxelIndex(x, y, z, box, grid) {
@@ -360,23 +420,48 @@ function largestComponent(positions, indices, box, grid) {
 	return { comp, bestId, grid };
 }
 
+/** The connected piece of the surface each face belongs to, looking through the vertex copies along UV seams. */
+function facePieces(positions, indices) {
+	const parent = weldMap(positions);
+	const root = (v) => {
+		let at = v;
+		while (parent[at] !== at) {
+			parent[at] = parent[parent[at]];
+			at = parent[at];
+		}
+		return at;
+	};
+	const triCount = Math.floor(indices.length / 3);
+	for (let t = 0; t < triCount; t++) {
+		const a = root(indices[t * 3]);
+		parent[root(indices[t * 3 + 1])] = a;
+		parent[root(indices[t * 3 + 2])] = a;
+	}
+	return Uint32Array.from({ length: triCount }, (_, t) => root(indices[t * 3]));
+}
+
+/**
+ * Keeps each piece of the surface whole when the cell under any of its faces passes `stays`, else drops it whole.
+ * Judged one by one, faces of a thin wall fell out where their middle lay in a cell nothing had marked: hundreds of pinholes.
+ */
+function keepPieces(positions, indices, box, grid, stays) {
+	const piece = facePieces(positions, indices);
+	const kept = new Set();
+	const middle = (t, k) => (positions[indices[t * 3] * 3 + k] + positions[indices[t * 3 + 1] * 3 + k] + positions[indices[t * 3 + 2] * 3 + k]) / 3;
+	for (let t = 0; t < piece.length; t++) {
+		if (!kept.has(piece[t]) && stays(voxelIndex(middle(t, 0), middle(t, 1), middle(t, 2), box, grid))) kept.add(piece[t]);
+	}
+	const keep = [];
+	for (let t = 0; t < piece.length; t++) {
+		if (kept.has(piece[t])) keep.push(indices[t * 3], indices[t * 3 + 1], indices[t * 3 + 2]);
+	}
+	return keep.length >= 3 ? Uint32Array.from(keep) : indices;
+}
+
 function dropFloaters(positions, indices, box, grid) {
 	const { comp, bestId } = largestComponent(positions, indices, box, grid);
 	if (bestId < 0) return indices;
-	const keep = [];
-	const triCount = Math.floor(indices.length / 3);
-	for (let t = 0; t < triCount; t++) {
-		const a = indices[t * 3];
-		const b = indices[t * 3 + 1];
-		const c = indices[t * 3 + 2];
-		const x = (positions[a * 3] + positions[b * 3] + positions[c * 3]) / 3;
-		const y = (positions[a * 3 + 1] + positions[b * 3 + 1] + positions[c * 3 + 1]) / 3;
-		const z = (positions[a * 3 + 2] + positions[b * 3 + 2] + positions[c * 3 + 2]) / 3;
-		if (comp[voxelIndex(x, y, z, box, grid)] === bestId) {
-			keep.push(a, b, c);
-		}
-	}
-	return keep.length >= 3 ? Uint32Array.from(keep) : indices;
+	return keepPieces(positions, indices, box, grid, (cell) => comp[cell] === bestId);
 }
 
 function dropInnerFaces(positions, indices, box, grid) {
@@ -422,20 +507,7 @@ function dropInnerFaces(positions, indices, box, grid) {
 			push(nx + grid * (ny + grid * nz));
 		}
 	}
-	const keep = [];
-	const triCount = Math.floor(indices.length / 3);
-	for (let t = 0; t < triCount; t++) {
-		const a = indices[t * 3];
-		const b = indices[t * 3 + 1];
-		const c = indices[t * 3 + 2];
-		const x = (positions[a * 3] + positions[b * 3] + positions[c * 3]) / 3;
-		const y = (positions[a * 3 + 1] + positions[b * 3 + 1] + positions[c * 3 + 1]) / 3;
-		const z = (positions[a * 3 + 2] + positions[b * 3 + 2] + positions[c * 3 + 2]) / 3;
-		const cell = voxelIndex(x, y, z, box, grid);
-		const interior = !surface[cell] && !outside[cell];
-		if (!interior) keep.push(a, b, c);
-	}
-	return keep.length >= 3 ? Uint32Array.from(keep) : indices;
+	return keepPieces(positions, indices, box, grid, (cell) => surface[cell] === 1 || outside[cell] === 1);
 }
 
 function laplacian(positions, indices, pinBelow) {

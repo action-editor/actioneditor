@@ -1,6 +1,7 @@
 import { parseGeneratedSaveTo } from "@/lib/storage/generated-save-to";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
 import { McpToolError, type SupabaseService } from "@/lib/mcp/types";
+import { LANDS_ON_CLIP_ARG } from "@/lib/mcp/workflow";
 import {
 	assertComposePrompt,
 	composePromptWithRefs,
@@ -56,6 +57,8 @@ export async function startComposeStill(opts: {
 	saveTo?: unknown;
 	/** The seed to draw with; blank for a new random one. */
 	seed?: unknown;
+	/** Made for a clip of the open edit, which gets it by itself (lib/mcp/workflow.ts LANDS_ON_CLIP_ARG). */
+	landsOnClip?: boolean;
 }): Promise<ComposeStillJob> {
 	const seed = seedFrom(opts.seed);
 	const saveTo = parseGeneratedSaveTo(opts.saveTo);
@@ -147,6 +150,7 @@ export async function startComposeStill(opts: {
 			...(opts.holdPhysique ? { holdPhysique: true } : {}),
 			...(opts.removeBackground ? { removeBackground: true } : {}),
 			...(saveTo ? { saveTo } : {}),
+			...(opts.landsOnClip ? { [LANDS_ON_CLIP_ARG]: true } : {}),
 		},
 		handoff: true,
 	});

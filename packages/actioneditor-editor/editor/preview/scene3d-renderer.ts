@@ -487,7 +487,7 @@ export class Scene3DRenderer {
 		const url = resolveObjectSourceUrl(source);
 		if (!url) return null;
 		const buffer = await fetchModelBuffer(url);
-		const character = await CharacterInstance.load(url, buffer);
+		const character = await CharacterInstance.load(url, buffer, { facesFront: clip.facesFront });
 
 		if (source.kind === "avatar") {
 			character.playIdleIfAvailable();
@@ -714,6 +714,7 @@ export class Scene3DRenderer {
 				character.resolveAction(active.clipName),
 			time - active.start,
 			active.loop,
+			active.duration,
 		);
 
 		// Most locomotion cycles are authored in place, so the ground travel is

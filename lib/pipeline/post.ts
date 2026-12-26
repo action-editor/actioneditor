@@ -12,6 +12,7 @@
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { loadPostingAccounts, rememberExternalAccountId } from "@/lib/posting/accounts";
 import { postingContext } from "@/lib/posting/connections";
+import { loadPublishSettings, type PublishSettings } from "@/lib/posting/pipeline-settings";
 import { publisherFor } from "@/lib/posting/publishers";
 import {
 	acquireSyncLease,
@@ -156,6 +157,16 @@ export async function postPipelineQueueItem(
 		throw new PipelinePostError(message, 409);
 	}
 
+	// What the pipeline says about these accounts (privacy, post type): without it nothing is sent.
+	let publishSettings: PublishSettings | null;
+	try {
+		publishSettings = await loadPublishSettings(supabase, item as { pipeline_id?: string | null });
+	} catch (err) {
+		const message = err instanceof Error ? err.message : "Could not read the pipeline's settings";
+		await restore(message);
+		throw new PipelinePostError(message, 502);
+	}
+
 	const leased = await acquireSyncLease(supabase, id);
 	if (!leased) {
 		await restore("Another schedule update is in progress for this clip. Try again in a moment.");
@@ -251,6 +262,7 @@ export async function postPipelineQueueItem(
 				}
 				const post = resolvePost(queueItem, account.platform, platformSettings, perAccountOverrides[accountId], accountId, {
 					requiredTextRules,
+					publishSettings,
 					onReadded: (texts) => console.log(`[pipeline-post] Required text put back for account ${accountId}:`, texts),
 				});
 

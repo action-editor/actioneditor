@@ -1328,9 +1328,8 @@ test("a woken session, or one reloaded for a render, gets its saved undo steps b
 	assert.ok(loadSession.indexOf("await restoreSavedEditHistory();") < loadSession.indexOf("noteSessionProjectReady("));
 	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 	const reload = handlers.slice(handlers.indexOf("async function loadTemplateForRender("), handlers.indexOf("const templateAuthor: McpRelayHandler"));
-	const restoreAt = reload.indexOf('await (await import("./editor-session-load")).restoreSavedEditHistory();');
-	assert.ok(restoreAt > reload.indexOf("if (useProjectStore.getState().generationInProgress) return"), "after the session checks");
-	assert.ok(restoreAt < reload.indexOf("return { context, sessionReloaded: held.sessionId };"));
+	assert.match(reload, /const reloaded = held && !useProjectStore\.getState\(\)\.generationInProgress \? held\.sessionId : null;/);
+	assert.match(reload, /if \(reloaded\) \{[^}]*await \(await import\("\.\/editor-session-load"\)\)\.restoreSavedEditHistory\(\);\s*\}/, "only a session's own reload");
 });
 
 test("the park is wired: after a free page and one holding the template saved, before a cloud editor", () => {

@@ -12,7 +12,7 @@
  */
 
 import type { MediaItem, Track } from "@actioneditor/core";
-import { contentRowInsertIndex } from "@actioneditor/core";
+import { contentRowInsertIndex, isPictureTrackType } from "@actioneditor/core";
 import { v4 as uuidv4 } from "uuid";
 import {
 	appendHop,
@@ -31,6 +31,7 @@ import {
 	setHopDuration,
 } from "@/lib/ai-scene/group";
 import { parseSceneLines, spokenLines } from "@/lib/ai-content/storyboard";
+import { trackFreeOver } from "@/lib/media/drop-plan";
 import { getEditorHost } from "@/packages/editor-host";
 import type { LocalMotionSettings } from "@/lib/ai-scene/local-motion";
 import type {
@@ -70,13 +71,25 @@ function store() {
 	return useProjectStore.getState();
 }
 
-/** The video track a new scene should land on, creating one if there is none. */
+/**
+ * The row a new clip lands on: the one asked for, else the row of its kind with
+ * the most footage, else a new one. A row that already shows something over
+ * `span` is passed over (two clips on one row at once, one hiding the other),
+ * and so is a picture row behind one that does.
+ */
 export async function resolveTrackForScene(
 	explicitTrackId?: string,
 	type: Track["type"] = "video",
+	span: { start: number; duration: number } = { start: 0, duration: 0 },
 ): Promise<string> {
-	if (explicitTrackId) return explicitTrackId;
-	const tracks = store().project.timeline.tracks.filter((t) => t.type === type);
+	const rows = store().project.timeline.tracks;
+	const free = (t: Track) => trackFreeOver(t, span.start, span.duration);
+	const asked = rows.find((t) => t.id === explicitTrackId);
+	if (explicitTrackId && (!asked || free(asked))) return explicitTrackId;
+	const hidden = (index: number) =>
+		isPictureTrackType(type) &&
+		rows.slice(0, index).some((t) => isPictureTrackType(t.type) && !free(t));
+	const tracks = rows.filter((t, i) => t.type === type && free(t) && !hidden(i));
 	const footage = (t: (typeof tracks)[number]) =>
 		(t.clips ?? []).reduce((sum, c) => sum + (c.duration || 0), 0);
 	const withFootage = [...tracks]
@@ -301,14 +314,15 @@ export interface CreateSceneOpts {
 export async function createAiScene(
 	opts: CreateSceneOpts,
 ): Promise<{ sceneId: string; clipId: string; trackId: string }> {
-	const trackId = await resolveTrackForScene(opts.trackId, "video");
 	const durationSec = clampHopSec(
 		opts.durationSec ?? DEFAULT_HOP_SEC,
 		sceneHopMaxSec({ mode: opts.mode, localMotion: opts.localMotion }),
 	);
+	const start = Math.max(0, opts.startTime);
+	const trackId = await resolveTrackForScene(opts.trackId, "video", { start, duration: durationSec });
 	const { clipId } = await addPendingClip({
 		trackId,
-		startTime: Math.max(0, opts.startTime),
+		startTime: start,
 		durationSec,
 		kind: "video",
 		name: `ai-scene-${Date.now()}.mp4`,
@@ -727,15 +741,19 @@ export async function importAiSceneFromHops(opts: {
 	sourceOutputId?: string;
 }): Promise<{ sceneId: string; clipIds: string[] }> {
 	if (opts.hops.length === 0) throw new Error("Nothing to import");
-	const trackId = await resolveTrackForScene(opts.trackId, "video");
+	let cursor = Math.max(0, opts.startTime);
+	const lengthOf = (hop: ImportedHop) => clampHopSec(hop.durationSec ?? DEFAULT_HOP_SEC);
+	const trackId = await resolveTrackForScene(opts.trackId, "video", {
+		start: cursor,
+		duration: opts.hops.reduce((sum, hop) => sum + lengthOf(hop), 0),
+	});
 
 	const sceneId = `scene-${uuidv4()}`;
 	const clipIds: string[] = [];
 	const segments: AiSceneSegment[] = [];
-	let cursor = Math.max(0, opts.startTime);
 
 	for (const hop of opts.hops) {
-		const duration = clampHopSec(hop.durationSec ?? DEFAULT_HOP_SEC);
+		const duration = lengthOf(hop);
 		const hopName = `ai-hop-${Date.now()}-${clipIds.length}.mp4`;
 		const { clipId, mediaId } = await addPendingClip({
 			trackId,
@@ -933,14 +951,15 @@ export async function createAiImage(opts: {
 	durationSec?: number;
 	recipe: AiImageExt;
 }): Promise<{ clipId: string; trackId: string }> {
-	const trackId = await resolveTrackForScene(opts.trackId, "image");
 	const durationSec = Math.max(
 		MIN_HOP_SEC,
 		opts.durationSec ?? DEFAULT_HOP_SEC,
 	);
+	const start = Math.max(0, opts.startTime);
+	const trackId = await resolveTrackForScene(opts.trackId, "image", { start, duration: durationSec });
 	const { clipId } = await addPendingClip({
 		trackId,
-		startTime: Math.max(0, opts.startTime),
+		startTime: start,
 		durationSec,
 		kind: "image",
 		name: `ai-image-${Date.now()}.png`,
@@ -964,18 +983,40 @@ export function patchAiImage(clipId: string, patch: Partial<AiImageExt>): void {
  * Keeping the recipe is the point: replacing the pixels is a regeneration, not a
  * new image, and the next regeneration needs the same prompt and references.
  */
-export async function landAiImageMedia(opts: {
+export function landAiImageMedia(opts: {
 	clipId: string;
 	url: string;
 }): Promise<void> {
-	const clip = store()
-		.project.timeline.tracks.flatMap((t) => t.clips)
-		.find((c) => c.id === opts.clipId);
-	if (!clip) return;
+	// The clip's inspector and services/ai-recipe-jobs.ts may both see the job end.
+	const key = `${opts.clipId} ${opts.url}`;
+	const underWay = landingImages.get(key);
+	if (underWay) return underWay;
+	const landing = landImageFrom(opts).finally(() => landingImages.delete(key));
+	landingImages.set(key, landing);
+	return landing;
+}
+
+const landingImages = new Map<string, Promise<void>>();
+
+async function landImageFrom(opts: { clipId: string; url: string }): Promise<void> {
+	const clipNow = () =>
+		store()
+			.project.timeline.tracks.flatMap((t) => t.clips)
+			.find((c) => c.id === opts.clipId);
+	const before = clipNow();
+	if (!before) return;
+	const media = store().getMediaItem(before.mediaId);
+	if (!media?.isPlaceholder && media?.originalUrl === opts.url) {
+		patchAiImage(opts.clipId, { status: "done", jobId: undefined });
+		return;
+	}
 	const res = await fetch(opts.url, { credentials: "omit" });
 	if (!res.ok)
 		throw new Error(`Could not fetch the generated image (${res.status})`);
 	const blob = await res.blob();
+	// The clip may have been deleted, or another project opened, while the picture was fetched.
+	const clip = clipNow();
+	if (!clip) return;
 	await store().replacePlaceholderMedia(
 		clip.mediaId,
 		blob,
@@ -1055,7 +1096,6 @@ export async function createTalkingPortrait(opts: {
 	durationSec?: number;
 	recipe?: Partial<TalkingPortraitExt>;
 }): Promise<{ clipId: string; trackId: string }> {
-	const trackId = await resolveTrackForScene(opts.trackId, "video");
 	const recipe: TalkingPortraitExt = {
 		...DEFAULT_TALKING_PORTRAIT,
 		...opts.recipe,
@@ -1064,9 +1104,11 @@ export async function createTalkingPortrait(opts: {
 		MIN_HOP_SEC,
 		opts.durationSec ?? DEFAULT_TALKING_PORTRAIT_SEC,
 	);
+	const start = Math.max(0, opts.startTime);
+	const trackId = await resolveTrackForScene(opts.trackId, "video", { start, duration: durationSec });
 	const { clipId } = await addPendingClip({
 		trackId,
-		startTime: Math.max(0, opts.startTime),
+		startTime: start,
 		durationSec,
 		kind: "video",
 		name: `talking-portrait-${Date.now()}.webm`,
@@ -1088,14 +1130,14 @@ export async function placeTalkingPortraitAtPlayhead(opts?: {
 	playhead?: number;
 	stillMediaId?: string;
 }): Promise<{ clipId: string; trackId: string; startTime: number }> {
-	const trackId = await resolveTrackForScene(undefined, "video");
+	const lane = await resolveTrackForScene(undefined, "video");
 	const startTime = placementTime(
-		trackId,
+		lane,
 		Math.max(0, opts?.playhead ?? 0),
 		new Set(),
 	);
-	const { clipId } = await createTalkingPortrait({
-		trackId,
+	const { clipId, trackId } = await createTalkingPortrait({
+		trackId: lane,
 		startTime,
 		recipe: opts?.stillMediaId
 			? { stillMediaId: opts.stillMediaId }
@@ -1188,15 +1230,16 @@ export async function createVoiceover(opts: {
 	durationSec?: number;
 	recipe?: Partial<VoiceoverExt>;
 }): Promise<{ clipId: string; trackId: string }> {
-	const trackId = await resolveTrackForScene(opts.trackId, "audio");
 	const recipe: VoiceoverExt = { ...DEFAULT_VOICEOVER, ...opts.recipe };
 	const durationSec = Math.max(
 		MIN_HOP_SEC,
 		opts.durationSec ?? DEFAULT_VOICEOVER_SEC,
 	);
+	const start = Math.max(0, opts.startTime);
+	const trackId = await resolveTrackForScene(opts.trackId, "audio", { start, duration: durationSec });
 	const { clipId } = await addPendingClip({
 		trackId,
-		startTime: Math.max(0, opts.startTime),
+		startTime: start,
 		durationSec,
 		kind: "audio",
 		name: `voiceover-${Date.now()}.wav`,

@@ -608,6 +608,8 @@ export async function PATCH(request: AppRequest) {
 				);
 			});
 		}
+		// A scene a page made: its take gets the clip, as the worker PATCH gives it a box's.
+		if (job?.tool === "editor_animate_scene") await syncPageScene(supabase, userId, job, job.result ?? body.result, "done");
 		// A vision index the tab ran (lib/mcp/index-route.ts): the same finish as
 		// the worker PATCH gives a box's result. Chunks were saved as they came
 		// through /api/source-vision/persist; a result without `chunked` carries
@@ -801,6 +803,7 @@ export async function PATCH(request: AppRequest) {
 				progress: job.progress,
 			});
 		}
+		if (job?.tool === "editor_animate_scene") await syncPageScene(supabase, userId, job, null, "error");
 		if (job?.tool === "source_index_segments") {
 			const { markSegmentErrorIfRunning } = await import("@/lib/source/vision/segments");
 			const args = (job.args ?? {}) as Record<string, unknown>;
@@ -853,6 +856,22 @@ export async function PATCH(request: AppRequest) {
 		}
 	}
 	return Response.json({ ok: true });
+}
+
+/** Never throws: the job itself is over, whatever becomes of the take it was made for. */
+async function syncPageScene(
+	supabase: ReturnType<typeof getServiceSupabase>,
+	userId: string,
+	job: { args?: unknown },
+	result: unknown,
+	status: "done" | "error",
+): Promise<void> {
+	try {
+		const { syncAiContentSegmentFromPageJob } = await import("@/lib/mcp/persist-generated");
+		await syncAiContentSegmentFromPageJob({ supabase, userId, args: (job.args ?? {}) as Record<string, unknown>, result, status });
+	} catch (e) {
+		console.warn("[mcp/jobs] ai-content segment sync failed", e instanceof Error ? e.message : e);
+	}
 }
 
 /**

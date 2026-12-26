@@ -205,7 +205,6 @@ export const MusicLibraryPanel: React.FC<MusicLibraryPanelProps> = ({
     let cancelled = false;
     const loadSounds = async () => {
       const engine = await getSoundLibraryEngine();
-      await engine.ensureInitialized();
       if (!cancelled) {
         setAllMusic(engine.getMusic());
         setAllSfx(engine.getSFX());
@@ -282,7 +281,7 @@ export const MusicLibraryPanel: React.FC<MusicLibraryPanelProps> = ({
   const importSound = useCallback(
     async (sound: SoundItem): Promise<string | null> => {
       const engine = await getSoundLibraryEngine();
-      const blob = engine.getSoundBlob(sound.id);
+      const blob = await engine.getSoundBlob(sound.id);
       if (!blob) {
         toast.error(t("loadFailed"), sound.name);
         return null;

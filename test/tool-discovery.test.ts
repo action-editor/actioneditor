@@ -362,7 +362,7 @@ void (async () => {
 		"and so is the already-finished worker result",
 	);
 	assert.ok(
-		persist.includes("enrichToolResult(opts.tool, raw)"),
+		persist.includes("enrichToolResult(opts.tool, raw, opts.args)"),
 		"finalizeGenerateImageResult always attaches nextStep after persist",
 	);
 }

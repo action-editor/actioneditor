@@ -85,6 +85,8 @@ export interface RenderSpec {
 	readonly outHeight?: number;
 	readonly particles?: boolean;
 	readonly particleType?: ParticleEffectType;
+	/** Pulls the particles from the canvas centre, in project pixels a second squared; more than zero is down. */
+	readonly particleGravity?: number;
 	readonly samples?: readonly { readonly x: number; readonly y: number }[];
 }
 
@@ -230,7 +232,7 @@ async function renderAudit(spec: RenderSpec): Promise<RenderResult> {
 						type: spec.particleType ?? "sparkle",
 						startTime: 0,
 						duration: 10,
-						config: STATIC_PARTICLES,
+						config: { ...STATIC_PARTICLES, gravity: spec.particleGravity ?? 0 },
 						enabled: true,
 					},
 				]

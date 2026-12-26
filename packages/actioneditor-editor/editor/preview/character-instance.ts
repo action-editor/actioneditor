@@ -27,6 +27,7 @@ import {
 	type MorphMeshLike,
 } from "./avatar-morph-drive";
 import { resolveModelUrl } from "@/lib/avatar/model-url";
+import { humanoidMoves, type HumanoidMove } from "./humanoid-moves";
 import { softenTrellisMaps } from "./trellis-maps";
 
 export { resolveModelUrl };
@@ -47,7 +48,7 @@ const ACTION_PATTERNS: Record<string, RegExp> = {
 	walk: /walk(?!.*back)|locomotion/i,
 	run: /run(?!.*back)|sprint/i,
 	jog: /jog/i,
-	wave: /wave|greet/i,
+	wave: /wav(e|ing)|greet/i,
 	raiseHand: /raise.*(hand|arm)|hand.*up|point|^raiseHand$/i,
 	lowerHand: /lower.*(hand|arm)|hand.*down|arm.*down|^lowerHand$/i,
 	talk: /talk|speak|gesture/i,
@@ -77,13 +78,23 @@ function detectLipSync(
 	return "none";
 }
 
+/** What a VRM can be asked to do whether or not its file has an animation. */
+export function movesFor(vrm: VRMInstance): HumanoidMove[] {
+	return humanoidMoves({
+		bone: (name) => vrm.humanoid.getNormalizedBoneNode(name as Parameters<VRMInstance["humanoid"]["getNormalizedBoneNode"]>[0]),
+		facesAway: vrm.meta?.metaVersion === "0",
+	});
+}
+
 export class CharacterInstance {
 	readonly root: THREE.Object3D;
 	readonly rigging: RiggingInfo;
 	readonly bodyProfile?: BodyProfile;
 	private vrm?: VRMInstance;
 	private mixer?: THREE.AnimationMixer;
+	/** The file's own, then the moves made here for the verbs it has none for. */
 	private clips: THREE.AnimationClip[];
+	private made = new Map<THREE.AnimationClip, HumanoidMove>();
 	private morphMeshes: MorphMeshLike[];
 	private currentViseme = "sil";
 	private activeAction: THREE.AnimationAction | null = null;
@@ -97,14 +108,20 @@ export class CharacterInstance {
 	}) {
 		this.root = params.root;
 		this.vrm = params.vrm;
-		this.clips = params.clips;
+		this.clips = [...params.clips];
+		for (const move of params.vrm ? movesFor(params.vrm) : []) {
+			const verb = Object.values(ACTION_PATTERNS).find((pattern) => pattern.test(move.clip.name));
+			if (verb && params.clips.some((clip) => verb.test(clip.name))) continue;
+			this.clips.push(move.clip);
+			this.made.set(move.clip, move);
+		}
 		this.bodyProfile = params.bodyProfile;
 		this.morphMeshes = collectMorphMeshes(params.root);
 		this.mixer = new THREE.AnimationMixer(params.root);
 
 		this.rigging = {
-			kind: params.vrm ? "vrm" : this.clips.length > 0 ? "gltf-skinned" : "none",
-			clipNames: this.clips.map((c) => c.name),
+			kind: params.vrm ? "vrm" : params.clips.length > 0 ? "gltf-skinned" : "none",
+			clipNames: params.clips.map((c) => c.name),
 			actions: this.availableActions(),
 			humanoid: Boolean(params.vrm?.humanoid),
 			lipSync: detectLipSync(params.vrm, this.morphMeshes),
@@ -114,8 +131,10 @@ export class CharacterInstance {
 	/**
 	 * Loads a `.vrm` or `.glb`. The buffer is cached per URL by the caller; the
 	 * parse is per instance so two characters from one file pose independently.
+	 *
+	 * `facesFront`: the root faces +z at rest, whichever way the file was written (Object3DClip).
 	 */
-	static async load(url: string, buffer?: ArrayBuffer): Promise<CharacterInstance> {
+	static async load(url: string, buffer?: ArrayBuffer, options: { facesFront?: boolean } = {}): Promise<CharacterInstance> {
 		const { GLTFLoader } = await import(
 			"three/examples/jsm/loaders/GLTFLoader.js"
 		);
@@ -140,7 +159,12 @@ export class CharacterInstance {
 			}
 		}
 
-		const root = vrm ? vrm.scene : gltf.scene;
+		let root: THREE.Object3D = vrm ? vrm.scene : gltf.scene;
+		if (vrm && options.facesFront) {
+			// The scene writes a clip's rotation onto the root, over the turn just made.
+			root = new THREE.Group();
+			root.add(vrm.scene);
+		}
 		softenTrellisMaps(root);
 		const extras = (gltf as { parser?: { json?: { asset?: { extras?: { bodyProfile?: BodyProfile } } } } })
 			.parser?.json?.asset?.extras?.bodyProfile;
@@ -187,9 +211,16 @@ export class CharacterInstance {
 	 *
 	 * The cost is the crossfade: blending between two clips is a stateful
 	 * wall-clock effect, so switching body clips is a cut rather than a blend.
+	 *
+	 * A move made here knows what it is: a cycle (talking, walking) goes on for as
+	 * long as it is asked for, and one that plays once is over within a shorter
+	 * `window`, so a wave does not end with the arm in the air.
 	 */
-	poseAt(clip: THREE.AnimationClip | null, localTime: number, loop: boolean): void {
+	poseAt(clip: THREE.AnimationClip | null, localTime: number, repeat: boolean, window?: number): void {
 		if (!this.mixer || !clip) return;
+		const made = this.made.get(clip);
+		const loop = repeat || made?.cycle === true;
+		const at = made && !loop && window && window < clip.duration ? (localTime * clip.duration) / window : localTime;
 
 		if (this.activeActionName !== clip.name) {
 			if (this.activeAction) {
@@ -216,8 +247,8 @@ export class CharacterInstance {
 		action.time =
 			length > 0
 				? loop
-					? ((localTime % length) + length) % length
-					: Math.min(Math.max(localTime, 0), length)
+					? ((at % length) + length) % length
+					: Math.min(Math.max(at, 0), length)
 				: 0;
 		this.mixer.update(0);
 	}
@@ -233,7 +264,7 @@ export class CharacterInstance {
 	}
 
 	/**
-	 * Falls back to whatever standing clip the file has. Without this a VRM
+	 * Falls back to whatever standing clip there is. Without this a character
 	 * renders in its authored T-pose, which reads as a mannequin in any shot
 	 * wider than a talking head.
 	 */
@@ -330,6 +361,7 @@ export class CharacterInstance {
 		this.mixer = undefined;
 		this.vrm = undefined;
 		this.clips = [];
+		this.made.clear();
 		this.morphMeshes = [];
 		this.activeAction = null;
 		this.activeActionName = null;

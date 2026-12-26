@@ -105,7 +105,8 @@ function graphicAsset(clip: CompiledClip, canvasWidth: number, canvasHeight: num
 				shape: clip.shape?.type === "circle" ? "circle" : "rectangle",
 				width: Math.round(clip.zone.w * canvasWidth),
 				height: Math.round(clip.zone.h * canvasHeight),
-				fill: { color: clip.shape?.fill ?? "#ffffff", opacity: clip.opacity ?? 1 },
+				// "none" is an outline only: a colour with no opacity, as the editor saves one.
+				fill: clip.shape?.fill === "none" ? { color: "#ffffff", opacity: 0 } : { color: clip.shape?.fill ?? "#ffffff", opacity: clip.opacity ?? 1 },
 				...(clip.shape?.stroke ? { stroke: { color: clip.shape.stroke, width: clip.shape.strokeWidth ?? 2 } } : {}),
 				...(clip.shape?.type === "circle"
 					? { circle: { radius: Math.round((Math.min(clip.zone.w * canvasWidth, clip.zone.h * canvasHeight) / 2)) } }

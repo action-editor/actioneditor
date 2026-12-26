@@ -57,6 +57,12 @@ of failure, and it also means the source survives the original link expiring.
   for that, use `account_upload_link`.
 - `hosted: false` skips the copy and stores the link unchecked. Only worth it for
   a URL already on permanent, CORS-readable storage.
+- The answer's `item` names the file for the tools that work on it: pass its
+  `provider`, `sourceId` and `fileId` to `source_transcribe`, `source_index_vision`
+  and `source_select_for_pipeline`. A link kept as it is, and a copy in the user's
+  own Google Drive, Dropbox or Hugging Face folder, is `provider: "url"` with the
+  item's own `id` as `fileId`; it needs no pipeline to be transcribed or indexed.
+  `folder_browse { provider: "project" }` gives the same names for older files.
 - A HighLevel media URL is already in storage: it needs no tab. Our server
   copies it, up to 400 MB a file; a file over 400 MB is not copied and keeps
   its link, with a `warning`.

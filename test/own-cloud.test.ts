@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ownersHeldToDedicated } from "../lib/fleet/dedicated";
 import {
 	holdArgs,
 	isOwnCloudProvider,
+	OWN_CLOUD_REDIRECT,
 	OWN_CLOUD_UNCLAIMED_MS,
 	OWN_CLOUD_WAIT_ARG,
 	OWN_CLOUD_WAIT_MS,
 	ownCloudControlBase,
+	ownCloudHeaders,
 	ownCloudHoldExpired,
 	ownCloudHoldUnclaimed,
 	ownCloudInstanceId,
@@ -17,8 +19,9 @@ import {
 	releaseHold,
 	shouldHoldForOwnCloud,
 	spaceAddress,
+	spaceTurnedAway,
 } from "../lib/fleet/own-cloud-hosts";
-import { ownCloudRunnerKind, ownCloudRunpodEnv } from "../lib/fleet/own-cloud";
+import { OWN_MACHINE_STARTING, ownCloudControlTargets, ownCloudRunnerKind, ownCloudRunpodEnv, startOwnCloudControl } from "../lib/fleet/own-cloud";
 import { RunpodClient, runpodNeedsStart } from "../lib/fleet/providers/runpod";
 import type { MachineView } from "../lib/fleet/types";
 
@@ -201,6 +204,116 @@ test("translation asks the user's own Space before the fleet", async () => {
 	for (const caller of ["../lib/mcp/tools/ai-models.ts", "../app/api/ai-content/translate/route.ts"]) {
 		assert.match(readFileSync(new URL(caller, import.meta.url), "utf8"), /translateOnFleet\(\{ text, source, target, userId/);
 	}
+});
+
+/** The two tables a call to someone's own Space reads. */
+function ownSpaceDb(conn: Record<string, unknown>, box: Record<string, unknown> | null, updates: Array<Record<string, unknown>> = []) {
+	const rows: Record<string, unknown[]> = {
+		own_cloud_connections: [{ user_id: "u1", host: "hf_space", instance_id: "hfspace-u1", wake_url: "https://me-worker.hf.space", enabled: true, ...conn }],
+		worker_instances: box ? [{ instance_id: "hfspace-u1", provider: "hf_space", dedicated_user_id: "u1", control_token: "machine-key", status: "ready", enabled: true, ...box }] : [],
+	};
+	return {
+		from(table: string) {
+			const chain = {
+				select: () => chain,
+				eq: () => chain,
+				update: (row: Record<string, unknown>) => (updates.push({ table, ...row }), chain),
+				maybeSingle: async () => ({ data: rows[table]?.[0] ?? null, error: null }),
+				// biome-ignore lint/suspicious/noThenProperty: a Supabase builder is awaited.
+				then: (resolve: (v: unknown) => unknown) => resolve({ data: rows[table] ?? [], error: null }),
+			};
+			return chain;
+		},
+	} as never;
+}
+
+/** Hugging Face as a private Space's owner sees it; `stage` is the Space's state. */
+function hubFetch(calls: string[], stage = "SLEEPING"): typeof fetch {
+	return (async (input: string | URL | Request) => {
+		const url = String(input);
+		calls.push(url);
+		const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+		if (url.endsWith("/api/whoami-v2")) return json({ name: "me" });
+		if (url.includes("/api/spaces?author=")) return json([{ id: "me/worker" }]);
+		if (url.includes("/jwt?")) return json({ token: "short.pass" });
+		if (url.endsWith("/runtime")) return json({ stage });
+		return json({});
+	}) as typeof fetch;
+}
+
+async function withFetch<T>(impl: typeof fetch, run: () => Promise<T>): Promise<T> {
+	const real = globalThis.fetch;
+	globalThis.fetch = impl;
+	try {
+		return await run();
+	} finally {
+		globalThis.fetch = real;
+	}
+}
+
+test("a call to a private Space carries the machine's key and a pass, which is kept while it lasts", async () => {
+	const calls: string[] = [];
+	// It keeps checking in for the hours this looks at.
+	const up = ownSpaceDb({}, { last_seen_at: new Date(NOW + 2 * 60 * 60_000).toISOString() });
+	await withFetch(hubFetch(calls), async () => {
+		const [target] = await ownCloudControlTargets(up, "u1", NOW, async () => "hf_tok");
+		assert.deepEqual(target, { instanceId: "hfspace-u1", url: "https://me-worker.hf.space", token: "machine-key", pass: "short.pass" });
+		assert.deepEqual(ownCloudHeaders(target), { Authorization: "Bearer machine-key", "Content-Type": "application/json", Cookie: "spaces-jwt=short.pass" });
+		const asked = calls.length;
+		await ownCloudControlTargets(up, "u1", NOW + 60_000, async () => "hf_tok");
+		assert.equal(calls.length, asked, "the same pass a minute later");
+		await ownCloudControlTargets(up, "u1", NOW + 11 * 60_000, async () => "hf_tok");
+		assert.ok(calls.length > asked, "a new one before the old one runs out");
+	});
+	// No sign-in on the account: the call goes out as before, for a public Space.
+	const [open] = await ownCloudControlTargets(up, "u1", NOW + 60 * 60_000, async () => null);
+	assert.equal(open.pass, null);
+	assert.deepEqual(ownCloudHeaders(open), { Authorization: "Bearer machine-key", "Content-Type": "application/json" });
+});
+
+test("no code of the site asks fetch for redirect \"error\": its runtime throws on it before calling (2026-12-26)", () => {
+	assert.equal(OWN_CLOUD_REDIRECT, "manual");
+	const root = join(import.meta.dirname, "..");
+	const found: string[] = [];
+	for (const dir of ["lib", "app", "src"]) {
+		for (const file of readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })) {
+			if (/\.tsx?$/.test(file) && /redirect:\s*["']error["']/.test(readFileSync(join(root, dir, file), "utf8"))) found.push(`${dir}/${file}`);
+		}
+	}
+	assert.deepEqual(found, []);
+});
+
+test("Hugging Face's own refusal is told from the machine's", () => {
+	assert.equal(spaceTurnedAway(new Response("<html>404</html>", { status: 404, headers: { "content-type": "text/html; charset=utf-8" } })), true);
+	assert.equal(spaceTurnedAway(new Response("", { status: 404 })), true);
+	assert.equal(spaceTurnedAway(Response.json({ error: "no such route" }, { status: 404 })), false);
+	assert.equal(spaceTurnedAway(Response.json({ error: "unauthorized" }, { status: 401 })), false);
+});
+
+test("a machine found asleep is asked to start, and the person is told to try again", async () => {
+	const asleep = { last_seen_at: new Date(NOW - 60 * 60_000).toISOString() };
+	const visits: string[] = [];
+	const updates: Array<Record<string, unknown>> = [];
+	await withFetch(hubFetch(visits), async () => {
+		assert.equal(await startOwnCloudControl(ownSpaceDb({}, asleep, updates), "u1", NOW, async () => "hf_tok"), OWN_MACHINE_STARTING);
+	});
+	assert.ok(visits.some((u) => u.endsWith("/api/spaces/me/worker/restart")));
+	assert.equal(updates.filter((u) => u.table === "own_cloud_connections").length, 1);
+	// Asked half a minute ago: not asked again, and the same answer.
+	const again: string[] = [];
+	await withFetch(hubFetch(again), async () => {
+		const recent = { last_wake_at: new Date(NOW - 30_000).toISOString() };
+		assert.equal(await startOwnCloudControl(ownSpaceDb(recent, asleep), "u1", NOW, async () => "hf_tok"), OWN_MACHINE_STARTING);
+		assert.match(
+			String(await startOwnCloudControl(ownSpaceDb({ ...recent, last_error: "Your Space is paused on Hugging Face." }, asleep), "u1", NOW, async () => "hf_tok")),
+			/could not be started: Your Space is paused/,
+		);
+	});
+	assert.deepEqual(again, []);
+	// Up, switched off, or not a machine the app can call: nothing to start and nothing to say.
+	assert.equal(await startOwnCloudControl(ownSpaceDb({}, { last_seen_at: new Date(NOW).toISOString() }), "u1", NOW), null);
+	assert.equal(await startOwnCloudControl(ownSpaceDb({ enabled: false }, asleep), "u1", NOW), null);
+	assert.equal(await startOwnCloudControl(ownSpaceDb({ host: "runpod", wake_url: null }, asleep), "u1", NOW), null);
 });
 
 test("an export too large for the tab goes to the person's own machine before any plan or render-box check", () => {

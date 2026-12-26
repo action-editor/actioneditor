@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { runWithLlmComplete } from "../lib/llm/complete-slot";
 import {
 	cleanFieldOutput,
+	generateSocialMeta,
 	isLlmPreamble,
 	stripLlmPreamble,
 } from "../lib/social/meta-llm";
@@ -33,4 +35,23 @@ test("drops Here is / Title: prefixes", () => {
 
 test("does not accept a 100-char slice of preamble as a title", () => {
 	assert.equal(cleanFieldOutput(USER_PREAMBLE.slice(0, 100), "youtube_title"), "");
+});
+
+test("the model is told a video's title, and never the row it was made from", async () => {
+	const asked = async (clipTitle: string) => {
+		const prompts: string[] = [];
+		const meta = await runWithLlmComplete(
+			async (prompt) => {
+				prompts.push(prompt);
+				return "Strangers settle the coffee argument";
+			},
+			8192,
+			() => generateSocialMeta({ transcript: "So where do you get your coffee? The corner place, always the corner place.", durationSec: 12, clipTitle, targetPlatforms: ["tiktok", "youtube"] }),
+		);
+		assert.equal(meta.platforms[0].title, "Strangers settle the coffee argument");
+		assert.ok(prompts.length > 4, "every field is asked for");
+		return prompts.join("\n");
+	};
+	assert.doesNotMatch(await asked("row 1 · 9:16"), /row 1|Clip title/i);
+	assert.match(await asked("Downtown street conversation · 9:16"), /Clip title: "Downtown street conversation"\. /);
 });

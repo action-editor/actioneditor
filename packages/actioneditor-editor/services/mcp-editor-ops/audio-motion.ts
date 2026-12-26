@@ -255,14 +255,6 @@ export async function editorAddSound(
 
 	const { useEngineStore } = await import("../../stores/engine-store");
 	const engine = await useEngineStore.getState().getSoundLibraryEngine();
-	// The catalog is synthesized on first use, so nothing is listable or
-	// addable until that finishes.
-	report({
-		phase: "prepare",
-		message: "Loading the sound catalog…",
-		progress: 10,
-	});
-	await engine.ensureInitialized();
 
 	const describeSound = (sound: SoundItem) => ({
 		soundId: sound.id,
@@ -349,7 +341,9 @@ export async function editorAddSound(
 			}`,
 		);
 	}
-	const blob = engine.getSoundBlob(soundId);
+	// A built-in sound is synthesized the first time it is used.
+	report({ phase: "prepare", message: `Making ${sound.name}…`, progress: 10 });
+	const blob = await engine.getSoundBlob(soundId);
 	if (!blob) {
 		throw new Error(
 			`"${soundId}" is in the catalog but its audio did not synthesize in this tab. Retry, or pick another sound with op:'list'.`,
@@ -633,7 +627,8 @@ export async function editorTrackMotion(
 			"elementId",
 			"editor_track_motion detach",
 		);
-		bridge.removeAttachment(elementId);
+		const { releaseClip } = await import("../../editor/motion/apply-motion");
+		await releaseClip(elementId);
 		return { ok: true, op, elementId };
 	}
 
@@ -643,7 +638,6 @@ export async function editorTrackMotion(
 			"elementId",
 			"editor_track_motion attach",
 		);
-		findClipOrThrow(store, elementId);
 
 		let trackId =
 			args.trackId === undefined
@@ -664,27 +658,17 @@ export async function editorTrackMotion(
 			trackId = tracks[tracks.length - 1].trackId;
 		}
 
-		bridge.applyTrackingToElement(trackId, elementId, {
-			x: num(args.offsetX, 0),
-			y: num(args.offsetY, 0),
-		});
-		bridge.setApplyScale(elementId, args.applyScale !== false);
-		bridge.setApplyRotation(elementId, args.applyRotation !== false);
-
-		// The attachment lives in the engine, so nudge modifiedAt to get it saved.
-		const { project } = store.getState();
-		store.setState({ project: { ...project, modifiedAt: Date.now() } });
-
-		return {
-			ok: true,
-			op,
-			trackId,
-			elementId,
-			offsetX: num(args.offsetX, 0),
-			offsetY: num(args.offsetY, 0),
+		if (!bridge.getTrack(trackId)) {
+			throw new Error(`No motion track "${trackId}". editor_track_motion with op "list" and the footage's clipId has them.`);
+		}
+		const { pinClip } = await import("../../editor/motion/apply-motion");
+		const offset = { x: num(args.offsetX, 0), y: num(args.offsetY, 0) };
+		const follows = await pinClip(elementId, trackId, {
+			offset,
 			applyScale: args.applyScale !== false,
 			applyRotation: args.applyRotation !== false,
-		};
+		});
+		return { ok: true, op, trackId, elementId, offsetX: offset.x, offsetY: offset.y, follows };
 	}
 
 	// ── track ─────────────────────────────────────────────────────────────────

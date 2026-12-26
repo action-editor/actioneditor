@@ -71,6 +71,7 @@ export function useTimelineBands(): TimelineBands {
 					length: clip.duration,
 					timing: clip.timing ?? null,
 					sourceDuration,
+					backdrop: track.type === "background",
 				});
 			}
 		}

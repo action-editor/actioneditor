@@ -162,6 +162,94 @@ test("a deep character shell is kept and a flat card is still rejected", () => {
 	assert.equal(huskRejectsJob({ husk: false }, true), false);
 });
 
+type Shape = { pos: number[]; idx: number[] };
+
+/** A sheet of nu × nv cells through `at`, closed around u. `inward` turns its faces round. */
+function sheet(nu: number, nv: number, inward: boolean, at: (u: number, v: number) => number[]): Shape {
+	const pos: number[] = [];
+	const idx: number[] = [];
+	for (let j = 0; j <= nv; j++) for (let i = 0; i < nu; i++) pos.push(...at((i / nu) * Math.PI * 2, j / nv));
+	for (let j = 0; j < nv; j++) {
+		for (let i = 0; i < nu; i++) {
+			const a = j * nu + i;
+			const b = j * nu + ((i + 1) % nu);
+			idx.push(...(inward ? [b, a, a + nu, a + nu, b + nu, b] : [a, b, a + nu, b, b + nu, a + nu]));
+		}
+	}
+	return { pos, idx };
+}
+
+function mesh(parts: Shape[], missing: number) {
+	const pos = parts.flatMap((p) => p.pos);
+	let base = 0;
+	const idx = parts.flatMap((p) => {
+		const from = base;
+		base += p.pos.length / 3;
+		return p.idx.map((i) => i + from);
+	});
+	const every = Math.floor(idx.length / 3 / (missing + 1));
+	const out = idx.filter((_, i) => { const t = Math.floor(i / 3); return !(t % every === 0 && t > 0 && t / every <= missing); });
+	return { positions: new Float32Array(pos), indices: new Uint32Array(out) };
+}
+
+/** A ball: hollow, with a wall of `wall`, as TRELLIS makes a teapot's body. */
+const ball = (r: number, inward: boolean) =>
+	sheet(200, 100, inward, (u, v) => [r * Math.sin(Math.PI * v) * Math.cos(u), r * 0.8 * Math.cos(Math.PI * v), r * Math.sin(Math.PI * v) * Math.sin(u)]);
+/** A round plate `thick` thick whose middle bulges toward the camera by `bulge`. */
+const plate = (thick: number, bulge: number) => {
+	const face = (back: number, inward: boolean) =>
+		sheet(200, 60, inward, (u, v) => [0.5 * v * Math.cos(u), 0.5 * v * Math.sin(u), bulge * Math.sqrt(1 - v * v) - back]);
+	const rim = sheet(200, 2, false, (u, v) => [0.5 * Math.cos(u), 0.5 * Math.sin(u), -thick * v]);
+	return [face(0, false), face(thick, true), rim];
+};
+
+test("a hollow body with thin walls is no flat card, and keeps its walls whole", () => {
+	// 2026-12-26: two photos of a teapot were refused as "flat". A few open faces sent the model through the
+	// floater pass, which tore some 900 pinholes in its walls, and thin walls alone scored like a card.
+	for (const wall of [1 / 64, 1 / 32]) {
+		const teapot = mesh([ball(0.5, false), ball(0.5 - wall, true)], 5);
+		const out = solidifyMesh(teapot.positions, teapot.indices);
+		assert.equal(out.open, true);
+		assert.ok(out.score.loops.length <= 5, `${out.score.loops.length} holes from 5`);
+		assert.equal(huskRejectsJob(out, false), false, `a wall of ${wall}`);
+	}
+});
+
+test("thin and shallow is flat, thin and round is not", () => {
+	const refused = (parts: Shape[]) => {
+		const { positions, indices } = mesh(parts, 5);
+		return huskRejectsJob(solidifyMesh(positions, indices), false);
+	};
+	assert.equal(refused(plate(0.02, 0)), true, "a card with a back and a rim");
+	assert.equal(refused(plate(1 / 64, 0.35)), true, "a mask: one bulging wall and nothing behind it");
+	assert.equal(refused(plate(0.06, 0)), false, "a phone");
+	const pen = [sheet(48, 200, true, (u, v) => [0.015 * Math.cos(u), v, 0.015 * Math.sin(u)])];
+	assert.equal(refused(pen), false, "a pen");
+});
+
+test("faces with no area do not count as surface", () => {
+	const src = box("front");
+	const indices = new Uint32Array(src.indices.length + 60);
+	indices.set(src.indices);
+	const plain = solidifyMesh(src.positions, src.indices, { grid: 16 });
+	const out = solidifyMesh(src.positions, indices, { grid: 16 });
+	assert.ok(Math.abs(out.score.thicknessRatio - plain.score.thicknessRatio) < 1e-9);
+	assert.equal(out.husk, false);
+});
+
+test("the patch over a pinhole stays in the surface, no thorn and no dent", () => {
+	const solid = mesh([ball(0.5, false)], 1);
+	const out = solidifyMesh(solid.positions, solid.indices);
+	assert.equal(out.capped, true);
+	let [near, far] = [1, 0];
+	for (let i = 0; i < out.positions.length; i += 3) {
+		const r = Math.hypot(out.positions[i], out.positions[i + 1] / 0.8, out.positions[i + 2]);
+		near = Math.min(near, r);
+		far = Math.max(far, r);
+	}
+	assert.ok(near > 0.495 && far < 0.505, `from ${near.toFixed(4)} to ${far.toFixed(4)} on a ball of 0.5`);
+});
+
 test("a floater triangle is dropped from the largest component", () => {
 	const src = box("none");
 	const positions = new Float32Array(src.positions.length + 9);

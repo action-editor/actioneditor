@@ -21,13 +21,12 @@ import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { CalendarClock, GripVertical, Loader2, Pause, Send, Sparkles } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 import { useWorkLabels } from "@/lib/i18n/use-work-labels";
-import ReviewCard, {
-	type DefaultPublishingProfile,
-} from "./media/components/review-card";
+import ReviewCard from "./media/components/review-card";
 import { accountLabel, type PipelineQueueItem, useSocialAccounts } from "./media/components/pipeline-queue-hooks";
 import { canScheduleFlag } from "@/lib/posting/can-schedule";
 import {
-	fetchDefaultPublishingProfiles,
+	fetchReviewPipelineSettings,
+	NO_PIPELINE_SETTINGS,
 	queueItemToEditablePost,
 	type ReviewQueueItem,
 } from "@/lib/clip/review-actions";
@@ -278,7 +277,10 @@ export function UpcomingList({
 	const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 	/** The waiting post being dragged, and the row it is over. */
 	const [drag, setDrag] = useState<{ id: string; pipelineId: string; overId: string | null } | null>(null);
-	const [profiles, setProfiles] = useState<DefaultPublishingProfile[]>([]);
+	/** The settings of the pipeline of the post being edited. */
+	const [pipelineSettings, setPipelineSettings] = useState(NO_PIPELINE_SETTINGS);
+	/** The post whose card was opened last: an answer that was asked for an earlier one is not shown on it. */
+	const openedId = useRef<string | null>(null);
 	const { accounts } = useSocialAccounts("/api/social-connections");
 	const reviewAccounts = useMemo(
 		() =>
@@ -455,8 +457,10 @@ export function UpcomingList({
 			return;
 		}
 		setEditingId(post.id);
-		setProfiles([]);
-		if (post.pipeline_id) setProfiles(await fetchDefaultPublishingProfiles(post.pipeline_id));
+		openedId.current = post.id;
+		setPipelineSettings(NO_PIPELINE_SETTINGS);
+		const settings = await fetchReviewPipelineSettings(post.pipeline_id);
+		if (openedId.current === post.id) setPipelineSettings(settings);
 	};
 
 	/** `order`, for a post waiting for a time: its place among its pipeline's waiting posts. */
@@ -685,7 +689,9 @@ export function UpcomingList({
 												hideEditVideoLink
 												socialAccounts={reviewAccounts}
 												initialAccountIds={p.selected_account_ids}
-												defaultPublishingProfiles={profiles}
+												defaultPublishingProfiles={pipelineSettings.profiles}
+												publishSettings={pipelineSettings.publishSettings}
+												requiredTextRules={pipelineSettings.requiredTextRules}
 												onAction={async (id, action, accountIds, perAccountContent, copy) => {
 													if (action === "reject") {
 														setEditingId(null);

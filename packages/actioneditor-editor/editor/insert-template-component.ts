@@ -20,6 +20,18 @@ import { useEngineStore } from "@/packages/actioneditor-editor/stores/engine-sto
 import { useProjectStore } from "@/packages/actioneditor-editor/stores/project-store";
 import { useTimelineStore } from "@/packages/actioneditor-editor/stores/timeline-store";
 
+/**
+ * How a compiled text sits in its zone: the width it wraps at, which its size was worked out for, and
+ * the point it is drawn from, its box's aligned edge (lib/editor/text-clip-position.ts).
+ */
+export function textBox(piece: CompiledClip, align: "left" | "center" | "right", canvasWidth: number) {
+	const across = { left: 0, center: 0.5, right: 1 }[align];
+	return {
+		maxWidth: Math.round(piece.zone.w * canvasWidth),
+		position: { x: piece.zone.x + piece.zone.w * across, y: piece.zone.y + piece.zone.h / 2 },
+	};
+}
+
 export function canvasRatioFromProject(): ComponentRatio {
 	const { width, height } = useProjectStore.getState().project.settings;
 	const a = width / height;
@@ -384,9 +396,8 @@ export async function insertTemplateComponent(opts: {
 
 	try {
 		for (const atomic of scenes) {
-			const compiled = compileScene(atomic, ratio, {
-				canvasHeight: useProjectStore.getState().project.settings.height,
-			});
+			const { width, height } = useProjectStore.getState().project.settings;
+			const compiled = compileScene(atomic, ratio, { canvasWidth: width, canvasHeight: height });
 			const ordered = [...compiled.clips].sort(
 				(a, b) => zOrder(a.kind) - zOrder(b.kind),
 			);
@@ -469,6 +480,7 @@ export async function insertTemplateComponent(opts: {
 					continue;
 				}
 
+				const box = textBox(piece, piece.textAlign ?? "left", width);
 				const clip = useProjectStore
 					.getState()
 					.createTextClip(
@@ -481,16 +493,12 @@ export async function insertTemplateComponent(opts: {
 							fontSize: piece.fontSize ?? 48,
 							color: piece.textColor ?? "#ffffff",
 							textAlign: piece.textAlign ?? "left",
+							maxWidth: box.maxWidth,
 						},
 					);
 				if (!clip) continue;
 				clipCount += 1;
-				useProjectStore.getState().updateClipTransform(clip.id, {
-					position: {
-						x: piece.zone.x + piece.zone.w / 2,
-						y: piece.zone.y + piece.zone.h / 2,
-					},
-				});
+				useProjectStore.getState().updateClipTransform(clip.id, { position: box.position });
 				if (piece.kind === "text") {
 					// The registry is asked, so a registered animation is kept; a
 					// name nothing here draws fades in.

@@ -64,7 +64,9 @@ import { retargetProductLabJob, syncDomainOnJobEnd } from "./job-domain-sync";
 import { isBlockedByPrerequisite, type JobQueueItem, jobQueueItemFromRow } from "./job-queue";
 import { loadLiveJobQueue } from "./job-queue-server";
 import { loadMachines } from "../fleet/registry";
+import { studioJobCanRunAgain } from "../fleet/own-machine-studio";
 import { dropDeadPin } from "../fleet/retry-pin";
+import { studioRetryArgs } from "./studio-session";
 import { tabVisionFallback } from "./vision-fallback";
 import { hasExternalStamp } from "../generators/external-marker";
 import { hasWorkflowKeyArg } from "../llm/own-keys/job-tools";
@@ -451,13 +453,14 @@ export interface StaleResolution {
  * Whether a stalled job can be handed to the cloud worker for another go.
  * A realm-pinned editor session cannot: the project it edits exists only in that
  * realm's memory (or in the template its session will be woken onto), so a fresh
- * attempt elsewhere has nothing to edit.
+ * attempt elsewhere has nothing to edit. A clip the person's studio makes for an
+ * edit can: only its place is the edit's (studioJobCanRunAgain).
  */
 function canRedispatch(row: StaleJobRow, machineLost = false): boolean {
 	const args = row.args ?? {};
 	// Never a box's or a tab's: a job on a person's own AI account is not run again here.
 	if (hasExternalStamp(args)) return false;
-	if (isPinnedToRealm(args)) return false;
+	if (isPinnedToRealm(args) && !studioJobCanRunAgain(row.tool, args)) return false;
 	if (args.__retried === true) return false;
 	if ((row.attempts ?? 0) >= stallRetryCap(row.tool, machineLost)) return false;
 	// The transcription machine resumes saved chunks. That does not depend on
@@ -476,7 +479,7 @@ function canResubmitPending(row: StaleJobRow, tabFallback = false): boolean {
 	if (hasExternalStamp(args)) return false;
 	// The workflow step knows this job's id: a copy would be a second run it never hears about.
 	if (hasWorkflowKeyArg(args)) return false;
-	if (isPinnedToRealm(args)) return false;
+	if (isPinnedToRealm(args) && !studioJobCanRunAgain(row.tool, args)) return false;
 	if (args.__retried === true) return false;
 	// A check with no machine to run it would only wait out another window,
 	// unless the user's own tab can run it (lib/mcp/vision-fallback.ts).
@@ -810,8 +813,11 @@ async function enqueueWorkerRetry(
 		__deviceId: _pin,
 		__sessionId: _session,
 		__wakeTemplateId: _wake,
-		...cleanArgs
+		...unpinnedArgs
 	} = row.args ?? {};
+	const cleanArgs = studioJobCanRunAgain(row.tool, row.args)
+		? await studioRetryArgs({ supabase, userId: row.user_id, tool: row.tool, args: { ...unpinnedArgs, __sessionId: _session } })
+		: unpinnedArgs;
 	const retryArgs = await withoutDeadPin(supabase, cleanArgs);
 	const tabArgs = await tabVisionFallback(supabase, row.user_id, { tool: row.tool, args: retryArgs });
 	if (tabArgs) console.log(`[mcp] ${row.tool} retry offered to the user's tab: the backend failed it`);

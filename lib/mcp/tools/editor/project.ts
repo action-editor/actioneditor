@@ -66,7 +66,7 @@ export const editorProjectTools: ToolDef[] = [
 				},
 				rotation: { type: "number", description: "Degrees." },
 				opacity: { type: "number", description: "0..1." },
-				fill: { type: "string", description: "CSS colour, e.g. #3b82f6." },
+				fill: { type: "string", description: "CSS colour, e.g. #3b82f6, or none for an outline only." },
 				stroke: { type: "string", description: "Outline colour." },
 				strokeWidth: { type: "number", description: "Outline width in px." },
 				cornerRadius: {
@@ -169,7 +169,7 @@ export const editorProjectTools: ToolDef[] = [
 	{
 		name: "editor_add_marker",
 		description:
-			"Put labelled markers on the timeline, and read them back. Markers are how you record structure — a chapter, a beat you want to cut on, the moment a claim is made — so you can describe the edit to the user by name and place later edits against real times. They are saved with the project and shown on the timeline ruler. Note editor_auto_edit { op: 'analyzeBeats' } also writes markers, so `list` is a good way to see what the beat pass found. Returns { ok, op, markerId, ... } or { ok, op, markers[] }.",
+			"Put labelled markers on the timeline, and read them back. Markers are how you record structure — a chapter, a beat you want to cut on, the moment a claim is made — so you can describe the edit to the user by name and place later edits against real times. They are saved with the project and shown on the timeline ruler. After editor_auto_edit { op: 'analyzeBeats' }, `list` also returns what the beat pass found: beats { bpm, confidence, times[], downbeats[] }, in timeline seconds. Returns { ok, op, markerId, ... } or { ok, op, markers[], beats? }.",
 		runtime: "browser",
 		inputSchema: {
 			type: "object",

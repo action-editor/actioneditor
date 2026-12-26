@@ -127,7 +127,7 @@ export const editorScene3dTools: ToolDef[] = [
 	{
 		name: "editor_add_object3d",
 		description:
-			"Put an OBJECT in a 3D scene: a primitive, a GLB/GLTF model, or a rigged .vrm avatar (kind avatar, lip-syncs). Positions are METRES (ground y = 0); scale multiplies the authored size, so read boundsMeters from op:'list' once loaded to catch a model authored in cm. op:'update' edits in place and keeps the clipId with its speech, actions and keyframes. op:'action' plays a clip the rig ships with (rigging.actions). op:'take' walks a route and takes path [{x, z, y?, t?}], not waypoints. op:'speech' lip-syncs to existing audio (mediaId or audioUrl). ops: add, update, remove, list, action, take, speech. Returns { clipId, sceneId, transform }. Read action-editor://skills/scene3d",
+			"Put an OBJECT in a 3D scene: a primitive, a GLB/GLTF model, or a rigged .vrm avatar (kind avatar, lip-syncs). Positions are METRES (ground y = 0); scale multiplies the authored size, so read boundsMeters from op:'list' once loaded to catch a model authored in cm. op:'update' edits in place and keeps the clipId with its speech, actions and keyframes. op:'action' moves a character: any .vrm can do every verb, a .glb what its file brings (rigging.actions). op:'take' walks a route and takes path [{x, z, y?, t?}], not waypoints. op:'speech' lip-syncs to existing audio (mediaId or audioUrl). ops: add, update, remove, list, action, take, speech. Returns { clipId, sceneId, transform }. Read action-editor://skills/scene3d",
 		runtime: "browser",
 		inputSchema: {
 			type: "object",
@@ -308,7 +308,7 @@ export const editorScene3dTools: ToolDef[] = [
 				rotationY: {
 					type: "number",
 					description:
-						"Degrees about Y. On add/update this is the object's facing; on op:'take' it is the heading used when not travelling, or when faceTravel is false.",
+						"Degrees about Y. On add/update this is the object's facing (at 0 a newly added .vrm character looks at the camera); on op:'take' it is the heading used when not travelling, or when faceTravel is false.",
 				},
 				rotationZ: { type: "number", description: "Degrees." },
 				scale: {
@@ -334,7 +334,7 @@ export const editorScene3dTools: ToolDef[] = [
 				loop: {
 					type: "boolean",
 					description:
-						"op:'action' — repeat for the action's window. Defaults to true for a walk along a path or an action with no duration, false for a timed one-shot like a wave, which holds its last pose.",
+						"op:'action' — repeat for the action's window. Defaults to true for a cycle (idle, talk, walk, jog, run, eat), a walk along a path or an action with no duration, false for a timed one-shot like a wave.",
 				},
 				toX: {
 					type: "number",

@@ -230,15 +230,7 @@ export async function loadClipProject(opts: LoadClipOptions): Promise<LoadClipRe
 		channels: 2,
 	});
 
-	// Clear global engine singletons so stale text/graphics clips from a
-	// previous export don't inflate calculateTimelineDuration in the ExportEngine.
-	const { useEngineStore } = await import("@/packages/actioneditor-editor/stores/engine-store");
-	const titleEng = useEngineStore.getState().titleEngine;
-	if (titleEng) titleEng.clear();
-	const graphicsEng = useEngineStore.getState().getGraphicsEngine?.();
-	if (graphicsEng) graphicsEng.clearCache();
-
-	console.log(`[openreel-automation] Created project ${width}×${height} @ ${frameRate}fps (engines cleared)`);
+	console.log(`[openreel-automation] Created project ${width}×${height} @ ${frameRate}fps`);
 
 	// Steps 2 and 3: fetch the video and import it into the media library.
 	// A download that arrives short, or a file whose length the reader could not
@@ -1541,10 +1533,13 @@ export async function applyReframeToClip(opts: ApplyReframeOptions): Promise<voi
 		// Update project dimensions FIRST — this triggers responsiveResize which
 		// rescales all clip transforms. We set our keyframes/crop AFTER so they
 		// aren't mangled by the resize.
-		await useProjectStore.getState().updateSettings({
+		const resized = await useProjectStore.getState().updateSettings({
 			width: reframeResult.outputWidth,
 			height: reframeResult.outputHeight,
 		});
+		if (!resized.success) {
+			throw new Error(resized.error?.message || `The project cannot be ${reframeResult.outputWidth} × ${reframeResult.outputHeight}.`);
+		}
 
 		// Subsample keyframes — we don't need 30 per second; one per 0.5s is enough
 		// since the TransformAnimator interpolates between them

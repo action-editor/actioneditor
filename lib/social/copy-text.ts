@@ -76,6 +76,19 @@ export function stripAspectRatio(title: string): string {
 	return tidy(t);
 }
 
+/** A name this app gave a video that came with none: its row in the table, its number, its seconds. */
+const GIVEN_NAME = /^(?:(?:row|clip) \d+|clip \d+s - \d+s|untitled(?: clip)?)$/i;
+
+/**
+ * A queue title as words about the video, for the model and for the post: without the aspect
+ * ratio and "(copy)", and empty when it is only a name the app gave ("row 3 · 9:16"). The board
+ * shows that name; copy that repeats it says "Row 3" to the people who watch.
+ */
+export function contentTitle(title: string | null | undefined): string {
+	const text = stripAspectRatio((title ?? "").replace(/(?:\s*\(copy\))+\s*$/i, ""));
+	return GIVEN_NAME.test(text) ? "" : text;
+}
+
 /**
  * Copy that cites the ratio as a time ("Watch till 9:16", "In this clip at
  * 9:16", "🚀 9:16" at the end of a title) loses the ratio and its lead word.
@@ -390,7 +403,7 @@ export function chooseCopyGrounding(input: {
 	// A short clip with a few real words ("Lovable builds it for you") is still speech.
 	if (substantive(clip, SHORT_SPEECH_WORDS)) return { text: clip, basis: "clip", lowConfidence: false };
 	if (substantive(source, SHORT_SPEECH_WORDS)) return fromSource;
-	const ideaTitle = stripAspectRatio(input.ideaTitle ?? "");
+	const ideaTitle = contentTitle(input.ideaTitle);
 	const ideaSummary = (input.ideaSummary ?? "").trim();
 	const idea = [ideaTitle, ideaSummary].filter(Boolean).join(". ");
 	if (substantive(idea, 4)) {

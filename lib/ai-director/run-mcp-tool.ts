@@ -106,7 +106,7 @@ export async function invokeDirectorServerTool(
 			// Under the work gate like the agent loop's calls: one heavy job at a
 			// time in this tab, and in the guest's work list while it runs.
 			const { runExclusive, toolWorkClass } = await import("../browser-ai/work-gate");
-			const workClass = toolWorkClass(tool);
+			const workClass = toolWorkClass(tool, args);
 			const result = workClass
 				? await runExclusive(workClass, { priority: "interactive", label: tool }, (signal) => local.run(args, signal))
 				: await local.run(args);
@@ -402,7 +402,7 @@ async function renderOnScreen(tool: string, args: Record<string, unknown>): Prom
 	};
 	// The user is waiting on this: it goes ahead of relay and idle work.
 	const { runExclusive, toolWorkClass } = await import("../browser-ai/work-gate");
-	const workClass = toolWorkClass(editorTool);
+	const workClass = toolWorkClass(editorTool, args);
 	const result = workClass ? await runExclusive(workClass, { priority: "interactive", label: tool }, run) : await run();
 	const own = typeof result.note === "string" && result.note.trim() ? ` ${result.note.trim()}` : "";
 	return {
@@ -534,7 +534,7 @@ export async function runDirectorMcpTool(
 				// The guest's heavy tools (the picture model, the face compare) take
 				// the work gate like an account's: one at a time, and in the work list.
 				const { runExclusive, toolWorkClass } = await import("../browser-ai/work-gate");
-				const workClass = toolWorkClass(tool);
+				const workClass = toolWorkClass(tool, args);
 				// A caller that can stop the call (an agent outside the page) hands
 				// the gate its own signal as well; the chat's call is as it was.
 				const stop = opts.signal;
@@ -593,7 +593,7 @@ export async function runDirectorMcpTool(
 			if ("refused" in others) return { ok: false, summary: others.refused, detail: others.refused };
 			// The user is waiting on this: it goes ahead of relay and idle work.
 			const { runExclusive, toolWorkClass } = await import("../browser-ai/work-gate");
-			const workClass = toolWorkClass(tool);
+			const workClass = toolWorkClass(tool, args);
 			const progress: McpProgress = opts.onProgress ?? (() => {});
 			const ran = workClass
 				? await runExclusive(

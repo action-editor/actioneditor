@@ -388,6 +388,7 @@ async function transcribeAndPersist(opts: {
 		mediaType: opts.mediaType,
 		signal: opts.signal,
 		download: opts.download,
+		betweenChunks: letWaitingJobsRun,
 		...(opts.resume?.unit === "chunks"
 			? {
 					startChunk: opts.resume.startChunk,
@@ -478,6 +479,15 @@ async function transcribeAndPersist(opts: {
 	// Whisper's stock words over music or silence ("You") become no speech
 	// before the transcript is saved (lib/transcript/no-speech.ts).
 	return applyNoSpeechGuard(raw);
+}
+
+/**
+ * What a transcription does between two stretches of the file: on a machine, whatever waits for its
+ * browser has a turn (runWaitingJobs). A person's own tab goes straight on.
+ */
+async function letWaitingJobsRun(): Promise<void> {
+	const { runWaitingJobs } = await import("./mcp-relay-client");
+	await runWaitingJobs();
 }
 
 /** Result fields for a transcript the no-speech guard emptied. */
@@ -637,6 +647,7 @@ const sourceTranscribe: McpRelayHandler = async (args, onProgress, signal) => {
 			mediaType: mediaType as "video" | "audio",
 			totalDurationSec: manifest.totalDurationSec,
 			signal,
+			betweenChunks: letWaitingJobsRun,
 			resume:
 				resume?.unit === "parts"
 					? { partsDone: resume.startChunk, partsTotal: resume.chunksTotal, words: resume.words, language: resume.language }
@@ -1649,54 +1660,10 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 					source: copyHints.cta.source,
 				}
 			: undefined;
-	if (grounding.basis === "none" && pipelineId) {
-		try {
-			const { silentSlideshowTranscript } = await import(
-				"@/lib/pipeline/agent/silent-copy"
-			);
-			const { plannedSlidesFromGroup } = await import(
-				"@/lib/pipeline/agent/planned-slides"
-			);
-			const { normalizeBulkGenerate } = await import(
-				"@/lib/bulk-generate/types"
-			);
-			const cfgRes2 = await fetch("/api/pipeline-configs", {
-				credentials: "include",
-			});
-			if (cfgRes2.ok) {
-				const body = (await cfgRes2.json()) as {
-					configs?: Array<{
-						id: string;
-						generation_settings?: { bulkGenerate?: unknown };
-					}>;
-				};
-				const cfg = body.configs?.find((c) => c.id === pipelineId);
-				const bulk = normalizeBulkGenerate(
-					cfg?.generation_settings?.bulkGenerate as never,
-				);
-				const groupId = String(
-					(item.social_meta as { groupId?: string } | undefined)?.groupId ??
-						bulk.selectedGroupId ??
-						"",
-				);
-				const group = (bulk.groups ?? []).find((g) => g.id === groupId);
-				const seeded = silentSlideshowTranscript(
-					group ? plannedSlidesFromGroup(group) : [],
-					copyHints.cta.line,
-				);
-				if (seeded) {
-					transcript = seeded;
-					grounding = {
-						text: seeded,
-						basis: "idea",
-						lowConfidence: true,
-						note: "No transcript for this clip; the copy was written from its planned slides.",
-					};
-				}
-			}
-		} catch {
-			/* keep empty transcript */
-		}
+	if (grounding.basis === "none") {
+		const { slidesGrounding } = await import("@/lib/pipeline/agent/silent-copy");
+		grounding = slidesGrounding(socialRecord, bulkForClip.groups, copyHints.cta.line) ?? grounding;
+		transcript = grounding.text;
 	}
 	onProgress({
 		phase: "generating",
@@ -1745,12 +1712,8 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 	});
 
 	onProgress({ phase: "saving", message: "Saving…", progress: 95 });
-	const nextSocial: Record<string, unknown> = {
-		...((item.social_meta && typeof item.social_meta === "object"
-			? item.social_meta
-			: {}) as Record<string, unknown>),
-		...meta,
-	};
+	const { withAiCopy } = await import("@/lib/posting/copy");
+	const nextSocial = withAiCopy(social, meta as unknown as Record<string, unknown>, { platforms, clipTitle: item.clip_title as string | null });
 	await fetch("/api/pipeline-queue", {
 		method: "PATCH",
 		headers: { "Content-Type": "application/json" },
@@ -1849,17 +1812,20 @@ async function loadTemplateForRender(
 	// On a cloud render machine: the approved plugins this template's clips need, before anything is drawn.
 	await (await import("./plugins/cloud-render")).readyCloudRenderPlugins();
 	await hydrateTemplateMedia(onProgress);
-	if (!held) return { context, sessionReloaded: null };
 	const { useProjectStore } = await import(
 		"@/packages/actioneditor-editor/stores/project-store"
 	);
 	// A generation run's load is not the session's: the run puts its project back.
-	if (useProjectStore.getState().generationInProgress) return { context, sessionReloaded: null };
-	autoSaveManager.markProjectSaved();
-	noteSessionMatchesTemplate();
-	// The session's undo steps, saved with the template just before, come back with it.
-	await (await import("./editor-session-load")).restoreSavedEditHistory();
-	return { context, sessionReloaded: held.sessionId };
+	const reloaded = held && !useProjectStore.getState().generationInProgress ? held.sessionId : null;
+	if (reloaded) {
+		autoSaveManager.markProjectSaved();
+		noteSessionMatchesTemplate();
+		// The session's undo steps, saved with the template just before, come back with it.
+		await (await import("./editor-session-load")).restoreSavedEditHistory();
+	}
+	// A picture or scene that finished after the template was saved is drawn, not its empty block.
+	await (await import("./ai-recipe-jobs")).landFinishedAiRecipes();
+	return { context, sessionReloaded: reloaded };
 }
 
 const templateAuthor: McpRelayHandler = async (args, onProgress) => {
@@ -1949,6 +1915,7 @@ const templateAuthor: McpRelayHandler = async (args, onProgress) => {
 		format: formatSummary,
 		totalDuration: result.totalDuration,
 		elementCount: result.elementCount,
+		...(result.problems.length > 0 ? { problems: result.problems } : {}),
 		note: assignedPipelineId
 			? "Template saved and attached to the selected pipeline. Verify it with template_render_image (a render saves the template's open session first), or editor_render_preview for the project as it stands. Generate only when the user asks (generate_run)."
 			: "Template saved. Verify it with template_render_image (a render saves the template's open session first), or editor_render_preview for the project as it stands. Then assign it to its aspect ratio with pipeline_set_generate_section (bulkGenerate.templatesByRatio).",
@@ -2552,31 +2519,27 @@ const editorHistory: McpRelayHandler = async (args) => {
 };
 /**
  * Where an AI picture or video for a slide is made (lib/browser-ai/local-media-gate.ts).
- * "plate" means no work starts: the slide composes with a brand plate and the
- * note says what would fill it. `boxUp` is approximated by "signed in" here;
- * the existing cloud dispatch below decides the real box, and a guest never
- * reaches it.
+ * "plate" means no work starts, and the note says what would make it. `boxUp` is
+ * approximated by "signed in" here; the existing cloud dispatch below decides the
+ * real box, and a guest never reaches it.
  */
-async function localMediaPlate(
-	slot: "ai_image" | "ai_video",
-	args: Record<string, unknown>,
-): Promise<Record<string, unknown> | null> {
-	const [{ localMediaDecision }, { useSettingsStore }, { isWebGpuAvailable }, { isMobileBrowser }] =
-		await Promise.all([
-			import("@/lib/browser-ai/local-media-gate"),
-			import("../stores/settings-store"),
-			import("./browser-ai/gpu-arbitration"),
-			import("@/lib/device/mobile"),
-		]);
+async function localMediaFor(slot: "ai_image" | "ai_video", args: Record<string, unknown>) {
+	const [{ localMediaDecision }, { useSettingsStore }] = await Promise.all([
+		import("@/lib/browser-ai/local-media-gate"),
+		import("../stores/settings-store"),
+	]);
 	const signedIn = getEditorHost().compute.cloud;
-	const decision = localMediaDecision({
+	return localMediaDecision({
 		slot,
 		pref: useSettingsStore.getState().browserAi,
-		hasWebGPU: !isMobileBrowser() && (await isWebGpuAvailable().catch(() => false)),
 		signedIn,
 		boxUp: signedIn,
 		forceLocal: args.mode === "local",
 	});
+}
+/** The answer for a picture nothing here can draw: a brand plate the slide composes with, and what would fill it. */
+async function imagePlate(args: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+	const decision = await localMediaFor("ai_image", args);
 	if (decision.run !== "plate") return null;
 	const [{ fallbackPlateFor }, { usePipelineBrandGuideStore }] = await Promise.all([
 		import("@/lib/template/components/media-value"),
@@ -2586,15 +2549,16 @@ async function localMediaPlate(
 		ok: true,
 		pending: true,
 		plate: true,
-		url: fallbackPlateFor(slot, usePipelineBrandGuideStore.getState().effective ?? null),
+		url: fallbackPlateFor("ai_image", usePipelineBrandGuideStore.getState().effective ?? null),
 		note: decision.note,
 	};
 }
 // Compose and generate hand off to the GPU box, so these report progress.
 const editorAiScene: McpRelayHandler = async (args, onProgress) => {
 	if (args.op === "create") {
-		const plate = await localMediaPlate("ai_video", args);
-		if (plate) return plate;
+		// Said as a refusal: "ok" with a stand-in picture read as a scene on its way.
+		const { run, note } = await localMediaFor("ai_video", args);
+		if (run === "plate") throw new Error(`No scene was added: AI videos on this device are turned off (Settings → AI Models). ${note}`);
 	}
 	const ops = await import("./mcp-editor-ops");
 	return ops.editorAiScene(args, onProgress);
@@ -2708,7 +2672,7 @@ const editorComposeImage: McpRelayHandler = async (args, onProgress, signal) => 
 const editorGenerateImage: McpRelayHandler = async (args, onProgress, signal) => {
 	const machine = await onOwnMachine("editor_generate_image", args, onProgress, signal);
 	if (machine) return machine;
-	const plate = await localMediaPlate("ai_image", args);
+	const plate = await imagePlate(args);
 	if (plate) return plate;
 	const ops = await import("./mcp-editor-ops");
 	const context = buildImageRenderContext();
@@ -3326,8 +3290,9 @@ const editorSetMotion: McpRelayHandler = async (args) => {
 			: args.motion && typeof args.motion === "object"
 				? (args.motion as Partial<MotionSpec>)
 				: {};
-	const { applyMotionToClip } = await import("../editor/motion/apply-motion");
+	const { applyMotionToClip, inPlaceOptions } = await import("../editor/motion/apply-motion");
 	return applyMotionToClip(clipId, motion, {
+		...inPlaceOptions(clipId, typeof motion === "object" ? Object.keys(motion) : []),
 		...(isLook(args.look) ? { look: args.look } : {}),
 		...(typeof args.kind === "string" && args.kind ? { kind: args.kind } : {}),
 		...(typeof args.soundsEnabled === "boolean"

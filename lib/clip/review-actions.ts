@@ -7,12 +7,12 @@
 
 import { type PostCopy, writeCopy } from "@/lib/posting/copy";
 import { canScheduleFlag } from "@/lib/posting/can-schedule";
+import type { PublishSettings } from "@/lib/posting/pipeline-settings";
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 import type {
 	EditablePost,
 	SocialAccount,
 	DefaultPublishingProfile,
-	PlatformSettings,
 	RequiredTextRuleLite,
 } from "@/app/(workspace)/workspace/media/components/review-card";
 import type { ClipWord } from "@/app/(workspace)/workspace/media/components/clip-transcript-editor";
@@ -77,7 +77,6 @@ export function queueItemToEditablePost(item: ReviewQueueItem): EditablePost {
 			(firstPlatform?.tags || firstVersion?.tags)
 				?.map((t) => `#${t.replace(/^#/, "")}`)
 				.join(" ") || "",
-		platformSettings: (meta.platform_settings || {}) as PlatformSettings,
 		_queueItem: item as Record<string, unknown>,
 	};
 }
@@ -396,70 +395,38 @@ export async function fetchSocialAccounts(pipelineId?: string | null): Promise<S
 	}
 }
 
-/** Fetch the pipeline's default publishing profiles from its generation settings. */
-export async function fetchDefaultPublishingProfiles(
-	pipelineId?: string | null,
-): Promise<DefaultPublishingProfile[]> {
-	try {
-		const res = await fetch("/api/pipeline-configs", { credentials: "include" });
-		if (!res.ok) return [];
-		const { configs } = (await res.json()) as {
-			configs: Array<{ id: string; generation_settings?: Record<string, unknown> }>;
-		};
-		const cfg = configs.find((c) => c.id === pipelineId) ?? configs[0];
-		const profiles = cfg?.generation_settings?.defaultPublishingProfiles;
-		return Array.isArray(profiles) ? (profiles as DefaultPublishingProfile[]) : [];
-	} catch (err) {
-		console.warn("[review-actions] Failed to load default publishing profiles:", err);
-		return [];
-	}
+/** What the review card needs from the pipeline a post belongs to. */
+export interface ReviewPipelineSettings {
+	/** The accounts to pick for a post that has none saved. */
+	profiles: DefaultPublishingProfile[];
+	/** What its accounts post with unless the post says otherwise. */
+	publishSettings: PublishSettings | null;
+	/** To warn, without blocking, when someone edits out text that is required. */
+	requiredTextRules: RequiredTextRuleLite[];
 }
 
-/**
- * Fetch the pipeline's per-platform publishing defaults from its generation
- * settings. These apply to every account of a platform (unless overridden by a
- * per-account default publishing profile).
- */
-export async function fetchPlatformPublishingDefaults(
-	pipelineId?: string | null,
-): Promise<Record<string, Record<string, unknown>>> {
-	try {
-		const res = await fetch("/api/pipeline-configs", { credentials: "include" });
-		if (!res.ok) return {};
-		const { configs } = (await res.json()) as {
-			configs: Array<{ id: string; generation_settings?: Record<string, unknown> }>;
-		};
-		const cfg = configs.find((c) => c.id === pipelineId) ?? configs[0];
-		const defaults = cfg?.generation_settings?.platformPublishingDefaults;
-		return defaults && typeof defaults === "object"
-			? (defaults as Record<string, Record<string, unknown>>)
-			: {};
-	} catch (err) {
-		console.warn("[review-actions] Failed to load platform publishing defaults:", err);
-		return {};
-	}
-}
+export const NO_PIPELINE_SETTINGS: ReviewPipelineSettings = { profiles: [], publishSettings: null, requiredTextRules: [] };
 
-/**
- * Fetch the pipeline's required-text rules from its generation settings, used to
- * warn (non-blocking) in review when a user edits out text that was required.
- */
-export async function fetchRequiredTextRules(
-	pipelineId?: string | null,
-): Promise<RequiredTextRuleLite[]> {
+/** The settings of the post's own pipeline. Never another one's: they decide where and how a post goes out. */
+export async function fetchReviewPipelineSettings(pipelineId?: string | null): Promise<ReviewPipelineSettings> {
+	if (!pipelineId) return NO_PIPELINE_SETTINGS;
 	try {
 		const res = await fetch("/api/pipeline-configs", { credentials: "include" });
-		if (!res.ok) return [];
+		if (!res.ok) return NO_PIPELINE_SETTINGS;
 		const { configs } = (await res.json()) as {
 			configs: Array<{ id: string; generation_settings?: Record<string, unknown> }>;
 		};
-		const cfg = configs.find((c) => c.id === pipelineId) ?? configs[0];
-		const requiredText = cfg?.generation_settings?.requiredText as
-			| { rules?: RequiredTextRuleLite[] }
-			| undefined;
-		return Array.isArray(requiredText?.rules) ? requiredText.rules : [];
+		const settings = configs.find((c) => c.id === pipelineId)?.generation_settings;
+		if (!settings) return NO_PIPELINE_SETTINGS;
+		const profiles = settings.defaultPublishingProfiles;
+		const rules = (settings.requiredText as { rules?: unknown } | undefined)?.rules;
+		return {
+			profiles: Array.isArray(profiles) ? (profiles as DefaultPublishingProfile[]) : [],
+			publishSettings: settings as PublishSettings,
+			requiredTextRules: Array.isArray(rules) ? (rules as RequiredTextRuleLite[]) : [],
+		};
 	} catch (err) {
-		console.warn("[review-actions] Failed to load required text rules:", err);
-		return [];
+		console.warn("[review-actions] Failed to load the pipeline's settings:", err);
+		return NO_PIPELINE_SETTINGS;
 	}
 }

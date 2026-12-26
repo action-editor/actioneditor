@@ -269,23 +269,67 @@ export async function detectLanguage(asr, audio16k) {
 	}
 }
 
+/** The longest phrase, in words, that Whisper is seen to loop on. */
+const LOOP_PHRASE = 8;
+
+/** How many words up to and with `texts[last]` are one phrase of `size` words, back to back. */
+function repeated(texts, last, size) {
+	let n = 0;
+	while (last - n - size >= 0 && texts[last - n] === texts[last - n - size]) n++;
+	return n ? n + size : 0;
+}
+
 /**
- * Whisper sometimes loops on one sound at the end of a chunk ("ँँँँ…"). Cut a
- * word at a run of six of the same character, and stop at the sixth time the
- * same word comes back to back.
+ * Whisper sometimes loops on one sound at the end of a chunk ("ँँँँ…"), or on
+ * a phrase. Cut a word at a run of six of the same character, and stop at the
+ * sixth time the same word or phrase comes back to back.
  */
 export function dropRepeatLoops(words) {
 	const out = [];
-	let same = 0;
+	const texts = [];
 	for (const w of words) {
 		const text = String(w.text).replace(/(.)\1{5,}/gu, "$1");
 		if (!text.trim()) continue;
-		const prev = out[out.length - 1];
-		same = prev && prev.text === text ? same + 1 : 0;
-		if (same >= 5) continue;
 		out.push({ ...w, text });
+		texts.push(text);
+		for (let size = 1; size <= LOOP_PHRASE; size++) {
+			if (repeated(texts, texts.length - 1, size) < size * 6) continue;
+			out.length -= size;
+			texts.length -= size;
+			break;
+		}
 	}
 	return out;
+}
+
+/**
+ * Welsh's commonest words. Whisper takes some British English for Welsh: whole minutes of clear
+ * speech came back in it, going round and round, also when it was told that the speech is English.
+ */
+const WELSH_WORDS = new Set(
+	"yn yr wedi rydw rydyn felly gweithio gwybod gwaith gweld gwrdd gyda gyfer ymweld ymlaen yma llywodraeth weinidog".split(" "),
+);
+/** "mae'n", "i'r", "o'r", "i'w": no English word ends like that. */
+const WELSH_ENDING = /\p{L}'[nrw]$/u;
+/** What keptEnglish() may not write. "Y" and "Mae" are Welsh too, but English has them as a letter and a name. */
+const WELSH_TOKENS = [...WELSH_WORDS, "y", "mae"].flatMap((word) => [` ${word}`, ` ${word[0].toUpperCase()}${word.slice(1)}`]).concat("'n", "'r", "'w", "'i", "'u");
+
+/**
+ * How many of the words are not to be believed: those of a phrase that comes back to back four times
+ * or more, and the Welsh ones (three at least) where the speech should be English.
+ */
+export function doubtfulWords(words, language) {
+	const texts = words.map((w) => String(w.text).toLowerCase().replace(/\u2019/g, "'").replace(/[^\p{L}\p{M}\p{N}']+/gu, ""));
+	const doubtful = new Set();
+	texts.forEach((_, i) => {
+		for (let size = 1; size <= LOOP_PHRASE; size++) {
+			const run = repeated(texts, i, size);
+			for (let k = 0; run >= Math.max(LOOP_PHRASE, size * 4) && k < run; k++) doubtful.add(i - k);
+		}
+	});
+	const welsh = language === "en" ? texts.flatMap((text, i) => (WELSH_WORDS.has(text) || WELSH_ENDING.test(text) ? [i] : [])) : [];
+	if (welsh.length >= 3) for (const i of welsh) doubtful.add(i);
+	return doubtful.size;
 }
 
 /**
@@ -371,15 +415,44 @@ function parseResult(result) {
 }
 
 /**
- * Word timestamps for 16 kHz mono samples, in the language asked or the one
- * Whisper hears. Chinese, Japanese and Thai words come one per character or
- * token (they have no spaces to split on); the result's `language` says which
- * was used, so the caption builder knows not to join them with spaces.
+ * Said to come just before the audio when it is heard a second time. One that sounds like the start
+ * of a talk had Whisper make up a talk over noise; a Chinese one like this it only said over and over.
  */
-export async function transcribeWords(asr, audio16k, opts = {}) {
-	const multilingual = isMultilingual(asr);
-	let language = multilingual ? whisperLanguageCode(opts.language) : "en";
-	if (multilingual && !language) language = (await detectLanguage(asr, audio16k)) || "en";
+const ENGLISH_CUE = "This is a recording in English, and all of it is in English.";
+
+/**
+ * The same Whisper, kept in English: told that the cue was said just before the audio (its
+ * <|startofprev|>), and not let write Welsh, for the cue alone did not hold every voice.
+ * `asr` itself stays as it is: another hearing may be under way.
+ */
+function keptEnglish(asr) {
+	const encode = (text) => asr.tokenizer.encode(text, { add_special_tokens: false });
+	const before = [...encode("<|startofprev|>"), ...encode(` ${ENGLISH_CUE}`)];
+	const { generate, _extract_token_timestamps: timeTokens } = asr.model;
+	const model = Object.create(asr.model, {
+		generate: {
+			value(options) {
+				const start = this._retrieve_init_tokens(this._prepare_generation_config(null, options));
+				return generate.call(this, { ...options, decoder_input_ids: [...before, ...start], bad_words_ids: WELSH_TOKENS.map(encode) });
+			},
+		},
+		_extract_token_timestamps: {
+			// It takes the cue for words it heard: off again before they are timed.
+			value(out, ...rest) {
+				out.sequences = out.sequences.slice(null, [before.length, null]);
+				// The first step read the cue and the start tokens at once; each later step one new token.
+				const [first, ...steps] = out.cross_attentions;
+				out.cross_attentions = [first.map((layer) => layer.slice(null, null, [before.length, null], null)), ...steps];
+				return timeTokens.call(this, out, ...rest);
+			},
+		},
+	});
+	const pipeline = Object.create(asr, { model: { value: model } });
+	return (...args) => asr._call.apply(pipeline, args);
+}
+
+/** One hearing of the audio in one language, by `asr` or by keptEnglish(asr). */
+async function hear(asr, audio16k, language, multilingual, listen = asr) {
 	const tok = asr.tokenizer;
 	const combine = tok.combineTokensIntoWords;
 	if (multilingual && typeof combine === "function") {
@@ -393,18 +466,49 @@ export async function transcribeWords(asr, audio16k, opts = {}) {
 	}
 	const lang = multilingual ? { language, task: "transcribe" } : {};
 	try {
-		let parsed = parseResult(
-			await asr(audio16k, { return_timestamps: "word", chunk_length_s: 29, stride_length_s: 5, sampling_rate: 16000, ...lang }),
+		const parsed = parseResult(
+			await listen(audio16k, { return_timestamps: "word", chunk_length_s: 29, stride_length_s: 5, sampling_rate: 16000, ...lang }),
 		);
-		if (!parsed.words.length) {
-			try {
-				parsed = parseResult(await asr(audio16k, { return_timestamps: "word", sampling_rate: 16000, ...lang }));
-			} catch (_) {
-				/* keep the first result */
-			}
+		if (parsed.words.length) return parsed;
+		try {
+			return parseResult(await listen(audio16k, { return_timestamps: "word", sampling_rate: 16000, ...lang }));
+		} catch (_) {
+			return parsed;
 		}
-		return { text: parsed.text, words: dropRepeatLoops(parsed.words), language };
 	} finally {
 		if (multilingual && typeof combine === "function") tok.combineTokensIntoWords = combine;
 	}
+}
+
+/**
+ * Word timestamps for 16 kHz mono samples, in the language asked or the one
+ * Whisper hears. Chinese, Japanese and Thai words come one per character or
+ * token (they have no spaces to split on); the result's `language` says which
+ * was used, so the caption builder knows not to join them with spaces.
+ *
+ * English that comes back in Welsh or in a loop is heard once more, kept in
+ * English, and the better of the two hearings stays.
+ */
+export async function transcribeWords(asr, audio16k, opts = {}) {
+	const multilingual = isMultilingual(asr);
+	let language = multilingual ? whisperLanguageCode(opts.language) : "en";
+	if (multilingual && !language) language = (await detectLanguage(asr, audio16k)) || "en";
+	let heard = await hear(asr, audio16k, language, multilingual);
+	// Nothing in the app asks for Welsh: it is Whisper's guess, from this piece or an earlier one.
+	const english = multilingual && (language === "en" || language === "cy");
+	const doubt = english ? doubtfulWords(heard.words, language) : 0;
+	if (doubt > 0) {
+		try {
+			const again = await hear(asr, audio16k, "en", true, keptEnglish(asr));
+			// Over music or silence it may hand the cue back: that is no hearing.
+			const echo = again.text.includes("This is a recording in English");
+			if (again.words.length && !echo && doubtfulWords(again.words, "en") < doubt) {
+				heard = again;
+				language = "en";
+			}
+		} catch (e) {
+			console.warn("[STT] could not hear a doubtful piece again:", (e && e.message) || e);
+		}
+	}
+	return { text: heard.text, words: dropRepeatLoops(heard.words), language };
 }

@@ -32,6 +32,7 @@ import {
 	TRANSCRIBE_STALE_AFTER_MS,
 	LLM_STALE_AFTER_MS,
 } from "../lib/mcp/job-staleness";
+import { mayRunAgain } from "../lib/mcp/retry-chain";
 import { isRetryableBrowserError } from "../lib/mcp/retryable";
 import { editorTools } from "../lib/mcp/tools/editor";
 import { generationTools } from "../lib/mcp/tools/generation";
@@ -273,10 +274,13 @@ test("a job whose worker Chrome went away retries; a content error does not", ()
 	// The pending sweep is the retry, bounded by attempts and __retried.
 	const pending = read("app/api/worker/pending/route.ts");
 	assert.ok(
-		/\.lt\("attempts", CONTAINER_MAX_RETRIES\)[\s\S]{0,600}args\.__retried !== true && isRetryableBrowserError/.test(pending),
+		/\.lt\("attempts", CONTAINER_MAX_RETRIES\)[\s\S]{0,600}\.filter\(\(j\) => mayRunAgain\(/.test(pending),
 		"errored jobs are re-enqueued once, only for retryable errors",
 	);
-	assert.ok(!/generate_social_meta/.test(pending.slice(pending.indexOf("const errored"), pending.indexOf("const errored") + 400)));
+	const social = { tool: "generate_social_meta", status: "error", error: "Target page, context or browser has been closed", args: {}, attempts: 0 };
+	assert.equal(mayRunAgain(social), true);
+	assert.equal(mayRunAgain({ ...social, attempts: 1 }), false);
+	assert.equal(mayRunAgain({ ...social, error: "queueItemId is required" }), false);
 });
 
 test("and the stale tab takes itself out of the rotation", () => {
@@ -369,7 +373,7 @@ test("a stale worker recycles itself instead of holding the slot", () => {
 
 	const controller = read("workers/ai-image-video/src/controller.mjs");
 	assert.ok(
-		/if \(!u\.stalled\) continue;[\s\S]{0,400}pool\.close\(u\.userId\)/.test(
+		/if \(!u\.stalled\) continue;[\s\S]{0,800}pool\.close\(u\.userId\)/.test(
 			controller,
 		),
 		"which the drain loop answers by replacing that context, not by adding a second one",

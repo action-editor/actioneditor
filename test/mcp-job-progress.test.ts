@@ -5,6 +5,8 @@ import {
 	isMcpJobCancelled,
 	MCP_JOB_CANCELLED,
 } from "../lib/mcp/job-cancel";
+import { jobIsOver } from "../lib/job/poll";
+import { mayRunAgain } from "../lib/mcp/retry-chain";
 import {
 	estimateJobProgress,
 	isSamplerProgress,
@@ -260,8 +262,12 @@ test("the owner can cancel a pending job before a box claims it", () => {
 		"packages/actioneditor-editor/editor/use-mcp-job-progress.ts",
 		"utf8",
 	);
-	assert.match(hook, /json.done \|\| json.failed/);
+	assert.match(hook, /const over = jobIsOver\(json\);/);
 	assert.match(hook, /clearInterval\(t\)/);
+	// A cancelled job is over at once: nothing runs it again, so its poller stops.
+	const cancelled = { tool: "editor_generate_image", status: "error", error: MCP_JOB_CANCELLED, args: {}, attempts: 0 };
+	assert.equal(mayRunAgain(cancelled), false);
+	assert.equal(jobIsOver({ status: "error", failed: true, retrying: false }), true);
 });
 
 test("a language job's assign stamp says Qwen, not Wan", () => {

@@ -11,14 +11,18 @@
  * then the first platform's, then the clip title. Required text is put back
  * exactly once whatever was saved. The title is never empty.
  *
+ * Settings (privacy, post type…) have one order whenever the item was written:
+ * lib/posting/copy.ts `resolveSettings`.
+ *
  * Pure. test/posting-highlevel-payload-golden.test.ts pins what it produces.
  */
 
 import { applyRulesToPost, hashtagStringToList, type RequiredTextRule } from "@/lib/posting/required-text-rules";
-import { toHashtag, truncateAtWord } from "@/lib/social/copy-text";
-import { copyIsCurrent, readCopy, resolveCopy } from "./copy";
+import { contentTitle, toHashtag, truncateAtWord } from "@/lib/social/copy-text";
+import { copyIsCurrent, readCopy, resolveCopy, resolveSettings } from "./copy";
+import { accountPublishSettings, type PublishSettings } from "./pipeline-settings";
 import { postKindOf, postMediaUrl } from "./post-kind";
-import type { PostMedia, ResolvedPost } from "./types";
+import { normalizePlatform, type PostMedia, type ResolvedPost } from "./types";
 
 /** The fields of a pipeline_queue row a post is resolved from. */
 export interface PostSourceItem {
@@ -43,6 +47,8 @@ export interface ResolvePostOptions {
 	 * reviewer saved.
 	 */
 	requiredTextRules?: readonly RequiredTextRule[];
+	/** The Publish settings of the item's pipeline (./pipeline-settings.ts loadPublishSettings). */
+	publishSettings?: PublishSettings | null;
 	/** Called with the rule texts that had to be put back. */
 	onReadded?: (texts: string[]) => void;
 }
@@ -111,6 +117,8 @@ export function resolvePost(
 
 	const kind = postKindOf(item);
 	const mediaUrl = postMediaUrl(item);
+	/** Stands in for copy nobody wrote. Never the name the app gave the video ("row 3 · 9:16"). */
+	const videoTitle = contentTitle(item.clip_title);
 	const matchedPlatformMeta = platforms.find((p) => p.platform === platform) ?? platforms[0];
 	const accountVariant = localAccountId
 		? (meta.account_variants as Record<string, AccountVariant> | undefined)?.[localAccountId]
@@ -118,15 +126,22 @@ export function resolvePost(
 
 	let summary: string;
 	let hashtags: string[];
-	let accountPlatformSettings = { ...(platformSettings[platform] || {}) };
 
-	const layered = copyIsCurrent(meta) ? resolveCopy(readCopy(meta), platform, localAccountId) : null;
+	const copy = readCopy(meta);
+	const layered = copyIsCurrent(meta) ? resolveCopy(copy, platform, localAccountId) : null;
+
+	const platformLayer = copy.platforms?.[normalizePlatform(platform)];
+	const accountSettings = localAccountId ? copy.accounts?.[localAccountId]?.settings : undefined;
+	const accountPlatformSettings = resolveSettings(
+		platform,
+		{ ...platformLayer, settings: { ...platformSettings[platform], ...platformLayer?.settings } },
+		layered ? accountSettings : (accountOverride?.settings ?? accountSettings),
+		accountPublishSettings(opts?.publishSettings, platform, localAccountId),
+	);
 
 	if (layered) {
-		summary = layered.caption || item.clip_title || "";
+		summary = layered.caption || videoTitle;
 		hashtags = hashtagTokens(layered.hashtags);
-		// `per_account` is only a mirror of the copy now (writeCopy): the copy's settings win.
-		accountPlatformSettings = { ...accountPlatformSettings, ...layered.settings };
 		// The title is text: the layers say it. A settings title AI copy wrote
 		// before (platform_settings.youtube.title) must not override a reviewer's.
 		if (layered.title) accountPlatformSettings.title = layered.title;
@@ -135,12 +150,9 @@ export function resolvePost(
 		summary = accountOverride.content;
 		// A reviewer's "#a #b" (or "a, b") string: one hashtag per token.
 		hashtags = accountOverride.hashtags ? hashtagTokens(hashtagStringToList(accountOverride.hashtags)) : [];
-		if (accountOverride.settings) {
-			accountPlatformSettings = { ...accountPlatformSettings, ...accountOverride.settings };
-		}
 	} else if (accountVariant && (accountVariant.description || accountVariant.tags?.length)) {
 		// Already has this account's required text merged.
-		summary = accountVariant.description || item.clip_title || "";
+		summary = accountVariant.description || videoTitle;
 		hashtags = hashtagTokens(accountVariant.tags || []);
 	} else {
 		const platformMeta = platforms.find((p) => p.platform === platform);
@@ -148,10 +160,10 @@ export function resolvePost(
 		const fallbackVersion = fallbackPlatform?.versions?.[0];
 
 		if (platformMeta) {
-			summary = platformMeta.description || platformMeta.versions?.[0]?.description || item.clip_title || "";
+			summary = platformMeta.description || platformMeta.versions?.[0]?.description || videoTitle;
 			hashtags = hashtagTokens(platformMeta.tags || platformMeta.versions?.[0]?.tags || []);
 		} else {
-			summary = fallbackPlatform?.description || fallbackVersion?.description || item.clip_title || "";
+			summary = fallbackPlatform?.description || fallbackVersion?.description || videoTitle;
 			hashtags = hashtagTokens(fallbackPlatform?.tags || fallbackVersion?.tags || []);
 		}
 	}
@@ -198,7 +210,7 @@ export function resolvePost(
 		postTitleOverride ||
 		((accountPlatformSettings.title as string) || "").trim() ||
 		generatedTitle ||
-		item.clip_title ||
+		videoTitle ||
 		firstLineTitle(summary) ||
 		"New post";
 

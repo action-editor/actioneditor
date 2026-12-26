@@ -214,11 +214,9 @@ async function runStt(audioData, sampleRate, language) {
 
 	// audioData is a Float32Array of mono 16kHz samples (decoded on the main thread)
 	if (audioData instanceof Float32Array && sampleRate) {
-		const heard = await sttMod.transcribeWords(pipe, audioData, { language });
-		if (!heard.words.length) {
-			throw new Error("Whisper returned no word timestamps");
-		}
-		return heard;
+		// No words is an answer (a minute of music, a silent clip), as on the page: thrown here, one
+		// such minute ended the whole file's transcription.
+		return sttMod.transcribeWords(pipe, audioData, { language });
 	}
 
 	// Legacy fallback: audioData is a Blob

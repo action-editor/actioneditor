@@ -8,6 +8,7 @@
  * the editor, the headless worker, and a test.
  */
 
+import { type FaceLookOptions, wideEnoughFor } from "../ai/face-looks";
 import {
   buildPyramid,
   consensusMotion,
@@ -16,6 +17,14 @@ import {
   toGray,
   trackPoints,
 } from "./optical-flow";
+
+/**
+ * How far a face can be from where it was a moment ago, in its own widths: a head moves a fraction of
+ * that between two frames, and somebody sitting beside them starts at two.
+ */
+const REACH_FACES = 1.5;
+/** A face this wide, as a share of the frame's long side, is one the shot is of, not somebody in the background. */
+const MAIN_FACE_SHARE = 0.1;
 
 export interface Point {
   x: number;
@@ -61,7 +70,8 @@ export interface TrackedFaceBox {
  * MediaPipe provider (or on `ImageBitmap` existing).
  */
 export interface TrackingFaceDetector {
-  detectInFrame(frame: FramePixels): Promise<TrackedFaceBox[]>;
+  /** `options.near` is the tracked face as it was last seen: most frames need no look anywhere else (ai/face-looks.ts). */
+  detectInFrame(frame: FramePixels, options?: FaceLookOptions): Promise<TrackedFaceBox[]>;
 }
 
 export type TrackingAlgorithm = "optical-flow" | "face";
@@ -476,6 +486,8 @@ export class MotionTrackingEngine {
    *
    * The detector returns every face, so the one nearest the previous position
    * wins — otherwise a second person entering the shot would steal the track.
+   * When the tracked one is not found for a moment (a turned head, a hand in
+   * front of it), nobody else takes their place: the position holds.
    */
   private async trackFaces(
     job: TrackingJob,
@@ -494,6 +506,10 @@ export class MotionTrackingEngine {
       y: job.region.y + job.region.height / 2,
     };
     let baseWidth = 0;
+    /** The tracked face as last seen, and the frames it has not been found on since. */
+    let last: TrackedFaceBox | null = null;
+    let missed = 0;
+    const second = Math.max(1, Math.round(job.options.frameRate ?? 30));
 
     for (let frame = startFrame; frame <= endFrame; frame++) {
       if (this.isAbandoned(job.id)) return null;
@@ -501,13 +517,30 @@ export class MotionTrackingEngine {
       const pixels = await frameSource.getFrame(frame);
       if (!pixels) break;
 
-      const faces = await detector.detectInFrame(pixels);
+      const faces = await detector.detectInFrame(
+        pixels,
+        last
+          ? {
+              near: last,
+              // Away for longer, they are looked for in the whole frame now and then.
+              elsewhere: missed % Math.ceil(second / 5) === 0,
+              far: missed % second === 0,
+            }
+          : undefined,
+      );
+      const longSide = Math.max(pixels.width, pixels.height);
       let best: TrackedFaceBox | null = null;
       let bestDistance = Number.POSITIVE_INFINITY;
       for (const face of faces) {
         const cx = face.x + face.width / 2;
         const cy = face.y + face.height / 2;
         const d = Math.hypot(cx - expected.x, cy - expected.y);
+        if (last && !wideEnoughFor(face, last)) {
+          // Somebody further back, unless the shot has changed and this is a face in its own right.
+          if (missed < second || face.width < longSide * MAIN_FACE_SHARE) continue;
+        }
+        // Somebody beside them.
+        if (last && missed < second && d > last.width * REACH_FACES) continue;
         if (d < bestDistance) {
           bestDistance = d;
           best = face;
@@ -515,6 +548,7 @@ export class MotionTrackingEngine {
       }
 
       if (!best) {
+        missed++;
         // No face this frame — hold the last position at zero confidence so the
         // caller sees a gap instead of a jump.
         if (keyframes.length > 0) {
@@ -556,6 +590,8 @@ export class MotionTrackingEngine {
       }
 
       expected = position;
+      last = best;
+      missed = 0;
       this.reportProgress(job, frame - startFrame, total);
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
@@ -582,6 +618,10 @@ export class MotionTrackingEngine {
       return data;
     }
     return undefined;
+  }
+
+  getTrack(trackId: string): TrackingData | undefined {
+    return this.trackingData.get(trackId);
   }
 
   getTrackingDataForClip(clipId: string): TrackingData[] {

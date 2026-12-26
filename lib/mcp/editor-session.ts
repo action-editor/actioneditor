@@ -51,11 +51,25 @@ export const DEVICE_PRESENCE_WINDOW_MS = 5 * 60_000;
 export const WORKER_USER_AGENT = "salad-headless-worker";
 
 /**
+ * Tools of other groups that read or change the open project. Each takes `sessionId` as every
+ * editor_* tool does (lib/mcp/tools/editor/shared.ts sessionIdProp). Without the session on it, a
+ * tour or an avatar's scene was built in whichever page took the call: it answered ok, and the edit
+ * the AI app had open got nothing (2026-12-26).
+ */
+const OPEN_PROJECT_TOOLS: ReadonlySet<string> = new Set([
+	"set_build_tour",
+	"avatar_assemble_in_editor",
+	"template_component_insert",
+	"template_component_save",
+]);
+
+/**
  * Tools that operate on the live in-browser editor project. `editor_begin`
  * and `editor_open` are deliberately absent: they start a session, so any
  * available tab may take them (including after the previous tab died).
  */
 export function isEditorSessionTool(tool: string): boolean {
+	if (OPEN_PROJECT_TOOLS.has(tool)) return true;
 	if (
 		!tool.startsWith("editor_") ||
 		tool === "editor_begin" ||
@@ -632,7 +646,7 @@ export interface ResolvedEditorSession {
 }
 
 /**
- * Decide which session an `editor_*` call belongs to.
+ * Decide which session an `editor_*` call (or one of {@link OPEN_PROJECT_TOOLS}) belongs to.
  *
  * The order matters, and each step is the answer to a way the old
  * newest-job-wins pin got it wrong:

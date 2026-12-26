@@ -10,6 +10,7 @@ import type {
 	SceneClip,
 } from "@actioneditor/core";
 import {
+	CYCLE_ACTIONS,
 	DEFAULT_OBJECT_TRANSFORM_3D,
 	DEFAULT_SCENE_CAMERA,
 	DEFAULT_SCENE_LIGHTS,
@@ -494,17 +495,22 @@ export async function editorAddObject3d(args: Record<string, unknown>) {
 		if (!existing) throw new Error(`No 3D object "${clipId}".`);
 
 		const name = requireStr(args.action, "action", "action");
+		if (existing.source.kind === "primitive") {
+			throw new Error(`"${clipId}" is a plain ${existing.source.primitive}: it has no limbs to move. Animate it with editor_set_keyframes.`);
+		}
 		const available = existing.rigging?.actions ?? [];
 		const clipNames = existing.rigging?.clipNames ?? [];
-		// Rigging is filled in once the asset has loaded, so an empty list means
-		// "not measured yet", not "cannot move" — only reject a known miss.
+		// Rigging is filled in once the asset has loaded: with none there, what it can do is not known yet.
 		if (
-			available.length + clipNames.length > 0 &&
+			existing.rigging &&
 			!available.includes(name) &&
 			!clipNames.some((clip) => clip.toLowerCase() === name.toLowerCase())
 		) {
+			const all = [...available, ...clipNames];
 			throw new Error(
-				`"${name}" is not something this rig can do. It has: ${[...available, ...clipNames].join(", ")}.`,
+				all.length > 0
+					? `"${name}" is not something this rig can do. It has: ${all.join(", ")}.`
+					: `This model cannot do "${name}": its file has no animation, and only a .vrm has the skeleton the built-in moves need. Use a .vrm character, or a .glb with its own animation.`,
 			);
 		}
 
@@ -530,13 +536,13 @@ export async function editorAddObject3d(args: Record<string, unknown>) {
 			clipName: name,
 			start: Math.max(0, num(args.start, existing.startTime)),
 			duration,
-			// A locomotion cycle has to repeat to cover ground, and an
-			// open-ended action has nothing to stop it; a timed one-shot like a
-			// wave plays once and holds.
+			// A cycle has to repeat to cover its window, and an open-ended action
+			// has nothing to stop it; a timed one-shot like a wave plays once and
+			// holds.
 			loop:
 				typeof args.loop === "boolean"
 					? args.loop
-					: to !== undefined || duration === undefined,
+					: to !== undefined || duration === undefined || CYCLE_ACTIONS.has(name),
 			...(to ? { from: { x: from.x, z: from.z }, to } : {}),
 		});
 		if (!updated) throw new Error("Could not queue the action");
@@ -551,7 +557,7 @@ export async function editorAddObject3d(args: Record<string, unknown>) {
 			actions: updated.actions,
 			nextStep: to
 				? "The walk cycle is in place and the root slides along the path, so check the pace with editor_render_preview at a couple of times."
-				: "Render a frame inside the action's window with editor_render_preview — a rig without a matching clip keeps standing rather than erroring.",
+				: "Render a frame inside the action's window with editor_render_preview. A model that had not loaded yet may turn out to have no such move: it then stands still, and op:'list' shows what it has.",
 		};
 	}
 

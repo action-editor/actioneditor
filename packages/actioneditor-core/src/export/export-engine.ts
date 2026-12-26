@@ -1,3 +1,4 @@
+import type { AudioCodec } from "mediabunny";
 import type { Project } from "../types/project";
 import type {
   VideoExportSettings,
@@ -88,6 +89,8 @@ import {
   type ExportChunkStore,
 } from "./export-chunk-store";
 import { measureAacPrimingSamples } from "./audio-encoder-delay";
+import { chooseSoundCodec, soundBitrates } from "./sound-codec";
+import { browserEncodesAac, ensureAacEncoder } from "../media/aac-encoder";
 import { readClipSpeed } from "../audio/clip-audio-params";
 import { hasVariableSpeed } from "../audio/playback-rate-schedule";
 import { getSpeedEngine } from "../video/speed-engine";
@@ -285,10 +288,10 @@ export class ExportEngine {
   private renderMode: "auto" | "cpu" = "auto";
   /**
    * No browser ships a WebCodecs MP3 encoder, and the worker boxes' Linux Chrome
-   * has none for AAC or FLAC either, so those exports, in the dialog and over
-   * MCP, failed with "cannot encode" until mediabunny's extension encoders are
-   * registered. Registration is page-wide and done once per codec; a failed
-   * load is dropped so the next export tries again.
+   * has none for FLAC either (nor AAC: media/aac-encoder.ts), so those exports,
+   * in the dialog and over MCP, failed with "cannot encode" until mediabunny's
+   * extension encoders are registered. Registration is page-wide and done once
+   * per codec; a failed load is dropped so the next export tries again.
    */
   private extensionEncoders = new Map<ExtensionAudioCodec, Promise<void>>();
   /**
@@ -417,96 +420,16 @@ export class ExportEngine {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  /**
+   * The sound codec and bitrate for a video file: AAC in an MP4 or MOV, with
+   * the app's own encoder where the browser has none (media/aac-encoder.ts).
+   */
   private async findSupportedAudioCodec(
-    outputFormat: { getSupportedAudioCodecs: () => any[] },
+    outputFormat: { getSupportedAudioCodecs: () => AudioCodec[] },
     audioSettings: AudioExportSettings,
-    getFirstEncodableAudioCodec: (codecs: any[]) => Promise<string | null>,
-  ): Promise<{ codec: string; bitrate: number }> {
-    const supportedCodecs = outputFormat.getSupportedAudioCodecs();
-    const requestedBitrate = audioSettings.bitrate * 1000;
-
-    const bitrateFallbacks = [requestedBitrate, 192000, 128000, 96000].filter(
-      (b, i, arr) => arr.indexOf(b) === i,
-    );
-
-    for (const bitrate of bitrateFallbacks) {
-      const codec = await getFirstEncodableAudioCodec(supportedCodecs);
-      if (codec) {
-        const isSupported = await this.isAudioConfigSupported(
-          codec,
-          bitrate,
-          audioSettings.channels,
-          audioSettings.sampleRate,
-        );
-        if (isSupported) {
-          return { codec, bitrate };
-        }
-      }
-    }
-
-    for (const fallbackCodec of ["aac", "mp3", "opus"]) {
-      if (
-        supportedCodecs.some((c: string) =>
-          String(c).toLowerCase().includes(fallbackCodec) ||
-          (fallbackCodec === "aac" && String(c).toLowerCase().includes("mp4a")),
-        )
-      ) {
-        for (const bitrate of bitrateFallbacks) {
-          const isSupported = await this.isAudioConfigSupported(
-            fallbackCodec,
-            bitrate,
-            audioSettings.channels,
-            audioSettings.sampleRate,
-          );
-          if (isSupported) {
-            return { codec: fallbackCodec, bitrate };
-          }
-        }
-      }
-    }
-
-    const defaultCodec = await getFirstEncodableAudioCodec(supportedCodecs);
-    return {
-      codec: defaultCodec || "aac",
-      bitrate: 128000,
-    };
-  }
-
-  private async isAudioConfigSupported(
-    codec: string,
-    bitrate: number,
-    channels: number,
-    sampleRate: number,
-  ): Promise<boolean> {
-    if (typeof AudioEncoder === "undefined") {
-      return true;
-    }
-
-    try {
-      let codecString: string;
-      if (codec === "aac" || codec.includes("mp4a")) {
-        codecString = "mp4a.40.2";
-      } else if (codec === "opus") {
-        codecString = "opus";
-      } else if (codec === "mp3") {
-        codecString = "mp3";
-      } else {
-        codecString = codec;
-      }
-
-      const config: AudioEncoderConfig = {
-        codec: codecString,
-        sampleRate,
-        numberOfChannels: channels,
-        bitrate,
-      };
-
-      const support = await AudioEncoder.isConfigSupported(config);
-      return support.supported === true;
-    } catch {
-      return false;
-    }
+  ): Promise<{ codec: AudioCodec; bitrate: number }> {
+    if (outputFormat.getSupportedAudioCodecs().includes("aac")) await ensureAacEncoder(this.mediabunny!);
+    return chooseSoundCodec(this.mediabunny!, outputFormat, audioSettings);
   }
 
   async *exportVideo(
@@ -717,7 +640,6 @@ export class ExportEngine {
         AudioBufferSource,
         VideoSample,
         getFirstEncodableVideoCodec,
-        getFirstEncodableAudioCodec,
         QUALITY_MEDIUM,
       } = this.mediabunny!;
 
@@ -770,7 +692,6 @@ export class ExportEngine {
       const audioCodecResult = await this.findSupportedAudioCodec(
         outputFormat,
         fullSettings.audioSettings,
-        getFirstEncodableAudioCodec,
       );
 
       const videoSource = new VideoSampleSource({
@@ -781,7 +702,7 @@ export class ExportEngine {
         hardwareAcceleration: "prefer-software",
       });
       const audioSource = new AudioBufferSource({
-        codec: audioCodecResult.codec as "aac" | "opus" | "mp3",
+        codec: audioCodecResult.codec,
         bitrate: audioCodecResult.bitrate,
       });
       output.addVideoTrack(videoSource);
@@ -1100,7 +1021,7 @@ export class ExportEngine {
     const channels = plan?.channels ?? settings.audioSettings.channels;
 
     let config: AudioEncoderConfig | null = null;
-    for (const bitrate of [settings.audioSettings.bitrate * 1000, 192000, 128000, 96000]) {
+    for (const bitrate of soundBitrates(settings.audioSettings.bitrate)) {
       const candidate: AudioEncoderConfig = { codec: "mp4a.40.2", sampleRate, numberOfChannels: channels, bitrate };
       try {
         if ((await AudioEncoder.isConfigSupported(candidate)).supported) {
@@ -1565,10 +1486,9 @@ export class ExportEngine {
         const audioCodec = await this.findSupportedAudioCodec(
           outputFormat,
           fullSettings.audioSettings,
-          mb.getFirstEncodableAudioCodec,
         );
         const audioSource = new mb.AudioBufferSource({
-          codec: audioCodec.codec as "aac" | "opus" | "mp3",
+          codec: audioCodec.codec,
           bitrate: audioCodec.bitrate,
         });
         output.addAudioTrack(audioSource);
@@ -1858,7 +1778,8 @@ export class ExportEngine {
   }
 
   /**
-   * Overlap encode with the next frame's decode/composite via export-worker.ts.
+   * Overlap encode with the next frame's decode/composite via export-worker.ts,
+   * or export-worker-aac.ts where an MP4 or MOV needs the app's own AAC encoder.
    * Falls back to the sequential main-thread loop when Worker is unavailable.
    */
   private async *exportVideoPipelined(
@@ -1869,9 +1790,10 @@ export class ExportEngine {
     /** The length the frames cover (resolveExportDuration), so the mix stops there too. */
     durationSec: number,
   ): AsyncGenerator<ExportProgress, ExportResult | null> {
-    const worker = new Worker(new URL("./export-worker.ts", import.meta.url), {
-      type: "module",
-    });
+    const ownAac = fullSettings.format === "webm" || (await browserEncodesAac(this.mediabunny!));
+    const worker = ownAac
+      ? new Worker(new URL("./export-worker.ts", import.meta.url), { type: "module" })
+      : new Worker(new URL("./export-worker-aac.ts", import.meta.url), { type: "module" });
     this.exportWorker = worker;
     this.pipelinedCommitted = false;
     let bytesWritten = 0;
@@ -3221,7 +3143,11 @@ export class ExportEngine {
   }
 
   /** Register mediabunny's encoder for a codec unless the browser already has one. */
-  private ensureAudioEncoder(codec: ExtensionAudioCodec): Promise<void> {
+  private async ensureAudioEncoder(codec: ExtensionAudioCodec): Promise<void> {
+    if (codec === "aac") {
+      await ensureAacEncoder(this.mediabunny!);
+      return;
+    }
     let ready = this.extensionEncoders.get(codec);
     if (!ready) {
       ready = (async () => {
@@ -3230,9 +3156,6 @@ export class ExportEngine {
         switch (codec) {
           case "mp3":
             (await import("@mediabunny/mp3-encoder")).registerMp3Encoder();
-            break;
-          case "aac":
-            (await import("@mediabunny/aac-encoder")).registerAacEncoder();
             break;
           case "flac":
             (await import("@mediabunny/flac-encoder")).registerFlacEncoder();

@@ -140,7 +140,7 @@ export const MCP_DOCS: McpDocMeta[] = [
 		filename: "sets.md",
 		name: "sets",
 		description:
-			"Photo-mapped cuboid rooms (Sets library): set_list / set_add_room / set_generate_room / set_build_tour / set_enable_tour. Library objects use object_bake_blender / object_edit_mesh (named Blender ops), not a room editor. Never scene_*. Attach with pipeline_attach_sets. Buyer WASD is /set/{id} when tour is on. Read before an empty Set or set_generate_room.",
+			"Photo-mapped cuboid rooms (Sets library): set_list / set_add_room / set_update_room / set_generate_room / set_build_tour / set_enable_tour. Library objects use object_bake_blender / object_edit_mesh (named Blender ops), not a room editor. Never scene_*. Attach with pipeline_attach_sets. Buyer WASD is /set/{id} when tour is on. Read before an empty Set or set_generate_room.",
 		resourceUri: "action-editor://skills/sets",
 		get publicUrl() {
 			return `${mcpDocsBaseUrl()}/sets`;

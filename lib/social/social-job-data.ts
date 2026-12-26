@@ -12,11 +12,10 @@ import { normalizeBulkGenerate } from "@/lib/bulk-generate/types";
 import { loadClipCopyContext, loadSpanTranscript } from "@/lib/clip/copy-context-db";
 import { nextStepAfterGenerateSocialMeta } from "@/lib/mcp/workflow";
 import { claimStrengthDirectiveFromAgent } from "@/lib/pipeline/agent/claim-strength";
-import { plannedSlidesFromGroup } from "@/lib/pipeline/agent/planned-slides";
-import { silentSlideshowTranscript } from "@/lib/pipeline/agent/silent-copy";
+import { slidesGrounding } from "@/lib/pipeline/agent/silent-copy";
 import { socialCopyHintsFromAgent } from "@/lib/pipeline/agent/social-copy-context";
 import { formatBrandGuideForCopy } from "@/lib/pipeline/brand-guide";
-import { adoptAiCopy, settleCopy } from "@/lib/posting/copy";
+import { withAiCopy } from "@/lib/posting/copy";
 import { chooseCopyGrounding, MIN_GROUNDING_WORDS } from "@/lib/social/copy-text";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
 import { sourceSpansOf } from "@/lib/social/visual-block";
@@ -27,11 +26,6 @@ import { RunningJobError, runningJobFor } from "@/lib/mcp/running-job";
 
 function transcriptWordCount(text: string): number {
 	return text.split(/\s+/).filter(Boolean).length;
-}
-
-function sceneTextFromGroup(group: { mergeData?: { rows?: Array<{ clipIdeas?: Record<string, { text?: string }> }> } } | undefined): string {
-	const idea = group?.mergeData?.rows?.[0]?.clipIdeas?.CLIP_SRC;
-	return typeof idea?.text === "string" ? idea.text.trim() : "";
 }
 
 export interface PreparedSocialMeta {
@@ -124,13 +118,8 @@ export async function prepareSocialMetaJob(
 		ideaSummary: String(item.clip_reason ?? ""),
 	});
 	if (grounding.basis === "none" && kit) {
-		// A silent slideshow still has its planned slides to write from.
 		const bulk = normalizeBulkGenerate(kit.generationSettings.bulkGenerate as never);
-		const groupId = String(social.group_id ?? social.groupId ?? bulk.selectedGroupId ?? "");
-		const group = (bulk.groups ?? []).find((entry) => entry.id === groupId);
-		const scene = sceneTextFromGroup(group);
-		const seeded = scene || silentSlideshowTranscript(group ? plannedSlidesFromGroup(group) : [], copyHints.cta.line);
-		if (seeded) grounding = { text: seeded, basis: "idea", lowConfidence: true, note: "No transcript for this clip; the copy was written from its planned slides." };
+		grounding = slidesGrounding(social, bulk.groups, copyHints.cta.line) ?? grounding;
 	}
 	const transcript = grounding.text;
 
@@ -164,16 +153,7 @@ export async function saveSocialMetaJob(
 	const { queueItemId, platforms, item, grounding } = prepared;
 	const meta = raw as unknown as { platforms: Array<{ platform: string }> };
 	if (!Array.isArray(meta?.platforms)) throw new Error("The AI returned no copy.");
-	// Into the layers: General plus the platforms
-	// and accounts whose text differs; a person's own layers stay. Asked for
-	// some platforms only, the AI writes just those platform layers.
-	const previousMeta = item.social_meta && typeof item.social_meta === "object" ? (item.social_meta as Record<string, unknown>) : {};
-	const previousPlatforms = (Array.isArray(previousMeta.platforms) ? previousMeta.platforms : []) as Array<{ platform?: string }>;
-	const onlyPlatforms = Boolean(platforms?.length) && previousPlatforms.some((p) => p?.platform && p.platform !== "all" && !platforms?.includes(p.platform));
-	const socialMeta: Record<string, unknown> = settleCopy(
-		adoptAiCopy(previousMeta, meta as unknown as Record<string, unknown>, { onlyPlatforms, clipTitle: (item.clip_title as string) || null }),
-		(item.clip_title as string) || null,
-	);
+	const socialMeta = withAiCopy(item.social_meta as Record<string, unknown> | null, raw, { platforms, clipTitle: item.clip_title as string | null });
 	await supabase
 		.from("pipeline_queue")
 		.update({ social_meta: socialMeta })

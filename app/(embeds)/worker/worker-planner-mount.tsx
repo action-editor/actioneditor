@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	type BulkGenerateConfig,
 	DEFAULT_BULK_GENERATE,
 	normalizeBulkGenerate,
 } from "@/lib/bulk-generate/types";
-import {
-	collectLikedClips,
-	type LikedClip,
-	type LikedClipSourceFile,
-} from "@/lib/bulk-generate/liked-clips";
+import type { LikedClip } from "@/lib/bulk-generate/liked-clips";
+import type { MergeTableWrite } from "@/lib/bulk-generate/table-write";
 import { BulkGenerateSection } from "@/packages/actioneditor-editor/editor/BulkGenerateSection";
-import { isSelectedFootageFile } from "@/lib/rss/types";
+import {
+	readStoredLikedClips,
+	readStoredPipeline,
+} from "@/packages/actioneditor-editor/services/stored-run-inputs";
 import { normalizePipelineAgent } from "@/lib/pipeline/agent/settings";
 
 /**
@@ -28,36 +28,22 @@ import { normalizePipelineAgent } from "@/lib/pipeline/agent/settings";
  * hidden) seeded from the pipeline's persisted `generation_settings`, exactly as
  * the PipelineDetailDrawer does. Each target ratio's template is loaded by the
  * run itself as it walks sizes, so nothing here has to know the layout. It also
- * hydrates liked clips from selected sources' `clip_analysis_json` so footage
- * matching works in the cloud without a real UI session.
+ * reads the liked clips of the selected sources.
+ *
+ * What is read here is what the section shows until a run. The page stays open
+ * for days, so each run reads the settings, sources and liked clips again
+ * (services/stored-run-inputs.ts). There is no drawer here to save a table a run
+ * imports, so `saveTable` does.
  */
 
 const DEFAULT_MIN_CLIP_LENGTH = 8;
 const DEFAULT_MAX_CLIP_LENGTH = 90;
 
-interface SelectedSourceFile {
-	fileId?: string;
-	provider?: string;
-	name?: string;
-	url?: string;
-	contentType?: string;
-	sourceId?: string;
-}
-
 interface GenerationSettings {
 	bulkGenerate?: BulkGenerateConfig;
 	minClipLength?: number;
 	maxClipLength?: number;
-	selectedFiles?: Record<string, SelectedSourceFile>;
 	[key: string]: unknown;
-}
-
-interface PipelineConfigRow {
-	id: string;
-	name?: string;
-	generation_settings?: GenerationSettings;
-	/** The pipeline's kit as the server normalizes it. */
-	source_kit?: { selectedFiles?: Record<string, SelectedSourceFile> };
 }
 
 export function WorkerPlannerMount({ pipelineId }: { pipelineId: string }) {
@@ -82,18 +68,13 @@ export function WorkerPlannerMount({ pipelineId }: { pipelineId: string }) {
 		let cancelled = false;
 		void (async () => {
 			try {
-				const res = await fetch("/api/pipeline-configs", { credentials: "include" });
-				if (!res.ok) throw new Error(`pipeline-configs ${res.status}`);
-				const { configs } = (await res.json()) as { configs: PipelineConfigRow[] };
-				const cfg = (configs ?? []).find((c) => c.id === pipelineId);
-				if (!cfg) throw new Error(`pipeline ${pipelineId} not found`);
+				const stored = await readStoredPipeline(pipelineId);
+				if (!stored) throw new Error(`pipeline ${pipelineId} not found`);
+				const liked = await readStoredLikedClips(stored);
 				if (cancelled) return;
-				setPipelineName(cfg.name ?? "Pipeline");
-				// Take sources from the kit the server normalized, falling back to the
-				// raw setting.
-				const gen = (cfg.generation_settings ?? {}) as GenerationSettings;
-				const kitFiles = cfg.source_kit?.selectedFiles;
-				setGs(kitFiles ? { ...gen, selectedFiles: kitFiles } : gen);
+				setPipelineName(stored.name ?? "Pipeline");
+				setLikedClips(liked.clips);
+				setGs((stored.generation_settings ?? {}) as GenerationSettings);
 			} catch (e) {
 				if (!cancelled) setError(e instanceof Error ? e.message : String(e));
 			}
@@ -103,81 +84,20 @@ export function WorkerPlannerMount({ pipelineId }: { pipelineId: string }) {
 		};
 	}, [pipelineId]);
 
-	// Hydrate liked clips from selected sources (mirrors PipelineDetailDrawer
-	// eager transcript/clip-analysis fetch). Without this, cloud
-	// `generate_videos_from_clips` always sees an empty likedClips list.
-	useEffect(() => {
-		if (!gs) return;
-		const files = Object.values(gs.selectedFiles ?? {}).filter(
-			(f): f is SelectedSourceFile & { fileId: string; provider: string; name: string } =>
-				Boolean(f?.fileId && f?.provider && f?.name) && isSelectedFootageFile(f),
-		);
-		if (files.length === 0) {
-			setLikedClips([]);
-			return;
-		}
-
-		const byProvider = new Map<string, string[]>();
-		for (const f of files) {
-			const list = byProvider.get(f.provider);
-			if (list) list.push(f.fileId);
-			else byProvider.set(f.provider, [f.fileId]);
-		}
-
-		let cancelled = false;
-		void (async () => {
-			const clipsByFileId: Record<string, unknown[] | undefined> = {};
-			for (const [provider, ids] of byProvider) {
-				for (let i = 0; i < ids.length; i += 100) {
-					const chunk = ids.slice(i, i + 100);
-					try {
-						const res = await fetch(
-							`/api/external-transcripts?provider=${encodeURIComponent(provider)}&fileIds=${encodeURIComponent(chunk.join(","))}`,
-							{ credentials: "include" },
-						);
-						if (!res.ok) continue;
-						const data = (await res.json()) as {
-							items?: Record<
-								string,
-								{
-									clip_analysis_status?: string;
-									clip_analysis_json?: unknown[];
-								}
-							>;
-						};
-						const items = data.items ?? {};
-						for (const id of chunk) {
-							const item = items[id];
-							if (
-								item &&
-								(item.clip_analysis_status === "done" ||
-									item.clip_analysis_status === "partial") &&
-								Array.isArray(item.clip_analysis_json)
-							) {
-								clipsByFileId[id] = item.clip_analysis_json;
-							}
-						}
-					} catch {
-						/* non-critical — generate will report empty likes */
-					}
-				}
-			}
-			if (cancelled) return;
-			const sourceFiles: LikedClipSourceFile[] = files.map((f) => ({
-				fileId: f.fileId,
-				provider: f.provider,
-				name: f.name,
-				url: f.url,
-				contentType: f.contentType,
-				sourceId: f.sourceId,
-			}));
-			setLikedClips(collectLikedClips(sourceFiles, clipsByFileId));
-		})();
-
-		return () => {
-			cancelled = true;
-		};
-	}, [gs]);
+	const saveTable = useCallback(
+		async (write: MergeTableWrite): Promise<void> => {
+			const res = await fetch("/api/pipeline-configs", {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				credentials: "include",
+				body: JSON.stringify({ id: pipelineId, mergeTable: write }),
+			});
+			if (res.ok) return;
+			const body = (await res.json().catch(() => null)) as { error?: string } | null;
+			throw new Error(body?.error || `the server answered ${res.status}`);
+		},
+		[pipelineId],
+	);
 
 	// Local generate state seeded from the persisted settings (mirrors the drawer).
 	const [bulkGenerate, setBulkGenerate] = useState<BulkGenerateConfig>(() =>
@@ -245,9 +165,11 @@ export function WorkerPlannerMount({ pipelineId }: { pipelineId: string }) {
 							(key === "min" ? DEFAULT_MIN_CLIP_LENGTH : DEFAULT_MAX_CLIP_LENGTH),
 					}))
 				}
+				publish={agent.posting.publish}
 				narrateSlides={agent.narrateSlides === true}
 				karaoke={agent.karaoke}
 				musicBed={agent.musicBed}
+				saveTable={saveTable}
 			/>
 		</div>
 	);

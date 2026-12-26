@@ -342,6 +342,66 @@ test("timing resolves against the row's footage, and blanks keep fallbacks", asy
 	}
 });
 
+/** A template as the publish guide has an AI app make it: footage bound to CLIP_SRC with a title over it. */
+function footageTemplate(trims: number[] = [1.5]) {
+	let at = 0;
+	return {
+		output: { size: { width: 1080, height: 1920 } },
+		merge: [{ find: "CLIP_SRC", replace: "https://cdn.test/fallback.mp4" }],
+		timeline: {
+			tracks: [
+				{ clips: [{ asset: { type: "text", text: "Watch this" }, start: 0, length: 4 }] },
+				{
+					clips: trims.map((trim, i) => {
+						const clip = withClipTiming(
+							{ asset: { type: "video", src: "{{ CLIP_SRC }}", ...(trim ? { trim } : {}) }, start: at, length: 5 },
+							{ length: "source", anchor: "start" },
+							`footage-${i}`,
+						);
+						at += 5;
+						return clip;
+					}),
+				},
+			],
+		},
+	};
+}
+
+async function footageOf(template: unknown, cell: string): Promise<Array<{ start: number; length: number; trim: number | undefined }>> {
+	const { created, restore } = stubFetch({ t916: template });
+	try {
+		const result = await runMergeGenerate({
+			context: CONTEXT,
+			templatesByRatio: { "9:16": "t916" },
+			ratios: [RATIOS[0]],
+			mergeData: normalizeMergeData({ rows: [{ id: "a", values: { CLIP_SRC: cell, HEADLINE: "x" } }] }),
+			baseName: "Camp",
+			measureDuration: async (url) => (url === "https://cdn.test/row.mp4" ? 12 : 8),
+		});
+		assert.deepEqual(result.errors, []);
+		const edit = created[0].edit as { timeline: { tracks: Array<{ clips: Array<{ start: number; length: number; asset: { trim?: number } }> }> } };
+		return edit.timeline.tracks[1].clips.map((c) => ({ start: c.start, length: c.length, trim: c.asset.trim }));
+	} finally {
+		restore();
+	}
+}
+
+test("a row's clip plays from its first second, under the title, whatever the template's own clip started at", async () => {
+	assert.deepEqual(await footageOf(footageTemplate(), "https://cdn.test/row.mp4"), [{ start: 0, length: 12, trim: undefined }]);
+});
+
+test("a row without a clip, or with the template's own, keeps the template's in-point, and stops where the file does", async () => {
+	for (const cell of ["", "https://cdn.test/fallback.mp4"]) {
+		assert.deepEqual(await footageOf(footageTemplate(), cell), [{ start: 0, length: 6.5, trim: 1.5 }], cell || "blank");
+	}
+});
+
+test("two cuts of one clip keep the time between them", async () => {
+	const cuts = await footageOf(footageTemplate([1.5, 6.5]), "https://cdn.test/row.mp4");
+	assert.deepEqual(cuts.map((c) => c.trim), [undefined, 5]);
+	assert.deepEqual(cuts.map((c) => c.length), [12, 7]);
+});
+
 test("a template with no CLIP_SRC still plays the liked clip", async () => {
 	const plain = {
 		output: { size: { width: 1080, height: 1920 } },
@@ -699,6 +759,8 @@ test("ready hops skip prepareRowAi and expand onto CLIP_SRC", async () => {
 		assert.equal(videos.length, 2);
 		assert.equal(videos[0].asset.src, "https://cdn.test/h0.mp4");
 		assert.equal(videos[1].asset.src, "https://cdn.test/h1.mp4");
+		// After the 5 s intro, one straight after the other: there was black between them.
+		assert.deepEqual(videos.map((v) => [v.start, v.length]), [[5, 4], [9, 5]]);
 	} finally {
 		restore();
 	}
@@ -848,6 +910,20 @@ test("a composed deck keeps its own slide clips out of the footage slot", () => 
 	};
 	ensureFootageSlot(legacy as never);
 	assert.equal(readClipMergeKey(legacy.timeline.tracks[0].clips[0]), "CLIP_SRC");
+});
+
+test("footage added to a template without a video lies behind its text and in front of its Background", () => {
+	const text = { clips: [{ id: "title", start: 0, length: 4, asset: { type: "text", text: "Hi" } }] };
+	const background = (id: string) => ({ clips: [{ id, start: 0, length: 4, asset: { type: "image", src: `https://cdn.test/${id}.png` }, openreelBackground: { presetId: "p" } }] });
+	const order = (tracks: unknown[]) => {
+		const edit = { timeline: { tracks: structuredClone(tracks) as Array<{ clips: Array<{ id: string }> }> } };
+		ensureFootageSlot(edit as never);
+		return edit.timeline.tracks.map((track) => track.clips[0].id);
+	};
+	assert.deepEqual(order([text, background("bg")]), ["title", "footage", "bg"], "behind the Background nobody would see it");
+	assert.deepEqual(order([text, background("bg-1"), background("bg-2")]), ["title", "footage", "bg-1", "bg-2"]);
+	assert.deepEqual(order([text]), ["title", "footage"]);
+	assert.deepEqual(order([background("bg")]), ["footage", "bg"]);
 });
 
 test("a row with no footage renders an unbound template as authored", async () => {

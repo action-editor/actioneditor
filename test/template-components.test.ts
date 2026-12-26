@@ -692,6 +692,37 @@ test("text fitting keeps a wrapped block inside the zone's height", () => {
 	assert.ok(roomy.fontSize > fit.fontSize);
 });
 
+test("a word is no wider than its box, whatever its letters", () => {
+	// Each word's width as Inter 900 draws it, in multiples of the font size (measured in Chromium).
+	const drawn = { Flowers: 3.99, WOW: 2.85, MMMM: 3.82, Keyword: 4.49, Downtown: 5.39, "42%": 2.39, "$1,000,000": 6.03, programming: 6.81 };
+	const zone = { x: 0.1, y: 0.3, w: 0.8, h: 0.36 };
+	for (const [word, ems] of Object.entries(drawn)) {
+		const { fontSize, lineCount } = fitFontSize(word, zone, 1920, { maxLines: 1 });
+		assert.ok(fontSize * ems <= 864, `${word} is ${Math.round(fontSize * ems)} px wide in a box of 864`);
+		assert.ok(fontSize * ems >= 864 * 0.75 || fontSize === Math.round(1920 * 0.36 * 0.55), `${word} is not needlessly small: ${fontSize}`);
+		assert.equal(lineCount, 1);
+	}
+	const { fontSize } = fitFontSize("花が咲く季節になりました", zone, 1920, { maxLines: 1 });
+	assert.ok(fontSize * 12 <= 864, "twelve square letters on one line");
+});
+
+test("lines a text is written in count as lines", () => {
+	const zone = { x: 0.1, y: 0.3, w: 0.8, h: 0.2 };
+	const four = fitFontSize("One\nTwo\nThree\nFour", zone, 1920, { maxLines: 3 });
+	assert.equal(four.lineCount, 4);
+	assert.ok(four.fontSize > 18, "more written lines than asked for is not a reason to go to the smallest size");
+	assert.ok(4 * four.fontSize * LINE_HEIGHT <= 0.2 * 1920);
+});
+
+test("a slide's text is sized for the canvas its video has", () => {
+	for (const [ratio, width, height] of [["1:1", 1080, 1080], ["4:5", 1080, 1350], ["16:9", 1920, 1080], ["9:16", 1080, 1920]] as const) {
+		const title = compileScene({ kind: "title", values: { TITLE: "Congratulations everyone" } }, ratio).clips.find((c) => c.slotKey === "TITLE");
+		assert.ok(title?.fontSize, ratio);
+		const { fontSize } = fitFontSize("Congratulations everyone", title.zone, height, { maxLines: 3, canvasWidth: width });
+		assert.equal(title.fontSize, fontSize, ratio);
+	}
+});
+
 test("the end card carries the brand tagline and website", async () => {
 	const { fillEndCard } = await import("../lib/template/components/compose");
 	const scenes: Array<{ kind: string; values: Record<string, string> }> = [

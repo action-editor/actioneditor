@@ -171,6 +171,8 @@ export interface MotionClipExt {
 	maskIds?: string[];
 	/** Graphic kind slug, when the clip came from the graphics catalog. */
 	kind?: string;
+	/** The zone the graphic's layout gave this part, in canvas fractions; none for a clip placed by its `rest` knob. */
+	zone?: { x: number; y: number; w: number; h: number };
 }
 
 export interface MotionSettingsExt {

@@ -341,6 +341,7 @@
 		"couldNotAddToReview": "No se pudo agregar a Revisión ({status})",
 		"queueNoId": "La cola no devolvió un id",
 		"generatedPlatform": "Generado: {platform}…",
+		"nothingToWriteFrom": "El video está en Por revisar sin texto: nadie habla en él y su nombre dice muy poco para escribirlo. Escribe el texto allí.",
 		"couldNotSaveCopy": "No se pudieron guardar los textos para redes ({status})",
 		"savedToWp": "Guardado en tu Biblioteca de medios",
 		"savedToComputer": "Guardado en tu computadora",

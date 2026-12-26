@@ -14,7 +14,10 @@
  *   (a) `listReachableFileRefs`: selected on a pipeline or project the caller
  *       can reach, placed on a template such a pipeline uses, or shared with
  *       them file by file (lib/media/access.ts);
- *   (b) their own My Files subtree (`listOwnSharedStorageFiles`);
+ *   (b) their own My Files: the HighLevel subtree (`listOwnSharedStorageFiles`),
+ *       and the library items that are their file's only name, a link kept as it
+ *       is, a copy in their own folder or a pasted folder link's file
+ *       (LIBRARY_ITEM_SOURCES in lib/media/access.ts);
  *   (c) files they vision- or segment-indexed themselves, while the pipeline
  *       the index was made on is still theirs or shared with them, or the file
  *       is in their My Files.
@@ -35,6 +38,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
 	collectSelectedFiles,
+	isLibraryItemId,
+	LIBRARY_ITEM_SOURCES,
 	type listOwnSharedStorageFiles,
 	type listReachableFileRefs,
 	type MediaAccess,
@@ -56,6 +61,7 @@ import {
 	SHARED_STORAGE_SOURCE_ID,
 } from "@/lib/pipeline/selected-files";
 import { VISION_READ_STATUSES } from "@/lib/source/vision/persist";
+import { itemNamedFileRef, type LibraryFileRow } from "@/lib/library-media/file-ref";
 import { indexedFileUrls } from "@/lib/storage/provider-file-index";
 import { type ReachableKey, type ReachableVia, reachableKeyOf } from "./types";
 
@@ -307,6 +313,40 @@ async function listIndexRows(
 	return { rows, capped: false };
 }
 
+/** A library item that is its file's only name, with what the item knows of the file. */
+type LibraryItemFile = LibraryFileRow & { name?: string | null; mime_type?: string | null };
+
+/** Up to `max` of the caller's own library items that name a file by themselves; `capped` when there may be more. */
+async function listLibraryItemFiles(
+	supabase: SupabaseClient,
+	userId: string,
+	only: string[] | null,
+	max: number,
+): Promise<{ rows: LibraryItemFile[]; capped: boolean }> {
+	const rows: LibraryItemFile[] = [];
+	const ids = only?.filter(isLibraryItemId) ?? null;
+	const batches: Array<string[] | null> = ids ? chunked(ids, ID_CHUNK) : [null];
+	for (const batch of batches) {
+		for (let from = 0; ; from += PAGE_ROWS) {
+			let query = supabase
+				.from("library_items")
+				.select("id, source, source_id, name, mime_type, url, source_meta")
+				.eq("user_id", userId)
+				.in("source", Object.values(LIBRARY_ITEM_SOURCES));
+			if (batch) query = query.in("id", batch);
+			const { data, error } = await query.order("id").range(from, from + PAGE_ROWS - 1);
+			if (error) throw new Error(`library_items: ${error.message}`);
+			const page = (data ?? []) as LibraryItemFile[];
+			for (const row of page) {
+				rows.push(row);
+				if (rows.length > max) return { rows, capped: true };
+			}
+			if (page.length < PAGE_ROWS) break;
+		}
+	}
+	return { rows, capped: false };
+}
+
 /**
  * Source (c) before its rule is applied: the rows, and the pipelines that
  * make one count. `failed` when the pipelines shared with the caller were not
@@ -435,7 +475,7 @@ export async function listReachableKeys(
 	}
 	const onlyList = only ? [...only] : null;
 
-	const [refs, own, indexed] = await Promise.all([
+	const [refs, own, items, indexed] = await Promise.all([
 		settle(
 			"reachable file refs",
 			"references",
@@ -461,6 +501,13 @@ export async function listReachableKeys(
 				return ownSharedStorageListing(supabase, userId);
 			},
 			{ files: [] as Record<string, unknown>[], complete: true },
+		),
+		settle(
+			"library items",
+			"myfiles",
+			gaps,
+			() => listLibraryItemFiles(supabase, userId, onlyList, MAX_REACHABLE_KEYS),
+			{ rows: [] as LibraryItemFile[], capped: false },
 		),
 		settle("indexed files", "indexed", gaps, () => listIndexedFiles(supabase, userId, onlyList), {
 			rows: [] as IndexedRow[],
@@ -542,6 +589,24 @@ export async function listReachableKeys(
 				via: "myfiles",
 			}),
 		);
+	}
+
+	for (const item of items.rows) {
+		const ref = itemNamedFileRef(item);
+		if (!ref) continue;
+		add(
+			keyOf({
+				...ref,
+				name: textOf(item.name) || undefined,
+				url: textOf(item.url) || null,
+				contentType: textOf(item.mime_type) || null,
+				via: "myfiles",
+			}),
+		);
+	}
+	if (items.capped) {
+		truncated = true;
+		gaps.push({ source: "myfiles", how: "cut", reason: `more than ${MAX_REACHABLE_KEYS} library items` });
 	}
 
 	// (c) what they indexed, on a pipeline they can still open or in their own

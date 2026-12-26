@@ -96,8 +96,28 @@ test("a session pin on a start does not make a realm count", () => {
 });
 
 test("a box's primary page takes editor and render work", () => {
-	assert.equal(could("editor_begin", [boxPrimaryPage]), true);
+	assert.equal(could("editor_state", [boxPrimaryPage]), true);
 	assert.equal(could("template_render_image", [boxPrimaryPage]), true);
+});
+
+test("a new edit does not wait on a box's primary page: the machine opens it a page of its own", () => {
+	// Live 2026-12-26: the Space's page had one pipeline open and turned down a start for another. The
+	// relay had left the start to that page, and nothing else picked it up.
+	for (const tool of ["editor_begin", "editor_open"]) {
+		assert.equal(could(tool, [boxPrimaryPage], { __sessionId: "s1", pipelineId: "p2" }), false, tool);
+		assert.equal(could(tool, [boxPrimaryPage, boxSessionPage]), false, tool);
+		assert.equal(could(tool, [boxPrimaryPage, tab]), true, `${tool}: a tab beside it`);
+		assert.equal(needsPipelinePage(tool), false, tool);
+		// Handed to the machine, it is the machine's to open at once, not held back for that page.
+		const covered = coveredByUserPage({ tool, args: { __workerOnly: true }, rows: [boxPrimaryPage] as never, userId: USER, now: NOW });
+		assert.equal(covered, false, tool);
+	}
+});
+
+test("a page on a machine turns a job down for its pipeline only when it runs in that pipeline's planner", () => {
+	const client = readFileSync(join(process.cwd(), "packages/actioneditor-editor/services/mcp-relay-client.ts"), "utf8");
+	assert.match(client, /if \(isSaladWorker\(\) && GENERATE_TAB_TOOLS\.has\(job\.tool\)\) \{\n\t\tconst jobPipeline =/);
+	assert.equal(client.match(/__workerPipelineId \?\? null/g)?.length, 1, "asked in one place");
 });
 
 const PIPELINE_RENDERS = ["generate_run", "generate_videos_from_clips", "generate_videos_from_csv"];
@@ -446,7 +466,7 @@ test("a render over the session it may replace leaves it bound, saved and quiet"
 	// flag cleared, and the session named in the result.
 	assert.match(
 		load,
-		/await hydrateTemplateMedia\(onProgress\);\s*if \(!held\) return \{ context, sessionReloaded: null \};[\s\S]{0,400}autoSaveManager\.markProjectSaved\(\);\s*noteSessionMatchesTemplate\(\);\s*\/\/ [^\n]*\n\s*await \(await import\("\.\/editor-session-load"\)\)\.restoreSavedEditHistory\(\);\s*return \{ context, sessionReloaded: held\.sessionId \};/,
+		/await hydrateTemplateMedia\(onProgress\);[\s\S]{0,400}const reloaded = held && !useProjectStore\.getState\(\)\.generationInProgress \? held\.sessionId : null;\s*if \(reloaded\) \{\s*autoSaveManager\.markProjectSaved\(\);\s*noteSessionMatchesTemplate\(\);\s*\/\/ [^\n]*\n\s*await \(await import\("\.\/editor-session-load"\)\)\.restoreSavedEditHistory\(\);\s*\}[\s\S]{0,300}return \{ context, sessionReloaded: reloaded \};/,
 	);
 	for (const name of ["templateRenderImage", "templateRenderVideo", "templateRenderGif", "templateRenderAudio"]) {
 		const start = handlers.indexOf(`const ${name}: McpRelayHandler`);
@@ -653,16 +673,16 @@ test("a closed tab, a stale row and the browser-wide row do not speak for a tab"
 
 test("a worker-only job is held back only for the user's own box page that may take it", () => {
 	const box = { ...boxPrimaryPage, capabilities: { headless: true, instanceId: "box-1" } };
-	assert.equal(covered("editor_open", [box], { __workerOnly: true }), true);
-	assert.equal(covered("editor_open", [box], { __workerOnly: true, __instanceId: "box-1" }), true);
-	assert.equal(covered("editor_open", [box], { __workerOnly: true, __instanceId: "box-2" }), false);
-	assert.equal(covered("editor_open", [boxPrimaryPage], { __workerOnly: true, __instanceId: "box-2" }), true);
+	assert.equal(covered("template_render_image", [box], { __workerOnly: true }), true);
+	assert.equal(covered("template_render_image", [box], { __workerOnly: true, __instanceId: "box-1" }), true);
+	assert.equal(covered("template_render_image", [box], { __workerOnly: true, __instanceId: "box-2" }), false);
+	assert.equal(covered("template_render_image", [boxPrimaryPage], { __workerOnly: true, __instanceId: "box-2" }), true);
 	// A box's session page holds one session; a tab never takes worker-only work.
-	assert.equal(covered("editor_open", [boxSessionPage], { __workerOnly: true }), false);
-	assert.equal(covered("editor_open", [tab], { __workerOnly: true }), false);
-	assert.equal(covered("editor_open", [{ ...box, disconnected_at: new Date(NOW).toISOString() }], { __workerOnly: true }), false);
-	// A pipeline's render: the box opens that pipeline's page itself, whichever box was named.
-	for (const tool of PIPELINE_RENDERS) {
+	assert.equal(covered("template_render_image", [boxSessionPage], { __workerOnly: true }), false);
+	assert.equal(covered("template_render_image", [tab], { __workerOnly: true }), false);
+	assert.equal(covered("template_render_image", [{ ...box, disconnected_at: new Date(NOW).toISOString() }], { __workerOnly: true }), false);
+	// A pipeline's render, or a new edit: the box opens a page for it itself, whichever box was named.
+	for (const tool of [...PIPELINE_RENDERS, "editor_begin", "editor_open"]) {
 		assert.equal(covered(tool, [box], { __workerOnly: true }), false, tool);
 		assert.equal(covered(tool, [box], { __workerOnly: true, __instanceId: "box-1" }), false, tool);
 	}

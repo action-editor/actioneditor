@@ -51,7 +51,6 @@ export function buildSubtitlesFromWords(
 	const groupId = `cap-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 	const out: Array<Record<string, unknown>> = [];
 	let chunk: WordTiming[] = [];
-	let chunkStart = 0;
 	const flush = () => {
 		if (chunk.length === 0) return;
 		out.push({
@@ -112,10 +111,8 @@ export function buildSubtitlesFromWords(
 		chunk = [];
 	};
 	for (const wt of words) {
-		if (chunk.length === 0) chunkStart = wt.start;
-		const exceedsWords = chunk.length >= opts.wordsPerChunk;
-		const exceedsDuration = wt.end - chunkStart > opts.maxChunkDuration;
-		if ((exceedsWords || exceedsDuration) && chunk.length > 0) flush();
+		const full = chunk.length >= opts.wordsPerChunk;
+		if (chunk.length > 0 && (full || wt.end - chunk[0].start > opts.maxChunkDuration)) flush();
 		chunk.push(wt);
 		if (/[.!?。！？]$/.test(wt.text) && chunk.length >= 3) flush();
 	}

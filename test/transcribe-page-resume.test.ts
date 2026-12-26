@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { mergeTranscriptParts } from "../lib/transcript/browser";
+import { mergeTranscriptParts, transcribeMediaUrl, transcribeMultiPart } from "../lib/transcript/browser";
 import { PARTS_RESUME_MARK, pageTranscribeResume, resumeStartChunk } from "../lib/transcript/page-resume";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
@@ -146,4 +146,83 @@ test("a retry hears the rest of the file in the language the saved part was hear
 	assert.match(handlers, /\.\.\.\(cp\.language \? \{ languageHeard: cp\.language \} : \{\}\)/);
 	const browser = read("lib/transcript/browser.ts");
 	assert.match(browser, /language: opts\.language \?\? heard \?\? done\[0\]\?\.result\.language \?\? null/);
+});
+
+/** Runs `fn` as a machine's page whose sound decodes to `seconds` of tone and whose Whisper hears a word a second, so no gap is heard again. */
+async function asListeningPage(seconds: number, fn: (said: string[]) => Promise<void>): Promise<void> {
+	const g = globalThis as unknown as Record<string, unknown>;
+	const before = { window: g.window, OfflineAudioContext: g.OfflineAudioContext, fetch: g.fetch };
+	const said: string[] = [];
+	const samples = new Float32Array(seconds * 16_000).fill(0.2);
+	class Decoder {
+		async decodeAudioData() {
+			return { duration: seconds };
+		}
+		async close() {}
+	}
+	class Renderer {
+		destination = {};
+		createBufferSource() {
+			return { buffer: null, connect() {}, start() {} };
+		}
+		async startRendering() {
+			return { getChannelData: () => samples };
+		}
+	}
+	g.window = {
+		__isSaladWorker: true,
+		location: { origin: "https://example.test" },
+		addEventListener() {},
+		removeEventListener() {},
+		AudioContext: Decoder,
+		__CFS_aiLoaded: () => ({ stt: true, tts: false }),
+		__CFS_sttGenerate: async (wav: Blob) => {
+			said.push("stretch");
+			const long = Math.floor((wav.size - 44) / 2 / 16_000);
+			return { text: "", words: Array.from({ length: long }, (_, i) => ({ text: `w${i}`, start: i, end: i + 0.8 })), language: "en" };
+		},
+	};
+	g.OfflineAudioContext = Renderer;
+	g.fetch = async () => new Response(new Blob([new Uint8Array(64)], { type: "audio/mpeg" }), { status: 200 });
+	try {
+		await fn(said);
+	} finally {
+		for (const [key, value] of Object.entries(before)) {
+			if (value === undefined) delete g[key];
+			else g[key] = value;
+		}
+	}
+}
+
+test("between two stretches of a file, and two parts of a split one, other work has its turn", async () => {
+	await asListeningPage(150, async (said) => {
+		const whole = await transcribeMediaUrl({
+			url: "https://example.test/talk.mp3",
+			mediaType: "audio",
+			language: "en",
+			onChunkComplete: () => void said.push("saved"),
+			betweenChunks: async () => void said.push("turn"),
+		});
+		const stretches = said.filter((s) => s === "stretch").length;
+		assert.ok(stretches >= 3, `${stretches} stretches`);
+		// After each stretch is saved, and not after the last one: the file is done then.
+		assert.deepEqual(said, Array.from({ length: stretches }, (_, i) => (i + 1 < stretches ? ["stretch", "saved", "turn"] : ["stretch", "saved"])).flat());
+		assert.ok(whole.words.length >= 149, `${whole.words.length} words`);
+
+		said.length = 0;
+		await transcribeMultiPart(
+			[{ url: "https://example.test/a.mp3", startSec: 0 }, { url: "https://example.test/b.mp3", startSec: 150 }],
+			{ mediaType: "audio", language: "en", betweenChunks: async () => void said.push("turn") },
+		);
+		assert.equal(said.filter((s) => s === "turn").length, 2 * (stretches - 1) + 1);
+	});
+});
+
+test("on a machine the page's transcribe jobs give those turns to the jobs waiting for it", () => {
+	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
+	assert.equal(handlers.match(/betweenChunks: letWaitingJobsRun,/g)?.length, 2, "a whole file and a split one");
+	assert.match(handlers, /async function letWaitingJobsRun\(\): Promise<void> \{\n\tconst \{ runWaitingJobs \} = await import\("\.\/mcp-relay-client"\);\n\tawait runWaitingJobs\(\);/);
+	const relay = read("packages/actioneditor-editor/services/mcp-relay-client.ts");
+	const body = relay.slice(relay.indexOf("export async function runWaitingJobs()"));
+	assert.ok(body.indexOf("await giveWay();") > 0 && body.indexOf("await giveWay();") < body.indexOf("await lendWork("), "an edit's own page goes first");
 });

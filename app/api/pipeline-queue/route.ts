@@ -10,6 +10,7 @@ import { assertPipelineAccess, resolvePipelineQueueActor, getPipelineMembership,
 import { loadRulesForQueueItem } from "@/lib/clip/copy-context-db";
 import { applyRulesToSocialMeta, readdedNote } from "@/lib/posting/required-text-rules";
 import { queuePauseOf, resumeTimeOf, withQueuePause, withoutQueuePause } from "@/lib/pipeline/queue-pause";
+import { followUpUnattendedRender } from "@/lib/pipeline/agent/finish-render";
 
 /**
  * Pipeline Queue API
@@ -21,6 +22,8 @@ import { queuePauseOf, resumeTimeOf, withQueuePause, withoutQueuePause } from "@
  *        Rows are the caller's own, or the owner's for a pipeline shared with
  *        them (pipeline_shares). An `experienceId` a stale client sends is ignored.
  * POST   /api/pipeline-queue  (create new queue item)
+ *        `followUp: true` on a video a press of Generate made: where After videos approves by
+ *        itself, its text and its check start now.
  * PATCH  /api/pipeline-queue  (update status, social_meta, etc.)
  * DELETE /api/pipeline-queue?id=...
  */
@@ -310,6 +313,10 @@ export async function POST(request: AppRequest) {
 
 	if (error) {
 		return Response.json({ error: error.message }, { status: 500 });
+	}
+
+	if (body.followUp === true && pipelineId && row.status === "reviewing" && row.trimmed_video_url) {
+		await followUpUnattendedRender({ supabase, userId, pipelineId, queueItemId: String(data.id) });
 	}
 
 	return Response.json({ item: data }, { status: 201 });

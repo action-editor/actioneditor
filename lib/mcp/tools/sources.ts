@@ -50,6 +50,7 @@ import {
 	selectedFileCompositeKey,
 } from "@/lib/pipeline/selected-files";
 import { ensureAccountLibraryId } from "@/lib/account/library";
+import { type LibraryFileRef, type LibraryFileRow, libraryFileRefs } from "@/lib/library-media/file-ref";
 import { StorageQuotaError } from "@/lib/storage/quota";
 import { indexSelectedFiles } from "@/lib/storage/provider-file-index";
 import type { SourceKitFiles } from "@/lib/source/project-kit";
@@ -171,6 +172,9 @@ const MEDIA_RESULTS_SCHEMA: JsonSchemaNode = {
 	required: ["results", "moments"],
 };
 
+/** What a library item is read with: what its file's names are made from (LibraryFileRow), and what the caller is told. */
+const LIBRARY_ITEM_COLUMNS = "id, source, source_id, url, source_meta, name, media_type";
+
 /** A media item / file entry as returned by browse and add tools (loose). */
 const MEDIA_ITEM: JsonSchemaNode = {
 	type: "object",
@@ -179,9 +183,18 @@ const MEDIA_ITEM: JsonSchemaNode = {
 		name: { type: "string" },
 		media_type: { type: "string" },
 		url: { type: ["string", "null"] },
+		provider: { type: "string", description: "With sourceId and fileId: the file as the other source_* tools take it." },
+		sourceId: { type: "string" },
+		fileId: { type: "string" },
 	},
 	additionalProperties: true,
 };
+
+/** Library rows as the tools answer with them: each with the provider, sourceId and fileId the other source tools take. */
+async function withFileRefs<R extends LibraryFileRow>(ctx: McpToolContext, rows: R[]): Promise<Array<Omit<R, "source" | "source_id" | "source_meta"> & Partial<LibraryFileRef>>> {
+	const refs = await libraryFileRefs(ctx.supabase, rows);
+	return rows.map(({ source: _source, source_id: _sourceId, source_meta: _meta, ...shown }) => ({ ...shown, ...refs.get(shown.id) }));
+}
 
 async function assertPipelineEditor(ctx: McpToolContext, pipelineId: string) {
 	try {
@@ -332,10 +345,11 @@ async function addUploadedToMyFiles(
 			folder_id: opts.folderId || null,
 			source_meta: { hosted: true, hostedStorage: kept.store, ...(kept.mediaId ? { hostedMediaId: kept.mediaId } : {}) },
 		})
-		.select("id, name, media_type, url")
+		.select(LIBRARY_ITEM_COLUMNS)
 		.single();
 	if (error) throw new McpToolError(error.message, 500);
-	return { item: data, hosted: true, ...(kept.warning ? { warning: kept.warning } : {}) };
+	const [item] = await withFileRefs(ctx, [data]);
+	return { item, hosted: true, ...(kept.warning ? { warning: kept.warning } : {}) };
 }
 
 /** source_add_from_url { mediaType: "document" } (lib/mcp/document-from-url.ts). */
@@ -820,7 +834,7 @@ export const sourceTools: ToolDef[] = [
 	{
 		name: "folder_browse",
 		description:
-			"Navigate folders. provider='project' lists your library's folders and files (optionally within folderId). Listings do not include sizeBytes. Paged: files by limit + cursor → nextCursor, hasMore, total.",
+			"Navigate folders. provider='project' lists your library's folders and files (optionally within folderId), each file with the provider, sourceId and fileId the other source_* tools take. Listings do not include sizeBytes. Paged: files by limit + cursor → nextCursor, hasMore, total.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -869,7 +883,7 @@ export const sourceTools: ToolDef[] = [
 
 				let itemsQuery = ctx.supabase
 					.from("library_items")
-					.select("id, name, media_type, url, folder_id, thumbnail_url", {
+					.select(`${LIBRARY_ITEM_COLUMNS}, folder_id, thumbnail_url`, {
 						count: "exact",
 					})
 					.eq("library_id", projectId);
@@ -880,7 +894,7 @@ export const sourceTools: ToolDef[] = [
 					.order("created_at", { ascending: false })
 					.order("id", { ascending: true })
 					.range(page.offset, page.offset + page.limit - 1);
-				const files = items ?? [];
+				const files = await withFileRefs(ctx, items ?? []);
 
 				return {
 					provider,
@@ -1076,9 +1090,10 @@ export const sourceTools: ToolDef[] = [
 						...(imported.mediaId ? { hostedMediaId: imported.mediaId } : {}),
 					},
 				})
-				.select("id, name, media_type, url")
+				.select(LIBRARY_ITEM_COLUMNS)
 				.single();
 			if (error) throw new McpToolError(error.message, 500);
+			const [item] = await withFileRefs(ctx, [data]);
 
 			// A presigned source_upload_url PUT lands in Supabase purely as staging.
 			// Once the row points at the permanent copy, that object is dead weight.
@@ -1095,7 +1110,7 @@ export const sourceTools: ToolDef[] = [
 				? rechunkAdvice(verified.sizeBytes)
 				: null;
 			const out: Record<string, unknown> = {
-				item: data,
+				item,
 				hosted: imported.hosted,
 			};
 			const warning = [imported.warning, rechunk].filter(Boolean).join(" ");
@@ -1488,10 +1503,10 @@ export const sourceTools: ToolDef[] = [
 									: {}),
 							},
 						})
-						.select("id, name, media_type, url")
+						.select(LIBRARY_ITEM_COLUMNS)
 						.single();
 					if (error) throw new Error(error.message);
-					added.push(data);
+					added.push(...(await withFileRefs(ctx, [data])));
 					selected.push({
 						fileId: item.id,
 						name: item.name,
@@ -2041,7 +2056,7 @@ export const sourceTools: ToolDef[] = [
 	{
 		name: "source_select_for_pipeline",
 		description:
-			"Select a file as a source for a pipeline (adds it to the pipeline's selectedFiles). This starts no vision index; source_index_vision does. Provider is typically 'HighLevel', 'SharedStorage', or 'url'.",
+			"Select a file as a source for a pipeline (adds it to the pipeline's selectedFiles). This starts no vision index; source_index_vision does. Provider is typically 'HighLevel', 'SharedStorage', or 'url'; source_add_from_url and folder_browse name each file's provider, sourceId and fileId.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",

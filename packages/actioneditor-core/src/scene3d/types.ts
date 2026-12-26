@@ -18,6 +18,9 @@ export const HUMAN_HEIGHT_METERS = 1.7;
  */
 export const GAIT_SPEED: Record<string, number> = { walk: 1.4, jog: 2.6, run: 4.2 };
 
+/** Actions that go on for as long as they are asked for; the others play once and hold. */
+export const CYCLE_ACTIONS: ReadonlySet<string> = new Set(["idle", "talk", "walk", "jog", "run", "eat"]);
+
 /**
  * Ties the camera to an object, so it keeps framing something that moves.
  *
@@ -248,6 +251,13 @@ export interface Object3DClip {
   readonly nodes?: readonly string[];
   /** The subset of `nodes` that are meshes, i.e. valid `MaterialOverride.target`s. */
   readonly meshNames?: readonly string[];
+  /**
+   * At rotation 0 a character faces +z, where the camera stands and where a walk's
+   * heading starts from. Set on everything added since 2026-12-26: a VRM 0.x is
+   * written facing the other way, and one saved before may have been turned round
+   * by hand, so it is drawn as its file has it.
+   */
+  readonly facesFront?: true;
   /** Who this character faces. `camera` is the default talking-head behaviour. */
   readonly lookAt?: "camera" | "none" | { readonly clipId: string };
   /**

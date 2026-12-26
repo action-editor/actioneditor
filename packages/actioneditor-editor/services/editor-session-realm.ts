@@ -277,6 +277,10 @@ export function canRunSessionJobHere(tool: string, sessionId: string): boolean {
 	const current = heldEditorSession();
 	if (current) return current.sessionId === sessionId;
 	if (isSessionOnlyRealm()) return false;
+	// Nor on a machine's main page, for the reason canWakeSessionHere gives: nothing there saves or
+	// parks a project, and the next video run in that page replaced the edit unsaved (2026-12-26).
+	// The machine opens a page of its own for each edit (app/api/worker/pending workerEditorSessions).
+	if (realmWindow()?.__isSaladWorker === true) return false;
 	return startsSession(tool) || canWakeSessionHere();
 }
 
@@ -293,6 +297,8 @@ const TOOLS_THAT_DO_NOT_EDIT = new Set([
 	// A render's save first (lib/mcp/save-first.ts): it reads whether the
 	// session has edits, so marking it edited on the way in would save every time.
 	"editor_save_for_render",
+	// Reads clips and keeps them as a graphic of the person's.
+	"template_component_save",
 	// A page holding a session runs these only for that session's own template
 	// saved as it stands (lib/mcp/visible-editor.ts; the render saved it first),
 	// so the project they load is the one saved: a park after one has nothing to write.
@@ -312,6 +318,15 @@ let sessionEdited = false;
 
 export function sessionHasEdits(): boolean {
 	return sessionEdited;
+}
+
+/**
+ * The project changed with no job running: a picture or scene that finished was put on its clip
+ * (services/ai-recipe-jobs.ts). It is saved when this realm parks, which counts its idle minute again.
+ */
+export function noteSessionEdited(): void {
+	sessionEdited = true;
+	lastActivityAt = Date.now();
 }
 
 /** The project now matches the template: it was just loaded or just saved. */

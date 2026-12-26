@@ -1767,8 +1767,10 @@ const renderShapeOnly = (
     }
   }
 
-  ctx.globalAlpha = transform.opacity * (style.fill?.opacity ?? 1);
-  ctx.fill();
+  if (style.fill?.type !== "none") {
+    ctx.globalAlpha = transform.opacity * (style.fill?.opacity ?? 1);
+    ctx.fill();
+  }
 
   if (style.stroke?.width && style.stroke.width > 0) {
     ctx.globalAlpha = transform.opacity * (style.stroke?.opacity ?? 1);

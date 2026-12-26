@@ -48,6 +48,7 @@ export async function POST(request: AppRequest) {
 			videoUrl: typeof body.videoUrl === "string" ? body.videoUrl : undefined,
 			quality: parseSceneQuality(body.quality),
 			seed: parseSceneSeed(body.seed),
+			landsOnClip: body.landsOnClip === true,
 			inTab,
 		});
 		return withTrialNote(request, Response.json(result));

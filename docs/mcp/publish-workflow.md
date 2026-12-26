@@ -101,6 +101,8 @@ A video that should be swapped per row is an ordinary media clip, not a planner 
 2. `editor_set_project { op: "bindMergeField", clipId, key: "CLIP_SRC" }`
 3. `editor_set_project { op: "setTiming", clipId, length: "source" }` — the composition grows to that row's footage. Without this, every row is trimmed to the authored duration.
 
+The row's clip plays from its first second, in the place the template has its own: titles over the footage stay over it, and what comes after the footage follows its new end.
+
 A title that spans the whole video is `setTiming { length: "fill" }`. A CTA on the last five seconds is `setTiming { anchor: "end", fromEndSec: 5 }` (keep `length` as `fixed` unless you also want it to stretch). Confirm with `editor_get_clip` (`mergeKey`, `timing.length` / `timing.anchor`) before saving.
 
 ### Verify before you render
@@ -266,6 +268,8 @@ generate_social_meta  →  queue_approve (accountIds)  →  queue_auto_schedule 
 - **Specific date/time** → `queue_schedule` with an ISO 8601 timestamp **including a timezone** — e.g. `2026-07-15T14:30:00Z` (UTC) or `2026-07-15T10:30:00-04:00`. Naive/local times and past times are rejected; convert the user's local time to a `Z` or `±HH:MM` offset.
 - **Next open slot** → `queue_auto_schedule` (uses the pipeline's schedule rules).
 - **Right now** → `queue_post_now`.
+
+**With nobody approving.** When Publish → After videos is on an automatic choice and an account has Auto post on, a finished video starts its text and its check by itself, whether the Generate button, an AI app's run or Auto generation made it. The last of the two to finish approves the clip and gives it its time. It stays in To review when Auto post is paused, no posting times are set, the check failed or did not look at the pictures (`quick: true`), its text failed or is `low_confidence`, or the same video already goes to that platform within the hour.
 
 See [Clip pipeline](./clip-pipeline.md) steps 7–9 for detail.
 

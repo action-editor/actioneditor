@@ -1073,7 +1073,7 @@ EXACT_SIDE = (256, 2048)
 EXACT_PIXELS = 1536 * 1024
 
 
-def exact_size(width, height):
+def exact_size(width, height, pixels=EXACT_PIXELS, sides=EXACT_SIDE):
     """A size asked for in pixels (an API job's width and height), as the models can draw it: no more than
     about 1.5 megapixels (scaled down keeping the shape), each side 256 to 2048, in steps of 16. None when
     either is missing or not a number. The app works this out the same way (lib/compute/hf-studio.ts)."""
@@ -1083,11 +1083,27 @@ def exact_size(width, height):
         return None
     if not (w > 0 and h > 0) or math.isinf(w) or math.isinf(h):
         return None
-    scale = min(1.0, math.sqrt(EXACT_PIXELS / (w * h)))
-    lo, hi = EXACT_SIDE
+    scale = min(1.0, math.sqrt(pixels / (w * h)))
+    lo, hi = sides
     def side(v):
         return int(min(hi, max(lo, math.floor(v * scale / 16) * 16)))
     return side(w), side(h)
+
+
+VIDEO_PIXELS = 1280 * 720  # a clip's largest frame here
+TALK_PIXELS = 640 * 640    # a talking clip's: a chunk is one GPU call, timed at 832x480
+
+
+def clip_size(width, height, pixels=VIDEO_PIXELS):
+    """A clip's frame asked for in pixels, for a shape the named sizes do not have (square, 4:5). None without both."""
+    return exact_size(width, height, pixels, (256, 1536))
+
+
+def same_shape(w, h, pixels, step=16):
+    """That shape at about so many pixels, each side in whole steps."""
+    def side(v):
+        return int(round(math.sqrt(pixels * v) / step)) * step
+    return side(w / h), side(h / w)
 
 
 def make_image(model, prompt, negative, size, seed, budget, run=None, dims=None):
@@ -1127,13 +1143,24 @@ VIDEO_SIZES = {
 }
 
 
-def video_estimate(model, size, seconds, segment):
-    w, h = VIDEO_SIZES[size]
+def piece_seconds(w, h, segment):
     # 720p in 5 s pieces runs ~190 s warm, past the per-call cap once a cold load is added: always 2.5 s.
-    seg_s = 2.5 if segment.startswith("2.5") or "720p" in size else 5.0
+    return 2.5 if segment.startswith("2.5") or w * h > 640 * 960 else 5.0
+
+
+def fast_size(w, h):
+    """The 5B model's frame for that shape: about 720p, sides in steps of 32."""
+    if 1.6 < max(w, h) / min(w, h) < 1.9:
+        return (1280, 704) if w > h else (704, 1280)
+    return same_shape(w, h, 1280 * 704, 32)
+
+
+def video_estimate(model, size, seconds, segment, dims=None):
+    w, h = dims or VIDEO_SIZES[size]
+    seg_s = piece_seconds(w, h, segment)
     n = max(1, int(math.ceil(float(seconds) / seg_s)))
     if model.startswith("Fast"):
-        w5, h5 = (1280, 704) if w > h else (704, 1280)
+        w5, h5 = fast_size(w, h)
         frames = 61 if seg_s == 2.5 else 121
         each = est_wan5b(w5, h5, frames, 20)
     else:
@@ -1147,16 +1174,15 @@ def video_estimate_text(model, size, seconds, segment, request: gr.Request = Non
     return video_estimate(model, size, seconds, segment)[2]
 
 
-def make_video(model, prompt, start, size, seconds, segment, seed, budget, run=None):
+def make_video(model, prompt, start, size, seconds, segment, seed, budget, run=None, dims=None):
     run = run or Run(budget)
-    w, h = VIDEO_SIZES[size]
-    # 720p in 5 s pieces runs ~190 s warm, past the per-call cap once a cold load is added: always 2.5 s.
-    seg_s = 2.5 if segment.startswith("2.5") or "720p" in size else 5.0
-    n, each, _ = video_estimate(model, size, seconds, segment)
+    w, h = dims or VIDEO_SIZES[size]
+    seg_s = piece_seconds(w, h, segment)
+    n, each, _ = video_estimate(model, size, seconds, segment, dims)
     start_name = stage(start) if start else None
     if not start_name and not model.startswith("Fast"):
         # A14B text to video: klein draws the first frame at the video's shape, then image to video.
-        fw, fh = (1248, 720) if w > h else (720, 1248)
+        fw, fh = same_shape(w, h, 1248 * 720)
         yield None, say("Drawing the first frame…")
         g, outs = klein_graph(prompt + ", photo, sharp detail", int(seed), fw, fh, run.prefix("first"))
         yield from run.gpu_wait(g, outs, 10, "first frame")
@@ -1183,7 +1209,7 @@ def _new_video(run, model, w, h, seg_s, each):
     for key in [k for k, v in VIDEOS.items() if time.time() - v["t"] > KEEP_VIDEO_S]:
         VIDEOS.pop(key, None)
     fast = model.startswith("Fast")
-    w5, h5 = (1280, 704) if w > h else (704, 1280)
+    w5, h5 = fast_size(w, h)
     state = {"id": run.id, "t": time.time(), "fast": fast, "w": w5 if fast else w, "h": h5 if fast else h, "seg_s": seg_s,
              "frames": (61 if seg_s == 2.5 else 121) if fast else (41 if seg_s == 2.5 else 81), "each": each,
              "pieces": [], "out": None, "ver": 0, "saver": None, "lock": threading.Lock()}
@@ -1395,7 +1421,24 @@ def frame_to_start(which):
     return use
 
 
-def talk(image, audio_file, text, voice, prompt, orientation, chunk, quality, seed, budget, run=None, prefix_tag="talk"):
+def head_room(path, w, h):
+    """The still at the clip's shape. The model keeps the middle of a picture taller than its frame, and cuts the head
+    off a person who stands in it: here most of what has to go is taken from the bottom."""
+    from PIL import Image, ImageOps
+
+    with Image.open(path) as im:
+        im = ImageOps.exif_transpose(im)
+        iw, ih = im.size
+        nh = int(round(iw * h / w))
+        if nh > ih * 0.98:
+            return path
+        top = int((ih - nh) * 0.15)
+        dest = os.path.join(OUT, "zg", f"still_{uuid.uuid4().hex[:10]}.png")
+        im.convert("RGB").crop((0, top, iw, top + nh)).save(dest)
+    return dest
+
+
+def talk(image, audio_file, text, voice, prompt, orientation, chunk, quality, seed, budget, run=None, prefix_tag="talk", dims=None):
     """A talking clip from a still and speech. A generator: yields (video or None, status)."""
     run = run or Run(budget)
     if audio_file:
@@ -1405,12 +1448,15 @@ def talk(image, audio_file, text, voice, prompt, orientation, chunk, quality, se
         wav, secs = speak(text.strip(), voice)
     else:
         raise gr.Error(say("Add speech: an audio file or text to speak."))
-    w, h = (832, 480) if orientation.startswith("Landscape") else (480, 832)
+    w, h = dims or ((832, 480) if orientation.startswith("Landscape") else (480, 832))
     chunk_frames = 37 if chunk.startswith("2.5") else 77
     fast = quality.startswith("Fast")
     plan = s2v_plan(secs, chunk_frames, w, h, fast)
     audio_name = stage(wav, ".wav")
-    image_name = stage(image)
+    still = head_room(image, w, h)
+    image_name = stage(still)
+    if still != image:
+        _drop([still])
     prompt = (prompt or "").strip() or "The person talks to the camera, mouth moving clearly with the words, natural small head movements, steady camera."
     calls = sum(len(c["parts"]) for c in plan)
     yield None, say("{secs} s of speech: {chunks} chunk(s), {calls} GPU call(s), about {mins} GPU minutes.", secs=f"{secs:.1f}",
@@ -1496,7 +1542,8 @@ def talk_translation(text, lang, voice, audio_file, request: gr.Request = None):
     return gr.update(value=spoken, visible=True, label=spoken_label(request, target)), made_from(text, source, target)
 
 
-def talk_page(image, audio_file, text, lang, spoken, made, voice, prompt, orientation, chunk, quality, seed, budget, run=None):
+def talk_page(image, audio_file, text, lang, spoken, made, voice, prompt, orientation, chunk, quality, seed, budget, run=None,
+              dims=None):
     """The Talking clip tab (and the API's talk): the text in the voice's language, the shown translation if it is
     still current, else translated now."""
     if not image:
@@ -1509,7 +1556,7 @@ def talk_page(image, audio_file, text, lang, spoken, made, voice, prompt, orient
             else:
                 yield None, say("Translating the text into {lang}…", lang=LANG_NAMES[target])
                 text = translate_text(text, source, target)
-    yield from talk(image, audio_file, text, voice, prompt, orientation, chunk, quality, seed, budget, run=run)
+    yield from talk(image, audio_file, text, voice, prompt, orientation, chunk, quality, seed, budget, run=run, dims=dims)
 
 
 def speech_seconds(text):
@@ -1645,7 +1692,7 @@ def interview_translation(script, lang, voice_a, voice_b, request: gr.Request = 
 
 
 def interview_page(left_img, left_desc, right_img, right_desc, place_img, place_desc, script, lang, spoken, made, voice_a, voice_b,
-                   orientation, chunk, quality, singles, seed, budget, run=None):
+                   orientation, chunk, quality, singles, seed, budget, run=None, dims=None):
     """The Street interview tab (and the API's interview): each line in its speaker's voice language."""
     lines, source, targets = _interview_langs(script, lang, voice_a, voice_b)
     if lang != "keep" and lines and set(targets.values()) != {source}:
@@ -1655,11 +1702,11 @@ def interview_page(left_img, left_desc, right_img, right_desc, place_img, place_
             yield None, None, say("Translating the script…")
             script = _translate_lines(lines, source, targets)
     yield from interview(left_img, left_desc, right_img, right_desc, place_img, place_desc, script, voice_a, voice_b,
-                         orientation, chunk, quality, singles, seed, budget, run=run)
+                         orientation, chunk, quality, singles, seed, budget, run=run, dims=dims)
 
 
 def interview(left_img, left_desc, right_img, right_desc, place_img, place_desc, script, voice_a, voice_b,
-              orientation, chunk, quality, singles, seed, budget, run=None):
+              orientation, chunk, quality, singles, seed, budget, run=None, dims=None):
     run = run or Run(budget)
     lines = parse_script(script)
     if not lines:
@@ -1676,7 +1723,7 @@ def interview(left_img, left_desc, right_img, right_desc, place_img, place_desc,
             raise gr.Error(say(DESCRIBE[kind]))
         prefix = run.prefix(f"iv_{kind}")
         if kind == "place":
-            w, h = (720, 1248) if portrait else (1248, 720)
+            w, h = same_shape(*dims, 1248 * 720) if dims else (720, 1248) if portrait else (1248, 720)
             g, outs = klein_graph(place_prompt(desc.strip(), portrait), seed, w, h, prefix)
         else:
             g, outs = klein_graph(character_prompt(desc.strip(), side), seed + (1 if side == "right" else 0), 768, 1024, prefix)
@@ -1719,7 +1766,7 @@ def interview(left_img, left_desc, right_img, right_desc, place_img, place_desc,
                           f"with the words, natural small head and hand movements; the person on the {other} listens and reacts, mouth closed. Steady camera.")
             video = None
             for item in talk(shot, None, text, voice_a if who == "left" else voice_b, prompt, orientation, chunk, quality,
-                             seed + i, budget, run=run, prefix_tag=f"line{i}"):
+                             seed + i, budget, run=run, prefix_tag=f"line{i}", dims=dims):
                 if isinstance(item, Waiting):
                     yield item
                     continue
@@ -2307,7 +2354,7 @@ class Saver:
         return bool(getattr(self, "pending_start", None)) or any(p not in self.saved for p in paths)
 
     def finish(self, state, gpu_seconds):
-        """The job ended (done or stopped): job.json says so."""
+        """The job ended (done, stopped or failed): job.json says so."""
         # added up: an Add more job or a reopened video carries on in the same folder
         self.meta.update(state=state, gpu_seconds=round(float(self.meta.get("gpu_seconds") or 0) + float(gpu_seconds or 0), 1),
                          ended=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
@@ -2416,7 +2463,7 @@ def past_list(bucket, request: gr.Request = None):
     if not jobs:
         return empty, [], say("No jobs saved in {bucket} yet.", bucket=bucket)
     t = TEXT[page_lang(request)]
-    ended = {"done": say("Finished"), "stopped": say("Stopped"), "running": say("Not finished")}
+    ended = {"done": say("Finished"), "stopped": say("Stopped"), "failed": say("Failed"), "running": say("Not finished")}
     rows = []
     for j in jobs:
         info = _json_at(meta.get(j["folder"] + "/job.json", ""))
@@ -2563,6 +2610,20 @@ def _saved(job, request=None):
         job["last"] = _with_status(last, f"{head}\n\n{note}")
 
 
+def _failed(job, request=None):
+    """A job that broke off or was refused: what it made is kept, and its record says so instead of "running".
+    Seconds added to a video that was already finished leave that video finished."""
+    saver = job.get("saver")
+    if saver is None:
+        return
+    try:
+        _saved(job, request)
+        was = saver.meta.get("state")
+        saver.finish("failed" if was == "running" else was, job["run"].used)
+    except Exception as err:  # noqa: BLE001  (the caller is telling why the job failed: that comes first)
+        log.warning("the record of failed job %s was not written: %s", job["run"].id, err)
+
+
 def _saving_from(request, kind, run, save, save_inputs, save_settings, inputs, settings, bucket=None):
     """A Saver when asked and possible, else None and the reason (shown under the status)."""
     if not save:
@@ -2635,6 +2696,7 @@ def stepper(n_out):
             state = _advance(job)
         except Exception as err:  # noqa: BLE001
             JOBS.pop(job_id, None)
+            _failed(job, request)
             log.error("job %s failed:\n%s", job_id, traceback.format_exc())
             # The reason in the status line too, not only in a pop-up: raising would leave it on "Starting…".
             why = err.message if isinstance(err, gr.Error) else f"{type(err).__name__}: {str(err)[-600:]}"
@@ -2948,7 +3010,7 @@ def _job_generator(kind, p, run):
         size = _pick(p.get("size"), list(VIDEO_SIZES), "Landscape 480p")
         piece = _pick(p.get("piece"), ["5 s pieces", "2.5 s pieces"], "5 s")
         return make_video(model, p["prompt"], _fetch_for(run, p.get("start_image"), "image"), size, float(p.get("seconds", 5)), piece,
-                          seed, p.get("budget", 10), run=run)
+                          seed, p.get("budget", 10), run=run, dims=clip_size(p.get("width"), p.get("height")))
     if kind == "talk":
         voice = _pick(p.get("voice"), VOICES, "af_heart")
         lang = voice_lang(voice) if p.get("translate") is False else p.get("language", "auto")
@@ -2957,7 +3019,7 @@ def _job_generator(kind, p, run):
                        _pick(p.get("shape"), ["Landscape", "Portrait"], "portrait"),
                        _pick(p.get("chunk"), ["5 s chunks", "2.5 s chunks"], "5 s"),
                        _pick(p.get("quality"), ["Fast (4 steps)", "Standard (20 steps, slower)"], "fast"),
-                       seed, p.get("budget", 15), run=run)
+                       seed, p.get("budget", 15), run=run, dims=clip_size(p.get("width"), p.get("height"), TALK_PIXELS))
     if kind == "interview":
         voice_a, voice_b = _pick(p.get("voice_a"), VOICES, "af_heart"), _pick(p.get("voice_b"), VOICES, "bm_george")
         # translate: false keeps every line as written (both voices read the script's own words).
@@ -2968,7 +3030,8 @@ def _job_generator(kind, p, run):
                          _pick(p.get("shape"), ["Landscape", "Portrait"], "portrait"),
                          _pick(p.get("chunk"), ["5 s chunks", "2.5 s chunks"], "5 s"),
                          _pick(p.get("quality"), ["Fast (4 steps)", "Standard (20 steps, slower)"], "fast"),
-                         bool(p.get("close_shots", True)), seed, p.get("budget", 30), run=run)
+                         bool(p.get("close_shots", True)), seed, p.get("budget", 30), run=run,
+                         dims=clip_size(p.get("width"), p.get("height"), TALK_PIXELS))
     if kind == "upscale":
         video = _fetch_for(run, p.get("video"), "video")
         image = None if video else _fetch_for(run, p.get("image"), "image")
@@ -3078,7 +3141,7 @@ def api_start(kind: str, params: dict, request: gr.Request = None) -> dict:
 
     Args:
         kind: One of image, edit, video, talk, interview, upscale, room, object_bake, product_mesh.
-        params: The job's settings. image: prompt, model ("qwen" or "klein"), size ("9:16", "2:3", "4:5", "3:4", "1:1", "3:2", "4:3", "16:9" or "21:9"), negative, seed. edit: prompt, images (up to 3 links), model ("qwen" or "klein"), size ("same", the default: picture 1's shape; or a ratio as for image), seed. video: prompt, start_image (link, optional), model ("a14b" or "Fast"), size ("Landscape 480p", "Portrait 480p", "Landscape 720p", "Portrait 720p"), seconds (5 to 60), piece ("5 s" or "2.5 s"), seed. talk: image (link), text (or audio, a link), voice (a Kokoro voice in 8 languages, such as af_heart, bm_george, ef_dora, ff_siwis, jf_alpha, zf_xiaobei), language (the text's: en, es, fr, it, pt, hi, ja, zh, or auto), translate (default true: text in another language than the voice's is translated to it first), prompt, shape ("Landscape" or "Portrait"), quality ("Fast" or "Standard"). interview: script (lines "A: ..." and "B: ..."), left, right, place (descriptions) or left_image, right_image, place_image (links), voice_a, voice_b, language, translate (each line goes into its speaker's voice language), shape. upscale: video (link, up to 60 s) or image (link), scale (1.1 to 4; Real-ESRGAN, long side at most 3840). room: room ({sizeMeters: {x, y, z} in metres, photos: [{url, face}] with face PosZ, NegZ, PosX, NegX, floor or ceiling, name, kind ("room", "stairwell" or "shaft"), storey}); a .glb photo-mapped box, the photos used as given (fix them first with edit jobs). object_bake: source (link to a .glb, up to 40 MB), ops (any of recenter, unitScale, flipY, decimate, reexport; default recenter and unitScale). Any kind: budget (most GPU minutes to use), save (true keeps results in a private bucket of the caller's), save_inputs, save_settings, bucket ("name/bucket").
+        params: The job's settings. image: prompt, model ("qwen" or "klein"), size ("9:16", "2:3", "4:5", "3:4", "1:1", "3:2", "4:3", "16:9" or "21:9"), negative, seed. edit: prompt, images (up to 3 links), model ("qwen" or "klein"), size ("same", the default: picture 1's shape; or a ratio as for image), seed. video: prompt, start_image (link, optional), model ("a14b" or "Fast"), size ("Landscape 480p", "Portrait 480p", "Landscape 720p", "Portrait 720p") or width and height (the frame in pixels, up to 720p's worth, for any other shape; talk and interview take them too, up to 640x640's worth), seconds (5 to 60), piece ("5 s" or "2.5 s"), seed. talk: image (link), text (or audio, a link), voice (a Kokoro voice in 8 languages, such as af_heart, bm_george, ef_dora, ff_siwis, jf_alpha, zf_xiaobei), language (the text's: en, es, fr, it, pt, hi, ja, zh, or auto), translate (default true: text in another language than the voice's is translated to it first), prompt, shape ("Landscape" or "Portrait"), quality ("Fast" or "Standard"). interview: script (lines "A: ..." and "B: ..."), left, right, place (descriptions) or left_image, right_image, place_image (links), voice_a, voice_b, language, translate (each line goes into its speaker's voice language), shape. upscale: video (link, up to 60 s) or image (link), scale (1.1 to 4; Real-ESRGAN, long side at most 3840). room: room ({sizeMeters: {x, y, z} in metres, photos: [{url, face}] with face PosZ, NegZ, PosX, NegX, floor or ceiling, name, kind ("room", "stairwell" or "shaft"), storey}); a .glb photo-mapped box, the photos used as given (fix them first with edit jobs). object_bake: source (link to a .glb, up to 40 MB), ops (any of recenter, unitScale, flipY, decimate, reexport; default recenter and unitScale). Any kind: budget (most GPU minutes to use), save (true keeps results in a private bucket of the caller's), save_inputs, save_settings, bucket ("name/bucket").
     """
     hear(None)
     _sweep()
@@ -3142,6 +3205,7 @@ def api_step(job: str, request: gr.Request = None) -> dict:
         state = _advance(j)
     except Exception as err:  # noqa: BLE001
         API_JOBS.pop(job, None)
+        _failed(j, request)
         _api_job_ended(job, j["run"], j.get("saver"), j["last"])
         log.error("api job %s failed:\n%s", job, traceback.format_exc())
         if isinstance(err, gr.Error):
@@ -3259,9 +3323,9 @@ print(r["status"], r["files"])
 |---|---|
 | `image` | `prompt`, `model` qwen \\| klein, `negative`, `size` 9:16 \\| 2:3 \\| 4:5 \\| 3:4 \\| 1:1 \\| 3:2 \\| 4:3 \\| 16:9 \\| 21:9, `seed`, `budget` 5 |
 | `edit` | `prompt`, `images` (up to 3 URLs), `model` qwen \\| klein, `size` same (picture 1's shape, the default) or a ratio as for image, `seed`, `budget` 5 |
-| `video` | `prompt`, `start_image` (URL, optional), `model` a14b \\| 5b, `size` ("Landscape 480p", "Portrait 720p", …), `seconds` 5, `piece` 5 \\| 2.5, `seed`, `budget` 10 |
-| `talk` | `image` (URL), `text` or `audio` (URL), `voice` af_heart (54 voices in 8 languages: `ef_dora`, `ff_siwis`, `if_sara`, `pf_dora`, `hf_alpha`, `jf_alpha`, `zf_xiaobei`…), `language` auto, `translate` true (text in another language than the voice's is translated first), `prompt`, `shape` portrait \\| landscape, `chunk` 5 \\| 2.5, `quality` fast \\| standard, `seed`, `budget` 15 |
-| `interview` | `left`/`left_image`, `right`/`right_image`, `place`/`place_image`, `script` (lines start with A: or B:), `voice_a`, `voice_b`, `language` auto, `translate` true (each line in its speaker's voice language), `shape`, `chunk`, `quality`, `close_shots` true, `seed`, `budget` 30 |
+| `video` | `prompt`, `start_image` (URL, optional), `model` a14b \\| 5b, `size` ("Landscape 480p", "Portrait 720p", …) or `width` and `height` (any other shape), `seconds` 5, `piece` 5 \\| 2.5, `seed`, `budget` 10 |
+| `talk` | `image` (URL), `text` or `audio` (URL), `voice` af_heart (54 voices in 8 languages: `ef_dora`, `ff_siwis`, `if_sara`, `pf_dora`, `hf_alpha`, `jf_alpha`, `zf_xiaobei`…), `language` auto, `translate` true (text in another language than the voice's is translated first), `prompt`, `shape` portrait \\| landscape or `width` and `height` (any other shape), `chunk` 5 \\| 2.5, `quality` fast \\| standard, `seed`, `budget` 15 |
+| `interview` | `left`/`left_image`, `right`/`right_image`, `place`/`place_image`, `script` (lines start with A: or B:), `voice_a`, `voice_b`, `language` auto, `translate` true (each line in its speaker's voice language), `shape` or `width` and `height`, `chunk`, `quality`, `close_shots` true, `seed`, `budget` 30 |
 | `upscale` | `video` (URL, up to 60 s, sound kept) or `image` (URL), `scale` 2 (1.1 to 4; Real-ESRGAN, long side at most 3840), `budget` 10 |
 | `room` | `room`: `sizeMeters` {{x, y, z}} in metres, `photos` [{{url, face}}] (face PosZ \\| NegZ \\| PosX \\| NegX \\| floor \\| ceiling), `name`, `kind` room \\| stairwell \\| shaft, `storey`. A photo-mapped box as a .glb, built in Blender on this Space's CPU: no GPU minutes. Photos are used as given; straighten or fill them first with `edit` jobs |
 | `object_bake` | `source` (URL of a .glb, up to 40 MB), `ops` recenter, unitScale (any of recenter \\| unitScale \\| flipY \\| decimate \\| reexport). Blender on the CPU, no GPU minutes |

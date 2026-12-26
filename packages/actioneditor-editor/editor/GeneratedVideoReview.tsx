@@ -4,19 +4,14 @@ import { Loader2, Pencil, X } from "lucide-react";
 import { useTranslations } from "use-intl";
 import React, { useCallback, useMemo, useState } from "react";
 import type { ClipWord } from "@/app/(workspace)/workspace/media/components/clip-transcript-editor";
-import type {
-	DefaultPublishingProfile,
-	RequiredTextRuleLite,
-	SocialAccount,
-} from "@/app/(workspace)/workspace/media/components/review-card";
+import type { SocialAccount } from "@/app/(workspace)/workspace/media/components/review-card";
 import ReviewCard from "@/app/(workspace)/workspace/media/components/review-card";
 import {
 	approvePost,
 	duplicatePost,
-	fetchDefaultPublishingProfiles,
-	fetchPlatformPublishingDefaults,
-	fetchRequiredTextRules,
+	fetchReviewPipelineSettings,
 	fetchSocialAccounts,
+	NO_PIPELINE_SETTINGS,
 	postLaterPost,
 	queueItemToEditablePost,
 	type ReviewQueueItem,
@@ -69,15 +64,7 @@ export const GeneratedVideoReview: React.FC<GeneratedVideoReviewProps> = ({
 	);
 	const [item, setItem] = useState<ReviewQueueItem>(initialItem);
 	const [socialAccounts, setSocialAccounts] = useState<SocialAccount[]>([]);
-	const [defaultProfiles, setDefaultProfiles] = useState<
-		DefaultPublishingProfile[]
-	>([]);
-	const [platformDefaults, setPlatformDefaults] = useState<
-		Record<string, Record<string, unknown>>
-	>({});
-	const [requiredTextRules, setRequiredTextRules] = useState<
-		RequiredTextRuleLite[]
-	>([]);
+	const [pipelineSettings, setPipelineSettings] = useState(NO_PIPELINE_SETTINGS);
 	const [opening, setOpening] = useState(false);
 
 	const pipelineId = (item.pipeline_id as string | null | undefined) ?? null;
@@ -88,27 +75,17 @@ export const GeneratedVideoReview: React.FC<GeneratedVideoReviewProps> = ({
 	const videoUrl = item.trimmed_video_url || item.source_video_url || "";
 	const postKind = postKindOf(item);
 
-	// Load social accounts + pipeline default publishing profiles.
+	// Load social accounts + the settings of the post's pipeline.
 	React.useEffect(() => {
 		let cancelled = false;
 		(async () => {
-			const [accounts, profiles, platDefaults, reqRules] = await Promise.all([
+			const [accounts, settings] = await Promise.all([
 				fetchSocialAccounts(pipelineId),
-				accountRows
-					? fetchDefaultPublishingProfiles(pipelineId)
-					: Promise.resolve<DefaultPublishingProfile[]>([]),
-				accountRows
-					? fetchPlatformPublishingDefaults(pipelineId)
-					: Promise.resolve<Record<string, Record<string, unknown>>>({}),
-				accountRows
-					? fetchRequiredTextRules(pipelineId)
-					: Promise.resolve<RequiredTextRuleLite[]>([]),
+				accountRows ? fetchReviewPipelineSettings(pipelineId) : NO_PIPELINE_SETTINGS,
 			]);
 			if (cancelled) return;
 			setSocialAccounts(accounts);
-			setDefaultProfiles(profiles);
-			setPlatformDefaults(platDefaults);
-			setRequiredTextRules(reqRules);
+			setPipelineSettings(settings);
 		})();
 		return () => {
 			cancelled = true;
@@ -322,9 +299,9 @@ export const GeneratedVideoReview: React.FC<GeneratedVideoReviewProps> = ({
 						onRegenerateFromTranscript={handleRegenerateFromTranscript}
 						socialAccounts={socialAccounts}
 						initialAccountIds={item.selected_account_ids}
-						defaultPublishingProfiles={defaultProfiles}
-						platformPublishingDefaults={platformDefaults}
-						requiredTextRules={requiredTextRules}
+						defaultPublishingProfiles={pipelineSettings.profiles}
+						publishSettings={pipelineSettings.publishSettings}
+						requiredTextRules={pipelineSettings.requiredTextRules}
 						hideEditVideoLink
 					/>
 				</div>

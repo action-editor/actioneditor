@@ -195,14 +195,18 @@ regardless of height. Unrigged GLBs and primitives ignore it.
 
 ## Making a character move
 
-A rig can only do what its file already contains. `op:"list"` reports, per
-object, `rigging.actions` — canonical verbs like `walk`, `run`, `jog`, `wave`,
-`raiseHand`, `lowerHand`, `talk`, `idle`, `sit`, `stand`, `lie`, `eat`, `lift`
-that resolved against the asset's own animation clips — and `rigging.clipNames`,
-the raw names. Ask for anything else and the call is refused; ask for nothing
-and the character stands in their idle clip. Character TRELLIS avatars get those
-body clips on generate, so sit / stand / lie / eat / lift work without a Mixamo
-FBX library.
+Every `.vrm` character, the ready-made ones included, can do all the verbs:
+`walk`, `run`, `jog`, `wave`, `raiseHand`, `lowerHand`, `talk`, `idle`, `sit`,
+`stand`, `lie`, `eat`, `lift`. The moves are made for its skeleton here, and an
+animation its own file brings for a verb is used instead. Character TRELLIS
+avatars get their body clips on generate. Any other `.glb` can only do what its
+file contains. `op:"list"` reports, per object, `rigging.actions` — the verbs it
+can do — and `rigging.clipNames`, the raw names in its file. Ask for anything
+else and the call is refused; ask for nothing and the character stands, breathing,
+with their arms down.
+
+At `rotationY: 0` a character faces `+z`, toward the default camera; `90` turns
+them to `+x`.
 
 Prefer **`op:"take"`** when the walk has corners or more than one destination.
 `action` + `toX`/`toZ` is a straight slide over one clip; `take` is a list of
@@ -259,7 +263,8 @@ editor_add_object3d op:"speech" clipId:HOST mediaId:VO_1
 
 `start` and `duration` are timeline seconds. Between actions the character
 returns to idle, so a one-shot wave does not leave them with an arm in the air
-for the rest of the shot. The pose is taken from how far into the action's own
+for the rest of the shot. `talk` moves the hands and the head for as long as it
+lasts; the mouth is the speech's. The pose is taken from how far into the action's own
 window the playhead is, so a given second always looks the same however you got
 there — scrub, play or export. The cost of that is blending: a switch from one
 body clip to another is a cut, not a crossfade, so leave a beat between actions

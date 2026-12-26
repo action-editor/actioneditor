@@ -363,7 +363,7 @@ export function createClipPropertiesSlice({
     updateClipBlendMode: (clipId: string, blendMode) => {
       const { project } = get();
 
-      // One call covers all four clip kinds below: the snapshot finds the clip
+      // One call covers every clip kind below: the snapshot finds the clip
       // wherever it lives (timeline, TitleEngine, GraphicsEngine) and clones it
       // whole.
       beginPropertySnapshot(clipId);
@@ -416,6 +416,11 @@ export function createClipPropertiesSlice({
         const svgClip = graphicsEngine.getSVGClip(clipId);
         if (svgClip) {
           graphicsEngine.updateSVGClip(clipId, { blendMode });
+          set({ project: { ...project, modifiedAt: Date.now() } });
+          return true;
+        }
+        // Both are drawn with it. A Lottie is not, so it takes none.
+        if (graphicsEngine.updateStickerClip(clipId, { blendMode }) ?? graphicsEngine.updatePluginClip(clipId, { blendMode })) {
           set({ project: { ...project, modifiedAt: Date.now() } });
           return true;
         }
@@ -479,6 +484,13 @@ export function createClipPropertiesSlice({
         const svgClip = graphicsEngine.getSVGClip(clipId);
         if (svgClip) {
           graphicsEngine.updateSVGClip(clipId, { blendOpacity: opacity });
+          set({ project: { ...project, modifiedAt: Date.now() } });
+          return true;
+        }
+        if (
+          graphicsEngine.updateStickerClip(clipId, { blendOpacity: opacity }) ??
+          graphicsEngine.updatePluginClip(clipId, { blendOpacity: opacity })
+        ) {
           set({ project: { ...project, modifiedAt: Date.now() } });
           return true;
         }

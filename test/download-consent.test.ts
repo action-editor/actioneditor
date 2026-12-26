@@ -721,7 +721,7 @@ test("every way Whisper, Kokoro and the other big models load asks first, or use
 	assert.match(transcribe, /await checkSpeechDownload\("stt", \{ mode: opts\.download, signal: opts\.signal \}\);/);
 	assert.match(transcribe, /await ensureSttLoaded\(onProgress, \{ download, signal \}\);/);
 	assert.match(transcribe, /signal: opts\.signal,\s*download: opts\.download,/, "every part of a multi-part source");
-	assert.match(transcribe, /return await transcribeLargeFile\(dl\.file, \{ signal, onProgress, download \}\);/);
+	assert.match(transcribe, /return await transcribeLargeFile\(dl\.file, \{ signal, onProgress, download, betweenChunks \}\);/);
 	assert.match(transcribe, /mediaType: partType,\s*signal,\s*download,/, "every part of a large file");
 	const speech = read("lib/browser-ai/families/speech.ts");
 	assert.equal(speech.match(/await guardSpeechDownload\("(?:tts|stt)", variant, signal\);/g)?.length, 2, "Kokoro's and Whisper's own loads never fetch what nobody agreed to");

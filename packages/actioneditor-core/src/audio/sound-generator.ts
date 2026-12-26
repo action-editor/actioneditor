@@ -1,9 +1,9 @@
 import type { SoundItem, MusicGenre, MoodTag } from "../types/sound-library";
 
+/** A catalogue sound: what it is, and its audio, made the first time it is asked for. */
 export interface GeneratedSound {
   item: SoundItem;
-  blob: Blob;
-  dataUrl: string;
+  audio: () => Promise<Blob>;
 }
 
 const NOTE_FREQUENCIES: Record<string, number> = {
@@ -185,6 +185,32 @@ const SCALES = {
 
 export class SoundGenerator {
   private cache: Map<string, GeneratedSound> = new Map();
+
+  /**
+   * Making the audio of the whole catalogue takes a minute and a half on a
+   * small machine and holds about 170 MB, so listing it makes none.
+   */
+  private sound(
+    about: Omit<SoundItem, "isBuiltin" | "license">,
+    build: () => OfflineAudioContext,
+  ): GeneratedSound {
+    const cached = this.cache.get(about.id);
+    if (cached) return cached;
+    let audio: Promise<Blob> | undefined;
+    const render = async () => this.audioBufferToBlob(await build().startRendering());
+    const sound: GeneratedSound = {
+      item: { ...about, isBuiltin: true, license: "royalty-free" },
+      audio: () => {
+        audio ??= render().catch((error) => {
+          audio = undefined; // a failed try is not kept
+          throw error;
+        });
+        return audio;
+      },
+    };
+    this.cache.set(about.id, sound);
+    return sound;
+  }
 
   private noteToFreq(note: string): number {
     return NOTE_FREQUENCIES[note] || 440;
@@ -492,15 +518,26 @@ export class SoundGenerator {
     noise.start(startTime);
   }
 
-  async generateWhoosh(
+  generateWhoosh(
     id: string,
     name: string,
     duration: number,
     fast: boolean = true,
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
+  ): GeneratedSound {
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "whoosh",
+        duration,
+        tags: ["transition", "movement", fast ? "quick" : "gentle"],
+      },
+      () => this.whoosh(duration, fast),
+    );
+  }
 
+  private whoosh(duration: number, fast: boolean): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -542,37 +579,29 @@ export class SoundGenerator {
     panner.connect(ctx.destination);
 
     noise.start();
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "whoosh",
-      duration,
-      tags: ["transition", "movement", fast ? "quick" : "gentle"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateImpact(
+  generateImpact(
     id: string,
     name: string,
     heavy: boolean = true,
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = heavy ? 1.2 : 0.6;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "impacts",
+        duration,
+        tags: [heavy ? "heavy" : "light", "punch", "hit"],
+      },
+      () => this.impact(duration, heavy),
+    );
+  }
+
+  private impact(duration: number, heavy: boolean): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -617,33 +646,25 @@ export class SoundGenerator {
 
     osc.start();
     noise.start();
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "impacts",
-      duration,
-      tags: [heavy ? "heavy" : "light", "punch", "hit"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateClick(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generateClick(id: string, name: string): GeneratedSound {
     const duration = 0.08;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "ui",
+        duration,
+        tags: ["button", "interface", "tap"],
+      },
+      () => this.click(duration),
+    );
+  }
+
+  private click(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -660,36 +681,28 @@ export class SoundGenerator {
     gain.connect(ctx.destination);
 
     osc.start();
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "ui",
-      duration,
-      tags: ["button", "interface", "tap"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateNotification(
+  generateNotification(
     id: string,
     name: string,
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 0.5;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "ui",
+        duration,
+        tags: ["alert", "bell", "message"],
+      },
+      () => this.notification(duration),
+    );
+  }
+
+  private notification(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -712,33 +725,25 @@ export class SoundGenerator {
       osc.stop(startTime + 0.15);
     });
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "ui",
-      duration,
-      tags: ["alert", "bell", "message"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateSuccess(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generateSuccess(id: string, name: string): GeneratedSound {
     const duration = 0.6;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "ui",
+        duration,
+        tags: ["complete", "achievement", "positive"],
+      },
+      () => this.success(duration),
+    );
+  }
+
+  private success(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -761,33 +766,25 @@ export class SoundGenerator {
       osc.stop(startTime + 0.25);
     });
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "ui",
-      duration,
-      tags: ["complete", "achievement", "positive"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generatePop(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generatePop(id: string, name: string): GeneratedSound {
     const duration = 0.15;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "cartoon",
+        duration,
+        tags: ["bubble", "appear", "fun"],
+      },
+      () => this.pop(duration),
+    );
+  }
+
+  private pop(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -804,33 +801,25 @@ export class SoundGenerator {
     gain.connect(ctx.destination);
 
     osc.start();
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "cartoon",
-      duration,
-      tags: ["bubble", "appear", "fun"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateBoing(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generateBoing(id: string, name: string): GeneratedSound {
     const duration = 0.4;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "cartoon",
+        duration,
+        tags: ["bounce", "spring", "funny"],
+      },
+      () => this.boing(duration),
+    );
+  }
+
+  private boing(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -860,33 +849,25 @@ export class SoundGenerator {
 
     osc.start();
     freqMod.start();
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "cartoon",
-      duration,
-      tags: ["bounce", "spring", "funny"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateGlitch(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generateGlitch(id: string, name: string): GeneratedSound {
     const duration = 0.5;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "transitions",
+        duration,
+        tags: ["digital", "error", "tech"],
+      },
+      () => this.glitch(duration),
+    );
+  }
+
+  private glitch(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -924,33 +905,25 @@ export class SoundGenerator {
       noise.start(startTime);
     }
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "transitions",
-      duration,
-      tags: ["digital", "error", "tech"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateRiser(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generateRiser(id: string, name: string): GeneratedSound {
     const duration = 2.0;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "transitions",
+        duration,
+        tags: ["build-up", "riser", "tension"],
+      },
+      () => this.riser(duration),
+    );
+  }
+
+  private riser(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -981,33 +954,25 @@ export class SoundGenerator {
     gain.connect(ctx.destination);
 
     noise.start();
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "transitions",
-      duration,
-      tags: ["build-up", "riser", "tension"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateLaser(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generateLaser(id: string, name: string): GeneratedSound {
     const duration = 0.25;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "sci-fi",
+        duration,
+        tags: ["weapon", "space", "shoot"],
+      },
+      () => this.laser(duration),
+    );
+  }
+
+  private laser(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1030,33 +995,25 @@ export class SoundGenerator {
     gain.connect(ctx.destination);
 
     osc.start();
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "sci-fi",
-      duration,
-      tags: ["weapon", "space", "shoot"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generatePowerUp(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generatePowerUp(id: string, name: string): GeneratedSound {
     const duration = 1.2;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "sci-fi",
+        duration,
+        tags: ["energy", "charge", "activate"],
+      },
+      () => this.powerUp(duration),
+    );
+  }
+
+  private powerUp(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1089,39 +1046,34 @@ export class SoundGenerator {
 
     osc1.start();
     osc2.start();
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "sci-fi",
-      duration,
-      tags: ["energy", "charge", "activate"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateSimpleBeat(
+  generateSimpleBeat(
     id: string,
     name: string,
     bpm: number,
     genre: MusicGenre,
     mood: MoodTag[],
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 8;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "music",
+        subcategory: genre,
+        duration,
+        bpm,
+        key: "C Major",
+        tags: ["beat", "loop", genre],
+        mood,
+      },
+      () => this.simpleBeat(duration, bpm),
+    );
+  }
+
+  private simpleBeat(duration: number, bpm: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1174,41 +1126,33 @@ export class SoundGenerator {
       }
     }
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "music",
-      subcategory: genre,
-      duration,
-      bpm,
-      key: "C Major",
-      tags: ["beat", "loop", genre],
-      mood,
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateAmbientPad(
+  generateAmbientPad(
     id: string,
     name: string,
     genre: MusicGenre,
     mood: MoodTag[],
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 10;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "music",
+        subcategory: genre,
+        duration,
+        bpm: 60,
+        key: "C Major",
+        tags: ["ambient", "pad", "atmospheric"],
+        mood,
+      },
+      () => this.ambientPad(duration),
+    );
+  }
+
+  private ambientPad(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1244,43 +1188,40 @@ export class SoundGenerator {
       osc2.start();
     });
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "music",
-      subcategory: genre,
-      duration,
-      bpm: 60,
-      key: "C Major",
-      tags: ["ambient", "pad", "atmospheric"],
-      mood,
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateChordProgression(
+  generateChordProgression(
     id: string,
     name: string,
     bpm: number,
     genre: MusicGenre,
     mood: MoodTag[],
     progressionType: keyof typeof CHORD_PROGRESSIONS = "pop",
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 16;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "music",
+        subcategory: genre,
+        duration,
+        bpm,
+        key: "C Major",
+        tags: ["chords", "progression", genre],
+        mood,
+      },
+      () => this.chordProgression(duration, bpm, genre, progressionType),
+    );
+  }
+
+  private chordProgression(
+    duration: number,
+    bpm: number,
+    genre: MusicGenre,
+    progressionType: keyof typeof CHORD_PROGRESSIONS,
+  ): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1331,43 +1272,40 @@ export class SoundGenerator {
       });
     });
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "music",
-      subcategory: genre,
-      duration,
-      bpm,
-      key: "C Major",
-      tags: ["chords", "progression", genre],
-      mood,
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateMelody(
+  generateMelody(
     id: string,
     name: string,
     bpm: number,
     genre: MusicGenre,
     mood: MoodTag[],
     scaleType: keyof typeof SCALES = "pentatonic",
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 8;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "music",
+        subcategory: genre,
+        duration,
+        bpm,
+        key: "C Major",
+        tags: ["melody", "lead", genre],
+        mood,
+      },
+      () => this.melody(duration, bpm, genre, scaleType),
+    );
+  }
+
+  private melody(
+    duration: number,
+    bpm: number,
+    genre: MusicGenre,
+    scaleType: keyof typeof SCALES,
+  ): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1428,42 +1366,34 @@ export class SoundGenerator {
       vibrato.stop(noteStart + noteDuration);
     }
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "music",
-      subcategory: genre,
-      duration,
-      bpm,
-      key: "C Major",
-      tags: ["melody", "lead", genre],
-      mood,
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateArpeggio(
+  generateArpeggio(
     id: string,
     name: string,
     bpm: number,
     genre: MusicGenre,
     mood: MoodTag[],
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 8;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "music",
+        subcategory: genre,
+        duration,
+        bpm,
+        key: "A Minor",
+        tags: ["arpeggio", "synth", genre],
+        mood,
+      },
+      () => this.arpeggio(duration, bpm),
+    );
+  }
+
+  private arpeggio(duration: number, bpm: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1513,42 +1443,34 @@ export class SoundGenerator {
       }
     });
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "music",
-      subcategory: genre,
-      duration,
-      bpm,
-      key: "A Minor",
-      tags: ["arpeggio", "synth", genre],
-      mood,
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateBassline(
+  generateBassline(
     id: string,
     name: string,
     bpm: number,
     genre: MusicGenre,
     mood: MoodTag[],
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 8;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "music",
+        subcategory: genre,
+        duration,
+        bpm,
+        key: "C Minor",
+        tags: ["bass", "groove", genre],
+        mood,
+      },
+      () => this.bassline(duration, bpm),
+    );
+  }
+
+  private bassline(duration: number, bpm: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1599,43 +1521,38 @@ export class SoundGenerator {
       subOsc.stop(noteStart + beatDuration);
     });
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "music",
-      subcategory: genre,
-      duration,
-      bpm,
-      key: "C Minor",
-      tags: ["bass", "groove", genre],
-      mood,
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateDrumLoop(
+  generateDrumLoop(
     id: string,
     name: string,
     bpm: number,
     genre: MusicGenre,
     mood: MoodTag[],
     style: "basic" | "complex" | "minimal" = "basic",
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 8;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "music",
+        subcategory: genre,
+        duration,
+        bpm,
+        tags: ["drums", "loop", "beat", genre],
+        mood,
+      },
+      () => this.drumLoop(duration, bpm, style),
+    );
+  }
+
+  private drumLoop(
+    duration: number,
+    bpm: number,
+    style: "basic" | "complex" | "minimal",
+  ): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1754,41 +1671,39 @@ export class SoundGenerator {
       }
     }
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "music",
-      subcategory: genre,
-      duration,
-      bpm,
-      tags: ["drums", "loop", "beat", genre],
-      mood,
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateFullTrack(
+  generateFullTrack(
     id: string,
     name: string,
     bpm: number,
     genre: MusicGenre,
     mood: MoodTag[],
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 16;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "music",
+        subcategory: genre,
+        duration,
+        bpm,
+        key: "C Major",
+        tags: ["full", "track", "complete", genre],
+        mood,
+      },
+      () => this.fullTrack(duration, bpm, genre, mood),
+    );
+  }
+
+  private fullTrack(
+    duration: number,
+    bpm: number,
+    genre: MusicGenre,
+    mood: MoodTag[],
+  ): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -1961,40 +1876,30 @@ export class SoundGenerator {
       }
     }
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "music",
-      subcategory: genre,
-      duration,
-      bpm,
-      key: "C Major",
-      tags: ["full", "track", "complete", genre],
-      mood,
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateStinger(
+  generateStinger(
     id: string,
     name: string,
     mood: MoodTag[],
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 3;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "musical",
+        duration,
+        tags: ["stinger", "logo", "intro"],
+        mood,
+      },
+      () => this.stinger(duration),
+    );
+  }
+
+  private stinger(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -2034,37 +1939,29 @@ export class SoundGenerator {
       osc2.stop(startTime + 1.5);
     });
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "musical",
-      duration,
-      tags: ["stinger", "logo", "intro"],
-      mood,
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateCinematicHit(
+  generateCinematicHit(
     id: string,
     name: string,
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 4;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "impacts",
+        duration,
+        tags: ["cinematic", "hit", "epic", "trailer"],
+        mood: ["tense", "dark"],
+      },
+      () => this.cinematicHit(duration),
+    );
+  }
+
+  private cinematicHit(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -2130,34 +2027,25 @@ export class SoundGenerator {
       osc.stop(3);
     });
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "impacts",
-      duration,
-      tags: ["cinematic", "hit", "epic", "trailer"],
-      mood: ["tense", "dark"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateTypingSound(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generateTypingSound(id: string, name: string): GeneratedSound {
     const duration = 0.08;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "ui",
+        duration,
+        tags: ["keyboard", "typing", "click"],
+      },
+      () => this.typingSound(duration),
+    );
+  }
+
+  private typingSound(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -2180,33 +2068,25 @@ export class SoundGenerator {
     gain.connect(ctx.destination);
 
     osc.start();
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "ui",
-      duration,
-      tags: ["keyboard", "typing", "click"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateErrorSound(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generateErrorSound(id: string, name: string): GeneratedSound {
     const duration = 0.4;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "ui",
+        duration,
+        tags: ["error", "warning", "alert"],
+      },
+      () => this.errorSound(duration),
+    );
+  }
+
+  private errorSound(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -2227,33 +2107,25 @@ export class SoundGenerator {
       osc.stop(startTime + 0.12);
     });
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "ui",
-      duration,
-      tags: ["error", "warning", "alert"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateCountdown(id: string, name: string): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  generateCountdown(id: string, name: string): GeneratedSound {
     const duration = 4;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "sfx",
+        subcategory: "ui",
+        duration,
+        tags: ["countdown", "timer", "beep"],
+      },
+      () => this.countdown(duration),
+    );
+  }
+
+  private countdown(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -2281,36 +2153,29 @@ export class SoundGenerator {
       osc.stop(time + (isFinal ? 0.8 : 0.15));
     }
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "sfx",
-      subcategory: "ui",
-      duration,
-      tags: ["countdown", "timer", "beep"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
-  async generateInteriorRoomTone(
+  generateInteriorRoomTone(
     id: string,
     name: string,
-  ): Promise<GeneratedSound> {
-    const cached = this.cache.get(id);
-    if (cached) return cached;
-
+  ): GeneratedSound {
     const duration = 30;
+    return this.sound(
+      {
+        id,
+        name,
+        category: "ambient",
+        subcategory: "mechanical",
+        duration,
+        tags: ["interior", "room", "listing", "hvac", "ambient"],
+        mood: ["calm"],
+      },
+      () => this.interiorRoomTone(duration),
+    );
+  }
+
+  private interiorRoomTone(duration: number): OfflineAudioContext {
     const sampleRate = 44100;
     const ctx = new OfflineAudioContext(2, sampleRate * duration, sampleRate);
 
@@ -2351,27 +2216,7 @@ export class SoundGenerator {
     noise.start();
     hum.start();
 
-    const rendered = await ctx.startRendering();
-    const blob = await this.audioBufferToBlob(rendered);
-    const dataUrl = URL.createObjectURL(blob);
-
-    const item: SoundItem = {
-      id,
-      name,
-      category: "ambient",
-      subcategory: "mechanical",
-      duration,
-      tags: ["interior", "room", "listing", "hvac", "ambient"],
-      mood: ["calm"],
-      previewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      isBuiltin: true,
-      license: "royalty-free",
-    };
-
-    const result = { item, blob, dataUrl };
-    this.cache.set(id, result);
-    return result;
+    return ctx;
   }
 
   private async audioBufferToBlob(buffer: AudioBuffer): Promise<Blob> {
@@ -2429,9 +2274,6 @@ export class SoundGenerator {
   }
 
   dispose(): void {
-    for (const { dataUrl } of this.cache.values()) {
-      URL.revokeObjectURL(dataUrl);
-    }
     this.cache.clear();
   }
 }

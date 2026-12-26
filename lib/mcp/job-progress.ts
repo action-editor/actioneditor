@@ -29,6 +29,8 @@ export type McpJobSnapshot = {
 	status: string;
 	done: boolean;
 	failed: boolean;
+	/** It failed and is about to be run once more under a new id (lib/job/poll.ts jobIsOver). */
+	retrying?: boolean;
 	progress: number | null;
 	message: string | null;
 	phase: string | null;

@@ -397,8 +397,8 @@ for (const [finding, closures] of Object.entries(UNAVAILABLE)) {
 	);
 
 	assert.ok(
-		/ensureInitialized\(\)/.test(body),
-		"it waits for the catalog to synthesize before listing or adding",
+		/await engine\.getSoundBlob\(/.test(body.slice(body.indexOf('requireStr(args.soundId'))),
+		"only the sound being added is synthesized, and it is waited for",
 	);
 	assert.ok(
 		/uploadMediaBlob/.test(body) && /setMediaOriginalUrl/.test(body),

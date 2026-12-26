@@ -93,7 +93,7 @@ const siteTables = (): Record<string, Row[]> => ({
 
 test("a website with no tab open and no machine of the owner's is not read, and says who reads one", async () => {
 	const tables = siteTables();
-	const out = await refreshWebsiteSource(db(tables), source(), { waitForLocalMs: 20_000, ownMachine: { targets: async () => [] } });
+	const out = await refreshWebsiteSource(db(tables), source(), { waitForLocalMs: 20_000, ownMachine: { targets: async () => [], start: async () => null } });
 	assert.equal(out.error, NO_READER_FOR_WEBSITE);
 	assert.match(String(out.error), /your own open Action Editor tab, the desktop app, or your own Hugging Face machine/);
 	assert.doesNotMatch(String(out.error), /Free plan|upgrade|our servers/);
@@ -114,7 +114,7 @@ test("with no tab open the owner's own machine reads the pages; its media stays 
 	});
 	assert.equal(out.error, undefined);
 	assert.equal(out.via, "worker");
-	assert.deepEqual(calls, [{ url: "https://me-box.hf.space/control/render-public-page", auth: "Bearer tok", body: JSON.stringify({ url: "https://site.example/" }), redirect: "error" }]);
+	assert.deepEqual(calls, [{ url: "https://me-box.hf.space/control/render-public-page", auth: "Bearer tok", body: JSON.stringify({ url: "https://site.example/" }), redirect: "manual" }]);
 	const page = tables.pipeline_website_pages[0];
 	assert.equal(page.status, "ingested");
 	assert.match(String(page.body_text), /about the launch/);
@@ -125,6 +125,38 @@ test("with no tab open the owner's own machine reads the pages; its media stays 
 		{ pageId: "pg1", url: "https://site.example/clip.mp4", name: "Launch", mediaType: "video" },
 	]);
 	assert.equal(tables.mcp_jobs.length, 0);
+});
+
+test("a private Space is read with its pass; one that turns the call away says why, and a sleeping one is started", async () => {
+	const target = { instanceId: "hf-u1", url: "https://me-box.hf.space", token: "tok" };
+	const cookies: Array<string | null> = [];
+	const passed = (async (_url: string, init: RequestInit) => {
+		cookies.push(new Headers(init.headers).get("cookie"));
+		return Response.json({ ok: true, html: PAGE });
+	}) as unknown as typeof fetch;
+	const read = await ownMachineReader(db({}), "u1", { targets: async () => [{ ...target, pass: "short.pass" }], fetchImpl: passed });
+	assert.equal(await read?.("https://site.example/"), PAGE);
+	assert.deepEqual(cookies, ["spaces-jwt=short.pass"]);
+
+	// A redirect from their machine is not followed, and is no page.
+	const moved = (async () => new Response("<html>elsewhere</html>", { status: 302, headers: { location: "https://elsewhere.example/" } })) as unknown as typeof fetch;
+	assert.equal(await (await ownMachineReader(db({}), "u1", { targets: async () => [target], fetchImpl: moved }))?.("https://site.example/"), null);
+
+	const turnedAway = (async () => new Response("<html>404</html>", { status: 404, headers: { "content-type": "text/html" } })) as unknown as typeof fetch;
+	const tables = siteTables();
+	const refused = await refreshWebsiteSource(db(tables), source(), { waitForLocalMs: 20_000, ownMachine: { targets: async () => [target], fetchImpl: turnedAway } });
+	assert.match(String(refused.error), /Space is private/);
+	assert.equal(tables.pipeline_website_sources[0].last_error, refused.error);
+
+	let started = 0;
+	const asleep = { targets: async () => [], start: async () => (started++, "It is starting now.") };
+	const waited = await refreshWebsiteSource(db(siteTables()), source(), { waitForLocalMs: 20_000, ownMachine: asleep });
+	assert.equal(waited.error, "It is starting now.");
+	assert.equal(started, 1);
+	// The pipeline agent's own look starts no machine.
+	const looked = await refreshWebsiteSource(db(siteTables()), source(), { ownMachine: asleep });
+	assert.equal(looked.error, NO_READER_FOR_WEBSITE);
+	assert.equal(started, 1);
 });
 
 test("an idle tab is given the pages as its own job, shown to no box", async () => {

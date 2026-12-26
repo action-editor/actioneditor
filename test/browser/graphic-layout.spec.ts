@@ -1,0 +1,173 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+import { build } from "esbuild";
+import { addSpecBundle, gotoHarness, type SpecBundle, specBundle, specBundleOutput, specResolve } from "./harness";
+
+/**
+ * An inserted graphic's text stays inside its box: big words ran off both sides of a vertical video,
+ * and a long quote was one line. And changing how a graphic moves leaves it what it is: each part of
+ * a lower third stays in its place in the plate, a progress bar still fills, and its sound plays
+ * once. Every part used to land in the middle of the same resting place.
+ */
+
+let bundle: SpecBundle;
+
+test.beforeAll(async () => {
+	const result = await build({
+		entryPoints: [path.join(import.meta.dirname, "graphic-layout-entry.ts")],
+		bundle: true,
+		write: false,
+		format: "iife",
+		platform: "browser",
+		target: "chrome110",
+		define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", "import.meta.env": "{}" },
+		...specResolve(),
+		...specBundleOutput("graphic-layout"),
+		logLevel: "silent",
+	});
+	bundle = specBundle(result.outputFiles);
+});
+
+/** A fifth of a second of silence. */
+function wav(): Buffer {
+	const samples = 1600;
+	const b = Buffer.alloc(44 + samples * 2);
+	b.write("RIFF", 0);
+	b.writeUInt32LE(36 + samples * 2, 4);
+	b.write("WAVEfmt ", 8);
+	b.writeUInt32LE(16, 16);
+	b.writeUInt16LE(1, 20);
+	b.writeUInt16LE(1, 22);
+	b.writeUInt32LE(8000, 24);
+	b.writeUInt32LE(16000, 28);
+	b.writeUInt16LE(2, 32);
+	b.writeUInt16LE(16, 34);
+	b.write("data", 36);
+	b.writeUInt32LE(samples * 2, 40);
+	return b;
+}
+
+/** The page with the app's own Inter on it, so a text is as wide as in the app. */
+async function open(page: Page) {
+	await gotoHarness(page);
+	await page.route("**/sfx/*.wav", (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: wav() }));
+	const inter = readFileSync(path.join(import.meta.dirname, "../../public/fonts/inter.woff2")).toString("base64");
+	await page.addStyleTag({ content: `@font-face{font-family:"Inter";src:url(data:font/woff2;base64,${inter}) format("woff2");font-weight:100 900}` });
+	await page.evaluate(() => Promise.all(["500", "700", "900"].map((weight) => document.fonts.load(`${weight} 48px "Inter"`))));
+	await addSpecBundle(page, bundle);
+	await expect.poll(() => page.evaluate(() => typeof window.__graphicLayout?.insert)).toBe("function");
+}
+
+async function insert(page: Page, kind: string, values: Record<string, string>, size = [1920, 1080]) {
+	await open(page);
+	await page.evaluate(([k, v, w, h]) => window.__graphicLayout.insert(k as string, v as Record<string, string>, w as number, h as number), [kind, values, ...size]);
+	return {
+		layout: () => page.evaluate(() => window.__graphicLayout.layout()),
+		look: (look: "clean" | "punchy" | "cinematic") => page.evaluate((l) => window.__graphicLayout.look(l), look),
+		knob: (index: number, motion: Record<string, string>) => page.evaluate(([i, m]) => window.__graphicLayout.knob(i as number, m as Record<string, string>), [index, motion] as const),
+	};
+}
+
+const NAME = { NAME: "Maria Lopez", ROLE: "Barista" };
+
+for (const [ratio, size] of [["16:9", [1920, 1080]], ["9:16", [1080, 1920]]] as const) {
+	test(`the parts of a lower third keep their places when the look changes, ${ratio}`, async ({ page }) => {
+		const graphic = await insert(page, "lower_third", NAME, [...size]);
+		const before = await graphic.layout();
+		expect(before.map((p) => p.what)).toEqual(["shape", "shape", "Maria Lopez", "Barista"]);
+		const sounds = await page.evaluate(() => window.__graphicLayout.sounds());
+		expect(sounds).toBeGreaterThan(0);
+
+		expect((await graphic.look("punchy")).recompiled).toBe(4);
+		expect(await graphic.layout()).toEqual(before);
+		expect(await page.evaluate(() => window.__graphicLayout.sounds()), "and its sound plays once").toBe(sounds);
+
+		await page.evaluate(() => window.__graphicLayout.forgetZones());
+		await graphic.look("cinematic");
+		expect(await graphic.layout(), "a project saved before the zones were kept").toEqual(before);
+	});
+}
+
+test("the name starts at the left of its plate, beside the bar", async ({ page }) => {
+	const graphic = await insert(page, "lower_third", NAME);
+	const [, bar, name, role] = await graphic.layout();
+	expect(name.x).toBeCloseTo(bar.x - 0.005 + 0.025, 3);
+	expect(role.x).toBe(name.x);
+	expect(name.heldAt[0], "where it is held is where it rests").toBe(name.x);
+});
+
+test("a plate has the outline its graphic gives it, or none", async ({ page }) => {
+	await insert(page, "lower_third", NAME);
+	expect(await page.evaluate(() => window.__graphicLayout.outlines())).toEqual([0, 0]);
+	const callout = await page.evaluate(async () => {
+		await window.__graphicLayout.insert("callout_box", { TEXT: "Open every day" }, 1920, 1080);
+		return window.__graphicLayout.outlines();
+	});
+	expect(callout).toEqual([4]);
+});
+
+test("another entrance leaves a part in place; another resting place moves it", async ({ page }) => {
+	const graphic = await insert(page, "lower_third", NAME);
+	const before = await graphic.layout();
+	await graphic.knob(2, { enter: "pop" });
+	expect(await graphic.layout()).toEqual(before);
+	await graphic.knob(2, { enter: "pop", rest: "top" });
+	const after = await graphic.layout();
+	expect(after[2].y).toBeLessThan(0.4);
+	expect([after[0], after[1], after[3]]).toEqual([before[0], before[1], before[3]]);
+});
+
+test("a progress bar still fills after the look changes", async ({ page }) => {
+	const graphic = await insert(page, "progress_bar", {});
+	const before = await page.evaluate(() => window.__graphicLayout.fill());
+	expect(before?.length).toBe(2);
+	await graphic.look("punchy");
+	expect(await page.evaluate(() => window.__graphicLayout.fill())).toEqual(before);
+});
+
+const QUOTE = "The corner place is where the whole street meets before work, and nobody is ever in a hurry";
+
+test("a graphic's words stay inside their box on a vertical video", async ({ page }) => {
+	await open(page);
+	const cases: Array<[kind: string, values: Record<string, string>]> = [
+		["keyword_pop", { TEXT: "Flowers" }],
+		["keyword_pop", { TEXT: "WOW" }],
+		["quote_card", { QUOTE, ATTRIBUTION: "Maria Lopez" }],
+		["chapter_card", { TITLE: "Congratulations", NUMBER: "3" }],
+		["callout_box", { TEXT: "Open every day from seven in the morning", LABEL: "Hours" }],
+	];
+	for (const [kind, values] of cases) {
+		const texts = await page.evaluate(async ([k, v]) => {
+			await window.__graphicLayout.insert(k as string, v as Record<string, string>, 1080, 1920);
+			return window.__graphicLayout.texts();
+		}, [kind, values] as const);
+		expect(texts.length, kind).toBeGreaterThan(0);
+		for (const { text, left, right, top, bottom, zone } of texts) {
+			const where = `${kind} "${text}" from ${left} to ${right}`;
+			expect(left, where).toBeGreaterThanOrEqual((zone?.x ?? 0) - 0.005);
+			expect(right, where).toBeLessThanOrEqual((zone?.x ?? 0) + (zone?.w ?? 1) + 0.005);
+			expect(bottom - top, `${where}: its height`).toBeLessThanOrEqual((zone?.h ?? 1) + 0.005);
+		}
+		if (kind === "quote_card") expect(texts[0].lines, "a long quote wraps").toBeGreaterThan(1);
+	}
+});
+
+test("a slide's text wraps in its column and starts at its left edge", async ({ page }) => {
+	await open(page);
+	for (const [width, height] of [[1920, 1080], [1080, 1080], [720, 1280]]) {
+		const texts = await page.evaluate(async ([w, h]) => {
+			await window.__graphicLayout.insertSlide("title_body", { TITLE: "Why the corner place works", BODY: "People come for the coffee and stay for the company, and the owners know every one of them by name." }, w, h);
+			return window.__graphicLayout.texts();
+		}, [width, height]);
+		expect(texts.length).toBe(2);
+		for (const { text, left, right, top, bottom, lines } of texts) {
+			const where = `${width}x${height} "${text}" from ${left} to ${right}`;
+			expect(left, where).toBeGreaterThanOrEqual(0.04);
+			expect(right, where).toBeLessThanOrEqual(0.96);
+			expect(top, where).toBeGreaterThanOrEqual(0);
+			expect(bottom, where).toBeLessThanOrEqual(1);
+			if (text.startsWith("People")) expect(lines, where).toBeGreaterThan(1);
+		}
+	}
+});

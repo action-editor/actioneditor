@@ -57,6 +57,7 @@ import {
 import { aiContentAvatarIds, assertAiContentInputsAccess } from "@/lib/ai-content/access";
 import { idempotencyArg } from "@/lib/mcp/idempotency";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
+import { LANDS_ON_CLIP_ARG } from "@/lib/mcp/workflow";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { assertStorylineAccess } from "@/lib/storyline/access";
 import {
@@ -464,9 +465,12 @@ async function dispatchScene(opts: {
 	 * not queued; its arguments go back to their page, which runs it and reports with finishTabScene.
 	 */
 	inTab?: boolean;
+	/** The clip in the open edit gets the video by itself (lib/mcp/workflow.ts LANDS_ON_CLIP_ARG). */
+	landsOnClip?: boolean;
 }) {
 	const args: Record<string, unknown> = {
 		...idempotencyArg(opts.idempotencyKey),
+		...(opts.landsOnClip ? { [LANDS_ON_CLIP_ARG]: true } : {}),
 		preferContainer: true,
 		motionPrompt: clampMotionPrompt(opts.motionPrompt),
 		durationSec: opts.durationSec,
@@ -533,6 +537,8 @@ async function dispatchScene(opts: {
 export async function startAiContentGeneration(opts: {
 	/** Run in the person's page on their own compute (dispatchScene inTab). */
 	inTab?: boolean;
+	/** Made for a clip of the open edit (dispatchScene landsOnClip). */
+	landsOnClip?: boolean;
 	userId: string;
 	pipelineId?: string | null;
 	avatars: AiContentAvatarInput[];
@@ -788,6 +794,7 @@ export async function startAiContentGeneration(opts: {
 		quality: opts.quality,
 		...(opts.seed ? { seed: opts.seed } : {}),
 		idempotencyKey: opts.idempotencyKey,
+		landsOnClip: opts.landsOnClip,
 		inTab: opts.inTab,
 	});
 
@@ -817,6 +824,8 @@ export async function startAiContentGeneration(opts: {
 export async function expandAiContent(opts: {
 	/** Run in the person's page on their own compute (dispatchScene inTab). */
 	inTab?: boolean;
+	/** Made for a clip of the open edit (dispatchScene landsOnClip). */
+	landsOnClip?: boolean;
 	userId: string;
 	generationId: string;
 	motionPrompt: string;
@@ -1040,6 +1049,7 @@ export async function expandAiContent(opts: {
 		appearance,
 		quality: opts.quality,
 		idempotencyKey: opts.idempotencyKey,
+		landsOnClip: opts.landsOnClip,
 		inTab: opts.inTab,
 	});
 	const handle = runningHandle(scene);
@@ -1063,6 +1073,8 @@ export async function expandAiContent(opts: {
 export async function regenerateAiContentSegment(opts: {
 	/** Run in the person's page on their own compute (dispatchScene inTab). */
 	inTab?: boolean;
+	/** Made for a clip of the open edit (dispatchScene landsOnClip). */
+	landsOnClip?: boolean;
 	userId: string;
 	generationId: string;
 	sortOrder: number;
@@ -1274,6 +1286,7 @@ export async function regenerateAiContentSegment(opts: {
 		// segment-derived one.
 		...(opts.seed ? { seed: opts.seed } : {}),
 		idempotencyKey: opts.idempotencyKey,
+		landsOnClip: opts.landsOnClip,
 		inTab: opts.inTab,
 	});
 	const handle = runningHandle(scene);
@@ -1333,6 +1346,8 @@ async function chainFinalUpscale(opts: {
 export async function dispatchPendingAiContentAfterHop(opts: {
 	userId: string;
 	completedSegmentId: string;
+	/** The scene is on the timeline of an open edit (dispatchScene landsOnClip). */
+	landsOnClip?: boolean;
 }): Promise<void> {
 	const supabase = getServiceSupabase();
 	const { data: done, error } = await supabase
@@ -1433,6 +1448,7 @@ export async function dispatchPendingAiContentAfterHop(opts: {
 		segmentId: next.id,
 		talkingStyle,
 		appearance,
+		landsOnClip: opts.landsOnClip,
 	});
 	const handle = runningHandle(scene);
 	if (handle?.jobId) {

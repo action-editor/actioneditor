@@ -31,6 +31,7 @@ import {
 	type ToolDef,
 	McpToolError,
 } from "../types";
+import { sessionIdProp } from "./editor/shared";
 import { RUNNING_BRIEF_SCHEMA } from "./motion-graphics";
 
 /** What `template_component_list { family: "graphic" }` says about a catalog kind. */
@@ -468,6 +469,7 @@ export const templateComponentTools: ToolDef[] = [
 					description:
 						"Slideshow-style kinds: slideCount, includeTitleSlide, includeOutroSlide, heuristicOnly (as compose). Default 3 heuristic slides, no title or outro.",
 				},
+				sessionId: sessionIdProp,
 			},
 			required: ["kind"],
 		},

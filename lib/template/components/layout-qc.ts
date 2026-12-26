@@ -5,8 +5,9 @@
  * text with too little contrast against its plate. Pure; no model.
  */
 
+import { dimensionsForRatio } from "@/lib/mcp/video-format";
 import { CAPTION_BAND_TOP, isPortraitRatio } from "./catalog";
-import { LINE_HEIGHT } from "./fit-text";
+import { LINE_HEIGHT, textWrapper } from "./fit-text";
 import { SAFE_INSET_PORTRAIT } from "./motion";
 import type { CompiledClip, CompiledScene, ComponentRatio, ZoneRect } from "./types";
 
@@ -29,10 +30,12 @@ export interface LayoutIssue {
 }
 
 export interface LayoutQcOptions {
+	/** The canvas, when it is not the ratio's own 1080p size. */
+	canvasWidth?: number;
 	canvasHeight?: number;
 	/** Per scene: whether burned captions take the bottom band. */
 	captionBand?: boolean[];
-	/** The canvas ratio; the safe-area check runs on 9:16 and 4:5 only. */
+	/** The canvas ratio (9:16 when not given); the safe-area check runs on 9:16 and 4:5 only. */
 	ratio?: ComponentRatio | string;
 }
 
@@ -74,19 +77,16 @@ function concurrent(a: CompiledClip, b: CompiledClip): boolean {
 }
 
 /** Wrapped block height for a text clip, in canvas pixels, the way fit-text estimates it. */
-function blockHeightPx(clip: CompiledClip): number {
+function blockHeightPx(clip: CompiledClip, canvasWidth: number): number {
 	const fontSize = clip.fontSize ?? 0;
 	if (!fontSize) return 0;
-	const zoneWidthPx = Math.max(80, clip.zone.w * 1080);
-	const charsPerLine = Math.max(8, Math.floor(zoneWidthPx / (fontSize * 0.52)));
-	const lines = (clip.text ?? "")
-		.split("\n")
-		.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.trim().length / charsPerLine)), 0);
-	return lines * fontSize * LINE_HEIGHT;
+	return textWrapper(clip.text ?? "")(fontSize, Math.max(80, clip.zone.w * canvasWidth)).lines * fontSize * LINE_HEIGHT;
 }
 
 export function layoutQc(scenes: CompiledScene[], opts: LayoutQcOptions = {}): LayoutIssue[] {
-	const canvasHeight = opts.canvasHeight ?? 1920;
+	const dims = dimensionsForRatio(opts.ratio ?? "9:16", "1080p");
+	const canvasWidth = opts.canvasWidth ?? dims.width;
+	const canvasHeight = opts.canvasHeight ?? dims.height;
 	const portrait = opts.ratio != null && isPortraitRatio(opts.ratio as ComponentRatio);
 	const issues: LayoutIssue[] = [];
 	scenes.forEach((scene, index) => {
@@ -109,7 +109,7 @@ export function layoutQc(scenes: CompiledScene[], opts: LayoutQcOptions = {}): L
 			if (z.x < -0.005 || z.y < -0.005 || z.x + z.w > 1.005 || z.y + z.h > 1.005) {
 				issues.push({ scene: index, kind: "off-canvas", slot: clip.slotKey, message: `${clip.slotKey} runs off the frame` });
 			}
-			const block = blockHeightPx(clip);
+			const block = blockHeightPx(clip, canvasWidth);
 			if (block > z.h * canvasHeight * 1.05) {
 				issues.push({ scene: index, kind: "overflow", slot: clip.slotKey, message: `${clip.slotKey} wraps past its box` });
 			}

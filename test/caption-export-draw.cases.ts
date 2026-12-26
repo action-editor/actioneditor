@@ -8,7 +8,9 @@
  * call and property write the export makes on its context, in order, with its
  * arguments (the technique of `transition-registry.cases.ts`).
  * `test/fixtures/caption-export-draw-calls.json` holds that list as the
- * `switch` drew it, recorded before the registry was put in its place.
+ * `switch` drew it, recorded before the registry was put in its place. The
+ * scaled cases with a rich style were recorded again on 2026-12-26: the
+ * `switch` scaled their font and plate twice.
  */
 
 import type { CaptionStyle, Subtitle, SubtitleStyle } from "../packages/actioneditor-core/src/types/timeline";

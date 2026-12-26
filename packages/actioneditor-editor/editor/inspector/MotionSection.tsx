@@ -20,6 +20,7 @@ import {
 	getClipMotion,
 	getClipMotionEntry,
 	getProjectMotionSettings,
+	inPlaceOptions,
 	setProjectLook,
 	setProjectMotionSettings,
 } from "../motion/apply-motion";
@@ -108,7 +109,7 @@ export const MotionSection: React.FC<{ clipId: string }> = ({ clipId }) => {
 			const spec = nextSpec(motion, c, ctx);
 			setBusy(true);
 			try {
-				const res = await applyMotionToClip(clipId, spec);
+				const res = await applyMotionToClip(clipId, spec, inPlaceOptions(clipId, [c.knob]));
 				if (!res.ok) {
 					toast.error(t("toastTitle"), res.error || t("applyFailed"));
 					return;

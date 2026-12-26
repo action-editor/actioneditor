@@ -253,6 +253,40 @@ test("a frame is drawn at the export's scale: twice the frame, twice every size"
 	assert.equal(first(once, "=shadowBlur")[1], 8);
 });
 
+test("each of the five older animations and plain text are drawn at the export's scale, once", () => {
+	// Whole pixels are rounded, so a size may be off by the rounding of the parts it is made of.
+	const ROUNDING = 6;
+	const SIZES = new Set(["roundRect", "fillRect", "fillText", "strokeText", "moveTo", "lineTo", "quadraticCurveTo", "translate", "=lineWidth", "=shadowBlur", "=shadowOffsetX", "=shadowOffsetY"]);
+	let compared = 0;
+	for (const c of exportCases()) {
+		if (c.scale !== 1) continue;
+		for (const scale of [0.5, 2]) {
+			const draw = (s: number) => {
+				const { ctx, log } = recordingContext();
+				drawSubtitle(ctx, c.subtitle, 640 * s, 360 * s, 2.3, s);
+				return log;
+			};
+			const [plain, scaled] = [draw(1), draw(scale)];
+			const what = `${c.name} at x${scale}`;
+			assert.deepEqual(scaled.map(([call]) => call), plain.map(([call]) => call), `${what}: the same calls`);
+			for (const [i, [call, ...args]] of plain.entries()) {
+				const now = scaled[i].slice(1);
+				if (call === "=font") {
+					const px = (font: unknown) => Number(/(\d+(?:\.\d+)?)px/.exec(String(font))?.[1]);
+					assert.ok(Math.abs(px(now[0]) - px(args[0]) * scale) <= 1, `${what}: ${args[0]} became ${now[0]}`);
+				} else if (SIZES.has(call)) {
+					for (const [k, value] of args.entries()) {
+						if (typeof value !== "number") assert.equal(now[k], value, what);
+						else assert.ok(Math.abs((now[k] as number) - value * scale) <= ROUNDING, `${what}: ${call} ${value} became ${now[k]}`);
+					}
+				} else assert.deepEqual(now, args, `${what}: ${call}`);
+				compared++;
+			}
+		}
+	}
+	assert.ok(compared > 1000);
+});
+
 test("slide left and right move a word sideways in the export", () => {
 	const at = (direction: string, time: number) => {
 		const subtitle: Subtitle = { ...frameCases("slide", direction)[0][1], captionStyle: { font: { size: 40 }, animation: { style: "slide", direction } } };

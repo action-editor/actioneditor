@@ -134,6 +134,9 @@ test("scheduling sends the time in UTC and no background flag; platform options 
 	assert.deepEqual(get(tt, "disable_duet"), ["true"]);
 	assert.deepEqual(get(tt, "brand_content_toggle"), ["true"]);
 	assert.deepEqual(get(tt, "is_aigc"), ["true"]);
+	const wrong = toUploadPostFields(post("youtube", { options: { privacyLevel: "friends" } }), "brand", null);
+	assert.ok("error" in wrong && /privacy is set to "friends".*Public, Unlisted or Private/.test(wrong.error), "someone meant to limit it, so it is not posted public");
+	assert.deepEqual(get(fields(post("youtube")), "privacyStatus"), ["public"], "with nothing said it is public, as before");
 	// An unrecognised privacy level is left out, so the account's own default applies.
 	assert.deepEqual(get(fields(post("tiktok", { options: { privacyLevel: "public" } })), "privacy_level"), []);
 

@@ -51,8 +51,9 @@ export interface SoundItem {
   readonly key?: string;
   readonly tags: string[];
   readonly mood?: MoodTag[];
-  readonly previewUrl: string;
-  readonly downloadUrl: string;
+  /** Where the audio is; a built-in sound has none, the library makes it (`getSoundBlob`). */
+  readonly previewUrl?: string;
+  readonly downloadUrl?: string;
   readonly waveformData?: number[];
   readonly isBuiltin: boolean;
   readonly license: "royalty-free" | "creative-commons" | "custom";

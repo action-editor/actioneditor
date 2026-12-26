@@ -177,13 +177,13 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
         />
         <Slider
           label={t("opacity")}
-          value={(style.fill?.opacity || 1) * 100}
+          value={(style.fill?.type === "none" ? 0 : (style.fill?.opacity ?? 1)) * 100}
           onChange={(opacity) =>
             handleStyleChange({
               fill: {
                 ...style.fill,
                 opacity: opacity / 100,
-                type: style.fill?.type || "solid",
+                type: !style.fill || style.fill.type === "none" ? "solid" : style.fill.type,
               },
             })
           }

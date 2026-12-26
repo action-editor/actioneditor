@@ -191,6 +191,8 @@ export class WorkGate {
 	private listListeners = new Set<(items: WorkItem[]) => void>();
 	/** While above zero, the holder is paused inside `lend` and heavy work runs under its slot. */
 	private lending = 0;
+	/** Lets go of the cross-realm lock the running job holds (see `giveWay`). */
+	private letGo: (() => Promise<void>) | null = null;
 	private nextId = 1;
 	private readonly lockRequest: LockRequest | null;
 	private readonly pressure: () => "ok" | "elevated" | "critical";
@@ -418,18 +420,50 @@ export class WorkGate {
 		}
 		await this.takeSlot(cls, priority, opts, controller, fn.length >= 1);
 		try {
-			if (!this.lockRequest) return await work();
-			if (opts.ifAvailable) {
-				return await this.lockRequest(WORK_LOCK, { mode: "exclusive", ifAvailable: true }, async (lock) => {
-					if (!lock) throw new WorkGateBusy("another tab");
-					return work();
-				});
-			}
-			return await this.lockRequest(WORK_LOCK, { mode: "exclusive", signal: opts.signal }, async () => work());
+			this.letGo = await this.takeLock(opts.ifAvailable ? { ifAvailable: true } : { signal: opts.signal });
+			return await work();
 		} finally {
 			opts.signal?.removeEventListener("abort", onCallerAbort);
+			const letGo = this.letGo;
+			this.letGo = null;
+			await letGo?.();
 			this.releaseSlot();
 		}
+	}
+
+	/** Takes the cross-realm lock: resolves once it is held, with what lets go of it again. */
+	private takeLock(options: { ifAvailable?: boolean; signal?: AbortSignal }): Promise<() => Promise<void>> {
+		const request = this.lockRequest;
+		if (!request) return Promise.resolve(async () => {});
+		return new Promise((resolve, reject) => {
+			let open!: () => void;
+			const held = new Promise<void>((r) => {
+				open = r;
+			});
+			const ended: Promise<void> = request(WORK_LOCK, { mode: "exclusive", ...options }, async (lock) => {
+				if (options.ifAvailable && !lock) throw new WorkGateBusy("another tab");
+				resolve(async () => {
+					open();
+					await ended.catch(() => {});
+				});
+				await held;
+			});
+			ended.catch(reject);
+		});
+	}
+
+	/**
+	 * Between two steps of a long job: heavy work waiting in another page of this browser has its
+	 * turn, then the job goes on. The lock serves whoever asked first, so asking for it again puts
+	 * this job last. With nobody waiting it is back at once. Throws when the job is cancelled while
+	 * it waits.
+	 */
+	async giveWay(): Promise<void> {
+		const letGo = this.letGo;
+		if (!letGo || !this.active || this.lending > 0) return;
+		this.letGo = null;
+		await letGo();
+		this.letGo = await this.takeLock({ signal: this.active.controller?.signal });
 	}
 
 	/**
@@ -576,6 +610,11 @@ export function lendWork<T>(fn: () => Promise<T>): Promise<T> {
 	return realmGate().lend(fn);
 }
 
+/** Let heavy work of this browser's other pages go first, between two steps of a long job (see WorkGate.giveWay). */
+export function giveWay(): Promise<void> {
+	return realmGate().giveWay();
+}
+
 export function isWorkBusy(): boolean {
 	return realmGate().isBusy();
 }
@@ -630,7 +669,6 @@ const LLM_TOOLS = new Set([
 	"translate",
 	"generate_social_meta",
 	"clip_generate_ideas",
-	"editor_add_svg",
 	"slide_plan",
 	"pipeline_generate_ai_content",
 	"pipeline_plan_from_sources",
@@ -670,9 +708,24 @@ const RENDER_TOOLS = new Set([
  */
 const SELF_GATED_TOOLS = new Set(["generate_run", "generate_videos_from_clips", "generate_videos_from_csv"]);
 
-/** The gate class a relay tool runs under, or null for light tools (editor edits, lists) and self-gated ones. */
-export function toolWorkClass(tool: string): WorkClass | null {
+/**
+ * Tools that make a picture or a clip under some of their `op`s only. The others read the recipe or
+ * change it, as light as any edit: by the tool's name alone, asking how a scene was getting on
+ * waited for a whole transcription (2026-12-26).
+ */
+const HEAVY_OPS: Readonly<Record<string, ReadonlySet<string>>> = {
+	editor_ai_scene: new Set(["composeStill", "generate", "regenerate"]),
+	editor_ai_image: new Set(["generate"]),
+};
+
+/**
+ * The gate class a relay tool runs under, or null for light tools (editor edits, lists) and
+ * self-gated ones. `args` are the call's own: some tools are heavy only under some of their `op`s.
+ */
+export function toolWorkClass(tool: string, args?: Record<string, unknown> | null): WorkClass | null {
 	if (SELF_GATED_TOOLS.has(tool)) return null;
+	const op = args?.op;
+	if (HEAVY_OPS[tool] && typeof op === "string" && !HEAVY_OPS[tool].has(op)) return null;
 	if (STT_TOOLS.has(tool)) return "stt";
 	if (LLM_TOOLS.has(tool)) return "llm-generate";
 	if (DIFFUSION_TOOLS.has(tool)) return "diffusion";

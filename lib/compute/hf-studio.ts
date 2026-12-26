@@ -142,6 +142,63 @@ export function studioExactSize(width: unknown, height: unknown): { width: numbe
 	return { width: side(w), height: side(h) };
 }
 
+/** The shape a clip was asked in, and its start picture's size for when none was. */
+export interface StudioClipShape {
+	ratio?: string;
+	orientation?: string;
+	width?: number;
+	height?: number;
+	picture?: { width: number; height: number };
+}
+
+/** Frames for the shapes a call usually names, at 480p and in HD. The studio's own names are the first two. */
+const CLIP_FRAMES = [
+	{ shape: 16 / 9, name: "Landscape", sd: [832, 480], hd: [1280, 720] },
+	{ shape: 9 / 16, name: "Portrait", sd: [480, 832], hd: [720, 1280] },
+	{ shape: 1, name: "", sd: [640, 640], hd: [960, 960] },
+] as const;
+
+/** Width over height as a call words it: "4:5", "4/5", "widescreen", "portrait". 0 when it names no shape. */
+function shapeOf(raw: unknown): number {
+	const s = text(raw).toLowerCase().replace(/\s+/g, "");
+	if (s === "landscape" || s === "horizontal" || s === "widescreen") return 16 / 9;
+	if (s === "portrait" || s === "vertical") return 9 / 16;
+	if (s === "square") return 1;
+	const [w, h] = s.split(/[:/]/).map(Number);
+	return w > 0 && h > 0 ? w / h : 0;
+}
+
+/** Width over height as the call asked for it: its pixels, ratio or orientation, in that order. 0 when it named none. */
+export function askedClipShape(ask: Omit<StudioClipShape, "picture">): number {
+	const w = Number(ask.width);
+	const h = Number(ask.height);
+	return (w >= 16 && h >= 16 && Number.isFinite(w * h) ? w / h : 0) || shapeOf(ask.ratio) || shapeOf(ask.orientation);
+}
+
+/**
+ * The frame the studio draws a clip in: the shape asked for, else the start picture's own, as our machines do it
+ * (workers/ai-image-video/src/scene-size.mjs and the node that reads the still), else `otherwise`. About 832 × 480 pixels' worth, or 1280 × 720 in HD, whatever the shape: the GPU minutes
+ * are counted on that. `name` is the studio's word for the nearest frame it has always had; `exact` is there when that
+ * is another shape, and a Space from before exact clip sizes ignores it.
+ */
+export function studioClipFrame(
+	ask: StudioClipShape,
+	hd: boolean,
+	otherwise: "Landscape" | "Portrait",
+): { name: "Landscape" | "Portrait"; exact?: { width: number; height: number } } {
+	const picture = ask.picture && ask.picture.width > 0 && ask.picture.height > 0 ? ask.picture.width / ask.picture.height : 0;
+	const asked = askedClipShape(ask) || picture;
+	if (!asked) return { name: otherwise };
+	const shape = Math.min(21 / 9, Math.max(9 / 21, asked));
+	const near = CLIP_FRAMES.find((f) => Math.abs(Math.log(shape / f.shape)) < 0.05);
+	if (near?.name) return { name: near.name };
+	const area = hd ? 1280 * 720 : 832 * 480;
+	const side = (v: number) => Math.round(Math.sqrt(area * v) / 16) * 16;
+	const [width, height] = near ? near[hd ? "hd" : "sd"] : [side(shape), side(1 / shape)];
+	// A Space that knows only the two names: the tall one keeps a head that the wide one would cut off.
+	return { name: width > height ? "Landscape" : "Portrait", exact: { width, height } };
+}
+
 /** What a machine job asks of the studio: its kind and settings, inputs still as `upload:<n>`. */
 export interface StudioRequest {
 	kind: "image" | "edit" | "video" | "talk" | "interview" | "upscale" | "room" | "object_bake" | "product_mesh";
@@ -160,8 +217,10 @@ export interface StudioJobValues {
 	endImage?: boolean;
 	/** True when the job asks for its background removed: the studio does not do that. */
 	removeBackground?: boolean;
-	/** The start picture's shape, for a video: portrait when taller than wide. */
-	portrait?: boolean;
+	/** A clip's shape as the call asked for it (with `width` and `height`), and its start picture's size in pixels. */
+	ratio?: string;
+	orientation?: string;
+	picture?: { width: number; height: number };
 	/** A video's length in seconds (studioClipSeconds rounds it to the Space's 5 s pieces). */
 	seconds?: number;
 	/** A video at 720p instead of 480p. */
@@ -199,7 +258,6 @@ export function studioUpscaleBudget(seconds: number | undefined, video: boolean)
 }
 
 const KOKORO_VOICE = /^[abefhijpz][fm]_[a-z]+$/;
-const PORTRAIT_RATIOS = new Set(["9:16", "4:5", "3:4", "2:3"]);
 
 function text(v: unknown): string {
 	return typeof v === "string" ? v.trim() : "";
@@ -304,16 +362,17 @@ function unseededRequestFor(kind: string, v: StudioJobValues): StudioRequest {
 		if (v.endImage) throw new HfStudioUnsupported("A clip with an end frame does not run on Hugging Face yet.");
 		const start = kind === "t2v" ? undefined : v.images?.[0];
 		if (kind === "i2v" && !start) throw new HfStudioUnsupported("Animate needs a picture.");
-		const portrait = v.portrait ?? (v.width && v.height ? v.height > v.width : false);
 		const seconds = studioClipSeconds(v.seconds);
 		const hd = v.hd === true;
+		const frame = studioClipFrame(v, hd, "Landscape");
 		return {
 			kind: "video",
 			params: {
 				prompt: req(v.motionPrompt ?? v.prompt, "motion prompt"),
 				...(start ? { start_image: start } : {}),
 				model: kind === "video_5b" || /5b/i.test(v.model ?? "") ? "Fast" : "a14b",
-				size: `${portrait ? "Portrait" : "Landscape"} ${hd ? "720p" : "480p"}`,
+				size: `${frame.name} ${hd ? "720p" : "480p"}`,
+				...frame.exact,
 				seconds,
 				piece: "5 s",
 				budget: studioVideoBudget(seconds, hd),
@@ -324,7 +383,7 @@ function unseededRequestFor(kind: string, v: StudioJobValues): StudioRequest {
 		const image = v.images?.[0];
 		if (!image) throw new HfStudioUnsupported("A talking scene needs a picture.");
 		if (!v.audio) throw new HfStudioUnsupported("A talking scene needs its speech.");
-		const portrait = v.portrait ?? (v.width && v.height ? v.height > v.width : true);
+		const frame = studioClipFrame(v, false, "Portrait");
 		const seconds = Math.max(1, Number(v.seconds) || 5);
 		return {
 			kind: "talk",
@@ -332,7 +391,8 @@ function unseededRequestFor(kind: string, v: StudioJobValues): StudioRequest {
 				image,
 				audio: v.audio,
 				prompt: text(v.motionPrompt ?? v.prompt),
-				shape: portrait ? "portrait" : "landscape",
+				shape: frame.name.toLowerCase(),
+				...frame.exact,
 				chunk: "5 s",
 				quality: "fast",
 				// S2V fast: about a GPU minute for each 5 s of speech, with room for loading the model.
@@ -344,7 +404,7 @@ function unseededRequestFor(kind: string, v: StudioJobValues): StudioRequest {
 		const a = v.interview ?? {};
 		if (!hfStudioTakesInterview(a)) throw new HfStudioUnsupported("This street interview does not run on Hugging Face as asked.");
 		const lines = interviewLines(a);
-		const ratio = text(a.aspectRatio);
+		const frame = studioClipFrame({ ratio: text(a.aspectRatio), width: Number(a.width), height: Number(a.height) }, false, "Landscape");
 		const pick = (key: string) => text(a[key]);
 		return {
 			kind: "interview",
@@ -357,7 +417,8 @@ function unseededRequestFor(kind: string, v: StudioJobValues): StudioRequest {
 				...(pick("rightVoice") ? { voice_b: pick("rightVoice") } : {}),
 				// The lines are the words spoken (a line's translation when it has one).
 				translate: false,
-				shape: PORTRAIT_RATIOS.has(ratio) ? "portrait" : "landscape",
+				shape: frame.name.toLowerCase(),
+				...frame.exact,
 				chunk: "5 s",
 				quality: "fast",
 				budget: Math.min(60, 8 + lines.length * 3),

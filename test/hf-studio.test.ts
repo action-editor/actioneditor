@@ -47,7 +47,7 @@ test("settings: each machine job becomes the studio's kind, model and size", () 
 	assert.deepEqual(edit.params.images, ["upload:a", "upload:b"]);
 	assert.equal(studioRequestFor("image_edit", { prompt: "x", images: ["upload:a"], model: "qwen-edit-2511" }).params.model, "qwen");
 
-	const video = studioRequestFor("i2v", { motionPrompt: "walks", images: ["upload:a"], portrait: true });
+	const video = studioRequestFor("i2v", { motionPrompt: "walks", images: ["upload:a"], picture: { width: 720, height: 1280 } });
 	assert.deepEqual(video.params, { prompt: "walks", start_image: "upload:a", model: "a14b", size: "Portrait 480p", seconds: 5, piece: "5 s", budget: 6 });
 	assert.equal(studioRequestFor("i2v", { motionPrompt: "walks", images: ["upload:a"], model: "wan-5b" }).params.model, "Fast");
 	assert.equal(studioRequestFor("t2v", { motionPrompt: "waves", width: 1344, height: 768 }).params.start_image, undefined);
@@ -248,14 +248,14 @@ test("video: 5 to 60 seconds in 5 s pieces, 480p or 720p, with a budget to match
 	assert.equal(studioClipSeconds(90), 60);
 	assert.equal(studioVideoBudget(5, false), 6);
 	assert.equal(studioVideoBudget(20, true), 20);
-	const long = studioRequestFor("i2v", { motionPrompt: "walks", images: ["upload:a"], portrait: false, seconds: 18, hd: true });
+	const long = studioRequestFor("i2v", { motionPrompt: "walks", images: ["upload:a"], picture: { width: 1280, height: 720 }, seconds: 18, hd: true });
 	assert.equal(long.params.size, "Landscape 720p");
 	assert.equal(long.params.seconds, 20);
 	assert.equal(long.params.budget, studioVideoBudget(20, true));
 });
 
 test("talking scene: the still and the tab's speech go to the studio's talk", () => {
-	const req = studioRequestFor("talking_scene", { images: ["upload:a"], audio: "upload:s", motionPrompt: "nods", seconds: 12, portrait: true });
+	const req = studioRequestFor("talking_scene", { images: ["upload:a"], audio: "upload:s", motionPrompt: "nods", seconds: 12, picture: { width: 720, height: 1280 } });
 	assert.equal(req.kind, "talk");
 	assert.deepEqual(
 		{ image: req.params.image, audio: req.params.audio, prompt: req.params.prompt, shape: req.params.shape, quality: req.params.quality },
@@ -369,7 +369,7 @@ test("the Space only computes: a job's inputs go when it ends, its results an ho
 	const app = read("workers/zerogpu-studio/app.py");
 	assert.match(app, /RESULTS_KEEP_S = 3600/);
 	assert.match(app, /API_JOBS\.pop\(job, None\)\n\s+_api_job_ended\(job, run, j\.get\("saver"\), last\)/, "a job that ends");
-	assert.match(app, /API_JOBS\.pop\(job, None\)\n\s+_api_job_ended\(job, j\["run"\], j\.get\("saver"\), j\["last"\]\)/, "a job that fails");
+	assert.match(app, /API_JOBS\.pop\(job, None\)\n\s+_failed\(j, request\)\n\s+_api_job_ended\(job, j\["run"\], j\.get\("saver"\), j\["last"\]\)/, "a job that fails, once its record is written");
 	assert.match(app, /if INPUT_DROP and not \(saver and getattr\(saver, "pending_start", None\)\)/, "inputs a bucket copy still waits for stay");
 	assert.equal((app.match(/^\s+_sweep\(\)$/gm) ?? []).length, 2, "start and step sweep");
 });

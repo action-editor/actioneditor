@@ -11,8 +11,8 @@ test("a signed-in job running in the tab stops on its row's X: the relay learns 
 	// The gate lists the job under its row id and hands the handler the gate's signal.
 	assert.match(relay, /label: job\.tool,\s*jobId: job\.id,\s*signal: cancel\.signal,/);
 	// The handler runs inside withRelayJob and withJobKey (its job's id; a box page's own-key pass, lib/llm/own-keys/job-key.ts); the signal is unchanged.
-	assert.match(relay, /\(signal\) => \{\s*jobSignal = signal;\s*return withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, toolProgress, signal\)\)\);/);
-	assert.match(relay, /: await withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, toolProgress, cancel\.signal\)\)\);/);
+	assert.match(relay, /\(signal\) => \{\s*jobSignal = signal;\s*return withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, toolProgress, signal\)\), job\.tool\);/);
+	assert.match(relay, /: await withRelayJob\(job\.id, \(\) => withJobKey\(ownKey, \(\) => handler\(args, toolProgress, cancel\.signal\)\), job\.tool\);/);
 	// Every write home can carry the cancel; the heartbeat worker watches too.
 	assert.match(relay, /void patchJob\(job\.id, \{ progress: p \}\)\.then\(\(reply\) => \{\s*if \(reply\?\.cancelled\) onCancelled\(\);/);
 	// Work this page holds a slot for, and a job it only sent on to the person's Hugging Face studio.

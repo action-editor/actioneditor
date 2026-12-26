@@ -1,9 +1,11 @@
 /**
  * Where an AI picture or AI video for a slide is made: on a cloud box, in this
- * tab (videos only: the in-tab animator), or not yet — the slide composes with
- * a plate and a note says what would fill it. Pictures are never made in the
- * tab: its engine, SD-Turbo, was removed 2026-11-21. Pure; the relay handlers for
- * editor_generate_image / editor_ai_scene call this before they start work.
+ * page (videos only: a camera move over the scene's still), or not at all, with a
+ * note that says what would make it. The move is drawn on a plain canvas and
+ * encoded by the processor, so any page can, a machine's without a graphics card
+ * too. Pictures are never made in the page: its engine, SD-Turbo, was removed
+ * 2026-11-21. Pure; the relay handlers for editor_generate_image /
+ * editor_ai_scene call this before they start work.
  */
 
 import type { BrowserAiPreference } from "./browser-ai-preference";
@@ -13,7 +15,6 @@ export type LocalMediaSlot = "ai_image" | "ai_video";
 export interface LocalMediaInput {
 	slot: LocalMediaSlot;
 	pref: Pick<BrowserAiPreference, "localImages" | "localVideos"> | null | undefined;
-	hasWebGPU: boolean;
 	signedIn: boolean;
 	/** A cloud box with the right model is up for this account. */
 	boxUp: boolean;
@@ -51,19 +52,11 @@ export function localMediaDecision(input: LocalMediaInput): LocalMediaDecision {
 				: "Sign in for AI images: they are made on a cloud box.",
 		};
 	}
-	if (on && input.hasWebGPU) return { run: "tab" };
-	if (!on) {
-		return {
-			run: "plate",
-			note: input.signedIn
-				? `Turn on local AI ${what}, or a cloud box makes them when one is up.`
-				: `Turn on local AI ${what}, or sign in for cloud ${what}.`,
-		};
-	}
+	if (on) return { run: "tab" };
 	return {
 		run: "plate",
 		note: input.signedIn
-			? `This browser has no WebGPU for local AI ${what}; a cloud box makes them when one is up.`
-			: `This browser has no WebGPU for local AI ${what}; sign in for cloud ${what}.`,
+			? `Turn on local AI ${what}, or a cloud box makes them when one is up.`
+			: `Turn on local AI ${what}, or sign in for cloud ${what}.`,
 	};
 }

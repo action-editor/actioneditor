@@ -69,9 +69,8 @@ export async function addMusicBed({ voiceTrackId, onPhase }: AddMusicBedParams):
 
 	onPhase?.("Adding music bed…");
 	const engine = await useEngineStore.getState().getSoundLibraryEngine();
-	await engine.ensureInitialized();
 	const sound = pickMusicBed(engine.getMusic());
-	const blob = sound ? engine.getSoundBlob(sound.id) : null;
+	const blob = sound ? await engine.getSoundBlob(sound.id) : null;
 	if (!sound || !blob) return false;
 
 	const total = store.getState().getTimelineDuration();

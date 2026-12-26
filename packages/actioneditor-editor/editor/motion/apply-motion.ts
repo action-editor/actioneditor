@@ -18,6 +18,7 @@
  *   track's confidence is poor, in which case the fixed rest stands.
  */
 
+import type { TrackingAttachment } from "@actioneditor/core";
 import type { MotionClipExt, MotionExt } from "@/lib/editor/extensions";
 import {
 	compileMotion,
@@ -30,12 +31,16 @@ import {
 	type MotionClipKind,
 	type MotionSpec,
 	normalizeMotion,
+	restZone,
 } from "@/lib/template/components/motion";
+import type { ZoneRect } from "@/lib/template/components/types";
+import { getMotionTrackingBridge } from "../../bridges/motion-tracking-bridge";
 import { usePipelineBrandGuideStore } from "../../stores/pipeline-brand-guide-store";
 import { useProjectStore } from "../../stores/project-store";
 import { canvasRatioFromProject } from "../insert-template-component";
 import {
 	addTimelineClip,
+	alignedEdge,
 	dbToLinear,
 	dropSfxTrackIfEmpty,
 	type EditorClipInfo,
@@ -45,10 +50,14 @@ import {
 	findEditorClip,
 	findLottieClip,
 	footageClipAt,
+	type RawKF,
+	readKeyframes,
 	resolveMedia,
+	saveKeyframes,
 	setTimelineClipTiming,
 } from "./editor-clips";
 import { faceBoxAt } from "./face-box";
+import { type Followed, type PinOptions, pinClipToTrack, pinOf, unpinClip } from "./pin-to-track";
 import {
 	type ApplyMotionOptions,
 	type ApplyMotionResult,
@@ -68,17 +77,11 @@ const OWNED_PROPERTIES = new Set([
 	"rotate3d.y",
 ]);
 const KF_PREFIX = "motion:";
+/** Keyframes a graphic's recipe gave a part beside its motion (insert-graphic.ts applyPieceExtras). */
+export const EXTRA_KF_PREFIX = "extra:";
 /** Below this a tracked path is noise; the fixed rest is better than jitter. */
 const FOLLOW_MIN_CONFIDENCE = 0.6;
 const FOLLOW_MAX_SECONDS = 20;
-
-type RawKF = {
-	id: string;
-	time: number;
-	property: string;
-	value: number;
-	easing: string;
-};
 
 // ── Project motion state ────────────────────────────────────────────────────
 
@@ -234,40 +237,15 @@ async function compileFor(
 
 // ── Engine writes ───────────────────────────────────────────────────────────
 
-function readKeyframes(info: EditorClipInfo): RawKF[] {
-	const s = useProjectStore.getState();
-	const of = (clip: unknown): RawKF[] =>
-		((clip as { keyframes?: RawKF[] } | undefined)?.keyframes ?? []) as RawKF[];
-	switch (info.kind) {
-		case "text":
-			return of(s.getTextClip(info.id));
-		case "svg":
-			return of(s.getSVGClip(info.id));
-		case "shape":
-			return of(s.getShapeClip(info.id));
-		case "sticker":
-			return of(s.getStickerClip(info.id));
-		case "media":
-			return of(
-				s.project.timeline.tracks
-					.flatMap((t) => t.clips)
-					.find((c) => c.id === info.id),
-			);
-		default:
-			return [];
-	}
-}
-
-function writeKeyframes(info: EditorClipInfo, incoming: RawKF[]): void {
-	const s = useProjectStore.getState();
-	const kept = readKeyframes(info).filter(
-		(k) => !OWNED_PROPERTIES.has(k.property) && !k.id.startsWith(KF_PREFIX),
+/** `keepExtras`: a property the graphic's recipe keyed itself stays its own. */
+function writeKeyframes(info: EditorClipInfo, incoming: RawKF[], keepExtras = false): void {
+	const before = readKeyframes(info);
+	const isExtra = (k: RawKF) => keepExtras && k.id.startsWith(EXTRA_KF_PREFIX);
+	const extra = new Set(before.filter(isExtra).map((k) => k.property));
+	const kept = before.filter(
+		(k) => isExtra(k) || (!OWNED_PROPERTIES.has(k.property) && !k.id.startsWith(KF_PREFIX)),
 	);
-	const all = [...kept, ...incoming].sort((a, b) => a.time - b.time);
-	if (info.kind === "text") s.updateTextClipKeyframes(info.id, all as never);
-	else if (info.kind === "svg" || info.kind === "shape" || info.kind === "sticker")
-		s.updateGraphicClipKeyframes(info.id, all as never);
-	else if (info.kind === "media") s.updateClipKeyframes(info.id, all as never);
+	saveKeyframes(info, [...kept, ...incoming.filter((k) => !extra.has(k.property))]);
 }
 
 /**
@@ -286,6 +264,7 @@ function engineKeyframes(
 	const cx = rect.x + rect.width / 2;
 	const cy = rect.y + rect.height / 2;
 	const pixel = info.kind === "media";
+	const edge = alignedEdge(info, rect.width);
 	const out: RawKF[] = [];
 	let n = 0;
 	const push = (property: string, time: number, value: number, easing: string) =>
@@ -294,7 +273,7 @@ function engineKeyframes(
 		const easing = engineEasing(k.easing);
 		switch (k.property) {
 			case "x":
-				push("position.x", k.time, pixel ? k.value - cx : k.value / W, easing);
+				push("position.x", k.time, pixel ? k.value - cx : (k.value + edge) / W, easing);
 				break;
 			case "y":
 				push("position.y", k.time, pixel ? k.value - cy : k.value / H, easing);
@@ -330,12 +309,32 @@ function borderRadiusFor(c: CompiledMotion): number | undefined {
 	return undefined;
 }
 
-/** Place the clip at rest and write its props; returns the base scale the keyframes multiply. */
+/** The box the clip rests in now, wherever its layout or a person put it; undefined when it was never given one. */
+function restingZone(info: EditorClipInfo, entry: MotionClipExt): ZoneRect | undefined {
+	const { width: W, height: H } = useProjectStore.getState().project.settings;
+	const { position, scale } = info.transform;
+	if (info.kind === "media") {
+		const box = (info.transform as { fitBox?: ZoneRect }).fitBox;
+		if (!box) return undefined;
+		const w = box.w * scale.x;
+		const h = box.h * scale.y;
+		return { x: box.x + box.w / 2 + position.x / W - w / 2, y: box.y + box.h / 2 + position.y / H - h / 2, w, h };
+	}
+	const { w, h } =
+		entry.zone ?? restZone(entry.spec === "custom" ? "center" : entry.spec.rest, canvasRatioFromProject(), hasCaptions());
+	return { x: position.x - alignedEdge(info, w) - w / 2, y: position.y - h / 2, w, h };
+}
+
+/**
+ * Place the clip at rest and write its props; returns the base scale the keyframes multiply.
+ * `tilted`: the angle on the clip is the last motion's own, so one without a tilt takes it off.
+ */
 async function placeAtRest(
 	info: EditorClipInfo,
 	c: CompiledMotion,
 	W: number,
 	H: number,
+	tilted: boolean,
 ): Promise<{ x: number; y: number }> {
 	const s = useProjectStore.getState();
 	const rect = c.props.rect;
@@ -352,13 +351,15 @@ async function placeAtRest(
 			borderRadius: borderRadiusFor(c) ?? 0,
 			...(c.props.rotateX || c.props.rotateY
 				? { rotate3d: { x: c.props.rotateX ?? 0, y: c.props.rotateY ?? 0, z: 0 } }
-				: { rotate3d: undefined }),
+				: tilted
+					? { rotate3d: undefined }
+					: {}),
 			...(c.props.perspective ? { perspective: c.props.perspective } : {}),
 		} as never);
 		return { x: 1, y: 1 };
 	}
 	if (info.kind === "text") {
-		s.updateTextTransform(info.id, { position: { x: cx, y: cy } });
+		s.updateTextTransform(info.id, { position: { x: cx + alignedEdge(info, rect.width) / W, y: cy } });
 		if (c.props.shadow) {
 			s.updateTextStyle(info.id, {
 				shadowColor: c.props.shadow.color,
@@ -501,83 +502,12 @@ async function addSounds(c: CompiledMotion, clipStart: number): Promise<string[]
 	return out;
 }
 
-/** At most this many position keys a second from a tracked path. */
-const FOLLOW_KEYS_PER_SEC = 10;
-
 /**
- * Where the clip's centre sits over time (canvas px, clip-relative seconds)
- * when it rides a tracked point plus the follow offset. Tracking frames count
- * from the footage clip's first visible frame; the footage is taken to fill
- * the canvas, as the face box is.
- */
-function followPath(
-	data: { keyframes: Array<{ frame: number; position: { x: number; y: number } }>; frameRate: number },
-	footageStart: number,
-	start: number,
-	duration: number,
-	c: CompiledMotion,
-	W: number,
-	H: number,
-	sw: number,
-	sh: number,
-): Array<{ time: number; x: number; y: number }> {
-	const fps = data.frameRate > 0 ? data.frameRate : 30;
-	const step = Math.max(1, Math.round(fps / FOLLOW_KEYS_PER_SEC));
-	const offX = (c.follow?.offset.x ?? 0) * W;
-	const offY = (c.follow?.offset.y ?? 0) * H;
-	const out: Array<{ time: number; x: number; y: number }> = [];
-	let lastFrame = Number.NEGATIVE_INFINITY;
-	const last = data.keyframes[data.keyframes.length - 1];
-	for (const k of data.keyframes) {
-		if (k.frame - lastFrame < step && k !== last) continue;
-		const t = footageStart + k.frame / fps - start;
-		if (t < 0 || t > duration) continue;
-		lastFrame = k.frame;
-		out.push({
-			time: Math.round(t * 1000) / 1000,
-			x: (k.position.x * W) / sw + offX,
-			y: (k.position.y * H) / sh + offY,
-		});
-	}
-	return out;
-}
-
-/**
- * Position keyframes along a path for one clip whose rest centre is
- * (`cx`, `cy`), shifted by `shift` px. Media clips key a pixel offset from
- * their rest centre, engine clips a canvas fraction (the same split as
- * `engineKeyframes`).
- */
-function pathKeyframes(
-	path: Array<{ time: number; x: number; y: number }>,
-	pixel: boolean,
-	cx: number,
-	cy: number,
-	W: number,
-	H: number,
-	prefix: string,
-	shift = { x: 0, y: 0 },
-): RawKF[] {
-	const out: RawKF[] = [];
-	path.forEach((p, n) => {
-		const x = p.x + shift.x;
-		const y = p.y + shift.y;
-		out.push({ id: `${prefix}position.x:f${n}`, time: p.time, property: "position.x", value: pixel ? x - cx : x / W, easing: "linear" });
-		out.push({ id: `${prefix}position.y:f${n}`, time: p.time, property: "position.y", value: pixel ? y - cy : y / H, easing: "linear" });
-	});
-	return out;
-}
-
-const isPosition = (k: { property: string }) => k.property === "position.x" || k.property === "position.y";
-
-/**
- * Run motion tracking for a `follow` spec and ride the clip on the result.
- *
- * The tracking engine keeps the attachment, but nothing that draws a frame
- * (preview or export) reads it, so the tracked path is also baked into
- * position keyframes: the enter/exit position keys give way to the path, the
- * opacity, scale and rotation keys stay. The region is seeded from the face
- * box when one is known; the "face" tracker re-finds the face each frame.
+ * Run motion tracking for a `follow` spec and pin the clip to the result: the
+ * enter/exit position keys give way to the path, the opacity, scale and
+ * rotation keys stay. The region is seeded from the face box when one is
+ * known; the "face" tracker re-finds the face each frame. A clip somebody
+ * pinned to an object stays pinned (`pin`).
  */
 async function applyFollow(
 	info: EditorClipInfo,
@@ -586,16 +516,17 @@ async function applyFollow(
 	duration: number,
 	W: number,
 	H: number,
-	keyframes: RawKF[],
 	face: FaceBox | null,
 	frameClipId: string | undefined,
+	pin: TrackingAttachment | undefined,
 ): Promise<ApplyMotionResult["tracking"]> {
-	const { getMotionTrackingBridge } = await import(
-		"../../bridges/motion-tracking-bridge"
-	);
 	const bridge = getMotionTrackingBridge();
 	bridge.removeAttachment(info.id);
-	if (!c.follow) return undefined;
+	if (!c.follow) {
+		// Where the two are no longer on screen together there is nothing to follow.
+		if (pin) await pinClipToTrack(info.id, pin.trackId, { ...pin, frameClipId }).catch(() => {});
+		return undefined;
+	}
 	const footage = footageClipAt(start + LEAD_IN_SEC, info.id);
 	if (!footage || footage.mediaType !== "video") return { fellBack: true };
 	const media = useProjectStore.getState().getMediaItem(footage.mediaId ?? "");
@@ -633,32 +564,8 @@ async function applyFollow(
 		if (avg < FOLLOW_MIN_CONFIDENCE || data.keyframes.length < 2) {
 			return { trackId: data.trackId, averageConfidence: avg, fellBack: true };
 		}
-		bridge.applyTrackingToElement(data.trackId, info.id, {
-			x: c.follow.offset.x * W,
-			y: c.follow.offset.y * H,
-		});
-		const path = followPath(data, footage.startTime, start, duration, c, W, H, sw, sh);
-		if (path.length >= 2) {
-			const rect = c.props.rect;
-			const cx = rect.x + rect.width / 2;
-			const cy = rect.y + rect.height / 2;
-			writeKeyframes(info, [
-				...keyframes.filter((k) => !isPosition(k)),
-				...pathKeyframes(path, info.kind === "media", cx, cy, W, H, KF_PREFIX),
-			]);
-			// The frame rides along; its centre sits half the caption padding below the clip's.
-			const frame = frameClipId ? findEditorClip(frameClipId) : null;
-			if (frame && c.props.frame) {
-				const kept = readKeyframes(frame).filter((k) => !isPosition(k));
-				const shift = { x: 0, y: c.props.frame.paddingBottom / 2 };
-				useProjectStore
-					.getState()
-					.updateGraphicClipKeyframes(frame.id, [
-						...kept,
-						...pathKeyframes(path, false, cx, cy, W, H, `${KF_PREFIX}frame:`, shift),
-					].sort((a, b) => a.time - b.time) as never);
-			}
-		}
+		const offset = { x: c.follow.offset.x * W, y: c.follow.offset.y * H };
+		await pinClipToTrack(info.id, data.trackId, { offset, applyScale: false, applyRotation: false, frameClipId });
 		return { trackId: data.trackId, averageConfidence: avg, fellBack: false };
 	} catch {
 		return { fellBack: true };
@@ -688,7 +595,8 @@ export async function applyMotionToClip(
 	const group = opts.group !== false;
 	if (group) history.beginGroup(opts.label ?? "Motion");
 	try {
-		const compiled = await compileFor(info, motion, opts, settings);
+		const zone = opts.zone ?? (opts.keepPlace && previous ? restingZone(info, previous) : undefined);
+		const compiled = await compileFor(info, motion, { ...opts, zone }, settings);
 		const start = opts.retime ? compiled.clipStart : info.startTime;
 		const duration = opts.retime ? compiled.clipDuration : info.duration;
 		if (opts.retime && (start !== info.startTime || duration !== info.duration)) {
@@ -698,9 +606,11 @@ export async function applyMotionToClip(
 				useEngineStore.getState().getTitleEngine()?.updateTextClip(clipId, { startTime: start, duration });
 			}
 		}
-		const base = await placeAtRest(info, compiled, W, H);
-		const keyframes = engineKeyframes(compiled, info, W, H, base);
-		writeKeyframes(info, keyframes);
+		const was = previous && previous.spec !== "custom" ? previous.spec : null;
+		const tilted = was?.emphasis === "tilt3d";
+		const pin = opts.keepPlace && !was?.follow ? pinOf(info) : undefined;
+		const base = await placeAtRest(info, compiled, W, H, tilted);
+		writeKeyframes(info, engineKeyframes(compiled, info, W, H, base), opts.keepPlace === true);
 		const maskIds = await applyMask(info, compiled, previous?.maskIds, W, H);
 		const frameClipId = await applyFrame(compiled, previous?.frameClipId, W, H, start, duration);
 		await removeSounds(previous?.soundClipIds);
@@ -712,16 +622,18 @@ export async function applyMotionToClip(
 			duration,
 			W,
 			H,
-			keyframes,
 			compiled.follow?.target === "face" ? (opts.face ?? (await faceBoxAt(start + LEAD_IN_SEC))) : null,
 			frameClipId,
+			pin,
 		);
+		const laidOut = opts.zone ?? (opts.keepPlace ? previous?.zone : undefined);
 		const entry: MotionClipExt = {
 			spec: compiled.spec,
 			...(frameClipId ? { frameClipId } : {}),
 			...(soundClipIds.length ? { soundClipIds } : {}),
 			...(maskIds.length ? { maskIds } : {}),
 			...(opts.kind ?? previous?.kind ? { kind: opts.kind ?? previous?.kind } : {}),
+			...(laidOut ? { zone: { x: laidOut.x, y: laidOut.y, w: laidOut.w, h: laidOut.h } } : {}),
 		};
 		writeClipEntry(clipId, entry);
 		if (!readMotionExt().settings) setProjectMotionSettings({});
@@ -743,6 +655,46 @@ export async function applyMotionToClip(
 		};
 	} finally {
 		if (group) history.endGroup();
+	}
+}
+
+/**
+ * How to change a clip's motion and nothing else about it. `asked` names the knobs being set: a new
+ * `rest` moves the clip there; any other leaves it in place. The sounds of a graphic were put on the
+ * SFX lane by its recipe, so its parts get no second set unless `sound` itself is asked for.
+ */
+export function inPlaceOptions(clipId: string, asked: readonly string[] = []): ApplyMotionOptions {
+	const entry = readClipEntry(clipId);
+	return {
+		...(entry?.kind ? { kind: entry.kind } : {}),
+		...(asked.includes("rest") ? {} : { keepPlace: true }),
+		...(entry?.kind && !entry.soundClipIds?.length && !asked.includes("sound") ? { soundsEnabled: false } : {}),
+	};
+}
+
+/** Pin a clip, and its motion's frame, to a tracked object in one undo step. Answers what of the object it follows. */
+export async function pinClip(clipId: string, trackId: string, opts: PinOptions = {}): Promise<Followed[]> {
+	const history = useProjectStore.getState().actionHistory;
+	history.beginGroup("Pin to tracked object");
+	try {
+		return await pinClipToTrack(clipId, trackId, { ...opts, frameClipId: readClipEntry(clipId)?.frameClipId });
+	} finally {
+		history.endGroup();
+	}
+}
+
+/** Unpin a clip from the object it follows, in one undo step; its own motion brings it in again. */
+export async function releaseClip(clipId: string): Promise<void> {
+	const entry = readClipEntry(clipId);
+	const history = useProjectStore.getState().actionHistory;
+	history.beginGroup("Unpin from tracked object");
+	try {
+		await unpinClip(clipId, entry?.frameClipId);
+		if (!entry || entry.spec === "custom") return;
+		const { follow: _follow, ...spec } = entry.spec;
+		await applyMotionToClip(clipId, spec, { ...inPlaceOptions(clipId), group: false });
+	} finally {
+		history.endGroup();
 	}
 }
 
@@ -775,11 +727,7 @@ export async function setProjectLook(
 	try {
 		for (const [clipId, entry] of entries) {
 			if (entry.spec === "custom") continue;
-			const res = await applyMotionToClip(clipId, entry.spec, {
-				group: false,
-				look,
-				kind: entry.kind,
-			});
+			const res = await applyMotionToClip(clipId, entry.spec, { ...inPlaceOptions(clipId), group: false, look });
 			if (res.ok) recompiled += 1;
 		}
 	} finally {

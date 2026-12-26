@@ -16,8 +16,10 @@ import { unclaimedNote } from "../lib/mcp/page-runner";
 // Loaded before the stand-in page below, which is no real DOM for the editor's code to load into.
 import "../packages/actioneditor-editor/editor/timeline/remote-edits";
 import { activeJobSession } from "../packages/actioneditor-editor/services/editor-session-realm";
+import { NothingToRenderError } from "../lib/bulk-generate/empty-run";
 import {
 	_pollForTests,
+	canRunToolHere,
 	getMcpCurrentJob,
 	getMcpRelayActiveCount,
 	registerMcpRelayHandlers,
@@ -187,6 +189,38 @@ test("a render does not wait for a clip the studio is making", async () => {
 	});
 });
 
+test("a search is answered while the page transcribes, beside a studio job, and one search at a time", async () => {
+	const talk = heldTool();
+	const search = heldTool();
+	const picture = heldTool();
+	registerMcpRelayHandlers({ source_transcribe: talk.handler, source_search_vision: search.handler, editor_generate_image: picture.handler });
+	await asMachinePage(SPACE, async (route) => {
+		const long = route.add("source_transcribe", { name: "talk", __workerOnly: true });
+		const line = _pollForTests();
+		await until("the transcription started", () => talk.started.includes("talk"));
+		route.add("editor_generate_image", { ...STUDIO, name: "beside" });
+		const one = route.add("source_search_vision", { name: "one", __editorVision: SPACE, __workerOnly: true });
+		const two = route.add("source_search_vision", { name: "two", __editorVision: SPACE, __workerOnly: true });
+		await _pollForTests();
+		await until("the picture and the first search started", () => picture.started.includes("beside") && search.started.includes("one"));
+		await _pollForTests();
+		await settle();
+		assert.deepEqual(search.started, ["one"], "one search at a time");
+		search.end("one");
+		await until("the first search was answered", () => one.status === "done");
+		await _pollForTests();
+		await until("the second search started", () => search.started.includes("two"));
+		search.end("two");
+		picture.end("beside");
+		await until("the second search was answered", () => two.status === "done" && getMcpRelayActiveCount() === 1);
+		assert.equal(long.status, "running", "the transcription never stopped");
+		assert.equal(getMcpCurrentJob()?.tool, "source_transcribe");
+		talk.end("talk");
+		await line;
+		assert.equal(long.status, "done");
+	});
+});
+
 test("only a person's own machine asks for work while its line is busy, and no more than every five seconds", async () => {
 	const describe = heldTool();
 	registerMcpRelayHandlers({ media_understand: describe.handler });
@@ -204,12 +238,31 @@ test("only a person's own machine asks for work while its line is busy, and no m
 	}
 });
 
+test("a run refused before any video was tried does not count against the browser it was asked in", async () => {
+	let fail: () => Error = () => new Error("not set");
+	registerMcpRelayHandlers({ template_render_video: async () => Promise.reject(fail()) });
+	const twice = (route: ReturnType<typeof jobsRoute>, why: () => Error) => async () => {
+		fail = why;
+		for (let i = 0; i < 2; i++) {
+			const row = route.add("template_render_video", { templateId: "t1", __workerOnly: true });
+			await _pollForTests();
+			await until("the render was refused", () => row.status === "error");
+		}
+		return canRunToolHere("template_render_video");
+	};
+	await asMachinePage(ownCloudInstanceId("modal", "u7"), async (route) => {
+		assert.equal(await twice(route, () => new NothingToRenderError("No video was made: like a clip idea first."))(), true);
+		// Two renders that broke on this device: it takes no more of them for half an hour.
+		assert.equal(await twice(route, () => new Error("The encoder stopped"))(), false);
+	});
+});
+
 test("a job beside the line leaves the page's project alone and names its file by address", () => {
 	const ownMachine = read("packages/actioneditor-editor/services/mcp-editor-ops/own-machine.ts");
 	assert.match(ownMachine, /const store = studioJobRunsBeside\(tool, rawArgs\) \? null : await getStoreForMutation\(\);/);
 	assert.match(ownMachine, /if \(!store\) \{\n\t\t\tstills\.push\(\{ url \}\);/);
 	const shared = read("packages/actioneditor-editor/services/mcp-editor-ops/image-generation.ts");
-	assert.match(shared, /if \(!store\) \{\n\t\treport\(\{ phase: "done", message: "Clip generated", progress: 100 \}\);\n\t\treturn \{ url, added: false, durationSec \};/);
+	assert.match(shared, /if \(!store\) \{\n\t\treport\(\{ phase: "done", message: "Clip generated", progress: 100 \}\);\n\t\treturn \{\n\t\t\turl,\n\t\t\tadded: false,\n\t\t\tdurationSec,/);
 	assert.match(read("packages/actioneditor-editor/services/hf-studio-3d-tools.ts"), /photoBytes: opts\.beside \? undefined : projectPhoto/);
 });
 

@@ -1,6 +1,6 @@
 # MCP Tool Reference
 
-Generated from `lib/mcp/registry.ts` by `scripts/generate-tool-reference.ts` — do not edit by hand. 361 tools: **server** tools run on the API; **browser** tools relay to a signed-in editor tab.
+Generated from `lib/mcp/registry.ts` by `scripts/generate-tool-reference.ts` — do not edit by hand. 362 tools: **server** tools run on the API; **browser** tools relay to a signed-in editor tab.
 
 ## Finding the right tool
 
@@ -118,6 +118,7 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 | `set_delete` | server | Delete a Set you own. |
 | `set_share` | server | Create an account-share invite token for a Set (not the buyer tour link). |
 | `set_add_room` | server | Add a room, door (stub adjoining room), stairwell, or elevator. — `op`: room \| door \| stairs \| elevator |
+| `set_update_room` | server | Put photos on a room's walls, floor or ceiling, take them off, rename the room or change its size. |
 | `set_set_portal` | server | Link or clear a portal (creates the reverse doorway). |
 | `set_generate_room` | server | Bake a photo-mapped cuboid GLB for one room. |
 | `set_place_object` | server | Place a library object or avatar in a room (metres). — `kind`: object \| avatar |
@@ -511,7 +512,7 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 
 ## Runtime summary
 
-- **276 server tools** — no browser tab required
+- **277 server tools** — no browser tab required
 - **85 browser tools** — require a signed-in tab + relay
 - **47 long-running** — return `{ status: 'running', jobId }`; poll `mcp_job_status` (or `check_status`) until `done`
 

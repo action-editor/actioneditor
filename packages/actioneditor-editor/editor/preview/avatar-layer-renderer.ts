@@ -23,6 +23,7 @@ import {
 	type MorphMeshLike,
 } from "./avatar-morph-drive";
 import { resolveModelUrl } from "@/lib/avatar/model-url";
+import { movesFor } from "./character-instance";
 import { softenTrellisMaps } from "./trellis-maps";
 
 // Lazy-loaded types — only imported when the avatar feature is used.
@@ -230,7 +231,8 @@ export class AvatarLayerRenderer {
 		root: THREE.Object3D,
 	): void {
 		this.morphMeshes = collectMorphMeshes(root);
-		this.clips = gltf.animations ?? [];
+		// A VRM's file has no idle: the shoulders would stay in the T-pose.
+		this.clips = [...(gltf.animations ?? []), ...(this.vrm ? movesFor(this.vrm).map((move) => move.clip) : [])];
 		this.mixer = new THREE.AnimationMixer(root);
 		const idle = pickClip(this.clips, "idle");
 		playLoop(this.mixer, idle);

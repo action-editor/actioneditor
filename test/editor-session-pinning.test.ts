@@ -25,6 +25,7 @@ import {
 	resolveEditorSessionDevice,
 	WORKER_USER_AGENT,
 } from "../lib/mcp/editor-session";
+import { mayRunAgain } from "../lib/mcp/retry-chain";
 import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
@@ -99,6 +100,11 @@ test("editor_begin starts a session; everything after it continues one", () => {
 			`${tool} is not an editor session`,
 		);
 	}
+	// Tools of other groups that change or read the open project follow it too: built in whichever
+	// page took the call, a tour answered ok and the open edit got nothing (2026-12-26).
+	for (const tool of ["set_build_tour", "avatar_assemble_in_editor", "template_component_insert", "template_component_save"]) {
+		assert.equal(isEditorSessionTool(tool), true, `${tool} works on the open edit`);
+	}
 	// Tools with their own durable state must not be pinned to a tab.
 	for (const tool of [
 		"template_render_video",
@@ -110,6 +116,47 @@ test("editor_begin starts a session; everything after it continues one", () => {
 			false,
 			`${tool} is not an editor session`,
 		);
+	}
+});
+
+/** Page tools that leave the open project alone: they load a saved template, or work on files, sources and rows. */
+const NOT_ON_THE_OPEN_PROJECT = new Set([
+	"ai_create_cloned_voice",
+	"ai_load_model",
+	"ai_preview_voice",
+	"clip_generate_ideas",
+	"generate_run",
+	"generate_social_meta",
+	"generate_videos_from_clips",
+	"generate_videos_from_csv",
+	"product_lab_attach_local_document",
+	"product_lab_list_local_documents",
+	"provider_browse",
+	"queue_render_frames",
+	"source_rechunk",
+	"source_transcribe",
+	"template_author",
+	"template_render_audio",
+	"template_render_gif",
+	"template_render_image",
+	"template_render_video",
+]);
+
+test("every page tool either follows the open edit or is listed as leaving it alone", async () => {
+	const { ALL_TOOLS } = await import("../lib/mcp/registry");
+	const pageTools = ALL_TOOLS.filter((tool) => tool.runtime === "browser");
+	assert.ok(pageTools.length > 60);
+	for (const tool of pageTools) {
+		if (tool.name.startsWith("editor_")) continue;
+		// A new one: does it read or change the open project? Then lib/mcp/editor-session.ts
+		// OPEN_PROJECT_TOOLS, else the list above.
+		assert.notEqual(isEditorSessionTool(tool.name), NOT_ON_THE_OPEN_PROJECT.has(tool.name), `${tool.name} is in one of the two lists`);
+	}
+	// Whatever follows an edit lets the caller say which one (two templates open is a 409 without it).
+	for (const tool of pageTools) {
+		if (!isEditorSessionTool(tool.name)) continue;
+		const properties = (tool.inputSchema as { properties?: Record<string, { type?: unknown }> }).properties ?? {};
+		assert.equal(properties.sessionId?.type, "string", `${tool.name} takes sessionId`);
 	}
 });
 
@@ -342,11 +389,12 @@ test("both claim paths and the drain loop honor the pin", () => {
 	// isPinnedToRealm covers the session pin as well as the device pin: a
 	// hibernated session has no device, and the worker must still leave it alone.
 	const pending = read("app/api/worker/pending/route.ts");
-	const pinSkips = pending.match(/isPinnedToRealm\(args\)/g) ?? [];
-	assert.ok(
-		pinSkips.length >= 2,
-		"the worker drain loop neither boots for nor re-enqueues a pinned job",
-	);
+	assert.match(pending, /if \(isPinnedToRealm\(args\)\) continue;/, "the worker drain loop does not boot for a pinned job");
+	assert.match(pending, /\.filter\(\(j\) => mayRunAgain\(/);
+	const failed = { tool: "editor_set_text", status: "error", error: "Failed to fetch", attempts: 0 };
+	assert.equal(mayRunAgain({ ...failed, args: {} }), true);
+	assert.equal(mayRunAgain({ ...failed, args: { __deviceId: "d1" } }), false, "nor is one re-enqueued");
+	assert.equal(mayRunAgain({ ...failed, args: { __sessionId: "s1" } }), false, "nor is one re-enqueued");
 });
 
 test("a saved session hands the store back to the page", () => {

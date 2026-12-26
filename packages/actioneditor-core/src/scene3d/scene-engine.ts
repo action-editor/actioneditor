@@ -171,6 +171,7 @@ export class SceneEngine {
       source: params.source,
       transform: { ...DEFAULT_OBJECT_TRANSFORM_3D, ...params.transform },
       keyframes: [],
+      ...(params.source.kind !== "primitive" ? { facesFront: true as const } : {}),
       ...(params.lookAt !== undefined ? { lookAt: params.lookAt } : {}),
       ...(params.attachTo !== undefined ? { attachTo: params.attachTo } : {}),
     };

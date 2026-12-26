@@ -28,6 +28,7 @@ import { activePluginToolDescriptors, activePluginTools, isPluginToolActive, mer
 import { LOCAL_PIPELINES_CHANGED_EVENT } from "@/lib/editor/session";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { TAB_UNDERSTAND_MODES } from "@/lib/mcp/understand-route";
+import type { SetGraph } from "@/lib/sets/types";
 import { PROJECT_HOME_HOST } from "@/lib/site/project-home";
 import { artifactLeavesOut } from "./artifact-tools";
 import { catalogTextFor, type DirectorToolDescriptor, schemaTextFor } from "./catalog-format";
@@ -547,7 +548,7 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 	},
 	{
 		name: "set_create",
-		description: "Make an empty set in this browser. Then set_add_room, the person adds photos in Sets, then set_generate_room.",
+		description: "Make an empty set in this browser. Then set_add_room, photos on its walls (set_update_room, or the person adds them in Sets), then set_generate_room.",
 		inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
 		run: async (args) => {
 			const out = await localLibrary("sets", "POST", { name: str(args.name).slice(0, 120) });
@@ -571,6 +572,53 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		run: async (args) => {
 			const { setId, ...rest } = args;
 			return localLibrary(`sets/${encodeURIComponent(str(setId))}/rooms`, "POST", rest);
+		},
+	},
+	{
+		name: "set_update_room",
+		description:
+			"Put photos on the walls, floor or ceiling of a room kept in this browser, take them off, rename the room or change its size. A photo replaces what its face showed; the other faces keep theirs.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				setId: { type: "string" },
+				roomId: { type: "string" },
+				photos: {
+					type: "array",
+					items: {
+						type: "object",
+						properties: {
+							url: { type: "string", description: "An https address, or a local:// picture kept in this browser." },
+							face: { type: "string", enum: ["PosZ", "NegZ", "PosX", "NegX", "floor", "ceiling"], description: "PosZ far wall, NegZ near wall, PosX right, NegX left. Left out: the next one without a photo." },
+							name: { type: "string" },
+						},
+						required: ["url"],
+					},
+				},
+				removePhotos: { type: "array", items: { type: "string" }, description: "Faces to take the photo off." },
+				name: { type: "string" },
+				sizeMeters: { type: "object", description: "Width x, height y, depth z.", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } } },
+			},
+			required: ["setId", "roomId"],
+		},
+		run: async (args) => {
+			const path = `sets/${encodeURIComponent(str(args.setId))}`;
+			const [{ putRoomPhotos }, { withLocalSetMedia }] = await Promise.all([import("@/lib/sets/graph"), import("@/lib/sets/parse")]);
+			const { set } = (await localLibrary(path)) as { set: Pick<SetGraph, "rooms" | "placements"> };
+			const roomId = str(args.roomId);
+			const put = withLocalSetMedia(() =>
+				putRoomPhotos({ rooms: set.rooms, placements: set.placements }, roomId, {
+					photos: Array.isArray(args.photos) ? args.photos : [],
+					remove: Array.isArray(args.removePhotos) ? args.removePhotos : [],
+				}),
+			);
+			const out = (await localLibrary(`${path}/rooms`, "PATCH", {
+				roomId,
+				photos: put.graph.rooms.find((r) => r.id === roomId)?.photos,
+				name: args.name,
+				sizeMeters: args.sizeMeters,
+			})) as { set: SetGraph };
+			return { ok: true, roomId, putOn: put.faces, room: out.set.rooms.find((r) => r.id === roomId), savedTo: "this browser" };
 		},
 	},
 	{

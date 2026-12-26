@@ -113,6 +113,45 @@ export async function findLottieClip(
 	}
 }
 
+export type RawKF = {
+	id: string;
+	time: number;
+	property: string;
+	value: number;
+	easing: string;
+};
+
+export function readKeyframes(info: EditorClipInfo): RawKF[] {
+	const s = useProjectStore.getState();
+	const clipOf = {
+		text: () => s.getTextClip(info.id),
+		svg: () => s.getSVGClip(info.id),
+		shape: () => s.getShapeClip(info.id),
+		sticker: () => s.getStickerClip(info.id),
+		lottie: () => useEngineStore.getState().getGraphicsEngine()?.getLottieClip(info.id),
+		media: () => s.project.timeline.tracks.flatMap((t) => t.clips).find((c) => c.id === info.id),
+	}[info.kind];
+	return ((clipOf() as { keyframes?: RawKF[] } | undefined)?.keyframes ?? []) as RawKF[];
+}
+
+export function saveKeyframes(info: EditorClipInfo, keyframes: RawKF[]): void {
+	const s = useProjectStore.getState();
+	const all = [...keyframes].sort((a, b) => a.time - b.time) as never;
+	if (info.kind === "text") s.updateTextClipKeyframes(info.id, all);
+	else if (info.kind === "media") s.updateClipKeyframes(info.id, all);
+	else s.updateGraphicClipKeyframes(info.id, all);
+}
+
+/**
+ * From the centre of a clip's box to the point it is drawn from: left-aligned text is drawn from the
+ * box's left edge and right-aligned text from its right one (lib/editor/text-clip-position.ts).
+ */
+export function alignedEdge(info: EditorClipInfo, width: number): number {
+	if (info.kind !== "text") return 0;
+	const align = useProjectStore.getState().getTextClip(info.id)?.style.textAlign;
+	return align === "left" ? -width / 2 : align === "right" ? width / 2 : 0;
+}
+
 function overlaps(
 	aStart: number,
 	aDur: number,

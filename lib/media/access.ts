@@ -268,19 +268,42 @@ export function ledgerReachOn(env: Record<string, string | undefined> = process.
 	return v !== "0" && v !== "false";
 }
 
-/** A pasted link's file: the library item (its id is the file id) is one of the person's own. */
-export async function reachesShareLinkFile(supabase: SupabaseClient, userId: string, fileId: string): Promise<boolean> {
-	if (!userId || !/^[0-9a-f-]{36}$/i.test(fileId)) return false;
+/**
+ * Providers whose files are named by their My Files item, the item's own id
+ * being the file id, and the `library_items.source` those items have: "url" is
+ * a link kept as it is or a copy in the person's own folder (Google Drive,
+ * Dropbox, a Hugging Face bucket), "Share" a file of a pasted folder link
+ * (lib/share/links.ts). lib/library-media/file-ref.ts gives an item its name.
+ */
+export const LIBRARY_ITEM_SOURCES: Readonly<Record<string, string>> = { url: "url", Share: "share" };
+
+/** An item's id. Checked before it is asked for: the column is a uuid, and any other text fails the whole read. */
+export function isLibraryItemId(id: string): boolean {
+	return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
+}
+
+/**
+ * Which of `fileIds` are the person's own My Files items of this provider
+ * (LIBRARY_ITEM_SOURCES). Only their own item counts: the address in it is
+ * never enough, nor is another person's item. A read that fails finds none.
+ */
+export async function ownLibraryItemFiles(
+	supabase: SupabaseClient,
+	userId: string,
+	provider: string,
+	fileIds: readonly string[],
+): Promise<Set<string>> {
+	const source = Object.hasOwn(LIBRARY_ITEM_SOURCES, provider) ? LIBRARY_ITEM_SOURCES[provider] : null;
+	const ids = Array.from(new Set(fileIds.filter(isLibraryItemId)));
+	if (!userId || !source || ids.length === 0) return new Set();
 	const { data, error } = await supabase
 		.from("library_items")
 		.select("id")
-		.eq("id", fileId)
 		.eq("user_id", userId)
-		.eq("source", "share")
-		.limit(1)
-		.maybeSingle();
-	if (error) return false;
-	return !!data;
+		.eq("source", source)
+		.in("id", ids);
+	if (error) return new Set();
+	return new Set((data ?? []).map((row) => String(row.id)));
 }
 
 export async function reachesSharedStorageFile(
@@ -912,6 +935,10 @@ export async function listReadableTranscriptFileIds(
 		}
 	}
 
+	// Files named by their library item (a link, a copy in their own folder).
+	const left = fileIds.filter((id) => !allowed.has(id));
+	for (const id of await ownLibraryItemFiles(supabase, userId, provider, left)) allowed.add(id);
+
 	if (provider === "SharedStorage" && allowed.size < fileIds.length) {
 		try {
 			const own = await listOwnSharedStorageFiles(supabase, userId);
@@ -979,9 +1006,10 @@ export async function resolveMediaAccess(
 		return { role: "editor", via: "provider", ...base };
 	}
 
-	// A file of a folder link the person pasted (lib/share/links.ts): its id is
-	// the library item linking it, so it is theirs while that item is.
-	if (n.provider === "Share" && (await reachesShareLinkFile(supabase, userId, n.fileId))) {
+	// A link kept as it is, a copy in their own folder, a file of a folder link
+	// they pasted: the file is named by the library item, so it is theirs while
+	// that item is.
+	if ((await ownLibraryItemFiles(supabase, userId, n.provider, [n.fileId])).size > 0) {
 		return { role: "editor", via: "provider", ...base };
 	}
 

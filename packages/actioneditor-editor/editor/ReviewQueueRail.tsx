@@ -18,7 +18,9 @@ import type { SocialAccount } from "@/app/(workspace)/workspace/media/components
 import { useOwnKeyChoice } from "@/lib/hooks/useOwnKeyChoice";
 import { BrowserLLMEngine, type LLMStatus } from "@/lib/llm/engine";
 import { socialMetaHasCopy } from "@/lib/pipeline/agent/harvest";
+import { withAiCopy } from "@/lib/posting/copy";
 import { postKindOf } from "@/lib/posting/post-kind";
+import { chooseCopyGrounding } from "@/lib/social/copy-text";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
 import { ContentWritingModelPicker } from "./ContentWritingModelPicker";
 import { useEditorPipelineScope } from "./useEditorPipelineScope";
@@ -399,9 +401,11 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
       let done = 0;
       for (const clip of targets) {
         const meta = (clip.social_meta ?? {}) as Record<string, unknown>;
-        const transcript = String(
-          meta.transcript || clip.clip_reason || clip.clip_title || "",
-        ).trim();
+        const grounding = chooseCopyGrounding({
+          clipTranscript: typeof meta.transcript === "string" ? meta.transcript : "",
+          ideaTitle: clip.clip_title,
+          ideaSummary: clip.clip_reason,
+        });
         const durationSec = Math.max(
           0,
           (Number(clip.end_sec) || 0) - (Number(clip.start_sec) || 0),
@@ -412,8 +416,10 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
           const { usePipelineBrandGuideStore } = await import(
             "../stores/pipeline-brand-guide-store"
           );
+          if (grounding.basis === "none") throw new Error(grounding.note);
           const generated = await generateSocialWhereItFits({
-            transcript,
+            transcript: grounding.text,
+            grounding,
             durationSec,
             clipTitle: clip.clip_title || undefined,
             sourceName: clip.source_video_name || undefined,
@@ -433,7 +439,10 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
                 [clip.id]: t("status.generatedPlatform", { platform: platformLabel(platform) }),
               })),
           });
-          const mergedSocialMeta = { ...meta, ...generated };
+          const mergedSocialMeta = withAiCopy(meta, generated as unknown as Record<string, unknown>, {
+            platforms: socialCopy.targetPlatforms,
+            clipTitle: clip.clip_title,
+          });
           const res = await fetch("/api/pipeline-queue", {
             method: "PATCH",
             credentials: "include",

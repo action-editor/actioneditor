@@ -8,7 +8,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasIdleOwnerTab, JOB_NOT_FINISHED, waitForJob } from "@/lib/rss/poll";
 import { ingestWebsitePages, type WebsiteIngestResult } from "./ingest";
-import { NO_READER_FOR_WEBSITE, type OwnMachineDeps, ownMachineReader, type PageReader, TAB_REFUSED_WEBSITE } from "./own-machine";
+import { NO_READER_FOR_WEBSITE, noWebsiteReader, type OwnMachineDeps, ownMachineReader, type PageReader, TAB_REFUSED_WEBSITE } from "./own-machine";
 import { loadWebsitePages, loadWebsiteSource } from "./sources";
 import type {
 	WebsiteFetchVia,
@@ -98,7 +98,12 @@ export async function refreshWebsiteSource(
 	const read = await ownMachineReader(supabase, source.user_id, opts.ownMachine);
 	if (!read) {
 		if (tabResult) return { via: "browser", jobId, result: tabResult };
-		const error = tabTried ? TAB_REFUSED_WEBSITE : NO_READER_FOR_WEBSITE;
+		// Their sleeping machine is started only for a check someone is waiting on, not for a pipeline agent's look.
+		const error = opts.waitForLocalMs
+			? await noWebsiteReader(supabase, source.user_id, tabTried, opts.ownMachine)
+			: tabTried
+				? TAB_REFUSED_WEBSITE
+				: NO_READER_FOR_WEBSITE;
 		await supabase
 			.from("pipeline_website_sources")
 			.update({ last_error: error, last_checked_at: new Date().toISOString(), updated_at: new Date().toISOString() })

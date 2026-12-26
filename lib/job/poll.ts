@@ -23,6 +23,21 @@ export function adoptPolledJobId(current: string, payload: unknown): string {
 		: current;
 }
 
+/** A job as GET /api/mcp/jobs/[jobId] answers it. */
+interface PolledJob {
+	status?: string;
+	done?: boolean;
+	failed?: boolean;
+	/** It failed, and the machine that ran it is about to run it once more under a new id (lib/mcp/retry-chain.ts runsAgainSoon). */
+	retrying?: boolean;
+}
+
+/** Nothing more comes of it: finished, or failed for good. While it is about to run again its poller goes on, and then follows the new job. */
+export function jobIsOver(job: PolledJob): boolean {
+	if (job.failed || job.status === "error") return job.retrying !== true;
+	return job.done === true || job.status === "done";
+}
+
 /** Statuses the server still owns: the job may yet finish. */
 export function isLiveJobStatus(status: unknown): boolean {
 	return status === "pending" || status === "running" || status === "paused";

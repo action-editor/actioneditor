@@ -121,6 +121,45 @@ export function releaseHold(args: Record<string, unknown>): Record<string, unkno
 	return { ...rest, __ownCloudReleased: true };
 }
 
+/** A machine of the person's own that the app can call (a Space's /control routes; own-cloud.ts ownCloudControlTargets). */
+export interface OwnCloudTarget {
+	instanceId: string;
+	url: string;
+	/** The machine's control token. */
+	token: string;
+	/** What gets the call past Hugging Face to a private Space (lib/compute/hf-worker-space.ts spacePass); none without a sign-in that sees the Space. */
+	pass?: string | null;
+}
+
+/**
+ * The headers of a call to {@link OwnCloudTarget}. The machine's own key takes the Authorization
+ * header, so the pass to a private Space goes as the cookie Hugging Face's own pages use.
+ */
+export function ownCloudHeaders(target: Pick<OwnCloudTarget, "token" | "pass">): Record<string, string> {
+	return {
+		Authorization: `Bearer ${target.token}`,
+		"Content-Type": "application/json",
+		...(target.pass ? { Cookie: `spaces-jwt=${target.pass}` } : {}),
+	};
+}
+
+/**
+ * How a call to {@link OwnCloudTarget} treats a redirect. The person's own machine answers what its
+ * owner makes it answer, so it is never followed to another address: the 3xx comes back as an answer
+ * that is not ok. Not "error": the hosted site's runtime (Cloudflare Workers) throws on that value
+ * before any call goes out.
+ */
+export const OWN_CLOUD_REDIRECT = "manual";
+
+/** Said when Hugging Face turned a call to a private Space away ({@link spaceTurnedAway}). */
+export const OWN_SPACE_TURNED_AWAY =
+	"Your Space is private, and Action Editor has no Hugging Face sign-in that can reach it. In Settings → My GPU, connect Hugging Face or press Let Action Editor wake my private Space.";
+
+/** Hugging Face itself turned the call away: a private Space answers a caller it does not know 404, with a page. The machine answers in JSON. */
+export function spaceTurnedAway(res: { status: number; headers: Headers }): boolean {
+	return res.status === 404 && !/\bjson\b/i.test(res.headers.get("content-type") ?? "");
+}
+
 /**
  * A Space's own public address (`https://$SPACE_HOST`, sent when it links):
  * an https origin on *.hf.space, else null. It is kept as the connection's

@@ -1,4 +1,9 @@
+import { studioJobCanRunAgain } from "@/lib/fleet/own-machine-studio";
+import { hasExternalStamp } from "@/lib/generators/external-marker";
+import { isPinnedToRealm } from "@/lib/mcp/editor-session";
+import { CONTAINER_MAX_RETRIES } from "@/lib/mcp/fallback-policy";
 import { readJobResult, resultRefOf } from "@/lib/mcp/job-results";
+import { isRetryableBrowserError } from "@/lib/mcp/retryable";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
@@ -14,6 +19,46 @@ export function retryJobIdOf(row: {
 	if (row.status !== "error") return null;
 	const id = (row.args as { __retryJobId?: unknown } | null)?.__retryJobId;
 	return typeof id === "string" && id.trim() ? id : null;
+}
+
+/** A failed job as the queue reads it. */
+export interface FailedJobRow {
+	tool?: unknown;
+	status?: unknown;
+	args?: unknown;
+	error?: unknown;
+	attempts?: unknown;
+}
+
+/** Whether the queue may run a failed job once more, under a new id (app/api/worker/pending/route.ts). */
+export function mayRunAgain(row: FailedJobRow): boolean {
+	if (row.status !== "error" || Number(row.attempts ?? 0) >= CONTAINER_MAX_RETRIES) return false;
+	const tool = String(row.tool ?? "");
+	const args = (row.args ?? {}) as Record<string, unknown>;
+	if (tool === "look_plan_ideas" || args.__retried === true) return false;
+	// An edit of a project lives in the page that holds it: another page has nothing to edit.
+	if (isPinnedToRealm(args) && !studioJobCanRunAgain(tool, args)) return false;
+	// A job on a person's own AI account (lib/generators/external-job.ts) is never a box's to retry.
+	if (hasExternalStamp(args)) return false;
+	return isRetryableBrowserError(typeof row.error === "string" ? row.error : null);
+}
+
+/** A machine asks for work at least once a minute (workers/ai-image-video/src/drain-policy.mjs). */
+const RUNS_AGAIN_WITHIN_MS = 3 * 60_000;
+/** Between the queue taking a failed job and the new job's id being on it. */
+const NEW_ID_WITHIN_MS = 30_000;
+
+/**
+ * True for the moments in which a failed job is about to be run once more: a machine ran it, which
+ * asks for work again shortly. Its poller waits for the new job instead of calling the work failed.
+ * A failure in a person's own tab is final here: whether any machine is there to take it is not known.
+ */
+export function runsAgainSoon(row: FailedJobRow & { instance_id?: unknown; updated_at?: unknown }, now = Date.now()): boolean {
+	if (!row.instance_id || retryJobIdOf(row)) return false;
+	const { __retried, ...args } = (row.args ?? {}) as Record<string, unknown>;
+	if (!mayRunAgain({ ...row, args })) return false;
+	const since = now - Date.parse(String(row.updated_at ?? ""));
+	return since < (__retried === true ? NEW_ID_WITHIN_MS : RUNS_AGAIN_WITHIN_MS);
 }
 
 /**

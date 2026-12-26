@@ -110,6 +110,8 @@ export interface TranscribeParams {
 	onProgress?: (p: TranscribeProgress) => void;
 	/** Fires after each chunk completes (for incremental persistence). */
 	onChunkComplete?: (p: ChunkProgress) => void | Promise<void>;
+	/** Runs between two chunks, with nothing being heard: other work's turn. */
+	betweenChunks?: () => Promise<void>;
 	/** Media download timeout (default 5 min). */
 	fetchTimeoutMs?: number;
 	/**
@@ -332,9 +334,11 @@ async function transcribeLargeFile(
 		onProgress?: (p: TranscribeProgress) => void;
 		/** Whisper's download question (see TranscribeParams.download), the same for every part. */
 		download?: DownloadMode;
+		/** See TranscribeParams.betweenChunks; between the parts too. */
+		betweenChunks?: () => Promise<void>;
 	},
 ): Promise<TranscriptResult> {
-	const { signal, onProgress, download } = opts;
+	const { signal, onProgress, download, betweenChunks } = opts;
 	const FF = (
 		window as unknown as {
 			FFmpegLocal: {
@@ -367,6 +371,7 @@ async function transcribeLargeFile(
 			total: number,
 		) => {
 			if (signal?.aborted) throw makeAbortError();
+			if (index > 0) await betweenChunks?.();
 
 			// Strip to audio first (small) so the per-part decode stays light.
 			let audioBlob: Blob = partBlob;
@@ -390,6 +395,7 @@ async function transcribeLargeFile(
 					mediaType: partType,
 					signal,
 					download,
+					betweenChunks,
 					onProgress: (p) => {
 						if (p.phase === "transcribing" && p.chunksTotal) {
 							const frac =
@@ -515,6 +521,7 @@ async function transcribeMediaUrlNow(
 		partialWords = [],
 		onProgress,
 		onChunkComplete,
+		betweenChunks,
 		fetchTimeoutMs = 5 * 60 * 1000,
 		download,
 	} = params;
@@ -574,7 +581,7 @@ async function transcribeMediaUrlNow(
 				totalBytes,
 			);
 			try {
-				return await transcribeLargeFile(dl.file, { signal, onProgress, download });
+				return await transcribeLargeFile(dl.file, { signal, onProgress, download, betweenChunks });
 			} finally {
 				await dl.cleanup().catch(() => {});
 			}
@@ -695,6 +702,7 @@ async function transcribeMediaUrlNow(
 				settledUntil: i + 1 < totalChunks ? nextChunkSec - SAME_WORD_SEC : Number.POSITIVE_INFINITY,
 				language,
 			});
+			if (i + 1 < totalChunks) await betweenChunks?.();
 		}
 
 		// ── Post-transcription: detect and fill gaps. ──
@@ -851,6 +859,8 @@ export async function transcribeMultiPart(
 		download?: DownloadMode;
 		/** See TranscribeParams.language; without it, every part is heard in the first part's language. */
 		language?: string | null;
+		/** See TranscribeParams.betweenChunks; between the parts too. */
+		betweenChunks?: () => Promise<void>;
 		/**
 		 * What an earlier run saved before it stopped: the merged words of its
 		 * finished parts. Those parts are not heard again when the counts are
@@ -878,12 +888,14 @@ export async function transcribeMultiPart(
 		};
 		for (let i = firstPart; i < parts.length; i++) {
 			if (opts.signal?.aborted) throw makeAbortError();
+			if (i > firstPart) await opts.betweenChunks?.();
 			const part = parts[i];
 			const result = await transcribeMediaUrlNow({
 				url: part.url,
 				mediaType: opts.mediaType,
 				signal: opts.signal,
 				download: opts.download,
+				betweenChunks: opts.betweenChunks,
 				language: opts.language ?? heard ?? done[0]?.result.language ?? null,
 				onProgress: (inner) => {
 					report(inner, { index: i, total: parts.length });

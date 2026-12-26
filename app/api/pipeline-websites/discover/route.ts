@@ -7,7 +7,7 @@ import { assertPublicHttpUrl } from "@/lib/rss/public-url";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { discoverWebsitePages } from "@/lib/website/discover-pages";
 import { getWebsiteUser, websiteErrorResponse } from "@/lib/website/http";
-import { NO_READER_FOR_WEBSITE, ownMachineReader } from "@/lib/website/own-machine";
+import { noWebsiteReader, ownMachineReader } from "@/lib/website/own-machine";
 
 export async function POST(request: AppRequest) {
 	const userId = await getWebsiteUser();
@@ -32,10 +32,10 @@ export async function POST(request: AppRequest) {
 		const membership = await assertPipelineAccess(supabase, pipelineId, userId, "editor");
 		// Our server reads no site. The editor asks the tab first
 		// (discoverPagesInTab) and comes here after: the pipeline owner's own
-		// machine reads it, when one is up.
+		// machine reads it, when one is up (one asleep is asked to start).
 		const read = await ownMachineReader(supabase, membership.ownerId);
 		if (!read) {
-			return Response.json({ error: NO_READER_FOR_WEBSITE }, { status: 409 });
+			return Response.json({ error: await noWebsiteReader(supabase, membership.ownerId) }, { status: 409 });
 		}
 		const found = await discoverWebsitePages(url, read);
 		return Response.json(found);

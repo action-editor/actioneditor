@@ -148,20 +148,16 @@ test("the AI worker and main-thread shim both load through stt-model.js", () => 
 	assert.match(worker, /loadAsrPipeline/);
 	assert.match(main, /\/cfs-web\/stt-model\.js/);
 	assert.match(main, /loadAsrPipeline/);
+	// Where it runs is tried in a browser: test/browser/speech-off-the-page.spec.ts.
 	assert.match(
 		main,
-		/__isSaladWorker/,
-		"cloud-worker STT must detect the worker page flag, not only navigator.userAgent",
+		/return mod\.checkWebGPU\(\);[\s\S]{0,120}return !!gpu\.available;/,
+		"STT runs on the page where an adapter is really there, so small.en can load on the card",
 	);
-	assert.match(
+	assert.doesNotMatch(
 		main,
-		/navigator\.gpu/,
-		"any tab with WebGPU must run STT on the main thread so small.en can actually load",
-	);
-	assert.match(
-		main,
-		/salad-headless-worker/,
-		"cloud-worker STT must run on the main thread where WebGPU already passed the GPU gate",
+		/isSaladWorker|salad-headless-worker/,
+		"a machine with no graphics card must not transcribe on its page: it answered nothing else meanwhile",
 	);
 	const pool = read("workers/ai-image-video/src/context-pool.mjs");
 	assert.match(
@@ -248,6 +244,126 @@ test("a loop on one sound is cut, and real words are kept", async () => {
 	const repeated = dropRepeatLoops(Array.from({ length: 9 }, (_, i) => w("no", i)));
 	assert.equal(repeated.length, 5, "five in a row may be real; a sixth is a loop");
 	assert.equal(dropRepeatLoops([w("so", 0), w("so", 1), w("good", 2)]).length, 3);
+});
+
+test("a phrase that goes round is cut like one word, and what was said around it is kept", async () => {
+	const { dropRepeatLoops } = await import("../public/cfs-web/stt-model.js");
+	const said = (text: string) => text.split(" ").map((word, i) => ({ text: word, start: i, end: i + 0.5 }));
+	const after = dropRepeatLoops(said(`We begin ${"the state of play ".repeat(14)}and so to work`)).map((w: { text: string }) => w.text).join(" ");
+	assert.equal(after, `We begin ${"the state of play ".repeat(5)}and so to work`);
+	const chorus = "more tea more tea more tea please";
+	assert.equal(dropRepeatLoops(said(chorus)).length, 7, "three times over is how people talk");
+});
+
+test("a loop, and Welsh in what should be English, are doubted; speech is not", async () => {
+	const { doubtfulWords } = await import("../public/cfs-web/stt-model.js");
+	const doubt = (text: string, language: string) => doubtfulWords(text.split(" ").map((word, i) => ({ text: word, start: i, end: i + 0.5 })), language);
+	const speech = "Ministers will bring forward legislation to protect our rivers, and to build the homes that families need across the whole of the United Kingdom.";
+	const welsh = "Felly, mae'n gweithio ar gyfer gweithio. Mae\u2019n gwybod yma.";
+	assert.equal(doubt(speech, "en"), 0);
+	assert.equal(doubt(`${speech} ${welsh}`, "en"), 8, "a change into Welsh part-way, with either apostrophe");
+	assert.equal(doubt(welsh, "cy"), 0);
+	assert.equal(doubt(`${speech} ${"gweithio'r ".repeat(12)}`.trim(), "en"), 12);
+	assert.equal(doubt(`Bueno, ${"y luego ".repeat(9)}`.trim(), "es"), 18, "a loop is a loop in any language");
+	// What English speech has of it: a name, a letter, a party, a shortened word.
+	assert.equal(doubt("Mae West met Mae Jemison and Mae Carol: X and Y, then Y again, for Plaid Cymru in Llandudno. Rock 'n' roll, y'all.", "en"), 0);
+});
+
+/** A stand-in Whisper: what it writes depends on the language it is told and on whether a cue came first. */
+async function whisper(write: (told: string, cue: string) => string, detects = "en") {
+	const { transcribeWords } = await import("../public/cfs-web/stt-model.js");
+	const special = ["<|es|>", "<|en|>", "<|cy|>", "<|startoftranscript|>", "<|startofprev|>"];
+	const encode = (text: string) => (special.includes(text) ? [special.indexOf(text)] : Array.from(text, (c) => c.codePointAt(0) ?? 0));
+	class Row {
+		constructor(readonly data: unknown[], readonly dims: number[] = [1, data.length]) {}
+		slice(...at: Array<[number, null] | null>) {
+			return new Row(this.data.slice(at.find((range) => range)?.[0] ?? 0));
+		}
+	}
+	const hearings: Array<{ told: string; cue: string; barred: string[]; timed: number }> = [];
+	const start = [100, 101, 102];
+	type Heard = { sequences: Row; cross_attentions: Row[][] };
+	type Ask = { language: string; decoder_input_ids?: number[]; bad_words_ids?: number[][] };
+	const model = Object.assign(
+		async () => ({ logits: { dims: [1, 1, special.length], data: special.map((s) => (s === `<|${detects}|>` ? 9 : 0)) } }),
+		{
+			_prepare_generation_config: (_: null, options: unknown) => options,
+			_retrieve_init_tokens: () => start,
+			_extract_token_timestamps: (out: Heard) => {
+				assert.equal(out.sequences.data.length, out.cross_attentions.reduce((n, step) => n + step[0].data.length, 0), "words are timed without the cue");
+				return out.sequences.data.length;
+			},
+			async generate(this: { _extract_token_timestamps: (out: Heard) => number }, options: Ask) {
+				const ids = options.decoder_input_ids ?? start;
+				const cue = String.fromCodePoint(...ids.slice(1, -start.length)).trim();
+				const spoken = write(options.language, cue).split(" ");
+				// Another hearing starts and ends in the middle of this one.
+				await new Promise((resolve) => setTimeout(resolve, cue ? 5 : 1));
+				const timed = this._extract_token_timestamps({
+					sequences: new Row([...ids, ...spoken]),
+					cross_attentions: [[new Row(ids)], ...spoken.map((w) => [new Row([w])])],
+				});
+				hearings.push({ told: options.language, cue, barred: (options.bad_words_ids ?? []).map((word) => String.fromCodePoint(...word)), timed: timed - start.length });
+				return spoken;
+			},
+		},
+	);
+	const asr = Object.assign((audio: Float32Array, options: Ask): Promise<unknown> => asr._call(audio, options), {
+		model,
+		tokenizer: { encode },
+		processor: async () => ({ input_features: new Row([0]) }),
+		async _call(this: { model: typeof model }, _: Float32Array, options: Ask) {
+			const spoken = await this.model.generate(options);
+			return { text: spoken.join(" "), chunks: spoken.map((text, i) => ({ text: ` ${text}`, timestamp: [i, i + 0.5] })) };
+		},
+	});
+	return { hearings, hear: (language?: string) => transcribeWords(asr, new Float32Array(16000), { language }) };
+}
+
+const LOOP = `Y ${"Llywodraeth y Prif Weinidog y ".repeat(14)}Llywodraeth`;
+const SPEECH = "My Lords, my government will bring forward plans to build the homes that people need.";
+
+test("English that comes back in Welsh is heard once more with a cue and without Welsh, and that hearing is kept", async () => {
+	const { hear, hearings } = await whisper((_, cue) => (cue ? SPEECH : LOOP));
+	const out = await hear("en");
+	assert.equal(out.text, SPEECH);
+	assert.equal(out.language, "en");
+	assert.deepEqual(hearings.map((h) => [h.told, h.cue]), [["en", ""], ["en", "This is a recording in English, and all of it is in English."]]);
+	assert.equal(hearings[1].timed, SPEECH.split(" ").length, "the cue is not among the words");
+	assert.deepEqual(hearings[0].barred, []);
+	for (const word of [" yn", " Mae", " Llywodraeth", "'r"]) assert.ok(hearings[1].barred.includes(word), word);
+	// The next piece, and one that is heard at the same time, are heard as always.
+	hearings.length = 0;
+	await Promise.all([hear("en"), hear("en")]);
+	assert.deepEqual(hearings.map((h) => h.cue !== ""), [false, false, true, true]);
+});
+
+test("British English taken for Welsh is heard as English, also when an earlier minute was; Welsh that holds up stays", async () => {
+	const british = await whisper((told) => (told === "cy" ? LOOP : SPEECH), "cy");
+	assert.deepEqual([(await british.hear()).language, british.hearings.length], ["en", 2]);
+	assert.equal((await british.hear("cy")).language, "en");
+	const welsh = await whisper(() => "Mae pawb yn hapus gyda'r cynllun newydd.", "cy");
+	assert.deepEqual([(await welsh.hear()).language, welsh.hearings.length], ["cy", 1]);
+	// Other languages are heard once: their loops are only cut.
+	const spanish = await whisper(() => "y luego ".repeat(9).trim());
+	const out = await spanish.hear("es");
+	assert.deepEqual([out.language, out.words.length, spanish.hearings.length], ["es", 10, 1]);
+});
+
+test("good speech is heard once, and a second hearing that is no better is not used", async () => {
+	const good = await whisper(() => SPEECH);
+	await good.hear("en");
+	assert.equal(good.hearings.length, 1);
+	const chant = await whisper(() => "hey ".repeat(20).trim());
+	assert.equal((await chant.hear("en")).words.length, 5);
+	// Over music it may hand the cue back.
+	const echo = await whisper((_, cue) => cue || LOOP);
+	assert.doesNotMatch((await echo.hear("en")).text, /recording/);
+	const breaks = await whisper((_, cue) => {
+		if (cue) throw new Error("out of memory");
+		return LOOP;
+	});
+	assert.match((await breaks.hear("en")).text, /^Y Llywodraeth/);
 });
 
 test("words Whisper gives no length share the next word's time instead of vanishing", async () => {

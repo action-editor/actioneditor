@@ -122,11 +122,11 @@ Text and shape kinds take their text in `values` the same way (`{ "kind": "keywo
 
 ## Per-clip motion
 
-`editor_set_motion { clipId, motion }` applies a spec to **any** clip on any track — footage, a text clip, a shape, a Lottie. It replaces the clip's keyframes, mask and props in one undo step and returns `{ ok, clipId, applied, soundClipIds }`. `motion: "custom"` keeps hand-made keyframes and takes the clip out of Look recompiles.
+`editor_set_motion { clipId, motion }` applies a spec to **any** clip on any track — footage, a text clip, a shape, a Lottie. It replaces the clip's keyframes, mask and props in one undo step and returns `{ ok, clipId, applied, soundClipIds }`. `motion: "custom"` keeps hand-made keyframes and takes the clip out of Look recompiles. On a clip that has a motion already, a part of a graphic for one, it stays in its place unless you pass `rest`; a clip pinned to a tracked object stays pinned.
 
 ## Looks
 
-`editor_set_look { look, recompile? }` — `clean` (default), `punchy`, `playful`, `corporate`, `cinematic`. A Look decides colours, weights, timing, sound and caption style on top of the knobs; with `recompile` (default true) every non-custom clip is recompiled in one undo step.
+`editor_set_look { look, recompile? }` — `clean` (default), `punchy`, `playful`, `corporate`, `cinematic`. A Look decides colours, weights, timing, sound and caption style on top of the knobs; with `recompile` (default true) every non-custom clip is recompiled in one undo step. Each stays where it is and a graphic's sound plays once, as before.
 
 ## The loop
 

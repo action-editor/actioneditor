@@ -80,6 +80,85 @@ test("an open context is kept, and a site that sends no ordinary address still o
 	assert.ok(opened.length >= 2);
 });
 
+/** An ordinary page that answers the pool's reads, with one edit open beside it. */
+async function openWithAnEdit(answers: { jobs?: number; parked?: boolean; goto?: () => Promise<void> } = {}) {
+	const made = pool();
+	const answer = async (fn: () => unknown) => {
+		const source = String(fn);
+		if (source.includes("__workerActiveJobs")) return answers.jobs ?? 0;
+		if (source.includes("__parkSession")) return answers.parked ?? true;
+		return 0;
+	};
+	made.main.evaluate = answer as never;
+	if (answers.goto) made.main.goto = answers.goto as never;
+	await made.p.ensure({ userId: USER, authorizeUrl: PLAIN_URL, pipelineId: "p1" });
+	const entry = made.p.entries.get(USER) as unknown as { pipelineId: string | null };
+	entry.pipelineId = "p1";
+	const edit = await made.p.ensureSessionPage({ userId: USER, authorizeUrl: SESSION_URL, contextAuthorizeUrl: PLAIN_URL, sessionId: "s1" });
+	(edit as unknown as { evaluate: unknown }).evaluate = answer;
+	return { ...made, edit: edit as unknown as ReturnType<typeof fakePage>, entry };
+}
+const OTHER_PIPELINE = url({ pipelineId: "p2" });
+
+test("a video run for another pipeline loads the ordinary page again and leaves the open edit up", async () => {
+	// Live 2026-12-26: a run for another pipeline closed the browser, and an edit went with it.
+	const { p, launched, main, edit, entry } = await openWithAnEdit();
+	const got = await p.ensure({ userId: USER, authorizeUrl: OTHER_PIPELINE, pipelineId: "p2" });
+	assert.equal(got, entry as never, "the same browser");
+	assert.equal(launched.length, 1, "nothing new was launched");
+	assert.deepEqual(main.went, [OTHER_PIPELINE]);
+	assert.equal(p.pipelineOf(USER), "p2");
+	assert.equal(edit.closed, false);
+	assert.deepEqual(p.heldSessionIds(), ["s1"]);
+	// Asked again for the one now open, it stays put.
+	await p.ensure({ userId: USER, authorizeUrl: OTHER_PIPELINE, pipelineId: "p2" });
+	assert.equal(main.went.length, 1);
+});
+
+test("a page with a job on it is not taken away for another pipeline", async () => {
+	const { p, launched, main } = await openWithAnEdit({ jobs: 1 });
+	await assert.rejects(p.ensure({ userId: USER, authorizeUrl: OTHER_PIPELINE, pipelineId: "p2", waitMs: 0 }), { status: 503 });
+	assert.deepEqual(main.went, []);
+	assert.equal(launched.length, 1);
+	assert.equal(p.pipelineOf(USER), "p1");
+});
+
+test("a page that does not come back starts over, and never a second browser beside an edit that did not save", async () => {
+	const fails = async () => {
+		throw new Error("net::ERR_ABORTED");
+	};
+	const saved = await openWithAnEdit({ goto: fails });
+	await saved.p.ensure({ userId: USER, authorizeUrl: OTHER_PIPELINE, pipelineId: "p2" });
+	assert.deepEqual(saved.launched, [PLAIN_URL, OTHER_PIPELINE], "closed, then opened again");
+
+	const unsaved = await openWithAnEdit({ goto: fails, parked: false });
+	await assert.rejects(unsaved.p.ensure({ userId: USER, authorizeUrl: OTHER_PIPELINE, pipelineId: "p2" }), { status: 503 });
+	assert.deepEqual(unsaved.launched, [PLAIN_URL], "the browser with the unsaved edit is the only one");
+	assert.deepEqual(unsaved.p.heldSessionIds(), ["s1"]);
+
+	// The same when the ordinary page is gone and only the edit's is left.
+	const alone = await openWithAnEdit({ parked: false });
+	alone.main.closed = true;
+	await assert.rejects(alone.p.ensure({ userId: USER, authorizeUrl: PLAIN_URL, pipelineId: "p1" }), { status: 503 });
+	await assert.rejects(alone.p.ensureSessionPage({ userId: USER, authorizeUrl: url({ sessionId: "s2" }), sessionId: "s2" }), { status: 503 });
+	assert.equal(alone.launched.length, 1);
+	assert.equal(alone.edit.closed, false);
+});
+
+test("the drain opens another pipeline in the page, and closes the browser only when that page is stuck", () => {
+	const controller = readFileSync("workers/ai-image-video/src/controller.mjs", "utf8");
+	const drain = controller.slice(controller.indexOf("for (const u of drainUsers)"), controller.indexOf('tick.mark("open-contexts")'));
+	assert.match(drain, /if \(!u\.pipelineId \|\| u\.pipelineId === pool\.pipelineOf\(u\.userId\)\) \{[\s\S]{0,300}if \(!\(await pool\.close\(u\.userId\)\)\) continue;/);
+	// It has a slot already, so a full machine is no reason to leave it waiting.
+	assert.match(drain, /if \(!pool\.has\(u\.userId\) && pool\.size\(\) >= config\.maxContexts\) break;/);
+	assert.match(drain, /waitMs: 0,/);
+	assert.match(drain, /if \(e\?\.status === 503\) continue;/);
+	// Opening an edit does not restart the wait of a video run for the ordinary page.
+	const route = readFileSync("app/api/worker/pending/route.ts", "utf8");
+	assert.match(route, /const pages = s\.topic === EDITOR_REALM_PRESENCE_TOPIC \? editConnectedAt : workerConnectedAt;/);
+	assert.match(route, /workerConnectedAt\.get\(u\.userId\) \?\? editConnectedAt\.get\(u\.userId\)/);
+});
+
 test("another person's ordinary address is refused", async () => {
 	const { p, launched } = pool();
 	const other = `https://site.test/worker/authorize?token=${Buffer.from(JSON.stringify({ userId: "user-2" })).toString("base64url")}.sig`;

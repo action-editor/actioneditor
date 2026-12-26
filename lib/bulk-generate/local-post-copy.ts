@@ -10,6 +10,8 @@
  * template gives the text on its slides. The person edits them in the panel.
  */
 
+import { contentTitle } from "@/lib/social/copy-text";
+
 export interface LocalPostCopy {
 	title: string;
 	description: string;
@@ -99,7 +101,7 @@ export function postCopyFromTexts(label: string, texts: readonly string[]): Loca
 	return {
 		title,
 		description,
-		hashtags: uniqueTags([titleHashtag(title), ...hashtagsFrom(lines.join(" "), 5)], 5),
+		hashtags: uniqueTags([titleHashtag(contentTitle(title)), ...hashtagsFrom(lines.join(" "), 5)], 5),
 	};
 }
 

@@ -2,10 +2,10 @@
  * ai-scene-local-motion.ts — the numbers behind an AI Scene's Local mode.
  *
  * Local is the fallback mode: instead of queueing Wan on a Clore box, the hop is
- * a camera/parallax move over its start still, rendered in this tab by the
- * browser I2V pipeline (Text2Video-Zero when the ONNX pack is reachable, a
- * geometric warp when it is not). Nothing is invented — the still is the shot —
- * but it costs seconds instead of minutes and needs no worker at all.
+ * a camera/parallax move over its start still, drawn on a canvas in this page
+ * (services/browser-i2v), with no model and no graphics card. Nothing is
+ * invented — the still is the shot — but it costs seconds instead of minutes and
+ * needs no worker at all.
  *
  * That trade changes what a hop can hold: a local hop is bounded by a frame
  * budget rather than by Wan's 81 frames, so its duration cap moves with the

@@ -118,7 +118,9 @@ export function toUploadPostFields(
 		add("title", post.title.slice(0, 100));
 		add("description", post.caption);
 		const privacy = String(ps.privacyLevel ?? ps.privacyStatus ?? "public").toLowerCase();
-		add("privacyStatus", YOUTUBE_PRIVACY.has(privacy) ? privacy : "public");
+		// Not taken for "public": someone meant to limit who sees it.
+		if (!YOUTUBE_PRIVACY.has(privacy)) return { error: `This account's privacy is set to "${privacy}", which YouTube does not have. Choose Public, Unlisted or Private and post again.` };
+		add("privacyStatus", privacy);
 		for (const tag of post.hashtags) add("tags[]", tag.replace(/^#/, ""));
 		if (post.aiGenerated) add("containsSyntheticMedia", true);
 		const category = Number(ps.categoryId);

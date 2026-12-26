@@ -66,15 +66,17 @@ export function drawSubtitle(
 
   // Scale pixel-based subtitle values for export at different resolutions
   const s = renderScale;
-  // Prefer captionStyle values, fall back to legacy subtitle.style
-  const fontSize = Math.round((cs?.font?.size || style?.fontSize || 24) * s);
+  // Prefer captionStyle values, fall back to legacy subtitle.style. These three are
+  // scaled here, so they come from the style as saved: `cs` has them scaled already,
+  // and a 4K project exported at 1080p had its captions at half their size.
+  const fontSize = Math.round((csRaw?.font?.size || style?.fontSize || 24) * s);
   const fontFamily = cs?.font?.family || style?.fontFamily || "Inter";
   const fontWeight = cs?.font?.weight || 700;
   const color = cs?.font?.color || style?.color || "#ffffff";
   const fontOpacity = cs?.font?.opacity ?? 1;
   const backgroundColor = cs?.background?.color || style?.backgroundColor || "rgba(0, 0, 0, 0.7)";
-  const bgPadding = Math.round((cs?.background?.padding || 10) * s);
-  const bgRadius = Math.round((cs?.background?.borderRadius || cs?.border?.radius || 0) * s);
+  const bgPadding = Math.round((csRaw?.background?.padding || 10) * s);
+  const bgRadius = Math.round((csRaw?.background?.borderRadius || csRaw?.border?.radius || 0) * s);
   const bgOpacity = cs?.background?.opacity;
   const alignOffsetX = cs?.align?.offsetX;
   const alignOffsetY = cs?.align?.offsetY;

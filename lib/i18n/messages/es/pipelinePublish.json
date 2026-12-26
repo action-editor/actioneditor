@@ -401,7 +401,7 @@
 				"postNow": "Aprobar automáticamente → publicar ahora",
 				"afterDelay": "Aprobar automáticamente → después de un tiempo"
 			},
-			"wakeHelp": "En cuanto un video tiene sus textos y pasa el control de calidad, se aprueba y se programa. Un video que no lo pasa, o que termina mientras la Publicación automática está en pausa, se queda en revisión. Los destinos son el interruptor de Publicación automática de cada cuenta.",
+			"wakeHelp": "En cuanto un video tiene sus textos y pasa el control de calidad, se aprueba y se programa. Un video que no lo pasa, cuyos textos se escribieron con muy poca información, o que termina mientras la Publicación automática está en pausa, se queda en revisión. Los destinos son el interruptor de Publicación automática de cada cuenta.",
 			"noTimes": "No hay horarios de publicación, así que los videos se quedarán en revisión. Agrega horarios arriba.",
 			"noAccounts": "Después de los videos es automático, pero ninguna cuenta tiene activada la Publicación automática: los videos quedarán en revisión hasta que la actives en un destino.",
 			"days": "Días",
@@ -542,6 +542,7 @@
 		"emptyCaption": "La descripción está vacía para {names}. Agrega texto antes de aprobar.",
 		"requiredMissing": "Falta texto obligatorio para {platform}:",
 		"requiredAddedBack": "Se vuelve a agregar al guardar y otra vez cuando sale la publicación.",
+		"weakText": "Este video no tiene voz que se pueda usar, así que había poco para escribir su texto. Revisa el texto o escríbelo tú antes de aprobar. La publicación automática deja el video aquí.",
 		"beforeCounts": "Antes de que esta publicación cuente:",
 		"download": "Descargar",
 		"saving": "Guardando…",

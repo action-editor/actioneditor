@@ -233,6 +233,19 @@ async function postJson(
 export interface GenerateHopResult {
 	jobId: string | null;
 	generationId: string | null;
+	/** A local hop is over when this comes back; set when it left no video on its clip. */
+	localError?: string;
+}
+
+/**
+ * A local hop that is drawn. Its video lives in the project and has no address,
+ * so the status says it; in a cloud mode the same hop is still to be generated.
+ */
+export function localHopDrawn(
+	scene: Pick<AiSceneExt, "mode">,
+	segment: Pick<AiSceneSegment, "status">,
+): boolean {
+	return scene.mode === "local" && segment.status === "done";
 }
 
 /**
@@ -263,8 +276,8 @@ async function generateOneHop(opts: {
 	// by the time this returns, the WebM is on the clip.
 	if (scene.mode === "local") {
 		const local = await import("./ai-scene-local-jobs");
-		await local.startLocalSceneHopJob(opts.sceneId, opts.clipId);
-		return { jobId: null, generationId: null };
+		const drawn = await local.startLocalSceneHopJob(opts.sceneId, opts.clipId);
+		return { jobId: null, generationId: null, ...(drawn.ok ? {} : { localError: drawn.error }) };
 	}
 
 	// A guest has no account for the generation API: say so before any request
@@ -283,6 +296,7 @@ async function generateOneHop(opts: {
 	const body = {
 		...bodyForHop(scene, segment, index),
 		...(opts.quality ? { quality: opts.quality } : {}),
+		landsOnClip: true,
 	};
 	let jobId: string | null = null;
 	let generationId = scene.sourceGenerationId ?? null;
@@ -354,26 +368,32 @@ export async function generateAiSceneHop(opts: {
 	if (!scene) throw new Error("Scene not found");
 	const index = scene.segments.findIndex((s) => s.clipId === opts.clipId);
 	if (index < 0) throw new Error("Segment not found");
-	if (!opts.regenerate) {
-		for (let i = 0; i < index; i++) {
-			const live = readAiRecipes().aiScenes[opts.sceneId];
-			const earlier = live?.segments[i];
-			if (!earlier) continue;
-			if (earlier.outputUrl || earlier.jobId || earlier.status === "pending") {
-				continue;
+	try {
+		if (!opts.regenerate) {
+			for (let i = 0; i < index; i++) {
+				const live = readAiRecipes().aiScenes[opts.sceneId];
+				const earlier = live?.segments[i];
+				if (!earlier) continue;
+				if (earlier.outputUrl || earlier.jobId || earlier.status === "pending" || localHopDrawn(live, earlier)) {
+					continue;
+				}
+				const block = hopBlocker(live, earlier, { hopIndex: i });
+				if (block) {
+					throw new Error(`Hop ${i + 1} has to be ready first: ${block}`);
+				}
+				await generateOneHop({
+					sceneId: opts.sceneId,
+					clipId: earlier.clipId,
+					quality: opts.quality,
+				});
 			}
-			const block = hopBlocker(live, earlier, { hopIndex: i });
-			if (block) {
-				throw new Error(`Hop ${i + 1} has to be ready first: ${block}`);
-			}
-			await generateOneHop({
-				sceneId: opts.sceneId,
-				clipId: earlier.clipId,
-				quality: opts.quality,
-			});
 		}
+		return await generateOneHop(opts);
+	} finally {
+		// Followed from here on, whichever clip is selected and in a page with no inspector: also the
+		// earlier hops that started before one was refused.
+		void import("./ai-recipe-jobs").then((m) => m.watchAiRecipes());
 	}
-	return generateOneHop(opts);
 }
 
 /**
@@ -383,9 +403,26 @@ export async function generateAiSceneHop(opts: {
  * the job id so a scene that had several hops in flight catches all of them in
  * one pass.
  */
-export async function syncAiSceneFromGeneration(
-	sceneId: string,
-): Promise<void> {
+export function syncAiSceneFromGeneration(sceneId: string): Promise<void> {
+	// The scene's inspector and services/ai-recipe-jobs.ts may both see a job end.
+	const underWay = syncingScenes.get(sceneId);
+	if (underWay) return underWay;
+	const sync = syncScene(sceneId).finally(() => syncingScenes.delete(sceneId));
+	syncingScenes.set(sceneId, sync);
+	return sync;
+}
+
+const syncingScenes = new Map<string, Promise<void>>();
+
+/**
+ * A part that waits for the one before it: the server starts it when that one is done, so only the
+ * scene's generation can name its job. A local part is pending without a job too, while this tab draws it.
+ */
+export function hopStartsByItself(scene: Pick<AiSceneExt, "mode">, segment: Pick<AiSceneSegment, "status" | "jobId">): boolean {
+	return scene.mode !== "local" && segment.status === "pending" && !segment.jobId;
+}
+
+async function syncScene(sceneId: string): Promise<void> {
 	const scene = readAiRecipes().aiScenes[sceneId];
 	if (!scene?.sourceGenerationId) return;
 
@@ -404,13 +441,16 @@ export async function syncAiSceneFromGeneration(
 		if (!row) continue;
 
 		if (row.status === "failed") {
-			patchAiSceneSegment(sceneId, segment.clipId, {
-				status: "error",
-				jobId: undefined,
-			});
+			// While its job is followed the job says how it ended: it may be about to run once more, or
+			// was only cancelled (services/ai-recipe-jobs.ts).
+			if (hopStartsByItself(scene, segment)) patchAiSceneSegment(sceneId, segment.clipId, { status: "error" });
 			continue;
 		}
-		if (!row.output_url) continue;
+		if (!row.output_url) {
+			// It has started since: its job is followed from here on.
+			if (row.job_id && hopStartsByItself(scene, segment)) patchAiSceneSegment(sceneId, segment.clipId, { jobId: row.job_id });
+			continue;
+		}
 		if (row.output_url === segment.outputUrl) continue;
 
 		await landHopMedia({

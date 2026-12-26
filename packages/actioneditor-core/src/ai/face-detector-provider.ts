@@ -15,6 +15,7 @@
 
 import { assetUrl } from "../utils/asset-origin";
 import type { DetectedFace } from "./auto-reframe-engine";
+import { type FaceCut, type FaceLookOptions, findFaces } from "./face-looks";
 import { createProviderRegistry, type ProviderRegistration } from "./provider-registry";
 
 // Self-hosted MediaPipe assets (vendored by scripts/sync-extension-assets.mjs)
@@ -29,7 +30,8 @@ const MEDIAPIPE_FACE_MODEL = assetUrl("/lib/mediapipe/blaze_face_short_range.tfl
 export interface FaceDetectorProvider {
   readonly name: string;
   initialize(): Promise<void>;
-  detect(frame: ImageBitmap): Promise<DetectedFace[]>;
+  /** The faces in a frame, in its pixels. `options` is for a finder that looks in squares (face-looks.ts). */
+  detect(frame: ImageBitmap, options?: FaceLookOptions): Promise<DetectedFace[]>;
   dispose(): void;
 }
 
@@ -83,9 +85,14 @@ export class NativeFaceDetectorProvider implements FaceDetectorProvider {
 
 // ─── 2. MediaPipe Face Detection ─────────────────────────────────────────────
 
+/** A square of the frame is shrunk to this before the model sees it; the model shrinks it on to 128. */
+const CUT_PIXELS = 256;
+
 /**
  * Uses @mediapipe/tasks-vision FaceDetector WASM module.
  * ~2MB lazy download on first initialization, works in all modern browsers.
+ *
+ * The model is the short-range one, so a wide shot is looked at in squares too (face-looks.ts).
  */
 export class MediaPipeFaceDetectorProvider implements FaceDetectorProvider {
   readonly name = "mediapipe";
@@ -139,40 +146,63 @@ export class MediaPipeFaceDetectorProvider implements FaceDetectorProvider {
     }
   }
 
-  async detect(frame: ImageBitmap): Promise<DetectedFace[]> {
+  async detect(frame: ImageBitmap, options?: FaceLookOptions): Promise<DetectedFace[]> {
     if (!this.detector || !this.initialized) return [];
 
     try {
-      const mpDetector = this.detector as {
-        detect(
-          image: ImageBitmap,
-        ): {
-          detections: Array<{
-            boundingBox?: {
-              originX: number;
-              originY: number;
-              width: number;
-              height: number;
-            };
-            categories?: Array<{ score: number }>;
-          }>;
-        };
-      };
-
-      const result = mpDetector.detect(frame);
-
-      return (result.detections || [])
-        .filter((d) => d.boundingBox)
-        .map((d) => ({
-          x: d.boundingBox!.originX,
-          y: d.boundingBox!.originY,
-          width: d.boundingBox!.width,
-          height: d.boundingBox!.height,
-          confidence: d.categories?.[0]?.score ?? 0.8,
-        }));
+      return await findFaces(frame, (cut) => this.look(frame, cut), options);
     } catch {
       return [];
     }
+  }
+
+  private async look(frame: ImageBitmap, cut: FaceCut | null): Promise<DetectedFace[]> {
+    if (!cut) return this.read(frame);
+    const piece = await createImageBitmap(frame, cut.x, cut.y, cut.side, cut.side, {
+      resizeWidth: CUT_PIXELS,
+      resizeHeight: CUT_PIXELS,
+      resizeQuality: "medium",
+    });
+    try {
+      const scale = cut.side / piece.width;
+      return this.read(piece).map((f) => ({
+        x: cut.x + f.x * scale,
+        y: cut.y + f.y * scale,
+        width: f.width * scale,
+        height: f.height * scale,
+        confidence: f.confidence,
+      }));
+    } finally {
+      piece.close();
+    }
+  }
+
+  private read(image: ImageBitmap): DetectedFace[] {
+    const mpDetector = this.detector as {
+      detect(
+        image: ImageBitmap,
+      ): {
+        detections: Array<{
+          boundingBox?: {
+            originX: number;
+            originY: number;
+            width: number;
+            height: number;
+          };
+          categories?: Array<{ score: number }>;
+        }>;
+      };
+    };
+
+    return (mpDetector.detect(image).detections || [])
+      .filter((d) => d.boundingBox)
+      .map((d) => ({
+        x: d.boundingBox!.originX,
+        y: d.boundingBox!.originY,
+        width: d.boundingBox!.width,
+        height: d.boundingBox!.height,
+        confidence: d.categories?.[0]?.score ?? 0.8,
+      }));
   }
 
   dispose(): void {

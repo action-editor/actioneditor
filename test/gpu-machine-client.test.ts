@@ -306,6 +306,11 @@ test("runMachineJob sends the kind's form, waits, and downloads the files", asyn
 	assert.equal(form.get("prompt"), "a fox");
 	assert.equal(form.get("count"), "2");
 	assert.equal(form.get("aspectRatio"), "9:16");
+	// A shape named instead of measured, as a scene's is.
+	for (const [asked, frame] of [[{ ratio: "9:16" }, "9:16"], [{ orientation: "landscape" }, "1:1"], [{}, null]] as const) {
+		await runMachineJob(A, "txt2img", { prompt: "a fox", ...asked }, { fetchImpl, intervalMs: 1 });
+		assert.equal((sent.filter((c) => c.url.endsWith("/api/v1/jobs")).at(-1)?.body as FormData).get("aspectRatio"), frame);
+	}
 	await assert.rejects(runMachineJob(A, "i2v", {}, { fetchImpl }), /doesn't offer i2v/);
 	await assert.rejects(runMachineJob(A, "txt2img", { prompt: " " }, { fetchImpl }), /needs prompt/);
 });

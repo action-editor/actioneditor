@@ -341,6 +341,7 @@
 		"couldNotAddToReview": "Impossible d’ajouter à la vérification ({status})",
 		"queueNoId": "L’ajout à la file d’attente n’a pas renvoyé d’id",
 		"generatedPlatform": "{platform} généré…",
+		"nothingToWriteFrom": "La vidéo est dans À vérifier sans texte : personne n’y parle et son nom en dit trop peu pour l’écrire. Écrivez le texte là-bas.",
 		"couldNotSaveCopy": "Impossible d’enregistrer les textes pour les réseaux sociaux ({status})",
 		"savedToWp": "Enregistré dans votre médiathèque",
 		"savedToComputer": "Enregistré sur votre ordinateur",

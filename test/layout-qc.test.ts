@@ -48,6 +48,10 @@ test("text that wraps past its box is an overflow", () => {
 		],
 	};
 	assert.deepEqual(layoutQc([scene]).map((i) => i.kind), ["overflow"]);
+	// The same words in a box that is tall enough on a 9:16 canvas, and not on a square one.
+	const part = { ...scene, clips: [{ ...scene.clips[0], zone: { x: 0.1, y: 0.1, w: 0.8, h: 0.35 }, fontSize: 40 }] };
+	assert.deepEqual(layoutQc([part], { ratio: "9:16" }), []);
+	assert.deepEqual(layoutQc([part], { ratio: "1:1" }).map((i) => i.kind), ["overflow"]);
 	assert.ok(contrastRatio("#ffffff", "#000000") > 20);
 	assert.ok(contrastRatio("#777777", "#888888") < 1.3);
 });

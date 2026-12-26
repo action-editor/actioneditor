@@ -1,4 +1,4 @@
-import { parsePlacement, parseRoom, parseSetGraph } from "./parse";
+import { parsePlacement, parseRoom, parseSetGraph, setMediaUrl } from "./parse";
 import {
 	DEFAULT_CAB,
 	DEFAULT_DOOR,
@@ -442,6 +442,15 @@ export function canStartGenerate(ids: string[], roomId: string): boolean {
 	return !ids.includes(roomId);
 }
 
+/**
+ * A picture a bake made with nothing of the person's behind it: a filled wall, a painted floor or ceiling, or a wall
+ * straightened before bakes kept the photo they drew it from (2026-12-26). Known by the name the bake gives it
+ * (room-walls.ts roomEditName).
+ */
+export function isMadePhoto(photo: { name?: unknown; original?: unknown }): boolean {
+	return !photo.original && typeof photo.name === "string" && /^(PosZ|NegZ|PosX|NegX|floor|ceiling) (wall|fill|surface)$/.test(photo.name);
+}
+
 const EXTRA_FACES: SetFace[] = ["NegX", "PosX", "NegZ", "floor", "ceiling"];
 
 export function assignPhotoFaces(photos: SetPhoto[]): SetPhoto[] {
@@ -453,6 +462,49 @@ export function assignPhotoFaces(photos: SetPhoto[]): SetPhoto[] {
 				? ("PosZ" as SetFace)
 				: (EXTRA_FACES[i - 1] ?? "PosZ"),
 	}));
+}
+
+/** Where photos with no face named go, one after another: the far wall first, as assignPhotoFaces has it. */
+const PHOTO_ORDER: SetFace[] = ["PosZ", ...EXTRA_FACES];
+
+export interface RoomPhotoChange {
+	/** One per face. With no face it goes on the first that has no photo of the person's yet. */
+	photos?: Array<{ url?: unknown; face?: unknown; name?: unknown }>;
+	/** Faces whose picture is taken off. */
+	remove?: readonly unknown[];
+}
+
+/**
+ * Put photos on a room's walls, floor or ceiling (set_update_room). A photo replaces whatever its face showed and
+ * the other faces keep theirs; a picture a bake made (isMadePhoto) does not count as a photo there. Answers the
+ * faces the photos went on, in their order.
+ */
+export function putRoomPhotos(graph: SetGraph, roomId: string, change: RoomPhotoChange): { graph: SetGraph; faces: SetFace[] } {
+	const room = requireRoom(graph, roomId);
+	const face = (raw: unknown): SetFace => {
+		if (isSetFace(raw)) return raw;
+		throw new SetGraphError(`No such face: ${String(raw)}. A room has ${SET_FACES.join(", ")}.`);
+	};
+	const removed = new Set((change.remove ?? []).map(face));
+	const put: SetPhoto[] = [];
+	const named = (change.photos ?? []).map((photo, i) => {
+		const url = setMediaUrl(photo?.url);
+		if (!url) throw new SetGraphError(`photos[${i}].url must be the https address of a picture.`);
+		return { url, name: typeof photo.name === "string" ? photo.name.trim() : "", face: photo.face == null || photo.face === "" ? null : face(photo.face) };
+	});
+	const kept = assignPhotoFaces(room.photos).filter((p) => !removed.has(p.face as SetFace));
+	const taken = new Set<SetFace>(named.flatMap((p) => (p.face ? [p.face] : [])));
+	if (taken.size < named.filter((p) => p.face).length) throw new SetGraphError("Two photos name the same face. A face shows one.");
+	for (const p of kept) if (!isMadePhoto(p)) taken.add(p.face as SetFace);
+	for (const photo of named) {
+		const on = photo.face ?? PHOTO_ORDER.find((f) => !taken.has(f));
+		if (!on) throw new SetGraphError("Every wall, the floor and the ceiling have a photo already. Name the face to replace.");
+		taken.add(on);
+		// A name a bake gives its own pictures would have the next bake take this photo for one of them.
+		put.push({ url: photo.url, face: on, ...(photo.name && !isMadePhoto({ name: photo.name }) ? { name: photo.name } : {}) });
+	}
+	const faces = put.map((p) => p.face as SetFace);
+	return { graph: updateRoom(graph, roomId, { photos: [...kept.filter((p) => !faces.includes(p.face as SetFace)), ...put] }), faces };
 }
 
 const FACE_FILL_LABEL: Record<SetFace, string> = {
@@ -502,24 +554,33 @@ export function cuboidBakeSpec(room: SetRoom): Record<string, unknown> {
 	};
 }
 
-/** A room's photos with the surfaces a bake made laid over them, face by face. */
+/**
+ * A room's photos with the surfaces a bake made laid over them, face by face. A made picture remembers the
+ * person's own photo it stands in for: with that gone, each bake edited the last one's result, and after a few
+ * the walls were all white outlines and dots (2026-12-26).
+ */
 export function mergeFilledPhotos(existing: SetPhoto[], incoming: unknown): SetPhoto[] {
 	if (!Array.isArray(incoming)) return assignPhotoFaces(existing);
-	const next = assignPhotoFaces(existing);
+	let next = assignPhotoFaces(existing);
 	for (const raw of incoming) {
 		if (!raw || typeof raw !== "object") continue;
 		const row = raw as Record<string, unknown>;
 		const url = typeof row.url === "string" ? row.url.trim() : "";
 		const face = isSetFace(row.face) ? row.face : null;
 		if (!url || !face) continue;
-		const i = next.findIndex((p) => p.face === face);
+		// The photo the bake drew it from: the person's own on that face, the newest of two (roomSources).
+		const own = next.filter((p) => p.face === face && !isMadePhoto(p)).at(-1);
+		const before = own ?? next.filter((p) => p.face === face).at(-1);
+		if (before?.url === url) continue;
+		const original = own ? (own.original ?? own.url) : undefined;
 		const photo: SetPhoto = {
 			url,
 			face,
 			name: typeof row.name === "string" && row.name.trim() ? row.name.trim() : `${face} fill`,
+			...(original ? { original } : {}),
 		};
-		if (i >= 0) next[i] = { ...next[i], ...photo };
-		else next.push(photo);
+		const i = next.findIndex((p) => p.face === face);
+		next = i >= 0 ? next.flatMap((p, at) => (at === i ? [photo] : p.face === face ? [] : [p])) : [...next, photo];
 	}
 	return assignPhotoFaces(next);
 }

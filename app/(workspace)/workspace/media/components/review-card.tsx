@@ -17,15 +17,20 @@ import { platformAccent, platformTint } from "@/packages/actioneditor-editor/edi
 import {
 	type CopyLayer,
 	type CopyTarget,
+	copyIsWeak,
+	hasOwnBlock,
 	hasOwnText,
 	layerAt,
 	type PostCopy,
 	readCopy,
 	resolveCopy,
 	setLayer,
+	setPlatformSettings,
 	staleAgainstGeneral,
+	suggestPlatformSettings,
 	toTagList,
 } from "@/lib/posting/copy";
+import { accountPublishSettings, type PublishSettings } from "@/lib/posting/pipeline-settings";
 import { platformInfo } from "@/lib/posting/platforms";
 import { cannotScheduleAmong } from "@/lib/posting/can-schedule";
 
@@ -102,6 +107,9 @@ export interface DefaultPublishingProfile {
 	settings: Record<string, unknown>;
 }
 
+/** Each account once, though it may have more than one card. */
+const profileAccountIds = (profiles: readonly DefaultPublishingProfile[]) => [...new Set(profiles.map((p) => p.accountId))];
+
 /** Minimal shape of a required-text rule, used to warn on missing required text in review. */
 export interface RequiredTextRuleLite {
 	scopeMode: "platform" | "account";
@@ -113,23 +121,12 @@ export interface RequiredTextRuleLite {
 	text: string;
 }
 
-export interface PlatformSettings {
-	facebook?: Record<string, unknown>;
-	instagram?: Record<string, unknown>;
-	youtube?: Record<string, unknown>;
-	linkedin?: Record<string, unknown>;
-	pinterest?: Record<string, unknown>;
-	google_business?: Record<string, unknown>;
-	tiktok?: Record<string, unknown>;
-}
-
 export interface EditablePost {
 	id: string;
 	title: string;
 	content: string;
 	mediaUrl: string;
 	hashtags: string;
-	platformSettings?: PlatformSettings;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	_queueItem?: Record<string, any>;
 }
@@ -192,10 +189,10 @@ interface ReviewCardProps {
 	onSaveText?: (id: string, accountIds: string[], copy: PostCopy) => Promise<string | undefined>;
 	/** Previously saved account IDs from the DB (e.g., from a prior approve). Takes highest priority. */
 	initialAccountIds?: string[];
-	/** Per-pipeline default publishing profiles from Generation Settings. Used when no saved IDs exist. */
+	/** The accounts the pipeline's Publish settings have cards for. Picked when no saved IDs exist. */
 	defaultPublishingProfiles?: DefaultPublishingProfile[];
-	/** Per-platform publishing setting defaults, applied to all accounts of a platform. */
-	platformPublishingDefaults?: Record<string, Record<string, unknown>>;
+	/** The post's pipeline: what its accounts post with unless this post says otherwise. */
+	publishSettings?: PublishSettings | null;
 	/** Required-text rules — used to warn (non-blocking) when required text is edited out. */
 	requiredTextRules?: RequiredTextRuleLite[];
 	/** Hide the "Edit Video" link — e.g. when embedded in the editor, which provides its own Edit button. */
@@ -678,10 +675,10 @@ function SelectField({ value, onChange, options }: { value: string; onChange: (v
 	);
 }
 
-function TextField({ id, value, onChange, placeholder }: { id?: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
+function TextField({ id, value, onChange, onBlur, placeholder }: { id?: string; value: string; onChange: (v: string) => void; onBlur?: () => void; placeholder?: string }) {
 	const fieldId = useContext(FieldIdContext);
 	return (
-		<input id={id ?? fieldId} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+		<input id={id ?? fieldId} type="text" value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} placeholder={placeholder}
 			className="w-full px-2.5 py-1.5 text-2 border border-gray-6 rounded-md text-gray-12 focus:ring-2 focus:ring-indigo-7 focus:border-indigo-8 outline-none" />
 	);
 }
@@ -792,9 +789,10 @@ function YouTubeLanguageField({ label, value, onChange }: { label: string; value
 	);
 }
 
-function YouTubeFields({ settings, onChange, onRegenerateField, regeneratingField }: {
+function YouTubeFields({ settings, onChange, onTitleBlur, onRegenerateField, regeneratingField }: {
 	settings: Record<string, unknown>;
 	onChange: (key: string, value: unknown) => void;
+	onTitleBlur?: () => void;
 	onRegenerateField?: (field: string) => void;
 	regeneratingField?: string | null;
 }) {
@@ -818,7 +816,7 @@ function YouTubeFields({ settings, onChange, onRegenerateField, regeneratingFiel
 						</button>
 					)}
 				</div>
-				<TextField id={titleId} value={(settings.title as string) || ""} onChange={(v) => onChange("title", v)} placeholder={t("fields.videoTitlePlaceholder")} />
+				<TextField id={titleId} value={(settings.title as string) || ""} onChange={(v) => onChange("title", v)} onBlur={onTitleBlur} placeholder={t("fields.videoTitlePlaceholder")} />
 				<p className="text-10px text-gray-10 dark:text-gray-11 text-right mt-0.5">{((settings.title as string) || "").length} / 100</p>
 			</div>
 			<FieldRow label={t("fields.videoType")}>
@@ -829,8 +827,9 @@ function YouTubeFields({ settings, onChange, onRegenerateField, regeneratingFiel
 				<SelectField value={(settings.privacyLevel as string) || "public"} onChange={(v) => onChange("privacyLevel", v)}
 					options={[{ value: "public", label: t("fields.public") }, { value: "unlisted", label: t("fields.unlisted") }, { value: "private", label: t("fields.private") }]} />
 			</FieldRow>
-			<YouTubeLanguageField label={t("fields.titleLanguage")} value={(settings.defaultLanguage as string) || ""} onChange={(v) => onChange("defaultLanguage", v || undefined)} />
-			<YouTubeLanguageField label={t("fields.spokenLanguage")} value={(settings.defaultAudioLanguage as string) || ""} onChange={(v) => onChange("defaultAudioLanguage", v || undefined)} />
+			{/* Automatic is "": a choice of its own, so it can stand in for a language the pipeline names. */}
+			<YouTubeLanguageField label={t("fields.titleLanguage")} value={(settings.defaultLanguage as string) || ""} onChange={(v) => onChange("defaultLanguage", v)} />
+			<YouTubeLanguageField label={t("fields.spokenLanguage")} value={(settings.defaultAudioLanguage as string) || ""} onChange={(v) => onChange("defaultAudioLanguage", v)} />
 		</div>
 	);
 }
@@ -879,12 +878,12 @@ function LinkedInFields({ settings, onChange }: { settings: Record<string, unkno
 	);
 }
 
-function PinterestFields({ settings, onChange }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void }) {
+function PinterestFields({ settings, onChange, onTitleBlur }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void; onTitleBlur?: () => void }) {
 	const t = useTranslations("pipelinePublish.reviewCard");
 	return (
 		<div className="space-y-3">
 			<FieldRow label={t("fields.pinTitle")}>
-				<TextField value={(settings.title as string) || ""} onChange={(v) => onChange("title", v)} placeholder={t("fields.pinTitlePlaceholder")} />
+				<TextField value={(settings.title as string) || ""} onChange={(v) => onChange("title", v)} onBlur={onTitleBlur} placeholder={t("fields.pinTitlePlaceholder")} />
 			</FieldRow>
 			<FieldRow label={t("fields.destinationUrl")}>
 				<TextField value={(settings.link as string) || ""} onChange={(v) => onChange("link", v)} placeholder="https://..." />
@@ -897,7 +896,7 @@ function PinterestFields({ settings, onChange }: { settings: Record<string, unkn
 	);
 }
 
-function GoogleBizFields({ settings, onChange }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void }) {
+function GoogleBizFields({ settings, onChange, onTitleBlur }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void; onTitleBlur?: () => void }) {
 	const t = useTranslations("pipelinePublish.reviewCard");
 	const eventType = (settings.gmbEventType as string) || "STANDARD";
 	return (
@@ -908,7 +907,7 @@ function GoogleBizFields({ settings, onChange }: { settings: Record<string, unkn
 			</FieldRow>
 			{eventType === "EVENT" && (
 				<>
-					<FieldRow label={t("fields.eventTitle")}><TextField value={(settings.title as string) || ""} onChange={(v) => onChange("title", v)} placeholder={t("fields.eventTitlePlaceholder")} /></FieldRow>
+					<FieldRow label={t("fields.eventTitle")}><TextField value={(settings.title as string) || ""} onChange={(v) => onChange("title", v)} onBlur={onTitleBlur} placeholder={t("fields.eventTitlePlaceholder")} /></FieldRow>
 					<FieldRow label={t("fields.startDate")}><DateTimeField value={(settings.startDate as string) || ""} onChange={(v) => onChange("startDate", v)} /></FieldRow>
 					<FieldRow label={t("fields.endDate")}><DateTimeField value={(settings.endDate as string) || ""} onChange={(v) => onChange("endDate", v)} /></FieldRow>
 				</>
@@ -939,21 +938,22 @@ function GoogleBizFields({ settings, onChange }: { settings: Record<string, unkn
 	);
 }
 
-function PlatformFieldsRouter({ platform, settings, onChange, onRegenerateField, regeneratingField }: {
+function PlatformFieldsRouter({ platform, settings, onChange, onTitleBlur, onRegenerateField, regeneratingField }: {
 	platform: Platform;
 	settings: Record<string, unknown>;
 	onChange: (key: string, value: unknown) => void;
+	onTitleBlur?: () => void;
 	onRegenerateField?: (field: string) => void;
 	regeneratingField?: string | null;
 }) {
 	switch (platform) {
 		case "facebook": return <FacebookFields settings={settings} onChange={onChange} />;
 		case "instagram": return <InstagramFields settings={settings} onChange={onChange} />;
-		case "youtube": return <YouTubeFields settings={settings} onChange={onChange} onRegenerateField={onRegenerateField} regeneratingField={regeneratingField} />;
+		case "youtube": return <YouTubeFields settings={settings} onChange={onChange} onTitleBlur={onTitleBlur} onRegenerateField={onRegenerateField} regeneratingField={regeneratingField} />;
 		case "tiktok": return <TikTokFields settings={settings} onChange={onChange} />;
 		case "linkedin": return <LinkedInFields settings={settings} onChange={onChange} />;
-		case "pinterest": return <PinterestFields settings={settings} onChange={onChange} />;
-		case "google_business": return <GoogleBizFields settings={settings} onChange={onChange} />;
+		case "pinterest": return <PinterestFields settings={settings} onChange={onChange} onTitleBlur={onTitleBlur} />;
+		case "google_business": return <GoogleBizFields settings={settings} onChange={onChange} onTitleBlur={onTitleBlur} />;
 		default: return null;
 	}
 }
@@ -977,7 +977,7 @@ export default function ReviewCard({
 	onSaveText,
 	initialAccountIds,
 	defaultPublishingProfiles,
-	platformPublishingDefaults,
+	publishSettings,
 	requiredTextRules,
 	hideEditVideoLink,
 }: ReviewCardProps) {
@@ -993,7 +993,7 @@ export default function ReviewCard({
 			// All saved IDs are stale — fall through to defaults
 		}
 		// 2. Pipeline default publishing profiles
-		if (defaultPublishingProfiles?.length) return defaultPublishingProfiles.map((p) => p.accountId);
+		if (defaultPublishingProfiles?.length) return profileAccountIds(defaultPublishingProfiles);
 		// 3. First available account
 		return socialAccounts.length > 0 ? [socialAccounts[0].id] : [];
 	});
@@ -1001,24 +1001,14 @@ export default function ReviewCard({
 	const [showDropdown, setShowDropdown] = useState(false);
 	const [showSwitchDropdown, setShowSwitchDropdown] = useState(false);
 	// The post's text in layers: General, then a platform's, then an account's
-	// (lib/posting/copy.ts). Old rows are read into layers; pipeline profile
-	// settings seed accounts that have none yet.
+	// (lib/posting/copy.ts). Old rows are read into layers. The pipeline's settings
+	// stay out of it: they are read when the post goes out, as they are then.
 	const [copy, setCopy] = useState<PostCopy>(() => {
 		const read = readCopy(post._queueItem?.social_meta as Record<string, unknown> | undefined, post.title);
 		const general: CopyLayer = hasOwnText(read.general)
 			? read.general
 			: { ...read.general, caption: post.content, hashtags: toTagList(post.hashtags) };
-		let seeded: PostCopy = { ...read, general };
-		for (const profile of defaultPublishingProfiles ?? []) {
-			if (seeded.accounts?.[profile.accountId]?.settings) continue;
-			const settings = { ...(platformPublishingDefaults?.[profile.platform] ?? {}), ...profile.settings };
-			if (!Object.keys(settings).length) continue;
-			seeded = {
-				...seeded,
-				accounts: { ...(seeded.accounts ?? {}), [profile.accountId]: { ...(seeded.accounts?.[profile.accountId] ?? {}), settings } },
-			};
-		}
-		return seeded;
+		return { ...read, general };
 	});
 	/** What was last saved (or opened), so Save text only lights up for unsaved changes. */
 	const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify({ copy, accounts: selectedAccountIds }));
@@ -1181,7 +1171,7 @@ export default function ReviewCard({
 			const picked = saved.length
 				? saved
 				: defaultPublishingProfiles?.length
-					? defaultPublishingProfiles.map((p) => p.accountId)
+					? profileAccountIds(defaultPublishingProfiles)
 					: [socialAccounts[0].id];
 			setSelectedAccountIds(picked);
 			// The card's own pick is not an edit: Save text stays off until the person changes something.
@@ -1209,30 +1199,20 @@ export default function ReviewCard({
 	const activePlatform = (activeAccount?.platform ?? "facebook") as Platform;
 	const pm = platformMeta(activePlatform);
 
-	// Settings precedence (low → high): platform defaults from getDefaultSettings,
-	// pipeline per-platform publishing defaults, the post's platform settings,
-	// then the copy's platform and account settings.
-	const mergedSettings = useCallback((plat: string | undefined, layered: Record<string, unknown>): Record<string, unknown> => {
-		const base = getDefaultSettings(plat);
-		const platDefault = plat ? platformPublishingDefaults?.[plat] : undefined;
-		const postSettings = plat ? (post.platformSettings?.[plat as keyof PlatformSettings] as Record<string, unknown> | undefined) : undefined;
-		return { ...base, ...(platDefault ?? {}), ...(postSettings ?? {}), ...layered };
-	}, [platformPublishingDefaults, post.platformSettings]);
-
-	// What an account will post: its own text, else its platform's, else General
-	// (the same resolveCopy core posts with). The title rides in settings.title
-	// for the platform fields that show it.
+	// What an account will post: its own text, else its platform's, else General,
+	// and its settings (the same resolveCopy core posts with). The title rides in
+	// settings.title for the platform fields that show it.
 	const getAccountContent = useCallback((accountId: string): AccountContent => {
 		const platform = socialAccounts.find((a) => a.id === accountId)?.platform ?? "";
-		const r = resolveCopy(copy, platform, accountId);
-		const settings = mergedSettings(platform, r.settings);
+		const r = resolveCopy(copy, platform, accountId, accountPublishSettings(publishSettings, platform, accountId));
+		const settings = { ...getDefaultSettings(platform), ...r.settings };
 		const title = r.title || (settings.title as string) || "";
 		return {
 			content: r.caption,
 			hashtags: r.hashtags.map((tag) => `#${tag}`).join(" "),
 			settings: { ...settings, title },
 		};
-	}, [copy, socialAccounts, mergedSettings]);
+	}, [copy, socialAccounts, publishSettings]);
 
 	/** The layer the editor writes, for the active account. */
 	const scopeTarget = useMemo<CopyTarget>(() => {
@@ -1241,8 +1221,8 @@ export default function ReviewCard({
 		return { layer: "general" };
 	}, [scope, activeAccount]);
 	const scopeLayer = layerAt(copy, scopeTarget);
-	/** The scope has text of its own (General always does). */
-	const scopeOwnsText = scopeTarget.layer === "general" || hasOwnText(scopeLayer);
+	/** The scope has text of its own (General always does). A title of its own is not that: the caption is still the one above. */
+	const scopeOwnsText = scopeTarget.layer === "general" || hasOwnBlock(scopeLayer);
 	/** Where the active account's text comes from. */
 	const activeSource = activeAccount ? resolveCopy(copy, activeAccount.platform, activeAccount.id).source : "general";
 	/** The text the editor shows for the scope: its own, else what it uses from above. */
@@ -1251,7 +1231,7 @@ export default function ReviewCard({
 		if (scopeOwnsText) return scopeLayer ?? {};
 		if (!activeAccount) return copy.general;
 		// Not customized: show what this scope would post now.
-		const r = resolveCopy(copy, activeAccount.platform, scopeTarget.layer === "account" ? null : undefined);
+		const r = resolveCopy(copy, activeAccount.platform, scopeTarget.layer === "account" ? activeAccount.id : null);
 		return { title: r.title, caption: r.caption, hashtags: r.hashtags };
 	}, [copy, scopeTarget, scopeOwnsText, scopeLayer, activeAccount]);
 
@@ -1299,6 +1279,8 @@ export default function ReviewCard({
 	}, [activeAccount, requiredTextRules, activeContent]);
 
 	const hasEmptyCaption = emptyAccountNames.length > 0;
+	/** Written with no speech to go on, and nobody has written it since (Auto post leaves it here for that). */
+	const weakText = copyIsWeak(socialMeta) && copy.general.by !== "person";
 
 	// ── Handlers ──
 	const addAccount = useCallback((account: SocialAccount) => {
@@ -1318,19 +1300,22 @@ export default function ReviewCard({
 	}, [activeAccountIdx]);
 
 	// Swap the first destination in place. Its own text and settings stay with
-	// the slot so editing then switching profiles does not wipe them.
+	// the slot so editing then switching profiles does not wipe them. Another
+	// platform has other settings, so there only the text moves.
 	const replaceFirstAccount = useCallback((account: SocialAccount) => {
 		const currentId = selectedAccountIds[0];
 		if (!currentId || currentId === account.id) return;
+		const samePlatform = socialAccounts.find((a) => a.id === currentId)?.platform === account.platform;
 		setCopy((prev) => {
-			const carried = prev.accounts?.[currentId];
+			const { settings, ...text } = prev.accounts?.[currentId] ?? {};
+			const carried = { ...text, ...(samePlatform && settings ? { settings } : {}) };
 			const without = setLayer(prev, { layer: "account", accountId: currentId }, null);
-			if (!carried) return without;
+			if (!Object.keys(carried).length) return without;
 			return { ...without, accounts: { ...(without.accounts ?? {}), [account.id]: carried } };
 		});
 		setSelectedAccountIds((prev) => [account.id, ...prev.filter((id) => id !== currentId && id !== account.id)]);
 		setActiveAccountIdx(0);
-	}, [selectedAccountIds]);
+	}, [selectedAccountIds, socialAccounts]);
 
 	/**
 	 * Change the scope's text. A platform or account without text of its own
@@ -1362,29 +1347,49 @@ export default function ReviewCard({
 	}, [scopeTarget]);
 
 	/**
+	 * The platform's own Title field (YouTube, Pinterest) shows the title that is
+	 * posted. While the post's General text is open that may be a title written for
+	 * the platform or the account, so an edit goes to the layer it came from.
+	 * `titleDraft` keeps that layer, and an emptied field empty, until it is left.
+	 */
+	const [titleDraft, setTitleDraft] = useState<{ target: CopyTarget; text: string } | null>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another scope or account shows its own title
+	useEffect(() => setTitleDraft(null), [scope, activeAccountIdx]);
+	const updatePostedTitle = useCallback((text: string, by: "person" | "ai" = "person") => {
+		if (scope !== "general" || !activeAccount) {
+			updateText("title", text, by);
+			return;
+		}
+		const own: CopyTarget[] = [
+			{ layer: "account", accountId: activeAccount.id },
+			{ layer: "platform", platform: activeAccount.platform },
+		];
+		const target = titleDraft?.target ?? own.find((candidate) => layerAt(copy, candidate)?.title?.trim()) ?? { layer: "general" };
+		if (by === "person") setTitleDraft({ target, text });
+		setCopy((prev) => setLayer(prev, target, { ...layerAt(prev, target), title: text, by }));
+	}, [scope, activeAccount, updateText, titleDraft, copy]);
+
+	/**
 	 * A platform setting (privacy, type…). On "This account" it is the
 	 * account's; otherwise every account on the platform's. A title is text,
-	 * so it goes to the scope's text instead.
+	 * so it goes to the text instead.
 	 */
 	const updateSetting = useCallback((key: string, value: unknown) => {
 		if (key === "title") {
-			updateText("title", String(value ?? ""));
+			updatePostedTitle(String(value ?? ""));
 			return;
 		}
 		if (!activeAccount) return;
-		const target: CopyTarget =
-			scope === "account" ? { layer: "account", accountId: activeAccount.id } : { layer: "platform", platform: activeAccount.platform };
+		if (scope !== "account") {
+			const onPlatform = socialAccounts.filter((a) => a.platform === activeAccount.platform).map((a) => a.id);
+			setCopy((prev) => setPlatformSettings(prev, activeAccount.platform, { [key]: value }, onPlatform));
+			return;
+		}
 		setCopy((prev) => {
-			const layer = layerAt(prev, target) ?? {};
-			const settings = { ...(layer.settings ?? {}), [key]: value };
-			if (!hasOwnText(layer)) {
-				const bucket = target.layer === "account" ? "accounts" : "platforms";
-				const id = target.layer === "account" ? target.accountId : platformInfo(target.platform).id;
-				return { ...prev, [bucket]: { ...(prev[bucket] ?? {}), [id]: { ...layer, settings } } };
-			}
-			return setLayer(prev, target, { ...layer, settings });
+			const layer = prev.accounts?.[activeAccount.id] ?? {};
+			return { ...prev, accounts: { ...prev.accounts, [activeAccount.id]: { ...layer, settings: { ...layer.settings, [key]: value } } } };
 		});
-	}, [activeAccount, scope, updateText]);
+	}, [activeAccount, scope, socialAccounts, updatePostedTitle]);
 
 	const finalContentFor = useCallback((ids: string[]) => {
 		const out: Record<string, AccountContent> = {};
@@ -1433,11 +1438,7 @@ export default function ReviewCard({
 						by: "ai",
 					}),
 				);
-				if (platformSettings) {
-					for (const [key, val] of Object.entries(platformSettings)) {
-						if (val != null && key !== "title") updateSetting(key, val);
-					}
-				}
+				if (platformSettings) setCopy((prev) => suggestPlatformSettings(prev, activePlatform, platformSettings));
 			}
 		} catch (err) {
 			console.warn("[ReviewCard] Failed to regenerate platform copy:", err);
@@ -1461,7 +1462,7 @@ export default function ReviewCard({
 			if (value) {
 				if (field === "description") updateText("caption", value, "ai");
 				else if (field === "tags") updateText("hashtags", value, "ai");
-				else if (field === "youtube_title") updateText("title", value, "ai");
+				else if (field === "youtube_title") updatePostedTitle(value, "ai");
 			}
 		} catch (err) {
 			console.warn(`[ReviewCard] Failed to regenerate ${field}:`, err);
@@ -1771,8 +1772,8 @@ export default function ReviewCard({
 										value === "general"
 											? true
 											: value === "platform"
-												? hasOwnText(copy.platforms?.[platformInfo(activePlatform).id])
-												: hasOwnText(copy.accounts?.[activeAccount.id]);
+												? hasOwnBlock(copy.platforms?.[platformInfo(activePlatform).id])
+												: hasOwnBlock(copy.accounts?.[activeAccount.id]);
 									return (
 										<button
 											key={value}
@@ -1806,7 +1807,7 @@ export default function ReviewCard({
 
 						{scopeTarget.layer !== "general" && !scopeOwnsText ? (
 							<div className="flex items-center justify-between gap-2 rounded-md bg-gray-2 dark:bg-gray-3 px-2 py-1.5 text-11px text-gray-11">
-								<span>{scopeTarget.layer === "account" && hasOwnText(copy.platforms?.[platformInfo(activePlatform).id])
+								<span>{scopeTarget.layer === "account" && hasOwnBlock(copy.platforms?.[platformInfo(activePlatform).id])
 									? t("copy.usesPlatform", { platform: pm.label })
 									: t("copy.usesGeneral")}</span>
 								<button type="button" onClick={customizeScope} className="font-medium text-indigo-11 hover:text-indigo-12">
@@ -1901,8 +1902,12 @@ export default function ReviewCard({
 						</p>
 						<PlatformFieldsRouter
 							platform={activePlatform}
-							settings={{ ...activeContent.settings, title: scopeText.title ?? activeContent.settings.title }}
+							settings={{
+								...activeContent.settings,
+								title: titleDraft?.text ?? (scope === "general" ? activeContent.settings.title : (scopeText.title ?? activeContent.settings.title)),
+							}}
 							onChange={(key, value) => updateSetting(key, value)}
+							onTitleBlur={() => setTitleDraft(null)}
 							onRegenerateField={(field) => handleRegenerateField(field as "description" | "tags" | "youtube_title")}
 							regeneratingField={regeneratingField}
 						/>
@@ -1920,8 +1925,14 @@ export default function ReviewCard({
 			)}
 
 			{/* ── Required-text / empty-caption warnings ── */}
-			{(hasEmptyCaption || missingRequired.length > 0 || submissionNotes.length > 0) && (
+			{(weakText || hasEmptyCaption || missingRequired.length > 0 || submissionNotes.length > 0) && (
 				<div className="px-3 pt-2 space-y-1.5">
+					{weakText && (
+						<div data-weak-text className="flex items-start gap-1.5 text-11px text-amber-11 bg-amber-2 dark:bg-amber-2/40 border border-amber-6 rounded-md px-2 py-1.5">
+							<AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+							<span>{t("weakText")}</span>
+						</div>
+					)}
 					{hasEmptyCaption && (
 						<div className="flex items-start gap-1.5 text-11px text-red-11 bg-red-2 dark:bg-red-2/40 border border-red-6 rounded-md px-2 py-1.5">
 							<AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />

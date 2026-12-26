@@ -4,6 +4,7 @@ import {
   type TrackingOptions,
   type TrackingJob,
   type TrackingData,
+  type TrackingAttachment,
   type Point,
 } from "@actioneditor/core";
 
@@ -306,6 +307,20 @@ class MotionTrackingBridge {
 
   getTrackingData(clipId: string, trackId: string): TrackingData | undefined {
     return this.engine.getTrackingData(clipId, trackId);
+  }
+
+  /** A track by its id, whichever clip it was made on. */
+  getTrack(trackId: string): TrackingData | undefined {
+    return this.engine.getTrack(trackId);
+  }
+
+  /** How a clip is pinned to a track, when it is. */
+  getAttachment(elementId: string): TrackingAttachment | undefined {
+    return this.engine.getAttachment(elementId);
+  }
+
+  getAttachmentsForTrack(trackId: string): TrackingAttachment[] {
+    return this.engine.getAttachmentsForTrack(trackId);
   }
 
   removeAttachment(elementId: string): void {

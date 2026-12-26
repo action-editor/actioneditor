@@ -5,6 +5,7 @@ import {
 	createWorkerSpace,
 	hfAccountOf,
 	spaceIdForAddress,
+	spacePass,
 	wakeSleepingSpace,
 	WORKER_SPACE_TEMPLATE_ID,
 	workerSpaceNames,
@@ -113,16 +114,16 @@ test("the route makes keys only for a person's own session, and drops a key whos
 
 // ─── Waking a private Space ─────────────────────────────────────────────────
 
-const ADDRESS = "https://actioneditor-action-editor-worker-local.hf.space";
-const whoami = { status: 200, body: { name: "someone", orgs: [{ name: "actioneditor" }] } };
-const spaces = { status: 200, body: [{ id: "actioneditor/action-editor-worker" }, { id: "actioneditor/action-editor-worker-local" }] };
+const ADDRESS = "https://film-club-video-worker-two.hf.space";
+const whoami = { status: 200, body: { name: "someone", orgs: [{ name: "film-club" }] } };
+const spaces = { status: 200, body: [{ id: "film-club/video-worker" }, { id: "film-club/video-worker-two" }] };
 
 test("a Space's id is found from its address among the account's and its organisations' Spaces", async () => {
 	const calls: Call[] = [];
-	assert.equal(await spaceIdForAddress("hf_tok", ADDRESS, fakeFetch([whoami, spaces], calls)), "actioneditor/action-editor-worker-local");
+	assert.equal(await spaceIdForAddress("hf_tok", ADDRESS, fakeFetch([whoami, spaces], calls)), "film-club/video-worker-two");
 	// The account's own name does not start the address, so only the organisation's Spaces are listed.
 	assert.equal(calls.length, 2);
-	assert.match(calls[1]?.url ?? "", /\/api\/spaces\?author=actioneditor&limit=1000$/);
+	assert.match(calls[1]?.url ?? "", /\/api\/spaces\?author=film-club&limit=1000$/);
 	assert.equal((calls[1]?.init?.headers as Record<string, string>).authorization, "Bearer hf_tok");
 	assert.equal(await spaceIdForAddress("hf_tok", ADDRESS, fakeFetch([whoami, { status: 200, body: [] }], [])), null);
 	assert.equal(await spaceIdForAddress("hf_tok", ADDRESS, fakeFetch([{ status: 401 }], [])), null);
@@ -132,7 +133,7 @@ test("a sleeping Space is restarted; a running or paused one is left as it is", 
 	const calls: Call[] = [];
 	const asleep = fakeFetch([whoami, spaces, { status: 200, body: { stage: "SLEEPING" } }, { status: 200 }], calls);
 	assert.equal(await wakeSleepingSpace("hf_tok", ADDRESS, asleep), "restarted");
-	assert.equal(calls[3]?.url, "https://huggingface.co/api/spaces/actioneditor/action-editor-worker-local/restart");
+	assert.equal(calls[3]?.url, "https://huggingface.co/api/spaces/film-club/video-worker-two/restart");
 	assert.equal(calls[3]?.init?.method, "POST");
 	assert.equal(await wakeSleepingSpace("hf_tok", ADDRESS, fakeFetch([whoami, spaces, { status: 200, body: { stage: "RUNNING" } }], [])), "awake");
 	assert.equal(await wakeSleepingSpace("hf_tok", ADDRESS, fakeFetch([whoami, spaces, { status: 200, body: { stage: "PAUSED" } }], [])), "paused");
@@ -226,4 +227,24 @@ test("wake access asks for manage-repos too, and a sign-in with part of it asks 
 	const before = [...usual, "read-repos", "write-repos"];
 	assert.equal(hfMayWakeAnySpace(before), false, "without manage-repos a sleeping Space was not restarted");
 	assert.ok(hfSignInScopes(before).includes("manage-repos"));
+});
+
+// ─── Calling a private Space ────────────────────────────────────────────────
+
+test("a private Space is called with a short pass from the Hub, not with the sign-in", async () => {
+	const calls: Call[] = [];
+	const pass = await spacePass("hf_tok", ADDRESS, fakeFetch([whoami, spaces, { status: 200, body: { token: "aaa.bbb-1_2.ccc" } }], calls));
+	assert.equal(pass, "aaa.bbb-1_2.ccc");
+	assert.equal(calls[2]?.url, "https://huggingface.co/api/spaces/film-club/video-worker-two/jwt?expires_in=900");
+	assert.equal((calls[2]?.init?.headers as Record<string, string>).authorization, "Bearer hf_tok");
+	assert.ok(calls.every((c) => c.url.startsWith("https://huggingface.co/")), "the sign-in goes to Hugging Face only");
+});
+
+test("no pass when the sign-in cannot see the Space, is refused, or gets something that is not a pass", async () => {
+	assert.equal(await spacePass("hf_tok", ADDRESS, fakeFetch([whoami, { status: 200, body: [] }], [])), null);
+	assert.equal(await spacePass("hf_tok", ADDRESS, fakeFetch([whoami, spaces, { status: 403 }], [])), null);
+	// It goes into a header: nothing with a line break or a second cookie in it.
+	for (const token of ["a; other=1", "a\r\nX: y", "", 5]) {
+		assert.equal(await spacePass("hf_tok", ADDRESS, fakeFetch([whoami, spaces, { status: 200, body: { token } }], [])), null, String(token));
+	}
 });

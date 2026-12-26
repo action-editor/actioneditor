@@ -44,7 +44,7 @@ import {
 } from "./resolve-generate-project";
 import type { SupabaseService } from "./types";
 import { McpToolError } from "./types";
-import { enrichToolResult } from "./workflow";
+import { enrichToolResult, LANDS_ON_CLIP_ARG } from "./workflow";
 import {
 	generatedClipHasSpeech,
 	skipTranscriptForGeneratedClip,
@@ -644,7 +644,7 @@ export async function finalizeGenerateImageResult(opts: {
 				? { ...(opts.result as Record<string, unknown>) }
 				: { ok: true };
 		base.storageWarning = e instanceof Error ? e.message : String(e);
-		return enrichToolResult(opts.tool, base);
+		return enrichToolResult(opts.tool, base, opts.args);
 	}
 }
 
@@ -686,7 +686,7 @@ export async function finalizeGeneratedMediaResult(opts: {
 	}
 	const spec = generatedPersistSpec(opts.tool);
 	if (!spec) {
-		return enrichToolResult(opts.tool, raw);
+		return enrichToolResult(opts.tool, raw, opts.args);
 	}
 	if (raw.persisted !== true) {
 		const fromKept = keeperRows(raw).filter((k) => k.url);
@@ -828,7 +828,7 @@ export async function finalizeGeneratedMediaResult(opts: {
 				e instanceof Error ? e.message : "Could not save room";
 		}
 	}
-	const enriched = enrichToolResult(opts.tool, raw);
+	const enriched = enrichToolResult(opts.tool, raw, opts.args);
 	if (opts.jobId) {
 		await opts.supabase
 			.from("mcp_jobs")
@@ -858,6 +858,45 @@ function generationRecipeOf(
 function paramsObject(value: unknown): Record<string, unknown> {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return {};
 	return value as Record<string, unknown>;
+}
+
+/**
+ * The same for a scene one of the person's own pages made (PATCH /api/mcp/jobs): a tab, or their
+ * cloud machine sending it to their Hugging Face studio. Its take got nothing before: the scene's
+ * card and its clip in an edit called a finished scene failed, and the part after it never started.
+ * A page speaks for its own account, so a take that account may not edit is left alone.
+ */
+export async function syncAiContentSegmentFromPageJob(opts: {
+	supabase: SupabaseService;
+	userId: string;
+	args: Record<string, unknown>;
+	result?: unknown;
+	status: "done" | "error";
+}): Promise<void> {
+	const segmentId = typeof opts.args.__aiContentSegmentId === "string" ? opts.args.__aiContentSegmentId : "";
+	if (!segmentId) return;
+	const { data: take } = await opts.supabase
+		.from("avatar_generation_segments")
+		.select("generation_id")
+		.eq("id", segmentId)
+		.maybeSingle();
+	if (!take?.generation_id) return;
+	const { data: generation } = await opts.supabase
+		.from("avatar_generations")
+		.select("user_id, storyline_id")
+		.eq("id", take.generation_id)
+		.maybeSingle();
+	if (!generation) return;
+	if (generation.user_id !== opts.userId) {
+		if (typeof generation.storyline_id !== "string" || !generation.storyline_id) return;
+		const { assertStorylineAccess } = await import("@/lib/storyline/access");
+		try {
+			await assertStorylineAccess(opts.supabase, generation.storyline_id, opts.userId, "editor");
+		} catch {
+			return;
+		}
+	}
+	await syncAiContentSegmentFromJob(opts);
 }
 
 /** Stamp avatar_generation_segments when a scene job finishes or fails. */
@@ -1017,6 +1056,7 @@ export async function syncAiContentSegmentFromJob(opts: {
 			await dispatchPendingAiContentAfterHop({
 				userId: opts.userId,
 				completedSegmentId: segmentId,
+				landsOnClip: opts.args[LANDS_ON_CLIP_ARG] === true,
 			});
 		} catch (e) {
 			console.warn(

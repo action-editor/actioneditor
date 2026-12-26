@@ -194,6 +194,126 @@ test("lend: a holder paused between its steps lets heavy work run under its slot
 	assert.equal(nestedStarted, true);
 });
 
+test("a tool's class goes by what the call does, not by its name alone", () => {
+	// Reading a scene's recipe, or changing it, waited for a whole transcription (2026-12-26).
+	for (const op of ["get", "create", "set", "add_hop", "remove_hop", "reorder_hops", "import", "delete"]) {
+		assert.equal(toolWorkClass("editor_ai_scene", { op }), null, `editor_ai_scene ${op}`);
+	}
+	for (const op of ["composeStill", "generate", "regenerate"]) {
+		assert.equal(toolWorkClass("editor_ai_scene", { op }), "diffusion", `editor_ai_scene ${op}`);
+	}
+	for (const op of ["get", "create", "set", "delete"]) assert.equal(toolWorkClass("editor_ai_image", { op }), null, `editor_ai_image ${op}`);
+	assert.equal(toolWorkClass("editor_ai_image", { op: "generate" }), "diffusion");
+	// With no operation named nothing is known of the call, so it keeps its class.
+	assert.equal(toolWorkClass("editor_ai_scene"), "diffusion");
+	assert.equal(toolWorkClass("editor_ai_scene", {}), "diffusion");
+	// It places markup it is handed; no model writes it.
+	assert.equal(toolWorkClass("editor_add_svg", { svg: "<svg/>" }), null);
+	// Another tool's `op` changes nothing.
+	assert.equal(toolWorkClass("source_transcribe", { op: "get" }), "stt");
+});
+
+test("every operation of the AI scene and AI picture tools is on one side or the other", async () => {
+	const { ALL_TOOLS } = await import("../lib/mcp/registry");
+	const heavy = { editor_ai_scene: ["composeStill", "generate", "regenerate"], editor_ai_image: ["generate"] };
+	for (const [name, ops] of Object.entries(heavy)) {
+		const schema = ALL_TOOLS.find((t) => t.name === name)?.inputSchema as { properties?: { op?: { enum?: string[] } } } | undefined;
+		const all = schema?.properties?.op?.enum ?? [];
+		assert.ok(all.length > ops.length, `${name} lists its operations`);
+		assert.deepEqual(all.filter((op) => toolWorkClass(name, { op }) !== null), ops, name);
+	}
+});
+
+/** A browser's Web Lock: whoever asked first is served first, and a waiting ask can be taken back. */
+function sharedLock(): LockRequest {
+	const waiting: Array<() => void> = [];
+	let held = false;
+	const next = () => {
+		held = false;
+		waiting.shift()?.();
+	};
+	return async (_name, options, callback) => {
+		if (held && options.ifAvailable) return callback(null);
+		if (held) {
+			await new Promise<void>((resolve, reject) => {
+				waiting.push(resolve);
+				options.signal?.addEventListener("abort", () => {
+					waiting.splice(waiting.indexOf(resolve), 1);
+					reject(new DOMException("aborted", "AbortError"));
+				}, { once: true });
+			});
+		}
+		held = true;
+		try {
+			return await callback({});
+		} finally {
+			next();
+		}
+	};
+}
+
+test("giveWay: heavy work of another page has its turn between two steps of a long job", async () => {
+	const lockRequest = sharedLock();
+	const machine = new WorkGate({ lockRequest });
+	const edit = new WorkGate({ lockRequest });
+	const order: string[] = [];
+	const first = deferred();
+	const transcription = machine.run("stt", { label: "source_transcribe", priority: "background" }, async () => {
+		order.push("stretch 1");
+		await first.promise;
+		await machine.giveWay();
+		order.push("stretch 2");
+		// Nobody waits now: straight on.
+		await machine.giveWay();
+		order.push("stretch 3");
+	});
+	await tick();
+	const preview = edit.run("render", { label: "editor_render_preview" }, async () => {
+		order.push("preview");
+		assert.equal(machine.current()?.label, "source_transcribe", "the paused job keeps its place in its own page");
+	});
+	await tick();
+	assert.deepEqual(order, ["stretch 1"], "one heavy job at a time");
+	first.resolve();
+	await Promise.all([transcription, preview]);
+	assert.deepEqual(order, ["stretch 1", "preview", "stretch 2", "stretch 3"]);
+	// The lock is free again for the next one.
+	assert.equal(await edit.run("render", { label: "export", ifAvailable: true }, async () => "ran"), "ran");
+	assert.equal(await machine.run("stt", { label: "next", ifAvailable: true }, async () => "ran"), "ran");
+});
+
+test("giveWay: a job cancelled while the other page has its turn stops there, and nothing stays held", async () => {
+	const lockRequest = sharedLock();
+	const machine = new WorkGate({ lockRequest });
+	const edit = new WorkGate({ lockRequest });
+	const first = deferred();
+	const exporting = deferred();
+	const cancel = new AbortController();
+	let went = false;
+	const transcription = machine.run("stt", { label: "source_transcribe", signal: cancel.signal }, async () => {
+		await first.promise;
+		await machine.giveWay();
+		went = true;
+	});
+	await tick();
+	const render = edit.run("render", { label: "editor_export_video" }, () => exporting.promise);
+	await tick();
+	first.resolve();
+	await tick();
+	await tick();
+	cancel.abort();
+	await assert.rejects(transcription);
+	assert.equal(went, false);
+	assert.equal(machine.isBusy(), false);
+	exporting.resolve();
+	await render;
+	assert.equal(await machine.run("stt", { label: "next", ifAvailable: true }, async () => "ran"), "ran");
+	// Outside a job, and in a browser with no locks, there is nothing to give.
+	await machine.giveWay();
+	const plain = new WorkGate({ lockRequest: null });
+	assert.equal(await plain.run("stt", { label: "a" }, async () => { await plain.giveWay(); return "on"; }), "on");
+});
+
 test("the work list: the running job first, then the queue in run order, each droppable; a running job stops through its onCancel", async () => {
 	const gate = new WorkGate({ lockRequest: null });
 	const lists: number[] = [];

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  CYCLE_ACTIONS,
   HUMAN_HEIGHT_METERS,
   sceneEngine,
   type MaterialOverride,
@@ -1071,7 +1072,7 @@ const ObjectInspector: React.FC<{ clip: Object3DClip }> = ({ clip }) => {
                     clipName: action,
                     start: playheadPosition,
                     duration: DEFAULT_ACTION_SEC,
-                    loop: action === "walk" || action === "run" || action === "jog" || action === "eat" || action === "idle",
+                    loop: CYCLE_ACTIONS.has(action),
                   })
                 }
                 className="px-2 py-1 text-10px rounded border border-border bg-background-tertiary hover:border-primary transition-colors"

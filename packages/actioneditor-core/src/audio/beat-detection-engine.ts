@@ -334,7 +334,7 @@ export class BeatDetectionEngine {
     const beats: Beat[] = [];
     let beatIndex = 0;
 
-    for (let time = startTime; time < duration; time += beatInterval) {
+    for (let time = startTime; time < startTime + duration; time = startTime + beatIndex * beatInterval) {
       const isDownbeat = beatIndex % beatsPerBar === 0;
       beats.push({
         time,

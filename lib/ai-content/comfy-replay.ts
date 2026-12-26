@@ -8,6 +8,7 @@
 import { insertSegment, updateSegment } from "@/lib/ai-content/generations";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
 import { McpToolError, type SupabaseService } from "@/lib/mcp/types";
+import { LANDS_ON_CLIP_ARG } from "@/lib/mcp/workflow";
 
 const SCENE_MAX_LONG = 832;
 const SCENE_MAX_SHORT = 480;
@@ -199,6 +200,7 @@ export function buildReplayArgs(
 	delete args.cfg;
 	delete args.scheduler;
 	delete args.__aiContentSegmentId;
+	delete args[LANDS_ON_CLIP_ARG];
 	delete args.__deviceId;
 	delete args.__sessionId;
 	delete args.__wakeTemplateId;

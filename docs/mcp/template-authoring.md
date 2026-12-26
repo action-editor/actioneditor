@@ -255,10 +255,16 @@ turning away and back. Tracking decodes every frame, so it is long-running and `
 (default 10) is the cost control. Check `averageConfidence` in the result before attaching —
 below about 0.5 the path drifted and pinning to it will look wrong — usually the region was
 too small (under about 24 px), too flat, or the object left the frame. `smoothing` of 2–4
-frames removes jitter without visibly lagging. `attach` takes `offsetX`/`offsetY` in pixels
-from the tracked point, and `applyScale` / `applyRotation` (both on by default) make the
-pinned clip grow and turn with the object. Tracks are saved with the
-project, so analyse once and attach as many clips as you like afterwards.
+frames removes jitter without visibly lagging. Tracks are saved with the project, so analyse
+once and attach as many clips as you like afterwards.
+
+`attach` takes any clip that is on screen together with the tracked part: text, a shape, a
+drawing, a picture, footage, a Lottie. Its centre rides on the object's, through the footage's
+own crop, fit, zoom and speed. `offsetX`/`offsetY` set it beside the object, in canvas pixels,
+and `applyScale` / `applyRotation` (both on by default) make it grow and turn with the object;
+`follows` in the result says which of the three the object's path gave it. The path is written
+on the pinned clip as keyframes, in place of its own position keyframes, so attach it again
+after moving or trimming either clip. `detach` puts it back where it was.
 
 **Picture-in-picture.** `editor_set_props { pipPreset: "bottom-right" }` sets position
 and scale together — corner scale is 0.3 with a 0.35 offset from center, plus the four half-canvas splits,
@@ -562,8 +568,17 @@ section) **before** `editor_save_template`:
   lower-third).
 - **`anchor: "end"`** + **`fromEndSec`** — pinned to the composition's tail. This is
   how you get a CTA on the last five seconds without knowing how long the video will
-  be.
-- **`anchor: "after"`** + **`afterClipId`** — sits after another `source`-length clip.
+  be. Drawn over the footage it stays over it; placed after the footage it adds its
+  own seconds.
+- **`anchor: "after"`** + **`afterClipId`** — sits after another `source`-length clip, and
+  after its last piece when a row's footage comes in several.
+
+Lay the template out as one of its videos should look: a row's footage takes the place
+the template's own clip has. A title over its opening is over the opening of every video,
+an intro before it plays first, and a card after it follows its end. A `fixed` clip over
+the footage keeps its own time, so a logo or a caption that should last as long as the
+video is a `fill`. Over a row's shorter footage a clip stops where the footage does, and
+one the footage no longer reaches is left out.
 
 `editor_get_clip` reports `timing` and `mergeKey`. `editor_state` includes them on a
 clip row when they are set. Titles take these as readily as media clips — a

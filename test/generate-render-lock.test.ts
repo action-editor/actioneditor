@@ -63,6 +63,23 @@ async function main() {
 	await autoSaveManager.runTick();
 	assert.deepEqual(saved, ["master"], "and resumes autosave with nothing to save");
 
+	// A machine's page never opens the editor: a run there starts at once, and still waits
+	// for a load that is under way.
+	const page = globalThis as { __isSaladWorker?: boolean };
+	const started = async () => {
+		const from = Date.now();
+		await withGenerationLock(async () => {}, { editorInitTimeoutMs: 400 });
+		return Date.now() - from;
+	};
+	useProjectStore.setState({ editorInitialized: false, editorInitializing: false } as never);
+	assert.ok((await started()) >= 390, "a tab gives its editor time to open");
+	page.__isSaladWorker = true;
+	assert.ok((await started()) < 200, "a machine's page does not");
+	useProjectStore.setState({ editorInitializing: true } as never);
+	setTimeout(() => useProjectStore.setState({ editorInitialized: true, editorInitializing: false } as never), 250);
+	assert.ok((await started()) >= 240, "a load under way is waited for there too");
+	delete page.__isSaladWorker;
+
 	// The render goes through that lock, one render at a time: reframe-clip takes
 	// it during the same run and it is not re-entrant, so it cannot wrap the run.
 	const run = read("packages/actioneditor-editor/editor/generate/use-generate-run.ts");

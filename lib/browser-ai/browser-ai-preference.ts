@@ -89,8 +89,8 @@ export interface BrowserAiPreference {
 	nudenetCloud: Exclude<NudenetLevel, "off">;
 	aiWindow: "ask" | "always" | "never";
 	/**
-	 * AI videos for slides made in this browser (the in-tab animator) when the
-	 * device has WebGPU. Off composes the slide with a plate instead; a
+	 * AI videos for slides made in this browser (a camera move over the still, no
+	 * model, on any device). Off composes the slide with a plate instead; a
 	 * signed-in account with a box up uses the box either way. `localImages` is
 	 * kept for stored preferences and read by nothing that draws: pictures are a
 	 * cloud box's since SD-Turbo was removed (2026-11-21).

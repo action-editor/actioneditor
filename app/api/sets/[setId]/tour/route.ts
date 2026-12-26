@@ -32,7 +32,8 @@ export async function GET(
 			glbUrl: r.glbUrl
 				? `/api/sets/${set.id}/file/room/${r.id}?v=${encodeURIComponent(set.updated_at)}`
 				: null,
-			photos: r.photos.map((p, i) => ({
+			// The photo a wall was made from stays the owner's: the tour shows the wall.
+			photos: r.photos.map(({ original: _own, ...p }, i) => ({
 				...p,
 				url: `/api/sets/${set.id}/file/photo/${r.id}/${i}`,
 			})),

@@ -33,10 +33,10 @@ import {
 } from "../posting/required-text-rules";
 import {
 	aspectRatioIn,
+	contentTitle,
 	type GroundingChoice,
 	sanitizeGeneratedTags,
 	scrubRatioMentions,
-	stripAspectRatio,
 	fitTitle,
 	toHashtag,
 	truncateAtWord,
@@ -401,8 +401,7 @@ async function generateFieldRaw(
 	// things. Tags, the CTA and the yes/no fields are not claims.
 	const claimLine = extras?.claimTone ? ` ${extras.claimTone}` : "";
 
-	// The queue title carries the aspect ratio ("· 9:16"); it is not content.
-	const titleForModel = clipTitle ? stripAspectRatio(clipTitle) : "";
+	const titleForModel = contentTitle(clipTitle);
 	const contextLine = titleForModel
 		? extras?.ideaOnly
 			? `Clip title: "${titleForModel}". This title and the summary below are all that is known about the video; describe what they say. `
@@ -763,16 +762,16 @@ function buildRequiredTextDirective(
 
 /**
  * Options as generation uses them: rules filtered to the clip's source, the
- * ratio stripped from the title (kept as a separate value for scrubbing).
+ * title only when it says something about the video (contentTitle), its ratio
+ * kept as a separate value for scrubbing.
  * Idempotent.
  */
 function prepareOptions<T extends GenerateSocialMetaOptions>(options: T): T {
 	const rawTitle = options.clipTitle ?? "";
 	const ratio = options.aspectRatio ?? aspectRatioIn(rawTitle) ?? undefined;
-	const title = rawTitle ? stripAspectRatio(rawTitle) : rawTitle;
 	return {
 		...options,
-		clipTitle: title || undefined,
+		clipTitle: contentTitle(rawTitle) || undefined,
 		aspectRatio: ratio,
 		// A rule saved for old campaign clips (sources: { campaignIds }) follows nothing now.
 		requiredTextRules: options.requiredTextRules?.filter((r) => {

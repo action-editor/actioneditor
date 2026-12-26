@@ -54,6 +54,8 @@ import {
 	bakeSetCuboid,
 	CEILING_BAND,
 	CEILING_BAND_SIZE,
+	bakePictures,
+	bakeSources,
 	facesToEdit,
 	fillWallPrompt,
 	refsForFace,
@@ -481,17 +483,21 @@ async function drainTickSteps(pool, bgUsers, tick) {
 				// as covered, so nothing else picks the jobs up either.
 				if (!u.stalled) continue; // already draining this user
 				if ((await pool.activeJobsFor(u.userId)) > 0) continue;
-				console.warn(
-					`[drain] ctx ${u.userId} holds a slot but has not claimed ${u.pendingCount} pending job(s) — recycling`,
-				);
-				try {
-					await pool.close(u.userId);
-				} catch (e) {
-					console.warn(`[drain] recycle ${u.userId} failed:`, e?.message ?? e);
-					continue;
+				// Work for another pipeline than the one open there: pool.ensure opens it in that page
+				// and leaves the person's edits up. Otherwise the page is stuck and starts over.
+				if (!u.pipelineId || u.pipelineId === pool.pipelineOf(u.userId)) {
+					console.warn(
+						`[drain] ctx ${u.userId} holds a slot but has not claimed ${u.pendingCount} pending job(s) — recycling`,
+					);
+					try {
+						if (!(await pool.close(u.userId))) continue; // exporting, or an edit did not save
+					} catch (e) {
+						console.warn(`[drain] recycle ${u.userId} failed:`, e?.message ?? e);
+						continue;
+					}
 				}
 			}
-			if (pool.size() >= config.maxContexts) break; // no capacity this tick
+			if (!pool.has(u.userId) && pool.size() >= config.maxContexts) break; // no capacity this tick
 			if (!u.authorizeUrl) {
 				console.warn(`[drain] ${u.userId} missing authorizeUrl — refusing to mint`);
 				continue;
@@ -512,11 +518,13 @@ async function drainTickSteps(pool, bgUsers, tick) {
 					userId: u.userId,
 					authorizeUrl: u.authorizeUrl,
 					pipelineId: u.pipelineId ?? null,
+					waitMs: 0,
 				});
 				noteChromeOpenSuccess();
 				console.log(`[drain] spun up context for ${u.userId} (${u.pendingCount} pending)`);
 			} catch (e) {
 				console.warn(`[drain] ensure ${u.userId} failed:`, e?.message ?? e);
+				if (e?.status === 503) continue; // busy, not broken: the next tick asks again
 				await chromeOpenFailed(pool, u.userId, e);
 			}
 		}
@@ -1553,11 +1561,13 @@ async function runSidecarJob(job, pool, lease = null) {
 			const canEdit = viaStudio || bundleReady(composeBundleId());
 			const wantRectify = job.args?.rectifyWalls !== false && canEdit;
 			const wantFill = job.args?.fillMissingFaces !== false && canEdit;
-			const edits = facesToEdit(spec.photos, { rectify: wantRectify });
-			// The photos as uploaded: fills, floor and ceiling are drawn from these, not from walls made on the way.
-			const uploadedPhotos = photos.map((p) => ({ ...p }));
+			// The photos as uploaded, those behind the walls of an earlier bake included: every surface is drawn from
+			// these, and fills, floor and ceiling not from walls made on the way either.
+			const uploadedPhotos = bakeSources(photos);
+			const edits = facesToEdit(uploadedPhotos, { rectify: wantRectify });
+			let drawn = uploadedPhotos;
 			const filledFaces = [];
-			if ((wantRectify || wantFill) && edits.length > 0 && spec.photos[0]?.url && canEdit) {
+			if ((wantRectify || wantFill) && edits.length > 0 && uploadedPhotos[0]?.url && canEdit) {
 				const reportProgress = makeProgressReporter(job.jobId);
 				const locked = wrapLockedWorkflow(runLockedWorkflow, reportProgress);
 				const { studioWallEdit, StudioEditUnavailable } = viaStudio ? await import("./studio-edit.mjs") : {};
@@ -1583,7 +1593,7 @@ async function runSidecarJob(job, pool, lease = null) {
 							source: viaStudio ? "huggingface" : "comfy",
 						});
 						try {
-							const refs = refsForFace(spec.photos, face, uploadedPhotos);
+							const refs = refsForFace(drawn, face, uploadedPhotos);
 							if (!refs.image1) continue;
 							// The ceiling is the strip of the uploaded wall that shows it, stretched to a picture, with no draw:
 							// klein turned that neutral strip olive and then green on three jobs (c59734df, 45eeb42a, 7ce0bca0).
@@ -1650,7 +1660,7 @@ async function runSidecarJob(job, pool, lease = null) {
 									: kind === "rectify"
 										? `${face} wall`
 										: `${face} fill`;
-							spec.photos = upsertFacePhoto(spec.photos, face, url, name);
+							drawn = upsertFacePhoto(drawn, face, url, name);
 							filledFaces.push(face);
 						} catch (e) {
 							// No sign-in, or the minutes ran out: the rest of the room is built from its photos.
@@ -1668,6 +1678,8 @@ async function runSidecarJob(job, pool, lease = null) {
 					}
 				}
 			}
+			const made = drawn.filter((p) => filledFaces.includes(p.face));
+			spec.photos = bakePictures(photos, made);
 			const bytes = await bakeSetCuboid(spec);
 			if (!bytes?.byteLength) throw new Error("Blender produced no GLB");
 			let url = null;
@@ -1684,7 +1696,7 @@ async function runSidecarJob(job, pool, lease = null) {
 					url,
 					glbUrl: url,
 					filledFaces,
-					photos: spec.photos,
+					photos: made,
 				},
 			});
 			// An editor box (a person's own Space) has no Comfy to leave: idling would close its pages.

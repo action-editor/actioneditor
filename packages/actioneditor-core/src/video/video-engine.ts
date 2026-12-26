@@ -1378,7 +1378,7 @@ export class VideoEngine {
     // after the track loop and before overlays that shouldn't be graded.
     await this.applyAdjustmentLayers(ctx, canvas, time, width, height);
 
-    this.renderParticlesToContext(ctx, time, width, height);
+    this.renderParticlesToContext(ctx, time, width, height, settings.width, settings.height);
 
     for (const subtitle of activeSubtitles) {
       this.renderSubtitleToCanvasCtx(ctx, subtitle, width, height, time, renderScale);
@@ -2241,9 +2241,15 @@ export class VideoEngine {
     time: number,
     width: number,
     height: number,
+    projectWidth: number,
+    projectHeight: number,
   ): void {
     const particleEngine = getParticleEngine();
-    particleEngine.setCanvasSize(width, height);
+    // Speeds, sizes and the spread are pixels of the project, as in the preview.
+    particleEngine.setCanvasSize(projectWidth, projectHeight);
+    const scaleX = width / projectWidth;
+    const scaleY = height / projectHeight;
+    const sizeScale = Math.min(scaleX, scaleY);
 
     const step = 1 / this.exportFrameRate;
     // A single still (or a backwards seek) has no previous frame to advance
@@ -2279,13 +2285,12 @@ export class VideoEngine {
       ctx.globalAlpha = particle.opacity;
       ctx.fillStyle = particle.color;
 
-      const screenY = height - particle.position.y;
-
+      // The engine counts y from the top, as a canvas does: gravity above zero falls.
       ctx.beginPath();
       ctx.arc(
-        particle.position.x,
-        screenY,
-        particle.size / 2,
+        particle.position.x * scaleX,
+        particle.position.y * scaleY,
+        (particle.size / 2) * sizeScale,
         0,
         Math.PI * 2
       );
@@ -2324,7 +2329,8 @@ export class VideoEngine {
     });
   }
 
-  private createClipRenderInfo(clip: Clip, time: number): VideoClipRenderInfo {
+  /** What a clip shows at a moment of the timeline: the second of its file, through its speed, and its keyframed transform. */
+  createClipRenderInfo(clip: Clip, time: number): VideoClipRenderInfo {
     const clipLocalTime = time - clip.startTime;
 
     // A clip that opens or ends on a few frames of another shot holds the

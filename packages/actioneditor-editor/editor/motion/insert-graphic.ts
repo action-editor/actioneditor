@@ -26,9 +26,11 @@ import { useTimelineStore } from "../../stores/timeline-store";
 import {
 	canvasRatioFromProject,
 	placeholderValues,
+	textBox,
 } from "../insert-template-component";
 import {
 	applyMotionToClip,
+	EXTRA_KF_PREFIX,
 	getProjectMotionSettings,
 	setProjectMotionSettings,
 	timelineBeats,
@@ -92,6 +94,9 @@ interface Placed {
 	piece: CompiledClip;
 }
 
+/** A shape made without a word about its outline gets the default shape's blue one. */
+const NO_OUTLINE = { width: 0 };
+
 async function placeMedia(
 	piece: CompiledClip,
 	trackId: string,
@@ -122,6 +127,7 @@ async function placeMedia(
 	// No source (a placeholder slot): a plate in the zone, so the layout shows.
 	const plate = s.createShapeClip(trackId, start, "rectangle", piece.duration, {
 		fill: { type: "solid", color: piece.plateColor ?? "#2a2a2a", opacity: 1 },
+		stroke: NO_OUTLINE,
 		...(piece.shape?.cornerRadius ? { cornerRadius: piece.shape.cornerRadius } : {}),
 	} as never);
 	if (!plate) return null;
@@ -139,7 +145,7 @@ function placeShape(piece: CompiledClip, trackId: string, start: number, W: numb
 	const shape = piece.shape ?? { type: "rectangle" as const, fill: piece.color ?? "#ffffff" };
 	const clip = s.createShapeClip(trackId, start, shape.type === "circle" ? "circle" : "rectangle", piece.duration, {
 		fill: shape.fill === "none" || !shape.fill ? { type: "none", opacity: 1 } : { type: "solid", color: shape.fill, opacity: 1 },
-		...(shape.stroke ? { stroke: { color: shape.stroke, width: shape.strokeWidth ?? 2 } } : {}),
+		stroke: shape.stroke ? { color: shape.stroke, width: shape.strokeWidth ?? 2 } : NO_OUTLINE,
 		...(shape.cornerRadius != null ? { cornerRadius: shape.cornerRadius } : {}),
 	} as never);
 	if (!clip) return null;
@@ -201,17 +207,18 @@ async function placeLottie(piece: CompiledClip, trackId: string, start: number, 
 
 function placeText(piece: CompiledClip, trackId: string, start: number): string | null {
 	const s = useProjectStore.getState();
+	const align = piece.textAlign ?? "center";
+	const box = textBox(piece, align, s.project.settings.width);
 	const clip = s.createTextClip(trackId, start, piece.text || piece.slotKey, piece.duration, {
 		fontFamily: piece.fontFamily ?? "Inter",
 		fontSize: piece.fontSize ?? 48,
 		fontWeight: (piece.fontWeight ?? 700) as never,
 		color: piece.textColor ?? "#ffffff",
-		textAlign: piece.textAlign ?? "center",
+		textAlign: align,
+		maxWidth: box.maxWidth,
 	});
 	if (!clip) return null;
-	useProjectStore.getState().updateTextTransform(clip.id, {
-		position: { x: piece.zone.x + piece.zone.w / 2, y: piece.zone.y + piece.zone.h / 2 },
-	});
+	useProjectStore.getState().updateTextTransform(clip.id, { position: box.position });
 	if (piece.textShadow) {
 		useProjectStore.getState().updateTextStyle(clip.id, {
 			shadowColor: "rgba(0,0,0,0.6)",
@@ -280,7 +287,7 @@ export function applyPieceExtras(piece: CompiledClip, clipId: string, W: number,
 	const replace = (props: string[], incoming: Array<{ time: number; property: string; value: number; easing: string }>) => {
 		const kept = read().filter((k) => !props.includes(k.property));
 		write(
-			[...kept, ...incoming.map((k, i) => ({ id: `extra:${k.property}:${i}`, ...k }))].sort((a, b) => a.time - b.time),
+			[...kept, ...incoming.map((k, i) => ({ id: `${EXTRA_KF_PREFIX}${k.property}:${i}`, ...k }))].sort((a, b) => a.time - b.time),
 		);
 	};
 	const pixel = info.kind === "media";

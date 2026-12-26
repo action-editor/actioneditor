@@ -678,7 +678,7 @@ export const editorRecipeTools: ToolDef[] = [
 	{
 		name: "editor_ai_scene",
 		description:
-			"Author an AI Scene on the timeline: a run of AI-generated video clips (hops) that play end to end and move as one block, plus the recipe behind them (cast, stills, prompts, narration, voice). Every AI video is a scene, even a single take, so it can be extended or regenerated. set edits the recipe only; nothing renders until generate / regenerate. Cloud modes are slow and return jobs[] to poll with mcp_job_status; a local scene returns once the WebM is on the clip. Each segment is capped by its renderer (~5 s Wan, 4 s local at 12 fps), so a longer scene is more segments. Returns { ok, op, sceneId, clipIds, segments, jobs?, url? }. Read action-editor://skills/ai-content",
+			"Author an AI Scene on the timeline: a run of AI-generated video clips (hops) that play end to end and move as one block, plus the recipe behind them (cast, stills, prompts, narration, voice). Every AI video is a scene, even a single take, so it can be extended or regenerated. set edits the recipe only; nothing renders until generate / regenerate. Cloud modes are slow and return jobs[] to poll with mcp_job_status; a local scene is done when the call returns, or says why not. Each segment is capped by its renderer (~5 s Wan, 4 s local at 12 fps), so a longer scene is more segments. Returns { ok, op, sceneId, clipIds, segments, jobs?, url? }. Read action-editor://skills/ai-content",
 		runtime: "browser",
 		longRunning: true,
 		inputSchema: {
@@ -702,7 +702,7 @@ export const editorRecipeTools: ToolDef[] = [
 				trackId: {
 					type: "string",
 					description:
-						"create/import: target video track (auto-chosen or created otherwise).",
+						"create/import: target video track, if nothing is on it over the scene's span; otherwise one is chosen or created.",
 				},
 				start: {
 					type: "number",
@@ -713,7 +713,7 @@ export const editorRecipeTools: ToolDef[] = [
 					type: "string",
 					enum: ["t2v", "i2v", "local"],
 					description:
-						"t2v = from the prompt; i2v = from each segment's startFrameUrl; local = a parallax move over that still in the user's WebGPU tab (seconds, no worker, no lip-sync).",
+						"t2v = from the prompt; i2v = from each segment's startFrameUrl; local = a camera move over that still, drawn in the page that has the edit (seconds, no model, no graphics card, no lip-sync).",
 				},
 				localMotion: {
 					type: "object",

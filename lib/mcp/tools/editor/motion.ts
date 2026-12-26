@@ -13,7 +13,7 @@ export const editorMotionTools: ToolDef[] = [
 	{
 		name: "editor_set_props",
 		description:
-			"Set Inspector properties on a clip in one call (all optional): pipPreset layout (position + scale together), transform (x, y, scale/scaleX/scaleY, rotation, opacity, anchorX/anchorY, fit), align {h, v}, blendMode/blendOpacity, 3D rotateX/Y/Z + perspective, and emphasis/Ken-Burns. x/y are 0..1 canvas fractions (0.5 = center) for every clip kind. For SVG/graphics `scale` is a FRACTION OF CANVAS WIDTH (same number as editor_add_svg); for text/media it is the raw multiplier (1 = natural size). `perspective` is the camera distance in pixels and does nothing without rotateX/Y. Returns { clipId, applied[] }. Read action-editor://skills/template-authoring",
+			"Set Inspector properties on a clip in one call (all optional): pipPreset layout (position + scale together), transform (x, y, scale/scaleX/scaleY, rotation, opacity, anchorX/anchorY, fit), align {h, v}, blendMode/blendOpacity, 3D rotateX/Y/Z + perspective, and emphasis/Ken-Burns. x/y are 0..1 canvas fractions (0.5 = center) for every clip kind. For SVG/graphics `scale` is a FRACTION OF CANVAS WIDTH (same number as editor_add_svg); for a Lottie or a countdown (editor_plugin_clip) the share of the canvas its box spans; for text/media it is the raw multiplier (1 = natural size). `perspective` is the camera distance in pixels and does nothing without rotateX/Y. Returns { clipId, applied[], ignored?[] } (ignored: not drawn on this kind of clip). Read action-editor://skills/template-authoring",
 		runtime: "browser",
 		inputSchema: {
 			type: "object",

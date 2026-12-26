@@ -1676,6 +1676,7 @@ test("silent slideshow seeds copy from planned slides", () => {
 	);
 	assert.match(text, /One number/);
 	assert.match(text, /Comment GOAL/);
+	assert.equal(silentSlideshowTranscript([], "Follow for more"), "", "a call to action alone is not what a video is about");
 });
 
 test("Auto folders nest slices and keep selectedGroupId on a video", () => {

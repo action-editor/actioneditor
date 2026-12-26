@@ -12,6 +12,7 @@
  * a session" — so remote MCP and local chat run identical browser tools.
  */
 
+import { NothingToRenderError } from "@/lib/bulk-generate/empty-run";
 import { withJobKey, workflowJobWithoutKey } from "@/lib/llm/own-keys/job-key";
 import { withRelayJob } from "./relay-job-context";
 import { acquireKeepAlive, primeKeepAlive } from "@/lib/util/browser-keepalive";
@@ -959,7 +960,7 @@ async function runJob(
 		// Sent on to the person's Hugging Face studio, a generation is nothing heavy here: it takes
 		// no slot, so it neither waits for a model running in this browser nor holds one up.
 		const sentOn = isOwnMachineStudioJob(job.tool, job.args);
-		const workClass = sentOn ? null : toolWorkClass(job.tool);
+		const workClass = sentOn ? null : toolWorkClass(job.tool, job.args);
 		heartbeat = startOffThreadHeartbeat(job.id, job.tool, onProgress, onCancelled, workClass !== null || sentOn);
 		const jobProgress = heartbeat.onProgress;
 		let lastToolProgress: Parameters<McpProgress>[0] | null = null;
@@ -992,6 +993,11 @@ async function runJob(
 			args,
 			signal: cancel.signal,
 		});
+		// A picture or scene that finished since the session's last call is on its clip before this
+		// one reads, renders or saves the project. Asks nothing when none is being made.
+		if (jobSessionId(job.args) && job.tool !== "editor_begin" && job.tool !== "editor_open") {
+			await (await import("./ai-recipe-jobs")).landFinishedAiRecipes();
+		}
 		// One heavy job at a time in this browser: a transcription and an LLM
 		// generation no longer run on top of each other, and a render has the
 		// machine to itself. Light tools (edits, lists) are not gated. The gate
@@ -1010,10 +1016,10 @@ async function runJob(
 					},
 					(signal) => {
 						jobSignal = signal;
-						return withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, toolProgress, signal)));
+						return withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, toolProgress, signal)), job.tool);
 					},
 				)
-			: await withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, toolProgress, cancel.signal)));
+			: await withRelayJob(job.id, () => withJobKey(ownKey, () => handler(args, toolProgress, cancel.signal)), job.tool);
 		flushProgress();
 		noteJobSuccess(job.tool);
 		// Before the result, so the caller's next call is placed on what this
@@ -1134,8 +1140,8 @@ const GENERATE_TAB_TOOLS = new Set([
  * baked in and stays foregrounded. Real tabs skip them so they don't re-claim a
  * job that just failed on this device.
  *
- * The Salad worker skips jobs whose `pipelineId` doesn't match the planner
- * currently mounted on the page (`window.__workerPipelineId`). That lets
+ * The Salad worker skips a GENERATE_TAB_TOOLS job whose `pipelineId` doesn't match
+ * the planner currently mounted on the page (`window.__workerPipelineId`). That lets
  * `ensure()` finish rebinding to the job's pipeline before the relay claims it
  * — otherwise a leftover context rejects the job with "different pipeline".
  *
@@ -1174,6 +1180,8 @@ function noteJobFailure(tool: string, err: unknown): void {
 	// A stale bundle is the deploy's fault, not the device's; markBundleStale
 	// already stops this tab claiming anything.
 	if (isStaleBundleError(err)) return;
+	// Nothing was tried on this device: no liked clip, no rows, settings that could not be read.
+	if (err instanceof NothingToRenderError) return;
 	writeBreaker(recordFailure(readBreaker(), demand));
 }
 
@@ -1537,7 +1545,10 @@ export function isRunnableHere(job: PendingJob): boolean {
 				: null;
 		if (here !== pinInstance.trim()) return false;
 	}
-	if (isSaladWorker()) {
+	// Only a job that runs in the pipeline's own planner needs that pipeline open here. Every other
+	// job reads its pipeline by id: refused here, a new edit or a render for another pipeline than
+	// the open one waited for a page nothing opened (13 minutes and more, 2026-12-26).
+	if (isSaladWorker() && GENERATE_TAB_TOOLS.has(job.tool)) {
 		const jobPipeline =
 			typeof job.args?.pipelineId === "string" ? job.args.pipelineId : null;
 		const mounted =
@@ -1601,31 +1612,45 @@ function noteJobsSeen(jobs: readonly PendingJob[]): void {
 }
 
 /**
- * A job this page runs beside its line: on a person's own cloud machine, one it only sends on to
- * their Hugging Face studio (lib/fleet/own-machine-studio.ts studioJobRunsBeside). In the line a
- * three-minute clip held up every render, and a slow job on the machine's processor held up the clip.
+ * Two kinds of job run beside the line of a person's own cloud machine, one of each at a time:
+ * `studio`, a job the page only sends on to their Hugging Face studio (lib/fleet/own-machine-studio.ts
+ * studioJobRunsBeside; in the line a three-minute clip held up every render, and a slow job on the
+ * machine's processor held up the clip), and `quick`, a question that takes a moment and uses no
+ * project (a search behind a transcription waited the whole file out, 2026-12-26).
  */
-function runsBeside(job: PendingJob): boolean {
-	return isSaladWorker() && !isSessionOnlyRealm() && studioJobRunsBeside(job.tool, job.args);
+type BesideKind = "studio" | "quick";
+const BESIDE_KINDS: readonly BesideKind[] = ["studio", "quick"];
+const QUICK_BESIDE_TOOLS: ReadonlySet<string> = new Set(["source_search_vision", "provider_browse"]);
+
+function besideKind(job: PendingJob): BesideKind | null {
+	if (!isSaladWorker() || isSessionOnlyRealm()) return null;
+	if (studioJobRunsBeside(job.tool, job.args)) return "studio";
+	return QUICK_BESIDE_TOOLS.has(job.tool) && isOwnCloudInstanceId(workerInstanceId()) ? "quick" : null;
 }
 
-/** The job running beside the line, or null: one at a time, as the studio answers many people. */
-let besideJobId: string | null = null;
+function runsBeside(job: PendingJob): boolean {
+	return besideKind(job) !== null;
+}
+
+/** The jobs running beside the line, by kind. */
+const besideJobs = new Map<BesideKind, string>();
 let lastBesideCheck = 0;
 
-/** Starts the first job waiting to run beside the line, unless one is running. The line goes on. */
+/** Starts the first job of each kind waiting to run beside the line, unless one of its kind is running. The line goes on. */
 function startBeside(jobs: readonly PendingJob[]): void {
-	if (besideJobId) return;
-	const next = jobs.filter((job) => runsBeside(job) && isRunnableHere(job)).sort(comparePendingDrain)[0];
-	if (!next) return;
-	besideJobId = next.id;
-	void runJob(next, { beside: true })
-		.catch(() => {})
-		.finally(() => {
-			besideJobId = null;
-			// The next one starts on the next poll, whenever the line last looked.
-			lastBesideCheck = 0;
-		});
+	for (const kind of BESIDE_KINDS) {
+		if (besideJobs.has(kind)) continue;
+		const next = jobs.filter((job) => besideKind(job) === kind && isRunnableHere(job)).sort(comparePendingDrain)[0];
+		if (!next) continue;
+		besideJobs.set(kind, next.id);
+		void runJob(next, { beside: true })
+			.catch(() => {})
+			.finally(() => {
+				besideJobs.delete(kind);
+				// The next one starts on the next poll, whenever the line last looked.
+				lastBesideCheck = 0;
+			});
+	}
 }
 
 /**
@@ -1633,7 +1658,7 @@ function startBeside(jobs: readonly PendingJob[]): void {
  * to start beside it. No other page is handed one, so no other page asks.
  */
 async function lookBesideLine(): Promise<void> {
-	if (besideJobId || isSessionOnlyRealm() || !isOwnCloudInstanceId(workerInstanceId())) return;
+	if (besideJobs.size === BESIDE_KINDS.length || isSessionOnlyRealm() || !isOwnCloudInstanceId(workerInstanceId())) return;
 	const now = Date.now();
 	if (now - lastBesideCheck < WAITING_CHECK_MS) return;
 	lastBesideCheck = now;
@@ -1730,12 +1755,14 @@ let lastWaitingCheck = 0;
 let runningWaiting = false;
 
 /**
- * The box's vision index calls this between stills. Jobs waiting for this
- * page (a 9B ask, an edit) run now, under the index's work slot, and then the
- * index resumes; without it they waited the whole index out. Renders,
- * transcriptions and other indexes are long, so they still wait their turn.
- * Box Chrome only: a user's tab switches pipelines before a job, and the
- * drain does that.
+ * A machine's vision index calls this between stills, and its transcription
+ * between stretches of the file. Heavy work of an edit's own page (a preview,
+ * an export) has its turn first, as one heavy job runs at a time in a browser.
+ * Then the jobs waiting for this page (a 9B ask, social copy) run, under the
+ * long job's work slot, and it goes on; without this they waited it out.
+ * Renders, transcriptions and other indexes of this page are long, so they
+ * still wait their turn. A machine's Chrome only: a user's tab switches
+ * pipelines before a job, and the drain does that.
  */
 export async function runWaitingJobs(): Promise<number> {
 	if (!isSaladWorker() || runningWaiting) return 0;
@@ -1744,13 +1771,14 @@ export async function runWaitingJobs(): Promise<number> {
 	lastWaitingCheck = now;
 	runningWaiting = true;
 	try {
+		const { giveWay, lendWork, toolWorkClass } = await import("@/lib/browser-ai/work-gate");
+		await giveWay();
 		const jobs = await fetchPendingJobs();
 		if (!jobs) return 0;
 		startBeside(jobs);
-		const { lendWork, toolWorkClass } = await import("@/lib/browser-ai/work-gate");
 		const waiting = jobs
 			.filter((job) => {
-				const cls = toolWorkClass(job.tool);
+				const cls = toolWorkClass(job.tool, job.args);
 				return cls !== "render" && cls !== "stt" && cls !== "index" && isRunnableHere(job) && !runsBeside(job);
 			})
 			.sort(comparePendingDrain);

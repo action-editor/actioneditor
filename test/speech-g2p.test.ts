@@ -7,8 +7,8 @@ import { createPhonemizer, voiceLanguage } from "../lib/speech-g2p/index";
 import { normalizeSpanish, spanishPhonemes } from "../lib/speech-g2p/es";
 import { frenchPhonemes, normalizeFrench } from "../lib/speech-g2p/fr";
 import { hindiNumber, hindiPhonemes } from "../lib/speech-g2p/hi";
-import { italianNumber, italianPhonemes } from "../lib/speech-g2p/it";
-import { portugueseNumber, portuguesePhonemes } from "../lib/speech-g2p/pt";
+import { italianNumber, italianPhonemes, normalizeItalian } from "../lib/speech-g2p/it";
+import { normalizePortuguese, portugueseNumber, portuguesePhonemes } from "../lib/speech-g2p/pt";
 import { japanesePhonemes } from "../lib/speech-g2p/ja";
 import { buildKuromojiTokenizer } from "../lib/speech-g2p/kuromoji-dictionary";
 import { chinesePhonemes } from "../lib/speech-g2p/zh";
@@ -76,6 +76,44 @@ test("English numbers, money and times are read as words", () => {
 	assert.equal(normalizeEnglish("in 2025"), "in twenty twenty-five");
 	assert.equal(normalizeEnglish("2025 people"), "two thousand and twenty-five people");
 	assert.equal(normalizeEnglish("Dr. Smith"), "doctor Smith");
+});
+
+test("a number with letters against it is read, not left out", () => {
+	// "3D" was said "D", "MP4" was said "MP" and "R2D2" "R D".
+	assert.equal(en("5G"), "fˈIv ʤˈi");
+	assert.equal(en("GPT5"), "ʤˌipˌitˈi fˈIv");
+	for (const [written, said] of [
+		["a 3D model", "a three D model"],
+		["4K", "four K"],
+		["an mp4", "an MP four"],
+		["R2D2", "R two D two"],
+		["COVID19", "COVID nineteen"],
+		["1.5x", "one point five X"],
+		// Alone, "a" is the article; "co" is a word.
+		["A4 paper", "[[ˈA]] four paper"],
+		["CO2", "C O two"],
+		["1080p", "ten eighty P"],
+		["1920x1080", "nineteen twenty by ten eighty"],
+		["16x9", "sixteen by nine"],
+		["60fps", "sixty frames per second"],
+		["1h or 24h", "one hour or twenty-four hours"],
+		["3.5mm", "three point five millimeters"],
+		["$10k", "ten thousand dollars"],
+		["$2.5M", "two point five million dollars"],
+		["at 5pm.", "at five [[pˌiˈɛm]] ."],
+		["5:30 PM", "five thirty [[pˌiˈɛm]]"],
+		// Endings that have a word of their own.
+		["the 3rd of the 90s", "the third of the nineties"],
+		["49ers", "forty-nine ers"],
+		["2 Ms. Smiths", "two miz Smiths"],
+		["$100 T-shirt", "one hundred dollars T-shirt"],
+	] as const) {
+		assert.equal(normalizeEnglish(written), said);
+	}
+	assert.equal(normalizeSpanish("un modelo 3D en 4K, 24h, 10km"), "un modelo tres de en cuatro ka, veinticuatro horas, diez kilómetros");
+	assert.equal(normalizeFrench("3D, MP4, le 1er et le 21e, 24h"), "trois dé, ème pé quatre, le premier et le vingt et unième, vingt-quatre heures");
+	assert.equal(normalizeItalian("3D, 4K, 1h"), "tre di, quattro cappa, un'ora");
+	assert.equal(normalizePortuguese("3D, 4K, 1h"), "três dê, quatro cá, uma hora");
 });
 
 test("Mandarin follows misaki's pinyin → IPA with Kokoro's tone arrows", () => {

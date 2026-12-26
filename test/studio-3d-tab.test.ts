@@ -101,10 +101,96 @@ test("a tab on older code leaves a job it has no handler for, once its handlers 
 test("a room kept in this browser sends its photos fresh to each Space job, which deletes an upload when it ends", () => {
 	const room = read("packages/actioneditor-editor/services/hf-studio-room.ts");
 	assert.match(room, /images: await allToSpace\(refs\)/);
-	assert.match(room, /photos\.map\(async \(p\) => \(\{ \.\.\.p, url: await toSpace\(p\.url\) \}\)\)/);
+	assert.match(room, /pictures\.map\(async \(\{ url, face, name \}\) => \(\{ url: await toSpace\(url\), face, name \}\)\)/);
 	// Uploaded only inside toSpace and for the ceiling strip, never once up front.
 	assert.equal((room.match(/await uploadToSpace\(/g) ?? []).length, 2);
 	assert.match(read("workers/zerogpu-studio/app.py"), /INPUT_DROP = True/);
+});
+
+test("baking a room again draws it from the person's own photos, not from the walls the last bake made", async () => {
+	// 2026-12-26: every bake edited the walls the one before had made; after a few they were white outlines and dots.
+	const { runRoomOnHuggingFace } = await import("../packages/actioneditor-editor/services/hf-studio-room");
+	const { forgetHfStudioReady } = await import("../packages/actioneditor-editor/services/hf-studio-runner");
+	const { HF_STUDIO_ORIGIN } = await import("../lib/compute/hf-studio");
+	const { cuboidBakeSpec, mergeFilledPhotos } = await import("../lib/sets/graph");
+	const { parseRoom } = await import("../lib/sets/parse");
+	type Room = NonNullable<ReturnType<typeof parseRoom>>;
+	const far = "https://photos.test/far.jpg";
+	const left = "https://photos.test/left.jpg";
+	let room = parseRoom({ id: "r1", name: "Kitchen", photos: [{ url: far, face: "PosZ", name: "far.jpg" }, { url: left, face: "NegX", name: "left.jpg" }] }) as Room;
+	let jobs: Array<{ kind: string; params: { images?: string[]; room?: { photos: Array<{ url: string; face: string }> } } }> = [];
+	let files = 0;
+	let refuse = "";
+	const answer = async (url: string, init?: RequestInit): Promise<Response> => {
+		const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+		if (url === "/api/user/compute-connections") return Response.json({ providers: [{ id: "huggingface", connection: { status: "ok" } }] });
+		if (url.includes("/runtime")) return Response.json({ stage: "RUNNING" });
+		if (url === "/api/sets/s1/generate-room") {
+			if (body.op === "tab") return Response.json({ ok: true, status: "tab", room: cuboidBakeSpec(room) });
+			if (body.op === "attach") room = parseRoom({ ...room, glbUrl: body.glbUrl, photos: mergeFilledPhotos(room.photos, body.photos) }) as Room;
+			return Response.json({ ok: true, glbUrl: room.glbUrl, set: { rooms: [room] } });
+		}
+		if (url === "/api/compute/huggingface/studio") {
+			const [kind, params] = body.data;
+			if (refuse && params.prompt?.includes(refuse)) return Response.json({ error: "No picture this time." }, { status: 500 });
+			jobs.push({ kind, params });
+			return Response.json({ answerUrl: `${HF_STUDIO_ORIGIN}/answer/${kind}-${++files}` });
+		}
+		const at = url.match(/\/answer\/(\w+)-(\d+)$/);
+		if (at) {
+			const file = `${HF_STUDIO_ORIGIN}/gradio_api/file=/tmp/${at[2]}/${at[1] === "room" ? "room.glb" : "wall.png"}`;
+			return new Response(`event: complete\ndata: ${JSON.stringify([{ job: at[2], done: true, files: [file] }])}\n\n`);
+		}
+		// The person's storage: an address to send the file to, then the file's own.
+		if (url === "/api/storage/model-upload") {
+			return Response.json(body.op === "offer" ? { target: "destination", upload: { url: "https://put.test/model", method: "PUT", output_token: "t" } } : { url: `https://drive.test/room-${files}.glb` });
+		}
+		if (url === "/api/editor/upload-to-shared-ghl") return Response.json({ url: `https://drive.test/wall-${++files}.png`, mediaId: `m${files}` });
+		if (url.startsWith("/api/")) return Response.json({}, { status: 404 });
+		return new Response(new Blob([url], { type: url.endsWith(".glb") ? "model/gltf-binary" : "image/png" }));
+	};
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = ((url: string, init?: RequestInit) => answer(String(url), init)) as typeof fetch;
+	forgetHfStudioReady();
+	try {
+		const bake = async () => {
+			jobs = [];
+			const out = await runRoomOnHuggingFace({ setId: "s1", roomId: "r1", fetchImpl: answer });
+			assert.deepEqual(out.unsaved, []);
+			return { out, edits: jobs.filter((j) => j.kind === "edit").map((j) => j.params.images ?? []), built: jobs.find((j) => j.kind === "room")?.params.room?.photos ?? [] };
+		};
+		const first = await bake();
+		assert.equal(first.edits.length, 6, "two walls straightened, two filled, floor and ceiling painted");
+		const shown = room.photos;
+		assert.equal(shown.length, 6);
+		assert.deepEqual(shown.filter((p) => p.original).map((p) => [p.face, p.original]), [["PosZ", far], ["NegX", left]]);
+		assert.ok(shown.every((p) => p.url.startsWith("https://drive.test/")), "the set shows the walls made");
+
+		for (const again of ["second", "third"]) {
+			const before = new Set(room.photos.map((p) => p.url));
+			const { edits, built } = await bake();
+			assert.equal(edits.length, 6, again);
+			assert.equal(edits.flat().filter((url) => before.has(url)).length, 0, `the ${again} bake is sent no picture an earlier one made`);
+			assert.equal(edits[0][0], far);
+			assert.ok(built.length === 6 && built.every((p) => !before.has(p.url)), "and the room is built from the new ones");
+			assert.deepEqual(room.photos.map((p) => [p.face, p.original]), shown.map((p) => [p.face, p.original]));
+		}
+
+		// A wall whose edit fails keeps the look it had.
+		refuse = "photograph of only the far wall";
+		const had = room.photos.find((p) => p.face === "PosZ");
+		const { out, built } = await bake();
+		assert.deepEqual(out.skipped, ["PosZ"]);
+		assert.equal(built.find((p) => p.face === "PosZ")?.url, had?.url);
+		assert.deepEqual(room.photos.find((p) => p.face === "PosZ"), had);
+	} finally {
+		globalThis.fetch = realFetch;
+		forgetHfStudioReady();
+	}
+});
+
+test("the public tour does not give away the photo a wall was made from", () => {
+	assert.match(read("app/api/sets/[setId]/tour/route.ts"), /r\.photos\.map\(\(\{ original: _own, \.\.\.p \}, i\)/);
 });
 
 test("each baked room has a Preview room button that opens the 3D viewer inside the room", () => {

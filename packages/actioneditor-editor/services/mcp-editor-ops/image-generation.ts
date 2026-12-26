@@ -156,7 +156,14 @@ export async function addGeneratedVideo(
 	});
 	if (!store) {
 		report({ phase: "done", message: "Clip generated", progress: 100 });
-		return { url, added: false, durationSec };
+		return {
+			url,
+			added: false,
+			durationSec,
+			...(args.add === false
+				? {}
+				: { note: "Saved in the person's files and in no project: the call named no edit. Put it in one with editor_add_media { src: url, sessionId }." }),
+		};
 	}
 
 	const file = new File([blob], filename, { type: contentType });

@@ -76,8 +76,8 @@ const AiHistoryPickerDialog = React.lazy(() =>
 	})),
 );
 
-// Lazy so the sound library — which synthesizes its whole catalog on first use
-// — stays out of the timeline bundle until someone opens the picker.
+// Lazy so the sound library stays out of the timeline bundle until someone
+// opens the picker.
 const MusicLibraryDialog = React.lazy(() =>
 	import("../MusicLibraryDialog").then((m) => ({
 		default: m.MusicLibraryDialog,

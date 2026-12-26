@@ -94,7 +94,14 @@ export interface Project {
     };
     readonly clips: Record<
       string,
-      { spec: unknown; frameClipId?: string; soundClipIds?: string[]; maskIds?: string[]; kind?: string }
+      {
+        spec: unknown;
+        frameClipId?: string;
+        soundClipIds?: string[];
+        maskIds?: string[];
+        kind?: string;
+        zone?: { x: number; y: number; w: number; h: number };
+      }
     >;
   };
 }

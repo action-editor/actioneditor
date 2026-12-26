@@ -1,3 +1,4 @@
+import { chooseSoundCodec } from "./sound-codec";
 import type { VideoExportSettings } from "./types";
 
 interface WorkerMessage {
@@ -290,7 +291,6 @@ async function initialize(
       VideoSampleSource,
       AudioSampleSource,
       getFirstEncodableVideoCodec,
-      getFirstEncodableAudioCodec,
       QUALITY_MEDIUM,
     } = mediabunny;
 
@@ -342,22 +342,6 @@ async function initialize(
       throw new Error("No supported video codec found");
     }
 
-    const supportedAudioCodecs = outputFormat.getSupportedAudioCodecs();
-    let audioCodec = await getFirstEncodableAudioCodec(supportedAudioCodecs);
-
-    for (const fallbackCodec of ["aac", "mp3", "opus"]) {
-      if (!audioCodec) {
-        const found = supportedAudioCodecs.find((c: string) =>
-          String(c).toLowerCase().includes(fallbackCodec) ||
-          (fallbackCodec === "aac" && String(c).toLowerCase().includes("mp4a"))
-        );
-        if (found) {
-          audioCodec = found;
-          break;
-        }
-      }
-    }
-
     videoSource = new VideoSampleSource({
       codec: videoCodec,
       bitrate: settings.bitrate ? settings.bitrate * 1000 : QUALITY_MEDIUM,
@@ -365,10 +349,9 @@ async function initialize(
         hardwareAcceleration: "prefer-software",
     });
 
-    audioSource = new AudioSampleSource({
-      codec: (audioCodec || "aac") as "aac" | "opus" | "mp3",
-      bitrate: settings.audioSettings.bitrate * 1000,
-    });
+    audioSource = new AudioSampleSource(
+      await chooseSoundCodec(mediabunny, outputFormat, settings.audioSettings),
+    );
 
     output.addVideoTrack(videoSource);
     output.addAudioTrack(audioSource);

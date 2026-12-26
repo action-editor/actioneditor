@@ -103,6 +103,17 @@ function machineClipSeconds(args: Record<string, unknown>, onHf: boolean): numbe
 	return Math.min(5, Math.max(1, Math.round(asked)));
 }
 
+/** The shape a scene was asked in, as the call gave it. Nothing when it named none: the clip then follows its still. */
+function askedShape(args: Record<string, unknown>): { ratio?: string; orientation?: string; width?: number; height?: number } {
+	const ratio = str(args.ratio).trim();
+	const orientation = str(args.orientation).trim();
+	return {
+		...(ratio ? { ratio } : {}),
+		...(orientation ? { orientation } : {}),
+		...(args.width && args.height ? { width: num(args.width, 832), height: num(args.height, 480) } : {}),
+	};
+}
+
 /** Sizes the editor's shapes name (the machine picks its nearest frame). */
 const MACHINE_SHAPE_SIZE: Record<string, { width: number; height: number }> = {
 	portrait: { width: 768, height: 1344 },
@@ -372,11 +383,7 @@ export async function runToolOnMachine(
 		values.durationSec = machineClipSeconds(args, onHf);
 		if (onHf && str(args.resolution) === "720p") values.resolution = "720p";
 		if (wantsWan5bModel(args)) values.model = "wan-5b";
-		for (const key of ["ratio", "orientation"] as const) if (str(args[key]).trim()) values[key] = str(args[key]).trim();
-		if (args.width && args.height) {
-			values.width = num(args.width, 832);
-			values.height = num(args.height, 480);
-		}
+		Object.assign(values, askedShape(args));
 	} else if (tool === "editor_animate_scene" && kind === "talking_scene") {
 		const ref = requireStr(args.image, "image", tool);
 		const script = requireStr(args.script, "script", tool);
@@ -391,6 +398,7 @@ export async function runToolOnMachine(
 		values.durationSec = speech.duration;
 		const motion = str(args.motionPrompt || args.prompt).trim();
 		if (motion) values.motionPrompt = motion;
+		Object.assign(values, askedShape(args));
 	} else {
 		const ref = requireStr(args.image, "image", tool);
 		report({ phase: "prepare", message: "Reading the source image…", progress: 5 });
@@ -405,6 +413,7 @@ export async function runToolOnMachine(
 		if (motion) values.motionPrompt = motion;
 		values.durationSec = machineClipSeconds(args, onHf);
 		if (onHf && str(args.resolution) === "720p") values.resolution = "720p";
+		Object.assign(values, askedShape(args));
 	}
 
 	const seed = seedFrom(args.seed);
@@ -552,7 +561,7 @@ export async function runToolOnMachine(
 			...ranOn,
 			url: stills[0].url,
 			kept: stills,
-			note: "Made on the person's own Hugging Face and saved in their files; no project was open for it. Put it in one with editor_add_media { src: url }.",
+			note: "Made on the person's own Hugging Face and saved in their files; no project was open for it. Put it in one with editor_add_media { src: url, sessionId }.",
 		};
 	}
 	markMcpOwnsStore();

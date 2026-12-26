@@ -13,6 +13,8 @@
  * own dictionary is GPL and is not used).
  */
 
+import { byLetterNames, splitStuckDigits, unitWords } from "./stuck-digits";
+
 // ── Numbers ──────────────────────────────────────────────────────────────────
 const UNITS = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
 const TENS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
@@ -46,6 +48,9 @@ export function portugueseNumber(n: number): string {
 
 const digits = (b: string) => [...b].map((d) => UNITS[+d]).join(" ");
 
+const sayUnits = unitWords({ kg: ["um quilo", "quilos"], km: ["um quilômetro", "quilômetros"], cm: ["um centímetro", "centímetros"], h: ["uma hora", "horas"], min: ["um minuto", "minutos"] });
+const sayLetters = byLetterNames("á, bê, cê, dê, é, efe, gê, agá, i, jota, cá, ele, eme, ene, ó, pê, quê, erre, esse, tê, u, vê, dáblio, xis, ípsilon, zê");
+
 export function normalizePortuguese(text: string): string {
 	let s = ` ${text} `;
 	s = s.replace(/\b(\d{1,2})[:h](\d{2})\b/g, (_, h, m) => (m === "00" ? `${+h} horas` : `${+h} e ${+m}`));
@@ -59,6 +64,7 @@ export function normalizePortuguese(text: string): string {
 	s = s.replace(/US\$\s?(\d[\d.]*(?:,\d{1,2})?)|\$\s?(\d[\d.]*(?:,\d{1,2})?)/g, (_, a, b) => money(a ?? b, "dólar", "dólares"));
 	s = s.replace(/€\s?(\d[\d.]*(?:,\d{1,2})?)|(\d[\d.]*(?:,\d{1,2})?)\s?€/g, (_, a, b) => money(a ?? b, "euro", "euros"));
 	s = s.replace(/(\d)\s?%/g, "$1 por cento");
+	s = splitStuckDigits(sayUnits(s), sayLetters);
 	s = s.replace(/\b(\d{1,3}(?:[.\s]\d{3})+)\b(?![,.]\d)/g, (m) => m.replace(/[.\s]/g, ""));
 	s = s.replace(/\b(\d+),(\d+)\b/g, (_, a, b: string) => `${portugueseNumber(+a)} vírgula ${b.length <= 2 && b[0] !== "0" ? portugueseNumber(+b) : digits(b)}`);
 	s = s.replace(/\b(\d+)\.(\d+)\b/g, (_, a, b: string) => `${portugueseNumber(+a)} ponto ${digits(b)}`);

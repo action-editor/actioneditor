@@ -5,6 +5,8 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { highLevelPublisher, toHighLevelPayload } from "../integrations/highlevel";
+import { postPipelineQueueItem } from "../lib/pipeline/post";
 import { queueReceiptKey, receiptIsPosted, receiptStatusFor } from "../lib/posting/idempotency";
 import { activePublishers, canPostTo, publisherFor } from "../lib/posting/publishers";
 import {
@@ -16,6 +18,7 @@ import {
 	scheduleQueueItem,
 } from "../lib/posting/queue";
 import type { CancelResult, Publisher, PublishOutcome, PublishRequest } from "../lib/posting/types";
+import { buildPlatformSettingsFromMeta } from "../lib/social/meta-llm";
 import { type FakeTables, fakeTables } from "./helpers/fake-tables";
 
 const FUTURE = "2099-01-01T12:00:00.000Z";
@@ -280,6 +283,84 @@ test("cancel closes every open post, leaves published ones alone, and reports a 
 
 	// A publisher removed from this install cannot cancel: the post counts as still live.
 	assert.deepEqual(await cancelQueueItemPosts("q1", "u1", { ...deps, publishers: [] }), { cancelled: 0, failed: 1 });
+});
+
+/** A clip of pipeline p1 with the text AI copy left on it, whose settings nobody chose. */
+function pipelineClip(item: PipelineQueueItem, db: FakeTables, publishingProfiles: unknown[]): PipelineQueueItem {
+	const social_meta = {
+		platforms: [{ platform: "youtube", title: "A title", description: "Hello.", tags: ["one"] }],
+		platform_settings: buildPlatformSettingsFromMeta([]),
+	};
+	db.tables.pipeline_configs = [{ id: "p1", user_id: "u1", generation_settings: { publishingProfiles } }];
+	Object.assign(queueRow(db), { pipeline_id: "p1", source_video_url: item.source_video_url, selected_account_ids: item.selected_account_ids, social_meta });
+	return { ...item, pipeline_id: "p1", social_meta };
+}
+const card = (accountId: string, privacyLevel: string) => ({ id: accountId, scope: "account", accountId, platform: "youtube", post: true, settings: { privacyLevel, categoryId: "" } });
+/** Who sees the post, as HighLevel is told. */
+const privacySent = (req: PublishRequest) => toHighLevelPayload(req.post, req.account.externalAccountId, req.scheduledFor).youtubePostDetails?.privacyLevel;
+
+test("an account set to Private in the pipeline's Publish settings is scheduled as private (2026-12-26: it went out public)", async () => {
+	const hl = fakePublisher("highlevel");
+	const { db, deps, item } = setup([account("a", "highlevel"), account("b", "highlevel")], [hl]);
+
+	const res = await scheduleQueueItem(pipelineClip(item, db, [card("a", "private")]), deps);
+
+	assert.equal(res.error, undefined);
+	assert.deepEqual(hl.published.map((req) => [req.account.connectionId, privacySent(req)]), [["a", "private"], ["b", "public"]]);
+});
+
+test("Post now sends the same settings as a scheduled post", async () => {
+	const sent: PublishRequest[] = [];
+	const real = highLevelPublisher.publish;
+	highLevelPublisher.publish = async (req) => {
+		sent.push(req);
+		return { state: "published", externalPostId: "hl-1" };
+	};
+	try {
+		const { db, item } = setup([account("a", "highlevel"), account("b", "highlevel")], []);
+		pipelineClip(item, db, [card("a", "unlisted")]);
+		const res = await postPipelineQueueItem("u1", "q1", db.client);
+		assert.equal(res.ok, true, JSON.stringify(res.results));
+		assert.deepEqual(sent.map((req) => [req.account.connectionId, privacySent(req)]), [["a", "unlisted"], ["b", "public"]]);
+	} finally {
+		highLevelPublisher.publish = real;
+	}
+});
+
+/** The database without an answer to one table's reads. */
+const withoutTable = (db: FakeTables, name: string) => {
+	const gone = { select: () => gone, eq: () => gone, maybeSingle: async () => ({ data: null, error: { message: "connection lost" } }) };
+	const { from } = db.client;
+	db.client.from = (table: string) => (table === name ? gone : from(table));
+};
+
+test("when the pipeline's settings cannot be read nothing is sent, and a post already scheduled stays", async () => {
+	const hl = fakePublisher("highlevel");
+	const first = setup([account("a", "highlevel")], [hl]);
+	const clip = pipelineClip(first.item, first.db, [card("a", "private")]);
+	withoutTable(first.db, "pipeline_configs");
+	const res = await scheduleQueueItem(clip, first.deps);
+	assert.match(res.error ?? "", /settings for its accounts \(privacy, post type\) could not be read, so nothing was sent/);
+	assert.equal(hl.published.length, 0);
+	assert.equal(queueRow(first.db).status, "approved");
+
+	const again = setup([account("a", "highlevel")], [hl]);
+	const live = pipelineClip(again.item, again.db, [card("a", "private")]);
+	await scheduleQueueItem(live, again.deps);
+	withoutTable(again.db, "pipeline_configs");
+	const moved = await scheduleQueueItem({ ...live, scheduled_for: LATER }, again.deps);
+	assert.match(moved.error ?? "", /The previous schedule is still in place/);
+	assert.deepEqual([hl.published.length, hl.cancelled.length], [1, 0], "the post at its first time is neither doubled nor taken down");
+	assert.equal(receipts(again.db)[0].status, "accepted");
+	assert.equal(queueRow(again.db).status, "scheduled");
+
+	const now = setup([account("a", "highlevel")], []);
+	pipelineClip(now.item, now.db, [card("a", "private")]);
+	Object.assign(queueRow(now.db), { status: "approved", scheduled_for: null });
+	withoutTable(now.db, "pipeline_configs");
+	// Its first reader of the pipeline is the avatar rule; posting's own read is what must stop it.
+	await assert.rejects(postPipelineQueueItem("u1", "q1", now.db.client), /could not be read, so nothing was sent/);
+	assert.equal(queueRow(now.db).status, "approved", "the clip waits as it did");
 });
 
 test("the registry: SOCIAL_PUBLISHERS narrows, and a row with no publisher reads as HighLevel", () => {

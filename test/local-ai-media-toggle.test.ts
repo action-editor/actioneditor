@@ -28,22 +28,18 @@ test("the preference carries localImages / localVideos, on by default, normalise
 	assert.equal(localMediaEnabled({ localImages: "off", localVideos: "on" }, "ai_video"), true);
 });
 
-test("videos: off → plate; on with WebGPU → tab; on without WebGPU → plate with a note", () => {
+test("videos: off → none, with what would make one; on → this page, whatever its graphics card", () => {
 	const off = { localImages: "off" as const, localVideos: "off" as const };
 	const on = { localImages: "on" as const, localVideos: "on" as const };
-	assert.deepEqual(localMediaDecision({ slot: "ai_video", pref: off, hasWebGPU: true, signedIn: false, boxUp: false }), {
+	assert.deepEqual(localMediaDecision({ slot: "ai_video", pref: off, signedIn: false, boxUp: false }), {
 		run: "plate",
 		note: "Turn on local AI videos, or sign in for cloud videos.",
 	});
-	assert.equal(localMediaDecision({ slot: "ai_video", pref: off, hasWebGPU: true, signedIn: true, boxUp: false }).run, "plate");
-	assert.deepEqual(localMediaDecision({ slot: "ai_video", pref: on, hasWebGPU: true, signedIn: false, boxUp: false }), { run: "tab" });
-	const noGpu = localMediaDecision({ slot: "ai_video", pref: on, hasWebGPU: false, signedIn: false, boxUp: false });
-	assert.equal(noGpu.run, "plate");
-	assert.match(noGpu.note ?? "", /WebGPU/);
-	assert.match(noGpu.note ?? "", /sign in for cloud videos/);
-	assert.deepEqual(localMediaDecision({ slot: "ai_video", pref: on, hasWebGPU: true, signedIn: true, boxUp: true }), { run: "box" });
-	assert.deepEqual(localMediaDecision({ slot: "ai_video", pref: on, hasWebGPU: true, signedIn: true, boxUp: true, forceLocal: true }), { run: "tab" }, "this device can still be asked for a video");
-	assert.equal(localMediaDecision({ slot: "ai_video", pref: on, hasWebGPU: false, signedIn: true, boxUp: false }).run, "plate");
+	assert.equal(localMediaDecision({ slot: "ai_video", pref: off, signedIn: true, boxUp: false }).run, "plate");
+	assert.deepEqual(localMediaDecision({ slot: "ai_video", pref: on, signedIn: false, boxUp: false }), { run: "tab" });
+	assert.deepEqual(localMediaDecision({ slot: "ai_video", pref: on, signedIn: true, boxUp: false }), { run: "tab" });
+	assert.deepEqual(localMediaDecision({ slot: "ai_video", pref: on, signedIn: true, boxUp: true }), { run: "box" });
+	assert.deepEqual(localMediaDecision({ slot: "ai_video", pref: on, signedIn: true, boxUp: true, forceLocal: true }), { run: "tab" }, "this device can still be asked for a video");
 });
 
 test("a picture is never made in the tab: a box when signed in and one is up, otherwise a plate, whatever the toggle says", () => {
@@ -55,15 +51,13 @@ test("a picture is never made in the tab: a box when signed in and one is up, ot
 		{ localImages: "off" as const, localVideos: "on" as const },
 	];
 	for (const pref of prefs) {
-		for (const hasWebGPU of [true, false]) {
-			for (const forceLocal of [false, true]) {
-				const ask = (signedIn: boolean, boxUp: boolean) =>
-					localMediaDecision({ slot: "ai_image", pref, hasWebGPU, signedIn, boxUp, forceLocal });
-				assert.deepEqual(ask(true, true), { run: "box" }, "forceLocal no longer keeps a picture off the box");
-				assert.deepEqual(ask(true, false), { run: "plate", note: waitNote });
-				assert.deepEqual(ask(false, false), { run: "plate", note: guestNote });
-				assert.deepEqual(ask(false, true), { run: "plate", note: guestNote }, "a guest with boxUp (a stale flag) still never routes to a box");
-			}
+		for (const forceLocal of [false, true]) {
+			const ask = (signedIn: boolean, boxUp: boolean) =>
+				localMediaDecision({ slot: "ai_image", pref, signedIn, boxUp, forceLocal });
+			assert.deepEqual(ask(true, true), { run: "box" }, "forceLocal no longer keeps a picture off the box");
+			assert.deepEqual(ask(true, false), { run: "plate", note: waitNote });
+			assert.deepEqual(ask(false, false), { run: "plate", note: guestNote });
+			assert.deepEqual(ask(false, true), { run: "plate", note: guestNote }, "a guest with boxUp (a stale flag) still never routes to a box");
 		}
 	}
 });

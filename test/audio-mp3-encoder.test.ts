@@ -44,7 +44,7 @@ test("an extension-codec export registers the encoder before choosing a codec", 
 	assert.match(EXPORT, /const EXTENSION_AUDIO_CODECS: ReadonlySet<string> = new Set\(\["mp3", "aac", "flac"\]\);/);
 	const start = EXPORT.indexOf("private async encodeAudioWithMediaBunny(");
 	assert.ok(start >= 0);
-	const body = EXPORT.slice(start, EXPORT.indexOf("private ensureAudioEncoder(", start));
+	const body = EXPORT.slice(start, EXPORT.indexOf("private async ensureAudioEncoder(", start));
 	const register = body.indexOf(
 		"if (isExtensionAudioCodec(settings.format)) {\n      await this.ensureAudioEncoder(settings.format);",
 	);
@@ -54,12 +54,14 @@ test("an extension-codec export registers the encoder before choosing a codec", 
 });
 
 test("each encoder is registered once, and only when the browser has none", () => {
-	const start = EXPORT.indexOf("private ensureAudioEncoder(codec: ExtensionAudioCodec): Promise<void> {");
+	const start = EXPORT.indexOf("private async ensureAudioEncoder(codec: ExtensionAudioCodec): Promise<void> {");
 	assert.ok(start >= 0);
 	const body = EXPORT.slice(start, EXPORT.indexOf("private encodeWav(", start));
 	assert.match(body, /this\.extensionEncoders\.get\(codec\)/, "one registration per codec");
 	assert.match(body, /if \(await canEncodeAudio\(codec\)\) return;/, "a native encoder wins");
-	for (const codec of EXTENSIONS) {
+	// Video files need AAC too, so its loader is shared (test/aac-encoder.test.ts).
+	assert.match(body, /if \(codec === "aac"\) \{\s*await ensureAacEncoder\(this\.mediabunny!\);\s*return;/);
+	for (const codec of ["mp3", "flac"]) {
 		const fn = `register${codec[0].toUpperCase()}${codec.slice(1)}Encoder`;
 		assert.match(
 			body,

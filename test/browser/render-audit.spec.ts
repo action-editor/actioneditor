@@ -257,6 +257,42 @@ test("particles reach the rendered frame", async ({ page }) => {
 	expect(withParticles.pixels[0].r).toBeGreaterThan(200);
 });
 
+test("particles are as large in the picture whatever size it is exported at", async ({ page }) => {
+	for (const scale of [0.5, 1, 1.5]) {
+		// A white disc 240 of the project's pixels across, in the middle.
+		const at = (dx: number) => ({ x: Math.round((VERTICAL.width / 2 + dx) * scale), y: Math.round((VERTICAL.height / 2) * scale) });
+		const frame = await render(page, {
+			...VERTICAL,
+			outWidth: VERTICAL.width * scale,
+			outHeight: VERTICAL.height * scale,
+			plates: [{ fill: "rgb(20, 20, 20)" }],
+			particles: true,
+			samples: [at(-100), at(100), at(-140), at(140)],
+		});
+		expect(frame.pixels.map((p) => p.r > 200), `exported at ${scale} times the project's size`).toEqual([true, true, false, false]);
+	}
+});
+
+test("confetti falls and smoke rises in the picture, as in the preview", async ({ page }) => {
+	const middle = VERTICAL.width / 2;
+	const lit = async (particleGravity: number) => {
+		const frame = await render(page, {
+			...VERTICAL,
+			plates: [{ fill: "rgb(20, 20, 20)" }],
+			particles: true,
+			particleGravity,
+			samples: [
+				{ x: middle, y: VERTICAL.height / 2 - 400 },
+				{ x: middle, y: VERTICAL.height / 2 + 400 },
+			],
+		});
+		return frame.pixels.map((p) => p.r > 200);
+	};
+	// A second after they start in the middle, pulled as the confetti and the smoke presets pull.
+	expect(await lit(1200), "pulled down").toEqual([false, true]);
+	expect(await lit(-1200), "pulled up").toEqual([true, false]);
+});
+
 test("a background track paints, and stays behind the content", async ({
 	page,
 }) => {

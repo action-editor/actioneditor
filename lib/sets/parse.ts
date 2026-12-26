@@ -84,10 +84,12 @@ export function parsePhoto(raw: unknown): SetPhoto | null {
 	const url = setMediaUrl(o?.url);
 	if (!o || !url) return null;
 	const face = isSetFace(o.face) ? (o.face as SetFace) : undefined;
+	const original = setMediaUrl(o.original);
 	return {
 		url,
 		name: typeof o.name === "string" ? o.name : undefined,
 		face,
+		...(original && original !== url ? { original } : {}),
 	};
 }
 

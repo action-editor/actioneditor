@@ -424,7 +424,7 @@ test("the routes and the dispatch call the guard before they write", () => {
 	// Every clone row is written by a file that calls the guard.
 	for (const file of ["app/api/cloned-voices/route.ts", "lib/avatar/voice.ts"]) assert.match(read(file), /assertTrainable\(/);
 	// The one place generated media is filed stamps what was made from a provider's file.
-	before("lib/mcp/persist-generated.ts", "await stampDerived(opts.supabase, {", "const enriched = enrichToolResult(opts.tool, raw);");
+	before("lib/mcp/persist-generated.ts", "await stampDerived(opts.supabase, {", "const enriched = enrichToolResult(opts.tool, raw, opts.args);");
 });
 
 // --- the label -----------------------------------------------------------------------------

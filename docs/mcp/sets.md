@@ -20,8 +20,9 @@ Do not name tools `scene_*`. Read this before `set_create` or `set_generate_room
 | `set_list` / `set_get` / `set_create` / `set_update` / `set_delete` | Library CRUD |
 | `set_share` | Account-share invite (`/set-invite/{token}`), not the buyer link |
 | `set_add_room` | `op: room \| door \| stairs \| elevator` |
+| `set_update_room` | Put photos on a room's walls, floor or ceiling (`photos: [{ url, face }]`), take them off (`removePhotos`), rename it, change its size. A photo replaces what its face showed; the rest stay. Refused while the room is being built |
 | `set_set_portal` | Link or clear a doorway (writes the reverse) |
-| `set_generate_room` | Bake one room GLB. A Clore box runs Blender when `comfy_set_cuboid` is pass. (`usedBlender` is true only after that bake). On Clore, when `comfy_image_edit` is pass, Qwen-Image-Edit flattens each uploaded wall and locks its vertical edges to the neighbors, fills any missing wall, and paints orthographic floor/ceiling surfaces. Concurrent generate on the same `roomId` is refused |
+| `set_generate_room` | Bake one room GLB. A Clore box runs Blender when `comfy_set_cuboid` is pass. (`usedBlender` is true only after that bake). On Clore, when `comfy_image_edit` is pass, Qwen-Image-Edit flattens each uploaded wall and locks its vertical edges to the neighbors, fills any missing wall, and paints orthographic floor/ceiling surfaces. Every bake draws from the photos the person gave (kept as `original` on each made wall), so a room can be baked again without wearing out. Concurrent generate on the same `roomId` is refused |
 | `set_place_object` | Place a library object or NPC avatar (metres). The buyer walk does not draw placements yet |
 | `object_bake_blender` / `object_edit_mesh` | Locked Blender recipes for **library objects** (import + named ops). Not a room editor — resize/rebake a room with `set_generate_room` |
 | `set_build_tour` | Listing **video**: one Scene3D, camera path, replaces the previous tour clips |
@@ -29,8 +30,12 @@ Do not name tools `scene_*`. Read this before `set_create` or `set_generate_room
 | `pipeline_attach_sets` | Tick sets on this pipeline. Not `pipeline_set_sets` |
 
 Photos of a listing on the agent's phone: mint `account_upload_link`. HEIC/AVIF
-and EXIF orientation are normalized to JPEG before bake. First still is `+Z`;
-extras map left / right / behind / floor.
+and EXIF orientation are normalized to JPEG before bake. `folder_browse` then
+gives each picture's `url` for `set_update_room`. Faces are `PosZ` (far wall),
+`NegZ` (near wall, the camera's side), `PosX` (right), `NegX` (left), `floor` and
+`ceiling`; a photo with no face takes the next one without a photo: far, left,
+right, behind, floor, ceiling. One photo of the far wall is enough to build a
+room, and each more makes the made-up walls truer.
 
 ## Two outputs
 

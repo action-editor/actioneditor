@@ -2,6 +2,7 @@
  * Compile a filled atomic scene into clips (tracks, starts, recipes).
  */
 
+import { dimensionsForRatio } from "@/lib/mcp/video-format";
 import { getKind, isPortraitRatio, zonesFor } from "./catalog";
 import { fitFontSize, stackLineZone } from "./fit-text";
 import { getGraphicKind } from "./graphics-catalog";
@@ -414,8 +415,10 @@ export function compileScene(
 	const zones = zonesFor(kind.slug, ratio, sourceRatio, {
 		reserveCaptionBand: sceneReservesCaptionBand(scene, opts),
 	});
-	const dimsH = opts?.canvasHeight ?? (isPortraitRatio(ratio) ? 1920 : 1080);
-	const dimsW = opts?.canvasWidth ?? (isPortraitRatio(ratio) ? 1080 : 1920);
+	// The size build-edit.ts makes the edit: a square video is 1080 wide, not 1920.
+	const dims = dimensionsForRatio(ratio, "1080p");
+	const dimsH = opts?.canvasHeight ?? dims.height;
+	const dimsW = opts?.canvasWidth ?? dims.width;
 	let duration = scene.duration ?? (kind.role === "footage" ? 8 : 5);
 	const clips: CompiledClip[] = [];
 

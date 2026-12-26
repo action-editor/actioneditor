@@ -12,7 +12,10 @@ import { OWN_MACHINE_LANGUAGE_ARG, OWN_MACHINE_LANGUAGE_TOOLS } from "@/lib/flee
 import { ownKeyAnswersTool } from "@/lib/llm/own-keys/job-gate";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { isContainerFallbackEnabled } from "@/lib/mcp/fallback-policy";
+import { parseLanguagePreference, routeLanguageToBrowser } from "@/lib/mcp/language-route";
+import { onlineDeviceCapabilities } from "@/lib/mcp/online-devices";
 import type { SupabaseService } from "@/lib/mcp/types";
+import { browserAiPreferenceField } from "@/lib/mcp/vision-tab-route";
 
 /** No cloud worker on this site and no key for the job, but the person has a machine: its own model answers. */
 export async function ownMachineModelAnswers(
@@ -30,10 +33,22 @@ export async function ownMachineModelAnswers(
 	);
 }
 
+/** An open tab of the person's that can write it, by the rule of a called job (relay.ts browserLanguageRoute). */
+async function openTabWrites(supabase: SupabaseService, userId: string, tool: string, args: Record<string, unknown>): Promise<boolean> {
+	if (hasWorkflowKeyArg(args)) return false;
+	const [devices, preference, ownKey] = await Promise.all([
+		onlineDeviceCapabilities(supabase as never, userId),
+		browserAiPreferenceField(supabase as never, userId, "languageInBrowser"),
+		ownKeyAnswersTool(supabase, userId, tool).catch(() => false),
+	]);
+	return routeLanguageToBrowser({ tool, devices, preference: parseLanguagePreference(preference), boxLive: false, ownKey }).browser;
+}
+
 /**
  * The args of a row that is queued without a call: held for the person's own machine, which is woken
- * for it. Unchanged where this site has a cloud worker, or the person has no machine: the row then
- * waits for whichever machine may take it, as it always did.
+ * for it, else left to an open tab of theirs that can write it (`__workerOnly` keeps every tab off).
+ * Unchanged where this site has a cloud worker, or nothing of theirs can write: the row then waits
+ * for whichever machine may take it, as it always did.
  */
 export async function ownMachineWritingArgs(
 	supabase: SupabaseService,
@@ -48,5 +63,8 @@ export async function ownMachineWritingArgs(
 		tool,
 		args: ownModel ? { ...args, [OWN_MACHINE_LANGUAGE_ARG]: true, __workerOnly: true } : args,
 	}).catch(() => null);
-	return held?.args ?? args;
+	if (held) return held.args;
+	if (args.__workerOnly !== true || !(await openTabWrites(supabase, userId, tool, args).catch(() => false))) return args;
+	const { __workerOnly: _machineOnly, ...open } = args;
+	return open;
 }

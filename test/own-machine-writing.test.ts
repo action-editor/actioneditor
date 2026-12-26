@@ -284,6 +284,27 @@ test("a writing job queued without a call is held for the person's own machine, 
 	}
 });
 
+test("without a machine of their own, a tab of theirs that can write gets the queued job", async () => {
+	const { ownMachineWritingArgs } = await import("../lib/mcp/own-machine-writing");
+	const GB = 1024 ** 3;
+	const ready = { isMobile: false, ready: ["llm:wllama:qwen3.5-4b"], budgetBytes: 6 * GB, loadedBytes: 3 * GB, llmBytes: 3 * GB, pressure: "ok" };
+	const row = { pipelineId: "p1", queueItemId: "q1", __background: true, __workerOnly: true };
+	const taken = async (device: Record<string, unknown> | null, tables: Record<string, Record<string, unknown>[]> = {}) => {
+		const tab = device && { user_id: "user-1", topic: null, disconnected_at: null, last_seen_at: new Date().toISOString(), recent_failures: null, capabilities: device };
+		const db = fakeTables({ device_sessions: tab ? [tab] : [], ...tables }).client as never;
+		return ownMachineWritingArgs(db, "user-1", "generate_social_meta", row);
+	};
+	const { __workerOnly: _held, ...open } = row;
+	assert.deepEqual(await taken(ready), open, "its tab may take it");
+	assert.equal(await taken({ ...ready, ready: [] }), row, "a tab with no model ready does not load one for it");
+	assert.equal(await taken(null), row, "no tab open: it waits, as before");
+	assert.equal(await taken(ready, { device_ai_preferences: [{ user_id: "user-1", updated_at: "2026-01-01", browser_ai: { languageInBrowser: "box-first" } }] }), row, "a person who said not in the tab");
+	// Their own machine goes first, a tab open or not.
+	const machine = { instance_id: SPACE, provider: "hf_space", status: "ready", enabled: true, last_seen_at: new Date().toISOString(), llm_tier: "gemma270m", image_family: "browser-editor", dedicated_user_id: "user-1" };
+	const both = await taken(ready, { own_cloud_connections: [{ user_id: "user-1", host: "hf_space", instance_id: SPACE, enabled: true }], worker_instances: [machine] });
+	assert.deepEqual([both.__instanceId, both.__workerOnly], [SPACE, true]);
+});
+
 test("the controller stops waiting at a cancel and tells the page, and never reopens a page that is up", async () => {
 	const job = { jobId: "j1", userId: "u1", tool: "generate_social_meta", args: {}, pipelineId: "p1", authorizeUrl: "https://x/worker/authorize?t=1" };
 	const seats: unknown[] = [];

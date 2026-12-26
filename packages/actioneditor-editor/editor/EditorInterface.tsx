@@ -62,6 +62,7 @@ import { getSidePanel, phoneOverlays, phoneQuickPanels, resolvePhoneSheet, shown
 import { useHiddenParts, usePanelTitle, useSidePanels } from "./use-builtin-parts";
 import { EditorTabBar } from "./EditorTabBar";
 import { EditorTourProvider } from "./EditorTourProvider";
+import { AiRecipeWatcher } from "./AiRecipeWatcher";
 import { GeneratedVideoReview } from "./GeneratedVideoReview";
 import { GeneratedVideosDropdown } from "./GeneratedVideosDropdown";
 import { InspectorPanel } from "./InspectorPanel";
@@ -1884,6 +1885,8 @@ export const EditorInterface: React.FC = () => {
 			/>
 
 			<EditorTourProvider />
+
+			<AiRecipeWatcher />
 
 			<SearchModal isOpen={activeModal === "search"} onClose={closeModal} />
 

@@ -14,9 +14,9 @@ import { postPipelineQueueItem, PipelinePostError } from "@/lib/pipeline/post";
 import { readPostingSchedule } from "@/lib/posting/schedule";
 import { loadRulesForQueueItem } from "@/lib/clip/copy-context-db";
 import { readdedNote } from "@/lib/posting/required-text-rules";
-import { type CopyTarget, hasOwnText, layerAt, type PostCopy, readCopy, resolveCopy, setLayer, writeCopy } from "@/lib/posting/copy";
+import { type CopyTarget, hasOwnBlock, layerAt, type PostCopy, readCopy, resolveCopy, setLayer, setPlatformSettings, writeCopy } from "@/lib/posting/copy";
 import { applyRulesToCopy } from "@/lib/posting/copy-rules";
-import { allPlatforms } from "@/lib/posting/platforms";
+import { allPlatforms, privacyProblem } from "@/lib/posting/platforms";
 import { normalizePlatform } from "@/lib/posting/types";
 import { normalizeTagList } from "@/lib/social/copy-text";
 import { isQueueItemPaused, queuePauseOf, withoutQueuePause } from "@/lib/pipeline/queue-pause";
@@ -533,7 +533,7 @@ export const queueTools: ToolDef[] = [
 	{
 		name: "queue_get_social_meta",
 		description:
-			"Read the saved social copy (per-platform title, description, tags, CTA + platform_settings) for a review-queue clip. Use to inspect what generate_social_meta produced or what was set manually before editing/scheduling.",
+			"Read the saved social copy (per-platform title, description, tags, CTA + platform_settings) for a review-queue clip. Use to inspect what generate_social_meta produced or what was set manually before editing/scheduling. platform_settings that came with AI copy are only a start: what the pipeline's Publish settings say for the account (privacy, post type) goes before them when the clip is posted. low_confidence: true means there was no usable speech to write from: check the text against the video, or write it with queue_set_social_meta. Auto post leaves such a clip in review.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -627,7 +627,7 @@ export const queueTools: ToolDef[] = [
 				// A new layer starts from what it shows now (Customize in the review card).
 				const shown = resolveCopy(copy, target.layer === "account" ? accountPlatform : target.layer === "platform" ? target.platform : "all", target.layer === "account" ? accountId : null);
 				const own = layerAt(copy, target);
-				const base = own && hasOwnText(own) ? own : { title: shown.title, caption: shown.caption, hashtags: shown.hashtags };
+				const base = own && hasOwnBlock(own) ? own : { title: shown.title, caption: shown.caption, hashtags: shown.hashtags };
 				const title = optString(args, "title");
 				const description = optString(args, "description");
 				next = setLayer(copy, target, {
@@ -682,7 +682,7 @@ export const queueTools: ToolDef[] = [
 	{
 		name: "queue_set_platform_settings",
 		description:
-			"Set per-post publishing options (post type, privacy, and platform toggles) for ONE platform on a review-queue clip. Merges the keys you pass into social_meta.platform_settings.<platform> — these feed straight into the GHL post payload. Only the keys you pass change.\n\nCommon keys by platform:\n- facebook/instagram: type ('post'|'story'|'reel'). instagram also: showOnFeed (bool, reels), publishViaPushNotification (bool, stories), publisherNote (string).\n- youtube: type ('video'|'short'), privacyLevel ('public'|'unlisted'|'private'), title (string), categoryId (number), defaultLanguage / defaultAudioLanguage (BCP-47 tag of the title+description / of the speech, e.g. 'es-419'; unset lets YouTube guess).\n- tiktok: privacyLevel ('PUBLIC_TO_EVERYONE'|'MUTUAL_FOLLOW_FRIENDS'|'SELF_ONLY'), enableComment/enableDuet/enableStitch (bool), videoDisclosure/promoteYourBrand/promoteOtherBrand (bool).\n- linkedin: postAsPdf (bool), pdfTitle (string).\n- pinterest: title (string), link (url), boardId (string).\n- google_business: gmbEventType ('STANDARD'|'EVENT'|'OFFER'), actionType (CTA), url (the CTA link GHL posts — required when actionType is not 'none'), title/offerTitle/startDate/endDate/couponCode/redeemOnlineUrl/termsConditions.\n\nUse queue_set_social_meta for the caption/title/tags/CTA copy itself. Requires editor access.",
+			"Set per-post publishing options (post type, privacy, and platform toggles) for ONE platform on a review-queue clip. They hold for this clip alone and beat the pipeline's Publish settings (pipeline_set_publishing_profiles) and anything set on this clip before, for one account too. Only the keys you pass change; without them the clip posts as the pipeline's settings for the account say.\n\nCommon keys by platform:\n- facebook/instagram: type ('post'|'story'|'reel'). instagram also: showOnFeed (bool, reels), publishViaPushNotification (bool, stories), publisherNote (string).\n- youtube: type ('video'|'short'), privacyLevel ('public'|'unlisted'|'private'), title (string), categoryId (number), defaultLanguage / defaultAudioLanguage (BCP-47 tag of the title+description / of the speech, e.g. 'es-419'; unset lets YouTube guess).\n- tiktok: privacyLevel ('PUBLIC_TO_EVERYONE'|'MUTUAL_FOLLOW_FRIENDS'|'SELF_ONLY'), enableComment/enableDuet/enableStitch (bool), videoDisclosure/promoteYourBrand/promoteOtherBrand (bool).\n- linkedin: postAsPdf (bool), pdfTitle (string).\n- pinterest: title (string), link (url), boardId (string).\n- google_business: gmbEventType ('STANDARD'|'EVENT'|'OFFER'), actionType (CTA), url (the CTA link GHL posts — required when actionType is not 'none'), title/offerTitle/startDate/endDate/couponCode/redeemOnlineUrl/termsConditions.\n\nUse queue_set_social_meta for the caption/title/tags/CTA copy itself. Requires editor access.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -715,20 +715,29 @@ export const queueTools: ToolDef[] = [
 			if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
 				throw new McpToolError("settings must be an object", 400);
 			}
+			const problem = privacyProblem(platform, settings as Record<string, unknown>);
+			if (problem) throw new McpToolError(problem, 400);
 			const { effectiveUserId, row } = await resolveRowActor(ctx, id, "editor");
 
 			const social = (row.social_meta as Record<string, unknown> | null) ?? {};
-			// Settings live on the platform's layer;
-			// writeCopy mirrors them into platform_settings.
-			const copy = readCopy(social, (row.clip_title as string | null) ?? null);
-			const layer = copy.platforms?.[platform] ?? {};
-			const nextSocial = writeCopy(social, {
-				...copy,
-				platforms: {
-					...(copy.platforms ?? {}),
-					[platform]: { ...layer, settings: { ...(layer.settings ?? {}), ...(settings as Record<string, unknown>) } },
-				},
-			});
+			let copy = readCopy(social, (row.clip_title as string | null) ?? null);
+			// A title is text: it goes to the platform's text, where posting looks for it.
+			const { title, ...options } = settings as Record<string, unknown>;
+			if (typeof title === "string") {
+				const target: CopyTarget = { layer: "platform", platform };
+				copy = setLayer(copy, target, { ...layerAt(copy, target), title, by: "person" });
+			}
+			if (Object.keys(options).length > 0) {
+				// The accounts this clip has settings of its own for: those on this platform follow.
+				const own = Object.keys(copy.accounts ?? {});
+				const { data: connections, error: connectionsError } = own.length
+					? await ctx.supabase.from("user_social_connections").select("id, platform").in("id", own)
+					: { data: [], error: null };
+				if (connectionsError) throw new McpToolError(connectionsError.message, 500);
+				const onPlatform = (connections ?? []).filter((c) => normalizePlatform(String(c.platform ?? "")) === platform).map((c) => String(c.id));
+				copy = setPlatformSettings(copy, platform, options, onPlatform);
+			}
+			const nextSocial = writeCopy(social, copy);
 
 			const { data, error } = await ctx.supabase
 				.from("pipeline_queue")

@@ -84,7 +84,7 @@ export async function editorAddShape(args: Record<string, unknown>) {
 			clipId,
 			shape: updated.shapeType,
 			style: {
-				fill: updated.style.fill?.color,
+				fill: updated.style.fill?.type === "none" ? "none" : updated.style.fill?.color,
 				stroke: updated.style.stroke?.color,
 				strokeWidth: updated.style.stroke?.width,
 				cornerRadius: updated.style.cornerRadius,
@@ -180,7 +180,9 @@ function shapeStyleFromArgs(
 ): Partial<ShapeStyle> {
 	const style: Record<string, unknown> = {};
 	const fill = str(args.fill);
-	if (fill) {
+	if (fill === "none" || fill === "transparent") {
+		style.fill = { type: "none", opacity: 1 };
+	} else if (fill) {
 		style.fill = {
 			...(base?.fill ?? {}),
 			type: "solid",
@@ -420,12 +422,26 @@ export async function editorAddMarker(args: Record<string, unknown>) {
 			return { ok: true, op, markerId, markerCount: s().getMarkers().length };
 		}
 
-		case "list":
+		case "list": {
+			// The beat pass keeps its own markers, hundreds for a song: times only.
+			const { beatMarkers, beatAnalysis } = s().project.timeline;
+			const times = (beats: NonNullable<typeof beatMarkers>) => beats.map((beat) => Math.round(beat.time * 1000) / 1000);
 			return {
 				ok: true,
 				op,
 				markers: [...s().getMarkers()].sort((a, b) => a.time - b.time),
+				...(beatMarkers?.length
+					? {
+							beats: {
+								bpm: beatAnalysis?.bpm,
+								confidence: beatAnalysis?.confidence,
+								times: times(beatMarkers),
+								downbeats: times(beatMarkers.filter((beat) => beat.isDownbeat)),
+							},
+						}
+					: {}),
 			};
+		}
 
 		default:
 			throw new Error(`Unknown op "${op}" for editor_add_marker`);

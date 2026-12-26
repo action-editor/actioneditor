@@ -171,6 +171,27 @@ export async function wakeSleepingSpace(
 	return "refused";
 }
 
+/** How long a pass to a private Space lasts ({@link spacePass}). */
+export const SPACE_PASS_SECONDS = 15 * 60;
+
+/**
+ * A short-lived pass to the person's own Space, or null when their sign-in cannot see it. Hugging
+ * Face answers a call to a private Space 404 unless the call says who asks, and the machine's own
+ * key already takes the Authorization header. The pass goes beside it as the cookie Hugging Face's
+ * own pages use (own-cloud-hosts.ts ownCloudHeaders), so the sign-in itself never goes to the Space.
+ */
+export async function spacePass(token: string, spaceAddress: string, fetchImpl: FetchLike = fetch): Promise<string | null> {
+	const id = await spaceIdForAddress(token, spaceAddress, fetchImpl);
+	if (!id || id === "unreachable") return null;
+	const res = await fetchImpl(`${HUB}/api/spaces/${id}/jwt?expires_in=${SPACE_PASS_SECONDS}`, {
+		headers: { authorization: `Bearer ${token}` },
+		signal: AbortSignal.timeout(20_000),
+	}).catch(() => null);
+	if (!res?.ok) return null;
+	const body = (await res.json().catch(() => null)) as { token?: unknown } | null;
+	return typeof body?.token === "string" && /^[\w.-]+$/.test(body.token) ? body.token : null;
+}
+
 /** A refusal from the Hub in a few words: its status and its own error text ("403: …"). */
 async function hubAnswer(res: Response): Promise<string> {
 	const text = (await res.text().catch(() => "")).trim();

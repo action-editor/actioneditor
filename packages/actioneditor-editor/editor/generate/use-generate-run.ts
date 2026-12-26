@@ -43,6 +43,7 @@ import {
 	expandGenerateJobs,
 	mergeLikedClipsWithRows,
 	runMergeGenerate,
+	runNeedsClipList,
 	type GenerateJob,
 	type GenerateLikedClip,
 } from "@/lib/bulk-generate/run-merge";
@@ -56,6 +57,7 @@ import {
 	type ReframeSettings,
 	type TemplateGroup,
 } from "@/lib/bulk-generate/types";
+import { clipsUnreadReason, emptyRunReason } from "@/lib/bulk-generate/empty-run";
 import type { GenerateSlot } from "@/lib/bulk-generate/generate-selection";
 import {
 	groupWantsSlideNarration,
@@ -92,6 +94,7 @@ import {
 	renderGateMessage,
 	renderGateVerdict,
 } from "@/lib/render/gate";
+import type { StoredRunInputs } from "../../services/stored-run-inputs";
 import type { EditorApiContext } from "./controls";
 import {
 	projectHasCaptions,
@@ -211,6 +214,13 @@ export type GenerateRunRequest = {
 	voiceId?: string;
 	/** Generate these imports for this run only (does not change checkboxes). */
 	importIds?: string[];
+	/**
+	 * What the pipeline holds now, read just before a run an AI app asked for. In place of the
+	 * liked clips and Auto settings this page opened the pipeline with, which may be hours old.
+	 */
+	stored?: StoredRunInputs;
+	/** A queued job's run: its videos' text and check start when the job ends (lib/pipeline/agent/finish-render.ts). */
+	queued?: boolean;
 };
 
 /** Map concrete output dimensions to a quality-tier label for MCP reporting. */
@@ -383,6 +393,8 @@ export interface GenerateRunState {
 	lastErrors: () => string[];
 	/** How the last run framed each clip's footage and why, one line per clip and size. */
 	lastFraming: () => string[];
+	/** Videos the last run set out to make: its rows and clips, once per size. */
+	lastPlanned: () => number;
 }
 
 export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
@@ -419,6 +431,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 	// the run resolves — it reads this instead.
 	const lastErrorsRef = useRef<string[]>([]);
 	const lastFramingRef = useRef<string[]>([]);
+	const lastPlannedRef = useRef(0);
 	// Per-job transcript from the caption pass, reused for the queue entry so a
 	// rendered video is not transcribed twice.
 	const transcriptsRef = useRef<
@@ -467,6 +480,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 				narrateSlides?: boolean;
 				voiceId?: string;
 				karaoke?: SubtitleSettings;
+				musicBed?: "auto" | "none";
 				clip?: GenerateLikedClip;
 			},
 		) => {
@@ -477,6 +491,8 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			// loadTemplateIntoStore skips media fetch; without blobs the exporter
 			// paints black and only text overlays show.
 			await hydrateProjectMediaBlobs({ onProgress: onPhase });
+			// A picture or scene that finished after the template was saved is drawn, not its empty block.
+			await (await import("../../services/ai-recipe-jobs")).landFinishedAiRecipes();
 
 			const karaoke: SubtitleSettings = {
 				...DEFAULT_SUBTITLE_SETTINGS,
@@ -549,7 +565,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 					// A voice alone over still slides sounds thin. Unless the user said
 					// no music or the template brought its own soundtrack, a calm
 					// library track goes under the whole video, ducked under the voice.
-					if (voiceTrackId && musicBed !== "none") {
+					if (voiceTrackId && (narrate.musicBed ?? musicBed) !== "none") {
 						try {
 							const { addMusicBed, projectHasMusic } = await import("./music-bed");
 							if (!(await projectHasMusic(voiceTrackId))) {
@@ -710,7 +726,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 							: null,
 			};
 		},
-		[fullCtx, ratios, agentKaraoke, agentNarrateSlides, transcribeVideo],
+		[fullCtx, ratios, agentKaraoke, agentNarrateSlides, musicBed, transcribeVideo],
 	);
 
 	/**
@@ -842,6 +858,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 	const addToReviewQueue = useCallback(
 		async (
 			r: RenderedVideoResult,
+			queued: boolean,
 		): Promise<{ queueItemId?: string; durationSec: number }> => {
 			if (!pipelineId) return { durationSec: 0 };
 			if (deviceQueue) {
@@ -902,6 +919,8 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 				body: JSON.stringify({
 					pipelineId,
 					status: "reviewing",
+					// No job ends after a press of Generate: the save starts what follows, where the pipeline posts by itself.
+					...(queued ? {} : { followUp: true }),
 					sourceVideoUrl: r.videoUrl,
 					sourceVideoName: pipelineName || "Bulk Generate",
 					trimmedVideoUrl: r.videoUrl,
@@ -969,7 +988,21 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			range?: GenerateRunRequest,
 			report?: McpProgress,
 		): Promise<ProducedVideo[]> => {
-			if (!ctx || generating) return [];
+			lastPlannedRef.current = 0;
+			// Only for the caller: the page itself is showing the run that is going on.
+			if (generating) {
+				lastErrorsRef.current = ["Another run of this pipeline is going on in this page, so this one was not started. Run it again when that one ends."];
+				return [];
+			}
+			if (!ctx) {
+				const notOpen = "Open a template in the editor first";
+				setErrors([notOpen]);
+				lastErrorsRef.current = [notOpen];
+				return [];
+			}
+			// What the caller read just now, else what this page holds.
+			const clipsNow = range?.stored?.liked.clips ?? likedClips;
+			const agentNow = range?.stored?.agent;
 			if (!isWebCodecsSupported()) {
 				setErrors([WEBCODECS_UNSUPPORTED_MESSAGE]);
 				lastErrorsRef.current = [WEBCODECS_UNSUPPORTED_MESSAGE];
@@ -1132,7 +1165,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 				});
 				if (notSaved) throw new Error(notSaved);
 				const palette = await Promise.all(
-					toGenerateClips(likedClips).map(async (clip) => {
+					toGenerateClips(clipsNow).map(async (clip) => {
 						const sourceUrl = await resolveLikedClipSourceUrl(clip);
 						// Stretches joined in from other files play from their own URLs.
 						const spans = clip.spans
@@ -1148,14 +1181,17 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 					}),
 				);
 
+				const clipMatchOf = (t: GroupTarget) =>
+					t.group.clipMatch ?? (t.group.id === focused.id ? config.clipMatch : undefined);
+				const unread = range?.stored?.liked.unread;
+				if (unread && targets.some((t) => runNeedsClipList(t.mergeData, clipMatchOf(t), mergeLikedClipsWithRows(palette, t.mergeData)))) {
+					throw new Error(clipsUnreadReason(unread));
+				}
+				const rowsByGroup: number[] = [];
 				const groupTotals = targets.map((t) => {
 					const clips = mergeLikedClipsWithRows(palette, t.mergeData);
-					const jobsForGroup = expandGenerateJobs(
-						t.mergeData,
-						t.group.clipMatch ??
-							(t.group.id === focused.id ? config.clipMatch : undefined),
-						clips,
-					);
+					const jobsForGroup = expandGenerateJobs(t.mergeData, clipMatchOf(t), clips);
+					rowsByGroup.push(jobsForGroup.length);
 					const from = t.jobRange?.from ?? 1;
 					const to = t.jobRange?.to ?? jobsForGroup.length;
 					const jobSlice =
@@ -1166,6 +1202,20 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 				});
 				const grandTotal = groupTotals.reduce((a, b) => a + b, 0);
 				progressTotal = Math.max(1, grandTotal);
+				lastPlannedRef.current = grandTotal;
+				if (grandTotal === 0) {
+					const match = clipMatchOf(targets[0]);
+					throw new Error(
+						emptyRunReason({
+							perClip: match?.expand === "clips×rows",
+							rows: rowsByGroup[0],
+							range: targets[0].jobRange,
+							chosen: match?.clipIds,
+							liked: palette,
+							sources: range?.stored?.liked,
+						}),
+					);
+				}
 				let finishedOffset = 0;
 
 				for (let i = 0; i < targets.length; i++) {
@@ -1194,9 +1244,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 						templatesByRatio,
 						ratios: targetRatios,
 						mergeData: groupMerge,
-						clipMatch:
-							group.clipMatch ??
-							(group.id === focused.id ? config.clipMatch : undefined),
+						clipMatch: clipMatchOf(target),
 						likedClips: groupClips,
 						onRowAiUpdated: (row) => {
 							useMergeDataStore.getState().patchRow(row.id, row);
@@ -1277,9 +1325,10 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 									{
 										group,
 										values,
-										narrateSlides: range?.narrateSlides,
+										narrateSlides: range?.narrateSlides ?? agentNow?.narrateSlides,
 										voiceId: range?.voiceId,
-										karaoke: agentKaraoke,
+										karaoke: agentNow?.karaoke ?? agentKaraoke,
+										musicBed: agentNow?.musicBed,
 										clip: job.clip,
 									},
 									{
@@ -1336,7 +1385,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 									}
 								}
 								try {
-									const q = await addToReviewQueue(rendered);
+									const q = await addToReviewQueue(rendered, range?.queued === true);
 									produced.push({
 										title: label,
 										videoUrl,
@@ -1442,5 +1491,6 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 		run,
 		lastErrors: () => lastErrorsRef.current,
 		lastFraming: () => lastFramingRef.current,
+		lastPlanned: () => lastPlannedRef.current,
 	};
 }

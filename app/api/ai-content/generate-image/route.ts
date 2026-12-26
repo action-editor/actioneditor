@@ -86,6 +86,7 @@ export async function POST(request: AppRequest) {
 			folderId: body.folderId,
 			saveTo: body.saveTo,
 			removeBackground: body.removeBackground === true,
+			landsOnClip: body.landsOnClip === true,
 		});
 		return withTrialNote(gateRequest, Response.json(result));
 	} catch (e) {

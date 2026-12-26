@@ -219,11 +219,17 @@ export class WllamaBackend implements LLMBackend {
 			// goes quiet. A load with no progress for LOAD_STALL_MS is ended here
 			// with the reason, so nothing sits on "loading" for good.
 			const watch = createStallWatch(Date.now());
-			const watchTimer = setInterval(() => {
-				if (!watch.stalled(Date.now())) return;
+			// Over, one way or the other. A stop ends the load alone: the job that brought the model in
+			// can be cancelled long after, with the model in use by others.
+			const settle = () => {
 				clearInterval(watchTimer);
+				signal?.removeEventListener("abort", onAbort);
 				this.worker?.removeEventListener("message", handler);
 				this.worker?.removeEventListener("error", errorHandler);
+			};
+			const watchTimer = setInterval(() => {
+				if (!watch.stalled(Date.now())) return;
+				settle();
 				this.worker?.terminate();
 				this.worker = null;
 				reject(new Error(loadStallMessage(modelEntry?.label, modelEntry?.sizeLabel)));
@@ -234,16 +240,12 @@ export class WllamaBackend implements LLMBackend {
 					watch.progress(progress, message, Date.now());
 					onProgress?.(progress, message);
 				} else if (type === "init-done") {
-					clearInterval(watchTimer);
-					this.worker!.removeEventListener("message", handler);
-					this.worker!.removeEventListener("error", errorHandler);
+					settle();
 					this.loadedModelId = modelId;
 					onProgress?.(1, "Model ready");
 					resolve();
 				} else if (type === "error") {
-					clearInterval(watchTimer);
-					this.worker!.removeEventListener("message", handler);
-					this.worker!.removeEventListener("error", errorHandler);
+					settle();
 					if (e.data.stack) {
 						console.error("[wllama] Worker init error:", e.data.stack);
 					}
@@ -254,30 +256,24 @@ export class WllamaBackend implements LLMBackend {
 			// Catch Worker-level errors (script 404, CSP block, syntax error)
 			// Without this, the init promise would hang forever.
 			const errorHandler = (e: ErrorEvent) => {
-				clearInterval(watchTimer);
-				this.worker!.removeEventListener("message", handler);
-				this.worker!.removeEventListener("error", errorHandler);
+				settle();
 				reject(new Error(`wllama worker failed to load: ${e.message || "unknown error"}`));
+			};
+			const onAbort = () => {
+				settle();
+				// The download is inside the worker; ending the worker ends it.
+				this.worker?.terminate();
+				this.worker = null;
+				reject(new Error("Stopped"));
 			};
 
 			this.worker!.addEventListener("message", handler);
 			this.worker!.addEventListener("error", errorHandler);
-			if (signal) {
-				const onAbort = () => {
-					clearInterval(watchTimer);
-					this.worker?.removeEventListener("message", handler);
-					this.worker?.removeEventListener("error", errorHandler);
-					// The download is inside the worker; ending the worker ends it.
-					this.worker?.terminate();
-					this.worker = null;
-					reject(new Error("Stopped"));
-				};
-				if (signal.aborted) {
-					onAbort();
-					return;
-				}
-				signal.addEventListener("abort", onAbort, { once: true });
+			if (signal?.aborted) {
+				onAbort();
+				return;
 			}
+			signal?.addEventListener("abort", onAbort, { once: true });
 			this.worker!.postMessage({
 				type: "init",
 				wasmPath: assetUrl("/wllama/wllama.wasm"),
@@ -316,7 +312,13 @@ export class WllamaBackend implements LLMBackend {
 			const worker = this.worker!;
 			const settle = () => {
 				worker.removeEventListener("message", handler);
+				options?.signal?.removeEventListener("abort", onAbort);
 				this.pending.delete(requestId);
+			};
+			const onAbort = () => {
+				settle();
+				worker.postMessage({ type: "abort", requestId });
+				reject(new Error("Stopped"));
 			};
 			const handler = (e: MessageEvent) => {
 				if (e.data.requestId !== requestId) return;
@@ -336,18 +338,11 @@ export class WllamaBackend implements LLMBackend {
 				settle();
 				reject(err);
 			});
-			if (options?.signal) {
-				const onAbort = () => {
-					settle();
-					worker.postMessage({ type: "abort", requestId });
-					reject(new Error("Stopped"));
-				};
-				if (options.signal.aborted) {
-					onAbort();
-					return;
-				}
-				options.signal.addEventListener("abort", onAbort, { once: true });
+			if (options?.signal?.aborted) {
+				onAbort();
+				return;
 			}
+			options?.signal?.addEventListener("abort", onAbort, { once: true });
 
 			worker.addEventListener("message", handler);
 			const images = options?.images?.filter((b) => b.byteLength > 0) ?? [];

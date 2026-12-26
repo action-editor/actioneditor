@@ -81,6 +81,13 @@ const SECOND_PERSON_WEIGHT = 0.4;
 const SECOND_PERSON_SEEN = 0.5;
 /** A face seen on fewer than this share of a shot's samples is a detector slip, when another is seen more. */
 const STEADY_SEEN = 0.3;
+/** ... unless it is a large one, found surely, now and then through at least half of the shot: somebody mostly turned away. */
+const FRONT_SEEN = 0.1;
+const FRONT_SEEN_SAMPLES = 3;
+const FRONT_CONFIDENCE = 0.7;
+const FRONT_SPREAD = 0.5;
+/** A face with less than this share of the area of the one in front is somebody in the background. */
+const BACKGROUND_AREA = 0.4;
 
 /** Mean difference of two brightness thumbnails, 0 to 1. */
 export function frameDifference(a: Uint8Array, b: Uint8Array): number {
@@ -152,7 +159,7 @@ function unionBox(a: ShotBox, b: ShotBox): ShotBox {
 }
 
 type TrackPoint = { frame: number; box: ShotBox };
-type Track = { points: TrackPoint[]; weight: number };
+type Track = { points: TrackPoint[]; weight: number; confidence: number[] };
 
 /** The faces of one shot's samples joined into people, the heaviest first. */
 function tracksOf(samples: ReadonlyArray<{ frame: number; faces: readonly ShotFace[] }>): Track[] {
@@ -178,9 +185,10 @@ function tracksOf(samples: ReadonlyArray<{ frame: number; faces: readonly ShotFa
       if (best) {
         best.points.push({ frame: sample.frame, box });
         best.weight += weight;
+        best.confidence.push(face.confidence);
         taken.add(best);
       } else {
-        const made = { points: [{ frame: sample.frame, box }], weight };
+        const made = { points: [{ frame: sample.frame, box }], weight, confidence: [face.confidence] };
         tracks.push(made);
         taken.add(made);
       }
@@ -196,6 +204,26 @@ function medianBox(points: readonly TrackPoint[]): ShotBox {
     width: median(points.map((p) => p.box.width)),
     height: median(points.map((p) => p.box.height)),
   };
+}
+
+/**
+ * The people a shot is of, the heaviest first. A small face behind the main person is found on every
+ * sample while theirs is missed each time they look down or turn: it is still their shot.
+ */
+function peopleIn(tracks: readonly Track[], samples: number, frames: number): Track[] {
+  const size = (t: Track) => area(medianBox(t.points));
+  const steady = tracks.filter((t) => t.points.length >= Math.max(1, samples * STEADY_SEEN));
+  const people = steady.length ? steady : tracks.slice(0, 1);
+  const inFront = tracks.filter(
+    (t) =>
+      t.points.length >= Math.max(FRONT_SEEN_SAMPLES, samples * FRONT_SEEN) &&
+      median(t.confidence) >= FRONT_CONFIDENCE &&
+      t.points[t.points.length - 1].frame - t.points[0].frame >= frames * FRONT_SPREAD,
+  );
+  const largest = Math.max(0, ...inFront.map(size));
+  const background = (t: Track) => size(t) < largest * BACKGROUND_AREA;
+  if (!people.some(background)) return people;
+  return tracks.filter((t) => (people.includes(t) || inFront.includes(t)) && !background(t));
 }
 
 /** A track's box on a frame: between two points it slides, past its ends it holds. */
@@ -363,8 +391,7 @@ export function planShots(input: PlanShotsInput): ShotPlan {
       source = "talking";
       mode = "whole";
     } else if (tracks.length) {
-      const steady = tracks.filter((t) => t.points.length >= Math.max(1, inShot.length * STEADY_SEEN));
-      const people = steady.length ? steady : tracks.slice(0, 1);
+      const people = peopleIn(tracks, inShot.length, endFrame - startFrame);
       const first = people[0];
       const second = people[1];
       const two =

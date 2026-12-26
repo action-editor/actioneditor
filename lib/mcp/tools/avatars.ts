@@ -61,6 +61,7 @@ import {
 	optString,
 } from "../types";
 import { revokeOrThrow, shareMcpError } from "@/lib/mcp/share-errors";
+import { sessionIdProp } from "./editor/shared";
 import { SHARE_SPECS } from "@/lib/share/revoke";
 
 async function assertEditor(ctx: McpToolContext, pipelineId: string) {
@@ -1358,7 +1359,7 @@ export const avatarTools: ToolDef[] = [
 		longRunning: true,
 		inputSchema: {
 			type: "object",
-			properties: { generationId: { type: "string" } },
+			properties: { generationId: { type: "string" }, sessionId: sessionIdProp },
 			required: ["generationId"],
 		},
 		outputSchema: {

@@ -1,7 +1,7 @@
 /**
  * A few tables in memory behind the parts of the Supabase client core posting
- * uses: select / insert / update / delete with eq, neq, in, lt, or, order,
- * limit, single and maybeSingle, and a head count. Unique columns are
+ * uses: select / insert / update / delete with eq, neq, in, is, not (null), lt, gte, or,
+ * contains, order, limit, range, single and maybeSingle, and a head count. Unique columns are
  * enforced, since a receipt's idempotency key is what stops a double post.
  */
 import { randomUUID } from "node:crypto";
@@ -23,6 +23,8 @@ function orFilter(expr: string): Filter {
 		const [col, op, ...rest] = part.split(".");
 		const value = rest.join(".");
 		if (op === "is" && value === "null") return (row: Row) => row[col] == null;
+		if (op === "eq") return (row: Row) => String(row[col]) === value;
+		if (op === "neq") return (row: Row) => row[col] != null && String(row[col]) !== value;
 		if (op === "lt") return (row: Row) => row[col] != null && String(row[col]) < value;
 		if (op === "gt") return (row: Row) => row[col] != null && String(row[col]) > value;
 		if (op === "lte") return (row: Row) => row[col] != null && String(row[col]) <= value;
@@ -41,6 +43,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	private wantCount = false;
 	private orderBy: { col: string; asc: boolean } | null = null;
 	private max: number | null = null;
+	private from: number | null = null;
 
 	constructor(
 		private db: FakeTables,
@@ -60,10 +63,22 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	neq(col: string, value: unknown) { this.filters.push((r) => r[col] !== value); return this; }
 	in(col: string, values: unknown[]) { this.filters.push((r) => values.includes(r[col])); return this; }
 	lt(col: string, value: string) { this.filters.push((r) => r[col] != null && String(r[col]) < value); return this; }
+	gte(col: string, value: string) { this.filters.push((r) => r[col] != null && String(r[col]) >= value); return this; }
+	is(col: string, value: null) { this.filters.push((r) => (r[col] ?? null) === value); return this; }
+	not(col: string, op: string, value: null) {
+		if (op !== "is" || value !== null) throw new Error(`fake-tables: unsupported not("${col}", "${op}")`);
+		this.filters.push((r) => r[col] != null);
+		return this;
+	}
+	contains(col: string, part: Row) {
+		this.filters.push((r) => Object.entries(part).every(([key, value]) => (r[col] as Row | null)?.[key] === value));
+		return this;
+	}
 	gt(col: string, value: string) { this.filters.push((r) => r[col] != null && String(r[col]) > value); return this; }
 	or(expr: string) { this.filters.push(orFilter(expr)); return this; }
 	order(col: string, opts?: { ascending?: boolean }) { this.orderBy = { col, asc: opts?.ascending !== false }; return this; }
 	limit(n: number) { this.max = n; return this; }
+	range(first: number, last: number) { this.from = first; this.max = last - first + 1; return this; }
 	single() { this.one = "single"; return this; }
 	maybeSingle() { this.one = "maybe"; return this; }
 
@@ -98,8 +113,9 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 			const { col, asc } = this.orderBy;
 			out = [...out].sort((a, b) => (String(a[col]) < String(b[col]) ? -1 : 1) * (asc ? 1 : -1));
 		}
+		const count = this.wantCount ? (this.from != null ? out.length : Math.min(out.length, this.max ?? out.length)) : undefined;
+		if (this.from != null) out = out.slice(this.from);
 		if (this.max != null) out = out.slice(0, this.max);
-		const count = this.wantCount ? out.length : undefined;
 		if (this.head) return { data: null, error: null, count };
 		if (this.op !== "select" && !this.returning) return { data: null, error: null, count };
 		const copies = out.map((r) => ({ ...r }));

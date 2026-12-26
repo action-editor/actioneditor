@@ -348,13 +348,13 @@ export async function videoSeconds(file: File): Promise<number> {
 	}
 }
 
-async function isPortrait(file: File | undefined): Promise<boolean | undefined> {
+async function pictureSize(file: File | undefined): Promise<{ width: number; height: number } | undefined> {
 	if (!file || typeof createImageBitmap !== "function") return undefined;
 	try {
 		const bitmap = await createImageBitmap(file);
-		const portrait = bitmap.height > bitmap.width;
+		const { width, height } = bitmap;
 		bitmap.close();
-		return portrait;
+		return { width, height };
 	} catch {
 		return undefined;
 	}
@@ -508,6 +508,8 @@ async function runOneStudioJob(
 		model: typeof values.model === "string" ? values.model : undefined,
 		width: Number(values.width) || undefined,
 		height: Number(values.height) || undefined,
+		ratio: typeof values.ratio === "string" ? values.ratio : undefined,
+		orientation: typeof values.orientation === "string" ? values.orientation : undefined,
 		endImage: values.endImage instanceof File,
 		removeBackground: values.removeBackground === true,
 		seconds: Number(values.durationSec) || (sourceVideo ? await videoSeconds(sourceVideo) : 0) || undefined,
@@ -582,7 +584,7 @@ async function runOneStudioJob(
 			images: names.slice(0, pictures.length),
 			video: sourceVideo ? names[pictures.length] : undefined,
 			audio: speech ? names[pictures.length + (sourceVideo ? 1 : 0)] : undefined,
-			portrait: kindName.startsWith("image") || kindName === "upscale" ? undefined : await isPortrait(pictures[0]),
+			picture: kindName.startsWith("image") || kindName === "upscale" ? undefined : await pictureSize(pictures[0]),
 		});
 		// A connection kept in this browser: the tab names the bucket (our server does it for the account's).
 		const deviceBucket =

@@ -32,8 +32,13 @@ export interface LocalSceneHopJob {
 
 type Listener = () => void;
 
+/** How a local hop ended: its video is on the clip, or why it is not. */
+export type LocalSceneHopOutcome = { ok: true } | { ok: false; error: string };
+
 const jobs = new Map<string, LocalSceneHopJob>();
 const controllers = new Map<string, AbortController>();
+/** What each job under way will answer, for whoever asks for the same hop meanwhile. */
+const outcomes = new Map<string, Promise<LocalSceneHopOutcome>>();
 const listeners = new Set<Listener>();
 
 function emit(): void {
@@ -70,25 +75,41 @@ async function resolveStartStill(url: string | undefined): Promise<Blob> {
 			"Local motion animates a still, so this segment needs a start still.",
 		);
 	}
-	const res = await fetch(src, { credentials: "omit" });
-	if (!res.ok) {
-		throw new Error(`Could not fetch the start still (${res.status})`);
+	try {
+		// Also a picture kept in this browser (`local://`), as a guest's avatars and objects are.
+		const { blobOfMediaUrl } = await import("./local-storylines");
+		return await blobOfMediaUrl(src);
+	} catch (err) {
+		throw new Error(
+			`The start still could not be read: ${err instanceof Error ? err.message : String(err)}`,
+		);
 	}
-	return await res.blob();
 }
 
 /**
  * Render one local hop and land the WebM on its clip.
  *
- * Resolves when the job is over either way; the caller does not need the result,
- * because everything it produces is written to the clip and the recipe.
+ * Resolves when the job is over either way. Everything it produces is written to
+ * the clip and the recipe, and a person is told by a toast; the answer is for a
+ * tool, whose caller sees neither.
  */
-export async function startLocalSceneHopJob(
+export function startLocalSceneHopJob(
 	sceneId: string,
 	clipId: string,
-): Promise<void> {
-	if (jobs.has(clipId)) return;
+): Promise<LocalSceneHopOutcome> {
+	const underWay = outcomes.get(clipId);
+	if (underWay) return underWay;
+	const outcome = drawLocalSceneHop(sceneId, clipId).finally(() =>
+		outcomes.delete(clipId),
+	);
+	outcomes.set(clipId, outcome);
+	return outcome;
+}
 
+async function drawLocalSceneHop(
+	sceneId: string,
+	clipId: string,
+): Promise<LocalSceneHopOutcome> {
 	const scene = readAiRecipes().aiScenes[sceneId];
 	const segment = scene?.segments.find((s) => s.clipId === clipId);
 	if (!scene || !segment) throw new Error("Segment not found");
@@ -131,7 +152,7 @@ export async function startLocalSceneHopJob(
 			// recipe editable rather than marking it broken.
 			if (/abort/i.test(res.message)) {
 				patchAiSceneSegment(sceneId, clipId, { status: "idle" });
-				return;
+				return { ok: false, error: "it was stopped" };
 			}
 			throw new Error(res.message);
 		}
@@ -148,10 +169,12 @@ export async function startLocalSceneHopJob(
 				? libraryTextText("localMotion.cameraMoveBody", { move: res.cameraMove, frames: plan.frames, fps: plan.fps })
 				: libraryTextText("localMotion.driftBody", { frames: plan.frames, fps: plan.fps }),
 		);
+		return { ok: true };
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
 		patchAiSceneSegment(sceneId, clipId, { status: "error" });
 		toast.error(libraryTextText("localMotion.failed"), message);
+		return { ok: false, error: message };
 	} finally {
 		clearJob(clipId);
 	}

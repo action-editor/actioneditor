@@ -101,6 +101,7 @@ import { EDITOR_REALM_PRESENCE_TOPIC } from "@/lib/editor/realm-presence";
 import { visionBatchOf } from "@/lib/source/vision/batch";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { onlineDeviceCapabilities } from "./online-devices";
+import { studioSessionStamps } from "./studio-session";
 import { tabVisionFallbackEligible } from "./vision-fallback";
 import { browserAiPreferenceField, browserAiPreferenceFields, lacksCloudCompute, tabVisionArgs } from "./vision-tab-route";
 import {
@@ -1492,9 +1493,13 @@ async function studioOnOwnMachine(
 	const { __tabOnly: _tab, ...rest } = args;
 	console.log(`[mcp] ${opts.tool} is sent to the person's Hugging Face from their own cloud machine: no tab of theirs is open`);
 	const generation = OWN_MACHINE_STUDIO_GEN_TOOLS.includes(opts.tool);
+	// A clip made for an edit goes in that edit: the page that holds it runs the job (lib/mcp/studio-session.ts).
+	const edit = generation
+		? await studioSessionStamps({ supabase, userId: opts.userId, mcpClientId: opts.mcpClientId ?? null, tool: opts.tool, args: rest })
+		: null;
 	return {
 		...opts,
-		args: { ...rest, [RUN_ON_ARG]: "hf", [OWN_MACHINE_STUDIO_ARG]: true, __workerOnly: true },
+		args: { ...rest, ...edit, [RUN_ON_ARG]: "hf", [OWN_MACHINE_STUDIO_ARG]: true, __workerOnly: true },
 		// The machine may first have to wake, and the studio queues behind other people's jobs.
 		...(generation
 			? { idleTimeoutMs: Math.max(opts.idleTimeoutMs ?? 0, 20 * 60_000), hardCapMs: Math.max(opts.hardCapMs ?? 0, 90 * 60_000) }

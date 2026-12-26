@@ -34,6 +34,8 @@ export interface SetPhoto {
 	url: string;
 	name?: string;
 	face?: SetFace;
+	/** The person's own photo a bake made this picture from. The next bake draws from it, never from a picture made before (room-walls.ts roomSources). */
+	original?: string;
 }
 
 export interface SetPortal {

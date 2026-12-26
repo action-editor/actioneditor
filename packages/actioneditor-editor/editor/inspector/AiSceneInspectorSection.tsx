@@ -45,6 +45,7 @@ import {
 	resolveLocalMotion,
 } from "@/lib/ai-scene/local-motion";
 import type { AiSceneExt, AiSceneSegment } from "@/lib/editor/extensions";
+import { landFinishedAiRecipes } from "../../services/ai-recipe-jobs";
 import {
 	addAiSceneHop,
 	deleteAiScene,
@@ -429,6 +430,10 @@ const SegmentEditor: React.FC<{
 	const [busy, setBusy] = useState(false);
 	const [jobId, setJobId] = useState<string | null>(segment.jobId ?? null);
 	const progress = useMcpJobProgress(jobId, { typicalMs: 4 * 60_000 });
+	// A part that waited for the one before it names its job once that has started.
+	useEffect(() => {
+		if (segment.status === "pending" && segment.jobId) setJobId(segment.jobId);
+	}, [segment.status, segment.jobId]);
 	const cancelCloud = () => {
 		const id = jobId;
 		setJobId(null);
@@ -455,6 +460,8 @@ const SegmentEditor: React.FC<{
 		void (async () => {
 			try {
 				await syncAiSceneFromGeneration(sceneId);
+				// What the generation does not say, the job does: that it failed, or a video written down nowhere else.
+				await landFinishedAiRecipes();
 				onGenerated();
 			} catch (e) {
 				toast.error(

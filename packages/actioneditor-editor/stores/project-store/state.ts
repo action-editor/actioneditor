@@ -617,6 +617,7 @@ export interface ProjectState {
     clipId: string,
     updates: Partial<Omit<LottieClip, "id" | "type">>,
   ) => LottieClip | null;
+  getLottieClip: (clipId: string) => LottieClip | undefined;
   deleteLottieClip: (clipId: string) => boolean;
   /**
    * Places a clip of a registered clip kind on a
@@ -642,6 +643,7 @@ export interface ProjectState {
       data?: Record<string, unknown>;
     },
   ) => PluginClip | null;
+  getPluginClip: (clipId: string) => PluginClip | undefined;
   deletePluginClip: (clipId: string) => boolean;
   deleteTextClip: (clipId: string) => boolean;
 

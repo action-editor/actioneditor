@@ -8,19 +8,24 @@
  * Browser-safe.
  */
 
-const running: string[] = [];
+const running: { id: string; tool?: string }[] = [];
 
-export async function withRelayJob<T>(jobId: string, run: () => Promise<T>): Promise<T> {
-	running.push(jobId);
+export async function withRelayJob<T>(jobId: string, run: () => Promise<T>, tool?: string): Promise<T> {
+	const job = { id: jobId, tool };
+	running.push(job);
 	try {
 		return await run();
 	} finally {
-		const i = running.lastIndexOf(jobId);
-		if (i >= 0) running.splice(i, 1);
+		running.splice(running.indexOf(job), 1);
 	}
+}
+
+/** Whether a queued job of such a tool runs in this page now. */
+export function relayJobRuns(isTool: (tool: string) => boolean): boolean {
+	return running.some((job) => job.tool !== undefined && isTool(job.tool));
 }
 
 /** The job the current handler runs, or null outside a queued job (a direct call in the editor). */
 export function currentRelayJobId(): string | null {
-	return running.length ? running[running.length - 1] : null;
+	return running.length ? running[running.length - 1].id : null;
 }

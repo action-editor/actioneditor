@@ -214,6 +214,37 @@ export function mediaCanvasBox(args: {
 
 type FitBoxPlacementMode = Parameters<typeof fitBoxPlacement>[1];
 
+/**
+ * Where a point of the picture (its own pixels) lands on the canvas, in canvas pixels, and how many
+ * canvas pixels one of the picture's covers there: what the preview and the export draw for this
+ * transform, with its fit, crop, zoom and turn. What follows an object in the footage is placed here.
+ */
+export function pictureToCanvas(
+  t: DrawnMediaTransform & { rotation?: number },
+  source: { width: number; height: number },
+  canvas: { width: number; height: number },
+  canvasFit: CanvasFit,
+  point: { x: number; y: number },
+): { x: number; y: number; scale: number } {
+  const kept = croppedSourceRect(t.crop, source);
+  const size = { width: kept.sw, height: kept.sh };
+  // Outside a box a crop is contained, whatever the clip's fit.
+  const placed = t.fitBox
+    ? fitBoxPlacement(t.fitBox, t.fitMode, size, canvas)
+    : {
+        box: { x: 0, y: 0, w: canvas.width, h: canvas.height },
+        ...canvasFitSize(t.crop ? "contain" : canvasFit, size, canvas),
+      };
+  const x = ((point.x - kept.sx) / kept.sw - (t.anchor?.x ?? 0.5)) * placed.drawW * t.scale.x;
+  const y = ((point.y - kept.sy) / kept.sh - (t.anchor?.y ?? 0.5)) * placed.drawH * t.scale.y;
+  const turn = ((t.rotation ?? 0) * Math.PI) / 180;
+  return {
+    x: placed.box.x + placed.box.w / 2 + t.position.x + x * Math.cos(turn) - y * Math.sin(turn),
+    y: placed.box.y + placed.box.h / 2 + t.position.y + x * Math.sin(turn) + y * Math.cos(turn),
+    scale: (placed.drawW / kept.sw) * Math.abs(t.scale.x),
+  };
+}
+
 /** What `drawnMediaBox` reads off a clip's transform. */
 export interface DrawnMediaTransform {
   position: { x: number; y: number };

@@ -7,6 +7,7 @@ import {
 	runsFromSpecs,
 } from "@actioneditor/core/text/styled-runs";
 import type {
+	AspectRatioPreset,
 	LUTData,
 	Mask,
 	MaskEngine,
@@ -36,6 +37,7 @@ import {
 import {
 	type ProjectStore,
 	type Report,
+	classifyClip,
 	getStoreForMutation,
 	noop,
 	withTimeout,
@@ -51,6 +53,14 @@ import { requireClipTrack } from "./timeline";
 const VIDEO_LOAD_TIMEOUT_MS = 60_000;
 
 // ── styling: text, effects, masks, crop ──────────────────────────────────────
+
+/** Effects, masks and a crop are not drawn on a Lottie or a clip-kind clip (a countdown). */
+async function requireStyledClip(store: ProjectStore, clipId: string): Promise<void> {
+	await requireClipTrack(store, clipId);
+	const kind = classifyClip(store, clipId);
+	if (kind === "lottie" || kind === "plugin")
+		throw new Error(`"${clipId}" is a ${kind} clip: effects, masks and crop are not drawn on it.`);
+}
 
 /**
  * Restyle an existing text clip.
@@ -237,7 +247,7 @@ async function warmEffectsBridge(store: ProjectStore): Promise<void> {
 export async function editorSetEffects(args: Record<string, unknown>) {
 	const store = await getStoreForMutation();
 	const clipId = requireStr(args.clipId, "clipId", "editor_set_effects");
-	await requireClipTrack(store, clipId);
+	await requireStyledClip(store, clipId);
 	await warmEffectsBridge(store);
 
 	const s = () => store.getState();
@@ -504,7 +514,7 @@ export async function editorSetMask(args: Record<string, unknown>) {
 	switch (op) {
 		case "add": {
 			const clipId = requireStr(args.clipId, "clipId", "add");
-			await requireClipTrack(store, clipId);
+			await requireStyledClip(store, clipId);
 			const shape = str(args.shape, "rectangle");
 
 			let mask: Mask;
@@ -658,7 +668,7 @@ export async function editorSetCrop(
 ) {
 	const store = await getStoreForMutation();
 	const clipId = requireStr(args.clipId, "clipId", "editor_set_crop");
-	await requireClipTrack(store, clipId);
+	await requireStyledClip(store, clipId);
 
 	if (args.reset === true) {
 		// `undefined` removes the crop; `{0,0,1,1}` would leave a redundant full-frame
@@ -764,17 +774,17 @@ async function editorAutoReframe(
 		});
 	}
 
-	// Prefer the remote URL; fall back to the hydrated blob. Unlike the Inspector,
-	// there's no "just resize the canvas" fallback here — silently resizing the
-	// project instead of reframing would look like success to the caller.
-	const url =
-		media.originalUrl || (media.blob ? URL.createObjectURL(media.blob) : "");
+	// The file before its address: one kept in the browser is addressed `local://`,
+	// which a video element cannot load. Unlike the Inspector, there's no "just
+	// resize the canvas" fallback here — silently resizing the project instead of
+	// reframing would look like success to the caller.
+	const blobUrl = media.blob ? URL.createObjectURL(media.blob) : null;
+	const url = blobUrl ?? media.originalUrl;
 	if (!url) {
 		throw new Error(
 			`Media ${media.id} has neither a URL nor a loaded blob to analyse. Hydrate the project's media first, or pass explicit x/y/width/height.`,
 		);
 	}
-	const createdObjectUrl = !media.originalUrl;
 
 	const video = document.createElement("video");
 	video.crossOrigin = "anonymous";
@@ -782,7 +792,7 @@ async function editorAutoReframe(
 	video.muted = true;
 	video.src = url;
 
-	const ratio =
+	const ratio: AspectRatioPreset =
 		args.ratio === undefined
 			? "9:16"
 			: requireOneOf(
@@ -812,7 +822,7 @@ async function editorAutoReframe(
 		const result = await engine.analyzeClipFromVideo(
 			video,
 			{
-				targetRatio: ratio as never,
+				targetAspectRatio: ratio,
 				// Clamped, not just defaulted: these feed a smoothing filter, and a
 				// smoothing of 50 doesn't mean "very smooth", it means a broken track.
 				trackingSpeed: clamp01(args.trackingSpeed, 0.5),
@@ -820,8 +830,8 @@ async function editorAutoReframe(
 				padding: clamp01(args.padding, 0.1),
 				centerBias: clamp01(args.centerBias, 0.3),
 				followSubject: args.followSubject !== false,
-				quality: resolveAutoQuality(video.videoWidth, video.videoHeight),
-			} as never,
+				outputQuality: resolveAutoQuality(video.videoWidth, video.videoHeight),
+			},
 			(progress, message) => {
 				report({
 					phase: "analyze",
@@ -844,7 +854,7 @@ async function editorAutoReframe(
 			reframeResult: result,
 			sourceWidth: video.videoWidth,
 			sourceHeight: video.videoHeight,
-			targetRatio: ratio as never,
+			targetRatio: ratio,
 			expandedFillMode:
 				typeof args.fillMode === "string"
 					? (args.fillMode as "blur" | "black")
@@ -864,7 +874,7 @@ async function editorAutoReframe(
 			jitterScore: result.jitterScore ?? null,
 		};
 	} finally {
-		if (createdObjectUrl) URL.revokeObjectURL(url);
+		if (blobUrl) URL.revokeObjectURL(blobUrl);
 		video.src = "";
 		video.remove();
 	}

@@ -1073,12 +1073,7 @@ export const InspectorPanel: React.FC<{ responsiveWidth?: string; onClose?: () =
               </Section>
             )}
 
-            {/*
-              What the clip is, first — the audio answer to Media Source above.
-              Left collapsed on purpose: the library synthesizes its whole
-              catalogue the first time it mounts, and Section only renders its
-              children once open, so nothing is generated until it is asked for.
-            */}
+            {/* What the clip is, first — the audio answer to Media Source above. */}
             {clipType === "audio" && (
               <Section title={t("sections.musicLibrary")} sectionId="music-library">
                 <MusicLibraryPanel clipId={clipId} showHeader={false} />

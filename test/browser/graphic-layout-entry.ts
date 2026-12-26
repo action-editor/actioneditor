@@ -1,0 +1,105 @@
+/**
+ * Browser bundle entry for the layout of an inserted graphic or slide: the real store and engines,
+ * the editor's own inserts, and the Look, Inspector and AI app paths that compile a graphic again.
+ */
+import { waitForEditorReady } from "../../lib/editor/automation";
+import { applyMotionToClip, inPlaceOptions, setProjectLook } from "../../packages/actioneditor-editor/editor/motion/apply-motion";
+import { findEditorClip } from "../../packages/actioneditor-editor/editor/motion/editor-clips";
+import { insertTemplateComponent } from "../../packages/actioneditor-editor/editor/insert-template-component";
+import { insertGraphic } from "../../packages/actioneditor-editor/editor/motion/insert-graphic";
+import { useEngineStore } from "../../packages/actioneditor-editor/stores/engine-store";
+import { useProjectStore } from "../../packages/actioneditor-editor/stores/project-store";
+
+const store = () => useProjectStore.getState();
+let parts: string[] = [];
+
+/** An empty project with this graphic on it; answers its parts' names in the order they were placed. */
+async function insert(kind: string, values: Record<string, string>, width: number, height: number) {
+	await waitForEditorReady();
+	store().createNewProject("Graphics", { width, height, frameRate: 30 });
+	const res = await insertGraphic({ kind, values, atTime: 1, face: null });
+	if (!res.ok) throw new Error(res.error ?? "not inserted");
+	parts = res.clipIds.filter((id) => ["text", "shape", "svg"].includes(findEditorClip(id)?.kind ?? ""));
+}
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+/** Each part: what it is, where it rests, and where its keyframes hold it once it has come in. */
+function layout() {
+	return parts.map((id) => {
+		const info = findEditorClip(id);
+		const text = store().getTextClip(id);
+		const keyframes = (text ?? store().getShapeClip(id) ?? store().getSVGClip(id))?.keyframes ?? [];
+		const holds = (property: string) => {
+			const at = keyframes.filter((k) => k.property === property && k.time <= (info?.duration ?? 0) / 2);
+			return at.length ? round(at[at.length - 1].value as number) : null;
+		};
+		return { what: text?.text ?? info?.kind, x: round(info?.transform.position.x ?? -1), y: round(info?.transform.position.y ?? -1), heldAt: [holds("position.x"), holds("position.y")] };
+	});
+}
+
+/** The same for a slide, whose parts are all text. */
+async function insertSlide(kind: string, values: Record<string, string>, width: number, height: number) {
+	await waitForEditorReady();
+	store().createNewProject("Slides", { width, height, frameRate: 30 });
+	const res = await insertTemplateComponent({ kind, values, atTime: 0 });
+	if (!res.ok) throw new Error("not inserted");
+	parts = store().getAllTextClips().map((clip) => clip.id);
+}
+
+/** Each text as the title engine draws it: the sides of its ink's box, as fractions of the frame, and its lines. */
+function texts() {
+	const { width: W, height: H } = store().project.settings;
+	const engine = useEngineStore.getState().getTitleEngine();
+	return parts.flatMap((id) => {
+		const clip = store().getTextClip(id);
+		if (!clip || !engine) return [];
+		const { textAlign, maxWidth } = clip.style;
+		const drawn = engine.measureText(clip.text, clip.style, maxWidth);
+		const w = drawn.width / W;
+		const h = drawn.height / H;
+		const { x, y } = clip.transform.position;
+		const left = x - (textAlign === "left" ? 0 : textAlign === "right" ? w : w / 2);
+		return [{ text: clip.text, left: round(left), right: round(left + w), top: round(y - h / 2), bottom: round(y + h / 2), lines: drawn.lines.length, size: clip.style.fontSize, zone: store().project.motion?.clips[id]?.zone }];
+	});
+}
+
+/** How wide each shape's outline is. */
+const outlines = () => parts.flatMap((id) => store().getShapeClip(id)?.style.stroke.width ?? []);
+
+const sounds = () => store().project.timeline.tracks.filter((t) => t.type === "audio").flatMap((t) => t.clips).length;
+
+/** The growing bar's width at its start and its end, as multipliers of the bar. */
+function fill() {
+	for (const id of parts) {
+		const keys = (store().getShapeClip(id)?.keyframes ?? []).filter((k) => k.property === "scale.x" && k.id.startsWith("extra:"));
+		if (keys.length) return keys.map((k) => [round(k.time), round(k.value as number)]);
+	}
+	return null;
+}
+
+const api = {
+	insert,
+	insertSlide,
+	layout,
+	texts,
+	sounds,
+	outlines,
+	fill,
+	look: (look: "clean" | "punchy" | "cinematic") => setProjectLook(look),
+	knob: (index: number, motion: Record<string, string>) => applyMotionToClip(parts[index], motion, inPlaceOptions(parts[index], Object.keys(motion))),
+	/** Forget the zone, as a project saved before it was kept has none. */
+	forgetZones: () => {
+		const { project } = store();
+		const clips = Object.fromEntries(Object.entries(project.motion?.clips ?? {}).map(([id, { zone: _zone, ...entry }]) => [id, entry]));
+		useProjectStore.setState({ project: { ...project, motion: { ...project.motion, clips } } });
+	},
+};
+
+declare global {
+	interface Window {
+		__graphicLayout: typeof api;
+	}
+}
+
+window.__graphicLayout = api;

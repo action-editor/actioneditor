@@ -90,7 +90,7 @@ One op per call. Every op addresses the scene by `sceneId` or any `clipId` in it
 | `composeStill` | Builds a still from the scene's avatar and object stills plus a prompt (Qwen-Image-Edit) and writes it onto a segment's start or end frame. |
 | `generate` / `regenerate` | Renders the pending segments, or re-renders one. |
 
-Finished MP4s land on their clips automatically and `lastFrameUrl` is stamped for chaining. `local` is the fallback mode: the still is the shot, moved by a camera/parallax drift in the user's tab. Its frame budget is fixed, so the segment cap is that budget divided by `fps` (4 s at the default 12). Library CRUD is elsewhere: `avatar_create` / `avatar_update`, `object_create` / `object_update`, `ai_list_voices` / `ai_create_cloned_voice`.
+Finished MP4s land on their clips automatically and `lastFrameUrl` is stamped for chaining. `local` is the fallback mode: the still is the shot, moved by a camera/parallax drift in the page that has the edit (the user's tab, or their own machine's page: it needs no graphics card). `generate` waits for it: `status: "done"`, or an error with the reason. Its frame budget is fixed, so the segment cap is that budget divided by `fps` (4 s at the default 12). Library CRUD is elsewhere: `avatar_create` / `avatar_update`, `object_create` / `object_update`, `ai_list_voices` / `ai_create_cloned_voice`.
 
 ## Assemble in Chrome
 

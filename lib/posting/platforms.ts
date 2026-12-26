@@ -20,11 +20,21 @@ export interface PlatformInfo {
 	titleMax: number;
 	/** The platform shows a title (YouTube, Pinterest, Reddit, Google Business events). */
 	usesTitle: boolean;
+	/** What the `privacyLevel` setting may be, where the platform has one. */
+	privacyLevels?: readonly string[];
 }
 
 const PLATFORMS: readonly PlatformInfo[] = [
-	{ id: "youtube", label: "YouTube", icon: "▶", captionMax: 5000, titleMax: 100, usesTitle: true },
-	{ id: "tiktok", label: "TikTok", icon: "♪", captionMax: 2200, titleMax: 90, usesTitle: false },
+	{ id: "youtube", label: "YouTube", icon: "▶", captionMax: 5000, titleMax: 100, usesTitle: true, privacyLevels: ["public", "unlisted", "private"] },
+	{
+		id: "tiktok",
+		label: "TikTok",
+		icon: "♪",
+		captionMax: 2200,
+		titleMax: 90,
+		usesTitle: false,
+		privacyLevels: ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"],
+	},
 	{ id: "instagram", label: "Instagram", icon: "IG", captionMax: 2200, titleMax: 0, usesTitle: false },
 	{ id: "facebook", label: "Facebook", icon: "f", captionMax: 500, titleMax: 0, usesTitle: false },
 	{ id: "x", label: "X", icon: "𝕏", captionMax: 280, titleMax: 0, usesTitle: false },
@@ -61,6 +71,21 @@ export function platformInfo(platform: string | null | undefined): PlatformInfo 
 	if (known) return known;
 	const label = id ? id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Other";
 	return { id, label, icon: label.slice(0, 1) || "?", captionMax: 2200, titleMax: 100, usesTitle: false };
+}
+
+/**
+ * Why a platform would not take the privacy these settings name, or null. One it
+ * does not know, or one under another name, was dropped: the post went out public.
+ */
+export function privacyProblem(platform: string | null | undefined, settings: Record<string, unknown>): string | null {
+	const { id, label, privacyLevels } = platformInfo(platform);
+	if (!privacyLevels) return null;
+	const levels = privacyLevels.map((level) => `"${level}"`).join(", ");
+	const misnamed = ["privacy", "visibility", "privacy_level", "privacy_status"].find((key) => key in settings);
+	if (misnamed) return `${label}'s privacy setting is called privacyLevel (${levels}), not ${misnamed}.`;
+	const level = settings.privacyLevel || (id === "youtube" ? settings.privacyStatus : undefined);
+	if (!level || privacyLevels.some((known) => known.toLowerCase() === String(level).trim().toLowerCase())) return null;
+	return `${label} has no privacy "${String(level)}". privacyLevel is one of ${levels}.`;
 }
 
 /** A publisher's own limits, where it has them, narrow the platform's. */

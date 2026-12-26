@@ -6,9 +6,16 @@
  * A platform or account layer either has text of its own or none. With text,
  * its caption and hashtags replace everything above as one block (owner,
  * D1, 2026-12-01); General's later edits do not reach it. With none, it
- * shows the layer above. An empty title is the exception: titles show only on
- * some platforms, so an empty one falls through to the next layer's title.
- * Settings (privacy, first comment…) are not text and merge key by key.
+ * shows the layer above. A title is the exception: titles show only on some
+ * platforms, so an empty one falls through to the next layer's title, and a
+ * layer with nothing but a title (YouTube's own) keeps the text above.
+ *
+ * Settings (privacy, type, comments…) are not text and merge key by key, the
+ * later one winning (`resolveSettings`):
+ *
+ *   what AI copy filled in → the pipeline's Publish settings for the platform,
+ *   then for the account (./pipeline-settings.ts) → what someone chose on this
+ *   post for the platform → what they chose for the account
  *
  * Stored as `social_meta.copy`. Rows written before it are read through
  * `readCopy`; `writeCopy` is the one writer and keeps the old keys in step
@@ -18,6 +25,8 @@
  * what the card shows is what is posted.
  */
 
+import { contentTitle } from "@/lib/social/copy-text";
+import { platformInfo } from "./platforms";
 import { normalizePlatform } from "./types";
 
 export interface CopyLayer {
@@ -26,6 +35,12 @@ export interface CopyLayer {
 	/** Without "#". Posted as one line after the caption. */
 	hashtags?: string[];
 	settings?: Record<string, unknown>;
+	/**
+	 * A platform layer's settings that someone chose on this post. The others
+	 * were filled in with AI copy, and the pipeline's settings go before them.
+	 * Absent on a layer saved before this was kept (`chosenKeys`).
+	 */
+	chosen?: string[];
 	/** Who wrote the text: a person, or AI copy. */
 	by?: "person" | "ai";
 	/** When the text was last changed (ISO), to tell a customized layer that General changed since. */
@@ -50,7 +65,7 @@ export interface ResolvedCopy {
 	title: string;
 	caption: string;
 	hashtags: string[];
-	/** The platform layer's settings with the account's on top. */
+	/** What the account posts with (`resolveSettings`). */
 	settings: Record<string, unknown>;
 }
 
@@ -58,6 +73,11 @@ export interface ResolvedCopy {
 export function hasOwnText(layer: CopyLayer | null | undefined): boolean {
 	if (!layer) return false;
 	return Boolean(layer.caption?.trim() || layer.title?.trim() || layer.hashtags?.some((t) => t.trim()));
+}
+
+/** A layer has a caption or a hashtag, so it replaces the text above it. A title alone does not. */
+export function hasOwnBlock(layer: CopyLayer | null | undefined): boolean {
+	return Boolean(layer?.caption?.trim() || layer?.hashtags?.some((t) => t.trim()));
 }
 
 /** "#a #b", "a, b" or a list: one tag each, without "#", no repeats. */
@@ -74,24 +94,128 @@ export function toTagList(value: string | readonly string[] | null | undefined):
 	return out;
 }
 
-/** The text an account on a platform gets, and which layer it came from. */
-export function resolveCopy(copy: PostCopy, platform: string, accountId?: string | null): ResolvedCopy {
+// ─── Settings ────────────────────────────────────────────────────────────────
+
+type Settings = Record<string, unknown>;
+
+/**
+ * What writing a post's text fills in for each platform with nobody asking for
+ * it (lib/social/meta-llm.ts buildPlatformSettingsFromMeta and the text written
+ * without a model). A start for a post whose pipeline and reviewer say nothing.
+ */
+export const FILLED_IN_SETTINGS: Readonly<Record<string, Readonly<Settings>>> = {
+	facebook: { type: "reel" },
+	instagram: { type: "reel" },
+	youtube: { privacyStatus: "public" },
+	linkedin: { visibility: "PUBLIC" },
+	google_business: { topicType: "STANDARD" },
+	tiktok: { privacyLevel: "PUBLIC_TO_EVERYONE" },
+};
+
+function isFilledIn(platform: string, key: string, value: unknown): boolean {
+	return key === "title" || (value !== undefined && FILLED_IN_SETTINGS[platform]?.[key] === value);
+}
+
+/** Privacy under the app's one name, `privacyLevel` (YouTube's own is `privacyStatus`), and spelled as the platform has it. */
+export function appNames(platform: string, settings: Settings | null | undefined): Settings {
+	const { id, privacyLevels } = platformInfo(platform);
+	const out = { ...settings };
+	if (!privacyLevels) return out;
+	const said = out.privacyLevel || (id === "youtube" ? out.privacyStatus : undefined);
+	if (id === "youtube") delete out.privacyStatus;
+	if (typeof said === "string" && said.trim()) {
+		out.privacyLevel = privacyLevels.find((level) => level.toLowerCase() === said.trim().toLowerCase()) ?? said.trim();
+	}
+	return out;
+}
+
+const pick = (settings: Settings, keep: (key: string) => boolean): Settings =>
+	Object.fromEntries(Object.entries(settings).filter(([key]) => keep(key)));
+
+/** The settings of a platform's layer that someone chose on this post. On a layer from before `chosen`: whatever AI copy does not fill in. */
+function chosenKeys(platform: string, layer: CopyLayer | undefined): string[] {
+	const settings = layer?.settings ?? {};
+	return Object.keys(settings).filter((key) => (layer?.chosen ? layer.chosen.includes(key) : !isFilledIn(platform, key, settings[key])));
+}
+
+/**
+ * What one account posts with: the order in the header. `pipeline` is what its
+ * Publish settings say for this account (./pipeline-settings.ts).
+ */
+export function resolveSettings(
+	platform: string,
+	platformLayer: CopyLayer | undefined,
+	accountSettings?: Settings | null,
+	pipeline?: Settings | null,
+): Settings {
+	const p = normalizePlatform(platform);
+	const chosen = new Set(chosenKeys(p, platformLayer));
+	const settings = platformLayer?.settings ?? {};
+	return {
+		...appNames(p, pick(settings, (key) => !chosen.has(key))),
+		...appNames(p, pipeline),
+		...appNames(p, pick(settings, (key) => chosen.has(key))),
+		...appNames(p, accountSettings),
+	};
+}
+
+/**
+ * Choose settings for every account this post has on a platform.
+ * `accountIds`: those accounts. A value one of them had of its own for the same
+ * setting gives way, so the last thing asked for is what is posted.
+ */
+export function setPlatformSettings(copy: PostCopy, platform: string, settings: Settings, accountIds: readonly string[]): PostCopy {
+	const p = normalizePlatform(platform);
+	const asked = appNames(p, settings);
+	const layer = copy.platforms?.[p] ?? {};
+	const chosen = chosenKeys(p, layer).map((key) => (p === "youtube" && key === "privacyStatus" ? "privacyLevel" : key));
+	const next: PostCopy = {
+		...copy,
+		platforms: {
+			...copy.platforms,
+			[p]: { ...layer, settings: { ...appNames(p, layer.settings), ...asked }, chosen: [...new Set([...chosen, ...Object.keys(asked)])] },
+		},
+	};
+	const accounts = { ...copy.accounts };
+	for (const id of accountIds) {
+		const own = accounts[id];
+		if (!own?.settings) continue;
+		const left = clean({ ...own, settings: pick(appNames(p, own.settings), (key) => !(key in asked)) });
+		if (Object.keys(left).length) accounts[id] = left;
+		else delete accounts[id];
+	}
+	if (Object.keys(accounts).length) next.accounts = accounts;
+	else delete next.accounts;
+	return next;
+}
+
+/** Take over the settings AI copy fills in for a platform. What someone chose on this post stays. */
+export function suggestPlatformSettings(copy: PostCopy, platform: string, settings: Settings): PostCopy {
+	const p = normalizePlatform(platform);
+	const layer = copy.platforms?.[p] ?? {};
+	const chosen = chosenKeys(p, layer);
+	const suggested = pick(settings, (key) => key !== "title" && settings[key] != null && !chosen.includes(key));
+	if (!Object.keys(suggested).length) return copy;
+	return { ...copy, platforms: { ...copy.platforms, [p]: { ...layer, settings: { ...layer.settings, ...suggested }, chosen } } };
+}
+
+/** The text an account on a platform gets, and which layer it came from. `pipeline`: as in `resolveSettings`. */
+export function resolveCopy(copy: PostCopy, platform: string, accountId?: string | null, pipeline?: Settings | null): ResolvedCopy {
 	const p = normalizePlatform(platform);
 	const platformLayer = copy.platforms?.[p];
 	const accountLayer = accountId ? copy.accounts?.[accountId] : undefined;
 
-	const source: CopySource = hasOwnText(accountLayer) ? "account" : hasOwnText(platformLayer) ? "platform" : "general";
+	const source: CopySource = hasOwnBlock(accountLayer) ? "account" : hasOwnBlock(platformLayer) ? "platform" : "general";
 	const block = source === "account" ? accountLayer : source === "platform" ? platformLayer : copy.general;
 
-	const title =
-		[block, accountLayer, platformLayer, copy.general].map((l) => l?.title?.trim()).find((t) => t) ?? "";
+	const title = [accountLayer, platformLayer, copy.general].map((l) => l?.title?.trim()).find((t) => t) ?? "";
 
 	return {
 		source,
 		title,
 		caption: block?.caption ?? "",
 		hashtags: toTagList(block?.hashtags ?? []),
-		settings: { ...(platformLayer?.settings ?? {}), ...(accountLayer?.settings ?? {}) },
+		settings: resolveSettings(p, platformLayer, accountLayer?.settings, pipeline),
 	};
 }
 
@@ -99,12 +223,12 @@ export function resolveCopy(copy: PostCopy, platform: string, accountId?: string
 export function parentSource(copy: PostCopy, target: CopyTarget, platform?: string): CopySource | null {
 	if (target.layer === "general") return null;
 	if (target.layer === "platform") return "general";
-	return platform && hasOwnText(copy.platforms?.[normalizePlatform(platform)]) ? "platform" : "general";
+	return platform && hasOwnBlock(copy.platforms?.[normalizePlatform(platform)]) ? "platform" : "general";
 }
 
 /** A customized layer whose text is older than General's: General was edited after it was split off. */
 export function staleAgainstGeneral(copy: PostCopy, layer: CopyLayer | undefined): boolean {
-	if (!hasOwnText(layer) || !layer?.updatedAt || !copy.general.updatedAt) return false;
+	if (!hasOwnBlock(layer) || !layer?.updatedAt || !copy.general.updatedAt) return false;
 	return Date.parse(copy.general.updatedAt) > Date.parse(layer.updatedAt);
 }
 
@@ -138,7 +262,10 @@ function clean(layer: CopyLayer): CopyLayer {
 	if (layer.title?.trim()) out.title = layer.title;
 	if (layer.caption?.trim()) out.caption = layer.caption;
 	if (layer.hashtags?.length) out.hashtags = layer.hashtags;
-	if (layer.settings && Object.keys(layer.settings).length) out.settings = layer.settings;
+	if (layer.settings && Object.keys(layer.settings).length) {
+		out.settings = layer.settings;
+		if (layer.chosen) out.chosen = layer.chosen.filter((key) => key in out.settings!);
+	}
 	if (layer.by) out.by = layer.by;
 	if (layer.updatedAt) out.updatedAt = layer.updatedAt;
 	return out;
@@ -226,7 +353,10 @@ export function readCopy(socialMeta: Record<string, unknown> | null | undefined,
 	const entries = (Array.isArray(meta.platforms) ? meta.platforms : []) as LegacyPlatformCopy[];
 	const first = entries[0];
 	const general = legacyBlock(first);
-	if (!general.caption && !general.title && clipTitle?.trim()) general.title = clipTitle.trim();
+	if (!general.caption && !general.title) {
+		const title = contentTitle(clipTitle);
+		if (title) general.title = title;
+	}
 
 	const platforms: Record<string, CopyLayer> = {};
 	for (const entry of entries) {
@@ -235,8 +365,12 @@ export function readCopy(socialMeta: Record<string, unknown> | null | undefined,
 		const block = legacyBlock(entry, id);
 		const generalForPlatform = legacyBlock(first, id);
 		if (entry === first) {
-			// General came from this entry; it needs a layer only for a platform-only title.
-			if (block.title && block.title !== general.title) platforms[id] = { title: block.title };
+			// General came from this entry; it needs a layer only for a platform-only title,
+			// and written for one platform alone, that title is General's.
+			if (block.title && block.title !== general.title) {
+				if (entries.length === 1) general.title = block.title;
+				else platforms[id] = { title: block.title };
+			}
 			continue;
 		}
 		if (!sameText(block, generalForPlatform)) platforms[id] = block;
@@ -246,6 +380,17 @@ export function readCopy(socialMeta: Record<string, unknown> | null | undefined,
 		if (!settings || !Object.keys(settings).length) continue;
 		const p = normalizePlatform(id);
 		platforms[p] = { ...(platforms[p] ?? {}), settings: { ...settings } };
+	}
+	// A writer of the old keys (AI copy from an older page) puts its own settings over the
+	// ones someone chose on this post. Those stay, unless it says something else than what it fills in.
+	for (const [p, was] of Object.entries(isPostCopy(meta.copy) ? (meta.copy.platforms ?? {}) : {})) {
+		if (!was.chosen) continue;
+		const now = platforms[p]?.settings ?? {};
+		const kept = pick(was.settings ?? {}, (key) => was.chosen!.includes(key) && (!(key in now) || isFilledIn(p, key, now[key])));
+		const settings = { ...now, ...kept };
+		if (!Object.keys(settings).length) continue;
+		const chosen = Object.keys(settings).filter((key) => key in kept || was.chosen!.includes(key) || !isFilledIn(p, key, settings[key]));
+		platforms[p] = { ...(platforms[p] ?? {}), settings, chosen };
 	}
 
 	const accounts: Record<string, CopyLayer> = {};
@@ -305,16 +450,18 @@ export function setLayer(
 	};
 	const current = layerAt(copy, target);
 	const settings = patch?.settings ?? current?.settings;
+	const chosen = patch?.chosen ?? current?.chosen;
 	const written: CopyLayer = patch
 		? clean({
 				title: patch.title,
 				caption: patch.caption,
 				hashtags: toTagList(patch.hashtags ?? []),
 				settings,
+				chosen,
 				by: patch.by ?? "person",
 				updatedAt: now,
 			})
-		: clean({ settings });
+		: clean({ settings, chosen });
 
 	if (target.layer === "general") {
 		next.general = written;
@@ -408,6 +555,10 @@ export function settleCopy<T extends Record<string, unknown> | null | undefined>
  * `onlyPlatforms`: the AI was asked for some platforms only (a person or tool
  * named them). Then each goes into its platform layer and General is kept,
  * unless the item had no text yet.
+ *
+ * Copy with little or nothing behind it says so (`COPY_MARKS`, `copyIsWeak`).
+ * The marks are about General: they go when it is written again. An answer
+ * with no text in it leaves the text that was there.
  */
 export function adoptAiCopy(
 	previous: Record<string, unknown> | null | undefined,
@@ -420,9 +571,12 @@ export function adoptAiCopy(
 	const hadText = hasOwnText(before.general) || Object.values(before.platforms ?? {}).some(hasOwnText);
 	const fresh = readCopy({ platforms: generated.platforms, account_variants: generated.account_variants, platform_settings: generated.platform_settings });
 	const ai = (layer: CopyLayer): CopyLayer => (hasOwnText(layer) ? { ...layer, by: "ai", updatedAt: now } : layer);
+	const written = (copy: PostCopy) => [copy.general, ...Object.values(copy.platforms ?? {}), ...Object.values(copy.accounts ?? {})].some(hasOwnText);
+	if (!written(fresh) && written(readCopy(prev))) return prev;
+	const keepsGeneral = Boolean(opts.onlyPlatforms) && hadText;
 
 	let next: PostCopy;
-	if (opts.onlyPlatforms && hadText) {
+	if (keepsGeneral) {
 		next = { ...before, ...(before.platforms ? { platforms: { ...before.platforms } } : {}) };
 		const entries = (Array.isArray(generated.platforms) ? generated.platforms : []) as LegacyPlatformCopy[];
 		for (const entry of entries) {
@@ -430,21 +584,27 @@ export function adoptAiCopy(
 			if (!id || id === "all") continue;
 			const block = legacyBlock(entry, id);
 			if (!hasOwnText(block)) continue;
-			const settings = before.platforms?.[id]?.settings;
-			(next.platforms ??= {})[id] = ai(clean({ ...block, settings }));
+			const was = before.platforms?.[id];
+			(next.platforms ??= {})[id] = ai(clean({ ...block, settings: was?.settings, chosen: was?.chosen }));
 		}
 	} else {
 		next = { general: ai(fresh.general) };
 		const platforms: Record<string, CopyLayer> = {};
-		for (const [id, layer] of Object.entries(fresh.platforms ?? {})) platforms[id] = ai(layer);
+		// Its settings are a start, chosen by nobody.
+		for (const [id, layer] of Object.entries(fresh.platforms ?? {})) platforms[id] = ai(layer.settings ? { ...layer, chosen: [] } : layer);
 		for (const [id, layer] of Object.entries(before.platforms ?? {})) {
 			if (layer.by === "person" && hasOwnText(layer)) platforms[id] = layer;
-			else if (layer.settings) platforms[id] = clean({ ...(platforms[id] ?? {}), settings: { ...(platforms[id]?.settings ?? {}), ...layer.settings } });
+			else if (layer.settings)
+				platforms[id] = clean({
+					...(platforms[id] ?? {}),
+					settings: { ...(platforms[id]?.settings ?? {}), ...layer.settings },
+					chosen: chosenKeys(id, layer),
+				});
 		}
 		if (Object.keys(platforms).length) next.platforms = platforms;
 	}
 
-	const accounts: Record<string, CopyLayer> = { ...(opts.onlyPlatforms && hadText ? (before.accounts ?? {}) : {}) };
+	const accounts: Record<string, CopyLayer> = { ...(keepsGeneral ? (before.accounts ?? {}) : {}) };
 	for (const [id, layer] of Object.entries(fresh.accounts ?? {})) accounts[id] = ai(layer);
 	for (const [id, layer] of Object.entries(before.accounts ?? {})) {
 		if (layer.by === "person" && hasOwnText(layer)) accounts[id] = layer;
@@ -454,8 +614,13 @@ export function adoptAiCopy(
 	else delete next.accounts;
 
 	// Fields the layers do not model (call_to_action, versions…) stay on their platform entry.
-	const merged = { ...prev, ...generated };
-	if (opts.onlyPlatforms && hadText && Array.isArray(prev.platforms)) {
+	const merged: Record<string, unknown> = { ...prev, ...generated };
+	const marks = keepsGeneral && prev.low_confidence === true ? prev : generated;
+	for (const key of COPY_MARKS) {
+		if (marks[key] === undefined) delete merged[key];
+		else merged[key] = marks[key];
+	}
+	if (keepsGeneral && Array.isArray(prev.platforms)) {
 		const byId = new Map<string, Record<string, unknown>>();
 		for (const e of prev.platforms as Array<Record<string, unknown>>) byId.set(normalizePlatform(e.platform as string), e);
 		for (const e of (Array.isArray(generated.platforms) ? generated.platforms : []) as Array<Record<string, unknown>>) {
@@ -465,5 +630,33 @@ export function adoptAiCopy(
 	}
 	delete merged.account_variants;
 	return writeCopy(merged, next);
+}
+
+/**
+ * The social_meta to save once AI copy was written for a queue item: the one
+ * way for the server's text job, a page's own one and the editor's buttons.
+ * `platforms`: the ones asked for, when they were named.
+ */
+export function withAiCopy(
+	previous: Record<string, unknown> | null | undefined,
+	generated: Record<string, unknown>,
+	opts: { platforms?: readonly string[] | null; clipTitle?: string | null } = {},
+): Record<string, unknown> {
+	const had = (Array.isArray(previous?.platforms) ? previous.platforms : []) as Array<{ platform?: string }>;
+	const asked = opts.platforms ?? [];
+	const onlyPlatforms = asked.length > 0 && had.some((p) => p?.platform && p.platform !== "all" && !asked.includes(p.platform));
+	const clipTitle = opts.clipTitle || null;
+	return settleCopy(adoptAiCopy(previous, generated, { onlyPlatforms, clipTitle }), clipTitle);
+}
+
+/** What the text writer says about its copy (lib/social/meta-llm.ts): that it had little to go on, what it had, and a sentence on it. */
+const COPY_MARKS = ["low_confidence", "grounding_basis", "grounding_note"] as const;
+
+/**
+ * The text was written with no usable speech behind it, or could not be written
+ * at all, and nobody has written General since. Such a post waits for a person.
+ */
+export function copyIsWeak(socialMeta: Record<string, unknown> | null | undefined): boolean {
+	return socialMeta?.low_confidence === true && readCopy(socialMeta).general.by !== "person";
 }
 

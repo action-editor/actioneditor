@@ -99,6 +99,16 @@ async function exists(path) {
 	}
 }
 
+/** Load a person's ordinary page and wait until it works: authorize 302s into /worker (relay) or /live (compositor). */
+async function openWorkerPage(page, authorizeUrl) {
+	await page.goto(authorizeUrl, { waitUntil: "domcontentloaded", timeout: 60_000 });
+	await page.waitForFunction(
+		() => window.__workerReady === true || window.__livestreamReady === true,
+		null,
+		{ timeout: config.readyTimeoutMs },
+	);
+}
+
 export class ContextPool {
 	constructor() {
 		/** @type {Map<string, {context: import('playwright').BrowserContext, page: import('playwright').Page, dir: string, lastUsed: number, pipelineId: string|null, missedPings: number, pinned: boolean, sessionPages: Map<string, import('playwright').Page>}>} */
@@ -377,13 +387,7 @@ export class ContextPool {
 			watchPage(page, userId, "main");
 			context.on("close", () => poolEvent("context-close", { userId }));
 
-			await page.goto(authorizeUrl, { waitUntil: "domcontentloaded", timeout: 60_000 });
-			// authorize 302s into /worker (relay) or /live (compositor).
-			await page.waitForFunction(
-				() => window.__workerReady === true || window.__livestreamReady === true,
-				null,
-				{ timeout: config.readyTimeoutMs },
-			);
+			await openWorkerPage(page, authorizeUrl);
 
 			const entry = {
 				context,
@@ -585,8 +589,11 @@ export class ContextPool {
 	/**
 	 * Ensure an online context for `userId`. `authorizeUrl` is required — the
 	 * container must not mint tokens (no WORKER_TOKEN_SECRET on rented hosts).
+	 * `waitMs`: how long to wait for a job on the page before it opens another pipeline.
+	 *
+	 * @param {{ userId: string, authorizeUrl?: string | null, pipelineId?: string | null, waitMs?: number }} opts
 	 */
-	async ensure({ userId, authorizeUrl, pipelineId = null }) {
+	async ensure({ userId, authorizeUrl, pipelineId = null, waitMs = config.admissionWaitMs }) {
 		if (authorizeUrl) this._assertAuthorizeUser(userId, authorizeUrl);
 		return this._withLock(userId, async () => {
 			const existing = this.entries.get(userId);
@@ -600,16 +607,11 @@ export class ContextPool {
 						err.status = 400;
 						throw err;
 					}
-					console.log(
-						`[ctx:${userId}] rebinding pipeline ${existing.pipelineId} → ${pipelineId}`,
-					);
-					poolEvent("rebind", { userId, from: existing.pipelineId ?? null, to: pipelineId, caller: callerChain() });
-					await this.close(userId);
-					return this._launch(userId, authorizeUrl, pipelineId);
+					return this._rebind(userId, existing, authorizeUrl, pipelineId, waitMs);
 				}
 				return existing;
 			}
-			if (existing) await this.close(userId);
+			if (existing) await this._closeForRelaunch(userId);
 			if (!authorizeUrl) {
 				const err = new Error(
 					"authorizeUrl is required — the app mints /worker/authorize; this container cannot",
@@ -619,6 +621,54 @@ export class ContextPool {
 			}
 			return this._launch(userId, authorizeUrl, pipelineId);
 		});
+	}
+
+	/** The pipeline this user's ordinary page was opened for, or null. */
+	pipelineOf(userId) {
+		return this.entries.get(userId)?.pipelineId ?? null;
+	}
+
+	/**
+	 * Open another pipeline in the person's ordinary page. Only that page loads again: the pages
+	 * holding their open edits stay. Closing the browser for it took an edit that lived in the
+	 * ordinary page with it (2026-12-26), and would put every other edit away for each video run.
+	 * A job on the page is finished first; one that outlasts `waitMs` ends in a 503.
+	 */
+	async _rebind(userId, entry, authorizeUrl, pipelineId, waitMs) {
+		const deadline = Date.now() + waitMs;
+		while (entry.pinned || (await this._activeJobs(entry)) > 0) {
+			if (entry.pinned || Date.now() >= deadline) {
+				const err = new Error("The page is busy with another pipeline — try again shortly.");
+				err.status = 503;
+				throw err;
+			}
+			await new Promise((r) => setTimeout(r, config.admissionPollMs));
+		}
+		console.log(`[ctx:${userId}] rebinding pipeline ${entry.pipelineId} → ${pipelineId}`);
+		poolEvent("rebind", { userId, from: entry.pipelineId ?? null, to: pipelineId, caller: callerChain() });
+		try {
+			await openWorkerPage(entry.page, authorizeUrl);
+		} catch (e) {
+			console.warn(`[ctx:${userId}] the page did not come back, opening the browser again:`, e?.message ?? e);
+			await this._closeForRelaunch(userId);
+			return this._launch(userId, authorizeUrl, pipelineId);
+		}
+		entry.pipelineId = pipelineId;
+		entry.missedPings = 0;
+		entry.lastActiveCount = 0;
+		entry.lastUsed = Date.now();
+		return entry;
+	}
+
+	/**
+	 * Close a browser so another can take its place. One that will not close (an export under way,
+	 * an edit that did not save) keeps its slot: a second Chrome started on its profile folder.
+	 */
+	async _closeForRelaunch(userId) {
+		if (await this.close(userId)) return;
+		const err = new Error("The open browser is still exporting or saving — try again shortly.");
+		err.status = 503;
+		throw err;
 	}
 
 	/**
@@ -661,7 +711,7 @@ export class ContextPool {
 			// `contextAuthorizeUrl` sends none, and the old address is used.
 			let entry = this.entries.get(userId);
 			if (!entry || entry.page.isClosed()) {
-				if (entry) await this.close(userId);
+				if (entry) await this._closeForRelaunch(userId);
 				entry = await this._launch(userId, contextAuthorizeUrl || authorizeUrl, pipelineId);
 			}
 			entry.lastUsed = Date.now();

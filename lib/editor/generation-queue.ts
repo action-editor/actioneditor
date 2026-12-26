@@ -157,12 +157,17 @@ const EDITOR_INIT_SAFETY_CAP_MS = 120_000;
  * load will ever come. When the editor is genuinely mid-load (common on
  * low-powered machines), we keep waiting up to a large safety cap so the slow
  * load can never finish after the run starts and clobber its project.
+ *
+ * A machine's page (worker-boot.tsx) never opens the editor, so a run there does
+ * not wait: it lost these 12 s on every video, and again on every reframed clip.
  */
 function waitForEditorInitialized(
   ps: ProjectStoreModule["useProjectStore"],
   timeoutMs: number,
 ): Promise<boolean> {
   if (ps.getState().editorInitialized) return Promise.resolve(true);
+  const machinePage = (globalThis as { __isSaladWorker?: boolean }).__isSaladWorker === true;
+  if (machinePage && !ps.getState().editorInitializing) return Promise.resolve(false);
   return new Promise<boolean>((resolve) => {
     let settled = false;
     const startedAt = Date.now();

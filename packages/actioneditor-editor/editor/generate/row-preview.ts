@@ -11,12 +11,12 @@
  *
  * **This is a preview, never a save.** The row's text and URLs are pushed onto
  * the clips and the originals are kept here so unloading (or another row) puts
- * them back. Resolved `startTime` / `duration` are *not* part of that: those are
- * derived from the timing policy on every render anyway, which is the whole
- * reason policy — not numbers — is what gets persisted.
+ * them back. So are the resolved `startTime` / `duration`: a clip's place over
+ * the template's footage is what every row's layout is worked out from.
  */
 
 import {
+	type FootageRun,
 	resolveClipTimings,
 	type TimedClipInput,
 } from "@/lib/clip/timing";
@@ -39,9 +39,18 @@ interface ClipSnapshot {
 	text?: string;
 	/** Authored media library item, for a video/image/audio clip. */
 	mediaId?: string;
+	/** Where the authored clip starts in that item. */
+	inPoint?: number;
 }
 
 let snapshots: ClipSnapshot[] = [];
+interface ClipTime {
+	start: number;
+	length: number;
+}
+
+/** Every clip's own time, from before a row's layout was written onto it, and the time it was given. */
+let authoredTimes = new Map<string, { authored: ClipTime; shown: ClipTime }>();
 let measured = new Map<string, number>();
 /** URL → imported media item, so switching rows back does not re-download. */
 let importedMedia = new Map<string, string>();
@@ -114,7 +123,9 @@ export async function collectTimedClips(): Promise<TimedClipInput[]> {
 				start: clip.startTime,
 				length: clip.duration,
 				timing: clip.timing ?? null,
-				sourceDuration,
+				// What is left of the file from where the clip starts in it.
+				sourceDuration: sourceDuration === undefined ? undefined : Math.max(0, sourceDuration - clip.inPoint),
+				backdrop: track.type === "background",
 			});
 		}
 	}
@@ -130,8 +141,36 @@ export async function collectTimedClips(): Promise<TimedClipInput[]> {
 			timing: tc.timing ?? null,
 		});
 	}
+	// Shapes, drawings and stickers have no policy, only a place among the rest.
+	for (const g of graphicClips()) {
+		inputs.push({ id: g.id, trackKey: g.trackId, start: g.startTime, length: g.duration, timing: null });
+	}
 
 	return inputs;
+}
+
+interface GraphicTimes {
+	id: string;
+	trackId: string;
+	startTime: number;
+	duration: number;
+	retime(times: { startTime: number; duration: number }): void;
+}
+
+function graphicClips(): GraphicTimes[] {
+	const g = useEngineStore.getState().getGraphicsEngine();
+	if (!g) return [];
+	const of = <C extends { id: string; trackId: string; startTime: number; duration: number }>(
+		clips: C[],
+		update: (id: string, times: { startTime: number; duration: number }) => unknown,
+	): GraphicTimes[] => clips.map(({ id, trackId, startTime, duration }) => ({ id, trackId, startTime, duration, retime: (times) => void update(id, times) }));
+	return [
+		...of(g.getAllShapeClips(), (id, times) => g.updateShapeClip(id, times)),
+		...of(g.getAllSVGClips(), (id, times) => g.updateSVGClip(id, times)),
+		...of(g.getAllStickerClips(), (id, times) => g.updateStickerClip(id, times)),
+		...of(g.getAllLottieClips(), (id, times) => g.updateLottieClip(id, times)),
+		...of(g.getAllPluginClips(), (id, times) => g.updatePluginClip(id, times)),
+	];
 }
 
 /**
@@ -143,12 +182,45 @@ export async function collectTimedClips(): Promise<TimedClipInput[]> {
  * stack would let a user "undo" a preview into a broken half-resolved layout.
  */
 function applyResolvedTiming(
-	clips: Record<string, { start: number; length: number }>,
+	inputs: readonly TimedClipInput[],
+	clips: Record<string, ClipTime>,
 ): void {
+	for (const c of inputs) {
+		const shown = clips[c.id];
+		if (shown) authoredTimes.set(c.id, { authored: authoredTimes.get(c.id)?.authored ?? { start: c.start, length: c.length }, shown });
+	}
+	writeClipTimes(clips);
+}
+
+/** Put the authored times back, except on a clip somebody moved while the row was shown. */
+function restoreAuthoredTimes(): void {
+	if (authoredTimes.size === 0) return;
 	const titleEngine = useEngineStore.getState().getTitleEngine();
-	const timelineClips: Record<string, { start: number; length: number }> = {};
+	const now = new Map<string, ClipTime>();
+	for (const track of useProjectStore.getState().project.timeline.tracks) {
+		for (const c of track.clips) now.set(c.id, { start: c.startTime, length: c.duration });
+	}
+	for (const c of [...(titleEngine?.getAllTextClips() ?? []), ...graphicClips()]) now.set(c.id, { start: c.startTime, length: c.duration });
+	const back: Record<string, ClipTime> = {};
+	for (const [id, { authored, shown }] of authoredTimes) {
+		const at = now.get(id);
+		if (at && Math.abs(at.start - shown.start) < 1e-3 && Math.abs(at.length - shown.length) < 1e-3) back[id] = authored;
+	}
+	authoredTimes = new Map();
+	writeClipTimes(back);
+}
+
+function writeClipTimes(clips: Record<string, ClipTime>): void {
+	const titleEngine = useEngineStore.getState().getTitleEngine();
+	const graphics = new Map(graphicClips().map((g) => [g.id, g]));
+	const timelineClips: Record<string, ClipTime> = {};
 
 	for (const [clipId, time] of Object.entries(clips)) {
+		const graphic = graphics.get(clipId);
+		if (graphic) {
+			graphic.retime({ startTime: time.start, duration: time.length });
+			continue;
+		}
 		if (titleEngine?.getTextClip(clipId)) {
 			titleEngine.updateTextClip(clipId, {
 				startTime: time.start,
@@ -160,13 +232,11 @@ function applyResolvedTiming(
 	}
 
 	const { project } = useProjectStore.getState();
-	let maxEnd = 0;
 	const tracks = project.timeline.tracks.map((track) => ({
 		...track,
 		clips: track.clips.map((c) => {
 			const hit = timelineClips[c.id];
 			if (!hit) return c;
-			maxEnd = Math.max(maxEnd, hit.start + hit.length);
 			return {
 				...c,
 				startTime: hit.start,
@@ -175,6 +245,11 @@ function applyResolvedTiming(
 			};
 		}),
 	}));
+	const content = [
+		...tracks.flatMap((track) => (track.type === "background" ? [] : track.clips)),
+		...(titleEngine?.getAllTextClips() ?? []),
+		...graphicClips(),
+	];
 
 	useProjectStore.setState({
 		project: {
@@ -182,7 +257,7 @@ function applyResolvedTiming(
 			timeline: {
 				...project.timeline,
 				tracks,
-				duration: Math.max(project.timeline.duration ?? 0, maxEnd),
+				duration: Math.max(0, ...content.map((c) => c.startTime + c.duration)),
 			},
 			modifiedAt: Date.now(),
 		},
@@ -197,12 +272,12 @@ function snapshotOnce(entry: ClipSnapshot): void {
 	snapshots.push(entry);
 }
 
-/** Repoint a clip at a different media library item. */
-function setClipMedia(clipId: string, mediaId: string): void {
+/** Repoint a clip at a different media library item, starting `inPoint` into it. */
+function setClipMedia(clipId: string, mediaId: string, inPoint: number): void {
 	const { project } = useProjectStore.getState();
 	const tracks = project.timeline.tracks.map((track) => ({
 		...track,
-		clips: track.clips.map((c) => (c.id === clipId ? { ...c, mediaId } : c)),
+		clips: track.clips.map((c) => (c.id === clipId ? { ...c, mediaId, inPoint, outPoint: inPoint + (c.outPoint - c.inPoint) } : c)),
 	}));
 	useProjectStore.setState({
 		project: {
@@ -300,8 +375,11 @@ export async function applyRowValues(
 		.project.timeline.tracks.flatMap((track) =>
 			track.clips
 				.filter((c) => c.mergeKey)
-				.map((c) => ({ clipId: c.id, mediaId: c.mediaId, key: c.mergeKey! })),
+				.map((c) => ({ clipId: c.id, mediaId: c.mediaId, inPoint: c.inPoint, key: c.mergeKey! })),
 		);
+	// A row's own file plays from its start, as it does in the table's videos
+	// (`applyRowValuesToMerge`): several clips on one key keep the time between them.
+	const firstIn = (key: string) => Math.min(...bound.filter((c) => normalizeMergeKey(c.key) === key).map((c) => c.inPoint));
 
 	for (const clip of bound) {
 		const key = normalizeMergeKey(clip.key);
@@ -309,8 +387,8 @@ export async function applyRowValues(
 		if (!/^https?:\/\//i.test(value)) continue;
 		const mediaId = await importPreviewMedia(value);
 		if (!mediaId) continue;
-		snapshotOnce({ kind: "media", clipId: clip.clipId, mediaId: clip.mediaId });
-		setClipMedia(clip.clipId, mediaId);
+		snapshotOnce({ kind: "media", clipId: clip.clipId, mediaId: clip.mediaId, inPoint: clip.inPoint });
+		setClipMedia(clip.clipId, mediaId, mediaId === clip.mediaId ? clip.inPoint : clip.inPoint - firstIn(key));
 		applied++;
 	}
 
@@ -419,8 +497,8 @@ async function expandPreviewHops(
 	}
 
 	const first = bound.clip;
-	snapshotOnce({ kind: "media", clipId: first.id, mediaId: first.mediaId });
-	setClipMedia(first.id, mediaIds[0]);
+	snapshotOnce({ kind: "media", clipId: first.id, mediaId: first.mediaId, inPoint: first.inPoint });
+	setClipMedia(first.id, mediaIds[0], 0);
 	if (hops.length === 1) return [first.id];
 
 	const extras = hops.slice(1).map((hop, i) => {
@@ -431,6 +509,8 @@ async function expandPreviewHops(
 			...rest,
 			id,
 			mediaId: mediaIds[i + 1],
+			inPoint: 0,
+			outPoint: hop.durationSec,
 			startTime:
 				first.startTime +
 				hops.slice(0, i + 1).reduce((s, h) => s + h.durationSec, 0),
@@ -475,10 +555,11 @@ export function restoreAuthoredContent(): void {
 			continue;
 		}
 		if (snap.kind === "media" && snap.mediaId) {
-			setClipMedia(snap.clipId, snap.mediaId);
+			setClipMedia(snap.clipId, snap.mediaId, snap.inPoint ?? 0);
 		}
 	}
 	snapshots = [];
+	restoreAuthoredTimes();
 }
 
 export interface RowPreviewResult {
@@ -511,6 +592,7 @@ export async function loadRowIntoEditor(
 	restoreAuthoredContent();
 
 	let applied = values ? await applyRowValues(values) : 0;
+	const runs: FootageRun[] = [];
 	if (values && opts?.hops && opts.hops.length > 0) {
 		const hopClipIds = await expandPreviewHops(
 			opts.hops,
@@ -518,6 +600,8 @@ export async function loadRowIntoEditor(
 		);
 		if (hopClipIds.length) {
 			applied += Math.max(0, hopClipIds.length - 1);
+			const own = useProjectStore.getState().project.timeline.tracks.flatMap((track) => track.clips).find((c) => c.id === hopClipIds[0]);
+			if (own) runs.push({ ids: hopClipIds, start: own.startTime, length: own.duration });
 			attachPreviewAiScene({
 				clipIds: hopClipIds,
 				hops: opts.hops,
@@ -528,11 +612,11 @@ export async function loadRowIntoEditor(
 		}
 	}
 	const inputs = await collectTimedClips();
-	const resolved = resolveClipTimings(inputs);
+	const resolved = resolveClipTimings(inputs, runs);
 
 	// With no row loaded the gutters are the point, so only a resolved preview
 	// writes concrete numbers back.
-	if (values) applyResolvedTiming(resolved.clips);
+	if (values) applyResolvedTiming(inputs, resolved.clips);
 
 	return {
 		duration: resolved.duration,
@@ -552,6 +636,7 @@ export function isRowPreviewActive(): boolean {
 
 export function clearRowPreviewCache(): void {
 	snapshots = [];
+	authoredTimes = new Map();
 	measured = new Map();
 	importedMedia = new Map();
 	extraHopClipIds = [];

@@ -16,6 +16,7 @@ import type {
   TrackingFaceDetector,
   TrackingFrameSource,
 } from "@actioneditor/core";
+import type { FaceLookOptions } from "@actioneditor/core/ai/face-looks";
 import { useProjectStore } from "../stores/project-store";
 
 /** How long to wait for a single seek before calling the decode stalled. */
@@ -220,14 +221,14 @@ export async function createTrackingFaceDetector(): Promise<
 
   return {
     name: provider.name,
-    async detectInFrame(frame: FramePixels): Promise<TrackedFaceBox[]> {
+    async detectInFrame(frame: FramePixels, options?: FaceLookOptions): Promise<TrackedFaceBox[]> {
       // Constructed empty then filled: passing a view straight to the
       // constructor trips the ArrayBufferLike overload.
       const image = new ImageData(frame.width, frame.height);
       image.data.set(frame.data);
       const bitmap = await createImageBitmap(image);
       try {
-        const faces = await provider.detect(bitmap);
+        const faces = await provider.detect(bitmap, options);
         return faces.map((f) => ({
           x: f.x,
           y: f.y,

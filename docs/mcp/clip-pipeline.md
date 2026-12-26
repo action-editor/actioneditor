@@ -149,12 +149,16 @@ A composed wrap (footage slide + CTA, the template composed for a clip idea grou
 ```
 generate_social_meta             → AI platform-specific copy per clip (browser)
 queue_get_social_meta            → inspect saved copy (server)
-queue_set_social_meta            → set exact text for one platform (server; per-account visibility is queue_set_platform_settings)
-queue_set_platform_settings      → post type, privacy, toggles (server)
+queue_set_social_meta            → set exact text for all platforms, one platform or one account (server)
+queue_set_platform_settings      → post type, privacy, toggles of this clip on one platform (server)
 pipeline_set_required_text_rules → mandatory disclaimers/links merged into copy (server)
-pipeline_set_publishing_profiles → drawer source of truth for per-account/platform publish + AI copy (server)
+pipeline_set_publishing_profiles → drawer source of truth for per-account/platform publish settings (privacy, post type, Auto post) + AI copy (server)
 pipeline_set_ai_platform_override → per-platform AI tone overrides (server; a later UI save can wipe these)
 ```
+
+### Privacy, post type and the other settings of a post
+
+They are put together when the post is sent to the posting service, the later one winning: what the text writer filled in → the pipeline's Publish settings for the platform → the ones for the account (`pipeline_set_publishing_profiles`) → what was chosen on this clip (`queue_set_platform_settings`, or the review card). So a clip nobody chose anything on follows the pipeline, whoever or whatever approved it. When the pipeline's settings cannot be read, nothing is sent. A privacy level the platform does not have is refused, never taken for public.
 
 ### Required text
 
@@ -165,7 +169,8 @@ How `pipeline_set_required_text_rules` rules land in a post:
 - **Not shown to the model.** The text is added after generation. The model only learns that a fixed line will follow its copy. Hashtags or phrases it builds from rule words the clip never says are removed (for example `#QAretest` from "QA retest rule 3").
 - **Saves and posting put it back.** `queue_set_social_meta` and review saves (PATCH `/api/pipeline-queue`) re-apply the clip's rules. The result's `note` / `requiredTextNote` lists what was added back. Posting (`queue_post_now`, `queue_schedule`, auto-schedule) applies them once more to the exact text sent.
 - **Titles.** Each title has a platform limit: 100 characters on YouTube and Pinterest, 58 on Google Business, 90 on TikTok (a TikTok video post has no title; only the caption is posted), 100 elsewhere. The model is told the limit, less any required title text. A longer title ends at its last sentence or clause that fits, and is asked for again when it has none. A title is never cut mid-sentence.
-- **Grounding.** If the clip's own transcript is empty or no speech, the copy is written from the source transcript over the clip's span. If that is also missing, it is written from the clip idea's title and summary, and the result says `lowConfidence: true`. If there is nothing, no copy is written and `note` says so. Aspect ratios in queue titles ("· 9:16") are removed before the title reaches the model.
+- **Grounding.** If the clip's own transcript is empty or no speech, the copy is written from the source transcript over the clip's span. If that is also missing, it is written from the clip idea's title and summary, and the result says `lowConfidence: true`. With no idea either, a video made of slides is written about from the words on its own template's slides, and is `lowConfidence` only when those are fewer than eight. If there is nothing, no copy is written, text that was there stays, and `note` says so: a call to action alone is not what a video is about. Aspect ratios in queue titles ("· 9:16") are removed before the title reaches the model.
+- **Little to go on.** Text marked `low_confidence` is never posted by itself: After videos leaves the clip in To review until someone writes General, or the text is written again with more behind it.
 
 ## 7. Review queue
 
@@ -214,7 +219,8 @@ Ask the user *when* to post: a specific date/time → `queue_schedule` with e.g.
 |-------|-----|
 | No connected browser | Open signed-in Action Editor tab |
 | Transcribe before clip ideas | Run `source_transcribe` first |
-| generate_videos_from_clips rendered 0 / refused a ratio | Assign that group's `templatesByRatio` first, with a bound `CLIP_SRC` (or similar) slot on each template |
+| generate_videos_from_clips refused a ratio | Assign that group's `templatesByRatio` first, with a bound `CLIP_SRC` (or similar) slot on each template |
+| "No video was made: …" | A run that makes nothing fails, and the message says what is missing: no file selected on the pipeline (`source_select_for_pipeline`), no clip ideas (`clip_generate_ideas`), none liked (`clip_choose_ideas`), a chosen clip that is not a liked one, or a row that is not in the table |
 | `errors[]`: render came out black / has no sound / is N s, expected M s | The render check refused the file and it was not queued. Check the template's footage slot binds `CLIP_SRC` (`template_get`) and the source plays in this browser, then render again |
 | Job still running | Poll `mcp_job_status` with returned `jobId` |
 

@@ -17,6 +17,8 @@ import { guestSignInHref } from "@/lib/editor/session";
 import { getEditorHost, getExternalHost } from "@/packages/editor-host";
 import { phoneRefusedMessage } from "@/lib/device/phone-local-ai";
 import { OUTPUT_LANGUAGES } from "@/lib/translate/text";
+import { withAiCopy } from "@/lib/posting/copy";
+import { chooseCopyGrounding } from "@/lib/social/copy-text";
 import type { PlatformMeta } from "@/lib/social/meta-llm";
 import { saveBlobToComputer } from "../services/save-to-computer";
 import { MachineSaveButtons } from "./MachineSaveButtons";
@@ -311,7 +313,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
     setError(null);
     setPhase(t("preparing"));
     try {
-      let transcript = projectName;
+      let transcript = "";
       let words: Array<{ text: string; start: number; end: number }> = [];
       let measuredDuration = durationSec;
 
@@ -331,12 +333,11 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
           start: w.start,
           end: w.end,
         }));
-        const text = words
+        transcript = words
           .map((w) => w.text)
           .join(" ")
           .replace(/\s+/g, " ")
           .trim();
-        if (text) transcript = text;
         if (words.length > 0) {
           measuredDuration = Math.max(measuredDuration, words[words.length - 1].end);
         }
@@ -376,6 +377,15 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
       if (!queueItemId) throw new Error(t("queueNoId"));
 
       onQueued(selectedPipelineId);
+
+      // The project's name is not what is said in the video: text written from it says so.
+      const grounding = chooseCopyGrounding({ clipTranscript: transcript, ideaTitle: projectName || filename });
+      if (grounding.basis === "none") {
+        setQueuedPipelineId(selectedPipelineId);
+        setPhase(null);
+        setError(t("nothingToWriteFrom"));
+        return;
+      }
 
       setPhase(t("writingCopy"));
       const { generateSocialMeta } = await import("@/lib/social/meta-llm");
@@ -420,7 +430,8 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
 
       const { generateSocialWhereItFits } = await import("@/lib/social/meta-client");
       const generated = await generateSocialWhereItFits({
-        transcript,
+        transcript: grounding.text,
+        grounding,
         durationSec: measuredDuration,
         clipTitle: projectName || filename,
         sourceName: projectName || filename,
@@ -431,12 +442,11 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
           setPhase(t("generatedPlatform", { platform: PLATFORM_LABELS[platform] || platformInfo(platform).label })),
       });
 
-      const merged = {
-        transcript,
-        generation_words: words,
-        source: "editor-export",
-        ...generated,
-      };
+      const merged = withAiCopy(
+        { transcript, generation_words: words, source: "editor-export" },
+        generated as unknown as Record<string, unknown>,
+        { clipTitle: projectName || filename },
+      );
       const patchRes = await fetch("/api/pipeline-queue", {
         method: "PATCH",
         credentials: "include",
@@ -699,10 +709,12 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
 
               {queuedPipelineId && (
                 <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 space-y-2">
-                  <div className="flex items-center gap-1.5 text-11px font-medium text-primary">
-                    <Check size={12} />
-                    {t("inToReview")}
-                  </div>
+                  {platforms.length > 0 && (
+                    <div className="flex items-center gap-1.5 text-11px font-medium text-primary">
+                      <Check size={12} />
+                      {t("inToReview")}
+                    </div>
+                  )}
                   {platforms.slice(0, 3).map((p) => (
                     <div key={p.platform} className="space-y-0.5">
                       <p className="text-10px font-semibold uppercase tracking-wider text-text-muted">

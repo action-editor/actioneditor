@@ -36,6 +36,7 @@ export async function POST(request: AppRequest) {
 			backgroundImage: body.backgroundImage,
 			saveTo: body.saveTo,
 			seed: body.seed,
+			landsOnClip: body.landsOnClip === true,
 		});
 		return withTrialNote(request, Response.json(result));
 	} catch (e) {

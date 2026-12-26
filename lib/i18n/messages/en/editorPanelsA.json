@@ -341,6 +341,7 @@
 		"couldNotAddToReview": "Could not add to Review ({status})",
 		"queueNoId": "Queue insert did not return an id",
 		"generatedPlatform": "Generated {platform}…",
+		"nothingToWriteFrom": "The video is in To review without text: nobody speaks in it, and its name says too little to write from. Write the text there.",
 		"couldNotSaveCopy": "Could not save social copy ({status})",
 		"savedToWp": "Saved to your Media Library",
 		"savedToComputer": "Saved to your computer",

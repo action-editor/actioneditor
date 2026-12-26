@@ -214,6 +214,30 @@ export function removeMergeEntry(edit: EditWithMerge, key: string): MergeEntry[]
 	return list;
 }
 
+type BoundClip = { asset?: { src?: unknown; trim?: unknown } | null };
+
+/**
+ * A row's own file plays from its start. The in-point of a bound clip was set on
+ * the template's file: kept, it cut the first seconds off every row's clip.
+ * Several clips on one key are cuts of the same file, so they keep the time
+ * between them.
+ */
+function startMediaAtItsStart(edit: EditWithMerge, key: string): void {
+	const tracks = (edit as { timeline?: { tracks?: Array<{ clips?: unknown[] }> } }).timeline?.tracks ?? [];
+	const assets = tracks
+		.flatMap((t) => (t?.clips ?? []) as BoundClip[])
+		.map((c) => c?.asset)
+		.filter((a): a is { src: string; trim?: unknown } => !!a && wholeMergeKey(a.src) === key);
+	const trims = assets.map((a) => Math.max(0, Number(a.trim) || 0));
+	const first = Math.min(...trims);
+	if (!(first > 0) || !Number.isFinite(first)) return;
+	for (const [i, asset] of assets.entries()) {
+		const trim = Math.round((trims[i] - first) * 1000) / 1000;
+		if (trim > 0) asset.trim = trim;
+		else delete asset.trim;
+	}
+}
+
 /**
  * Fold a row's values into an edit's merge list for rendering.
  *
@@ -240,6 +264,7 @@ export function applyRowValuesToMerge(
 		const value = typeof rawValue === "string" ? rawValue.trim() : "";
 		if (!value) continue;
 		const existing = byKey.get(key);
+		if (existing?.replace !== value) startMediaAtItsStart(edit, key);
 		byKey.set(key, existing ? { ...existing, replace: value } : { find: key, replace: value });
 	}
 	const list = [...byKey.values()];

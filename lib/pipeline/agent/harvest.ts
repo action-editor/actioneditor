@@ -2,7 +2,33 @@
  * Harvest-wake publish gates. Auto-approve only after copy + QC pass.
  */
 
-import type { PipelineAgentPublish } from "./types";
+import { accountIdsFromPublishingProfiles, type PublishingPostTarget } from "./posting-accounts";
+import { normalizePipelineAgent } from "./settings";
+import type { PipelineAgentPostingSettings, PipelineAgentPublish } from "./types";
+
+/** What a pipeline's settings say about posting with nobody looking. */
+export interface AutoPostSettings {
+	posting: PipelineAgentPostingSettings;
+	/** After videos is on one of the automatic choices. */
+	on: boolean;
+	paused: boolean;
+	/** The accounts whose Auto post switch is on. */
+	accountIds: string[];
+	/** A finished video goes out by itself, once it has its text and passed its check. */
+	goesOut: boolean;
+}
+
+export function autoPostSettings(generationSettings: unknown): AutoPostSettings {
+	const gen = (generationSettings ?? {}) as Record<string, unknown>;
+	const agent = normalizePipelineAgent(gen.agent);
+	const { posting } = agent;
+	const accountIds = accountIdsFromPublishingProfiles(
+		(Array.isArray(gen.publishingProfiles) ? gen.publishingProfiles : []) as PublishingPostTarget[],
+	);
+	const on = posting.autoApprove && posting.publish !== "review";
+	const paused = agent.pausedWakes?.post === true;
+	return { posting, on, paused, accountIds, goesOut: on && !paused && accountIds.length > 0 };
+}
 
 export function socialMetaHasCopy(meta: unknown): boolean {
 	if (!meta || typeof meta !== "object") return false;
@@ -47,9 +73,12 @@ export function shouldAutoApproveItem(opts: {
 	publish: PipelineAgentPublish;
 	/** Auto-post destination. Without one, After videos still leaves clips in review. */
 	hasAutoPostDestination?: boolean;
+	/** Its text was written with too little to go on (lib/posting/copy.ts copyIsWeak): a person reads it first. */
+	weakCopy?: boolean;
 }): boolean {
 	if (!opts.autoApprove || opts.publish === "review") return false;
 	if (opts.hasAutoPostDestination === false) return false;
+	if (opts.weakCopy) return false;
 	if (opts.status !== "reviewing") return false;
 	return opts.hasCopy && opts.qcPass;
 }

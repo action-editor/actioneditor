@@ -93,6 +93,24 @@ test("a face seen once does not make a second person", () => {
 	assert.equal(plan.shots[0].mode, "face");
 });
 
+test("the shot stays with the person in front when their face is missed more often than a small one behind", () => {
+	const main = face(500, 300, 240);
+	const behind = face(1500, 420, 130);
+	const framed = (facesAt: (frame: number) => ShotFace[]) => {
+		const plan = planShots({ totalFrames: 300, frameRate: 30, samples: samplesOf(300, facesAt), cutFrames: [], ...CROP });
+		const at = plan.subjects[150];
+		return { mode: plan.shots[0].mode, middle: at ? at.x + at.width / 2 : null };
+	};
+	// They look down at a phone most of the time: found on one sample in five, all through the shot.
+	assert.deepEqual(framed((f) => (f % 25 === 0 ? [main, behind] : [behind])), { mode: "face", middle: 620 });
+	// Somebody walks past close to the camera: large, and there for a moment only.
+	assert.deepEqual(framed((f) => (f >= 100 && f < 145 ? [face(300 + f, 100, 400), behind] : [behind])), { mode: "face", middle: 1565 });
+	// A large find the detector was not sure of, now and then: a slip.
+	assert.deepEqual(framed((f) => (f % 25 === 0 ? [{ ...main, confidence: 0.55 }, behind] : [behind])), { mode: "face", middle: 1565 });
+	// Nobody in front: the small face is the shot's person, as it was.
+	assert.deepEqual(framed(() => [behind]), { mode: "face", middle: 1565 });
+});
+
 test("with who-is-talking hints a two-person shot is framed on the speaker, and cuts when the voice changes", () => {
 	const samples = samplesOf(300, () => [face(300), face(1400)]);
 	const plan = planShots({

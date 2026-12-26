@@ -11,6 +11,8 @@
  * takes the place of the next consonant (un banco → um bˈanko).
  */
 
+import { byLetterNames, splitStuckDigits, unitWords } from "./stuck-digits";
+
 // ── Numbers ──────────────────────────────────────────────────────────────────
 const UNITS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"];
 const TENS = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
@@ -43,10 +45,13 @@ export function spanishNumber(n: number): string {
 
 const CURRENCY: Record<string, [string, string]> = { "€": ["euro", "euros"], $: ["dólar", "dólares"], "£": ["libra", "libras"] };
 
+const sayUnits = unitWords({ kg: ["un kilo", "kilos"], km: ["un kilómetro", "kilómetros"], cm: ["un centímetro", "centímetros"], h: ["una hora", "horas"], min: ["un minuto", "minutos"] });
+const sayLetters = byLetterNames("a, be, ce, de, e, efe, ge, hache, i, jota, ka, ele, eme, ene, o, pe, cu, erre, ese, te, u, uve, uve doble, equis, i griega, zeta");
+
 export function normalizeSpanish(text: string): string {
 	let s = ` ${text} `;
-	// 10:30 → 10 y 30
-	s = s.replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h, m) => (m === "00" ? `${+h} en punto` : `${+h} y ${+m}`));
+	// 10:30, 10h30 → 10 y 30
+	s = s.replace(/\b(\d{1,2})[:h](\d{2})\b/g, (_, h, m) => (m === "00" ? `${+h} en punto` : `${+h} y ${+m}`));
 	// Money before or after the number: 25 €, $25, 4,99 €
 	const money = (n: string, c: string) => {
 		const [one, many] = CURRENCY[c];
@@ -58,6 +63,7 @@ export function normalizeSpanish(text: string): string {
 	s = s.replace(/([$€£])\s?(\d[\d.]*(?:,\d{1,2})?)/g, (_, c, n) => money(n, c));
 	s = s.replace(/(\d[\d.]*(?:,\d{1,2})?)\s?([$€£])/g, (_, n, c) => money(n, c));
 	s = s.replace(/(\d)\s?%/g, "$1 por ciento");
+	s = splitStuckDigits(sayUnits(s), sayLetters);
 	// Thousands with a dot (1.500) or a space; decimals with a comma (4,5)
 	s = s.replace(/\b(\d{1,3}(?:[.\s]\d{3})+)\b(?![,.]\d)/g, (m) => m.replace(/[.\s]/g, ""));
 	s = s.replace(/\b(\d+),(\d+)\b/g, (_, a, b: string) => `${spanishNumber(+a)} coma ${b.length <= 2 ? spanishNumber(+b) : [...b].map((d) => UNITS[+d]).join(" ")}`);

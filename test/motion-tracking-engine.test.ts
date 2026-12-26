@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
+import { findFaces } from "../packages/actioneditor-core/src/ai/face-looks";
 import {
   MotionTrackingEngine,
   type FramePixels,
@@ -413,6 +414,79 @@ async function run(): Promise<void> {
       data.lostFrames.includes(data.keyframes[4].frame),
       "A frame with no detection is a lost frame.",
     );
+  }
+
+  // ── Face path: nobody takes the tracked person's place while they are out of sight ──
+  {
+    type Person = TrackedFaceBox & { confidence: number };
+    const person = (x: number, y: number, size: number): Person => ({ x, y, width: size, height: size, confidence: 0.9 });
+    /** A 1080p clip at 30 frames a second, its people by frame, found as the real model finds them: a face needs 12 % of what it is shown. */
+    const track = async (peopleOn: (frame: number) => Person[], frames: number) => {
+      const engine = new MotionTrackingEngine();
+      let at = 0;
+      let looks = 0;
+      const job = await engine.startTracking(
+        "clip-people",
+        { x: 700, y: 300, width: 240, height: 240 },
+        {
+          algorithm: "face",
+          frameRate: 30,
+          endFrame: frames - 1,
+          smoothing: 0,
+          frameSource: {
+            async getFrame(frame: number): Promise<FramePixels> {
+              at = frame;
+              return { width: 1920, height: 1080, data: new Uint8ClampedArray(4) };
+            },
+          },
+          faceDetector: {
+            detectInFrame: (frame, options) =>
+              findFaces(
+                frame,
+                (cut) => {
+                  looks++;
+                  const seen = cut ?? { x: 0, y: 0, side: 1920 };
+                  return peopleOn(at).filter((p) => {
+                    const [x, y] = [p.x + p.width / 2 - seen.x, p.y + p.height / 2 - seen.y];
+                    return p.width >= 0.12 * seen.side && x > 0 && y > 0 && x < seen.side && y < seen.side;
+                  });
+                },
+                options,
+              ),
+          },
+        },
+      );
+      await settle(engine, job.id);
+      assert.equal(engine.getTrackingJob(job.id)?.status, "completed", engine.getTrackingJob(job.id)?.error ?? "");
+      const data = engine.getTrackingDataForClip("clip-people")[0];
+      return { looks, x: (frame: number) => data.keyframes[frame].position.x, confidence: data.confidence };
+    };
+    const presenter = (frame: number) => person(700 + frame, 300, 240);
+    const behind = person(1500, 420, 130);
+    const beside = person(1300, 300, 220);
+    const away = (from: number, to: number, others: Person[]) => (frame: number) =>
+      frame >= from && frame <= to ? others : [presenter(frame), ...others];
+    const middle = (frame: number) => 700 + frame + 120;
+
+    const glance = await track(away(20, 20, [behind]), 50);
+    assert.deepEqual([glance.x(19), glance.x(20), glance.x(21), glance.x(49)], [middle(19), middle(19), middle(21), middle(49)]);
+    assert.equal(glance.confidence[20], 0, "the frame without them holds the position and says so");
+    assert.ok(glance.looks <= 50 + 60, `${glance.looks} looks for 50 frames`);
+
+    const long = await track(away(20, 99, [behind]), 110);
+    assert.deepEqual([long.x(60), long.x(99), long.x(109)], [middle(19), middle(19), middle(109)], "somebody small in the background is never them");
+
+    const pair = await track(away(20, 40, [beside]), 60);
+    assert.deepEqual([pair.x(30), pair.x(40), pair.x(59)], [middle(19), middle(19), middle(59)], "nor is somebody beside them, for a moment");
+
+    // The camera cuts: after a second the one face there is the one to follow, a wider shot's too.
+    const cut = await track((frame) => (frame < 20 ? [presenter(frame)] : [person(1400, 300, 200)]), 70);
+    assert.deepEqual([cut.x(40), cut.x(69)], [middle(19), 1500]);
+    const wider = await track((frame) => (frame < 20 ? [person(700, 300, 500)] : [person(900, 200, 220)]), 70);
+    assert.equal(wider.x(69), 1010);
+
+    const steady = await track((frame) => [presenter(frame), behind], 90);
+    assert.ok(steady.looks <= 90 + 5, `${steady.looks} looks for 90 frames with the face in sight`);
   }
 
   // ── The UI offers only algorithms that exist ──────────────────────────────

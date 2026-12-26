@@ -24,6 +24,7 @@ import {
 } from "@/lib/compute/work-routes";
 import { libraryTextText } from "@/lib/i18n/page-text";
 import { randomSeed, seedFrom } from "@/lib/image/seed";
+import { askedClipShape } from "@/lib/compute/hf-studio";
 import { nextJobPick, takeNextJobPick } from "@/lib/compute/next-job-pick";
 import { siteGpuForMe } from "./site-gpu-offer";
 
@@ -582,7 +583,7 @@ export function nearestFrame(options: GpuMachineField["options"], width: number,
 /**
  * One job on the machine by its kind name (txt2img, image_edit, i2v, product_mesh): asks the
  * machine what it offers, sends the values its form takes, waits, and downloads the files.
- * `width`/`height` in `values` pick the nearest of its frames when no aspectRatio is given.
+ * `width`/`height`, a `ratio` or an `orientation` in `values` pick the nearest of its frames when no aspectRatio is given.
  */
 export async function runMachineJob(
   config: GpuMachineConfig,
@@ -628,7 +629,10 @@ export async function runMachineJob(
   const { width, height, ...rest } = values;
   const frameField = kind.fields.find((field) => field.type === "frame");
   const form: GpuMachineValues = { ...rest };
-  if (frameField && !form.aspectRatio && width && height) form.aspectRatio = nearestFrame(frameField.options, Number(width), Number(height));
+  if (frameField && !form.aspectRatio) {
+    const shape = askedClipShape({ width: Number(width), height: Number(height), ratio: String(values.ratio ?? ""), orientation: String(values.orientation ?? "") });
+    if (shape) form.aspectRatio = nearestFrame(frameField.options, shape, 1);
+  }
   const missing = missingField(kind, form);
   if (missing) throw new GpuMachineError(`The machine needs ${missing.toLowerCase()} for this job.`);
   const submitted = await client.submit(kind, form);

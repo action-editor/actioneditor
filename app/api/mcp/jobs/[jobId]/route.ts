@@ -3,7 +3,7 @@ import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { deleteOwnedMcpJobs } from "@/lib/mcp/job-delete";
 import { isJobStage, progressForStatus } from "@/lib/mcp/job-progress";
-import { readJobFollowingRetries } from "@/lib/mcp/retry-chain";
+import { readJobFollowingRetries, runsAgainSoon } from "@/lib/mcp/retry-chain";
 import { progressWithVisionWait } from "@/lib/mcp/vision-wait-progress";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { hasExternalStamp } from "@/lib/generators/external-marker";
@@ -52,9 +52,11 @@ export async function GET(
 		updated_at: string;
 		started_at: string | null;
 		finished_at: string | null;
+		attempts: number | null;
+		instance_id: string | null;
 	};
 	const columns =
-		"id, tool, status, progress, args, user_id, result, error, created_at, updated_at, started_at, finished_at";
+		"id, tool, status, progress, args, user_id, result, error, created_at, updated_at, started_at, finished_at, attempts, instance_id";
 	// A retried job reports the retry; `jobId` below tells the client to switch.
 	const read = () =>
 		wp
@@ -106,6 +108,8 @@ export async function GET(
 		status: data.status,
 		done,
 		failed,
+		// About to be run once more under a new id: a poller waits for that job (lib/job/poll.ts jobIsOver).
+		retrying: runsAgainSoon(data),
 		progress: pct,
 		message: typeof progress?.message === "string" ? progress.message : null,
 		phase: typeof progress?.phase === "string" ? progress.phase : null,

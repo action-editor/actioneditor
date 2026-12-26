@@ -17,6 +17,7 @@ import { LOOKS } from "@/lib/template/components/motion";
 import { parseUserGraphicKind } from "@/lib/template/components/user-kinds";
 import { putUserGraphicKind, shareUserGraphicKind } from "@/lib/template/components/user-kinds-db";
 import { type JsonSchemaNode, McpToolError, type ToolDef } from "../types";
+import { sessionIdProp } from "./editor/shared";
 
 /**
  * The running-job branch every browser tool may return. The shared
@@ -84,6 +85,7 @@ export const motionGraphicsTools: ToolDef[] = [
 				look: LOOK,
 				kind: { type: "string", description: "Graphic kind slug, for its sounds." },
 				soundsEnabled: B,
+				sessionId: sessionIdProp,
 			},
 			required: ["clipId", "motion"],
 		},
@@ -100,7 +102,7 @@ export const motionGraphicsTools: ToolDef[] = [
 		runtime: "browser",
 		inputSchema: {
 			type: "object",
-			properties: { look: LOOK, recompile: { type: "boolean", default: true } },
+			properties: { look: LOOK, recompile: { type: "boolean", default: true }, sessionId: sessionIdProp },
 			required: ["look"],
 		},
 		outputSchema: browserResult({
@@ -120,6 +122,7 @@ export const motionGraphicsTools: ToolDef[] = [
 			properties: {
 				timeline: B,
 				beats: { type: "array", items: { type: "number" }, description: "Seconds to frame, one tile each, when timeline is not set." },
+				sessionId: sessionIdProp,
 			},
 		},
 		outputSchema: browserResult({
@@ -139,7 +142,7 @@ export const motionGraphicsTools: ToolDef[] = [
 		runtime: "browser",
 		inputSchema: {
 			type: "object",
-			properties: { clipIds: STRINGS, name: S, description: S },
+			properties: { clipIds: STRINGS, name: S, description: S, sessionId: sessionIdProp },
 			required: ["clipIds", "name"],
 		},
 		outputSchema: browserResult({

@@ -194,20 +194,24 @@ export async function editorSetProps(args: Record<string, unknown>) {
 
 	if (Object.keys(patch).length > 0) {
 		if (kind === "text") store.getState().updateTextTransform(clipId, patch);
-		else if (kind === "svg" || kind === "shape" || kind === "sticker") {
+		else if (kind === "media") store.getState().updateClipTransform(clipId, patch);
+		else {
 			store.getState().updateShapeTransform(clipId, patch);
 			// Persist the edit into the ShotStack side-band so it survives
 			// save/regenerate (updateShapeTransform only touches the runtime clip).
 			syncGraphicsSideband(store, clipId, kind);
-		} else store.getState().updateClipTransform(clipId, patch);
+		}
 		applied.push("transform");
 		if (preset) applied.push(`pipPreset:${preset.id}`);
 	}
 
+	// What this kind of clip is not drawn with, the store refuses: said, not claimed.
+	const ignored: string[] = [];
+	const note = (name: string, took: boolean) => (took ? applied : ignored).push(name);
+
 	// Blending
 	if (typeof args.blendMode === "string") {
-		store.getState().updateClipBlendMode(clipId, args.blendMode as BlendMode);
-		applied.push("blendMode");
+		note("blendMode", store.getState().updateClipBlendMode(clipId, args.blendMode as BlendMode));
 	}
 	if (typeof args.blendOpacity === "number") {
 		// Store expects 0..100. Accept either a 0..1 fraction (scaled up) or a
@@ -215,8 +219,7 @@ export async function editorSetProps(args: Record<string, unknown>) {
 		const raw = args.blendOpacity;
 		const pct =
 			raw <= 1 ? clamp01(raw, 1) * 100 : Math.min(100, Math.max(0, raw));
-		store.getState().updateClipBlendOpacity(clipId, pct);
-		applied.push("blendOpacity");
+		note("blendOpacity", store.getState().updateClipBlendOpacity(clipId, pct));
 	}
 
 	// 3D
@@ -225,17 +228,18 @@ export async function editorSetProps(args: Record<string, unknown>) {
 		typeof args.rotateY === "number" ||
 		typeof args.rotateZ === "number"
 	) {
-		store.getState().updateClipRotate3D(clipId, {
-			x: num(args.rotateX, 0),
-			y: num(args.rotateY, 0),
-			z: num(args.rotateZ, 0),
-		});
+		note(
+			"rotate3d",
+			store.getState().updateClipRotate3D(clipId, {
+				x: num(args.rotateX, 0),
+				y: num(args.rotateY, 0),
+				z: num(args.rotateZ, 0),
+			}),
+		);
 		store.getState().updateClipTransformStyle(clipId, "preserve-3d");
-		applied.push("rotate3d");
 	}
 	if (typeof args.perspective === "number") {
-		store.getState().updateClipPerspective(clipId, args.perspective);
-		applied.push("perspective");
+		note("perspective", store.getState().updateClipPerspective(clipId, args.perspective));
 	}
 
 	// Emphasis (Ken-Burns / attention presets)
@@ -262,14 +266,18 @@ export async function editorSetProps(args: Record<string, unknown>) {
 	}
 
 	if (applied.length === 0)
-		throw new Error("No recognized properties provided");
+		throw new Error(
+			ignored.length > 0
+				? `${ignored.join(", ")}: not drawn on a ${kind} clip.`
+				: "No recognized properties provided",
+		);
 	// Where a moved or resized picture now is, in canvas px (as editor_add_media).
 	const box =
 		kind === "media" &&
 		applied.some((a) => a === "transform" || a.startsWith("pipPreset:"))
 			? mediaBoxOf(store, clipId)
 			: undefined;
-	return { ok: true, clipId, applied, ...(box ? { box } : {}) };
+	return { ok: true, clipId, applied, ...(ignored.length > 0 ? { ignored } : {}), ...(box ? { box } : {}) };
 }
 
 // ── keyframes / transitions / motion path / text animation ────────────────────
@@ -282,31 +290,24 @@ type RawKF = {
 	easing: string;
 };
 
-/** Read a clip's current raw keyframes (text or media; empty for others). */
+/** Read a clip's current raw keyframes. */
 function readClipKeyframes(
 	store: ProjectStore,
 	clipId: string,
 	kind: string,
 ): RawKF[] {
-	const s = store.getState();
-	const kfs = (clip: unknown): RawKF[] =>
-		((clip as { keyframes?: RawKF[] } | undefined)?.keyframes ?? []) as RawKF[];
-	if (kind === "text") return kfs(s.getTextClip(clipId));
-	if (kind === "svg") return kfs(s.getSVGClip(clipId));
-	if (kind === "shape") return kfs(s.getShapeClip(clipId));
-	if (kind === "sticker") return kfs(s.getStickerClip(clipId));
-	if (kind === "media") {
-		return kfs(
-			s.project.timeline.tracks
-				.flatMap((t) => t.clips)
-				.find((cl) => cl.id === clipId),
-		);
-	}
-	return [];
+	const clip =
+		kind === "media"
+			? store
+					.getState()
+					.project.timeline.tracks.flatMap((t) => t.clips)
+					.find((cl) => cl.id === clipId)
+			: findEngineClip(store, clipId);
+	return ((clip as { keyframes?: RawKF[] } | undefined)?.keyframes ?? []) as RawKF[];
 }
 
 /** The graphics kinds the graphics engine animates from a clip's keyframes. */
-const GRAPHIC_KINDS = new Set(["svg", "shape", "sticker"]);
+const GRAPHIC_KINDS = new Set(["svg", "shape", "sticker", "lottie", "plugin"]);
 
 /**
  * Write a clip's keyframes, whatever kind of clip it is.
@@ -727,7 +728,7 @@ export async function editorSetTransition(args: Record<string, unknown>) {
 	// SVG/graphics: native entry/exit presets, which the engine drives internally.
 	// Graphics keyframes work too (editor_set_keyframes), but a preset is a single
 	// named gesture rather than a hand-built one.
-	if (kind === "svg" || kind === "shape" || kind === "sticker") {
+	if (kind !== "media") {
 		// An animation type, or a preset a pack or plugin registered (it names a
 		// type with its own duration and easing). Each side given must be known.
 		const entryPreset = entry
@@ -742,7 +743,11 @@ export async function editorSetTransition(args: Record<string, unknown>) {
 			preset && !svgAnimationPresetRegistry.isBuiltin(preset.id) ? preset : null;
 		if (kind !== "svg")
 			throw new Error(
-				"Entry/exit transitions are currently supported on svg graphics (plus text and media). For a shape/sticker, add it as an SVG.",
+				`Entry/exit transitions are currently supported on svg graphics (plus text and media). ${
+					kind === "lottie" || kind === "plugin"
+						? `Give a ${kind} clip a motion (editor_set_motion) or keyframes.`
+						: "For a shape/sticker, add it as an SVG."
+				}`,
 			);
 		const updates: {
 			entryAnimation?: { type: string; duration: number; easing: string };

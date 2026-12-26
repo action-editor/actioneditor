@@ -50,9 +50,11 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
   | "deleteStickerClip"
   | "createLottieClip"
   | "updateLottieClip"
+  | "getLottieClip"
   | "deleteLottieClip"
   | "createPluginClip"
   | "updatePluginClip"
+  | "getPluginClip"
   | "deletePluginClip"
   | "deleteTextClip"
 > {
@@ -683,6 +685,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
       set({ project: { ...get().project, modifiedAt: Date.now() } });
       return updated;
     },
+    getLottieClip: (clipId) => useEngineStore.getState().getGraphicsEngine()?.getLottieClip(clipId),
     deleteLottieClip: (clipId: string) => {
       const graphicsEngine = useEngineStore.getState().getGraphicsEngine();
       if (!graphicsEngine) return false;
@@ -807,6 +810,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
       set({ project: { ...get().project, modifiedAt: Date.now() } });
       return updated;
     },
+    getPluginClip: (clipId) => useEngineStore.getState().getGraphicsEngine()?.getPluginClip(clipId),
     deletePluginClip: (clipId: string) => {
       const graphicsEngine = useEngineStore.getState().getGraphicsEngine();
       if (!graphicsEngine) return false;

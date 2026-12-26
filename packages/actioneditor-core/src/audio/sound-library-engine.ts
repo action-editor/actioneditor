@@ -52,26 +52,19 @@ export function dataUrlToBlob(url: string): Blob | null {
 
 export class SoundLibraryEngine {
   private sounds: Map<string, SoundItem> = new Map();
-  private soundBlobs: Map<string, Blob> = new Map();
+  private audio: Map<string, () => Promise<Blob>> = new Map();
   private audioContext: AudioContext | null = null;
   private previewSource: AudioBufferSourceNode | null = null;
   private previewGain: GainNode | null = null;
-  private initialized = false;
-  private initPromise: Promise<void> | null = null;
+  /** Goes up with every play and stop, so a sound that took a while to make does not start late. */
+  private previewTurn = 0;
 
   constructor() {
-    this.initPromise = this.loadBuiltinSounds();
+    this.loadBuiltinSounds();
   }
 
-  async ensureInitialized(): Promise<void> {
-    if (this.initPromise) {
-      await this.initPromise;
-    }
-  }
-
-  private async loadBuiltinSounds(): Promise<void> {
-    if (this.initialized) return;
-
+  /** Lists the built-in sounds. Their audio is made when one is played or added. */
+  private loadBuiltinSounds(): void {
     const generator = getSoundGenerator();
 
     try {
@@ -674,28 +667,32 @@ export class SoundLibraryEngine {
         ),
       ];
 
-      const results = await Promise.all([
+      for (const { item, audio } of [
         ...sfxGenerators,
         ...ambientGenerators,
         ...musicGenerators,
-      ]);
-
-      for (const result of results) {
-        this.sounds.set(result.item.id, result.item);
-        this.soundBlobs.set(result.item.id, result.blob);
+      ]) {
+        this.sounds.set(item.id, item);
+        this.audio.set(item.id, audio);
       }
-
-      this.initialized = true;
     } catch (error) {
-      console.error("[SoundLibrary] Failed to generate sounds:", error);
+      console.error("[SoundLibrary] Failed to list sounds:", error);
     }
   }
 
-  getSoundBlob(id: string): Blob | null {
-    const own = this.soundBlobs.get(id);
-    if (own) return own;
+  /** A catalogue sound's audio, or null when there is none or it could not be made. */
+  async getSoundBlob(id: string): Promise<Blob | null> {
+    const own = this.audio.get(id);
+    if (own) {
+      try {
+        return await own();
+      } catch (error) {
+        console.error(`[SoundLibrary] Failed to make ${id}:`, error);
+        return null;
+      }
+    }
     const packed = soundCatalogRegistry.get(id);
-    return packed ? dataUrlToBlob(packed.downloadUrl) : null;
+    return packed?.downloadUrl ? dataUrlToBlob(packed.downloadUrl) : null;
   }
 
   /** This engine's own sounds, then the ones preset packs registered. */
@@ -770,25 +767,25 @@ export class SoundLibraryEngine {
 
   async previewSound(sound: SoundItem): Promise<void> {
     this.stopPreview();
-
-    if (!sound.previewUrl) {
-      return;
-    }
+    const turn = this.previewTurn;
 
     try {
+      // Opened before anything is waited for: Safari plays sound only from an
+      // output opened, or woken, by the click itself.
       if (!this.audioContext) {
         this.audioContext = new AudioContext();
       }
+      if (this.audioContext.state === "suspended") void this.audioContext.resume();
 
-      // A pack sound is a data: URL; read it here, since a page's content
+      // A pack sound is a data: URL, read by getSoundBlob: a page's content
       // policy may not let `fetch` open one.
-      const inline = sound.previewUrl.startsWith("data:")
-        ? dataUrlToBlob(sound.previewUrl)
-        : null;
-      const arrayBuffer = inline
-        ? await inline.arrayBuffer()
-        : await (await fetch(sound.previewUrl)).arrayBuffer();
-      const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
+      const blob =
+        (await this.getSoundBlob(sound.id)) ??
+        (sound.previewUrl ? await (await fetch(sound.previewUrl)).blob() : null);
+      if (!blob) return;
+
+      const audioBuffer = await this.audioContext.decodeAudioData(await blob.arrayBuffer());
+      if (turn !== this.previewTurn) return; // stopped, or another one was picked
 
       this.previewSource = this.audioContext.createBufferSource();
       this.previewSource.buffer = audioBuffer;
@@ -806,6 +803,7 @@ export class SoundLibraryEngine {
   }
 
   stopPreview(): void {
+    this.previewTurn++;
     if (this.previewSource) {
       try {
         this.previewSource.stop();

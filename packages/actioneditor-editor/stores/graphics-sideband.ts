@@ -32,6 +32,17 @@ export function shapeBaseSize(canvasWidth: number, canvasHeight: number): number
 }
 
 /**
+ * A shape's fill as the saved file can say it: one colour and how solid it is.
+ * No fill is a colour with no opacity (the format has no word for it), so a
+ * hollow frame stays hollow: it was saved as solid blue, over its title.
+ */
+function savedFill(fill: ShapeClip["style"]["fill"] | undefined): { color: string; opacity: number } {
+	if (fill?.type === "none") return { color: fill.color ?? "#ffffff", opacity: 0 };
+	const color = fill?.type === "gradient" ? fill.gradient?.stops[0]?.color : undefined;
+	return { color: color ?? fill?.color ?? "#3b82f6", opacity: fill?.opacity ?? 1 };
+}
+
+/**
  * The `_shotstack.shapeClipData` entry describing `clip`.
  *
  * `originalAsset` is not decoration: `openReelToShotstack` returns early without
@@ -48,14 +59,15 @@ export function shapeSidebandEntry(
 	const width = Math.max(1, Math.round(scaleX * base));
 	const height = Math.max(1, Math.round(scaleY * base));
 
-	const fillColor = clip.style?.fill?.color ?? "#3b82f6";
+	const fill = savedFill(clip.style?.fill);
 	const strokeColor = clip.style?.stroke?.color;
 	const strokeWidth = clip.style?.stroke?.width ?? 0;
 	const cornerRadius = clip.style?.cornerRadius ?? 0;
 
 	return {
 		shapeType: clip.shapeType,
-		fillColor,
+		fillColor: fill.color,
+		fillOpacity: fill.opacity,
 		strokeColor,
 		strokeWidth,
 		cornerRadius,
@@ -81,7 +93,7 @@ export function shapeSidebandEntry(
 		originalAsset: {
 			type: "shape",
 			shape: clip.shapeType,
-			fill: { color: fillColor, opacity: clip.style?.fill?.opacity ?? 1 },
+			fill,
 			...(strokeColor && strokeWidth > 0
 				? { stroke: { color: strokeColor, width: strokeWidth } }
 				: {}),
@@ -124,12 +136,14 @@ export function withShapeSideband<P extends Project>(
 	} else {
 		const fresh = shapeSidebandEntry(clip, canvas);
 		const freshAsset = fresh.originalAsset as Record<string, unknown>;
-		const existingAsset = (existing.originalAsset ?? {}) as Record<string, unknown>;
+		// Without its outline: one that was taken off stayed in the saved shape.
+		const { stroke: _was, ...existingAsset } = (existing.originalAsset ?? {}) as Record<string, unknown>;
 		const existingRect = (existingAsset.rectangle ?? {}) as Record<string, unknown>;
 		map[clip.id] = {
 			...existing,
 			shapeType: fresh.shapeType,
 			fillColor: fresh.fillColor,
+			fillOpacity: fresh.fillOpacity,
 			strokeColor: fresh.strokeColor,
 			strokeWidth: fresh.strokeWidth,
 			cornerRadius: fresh.cornerRadius,

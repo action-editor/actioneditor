@@ -18,6 +18,7 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
+import { OWN_CLOUD_REDIRECT } from "../lib/fleet/own-cloud-hosts";
 import { saladControlUrl } from "../lib/fleet/worker-heartbeat";
 import { imageSizeFromBytes, probeComposeImageSize } from "../lib/image/compose";
 import { fetchDocumentText, isOwnDocumentAddress, MAX_DOCUMENT_BYTES } from "../lib/mcp/create-document";
@@ -545,7 +546,10 @@ test("the reads that took a user's address no longer use a plain fetch", () => {
 	assert.match(code("lib/ai-content/compose.ts"), /probeComposeImageSize\(images\[0\] \?\? "", readComposeImage\)/);
 	assert.match(code("lib/ai-content/compose.ts"), /keepSceneComposeFields\(\{\s*read: readComposeImage,/);
 	// The person's own Space is never followed through a redirect, and a wake goes through the guard.
-	assert.match(code("lib/translate/on-fleet.ts"), /redirect: "error" as const/);
+	// Not "error": the site's runtime refuses that word before it sends anything.
+	assert.equal(OWN_CLOUD_REDIRECT, "manual");
+	assert.match(code("lib/translate/on-fleet.ts"), /redirect: OWN_CLOUD_REDIRECT as RequestRedirect,/);
+	assert.match(code("lib/website/own-machine.ts"), /redirect: OWN_CLOUD_REDIRECT,/);
 	assert.match(code("lib/fleet/own-cloud.ts"), /return publicFetch\(url, init\);/);
 });
 

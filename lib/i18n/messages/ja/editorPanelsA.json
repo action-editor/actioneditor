@@ -341,6 +341,7 @@
 		"couldNotAddToReview": "レビューに追加できませんでした（{status}）",
 		"queueNoId": "キューへの追加で id が返されませんでした",
 		"generatedPlatform": "{platform} を生成しました…",
+		"nothingToWriteFrom": "動画はテキストなしで「レビュー待ち」に入りました。話している人がいないうえ、名前だけでは書く手がかりが足りません。テキストはそこで書いてください。",
 		"couldNotSaveCopy": "SNS 用テキストを保存できませんでした（{status}）",
 		"savedToWp": "メディアライブラリに保存しました",
 		"savedToComputer": "コンピューターに保存しました",

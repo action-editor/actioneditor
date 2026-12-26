@@ -361,8 +361,10 @@ export class ThreeJSLayerRenderer {
           }
         }
 
-        if (style.fill?.color && shapeType !== "line") {
+        if (style.fill?.color && style.fill.type !== "none" && shapeType !== "line") {
+          ctx.globalAlpha = style.fill.opacity ?? 1;
           ctx.fill();
+          ctx.globalAlpha = 1;
         }
         if (style.stroke?.width && style.stroke.width > 0) {
           ctx.stroke();

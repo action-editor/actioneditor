@@ -918,7 +918,6 @@ export function nextStepResumeJob(jobId: string): McpNextStep {
 	};
 }
 
-/** Attach nextStep to a tool result when the handler did not set one. */
 /**
  * A minted link only does something once a human opens it, so the next step is
  * always the same shape: give them the URL, ask them to confirm, and only then
@@ -1075,14 +1074,37 @@ function nextStepAfterComposeImage(out: Record<string, unknown>): McpNextStep {
 	};
 }
 
+/**
+ * On a generation job whose result goes on a clip of the open edit by itself (editor_ai_image and
+ * editor_ai_scene op:"generate"; services/ai-recipe-jobs.ts puts it there).
+ */
+export const LANDS_ON_CLIP_ARG = "__landsOnClip";
+
+function nextStepAfterItLands(): McpNextStep {
+	return {
+		workflow: "editor-authoring",
+		step: 2,
+		label: "It goes on its clip by itself: look at the timeline. Do not add this url with editor_add_media, it would be there twice",
+		tool: "editor_state",
+		args: {},
+		remaining: "editor_render_preview → editor_save_template",
+		workflowDoc: TEMPLATE_AUTHORING_URI,
+	};
+}
+
+/** Attach nextStep to a tool result when the handler did not set one. */
 export function enrichToolResult(
 	tool: string,
 	result: unknown,
+	/** The job's arguments, where the caller has them. */
+	args?: Record<string, unknown>,
 ): Record<string, unknown> {
 	if (!result || typeof result !== "object" || Array.isArray(result)) {
 		return result as Record<string, unknown>;
 	}
 	const out = { ...(result as Record<string, unknown>) };
+	// Before any step the result brings along: that one places the file on the timeline.
+	if (args?.[LANDS_ON_CLIP_ARG] === true) return { ...out, nextStep: nextStepAfterItLands() };
 	if (out.nextStep) return withoutUnaskedPublishing(tool, out);
 
 	switch (tool) {

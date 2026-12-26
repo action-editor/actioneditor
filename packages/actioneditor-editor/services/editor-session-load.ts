@@ -136,6 +136,18 @@ export async function loadSessionTemplate(opts: {
 	const { useProjectStore } = await import("../stores/project-store");
 	noteSessionProjectReady(useProjectStore.getState().project.name);
 	noteSessionMatchesTemplate();
+	await landRecipesOfOpenedProject();
+}
+
+/**
+ * A project was just opened: a picture or scene that finished since its last save goes on its clip,
+ * and one still being made is followed (services/ai-recipe-jobs.ts). After the project was marked as
+ * its template holds it, so what lands counts as an edit to save.
+ */
+export async function landRecipesOfOpenedProject(): Promise<void> {
+	const { landFinishedAiRecipes, watchAiRecipes } = await import("./ai-recipe-jobs");
+	await landFinishedAiRecipes();
+	watchAiRecipes();
 }
 
 /**

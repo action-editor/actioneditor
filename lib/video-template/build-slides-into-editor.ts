@@ -984,14 +984,6 @@ export async function buildSlidesIntoEditor(
 		channels: 2,
 	});
 
-	try {
-		const { useEngineStore } = await import("@/packages/actioneditor-editor/stores/engine-store");
-		useEngineStore.getState().titleEngine?.clear();
-		useEngineStore.getState().getGraphicsEngine?.()?.clearCache();
-	} catch {
-		/* non-fatal */
-	}
-
 	// Tracks (append order → ascending index; lower index renders on top).
 	// Top → bottom: heading text, body text, slide image, background (graphics).
 	const headingTrackId = await addTrackAndGet(store, "text");

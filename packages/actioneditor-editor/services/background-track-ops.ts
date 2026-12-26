@@ -17,6 +17,7 @@ import {
 	type BackgroundPreset,
 	generateBackgroundBlob,
 } from "./background-generator";
+import { trackMediaUpload } from "./local-media-persist";
 
 export function findBackgroundTrack(project: Project): Track | undefined {
 	return project.timeline.tracks.find((track) => track.type === "background");
@@ -88,6 +89,19 @@ function rememberPreset(clipId: string, presetId: string): void {
 	});
 }
 
+/** Uploads a backdrop's picture and puts its address on the item; null when that failed. */
+async function hostPicture(mediaId: string, blob: Blob, filename: string): Promise<string | null> {
+	try {
+		const { uploadToAppStorage } = await import("@/lib/storage/app-upload");
+		const { url } = await uploadToAppStorage({ blob, filename, contentType: "image/png" });
+		if (url) setMediaOriginalUrl(mediaId, url);
+		return url || null;
+	} catch (err) {
+		console.warn("[background] Upload failed:", err);
+		return null;
+	}
+}
+
 /**
  * Put `preset` behind this video, creating the track on first use and replacing
  * whatever was there before.
@@ -134,20 +148,10 @@ export async function applyBackgroundPreset(
 	// next time the project is opened anywhere else. A guest's template is
 	// saved on this device, where the blob becomes a `local://` src on save.
 	if (!getEditorHost().storage.account) return clipId;
-	try {
-		const { uploadToAppStorage } = await import("@/lib/storage/app-upload");
-		const { url } = await uploadToAppStorage({
-			blob,
-			filename,
-			contentType: "image/png",
-		});
-		setMediaOriginalUrl(mediaId, url);
-	} catch (err) {
-		console.warn(
-			"[background] Upload failed; background is session-only:",
-			err,
-		);
-	}
+	const hosted = hostPicture(mediaId, blob, filename);
+	// One that failed is said, and tried again by the save that needs it.
+	trackMediaUpload(mediaId, blob, filename, hosted, true);
+	await hosted;
 
 	return clipId;
 }

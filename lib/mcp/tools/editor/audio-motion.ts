@@ -464,7 +464,7 @@ export const editorAudioMotionTools: ToolDef[] = [
 	{
 		name: "editor_track_motion",
 		description:
-			"Track a moving object in a video clip, then pin another clip (text, shape, logo, blur) to it so it follows. op track analyses the clip: give a rectangle around the object in SOURCE PIXELS of the video, not canvas fractions (editor_get_clip has the media's width/height), over visible detail. algorithm face suits a face. Tracking decodes every frame, so it returns a running job to poll with mcp_job_status; maxSeconds bounds the cost. op attach pins elementId to a finished track; list reports tracks with average confidence (below ~0.5 the path drifted); detach unpins. Tracks are saved with the project. Returns { ok, op, ... }. Read action-editor://skills/template-authoring",
+			"Track a moving object in a video clip, then pin another clip (text, shape, logo, blur) to it so it follows. op track analyses the clip: give a rectangle around the object in SOURCE PIXELS of the video, not canvas fractions (editor_get_clip has the media's width/height), over visible detail. algorithm face suits a face. Tracking decodes every frame, so it returns a running job to poll with mcp_job_status; maxSeconds bounds the cost. op attach pins elementId to a finished track: its centre rides on the object's, by keyframes, so pin it again after moving or trimming either clip; list reports tracks with average confidence (below ~0.5 the path drifted); detach unpins. Tracks are saved with the project. Returns { ok, op, ... }. Read action-editor://skills/template-authoring",
 		runtime: "browser",
 		longRunning: true,
 		inputSchema: {
@@ -545,17 +545,17 @@ export const editorAudioMotionTools: ToolDef[] = [
 				offsetX: {
 					type: "number",
 					description:
-						"attach: pixels to the right of the tracked point, e.g. to sit a label beside the object.",
+						"attach: canvas pixels to the right of the object's centre, e.g. to sit a label beside it.",
 					default: 0,
 				},
 				offsetY: {
 					type: "number",
-					description: "attach: pixels below the tracked point.",
+					description: "attach: canvas pixels below the object's centre.",
 				},
 				applyScale: {
 					type: "boolean",
 					description:
-						"attach: the pinned clip grows and shrinks as the object moves toward or away from camera.",
+						"attach: the pinned clip grows and shrinks as the object moves toward or away from camera. A clip with scale keyframes of its own keeps them.",
 					default: true,
 				},
 				applyRotation: {
@@ -598,6 +598,11 @@ export const editorAudioMotionTools: ToolDef[] = [
 					items: { type: "object", additionalProperties: true },
 				},
 				elementId: { type: "string" },
+				follows: {
+					type: "array",
+					items: { type: "string", enum: ["position", "scale", "rotation"] },
+					description: "attach: what moves with the object. scale and rotation only when the object's change.",
+				},
 			},
 			required: ["ok", "op"],
 			additionalProperties: true,

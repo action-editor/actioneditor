@@ -362,7 +362,9 @@ test("the Add Track menu puts a new picture, text or graphics row at the front",
 
 test("a dropped file, a duplicate, an AI scene and a 3D scene land where they can be seen", async () => {
 	const { useProjectStore } = await import("../packages/actioneditor-editor/stores/project-store");
-	const { resolveTrackForScene } = await import("../packages/actioneditor-editor/services/ai-scene-actions");
+	const { createAiScene, resolveTrackForScene } = await import(
+		"../packages/actioneditor-editor/services/ai-scene-actions"
+	);
 	const { sceneEngine } = await import("../packages/actioneditor-core/src/scene3d/scene-engine");
 	const media = (id: string, type: string) => ({
 		id,
@@ -441,6 +443,19 @@ test("a dropped file, a duplicate, an AI scene and a 3D scene land where they ca
 	set([row("title", "text"), row("bg", "background")]);
 	await resolveTrackForScene(undefined, "video");
 	assert.deepEqual(rows(), ["title", "bg", "new video"]);
+
+	// Not over a clip that is already there (the footage runs 0-10 s), nor on a
+	// free row behind it, also when the busy row is asked for by name.
+	set([row("title", "text"), footage(), row("spare", "video")]);
+	const sceneAt = async (startTime: number, trackId?: string) => {
+		const made = await quietly(() => createAiScene({ mode: "t2v", startTime, durationSec: 5, trackId }));
+		return rows()[tracks().findIndex((t) => t.id === made.trackId)];
+	};
+	assert.equal(await sceneAt(8), "new video");
+	assert.deepEqual(rows(), ["title", "new video", "footage", "spare"]);
+	assert.equal(await sceneAt(20), "footage", "where there is room, the main row as before");
+	assert.equal(await sceneAt(3, "footage"), "new video", "the row made for the last one has room there");
+	assert.equal(rows().length, 4);
 
 	// A 3D scene from the menu goes to the front, and its scene is on the new
 	// row even when an older empty scene row is behind it.

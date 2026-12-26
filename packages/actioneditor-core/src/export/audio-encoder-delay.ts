@@ -11,9 +11,13 @@
  * AudioEncoder the export uses, decodes it, and finds where the burst came
  * back. mp4-audio-edit-list.ts writes that number into the export's edit list.
  *
- * Null whenever the answer is not certain (no WebCodecs, no AAC encoder, a
- * weak match), and the caller then leaves the start of the audio as it is.
+ * A browser with no AAC encoder of its own writes AAC with the app's, whose
+ * priming is a known number. Null whenever the answer is not certain (no
+ * WebCodecs, a weak match), and the caller then leaves the start of the audio
+ * as it is.
  */
+
+import { APP_AAC_PRIMING_SAMPLES } from "../media/aac-encoder";
 
 /** Where the burst starts in the test signal, in samples. */
 const BURST_AT = 4096;
@@ -157,7 +161,9 @@ async function measure(
     bitrate,
   };
   const support = await AudioEncoder.isConfigSupported(config).catch(() => null);
-  if (!support?.supported) return null;
+  // No encoder of the browser's: any AAC an export wrote here came from the
+  // app's own (media/aac-encoder.ts), whose priming is known.
+  if (!support?.supported) return APP_AAC_PRIMING_SAMPLES;
 
   const signal = primingTestSignal();
   const chunks: EncodedAudioChunk[] = [];

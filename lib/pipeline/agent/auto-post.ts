@@ -12,11 +12,11 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { queueQcPassed } from "@/lib/pipeline/queue-qc";
+import { copyIsWeak } from "@/lib/posting/copy";
 import { duplicateNear } from "@/lib/posting/duplicate-times";
 import { readPostingSchedule } from "@/lib/posting/schedule";
-import { shouldAutoApproveItem, socialMetaHasCopy } from "./harvest";
-import { accountIdsFromPublishingProfiles, type PublishingPostTarget } from "./posting-accounts";
-import { normalizePipelineAgent, scheduleAtFromDelay } from "./settings";
+import { autoPostSettings, shouldAutoApproveItem, socialMetaHasCopy } from "./harvest";
+import { scheduleAtFromDelay } from "./settings";
 
 const TRIGGER_TOOLS = new Set(["generate_social_meta", "queue_qc_render"]);
 
@@ -90,17 +90,10 @@ export async function autoPostAfterJob(
 		.select("generation_settings")
 		.eq("id", pipelineId)
 		.maybeSingle();
-	const gen = (pipeline?.generation_settings ?? {}) as Record<string, unknown>;
-	const agent = normalizePipelineAgent(gen.agent);
-	const { posting } = agent;
+	const { posting, on, paused, accountIds } = autoPostSettings(pipeline?.generation_settings);
 	const how = posting.publish;
-	if (how === "review" || !posting.autoApprove) return { status: "ignored" };
-	if (agent.pausedWakes?.post) return { status: "left", reason: "Auto post is paused" };
-
-	// Only the accounts whose Auto post switch is on, as Publish settings says.
-	const accountIds = accountIdsFromPublishingProfiles(
-		(Array.isArray(gen.publishingProfiles) ? gen.publishingProfiles : []) as PublishingPostTarget[],
-	);
+	if (how === "review" || !on) return { status: "ignored" };
+	if (paused) return { status: "left", reason: "Auto post is paused" };
 
 	// The clip's working title already counts as copy, so the text job itself must have finished.
 	const [copyJobs, checkJobs] = await Promise.all([
@@ -112,20 +105,32 @@ export async function autoPostAfterJob(
 	const videoUrl = text(item.trimmed_video_url);
 	const checked = checkJobs.find((j) => j.id === (item.qc as { jobId?: unknown } | null)?.jobId);
 	const checkIsCurrent = !!videoUrl && !checkJobs.some(isOpen) && text(checked?.args?.videoUrl) === videoUrl;
+	const weakCopy = copyIsWeak(item.social_meta);
+	const passed = checkIsCurrent && queueQcPassed(item.qc);
+	// Nobody else looks at it: the quick check, which sees no picture, is not enough (lib/render/qc.ts QC_QUICK_ARG).
+	const passedInFull = passed && queueQcPassed(item.qc, true);
 
 	if (
 		!shouldAutoApproveItem({
 			status: String(item.status),
 			hasCopy: copyDone && socialMetaHasCopy(item.social_meta),
-			qcPass: checkIsCurrent && queueQcPassed(item.qc),
+			qcPass: passedInFull,
 			autoApprove: posting.autoApprove,
 			publish: how,
 			hasAutoPostDestination: accountIds.length > 0,
+			weakCopy,
 		})
 	) {
 		return {
 			status: "left",
-			reason: accountIds.length === 0 ? "no account has Auto post on" : "its text or its check is not ready, or the check failed",
+			reason:
+				accountIds.length === 0
+					? "no account has Auto post on"
+					: weakCopy
+						? "its text was written with too little to go on"
+						: passed && !passedInFull
+							? "only the quick check was done, without a look at the pictures"
+							: "its text or its check is not ready, or the check failed",
 		};
 	}
 	// queue_auto_schedule falls back to made-up times when none are set: not for a post nobody looked at.

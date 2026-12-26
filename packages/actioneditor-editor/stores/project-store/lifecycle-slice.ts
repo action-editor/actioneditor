@@ -14,6 +14,7 @@ import { ActionExecutor, ActionHistory } from "@actioneditor/core";
 import { v4 as uuidv4 } from "uuid";
 import { localMediaIdsIn } from "../../services/local-projects";
 import { useEngineStore } from "../engine-store";
+import { useShotstackMetadataStore } from "../shotstack-metadata-store";
 import {
   collectEngineProjectState,
   hydrateEnginesFromProject,
@@ -66,6 +67,22 @@ function loadEngineState(project: Project): Promise<void> {
 }
 
 /**
+ * Empty what the last project left behind besides the store's `project`. The
+ * engines and the merge fields are the page's, one set for every project it
+ * opens: a template built in a page where another edit was open was saved with
+ * that edit's masks, confetti, 3D objects and AI recipes in it.
+ */
+function clearForNewProject(project: Project): void {
+  // An edit still in its debounce window belongs to the project that goes.
+  commitPendingClipHistory();
+  const { getTitleEngine, getGraphicsEngine } = useEngineStore.getState();
+  getTitleEngine()?.clear();
+  getGraphicsEngine()?.clearCache();
+  useShotstackMetadataStore.getState().clear();
+  void loadEngineState(project);
+}
+
+/**
  * Hold what a load replaces besides the store's `project` and the clip engines,
  * and return the call that puts it back, which settles once the masks are in.
  *
@@ -80,7 +97,7 @@ function holdEditorState(): () => Promise<void> {
   commitPendingClipHistory();
   const { actionHistory, actionExecutor } = useProjectStore.getState();
   // As autosave reads it. A copy of the engines' part: they hand back live
-  // objects, and a run that starts a new project leaves those loaded.
+  // objects, which the run changes.
   const held: Project = {
     ...getAutoSaveProject(),
     ...copyIfCloneable(collectEngineProjectState()),
@@ -174,11 +191,13 @@ export function createLifecycleSlice({
       name?: string,
       settings?: Partial<ProjectSettings>,
     ) => {
+      const project = createEmptyProject(name, settings);
+      clearForNewProject(project);
       const newHistory = new ActionHistory();
       const newExecutor = new ActionExecutor(newHistory);
       wireHistory(newHistory);
       set({
-        project: createEmptyProject(name, settings),
+        project,
         actionHistory: newHistory,
         actionExecutor: newExecutor,
         historyVersion: 0,

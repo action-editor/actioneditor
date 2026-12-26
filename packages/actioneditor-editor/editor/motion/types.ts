@@ -48,6 +48,12 @@ export interface ApplyMotionOptions {
 	retime?: boolean;
 	/** A layout zone that overrides the `rest` knob (a recipe's piece). */
 	zone?: ZoneRect;
+	/**
+	 * Leave a clip that already has a motion where it is, and keep the path, zoom or fill its
+	 * graphic's recipe gave it. Without it the clip goes to the `rest` knob's place, which piled
+	 * the parts of a lower third on top of each other when the Look changed. See `inPlaceOptions`.
+	 */
+	keepPlace?: boolean;
 	/** The spoken word the graphic is anchored to, for beat snap. */
 	anchorWord?: { start: number; end: number };
 	/** Undo group label. */

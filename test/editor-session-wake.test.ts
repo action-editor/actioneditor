@@ -116,11 +116,18 @@ async function main() {
 	assert.equal(sessionJobPreparation("editor_state", job).kind, "none");
 	releaseEditorSession();
 
-	// A worker's main page takes starts, and no saved session.
+	// A worker's main page takes no session at all, new or saved: each has a page of its own there.
 	page({ __isSaladWorker: true });
-	assert.equal(canRunSessionJobHere("editor_state", "s1"), false);
-	assert.equal(canRunSessionJobHere("editor_export_video", "s1"), false);
+	for (const tool of ["editor_state", "editor_export_video", "editor_begin", "editor_open"]) {
+		assert.equal(canRunSessionJobHere(tool, "s1"), false, tool);
+	}
+	// That page holds its session before it asks for work, so the start is its own.
+	page({ __isSaladWorker: true });
+	setEditorRealmRole("session");
+	adoptEditorSession("s1", null);
 	assert.equal(canRunSessionJobHere("editor_begin", "s1"), true);
+	assert.equal(canRunSessionJobHere("editor_begin", "s2"), false);
+	releaseEditorSession();
 
 	// A session page still loading makes the job wait, then fails it if it never loads.
 	page({ __isSaladWorker: true });
@@ -153,9 +160,9 @@ async function main() {
 	assert.equal(canRunSessionJobHere("editor_open", "s2"), false);
 	assert.equal(canRunSessionJobHere("editor_begin", "s2"), false);
 	assert.equal(canRunSessionJobHere("editor_export_video", "s2"), false);
-	// The worker's main page still takes starts.
+	// Nor does the worker's main page, which would lose the edit to the next video run.
 	setEditorRealmRole("primary");
-	assert.equal(canRunSessionJobHere("editor_open", "s2"), true);
+	assert.equal(canRunSessionJobHere("editor_open", "s2"), false);
 
 	// A live session belongs to its box; a parked one wakes anywhere.
 	assert.equal(liveOnOtherBox({ status: "live", instance_id: "clore-a" }, "clore-b"), true);

@@ -29,6 +29,7 @@ import { editorAudioMotionTools } from "./editor/audio-motion";
 import { editorProjectTools } from "./editor/project";
 import { editorGenerationTools } from "./editor/generation";
 import { editorRecipeTools } from "./editor/recipes";
+import { sessionIdProp } from "./editor/shared";
 
 export const editorTools: ToolDef[] = [
 	...editorSessionTools,
@@ -44,18 +45,6 @@ export const editorTools: ToolDef[] = [
 	...editorGenerationTools,
 	...editorRecipeTools,
 ];
-
-/**
- * Optional on every editor_* call. The connection auto-binds to its own session
- * when this is omitted; pass it when the account has more than one template open
- * so the edit cannot land on the wrong one. `editor_begin` / `editor_open`
- * return the id.
- */
-const sessionIdProp = {
-	type: "string",
-	description:
-		"Session id from editor_begin / editor_open. Pass it when more than one template is open; else omit.",
-} as const;
 
 for (const tool of editorTools) {
 	const schema = tool.inputSchema;

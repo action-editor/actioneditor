@@ -13,6 +13,7 @@ import type {
   InputAudioTrack,
   ConversionOptions,
 } from "mediabunny";
+import { ensureAacEncoder, lostSoundReason } from "./aac-encoder";
 
 export const SUPPORTED_VIDEO_FORMATS = [
   "video/mp4",
@@ -919,6 +920,10 @@ export class MediaBunnyEngine {
       }
     }
 
+    // MP4, MOV and AAC files carry AAC, which some browsers cannot encode.
+    if (outputFormat.getSupportedAudioCodecs().includes("aac")) {
+      await ensureAacEncoder(this.mediabunny!);
+    }
     const conversion = await Conversion.init(
       conversionOptions as ConversionOptions,
     );
@@ -1027,6 +1032,7 @@ export class MediaBunnyEngine {
       target: new BufferTarget(),
     });
 
+    await ensureAacEncoder(this.mediabunny!);
     const conversion = await Conversion.init({
       input,
       output,
@@ -1048,6 +1054,8 @@ export class MediaBunnyEngine {
         .join(", ");
       throw new Error(`Trim conversion invalid: ${reasons}`);
     }
+    const lostSound = lostSoundReason(conversion);
+    if (lostSound) throw new Error(`Trim would lose the sound: ${lostSound}`);
 
     if (onProgress) {
       conversion.onProgress = (progress: number) => {
@@ -1180,7 +1188,8 @@ export class MediaBunnyEngine {
    * The [start, end) window of a file as a short H.264 MP4 that starts at 0,
    * encoded by the browser (WebCodecs). Re-encoded rather than copied, so the
    * cut is frame-accurate and the result has key frames to seek by. Throws
-   * when this browser cannot encode H.264.
+   * when this browser cannot encode H.264, or cannot keep the source's sound
+   * (a silent cut makes a video that the render check then refuses).
    */
   async trimToMp4(
     file: File | Blob,
@@ -1194,6 +1203,7 @@ export class MediaBunnyEngine {
     if (!(await canEncodeVideo("avc"))) {
       throw new Error("This browser cannot encode H.264");
     }
+    if (options.includeAudio !== false) await ensureAacEncoder(this.mediabunny!);
     const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
     try {
@@ -1207,6 +1217,8 @@ export class MediaBunnyEngine {
       if (!conversion.isValid) {
         throw new Error(`Conversion invalid: ${conversion.discardedTracks.map((t) => t.reason).join(", ")}`);
       }
+      const lostSound = lostSoundReason(conversion);
+      if (lostSound) throw new Error(`The cut would lose the sound: ${lostSound}`);
       if (options.onProgress) conversion.onProgress = options.onProgress;
       await conversion.execute();
       const buffer = output.target.buffer;

@@ -113,6 +113,21 @@ export const BROWSER_EDITOR_NAMED_EDIT_TOOLS = [
 ] as const;
 
 /**
+ * Edit tools the person's tab runs, and a machine only for an edit it holds. The browser-editor scan
+ * returns one when it names an edit, so the machine opens that edit's page again and the page runs
+ * it (app/api/worker/pending pinnedSessionIds). Without an edit it stays the tab's, as the database
+ * has it (mcp_job_runner_kinds_for).
+ */
+export const BROWSER_EDITOR_SESSION_TOOLS = ["template_component_save"] as const;
+
+/** Whether the browser-editor scan keeps this row: a BROWSER_EDITOR_SESSION_TOOLS job only with its edit named. */
+export function editorScanKeepsRow(row: { tool?: unknown; args?: unknown }): boolean {
+	if (!(BROWSER_EDITOR_SESSION_TOOLS as readonly unknown[]).includes(row.tool)) return true;
+	const sessionId = (row.args as Record<string, unknown> | null | undefined)?.__sessionId;
+	return typeof sessionId === "string" && sessionId.trim() !== "";
+}
+
+/**
  * editor_* rows the browser-editor scan must skip. editor_generate_image stays
  * visible: provider=chrome runs on this image, provider=comfy on the 3090.
  */

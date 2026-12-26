@@ -269,7 +269,7 @@ test("the background layout QC and the compare follow the Describe, ask and comp
 	for (const p of ["lib/pipeline/agent/finish-render.ts", "lib/pipeline/agent/dispatch.ts"]) {
 		const src = read(p);
 		assert.match(src, /import \{ tabRoutedArgs \} from "@\/lib\/mcp\/vision-tab-route";/, p);
-		assert.match(src, /tabRoutedArgs\((opts\.)?supabase, opts\.userId, "queue_qc_render", \{/, p);
+		assert.match(src, /tabRoutedArgs\((opts\.)?supabase, (opts\.)?userId, "queue_qc_render", \{/, p);
 	}
 	const route = read("lib/mcp/vision-tab-route.ts");
 	assert.match(route, /if \(!TAB_VISION_TOOLS\.includes\(input\.tool\)\) return null;\s*if \(args\.__workerOnly === true\) return null;/);

@@ -263,7 +263,6 @@ export async function buildDeckIntoLiveSession(
 
 	await waitForEditorReady();
 	const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
-	const { useEngineStore } = await import("@/packages/actioneditor-editor/stores/engine-store");
 	useProjectStore.getState().createNewProject(projectName, {
 		width,
 		height,
@@ -271,12 +270,6 @@ export async function buildDeckIntoLiveSession(
 		sampleRate: 48000,
 		channels: 2,
 	});
-	try {
-		useEngineStore.getState().titleEngine?.clear();
-		useEngineStore.getState().getGraphicsEngine?.()?.clearCache();
-	} catch {
-		/* non-fatal */
-	}
 
 	report({
 		phase: "building",

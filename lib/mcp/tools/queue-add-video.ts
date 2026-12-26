@@ -11,7 +11,7 @@
  */
 
 import { resolvePipelineQueueActor, PipelineAccessError } from "@/lib/pipeline/access";
-import { normalizeTagList } from "@/lib/social/copy-text";
+import { contentTitle, normalizeTagList } from "@/lib/social/copy-text";
 import { writeCopy } from "@/lib/posting/copy";
 import type { QueuePostKind } from "@/lib/posting/post-kind";
 import { type McpToolContext, type ToolDef, McpToolError, optString, reqString } from "../types";
@@ -45,7 +45,7 @@ export function deviceQueueRow(opts: {
 		// One entry for every network: each post falls back to the first platform's copy.
 		social_meta: {
 			source: "device",
-			platforms: [{ platform: "all", title: opts.title, description: opts.description, tags }],
+			platforms: [{ platform: "all", title: contentTitle(opts.title), description: opts.description, tags }],
 			...(opts.ratioId ? { reframe_ratio: opts.ratioId } : {}),
 		},
 		selected_account_ids: [],

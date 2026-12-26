@@ -2,7 +2,8 @@
  * In-browser Kokoro TTS + Whisper STT bridge for the editor.
  *
  * Tries to run the heavy ONNX inference in a module Web Worker (so it doesn't
- * block the editor UI). If the worker fails to initialise — Chrome occasionally
+ * block the editor UI); Whisper on a graphics card runs on the page (sttRunsOnPage).
+ * If the worker fails to initialise — Chrome occasionally
  * surfaces module-worker module-graph failures as sparse `error` events with
  * no message under COEP `credentialless` — we transparently fall back to the
  * main thread instead of leaving the user with silent narration.
@@ -272,7 +273,11 @@
 				} else {
 					workerHolds.stt = true;
 					if (d.model) rememberSttModel(d.model);
-					p.resolve({ text: String((d && d.text) || ""), words: d && d.words, language: (d && d.language) || undefined });
+					p.resolve({
+						text: String((d && d.text) || ""),
+						words: d && d.words && d.words.length ? d.words : undefined,
+						language: (d && d.language) || undefined,
+					});
 				}
 			}
 		};
@@ -529,19 +534,47 @@
 	}
 
 	/* ---------------- Public dispatch (worker-first, main-thread fallback) ---------------- */
-	function dispatch(call) {
-		// WebGPU STT has to run on the page: blob-URL module workers often cannot
-		// `requestAdapter()`, which would skip distil and land on WASM. Cloud
-		// worker and any tab that exposes `navigator.gpu` go through here.
-		if (
-			(call.kind === "stt" || (call.kind === "preload" && call.target === "stt") || (call.kind === "unload" && call.target === "stt")) &&
-			(!!(typeof window !== "undefined" && window.__isSaladWorker) ||
-				/salad-headless-worker/i.test((navigator && navigator.userAgent) || "") ||
-				!!(typeof navigator !== "undefined" && navigator.gpu))
-		) {
-			return runOnMainThread(call);
-		}
 
+	/**
+	 * Speech-to-text runs on the page only where a graphics card runs it: a blob-URL module worker
+	 * often cannot `requestAdapter()`, which would leave the card unused. Without a card the
+	 * processor runs it in either place, and on the page that holds the thread for minutes at a time:
+	 * a person's free Space answered nothing else while it transcribed (2026-12-26). `navigator.gpu`
+	 * says nothing by itself, Chrome has it with no card too, so the adapter is asked for, once.
+	 */
+	var sttPlace = null;
+	function sttRunsOnPage() {
+		if (typeof navigator === "undefined" || !navigator.gpu) return Promise.resolve(false);
+		// The artifact's Whisper (forceWasm) has only been run on its page.
+		if (inClaudeArtifact()) return Promise.resolve(true);
+		if (!sttPlace) {
+			sttPlace = import(/* @vite-ignore */ ORIGIN + "/cfs-web/stt-model.js")
+				.then(function (mod) {
+					return mod.checkWebGPU();
+				})
+				.then(
+					function (gpu) {
+						return !!gpu.available;
+					},
+					function () {
+						sttPlace = null; // the file did not load; the next call asks again
+						return false;
+					},
+				);
+		}
+		return sttPlace;
+	}
+
+	function dispatch(call) {
+		if (call.kind === "stt" || (call.kind === "preload" && call.target === "stt")) {
+			return sttRunsOnPage().then(function (onPage) {
+				return onPage ? runOnMainThread(call) : runInWorker(call);
+			});
+		}
+		return runInWorker(call);
+	}
+
+	function runInWorker(call) {
 		// If the worker is already known dead, go straight to the main thread.
 		if (workerDead) return runOnMainThread(call);
 
@@ -553,7 +586,7 @@
 			if (!workerDead && workerFetchPromise) {
 				return workerFetchPromise.then(
 					function () {
-						return dispatch(call);
+						return runInWorker(call);
 					},
 					function () {
 						return runOnMainThread(call);

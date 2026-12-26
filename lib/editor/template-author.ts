@@ -180,42 +180,21 @@ function clamp01(v: number | undefined, fallback: number): number {
  * copy, "kept in sync" by hand, which had drifted in ids and length. */
 export { MEDIA_TRANSITIONS };
 
-/** Insert a full-canvas solid background as a live SVG clip (round-trips). */
-function insertBackground(
-	store: ProjectStore["useProjectStore"],
-	color: string,
-	width: number,
-	height: number,
-	duration: number,
-): void {
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect x="0" y="0" width="${width}" height="${height}" fill="${color}"/></svg>`;
-	// Insert at 0 first so subsequent element tracks stack above it.
-	store.getState().addTrack("graphics", 0);
-	const bgTrackId = store.getState().project.timeline.tracks[0]?.id;
-	if (!bgTrackId) return;
-	const svgClip = store.getState().importSVG(svg, bgTrackId, 0, duration);
-	if (!svgClip) return;
-	const project = store.getState().project as unknown as Record<string, unknown>;
-	const shot = (project._shotstack ?? {}) as Record<string, unknown>;
-	const svgClipData = (shot.svgClipData ?? {}) as Record<string, unknown>;
-	svgClipData[svgClip.id] = {
-		svgSrc: svg,
-		startTime: 0,
-		duration,
-		trackId: bgTrackId,
-		position: { x: 0, y: 0 },
-		positionAnchor: "center",
-		scale: 1,
-		opacity: 1,
-		clipWidth: width,
-		clipHeight: height,
-		canvasWidth: width,
-		canvasHeight: height,
-		originalAsset: { type: "svg", src: svg },
-		originalClip: { width, height },
-	};
-	shot.svgClipData = svgClipData;
-	store.setState({ project: { ...project, _shotstack: shot } as never });
+/** The backdrop the editor's own Background control makes: one picture behind everything, as long as the video. Returns its clip. */
+async function insertBackground(color: string): Promise<string> {
+	const [{ applyBackgroundPreset }, { solidBackgroundPreset }] = await Promise.all([
+		import("@/packages/actioneditor-editor/services/background-track-ops"),
+		import("@/packages/actioneditor-editor/services/background-generator"),
+	]);
+	const clipId = await applyBackgroundPreset(solidBackgroundPreset(color));
+	if (!clipId) throw new Error("the editor could not add it");
+	return clipId;
+}
+
+/** What the template will not hold, since its file is in this browser alone; one more try is made to upload it. */
+async function filesNotUploaded(): Promise<Array<{ name: string; clipIds: string[] }>> {
+	const { settleLocalMediaForSave } = await import("@/packages/actioneditor-editor/services/local-media-persist");
+	return settleLocalMediaForSave({ wait: true, retry: true, warnEveryTime: false, waitMs: 45_000 });
 }
 
 /**
@@ -232,6 +211,8 @@ export async function authorTemplateFromSpec(
 	elementCount: number;
 	width: number;
 	height: number;
+	/** What was asked for and is not in the template, one sentence each. */
+	problems: string[];
 }> {
 	const width = Math.max(2, Math.round(spec.width));
 	const height = Math.max(2, Math.round(spec.height));
@@ -254,27 +235,23 @@ export async function authorTemplateFromSpec(
 		sampleRate: 48000,
 		channels: 2,
 	});
-	try {
-		const { useEngineStore } = await import("@/packages/actioneditor-editor/stores/engine-store");
-		useEngineStore.getState().titleEngine?.clear();
-		useEngineStore.getState().getGraphicsEngine?.()?.clearCache();
-	} catch {
-		/* non-fatal */
-	}
-
 	const totalDuration = elements.reduce((max, el) => {
 		const start = typeof el.start === "number" && el.start >= 0 ? el.start : 0;
 		const dur = typeof el.duration === "number" && el.duration > 0 ? el.duration : 5;
 		return Math.max(max, start + dur);
 	}, 0);
 
-	// Background first (stays behind everything as elements insert above it).
-	if (spec.background) {
+	const problems: string[] = [];
+	const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
+	const background = spec.background?.trim();
+	let backgroundClip: string | null = null;
+	if (background) {
 		emit("background", "Adding background…", 8);
 		try {
-			insertBackground(store, spec.background, width, height, totalDuration);
+			backgroundClip = await insertBackground(background);
 		} catch (err) {
 			console.warn("[template-author] Background failed:", err);
+			problems.push(`The background ${background} is not in the template: ${reason(err)}`);
 		}
 	}
 
@@ -370,14 +347,22 @@ export async function authorTemplateFromSpec(
 			// "background" handled above; a per-element background is ignored here.
 		} catch (err) {
 			console.warn(`[template-author] Element ${i + 1} (${el.type}) failed:`, err);
+			problems.push(`Element ${i + 1} (${el.type}) is not in the template: ${reason(err)}`);
 		}
 	}
 
 	setTimelineDuration(store, totalDuration);
+	// The backdrop went in before there was anything to be as long as.
+	store.getState().syncBackgroundTrack();
+
+	for (const file of await filesNotUploaded()) {
+		const what = backgroundClip && file.clipIds.includes(backgroundClip) ? `The background ${background}` : file.name;
+		problems.push(`${what} is not in the template: its picture could not be uploaded.`);
+	}
 
 	emit("saving", "Saving template…", 92);
 	const templateId = await saveProjectAsTemplate(context, spec.name || "Untitled Template");
 
 	emit("done", "Template saved", 100);
-	return { templateId, totalDuration, elementCount: built, width, height };
+	return { templateId, totalDuration, elementCount: built, width, height, problems };
 }

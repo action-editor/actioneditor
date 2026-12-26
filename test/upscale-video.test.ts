@@ -12,7 +12,7 @@ import { editorTools } from "../lib/mcp/tools/editor";
 import { isComfyTool, jobClassFor, requiredMachineFeature } from "../lib/fleet/features";
 import { deviceCanHandle, toolDemand } from "../lib/mcp/device-capability-routing";
 import { isEditorSessionTool } from "../lib/mcp/editor-session";
-import { enrichToolResult } from "../lib/mcp/workflow";
+import { enrichToolResult, LANDS_ON_CLIP_ARG } from "../lib/mcp/workflow";
 import { publicWorkerStatus } from "../lib/fleet/worker-status";
 import {
 	clampScale,
@@ -194,6 +194,12 @@ test("animate_scene nextStep offers upscale; upscale nextStep places the clip", 
 	assert.match(String(sceneNext.remaining), /editor_upscale_video/);
 	assert.equal(sceneNext.alternatives?.[0]?.tool, "editor_upscale_video");
 	assert.equal(sceneNext.alternatives?.[0]?.args?.video, "https://example.com/scene.mp4");
+	// Made for a clip of the open edit, it goes there by itself: adding its url would put it there twice.
+	const placed = enrichToolResult("editor_animate_scene", { ok: true, url: "https://example.com/scene.mp4", mode: "i2v", nextStep: scene.nextStep }, { [LANDS_ON_CLIP_ARG]: true });
+	const placedNext = placed.nextStep as { tool?: string; label?: string };
+	assert.equal(placedNext.tool, "editor_state");
+	assert.match(String(placedNext.label), /by itself/);
+	assert.equal(placed.url, "https://example.com/scene.mp4", "the address is still in the answer");
 	const up = enrichToolResult("editor_upscale_video", {
 		ok: true,
 		url: "https://example.com/up.mp4",
