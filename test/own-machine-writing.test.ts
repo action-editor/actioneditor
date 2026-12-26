@@ -352,5 +352,5 @@ test("the caller is told the job is on their own machine, and why it is slow", (
 
 	const relay = read("lib/mcp/relay.ts");
 	assert.match(relay, /const ownMachine = queued\[OWN_CLOUD_WAIT_ARG\] !== undefined;/);
-	assert.match(relay, /note: ownMachine \? ownMachineNote\(opts\.tool, queued, started\) : `Queued on the cloud render worker/);
+	assert.match(relay, /note: ownMachine\s+\? ownMachineNote\(opts\.tool, queued, started\)\s+:/);
 });

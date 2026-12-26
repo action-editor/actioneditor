@@ -370,7 +370,7 @@ export const mediaUnderstandTools: ToolDef[] = [
 					videoUrl = queued.videoUrl;
 					file ??= queued.file;
 				}
-				const out = await dispatchBrowserJob({
+				return dispatchBrowserJob({
 					userId: ctx.userId,
 					tool: "media_understand",
 					args: {
@@ -390,17 +390,6 @@ export const mediaUnderstandTools: ToolDef[] = [
 					hardCapMs: 25 * 60_000,
 					handoff: true,
 				});
-				if (
-					out &&
-					typeof out === "object" &&
-					(out as { status?: unknown }).status === "running"
-				) {
-					return {
-						...out,
-						note: "Reading a scene timeline on the vision worker. Poll mcp_job_status with this jobId.",
-					};
-				}
-				return out;
 			}
 
 			let imagesOut: string[] | undefined;
@@ -422,7 +411,8 @@ export const mediaUnderstandTools: ToolDef[] = [
 			}
 
 			const times = parseTimes(args.times);
-			const out = await dispatchBrowserJob({
+			// Its poll handle says where the job went (relay.ts): a tab, the person's own cloud machine or a box.
+			return dispatchBrowserJob({
 				userId: ctx.userId,
 				tool: "media_understand",
 				args: {
@@ -440,17 +430,6 @@ export const mediaUnderstandTools: ToolDef[] = [
 				hardCapMs: 10 * 60_000,
 				handoff: true,
 			});
-			if (
-				out &&
-				typeof out === "object" &&
-				(out as { status?: unknown }).status === "running"
-			) {
-				return {
-					...out,
-					note: "Queued for Qwen vision on a cloud GPU box; when no vision box is up, it runs on the picture model in your own tab, or in the cloud editor's Chrome when no tab takes it. If it sits, call worker_status then worker_prefetch bundle qwen3vl-8b. Poll mcp_job_status with this jobId.",
-				};
-			}
-			return out;
 		},
 	},
 ];

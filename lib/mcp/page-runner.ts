@@ -431,6 +431,8 @@ export function cloudRetryRefusal(error: string, wait: PageWait): string {
  * (lib/fleet/own-machine-studio.ts studioJobRunsBeside).
  * `machinePage`: the page that takes it is a machine's (machinePageTaking), so there is no tab to
  * bring to the front.
+ * `anyLooker`: it looks at pictures, and nothing was on to be given it on a site that starts no
+ * cloud worker (relay.ts waitsForAnyLooker).
  */
 export function unclaimedNote(input: {
 	hasPage: boolean;
@@ -443,8 +445,12 @@ export function unclaimedNote(input: {
 	besideOthers?: boolean;
 	/** No tab of theirs takes it: the page already up on their own machine, or on a cloud editor, does. */
 	machinePage?: "own" | "cloud" | null;
+	anyLooker?: boolean;
 }): string {
 	const poll = "Poll mcp_job_status with this jobId; do not call the tool again.";
+	if (input.anyLooker) {
+		return `Not started yet: queued until a tab of yours or a machine that can look at pictures takes it. With neither on, opening Action Editor in a desktop browser starts it there within about two minutes. ${poll}`;
+	}
 	if (input.ownMachine && input.besideOthers) {
 		if (input.started) return `Your own cloud machine sent this to your Hugging Face studio and waits for it there. ${poll}`;
 		return `Not started yet: waiting for your own cloud machine (one that sleeps takes a minute or two to start). It sends this to your Hugging Face studio beside its other jobs, one request at a time. ${poll}`;

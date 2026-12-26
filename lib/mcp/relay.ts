@@ -98,8 +98,10 @@ import {
 	parseMeshDestination,
 } from "@/lib/object/mesh-destination";
 import { EDITOR_REALM_PRESENCE_TOPIC } from "@/lib/editor/realm-presence";
+import { visionBatchOf } from "@/lib/source/vision/batch";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { onlineDeviceCapabilities } from "./online-devices";
+import { tabVisionFallbackEligible } from "./vision-fallback";
 import { browserAiPreferenceField, browserAiPreferenceFields, lacksCloudCompute, tabVisionArgs } from "./vision-tab-route";
 import {
 	type GenerationKind,
@@ -683,7 +685,11 @@ async function enqueueForWorker(
 		status: "running",
 		jobId,
 		progress: lastProgress,
-		note: ownMachine ? ownMachineNote(opts.tool, queued, started) : `Queued on the cloud render worker (${queueNote}). It will run as soon as the worker is available (starting up, or finishing another job) — poll mcp_job_status with this jobId for the result. It stays queued even if you close this chat.`,
+		note: ownMachine
+			? ownMachineNote(opts.tool, queued, started)
+			: !started && waitsForAnyLooker(opts.tool, queued)
+				? unclaimedNote({ hasPage: false, workerOnly: true, anyLooker: true })
+				: `Queued on the cloud render worker (${queueNote}). It will run as soon as the worker is available (starting up, or finishing another job) — poll mcp_job_status with this jobId for the result. It stays queued even if you close this chat.`,
 		nextStep: nextStepPollJob(jobId, opts.tool),
 	} satisfies RunningJobHandle;
 }
@@ -1525,6 +1531,17 @@ async function ownMachineAsk(
 }
 
 /**
+ * A job that looks at pictures, queued for a cloud worker on a site that starts none, as neither a
+ * tab nor a cloud machine of the person's could be given it: a desktop tab takes it once it has
+ * waited two minutes (app/api/mcp/jobs/route.ts, which leaves out an index's per-file rows), so
+ * that is what its caller is told.
+ */
+function waitsForAnyLooker(tool: string, args: Record<string, unknown>): boolean {
+	if (isContainerFallbackEnabled() || args[WORKFLOW_MACHINE_ARG] !== undefined || visionBatchOf(args)) return false;
+	return tabVisionFallbackEligible({ tool, args });
+}
+
+/**
  * Card meaning vectors with no tab of the person's open that could make them, and a cloud machine
  * of their own: its page makes them (lib/fleet/own-machine-index.ts). Null leaves the job to a
  * tab, as embedCardsTabRoute has it. A search's own words are not sent this way: they are wanted
@@ -1941,6 +1958,7 @@ export async function pendingJobWaitNote(
 	const workerOnly =
 		args.__workerOnly === true || (typeof args.__instanceId === "string" && args.__instanceId.length > 0);
 	if (args[OWN_CLOUD_WAIT_ARG] !== undefined) return ownMachineNote(tool, args, false);
+	if (waitsForAnyLooker(tool, args)) return unclaimedNote({ hasPage: false, workerOnly: true, anyLooker: true });
 	if (!workerOnly && !pageRuleApplies(tool, args)) {
 		// Vision, index and language work have their own offers to tabs and boxes.
 		return "Not started yet: queued until your tab or a machine that runs this kind of work takes it (mcp_job_list shows what is ahead of it). Poll mcp_job_status with this jobId; do not call the tool again.";
