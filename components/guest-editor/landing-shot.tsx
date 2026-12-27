@@ -2,8 +2,10 @@
  * The screenshots in public/landing, each saved at two widths
  * (`<name>-<width>.webp`): the full one, and a smaller one that still covers
  * the space it is given on an ordinary screen, so neither is ever stretched.
- * The two a feature can show are crops of the editor that end on its own panel
- * borders, so no label is cut mid-word. Shown by the homepage's blocks
+ * The two a feature can show are crops of the editor that end where its own
+ * panels or its window end, so no label is cut mid-word (the schedule: the
+ * window's bottom right corner, with the status bar open on the upcoming
+ * posts of a made-up account). Shown by the homepage's blocks
  * (components/pages/block-views.tsx).
  */
 export const SHOTS = {

@@ -61,11 +61,11 @@ No account is needed to try it. Open [actioneditor.com](https://www.actioneditor
 <table>
   <tr>
     <td width="50%"><img src="public/landing/short-form-950.webp" alt="A vertical clip in the editor's preview with the spoken word highlighted in its caption"></td>
-    <td width="50%"><img src="public/landing/schedule-852.webp" alt="The editor's generate tools and media library beside the schedule panel and its upcoming posts"></td>
+    <td width="50%"><img src="public/landing/schedule-852.webp" alt="The bar at the bottom of the editor, open on its upcoming posts: each with its time, its account, and buttons to change the time, pause it or post it now"></td>
   </tr>
   <tr>
     <td align="center">A vertical clip, with the spoken word highlighted in its caption</td>
-    <td align="center">The schedule and its upcoming posts, beside the media library</td>
+    <td align="center">Upcoming posts, by day and time, in the bar at the bottom of the editor</td>
   </tr>
 </table>
 

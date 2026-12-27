@@ -3,7 +3,7 @@ import { defineBlock } from "./define";
 /** The built-in pictures a feature can show: the screenshots in public/landing, the MCP address card, or none. An own picture (`image`) wins over them. */
 export const FEATURE_PICTURES = [
 	{ value: "short-form", label: "Screenshot: a vertical clip with captions" },
-	{ value: "schedule", label: "Screenshot: generate tools and the schedule" },
+	{ value: "schedule", label: "Screenshot: the upcoming posts" },
 	{ value: "editor", label: "Screenshot: the whole editor" },
 	{ value: "connect", label: "Card: the MCP address for AI clients" },
 	{ value: "none", label: "No picture" },
