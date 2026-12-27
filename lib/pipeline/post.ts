@@ -21,7 +21,7 @@ import {
 	type PipelineQueueItem,
 	releaseSyncLease,
 } from "@/lib/posting/queue";
-import { itemReceipts, markReceipt, nextQueueReceiptKey, openReceipt, settleReceipt } from "@/lib/posting/receipts";
+import { allHaveClip, itemReceipts, markReceipt, nextQueueReceiptKey, openReceipt, settleReceipt } from "@/lib/posting/receipts";
 import { kindRefusal, postKindOf, postMediaUrl } from "@/lib/posting/post-kind";
 import { type AccountOverride, resolvePost } from "@/lib/posting/resolve-post";
 import { normalizePlatform, type PublishOutcome, publisherSupports } from "@/lib/posting/types";
@@ -123,7 +123,8 @@ export async function postPipelineQueueItem(
 	// again, and the one that was mid-request is reported, not posted to blind.
 	const resume = planPostNowResume(accountIds, readPostNowProgress(item.post_result));
 
-	// A past pin that a publisher already accepted must not be published again.
+	// A past pin that a publisher already accepted for its accounts must not be published again. (One that an account
+	// never got goes on: the accounts that have it are left out below.)
 	if (scheduledFor && new Date(scheduledFor).getTime() <= Date.now()) {
 		const accepted = await itemReceipts(supabase, id, userId, ["accepted", "published"]).catch(() => null);
 		if (accepted === null) {
@@ -131,7 +132,7 @@ export async function postPipelineQueueItem(
 			await restore(message);
 			throw new PipelinePostError(message, 502);
 		}
-		if (accepted.length > 0) {
+		if (allHaveClip(accepted, accountIds)) {
 			await supabase
 				.from("pipeline_queue")
 				.update({ status: "posted", error: null, updated_at: new Date().toISOString() })
@@ -190,6 +191,18 @@ export async function postPipelineQueueItem(
 		await restore(message);
 		await releaseSyncLease(supabase, id);
 		throw new PipelinePostError(message, 502);
+	}
+	// An account gets a clip once: after a run in which another account failed, the ones that have it are not sent it again.
+	const out = await itemReceipts(supabase, id, userId, ["published"]).catch(() => null);
+	if (!out) {
+		const message = "Could not check whether this clip was already posted, so it was not posted again.";
+		await restore(message);
+		await releaseSyncLease(supabase, id);
+		throw new PipelinePostError(message, 502);
+	}
+	for (const { connectionId, externalPostId } of out) {
+		if (!connectionId || !accountIds.includes(connectionId) || resume.alreadySent.has(connectionId)) continue;
+		resume.alreadySent.set(connectionId, { accountId: connectionId, ...(externalPostId ? { ghlPostId: externalPostId } : {}) });
 	}
 	const results: PostQueueItemResult["results"] = [];
 	const sent: PostNowDone[] = [...resume.alreadySent.values()];

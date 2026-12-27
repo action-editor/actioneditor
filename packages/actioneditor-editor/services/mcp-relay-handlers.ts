@@ -1601,7 +1601,7 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 		pipelineRulesFromSettings(generationSettings);
 
 	// Ground the copy in what the clip says; a silent render falls back to the
-	// source transcript over the clip's span, then the clip idea.
+	// source transcript over the clip's span, then the words on it and the clip idea.
 	const { chooseCopyGrounding, MIN_GROUNDING_WORDS, transcriptSpanText } = await import("@/lib/social/copy-text");
 	const { detectNoSpeech } = await import("@/lib/transcript/no-speech");
 	const clipNoSpeech =
@@ -1661,9 +1661,16 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 					source: copyHints.cta.source,
 				}
 			: undefined;
-	if (grounding.basis === "none") {
-		const { slidesGrounding } = await import("@/lib/pipeline/agent/silent-copy");
-		grounding = slidesGrounding(socialRecord, bulkForClip.groups, copyHints.cta.line) ?? grounding;
+	if (grounding.basis === "none" || grounding.basis === "idea") {
+		const { silentGrounding } = await import("@/lib/pipeline/agent/silent-copy");
+		const { textsOfTemplate } = await import("@/lib/social/review-grounding");
+		grounding = silentGrounding(grounding, {
+			item,
+			social: socialRecord,
+			shown: await textsOfTemplate(item.template_id as string | null | undefined),
+			groups: bulkForClip.groups,
+			ctaLine: copyHints.cta.line,
+		});
 		transcript = grounding.text;
 	}
 	onProgress({

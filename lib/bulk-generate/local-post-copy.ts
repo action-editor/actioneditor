@@ -11,6 +11,7 @@
  */
 
 import { contentTitle } from "@/lib/social/copy-text";
+import { normalizeMergeKey } from "./merge-keys";
 
 export interface LocalPostCopy {
 	title: string;
@@ -85,17 +86,23 @@ function isReadable(value: string): boolean {
 	return v.length > 2 && !/^https?:\/\//i.test(v) && !/^#[0-9a-f]{3,8}$/i.test(v) && !/^[\d.\s:%-]+$/.test(v);
 }
 
-/**
- * Copy for any other template: the first readable text is the title, the
- * rest the description, in the order the video shows them.
- */
-export function postCopyFromTexts(label: string, texts: readonly string[]): LocalPostCopy {
+/** What of these texts a person reads, in the same order: no address, colour or number, and nothing twice. */
+export function readableLines(texts: readonly string[]): string[] {
 	const lines: string[] = [];
 	for (const raw of texts) {
 		const t = raw.replace(/\s+/g, " ").trim();
 		if (!isReadable(t) || lines.some((l) => l.toLowerCase() === t.toLowerCase())) continue;
 		lines.push(t);
 	}
+	return lines;
+}
+
+/**
+ * Copy for any other template: the first readable text is the title, the
+ * rest the description, in the order the video shows them.
+ */
+export function postCopyFromTexts(label: string, texts: readonly string[]): LocalPostCopy {
+	const lines = readableLines(texts);
 	const title = (lines[0] ?? label).slice(0, 100);
 	const description = lines.slice(1, 5).join("\n");
 	return {
@@ -105,22 +112,24 @@ export function postCopyFromTexts(label: string, texts: readonly string[]): Loca
 	};
 }
 
-/** The texts a template edit shows, in timeline order: its merge defaults and plain text clips. */
+/** The texts a template edit shows, in timeline order: its merge defaults and plain text clips. A hidden track shows nothing. */
 export function textsInEdit(edit: unknown, values: Record<string, string> = {}): string[] {
 	const e = edit as {
 		merge?: Array<{ find?: string; replace?: string }>;
-		timeline?: { tracks?: Array<{ clips?: Array<{ start?: number; asset?: { text?: string; html?: string } }> }> };
+		timeline?: { tracks?: Array<{ clips?: Array<{ start?: number; asset?: { text?: unknown; html?: unknown }; openreelTrack?: { hidden?: unknown } }> }> };
 	} | null;
 	if (!e) return [];
 	const merge = new Map<string, string>();
-	for (const m of e.merge ?? []) if (m.find) merge.set(m.find.replace(/[{}\s]/g, ""), String(m.replace ?? ""));
-	for (const [k, v] of Object.entries(values)) merge.set(k, v);
+	for (const m of e.merge ?? []) if (m.find) merge.set(normalizeMergeKey(m.find.replace(/[{}\s]/g, "")), String(m.replace ?? ""));
+	for (const [k, v] of Object.entries(values)) merge.set(normalizeMergeKey(k), v);
 	const found: Array<{ start: number; text: string }> = [];
 	for (const track of e.timeline?.tracks ?? []) {
 		for (const clip of track.clips ?? []) {
-			const raw = clip.asset?.text ?? clip.asset?.html?.replace(/<[^>]+>/g, " ");
+			if (clip.openreelTrack?.hidden === true) continue;
+			const { text: plain, html } = clip.asset ?? {};
+			const raw = typeof plain === "string" ? plain : typeof html === "string" ? html.replace(/<[^>]+>/g, " ") : "";
 			if (!raw) continue;
-			const text = raw.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (_, key: string) => merge.get(key) ?? "");
+			const text = raw.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (_, key: string) => merge.get(normalizeMergeKey(key)) ?? "");
 			if (text.trim()) found.push({ start: Number(clip.start) || 0, text: text.trim() });
 		}
 	}

@@ -17,6 +17,7 @@ import { guestSignInHref } from "@/lib/editor/session";
 import { getEditorHost, getExternalHost } from "@/packages/editor-host";
 import { phoneRefusedMessage } from "@/lib/device/phone-local-ai";
 import { OUTPUT_LANGUAGES } from "@/lib/translate/text";
+import { shownWordsGrounding } from "@/lib/pipeline/agent/silent-copy";
 import { withAiCopy } from "@/lib/posting/copy";
 import { chooseCopyGrounding } from "@/lib/social/copy-text";
 import type { PlatformMeta } from "@/lib/social/meta-llm";
@@ -118,6 +119,21 @@ export async function transcriptAlreadyInProject(): Promise<string> {
     return parts.join("\n").trim();
   } catch {
     return "";
+  }
+}
+
+/** The words the open project shows, in the order it shows them. A hidden track shows nothing. */
+async function textsOnTimeline(): Promise<string[]> {
+  try {
+    const { useProjectStore } = await import("../stores/project-store");
+    const { project, getAllTextClips } = useProjectStore.getState();
+    const hidden = new Set(project.timeline.tracks.filter((track) => track.hidden).map((track) => track.id));
+    return getAllTextClips()
+      .filter((clip) => !hidden.has(clip.trackId))
+      .sort((a, b) => a.startTime - b.startTime)
+      .map((clip) => clip.text);
+  } catch {
+    return [];
   }
 }
 
@@ -229,7 +245,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
     setLocalCopy([]);
     const url = URL.createObjectURL(blob);
     try {
-      let transcript = projectName || filename;
+      let spoken = "";
       let measuredDuration = durationSec;
       // The words are usually known already: the captions on the timeline, or
       // the Sources transcript of the files in it. Whisper is the last resort.
@@ -245,7 +261,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
         return;
       }
       if (known) {
-        transcript = known;
+        spoken = known;
         setLocalPhase(t("usingCaptions"));
       } else {
         try {
@@ -259,8 +275,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
             apiBase: "",
             projectId: "",
           });
-          const text = (res.words ?? []).map((w) => w.word).join(" ").replace(/\s+/g, " ").trim();
-          if (text) transcript = text;
+          spoken = (res.words ?? []).map((w) => w.word).join(" ").replace(/\s+/g, " ").trim();
           const last = res.words?.[res.words.length - 1];
           if (last) measuredDuration = Math.max(measuredDuration, last.end);
         } catch (err) {
@@ -269,8 +284,12 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
       }
       setLocalPhase(t("writingCopy"));
       const { generateSocialMeta } = await import("@/lib/social/meta-llm");
+      // Nobody speaks in it: the words it shows say more than its name.
+      const shown = spoken ? null : shownWordsGrounding(await textsOnTimeline());
+      const transcript = spoken || shown?.text || projectName || filename;
       const generated = await generateSocialMeta({
         transcript,
+        ...(shown ? { grounding: shown } : {}),
         durationSec: measuredDuration,
         clipTitle: projectName || filename,
         sourceName: projectName || filename,
@@ -316,6 +335,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
       let transcript = "";
       let words: Array<{ text: string; start: number; end: number }> = [];
       let measuredDuration = durationSec;
+      let heard = false;
 
       try {
         setPhase(t("transcribingForCopy"));
@@ -328,6 +348,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
           apiBase: "",
           projectId: "",
         });
+        heard = true;
         words = (res.words ?? []).map((w) => ({
           text: w.word,
           start: w.start,
@@ -378,8 +399,11 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
 
       onQueued(selectedPipelineId);
 
-      // The project's name is not what is said in the video: text written from it says so.
-      const grounding = chooseCopyGrounding({ clipTranscript: transcript, ideaTitle: projectName || filename });
+      // Without speech, the words the video shows. The project's name alone is not what it is
+      // about: text written from it says so.
+      const found = chooseCopyGrounding({ clipTranscript: transcript, ideaTitle: projectName || filename });
+      const shown = found.basis === "clip" ? null : shownWordsGrounding(await textsOnTimeline(), { idea: found.text, unheard: !heard });
+      const grounding = shown ?? found;
       if (grounding.basis === "none") {
         setQueuedPipelineId(selectedPipelineId);
         setPhase(null);

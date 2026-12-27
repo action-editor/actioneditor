@@ -11,6 +11,7 @@ import {
 } from "@/lib/pipeline/access";
 import { canQueueSchedule, GHL_SCHEDULE_BUFFER_MS } from "@/lib/ghl/schedule-decisions";
 import { postPipelineQueueItem, PipelinePostError } from "@/lib/pipeline/post";
+import { clipHasGoneOut, GONE_OUT_MESSAGE } from "@/lib/posting/receipts";
 import { readPostingSchedule } from "@/lib/posting/schedule";
 import { loadRulesForQueueItem } from "@/lib/clip/copy-context-db";
 import { readdedNote } from "@/lib/posting/required-text-rules";
@@ -231,6 +232,55 @@ async function resolveRowActor(
 	return { effectiveUserId: actor.effectiveUserId, row };
 }
 
+/**
+ * Approve a clip as it stands. Where the pipeline posts by itself, Auto post works on the same clip in the same
+ * seconds, so the write holds only for the status that was read. Null: the clip has moved on since.
+ */
+async function approveAsRead(ctx: McpToolContext, id: string, accountIds: string[] | undefined) {
+	const { effectiveUserId, row } = await resolveRowActor(ctx, id, "editor");
+	if (await clipHasGoneOut(ctx.supabase, { ...row, ...(accountIds ? { selected_account_ids: accountIds } : {}), id, user_id: effectiveUserId })) {
+		throw new McpToolError(GONE_OUT_MESSAGE, 409);
+	}
+
+	const update: Record<string, unknown> = {
+		status: "approved",
+		updated_at: new Date().toISOString(),
+	};
+	if (accountIds) update.selected_account_ids = accountIds;
+
+	if (row.status === "scheduled") {
+		const chosen = (row.selected_account_ids as string[] | null) ?? [];
+		if (!accountIds || (accountIds.length === chosen.length && accountIds.every((a) => chosen.includes(a)))) {
+			// Approved, and it has its time: nothing to change.
+			return {
+				id,
+				status: "scheduled",
+				scheduled_for: (row.scheduled_for as string | null) ?? null,
+				selected_account_ids: chosen,
+				pipeline_id: (row.pipeline_id as string | null) ?? null,
+			};
+		}
+		// For other accounts it needs a new time, and the publisher still holds the posts for the old ones.
+		const { cancelQueueItemPosts } = await import("@/lib/posting/queue");
+		const { failed } = await cancelQueueItemPosts(id, effectiveUserId, ctx.supabase);
+		if (failed > 0) {
+			throw new McpToolError("Could not cancel the post that is already scheduled, so its accounts were not changed. Try again in a moment.", 502);
+		}
+		update.scheduled_for = null;
+	}
+
+	const { data, error } = await ctx.supabase
+		.from("pipeline_queue")
+		.update(update)
+		.eq("id", id)
+		.eq("user_id", effectiveUserId)
+		.eq("status", row.status as string)
+		.select("id, status, selected_account_ids, pipeline_id")
+		.maybeSingle();
+	if (error) throw new McpToolError(error.message, 500);
+	return data;
+}
+
 export const queueTools: ToolDef[] = [
 	{
 		name: "queue_list",
@@ -328,26 +378,13 @@ export const queueTools: ToolDef[] = [
 		},
 		async handler(args, ctx) {
 			const id = reqString(args, "id");
-			const { effectiveUserId, row } = await resolveRowActor(ctx, id, "editor");
 			const accountIds = Array.isArray(args.accountIds)
 				? (args.accountIds as unknown[]).map((a) => String(a))
 				: undefined;
-
-			const update: Record<string, unknown> = {
-				status: "approved",
-				updated_at: new Date().toISOString(),
-			};
-			if (accountIds) update.selected_account_ids = accountIds;
-
-			const { data, error } = await ctx.supabase
-				.from("pipeline_queue")
-				.update(update)
-				.eq("id", id)
-				.eq("user_id", effectiveUserId)
-				.select("id, status, selected_account_ids, pipeline_id")
-				.maybeSingle();
-			if (error) throw new McpToolError(error.message, 500);
-			if (!data) throw new McpToolError("Queue item not found", 404);
+			const data = (await approveAsRead(ctx, id, accountIds)) ?? (await approveAsRead(ctx, id, accountIds));
+			if (!data) throw new McpToolError("This clip is being changed right now. Look at it with queue_list, and approve it if it still needs it.", 409);
+			// It has its time: there is no next step.
+			if (data.status === "scheduled") return { item: data };
 
 			const { nextStepAfterQueueApprove } = await import("../workflow");
 			let leaveInReview = true;
@@ -424,6 +461,9 @@ export const queueTools: ToolDef[] = [
 			const accountIds = Array.isArray(args.accountIds)
 				? (args.accountIds as unknown[]).map((a) => String(a))
 				: undefined;
+			if (await clipHasGoneOut(ctx.supabase, { ...row, ...(accountIds ? { selected_account_ids: accountIds } : {}), id, user_id: effectiveUserId })) {
+				throw new McpToolError(GONE_OUT_MESSAGE, 409);
+			}
 
 			const update: Record<string, unknown> = {
 				status: "scheduled",
@@ -457,10 +497,13 @@ export const queueTools: ToolDef[] = [
 				.update(update)
 				.eq("id", id)
 				.eq("user_id", effectiveUserId)
+				// It can go out while this call reads the accounts.
+				.neq("status", "posted")
+				.neq("status", "posting")
 				.select("*")
 				.maybeSingle();
 			if (error) throw new McpToolError(error.message, 500);
-			if (!data) throw new McpToolError("Queue item not found", 404);
+			if (!data) throw new McpToolError(GONE_OUT_MESSAGE, 409);
 
 			let ghlSync: { ok: boolean; error?: string; postedImmediately?: boolean } | undefined;
 			let warning: string | undefined;
@@ -1069,21 +1112,30 @@ export const queueTools: ToolDef[] = [
 				throw e;
 			}
 			const heldSet = new Set<string>();
-			// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts).
+			const results: Array<{
+				id: string;
+				scheduledFor: string | null;
+				ghlSynced: boolean;
+				error?: string;
+			}> = [];
+			// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts), and one that went out has had its time.
 			const { data: pauseRows } = await ctx.supabase
 				.from("pipeline_queue")
 				.select("id, status, scheduled_for, social_meta, trimmed_video_url, selected_account_ids")
 				.in("id", requestedIds);
 			for (const r of pauseRows ?? []) {
 				if (isQueueItemPaused(r)) heldSet.add(r.id as string);
+				else if (await clipHasGoneOut(ctx.supabase, { ...r, id: r.id as string, user_id: actor.effectiveUserId })) {
+					results.push({ id: r.id as string, scheduledFor: null, ghlSynced: false, error: GONE_OUT_MESSAGE });
+				}
 			}
-			const orderedIds = requestedIds.filter((id) => !heldSet.has(id));
+			const orderedIds = requestedIds.filter((id) => !heldSet.has(id) && !results.some((r) => r.id === id));
 			if (orderedIds.length === 0) {
 				return {
-					ok: true,
-					results: [],
-					summary: { succeeded: 0, failed: 0, total: 0 },
-					held: requestedIds.length,
+					ok: results.length === 0,
+					results,
+					summary: { succeeded: 0, failed: results.length, total: results.length },
+					held: heldSet.size,
 				};
 			}
 
@@ -1120,12 +1172,6 @@ export const queueTools: ToolDef[] = [
 			const newSlots = slotsForClips(rules, fixedTimes, orderedIds, duplicateTimes);
 			const { cancelAllGhlPostsForItem, syncScheduleToGhl, rescheduleGhlPosts } =
 				await import("@/lib/pipeline/ghl-sync");
-			const results: Array<{
-				id: string;
-				scheduledFor: string | null;
-				ghlSynced: boolean;
-				error?: string;
-			}> = [];
 			for (let i = 0; i < orderedIds.length; i++) {
 				const itemId = orderedIds[i];
 				const newTime = newSlots[i]?.toISOString() || null;
@@ -1140,6 +1186,8 @@ export const queueTools: ToolDef[] = [
 						})
 						.eq("id", itemId)
 						.eq("user_id", actor.effectiveUserId)
+						.neq("status", "posted")
+						.neq("status", "posting")
 						.select()
 						.single();
 					if (updateErr || !updatedItem) {
@@ -1209,7 +1257,7 @@ export const queueTools: ToolDef[] = [
 			return {
 				ok: failed === 0,
 				results,
-				summary: { succeeded, failed, total: orderedIds.length },
+				summary: { succeeded, failed, total: results.length },
 			};
 		},
 	},

@@ -14,10 +14,13 @@ import {
 import { applyPipelinePlan } from "../lib/pipeline/agent/apply-plan";
 import { isDocumentSource, isFootageSource } from "../lib/pipeline/agent/classify-source";
 import {
+	copyWasTried,
+	lacksCopy,
+	qcResultPassed,
 	shouldAutoApproveItem,
 	socialMetaHasCopy,
-	qcResultPassed,
 } from "../lib/pipeline/agent/harvest";
+import { writeCopy } from "../lib/posting/copy";
 import {
 	extractJsonObject,
 	heuristicPlan,
@@ -520,6 +523,16 @@ test("work-graph maps kinds; publish tools only when autoApprove", () => {
 
 test("auto-approve requires copy, QC pass, and a non-review publish mode", () => {
 	assert.equal(socialMetaHasCopy({ title: "Hi" }), true);
+	// What the writer saves when there was nothing to write from: the platforms, without a word for them.
+	const empty = { platforms: [{ platform: "youtube", title: "", description: "", tags: [] }], low_confidence: true, grounding_basis: "none" };
+	assert.deepEqual([socialMetaHasCopy(empty), copyWasTried(empty)], [false, true], "no text, and a wake does not ask for it again and again");
+	assert.deepEqual([socialMetaHasCopy({}), copyWasTried({}), copyWasTried(null)], [false, false, false]);
+	assert.equal(socialMetaHasCopy({ platforms: [{ platform: "youtube", title: "", description: "It rains." }] }), true);
+	assert.equal(socialMetaHasCopy(writeCopy({}, { general: {}, accounts: { yt: { caption: "Only here" } } })), true);
+	assert.equal(socialMetaHasCopy(writeCopy({}, { general: {}, platforms: { youtube: { settings: { privacyLevel: "private" } } } })), false, "a setting is not text");
+	const post = (post_kind: string, meta: Record<string, unknown> = {}) => ({ trimmed_video_url: "https://cdn.example.com/a", social_meta: writeCopy({ post_kind, ...meta }, { general: {} }) });
+	assert.deepEqual(["video", "image", "text"].map((kind) => lacksCopy(post(kind))), [true, false, false], "a picture may go out without a word");
+	assert.equal(lacksCopy({ trimmed_video_url: "https://cdn.example.com/a.mp4", social_meta: writeCopy({}, { general: { caption: "It rains." } }) }), false);
 	assert.equal(qcResultPassed({ verdict: { pass: true } }), true);
 	assert.equal(
 		shouldAutoApproveItem({

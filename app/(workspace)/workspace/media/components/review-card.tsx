@@ -32,7 +32,9 @@ import {
 } from "@/lib/posting/copy";
 import { accountPublishSettings, type PublishSettings } from "@/lib/posting/pipeline-settings";
 import { platformInfo } from "@/lib/posting/platforms";
+import { postKindOf } from "@/lib/posting/post-kind";
 import { cannotScheduleAmong } from "@/lib/posting/can-schedule";
+import { groundingForReviewClip } from "@/lib/social/review-grounding";
 
 /** Read-only AI conversation viewer (lazy — only loads when opened). */
 const ChatTranscriptDialog = dynamic(
@@ -232,10 +234,16 @@ function PlatformIcon({ platform, size = 16 }: { platform: string; size?: number
 /*  Helper                                                             */
 /* ================================================================== */
 
-function isVideoUrl(url: string) {
-	if (!url) return false;
-	const lower = url.toLowerCase();
-	return lower.includes(".mp4") || lower.includes(".mov") || lower.includes(".webm") || lower.includes("video");
+/** Whether the post is a picture. Its address does not always say: a person's own storage serves every file under the same kind of link. */
+const PreviewIsImageContext = createContext(false);
+
+function PreviewMedia({ src }: { src: string }) {
+	const className = "w-full h-full object-contain bg-black";
+	return useContext(PreviewIsImageContext) ? (
+		<img src={src} alt="" className={className} />
+	) : (
+		<video src={src} controls muted playsInline preload="metadata" className={className} />
+	);
 }
 
 /** Convert a ratio string like "1:1", "9:16", "16:9", "4:5" to a CSS aspect-ratio value (e.g. "1/1", "9/16"). */
@@ -391,11 +399,7 @@ function FacebookPreview({ content, hashtags, mediaUrl, accountName, settings, v
 			{/* Media */}
 			{mediaUrl && (
 				<div {...previewFrameProps(videoAspectRatio, postType === "reel" ? "9/16" : "16/9")}>
-					{isVideoUrl(mediaUrl) ? (
-						<video src={mediaUrl} controls muted playsInline preload="metadata" className="w-full h-full object-contain bg-black" />
-					) : (
-						<img src={mediaUrl} alt="" className="w-full h-full object-contain bg-black" />
-					)}
+					<PreviewMedia src={mediaUrl} />
 				</div>
 			)}
 			{/* Reactions bar */}
@@ -426,11 +430,7 @@ function InstagramPreview({ content, hashtags, mediaUrl, accountName, settings, 
 			{/* Media */}
 			{mediaUrl && (
 				<div {...previewFrameProps(videoAspectRatio, isReel ? "9/16" : "1/1")}>
-					{isVideoUrl(mediaUrl) ? (
-						<video src={mediaUrl} controls muted playsInline preload="metadata" className="w-full h-full object-contain bg-black" />
-					) : (
-						<img src={mediaUrl} alt="" className="w-full h-full object-contain bg-black" />
-					)}
+					<PreviewMedia src={mediaUrl} />
 				</div>
 			)}
 			{/* Actions */}
@@ -462,11 +462,7 @@ function YouTubePreview({ content, hashtags, mediaUrl, accountName, settings, vi
 			{/* Video */}
 			{mediaUrl && (
 				<div {...previewFrameProps(videoAspectRatio, videoType === "short" ? "9/16" : "16/9")}>
-					{isVideoUrl(mediaUrl) ? (
-						<video src={mediaUrl} controls muted playsInline preload="metadata" className="w-full h-full object-contain bg-black" />
-					) : (
-						<img src={mediaUrl} alt="" className="w-full h-full object-contain bg-black" />
-					)}
+					<PreviewMedia src={mediaUrl} />
 				</div>
 			)}
 			{/* Info */}
@@ -489,11 +485,7 @@ function TikTokPreview({ content, hashtags, mediaUrl, accountName, settings, vid
 			{/* Video */}
 			{mediaUrl && (
 				<div {...previewFrameProps(videoAspectRatio, "9/16")}>
-					{isVideoUrl(mediaUrl) ? (
-						<video src={mediaUrl} controls muted playsInline preload="metadata" className="w-full h-full object-contain bg-black" />
-					) : (
-						<img src={mediaUrl} alt="" className="w-full h-full object-contain bg-black" />
-					)}
+					<PreviewMedia src={mediaUrl} />
 				</div>
 			)}
 			{/* Overlay caption */}
@@ -532,11 +524,7 @@ function LinkedInPreview({ content, hashtags, mediaUrl, accountName, videoAspect
 			</div>
 			{mediaUrl && (
 				<div {...previewFrameProps(videoAspectRatio, "16/9")}>
-					{isVideoUrl(mediaUrl) ? (
-						<video src={mediaUrl} controls muted playsInline preload="metadata" className="w-full h-full object-contain bg-black" />
-					) : (
-						<img src={mediaUrl} alt="" className="w-full h-full object-contain bg-black" />
-					)}
+					<PreviewMedia src={mediaUrl} />
 				</div>
 			)}
 			<div className="flex items-center gap-4 px-3 py-2 border-t border-gray-6 text-gray-10 dark:text-gray-11 text-11px">
@@ -555,11 +543,7 @@ function PinterestPreview({ content, mediaUrl, accountName, settings, videoAspec
 		<div className="bg-gray-1 dark:bg-gray-2 rounded-2xl border border-gray-6 overflow-hidden max-w-ui-240 mx-auto shadow-sm">
 			{mediaUrl && (
 				<div {...previewFrameProps(videoAspectRatio, "2/3")}>
-					{isVideoUrl(mediaUrl) ? (
-						<video src={mediaUrl} controls muted playsInline preload="metadata" className="w-full h-full object-contain bg-black" />
-					) : (
-						<img src={mediaUrl} alt="" className="w-full h-full object-contain bg-black" />
-					)}
+					<PreviewMedia src={mediaUrl} />
 				</div>
 			)}
 			<div className="p-2.5">
@@ -609,11 +593,7 @@ function GoogleBizPreview({ content, mediaUrl, accountName, settings, videoAspec
 			)}
 			{mediaUrl && (
 				<div {...previewFrameProps(videoAspectRatio, "16/9")}>
-					{isVideoUrl(mediaUrl) ? (
-						<video src={mediaUrl} controls muted playsInline preload="metadata" className="w-full h-full object-contain bg-black" />
-					) : (
-						<img src={mediaUrl} alt="" className="w-full h-full object-contain bg-black" />
-					)}
+					<PreviewMedia src={mediaUrl} />
 				</div>
 			)}
 			<div className="px-3 py-2.5">
@@ -1048,6 +1028,9 @@ export default function ReviewCard({
 	const [duplicating, setDuplicating] = useState(false);
 	const [regeneratingPlatform, setRegeneratingPlatform] = useState<string | null>(null);
 	const [regeneratingField, setRegeneratingField] = useState<string | null>(null);
+	const [regenerateNote, setRegenerateNote] = useState<string | null>(null);
+	/** Why Approve or Reject did not go through. */
+	const [actionNote, setActionNote] = useState<string | null>(null);
 
 	// ── Part B: transcript editing + regenerate-from-transcript ──
 	// While any generation/regeneration run owns the shared editor store, the
@@ -1399,6 +1382,7 @@ export default function ReviewCard({
 
 	const handleAction = async (action: "approve" | "reject") => {
 		setActionLoading(action);
+		setActionNote(null);
 		try {
 			const finalContent = finalContentFor(selectedAccountIds);
 			await onAction(
@@ -1410,23 +1394,41 @@ export default function ReviewCard({
 			);
 		} catch (err) {
 			console.error(`[ReviewCard] ${action} failed:`, err);
+			setActionNote(err instanceof Error && err.message ? err.message : t("actionFailed"));
 		} finally {
 			setActionLoading(null);
 		}
+	};
+
+	/**
+	 * What the Regenerate buttons write from: what the video says, shows or is about, else the text
+	 * that is there. Null, with a note, when there is none of it: the model would make something up.
+	 */
+	const regenerateFrom = async () => {
+		setRegenerateNote(null);
+		const item = post._queueItem ?? {};
+		const grounding = await groundingForReviewClip(item);
+		const transcript = grounding.text || activeContent.content || post.content || "";
+		if (!transcript.trim()) {
+			setRegenerateNote(t("nothingToWriteFrom"));
+			return null;
+		}
+		return {
+			transcript,
+			...(grounding.text ? { grounding } : {}),
+			durationSec: Math.max(0, (Number(item.end_sec) || 0) - (Number(item.start_sec) || 0)) || 60,
+			clipTitle: post.title,
+		};
 	};
 
 	const handleRegeneratePlatformCopy = async () => {
 		if (!activeAccount) return;
 		setRegeneratingPlatform(activePlatform);
 		try {
+			const from = await regenerateFrom();
+			if (!from) return;
 			const { regeneratePlatformMeta } = await import("@/lib/social/meta-llm");
-			// Use clip_reason (original analysis context) as the transcript for regeneration,
-			// with current content as fallback
-			const transcript = (post._queueItem as Record<string, unknown>)?.clip_reason as string || activeContent.content || post.content || "";
-			const result = await regeneratePlatformMeta(
-				{ transcript, durationSec: 60, clipTitle: post.title },
-				activePlatform,
-			);
+			const result = await regeneratePlatformMeta(from, activePlatform);
 			if (result) {
 				const { meta, settings } = result;
 				const platformSettings = settings[activePlatform as keyof typeof settings] as Record<string, unknown> | undefined;
@@ -1452,13 +1454,10 @@ export default function ReviewCard({
 		if (!activeAccount) return;
 		setRegeneratingField(field);
 		try {
+			const from = await regenerateFrom();
+			if (!from) return;
 			const { regenerateField } = await import("@/lib/social/meta-llm");
-			const transcript = (post._queueItem as Record<string, unknown>)?.clip_reason as string || activeContent.content || post.content || "";
-			const value = await regenerateField(
-				{ transcript, durationSec: 60, clipTitle: post.title },
-				activePlatform,
-				field,
-			);
+			const value = await regenerateField(from, activePlatform, field);
 			if (value) {
 				if (field === "description") updateText("caption", value, "ai");
 				else if (field === "tags") updateText("hashtags", value, "ai");
@@ -1583,15 +1582,17 @@ export default function ReviewCard({
 				<div className="flex-1 overflow-y-auto">
 					{/* Platform Preview */}
 					<div className="p-3">
-						<PlatformPreviewRouter
-							platform={activePlatform}
-							content={activeContent.content}
-							hashtags={activeContent.hashtags}
-							mediaUrl={post.mediaUrl}
-							accountName={activeAccount.name}
-							settings={activeContent.settings}
-							videoAspectRatio={ratioToAspectStyle((post._queueItem?.social_meta as Record<string, unknown> | undefined)?.reframe_ratio as string | undefined)}
-						/>
+						<PreviewIsImageContext.Provider value={postKindOf({ source_video_url: post.mediaUrl, social_meta: socialMeta }) === "image"}>
+							<PlatformPreviewRouter
+								platform={activePlatform}
+								content={activeContent.content}
+								hashtags={activeContent.hashtags}
+								mediaUrl={post.mediaUrl}
+								accountName={activeAccount.name}
+								settings={activeContent.settings}
+								videoAspectRatio={ratioToAspectStyle((post._queueItem?.social_meta as Record<string, unknown> | undefined)?.reframe_ratio as string | undefined)}
+							/>
+						</PreviewIsImageContext.Provider>
 					</div>
 
 					{/* Char count */}
@@ -1622,6 +1623,7 @@ export default function ReviewCard({
 								? t("regeneratingCopy", { platform: pm.label })
 								: `🤖 ${t("regenerateCopy", { platform: pm.label })}`}
 						</button>
+						{regenerateNote ? <p role="status" className="text-11px text-amber-11">{regenerateNote}</p> : null}
 					</div>
 
 					{/* Edit Video / Regenerate Video links */}
@@ -2038,6 +2040,7 @@ export default function ReviewCard({
 					<X className="w-4 h-4" />
 				</button>
 			</div>
+			{actionNote ? <p role="alert" className="px-3 pb-2 bg-gray-1 dark:bg-gray-2 text-1 text-red-11">{actionNote}</p> : null}
 			{mode === "schedule" && cannotScheduleNote ? (
 				<p role="note" data-cannot-schedule className="px-3 pb-2 bg-gray-1 dark:bg-gray-2 text-1 text-gray-11">{cannotScheduleNote}</p>
 			) : null}

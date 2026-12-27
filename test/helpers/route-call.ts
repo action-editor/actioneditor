@@ -25,6 +25,7 @@ export function restDatabase(tables: Record<string, DbRow[]>): Asked[] {
 		let hit = (tables[table] ?? []).filter((r) =>
 			[...url.searchParams].every(([key, raw]) => {
 				if (raw.startsWith("eq.")) return String(r[key]) === raw.slice(3);
+				if (raw.startsWith("neq.")) return String(r[key]) !== raw.slice(4);
 				if (raw.startsWith("in.(")) return raw.slice(4, -1).split(",").map((v) => v.replace(/^"|"$/g, "")).includes(String(r[key]));
 				return true;
 			}),

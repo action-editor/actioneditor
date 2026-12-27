@@ -66,6 +66,8 @@ let bundle: SpecBundle;
 let saved: Array<Record<string, unknown> & { copy: PostCopy }>;
 /** Before the list of pipelines is answered: what a test puts in the way. */
 let beforePipelines: () => Promise<void>;
+/** Why the queue refuses the next change, else null. */
+let refusal: { status: number; error?: string } | null;
 
 test.beforeAll(async () => {
 	const result = await build({
@@ -87,6 +89,7 @@ test.beforeAll(async () => {
 test.beforeEach(async ({ page }) => {
 	saved = [];
 	beforePipelines = async () => {};
+	refusal = null;
 	await gotoHarness(page);
 	await page.route(`${HARNESS_ORIGIN}/api/**`, async (route) => {
 		const { pathname } = new URL(route.request().url());
@@ -95,8 +98,9 @@ test.beforeEach(async ({ page }) => {
 			await beforePipelines();
 			return route.fulfill({ json: { configs: PIPELINES } });
 		}
-		if (pathname === "/api/pipeline-queue" && route.request().method() === "PATCH") {
-			saved.push(route.request().postDataJSON().social_meta);
+		if (pathname === "/api/pipeline-queue" && ["PATCH", "DELETE"].includes(route.request().method())) {
+			if (refusal) return route.fulfill({ status: refusal.status, json: refusal.error ? { error: refusal.error } : {} });
+			if (route.request().method() === "PATCH") saved.push(route.request().postDataJSON().social_meta);
 			return route.fulfill({ json: { ok: true } });
 		}
 		return route.fulfill({ status: 404, json: {} });
@@ -193,4 +197,48 @@ test("the platform's Title field shows and edits the title that is posted", asyn
 	expect(saved[0].copy.platforms?.youtube?.title).toBe("Ten seconds of rain");
 	expect(saved[0].copy.general.title).toBe("Rain");
 	expect(saved[0].copy.general.caption).toBe("It rains.");
+});
+
+test("the preview plays a video from the person's own storage, whose address does not say what it is, and shows a picture as one", async ({ page }) => {
+	const stored = `${HARNESS_ORIGIN}/api/own-files/3f2a`;
+	const copy = written({ title: "Rain", caption: "It rains." });
+	await show(page, [
+		{ ...post("a", "unlisted", copy), trimmed_video_url: stored },
+		{ ...post("b", "unlisted", { ...copy, post_kind: "image" }), trimmed_video_url: stored },
+		{ ...post("c", "unlisted", copy), source_video_url: `${HARNESS_ORIGIN}/api/own-files/rain.png` },
+	]);
+	for (const [id, tag] of [["a", "VIDEO"], ["b", "IMG"], ["c", "IMG"]]) {
+		await openCard(page, id);
+		const media = row(page, id).locator(".object-contain.bg-black");
+		await expect(media).toHaveCount(1);
+		expect(await media.evaluate((el) => el.tagName), id).toBe(tag);
+		await row(page, id).getByRole("button", { name: "Close", exact: true }).click();
+	}
+});
+
+test("Regenerate with nothing to write from says so, and changes nothing", async ({ page }) => {
+	await show(page, [{ ...post("a", "unlisted", written({})), clip_title: "row 1 · 9:16" }]);
+	await openCard(page, "a");
+	await page.getByRole("button", { name: /Regenerate YouTube AI Copy/ }).click();
+	await expect(page.getByRole("status").filter({ hasText: "Write the text yourself" })).toBeVisible();
+	await expect(page.getByLabel("Caption", { exact: true })).toHaveValue("");
+});
+
+test("an Approve or Reject that is refused says why and leaves the window open", async ({ page }) => {
+	const gone = "This clip has already been posted, or is being posted right now, so nothing was changed.";
+	await page.evaluate((item) => window.__upcomingReview.mountReview(item), { ...post("a", "unlisted", written({ title: "Rain", caption: "It rains." })), status: "reviewing" });
+	const approve = page.getByRole("button", { name: "Approve", exact: true });
+	refusal = { status: 409, error: gone };
+	await approve.click();
+	await expect(page.getByRole("alert")).toHaveText(gone);
+
+	refusal = { status: 500 };
+	await page.getByRole("button", { name: "Reject", exact: true }).click();
+	await expect(page.getByRole("alert")).toHaveText("That did not go through. Try again.");
+	await expect(approve).toBeVisible();
+
+	refusal = null;
+	await approve.click();
+	await expect(approve).toHaveCount(0);
+	expect(saved).toHaveLength(1);
 });

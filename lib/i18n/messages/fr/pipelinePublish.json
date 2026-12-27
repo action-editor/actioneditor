@@ -543,6 +543,8 @@
 		"requiredMissing": "Texte requis manquant pour {platform} :",
 		"requiredAddedBack": "Il est rajouté quand vous enregistrez et à nouveau quand la publication part.",
 		"weakText": "Cette vidéo n’a pas de parole exploitable : il y avait peu de matière pour écrire son texte. Vérifiez le texte ou écrivez-le vous-même avant d’approuver. La publication auto laisse la vidéo ici.",
+		"nothingToWriteFrom": "Personne ne parle dans cette vidéo et elle affiche trop peu de mots pour écrire un texte. Écrivez-le vous-même.",
+		"actionFailed": "L’action n’a pas abouti. Réessayez.",
 		"beforeCounts": "Avant que cette publication compte :",
 		"download": "Télécharger",
 		"saving": "Enregistrement…",

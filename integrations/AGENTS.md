@@ -83,7 +83,8 @@ Pluggable seams (publishers, storage providers and account stores among them) ar
 
 Core owns the records and the rules (`user_social_connections`, the one post history in
 `publish_receipts`, a person's own key in `publisher_connections`, plan limits, required text,
-the queue's status flow, intent-first receipts, never sending again after no answer); the plugin
+the queue's status flow, intent-first receipts, an account getting a clip only once, never sending
+again after no answer); the plugin
 owns everything that knows the vendor.
 
 1. `map.ts` (pure) turns a `ResolvedPost` into the vendor's fields and reads its answers.

@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type AutoPostActions, autoPostAfterJob } from "../lib/pipeline/agent/auto-post";
 import { enqueueSocialCopyForRendered, followUpUnattendedRender } from "../lib/pipeline/agent/finish-render";
+import { queueTools } from "../lib/mcp/tools/queue";
 import { autoPostSettings } from "../lib/pipeline/agent/harvest";
 import { isPipelineRenderTool } from "../lib/pipeline/agent/render-tools";
 import { relayJobRuns, withRelayJob } from "../packages/actioneditor-editor/services/relay-job-context";
@@ -154,4 +155,156 @@ test("a page knows a queued run from a press of its button, while the run lasts"
 	assert.equal(await withRelayJob("job-3", async () => relayJobRuns(isPipelineRenderTool), "editor_set_text"), false);
 	await assert.rejects(withRelayJob("job-4", async () => Promise.reject(new Error("stopped")), "generate_run"));
 	assert.equal(relayJobRuns(isPipelineRenderTool), false, "a failed run is over too");
+});
+
+const approveTool = queueTools.find((t) => t.name === "queue_approve");
+
+test("a page left open while Auto post sent its clip cannot send it a second time", async () => {
+	const { PATCH } = await import("../app/api/pipeline-queue/route");
+	const APPROVE = { status: "approved", selected_account_ids: ["yt"] };
+	const CHANGE_TIME = { status: "scheduled", scheduled_for: "2099-01-06T09:00:00.000Z" };
+	const press = async (status: string, body: Row = APPROVE, during?: (row: Row) => void) => {
+		const row = saved({ status });
+		restDatabase({ pipeline_configs: [{ id: "p1", user_id: ANA, generation_settings: {} }], pipeline_queue: [row] });
+		const answers = globalThis.fetch;
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (init?.method === "PATCH") during?.(row);
+			return answers(input, init);
+		}) as typeof fetch;
+		const answer = await callRoute(PATCH, "/api/pipeline-queue", { userId: ANA, method: "PATCH", body: { id: "q1", ...body } });
+		return { answer, row };
+	};
+	for (const status of ["posted", "posting"]) {
+		for (const body of [APPROVE, CHANGE_TIME]) {
+			const { answer, row } = await press(status, body);
+			assert.deepEqual([answer.status, answer.json.code], [409, "gone_out"]);
+			assert.match(String(answer.json.error), /already been posted/);
+			assert.deepEqual([row.status, row.selected_account_ids, row.scheduled_for], [status, undefined, undefined]);
+		}
+	}
+	for (const body of [APPROVE, CHANGE_TIME]) {
+		const caught = await press("scheduled", body, (row) => {
+			row.status = "posting";
+		});
+		assert.deepEqual([caught.answer.json.code, caught.row.status], ["gone_out", "posting"], "it went out while the request was read");
+	}
+
+	const { answer, row } = await press("reviewing");
+	assert.equal(answer.status, 200, JSON.stringify(answer.json));
+	assert.deepEqual([row.status, row.selected_account_ids], ["approved", ["yt"]]);
+});
+
+test("an AI app that approves after Auto post was faster changes nothing", async () => {
+	const at = "2099-01-05T09:00:00.000Z";
+	const approve = async (row: Row, args: Row = {}) => {
+		const db = tables(settings(), { pipeline_queue: [saved(row)] });
+		const answer = (await approveTool?.handler?.({ id: "q1", ...args }, { supabase: db.client, userId: ANA })) as { item: Row; nextStep?: unknown };
+		return { answer, item: db.tables.pipeline_queue[0] };
+	};
+	await assert.rejects(approve({ status: "posted" }), /already been posted/);
+	const timed = { status: "scheduled", scheduled_for: at, selected_account_ids: ["yt"] };
+	for (const args of [{}, { accountIds: ["yt"] }]) {
+		const { answer, item } = await approve(timed, args);
+		assert.deepEqual([answer.item.status, answer.item.scheduled_for, answer.nextStep], ["scheduled", at, undefined], "nothing is left to do");
+		assert.deepEqual([item.status, item.scheduled_for], ["scheduled", at]);
+	}
+	const moved = (await approve(timed, { accountIds: ["other"] })).item;
+	assert.deepEqual([moved.status, moved.selected_account_ids, moved.scheduled_for], ["approved", ["other"], null], "other accounts: a change someone asked for, and it waits for a time");
+	assert.equal((await approve({ status: "reviewing" }, { accountIds: ["yt"] })).item.status, "approved");
+});
+
+test("Auto post places the clip between an AI app's look at it and its approval: the clip keeps its time", async () => {
+	const at = "2099-01-05T09:00:00.000Z";
+	const approveWhile = async (meanwhile: Row) => {
+		const db = tables(settings());
+		const { from } = db.client;
+		db.client.from = (table: string) => {
+			const query = from(table);
+			const { update } = query;
+			query.update = (values: Row) => {
+				if (table === "pipeline_queue") Object.assign(db.tables.pipeline_queue[0], meanwhile);
+				return update.call(query, values);
+			};
+			return query;
+		};
+		const answer = approveTool?.handler?.({ id: "q1", accountIds: ["yt"] }, { supabase: db.client, userId: ANA }) as Promise<{ item: Row; nextStep?: unknown }>;
+		return { answer, item: db.tables.pipeline_queue[0] };
+	};
+	const placed = await approveWhile({ status: "scheduled", scheduled_for: at, selected_account_ids: ["yt"] });
+	const { item, nextStep } = await placed.answer;
+	assert.deepEqual([item.status, item.scheduled_for, nextStep], ["scheduled", at, undefined]);
+	assert.deepEqual([placed.item.status, placed.item.scheduled_for], ["scheduled", at]);
+	await assert.rejects((await approveWhile({ status: "posted" })).answer, /already been posted/);
+});
+
+/** Five minutes ago. HighLevel does not say that a post went out, so its clip still reads "scheduled". */
+const justNow = () => new Date(Date.now() - 5 * 60_000).toISOString();
+const taken = (id = "q1"): Row => ({ id: `r-${id}`, pipeline_queue_id: id, user_id: ANA, connection_id: "yt", publisher: "highlevel", status: "accepted", scheduled_for: justNow() });
+
+test("a clip whose time has passed cannot be moved, unscheduled, paused or approved again once a service took it", async () => {
+	const { PATCH } = await import("../app/api/pipeline-queue/route");
+	const LATER = "2099-01-06T09:00:00.000Z";
+	const press = async (body: Row, receipts: Row[]) => {
+		const row = saved({ status: "scheduled", scheduled_for: justNow() });
+		const before = { ...row };
+		restDatabase({ pipeline_configs: [{ id: "p1", user_id: ANA, generation_settings: {} }], pipeline_queue: [row], publish_receipts: receipts });
+		const answer = await callRoute(PATCH, "/api/pipeline-queue", { userId: ANA, method: "PATCH", body: { id: "q1", ...body } });
+		return { answer, row, before };
+	};
+	const presses: Row[] = [
+		{ status: "scheduled", scheduled_for: LATER },
+		{ scheduled_for: LATER },
+		{ status: "approved", scheduled_for: null, autoSchedule: false },
+		{ status: "approved", selected_account_ids: ["yt"] },
+		{ paused: true },
+	];
+	for (const body of presses) {
+		const { answer, row, before } = await press(body, [taken()]);
+		assert.deepEqual([answer.status, answer.json.code], [409, "gone_out"], JSON.stringify(body));
+		assert.deepEqual(row, before, "nothing was written");
+	}
+	const newTime = { status: "scheduled", scheduled_for: LATER };
+	for (const [body, receipts, why] of [
+		[newTime, [], "nobody took it"],
+		[{ ...newTime, selected_account_ids: ["yt", "ig"] }, [taken()], "one of its accounts never got it"],
+	] as Array<[Row, Row[], string]>) {
+		const { answer, row } = await press(body, receipts);
+		assert.deepEqual([answer.status, row.scheduled_for], [200, LATER], why);
+	}
+	const removed = await press({ ...newTime, selected_account_ids: ["new"] }, [{ ...taken(), connection_id: null }]);
+	assert.equal(removed.answer.status, 409, "the post's account was removed since: it may be this one, connected again");
+
+	const ask = (name: string, args: Row) => {
+		const db = tables(settings(), { pipeline_queue: [saved({ status: "scheduled", scheduled_for: justNow() })], publish_receipts: [taken()] });
+		return Promise.resolve(queueTools.find((t) => t.name === name)?.handler?.({ id: "q1", ...args }, { supabase: db.client, userId: ANA })) as Promise<{ item: Row }>;
+	};
+	for (const args of [{}, { accountIds: ["yt"] }]) {
+		await assert.rejects(ask("queue_schedule", { scheduledFor: "2099-01-06T09:00:00Z", ...args }), /already been posted/);
+		await assert.rejects(ask("queue_approve", args), /already been posted/);
+	}
+	assert.equal((await ask("queue_schedule", { scheduledFor: "2099-01-06T09:00:00Z", accountIds: ["yt", "ig"] })).item.status, "scheduled");
+});
+
+test("putting clips in order gives no new time to one that went out, and says so", async () => {
+	const queue = () => [
+		saved({ status: "scheduled", scheduled_for: justNow() }),
+		saved({ id: "q2", status: "posted" }),
+		saved({ id: "q3", status: "approved" }),
+	];
+	const args = { pipelineId: "p1", orderedIds: ["q1", "q2", "q3"] };
+	const { POST } = await import("../app/api/pipeline-queue/reorder/route");
+	const page = { pipeline_configs: [{ id: "p1", user_id: ANA, generation_settings: settings() }], pipeline_queue: queue(), publish_receipts: [taken()] };
+	restDatabase(page);
+	const pressed = await callRoute(POST, "/api/pipeline-queue/reorder", { userId: ANA, method: "POST", body: args });
+	const db = tables(settings(), { pipeline_queue: queue(), publish_receipts: [taken()] });
+	const asked = await queueTools.find((t) => t.name === "queue_reorder")?.handler?.(args, { supabase: db.client, userId: ANA });
+
+	for (const [answer, rows] of [[pressed.json, page.pipeline_queue], [asked, db.tables.pipeline_queue]] as Array<[Row, Row[]]>) {
+		const results = answer.results as Array<{ id: string; scheduledFor: string | null; error?: string }>;
+		assert.deepEqual(results.map((r) => [r.id, /already been posted/.test(r.error ?? "")]), [["q1", true], ["q2", true], ["q3", false]]);
+		assert.deepEqual([answer.ok, (answer.summary as Row).failed, (answer.summary as Row).total], [false, 2, 3]);
+		assert.deepEqual(rows.map((r) => r.status), ["scheduled", "posted", "scheduled"]);
+		assert.ok(Date.parse(String(rows[0].scheduled_for)) < Date.now(), "it keeps the time it went out at");
+		assert.equal(rows[2].scheduled_for, results[2].scheduledFor);
+	}
 });

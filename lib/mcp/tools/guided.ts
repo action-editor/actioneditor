@@ -14,6 +14,7 @@
  * depends on the model remembering what comes next.
  */
 
+import { GONE_OUT_MESSAGE } from "@/lib/posting/receipts";
 import { getPreset, PRESET_IDS } from "../presets";
 import type { McpNextStep } from "../workflow";
 import {
@@ -556,7 +557,7 @@ export const guidedTools: ToolDef[] = [
 	{
 		name: "publish",
 		description:
-			"Take rendered videos through QC, social copy and approval in one call. Pass queueItemIds from generate_run / queue_list. after='review' (default) leaves them approved for the user to schedule; 'auto' schedules by the pipeline rules; 'now' posts immediately. QC issues stop that item. Returns { ok, items:[{ queueItemId, status: approved|posted|post_failed|qc_failed|running, qc:{ pass, issues }, socialMeta, approved }], scheduled?, nextStep }.",
+			"Take rendered videos through QC, social copy and approval in one call. Pass queueItemIds from generate_run / queue_list. after='review' (default) leaves them approved for the user to schedule; 'auto' schedules by the pipeline rules; 'now' posts immediately. QC issues stop that item. Returns { ok, items:[{ queueItemId, status: approved|scheduled|posted|post_failed|qc_failed|running, qc:{ pass, issues }, socialMeta, approved }], scheduled?, nextStep }.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -622,12 +623,18 @@ export const guidedTools: ToolDef[] = [
 				}
 				const meta = await invoke("generate_social_meta", { queueItemId: id, platforms });
 				item.socialMeta = isRunning(meta) ? { status: "running", jobId: meta.jobId } : meta;
-				const approved = await invoke("queue_approve", {
-					id,
-					...(accountIds ? { accountIds } : {}),
-				});
+				// Where the pipeline posts by itself, the text just written can have sent the clip off already.
+				let approved: { item?: { status?: string } } | null;
+				try {
+					approved = (await invoke("queue_approve", { id, ...(accountIds ? { accountIds } : {}) })) as typeof approved;
+				} catch (e) {
+					if (!(e instanceof Error) || e.message !== GONE_OUT_MESSAGE) throw e;
+					item.status = "posted";
+					items.push(item);
+					continue;
+				}
 				item.approved = approved;
-				item.status = "approved";
+				item.status = approved?.item?.status === "scheduled" ? "scheduled" : "approved";
 				if (after === "now") {
 					// queue_post_now answers { ok:false, status:"failed" } when no
 					// account took the post, and throws when it cannot start.

@@ -543,6 +543,8 @@
 		"requiredMissing": "Required text missing for {platform}:",
 		"requiredAddedBack": "It is added back when you save and again when the post goes out.",
 		"weakText": "This video has no usable speech, so there was little to write its text from. Check the text or write it yourself before approving. Auto post leaves the video here.",
+		"nothingToWriteFrom": "Nobody speaks in this video and it shows too few words to write from. Write the text yourself.",
+		"actionFailed": "That did not go through. Try again.",
 		"beforeCounts": "Before this post counts:",
 		"download": "Download",
 		"saving": "Saving…",

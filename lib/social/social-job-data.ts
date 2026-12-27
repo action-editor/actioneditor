@@ -8,11 +8,13 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { textsInEdit } from "@/lib/bulk-generate/local-post-copy";
 import { normalizeBulkGenerate } from "@/lib/bulk-generate/types";
 import { loadClipCopyContext, loadSpanTranscript, readableSpans } from "@/lib/clip/copy-context-db";
 import { nextStepAfterGenerateSocialMeta } from "@/lib/mcp/workflow";
+import { getPipelineMembership } from "@/lib/pipeline/access";
 import { claimStrengthDirectiveFromAgent } from "@/lib/pipeline/agent/claim-strength";
-import { slidesGrounding } from "@/lib/pipeline/agent/silent-copy";
+import { silentGrounding } from "@/lib/pipeline/agent/silent-copy";
 import { socialCopyHintsFromAgent } from "@/lib/pipeline/agent/social-copy-context";
 import { formatBrandGuideForCopy } from "@/lib/pipeline/brand-guide";
 import { withAiCopy } from "@/lib/posting/copy";
@@ -21,11 +23,33 @@ import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
 import { sourceSpansOf } from "@/lib/social/visual-block";
 import { loadVisualBlockFromDb } from "@/lib/social/visual-block-db";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
+import { userCanSeeTemplate } from "@/lib/template/visibility";
 import { detectNoSpeech } from "@/lib/transcript/no-speech";
 import { RunningJobError, runningJobFor } from "@/lib/mcp/running-job";
 
 function transcriptWordCount(text: string): number {
 	return text.split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * The texts on a row's video, from the template it was made from. A page says which template that
+ * is, so it is read only when the row's owner can open it, or when it was made for their pipeline.
+ */
+async function textsOnVideo(supabase: SupabaseClient, userId: string, item: Record<string, unknown>): Promise<string[]> {
+	const id = String(item.template_id ?? "");
+	if (!id) return [];
+	const { data: template } = await supabase
+		.from("shotstack_templates")
+		.select("edit, user_id, is_builtin, pipeline_id")
+		.eq("id", id)
+		.maybeSingle();
+	if (!template) return [];
+	const pipelineId = String(item.pipeline_id ?? "");
+	const readable =
+		template.user_id === userId ||
+		(!!pipelineId && template.pipeline_id === pipelineId && !!(await getPipelineMembership(supabase, pipelineId, userId))) ||
+		(await userCanSeeTemplate(supabase, userId, template, id));
+	return readable ? textsInEdit(template.edit) : [];
 }
 
 export interface PreparedSocialMeta {
@@ -101,8 +125,8 @@ export async function prepareSocialMetaJob(
 			: undefined;
 
 	// Ground the copy in what the clip says. A silent or broken render ("you")
-	// falls back to the source transcript over the clip's span, then the clip
-	// idea; with nothing substantive the copy is not invented.
+	// falls back to the source transcript over the clip's span, then the words on
+	// the video and the clip idea; with nothing substantive the copy is not invented.
 	const clipNoSpeech =
 		social.noSpeech === true ||
 		detectNoSpeech({ text: clipTranscript, words, duration_sec: Math.max(0, endSec - startSec) }).noSpeech;
@@ -119,9 +143,14 @@ export async function prepareSocialMetaJob(
 		ideaTitle: copyCtx.idea?.title || (item.clip_title as string) || "",
 		ideaSummary: String(item.clip_reason ?? ""),
 	});
-	if (grounding.basis === "none" && kit) {
-		const bulk = normalizeBulkGenerate(kit.generationSettings.bulkGenerate as never);
-		grounding = slidesGrounding(social, bulk.groups, copyHints.cta.line) ?? grounding;
+	if (grounding.basis === "none" || grounding.basis === "idea") {
+		grounding = silentGrounding(grounding, {
+			item,
+			social,
+			shown: await textsOnVideo(supabase, userId, item as Record<string, unknown>).catch(() => []),
+			groups: kit ? normalizeBulkGenerate(kit.generationSettings.bulkGenerate as never).groups : undefined,
+			ctaLine: copyHints.cta.line,
+		});
 	}
 	const transcript = grounding.text;
 

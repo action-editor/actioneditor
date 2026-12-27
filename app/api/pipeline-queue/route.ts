@@ -6,6 +6,7 @@ import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { scheduleRefusal } from "@/lib/posting/schedule-check";
 import { CLAIM_LEASE_MS } from "@/lib/clip/claim";
+import { clipHasGoneOut, GONE_OUT_MESSAGE } from "@/lib/posting/receipts";
 import { assertPipelineAccess, resolvePipelineQueueActor, getPipelineMembership, PipelineAccessError } from "@/lib/pipeline/access";
 import { loadRulesForQueueItem } from "@/lib/clip/copy-context-db";
 import { applyRulesToSocialMeta, readdedNote } from "@/lib/posting/required-text-rules";
@@ -582,13 +583,26 @@ export async function PATCH(request: AppRequest) {
 	// status change ends a pause, and a copy save on a paused post keeps the note.
 	const pauseAction: "pause" | "resume" | null =
 		body.paused === true ? "pause" : body.paused === false ? "resume" : null;
+	const goesOutAgain = () => update.status === "approved" || update.status === "scheduled";
+	// A page left open while its clip went out still offers Approve, Change time, Unschedule and Pause.
+	const goneOut = async (row: { status?: unknown; scheduled_for?: unknown; selected_account_ids?: unknown } | null) => {
+		if (!row) return null;
+		const accounts = update.selected_account_ids ?? row.selected_account_ids;
+		return (await clipHasGoneOut(supabase, { ...row, selected_account_ids: accounts, id, user_id: effectiveUserId }))
+			? Response.json({ error: GONE_OUT_MESSAGE, code: "gone_out" }, { status: 409 })
+			: null;
+	};
 	if (pauseAction || typeof update.status === "string" || update.social_meta) {
 		const { data: current } = await supabase
 			.from("pipeline_queue")
-			.select("status, scheduled_for, social_meta")
+			.select("status, scheduled_for, social_meta, selected_account_ids")
 			.eq("id", id)
 			.eq("user_id", effectiveUserId)
 			.maybeSingle();
+		if (pauseAction === "pause" || (!pauseAction && goesOutAgain())) {
+			const refused = await goneOut(current);
+			if (refused) return refused;
+		}
 		const pause = queuePauseOf(current?.social_meta);
 		if (pauseAction === "pause") {
 			if (!current || (current.status !== "scheduled" && current.status !== "approved")) {
@@ -630,10 +644,12 @@ export async function PATCH(request: AppRequest) {
 	if (!pauseAction && update.status === undefined && typeof update.scheduled_for === "string" && update.scheduled_for) {
 		const { data: current } = await supabase
 			.from("pipeline_queue")
-			.select("status")
+			.select("status, scheduled_for, selected_account_ids")
 			.eq("id", id)
 			.eq("user_id", effectiveUserId)
 			.maybeSingle();
+		const refused = await goneOut(current);
+		if (refused) return refused;
 		if (current?.status === "scheduled") update.status = "scheduled";
 	}
 
@@ -764,6 +780,8 @@ export async function PATCH(request: AppRequest) {
 	if (claimToken) {
 		updateQuery = updateQuery.eq("claim_token", claimToken);
 	}
+	// It can go out while this request reads the post's rules.
+	if (goesOutAgain()) updateQuery = updateQuery.neq("status", "posted").neq("status", "posting");
 
 	const { data, error } = await updateQuery.select().maybeSingle();
 
@@ -782,6 +800,16 @@ export async function PATCH(request: AppRequest) {
 		// With a claim_token filter, a missing row means the claim was lost.
 		if (claimToken) {
 			return Response.json({ error: "Claim lost", claimLost: true }, { status: 409 });
+		}
+		if (goesOutAgain()) {
+			const { data: now } = await supabase
+				.from("pipeline_queue")
+				.select("status, scheduled_for, selected_account_ids")
+				.eq("id", id)
+				.eq("user_id", effectiveUserId)
+				.maybeSingle();
+			const refused = await goneOut(now);
+			if (refused) return refused;
 		}
 		return Response.json({ error: "Not found" }, { status: 404 });
 	}

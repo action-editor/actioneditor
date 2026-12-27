@@ -437,6 +437,11 @@ export async function approveCard(card: PublishCard, onStatus?: (text: string) =
 	onStatus?.("Approving…");
 	const run = await invokeDirectorServerTool("queue_approve", { id: card.queueItemId, accountIds: ids });
 	if (!run.ok) return { ...card, notes: [`Couldn't approve: ${run.error ?? "unknown error"}`] };
+	const item = result<{ item?: { status?: string; scheduled_for?: string | null } }>(run)?.item;
+	// Auto post gave it a time before this card was used.
+	if (item?.status === "scheduled") {
+		return { ...card, status: "scheduled", notes: [item.scheduled_for ? `Already scheduled for ${new Date(item.scheduled_for).toLocaleString()}.` : "Already scheduled."] };
+	}
 	return { ...card, status: "approved", notes: [`Approved for ${ids.length} ${ids.length === 1 ? "account" : "accounts"}. It stays in review until you schedule or post it.`] };
 }
 
@@ -444,7 +449,7 @@ export async function postNowCard(card: PublishCard, onStatus?: (text: string) =
 	let next = card;
 	if (next.status !== "approved" && next.status !== "scheduled") {
 		next = await approveCard(next, onStatus);
-		if (next.status !== "approved") return next;
+		if (next.status !== "approved" && next.status !== "scheduled") return next;
 	}
 	onStatus?.("Posting…");
 	const run = await invokeDirectorServerTool("queue_post_now", { id: next.queueItemId });
@@ -463,7 +468,7 @@ export async function scheduleCard(card: PublishCard, schedule: PublishSchedule,
 	let next = card;
 	if (next.status === "review") {
 		next = await approveCard(next, onStatus);
-		if (next.status !== "approved") return next;
+		if (next.status !== "approved" && (next.status !== "scheduled" || schedule.mode === "auto")) return next;
 	}
 	if (schedule.mode === "auto") {
 		onStatus?.("Finding the next slot from your posting rules…");

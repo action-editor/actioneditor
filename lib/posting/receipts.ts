@@ -187,6 +187,29 @@ export async function itemHasLivePosts(supabase: Supabase, queueId: string, user
 	return (count ?? 0) > 0;
 }
 
+/** For someone who tries to change such a clip, from a page left open or an AI app that did not see it go. */
+export const GONE_OUT_MESSAGE = "This clip has already been posted, or is being posted right now, so nothing was changed.";
+
+/** Whether each of these accounts has the clip, by its posts. One that names no account (it was removed since) may be anyone's. */
+export function allHaveClip(posts: readonly ReceiptRow[], accountIds: unknown): boolean {
+	const ids = Array.isArray(accountIds) ? accountIds : [];
+	return posts.length > 0 && (posts.some((p) => !p.connectionId) || ids.every((id) => posts.some((p) => p.connectionId === id)));
+}
+
+/**
+ * Every account this clip goes to has it, or is being handed it: approved or given a time again, it would be posted
+ * twice. HighLevel does not say when a post went out. One it took counts as out once its time has passed, though the
+ * clip itself still reads "scheduled".
+ */
+export async function clipHasGoneOut(
+	supabase: Supabase,
+	clip: { id: string; user_id: string; status?: unknown; scheduled_for?: unknown; selected_account_ids?: unknown },
+): Promise<boolean> {
+	if (clip.status === "posted" || clip.status === "posting") return true;
+	if (clip.status !== "scheduled" || typeof clip.scheduled_for !== "string" || Date.parse(clip.scheduled_for) > Date.now()) return false;
+	return allHaveClip(await itemReceipts(supabase, clip.id, clip.user_id, ["accepted", "published"]), clip.selected_account_ids);
+}
+
 /** One receipt of the user's, by id. */
 export async function receiptById(supabase: Supabase, receiptId: string, userId: string): Promise<ReceiptRow | null> {
 	const { data } = await supabase

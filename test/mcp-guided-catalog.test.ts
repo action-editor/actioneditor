@@ -15,7 +15,8 @@ import { listResources, readResource } from "../lib/mcp/resources";
 import { wantsImageEdit } from "../lib/mcp/image-provider-rule";
 import { ALL_TOOLS, getTool, listToolDescriptors } from "../lib/mcp/registry";
 import { CAPABILITY_RECIPES, guidedTools, recipeInCatalog } from "../lib/mcp/tools/guided";
-import type { McpToolContext } from "../lib/mcp/types";
+import { GONE_OUT_MESSAGE } from "../lib/posting/receipts";
+import { type McpToolContext, McpToolError } from "../lib/mcp/types";
 import { describeCorrections, validateToolArgs } from "../lib/mcp/validate-args";
 
 // --- catalog -----------------------------------------------------------------
@@ -285,6 +286,25 @@ async function main() {
 			["generate_social_meta", "queue_approve", "generate_social_meta", "queue_approve", "queue_auto_schedule"],
 		);
 		await assert.rejects(run("publish", { queueItemIds: ["q1"], after: "auto" }, {}), /pipelineId/);
+	}
+
+	// Auto post is faster: the text written for q1 let it post, q2 has its time, q3 waits for one.
+	{
+		const approve = (a: Record<string, unknown>) => {
+			if (a.id === "q1") throw new McpToolError(GONE_OUT_MESSAGE, 409);
+			return { item: { id: a.id, status: a.id === "q2" ? "scheduled" : "approved" } };
+		};
+		const ids = ["q1", "q2", "q3"];
+		const auto = await run("publish", { queueItemIds: ids, after: "auto", pipelineId: "p1", qc: false }, { queue_approve: approve });
+		assert.deepEqual((auto.result.items as Array<{ status: string }>).map((i) => i.status), ["posted", "scheduled", "approved"]);
+		assert.equal(auto.result.ok, true);
+		assert.deepEqual(auto.calls.filter((c) => c.tool === "queue_auto_schedule").map((c) => c.args.ids), [["q3"]]);
+		const now = await run("publish", { queueItemIds: ids, after: "now", qc: false }, { queue_approve: approve });
+		assert.deepEqual(now.calls.filter((c) => c.tool === "queue_post_now").map((c) => c.args.id), ["q2", "q3"], "never the one that went out");
+		const broken = () => {
+			throw new McpToolError("The database is away", 500);
+		};
+		await assert.rejects(run("publish", { queueItemIds: ["q1"], qc: false }, { queue_approve: broken }), /database is away/);
 	}
 
 	{

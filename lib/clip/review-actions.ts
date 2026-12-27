@@ -104,14 +104,19 @@ export function buildEditorContext(): MediaEditorContext {
 /*  Queue mutations                                                    */
 /* ------------------------------------------------------------------ */
 
-async function patchQueue(id: string, updates: Record<string, unknown>): Promise<boolean> {
+/** What a change to a queue row came to; `error` is the server's own sentence, or empty when it gave none. */
+type QueueChange = { ok: true } | { ok: false; error: string };
+
+async function patchQueue(id: string, updates: Record<string, unknown>): Promise<QueueChange> {
 	const res = await fetch("/api/pipeline-queue", {
 		method: "PATCH",
 		headers: { "Content-Type": "application/json" },
 		credentials: "include",
 		body: JSON.stringify({ id, ...updates }),
 	});
-	return res.ok;
+	if (res.ok) return { ok: true };
+	const body = (await res.json().catch(() => null)) as { error?: string } | null;
+	return { ok: false, error: body?.error ?? "" };
 }
 
 /** Approve a clip: persist selected accounts + per-account content, set status. */
@@ -121,7 +126,7 @@ export async function approvePost(opts: {
 	perAccountContent?: PerAccountContent;
 	/** The text in layers. Stored instead of perAccountContent when given. */
 	copy?: PostCopy;
-}): Promise<boolean> {
+}): Promise<QueueChange> {
 	const updates: Record<string, unknown> = {
 		status: "approved",
 		selected_account_ids: opts.accountIds,
@@ -169,7 +174,8 @@ export async function postLaterPost(opts: {
 	copy?: PostCopy;
 	at: Date;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-	if (!(await approvePost(opts))) return { ok: false, error: "Could not save the accounts and copy." };
+	const approved = await approvePost(opts);
+	if (!approved.ok) return { ok: false, error: approved.error || "Could not save the accounts and copy." };
 	const res = await fetch("/api/pipeline-queue", {
 		method: "PATCH",
 		headers: { "Content-Type": "application/json" },

@@ -17,6 +17,7 @@ import {
 	rescheduleQueueItem,
 	scheduleQueueItem,
 } from "../lib/posting/queue";
+import { clipHasGoneOut } from "../lib/posting/receipts";
 import type { CancelResult, Publisher, PublishOutcome, PublishRequest } from "../lib/posting/types";
 import { buildPlatformSettingsFromMeta } from "../lib/social/meta-llm";
 import { type FakeTables, fakeTables } from "./helpers/fake-tables";
@@ -283,6 +284,107 @@ test("cancel closes every open post, leaves published ones alone, and reports a 
 
 	// A publisher removed from this install cannot cancel: the post counts as still live.
 	assert.deepEqual(await cancelQueueItemPosts("q1", "u1", { ...deps, publishers: [] }), { cancelled: 0, failed: 1 });
+});
+
+/** HighLevel says nothing when a post goes out: its time passes, and the clip and its receipt still read as before. */
+function timePasses(db: FakeTables): string {
+	const at = new Date(Date.now() - 5 * 60_000).toISOString();
+	queueRow(db).scheduled_for = at;
+	for (const r of receipts(db)) if (r.status === "accepted") r.scheduled_for = at;
+	return at;
+}
+
+test("a clip that went out at its time is neither taken back nor posted again (Upcoming offers Change time for 15 minutes more)", async () => {
+	const hl = fakePublisher("highlevel");
+	const { db, deps, item } = setup([account("a", "highlevel")], [hl]);
+	await scheduleQueueItem(item, deps);
+	const at = timePasses(db);
+
+	assert.deepEqual(await rescheduleQueueItem("q1", "u1", LATER, deps), { rescheduled: 0, failed: 1 });
+	assert.deepEqual(await cancelQueueItemPosts("q1", "u1", deps), { cancelled: 0, failed: 0 });
+	assert.equal(queueRow(db).ghl_post_id, "highlevel-post-1", "the clip still says which post it is");
+	// The route wrote the new time before it asked.
+	Object.assign(queueRow(db), { status: "scheduled", scheduled_for: LATER });
+	const res = await scheduleQueueItem({ ...item, scheduled_for: LATER }, deps);
+
+	assert.match(res.error ?? "", /already been posted/);
+	assert.deepEqual([hl.published.length, hl.moved, hl.cancelled], [1, [], []], "the publisher hears nothing more");
+	assert.deepEqual([res.item?.status, res.item?.scheduled_for, queueRow(db).status, queueRow(db).scheduled_for], ["posted", at, "posted", at]);
+	assert.deepEqual(receipts(db).map((r) => r.status), ["published"]);
+});
+
+test("an account gets a clip once: one that has it is left out, whoever schedules or posts again", async () => {
+	const hl = fakePublisher("highlevel");
+	const first = setup([account("a", "highlevel"), account("b", "highlevel")], [hl]);
+	await scheduleQueueItem({ ...first.item, selected_account_ids: ["a"] }, first.deps);
+	timePasses(first.db);
+	queueRow(first.db).scheduled_for = LATER;
+	const more = await scheduleQueueItem({ ...first.item, scheduled_for: LATER }, first.deps);
+	assert.equal(more.error, undefined);
+	assert.deepEqual(hl.published.map((r) => [r.account.connectionId, r.scheduledFor]), [["a", FUTURE], ["b", LATER]]);
+
+	// A publisher that reports back is asked, and its word holds.
+	const up = fakePublisher("upload-post", { reportsStatus: true, status: async () => ({ state: "published", externalPostId: "x" }) });
+	const asked = setup([account("c", "upload-post")], [up]);
+	await scheduleQueueItem(asked.item, asked.deps);
+	assert.match((await scheduleQueueItem({ ...asked.item, scheduled_for: LATER }, asked.deps)).error ?? "", /already been posted/);
+	assert.deepEqual([up.published.length, up.cancelled], [1, []]);
+
+	// Post now, where the first try reached one account of two.
+	const sent: string[] = [];
+	const real = highLevelPublisher.publish;
+	highLevelPublisher.publish = async (req) => {
+		sent.push(req.account.connectionId);
+		return req.account.connectionId === "b" && sent.length === 2 ? { state: "failed", code: "provider", message: "token expired" } : { state: "published", externalPostId: `hl-${sent.length}` };
+	};
+	try {
+		const { db, item } = setup([account("a", "highlevel"), account("b", "highlevel")], []);
+		pipelineClip(item, db, []);
+		assert.equal((await postPipelineQueueItem("u1", "q1", db.client)).status, "failed");
+		queueRow(db).status = "approved";
+		assert.equal((await postPipelineQueueItem("u1", "q1", db.client)).status, "posted");
+		assert.deepEqual(sent, ["a", "b", "b"]);
+	} finally {
+		highLevelPublisher.publish = real;
+	}
+});
+
+test("a scheduled clip that one account refused can still go to that one after its time", async () => {
+	const refused: PublishOutcome = { state: "failed", code: "provider", message: "token expired" };
+	const partly = async () => {
+		const hl = fakePublisher("highlevel");
+		hl.next = [{ state: "accepted", externalPostId: "hl-a" }, refused];
+		const made = setup([account("a", "highlevel"), account("b", "highlevel")], [hl]);
+		pipelineClip(made.item, made.db, []);
+		assert.equal((await scheduleQueueItem(made.item, made.deps)).partial, true);
+		timePasses(made.db);
+		return { ...made, hl };
+	};
+
+	const { db, deps, item, hl } = await partly();
+	const out = (accounts: string[]) => clipHasGoneOut(db.client, { ...queueRow(db), id: "q1", user_id: "u1", selected_account_ids: accounts });
+	assert.deepEqual([await out(["a", "b"]), await out(["b"]), await out(["a"])], [false, false, true]);
+	assert.equal((await scheduleQueueItem({ ...item, scheduled_for: LATER }, deps)).error, undefined);
+	assert.deepEqual(hl.published.map((r) => r.account.connectionId), ["a", "b", "b"]);
+
+	const sent: string[] = [];
+	const real = highLevelPublisher.publish;
+	highLevelPublisher.publish = async (req) => {
+		sent.push(req.account.connectionId);
+		return { state: "published", externalPostId: "hl-now" };
+	};
+	try {
+		const now = await partly();
+		assert.equal((await postPipelineQueueItem("u1", "q1", now.db.client)).status, "posted");
+		assert.deepEqual(sent, ["b"], "Post now sends it to the one without it");
+
+		const all = await partly();
+		Object.assign(receipts(all.db)[1], { status: "accepted", scheduled_for: queueRow(all.db).scheduled_for });
+		await assert.rejects(postPipelineQueueItem("u1", "q1", all.db.client), /already handed to the publisher/);
+		assert.deepEqual([sent.length, queueRow(all.db).status], [1, "posted"]);
+	} finally {
+		highLevelPublisher.publish = real;
+	}
 });
 
 /** A clip of pipeline p1 with the text AI copy left on it, whose settings nobody chose. */

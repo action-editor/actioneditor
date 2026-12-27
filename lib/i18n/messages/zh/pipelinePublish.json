@@ -543,6 +543,8 @@
 		"requiredMissing": "{platform} 缺少必需的文字：",
 		"requiredAddedBack": "保存时以及帖子发出时都会重新加上。",
 		"weakText": "此视频没有可用的语音，因此撰写文案的依据很少。请在批准前检查文案，或自己撰写。自动发布会把视频留在这里。",
+		"nothingToWriteFrom": "这个视频里没有人说话，画面上的文字也太少，无法据此撰写。请自己写文案。",
+		"actionFailed": "未能完成。请重试。",
 		"beforeCounts": "此帖子计入之前：",
 		"download": "下载",
 		"saving": "正在保存…",

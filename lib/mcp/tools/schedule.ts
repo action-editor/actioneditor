@@ -379,6 +379,8 @@ export const scheduleTools: ToolDef[] = [
 						})
 						.eq("id", clip.id)
 						.eq("user_id", effectiveUserId)
+						// Auto post, or a person, may have placed it since it was read.
+						.eq("status", "approved")
 						.select("*")
 						.maybeSingle();
 					// Another post took that time first: try the next.

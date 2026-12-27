@@ -5,10 +5,13 @@ import { test } from "node:test";
 import { ensureCtaSlide, trimDeckToTarget } from "../lib/ai-director/deck-length";
 import { aiPicturesLead, aiPicturesWhere, gateNeed } from "../lib/ai-director/entitlement-gate";
 import {
+	approveCard,
 	missingCopyPlatforms,
 	platformRatios,
 	platformsNamed,
+	postNowCard,
 	publishAnswer,
+	scheduleCard,
 	scheduleTimeFromText,
 	validatePublishOps,
 } from "../lib/ai-director/publish-flow";
@@ -56,6 +59,54 @@ test("schedule times are in the future and read evening for small hours", () => 
 	assert.ok(tonight);
 	assert.equal(new Date(tonight).getDate(), 28);
 	assert.equal(scheduleTimeFromText("make it 45 seconds", now), null);
+});
+
+test("a clip Auto post was faster with: the card shows its time, and only an asked-for change moves it", async () => {
+	const card = {
+		queueItemId: "q1",
+		pipelineId: "p1",
+		qcPassed: true,
+		accounts: [{ id: "yt", platform: "youtube", name: "Main", selected: true }],
+		copy: [],
+		schedule: { mode: "review" as const },
+		status: "review" as const,
+		notes: [],
+	};
+	const at = "2099-01-05T09:00:00.000Z";
+	const later = "2099-01-07T15:00:00.000Z";
+	let approved: { status: number; body: unknown } = { status: 200, body: { result: { item: { id: "q1", status: "scheduled", scheduled_for: at } } } };
+	let calls: Array<{ tool: string; args: Record<string, unknown> }> = [];
+	const fetchBefore = globalThis.fetch;
+	globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+		const call = JSON.parse(String(init?.body)) as (typeof calls)[number];
+		calls.push(call);
+		const answer = call.tool === "queue_approve" ? approved : { status: 200, body: { result: call.tool === "queue_post_now" ? { ok: true, status: "posted" } : { item: { id: "q1" } } } };
+		return new Response(JSON.stringify(answer.body), { status: answer.status });
+	}) as typeof fetch;
+	const press = async (action: () => Promise<{ status: string; notes: string[] }>) => {
+		calls = [];
+		const next = await action();
+		return [next.status, calls.map((c) => c.tool).join(" "), next.notes[0]];
+	};
+	try {
+		const [status, tools, note] = await press(() => approveCard(card));
+		assert.deepEqual([status, tools], ["scheduled", "queue_approve"]);
+		assert.match(note, /^Already scheduled for .*2099/);
+		// "Auto" asks for the next free time, and it has one. The oldest approved clip is not this one.
+		assert.deepEqual((await press(() => scheduleCard(card, { mode: "auto" }))).slice(0, 2), ["scheduled", "queue_approve"]);
+		assert.deepEqual((await press(() => scheduleCard(card, { mode: "at", at: later }))).slice(0, 2), ["scheduled", "queue_approve queue_schedule"]);
+		assert.equal(calls[1].args.scheduledFor, later);
+		assert.deepEqual((await press(() => postNowCard(card))).slice(0, 2), ["posted", "queue_approve queue_post_now"]);
+
+		approved = { status: 409, body: { error: "This clip has already been posted" } };
+		for (const action of [() => approveCard(card), () => postNowCard(card), () => scheduleCard(card, { mode: "at", at: later })]) {
+			assert.deepEqual(await press(action), ["review", "queue_approve", "Couldn't approve: This clip has already been posted"]);
+		}
+		approved = { status: 200, body: { result: { item: { id: "q1", status: "approved" } } } };
+		assert.equal((await press(() => approveCard(card)))[0], "approved");
+	} finally {
+		globalThis.fetch = fetchBefore;
+	}
 });
 
 test("model publish ops are validated", () => {

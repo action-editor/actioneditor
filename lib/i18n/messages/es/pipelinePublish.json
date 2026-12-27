@@ -543,6 +543,8 @@
 		"requiredMissing": "Falta texto obligatorio para {platform}:",
 		"requiredAddedBack": "Se vuelve a agregar al guardar y otra vez cuando sale la publicación.",
 		"weakText": "Este video no tiene voz que se pueda usar, así que había poco para escribir su texto. Revisa el texto o escríbelo tú antes de aprobar. La publicación automática deja el video aquí.",
+		"nothingToWriteFrom": "Nadie habla en este video y muestra muy pocas palabras para escribir a partir de ellas. Escribe tú el texto.",
+		"actionFailed": "No se completó. Inténtalo de nuevo.",
 		"beforeCounts": "Antes de que esta publicación cuente:",
 		"download": "Descargar",
 		"saving": "Guardando…",

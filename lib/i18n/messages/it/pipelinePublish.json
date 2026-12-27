@@ -543,6 +543,8 @@
 		"requiredMissing": "Testo obbligatorio mancante per {platform}:",
 		"requiredAddedBack": "Viene aggiunto di nuovo quando salvi e ancora quando il post viene pubblicato.",
 		"weakText": "Questo video non ha un parlato utilizzabile, quindi c’era poco da cui scrivere il testo. Controlla il testo o scrivilo tu prima di approvare. La pubblicazione automatica lascia il video qui.",
+		"nothingToWriteFrom": "Nessuno parla in questo video e le parole che mostra sono troppo poche per scrivere un testo. Scrivilo tu.",
+		"actionFailed": "L’operazione non è riuscita. Riprova.",
 		"beforeCounts": "Prima che questo post venga conteggiato:",
 		"download": "Scarica",
 		"saving": "Salvataggio…",

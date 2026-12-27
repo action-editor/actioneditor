@@ -62,6 +62,17 @@ test("row values override the template's defaults", () => {
 	assert.deepEqual(textsInEdit(edit, { HEADLINE: "Row headline" }), ["Row headline"]);
 });
 
+test("a field's name is spelled one way, and a hidden track shows nothing", () => {
+	const clip = (start: number, text: unknown, track?: Record<string, unknown>) => ({ clips: [{ start, asset: { type: "text", text }, ...(track ? { openreelTrack: track } : {}) }] });
+	const edit = {
+		merge: [{ find: "FIRST_LINE", replace: "Read me first" }],
+		timeline: { tracks: [clip(4, "Seen", { hidden: false }), clip(2, "Not seen", { hidden: true }), clip(0, "{{ first_line }}"), clip(1, { odd: true }), clip(3, "{{ GONE }}")] },
+	};
+	assert.deepEqual(textsInEdit(edit), ["Read me first", "Seen"]);
+	assert.deepEqual(textsInEdit(edit, { "First line": "From the row" }), ["From the row", "Seen"]);
+	assert.deepEqual(textsInEdit(null), []);
+});
+
 test("a video that shows no text is listed by its row, which makes no hashtag", () => {
 	assert.deepEqual(postCopyFromTexts("row 1", ["https://cdn.example.com/v.mp4"]), { title: "row 1", description: "", hashtags: [] });
 	assert.deepEqual(postCopyFromTexts("Maria", []), { title: "Maria", description: "", hashtags: ["#Maria"] });

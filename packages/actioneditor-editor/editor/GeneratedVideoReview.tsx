@@ -147,10 +147,11 @@ export const GeneratedVideoReview: React.FC<GeneratedVideoReviewProps> = ({
 			copy?: PostCopy,
 		) => {
 			if (action === "approve") {
-				await approvePost({ item, accountIds, perAccountContent, copy });
+				const done = await approvePost({ item, accountIds, perAccountContent, copy });
+				if (!done.ok) throw new Error(done.error);
 				onClose();
 			} else if (action === "reject") {
-				await rejectPost(id);
+				if (!(await rejectPost(id))) throw new Error("");
 				onClose();
 			}
 		},

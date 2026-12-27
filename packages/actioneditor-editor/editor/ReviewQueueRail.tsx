@@ -17,11 +17,11 @@ import { fetchSocialAccounts, type ReviewQueueItem } from "@/lib/clip/review-act
 import type { SocialAccount } from "@/app/(workspace)/workspace/media/components/review-card";
 import { useOwnKeyChoice } from "@/lib/hooks/useOwnKeyChoice";
 import { BrowserLLMEngine, type LLMStatus } from "@/lib/llm/engine";
-import { socialMetaHasCopy } from "@/lib/pipeline/agent/harvest";
+import { lacksCopy } from "@/lib/pipeline/agent/harvest";
 import { withAiCopy } from "@/lib/posting/copy";
 import { postKindOf } from "@/lib/posting/post-kind";
-import { chooseCopyGrounding } from "@/lib/social/copy-text";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
+import { groundingForReviewClip } from "@/lib/social/review-grounding";
 import { ContentWritingModelPicker } from "./ContentWritingModelPicker";
 import { useEditorPipelineScope } from "./useEditorPipelineScope";
 import { RunLater, scheduleToolCallLater } from "./RunLater";
@@ -280,7 +280,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
   const filtered = useMemo(() => {
     return items.filter((it) => {
       const platforms = itemPlatforms(it);
-      const hasCopy = socialMetaHasCopy(it.social_meta);
+      const hasCopy = !lacksCopy(it);
 
       if (copyFilter === "missing" && hasCopy) return false;
       if (copyFilter === "ready" && !hasCopy) return false;
@@ -302,7 +302,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
   }, [items, platformFilter, accountFilter, selectedAccount, copyFilter]);
 
   const missingCount = useMemo(
-    () => items.filter((it) => !socialMetaHasCopy(it.social_meta)).length,
+    () => items.filter(lacksCopy).length,
     [items],
   );
 
@@ -310,7 +310,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
   const generateTargets = useMemo(() => {
     const selected = items.filter((it) => selectedIds.has(it.id));
     if (selected.length > 0) return selected;
-    const missing = filtered.filter((it) => !socialMetaHasCopy(it.social_meta));
+    const missing = filtered.filter(lacksCopy);
     if (missing.length > 0) return missing;
     return filtered;
   }, [items, selectedIds, filtered]);
@@ -401,11 +401,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
       let done = 0;
       for (const clip of targets) {
         const meta = (clip.social_meta ?? {}) as Record<string, unknown>;
-        const grounding = chooseCopyGrounding({
-          clipTranscript: typeof meta.transcript === "string" ? meta.transcript : "",
-          ideaTitle: clip.clip_title,
-          ideaSummary: clip.clip_reason,
-        });
+        const grounding = await groundingForReviewClip(clip, copyHints.cta.line);
         const durationSec = Math.max(
           0,
           (Number(clip.end_sec) || 0) - (Number(clip.start_sec) || 0),
@@ -738,7 +734,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
               const isActive = item.id === activeId;
               const platforms = itemPlatforms(item);
               const url = item.trimmed_video_url || item.source_video_url || "";
-              const hasCopy = socialMetaHasCopy(item.social_meta);
+              const hasCopy = !lacksCopy(item);
               const selected = selectedIds.has(item.id);
               const status = statusById[item.id];
               const qc = queueQcSummary(item.qc);

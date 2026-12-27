@@ -4,6 +4,7 @@ import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { resolvePipelineQueueActor, PipelineAccessError } from "@/lib/pipeline/access";
 import { readPostingSchedule } from "@/lib/posting/schedule";
+import { clipHasGoneOut, GONE_OUT_MESSAGE } from "@/lib/posting/receipts";
 import { isQueueItemPaused } from "@/lib/pipeline/queue-pause";
 import { waitingOrderToWrite } from "@/lib/pipeline/waiting-order";
 
@@ -95,21 +96,25 @@ export async function POST(request: AppRequest) {
 	}
 
 	const heldSet = new Set<string>();
-	// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts).
+	const results: Array<{ id: string; scheduledFor: string | null; ghlSynced: boolean; error?: string }> = [];
+	// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts), and one that went out has had its time.
 	const { data: metaRows } = await supabase
 		.from("pipeline_queue")
 		.select("id, status, scheduled_for, social_meta, trimmed_video_url, selected_account_ids")
 		.in("id", requestedIds);
 	for (const row of metaRows ?? []) {
 		if (isQueueItemPaused(row)) heldSet.add(row.id as string);
+		else if (await clipHasGoneOut(supabase, { ...row, id: row.id as string, user_id: effectiveUserId })) {
+			results.push({ id: row.id as string, scheduledFor: null, ghlSynced: false, error: GONE_OUT_MESSAGE });
+		}
 	}
-	const orderedIds = requestedIds.filter((id) => !heldSet.has(id));
+	const orderedIds = requestedIds.filter((id) => !heldSet.has(id) && !results.some((r) => r.id === id));
 	if (orderedIds.length === 0) {
 		return Response.json({
-			ok: true,
-			results: [],
-			summary: { succeeded: 0, failed: 0, total: 0 },
-			held: requestedIds.length,
+			ok: results.length === 0,
+			results,
+			summary: { succeeded: 0, failed: results.length, total: results.length },
+			held: heldSet.size,
 		});
 	}
 
@@ -154,8 +159,6 @@ export async function POST(request: AppRequest) {
 	// ── 4. Update each item's scheduled_for + queue_position ─────────────────
 	const { cancelAllGhlPostsForItem, syncScheduleToGhl, rescheduleGhlPosts } = await import("@/lib/pipeline/ghl-sync");
 
-	const results: Array<{ id: string; scheduledFor: string | null; ghlSynced: boolean; error?: string }> = [];
-
 	for (let i = 0; i < orderedIds.length; i++) {
 		const itemId = orderedIds[i];
 		const newTime = newSlots[i]?.toISOString() || null;
@@ -172,6 +175,8 @@ export async function POST(request: AppRequest) {
 				})
 				.eq("id", itemId)
 				.eq("user_id", effectiveUserId)
+				.neq("status", "posted")
+				.neq("status", "posting")
 				.select()
 				.single();
 
@@ -231,6 +236,6 @@ export async function POST(request: AppRequest) {
 	return Response.json({
 		ok: failed === 0,
 		results,
-		summary: { succeeded, failed, total: orderedIds.length },
+		summary: { succeeded, failed, total: results.length },
 	});
 }

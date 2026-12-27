@@ -31,11 +31,12 @@ import { resolveAgentCta } from "./cta";
 import { slotsForAutoGenerate } from "./enqueue-generate-run";
 import { gatherPlannerSources } from "./gather-sources";
 import {
+	copyWasTried,
+	lacksCopy,
 	qcJobMatchesItem,
 	qcQuestionForCta,
 	qcResultPassed,
 	shouldAutoApproveItem,
-	socialMetaHasCopy,
 } from "./harvest";
 import {
 	brandFootageQuota,
@@ -66,7 +67,6 @@ import {
 } from "./wake-queue";
 import { enqueuePlanJobs, graphIsReady } from "./work-graph";
 import { copyIsWeak } from "@/lib/posting/copy";
-import { postKindOf } from "@/lib/posting/post-kind";
 
 export async function runDuePipelineAgents(now = new Date()): Promise<{
 	ok: true;
@@ -762,10 +762,7 @@ async function harvestPipeline(opts: {
 		);
 
 	for (const item of items ?? []) {
-		const hasCopy = socialMetaHasCopy(item.social_meta);
-		// An image or text post (Publish → New post) says what it says: an
-		// image left without text is meant to post without it.
-		if (!hasCopy && postKindOf(item) === "video") {
+		if (lacksCopy(item) && !copyWasTried(item.social_meta)) {
 			await supabase.from("mcp_jobs").insert({
 				user_id: opts.userId,
 				tool: "generate_social_meta",
@@ -836,7 +833,7 @@ async function harvestPipeline(opts: {
 		if (
 			!shouldAutoApproveItem({
 				status: String(item.status),
-				hasCopy: socialMetaHasCopy(socialMeta),
+				hasCopy: !lacksCopy(item),
 				qcPass,
 				autoApprove: posting.autoApprove,
 				publish: posting.publish,
@@ -854,8 +851,9 @@ async function harvestPipeline(opts: {
 				accountIds: accountIds.length ? accountIds : undefined,
 			},
 			ctx,
-		)) as { warning?: string };
-		if (result?.warning) continue;
+		)) as { warning?: string; item?: { status?: string } };
+		// "scheduled": Auto post gave it a time while this wake was reading.
+		if (result?.warning || result?.item?.status === "scheduled") continue;
 		if (posting.publish === "post_now") {
 			const post = queueTools.find((t) => t.name === "queue_post_now");
 			await post?.handler?.({ id: item.id }, ctx);

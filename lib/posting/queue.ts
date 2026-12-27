@@ -19,10 +19,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { loadPostingAccounts, type PostingAccount, rememberExternalAccountId } from "./accounts";
 import { postingContext } from "./connections";
-import { CANCELLABLE_STATUSES } from "./idempotency";
+import { CANCELLABLE_STATUSES, receiptIsPosted } from "./idempotency";
 import { loadPublishSettings, type PublishSettings } from "./pipeline-settings";
 import { ALL_PUBLISHERS, publisherFor as registryPublisherFor } from "./publishers";
-import { itemReceipts, markReceipt, nextQueueReceiptKey, openReceipt, type ReceiptRow, settleReceipt } from "./receipts";
+import { allHaveClip, itemReceipts, markReceipt, nextQueueReceiptKey, openReceipt, type ReceiptRow, settleReceipt } from "./receipts";
 import { type AccountOverride, resolvePost } from "./resolve-post";
 import {
 	normalizePlatform,
@@ -169,19 +169,22 @@ function asDeps(value: SupabaseClient | PostingDeps | undefined): PostingDeps {
 // ─── Cancel ──────────────────────────────────────────────────────────────────
 
 /**
- * Take one post back. True when the publisher confirms it is gone (or never
- * had it) and the receipt is closed. False leaves the receipt open: the post
- * may still be live.
+ * What became of a post that was to be taken back. "cancelled": the publisher confirms it is gone (or never had
+ * it) and the receipt is closed. "out": it went out before, so there is nothing to take back. "live": the
+ * receipt stays open, as the post may still go out.
  */
+export type CancelOutcome = "cancelled" | "out" | "live";
+
+/** Take one post back. */
 export async function cancelReceipt(
 	supabase: SupabaseClient,
 	receipt: ReceiptRow,
 	ctx?: PublisherContext,
 	deps?: PostingDeps,
-): Promise<boolean> {
+): Promise<CancelOutcome> {
 	if (receipt.externalPostId || receipt.externalRequestId) {
 		const publisher = publisherIn(deps, receipt.publisher);
-		if (!publisher) return false;
+		if (!publisher) return "live";
 		const context = ctx ?? postingContext(supabase, receipt.userId);
 		// A publisher that reports status is asked first: a post that already
 		// went out, or failed, has nothing left to cancel and is recorded as such.
@@ -189,8 +192,11 @@ export async function cancelReceipt(
 			const seen = await publisher.status(receipt, context).catch((): PublishOutcome => ({ state: "unknown" }));
 			if (seen.state === "published" || seen.state === "failed") {
 				await settleReceipt(supabase, receipt.id, seen);
-				return true;
+				return seen.state === "published" ? "out" : "cancelled";
 			}
+		} else if (receipt.status === "accepted" && receipt.scheduledFor && receiptIsPosted(receipt, publisher.reportsStatus)) {
+			await markReceipt(supabase, receipt.id, { status: "published" });
+			return "out";
 		}
 		const outcome = await publisher
 			.cancel(receipt, context)
@@ -198,10 +204,10 @@ export async function cancelReceipt(
 				console.error(`[posting] cancel failed for receipt ${receipt.id}:`, err);
 				return "failed" as const;
 			});
-		if (outcome === "failed") return false;
+		if (outcome === "failed") return "live";
 	}
 	// Nothing was created at the publisher, or it is gone: close the row.
-	return markReceipt(supabase, receipt.id, { status: "cancelled" });
+	return (await markReceipt(supabase, receipt.id, { status: "cancelled" })) ? "cancelled" : "live";
 }
 
 /** Cancel a queue item's open posts without touching the queue row. */
@@ -219,13 +225,10 @@ async function cancelItemReceipts(
 		// Could not read the history: say so, so nothing is posted again blind.
 		return { cancelled: 0, failed: 1 };
 	}
-	let cancelled = 0;
-	let failed = 0;
-	for (const row of rows) {
-		if (await cancelReceipt(supabase, row, ctx, deps)) cancelled++;
-		else failed++;
-	}
-	return { cancelled, failed };
+	const outcomes: CancelOutcome[] = [];
+	for (const row of rows) outcomes.push(await cancelReceipt(supabase, row, ctx, deps));
+	const count = (outcome: CancelOutcome) => outcomes.filter((o) => o === outcome).length;
+	return { cancelled: count("cancelled"), failed: count("live") };
 }
 
 /**
@@ -260,7 +263,7 @@ export async function cancelQueueItemPosts(
 /**
  * Move a queue item's scheduled posts to a new time in place, where each
  * publisher can. `failed > 0` (a publisher that cannot edit, a time inside its
- * lead, a refusal) tells the caller to cancel and schedule again instead.
+ * lead, a post that went out, a refusal) tells the caller to cancel and schedule again instead.
  */
 export async function rescheduleQueueItem(
 	pipelineQueueItemId: string,
@@ -286,6 +289,7 @@ export async function rescheduleQueueItem(
 			!publisher?.reschedule ||
 			!publisher.scheduling.edit ||
 			row.status !== "accepted" ||
+			receiptIsPosted(row, publisher.reportsStatus) ||
 			!row.externalPostId ||
 			insideLeadTime(newScheduledFor, publisher.scheduling.minLeadMs)
 		) {
@@ -346,7 +350,7 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 		const mine = new Set(createdThisAttempt.map((c) => c.receiptId));
 		for (const row of rows) {
 			if (!mine.has(row.id)) continue;
-			if (!(await cancelReceipt(supabase, row, ctx, deps))) stuck = true;
+			if ((await cancelReceipt(supabase, row, ctx, deps)) === "live") stuck = true;
 		}
 		return stuck;
 	};
@@ -400,6 +404,24 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 			return result({ receiptId: null, item: await readQueueSnapshot(supabase, item.id) });
 		}
 
+		// An account gets a clip once. What the cancel above found already out is not made again at a new time,
+		// whoever asked for one: a page left open, an AI app, a change of the text. To post the video there again, it
+		// is made a clip of its own (Duplicate, New post, queue_add_video).
+		const out = await itemReceipts(supabase, item.id, item.user_id, ["published"]);
+		const missing = postable.filter((account) => !allHaveClip(out, [account.connectionId]));
+		if (missing.length === 0) {
+			const last = out[out.length - 1];
+			await supabase
+				.from("pipeline_queue")
+				.update({ status: "posted", scheduled_for: last.scheduledFor ?? last.updatedAt, error: null, updated_at: new Date().toISOString() })
+				.eq("id", item.id);
+			return result({
+				receiptId: null,
+				error: "This clip has already been posted to its accounts, so it was not posted again.",
+				item: await readQueueSnapshot(supabase, item.id),
+			});
+		}
+
 		if (loaded.accounts.length < accountIds.length) {
 			// Ids left behind by old mock data are dropped; anything else is logged.
 			const MOCK_IDS = new Set(["s1", "s2", "p1", "p2"]);
@@ -429,7 +451,7 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 		let anyPostedImmediately = false;
 		const allResults: AccountPostResult[] = [];
 
-		for (const account of postable) {
+		for (const account of missing) {
 			const publisher = publisherIn(deps, account.publisher);
 			if (!publisher) continue;
 			const fail = (error: string) =>

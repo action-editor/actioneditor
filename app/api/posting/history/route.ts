@@ -47,7 +47,9 @@ export async function DELETE(request: AppRequest) {
 	if (receipt.status === "published" || receipt.status === "cancelled") {
 		return Response.json({ error: receipt.status === "published" ? "This post already went out." : "Already cancelled." }, { status: 409 });
 	}
-	if (!(await cancelReceipt(supabase, receipt))) {
+	const outcome = await cancelReceipt(supabase, receipt);
+	if (outcome === "out") return Response.json({ error: "This post already went out." }, { status: 409 });
+	if (outcome === "live") {
 		return Response.json({ error: "The service did not cancel this post, so it may still go out." }, { status: 502 });
 	}
 	return Response.json({ ok: true });

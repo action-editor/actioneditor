@@ -2,6 +2,8 @@
  * Harvest-wake publish gates. Auto-approve only after copy + QC pass.
  */
 
+import { hasOwnText, readCopy } from "@/lib/posting/copy";
+import { postKindOf } from "@/lib/posting/post-kind";
 import { accountIdsFromPublishingProfiles, type PublishingPostTarget } from "./posting-accounts";
 import { normalizePipelineAgent } from "./settings";
 import type { PipelineAgentPostingSettings, PipelineAgentPublish } from "./types";
@@ -30,12 +32,25 @@ export function autoPostSettings(generationSettings: unknown): AutoPostSettings 
 	return { posting, on, paused, accountIds, goesOut: on && !paused && accountIds.length > 0 };
 }
 
+/** The clip has words to post: a title or a caption somewhere, not only the platforms they were to be written for. */
 export function socialMetaHasCopy(meta: unknown): boolean {
 	if (!meta || typeof meta !== "object") return false;
 	const r = meta as Record<string, unknown>;
 	if (typeof r.title === "string" && r.title.trim()) return true;
 	if (typeof r.description === "string" && r.description.trim()) return true;
-	return Array.isArray(r.platforms) && r.platforms.length > 0;
+	const copy = readCopy(r);
+	return [copy.general, ...Object.values(copy.platforms ?? {}), ...Object.values(copy.accounts ?? {})].some(hasOwnText);
+}
+
+/** A video that still needs its text. An image or text post says what it says: an image left without text goes out without it. */
+export function lacksCopy(item: Parameters<typeof postKindOf>[0]): boolean {
+	return postKindOf(item) === "video" && !socialMetaHasCopy(item.social_meta);
+}
+
+/** The text writer has answered for this clip, if only that there was nothing to write from. A wake does not ask it again. */
+export function copyWasTried(meta: unknown): boolean {
+	const r = (meta && typeof meta === "object" ? meta : {}) as Record<string, unknown>;
+	return typeof r.grounding_basis === "string" || (Array.isArray(r.platforms) && r.platforms.length > 0);
 }
 
 /** A finished check's result passed. `inFull`: it looked at the pictures too, not the quick check (lib/render/qc.ts QC_QUICK_ARG). */
