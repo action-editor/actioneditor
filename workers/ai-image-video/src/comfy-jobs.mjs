@@ -35,9 +35,9 @@ import { cropRgb, decodeImageBytes, resizeRgb } from "./still-image.mjs";
 import { detectStillMouth } from "./face-box.mjs";
 import { subjectMatte } from "./subject-matte.mjs";
 import { postprocessMeshGlb } from "./mesh-postprocess.mjs";
-import { decodePng8, dilateGlbAtlases, flattenPlainGarments } from "./atlas-dilate.mjs";
+import { decodePng8, dilateGlbAtlases } from "./atlas-dilate.mjs";
 import { measureBodyProfile } from "./biped-autorig.mjs";
-import { parseGlb } from "./viseme-morphs.mjs";
+import { compactGlb, parseGlb } from "./viseme-morphs.mjs";
 import { huskRejectsJob, solidifyGlb } from "./mesh-solidify.mjs";
 import { upscaleStillBytes } from "./upscale-job.mjs";
 import {
@@ -1528,8 +1528,9 @@ export async function runProductMeshJob(job, { runLockedWorkflow, fetchBytes, fr
 	image = backdrop.image;
 	report(22, "Building the packshot…", "packshot");
 	const packed = await buildTrellisMesh(runLockedWorkflow, { ...args, image }, MESH_TIMEOUT_MS);
-	const painted = dilateGlbAtlases(packed.bytes);
-	const bytes = flattenPlainGarments(painted.bytes);
+	// The colours stay as baked. Evening plain cloth and blending the seams are for a character, whose photo is painted
+	// over the bake: they turned a plain duck into patches and specks.
+	const bytes = compactGlb(dilateGlbAtlases(packed.bytes, { blendSeams: false }).bytes);
 	return {
 		ok: true,
 		bytes,

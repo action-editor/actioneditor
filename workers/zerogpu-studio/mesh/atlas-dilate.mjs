@@ -2352,8 +2352,10 @@ function fillNamedIsland(src, width, height, packed, photo, positions, spec) {
 }
 
 /**
+ * `blendSeams: false` is for a plain bake: it colours each texel by its place on the model, so both sides of a seam
+ * agree already, and the blending's squares reach into the small charts beside a seam and leave specks there.
  * @param {Uint8Array} bytes
- * @param {{ radius?: number, photo?: { rgba: Uint8Array, width: number, height: number } }} [opts]
+ * @param {{ radius?: number, blendSeams?: boolean, photo?: { rgba: Uint8Array, width: number, height: number } }} [opts]
  */
 export function dilateGlbAtlases(bytes, opts = {}) {
 	const radius = opts.radius ?? (opts.photo ? 18 : 12);
@@ -2745,16 +2747,18 @@ export function dilateGlbAtlases(bytes, opts = {}) {
 				}
 			}
 			firstAlbedo = false;
-			src = blendSeamColors(src, decoded.width, decoded.height, positions, u, v, {
-				radius: opts.photo ? 5 : 3,
-				islandU0: packed?.islandU0,
-				islandV0: packed?.islandV0,
-				bodyIslandU0: packed?.bodyIslandU0,
-				bodyIslandV0: packed?.bodyIslandV0,
-				bodyIslandW: packed?.bodyIslandW,
-				bodyIslandH: packed?.bodyIslandH,
-				reservedRects: packedIslandRects(packed),
-			});
+			if (opts.blendSeams !== false) {
+				src = blendSeamColors(src, decoded.width, decoded.height, positions, u, v, {
+					radius: opts.photo ? 5 : 3,
+					islandU0: packed?.islandU0,
+					islandV0: packed?.islandV0,
+					bodyIslandU0: packed?.bodyIslandU0,
+					bodyIslandV0: packed?.bodyIslandV0,
+					bodyIslandW: packed?.bodyIslandW,
+					bodyIslandH: packed?.bodyIslandH,
+					reservedRects: packedIslandRects(packed),
+				});
+			}
 			const occ = rasterizeUvOccupancy(u, v, indices, decoded.width, decoded.height);
 			const dilated = dilateRgba(
 				src,
@@ -2843,7 +2847,7 @@ function articleRegion(name, yf) {
 }
 
 /**
- * An unpatterned shirt, pants, or product region becomes one median color,
+ * For a character's clothes: each piece of an unpatterned shirt or pants becomes one median color,
  * including texels the photos never reached. A print, and the head, stay photographic.
  */
 export function flattenPlainGarments(bytes) {

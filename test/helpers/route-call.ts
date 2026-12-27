@@ -34,6 +34,12 @@ export function restDatabase(tables: Record<string, DbRow[]>): Asked[] {
 			hit = [{ id: `made-${++made}`, ...body }];
 			tables[table] = [...(tables[table] ?? []), ...hit];
 		}
+		// Only the columns asked for, when they are plain names.
+		const columns = url.searchParams.get("select")?.replaceAll(" ", "") ?? "*";
+		if (/^[a-z_0-9,]+$/.test(columns)) {
+			const names = columns.split(",");
+			hit = hit.map((r) => Object.fromEntries(names.filter((name) => name in r).map((name) => [name, r[name]])));
+		}
 		const single = new Headers(init?.headers).get("accept")?.includes("vnd.pgrst.object");
 		const reply = (status: number, answer: unknown) => new Response(JSON.stringify(answer), { status, headers: { "content-type": "application/json" } });
 		if (single && hit.length !== 1) return reply(406, { code: "PGRST116", message: "no row", details: `The result contains ${hit.length} rows`, hint: null });

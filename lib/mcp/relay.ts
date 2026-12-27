@@ -155,6 +155,7 @@ import { isRenderLaneTool } from "./job-queue";
 import { isLlmLongJobTool, LLM_STALE_AFTER_MS } from "./llm-job-tools";
 import { finalizeGenerateImageResult } from "./persist-generated";
 import { answerWithinClientWindow } from "./client-window";
+import { retryJobIdOf, runsAgainSoon } from "./retry-chain";
 import { declinedDownloadEndsJob, isRetryableBrowserError } from "./retryable";
 import {
 	cloudRetryRefusal,
@@ -654,7 +655,7 @@ async function enqueueForWorker(
 		await sleep(POLL_INTERVAL_MS);
 		const { data: row } = await supabase
 			.from("mcp_jobs")
-			.select("status, progress, result, error")
+			.select("status, progress, result, error, args, attempts, instance_id, updated_at")
 			.eq("id", jobId)
 			.maybeSingle();
 		if (!row) continue;
@@ -680,6 +681,10 @@ async function enqueueForWorker(
 			);
 		}
 		if (row.status === "error") {
+			// A machine's page of an older build, a dropped connection: the queue runs such a job once
+			// more, and its caller goes on. An index call that heard "failed" here never started the passes
+			// after this one, while the second try finished.
+			if (retryJobIdOf(row) || runsAgainSoon({ ...row, tool: opts.tool })) return retriedElsewhereHandle(jobId, opts.tool);
 			throw new McpToolError((row.error as string) || "Browser tool failed", 500);
 		}
 		// pending/running → keep waiting until the claim window elapses.
@@ -1219,13 +1224,13 @@ async function claimRetry(
 	return Boolean(claimed);
 }
 
-/** Poll handle for a job whose retry another path started; polls follow __retryJobId. */
+/** Poll handle for a failed job another path runs once more; polls follow __retryJobId. */
 function retriedElsewhereHandle(jobId: string, tool: string): RunningJobHandle {
 	return {
 		status: "running",
 		jobId,
 		progress: null,
-		note: "The first attempt failed and a retry is already running. Poll mcp_job_status with this jobId; it follows the retry.",
+		note: "The first attempt failed; the job is being run once more. Poll mcp_job_status with this jobId: it names the new job to follow.",
 		nextStep: nextStepPollJob(jobId, tool),
 	};
 }

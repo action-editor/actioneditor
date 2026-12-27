@@ -95,6 +95,38 @@ test("the job page says a failed job is about to run again, then answers for the
 	assert.deepEqual(await read().then(({ json }) => [json.failed, json.retrying]), [true, false]);
 });
 
+test("the call that started a job goes on when the job is about to run again", async () => {
+	const { dispatchBrowserJob } = await import("../lib/mcp/relay");
+	const oldPage = "Failed to fetch dynamically imported module: https://app.test/assets/segments.js";
+	// How each job stands when its caller first looks, by the file it is for.
+	const stands: Record<string, DbRow> = {
+		"old page": { error: oldPage },
+		taken: { error: oldPage, args: { __retried: true, __retryJobId: "job-2" } },
+		wrong: { error: "files is required" },
+		"second try": { error: oldPage, attempts: 1 },
+	};
+	const tables: Record<string, DbRow[]> = { mcp_jobs: [] };
+	restDatabase(tables);
+	const fails = setInterval(() => {
+		for (const row of tables.mcp_jobs) {
+			if (row.status !== "error") Object.assign(row, failed({ id: row.id, tool: row.tool, updated_at: ago(0), ...stands[String((row.args as DbRow).name)] }));
+		}
+	}, 50);
+	try {
+		const answers = await Promise.all(
+			Object.keys(stands).map((name) =>
+				dispatchBrowserJob({ userId: ANA, tool: "source_index_segments", args: { __ownMachineIndex: true, name } }).then(
+					(out) => (out as { status: string }).status,
+					(err: Error) => err.message,
+				),
+			),
+		);
+		assert.deepEqual(answers, ["running", "running", "files is required", oldPage]);
+	} finally {
+		clearInterval(fails);
+	}
+});
+
 /* ── A studio job made for an edit ─────────────────────────────────── */
 
 const session = (over: DbRow = {}): DbRow => ({
