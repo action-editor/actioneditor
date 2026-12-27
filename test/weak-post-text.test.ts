@@ -132,8 +132,11 @@ test("a video spoken in Japanese is written from what is said, though its transc
 	assert.match(c.prompts.join("\n"), /まず素材をタイムラインに並べます/);
 	assert.equal((await c.autoPost()).status, "placed");
 
-	const music = clip({ social_meta: { transcript: "ご視聴ありがとうございました" } });
-	assert.equal((await music.write()).groundedIn, "none", "what speech recognition makes of music");
+	for (const madeUp of ["ご視聴ありがとうございました", "字幕by索兰娅", "我看你不太好".repeat(5)]) {
+		const music = clip({ social_meta: { transcript: madeUp } });
+		assert.equal((await music.write()).groundedIn, "none", `what speech recognition makes of music: ${madeUp}`);
+		assert.notEqual((await music.autoPost()).status, "placed", madeUp);
+	}
 });
 
 test("text of a silent video made of slides is written from its own slides, and is good enough to post", async () => {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { toTagList } from "../lib/posting/copy";
 import { hashtagStringToList } from "../lib/posting/required-text-rules";
-import { hashtagsIn, wordCount } from "../lib/text/words";
+import { hashtagsIn, withoutLoops, wordCount } from "../lib/text/words";
 import {
 	aspectRatioIn,
 	chooseCopyGrounding,
@@ -135,6 +135,12 @@ test("speech in a script without spaces is speech, a stock phrase in it is not",
 	for (const stock of ["ご視聴ありがとうございました", "请不吝点赞 订阅 转发 打赏支持明镜与点点栏目", "Thank you. Thank you. Thank you. Thank you. Thank you."]) {
 		assert.equal(chooseCopyGrounding({ clipTranscript: stock }).basis, "none", stock);
 	}
+	// Whisper going round over a silent sound track, and what is left when it does so after real speech.
+	for (const loop of ["अपने अपने अपने अपने अपने पने अपने पने", "我看你不太好".repeat(5) + "我会把你带来的".repeat(5), "No es una forma de hacer un video, ".repeat(5)]) {
+		assert.equal(chooseCopyGrounding({ clipTranscript: loop }).basis, "none", loop);
+	}
+	assert.equal(withoutLoops("Grind the beans, then brew. You you you you you").trim(), "grind the beans then brew");
+	assert.equal(withoutLoops("It's a very, very, very good 1000 co-op."), "its a very very very good 1000 coop");
 	// What a person counts: "don't" and "co-op" are one word each.
 	assert.deepEqual(["Don't stop, it's a co-op!", "動画編集を簡単に", "हिन्दी में वीडियो", "OK ❤️ — 動画"].map(wordCount), [5, 4, 3, 2]);
 });

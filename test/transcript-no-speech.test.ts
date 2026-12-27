@@ -30,6 +30,16 @@ test("stock phrases and repeats match, real sentences do not", () => {
 	}
 });
 
+test("what the app's Whisper writes over music is no speech, a sentence about subtitles is", () => {
+	for (const t of ["字幕by索兰娅", "Subtítulos por la comunidad de Amara.org", "Legendas pela comunidade de Amara.org", "Sous-titres réalisés para la communauté d'Amara.org", "Sottotitoli e revisione a cura di QTSS.", "¡Suscríbete!", "Ainda não tem mais um vídeo para mais.", "チャンネル登録をお願いいたします!", "字幕作成しています"]) {
+		assert.equal(detectNoSpeech({ text: t, duration_sec: 20 }).reason, "phrase", t);
+	}
+	assert.equal(detectNoSpeech({ words: ["字", "幕", "by", "索", "兰", "娅"].map((t, i) => w(t, i, i + 0.5)), duration_sec: 25 }).reason, "phrase");
+	for (const t of ["字幕由AI自动生成", "字幕を自動で付けられます", "Subtítulos automáticos en un clic", "Legendas automáticas em um clique", "Sottotitoli automatici in un clic", "We translate every one of our videos with the volunteers of Amara.org"]) {
+		assert.equal(detectNoSpeech({ text: t, duration_sec: 20 }).noSpeech, false, t);
+	}
+});
+
 test("Japanese and Chinese stock phrases are no speech, whole or one sign to a word", () => {
 	for (const t of ["ご視聴ありがとうございました。", "谢谢观看！谢谢大家", "請不吝點贊 訂閱 轉發 打賞支持明鏡與點點欄目", "字幕由 Amara.org 社区提供", "Subtitles by the Amara.org community"]) {
 		assert.equal(isHallucinationPhrase(t), true, t);

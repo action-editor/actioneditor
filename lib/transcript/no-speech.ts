@@ -97,17 +97,23 @@ export const WHISPER_HALLUCINATION_PHRASES: readonly string[] = [
 	// "[BLANK_AUDIO]", also when a word split leaves only "[BLANK".
 	"blank audio",
 	"blank",
-	"subtitles by the amara.org community",
 	"transcribed by",
-	// Japanese: thank you (for watching), subscribe.
+	// Spanish: subscribe. Italian: subtitles and corrections by QTSS. Portuguese: no sense at all.
+	"suscríbete",
+	"sottotitoli e revisione a cura di qtss",
+	"ainda não tem mais um vídeo para mais",
+	// Japanese: thank you (for watching), subscribe, making subtitles.
 	"ありがとうございました",
 	"ご視聴ありがとうございました",
 	"ご視聴ありがとうございます",
 	"ご清聴ありがとうございました",
 	"チャンネル登録お願いします",
 	"チャンネル登録をお願いします",
+	"チャンネル登録をお願いいたします",
 	"チャンネル登録よろしくお願いします",
-	// Chinese, in both scripts: thank you (for watching), see you, like and subscribe, subtitles by.
+	"字幕作成",
+	"字幕作成しています",
+	// Chinese, in both scripts: thank you (for watching), see you, like and subscribe.
 	"谢谢",
 	"謝謝",
 	"谢谢大家",
@@ -124,11 +130,15 @@ export const WHISPER_HALLUCINATION_PHRASES: readonly string[] = [
 	"我们下期再见",
 	"请不吝点赞 订阅 转发 打赏支持明镜与点点栏目",
 	"請不吝點贊 訂閱 轉發 打賞支持明鏡與點點欄目",
-	"字幕由Amara.org社区提供",
-	"字幕由Amara.org社區提供",
 ];
 
 const STOCK = WHISPER_HALLUCINATION_PHRASES.map(plainText).sort((a, b) => b.length - a.length);
+
+/**
+ * A subtitler's credit, which Whisper writes over music in most languages: "字幕by" and a name in
+ * Chinese, "Legendas pela comunidade Amara.org" in Portuguese, and so on.
+ */
+const CREDIT = /^字幕by|amara org/u;
 
 /** A token that is only a sound description: [Music], (applause), ♪, *music*. */
 const SOUND_TAG_RE = /^[[(*♪♫🎵🎶].*[\])*♪♫🎵🎶]$|^[♪♫🎵🎶]+$/u;
@@ -144,6 +154,7 @@ function beginsWith(text: string, phrase: string): boolean {
 export function isHallucinationPhrase(text: string): boolean {
 	let rest = plainText(text);
 	if (!rest) return false;
+	if (CREDIT.test(rest)) return wordCount(rest) <= NO_SPEECH_MAX_WORDS;
 	// Greedy: peel the longest phrase off the front until nothing is left.
 	for (let guard = 0; rest && guard < 32; guard++) {
 		const hit = STOCK.find((p) => beginsWith(rest, p));

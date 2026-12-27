@@ -1602,14 +1602,13 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 
 	// Ground the copy in what the clip says; a silent render falls back to the
 	// source transcript over the clip's span, then the words on it and the clip idea.
-	const { chooseCopyGrounding, MIN_GROUNDING_WORDS, transcriptSpanText } = await import("@/lib/social/copy-text");
+	const { chooseCopyGrounding, substantive, transcriptSpanText } = await import("@/lib/social/copy-text");
 	const { detectNoSpeech } = await import("@/lib/transcript/no-speech");
-	const { wordCount } = await import("@/lib/text/words");
 	const clipNoSpeech =
 		socialRecord.noSpeech === true ||
 		detectNoSpeech({ text: clipTranscript, words, duration_sec: Math.max(0, endSec - startSec) }).noSpeech;
 	let sourceSpanTranscript = "";
-	if (clipNoSpeech || wordCount(clipTranscript) < MIN_GROUNDING_WORDS) {
+	if (clipNoSpeech || !substantive(clipTranscript)) {
 		if (clipSpan) {
 			try {
 				onProgress({ phase: "loading", message: "Reading the source transcript…", progress: 16 });

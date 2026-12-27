@@ -14,7 +14,7 @@
  * No browser or server imports: shared by the tab, the worker and the server.
  */
 
-import { plainWords, tagParts, wordCount } from "@/lib/text/words";
+import { plainWords, tagParts, withoutLoops, wordCount } from "@/lib/text/words";
 import { isHallucinationPhrase } from "@/lib/transcript/no-speech";
 
 // ─── Aspect ratios ──────────────────────────────────────────────────────────
@@ -359,10 +359,13 @@ export interface GroundingChoice {
 	note?: string;
 }
 
-function substantive(text: string | null | undefined, minWords = MIN_GROUNDING_WORDS): boolean {
+/** Whether a text says enough to write copy from. */
+export function substantive(text: string | null | undefined, minWords = MIN_GROUNDING_WORDS): boolean {
 	const t = (text ?? "").trim();
 	if (!t) return false;
-	return wordCount(t) >= minWords && !isHallucinationPhrase(t);
+	// Each word once: "पने अपने पने पने" is Whisper going round over music, not four words.
+	const said = [...new Set(withoutLoops(t).split(" "))].join(" ");
+	return wordCount(said) >= minWords && !isHallucinationPhrase(t);
 }
 
 /**

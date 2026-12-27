@@ -28,6 +28,17 @@ export function wordCount(text: string): number {
 	return Math.ceil(signs / 2) + letters.replace(UNSPACED, " ").split(/\s+/).filter(Boolean).length;
 }
 
+/** A phrase four times or more in a row. */
+const LOOP = /(.{1,80}?)(?: ?\1){3,}/gu;
+
+/**
+ * A text without what it says four times or more in a row, and without its punctuation. Speech
+ * recognition goes round like that over music or silence: "अपने अपने अपने अपने अपने".
+ */
+export function withoutLoops(text: string): string {
+	return text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]+/gu, "").replace(/\s+/g, " ").replace(LOOP, "");
+}
+
 /** The hashtags a text holds, without "#". */
 export function hashtagsIn(text: string): string[] {
 	return Array.from(text.matchAll(HASHTAG), (m) => m[1]);

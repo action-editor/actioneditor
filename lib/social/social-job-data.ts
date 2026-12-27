@@ -18,13 +18,12 @@ import { silentGrounding } from "@/lib/pipeline/agent/silent-copy";
 import { socialCopyHintsFromAgent } from "@/lib/pipeline/agent/social-copy-context";
 import { formatBrandGuideForCopy } from "@/lib/pipeline/brand-guide";
 import { withAiCopy } from "@/lib/posting/copy";
-import { chooseCopyGrounding, MIN_GROUNDING_WORDS } from "@/lib/social/copy-text";
+import { chooseCopyGrounding, substantive } from "@/lib/social/copy-text";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
 import { sourceSpansOf } from "@/lib/social/visual-block";
 import { loadVisualBlockFromDb } from "@/lib/social/visual-block-db";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
 import { userCanSeeTemplate } from "@/lib/template/visibility";
-import { wordCount } from "@/lib/text/words";
 import { detectNoSpeech } from "@/lib/transcript/no-speech";
 import { RunningJobError, runningJobFor } from "@/lib/mcp/running-job";
 
@@ -127,7 +126,7 @@ export async function prepareSocialMetaJob(
 	const clipNoSpeech =
 		social.noSpeech === true ||
 		detectNoSpeech({ text: clipTranscript, words, duration_sec: Math.max(0, endSec - startSec) }).noSpeech;
-	const needSource = clipNoSpeech || wordCount(clipTranscript) < MIN_GROUNDING_WORDS;
+	const needSource = clipNoSpeech || !substantive(clipTranscript);
 	const sourceSpans = sourceSpansOf(item.source_spans);
 	const readable = await readableSpans(supabase, userId, [...sourceSpans, ...(copyCtx.span ? [copyCtx.span] : [])]);
 	const sourceSpanTranscript = needSource
