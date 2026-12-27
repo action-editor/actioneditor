@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { mergeTranscriptParts, transcribeMediaUrl, transcribeMultiPart } from "../lib/transcript/browser";
 import {
+	failedWithWords,
 	PARTS_RESUME_MARK,
 	FRESH_ROW_MS,
 	loadSavedTranscribeResume,
@@ -383,4 +384,16 @@ test("a row another machine wrote lately offers no Resume, one stopped in this b
 		if (had) Object.defineProperty(globalThis, "localStorage", had);
 		else Reflect.deleteProperty(g, "localStorage");
 	}
+});
+
+test("a paused run whose job was cancelled still shows its words and offers Resume", () => {
+	// Live, 2026-12-27: Pause cancelled the job, the row went to failed with 316 words, and the previewer said "No transcript for this file yet".
+	const row = { transcript_status: "failed", transcript_json: { words }, transcript_chunks_done: 2, transcript_chunks_total: 13 };
+	assert.equal(failedWithWords(row), true);
+	assert.equal(failedWithWords({ ...row, transcript_json: { words: [] } }), false);
+	assert.equal(failedWithWords({ ...row, transcript_status: "done" }), false);
+	assert.equal(failedWithWords(null), false);
+	assert.deepEqual(readUnfinished({ status: "failed", words: 316, chunksDone: 2, chunksTotal: 13, ageMs: 1000 }, null, 1_000_000).unfinished, { done: 2, total: 13, growing: false });
+	assert.match(read("packages/actioneditor-editor/editor/SourceFilePreviewDialog.tsx"), /transcriptHasWordTimings\(item\) \|\| failedWithWords\(item\)/);
+	assert.match(read("app/api/external-transcripts/route.ts"), /transcript_updated_at: \(row\.transcript_updated_at as string \| null\) \?\? null/, "the previewer goes by it");
 });

@@ -37,7 +37,7 @@ import {
 } from "./source-sheet-preview";
 import { transcriptHasWordTimings } from "@/lib/pipeline/agent/existing-transcripts";
 import { isLocalPipelineId } from "@/lib/editor/session";
-import { readUnfinished, stoppedHere, type TranscriptGrowth } from "@/lib/transcript/page-resume";
+import { failedWithWords, readUnfinished, stoppedHere, type TranscriptGrowth } from "@/lib/transcript/page-resume";
 import { normalizeTranscriptWords } from "@/lib/transcript/words";
 import {
 	deleteTranscriptEdits,
@@ -668,7 +668,7 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 						if (idx >= 0) setPartIndex(idx);
 					}
 				}
-				const json = item && transcriptHasWordTimings(item) ? item.transcript_json : null;
+				const json = item && (transcriptHasWordTimings(item) || failedWithWords(item)) ? item.transcript_json : null;
 				// Words as they read: each once, in time order, none running on over a
 				// pause (lib/transcript/words.ts). What is stored is not changed.
 				const shared = normalizeTranscriptWords(json?.words ?? []);

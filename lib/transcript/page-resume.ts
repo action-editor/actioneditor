@@ -171,6 +171,15 @@ export function stoppedHere(provider: string, fileId: string, chunksDone: number
 	}
 }
 
+/**
+ * A row marked failed that holds words of its run: Pause cancels the run's job,
+ * and a cancelled job marks its file failed. The previewer shows those words
+ * with Resume beside them, as it does for a row still marked processing.
+ */
+export function failedWithWords(row: { transcript_status?: string | null; transcript_json?: { words?: readonly unknown[] | null } | null } | null | undefined): boolean {
+	return row?.transcript_status === "failed" && (row.transcript_json?.words?.length ?? 0) > 0;
+}
+
 /** What the previewer remembers between two reads of a file's row. */
 export type TranscriptGrowth = { words: number; at: number };
 

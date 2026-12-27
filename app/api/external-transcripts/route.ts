@@ -174,6 +174,8 @@ export async function GET(request: AppRequest) {
 			transcript_json?: unknown;
 			transcript_text?: string;
 			transcript_error?: string;
+			/** When the row's transcript was last written: the previewer tells a run still going from one that stopped. */
+			transcript_updated_at?: string | null;
 			/** How far a run that stopped part-way got (lib/transcript/page-resume.ts). */
 			transcript_chunks_done?: number;
 			transcript_chunks_total?: number;
@@ -189,6 +191,7 @@ export async function GET(request: AppRequest) {
 		items[row.provider_file_id as string] = {
 			...reportedTranscript(row),
 			transcript_error: row.transcript_error as string | undefined,
+			transcript_updated_at: (row.transcript_updated_at as string | null) ?? null,
 			transcript_chunks_done: (row.transcript_chunks_done as number) ?? 0,
 			transcript_chunks_total: (row.transcript_chunks_total as number) ?? 0,
 			clip_analysis_status: (row.clip_analysis_status as string) || "none",
