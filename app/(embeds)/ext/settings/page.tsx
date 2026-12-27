@@ -1075,6 +1075,13 @@ function GhlSettingsPageBody() {
 				)}
 			</div>
 
+			{/* Every key, grouped by where it is kept: above the long lists (posts, templates), where it is found */}
+			{ctx?.accountLinked && ghlLocationId && (
+				<div id="keys" data-tour="ghl-settings-keys" style={styles.card}>
+					<KeysPanel highLevel={{ locationId: ghlLocationId, companyId: ghlCompanyId ?? null, ssoPayload: ghlSsoPayload }} />
+				</div>
+			)}
+
 			{ctx?.accountLinked && connectedUsers.length > 0 && (
 				<div style={styles.card}>
 					<h2 style={styles.sectionTitle}>
@@ -1559,13 +1566,6 @@ function GhlSettingsPageBody() {
 							})()}
 						/>
 					</div>
-
-					{/* Every key, grouped by where it is kept */}
-					{ghlLocationId && (
-						<div id="keys" data-tour="ghl-settings-keys" style={styles.card}>
-							<KeysPanel highLevel={{ locationId: ghlLocationId, companyId: ghlCompanyId ?? null, ssoPayload: ghlSsoPayload }} />
-						</div>
-					)}
 
 					{/* HighLevel workflow triggers and actions */}
 					{ghlLocationId && (
