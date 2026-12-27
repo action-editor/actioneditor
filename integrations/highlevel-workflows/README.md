@@ -166,7 +166,7 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
    - This is once per site, not per user: each sub-account installs the app and turns on
      HighLevel's "Workflow LC Premium Triggers & Actions". A separate install (its own AI Studio
      project) has its own marketplace app and registers its own entries for its own address.
-4. The install scopes now include `workflows.readonly` (`app/api/ghl/auth/start`). HighLevel cannot
+4. The install scopes include `workflows.readonly` and `workflows.write` (`app/api/ghl/auth/start`). HighLevel cannot
    add scopes to an existing install: a location must uninstall the app and install it again.
 5. Long actions (renders, generation, posting) have **Pause execution** on: the workflow waits at the
    step until the job ends, and the site then calls HighLevel's resume address

@@ -263,7 +263,7 @@ export function WebhooksSection() {
 						<GenerateSecret />
 					</li>
 					<li>
-						<span className="text-gray-12">Add the scope</span> <code className={CODE}>workflows.readonly</code> to your
+						<span className="text-gray-12">Add the scopes</span> <code className={CODE}>workflows.readonly</code> and <code className={CODE}>workflows.write</code> to your
 						app's scopes in{" "}
 						<a className={LINK} href={`${PORTAL}/apps`} target="_blank" rel="noreferrer">
 							the developer portal

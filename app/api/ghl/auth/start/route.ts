@@ -60,8 +60,9 @@ export async function GET(request: AppRequest) {
 		response_type: "code",
 		client_id: clientId,
 		redirect_uri: redirectUri,
+		// workflows.write: telling a paused workflow step to carry on was refused without it (2026-12-27).
 		scope:
-			"medias.readonly medias.write socialplanner/post.readonly socialplanner/post.write socialplanner/account.readonly socialplanner/oauth.readonly socialplanner/oauth.write oauth.readonly oauth.write locations.readonly contacts.readonly contacts.write conversations.readonly conversations.write conversations/message.readonly conversations/message.write workflows.readonly",
+			"medias.readonly medias.write socialplanner/post.readonly socialplanner/post.write socialplanner/account.readonly socialplanner/oauth.readonly socialplanner/oauth.write oauth.readonly oauth.write locations.readonly contacts.readonly contacts.write conversations.readonly conversations.write conversations/message.readonly conversations/message.write workflows.readonly workflows.write",
 		state,
 		version_id: versionId,
 	});

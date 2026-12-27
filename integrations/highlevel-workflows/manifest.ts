@@ -47,6 +47,6 @@ export default defineIntegration({
 		url: "https://marketplace.gohighlevel.com",
 		label: "HighLevel developer portal",
 		steps:
-			"Set GHL_WORKFLOW_ACTION_SECRET. Run `pnpm exec tsx scripts/highlevel-workflow-modules.ts` and create each trigger and action it prints under Modules → Workflow in the marketplace app, with the X-AE-Workflow-Secret header. Submit them for review. Locations installed before the workflows.readonly scope was added must reinstall the app.",
+			"Set GHL_WORKFLOW_ACTION_SECRET. Run `pnpm exec tsx scripts/highlevel-workflow-modules.ts` and create each trigger and action it prints under Modules → Workflow in the marketplace app, with the X-AE-Workflow-Secret header. Submit them for review. Locations installed before the workflows.readonly and workflows.write scopes were added must reinstall the app.",
 	},
 });
