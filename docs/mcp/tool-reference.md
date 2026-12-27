@@ -328,7 +328,7 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 | `template_component_pick` | server | Deterministic picker: given source hints, return an ordered scene list of template component kinds. |
 | `template_component_save` | browser | Save clips on the open timeline as my graphic: a user kind (slug user_<id>) with media and text slots inferred from the clips. |
 | `template_component_put` | server | Store a user graphic kind (the shape template_component_save builds) on this account, replacing the one with the same slug. |
-| `template_component_share` | server | Share a user graphic you own with the whole team (teamWide: true), or make it private again (teamWide: false or left out). |
+| `template_component_share` | server | Share a user graphic you own with everyone on your team (teamWide: true), or make it private again (teamWide: false or left out). |
 
 ## Editor (browser)
 

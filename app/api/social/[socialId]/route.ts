@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { Qwen9ChatUnavailableError } from "@/lib/fleet/qwen9-chat-run";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
+import { listReadableTranscriptFileIds } from "@/lib/media/access";
 import {
 	applySocialOp,
 	clipHasTemplate,
@@ -296,6 +297,10 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 				{ status: 400 },
 			);
 		}
+		// The browser names the file, so its words are copied only for someone who may read them.
+		if (!(await listReadableTranscriptFileIds(supabase, userId, fromProvider, [fromFileId])).has(fromFileId)) {
+			return Response.json({ error: "No completed transcript for that file" }, { status: 404 });
+		}
 		try {
 			const copied = await copyTranscriptToSocialBoard({
 				boardSourceId: source.id,
@@ -376,6 +381,8 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 					name: source.name,
 				},
 				handoff: true,
+				// The plan's editor, on a source of the plan.
+				fileChecked: true,
 			});
 			return Response.json({ available: true, outcome });
 		} catch (err) {

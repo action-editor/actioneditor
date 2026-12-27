@@ -18,16 +18,26 @@ export const USER_KIND_PREFIX = "user_";
 /** The Director's enum stays short: builtin picks plus the freshest user kinds. */
 export const DIRECTOR_KIND_CAP = 40;
 
+/** How a clip of a graphic looks and sounds beside its content; whatever is left out, the insert decides. */
+export interface UserKindLook {
+	/** Rest zone as canvas fractions, when known. */
+	zone?: ZoneRect;
+	/** A text's whole style, its font size as on a canvas 1080 px on the short side. */
+	style?: Record<string, unknown>;
+	/** Where in its file a video or sound starts, seconds. */
+	trimStart?: number;
+	/** A video's or sound's volume, 1 as recorded. */
+	volume?: number;
+}
+
 /** One clip of a graphic being saved, as the editor describes it. */
-export interface UserKindClipInput {
+export interface UserKindClipInput extends UserKindLook {
 	id: string;
 	/** Editor clip kind: media, video, image, text, svg, shape, sticker, lottie, particle, sound… */
 	kind: string;
 	text?: string;
 	src?: string;
 	motion?: Partial<MotionSpec> | "custom" | null;
-	/** Rest zone as canvas fractions, when known. */
-	zone?: ZoneRect;
 	/** Seconds on screen. */
 	duration?: number;
 	/** Offset from the graphic's first clip, seconds. */
@@ -57,7 +67,7 @@ export interface UserGraphicKind {
 	useCount?: number;
 }
 
-export interface UserKindPiece {
+export interface UserKindPiece extends UserKindLook {
 	kind: string;
 	/** Slot this piece is filled from (MEDIA, MEDIA_2, TEXT_1…), or none for a fixed piece. */
 	slot?: string;
@@ -65,7 +75,6 @@ export interface UserKindPiece {
 	text?: string;
 	src?: string;
 	motion?: Partial<MotionSpec> | "custom";
-	zone?: ZoneRect;
 	durationSec: number;
 	offsetSec: number;
 }
@@ -132,6 +141,9 @@ export function inferUserKind(input: {
 			offsetSec,
 			...(motion ? { motion } : {}),
 			...(clip.zone ? { zone: clip.zone } : {}),
+			...(clip.style ? { style: clip.style } : {}),
+			...(clip.trimStart ? { trimStart: clip.trimStart } : {}),
+			...(clip.volume !== undefined && clip.volume !== 1 ? { volume: clip.volume } : {}),
 		};
 		if (MEDIA_KINDS.has(kind)) {
 			mediaCount += 1;

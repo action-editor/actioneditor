@@ -5,6 +5,7 @@ import { readJobFollowingRetries } from "@/lib/mcp/retry-chain";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { dispatchBrowserJob, type RunningJobHandle } from "@/lib/mcp/relay";
 import { isContainerFallbackEnabled } from "@/lib/mcp/fallback-policy";
+import { assertFileJob } from "@/lib/mcp/file-job-reach";
 import { McpToolError } from "@/lib/mcp/types";
 import { indexFirstUrl } from "@/lib/media/indexed-url";
 import { parseManifest } from "@/lib/bulk-generate/source-parts";
@@ -131,6 +132,14 @@ export async function POST(request: AppRequest) {
 		);
 	}
 
+	// Asked here and not at the dispatch below, because the parts of a split file are read by its id first.
+	try {
+		await assertFileJob(getServiceSupabase(), userId, "source_transcribe", { provider: body.provider, fileId: body.fileId });
+	} catch (err) {
+		if (err instanceof McpToolError) return Response.json({ error: err.message }, { status: err.status });
+		throw err;
+	}
+
 	// The address our own listing of a HighLevel or My Files file last saw,
 	// when the caller may open it (C1e); otherwise the one they sent.
 	const url = await indexFirstUrl(
@@ -194,6 +203,7 @@ export async function POST(request: AppRequest) {
 			tool: "source_transcribe",
 			args,
 			handoff: true,
+			fileChecked: true,
 		});
 
 		if (isRunningHandle(outcome)) {

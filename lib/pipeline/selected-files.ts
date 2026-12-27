@@ -162,6 +162,22 @@ export function selectedFileFromVisibleItem(
 	};
 }
 
+/**
+ * Who put each file on the pipeline, by file id, where that was not the
+ * pipeline's owner: the entry's `addedBy`, which only the server writes
+ * (lib/pipeline/selection-names.ts withWhoAdded). A file a colleague brought
+ * stays the pipeline's after they left it.
+ */
+export function selectionAdders(raw: unknown): Map<string, string> {
+	const out = new Map<string, string>();
+	if (!raw || typeof raw !== "object") return out;
+	for (const entry of Object.values(raw as Record<string, unknown>)) {
+		const file = entry as { fileId?: unknown; addedBy?: unknown } | null | undefined;
+		if (typeof file?.fileId === "string" && typeof file.addedBy === "string" && file.addedBy) out.set(file.fileId, file.addedBy);
+	}
+	return out;
+}
+
 type SelectedFileLike = {
 	fileId: string;
 	sourceId: string;

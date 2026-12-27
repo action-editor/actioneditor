@@ -54,6 +54,8 @@ type Call = {
 function fakeClient(
 	rpcReply: () => Promise<{ data: unknown; error: { message: string } | null }> = async () => ({ data: { ok: true }, error: null }),
 	row: "running" | "done" | "missing" = "running",
+	/** Whose the row is; the chunk is u1's. */
+	owner = "u1",
 ) {
 	const calls: Call[] = [];
 	const from = (table: string) => {
@@ -62,7 +64,9 @@ function fakeClient(
 			calls.push(call);
 			let data: unknown = null;
 			if (table === "source_vision_index") {
-				if (call.op === "select") data = { labels: ["cat"] };
+				// Read by the id alone it is a list (whose row it is, index-row.ts); by provider and id one row's labels.
+				const byId = call.filters.some(([kind]) => kind === "in");
+				if (call.op === "select") data = byId ? (row === "missing" ? [] : [{ provider: "HighLevel", provider_file_id: "f1", user_id: owner }]) : { labels: ["cat"] };
 				const notDone = call.filters.some(([kind]) => kind === "or");
 				if (call.op === "update" && notDone) data = row === "running" ? [{ provider: "HighLevel" }] : [];
 				const insertOnly = (call.options as { ignoreDuplicates?: boolean } | undefined)?.ignoreDuplicates;
@@ -168,7 +172,9 @@ const fileFilters: Array<[string, string, unknown]> = [
 	["eq", "provider", "HighLevel"],
 	["eq", "provider_file_id", "f1"],
 ];
+const WHOSE_ROW: Call = { table: "source_vision_index", op: "select", filters: [["in", "provider_file_id", ["f1"]]] };
 const TABLE_BY_TABLE: Call[] = [
+	WHOSE_ROW,
 	{ table: "source_face_embeddings", op: "delete", filters: [...fileFilters, ["in", "t_sec", [8, 11]]] },
 	{ table: "source_appearance_embeddings", op: "delete", filters: [...fileFilters, ["in", "t_sec", [8, 11]]] },
 	{ table: "source_object_tags", op: "delete", filters: [...fileFilters, ["in", "t_sec", [8, 11]]] },
@@ -267,11 +273,25 @@ test("flag on: one persist_vision_chunk call carries the very rows the inserts s
 	process.env.VISION_CHUNK_RPC = "1";
 	const { client, calls } = fakeClient();
 	await persistChunk(client);
-	assert.equal(calls.length, 1, "one statement per chunk");
-	assert.equal(calls[0].table, "rpc:persist_vision_chunk");
-	assert.deepEqual(scrub(calls[0].payload), { p: RPC_PAYLOAD });
+	assert.equal(calls.length, 2, "whose row it is, then one statement per chunk");
+	assert.deepEqual(calls[0], WHOSE_ROW);
+	assert.equal(calls[1].table, "rpc:persist_vision_chunk");
+	assert.deepEqual(scrub(calls[1].payload), { p: RPC_PAYLOAD });
 	// The payload survives JSON unchanged (what PostgREST receives).
-	assert.equal(JSON.stringify(calls[0].payload).includes("embedding"), false, "no vector goes to the database");
+	assert.equal(JSON.stringify(calls[1].payload).includes("embedding"), false, "no vector goes to the database");
+});
+
+test("a chunk leaves the file's row with the first account that had it indexed, flag on or off", async () => {
+	for (const flag of ["0", "1"]) {
+		process.env.VISION_CHUNK_RPC = flag;
+		for (const row of ["running", "done"] as const) {
+			const { client, calls } = fakeClient(undefined, row, "somebody-else");
+			await persistChunk(client);
+			const written = calls.filter((c) => c.table === "source_vision_index" && c.op !== "select").map((c) => (c.payload as { user_id: string }).user_id);
+			const sent = calls.filter((c) => c.op === "rpc").map((c) => (c.payload as { p: { userId: string } }).p.userId);
+			assert.deepEqual([...new Set([...written, ...sent])], ["somebody-else"], `flag ${flag}, a ${row} row`);
+		}
+	}
 });
 
 test("the builder gives the same rows, clear times and labels whichever path sends them", () => {
@@ -295,11 +315,11 @@ test("an empty chunk sends no rows and clears nothing, either way", async () => 
 	const empty = { provider: "HighLevel", fileId: "f1", replace: true } as VisionIndexChunk;
 	const off = fakeClient();
 	await persistChunk(off.client, empty);
-	assert.deepEqual(off.calls.map((c) => `${c.table}:${c.op}`), ["source_vision_index:select", "source_vision_index:update"]);
+	assert.deepEqual(off.calls.map((c) => `${c.table}:${c.op}`), ["source_vision_index:select", "source_vision_index:select", "source_vision_index:update"]);
 	process.env.VISION_CHUNK_RPC = "1";
 	const on = fakeClient();
 	await persistChunk(on.client, empty);
-	assert.deepEqual(on.calls[0].payload, {
+	assert.deepEqual(on.calls[1].payload, {
 		p: {
 			provider: "HighLevel",
 			fileId: "f1",
@@ -327,13 +347,13 @@ test("an RPC error, or a call that throws, falls back to the table-by-table writ
 			error: { message: "Could not find the function public.persist_vision_chunk(p) in the schema cache" },
 		}));
 		await persistChunk(missing.client);
-		assert.equal(missing.calls[0].table, "rpc:persist_vision_chunk");
-		assert.deepEqual(scrub(missing.calls.slice(1)), TABLE_BY_TABLE);
+		assert.equal(missing.calls[1].table, "rpc:persist_vision_chunk");
+		assert.deepEqual(scrub(missing.calls.filter((c) => c.op !== "rpc")), TABLE_BY_TABLE);
 		const thrown = fakeClient(async () => {
 			throw new Error("fetch failed");
 		});
 		await persistChunk(thrown.client);
-		assert.deepEqual(scrub(thrown.calls.slice(1)), TABLE_BY_TABLE);
+		assert.deepEqual(scrub(thrown.calls.filter((c) => c.op !== "rpc")), TABLE_BY_TABLE);
 	} finally {
 		console.warn = warn;
 	}
@@ -366,7 +386,7 @@ test("the chunk's vectors go to the source store before any row, with the record
 			assert.match(rows[0].file, /^[0-9a-f]{20}$/, "the file is named by a hash");
 			assert.equal(rows[0].t_ms, 8000);
 			assert.equal(rows[0].v.length, dim);
-			const sent = flag === "1" ? (calls[0].payload as { p: Record<string, Array<{ id: string }>> }).p[table === "source_face_embeddings" ? "faces" : "appearance"] : (calls.find((c) => c.table === table && c.op === "insert")?.payload as Array<{ id: string }>);
+			const sent = flag === "1" ? (calls[1].payload as { p: Record<string, Array<{ id: string }>> }).p[table === "source_face_embeddings" ? "faces" : "appearance"] : (calls.find((c) => c.table === table && c.op === "insert")?.payload as Array<{ id: string }>);
 			assert.equal(rows[0].id, `${rows[0].file}:${sent[0].id.replace(/-/g, "")}`, "the record is named by its row's id");
 			assert.equal(JSON.stringify(write.body).includes("HighLevel"), false, "no provider or file id is sent");
 		}
@@ -401,8 +421,8 @@ test("a chunk whose runner names no face model, or another, writes none of its f
 				warned.length = 0;
 				await persistChunk(client, { ...CHUNK, faceModel }, store);
 				if (flag === "1") {
-					assert.equal(calls.length, 1, why);
-					assert.deepEqual(scrub(calls[0].payload), { p: { ...RPC_PAYLOAD, faces: [] } }, why);
+					assert.equal(calls.length, 2, why);
+					assert.deepEqual(scrub(calls[1].payload), { p: { ...RPC_PAYLOAD, faces: [] } }, why);
 				} else {
 					assert.deepEqual(
 						scrub(calls),

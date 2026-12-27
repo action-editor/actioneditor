@@ -7,6 +7,7 @@
  * data).
  */
 
+import type { TextClip } from "@actioneditor/core";
 import { getEditorHost } from "@/packages/editor-host";
 import {
 	GUEST_GRAPHICS_STORE_KEY,
@@ -97,18 +98,19 @@ const TRACK_KIND: Record<string, string> = {
 	video: "video",
 	image: "image",
 	audio: "sound",
-	graphics: "graphic",
 	presenter: "video",
-	scene3d: "graphic",
-	object3d: "graphic",
 	background: "image",
 };
+/** Lanes whose clips nothing can draw again from what a graphic keeps. */
+const NOT_KEPT = new Set(["graphics", "scene3d", "object3d"]);
 
 /** Describe the selected clips the way `inferUserKind` wants them. */
 export async function describeClipsForKind(clipIds: string[]): Promise<UserKindClipInput[]> {
 	const { useProjectStore } = await import("../../stores/project-store");
+	const { clipHonorsCanvasFit, drawnMediaBox, normalizeCanvasFit } = await import("@actioneditor/core");
 	const state = useProjectStore.getState();
 	const project = state.project;
+	const { width: W, height: H } = project.settings;
 	const wanted = new Set(clipIds);
 	const out: UserKindClipInput[] = [];
 	const motionOf = (id: string) => {
@@ -119,14 +121,23 @@ export async function describeClipsForKind(clipIds: string[]): Promise<UserKindC
 		}
 	};
 	for (const track of project.timeline.tracks) {
+		if (NOT_KEPT.has(track.type)) continue;
 		for (const clip of track.clips ?? []) {
 			if (!wanted.has(clip.id)) continue;
 			const item = project.mediaLibrary?.items?.find((m) => m.id === clip.mediaId);
+			const kind = TRACK_KIND[track.type] ?? "media";
+			// The part of the canvas its picture shows in now.
+			const fit = clipHonorsCanvasFit(track.type, item?.type) ? normalizeCanvasFit(clip.transform.fitMode) : "contain";
+			const at = drawnMediaBox(clip.transform, item?.metadata, project.settings, fit);
+			const [left, right] = [at.cx - at.width / 2, at.cx + at.width / 2].map((x) => Math.min(W, Math.max(0, x)) / W);
+			const [top, bottom] = [at.cy - at.height / 2, at.cy + at.height / 2].map((y) => Math.min(H, Math.max(0, y)) / H);
 			out.push({
 				id: clip.id,
-				kind: TRACK_KIND[track.type] ?? "media",
+				kind,
 				...(item?.originalUrl ? { src: item.originalUrl } : {}),
 				motion: motionOf(clip.id),
+				...(kind !== "sound" && right > left && bottom > top ? { zone: { x: left, y: top, w: right - left, h: bottom - top } } : {}),
+				...(kind !== "image" ? { trimStart: clip.inPoint, volume: clip.volume } : {}),
 				duration: clip.duration,
 				offsetSec: clip.startTime,
 			});
@@ -134,7 +145,7 @@ export async function describeClipsForKind(clipIds: string[]): Promise<UserKindC
 		}
 	}
 	if (wanted.size) {
-		let textClips: Array<{ id: string; text: string; startTime: number; duration: number }> = [];
+		let textClips: readonly TextClip[] = [];
 		try {
 			textClips = state.getAllTextClips();
 		} catch {
@@ -142,18 +153,30 @@ export async function describeClipsForKind(clipIds: string[]): Promise<UserKindC
 		}
 		for (const clip of textClips) {
 			if (!wanted.has(clip.id)) continue;
+			// The box its lines are set in; insert-graphic.ts sets them from the same one (textBox).
+			const { maxWidth, ...style } = clip.style;
+			const w = (maxWidth || W * 0.8) / W;
+			const h = 0.2;
+			const { x, y } = clip.transform.position;
+			const across = style.textAlign === "left" || style.textAlign === "justify" ? 0 : style.textAlign === "right" ? 1 : 0.5;
 			out.push({
 				id: clip.id,
 				kind: "text",
 				text: clip.text,
 				motion: motionOf(clip.id),
+				zone: { x: x - w * across, y: y - h / 2, w, h },
+				style: { ...style, fontSize: (style.fontSize * 1080) / Math.min(W, H) },
 				duration: clip.duration,
 				offsetSec: clip.startTime,
 			});
 			wanted.delete(clip.id);
 		}
 	}
-	if (wanted.size) throw new Error(`Clip(s) not found: ${[...wanted].join(", ")}`);
+	if (wanted.size) {
+		throw new Error(
+			`A saved graphic is made of video, picture, sound and text clips. Not on the timeline, or a shape, drawing, sticker or 3D clip: ${[...wanted].join(", ")}`,
+		);
+	}
 	return out;
 }
 

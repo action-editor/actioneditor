@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { createEnglishG2P, normalizeEnglish } from "../lib/speech-g2p/en";
 import { createPhonemizer, voiceLanguage } from "../lib/speech-g2p/index";
@@ -197,4 +200,40 @@ test("French: final stress, silent endings, liaison, elision", () => {
 	assert.equal(frenchPhonemes("Bonjour, comment ça va ? Je m'appelle Sophie."), "bɔ̃ʒˈuʁ, kɔmˌɑ̃ sa vˈa ? ʒə mapˈɛl sofˈi.");
 	assert.equal(frenchPhonemes("Les enfants ont mangé."), "lez ɑ̃fˈɑ̃z ˈɔ̃ mɑ̃ʒˈe.");
 	assert.equal(normalizeFrench("Il a 91 ans."), "Il a quatre-vingt-onze ans.");
+});
+
+/** One server's `generated/speech-g2p/speech-g2p.js`, which says where it was told its dictionaries are. */
+function serverWithRules(name: string): { url: string; remove: () => void } {
+	const root = mkdtempSync(join(tmpdir(), "speech-rules-"));
+	mkdirSync(join(root, "generated/speech-g2p"), { recursive: true });
+	writeFileSync(join(root, "package.json"), '{ "type": "module" }');
+	writeFileSync(
+		join(root, "generated/speech-g2p/speech-g2p.js"),
+		`export const voiceLanguage = () => "en";
+export const createBrowserPhonemizer = (dictionaries) => ({ phonemize: async () => ${JSON.stringify(name)} + " " + dictionaries });`,
+	);
+	return { url: pathToFileURL(root).href, remove: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+test("the pronunciation rules come with the site, their dictionaries from its storage", async () => {
+	const site = serverWithRules("site");
+	// The storage's copy: kept by browsers for a year, and older than the site's until somebody copies it again.
+	const storage = serverWithRules("storage");
+	try {
+		const { createKokoroEngine } = await import(pathToFileURL(join(process.cwd(), "public/cfs-web/kokoro-engine.js")).href);
+		const split = createKokoroEngine({ origin: site.url, assets: storage.url, wasmPaths: "" });
+		assert.equal(await split.phonemize("3D", "af_heart"), `site ${storage.url}/generated/speech-g2p/`);
+		// Everything on one address, as on every host that ships all of public/.
+		const whole = createKokoroEngine({ origin: site.url, wasmPaths: "" });
+		assert.equal(await whole.phonemize("3D", "af_heart"), `site ${site.url}/generated/speech-g2p/`);
+	} finally {
+		site.remove();
+		storage.remove();
+	}
+
+	const { readSplit, splitOf } = await import("../scripts/tanstack/asset-split-check.mjs");
+	assert.equal(splitOf("generated/speech-g2p/speech-g2p.js", readSplit()), "ship");
+	assert.equal(splitOf("generated/speech-g2p/misaki/us_gold.json", readSplit()), "remote");
+	const { files } = JSON.parse(readFileSync("scripts/tanstack/remote-assets.json", "utf8")) as { files: Array<{ path: string }> };
+	assert.ok(!files.some((f) => f.path === "generated/speech-g2p/speech-g2p.js"));
 });

@@ -88,8 +88,7 @@ export const editorGenerationTools: ToolDef[] = [
 				add: {
 					type: "boolean",
 					description:
-						"Add the image to the timeline; false leaves it in the media library only.",
-					default: true,
+						"true: the person's own GPU also puts the first still on the open edit's timeline (result.added). A cloud box never does: follow nextStep.",
 				},
 				start: { type: "number", description: "Seconds.", default: 0 },
 				duration: { type: "number", description: "Seconds.", default: 5 },

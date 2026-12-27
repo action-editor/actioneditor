@@ -1,4 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
+import { othersFiles } from "@/lib/media/access";
 import {
 	normalizeSelectedFileSource,
 	selectedFileCompositeKey,
@@ -87,7 +88,8 @@ export async function POST(request: AppRequest) {
 			const selectedFiles = {
 				...((gen.selectedFiles as Record<string, unknown>) ?? {}),
 			};
-			const fileId = body.fileId || url;
+			// The id is the browser's word: one that is somebody else's file does not go on the pipeline.
+			const fileId = body.fileId && !(await othersFiles(supabase, claims.userId, [body.fileId])).has(body.fileId) ? body.fileId : url;
 			const n = normalizeSelectedFileSource("HighLevel", "HighLevel", url);
 			selectedFiles[selectedFileCompositeKey(n.sourceId, fileId)] = {
 				fileId,

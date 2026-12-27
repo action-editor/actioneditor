@@ -231,20 +231,31 @@ export async function templateIsOnAccessiblePipeline(
 	return ids.includes(templateId);
 }
 
-/** Edits for the given template ids. Missing rows are skipped. */
-export async function listTemplateEdits(
+/** A template's edit, and whose template it is. */
+export interface TemplateEditRow {
+	id: string;
+	edit: unknown;
+	user_id: string | null;
+	/** One of the site's own templates. */
+	is_builtin: boolean;
+}
+
+/** The given templates' edits, with whose they are. Missing rows are skipped. */
+export async function listTemplateEditRows(
 	supabase: SupabaseClient,
 	templateIds: string[],
-): Promise<unknown[]> {
-	const edits: unknown[] = [];
+): Promise<TemplateEditRow[]> {
+	const rows: TemplateEditRow[] = [];
 	for (let i = 0; i < templateIds.length; i += IN_CHUNK) {
 		const chunk = templateIds.slice(i, i + IN_CHUNK);
 		const { data, error } = await supabase
 			.from("shotstack_templates")
-			.select("edit")
+			.select("id, edit, user_id, is_builtin")
 			.in("id", chunk);
 		if (error) throw new Error(error.message);
-		for (const row of data ?? []) edits.push(row.edit);
+		for (const row of data ?? []) {
+			rows.push({ id: String(row.id ?? ""), edit: row.edit, user_id: (row.user_id as string | null) ?? null, is_builtin: row.is_builtin === true });
+		}
 	}
-	return edits;
+	return rows;
 }

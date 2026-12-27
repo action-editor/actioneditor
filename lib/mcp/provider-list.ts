@@ -462,15 +462,18 @@ export async function moveProviderFile(opts: {
 	const token = await sharedLocationToken(supabase);
 	const root = await ensureGhlUserFolder(token, opts.userId);
 	const parentId = sharedStorageDestination(root, opts.folderId);
-	if (parentId !== root) {
-		const destOk = await folderInTreeThroughIndex({
+	const fromFolderId = sharedStorageDestination(root, opts.currentFolderId);
+	// The folder it is in as well: every part listed there is taken to be this person's (integrations/highlevel/media-relocate.ts).
+	for (const folderId of new Set([parentId, fromFolderId])) {
+		if (folderId === root) continue;
+		const inTree = await folderInTreeThroughIndex({
 			supabase,
 			scope: sharedFolderScope(opts.userId),
 			token,
 			rootFolderId: root,
-			folderId: parentId,
+			folderId,
 		});
-		if (!destOk) {
+		if (!inTree) {
 			throw new ProviderListError("That folder is not in your files", 403);
 		}
 	}
@@ -490,7 +493,7 @@ export async function moveProviderFile(opts: {
 		userId: opts.userId,
 		token,
 		locationId: requireSharedGhlLocationId(),
-		fromFolderId: sharedStorageDestination(root, opts.currentFolderId),
+		fromFolderId,
 		toFolderId: parentId,
 		mediaId: opts.fileId,
 		name,

@@ -272,7 +272,7 @@ export interface AccountMyFiles {
 	/** Move one file into another folder of the person's (empty: their root), keeping its name. */
 	move(
 		userId: string,
-		opts: { id: string; name: string; toFolderId?: string | null; fromFolderId?: string | null; url?: string | null },
+		opts: { id: string; name: string; toFolderId?: string | null; fromFolderId?: string | null },
 	): Promise<MyFilesMoved>;
 	/**
 	 * Delete one file, or one empty folder, of the person's. `isFolder` left out:

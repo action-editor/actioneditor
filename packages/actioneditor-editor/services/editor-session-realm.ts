@@ -15,6 +15,8 @@
  * was built to stop.
  */
 
+import { ownProjectName } from "@/lib/mcp/editor-session-lifecycle";
+
 export { EDITOR_REALM_PRESENCE_TOPIC } from "@/lib/editor/realm-presence";
 
 export interface HeldEditorSession {
@@ -204,13 +206,11 @@ export function adoptEditorSession(
  */
 export function noteSessionProjectReady(title?: string | null): void {
 	projectReady = true;
-	const name = typeof title === "string" ? title.trim() : "";
 	// "Untitled" is the empty-project fallback. Recording it would let a park
 	// save rename Isolation A to Untitled 5, which is how that video vanished
 	// from the pipeline list.
-	if (name && name !== "Untitled" && name !== "Untitled Template") {
-		projectTitle = name;
-	}
+	const name = ownProjectName(title);
+	if (name) projectTitle = name;
 	lastActivityAt = Date.now();
 }
 

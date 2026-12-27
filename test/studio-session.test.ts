@@ -70,7 +70,8 @@ test("the only open edit is the one meant, while it is in use", async () => {
 test("pictures, scenes and interviews are kept as files unless the call places them", async () => {
 	const w = world([row("a")], online("a"));
 	assert.equal(await w.stamps("editor_generate_image", {}), null);
-	assert.equal(await w.stamps("editor_compose_image", { add: true }), null);
+	assert.equal(await w.stamps("editor_compose_image", { add: true }), null, "which has no such option");
+	assert.equal((await w.stamps("editor_generate_image", { add: true }))?.__sessionId, "a");
 	assert.equal(await w.stamps("editor_animate_scene", {}), null);
 	assert.equal(await w.stamps("editor_interview", {}), null);
 	assert.equal((await w.stamps("editor_animate_scene", { add: true }))?.__sessionId, "a");

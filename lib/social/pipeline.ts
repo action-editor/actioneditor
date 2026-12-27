@@ -23,6 +23,7 @@ import {
 	PipelineDuplicateError,
 } from "@/lib/pipeline/duplicate";
 import { selectedFileCompositeKey } from "@/lib/pipeline/selected-files";
+import { withOwnFileNames } from "@/lib/pipeline/selection-names";
 import {
 	defaultSocialData,
 	getSocialBoard,
@@ -220,12 +221,18 @@ export async function importSocialPlanToPipeline(opts: {
 	const existing = opts.data.pipelineLinks.find(
 		(link) => link.userId === opts.userId,
 	);
-	const settings = socialPlanToGenerationSettings(opts.data, {
-		slug: opts.slug,
-		title: opts.title,
-		previous: existing
-			? await loadSettings(existing.pipelineId, opts.userId)
-			: undefined,
+	const previous = existing
+		? await loadSettings(existing.pipelineId, opts.userId)
+		: undefined;
+	const settings = await withOwnFileNames(supabase, {
+		userId: opts.userId,
+		ownerId: opts.userId,
+		prevSettings: previous,
+		nextSettings: socialPlanToGenerationSettings(opts.data, {
+			slug: opts.slug,
+			title: opts.title,
+			previous,
+		}),
 	});
 	const now = new Date().toISOString();
 	if (existing) {
@@ -534,11 +541,17 @@ export async function syncSocialPlanToPipelines(opts: {
 			.maybeSingle();
 		if (error) throw new SocialPipelineError(error.message, 500);
 		if (!row) continue;
-		const settings = socialPlanToGenerationSettings(opts.data, {
-			slug: opts.slug,
-			title: opts.title,
-			previous: asSettings(row.generation_settings),
-			access: opts.access,
+		const previous = asSettings(row.generation_settings);
+		const settings = await withOwnFileNames(supabase, {
+			userId: String(row.user_id ?? ""),
+			ownerId: String(row.user_id ?? ""),
+			prevSettings: previous,
+			nextSettings: socialPlanToGenerationSettings(opts.data, {
+				slug: opts.slug,
+				title: opts.title,
+				previous,
+				access: opts.access,
+			}),
 		});
 		const { error: updateError } = await supabase
 			.from("pipeline_configs")

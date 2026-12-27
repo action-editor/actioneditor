@@ -187,7 +187,7 @@ export const motionGraphicsTools: ToolDef[] = [
 	{
 		name: "template_component_share",
 		description:
-			"Share a user graphic you own with the whole team (teamWide: true), or make it private again (teamWide: false or left out).",
+			"Share a user graphic you own with everyone on your team (teamWide: true), or make it private again (teamWide: false or left out).",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -196,16 +196,21 @@ export const motionGraphicsTools: ToolDef[] = [
 		},
 		outputSchema: {
 			type: "object",
-			properties: { ok: B, slug: S, sharedWith: STRINGS },
+			properties: { ok: B, slug: S, sharedWith: STRINGS, teammates: { type: "number" }, note: S },
 			required: ["ok"],
 		},
 		async handler(args, ctx) {
 			const slug = typeof args.slug === "string" ? args.slug.trim() : "";
 			if (!slug) throw new McpToolError('"slug" (string) is required');
 			try {
-				return await shareUserGraphicKind(ctx.supabase, ctx.userId, slug, {
+				const shared = await shareUserGraphicKind(ctx.supabase, ctx.userId, slug, {
 					teamWide: args.teamWide === true,
 				});
+				const nobodyYet = shared.sharedWith.length > 0 && shared.teammates === 0;
+				return {
+					...shared,
+					...(nobodyYet ? { note: "Nobody else sees it yet: there is no one else on this account's team. The Team plan gives seats." } : {}),
+				};
 			} catch (e) {
 				throw new McpToolError(e instanceof Error ? e.message : "Share failed", 400);
 			}

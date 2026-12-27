@@ -10,7 +10,9 @@
  *
  * A move is a copy then a delete (S3 has no rename): what refers to the file
  * (saved templates, transcripts, the ledger) is pointed at the new key and
- * address before the original goes.
+ * address before the original goes. A key in this install's bucket names the
+ * person, so it is one file's alone, as an address is; in a person's own
+ * bucket it is only a path (lib/storage/own-file-rename.ts).
  *
  * The same browser works over another S3-compatible service (Hugging Face
  * buckets, integrations/huggingface): it passes its own writer, credentials
@@ -23,7 +25,8 @@ import { MyFilesError } from "@/lib/storage/account/errors";
 import type { AccountMyFiles, MyFilesItem } from "@/lib/storage/account/types";
 import type { ShareItem } from "@/lib/storage/providers/types";
 import type { StorageObjectRef, StorageWriter, WriterCredentials } from "@/lib/storage/providers/writer";
-import { rewriteStorageRefs } from "@/lib/storage/ref-rewrite";
+import { assertPathUnused, renameOwnFile } from "@/lib/storage/own-file-rename";
+import { rewriteStorageRefs, type StorageRefPair } from "@/lib/storage/ref-rewrite";
 import { rekeyMovedFileQuietly } from "@/lib/source/store/rekey";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import type { AwsKeys } from "@/lib/storage/providers/sigv4";
@@ -203,9 +206,11 @@ export function s3MyFiles(opts: {
 			if (await s3Writer.stat(creds(), at(c, { key: toKey }))) {
 				throw new MyFilesError(409, "A file with that name is already in the destination folder");
 			}
+			const supabase = getServiceSupabase();
+			const keyIsPath = !fromKey.split("/").includes(userId);
+			if (keyIsPath) await assertPathUnused(supabase, toKey);
 			const copied = await s3Writer.copy(creds(), at(c, { key: fromKey }), at(c, { key: toKey }));
 
-			const supabase = getServiceSupabase();
 			// A person's own bucket keeps the connection on the ledger's ref.
 			const { data: row } = await supabase.from("storage_objects").select("ref").eq("user_id", userId).eq("store", store).eq("ref->>key", fromKey).limit(1).maybeSingle();
 			const { bucket: _b, key: _k, region: _r, ...ledgerRefExtra } = ((row?.ref ?? {}) as Record<string, unknown>);
@@ -214,14 +219,17 @@ export function s3MyFiles(opts: {
 			const renamed: Record<string, string> = { [fromKey]: toKey, [fromUrl]: toUrl };
 			let referencesUpdated = 0;
 			try {
-				// The key, then the address (lib/storage/ref-rewrite.ts). The copy is
-				// in place already; on a failure the original stays too.
-				referencesUpdated = (await rewriteStorageRefs(supabase, Object.entries(renamed), { userId })).rowsUpdated;
+				// The key where it is the file's alone, then the address
+				// (lib/storage/ref-rewrite.ts). The copy is in place already; on a
+				// failure the original stays too.
+				const everywhere: StorageRefPair[] = keyIsPath ? [[fromUrl, toUrl]] : Object.entries(renamed);
+				referencesUpdated = (await rewriteStorageRefs(supabase, everywhere, { userId })).rowsUpdated;
+				if (keyIsPath) referencesUpdated += await renameOwnFile(supabase, { userId, from: [fromKey], to: toKey, addresses: [fromUrl, toUrl] });
 			} catch (err) {
 				throw new MyFilesError(500, `Copied, but could not update what refers to it: ${err instanceof Error ? err.message : String(err)}`);
 			}
 			// The file's records in the source store are named by its id: they follow it.
-			await rekeyMovedFileQuietly(supabase, fromKey, toKey);
+			if (!keyIsPath) await rekeyMovedFileQuietly(supabase, fromKey, toKey);
 			// The ledger row follows the bytes, so a later delete still finds them.
 			await supabase
 				.from("storage_objects")

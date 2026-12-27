@@ -851,7 +851,8 @@ export async function PATCH(req: AppRequest) {
 		body.visionChunk &&
 		row?.tool === "source_index_vision" &&
 		body.visionChunk.provider &&
-		body.visionChunk.fileId
+		body.visionChunk.fileId &&
+		jobHoldingFile([row], body.visionChunk.provider, body.visionChunk.fileId)
 	) {
 		try {
 			const args = (row.args ?? {}) as Record<string, unknown>;

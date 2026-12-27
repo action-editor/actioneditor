@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { trialCreditsForJob } from "../lib/job/requirements";
 import { finishReindexJob, momentsResumeSince, reindexToken } from "../lib/source/vision/reindex";
 import { FACE_MODEL } from "../lib/source/vision/shared/models";
+import { fakeTables } from "./helpers/fake-tables";
 import { storeLog, withStore } from "./helpers/look-store";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -102,7 +103,9 @@ test("a sentence-window reindex needs no finish at all", async () => {
 
 test("an index chunk replaces only the times it writes, whatever the worker asks", async () => {
 	const { persistVisionIndexChunk } = await import("../lib/source/vision/persist");
-	const { client, calls } = fake((call) => (call.table === "source_vision_index" ? { data: { labels: ["cat"] } } : null));
+	const { client, calls } = fake((call) =>
+		call.table === "source_vision_index" ? { data: call.filters.some(([kind]) => kind === "in") ? [] : { labels: ["cat"] } } : null,
+	);
 	const row = { tSec: 8, box: [0, 0, 1, 1], embedding: new Array(512).fill(0.1) };
 	// The vectors go to the source store, which clears the same times there.
 	const store = storeLog();
@@ -225,15 +228,18 @@ test("a press on a split upload covers its parts, once, on one credit", async ()
 			{ fileId: "p3", startSec: 20, endSec: 30, overlapSec: 1, durationSec: 10 },
 		],
 	};
-	const { client } = fake(() => ({ data: [{ provider: "HighLevel", provider_file_id: "p1", parts_json: manifest }] }));
-	const out = await withSplitParts(client, [{ provider: "HighLevel", fileId: "p1", url: "https://x/1", name: "Ep" }]);
+	const tables = { external_media_transcripts: [{ provider: "HighLevel", provider_file_id: "p1", created_by: "u", parts_json: manifest }] as Array<Record<string, unknown>> };
+	const { client } = fakeTables(tables);
+	const out = await withSplitParts(client, [{ provider: "HighLevel", fileId: "p1", url: "https://x/1", name: "Ep" }], "u");
 	assert.deepEqual(out.map((f) => f.fileId), ["p1", "p2"], "a part with no URL is left out");
 	assert.equal(out[1].creditFileId, "p1");
 	const refs = out.flatMap((f) => trialCreditsForJob("source_index_vision", { __trial: true, files: [f] }, "j") ?? []);
 	assert.deepEqual(refs.map((c) => c.ref), ["HighLevel:p1", "HighLevel:p1"]);
-	const plain = fake(() => ({ data: [] }));
 	const one = [{ provider: "HighLevel", fileId: "x", url: "u" }];
-	assert.deepEqual(await withSplitParts(plain.client, one), one);
+	assert.deepEqual(await withSplitParts(client, one, "u"), one);
+	// A manifest is what a browser sent: a part that is somebody else's file is not worked on for whoever wrote it.
+	const theirs = fakeTables({ ...tables, source_vision_index: [{ provider: "HighLevel", provider_file_id: "p2", user_id: "somebody" }] });
+	assert.deepEqual((await withSplitParts(theirs.client, [{ provider: "HighLevel", fileId: "p1", url: "https://x/1" }], "u")).map((f) => f.fileId), ["p1"]);
 });
 
 test("the enqueue queues all three passes for a finished file on a reindex, and leaves a live job alone", async () => {

@@ -25,6 +25,8 @@ export type AssignSavedTemplateEvent = {
 	groupId: string;
 	group: TemplateGroup;
 	bulk: BulkGenerateConfig;
+	/** false: the group joined and the pipeline's selected one stayed. Left out, the group is the selected one. */
+	selected?: boolean;
 };
 
 type Listener = (event: AssignSavedTemplateEvent) => void;
@@ -87,6 +89,8 @@ export async function assignSavedTemplateToSelectedPipeline(opts: {
 	name: string;
 	ratioId: string;
 	pipelineId?: string | null;
+	/** A save nobody asked for: leave the pipeline's selected group alone (lib/bulk-generate/assign-saved-template.ts). */
+	keepSelection?: boolean;
 }): Promise<AssignSavedTemplateResult> {
 	const templateId = opts.templateId.trim();
 	if (!templateId) return { action: "skipped", pipelineId: null };
@@ -105,7 +109,7 @@ export async function assignSavedTemplateToSelectedPipeline(opts: {
 			normalizeBulkGenerate(
 				(row.generation_settings as { bulkGenerate?: BulkGenerateConfig }).bulkGenerate,
 			),
-			{ templateId, name: opts.name, ratioId: opts.ratioId },
+			{ templateId, name: opts.name, ratioId: opts.ratioId, keepSelection: opts.keepSelection },
 		);
 		listener?.({
 			pipelineId,
@@ -113,6 +117,7 @@ export async function assignSavedTemplateToSelectedPipeline(opts: {
 			groupId: result.groupId,
 			group: result.group,
 			bulk: result.bulk,
+			selected: result.selected,
 		});
 		if (result.action === "new-group") {
 			await patchLocalPipeline(pipelineId, { generationSettings: { bulkGenerate: result.bulk } });
@@ -141,6 +146,7 @@ export async function assignSavedTemplateToSelectedPipeline(opts: {
 				templateId,
 				name: opts.name,
 				ratioId: opts.ratioId,
+				keepSelection: opts.keepSelection,
 			},
 		);
 
@@ -150,6 +156,7 @@ export async function assignSavedTemplateToSelectedPipeline(opts: {
 			groupId: result.groupId,
 			group: result.group,
 			bulk: result.bulk,
+			selected: result.selected,
 		});
 
 		if (result.action === "new-group") {
@@ -194,6 +201,7 @@ export async function assignSavedTemplateToSelectedPipeline(opts: {
 							groupId: result.groupId,
 							group: recomposed.group ?? result.group,
 							bulk: recomposed.bulkGenerate,
+							selected: result.selected,
 						});
 					}
 				}

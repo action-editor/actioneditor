@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { closeForeignNames } from "@/lib/pipeline/selection-names";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { shareErrorResponse } from "@/lib/share/revoke";
 
@@ -66,6 +67,11 @@ export async function POST(
 		.maybeSingle();
 
 	if (!existing) {
+		try {
+			await closeForeignNames(supabase, [pipelineId]);
+		} catch (err) {
+			return shareErrorResponse({ message: err instanceof Error ? err.message : String(err) }, "pipeline");
+		}
 		const { error } = await supabase.from("pipeline_shares").insert({
 			pipeline_id: pipelineId,
 			user_id: userId,

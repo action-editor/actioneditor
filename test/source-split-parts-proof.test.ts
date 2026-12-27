@@ -520,12 +520,13 @@ test("only the account that claimed a file's row writes its own upload's manifes
 	);
 	assert.match(transcripts.slice(0, verdictAt), /\.maybeSingle\(\);\s*if \(existingError\) \{\s*return Response\.json\(\{ error: existingError\.message \}, \{ status: 500 \}\);\s*\}\s*$/);
 
-	// The upload link: a row another account claimed keeps its manifest; an unclaimed one is claimed for the link's owner.
+	// The upload link: a row another account claimed keeps its manifest, and so does any row when a part is another account's file;
+	// an unclaimed one is claimed for the link's owner.
 	const link = read("app/api/upload-link/complete/route.ts");
 	assert.match(link, /\.select\("created_by"\)\s*\.eq\("provider", sourceProvider\)\s*\.eq\("provider_file_id", body\.fileId\)\s*\.maybeSingle\(\);/);
 	assert.match(
 		link,
-		/if \(claimError \|\| \(claimedBy && claimedBy !== claims\.userId\)\) \{[\s\S]*?\} else \{[\s\S]*?parts_json: partsJson,\s*created_by: claims\.userId,[\s\S]*?await identitySplitParts\(supabase,/,
+		/const others = await othersFiles\(supabase, claims\.userId, manifest\.parts\.map\(\(part\) => part\.fileId\)\);\s*if \(claimError \|\| \(claimedBy && claimedBy !== claims\.userId\) \|\| others\.size > 0\) \{[\s\S]*?\} else \{[\s\S]*?parts_json: partsJson,\s*created_by: claims\.userId,[\s\S]*?await identitySplitParts\(supabase,/,
 	);
 	const warnAt = link.indexOf("[upload-link/complete] a parts manifest was not saved");
 	assert.ok(warnAt > 0);

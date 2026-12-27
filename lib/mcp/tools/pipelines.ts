@@ -2010,6 +2010,8 @@ export const pipelineTools: ToolDef[] = [
 			const { resolveUserIdentifier } = await import("@/lib/share/members");
 			const resolved = await resolveUserIdentifier(ctx.supabase, ident);
 			if (!resolved.ok) throw new McpToolError(resolved.error, resolved.status);
+			const { closeForeignNames } = await import("@/lib/pipeline/selection-names");
+			await closeForeignNames(ctx.supabase, [pipelineId]);
 			const { error } = await ctx.supabase.from("pipeline_shares").upsert(
 				{
 					pipeline_id: pipelineId,

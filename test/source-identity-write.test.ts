@@ -443,17 +443,13 @@ test("a HighLevel move: the copy joins the original's file before the rewrite, a
 	assert.ok(w.first("identity source_file_add_alias") < w.first("rpc replace_storage_ref_column"), "joined before the rewrite");
 	assert.ok(w.first("identity source_file_remove_alias") > w.first("ghl.delete old-1"), "left after the delete");
 	assert.deepEqual(warned.filter((l) => l.includes("[source-identity]")), []);
-	// One call per listed column with the URL and the id together, then the owner's job results.
+	// One call per listed column with the id, then the owner's job results. This listing's address
+	// does not say which file it is of, so it stays (addresses: further down).
 	assert.deepEqual(
 		w.rewrites.map((r) => [r.fn, r.args.p_table ?? r.args.p_user, r.args.p_old, r.args.p_new]),
 		[
-			...REF_COLUMNS.map((c) => [
-				"replace_storage_ref_column",
-				c.table_name,
-				["https://cdn.test/old-1.mp4", "old-1"],
-				["https://cdn.test/new-1.mp4", "new-1"],
-			]),
-			["replace_storage_ref_job_results", U, ["https://cdn.test/old-1.mp4", "old-1"], ["https://cdn.test/new-1.mp4", "new-1"]],
+			...REF_COLUMNS.map((c) => ["replace_storage_ref_column", c.table_name, ["old-1"], ["new-1"]]),
+			["replace_storage_ref_job_results", U, ["old-1"], ["new-1"]],
 		],
 	);
 	assert.equal(result.referencesUpdated, 2, "a row per column");
@@ -498,12 +494,12 @@ test("a HighLevel move of a split upload copies each part's offset", async () =>
 	assert.equal(w.aliasOf(shared("new-2"))?.offset_ms, 40_000, "not reset to 0");
 	assert.equal(w.idOf(shared("old-1")), undefined);
 	assert.equal(w.idOf(shared("old-2")), undefined);
-	// Both parts in the same call over each column, each part's URL before its id.
+	// Both parts in the same call over each column.
 	const calls = w.rewrites.filter((r) => r.fn === "replace_storage_ref_column");
 	assert.equal(calls.length, REF_COLUMNS.length);
 	for (const call of calls) {
-		assert.deepEqual(call.args.p_old, ["https://cdn.test/old-1.mp4", "old-1", "https://cdn.test/old-2.mp4", "old-2"]);
-		assert.deepEqual(call.args.p_new, ["https://cdn.test/new-1.mp4", "new-1", "https://cdn.test/new-2.mp4", "new-2"]);
+		assert.deepEqual(call.args.p_old, ["old-1", "old-2"]);
+		assert.deepEqual(call.args.p_new, ["new-1", "new-2"]);
 	}
 });
 
@@ -987,6 +983,35 @@ test("a moved file never takes another file's address from the ledger", async ()
 	await moveSharedFile(w, hlListing(), {}, HL_ID);
 	assert.deepEqual(pairsOf(w), [TWO_PAIRS, TWO_PAIRS, TWO_PAIRS]);
 	assert.deepEqual(w.templates, before, "references to other files are left as they were");
+});
+
+test("an older address counts only on a row as old as it, in this location", async () => {
+	const at = (location: string, name: string) => `https://assets.cdn.filesafe.space/${location}/media/${name}.mp4`;
+	const w = world({
+		ledger: [
+			// A browser reports its uploads, and could report anybody's address with a file of its own.
+			hlRow({ id: "row-reported", url: at(SHARED_GHL_LOCATION_ID, "somebody-elses"), created_at: "2026-11-11T00:00:00.000Z" }),
+			hlRow({ id: "row-other-location", url: at("another-location", "elsewhere"), ghl_location_id: null }),
+		],
+		templates: [at(SHARED_GHL_LOCATION_ID, "somebody-elses"), at("another-location", "elsewhere")].map((src) => JSON.stringify({ src })),
+	});
+	const before = [...w.templates];
+	await moveSharedFile(w, hlListing(), {}, HL_ID);
+	assert.deepEqual(pairsOf(w), [TWO_PAIRS, TWO_PAIRS, TWO_PAIRS]);
+	assert.deepEqual(w.templates, before);
+});
+
+test("what a link in the folder plays from is not repointed, and the row of the file it was made of stays", async () => {
+	// Another file of the mover's own, and an entry made as a link to it.
+	const original = hlRow({ id: "row-original", ghl_media_id: HL_OTHER_ID, url: `https://files.leadconnectorhq.com/file/${HL_OTHER_ID}/talk.mp4` });
+	const w = world({ ledger: [original], templates: [JSON.stringify({ src: original.url })] });
+	const before = [...w.templates];
+	await moveSharedFile(w, { [HL_ID]: { folder: "from", url: original.url as string } }, {}, HL_ID);
+	const idOnly = [[HL_ID, "new-1"]];
+	assert.deepEqual(pairsOf(w), [idOnly, idOnly, idOnly]);
+	assert.deepEqual(w.templates, before);
+	assert.deepEqual(shape(w.ledger.slice(0, 1)), shape([original]));
+	assert.deepEqual(w.ledger.slice(1).map((r) => [r.url, r.ghl_media_id]), [[MOVED_TO, "new-1"]], "the copy has a row of its own");
 });
 
 test("a moved file whose ledger cannot be read still moves, with the two pairs and one log line", async () => {

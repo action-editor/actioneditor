@@ -7,8 +7,8 @@ import {
 	GRAPHIC_MOTION_KNOBS,
 	type GraphicKindDef,
 } from "@/lib/template/components/graphics-catalog";
-import { compactUserKind } from "@/lib/template/components/user-kinds";
-import { listUserGraphicKinds, USER_GRAPHIC_KIND_SLUG } from "@/lib/template/components/user-kinds-db";
+import { compactUserKind, isUserKindSlug } from "@/lib/template/components/user-kinds";
+import { getUserGraphicKind, listUserGraphicKinds, USER_GRAPHIC_KIND_SLUG } from "@/lib/template/components/user-kinds-db";
 import { describeLayoutIssues } from "@/lib/template/components/layout-qc";
 import {
 	describeSlidePlan,
@@ -159,14 +159,20 @@ export const templateComponentTools: ToolDef[] = [
 		inputSchema: {
 			type: "object",
 			properties: {
-				id: { type: "string" },
+				id: { type: "string", description: "A component's id, or a saved graphic's slug (user_…) for the pieces it is made of." },
 				includeEdit: { type: "boolean" },
 			},
 			required: ["id"],
 		},
 		outputSchema: { type: "object", additionalProperties: true },
 		async handler(args, ctx) {
-			const id = String(args.id ?? "");
+			const id = String(args.id ?? "").trim();
+			if (isUserKindSlug(id)) {
+				const saved = await getUserGraphicKind(ctx.supabase, ctx.userId, id);
+				if (!saved) throw new McpToolError(`No saved graphic "${id}". template_component_list { family: "graphic" } lists them.`, 404);
+				const { rowId, ownerId, sharedWith, ratio, ...kind } = saved;
+				return { id: rowId ?? id, kindSlug: kind.slug, ratio, mine: ownerId === ctx.userId, shared: sharedWith.length > 0, kind };
+			}
 			const row = await getComponent(ctx.supabase, id, ctx.userId);
 			if (!row) throw new McpToolError("Not found", 404);
 			return {

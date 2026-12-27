@@ -909,6 +909,31 @@ export async function indexHolds(
 	}
 }
 
+/**
+ * One live file of a scope, as its listing had it: its address and type. Null
+ * when the scope has no such file. Throws when the index cannot be read.
+ */
+export async function indexedFile(
+	supabase: SupabaseClient,
+	scope: FileIndexScope,
+	id: string,
+): Promise<{ url: string | null; contentType: string } | null> {
+	if (!id || !scope.userId) return null;
+	const { data, error } = await supabase
+		.from(INDEX)
+		.select("url, content_type")
+		.eq("user_id", scope.userId)
+		.eq("provider", scope.provider)
+		.eq("location_id", scope.locationId)
+		.eq("file_id", id)
+		.eq("type", "file")
+		.is("gone_at", null)
+		.limit(1);
+	if (error) throw new Error(`the file index could not be read: ${error.message}`);
+	const row = (data ?? [])[0] as { url?: unknown; content_type?: unknown } | undefined;
+	return row ? { url: fetchableUrl(row.url), contentType: typeof row.content_type === "string" ? row.content_type : "" } : null;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Files selected into a pipeline or project                          */
 /* ------------------------------------------------------------------ */

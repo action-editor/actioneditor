@@ -14,7 +14,7 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -551,6 +551,15 @@ test("the reads that took a user's address no longer use a plain fetch", () => {
 	assert.match(code("lib/translate/on-fleet.ts"), /redirect: OWN_CLOUD_REDIRECT as RequestRedirect,/);
 	assert.match(code("lib/website/own-machine.ts"), /redirect: OWN_CLOUD_REDIRECT,/);
 	assert.match(code("lib/fleet/own-cloud.ts"), /return publicFetch\(url, init\);/);
+});
+
+test("no call of the server's says redirect: \"error\", which the site's host refuses before anything is sent", () => {
+	const said = ["app", "lib", "integrations"].flatMap((folder) =>
+		readdirSync(join(process.cwd(), folder), { recursive: true, encoding: "utf8" })
+			.filter((file) => /\.tsx?$/.test(file) && /redirect:\s*["']error["']/.test(readFileSync(join(process.cwd(), folder, file), "utf8")))
+			.map((file) => join(folder, file)),
+	);
+	assert.deepEqual(said, []);
 });
 
 test.after(() => {

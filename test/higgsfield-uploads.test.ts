@@ -120,7 +120,7 @@ test("an upload is two calls: the key asks for an address, and the bytes go ther
 	assert.equal(put.method, "PUT");
 	assert.deepEqual(put.headers, { "Content-Type": "image/png", "x-amz-meta-a": "1" });
 	assert.equal(put.body, PNG);
-	assert.equal(put.redirect, "error");
+	assert.equal(put.redirect, "manual");
 	assert.ok(!JSON.stringify(put.headers).includes(KEY_SECRET) && !put.url.includes(KEY_SECRET));
 });
 
@@ -148,6 +148,9 @@ test("an upload answer without a usable address, and a storage that refuses, are
 		assert.equal(v.calls.length, 1, `${upload_url}: nothing is sent to it`);
 	}
 	await rejects(() => uploadInput(SECRETS, { bytes: PNG, mime: null }, vendor({ json: { ...UPLOAD_ANSWER, public_url: "ftp://x/y" } }).fetchImpl), "unavailable");
+	const sentOn = vendor({ json: UPLOAD_ANSWER }, { status: 307 });
+	await rejects(() => uploadInput(SECRETS, { bytes: PNG, mime: null }, sentOn.fetchImpl), "unavailable");
+	assert.equal(sentOn.calls.length, 2, "a file is not sent on to another address");
 	await rejects(() => uploadInput(SECRETS, { bytes: PNG, mime: null }, vendor({ json: UPLOAD_ANSWER }, { status: 403 }).fetchImpl), "unavailable");
 	await rejects(() => uploadInput(SECRETS, { bytes: PNG, mime: null }, vendor({ json: UPLOAD_ANSWER }, new Error("socket")).fetchImpl), "unavailable");
 	// Higgsfield's own refusals keep their meaning.

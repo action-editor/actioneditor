@@ -1,5 +1,6 @@
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import { isSaladTranscribeTool } from "@/lib/fleet/transcribe-replica";
+import { fileStanding } from "@/lib/media/access";
 import { fileTranscript, type TranscriptTable } from "@/lib/transcript/file";
 import { recordsAfterPass } from "@/lib/source/store/records-hooks";
 import { applyNoSpeechGuard, NO_SPEECH_MESSAGE } from "@/lib/transcript/no-speech";
@@ -579,17 +580,21 @@ async function writeTranscriptRow(
 ): Promise<void> {
 
 	if (target.table === "external_media_transcripts") {
-		const existing =
-			probed !== undefined
-				? (probed as { created_by?: unknown; transcript_status?: unknown; transcript_attempts?: unknown } | null)
-				: (
-						await supabase
-							.from(target.table)
-							.select("created_by, transcript_status, transcript_attempts")
-							.eq("provider", target.match.provider)
-							.eq("provider_file_id", target.match.provider_file_id)
-							.maybeSingle()
-					).data;
+		let existing = probed as { created_by?: unknown; transcript_status?: unknown; transcript_attempts?: unknown } | null | undefined;
+		if (existing === undefined) {
+			const read = () =>
+				supabase
+					.from(target.table)
+					.select("created_by, transcript_status, transcript_attempts")
+					.eq("provider", target.match.provider)
+					.eq("provider_file_id", target.match.provider_file_id)
+					.maybeSingle();
+			let { data, error } = await read();
+			if (error) ({ data, error } = await read());
+			// A row that cannot be read is not taken for none: it may be another account's.
+			if (error) throw new Error(error.message);
+			existing = data;
+		}
 		const row: Record<string, unknown> = {
 			...target.match,
 			filename: String(input.args.name ?? "unknown"),
@@ -599,8 +604,14 @@ async function writeTranscriptRow(
 			const attempts = transcriptAttemptsAfterFailure(existing);
 			if (attempts !== undefined) row.transcript_attempts = attempts;
 		}
-		if (!existing?.created_by && isTranscriptOwnerId(input.userId)) {
+		const claimedBy = typeof existing?.created_by === "string" ? existing.created_by : "";
+		if (!claimedBy && isTranscriptOwnerId(input.userId)) {
 			row.created_by = input.userId;
+		} else if (claimedBy && claimedBy !== input.userId) {
+			// Another account's row: as app/api/external-transcripts has it for a tab's save.
+			const standing = (await fileStanding(supabase, input.userId, [target.match.provider_file_id])).get(target.match.provider_file_id);
+			if (standing === "others") throw new Error("File not found");
+			if (standing === "held" && isTranscriptOwnerId(input.userId)) row.created_by = input.userId;
 		}
 		const { error } = await supabase
 			.from(target.table)

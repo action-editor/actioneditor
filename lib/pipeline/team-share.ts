@@ -14,6 +14,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PipelineRole } from "@/lib/pipeline/access";
+import { closeForeignNames } from "@/lib/pipeline/selection-names";
 import { getTeamForOwner, getTeamMembership, listTeamMemberUserIds } from "@/lib/team/seats";
 
 export type TeamShareRole = Exclude<PipelineRole, "owner">;
@@ -46,6 +47,7 @@ export async function setPipelineTeamShare(
 		? (await listTeamMemberUserIds(supabase, team.id)).filter((id) => id !== ownerId)
 		: [];
 	if (memberIds.length > 0) {
+		await closeForeignNames(supabase, [pipelineId]);
 		const { error: insError } = await supabase.from("pipeline_shares").upsert(
 			memberIds.map((user_id) => ({
 				pipeline_id: pipelineId,
@@ -106,6 +108,8 @@ export async function reconcileTeamPipelineShares(
 		if (error) throw new Error(`team share removal failed: ${error.message}`);
 	}
 	if (ownerId && wanted.length > 0) {
+		const already = new Set(((current ?? []) as { pipeline_id: string }[]).map((s) => s.pipeline_id));
+		await closeForeignNames(supabase, wanted.map((p) => p.id).filter((id) => !already.has(id)));
 		const { error } = await supabase.from("pipeline_shares").upsert(
 			wanted.map((p) => ({
 				pipeline_id: p.id,

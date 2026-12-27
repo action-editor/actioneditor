@@ -13,7 +13,7 @@
  *   - a file of a pasted folder link: the item's id, under "Share".
  *
  * The last two are the person's to read because the item is theirs
- * (LIBRARY_ITEM_SOURCES in lib/media/access.ts).
+ * (LIBRARY_ITEM_SOURCES in lib/media/named-files.ts).
  *
  * Server only.
  */

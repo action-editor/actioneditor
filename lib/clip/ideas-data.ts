@@ -122,7 +122,7 @@ export function sourceFromExternal(
 
 /**
  * The file's transcript row. A pipeline copy of the same file id may have its
- * row under a different provider.
+ * row under a different provider; a file on the person's own computer has none.
  */
 export async function loadClipSource(
 	supabase: ServiceClient,
@@ -134,7 +134,7 @@ export async function loadClipSource(
 		.eq("provider_file_id", fileId)
 		.maybeSingle();
 	let source = sourceFromExternal(row, fileId);
-	if (transcriptIsThin(source.words, source.text)) {
+	if (provider !== "Local" && transcriptIsThin(source.words, source.text)) {
 		const { data: siblings } = await fileTranscript(supabase, "external_media_transcripts", CLIP_TRANSCRIPT_COLUMNS)
 			.eq("provider_file_id", fileId);
 		const sibling = (siblings ?? []).find((entry) => {

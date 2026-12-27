@@ -14,10 +14,10 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { rekeyMovedFileQuietly } from "@/lib/source/store/rekey";
 import { MyFilesError } from "@/lib/storage/account/errors";
 import type { AccountMyFiles, MyFilesItem } from "@/lib/storage/account/types";
 import type { StorageLocation, StorageObjectRef } from "@/lib/storage/providers/writer";
+import { assertPathUnused, renameOwnFile } from "@/lib/storage/own-file-rename";
 import { rewriteStorageRefs } from "@/lib/storage/ref-rewrite";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { cleanDropboxFolder } from "./writer";
@@ -209,11 +209,12 @@ export function dropboxMyFiles(opts: {
 			const toPath = `${to}/${name}`;
 			if (lower(toPath) === lower(fromPath)) return { id: fromPath, folderId: toFolderId, movedIds: [], renamed: {}, referencesUpdated: 0 };
 
+			const supabase = db();
+			await assertPathUnused(supabase, toPath);
 			const moved = await call(token, "files/move_v2", { from_path: fromPath, to_path: toPath, autorename: false, allow_ownership_transfer: false });
 			if (moved.status !== 200) refuse(moved, "the move");
 			const newPath = str((moved.json.metadata as Record<string, unknown> | undefined)?.path_display) ?? toPath;
 
-			const supabase = db();
 			// The ledger's rows for this file: by path (as uploaded, or as Dropbox spells it), or by its Dropbox id.
 			const paths = [...new Set([asked, fromPath])];
 			const byPath = await supabase.from("storage_objects").select("id, ref, url").eq("user_id", userId).eq("store", opts.store).eq("ref->>provider", "dropbox").in("ref->>path", paths);
@@ -241,14 +242,15 @@ export function dropboxMyFiles(opts: {
 
 			let referencesUpdated = 0;
 			try {
-				// The path, then the address (lib/storage/ref-rewrite.ts). The file has
-				// moved already; calling again with the same pairs finishes the job.
-				referencesUpdated = (await rewriteStorageRefs(supabase, Object.entries(renamed), { userId })).rowsUpdated;
+				// The addresses, which are this file's alone (lib/storage/ref-rewrite.ts),
+				// then the path, which somebody else's file can have too. The file has
+				// moved already.
+				const addresses = [...fromUrls].filter((u) => u !== toUrl);
+				referencesUpdated = (await rewriteStorageRefs(supabase, addresses.map((u) => [u, toUrl] as const), { userId })).rowsUpdated;
+				referencesUpdated += await renameOwnFile(supabase, { userId, from: paths, to: newPath, addresses: [...addresses, toUrl] });
 			} catch (err) {
 				throw new MyFilesError(500, `Moved, but could not update what refers to it: ${err instanceof Error ? err.message : String(err)}`);
 			}
-			// The file's records in the source store are named by its id: they follow it.
-			await rekeyMovedFileQuietly(supabase, fromPath, newPath);
 			// The ledger rows follow the file, keeping what the store added (the connection).
 			for (const row of rows.values()) {
 				const { path: _p, id: _i, ...extra } = row.ref;

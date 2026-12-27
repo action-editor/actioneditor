@@ -33,7 +33,7 @@ import { readGhlUploadReceipt } from "@/integrations/highlevel";
 import { requireAppOrigin } from "@/lib/site/app-origin";
 import { StorageFullError } from "@/lib/storage/usage";
 import { requireSharedGhlLocationId } from "@/lib/ghl/shared-location";
-import { listOwnSharedStorageFiles } from "@/lib/media/access";
+import { fileStanding, listOwnSharedStorageFiles } from "@/lib/media/access";
 import {
 	MATCH_SOURCES,
 	mediaSearch,
@@ -49,6 +49,7 @@ import {
 	normalizeSelectedFilesRecord,
 	selectedFileCompositeKey,
 } from "@/lib/pipeline/selected-files";
+import { withWhoAdded } from "@/lib/pipeline/selection-names";
 import { ensureAccountLibraryId } from "@/lib/account/library";
 import { type LibraryFileRef, type LibraryFileRow, libraryFileRefs } from "@/lib/library-media/file-ref";
 import { StorageQuotaError } from "@/lib/storage/quota";
@@ -238,7 +239,7 @@ async function pipelineSelection(
 	}
 	const { data, error } = await ctx.supabase
 		.from("pipeline_configs")
-		.select("generation_settings")
+		.select("generation_settings, user_id")
 		.eq("id", pipelineId)
 		.maybeSingle();
 	if (error) throw new McpToolError(error.message, 500);
@@ -246,19 +247,24 @@ async function pipelineSelection(
 	const gen = (data.generation_settings as Record<string, unknown>) ?? {};
 	return {
 		gen,
+		ownerId: data.user_id,
 		files: normalizeSelectedFilesRecord(
 			gen.selectedFiles as SourceKitFiles | undefined,
 		),
 	};
 }
 
+/** Who the caller is to a pipeline's chosen files: whoever adds one, or null for its owner (withWhoAdded). */
+const adderOn = (ctx: McpToolContext, ownerId: unknown): string | null => (ownerId === ctx.userId ? null : ctx.userId);
+
 /** Replace a pipeline's selected files (editor access already checked). */
 async function savePipelineSelection(
 	ctx: McpToolContext,
 	pipelineId: string,
-	gen: Record<string, unknown>,
-	selectedFiles: SourceKitFiles,
+	{ gen, ownerId }: { gen: Record<string, unknown>; ownerId: unknown },
+	files: SourceKitFiles,
 ) {
+	const selectedFiles = withWhoAdded(files, gen.selectedFiles, adderOn(ctx, ownerId));
 	const { error } = await ctx.supabase
 		.from("pipeline_configs")
 		.update({
@@ -385,7 +391,7 @@ async function addDocumentSourceFromUrl(
 	if (opts.pipelineId) await assertPipelineEditor(ctx, opts.pipelineId);
 	const addToPipelineKit = async (id: string, files: SourceKitFiles) => {
 		const current = await pipelineSelection(ctx, id, "editor");
-		await savePipelineSelection(ctx, id, current.gen, { ...current.files, ...files });
+		await savePipelineSelection(ctx, id, current, { ...current.files, ...files });
 	};
 	try {
 		let added: Awaited<ReturnType<typeof addDocumentFromUrl>>;
@@ -704,16 +710,16 @@ async function selectFilesForPipeline(
 ): Promise<number> {
 	const { data: existing } = await ctx.supabase
 		.from("pipeline_configs")
-		.select("generation_settings")
+		.select("generation_settings, user_id")
 		.eq("id", pipelineId)
 		.single();
 	const gen = (existing?.generation_settings as Record<string, unknown>) ?? {};
-	const selectedFiles = {
+	const files: Record<string, unknown> = {
 		...((gen.selectedFiles as Record<string, unknown>) ?? {}),
 	};
 	for (const f of opts.files) {
 		const n = normalizeSelectedFileSource(opts.provider, opts.sourceId, f.url);
-		selectedFiles[selectedFileCompositeKey(n.sourceId, f.fileId)] = {
+		files[selectedFileCompositeKey(n.sourceId, f.fileId)] = {
 			fileId: f.fileId,
 			sourceId: n.sourceId,
 			provider: n.provider,
@@ -722,6 +728,7 @@ async function selectFilesForPipeline(
 			contentType: f.contentType,
 		};
 	}
+	const selectedFiles = withWhoAdded(files, gen.selectedFiles, adderOn(ctx, existing?.user_id));
 	const { error } = await ctx.supabase
 		.from("pipeline_configs")
 		.update({
@@ -2090,28 +2097,33 @@ export const sourceTools: ToolDef[] = [
 			const fileId = reqString(args, "fileId");
 			const name = reqString(args, "name");
 			await assertPipelineEditor(ctx, pipelineId);
+			// The files on a pipeline link everybody on it, so the id must be a file of theirs (lib/pipeline/selection-names.ts).
+			if ((await fileStanding(ctx.supabase, ctx.userId, [fileId])).get(fileId) === "others") {
+				throw new McpToolError("File not found", 404);
+			}
 
 			const { data: existing } = await ctx.supabase
 				.from("pipeline_configs")
-				.select("generation_settings")
+				.select("generation_settings, user_id")
 				.eq("id", pipelineId)
 				.single();
 			const gen =
 				(existing?.generation_settings as Record<string, unknown>) ?? {};
-			const selectedFiles = {
-				...((gen.selectedFiles as Record<string, unknown>) ?? {}),
-			};
 			const url = optString(args, "url");
 			const n = normalizeSelectedFileSource(provider, sourceId, url);
 			const key = selectedFileCompositeKey(n.sourceId, fileId);
-			selectedFiles[key] = {
-				fileId,
-				sourceId: n.sourceId,
-				provider: n.provider,
-				name,
-				url,
-				contentType: optString(args, "contentType"),
+			const files: Record<string, unknown> = {
+				...((gen.selectedFiles as Record<string, unknown>) ?? {}),
+				[key]: {
+					fileId,
+					sourceId: n.sourceId,
+					provider: n.provider,
+					name,
+					url,
+					contentType: optString(args, "contentType"),
+				},
 			};
+			const selectedFiles = withWhoAdded(files, gen.selectedFiles, adderOn(ctx, existing?.user_id));
 
 			const next = { ...gen, selectedFiles };
 			const { error } = await ctx.supabase
@@ -2204,7 +2216,7 @@ export const sourceTools: ToolDef[] = [
 					addToPipelineKit: pipelineId
 						? async (id, files) => {
 								const current = await pipelineSelection(ctx, id, "editor");
-								await savePipelineSelection(ctx, id, current.gen, {
+								await savePipelineSelection(ctx, id, current, {
 									...current.files,
 									...files,
 								});
@@ -2460,7 +2472,7 @@ export const sourceTools: ToolDef[] = [
 								await savePipelineSelection(
 									ctx,
 									id,
-									current.gen,
+									current,
 									replaceKitDocument(current.files, oldKey, files),
 								);
 							}

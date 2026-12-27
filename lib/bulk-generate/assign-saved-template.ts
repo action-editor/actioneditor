@@ -129,28 +129,42 @@ export function ratioIdFromShotstackEdit(
 	return "9:16";
 }
 
+/** Whether the pipeline has something chosen to generate from: a folder, or a group with a template in it. */
+function hasChosenTemplate(config: BulkGenerateConfig): boolean {
+	const chosen = config.groups?.find((g) => g.id === config.selectedGroupId);
+	return !!chosen && (isFolder(chosen) || Object.values(chosen.templatesByRatio ?? {}).some((id) => !!id?.trim()));
+}
+
+/**
+ * `keepSelection` is for a save nobody asked for (an idle edit put away): the
+ * template joins the pipeline, and what a generate renders by default stays,
+ * unless nothing was chosen yet.
+ */
 export function assignSavedTemplate(
 	config: BulkGenerateConfig | null | undefined,
-	opts: { templateId: string; name: string; ratioId: string },
+	opts: { templateId: string; name: string; ratioId: string; keepSelection?: boolean },
 ): {
 	bulk: BulkGenerateConfig;
 	action: AssignSavedTemplateAction;
 	groupId: string;
 	group: TemplateGroup;
+	/** The group is now the pipeline's selected one. */
+	selected: boolean;
 } {
 	const templateId = opts.templateId.trim();
 	const ratioId = opts.ratioId.trim() || "9:16";
+	const normalized = normalizeBulkGenerate(config);
+	const selected = !(opts.keepSelection && hasChosenTemplate(normalized));
 	const existing = findGroupContainingTemplate(config, templateId);
 	if (existing) {
-		const bulk = selectGroup(config, existing.id);
 		return {
-			bulk,
+			bulk: selected ? selectGroup(config, existing.id) : normalized,
 			action: "unchanged",
 			groupId: existing.id,
 			group: existing,
+			selected,
 		};
 	}
-	const normalized = normalizeBulkGenerate(config);
 	const id = newTemplateGroupId();
 	const parentId = resolveNestParentId(
 		normalized,
@@ -167,6 +181,6 @@ export function assignSavedTemplate(
 		},
 		ratioSync: { [ratioId]: { autoUpdate: true } },
 	});
-	const bulk = upsertGroup(config, group, true);
-	return { bulk, action: "new-group", groupId: group.id, group };
+	const bulk = upsertGroup(config, group, selected);
+	return { bulk, action: "new-group", groupId: group.id, group, selected };
 }

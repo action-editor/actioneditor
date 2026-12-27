@@ -26,7 +26,7 @@ invent coordinates.
 
 Each template is its own editor session, shown as a tab. `editor_begin` and `editor_open` return `sessionId`. Later `editor_*` calls bind to the session this connection already holds, so two agents on one API key do not write into each other's timelines. When more than one template is open, pass that `sessionId` (or the `templateId`) so the call cannot be ambiguous.
 
-A saved session that sits idle is saved and hibernated. The next edit wakes it and loads the template again — you do not start over. A session that has never been saved still lives only in the realm that holds it; if that realm is gone, the call says so and you `editor_begin` again. `editor_save_template` is still the durable checkpoint: `editor_state` returns `unsavedEdits: true` while edits exist only in the session. If the template was saved elsewhere meanwhile, the idle save keeps the newer save and files this session's edits as a new template "{name} (unsaved edits)" in Unfiled.
+A session that sits idle is saved and hibernated. The next edit wakes it and loads the template again — you do not start over. One that was never saved becomes a template of its own name on its pipeline, beside the one the pipeline generates from. Until then it lives only in the realm that holds it; if that realm is gone, the call says so and you `editor_begin` again. `editor_save_template` is still the durable checkpoint: `editor_state` returns `unsavedEdits: true` while edits exist only in the session. If the template was saved elsewhere meanwhile, the idle save keeps the newer save and files this session's edits as a new template "{name} (unsaved edits)" in Unfiled.
 
 ## Hard rule: visual media must be on the timeline
 

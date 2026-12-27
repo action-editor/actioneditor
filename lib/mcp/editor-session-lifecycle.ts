@@ -179,19 +179,25 @@ export function pickSessionToHibernate<
 	return candidates[0] ?? null;
 }
 
+/** A project's own name, or "" while it is only the placeholder an empty canvas starts with. */
+export function ownProjectName(name: string | null | undefined): string {
+	const own = (name ?? "").trim();
+	return own === "Untitled" || own === "Untitled Template" ? "" : own;
+}
+
 /**
  * Name for a session that is being parked before anyone saved it.
  *
- * The pipeline name on its own when that name is free, then "Name 2", "Name 3"
- * when it is already a template. The project title is not used: an agent-started
+ * `base` is the name the edit was given, else its pipeline's: an agent-started
  * canvas is often still "Untitled Template", which would collide with every
- * other unsaved begin.
+ * other unsaved begin. It is used as it is while no template has it, then
+ * "Name 2", "Name 3".
  */
 export function draftTemplateName(
-	pipelineName: string,
+	name: string,
 	taken: string[],
 ): string {
-	const base = pipelineName.trim() || "Untitled";
+	const base = name.trim() || "Untitled";
 	const used = new Set(taken.map((name) => name.trim()).filter(Boolean));
 	if (!used.has(base)) return base;
 	let n = 2;

@@ -96,6 +96,8 @@ const LEDGER_COLUMNS = (() => {
 	}
 	return columns;
 })();
+/** Tables lib/media/named-files.ts reads that hold nothing here. */
+const NOBODYS_TABLES = ["source_vision_index", "source_segment_index", "media_files"];
 /** The shared HighLevel location, whose My Files rows a walk of a person's own folder writes. */
 export const SHARED_LOCATION = SHARED_GHL_LOCATION_ID;
 /** The user_id of our own listing of a person's own location (lib/storage/provider-file-index.ts LOCATION_INDEX_USER). */
@@ -190,6 +192,16 @@ function tableRead(table: string, all: () => Row[], columns: readonly string[], 
 		in(c: string, values: readonly unknown[]) {
 			column(c);
 			filters.push((r) => values.includes(r[c]));
+			return builder;
+		},
+		or(expression: string) {
+			const parts = expression.split(",").map((part) => {
+				const [, c, value] = /^([a-z_]+)\.eq\.([^.()]+)$/.exec(part) ?? [];
+				assert.ok(c, `or() is asked for eq parts only: ${part}`);
+				column(c);
+				return (r: Row) => r[c] === value;
+			});
+			filters.push((r) => parts.some((f) => f(r)));
 			return builder;
 		},
 		gt(c: string, value: number | string) {
@@ -694,6 +706,8 @@ export function identityDb(opts: { derived?: string[]; failures?: Array<{ fn: st
 		if (table === "ghl_connection_users") return tableRead(table, () => members, MEMBER_COLUMNS, failure(table));
 		if (table === "users") return tableRead(table, () => users, USER_COLUMNS, failure(table));
 		if (table === "storage_objects") return ledgerTable(ledger, ledgerDefaults, failure(table));
+		// Whose a file is, asked of the search indexes and the shared files' catalogue too: the model has none.
+		if (NOBODYS_TABLES.includes(table)) return tableRead(table, () => [], schemaColumns(table), failure(table));
 		assert.fail(`the model holds no table ${table}`);
 	}
 

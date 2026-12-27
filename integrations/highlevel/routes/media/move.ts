@@ -24,7 +24,8 @@ const SHARED_STORAGE_SOURCE_ID = "__shared_storage__";
  * - Otherwise the user must have access to the location. An empty parent_id
  *   means that location's root.
  *
- * Request: JSON { location_id, media_id, name, parent_id?, current_folder_id?, url? }
+ * Request: JSON { location_id, media_id, name, parent_id?, current_folder_id? }
+ * An address sent with it is not used: the file's own is the one HighLevel lists.
  * Response: { ok: true, mediaId, url, folderId, movedIds, referencesUpdated, leftovers }
  */
 export async function POST(request: Request) {
@@ -39,7 +40,6 @@ export async function POST(request: Request) {
 		name?: string;
 		parent_id?: string | null;
 		current_folder_id?: string | null;
-		url?: string | null;
 	};
 	try {
 		body = await request.json();
@@ -72,7 +72,6 @@ export async function POST(request: Request) {
 				name,
 				toFolderId: body.parent_id,
 				fromFolderId: body.current_folder_id,
-				url: body.url,
 			});
 			return Response.json({
 				ok: true,
@@ -145,7 +144,6 @@ export async function POST(request: Request) {
 			},
 			mediaId,
 			name,
-			url: body.url,
 			provider: "HighLevel",
 		});
 		// The file has a new id and folder; our index is behind until a listing.

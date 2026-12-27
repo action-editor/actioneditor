@@ -9,7 +9,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeBulkGenerate } from "@/lib/bulk-generate/types";
-import { loadClipCopyContext, loadSpanTranscript } from "@/lib/clip/copy-context-db";
+import { loadClipCopyContext, loadSpanTranscript, readableSpans } from "@/lib/clip/copy-context-db";
 import { nextStepAfterGenerateSocialMeta } from "@/lib/mcp/workflow";
 import { claimStrengthDirectiveFromAgent } from "@/lib/pipeline/agent/claim-strength";
 import { slidesGrounding } from "@/lib/pipeline/agent/silent-copy";
@@ -107,8 +107,10 @@ export async function prepareSocialMetaJob(
 		social.noSpeech === true ||
 		detectNoSpeech({ text: clipTranscript, words, duration_sec: Math.max(0, endSec - startSec) }).noSpeech;
 	const needSource = clipNoSpeech || transcriptWordCount(clipTranscript) < MIN_GROUNDING_WORDS;
+	const sourceSpans = sourceSpansOf(item.source_spans);
+	const readable = await readableSpans(supabase, userId, [...sourceSpans, ...(copyCtx.span ? [copyCtx.span] : [])]);
 	const sourceSpanTranscript = needSource
-		? (await loadSpanTranscript(supabase, copyCtx.span).catch(() => "")) || copyCtx.idea?.text?.trim() || ""
+		? (await loadSpanTranscript(supabase, copyCtx.span && readable(copyCtx.span) ? copyCtx.span : null).catch(() => "")) || copyCtx.idea?.text?.trim() || ""
 		: "";
 	let grounding = chooseCopyGrounding({
 		clipTranscript,
@@ -123,7 +125,7 @@ export async function prepareSocialMetaJob(
 	}
 	const transcript = grounding.text;
 
-	const visual = await loadVisualBlockFromDb(supabase, sourceSpansOf(item.source_spans)).catch(() => "");
+	const visual = await loadVisualBlockFromDb(supabase, sourceSpans.filter(readable)).catch(() => "");
 	const options: GenerateSocialMetaOptions & { targetPlatforms?: string[] } = {
 		transcript,
 		...(visual ? { visual } : {}),

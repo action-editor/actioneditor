@@ -27,6 +27,7 @@ import {
 import {
 	DEFAULT_LIVE_SESSIONS,
 	draftTemplateName,
+	ownProjectName,
 	EDITOR_SESSION_WINDOW_MS,
 	ESTIMATED_REALM_HEAP_MB,
 	IDLE_HIBERNATE_MS,
@@ -686,6 +687,10 @@ test("a realm saves its edits before it gives up its slot", () => {
 	assert.equal(draftTemplateName("Launch", ["Launch"]), "Launch 2");
 	assert.equal(draftTemplateName("Launch", ["Launch", "Launch 2"]), "Launch 3");
 	assert.equal(draftTemplateName("  ", ["Untitled"]), "Untitled 2");
+	// The name the edit was given wins over its pipeline's, and what the pipeline renders stays.
+	assert.deepEqual(["Summer ad", " Summer ad ", "Untitled Template", "Untitled", "", null].map(ownProjectName), ["Summer ad", "Summer ad", "", "", "", ""]);
+	assert.match(idle, /let base = ownProjectName\(useProjectStore\.getState\(\)\.project\.name\);\s*if \(!base && pipelineId\)/);
+	assert.match(idle, /\{ name, pipelineId, asNew: true \},\s*\{ keepSelection: true \}/);
 
 	const frames = read("packages/actioneditor-editor/editor/EditorSessionFrames.tsx");
 	assert.ok(

@@ -5,6 +5,7 @@ import {
 	parseManifest,
 	totalManifestBytes,
 } from "@/lib/bulk-generate/source-parts";
+import { othersFiles } from "@/lib/media/access";
 import { identitySplitParts } from "@/lib/source/identity-write";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import {
@@ -108,7 +109,9 @@ export async function POST(request: AppRequest) {
 		return Response.json({ error: "That file did not arrive in the link owner's files" }, { status: 400 });
 	}
 	// A HighLevel file's id is the one its receipt recorded, not the browser's.
+	// Where none was recorded, the browser's does not name somebody else's file.
 	if (landed.ghl_media_id) body.fileId = String(landed.ghl_media_id);
+	else if (body.fileId && (await othersFiles(supabase, claims.userId, [body.fileId])).has(body.fileId)) body.fileId = undefined;
 
 	const attached: string[] = [];
 	// Which source the file now lives in (My Files), for the manifest and pipeline rows.
@@ -140,9 +143,10 @@ export async function POST(request: AppRequest) {
 			.eq("provider_file_id", body.fileId)
 			.maybeSingle();
 		const claimedBy = (existing?.created_by as string | null | undefined) ?? null;
-		if (claimError || (claimedBy && claimedBy !== claims.userId)) {
+		const others = await othersFiles(supabase, claims.userId, manifest.parts.map((part) => part.fileId));
+		if (claimError || (claimedBy && claimedBy !== claims.userId) || others.size > 0) {
 			console.warn(
-				`[upload-link/complete] a parts manifest was not saved: ${claimError ? `the file's row could not be read (${claimError.message})` : "the file's row belongs to another account"}`,
+				`[upload-link/complete] a parts manifest was not saved: ${claimError ? `the file's row could not be read (${claimError.message})` : others.size > 0 ? "a part is another account's file" : "the file's row belongs to another account"}`,
 			);
 		} else {
 			const { error } = await supabase.from("external_media_transcripts").upsert(

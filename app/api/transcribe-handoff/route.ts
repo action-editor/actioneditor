@@ -8,7 +8,9 @@ import { BACKGROUND_REQUEST_HEADER, formatTrialNote, TRIAL_NOTE_HEADER } from "@
 import { isSaladTranscribeTool } from "@/lib/fleet/transcribe-replica";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { transcribeStatusMessage } from "@/lib/transcript/status";
+import { assertFileJob } from "@/lib/mcp/file-job-reach";
 import { syncDomainOnJobEnd } from "@/lib/mcp/job-domain-sync";
+import { McpToolError } from "@/lib/mcp/types";
 
 const LOCAL_DROP_ERROR = "Stopped in the local browser";
 
@@ -63,6 +65,12 @@ export async function POST(request: AppRequest) {
 		// row names it, and no cloud machine or other tab is handed it.
 		if (args.provider === "Local" || /^blob:/i.test(String(args.url))) {
 			return Response.json({ error: "A file on this computer is transcribed only on this computer." }, { status: 400 });
+		}
+		try {
+			await assertFileJob(supabase, userId, tool, args);
+		} catch (err) {
+			if (err instanceof McpToolError) return Response.json({ error: err.message }, { status: err.status });
+			throw err;
 		}
 		const { data, error } = await supabase
 			.from("mcp_jobs")

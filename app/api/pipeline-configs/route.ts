@@ -9,6 +9,7 @@ import {
 	PipelineAccessError,
 	resolvePendingPipelineInvites,
 } from "@/lib/pipeline/access";
+import { withOwnFileNames } from "@/lib/pipeline/selection-names";
 import { foreignTemplateIds } from "@/lib/pipeline/template-refs";
 import { effectiveSourceKit } from "@/lib/source/project-kit";
 import { indexSelectedFiles } from "@/lib/storage/provider-file-index";
@@ -160,8 +161,13 @@ export async function POST(request: AppRequest) {
 	const row = {
 		user_id: userId,
 		name: (body.name as string) || "Untitled Pipeline",
-		generation_settings:
-			(body.generationSettings as Record<string, unknown>) || {},
+		// A file that is somebody else's is chosen by its address, never by its id.
+		generation_settings: await withOwnFileNames(supabase, {
+			userId,
+			ownerId: userId,
+			prevSettings: {},
+			nextSettings: (body.generationSettings as Record<string, unknown>) || {},
+		}),
 		sort_order: nextOrder,
 	};
 
@@ -288,6 +294,9 @@ export async function PATCH(request: AppRequest) {
 				{ status: 403 },
 			);
 		}
+		// They link everyone on the pipeline to its files, too: one that is
+		// somebody else's is chosen by its address, never by its id.
+		mergedSettings = await withOwnFileNames(supabase, { userId, ownerId: pipelineOwnerId, prevSettings: prev, nextSettings: mergedSettings });
 	}
 
 	const update: Record<string, unknown> = {

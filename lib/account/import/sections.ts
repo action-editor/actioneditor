@@ -38,11 +38,13 @@ export interface ImportSpec {
 	drop?: string[];
 	/** Optional references cleared when they point at nothing of this account. */
 	refs?: string[];
+	/** The pipeline settings column: its files are chosen by id only where they are the account's (lib/pipeline/selection-names.ts). */
+	settings?: string;
 }
 
 export const ACCOUNT_IMPORT_SPECS: ImportSpec[] = [
 	// Pipelines and what hangs off them
-	{ section: "pipeline_configs", drop: ["team_share_role"] },
+	{ section: "pipeline_configs", drop: ["team_share_role"], settings: "generation_settings" },
 	{
 		section: "pipeline_rss_feeds",
 		drop: ["polling_at", "next_due_at", "catch_up_requested_at", "checks_on_date", "checks_on_date_count", "last_error", "first_sync_at"],

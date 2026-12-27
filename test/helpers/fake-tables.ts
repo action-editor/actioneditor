@@ -1,6 +1,6 @@
 /**
  * A few tables in memory behind the parts of the Supabase client core posting
- * uses: select / insert / update / delete with eq, neq, in, is, not (null), lt, gte, or,
+ * uses: select / insert / upsert / update / delete with eq, neq, in, is, not (null), lt, lte, gt, gte, or,
  * contains, order, limit, range, single and maybeSingle, and a head count. Unique columns are
  * enforced, since a receipt's idempotency key is what stops a double post.
  */
@@ -18,10 +18,27 @@ export interface FakeTables {
 	client: any;
 }
 
+/** A column's value, or one key of a json column as text (`kind_def->>slug`). */
+function cell(row: Row, col: string): unknown {
+	const [name, key] = col.split("->>");
+	return key === undefined ? row[name] : ((row[name] as Row | null)?.[key] ?? null);
+}
+
+/** Negative, zero or positive, as the database orders the two: numbers by size, anything else as text. */
+function compare(a: unknown, b: unknown): number {
+	if (typeof a === "number" && typeof b === "number") return a - b;
+	return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
+}
+
 function orFilter(expr: string): Filter {
-	const parts = expr.split(",").map((part) => {
+	// A comma inside an in.(…) list does not start the next part.
+	const parts = expr.split(/,(?![^(]*\))/).map((part) => {
 		const [col, op, ...rest] = part.split(".");
 		const value = rest.join(".");
+		if (op === "in" && /^\(.*\)$/.test(value)) {
+			const list = value.slice(1, -1).split(",");
+			return (row: Row) => row[col] != null && list.includes(String(row[col]));
+		}
 		if (op === "is" && value === "null") return (row: Row) => row[col] == null;
 		if (op === "eq") return (row: Row) => String(row[col]) === value;
 		if (op === "neq") return (row: Row) => row[col] != null && String(row[col]) !== value;
@@ -35,8 +52,9 @@ function orFilter(expr: string): Filter {
 
 class Query implements PromiseLike<{ data: unknown; error: { message: string; code?: string } | null; count?: number }> {
 	private filters: Filter[] = [];
-	private op: "select" | "insert" | "update" | "delete" = "select";
+	private op: "select" | "insert" | "upsert" | "update" | "delete" = "select";
 	private payload: Row | Row[] | null = null;
+	private conflict: { columns: string[]; keep: boolean } = { columns: ["id"], keep: false };
 	private returning = false;
 	private one: "single" | "maybe" | null = null;
 	private head = false;
@@ -57,13 +75,20 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 		return this;
 	}
 	insert(payload: Row | Row[]) { this.op = "insert"; this.payload = payload; return this; }
+	upsert(payload: Row | Row[], opts?: { onConflict?: string; ignoreDuplicates?: boolean }) {
+		this.op = "upsert";
+		this.payload = payload;
+		this.conflict = { columns: (opts?.onConflict ?? "id").split(",").map((c) => c.trim()), keep: opts?.ignoreDuplicates === true };
+		return this;
+	}
 	update(payload: Row) { this.op = "update"; this.payload = payload; return this; }
 	delete() { this.op = "delete"; return this; }
-	eq(col: string, value: unknown) { this.filters.push((r) => r[col] === value); return this; }
+	eq(col: string, value: unknown) { this.filters.push((r) => cell(r, col) === value); return this; }
 	neq(col: string, value: unknown) { this.filters.push((r) => r[col] !== value); return this; }
 	in(col: string, values: unknown[]) { this.filters.push((r) => values.includes(r[col])); return this; }
-	lt(col: string, value: string) { this.filters.push((r) => r[col] != null && String(r[col]) < value); return this; }
-	gte(col: string, value: string) { this.filters.push((r) => r[col] != null && String(r[col]) >= value); return this; }
+	lt(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) < 0); return this; }
+	lte(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) <= 0); return this; }
+	gte(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) >= 0); return this; }
 	is(col: string, value: null) { this.filters.push((r) => (r[col] ?? null) === value); return this; }
 	not(col: string, op: string, value: null) {
 		if (op !== "is" || value !== null) throw new Error(`fake-tables: unsupported not("${col}", "${op}")`);
@@ -74,7 +99,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 		this.filters.push((r) => Object.entries(part).every(([key, value]) => (r[col] as Row | null)?.[key] === value));
 		return this;
 	}
-	gt(col: string, value: string) { this.filters.push((r) => r[col] != null && String(r[col]) > value); return this; }
+	gt(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) > 0); return this; }
 	or(expr: string) { this.filters.push(orFilter(expr)); return this; }
 	order(col: string, opts?: { ascending?: boolean }) { this.orderBy = { col, asc: opts?.ascending !== false }; return this; }
 	limit(n: number) { this.max = n; return this; }
@@ -103,6 +128,15 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 			}
 			rows.push(...incoming);
 			out = incoming;
+		} else if (this.op === "upsert") {
+			out = [];
+			for (const row of Array.isArray(this.payload) ? this.payload : [this.payload as Row]) {
+				const there = rows.find((r) => this.conflict.columns.every((col) => r[col] === row[col]));
+				if (there && this.conflict.keep) continue;
+				const kept = there ? Object.assign(there, row) : { id: randomUUID(), ...row };
+				if (!there) rows.push(kept);
+				out.push(kept);
+			}
 		} else {
 			const matched = rows.filter((r) => this.filters.every((f) => f(r)));
 			if (this.op === "update") for (const r of matched) Object.assign(r, this.payload);

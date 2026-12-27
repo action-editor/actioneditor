@@ -13,15 +13,17 @@
  * the project exists, only if the realm has edits, and only over the version of
  * the template the realm loaded. The order is fixed: the realm claims the start job, that
  * job builds the canvas, and only then may this module write a template. A
- * session that has never been saved is written under the pipeline's name and
- * added as a template group on the pipeline selected in the editor. With
- * nothing selected, the draft joins the account's Unfiled pipeline so these
- * templates stay together. A failed save leaves the realm up.
+ * session that has never been saved is written under its own name (the
+ * pipeline's while it has none) and added as a template group on the pipeline
+ * selected in the editor, whose chosen template stays. With nothing selected,
+ * the draft joins the account's Unfiled pipeline so these templates stay
+ * together. A failed save leaves the realm up.
  */
 
 import {
 	draftTemplateName,
 	IDLE_HIBERNATE_MS,
+	ownProjectName,
 } from "@/lib/mcp/editor-session-lifecycle";
 import { getDeviceId } from "@/lib/clip/claim";
 import { TemplateChangedError } from "@/lib/template/version";
@@ -133,11 +135,15 @@ async function saveRecoveryCopy(title: string): Promise<string> {
 			import("./mcp-editor-ops"),
 		]);
 	const pipelineId = await unfiledPipelineId();
-	const saved = await editorSaveTemplate(buildFullEditorContext(), {
-		name: recoveryCopyName(title),
-		asNew: true,
-		...(pipelineId ? { pipelineId } : {}),
-	});
+	const saved = await editorSaveTemplate(
+		buildFullEditorContext(),
+		{
+			name: recoveryCopyName(title),
+			asNew: true,
+			...(pipelineId ? { pipelineId } : {}),
+		},
+		{ keepSelection: true },
+	);
 	return saved.templateId;
 }
 
@@ -291,15 +297,17 @@ const GIVE_UP_JOB_WAIT_MS = 10_000;
 const GIVE_UP_HIBERNATE_TRIES = 4;
 
 /**
- * "Launch", then "Launch 2" once that name is already a template. No pipeline
- * yet falls back to "Untitled" so the session can still be parked.
+ * "Launch", then "Launch 2" once that name is already a template: the name the
+ * edit was given, else its pipeline's. No pipeline yet falls back to "Untitled"
+ * so the session can still be parked.
  */
 async function draftName(pipelineId: string): Promise<string> {
-	const { buildFullEditorContext } = await import(
-		"../editor/generate/controls"
-	);
-	let pipelineName = "Untitled";
-	if (pipelineId) {
+	const [{ buildFullEditorContext }, { useProjectStore }] = await Promise.all([
+		import("../editor/generate/controls"),
+		import("../stores/project-store"),
+	]);
+	let base = ownProjectName(useProjectStore.getState().project.name);
+	if (!base && pipelineId) {
 		try {
 			const res = await fetch("/api/pipeline-configs", {
 				credentials: "include",
@@ -309,8 +317,7 @@ async function draftName(pipelineId: string): Promise<string> {
 					configs?: Array<{ id?: string; name?: string }>;
 				};
 				const hit = (data.configs ?? []).find((c) => c.id === pipelineId);
-				const name = hit?.name?.trim();
-				if (name) pipelineName = name;
+				base = hit?.name?.trim() ?? "";
 			}
 		} catch {
 			// The number still disambiguates; the name falls back to Untitled.
@@ -335,7 +342,7 @@ async function draftName(pipelineId: string): Promise<string> {
 	} catch {
 		taken = [];
 	}
-	return draftTemplateName(pipelineName, taken);
+	return draftTemplateName(base, taken);
 }
 
 type PipelineConfigRow = { id?: string; name?: string };
@@ -373,7 +380,7 @@ async function unfiledPipelineId(): Promise<string | null> {
 /**
  * Save this realm's session and park it. Returns false when the save fails, in
  * which case the caller must keep the realm alive. A session with no template
- * yet is saved first, under the pipeline's name.
+ * yet is saved first, under its own name.
  */
 export async function parkHeldSession(): Promise<boolean> {
 	const held = heldEditorSession();
@@ -459,6 +466,7 @@ export async function parkHeldSession(): Promise<boolean> {
 			const saved = await editorSaveTemplate(
 				buildFullEditorContext(),
 				{ name, pipelineId, asNew: true },
+				{ keepSelection: true },
 			);
 			if (!saved.pipelineId) {
 				throw new Error(

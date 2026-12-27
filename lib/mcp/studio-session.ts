@@ -23,13 +23,15 @@ import {
 
 /**
  * The result goes on a timeline though the call names no edit. editor_animate_image always places its
- * clip; a scene and an interview are kept as files unless the call says `add: true`; a picture is
- * handed back for editor_add_media.
+ * clip; a picture, a scene and an interview are kept as files unless the call says `add: true`. An
+ * edited picture (editor_compose_image, which has no `add`) is handed back for editor_add_media.
  */
 export function studioResultIsPlaced(tool: string, args: Record<string, unknown>): boolean {
 	if (tool === "editor_animate_image") return args.add !== false;
-	return (tool === "editor_animate_scene" || tool === "editor_interview") && args.add === true;
+	return PLACED_WHEN_ASKED.has(tool) && args.add === true;
 }
+
+const PLACED_WHEN_ASKED: ReadonlySet<string> = new Set(["editor_generate_image", "editor_animate_scene", "editor_interview"]);
 
 /**
  * The edit a call that names none is working on: this AI app's own, or the only one, touched in the

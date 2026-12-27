@@ -509,8 +509,9 @@ export async function listMoments(
  * Record where the moments pass stands for these files on their
  * source_vision_index rows. The face/object columns (status, labels, error)
  * are never written: a file whose row exists is updated in place, and a file
- * with no row gets one at status 'none'. user_id is set on every row; an
- * omitted model or pipelineId keeps what an existing row has.
+ * with no row gets one at status 'none', under this user. An existing row stays
+ * with the account that had the file indexed first (index-row.ts); an omitted
+ * model or pipelineId keeps what it has.
  */
 export async function markMomentsStatus(
 	supabase: SupabaseClient,
@@ -530,7 +531,6 @@ export async function markMomentsStatus(
 		if (provider && fileId) files.set(fileKey(provider, fileId), { provider, fileId });
 	}
 	const patch: Record<string, unknown> = {
-		user_id: opts.userId,
 		moments_status: opts.status,
 		moments_error: opts.error ? opts.error.slice(0, 500) : null,
 	};
@@ -539,7 +539,7 @@ export async function markMomentsStatus(
 	const list = [...files.entries()];
 	// File ids go in the URL, and an Included Storage id is a whole bucket path.
 	for (let i = 0; i < list.length; i += FILE_ID_CHUNK) {
-		await markMomentsChunk(supabase, new Map(list.slice(i, i + FILE_ID_CHUNK)), patch);
+		await markMomentsChunk(supabase, opts.userId, new Map(list.slice(i, i + FILE_ID_CHUNK)), patch);
 	}
 }
 
@@ -614,6 +614,7 @@ export async function countMoments(supabase: SupabaseClient, ref: MomentFileRef)
 
 async function markMomentsChunk(
 	supabase: SupabaseClient,
+	userId: string,
 	files: Map<string, { provider: string; fileId: string }>,
 	patch: Record<string, unknown>,
 ): Promise<void> {
@@ -637,6 +638,7 @@ async function markMomentsChunk(
 				missing.map(([, f]) => ({
 					provider: f.provider,
 					provider_file_id: f.fileId,
+					user_id: userId,
 					status: "none",
 					pipeline_id: null,
 					moments_model: null,

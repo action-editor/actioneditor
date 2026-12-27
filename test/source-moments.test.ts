@@ -637,7 +637,7 @@ test("markMomentsStatus never writes the face index status, and creates a missin
 	assert.equal(f1.pipeline_id, "p-old", "an omitted pipelineId keeps the row's");
 	assert.equal(f1.moments_status, "running");
 	assert.equal(f1.moments_model, "qwen3vl-8b");
-	assert.equal(f1.user_id, "u1");
+	assert.equal(f1.user_id, "u-old", "the row stays with who had the file indexed first");
 	assert.equal(f2.status, "none", "a new row starts the face index at none");
 	assert.equal(f2.moments_status, "running");
 	assert.equal(f2.pipeline_id, null);
@@ -681,6 +681,7 @@ test("markMomentsStatus updates a row another writer made after its read", async
 	assert.equal(db.tables.source_vision_index.length, 1);
 	assert.equal(row.status, "running", "the face index run that made the row is not reset");
 	assert.equal(row.moments_status, "running", "the insert was skipped, so the row is updated");
+	assert.equal(row.user_id, "u2");
 	assert.equal(row.moments_model, "m");
 });
 

@@ -45,10 +45,9 @@ export function clipIdeasJobFor(db: SupabaseClient, userId: string, jobId: unkno
 }
 
 function fileOf(row: JobRow): { provider: string; fileId: string } {
-	const args = row.args ?? {};
-	const provider = String(args.provider ?? "");
-	const fileId = String(args.fileId ?? "");
-	if (!provider || !fileId) throw new ClipIdeasJobError("This job names no file.", 400);
+	const { provider, fileId } = row.args ?? {};
+	// Text only, as the check on the job had it (lib/mcp/file-job-reach.ts): a list of one id would read as that id.
+	if (typeof provider !== "string" || typeof fileId !== "string" || !provider || !fileId) throw new ClipIdeasJobError("This job names no file.", 400);
 	return { provider, fileId };
 }
 

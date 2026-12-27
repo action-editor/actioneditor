@@ -4,6 +4,7 @@ import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { memberEmailShown, resolveUserIdentifier, generateInviteToken } from "@/lib/share/members";
 import { listPipelineInvites, type PipelineRole } from "@/lib/pipeline/access";
+import { closeForeignNames } from "@/lib/pipeline/selection-names";
 import {
 	emailTargetOf,
 	invalidShareIdResponse,
@@ -184,6 +185,12 @@ export async function POST(request: AppRequest) {
 	}
 	if (resolved.userId === userId) {
 		return Response.json({ error: "You cannot share a pipeline with yourself" }, { status: 400 });
+	}
+
+	try {
+		await closeForeignNames(supabase, [pipelineId]);
+	} catch (err) {
+		return shareErrorResponse({ message: err instanceof Error ? err.message : String(err) }, "pipeline");
 	}
 
 	const { data: share, error } = await supabase

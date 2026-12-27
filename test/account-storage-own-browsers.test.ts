@@ -74,6 +74,10 @@ function fakeDb(ledger: Array<{ id: string; ref: Record<string, unknown>; url: s
 				q.filters.push([col, "in", v]);
 				return b;
 			},
+			or: (v: string) => {
+				q.filters.push(["or", "or", v]);
+				return b;
+			},
 			limit: () => b,
 			maybeSingle: () => b,
 			update: (v: Record<string, unknown>) => {
@@ -187,10 +191,18 @@ test("Dropbox: a move is Dropbox's own, then references and the ledger follow th
 	assert.equal(moved.renamed["https://app/api/storage/output/tab"], toUrl, "the ledger's address follows");
 	assert.equal(moved.renamed[url({ path: "/AE/Uploads/a.mp4", id: null })], toUrl, "a tab upload's address follows");
 	assert.equal(moved.renamed[url({ path: "/AE/Uploads/a.mp4", id: "id:a" })], toUrl);
-	assert.deepEqual(fake.rewrites[0].old, Object.keys(moved.renamed));
-	assert.equal(fake.updates.length, 1, "only this file's ledger row");
-	assert.deepEqual(fake.updates[0].filters, [["id", "eq", "row-1"]]);
-	assert.deepEqual(fake.updates[0].update, {
+	// Everybody's rows are gone over for the addresses alone: another person's file can have the same path.
+	assert.deepEqual(
+		fake.rewrites[0].old,
+		Object.keys(moved.renamed).filter((name) => name !== "/AE/Uploads/a.mp4"),
+	);
+	const ledger = fake.updates.filter((q) => q.table === "storage_objects");
+	assert.equal(ledger.length, 1, "only this file's ledger row");
+	assert.deepEqual(ledger[0].filters, [["id", "eq", "row-1"]]);
+	const renames = fake.updates.filter((q) => q.table !== "storage_objects");
+	assert.ok(renames.length > 0);
+	for (const q of renames) assert.ok(q.filters.some(([column, , value]) => ["user_id", "owner_id"].includes(column) && value === "u1"), `${q.table}: the mover's own rows`);
+	assert.deepEqual(ledger[0].update, {
 		ref: { path: "/AE/Uploads/trips/a.mp4", id: "id:a", connectionId: "conn-1", provider: "dropbox" },
 		url: toUrl,
 	});

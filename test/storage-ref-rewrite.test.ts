@@ -362,10 +362,10 @@ test("a column storage_ref_columns() does not list is refused; the functions run
 test("the HighLevel move rewrites through the helper, with every pair of the move in one call", () => {
 	const relocate = read("integrations/highlevel/media-relocate.ts");
 	assert.doesNotMatch(relocate, /rpc\("replace_storage_ref"/);
-	// Each part's URLs (the listing's, then any its ledger rows saved) before its id.
+	// Each part's own URLs (the listing's, then any its ledger rows saved) before its id.
 	assert.match(
 		relocate,
-		/rewriteStorageRefs\(\s*supabase,\s*copies\.flatMap\(\(copy\) => \[\s*\[copy\.part\.url, copy\.newUrl\] as const,\s*\.\.\.\(savedUrls\.get\(copy\.part\.id\) \?\? \[\]\)[^\]]*?\.map\(\(saved\) => \[saved, copy\.newUrl\] as const\),\s*\[copy\.part\.id, copy\.newId\] as const,\s*\]\),\s*\{ userId: opts\.userId \},\s*\)/,
+		/rewriteStorageRefs\(\s*supabase,\s*copies\.flatMap\(\(copy\) => \[\s*\.\.\.ownUrls\(copy\.part\)[^\]]*?\.map\(\(url\) => \[url, copy\.newUrl\] as const\),\s*\[copy\.part\.id, copy\.newId\] as const,\s*\]\),\s*\{ userId: opts\.userId \},\s*\)/,
 	);
 	assert.match(relocate, /Moved, but could not update references: \$\{why\}\./);
 	// The helper is server code: no client bundle reaches it except through these.

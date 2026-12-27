@@ -8,6 +8,8 @@
  * 2. Check: a row whose id is already another account's is skipped; a child
  *    row is kept only under a parent this account owns, and only when its id
  *    is free or already one of this account's children.
+ *    A file a pipeline chose that is somebody else's, as in a backup of
+ *    another account, stays on it by its address.
  * 3. Save: one upsert by id. When the batch fails, row by row; a row that
  *    fails on a reference (23503) is tried once more with its `refs` cleared.
  *
@@ -18,6 +20,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ensureAccountLibraryId } from "@/lib/account/library";
 import { type AccountSection, accountSection, isSecretColumn } from "@/lib/account/export/sections";
+import { foreignFileIds, selectionByAddress, withWhoAdded } from "@/lib/pipeline/selection-names";
 import { type ImportBatchResult, type ImportSpec, IMPORT_BATCH_ROWS, importSpec, isRowId } from "./sections";
 
 type Row = Record<string, unknown>;
@@ -114,6 +117,18 @@ export async function importAccountRows(supabase: SupabaseClient, userId: string
 	}
 	result.skipped += rows.length - kept.length;
 	if (!kept.length) return result;
+
+	const settings = spec.settings;
+	if (settings) {
+		const chosen = kept.flatMap((r) => Object.values((r[settings] as { selectedFiles?: object } | null)?.selectedFiles ?? {}));
+		const foreign = await foreignFileIds(supabase, { userId, prevSettings: {}, nextSettings: { selectedFiles: chosen } });
+		kept = kept.map((r) => {
+			const own = selectionByAddress(r[settings], foreign) as { selectedFiles?: Record<string, unknown> } | null | undefined;
+			if (!own?.selectedFiles || typeof own.selectedFiles !== "object") return { ...r, [settings]: own };
+			// Who put a file there is ours to say, not the file's.
+			return { ...r, [settings]: { ...own, selectedFiles: withWhoAdded(own.selectedFiles, {}, null) } };
+		});
+	}
 
 	const { error } = await supabase.from(section.table).upsert(kept, { onConflict: "id" });
 	if (!error) {

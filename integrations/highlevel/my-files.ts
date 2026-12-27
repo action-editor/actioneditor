@@ -164,20 +164,15 @@ export const highLevelMyFiles: AccountMyFiles = {
 		// An empty folder id means this user's folder, not the shared location root.
 		const toFolderId = sharedStorageDestination(target.folder_id, opts.toFolderId);
 		const fromFolderId = sharedStorageDestination(target.folder_id, opts.fromFolderId);
-		const scope = sharedFolderScope(userId);
-		if (toFolderId !== target.folder_id) {
-			const destOk = await folderInTreeThroughIndex({ supabase, scope, token, rootFolderId: target.folder_id, folderId: toFolderId });
-			if (!destOk) throw new MyFilesError(403, "That folder is not in your files");
+		// The folder it is in as well: every part listed there is taken to be this person's (media-relocate.ts).
+		for (const folderId of new Set([toFolderId, fromFolderId])) {
+			if (folderId !== target.folder_id && !(await inOwnTree(userId, target, { folderId }))) {
+				throw new MyFilesError(403, "That folder is not in your files");
+			}
 		}
-		const fileOk = await fileInTreeThroughIndex({
-			supabase,
-			scope,
-			token,
-			rootFolderId: target.folder_id,
-			fileId: opts.id,
-			currentFolderId: opts.fromFolderId,
-		});
-		if (!fileOk) throw new MyFilesError(403, "That file is not in your files");
+		if (!(await inOwnTree(userId, target, { fileId: opts.id, currentFolderId: opts.fromFolderId }))) {
+			throw new MyFilesError(403, "That file is not in your files");
+		}
 
 		if (toFolderId === fromFolderId) {
 			return { id: opts.id, folderId: toFolderId, movedIds: [], renamed: {}, referencesUpdated: 0 };
@@ -188,7 +183,6 @@ export const highLevelMyFiles: AccountMyFiles = {
 			target: { token, locationId: target.location_id, fromFolderId, toFolderId },
 			mediaId: opts.id,
 			name: opts.name,
-			url: opts.url,
 			provider: "SharedStorage",
 		});
 		// The file has a new id and folder; our index is behind until a listing.

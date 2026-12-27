@@ -38,7 +38,9 @@ export const KOKORO_VOICE_IDS = [
 
 /**
  * @param {{ origin: string, assets?: string, wasmPaths: string | { mjs: string, wasm: string }, onProgress?: (ev: unknown) => void }} opts
- *   `assets`: where Transformers.js and the speech data are when that is not `origin`.
+ *   `assets`: where Transformers.js and the speech dictionaries are when that is not `origin`.
+ *   The pronunciation rules are this app's own code, so they come from `origin` with it: a stored
+ *   copy stays in browsers for a year, and a fix to them would reach nobody who has used a voice.
  */
 export function createKokoroEngine(opts) {
 	const origin = opts.origin;
@@ -48,7 +50,7 @@ export function createKokoroEngine(opts) {
 	const voices = new Map();
 
 	function loadG2P() {
-		g2p ??= import(`${assets}/generated/speech-g2p/speech-g2p.js`).then((mod) => ({
+		g2p ??= import(`${origin}/generated/speech-g2p/speech-g2p.js`).then((mod) => ({
 			mod,
 			phonemizer: mod.createBrowserPhonemizer(`${assets}/generated/speech-g2p/`),
 		}));

@@ -17,10 +17,11 @@
  *   (b) their own My Files: the HighLevel subtree (`listOwnSharedStorageFiles`),
  *       and the library items that are their file's only name, a link kept as it
  *       is, a copy in their own folder or a pasted folder link's file
- *       (LIBRARY_ITEM_SOURCES in lib/media/access.ts);
+ *       (LIBRARY_ITEM_SOURCES in lib/media/named-files.ts);
  *   (c) files they vision- or segment-indexed themselves, while the pipeline
  *       the index was made on is still theirs or shared with them, or the file
- *       is in their My Files.
+ *       is in their My Files. One that is somebody else's all the same is left
+ *       out, as (a) leaves it out (lib/media/named-files.ts).
  *
  * A HighLevel or My Files file carries the address our own listing of it last
  * saw (lib/storage/provider-file-index.ts indexedFileUrls), else the one its
@@ -38,18 +39,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
 	collectSelectedFiles,
-	isLibraryItemId,
-	LIBRARY_ITEM_SOURCES,
 	type listOwnSharedStorageFiles,
 	type listReachableFileRefs,
 	type MediaAccess,
 	normalizeMediaRef,
+	othersAmongNamed,
 	ownSharedStorageListing,
 	type ReachableFile,
 	type ReachableFileRefsListing,
 	reachableFileRefsListing,
 	resolveMediaAccess,
 } from "@/lib/media/access";
+import { isLibraryItemId, LIBRARY_ITEM_SOURCES, type NamedFile } from "@/lib/media/named-files";
 import { McpToolError } from "@/lib/mcp/types";
 import {
 	assertPipelineAccess,
@@ -126,6 +127,7 @@ export interface ReachableDeps {
 	assertPipelineAccess?: typeof assertPipelineAccess;
 	/** The addresses our own listings hold (lib/storage/provider-file-index.ts). */
 	indexedFileUrls?: typeof indexedFileUrls;
+	othersAmongNamed?: typeof othersAmongNamed;
 }
 
 /** Providers whose files our own listings index with their address. */
@@ -173,6 +175,7 @@ export function reachNotSearched(reach: Pick<ReachableSet, "gaps">): string[] {
 export interface FileReachableDeps {
 	resolveMediaAccess?: typeof resolveMediaAccess;
 	getPipelineMembership?: typeof getPipelineMembership;
+	othersAmongNamed?: typeof othersAmongNamed;
 }
 
 type IndexTable = "source_vision_index" | "source_segment_index";
@@ -236,13 +239,13 @@ async function settle<T>(
 
 /**
  * Pipelines the caller owns or that are shared with them (the
- * listReachableFileRefs pattern). `failed` when the shares were not read: the
- * shared pipelines are then missing.
+ * listReachableFileRefs pattern), each with its owner. `failed` when the
+ * shares were not read: the shared pipelines are then missing.
  */
-async function listAccessiblePipelineIds(
+async function listAccessiblePipelines(
 	supabase: SupabaseClient,
 	userId: string,
-): Promise<{ ids: Set<string>; failed?: string }> {
+): Promise<{ owners: Map<string, string>; failed?: string }> {
 	const { data: pipelineShares, error: sharesError } = await supabase
 		.from("pipeline_shares")
 		.select("pipeline_id")
@@ -252,7 +255,7 @@ async function listAccessiblePipelineIds(
 		.filter(Boolean);
 	const { data: pipelines, error } = await supabase
 		.from("pipeline_configs")
-		.select("id")
+		.select("id, user_id")
 		.or(
 			sharedIds.length > 0
 				? `user_id.eq.${userId},id.in.(${sharedIds.join(",")})`
@@ -260,7 +263,7 @@ async function listAccessiblePipelineIds(
 		);
 	if (error) throw new Error(`pipeline_configs: ${error.message}`);
 	return {
-		ids: new Set((pipelines ?? []).map((p) => String(p.id))),
+		owners: new Map((pipelines ?? []).map((p) => [String(p.id), textOf(p.user_id)])),
 		...(sharesError ? { failed: `pipeline_shares: ${sharesError.message}` } : {}),
 	};
 }
@@ -348,17 +351,17 @@ async function listLibraryItemFiles(
 }
 
 /**
- * Source (c) before its rule is applied: the rows, and the pipelines that
- * make one count. `failed` when the pipelines shared with the caller were not
+ * Source (c) before its rule is applied: the rows, and the pipelines (with
+ * their owners) that make one count. `failed` when the pipelines shared with the caller were not
  * read, so rows indexed on them are left out.
  */
 async function listIndexedFiles(
 	supabase: SupabaseClient,
 	userId: string,
 	only: string[] | null,
-): Promise<{ rows: IndexedRow[]; pipelineIds: Set<string>; capped: boolean; failed?: string }> {
+): Promise<{ rows: IndexedRow[]; pipelines: Map<string, string>; capped: boolean; failed?: string }> {
 	const [pipelines, vision, segment] = await Promise.all([
-		listAccessiblePipelineIds(supabase, userId),
+		listAccessiblePipelines(supabase, userId),
 		listIndexRows(
 			supabase,
 			"source_vision_index",
@@ -376,7 +379,7 @@ async function listIndexedFiles(
 	]);
 	return {
 		rows: [...vision.rows, ...segment.rows],
-		pipelineIds: pipelines.ids,
+		pipelines: pipelines.owners,
 		capped: vision.capped || segment.capped,
 		...(pipelines.failed ? { failed: pipelines.failed } : {}),
 	};
@@ -511,7 +514,7 @@ export async function listReachableKeys(
 		),
 		settle("indexed files", "indexed", gaps, () => listIndexedFiles(supabase, userId, onlyList), {
 			rows: [] as IndexedRow[],
-			pipelineIds: new Set<string>(),
+			pipelines: new Map<string, string>(),
 			capped: false,
 		}),
 	]);
@@ -612,13 +615,29 @@ export async function listReachableKeys(
 	// (c) what they indexed, on a pipeline they can still open or in their own
 	// My Files.
 	adding = "indexed";
-	for (const row of indexed.rows) {
-		if (!row.provider || !row.fileId) continue;
-		const onTheirPipeline =
-			row.pipelineId !== null && indexed.pipelineIds.has(row.pipelineId);
-		const inTheirFiles =
-			row.provider === "SharedStorage" && ownIds.has(row.fileId);
-		if (!onTheirPipeline && !inTheirFiles) continue;
+	const theirs = indexed.rows.filter(
+		(row) =>
+			!!row.provider &&
+			!!row.fileId &&
+			((row.pipelineId !== null && indexed.pipelines.has(row.pipelineId)) ||
+				(row.provider === "SharedStorage" && ownIds.has(row.fileId))),
+	);
+	// Whatever is in the set already was asked there; an index row alone only says they named the file once.
+	const named = theirs
+		.filter((row) => !keys.has(reachableKeyOf(row.provider, row.fileId)) && (!only || only.has(row.fileId)))
+		.map((row): NamedFile => ({ fileId: row.fileId, accounts: [indexed.pipelines.get(row.pipelineId ?? "") ?? ""], pipelineIds: [row.pipelineId ?? ""] }));
+	const others =
+		named.length > 0
+			? await settle(
+					"whose the indexed files are",
+					"indexed",
+					gaps,
+					() => (deps.othersAmongNamed ?? othersAmongNamed)(supabase, userId, named),
+					new Set(named.map((file) => file.fileId)),
+				)
+			: new Set<string>();
+	for (const row of theirs) {
+		if (others.has(row.fileId)) continue;
 		add(
 			keyOf({
 				provider: row.provider,
@@ -676,14 +695,15 @@ function viaOfAccess(access: MediaAccess): ReachableVia {
 
 /**
  * Rule (c) for one file: the caller indexed it on a pipeline they can still
- * open. (The My Files half of the rule is already `resolveMediaAccess`'s.)
+ * open, and it is not somebody else's all the same. (The My Files half of the
+ * rule is already `resolveMediaAccess`'s.)
  */
 async function indexedByCaller(
 	supabase: SupabaseClient,
 	userId: string,
 	provider: string,
 	fileId: string,
-	membership: typeof getPipelineMembership,
+	deps: FileReachableDeps,
 ): Promise<boolean> {
 	const [vision, segment] = await Promise.all(
 		(["source_vision_index", "source_segment_index"] as const).map((table) =>
@@ -699,10 +719,12 @@ async function indexedByCaller(
 		const id = textOf(row?.pipeline_id);
 		if (id) pipelineIds.add(id);
 	}
+	const named: NamedFile[] = [];
 	for (const pipelineId of pipelineIds) {
-		if (await membership(supabase, pipelineId, userId)) return true;
+		const member = await (deps.getPipelineMembership ?? getPipelineMembership)(supabase, pipelineId, userId);
+		if (member) named.push({ fileId, accounts: [member.ownerId], pipelineIds: [pipelineId] });
 	}
-	return false;
+	return named.length > 0 && !(await (deps.othersAmongNamed ?? othersAmongNamed)(supabase, userId, named)).has(fileId);
 }
 
 /**
@@ -737,7 +759,7 @@ export async function assertFileReachable(
 			userId,
 			n.provider,
 			n.fileId,
-			deps.getPipelineMembership ?? getPipelineMembership,
+			deps,
 		).catch((err: unknown) => {
 			console.warn("[media-search] index ownership check failed:", err);
 			return false;

@@ -32,7 +32,8 @@
 	// Where the libraries, wasm builds and speech data are: this app's own
 	// address, or the asset origin when the app published one before loading
 	// this file (publishAssetOrigin in lib/storage/asset-url.ts). The worker,
-	// the Kokoro engine and stt-model.js are always this app's own files.
+	// the Kokoro engine, its pronunciation rules and stt-model.js are always
+	// this app's own files.
 	var ASSETS = (typeof global.__AE_ASSET_ORIGIN__ === "string" && global.__AE_ASSET_ORIGIN__) || ORIGIN;
 	/** The Claude artifact (its page carries this manifest): it holds Whisper's processor files only. */
 	function inClaudeArtifact() {
@@ -74,7 +75,7 @@
 		var urls = [
 			WORKER_URL,
 			KOKORO_URL,
-			heavy(G2P_URL),
+			G2P_URL,
 			heavy(TRANSFORMERS_URL),
 			"/cfs-web/stt-model.js",
 			heavy("/lib/transformers/ort-wasm-simd-threaded.wasm"),

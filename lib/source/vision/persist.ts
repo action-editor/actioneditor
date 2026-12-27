@@ -48,6 +48,7 @@ import {
 	isEntityVisionProvider,
 } from "./entity-refs";
 import { type BatchTurn, batchDoneJobFiles, claimBatchFinish, visionBatchOf } from "./batch";
+import { keptByFirst, saveIndexRows } from "./index-row";
 import type {
 	WorkerAppearanceRow,
 	WorkerFaceRow,
@@ -189,8 +190,9 @@ export async function persistVisionIndexResult(opts: {
 	/** The job's id: a face re-index's finish checks its saved faces by it. */
 	jobId?: string | null;
 }): Promise<{ persisted: number; failed: number }> {
-	if (isFaceReindexJob(opts.args)) return finishFaceReindex({ ...opts, inline: true });
-	const files = opts.result.files ?? [];
+	const result = ofTheJob(opts.result, opts.args);
+	if (isFaceReindexJob(opts.args)) return finishFaceReindex({ ...opts, result, inline: true });
+	const files = result.files ?? [];
 	let persisted = 0;
 	let failed = 0;
 	for (const file of files) {
@@ -207,7 +209,7 @@ export async function persistVisionIndexResult(opts: {
 		} catch (e) {
 			failed += 1;
 			const message = e instanceof Error ? e.message : String(e);
-			await opts.supabase.from("source_vision_index").upsert(
+			await saveIndexRows(opts.supabase, "source_vision_index", [
 				{
 					user_id: opts.userId,
 					provider: file.provider,
@@ -216,8 +218,7 @@ export async function persistVisionIndexResult(opts: {
 					status: "failed",
 					error: file.error || message,
 				},
-				{ onConflict: "provider,provider_file_id" },
-			);
+			]);
 		}
 	}
 	const doneKeys = files
@@ -540,7 +541,7 @@ export async function persistVisionIndexChunk(opts: {
 	args?: Record<string, unknown> | null;
 	jobId?: string | null;
 }): Promise<void> {
-	const { supabase, userId, chunk } = opts;
+	const { supabase, chunk } = opts;
 	const provider = String(chunk.provider ?? "").trim();
 	const fileId = String(chunk.fileId ?? "").trim();
 	if (!provider || !fileId) throw new Error("vision chunk needs a file");
@@ -552,6 +553,9 @@ export async function persistVisionIndexChunk(opts: {
 	// Faces whose model is not today's are left out; the rest of the chunk is saved.
 	warnFacesLeftOut({ provider, fileId }, write.facesLeftOut);
 	await storeChunkVectors({ provider, fileId }, write);
+	const [{ user_id: userId }] = await keptByFirst(supabase, "source_vision_index", [
+		{ user_id: opts.userId, provider, provider_file_id: fileId },
+	]);
 	if (visionChunkRpcEnabled()) {
 		// One call and one transaction. On any error the writes below run
 		// instead; they clear the chunk's times first, so a call that committed
@@ -679,6 +683,16 @@ export function jobHoldingFile(
 	return null;
 }
 
+/**
+ * A finished job's result, with only the files the job was given: a runner's
+ * answer says which file each part of it is about. A caller with no job (an
+ * import that has checked its file) passes no args.
+ */
+function ofTheJob(result: WorkerVisionIndexResult, args: Record<string, unknown> | null | undefined): WorkerVisionIndexResult {
+	if (!args || !result.files) return result;
+	return { ...result, files: result.files.filter((f) => jobHoldingFile([{ args }], f.provider, f.fileId)) };
+}
+
 /** Mark a chunked pass done. Rows were already written still-by-still. */
 export async function finishChunkedVisionIndex(opts: {
 	supabase: SupabaseClient;
@@ -692,14 +706,15 @@ export async function finishChunkedVisionIndex(opts: {
 	/** The job's id: a face re-index's finish checks its saved faces by it. */
 	jobId?: string | null;
 }): Promise<{ persisted: number; failed: number }> {
-	if (isFaceReindexJob(opts.args)) return finishFaceReindex({ ...opts, inline: false });
-	const files = opts.result.files ?? [];
+	const result = ofTheJob(opts.result, opts.args);
+	if (isFaceReindexJob(opts.args)) return finishFaceReindex({ ...opts, result, inline: false });
+	const files = result.files ?? [];
 	let persisted = 0;
 	let failed = 0;
 	for (const file of files) {
 		if (file.error) {
 			failed += 1;
-			await opts.supabase.from("source_vision_index").upsert(
+			await saveIndexRows(opts.supabase, "source_vision_index", [
 				{
 					user_id: opts.userId,
 					provider: file.provider,
@@ -708,11 +723,10 @@ export async function finishChunkedVisionIndex(opts: {
 					status: "failed",
 					error: file.error,
 				},
-				{ onConflict: "provider,provider_file_id" },
-			);
+			]);
 			continue;
 		}
-		const { error } = await opts.supabase.from("source_vision_index").upsert(
+		const { error } = await saveIndexRows(opts.supabase, "source_vision_index", [
 			{
 				user_id: opts.userId,
 				provider: file.provider,
@@ -723,8 +737,7 @@ export async function finishChunkedVisionIndex(opts: {
 				indexed_at: new Date().toISOString(),
 				error: null,
 			},
-			{ onConflict: "provider,provider_file_id" },
-		);
+		]);
 		if (error) {
 			failed += 1;
 			continue;
@@ -873,7 +886,7 @@ async function persistOneFile(opts: {
 }): Promise<void> {
 	const { supabase, userId, pipelineId, file } = opts;
 	if (file.error) {
-		await supabase.from("source_vision_index").upsert(
+		await saveIndexRows(supabase, "source_vision_index", [
 			{
 				user_id: userId,
 				provider: file.provider,
@@ -882,8 +895,7 @@ async function persistOneFile(opts: {
 				status: "failed",
 				error: file.error,
 			},
-			{ onConflict: "provider,provider_file_id" },
-		);
+		]);
 		return;
 	}
 
@@ -965,7 +977,7 @@ async function persistOneFile(opts: {
 		);
 	}
 
-	await supabase.from("source_vision_index").upsert(
+	await saveIndexRows(supabase, "source_vision_index", [
 		{
 			user_id: userId,
 			provider: file.provider,
@@ -977,8 +989,7 @@ async function persistOneFile(opts: {
 			indexed_at: new Date().toISOString(),
 			error: null,
 		},
-		{ onConflict: "provider,provider_file_id" },
-	);
+	]);
 	await labelSavedFaces(supabase, file);
 }
 
@@ -1345,7 +1356,9 @@ export async function markVisionRunning(
 	pipelineId?: string | null,
 ): Promise<void> {
 	if (!files.length) return;
-	await supabase.from("source_vision_index").upsert(
+	await saveIndexRows(
+		supabase,
+		"source_vision_index",
 		files.map((f) => ({
 			user_id: userId,
 			provider: f.provider,
@@ -1354,7 +1367,7 @@ export async function markVisionRunning(
 			status: "running",
 			error: null,
 		})),
-		{ onConflict: "provider,provider_file_id" },
+		{ starts: true },
 	);
 }
 

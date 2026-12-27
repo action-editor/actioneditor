@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { autoMediaAnalysisOn } from "@/lib/media/auto-analysis";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { othersFiles } from "@/lib/media/access";
 import { parseManifest } from "@/lib/bulk-generate/source-parts";
 import { clearFilePeople } from "@/lib/source/store/people";
 import { queueMachineWait } from "@/lib/fleet/lane-liveness";
@@ -312,11 +313,14 @@ async function momentsToQueue(
 /**
  * A split upload is listed as part 1, and each part indexes as its own file, so
  * a press on it means every part (lib/bulk-generate/source-parts.ts). A file
- * with no manifest, or a manifest that cannot be read, stands for itself.
+ * with no manifest, or a manifest that cannot be read, stands for itself. The
+ * manifest is what a browser sent, so a part that is somebody else's file
+ * (lib/media/named-files.ts) is left out.
  */
 export async function withSplitParts(
 	supabase: SupabaseClient,
 	files: SourceVisionFileRef[],
+	userId: string,
 ): Promise<SourceVisionFileRef[]> {
 	try {
 		const { data, error } = await supabase
@@ -346,7 +350,10 @@ export async function withSplitParts(
 				});
 			}
 		}
-		return out;
+		const parts = out.filter((f) => !files.includes(f)).map((f) => f.fileId);
+		if (parts.length === 0) return out;
+		const others = await othersFiles(supabase, userId, parts);
+		return out.filter((f) => files.includes(f) || !others.has(f.fileId));
 	} catch {
 		return files;
 	}
@@ -662,7 +669,7 @@ async function enqueueIndexJobs(opts: EnqueueVisionOptions): Promise<EnqueueVisi
 		}
 	}
 
-	const visual = await withSplitParts(opts.supabase, asked);
+	const visual = await withSplitParts(opts.supabase, asked, opts.userId);
 	const withUrl = visual.filter((f) => String(f.url ?? "").trim());
 	if (!withUrl.length) {
 		return {

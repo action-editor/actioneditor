@@ -465,6 +465,25 @@ test("assignSavedTemplate makes a new group and leaves Default empty", async () 
 	assert.equal(other.bulk.groups?.length, (first.bulk.groups?.length ?? 0) + 1);
 });
 
+test("an edit put away by itself joins its pipeline without becoming what a generate renders", async () => {
+	const { assignSavedTemplate } = await import("../lib/bulk-generate/assign-saved-template");
+	const chosen = assignSavedTemplate(undefined, { templateId: "tpl_chosen", name: "Launch", ratioId: "9:16" });
+	const draft = { templateId: "tpl_draft", name: "My edit", ratioId: "9:16", keepSelection: true };
+
+	const joined = assignSavedTemplate(chosen.bulk, draft);
+	assert.deepEqual([joined.action, joined.group.name, joined.selected], ["new-group", "My edit", false]);
+	assert.ok(joined.bulk.groups?.some((g) => g.id === joined.groupId), "it is on the pipeline");
+	assert.equal(joined.bulk.selectedGroupId, chosen.groupId, "the chosen template stays");
+	// Put away again: already there, and still not the chosen one.
+	const again = assignSavedTemplate(joined.bulk, draft);
+	assert.deepEqual([again.action, again.selected, again.bulk.selectedGroupId], ["unchanged", false, chosen.groupId]);
+	// Saved on purpose, it is chosen as before.
+	assert.equal(assignSavedTemplate(joined.bulk, { ...draft, keepSelection: false }).bulk.selectedGroupId, joined.groupId);
+	// A pipeline that has nothing to render yet takes the draft, so it is not left empty.
+	const first = assignSavedTemplate(undefined, draft);
+	assert.deepEqual([first.selected, first.bulk.selectedGroupId], [true, first.groupId]);
+});
+
 test("slotTemplateName and picker meta distinguish groups that share a stored name", async () => {
 	const {
 		slotTemplateName,

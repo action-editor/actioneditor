@@ -14,7 +14,8 @@
  *     that reads the file's transcript (lib/transcript/write-reach.ts).
  *   - A storage_objects row as reach to a My Files file
  *     (lib/media/access.ts reachesSharedStorageFile): its media id is the
- *     browser's word, so it proves nothing.
+ *     browser's word, so it does not open somebody else's file
+ *     (lib/media/named-files.ts, test/named-files.test.ts).
  *
  *   pnpm exec tsx --test test/source-split-parts-reach.test.ts
  */
@@ -219,7 +220,7 @@ test("the HighLevel provider's listing files under the location's own index; a w
 
 // ─── 2. A claim with no reach ────────────────────────────────────────────────
 
-function verdictDeps(o: { readable?: string[]; holds?: boolean } = {}) {
+function verdictDeps(o: { readable?: string[]; holds?: boolean; others?: string[] } = {}) {
 	const asked: string[] = [];
 	const deps: TranscriptWriteDeps = {
 		readable: async (fileIds, sourceId) => {
@@ -229,6 +230,10 @@ function verdictDeps(o: { readable?: string[]; holds?: boolean } = {}) {
 		holdsSource: async () => {
 			asked.push("holdsSource");
 			return o.holds ?? false;
+		},
+		othersOf: async (fileIds) => {
+			asked.push(`othersOf ${fileIds.join(",")}`);
+			return new Set(fileIds.filter((id) => (o.others ?? []).includes(id)));
 		},
 	};
 	return { deps, asked };
@@ -246,11 +251,21 @@ const ownUpload = manifestOf(["m-1", "m-2"], [0, 600]);
 const rechunk = manifestOf(["m-1.part1of2", "m-1.part2of2"], [0, 600]);
 
 test("a transcript row is claimed only with the reach that reads it; another account's row keeps its own upload's manifest", async () => {
-	// The claimant's own row: nothing is read, whatever it carries.
-	for (const parts of [undefined, ownUpload]) {
+	// The claimant's own row: nothing is asked of the file, only of the other parts a manifest names.
+	for (const [parts, expected] of [
+		[undefined, []],
+		[null, []],
+		[ownUpload, ["othersOf m-2"]],
+		[ownUpload.parts, ["othersOf m-2"]],
+	] as const) {
 		const { deps, asked } = verdictDeps();
 		assert.deepEqual(await transcriptWriteVerdict(writeOf({ claimedBy: U, parts }), deps), { ok: true, reach: "own row" });
-		assert.deepEqual(asked, []);
+		assert.deepEqual(asked, expected);
+	}
+	// A manifest that names somebody else's file is nobody's to write, on a row of their own either.
+	for (const write of [{ claimedBy: U, parts: ownUpload }, { claimedBy: U, parts: { parts: [{ fileId: "m-1" }, { fileId: ["m-2"] }] } }, { parts: ownUpload }, { claimedBy: V, parts: manifestOf(["m-1.part1of2", "m-2"], [0, 600]) }]) {
+		const { deps } = verdictDeps({ readable: ["m-1"], others: ["m-2"] });
+		assert.deepEqual(await transcriptWriteVerdict(writeOf(write), deps), { ok: false, status: 404, error: "File not found" });
 	}
 
 	// A stranger claiming a new row, or one never claimed, of a file it cannot read: refused, its manifest too.
@@ -271,7 +286,7 @@ test("a transcript row is claimed only with the reach that reads it; another acc
 	]) {
 		const { deps, asked } = verdictDeps();
 		assert.deepEqual(await transcriptWriteVerdict(writeOf({ provider, fileId, parts: manifestOf([fileId, `${U}/my-files/b.mp4`], [0, 600]) }), deps), { ok: true, reach: "path" });
-		assert.deepEqual(asked, []);
+		assert.deepEqual(asked, [`othersOf ${U}/my-files/b.mp4`]);
 	}
 	// Included Storage is gone, and "IncludedStorage" here is deliberate: an old row of it is still
 	// claimed only with reach (CLAIMED_WITH_REACH), and its path gives none, the writer's own included.
@@ -287,7 +302,10 @@ test("a transcript row is claimed only with the reach that reads it; another acc
 	for (const provider of [HL]) {
 		const own = verdictDeps({ holds: true });
 		assert.deepEqual(await transcriptWriteVerdict(writeOf({ provider }), own.deps), { ok: true, reach: "own source" });
-		assert.deepEqual(own.asked, ["readable m-1 -", "holdsSource"]);
+		assert.deepEqual(own.asked, ["readable m-1 -", "holdsSource", "othersOf m-1"]);
+		// A location of the writer's own does not make somebody else's file theirs to claim.
+		const others = verdictDeps({ holds: true, others: ["m-1"] });
+		assert.deepEqual(await transcriptWriteVerdict(writeOf({ provider }), others.deps), { ok: false, status: 404, error: "File not found" });
 		const named = verdictDeps({ holds: true });
 		assert.equal((await transcriptWriteVerdict(writeOf({ provider, sourceId: "somebody-elses" }), named.deps)).ok, false);
 		assert.deepEqual(named.asked, ["readable m-1 somebody-elses"]);
@@ -303,11 +321,13 @@ test("a transcript row is claimed only with the reach that reads it; another acc
 		assert.equal((await transcriptWriteVerdict(writeOf({ provider }), deps)).ok, false);
 		assert.ok(!asked.includes("holdsSource"));
 	}
-	// A row keyed by an id of its own making (a URL's hash) is still its first writer's.
+	// A row keyed by an id of its own making (a URL's hash) is still its first writer's, unless the id is a file of somebody else's.
 	for (const provider of ["url", "LocalBrowser"]) {
 		const { deps, asked } = verdictDeps();
 		assert.deepEqual(await transcriptWriteVerdict(writeOf({ provider, fileId: "url-1f2e" }), deps), { ok: true, reach: "first writer" });
-		assert.deepEqual(asked, []);
+		assert.deepEqual(asked, ["othersOf url-1f2e"]);
+		const theirs = verdictDeps({ others: ["m-1"] });
+		assert.deepEqual(await transcriptWriteVerdict(writeOf({ provider }), theirs.deps), { ok: false, status: 404, error: "File not found" });
 	}
 
 	// Another account's row: reach as before (the source it names, never one stood in), and never a manifest of its own upload.
@@ -329,7 +349,7 @@ test("a transcript row is claimed only with the reach that reads it; another acc
 	}
 });
 
-test("the route reads the row, asks the rule before writing, claims only an unclaimed row, and joins as the writer", () => {
+test("the route reads the row, asks the rule before writing, claims an unclaimed row or one of a file in the writer's own folder, and joins as the writer", () => {
 	const route = read("app/api/external-transcripts/route.ts");
 	const patch = route.slice(route.indexOf("export async function PATCH"));
 	const order = [
@@ -338,8 +358,10 @@ test("the route reads the row, asks the rule before writing, claims only an uncl
 		"const verdict = await transcriptWriteVerdict(",
 		"readable: (fileIds, sourceId) => listReadableTranscriptFileIds(supabase, userId, provider, fileIds, sourceId),",
 		"holdsSource: () => holdsProviderSource(supabase, userId, provider),",
+		"othersOf: (fileIds) => othersFiles(supabase, userId, fileIds),",
 		"if (!verdict.ok) {",
 		"if (!existingRow?.created_by) {",
+		'if (standing?.get(providerFileId) === "held") updates.created_by = userId;',
 		".upsert(updates, {",
 		'await identitySplitParts(supabase, { provider, fileId: providerFileId }, parts, { what: "split upload", userId });',
 	].map((s) => patch.indexOf(s));
@@ -414,13 +436,15 @@ function withLedger(model: ReturnType<typeof identityDb>, ledger: Array<Record<s
 			if (table === "storage_objects") return answer(ledger, null);
 			if (table === "provider_file_walks") return answer(null, { message: 'relation "provider_file_walks" does not exist' });
 			if (table === "ghl_locations") return answer(null, null);
+			// Nobody here has a pipeline, or was given a file.
+			if (["pipeline_shares", "media_shares", "pipeline_configs"].includes(table)) return answer([], null);
 			return (model.db as unknown as SupabaseClient).from(table);
 		},
 	} as unknown as SupabaseClient;
 	return { db, reads };
 }
 
-test("with MY_FILES_LEDGER_REACH=0 a storage_objects row is no reach to a My Files file; the person's own folder is; the ledger still counts by default", async () => {
+test("with MY_FILES_LEDGER_REACH=0 a storage_objects row is no reach to a My Files file; the person's own folder is; by default the ledger counts, but not for somebody else's file", async () => {
 	const before = process.env.FILE_INDEX_READ;
 	const ledgerBefore = process.env.MY_FILES_LEDGER_REACH;
 	process.env.FILE_INDEX_READ = "1";
@@ -446,6 +470,8 @@ test("with MY_FILES_LEDGER_REACH=0 a storage_objects row is no reach to a My Fil
 		delete process.env.MY_FILES_LEDGER_REACH;
 		const kept = withLedger(model, [{ id: "so-2", ghl_media_id: "ledger-only", user_id: S }]);
 		assert.equal(await reachesSharedStorageFile(kept.db, S, "ledger-only"), true);
+		// And not for a file our own listing found in V's folder.
+		assert.equal(await reachesSharedStorageFile(withLedger(model, [{ id: "so-3", ghl_media_id: "victim-file", user_id: S }]).db, S, "victim-file"), false);
 	} finally {
 		if (before === undefined) delete process.env.FILE_INDEX_READ;
 		else process.env.FILE_INDEX_READ = before;

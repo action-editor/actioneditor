@@ -77,6 +77,15 @@ test("the move route keeps a My Files file and its destination inside the user's
 	assert.match(check, /deps\.live \?\? isFolderInGhlTree/);
 	assert.match(route, /sharedStorageDestination/);
 	assert.match(route, /relocateGhlMedia/);
+	// Where the file is counts as well as where it goes: every part listed there is taken to be this person's.
+	const move = route.slice(route.indexOf("async move("), route.indexOf("async remove("));
+	assert.match(move, /for \(const folderId of new Set\(\[toFolderId, fromFolderId\]\)\)[\s\S]*?!\(await inOwnTree\([\s\S]*?MyFilesError\(403/);
+	assert.ok(move.indexOf("fileId: opts.id") < move.indexOf("relocateGhlMedia("));
+	const mcp = read("lib/mcp/provider-list.ts");
+	const byTool = mcp.slice(mcp.indexOf("export async function moveProviderFile("));
+	assert.match(byTool, /for \(const folderId of new Set\(\[parentId, fromFolderId\]\)\)[\s\S]*?folderInTreeThroughIndex[\s\S]*?ProviderListError\([^)]*403\)/);
+	// The address of a file is what HighLevel lists, never what was sent with the move.
+	for (const src of [route.slice(route.indexOf("async move(")), read("integrations/highlevel/routes/media/move.ts")]) assert.doesNotMatch(src, /(opts|body)\.url/);
 });
 
 test("a HighLevel move copies, confirms, repoints, then deletes", () => {

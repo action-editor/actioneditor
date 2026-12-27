@@ -19,14 +19,25 @@
  * A split upload moves as a unit: part 1 plus every `.partNofM` sibling named
  * in its manifest.
  *
+ * A move changes what every account saved about a file, and deletes with a
+ * token that, in My Files, opens everybody's folders. The file's id and its
+ * manifest are what a browser sent. So a part is moved only when HighLevel's own
+ * listing has it in the folder the move starts from, which the caller has
+ * checked is the mover's, or our index of the mover's own files has it, and
+ * its address is the one listed there, never one that was sent. A listed
+ * address can still be another file's: an entry made as a link plays from
+ * wherever it was made of. Only one with the file's own id in it, or the one
+ * our record of its upload has, is pointed at the copy.
+ *
  * With SOURCE_IDENTITY_WRITE on, each copy joins its original's file between
  * 2 and 3, and each original's address stops naming it once deleted
  * (lib/source/identity-write.ts).
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { markGhlStorageChanged } from "@/lib/storage/provider-file-index";
+import { ghlIndexScope, indexedFile, markGhlStorageChanged } from "@/lib/storage/provider-file-index";
 import { parseManifest } from "@/lib/bulk-generate/source-parts";
+import { myFilesHeld } from "@/lib/my-files/held";
 import { listGhlFolderChildren as listGhlFolder } from "./media-list";
 import {
 	deleteGhlMediaWithToken as deleteGhlMedia,
@@ -37,6 +48,7 @@ import { identityCopied, identityGone } from "@/lib/source/identity-write";
 import { rekeyMovedFileQuietly } from "@/lib/source/store/rekey";
 import { ghlFileLedgerUrls, moveGhlLedgerRow } from "@/lib/storage/object-ledger";
 import { rewriteStorageRefs, StorageRefRewriteError } from "@/lib/storage/ref-rewrite";
+import { highLevelFileIdFromUrl } from "@/lib/storage/urls";
 import { readUrlBytes, UrlReadError } from "@/lib/util/url-bytes";
 
 /** The HighLevel calls a move makes, under the names of the functions they stand in for (tests). */
@@ -52,10 +64,9 @@ export interface RelocateDeps {
 const MOVE_PART_MAX_BYTES = 512 * 1024 * 1024;
 
 /**
- * One part's bytes. A part HighLevel does not list is read from the address
- * the caller sent, so every read is a user's address: HighLevel's CDN is
- * public, and nothing but a public address is asked, each redirect checked
- * (lib/util/url-bytes.ts).
+ * One part's bytes, from the address HighLevel lists it at: a hosted import is
+ * listed at whatever address it was imported from, so nothing but a public one
+ * is asked, each redirect checked (lib/util/url-bytes.ts).
  */
 async function readPartBytes(url: string): Promise<ArrayBuffer> {
 	return (await readUrlBytes(url, { cap: MOVE_PART_MAX_BYTES, timeoutMs: 240_000 })).bytes;
@@ -64,7 +75,10 @@ async function readPartBytes(url: string): Promise<ArrayBuffer> {
 export interface RelocateTarget {
 	token: string;
 	locationId: string;
-	/** Where the file is now. Empty is the location root. */
+	/**
+	 * Where the file is now: a folder the mover may move files out of. A file
+	 * listed in it is taken to be theirs. Empty is the location root.
+	 */
 	fromFolderId: string;
 	/** Where it goes. Empty is the location root. */
 	toFolderId: string;
@@ -106,7 +120,8 @@ async function findListed(
 	// Only an exact id in this folder is used, and nothing is shown to anyone.
 	// Once a name has been deleted, HighLevel's search stops finding new files
 	// with that name (a move back to where a file just left), so a miss falls
-	// back to listing the whole folder.
+	// back to listing the whole folder. There a row that names no folder is in
+	// the one listed: HighLevel leaves it out of some (media-list.ts).
 	for (const query of [name, undefined]) {
 		const listed = await listGhlFolderChildren({
 			token: target.token,
@@ -116,11 +131,29 @@ async function findListed(
 			kinds: ["file"],
 		});
 		const hit = listed.items.find(
-			(item) => item.id === id && (item.parentId ?? "") === folderId,
+			(item) => item.id === id && ((item.parentId ?? "") === folderId || (!query && item.parentId == null)),
 		);
 		if (hit?.url) return { url: hit.url, contentType: hit.contentType };
 	}
 	return null;
+}
+
+/**
+ * A file that is not in the folder the move starts from (a hidden part can be
+ * in another, and an AI app may not say which), as our own listings last saw
+ * it: in the mover's own My Files folder, or in this location of theirs.
+ */
+async function findIndexed(
+	supabase: SupabaseClient,
+	userId: string,
+	locationId: string,
+	id: string,
+): Promise<{ url: string; contentType: string } | null> {
+	const scope = ghlIndexScope(userId, locationId);
+	// A row under a person's id alone does not say whose folder the file is in.
+	if (scope.provider === "SharedStorage" && !(await myFilesHeld(supabase, userId, [id])).has(id)) return null;
+	const file = await indexedFile(supabase, scope, id);
+	return file?.url ? { url: file.url, contentType: file.contentType } : null;
 }
 
 /** The manifest HighLevel parts were registered under, keyed by part 1's id. */
@@ -155,8 +188,6 @@ export async function relocateGhlMedia(opts: {
 	mediaId: string;
 	/** The name the user sees (part 1's). */
 	name: string;
-	/** Part 1's URL when the caller has it; otherwise read from the listing. */
-	url?: string | null;
 	/**
 	 * The label the file is listed under: "SharedStorage" in My Files,
 	 * "HighLevel" in a location of the user's own. Its identity is kept under
@@ -179,16 +210,11 @@ export async function relocateGhlMedia(opts: {
 	const parts: PartToMove[] = [];
 	for (const id of ids) {
 		const name = movedFileName(opts.name, id, manifest);
-		const known =
-			id === opts.mediaId
-				? opts.url
-				: manifest?.parts.find((p) => p.fileId === id)?.url;
-		const listed = await findListed(target, from, id, name, listGhlFolderChildren);
-		const url = listed?.url || known || "";
-		if (!url) {
-			throw new Error(`Could not find ${name} in that folder to move it`);
-		}
-		parts.push({ id, name, url, contentType: contentTypeFor(name, listed?.contentType ?? "") });
+		const listed =
+			(await findListed(target, from, id, name, listGhlFolderChildren)) ??
+			(await findIndexed(supabase, opts.userId, target.locationId, id));
+		if (!listed) throw new Error(`Could not find ${name} in that folder to move it`);
+		parts.push({ id, name, url: listed.url, contentType: contentTypeFor(name, listed.contentType) });
 	}
 
 	// 1–2. Copy and confirm every part before anything else changes.
@@ -265,7 +291,8 @@ export async function relocateGhlMedia(opts: {
 	// 2026-11-18). The ledger rows found by the media id give it: each saved
 	// address that is not the listing's is a third pair, to the copy's URL. A
 	// URL is the file's own address, so it is rewritten wherever it is saved,
-	// as the listing's is. A ledger that cannot be read leaves the two pairs,
+	// as the listing's is. What a link plays from is not: it goes on playing
+	// for whoever has it. A ledger that cannot be read leaves the two pairs,
 	// and the move goes on.
 	let savedUrls = new Map<string, string[]>();
 	try {
@@ -279,15 +306,19 @@ export async function relocateGhlMedia(opts: {
 			`[ghl-media-move] ${copies.map((copy) => copy.part.id).join(", ")}: ledger not read, so references saved under an upload's own address are not repointed: ${err instanceof Error ? err.message : String(err)}`,
 		);
 	}
+	const ownUrls = (part: PartToMove): string[] => {
+		const saved = savedUrls.get(part.id) ?? [];
+		const listed = highLevelFileIdFromUrl(part.url) === part.id.toLowerCase() ? [part.url] : [];
+		return [...new Set([...listed, ...saved])];
+	};
 	let referencesUpdated = 0;
 	try {
 		const rewrite = await rewriteStorageRefs(
 			supabase,
 			copies.flatMap((copy) => [
-				[copy.part.url, copy.newUrl] as const,
-				...(savedUrls.get(copy.part.id) ?? [])
-					.filter((saved) => saved && saved !== copy.part.url && saved !== copy.newUrl)
-					.map((saved) => [saved, copy.newUrl] as const),
+				...ownUrls(copy.part)
+					.filter((url) => url !== copy.newUrl)
+					.map((url) => [url, copy.newUrl] as const),
 				[copy.part.id, copy.newId] as const,
 			]),
 			{ userId: opts.userId },
@@ -343,7 +374,7 @@ export async function relocateGhlMedia(opts: {
 			{
 				userId: opts.userId,
 				locationId: target.locationId,
-				from: { mediaId: copy.part.id, url: copy.part.url },
+				from: { mediaId: copy.part.id, url: ownUrls(copy.part)[0] ?? "" },
 				to: {
 					mediaId: copy.newId,
 					url: copy.newUrl,

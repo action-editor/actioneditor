@@ -254,6 +254,9 @@ export interface CompiledClip {
 	maskHole?: ZoneRect & { shape?: "rect" | "circle" };
 	/** The clip's own audio is muted (b-roll over a speaker). */
 	muted?: boolean;
+	/** A saved graphic's text style, media volume (1 as recorded) and sound file (lib/template/components/user-kinds.ts). */
+	textStyle?: Record<string, unknown>;
+	volume?: number;
 	/** Plate behind text, as a colour. */
 	plateColor?: string;
 	/** Text drop shadow / stroke for text graphics. */

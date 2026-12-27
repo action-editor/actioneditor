@@ -118,7 +118,8 @@ export async function uploadInput(secrets: ProviderSecrets, file: ProviderInputF
 			method: "PUT",
 			headers,
 			body: file.bytes,
-			redirect: "error",
+			// Not followed: a redirect is no "ok" below. "error" would be the word for it, and the site's host refuses that one.
+			redirect: "manual",
 			signal: AbortSignal.timeout(Math.max(1_000, timeoutMs - (Date.now() - started))),
 		});
 		await res.body?.cancel().catch(() => {});

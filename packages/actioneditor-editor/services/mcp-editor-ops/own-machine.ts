@@ -36,6 +36,7 @@ import {
 	resolveInitImage,
 	uploadLastFrame,
 } from "./image-generation";
+import { placeMediaClip } from "./media";
 
 // ─── The person's own GPU machine (Settings → My GPU) ───────────────────────
 
@@ -320,8 +321,9 @@ export async function editorOpenSavedJob(
 /**
  * editor_generate_image, editor_compose_image or editor_animate_image on the
  * person's own GPU machine, sent from this tab with its key: no plan or credit
- * is involved. Pictures land in the media library; a clip goes on the timeline
- * as editor_animate_image always places it (add: false keeps it in the library).
+ * is involved. Pictures land in the media library, and with `add: true` the
+ * first of them on the timeline too; a clip goes on the timeline as
+ * editor_animate_image always places it (add: false keeps it in the library).
  *
  * A job the page of the person's own cloud machine runs beside its others
  * (studioJobRunsBeside) has no project: a render or an edit may have the page's
@@ -564,14 +566,35 @@ export async function runToolOnMachine(
 			note: "Made on the person's own Hugging Face and saved in their files; no project was open for it. Put it in one with editor_add_media { src: url, sessionId }.",
 		};
 	}
+	const result = { ok: true, ...ranOn, mediaId: stills[0].mediaId, url: stills[0].url, kept: stills };
+	let notPlaced = "";
+	if (args.add === true && stills[0].mediaId) {
+		report({ phase: "adding", message: "Adding the clip to the timeline…", progress: 90 });
+		const history = store.getState().actionHistory;
+		history.beginGroup("Add generated picture");
+		try {
+			const placed = await placeMediaClip(store, args, {
+				kind: "image",
+				mediaId: stills[0].mediaId,
+				start: Math.max(0, num(args.start, 0)),
+				duration: Math.max(0.1, num(args.duration, 5)),
+				trimStart: 0,
+			});
+			markMcpOwnsStore();
+			report({ phase: "done", message: "Clip added", progress: 100 });
+			return { ...result, ...placed, added: true };
+		} catch (err) {
+			// The picture is made and saved: a job that failed here would draw it again.
+			notPlaced = ` It could not be put on the timeline: ${err instanceof Error ? err.message : String(err)}`;
+		} finally {
+			history.endGroup();
+		}
+	}
 	markMcpOwnsStore();
 	report({ phase: "done", message: "In the media library", progress: 100 });
 	return {
-		ok: true,
-		...ranOn,
-		mediaId: stills[0].mediaId,
-		url: stills[0].url,
-		kept: stills,
-		note: "Made on the person's own GPU machine and added to the media library. Put one on the timeline with editor_add_media.",
+		...result,
+		added: false,
+		note: `Made on the person's own GPU machine and added to the media library.${notPlaced} Put one on the timeline with editor_add_media.`,
 	};
 }

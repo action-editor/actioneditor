@@ -233,6 +233,9 @@ export async function resolvePendingPipelineInvites(
 				continue;
 			}
 			const role = invite.role === "editor" ? "editor" : "viewer";
+			// Loaded here: it asks lib/media/access.ts, which reads the pipelines this file guards.
+			const { closeForeignNames } = await import("@/lib/pipeline/selection-names");
+			await closeForeignNames(supabase, [invite.pipeline_id as string]);
 			await supabase
 				.from("pipeline_shares")
 				.upsert(

@@ -149,6 +149,7 @@ import {
 	shouldPreferContainer,
 	shouldUseContainerFallback,
 } from "./fallback-policy";
+import { assertFileJob } from "./file-job-reach";
 import { ownMachineModelAnswers } from "./own-machine-writing";
 import { isRenderLaneTool } from "./job-queue";
 import { isLlmLongJobTool, LLM_STALE_AFTER_MS } from "./llm-job-tools";
@@ -250,6 +251,8 @@ export interface DispatchOptions {
 	 * goes to a box or the person's machine, and is not looked at again for their Hugging Face.
 	 */
 	meshRouted?: boolean;
+	/** The caller made sure of the file itself (assertFileJob, or a social plan's own editor check). */
+	fileChecked?: boolean;
 }
 
 /** Returned when a long render is still progressing past the hold window. */
@@ -2021,6 +2024,8 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		return runToolOnAccount(opts.tool, account, opts.args ?? {}, { userId: opts.userId, supabase: getServiceSupabase() });
 	}
 	const supabase = getServiceSupabase();
+	// Work that reads or saves what is kept under a file's id: not on somebody else's file (lib/mcp/file-job-reach.ts).
+	if (!opts.fileChecked) await assertFileJob(supabase, opts.userId, opts.tool, opts.args);
 	// A cloned voice or a mesh is never built from a third-party provider's output (lib/media/provenance.ts).
 	await refuseExcludedToolInputs(supabase, opts.userId, opts.tool, opts.args);
 	// A HighLevel workflow's voice, render, transcription or AI media: its scope's own Hugging Face Space,

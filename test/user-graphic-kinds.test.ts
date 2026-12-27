@@ -9,6 +9,8 @@ import { test } from "node:test";
 import {
 	canUseUserKind,
 	fromRow,
+	getUserGraphicKind,
+	listUserGraphicKinds,
 	TEAM_SHARE,
 	toRow,
 	USER_GRAPHIC_KIND_SLUG,
@@ -25,6 +27,7 @@ import {
 	userKindSlug,
 } from "../lib/template/components/user-kinds";
 import { directorGraphicKinds } from "../lib/template/components/graphics-catalog";
+import { fakeTables } from "./helpers/fake-tables";
 
 const SPEC = {
 	enter: "fly-left",
@@ -145,11 +148,87 @@ test("the db row shape round-trips without a database", () => {
 	assert.equal(toRow(dataUrlKind, "u").preview_url, "data:image/png;base64,AAAA");
 });
 
-test("sharing: the owner or the whole team; an old project entry grants nothing", () => {
-	const row = { ownerId: "owner", sharedWith: ["project:p1"] };
-	assert.equal(canUseUserKind(row, "owner"), true);
-	assert.equal(canUseUserKind(row, "other"), false);
-	assert.equal(canUseUserKind({ ownerId: "owner", sharedWith: [TEAM_SHARE] }, "other"), true);
+test("sharing: the owner, or a teammate of theirs; an old project entry grants nothing", () => {
+	const old = { ownerId: "owner", sharedWith: ["project:p1"] };
+	assert.equal(canUseUserKind(old, "owner", []), true);
+	assert.equal(canUseUserKind(old, "mate", ["owner"]), false);
+	const teamWide = { ownerId: "owner", sharedWith: [TEAM_SHARE] };
+	assert.equal(canUseUserKind(teamWide, "mate", ["owner"]), true);
+	assert.equal(canUseUserKind(teamWide, "other", []), false);
+	assert.equal(canUseUserKind({ ownerId: "owner", sharedWith: [] }, "mate", ["owner"]), false, "a private one stays its owner's");
+	assert.equal(canUseUserKind({ ownerId: null, sharedWith: [TEAM_SHARE] }, "other", []), false, "a row without an owner is nobody's");
+});
+
+/** Three accounts: ana and ben are one team, cleo is on her own. Everybody shared a graphic with their team, and ana kept one to herself. */
+function accounts() {
+	const saved = (owner: string, id: string, shared: string[], day: number) => ({
+		...toRow(
+			inferUserKind({ id, name: `${owner}'s ${id}`, now: new Date(Date.UTC(2026, 10, day)), clips: [{ id: "c", kind: "text", text: `By ${owner}`, duration: 2 }] }),
+			owner,
+		),
+		id: `row-${owner}-${id}`,
+		shared_with: shared,
+	});
+	const team = { id: "t1", owner_user_id: "ana", max_seats: 5 };
+	return fakeTables({
+		template_components: [
+			saved("ana", "intro", [TEAM_SHARE], 1),
+			saved("ana", "own", [], 2),
+			saved("ben", "outro", [TEAM_SHARE], 3),
+			saved("cleo", "intro", [TEAM_SHARE], 4),
+		],
+		team_members: [
+			{ team_id: "t1", user_id: "ana", role: "owner", team },
+			{ team_id: "t1", user_id: "ben", role: "member", team },
+		],
+	});
+}
+
+test("a graphic shared team-wide reaches the people on the owner's team, and nobody else", async () => {
+	const db = accounts().client;
+	const names = async (userId: string, owner?: "me" | "shared" | "all") => (await listUserGraphicKinds(db, userId, { owner })).map((k) => k.name);
+	assert.deepEqual(await names("ana"), ["ben's outro", "ana's own", "ana's intro"], "newest first");
+	assert.deepEqual(await names("ana", "me"), ["ana's own", "ana's intro"]);
+	assert.deepEqual(await names("ana", "shared"), ["ben's outro"]);
+	assert.deepEqual(await names("ben"), ["ben's outro", "ana's intro"], "not the one ana kept to herself");
+	assert.deepEqual(await names("cleo"), ["cleo's intro"]);
+	assert.deepEqual(await names("cleo", "shared"), [], "no team, nothing shared");
+});
+
+test("one saved graphic is read with its pieces, the reader's own before a teammate's of the same name", async () => {
+	const db = accounts();
+	const read = (userId: string, id: string) => getUserGraphicKind(db.client, userId, `user_${id}`);
+	assert.deepEqual((await read("ben", "intro"))?.pieces.map((p) => p.text), ["By ana"]);
+	assert.equal(await read("ben", "own"), null);
+	assert.equal(await read("cleo", "outro"), null);
+	assert.equal(await read("ana", "gone"), null);
+	db.tables.template_components.push({ ...db.tables.template_components[2], id: "row-ana-outro", owner_id: "ana", shared_with: [] });
+	assert.equal((await read("ana", "outro"))?.rowId, "row-ana-outro");
+	assert.equal((await read("ben", "outro"))?.rowId, "row-ben-outro");
+});
+
+test("template_component_get answers a saved graphic by its slug, and template_component_share says when nobody else is there", async () => {
+	const { getTool } = await import("../lib/mcp/registry");
+	const db = accounts();
+	const call = (tool: string, userId: string, args: Record<string, unknown>) => {
+		const handler = getTool(tool)?.handler;
+		assert.ok(handler);
+		return handler(args, { userId, supabase: db.client } as never) as Promise<Record<string, unknown>>;
+	};
+	const got = await call("template_component_get", "ben", { id: "user_intro" });
+	assert.deepEqual([got.id, got.kindSlug, got.ratio, got.mine, got.shared], ["row-ana-intro", "user_intro", "9:16", false, true]);
+	const kind = got.kind as Record<string, unknown>;
+	assert.deepEqual([kind.name, (kind.pieces as unknown[]).length], ["ana's intro", 1]);
+	assert.equal("ownerId" in kind || "sharedWith" in kind, false, "whose it is, is said by mine");
+	await assert.rejects(call("template_component_get", "cleo", { id: "user_outro" }), /No saved graphic "user_outro"/);
+
+	const kept = await call("template_component_share", "ana", { slug: "user_own", teamWide: true });
+	assert.deepEqual(kept, { ok: true, slug: "user_own", sharedWith: [TEAM_SHARE], teammates: 1 });
+	const alone = await call("template_component_share", "cleo", { slug: "user_intro", teamWide: true });
+	assert.equal(alone.teammates, 0);
+	assert.match(String(alone.note), /Nobody else sees it yet/);
+	const back = await call("template_component_share", "ana", { slug: "user_own" });
+	assert.deepEqual(back, { ok: true, slug: "user_own", sharedWith: [], teammates: 0 }, "private again, and no note about a team");
 });
 
 test("the Director's enum stays at 40: builtin picks first, then user kinds, oldest unused dropped first", () => {

@@ -5,6 +5,7 @@
 
 import { officeFileToText, officeKindOf } from "@/lib/doc-parse/to-text";
 import { isOwnDocumentAddress } from "@/lib/mcp/create-document";
+import { fileStanding } from "@/lib/media/access";
 import type { SupabaseService } from "@/lib/mcp/types";
 import { discoverFeed, loadFeed } from "@/lib/rss/poll";
 import { readTrustedOrPublicUrlBytes } from "@/lib/util/url-bytes";
@@ -44,6 +45,18 @@ async function readSelectedDocument(url: string): Promise<{ bytes: ArrayBuffer; 
 	return readTrustedOrPublicUrlBytes(url, isOwnDocumentAddress, { cap: PLANNER_DOCUMENT_MAX_BYTES, timeoutMs: 60_000 });
 }
 
+/**
+ * The chosen files a run may use for this person: one that is somebody else's
+ * (lib/media/named-files.ts) is left out, so nothing kept under its id gets into
+ * the run. Throws when that cannot be read.
+ */
+async function filesOfTheirs(supabase: SupabaseService, userId: string | undefined, files: PlannerSourceFile[]): Promise<PlannerSourceFile[]> {
+	const ids = [...new Set(files.map((file) => file.fileId).filter(Boolean))];
+	if (!userId || ids.length === 0) return files;
+	const standing = await fileStanding(supabase, userId, ids);
+	return files.filter((file) => standing.get(file.fileId) !== "others");
+}
+
 export async function gatherPlannerSources(opts: {
 	supabase: SupabaseService;
 	pipelineId: string;
@@ -67,8 +80,9 @@ export async function gatherPlannerSources(opts: {
 			return kind ? officeFileToText(bytes, kind) : "";
 		});
 
-	const footage = opts.selectedFiles.filter(isFootageSource);
-	const docs = opts.selectedFiles.filter(isDocumentSource);
+	const selectedFiles = await filesOfTheirs(opts.supabase, opts.userId, opts.selectedFiles);
+	const footage = selectedFiles.filter(isFootageSource);
+	const docs = selectedFiles.filter(isDocumentSource);
 	const blocks: PlannerTextBlock[] = [];
 	const ocrCandidates: PlannerSourceFile[] = [];
 
@@ -164,7 +178,7 @@ export async function gatherPlannerSources(opts: {
 		const websiteBlocks = await loadWebsiteBlocks(
 			opts.supabase,
 			opts.pipelineId,
-			new Set(opts.selectedFiles.map((file) => file.fileId)),
+			new Set(selectedFiles.map((file) => file.fileId)),
 		);
 		blocks.push(...websiteBlocks);
 		websiteChecked = true;
@@ -172,7 +186,7 @@ export async function gatherPlannerSources(opts: {
 		websiteError = e instanceof Error ? e.message : String(e);
 	}
 
-	const photoFiles: PhotoFile[] = opts.selectedFiles
+	const photoFiles: PhotoFile[] = selectedFiles
 		.filter(isImageSource)
 		.filter((f): f is PhotoFile => !!f.url);
 	const kitImages = photoFiles.map((f) => f.url);

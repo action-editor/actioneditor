@@ -60,6 +60,7 @@ async function resolveOwnerUrl(
 		.select("url")
 		.eq("source", "ghl")
 		.eq("source_id", file.file_id)
+		.eq("user_id", file.owner_id)
 		.limit(1)
 		.maybeSingle();
 	if (projectItem?.url) return projectItem.url as string;

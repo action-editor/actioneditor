@@ -10,10 +10,11 @@
  * the shadow still come from the compile.
  */
 
+import type { TextStyle } from "@actioneditor/core";
 import { getEditorHost } from "@/packages/editor-host";
 import { getGraphicKind } from "@/lib/template/components/graphics-catalog";
 import { compileGraphic } from "@/lib/template/components/graphics-recipes";
-import { LEAD_IN_SEC, snapToBeat } from "@/lib/template/components/motion";
+import { LEAD_IN_SEC, restZone, snapToBeat } from "@/lib/template/components/motion";
 import type { CompiledClip } from "@/lib/template/components/types";
 import {
 	isUserKindSlug,
@@ -118,7 +119,8 @@ async function placeMedia(
 					scale: { x: 1, y: 1 },
 					opacity: 1,
 				} as never);
-				if (piece.muted) useProjectStore.getState().setClipVolume(clipId, 0);
+				const volume = piece.muted ? 0 : piece.volume;
+				if (volume !== undefined) useProjectStore.getState().setClipVolume(clipId, volume);
 				if (piece.rotate3d) useProjectStore.getState().updateClipRotate3D(clipId, piece.rotate3d);
 				return clipId;
 			}
@@ -207,14 +209,18 @@ async function placeLottie(piece: CompiledClip, trackId: string, start: number, 
 
 function placeText(piece: CompiledClip, trackId: string, start: number): string | null {
 	const s = useProjectStore.getState();
-	const align = piece.textAlign ?? "center";
-	const box = textBox(piece, align, s.project.settings.width);
+	const { width: W, height: H } = s.project.settings;
+	const kept = (piece.textStyle ?? {}) as Partial<TextStyle>;
+	const align = kept.textAlign ?? piece.textAlign ?? "center";
+	const box = textBox(piece, align === "justify" ? "left" : align, W);
 	const clip = s.createTextClip(trackId, start, piece.text || piece.slotKey, piece.duration, {
 		fontFamily: piece.fontFamily ?? "Inter",
 		fontSize: piece.fontSize ?? 48,
 		fontWeight: (piece.fontWeight ?? 700) as never,
 		color: piece.textColor ?? "#ffffff",
 		textAlign: align,
+		...kept,
+		...(kept.fontSize ? { fontSize: Math.round((kept.fontSize * Math.min(W, H)) / 1080) } : {}),
 		maxWidth: box.maxWidth,
 	});
 	if (!clip) return null;
@@ -254,14 +260,17 @@ async function placeParticle(piece: CompiledClip, hostClipId: string | null, sta
 }
 
 async function placeSound(piece: CompiledClip, start: number, gainOffsetDb: number): Promise<string | null> {
-	if (!piece.sfx) return null;
+	const src = piece.sfx ? `/sfx/${piece.sfx}.wav` : piece.src;
+	if (!src) return null;
 	const trackId = await ensureSfxTrack();
 	if (!trackId) return null;
-	const mediaId = await resolveMedia(`/sfx/${piece.sfx}.wav`, "audio");
+	const mediaId = await resolveMedia(src, "audio");
 	if (!mediaId) return null;
 	const clipId = await addTimelineClip(trackId, mediaId, start);
 	if (!clipId) return null;
-	useProjectStore.getState().setClipVolume(clipId, dbToLinear((piece.gainDb ?? -12) + gainOffsetDb));
+	// A saved graphic's sound: the part of its file it was.
+	if (!piece.sfx) setTimelineClipTiming(clipId, start, piece.duration, piece.trimStart ?? 0);
+	useProjectStore.getState().setClipVolume(clipId, piece.sfx ? dbToLinear((piece.gainDb ?? -12) + gainOffsetDb) : (piece.volume ?? 1));
 	return clipId;
 }
 
@@ -354,56 +363,83 @@ export async function applyMaskHole(piece: CompiledClip, clipId: string, W: numb
 	engine.setFeathering(mask.id, 6);
 }
 
-/** A saved kind, from the guest store or the account's template_components. */
-async function loadUserKind(slug: string): Promise<UserGraphicKind | null> {
+/** A saved kind with its pieces, from the guest store or the account's template_components; throws with the reason it could not be read. */
+async function loadUserKind(slug: string): Promise<UserGraphicKind> {
 	if (!getEditorHost().storage.account) {
 		const { listGuestGraphicKinds } = await import("./save-user-kind");
-		return (await listGuestGraphicKinds()).find((k) => k.slug === slug) ?? null;
+		const kept = (await listGuestGraphicKinds()).find((k) => k.slug === slug);
+		if (!kept) throw new Error(`No saved graphic "${slug}" in this browser.`);
+		return kept;
 	}
+	// template_component_list names the kinds without what they are made of; this asks for the one.
 	const { callComponentTool } = await import("./component-tools");
-	const res = await callComponentTool("template_component_list", { family: "graphic", owner: "all" });
-	if (!res.ok) return null;
-	const kinds = (res.result as { kinds?: unknown[] } | undefined)?.kinds ?? [];
-	for (const raw of kinds) {
-		if ((raw as { slug?: unknown })?.slug !== slug) continue;
-		try {
-			return parseUserGraphicKind(raw);
-		} catch {
-			return null;
-		}
-	}
-	return null;
+	const res = await callComponentTool("template_component_get", { id: slug });
+	if (!res.ok) throw new Error(res.error || `The saved graphic "${slug}" could not be read.`);
+	return parseUserGraphicKind((res.result as { kind?: unknown } | undefined)?.kind);
 }
+
+const PIECE_DRAWN_AS: Record<string, CompiledClip["kind"]> = {
+	text: "text",
+	video: "video",
+	media: "media",
+	image: "media",
+	sound: "sound",
+	svg: "svg",
+	lottie: "lottie",
+	shape: "shape",
+};
 
 /**
  * Replay a saved kind: its pieces are the clips it was made from, with slot
  * keys for the media and text the user swaps. Each piece becomes a compiled
- * piece and goes through the same placement as a catalog kind.
+ * piece and goes through the same placement as a catalog kind. A piece of a
+ * kind nothing here draws is left out.
  */
-function userKindPieces(kind: UserGraphicKind, values: Record<string, string | string[]>): CompiledClip[] {
+function userKindPieces(
+	kind: UserGraphicKind,
+	{ values = {}, motion: asked, durationSec }: Pick<InsertGraphicOptions, "values" | "motion" | "durationSec">,
+): CompiledClip[] {
 	const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-	return kind.pieces.map((piece, i) => {
-		const isMedia = piece.kind === "media" || piece.kind === "video" || piece.kind === "image";
-		const isText = piece.kind === "text";
+	const saved = Math.max(0.5, ...kind.pieces.map((piece) => piece.offsetSec + piece.durationSec));
+	// Another length on screen: every piece comes and goes at its own share of it.
+	const pace = durationSec ? durationSec / saved : 1;
+	return kind.pieces.flatMap((piece, i) => {
+		const drawnAs = PIECE_DRAWN_AS[piece.kind];
+		if (!drawnAs) return [];
+		const isMedia = drawnAs === "media" || drawnAs === "video";
+		const isText = drawnAs === "text";
+		const isSound = drawnAs === "sound";
 		const slotValue = piece.slot ? first(values[piece.slot]) : undefined;
-		const zone = piece.zone ?? { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
-		const motion = piece.motion && piece.motion !== "custom" ? piece.motion : kind.defaultMotion;
+		const own = piece.motion && piece.motion !== "custom" ? piece.motion : kind.defaultMotion;
+		const motion = { ...own, ...asked };
+		// Where it was; an older one, or a resting place asked for, goes where the motion rests.
+		const rest = asked?.rest ?? (piece.zone ? undefined : own.rest);
 		return {
 			id: `${kind.slug}_${i}`,
-			trackHint: isText ? "text" : piece.kind === "video" ? "video" : isMedia ? "image" : "graphics",
+			trackHint: isText ? "text" : isSound ? "sfx" : drawnAs === "video" ? "video" : isMedia ? "image" : "graphics",
 			slotKey: piece.slot ?? `PIECE_${i + 1}`,
 			mergeKey: "",
-			start: piece.offsetSec,
-			duration: Math.max(0.4, piece.durationSec),
-			zone,
-			kind: isText ? "text" : piece.kind === "video" ? "video" : isMedia ? "media" : piece.kind === "svg" ? "svg" : piece.kind === "lottie" ? "lottie" : "shape",
+			start: piece.offsetSec * pace,
+			// A sound keeps its own length.
+			duration: Math.max(0.4, piece.durationSec * (isSound ? 1 : pace)),
+			zone: rest ? restZone(rest, canvasRatioFromProject(), captionsShown()) : (piece.zone ?? { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }),
+			kind: drawnAs,
 			graphicKind: kind.slug,
-			...(isText ? { text: slotValue ?? piece.text ?? "" } : {}),
-			...(isMedia ? { src: slotValue ?? piece.src } : {}),
-			...(!isMedia && !isText && piece.src ? { src: piece.src, svg: piece.src.includes("<svg") ? piece.src : undefined } : {}),
-			...(motion ? { motion } : {}),
-		} as CompiledClip;
+			...(isText ? { text: slotValue ?? piece.text ?? "", textStyle: piece.style } : {}),
+			// Another file in its place plays from its own start.
+			...(isMedia ? { src: slotValue ?? piece.src, trimStart: slotValue ? 0 : piece.trimStart, volume: piece.volume } : {}),
+			...(isSound ? { src: piece.src, trimStart: piece.trimStart, volume: piece.volume } : {}),
+			...(!isMedia && !isText && !isSound && piece.src ? { src: piece.src, svg: piece.src.includes("<svg") ? piece.src : undefined } : {}),
+			// Saved standing still, it comes back standing still.
+			...(Object.keys(motion).length ? { motion } : {}),
+		} satisfies CompiledClip;
 	});
+}
+
+/** Captions on the timeline: a graphic keeps clear of their band. */
+function captionsShown(): boolean {
+	const { timeline } = useProjectStore.getState().project;
+	return (timeline.subtitles?.length ?? 0) > 0 || timeline.tracks.some((t) => t.type === "captions");
 }
 
 export async function insertGraphic(opts: InsertGraphicOptions): Promise<InsertGraphicResult> {
@@ -420,16 +456,13 @@ export async function insertGraphic(opts: InsertGraphicOptions): Promise<InsertG
 	const beats = settings.snapToBeat ? timelineBeats() : [];
 	const brand = usePipelineBrandGuideStore.getState().effective ?? null;
 	const values = opts.values && Object.keys(opts.values).length > 0 ? opts.values : placeholderValues(kind);
-	const captionBand =
-		(useProjectStore.getState().project.timeline.subtitles?.length ?? 0) > 0 ||
-		useProjectStore.getState().project.timeline.tracks.some((t) => t.type === "captions");
 
 	let compiled: ReturnType<typeof compileGraphic>;
 	try {
 		compiled = compileGraphic(
 			{ kind: opts.kind, values, motion: opts.motion, durationSec: opts.durationSec },
 			ratio,
-			{ canvasWidth: W, canvasHeight: H, face, captionBand, look: settings.look, brand, soundsEnabled: settings.soundsEnabled },
+			{ canvasWidth: W, canvasHeight: H, face, captionBand: captionsShown(), look: settings.look, brand, soundsEnabled: settings.soundsEnabled },
 		);
 	} catch (err) {
 		return { ok: false, kind: opts.kind, clipIds: [], clipCount: 0, trackCount: 0, error: err instanceof Error ? err.message : String(err) };
@@ -446,16 +479,20 @@ export async function insertGraphic(opts: InsertGraphicOptions): Promise<InsertG
 }
 
 async function insertUserKind(opts: InsertGraphicOptions): Promise<InsertGraphicResult> {
-	const kind = await loadUserKind(opts.kind);
-	if (!kind) {
-		return { ok: false, kind: opts.kind, clipIds: [], clipCount: 0, trackCount: 0, error: `No saved graphic "${opts.kind}".` };
+	const refused = (error: string): InsertGraphicResult => ({ ok: false, kind: opts.kind, clipIds: [], clipCount: 0, trackCount: 0, error });
+	let kind: UserGraphicKind;
+	try {
+		kind = await loadUserKind(opts.kind);
+	} catch (err) {
+		return refused(err instanceof Error ? err.message : String(err));
 	}
+	const pieces = userKindPieces(kind, opts);
+	if (pieces.length === 0) return refused(`The saved graphic "${kind.name}" holds no clip that can be placed. Save it again from the timeline.`);
 	const settings = getProjectMotionSettings();
 	const { width: W, height: H } = useProjectStore.getState().project.settings;
 	const anchor = Math.max(0, opts.atTime ?? useTimelineStore.getState().playheadPosition ?? 0);
 	const face = opts.face !== undefined ? opts.face : settings.avoidFace ? await faceBoxAt(anchor) : null;
 	const beats = settings.snapToBeat ? timelineBeats() : [];
-	const pieces = userKindPieces(kind, opts.values ?? {});
 	const duration = Math.max(0.5, ...pieces.map((p) => p.start + p.duration));
 	return placePieces(opts, kind.name, pieces, duration, { anchor, beats, face, settings, W, H });
 }
@@ -493,7 +530,8 @@ async function placePieces(
 			const start = base + piece.start;
 			if (piece.kind === "background" || piece.kind === "captions") continue;
 			if (piece.kind === "sound") {
-				if (!settings.soundsEnabled) continue;
+				// The switch is for the sounds a recipe adds; a saved graphic's own sound is part of it.
+				if (piece.sfx && !settings.soundsEnabled) continue;
 				const id = await placeSound(piece, start, 0);
 				if (id) clipIds.push(id);
 				continue;

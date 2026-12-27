@@ -106,8 +106,8 @@ test("a CLIP pass sends the vectors to the store first and keeps a row of times;
 	assert.equal(sent.length, SEGMENT_CLIP_DIM);
 	assert.ok(Math.abs(Math.hypot(...sent) - 1) < 1e-9, "unit length, as searched");
 	const index = calls.find((c) => c.table === "source_segment_index" && c.op === "upsert");
-	assert.equal((index?.payload as Record<string, unknown>).model, CLIP);
-	assert.equal((index?.payload as Record<string, unknown>).status, "done");
+	const [saved] = index?.payload as Array<Record<string, unknown>>;
+	assert.deepEqual([saved.model, saved.status, saved.user_id], [CLIP, "done", "u1"]);
 
 	// A box on an image from before the change names the retired model: nothing
 	// of it is written or deleted, and the file's row says why.
@@ -158,7 +158,7 @@ test("an incremental chunk replaces only its windows and keeps the index row run
 		/turbopuffer/,
 	);
 	assert.equal(refused.calls.length, 0);
-	const running = calls.find((c) => c.table === "source_segment_index" && c.op === "upsert")?.payload as Record<string, unknown>;
+	const [running] = calls.find((c) => c.table === "source_segment_index" && c.op === "upsert")?.payload as Array<Record<string, unknown>>;
 	assert.equal(running.status, "running");
 	assert.equal(running.duration_sec, 64);
 	assert.ok(!calls.some((c) => c.table === "source_segment_embeddings" && c.op === "select"), "no count until the file completes");
@@ -170,7 +170,7 @@ test("an incremental chunk replaces only its windows and keeps the index row run
 		putWindows,
 		chunk: { provider: "Supabase", fileId: "f", durationSec: 64, windows: [window(8)], incremental: true, complete: true },
 	});
-	const doneRow = calls.find((c) => c.table === "source_segment_index" && c.op === "upsert")?.payload as Record<string, unknown>;
+	const [doneRow] = calls.find((c) => c.table === "source_segment_index" && c.op === "upsert")?.payload as Array<Record<string, unknown>>;
 	assert.equal(doneRow.status, "done");
 	assert.equal(doneRow.model, CLIP);
 	assert.equal(typeof doneRow.indexed_at, "string");
@@ -182,7 +182,7 @@ test("an incremental chunk replaces only its windows and keeps the index row run
 		userId: "u1",
 		chunk: { provider: "Supabase", fileId: "g", windows: [], incremental: true, complete: true },
 	});
-	const errorRow = empty.calls.find((c) => c.table === "source_segment_index" && c.op === "upsert")?.payload as Record<string, unknown>;
+	const [errorRow] = empty.calls.find((c) => c.table === "source_segment_index" && c.op === "upsert")?.payload as Array<Record<string, unknown>>;
 	assert.deepEqual([errorRow.status, errorRow.error, errorRow.model], ["error", "no segment windows", null]);
 	assert.ok(!empty.calls.some((c) => c.op === "delete" || c.op === "insert"), "no empty delete or insert");
 });

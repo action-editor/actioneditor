@@ -5,6 +5,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeBulkGenerate } from "@/lib/bulk-generate/types";
+import { listReadableTranscriptFileIds } from "@/lib/media/access";
 import {
 	type ClipRules,
 	type ClipSpanRef,
@@ -47,6 +48,25 @@ export async function loadClipCopyContext(
 	const span = clipSpanForQueueItem(social, idea, item.source_spans);
 	const clip: ClipRules = { rules: pipelineRulesFromSettings(gs) };
 	return { kit, clip, idea, span };
+}
+
+/**
+ * Says of each of these spans whether this account may see the words of its
+ * file. A span is what was saved with the clip, and that can be any file's id.
+ */
+export async function readableSpans(
+	supabase: SupabaseClient,
+	userId: string,
+	spans: ReadonlyArray<Pick<ClipSpanRef, "provider" | "providerFileId">>,
+): Promise<(span: Pick<ClipSpanRef, "provider" | "providerFileId">) => boolean> {
+	const byProvider = new Map<string, Set<string>>();
+	for (const span of spans) byProvider.set(span.provider, (byProvider.get(span.provider) ?? new Set<string>()).add(span.providerFileId));
+	const readable = new Map(
+		await Promise.all(
+			[...byProvider].map(async ([provider, ids]) => [provider, await listReadableTranscriptFileIds(supabase, userId, provider, [...ids])] as const),
+		),
+	);
+	return (span) => readable.get(span.provider)?.has(span.providerFileId) === true;
 }
 
 /** The source transcript between the span's times, or "". */

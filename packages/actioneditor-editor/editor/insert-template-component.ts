@@ -350,10 +350,11 @@ export async function insertTemplateComponent(opts: {
 	clipCount: number;
 	trackCount: number;
 	kind: string;
+	error?: string;
 }> {
 	const kind = getKind(opts.kind);
 	if (!kind) {
-		return { ok: false, clipCount: 0, trackCount: 0, kind: opts.kind };
+		return { ok: false, clipCount: 0, trackCount: 0, kind: opts.kind, error: `Unknown kind "${opts.kind}". template_component_list names the kinds there are.` };
 	}
 
 	const playhead =

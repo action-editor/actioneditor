@@ -387,13 +387,30 @@ function onHighLevelFileHost(url: string): boolean {
 	}
 }
 
+/** By then HighLevel had put the file's id in every address it gives an upload (since 2026-11-10, lib/storage/urls.ts). */
+const IDS_IN_ADDRESSES_BY = Date.parse("2026-11-11T00:00:00Z");
+
+/**
+ * Whether this row's address is the one HighLevel gave the upload. An address
+ * with the file's id in it says so itself. The older kind names the location
+ * alone, and a browser reports its own uploads (app/api/editor/record-direct-upload):
+ * it could report anybody's address with a file of its own. When the row was
+ * made is ours to say, so an older address counts on a row as old as that.
+ */
+function addressOfItsFile(row: GhlLedgerRow, locationId: string): boolean {
+	const named = highLevelFileIdFromUrl(row.url);
+	if (named) return named === (row.ghl_media_id ?? "").toLowerCase();
+	return Date.parse(row.created_at) < IDS_IN_ADDRESSES_BY && new URL(row.url).pathname.startsWith(`/${locationId}/`);
+}
+
 /**
  * The addresses this account's live ledger rows hold for these HighLevel
  * files, by media id: {@link ghlFileLedgerRows} read by media id alone, so a
  * row is never taken for its URL. A move points references at the copy from
  * these as well as from the listing's URL (integrations/highlevel/media-relocate.ts), for
  * every account, so only an address on HighLevel's own file hosts is given,
- * and never one whose path names another file id. Throws when a read fails.
+ * and only one that is this file's ({@link addressOfItsFile}). Throws when a
+ * read fails.
  */
 export async function ghlFileLedgerUrls(
 	db: SupabaseClient,
@@ -402,9 +419,7 @@ export async function ghlFileLedgerUrls(
 	const found = new Map<string, string[]>();
 	for (const row of await ghlFileLedgerRows(db, { ...files, urls: [] })) {
 		const mediaId = row.ghl_media_id ?? "";
-		if (!mediaId || !row.url || !onHighLevelFileHost(row.url)) continue;
-		const named = highLevelFileIdFromUrl(row.url);
-		if (named && named !== mediaId.toLowerCase()) continue;
+		if (!mediaId || !row.url || !onHighLevelFileHost(row.url) || !addressOfItsFile(row, files.locationId)) continue;
 		const urls = found.get(mediaId) ?? [];
 		if (!urls.includes(row.url)) found.set(mediaId, [...urls, row.url]);
 	}

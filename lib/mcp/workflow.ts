@@ -1092,6 +1092,17 @@ function nextStepAfterItLands(): McpNextStep {
 	};
 }
 
+/** Generation tools whose result is otherwise put on the timeline with editor_add_media. */
+const MADE_FOR_ADD_MEDIA: ReadonlySet<string> = new Set(["editor_generate_image", "editor_compose_image", "editor_animate_scene"]);
+
+/** Look at it where it is: the usual frame at 1 s may be long before it. */
+function nextStepAfterPlaced(tool: string, out: Record<string, unknown>): McpNextStep | undefined {
+	const step = nextStepAfterEditorEdit(tool, out);
+	const start = Number(out.start) || 0;
+	const half = (Number(out.duration) || 2) / 2;
+	return step ? { ...step, args: { time: Math.round((start + Math.min(1, half)) * 100) / 100 } } : undefined;
+}
+
 /** Attach nextStep to a tool result when the handler did not set one. */
 export function enrichToolResult(
 	tool: string,
@@ -1106,6 +1117,8 @@ export function enrichToolResult(
 	// Before any step the result brings along: that one places the file on the timeline.
 	if (args?.[LANDS_ON_CLIP_ARG] === true) return { ...out, nextStep: nextStepAfterItLands() };
 	if (out.nextStep) return withoutUnaskedPublishing(tool, out);
+	// The person's own machine put it in the open edit: added by its url again, it would be there twice.
+	if (out.added === true && MADE_FOR_ADD_MEDIA.has(tool)) return { ...out, nextStep: nextStepAfterPlaced(tool, out) };
 
 	switch (tool) {
 		case "editor_save_template": {

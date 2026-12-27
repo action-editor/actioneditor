@@ -16,14 +16,19 @@
  * that names no source while claiming a HighLevel file is taken to name
  * one of its own, as reading would take it had it named one (holdsProviderSource):
  * the browser's transcribe paths and the MCP relay save without naming one.
+ * Not for a file that is somebody else's (lib/media/named-files.ts), under
+ * whatever provider the write names it.
  *
  * A parts manifest of the file's own upload (its part 1 is this file) is
  * written only by the row's claimant, as app/api/upload-link/complete keeps a
- * row another account claimed: 403 for anyone else, with reach or not.
+ * row another account claimed: 403 for anyone else, with reach or not. And
+ * nobody writes one that names somebody else's file among its parts: a press
+ * on the file works on every part (lib/source/vision/enqueue.ts withSplitParts).
  *
  * Pure: the route hands in the reads.
  */
 
+import { STORED_FILE_PROVIDERS } from "@/lib/media/named-files";
 import { ownSupabaseAddress } from "@/lib/source/identity-write";
 import { manifestOfFile } from "@/lib/source/part-time";
 import { POST_MEDIA_BUCKET_PUBLIC } from "@/lib/storage/post-media";
@@ -33,13 +38,7 @@ import { POST_MEDIA_BUCKET_PUBLIC } from "@/lib/storage/post-media";
  * reach. Another provider keys a row by an id of its own making (a URL's hash
  * under "url" or "LocalBrowser"), and its first writer still claims it.
  */
-export const CLAIMED_WITH_REACH: ReadonlySet<string> = new Set([
-	"HighLevel",
-	"SharedStorage",
-	// No longer written (people's files are not kept in Supabase), but old rows stay claimed only with reach.
-	"IncludedStorage",
-	"Campaign",
-]);
+export const CLAIMED_WITH_REACH: ReadonlySet<string> = STORED_FILE_PROVIDERS;
 
 /** The providers whose reading reach takes the source a caller names (a HighLevel location). */
 const NAMED_SOURCE_PROVIDERS: ReadonlySet<string> = new Set(["HighLevel"]);
@@ -61,6 +60,8 @@ export interface TranscriptWriteDeps {
 	readable: (fileIds: string[], sourceId: string | null) => Promise<Set<string>>;
 	/** Whether the caller holds a source of the write's provider (holdsProviderSource). */
 	holdsSource: () => Promise<boolean>;
+	/** Which of these files are somebody else's as far as the caller goes (othersFiles). */
+	othersOf: (fileIds: string[]) => Promise<ReadonlySet<string>>;
 }
 
 export type TranscriptWriteVerdict =
@@ -74,15 +75,31 @@ const NOT_UPLOADER: TranscriptWriteVerdict = {
 	error: "Only the account that uploaded this file can register its parts",
 };
 
+/** The files a manifest names beside `fileId`, however it is shaped. */
+function otherParts(fileId: string, parts: unknown): string[] {
+	const list = Array.isArray(parts) ? parts : (parts as { parts?: unknown } | null | undefined)?.parts;
+	if (!Array.isArray(list)) return [];
+	const ids = list.map((part) => (part as { fileId?: unknown } | null)?.fileId).filter((id) => id != null && id !== "");
+	return [...new Set(ids.map(String))].filter((id) => id !== fileId);
+}
+
 /** Whether this write may go ahead, and on what grounds; reads nothing it does not need. */
 export async function transcriptWriteVerdict(
 	write: TranscriptWrite,
 	deps: TranscriptWriteDeps,
 ): Promise<TranscriptWriteVerdict> {
+	const verdict = await rowVerdict(write, deps);
+	if (!verdict.ok) return verdict;
+	const parts = otherParts(write.fileId, write.parts);
+	return parts.length > 0 && (await deps.othersOf(parts)).size > 0 ? NOT_FOUND : verdict;
+}
+
+async function rowVerdict(write: TranscriptWrite, deps: TranscriptWriteDeps): Promise<TranscriptWriteVerdict> {
 	const { userId, provider, fileId } = write;
+	const somebodyElses = async () => (await deps.othersOf([fileId])).has(fileId);
 	if (write.claimedBy === userId) return { ok: true, reach: "own row" };
 	const othersRow = write.claimedBy !== null;
-	if (!othersRow && !CLAIMED_WITH_REACH.has(provider)) return { ok: true, reach: "first writer" };
+	if (!othersRow && !CLAIMED_WITH_REACH.has(provider)) return (await somebodyElses()) ? NOT_FOUND : { ok: true, reach: "first writer" };
 
 	const sourceId = write.sourceId?.trim() || null;
 	const reach = await (async (): Promise<TranscriptWriteVerdict> => {
@@ -90,7 +107,7 @@ export async function transcriptWriteVerdict(
 		if (own?.provider === provider && own.fileId === fileId) return { ok: true, reach: "path" };
 		if ((await deps.readable([fileId], sourceId)).has(fileId)) return { ok: true, reach: "readable" };
 		// Only a claim, and only with no source named: a named source is the one reading takes.
-		if (!othersRow && !sourceId && NAMED_SOURCE_PROVIDERS.has(provider) && (await deps.holdsSource())) {
+		if (!othersRow && !sourceId && NAMED_SOURCE_PROVIDERS.has(provider) && (await deps.holdsSource()) && !(await somebodyElses())) {
 			return { ok: true, reach: "own source" };
 		}
 		return NOT_FOUND;

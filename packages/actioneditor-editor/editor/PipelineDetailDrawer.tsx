@@ -1776,20 +1776,15 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 	useEffect(() => {
 		registerAssignSavedTemplateListener((event) => {
 			if (event.pipelineId !== pipelineId) return;
-			setBulkGenerate((prev) =>
-				event.action === "new-group"
-					? upsertGroup(prev, event.group, true)
-					: selectGroup(prev, event.groupId),
-			);
+			const selected = event.selected !== false;
+			const joined = (prev: BulkGenerateConfig | undefined): BulkGenerateConfig => {
+				if (event.action === "new-group") return upsertGroup(prev, event.group, selected);
+				return selected || !prev ? selectGroup(prev, event.groupId) : prev;
+			};
+			setBulkGenerate(joined);
 			const gs = latestGenSettingsRef.current;
 			if (!gs) return;
-			latestGenSettingsRef.current = {
-				...gs,
-				bulkGenerate:
-					event.action === "new-group"
-						? upsertGroup(gs.bulkGenerate, event.group, true)
-						: selectGroup(gs.bulkGenerate, event.groupId),
-			};
+			latestGenSettingsRef.current = { ...gs, bulkGenerate: joined(gs.bulkGenerate) };
 		});
 		return () => registerAssignSavedTemplateListener(null);
 	}, [pipelineId]);

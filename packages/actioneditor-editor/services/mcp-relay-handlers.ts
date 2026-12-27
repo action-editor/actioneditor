@@ -24,6 +24,7 @@ import { resolveVideoFormat } from "@/lib/mcp/video-format";
 import { savedCopyWouldReplaceSession, sessionReloadFields } from "@/lib/mcp/visible-editor";
 import { isGraphicKind } from "@/lib/template/components/graphics-catalog";
 import { isLook, LOOKS, type MotionSpec } from "@/lib/template/components/motion";
+import { isUserKindSlug } from "@/lib/template/components/user-kinds";
 import {
 	discoverFeedHref,
 	looksLikeFeed,
@@ -3239,9 +3240,9 @@ const templateComponentInsert: McpRelayHandler = async (args) => {
 			trackCount: 0,
 		};
 	}
-	// Graphic kinds are static and compile in the tab; scene kinds need the
-	// component rows, which a guest has no server for.
-	if (isGraphicKind(kind)) {
+	// Graphic kinds are static and compile in the tab, and a saved one (user_…) is
+	// replayed there; scene kinds need the component rows, which a guest has no server for.
+	if (isGraphicKind(kind) || isUserKindSlug(kind)) {
 		const { insertGraphic } = await import("../editor/motion/insert-graphic");
 		return insertGraphic({
 			kind,

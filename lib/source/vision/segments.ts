@@ -10,6 +10,7 @@ import { asciiKey, typedWords } from "../../linking/text";
 import { DEFAULT_LIMIT, fuseHits, MAX_LIMIT } from "../../media/search/fuse";
 import type { RawHit } from "../../media/search/types";
 import { visionStrideSec } from "./density";
+import { saveIndexRows } from "./index-row";
 
 export const SEGMENT_WINDOW_SEC = 4;
 /** Times listed across each window. */
@@ -233,7 +234,9 @@ export async function markSegmentRunning(
 	pipelineId?: string | null,
 ): Promise<void> {
 	if (!files.length) return;
-	await supabase.from("source_segment_index").upsert(
+	await saveIndexRows(
+		supabase,
+		"source_segment_index",
 		files.map((f) => ({
 			user_id: userId,
 			provider: f.provider,
@@ -242,7 +245,7 @@ export async function markSegmentRunning(
 			status: "running",
 			error: null,
 		})),
-		{ onConflict: "provider,provider_file_id" },
+		{ starts: true },
 	);
 }
 
@@ -253,7 +256,9 @@ export async function markSegmentError(
 	error: string,
 ): Promise<void> {
 	if (!files.length) return;
-	await supabase.from("source_segment_index").upsert(
+	await saveIndexRows(
+		supabase,
+		"source_segment_index",
 		files.map((f) => ({
 			user_id: userId,
 			provider: f.provider,
@@ -261,7 +266,6 @@ export async function markSegmentError(
 			status: "error",
 			error: error.slice(0, 500),
 		})),
-		{ onConflict: "provider,provider_file_id" },
 	);
 }
 
@@ -333,7 +337,9 @@ export async function persistSegmentIndexResult(opts: {
 	/** Where the vectors go; the source store unless a test stands in for it. */
 	putWindows?: typeof putLookWindows;
 }): Promise<void> {
-	const listed = opts.result.files ?? [];
+	// A runner's answer says which file each part is about: only the job's own count.
+	const own = new Set(opts.files.map((f) => `${f.provider}::${f.fileId}`));
+	const listed = (opts.result.files ?? []).filter((f) => own.has(`${f.provider}::${f.fileId}`));
 	if (!opts.result.ok && listed.length === 0) {
 		await markSegmentError(
 			opts.supabase,
@@ -388,7 +394,7 @@ export async function persistSegmentIndexResult(opts: {
 				unit.map((w) => ({ provider, provider_file_id: fileId, t0: w.t0, t1: w.t1, model })),
 			);
 		}
-		await opts.supabase.from("source_segment_index").upsert(
+		await saveIndexRows(opts.supabase, "source_segment_index", [
 			{
 				user_id: opts.userId,
 				provider,
@@ -401,8 +407,7 @@ export async function persistSegmentIndexResult(opts: {
 				indexed_at: new Date().toISOString(),
 				error: windows.length ? null : "no segment windows",
 			},
-			{ onConflict: "provider,provider_file_id" },
-		);
+		]);
 	}
 }
 
@@ -498,7 +503,7 @@ async function persistSegmentWindows(opts: {
 	}
 	const durationSec = typeof opts.chunk.durationSec === "number" ? opts.chunk.durationSec : null;
 	if (opts.chunk.complete !== true) {
-		await supabase.from("source_segment_index").upsert(
+		await saveIndexRows(supabase, "source_segment_index", [
 			{
 				user_id: opts.userId,
 				provider,
@@ -508,8 +513,7 @@ async function persistSegmentWindows(opts: {
 				duration_sec: durationSec,
 				error: null,
 			},
-			{ onConflict: "provider,provider_file_id" },
-		);
+		]);
 		return;
 	}
 	const { count } = await supabase
@@ -519,7 +523,7 @@ async function persistSegmentWindows(opts: {
 		.eq("provider_file_id", fileId)
 		.eq("model", model);
 	const any = (count ?? 0) > 0 || windows.length > 0;
-	await supabase.from("source_segment_index").upsert(
+	await saveIndexRows(supabase, "source_segment_index", [
 		{
 			user_id: opts.userId,
 			provider,
@@ -531,8 +535,7 @@ async function persistSegmentWindows(opts: {
 			indexed_at: new Date().toISOString(),
 			error: any ? null : "no segment windows",
 		},
-		{ onConflict: "provider,provider_file_id" },
-	);
+	]);
 }
 
 /**

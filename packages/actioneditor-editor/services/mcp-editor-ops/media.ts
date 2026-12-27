@@ -391,7 +391,7 @@ async function addOneMedia(
  * `args` gives the row (`trackId`), the place (`x`, `y`, `scale`, `opacity`,
  * `fit`) and the fades.
  */
-async function placeMediaClip(
+export async function placeMediaClip(
 	store: ProjectStore,
 	args: Record<string, unknown>,
 	media: {

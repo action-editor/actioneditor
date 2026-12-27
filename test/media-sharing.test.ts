@@ -300,7 +300,7 @@ test("a clip at HighLevel's newer file address is found, and its location comes 
 	// The reach listing reads the locations back, and refiling does too.
 	assert.match(
 		read("lib/media/access.ts"),
-		/await resolveTemplateMediaLocations\(supabase, refs\);/,
+		/await resolveTemplateMediaLocations\(supabase, placed\.map\(\(\{ ref \}\) => ref\)\);/,
 	);
 	assert.match(
 		read("lib/storage/generated-save-to.ts"),
@@ -536,7 +536,7 @@ test("an unclaimed transcript row is claimed, not treated as a stranger's", () =
 		"and an unclaimed row is claimed on write",
 	);
 	// Claiming one takes the reach that reads it (test/source-split-parts-reach.test.ts).
-	assert.match(rule, /if \(!othersRow && !CLAIMED_WITH_REACH\.has\(provider\)\) return \{ ok: true, reach: "first writer" \};/);
+	assert.match(rule, /if \(!othersRow && !CLAIMED_WITH_REACH\.has\(provider\)\) return \(await somebodyElses\(\)\) \? NOT_FOUND : \{ ok: true, reach: "first writer" \};/);
 });
 
 test("transcript reads stay open to anyone who can browse the location", () => {
@@ -551,7 +551,7 @@ test("transcript reads stay open to anyone who can browse the location", () => {
 		"location membership is one of the ways in",
 	);
 	assert.ok(
-		/if \(sourceId && provider === "HighLevel"\)/.test(helper),
+		/if \(sourceId && provider === "HighLevel" && \(await reachesGhlLocation\(supabase, userId, sourceId\)\)\)/.test(helper),
 		"and a whole HighLevel source can be admitted at once",
 	);
 	// But not for My Files, where one location holds every user's folder.

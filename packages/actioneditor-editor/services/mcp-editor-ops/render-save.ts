@@ -301,6 +301,8 @@ export async function renderCurrentProjectFrame(
 export async function editorSaveTemplate(
 	context: MediaEditorContext,
 	args: Record<string, unknown>,
+	/** keepSelection: a save nobody asked for joins its pipeline without becoming what a generate renders. */
+	own: { keepSelection?: boolean } = {},
 ): Promise<{
 	ok: true;
 	templateId: string;
@@ -502,6 +504,7 @@ export async function editorSaveTemplate(
 			name,
 			ratioId,
 			pipelineId: dest,
+			keepSelection: own.keepSelection,
 		});
 		if (assigned.action === "new-group" || assigned.action === "unchanged") {
 			assignedPipelineId = assigned.pipelineId;

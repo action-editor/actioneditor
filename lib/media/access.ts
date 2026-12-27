@@ -20,6 +20,11 @@
  *      or collaborate on, or is placed on a template that pipeline uses.
  *      Template placement does not open the rest of that owner's library.
  *
+ * Rule 4, and the location a caller names for rule 3, take somebody's word for
+ * which file it is. That word does not open a file our records hold for another
+ * account that nothing links to the caller (lib/media/named-files.ts, asked
+ * here by `fileStanding`).
+ *
  * Rules 3 and 4 are the pre-existing behaviour, unchanged. Rules 1 and 2 are
  * what sharing adds. Access is the union: a grant widens reach and never
  * narrows it, so adopting this helper cannot take away access someone has today.
@@ -39,6 +44,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailLikePattern, isPlaceholderAuthEmail } from "@/lib/auth/app-user";
 import { type OwnSharedStorageWalk, type SharedWalkDeps, walkOwnSharedStorage } from "@/integrations/highlevel/browser";
+import { isLibraryItemId, judgeNamedFiles, LIBRARY_ITEM_SOURCES, type NamedFile, type NameVerdict } from "@/lib/media/named-files";
 import { myFilesHeld } from "@/lib/my-files/held";
 import {
 	type FileIndexScope,
@@ -54,12 +60,13 @@ import {
 	walkMayConfirm,
 	writeWalk,
 } from "@/lib/storage/provider-file-index";
-import { SHARED_STORAGE_SOURCE_ID } from "@/lib/pipeline/selected-files";
+import { selectionAdders, SHARED_STORAGE_SOURCE_ID } from "@/lib/pipeline/selected-files";
 import {
 	collectPipelineTemplateIds,
 	collectTemplateMediaRefs,
-	listTemplateEdits,
+	listTemplateEditRows,
 	resolveTemplateMediaLocations,
+	type TemplateEditRow,
 } from "@/lib/pipeline/template-media";
 import { effectiveSourceKit } from "@/lib/source/project-kit";
 import { sharedGhlLocationId } from "@/lib/ghl/shared-location";
@@ -269,20 +276,6 @@ export function ledgerReachOn(env: Record<string, string | undefined> = process.
 }
 
 /**
- * Providers whose files are named by their My Files item, the item's own id
- * being the file id, and the `library_items.source` those items have: "url" is
- * a link kept as it is or a copy in the person's own folder (Google Drive,
- * Dropbox, a Hugging Face bucket), "Share" a file of a pasted folder link
- * (lib/share/links.ts). lib/library-media/file-ref.ts gives an item its name.
- */
-export const LIBRARY_ITEM_SOURCES: Readonly<Record<string, string>> = { url: "url", Share: "share" };
-
-/** An item's id. Checked before it is asked for: the column is a uuid, and any other text fails the whole read. */
-export function isLibraryItemId(id: string): boolean {
-	return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
-}
-
-/**
  * Which of `fileIds` are the person's own My Files items of this provider
  * (LIBRARY_ITEM_SOURCES). Only their own item counts: the address in it is
  * never enough, nor is another person's item. A read that fails finds none.
@@ -320,8 +313,8 @@ export async function reachesSharedStorageFile(
 	}
 
 	// Still taken unless MY_FILES_LEDGER_REACH=0: one upload in five has no live index row (measured
-	// 2026-11-17), and without the ledger each check of such a file walks HighLevel. The hole it leaves
-	// (a row names whatever id the browser sent) is closed by turning the flag off once the index lists them.
+	// 2026-11-17), and without the ledger each check of such a file walks HighLevel. A row names whatever
+	// id the browser sent, so it counts as any other name does: not for somebody else's file.
 	if (ledgerReachOn()) {
 		const { data: ledger } = await supabase
 			.from("storage_objects")
@@ -330,7 +323,7 @@ export async function reachesSharedStorageFile(
 			.eq("user_id", userId)
 			.limit(1)
 			.maybeSingle();
-		if (ledger) return true;
+		if (ledger && !(await othersFiles(supabase, userId, [fileId])).has(fileId)) return true;
 	}
 
 	try {
@@ -574,20 +567,22 @@ export async function listPipelineLibraryFiles(
 		.filter(Boolean);
 	const { data: pipelines } = await supabase
 		.from("pipeline_configs")
-		.select("generation_settings")
+		.select("id, user_id, generation_settings")
 		.or(
 			sharedIds.length > 0
 				? `user_id.eq.${userId},id.in.(${sharedIds.join(",")})`
 				: `user_id.eq.${userId}`,
 		);
 	const out = new Map<string, PipelineLibraryFile>();
+	const named: NamedFile[] = [];
 	for (const pipeline of pipelines ?? []) {
-		const kit = effectiveSourceKit(
-			(pipeline.generation_settings as Record<string, unknown>) ?? {},
-		);
+		const gen = (pipeline.generation_settings as Record<string, unknown>) ?? {};
+		const kit = effectiveSourceKit(gen);
+		const adders = selectionAdders(gen.selectedFiles);
 		for (const file of Object.values(kit.selectedFiles)) {
-			if (!file.fileId || out.has(file.fileId)) continue;
-			if (file.provider === "Rss" || file.provider === "Website") continue;
+			if (!file.fileId || file.provider === "Rss" || file.provider === "Website") continue;
+			named.push(chosenOn(pipeline, file.fileId, adders));
+			if (out.has(file.fileId)) continue;
 			out.set(file.fileId, {
 				id: file.fileId,
 				name: file.name?.trim() || "Pipeline file",
@@ -599,12 +594,18 @@ export async function listPipelineLibraryFiles(
 		}
 	}
 	// The address our own listing of a HighLevel or My Files file last saw
-	// beats the one frozen into the selection before the file moved (C1e).
+	// beats the one frozen into the selection before the file moved (C1e). A
+	// file that is somebody else's keeps the address it was chosen with.
 	const files = [...out.values()];
-	const listed = files.filter((f) => f.provider === "HighLevel" || f.provider === "SharedStorage");
+	const listed = files.filter((f) => f.provider === "HighLevel" || f.provider === "SharedStorage").slice(0, PIPELINE_FILE_URL_LOOKUPS);
 	if (listed.length > 0) {
-		const urls = await indexedFileUrls(supabase, listed.slice(0, PIPELINE_FILE_URL_LOOKUPS).map((f) => f.id));
-		for (const file of listed) file.url = urls.get(file.id) ?? file.url;
+		const looked = new Set(listed.map((f) => f.id));
+		const verdicts = await judgeNamedFiles(supabase, userId, named.filter((f) => looked.has(f.fileId)), handedOn(supabase)).catch(
+			() => new Map<string, NameVerdict>(),
+		);
+		const open = listed.filter((f) => (verdicts.get(f.id) ?? "others") !== "others");
+		const urls = await indexedFileUrls(supabase, open.map((f) => f.id));
+		for (const file of open) file.url = urls.get(file.id) ?? file.url;
 	}
 	return files;
 }
@@ -666,17 +667,20 @@ export function collectSelectedFiles(
  * selected in a pipeline they own or collaborate on, placed on a template
  * that pipeline uses, selected in a project they can access, or shared with
  * them individually. A template grants only the filesafe
- * clips embedded in its edit, not the owner's other media.
+ * clips embedded in its edit, not the owner's other media. A file that is
+ * somebody else's is left out, wherever it is named (lib/media/named-files.ts).
  *
  * Used where a per-file check would mean a query per candidate — chiefly
  * transcript search, whose corpus (`external_media_transcripts`) has no owner
- * column and so must be constrained to a known-reachable id list.
+ * column and so must be constrained to a known-reachable id list. `only` asks
+ * about those ids alone.
  */
 export async function listReachableFileRefs(
 	supabase: SupabaseClient,
 	userId: string,
+	only?: ReadonlySet<string>,
 ): Promise<Map<string, ReachableFile>> {
-	return (await reachableFileRefsListing(supabase, userId)).files;
+	return (await reachableFileRefsListing(supabase, userId, only)).files;
 }
 
 /** PostgREST answers one read with at most this many rows (max_rows). */
@@ -696,23 +700,39 @@ export interface ReachableFileRefsListing {
 	reason?: string;
 }
 
-/**
- * `listReachableFileRefs` with what it could not read said out loud. The
- * reads it leaves out on an error still leave them out (the files come back
- * all the same); the answer says so. Throws where that one throws.
- */
-export async function reachableFileRefsListing(
+/** A file chosen on a pipeline: its owner, everybody on it, and whoever put the file there are linked by that. */
+function chosenOn(pipeline: { id?: unknown; user_id?: unknown }, fileId: string, adders: ReadonlyMap<string, string>): NamedFile {
+	return {
+		fileId,
+		accounts: [pipeline.user_id, adders.get(fileId)].filter((id): id is string => typeof id === "string"),
+		pipelineIds: typeof pipeline.id === "string" ? [pipeline.id] : [],
+	};
+}
+
+/** What an account's pipelines, their templates and the file shares it was given name. */
+interface NamedRefs {
+	/** Each file as its first reference has it. */
+	files: Map<string, ReachableFile>;
+	/** Every place each file is named, with whom that links the account to. */
+	named: NamedFile[];
+	/** Files shared with the account by somebody who may (sharesOfNobody), or that the site put on a template of its own: nothing to ask. */
+	given: Set<string>;
+	failed?: string;
+	cut?: string;
+}
+
+async function namedRefs(
 	supabase: SupabaseClient,
 	userId: string,
-): Promise<ReachableFileRefsListing> {
-	const out = new Map<string, ReachableFile>();
-	if (!userId) return { files: out, complete: true };
-	let failed: string | undefined;
-	let cut: string | undefined;
+	only?: ReadonlySet<string>,
+	opts: StandingOptions = {},
+): Promise<NamedRefs> {
+	const out: NamedRefs = { files: new Map(), named: [], given: new Set() };
+	if (!userId) return out;
 	/** Note a read that failed, or one that came back full and may have had more rows. */
 	const check = (what: string, read: { data: unknown; error: { message: string } | null }) => {
-		if (read.error) failed ??= `${what}: ${read.error.message}`;
-		else if (Array.isArray(read.data) && read.data.length >= ROWS_PER_READ) cut ??= `${what}: ${ROWS_PER_READ} rows or more`;
+		if (read.error) out.failed ??= `${what}: ${read.error.message}`;
+		else if (Array.isArray(read.data) && read.data.length >= ROWS_PER_READ) out.cut ??= `${what}: ${ROWS_PER_READ} rows or more`;
 	};
 
 	const [sharesRead, fileSharesRead] =
@@ -740,7 +760,7 @@ export async function reachableFileRefsListing(
 
 	const pipelinesRead = await supabase
 		.from("pipeline_configs")
-		.select("generation_settings")
+		.select("id, user_id, generation_settings")
 		.or(
 			sharedIds.length > 0
 				? `user_id.eq.${userId},id.in.(${sharedIds.join(",")})`
@@ -749,27 +769,47 @@ export async function reachableFileRefsListing(
 	check("pipeline_configs", pipelinesRead);
 	const pipelines = pipelinesRead.data;
 
-	const templateIds = new Set<string>();
+	/** Each template, and the owners of the pipelines that use it. */
+	const templates = new Map<string, Set<string>>();
 	for (const row of pipelines ?? []) {
 		const gen = (row.generation_settings ?? {}) as Record<string, unknown>;
-		collectSelectedFiles(gen.selectedFiles, out);
-		for (const id of collectPipelineTemplateIds(gen)) templateIds.add(id);
+		const chosen = new Map<string, ReachableFile>();
+		collectSelectedFiles(gen.selectedFiles, chosen);
+		const adders = selectionAdders(gen.selectedFiles);
+		for (const [fileId, file] of chosen) {
+			if (only && !only.has(fileId)) continue;
+			if (!out.files.has(fileId)) out.files.set(fileId, file);
+			out.named.push(chosenOn(row, fileId, adders));
+		}
+		for (const id of collectPipelineTemplateIds(gen)) {
+			const owners = templates.get(id) ?? new Set<string>();
+			if (typeof row.user_id === "string") owners.add(row.user_id);
+			templates.set(id, owners);
+		}
 	}
 
-	if (templateIds.size > 0) {
-		const edits = await listTemplateEdits(
+	if (templates.size > 0) {
+		const rows = await listTemplateEditRows(
 			supabase,
-			Array.from(templateIds),
+			Array.from(templates.keys()),
 		).catch((err: unknown) => {
-			failed ??= `template edits: ${err instanceof Error ? err.message : String(err)}`;
-			return [] as unknown[];
+			out.failed ??= `template edits: ${err instanceof Error ? err.message : String(err)}`;
+			return [] as TemplateEditRow[];
 		});
-		const refs = edits.flatMap((edit) => collectTemplateMediaRefs(edit));
+		const placed = rows.flatMap((row) =>
+			collectTemplateMediaRefs(row.edit)
+				.filter((ref) => !only || only.has(ref.fileId))
+				.map((ref) => ({ ref, row })),
+		);
 		// A clip at HighLevel's newer address does not say which location holds it.
-		await resolveTemplateMediaLocations(supabase, refs);
-		for (const ref of refs) {
-			if (out.has(ref.fileId)) continue;
-			out.set(ref.fileId, {
+		await resolveTemplateMediaLocations(supabase, placed.map(({ ref }) => ref));
+		for (const { ref, row } of placed) {
+			// Whoever edits a template can place any clip on it, so it links to the
+			// two owners alone, not to everybody on the pipeline.
+			if (row.is_builtin) out.given.add(ref.fileId);
+			else out.named.push({ fileId: ref.fileId, accounts: [row.user_id ?? "", ...(templates.get(row.id) ?? [])] });
+			if (out.files.has(ref.fileId)) continue;
+			out.files.set(ref.fileId, {
 				provider: ref.provider,
 				sourceId: ref.sourceId,
 				url: ref.url,
@@ -780,14 +820,19 @@ export async function reachableFileRefsListing(
 
 	// Individually shared files. Added last so a reference carrying richer
 	// metadata (a live URL, the name as selected) wins over the catalog row.
-	for (const row of fileShares ?? []) {
-		const f = (Array.isArray(row.file) ? row.file[0] : row.file) as
-			| MediaFileRow
-			| null
-			| undefined;
-		if (!f?.file_id) continue;
-		if (out.has(f.file_id)) continue;
-		out.set(f.file_id, {
+	const shared = (opts.ownOnly ? [] : (fileShares ?? [])).flatMap((row) => {
+		const f = (Array.isArray(row.file) ? row.file[0] : row.file) as MediaFileRow | null | undefined;
+		return f?.file_id && (!only || only.has(f.file_id)) ? [f] : [];
+	});
+	const ofNobody = await sharesOfNobody(supabase, shared).catch((err: unknown) => {
+		out.failed ??= `who shared the files: ${err instanceof Error ? err.message : String(err)}`;
+		return new Set(shared.map((f) => f.id));
+	});
+	for (const f of shared) {
+		if (ofNobody.has(f.id)) continue;
+		out.given.add(f.file_id);
+		if (out.files.has(f.file_id)) continue;
+		out.files.set(f.file_id, {
 			provider: f.provider,
 			sourceId: f.source_id,
 			name: f.name,
@@ -796,10 +841,126 @@ export async function reachableFileRefsListing(
 			via: "share",
 		});
 	}
+	return out;
+}
 
-	if (failed) return { files: out, complete: false, incomplete: "failed", reason: failed };
-	if (cut) return { files: out, complete: false, incomplete: "cut", reason: cut };
-	return { files: out, complete: true };
+/** `ownOnly`: what the account has by itself, without the files shared with it one by one. */
+interface StandingOptions {
+	ownOnly?: boolean;
+}
+
+/** How many of the people who shared files are asked about at once. */
+const SHARERS_AT_ONCE = 4;
+
+/**
+ * Of these shared files, the ones whose sharer has no part in them: the
+ * catalogue's owner is whoever shared the file first, and for a file nobody was
+ * on record for yet that can be anybody. Answers catalogue ids; throws when it
+ * cannot be read.
+ */
+async function sharesOfNobody(supabase: SupabaseClient, shared: readonly Pick<MediaFileRow, "id" | "owner_id" | "file_id">[]): Promise<Set<string>> {
+	const bySharer = new Map<string, Map<string, string>>();
+	for (const f of shared) bySharer.set(f.owner_id, (bySharer.get(f.owner_id) ?? new Map<string, string>()).set(f.id, f.file_id));
+	const out = new Set<string>();
+	const sharers = [...bySharer];
+	for (let i = 0; i < sharers.length; i += SHARERS_AT_ONCE) {
+		await Promise.all(
+			sharers.slice(i, i + SHARERS_AT_ONCE).map(async ([sharer, files]) => {
+				const standing = await fileStanding(supabase, sharer, [...new Set(files.values())], { ownOnly: true });
+				for (const [id, fileId] of files) if (standing.get(fileId) === "others") out.add(id);
+			}),
+		);
+	}
+	return out;
+}
+
+/** Where somebody else names a file, for one that was handed on (NamedFileDeps). */
+function handedOn(supabase: SupabaseClient, ownOnly = false) {
+	return {
+		namesOf: async (accountId: string, fileIds: ReadonlySet<string>) => {
+			const { named, given, failed } = await namedRefs(supabase, accountId, fileIds, { ownOnly });
+			if (failed) throw new Error(`where somebody else has the files could not be read: ${failed}`);
+			return { named, given };
+		},
+	};
+}
+
+/**
+ * Which of these files are somebody else's, going by the places given here
+ * alone (`fileStanding` finds the places itself). Throws when that cannot be read.
+ */
+export async function othersAmongNamed(supabase: SupabaseClient, userId: string, named: readonly NamedFile[]): Promise<Set<string>> {
+	const verdicts = await judgeNamedFiles(supabase, userId, named, handedOn(supabase));
+	return new Set([...verdicts].flatMap(([fileId, verdict]) => (verdict === "others" ? [fileId] : [])));
+}
+
+/**
+ * `listReachableFileRefs` with what it could not read said out loud. The
+ * reads it leaves out on an error still leave them out (the files come back
+ * all the same); the answer says so. Throws where that one throws.
+ */
+export async function reachableFileRefsListing(
+	supabase: SupabaseClient,
+	userId: string,
+	only?: ReadonlySet<string>,
+): Promise<ReachableFileRefsListing> {
+	const { files, named, given, cut, ...read } = await namedRefs(supabase, userId, only);
+	let failed = read.failed;
+	const asked = named.filter((file) => !given.has(file.fileId));
+	try {
+		for (const fileId of await othersAmongNamed(supabase, userId, asked)) files.delete(fileId);
+	} catch (err) {
+		// Whose they are is not known, so none of them is handed out this time.
+		failed ??= `whose files they are: ${err instanceof Error ? err.message : String(err)}`;
+		for (const file of asked) files.delete(file.fileId);
+	}
+
+	if (failed) return { files, complete: false, incomplete: "failed", reason: failed };
+	if (cut) return { files, complete: false, incomplete: "cut", reason: cut };
+	return { files, complete: true };
+}
+
+/**
+ * How this account stands to these files (lib/media/named-files.ts). By their
+ * ids alone first, which answers nearly every file in one round of reads;
+ * then, for those another account is on record for, by every place this
+ * account has them. Throws when that cannot be read.
+ */
+export async function fileStanding(
+	supabase: SupabaseClient,
+	userId: string,
+	fileIds: readonly string[],
+	opts: StandingOptions = {},
+): Promise<Map<string, NameVerdict>> {
+	const out = await judgeNamedFiles(supabase, userId, fileIds.map((fileId) => ({ fileId })));
+	const open = new Set([...out].flatMap(([fileId, verdict]) => (verdict === "others" ? [fileId] : [])));
+	if (open.size === 0) return out;
+	const { named, given, failed, cut } = await namedRefs(supabase, userId, open, opts);
+	for (const fileId of given) out.set(fileId, "linked");
+	const asked = named.filter((file) => !given.has(file.fileId));
+	for (const [fileId, verdict] of await judgeNamedFiles(supabase, userId, asked, handedOn(supabase, opts.ownOnly))) out.set(fileId, verdict);
+	// A place that could not be read may be the one that has the file.
+	const unread = failed ?? cut;
+	if (unread && [...open].some((fileId) => out.get(fileId) === "others")) throw new Error(`where the files are named could not be read: ${unread}`);
+	return out;
+}
+
+/**
+ * Which of these files are somebody else's as far as this account goes. When
+ * that cannot be read, all of them are: none is handed out on a guess.
+ */
+export async function othersFiles(
+	supabase: SupabaseClient,
+	userId: string,
+	fileIds: readonly string[],
+): Promise<Set<string>> {
+	try {
+		const standing = await fileStanding(supabase, userId, fileIds);
+		return new Set(fileIds.filter((fileId) => standing.get(fileId) === "others"));
+	} catch (err) {
+		console.warn("[media-access] whose files they are could not be read:", err);
+		return new Set(fileIds);
+	}
 }
 
 /**
@@ -814,7 +975,8 @@ export async function reachableFileRefsListing(
  * these is enough: the caller produced the transcript; the file lives in a
  * HighLevel location they can browse; it sits in a project they belong to; it is
  * selected in a pipeline or project they can reach, or shared with them
- * directly; or, for My Files, it is in their own subtree.
+ * directly; or, for My Files, it is in their own subtree. Where that is only a
+ * name for the file, it is not enough for one of somebody else's (othersFiles).
  *
  * What it stops is the one thing that was genuinely wrong before: an unrelated
  * user reading the full transcript text of a stranger's video by knowing nothing
@@ -842,16 +1004,10 @@ export async function listReadableTranscriptFileIds(
 	// Only that one. My Files is a single location shared by all users, divided by
 	// a per-user folder rather than by source id, so reaching one file there says
 	// nothing about the next.
-	if (sourceId && provider === "HighLevel") {
-		const probe = await resolveMediaAccess(supabase, userId, {
-			provider,
-			sourceId,
-			fileId: fileIds[0] ?? "",
-		}).catch(() => null);
-		if (probe?.via === "provider") {
-			for (const id of fileIds) allowed.add(id);
-			return allowed;
-		}
+	if (sourceId && provider === "HighLevel" && (await reachesGhlLocation(supabase, userId, sourceId))) {
+		const others = await othersFiles(supabase, userId, fileIds);
+		for (const id of fileIds) if (!others.has(id)) allowed.add(id);
+		if (others.size === 0) return allowed;
 	}
 
 	const [{ data: mine }, reachable, { data: projectItems }, { data: ledger }] =
@@ -862,7 +1018,7 @@ export async function listReadableTranscriptFileIds(
 				.eq("provider", provider)
 				.eq("created_by", userId)
 				.in("provider_file_id", fileIds),
-			listReachableFileRefs(supabase, userId).catch(
+			listReachableFileRefs(supabase, userId, new Set(fileIds)).catch(
 				() => new Map<string, ReachableFile>(),
 			),
 			supabase
@@ -879,6 +1035,8 @@ export async function listReadableTranscriptFileIds(
 
 	for (const row of mine ?? []) allowed.add(row.provider_file_id as string);
 	for (const id of fileIds) if (reachable.has(id)) allowed.add(id);
+	/** Files an upload record or a library item names: theirs unless they are somebody else's. */
+	const named = new Set<string>();
 
 	// Anyone who can browse a HighLevel location can already see every file in it,
 	// so withholding the transcript of one would only cause duplicate work. Same
@@ -888,7 +1046,7 @@ export async function listReadableTranscriptFileIds(
 		const id = (row.ghl_media_id as string) || "";
 		if (!id) continue;
 		if (row.user_id === userId) {
-			allowed.add(id);
+			named.add(id);
 			continue;
 		}
 		const location = row.ghl_location_id as string | null;
@@ -915,7 +1073,7 @@ export async function listReadableTranscriptFileIds(
 			const viaConnection = myConnections.has(loc.connection_id as string);
 			if (!mineDirectly && !viaConnection) continue;
 			for (const id of byLocation.get(loc.location_id as string) ?? []) {
-				allowed.add(id);
+				named.add(id);
 			}
 		}
 	}
@@ -930,9 +1088,14 @@ export async function listReadableTranscriptFileIds(
 		);
 		for (const row of projectItems ?? []) {
 			if (accessible.has(row.library_id as string)) {
-				allowed.add(row.source_id as string);
+				named.add(row.source_id as string);
 			}
 		}
+	}
+	const asked = [...named].filter((id) => !allowed.has(id));
+	if (asked.length > 0) {
+		const others = await othersFiles(supabase, userId, asked);
+		for (const id of asked) if (!others.has(id)) allowed.add(id);
 	}
 
 	// Files named by their library item (a link, a copy in their own folder).
@@ -974,27 +1137,36 @@ export async function resolveMediaAccess(
 		catalogId: catalog?.id ?? null,
 	};
 
+	// The catalogue's first entry for it, the location a caller names, an item in
+	// their library, a pipeline that has it: each says which file it is, and none
+	// makes somebody else's file theirs.
+	let asked: Promise<boolean> | undefined;
+	const somebodyElses = () => {
+		asked ??= othersFiles(supabase, userId, [n.fileId]).then((others) => others.has(n.fileId));
+		return asked;
+	};
+
 	if (catalog) {
 		if (catalog.owner_id === userId) {
-			return { role: "owner", via: "owner", ...base };
+			if (!(await somebodyElses())) return { role: "owner", via: "owner", ...base };
+		} else {
+			const { data: share } = await supabase
+				.from("media_shares")
+				.select("role")
+				.eq("file_id", catalog.id)
+				.eq("user_id", userId)
+				.limit(1)
+				.maybeSingle();
+			const role = share?.role === "editor" || share?.role === "viewer" ? share.role : null;
+			const given = role && (await sharesOfNobody(supabase, [catalog]).then((none) => !none.has(catalog.id), () => false));
+			if (role && given) return { role, via: "share", ...base };
 		}
-
-		const { data: share } = await supabase
-			.from("media_shares")
-			.select("role")
-			.eq("file_id", catalog.id)
-			.eq("user_id", userId)
-			.limit(1)
-			.maybeSingle();
-		if (share?.role === "editor" || share?.role === "viewer") {
-			return { role: share.role, via: "share", ...base };
-		}
-
 	}
 
 	if (
 		n.provider === "HighLevel" &&
-		(await reachesGhlLocation(supabase, userId, n.sourceId))
+		(await reachesGhlLocation(supabase, userId, n.sourceId)) &&
+		!(await somebodyElses())
 	) {
 		return { role: "editor", via: "provider", ...base };
 	}
@@ -1014,13 +1186,13 @@ export async function resolveMediaAccess(
 	}
 
 	const viaProjectMedia = await projectMediaAccess(supabase, userId, n);
-	if (viaProjectMedia) {
+	if (viaProjectMedia && !(await somebodyElses())) {
 		return { role: viaProjectMedia, via: "project-media", ...base };
 	}
 
 	// Last and most expensive: the file is selected somewhere the caller can
 	// reach. This is what makes a collaborator's view of a shared pipeline work.
-	const reachable = await listReachableFileRefs(supabase, userId);
+	const reachable = await listReachableFileRefs(supabase, userId, new Set([n.fileId]));
 	if (reachable.has(n.fileId)) {
 		return { role: "viewer", via: "selection", ...base };
 	}
@@ -1088,6 +1260,7 @@ export async function catalogFileForShare(
 		if (existing.owner_id !== userId) {
 			throw new MediaAccessError("Only the file's owner can share it", 403);
 		}
+		if ((await othersFiles(supabase, userId, [n.fileId])).has(n.fileId)) throw new MediaAccessError("File not found", 404);
 		return existing;
 	}
 

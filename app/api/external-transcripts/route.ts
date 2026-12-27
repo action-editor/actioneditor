@@ -1,7 +1,7 @@
 import { cookies } from "@/src/web/request";
 import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { holdsProviderSource, listReadableTranscriptFileIds } from "@/lib/media/access";
+import { fileStanding, holdsProviderSource, listReadableTranscriptFileIds, othersFiles } from "@/lib/media/access";
 import { identitySplitParts } from "@/lib/source/identity-write";
 import { recordsAfterPass } from "@/lib/source/store/records-hooks";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -306,6 +306,7 @@ export async function PATCH(request: AppRequest) {
 		{
 			readable: (fileIds, sourceId) => listReadableTranscriptFileIds(supabase, userId, provider, fileIds, sourceId),
 			holdsSource: () => holdsProviderSource(supabase, userId, provider),
+			othersOf: (fileIds) => othersFiles(supabase, userId, fileIds),
 		},
 	);
 	if (!verdict.ok) {
@@ -322,9 +323,14 @@ export async function PATCH(request: AppRequest) {
 
 	// Claim an unowned row (new, or written before created_by existed), reach
 	// checked above, so later chunk writes and reads can be authorized without
-	// re-deriving reach.
+	// re-deriving reach. So is a row that an account nothing links to the writer
+	// claimed for a file in the writer's own folder or location: the claimant
+	// reads what is written, and has no part in this file.
 	if (!existingRow?.created_by) {
 		updates.created_by = userId;
+	} else if (existingRow.created_by !== userId) {
+		const standing = await fileStanding(supabase, userId, [providerFileId]).catch(() => null);
+		if (standing?.get(providerFileId) === "held") updates.created_by = userId;
 	}
 
 	if (status) {

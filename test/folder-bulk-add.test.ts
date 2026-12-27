@@ -290,7 +290,7 @@ test("bulk selection is one write, not one per file", () => {
 	// selectedFiles is a single JSON column: N read-modify-writes race and the
 	// last one wins, silently dropping the other files from the pipeline.
 	assert.ok(
-		/async function selectFilesForPipeline[\s\S]{0,900}for \(const f of opts\.files\)[\s\S]{0,400}\.update\(\{/.test(
+		/async function selectFilesForPipeline[\s\S]{0,900}for \(const f of opts\.files\)[\s\S]{0,600}\.update\(\{/.test(
 			src,
 		),
 		"every file is merged into one update",
