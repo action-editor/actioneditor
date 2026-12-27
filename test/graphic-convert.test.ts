@@ -192,7 +192,7 @@ test("undo/redo routes graphics restores on the snapshot's own kind", () => {
   );
 });
 
-test("a conversion keeps the shape side-band honest", () => {
+test("a conversion keeps the graphic's saved record honest", () => {
   const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
   // lastIndexOf: the name appears first in the ProjectState interface.
   const implementation = store.lastIndexOf("convertGraphicClip: (");
@@ -204,17 +204,9 @@ test("a conversion keeps the shape side-band honest", () => {
   assert.match(convert, /beginPropertySnapshot\(clipId\)/, "or it is not undoable");
   assert.match(
     convert,
-    /withShapeSideband/,
-    "a clip that just became a shape is dropped from every save without an entry",
+    /withGraphicRecord/,
+    "a shape is dropped from every save without a record, and one of the kind it was brings that back (look-change.test.ts saves and opens each)",
   );
-  assert.match(
-    convert,
-    /withoutShapeSideband/,
-    "and one that stopped being a shape comes back as one on the next load",
-  );
-
-  const sideband = read("packages/actioneditor-editor/stores/graphics-sideband.ts");
-  assert.match(sideband, /export function withoutShapeSideband/);
 });
 
 test("the Inspector offers the graphic's type where the graphic is edited", () => {

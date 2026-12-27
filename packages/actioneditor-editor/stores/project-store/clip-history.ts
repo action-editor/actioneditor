@@ -608,6 +608,34 @@ export function pushTimelineListEntry(
   });
 }
 
+/**
+ * Record what the open undo group does to `project.motion`: a clip's motion entry
+ * (null: none), or, under TIMELINE_LIST_ID, the Look. An undo that left them behind
+ * lost track of a picture's frame, and the next Look drew it a second time.
+ *
+ * With no group open nothing is recorded: marking a clip as edited by hand would
+ * cost an undo press of its own.
+ */
+export function pushMotionEntry(clipId: string, before: unknown, after: unknown): void {
+  const { actionHistory, clipUndoStack } = useProjectStore.getState();
+  if (!actionHistory.getCurrentGroupId()) return;
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  const entry: ClipHistoryEntry = {
+    type: "motion",
+    action: "property-change",
+    clipId,
+    trackId: TIMELINE_LIST_ID,
+    clipData: [],
+    beforeSnapshot: before,
+    afterSnapshot: after,
+    timestamp: Date.now(),
+  };
+  useProjectStore.setState({
+    clipUndoStack: [...clipUndoStack, entry],
+    clipRedoStack: [],
+  });
+}
+
 export function wireHistory(history: ActionHistory): void {
   // A grouped batch (a graphic insert, a presenter, a voiceover) edits engine
   // clips whose snapshots commit on a 600 ms debounce. Commit them before the

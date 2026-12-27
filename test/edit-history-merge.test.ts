@@ -55,6 +55,7 @@ type Step = {
 	beforeSnapshot?: unknown;
 	afterSnapshot?: unknown;
 	superseded?: boolean;
+	groupId?: string;
 };
 const step = (clipId: string, timestamp?: number): Step => ({
 	type: "text",
@@ -198,6 +199,21 @@ test("for ordinary editing the byte budget decides how many steps are saved, not
 	const small = Array.from({ length: 150 }, (_, i) => sized(`s${i}`, 40_000 + i, 1_500));
 	assert.equal((JSON.parse(serializeHistory(small as never)) as Step[]).length, MAX_PERSISTED_HISTORY_ENTRIES);
 	assert.equal(lastHistoryTrim().overBytes, 0);
+});
+
+test("the entries that undo as one are saved all or not at all", () => {
+	const saved = (stack: Step[]) => (JSON.parse(serializeHistory(stack as never)) as Step[]).map((s) => s.clipId);
+	// A Look change on many graphics is one step of many entries.
+	const look = Array.from({ length: MAX_PERSISTED_HISTORY_ENTRIES - 5 }, (_, i) => ({ ...step(`g${i}`, 60_000 + i), groupId: "look" }));
+	const later = Array.from({ length: 10 }, (_, i) => step(`l${i}`, 70_000 + i));
+	assert.deepEqual(saved([L1, ...look, L2]), ids([L1, ...look, L2]), "it fits");
+	assert.deepEqual(saved([L1, ...look, ...later]), ids(later), "the cap cuts into it");
+	const trim = lastHistoryTrim();
+	assert.equal(trim.kept, later.length);
+	assert.equal(trim.kept + trim.overBytes + trim.overCount, 1 + look.length + later.length);
+	assert.match(historyTrimNote(trim) ?? "", /keeps 10 steps/);
+	const drawing = { ...sized("drawing", 80_001, MAX_PERSISTED_ENTRY_BYTES + 3_000), groupId: "two" };
+	assert.deepEqual(saved([L1, { ...step("frame", 80_000), groupId: "two" }, drawing, L2]), ["L1", "L2"], "one of its entries is too large");
 });
 
 test("the budget is found in one pass, with the result the drop-and-reserialize loop gave", () => {

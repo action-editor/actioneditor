@@ -60,7 +60,7 @@ export interface HistoryTrim {
 	oversized: string[];
 	/** The oldest steps past {@link MAX_PERSISTED_HISTORY_ENTRIES}. */
 	overCount: number;
-	/** The oldest steps dropped next, to stay under {@link MAX_PERSISTED_HISTORY_BYTES}. */
+	/** The oldest steps dropped next, to stay under {@link MAX_PERSISTED_HISTORY_BYTES}, and the rest of a group cut into. */
 	overBytes: number;
 	/** The JSON's length. */
 	bytes: number;
@@ -91,9 +91,10 @@ export function historyTrimNote(trim: HistoryTrim): string | null {
  * Serialize the clipUndoStack to a JSON string suitable for storage in a merge
  * field. Keeps the most recent entries within the entry cap,
  * {@link MAX_PERSISTED_ENTRY_BYTES} per entry and
- * {@link MAX_PERSISTED_HISTORY_BYTES} in total, dropping oldest first. What it
- * left out is kept for the save to report (lastHistoryTrim, historyTrimNote):
- * the editor serializes on every change of its undo stack, not only to save.
+ * {@link MAX_PERSISTED_HISTORY_BYTES} in total, dropping oldest first, and with
+ * an entry of a group the rest of it. What it left out is kept for the save to
+ * report (lastHistoryTrim, historyTrimNote): the editor serializes on every
+ * change of its undo stack, not only to save.
  */
 export function serializeHistory(stack: ClipHistoryEntry[]): string {
 	try {
@@ -133,13 +134,20 @@ export function serializeHistory(stack: ClipHistoryEntry[]): string {
 			length = next;
 			kept++;
 		}
-		const json = JSON.stringify(persistable.slice(persistable.length - kept));
+		const newest = persistable.slice(persistable.length - kept);
+
+		// The entries of one group undo as one, so they are saved all or not at all. Half
+		// of a Look change undone after a reopen left the graphics in two Looks.
+		const saved = new Set(newest);
+		const cut = new Set(stack.flatMap((e) => (e.groupId && !saved.has(e) ? [e.groupId] : [])));
+		const whole = newest.filter((e) => !e.groupId || !cut.has(e.groupId));
+		const json = JSON.stringify(whole);
 
 		lastTrim = {
-			kept,
+			kept: whole.length,
 			oversized,
 			overCount: persistable.length - window,
-			overBytes: window - kept,
+			overBytes: window - whole.length,
 			bytes: json.length,
 		};
 		return json;

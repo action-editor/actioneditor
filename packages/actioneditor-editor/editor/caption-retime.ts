@@ -113,3 +113,34 @@ export function retimeCaptionWords(
 
 	return result;
 }
+
+/** An edge this close to where it was has not moved: a time read from a list comes back rounded. */
+const SAME_EDGE_SEC = 0.05;
+
+/**
+ * The words of a caption after an edit of its text or times, or undefined when they stay as they are.
+ *
+ * Moving one edge trims the caption, and its words stay where they are said, as when that edge is
+ * dragged on the timeline. Moving both takes the words along, each to its place in the new span.
+ */
+export function editedCaptionWords(
+	caption: { startTime: number; endTime: number; words?: readonly SubtitleWord[] },
+	edit: { text?: string; startTime?: number; endTime?: number },
+): SubtitleWord[] | undefined {
+	if (!caption.words?.length) return undefined;
+	const { startTime = caption.startTime, endTime = caption.endTime } = edit;
+	const start = startTime - caption.startTime;
+	const end = endTime - caption.endTime;
+	const together = Math.abs(start - end) < 0.001;
+	const moved =
+		endTime > startTime && (together ? start !== 0 : Math.min(Math.abs(start), Math.abs(end)) > SAME_EDGE_SEC);
+
+	const pace = (endTime - startTime) / Math.max(0.001, caption.endTime - caption.startTime);
+	const at = (time: number) => (together ? time + start : startTime + (time - caption.startTime) * pace);
+	const words = moved
+		? caption.words.map((w) => ({ ...w, startTime: at(w.startTime), endTime: at(w.endTime) }))
+		: caption.words;
+
+	if (edit.text !== undefined) return retimeCaptionWords(words, edit.text, startTime, endTime);
+	return moved ? [...words] : undefined;
+}

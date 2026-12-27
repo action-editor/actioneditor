@@ -31,13 +31,14 @@ import {
   collectEngineProjectState,
   hydrateEnginesFromProject,
 } from "../engine-project-state";
-import { withShapeSideband } from "../graphics-sideband";
+import { withGraphicRecord, withShapeSideband } from "../graphics-sideband";
 import {
   putEngineClipSideband,
   takeEngineClipSideband,
 } from "../engine-clip-sideband";
 import {
   calculateTimelineDuration,
+  TIMELINE_LIST_ID,
   type ClipHistoryEntry,
   type ClipHistoryEntryType,
 } from "../project/index";
@@ -293,10 +294,17 @@ function restoreClipFromSnapshot(
     // methods refuse a clip that is no longer in their own map, which would make
     // redoing a conversion silently do nothing.
     if (!GRAPHIC_SNAPSHOT_TYPES.has(snap.type as string)) return false;
-    return !!graphicsEngine.replaceGraphicClip(
+    const restored = graphicsEngine.replaceGraphicClip(
       clipId,
       snapshot as ShapeClip | SVGClip | StickerClip | LottieClip | PluginClip,
     );
+    if (!restored) return false;
+    // A save takes a shape's colours and a drawing's markup from the side-band, so
+    // an undone recolour was still saved in the colour the person had undone.
+    useProjectStore.setState({
+      project: withGraphicRecord(useProjectStore.getState().project, restored, current),
+    });
+    return true;
   }
 
   if (clipType === "timeline") {
@@ -367,6 +375,20 @@ function restoreClipFromSnapshot(
         timeline: { ...project.timeline, [key]: snapshot },
         modifiedAt: Date.now(),
       },
+    });
+    return true;
+  }
+
+  if (clipType === "motion") {
+    const { project } = useProjectStore.getState();
+    const { settings, clips } = project.motion ?? { clips: {} };
+    const { [clipId]: _now, ...others } = clips;
+    const motion =
+      clipId === TIMELINE_LIST_ID
+        ? { settings: { ...settings, look: snapshot }, clips }
+        : { settings, clips: snapshot ? { ...others, [clipId]: snapshot } : others };
+    useProjectStore.setState({
+      project: { ...project, motion: motion as Project["motion"], modifiedAt: Date.now() },
     });
     return true;
   }

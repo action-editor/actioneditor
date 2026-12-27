@@ -130,6 +130,8 @@ export function describeClipHistoryEntry(
         return "Edit mask";
       case "speed":
         return "Retime clip";
+      case "motion":
+        return "Edit motion";
       case "markers":
         return "Edit markers";
       case "subtitles":

@@ -10,7 +10,7 @@
  */
 
 import type { LocalMotionSettings } from "../ai-scene/local-motion";
-import type { MotionSpec } from "../template/components/motion";
+import type { ClipPaint, LookValue, MotionSpec } from "../template/components/motion";
 
 export type { LocalMotionSettings };
 
@@ -173,6 +173,11 @@ export interface MotionClipExt {
 	kind?: string;
 	/** The zone the graphic's layout gave this part, in canvas fractions; none for a clip placed by its `rest` knob. */
 	zone?: { x: number; y: number; w: number; h: number };
+	/**
+	 * The paints the Look gave this part of a graphic: which of its values, and what that was. One that
+	 * has another value now was picked by a person, and the next Look leaves it (editor/motion/look-paint.ts).
+	 */
+	paint?: Partial<Record<ClipPaint, { from: LookValue; value: string | number }>>;
 }
 
 export interface MotionSettingsExt {

@@ -22,7 +22,8 @@
  * `width: scale.x * baseSize` makes the round trip the identity.
  */
 
-import type { Project, ShapeClip, StickerClip } from "@actioneditor/core";
+import type { Project, ShapeClip, StickerClip, SVGClip } from "@actioneditor/core";
+import { withoutSvgEntry } from "@/lib/editor/sideband/svg-clip";
 
 /** The square a shape is drawn into before its transform scale is applied. */
 export const SHAPE_BASE_SIZE_FRACTION = 0.15;
@@ -172,7 +173,7 @@ export function withShapeSideband<P extends Project>(
  * behind after converting to an SVG or a sticker means the next load rebuilds
  * the shape as well and the graphic comes back twice.
  */
-export function withoutShapeSideband<P extends Project>(
+function withoutShapeSideband<P extends Project>(
 	project: P,
 	clipId: string,
 ): P {
@@ -186,6 +187,48 @@ export function withoutShapeSideband<P extends Project>(
 		...p,
 		_shotstack: { ...shot, shapeClipData: rest },
 	} as unknown as P;
+}
+
+/**
+ * `project` with a drawing's markup as its clip has it. The save writes the markup
+ * from the clip's record and never reads it back from the clip, which may hold what
+ * a link in the record was fetched as. A clip with no record gets one at the save.
+ */
+export function withSvgMarkup<P extends Project>(project: P, clip: SVGClip): P {
+	const p = project as unknown as Record<string, unknown>;
+	const shot = p._shotstack as Record<string, unknown> | undefined;
+	const map = shot?.svgClipData as Record<string, Record<string, unknown>> | undefined;
+	const record = map?.[clip.id];
+	if (!record) return project;
+	const src = clip.svgContent;
+	const originalAsset = { ...(record.originalAsset as Record<string, unknown>), type: "svg", src };
+	return {
+		...p,
+		_shotstack: {
+			...shot,
+			svgClipData: { ...map, [clip.id]: { ...record, svgSrc: src, originalAsset } },
+		},
+	} as unknown as P;
+}
+
+/**
+ * `project` with a graphic's record saying what the graphic is after a conversion, an
+ * undo or a redo: a record of the kind it was brought that one back on the next open.
+ * `was`: the graphic before, whose drawing keeps its record's link when it is the same.
+ */
+export function withGraphicRecord<P extends Project>(
+	project: P,
+	clip: { id: string; type: string },
+	was?: unknown,
+): P {
+	const next = clip.type === "shape" ? withShapeSideband(project, clip as ShapeClip) : withoutShapeSideband(project, clip.id);
+	if (clip.type === "svg") {
+		const svg = clip as SVGClip;
+		return svg.svgContent === (was as SVGClip | undefined)?.svgContent ? next : withSvgMarkup(next, svg);
+	}
+	const shot = (next as unknown as { _shotstack?: { svgClipData?: Record<string, unknown> } })._shotstack;
+	if (!shot?.svgClipData) return next;
+	return { ...next, _shotstack: { ...shot, svgClipData: withoutSvgEntry(shot.svgClipData, clip.id) } };
 }
 
 /**

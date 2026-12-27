@@ -10,6 +10,7 @@ import type {
 	Look,
 	MotionSpec,
 } from "@/lib/template/components/motion";
+import type { MotionClipExt } from "@/lib/editor/extensions";
 import type { ZoneRect } from "@/lib/template/components/types";
 
 export type GraphicsDensity = "light" | "medium" | "heavy";
@@ -54,6 +55,8 @@ export interface ApplyMotionOptions {
 	 * the parts of a lower third on top of each other when the Look changed. See `inPlaceOptions`.
 	 */
 	keepPlace?: boolean;
+	/** The paints the Look gave the clip, kept with its motion (look-paint.ts); those it had when omitted. */
+	paint?: MotionClipExt["paint"];
 	/** The spoken word the graphic is anchored to, for beat snap. */
 	anchorWord?: { start: number; end: number };
 	/** Undo group label. */

@@ -14,7 +14,7 @@ import type {
   GraphicConversionTarget,
 } from "@actioneditor/core";
 import { useEngineStore } from "../engine-store";
-import { withoutShapeSideband, withShapeSideband } from "../graphics-sideband";
+import { withGraphicRecord, withShapeSideband, withSvgMarkup } from "../graphics-sideband";
 import { takeEngineClipSideband } from "../engine-clip-sideband";
 import type { ClipHistoryEntry } from "../project/index";
 import { recordStepTrack } from "../history-track";
@@ -353,11 +353,12 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
       const updatedClip = graphicsEngine.updateSVGClip(clipId, updates);
       if (updatedClip) {
         const { project } = get();
+        const bumped = { ...project, modifiedAt: Date.now() };
         set({
-          project: {
-            ...project,
-            modifiedAt: Date.now(),
-          },
+          project:
+            updates.svgContent === undefined
+              ? bumped
+              : withSvgMarkup(bumped, updatedClip),
         });
       } else {
         console.error(`[ProjectStore] Failed to update SVG clip ${clipId}`);
@@ -453,16 +454,15 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
         return null;
       }
 
-      // The side-band is what carries a shape through a save. A clip that just
-      // became a shape needs an entry; one that just stopped being a shape has
-      // to lose its old entry, or the next load rebuilds the shape alongside
+      // The side-band is what carries a shape or a drawing through a save. A clip
+      // that just became a shape needs an entry; one that stopped being what it
+      // was has to lose its old entry, or the next load rebuilds that alongside
       // whatever it was converted into.
-      const bumped = { ...get().project, modifiedAt: Date.now() };
       set({
-        project:
-          converted.type === "shape"
-            ? withShapeSideband(bumped, converted)
-            : withoutShapeSideband(bumped, clipId),
+        project: withGraphicRecord(
+          { ...get().project, modifiedAt: Date.now() },
+          converted,
+        ),
       });
 
       return converted;

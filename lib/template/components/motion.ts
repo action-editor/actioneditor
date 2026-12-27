@@ -220,6 +220,16 @@ export interface LookStyle {
 	letterboxAware: boolean;
 }
 
+/** The values of a {@link LookStyle} that graphics are painted with. */
+export const LOOK_VALUES = ["accentColor", "frameColor", "plateColor", "textColor", "fontFamily", "fontWeight"] as const;
+export type LookValue = (typeof LOOK_VALUES)[number];
+
+/** What is painted on a clip: a shape's fill and stroke, a drawing's ink, a text's colour and font. */
+export type ClipPaint = "fill" | "stroke" | "ink" | "color" | "fontFamily" | "fontWeight";
+
+/** Which of a clip's paints are the Look's, and which of its values each one is. A paint its graphic fixed is not here. */
+export type LookPaints = Partial<Record<ClipPaint, LookValue>>;
+
 const LOOK_MOTION: Record<Look, MotionSpec> = {
 	clean: {
 		...MOTION_DEFAULTS,

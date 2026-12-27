@@ -101,6 +101,7 @@ export interface Project {
         maskIds?: string[];
         kind?: string;
         zone?: { x: number; y: number; w: number; h: number };
+        paint?: Record<string, { from: string; value: string | number }>;
       }
     >;
   };

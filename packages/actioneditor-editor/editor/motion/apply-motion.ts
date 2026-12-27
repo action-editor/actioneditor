@@ -36,7 +36,8 @@ import {
 import type { ZoneRect } from "@/lib/template/components/types";
 import { getMotionTrackingBridge } from "../../bridges/motion-tracking-bridge";
 import { usePipelineBrandGuideStore } from "../../stores/pipeline-brand-guide-store";
-import { useProjectStore } from "../../stores/project-store";
+import { TIMELINE_LIST_ID } from "../../stores/project";
+import { pushMotionEntry, useProjectStore } from "../../stores/project-store";
 import { canvasRatioFromProject } from "../insert-template-component";
 import {
 	addTimelineClip,
@@ -57,6 +58,7 @@ import {
 	setTimelineClipTiming,
 } from "./editor-clips";
 import { faceBoxAt } from "./face-box";
+import { repaint } from "./look-paint";
 import { type Followed, type PinOptions, pinClipToTrack, pinOf, unpinClip } from "./pin-to-track";
 import {
 	type ApplyMotionOptions,
@@ -105,9 +107,11 @@ function readClipEntry(clipId: string): MotionClipExt | null {
 
 function writeClipEntry(clipId: string, entry: MotionClipExt | null): void {
 	const ext = readMotionExt();
+	const before = ext.clips[clipId] ?? null;
 	if (entry) ext.clips[clipId] = entry;
 	else delete ext.clips[clipId];
 	writeMotionExt(ext);
+	pushMotionEntry(clipId, before, entry);
 }
 
 /** The spec stored on a clip, "custom" for hand-authored keyframes, or null when untouched. */
@@ -627,6 +631,7 @@ export async function applyMotionToClip(
 			pin,
 		);
 		const laidOut = opts.zone ?? (opts.keepPlace ? previous?.zone : undefined);
+		const paint = opts.paint ?? previous?.paint;
 		const entry: MotionClipExt = {
 			spec: compiled.spec,
 			...(frameClipId ? { frameClipId } : {}),
@@ -634,6 +639,7 @@ export async function applyMotionToClip(
 			...(maskIds.length ? { maskIds } : {}),
 			...(opts.kind ?? previous?.kind ? { kind: opts.kind ?? previous?.kind } : {}),
 			...(laidOut ? { zone: { x: laidOut.x, y: laidOut.y, w: laidOut.w, h: laidOut.h } } : {}),
+			...(paint ? { paint } : {}),
 		};
 		writeClipEntry(clipId, entry);
 		if (!readMotionExt().settings) setProjectMotionSettings({});
@@ -713,22 +719,33 @@ export async function clearClipMotion(clipId: string): Promise<void> {
 	writeClipEntry(clipId, null);
 }
 
-/** Set the project Look; with `recompile` (default true) every non-custom clip is recompiled in one undo step. */
+/**
+ * Set the project Look in one undo step. With `recompile` (default true) every non-custom clip moves as
+ * it does in that Look, and every graphic takes its colours and font (look-paint.ts).
+ */
 export async function setProjectLook(
 	look: Look,
 	opts: { recompile?: boolean } = {},
 ): Promise<{ ok: true; look: Look; recompiled: number }> {
-	setProjectMotionSettings({ look });
-	if (opts.recompile === false) return { ok: true, look, recompiled: 0 };
-	const entries = Object.entries(readMotionExt().clips);
 	const history = useProjectStore.getState().actionHistory;
 	let recompiled = 0;
 	history.beginGroup(`Look: ${look}`);
 	try {
-		for (const [clipId, entry] of entries) {
-			if (entry.spec === "custom") continue;
-			const res = await applyMotionToClip(clipId, entry.spec, { ...inPlaceOptions(clipId), group: false, look });
-			if (res.ok) recompiled += 1;
+		const before = getProjectMotionSettings().look;
+		setProjectMotionSettings({ look });
+		pushMotionEntry(TIMELINE_LIST_ID, before, look);
+		if (opts.recompile === false) return { ok: true, look, recompiled };
+		for (const [clipId, entry] of Object.entries(readMotionExt().clips)) {
+			const paint = repaint(clipId, entry, look);
+			if (entry.spec !== "custom") {
+				const res = await applyMotionToClip(clipId, entry.spec, { ...inPlaceOptions(clipId), group: false, look, paint });
+				if (res.ok) {
+					recompiled += 1;
+					continue;
+				}
+			}
+			// Motion made by hand stays; the colours are the new Look's all the same.
+			if (paint) writeClipEntry(clipId, { ...entry, paint });
 		}
 	} finally {
 		history.endGroup();

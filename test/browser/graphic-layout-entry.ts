@@ -3,6 +3,7 @@
  * the editor's own inserts, and the Look, Inspector and AI app paths that compile a graphic again.
  */
 import { waitForEditorReady } from "../../lib/editor/automation";
+import { GRAPHIC_KIND_DEFS } from "../../lib/template/components/graphics-catalog";
 import { applyMotionToClip, inPlaceOptions, setProjectLook } from "../../packages/actioneditor-editor/editor/motion/apply-motion";
 import { findEditorClip } from "../../packages/actioneditor-editor/editor/motion/editor-clips";
 import { insertTemplateComponent } from "../../packages/actioneditor-editor/editor/insert-template-component";
@@ -69,6 +70,18 @@ const outlines = () => parts.flatMap((id) => store().getShapeClip(id)?.style.str
 
 const sounds = () => store().project.timeline.tracks.filter((t) => t.type === "audio").flatMap((t) => t.clips).length;
 
+/** Everything on the timeline: the Look, each sound, and each shape with its colour. */
+function timeline() {
+	const { project } = store();
+	const played = project.timeline.tracks.filter((t) => t.type === "audio").flatMap((t) => t.clips);
+	const shapes = useEngineStore.getState().getGraphicsEngine()?.getAllShapeClips() ?? [];
+	return {
+		look: project.motion?.settings?.look,
+		sounds: played.map((c) => `${c.id} at ${round(c.startTime)}`).sort(),
+		shapes: shapes.map((s) => `${s.id} ${s.style.fill.color}`).sort(),
+	};
+}
+
 /** The growing bar's width at its start and its end, as multipliers of the bar. */
 function fill() {
 	for (const id of parts) {
@@ -84,10 +97,14 @@ const api = {
 	layout,
 	texts,
 	sounds,
+	timeline,
+	undo: () => store().undo(),
+	redo: () => store().redo(),
+	kinds: () => GRAPHIC_KIND_DEFS.filter((kind) => kind.group !== "particle").map((kind) => kind.slug),
 	outlines,
 	fill,
 	look: (look: "clean" | "punchy" | "cinematic") => setProjectLook(look),
-	knob: (index: number, motion: Record<string, string>) => applyMotionToClip(parts[index], motion, inPlaceOptions(parts[index], Object.keys(motion))),
+	knob: (index: number, motion: Record<string, string | boolean>) => applyMotionToClip(parts[index], motion, inPlaceOptions(parts[index], Object.keys(motion))),
 	/** Forget the zone, as a project saved before it was kept has none. */
 	forgetZones: () => {
 		const { project } = store();

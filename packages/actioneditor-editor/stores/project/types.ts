@@ -74,6 +74,12 @@ export type ClipHistoryEntryType =
    */
   | "subtitles"
   /**
+   * What an undo group did to `project.motion`: one clip's motion entry (`null` is
+   * none), or, under {@link TIMELINE_LIST_ID}, the project's Look. Only ever part
+   * of a group.
+   */
+  | "motion"
+  /**
    * A change to one of the runtime engines that owns its state outside the
    * project tree: particle effects, background-removal settings, adjustment
    * layers, compound clips, or motion tracks.

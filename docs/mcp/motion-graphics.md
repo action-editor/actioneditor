@@ -126,7 +126,7 @@ Text and shape kinds take their text in `values` the same way (`{ "kind": "keywo
 
 ## Looks
 
-`editor_set_look { look, recompile? }` — `clean` (default), `punchy`, `playful`, `corporate`, `cinematic`. A Look decides colours, weights, timing, sound and caption style on top of the knobs; with `recompile` (default true) every non-custom clip is recompiled in one undo step. Each stays where it is and a graphic's sound plays once, as before.
+`editor_set_look { look, recompile? }` — `clean` (default), `punchy`, `playful`, `corporate`, `cinematic`. A Look decides colours, weights, timing, sound and caption style on top of the knobs; with `recompile` (default true) every non-custom clip is recompiled in one undo step. Each stays where it is and a graphic's sound plays once, as before. A graphic already on the timeline takes the new Look's colours, font and weight; a colour picked by hand stays, and a part with hand-made keyframes keeps them and takes the colours.
 
 ## The loop
 

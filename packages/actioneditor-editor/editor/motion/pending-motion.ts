@@ -81,7 +81,7 @@ export async function applyPendingMotion(
 	const settings = getProjectMotionSettings();
 	const { width: W, height: H } = useProjectStore.getState().project.settings;
 	const history = useProjectStore.getState().actionHistory;
-	history.beginGroup("Motion graphics");
+	const group = history.beginGroup("Motion graphics");
 	try {
 		for (const { clipId, motion } of entries) {
 			if (getClipMotionEntry(clipId)) {
@@ -147,8 +147,9 @@ export async function applyPendingMotion(
 		}
 	} finally {
 		history.endGroup();
-		// A load is the baseline, not a step the user took.
+		// A load is the baseline, not a step the user took: neither undo stack keeps it.
 		history.clear();
+		useProjectStore.setState((s) => ({ clipUndoStack: s.clipUndoStack.filter((e) => e.groupId !== group) }));
 	}
 	return result;
 }

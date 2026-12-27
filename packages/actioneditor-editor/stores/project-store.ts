@@ -50,6 +50,7 @@ export type {
 } from "./project-store/state";
 export {
   commitPendingClipHistory,
+  pushMotionEntry,
   startEngineHistory,
   MAX_CLIP_HISTORY_ENTRIES,
   attachMaskHistory,

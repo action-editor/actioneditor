@@ -226,6 +226,8 @@ export interface CompiledClip {
 	/** Motion graphics: the kind this clip came from and its knobs (lib/template/components/motion.ts). */
 	graphicKind?: string;
 	motion?: Partial<import("./motion").MotionSpec>;
+	/** The paints this piece has from the Look, so they can follow another one (graphics-recipes.ts). */
+	lookPaints?: import("./motion").LookPaints;
 	/** Inline SVG markup for an `svg` clip. */
 	svg?: string;
 	shape?: {

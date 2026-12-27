@@ -89,6 +89,34 @@ for (const [ratio, size] of [["16:9", [1920, 1080]], ["9:16", [1080, 1920]]] as 
 	});
 }
 
+test("one undo takes a look back whole, and the next look draws and sounds each graphic once", async ({ page }) => {
+	await open(page);
+	const kinds = await page.evaluate(() => window.__graphicLayout.kinds());
+	let heard = 0;
+	for (const kind of kinds) {
+		const [placed, changed, undone, redone, , again] = await page.evaluate(async (k) => {
+			const { insert, knob, look, redo, timeline, undo } = window.__graphicLayout;
+			await insert(k, {}, 1920, 1080);
+			// A part with a sound of its own, beside those of its graphic: a new look plays that one its way.
+			await knob(0, { sound: true });
+			const states = [timeline()];
+			for (const step of [() => look("punchy"), undo, redo, undo, () => look("cinematic")]) {
+				await step();
+				states.push(timeline());
+			}
+			return states;
+		}, kind);
+		expect(undone, `${kind}: undone`).toEqual(placed);
+		expect(redone, `${kind}: redone`).toEqual(changed);
+		for (const after of [changed, again]) {
+			expect(after.sounds.length, `${kind} in ${after.look}: its sounds`).toBe(placed.sounds.length);
+			expect(after.shapes.length, `${kind} in ${after.look}: its shapes and frames`).toBe(placed.shapes.length);
+		}
+		heard += placed.sounds.length;
+	}
+	expect(heard).toBeGreaterThan(kinds.length / 2);
+});
+
 test("the name starts at the left of its plate, beside the bar", async ({ page }) => {
 	const graphic = await insert(page, "lower_third", NAME);
 	const [, bar, name, role] = await graphic.layout();

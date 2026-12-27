@@ -152,7 +152,8 @@ export const HistoryPanel: React.FC = () => {
       case "shape": return Shapes;
       case "svg": return FileCode;
       case "sticker": return Smile;
-      case "lottie": return Sparkles;
+      case "lottie":
+      case "motion": return Sparkles;
       case "subtitle":
       case "subtitles": return Subtitles;
       case "mask": return Scissors;

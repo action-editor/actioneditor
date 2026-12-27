@@ -7,11 +7,13 @@ import type {
 	Clip,
 	EasingType,
 	ShapeStyle,
+	Subtitle,
 } from "@actioneditor/core";
 import { SPEED_MAX, SPEED_MIN } from "@actioneditor/core";
 import { normalizeMergeKey } from "@/lib/bulk-generate/merge-keys";
 import { isDefaultClipTiming, normalizeClipTiming } from "@/lib/clip/timing";
 import { dimensionsFor, resolveVideoFormat } from "@/lib/mcp/video-format";
+import { editedCaptionWords } from "../../editor/caption-retime";
 import { commitPendingClipHistory } from "../../stores/project-store";
 import {
 	clamp01,
@@ -268,33 +270,44 @@ export async function editorCaptionsIo(args: Record<string, unknown>) {
 		case "update":
 		case "updateGroup": {
 			const subtitleId = requireStr(args.subtitleId, "subtitleId", op);
-			if (!s().getSubtitle(subtitleId)) {
+			const cue = s().getSubtitle(subtitleId);
+			if (!cue) {
 				throw new Error(
 					`No caption cue "${subtitleId}". Call editor_captions_io { op: "list" } for the current ids.`,
 				);
 			}
-			const updates: Record<string, unknown> = {};
-			if (typeof args.text === "string") updates.text = args.text;
-			if (typeof args.startTime === "number")
-				updates.startTime = args.startTime;
-			if (typeof args.endTime === "number") updates.endTime = args.endTime;
-			const style = captionStyleFromArgs(args);
-			if (style) {
-				const current = s().getSubtitle(subtitleId)?.style ?? {};
-				updates.style = { ...current, ...style };
-			}
-			if (Object.keys(updates).length === 0) {
+			const edit = {
+				...(typeof args.text === "string" ? { text: args.text } : {}),
+				...(typeof args.startTime === "number" ? { startTime: args.startTime } : {}),
+				...(typeof args.endTime === "number" ? { endTime: args.endTime } : {}),
+			};
+			if (op === "updateGroup" && Object.keys(edit).length > 0) {
 				throw new Error(
-					`${op}: pass at least one of text, startTime, endTime, or a style property.`,
+					`updateGroup restyles every cue of a caption block, so one ${Object.keys(edit).join(" or ")} would go to all of them. Use op "update" for each cue.`,
 				);
 			}
-			if (op === "update") s().updateSubtitle(subtitleId, updates);
-			else s().updateCaptionGroup(subtitleId, updates);
+			const style = captionStyleFromArgs(args);
+			const updates = {
+				...edit,
+				...(style ? { style: { ...cue.style, ...style } } : {}),
+			};
+			const applied = Object.keys(updates);
+			if (applied.length === 0) {
+				throw new Error(
+					op === "update"
+						? "update: pass at least one of text, startTime, endTime, or a style property."
+						: "updateGroup: pass at least one style property.",
+				);
+			}
+			// A word-timed (karaoke) caption is drawn and exported from its words, not its text.
+			const words = editedCaptionWords(cue, edit);
+			if (op === "update") s().updateSubtitle(subtitleId, { ...updates, ...(words ? { words } : {}) } as Partial<Subtitle>);
+			else s().updateCaptionGroup(subtitleId, updates as Partial<Subtitle>);
 			return {
 				ok: true,
 				op,
 				subtitleId,
-				applied: Object.keys(updates),
+				applied,
 				cue: s().getSubtitle(subtitleId),
 			};
 		}

@@ -17,8 +17,11 @@ import {
 	freeSide,
 	LEAD_IN_SEC,
 	type Look,
+	LOOK_VALUES,
+	type LookPaints,
 	lookStyle,
 	type LookStyle,
+	type LookValue,
 	type MotionSpec,
 	motionForLook,
 	motionTiming,
@@ -695,6 +698,25 @@ export function lottieSeconds(json: Record<string, unknown> | undefined): number
 	return frames > 0 ? Math.round((frames / fr) * 100) / 100 : null;
 }
 
+/** Each of the Look's values by its name: a piece compiled with these shows which of its paints are the Look's. */
+const LOOK_VALUE_NAMES = Object.fromEntries(LOOK_VALUES.map((v) => [v, `look:${v}`])) as unknown as Pick<LookStyle, LookValue>;
+
+function lookPaintsOf(named: CompiledClip): LookPaints | undefined {
+	const paints = {
+		fill: named.shape?.fill,
+		stroke: named.shape?.stroke,
+		ink: named.svg,
+		color: named.textColor,
+		fontFamily: named.fontFamily,
+		fontWeight: named.fontWeight,
+	};
+	const found = Object.entries(paints).flatMap(([paint, value]) => {
+		const from = LOOK_VALUES.find((v) => String(value).includes(`look:${v}`));
+		return from ? [[paint, from]] : [];
+	});
+	return found.length ? (Object.fromEntries(found) as LookPaints) : undefined;
+}
+
 /**
  * Compile a graphic scene. Clip starts are relative to the scene; the scene
  * is meant to be placed `LEAD_IN_SEC` before its anchor so it is up by then.
@@ -729,6 +751,13 @@ export function compileGraphic(scene: GraphicScene, ratio: ComponentRatio, opts:
 	const recipe = RECIPES[kind.slug];
 	if (!recipe) throw new Error(`No recipe for graphic kind: ${kind.slug}`);
 	recipe(ctx);
+	// Once more with names for the Look's values, so no recipe has to say which paints it took from the Look.
+	const named: Ctx = { ...ctx, style: { ...style, ...LOOK_VALUE_NAMES }, clips: [] };
+	recipe(named);
+	ctx.clips.forEach((clip, i) => {
+		const lookPaints = lookPaintsOf(named.clips[i]);
+		if (lookPaints) clip.lookPaints = lookPaints;
+	});
 	const total = ctx.clips.reduce((m, c) => Math.max(m, c.start + c.duration), duration);
 	const mergeKeys = [...new Set(ctx.clips.map((c) => c.mergeKey).filter(Boolean))];
 	return { kind: kind.slug, duration: round(total), background: "#00000000", clips: ctx.clips, mergeKeys };

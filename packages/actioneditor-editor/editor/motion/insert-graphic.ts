@@ -49,6 +49,7 @@ import {
 	setTimelineClipTiming,
 } from "./editor-clips";
 import { faceBoxAt } from "./face-box";
+import { paintIn } from "./look-paint";
 import type { InsertGraphicOptions, InsertGraphicResult } from "./types";
 
 let lastInserted: string[] = [];
@@ -576,6 +577,7 @@ async function placePieces(
 					zone: piece.zone,
 					kind: opts.kind,
 					look: settings.look,
+					paint: piece.lookPaints && paintIn(settings.look, piece.lookPaints),
 					// The recipe already placed this graphic's sounds.
 					soundsEnabled: false,
 				});

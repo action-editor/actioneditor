@@ -8,7 +8,10 @@ import assert from "node:assert/strict";
  * text edit must rebuild `words` or it never shows up in preview or the render.
  */
 
-import { retimeCaptionWords, splitCaptionText } from "@/packages/actioneditor-editor/editor/caption-retime";
+import { editedCaptionWords, retimeCaptionWords, splitCaptionText } from "@/packages/actioneditor-editor/editor/caption-retime";
+import { renderAnimatedCaption, type Subtitle } from "@actioneditor/core";
+import { defaultMcpRelayHandlers } from "@/packages/actioneditor-editor/services/mcp-relay-handlers";
+import { useProjectStore } from "@/packages/actioneditor-editor/stores/project-store";
 
 const words = (pairs: Array<[string, number, number]>) =>
 	pairs.map(([text, startTime, endTime]) => ({ text, startTime, endTime }));
@@ -78,6 +81,90 @@ const words = (pairs: Array<[string, number, number]>) =>
 {
 	assert.deepEqual(retimeCaptionWords(words([["x", 0, 1]]), "   ", 0, 1), []);
 	assert.deepEqual(splitCaptionText("  a  b   c "), ["a", "b", "c"]);
+}
+
+// ── 6. An edit of the caption's text or times → what becomes of its words ─────
+{
+	const said = words([
+		["Hello", 1, 1.4],
+		["from", 1.4, 1.6],
+		["Acton", 1.6, 2],
+	]);
+	const caption = { startTime: 1, endTime: 2.2, words: said };
+	const at = (next: ReturnType<typeof editedCaptionWords>) =>
+		next?.map((w) => [w.text, Number(w.startTime.toFixed(3)), Number(w.endTime.toFixed(3))]);
+
+	assert.equal(editedCaptionWords({ startTime: 1, endTime: 2 }, { text: "Hi" }), undefined, "a plain caption has no words to keep");
+	assert.equal(editedCaptionWords(caption, {}), undefined, "a restyle leaves them alone");
+	assert.deepEqual(at(editedCaptionWords(caption, { text: "Hello from Action" })), [["Hello", 1, 1.4], ["from", 1.4, 1.6], ["Action", 1.6, 2]]);
+	assert.deepEqual(editedCaptionWords(caption, { text: "" }), [], "text taken out takes the words out");
+
+	assert.deepEqual(
+		at(editedCaptionWords(caption, { startTime: 4, endTime: 5.2 })),
+		[["Hello", 4, 4.4], ["from", 4.4, 4.6], ["Acton", 4.6, 5]],
+		"moved: the words go along",
+	);
+	assert.deepEqual(
+		at(editedCaptionWords(caption, { startTime: 4, endTime: 6.4 })),
+		[["Hello", 4, 4.8], ["from", 4.8, 5.2], ["Acton", 5.2, 6]],
+		"moved and made twice as long: each to its place in the new span",
+	);
+	assert.deepEqual(
+		at(editedCaptionWords(caption, { text: "Hello from Action", startTime: 4, endTime: 5.2 })),
+		[["Hello", 4, 4.4], ["from", 4.4, 4.6], ["Action", 4.6, 5]],
+		"moved and corrected in one edit",
+	);
+	assert.equal(editedCaptionWords(caption, { endTime: 3 }), undefined, "one edge trims: the words stay where they are said");
+	assert.equal(editedCaptionWords(caption, { startTime: 1.01, endTime: 3 }), undefined, "also with the other edge sent back rounded");
+	assert.equal(editedCaptionWords(caption, { startTime: 5, endTime: 4 }), undefined, "no span to put them in");
+}
+
+// ── 7. An AI app's edit of a karaoke caption is drawn (editor_captions_io) ────
+{
+	const store = () => useProjectStore.getState();
+	const cue = (id: string, startTime: number, text: string[]): Subtitle =>
+		({
+			id,
+			text: text.join(" "),
+			startTime,
+			endTime: startTime + text.length * 0.5,
+			animationStyle: "karaoke",
+			captionGroupId: "block",
+			words: text.map((word, i) => ({ text: word, startTime: startTime + i * 0.5, endTime: startTime + (i + 1) * 0.5 })),
+		}) as Subtitle;
+	const { project } = store();
+	useProjectStore.setState({
+		project: {
+			...project,
+			timeline: { ...project.timeline, subtitles: [cue("one", 1, ["Hello", "from", "Acton", "Editor"]), cue("two", 3, ["Second", "line"])] },
+		},
+	});
+	const call = (args: Record<string, unknown>) => defaultMcpRelayHandlers.editor_captions_io(args, () => {}) as Promise<{ applied: string[] }>;
+	const found = (id: string) => store().getSubtitle(id) as Subtitle;
+	/** The words on screen at a moment, and the one being said. */
+	const drawn = (id: string, time: number) => {
+		const { segments, visible } = renderAnimatedCaption(found(id), time);
+		const said = found(id).words?.find((w) => time >= w.startTime && time < w.endTime)?.text;
+		return { text: visible ? segments.map((s) => s.text.trim()).filter(Boolean).join(" ") : "", said };
+	};
+	assert.deepEqual(drawn("one", 2.1), { text: "Hello from Acton Editor", said: "Acton" });
+
+	const { applied } = await call({ op: "update", subtitleId: "one", text: "Hello from Action Editor" });
+	assert.deepEqual(applied, ["text"]);
+	assert.deepEqual(drawn("one", 2.1), { text: "Hello from Action Editor", said: "Action" });
+
+	await call({ op: "update", subtitleId: "two", startTime: 5, endTime: 6 });
+	assert.deepEqual(drawn("two", 5.6), { text: "Second line", said: "line" });
+
+	for (const edit of [{ text: "Same" }, { startTime: 0 }, { endTime: 9 }]) {
+		await assert.rejects(call({ op: "updateGroup", subtitleId: "one", ...edit }), /Use op "update" for each cue/);
+	}
+	assert.deepEqual(["one", "two"].map((id) => found(id).text), ["Hello from Action Editor", "Second line"], "and nothing was changed");
+	await call({ op: "updateGroup", subtitleId: "one", color: "#ffcc00" });
+	assert.deepEqual(["one", "two"].map((id) => found(id).style?.color), ["#ffcc00", "#ffcc00"]);
+	await assert.rejects(call({ op: "update", subtitleId: "one" }), /at least one of text, startTime, endTime, or a style property/);
+	await assert.rejects(call({ op: "updateGroup", subtitleId: "one" }), /at least one style property/);
+	useProjectStore.setState({ project });
 }
 
 console.log("caption-retime.test.ts: all assertions passed");
