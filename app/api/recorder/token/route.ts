@@ -13,8 +13,8 @@ import {
  * Called from the (authenticated) editor iframe to mint a short-lived recorder
  * token for the current user. The editor puts this token in the
  * /recorder/authorize URL so the recorder — which may open as a top-level
- * Safari tab on iOS, where the iframe identity is lost — can establish
- * its own first-party session and upload as the logged-in user.
+ * Safari tab on iOS, where the iframe identity is lost — can save its takes to
+ * this account. The token signs nobody in (lib/recorder/auth.ts).
  *
  * Body: { projectId?, folderId?, pipelineId? } (an `experienceId` older tabs send is ignored)
  * → { token }  |  { available: false }  (signing secret not configured)
@@ -26,8 +26,8 @@ export async function POST(request: AppRequest) {
 	if (!userId) {
 		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}
-	// The token opens a session of its own: only the person's own full sign-in makes one, never
-	// a short session a link opened or a worker box's (it would outlive the cookie it came from).
+	// The token works for two hours without a sign-in: only the person's own full sign-in makes
+	// one, never a worker box's session or another short one (it would outlive the cookie).
 	if (!sessionMayMintLinks(cookieValue)) {
 		return Response.json({ error: "Forbidden" }, { status: 403 });
 	}

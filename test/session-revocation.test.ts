@@ -289,7 +289,7 @@ test("revoking: the time is written, this instance knows at once, and the fresh 
 		assert.equal(await sessionCookieIsRevoked(fresh), false, "this device stays signed in");
 		assert.equal(sessionCookieIsShortLived(readSessionCookiePayload(fresh) as never), false, "a full cookie stays full");
 
-		// A box's cookie stays a box's; a link's short cookie keeps its end (never a 30-day sign-in).
+		// A box's cookie stays a box's; a short cookie keeps its end (never a 30-day sign-in).
 		const box = readSessionCookiePayload(signSessionCookie("acct", { fromBox: true }));
 		assert.equal(readSessionCookiePayload(freshSessionCookieValue(box as never))?.from, "box");
 		const short = readSessionCookiePayload(signSessionCookie("acct", { lifetimeSeconds: 7200 }));

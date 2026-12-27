@@ -18,8 +18,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * This device stays signed in: the answer carries a fresh cookie, both copies (first-party
  * and the Partitioned one HighLevel's frame uses), so neither old copy is left to be refused.
  *
- * Only the person: a worker box's page, or a session a recorder or OBS link opened, acts for
- * the account but may not end its other sessions (and must not get a fresh cookie from it).
+ * Only the person: a worker box's page, or another short session, acts for the account but may
+ * not end its other sessions (and must not get a fresh cookie from it).
  * Normal sign-out (/api/auth/logout) still ends only this device's session.
  */
 

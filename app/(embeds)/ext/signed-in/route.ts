@@ -23,7 +23,7 @@ export async function GET(request: AppRequest) {
 	const cookieValue = request.cookies.get(SESSION_COOKIE)?.value;
 	const session = readSessionCookiePayload(cookieValue);
 	const userId = session?.userId ?? null;
-	// A link's short session or a box's keeps its end through the grant (lib/ghl/active-user.ts).
+	// A short session or a box's keeps its end through the grant (lib/ghl/active-user.ts).
 	const grant = session
 		? signActiveUserGrant(session.userId, { fromBox: session.from === "box", sessionExp: sessionExpToKeep(session) })
 		: null;

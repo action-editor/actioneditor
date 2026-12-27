@@ -16,9 +16,9 @@ import { generateApiKey } from "@/lib/mcp/api-key";
  * experience/GHL routes). The MCP server itself authenticates with the raw key
  * via Authorization: Bearer (see lib/mcp/api-key.ts).
  *
- * The person's own sign-in only: a worker box's session (or a recorder or OBS
- * link's) gets 403 on every method (lib/auth/person-session.ts). A key never
- * expires, and a box holds its user's session for an hour.
+ * The person's own sign-in only: a worker box's session gets 403 on every
+ * method (lib/auth/person-session.ts). A key never expires, and a box holds its
+ * user's session for an hour.
  */
 
 /** The 403 for a box's session, else null. */

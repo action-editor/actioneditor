@@ -29,7 +29,6 @@ export function maybeRefreshObsToken(
 		return mintObsPlayerToken({
 			userId: claims.userId,
 			playlistId: claims.playlistId,
-			fromBox: claims.fromBox === true,
 		}).token;
 	} catch {
 		return null;

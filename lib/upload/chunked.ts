@@ -24,6 +24,7 @@ import {
 	shouldSplit,
 	totalManifestBytes,
 } from "@/lib/bulk-generate/source-parts";
+import { apiAuthHeaders } from "@/lib/auth/api-headers";
 import { metasToManifestParts, splitFileIntoParts } from "@/lib/media/split";
 import { type SampledFile, sampleFile } from "@/lib/source/bundle/fingerprint";
 
@@ -157,7 +158,7 @@ export async function registerPartsManifest(
 ): Promise<void> {
 	const res = await fetch("/api/external-transcripts", {
 		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
+		headers: { "Content-Type": "application/json", ...apiAuthHeaders() },
 		credentials: "include",
 		body: JSON.stringify({
 			provider,

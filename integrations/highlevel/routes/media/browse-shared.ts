@@ -1,6 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { listPipelineLibraryFiles } from "@/lib/media/access";
-import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
+import { fromRecorderLink, resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { type AccountMyFiles, MyFilesError, myFilesStoreFor } from "@/lib/storage/account";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -12,6 +12,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * if it doesn't exist.
  *
  * This is scoped: users can ONLY see their own folder, not other users'.
+ * A recorder link picks a folder, so it is shown the folders and not the files.
  *
  * Query params:
  *   - parent_id — browse into a subfolder within the user's tree (optional).
@@ -62,9 +63,11 @@ export async function GET(request: AppRequest) {
 		return Response.json({ items: [], total: 0, offset, limit, ...root, _error: listed.error }, { status: 200 });
 	}
 
+	const foldersOnly = fromRecorderLink(request);
+	const all = foldersOnly ? listed.items.filter((item) => item.type === "folder") : [...listed.items];
+	const total = foldersOnly ? all.length : listed.total;
 	// Files this person's pipelines hold show at the root of My Files, whatever store keeps them.
-	const all = [...listed.items];
-	if (!parentId) {
+	if (!parentId && !foldersOnly) {
 		const seen = new Set(all.map((item) => item.id));
 		try {
 			for (const file of await listPipelineLibraryFiles(getServiceSupabase(), userId)) {
@@ -88,10 +91,10 @@ export async function GET(request: AppRequest) {
 	const items = all.slice(offset, offset + limit);
 	return Response.json({
 		items,
-		total: listed.total,
+		total,
 		offset,
 		limit,
-		has_more: offset + items.length < listed.total,
+		has_more: offset + items.length < total,
 		...root,
 		from_index: listed.fromIndex,
 		...(listed.asOf != null ? { as_of: new Date(listed.asOf).toISOString() } : {}),

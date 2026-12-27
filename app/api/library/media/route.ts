@@ -11,7 +11,8 @@ export async function GET(request: AppRequest) {
 }
 
 export async function POST(request: AppRequest) {
-	const ctx = await libraryRouteParams(request);
+	// The recorder files its take here, from a link and with no sign-in.
+	const ctx = await libraryRouteParams(request, undefined, { recorderLink: true });
 	if (ctx instanceof Response) return ctx;
 	return media.POST(request, ctx);
 }

@@ -8,10 +8,10 @@
  *  - The account id is never taken from the request's body or address.
  *
  *  - A worker box's page is refused (403 `box_session`). A box signs in through
- *    `/worker/authorize`, whose cookie says it was made for a box, and so does anything made
- *    from that cookie (a renewal, a recorder or OBS link). The page on a box already keeps
- *    off the keys (`ownKeyAllowedHere` in lib/llm/own-keys/page.ts); this is the server
- *    saying the same, so a box that called these routes itself is not answered either.
+ *    `/worker/authorize`, whose cookie says it was made for a box, and so does any cookie made
+ *    from that one (a renewal). The page on a box already keeps off the keys
+ *    (`ownKeyAllowedHere` in lib/llm/own-keys/page.ts); this is the server saying the same,
+ *    so a box that called these routes itself is not answered either.
  *
  * Server only.
  */

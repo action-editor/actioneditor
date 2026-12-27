@@ -1,6 +1,6 @@
 import { deleteHighLevelMedia } from "../../my-files";
 import { markGhlStorageChanged } from "@/lib/storage/provider-file-index";
-import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
+import { getCookieUserId } from "@/lib/auth/user-cookie";
 import { forgetFileQuietly } from "@/lib/source/store/forget";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { MyFilesError, myFilesStoreFor } from "@/lib/storage/account";
@@ -24,7 +24,7 @@ const SHARED_STORAGE_SOURCE_ID = "__shared_storage__";
  * Response: { ok: true }
  */
 export async function POST(request: Request) {
-	const userId = await resolveRecorderRequestUser(request);
+	const userId = await getCookieUserId();
 	if (!userId) {
 		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}

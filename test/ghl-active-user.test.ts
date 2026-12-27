@@ -148,7 +148,7 @@ test("the route: the popup's grant writes the cookie for that account", async ()
 
 test("the popup hands its grant only to a window of this site, and the page only listens to one", () => {
 	const popup = read("app/(embeds)/ext/signed-in/route.ts");
-	// A box's session, or a link's short one, keeps its mark and its end through the grant.
+	// A box's session, or another short one, keeps its mark and its end through the grant.
 	assert.match(popup, /signActiveUserGrant\(session\.userId, \{ fromBox: session\.from === "box", sessionExp: sessionExpToKeep\(session\) \}\)/);
 	assert.match(popup, /window\.opener\.postMessage\([^\n]*, window\.location\.origin\);/);
 	assert.doesNotMatch(popup, /postMessage\([^\n]*"\*"\)/);

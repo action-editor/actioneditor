@@ -16,7 +16,7 @@ export type HighLevelConsentView =
 	| { view: "expired"; site: string }
 	/** Signed out: send to sign-in, then back to this page. */
 	| { view: "signIn"; href: string }
-	/** A box's or a link's short cookie: it may not connect accounts. `href` signs out and comes back. */
+	/** A box's or another short cookie: it may not connect accounts. `href` signs out and comes back. */
 	| { view: "signInAgain"; site: string; href: string }
 	/** No signing key. */
 	| { view: "notConfigured"; site: string }

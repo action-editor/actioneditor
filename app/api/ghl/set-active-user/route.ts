@@ -53,7 +53,7 @@ export async function POST(request: AppRequest) {
 		if (!pickable) return Response.json({ error: "Not linked" }, { status: 403 });
 	}
 
-	// A link's short session or a box's keeps its own end here; only a full sign-in writes a
+	// A short session or a box's keeps its own end here; only a full sign-in writes a
 	// full-length cookie. HighLevel's word alone writes a short one.
 	const sessionExp = proof.kind === "highlevel" ? undefined : proof.sessionExp;
 	const lifetimeSeconds =

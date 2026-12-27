@@ -263,13 +263,14 @@ export type SessionCookiePayload = {
 	 * Set when the cookie was made for a worker box's page (`/worker/authorize`) and not by
 	 * the person signing in. A box acts as the job's user for everything else; routes that
 	 * must only answer the person (their own AI keys) refuse a cookie that carries it.
-	 * Anything made from such a cookie (a renewal, a recorder or OBS link) keeps it.
+	 * Any cookie made from such a one (a renewal, a trade in HighLevel's frame) keeps it.
 	 */
 	from?: "box";
 	/**
 	 * Epoch ms the cookie was signed at. Optional: cookies signed before 2026-12-08 have none.
-	 * `exp - iat` below the full lifetime marks a cookie made with a shorter one (a recorder or
-	 * OBS link), which the experience layout does not renew (`sessionCookieNeedsWrite`).
+	 * `exp - iat` below the full lifetime marks a cookie made with a shorter one (a worker box's,
+	 * or an account picked in HighLevel's frame), which the experience layout does not renew
+	 * (`sessionCookieNeedsWrite`).
 	 */
 	iat?: number;
 	/**
@@ -348,8 +349,9 @@ export function signSessionCookie(
 }
 
 /**
- * True for a good cookie made with a shorter lifetime than the default (a recorder or OBS
- * link's): `exp - iat` short of the full 30 days. Cookies without `iat` count as full ones.
+ * True for a good cookie made with a shorter lifetime than the default (a worker box's hour,
+ * HighLevel's seven days): `exp - iat` short of the full 30 days. Cookies without `iat` count
+ * as full ones.
  */
 export function sessionCookieIsShortLived(payload: Pick<SessionCookiePayload, "exp" | "iat">): boolean {
 	if (typeof payload.iat !== "number") return false;

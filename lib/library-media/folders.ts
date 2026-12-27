@@ -1,6 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { ownsLibrary } from "@/lib/account/library";
-import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
+import { getCookieUserId } from "@/lib/auth/user-cookie";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
@@ -8,18 +8,14 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  *
  * GET  /api/library/media/folders — List all folders (flat)
  * POST /api/library/media/folders — Create a folder
- *
- * Both accept the standalone recorder's signed token as well as the session
- * cookie, so its save-destination picker can browse and create folders from a
- * Safari tab where the cookie may not have survived the iOS pop-out.
  */
 
 export async function GET(
-	request: AppRequest,
+	_request: AppRequest,
 	{ params }: { params: Promise<{ projectId: string }> },
 ) {
 	const { projectId } = await params;
-	const userId = await resolveRecorderRequestUser(request);
+	const userId = await getCookieUserId();
 	if (!userId) {
 		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}
@@ -48,7 +44,7 @@ export async function POST(
 	{ params }: { params: Promise<{ projectId: string }> },
 ) {
 	const { projectId } = await params;
-	const userId = await resolveRecorderRequestUser(request);
+	const userId = await getCookieUserId();
 	if (!userId) {
 		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}

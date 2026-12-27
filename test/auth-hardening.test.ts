@@ -1,11 +1,11 @@
 /**
- * Sign-in hardening (2026-12-08): the `next` path guard, link cookies that last no longer
- * than their link, HighLevel external-auth redirects and secret compares, the client IP rule,
+ * Sign-in hardening (2026-12-08): the `next` path guard, recorder and OBS links that sign
+ * nobody in, HighLevel external-auth redirects and secret compares, the client IP rule,
  * the request host rule, the sign-in email limit, and password sessions that must prove the
  * address before they reach an account.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 process.env.GHL_SHARED_SECRET ||= "auth-hardening-test-secret";
@@ -79,7 +79,7 @@ test("a session cookie can be made shorter, never longer, and its Max-Age follow
 	assert.equal(sso.readSessionCookie(sso.signState({ userId: "u1", exp: now + 60_000, iat: now })), null, "legacy shape has no iat");
 });
 
-test("the layout does not stretch a link's cookie into a sign-in", async () => {
+test("the layout does not stretch a short cookie into a sign-in", async () => {
 	const sso = await import("../lib/ghl/sso");
 	const { sessionCookieNeedsWrite } = await import("../lib/auth/first-party-session");
 	assert.equal(sessionCookieNeedsWrite(sso.signSessionCookie("u1", { lifetimeSeconds: 3600 }), "u1"), false);
@@ -88,39 +88,85 @@ test("the layout does not stretch a link's cookie into a sign-in", async () => {
 	assert.equal(sessionCookieNeedsWrite(undefined, "u1"), true);
 });
 
-test("a recorder or OBS link opens a box-marked cookie no longer than the link, and leaves a sign-in alone", async () => {
+test("a recorder link and an OBS link sign nobody in, whoever the browser is signed in as", async () => {
 	const sso = await import("../lib/ghl/sso");
-	const { linkSessionSetCookie } = await import("../lib/auth/link-session");
-	const now = Date.now();
-	const header = linkSessionSetCookie({ userId: "u1", linkExpiresAt: now + 2 * 60 * 60_000, now });
-	// The cookie is signed with the clock, which may have moved on since `now`.
-	const signedBy = Date.now();
-	assert.ok(header);
-	const value = header.slice(`${sso.SESSION_COOKIE}=`.length, header.indexOf(";"));
-	const payload = sso.readSessionCookiePayload(value, now);
-	assert.ok(payload);
-	assert.equal(payload.userId, "u1");
-	assert.equal(payload.from, "box");
-	assert.ok(payload.exp <= signedBy + 2 * 60 * 60_000);
-	assert.match(header, /Max-Age=7200(;|$)/);
-	// A 7-day OBS link: 7 days, not 30.
-	const obs = linkSessionSetCookie({ userId: "u1", linkExpiresAt: now + 7 * 86_400_000, now });
-	assert.match(obs ?? "", /Max-Age=604800(;|$)/);
+	const { AppRequest } = await import("../src/web/http");
+	const { mintRecorderToken } = await import("../lib/recorder/auth");
+	const { mintObsPlayerToken } = await import("../lib/livestream/obs-player-auth");
+	const recorder = await import("../app/(embeds)/recorder/authorize/route");
+	const obs = await import("../app/(embeds)/live/obs/authorize/route");
 
-	// The person's own cookie for the same account outlives the link: kept as it is.
-	assert.equal(linkSessionSetCookie({ userId: "u1", linkExpiresAt: now + 60_000, currentCookie: sso.signSessionCookie("u1"), now }), null);
-	// Another account's cookie, or one that runs out first, is replaced.
-	assert.ok(linkSessionSetCookie({ userId: "u1", linkExpiresAt: now + 60_000, currentCookie: sso.signSessionCookie("u2"), now }));
-	assert.ok(
-		linkSessionSetCookie({
-			userId: "u1",
-			linkExpiresAt: now + 2 * 60 * 60_000,
-			currentCookie: sso.signSessionCookie("u1", { lifetimeSeconds: 60 }),
-			now,
-		}),
+	const rt = mintRecorderToken({ userId: "u1", projectId: "library", folderId: "f1", voiceClone: true });
+	const ot = mintObsPlayerToken({ userId: "u1", playlistId: "pl1" }).token;
+	const links = [
+		{ GET: recorder.GET, address: "/recorder/authorize?modes=screen,mic&token=", token: rt, opens: "/recorder", param: "rt", bad: "invalid_recorder_token" },
+		{ GET: obs.GET, address: "/live/obs/authorize?token=", token: ot, opens: "/live/obs/player", param: "ot", bad: "invalid_obs_player_token" },
+	];
+	// Nobody, the link's own account, another account, and a session about to run out.
+	const cookies = [null, sso.signSessionCookie("u1"), sso.signSessionCookie("u2"), sso.signSessionCookie("u1", { lifetimeSeconds: 60 })];
+	for (const link of links) {
+		const open = (token: string, cookie: string | null) =>
+			link.GET(
+				new AppRequest(`https://app.test${link.address}${encodeURIComponent(token)}`, {
+					headers: cookie ? { cookie: `${sso.SESSION_COOKIE}=${cookie}` } : {},
+				}),
+			);
+		for (const cookie of cookies) {
+			const res = await open(link.token, cookie);
+			assert.equal(res.status, 302, link.opens);
+			assert.equal(res.headers.get("set-cookie"), null, `${link.opens}: the answer writes no cookie`);
+			assert.equal(res.headers.get("cache-control"), "no-store");
+			const to = new URL(res.headers.get("location") ?? "");
+			assert.equal(to.pathname, link.opens);
+			assert.equal(to.searchParams.get(link.param), link.token, "the page gets the token, its only credential");
+		}
+		const refused = await open(`${link.token}x`, null);
+		assert.equal(refused.status, 401);
+		assert.deepEqual(await refused.json(), { error: link.bad });
+	}
+	// Where a take belongs comes from the signed claims, whatever the address asks for.
+	const to = new URL((await recorder.GET(new AppRequest(`https://app.test/recorder/authorize?modes=screen&token=${encodeURIComponent(rt)}`))).headers.get("location") ?? "");
+	assert.deepEqual(
+		["projectId", "folderId", "purpose", "modes"].map((key) => to.searchParams.get(key)),
+		["library", "f1", "voice-clone", "mic"],
 	);
-	// An expired link opens nothing.
-	assert.equal(linkSessionSetCookie({ userId: "u1", linkExpiresAt: now - 1, now }), null);
+});
+
+// A link's token is good only where a route asks for it, so these two lists are all its holder can
+// reach. Adding a route to one is a decision: what may a stranger who was handed the link do there?
+test("only the routes their pages need take a recorder link or an OBS link", () => {
+	const sources = ["app", "integrations", "lib", "packages", "sites", "src"].flatMap((dir) =>
+		readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true, encoding: "utf8" })
+			.filter((name) => /\.tsx?$/.test(name) && !name.includes("node_modules"))
+			.map((name) => ({ file: `${dir}/${name}`, text: read(`${dir}/${name}`) })),
+	);
+	const calling = (names: RegExp) => sources.flatMap(({ file, text }) => (names.test(text) ? [file] : [])).sort();
+
+	assert.deepEqual(calling(/\b(resolveRecorderRequestUser|recorderRequestUser|verifyRecorderToken|readRecorderToken)\(/), [
+		"app/(embeds)/recorder/authorize/route.ts",
+		"app/api/editor/record-direct-upload/route.ts",
+		"app/api/editor/shared-ghl-upload-target/route.ts",
+		"app/api/external-transcripts/route.ts",
+		"app/api/ghl/locations/mine/route.ts",
+		"app/api/recorder/complete/route.ts",
+		"integrations/highlevel/routes/media/browse-shared.ts",
+		"integrations/highlevel/routes/media/browse.ts",
+		"integrations/highlevel/routes/media/create-folder.ts",
+		"integrations/highlevel/routes/media/upload-target.ts",
+		"lib/library-media/items.ts",
+		"lib/library-media/route.ts",
+		"lib/recorder/auth.ts",
+		"lib/recorder/request-user.ts",
+	]);
+	// One library route files the take; the others pass no `recorderLink` and take the sign-in alone.
+	assert.deepEqual(calling(/recorderLink: true/), ["app/api/library/media/route.ts"]);
+	assert.deepEqual(calling(/\b(obsContextFromToken|verifyObsPlayerToken)\(/), [
+		"app/(embeds)/live/obs/authorize/route.ts",
+		"app/api/live/obs/state/route.ts",
+		"app/api/live/obs/template/route.ts",
+		"lib/livestream/obs-ctx.ts",
+		"lib/livestream/obs-player-auth.ts",
+	]);
 });
 
 test("the recorder page posts only to an editor on its own origin and drops its token from the address", () => {

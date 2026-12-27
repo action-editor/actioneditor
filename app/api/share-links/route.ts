@@ -1,6 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { ensureAccountLibraryId } from "@/lib/account/library";
-import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
+import { getCookieUserId } from "@/lib/auth/user-cookie";
 import { addShareLinkToLibrary, listShareLinks, removeShareLink } from "@/lib/share/links";
 import { parseShareLink, SHARE_PROVIDER_LABEL, ShareLinkError } from "@/lib/storage/providers";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -20,7 +20,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * caller's pipelines; the owner's folder is untouched.
  */
 export async function POST(request: AppRequest) {
-	const userId = await resolveRecorderRequestUser(request);
+	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
 	const body = (await request.json().catch(() => null)) as {
@@ -59,8 +59,8 @@ export async function POST(request: AppRequest) {
 	}
 }
 
-export async function GET(request: AppRequest) {
-	const userId = await resolveRecorderRequestUser(request);
+export async function GET(_request: AppRequest) {
+	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 	try {
 		const links = await listShareLinks(getServiceSupabase(), userId);
@@ -72,7 +72,7 @@ export async function GET(request: AppRequest) {
 }
 
 export async function DELETE(request: AppRequest) {
-	const userId = await resolveRecorderRequestUser(request);
+	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 	const id = request.nextUrl.searchParams.get("id") ?? "";
 	if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Missing link id" }, { status: 400 });

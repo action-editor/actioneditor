@@ -15,8 +15,8 @@ import { isSignInChallenge } from "@/lib/desktop/sign-in-link";
  * app's challenge. Not signed in: the sign-in page first, then back here.
  *
  * The code becomes a full 30-day sign-in in the app (`exchange`), so only the
- * person's own sign-in gets one: a worker box's session (or a recorder or OBS
- * link's) is answered 403 (lib/auth/person-session.ts).
+ * person's own sign-in gets one: a worker box's session is answered 403
+ * (lib/auth/person-session.ts).
  */
 
 export async function GET(request: AppRequest): Promise<Response> {

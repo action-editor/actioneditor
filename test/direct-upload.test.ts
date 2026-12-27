@@ -436,9 +436,10 @@ test("the recording endpoint takes no file bytes", () => {
 		route.includes("recordStorageObject"),
 		"and it writes the ledger row",
 	);
-	// Same credentials as the upload-target route it pairs with.
-	assert.ok(route.includes("SESSION_COOKIE"));
-	assert.ok(route.includes("verifyRecorderToken"));
+	// Same credentials as the upload-target route it pairs with: the sign-in, or a recorder link.
+	for (const path of ["app/api/editor/record-direct-upload/route.ts", "app/api/editor/shared-ghl-upload-target/route.ts"]) {
+		assert.match(read(path), /const userId = await resolveRecorderRequestUser\(request\);/, path);
+	}
 	assert.ok(
 		route.includes("{ status: 401 }"),
 		"an unauthenticated caller cannot write ledger rows",

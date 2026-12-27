@@ -20,8 +20,8 @@ import {
 export async function POST(request: AppRequest): Promise<Response> {
 	const userId = await getCookieUserId();
 	if (!userId) return json(401, { error: "Sign in first." });
-	// A worker box's page, or a session a recorder or OBS link opened, acts for the account
-	// but is not the person: it may not set the password that outlives it.
+	// A worker box's page acts for the account but is not the person: it may not set the
+	// password that outlives it.
 	if (sessionCookieIsFromBox(request.cookies.get(SESSION_COOKIE)?.value)) {
 		return json(403, { error: "box_session" });
 	}

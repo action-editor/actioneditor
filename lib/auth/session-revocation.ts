@@ -324,8 +324,8 @@ export async function revokeSessions(
 
 /**
  * The cookie to hand back to the person who just revoked (or changed their password), so this
- * device stays signed in: same account and box mark; a short-lived cookie (a recorder or OBS
- * link's) keeps its end, so this never turns a link into a 30-day sign-in.
+ * device stays signed in: same account and box mark; a short-lived cookie keeps its end, so
+ * this never turns one into a 30-day sign-in.
  */
 export function freshSessionCookieValue(payload: SessionCookiePayload, now: number = Date.now()): string {
 	const shortLived = sessionCookieIsShortLived(payload);

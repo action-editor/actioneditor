@@ -62,28 +62,22 @@ test("the signed-in app's renewal knows a box's cookie, and writes nothing for i
 	assert.match(read("app/(workspace)/workspace/set-cookie-action.ts"), /if \(sessionCookieGrantIsFromBox\(grant\)\) return;/);
 });
 
-test("a recorder link and an OBS link made from a box's session open a box's session", async () => {
-	const { mintRecorderToken, verifyRecorderToken } = await import("../lib/recorder/auth");
-	assert.equal(verifyRecorderToken(mintRecorderToken({ userId: "u1", fromBox: true }))?.fromBox, true);
-	assert.equal(verifyRecorderToken(mintRecorderToken({ userId: "u1" }))?.fromBox, undefined);
-
+test("a box's session makes no recorder link and no OBS link, and neither link opens a session", async () => {
 	const { mintObsPlayerToken, verifyObsPlayerToken } = await import("../lib/livestream/obs-player-auth");
 	const { maybeRefreshObsToken } = await import("../lib/livestream/obs-ctx");
-	const obs = mintObsPlayerToken({ userId: "u1", playlistId: "p1", fromBox: true, ttlMs: 60_000 });
-	assert.equal(verifyObsPlayerToken(obs.token)?.fromBox, true);
-	assert.equal(verifyObsPlayerToken(mintObsPlayerToken({ userId: "u1", playlistId: "p1" }).token)?.fromBox, undefined);
-	// A link that is nearly out of time is renewed as what it was.
-	const renewed = maybeRefreshObsToken(obs.claims);
+	// A player that is nearly out of time gets a token for the same playlist, and nothing wider.
+	const renewed = verifyObsPlayerToken(maybeRefreshObsToken(mintObsPlayerToken({ userId: "u1", playlistId: "p1", ttlMs: 60_000 }).claims));
 	assert.ok(renewed);
-	assert.equal(verifyObsPlayerToken(renewed)?.fromBox, true);
+	const { exp, ...claims } = renewed;
+	assert.deepEqual(claims, { userId: "u1", playlistId: "p1", purpose: "obs-player" });
+	assert.ok(exp > Date.now());
 
-	// A box's session (or a link's short one) mints no new link at all: 403 (lib/auth/link-session.ts).
+	// A box's session (or another short one) mints no link at all: 403 (lib/auth/link-session.ts).
 	assert.match(read("app/api/recorder/token/route.ts"), /if \(!sessionMayMintLinks\(cookieValue\)\)/);
 	assert.match(read("app/api/livestream-playlists/route.ts"), /body\.mintObs === true && !sessionMayMintLinks\(request\.cookies\.get\(SESSION_COOKIE\)\?\.value\)/);
-	// Every link cookie is marked like a box's now (lib/auth/link-session.ts), and lasts no
-	// longer than the link.
-	for (const path of ["app/(embeds)/recorder/authorize/route.ts", "app/(embeds)/live/obs/authorize/route.ts"]) {
-		assert.match(read(path), /linkSessionSetCookie\(\{\s*userId: claims\.userId,\s*linkExpiresAt: claims\.exp,/, path);
+	// Nothing on a link's way in can write a session cookie; the answers themselves are read in
+	// test/auth-hardening.test.ts.
+	for (const path of ["app/(embeds)/recorder/authorize/route.ts", "app/(embeds)/live/obs/authorize/route.ts", "lib/auth/link-session.ts"]) {
+		assert.doesNotMatch(read(path), /set-cookie|signSessionCookie|serializeSessionCookie|\.cookies\b/i, path);
 	}
-	assert.match(read("lib/auth/link-session.ts"), /signSessionCookie\(input\.userId, \{ fromBox: true, lifetimeSeconds \}\)/);
 });

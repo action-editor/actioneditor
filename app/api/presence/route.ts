@@ -171,8 +171,8 @@ interface DeviceSessionRow {
  * A worker box's page keeps its one-hour session by being here: its connect and its
  * once-a-minute heartbeat are answered with the session cookie written again once that is
  * 10 minutes old, while the machine it signed in on may still serve the account
- * (lib/auth/box-session.ts). Nothing is written for a person's sign-in, a link's cookie, a
- * page saying goodbye, or a call that failed.
+ * (lib/auth/box-session.ts). Nothing is written for a person's sign-in, a page saying
+ * goodbye, or a call that failed.
  */
 async function boxSessionRenewalCookie(request: AppRequest, action: unknown): Promise<string | null> {
 	if (action !== "connect" && action !== "heartbeat") return null;

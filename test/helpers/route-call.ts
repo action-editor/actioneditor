@@ -1,7 +1,8 @@
 /**
- * A route of the site, called as a signed-in person over a database held in memory. The database is
- * played as PostgREST answers it (eq and in filters, one object for .single(), PATCH and POST
- * writes), and the handler is answered inside Start's request scope, where it reads its cookies.
+ * A route of the site, called as a signed-in person (or as nobody, with headers of its own) over a
+ * database held in memory. The database is played as PostgREST answers it (eq and in filters, one
+ * object for .single(), PATCH and POST writes), and the handler is answered inside Start's request
+ * scope, where it reads its cookies.
  */
 import assert from "node:assert/strict";
 import { AppRequest } from "../../src/web/http";
@@ -54,13 +55,18 @@ export type RouteHandler = (request: AppRequest, context: { params: Promise<neve
 export async function callRoute(
 	handler: unknown,
 	path: string,
-	init: { userId: string; method?: string; body?: unknown; params?: Record<string, string> },
+	/** `userId`: who the browser is signed in as; left out, no session cookie is sent. */
+	init: { userId?: string; headers?: Record<string, string>; method?: string; body?: unknown; params?: Record<string, string> },
 ): Promise<{ status: number; json: Record<string, unknown> }> {
 	const { signSessionCookie, SESSION_COOKIE } = await import("../../lib/ghl/sso");
 	const { createServerEntry } = await import("@tanstack/react-start/server");
 	const request = new AppRequest(`https://app.test${path}`, {
 		method: init.method ?? "GET",
-		headers: { cookie: `${SESSION_COOKIE}=${signSessionCookie(init.userId)}`, "content-type": "application/json" },
+		headers: {
+			...(init.userId ? { cookie: `${SESSION_COOKIE}=${signSessionCookie(init.userId)}` } : {}),
+			"content-type": "application/json",
+			...init.headers,
+		},
 		...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
 	});
 	const params = Promise.resolve(init.params ?? {}) as Promise<never>;

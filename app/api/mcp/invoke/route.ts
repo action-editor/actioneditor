@@ -36,7 +36,7 @@ export async function POST(request: AppRequest) {
 	}
 
 	// A worker box's page runs its user's tools, but not the ones that hand back a link
-	// which signs its holder in (lib/auth/person-session.ts).
+	// which works on without it (lib/auth/person-session.ts).
 	if (typeof body?.tool === "string" && PERSON_ONLY_TOOLS.has(body.tool) && isBoxSession(raw)) {
 		return Response.json(BOX_SESSION_REFUSAL, { status: 403 });
 	}

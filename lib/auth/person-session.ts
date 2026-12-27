@@ -3,11 +3,14 @@
  *
  * A worker box's page is signed in as the user whose job it runs
  * (`/worker/authorize`), on a rented machine someone else owns. Its cookie says so
- * (`from: "box"`, lib/ghl/sso.ts), and so does the cookie a recorder or OBS link opens
- * (lib/auth/link-session.ts). Such a session opens, saves and exports the person's work
- * and reports its jobs. It may not be turned into anything that lasts longer or reaches
- * further than the job: an API key, a desktop sign-in, a connected account or store, a
- * payment, a password, a team seat, the install's admin pages.
+ * (`from: "box"`, lib/ghl/sso.ts). Such a session opens, saves and exports the person's
+ * work and reports its jobs. It may not be turned into anything that lasts longer or
+ * reaches further than the job: an API key, a desktop sign-in, a connected account or
+ * store, a payment, a password, a team seat, the install's admin pages.
+ *
+ * A recorder or OBS link has no session to judge here: it signs nobody in, and its token is
+ * read only by the routes its page needs (lib/recorder/request-user.ts,
+ * lib/livestream/obs-ctx.ts).
  *
  * Two ways to ask, one rule:
  *
@@ -31,15 +34,14 @@ import { readSessionCookiePayload, SESSION_COOKIE } from "@/lib/ghl/sso";
 /** The body of the 403 a box's session gets. The same word the own-AI-key routes use. */
 export const BOX_SESSION_REFUSAL = { error: "box_session" } as const;
 
-/** True for a good session cookie that is a worker box's or a link's. False for a person's, and for none. */
+/** True for a good session cookie that is a worker box's. False for a person's, and for none. */
 export function isBoxSession(cookieValue: string | null | undefined, now: number = Date.now()): boolean {
 	return readSessionCookiePayload(cookieValue, now)?.from === "box";
 }
 
 /**
  * The account a person's own sign-in names: null for no session, a bad one, and a worker
- * box's or a link's. Use in place of `readSessionCookie` wherever the answer must go to
- * the person only.
+ * box's. Use in place of `readSessionCookie` wherever the answer must go to the person only.
  */
 export function readPersonSession(cookieValue: string | null | undefined, now: number = Date.now()): string | null {
 	const payload = readSessionCookiePayload(cookieValue, now);
@@ -152,8 +154,8 @@ export const PERSON_ONLY_ROUTES: readonly Rule[] = [
 
 /**
  * Server tools a box's session may not run through `POST /api/mcp/invoke`: each hands back
- * a link that signs its holder in as the account (the recorder, the OBS player), which the
- * routes that make the same links already refuse (`sessionMayMintLinks`).
+ * a link that works without a sign-in and outlives the box's session (the recorder, the OBS
+ * player), which the routes that make the same links already refuse (`sessionMayMintLinks`).
  */
 export const PERSON_ONLY_TOOLS: ReadonlySet<string> = new Set(["account_record_link", "livestream_obs_link"]);
 
@@ -194,9 +196,9 @@ export type PersonGuardedRequest = {
 };
 
 /**
- * Whether to refuse this request: it carries a worker box's (or a link's) session and asks
- * for something only the person may. OPTIONS is never refused (a preflight carries no cookie
- * anyway). Refused requests get a 403 with {@link BOX_SESSION_REFUSAL}.
+ * Whether to refuse this request: it carries a worker box's session and asks for something
+ * only the person may. OPTIONS is never refused (a preflight carries no cookie anyway).
+ * Refused requests get a 403 with {@link BOX_SESSION_REFUSAL}.
  */
 export function boxSessionVerdict(request: PersonGuardedRequest, now: number = Date.now()): { refuse: boolean } {
 	const method = request.method.toUpperCase();

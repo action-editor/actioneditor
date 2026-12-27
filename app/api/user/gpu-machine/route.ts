@@ -22,7 +22,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  */
 
 // The person's own sign-in: the answer carries the machine's key, so a worker box's
-// session (or a link's) reads as nobody here (lib/auth/person-session.ts).
+// session reads as nobody here (lib/auth/person-session.ts).
 async function sessionUser(): Promise<string | null> {
 	const cookieStore = await cookies();
 	return readPersonSession(cookieStore.get(SESSION_COOKIE)?.value);

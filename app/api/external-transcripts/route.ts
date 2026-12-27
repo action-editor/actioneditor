@@ -2,6 +2,7 @@ import { cookies } from "@/src/web/request";
 import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { fileStanding, holdsProviderSource, listReadableTranscriptFileIds, othersFiles } from "@/lib/media/access";
+import { fromRecorderLink, resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { identitySplitParts } from "@/lib/source/identity-write";
 import { recordsAfterPass } from "@/lib/source/store/records-hooks";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -27,6 +28,8 @@ import { fileTranscript } from "@/lib/transcript/file";
  * PATCH /api/external-transcripts
  *   Save a transcript result for an external file.
  *   Body: { provider, providerFileId, sourceId?, filename, contentType?, status, transcript?, error? }
+ *   A recorder link may save the parts its own long take was split into (lib/upload/chunked.ts
+ *   registerPartsManifest), and nothing else here.
  *
  * Both are scoped to files the caller can reach. The table is keyed only by
  * (provider, provider_file_id) with no per-row owner beyond `created_by`, so
@@ -38,6 +41,9 @@ import { fileTranscript } from "@/lib/transcript/file";
  * browse that location see transcripts produced by someone else instead of
  * redoing them. Callers that don't send it fall back to narrower rules.
  */
+
+/** All a recorder link's write may carry: where the parts are, never what a file says. */
+const PARTS_WRITE_KEYS: ReadonlySet<string> = new Set(["provider", "providerFileId", "filename", "parts"]);
 
 async function getInternalUser() {
 	const cookieStore = await cookies();
@@ -243,12 +249,15 @@ export async function GET(request: AppRequest) {
 // ─── PATCH (save result) ─────────────────────────────────────────────────────
 
 export async function PATCH(request: AppRequest) {
-	const userId = await getInternalUser();
+	const userId = await resolveRecorderRequestUser(request);
 	if (!userId) {
 		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}
 
 	const body = await request.json();
+	if (fromRecorderLink(request) && !Object.keys(body ?? {}).every((key) => PARTS_WRITE_KEYS.has(key))) {
+		return Response.json({ error: "A recorder link saves the parts of its own take only" }, { status: 403 });
+	}
 	const {
 		providerFileId,
 		filename,

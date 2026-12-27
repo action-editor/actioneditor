@@ -1,7 +1,5 @@
-import { cookies } from "@/src/web/request";
 import type { AppRequest } from "@/src/web/http";
-import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { verifyRecorderToken } from "@/lib/recorder/auth";
+import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { sampledContentFrom } from "@/lib/source/identity-write";
 import { waitUntil } from "@/lib/util/wait-until";
 import { confirmAccountUpload, copyToUploadsFolder, OWN_STORE_ID } from "@/lib/storage/account";
@@ -26,7 +24,7 @@ import { roleForMadeFile } from "@/lib/storage/output-destination";
  * the direct upload exists to avoid.
  *
  * Auth matches the upload-target route it pairs with: the ae_session cookie, or
- * a signed recorder token for the standalone recorder.
+ * a recorder link's token (lib/recorder/request-user.ts).
  *
  * Request: JSON { url, mediaId?, locationId?, filename?, contentType?, sizeBytes?, kind?, sampled? }
  * Another account store's upload sends { upload_ref, … } (answered with its
@@ -37,12 +35,7 @@ import { roleForMadeFile } from "@/lib/storage/output-destination";
  * on the file's identity while SOURCE_IDENTITY_WRITE is on.
  */
 export async function POST(request: AppRequest) {
-	const cookieStore = await cookies();
-	let userId = readSessionCookie(cookieStore.get(SESSION_COOKIE)?.value);
-	if (!userId) {
-		const claims = verifyRecorderToken(request.headers.get("x-recorder-token"));
-		if (claims) userId = claims.userId;
-	}
+	const userId = await resolveRecorderRequestUser(request);
 	if (!userId) {
 		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}

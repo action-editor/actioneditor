@@ -16,8 +16,8 @@ export async function updateSession(request: AppRequest): Promise<AppResponse> {
 	if (crossSiteVerdict(request).refuse) {
 		return AppResponse.json(CROSS_SITE_REFUSAL, { status: 403 });
 	}
-	// A worker box's session (or a link's) asking for what only the person may:
-	// API keys, connections, billing, the account itself (lib/auth/person-session.ts).
+	// A worker box's session asking for what only the person may: API keys,
+	// connections, billing, the account itself (lib/auth/person-session.ts).
 	// Here for the same reason: every route, both builds, before any early return.
 	if (boxSessionVerdict(request).refuse) {
 		return AppResponse.json(BOX_SESSION_REFUSAL, { status: 403 });

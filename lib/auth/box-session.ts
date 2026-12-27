@@ -22,7 +22,6 @@ import {
  *     closes an idle one after 10 minutes) stops asking, and its cookie runs out.
  *   - Only a cookie `/worker/authorize` made is written again: that route also sets the
  *     {@link BOX_PAGE_COOKIE} note (who, which machine, when), and the renewal needs it.
- *     A recorder or OBS link's cookie has no note and ends with its link.
  *   - The note ends {@link BOX_PAGE_MAX_AGE_MS} (24 hours) after the worker token was
  *     checked, and no renewal reaches past it. A page older than that needs a fresh worker
  *     token, which the app mints for a machine only while it has that person's work

@@ -1,18 +1,15 @@
 /**
- * lib/recorder/auth.ts — Auth for the standalone /recorder page when it opens
- * as a top-level tab (e.g. an iOS WKWebView escapes window.open into Safari).
+ * lib/recorder/auth.ts: the signed token behind a recorder link.
  *
- * In that context the embedded-iframe identity is gone: the `ae_session` cookie lives in the iframe's partitioned
- * jar, not the first-party jar Safari uses. So the recorder can't authenticate
- * its uploads.
+ * The standalone /recorder page can open where the editor's `ae_session` cookie is not: the
+ * editor runs in HighLevel's frame, whose cookies the browser keeps apart, an iOS webview sends
+ * the window to Safari, and an `account_record_link` opens in whatever browser the person has.
+ * So the signed-in editor (POST /api/recorder/token) or that tool mints a token, HMAC-signed
+ * and good for two hours, and the link carries it.
  *
- * Mirroring the SaladCloud worker pattern (lib/mcp/worker-auth.ts), the editor
- * (which IS authenticated) mints a short-lived, HMAC-signed recorder token and
- * passes it in the /recorder/authorize URL. That route verifies the token
- * server-side and only then sets a fresh, first-party `ae_session` cookie for
- * the token's user before redirecting into /recorder. The signed cookie is
- * HttpOnly and can't be forged client-side; this token is the single controlled
- * way the recorder assumes an identity.
+ * The token is a credential of its own, never a sign-in. /recorder/authorize checks it and
+ * hands it to the page, the page sends it in a header, and only the routes the recorder needs
+ * read that header (lib/recorder/request-user.ts). Nothing turns it into a session cookie.
  *
  * The token carries a `purpose: "recorder"` claim so it can't be replayed
  * against other authorize routes, and vice versa.
@@ -43,8 +40,6 @@ export interface RecorderTokenClaims {
 	 * time — it fails later, inside the clone.
 	 */
 	voiceClone?: boolean;
-	/** The link was made from a worker box's session: the session it opens stays a box's. */
-	fromBox?: boolean;
 	/** Fixed marker so recorder tokens only work on the recorder authorize route. */
 	purpose: "recorder";
 	/** Epoch ms after which the token is invalid. */
@@ -52,11 +47,9 @@ export interface RecorderTokenClaims {
 }
 
 /**
- * Lifetime covers a full recording session. The token both authorizes the
- * initial /recorder/authorize hop AND acts as a cookie-independent auth
- * fallback for the recorder's uploads (iOS webviews escape into Safari, where the
- * ae_session cookie can fail to persist across the pop-out). A recording can
- * take many minutes, so this must outlive a short "consumed on open" window.
+ * Lifetime covers a full recording session. The token opens the page AND is the
+ * page's only credential for saving the take, which can be many minutes long, so
+ * this must outlive a short "consumed on open" window.
  */
 export const RECORDER_TOKEN_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
@@ -79,8 +72,11 @@ export function mintRecorderToken(
 	return `${body}.${signCapabilityBody("recorder", body)}`;
 }
 
-/** Verify a recorder token; return its claims or null if invalid/expired. */
-export function verifyRecorderToken(
+/**
+ * The claims of a token this site signed, also once it is past its end (`exp`): whose link it
+ * was. Not a check that lets anybody in; that is {@link verifyRecorderToken}.
+ */
+export function readRecorderToken(
 	token: string | null | undefined,
 ): RecorderTokenClaims | null {
 	if (!token) return null;
@@ -94,8 +90,15 @@ export function verifyRecorderToken(
 	} catch {
 		return null;
 	}
-	if (!claims.userId) return null;
+	if (!claims.userId || !claims.exp) return null;
 	if (claims.purpose !== "recorder") return null;
-	if (!claims.exp || Date.now() > claims.exp) return null;
 	return claims;
+}
+
+/** Verify a recorder token; return its claims or null if invalid/expired. */
+export function verifyRecorderToken(
+	token: string | null | undefined,
+): RecorderTokenClaims | null {
+	const claims = readRecorderToken(token);
+	return claims && Date.now() <= claims.exp ? claims : null;
 }

@@ -8,9 +8,10 @@
  * first took the editor down with it; a popup is what keeps the editor alive and
  * keeps the `window.opener` channel the recording streams back over.
  *
- * It has to be able to browse at all: the tab can be Safari via the Whop iOS
- * pop-out, where the first-party cookie may not have survived, so the source
- * routes accept the signed recorder token the page already carries.
+ * It has to be able to browse at all: the tab can be one where nobody is signed
+ * in, and a recorder link signs nobody in, so the source routes accept the signed
+ * token the page already carries. Those routes and no others: whoever holds the
+ * link can save a take, not use the account.
  *
  * And the choice has to survive the hand-off. There are two save paths — the
  * standalone tab uploads the take itself, while a popup streams to the editor and
@@ -22,9 +23,24 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { signSessionCookie } from "../lib/ghl/sso";
+import { mintRecorderToken } from "../lib/recorder/auth";
+import { RECORDER_TOKEN_HEADER, recorderRequestUser } from "../lib/recorder/request-user";
+import { callRoute, type DbRow, restDatabase, TEST_SUPABASE_URL } from "./helpers/route-call";
+
+process.env.PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
+process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
+process.env.GHL_SHARED_SECRET = "recorder-destination-test-secret";
+process.env.GHL_SHARED_LOCATION_ID ||= "testSharedLocation01";
+process.env.FILE_INDEX_READ = "1";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+
+const ANA = "user-ana";
+const BEN = "user-ben";
+/** What a recorder opened from Ana's link sends, in a browser where nobody is signed in. */
+const anasLink = () => ({ [RECORDER_TOKEN_HEADER]: mintRecorderToken({ userId: ANA }) });
 
 test("the recorder opens in a window instead of replacing the app", () => {
 	const panel = read("packages/actioneditor-editor/editor/MediaRecordPanel.tsx");
@@ -60,7 +76,7 @@ test("the recorder opens in a window instead of replacing the app", () => {
 	);
 });
 
-test("the recorder can browse every source without a cookie", () => {
+test("the recorder can open every place a take can go, and upload there, with its link alone", () => {
 	// One list, because a picker that offers a location it cannot open is worse
 	// than one that never offered it.
 	const routes = [
@@ -69,6 +85,8 @@ test("the recorder can browse every source without a cookie", () => {
 		"integrations/highlevel/routes/media/browse-shared.ts",
 		"integrations/highlevel/routes/media/create-folder.ts",
 		"integrations/highlevel/routes/media/upload-target.ts",
+		"app/api/editor/shared-ghl-upload-target/route.ts",
+		"app/api/editor/record-direct-upload/route.ts",
 	];
 	for (const route of routes) {
 		assert.ok(
@@ -78,32 +96,196 @@ test("the recorder can browse every source without a cookie", () => {
 	}
 
 	const folders = read("lib/library-media/folders.ts");
-	assert.equal(
-		folders.match(/resolveRecorderRequestUser\(request\)/g)?.length,
-		2,
-		"project folder list and create both do too",
-	);
 	assert.ok(
 		folders.match(/ownsLibrary\(supabase, userId, projectId\)/g)?.length === 2,
-		"listing and creating a folder are for the library's owner only",
-	);
-
-	// The token is only acceptable at all because it already yields a full session.
-	assert.ok(
-		/not a widening of authority/.test(read("lib/recorder/request-user.ts")),
-		"the helper records why the token may stand in for the cookie",
+		"listing and creating a library folder are for the library's owner only",
 	);
 });
 
-test("source browse/mutate routes use the recorder-aware helper", () => {
-	assert.match(
-		read("integrations/highlevel/routes/media/delete.ts"),
-		/resolveRecorderRequestUser/,
+test("a link is for the account it was made for, whoever the browser is signed in as", () => {
+	const link = mintRecorderToken({ userId: ANA });
+	const ended = mintRecorderToken({ userId: ANA, ttlMs: -1000 });
+	const ana = signSessionCookie(ANA);
+	const ben = signSessionCookie(BEN);
+	const cases: Array<[string, { token?: string; cookie?: string }, string | null]> = [
+		["a link where nobody is signed in", { token: link }, ANA],
+		["a link where somebody else is signed in", { token: link, cookie: ben }, ANA],
+		["no link: the sign-in, as on every other page", { cookie: ben }, BEN],
+		["no link and nobody signed in", {}, null],
+		["a link past its end", { token: ended }, null],
+		["past its end, where somebody else is signed in", { token: ended, cookie: ben }, null],
+		["past its end, where its own account is signed in: a take that ran long", { token: ended, cookie: ana }, ANA],
+		["a token this site did not sign", { token: `${link}x`, cookie: ana }, null],
+		["a session cookie sent as a link", { token: ana }, null],
+	];
+	for (const [what, input, who] of cases) assert.equal(recorderRequestUser(input), who, what);
+});
+
+test("a take is filed in the library of the link's account, not of whoever is signed in in that browser", async () => {
+	const tables: Record<string, DbRow[]> = {
+		users: [
+			{ id: ANA, library_id: "library-ana" },
+			{ id: BEN, library_id: "library-ben" },
+		],
+		library_items: [],
+	};
+	restDatabase(tables);
+	const { POST } = await import("../app/api/library/media/route");
+	const take = { source: "ghl", source_id: "take-1", name: "webcam-recording.webm", media_type: "video", url: "https://cdn.test/take-1.webm" };
+	const file = (userId?: string, headers?: Record<string, string>) => callRoute(POST, "/api/library/media", { method: "POST", body: take, userId, headers });
+
+	assert.equal((await file(undefined, anasLink())).status, 201, "nobody signed in");
+	assert.equal((await file(BEN, anasLink())).status, 201, "Ben signed in");
+	assert.equal((await file(BEN)).status, 201, "Ben's own page, with no link");
+	assert.deepEqual(
+		tables.library_items.map((row) => [row.library_id, row.user_id]),
+		[
+			["library-ana", ANA],
+			["library-ana", ANA],
+			["library-ben", BEN],
+		],
 	);
-	assert.match(
-		read("app/api/editor/shared-ghl-upload-target/route.ts"),
-		/resolveRecorderRequestUser/,
-	);
+	assert.equal((await file()).status, 401, "no link and nobody signed in");
+});
+
+test("a link is nobody to every route its page does not use", async () => {
+	const users = [{ id: ANA, library_id: "library-ana" }];
+	const linkId = "0f0e0d0c-0b0a-4908-8706-050403020100";
+	const item = { location_id: "someLocation", media_id: "m1", name: "a.mp4" };
+	const library = await import("../app/api/library/media/route");
+	const libraryFolders = await import("../app/api/library/media/folders/route");
+	const libraryItem = await import("../app/api/library/media/[itemId]/route");
+	const shareLinks = await import("../app/api/share-links/route");
+	const shareLinkFiles = await import("../app/api/share-links/files/route");
+	const transcripts = await import("../app/api/external-transcripts/route");
+	const remove = await import("../integrations/highlevel/routes/media/delete");
+	const move = await import("../integrations/highlevel/routes/media/move");
+	const invoke = await import("../app/api/mcp/invoke/route");
+
+	const calls: Array<[string, unknown, string, { method?: string; body?: unknown; params?: Record<string, string> }]> = [
+		["run a tool", invoke.POST, "/api/mcp/invoke", { method: "POST", body: { tool: "no_such_tool" } }],
+		["list the library", library.GET, "/api/library/media", {}],
+		["rename a library item", libraryItem.PATCH, "/api/library/media/i1", { method: "PATCH", body: { name: "x" }, params: { itemId: "i1" } }],
+		["delete a library item", libraryItem.DELETE, "/api/library/media/i1", { method: "DELETE", params: { itemId: "i1" } }],
+		["list library folders", libraryFolders.GET, "/api/library/media/folders", {}],
+		["make a library folder", libraryFolders.POST, "/api/library/media/folders", { method: "POST", body: { name: "x" } }],
+		["delete a file", remove.POST, "/api/ghl/media/delete", { method: "POST", body: item }],
+		["move a file", move.POST, "/api/ghl/media/move", { method: "POST", body: item }],
+		["list shared links", shareLinks.GET, "/api/share-links", {}],
+		["add a shared link", shareLinks.POST, "/api/share-links", { method: "POST", body: {} }],
+		["remove a shared link", shareLinks.DELETE, `/api/share-links?id=${linkId}`, { method: "DELETE" }],
+		["list a shared link's files", shareLinkFiles.GET, `/api/share-links/files?id=${linkId}`, {}],
+		["read transcripts", transcripts.GET, "/api/external-transcripts?provider=SharedStorage&fileIds=take-1", {}],
+	];
+	for (const [what, handler, path, init] of calls) {
+		restDatabase({ users: users.map((row) => ({ ...row })) });
+		assert.equal((await callRoute(handler, path, { ...init, headers: anasLink() })).status, 401, `${what}, with the link`);
+		// The same call from Ana's own sign-in is let in, whatever the route then says of an empty account.
+		restDatabase({ users: users.map((row) => ({ ...row })) });
+		assert.notEqual((await callRoute(handler, path, { ...init, userId: ANA })).status, 401, `${what}, signed in`);
+	}
+});
+
+test("a link's folder picker is shown folders, and none of the files beside them", async () => {
+	const now = new Date().toISOString();
+	const shared = process.env.GHL_SHARED_LOCATION_ID as string;
+	const token = { is_active: true, access_token: "t", token_expires_at: new Date(Date.now() + 86_400_000).toISOString() };
+	// Ana's connected HighLevel location and her My Files, each with one folder and one file, listed a moment ago.
+	const places = [
+		{ user_id: "", provider: "HighLevel", location_id: "anasLocation", folder: "__root__" },
+		{ user_id: ANA, provider: "SharedStorage", location_id: shared, folder: "anas-root" },
+	];
+	const { LOCATION_INDEX_USER } = await import("../lib/storage/provider-file-index");
+	places[0].user_id = LOCATION_INDEX_USER;
+	restDatabase({
+		users: [{ id: ANA, ghl_shared_folder_id: "anas-root", ghl_shared_folder_checked_at: now, ghl_shared_folder_copies: [] }],
+		ghl_connection_users: [{ user_id: ANA, connection_id: "c1" }],
+		ghl_locations: [
+			{ id: "row-1", location_id: "anasLocation", connection_id: "c1", ...token },
+			{ id: "row-2", location_id: shared, connection_id: null, ...token },
+		],
+		provider_folder_listings: places.map(({ folder, ...place }) => ({ ...place, folder_id: folder, listed_at: now })),
+		provider_file_index: places.flatMap(({ folder, ...place }) => [
+			{ ...place, parent_id: folder, file_id: `${place.provider}-folder`, type: "folder", name: "Ads", url: "" },
+			{ ...place, parent_id: folder, file_id: `${place.provider}-file`, type: "file", name: "contract.mp4", url: "https://cdn.test/contract.mp4" },
+		]),
+	});
+	const { GET: location } = await import("../integrations/highlevel/routes/media/browse");
+	const { GET: myFiles } = await import("../integrations/highlevel/routes/media/browse-shared");
+	for (const [handler, path, provider] of [
+		// Asking for the files by name changes nothing.
+		[location, "/api/ghl/media/browse?location_id=anasLocation&type=file", "HighLevel"],
+		[location, "/api/ghl/media/browse?location_id=anasLocation", "HighLevel"],
+		[myFiles, "/api/ghl/media/browse-shared", "SharedStorage"],
+	] as const) {
+		const linked = await callRoute(handler, path, { headers: anasLink() });
+		assert.equal(linked.status, 200, path);
+		assert.deepEqual((linked.json.items as DbRow[]).map((it) => [it.type, it.id]), [["folder", `${provider}-folder`]], path);
+		// The picker reads pages until the totals say it has everything.
+		assert.deepEqual([linked.json.total, linked.json.has_more], [1, false], path);
+		if (path.endsWith("type=file")) continue;
+		const signedIn = await callRoute(handler, path, { userId: ANA });
+		assert.deepEqual((signedIn.json.items as DbRow[]).map((it) => it.type), ["folder", "file"], `${path}, signed in`);
+		assert.equal(signedIn.json.total, 2);
+	}
+});
+
+test("a link registers the parts of its own long take, and writes nothing else about a file", async () => {
+	// The upload just put both parts in Ana's My Files (the ledger row is written by record-direct-upload).
+	const ledger = ["take-1", "take-2"].map((id) => ({ user_id: ANA, provider: "ghl", ghl_media_id: id, ghl_location_id: null, url: `https://cdn.test/${id}.webm` }));
+	const tables: Record<string, DbRow[]> = { storage_objects: ledger, external_media_transcripts: [] };
+	restDatabase(tables);
+	const { PATCH } = await import("../app/api/external-transcripts/route");
+	const save = (body: unknown, headers: Record<string, string> = anasLink(), userId?: string) =>
+		callRoute(PATCH, "/api/external-transcripts", { method: "PATCH", body, headers, userId });
+
+	// What lib/upload/chunked.ts registerPartsManifest sends, taken from its own request.
+	const { registerPartsManifest } = await import("../lib/upload/chunked");
+	const { setApiAuthHeaders } = await import("../lib/auth/api-headers");
+	const database = globalThis.fetch;
+	const sent: RequestInit[] = [];
+	globalThis.fetch = (async (_url: string, init: RequestInit) => {
+		sent.push(init);
+		return new Response("{}");
+	}) as typeof fetch;
+	setApiAuthHeaders(anasLink());
+	await registerPartsManifest("SharedStorage", {
+		logicalFileId: "take-1",
+		filename: "screen-recording.webm",
+		totalDurationSec: 7000,
+		parts: [
+			{ index: 0, fileId: "take-1", startSec: 0, durationSec: 3600, sizeBytes: 400_000_000 },
+			{ index: 1, fileId: "take-2", startSec: 3420, durationSec: 3580, sizeBytes: 390_000_000 },
+		] as never,
+	});
+	setApiAuthHeaders({});
+	globalThis.fetch = database;
+	const headers = new Headers(sent[0].headers);
+	assert.ok(headers.get(RECORDER_TOKEN_HEADER), "the parts are registered with the link");
+	const manifest = JSON.parse(String(sent[0].body)) as DbRow;
+
+	const saved = await save(manifest, Object.fromEntries(headers));
+	assert.equal(saved.status, 200, JSON.stringify(saved.json));
+	assert.equal(tables.external_media_transcripts.length, 1);
+	const [row] = tables.external_media_transcripts;
+	assert.deepEqual([row.provider_file_id, row.created_by, row.parts_json], ["take-1", ANA, manifest.parts]);
+
+	const before = JSON.stringify(tables.external_media_transcripts);
+	for (const more of [
+		{ status: "done", transcript: { text: "words nobody said" } },
+		{ status: "error", error: "x" },
+		{ clipAnalysis: [], clipAnalysisStatus: "done" },
+		{ visionFrames: [] },
+		{ sourceId: "someLocation" },
+	]) {
+		const refused = await save({ ...manifest, ...more });
+		assert.equal(refused.status, 403, JSON.stringify(more));
+	}
+	assert.equal((await save(manifest, {})).status, 401, "no link and nobody signed in");
+	assert.equal(JSON.stringify(tables.external_media_transcripts), before, "none of them was written");
+	// A signed-in tab saves the rest of a file's transcript here as before.
+	assert.equal((await save({ ...manifest, status: "processing", transcript: { text: "words" } }, {}, ANA)).status, 200);
+	assert.equal(tables.external_media_transcripts.at(-1)?.transcript_text, "words");
 });
 
 test("the picker offers sources and folders, not projects", () => {

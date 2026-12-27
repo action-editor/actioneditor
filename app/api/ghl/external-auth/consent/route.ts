@@ -24,7 +24,7 @@ import { standaloneCss } from "@/lib/theme/standalone-page";
  * Both answers need a post from this site (the cross-site guard in the proxy refuses a
  * cross-site post carrying the session cookie; this checks again) and a good request token.
  * Cancel → 303 to HighLevel with error=access_denied and HighLevel's state.
- * Allow also needs a full sign-in (not a box's or a link's short cookie: sessionMayMintLinks)
+ * Allow also needs a full sign-in (not a box's or another short cookie: sessionMayMintLinks)
  * and the page's ticket for that same account; then the code is stored, bound to the
  * redirect_uri, and the browser goes 303 to HighLevel with code and state. A request is
  * answered with a code once: a second Allow finds its code already stored.

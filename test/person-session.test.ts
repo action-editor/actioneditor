@@ -156,7 +156,7 @@ test("a box session is written again only for a live page with its note, and nev
 	assert.equal(due({ now: t0 + 60_000 }), null);
 	assert.deepEqual(due(), { userId: ALICE, instanceId: "clore-1", lifetimeSeconds: BOX_SESSION_LIFETIME_SECONDS });
 
-	// Without the note (a recorder or OBS link's cookie has none), or with another account's: never.
+	// Without the note, or with another account's: never.
 	assert.equal(due({ boxPageCookie: undefined }), null);
 	assert.equal(due({ boxPageCookie: signBoxPageNote({ userId: BOB, instanceId: "clore-1", now: t0 }) }), null);
 	assert.equal(due({ boxPageCookie: box }), null, "a session cookie is not a note");
@@ -231,7 +231,7 @@ test("the box page's heartbeat renews its session while its machine may still se
 
 	// Not due yet: nothing.
 	assert.equal(setCookie(await beat({ [SESSION_COOKIE]: fresh, [BOX_PAGE_COOKIE]: note("clore-1") }), SESSION_COOKIE), null);
-	// No note: nothing (a link's cookie, or a copied session without its note).
+	// No note: nothing (a copied session without its note).
 	assert.equal(setCookie(await beat({ [SESSION_COOKIE]: old }), SESSION_COOKIE), null);
 	// A page saying goodbye is not kept.
 	assert.equal(setCookie(await beat({ [SESSION_COOKIE]: old, [BOX_PAGE_COOKIE]: note("clore-1") }, "disconnect"), SESSION_COOKIE), null);
@@ -278,6 +278,7 @@ test("a box's session is refused on every route that makes a credential or chang
 	const { BOX_SESSION_LIFETIME_SECONDS } = await import("../lib/auth/box-session");
 	const box = signSessionCookie(ALICE, { fromBox: true, lifetimeSeconds: BOX_SESSION_LIFETIME_SECONDS });
 	const oldBox = signSessionCookie(ALICE, { fromBox: true });
+	// A recorder or OBS link used to open one of these: refused until the last of them runs out.
 	const link = signSessionCookie(ALICE, { fromBox: true, lifetimeSeconds: 7200 });
 	const person = signSessionCookie(ALICE);
 	const refuse = (cookie: string | null, method: string, path: string) =>
@@ -344,7 +345,7 @@ test("a box's session is refused on every route that makes a credential or chang
 	for (const [method, path] of closed) {
 		assert.equal(refuse(box, method, path), true, `box ${method} ${path}`);
 		assert.equal(refuse(oldBox, method, path), true, `a 30-day box cookie from before: ${method} ${path}`);
-		assert.equal(refuse(link, method, path), true, `a link's cookie: ${method} ${path}`);
+		assert.equal(refuse(link, method, path), true, `a link's cookie from before: ${method} ${path}`);
 		assert.equal(refuse(person, method, path), false, `the person ${method} ${path}`);
 		assert.equal(refuse(null, method, path), false, `no cookie is the route's own 401: ${method} ${path}`);
 	}
@@ -373,7 +374,7 @@ test("a box's session is refused on every route that makes a credential or chang
 		["POST", "/api/hosts/link/start"],
 		["GET", "/worker"],
 		["GET", "/worker/authorize"],
-		// Signing in replaces a box's or a link's cookie: never closed.
+		// Signing in replaces a box's cookie: never closed.
 		["POST", "/api/auth/otp/verify"],
 		["POST", "/api/auth/password"],
 		["GET", "/api/auth/google"],
@@ -450,7 +451,7 @@ test("the guard runs before any route, and the routes worth checking twice check
 	assert.doesNotMatch(read("src/routes/admin.tsx"), /readSessionCookie\(/);
 	assert.doesNotMatch(read("src/routes/api/admin/session.ts"), /readSessionCookie\(/);
 
-	// Tools that hand back a link which signs its holder in.
+	// Tools that hand back a link which works without a sign-in.
 	assert.deepEqual([...PERSON_ONLY_TOOLS].sort(), ["account_record_link", "livestream_obs_link"]);
 	const { getTool } = await import("../lib/mcp/registry");
 	for (const name of PERSON_ONLY_TOOLS) assert.ok(getTool(name), `${name} is a tool`);

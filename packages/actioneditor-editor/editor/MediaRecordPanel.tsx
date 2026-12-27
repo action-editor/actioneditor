@@ -51,11 +51,10 @@ interface StreamInfo {
 }
 
 /**
- * Build the recorder URL. When possible we mint a short-lived recorder token so
- * the recorder can establish its own first-party session, so it uploads as the
- * signed-in account even where the editor's cookie is not available (an
- * embedded frame). Falls back to the plain /recorder URL if the token endpoint
- * isn't available.
+ * Build the recorder URL. When possible we mint a short-lived recorder token,
+ * which the recorder sends with its uploads, so a take reaches this account even
+ * where the editor's cookie is not available (an embedded frame). Falls back to
+ * the plain /recorder URL if the token endpoint isn't available.
  */
 async function buildRecorderUrl(
   modes: RecordingMode[],

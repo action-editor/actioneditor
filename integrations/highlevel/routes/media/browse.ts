@@ -1,7 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { listFolderThroughIndex, locationFolderScope } from "../../folder-index";
 import { listGhlFolderChildren } from "../../media-list";
-import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
+import { fromRecorderLink, resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
@@ -15,7 +15,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  *   - limit (default: 100)
  *   - parent_id — folder ID to browse into (optional)
  *   - query — search text (optional)
- *   - type — "file" or "folder" filter (optional)
+ *   - type — "file" or "folder" filter (optional; always "folder" for a
+ *     recorder link, which picks a folder and is not shown the files)
  *   - refresh=1 — ask HighLevel now, whatever our index says
  *
  * A folder is answered from our own index while its last listing can be
@@ -44,7 +45,7 @@ export async function GET(request: AppRequest) {
 	);
 	const parentId = searchParams.get("parent_id") || "";
 	const query = searchParams.get("query") || "";
-	const type = searchParams.get("type") || "";
+	const type = fromRecorderLink(request) ? "folder" : searchParams.get("type") || "";
 
 	const supabase = getServiceSupabase();
 

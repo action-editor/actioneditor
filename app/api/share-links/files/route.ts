@@ -1,5 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
-import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
+import { getCookieUserId } from "@/lib/auth/user-cookie";
 import { listShareLinkFolder } from "@/lib/share/links";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -11,7 +11,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * files (id = library item id, url = the linked file's address).
  */
 export async function GET(request: AppRequest) {
-	const userId = await resolveRecorderRequestUser(request);
+	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 	const id = request.nextUrl.searchParams.get("id") ?? "";
 	if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Missing link id" }, { status: 400 });

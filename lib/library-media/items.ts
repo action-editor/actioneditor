@@ -1,45 +1,24 @@
 import type { AppRequest } from "@/src/web/http";
-import { cookies } from "@/src/web/request";
-import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { getCookieUserId } from "@/lib/auth/user-cookie";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { ownsLibrary } from "@/lib/account/library";
-import { verifyRecorderToken } from "@/lib/recorder/auth";
+import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { fileTranscript } from "@/lib/transcript/file";
 
 /**
  * Library Media Items CRUD
  *
  * GET  /api/library/media — List all media items in the library
- * POST /api/library/media — Add a media item from any source
+ * POST /api/library/media — Add a media item from any source. A recorder link
+ *      may too: that is how its take is filed (lib/recorder/request-user.ts).
  */
-
-async function getInternalUser() {
-	const cookieStore = await cookies();
-	const raw = cookieStore.get(SESSION_COOKIE)?.value;
-	return readSessionCookie(raw);
-}
-
-/**
- * Resolve the acting user for a write. Normal callers use the ae_session
- * cookie; the standalone recorder (which can open in Safari where that cookie
- * may not persist) authenticates with a signed recorder token bound to this
- * library. The owner check below still decides.
- */
-async function getWriteUser(request: AppRequest): Promise<string | null> {
-	const cookieUser = await getInternalUser();
-	if (cookieUser) return cookieUser;
-
-	// The token names the user; the access check below decides the library.
-	const claims = verifyRecorderToken(request.headers.get("x-recorder-token"));
-	return claims?.userId ?? null;
-}
 
 export async function GET(
 	request: AppRequest,
 	{ params }: { params: Promise<{ projectId: string }> },
 ) {
 	const { projectId } = await params;
-	const userId = await getInternalUser();
+	const userId = await getCookieUserId();
 	if (!userId) {
 		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}
@@ -81,7 +60,7 @@ export async function POST(
 	{ params }: { params: Promise<{ projectId: string }> },
 ) {
 	const { projectId } = await params;
-	const userId = await getWriteUser(request);
+	const userId = await resolveRecorderRequestUser(request);
 	if (!userId) {
 		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}

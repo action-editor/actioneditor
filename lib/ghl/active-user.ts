@@ -42,15 +42,15 @@ export const HIGHLEVEL_SESSION_SECONDS = 60 * 60 * 24 * 7;
 export const ACTIVE_USER_GRANT_TTL_MS = 10 * 60 * 1000;
 
 /**
- * `sessionExp`: when the session the grant was made from was a link's short one or a worker
- * box's, the epoch ms it runs out. The cookie traded for the grant runs out then too.
+ * `sessionExp`: when the session the grant was made from was a short one or a worker box's,
+ * the epoch ms it runs out. The cookie traded for the grant runs out then too.
  */
 type ActiveUserGrant = { activeUserFor: string; exp: number; fromBox?: true; sessionExp?: number };
 
 /**
  * When a cookie traded on (through a grant, or as the session behind the request) must keep
- * its own end: a short-lived one (a recorder or OBS link's) or a worker box's. Re-signing
- * either as a fresh 30-day sign-in would let a 2-hour link, or a box's cookie, outlive itself.
+ * its own end: a short-lived one ({@link HIGHLEVEL_SESSION_SECONDS}) or a worker box's.
+ * Re-signing either as a fresh 30-day sign-in would let it outlive itself.
  * Undefined for a person's own full sign-in.
  */
 export function sessionExpToKeep(
@@ -95,7 +95,7 @@ export type ActiveUserProof =
 	/**
 	 * The account itself is proven (it signed in, or is signed in). Nothing more to check.
 	 * `sessionExp`: the epoch ms the cookie written from this proof must run out by (the
-	 * proving session was a link's short one or a worker box's); undefined for a full sign-in.
+	 * proving session was a short one or a worker box's); undefined for a full sign-in.
 	 */
 	| { kind: "grant" | "session"; fromBox: boolean; sessionExp?: number }
 	/**
@@ -132,7 +132,7 @@ export function activeUserProof(input: {
 	}
 
 	if (cookie && cookie.userId === input.userId) {
-		// The cookie keeps its own end: a link's or a box's is not stretched to 30 days.
+		// The cookie keeps its own end: a short one or a box's is not stretched to 30 days.
 		const sessionExp = sessionExpToKeep(cookie);
 		return { kind: "session", fromBox: boxCookie, ...(sessionExp !== undefined ? { sessionExp } : {}) };
 	}

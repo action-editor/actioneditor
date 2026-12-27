@@ -119,8 +119,8 @@ export async function PATCH(request: AppRequest) {
 	const ctx = await livestreamHttpContext();
 	if (!ctx) return Response.json({ error: "Unauthorized" }, { status: 401 });
 	if (!id) return Response.json({ error: "id required" }, { status: 400 });
-	// An OBS link opens a session of its own: only the person's own full sign-in makes one,
-	// never a short session a link opened or a worker box's (it would outlive the cookie).
+	// An OBS link works for days without a sign-in: only the person's own full sign-in makes
+	// one, never a worker box's session or another short one (the link would outlive it).
 	if (body.mintObs === true && !sessionMayMintLinks(request.cookies.get(SESSION_COOKIE)?.value)) {
 		return Response.json({ error: "Forbidden" }, { status: 403 });
 	}

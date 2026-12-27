@@ -1,26 +1,24 @@
 import type { AppRequest } from "@/src/web/http";
-import { linkSessionSetCookie } from "@/lib/auth/link-session";
-import { SESSION_COOKIE } from "@/lib/ghl/sso";
 import { verifyRecorderToken } from "@/lib/recorder/auth";
 
 /**
  * GET /recorder/authorize?token=...&modes=...
  *
- * Entry point for the standalone recorder when the editor opens it as a
- * top-level tab (an iOS WKWebView escapes window.open into Safari, where the
- * iframe-partitioned ae_session cookie is unavailable). The editor mints a short-lived recorder token (see
- * lib/recorder/auth.ts) and links here; we verify it and, only on success, set
- * a first-party ae_session cookie for the token's user that lasts no longer
- * than the token and is marked like a box's (lib/auth/link-session.ts), then
- * redirect into /recorder so its uploads authenticate as the logged-in user.
+ * What a recorder link opens: the editor's own recorder window (an iOS webview sends it to
+ * Safari, where the editor's cookie is not) and the links `account_record_link` hands out. The
+ * signed token (lib/recorder/auth.ts) is checked, and the recorder opens with it and with
+ * where its claims say the take belongs.
  *
- * The cookie is HttpOnly + signed (can't be forged), and this route refuses to
- * set it without a valid recorder token. Inert unless a signing secret is set.
+ * Nobody is signed in by it: no cookie is set, and the one the browser may have is left as it
+ * is. The recorder sends the token with its own requests, and only the routes it needs read it
+ * (lib/recorder/request-user.ts), so whoever holds a link can choose a folder and save a take
+ * in it, and nothing else in the account answers them.
  */
 export async function GET(request: AppRequest) {
 	const params = request.nextUrl.searchParams;
-	const claims = verifyRecorderToken(params.get("token"));
-	if (!claims) {
+	const token = params.get("token");
+	const claims = verifyRecorderToken(token);
+	if (!claims || !token) {
 		return Response.json({ error: "invalid_recorder_token" }, { status: 401 });
 	}
 
@@ -37,17 +35,11 @@ export async function GET(request: AppRequest) {
 		target.searchParams.set("purpose", "voice-clone");
 		target.searchParams.set("modes", "mic");
 	}
-	// Carry the (still-valid) token forward so the recorder can authenticate its
-	// uploads via header even if Safari drops the first-party cookie we just set.
-	const token = params.get("token");
-	if (token) target.searchParams.set("rt", token);
+	// The page's only credential. It takes it off the address once it has it.
+	target.searchParams.set("rt", token);
 
-	const headers = new Headers({ Location: target.toString(), "Cache-Control": "no-store" });
-	const cookie = linkSessionSetCookie({
-		userId: claims.userId,
-		linkExpiresAt: claims.exp,
-		currentCookie: request.cookies.get(SESSION_COOKIE)?.value,
+	return new Response(null, {
+		status: 302,
+		headers: { Location: target.toString(), "Cache-Control": "no-store" },
 	});
-	if (cookie) headers.set("Set-Cookie", cookie);
-	return new Response(null, { status: 302, headers });
 }

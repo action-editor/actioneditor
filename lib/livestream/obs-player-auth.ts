@@ -10,8 +10,6 @@ import { capabilitySecret, capabilitySignatureValid, signCapabilityBody } from "
 export interface ObsPlayerTokenClaims {
 	userId: string;
 	playlistId: string;
-	/** The link was made from a worker box's session: the session it opens stays a box's. */
-	fromBox?: boolean;
 	purpose: "obs-player";
 	exp: number;
 }
@@ -27,7 +25,6 @@ export function mintObsPlayerToken(input: {
 	userId: string;
 	playlistId: string;
 	ttlMs?: number;
-	fromBox?: boolean;
 }): { token: string; claims: ObsPlayerTokenClaims } {
 	const ttl = Math.min(
 		Math.max(1_000, input.ttlMs ?? OBS_PLAYER_TOKEN_MAX_AGE_MS),
@@ -36,7 +33,6 @@ export function mintObsPlayerToken(input: {
 	const claims: ObsPlayerTokenClaims = {
 		userId: input.userId,
 		playlistId: input.playlistId,
-		...(input.fromBox ? { fromBox: true } : {}),
 		purpose: "obs-player",
 		exp: Date.now() + ttl,
 	};
@@ -71,7 +67,6 @@ export function mintObsPlayerUrl(opts: {
 	userId: string;
 	playlistId: string;
 	ttlMs?: number;
-	fromBox?: boolean;
 }): { url: string; token: string; expiresAt: string } {
 	const { token, claims } = mintObsPlayerToken(opts);
 	const base = opts.appBaseUrl.replace(/\/$/, "");

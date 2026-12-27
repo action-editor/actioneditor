@@ -196,9 +196,8 @@ export default function RecorderPage() {
 	const systemCanvasRef = useRef<HTMLCanvasElement>(null);
 	const animFramesRef = useRef<number[]>([]);
 	const audioCtxsRef = useRef<AudioContext[]>([]);
-	// Signed recorder token (from /recorder/authorize). Used as a
-	// cookie-independent auth fallback for library uploads in Safari, where the
-	// first-party ae_session cookie can be dropped after the iOS pop-out.
+	// The link's signed token (from /recorder/authorize): what this page saves a take with
+	// when nobody is signed in in this browser. The link itself signs nobody in.
 	const recorderTokenRef = useRef<string | null>(null);
 	/** Project catalogue row to write, from the signed link. Not user-pickable. */
 	const projectFilingRef = useRef<ProjectFiling | null>(null);
@@ -238,18 +237,21 @@ export default function RecorderPage() {
 			if (parsed.length > 0) setEnabledModes(new Set(parsed));
 		}
 
-		const token = params.get("rt");
+		// The token saves takes to the account for the next two hours: keep it out of the
+		// address (history, a copied link, a screen share). It moves into this history entry,
+		// where a reload of this tab finds it again and no other page does.
+		const linked = params.get("rt");
+		const kept = (window.history.state as { recorderToken?: string } | null)?.recorderToken;
+		const token = linked || kept || null;
 		recorderTokenRef.current = token;
-		// The token is a sign-in for the next two hours: keep it out of the address
-		// (history, a copied link, a screen share) once it is held here.
-		if (token) {
+		if (linked) {
 			const clean = new URL(window.location.href);
 			clean.searchParams.delete("rt");
-			window.history.replaceState(window.history.state, "", `${clean.pathname}${clean.search}${clean.hash}`);
+			window.history.replaceState({ ...window.history.state, recorderToken: linked }, "", `${clean.pathname}${clean.search}${clean.hash}`);
 		}
 		// Register the token for every shared browse/upload helper this page uses.
-		// Without it the source picker is empty in Safari, where the pop-out can
-		// arrive with no session cookie.
+		// Without it the folder picker is empty and no take can be saved in a browser
+		// where nobody is signed in.
 		setApiAuthHeaders(token ? { [RECORDER_TOKEN_HEADER]: token } : {});
 
 		const projectId = params.get("projectId");
@@ -378,9 +380,8 @@ export default function RecorderPage() {
 	 * Goes through the same uploader the editor's Sources drawer uses, so the take
 	 * lands in the folder the picker selected — including a HighLevel
 	 * location, not only App Storage — and an over-long take is split
-	 * into parts rather than rejected. Authenticates via the ae_session cookie
-	 * /recorder/authorize set for this tab, or the registered recorder token where
-	 * that cookie didn't survive.
+	 * into parts rather than rejected. Authenticates with the link's registered
+	 * token, or, on a page opened with no link, as whoever is signed in here.
 	 *
 	 * Returns the permanent URL + provider file id on success, or null on failure.
 	 * The URL can come back empty (HighLevel occasionally

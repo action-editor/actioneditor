@@ -42,13 +42,13 @@ export function sessionCookieNeedsWrite(
 ): boolean {
 	const data = readSessionCookiePayload(cookieValue, now);
 	if (!data || !internalUserId || data.userId !== internalUserId) return true;
-	// A worker box's cookie (or a link's) is never written again from here, whatever its
+	// A worker box's cookie is never written again from here, whatever its
 	// length or shape: it lasts an hour and only the box's own page keeps it
 	// (lib/auth/box-session.ts). Writing it here made a 30-day box session.
 	if (data.from === "box") return false;
 	if (data.legacy) return true;
-	// A cookie a link opened (recorder, OBS) lasts only as long as the link: writing it again
-	// would turn a 2-hour link into a 30-day sign-in.
+	// A cookie signed for less than a sign-in's 30 days (HighLevel's word alone gives seven,
+	// lib/ghl/active-user.ts) keeps its own end: writing it again would make it a full one.
 	if (sessionCookieIsShortLived(data)) return false;
 	return data.exp - now < SESSION_COOKIE_RENEW_WITHIN_MS;
 }
