@@ -112,6 +112,8 @@ export interface LocalTranscriptPartial {
 	text?: string;
 	model?: string;
 	language?: string;
+	/** The language the words were heard in, once Whisper named it: the rest is heard in it too. */
+	languageHeard?: string;
 	chunksDone: number;
 	chunksTotal: number;
 }

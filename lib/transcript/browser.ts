@@ -66,6 +66,8 @@ export interface ChunkProgress {
 	settledUntil?: number;
 	/** The language the chunks so far were heard in (told, or named by Whisper), when there is one yet. */
 	language?: string | null;
+	/** What chunksDone and chunksTotal count: a file's chunks (the default), or a split source's parts. */
+	unit?: "chunks" | "parts";
 }
 
 export type TranscribePhase =

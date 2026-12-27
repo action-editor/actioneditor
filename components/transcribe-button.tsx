@@ -29,6 +29,7 @@ import {
 	type TranscriptResult,
 	type ChunkProgress,
 } from "@/lib/transcript/browser";
+import type { PageTranscribeResume } from "@/lib/transcript/page-resume";
 import { transcribeStatusMessage } from "@/lib/transcript/status";
 import { getEditorHost } from "@/packages/editor-host";
 import { phoneNeedsCloud } from "@/lib/device/phone-local-ai";
@@ -118,11 +119,14 @@ interface TranscribeButtonProps {
 	/** Fired when a run starts (true) and when it ends, however it ends (false). */
 	onBusyChange?: (busy: boolean) => void;
 	existingStatus?: "none" | "done" | "failed" | "processing";
-	/** If resuming, how many chunks were already completed. */
+	/** How far a run that stopped got, for the note beside Resume. The run itself carries on from loadResume. */
 	completedChunks?: number;
 	completedChunksTotal?: number;
-	/** Partial words from previously completed chunks. */
-	partialWords?: TranscriptWord[];
+	/**
+	 * What a run that stopped had saved. Read at the press, not before: another
+	 * tab or machine may have got further since the list was drawn.
+	 */
+	loadResume?: (signal: AbortSignal) => Promise<PageTranscribeResume | null>;
 	label?: string;
 	compact?: boolean;
 	/** A phone: shown only while one of the person's machines is picked, as this browser cannot hold Whisper. */
@@ -182,7 +186,7 @@ export function TranscribeButton({
 	existingStatus = "none",
 	completedChunks = 0,
 	completedChunksTotal = 0,
-	partialWords = [],
+	loadResume,
 	label,
 	compact = false,
 	deviceOff = false,
@@ -418,6 +422,10 @@ export function TranscribeButton({
 		// A guest has no cloud job to hand off to; the work stays in this tab.
 		const cloudHandoff: LocalTranscribeHandoff | null =
 			handoff && getEditorHost().compute.cloud ? await beginLocalTranscribeHandoff(handoff) : null;
+		const resume = (await loadResume?.(controller.signal).catch(() => null)) ?? null;
+		// A split source counts parts and a whole file chunks: each takes only its own kind.
+		const savedParts = partList && resume?.unit === "parts" ? resume : null;
+		const savedChunks = !partList && resume?.unit === "chunks" ? resume : null;
 
 		const applyProgress = (p: TranscribeProgress) => {
 			switch (p.phase) {
@@ -454,6 +462,14 @@ export function TranscribeButton({
 						onCancel: handleCancel,
 						download,
 						totalDurationSec,
+						resume: savedParts
+							? {
+									partsDone: savedParts.startChunk,
+									partsTotal: savedParts.chunksTotal,
+									words: savedParts.words,
+									language: savedParts.language,
+								}
+							: null,
 						onProgress: (mp) => {
 							setPartProgress({ index: mp.partIndex, total: mp.partsTotal });
 							applyProgress(mp.inner);
@@ -465,6 +481,8 @@ export function TranscribeButton({
 								chunksDone: partIndex + 1,
 								chunksTotal: partList.length,
 								partialWords: mergedSoFar.words,
+								unit: "parts",
+								language: mergedSoFar.language,
 							});
 						},
 					})
@@ -474,8 +492,14 @@ export function TranscribeButton({
 						signal: controller.signal,
 						onCancel: handleCancel,
 						download,
-						startChunk: completedChunks,
-						partialWords,
+						...(savedChunks
+							? {
+									startChunk: savedChunks.startChunk,
+									partialWords: savedChunks.words,
+									partialChunksTotal: savedChunks.chunksTotal,
+									language: savedChunks.language,
+								}
+							: {}),
 						onProgress: applyProgress,
 						onChunkComplete: (cp) => {
 							setChunkProgress({ done: cp.chunksDone, total: cp.chunksTotal });
@@ -566,8 +590,7 @@ export function TranscribeButton({
 		parts,
 		totalDurationSec,
 		phase,
-		completedChunks,
-		partialWords,
+		loadResume,
 		onComplete,
 		onError,
 		onChunkComplete,

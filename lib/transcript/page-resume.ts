@@ -3,8 +3,9 @@
  * so far and the chunk count after every chunk (the transcript row's
  * transcript_chunks_done / _total); a retry on the same or another machine
  * reads them here and hands them to transcribeMediaUrl, so the chunks already
- * heard are not heard again. The Transcribe button does the same with the
- * counts its list gave it.
+ * heard are not heard again. The Transcribe button reads them the same way
+ * when it is pressed (loadSavedTranscribeResume, or the record of a file on
+ * this computer).
  */
 
 export interface ResumeWord {
@@ -35,6 +36,17 @@ export interface PageTranscribeResume {
 
 /** On the saved body of a split source's part-way save: its counts are parts. */
 export const PARTS_RESUME_MARK = { resumeUnit: "parts" } as const;
+
+/** What a part-way save says beside its words, for the run that carries on from it. */
+export function resumeMarks(progress: { unit?: "chunks" | "parts"; language?: string | null }): {
+	resumeUnit?: "parts";
+	languageHeard?: string;
+} {
+	return {
+		...(progress.unit === "parts" ? PARTS_RESUME_MARK : {}),
+		...(progress.language ? { languageHeard: progress.language } : {}),
+	};
+}
 
 /**
  * The saved part of a transcript row that stopped part-way, or null when
@@ -77,6 +89,36 @@ export function pageTranscribeResume(
 		unit: body?.resumeUnit === "parts" ? "parts" : "chunks",
 		language: heard || null,
 	};
+}
+
+/** The saved part of an account's file, read from its transcript row; null when there is none or it cannot be read. */
+export async function loadSavedTranscribeResume(
+	file: { provider: string; fileId: string; sourceId?: string },
+	signal?: AbortSignal,
+): Promise<PageTranscribeResume | null> {
+	const query = new URLSearchParams({ provider: file.provider, fileIds: file.fileId });
+	if (file.sourceId) query.set("sourceId", file.sourceId);
+	try {
+		const res = await fetch(`/api/external-transcripts?${query}`, { credentials: "same-origin", signal });
+		if (!res.ok) return null;
+		const { items } = (await res.json()) as { items?: Record<string, Parameters<typeof pageTranscribeResume>[0]> };
+		return pageTranscribeResume(items?.[file.fileId]);
+	} catch {
+		return null;
+	}
+}
+
+/** The saved part of a file on this computer, whose record keeps it in this browser. */
+export function localTranscribeResume(
+	partial: { words: unknown[]; languageHeard?: string; chunksDone: number; chunksTotal: number } | null | undefined,
+): PageTranscribeResume | null {
+	if (!partial) return null;
+	return pageTranscribeResume({
+		transcript_status: "processing",
+		transcript_json: { words: partial.words, languageHeard: partial.languageHeard },
+		transcript_chunks_done: partial.chunksDone,
+		transcript_chunks_total: partial.chunksTotal,
+	});
 }
 
 /**

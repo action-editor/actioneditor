@@ -74,6 +74,7 @@ import {
 import type { FileMatch, MatchSource } from "@/lib/media/search/types";
 import { type FileSearchHit, searchCloudFile } from "../services/file-moment-search";
 import { deleteTranscriptEdits, transcriptEditSourceType } from "@/lib/transcript/edits-client";
+import { loadSavedTranscribeResume, localTranscribeResume, resumeMarks } from "@/lib/transcript/page-resume";
 import type { VisionFileStatus } from "@/lib/source/vision/types";
 import { VisionIndexControl } from "./VisionIndexControl";
 import { loadedSttModelId, localFailureGoesToCloud } from "@/lib/transcript/stt-model";
@@ -1005,8 +1006,17 @@ const SourceFileTranscriberInline: React.FC<{
 	const [localResume, setLocalResume] = useState<{
 		chunksDone: number;
 		chunksTotal: number;
-		words: TranscriptResult["words"];
 	} | null>(null);
+	/** What a run that stopped had saved, read when Transcribe is pressed. */
+	const loadResume = useCallback(
+		async (signal: AbortSignal) => {
+			if (provider !== "Local") return loadSavedTranscribeResume({ provider, fileId, sourceId }, signal);
+			const { readLocalSource } = await import("../services/local-sources");
+			const row = await readLocalSource(fileId);
+			return row?.transcript ? null : localTranscribeResume(row?.transcriptPartial);
+		},
+		[provider, fileId, sourceId],
+	);
 	const loadExisting = useCallback(() => {
 		// A file on this computer: its transcript lives in this browser.
 		if (provider === "Local") {
@@ -1017,7 +1027,7 @@ const SourceFileTranscriberInline: React.FC<{
 				if ((!saved || !Array.isArray(saved.words)) && partial && partial.words.length > 0) {
 					// A run that stopped part way (a reload, a closed tab) carries on from its last chunk.
 					const words = partial.words as TranscriptResult["words"];
-					setLocalResume({ chunksDone: partial.chunksDone, chunksTotal: partial.chunksTotal, words });
+					setLocalResume({ chunksDone: partial.chunksDone, chunksTotal: partial.chunksTotal });
 					setExistingStatus("processing");
 					const partialResult: TranscriptResult = {
 						model: partial.model ?? "whisper",
@@ -1141,7 +1151,7 @@ const SourceFileTranscriberInline: React.FC<{
 				} else if (body.status === "processing" && body.transcript) {
 					// Each chunk's words go on the record, so the preview shows them as they
 					// come and a reload carries on from here.
-					const t = body.transcript as TranscriptResult;
+					const t = body.transcript as TranscriptResult & { languageHeard?: string };
 					if (t.words.length > 0) {
 						persistChain.current = persistChain.current.then(() =>
 							setLocalSourceTranscriptPartial(fileId, {
@@ -1149,6 +1159,7 @@ const SourceFileTranscriberInline: React.FC<{
 								text: t.text,
 								model: t.model,
 								language: t.language,
+								...resumeMarks({ language: t.languageHeard }),
 								chunksDone: Number(body.chunksDone) || 0,
 								chunksTotal: Number(body.chunksTotal) || 0,
 							}),
@@ -1223,7 +1234,7 @@ const SourceFileTranscriberInline: React.FC<{
 		async (progress: ChunkProgress) => {
 			const partial: TranscriptResult = {
 				model: loadedSttModelId(),
-				language: "en",
+				language: progress.language || "en",
 				text: joinCaptionWords(progress.partialWords.map((w) => w.text)),
 				words: progress.partialWords,
 				duration_sec: null,
@@ -1251,7 +1262,7 @@ const SourceFileTranscriberInline: React.FC<{
 			}
 			await persistTranscript({
 				status: "processing",
-				transcript: partial,
+				transcript: { ...partial, ...resumeMarks(progress) },
 				chunksDone: progress.chunksDone,
 				chunksTotal: progress.chunksTotal,
 			});
@@ -1516,7 +1527,7 @@ const SourceFileTranscriberInline: React.FC<{
 						}}
 						completedChunks={localResume?.chunksDone}
 						completedChunksTotal={localResume?.chunksTotal}
-						partialWords={localResume?.words}
+						loadResume={loadResume}
 						onComplete={handleComplete}
 						onError={handleError}
 						onChunkComplete={handleChunkProgress}

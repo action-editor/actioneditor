@@ -9,8 +9,8 @@ import {
 	type TranscribeActions,
 	type TranscribeWiring,
 	type TranscriptResult,
-	type TranscriptWord,
 } from "@/components/transcribe-button";
+import { localTranscribeResume, resumeMarks } from "@/lib/transcript/page-resume";
 import { loadedSttModelId } from "@/lib/transcript/stt-model";
 import {
 	beginLocalTranscribeJob,
@@ -38,7 +38,7 @@ export const LocalTranscribeControl: React.FC<{
 }> = ({ fileId, url, mediaType, wiring }) => {
 	const job = useLocalTranscribeJob(fileId);
 	const [mine, setMine] = useState(false);
-	const [resume, setResume] = useState<{ done: number; total: number; words: TranscriptWord[] } | null>(null);
+	const [resume, setResume] = useState<{ done: number; total: number } | null>(null);
 
 	// Whether the words of a run cut short have been looked for: a press before that would start from the top.
 	const [resumeRead, setResumeRead] = useState(false);
@@ -51,7 +51,7 @@ export const LocalTranscribeControl: React.FC<{
 				const row = await readLocalSource(fileId);
 				const partial = row?.transcript ? null : row?.transcriptPartial;
 				if (cancelled || !partial || partial.words.length === 0) return;
-				setResume({ done: partial.chunksDone, total: partial.chunksTotal, words: partial.words as TranscriptWord[] });
+				setResume({ done: partial.chunksDone, total: partial.chunksTotal });
 			})
 			.catch(() => {})
 			.finally(() => {
@@ -86,7 +86,8 @@ export const LocalTranscribeControl: React.FC<{
 					words: p.partialWords,
 					text: joinCaptionWords(p.partialWords.map((w) => w.text)),
 					model: loadedSttModelId(),
-					language: "en",
+					language: p.language || "en",
+					...resumeMarks({ language: p.language }),
 					chunksDone: p.chunksDone,
 					chunksTotal: p.chunksTotal,
 				}),
@@ -94,6 +95,12 @@ export const LocalTranscribeControl: React.FC<{
 		},
 		[fileId],
 	);
+
+	const loadResume = useCallback(async () => {
+		const { readLocalSource } = await import("../services/local-sources");
+		const row = await readLocalSource(fileId);
+		return row?.transcript ? null : localTranscribeResume(row?.transcriptPartial);
+	}, [fileId]);
 
 	const onResult = wiring?.onResult;
 	const onComplete = useCallback(
@@ -124,7 +131,7 @@ export const LocalTranscribeControl: React.FC<{
 			existingStatus={resume ? "processing" : "none"}
 			completedChunks={resume?.done}
 			completedChunksTotal={resume?.total}
-			partialWords={resume?.words}
+			loadResume={loadResume}
 			onChunkComplete={onChunkComplete}
 			onComplete={onComplete}
 			actions={outer ? buttonActions : undefined}

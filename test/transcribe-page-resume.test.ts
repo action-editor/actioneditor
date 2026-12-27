@@ -9,7 +9,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { mergeTranscriptParts, transcribeMediaUrl, transcribeMultiPart } from "../lib/transcript/browser";
-import { PARTS_RESUME_MARK, pageTranscribeResume, resumeStartChunk } from "../lib/transcript/page-resume";
+import {
+	PARTS_RESUME_MARK,
+	loadSavedTranscribeResume,
+	localTranscribeResume,
+	pageTranscribeResume,
+	resumeMarks,
+	resumeStartChunk,
+} from "../lib/transcript/page-resume";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 const words = [
@@ -225,4 +232,98 @@ test("on a machine the page's transcribe jobs give those turns to the jobs waiti
 	const relay = read("packages/actioneditor-editor/services/mcp-relay-client.ts");
 	const body = relay.slice(relay.indexOf("export async function runWaitingJobs()"));
 	assert.ok(body.indexOf("await giveWay();") > 0 && body.indexOf("await giveWay();") < body.indexOf("await lendWork("), "an edit's own page goes first");
+});
+
+test("the Transcribe button's saves say what they count and the language, and read back so", async () => {
+	const g = globalThis as unknown as Record<string, unknown>;
+	const before = g.fetch;
+	const asked: string[] = [];
+	let row: Record<string, unknown> = {};
+	g.fetch = async (url: string) => {
+		asked.push(url);
+		return Response.json({ items: { "a b": row } });
+	};
+	const saved = (progress: Parameters<typeof resumeMarks>[0], status = "processing") => ({
+		transcript_status: status,
+		transcript_json: { words, ...resumeMarks(progress) },
+		transcript_chunks_done: 2,
+		transcript_chunks_total: 3,
+	});
+	try {
+		const file = { provider: "HighLevel", fileId: "a b", sourceId: "loc" };
+		row = saved({ unit: "parts", language: "en" });
+		const parts = await loadSavedTranscribeResume(file);
+		assert.deepEqual([parts?.unit, parts?.startChunk, parts?.chunksTotal, parts?.language], ["parts", 2, 3, "en"]);
+		const query = new URL(asked[0], "https://example.test").searchParams;
+		assert.deepEqual([query.get("provider"), query.get("fileIds"), query.get("sourceId")], ["HighLevel", "a b", "loc"]);
+		// A run that failed keeps its words; one that finished is heard afresh.
+		row = saved({ language: "ja" }, "failed");
+		const chunks = await loadSavedTranscribeResume(file);
+		assert.deepEqual([chunks?.unit, chunks?.language], ["chunks", "ja"]);
+		row = saved({ language: "en" }, "done");
+		assert.equal(await loadSavedTranscribeResume(file), null);
+		g.fetch = async () => {
+			throw new Error("offline");
+		};
+		assert.equal(await loadSavedTranscribeResume(file), null, "nothing to read: from the start");
+	} finally {
+		g.fetch = before;
+	}
+	const local = localTranscribeResume({ words, chunksDone: 2, chunksTotal: 3, ...resumeMarks({ language: "es" }) });
+	assert.deepEqual([local?.unit, local?.startChunk, local?.language], ["chunks", 2, "es"]);
+	assert.equal(localTranscribeResume(null), null);
+});
+
+test("a resumed run hears only what is left, in the language already heard: a whole file and a split one", async () => {
+	await asListeningPage(150, async (said) => {
+		const w = (globalThis as unknown as { window: { __CFS_sttGenerate: (wav: Blob, opts?: { language?: string | null }) => Promise<unknown> } }).window;
+		const hear = w.__CFS_sttGenerate;
+		const languages: unknown[] = [];
+		w.__CFS_sttGenerate = (wav, opts) => {
+			languages.push(opts?.language ?? null);
+			return hear(wav, opts);
+		};
+		const saves: Array<{ done: number; language?: string | null }> = [];
+		const spoken = (n: number) => Array.from({ length: n }, (_, i) => ({ text: `s${i}`, start: i, end: i + 0.8 }));
+		await transcribeMediaUrl({
+			url: "https://example.test/talk.mp3",
+			mediaType: "audio",
+			startChunk: 1,
+			partialChunksTotal: 3,
+			partialWords: spoken(60),
+			language: "fr",
+			onChunkComplete: (cp) => void saves.push({ done: cp.chunksDone, language: cp.language }),
+		});
+		assert.deepEqual(saves, [{ done: 2, language: "fr" }, { done: 3, language: "fr" }]);
+		assert.ok(languages.length === 2 && languages.every((l) => l === "fr"), String(languages));
+
+		said.length = 0;
+		languages.length = 0;
+		const partsSaved: number[] = [];
+		const merged = await transcribeMultiPart(
+			[{ url: "https://example.test/a.mp3", startSec: 0 }, { url: "https://example.test/b.mp3", startSec: 150 }],
+			{
+				mediaType: "audio",
+				resume: { partsDone: 1, partsTotal: 2, words: spoken(150), language: "fr" },
+				onPartComplete: (_, i) => void partsSaved.push(i),
+			},
+		);
+		assert.deepEqual(partsSaved, [1], "the first part is not heard again");
+		assert.ok(languages.length === 3 && languages.every((l) => l === "fr"), String(languages));
+		assert.equal(merged.words[0].text, "s0");
+		assert.ok(merged.words.length >= 299, `${merged.words.length} words`);
+	});
+});
+
+test("the Transcribe button hands on what was saved, each kind of file its own", () => {
+	const button = read("components/transcribe-button.tsx");
+	assert.match(button, /await loadResume\?\.\(controller\.signal\)/, "read at the press");
+	assert.match(button, /partList && resume\?\.unit === "parts" \? resume : null/);
+	assert.match(button, /!partList && resume\?\.unit === "chunks" \? resume : null/);
+	assert.match(button, /partsDone: savedParts\.startChunk,/);
+	assert.match(button, /partialChunksTotal: savedChunks\.chunksTotal,\s*language: savedChunks\.language,/);
+	assert.match(button, /unit: "parts",\s*language: mergedSoFar\.language,/);
+	const list = read("packages/actioneditor-editor/editor/PipelineSourcesTab.tsx");
+	assert.match(list, /transcript: \{ \.\.\.partial, \.\.\.resumeMarks\(progress\) \}/);
+	for (const src of [list, read("packages/actioneditor-editor/editor/LocalTranscribeControl.tsx")]) assert.match(src, /loadResume=\{loadResume\}/);
 });
