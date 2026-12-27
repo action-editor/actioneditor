@@ -61,6 +61,24 @@ test("every slot has a zone inside the canvas in all four ratios; nothing rests 
 	}
 });
 
+test("a frame goes round a picture, never round a graphic's own words and plate", () => {
+	const framed = new Set<string>();
+	for (const kind of GRAPHIC_KIND_DEFS) {
+		for (const look of LOOKS) {
+			// Also when a frame is asked for: it is the picture's.
+			for (const motion of [undefined, { frame: "pill" as const }]) {
+				const { clips } = compileGraphic({ kind: kind.slug, values: sampleValues(kind.slug), motion }, "9:16", { look });
+				for (const clip of clips) {
+					if (!clip.motion || clip.motion.frame === "none") continue;
+					assert.ok(clip.kind === "media" || clip.kind === "video", `${kind.slug} in ${look}: ${clip.slotKey} (${clip.kind}) has a ${clip.motion.frame} frame`);
+					if (!motion) framed.add(kind.slug);
+				}
+			}
+		}
+	}
+	for (const slug of ["floating_clip", "circle_bubble", "phone_frame", "cycle", "flow"]) assert.ok(framed.has(slug), `${slug}: its pictures keep their frame`);
+});
+
 test("exclusive kinds fill the frame", () => {
 	for (const kind of GRAPHIC_KIND_DEFS.filter((k) => k.exclusive)) {
 		const scene = compileGraphic({ kind: kind.slug, values: sampleValues(kind.slug) }, "16:9");

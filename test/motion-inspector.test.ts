@@ -55,6 +55,14 @@ test("an untouched clip (null) shows the Look's spec", () => {
 	assert.deepEqual(baseSpec(null, { look: "cinematic" }), look);
 });
 
+test("words and shapes start with no frame, whatever the Look's is; one that was picked stays", () => {
+	const words = { look: "playful", kind: "callout_box", unframed: true } as const;
+	assert.equal(knobRows(null, words).find((row) => row.key === "frame")?.value, "none");
+	assert.equal(nextSpec(CUSTOM_VALUE, { knob: "enter", value: "pop" }, words).frame, "none");
+	assert.equal(nextSpec({ ...motionForLook("playful"), frame: "pill" }, { knob: "enter", value: "pop" }, words).frame, "pill");
+	assert.equal(baseSpec(null, { look: "playful", kind: "callout_box" }).frame, "circle", "a picture has the Look's");
+});
+
 test("nextSpec from Custom starts at motionForLook(look) and sets the one knob", () => {
 	const spec = nextSpec(CUSTOM_VALUE, { knob: "enter", value: "pop" }, { look: "playful" });
 	const expected: MotionSpec = { ...motionForLook("playful"), enter: "pop" };

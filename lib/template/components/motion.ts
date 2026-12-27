@@ -400,7 +400,7 @@ const KIND_MOTION_OVERRIDES: Record<string, Partial<MotionSpec>> = {
 	number_counter: { enter: "pop", exit: "fade", frame: "none", idle: "none" },
 	lower_third: { enter: "fly-left", exit: "fly-back", frame: "none", idle: "none", rest: "bottom" },
 	sticker: { enter: "pop", idle: "sway", exit: "shrink", frame: "none", shadow: false },
-	url_bar: { enter: "fly-bottom", exit: "fade", frame: "pill", idle: "none", rest: "bottom" },
+	url_bar: { enter: "fly-bottom", exit: "fade", frame: "none", idle: "none", rest: "bottom" },
 	progress_bar: { enter: "none", exit: "fade", frame: "none", idle: "none", rest: "bottom", shadow: false },
 	confetti: { enter: "none", exit: "fade", frame: "none", idle: "none", rest: "full", shadow: false },
 	sparkle: { enter: "none", exit: "fade", frame: "none", idle: "none", rest: "full", shadow: false },
@@ -1030,7 +1030,10 @@ function fitRectToFrame(
  */
 export function compileMotion(input: Partial<MotionSpec> | MotionSpec, ctx: MotionContext): CompiledMotion {
 	const look = ctx.look ?? DEFAULT_LOOK;
-	const spec = normalizeMotion(input, motionForLook(look, ctx.kind, ctx.brand));
+	const isMedia = ctx.clip.kind === "media" || ctx.clip.kind === "video";
+	const base = motionForLook(look, ctx.kind, ctx.brand);
+	// The Look's frame goes round a picture. Words and shapes have one only when it is asked for.
+	const spec = normalizeMotion(input, isMedia ? base : { ...base, frame: "none" });
 	const style = lookStyle(look, ctx.brand);
 	const W = Math.max(16, ctx.canvasWidth);
 	const H = Math.max(16, ctx.canvasHeight);
@@ -1213,7 +1216,6 @@ export function compileMotion(input: Partial<MotionSpec> | MotionSpec, ctx: Moti
 	keyframes.sort((a, b) => a.time - b.time || a.property.localeCompare(b.property));
 
 	const props: MotionProps = { rect };
-	const isMedia = ctx.clip.kind === "media" || ctx.clip.kind === "video";
 	if (spec.shadow && style.shadowStrength > 0 && ctx.clip.kind !== "particle") {
 		props.shadow = {
 			offsetX: 0,

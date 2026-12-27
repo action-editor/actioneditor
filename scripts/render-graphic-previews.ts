@@ -155,6 +155,11 @@ async function localDriver(): Promise<EditorDriver> {
 	// The guest card sits over the editor; the hooks do not need it gone, but
 	// a visible run reads better without it.
 	await page.getByText("Continue as guest").click({ timeout: 5_000 }).catch(() => {});
+	// As wide as the panel's tile, which cuts the top and bottom off a tall clip.
+	await page.evaluate(async () => {
+		const store = (await window.__openreelDev!.store()) as { getState(): { createNewProject(name: string, settings: object): void } };
+		store.getState().createNewProject("Graphics", { width: 1920, height: 1080, frameRate: 30 });
+	});
 
 	return {
 		async insert(kind) {

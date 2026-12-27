@@ -129,7 +129,8 @@ function base(ctx: Ctx, slotKey: string, kind: CompiledClip["kind"], zone: ZoneR
 		zone,
 		kind,
 		graphicKind: ctx.kind.slug,
-		...(spec ? { motion: spec } : {}),
+		// A frame goes round a picture. Round a graphic's own words and plate it was a white box over them.
+		...(spec ? { motion: kind === "media" || kind === "video" ? spec : { ...spec, frame: "none" } } : {}),
 	};
 }
 
@@ -305,7 +306,7 @@ const RECIPES: Record<string, (ctx: Ctx) => void> = {
 		ctx.clips.push(mediaClip(ctx, "MEDIA_LEFT", left, lz, 0, ctx.duration, ls));
 		ctx.clips.push(mediaClip(ctx, "MEDIA_RIGHT", right, rz, 0, ctx.duration, rs));
 		const badge: ZoneRect = { x: 0.5 - 0.07, y: bottom / 2 - 0.07 * (ctx.W / ctx.H), w: 0.14, h: 0.14 * (ctx.W / ctx.H), align: "center" };
-		const bs = spec(ctx, { enter: "pop", rest: "center", idle: "none", exit: "shrink", frame: "circle", sound: false });
+		const bs = spec(ctx, { enter: "pop", rest: "center", idle: "none", exit: "shrink", sound: false });
 		ctx.clips.push(shapeClip(ctx, "LABEL_PLATE", badge, 0.4, ctx.duration - 0.4, bs, { type: "circle", fill: ctx.style.accentColor }));
 		ctx.clips.push(textClip(ctx, "LABEL", label, badge, 0.4, ctx.duration - 0.4, bs, { maxLines: 1, weight: 900 }));
 		ctx.clips.push(...sounds(ctx, ls, 0, ctx.duration));
@@ -585,7 +586,7 @@ const RECIPES: Record<string, (ctx: Ctx) => void> = {
 		const who = asString(ctx.values.ATTRIBUTION).trim();
 		const bottom = bottomLimit(ctx);
 		const zone: ZoneRect = { x: 0.08, y: 0.34, w: 0.84, h: bottom - 0.36, align: "center" };
-		const s = spec(ctx, { enter: "fly-bottom", exit: "fade", idle: "none", frame: "rounded" });
+		const s = spec(ctx, { enter: "fly-bottom", exit: "fade", idle: "none" });
 		ctx.clips.push(shapeClip(ctx, "PLATE", zone, 0, ctx.duration, s, { type: "rectangle", fill: ctx.style.plateColor, cornerRadius: 32 }, { opacity: 0.92 }));
 		const qz: ZoneRect = { x: zone.x + 0.04, y: zone.y + 0.04, w: zone.w - 0.08, h: zone.h * (who ? 0.62 : 0.85), align: "center" };
 		ctx.clips.push(textClip(ctx, "QUOTE", `“${quote}”`, qz, 0.1, ctx.duration - 0.1, spec(ctx, { ...s, sound: false }), { maxLines: 4, weight: 600 }));

@@ -218,6 +218,8 @@ export interface StrokeStyle {
   readonly color: string;
   readonly width: number;
   readonly opacity: number;
+  /** As wide on every side as `width` says. Without it the outline is stretched with its shape. */
+  readonly even?: boolean;
   readonly dashArray?: number[];
   readonly dashOffset?: number;
   readonly lineCap?: "butt" | "round" | "square";

@@ -33,6 +33,7 @@ import {
   PLACEHOLDER_SVG_CONTENT,
   PLACEHOLDER_SVG_VIEWBOX,
 } from "./types";
+import { cornerRadii, evenPen } from "./shape-outline";
 import { stickerLibrary } from "./sticker-library";
 import { embedSvgFonts } from "./svg-font-embed";
 import { LayerCanvas } from "../video/layer-canvas";
@@ -558,7 +559,7 @@ export class GraphicsEngine {
 
       switch (graphic.type) {
         case "shape":
-          this.renderShape(ctx, graphic as ShapeClip, width, height);
+          this.renderShape(ctx, graphic as ShapeClip, animatedState.transform.scale, width, height);
           break;
         case "svg":
           await this.renderSVG(
@@ -584,6 +585,7 @@ export class GraphicsEngine {
   private renderShape(
     ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     shape: ShapeClip,
+    scale: Transform["scale"],
     width: number,
     height: number,
   ): void {
@@ -608,7 +610,11 @@ export class GraphicsEngine {
 
     switch (shapeType) {
       case "rectangle":
-        this.drawRectangle(ctx, 0, 0, shapeSize, shapeSize, style.cornerRadius);
+        if (style.cornerRadius && style.cornerRadius > 0) {
+          ctx.roundRect(-halfSize, -halfSize, shapeSize, shapeSize, cornerRadii(style.cornerRadius, scale, halfSize));
+        } else {
+          ctx.rect(-halfSize, -halfSize, shapeSize, shapeSize);
+        }
         break;
       case "circle":
         this.drawCircle(ctx, 0, 0, halfSize);
@@ -667,6 +673,7 @@ export class GraphicsEngine {
         ctx.setLineDash(style.stroke.dashArray);
         ctx.lineDashOffset = style.stroke.dashOffset || 0;
       }
+      if (style.stroke.even) evenPen(ctx, scale);
       ctx.stroke();
     }
 
@@ -825,33 +832,6 @@ export class GraphicsEngine {
       imgWidth,
       imgHeight,
     );
-  }
-
-  private drawRectangle(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    width: number,
-    height: number,
-    cornerRadius?: number,
-  ): void {
-    const x = cx - width / 2;
-    const y = cy - height / 2;
-
-    if (cornerRadius && cornerRadius > 0) {
-      const r = Math.min(cornerRadius, width / 2, height / 2);
-      ctx.moveTo(x + r, y);
-      ctx.lineTo(x + width - r, y);
-      ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-      ctx.lineTo(x + width, y + height - r);
-      ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-      ctx.lineTo(x + r, y + height);
-      ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-      ctx.lineTo(x, y + r);
-      ctx.quadraticCurveTo(x, y, x + r, y);
-    } else {
-      ctx.rect(x, y, width, height);
-    }
   }
 
   private drawCircle(

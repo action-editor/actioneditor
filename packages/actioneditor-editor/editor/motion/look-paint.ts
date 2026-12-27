@@ -52,7 +52,7 @@ function give(clipId: string, paint: ClipPaint, value: Value, was: Value): void 
  * The paints of a part whose entry has none: placed before they were kept, or in a deck composed on
  * the server. Those its kind takes from the Look, where the part has any Look's own value for them.
  */
-function recognised(clipId: string, slug: string | undefined): Paint {
+export function recognised(clipId: string, slug: string | undefined): Paint {
 	const kind = slug ? getGraphicKind(slug) : undefined;
 	if (!kind) return {};
 	const styles = LOOKS.flatMap((look) => [styleOf(look), lookStyle(look)]);

@@ -13,7 +13,7 @@ import { compiledToEdit } from "../lib/template/components/build-edit";
 import { GRAPHIC_KIND_DEFS } from "../lib/template/components/graphics-catalog";
 import { compileGraphic } from "../lib/template/components/graphics-recipes";
 import { LOOKS, type Look, lookStyle } from "../lib/template/components/motion";
-import { getClipMotionEntry, getProjectMotionSettings, setProjectLook } from "../packages/actioneditor-editor/editor/motion/apply-motion";
+import { applyMotionToClip, getClipMotionEntry, getProjectMotionSettings, inPlaceOptions, setProjectLook } from "../packages/actioneditor-editor/editor/motion/apply-motion";
 import { insertGraphic } from "../packages/actioneditor-editor/editor/motion/insert-graphic";
 import { writeLocalTemplate } from "../packages/actioneditor-editor/services/local-projects";
 import { bindProjectToTemplate } from "../packages/actioneditor-editor/services/project-template-binding";
@@ -120,6 +120,62 @@ test("so does one placed before its colours were kept with it", async () => {
 	}
 });
 
+/** The frame these kinds gave each of their own words and plates until 2026-12-27. */
+const BOXES = { callout_box: "rounded", quote_card: "rounded", url_bar: "pill", split_vs: "circle", cycle: "circle", flow: "rounded" } as const;
+/** Not the grey plate an empty picture slot shows. */
+const isWordsOrShape = (id: string) => Boolean(store().getTextClip(id) ?? (store().getShapeClip(id)?.style.fill.color !== "#2a2a2a" && store().getShapeClip(id)));
+const frames = () => Object.values(store().project.motion?.clips ?? {}).filter((entry) => entry.frameClipId).length;
+const outlined = (ids: string[]) => ids.flatMap((id) => store().getShapeClip(id)?.style.stroke ?? []).filter((stroke) => stroke.width);
+
+test("no graphic puts a box over its own words, and one placed when they did loses it with the next Look", async () => {
+	for (const [kind, frame] of Object.entries(BOXES)) {
+		const ids = await place(kind, "clean");
+		const words = ids.filter(isWordsOrShape);
+		const placed = shapes().length;
+		assert.ok(words.length > 0 && words.every((id) => !getClipMotionEntry(id)?.frameClipId), `${kind}: no box`);
+		assert.ok(words.every((id) => getClipMotionEntry(id)?.paint), `${kind}: known as one made since`);
+		assert.ok(outlined(ids).every((stroke) => stroke.even), `${kind}: its outline`);
+
+		// As it was placed then.
+		for (const id of words) {
+			const entry = getClipMotionEntry(id);
+			assert.ok(entry && entry.spec !== "custom");
+			await applyMotionToClip(id, { ...entry.spec, frame }, inPlaceOptions(id));
+			if (store().getShapeClip(id)?.style.stroke.width) store().updateShapeStyle(id, { stroke: { even: undefined } } as never);
+		}
+		const { project } = store();
+		const clips = Object.fromEntries(Object.entries(project.motion?.clips ?? {}).map(([id, { paint: _paint, ...entry }]) => [id, entry]));
+		useProjectStore.setState({ project: { ...project, motion: { ...project.motion, clips } } });
+		const boxed = shapes().length;
+		assert.equal(boxed, placed + words.length, `${kind}: a box on each`);
+
+		await setProjectLook("punchy");
+		assert.equal(shapes().length, placed, `${kind}: the boxes are gone`);
+		assert.ok(outlined(ids).every((stroke) => stroke.even), `${kind}: its outline is even`);
+		await store().undo();
+		assert.equal(shapes().length, boxed, `${kind}: one undo takes that back too`);
+		assert.ok(outlined(ids).every((stroke) => !stroke.even), `${kind}: and the outline`);
+	}
+});
+
+test("a frame a person picked for words stays, through a Look and a save", async () => {
+	const [plate, , text] = await place("callout_box", "clean");
+	await applyMotionToClip(text, { ...(getClipMotionEntry(text)?.spec as object), frame: "rounded" }, inPlaceOptions(text, ["frame"]));
+	assert.equal(frames(), 1);
+	await setProjectLook("punchy");
+	await reopen();
+	await setProjectLook("cinematic");
+	assert.equal(frames(), 1);
+	assert.ok(getClipMotionEntry(text)?.frameClipId);
+	assert.equal(store().getShapeClip(plate)?.style.stroke.even, true, "and the plate's outline is even, saved and opened again");
+});
+
+test("another way in, asked of one part by an AI app, brings no box", async () => {
+	const ids = await place("callout_box", "playful");
+	for (const id of ids) await applyMotionToClip(id, { enter: "pop" }, inPlaceOptions(id, ["enter"]));
+	assert.equal(frames(), 0);
+});
+
 test("a colour or weight a person picked stays, also one that is another Look's", async () => {
 	const [plate, bar, name] = await place("lower_third", "clean");
 	store().updateShapeStyle(bar, { fill: { color: "#00cc66" } } as never);
@@ -200,8 +256,11 @@ test("what is saved is what is on screen: after a Look, after its undo, and on t
 
 test("a deck composed on the server follows the Look, and opening it leaves nothing to undo", async () => {
 	const scene = compileGraphic({ kind: "lower_third", values: { NAME: "Maria Lopez", ROLE: "Barista" } }, "16:9", { look: "clean" });
-	const quote = compileGraphic({ kind: "quote_card", values: { QUOTE: "Open every day", ATTRIBUTION: "Maria" } }, "16:9", { look: "clean" });
-	await writeLocalTemplate({ id: SAVED, name: "Deck", edit: compiledToEdit([scene, quote], "16:9") as never } as never);
+	const callout = compileGraphic({ kind: "callout_box", values: { TEXT: "Open every day", LABEL: "Tip" } }, "16:9", { look: "clean" });
+	const picture = compileGraphic({ kind: "floating_clip", values: { MEDIA: "https://files.example/shop.jpg" } }, "16:9", { look: "clean" });
+	// The callout as a deck made before 2026-12-27 has it: a box on its plate and on each of its words.
+	for (const clip of callout.clips) if (clip.motion) clip.motion.frame = "rounded";
+	await writeLocalTemplate({ id: SAVED, name: "Deck", edit: compiledToEdit([scene, callout, picture], "16:9") as never } as never);
 	// The keying is for a page.
 	globalThis.window ??= globalThis as never;
 	try {
@@ -210,12 +269,20 @@ test("a deck composed on the server follows the Look, and opening it leaves noth
 		delete (globalThis as { window?: unknown }).window;
 	}
 	const entries = store().project.motion?.clips ?? {};
-	assert.ok(Object.values(entries).some((entry) => entry.frameClipId), "the quote has a frame of its own");
+	const framed = Object.entries(entries).filter(([, entry]) => entry.frameClipId);
+	assert.deepEqual(framed.map(([id]) => isWordsOrShape(id)), [false], "the picture has its frame, the callout no box");
+	assert.deepEqual(outlined(Object.keys(entries)).map((stroke) => [stroke.width, stroke.even]), [[4, true]], "the callout's outline");
 	assert.equal(store().canUndo(), false);
 	const plates = Object.keys(entries).filter((id) => store().getShapeClip(id)?.style.fill.color === lookStyle("clean").plateColor);
 	assert.equal(plates.length, 2);
 	await setProjectLook("playful");
 	for (const id of plates) assert.equal(painted(id).fill?.[0], lookStyle("playful").plateColor);
+
+	// A frame somebody picks for it now is theirs.
+	const text = Object.keys(entries).find((id) => store().getTextClip(id)?.text === "Open every day") as string;
+	await applyMotionToClip(text, { ...(getClipMotionEntry(text)?.spec as object), frame: "rounded" }, inPlaceOptions(text, ["frame"]));
+	await setProjectLook("punchy");
+	assert.ok(getClipMotionEntry(text)?.frameClipId);
 });
 
 test("a graphic turned into another kind, and back, is saved as what it is", async () => {

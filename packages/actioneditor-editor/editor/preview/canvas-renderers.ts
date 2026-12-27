@@ -21,6 +21,7 @@ import {
   type Subtitle,
   renderAnimatedCaption,
   drawViewportImage,
+  evenPen,
   viewportRect,
   captionPopScale,
   layoutCaptionRow,
@@ -1774,6 +1775,7 @@ const renderShapeOnly = (
 
   if (style.stroke?.width && style.stroke.width > 0) {
     ctx.globalAlpha = transform.opacity * (style.stroke?.opacity ?? 1);
+    if (style.stroke.even) evenPen(ctx, transform.scale);
     ctx.stroke();
   }
 

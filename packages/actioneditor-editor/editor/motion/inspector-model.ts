@@ -70,12 +70,15 @@ export interface MotionModelContext {
 	look?: Look;
 	/** Graphic kind slug, so the Look's per-kind overrides apply. */
 	kind?: string;
+	/** Words or a shape: the Look's frame goes round a picture only (compileMotion). */
+	unframed?: boolean;
 }
 
 /** The spec a clip would have had the Look chosen it: the base for a change away from "custom". */
 export function baseSpec(current: ClipMotion | null | undefined, ctx: MotionModelContext = {}): MotionSpec {
 	if (current && current !== CUSTOM_VALUE) return current;
-	return motionForLook(ctx.look ?? DEFAULT_LOOK, ctx.kind);
+	const spec = motionForLook(ctx.look ?? DEFAULT_LOOK, ctx.kind);
+	return ctx.unframed ? { ...spec, frame: "none" } : spec;
 }
 
 /** One row per enum knob, in `MOTION_KNOBS` order. */

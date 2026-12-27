@@ -135,6 +135,26 @@ test("a plate has the outline its graphic gives it, or none", async ({ page }) =
 	expect(callout).toEqual([4]);
 });
 
+for (const [kind, width] of [["callout_box", 4], ["url_bar", 3]] as const) {
+	for (const [ratio, size] of [["16:9", [1920, 1080]], ["9:16", [1080, 1920]]] as const) {
+		test(`the plate of a ${kind} has round corners and one outline, in the preview and in the exported video, ${ratio}`, async ({ page }) => {
+			await insert(page, kind, {}, [...size]);
+			const { previewed, exported } = await page.evaluate(() => window.__graphicLayout.plate(true));
+			for (const [where, drawn] of [["the preview", previewed], ["the exported video", exported]] as const) {
+				expect(Math.abs(drawn.side - width), `${where}: at the side, ${drawn.side}`).toBeLessThanOrEqual(1);
+				expect(Math.abs(drawn.top - width), `${where}: at the top, ${drawn.top}`).toBeLessThanOrEqual(1);
+				expect(drawn.corner[0], `${where}: a corner`).toBeGreaterThan(8);
+				expect(Math.abs(drawn.corner[0] - drawn.corner[1]), `${where}: a round corner, ${drawn.corner}`).toBeLessThanOrEqual(1);
+			}
+			expect(exported.corner).toEqual(previewed.corner);
+			// A shape somebody drew keeps the outline it has: stretched with it.
+			const own = await page.evaluate(() => window.__graphicLayout.plate(false));
+			expect(own.exported.side).toBeGreaterThan(width + 1);
+			expect(own.exported).toEqual(own.previewed);
+		});
+	}
+}
+
 test("another entrance leaves a part in place; another resting place moves it", async ({ page }) => {
 	const graphic = await insert(page, "lower_third", NAME);
 	const before = await graphic.layout();
