@@ -1,3 +1,4 @@
+import { WORKFLOW_MACHINE_REFUSAL, workflowMachineOfRequest } from "@/lib/auth/workflow-machine-session";
 import { GhlUploadRefusedError, streamToGhlMediaLibrary } from "../../media-upload";
 import { isOwnSharedFolder } from "../../my-files";
 import { sharedGhlLocationId } from "../../shared-storage";
@@ -46,6 +47,11 @@ export async function relayUpload(request: Request, deps: RelayUploadDeps = {}):
 	if (!ticket) {
 		return Response.json({ error: "This upload address has expired. Try the upload again." }, { status: 401 });
 	}
+	// A HighLevel workflow machine's page uploads only with a ticket made for its step's save stamp
+	// (lib/storage/workflow-save.ts): any other ticket it holds is for a place a workflow's file never goes.
+	if (!ticket.workflow && workflowMachineOfRequest(request, (deps.now ?? Date.now)())) {
+		return Response.json(WORKFLOW_MACHINE_REFUSAL, { status: 403 });
+	}
 
 	// A tab loaded before this route existed posts HighLevel's own form here,
 	// with a token it no longer gets. Stored as it is, the form would be the file.
@@ -93,6 +99,7 @@ export async function relayUpload(request: Request, deps: RelayUploadDeps = {}):
 			sizeBytes: size,
 			parentId,
 			signal: request.signal,
+			...(ticket.workflow ? { workflow: true } : {}),
 		});
 		return Response.json({
 			url: stored.url,

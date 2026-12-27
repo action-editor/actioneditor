@@ -4,6 +4,7 @@ import { sanitizeLocationId } from "@/lib/ghl";
 import { checkGhlWebhookEvent, firstSightOfGhlWebhook, ghlAppId } from "@/lib/ghl/webhook-event";
 import { GHL_SIGNATURE_HEADER, verifyGhlWebhook } from "@/lib/ghl/webhook-signature";
 import { serviceRoleKey } from "@/lib/supabase/service-role-key";
+import { waitUntil } from "@/lib/util/wait-until";
 import { handleMessageWebhook, isMessageEvent } from "@/integrations/highlevel-chat";
 
 function getSupabase() {
@@ -11,6 +12,23 @@ function getSupabase() {
 	const key = serviceRoleKey();
 	if (!url || !key) throw new Error("Supabase not configured");
 	return createClient(url, key);
+}
+
+/**
+ * An uninstalled location's or agency's own workflow machines are cancelled with its own keys
+ * (integrations/highlevel-workflows forgetWorkflowInstall). The providers can take a while to
+ * answer, so this goes on after the reply; it never fails the webhook, and what a provider did not
+ * confirm closed is left marked for the job upkeep to finish.
+ */
+function closeWorkflowBackends(supabase: ReturnType<typeof getSupabase>, scope: { scope: "company" | "location"; id: string }): void {
+	waitUntil(
+		import("@/integrations/highlevel-workflows")
+			.then((m) => m.forgetWorkflowInstall(supabase, scope))
+			.then((out) => {
+				if (out.kept.length > 0) console.warn(`[ghl-webhook] ${scope.scope} ${scope.id}: not confirmed closed yet: ${out.kept.join(", ")}`);
+			})
+			.catch((e) => console.warn("[ghl-webhook] workflow backends not closed:", e)),
+	);
 }
 
 interface GhlWebhookPayload {
@@ -111,6 +129,13 @@ export async function POST(request: AppRequest) {
 		const { companyId } = payload;
 		const locationId = sanitizeLocationId(payload.locationId);
 		if (!locationId) {
+			// The whole agency uninstalled: what it connected for every location's workflows (its own
+			// Clore, SaladCloud and Hugging Face machines) is closed, so nothing keeps billing it.
+			if (typeof companyId === "string" && companyId.trim()) {
+				closeWorkflowBackends(supabase, { scope: "company", id: companyId.trim() });
+				console.log(`[ghl-webhook] UNINSTALL: company=${companyId}`);
+				return Response.json({ received: true, action: "agency_uninstall_recorded" });
+			}
 			return Response.json({ received: true, action: "skipped" });
 		}
 
@@ -140,6 +165,8 @@ export async function POST(request: AppRequest) {
 		await import("@/integrations/highlevel-workflows")
 			.then((m) => m.forgetLocation(supabase, locationId))
 			.catch((e) => console.warn("[ghl-webhook] workflow subscriptions not cleared:", e));
+		// And the machines it ran in its own accounts for them are closed, then its keys forgotten.
+		closeWorkflowBackends(supabase, { scope: "location", id: locationId });
 
 		console.log(
 			`[ghl-webhook] UNINSTALL: location=${locationId} company=${companyId}`,

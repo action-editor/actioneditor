@@ -15,6 +15,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type CheckedDocument, emptyDocumentWarning, FORMAT_TYPE } from "@/lib/doc-parse/check-document";
+import { WORKFLOW_SAVE_ARG } from "@/lib/fleet/workflow-stamp";
 import { MCP_JOB_CANCELLED } from "@/lib/mcp/job-cancelled";
 import { hasIdleOwnerTab } from "@/lib/rss/poll";
 
@@ -86,12 +87,20 @@ export async function pullUrlInOwnerTab(
 	supabase: SupabaseClient,
 	userId: string,
 	file: { url: string; name: string; mediaType: string },
-	opts: { waitMs?: number; pollMs?: number; idleTab?: (supabase: SupabaseClient, userId: string) => Promise<boolean> } = {},
+	opts: {
+		waitMs?: number;
+		pollMs?: number;
+		idleTab?: (supabase: SupabaseClient, userId: string) => Promise<boolean>;
+		/** The calling tool's raw `__workflowSave` argument, when it carries one. */
+		save?: unknown;
+	} = {},
 ): Promise<PullAttempt> {
 	if (!(await (opts.idleTab ?? hasIdleOwnerTab)(supabase, userId))) return { pulled: null, tabTried: false, reason: null };
 	const { data, error } = await supabase
 		.from("mcp_jobs")
-		.insert({ user_id: userId, tool: SOURCE_PULL_TOOL, args: file, status: "pending" })
+		// The owner's own tab or desktop app, or nothing: no box of ours is shown it (as lib/rss/poll.ts).
+		// A HighLevel workflow's call: its save stamp rides on the job, so the tab's upload goes where it says (lib/storage/workflow-save.ts).
+		.insert({ user_id: userId, tool: SOURCE_PULL_TOOL, args: { ...file, __tabOnly: true, ...(opts.save !== undefined ? { [WORKFLOW_SAVE_ARG]: opts.save } : {}) }, status: "pending" })
 		.select("id")
 		.single();
 	if (error || !data) return { pulled: null, tabTried: false, reason: null };

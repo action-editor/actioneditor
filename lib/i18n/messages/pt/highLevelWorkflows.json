@@ -47,7 +47,7 @@
 	"kind_media": "Imagens e vídeo com IA",
 	"noBackend": "Sem backend",
 	"noWorkActions": "Status da conta, Aprovar ou rejeitar e Publicar ou agendar não precisam de backend.",
-	"comingSoon": "A escrita roda na sua chave de IA; voz, renderizações, transcrições e imagens e vídeo com IA no seu Hugging Face, Clore ou SaladCloud. Pipelines estão sendo adicionados; até lá as ações que precisam deles seguem Limit reached e nada roda.",
+	"comingSoon": "A tradução roda só com a sua chave de IA; legendas e ideias de cortes também precisam de uma máquina; voz, renderizações, transcrições e imagens e vídeo com IA no seu Hugging Face, Clore ou SaladCloud. Pipelines estão sendo adicionados; até lá as ações que precisam deles seguem Limit reached e nada roda.",
 	"needsReconnect": "conecte de novo",
 	"unchecked": "verificado no primeiro uso",
 	"remove": "Remover",
@@ -80,5 +80,17 @@
 	"poolMediaOff": "Imagens e vídeo com IA: desligados nestas máquinas",
 	"spaceLink": "seu Space",
 	"keysMoved": "Adicione, compartilhe ou remova as chaves que eles usam em Chaves, acima.",
-	"keysLink": "Ir para Chaves"
+	"keysLink": "Ir para Chaves",
+	"payerHeading": "Quem paga as execuções dos workflows",
+	"payerAgencyNow": "Os workflows desta localização podem rodar nas conexões da agência além das próprias.",
+	"payerLocationNow": "Os workflows desta localização rodam somente nas conexões feitas para esta localização. As da agência não são usadas.",
+	"payerAllLabel": "Todas as localizações (padrão)",
+	"payerOptAgency": "A agência paga",
+	"payerOptEach": "Cada subconta paga",
+	"payerOptFollow": "Seguir o padrão",
+	"payerOptLocation": "A subconta paga",
+	"payerAdminOnly": "Somente um administrador da agência pode mudar isto.",
+	"payerAgencyRowUnused": "Não usado nesta localização: a agência cobra das subcontas",
+	"autoNote": "É o que uma etapa do workflow usa quando seus campos ficam em Automatic. Uma etapa também pode indicar uma conexão ela mesma.",
+	"writingNeeds": "Legendas e ideias de cortes precisam de uma chave de IA e de uma máquina (um Space do Hugging Face em CPU Basic basta). A tradução precisa só da chave."
 }

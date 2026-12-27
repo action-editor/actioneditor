@@ -98,7 +98,9 @@ test("a workflow Space takes only the jobs stamped for it; a stamped job goes no
 
 	assert.deepEqual(filterForMachine(space, [job, plain, forged, copied]), [job], "its stamped job only");
 	assert.deepEqual(filterForMachine(other, [job, plain]), [], "another scope's Space: nothing");
-	assert.deepEqual(filterForMachine(fleet, [job, plain, forged]), [plain, forged], "our boxes never see the stamped job");
+	// A stamp that does not verify (typed, expired, another secret) is still a workflow's job: it is
+	// not handed to one of our boxes as if it were a plain one.
+	assert.deepEqual(filterForMachine(fleet, [job, plain, forged]), [plain], "our boxes never see a stamped job, verified or not");
 	assert.deepEqual(filterForMachine(bobsOwn, [job, plain]), [plain], "nor does Bob's own machine");
 	assert.deepEqual(
 		filterRowsForMachine(space, [{ user_id: BOB, args: job.args }, { user_id: BOB, args: plain.args }]),
@@ -179,7 +181,11 @@ test("connecting Hugging Face makes a private copy of our worker Space in their 
 	assert.deepEqual([body.repository, body.private, body.hardware], ["acme/action-editor-workflows", true, "cpu-basic"]);
 	assert.equal(body.secrets[0].key, "AE_API_KEY");
 	assert.ok(isWorkflowLinkCode(body.secrets[0].value));
-	assert.deepEqual(body.variables, [{ key: "AE_APP_URL", value: "https://www.actioneditor.com" }]);
+	// Its models download from Hugging Face itself, not from the mirror our image names (our storage, our bill).
+	assert.deepEqual(body.variables, [
+		{ key: "AE_APP_URL", value: "https://www.actioneditor.com" },
+		{ key: "HF_MIRROR_BASE", value: "https://huggingface.co" },
+	]);
 	assert.deepEqual(Object.keys(out.details).sort(), ["linkHash", "machine", "space", "spaceUrl"]);
 	assert.equal(out.details.machine, SPACE);
 	assert.equal(out.details.spaceUrl, "https://acme-action-editor-workflows.hf.space");
@@ -197,7 +203,12 @@ test("connecting Hugging Face makes a private copy of our worker Space in their 
 	assert.ok("details" in refreshed);
 	assert.deepEqual(
 		again.calls.map((c) => `${c.method} ${c.url.replace("https://huggingface.co/api", "")}`),
-		[`POST /spaces/${HF_WORKER_SPACE}/duplicate`, "POST /spaces/acme/action-editor-workflows/secrets", "POST /spaces/acme/action-editor-workflows/restart"],
+		[
+			`POST /spaces/${HF_WORKER_SPACE}/duplicate`,
+			"POST /spaces/acme/action-editor-workflows/secrets",
+			"POST /spaces/acme/action-editor-workflows/variables",
+			"POST /spaces/acme/action-editor-workflows/restart",
+		],
 	);
 
 	const readOnly = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, hf({ "/duplicate": 403 }).fetch, env);

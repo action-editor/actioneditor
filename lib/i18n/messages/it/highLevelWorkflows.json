@@ -47,7 +47,7 @@
 	"kind_media": "Immagini e video IA",
 	"noBackend": "Nessun backend",
 	"noWorkActions": "Stato dell'account, Approva o rifiuta e Pubblica o programma non richiedono backend.",
-	"comingSoon": "La scrittura gira sulla tua chiave IA; voce, rendering, trascrizioni e immagini e video IA sul tuo Hugging Face, Clore o SaladCloud. Le pipeline sono in arrivo; fino ad allora le azioni che le richiedono prendono Limit reached e non gira nulla.",
+	"comingSoon": "La traduzione gira con la sola chiave IA; didascalie e idee di clip richiedono anche una macchina; voce, rendering, trascrizioni e immagini e video IA sul tuo Hugging Face, Clore o SaladCloud. Le pipeline sono in arrivo; fino ad allora le azioni che le richiedono prendono Limit reached e non gira nulla.",
 	"needsReconnect": "da ricollegare",
 	"unchecked": "verificato al primo uso",
 	"remove": "Rimuovi",
@@ -80,5 +80,17 @@
 	"poolMediaOff": "Immagini e video IA: disattivati su queste macchine",
 	"spaceLink": "il tuo Space",
 	"keysMoved": "Aggiungi, condividi o rimuovi le chiavi che usano in Chiavi, qui sopra.",
-	"keysLink": "Vai a Chiavi"
+	"keysLink": "Vai a Chiavi",
+	"payerHeading": "Chi paga le esecuzioni dei workflow",
+	"payerAgencyNow": "I workflow di questa sede possono girare sulle connessioni dell'agenzia oltre che sulle proprie.",
+	"payerLocationNow": "I workflow di questa sede girano solo sulle connessioni create per questa sede. Quelle dell'agenzia non vengono usate.",
+	"payerAllLabel": "Tutte le sedi (predefinito)",
+	"payerOptAgency": "Paga l'agenzia",
+	"payerOptEach": "Paga ogni sub-account",
+	"payerOptFollow": "Segui il predefinito",
+	"payerOptLocation": "Paga il sub-account",
+	"payerAdminOnly": "Solo un amministratore dell'agenzia può cambiare questa impostazione.",
+	"payerAgencyRowUnused": "Non usato per questa sede: l'agenzia addebita ai sub-account",
+	"autoNote": "È ciò che usa un passo del workflow quando i suoi campi restano su Automatic. Un passo può anche indicare da sé una connessione.",
+	"writingNeeds": "Didascalie e idee di clip richiedono una chiave IA e una macchina (basta uno Space di Hugging Face su CPU Basic). La traduzione richiede solo la chiave."
 }

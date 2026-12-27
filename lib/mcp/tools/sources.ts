@@ -65,6 +65,8 @@ import { ensureMyFilesNamedFolder, uploadToSharedMyFiles } from "@/lib/my-files/
 import { classifyMediaLink, type MediaKind, mediaKindForFile, mediaLinkRejection } from "../classify-media-link";
 import { addDocumentFromUrl, addStoredDocument, DOCUMENT_READ_TIMEOUT_MS, DocumentUrlError } from "../document-from-url";
 import { pullUrlInOwnerTab, urlPullError } from "../source-pull-local";
+import { WORKFLOW_SAVE_ARG, type WorkflowSave } from "@/lib/fleet/workflow-stamp";
+import { requireWorkflowSave, saveWorkflowFile, WorkflowSaveError, workflowSaveHolds } from "@/lib/storage/workflow-save";
 import { addShareLinkToLibrary, SHARE_SELECTED_PROVIDER, type ShareAddResult, shareSelectedSourceId } from "@/lib/share/links";
 import { SHARE_PROVIDER_LABEL, ShareLinkError } from "@/lib/storage/providers";
 import { isGhlUrl, isOwnSupabaseStorageUrl } from "@/lib/storage/urls";
@@ -359,6 +361,30 @@ async function addUploadedToMyFiles(
 }
 
 /** source_add_from_url { mediaType: "document" } (lib/mcp/document-from-url.ts). */
+/**
+ * The save stamp a HighLevel workflow's call carries (lib/storage/workflow-save.ts): the
+ * file it adds is kept in the stamp's place only. Null for any other call; a stamp that
+ * does not check out refuses the call.
+ */
+function workflowSaveOfCall(args: Record<string, unknown>, userId: string): { raw: unknown; save: WorkflowSave } | null {
+	const raw = args[WORKFLOW_SAVE_ARG];
+	if (raw === undefined) return null;
+	try {
+		return { raw, save: requireWorkflowSave(raw, userId) };
+	} catch (e) {
+		throw new McpToolError(e instanceof Error ? e.message : String(e), e instanceof WorkflowSaveError ? e.status : 403);
+	}
+}
+
+/** A file the person's tab pulled for a workflow's call must be in the stamp's place: an older tab does not know to put it there. */
+async function assertPulledIntoWorkflowSave(userId: string, save: WorkflowSave, url: string): Promise<void> {
+	if (await workflowSaveHolds(userId, save, url)) return;
+	throw new McpToolError(
+		"The Action Editor tab that downloaded the file is an older version and did not save it where this workflow keeps its files. Reload that tab, then run the workflow step again.",
+		422,
+	);
+}
+
 async function addDocumentSourceFromUrl(
 	ctx: McpToolContext,
 	opts: {
@@ -368,8 +394,11 @@ async function addDocumentSourceFromUrl(
 		projectId: string;
 		/** Already in My Files (source_upload_url): read and registered where it is, never copied again. */
 		kept?: { url: string; store: string; mediaId: string | null; locationId: string | null };
+		/** A HighLevel workflow's call: where its file is kept (workflowSaveOfCall). */
+		workflowSave?: { raw: unknown; save: WorkflowSave } | null;
 	},
 ) {
+	const wf = opts.workflowSave ?? null;
 	let fetchUrl: string;
 	let name = opts.name;
 	const google = opts.kept ? null : googleDocsExportUrl(opts.url);
@@ -414,7 +443,22 @@ async function addDocumentSourceFromUrl(
 								storage: kept.store,
 								...(kept.mediaId && kept.locationId ? { ghl: { mediaId: kept.mediaId, locationId: kept.locationId } } : {}),
 							})
-						: uploadToSharedMyFiles,
+						: wf
+							? // A workflow's document: the copy goes to the stamp's place, never to My Files.
+								async (p) => {
+									const stored = await saveWorkflowFile(ctx.userId, wf.save, {
+										name: p.filename,
+										contentType: p.contentType,
+										bytes: p.bytes,
+										folder: "sources",
+										kind: "source",
+									}).catch((e) => {
+										throw new McpToolError(e instanceof Error ? e.message : String(e), e instanceof WorkflowSaveError ? e.status : 502);
+									});
+									const mediaId = typeof stored.meta.ghl_media_id === "string" ? stored.meta.ghl_media_id : "";
+									return { url: stored.url, storage: stored.storageType, ...(mediaId ? { ghl: { mediaId, locationId: wf.save.location } } : {}) };
+								}
+							: uploadToSharedMyFiles,
 					addToPipelineKit,
 					dropStaged: (url) => dropStagedSupabaseObject({ supabase: ctx.supabase, url, projectId: opts.projectId }),
 				},
@@ -422,7 +466,10 @@ async function addDocumentSourceFromUrl(
 		} else {
 			// Another site's: the person's own computer downloads it, checks that it
 			// reads as text and stores it (lib/mcp/source-pull-local.ts).
-			const local = await pullUrlInOwnerTab(ctx.supabase, ctx.userId, { url: fetchUrl, name, mediaType: "document" });
+			const local = !wf
+				? await pullUrlInOwnerTab(ctx.supabase, ctx.userId, { url: fetchUrl, name, mediaType: "document" })
+				: await pullUrlInOwnerTab(ctx.supabase, ctx.userId, { url: fetchUrl, name, mediaType: "document" }, { save: wf.raw });
+			if (wf && local.pulled) await assertPulledIntoWorkflowSave(ctx.userId, wf.save, local.pulled.url);
 			const checked = local.pulled?.document;
 			if (!local.pulled || !checked) {
 				throw new McpToolError(
@@ -979,6 +1026,8 @@ export const sourceTools: ToolDef[] = [
 			const mediaType = reqString(args, "mediaType");
 			const folderId = optString(args, "folderId");
 			const hosted = optBool(args, "hosted") ?? true;
+			// A HighLevel workflow's call: the file is kept where its save stamp says, or the call fails.
+			const wf = workflowSaveOfCall(args, ctx.userId);
 
 			if (uploadRef || receipt) {
 				if (!["video", "audio", "image", "document"].includes(mediaType)) {
@@ -999,6 +1048,7 @@ export const sourceTools: ToolDef[] = [
 					name,
 					pipelineId: optString(args, "pipelineId"),
 					projectId,
+					workflowSave: wf,
 				});
 			}
 			if (!["video", "audio", "image"].includes(mediaType)) {
@@ -1014,15 +1064,24 @@ export const sourceTools: ToolDef[] = [
 			if (!classified.ingestible) throw new McpToolError(mediaLinkRejection(classified), 422);
 			const ours = isOwnSupabaseStorageUrl(classified.fetchUrl) || isGhlUrl(classified.fetchUrl) || classified.source === "inline";
 			const local = hosted && !ours
-				? await pullUrlInOwnerTab(ctx.supabase, ctx.userId, { url: classified.fetchUrl, name, mediaType })
+				? await pullUrlInOwnerTab(ctx.supabase, ctx.userId, { url: classified.fetchUrl, name, mediaType }, wf ? { save: wf.raw } : {})
 				: null;
 			if (local && !local.pulled) throw new McpToolError(urlPullError(local), 422);
+			if (wf && local?.pulled) await assertPulledIntoWorkflowSave(ctx.userId, wf.save, local.pulled.url);
+			// A file in this site's own storage would be copied into My Files (the shared location): not for a workflow.
+			if (wf && ours && hosted && !isGhlUrl(classified.fetchUrl)) {
+				throw new McpToolError(
+					"A workflow adds a file by a public link or a HighLevel media link. This link is to a file in this site's own storage, which a workflow's files are never copied from.",
+					422,
+				);
+			}
 
 			let verified: Pick<Awaited<ReturnType<typeof verifyMediaLink>>, "classification" | "url" | "contentType" | "sizeBytes">;
 			let imported: Awaited<ReturnType<typeof importMediaLinkServerSide>>;
 			if (local?.pulled) {
 				const pulled = local.pulled;
-				const inHighLevel = !!pulled.fileId;
+				// A workflow's file is where its stamp says; any other is in HighLevel when the tab names its file id.
+				const inHighLevel = wf ? wf.save.target === "highlevel" : !!pulled.fileId;
 				verified = { classification: classified, url: classified.fetchUrl, contentType: pulled.contentType, sizeBytes: pulled.sizeBytes };
 				imported = {
 					url: pulled.url,

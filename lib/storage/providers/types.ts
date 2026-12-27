@@ -125,6 +125,13 @@ export interface ShareRead {
 	 * follow the URL themselves.
 	 */
 	crossSiteBlocked?: boolean;
+	/**
+	 * The host answers another site's page that fetches the URL itself (it sends
+	 * CORS headers), so even a page's own fetch is redirected and no byte passes
+	 * through this site. Set for a HighLevel workflow's file, which must never
+	 * cost this site bandwidth (lib/storage/output-destination.ts).
+	 */
+	pageReadable?: boolean;
 	/** When a portable URL stops working, if the provider says. */
 	expiresAt?: string;
 }

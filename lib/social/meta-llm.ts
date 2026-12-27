@@ -49,6 +49,7 @@ import {
 	type LlmCompleteOpts,
 } from "../llm/complete-slot";
 import { checkTitleFigures, stripFigures } from "../clip/title-figures";
+import { workflowKeyFailed } from "../llm/own-keys/job-key";
 
 async function askModel(prompt: string, opts?: LlmCompleteOpts): Promise<string> {
 	// A box job's slot first; in a tab, the account's key while a writing lease
@@ -562,6 +563,9 @@ async function generateFieldRaw(
 			console.warn(`[SocialMetaLLM] ✗ ${platform}.${field} attempt ${attempt}: empty output`);
 		} catch (err) {
 			if (isLlmPause(err)) throw err;
+			// A HighLevel workflow's key failed: the job fails with its line, no field is left blank or stock.
+			const keyFailed = workflowKeyFailed("contentWriting");
+			if (keyFailed) throw keyFailed;
 			console.warn(`[SocialMetaLLM] ✗ ${platform}.${field} attempt ${attempt}:`, err);
 		}
 	}
@@ -1058,6 +1062,9 @@ async function generateSocialMetaWith(rawOptions: GenerateSocialMetaRunOptions):
 			}
 		} catch (err) {
 			if (isLlmPause(err)) throw err;
+			// Stock copy is never a HighLevel workflow's result: its key failed, so the job does.
+			const keyFailed = workflowKeyFailed("contentWriting");
+			if (keyFailed) throw keyFailed;
 			console.error(`[SocialMetaLLM] Failed to generate ${platform}:`, err);
 			platforms.push(getDefaultPlatformMeta(platform));
 		}
@@ -1093,6 +1100,8 @@ async function generateSocialMetaWith(rawOptions: GenerateSocialMetaRunOptions):
 			accountVariants[accountId] = meta;
 		} catch (err) {
 			if (isLlmPause(err)) throw err;
+			const keyFailed = workflowKeyFailed("contentWriting");
+			if (keyFailed) throw keyFailed;
 			console.error(`[SocialMetaLLM] Failed to generate account variant for ${accountId} (${platform}):`, err);
 		}
 	}

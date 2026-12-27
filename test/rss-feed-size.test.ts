@@ -216,7 +216,7 @@ test("a file added by its URL is downloaded by the owner's computer only; our se
 	// The tab's half is registered, and uploads to My Files.
 	const relay = readFileSync("packages/actioneditor-editor/services/mcp-relay-handlers.ts", "utf8");
 	assert.match(relay, /source_pull_url: sourcePullUrl,/);
-	assert.match(relay, /uploadToSource\(\{ provider: "SharedStorage", sourceId: "", parentFolderId: "", file: got\.file \}\)/);
+	assert.match(relay, /uploadToSource\(\{ provider: "SharedStorage", sourceId: "", parentFolderId: "", file: got\.file, workflowSave: args\[WORKFLOW_SAVE_ARG\] \}\)/);
 });
 
 test("what the tab hands back is read strictly", () => {
@@ -254,7 +254,8 @@ test("asking the owner's tab: no tab, a tab that brings the file in, one that ca
 	const ok = fake((row) => { row.status = "done"; row.result = { url: "https://storage.example/a.mp4", fileId: "m1", sizeBytes: 9, via: "direct" }; });
 	const got = await pullUrlInOwnerTab(ok.supabase, "u", file, { ...fast, idleTab: async () => true });
 	assert.equal(got.pulled?.url, "https://storage.example/a.mp4");
-	assert.deepEqual([ok.rows[0].tool, ok.rows[0].args], ["source_pull_url", file]);
+	// Stamped for the person's own tab or desktop app: no box is shown it (app/api/worker/pending).
+	assert.deepEqual([ok.rows[0].tool, ok.rows[0].args], ["source_pull_url", { ...file, __tabOnly: true }]);
 
 	const blocked = fake((row) => { row.status = "error"; row.error = "This site does not let a browser tab read it"; });
 	assert.deepEqual(await pullUrlInOwnerTab(blocked.supabase, "u", file, { ...fast, idleTab: async () => true }), { pulled: null, tabTried: true, reason: "This site does not let a browser tab read it" });

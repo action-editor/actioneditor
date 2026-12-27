@@ -298,6 +298,9 @@ test("action forms become tool calls", () => {
 		{ tool: "queue_approve", args: { id: "v", accountIds: ["a1", "a2"] } },
 	]);
 	assert.equal((planToolSteps("narrate", { text: "x".repeat(900) })[0].args.text as string).length, 400);
+	// The Voice field is optional and the tool speaks only with a voice it is given: the app's default goes with it.
+	assert.equal(planToolSteps("narrate", { text: "Hi" })[0].args.voiceId, "af_heart");
+	assert.deepEqual(planToolSteps("narrate", { text: "Hi", voiceId: "clone:abc", speed: "1.2" })[0].args, { text: "Hi", voiceId: "clone:abc", speed: 1.2 });
 	assert.deepEqual(
 		planToolSteps("translate", { text: "Hi", languages: [{ value: "es" }, { value: "fr" }] }).map((s) => s.args.target),
 		["es", "fr"],
@@ -325,6 +328,13 @@ test("tool outcomes read as done, running, limit or failed", () => {
 	assert.equal(classifyInvoke({ status: 200, body: { result: { ok: false, error: "QC" } } }).kind, "failed");
 	assert.equal(classifyInvoke({ status: 200, body: { result: { ok: true } } }).kind, "done");
 	assert.deepEqual(actionOutput("render_template", { videoUrl: "v" }, {}), { status: "done", fileUrl: "v" });
+	// Narrate: ai_preview_voice answers with samples, and the sample's address is the audio.
+	assert.deepEqual(
+		actionOutput("narrate", { ok: true, text: "Hi", samples: [{ voiceId: "af_heart", name: "Heart", text: "Hi", previewUrl: "https://cdn/voice.wav", durationSec: 1 }], errors: [] }, {}),
+		{ audioUrl: "https://cdn/voice.wav" },
+	);
+	assert.deepEqual(actionOutput("narrate", { audioUrl: "a.mp3" }, {}), { audioUrl: "a.mp3" });
+	assert.deepEqual(actionOutput("narrate", { ok: true, samples: [], errors: ["no voice"] }, {}), { audioUrl: "" });
 	assert.deepEqual(actionOutput("write_social_copy", { social_meta: { general: { title: "T", description: "D", hashtags: ["#a", "#b"] } } }, { videoId: "q" }), {
 		videoId: "q",
 		title: "T",
@@ -412,7 +422,12 @@ test("backends: which kinds an action needs, and which backend takes each", asyn
 	const { actionNeeds, effectiveBackends, forwardingSite, pickBackends, toolKinds } = await import("../integrations/highlevel-workflows/backends");
 	assert.deepEqual(actionNeeds("account_status", {}).kinds, []);
 	assert.deepEqual(actionNeeds("post_video", {}).kinds, []);
-	assert.deepEqual(actionNeeds("write_social_copy", {}).kinds, ["writing"]);
+	// Captions and clip ideas run in an editor page: the scope's key and the scope's own machine, never our box.
+	assert.deepEqual(actionNeeds("write_social_copy", {}).kinds, ["writing", "render"]);
+	assert.deepEqual(actionNeeds("generate_clip_ideas", {}).kinds, ["writing", "render"]);
+	assert.deepEqual(actionNeeds("run_saved_call", {}, "generate_social_meta").kinds, ["writing", "render"]);
+	// Translation is answered on the server through the key: no machine.
+	assert.deepEqual(actionNeeds("translate", {}).kinds, ["writing"]);
 	assert.deepEqual(actionNeeds("add_source", {}).kinds, []);
 	assert.deepEqual(actionNeeds("add_source", { transcribe: true }).kinds, ["render"]);
 	assert.deepEqual(actionNeeds("run_saved_call", {}, "queue_approve").kinds, []);
@@ -602,20 +617,36 @@ test("actions: translate runs once per language on the scope's key; a plan refus
 	assert.match(String(bad.reason), /approve or reject/);
 });
 
-test("actions: captions and clip ideas are queued on the scope's own key, for the server only", async () => {
+test("actions: captions and clip ideas run on the scope's own key and the scope's own machine, never a key alone", async () => {
 	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const { workflowMachineOf } = await import("../lib/fleet/workflow-stamp");
 	const seen: Array<{ tool?: string; args?: Record<string, unknown> }> = [];
 	const invoke = (async (_u: string, body: { tool?: string; args?: Record<string, unknown> }) => {
 		seen.push(body);
 		return { status: 200, body: { result: { status: "running", jobId: "job7" } } };
 	}) as never;
-	const own = { ...OWN, backends: async () => [{ scope: "location" as const, provider: "openai" as const, status: "ok" as const }], runnable: new Set(["openai:writing"]) };
+	// A key and nothing else: the page it would run in would be one of this site's boxes. Limit reached, nothing runs.
+	const keyOnly = { ...OWN, backends: async () => [{ scope: "location" as const, provider: "openai" as const, status: "ok" as const }], runnable: new Set(["openai:writing", "huggingface:render"]) };
+	const refused = (await handleActionCall("write_social_copy", call({ videoId: "v1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...keyOnly })).body as Record<string, unknown>;
+	assert.equal(refused.branchId, "limit_reached");
+	assert.match(String(refused.reason), /backend for rendering and transcribing/);
+	assert.equal(seen.length, 0);
+
+	const own = {
+		...OWN,
+		backends: async () => [
+			{ scope: "location" as const, provider: "openai" as const, status: "ok" as const },
+			{ scope: "company" as const, provider: "huggingface" as const, status: "ok" as const },
+		],
+		runnable: new Set(["openai:writing", "huggingface:render"]),
+	};
 	const out = await handleActionCall("write_social_copy", call({ videoId: "v1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...own });
 	assert.equal((out.body as unknown as { jobId: string }).jobId, "job7");
 	assert.equal(seen[0].tool, "generate_social_meta");
 	const { workflowKeyRef } = await import("../lib/llm/own-keys/job-tools");
 	assert.deepEqual(workflowKeyRef(seen[0].args, "u-paid"), { scope: "location", id: "loc1", provider: "openai" });
 	assert.equal(workflowKeyRef(seen[0].args, "someone-else"), null, "bound to the location's linked account");
+	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), "wf-hfspace-c-co1", "in a page on the agency's Space");
 	assert.equal(seen[0].args?.__workerOnly, true);
 
 	seen.length = 0;
@@ -623,11 +654,108 @@ test("actions: captions and clip ideas are queued on the scope's own key, for th
 	await handleActionCall("generate_clip_ideas", call({ sourceId: "s1" }), { supabase: fakeSupabase(source).supabase, invoke, locations, ...own });
 	const clip = seen.find((b) => b.tool === "clip_generate_ideas");
 	assert.deepEqual(workflowKeyRef(clip?.args, "u-paid"), { scope: "location", id: "loc1", provider: "openai" });
+	assert.equal(workflowMachineOf(clip?.args, "u-paid"), "wf-hfspace-c-co1");
 
 	// A tool that is not writing never carries the key.
 	seen.length = 0;
 	await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...OWN });
 	assert.equal(seen[0].args?.__workflowKey, undefined);
+});
+
+test("who pays: a billed sub-account never runs on the agency's connections, and a step's own choice is used or refused", async () => {
+	const { handleActionCall, saveTarget } = await import("../integrations/highlevel-workflows/actions");
+	const { choicesFor, parseBackendChoice, payerRows, pickBackends } = await import("../integrations/highlevel-workflows/backends");
+	const { backendChoices } = await import("../integrations/highlevel-workflows/options");
+	const { payerFrom } = await import("../integrations/highlevel-workflows/policy");
+	const { workflowMachineOf, workflowSaveOf } = await import("../lib/fleet/workflow-stamp");
+
+	// The agency's default, and its rule for one location, which wins. Nothing set: the agency absorbs, as before.
+	assert.equal(payerFrom([], "co1", "loc1").effective, "agency");
+	assert.equal(payerFrom([{ company_id: "co1", location_id: null, payer: "location" }], "co1", "loc1").effective, "location");
+	const both = [
+		{ company_id: "co1", location_id: null, payer: "location" },
+		{ company_id: "co1", location_id: "loc1", payer: "agency" },
+		{ company_id: "other", location_id: "loc1", payer: "location" },
+	];
+	assert.deepEqual(payerFrom(both, "co1", "loc1"), { effective: "agency", location: "agency", company: "location" });
+	assert.equal(payerFrom(both, "co1", "loc2").effective, "location");
+
+	const rows = [
+		{ scope: "company" as const, provider: "clore" as const, status: "ok" as const },
+		{ scope: "company" as const, provider: "huggingface" as const, status: "ok" as const },
+		{ scope: "location" as const, provider: "huggingface" as const, status: "ok" as const },
+		{ scope: "company" as const, provider: "anthropic" as const, status: "ok" as const },
+	];
+	assert.deepEqual(payerRows(rows, "location"), [rows[2]]);
+	assert.equal(payerRows(rows, "agency").length, 4);
+
+	// What a step can name, and how its value reads back.
+	assert.deepEqual(parseBackendChoice(""), null);
+	assert.deepEqual(parseBackendChoice("auto"), null);
+	assert.deepEqual(parseBackendChoice("company:clore"), { scope: "company", provider: "clore" });
+	assert.equal(parseBackendChoice("company:site"), "invalid");
+	assert.equal(parseBackendChoice("co1:clore"), "invalid", "never an id: the scope is read against the calling location");
+	assert.deepEqual(choicesFor("machine", rows).map((c) => `${c.scope}:${c.provider}`), ["location:huggingface", "company:clore", "company:huggingface"]);
+	assert.deepEqual(choicesFor("key", rows), [{ scope: "company", provider: "anthropic" }]);
+	assert.deepEqual(backendChoices("run_on", payerRows(rows, "location")).map((c) => c.value), ["auto", "location:huggingface"]);
+	assert.deepEqual(backendChoices("ai_keys", payerRows(rows, "location")).map((c) => c.value), ["auto"]);
+	assert.deepEqual(backendChoices("save_to", rows).map((c) => c.value), ["highlevel", "location:huggingface", "company:huggingface"]);
+	assert.match(backendChoices("save_to", rows)[2].label, /agency's Hugging Face bucket/);
+
+	// A named backend is used even where Automatic would take another; one that is missing is refused, never replaced.
+	assert.deepEqual(pickBackends(["render"], rows, undefined, { machine: { scope: "company", provider: "clore" } }), { picks: [{ kind: "render", provider: "clore", scope: "company" }] });
+	assert.deepEqual(pickBackends(["render"], rows, undefined, { machine: { scope: "company", provider: "huggingface" } }), { picks: [{ kind: "render", provider: "huggingface", scope: "company" }] });
+	assert.match((pickBackends(["render"], rows, undefined, { machine: { scope: "location", provider: "salad" } }) as { refusal: string }).refusal, /This location's SaladCloud machines, chosen in this step, is not connected/);
+	assert.match((pickBackends(["render"], rows, undefined, { machine: { scope: "company", provider: "anthropic" } }) as { refusal: string }).refusal, /cannot do rendering/);
+
+	// Where files go: the workflow's own location unless the step names a bucket the location may use.
+	assert.deepEqual(saveTarget(undefined, rows, "co1", "loc1"), { save: { target: "highlevel", scope: "location", id: "loc1", location: "loc1" } });
+	assert.deepEqual(saveTarget("company:huggingface", rows, "co1", "loc1"), { save: { target: "huggingface", scope: "company", id: "co1", location: "loc1" } });
+	assert.match((saveTarget("company:huggingface", payerRows(rows, "location").slice(0, 0), "co1", "loc1") as { refusal: string }).refusal, /Hugging Face is not connected/);
+	assert.match((saveTarget("company:clore", rows, "co1", "loc1") as { refusal: string }).refusal, /not understood/);
+
+	const seen: Array<{ tool?: string; args?: Record<string, unknown> }> = [];
+	const invoke = (async (_u: string, body: { tool?: string; args?: Record<string, unknown> }) => {
+		seen.push(body);
+		return { status: 200, body: { result: { status: "running", jobId: "j" } } };
+	}) as never;
+	const agencyOnly = async () => [{ scope: "company" as const, provider: "huggingface" as const, status: "ok" as const }];
+	const runnable = new Set(["huggingface:render", "huggingface:voice", "clore:render"]);
+	const base = { locations, invoke, runnable };
+
+	// The agency bills the sub-account: its Space is not this location's to use. Limit reached, nothing runs.
+	const billed = (await handleActionCall("render_template", call({ templateId: "t1" }), { ...base, supabase: fakeSupabase({}).supabase, backends: agencyOnly, payer: async () => "location" as const })).body as Record<string, unknown>;
+	assert.equal(billed.branchId, "limit_reached");
+	assert.equal(seen.length, 0);
+	// Nor can the step name it.
+	const named = (await handleActionCall("render_template", call({ templateId: "t1", runOn: "company:huggingface" }), { ...base, supabase: fakeSupabase({}).supabase, backends: agencyOnly, payer: async () => "location" as const })).body as Record<string, unknown>;
+	assert.equal(named.branchId, "limit_reached");
+	assert.match(String(named.reason), /The agency's Hugging Face Space, chosen in this step, is not connected/);
+	assert.equal(seen.length, 0);
+	// Unread, nothing runs: no guess about whose bill.
+	const unread = (await handleActionCall("render_template", call({ templateId: "t1" }), { ...base, supabase: fakeSupabase({}).supabase, backends: agencyOnly, payer: async () => { throw new Error("down"); } })).body as Record<string, unknown>;
+	assert.equal(unread.branchId, "failed");
+	assert.equal(seen.length, 0);
+
+	// The agency absorbs: the step picks the agency's Clore machines over the location's own Space, and a bucket to save in.
+	const mixed = async () => [
+		{ scope: "location" as const, provider: "huggingface" as const, status: "ok" as const },
+		{ scope: "company" as const, provider: "clore" as const, status: "ok" as const },
+	];
+	await handleActionCall("render_template", call({ templateId: "t1", runOn: "company:clore", saveTo: "location:huggingface" }), { ...base, supabase: fakeSupabase({}).supabase, backends: mixed, payer: async () => "agency" as const });
+	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), "wf-clore-c-co1-editor");
+	assert.deepEqual(workflowSaveOf(seen[0].args, "u-paid"), { target: "huggingface", scope: "location", id: "loc1", location: "loc1" });
+	assert.equal(workflowSaveOf(seen[0].args, "someone-else"), null);
+	// Left alone: the location's own Space, and its own HighLevel media library.
+	seen.length = 0;
+	await handleActionCall("render_template", call({ templateId: "t1" }), { ...base, supabase: fakeSupabase({}).supabase, backends: mixed, payer: async () => "agency" as const });
+	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), "wf-hfspace-l-loc1");
+	assert.deepEqual(workflowSaveOf(seen[0].args, "u-paid"), { target: "highlevel", scope: "location", id: "loc1", location: "loc1" });
+	// A value that names nothing is refused, not read as Automatic.
+	seen.length = 0;
+	const odd = (await handleActionCall("render_template", call({ templateId: "t1", runOn: "somewhere" }), { ...base, supabase: fakeSupabase({}).supabase, backends: mixed, payer: async () => "agency" as const })).body as Record<string, unknown>;
+	assert.equal(odd.branchId, "failed");
+	assert.equal(seen.length, 0);
 });
 
 test("actions: voice and renders are queued for the scope's Hugging Face Space with a signed stamp", async () => {
@@ -834,7 +962,11 @@ test("actions: post a video approves and posts it, never through publish (no QC 
 	const out = await handleActionCall("post_video", call({ videoId: "q1", accountIds: ["a1"] }), { supabase, locations, invoke, backends: none });
 	assert.equal((out.body as { branchId: string }).branchId, "done");
 	assert.deepEqual(calls.map((c) => c.tool), ["queue_approve", "queue_post_now"]);
-	assert.deepEqual(calls[0].args, { id: "q1", accountIds: ["a1"] });
+	const { __workflowSave: stamp, ...plain } = calls[0].args ?? {};
+	assert.deepEqual(plain, { id: "q1", accountIds: ["a1"] });
+	// Every tool call says where a file would go: the workflow's own location, never the account's other places.
+	const { verifyWorkflowSave } = await import("../lib/fleet/workflow-stamp");
+	assert.deepEqual(verifyWorkflowSave(stamp, "u-paid"), { target: "highlevel", scope: "location", id: "loc1", location: "loc1" });
 	// No account took it: Failed, not Done.
 	const refused = (async (_u: string, body: { tool?: string }) => ({
 		status: 200,

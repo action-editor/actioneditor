@@ -9,3 +9,4 @@ export { huggingFaceMyFiles } from "./account-my-files";
 export { huggingFaceShareReader, huggingFaceStorage, parseHuggingFaceLink } from "./reader";
 export { huggingFaceDefinition } from "./definition";
 export { huggingFaceWriter } from "./writer";
+export { sealHubToken } from "./hub-upload";

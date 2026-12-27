@@ -4,6 +4,7 @@ import { StorageQuotaError } from "@/lib/storage/quota";
 import { StorageFullError } from "@/lib/storage/usage";
 import { recordStorageObject } from "@/lib/storage/object-ledger";
 import { confirmDestinationUpload, describeDestinationFallback, destinationUploadFor } from "@/lib/storage/output-destination";
+import { confirmWorkflowUpload, offerWorkflowUpload, requireWorkflowSave, WorkflowSaveError, workflowSaveFolder } from "@/lib/storage/workflow-save";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { visibleTemplateOrFilter } from "@/lib/editor/template-routes";
 
@@ -68,6 +69,22 @@ export interface PresignedInput {
 	/** GHL context (optional). */
 	locationId?: string | null;
 	companyId?: string | null;
+	/**
+	 * The save stamp of the HighLevel workflow job this file is made by, as the
+	 * job's arguments hold it (lib/storage/workflow-save.ts). Present: the file
+	 * goes to the stamp's place or the request is refused. Nothing else here
+	 * applies then: no account store, no destination of the person's, no fallback.
+	 */
+	workflow_save?: unknown;
+	/** With workflow_save: the bucket folder the file is for ("renders", "sources", else "files"). */
+	workflow_folder?: string;
+}
+
+/** What a refused or failed workflow save answers: its own status and the cause, in the routes' error shape. */
+function workflowSaveRefusal(err: unknown): Response {
+	if (err instanceof WorkflowSaveError) return Response.json({ error: err.message, code: "workflow_save" }, { status: err.status });
+	console.error("[workflow-save] failed:", err);
+	return Response.json({ error: err instanceof Error ? err.message : "The workflow's file was not saved", code: "workflow_save" }, { status: 500 });
 }
 
 /** The label an export of the open editor is uploaded under when it names no saved template (services/mcp-export-ops.ts). */
@@ -87,6 +104,8 @@ export async function withOutputDestination(
 	internalUserId: string,
 	respond: () => Promise<Response>,
 ): Promise<Response> {
+	// A HighLevel workflow's file goes where its stamp says, never to a destination of the person's.
+	if (body.workflow_save !== undefined) return respond();
 	if (!body.output_destination || body.skip_output_destination || !body.template_id) return respond();
 	const supabase = getServiceSupabase();
 	let offer: Awaited<ReturnType<typeof destinationUploadFor>>;
@@ -149,10 +168,20 @@ export async function handlePresignedUpload(
 	body: PresignedInput,
 	auth: AuthResult,
 ): Promise<Response> {
-	const supabase = getServiceSupabase();
 	const { internalUserId } = auth;
 	const { filename, content_type, size_bytes, template_id } = body;
 	const isPrivate = body.private === true;
+
+	// A stamp that does not check out refuses the request before anything else is read.
+	let workflowSave: ReturnType<typeof requireWorkflowSave> | null = null;
+	if (body.workflow_save !== undefined) {
+		try {
+			workflowSave = requireWorkflowSave(body.workflow_save, internalUserId);
+		} catch (err) {
+			return workflowSaveRefusal(err);
+		}
+	}
+	const supabase = getServiceSupabase();
 
 	if (!filename || !template_id) {
 		return Response.json(
@@ -185,6 +214,30 @@ export async function handlePresignedUpload(
 
 	const ext = mimeToExt(content_type || "video/mp4");
 	const renderId = crypto.randomUUID();
+
+	// A HighLevel workflow's file: the stamp's place, or the failure. The account's stores are not asked.
+	if (workflowSave) {
+		try {
+			const offer = await offerWorkflowUpload(internalUserId, workflowSave, {
+				name: filename,
+				contentType: content_type || "video/mp4",
+				sizeBytes: typeof size_bytes === "number" ? size_bytes : 0,
+				folder: workflowSaveFolder(body.workflow_folder),
+			});
+			return Response.json({
+				ok: true,
+				...offer,
+				render_id: renderId,
+				content_type: content_type || "video/mp4",
+				project_id,
+				owner_id,
+				template_id,
+				private: isPrivate,
+			});
+		} catch (err) {
+			return workflowSaveRefusal(err);
+		}
+	}
 
 	// The account's stores, in order (lib/storage/account): by default HighLevel
 	// (a location of its own, else its folder in the shared one), then our
@@ -260,12 +313,94 @@ export interface ConfirmInput {
 	copy_token?: string;
 	/** The file went to an account store's `"put"` offer: its signed reference. */
 	upload_ref?: string;
+	/** As PresignedInput.workflow_save: the file must be in the stamp's place, shown by `upload_ref` or `ghl_receipt`. */
+	workflow_save?: unknown;
+	/** With workflow_save: the upload relay's signed receipt for a file sent to HighLevel. */
+	ghl_receipt?: string;
+	/** With workflow_save: what the file is, for the ledger ("render", "asset", "tts", "source"). Only a render gets a render row. */
+	kind?: string;
+	/** With workflow_save: the file's own name, for the ledger. */
+	filename?: string;
+}
+
+/**
+ * Confirm for a HighLevel workflow's file: it is recorded only when it is in the
+ * stamp's place (lib/storage/workflow-save.ts), and no copy is made anywhere else.
+ */
+async function confirmWorkflowSave(body: ConfirmInput, auth: AuthResult): Promise<Response> {
+	const { internalUserId } = auth;
+	const { render_id, template_id, content_type } = body;
+	let kept: Awaited<ReturnType<typeof confirmWorkflowUpload>>;
+	try {
+		const save = requireWorkflowSave(body.workflow_save, internalUserId);
+		if (!template_id || !render_id) throw new WorkflowSaveError(400, "template_id and render_id are required");
+		kept = await confirmWorkflowUpload(internalUserId, save, { upload_ref: body.upload_ref, ghl_receipt: body.ghl_receipt });
+	} catch (err) {
+		return workflowSaveRefusal(err);
+	}
+	const supabase = getServiceSupabase();
+	const project_id = await ensureAccountLibraryId(supabase, internalUserId);
+	const kind = typeof body.kind === "string" && /^[a-z][a-z0-9-]{0,29}$/.test(body.kind) ? body.kind : "render";
+	const sizeBytes = typeof body.size_bytes === "number" ? body.size_bytes : kept.sizeBytes;
+	if (kind === "render") {
+		const { error: insertErr } = await supabase.from("shotstack_renders").insert({
+			user_id: internalUserId,
+			shotstack_render_id: render_id,
+			request_json: {
+				source: body.source || "browser",
+				template_id,
+				...(typeof kept.meta.ghl_location_id === "string" ? { ghl_location_id: kept.meta.ghl_location_id } : {}),
+				edit_snapshot: body.edit_snapshot ?? {},
+			},
+			status: "ready",
+			output_url: kept.url,
+			// Zero is correct, not unfinished: the render ran on the workflow's own machine (the
+			// agency's or location's), so there is no vendor cost to attribute.
+			credits_used: 0,
+			env: "browser",
+			storage_type: kept.storageType,
+			storage_meta: kept.meta,
+		});
+		if (insertErr) {
+			console.error("[confirm-upload] shotstack_renders insert", insertErr);
+			return Response.json({ error: insertErr.message }, { status: 500 });
+		}
+	}
+	// Awaited, as below: the host stops what is still running once the answer is sent.
+	await recordStorageObject({
+		...kept.ledger,
+		userId: internalUserId,
+		url: kept.url,
+		filename: typeof body.filename === "string" ? body.filename.slice(0, 255) : null,
+		contentType: content_type || null,
+		sizeBytes,
+		kind,
+		projectId: project_id ?? null,
+		templateId: template_id ?? null,
+	});
+	return Response.json({
+		ok: true,
+		shotstack_render_id: render_id,
+		file_url: kept.url,
+		// HighLevel's file id, or the bucket file's path.
+		file_id: [kept.meta.ghl_media_id, kept.meta.key].find((v): v is string => typeof v === "string" && v !== "") ?? null,
+		storage_type: kept.storageType,
+		fallback_reason: null,
+		fallback_message: null,
+		project_id,
+		template_id,
+		owner_id: internalUserId,
+		private: body.private ?? false,
+	});
 }
 
 export async function handleConfirmUpload(
 	body: ConfirmInput,
 	auth: AuthResult,
 ): Promise<Response> {
+	// A HighLevel workflow's file: its own confirm, and nothing below runs.
+	if (body.workflow_save !== undefined) return confirmWorkflowSave(body, auth);
+
 	const supabase = getServiceSupabase();
 	const { internalUserId } = auth;
 	const { file_url, file_path, render_id, template_id, content_type } = body;

@@ -1,7 +1,10 @@
 import { aliasMapFromRefs, rewriteExactUrls } from "@/lib/avatar/looks";
 import { parseMediaRefs } from "@/lib/avatar/types";
 import { removeDeletedTemplateFromPipelines } from "@/lib/bulk-generate/template-delete-groups";
+import { BOX_PAGE_COOKIE } from "@/lib/auth/box-session";
+import { workflowMachineOfCookies } from "@/lib/auth/workflow-machine-session";
 import { processTemplateCaptionsForSave } from "@/lib/caption/srt-sync";
+import { SESSION_COOKIE } from "@/lib/ghl/sso";
 import { listTemplateIdsForAccessiblePipelines } from "@/lib/pipeline/template-media";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { withRenderAnywhereFlag } from "@/lib/site/plugin-cloud-render-server";
@@ -53,6 +56,21 @@ function historyBaseFrom(value: unknown): string[] | null {
 }
 
 /**
+ * Whether the request this save came in on is from a HighLevel workflow machine's page
+ * (lib/auth/workflow-machine-session.ts): such a save hosts no new caption file in the
+ * account's My Files. False outside a request (a server tool's save).
+ */
+async function savedByWorkflowMachine(): Promise<boolean> {
+	try {
+		const { cookies } = await import("@/src/web/request");
+		const store = await cookies();
+		return workflowMachineOfCookies(store.get(SESSION_COOKIE)?.value, store.get(BOX_PAGE_COOKIE)?.value) !== null;
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Run the caption→SRT save sync over a template `edit` (mutating it in place to
  * set rich-caption `src` values) and return the `caption_srt_assets` rows for
  * the DB column. Never throws — caption processing must not block template saves.
@@ -62,7 +80,7 @@ async function safeProcessCaptions(
 	internalUserId: string,
 ): Promise<unknown[] | null> {
 	try {
-		const processed = await processTemplateCaptionsForSave(edit, { internalUserId });
+		const processed = await processTemplateCaptionsForSave(edit, { internalUserId, hostNew: !(await savedByWorkflowMachine()) });
 		return processed.captionAssets.length > 0 ? processed.captionAssets : null;
 	} catch (err) {
 		console.warn("[shotstack-templates] caption SRT processing failed:", err);

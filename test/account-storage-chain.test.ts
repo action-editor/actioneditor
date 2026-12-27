@@ -762,5 +762,6 @@ test("wiring: an offer into the shared HighLevel location checks the cap; an age
 	// The confirm route's ledger write is its last work: un-awaited, the host drops it.
 	const confirm = read("lib/upload/presigned.ts");
 	assert.doesNotMatch(confirm, /void recordStorageObject/);
-	assert.equal(confirm.match(/await recordStorageObject\(/g)?.length, 2);
+	// Two for an account's export, one for a HighLevel workflow's file (confirmWorkflowSave).
+	assert.equal(confirm.match(/await recordStorageObject\(/g)?.length, 3);
 });

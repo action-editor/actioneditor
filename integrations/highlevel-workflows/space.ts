@@ -25,6 +25,14 @@ import { isWorkflowMachineId, isWorkflowPoolId, WORKFLOW_MACHINE_ARG, workflowMa
 /** Our public worker Space that a scope's copy is made from. */
 export const HF_WORKER_SPACE = "actioneditor/action-editor-worker";
 
+/**
+ * Where a workflow machine downloads its models: Hugging Face itself. Our worker images are built
+ * with this site's model mirror in HF_MIRROR_BASE, and what a machine downloads from that mirror is
+ * billed to this site; Hugging Face's own addresses have the layout the box asks a mirror for
+ * (`<base>/<repo>/resolve/<rev>/<path>`), so naming it there sends every download straight to them.
+ */
+export const WORKFLOW_MODEL_SOURCE = "https://huggingface.co";
+
 /** A link code a scope's Space sends as its AE_API_KEY. */
 export const WORKFLOW_LINK_PREFIX = "aewf_";
 
@@ -82,6 +90,7 @@ export async function prepareWorkflowSpace(
 	}
 	const headers = { authorization: `Bearer ${opts.token}`, "content-type": "application/json" };
 	const secret = { key: "AE_API_KEY", value: code, description: "Links this Space to Action Editor for HighLevel workflows." };
+	const modelSource = { key: "HF_MIRROR_BASE", value: WORKFLOW_MODEL_SOURCE, description: "Models download straight from Hugging Face." };
 	try {
 		const made = await fetchImpl(`${HF_API}/spaces/${HF_WORKER_SPACE}/duplicate`, {
 			method: "POST",
@@ -91,7 +100,7 @@ export async function prepareWorkflowSpace(
 				private: true,
 				hardware: "cpu-basic",
 				secrets: [secret],
-				variables: [{ key: "AE_APP_URL", value: appUrl }],
+				variables: [{ key: "AE_APP_URL", value: appUrl }, { key: modelSource.key, value: modelSource.value }],
 			}),
 			signal: AbortSignal.timeout(30_000),
 		});
@@ -104,6 +113,14 @@ export async function prepareWorkflowSpace(
 				signal: AbortSignal.timeout(20_000),
 			});
 			if (!set.ok) return { error: hfError(set.status, await set.text().catch(() => "")) };
+			// A Space made before its models came straight from Hugging Face: say so now (a failure
+			// here is not a reason to refuse the connection).
+			await fetchImpl(`${HF_API}/spaces/${repo}/variables`, {
+				method: "POST",
+				headers,
+				body: JSON.stringify(modelSource),
+				signal: AbortSignal.timeout(20_000),
+			}).catch(() => undefined);
 			await fetchImpl(`${HF_API}/spaces/${repo}/restart`, { method: "POST", headers, signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
 		} else if (!made.ok) {
 			return { error: hfError(made.status, await made.text().catch(() => "")) };
@@ -196,6 +213,35 @@ export async function disableWorkflowMachine(supabase: SupabaseClient, scope: "c
 		.update({ enabled: false, updated_at: new Date().toISOString() })
 		.eq("instance_id", workflowMachineId(scope, id))
 		.then(undefined, () => undefined);
+}
+
+/**
+ * The app was uninstalled for this scope: pause its Space in their Hugging Face account (a paused
+ * Space bills nothing, whatever hardware they chose for it) and turn its machine off here. True
+ * when Hugging Face took the pause, or there was no Space to pause. Never throws.
+ */
+export async function pauseWorkflowSpace(
+	supabase: SupabaseClient,
+	scope: "company" | "location",
+	id: string,
+	fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+	await disableWorkflowMachine(supabase, scope, id);
+	const row = await spaceRow(supabase, { machine: workflowMachineId(scope, id) });
+	const repo = row?.details?.space;
+	if (!row || !repo) return true;
+	const token = await rowToken(supabase, row);
+	if (!token) return false;
+	try {
+		const res = await fetchImpl(`${HF_API}/spaces/${repo}/pause`, {
+			method: "POST",
+			headers: { authorization: `Bearer ${token}` },
+			signal: AbortSignal.timeout(20_000),
+		});
+		return res.ok || res.status === 404;
+	} catch {
+		return false;
+	}
 }
 
 const lastWake = new Map<string, number>();

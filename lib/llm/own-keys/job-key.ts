@@ -13,7 +13,7 @@
  */
 
 import { OwnKeyError } from "./client";
-import { hasWorkflowKeyArg, OWN_KEY_JOB_USES } from "./job-tools";
+import { hasWorkflowKeyArg, OWN_KEY_JOB_USES, workflowKeyNote } from "./job-tools";
 import { isOwnKeyProviderId, isOwnKeyUse, type OwnKeyChoice, type OwnKeyRequest, type OwnKeyUse } from "./uses";
 
 export interface JobKey extends OwnKeyChoice {
@@ -21,7 +21,15 @@ export interface JobKey extends OwnKeyChoice {
 	pass: string;
 	/** A HighLevel workflow's key (an agency's or a location's): when it fails, the job fails. */
 	workflow?: true;
+	/**
+	 * A workflow's key that failed during this job, with the line the step reports. Every later
+	 * prompt fails with it at once, and the job ends with it (`withJobKey`), whatever the work
+	 * did with the failed prompt: stock copy or pause-cut ideas are never a workflow's result.
+	 */
+	failed?: OwnKeyError;
 }
+
+const PROVIDER_NAMES: Record<string, string> = { anthropic: "Claude", openai: "OpenAI", gemini: "Gemini" };
 
 /** The claim's field that carries it. */
 export const JOB_KEY_ARG = "__ownKeyPass";
@@ -57,16 +65,32 @@ export function jobKeyFor(use: OwnKeyUse): JobKey | null {
 	return stack?.length ? stack[stack.length - 1] : null;
 }
 
-/** Runs one job's handler with its key answering that kind of work. */
+/**
+ * The failure a HighLevel workflow's key met during the job running this kind of work here, or
+ * null. For code that catches a failed prompt and goes on with a stand-in (stock copy, ideas cut
+ * at pauses): it throws this instead, so nothing of the kind is saved for a workflow.
+ */
+export function workflowKeyFailed(use: OwnKeyUse): OwnKeyError | null {
+	const key = jobKeyFor(use);
+	return (key?.workflow && key.failed) || null;
+}
+
+/**
+ * Runs one job's handler with its key answering that kind of work. A HighLevel workflow's job
+ * whose key failed on any prompt fails with the key's line, even when the handler went on.
+ */
 export async function withJobKey<T>(raw: unknown, run: () => Promise<T>): Promise<T> {
 	const key = parseJobKey(raw);
 	if (!key) return run();
-	const { use, ...entry } = key;
+	const { use, ...parsed } = key;
+	const entry: JobKey = parsed;
 	const stack = active.get(use) ?? [];
 	stack.push(entry);
 	active.set(use, stack);
 	try {
-		return await run();
+		const result = await run();
+		if (entry.workflow && entry.failed) throw entry.failed;
+		return result;
 	} finally {
 		const i = stack.lastIndexOf(entry);
 		if (i >= 0) stack.splice(i, 1);
@@ -76,6 +100,13 @@ export async function withJobKey<T>(raw: unknown, run: () => Promise<T>): Promis
 
 /** One answer through the job's pass. Throws `OwnKeyError` as the tab's own route does. */
 export async function completeViaJobKey(key: JobKey, request: OwnKeyRequest, signal?: AbortSignal): Promise<string> {
+	if (key.workflow && key.failed) throw key.failed;
+	// A workflow's key: the failure is kept on the job with the line its step reports (W2).
+	const failure = (err: OwnKeyError): OwnKeyError => {
+		if (!key.workflow) return err;
+		key.failed = new OwnKeyError(workflowKeyNote(err.code, PROVIDER_NAMES[key.provider] ?? "AI"), err.code, err.status);
+		return key.failed;
+	};
 	let res: Response;
 	try {
 		res = await fetch("/api/llm/own-key/job-complete", {
@@ -86,12 +117,14 @@ export async function completeViaJobKey(key: JobKey, request: OwnKeyRequest, sig
 		});
 	} catch (err) {
 		if (signal?.aborted) throw new Error("Stopped");
-		throw new OwnKeyError(err instanceof Error ? err.message : "The answer could not be reached.", "unavailable", 502);
+		throw failure(new OwnKeyError(err instanceof Error ? err.message : "The answer could not be reached.", "unavailable", 502));
 	}
 	const json = (await res.json().catch(() => ({}))) as { text?: unknown; error?: unknown; code?: unknown };
 	if (res.ok && typeof json.text === "string") return json.text;
 	const code = typeof json.code === "string" ? json.code : "unavailable";
-	throw new OwnKeyError(typeof json.error === "string" ? json.error : "The AI key did not answer.", code, res.status);
+	// A request that was stopped (499) is nobody's failure.
+	if (signal?.aborted) throw new Error("Stopped");
+	throw failure(new OwnKeyError(typeof json.error === "string" ? json.error : "The AI key did not answer.", code, res.status));
 }
 
 export function _resetJobKeysForTests(): void {

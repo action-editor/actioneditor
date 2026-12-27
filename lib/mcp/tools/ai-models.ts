@@ -25,6 +25,7 @@ import {
 import { detectScriptLang, kokoroVoiceLang } from "@/lib/speech/script-lang";
 import { planTranslation } from "@/lib/browser-ai/translate-models";
 import { translateOnFleet } from "@/lib/translate/on-fleet";
+import { hasWorkflowKeyArg, workflowKeyNote, workflowKeyRef } from "@/lib/llm/own-keys/job-tools";
 import { getVoicePreviewUrl } from "@/lib/tts/voice-previews";
 import {
 	KOKORO_LANGUAGES,
@@ -87,6 +88,36 @@ export const TAB_TRANSLATE_MAX_CHARS = 2000;
  * the other's fallback. The `translateInBrowser` preference (Settings → AI
  * Models) can put either first. Throws a 503 when neither answered.
  */
+/**
+ * The translator for a call a HighLevel workflow stamped with its scope's own AI key
+ * (`__workflowKey`, lib/llm/own-keys/job-tools.ts): the same code the workflow's own Translate
+ * action uses. Throws when the stamp was not signed here for this account, and when the key
+ * fails (with `workflowKeyNote`): such a call is never answered another way.
+ */
+async function workflowKeyTranslator(
+	args: Record<string, unknown>,
+	ctx: { userId: string; supabase: unknown },
+): Promise<(text: string, source: string, target: string) => Promise<string>> {
+	const ref = workflowKeyRef(args, ctx.userId);
+	if (!ref) {
+		throw new McpToolError(
+			"The AI key connected for this HighLevel workflow could not be used. Check it in Action Editor's HighLevel settings, then run the step again.",
+			409,
+		);
+	}
+	// Loaded here, not at the top: the integration's actions reach back into the tool list.
+	const { translateWithKey, workflowKeyLabel } = await import("@/integrations/highlevel-workflows");
+	return async (text, source, target) => {
+		try {
+			return await translateWithKey(ctx.supabase as never, ref, text, target, source);
+		} catch (err) {
+			const code = (err as { code?: unknown } | null)?.code;
+			const known = typeof code === "string" ? code : "unavailable";
+			throw new McpToolError(workflowKeyNote(known, workflowKeyLabel(ref)), known === "rate_limited" ? 429 : 502);
+		}
+	};
+}
+
 async function translateWhereItFits(input: {
 	text: string;
 	source: string;
@@ -724,10 +755,16 @@ export const aiModelTools: ToolDef[] = [
 				);
 			}
 			const { graphicTextSlots } = await import("@/lib/template/components/graphics-i18n");
+			// A HighLevel workflow's saved call (run_saved_call → scheduled_call run_now) carries the
+			// scope's signed key stamp: only that key answers, never a tab, the person's machine or a
+			// site box. A stamp that does not check out runs nothing.
+			const viaWorkflowKey = hasWorkflowKeyArg(args) ? await workflowKeyTranslator(args, ctx) : null;
 			const translateOne = (t: string) =>
 				source === target
 					? Promise.resolve(t)
-					: (translateWhereItFits({ text: t, source, target, userId: ctx.userId }) as Promise<string>);
+					: viaWorkflowKey
+						? viaWorkflowKey(t, source, target)
+						: (translateWhereItFits({ text: t, source, target, userId: ctx.userId }) as Promise<string>);
 			const graphics: Array<{ kind: string; values: Record<string, string | string[]> }> = [];
 			for (const g of graphicsIn.slice(0, 40)) {
 				const kind = typeof g.kind === "string" ? g.kind : "";
@@ -750,7 +787,7 @@ export const aiModelTools: ToolDef[] = [
 			// With no graphics the one text is the whole answer, so a slow tab can answer
 			// with a poll handle; its finished job carries { text }.
 			const translated = text
-				? source !== target && graphics.length === 0
+				? source !== target && graphics.length === 0 && !viaWorkflowKey
 					? await translateWhereItFits({ text, source, target, userId: ctx.userId, keepRunning: ctx.keepRunning })
 					: await translateOne(text)
 				: "";

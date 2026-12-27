@@ -39,6 +39,8 @@ interface TicketPayload {
 	f: string | null;
 	b: number | null;
 	e: number;
+	/** A HighLevel workflow's save (see GhlUploadTicket.workflow). */
+	w?: 1;
 }
 
 export interface GhlUploadTicket {
@@ -49,6 +51,12 @@ export interface GhlUploadTicket {
 	folderId: string | null;
 	/** The size the target was asked for; a larger body is refused. Null when none was given. */
 	maxBytes: number | null;
+	/**
+	 * A HighLevel workflow's file, for the location the workflow belongs to
+	 * (lib/storage/workflow-save.ts): the location's own token writes it, with
+	 * no person's grant asked, and never this site's shared location.
+	 */
+	workflow?: boolean;
 }
 
 /** Throws when `GHL_SHARED_SECRET` is unset, as every signed address here does. */
@@ -60,6 +68,7 @@ export function signGhlUploadTicket(ticket: GhlUploadTicket, now: number = Date.
 		f: ticket.folderId,
 		b: ticket.maxBytes && ticket.maxBytes > 0 ? Math.ceil(ticket.maxBytes) : null,
 		e: now + TICKET_TTL_MS,
+		...(ticket.workflow ? { w: 1 as const } : {}),
 	} satisfies TicketPayload);
 }
 
@@ -74,6 +83,7 @@ export function readGhlUploadTicket(raw: string | null | undefined, now: number 
 		locationId: data.l,
 		folderId: typeof data.f === "string" && data.f ? data.f : null,
 		maxBytes: typeof data.b === "number" && data.b > 0 ? data.b : null,
+		...(data.w === 1 ? { workflow: true } : {}),
 	};
 }
 

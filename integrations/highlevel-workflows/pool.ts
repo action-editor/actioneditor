@@ -28,7 +28,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveCloreCreateImage } from "@/lib/fleet/clore-image";
-import { openRowSecret } from "./backend-store";
+import { openRowSecret, removeBackend } from "./backend-store";
 import { familyRentProfile, parseFleetEnv } from "@/lib/fleet/env";
 import { ownCloudAppBaseUrl } from "@/lib/fleet/own-cloud";
 import { ownCloudMachineUp } from "@/lib/fleet/own-cloud-hosts";
@@ -41,7 +41,7 @@ import {
 	type WorkflowPoolProvider,
 	workflowPoolId,
 } from "@/lib/fleet/workflow-stamp";
-import { WORKFLOW_LINK_PREFIX } from "./space";
+import { WORKFLOW_LINK_PREFIX, WORKFLOW_MODEL_SOURCE } from "./space";
 
 const SALAD_API = "https://api.salad.com/api/public";
 
@@ -61,6 +61,10 @@ const SHRINK_AFTER_MS = 30 * 60_000;
 export const POOL_JOB_WAIT_MS = 3 * 60 * 60_000;
 /** A rented machine that never reported in this long is given up. */
 const START_TIMEOUT_MS = 3 * 60 * 60_000;
+/** After Clore refuses a rental (an empty balance, say), the pool waits this long before it asks again. */
+export const RENT_RETRY_MS = 10 * 60_000;
+/** A cancel the provider did not confirm is tried again this often, not on every upkeep pass. */
+export const CANCEL_RETRY_MS = 5 * 60_000;
 
 type Scope = { scope: "company" | "location"; id: string };
 type FetchLike = typeof fetch;
@@ -209,14 +213,18 @@ export async function mediaImageReady(): Promise<boolean> {
 /**
  * Only what our editor box needs to run for this pool: its id, its control token and our site. Never
  * our own keys (livestream, model mirrors' tokens, fleet secrets): this machine is in someone else's account.
+ *
+ * Nor our model mirror: the bytes a box downloads from this site's storage are billed to this site.
+ * The editor image is built with the mirror's address in its environment, so leaving HF_MIRROR_BASE
+ * out is not enough: it is set to Hugging Face (WORKFLOW_MODEL_SOURCE, ./space.ts). A file Hugging
+ * Face does not have falls through to its publisher (workers/ai-image-video/src/model-mirror.mjs). MODEL_PROXY_TOKEN is a placeholder so the
+ * box's control token is not what it sends along; this site's /api/model-proxy refuses it either way.
  */
 export function workflowBoxEnv(opts: {
 	instanceId?: string;
 	controlToken?: string;
 	appBaseUrl: string;
 	family?: WorkflowPoolFamily;
-	/** Where the ComfyUI box downloads its models (our public mirror's address, not a key). */
-	hfMirrorBase?: string | null;
 	wanAttention?: string | null;
 }): Record<string, string> {
 	const env: Record<string, string> = {
@@ -230,13 +238,14 @@ export function workflowBoxEnv(opts: {
 		FLEET_ENABLE_COMFY: "0",
 		INSTALL_COMFY_ON_BOOT: "0",
 		LIVESTREAM_ENABLED: "0",
+		HF_MIRROR_BASE: WORKFLOW_MODEL_SOURCE,
+		MODEL_PROXY_TOKEN: "none",
 		PORT: "3000",
 	};
 	if (opts.family === "media") {
 		env.FLEET_ENABLE_COMFY = "1";
 		env.INSTALL_COMFY_ON_BOOT = "1";
 		env.INSTALL_COMFY_RIG = "1";
-		if (opts.hfMirrorBase) env.HF_MIRROR_BASE = opts.hfMirrorBase;
 		if (opts.wanAttention) env.WORKER_WAN_ATTENTION = opts.wanAttention;
 	}
 	if (opts.instanceId) env.WORKER_INSTANCE_ID = opts.instanceId;
@@ -316,7 +325,6 @@ export async function rentPoolClore(
 				controlToken,
 				appBaseUrl: ownCloudAppBaseUrl(),
 				family,
-				hfMirrorBase: cfg.hfMirrorBase,
 				wanAttention: cfg.wanAttention,
 			}),
 			command: CLORE_BOOT,
@@ -338,22 +346,70 @@ export async function rentPoolClore(
 		return { instanceId };
 	} catch (e) {
 		const message = e instanceof Error ? e.message : String(e);
-		await supabase
-			.from("worker_instances")
-			.update({ status: "terminated", enabled: false, notes: `create_order failed: ${message}`.slice(0, 2000), updated_at: new Date().toISOString() })
-			.eq("instance_id", instanceId);
+		// Nothing was rented (an empty balance, a machine taken meanwhile): the row made for it goes,
+		// so a rental that keeps failing leaves no trail of rows. The pool's note keeps the reason.
+		const { error: gone } = await supabase.from("worker_instances").delete().eq("instance_id", instanceId);
+		if (gone) {
+			await supabase
+				.from("worker_instances")
+				.update({ status: "terminated", enabled: false, notes: `create_order failed: ${message}`.slice(0, 2000), updated_at: new Date().toISOString() })
+				.eq("instance_id", instanceId);
+		}
 		return { error: `Clore refused the rental: ${message}` };
 	}
 }
 
-/** Cancel one of the pool's Clore rentals and retire its row. */
-export async function cancelPoolClore(supabase: SupabaseClient, machine: PoolMachine, apiKey: string, client?: CloreClient): Promise<void> {
-	const order = Number(machine.provider_order_id);
-	if (Number.isFinite(order) && order > 0) await (client ?? new CloreClient(apiKey)).cancelOrder(order).catch(() => undefined);
+/** A machine whose cancel the provider did not confirm: off for work, still theirs to be billed for, tried again by upkeep. */
+export const CANCEL_PENDING_NOTE = "cancel not confirmed";
+
+export function cancelPending(m: PoolMachine): boolean {
+	return m.status !== "terminated" && m.enabled === false && typeof m.notes === "string" && m.notes.startsWith(CANCEL_PENDING_NOTE);
+}
+
+async function markCancelPending(supabase: SupabaseClient, instanceId: string, problem: string): Promise<void> {
 	await supabase
 		.from("worker_instances")
-		.update({ status: "terminated", enabled: false, updated_at: new Date().toISOString() })
-		.eq("instance_id", machine.instance_id);
+		.update({ enabled: false, notes: `${CANCEL_PENDING_NOTE}: ${problem}`.slice(0, 2000), updated_at: new Date().toISOString() })
+		.eq("instance_id", instanceId);
+}
+
+async function markTerminated(supabase: SupabaseClient, instanceId: string, at = Date.now()): Promise<void> {
+	await supabase
+		.from("worker_instances")
+		.update({ status: "terminated", enabled: false, updated_at: new Date(at).toISOString() })
+		.eq("instance_id", instanceId);
+}
+
+/**
+ * Cancel one of the pool's Clore rentals. Its row is retired only when Clore took the cancel, or
+ * when their own list of orders no longer has it (it had already ended). Otherwise the row stays,
+ * turned off and marked (cancelPending), and false comes back: the machine may still be billing
+ * them, so upkeep tries again instead of forgetting it.
+ */
+export async function cancelPoolClore(supabase: SupabaseClient, machine: PoolMachine, apiKey: string, client?: CloreClient): Promise<boolean> {
+	const order = Number(machine.provider_order_id);
+	let problem: string | null = null;
+	// No order number: the rental was never made, so there is nothing at Clore to cancel.
+	if (Number.isFinite(order) && order > 0) {
+		const clore = client ?? new CloreClient(apiKey);
+		try {
+			await clore.cancelOrder(order);
+		} catch (e) {
+			problem = e instanceof Error ? e.message : String(e);
+			try {
+				const orders = await clore.myOrders();
+				if (!orders.some((o) => Number(o.id) === order && o.expired !== true)) problem = null;
+			} catch {
+				// Their list could not be read either: not confirmed.
+			}
+		}
+	}
+	if (problem) {
+		await markCancelPending(supabase, machine.instance_id, problem);
+		return false;
+	}
+	await markTerminated(supabase, machine.instance_id);
+	return true;
 }
 
 // ── SaladCloud ───────────────────────────────────────────────────────────
@@ -506,7 +562,7 @@ export async function prepareSaladGroup(
 						? { cpu: 8, memory: 32_768, gpu_classes: [gpu.id], storage_amount: MEDIA_DISK_GB * 1024 ** 3 }
 						: { cpu: 4, memory: 16_384, gpu_classes: [gpu.id] },
 				environment_variables: {
-					...workflowBoxEnv({ appBaseUrl: ownCloudAppBaseUrl(), family, hfMirrorBase: cfg.hfMirrorBase, wanAttention: cfg.wanAttention }),
+					...workflowBoxEnv({ appBaseUrl: ownCloudAppBaseUrl(), family, wanAttention: cfg.wanAttention }),
 					AE_APP_URL: ownCloudAppBaseUrl(),
 					AE_LINK_CODE: link.code,
 					AE_LINK_JS: SALAD_LINK_JS,
@@ -763,13 +819,55 @@ export async function runWorkflowPools(
 		const provider = row.provider as WorkflowPoolProvider;
 		const scope = scopeOfRow(row);
 		const settings = readPoolSettings(row.details);
-		let key: string;
+		const label = provider === "clore" ? "Clore" : "SaladCloud";
+		const waitingIds = () =>
+			POOL_FAMILIES.flatMap((f) => (byPool.get(poolFor(provider, f, scope)) ?? []).filter((j) => j.status === "pending").map((j) => j.id));
+		let opened: string | null = null;
 		try {
-			key = await openRowSecret(supabase, row);
+			opened = await openRowSecret(supabase, row);
 		} catch {
+			opened = null;
+		}
+		// The app was uninstalled while a cancel could not be confirmed (closeScopePoolsForUninstall):
+		// nothing is rented or resized here any more. The close is tried again until the provider
+		// confirms it, and only then is the connection forgotten.
+		if (row.details?.closing) {
+			const ids = waitingIds();
+			if (ids.length) {
+				await failJobs(supabase, ids, `The app was uninstalled, so your ${label} machines for HighLevel workflows are being closed and this step did not run.`, now);
+			}
+			if (now - (Number(row.details.closeTriedAt) || 0) >= CANCEL_RETRY_MS) {
+				await saveDetails(supabase, row, { closeTriedAt: String(now) });
+				const closed = await closePool(supabase, provider, scope, opened, row.details, deps);
+				if (closed.left === 0) await removeBackend(supabase, scope, provider);
+				out.push({
+					pool: poolFor(provider, "editor", scope),
+					want: 0,
+					have: closed.left,
+					action: closed.left === 0 ? "closed" : `closing: ${closed.left} not confirmed`,
+				});
+			}
 			continue;
 		}
-		const label = provider === "clore" ? "Clore" : "SaladCloud";
+		if (opened === null) {
+			// Their key cannot be opened (removed from the account it was linked from, or it needs
+			// connecting again): nothing can be rented, resized or cancelled with it. Steps that wait
+			// for these machines fail now, saying why, and the settings page shows the same.
+			const ids = waitingIds();
+			if (ids.length) {
+				await failJobs(
+					supabase,
+					ids,
+					`The ${label} key connected for HighLevel workflows could not be read (it was removed, or needs connecting again), so this step did not run. Connect ${label} again in the app's settings, then run it again.`,
+					now,
+				);
+			}
+			await saveDetails(supabase, row, {
+				note: `The ${label} key for these machines could not be read (it was removed, or needs connecting again). Nothing is rented, resized or cancelled, and waiting steps fail, until it is connected again.`,
+			});
+			continue;
+		}
+		const key: string = opened;
 		const isUp = (m: PoolMachine) => ownCloudMachineUp(asMachine(m as never, {}), now);
 
 		// Both pools' machines: the cap is for the connection as a whole.
@@ -817,25 +915,54 @@ export async function runWorkflowPools(
 			let action = "none";
 
 			if (provider === "clore") {
+				// A cancel Clore did not confirm leaves its machine marked (cancelPending) and counted as
+				// theirs. Each is asked for again, once per CANCEL_RETRY_MS for the pool, not on every pass.
+				let unconfirmed = 0;
+				let cancelTried = false;
+				const cancel = async (m: PoolMachine) => {
+					cancelTried = true;
+					if ((await (deps.cancelClore ?? cancelPoolClore)(supabase, m, key)) === false) unconfirmed++;
+				};
+				const leaving = all.filter(cancelPending);
+				if (now - (Number(row.details?.[k("cancelTriedAt")]) || 0) >= CANCEL_RETRY_MS) for (const m of leaving) await cancel(m);
+				else unconfirmed += leaving.length;
 				// Rentals that ended at Clore, or never reported in, are retired here.
 				for (const m of alive) {
 					const expired = m.expire_at && Date.parse(m.expire_at) <= now;
 					const stuck = !isUp(m) && now - (Date.parse(m.rented_at ?? "") || now) >= START_TIMEOUT_MS;
-					if (expired || stuck) await (deps.cancelClore ?? cancelPoolClore)(supabase, m, key);
+					if (expired || stuck) await cancel(m);
 				}
 				if (have < want) {
-					const rented = await (deps.rentClore ?? rentPoolClore)(supabase, { pool, apiKey: key, now, family });
-					action = "error" in rented ? `rent failed: ${rented.error}` : `rented ${rented.instanceId}`;
-					await saveDetails(supabase, row, { [k("rentError")]: "error" in rented ? rented.error.slice(0, 300) : null });
+					// A rental Clore refused (an empty balance, nothing on the market) is not asked for again
+					// on every pass: the pool waits RENT_RETRY_MS, and the settings page keeps the reason.
+					const lastError = row.details?.[k("rentError")];
+					const waitMs = RENT_RETRY_MS - (now - (Number(row.details?.[k("rentTriedAt")]) || 0));
+					if (lastError && waitMs > 0) {
+						action = `rent waits ${Math.ceil(waitMs / 60_000)} min after: ${lastError}`;
+					} else {
+						const rented = await (deps.rentClore ?? rentPoolClore)(supabase, { pool, apiKey: key, now, family });
+						action = "error" in rented ? `rent failed: ${rented.error}` : `rented ${rented.instanceId}`;
+						await saveDetails(supabase, row, {
+							[k("rentError")]: "error" in rented ? rented.error.slice(0, 300) : null,
+							[k("rentTriedAt")]: "error" in rented ? String(now) : null,
+						});
+					}
 				} else if (have > want) {
 					// The newest idle one goes first; a busy machine is never cancelled mid-job (unless capped).
 					const idle = [...up.filter((m) => Number(m.contexts ?? 0) === 0), ...starting].sort(
 						(a, b) => (Date.parse(b.rented_at ?? "") || 0) - (Date.parse(a.rented_at ?? "") || 0),
 					);
 					const victims = capped ? alive : idle.slice(0, have - want);
-					for (const m of victims) await (deps.cancelClore ?? cancelPoolClore)(supabase, m, key);
+					for (const m of victims) await cancel(m);
 					if (victims.length) action = `cancelled ${victims.length}`;
 				}
+				await saveDetails(supabase, row, {
+					[k("cancelError")]:
+						unconfirmed > 0
+							? `Clore did not confirm the cancel of ${unconfirmed} ${family === "media" ? "AI images and video " : ""}machine${unconfirmed === 1 ? "" : "s"}. We try again every few minutes; until then ${unconfirmed === 1 ? "it" : "they"} may still be billed, so check your orders on Clore.`
+							: null,
+					...(cancelTried && unconfirmed > 0 ? { [k("cancelTriedAt")]: String(now) } : {}),
+				});
 			} else {
 				const organization = row.details?.organization ?? "";
 				let group = row.details?.[k("group")];
@@ -869,7 +996,7 @@ export async function runWorkflowPools(
 				// A replica moved to another machine leaves its old row: retire rows quiet for a day.
 				for (const m of alive) {
 					if (!isUp(m) && now - (Date.parse(m.last_seen_at ?? "") || 0) > 24 * 3600_000 && now - (Date.parse(m.rented_at ?? "") || 0) > 24 * 3600_000) {
-						await supabase.from("worker_instances").update({ status: "terminated", enabled: false, updated_at: new Date(now).toISOString() }).eq("instance_id", m.instance_id);
+						await markTerminated(supabase, m.instance_id, now);
 					}
 				}
 			}
@@ -895,7 +1022,13 @@ export async function runWorkflowPools(
 	return out;
 }
 
-/** The scope removed its Clore or SaladCloud connection: cancel and stop everything of its pool. */
+/**
+ * The scope removed its Clore or SaladCloud connection, or the app was uninstalled: cancel and stop
+ * everything of its pool. A machine's row is retired only when the provider confirmed (the Clore
+ * cancel was taken or the order is gone; the SaladCloud group was deleted or is not there). What
+ * could not be confirmed, or could not be asked for without a readable key, stays: turned off,
+ * marked (cancelPending) and counted in `left`, because it may still be billing them.
+ */
 export async function closePool(
 	supabase: SupabaseClient,
 	provider: WorkflowPoolProvider,
@@ -903,31 +1036,116 @@ export async function closePool(
 	key: string | null,
 	details: Record<string, string> | null,
 	deps: PoolDeps = {},
-): Promise<void> {
+): Promise<{ left: number }> {
+	let left = 0;
 	for (const family of POOL_FAMILIES) {
 		const pool = poolFor(provider, family, scope);
 		const { data } = await supabase.from("worker_instances").select("*").like("instance_id", `${pool}-%`).neq("status", "terminated");
-		for (const m of (data ?? []) as PoolMachine[]) {
-			if (provider === "clore" && key) await (deps.cancelClore ?? cancelPoolClore)(supabase, m, key);
-			else await supabase.from("worker_instances").update({ status: "terminated", enabled: false, updated_at: new Date().toISOString() }).eq("instance_id", m.instance_id);
+		const rows = (data ?? []) as PoolMachine[];
+		if (provider === "clore") {
+			for (const m of rows) {
+				if (!key) {
+					await markCancelPending(supabase, m.instance_id, "the Clore key could not be read");
+					left++;
+				} else if ((await (deps.cancelClore ?? cancelPoolClore)(supabase, m, key)) === false) {
+					left++;
+				}
+			}
+			continue;
 		}
+		// SaladCloud: the machines are one group's replicas, and deleting the group ends them all.
 		const group = details?.[familyKey(family, "group")];
-		if (provider === "salad" && key && details?.organization && group) {
-			await (deps.salad ?? saladApi)(key, details.organization, readPoolSettings(details).project).remove(group).catch(() => undefined);
+		let problem: string | null = null;
+		if (group) {
+			if (!key || !details?.organization) {
+				problem = "the SaladCloud key could not be read";
+			} else {
+				try {
+					await (deps.salad ?? saladApi)(key, details.organization, readPoolSettings(details).project).remove(group);
+				} catch (e) {
+					problem = e instanceof Error ? e.message : String(e);
+				}
+			}
 		}
+		for (const m of rows) {
+			if (problem) await markCancelPending(supabase, m.instance_id, problem);
+			else await markTerminated(supabase, m.instance_id);
+		}
+		if (problem) left += Math.max(1, rows.length);
 	}
+	return { left };
 }
 
-/** closePool for the scope's own stored connection (before it is removed). */
-export async function closeScopePool(supabase: SupabaseClient, provider: WorkflowPoolProvider, scope: Scope, deps: PoolDeps = {}): Promise<void> {
+async function scopeRow(supabase: SupabaseClient, provider: WorkflowPoolProvider, scope: Scope): Promise<BackendRowFull | null> {
 	let q = supabase.from("ghl_workflow_backends").select("company_id, location_id, provider, secret_sealed, details").eq("provider", provider);
 	q = scope.scope === "company" ? q.eq("company_id", scope.id).is("location_id", null) : q.eq("location_id", scope.id);
 	const { data } = await q.maybeSingle();
-	const row = data as BackendRowFull | null;
-	if (!row) return;
+	return (data as BackendRowFull | null) ?? null;
+}
+
+/** closePool for the scope's own stored connection (before it is removed). `left`: what the provider did not confirm. */
+export async function closeScopePool(
+	supabase: SupabaseClient,
+	provider: WorkflowPoolProvider,
+	scope: Scope,
+	deps: PoolDeps = {},
+): Promise<{ left: number }> {
+	const row = await scopeRow(supabase, provider, scope);
+	if (!row) return { left: 0 };
 	let key: string | null = null;
 	try {
 		key = await openRowSecret(supabase, row);
 	} catch {}
-	await closePool(supabase, provider, scope, key, row.details, deps);
+	return closePool(supabase, provider, scope, key, row.details, deps);
+}
+
+/**
+ * The app was uninstalled for this scope: close its Clore and SaladCloud pools so nothing keeps
+ * billing them, and forget each connection once its machines are confirmed gone. A connection whose
+ * close was not confirmed is kept, marked `closing` and unusable for new steps (needs_reconnect):
+ * its key is the only way to cancel what is left, and upkeep (runWorkflowPools) tries again every
+ * CANCEL_RETRY_MS, then removes it. The mark is written before the provider is asked, so a request
+ * cut short half way still leaves the close to upkeep, not a pool kept at its size. Never throws.
+ */
+export async function closeScopePoolsForUninstall(
+	supabase: SupabaseClient,
+	scope: Scope,
+	deps: PoolDeps = {},
+	now = Date.now(),
+	/** One provider only, and why: an admin disconnected it in settings (the same close, the same retries). */
+	only?: { provider: WorkflowPoolProvider; why: string },
+): Promise<{ closing: WorkflowPoolProvider[] }> {
+	const closing: WorkflowPoolProvider[] = [];
+	for (const provider of only ? [only.provider] : (["clore", "salad"] as const)) {
+		try {
+			const row = await scopeRow(supabase, provider, scope);
+			if (!row) continue;
+			const label = provider === "clore" ? "Clore" : "SaladCloud";
+			await saveDetails(supabase, row, {
+				closing: "1",
+				closeTriedAt: String(now),
+				note: `${only?.why ?? "The app was uninstalled"}: your ${label} machines for HighLevel workflows are being closed.`,
+			});
+			let up = supabase.from("ghl_workflow_backends").update({ status: "needs_reconnect", updated_at: new Date(now).toISOString() }).eq("provider", provider);
+			up = row.location_id ? up.eq("location_id", row.location_id) : up.eq("company_id", row.company_id as string).is("location_id", null);
+			await up.then(undefined, () => undefined);
+			let key: string | null = null;
+			try {
+				key = await openRowSecret(supabase, row);
+			} catch {}
+			const { left } = await closePool(supabase, provider, scope, key, row.details, deps);
+			if (left === 0) {
+				await removeBackend(supabase, scope, provider);
+				continue;
+			}
+			closing.push(provider);
+			await saveDetails(supabase, row, {
+				note: `The app was uninstalled, and ${label} did not confirm that ${left === 1 ? "a machine was" : `${left} machines were`} closed. We keep trying; check your ${label} account so nothing keeps billing you.`,
+			});
+		} catch (e) {
+			closing.push(provider);
+			console.warn(`[highlevel-workflows] ${provider} pool of ${scope.scope} ${scope.id} not closed on uninstall:`, e instanceof Error ? e.message : e);
+		}
+	}
+	return { closing };
 }

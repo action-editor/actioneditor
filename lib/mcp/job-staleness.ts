@@ -70,6 +70,7 @@ import { studioRetryArgs } from "./studio-session";
 import { tabVisionFallback } from "./vision-fallback";
 import { hasExternalStamp } from "../generators/external-marker";
 import { hasWorkflowKeyArg } from "../llm/own-keys/job-tools";
+import { hasWorkflowMachineArg } from "@/lib/fleet/workflow-stamp";
 import { offerJob } from "@/lib/fleet/job-offer";
 import { holdLane } from "@/lib/fleet/lane-holds";
 import { holdForOwnCloud } from "@/lib/fleet/own-cloud";
@@ -176,8 +177,18 @@ export const PENDING_UNCLAIMED_MS = 60 * 60_000;
  */
 export const QC_PENDING_UNCLAIMED_MS = 10 * 60_000;
 
+/**
+ * A HighLevel workflow's job waits for its agency's or location's own machines, and their upkeep
+ * is what fails it: 20 minutes for a Hugging Face Space that does not start, 3 hours for a Clore
+ * or SaladCloud pool with nothing up (integrations/highlevel-workflows space.ts and pool.ts,
+ * POOL_JOB_WAIT_MS). The plain hour here cut a pool's wait short. This longer cap is only the
+ * backstop for a job whose connection is gone, so nothing sweeps it there any more.
+ */
+export const WORKFLOW_PENDING_UNCLAIMED_MS = 4 * 60 * 60_000;
+
 /** How long a never-claimed row of this tool may wait. */
-export function pendingUnclaimedMs(tool: string | null | undefined): number {
+export function pendingUnclaimedMs(tool: string | null | undefined, args?: Record<string, unknown> | null): number {
+	if (hasWorkflowMachineArg(args)) return WORKFLOW_PENDING_UNCLAIMED_MS;
 	return tool === "queue_qc_render" ? QC_PENDING_UNCLAIMED_MS : PENDING_UNCLAIMED_MS;
 }
 
@@ -193,10 +204,10 @@ export function pendingNoRunnerMs(row: {
 	args?: Record<string, unknown> | null;
 }): number | null {
 	if (!jobExpiryV2Enabled()) return null;
-	// A HighLevel workflow's writing job waits for one of our boxes, however long none is up (the
-	// owner's call, 2026-12-17): it ends on the plain pending cap (pendingUnclaimedMs), not on the
-	// shorter no-machine window.
-	if (hasWorkflowKeyArg(row.args)) return null;
+	// A HighLevel workflow's job waits for its scope's own machines, never one of ours, and the
+	// fleet's liveness says nothing about those: it ends on the fixed cap (pendingUnclaimedMs:
+	// WORKFLOW_PENDING_UNCLAIMED_MS for a machine-stamped job), not on the shorter no-machine window.
+	if (hasWorkflowKeyArg(row.args) || hasWorkflowMachineArg(row.args)) return null;
 	const lane = laneForTool(row.tool, row.args);
 	if (!lane || lane === "transcribe") return null;
 	return row.tool === "queue_qc_render" ? QC_PENDING_UNCLAIMED_MS : jobExpireNoRunnerMs();
@@ -333,7 +344,7 @@ export function isPendingUnclaimed(
 			!toolHasLiveRunner(row.tool, row.args, liveness, { userId: row.user_id, withinMs: noRunnerMs, createdAt })
 		);
 	}
-	return now - createdAt > pendingUnclaimedMs(row.tool);
+	return now - createdAt > pendingUnclaimedMs(row.tool, row.args);
 }
 
 /**
@@ -478,7 +489,8 @@ function canResubmitPending(row: StaleJobRow, tabFallback = false): boolean {
 	const args = row.args ?? {};
 	if (hasExternalStamp(args)) return false;
 	// The workflow step knows this job's id: a copy would be a second run it never hears about.
-	if (hasWorkflowKeyArg(args)) return false;
+	// (A machine-stamped one has already waited out its scope's own machines: WORKFLOW_PENDING_UNCLAIMED_MS.)
+	if (hasWorkflowKeyArg(args) || hasWorkflowMachineArg(args)) return false;
 	if (isPinnedToRealm(args) && !studioJobCanRunAgain(row.tool, args)) return false;
 	if (args.__retried === true) return false;
 	// A check with no machine to run it would only wait out another window,
@@ -679,7 +691,7 @@ export async function resolvePendingUnclaimedJob(
 		.eq("id", row.id)
 		.eq("status", "pending");
 	const { data: claimed } = await (noRunnerMs === null
-		? stillPending.lt("created_at", new Date(now - pendingUnclaimedMs(row.tool)).toISOString())
+		? stillPending.lt("created_at", new Date(now - pendingUnclaimedMs(row.tool, row.args)).toISOString())
 		: stillPending.lt("created_at", new Date(now - noRunnerMs).toISOString())
 	)
 		.select("id")
@@ -819,13 +831,17 @@ async function enqueueWorkerRetry(
 		? await studioRetryArgs({ supabase, userId: row.user_id, tool: row.tool, args: { ...unpinnedArgs, __sessionId: _session } })
 		: unpinnedArgs;
 	const retryArgs = await withoutDeadPin(supabase, cleanArgs);
-	const tabArgs = await tabVisionFallback(supabase, row.user_id, { tool: row.tool, args: retryArgs });
+	// A HighLevel workflow's job stays its scope's own machine's: its retry is not offered to a tab
+	// (nobody is at one) and not held for the linked person's own cloud machine, whose pin would keep
+	// it from the scope's pool while the stamp refuses that machine (lib/fleet/workflow-stamp.ts).
+	const workflowJob = hasWorkflowMachineArg(retryArgs);
+	const tabArgs = workflowJob ? null : await tabVisionFallback(supabase, row.user_id, { tool: row.tool, args: retryArgs });
 	if (tabArgs) console.log(`[mcp] ${row.tool} retry offered to the user's tab: the backend failed it`);
 	// The person's own machine (a Space, a RunPod pod) takes the retry when it can, as it would a
 	// new job (lib/mcp/relay.ts enqueueJob): a retry is never handed to our machines past it.
 	const workerArgs = tabArgs ? null : workerRetryArgs(row, retryArgs, Date.now());
 	const held =
-		workerArgs && row.user_id
+		workerArgs && row.user_id && !workflowJob
 			? await holdForOwnCloud(supabase as never, { userId: row.user_id, tool: row.tool, args: workerArgs }).catch(() => null)
 			: null;
 	const { data: retry } = await supabase

@@ -714,9 +714,10 @@ test("a person's own Space counts as a live runner for their keyed clip ideas an
 	assert.equal(toolHasLiveRunner("director_ask", {}, live, { userId: "user-1" }), false);
 });
 
-test("a shared light editor takes a HighLevel workflow's keyed clip ideas but no one's transcripts", () => {
+test("a shared light editor takes no HighLevel workflow's keyed clip ideas and no one's transcripts", () => {
 	const live = liveRunnerKinds([lightEditor()], [], NOW);
-	assert.equal(toolHasLiveRunner("clip_generate_ideas", { fileId: "f1", __workflowKey: "stamp" }, live, { userId: "user-1" }), true);
+	// A workflow's writing runs on its scope's own machine only, never one of this site's.
+	assert.equal(toolHasLiveRunner("clip_generate_ideas", { fileId: "f1", __workflowKey: "stamp" }, live, { userId: "user-1" }), false);
 	assert.equal(toolHasLiveRunner("clip_generate_ideas", { fileId: "f1" }, live, { userId: "user-1" }), false);
 	assert.equal(toolHasLiveRunner("source_transcribe", { fileId: "f1" }, live, { userId: "user-1" }), false);
 });

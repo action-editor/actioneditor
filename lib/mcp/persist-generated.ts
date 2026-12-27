@@ -9,9 +9,15 @@
  * and is attached to the object or `user_sets` room named in the job args. With
  * no folder the result says so and keeps no address of ours.
  * Never persist discarded nude bytes.
+ *
+ * A HighLevel workflow's job (its arguments carry a save stamp, lib/storage/workflow-save.ts)
+ * takes none of that: its files go to the stamp's place ({@link copyToWorkflowSave}) or the
+ * job fails ({@link WorkflowSaveError}, which the callers turn into a failed job, never a
+ * warning on a finished one). No My Files, no folder of the person's, no "Save to" pick.
  */
 
 import { isBlenderObjectTool, isMeshGenerateTool } from "@/lib/fleet/features";
+import { hasWorkflowSaveArg, WORKFLOW_SAVE_ARG, type WorkflowSave } from "@/lib/fleet/workflow-stamp";
 import { parseGenerateShape, shapeFromDimensions } from "@/lib/image/gen";
 import { recordGeneratePrompt } from "@/lib/image/generate-history";
 import {
@@ -21,7 +27,8 @@ import {
 } from "@/lib/mcp/hosted-import";
 import { stampDerived } from "@/lib/media/provenance";
 import { isOwnFolderFileUrl, keepGeneratedModel } from "@/lib/storage/models";
-import { outputFileOwner } from "@/lib/storage/output-destination";
+import { appOrigin, outputFileOwner } from "@/lib/storage/output-destination";
+import { requireWorkflowSave, saveWorkflowFile, WorkflowSaveError, workflowSaveHolds } from "@/lib/storage/workflow-save";
 import { attachGeneratedMeshFromJob } from "@/lib/object/mesh-destination";
 import { attachGeneratedRoomFromJob } from "@/lib/sets/room-destination";
 import {
@@ -358,6 +365,72 @@ export function generatedCopyOf(
 	};
 }
 
+type WorkflowCopyDeps = {
+	holds?: typeof workflowSaveHolds;
+	read?: (url: string, opts: { userId: string; stagingOnly: boolean }) => Promise<{ bytes: ArrayBuffer; contentType: string | null }>;
+	save?: typeof saveWorkflowFile;
+};
+
+/**
+ * A HighLevel workflow job's generated file, in the place its save stamp names.
+ *
+ * - Already there (the machine's page uploaded it with the stamp): kept as it is.
+ * - A worker machine's staging copy (`fleet/{userId}/…`, app/api/worker/artifact) or a public
+ *   address: the server reads it and writes it to the stamp's place. Hugging Face takes at
+ *   most 16 MB this way, and a larger file fails saying so.
+ * - Anywhere else of ours (another HighLevel location, an output address of another scope,
+ *   our storage outside the job's staging): refused. A page that saved it there is older than
+ *   save stamps, and a copy made now would leave the first one where a workflow's file never goes.
+ *
+ * Throws {@link WorkflowSaveError}; nothing else is tried.
+ */
+export async function copyToWorkflowSave(
+	opts: { userId: string; save: WorkflowSave; fileUrl: string; filename: string; mime: string; ledgerKind: string },
+	deps: WorkflowCopyDeps = {},
+): Promise<{ url: string; storage: string; mediaId: string | null; locationId: string | null; bytes: number }> {
+	const { save } = opts;
+	const inLocation = save.target === "highlevel" ? save.location : null;
+	if (await (deps.holds ?? workflowSaveHolds)(opts.userId, save, opts.fileUrl)) {
+		return { url: opts.fileUrl, storage: save.target === "highlevel" ? "ghl" : "huggingface", mediaId: null, locationId: inLocation, bytes: 0 };
+	}
+	const where = save.target === "highlevel" ? `the HighLevel media library of location ${save.location}` : "the workflow's Hugging Face bucket";
+	if (isFilesafeCdnUrl(opts.fileUrl) || opts.fileUrl.startsWith(`${appOrigin()}/api/storage/output/`)) {
+		throw new WorkflowSaveError(
+			409,
+			`The generated file was saved somewhere other than ${where}, where this workflow keeps its files, so the step failed. Reload the machine's page, then run the workflow step again.`,
+		);
+	}
+	let read: { bytes: ArrayBuffer; contentType: string | null };
+	try {
+		// Our own storage only in this job's staging, whoever reported the address.
+		read = await (deps.read ?? readGeneratedFile)(opts.fileUrl, { userId: opts.userId, stagingOnly: true });
+	} catch (e) {
+		throw new WorkflowSaveError(502, `The generated file could not be read to save it to ${where} (${e instanceof Error ? e.message : String(e)}), so the step failed.`);
+	}
+	const stored = await (deps.save ?? saveWorkflowFile)(opts.userId, save, {
+		name: opts.filename,
+		contentType: read.contentType || opts.mime,
+		bytes: read.bytes,
+		folder: "files",
+		kind: opts.ledgerKind,
+	});
+	return {
+		url: stored.url,
+		storage: stored.storageType,
+		mediaId: typeof stored.meta.ghl_media_id === "string" && stored.meta.ghl_media_id ? stored.meta.ghl_media_id : null,
+		locationId: inLocation,
+		bytes: read.bytes.byteLength,
+	};
+}
+
+/**
+ * The save stamp of a HighLevel workflow's job, checked for its user; null for any other job.
+ * A stamp that does not check out throws: such a job's files are kept nowhere.
+ */
+export function workflowSaveOfJob(args: Record<string, unknown>, userId: string): WorkflowSave | null {
+	return hasWorkflowSaveArg(args) ? requireWorkflowSave(args[WORKFLOW_SAVE_ARG], userId) : null;
+}
+
 /** The ledger kind for this job's files: a free-credit result never counts. */
 async function ledgerKindFor(supabase: SupabaseService, jobId: string | undefined): Promise<string> {
 	return (await paidWithTrialCredit(supabase, jobId)) ? TRIAL_OUTPUT_KIND : "generated";
@@ -438,7 +511,9 @@ export async function persistKeeperUrls(opts: {
 	}
 
 	const kept: KeeperOut[] = [];
-	const saveTo = parseGeneratedSaveTo(opts.args.saveTo);
+	// A HighLevel workflow's job: the stamp's place for every file, and no "Save to" folder of the person's.
+	const wf = workflowSaveOfJob(opts.args, opts.userId);
+	const saveTo = wf ? null : parseGeneratedSaveTo(opts.args.saveTo);
 	const outcomes: SaveToOutcome[] = [];
 	// My Files may not be HighLevel: the folder the person chose for their uploads.
 	// Not on the seam yet: asked by the store's id, keep in step with lib/storage/account/index.ts.
@@ -451,6 +526,7 @@ export async function persistKeeperUrls(opts: {
 		const filename = `${spec.name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}-${i + 1}.${spec.ext}`;
 		// HighLevel refuses .glb: a folder of the person's own keeps the model.
 		if (opts.tool && !generatedCopiesToFilesafe(opts.tool)) {
+			if (wf) throw new WorkflowSaveError(422, "A workflow step cannot keep a 3D model: models go to a folder of the person's own, which a workflow's files never do.");
 			let url = k.url;
 			if (!isOwnFolderFileUrl(k.url)) {
 				const read = await readGeneratedFile(k.url, { userId: opts.userId, stagingOnly: opts.stagingOnly });
@@ -476,14 +552,16 @@ export async function persistKeeperUrls(opts: {
 			});
 			continue;
 		}
-		let copied = await copyToFilesafe({
-			userId: opts.userId,
-			fileUrl: k.url,
-			filename,
-			mime: spec.mime,
-			ledgerKind,
-			stagingOnly: opts.stagingOnly,
-		});
+		let copied = wf
+			? await copyToWorkflowSave({ userId: opts.userId, save: wf, fileUrl: k.url, filename, mime: spec.mime, ledgerKind })
+			: await copyToFilesafe({
+					userId: opts.userId,
+					fileUrl: k.url,
+					filename,
+					mime: spec.mime,
+					ledgerKind,
+					stagingOnly: opts.stagingOnly,
+				});
 		// Never refused here: the GPU work is done and the copy already made. It
 		// counts toward the owner's usage like any other file, and the next upload
 		// is the one a full account cannot make.
@@ -636,6 +714,12 @@ export async function finalizeGenerateImageResult(opts: {
 	try {
 		return await finalizeGeneratedMediaResult(opts);
 	} catch (e) {
+		// A HighLevel workflow's file that is not in its stamp's place is a failed step, not a
+		// warning: the job's row says so, and the caller hears the cause.
+		if (e instanceof WorkflowSaveError) {
+			if (opts.jobId) await failJobForWorkflowSave(opts.supabase, opts.userId, opts.jobId, e.message);
+			throw new McpToolError(e.message, e.status);
+		}
 		// The job is done and its file is where the worker saved it. A copy into
 		// My Files that failed is a warning on a finished result, never a failed
 		// job: thrown from here, a status read of a done job answered with an error.
@@ -646,6 +730,55 @@ export async function finalizeGenerateImageResult(opts: {
 		base.storageWarning = e instanceof Error ? e.message : String(e);
 		return enrichToolResult(opts.tool, base, opts.args);
 	}
+}
+
+/** Whether `url` is an object in this user's fleet staging (app/api/worker/artifact). */
+function isOwnStagingUrl(url: string, userId: string): boolean {
+	return isOwnSupabaseStorageUrl(url) && generatedFileRead(url, { userId, stagingOnly: true }) === "own";
+}
+
+/** The top-level fields of a result that name a file in the user's fleet staging, other than the keepers'. */
+function stagedExtras(raw: Record<string, unknown>, userId: string): Array<[string, string]> {
+	const out: Array<[string, string]> = [];
+	for (const [key, value] of Object.entries(raw)) {
+		if (key === "url" || key === "glbUrl" || typeof value !== "string") continue;
+		if (isOwnStagingUrl(value, userId)) out.push([key, value]);
+	}
+	return out;
+}
+
+/** A workflow job's other staged files, each moved to the stamp's place and renamed in the result. Throws {@link WorkflowSaveError}. */
+async function moveWorkflowExtras(opts: { supabase: SupabaseService; userId: string; save: WorkflowSave; raw: Record<string, unknown>; ledgerKind: string }): Promise<void> {
+	for (const [key, url] of stagedExtras(opts.raw, opts.userId)) {
+		const ext = (url.split(/[?#]/)[0].match(/\.([A-Za-z0-9]{2,5})$/)?.[1] ?? "bin").toLowerCase();
+		const moved = await copyToWorkflowSave({
+			userId: opts.userId,
+			save: opts.save,
+			fileUrl: url,
+			filename: `generated-${key.replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}-${Date.now()}.${ext}`,
+			mime: "application/octet-stream",
+			ledgerKind: opts.ledgerKind,
+		});
+		opts.raw[key] = moved.url;
+		await dropFleetStagingObject({ supabase: opts.supabase, url, userId: opts.userId });
+	}
+}
+
+/** A workflow job whose save failed: every staged file of the result is removed, so none stays in our storage. */
+async function dropWorkflowStaging(supabase: SupabaseService, userId: string, raw: Record<string, unknown>, keepers: ReadonlyArray<{ url: string }>): Promise<void> {
+	const urls = new Set<string>([...keepers.map((k) => k.url), ...stagedExtras(raw, userId).map(([, url]) => url)]);
+	for (const url of urls) await dropFleetStagingObject({ supabase, url, userId }).catch(() => false);
+}
+
+/** The failed step on the job's row: status error with the cause, so the workflow resumes on its Failed branch. */
+async function failJobForWorkflowSave(supabase: SupabaseService, userId: string, jobId: string, message: string): Promise<void> {
+	const { error } = await supabase
+		.from("mcp_jobs")
+		.update({ status: "error", error: message, updated_at: new Date().toISOString() })
+		.eq("id", jobId)
+		.eq("user_id", userId)
+		.eq("status", "done");
+	if (error) console.warn("[workflow-save] job not marked failed:", error.message);
 }
 
 /** Persist Comfy / Chrome stills into this MCP account's My Files (GHL). */
@@ -746,6 +879,8 @@ export async function finalizeGeneratedMediaResult(opts: {
 					stagingOnly: opts.stagingOnly,
 				});
 			} catch (e) {
+				// A workflow's file that could not be kept: nothing of it stays in our staging either.
+				if (e instanceof WorkflowSaveError) await dropWorkflowStaging(opts.supabase, opts.userId, raw, keepers);
 				if (!isModelTool(opts.tool)) throw e;
 				// Nowhere of the person's own took the model: the result names no
 				// address, so nothing attaches our staging copy (and a room unlocks).
@@ -757,6 +892,16 @@ export async function finalizeGeneratedMediaResult(opts: {
 			}
 			if (opts.tool === "set_generate_room" && raw.ok !== false) {
 				raw.photos = await keepRoomPhotos({ userId: opts.userId, photos: raw.photos, ledgerKind: await ledgerKindFor(opts.supabase, opts.jobId), stagingOnly: opts.stagingOnly, supabase: opts.supabase });
+			}
+			// A workflow's job: the other files a machine staged with the result (a clip's last frame) go to the stamp's place too.
+			const wf = workflowSaveOfJob(opts.args, opts.userId);
+			if (wf) {
+				try {
+					await moveWorkflowExtras({ supabase: opts.supabase, userId: opts.userId, save: wf, raw, ledgerKind: await ledgerKindFor(opts.supabase, opts.jobId) });
+				} catch (e) {
+					await dropWorkflowStaging(opts.supabase, opts.userId, raw, keepers);
+					throw e;
+				}
 			}
 			raw.kept = persisted.kept;
 			raw.projectId = persisted.projectId;

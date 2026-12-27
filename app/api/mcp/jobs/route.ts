@@ -45,6 +45,7 @@ import {
 import { visionBatchOf } from "@/lib/source/vision/batch";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { runUpkeepSoon } from "@/lib/fleet/upkeep";
+import { hasWorkflowMachineArg, hasWorkflowSaveArg, machineInWorkflowTarget, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
 
 /**
  * MCP relay jobs API (browser side of the relay bus).
@@ -325,6 +326,15 @@ export async function POST(request: AppRequest) {
 	) {
 		return Response.json({ claimed: false, reason: "instance" }, { status: 200 });
 	}
+	// A HighLevel workflow's job: only a page on its scope's own machine. A pool's stamp carries no
+	// pin, so without this a page of one of our boxes open as the same user could take it. A stamp
+	// that does not verify lets no page in (lib/fleet/workflow-stamp.ts).
+	if (
+		hasWorkflowMachineArg(args) &&
+		!machineInWorkflowTarget(typeof body.instanceId === "string" ? body.instanceId.trim() : "", workflowMachineOf(args, userId))
+	) {
+		return Response.json({ claimed: false, reason: "workflow-machine" }, { status: 200 });
+	}
 	// One transcription at a time per box Chrome (lib/mcp/box-transcribe-cap.ts).
 	const claimBox = boxInstanceOfClaim(body);
 	if (
@@ -509,6 +519,33 @@ export async function PATCH(request: AppRequest) {
 				}
 			} catch (e) {
 				console.warn("[mcp/jobs] segment search finish failed", e instanceof Error ? e.message : e);
+			}
+		}
+		// A HighLevel workflow's generated file is checked before the row says done: it is in the
+		// place the job's save stamp names, or the step failed (lib/mcp/persist-generated.ts). Done
+		// here, not on a later read, because the paused workflow resumes on the row's status.
+		if (update.status === "done" && typeof row?.tool === "string" && hasWorkflowSaveArg(row.args)) {
+			const { finalizeGeneratedMediaResult, generatedPersistSpec } = await import("@/lib/mcp/persist-generated");
+			if (generatedPersistSpec(row.tool)) {
+				try {
+					update.result = await finalizeGeneratedMediaResult({
+						supabase,
+						userId,
+						tool: row.tool,
+						args: (row.args ?? {}) as Record<string, unknown>,
+						result: body.result ?? { ok: true },
+					});
+				} catch (e) {
+					const { WorkflowSaveError } = await import("@/lib/storage/workflow-save");
+					if (e instanceof WorkflowSaveError) {
+						update.status = "error";
+						update.error = e.message;
+						update.result = { ok: false, error: e.message };
+					} else {
+						// Anything else (a library row that did not write) is the next read's to try again.
+						console.warn("[mcp/jobs] workflow result not finalized", e instanceof Error ? e.message : e);
+					}
+				}
 			}
 		}
 	}

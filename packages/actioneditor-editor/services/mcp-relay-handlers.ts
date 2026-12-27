@@ -14,6 +14,7 @@
  */
 
 import { currentRelayJobId } from "./relay-job-context";
+import { WORKFLOW_SAVE_ARG } from "@/lib/fleet/workflow-stamp";
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 import { fetchAllBrowsePages } from "@/lib/util/browse-all-pages";
 import { GUEST_EDITOR_CONTEXT } from "@/lib/editor/session";
@@ -148,7 +149,8 @@ const sourcePullUrl: McpRelayHandler = async (args, onProgress, signal) => {
 	if (signal?.aborted) throw new Error("Cancelled");
 	onProgress?.({ message: "Uploading to My Files…" });
 	const { uploadToSource } = await import("./pipeline-source-upload");
-	const up = await uploadToSource({ provider: "SharedStorage", sourceId: "", parentFolderId: "", file: got.file });
+	// A HighLevel workflow's pull: its save stamp goes with this upload and no other on the page (lib/storage/workflow-save-context.ts).
+	const up = await uploadToSource({ provider: "SharedStorage", sourceId: "", parentFolderId: "", file: got.file, workflowSave: args[WORKFLOW_SAVE_ARG] });
 	if (!up.url) throw new Error("The upload gave no address for the file");
 	return {
 		url: up.url,

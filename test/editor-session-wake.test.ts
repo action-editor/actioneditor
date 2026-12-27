@@ -197,7 +197,7 @@ async function main() {
 	const read = (path: string) => readFileSync(path, "utf8");
 	assert.match(
 		read("packages/actioneditor-editor/services/mcp-relay-client.ts"),
-		/await prepareSessionJob\([\s\S]{0,1400}handler\(args/,
+		/await prepareSessionJob\([\s\S]{0,2400}handler\(args/,
 		"the template is loaded before the handler runs",
 	);
 	assert.match(

@@ -51,6 +51,8 @@ import {
 import { type SampledFile, sampleFile } from "@/lib/source/bundle/fingerprint";
 import { sendDirectUpload, sendHighLevelUpload } from "@/lib/storage/direct-upload";
 import { showUploadNotice } from "@/lib/storage/upload-notice";
+import { currentWorkflowSave } from "@/lib/storage/workflow-save-context";
+import { uploadForWorkflowSave } from "@/lib/storage/workflow-save-upload";
 import type { DirectUploadForm } from "@/lib/storage/providers/writer";
 
 export interface AppStorageUpload {
@@ -425,6 +427,18 @@ async function uploadWhole(
 	contentType: string,
 	sampled: SampledFile | null,
 ): Promise<AppStorageUpload> {
+	// A HighLevel workflow's job: the file goes where its save stamp says, or the upload
+	// fails (lib/storage/workflow-save.ts). Neither the direct attempt nor the proxy is tried.
+	const workflowSave = currentWorkflowSave();
+	if (workflowSave !== undefined) {
+		const saved = await uploadForWorkflowSave(workflowSave, {
+			blob: options.blob,
+			filename: options.filename,
+			contentType,
+			kind: options.kind ?? "asset",
+		});
+		return { url: saved.url, mediaId: saved.fileId, viaProxy: false, storage: saved.storageType };
+	}
 	const failure: DirectFailure = {};
 	const direct = await uploadDirect(options, contentType, sampled, failure);
 	const stored = direct ?? (await uploadViaProxy(options, contentType, failure));

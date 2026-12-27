@@ -47,7 +47,7 @@
 	"kind_media": "Images et vidéo IA",
 	"noBackend": "Aucun backend",
 	"noWorkActions": "Obtenir l'état du compte, Approuver ou refuser et Publier ou planifier n'ont besoin d'aucun backend.",
-	"comingSoon": "L'écriture s'exécute avec votre clé d'IA ; la voix, les rendus, les transcriptions et les images et vidéos IA sur votre Hugging Face, Clore ou SaladCloud. Les pipelines sont en cours d'ajout ; d'ici là, les actions qui en ont besoin prennent Limit reached et rien ne s'exécute.",
+	"comingSoon": "La traduction s'exécute avec votre clé d'IA seule ; les légendes et les idées de clips ont aussi besoin d'une machine ; la voix, les rendus, les transcriptions et les images et vidéos IA sur votre Hugging Face, Clore ou SaladCloud. Les pipelines sont en cours d'ajout ; d'ici là, les actions qui en ont besoin prennent Limit reached et rien ne s'exécute.",
 	"needsReconnect": "à reconnecter",
 	"unchecked": "vérifié à la première utilisation",
 	"remove": "Retirer",
@@ -80,5 +80,17 @@
 	"poolMediaOff": "Images et vidéos IA : désactivées sur ces machines",
 	"spaceLink": "votre Space",
 	"keysMoved": "Ajoutez, partagez ou retirez les clés qu'ils utilisent dans Clés, plus haut.",
-	"keysLink": "Aller à Clés"
+	"keysLink": "Aller à Clés",
+	"payerHeading": "Qui paie les exécutions des workflows",
+	"payerAgencyNow": "Les workflows de cet emplacement peuvent s'exécuter avec les connexions de l'agence en plus des siennes.",
+	"payerLocationNow": "Les workflows de cet emplacement s'exécutent uniquement avec les connexions créées pour cet emplacement. Celles de l'agence ne sont pas utilisées.",
+	"payerAllLabel": "Tous les emplacements (par défaut)",
+	"payerOptAgency": "L'agence paie",
+	"payerOptEach": "Chaque sous-compte paie",
+	"payerOptFollow": "Suivre le réglage par défaut",
+	"payerOptLocation": "Le sous-compte paie",
+	"payerAdminOnly": "Seul un administrateur de l'agence peut modifier ce réglage.",
+	"payerAgencyRowUnused": "Non utilisé pour cet emplacement : l'agence facture les sous-comptes",
+	"autoNote": "C'est ce qu'utilise une étape de workflow quand ses champs restent sur Automatic. Une étape peut aussi désigner elle-même une connexion.",
+	"writingNeeds": "Les légendes et les idées de clips ont besoin d'une clé d'IA et d'une machine (un Space Hugging Face en CPU Basic suffit). La traduction n'a besoin que de la clé."
 }

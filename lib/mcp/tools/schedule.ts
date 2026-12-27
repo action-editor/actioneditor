@@ -474,7 +474,7 @@ export const scheduleTools: ToolDef[] = [
 					// A HighLevel workflow step's signed stamps go on to the saved call, so it runs on the
 					// agency's backend (integrations/highlevel-workflows/actions.ts). Forged ones count for nothing there.
 					const stamps: Record<string, unknown> = {};
-					for (const key of ["__workflowKey", "__workflowMachine"]) if (args[key] !== undefined) stamps[key] = args[key];
+					for (const key of ["__workflowKey", "__workflowMachine", "__workflowSave"]) if (args[key] !== undefined) stamps[key] = args[key];
 					const ran = await runScheduledCallNow(ctx.supabase, ctx.userId, id, undefined, Object.keys(stamps).length ? stamps : undefined);
 					return {
 						ok: ran.status !== "error",

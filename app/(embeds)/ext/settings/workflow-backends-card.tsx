@@ -15,6 +15,13 @@ export interface BackendView {
 	updatedAt: string;
 }
 
+/** Who pays for this location's workflow runs, as policy.ts PayerView. */
+export interface PayerView {
+	effective: "agency" | "location";
+	location: "agency" | "location" | null;
+	company: "agency" | "location" | null;
+}
+
 const PROVIDERS = ["anthropic", "openai", "gemini", "huggingface", "clore", "salad", "site"] as const;
 type Provider = (typeof PROVIDERS)[number];
 
@@ -50,12 +57,15 @@ const linkButton: React.CSSProperties = { border: "1px solid #d1d5db", backgroun
 export function WorkflowBackendsCard({
 	backends,
 	hasAgency,
+	payer,
 	canEditLocation,
 	canEditCompany,
 	send,
 }: {
 	backends: BackendView[];
 	hasAgency: boolean;
+	/** Null when the location has no rule to show (no agency) or it could not be read. */
+	payer: PayerView | null;
 	canEditLocation: boolean;
 	canEditCompany: boolean;
 	/** PUTs the body to the settings route; resolves to an error message or null. */
@@ -69,10 +79,16 @@ export function WorkflowBackendsCard({
 	const label = (p: string) => (p in LABELS ? LABELS[p as Provider] : p);
 	const scopeLabel = (s: "company" | "location") => (s === "company" ? t("agencyTotal") : t("locationTotal"));
 	const canEdit = canEditLocation || (canEditCompany && hasAgency);
-	const site = backends.find((b) => b.provider === "site" && b.status !== "needs_reconnect");
+	/** The agency bills sub-accounts: its backends are never used for this location (backends.ts payerRows). */
+	const agencyUnused = hasAgency && payer?.effective === "location";
+	const usable = agencyUnused ? backends.filter((b) => b.scope === "location") : backends;
+	const site = usable.find((b) => b.provider === "site" && b.status !== "needs_reconnect");
 
-	/** The backend that applies for a provider: this location's own, else the agency's. */
-	const applying = (p: Provider) => backends.find((b) => b.provider === p && b.scope === "location") ?? backends.find((b) => b.provider === p);
+	/**
+	 * The backend a step left on Automatic uses for a provider: this location's own, else the
+	 * agency's (when the agency pays). A step can also name one itself.
+	 */
+	const applying = (p: Provider) => usable.find((b) => b.provider === p && b.scope === "location") ?? usable.find((b) => b.provider === p);
 
 	const run = async (body: Record<string, unknown>, done: string) => {
 		setBusy(true);
@@ -103,6 +119,8 @@ export function WorkflowBackendsCard({
 							</div>
 						);
 					})}
+					<p style={muted}>{t("autoNote")}</p>
+					<p style={muted}>{t("writingNeeds")}</p>
 					<p style={muted}>{t("noWorkActions")}</p>
 					<p style={muted}>{t("comingSoon")}</p>
 				</div>
@@ -112,9 +130,10 @@ export function WorkflowBackendsCard({
 				<div style={{ marginTop: 8 }}>
 					{backends.map((b) => {
 						const mayRemove = b.scope === "company" ? canEditCompany : canEditLocation;
+						const unused = agencyUnused && b.scope === "company";
 						return (
 							<div key={`${b.scope}:${b.provider}`} style={row}>
-								<span>
+								<span style={unused ? { color: "#6b7280" } : undefined}>
 									{label(b.provider)} · {scopeLabel(b.scope)}
 									{b.accountName ? ` · ${b.accountName}` : ""}
 									{b.hint ? ` · ${b.hint}` : ""}
@@ -132,6 +151,7 @@ export function WorkflowBackendsCard({
 											· {b.status === "needs_reconnect" ? t("needsReconnect") : t("unchecked")}
 										</span>
 									)}
+									{unused && <span style={muted}> · {t("payerAgencyRowUnused")}</span>}
 								</span>
 								{(b.provider === "clore" || b.provider === "salad") && (
 									<PoolLine view={b} mayEdit={mayRemove} busy={busy} onSave={(v) => void run({ scope: b.scope, pool: { provider: b.provider, values: v } }, t("poolSaved"))} />
@@ -157,6 +177,79 @@ export function WorkflowBackendsCard({
 				{canEdit ? t("keysMoved") : t("backendsAdminOnly")}{" "}
 				<a href="#keys">{t("keysLink")}</a>
 			</p>
+			{notice && (
+				<p style={{ ...muted, color: "#166534" }} role="status">
+					{notice}
+				</p>
+			)}
+			{error && (
+				<p style={{ ...muted, color: "#b91c1c" }} role="alert">
+					{error}
+				</p>
+			)}
+		</div>
+	);
+}
+
+/**
+ * "Who pays for workflow runs": what applies to this location, and for an agency admin the
+ * agency's default and this location's own rule. Each change is saved as it is made.
+ */
+export function WorkflowPayerCard({
+	payer,
+	canEditCompany,
+	send,
+}: {
+	payer: PayerView;
+	canEditCompany: boolean;
+	/** PUTs the body to the settings route; resolves to an error message or null. */
+	send: (body: Record<string, unknown>) => Promise<string | null>;
+}) {
+	const t = useTranslations("highLevelWorkflows");
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [notice, setNotice] = useState<string | null>(null);
+
+	const save = async (scope: "company" | "location", value: string) => {
+		setBusy(true);
+		setError(null);
+		setNotice(null);
+		const err = await send({ scope, payer: value === "agency" || value === "location" ? value : null });
+		setBusy(false);
+		if (err) setError(err);
+		else setNotice(t("saved"));
+	};
+
+	return (
+		<div style={box}>
+			<h3 style={{ fontSize: 14, margin: 0 }}>{t("payerHeading")}</h3>
+			<p style={muted}>{payer.effective === "location" ? t("payerLocationNow") : t("payerAgencyNow")}</p>
+			{canEditCompany ? (
+				<div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8, alignItems: "flex-end" }}>
+					<label style={{ display: "grid", gap: 4, fontSize: 13 }}>
+						{t("payerAllLabel")}
+						<select style={input} value={payer.company ?? "agency"} disabled={busy} onChange={(e) => void save("company", e.target.value)}>
+							<option value="agency">{t("payerOptAgency")}</option>
+							<option value="location">{t("payerOptEach")}</option>
+						</select>
+					</label>
+					<label style={{ display: "grid", gap: 4, fontSize: 13 }}>
+						{t("locationTotal")}
+						<select style={input} value={payer.location ?? ""} disabled={busy} onChange={(e) => void save("location", e.target.value)}>
+							<option value="">{t("payerOptFollow")}</option>
+							<option value="agency">{t("payerOptAgency")}</option>
+							<option value="location">{t("payerOptLocation")}</option>
+						</select>
+					</label>
+				</div>
+			) : (
+				<p style={muted}>{t("payerAdminOnly")}</p>
+			)}
+			{busy && (
+				<p style={muted} role="status">
+					{t("saving")}
+				</p>
+			)}
 			{notice && (
 				<p style={{ ...muted, color: "#166534" }} role="status">
 					{notice}
@@ -204,7 +297,7 @@ function PoolLine({
 				{d.mediaMax === "0" ? t("poolMediaOff") : t("poolMediaState", { keep: d.mediaKeep ?? "0", max: d.mediaMax ?? "1" })}
 				{d.mediaGpu ? ` · ${d.mediaGpu}` : ""}
 			</span>
-			{[d.note, d.rentError, d.mediaNote, d.mediaRentError]
+			{[d.note, d.rentError, d.cancelError, d.mediaNote, d.mediaRentError, d.mediaCancelError]
 				.filter((x): x is string => Boolean(x))
 				.map((x) => (
 					<span key={x} style={{ ...muted, color: "#92400e" }}>

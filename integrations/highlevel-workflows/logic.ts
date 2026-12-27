@@ -7,6 +7,7 @@
  */
 
 import { createHash, timingSafeEqual } from "node:crypto";
+import { DEFAULT_TALKING_VOICE_ID } from "@/lib/avatar/voice";
 import { ACTION_BRANCHES, type ActionBranch, UPCOMING_MINUTES } from "./catalog";
 
 // ── Secrets ─────────────────────────────────────────────────────────────────
@@ -638,12 +639,13 @@ export function planToolSteps(key: string, data: Record<string, unknown>): ToolS
 		}
 		case "narrate": {
 			const t = need("text", "Text");
-			const voiceId = text(data.voiceId);
+			// The Voice field is optional, and the tool speaks only with a voice it is given: the app's own default.
+			const voiceId = text(data.voiceId) || DEFAULT_TALKING_VOICE_ID;
 			const speed = num(data.speed);
 			return [
 				{
 					tool: "ai_preview_voice",
-					args: { text: t.slice(0, 400), ...(voiceId ? { voiceId } : {}), ...(speed !== null ? { speed } : {}) },
+					args: { text: t.slice(0, 400), voiceId, ...(speed !== null ? { speed } : {}) },
 				},
 			];
 		}
@@ -694,8 +696,12 @@ export function actionOutput(key: string, result: unknown, data: Record<string, 
 			const ideas = readClipIdeas(r);
 			return { count: ideas.length, ideas };
 		}
-		case "narrate":
-			return { audioUrl: readFileUrl(r) };
+		case "narrate": {
+			// ai_preview_voice answers { samples: [{ previewUrl }] }: the one voice's sample is the audio.
+			const samples = Array.isArray(r.samples) ? (r.samples as unknown[]) : [];
+			const sample = samples.find((x): x is { previewUrl: string } => !!x && typeof x === "object" && !!text((x as { previewUrl?: unknown }).previewUrl));
+			return { audioUrl: sample ? text(sample.previewUrl) : readFileUrl(r) };
+		}
 		case "run_saved_call":
 			return { result: r };
 		default:

@@ -1,4 +1,5 @@
-import { getValidTokenForLocation } from "@/lib/ghl";
+import { getValidLocationToken, getValidTokenForLocation } from "@/lib/ghl";
+import { getServiceSupabase } from "@/lib/supabase/service";
 import { readUrlBytes } from "@/lib/util/url-bytes";
 import { deleteGhlMediaWithToken, ensureGhlUserFolder, getSharedGhlToken, requireHighLevelCopy, sharedGhlLocationId } from "./shared-storage";
 import { frameMultipartFile, framedStream, ghlUploadRelayUrl } from "./upload-relay";
@@ -29,12 +30,29 @@ export interface GhlUploadResult {
  *   - The app-owned shared location: there is no per-user grant to check, so we
  *     use the app's token and confine the upload to that user's folder. Without
  *     the folder, every tenant's media would land in one flat root.
+ *   - A HighLevel workflow's save (`workflow`): the location the workflow
+ *     belongs to, written with that location's own token. The signed save
+ *     stamp is the authorisation (lib/storage/workflow-save.ts), so no
+ *     person's grant is asked. This site's own shared location is refused
+ *     unless the operator turned workflows on for it
+ *     (GHL_WORKFLOWS_ON_SHARED_LOCATION=1, {@link workflowUploadPlace}): then
+ *     the operator has chosen to host those files, and they go in the
+ *     account's folder there like its other files.
  */
 async function resolveUploadAuth(params: {
 	internalUserId: string;
 	locationId: string;
 	parentId?: string | null;
+	workflow?: boolean;
 }): Promise<{ token: string; parentId: string | null }> {
+	if (params.workflow) {
+		// Loaded on the call: the workflows plugin's index reaches far more than this file needs.
+		const { sharedLocationAllowed } = await import("@/integrations/highlevel-workflows");
+		if (workflowUploadPlace(params.locationId, sharedGhlLocationId(), sharedLocationAllowed()) === "location") {
+			return { token: await workflowLocationToken(params.locationId), parentId: params.parentId ?? null };
+		}
+		// The shared location, with workflows turned on for it: the branch below (the app's token, the account's own folder).
+	}
 	if (params.locationId === sharedGhlLocationId()) {
 		const token = await getSharedGhlToken();
 		const parentId =
@@ -48,6 +66,41 @@ async function resolveUploadAuth(params: {
 		params.locationId,
 	);
 	return { token, parentId: params.parentId ?? null };
+}
+
+/**
+ * Whose token writes a workflow's file: the workflow's own location's, or (`"shared"`) the app's
+ * for this site's shared location. The shared location takes a workflow's file only when the
+ * operator turned workflows on for it (GHL_WORKFLOWS_ON_SHARED_LOCATION=1, the same switch that
+ * lets its workflows run at all: integrations/highlevel-workflows/store.ts); otherwise it throws,
+ * and the save fails saying so. Pure.
+ */
+export function workflowUploadPlace(locationId: string, sharedLocationId: string | null, sharedAllowed: boolean): "location" | "shared" {
+	if (!sharedLocationId || locationId !== sharedLocationId) return "location";
+	if (!sharedAllowed) {
+		throw new Error(
+			"A workflow's files are not kept in this site's own HighLevel location: workflows are not turned on for it (GHL_WORKFLOWS_ON_SHARED_LOCATION). Save them to a Hugging Face bucket instead.",
+		);
+	}
+	return "shared";
+}
+
+/** The token of the location a workflow saves to: its own, read fresh; throws saying why it cannot be used. */
+async function workflowLocationToken(locationId: string): Promise<string> {
+	const { data: loc, error } = await getServiceSupabase()
+		.from("ghl_locations")
+		.select("id")
+		.eq("location_id", locationId)
+		.eq("is_active", true)
+		.limit(1)
+		.maybeSingle();
+	if (error) throw new Error(`The HighLevel location ${locationId} could not be read (${error.message}).`);
+	if (!loc) throw new Error(`Action Editor is not installed on the HighLevel location ${locationId}, or the install is inactive.`);
+	try {
+		return await getValidLocationToken((loc as { id: string }).id);
+	} catch (err) {
+		throw new Error(`The HighLevel location ${locationId} did not give a working token (${err instanceof Error ? err.message : String(err)}). Reinstall Action Editor on it.`);
+	}
 }
 
 /**
@@ -86,6 +139,8 @@ export async function resolveGhlUploadHandoff(
 		parentId?: string | null;
 		/** The file's size, when known: the ticket then takes no more. */
 		sizeBytes?: number | null;
+		/** A HighLevel workflow's save: the location's own token, never the shared location (resolveUploadAuth). */
+		workflow?: boolean;
 	},
 	deps: { resolveAuth?: typeof resolveUploadAuth } = {},
 ): Promise<GhlUploadHandoff> {
@@ -98,6 +153,7 @@ export async function resolveGhlUploadHandoff(
 			locationId: params.locationId,
 			folderId: parentId,
 			maxBytes: params.sizeBytes ?? null,
+			...(params.workflow ? { workflow: true } : {}),
 		}),
 		location_id: params.locationId,
 		company_id: params.companyId ?? null,
@@ -138,6 +194,8 @@ export async function streamToGhlMediaLibrary(
 		sizeBytes: number;
 		parentId?: string | null;
 		signal?: AbortSignal;
+		/** As the ticket's (./upload-relay.ts). */
+		workflow?: boolean;
 	},
 	deps: {
 		fetch?: typeof fetch;
@@ -261,6 +319,8 @@ export async function uploadToGhlMediaLibrary(params: {
 	bytes: ArrayBuffer;
 	/** Optional folder id (parentId) inside the Media Library. */
 	parentId?: string | null;
+	/** A HighLevel workflow's save: the location's own token, never the shared location (resolveUploadAuth). */
+	workflow?: boolean;
 }): Promise<GhlUploadResult> {
 	const { token, parentId } = await resolveUploadAuth(params);
 

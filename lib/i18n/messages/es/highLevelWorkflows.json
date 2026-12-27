@@ -47,7 +47,7 @@
 	"kind_media": "Imágenes y vídeo con IA",
 	"noBackend": "Sin backend",
 	"noWorkActions": "Obtener estado de la cuenta, Aprobar o rechazar y Publicar o programar no necesitan backend.",
-	"comingSoon": "La escritura se ejecuta con tu clave de IA; la voz, los renderizados, las transcripciones y las imágenes y vídeos con IA en tu Hugging Face, Clore o SaladCloud. Estamos añadiendo los pipelines; hasta entonces las acciones que los necesitan toman Limit reached y no se ejecuta nada.",
+	"comingSoon": "La traducción se ejecuta solo con tu clave de IA; los textos y las ideas de clips necesitan además una máquina; la voz, los renderizados, las transcripciones y las imágenes y vídeos con IA en tu Hugging Face, Clore o SaladCloud. Estamos añadiendo los pipelines; hasta entonces las acciones que los necesitan toman Limit reached y no se ejecuta nada.",
 	"needsReconnect": "vuelve a conectar",
 	"unchecked": "se comprueba en el primer uso",
 	"remove": "Quitar",
@@ -80,5 +80,17 @@
 	"poolMediaOff": "Imágenes y vídeos con IA: desactivados en estas máquinas",
 	"spaceLink": "tu Space",
 	"keysMoved": "Agrega, comparte o quita las claves con las que se ejecutan en Claves, arriba.",
-	"keysLink": "Ir a Claves"
+	"keysLink": "Ir a Claves",
+	"payerHeading": "Quién paga las ejecuciones de los flujos de trabajo",
+	"payerAgencyNow": "Los flujos de trabajo de esta ubicación pueden ejecutarse con las conexiones de la agencia además de las suyas.",
+	"payerLocationNow": "Los flujos de trabajo de esta ubicación solo se ejecutan con las conexiones hechas para esta ubicación. Las de la agencia no se usan.",
+	"payerAllLabel": "Todas las ubicaciones (predeterminado)",
+	"payerOptAgency": "Paga la agencia",
+	"payerOptEach": "Paga cada subcuenta",
+	"payerOptFollow": "Seguir el valor predeterminado",
+	"payerOptLocation": "Paga la subcuenta",
+	"payerAdminOnly": "Solo un administrador de la agencia puede cambiar esto.",
+	"payerAgencyRowUnused": "No se usa en esta ubicación: la agencia cobra a las subcuentas",
+	"autoNote": "Esto es lo que usa un paso del flujo de trabajo cuando sus campos se dejan en Automatic. Un paso también puede indicar una conexión él mismo.",
+	"writingNeeds": "Los textos y las ideas de clips necesitan una clave de IA y una máquina (basta un Space de Hugging Face en CPU Basic). La traducción solo necesita la clave."
 }

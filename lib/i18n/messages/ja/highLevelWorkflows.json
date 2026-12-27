@@ -47,7 +47,7 @@
 	"kind_media": "AI 画像と動画",
 	"noBackend": "バックエンドなし",
 	"noWorkActions": "アカウントの状態、承認または却下、公開または予約にはバックエンドは不要です。",
-	"comingSoon": "文章は AI キーで、音声、レンダリング、文字起こし、AI 画像と動画は Hugging Face、Clore または SaladCloud で実行されます。パイプラインは追加中です。それまでは、それが必要なアクションは Limit reached に進み、何も実行されません。",
+	"comingSoon": "翻訳は AI キーだけで実行され、キャプションとクリップのアイデアにはマシンも必要です。音声、レンダリング、文字起こし、AI 画像と動画は Hugging Face、Clore または SaladCloud で実行されます。パイプラインは追加中です。それまでは、それが必要なアクションは Limit reached に進み、何も実行されません。",
 	"needsReconnect": "再接続が必要",
 	"unchecked": "初回使用時に確認",
 	"remove": "削除",
@@ -80,5 +80,17 @@
 	"poolMediaOff": "AI 画像と動画：これらのマシンではオフ",
 	"spaceLink": "あなたの Space",
 	"keysMoved": "これらが使うキーの追加、共有、削除は、上の「キー」で行います。",
-	"keysLink": "キーへ移動"
+	"keysLink": "キーへ移動",
+	"payerHeading": "ワークフロー実行の費用を負担するのは誰か",
+	"payerAgencyNow": "このロケーションのワークフローは、自身の接続に加えてエージェンシーの接続でも実行できます。",
+	"payerLocationNow": "このロケーションのワークフローは、このロケーション用に作成した接続でのみ実行されます。エージェンシーの接続は使われません。",
+	"payerAllLabel": "すべてのロケーション(既定)",
+	"payerOptAgency": "エージェンシーが負担",
+	"payerOptEach": "各サブアカウントが負担",
+	"payerOptFollow": "既定に従う",
+	"payerOptLocation": "サブアカウントが負担",
+	"payerAdminOnly": "変更できるのはエージェンシーの管理者だけです。",
+	"payerAgencyRowUnused": "このロケーションでは使われません: エージェンシーはサブアカウントに請求します",
+	"autoNote": "ワークフローのステップで項目を Automatic のままにした場合に使われる接続です。ステップ側で接続を指定することもできます。",
+	"writingNeeds": "キャプションとクリップのアイデアには AI キーとマシンが必要です(CPU Basic の Hugging Face Space で足ります)。翻訳に必要なのはキーだけです。"
 }

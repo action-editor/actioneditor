@@ -26,7 +26,7 @@ export const WORKFLOW_STAMP_TTL_MS = 24 * 60 * 60_000;
 export const WORKFLOW_MACHINE_PREFIX = "wf-";
 
 type Env = Record<string, string | undefined>;
-type Kind = "key" | "machine";
+type Kind = "key" | "machine" | "save";
 
 function secretOf(env: Env): string | null {
 	const s = env.GHL_WORKFLOW_ACTION_SECRET?.trim();
@@ -161,5 +161,61 @@ export function workflowJobAllowed(
 ): boolean {
 	const target = workflowMachineOf(args, userId, now, env);
 	if (target) return machineInWorkflowTarget(machine.instanceId, target);
+	// A stamp that no longer verifies (24 h passed, the secret changed, someone typed it) is still a
+	// workflow job: no machine takes it, least of all one of this site's. It fails where it waits.
+	if (hasWorkflowMachineArg(args)) return false;
 	return !isWorkflowMachineId(machine.instanceId);
+}
+
+/** The job carries a workflow machine marker at all, signed or not: only that scope's machine may run it. */
+export function hasWorkflowMachineArg(args: unknown): boolean {
+	return !!args && typeof args === "object" && (args as Record<string, unknown>)[WORKFLOW_MACHINE_ARG] !== undefined;
+}
+
+/** Set on a job a workflow started: where the files it makes are saved. */
+export const WORKFLOW_SAVE_ARG = "__workflowSave";
+
+/**
+ * Where a workflow step's files go: the media library of the HighLevel location the workflow
+ * belongs to, or a bucket in the Hugging Face account an agency (`company`) or a location connected
+ * for its workflows. Never this site's shared location or storage: a save that cannot reach its
+ * target fails.
+ */
+export type WorkflowSave = {
+	target: "highlevel" | "huggingface";
+	/** Whose connection writes it. For `highlevel` always the location. */
+	scope: "company" | "location";
+	/** The company id or the location id, by scope. */
+	id: string;
+	/** The location the workflow ran in. */
+	location: string;
+};
+
+const SAVE_FIELDS = ["target", "scope", "id", "location"] as const;
+
+/** The argument that tells a job where to save; null without a workflow secret. */
+export function workflowSaveArgs(save: WorkflowSave, userId: string, now = Date.now(), env: Env = process.env): Record<string, unknown> | null {
+	const stamp = signWorkflowStamp("save", { target: save.target, scope: save.scope, id: save.id, location: save.location }, userId, now, env);
+	return stamp ? { [WORKFLOW_SAVE_ARG]: stamp } : null;
+}
+
+/** A raw save stamp (as a job's arguments or an upload request carries it), when it verifies for this user. */
+export function verifyWorkflowSave(raw: unknown, userId: string | null | undefined, now = Date.now(), env: Env = process.env): WorkflowSave | null {
+	const f = verifyWorkflowStamp("save", raw, SAVE_FIELDS, userId, now, env);
+	if (!f) return null;
+	if (f.target !== "highlevel" && f.target !== "huggingface") return null;
+	if (f.scope !== "company" && f.scope !== "location") return null;
+	if (f.target === "highlevel" && (f.scope !== "location" || f.id !== f.location)) return null;
+	return { target: f.target, scope: f.scope, id: f.id, location: f.location };
+}
+
+/** Where a job's files are saved, when its stamp verifies for the job's user. */
+export function workflowSaveOf(args: unknown, userId: string | null | undefined, now = Date.now(), env: Env = process.env): WorkflowSave | null {
+	if (!args || typeof args !== "object") return null;
+	return verifyWorkflowSave((args as Record<string, unknown>)[WORKFLOW_SAVE_ARG], userId, now, env);
+}
+
+/** The job carries a save marker at all, signed or not: its files go to that target or nowhere. */
+export function hasWorkflowSaveArg(args: unknown): boolean {
+	return !!args && typeof args === "object" && (args as Record<string, unknown>)[WORKFLOW_SAVE_ARG] !== undefined;
 }

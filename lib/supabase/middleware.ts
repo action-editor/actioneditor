@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { AppResponse, type AppRequest } from "@/src/web/http";
 import { CROSS_SITE_REFUSAL, crossSiteVerdict } from "@/lib/auth/cross-site-guard";
 import { BOX_SESSION_REFUSAL, boxSessionVerdict } from "@/lib/auth/person-session";
+import { WORKFLOW_MACHINE_REFUSAL, workflowMachineVerdict } from "@/lib/auth/workflow-machine-session";
 import { clearRevokedSessionCookie, dropRevokedSessionCookie } from "@/lib/auth/session-revocation";
 import { applySecurityHeaders } from "@/lib/site/security-headers";
 
@@ -20,6 +21,11 @@ export async function updateSession(request: AppRequest): Promise<AppResponse> {
 	// Here for the same reason: every route, both builds, before any early return.
 	if (boxSessionVerdict(request).refuse) {
 		return AppResponse.json(BOX_SESSION_REFUSAL, { status: 403 });
+	}
+	// A HighLevel workflow machine's page asking for an upload that takes no save stamp:
+	// its files go where the step's stamp says, or nowhere (lib/auth/workflow-machine-session.ts).
+	if (workflowMachineVerdict(request).refuse) {
+		return AppResponse.json(WORKFLOW_MACHINE_REFUSAL, { status: 403 });
 	}
 	// Sign out everywhere (lib/auth/session-revocation.ts): a session cookie
 	// signed before its account's `sessions_valid_after` is taken off this

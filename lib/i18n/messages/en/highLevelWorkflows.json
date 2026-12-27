@@ -47,7 +47,7 @@
 	"kind_media": "AI images and video",
 	"noBackend": "No backend",
 	"noWorkActions": "Get account status, Approve or reject and Publish or schedule need no backend.",
-	"comingSoon": "Writing runs on your AI key; voice, renders, transcription, AI images and video on your Hugging Face, Clore or SaladCloud. Pipelines are being added; until then actions that need them take Limit reached and nothing runs.",
+	"comingSoon": "Translation runs on your AI key alone; captions and clip ideas also need a machine; voice, renders, transcription, AI images and video on your Hugging Face, Clore or SaladCloud. Pipelines are being added; until then actions that need them take Limit reached and nothing runs.",
 	"needsReconnect": "connect again",
 	"unchecked": "checked on first use",
 	"remove": "Remove",
@@ -80,5 +80,17 @@
 	"poolMediaOff": "AI images and video: off on these machines",
 	"spaceLink": "your Space",
 	"keysMoved": "Add, share or remove the keys these run on under Keys, above.",
-	"keysLink": "Go to Keys"
+	"keysLink": "Go to Keys",
+	"payerHeading": "Who pays for workflow runs",
+	"payerAgencyNow": "This location's workflows can run on the agency's connections as well as its own.",
+	"payerLocationNow": "This location's workflows run only on connections made for this location. The agency's are not used.",
+	"payerAllLabel": "All locations (default)",
+	"payerOptAgency": "Agency pays",
+	"payerOptEach": "Each sub-account pays",
+	"payerOptFollow": "Follow the default",
+	"payerOptLocation": "Sub-account pays",
+	"payerAdminOnly": "Only an agency admin can change this.",
+	"payerAgencyRowUnused": "Not used for this location: the agency bills sub-accounts",
+	"autoNote": "This is what a workflow step uses when its fields are left on Automatic. A step can also name a connection itself.",
+	"writingNeeds": "Captions and clip ideas need an AI key and a machine (a Hugging Face Space on CPU Basic is enough). Translation needs only the key."
 }

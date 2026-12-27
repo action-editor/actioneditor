@@ -27,6 +27,7 @@ import { EDITOR_VISION_STAMP, EDITOR_VISION_STAMP_AT } from "./editor-vision-fal
 import { isOwnMachineJob } from "./own-machine-index";
 import { isOwnMachineLanguageJob } from "./own-machine-language";
 import { isOwnMachineStudioJob } from "./own-machine-studio";
+import { hasWorkflowMachineArg } from "./workflow-stamp";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import {
 	holdArgs,
@@ -155,18 +156,21 @@ export async function holdForOwnCloud(
 	opts: { userId: string; tool: string; args: Record<string, unknown>; on?: string | null },
 	now = Date.now(),
 ): Promise<{ args: Record<string, unknown>; host: OwnCloudHost; up: boolean; kind: RunnerKind } | null> {
+	// A HighLevel workflow's job runs on its agency's or location's own machines only, never the
+	// linked person's: its stamp refuses this machine, and a pin here would keep the job from the
+	// scope's pool. Not held on a first try, a retry or a put-back.
+	if (hasWorkflowMachineArg(opts.args) || hasWorkflowKeyArg(opts.args)) return null;
 	const picked = await pickConnection(supabase, opts.userId, now, opts.on);
 	if (!picked) return null;
 	const kind = ownCloudRunnerKind(picked.conn, picked.machine);
-	// Clip ideas or social copy on a HighLevel workflow's key, or on the person's own key, need
-	// only an editor page: the key answers through a one-job pass, so a CPU Space's light tier
-	// runs them too (scheduler.ts). The Space is the person's own: it takes nobody else's jobs.
+	// Clip ideas or social copy on the person's own key need only an editor page: the key answers
+	// through a one-job pass, so a CPU Space's light tier runs them too (scheduler.ts). The Space
+	// is the person's own: it takes nobody else's jobs.
 	const keyedPage =
 		(opts.tool === "clip_generate_ideas" || opts.tool === "generate_social_meta") &&
 		(kind === "box_chrome" || kind === "box_chrome_light") &&
-		(hasWorkflowKeyArg(opts.args) ||
-			// Sent here to answer with the page's own model (own-machine-language.ts).
-			isOwnMachineLanguageJob(opts.tool, opts.args) ||
+		// Sent here to answer with the page's own model (own-machine-language.ts).
+		(isOwnMachineLanguageJob(opts.tool, opts.args) ||
 			(kind === "box_chrome_light" && (await ownKeyAnswersTool(supabase as never, opts.userId, opts.tool))));
 	// A transcript on a person's own light Space: its page loads Whisper as a tab does, so the
 	// CPU tier runs it (scheduler.ts ownLightTakesTranscript), for its owner only.

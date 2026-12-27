@@ -35,3 +35,4 @@ export { fileInTreeThroughIndex, folderInTreeThroughIndex, locationFolderScope, 
 export { fillLedgerSizesFromCdn, sharedGhlUsersToSync, syncSharedGhlLedgerForUser } from "./shared-ledger-sync";
 export { highLevelCopyFields, uploadForUserByUrl } from "./url-copy";
 export { type GhlUploadReceipt, readGhlUploadReceipt } from "./upload-relay";
+export { resolveGhlUploadHandoff, uploadToGhlMediaLibrary, workflowUploadPlace } from "./media-upload";

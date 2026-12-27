@@ -2,10 +2,13 @@
  * A HighLevel workflow step calling one of our actions. Server only.
  *
  * Every action runs as an account through the same tool calls a person or an
- * agent makes (lib/mcp/invoke-core.ts), so the plan's checks, credits and the
- * rules for where work runs are the ones that always apply. A run is recorded
- * in ghl_workflow_runs whatever its outcome; it counts against the location's
- * limits unless a limit or the plan refused it.
+ * agent makes (lib/mcp/invoke-core.ts), but never at this site's cost: its
+ * work runs only on backends the location or its agency connected (which of
+ * the two the agency decides, policy.ts; which one a step may name, runOn and
+ * aiKey), and its files are saved in the location's own HighLevel media library
+ * or a Hugging Face bucket of theirs (saveTo). No plan, credit or trial is
+ * spent. A run is recorded in ghl_workflow_runs whatever its outcome; it counts
+ * against the location's limits unless a limit refused it.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -14,10 +17,23 @@ import { getEntitlements } from "@/lib/plan/entitlements-read";
 import { getStorageUsage } from "@/lib/storage/usage";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
-import { workflowMachineArgs, workflowMachineId, workflowPoolId } from "@/lib/fleet/workflow-stamp";
+import { type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
 import { type WorkflowKeyRef, workflowKeyArgs, workflowKeyNote } from "@/lib/llm/own-keys/job-tools";
 import { backendSecret, completeWithWorkflowKey, forwardToSite, loadBackendRows, workflowKeyLabel } from "./backend-store";
-import { actionNeeds, type BackendRow, forwardingSite, type KindPick, pickBackends, toolKinds } from "./backends";
+import {
+	actionNeeds,
+	type BackendRow,
+	choiceLabel,
+	forwardingSite,
+	type KindPick,
+	parseBackendChoice,
+	payerRows,
+	pickBackends,
+	type Payer,
+	type StepChoice,
+	toolKinds,
+} from "./backends";
+import { loadPayer } from "./policy";
 import { actionDef } from "./catalog";
 import { resumeUrl } from "./fire";
 import {
@@ -167,33 +183,40 @@ export async function performAction(
 		workflowMachines?: Partial<Record<"voice" | "render" | "media", string>>;
 		/** run_saved_call: the saved call's own tool, whose kinds its stamps follow. */
 		savedTool?: string | null;
+		/** Where the step's files are saved (workflowSaveArgs): on every tool call, so none falls to the account's own rules. */
+		saveArgs?: Record<string, unknown> | null;
 	},
 ): Promise<{ outcome: StepOutcome; fields: Record<string, unknown> }> {
-	const { supabase, invoke } = deps;
+	const { supabase } = deps;
+	const saveArgs = deps.saveArgs ?? {};
+	const invoke: Invoke = (user, call, opts) => deps.invoke(user, { ...call, args: { ...(call.args ?? {}), ...saveArgs } }, opts);
 	const wk = deps.workflowKey ?? null;
 	const wm = deps.workflowMachine ?? null;
-	// Signed stamps (lib/fleet/workflow-stamp.ts): a writing job is answered through the scope's key
-	// (a one-job pass) in an editor page: the scope's own editor machine when it has one (its Space or
-	// its Clore/Salad editor pool, the same one its renders use), else the person's own Space, else
-	// one of our boxes (W7). A voice or render job is taken by the scope's machine only. Never a tab.
+	// Signed stamps (lib/fleet/workflow-stamp.ts). Writing is answered through the scope's key (a
+	// one-job pass); when it runs in an editor page, that page is on the scope's own editor machine
+	// (its Space or its Clore/Salad editor pool, the one its renders use). A voice, render or media job
+	// is taken by the scope's machine only. Never a tab, never one of this site's boxes: a tool that
+	// needs work and has nowhere of the scope's to do it stops here.
+	const off = () => new Error("HighLevel workflows are off on this site (no workflow secret).");
 	const keyed = (tool: string): Record<string, unknown> => {
 		const kinds = toolKinds(tool === "scheduled_call" && deps.savedTool ? deps.savedTool : tool) ?? [];
-		if (wk && kinds.includes("writing")) {
-			const stamp = workflowKeyArgs(wk, userId);
-			if (!stamp) throw new Error("HighLevel workflows are off on this site (no workflow secret).");
-			const editor = deps.workflowMachines?.render ?? wm;
-			if (!editor) return stamp;
-			const machine = workflowMachineArgs(editor, userId);
-			if (!machine) throw new Error("HighLevel workflows are off on this site (no workflow secret).");
-			return { ...machine, ...stamp };
-		}
-		const target = (["voice", "render", "media"] as const).map((k) => (kinds.includes(k) ? (deps.workflowMachines?.[k] ?? wm) : null)).find(Boolean);
-		if (target) {
+		if (kinds.length === 0) return {};
+		const machineKind = (["voice", "render", "media"] as const).find((k) => kinds.includes(k));
+		const target = machineKind ? (deps.workflowMachines?.[machineKind] ?? wm) : null;
+		let out: Record<string, unknown> = {};
+		if (machineKind) {
+			if (!target) throw new Error("This step has no machine of the location's or its agency's to run on. Nothing was run.");
 			const stamp = workflowMachineArgs(target, userId);
-			if (!stamp) throw new Error("HighLevel workflows are off on this site (no workflow secret).");
-			return stamp;
+			if (!stamp) throw off();
+			out = stamp;
 		}
-		return {};
+		if (kinds.includes("writing")) {
+			if (!wk) throw new Error("This step has no AI key of the location's or its agency's to write with. Nothing was run.");
+			const stamp = workflowKeyArgs(wk, userId);
+			if (!stamp) throw off();
+			out = { ...out, ...stamp };
+		}
+		return out;
 	};
 	if (key === "account_status") {
 		return { outcome: { kind: "done", result: null }, fields: await accountStatus(supabase, userId) };
@@ -357,11 +380,41 @@ async function forwardToScopeSite(
 	body: unknown,
 	companyId: string | null,
 	locationId: string,
+	scope: "company" | "location",
 ): Promise<ActionHttpResult> {
-	const site = await backendSecret(supabase, companyId, locationId, "site").catch(() => null);
+	const site = await backendSecret(supabase, companyId, locationId, "site", scope).catch(() => null);
 	if (!site) return { status: 200, body: answer("failed", {}, "Your Action Editor site could not be read; connect it again.") };
 	const out = await forwardToSite(site, key, body);
 	return { status: out.status, body: out.body as ActionAnswer };
+}
+
+/**
+ * Where a step's files are saved, from its Where to save field: the media library of the location
+ * the workflow belongs to (the default, and what a workflow saved before the field existed gets),
+ * or a bucket in the Hugging Face account the location or its agency connected for workflows.
+ * `rows` are the ones the location may use (after payerRows).
+ */
+export function saveTarget(
+	value: unknown,
+	rows: readonly BackendRow[],
+	companyId: string | null,
+	locationId: string,
+): { save: WorkflowSave } | { refusal: string } {
+	const raw = text(typeof value === "object" && value ? (value as { value?: unknown }).value : value).toLowerCase();
+	if (!raw || raw === "auto" || raw === "highlevel") return { save: { target: "highlevel", scope: "location", id: locationId, location: locationId } };
+	const parsed = parseBackendChoice(raw);
+	if (!parsed || parsed === "invalid" || parsed.provider !== "huggingface") {
+		return { refusal: "This step's Where to save choice was not understood. Open the step and choose again. Nothing was run." };
+	}
+	const row = rows.find((r) => r.scope === parsed.scope && r.provider === "huggingface");
+	const id = parsed.scope === "company" ? companyId : locationId;
+	if (!row || !id) {
+		return { refusal: `${choiceLabel(parsed, "bucket")}, chosen in this step, is not there: Hugging Face is not connected for this location's workflows. Connect it under Workflows in Action Editor's HighLevel settings, or choose another place in the step. Nothing was run.` };
+	}
+	if (row.status === "needs_reconnect") {
+		return { refusal: `${choiceLabel(parsed, "bucket")}, chosen in this step, cannot be written: Hugging Face needs connecting again in Action Editor's HighLevel settings. Nothing was run.` };
+	}
+	return { save: { target: "huggingface", scope: parsed.scope, id, location: locationId } };
 }
 
 /** One action call from HighLevel, already authenticated by its secret header. */
@@ -375,6 +428,8 @@ export async function handleActionCall(
 		locations?: (ids: string[]) => Promise<Map<string, LocationAccounts>>;
 		/** The scope's connected backends (backend-store.ts loadBackendRows by default). */
 		backends?: (companyId: string | null, locationId: string) => Promise<BackendRow[]>;
+		/** Who pays at this location (policy.ts loadPayer by default). */
+		payer?: (companyId: string | null, locationId: string) => Promise<Payer>;
 		/** Send the call to the scope's own Action Editor site (W6). */
 		forward?: (companyId: string | null, locationId: string) => Promise<ActionHttpResult>;
 		/** This call was forwarded here by another site: never forward it again. */
@@ -411,9 +466,19 @@ export async function handleActionCall(
 	} catch (e) {
 		console.warn("[highlevel-workflows] backends not read:", e instanceof Error ? e.message : e);
 	}
+	// Who pays: the agency lets the location run on the agency's backends, or only on its own.
+	// Unread, nothing runs: a guess could put a sub-account's work on the agency's bill.
+	try {
+		const payer = await (deps.payer ?? (async (c, l) => (await loadPayer(supabase, c, l)).effective))(location.companyId, call.locationId);
+		rows = payerRows(rows, payer);
+	} catch (e) {
+		console.warn("[highlevel-workflows] payer not read:", e instanceof Error ? e.message : e);
+		return { status: 200, body: answer("failed", {}, "Action Editor could not read who pays for this location's workflows. Try again in a minute. Nothing was run.") };
+	}
 	// W6: a scope with its own Action Editor site runs every action there.
-	if (!deps.forwarded && forwardingSite(rows)) {
-		const out = await (deps.forward ?? ((c, l) => forwardToScopeSite(supabase, key, body, c, l)))(location.companyId, call.locationId);
+	const site = deps.forwarded ? null : forwardingSite(rows);
+	if (site) {
+		const out = await (deps.forward ?? ((c, l) => forwardToScopeSite(supabase, key, body, c, l, site.scope)))(location.companyId, call.locationId);
 		const branch = (out.body as { branchId?: unknown }).branchId;
 		await record(supabase, {
 			kind: "action",
@@ -463,7 +528,24 @@ export async function handleActionCall(
 		await record(supabase, { ...base, status: "failed", error: needs.refused });
 		return { status: 200, body: answer("failed", {}, needs.refused) };
 	}
-	const picked = pickBackends(needs.kinds, rows, deps.runnable);
+	// What the step itself named (runOn, aiKey, saveTo). A value that names nothing is refused, not
+	// read as Automatic: the person meant one backend, and another could move the cost.
+	const choice: StepChoice = {};
+	for (const [field, slot] of [["aiKey", "key"], ["runOn", "machine"]] as const) {
+		const parsed = parseBackendChoice(call.data[field]);
+		if (parsed === "invalid") {
+			const reason = `This step's ${slot === "key" ? "AI key" : "Where it runs"} choice was not understood. Open the step and choose again. Nothing was run.`;
+			await record(supabase, { ...base, status: "failed", error: reason });
+			return { status: 200, body: answer("failed", {}, reason) };
+		}
+		choice[slot] = parsed;
+	}
+	const saved = saveTarget(call.data.saveTo, rows, location.companyId, call.locationId);
+	if ("refusal" in saved) {
+		await record(supabase, { ...base, status: "limit", error: saved.refusal });
+		return { status: 200, body: answer("limit_reached", {}, saved.refusal) };
+	}
+	const picked = pickBackends(needs.kinds, rows, deps.runnable, choice);
 	if ("refusal" in picked || needs.notYet) {
 		// "Not in this build" first: connecting a backend would not make it run.
 		const refusal = needs.notYet ?? (picked as { refusal: string }).refusal;
@@ -487,13 +569,9 @@ export async function handleActionCall(
 			else if (p.provider === "clore" || p.provider === "salad") workflowMachines[p.kind] = workflowPoolId(p.provider, p.kind === "media" ? "media" : "editor", p.scope, id);
 		};
 		for (const p of picked.picks) machineFor(p);
-		// Writing runs in an editor page (W7): the scope's own editor machine when it has one, the same
-		// one its renders use, even for a step that needs no render. Optional: without one it goes on.
-		if (workflowKey && !workflowMachines.render) {
-			const editor = pickBackends(["render"], rows, deps.runnable);
-			if ("picks" in editor) for (const p of editor.picks) machineFor(p);
-		}
-		performed = await performAction(key, call.data, userId, { supabase, invoke, workflowKey, translate: deps.translate, workflowMachines, savedTool });
+		const saveArgs = workflowSaveArgs(saved.save, userId);
+		if (!saveArgs) throw new Error("HighLevel workflows are off on this site (no workflow secret).");
+		performed = await performAction(key, call.data, userId, { supabase, invoke, workflowKey, translate: deps.translate, workflowMachines, savedTool, saveArgs });
 	} catch (e) {
 		const reason = e instanceof ActionInputError ? e.message : e instanceof Error ? e.message : "The action failed.";
 		await record(supabase, { ...base, status: "failed", error: reason });

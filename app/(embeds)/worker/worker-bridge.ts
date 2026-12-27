@@ -254,14 +254,17 @@ export function installWorkerBridge({
 
 		async runTool(tool, args) {
 			const handler = await relayHandler(tool);
-			return handler(args, () => {});
+			const { withJobSave } = await import("@/lib/storage/workflow-save-context");
+			return withJobSave(args, async () => handler(args, () => {}));
 		},
 
 		async runJob(job) {
 			const handler = await relayHandler(job.tool);
 			const { withRelayJob } = await import("@/packages/actioneditor-editor/services/relay-job-context");
 			const { withActiveRelayJob } = await import("@/packages/actioneditor-editor/services/mcp-relay-client");
-			const { withJobKey, workflowJobWithoutKey } = await import("@/lib/llm/own-keys/job-key");
+			const { workflowJobWithoutKey } = await import("@/lib/llm/own-keys/job-key");
+			const { withJobKeyRoute } = await import("@/lib/browser-ai/own-key-route");
+			const { withJobSave } = await import("@/lib/storage/workflow-save-context");
 			// A HighLevel workflow's job runs only through its key's pass; without one it fails (W2).
 			const keyless = workflowJobWithoutKey(job.args ?? {}, job.ownKey ?? null);
 			if (keyless) throw new Error(keyless);
@@ -309,9 +312,10 @@ export function installWorkerBridge({
 				});
 				report({ phase: "model", message: "Loading the 4B language model on this machine's processor (about 2.7 GB the first time)…" });
 			}
-			const run = () => withRelayJob(job.jobId, () => withJobKey(job.ownKey ?? null, () => handler(job.args ?? {}, report, stop.signal)));
+			const run = () => withRelayJob(job.jobId, () => withJobKeyRoute(job.ownKey ?? null, () => handler(job.args ?? {}, report, stop.signal)));
 			try {
-				return await withActiveRelayJob(run);
+				// A HighLevel workflow job's save stamp rides on this page's uploads while its handler runs (lib/storage/workflow-save.ts).
+				return await withActiveRelayJob(() => withJobSave(job.args, run));
 			} finally {
 				restore();
 				running.delete(job.jobId);

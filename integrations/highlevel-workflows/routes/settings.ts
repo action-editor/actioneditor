@@ -2,13 +2,15 @@ import type { AppRequest } from "@/src/web/http";
 import { HIGHLEVEL_SSO_HEADER } from "@/lib/ghl/active-user";
 import { getInternalUserForGhl } from "@/lib/ghl/shotstack-auth";
 import { verifyGhlSsoFrom } from "@/lib/ghl/sso-attempts";
-import { listWorkflowKeyModels, loadWorkflowSettings, saveWorkflowBackend, saveWorkflowKeyModel, saveWorkflowLimit, saveWorkflowPool } from "../settings";
+import { listWorkflowKeyModels, loadWorkflowSettings, saveWorkflowBackend, saveWorkflowKeyModel, saveWorkflowLimit, saveWorkflowPayer, saveWorkflowPool } from "../settings";
 
 /**
  * GET /api/highlevel-workflows/settings?locationId=…&companyId=…
  * PUT the same, body { scope: "location" | "company", userEmail?, monthlyRuns: number | null }
  * PUT the same, body { scope, backend: { provider, values: {…} | null } }: connect or remove a backend
  * PUT the same, body { scope, pool: { provider, values: { keep, max, cap } } }: size a Clore or SaladCloud pool
+ * PUT the same, body { scope, payer: "agency" | "location" | null }: who pays for workflow runs (agency admins only);
+ *     scope "company" is the agency's default, "location" this location alone, null removes the rule
  * PUT the same, body { scope, model: { provider, job, model | null } }: the model an AI key writes one kind of job with
  * GET  …&models=<provider>&scope=location|company → { models }: what that scope's AI key can use (editors only)
  *
@@ -51,6 +53,7 @@ export async function PUT(request: AppRequest) {
 		backend?: { provider?: unknown; values?: unknown };
 		pool?: { provider?: unknown; values?: unknown };
 		model?: { provider?: unknown; job?: unknown; model?: unknown };
+		payer?: unknown;
 	};
 	try {
 		body = await request.json();
@@ -58,6 +61,13 @@ export async function PUT(request: AppRequest) {
 		return Response.json({ error: "Invalid JSON" }, { status: 400 });
 	}
 	const scope = body.scope === "company" ? "company" : "location";
+	if ("payer" in body) {
+		const payer = body.payer === "agency" || body.payer === "location" ? body.payer : body.payer === null ? null : undefined;
+		if (payer === undefined) return Response.json({ error: "Choose the agency or the sub-account." }, { status: 400 });
+		const error = await saveWorkflowPayer(ctx.locationId, ctx.sso, { scope, payer }, ctx.userId);
+		if (error) return Response.json({ error }, { status: 403 });
+		return Response.json(await loadWorkflowSettings(ctx.locationId, ctx.sso));
+	}
 	if (body.model && typeof body.model === "object") {
 		const m = body.model;
 		const error = await saveWorkflowKeyModel(ctx.locationId, ctx.sso, {

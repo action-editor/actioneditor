@@ -1,6 +1,7 @@
 import { priorVisionWaits, VISION_WAITS_ARG } from "@/lib/fleet/vision-wait";
 import { withStoreAccount } from "@/lib/source/store/account";
 import { after, type AppRequest } from "@/src/web/http";
+import { WorkflowSaveError } from "@/lib/storage/workflow-save";
 import {
 	mergeWorkerJobProgress,
 	stepAtFor,
@@ -381,6 +382,8 @@ export async function PATCH(req: AppRequest) {
 		);
 		if (settled) update.progress = settled;
 	}
+	/** Set when a HighLevel workflow job's file could not be kept where its save stamp says: the job fails with this. */
+	let workflowSaveFailure: string | null = null;
 	if (body.status === "done" && body.result != null) {
 		if (row?.tool && generatedPersistSpec(row.tool)) {
 			try {
@@ -396,10 +399,20 @@ export async function PATCH(req: AppRequest) {
 				});
 			} catch (e) {
 				const warning = e instanceof Error ? e.message : String(e);
-				update.result =
-					body.result && typeof body.result === "object" && !Array.isArray(body.result)
-						? { ...(body.result as Record<string, unknown>), storageWarning: warning }
-						: body.result;
+				if (e instanceof WorkflowSaveError) {
+					// A HighLevel workflow's file that is not in its stamp's place: the step failed, and
+					// the row says so (lib/storage/workflow-save.ts). The machine did its work: its own
+					// outcome below stays a success.
+					workflowSaveFailure = warning;
+					update.status = "error";
+					update.error = warning;
+					update.result = { ok: false, error: warning };
+				} else {
+					update.result =
+						body.result && typeof body.result === "object" && !Array.isArray(body.result)
+							? { ...(body.result as Record<string, unknown>), storageWarning: warning }
+							: body.result;
+				}
 			}
 		}
 		if (row?.tool && isMeshGenerateTool(String(row.tool))) {
@@ -484,9 +497,9 @@ export async function PATCH(req: AppRequest) {
 			jobId: body.jobId,
 			owner: caller,
 			epoch: finishEpoch,
-			status: body.status === "error" ? "error" : "done",
+			status: body.status === "error" || workflowSaveFailure ? "error" : "done",
 			result: fields.result,
-			error: typeof body.error === "string" ? body.error : null,
+			error: workflowSaveFailure ?? (typeof body.error === "string" ? body.error : null),
 			durationMs: leaseDurationMs(body.duration_ms),
 		});
 		if ("error" in finished || finished.state !== "ok") await discardJobResult(supabase, stored?.ref);

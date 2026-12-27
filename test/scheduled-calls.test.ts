@@ -292,7 +292,7 @@ test("run_now from a HighLevel workflow: its signed stamps go on this run only, 
 	// The tool hands on only the two workflow stamps (each checked where it is used), nothing else of the caller's.
 	const fs = await import("node:fs");
 	const src = fs.readFileSync(new URL("../lib/mcp/tools/schedule.ts", import.meta.url), "utf8");
-	assert.match(src, /for \(const key of \["__workflowKey", "__workflowMachine"\]\) if \(args\[key\] !== undefined\) stamps\[key\] = args\[key\];/);
+	assert.match(src, /for \(const key of \["__workflowKey", "__workflowMachine", "__workflowSave"\]\) if \(args\[key\] !== undefined\) stamps\[key\] = args\[key\];/);
 });
 
 test("a call more than a day late is marked missed, not made; one less late still runs", async () => {
