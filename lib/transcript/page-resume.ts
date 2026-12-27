@@ -146,16 +146,49 @@ export function resumeStartChunk(opts: {
 /** Words of an unfinished run arrived this lately: another machine or tab is still on it. A chunk on a processor alone can take minutes. */
 export const STILL_GROWING_MS = 5 * 60_000;
 
+/** A row written this lately, as it is first read, is taken to be another machine's work in hand. */
+export const FRESH_ROW_MS = 3 * 60_000;
+
+const stoppedKey = (provider: string, fileId: string) => `ae.transcribe-stopped:${provider}:${fileId}`;
+
+/** A run was stopped in this browser with this many chunks saved: until the row says more, nobody is on it. */
+export function noteStoppedHere(provider: string, fileId: string, chunksDone: number | null): void {
+	try {
+		if (chunksDone == null) localStorage.removeItem(stoppedKey(provider, fileId));
+		else localStorage.setItem(stoppedKey(provider, fileId), String(chunksDone));
+	} catch {
+		// No storage (a private window): Resume waits until the row has been quiet for a while.
+	}
+}
+
+/** Whether the row stands where a run stopped in this browser left it. */
+export function stoppedHere(provider: string, fileId: string, chunksDone: number | null | undefined): boolean {
+	try {
+		const at = localStorage.getItem(stoppedKey(provider, fileId));
+		return at != null && at === String(Number(chunksDone) || 0);
+	} catch {
+		return false;
+	}
+}
+
 /** What the previewer remembers between two reads of a file's row. */
 export type TranscriptGrowth = { words: number; at: number };
 
 /**
  * Words saved by a run that has not finished, as the previewer reads a row: how
- * far it got, and whether more are still arriving. The first read of a row
- * cannot tell, so it says no; the next one with more words says yes.
+ * far it got, and whether more are still arriving: the row was written lately
+ * (`ageMs`, on the server's clock) or grew since the last read. A row a run
+ * stopped here left (`stopped`) is nobody's until it grows.
  */
 export function readUnfinished(
-	row: { status: string; words: number; chunksDone?: number | null; chunksTotal?: number | null },
+	row: {
+		status: string;
+		words: number;
+		chunksDone?: number | null;
+		chunksTotal?: number | null;
+		ageMs?: number | null;
+		stopped?: boolean;
+	},
 	was: TranscriptGrowth | null,
 	now: number,
 ): { unfinished: { done: number; total: number; growing: boolean } | null; growth: TranscriptGrowth | null } {
@@ -168,7 +201,10 @@ export function readUnfinished(
 		unfinished: {
 			done: Number(row.chunksDone) || 0,
 			total: Number(row.chunksTotal) || 0,
-			growing: row.status === "processing" && now - at < STILL_GROWING_MS,
+			growing:
+				row.status === "processing" &&
+				!row.stopped &&
+				(now - at < STILL_GROWING_MS || (row.ageMs != null && row.ageMs < FRESH_ROW_MS)),
 		},
 		growth,
 	};

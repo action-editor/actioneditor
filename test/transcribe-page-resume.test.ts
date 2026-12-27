@@ -11,13 +11,16 @@ import { test } from "node:test";
 import { mergeTranscriptParts, transcribeMediaUrl, transcribeMultiPart } from "../lib/transcript/browser";
 import {
 	PARTS_RESUME_MARK,
+	FRESH_ROW_MS,
 	loadSavedTranscribeResume,
 	localTranscribeResume,
+	noteStoppedHere,
 	pageTranscribeResume,
 	readUnfinished,
 	resumeMarks,
 	resumeStartChunk,
 	STILL_GROWING_MS,
+	stoppedHere,
 } from "../lib/transcript/page-resume";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
@@ -354,4 +357,30 @@ test("the previewer's button saves as it goes, carries on from there, and never 
 	const dialog = read("packages/actioneditor-editor/editor/SourceFilePreviewDialog.tsx");
 	assert.match(dialog, /: !unfinished && \(words\.length > 0 \|\| !!fallbackText\);/);
 	assert.match(dialog, /rowControl=\{sequenceTranscribing \? null : rowTranscribe\}/);
+});
+
+test("a row another machine wrote lately offers no Resume, one stopped in this browser does", () => {
+	const row = { status: "processing", words: 40, chunksDone: 2, chunksTotal: 5 };
+	assert.equal(readUnfinished({ ...row, ageMs: 20_000 }, null, 1_000_000).unfinished?.growing, true, "told at the first read");
+	assert.equal(readUnfinished({ ...row, ageMs: FRESH_ROW_MS }, null, 1_000_000).unfinished?.growing, false, "left long ago");
+	assert.equal(readUnfinished({ ...row, ageMs: 20_000, stopped: true }, null, 1_000_000).unfinished?.growing, false);
+	const g = globalThis as { localStorage?: unknown };
+	const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+	const kept = new Map<string, string>();
+	Object.defineProperty(g, "localStorage", {
+		configurable: true,
+		value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) },
+	});
+	try {
+		assert.equal(stoppedHere("GHL", "f1", 2), false);
+		noteStoppedHere("GHL", "f1", 2);
+		assert.equal(stoppedHere("GHL", "f1", 2), true);
+		assert.equal(stoppedHere("GHL", "f1", 3), false, "another machine has carried on");
+		assert.equal(stoppedHere("GHL", "f2", 2), false);
+		noteStoppedHere("GHL", "f1", null);
+		assert.equal(stoppedHere("GHL", "f1", 2), false);
+	} finally {
+		if (had) Object.defineProperty(globalThis, "localStorage", had);
+		else Reflect.deleteProperty(g, "localStorage");
+	}
 });

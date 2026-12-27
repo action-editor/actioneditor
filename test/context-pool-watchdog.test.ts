@@ -119,7 +119,7 @@ test("on a person's own machine every silent page gets the long allowance", asyn
 	// The owner's CPU Space, 2026-12-24: a page took a waiting job and went
 	// silent before any read said "one job" (a page just opened, and one that
 	// had sat idle for minutes); two missed pings closed it a minute into the
-	// transcription, nine attempts in ten.
+	// transcription, about eight attempts in eleven.
 	const before = process.env.OWN_CLOUD_HOST;
 	process.env.OWN_CLOUD_HOST = "hf_space";
 	try {

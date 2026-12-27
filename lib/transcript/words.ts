@@ -58,6 +58,9 @@ export const SAME_WORD_SEC = 1;
 /** A piece's first words, up to this far into its audio, may be timed late together (they open mid-speech). */
 const LATE_ZONE_SEC = 3.5;
 
+/** A piece's first word this close to the start of its audio was put there by Whisper, not heard there. */
+const OPENING_SEC = 0.3;
+
 /** A pair whose two copies start this close agrees: the pieces' clocks meet there. */
 const AGREE_SEC = 0.12;
 
@@ -294,6 +297,30 @@ function alignCopies(a: readonly TimedWord[], b: readonly TimedWord[]): Array<[n
 }
 
 /**
+ * The pairs, with the later piece's opening word added. A piece that opens in
+ * a pause puts its first word at the start of its audio, however long before
+ * the word was said, so that copy can be further off than SAME_WORD_SEC ("And"
+ * at 50.02 for one said at 51.06: it stood twice). It pairs with the earlier
+ * piece's copy when that is the first word the earlier piece heard from there
+ * on, and the words right after both copies are a pair already.
+ */
+function pairOpening(
+	pairs: Array<[number, number]>,
+	a: readonly TimedWord[],
+	b: readonly TimedWord[],
+	start: number,
+): Array<[number, number]> {
+	const first = pairs[0];
+	if (!first || first[1] !== 1 || first[0] < 1) return pairs;
+	const i = first[0] - 1;
+	const late = a[i].start - b[0].start;
+	const opens = b[0].start <= start + OPENING_SEC && late > 0 && late <= LATE_ZONE_SEC;
+	const pause = i === 0 || a[i - 1].start < start;
+	const key = wordKey(b[0].text);
+	return opens && pause && key !== "" && key === wordKey(a[i].text) ? [[i, 0], ...pairs] : pairs;
+}
+
+/**
  * `kept` (sorted) with each of `spare` (sorted) that does not lie over the
  * sound of a word already there. One pass; the result is sorted. A word let
  * in ends the word before it, and ends where the next one starts, as Whisper
@@ -425,7 +452,7 @@ export function joinTranscriptPieces<T extends TimedWord>(
 	}
 	const split = firstAtOrAfter(B, E + SAME_WORD_SEC);
 	const b = B.slice(0, split);
-	const pairs = alignCopies(a, b);
+	const pairs = pairOpening(alignCopies(a, b), a, b, S);
 	const pairedA = new Set(pairs.map((p) => p[0]));
 	const pairedB = new Set(pairs.map((p) => p[1]));
 	const cut = cutPair(pairs, a, b, S, E);

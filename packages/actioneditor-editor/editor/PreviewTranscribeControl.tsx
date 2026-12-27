@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 import { TranscribeButton, type TranscribeActions, type TranscribeWiring, type TranscriptResult } from "@/components/transcribe-button";
 import type { SourcePart } from "@/lib/bulk-generate/source-parts";
 import { joinCaptionWords } from "@/packages/actioneditor-core/src/text/caption-layout";
-import { loadSavedTranscribeResume, resumeMarks } from "@/lib/transcript/page-resume";
+import { loadSavedTranscribeResume, noteStoppedHere, resumeMarks } from "@/lib/transcript/page-resume";
 import { loadedSttModelId } from "@/lib/transcript/stt-model";
 import { useExportCapabilities } from "@/lib/render/use-export-capabilities";
 import { TranscribeRunOn, useTranscribeMachines } from "../components/RunOnChoice";
@@ -68,6 +68,8 @@ export const PreviewTranscribeControl: React.FC<{
 	const settled = useRef(false);
 	/** This run has put words on the row. A run on the person's own machine never does, and its message stays on the button. */
 	const wrote = useRef(false);
+	/** How many chunks the last save counted. */
+	const savedChunks = useRef(0);
 
 	// On a phone with no machine picked the control is the cloud button below: that is the press.
 	const cloudOnly = phone && !picked;
@@ -120,6 +122,7 @@ export const PreviewTranscribeControl: React.FC<{
 				onChunkComplete={(p) => {
 					if (p.partialWords.length === 0) return;
 					wrote.current = true;
+					savedChunks.current = p.chunksDone;
 					void save({
 						status: "processing",
 						transcript: {
@@ -138,10 +141,14 @@ export const PreviewTranscribeControl: React.FC<{
 					if (busy) {
 						settled.current = false;
 						wrote.current = false;
+						noteStoppedHere(provider, fileId, null);
 					}
 					onRun?.(busy ? "started" : "ended");
 					// Paused: the words so far are read once the last of them is saved. A failure keeps its message on the button.
-					if (!busy && !settled.current && wrote.current) void chain.current.then(() => onRun?.("saved"));
+					if (!busy && !settled.current && wrote.current) {
+						noteStoppedHere(provider, fileId, savedChunks.current);
+						void chain.current.then(() => onRun?.("saved"));
+					}
 				}}
 				onComplete={(transcript: TranscriptResult) => {
 					settled.current = true;

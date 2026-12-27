@@ -525,7 +525,7 @@ export class ContextPool {
 			// always gets the long allowance. Its page takes a job and holds its
 			// thread within seconds, on a CPU machine before any read has said
 			// "one job": on 2026-12-24 the owner's CPU Space closed such a page a
-			// minute into a transcription, nine attempts in ten, both a page just
+			// minute into a transcription, about eight attempts in eleven, both a page just
 			// opened and one that had sat idle. The cost is a page that really
 			// hangs while idle there: it is closed after the long allowance.
 			const limit = missedPingLimit(e.lastActiveCount, config.maxMissedPings, config.maxMissedPingsBusy, {
