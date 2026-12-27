@@ -139,6 +139,21 @@ export function truncateAtWord(text: string, max: number, opts?: { ellipsis?: bo
 	return opts?.ellipsis ? `${cut}…` : cut;
 }
 
+/**
+ * A post's text cut to the limit after its last whole sentence or line, line
+ * breaks kept. At a word when that would leave less than a third of the room.
+ */
+export function truncateAtSentence(text: string, max: number): string {
+	const s = (text ?? "").trim();
+	if (s.length <= max) return s;
+	let cut = 0;
+	for (const m of s.slice(0, max + 1).matchAll(/[.!?…]+[)"'”’\]]*(?=\s|$)|[。！？।]+|(?=\n)/gu)) {
+		const end = m.index + m[0].length;
+		if (end <= max) cut = end;
+	}
+	return cut >= max / 3 ? s.slice(0, cut).trim() : truncateAtWord(s, max);
+}
+
 // ─── Titles ─────────────────────────────────────────────────────────────────
 
 /**

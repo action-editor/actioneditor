@@ -39,6 +39,7 @@ import {
 	scrubRatioMentions,
 	fitTitle,
 	toHashtag,
+	truncateAtSentence,
 	truncateAtWord,
 } from "./copy-text";
 import {
@@ -50,6 +51,7 @@ import {
 } from "../llm/complete-slot";
 import { checkTitleFigures, stripFigures } from "../clip/title-figures";
 import { workflowKeyFailed } from "../llm/own-keys/job-key";
+import { FACTS_GIVEN, withFactsGiven } from "../pipeline/agent/claim-strength";
 
 async function askModel(prompt: string, opts?: LlmCompleteOpts): Promise<string> {
 	// A box job's slot first; in a tab, the account's key while a writing lease
@@ -206,7 +208,8 @@ export interface GenerateSocialMetaOptions {
 	brandCopy?: string;
 	/**
 	 * The pipeline's claim strength line (lib/pipeline/agent/claim-strength.ts)
-	 * for titles and descriptions. Empty (strength 3) = today's prompt.
+	 * for titles and descriptions. Empty = the standard one: every text is told
+	 * to add no claims of its own, whoever asks for it.
 	 */
 	claimTone?: string;
 	/** Auto ask — used as the CTA and appended to captions. */
@@ -360,7 +363,7 @@ async function generateFieldRaw(
 	const hashtagCount = resolveSetting(aiSettings?.hashtagCount, platformOverride?.hashtagCount, accountOverride?.hashtagCount) ?? 10;
 	const includeEmojis = resolveSetting(aiSettings?.includeEmojis, platformOverride?.includeEmojis, accountOverride?.includeEmojis) ?? true;
 	const includeCTA = resolveSetting(aiSettings?.includeCTA, platformOverride?.includeCTA, accountOverride?.includeCTA) ?? true;
-	const minChars = resolveSetting(aiSettings?.minChars, platformOverride?.minChars, accountOverride?.minChars);
+	let minChars = resolveSetting(aiSettings?.minChars, platformOverride?.minChars, accountOverride?.minChars);
 	const maxChars = resolveSetting(aiSettings?.maxChars, platformOverride?.maxChars, accountOverride?.maxChars);
 	const language = resolveSetting(aiSettings?.language, platformOverride?.language, accountOverride?.language);
 
@@ -379,6 +382,8 @@ async function generateFieldRaw(
 			.filter((r) => (r.mode ?? "merge") === "merge")
 			.reduce((n, r) => n + r.text.trim().length + 1, 0);
 		titleLimit = Math.max(20, titleLimit - ruleRoom);
+		// A minimum meant for the post's text, which no title can reach.
+		if (minChars != null && minChars > titleLimit) minChars = undefined;
 	}
 	const titleAsk = isTitleField
 		? `At most ${titleLimit} characters, as one complete phrase or sentence that ends naturally (never trail off).`
@@ -399,8 +404,9 @@ async function generateFieldRaw(
 	const lengthMultiplier = length === "short" ? 0.5 : length === "long" ? 1.5 : 1.0;
 	const style = `${toneDirective} ${languageDirective}${emojiDirective} ${baseStyle}`;
 	// Claim strength (1–5): how strongly titles and descriptions may put
-	// things. Tags, the CTA and the yes/no fields are not claims.
-	const claimLine = extras?.claimTone ? ` ${extras.claimTone}` : "";
+	// things. The CTA gets only the rule against added claims ("Try it free" of
+	// a video that says "Try it"); tags and the yes/no fields are not claims.
+	const claimLine = ` ${withFactsGiven(extras?.claimTone)}`;
 
 	const titleForModel = contentTitle(clipTitle);
 	const contextLine = titleForModel
@@ -440,7 +446,7 @@ async function generateFieldRaw(
 		tags: `List ${hashtagCount} hashtags for a ${platform} video, separated by commas. NO # prefix. ${languageDirective} Mix trending + niche keywords.${catalogLine} ${contextLine} ${onlyField}\n\nTRANSCRIPT:\n${transcript.slice(0, 1000)}${visualBlock}`,
 
 		call_to_action: includeCTA
-			? `Write a short call-to-action (under 60 chars) for a ${platform} video. ${languageDirective} Examples: "Follow for more tips", "Save this for later", "Double tap if you agree". ${contextLine}${ctaAsk} ${onlyField}\n\nTRANSCRIPT:\n${transcript.slice(0, 500)}`
+			? `Write a short call-to-action (under 60 chars) for a ${platform} video. ${languageDirective} Examples: "Follow for more tips", "Save this for later", "Double tap if you agree". ${FACTS_GIVEN} ${contextLine}${ctaAsk} ${onlyField}\n\nTRANSCRIPT:\n${transcript.slice(0, 500)}`
 			: "",
 
 		youtube_title: `Write a YouTube video title that includes searchable keywords. ${titleAsk} ${languageDirective}${claimLine} ${contextLine}${onlyField}\n\nTRANSCRIPT:\n${transcript.slice(0, 1500)}`,
@@ -482,6 +488,10 @@ async function generateFieldRaw(
 	// Determine max retries: if char range is set, allow up to 5 retries for length validation
 	const hasCharRange = (field === "description" || field === "title") && (minChars != null || maxChars != null);
 	const totalRetries = hasCharRange ? 5 : isTitleField ? Math.max(MAX_RETRIES, 3) : MAX_RETRIES;
+	// The answer nearest to the length range, for when no attempt lands in it: a
+	// short video has only so much to say, and a post with no text is worse.
+	let nearest = "";
+	let nearestOff = Number.POSITIVE_INFINITY;
 	// Set when a title came back too long: the next attempt asks for a shorter one.
 	let shorterAsk = "";
 	// Set when a title's figure is not what the clip says (title-figures.ts):
@@ -552,7 +562,9 @@ async function generateFieldRaw(
 				// Validate character range if applicable
 				if (hasCharRange) {
 					const len = cleaned.length;
-					if ((minChars != null && len < minChars) || (maxChars != null && len > maxChars)) {
+					const off = Math.max((minChars ?? 0) - len, len - (maxChars ?? Number.POSITIVE_INFINITY));
+					if (off > 0) {
+						if (off < nearestOff) [nearest, nearestOff] = [cleaned, off];
 						console.warn(`[SocialMetaLLM] ${platform}.${field} attempt ${attempt}: ${len} chars outside range [${minChars ?? "?"}-${maxChars ?? "?"}], retrying…`);
 						continue;
 					}
@@ -570,7 +582,7 @@ async function generateFieldRaw(
 		}
 	}
 
-	return "";
+	return maxChars != null ? truncateAtSentence(nearest, maxChars) : nearest;
 }
 
 /**
@@ -743,7 +755,7 @@ interface FieldExtras {
 	ratios?: string[];
 	/** Only the clip idea's title/summary is known. */
 	ideaOnly?: boolean;
-	/** Claim strength line for titles and descriptions; empty = none. */
+	/** Claim strength line for titles and descriptions; empty = the standard one. */
 	claimTone?: string;
 }
 

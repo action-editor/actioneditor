@@ -3,6 +3,7 @@ import test from "node:test";
 import { runWithLlmComplete } from "../lib/llm/complete-slot";
 import {
 	cleanFieldOutput,
+	generatePlatformFields,
 	generateSocialMeta,
 	isLlmPreamble,
 	stripLlmPreamble,
@@ -54,4 +55,36 @@ test("the model is told a video's title, and never the row it was made from", as
 	};
 	assert.doesNotMatch(await asked("row 1 · 9:16"), /row 1|Clip title/i);
 	assert.match(await asked("Downtown street conversation · 9:16"), /Clip title: "Downtown street conversation"\. /);
+});
+
+test("a length range no attempt reaches still leaves the closest text, and never empties the title", async () => {
+	const write = async (aiSettings: Record<string, number>, answers: string[]) => {
+		const asked = { title: 0, description: 0 };
+		const meta = await runWithLlmComplete(
+			async (prompt) => {
+				if (/video title/.test(prompt)) {
+					asked.title++;
+					return "Why bitter coffee was ground too early";
+				}
+				if (!/video description/.test(prompt)) return "coffee";
+				return answers[Math.min(asked.description++, answers.length - 1)];
+			},
+			8192,
+			() => generatePlatformFields({ transcript: "Your coffee tastes bitter because it is ground too early.", durationSec: 12, aiSettings }, "facebook"),
+		);
+		return { ...meta, asked };
+	};
+	// A short video cannot fill 400 characters without making things up.
+	const short = await write({ minChars: 400 }, ["Ground too early.", "Bitter coffee is coffee that was ground too early.", "Bitter? Ground too early."]);
+	assert.equal(short.description, "Bitter coffee is coffee that was ground too early.");
+	assert.equal(short.asked.description, 5);
+	assert.equal(short.title, "Why bitter coffee was ground too early");
+	assert.equal(short.asked.title, 1);
+	// One that lands in the range is taken at once.
+	const fits = await write({ minChars: 20 }, ["Too short.", "Bitter coffee is coffee that was ground too early."]);
+	assert.equal(fits.description, "Bitter coffee is coffee that was ground too early.");
+	assert.equal(fits.asked.description, 2);
+	// Too long every time: the nearest one, up to its last whole sentence or line.
+	const long = await write({ maxChars: 60 }, ["Your coffee is bitter. It was ground far too early in the day, hours before the cup was even on the table.", "Your coffee is bitter!\nGround too early ☕\nGrind it right before you brew it, and weigh it."]);
+	assert.equal(long.description, "Your coffee is bitter!\nGround too early ☕");
 });

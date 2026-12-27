@@ -17,6 +17,7 @@ import {
 	titleLimitFor,
 	toHashtag,
 	transcriptSpanText,
+	truncateAtSentence,
 	truncateAtWord,
 } from "../lib/social/copy-text";
 
@@ -68,6 +69,20 @@ test("truncation stops at a word and never inside a hashtag", () => {
 	assert.equal(truncateAtWord("abcdefghij klm", 12), "abcdefghij");
 	assert.equal(truncateAtWord("hello world", 9, { ellipsis: true }), "hello…");
 	assert.equal(truncateAtWord("Supercalifragilistic", 5), "");
+});
+
+test("a post that is too long ends with a whole sentence or line", () => {
+	const post = "Edit in your browser. ✂️\nCut clips on a timeline.\nVersion 3.5 adds captions! Try it today.";
+	assert.equal(truncateAtSentence(post, 200), post);
+	assert.equal(truncateAtSentence(post, 80), "Edit in your browser. ✂️\nCut clips on a timeline.\nVersion 3.5 adds captions!");
+	// Neither the dot in "3.5" nor half a sentence ends a post.
+	assert.equal(truncateAtSentence(post, 60), "Edit in your browser. ✂️\nCut clips on a timeline.");
+	assert.equal(truncateAtSentence(post, 26), "Edit in your browser. ✂️");
+	assert.equal(truncateAtSentence(post, 21), "Edit in your browser.");
+	assert.equal(truncateAtSentence("今日はコーヒーを挽く。すぐに淹れる。香りがとてもよい朝だった", 20), "今日はコーヒーを挽く。すぐに淹れる。");
+	assert.equal(truncateAtSentence("यह वीडियो छोटा है। इसे अभी देखें और बताएं", 24), "यह वीडियो छोटा है।");
+	// One long sentence, or a short opener before it: a word is the better end.
+	assert.equal(truncateAtSentence("Oh! Bitter coffee is coffee that was ground too early", 40), "Oh! Bitter coffee is coffee that was");
 });
 
 test("tags are real single-token hashtags", () => {

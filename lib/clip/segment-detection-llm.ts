@@ -69,6 +69,7 @@ import { capIdeas, dedupeOverlappingIdeas, finalizeIdeaSet } from "./idea-finali
 import { type PrescoreContext, prescorePicks } from "./prescore";
 import type { StandaloneIssue } from "./quality-pipeline";
 import { groundTitle } from "./title-figures";
+import { toneOnly, withFactsGiven } from "../pipeline/agent/claim-strength";
 import { type BrandClipPart, planBrandClip } from "../ai-director/brand-clip-board";
 import { type ClipSlot, normalizeClipSlots } from "../bulk-generate/clip-slots";
 import type { TypedPair } from "./links/store";
@@ -463,8 +464,7 @@ export async function detectSegmentsLLM(
 		ideaBrief?: string;
 		/**
 		 * The pipeline's claim-strength line for titles, hooks and reasons
-		 * (lib/pipeline/agent/claim-strength.ts); empty at the standard 3, which
-		 * leaves every prompt as it was.
+		 * (lib/pipeline/agent/claim-strength.ts). Unset = the standard one.
 		 */
 		claimTone?: string;
 		/**
@@ -484,6 +484,7 @@ export async function detectSegmentsLLM(
 ): Promise<LLMDetectedSegment[]> {
 	if (!words || words.length < 10) return [];
 
+	const claimTone = withFactsGiven(options?.claimTone);
 	const minDur = options?.minDurationSec ?? 8;
 	const maxDur = options?.maxDurationSec ?? 90;
 	const fallbackOpts = heuristicFallbackOptions(options, minDur, maxDur);
@@ -628,7 +629,7 @@ export async function detectSegmentsLLM(
 							audienceHint: options?.audienceHint,
 							ideaBrief: options?.ideaBrief,
 							steerHint: options?.steerHint,
-							claimTone: options?.claimTone,
+							claimTone,
 						}),
 						systemPrompt: CLIP_PICK_SYSTEM,
 						maxTokens: Math.min(maxResponseTokens, 120 + segmentsPerChunk * 70),
@@ -665,17 +666,17 @@ export async function detectSegmentsLLM(
 						options?.audienceHint,
 						options?.steerHint,
 						options?.ideaBrief,
-						options?.claimTone,
+						claimTone,
 					),
 				);
-				const prompt = buildPrompt(
+				const prompt = buildQuotePrompt(
 					chunk.words, minDur, maxDur, segmentsPerChunk,
 					options?.existingClipRanges,
 					options?.audienceHint,
 					options?.steerHint,
 					options?.ideaBrief,
 					designOutline,
-					options?.claimTone,
+					claimTone,
 				);
 				const response = await askModel(prompt, {
 					maxTokens: maxResponseTokens,
@@ -825,7 +826,7 @@ export async function detectSegmentsLLM(
 			});
 		},
 		structured,
-		options?.claimTone,
+		claimTone,
 	);
 	// Each clip was scored alone. Put the fresh ones side by side so they rank
 	// on one scale before the cap chooses between them.
@@ -954,7 +955,7 @@ export async function detectSegmentsLLM(
 							existingClipRanges: options?.existingClipRanges,
 							passNumber,
 						}, noClipsReason()),
-			), options?.claimTone);
+			), claimTone);
 			options?.onClipsFound?.(kept, {
 				chunksCompleted: chunks.length,
 				chunksTotal: chunks.length,
@@ -978,7 +979,7 @@ export async function detectSegmentsLLM(
 				passNumber,
 			}, noClipsReason()),
 		),
-		options?.claimTone,
+		claimTone,
 	);
 	options?.onClipsFound?.(kept, {
 		chunksCompleted: chunks.length,
@@ -1047,7 +1048,7 @@ CRITICAL RULES:
 - Prefer clips with a strong opening line (hook) that grabs attention.
 - Return clips by quoting the EXACT transcript text.`;
 
-function buildClipDesignPrompt(
+export function buildClipDesignPrompt(
 	words: SttWord[],
 	minDur: number,
 	maxDur: number,
@@ -1074,7 +1075,8 @@ function buildClipDesignPrompt(
 		: "";
 	const steer = steerHint?.trim().slice(0, 400).trim() ?? "";
 	const trendNote = steer ? `\n\nPrefer openings in this style: ${steer}` : "";
-	const tone = claimTone?.trim() ? `\n\n${claimTone.trim()}` : "";
+	const claim = toneOnly(claimTone);
+	const tone = claim ? `\n\n${claim}` : "";
 	return `Choose up to ${segmentsPerChunk} moments that would stand alone as clips between ${minDur} and ${maxDur} seconds.
 End with a short outline. Name each moment by its opening words and why it works.${avoid}${audience}${brief}${trendNote}${tone}
 
@@ -1082,7 +1084,8 @@ TRANSCRIPT (${totalDuration}s, ${words.length} words):
 ${transcriptText}`;
 }
 
-function buildPrompt(
+/** Asks for clips as quotes: nothing in the answer is the model's own writing. */
+export function buildQuotePrompt(
 	words: SttWord[],
 	minDur: number,
 	maxDur: number,
@@ -1123,7 +1126,8 @@ function buildPrompt(
 		? `\n\nThe creator's chosen style (prefer moments that can open this way; do not quote other videos): ${steerCapped}`
 		: "";
 
-	const toneInstruction = claimTone?.trim() ? `\n\n${claimTone.trim()} This applies to every title.` : "";
+	const claim = toneOnly(claimTone);
+	const toneInstruction = claim ? `\n\n${claim} This applies to every title.` : "";
 	const designInstruction = designOutline?.trim()
 		? `\n\nA design pass chose these moments. Quote those spans verbatim when they fit the duration rules:\n${designOutline.trim()}`
 		: "";
@@ -1882,7 +1886,7 @@ export async function planVisionClipsLLM(
 		maxDurationSec?: number;
 		ideaBrief?: string;
 		avoidRanges?: Array<{ start_sec: number; end_sec: number }>;
-		/** The pipeline's claim-strength line for titles; empty at the standard 3. */
+		/** The pipeline's claim-strength line for titles (lib/pipeline/agent/claim-strength.ts). */
 		claimTone?: string;
 	},
 ): Promise<LLMDetectedSegment[]> {
@@ -1899,7 +1903,7 @@ export async function planVisionClipsLLM(
 	const brief =
 		(options?.ideaBrief?.trim()
 			? `\n\nBrief (choose a moment and a title that follow it; do not invent facts that are not in the footage):\n${options.ideaBrief.trim().slice(0, 2000)}`
-			: "") + (options?.claimTone?.trim() ? `\n\n${options.claimTone.trim()} This applies to every title.` : "");
+			: "") + `\n\n${withFactsGiven(options?.claimTone)} This applies to every title.`;
 	const avoid = (options?.avoidRanges ?? [])
 		.filter((range) => range.end_sec > range.start_sec)
 		.map((range) => `${Math.round(range.start_sec)}s–${Math.round(range.end_sec)}s`);

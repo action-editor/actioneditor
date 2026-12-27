@@ -259,7 +259,7 @@ export function buildClipPickPrompt(opts: {
 	ideaBrief?: string;
 	/** The creator's chosen style from a saved Research list (lib/inspiration/clip-steer.ts). */
 	steerHint?: string;
-	/** The pipeline's claim-strength line (lib/pipeline/agent/claim-strength.ts); empty at the standard 3. */
+	/** The pipeline's claim-strength line (lib/pipeline/agent/claim-strength.ts). */
 	claimTone?: string;
 }): string {
 	const { window } = opts;
@@ -305,7 +305,7 @@ export function buildClipScorePrompt(opts: {
 	durationSec: number;
 	sceneLines?: string;
 	title?: string;
-	/** The pipeline's claim-strength line; empty at the standard 3. */
+	/** The pipeline's claim-strength line. */
 	claimTone?: string;
 }): string {
 	const scene = opts.sceneLines?.trim() ? `\nON SCREEN (only this clip):\n${opts.sceneLines.trim()}\n` : "";

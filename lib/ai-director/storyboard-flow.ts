@@ -158,7 +158,7 @@ async function pipelineAgentSettings(pipelineId?: string | null): Promise<unknow
 	}
 }
 
-/** The pipeline's claim strength line (agent.claimStrength); empty at 3 or without a pipeline. */
+/** The pipeline's claim strength line (agent.claimStrength); the standard one without a pipeline. */
 async function pipelineClaimTone(pipelineId?: string | null): Promise<string> {
 	return claimStrengthDirectiveFromAgent(await pipelineAgentSettings(pipelineId));
 }
