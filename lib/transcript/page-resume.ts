@@ -142,3 +142,34 @@ export function resumeStartChunk(opts: {
 	if (savedTotal != null && savedTotal !== totalChunks) return 0;
 	return startChunk;
 }
+
+/** Words of an unfinished run arrived this lately: another machine or tab is still on it. A chunk on a processor alone can take minutes. */
+export const STILL_GROWING_MS = 5 * 60_000;
+
+/** What the previewer remembers between two reads of a file's row. */
+export type TranscriptGrowth = { words: number; at: number };
+
+/**
+ * Words saved by a run that has not finished, as the previewer reads a row: how
+ * far it got, and whether more are still arriving. The first read of a row
+ * cannot tell, so it says no; the next one with more words says yes.
+ */
+export function readUnfinished(
+	row: { status: string; words: number; chunksDone?: number | null; chunksTotal?: number | null },
+	was: TranscriptGrowth | null,
+	now: number,
+): { unfinished: { done: number; total: number; growing: boolean } | null; growth: TranscriptGrowth | null } {
+	const open = row.status === "processing" || row.status === "failed";
+	if (!open) return { unfinished: null, growth: null };
+	const at = was && row.words > was.words ? now : (was?.at ?? 0);
+	const growth = { words: row.words, at };
+	if (row.words === 0) return { unfinished: null, growth };
+	return {
+		unfinished: {
+			done: Number(row.chunksDone) || 0,
+			total: Number(row.chunksTotal) || 0,
+			growing: row.status === "processing" && now - at < STILL_GROWING_MS,
+		},
+		growth,
+	};
+}

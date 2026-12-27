@@ -107,7 +107,7 @@ function cfs(): CfsWindow {
 
 type TtsFn = (text: string, opts?: { voice?: string }) => Promise<unknown>;
 type SttResult = { text: string; words?: unknown[] };
-type SttFn = (audio: Blob, opts?: unknown) => Promise<SttResult>;
+type SttFn = (audio: Blob, opts?: { language?: string | null }) => Promise<SttResult>;
 type PreloadFn = (kind: "tts" | "stt") => Promise<{ ok: boolean; model?: string }>;
 
 /** The bridge's own functions; the globals answer with the shared wrappers below. */
@@ -249,10 +249,10 @@ function localTts(text: string, voice: string, variant: string): Promise<unknown
 	});
 }
 
-function localStt(audio: Blob, variant: string): Promise<{ result: SttResult; model: string | null }> {
+function localStt(audio: Blob, language: string | null, variant: string): Promise<{ result: SttResult; model: string | null }> {
 	return withSpeechLease("stt", variant, async () => {
 		if (!originals.stt) throw new Error("STT engine not loaded. Ensure Whisper scripts are loaded.");
-		return { result: await originals.stt(audio), model: sttModelHere() };
+		return { result: await originals.stt(audio, { language }), model: sttModelHere() };
 	});
 }
 
@@ -292,15 +292,17 @@ const ttsShared: TtsFn = async (text, opts) => {
 	);
 };
 
-const sttShared: SttFn = async (audio) => {
+const sttShared: SttFn = async (audio, opts) => {
+	// Left out, Whisper names a language for each minute by itself, and takes some British English for Welsh.
+	const language = typeof opts?.language === "string" && opts.language ? opts.language : null;
 	const variant = await speechVariant("stt");
 	const out = await againIfAllowedHere("stt", variant, () =>
 		runShared({
 			family: "whisper",
 			variant,
 			task: "stt",
-			payload: { audio, variant },
-			local: () => localStt(audio, variant),
+			payload: { audio, language, variant },
+			local: () => localStt(audio, language, variant),
 			reason: "transcription",
 		}),
 	);
@@ -332,8 +334,8 @@ registerSharedTask("kokoro", "tts", (p) => {
 });
 registerSharedTask("kokoro", "preload", (p) => localPreload("tts", (p as { variant: string }).variant));
 registerSharedTask("whisper", "stt", (p) => {
-	const { audio, variant } = p as { audio: Blob; variant: string };
-	return localStt(audio, variant);
+	const { audio, language, variant } = p as { audio: Blob; language?: string | null; variant: string };
+	return localStt(audio, language ?? null, variant);
 });
 registerSharedTask("whisper", "preload", (p) => localPreload("stt", (p as { variant: string }).variant));
 

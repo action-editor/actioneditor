@@ -37,6 +37,7 @@ import {
 } from "./source-sheet-preview";
 import { transcriptHasWordTimings } from "@/lib/pipeline/agent/existing-transcripts";
 import { isLocalPipelineId } from "@/lib/editor/session";
+import { readUnfinished, type TranscriptGrowth } from "@/lib/transcript/page-resume";
 import { normalizeTranscriptWords } from "@/lib/transcript/words";
 import {
 	deleteTranscriptEdits,
@@ -249,6 +250,14 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 	const [transcriptLoading, setTranscriptLoading] = useState(false);
 	// "" until the lookup answers; then the saved status ("none" when no row).
 	const [transcriptStatus, setTranscriptStatus] = useState("");
+	/**
+	 * Words saved by a run that has not finished: how far it got, and whether
+	 * words are still arriving from somewhere else (this file's row grew lately).
+	 */
+	const [unfinished, setUnfinished] = useState<{ done: number; total: number; growing: boolean } | null>(null);
+	const growth = useRef<TranscriptGrowth | null>(null);
+	/** The file a run started from this previewer is on. Its row is not read again meanwhile: that would take the button away under it. */
+	const runningHere = useRef<string | null>(null);
 	const [transcriptError, setTranscriptError] = useState<string | null>(null);
 	const [transcriptReload, setTranscriptReload] = useState(0);
 	// The player's own length: the timeline's clock until an index or a transcript has measured the file.
@@ -389,6 +398,9 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 		setMeta(null);
 		setHasEdits(false);
 		setTranscriptStatus("");
+		setUnfinished(null);
+		growth.current = null;
+		runningHere.current = null;
 		setTranscriptError(null);
 		setTranscribe({ phase: "idle" });
 		setSequenceTranscribing(false);
@@ -590,6 +602,8 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 			string,
 			{
 				transcript_status?: string;
+				transcript_chunks_done?: number;
+				transcript_chunks_total?: number;
 				transcript_json?: {
 					model?: string;
 					language?: string;
@@ -617,6 +631,12 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 		// After the first look only the file that holds the transcript is asked about.
 		let pollIds: string[] | null = null;
 		const load = async () => {
+			if (!first && runningHere.current === logicalKey) {
+				timer = window.setTimeout(() => {
+					if (!cancelled) void load();
+				}, 3000);
+				return;
+			}
 			try {
 				const items = await lookup(pollIds ?? ids, pollIds ? null : fullIds);
 				const ownerId = resolveTranscriptOwnerId(opened, items, sibs);
@@ -671,6 +691,13 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 				const status = item?.transcript_status ?? "";
 				setTranscriptStatus(status || "none");
 				setTranscriptError(null);
+				const read = readUnfinished(
+					{ status, words: shared.length, chunksDone: item?.transcript_chunks_done, chunksTotal: item?.transcript_chunks_total },
+					growth.current,
+					Date.now(),
+				);
+				growth.current = read.growth;
+				setUnfinished(read.unfinished);
 				const stillComing =
 					status === "processing" ||
 					(status === "" && Date.now() - openedAt < 2 * 60_000);
@@ -1093,6 +1120,15 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 				url={transcribeUrl}
 				parts={parts}
 				onSaved={() => setTranscriptReload((n) => n + 1)}
+				onRun={(run) => {
+					if (run === "started") runningHere.current = logicalKey;
+					else if (run === "ended") {
+						if (runningHere.current === logicalKey) runningHere.current = null;
+						// Its own words are not another machine's still arriving.
+						growth.current = null;
+					} else setTranscriptReload((n) => n + 1);
+				}}
+				stoppedAt={unfinished && unfinished.total > 0 ? unfinished : null}
 				onCloudJob={(jobId) => setTranscribe({ phase: "running", message: jobId })}
 				onCloud={() => void startTranscribe()}
 				wiring={wiring}
@@ -1101,10 +1137,17 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 
 	// Where the transcript stands, for "Make this file fully searchable": done when the control above would not be offered for want of words.
 	const isLocalFile = file.provider === "Local";
-	const transcriptReady = isLocalFile ? transcriptStatus === "done" : words.length > 0 || !!fallbackText;
+	const cloudHasIt = transcribe.phase === "starting" || transcribe.phase === "running";
+	const transcriptReady = isLocalFile ? transcriptStatus === "done" : !unfinished && (words.length > 0 || !!fallbackText);
 	const transcriptRunning = isLocalFile
 		? localTranscribeJob != null
-		: transcribe.phase === "starting" || transcribe.phase === "running" || transcriptStatus === "processing";
+		: cloudHasIt || (unfinished ? unfinished.growing : transcriptStatus === "processing");
+	// Words of a run that stopped: Resume sits where a local file's does, beside them.
+	const stoppedTranscribe =
+		canTranscribe && unfinished && !unfinished.growing && !cloudHasIt && !transcriptLoading && words.length > 0
+			? previewTranscribeControl()
+			: null;
+	const rowTranscribe = localTranscribe ?? stoppedTranscribe;
 	const transcribeStep: SearchableTranscribe = {
 		status: transcriptReady
 			? "done"
@@ -1478,7 +1521,7 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 					selection={selection}
 					onSelectionChange={setSelection}
 					transcript={pane}
-					rowControl={sequenceTranscribing ? null : localTranscribe}
+					rowControl={sequenceTranscribing ? null : rowTranscribe}
 					transcribeStep={transcribeStep}
 					clipRanges={clipRanges}
 					addToTimeline={addRangeToTimeline}
@@ -1497,7 +1540,7 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 			<div className="shrink-0 max-h-[46vh] overflow-y-auto">
 				{replay}
 				{partSwitcher}
-				{localTranscribe ? <div className="border-t border-border px-5 py-2">{localTranscribe}</div> : null}
+				{rowTranscribe ? <div className="border-t border-border px-5 py-2">{rowTranscribe}</div> : null}
 				{pane}
 			</div>
 		);

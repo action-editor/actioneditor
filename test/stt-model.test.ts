@@ -342,6 +342,10 @@ test("British English taken for Welsh is heard as English, also when an earlier 
 	const british = await whisper((told) => (told === "cy" ? LOOP : SPEECH), "cy");
 	assert.deepEqual([(await british.hear()).language, british.hearings.length], ["en", 2]);
 	assert.equal((await british.hear("cy")).language, "en");
+	assert.deepEqual(british.hearings.slice(0, 2).map((h) => [h.told, h.cue]), [["cy", ""], ["en", ""]], "plain English first: with the cue it can leave sentences out");
+	const stubborn = await whisper((_, cue) => (cue ? SPEECH : LOOP), "cy");
+	assert.equal((await stubborn.hear()).text, SPEECH);
+	assert.deepEqual(stubborn.hearings.map((h) => [h.told, h.cue !== ""]), [["cy", false], ["en", false], ["en", true]], "then with it");
 	const welsh = await whisper(() => "Mae pawb yn hapus gyda'r cynllun newydd.", "cy");
 	assert.deepEqual([(await welsh.hear()).language, welsh.hearings.length], ["cy", 1]);
 	// Other languages are heard once: their loops are only cut.

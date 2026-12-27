@@ -1154,6 +1154,23 @@ test("the speech globals answer with the shared wrappers only once the bridge ha
 		assert.ok(out instanceof Blob);
 		assert.deepEqual(calls, ["load", "tts:hello:af_heart"], "with no other tab, it loads here under a lease and runs the bridge's own function");
 		assert.equal(getEntry("kokoro")?.state, "ready", "the ledger counts it now");
+
+		// Whisper is told the language: without it, it names one for every minute by itself (an English speech came back in Welsh).
+		registerFamily({ family: "whisper", singleVariant: true, load: async () => {}, unload: async () => {}, share: {} });
+		const heardIn: unknown[] = [];
+		fakeWindow.__CFS_sttGenerate = async (_: Blob, opts?: { language?: string | null }) => {
+			heardIn.push(opts?.language ?? null);
+			return { text: "", words: [] };
+		};
+		const hear = fakeWindow.__CFS_sttGenerate as (audio: Blob, opts?: { language?: string | null }) => Promise<unknown>;
+		await hear(new Blob(["wav"]), { language: "en" });
+		await hear(new Blob(["wav"]));
+		assert.deepEqual(heardIn, ["en", null]);
+		// The tab that holds the model is told too.
+		const { readFileSync } = await import("node:fs");
+		const src = readFileSync(new URL("../lib/browser-ai/families/speech.ts", import.meta.url), "utf8");
+		assert.match(src, /payload: \{ audio, language, variant \}/);
+		assert.match(src, /return localStt\(audio, language \?\? null, variant\);/);
 	} finally {
 		if (hadWindow) g.window = prev;
 		else Reflect.deleteProperty(g, "window");

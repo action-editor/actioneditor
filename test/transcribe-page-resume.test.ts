@@ -14,8 +14,10 @@ import {
 	loadSavedTranscribeResume,
 	localTranscribeResume,
 	pageTranscribeResume,
+	readUnfinished,
 	resumeMarks,
 	resumeStartChunk,
+	STILL_GROWING_MS,
 } from "../lib/transcript/page-resume";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
@@ -326,4 +328,30 @@ test("the Transcribe button hands on what was saved, each kind of file its own",
 	const list = read("packages/actioneditor-editor/editor/PipelineSourcesTab.tsx");
 	assert.match(list, /transcript: \{ \.\.\.partial, \.\.\.resumeMarks\(progress\) \}/);
 	for (const src of [list, read("packages/actioneditor-editor/editor/LocalTranscribeControl.tsx")]) assert.match(src, /loadResume=\{loadResume\}/);
+});
+
+test("the previewer tells words of a stopped run from a finished transcript and from one still arriving", () => {
+	const row = (status: string, n: number) => ({ status, words: n, chunksDone: 2, chunksTotal: 5 });
+	assert.deepEqual(readUnfinished(row("done", 40), null, 1000), { unfinished: null, growth: null });
+	const opened = readUnfinished(row("processing", 40), null, 1_000_000);
+	assert.deepEqual(opened.unfinished, { done: 2, total: 5, growing: false }, "a first read offers Resume");
+	const same = readUnfinished(row("processing", 40), opened.growth, 1_003_000);
+	assert.equal(same.unfinished?.growing, false);
+	const grew = readUnfinished(row("processing", 55), same.growth, 1_006_000);
+	assert.equal(grew.unfinished?.growing, true, "more words since: another machine is on it");
+	assert.equal(readUnfinished(row("processing", 55), grew.growth, 1_006_000 + STILL_GROWING_MS - 1).unfinished?.growing, true);
+	assert.equal(readUnfinished(row("processing", 55), grew.growth, 1_006_000 + STILL_GROWING_MS).unfinished?.growing, false, "quiet for long: it stopped");
+	assert.equal(readUnfinished(row("failed", 70), grew.growth, 1_007_000).unfinished?.growing, false);
+	const none = readUnfinished(row("processing", 0), null, 1_000_000);
+	assert.equal(none.unfinished, null, "a job with no words yet is only running");
+	assert.equal(readUnfinished(row("processing", 12), none.growth, 1_050_000).unfinished?.growing, true);
+});
+
+test("the previewer's button saves as it goes, carries on from there, and never takes part of a transcript for all of it", () => {
+	const control = read("packages/actioneditor-editor/editor/PreviewTranscribeControl.tsx");
+	assert.match(control, /loadResume=\{\(signal\) => loadSavedTranscribeResume\(\{ provider, fileId, sourceId \}, signal\)\}/);
+	assert.match(control, /onChunkComplete=\{[\s\S]*?status: "processing"[\s\S]*?\.\.\.resumeMarks\(p\)[\s\S]*?chunksDone: p\.chunksDone/);
+	const dialog = read("packages/actioneditor-editor/editor/SourceFilePreviewDialog.tsx");
+	assert.match(dialog, /: !unfinished && \(words\.length > 0 \|\| !!fallbackText\);/);
+	assert.match(dialog, /rowControl=\{sequenceTranscribing \? null : rowTranscribe\}/);
 });

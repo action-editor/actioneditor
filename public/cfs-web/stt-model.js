@@ -486,8 +486,9 @@ async function hear(asr, audio16k, language, multilingual, listen = asr) {
  * token (they have no spaces to split on); the result's `language` says which
  * was used, so the caption builder knows not to join them with spaces.
  *
- * English that comes back in Welsh or in a loop is heard once more, kept in
- * English, and the better of the two hearings stays.
+ * English that comes back in Welsh or in a loop is heard once more in English,
+ * and the better hearing stays. What Whisper guessed was Welsh is first heard as
+ * plain English: kept in English by the cue, it can leave whole sentences out.
  */
 export async function transcribeWords(asr, audio16k, opts = {}) {
 	const multilingual = isMultilingual(asr);
@@ -496,14 +497,17 @@ export async function transcribeWords(asr, audio16k, opts = {}) {
 	let heard = await hear(asr, audio16k, language, multilingual);
 	// Nothing in the app asks for Welsh: it is Whisper's guess, from this piece or an earlier one.
 	const english = multilingual && (language === "en" || language === "cy");
-	const doubt = english ? doubtfulWords(heard.words, language) : 0;
-	if (doubt > 0) {
+	let doubt = english ? doubtfulWords(heard.words, language) : 0;
+	for (const cued of language === "cy" ? [false, true] : [true]) {
+		if (doubt === 0) break;
 		try {
-			const again = await hear(asr, audio16k, "en", true, keptEnglish(asr));
+			const again = await hear(asr, audio16k, "en", true, cued ? keptEnglish(asr) : asr);
 			// Over music or silence it may hand the cue back: that is no hearing.
 			const echo = again.text.includes("This is a recording in English");
-			if (again.words.length && !echo && doubtfulWords(again.words, "en") < doubt) {
+			const still = doubtfulWords(again.words, "en");
+			if (again.words.length && !echo && still < doubt) {
 				heard = again;
+				doubt = still;
 				language = "en";
 			}
 		} catch (e) {
