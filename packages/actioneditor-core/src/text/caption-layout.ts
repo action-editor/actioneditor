@@ -94,10 +94,12 @@ export function captionWordsSpaced(before: string, after: string): boolean {
 /** Caption words as one line of text, spaced the way their script is written. */
 export function joinCaptionWords(texts: readonly string[]): string {
 	let out = "";
+	let last = "";
 	for (let i = 0; i < texts.length; i++) {
 		const t = texts[i].trim();
 		if (!t) continue;
-		out += out && captionWordsSpaced(out, t) ? ` ${t}` : t;
+		out += last && captionWordsSpaced(last, t) ? ` ${t}` : t;
+		last = t;
 	}
 	return out;
 }

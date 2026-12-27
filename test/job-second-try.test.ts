@@ -3,7 +3,7 @@
  * meanwhile is call the work failed: a picture or scene made at the second try never got to its clip,
  * because the clip had stopped waiting at the first (2026-12-26).
  *
- * Here: which jobs run again (lib/mcp/retry-chain.ts), that a poller hears it, that a job on the
+ * Here: which jobs run again (lib/mcp/retry-chain.ts), that a poller and an AI app hear it, that a job on the
  * person's own Hugging Face studio is one of them with its edit looked up anew
  * (lib/mcp/studio-session.ts), and that a page's scene is written on its take. What the editor does
  * with it: test/browser/ai-recipe-jobs.spec.ts.
@@ -93,6 +93,33 @@ test("the job page says a failed job is about to run again, then answers for the
 
 	jobs.splice(0, 2, failed({ error: "prompt is required" }));
 	assert.deepEqual(await read().then(({ json }) => [json.failed, json.retrying]), [true, false]);
+});
+
+test("an AI app's status request says the job runs once more, then names the new one", async () => {
+	const { getTool } = await import("../lib/mcp/registry");
+	const { getServiceSupabase } = await import("../lib/supabase/service");
+	// A person's Space whose page is of the build before: the queue's next look runs the job again.
+	const oldPage = { tool: "source_index_segments", error: "Failed to fetch dynamically imported module: https://app.test/assets/segments.js", claimed_by: "dev_page1" };
+	const jobs = [failed({ ...oldPage, args: { __ownMachineIndex: true, __workerOnly: true } })];
+	restDatabase({ mcp_jobs: jobs });
+	const ask = async (waitMs = 0) =>
+		(await getTool("mcp_job_status")?.handler?.({ jobId: "job-1", waitMs }, { userId: ANA, supabase: getServiceSupabase() } as never)) as Record<string, unknown>;
+
+	const first = await ask();
+	assert.deepEqual([first.status, first.done, first.ok, first.error, first.retryJobId], ["running", false, true, null, null]);
+	assert.match(String(first.waiting), /run once more/);
+
+	// A caller that waits hears of the new job as soon as it is there.
+	setTimeout(() => {
+		jobs[0].args = { ...(jobs[0].args as DbRow), __retried: true, __retryJobId: "job-2" };
+	}, 500);
+	const next = await ask(8_000);
+	assert.deepEqual([next.status, next.retryJobId, (next.nextStep as { args: DbRow }).args.jobId], ["error", "job-2", "job-2"]);
+
+	jobs.splice(0, 1, failed({ ...oldPage, updated_at: ago(400) }));
+	assert.deepEqual(await ask().then((o) => [o.status, o.done]), ["error", true], "no machine came for it");
+	jobs.splice(0, 1, failed({ ...oldPage, error: "files is required" }));
+	assert.deepEqual(await ask().then((o) => [o.status, o.done]), ["error", true], "the request itself is wrong");
 });
 
 test("the call that started a job goes on when the job is about to run again", async () => {

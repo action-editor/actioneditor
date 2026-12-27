@@ -125,6 +125,17 @@ test("text written from a clip idea's title alone is stored as weak and is not p
 	assert.deepEqual(c.placed, ["slot"]);
 });
 
+test("a video spoken in Japanese is written from what is said, though its transcript has no spaces", async () => {
+	const c = clip({ social_meta: { transcript: "今日は動画編集の方法を紹介します。まず素材をタイムラインに並べます。" } });
+	const done = await c.write();
+	assert.deepEqual([done.groundedIn, done.lowConfidence], ["clip", undefined]);
+	assert.match(c.prompts.join("\n"), /まず素材をタイムラインに並べます/);
+	assert.equal((await c.autoPost()).status, "placed");
+
+	const music = clip({ social_meta: { transcript: "ご視聴ありがとうございました" } });
+	assert.equal((await music.write()).groundedIn, "none", "what speech recognition makes of music");
+});
+
 test("text of a silent video made of slides is written from its own slides, and is good enough to post", async () => {
 	const own = slides("mine", ["Grind the beans right before you brew", "Water just off the boil, never boiling", "Weigh the coffee every time"]);
 	const other = slides("another", ["Mortgage rates fell again this week for first-time buyers"]);
@@ -234,6 +245,7 @@ test("the words on a video: the pipeline's own call to action does not count, an
 	assert.deepEqual([both?.lowConfidence, both?.text.endsWith(`${cta}.`)], [false, true], "it is said, and not what makes it enough");
 	assert.equal(shownWordsGrounding(["コーヒー豆は淹れる直前に挽く", "お湯は沸騰させない"])?.lowConfidence, false);
 	assert.equal(shownWordsGrounding(["新しいコーヒー"])?.lowConfidence, true);
+	assert.equal(shownWordsGrounding(["बेहतर कॉफ़ी घर पर"])?.lowConfidence, true, "four words, whatever vowel signs they carry");
 	assert.equal(shownWordsGrounding(["https://cdn.example.com/a.png", "#ff8800", "12"]), null);
 	assert.equal(shownWordsGrounding(["Better coffee at home!", "Is it the grinder?"], { idea: "Better coffee at home" })?.text, "Better coffee at home. Is it the grinder?");
 	assert.ok((shownWordsGrounding(Array.from({ length: 900 }, (_, i) => `Line number ${i}`))?.text.length ?? 0) <= 4000);

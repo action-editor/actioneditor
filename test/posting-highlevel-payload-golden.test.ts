@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { buildGhlPayloadForAccount } from "../lib/pipeline/ghl-sync";
+import { writeCopy } from "../lib/posting/copy";
 import { resolvePost } from "../lib/posting/resolve-post";
 import { payloadCases } from "./fixtures/post-payload-cases";
 
@@ -48,4 +49,13 @@ test("a resolved post never has an empty title, and keeps the body apart from it
 		assert.ok(post.caption.startsWith(post.text), c.name);
 		for (const tag of post.hashtags) assert.ok(/^#\S+$/.test(tag), `${c.name}: ${tag}`);
 	}
+});
+
+test("a hashtag the caption already has is not posted twice", () => {
+	const posted = (caption: string, hashtags: string[]) =>
+		resolvePost({ id: "q1", social_meta: writeCopy({}, { general: { title: "T", caption, hashtags } }) } as never, "youtube", {}).caption;
+	assert.equal(posted("Try it.\n#VideoEditor #OpenSource", ["opensource", "actioneditor", "videoeditor"]), "Try it.\n#VideoEditor #OpenSource\n\n#actioneditor");
+	assert.equal(posted("Try it. #OpenSource", ["OpenSource"]), "Try it. #OpenSource");
+	assert.equal(posted("Try it. #OpenSourceEditor", ["OpenSource"]), "Try it. #OpenSourceEditor\n\n#OpenSource");
+	assert.equal(posted("देखिए #हिन्दी", ["हिन्दी", "वीडियो"]), "देखिए #हिन्दी\n\n#वीडियो");
 });

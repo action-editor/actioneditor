@@ -19,6 +19,7 @@
 
 import { applyRulesToPost, hashtagStringToList, type RequiredTextRule } from "@/lib/posting/required-text-rules";
 import { contentTitle, toHashtag, truncateAtWord } from "@/lib/social/copy-text";
+import { hashtagsIn } from "@/lib/text/words";
 import { copyIsCurrent, readCopy, resolveCopy, resolveSettings } from "./copy";
 import { accountPublishSettings, type PublishSettings } from "./pipeline-settings";
 import { postKindOf, postMediaUrl } from "./post-kind";
@@ -197,13 +198,10 @@ export function resolvePost(
 	}
 
 	const text = summary;
-	// The hashtag line goes on the end of the body.
-	if (hashtags.length > 0) {
-		const hashtagStr = hashtags.join(" ");
-		if (!summary.includes(hashtagStr)) {
-			summary = `${summary}\n\n${hashtagStr}`.trim();
-		}
-	}
+	// The hashtag line goes on the end of the body, without the ones the caption already has.
+	const inCaption = new Set(hashtagsIn(summary).map((t) => `#${t.toLowerCase()}`));
+	const hashtagLine = hashtags.filter((t) => !inCaption.has(t.toLowerCase())).join(" ");
+	if (hashtagLine) summary = `${summary}\n\n${hashtagLine}`.trim();
 
 	// A title for platforms that use one. Guaranteed non-empty.
 	const title =

@@ -1604,11 +1604,12 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 	// source transcript over the clip's span, then the words on it and the clip idea.
 	const { chooseCopyGrounding, MIN_GROUNDING_WORDS, transcriptSpanText } = await import("@/lib/social/copy-text");
 	const { detectNoSpeech } = await import("@/lib/transcript/no-speech");
+	const { wordCount } = await import("@/lib/text/words");
 	const clipNoSpeech =
 		socialRecord.noSpeech === true ||
 		detectNoSpeech({ text: clipTranscript, words, duration_sec: Math.max(0, endSec - startSec) }).noSpeech;
 	let sourceSpanTranscript = "";
-	if (clipNoSpeech || clipTranscript.split(/\s+/).filter(Boolean).length < MIN_GROUNDING_WORDS) {
+	if (clipNoSpeech || wordCount(clipTranscript) < MIN_GROUNDING_WORDS) {
 		if (clipSpan) {
 			try {
 				onProgress({ phase: "loading", message: "Reading the source transcript…", progress: 16 });

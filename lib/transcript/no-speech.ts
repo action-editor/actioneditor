@@ -22,6 +22,9 @@
  * write of a finished transcript runs it again.
  */
 
+import { captionWordsSpaced } from "@/packages/actioneditor-core/src/text/caption-layout";
+import { plainText, wordCount } from "@/lib/text/words";
+
 export interface NoSpeechSegment {
 	no_speech_prob?: number;
 	avg_logprob?: number;
@@ -54,9 +57,9 @@ export const NO_SPEECH_MAX_WORDS = 8;
 export const NO_SPEECH_MIN_DURATION_SEC = 5;
 
 /**
- * Stock Whisper hallucinations on non-speech audio, normalised (lower case,
- * letters, digits and single spaces). A transcript is no speech when it is
- * one of these, or several of them back to back ("you you", "thank you thank you").
+ * Stock Whisper hallucinations on non-speech audio. A transcript is no speech when it is
+ * one of these, or several of them back to back ("you you", "thank you thank you"),
+ * whatever its capitals and punctuation.
  */
 export const WHISPER_HALLUCINATION_PHRASES: readonly string[] = [
 	"you",
@@ -94,30 +97,56 @@ export const WHISPER_HALLUCINATION_PHRASES: readonly string[] = [
 	// "[BLANK_AUDIO]", also when a word split leaves only "[BLANK".
 	"blank audio",
 	"blank",
-	"subtitles by the amaraorg community",
+	"subtitles by the amara.org community",
 	"transcribed by",
+	// Japanese: thank you (for watching), subscribe.
+	"ありがとうございました",
+	"ご視聴ありがとうございました",
+	"ご視聴ありがとうございます",
+	"ご清聴ありがとうございました",
+	"チャンネル登録お願いします",
+	"チャンネル登録をお願いします",
+	"チャンネル登録よろしくお願いします",
+	// Chinese, in both scripts: thank you (for watching), see you, like and subscribe, subtitles by.
+	"谢谢",
+	"謝謝",
+	"谢谢大家",
+	"謝謝大家",
+	"谢谢观看",
+	"謝謝觀看",
+	"谢谢收看",
+	"謝謝收看",
+	"感谢观看",
+	"感謝觀看",
+	"感谢收看",
+	"感謝收看",
+	"下期再见",
+	"我们下期再见",
+	"请不吝点赞 订阅 转发 打赏支持明镜与点点栏目",
+	"請不吝點贊 訂閱 轉發 打賞支持明鏡與點點欄目",
+	"字幕由Amara.org社区提供",
+	"字幕由Amara.org社區提供",
 ];
+
+const STOCK = WHISPER_HALLUCINATION_PHRASES.map(plainText).sort((a, b) => b.length - a.length);
 
 /** A token that is only a sound description: [Music], (applause), ♪, *music*. */
 const SOUND_TAG_RE = /^[[(*♪♫🎵🎶].*[\])*♪♫🎵🎶]$|^[♪♫🎵🎶]+$/u;
 
-function normalise(text: string): string {
-	return text
-		.toLowerCase()
-		.replace(/[’']/g, "")
-		.replace(/[^\p{L}\p{N}]+/gu, " ")
-		.trim()
-		.replace(/\s+/g, " ");
+/** `phrase` is what `text` begins with, up to where a word ends. */
+function beginsWith(text: string, phrase: string): boolean {
+	if (!text.startsWith(phrase)) return false;
+	const next = text.slice(phrase.length, phrase.length + 2);
+	return next === "" || next[0] === " " || !captionWordsSpaced(phrase, next);
 }
 
-/** True when `text` (normalised) is one or more stock phrases back to back. */
+/** True when `text` is one or more stock phrases back to back. */
 export function isHallucinationPhrase(text: string): boolean {
-	let rest = normalise(text);
+	let rest = plainText(text);
 	if (!rest) return false;
-	const phrases = [...WHISPER_HALLUCINATION_PHRASES].sort((a, b) => b.length - a.length);
 	// Greedy: peel the longest phrase off the front until nothing is left.
 	for (let guard = 0; rest && guard < 32; guard++) {
-		const hit = phrases.find((p) => rest === p || rest.startsWith(`${p} `));
+		const hit = STOCK.find((p) => beginsWith(rest, p));
 		if (!hit) return false;
 		rest = rest.slice(hit.length).trim();
 	}
@@ -176,7 +205,7 @@ export function detectNoSpeech(input: NoSpeechInput | null | undefined): NoSpeec
 	if (words.length === 0) return { noSpeech: false };
 
 	// Every token a sound tag ("[Music]", "♪"): nobody spoke, at any length.
-	if (words.every((w) => SOUND_TAG_RE.test(w) || normalise(w) === "")) {
+	if (words.every((w) => SOUND_TAG_RE.test(w) || plainText(w) === "")) {
 		return { noSpeech: true, reason: "sound-tags" };
 	}
 
@@ -192,7 +221,7 @@ export function detectNoSpeech(input: NoSpeechInput | null | undefined): NoSpeec
 		}
 	}
 
-	if (words.length > NO_SPEECH_MAX_WORDS) return { noSpeech: false };
+	if (wordCount(words.join(" ")) > NO_SPEECH_MAX_WORDS) return { noSpeech: false };
 	const spoken = words.filter((w) => !SOUND_TAG_RE.test(w)).join(" ");
 	if (!isHallucinationPhrase(spoken)) return { noSpeech: false };
 	// A real two-second "Thank you." clip stays; only a stock phrase over

@@ -26,6 +26,7 @@
  */
 
 import { contentTitle } from "@/lib/social/copy-text";
+import { tagParts } from "@/lib/text/words";
 import { platformInfo } from "./platforms";
 import { normalizePlatform } from "./types";
 
@@ -86,7 +87,7 @@ export function toTagList(value: string | readonly string[] | null | undefined):
 	const out: string[] = [];
 	const seen = new Set<string>();
 	for (const item of raw) {
-		const tag = String(item ?? "").replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, "");
+		const tag = tagParts(String(item ?? "")).join("");
 		if (!tag || seen.has(tag.toLowerCase())) continue;
 		seen.add(tag.toLowerCase());
 		out.push(tag);

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { toTagList } from "../lib/posting/copy";
+import { hashtagStringToList } from "../lib/posting/required-text-rules";
+import { hashtagsIn, wordCount } from "../lib/text/words";
 import {
 	aspectRatioIn,
 	chooseCopyGrounding,
@@ -74,6 +77,18 @@ test("tags are real single-token hashtags", () => {
 	assert.deepEqual(normalizeTagList(["AI", "#ai", "future trends", ""]), ["AI", "FutureTrends"]);
 });
 
+test("a hashtag keeps the vowel signs of its script, and none of an emoji's marks", () => {
+	assert.equal(toHashtag("हिन्दी"), "हिन्दी");
+	assert.equal(toHashtag("वीडियो एडिटर"), "वीडियोएडिटर");
+	assert.equal(toHashtag("動画編集"), "動画編集");
+	assert.equal(toHashtag("❤️ video tips 1️⃣"), "VideoTips1");
+	assert.deepEqual(toTagList("#हिन्दी, #co-op #हिन्दी"), ["हिन्दी", "coop"]);
+	assert.deepEqual(hashtagStringToList("#हिन्दी #ไทยวันนี้"), ["हिन्दी", "ไทยวันนี้"]);
+	assert.deepEqual(hashtagsIn("देखिए #हिन्दी, #वीडियो_1 और #VideoEditor!"), ["हिन्दी", "वीडियो_1", "VideoEditor"]);
+	assert.equal(fitTitle("आज का वीडियो देखिए #हिन्दी #वीडियो", 20).text, "आज का वीडियो देखिए");
+	assert.deepEqual(keywordTags("वीडियो एडिट करना सीखिए, वीडियो बनाइए", 1), ["वीडियो"]);
+});
+
 test("the title split into words is not a tag list", () => {
 	const title = "And people maybe don't know this about legal documents · 9:16";
 	assert.ok(isTitleSplit(["And", "people", "maybe"], title));
@@ -107,6 +122,21 @@ test("grounding prefers real clip speech, then the source span, then the idea", 
 	assert.equal(none.basis, "none");
 	assert.equal(none.text, "");
 	assert.ok(none.lowConfidence && none.note);
+});
+
+test("speech in a script without spaces is speech, a stock phrase in it is not", () => {
+	for (const said of [
+		"今日は動画編集の方法を紹介します。まず素材を読み込んで、タイムラインに並べます。",
+		"今天我来介绍如何剪辑视频。首先导入素材，然后放到时间线上。",
+		"วันนี้ฉันจะแสดงวิธีตัดต่อวิดีโอบนไทม์ไลน์",
+	]) {
+		assert.deepEqual([chooseCopyGrounding({ clipTranscript: said }).basis, chooseCopyGrounding({ clipTranscript: said }).lowConfidence], ["clip", false], said);
+	}
+	for (const stock of ["ご視聴ありがとうございました", "请不吝点赞 订阅 转发 打赏支持明镜与点点栏目", "Thank you. Thank you. Thank you. Thank you. Thank you."]) {
+		assert.equal(chooseCopyGrounding({ clipTranscript: stock }).basis, "none", stock);
+	}
+	// What a person counts: "don't" and "co-op" are one word each.
+	assert.deepEqual(["Don't stop, it's a co-op!", "動画編集を簡単に", "हिन्दी में वीडियो", "OK ❤️ — 動画"].map(wordCount), [5, 4, 3, 2]);
 });
 
 test("source span text comes from word timings", () => {

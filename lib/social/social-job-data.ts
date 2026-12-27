@@ -24,12 +24,9 @@ import { sourceSpansOf } from "@/lib/social/visual-block";
 import { loadVisualBlockFromDb } from "@/lib/social/visual-block-db";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
 import { userCanSeeTemplate } from "@/lib/template/visibility";
+import { wordCount } from "@/lib/text/words";
 import { detectNoSpeech } from "@/lib/transcript/no-speech";
 import { RunningJobError, runningJobFor } from "@/lib/mcp/running-job";
-
-function transcriptWordCount(text: string): number {
-	return text.split(/\s+/).filter(Boolean).length;
-}
 
 /**
  * The texts on a row's video, from the template it was made from. A page says which template that
@@ -130,7 +127,7 @@ export async function prepareSocialMetaJob(
 	const clipNoSpeech =
 		social.noSpeech === true ||
 		detectNoSpeech({ text: clipTranscript, words, duration_sec: Math.max(0, endSec - startSec) }).noSpeech;
-	const needSource = clipNoSpeech || transcriptWordCount(clipTranscript) < MIN_GROUNDING_WORDS;
+	const needSource = clipNoSpeech || wordCount(clipTranscript) < MIN_GROUNDING_WORDS;
 	const sourceSpans = sourceSpansOf(item.source_spans);
 	const readable = await readableSpans(supabase, userId, [...sourceSpans, ...(copyCtx.span ? [copyCtx.span] : [])]);
 	const sourceSpanTranscript = needSource

@@ -47,6 +47,7 @@ import {
 } from "@/lib/mcp/job-pause";
 import { finalizeGenerateImageResult } from "../persist-generated";
 import { readJobResult } from "../job-results";
+import { runsAgainSoon } from "../retry-chain";
 import { nextStepPollJob, nextStepResumeJob } from "../workflow";
 import { groupVisionBatchList } from "@/lib/source/vision/batch";
 import { hasExternalStamp } from "@/lib/generators/external-marker";
@@ -64,6 +65,7 @@ interface McpJobRow {
 	created_at: string;
 	updated_at: string;
 	claimed_by?: string | null;
+	instance_id?: string | null;
 }
 
 // Max time a single mcp_job_status call may block waiting for the job to
@@ -142,7 +144,7 @@ export const jobTools: ToolDef[] = [
 				const { data, error } = await ctx.supabase
 					.from("mcp_jobs")
 					.select(
-						"id, user_id, tool, args, attempts, status, progress, result, error, created_at, updated_at, claimed_by",
+						"id, user_id, tool, args, attempts, status, progress, result, error, created_at, updated_at, claimed_by, instance_id",
 					)
 					.eq("id", jobId)
 					.eq("user_id", ctx.userId)
@@ -224,6 +226,30 @@ export const jobTools: ToolDef[] = [
 				// that claimed it may simply not have been able to run the tool.
 				retryJobId =
 					(await redispatchFailedJob(ctx.supabase, data)) ?? retryJobId;
+				// The queue runs what a machine failed once more by itself, half a minute later or so.
+				while (!retryJobId && runsAgainSoon(data) && Date.now() < deadline) {
+					await sleep(POLL_INTERVAL_MS);
+					data = await fetchRow();
+					retryJobId = readRetryJobId(data.args);
+				}
+			}
+			if (!retryJobId && runsAgainSoon(data)) {
+				return {
+					jobId: data.id,
+					tool: data.tool,
+					status: "running",
+					ok: true,
+					done: false,
+					stale: false,
+					retryJobId: null,
+					progress: null,
+					result: null,
+					error: null,
+					waiting: "The first attempt failed; the job is being run once more. Keep polling this jobId: it names the new job to follow.",
+					createdAt: data.created_at,
+					updatedAt: data.updated_at,
+					nextStep: nextStepPollJob(data.id, data.tool),
+				};
 			}
 
 			if (data.status === "error" && (data.tool === "set_generate_room" || data.tool === "studio_set_room")) {
@@ -321,7 +347,7 @@ export const jobTools: ToolDef[] = [
 				out.nextStep = nextStepPollJob(retryJobId, data.tool);
 			} else if (retryJobId) {
 				out.retryJobId = retryJobId;
-				out.error = `${data.error ?? "The job failed."} It has been re-dispatched to the cloud render worker as job ${retryJobId} — poll that jobId instead.`;
+				out.error = `${data.error ?? "The job failed."} It is being run once more as job ${retryJobId}: poll that jobId instead.`;
 				out.nextStep = nextStepPollJob(retryJobId, data.tool);
 			} else if (data.status === "paused") {
 				out.nextStep = nextStepResumeJob(data.id);

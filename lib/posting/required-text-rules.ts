@@ -25,6 +25,7 @@
  */
 
 import { fitTitle, titleLimitFor } from "@/lib/social/copy-text";
+import { hashtagsIn, tagParts } from "@/lib/text/words";
 
 /** The longest posted title (YouTube, Pinterest); per platform see titleLimitFor. */
 export const TITLE_MAX_CHARS = 100;
@@ -174,7 +175,7 @@ export function ensureTextOnce(
 export function ruleHashtags(text: string): string[] {
 	return text
 		.split(/[\s,]+/)
-		.map((t) => t.replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, ""))
+		.map((t) => tagParts(t).join(""))
 		.filter((t) => t.length > 0);
 }
 
@@ -421,7 +422,7 @@ export function applyRulesToPlatformCopy<T extends PlatformCopy>(
 export function hashtagStringToList(value: string): string[] {
 	return (value ?? "")
 		.split(/[\s,]+/)
-		.map((t) => t.replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, ""))
+		.map((t) => tagParts(t).join(""))
 		.filter(Boolean);
 }
 
@@ -455,9 +456,7 @@ export function applyRulesToPost(input: {
 		// The tag line never carries description text twice: a hashtag inside a
 		// description rule ("@TrySparkl #SparklPartner #ad") is posted by the
 		// caption, so it is not repeated in the tag line.
-		const ruleTags = new Set(
-			(rule.text.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((t) => t.slice(1).toLowerCase()),
-		);
+		const ruleTags = new Set(hashtagsIn(rule.text).map((t) => t.toLowerCase()));
 		if (ruleTags.size > 0) hashtags = hashtags.filter((t) => !ruleTags.has(t.toLowerCase()));
 		caption = ensureTextOnce(caption, rule.text, rule.position);
 	}
@@ -471,9 +470,7 @@ export function applyRulesToPost(input: {
 		const asMerge = rules.map((r) => (r.mode === "replace" ? { ...r, mode: "merge" as const, position: "append" as const } : r));
 		hashtags = applyRulesToTags(hashtags, platform, asMerge, accountId);
 		// A rule hashtag already in the caption is not repeated in the tag line.
-		const inCaption = new Set(
-			(caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((t) => t.slice(1).toLowerCase()),
-		);
+		const inCaption = new Set(hashtagsIn(caption).map((t) => t.toLowerCase()));
 		const ruleTagSet = new Set(hashtagRules.flatMap((r) => ruleHashtags(r.text).map((t) => t.toLowerCase())));
 		hashtags = hashtags.filter((t) => !(ruleTagSet.has(t.toLowerCase()) && inCaption.has(t.toLowerCase())));
 	}

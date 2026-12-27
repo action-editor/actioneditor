@@ -8,6 +8,7 @@
 import { readableLines } from "@/lib/bulk-generate/local-post-copy";
 import { groupForQueueItem } from "@/lib/clip/copy-context";
 import { type GroundingChoice, MIN_GROUNDING_WORDS } from "@/lib/social/copy-text";
+import { plainText, wordCount } from "@/lib/text/words";
 import type { PlannedSlide } from "@/lib/video-template/types";
 import { plannedSlidesFromGroup } from "./planned-slides";
 
@@ -42,7 +43,7 @@ export function slidesGrounding(
 	const slides = group ? plannedSlidesFromGroup(group as Parameters<typeof plannedSlidesFromGroup>[0]) : [];
 	const text = silentSlideshowTranscript(slides, ctaLine);
 	if (!text) return null;
-	const words = silentSlideshowTranscript(slides).split(/\s+/).length;
+	const words = wordCount(silentSlideshowTranscript(slides));
 	return {
 		text,
 		basis: "idea",
@@ -68,26 +69,14 @@ const ASKS = new RegExp(
 	"iu",
 );
 
-function plain(text: string): string {
-	return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
-
-/** Words a person reads. Japanese, Chinese and Thai put no spaces between them: two signs count as one. */
-function wordsIn(text: string): number {
-	const unspaced = /[\p{sc=Han}\p{scx=Hira}\p{scx=Kana}\p{sc=Thai}]/gu;
-	const letters = text.replace(/[^\p{L}\p{N}\p{M}]+/gu, " ");
-	const signs = letters.match(unspaced)?.length ?? 0;
-	return Math.ceil(signs / 2) + letters.replace(unspaced, " ").split(/\s+/).filter(Boolean).length;
-}
-
 /** How many words of a line say what the video is about: not what it asks for, nor the pipeline's own call to action. */
 function tellingWords(line: string, ctaLine?: string): number {
-	const cta = plain(ctaLine ?? "");
+	const cta = plainText(ctaLine ?? "");
 	let count = 0;
 	for (const sentence of line.match(/.+?(?:[.!?…]+(?=\s|$)|[。！？]+|$)/gu) ?? []) {
-		const said = plain(sentence);
+		const said = plainText(sentence);
 		if (ASKS.test(sentence.trim()) || (cta && cta.includes(said))) continue;
-		count += wordsIn(cta ? said.replace(cta, " ") : said);
+		count += wordCount(cta ? said.replace(cta, " ") : said);
 	}
 	return count;
 }
@@ -109,8 +98,8 @@ export function shownWordsGrounding(
 	const telling = lines.reduce((sum, line) => sum + tellingWords(line, opts.ctaLine), 0);
 	if (telling === 0) return null;
 	const idea = (opts.idea ?? "").trim();
-	const known = plain(idea);
-	const text = [idea, ...lines.filter((line) => !known.includes(plain(line)))]
+	const known = plainText(idea);
+	const text = [idea, ...lines.filter((line) => !known.includes(plainText(line)))]
 		.filter(Boolean)
 		.map((line) => (/[.!?…,:;。！？]["'”’)\]]*$/u.test(line) ? line : `${line}.`))
 		.join(" ")

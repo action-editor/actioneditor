@@ -30,6 +30,19 @@ test("stock phrases and repeats match, real sentences do not", () => {
 	}
 });
 
+test("Japanese and Chinese stock phrases are no speech, whole or one sign to a word", () => {
+	for (const t of ["ご視聴ありがとうございました。", "谢谢观看！谢谢大家", "請不吝點贊 訂閱 轉發 打賞支持明鏡與點點欄目", "字幕由 Amara.org 社区提供", "Subtitles by the Amara.org community"]) {
+		assert.equal(isHallucinationPhrase(t), true, t);
+	}
+	for (const t of ["ご視聴ありがとうございました、次は字幕です", "谢谢你的帮助", "Your car", "動画の終わり"]) {
+		assert.equal(isHallucinationPhrase(t), false, t);
+	}
+	const signs = [..."ご視聴ありがとうございました"].map((t, i) => w(t, i, i + 0.5));
+	assert.deepEqual(detectNoSpeech({ text: "ご視聴ありがとうございました", words: signs, duration_sec: 30 }), { noSpeech: true, reason: "phrase" });
+	assert.equal(detectNoSpeech({ words: signs, duration_sec: 3 }).noSpeech, false, "someone says it at the end of a short clip");
+	assert.equal(detectNoSpeech({ words: [..."動画編集を紹介"].map((t, i) => w(t, i, i + 0.5)), duration_sec: 30 }).noSpeech, false);
+});
+
 test("short real speech and long transcripts are kept", () => {
 	// A two-second "Thank you." clip is real speech.
 	const short = { text: "Thank you.", words: [w("Thank", 0.2, 0.6), w("you.", 0.6, 1)], duration_sec: 2 };

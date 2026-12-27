@@ -14,6 +14,7 @@
  * No browser or server imports: shared by the tab, the worker and the server.
  */
 
+import { plainWords, tagParts, wordCount } from "@/lib/text/words";
 import { isHallucinationPhrase } from "@/lib/transcript/no-speech";
 
 // ─── Aspect ratios ──────────────────────────────────────────────────────────
@@ -188,7 +189,7 @@ export function fitTitle(text: string, max: number): { text: string; complete: b
 	if (s.length <= max) return { text: s, complete: true };
 	if (max <= 0) return { text: "", complete: false };
 	// 1. Trailing hashtags.
-	const noTags = s.replace(/(?:\s+#[\p{L}\p{N}_]+)+$/u, "").trim();
+	const noTags = s.replace(/(?:\s+#[\p{L}\p{M}\p{N}_]+)+$/u, "").trim();
 	if (noTags && noTags !== s) {
 		s = noTags;
 		if (s.length <= max) return { text: s, complete: true };
@@ -253,7 +254,7 @@ export function toHashtag(raw: string): string | null {
 		.replace(/[#]/g, " ")
 		.trim();
 	if (!cleaned) return null;
-	const words = cleaned.split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
+	const words = tagParts(cleaned);
 	if (words.length === 0) return null;
 	const joined =
 		words.length === 1
@@ -279,14 +280,6 @@ export function normalizeTagList(tags: readonly string[], max = 20): string[] {
 	return out;
 }
 
-function words(text: string): string[] {
-	return (text ?? "")
-		.toLowerCase()
-		.replace(/[’']/g, "")
-		.split(/[^\p{L}\p{N}]+/u)
-		.filter(Boolean);
-}
-
 /**
  * Topic keywords as hashtags: words of four or more letters that are not
  * stopwords or numbers, most frequent first (ties keep text order). Empty
@@ -294,7 +287,7 @@ function words(text: string): string[] {
  */
 export function keywordTags(text: string, max = 5): string[] {
 	const counts = new Map<string, { n: number; first: number }>();
-	words(stripAspectRatio(text)).forEach((w, i) => {
+	plainWords(stripAspectRatio(text)).forEach((w, i) => {
 		if (w.length < 4 || STOPWORDS.has(w) || /^\d+$/.test(w)) return;
 		const c = counts.get(w);
 		if (c) c.n += 1;
@@ -311,7 +304,7 @@ export function keywordTags(text: string, max = 5): string[] {
  * that each are one title word, in title order.
  */
 export function isTitleSplit(tags: readonly string[], title: string): boolean {
-	const titleWords = words(stripAspectRatio(title));
+	const titleWords = plainWords(stripAspectRatio(title));
 	if (tags.length < 3 || titleWords.length < 3) return false;
 	const lowered = tags.map((t) => t.replace(/^#/, "").toLowerCase());
 	if (!lowered.every((t) => titleWords.includes(t))) return false;
@@ -369,10 +362,7 @@ export interface GroundingChoice {
 function substantive(text: string | null | undefined, minWords = MIN_GROUNDING_WORDS): boolean {
 	const t = (text ?? "").trim();
 	if (!t) return false;
-	const w = t.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x));
-	if (w.length < minWords) return false;
-	if (w.length <= 8 && isHallucinationPhrase(t)) return false;
-	return true;
+	return wordCount(t) >= minWords && !isHallucinationPhrase(t);
 }
 
 /**

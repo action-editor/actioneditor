@@ -1,0 +1,39 @@
+/**
+ * Words and hashtags of a text in any script. Two things go wrong otherwise: the vowel signs of
+ * हिन्दी are marks, not letters, so cutting at everything that is not a letter leaves "ह न द"; and
+ * Japanese, Chinese and Thai put no spaces between words, so cutting at spaces finds one in a sentence.
+ */
+
+/** Letters with their marks, and digits. A mark on its own, such as the one an emoji ends with, is no word. */
+const WORD = /(?:\p{L}\p{M}*|\p{N})+/gu;
+const TAG = /(?:\p{L}\p{M}*|[\p{N}_])+/gu;
+const HASHTAG = new RegExp(`#(${TAG.source})`, "gu");
+const UNSPACED = /[\p{sc=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/gu;
+const NEEDLESS_SPACE = new RegExp(`(?<=${UNSPACED.source}) | (?=${UNSPACED.source})`, "gu");
+
+/** The words of a text, lower case, without apostrophes ("don't" is "dont"). */
+export function plainWords(text: string): string[] {
+	return text.toLowerCase().replace(/[’']/g, "").match(WORD) ?? [];
+}
+
+/** A text's words as one line to compare with another's: a space only where the script writes one. */
+export function plainText(text: string): string {
+	return plainWords(text).join(" ").replace(NEEDLESS_SPACE, "");
+}
+
+/** How many words a person reads. In a script without spaces, two signs count as one. */
+export function wordCount(text: string): number {
+	const letters = text.replace(/[^\p{L}\p{N}\s]+/gu, "");
+	const signs = letters.match(UNSPACED)?.length ?? 0;
+	return Math.ceil(signs / 2) + letters.replace(UNSPACED, " ").split(/\s+/).filter(Boolean).length;
+}
+
+/** The hashtags a text holds, without "#". */
+export function hashtagsIn(text: string): string[] {
+	return Array.from(text.matchAll(HASHTAG), (m) => m[1]);
+}
+
+/** The parts of a text that can stand in a hashtag: letters with their marks, digits and "_". */
+export function tagParts(text: string): string[] {
+	return text.match(TAG) ?? [];
+}
