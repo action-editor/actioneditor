@@ -5,7 +5,7 @@
  * installed app is what its other workflow endpoints take.
  */
 
-import { getValidLocationToken } from "@/lib/ghl";
+import { getAgencyTokenForLocation, getValidLocationToken } from "@/lib/ghl";
 import { isHighLevelTargetUrl } from "./logic";
 
 const VERSION = "2021-07-28";
@@ -15,22 +15,28 @@ export interface PostOutcome {
 	ok: boolean;
 	status: number;
 	error: string;
+	/** No answer came in time, so HighLevel may have taken the call. */
+	timedOut?: boolean;
 }
 
-async function tokenFor(locationRowId: string | null): Promise<string | null> {
+/** Whose token goes with a call: the location's, or its agency's. */
+export type PostAs = "location" | "agency";
+
+async function tokenFor(locationRowId: string | null, as: PostAs): Promise<string | null> {
 	if (!locationRowId) return null;
 	try {
-		return await getValidLocationToken(locationRowId);
+		return await (as === "agency" ? getAgencyTokenForLocation(locationRowId) : getValidLocationToken(locationRowId));
 	} catch (e) {
 		console.warn("[highlevel-workflows] no token for location:", e instanceof Error ? e.message : e);
 		return null;
 	}
 }
 
-/** POST JSON to a HighLevel address with the location's token. */
-export async function postToHighLevel(url: string, body: unknown, locationRowId: string | null): Promise<PostOutcome> {
+/** POST JSON to a HighLevel address with the location's token, or its agency's. */
+export async function postToHighLevel(url: string, body: unknown, locationRowId: string | null, as: PostAs = "location"): Promise<PostOutcome> {
 	if (!isHighLevelTargetUrl(url)) return { ok: false, status: 0, error: "Not a HighLevel address." };
-	const token = await tokenFor(locationRowId);
+	const token = await tokenFor(locationRowId, as);
+	if (as === "agency" && !token) return { ok: false, status: 0, error: "No valid agency connection for this location." };
 	try {
 		const res = await fetch(url, {
 			method: "POST",
@@ -47,7 +53,8 @@ export async function postToHighLevel(url: string, body: unknown, locationRowId:
 		const detail = (await res.text().catch(() => "")).slice(0, 300);
 		return { ok: false, status: res.status, error: `HighLevel answered ${res.status}${detail ? `: ${detail}` : ""}` };
 	} catch (e) {
-		return { ok: false, status: 0, error: e instanceof Error ? e.message : String(e) };
+		const timedOut = e instanceof Error && e.name === "TimeoutError";
+		return { ok: false, status: 0, error: e instanceof Error ? e.message : String(e), ...(timedOut ? { timedOut } : {}) };
 	}
 }
 

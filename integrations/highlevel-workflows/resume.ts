@@ -10,12 +10,37 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isWorkflowKeyLimitNote } from "@/lib/llm/own-keys/job-tools";
-import { postToHighLevel, resumeUrl } from "./fire";
+import { type PostAs, type PostOutcome, postToHighLevel, resumeUrl } from "./fire";
 import { type ActionAnswer, actionOutput, answer, highLevelBranchId } from "./logic";
 import { loadLocationAccounts } from "./store";
 
 /** A paused step whose job never ends is resumed on its Failed branch after this long. */
 const PAUSE_LIMIT_MS = 24 * 60 * 60_000;
+
+/** A resume call HighLevel did not take is sent again this many times in all, a little later each time. */
+export const RESUME_TRIES = 8;
+const RESUME_WAIT_MS = 2 * 60_000;
+
+/** Whether a resume that failed is worth sending again: not a call HighLevel read and refused, nor one it may have taken. */
+export function resumeAgain(outcome: PostOutcome): boolean {
+	if (outcome.ok || outcome.timedOut) return false;
+	return ![400, 404, 409, 410, 422].includes(outcome.status);
+}
+
+type Post = typeof postToHighLevel;
+
+/**
+ * One resume call. HighLevel's portal shows it with no sign-in and its address asks for one, without
+ * saying whose. The location's token was refused ("not authorized for this scope", 2026-12-27), so a
+ * refusal of that kind is tried once more as the agency that installed the app.
+ */
+export async function sendResume(url: string, body: unknown, locationRowId: string | null, post: Post = postToHighLevel): Promise<PostOutcome & { as: PostAs }> {
+	const first = await post(url, body, locationRowId);
+	if (first.ok || (first.status !== 401 && first.status !== 403)) return { ...first, as: "location" };
+	const second = await post(url, body, locationRowId, "agency");
+	if (second.ok) return { ...second, as: "agency" };
+	return { ...second, status: second.status || first.status, error: `As the location: ${first.error} As the agency: ${second.error}`, as: "agency" };
+}
 
 interface PausedRun {
 	id: string;
@@ -25,15 +50,17 @@ interface PausedRun {
 	extras: Record<string, unknown> | null;
 	result: { data?: Record<string, unknown>; fields?: Record<string, unknown> } | null;
 	created_at: string;
+	updated_at: string;
+	attempts: number | null;
 }
 
 /** Resume the paused steps whose jobs ended. Returns how many it resumed. */
-export async function resumeFinishedRuns(supabase: SupabaseClient, now = Date.now()): Promise<number> {
+export async function resumeFinishedRuns(supabase: SupabaseClient, now = Date.now(), post: Post = postToHighLevel): Promise<number> {
 	const url = resumeUrl();
 	if (!url) return 0;
 	const { data } = await supabase
 		.from("ghl_workflow_runs")
-		.select("id, key, location_id, job_id, extras, result, created_at")
+		.select("id, key, location_id, job_id, extras, result, created_at, updated_at, attempts")
 		.eq("kind", "action")
 		.eq("status", "paused")
 		.not("job_id", "is", null)
@@ -55,6 +82,8 @@ export async function resumeFinishedRuns(supabase: SupabaseClient, now = Date.no
 	);
 	let resumed = 0;
 	for (const run of runs) {
+		const tries = run.attempts ?? 0;
+		if (tries > 0 && now - Date.parse(run.updated_at) < tries * RESUME_WAIT_MS) continue;
 		const job = byId.get(run.job_id);
 		const expired = now - Date.parse(run.created_at) > PAUSE_LIMIT_MS;
 		const ended = !job || job.status === "done" || job.status === "error";
@@ -77,12 +106,18 @@ export async function resumeFinishedRuns(supabase: SupabaseClient, now = Date.no
 			.eq("status", "paused")
 			.select("id");
 		if (!claimed || claimed.length === 0) continue;
-		const outcome = await postToHighLevel(url, resumeBody(step, run.extras ?? {}, data), locations.get(run.location_id)?.locationRowId ?? null);
-		if (!outcome.ok) {
-			await supabase.from("ghl_workflow_runs").update({ error: `Resume failed: ${outcome.error}` }).eq("id", run.id);
-		} else {
+		const outcome = await sendResume(url, resumeBody(step, run.extras ?? {}, data), locations.get(run.location_id)?.locationRowId ?? null, post);
+		if (outcome.ok) {
 			resumed += 1;
+			await supabase.from("ghl_workflow_runs").update({ attempts: tries + 1, result: { ...(run.result ?? {}), resumedAs: outcome.as } }).eq("id", run.id);
+			continue;
 		}
+		// The contact is still held at the step: back to paused, for a later sweep to send it again.
+		const again = resumeAgain(outcome) && tries + 1 < RESUME_TRIES;
+		await supabase
+			.from("ghl_workflow_runs")
+			.update({ error: `Resume failed: ${outcome.error}`, attempts: tries + 1, ...(again ? { status: "paused" } : {}) })
+			.eq("id", run.id);
 	}
 	return resumed;
 }

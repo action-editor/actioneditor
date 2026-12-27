@@ -990,3 +990,79 @@ test("actions: a pipeline run says it is not available yet even with nothing con
 	assert.equal((out.body as { branchId: string }).branchId, "limit_reached");
 	assert.match((out.body as { reason: string }).reason, /not available/);
 });
+
+test("resume: a refused location token is followed by the agency's, and other answers are not", async () => {
+	const { sendResume, resumeAgain } = await import("../integrations/highlevel-workflows/resume");
+	const refused = { ok: false, status: 401, error: "HighLevel answered 401" };
+	const fine = { ok: true, status: 200, error: "" };
+	const poster = (answers: Record<string, unknown>) => {
+		const asked: string[] = [];
+		return { asked, post: (async (_u: string, _b: unknown, _l: string | null, as = "location") => (asked.push(as), answers[as])) as never };
+	};
+	const both = poster({ location: refused, agency: fine });
+	assert.equal((await sendResume("u", {}, "l1", both.post)).as, "agency");
+	assert.deepEqual(both.asked, ["location", "agency"]);
+	const first = poster({ location: fine });
+	assert.equal((await sendResume("u", {}, "l1", first.post)).as, "location");
+	const bad = poster({ location: { ok: false, status: 422, error: "bad body" } });
+	assert.equal((await sendResume("u", {}, "l1", bad.post)).status, 422);
+	assert.deepEqual(bad.asked, ["location"]);
+	const none = await sendResume("u", {}, "l1", poster({ location: refused, agency: { ok: false, status: 0, error: "No valid agency connection for this location." } }).post);
+	assert.equal(none.status, 401);
+	assert.match(none.error, /As the location: .*401.*As the agency: No valid agency/);
+	assert.equal(resumeAgain(none), true);
+	assert.equal(resumeAgain({ ok: false, status: 0, error: "socket" }), true);
+	assert.equal(resumeAgain({ ok: false, status: 0, error: "timeout", timedOut: true }), false);
+	assert.equal(resumeAgain({ ok: false, status: 422, error: "" }), false);
+});
+
+test("resume: a call that did not get through leaves the step paused and is sent again later", async () => {
+	const { resumeFinishedRuns, RESUME_TRIES } = await import("../integrations/highlevel-workflows/resume");
+	const now = Date.now();
+	const row: Record<string, unknown> = {
+		id: "r1", key: "narrate", kind: "action", status: "paused", location_id: "loc1", job_id: "j1", extras: { stepId: "s1" }, result: { data: {}, fields: {} },
+		created_at: new Date(now - 60_000).toISOString(), updated_at: new Date(now).toISOString(), attempts: 0, error: null,
+	};
+	const db = {
+		from(table: string) {
+			let patch: Record<string, unknown> | null = null;
+			const eqs: Array<[string, unknown]> = [];
+			const settle = () => {
+				if (table === "mcp_jobs") return { data: [{ id: "j1", status: "done", result: { samples: [{ previewUrl: "https://f/a.wav" }] }, error: null }] };
+				if (table !== "ghl_workflow_runs") return { data: [] };
+				const hit = eqs.every(([k, v]) => row[k] === v);
+				if (hit && patch) Object.assign(row, patch);
+				return { data: hit ? [{ ...row }] : [] };
+			};
+			const q: Record<string, unknown> = {};
+			for (const m of ["select", "in", "not", "order", "limit"]) q[m] = () => q;
+			q.update = (p: Record<string, unknown>) => ((patch = p), q);
+			q.eq = (k: string, v: unknown) => (eqs.push([k, v]), q);
+			// biome-ignore lint/suspicious/noThenProperty: a query is awaited
+			q.then = (done: (v: unknown) => unknown) => Promise.resolve(settle()).then(done);
+			return q;
+		},
+	} as never;
+	let ok = false;
+	let calls = 0;
+	const post = (async () => ((calls += 1), ok ? { ok: true, status: 200, error: "" } : { ok: false, status: 503, error: "HighLevel answered 503" })) as never;
+	assert.equal(await resumeFinishedRuns(db, now, post), 0);
+	assert.equal(row.status, "paused");
+	assert.equal(row.attempts, 1);
+	assert.match(String(row.error), /Resume failed: HighLevel answered 503/);
+	// Not at once.
+	row.updated_at = new Date(now).toISOString();
+	await resumeFinishedRuns(db, now + 30_000, post);
+	assert.equal(calls, 1);
+	ok = true;
+	assert.equal(await resumeFinishedRuns(db, now + 5 * 60_000, post), 1);
+	assert.equal(row.status, "done");
+	assert.equal(row.error, null);
+	assert.equal((row.result as { resumedAs?: string }).resumedAs, "location");
+	// The last try is the last: the run is then closed with its reason.
+	ok = false;
+	Object.assign(row, { status: "paused", attempts: RESUME_TRIES - 1, updated_at: new Date(now - 60 * 60_000).toISOString() });
+	await resumeFinishedRuns(db, now, post);
+	assert.equal(row.status, "done");
+	assert.match(String(row.error), /Resume failed/);
+});

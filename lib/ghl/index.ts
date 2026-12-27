@@ -395,6 +395,29 @@ async function deactivateRevokedLocation(
 }
 
 /**
+ * The agency's own token for a location's install: the Company connection the location was connected
+ * through, while it is valid (token-refresh-sweep.ts keeps it so; nothing is refreshed here). Null when
+ * the location was connected on its own, or the agency connection was revoked or ran out.
+ */
+export async function getAgencyTokenForLocation(ghlLocationDbId: string): Promise<string | null> {
+	const supabase = getSupabase();
+	const { data: loc } = await supabase
+		.from("ghl_locations")
+		.select("connection_id")
+		.eq("id", ghlLocationDbId)
+		.eq("is_active", true)
+		.maybeSingle();
+	if (!loc?.connection_id) return null;
+	const { data: conn } = await supabase
+		.from("ghl_connections")
+		.select("user_type, access_token, token_expires_at, revoked_at")
+		.eq("id", loc.connection_id)
+		.maybeSingle();
+	if (!conn || conn.user_type !== "Company" || conn.revoked_at || isPlaceholderToken(conn.access_token)) return null;
+	return Date.now() < new Date(conn.token_expires_at).getTime() ? conn.access_token : null;
+}
+
+/**
  * Returns a valid access token for a ghl_locations row, refreshing if needed.
  *
  * HighLevel OAuth notes:

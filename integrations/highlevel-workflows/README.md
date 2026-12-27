@@ -174,6 +174,10 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
    portal under Pause execution → Show API details) with `success`, `executionResponse` and the call's
    `extras` plus the `branchId` to take. `GHL_WORKFLOW_RESUME_URL` overrides the address; `off` turns
    pausing off, and long actions then answer `done` at once with `status: "running"` and a `jobId`.
+   The portal shows the call with no sign-in, but the address asks for one and HighLevel documents
+   neither the token nor a scope. The location's token is sent first and, when refused, the agency's
+   (`sendResume`). A call HighLevel did not take is sent again up to 8 times over about an hour
+   (`attempts`); the run's `error` keeps both answers, and `result.resumedAs` says whose token worked.
 
 ## How triggers fire
 
