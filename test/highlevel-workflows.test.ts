@@ -778,6 +778,13 @@ test("actions: voice and renders are queued for the scope's Hugging Face Space w
 	assert.equal(seen[0].tool, "ai_preview_voice");
 	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), "wf-hfspace-c-co1");
 
+	// A cloned voice needs a graphics card, which a Space has not: refused with the reason, not left waiting.
+	seen.length = 0;
+	const cloned = (await handleActionCall("narrate", call({ text: "Hello", voiceId: "clone:0b9b1a2e-0000-4000-8000-000000000000" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn })).body as Record<string, unknown>;
+	assert.equal(cloned.branchId, "failed");
+	assert.match(JSON.stringify(cloned), /cloned voice needs a machine with a graphics card/);
+	assert.equal(seen.length, 0);
+
 	// A pipeline run starts jobs of its own that would not follow the Space: not available yet, nothing runs.
 	seen.length = 0;
 	const out = (await handleActionCall("generate_pipeline_videos", call({ pipelineId: "p1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn })).body as Record<string, unknown>;

@@ -26,7 +26,7 @@ import { isTranscribeJobTool } from "@/lib/mcp/transcribe-job-tools";
 import { TAB_VISION_TOOLS, tabCanUnderstand } from "@/lib/mcp/understand-route";
 import { tabVisionFallbackEligible } from "@/lib/mcp/vision-fallback";
 import type { getServiceSupabase } from "@/lib/supabase/service";
-import { editorTier, isChromeImageGen, isFullEditorOnlyTool, isLightEditor } from "./browser-editor-replica";
+import { editorTier, isBuiltInVoiceJob, isChromeImageGen, isFullEditorOnlyTool, isLightEditor } from "./browser-editor-replica";
 import { editorVisionCapable, segmentBoxSees } from "./editor-vision-fallback";
 import { isOwnMachineJob } from "./own-machine-index";
 import { isSegmentTool } from "@/lib/source/vision/segments";
@@ -406,6 +406,8 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 				return isOwnCloudProvider(machine.provider) && isOwnMachineJob(tool, args);
 			}
 			if (args.__comfyJob === true) return false;
+			// A HighLevel workflow's built-in voice on its scope's own Space (scheduler.ts).
+			if (isWorkflowMachineId(machine.instanceId) && isBuiltInVoiceJob(tool, args)) return true;
 			return (lane === "editor" || lane === "render") && !isFullEditorOnlyTool(tool, args);
 		case "clore_comfy":
 			if (lane === "comfy") return comfyCouldRun(machine, job, live.machines);

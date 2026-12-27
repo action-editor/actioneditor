@@ -183,6 +183,14 @@ export function isFullEditorOnlyTool(
 }
 
 /**
+ * Speech with a built-in voice. The voice engine (Kokoro) runs on a processor, so a customer's own
+ * CPU Space makes it for its own HighLevel workflows (scheduler.ts). A cloned voice needs a graphics card.
+ */
+export function isBuiltInVoiceJob(tool: string | null | undefined, args?: Record<string, unknown> | null): boolean {
+	return tool === "ai_preview_voice" && !usesCloneVoice(args);
+}
+
+/**
  * The in-browser animation (a camera move over a still) asked for by name.
  * Kept on the full editor image, as it always was. A picture named chrome is
  * matched too, though none is made: its in-tab engine, SD-Turbo, was removed

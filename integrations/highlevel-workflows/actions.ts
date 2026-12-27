@@ -16,8 +16,9 @@ import { invokeToolForUser } from "@/lib/mcp/invoke-core";
 import { getEntitlements } from "@/lib/plan/entitlements-read";
 import { getStorageUsage } from "@/lib/storage/usage";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { isClonedVoiceId } from "@/lib/tts/cloned-voice-ids";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
-import { type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
+import { isWorkflowPoolId, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
 import { type WorkflowKeyRef, workflowKeyArgs, workflowKeyNote } from "@/lib/llm/own-keys/job-tools";
 import { backendSecret, completeWithWorkflowKey, forwardToSite, loadBackendRows, workflowKeyLabel } from "./backend-store";
 import {
@@ -303,6 +304,19 @@ export async function performAction(
 		return { outcome, fields: { videoId, status: "posting", scheduledFor: "" } };
 	}
 
+	if (key === "narrate" && isClonedVoiceId(text(data.voiceId))) {
+		// A Space's processor cannot run the cloned-voice engine: say so now, not after a day's wait.
+		const target = deps.workflowMachines?.voice ?? wm;
+		if (target && !isWorkflowPoolId(target)) {
+			return {
+				outcome: {
+					kind: "failed",
+					reason: "A cloned voice needs a machine with a graphics card, and a Hugging Face Space has none. Choose a built-in voice, or connect Clore or SaladCloud for voice. Nothing was run.",
+				},
+				fields: {},
+			};
+		}
+	}
 	const steps = planToolSteps(key, data).map((step) => ({ ...step, args: { ...step.args, ...keyed(step.tool) } }));
 	if (key === "translate" && wk) {
 		// Translation through the scope's key, here: the translate tool's own models run in a tab or on a box.

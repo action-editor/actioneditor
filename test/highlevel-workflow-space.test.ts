@@ -12,7 +12,9 @@ import { test } from "node:test";
 import { splitFleetJobs } from "../lib/fleet/entitlement-gate";
 import { base64url, equalInConstantTime, hmacSha256, sha256 } from "../lib/fleet/hmac-sha256";
 import { filterForMachine, filterRowsForMachine, machineMayServeUser } from "../lib/fleet/machine-owner";
-import { jobsForInstance } from "../lib/fleet/scheduler";
+import { liveRunnerKinds, toolHasLiveRunner } from "../lib/fleet/lane-liveness";
+import { assignForInstance, jobsForInstance } from "../lib/fleet/scheduler";
+import { runnerKindsFor } from "../lib/mcp/job-lanes";
 import { workerJobAccess } from "../lib/fleet/worker-job-access";
 import {
 	isWorkflowMachineId,
@@ -347,4 +349,58 @@ test("AI images and video: the route takes a workflow call only from a box page,
 	assert.match(runner, /const way: HfStudioWay \| null = workflow != null \? "account" : await hfStudioWay\(fetchImpl\);/);
 	const stamp = stamped().__workflowMachine;
 	assert.equal(typeof stamp, "object", "what the page receives is the signed object");
+});
+
+/** A CPU Space as its heartbeat leaves its row: the light tier, no owner. */
+function cpuMachine(over: Record<string, unknown> = {}) {
+	return {
+		instanceId: SPACE, provider: "hf_space", providerServerId: null, status: "ready", enabled: true, controlUrl: null, controlToken: "t",
+		maxContexts: 3, gpuMode: "chrome", contexts: 0, lastSeenAt: NOW, features: { llm_gemma270m: "pass", tts_kokoro: "pass", stt_whisper: "pass" },
+		spot: false, imageTag: "browser-editor-sha-1", imageFamily: "browser-editor", llmTier: "gemma270m", dedicatedUserId: null, notes: null, ...over,
+	} as never;
+}
+
+function offered(machine: never, tool: string, args: Record<string, unknown>, others: never[] = [], list: "interactiveJobs" | "backgroundJobs" = "interactiveJobs"): boolean {
+	const out = assignForInstance({
+		instanceId: (machine as { instanceId: string }).instanceId, machine, machines: [machine, ...others], occupancy: [],
+		interactiveJobs: [], backgroundJobs: [], [list]: [{ id: "j1", userId: BOB, tool, args, createdAt: NOW }],
+		now: NOW, quantumJobs: 1, quantumSec: 0, textLlm: true,
+	});
+	return out.users.length + out.backgroundUsers.length + out.comfyJobs.length + out.transcribeJobs.length > 0;
+}
+
+test("a scope's CPU Space is handed its own workflow's voice, transcripts and renders", () => {
+	const voice = { ...stamped(), text: "Hello", voiceId: "af_heart" };
+	// Found 2026-12-27: these waited for ever, since the light tier refused them and nothing else may take them.
+	assert.equal(offered(cpuMachine(), "ai_preview_voice", voice), true);
+	for (const tool of ["source_transcribe", "project_transcribe"]) {
+		assert.equal(offered(cpuMachine(), tool, stamped()), true, tool);
+		assert.equal(offered(cpuMachine(), tool, stamped(), [], "backgroundJobs"), true, `${tool} in the background`);
+	}
+	// One of our full editors being up takes nothing away from it: that box may not run the job.
+	const full = cpuMachine({ instanceId: "clore-1", provider: "clore", llmTier: "qwen9b", features: { llm_qwen9b: "pass", tts_kokoro: "pass", stt_whisper: "pass" } });
+	for (const [tool, args] of [["ai_preview_voice", voice], ["template_render_video", stamped()], ["source_transcribe", stamped()]] as const) {
+		assert.equal(offered(cpuMachine(), tool, args, [full]), true, `${tool} with a full editor up`);
+		assert.equal(offered(full, tool, args), false, `${tool} never on our box`);
+		assert.equal(offered(cpuMachine({ instanceId: OTHER_SPACE }), tool, args), false, `${tool} never on another scope's Space`);
+	}
+	// The lane tables say the same, so a waiting job is not called one that nothing can run.
+	assert.ok(runnerKindsFor("ai_preview_voice", voice).includes("box_chrome_light"));
+	assert.ok(runnerKindsFor("source_transcribe", stamped()).includes("box_chrome_light"));
+	const live = liveRunnerKinds([cpuMachine()], [], NOW);
+	for (const [tool, args] of [["ai_preview_voice", voice], ["source_transcribe", stamped()]] as const) {
+		assert.equal(toolHasLiveRunner(tool, args, live, { userId: BOB, createdAt: NOW }), true, tool);
+	}
+});
+
+test("nothing widens for other light machines, or for a cloned voice", () => {
+	const plain = { text: "Hello", voiceId: "af_heart" };
+	const clone = { ...stamped(), text: "Hello", voiceId: "clone:0b9b1a2e-0000-4000-8000-000000000000" };
+	assert.equal(offered(cpuMachine(), "ai_preview_voice", clone), false, "a cloned voice needs a graphics card");
+	assert.equal(offered(cpuMachine(), "ai_preview_voice", { ...plain, __instanceId: SPACE }), false, "a job with no stamp");
+	assert.equal(offered(cpuMachine({ instanceId: "salad-light", provider: "salad" }), "ai_preview_voice", plain), false, "our shared light box");
+	assert.equal(offered(cpuMachine({ instanceId: "salad-light", provider: "salad" }), "source_transcribe", { fileId: "f" }), false);
+	assert.ok(!runnerKindsFor("ai_preview_voice", plain).includes("box_chrome_light"));
+	assert.ok(!runnerKindsFor("ai_preview_voice", clone).includes("box_chrome_light"));
+	assert.ok(!runnerKindsFor("source_transcribe", { fileId: "f" }).includes("box_chrome_light"));
 });

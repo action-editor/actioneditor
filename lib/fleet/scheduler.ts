@@ -57,6 +57,7 @@ import {
 	editorReplicaUp,
 	isBrowserEditorReplica,
 	isBrowserEditorTool,
+	isBuiltInVoiceJob,
 	isChromeImageGen,
 	isChromePageTool,
 	isEditorFamily,
@@ -641,15 +642,17 @@ export const EDITOR_TRANSCRIBE_GRACE_MS = 45_000;
 /**
  * A person's own light machine (a free CPU Space) takes its owner's transcripts: its page
  * downloads Whisper itself, as a tab does, and nobody else's work ever reaches it. It goes
- * first, ahead of our transcribe machine: the owner's machine runs the owner's work.
+ * first, ahead of our transcribe machine: the owner's machine runs the owner's work. An agency's
+ * or a location's Space has no owner: it takes the transcripts its own HighLevel workflows sent it.
  */
 function ownLightTakesTranscript(
 	machine: Pick<MachineView, "imageTag" | "features"> &
 		Partial<Pick<MachineView, "imageFamily" | "llmTier" | "instanceId" | "provider" | "dedicatedUserId">>,
-	job: Partial<Pick<PendingJob, "userId">>,
+	job: Partial<Pick<PendingJob, "userId" | "args">>,
 ): boolean {
+	if (!isLightEditor(machine)) return false;
+	if (workflowHereFor({ instanceId: machine.instanceId ?? "" }, job.args, job.userId)) return true;
 	return (
-		isLightEditor(machine) &&
 		isUserOwnedMachine({ instanceId: machine.instanceId ?? "", provider: machine.provider ?? null }) &&
 		!!machine.dedicatedUserId &&
 		machine.dedicatedUserId === job.userId
@@ -659,7 +662,7 @@ function ownLightTakesTranscript(
 function editorTakesTranscript(
 	machine: Pick<MachineView, "imageTag" | "features"> &
 		Partial<Pick<MachineView, "imageFamily" | "llmTier" | "instanceId" | "provider" | "dedicatedUserId">>,
-	job: Pick<PendingJob, "createdAt"> & Partial<Pick<PendingJob, "userId">>,
+	job: Pick<PendingJob, "createdAt"> & Partial<Pick<PendingJob, "userId" | "args">>,
 	machines: MachineView[],
 	now: number,
 ): boolean {
@@ -784,8 +787,12 @@ function jobsRunnableOnMachine(
 			if (isBrowserEditorReplica(machine)) {
 				if (isVisionFamily(machine)) return false;
 				if (isLightEditor(machine)) {
-					if (isFullEditorOnlyTool(j.tool, j.args)) return false;
+					// A HighLevel workflow's job stamped for this very Space runs here or nowhere, so a full
+					// editor being up does not take it away, and a built-in voice is made here.
+					const forItsWorkflow = workflowHereFor(machine, j.args, j.userId);
+					if (isFullEditorOnlyTool(j.tool, j.args) && !(forItsWorkflow && isBuiltInVoiceJob(j.tool, j.args))) return false;
 					if (
+						!forItsWorkflow &&
 						machines.some(
 							(m) => editorReplicaUp(m, now) && isFullEditor(m),
 						)

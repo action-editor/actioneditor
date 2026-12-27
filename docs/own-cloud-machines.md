@@ -70,6 +70,8 @@ A kind of work that failed three times in a row on a machine is held back from i
 
 `director_ask` is not sent: a box's controller steps it against a 9B, and no page runs it. A picture, edit, clip or talking scene that nothing at all can run is refused at once (`relay.ts` `nothingCanGenerate`).
 
+An agency's or a location's Space for HighLevel workflows has no owner (`dedicated_user_id` is empty). It takes what its own workflows queued for it, by the job's signed stamp (`workflowHereFor`): renders, transcripts and speech in a built-in voice (`isBuiltInVoiceJob`), also while one of our full editors is up, since that box may not run the job. A cloned voice needs a graphics card, so the Narrate step refuses it on a Space with the reason.
+
 The database's copy of the lane table (`mcp_job_runner_kinds_for`) lists none of this: a box's page claims by the job's stamps while its family is on the first claim path (`JOB_CLAIM_V2_FAMILIES`).
 
 ## Hugging Face needs PRO

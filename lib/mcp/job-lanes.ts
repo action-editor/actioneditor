@@ -32,6 +32,7 @@
 import {
 	browserEditorModelReady,
 	isChromeImageGen,
+	isBuiltInVoiceJob,
 	isFullEditorOnlyTool,
 	isLightEditor,
 } from "@/lib/fleet/browser-editor-replica";
@@ -59,6 +60,7 @@ import {
 import { isHardPin, pinnedSinceMs, type SoftPinEnv, softPinMs, softPinTool } from "@/lib/fleet/retry-pin";
 import { SALAD_TRANSCRIBE_TOOLS } from "@/lib/fleet/transcribe-replica";
 import { type MachineView, SYNTHETIC_SALAD_INSTANCE_ID } from "@/lib/fleet/types";
+import { hasWorkflowMachineArg } from "@/lib/fleet/workflow-stamp";
 import { type Feature, grantsForProduct, type PlanGrants } from "@/lib/plan/grants";
 
 type Args = Record<string, unknown>;
@@ -251,12 +253,15 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 	// (scheduler.ts ownLightTakesTranscript, keyedPageLanguageJob). The database's copy of this
 	// table (mcp_job_runner_kinds_for) does not list these: box pages claim by the stamps today.
 	const heldForOwnCloud = typeof args[OWN_CLOUD_WAIT_ARG] === "number";
+	// Queued by a HighLevel workflow for its agency's or location's own machine, a CPU Space included
+	// (scheduler.ts): it transcribes and makes built-in voices there. Not in the database's copy either.
+	const forWorkflowMachine = hasWorkflowMachineArg(args);
 	switch (lane) {
 		case "transcribe":
 			kinds.add("salad_transcribe");
 			// A full editor's Whisper tabs, after the transcribe machine's head start.
 			kinds.add("box_chrome");
-			if (heldForOwnCloud) kinds.add("box_chrome_light");
+			if (heldForOwnCloud || forWorkflowMachine) kinds.add("box_chrome_light");
 			kinds.add("tab");
 			break;
 		case "vision_llm":
@@ -330,7 +335,7 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 				kinds.add("box_chrome");
 				// No portrait or voice clone on the 0.6B tier. It has
 				// Whisper (every editor tier bakes it), so the captions stay.
-				if (!isFullEditorOnlyTool(tool, args)) kinds.add("box_chrome_light");
+				if (!isFullEditorOnlyTool(tool, args) || (forWorkflowMachine && isBuiltInVoiceJob(tool, args))) kinds.add("box_chrome_light");
 			}
 			// A held studio job handed to the person's own machine's page (lib/fleet/own-machine-studio.ts).
 			if (isOwnMachineStudioJob(tool, args)) {
