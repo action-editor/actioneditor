@@ -1,6 +1,6 @@
 import { requireAppOrigin } from "@/lib/site/app-origin";
 import { ownConnectLinks } from "@/lib/posting/connect-link";
-import { type ExtractedProfile, extractAllProfiles } from "@/lib/ghl/social-profiles";
+import { type ExtractedProfile, extractAllProfiles, signInPlatform } from "@/lib/ghl/social-profiles";
 import { cookies } from "@/src/web/request";
 import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
@@ -269,7 +269,8 @@ export async function POST(request: AppRequest) {
 	}
 	const userId = owner.ownerId;
 
-	const { platform, accountId, selectedOriginId } = body;
+	const { accountId, selectedOriginId } = body;
+	const { platform, signedInAs } = signInPlatform(typeof body.platform === "string" ? body.platform : "");
 	if (!platform || !accountId || typeof accountId !== "string") {
 		return Response.json(
 			{ error: "platform and accountId are required" },
@@ -322,7 +323,7 @@ export async function POST(request: AppRequest) {
 
 		try {
 			const detailsRes = await fetch(
-				`${GHL_API_BASE}/social-media-posting/oauth/${requireSharedGhlLocationId()}/${encodeURIComponent(platform)}/accounts/${encodeURIComponent(accountId)}`,
+				`${GHL_API_BASE}/social-media-posting/oauth/${requireSharedGhlLocationId()}/${encodeURIComponent(signedInAs)}/accounts/${encodeURIComponent(accountId)}`,
 				{
 					headers: {
 						Accept: "application/json",
