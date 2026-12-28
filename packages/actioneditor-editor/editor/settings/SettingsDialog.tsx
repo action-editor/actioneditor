@@ -209,7 +209,7 @@ export const SettingsDialog: React.FC = () => {
           id={`settings-tabpanel-${settingsTab}`}
           aria-labelledby={`settings-tab-${settingsTab}`}
           {...(settingsTab === "ai-models" ? { "data-tour": "ai-models-panel" } : {})}
-          className="flex-1 overflow-y-auto pr-1 mt-2"
+          className="relative flex-1 overflow-y-auto pr-1 mt-2"
         >
           {activeTab?.render({ guest })}
         </div>
