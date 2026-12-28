@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { dimensionsForRatio } from "../lib/mcp/video-format";
 import { compiledToEdit } from "../lib/template/components/build-edit";
 import { CAPTION_BAND_TOP, getKind } from "../lib/template/components/catalog";
 import {
@@ -121,10 +122,18 @@ test("compiledToEdit round-trips a graphic through the ShotStack-shaped JSON", (
 	assert.equal(motion.spec.rest, "pip-bl");
 	assert.ok(clips.some((c) => (c.asset as { type: string }).type === "audio"), "the whoosh rides on an audio clip");
 	assert.ok(edit.merge.some((m) => m.find === "{{ S1_MEDIA }}"), "MEDIA binds a merge key");
-	// A shape kind and an svg kind serialise as their asset types.
-	const cycle = compileGraphic({ kind: "cycle", values: { ITEMS: ["In", "Out"], MEDIA: PICS.slice(0, 2) } }, "16:9");
-	const types = (compiledToEdit([cycle], "16:9") as { timeline: { tracks: Array<{ clips: Array<{ asset: { type: string } }> }> } }).timeline.tracks.flatMap((t) => t.clips.map((c) => c.asset.type));
-	assert.ok(types.includes("svg") && types.includes("image") && types.includes("text"));
+	// A shape kind and an svg kind serialise as their asset types, each as large as its zone.
+	type Part = { asset: { type: string }; scale: number; width: number; height: number; openreelMotion?: { zone: { w: number; h: number }; over: number } };
+	const parts = (values: Record<string, string[]>) =>
+		(compiledToEdit([compileGraphic({ kind: "cycle", values }, "16:9")], "16:9") as { timeline: { tracks: Array<{ clips: Part[] }> } }).timeline.tracks.flatMap((t) => t.clips);
+	const [words, pictures] = [parts({ ITEMS: ["In", "Out"] }), parts({ ITEMS: ["In", "Out"], MEDIA: PICS.slice(0, 2) })];
+	for (const type of ["svg", "image", "text"]) assert.ok(pictures.some((c) => c.asset.type === type), type);
+	for (const { asset, scale, width, height, openreelMotion } of words.filter((c) => c.asset.type !== "audio")) {
+		assert.ok(openreelMotion, asset.type);
+		assert.deepEqual([scale, openreelMotion.over], [1, 0], asset.type);
+		const { w, h } = openreelMotion.zone;
+		if (asset.type === "svg") assert.ok(Math.abs(Math.max(width / (w * 1920), height / (h * 1080)) - 1) < 0.001, `a drawing ${width} by ${height}`);
+	}
 });
 
 test("compileScene delegates to the graphic recipes and getKind sees graphic kinds", () => {
@@ -164,6 +173,38 @@ test("diagram kinds keep every item on the canvas and end converge inside the ta
 				if (clip.kind === "sound") continue;
 				if (clip.kind === "svg") assert.ok(clip.zone.y + clip.zone.h <= CAPTION_BAND_TOP + 1e-6, `${slug} ${ratio} arrow stays off the caption band`);
 				for (const p of clip.pathPoints ?? []) assert.ok(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1, `${slug} ${ratio} path on canvas`);
+			}
+		}
+	}
+});
+
+test("each arrow of a cycle points from its step to the next one, whole and clear of both", () => {
+	for (const ratio of COMPONENT_RATIOS) {
+		const { width: W, height: H } = dimensionsForRatio(ratio, "1080p");
+		for (const n of [2, 3, 4, 5]) {
+			const { clips } = compileGraphic({ kind: "cycle", values: { ITEMS: ["Plan", "Film", "Edit", "Post", "Rest"].slice(0, n) } }, ratio);
+			const part = (slotKey: string) => {
+				const clip = clips.find((c) => c.slotKey === slotKey);
+				assert.ok(clip, slotKey);
+				const { x, y, w, h } = clip.zone;
+				return { ...clip, middle: [(x + w / 2) * W, (y + h / 2) * H], size: w * W };
+			};
+			for (let i = 1; i <= n; i++) {
+				const [from, to, arrow] = [part(`NODE_${i}`), part(`NODE_${(i % n) + 1}`), part(`ARROW_${i}`)];
+				const [turn, scale] = [/rotate\(([-\d.]+)\)/, /scale\(([\d.]+)\)/].map((re) => Number(arrow.svg?.match(re)?.[1]));
+				/** A point of the arrow as it was drawn, where it is in its box of 100 by 100. */
+				const at = ([x, y]: number[]) => {
+					const [dx, dy, a] = [(x - 52) * scale, (y - 53) * scale, (turn * Math.PI) / 180];
+					return [50 + dx * Math.cos(a) - dy * Math.sin(a), 50 + dx * Math.sin(a) + dy * Math.cos(a)];
+				};
+				const [tail, tip] = [at([10, 80]), at([94, 26])];
+				const angle = ([ax, ay]: number[], [bx, by]: number[]) => (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
+				const off = Math.abs(angle(tail, tip) - angle(from.middle, to.middle)) % 360;
+				const what = `${n} steps, ${ratio}, arrow ${i}`;
+				assert.ok(Math.min(off, 360 - off) < 0.1, `${what}: ${off} degrees off`);
+				assert.ok([tail, tip, at([68, 10]), at([66, 38])].flat().every((v) => v >= 0 && v <= 100), `${what}: cut off`);
+				const between = Math.hypot(to.middle[0] - from.middle[0], to.middle[1] - from.middle[1]) - from.size;
+				assert.ok(arrow.size <= Math.max(between, 0.04 * W) + 1, `${what}: ${arrow.size} wide in ${between}`);
 			}
 		}
 	}

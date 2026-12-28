@@ -15,6 +15,7 @@
  * from the editor after the compile) is left alone, so a save never drifts.
  */
 
+import { svgInZone } from "@/lib/template/components/graphics-recipes";
 import type { MotionSpec } from "@/lib/template/components/motion";
 import type { CompiledClip } from "@/lib/template/components/types";
 import type { PendingClipMotion } from "@/lib/template/converter";
@@ -22,7 +23,7 @@ import { useProjectStore } from "../../stores/project-store";
 import { applyMotionToClip, getClipMotionEntry, getProjectMotionSettings, withoutBox } from "./apply-motion";
 import { findEditorClip, findLottieClip } from "./editor-clips";
 import { faceBoxAt } from "./face-box";
-import { applyMaskHole, applyPieceExtras } from "./insert-graphic";
+import { applyPieceExtras, applyPieceMasks, shapeInZone } from "./insert-graphic";
 import { recognised } from "./look-paint";
 
 export interface PendingMotionEntry {
@@ -67,6 +68,37 @@ function zoneFromTransform(info: ReturnType<typeof findEditorClip>): { x: number
 	return box ?? { x: 0, y: 0, w: 1, h: 1 };
 }
 
+/**
+ * A deck composed before 2026-12-28 has each part of a graphic shrunk by its zone once more, and a
+ * graphic's later parts behind its earlier ones and behind the slide's own.
+ */
+function mendOlderDeck(entries: PendingMotionEntry[]): void {
+	const s = useProjectStore.getState();
+	const { width: W, height: H } = s.project.settings;
+	const graphicRows = new Set<string | undefined>();
+	for (const { clipId, motion } of entries) {
+		const info = findEditorClip(clipId);
+		if (!info || !motion.kind || motion.over !== undefined) continue;
+		graphicRows.add(info.trackId);
+		if (!motion.zone) continue;
+		if (info.kind === "text") s.updateTextTransform(clipId, { scale: { x: 1, y: 1 } });
+		if (info.kind === "shape") s.updateShapeTransform(clipId, { scale: shapeInZone(motion.zone, W, H) });
+		const drawing = s.getSVGClip(clipId);
+		if (drawing) {
+			const { scale } = svgInZone(drawing.svgContent, motion.zone, W, H);
+			s.updateSVGClip(clipId, { transform: { ...drawing.transform, scale: { x: scale, y: scale } } });
+		}
+	}
+	if (graphicRows.size === 0) return;
+	const { project } = useProjectStore.getState();
+	const { tracks } = project.timeline;
+	const graphics = (...types: string[]) => tracks.filter((row) => types.includes(row.type) && graphicRows.has(row.id)).reverse();
+	const inFront = [...graphics("text"), ...graphics("graphics"), ...graphics("image", "video")];
+	const first = tracks.findIndex((row) => ["text", "graphics", "image", "video"].includes(row.type));
+	const behind = tracks.slice(first).filter((row) => !inFront.includes(row));
+	useProjectStore.setState({ project: { ...project, timeline: { ...project.timeline, tracks: [...tracks.slice(0, first), ...inFront, ...behind] } } });
+}
+
 /** Apply every pending entry of a project now in the store. */
 export async function applyPendingMotion(
 	project: ProjectWithPendingMotion | null | undefined,
@@ -84,7 +116,11 @@ export async function applyPendingMotion(
 	const history = useProjectStore.getState().actionHistory;
 	const group = history.beginGroup("Motion graphics");
 	try {
-		for (const { clipId, motion } of entries) {
+		if (!project?.motion?.clips) mendOlderDeck(entries);
+		// From back to front, as an insert goes: each ring is laid over those of the pictures behind it.
+		const rows = useProjectStore.getState().project.timeline.tracks.map((track) => track.id);
+		const depth = ({ clipId }: PendingMotionEntry) => rows.indexOf(findEditorClip(clipId)?.trackId ?? "");
+		for (const { clipId, motion } of entries.sort((a, b) => depth(b) - depth(a))) {
 			if (getClipMotionEntry(clipId)) {
 				result.skipped += 1;
 				continue;
@@ -125,7 +161,7 @@ export async function applyPendingMotion(
 				} as CompiledClip;
 				try {
 					applyPieceExtras(piece, clipId, W, H);
-					await applyMaskHole(piece, clipId, W, H);
+					await applyPieceMasks(piece, clipId, W, H);
 					touched = true;
 				} catch (err) {
 					result.errors.push({ clipId, error: err instanceof Error ? err.message : String(err) });

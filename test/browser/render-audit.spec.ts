@@ -273,6 +273,33 @@ test("particles are as large in the picture whatever size it is exported at", as
 	}
 });
 
+test("a drawing that grows is as large in the picture whatever size it is exported at", async ({ page }) => {
+	for (const scale of [0.25, 0.5, 1, 1.5]) {
+		const at = (dx: number) => ({ x: Math.round((VERTICAL.width / 2 + dx) * scale), y: Math.round((VERTICAL.height / 2) * scale) });
+		// Half-way it is 100 of the project's pixels across, then 200.
+		for (const [time, half] of [[0.5, 50], [2, 100]]) {
+			const frame = await render(page, {
+				...VERTICAL,
+				outWidth: VERTICAL.width * scale,
+				outHeight: VERTICAL.height * scale,
+				plates: [{ fill: "rgb(20, 20, 20)" }],
+				growingDrawing: true,
+				time,
+				samples: [at(8 - half), at(half - 8), at(-8 - half), at(half + 8)],
+			});
+			expect(frame.pixels.map((p) => p.r > 200), `after ${time} s, exported at ${scale} times the project's size`).toEqual([true, true, false, false]);
+		}
+	}
+});
+
+test("a mask that changes goes by its clip's own time, wherever the clip is", async ({ page }) => {
+	for (const uncoveredFrom of [0, 3]) {
+		const samples = [0.25, 0.75].map((x) => ({ x: VERTICAL.width * x, y: VERTICAL.height / 2 }));
+		const frame = await render(page, { ...VERTICAL, plates: [{ fill: "rgb(20, 20, 200)" }, { fill: "rgb(200, 20, 20)" }], uncoveredFrom, time: uncoveredFrom + 0.5, samples });
+		expect(frame.pixels.map((p) => p.r > 150), `half a second into a clip that starts at ${uncoveredFrom} s, its left half is there`).toEqual([true, false]);
+	}
+});
+
 test("confetti falls and smoke rises in the picture, as in the preview", async ({ page }) => {
 	const middle = VERTICAL.width / 2;
 	const lit = async (particleGravity: number) => {

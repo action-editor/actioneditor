@@ -48,6 +48,7 @@ import type {
 	Subtitle,
 	Track,
 } from "../../packages/actioneditor-core/src/types/timeline";
+import { MaskEngine, shapeToPath } from "../../packages/actioneditor-core/src/video/mask-engine";
 import type { BlendMode } from "../../packages/actioneditor-core/src/video/types";
 import { getVideoEngine } from "../../packages/actioneditor-core/src/video/video-engine";
 
@@ -87,6 +88,10 @@ export interface RenderSpec {
 	readonly particleType?: ParticleEffectType;
 	/** Pulls the particles from the canvas centre, in project pixels a second squared; more than zero is down. */
 	readonly particleGravity?: number;
+	/** A white square drawing in the middle that grows from nothing to 200 of the project's pixels in its first second. */
+	readonly growingDrawing?: boolean;
+	/** The top plate comes in at this second and is uncovered from the left in the second after it. */
+	readonly uncoveredFrom?: number;
 	readonly samples?: readonly { readonly x: number; readonly y: number }[];
 }
 
@@ -166,7 +171,7 @@ function buildProject(
 		.map(({ item, plate }, index) => {
 			const track = createTrack(plate.trackType ?? "image", `Plate ${index}`);
 			const clip = {
-				...createClip(item.id, track.id, 0, 10),
+				...createClip(item.id, track.id, index === media.length - 1 ? (spec.uncoveredFrom ?? 0) : 0, 10),
 				blendMode: plate.blendMode,
 				blendOpacity: plate.blendOpacity,
 				...(plate.effects ? { effects: plate.effects.map((e) => ({ ...e })) } : {}),
@@ -221,6 +226,31 @@ async function renderAudit(spec: RenderSpec): Promise<RenderResult> {
 	}
 
 	const project = buildProject(spec, media);
+	const top = project.timeline.tracks[0].clips[0];
+
+	if (spec.uncoveredFrom !== undefined) {
+		const masks = new MaskEngine({ width: spec.width, height: spec.height });
+		const upTo = (width: number) => ({ type: "rectangle", x: 0, y: 0, width, height: 1 }) as const;
+		const { id } = masks.createShapeMask(top.id, upTo(1));
+		for (const width of [0, 1]) masks.addMaskKeyframe(id, width, shapeToPath(upTo(width)));
+		getVideoEngine().setMaskEngine(masks);
+	}
+
+	const graphics = createTrack("graphics", "Drawings");
+	if (spec.growingDrawing) project.timeline.tracks.unshift(graphics);
+	const drawing: SVGClip = {
+		id: "drawing-1",
+		trackId: graphics.id,
+		startTime: 0,
+		duration: 10,
+		type: "svg",
+		svgContent: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffffff"/></svg>`,
+		viewBox: { minX: 0, minY: 0, width: 100, height: 100 },
+		preserveAspectRatio: "xMidYMid",
+		transform: { ...DEFAULT_GRAPHIC_TRANSFORM, scale: { x: 2, y: 2 } },
+		keyframes: ["scale.x", "scale.y"].flatMap((property) => [0, 1].map((time) => ({ id: `${property}-${time}`, property, time, value: time * 2, easing: "linear" as const }))),
+	};
+	graphicsEngine.loadSVGClips(spec.growingDrawing ? [drawing] : []);
 
 	const particleEngine = getParticleEngine();
 	particleEngine.loadEffects(
@@ -228,7 +258,7 @@ async function renderAudit(spec: RenderSpec): Promise<RenderResult> {
 			? [
 					{
 						id: "particles-1",
-						clipId: project.timeline.tracks[0].clips[0].id,
+						clipId: top.id,
 						type: spec.particleType ?? "sparkle",
 						startTime: 0,
 						duration: 10,
@@ -247,6 +277,7 @@ async function renderAudit(spec: RenderSpec): Promise<RenderResult> {
 		width: spec.outWidth ?? spec.width,
 		height: spec.outHeight ?? spec.height,
 	});
+	getVideoEngine().setMaskEngine(null);
 	if (!result.success || !result.blob) {
 		throw new Error(result.error?.message ?? "exportFrame failed");
 	}

@@ -456,6 +456,15 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     timelineTracksRef.current = timelineTracks;
   }, [timelineTracks]);
 
+  /** The playhead's time in seconds of the clip: a clip's masks change by it, as its keyframes do. */
+  const secondsIntoClip = useCallback((clipId: string, time: number) => {
+    for (const { clips } of timelineTracksRef.current) {
+      const clip = clips.find((c) => c.id === clipId);
+      if (clip) return time - clip.startTime;
+    }
+    return time;
+  }, []);
+
   // Live AI presenter layer (Feature 4 / 4b): rebuilds the avatar / talking
   // object as a playhead-driven layer from the persisted ext, replacing the
   // baked overlay clip in the editor preview (the baked WebM still exports).
@@ -669,7 +678,7 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           clipId,
           canvasWidth,
           canvasHeight,
-          time,
+          time: secondsIntoClip(clipId, time),
         },
         (drawCtx) =>
           drawFrameWithTransform(
@@ -682,7 +691,7 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           ),
       );
     },
-    [canvasFitForClip],
+    [canvasFitForClip, secondsIntoClip],
   );
 
   /** True when a clip has masks, so a caller can pick a mask-aware draw path. */
@@ -710,13 +719,13 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     ) => {
       drawClipWithMasks(
         ctx,
-        { maskEngine: maskEngineRef.current, clipId, canvasWidth, canvasHeight, time },
+        { maskEngine: maskEngineRef.current, clipId, canvasWidth, canvasHeight, time: secondsIntoClip(clipId, time) },
         (drawCtx) => {
           drawCtx.drawImage(image, 0, 0);
         },
       );
     },
-    [],
+    [secondsIntoClip],
   );
 
   const handleMaskDrawCommit = React.useCallback(

@@ -1516,7 +1516,7 @@ export class VideoEngine {
         clipId: clip.id,
         canvasWidth: width,
         canvasHeight: height,
-        time,
+        time: time - clip.startTime,
       },
       (drawCtx) => {
         this.drawFrameToContext(
@@ -2141,7 +2141,8 @@ export class VideoEngine {
   /**
    * Scales a graphic clip's transform.scale for export at a different resolution.
    * SVGs and stickers render at fixed pixel dimensions, so their transform.scale
-   * must be multiplied by the render scale to maintain proportional sizing.
+   * must be multiplied by the render scale to maintain proportional sizing, and
+   * so must the keyframes that take its place while the clip grows or shrinks.
    */
   private scaleGraphicTransformForExport<T extends import("../graphics/types").GraphicClip>(
     clip: T,
@@ -2149,6 +2150,9 @@ export class VideoEngine {
   ): T {
     return {
       ...clip,
+      keyframes: clip.keyframes.map((k) =>
+        /^scale\.[xy]$/.test(k.property) ? { ...k, value: (k.value as number) * scale } : k,
+      ),
       transform: {
         ...clip.transform,
         scale: {

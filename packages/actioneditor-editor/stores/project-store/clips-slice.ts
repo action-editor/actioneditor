@@ -21,9 +21,8 @@ import { v4 as uuidv4 } from "uuid";
 import { useEngineStore } from "../engine-store";
 import {
   calculateTimelineDuration,
-  calculateContentDuration,
+  fitLengthToContent,
   syncBackgroundTrackLength,
-  MIN_BACKGROUND_DURATION_SEC,
 } from "../project/index";
 import {
   sceneEngine,
@@ -691,22 +690,9 @@ export function createClipsSlice({
 
         // The timeline's own length comes down with the content (a background
         // re-stretch only ever raises it).
-        const after = get().project;
-        const hasBackground = after.timeline.tracks.some(
-          (t) => t.type === "background" && t.clips.length > 0,
-        );
-        const content = calculateContentDuration(after, engineContentEnd());
-        const duration = Math.max(
-          content,
-          hasBackground ? MIN_BACKGROUND_DURATION_SEC : 0,
-        );
         set({
           project: {
-            ...after,
-            timeline: {
-              ...after.timeline,
-              duration: duration > 0 ? duration : after.timeline.duration,
-            },
+            ...fitLengthToContent(get().project, engineContentEnd()),
             modifiedAt: Date.now(),
           },
         });

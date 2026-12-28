@@ -10,10 +10,11 @@
  * the shadow still come from the compile.
  */
 
-import type { TextStyle } from "@actioneditor/core";
+import { shapeToPath, type TextStyle } from "@actioneditor/core";
+import { SHAPE_BASE_FRACTION } from "@/lib/editor/sideband/shape-clip";
 import { getEditorHost } from "@/packages/editor-host";
 import { getGraphicKind } from "@/lib/template/components/graphics-catalog";
-import { compileGraphic } from "@/lib/template/components/graphics-recipes";
+import { compileGraphic, svgInZone } from "@/lib/template/components/graphics-recipes";
 import { LEAD_IN_SEC, restZone, snapToBeat } from "@/lib/template/components/motion";
 import type { CompiledClip } from "@/lib/template/components/types";
 import {
@@ -85,16 +86,10 @@ function zOrder(kind: CompiledClip["kind"]): number {
 	}
 }
 
-function viewBoxOf(svg: string): { w: number; h: number } {
-	const m = svg.match(/viewBox\s*=\s*"([^"]+)"/i);
-	if (m) {
-		const parts = m[1].trim().split(/[\s,]+/).map(Number);
-		if (parts.length === 4 && parts[2] > 0 && parts[3] > 0)
-			return { w: parts[2], h: parts[3] };
-	}
-	const w = Number(svg.match(/\swidth\s*=\s*"([\d.]+)/i)?.[1]);
-	const h = Number(svg.match(/\sheight\s*=\s*"([\d.]+)/i)?.[1]);
-	return { w: w > 0 ? w : 100, h: h > 0 ? h : 100 };
+/** What the square a shape is drawn in is stretched by to fill its zone. */
+export function shapeInZone(zone: { w: number; h: number }, W: number, H: number): { x: number; y: number } {
+	const unit = Math.min(W, H) * SHAPE_BASE_FRACTION;
+	return { x: (zone.w * W) / unit, y: (zone.h * H) / unit };
 }
 
 interface Placed {
@@ -140,10 +135,9 @@ async function placeMedia(
 		...(piece.shape?.cornerRadius ? { cornerRadius: piece.shape.cornerRadius } : {}),
 	} as never);
 	if (!plate) return null;
-	const unit = Math.min(W, H) * 0.15;
 	useProjectStore.getState().updateShapeTransform(plate.id, {
 		position: { x: piece.zone.x + piece.zone.w / 2, y: piece.zone.y + piece.zone.h / 2 },
-		scale: { x: (piece.zone.w * W) / unit, y: (piece.zone.h * H) / unit },
+		scale: shapeInZone(piece.zone, W, H),
 		opacity: 1,
 	});
 	return plate.id;
@@ -159,10 +153,9 @@ function placeShape(piece: CompiledClip, trackId: string, start: number, W: numb
 		...(shape.cornerRadius != null ? { cornerRadius: shape.cornerRadius } : {}),
 	} as never);
 	if (!clip) return null;
-	const unit = Math.min(W, H) * 0.15;
 	useProjectStore.getState().updateShapeTransform(clip.id, {
 		position: { x: piece.zone.x + piece.zone.w / 2, y: piece.zone.y + piece.zone.h / 2 },
-		scale: { x: (piece.zone.w * W) / unit, y: (piece.zone.h * H) / unit },
+		scale: shapeInZone(piece.zone, W, H),
 		opacity: 1,
 	});
 	return clip.id;
@@ -173,16 +166,12 @@ function placeSvg(piece: CompiledClip, trackId: string, start: number, W: number
 	const s = useProjectStore.getState();
 	const clip = s.importSVG(piece.svg, trackId, start, piece.duration);
 	if (!clip) return null;
-	const vb = viewBoxOf(piece.svg);
-	const targetW = piece.zone.w * W;
-	const targetH = piece.zone.h * H;
-	// Fit inside the zone, keeping the drawing's aspect.
-	const k = Math.min(targetW / vb.w, targetH / vb.h);
+	const { scale } = svgInZone(piece.svg, piece.zone, W, H);
 	s.updateSVGClip(clip.id, {
 		transform: {
 			...clip.transform,
 			position: { x: piece.zone.x + piece.zone.w / 2, y: piece.zone.y + piece.zone.h / 2 },
-			scale: { x: k, y: k },
+			scale: { x: scale, y: scale },
 		},
 	} as never);
 	return clip.id;
@@ -282,7 +271,12 @@ async function placeSound(piece: CompiledClip, start: number, gainOffsetDb: numb
 	return clipId;
 }
 
-/** Path, zoom, fill and wipe keyframes a recipe piece carries beside its MotionSpec. */
+/** When a piece that fills or is uncovered starts to, and when it is done, in seconds of the clip. */
+function growTimes({ duration, fillLength }: CompiledClip): { lead: number; end: number } {
+	return { lead: Math.min(LEAD_IN_SEC, duration / 4), end: duration - (fillLength ? 0.2 : duration * 0.5) };
+}
+
+/** Path, zoom and fill keyframes a recipe piece carries beside its MotionSpec. */
 export function applyPieceExtras(piece: CompiledClip, clipId: string, W: number, H: number): void {
 	const info = findEditorClip(clipId);
 	if (!info) return;
@@ -322,10 +316,10 @@ export function applyPieceExtras(piece: CompiledClip, clipId: string, W: number,
 			{ time: piece.duration, property: "position.y", value: pixel ? dy : cy + dy, easing: "ease-in-out" },
 		]);
 	}
-	if (piece.fillLength || piece.wipeReveal) {
+	// A picture that is uncovered is cut, not grown (applyPieceMasks). The plate standing in for one grows, as a bar does.
+	if (piece.fillLength || (piece.wipeReveal && !pixel)) {
 		const full = pixel ? 1 : info.transform.scale.x || 1;
-		const lead = Math.min(LEAD_IN_SEC, piece.duration / 4);
-		const end = piece.duration - (piece.fillLength ? 0.2 : piece.duration * 0.5);
+		const { lead, end } = growTimes(piece);
 		/** One value until the lead-in is over, another at the end. */
 		const grow = (property: string, from: number, to: number) => [
 			{ time: 0, property, value: from, easing: "linear" },
@@ -333,18 +327,28 @@ export function applyPieceExtras(piece: CompiledClip, clipId: string, W: number,
 			{ time: end, property, value: to, easing: piece.fillLength ? "linear" : "ease-out" },
 		];
 		// A clip grows on both sides of its middle. A bar's middle moves along, so its left end stays put.
-		const width = pixel ? piece.zone.w : (full * Math.min(W, H) * 0.15) / W;
-		add([...grow("scale.x", 0.001, full), ...(piece.fillLength ? grow("position.x", atX(cx - width / 2), atX(cx)) : [])]);
+		const width = pixel ? piece.zone.w : (full * Math.min(W, H) * SHAPE_BASE_FRACTION) / W;
+		add([...grow("scale.x", 0.001, full), ...grow("position.x", atX(cx - width / 2), atX(cx))]);
 	}
 }
 
-/** An inverted mask cut out of the clip (highlight_box dims everything but its target). */
-export async function applyMaskHole(piece: CompiledClip, clipId: string, W: number, H: number): Promise<void> {
-	const hole = piece.maskHole;
-	if (!hole) return;
+/** The masks a recipe piece carries: a picture uncovered from the left (before_after), and a hole that everything around is dimmed by (highlight_box). */
+export async function applyPieceMasks(piece: CompiledClip, clipId: string, W: number, H: number): Promise<void> {
+	const { maskHole: hole, zone } = piece;
+	const uncovered = piece.wipeReveal && findEditorClip(clipId)?.kind === "media";
+	if (!hole && !uncovered) return;
 	const { useEngineStore } = await import("../../stores/engine-store");
 	const engine = await useEngineStore.getState().getMaskEngine();
 	engine.resize(W, H);
+	if (uncovered) {
+		const upTo = (share: number) => ({ type: "rectangle", x: zone.x, y: zone.y, width: zone.w * share, height: zone.h }) as const;
+		const mask = engine.createShapeMask(clipId, upTo(1));
+		const { lead, end } = growTimes(piece);
+		const from = engine.addMaskKeyframe(mask.id, lead, shapeToPath(upTo(0)));
+		engine.addMaskKeyframe(mask.id, end, shapeToPath(upTo(1)));
+		if (from) engine.setKeyframeEasing(mask.id, from.id, "ease-out");
+	}
+	if (!hole) return;
 	const mask =
 		hole.shape === "circle"
 			? engine.createShapeMask(clipId, {
@@ -582,14 +586,14 @@ async function placePieces(
 				}
 			}
 			applyPieceExtras(piece, clipId, W, H);
-			await applyMaskHole(piece, clipId, W, H);
+			await applyPieceMasks(piece, clipId, W, H);
 		}
 
 		bumpTimelineDuration(base + totalDuration);
 		if (!useProjectStore.getState().project.motion?.settings) setProjectMotionSettings({});
 	} finally {
-		history.endGroup();
-		await dropSfxTrackIfEmpty();
+		// Within the step: after it, the first undo took back only this.
+		await dropSfxTrackIfEmpty().finally(() => history.endGroup());
 	}
 
 	const trackCount = useProjectStore.getState().project.timeline.tracks.filter((t) => !tracksBefore.has(t.id)).length;

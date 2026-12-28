@@ -524,6 +524,8 @@ function readClipZone(
 export interface PendingClipMotion {
 	/** Graphic kind slug, when the clip came from the graphics catalog. */
 	kind?: string;
+	/** Which of the graphics over its slide the clip is part of, from 1; 0 when the scene is the graphic. A deck composed before 2026-12-28 does not say. */
+	over?: number;
 	/** The MotionSpec knobs; absent for a static piece that only has extras. */
 	spec?: Record<string, unknown>;
 	/** The recipe's layout zone in canvas fractions (pins the rest). */
@@ -545,6 +547,8 @@ export function readClipMotion(stClip: Record<string, unknown>): PendingClipMoti
 	const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 	const out: PendingClipMotion = {};
 	if (typeof m.kind === "string" && m.kind) out.kind = m.kind;
+	const over = num(m.over);
+	if (over !== undefined) out.over = over;
 	if (m.spec && typeof m.spec === "object" && !Array.isArray(m.spec)) out.spec = { ...(m.spec as Record<string, unknown>) };
 	const zone = readZoneRect(m.zone);
 	if (zone) out.zone = zone;

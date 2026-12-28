@@ -39,7 +39,7 @@ export interface MaskCompositeOptions {
 	clipId: string;
 	canvasWidth: number;
 	canvasHeight: number;
-	/** Playhead time, so keyframed masks resolve to the right shape. */
+	/** Seconds into the clip, so keyframed masks resolve to the right shape and move along with the clip. */
 	time?: number;
 }
 

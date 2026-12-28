@@ -14,10 +14,11 @@ import {
   ActionExecutor,
   ActionHistory,
   getSpeedEngine,
+  sceneEngine,
 } from "@actioneditor/core";
 import { autoSaveManager } from "../services/auto-save";
 import { useEngineStore } from "./engine-store";
-import { syncBackgroundTrackLength } from "./project/index";
+import { BACKGROUND_SENTINEL_SEC, syncBackgroundTrackLength } from "./project/index";
 import type { ProjectState, ProjectStoreContext } from "./project-store/state";
 import {
   beginSpeedSnapshot,
@@ -87,11 +88,13 @@ export const useProjectStore = create<ProjectState>()(
       let end = 0;
       const consider = (clips: Array<{ startTime: number; duration: number }>) => {
         for (const clip of clips) {
+          if (clip.duration >= BACKGROUND_SENTINEL_SEC) continue;
           const clipEnd = clip.startTime + clip.duration;
           if (clipEnd > end) end = clipEnd;
         }
       };
       try {
+        consider(sceneEngine.getAllSceneClips());
         const engines = useEngineStore.getState();
         const titleEngine = engines.getTitleEngine();
         if (titleEngine) consider(titleEngine.getAllTextClips());

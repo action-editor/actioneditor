@@ -38,6 +38,7 @@ import {
 } from "../engine-clip-sideband";
 import {
   calculateTimelineDuration,
+  fitLengthToContent,
   TIMELINE_LIST_ID,
   type ClipHistoryEntry,
   type ClipHistoryEntryType,
@@ -467,6 +468,7 @@ export function createHistorySlice({
   set,
   get,
   commitProject,
+  engineContentEnd,
 }: ProjectStoreContext): Pick<
   ProjectState,
   | "undo"
@@ -486,6 +488,13 @@ export function createHistorySlice({
   | "forceSave"
   | "getFullProject"
 > {
+  /** The video runs as long as what a whole step left on it, as after an edit. */
+  const fitLength = () => {
+    const { project } = get();
+    const fit = fitLengthToContent(project, engineContentEnd());
+    if (fit !== project) set({ project: fit });
+  };
+
   return {
     // Undo/Redo
     // A group spans both stacks: a graphic insert records its shape clips on
@@ -493,43 +502,51 @@ export function createHistorySlice({
     // one group id. ActionHistory already undoes its side of a group in one
     // go; this walks the clip side too, so the gesture is one Ctrl+Z.
     undo: async () => {
-      commitPendingClipHistory();
-      const group = nextHistoryGroup(get, "undo");
-      const first = await get().undoStep();
-      if (!first.success || !group) return first;
-      while (nextHistoryGroup(get, "undo") === group) {
-        const step = await get().undoStep();
-        if (!step.success) return step;
+      try {
+        commitPendingClipHistory();
+        const group = nextHistoryGroup(get, "undo");
+        const first = await get().undoStep();
+        if (!first.success || !group) return first;
+        while (nextHistoryGroup(get, "undo") === group) {
+          const step = await get().undoStep();
+          if (!step.success) return step;
+        }
+        return first;
+      } finally {
+        fitLength();
       }
-      return first;
     },
     redo: async () => {
-      commitPendingClipHistory();
-      const group = nextHistoryGroup(get, "redo");
-      const before = get();
-      const clipBefore = before.clipRedoStack[before.clipRedoStack.length - 1];
-      const pairedClip = redoPairsTrackWithClip(clipBefore, before.actionHistory.peekRedo())
-        ? clipBefore
-        : null;
-      const first = await get().redoStep();
-      if (!first.success) return first;
-      if (pairedClip) {
-        const after = get();
-        if (
-          after.clipRedoStack[after.clipRedoStack.length - 1] === pairedClip &&
-          shouldRedoClipEntry(pairedClip, after.actionHistory.peekRedo())
-        ) {
+      try {
+        commitPendingClipHistory();
+        const group = nextHistoryGroup(get, "redo");
+        const before = get();
+        const clipBefore = before.clipRedoStack[before.clipRedoStack.length - 1];
+        const pairedClip = redoPairsTrackWithClip(clipBefore, before.actionHistory.peekRedo())
+          ? clipBefore
+          : null;
+        const first = await get().redoStep();
+        if (!first.success) return first;
+        if (pairedClip) {
+          const after = get();
+          if (
+            after.clipRedoStack[after.clipRedoStack.length - 1] === pairedClip &&
+            shouldRedoClipEntry(pairedClip, after.actionHistory.peekRedo())
+          ) {
+            const step = await get().redoStep();
+            if (!step.success) return step;
+          }
+          return first;
+        }
+        if (!group) return first;
+        while (nextHistoryGroup(get, "redo") === group) {
           const step = await get().redoStep();
           if (!step.success) return step;
         }
         return first;
+      } finally {
+        fitLength();
       }
-      if (!group) return first;
-      while (nextHistoryGroup(get, "redo") === group) {
-        const step = await get().redoStep();
-        if (!step.success) return step;
-      }
-      return first;
     },
     undoStep: async () => {
       // Land any edit still inside the debounce window first. Otherwise the

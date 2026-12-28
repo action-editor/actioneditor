@@ -579,7 +579,7 @@ export function compileScene(
 				const start = Math.round((clip.start + at) * 1000) / 1000;
 				const end = Math.min(start + clip.duration, duration);
 				if (end - start < 0.2) continue;
-				clips.push({ ...clip, start, duration: Math.round((end - start) * 1000) / 1000 });
+				clips.push({ ...clip, over: i + 1, start, duration: Math.round((end - start) * 1000) / 1000 });
 			}
 		});
 	}

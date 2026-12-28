@@ -57,7 +57,7 @@ export function calculateTimelineDuration(project: Project): number {
  * Decorative full-canvas clips authored against the 1h sentinel are skipped for
  * the same reason: they cover the composition rather than extend it.
  */
-const BACKGROUND_SENTINEL_SEC = 3600;
+export const BACKGROUND_SENTINEL_SEC = 3600;
 
 /** Shortest a background may be, so an empty timeline still shows the colour. */
 export const MIN_BACKGROUND_DURATION_SEC = 5;
@@ -143,4 +143,16 @@ export function syncBackgroundTrackLength(
       duration: Math.max(project.timeline.duration ?? 0, duration),
     },
   };
+}
+
+/** The background and the timeline's own length as long as the content, also where that got shorter. */
+export function fitLengthToContent(project: Project, extraContentEnd = 0): Project {
+  const synced = syncBackgroundTrackLength(project, extraContentEnd);
+  const { timeline } = synced;
+  const hasBackground = timeline.tracks.some((t) => t.type === "background" && t.clips.length > 0);
+  const duration = Math.max(
+    calculateContentDuration(synced, extraContentEnd),
+    hasBackground ? MIN_BACKGROUND_DURATION_SEC : 0,
+  );
+  return duration === timeline.duration ? synced : { ...synced, timeline: { ...timeline, duration } };
 }

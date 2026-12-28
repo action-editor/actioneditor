@@ -4,6 +4,7 @@
 
 import { withClipMergeKey } from "@/lib/clip/merge";
 import { dimensionsForRatio } from "@/lib/mcp/video-format";
+import { svgInZone } from "./graphics-recipes";
 import { compileScene } from "./recipes";
 import type {
 	CompiledClip,
@@ -149,6 +150,7 @@ function clipToShotstack(
 	const isGraphic =
 		clip.kind === "shape" || clip.kind === "svg" || clip.kind === "lottie" || clip.kind === "particle" || clip.kind === "sound";
 	const { position, offset } = zoneCenter(clip);
+	const drawing = clip.kind === "svg" && svgInZone(clip.svg ?? "", clip.zone, canvasWidth, canvasHeight);
 	const raw: Record<string, unknown> = {
 		start: sceneStart + clip.start,
 		length: clip.duration,
@@ -157,10 +159,12 @@ function clipToShotstack(
 		// no scale of its own: the editor fits it into the box and the user's
 		// later drag or zoom is a change from there.
 		...(isMedia ? {} : { offset }),
+		// A graphic's shapes, drawings and words are made in the size of their zone.
 		scale:
-			clip.kind === "background" || isMedia
+			clip.kind === "background" || isMedia || clip.graphicKind
 				? 1
 				: Math.min(1, Math.max(clip.zone.w, clip.zone.h)),
+		...(drawing ? { width: round4(drawing.width), height: round4(drawing.height) } : {}),
 		...(isMedia ? { openreelZone: mediaZone(clip) } : {}),
 		// Laid out by the composer: the editor must not reflow it against its
 		// neighbours, which pushed a title off the bottom of the frame.
@@ -193,7 +197,7 @@ function clipToShotstack(
 	// project is in the store. The edit JSON has no keyframe channel of its own.
 	if (clip.graphicKind || clip.motion) {
 		raw.openreelMotion = {
-			...(clip.graphicKind ? { kind: clip.graphicKind } : {}),
+			...(clip.graphicKind ? { kind: clip.graphicKind, over: clip.over ?? 0 } : {}),
 			...(clip.motion ? { spec: clip.motion } : {}),
 			zone: { x: clip.zone.x, y: clip.zone.y, w: clip.zone.w, h: clip.zone.h },
 			...(clip.pathPoints ? { pathPoints: clip.pathPoints } : {}),
@@ -262,18 +266,17 @@ export function compiledToEdit(
 	const dims = dimensionsForRatio(ratio, "1080p");
 	const tracks: Array<{ clips: Record<string, unknown>[] }> = [];
 	// Group clips into tracks: background first, then media shareTracks, then each text clip, then captions.
-	const laneMap = new Map<string, Record<string, unknown>[]>();
-	const laneOrder: string[] = [];
-	const laneRanks = new Map<string, number>();
-	function lane(key: string, rank: number): Record<string, unknown>[] {
-		let arr = laneMap.get(key);
-		if (!arr) {
-			arr = [];
-			laneMap.set(key, arr);
-			laneOrder.push(key);
-			laneRanks.set(key, rank);
-		}
-		return arr;
+	const lanes = new Map<string, { clips: Record<string, unknown>[]; over: number; rank: number; at: number }>();
+	/**
+	 * A graphic lies over the slide it was put on, and a later one over an earlier one. Of its own
+	 * parts the later is in front, as when it is inserted by hand; of a slide's, the earlier.
+	 */
+	function lane(key: string, clip: CompiledClip): Record<string, unknown>[] {
+		const kept = lanes.get(key);
+		if (kept) return kept.clips;
+		const made = { clips: [], over: clip.kind === "sound" ? -1 : (clip.over ?? 0), rank: laneRank(clip), at: clip.graphicKind ? -lanes.size : lanes.size };
+		lanes.set(key, made);
+		return made.clips;
 	}
 
 	const trans =
@@ -300,7 +303,7 @@ export function compiledToEdit(
 			const atHead = clip.start < 0.05;
 			const atTail =
 				Math.abs(clip.start + clip.duration - scene.duration) < 0.05;
-			lane(key, laneRank(clip)).push(
+			lane(key, clip).push(
 				clipToShotstack(
 					clip,
 					sceneStart,
@@ -321,12 +324,8 @@ export function compiledToEdit(
 		sceneStart += Math.max(0.1, scene.duration - overlap);
 	});
 
-	const orderedLanes = laneOrder
-		.map((key, index) => ({ key, index, rank: laneRanks.get(key) ?? 0 }))
-		.sort((a, b) => a.rank - b.rank || a.index - b.index);
-	for (const { key } of orderedLanes) {
-		tracks.push({ clips: laneMap.get(key) ?? [] });
-	}
+	const frontToBack = [...lanes.values()].sort((a, b) => b.over - a.over || a.rank - b.rank || a.at - b.at);
+	for (const { clips } of frontToBack) tracks.push({ clips });
 	const sfx = (opts?.sfx ?? []).filter((hit) => hit.url && Number.isFinite(hit.start));
 	if (sfx.length > 0) {
 		tracks.push({

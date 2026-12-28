@@ -205,6 +205,8 @@ export interface CompiledClip {
 		| "sfx";
 	/** Same-track group: clips with the same shareTrack share one lane. */
 	shareTrack?: string;
+	/** Which of the graphics laid over a slide this is part of, from 1: a later one lies over an earlier one. */
+	over?: number;
 	slotKey: string;
 	mergeKey: string;
 	start: number;

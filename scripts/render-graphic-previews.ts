@@ -40,8 +40,14 @@ const PREVIEW_FPS = 12;
 const MAX_PREVIEW_SEC = 6;
 /** Kinds that need a clip under them (confetti, sparkle, smoke). */
 const PARTICLE_KINDS = new Set(GRAPHIC_KIND_DEFS.filter((k) => k.group === "particle").map((k) => k.slug));
-/** What a kind shows where the placeholder, its slot's name, does not fit. */
-const SAMPLE_VALUES: Record<string, Record<string, string>> = { sticker: { EMOJI: "★" } };
+/** Two plain pictures, 16 by 9: grey and the "clean" Look's blue. */
+const GREY = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAEUlEQVR42mPQIhEwjGoYFBoAETxG4RfFmD4AAAAASUVORK5CYII=";
+const BLUE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAFElEQVR42mPw7/lPEmIY1TAoNAAAUvQKsF4/wssAAAAASUVORK5CYII=";
+/** What a kind shows where the placeholder, its slot's name or the same grey plate twice, does not fit. */
+const SAMPLE_VALUES: Record<string, Record<string, string | string[]>> = {
+	sticker: { EMOJI: "★" },
+	before_after: { MEDIA_LEFT: [GREY], MEDIA_RIGHT: [BLUE] },
+};
 
 interface GifRequest {
 	startTime: number;

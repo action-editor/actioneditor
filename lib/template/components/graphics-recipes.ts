@@ -228,13 +228,25 @@ function dimWithHoleSvg(W: number, H: number, zone: ZoneRect, shape: "rect" | "c
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path fill="#000" fill-opacity="0.5" fill-rule="evenodd" d="M0 0H${W}V${H}H0Z${hole}"/></svg>`;
 }
 
+/** What a drawing's own size is multiplied by to fill its zone on the canvas, and the size it has then. */
+export function svgInZone(svg: string, zone: ZoneRect, W: number, H: number): { scale: number; width: number; height: number } {
+	const box = svg.match(/viewBox\s*=\s*["']([^"']+)/i)?.[1].trim().split(/[\s,]+/).map(Number) ?? [];
+	const attribute = (name: string) => Number(svg.match(new RegExp(`\\s${name}\\s*=\\s*["']([\\d.]+)`, "i"))?.[1]);
+	const [w, h] = box.length === 4 && box[2] > 0 && box[3] > 0 ? [box[2], box[3]] : [attribute("width") || 100, attribute("height") || 100];
+	const scale = Math.min((zone.w * W) / w, (zone.h * H) / h);
+	return { scale, width: w * scale, height: h * scale };
+}
+
 function arrowSvg(color: string, direction: "right" | "down" | "left" | "up" = "right"): string {
 	const rot = direction === "right" ? 0 : direction === "down" ? 90 : direction === "left" ? 180 : 270;
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><g transform="rotate(${rot} 50 20)"><path d="M4 20 H74" stroke="${color}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M62 6 L92 20 L62 34 Z" fill="${color}"/></g></svg>`;
 }
 
-function curvedArrowSvg(color: string): string {
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M10 80 Q 20 20 80 24" stroke="${color}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M68 10 L94 26 L66 38 Z" fill="${color}"/></svg>`;
+/** An arrow bent as a clock's hand goes round, from its tail towards `dx`, `dy` in pixels. */
+function curvedArrowSvg(color: string, dx: number, dy: number): string {
+	// As drawn it goes from 10,80 to 94,26. Turned, all of it stays inside the box when it is a little smaller.
+	const turn = round(((Math.atan2(dy, dx) - Math.atan2(26 - 80, 94 - 10)) * 180) / Math.PI);
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(50 50) rotate(${turn}) scale(0.92) translate(-52 -53)"><path d="M10 80 Q 20 20 80 24" stroke="${color}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M68 10 L94 26 L66 38 Z" fill="${color}"/></g></svg>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -422,12 +434,16 @@ const RECIPES: Record<string, (ctx: Ctx) => void> = {
 				ctx.clips.push(textClip(ctx, `ITEMS_${i + 1}`, label, lz, start + 0.1, ctx.duration - start - 0.1, spec(ctx, { enter: "pop", exit: "fade", idle: "none", frame: "none", sound: false }), { maxLines: 2 }));
 			}
 			ctx.clips.push(...sounds(ctx, s, start, ctx.duration - start));
-			// Arrow to the next node, at the midpoint, rotated toward it.
+			// Arrow to the next node, at the midpoint, turned toward it.
 			const q = positions[(i + 1) % n];
 			const mx = (p.x + q.x) / 2;
 			const my = (p.y + q.y) / 2;
-			const az: ZoneRect = { x: mx - 0.05, y: my - 0.05 * (ctx.W / ctx.H), w: 0.1, h: 0.1 * (ctx.W / ctx.H) };
-			ctx.clips.push(svgClip(ctx, `ARROW_${i + 1}`, curvedArrowSvg(ctx.style.accentColor), az, start + 0.3, ctx.duration - start - 0.3, spec(ctx, { enter: "none", exit: "fade", idle: "none", frame: "none", shadow: false, sound: false })));
+			const [dx, dy] = [(q.x - p.x) * ctx.W, (q.y - p.y) * ctx.H];
+			// No larger than the room between the two, or its head is under the next one.
+			const aw = Math.max(0.04, Math.min(0.1, Math.hypot(dx, dy) / ctx.W - size));
+			const ah = aw * (ctx.W / ctx.H);
+			const az: ZoneRect = { x: mx - aw / 2, y: my - ah / 2, w: aw, h: ah };
+			ctx.clips.push(svgClip(ctx, `ARROW_${i + 1}`, curvedArrowSvg(ctx.style.accentColor, dx, dy), az, start + 0.3, ctx.duration - start - 0.3, spec(ctx, { enter: "none", exit: "fade", idle: "none", frame: "none", shadow: false, sound: false })));
 		});
 		// One item travels the loop once over the graphic.
 		const lap = positions.map((p, i) => ({ x: p.x, y: p.y, t: round((i / n) * (ctx.duration - 1)) }));
