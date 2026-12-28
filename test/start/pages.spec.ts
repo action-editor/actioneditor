@@ -42,6 +42,8 @@ test("/ opens the guest editor, and /guest is the same page", async ({ page }) =
 	expect(new URL(page.url()).pathname).toBe("/");
 	await expect(page).toHaveTitle(/Action Editor/);
 	// The editor itself, not only the page around it: its timeline toolbar is drawn by browser code.
+	// A new visitor meets the sign-up window first.
+	await page.getByRole("button", { name: "Continue as guest" }).click();
 	await expect(page.getByRole("button", { name: /add track/i })).toBeVisible({ timeout: 60_000 });
 	expect(errors).toEqual([]);
 
@@ -55,6 +57,8 @@ test("/ opens the guest editor, and /guest is the same page", async ({ page }) =
 test("the first Tab stop is Skip to main content, and it moves focus past the toolbar into the editor", async ({ page }) => {
 	const errors: string[] = [];
 	expect(await open(page, "/guest", errors)).toBe(200);
+	// A new visitor meets the sign-up window first.
+	await page.getByRole("button", { name: "Continue as guest" }).click();
 	await expect(page.getByRole("button", { name: /add track/i })).toBeVisible({ timeout: 60_000 });
 
 	await page.keyboard.press("Tab");

@@ -13,5 +13,31 @@
 		"sell-products": "卖出更多产品",
 		"sell-services": "卖出更多服务",
 		"monetize-social": "让我的社交媒体产生收益"
+	},
+	"welcome": {
+		"title": "创建免费账号",
+		"intro": "注册后，你的作品会保存在账号中。免费账号还可以：",
+		"newsletter": "你还可以订阅我们的免费通讯，获取帮助你发展社交媒体账号、实现目标的建议。"
+	},
+	"newsletter": {
+		"title": "通过电子邮件获取免费建议",
+		"body": "Action Editor Newsletter 是免费的，会向你发送帮助你发展社交媒体账号、实现目标的建议。你可以随时退订。",
+		"yes": "好的，我要订阅",
+		"no": "不用了",
+		"failed": "订阅未成功。请重试，或选择“不用了”。"
+	},
+	"social": {
+		"title": "连接你的社交账号",
+		"body": "通过你自己的 HighLevel 或 Upload-Post 账号从 Action Editor 发布。连接已有账号，或在此创建一个。"
+	},
+	"apify": {
+		"title": "连接 Apify",
+		"body": "Apify 读取社交网络的公开数据。当你要求时，Action Editor 将使用你自己的 Apify 账号获取社交账号的最新动态。此功能尚未推出：你可以现在添加密钥，或稍后在“设置”→“密钥”中添加。",
+		"signUp": "创建 Apify 账号（联盟链接）",
+		"getKey": "获取你的 API 密钥",
+		"keyLabel": "Apify API 密钥",
+		"kept": "加密保存在你的账号中。Apify 会就你的用量直接向你收费。",
+		"save": "保存并完成",
+		"failed": "密钥未保存。请重试，或暂时跳过。"
 	}
 }

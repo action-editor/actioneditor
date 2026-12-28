@@ -6,7 +6,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
  * The Settings "Email updates" card. GET reads consent and the newsletter
- * status on record; POST { optIn } records consent, tells every marketing
+ * status on record; POST { optIn, source?: "onboarding" } records consent, tells every marketing
  * provider that is on (lib/marketing: BeeHiiv subscribes or unsubscribes,
  * HighLevel swaps its `newsletter:on|off` tag), and returns the fresh state.
  */
@@ -53,7 +53,7 @@ export async function POST(request: AppRequest) {
 	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-	let body: { optIn?: unknown };
+	let body: { optIn?: unknown; source?: unknown };
 	try {
 		body = await request.json();
 	} catch {
@@ -75,7 +75,7 @@ export async function POST(request: AppRequest) {
 			);
 		}
 		// Awaited, so the answer carries the status the list now has.
-		await setNewsletterOptIn(supabase, { id: user.id, email, name: user.name }, body.optIn, { source: "settings" });
+		await setNewsletterOptIn(supabase, { id: user.id, email, name: user.name }, body.optIn, { source: body.source === "onboarding" ? "app" : "settings" });
 		return Response.json(await shape(supabase, await loadUser(supabase, userId)));
 	} catch (err) {
 		return Response.json(

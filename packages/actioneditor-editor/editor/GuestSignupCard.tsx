@@ -86,7 +86,7 @@ export function GuestSignupCardBody({
 			</button>
 			<p className="text-11px text-text-muted">
 				{t("haveAccount")}{" "}
-				<a href={guestSignInHref({ updates: false })} className="text-primary hover:underline">
+				<a href={guestSignInHref()} className="text-primary hover:underline">
 					{t("logIn")}
 				</a>
 			</p>

@@ -35,16 +35,18 @@ test.beforeAll(async () => {
 });
 
 interface Site {
-	state: { signedIn: boolean; goals: string[]; onboarded: boolean };
+	state: { signedIn: boolean; goals: string[]; onboarded: boolean; askNewsletter?: boolean };
 	/** What GET answers with. */
 	readStatus: number;
 	/** How many of the next saves fail. */
 	refuses: number;
 	saves: unknown[];
+	/** Newsletter and key saves, in order. */
+	others: unknown[];
 }
 
-async function stage(page: Page, over: Partial<Site> = {}, opts: { theme?: "light" | "dark"; settings?: boolean; machine?: boolean } = {}): Promise<Site> {
-	const site: Site = { state: { signedIn: true, goals: [], onboarded: false }, readStatus: 200, refuses: 0, saves: [], ...over };
+async function stage(page: Page, over: Partial<Site> = {}, opts: { theme?: "light" | "dark"; settings?: boolean; machine?: boolean; askApify?: boolean } = {}): Promise<Site> {
+	const site: Site = { state: { signedIn: true, goals: [], onboarded: false }, readStatus: 200, refuses: 0, saves: [], others: [], ...over };
 	if (opts.machine) await page.addInitScript(() => Object.assign(window, { __isSaladWorker: true }));
 	await gotoHarness(page);
 	await page.route(`${HARNESS_ORIGIN}/api/**`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
@@ -56,10 +58,35 @@ async function stage(page: Page, over: Partial<Site> = {}, opts: { theme?: "ligh
 		site.saves.push(route.request().postDataJSON());
 		return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
 	});
+	for (const path of ["account/newsletter", "keys/service"]) {
+		await page.route(`${HARNESS_ORIGIN}/api/${path}`, (route) => {
+			if (site.refuses-- > 0) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Apify did not accept that key." }) });
+			site.others.push(route.request().postDataJSON());
+			return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+		});
+	}
+	await page.route(`${HARNESS_ORIGIN}/api/posting/connections`, (route) =>
+		route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ connections: [], publishers: [PUBLISHER] }) }),
+	);
 	await page.addStyleTag({ content: css });
 	await addSpecBundle(page, bundle);
-	await page.evaluate(([theme, settings]) => window.__onboarding.mount(theme, settings), [opts.theme ?? "light", opts.settings ?? false] as const);
+	await page.evaluate(([theme, settings, askApify]) => window.__onboarding.mount(theme, settings, askApify), [opts.theme ?? "light", opts.settings ?? false, opts.askApify ?? false] as const);
 	return site;
+}
+
+const PUBLISHER = {
+	id: "upload-post",
+	label: "Upload-Post",
+	signupUrl: "https://upload-post.example/",
+	platforms: ["x"],
+	methods: [{ id: "own-key", available: true }],
+	guide: { body: "Posts to your accounts.", linkLabel: "Create an Upload-Post account" },
+};
+const press = (page: Page, name: string) => dialog(page).getByRole("button", { name, exact: true }).click();
+/** From the social accounts to the end, adding nothing. */
+async function skipRest(page: Page): Promise<void> {
+	await expect(dialog(page)).toHaveAttribute("data-onboarding", "social");
+	await press(page, "Continue");
 }
 
 const dialog = (page: Page) => page.locator("[data-onboarding]");
@@ -78,9 +105,11 @@ test("the question comes first, a click beside it does not close it, and the tou
 	await dialog(page).getByRole("checkbox", { name: "Sell more services" }).check();
 	await dialog(page).getByRole("checkbox", { name: "Grow my social media following" }).check();
 	await go.click();
+	await expect(dialog(page).getByRole("link", { name: /Create an Upload-Post account/ })).toBeVisible();
+	await skipRest(page);
 	await expect(dialog(page)).toHaveCount(0);
 	await expect(tour(page)).toBeVisible();
-	expect(site.saves).toEqual([{ goals: ["grow-following", "sell-services"], done: true }]);
+	expect(site.saves).toEqual([{ goals: ["grow-following", "sell-services"] }, { done: true }]);
 });
 
 for (const how of ["Skip for now", "Escape"] as const) {
@@ -88,7 +117,10 @@ for (const how of ["Skip for now", "Escape"] as const) {
 		const site = await stage(page);
 		await dialog(page).getByRole("checkbox", { name: "Sell more products" }).check();
 		if (how === "Escape") await page.keyboard.press("Escape");
-		else await dialog(page).getByRole("button", { name: how }).click();
+		else {
+			await press(page, how);
+			await skipRest(page);
+		}
 		await expect(tour(page)).toBeVisible();
 		await expect(dialog(page)).toHaveCount(0);
 		expect(site.saves).toEqual([{ done: true }]);
@@ -103,8 +135,45 @@ test("a save that fails says so, keeps the ticks, and can be tried again", async
 	await expect(dialog(page).getByRole("alert")).toContainText("not saved");
 	await expect(box).toBeChecked();
 	await dialog(page).getByRole("button", { name: "Continue" }).click();
+	await skipRest(page);
 	await expect(tour(page)).toBeVisible();
-	expect(site.saves).toEqual([{ goals: ["monetize-social"], done: true }]);
+	expect(site.saves).toEqual([{ goals: ["monetize-social"] }, { done: true }]);
+});
+
+const asked = { signedIn: true, goals: [], onboarded: false, askNewsletter: true };
+
+test("the newsletter is asked first of someone who has not said yes: a failure is said, a yes is kept", async ({ page }) => {
+	const site = await stage(page, { state: asked, refuses: 1 });
+	await press(page, "Yes, sign me up");
+	await expect(dialog(page).getByRole("alert")).toContainText("not subscribed");
+	await press(page, "Yes, sign me up");
+	await expect(dialog(page)).toHaveAttribute("data-onboarding", "goals");
+	expect(site.others).toEqual([{ optIn: true, source: "onboarding" }]);
+});
+
+test("No thanks subscribes nobody and goes on to the goals", async ({ page }) => {
+	const site = await stage(page, { state: asked });
+	await expect(dialog(page)).toBeFocused();
+	await press(page, "No thanks");
+	await expect(dialog(page)).toHaveAttribute("data-onboarding", "goals");
+	expect(site.others).toEqual([]);
+});
+
+test("someone back from connecting an account goes on from there, and a refused Apify key can be typed again", async ({ page }) => {
+	const site = await stage(page, { state: { ...asked, goals: ["sell-products"] } }, { askApify: true });
+	await expect(dialog(page)).toHaveAttribute("data-onboarding", "social");
+	await press(page, "Continue");
+	await expect(dialog(page)).toContainText("Updates are not available yet");
+	const save = dialog(page).getByRole("button", { name: "Save and finish" });
+	await expect(save).toBeDisabled();
+	await dialog(page).getByLabel("Apify API key").fill(" test-key ");
+	site.refuses = 1;
+	await save.click();
+	await expect(dialog(page).getByRole("alert")).toContainText("Apify did not accept that key.");
+	await save.click();
+	await expect(tour(page)).toBeVisible();
+	expect(site.others).toEqual([{ provider: "apify", key: "test-key" }]);
+	expect(site.saves).toEqual([{ done: true }]);
 });
 
 for (const [who, over, machine] of [
@@ -134,16 +203,60 @@ test("Settings shows the goals, saves a change, and puts back one that was not s
 });
 
 for (const theme of ["light", "dark"] as const) {
-	test(`no critical or serious axe findings (${theme}), and it fits a phone`, async ({ page }) => {
+	for (const step of ["newsletter", "goals", "social", "apify"] as const) {
+		test(`no critical or serious axe findings (${step}, ${theme}), and it fits a phone`, async ({ page }) => {
+			await page.setViewportSize({ width: 375, height: 667 });
+			await stage(page, { state: { ...asked, askNewsletter: step === "newsletter", goals: step === "social" || step === "apify" ? ["sell-products"] : [] } }, { theme, askApify: step === "apify" });
+			if (step === "apify") await press(page, "Continue");
+			await expect(dialog(page)).toHaveAttribute("data-onboarding", step);
+			if (step === "social") await expect(dialog(page).getByRole("link", { name: /Create an Upload-Post account/ })).toBeVisible();
+			await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+			const box = await dialog(page).boundingBox();
+			expect(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 375 && box.y + box.height <= 667, JSON.stringify(box)).toBe(true);
+			expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+			await page.screenshot({ path: test.info().outputPath(`onboarding-${step}-${theme}.png`) });
+			const results = await new AxeBuilder({ page }).include("[data-onboarding]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+			expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.failureSummary).join()}`)).toEqual([]);
+		});
+	}
+}
+
+/** The sign-up window a new visitor meets (components/guest-editor/guest-welcome.tsx). */
+async function visit(page: Page, theme: "light" | "dark" = "light"): Promise<void> {
+	await gotoHarness(page);
+	await page.route(`${HARNESS_ORIGIN}/api/**`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
+	await page.addStyleTag({ content: css });
+	await addSpecBundle(page, bundle);
+	await page.evaluate((t) => window.__onboarding.mountWelcome(t), theme);
+}
+const welcome = (page: Page) => page.locator("[data-guest-welcome]");
+const landing = (page: Page) => page.evaluate(() => document.documentElement.getAttribute("data-guest-landing"));
+
+for (const how of ["Close", "Continue as guest"] as const) {
+	test(`a new visitor is asked to sign up once; ${how} ${how === "Close" ? "leaves the page open" : "opens the editor"}`, async ({ page }) => {
+		await visit(page);
+		await expect(welcome(page).getByRole("link", { name: "Sign up free" })).toHaveAttribute("href", /^\/login\?/);
+		await expect(welcome(page).getByRole("link", { name: "Sign up free" })).toBeFocused();
+		await expect(welcome(page).getByRole("link", { name: "Log in" })).toBeVisible();
+		await welcome(page).getByRole("button", { name: how }).click();
+		await expect(welcome(page)).toHaveCount(0);
+		expect(await landing(page)).toBe(how === "Close" ? null : "closed");
+		await visit(page);
+		await page.waitForTimeout(500);
+		await expect(welcome(page)).toHaveCount(0);
+	});
+}
+
+for (const theme of ["light", "dark"] as const) {
+	test(`the sign-up window fits a phone and has no critical or serious axe findings (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 667 });
-		await stage(page, {}, { theme });
-		await dialog(page).getByRole("checkbox", { name: "Sell more products" }).check();
+		await visit(page, theme);
+		await expect(welcome(page)).toBeVisible();
 		await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-		const box = await dialog(page).boundingBox();
+		const box = await welcome(page).boundingBox();
 		expect(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 375 && box.y + box.height <= 667, JSON.stringify(box)).toBe(true);
-		const shot = test.info().outputPath(`onboarding-${theme}.png`);
-		await page.screenshot({ path: shot });
-		const results = await new AxeBuilder({ page }).include("[data-onboarding]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+		await page.screenshot({ path: test.info().outputPath(`welcome-${theme}.png`) });
+		const results = await new AxeBuilder({ page }).include("[data-guest-welcome]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
 		expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.failureSummary).join()}`)).toEqual([]);
 	});
 }

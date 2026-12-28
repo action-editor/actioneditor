@@ -10,7 +10,8 @@ import { installGuestFetchGuard } from "@/components/action-editor-backdrop/gues
 import { agentBridgeEnabled } from "@/sites";
 import { DevelopedBy } from "@/components/developed-by";
 import { GuestBenefits } from "@/packages/actioneditor-editor/editor/GuestBenefits";
-import { guestSignInHref, setEditorSessionMode } from "@/lib/editor/session";
+import { guestSignInHref, isDesktopBuild, setEditorSessionMode } from "@/lib/editor/session";
+import { claimGuestWelcome } from "@/lib/guest/welcome-state";
 import { STANDALONE_DARK } from "@/lib/theme/standalone-page";
 
 const GuestEditor = dynamic(() => import("./guest-editor"), { ssr: false });
@@ -18,6 +19,8 @@ const GuestEditor = dynamic(() => import("./guest-editor"), { ssr: false });
 const GuestWorkBar = dynamic(() => import("./guest-work-bar"), { ssr: false });
 // Phones and tablets: one line on what runs here and which models are too large for it, until closed once.
 const PhoneGuestStrip = dynamic(() => import("./phone-guest-strip"), { ssr: false });
+// The sign-up window a new visitor meets, over the front door or the editor.
+const GuestWelcome = dynamic(() => import("./guest-welcome"), { ssr: false });
 // An AI client on this computer driving this tab, with no account and no server of ours (lib/agent-bridge).
 const AgentConnect = dynamic(() => import("./agent-connect"), { ssr: false });
 
@@ -50,6 +53,7 @@ export function GuestEditorPage({ templateId }: { templateId: string | null }) {
 	const [device, setDevice] = useState<"unknown" | "live" | "poster">("unknown");
 
 	useEffect(() => {
+		if (!isDesktopBuild()) claimGuestWelcome();
 		// In this order: the mode, then the guard, then the device decision,
 		// all before the editor mounts and its effects start fetching.
 		setEditorSessionMode("guest");
@@ -62,6 +66,7 @@ export function GuestEditorPage({ templateId }: { templateId: string | null }) {
 	if (device === "unknown") return <GuestEditorLoading />;
 	return (
 		<>
+			{isDesktopBuild() ? null : <GuestWelcome />}
 			<PhoneGuestStrip />
 			<GuestEditor templateId={templateId} />
 			<GuestWorkBar />
@@ -114,7 +119,7 @@ function GuestPosterCard() {
 							{t("signUpFree")}
 						</a>
 						<a
-							href={guestSignInHref({ updates: false })}
+							href={guestSignInHref()}
 							className="flex-1 rounded-xl border border-gray-6 px-4 py-4 text-center font-bold text-gray-12 transition-colors hover:bg-gray-4"
 						>
 							{t("logIn")}

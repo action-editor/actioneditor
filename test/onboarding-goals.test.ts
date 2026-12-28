@@ -45,7 +45,7 @@ test("answering keeps the goals and ends the question; changing them later keeps
 	const row = user();
 	restDatabase({ users: [row] });
 	const { GET, PUT } = await route();
-	assert.deepEqual((await callRoute(GET, PATH, { userId: U })).json, { signedIn: true, goals: [], onboarded: false });
+	assert.deepEqual((await callRoute(GET, PATH, { userId: U })).json, { signedIn: true, goals: [], onboarded: false, askNewsletter: false });
 	const saved = await callRoute(PUT, PATH, { userId: U, method: "PUT", body: { goals: ["sell-services", "nope", "grow-following"], done: true } });
 	assert.deepEqual([saved.status, saved.json], [200, { goals: ["grow-following", "sell-services"] }]);
 	assert.deepEqual(row.goals, ["grow-following", "sell-services"]);
@@ -69,6 +69,25 @@ test("skipping ends the question and leaves the goals alone; a Settings change d
 	assert.equal(settings.onboarded_at, null);
 	for (const body of [{}, { goals: "sell-products" }]) {
 		assert.equal((await callRoute(PUT, PATH, { userId: U, method: "PUT", body })).status, 400);
+	}
+});
+
+test("the newsletter is asked only where the site has one, and not of someone who said yes", async () => {
+	const { GET } = await route();
+	const ask = async (row: DbRow) => {
+		restDatabase({ users: [row] });
+		return (await callRoute(GET, PATH, { userId: U })).json.askNewsletter;
+	};
+	assert.equal(await ask(user()), false);
+	process.env.MARKETING_PROVIDERS = "beehiiv";
+	process.env.BEEHIIV_API_KEY = "k";
+	try {
+		assert.equal(await ask(user()), true);
+		assert.equal(await ask(user({ email_opt_in: false })), true);
+		assert.equal(await ask(user({ email_opt_in: true })), false);
+		assert.equal(await ask(user({ email: null })), false);
+	} finally {
+		process.env.MARKETING_PROVIDERS = "none";
 	}
 });
 

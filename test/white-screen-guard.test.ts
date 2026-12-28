@@ -155,11 +155,11 @@ test("the guest boundary links Sign up free and Log in through guestSignInHref",
 	const s = src(GUEST_ERROR);
 	assert.match(s, /import \{ guestSignInHref \} from "@\/lib\/editor\/session";/);
 	assert.match(s, /href=\{guestSignInHref\(\)\}/);
-	assert.match(s, /href=\{guestSignInHref\(\{ updates: false \}\)\}/);
+	assert.match(s, /href=\{guestSignInHref\(\)\}/);
 	const { guestSignInHref } = await import("../lib/editor/session");
 	const html = render(await boundary(GUEST_ERROR), new Error("boom"));
 	assert.ok(html.includes(`href="${escapeHtml(guestSignInHref())}"`), "Sign up free goes to sign-in with updates");
-	assert.ok(html.includes(`href="${escapeHtml(guestSignInHref({ updates: false }))}"`), "Log in goes to sign-in");
+	assert.ok(html.includes(`href="${escapeHtml(guestSignInHref())}"`), "Log in goes to sign-in");
 	assert.match(html, />Sign up free</);
 	assert.match(html, />Log in</);
 });

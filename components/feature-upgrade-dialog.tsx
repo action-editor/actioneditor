@@ -125,7 +125,7 @@ export default function FeatureUpgradeDialog({
 							{t("signUpFree")}
 						</a>
 						<a
-							href={guestSignInHref({ updates: false })}
+							href={guestSignInHref()}
 							className="text-2 px-4 py-2 rounded-md border border-border text-text-primary hover:bg-background-secondary"
 						>
 							{t("logIn")}

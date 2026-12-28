@@ -1,28 +1,44 @@
 "use client";
 
 /**
- * The first-visit question, before the first tour: what the person wants from the app. Asked once
- * per account (`users.onboarded_at`), the first time they are in the editor signed in, so someone
- * who began as a guest is asked after signing up. Closing it counts as skipping. The Welcome tour
- * and the model download offer wait for it (lib/onboarding/state.ts), and never for long: when the
- * answer cannot be read, nothing is asked.
+ * The first-visit questions, before the first tour, each of which can be skipped: the newsletter
+ * (for someone who has not said yes to it; a Google sign-up never saw the sign-in form's box),
+ * what the person wants from the app, their social accounts, and (off for now) their Apify key. Asked once per
+ * account (`users.onboarded_at`), the first time they are in the editor signed in, so someone who
+ * began as a guest is asked after signing up. Closing the window skips the rest. Connecting a
+ * social account can leave the page: goals are saved by then, so the questions go on from there.
+ * The Welcome tour and the model download offer wait for it (lib/onboarding/state.ts), and never
+ * for long: when the answer cannot be read, nothing is asked.
  */
 
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@actioneditor/ui";
-import { useEffect, useState } from "react";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from "@actioneditor/ui";
+import { useEffect, useId, useState } from "react";
 import { useTranslations } from "use-intl";
+import { PostingConnections } from "@/components/posting-connections";
 import { nobodyToAnswer } from "@/lib/editor/web-confirm";
-import { loadOnboarding, saveOnboarding } from "@/lib/onboarding/client";
+import { serviceKey } from "@/lib/keys/service-keys";
+import { joinNewsletter, loadOnboarding, type OnboardingState, saveAccountServiceKey, saveOnboarding } from "@/lib/onboarding/client";
 import type { Goal } from "@/lib/onboarding/goals";
 import { settleOnboarding } from "@/lib/onboarding/state";
 import { getEditorHost } from "@/packages/editor-host";
 import { GoalsPicker } from "./GoalsPicker";
 
 const READ_TIMEOUT_MS = 8_000;
+const APIFY = serviceKey("apify");
 let claimed = false;
 
-export function OnboardingDialog() {
+type Step = "newsletter" | "goals" | "social" | "apify";
+
+/** Goals on record, or a return from connecting an account: the earlier questions are behind the person. */
+function firstStep(state: OnboardingState): Step {
+	if (state.goals.length > 0 || new URLSearchParams(window.location.search).get("posting") === "returned") return "social";
+	return state.askNewsletter ? "newsletter" : "goals";
+}
+
+/** `askApify`: off while nothing in the app uses the key (integrations/apify/README.md). */
+export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 	const t = useTranslations("onboarding");
+	const keyId = useId();
 	// The editor can be mounted twice in a page: one of them asks.
 	const [mine] = useState(() => {
 		if (claimed) return false;
@@ -30,9 +46,11 @@ export function OnboardingDialog() {
 		return true;
 	});
 	const [open, setOpen] = useState(false);
+	const [step, setStep] = useState<Step>("goals");
 	const [goals, setGoals] = useState<Goal[]>([]);
+	const [apifyKey, setApifyKey] = useState("");
 	const [saving, setSaving] = useState(false);
-	const [failed, setFailed] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (!mine) return;
@@ -50,6 +68,7 @@ export function OnboardingDialog() {
 					return;
 				}
 				setGoals(state.goals);
+				setStep(firstStep(state));
 				// Not over a window the address opened (an import, Settings).
 				const ask = () => {
 					if (document.querySelector("[role='dialog'][data-state='open']")) return;
@@ -70,53 +89,128 @@ export function OnboardingDialog() {
 
 	if (!mine) return null;
 
+	const go = (next: Step) => {
+		setError(null);
+		setStep(next);
+	};
+
+	/** Never keeps the person here: if it is not saved, they are asked again another day. */
 	const finish = () => {
+		if (saving) return;
+		void saveOnboarding({ done: true }).catch(() => undefined);
 		setOpen(false);
 		settleOnboarding();
 	};
 
-	/** Skipping never keeps the person here: if it is not saved, they are asked again another day. */
-	const skip = () => {
-		if (saving) return;
-		void saveOnboarding({ done: true }).catch(() => undefined);
-		finish();
-	};
-
-	const save = async () => {
+	/** Saves this step's answer, then goes on; a failure is said here and can be tried again or skipped. */
+	const save = async (work: () => Promise<void>, failed: string, then: () => void) => {
 		setSaving(true);
-		setFailed(false);
+		setError(null);
 		try {
-			await saveOnboarding({ goals, done: true });
-			finish();
-		} catch {
-			setFailed(true);
+			await work();
+			then();
+		} catch (e) {
+			setError((step === "apify" && e instanceof Error && e.message) || failed);
 		} finally {
 			setSaving(false);
 		}
 	};
 
+	const problem = error ? (
+		<p role="alert" className="text-2 text-red-11">
+			{error}
+		</p>
+	) : null;
+
 	return (
-		<Dialog open={open} onOpenChange={(next) => (next ? undefined : skip())}>
-			{/* A click beside it is not an answer; Escape, the cross and Skip are. */}
-			<DialogContent data-onboarding onInteractOutside={(e) => e.preventDefault()} className="max-h-[90dvh] overflow-y-auto">
+		<Dialog open={open} onOpenChange={(next) => (next ? undefined : finish())}>
+			{/* A click beside it is not an answer; Escape, the cross and the buttons are. */}
+			<DialogContent
+				data-onboarding={step}
+				onInteractOutside={(e) => e.preventDefault()}
+				// On the window, not its first button ("No thanks"): Enter answers nothing by accident.
+				onOpenAutoFocus={(e) => {
+					e.preventDefault();
+					(e.currentTarget as HTMLElement).focus();
+				}}
+				className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto"
+			>
 				<DialogHeader>
-					<DialogTitle>{t("title")}</DialogTitle>
-					<DialogDescription>{t("hint")}</DialogDescription>
+					<DialogTitle>{step === "goals" ? t("title") : t(`${step}.title`)}</DialogTitle>
+					<DialogDescription>{step === "goals" ? t("hint") : t(`${step}.body`)}</DialogDescription>
 				</DialogHeader>
-				<GoalsPicker legend={t("title")} value={goals} disabled={saving} onChange={setGoals} />
-				{failed ? (
-					<p role="alert" className="text-2 text-red-11">
-						{t("saveFailed")}
-					</p>
-				) : null}
-				<DialogFooter className="gap-2">
-					<Button variant="ghost" disabled={saving} onClick={skip}>
-						{t("skip")}
-					</Button>
-					<Button disabled={saving || goals.length === 0} onClick={() => void save()}>
-						{saving ? t("saving") : t("continue")}
-					</Button>
-				</DialogFooter>
+				{step === "newsletter" ? (
+					<>
+						{problem}
+						<DialogFooter className="gap-2">
+							<Button variant="ghost" disabled={saving} onClick={() => go("goals")}>
+								{t("newsletter.no")}
+							</Button>
+							<Button disabled={saving} onClick={() => void save(joinNewsletter, t("newsletter.failed"), () => go("goals"))}>
+								{saving ? t("saving") : t("newsletter.yes")}
+							</Button>
+						</DialogFooter>
+					</>
+				) : step === "goals" ? (
+					<>
+						<GoalsPicker legend={t("title")} value={goals} disabled={saving} onChange={setGoals} />
+						{problem}
+						<DialogFooter className="gap-2">
+							<Button variant="ghost" disabled={saving} onClick={() => go("social")}>
+								{t("skip")}
+							</Button>
+							<Button disabled={saving || goals.length === 0} onClick={() => void save(() => saveOnboarding({ goals }), t("saveFailed"), () => go("social"))}>
+								{saving ? t("saving") : t("continue")}
+							</Button>
+						</DialogFooter>
+					</>
+				) : step === "social" ? (
+					<>
+						<PostingConnections />
+						<DialogFooter>
+							<Button onClick={() => (askApify ? go("apify") : finish())}>{t("continue")}</Button>
+						</DialogFooter>
+					</>
+				) : (
+					<form
+						className="flex flex-col gap-4"
+						onSubmit={(e) => {
+							e.preventDefault();
+							// `saving` is still true in this render's finish: end the questions without its guard.
+							void save(() => saveAccountServiceKey("apify", apifyKey.trim()), t("apify.failed"), () => {
+								void saveOnboarding({ done: true }).catch(() => undefined);
+								setOpen(false);
+								settleOnboarding();
+							});
+						}}
+					>
+						<p className="text-2">
+							<a href={APIFY?.signupPage.url} target="_blank" rel="noopener noreferrer sponsored" className="text-(--brand-text) underline underline-offset-2">
+								{t("apify.signUp")}
+							</a>
+							{" · "}
+							<a href={APIFY?.keyPage} target="_blank" rel="noopener noreferrer" className="text-(--brand-text) underline underline-offset-2">
+								{t("apify.getKey")}
+							</a>
+						</p>
+						<div className="flex flex-col gap-1">
+							<label htmlFor={keyId} className="text-2 text-text-primary">
+								{t("apify.keyLabel")}
+							</label>
+							<Input id={keyId} type="password" autoComplete="off" spellCheck={false} value={apifyKey} disabled={saving} onChange={(e) => setApifyKey(e.target.value)} />
+							<p className="text-1 text-text-secondary">{t("apify.kept")}</p>
+						</div>
+						{problem}
+						<DialogFooter className="gap-2">
+							<Button type="button" variant="ghost" disabled={saving} onClick={finish}>
+								{t("skip")}
+							</Button>
+							<Button type="submit" disabled={saving || !apifyKey.trim()}>
+								{saving ? t("saving") : t("apify.save")}
+							</Button>
+						</DialogFooter>
+					</form>
+				)}
 			</DialogContent>
 		</Dialog>
 	);

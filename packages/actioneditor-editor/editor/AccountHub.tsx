@@ -21,6 +21,7 @@ import {
 	markGuestPanelDismissed,
 } from "@/lib/editor/session";
 import { logGuestEvent } from "@/lib/guest/events";
+import { guestWelcomeHere, guestWelcomeSeen } from "@/lib/guest/welcome-state";
 import { GUEST_LANDING_CLOSED_EVENT, guestLandingOpen } from "@/lib/guest/landing-state";
 import { HELP_PANEL_EVENT, type HelpPanelDetail, requestCloseHelp } from "@/lib/help/panel-queue";
 import { isMobileBrowser } from "@/lib/device/mobile";
@@ -218,6 +219,15 @@ export const AccountHub: React.FC = () => {
 	// the panel waits for that: it is not shown, or counted as shown, underneath.
 	useEffect(() => {
 		if (!isOwner || !guest || !editorInitialized || guestPanelDismissed()) return;
+		// The site's own sign-up window took the panel's turn: once it and the landing page are closed, the panel counts as closed too.
+		if (guestWelcomeHere()) {
+			const poll = window.setInterval(() => {
+				if (!guestWelcomeSeen() || guestLandingOpen()) return;
+				window.clearInterval(poll);
+				markGuestPanelDismissed();
+			}, 500);
+			return () => window.clearInterval(poll);
+		}
 		let t: number | undefined;
 		const show = () => {
 			t = window.setTimeout(() => {
@@ -354,7 +364,7 @@ export const AccountHub: React.FC = () => {
 													{t("signUpFree")}
 												</a>
 												<a
-													href={isClaudeArtifact() ? artifactSignInHref() : guestSignInHref({ updates: false })}
+													href={isClaudeArtifact() ? artifactSignInHref() : guestSignInHref()}
 													{...(isClaudeArtifact() ? { target: "_blank", rel: "noopener noreferrer" } : {})}
 													className="flex-1 text-center text-2 px-3 py-2 rounded-md border border-border text-text-primary hover:bg-background-tertiary"
 												>

@@ -101,7 +101,7 @@ test("the editor session module and the local stores are browser-safe", async ()
 	assert.equal(session.localMediaIdOf("https://x/y.mp4"), null);
 	assert.equal(session.localMediaUrl("m1"), "local://m1");
 	assert.equal(session.signInNextPath("local_a"), "/app?from=guest&project=local_a");
-	assert.match(session.guestSignInHref({ localProjectId: "local_a" }), /^\/login\?next=%2Fapp%3Ffrom%3Dguest%26project%3Dlocal_a&site=action-editor&updates=1$/);
+	assert.match(session.guestSignInHref({ localProjectId: "local_a" }), /^\/login\?next=%2Fapp%3Ffrom%3Dguest%26project%3Dlocal_a&site=action-editor$/);
 	assert.equal(session.GUEST_EDITOR_CONTEXT.editorUrlPrefix, "/guest");
 	assert.ok(session.GUEST_BENEFITS.some((b) => /Upload-Post/.test(b)));
 	assert.ok(!session.GUEST_BENEFITS.some((b) => /500 MB/.test(b)));

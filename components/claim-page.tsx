@@ -114,7 +114,7 @@ export function ClaimPage({ data }: { data: ClaimPageData }) {
 					</div>
 				) : !data.signedIn ? (
 					<div className="flex flex-col gap-2">
-						<a href={guestSignInHref({ next, updates: false })} className={PRIMARY}>
+						<a href={guestSignInHref({ next })} className={PRIMARY}>
 							{t("signIn")}
 						</a>
 						<p className="text-center text-1 text-gray-11">{t("signInNote")}</p>

@@ -13,5 +13,31 @@
 		"sell-products": "Sell more products",
 		"sell-services": "Sell more services",
 		"monetize-social": "Get my social media monetized"
+	},
+	"welcome": {
+		"title": "Create your free account",
+		"intro": "Sign up to keep your work in an account. A free account also lets you:",
+		"newsletter": "You can also get our free newsletter, with advice to help you grow your social media accounts and achieve your goals."
+	},
+	"newsletter": {
+		"title": "Get free advice by email",
+		"body": "The Action Editor Newsletter is free. It sends you advice to help you grow your social media accounts and achieve your goals. You can unsubscribe at any time.",
+		"yes": "Yes, sign me up",
+		"no": "No thanks",
+		"failed": "You were not subscribed. Try again, or choose No thanks."
+	},
+	"social": {
+		"title": "Connect your social accounts",
+		"body": "Post from Action Editor through your own HighLevel or Upload-Post account. Connect the one you have, or create one here."
+	},
+	"apify": {
+		"title": "Connect Apify",
+		"body": "Apify reads public data from social networks. Action Editor will use your own Apify account to get updates on social accounts when you ask for them. Updates are not available yet: add your key now, or later in Settings → Keys.",
+		"signUp": "Create an Apify account (affiliate link)",
+		"getKey": "Get your API key",
+		"keyLabel": "Apify API key",
+		"kept": "Kept encrypted on your account. Apify bills you directly for what you use.",
+		"save": "Save and finish",
+		"failed": "The key was not saved. Try again, or skip for now."
 	}
 }

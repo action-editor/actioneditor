@@ -25,7 +25,7 @@
 		"passwordTooShort": "Usa una contraseña de al menos {min} caracteres.",
 		"passwordWrong": "El correo o la contraseña no son correctos.",
 		"confirmEmail": "Revisa tu correo para confirmar tu cuenta.",
-		"updatesLabel": "Suscríbete a Action Editor Newsletter, nuestro boletín gratuito por correo",
+		"updatesLabel": "Suscríbete a Action Editor Newsletter, nuestro boletín gratuito por correo con consejos para hacer crecer tus redes sociales y alcanzar tus objetivos",
 		"updatesHeld": "Marca o deja la casilla y luego continúa.",
 		"emailLabel": "Correo electrónico",
 		"didYouMean": "¿Quisiste decir <fix>{suggestion}</fix>?",

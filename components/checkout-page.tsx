@@ -139,7 +139,7 @@ export function CheckoutPage({ data }: { data: CheckoutPageData }) {
 					</div>
 				) : (
 					<div className="flex flex-col gap-2">
-						<a href={guestSignInHref({ next: buyNowPath(product.productId) ?? "/app", updates: false })} className={PRIMARY}>
+						<a href={guestSignInHref({ next: buyNowPath(product.productId) ?? "/app" })} className={PRIMARY}>
 							{t("signInToPay")}
 						</a>
 						<p className="text-center text-1 text-gray-11">{t("signInNote")}</p>

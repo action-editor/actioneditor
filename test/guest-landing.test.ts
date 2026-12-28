@@ -115,7 +115,7 @@ test("it leads to the editor, to sign-up, to support and to the privacy policy",
 	assert.equal((html.match(/<button type="button" class="ael-btn[^"]*">Open the editor<\/button>/g) ?? []).length, 3);
 	assert.equal((html.match(/<button type="button" class="ael-btn[^"]*">Open full screen<\/button>/g) ?? []).length, 1);
 	// Sign-up is the guest editor's own link, and not one for a crawler to follow.
-	const signUp = /<a class="ael-btn[^"]*" href="\/login\?next=%2Fapp%3Ffrom%3Dguest&amp;site=action-editor&amp;updates=1" rel="nofollow">Sign up free<\/a>/g;
+	const signUp = /<a class="ael-btn[^"]*" href="\/login\?next=%2Fapp%3Ffrom%3Dguest&amp;site=action-editor" rel="nofollow">Sign up free<\/a>/g;
 	// The bar, the hero, the Free plan's card and the end of the page.
 	assert.equal((html.match(signUp) ?? []).length, 4);
 	// Every plan on sale has a buy button under it: sign-up first, then that plan's checkout on /upgrade.
@@ -123,7 +123,7 @@ test("it leads to the editor, to sign-up, to support and to the privacy policy",
 		const next = encodeURIComponent(`/upgrade?plan=${tier.productId}`);
 		assert.ok(
 			html.includes(
-				`<a class="ael-btn ael-btn-primary ael-plan-buy" href="/login?next=${next}&amp;site=action-editor&amp;updates=1" rel="nofollow">Buy now</a>`,
+				`<a class="ael-btn ael-btn-primary ael-plan-buy" href="/login?next=${next}&amp;site=action-editor" rel="nofollow">Buy now</a>`,
 			),
 			`no buy button for ${tier.name}`,
 		);

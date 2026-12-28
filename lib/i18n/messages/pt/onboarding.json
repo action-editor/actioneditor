@@ -13,5 +13,31 @@
 		"sell-products": "Vender mais produtos",
 		"sell-services": "Vender mais serviços",
 		"monetize-social": "Monetizar minhas redes sociais"
+	},
+	"welcome": {
+		"title": "Crie sua conta grátis",
+		"intro": "Cadastre-se para guardar seu trabalho em uma conta. Com uma conta gratuita você também pode:",
+		"newsletter": "Você também pode receber nossa newsletter gratuita, com dicas para fazer suas redes sociais crescerem e alcançar seus objetivos."
+	},
+	"newsletter": {
+		"title": "Receba dicas grátis por e-mail",
+		"body": "A Action Editor Newsletter é gratuita. Ela envia dicas para fazer suas redes sociais crescerem e alcançar seus objetivos. Você pode cancelar a qualquer momento.",
+		"yes": "Sim, quero assinar",
+		"no": "Não, obrigado",
+		"failed": "A assinatura não foi concluída. Tente de novo ou escolha Não, obrigado."
+	},
+	"social": {
+		"title": "Conecte suas redes sociais",
+		"body": "Publique pelo Action Editor com sua própria conta do HighLevel ou Upload-Post. Conecte a que você já tem ou crie uma aqui."
+	},
+	"apify": {
+		"title": "Conecte o Apify",
+		"body": "O Apify lê dados públicos das redes sociais. O Action Editor usará sua própria conta do Apify para buscar novidades de contas sociais quando você pedir. As novidades ainda não estão disponíveis: adicione sua chave agora ou depois em Configurações → Chaves.",
+		"signUp": "Criar uma conta no Apify (link de afiliado)",
+		"getKey": "Obter sua chave de API",
+		"keyLabel": "Chave de API do Apify",
+		"kept": "Guardada com criptografia na sua conta. O Apify cobra diretamente de você pelo que usar.",
+		"save": "Salvar e concluir",
+		"failed": "A chave não foi salva. Tente de novo ou pule por enquanto."
 	}
 }

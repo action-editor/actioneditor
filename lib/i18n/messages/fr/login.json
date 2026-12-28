@@ -25,7 +25,7 @@
 		"passwordTooShort": "Utilisez un mot de passe d’au moins {min} caractères.",
 		"passwordWrong": "L’e-mail ou le mot de passe est incorrect.",
 		"confirmEmail": "Consultez vos e-mails pour confirmer votre compte.",
-		"updatesLabel": "Abonnez-vous à Action Editor Newsletter, notre newsletter gratuite par e-mail",
+		"updatesLabel": "Abonnez-vous à Action Editor Newsletter, notre newsletter gratuite par e-mail avec des conseils pour développer vos réseaux sociaux et atteindre vos objectifs",
 		"updatesHeld": "Cochez la case ou laissez-la, puis continuez.",
 		"emailLabel": "E-mail",
 		"didYouMean": "Vouliez-vous dire <fix>{suggestion}</fix> ?",

@@ -73,7 +73,7 @@ export default function GuestError({ error, retry }: { error: unknown; retry: ()
 					</a>
 					<p className="mt-4 text-2" style={{ color: STANDALONE_DARK.muted }}>
 						{t("haveAccount")}{" "}
-						<a href={guestSignInHref({ updates: false })} className="font-semibold" style={{ color: `var(--accent-11, ${STANDALONE_DARK.accentText})` }}>
+						<a href={guestSignInHref()} className="font-semibold" style={{ color: `var(--accent-11, ${STANDALONE_DARK.accentText})` }}>
 							{t("logIn")}
 						</a>
 					</p>

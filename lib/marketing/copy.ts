@@ -5,7 +5,7 @@
  */
 
 export const CONTENT_REWARDS_UPDATES_LABEL =
-	"Subscribe to the Action Editor Newsletter, our free email newsletter";
+	"Subscribe to the Action Editor Newsletter, our free email newsletter with advice to help you grow your social media accounts and achieve your goals";
 
 /** Pure: whether what is typed so far reads as an email address. The sign-in form looks the address up once it does. */
 export function looksLikeAnEmailSoFar(value: string): boolean {

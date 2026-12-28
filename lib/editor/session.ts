@@ -147,13 +147,12 @@ export function signInNextPath(localProjectId?: string | null): string {
 
 /** The sign-in start, on the actioneditor.com surface. */
 export function guestSignInHref(
-	opts: { localProjectId?: string | null; updates?: boolean; /** Land here instead of the editor. */ next?: string } = {},
+	opts: { localProjectId?: string | null; /** Land here instead of the editor. */ next?: string } = {},
 ): string {
 	const params = new URLSearchParams({
 		next: opts.next ?? signInNextPath(opts.localProjectId),
 		site: "action-editor",
 	});
-	if (opts.updates !== false) params.set("updates", "1");
 	// The bundled desktop copy has no login of its own: the live site signs
 	// people in, in the same window. A project on this computer is not in that
 	// site's browser storage, so the hand-off to offer it is left out.

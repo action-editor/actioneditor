@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
-import { announceGoals } from "@/lib/marketing";
+import { isPlaceholderAuthEmail } from "@/lib/auth/app-user";
+import { activeMarketingProviders, announceGoals } from "@/lib/marketing";
 import { goalsIn } from "@/lib/onboarding/goals";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { waitUntil } from "@/lib/util/wait-until";
@@ -9,7 +10,8 @@ import { waitUntil } from "@/lib/util/wait-until";
  * The person's goals (`users.goals`) and whether the first-visit questions were answered or
  * skipped (`users.onboarded_at`).
  *
- * GET  → { signedIn, goals, onboarded }; no database read for a guest
+ * GET  → { signedIn, goals, onboarded, askNewsletter }; no database read for a guest. askNewsletter:
+ *      this site has a newsletter and the person has not said yes to it
  * PUT  { goals?: string[], done?: true } → { goals }; a change of goals is told to the marketing
  *      lists (lib/marketing) after the answer
  */
@@ -24,13 +26,18 @@ function load(userId: string) {
 		.maybeSingle<Row>();
 }
 
+function asksNewsletter(row: Row): boolean {
+	if (row.email_opt_in === true || !row.email?.trim() || isPlaceholderAuthEmail(row.email)) return false;
+	return activeMarketingProviders().some((provider) => provider.readStatus);
+}
+
 export async function GET() {
 	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ signedIn: false, goals: [], onboarded: true });
 	const { data, error } = await load(userId);
 	if (error) return Response.json({ error: "Could not load your goals." }, { status: 500 });
 	if (!data) return Response.json({ signedIn: false, goals: [], onboarded: true });
-	return Response.json({ signedIn: true, goals: goalsIn(data.goals), onboarded: data.onboarded_at !== null });
+	return Response.json({ signedIn: true, goals: goalsIn(data.goals), onboarded: data.onboarded_at !== null, askNewsletter: asksNewsletter(data) });
 }
 
 export async function PUT(request: AppRequest) {

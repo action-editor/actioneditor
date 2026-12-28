@@ -124,7 +124,7 @@ export function OfferList({ offers, signedIn, onUnlocked, source }: OfferProps &
 								{offer.billing === "monthly" ? t("unlockMonthly", { price }) : t("unlockOnce", { price })}
 							</button>
 						) : (
-							<a href={guestSignInHref({ next: buyNowPath(offer.productId) ?? undefined, updates: false })} className={`${PRIMARY} text-center`}>
+							<a href={guestSignInHref({ next: buyNowPath(offer.productId) ?? undefined })} className={`${PRIMARY} text-center`}>
 								{t("signInToUnlock", { price: offer.billing === "monthly" ? t("perMonth", { price }) : price })}
 							</a>
 						)}

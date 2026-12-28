@@ -254,7 +254,7 @@ test("the ordinary homepage: no editor, no landing state, buttons open the edito
 
 	// Guest mode off (or a host without the guest editor): the buttons lead to sign-in.
 	const off = inEnglish(createElement(HomepagePage, { blocks, identity, editorHref: null }));
-	assert.equal((off.match(/href="\/login\?next=%2Fapp%3Ffrom%3Dguest&amp;site=action-editor&amp;updates=1">Open the editor<\/a>/g) ?? []).length, 3);
+	assert.equal((off.match(/href="\/login\?next=%2Fapp%3Ffrom%3Dguest&amp;site=action-editor">Open the editor<\/a>/g) ?? []).length, 3);
 	assert.doesNotMatch(off, /href="\/guest"/);
 
 	// /admin's preview draws the same page, without structured data.

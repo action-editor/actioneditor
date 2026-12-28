@@ -25,7 +25,7 @@
 		"passwordTooShort": "{min} 文字以上のパスワードを使ってください。",
 		"passwordWrong": "メールアドレスまたはパスワードが正しくありません。",
 		"confirmEmail": "メールを確認してアカウントを有効にしてください。",
-		"updatesLabel": "無料メールニュースレター「Action Editor Newsletter」を購読する",
+		"updatesLabel": "SNSアカウントを成長させ、目標を達成するためのアドバイスをお届けする無料メールニュースレター「Action Editor Newsletter」を購読する",
 		"updatesHeld": "チェックを入れるか空欄のままにして、続けてください。",
 		"emailLabel": "メールアドレス",
 		"didYouMean": "<fix>{suggestion}</fix> ではありませんか？",

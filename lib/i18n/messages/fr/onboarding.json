@@ -13,5 +13,31 @@
 		"sell-products": "Vendre plus de produits",
 		"sell-services": "Vendre plus de services",
 		"monetize-social": "Monétiser mes réseaux sociaux"
+	},
+	"welcome": {
+		"title": "Créez votre compte gratuit",
+		"intro": "Inscrivez-vous pour garder votre travail dans un compte. Un compte gratuit vous permet aussi de :",
+		"newsletter": "Vous pouvez aussi recevoir notre newsletter gratuite, avec des conseils pour développer vos réseaux sociaux et atteindre vos objectifs."
+	},
+	"newsletter": {
+		"title": "Recevez des conseils gratuits par e-mail",
+		"body": "Action Editor Newsletter est gratuite. Elle vous envoie des conseils pour développer vos réseaux sociaux et atteindre vos objectifs. Vous pouvez vous désabonner à tout moment.",
+		"yes": "Oui, je m’abonne",
+		"no": "Non merci",
+		"failed": "L’abonnement n’a pas abouti. Réessayez ou choisissez Non merci."
+	},
+	"social": {
+		"title": "Connectez vos réseaux sociaux",
+		"body": "Publiez depuis Action Editor avec votre propre compte HighLevel ou Upload-Post. Connectez celui que vous avez ou créez-en un ici."
+	},
+	"apify": {
+		"title": "Connectez Apify",
+		"body": "Apify lit les données publiques des réseaux sociaux. Action Editor utilisera votre propre compte Apify pour obtenir des nouvelles de comptes sociaux quand vous le demanderez. Cette fonction n’est pas encore disponible : ajoutez votre clé maintenant, ou plus tard dans Paramètres → Clés.",
+		"signUp": "Créer un compte Apify (lien affilié)",
+		"getKey": "Obtenir votre clé API",
+		"keyLabel": "Clé API Apify",
+		"kept": "Conservée chiffrée dans votre compte. Apify vous facture directement ce que vous utilisez.",
+		"save": "Enregistrer et terminer",
+		"failed": "La clé n’a pas été enregistrée. Réessayez ou passez pour l’instant."
 	}
 }

@@ -19,7 +19,7 @@ type Phase = "loading" | "paying" | "signed-out" | "activating" | "done" | "sign
  * (components/upgrade-plan-from-link.tsx).
  */
 function signInHref(productId: string): string {
-	return guestSignInHref({ next: buyNowPath(productId) ?? `${UPGRADE_PLAN_PATH}?${UPGRADE_PLAN_PARAM}=${productId}`, updates: false });
+	return guestSignInHref({ next: buyNowPath(productId) ?? `${UPGRADE_PLAN_PATH}?${UPGRADE_PLAN_PARAM}=${productId}` });
 }
 
 /**

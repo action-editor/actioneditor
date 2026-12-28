@@ -100,7 +100,7 @@ export function LoginPage({ data }: { data: LoginPageData }) {
 					<div className="w-full max-w-md rounded-2xl bg-gray-1/95 px-6 py-10 text-center shadow-2xl ring-1 ring-black/10 backdrop-blur">
 						{/* biome-ignore lint/performance/noImgElement: the logo file itself, loaded with the page */}
 						<img
-							src="/action-editor-logo.png"
+							src="/action-editor-logo-dark.png"
 							alt="Action Editor"
 							width={1006}
 							height={184}
