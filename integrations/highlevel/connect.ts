@@ -19,7 +19,7 @@
 
 import { getValidLocationToken } from "@/lib/ghl";
 import { importOwnHighLevelAccounts, ownHighLevelLocations } from "@/lib/ghl/own-accounts";
-import { extractAllProfiles } from "@/lib/ghl/social-profiles";
+import { extractAllProfiles, signInPlatform } from "@/lib/ghl/social-profiles";
 import { type PublisherConnect, PublisherConnectError } from "@/lib/posting/types";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -117,7 +117,7 @@ export const highLevelConnect: PublisherConnect = {
 		 * token, and the chosen one is attached to the location.
 		 */
 		async attachAccount(workspaceId, opts, ctx) {
-			const platform = (opts.platform ?? "").toLowerCase();
+			const { platform, signedInAs } = signInPlatform(opts.platform ?? "");
 			if (!(HIGHLEVEL_CONNECT_PLATFORMS as readonly string[]).includes(platform)) {
 				throw new PublisherConnectError("invalid", "Pick a platform to connect.");
 			}
@@ -136,11 +136,12 @@ export const highLevelConnect: PublisherConnect = {
 			}
 			const token = await getValidLocationToken(loc.id as string);
 			const base = process.env.GHL_API_BASE || "https://services.leadconnectorhq.com";
-			const url = `${base}/social-media-posting/oauth/${encodeURIComponent(workspaceId)}/${encodeURIComponent(platform)}/accounts/${encodeURIComponent(accountId)}`;
+			const accountsUrl = (as: string) =>
+				`${base}/social-media-posting/oauth/${encodeURIComponent(workspaceId)}/${encodeURIComponent(as)}/accounts/${encodeURIComponent(accountId)}`;
 			const headers = { Accept: "application/json", Authorization: `Bearer ${token}`, Version: "2021-07-28" };
 			const doFetch = ctx.fetch ?? fetch;
 
-			const listRes = await doFetch(url, { headers });
+			const listRes = await doFetch(accountsUrl(signedInAs), { headers });
 			if (listRes.status === 401 || listRes.status === 403) {
 				// The location was linked before the app asked for socialplanner/oauth.*: only linking it again grants them.
 				console.warn("[highlevel connect] the location's token may not add social accounts", listRes.status, (await listRes.text().catch(() => "")).slice(0, 300));
@@ -164,7 +165,7 @@ export const highLevelConnect: PublisherConnect = {
 			if (!chosen) throw new PublisherConnectError("invalid", "That choice is not on the list. Try again.");
 
 			const reconnectAccounts = (opts.reconnectAccounts ?? []).filter((a) => typeof a === "string" && a.length <= 200).slice(0, 20);
-			const attachRes = await doFetch(url, {
+			const attachRes = await doFetch(accountsUrl(platform), {
 				method: "POST",
 				headers: { ...headers, "Content-Type": "application/json" },
 				body: JSON.stringify({

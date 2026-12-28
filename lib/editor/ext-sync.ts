@@ -125,7 +125,7 @@ interface GraphicClipLike {
 	colorStyle?: { colorMode: string; tintColor?: string; tintOpacity?: number };
 	preserveAspectRatio?: string;
 	/** A shape's. */
-	style?: { stroke?: { dashArray?: readonly number[] } };
+	style?: { stroke?: { dashArray?: readonly number[]; even?: boolean } };
 }
 
 interface TimelineClipLike {
@@ -312,9 +312,10 @@ function collectGraphicExt(gc: GraphicClipLike): ClipExtensions {
 	if (gc.transform.rotate3d) ext.rotate3d = gc.transform.rotate3d;
 	if (gc.transform.perspective) ext.perspective = gc.transform.perspective;
 	if (gc.transform.crop) ext.crop = gc.transform.crop;
-	// An SVG's tint and fit, and a shape's dashes: none of them has a ShotStack
-	// field, so without these a save dropped them. Only what differs from what a
-	// load gives (no tint, white at full strength; centred fit; a solid line).
+	// An SVG's tint and fit, and a shape's dashes and even outline: none of them
+	// has a ShotStack field, so without these a save dropped them. Only what
+	// differs from what a load gives (no tint, white at full strength; centred
+	// fit; a solid line, stretched with its shape).
 	const cs = gc.colorStyle;
 	if (cs && (cs.colorMode !== "none" || (cs.tintColor ?? "#ffffff") !== "#ffffff" || (cs.tintOpacity ?? 1) !== 1)) {
 		ext.colorStyle = { ...cs };
@@ -324,6 +325,7 @@ function collectGraphicExt(gc: GraphicClipLike): ClipExtensions {
 	}
 	const dashes = gc.style?.stroke?.dashArray;
 	if (Array.isArray(dashes) && dashes.length > 0) ext.dashArray = [...dashes];
+	if (gc.style?.stroke?.even) ext.evenStroke = true;
 	return ext;
 }
 

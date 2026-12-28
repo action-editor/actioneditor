@@ -1,5 +1,5 @@
 {
-	"$comment": "Which files under public/ go inside a size-limited build (AI Studio) and which are left out and loaded from PUBLIC_ASSET_ORIGIN (packages/actioneditor-core/src/utils/asset-origin.ts). Paths are relative to public/. `*` matches within one path segment, `**` any number of segments. Every file must match exactly one list: `node scripts/tanstack/asset-split-check.mjs` checks that and prints the sizes. `ship` holds what a page needs from its own address: icons and logos, the small manifests, every script a page starts as a worker or adds as a <script> (a browser refuses a worker from another origin), and the pronunciation rules (generated/speech-g2p/speech-g2p.js), which are built from this repository's code: a file in storage is kept by browsers for a year and changes only when somebody copies it again. `remote` holds what those scripts then fetch() or import(): wasm builds, libraries, models, speech data, large images. A file moves to `remote` only once the code that asks for it goes through assetUrl().",
+	"$comment": "Which files under public/ go inside a size-limited build (AI Studio) and which are left out and loaded from PUBLIC_ASSET_ORIGIN (packages/actioneditor-core/src/utils/asset-origin.ts). Paths are relative to public/. `*` matches within one path segment, `**` any number of segments. Every file must match exactly one list: `node scripts/tanstack/asset-split-check.mjs` checks that and prints the sizes. `ship` holds what a page needs from its own address: icons and logos, the small manifests, every script a page starts as a worker or adds as a <script> (a browser refuses a worker from another origin), and the pronunciation rules (generated/speech-g2p/speech-g2p.js) and the graphics' preview clips, which are made with this repository's code: a file in storage is kept by browsers for a year and changes only when somebody copies it again. `remote` holds what those scripts then fetch() or import(): wasm builds, libraries, models, speech data, large images. A file moves to `remote` only once the code that asks for it goes through assetUrl().",
 	"ship": [
 		"action-editor-logo.png",
 		"action-editor-logo-dark.png",
@@ -29,7 +29,8 @@
 		"sdk/**",
 		"desktop/plugin-blocklist.json",
 		"samples/**",
-		"fonts/**"
+		"fonts/**",
+		"graphics-previews/**"
 	],
 	"remote": [
 		"lib/ffmpeg/ffmpeg-core.js",
@@ -51,7 +52,6 @@
 		"pdfjs-dist/**",
 		"avatars/*.vrm",
 		"avatars/thumbs/**",
-		"whiteboard-hands/*.png",
-		"graphics-previews/**"
+		"whiteboard-hands/*.png"
 	]
 }

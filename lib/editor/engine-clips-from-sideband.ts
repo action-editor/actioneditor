@@ -60,12 +60,13 @@ export function applyGraphicExt(clip: any, ext: OpenReelExtensions | null): void
 		};
 		if (ce.blendMode) clip.blendMode = ce.blendMode;
 		if (ce.blendOpacity != null) clip.blendOpacity = ce.blendOpacity;
-		// An SVG's tint and fit, a shape's dashes (collectGraphicExt).
+		// An SVG's tint and fit, a shape's dashes and even outline (collectGraphicExt).
 		if (ce.colorStyle) clip.colorStyle = { ...ce.colorStyle };
 		if (ce.preserveAspectRatio) clip.preserveAspectRatio = ce.preserveAspectRatio;
 		if (ce.dashArray?.length && clip.style?.stroke) {
 			clip.style = { ...clip.style, stroke: { ...clip.style.stroke, dashArray: [...ce.dashArray] } };
 		}
+		if (ce.evenStroke && clip.style?.stroke) clip.style = { ...clip.style, stroke: { ...clip.style.stroke, even: true } };
 	}
 	const ea = ext?.emphasisAnimations?.[clip.id];
 	if (ea) clip.emphasisAnimation = { ...ea };

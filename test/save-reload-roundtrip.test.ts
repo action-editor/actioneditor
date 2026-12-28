@@ -328,8 +328,8 @@ async function editedSession() {
 			shapeType: "rectangle",
 			style: {
 				fill: { type: "solid", color: "#22cc88", opacity: 1 },
-				// Dashed in the shape inspector.
-				stroke: { color: "#114433", width: 4, opacity: 1, dashArray: [8, 4] },
+				// Dashed in the shape inspector, and as wide on every side as a graphic's plate has it.
+				stroke: { color: "#114433", width: 4, opacity: 1, dashArray: [8, 4], even: true },
 				cornerRadius: 12,
 			},
 		} as never,
@@ -485,6 +485,7 @@ test("every edited clip reopens as it was saved, in the editor and for an agent"
 		assert.equal(tinted.preserveAspectRatio, "xMinYMid", `${where}: fit`);
 		assertSame(shapeProps(back.graphics.getShapeClip(ids.shape) as Json), shapeProps(s.graphics.getShapeClip(ids.shape) as Json), `${where}: shape`);
 		assert.deepEqual((back.graphics.getShapeClip(ids.shape) as Json).style.stroke.dashArray, [8, 4], `${where}: dashes`);
+		assert.equal((back.graphics.getShapeClip(ids.shape) as Json).style.stroke.even, true, `${where}: an even outline`);
 
 		assert.deepEqual(back.masks, s.masks, `${where}: the mask`);
 		const clipIds = (back.project.timeline.tracks as Json[]).flatMap((t) => t.clips.map((c: Json) => c.id));

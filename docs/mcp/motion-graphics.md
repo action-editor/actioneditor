@@ -51,15 +51,15 @@ Omit a knob and the kind's default (then the project Look) fills it. `"custom"` 
 | Slug | Slots | Default motion | Seconds | Notes |
 |------|-------|----------------|---------|-------|
 | `keyword_pop` | `TEXT` ≤24 | pop → top, shrink | 1.8 | One word for a beat |
-| `callout_box` | `TEXT` ≤60, `LABEL?` ≤16 | fly-left → left, fly-back, rounded | 3 | |
+| `callout_box` | `TEXT` ≤60, `LABEL?` ≤16 | fly-left → left, fly-back | 3 | |
 | `lower_third` | `NAME` ≤40, `ROLE?` ≤60 | fly-left → bottom, fly-back | 4 | Once per 30 s |
 | `number_counter` | `STAT` ≤16 (has a digit), `LABEL?` ≤40 | pop → top, fade | 3 | Counts up |
 | `step_list` | `ITEMS` ×2–5 ≤40 | fly-left → left, fade | 6 | Lines accumulate |
 | `chapter_card` | `TITLE` ≤40, `NUMBER?` ≤4 | none → full, fade, no shadow | 1.5 | Over a dip to black. Exclusive |
-| `quote_card` | `QUOTE` ≤140, `ATTRIBUTION?` ≤40 | fly-bottom → bottom, fade, rounded | 5 | |
+| `quote_card` | `QUOTE` ≤140, `ATTRIBUTION?` ≤40 | fly-bottom → bottom, fade | 5 | |
 | `arrow_pointer` | `TARGET` | fly-left → center, bob, fade | 2.5 | Draws on to a target. Not a Director pick |
 | `highlight_box` | `TARGET` | none → center, fade | 3 | `values.shape`: `rect` (default), `circle`. Dims the rest |
-| `url_bar` | `URL` ≤60 | fly-bottom → bottom, fade, pill | 4 | Sits above the caption band. Not a Director pick |
+| `url_bar` | `URL` ≤60 | fly-bottom → bottom, fade | 4 | Sits above the caption band. Not a Director pick |
 | `sticker` | `EMOJI?` ≤8, `SVG?` | pop → pip-tl, sway, shrink | 2.5 | |
 | `progress_bar` | — | none → bottom, fade | 5 | Not a Director pick |
 
@@ -91,6 +91,8 @@ Omit a knob and the kind's default (then the project Look) fills it. `"custom"` 
 | `speed` | `slow`, `normal`, `fast` |
 | `follow` | `face`, `hand`, `custom` (tracked attach instead of a fixed rest) |
 | booleans | `shadow`, `avoidFace`, `sound`, `snapToBeat` |
+
+A `frame` goes round a graphic's pictures. Its own words and plate get none, whatever the Look; `editor_set_motion { clipId, motion: { frame } }` puts one round a single text or shape.
 
 ## Inserting
 

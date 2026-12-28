@@ -719,6 +719,25 @@ export async function clearClipMotion(clipId: string): Promise<void> {
 	writeClipEntry(clipId, null);
 }
 
+/** The frames these kinds gave their own words and plate until 2026-12-27: white boxes over them. */
+const BOXED: Record<string, MotionSpec["frame"]> = {
+	callout_box: "rounded",
+	quote_card: "rounded",
+	url_bar: "pill",
+	split_vs: "circle",
+	cycle: "circle",
+	flow: "rounded",
+};
+
+/** The motion of a part made back then, without that box. Its outline becomes as wide on every side. */
+export function withoutBox<S extends Partial<MotionSpec>>(clipId: string, kind: string | undefined, spec: S): S {
+	const s = useProjectStore.getState();
+	const plate = s.getShapeClip(clipId);
+	if (!kind || !(plate || s.getTextClip(clipId))) return spec;
+	if (plate?.style.stroke.width) s.updateShapeStyle(clipId, { stroke: { even: true } } as never);
+	return spec.frame === BOXED[kind] ? { ...spec, frame: "none" } : spec;
+}
+
 /**
  * Set the project Look in one undo step. With `recompile` (default true) every non-custom clip moves as
  * it does in that Look, and every graphic takes its colours and font (look-paint.ts).
@@ -738,7 +757,9 @@ export async function setProjectLook(
 		for (const [clipId, entry] of Object.entries(readMotionExt().clips)) {
 			const paint = repaint(clipId, entry, look);
 			if (entry.spec !== "custom") {
-				const res = await applyMotionToClip(clipId, entry.spec, { ...inPlaceOptions(clipId), group: false, look, paint });
+				// A part with its paints kept was made since: a frame it has was picked by a person.
+				const spec = entry.paint ? entry.spec : withoutBox(clipId, entry.kind, entry.spec);
+				const res = await applyMotionToClip(clipId, spec, { ...inPlaceOptions(clipId), group: false, look, paint });
 				if (res.ok) {
 					recompiled += 1;
 					continue;

@@ -211,3 +211,16 @@ test("frames become masks and props; shadows follow the Look; tilt3d sets a 3D p
 	assert.equal(text.mask, undefined, "text is not masked");
 	assert.equal(text.props.frame?.frame, "pill");
 });
+
+test("a Look's own frame goes round a picture; words and shapes have one only when it is asked for", () => {
+	for (const look of LOOKS) {
+		for (const kind of [undefined, "callout_box", "quote_card", "cycle"]) {
+			for (const clip of ["text", "shape"] as const) {
+				const words = compileMotion({ enter: "pop" }, { ...LANDSCAPE, look, kind, clip: { kind: clip, start: 1, duration: 2 } });
+				assert.equal(words.props.frame, undefined, `${clip} of ${kind} in ${look}`);
+				assert.equal(words.spec.frame, "none");
+			}
+		}
+		assert.ok(compileMotion({ enter: "pop" }, { ...LANDSCAPE, look }).props.frame, `a picture in ${look}`);
+	}
+});

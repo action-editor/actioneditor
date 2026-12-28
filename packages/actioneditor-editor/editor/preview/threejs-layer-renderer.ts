@@ -7,7 +7,7 @@ import type {
   StickerClip,
 } from "@actioneditor/core";
 import type { BlendMode } from "@actioneditor/core";
-import { perspectiveScale } from "@actioneditor/core";
+import { evenPen, perspectiveScale } from "@actioneditor/core";
 import { DEFAULT_SHAPE_FILL, DEFAULT_SHAPE_STROKE } from "../theme-swatches";
 
 // Map CSS blend modes to THREE.js blending constants
@@ -367,6 +367,7 @@ export class ThreeJSLayerRenderer {
           ctx.globalAlpha = 1;
         }
         if (style.stroke?.width && style.stroke.width > 0) {
+          if (style.stroke.even) evenPen(ctx, transform.scale);
           ctx.stroke();
         }
       },

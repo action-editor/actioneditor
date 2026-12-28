@@ -25,6 +25,7 @@ import {
 	setProjectMotionSettings,
 } from "../motion/apply-motion";
 import { callComponentTool } from "../motion/component-tools";
+import { findEditorClip } from "../motion/editor-clips";
 import { addGuestGraphicKind } from "../motion/guest-kinds";
 import {
 	CUSTOM_VALUE,
@@ -98,7 +99,8 @@ export const MotionSection: React.FC<{ clipId: string }> = ({ clipId }) => {
 			return undefined;
 		}
 	}, [clipId, modifiedAt]);
-	const ctx = useMemo(() => ({ look: settings.look, kind }), [settings.look, kind]);
+	const unframed = useMemo(() => findEditorClip(clipId)?.kind !== "media", [clipId]);
+	const ctx = useMemo(() => ({ look: settings.look, kind, unframed }), [settings.look, kind, unframed]);
 	const rows = useMemo(() => knobRows(motion, ctx), [motion, ctx]);
 	const toggles = useMemo(() => toggleRows(motion, ctx), [motion, ctx]);
 	const follow = followValue(motion);

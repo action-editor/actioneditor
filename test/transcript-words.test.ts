@@ -133,6 +133,19 @@ test("a late copy of the overlap is one word, in time order, and words stretched
 	assert.ok(forWord && forWord.end < 34, `for ${forWord?.start}-${forWord?.end}`);
 });
 
+test("a piece that opens in a pause puts its first word at its start: one word, where the piece before heard it", () => {
+	const w = (text: string, start: number, end: number): Word => ({ text, start, end });
+	// The King Charles recording, 2026-12-27: "And" stood twice, at 50.02 and 51.06.
+	const before = [w("indomitable", 48.42, 49), w("spirit.", 49, 49.6), w("And", 51.06, 51.66), w("it", 51.66, 51.78), w("was", 51.78, 51.96), w("the", 51.96, 52.1), w("greatest", 52.1, 52.6)];
+	const after = [w("And", 50.02, 50.74), w("it", 51.66, 51.78), w("was", 51.78, 51.96), w("the", 51.96, 52.1), w("greatest", 52.1, 52.6), w("comfort", 52.6, 53.1)];
+	const joined = joinTranscriptPieces(before, after, { start: 50, end: 60 });
+	assert.equal(joined.map((x) => x.text).join(" "), "indomitable spirit. And it was the greatest comfort");
+	assert.equal(joined[2].start, 51.06);
+	// A word said twice that the later piece heard twice stays two; so does one with another word between.
+	const twice = joinTranscriptPieces([w("so", 49, 49.4), w("and", 50.3, 50.6), w("and", 51.7, 52), w("it", 52, 52.2)], [w("and", 50.3, 50.6), w("and", 51.7, 52), w("it", 52, 52.2)], { start: 50, end: 60 });
+	assert.equal(twice.map((x) => x.text).join(" "), "so and and it");
+});
+
 test('"no, no" said twice in an overlap stays two words when both pieces heard it', () => {
 	const said = [W("i", 54, 54.2), W("said", 54.25, 54.6), W("no,", 54.7, 54.9), W("no", 54.95, 55.2), W("thanks", 55.3, 55.8), W("again", 56, 56.4)];
 	const a = [W("before", 40, 40.4), ...said];

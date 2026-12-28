@@ -148,7 +148,7 @@ function placeShape(piece: CompiledClip, trackId: string, start: number, W: numb
 	const shape = piece.shape ?? { type: "rectangle" as const, fill: piece.color ?? "#ffffff" };
 	const clip = s.createShapeClip(trackId, start, shape.type === "circle" ? "circle" : "rectangle", piece.duration, {
 		fill: shape.fill === "none" || !shape.fill ? { type: "none", opacity: 1 } : { type: "solid", color: shape.fill, opacity: 1 },
-		stroke: shape.stroke ? { color: shape.stroke, width: shape.strokeWidth ?? 2 } : NO_OUTLINE,
+		stroke: shape.stroke ? { color: shape.stroke, width: shape.strokeWidth ?? 2, even: true } : NO_OUTLINE,
 		...(shape.cornerRadius != null ? { cornerRadius: shape.cornerRadius } : {}),
 	} as never);
 	if (!clip) return null;

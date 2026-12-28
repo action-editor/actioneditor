@@ -19,10 +19,11 @@ import type { MotionSpec } from "@/lib/template/components/motion";
 import type { CompiledClip } from "@/lib/template/components/types";
 import type { PendingClipMotion } from "@/lib/template/converter";
 import { useProjectStore } from "../../stores/project-store";
-import { applyMotionToClip, getClipMotionEntry, getProjectMotionSettings } from "./apply-motion";
+import { applyMotionToClip, getClipMotionEntry, getProjectMotionSettings, withoutBox } from "./apply-motion";
 import { findEditorClip, findLottieClip } from "./editor-clips";
 import { faceBoxAt } from "./face-box";
 import { applyMaskHole, applyPieceExtras } from "./insert-graphic";
+import { recognised } from "./look-paint";
 
 export interface PendingMotionEntry {
 	clipId: string;
@@ -96,12 +97,12 @@ export async function applyPendingMotion(
 			let touched = false;
 			if (motion.spec) {
 				const face = settings.avoidFace ? await faceBoxAt(info.startTime).catch(() => null) : null;
-				const res = await applyMotionToClip(clipId, motion.spec as Partial<MotionSpec>, {
+				const res = await applyMotionToClip(clipId, withoutBox(clipId, motion.kind, motion.spec as Partial<MotionSpec>), {
 					group: false,
 					face,
 					beats: [],
 					...(motion.zone ? { zone: motion.zone } : {}),
-					...(motion.kind ? { kind: motion.kind } : {}),
+					...(motion.kind ? { kind: motion.kind, paint: recognised(clipId, motion.kind) } : {}),
 					// The composer already put the kind's sounds on the SFX lane.
 					soundsEnabled: false,
 				});

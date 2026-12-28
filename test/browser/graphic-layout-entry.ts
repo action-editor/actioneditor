@@ -8,6 +8,7 @@ import { applyMotionToClip, inPlaceOptions, setProjectLook } from "../../package
 import { findEditorClip } from "../../packages/actioneditor-editor/editor/motion/editor-clips";
 import { insertTemplateComponent } from "../../packages/actioneditor-editor/editor/insert-template-component";
 import { insertGraphic } from "../../packages/actioneditor-editor/editor/motion/insert-graphic";
+import { renderShapeClipToCanvas } from "../../packages/actioneditor-editor/editor/preview/canvas-renderers";
 import { useEngineStore } from "../../packages/actioneditor-editor/stores/engine-store";
 import { useProjectStore } from "../../packages/actioneditor-editor/stores/project-store";
 
@@ -68,6 +69,46 @@ function texts() {
 /** How wide each shape's outline is. */
 const outlines = () => parts.flatMap((id) => store().getShapeClip(id)?.style.stroke.width ?? []);
 
+/**
+ * The graphic's plate at rest, as the editor's preview and as the exported video draw it: how wide its outline
+ * is at the left side and at the top, and how far its corner reaches along the top and down the side.
+ */
+async function plate(even: boolean) {
+	const { width: W, height: H } = store().project.settings;
+	const clip = store().getShapeClip(parts[0]);
+	const engine = useEngineStore.getState().getGraphicsEngine();
+	if (!clip || !engine) throw new Error("no plate");
+	const { fill, stroke } = clip.style;
+	// Colours that are nowhere near each other, so a pixel is one or the other.
+	const still = { ...clip, keyframes: [], style: { ...clip.style, fill: { ...fill, color: "#0000ff", opacity: 1 }, stroke: { ...stroke, color: "#ff0000", even } } };
+	const { scale, position } = clip.transform;
+	const unit = Math.min(W, H) * 0.15;
+	const left = Math.round(position.x * W - (scale.x * unit) / 2);
+	const top = Math.round(position.y * H - (scale.y * unit) / 2);
+	const measure = (picture: CanvasImageSource) => {
+		const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
+		const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+		ctx.drawImage(picture, 0, 0);
+		const row = ctx.getImageData(0, Math.round(position.y * H), W, 1).data;
+		const column = ctx.getImageData(Math.round(position.x * W), 0, 1, H).data;
+		const wide = (line: Uint8ClampedArray, to: number) => Array.from({ length: Math.round(to) }, (_, i) => line[i * 4] > 127 && line[i * 4 + 3] > 127).filter(Boolean).length;
+		const reach = (line: Uint8ClampedArray, from: number) => {
+			let n = 0;
+			while (n < line.length / 4 - from && line[(from + n) * 4 + 3] < 128) n++;
+			return n;
+		};
+		return {
+			side: wide(row, position.x * W),
+			top: wide(column, position.y * H),
+			corner: [reach(ctx.getImageData(0, top, W, 1).data, left), reach(ctx.getImageData(left, 0, 1, H).data, top)],
+		};
+	};
+	const preview = Object.assign(document.createElement("canvas"), { width: W, height: H });
+	renderShapeClipToCanvas(preview.getContext("2d") as CanvasRenderingContext2D, still as never, W, H, clip.startTime + 1);
+	const { canvas } = await engine.renderGraphic(still, 1, W, H);
+	return { previewed: measure(preview), exported: measure(canvas) };
+}
+
 const sounds = () => store().project.timeline.tracks.filter((t) => t.type === "audio").flatMap((t) => t.clips).length;
 
 /** Everything on the timeline: the Look, each sound, and each shape with its colour. */
@@ -102,6 +143,7 @@ const api = {
 	redo: () => store().redo(),
 	kinds: () => GRAPHIC_KIND_DEFS.filter((kind) => kind.group !== "particle").map((kind) => kind.slug),
 	outlines,
+	plate,
 	fill,
 	look: (look: "clean" | "punchy" | "cinematic") => setProjectLook(look),
 	knob: (index: number, motion: Record<string, string | boolean>) => applyMotionToClip(parts[index], motion, inPlaceOptions(parts[index], Object.keys(motion))),

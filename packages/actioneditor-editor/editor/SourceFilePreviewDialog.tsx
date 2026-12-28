@@ -37,7 +37,7 @@ import {
 } from "./source-sheet-preview";
 import { transcriptHasWordTimings } from "@/lib/pipeline/agent/existing-transcripts";
 import { isLocalPipelineId } from "@/lib/editor/session";
-import { readUnfinished, type TranscriptGrowth } from "@/lib/transcript/page-resume";
+import { failedWithWords, readUnfinished, stoppedHere, type TranscriptGrowth } from "@/lib/transcript/page-resume";
 import { normalizeTranscriptWords } from "@/lib/transcript/words";
 import {
 	deleteTranscriptEdits,
@@ -233,6 +233,7 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 	onOpenAt,
 }) => {
 	const t = useTranslations("editorPanelsB.sourceFilePreviewDialog");
+	const tSources = useTranslations("pipelineSources");
 	const [url, setUrl] = useState<string | null>(null);
 	const [textBody, setTextBody] = useState<string | null>(null);
 	const [sheetTabs, setSheetTabs] = useState<SheetPreviewGrid[] | null>(null);
@@ -602,6 +603,7 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 			string,
 			{
 				transcript_status?: string;
+				transcript_updated_at?: string | null;
 				transcript_chunks_done?: number;
 				transcript_chunks_total?: number;
 				transcript_json?: {
@@ -614,6 +616,8 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 				parts_json?: unknown;
 			}
 		>;
+		// The server's clock as it last answered: a row's age is told by it, not by this computer's.
+		let serverNow = Number.NaN;
 		const lookup = async (fileIds: string[], full: string[] | null): Promise<TranscriptItems> => {
 			const qs = new URLSearchParams({ provider, fileIds: fileIds.join(",") });
 			if (full) qs.set("full", full.join(","));
@@ -622,6 +626,7 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 				credentials: "same-origin",
 				signal: AbortSignal.timeout(TRANSCRIPT_LOOKUP_TIMEOUT_MS),
 			});
+			serverNow = Date.parse(res.headers.get("date") ?? "");
 			// Signed out or not allowed reads as no transcript; only a server failure is an error.
 			if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
 			return ((await res.json()) as { items?: TranscriptItems }).items ?? {};
@@ -663,7 +668,7 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 						if (idx >= 0) setPartIndex(idx);
 					}
 				}
-				const json = item && transcriptHasWordTimings(item) ? item.transcript_json : null;
+				const json = item && (transcriptHasWordTimings(item) || failedWithWords(item)) ? item.transcript_json : null;
 				// Words as they read: each once, in time order, none running on over a
 				// pause (lib/transcript/words.ts). What is stored is not changed.
 				const shared = normalizeTranscriptWords(json?.words ?? []);
@@ -691,8 +696,16 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 				const status = item?.transcript_status ?? "";
 				setTranscriptStatus(status || "none");
 				setTranscriptError(null);
+				const age = (Number.isNaN(serverNow) ? Date.now() : serverNow) - Date.parse(item?.transcript_updated_at ?? "");
 				const read = readUnfinished(
-					{ status, words: shared.length, chunksDone: item?.transcript_chunks_done, chunksTotal: item?.transcript_chunks_total },
+					{
+						status,
+						words: shared.length,
+						chunksDone: item?.transcript_chunks_done,
+						chunksTotal: item?.transcript_chunks_total,
+						ageMs: Number.isFinite(age) ? age : null,
+						stopped: stoppedHere(provider, ownerId ?? opened.fileId ?? "", item?.transcript_chunks_done),
+					},
 					growth.current,
 					Date.now(),
 				);
@@ -1147,7 +1160,14 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 		canTranscribe && unfinished && !unfinished.growing && !cloudHasIt && !transcriptLoading && words.length > 0
 			? previewTranscribeControl()
 			: null;
-	const rowTranscribe = localTranscribe ?? stoppedTranscribe;
+	// Words still arriving from another machine or tab: said beside them, with no button that would do the work twice.
+	const arriving =
+		!isLocalFile && unfinished?.growing && words.length > 0 ? (
+			<span role="status" className="text-11px text-text-secondary">
+				{tSources("sourcesTab.transcriber.transcribing")}
+			</span>
+		) : null;
+	const rowTranscribe = localTranscribe ?? stoppedTranscribe ?? arriving;
 	const transcribeStep: SearchableTranscribe = {
 		status: transcriptReady
 			? "done"

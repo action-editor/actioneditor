@@ -225,7 +225,9 @@ test("a connect link's HighLevel sign-in is finished: the channel behind the acc
 	const hl = read("integrations/highlevel/connect.ts");
 	const attach = hl.slice(hl.indexOf("async attachAccount("), hl.indexOf("async importWorkspace("));
 	assert.match(attach, /ownHighLevelLocations\(supabase, ctx\.userId, \[workspaceId\]\)/);
-	assert.match(attach, /social-media-posting\/oauth\/\$\{encodeURIComponent\(workspaceId\)\}\/\$\{encodeURIComponent\(platform\)\}\/accounts\/\$\{encodeURIComponent\(accountId\)\}/);
+	assert.match(attach, /social-media-posting\/oauth\/\$\{encodeURIComponent\(workspaceId\)\}\/\$\{encodeURIComponent\(as\)\}\/accounts\/\$\{encodeURIComponent\(accountId\)\}/);
+	assert.match(attach, /doFetch\(accountsUrl\(signedInAs\), \{ headers \}\)/, "read under the id the sign-in ended with");
+	assert.match(attach, /doFetch\(accountsUrl\(platform\), \{\s*method: "POST"/, "attached under ours");
 	assert.match(attach, /method: "POST"/);
 	assert.match(attach, /needsSelection: true/);
 });
@@ -237,4 +239,18 @@ test("linking HighLevel asks for the permissions that adding a social account ne
 	assert.match(start, /socialplanner\/oauth\.write/);
 	// A location linked before then says so, instead of a bare status code.
 	assert.match(read("integrations/highlevel/connect.ts"), /listRes\.status === 401[\s\S]*NEEDS_RELINK/);
+});
+
+test("a TikTok sign-in that HighLevel ends as tiktok-business is attached as TikTok", async () => {
+	const { extractAllProfiles, signInPlatform } = await import("../lib/ghl/social-profiles");
+	assert.deepEqual(signInPlatform("tiktok-business"), { platform: "tiktok", signedInAs: "tiktok-business" });
+	assert.deepEqual(signInPlatform("YouTube"), { platform: "youtube", signedInAs: "youtube" });
+	const profile = (type: string) => extractAllProfiles("tiktok", { results: { profile: [{ id: "7", name: "Me", username: "me", type }] } })[0];
+	assert.equal(profile("business").attachType, "business");
+	assert.equal(profile("profile").attachType, "profile");
+
+	// Both places that attach read the sign-in under the id it came back with, and attach under ours.
+	for (const file of ["integrations/highlevel/connect.ts", "app/api/social-connections/route.ts"]) {
+		assert.match(read(file), /const \{ platform, signedInAs \} = signInPlatform\(/, file);
+	}
 });

@@ -709,8 +709,9 @@ export interface ClipExtensions {
 	colorStyle?: { colorMode: string; tintColor?: string; tintOpacity?: number };
 	preserveAspectRatio?: string;
 
-	// A shape's dashed stroke
+	// A shape's dashed stroke, and one as wide on every side (StrokeStyle.even)
 	dashArray?: number[];
+	evenStroke?: boolean;
 
 	// A title's words in a colour, weight or slope of their own, with the text
 	// the offsets belong to (@actioneditor/core/text/styled-runs).

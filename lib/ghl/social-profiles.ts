@@ -8,6 +8,18 @@
  */
 
 /**
+ * HighLevel's sign-in window can end on another platform id than the one it was
+ * opened with: `tiktok` goes through its TikTok Business sign-in and comes back
+ * as `tiktok-business`. `platform` is the id we list, save and attach with (the
+ * attach call and the location's accounts know only `tiktok`); `signedInAs` is
+ * the id the sign-in's accounts are read under.
+ */
+export function signInPlatform(raw: string): { platform: string; signedInAs: string } {
+	const signedInAs = raw.trim().toLowerCase();
+	return { platform: signedInAs === "tiktok-business" ? "tiktok" : signedInAs, signedInAs };
+}
+
+/**
  * Given a platform and username/id, build a likely profile URL.
  *
  * GHL's OAuth discovery often only returns numeric page/account IDs
@@ -65,7 +77,7 @@ function buildProfileUrl(
 export interface ExtractedProfile {
 	/** The platform-native profile/page/channel ID — required for attach */
 	originId: string;
-	/** The GHL-expected type for the attach body (profile, page, group, account) */
+	/** The GHL-expected type for the attach body (profile, page, group, account, business) */
 	attachType: string;
 	/** Display name */
 	name: string;
@@ -135,7 +147,8 @@ export function extractAllProfiles(
 			if (originId) {
 				profiles.push({
 					originId,
-					attachType,
+					// TikTok lists both kinds under `profile`; the attach body has to say which.
+					attachType: platform === "tiktok" && type === "business" ? "business" : attachType,
 					name,
 					avatar,
 					type,

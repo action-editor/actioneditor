@@ -24,7 +24,6 @@ import { useUIStore } from "../stores/ui-store";
 import { getProjectMotionSettings, setProjectLook } from "./motion/apply-motion";
 import { GraphicForm } from "./motion/GraphicForm";
 import { callComponentTool } from "./motion/component-tools";
-import { assetUrl } from "@actioneditor/core/utils/asset-origin";
 import { ensureTrack } from "./motion/editor-clips";
 import { useGraphicsSelectionStore } from "./motion/graphics-selection-store";
 import { loadGuestGraphicKinds } from "./motion/guest-kinds";
@@ -105,7 +104,7 @@ const Tile: React.FC<{
 				// biome-ignore lint/performance/noImgElement: a preview gif served from public/, with a drawn fallback
 				// biome-ignore lint/a11y/noNoninteractiveElementInteractions: onError only swaps in the drawn fallback when the gif fails to load; not a user interaction
 				<img
-					src={assetUrl(`/graphics-previews/${kind.slug}.gif`)}
+					src={`/graphics-previews/${kind.slug}.gif`}
 					alt=""
 					loading="lazy"
 					draggable={false}
