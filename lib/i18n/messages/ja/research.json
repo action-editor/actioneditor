@@ -21,7 +21,8 @@
 		},
 		"tabs": {
 			"following": "フォロー中",
-			"saved": "保存済み"
+			"saved": "保存済み",
+			"industry": "自分の業種"
 		},
 		"close": "閉じる"
 	},

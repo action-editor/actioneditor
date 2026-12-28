@@ -16,7 +16,9 @@ import { useSettingsStore } from "../stores/settings-store";
 import { useUIStore } from "../stores/ui-store";
 import { openExternalUrl } from "./open-external-url";
 import { OwnHighLevelPitch } from "./OwnHighLevelPitch";
+import { TypedSocialAccounts } from "./TypedSocialAccounts";
 import { platformBadge } from "./platform-brand-colors";
+import { NO_PUBLISHER } from "@/lib/posting/types";
 import { LinkedText } from "@/components/linked-text";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { PROJECT_HOME, PROJECT_HOME_HOST } from "@/lib/site/project-home";
@@ -169,7 +171,7 @@ const AccountSocialAccounts: React.FC<SocialAccountsPanelProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/social-connections", {
+      const res = await fetch("/api/social-connections?typed=1", {
         credentials: "include",
       });
       if (!res.ok) {
@@ -274,7 +276,7 @@ const AccountSocialAccounts: React.FC<SocialAccountsPanelProps> = ({
         </p>
 
         {/* Body */}
-        <div className="max-h-[50vh] overflow-y-auto px-5 py-3 custom-scrollbar">
+        <div className="max-h-[35vh] overflow-y-auto px-5 py-3 custom-scrollbar">
           {loading ? (
             <div className="py-12 flex flex-col items-center justify-center text-center">
               <Loader2 size={24} className="animate-spin text-text-muted mb-3" />
@@ -312,7 +314,9 @@ const AccountSocialAccounts: React.FC<SocialAccountsPanelProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 border-t border-border bg-background-tertiary/40 flex flex-col gap-3">
+        <div className="max-h-[45vh] overflow-y-auto custom-scrollbar px-5 py-4 border-t border-border bg-background-tertiary/40 flex flex-col gap-3">
+          <TypedSocialAccounts onSaved={() => void loadConnections()} />
+          <p className="text-1 text-text-secondary">{t("autoPost")}</p>
           {/* Each own Upload-Post or HighLevel: connect more socials into it, or send the link to a client. */}
           {ownLinks.map((link) => (
             <div key={link.url} className="flex flex-col gap-1.5" data-own-connect-link={link.service}>
@@ -411,6 +415,7 @@ function SocialRow({
   const badge = platformBadge(connection.platform);
   const initial = (connection.display_name || "?")[0].toUpperCase();
   const isOwner = connection.is_owner !== false;
+  const typedIn = connection.publisher === NO_PUBLISHER;
 
   const profileHref = connection.profile_url
     ? connection.profile_url.startsWith("http")
@@ -458,7 +463,7 @@ function SocialRow({
 
   return (
     <li className="border border-border rounded-lg bg-background">
-      <div className="flex items-center gap-3 px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
         {/* Avatar / icon */}
         {connection.avatar_url && !avatarFailed ? (
           // biome-ignore lint/a11y/noNoninteractiveElementInteractions: onError only swaps in the initials fallback when the avatar fails to load; not a user interaction
@@ -479,9 +484,9 @@ function SocialRow({
         )}
 
         {/* Info */}
-        <div className="flex flex-col min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-1 font-medium text-text-primary truncate">
+        <div className="flex flex-col min-w-0 flex-1 basis-48">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="max-w-full text-1 font-medium text-text-primary truncate">
               {connection.display_name || t("unknown")}
             </span>
             <span
@@ -499,6 +504,9 @@ function SocialRow({
               // The service that posts to this account, never guessed from a location id:
               // Upload-Post accounts carry a workspace id too.
               // The API names it (`publisher`, `source`) and says whether the account is the person's own (`own_account`).
+              if (typedIn) {
+                return <span className="text-9px font-medium px-1.5 py-0.5 rounded-full whitespace-nowrap bg-gray-9/15 text-text-secondary">{t("notConnected")}</span>;
+              }
               const publisher = connection.publisher ?? "";
               const service = connection.source || publisher;
               const own = connection.own_account ?? connection.hosting === "own";
@@ -540,8 +548,8 @@ function SocialRow({
 
         {/* Actions */}
         {isOwner ? (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
+          <div className="ml-auto flex items-center gap-1.5 shrink-0">
+            {typedIn ? null : <button
               type="button"
               onClick={() => setShowManage((v) => !v)}
               className={`text-10px px-2.5 py-1 rounded-md border whitespace-nowrap transition-colors inline-flex items-center gap-1 ${
@@ -553,14 +561,14 @@ function SocialRow({
             >
               <Users size={11} />
               {showManage ? t("close") : t("manage")}
-            </button>
+            </button>}
             <button
               type="button"
               onClick={handleDisconnect}
               disabled={pending}
               className="text-10px px-2.5 py-1 rounded-md border border-border text-red-11 hover:bg-red-10/10 disabled:opacity-40 whitespace-nowrap"
             >
-              {pending ? "…" : t("disconnect")}
+              {pending ? "…" : typedIn ? t("remove") : t("disconnect")}
             </button>
           </div>
         ) : (

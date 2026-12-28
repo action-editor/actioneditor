@@ -15,6 +15,7 @@
  * pipelines may still name them, and the user can disconnect them here.
  */
 
+import { socialAccountsChanged } from "@/lib/social/accounts-changed";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ghlFetch, sharedGhlLocationId, sanitizeLocationId } from "@/lib/ghl";
 
@@ -197,6 +198,7 @@ export async function importOwnHighLevelAccounts(
 						onConflict: "user_id,platform,ghl_account_id,origin_id",
 					});
 				if (error) throw new Error(error.message);
+				await socialAccountsChanged(supabase, userId);
 			}
 			result.imported = accounts.length;
 			const { data: existing } = await supabase

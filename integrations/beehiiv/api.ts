@@ -153,3 +153,17 @@ export async function setBeehiivTags(
 		if (!res.ok) console.warn("[beehiiv] remove tags failed", res.status);
 	}
 }
+
+/** Set text fields on one subscription, by the field's name. BeeHiiv drops one the publication does not have and says so in `warnings`. */
+export async function setBeehiivFields(subscriptionId: string, fields: ReadonlyArray<{ name: string; value: string }>): Promise<void> {
+	const key = beehiivApiKey();
+	if (!key || !subscriptionId || fields.length === 0) return;
+	const res = await fetch(publicationUrl(`/subscriptions/${subscriptionId}`), {
+		method: "PUT",
+		headers: beehiivHeaders(key),
+		body: JSON.stringify({ custom_fields: fields.map(({ name, value }) => ({ name, value })) }),
+	});
+	if (!res.ok) return console.warn("[beehiiv] set fields failed", res.status);
+	const { warnings } = ((await res.json().catch(() => null)) ?? {}) as { warnings?: unknown[] };
+	if (warnings?.length) console.warn("[beehiiv] fields not on the publication:", warnings.length);
+}

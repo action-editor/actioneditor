@@ -92,6 +92,10 @@ A failed request body is `{ "type": "error", "error": { "type", "message" } }`.
 - `index.ts`: `anthropicProvider`, the `OwnKeyProvider` core lists in `lib/llm/own-keys/providers.ts`.
   It is given the key as an argument and uses it for that one request. `anthropicProvider` is
   what the server calls; `anthropicProvider.inBrowser` is what a tab calls with a device key.
+- `web-research.ts`: `askTheWeb`, one question Claude answers from the web as JSON (`web_fetch` and
+  `web_search`, both run by Anthropic). Only the site's own key uses it (`lib/site-ai`). A paused turn
+  is sent back up to twice. No refusal fallback model: a refusal is a failed lookup.
+- `api.ts`: what every request shares.
 - `manifest.ts`: the inventory.
 
 No routes of its own. The key, the uses and the record of calls are core's

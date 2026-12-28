@@ -22,6 +22,8 @@ test.beforeAll(async () => {
 		...specResolve(),
 		banner: { js: "globalThis.process = globalThis.process || { env: { NODE_ENV: 'development' } };" },
 		loader: { ".css": "text" },
+		// The admin page's own imports read it; Vite fills it in on the site.
+		define: { "import.meta.env": "{}" },
 		logLevel: "silent",
 		...specBundleOutput("onboarding"),
 	});
@@ -43,10 +45,12 @@ interface Site {
 	saves: unknown[];
 	/** Newsletter and key saves, in order. */
 	others: unknown[];
+	/** Lists of typed-in social accounts, in order. */
+	typed: unknown[];
 }
 
 async function stage(page: Page, over: Partial<Site> = {}, opts: { theme?: "light" | "dark"; settings?: boolean; machine?: boolean; askApify?: boolean } = {}): Promise<Site> {
-	const site: Site = { state: { signedIn: true, goals: [], onboarded: false }, readStatus: 200, refuses: 0, saves: [], others: [], ...over };
+	const site: Site = { state: { signedIn: true, goals: [], onboarded: false }, readStatus: 200, refuses: 0, saves: [], others: [], typed: [], ...over };
 	if (opts.machine) await page.addInitScript(() => Object.assign(window, { __isSaladWorker: true }));
 	await gotoHarness(page);
 	await page.route(`${HARNESS_ORIGIN}/api/**`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
@@ -68,10 +72,72 @@ async function stage(page: Page, over: Partial<Site> = {}, opts: { theme?: "ligh
 	await page.route(`${HARNESS_ORIGIN}/api/posting/connections`, (route) =>
 		route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ connections: [], publishers: [PUBLISHER] }) }),
 	);
+	await page.route(`${HARNESS_ORIGIN}/api/social-connections/typed`, (route) => {
+		if (site.refuses-- > 0) return route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
+		const { accounts } = route.request().postDataJSON() as { accounts: Array<{ text: string; platform: string }> };
+		site.typed.push(accounts);
+		return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ saved: accounts.map((a) => ({ platform: a.platform || "instagram", handle: "jane" })) }) });
+	});
 	await page.addStyleTag({ content: css });
 	await addSpecBundle(page, bundle);
 	await page.evaluate(([theme, settings, askApify]) => window.__onboarding.mount(theme, settings, askApify), [opts.theme ?? "light", opts.settings ?? false, opts.askApify ?? false] as const);
 	return site;
+}
+
+const PLACES = [
+	{ id: "united-states/texas/austin", label: "Austin, Texas, United States" },
+	{ id: "united-states/minnesota/austin", label: "Austin, Minnesota, United States" },
+];
+interface Business {
+	state: { profile: { website: string; industries: string[]; reach: string | null; places: typeof PLACES; filledBy: string | null }; industries: { id: string; label: string }[]; canLookUp: boolean; hasPages: boolean; canFindAccounts: boolean };
+	saves: Array<Record<string, unknown>>;
+	lookups: number;
+	searches: number;
+	accounts: unknown[];
+}
+
+/** The account's industry and area, with Claude's part played: a lookup says real estate in Austin. */
+async function business(page: Page, over: Partial<Business["state"]> = {}): Promise<Business> {
+	const b: Business = {
+		state: {
+			profile: { website: "", industries: [], reach: null, places: [], filledBy: null },
+			industries: [{ id: "gaming", label: "Gaming" }, { id: "real-estate", label: "Real estate agent & brokerage" }, { id: "real-estate-investing", label: "Real estate investing" }],
+			canLookUp: true,
+			hasPages: false,
+			canFindAccounts: true,
+			...over,
+		},
+		saves: [],
+		lookups: 0,
+		searches: 0,
+		accounts: [],
+	};
+	const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+	await page.route(`${HARNESS_ORIGIN}/api/account/business`, (route) => {
+		if (route.request().method() === "PUT") {
+			const change = route.request().postDataJSON() as Record<string, unknown>;
+			if (change.website === "nonsense") return route.fulfill(json({ problem: "website" }, 400));
+			b.saves.push(change);
+			const places = change.places ? { places: PLACES.filter((p) => (change.places as string[]).includes(p.id)) } : {};
+			Object.assign(b.state.profile, change, places, change.industries ? { filledBy: "person" } : {});
+			b.state.hasPages ||= Boolean(change.website);
+		}
+		return route.fulfill(json(b.state));
+	});
+	await page.route(`${HARNESS_ORIGIN}/api/account/business/lookup`, (route) => {
+		b.lookups++;
+		Object.assign(b.state.profile, { industries: ["real-estate"], reach: "local", places: [PLACES[0]], filledBy: "claude" });
+		return route.fulfill(json(b.state));
+	});
+	await page.route(`${HARNESS_ORIGIN}/api/account/business/places?*`, (route) => route.fulfill(json({ places: PLACES })));
+	await page.route(`${HARNESS_ORIGIN}/api/research/industry-accounts*`, (route) => {
+		if (route.request().method() === "POST") {
+			b.searches++;
+			b.accounts = [{ id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: PLACES[0].label }];
+		}
+		return route.fulfill(json({ accounts: b.accounts, searched: b.searches > 0 }));
+	});
+	return b;
 }
 
 const PUBLISHER = {
@@ -87,6 +153,13 @@ const press = (page: Page, name: string) => dialog(page).getByRole("button", { n
 async function skipRest(page: Page): Promise<void> {
 	await expect(dialog(page)).toHaveAttribute("data-onboarding", "social");
 	await press(page, "Continue");
+	await skipBusiness(page);
+}
+
+/** The industry and area step, answered with nothing. */
+async function skipBusiness(page: Page): Promise<void> {
+	await expect(dialog(page)).toHaveAttribute("data-onboarding", "business");
+	await press(page, "Skip for now");
 }
 
 const dialog = (page: Page) => page.locator("[data-onboarding]");
@@ -163,6 +236,7 @@ test("someone back from connecting an account goes on from there, and a refused 
 	const site = await stage(page, { state: { ...asked, goals: ["sell-products"] } }, { askApify: true });
 	await expect(dialog(page)).toHaveAttribute("data-onboarding", "social");
 	await press(page, "Continue");
+	await skipBusiness(page);
 	await expect(dialog(page)).toContainText("Updates are not available yet");
 	const save = dialog(page).getByRole("button", { name: "Save and finish" });
 	await expect(save).toBeDisabled();
@@ -174,6 +248,46 @@ test("someone back from connecting an account goes on from there, and a refused 
 	await expect(tour(page)).toBeVisible();
 	expect(site.others).toEqual([{ provider: "apify", key: "test-key" }]);
 	expect(site.saves).toEqual([{ done: true }]);
+});
+
+const atSocial = { state: { signedIn: true, goals: ["sell-products"], onboarded: false } };
+
+test("social accounts are typed one per field: an address names its platform, a handle asks for one, and Continue saves them", async ({ page }) => {
+	const site = await stage(page, atSocial);
+	const box = dialog(page);
+	await box.getByLabel("Account 1", { exact: true }).fill("https://www.instagram.com/jane");
+	await expect(box.locator("[data-typed-accounts]")).toContainText("Instagram");
+	await expect(box.getByRole("combobox")).toHaveCount(0);
+	await press(page, "Add another account");
+	await box.getByLabel("Account 2", { exact: true }).fill("@jane");
+	const platform = box.getByRole("combobox", { name: "Platform of account 2" });
+	await expect(platform).toBeVisible();
+	await press(page, "Continue");
+	await expect(box.getByRole("alert")).toContainText("Choose the platform");
+	expect(site.typed).toEqual([]);
+	await platform.selectOption("TikTok");
+	await expect(box.getByRole("alert")).toHaveCount(0);
+	site.refuses = 1;
+	await press(page, "Continue");
+	await expect(box.getByRole("alert")).toContainText("not saved");
+	await press(page, "Continue");
+	await skipBusiness(page);
+	await expect(tour(page)).toBeVisible();
+	expect(site.typed).toEqual([[{ text: "https://www.instagram.com/jane", platform: "" }, { text: "@jane", platform: "tiktok" }]]);
+	expect(site.saves).toEqual([{ done: true }]);
+});
+
+test("Save accounts keeps them and stays; Skip for now leaves without saving what is typed", async ({ page }) => {
+	const site = await stage(page, atSocial);
+	await dialog(page).getByLabel("Account 1", { exact: true }).fill("instagram.com/jane");
+	await press(page, "Save accounts");
+	await expect(dialog(page).getByRole("status")).toContainText("jane (Instagram)");
+	await expect(dialog(page).getByLabel("Account 1", { exact: true })).toHaveValue("");
+	await dialog(page).getByLabel("Account 1", { exact: true }).fill("not a handle");
+	await press(page, "Skip for now");
+	await skipBusiness(page);
+	await expect(tour(page)).toBeVisible();
+	expect(site.typed).toHaveLength(1);
 });
 
 for (const [who, over, machine] of [
@@ -203,13 +317,25 @@ test("Settings shows the goals, saves a change, and puts back one that was not s
 });
 
 for (const theme of ["light", "dark"] as const) {
-	for (const step of ["newsletter", "goals", "social", "apify"] as const) {
+	for (const step of ["newsletter", "goals", "social", "business", "apify"] as const) {
 		test(`no critical or serious axe findings (${step}, ${theme}), and it fits a phone`, async ({ page }) => {
 			await page.setViewportSize({ width: 375, height: 667 });
-			await stage(page, { state: { ...asked, askNewsletter: step === "newsletter", goals: step === "social" || step === "apify" ? ["sell-products"] : [] } }, { theme, askApify: step === "apify" });
-			if (step === "apify") await press(page, "Continue");
+			await stage(page, { state: { ...asked, askNewsletter: step === "newsletter", goals: ["social", "business", "apify"].includes(step) ? ["sell-products"] : [] } }, { theme, askApify: step === "apify" });
+			if (step === "business") await business(page, { hasPages: true });
+			if (step === "business" || step === "apify") await press(page, "Continue");
+			if (step === "apify") await skipBusiness(page);
+			if (step === "business") {
+				await expect(dialog(page).getByText("Suggested by Claude")).toBeVisible();
+				await dialog(page).getByRole("combobox", { name: "Industries" }).click();
+				await expect(dialog(page).getByRole("listbox")).toBeVisible();
+			}
 			await expect(dialog(page)).toHaveAttribute("data-onboarding", step);
 			if (step === "social") await expect(dialog(page).getByRole("link", { name: /Create an Upload-Post account/ })).toBeVisible();
+			if (step === "social") {
+				await dialog(page).getByLabel("Account 1", { exact: true }).fill("@jane");
+				await press(page, "Save accounts");
+				await expect(dialog(page).getByRole("alert")).toBeVisible();
+			}
 			await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
 			const box = await dialog(page).boundingBox();
 			expect(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 375 && box.y + box.height <= 667, JSON.stringify(box)).toBe(true);
@@ -260,3 +386,150 @@ for (const theme of ["light", "dark"] as const) {
 		expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.failureSummary).join()}`)).toEqual([]);
 	});
 }
+
+for (const theme of ["light", "dark"] as const) {
+	test(`Social Accounts lists a typed-in account as not connected, adds another and removes one (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 667 });
+		const row = (id: string, name: string, over: object) => ({ id, platform: "instagram", display_name: name, avatar_url: null, account_type: "account", profile_url: `https://www.instagram.com/${name}`, created_at: "2026-12-28T00:00:00Z", is_owner: true, hosting: "own", own_account: true, ...over });
+		let rows = [row("t1", "jane", { publisher: "none", source: "", can_post: false }), row("c1", "acme", { publisher: "upload-post", source: "Upload-Post", can_post: true })];
+		const removed: string[] = [];
+		await gotoHarness(page);
+		await page.route(`${HARNESS_ORIGIN}/api/**`, (route) => {
+			const url = new URL(route.request().url());
+			const json = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+			if (url.pathname === "/api/social-connections/typed") {
+				rows = [row("t2", "shop", { publisher: "none", source: "", can_post: false }), ...rows];
+				return json({ saved: [{ platform: "instagram", handle: "shop" }] });
+			}
+			if (url.pathname !== "/api/social-connections") return json({});
+			if (route.request().method() === "DELETE") {
+				removed.push(url.searchParams.get("id") ?? "");
+				rows = rows.filter((r) => r.id !== url.searchParams.get("id"));
+				return json({ ok: true });
+			}
+			expect(url.searchParams.get("typed")).toBe("1");
+			return json({ connections: rows });
+		});
+		await page.addStyleTag({ content: css });
+		await addSpecBundle(page, bundle);
+		await page.evaluate((t) => window.__onboarding.mountAccounts(t), theme);
+		const panel = page.locator("[data-tour=social-panel]");
+		const jane = panel.getByRole("listitem").filter({ hasText: "jane" });
+		await expect(jane).toContainText("Not connected for posting");
+		await expect(jane.getByRole("button", { name: "Manage" })).toHaveCount(0);
+		// On a phone the buttons go below the name and badges, not over them.
+		const [badge, remove] = [await jane.getByText("Not connected for posting").boundingBox(), await jane.getByRole("button", { name: "Remove" }).boundingBox()];
+		expect(badge && remove && badge.y + badge.height <= remove.y, JSON.stringify([badge, remove])).toBe(true);
+		await expect(panel.getByRole("listitem").filter({ hasText: "acme" }).getByRole("button", { name: "Disconnect" })).toBeVisible();
+		await page.screenshot({ path: test.info().outputPath(`accounts-${theme}.png`) });
+		expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+		await panel.getByLabel("Account 1", { exact: true }).fill("instagram.com/shop");
+		await panel.getByRole("button", { name: "Save accounts" }).click();
+		await expect(panel.getByRole("listitem").filter({ hasText: "shop" })).toBeVisible();
+		await jane.getByRole("button", { name: "Remove" }).click();
+		await expect(jane).toHaveCount(0);
+		expect(removed).toEqual(["t1"]);
+		const results = await new AxeBuilder({ page }).include("[data-tour=social-panel]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+		expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.failureSummary).join()}`)).toEqual([]);
+	});
+}
+
+test("a website is saved, Claude fills in the industry once, and the person corrects it with the keyboard", async ({ page }) => {
+	const site = await stage(page, { state: { signedIn: true, goals: ["sell-services"], onboarded: false } });
+	const b = await business(page);
+	await expect(dialog(page)).toHaveAttribute("data-onboarding", "social");
+	const website = dialog(page).getByLabel("Your website");
+	await website.fill("nonsense");
+	await press(page, "Continue");
+	await expect(dialog(page).getByText("That is not a website address")).toBeVisible();
+	await website.fill("homes.com");
+	await press(page, "Continue");
+	await expect(dialog(page)).toHaveAttribute("data-onboarding", "business");
+	await expect(dialog(page).getByText("Suggested by Claude")).toBeVisible();
+	await expect(dialog(page).getByText("Austin, Texas, United States")).toBeVisible();
+	const industries = dialog(page).getByRole("combobox", { name: "Industries" });
+	await industries.fill("estate inv");
+	await expect(dialog(page).getByRole("option")).toHaveCount(1);
+	await industries.press("Enter");
+	// Escape shuts the list and leaves the window.
+	await industries.press("Escape");
+	await expect(dialog(page).getByRole("listbox")).toHaveCount(0);
+	await dialog(page).getByRole("button", { name: "Remove Austin, Texas, United States" }).click();
+	const places = dialog(page).getByRole("combobox", { name: "Cities, states or countries" });
+	await places.fill("austin");
+	await expect(dialog(page).getByRole("option")).toHaveCount(2);
+	await places.press("ArrowDown");
+	await places.press("Enter");
+	await press(page, "Continue");
+	await expect(dialog(page)).toHaveCount(0);
+	expect(b.lookups).toBe(1);
+	expect(b.saves).toEqual([{ website: "homes.com" }, { industries: ["real-estate", "real-estate-investing"], reach: "local", places: ["united-states/minnesota/austin"] }]);
+	expect(site.saves).toContainEqual({ done: true });
+});
+
+test("with nothing to read, or Claude switched off, nobody is looked up and the lists are there", async ({ page }) => {
+	await stage(page, { state: { signedIn: true, goals: ["sell-services"], onboarded: false } });
+	const b = await business(page);
+	await press(page, "Continue");
+	await expect(dialog(page).getByRole("combobox", { name: "Industries" })).toBeEnabled();
+	expect(b.lookups).toBe(0);
+	await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+	test(`My industry searches once, follows an account and passes axe on a phone (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const followed: string[] = [];
+		await page.route(`${HARNESS_ORIGIN}/api/followed/*`, (route) => {
+			followed.push(route.request().url().split("/").pop() ?? "");
+			return route.fulfill({ status: 200, body: "{}" });
+		});
+		const b = await business(page, { hasPages: true, profile: { website: "https://homes.com", industries: ["real-estate"], reach: "local", places: [PLACES[0]], filledBy: "claude" } });
+		await page.addStyleTag({ content: css });
+		await addSpecBundle(page, bundle);
+		await page.evaluate((t) => window.__onboarding.mountPage(t, "industry"), theme);
+		await expect(page.getByLabel("Area", { exact: true }).getByRole("option")).toHaveText(["Austin, Texas, United States", "United States", "Worldwide"]);
+		await page.getByRole("button", { name: "Find top accounts" }).click();
+		await expect(page.getByRole("link", { name: "Austin Homes" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Find top accounts" })).toHaveCount(0);
+		await page.getByRole("button", { name: "Follow Austin Homes" }).click();
+		await expect(page.getByText("In Following")).toBeVisible();
+		expect([b.searches, followed]).toEqual([1, ["austinhomes"]]);
+		await page.getByRole("combobox", { name: "Industries" }).first().click();
+		await expect(page.getByRole("listbox")).toBeVisible();
+		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+		expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/industry-${theme}.png`, fullPage: true });
+	});
+}
+
+test("the owner saves a key that is not shown again, and switches a use on", async ({ page }) => {
+	await gotoHarness(page);
+	const state = { canKeep: true, keyHint: null as string | null, model: null as string | null, models: [] as unknown[], profilesOn: false, accountsOn: false, monthlyLimit: 200, usedThisMonth: 0, inputTokens: 0, outputTokens: 0, searches: 0 };
+	const changes: Array<Record<string, unknown>> = [];
+	await page.route(`${HARNESS_ORIGIN}/api/site/ai`, (route) => {
+		if (route.request().method() === "PUT") {
+			const { key, ...rest } = route.request().postDataJSON() as { key?: string };
+			changes.push({ ...rest, ...(key ? { key } : {}) });
+			if (key) Object.assign(state, { keyHint: key.slice(-4), model: "claude-opus-9", models: [{ id: "claude-opus-9", label: "Claude Opus 9" }] });
+			Object.assign(state, rest);
+		}
+		return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) });
+	});
+	await page.addStyleTag({ content: css });
+	await addSpecBundle(page, bundle);
+	await page.evaluate(() => window.__onboarding.mountPage("light", "site-ai"));
+	await expect(page.getByRole("checkbox")).toHaveCount(0);
+	await page.getByLabel("Key", { exact: true }).fill("sk-ant-made-up-key-1234");
+	await page.getByRole("button", { name: "Check and save" }).click();
+	await expect(page.getByText("A key ending in 1234 is saved.")).toBeVisible();
+	await expect(page.getByLabel("Replace it with")).toHaveValue("");
+	await page.getByRole("checkbox", { name: /Work out a new person/ }).click();
+	await expect(page.getByRole("checkbox", { name: /Work out a new person/ })).toBeChecked();
+	expect(changes).toEqual([{ key: "sk-ant-made-up-key-1234" }, { profilesOn: true }]);
+	const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+	expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/site-ai.png`, fullPage: true });
+});

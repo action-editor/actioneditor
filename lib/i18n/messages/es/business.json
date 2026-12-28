@@ -1,0 +1,52 @@
+{
+	"loading": "Cargando…",
+	"loadFailed": "No se pudo cargar tu sector.",
+	"looking": "Claude está leyendo tu sitio web y tus perfiles públicos. Puede tardar uno o dos minutos.",
+	"suggested": "Sugerido por Claude. Cambia lo que no sea correcto.",
+	"nothingFound": "Claude no pudo determinar tu sector. Elígelo en la lista.",
+	"lookFailed": "La búsqueda no terminó. Elige tú tu sector y tus lugares, o inténtalo más tarde.",
+	"industries": "Sectores",
+	"industriesPlaceholder": "Buscar sectores",
+	"reachTitle": "¿Dónde están tus clientes?",
+	"reach": {
+		"local": "En ciertas ciudades o estados",
+		"national": "En un país",
+		"international": "En varios países"
+	},
+	"places": "Ciudades, estados o países",
+	"placesPlaceholder": "Escribe un nombre, por ejemplo Austin Texas",
+	"save": "Guardar",
+	"saving": "Guardando…",
+	"saved": "Guardado.",
+	"saveFailed": "No se guardó tu sector. Inténtalo de nuevo.",
+	"lookUp": "Preguntar otra vez a Claude",
+	"picker": {
+		"picked": "{label}: elegidos",
+		"remove": "Quitar {name}",
+		"full": "Puedes elegir {max} como máximo",
+		"none": "No hay coincidencias. Prueba con otra palabra.",
+		"failed": "No se pudo buscar en la lista. Inténtalo de nuevo."
+	},
+	"website": {
+		"label": "Tu sitio web",
+		"about": "Claude, una IA de Anthropic, lee tu sitio web y tus perfiles públicos para sugerir tu sector y tu zona. Puedes cambiar lo que sugiera.",
+		"wrong": "Eso no es una dirección web. Prueba con una como example.com.",
+		"failed": "No se guardó tu sitio web. Inténtalo de nuevo u omítelo por ahora.",
+		"save": "Guardar sitio web"
+	},
+	"accounts": {
+		"title": "Cuentas destacadas de tu sector",
+		"body": "Cuentas públicas encontradas en la web. Para una ciudad, se incluyen las cercanas.",
+		"area": "Zona",
+		"world": "Todo el mundo",
+		"none": "Aún no hay ninguna guardada para este sector y zona.",
+		"noneFound": "Una búsqueda no encontró ninguna para este sector y zona.",
+		"find": "Buscar cuentas destacadas",
+		"finding": "Claude está buscando en la web. Puede tardar uno o dos minutos.",
+		"failed": "No se pudieron cargar las cuentas. Inténtalo más tarde.",
+		"source": "Dónde se encontró",
+		"follow": "Seguir",
+		"followName": "Seguir a {name}",
+		"followed": "En Siguiendo"
+	}
+}

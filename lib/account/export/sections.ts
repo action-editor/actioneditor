@@ -60,6 +60,7 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
 	own("account", "device_ai_preferences", "user_id", ["user_id"]),
 	own("account", "user_interviews"),
 	own("account", "user_places"),
+	own("account", "business_profiles", "user_id", ["user_id"]),
 	own("account", "api_keys"),
 	// Projects and templates
 	own("projects", "library_items"),

@@ -3,6 +3,7 @@
 
 import language from "./language.json";
 import onboarding from "./onboarding.json";
+import business from "./business.json";
 import accountSettings from "./accountSettings.json";
 import editorSettings from "./editorSettings.json";
 import themeMenu from "./themeMenu.json";
@@ -71,6 +72,7 @@ import access from "./access.json";
 const messages = {
 	language,
 	onboarding,
+	business,
 	accountSettings,
 	editorSettings,
 	themeMenu,

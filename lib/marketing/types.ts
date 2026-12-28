@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GhlReferralPhase, GhlReminderKind } from "@/lib/ghl/referral-access";
 import type { GhlSaasLevel } from "@/lib/ghl/referral-level";
 import type { Goal } from "@/lib/onboarding/goals";
+import type { AccountField } from "@/lib/social/account-fields";
 
 /**
  * Marketing audiences.
@@ -44,6 +45,13 @@ export type MarketingEvent =
 			/** No longer theirs: their tags come off. */
 			removed: readonly Goal[];
 			/** Whether they said yes to the newsletter: a newsletter list learns nothing about anyone else. */
+			newsletter: boolean;
+	  }
+	| {
+			/** The person's own social accounts changed. Every platform's field is here: an empty one is cleared. */
+			type: "social_accounts";
+			fields: readonly AccountField[];
+			/** As for goals. */
 			newsletter: boolean;
 	  }
 	| {

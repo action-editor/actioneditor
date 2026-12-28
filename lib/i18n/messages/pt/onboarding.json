@@ -27,8 +27,10 @@
 		"failed": "A assinatura não foi concluída. Tente de novo ou escolha Não, obrigado."
 	},
 	"social": {
-		"title": "Conecte suas redes sociais",
-		"body": "Publique pelo Action Editor com sua própria conta do HighLevel ou Upload-Post. Conecte a que você já tem ou crie uma aqui."
+		"title": "Adicione seu site e suas contas sociais",
+		"body": "Para uma conta social, cole o endereço do perfil, ou digite um usuário e escolha a plataforma.",
+		"autoTitle": "Quer publicar automaticamente?",
+		"autoBody": "Para publicar automaticamente, recomendamos se cadastrar no HighLevel ou no Upload-Post. Conecte sua conta aqui e suas contas sociais vêm junto. Os links de cadastro são links de afiliado."
 	},
 	"apify": {
 		"title": "Conecte o Apify",
@@ -39,5 +41,9 @@
 		"kept": "Guardada com criptografia na sua conta. O Apify cobra diretamente de você pelo que usar.",
 		"save": "Salvar e concluir",
 		"failed": "A chave não foi salva. Tente de novo ou pule por enquanto."
+	},
+	"business": {
+		"title": "O que você faz, e onde?",
+		"body": "Usado para mostrar contas do seu setor e da sua região. Você pode alterar depois em Pesquisa."
 	}
 }

@@ -1,0 +1,52 @@
+{
+	"loading": "Caricamento…",
+	"loadFailed": "Impossibile caricare il tuo settore.",
+	"looking": "Claude sta leggendo il tuo sito web e i tuoi profili pubblici. Può richiedere uno o due minuti.",
+	"suggested": "Suggerito da Claude. Modifica ciò che non è corretto.",
+	"nothingFound": "Claude non è riuscito a capire il tuo settore. Sceglilo dall'elenco.",
+	"lookFailed": "La ricerca non è terminata. Scegli tu il settore e i luoghi, oppure riprova più tardi.",
+	"industries": "Settori",
+	"industriesPlaceholder": "Cerca settori",
+	"reachTitle": "Dove sono i tuoi clienti?",
+	"reach": {
+		"local": "In alcune città o regioni",
+		"national": "In un solo Paese",
+		"international": "In più Paesi"
+	},
+	"places": "Città, stati o Paesi",
+	"placesPlaceholder": "Scrivi un nome, ad esempio Austin Texas",
+	"save": "Salva",
+	"saving": "Salvataggio…",
+	"saved": "Salvato.",
+	"saveFailed": "Il settore non è stato salvato. Riprova.",
+	"lookUp": "Chiedi di nuovo a Claude",
+	"picker": {
+		"picked": "{label}: scelti",
+		"remove": "Rimuovi {name}",
+		"full": "Puoi sceglierne al massimo {max}",
+		"none": "Nessun risultato. Prova un'altra parola.",
+		"failed": "Impossibile cercare nell'elenco. Riprova."
+	},
+	"website": {
+		"label": "Il tuo sito web",
+		"about": "Claude, un'IA di Anthropic, legge il tuo sito web e i tuoi profili pubblici per suggerire il settore e la zona. Puoi modificare i suggerimenti.",
+		"wrong": "Non è un indirizzo web. Prova con uno come example.com.",
+		"failed": "Il sito web non è stato salvato. Riprova o salta per ora.",
+		"save": "Salva sito web"
+	},
+	"accounts": {
+		"title": "Account di spicco del tuo settore",
+		"body": "Account pubblici trovati sul web. Per una città sono incluse quelle vicine.",
+		"area": "Zona",
+		"world": "Tutto il mondo",
+		"none": "Non ce ne sono ancora per questo settore e zona.",
+		"noneFound": "Una ricerca non ne ha trovati per questo settore e zona.",
+		"find": "Trova account di spicco",
+		"finding": "Claude sta cercando sul web. Può richiedere uno o due minuti.",
+		"failed": "Impossibile caricare gli account. Riprova più tardi.",
+		"source": "Dove è stato trovato",
+		"follow": "Segui",
+		"followName": "Segui {name}",
+		"followed": "Tra i seguiti"
+	}
+}

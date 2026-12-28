@@ -1,5 +1,7 @@
 "use client";
 
+import type { IndustryAccount } from "@/lib/business/profile";
+import { IndustryTab } from "./IndustryTab";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	TrendingUp,
@@ -108,7 +110,7 @@ export function InspirationPanel({
 	const store: ResearchStore = onDevice ? deviceResearchStore : accountResearchStore;
 	const t = useTranslations("research");
 
-	const [tab, setTab] = useState<"following" | "saved">("following");
+	const [tab, setTab] = useState<"following" | "industry" | "saved">("following");
 	const [libraries, setLibraries] = useState<LibraryRow[]>([]);
 	const [openLibraryId, setOpenLibraryId] = useState<string | null>(null);
 	const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([]);
@@ -309,6 +311,18 @@ export function InspirationPanel({
 		void loadFollowing();
 	};
 
+	/** Throws after saying what went wrong, so the row does not say it is followed. */
+	const followFound = async (account: IndustryAccount) => {
+		setError(null);
+		try {
+			await store.addPerson({ name: account.name, handleOrUrl: account.profileUrl });
+		} catch (e) {
+			setError(reason(e, t("errors.addPerson")));
+			throw e;
+		}
+		void loadFollowing();
+	};
+
 	const addHandleToPerson = async (followingId: string) => {
 		if (!addAccountPaste.trim()) return;
 		try {
@@ -438,6 +452,17 @@ export function InspirationPanel({
 							>
 								{t("panel.tabs.following")}
 							</button>
+							{/* Needs an account: what is found is kept for everyone in the industry. */}
+							{store.onDevice ? null : (
+								<button
+									type="button"
+									aria-pressed={tab === "industry"}
+									className={`text-1 px-3 py-1.5 rounded-lg font-medium ${tab === "industry" ? "bg-primary text-primary-foreground" : "text-text-secondary hover:bg-background-elevated"}`}
+									onClick={() => setTab("industry")}
+								>
+									{t("panel.tabs.industry")}
+								</button>
+							)}
 							<button
 								type="button"
 								aria-pressed={tab === "saved"}
@@ -601,6 +626,8 @@ export function InspirationPanel({
 							) : null}
 						</div>
 					)}
+
+					{tab === "industry" && !store.onDevice ? <IndustryTab onFollow={followFound} /> : null}
 
 					{tab === "saved" && (
 						<div className="flex-1 overflow-hidden flex min-h-ui-360">

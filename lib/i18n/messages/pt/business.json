@@ -1,0 +1,52 @@
+{
+	"loading": "Carregando…",
+	"loadFailed": "Não foi possível carregar seu setor.",
+	"looking": "O Claude está lendo seu site e seus perfis públicos. Isso pode levar um ou dois minutos.",
+	"suggested": "Sugerido pelo Claude. Altere o que estiver errado.",
+	"nothingFound": "O Claude não conseguiu identificar seu setor. Escolha na lista.",
+	"lookFailed": "A busca não terminou. Escolha você mesmo seu setor e seus locais, ou tente mais tarde.",
+	"industries": "Setores",
+	"industriesPlaceholder": "Buscar setores",
+	"reachTitle": "Onde estão seus clientes?",
+	"reach": {
+		"local": "Em certas cidades ou estados",
+		"national": "Em um país",
+		"international": "Em vários países"
+	},
+	"places": "Cidades, estados ou países",
+	"placesPlaceholder": "Digite um nome, como Austin Texas",
+	"save": "Salvar",
+	"saving": "Salvando…",
+	"saved": "Salvo.",
+	"saveFailed": "Seu setor não foi salvo. Tente novamente.",
+	"lookUp": "Perguntar ao Claude de novo",
+	"picker": {
+		"picked": "{label}: escolhidos",
+		"remove": "Remover {name}",
+		"full": "Você pode escolher no máximo {max}",
+		"none": "Nada corresponde. Tente outra palavra.",
+		"failed": "Não foi possível pesquisar a lista. Tente novamente."
+	},
+	"website": {
+		"label": "Seu site",
+		"about": "O Claude, uma IA da Anthropic, lê seu site e seus perfis públicos para sugerir seu setor e sua região. Você pode alterar as sugestões.",
+		"wrong": "Isso não é um endereço de site. Tente algo como example.com.",
+		"failed": "Seu site não foi salvo. Tente novamente ou pule por enquanto.",
+		"save": "Salvar site"
+	},
+	"accounts": {
+		"title": "Principais contas do seu setor",
+		"body": "Contas públicas encontradas na web. Para uma cidade, as cidades próximas são incluídas.",
+		"area": "Região",
+		"world": "Mundo todo",
+		"none": "Ainda não há nenhuma salva para este setor e região.",
+		"noneFound": "Uma busca não encontrou nenhuma para este setor e região.",
+		"find": "Encontrar principais contas",
+		"finding": "O Claude está pesquisando na web. Isso pode levar um ou dois minutos.",
+		"failed": "Não foi possível carregar as contas. Tente mais tarde.",
+		"source": "Onde foi encontrada",
+		"follow": "Seguir",
+		"followName": "Seguir {name}",
+		"followed": "Em Seguindo"
+	}
+}

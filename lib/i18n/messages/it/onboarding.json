@@ -27,8 +27,10 @@
 		"failed": "L’iscrizione non è riuscita. Riprova o scegli No, grazie."
 	},
 	"social": {
-		"title": "Collega i tuoi account social",
-		"body": "Pubblica da Action Editor con il tuo account HighLevel o Upload-Post. Collega quello che hai o creane uno qui."
+		"title": "Aggiungi il sito web e gli account social",
+		"body": "Per un account social, incolla l'indirizzo del profilo, oppure scrivi un nome utente e scegli la piattaforma.",
+		"autoTitle": "Vuoi pubblicare automaticamente?",
+		"autoBody": "Per pubblicare automaticamente, ti consigliamo di iscriverti a HighLevel o Upload-Post. Collega il tuo account qui e i tuoi account social arriveranno con esso. I link di iscrizione sono link di affiliazione."
 	},
 	"apify": {
 		"title": "Collega Apify",
@@ -39,5 +41,9 @@
 		"kept": "Conservata cifrata nel tuo account. Apify ti addebita direttamente ciò che usi.",
 		"save": "Salva e termina",
 		"failed": "La chiave non è stata salvata. Riprova o salta per ora."
+	},
+	"business": {
+		"title": "Di cosa ti occupi, e dove?",
+		"body": "Serve a mostrarti account del tuo settore e della tua zona. Puoi modificarlo più tardi in Ricerca."
 	}
 }

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isPlaceholderAuthEmail } from "@/lib/auth/app-user";
 import { type Goal, GOALS, goalsIn } from "@/lib/onboarding/goals";
+import { accountFields } from "@/lib/social/account-fields";
 import { activeMarketingProviders } from "./providers";
 import { loadMarketingSubscriptions, mergeMarketingOutcome, saveMarketingSubscription } from "./record";
 import type { MarketingContact, MarketingEvent, MarketingProvider } from "./types";
@@ -76,7 +77,8 @@ export async function setNewsletterOptIn(
 		providers,
 	);
 	if (!optIn) return;
-	// Goals said before the yes were kept from the newsletter list: it hears them now.
+	// Social accounts and goals said before the yes were kept from the newsletter list: it hears them now.
+	await announceSocialAccounts(supabase, user.id, providers);
 	const { data } = await supabase.from("users").select("goals").eq("id", user.id).maybeSingle();
 	const goals = goalsIn((data as { goals?: unknown } | null)?.goals);
 	if (goals.length === 0) return;
@@ -97,6 +99,29 @@ export async function announceGoals(
 	providers?: readonly MarketingProvider[],
 ): Promise<void> {
 	await announceMarketingEvent(supabase, contact, { type: "goals", ...change }, providers);
+}
+
+/** Tell the providers which social accounts the person has: their own, connected or typed in, not those shared with them. */
+export async function announceSocialAccounts(
+	supabase: SupabaseClient,
+	userId: string,
+	/** Test seam. */
+	providers?: readonly MarketingProvider[],
+): Promise<void> {
+	const [{ data: user }, { data: accounts, error }] = await Promise.all([
+		supabase.from("users").select("email, name, email_opt_in").eq("id", userId).maybeSingle(),
+		supabase.from("user_social_connections").select("platform, profile_url, display_name").eq("user_id", userId).order("created_at"),
+	]);
+	// An unread list is not an empty one: the fields stay as they are.
+	if (error || !accounts) return;
+	const person = user as { email: string | null; name: string | null; email_opt_in: boolean | null } | null;
+	if (!person?.email) return;
+	await announceMarketingEvent(
+		supabase,
+		{ userId, email: person.email, name: person.name },
+		{ type: "social_accounts", fields: accountFields(accounts), newsletter: person.email_opt_in === true },
+		providers,
+	);
 }
 
 /** Re-read every provider that keeps its own status (people unsubscribe on its side too) and record it. */

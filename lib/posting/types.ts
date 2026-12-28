@@ -30,6 +30,9 @@ export type FetchLike = typeof fetch;
  */
 export const LEGACY_DEFAULT_PUBLISHER = "highlevel";
 
+/** `publisher` of an account no service holds, so nothing can post to it: one the person typed in (lib/social/typed-accounts.ts), or proved with a code. */
+export const NO_PUBLISHER = "none";
+
 /** Pure: the publisher id a row's `publisher` value means. */
 export function publisherIdOf(value: string | null | undefined): string {
 	return value || LEGACY_DEFAULT_PUBLISHER;

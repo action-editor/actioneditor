@@ -1,0 +1,52 @@
+{
+	"loading": "正在加载…",
+	"loadFailed": "无法加载您的行业。",
+	"looking": "Claude 正在阅读您的网站和公开主页，可能需要一两分钟。",
+	"suggested": "由 Claude 建议。如有错误，请修改。",
+	"nothingFound": "Claude 无法判断您的行业，请从列表中选择。",
+	"lookFailed": "查找未完成。请自行选择行业和地点，或稍后重试。",
+	"industries": "行业",
+	"industriesPlaceholder": "搜索行业",
+	"reachTitle": "您的客户在哪里？",
+	"reach": {
+		"local": "某些城市或州",
+		"national": "一个国家",
+		"international": "多个国家"
+	},
+	"places": "城市、州或国家",
+	"placesPlaceholder": "输入名称，例如 Austin Texas",
+	"save": "保存",
+	"saving": "正在保存…",
+	"saved": "已保存。",
+	"saveFailed": "您的行业未保存，请重试。",
+	"lookUp": "再次询问 Claude",
+	"picker": {
+		"picked": "{label}：已选",
+		"remove": "移除 {name}",
+		"full": "最多可选 {max} 个",
+		"none": "没有匹配项，请换一个词。",
+		"failed": "无法搜索列表，请重试。"
+	},
+	"website": {
+		"label": "您的网站",
+		"about": "Anthropic 的 AI Claude 会阅读您的网站和公开主页，以建议您的行业和地区。您可以修改建议。",
+		"wrong": "这不是网站地址。请输入类似 example.com 的地址。",
+		"failed": "您的网站未保存。请重试，或暂时跳过。",
+		"save": "保存网站"
+	},
+	"accounts": {
+		"title": "您所在行业的热门账号",
+		"body": "在网上找到的公开账号。选择城市时，也包括附近城市。",
+		"area": "地区",
+		"world": "全球",
+		"none": "此行业和地区尚无已保存的账号。",
+		"noneFound": "搜索后未找到此行业和地区的账号。",
+		"find": "查找热门账号",
+		"finding": "Claude 正在搜索网络，可能需要一两分钟。",
+		"failed": "无法加载账号，请稍后重试。",
+		"source": "来源",
+		"follow": "关注",
+		"followName": "关注 {name}",
+		"followed": "已在关注中"
+	}
+}

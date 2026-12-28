@@ -136,3 +136,23 @@ export async function removeGhlContactTag(
 		console.warn("[ghl-contact-mirror] remove tag skipped", err);
 	}
 }
+
+/**
+ * Set text fields on an existing contact, by the field's key; an empty value clears it. HighLevel
+ * skips a key the location has no field for (docs/marketing-fields.md). Never throws.
+ */
+export async function setGhlContactFields(
+	contactId: string | null | undefined,
+	fields: ReadonlyArray<{ key: string; value: string }>,
+): Promise<void> {
+	if (!contactId || fields.length === 0) return;
+	try {
+		const res = await contactsFetch(`/contacts/${encodeURIComponent(contactId)}`, {
+			method: "PUT",
+			body: JSON.stringify({ customFields: fields.map(({ key, value }) => ({ key, fieldValue: value })) }),
+		});
+		if (!res.ok) console.warn("[ghl-contact-mirror] set fields failed", res.status);
+	} catch (err) {
+		console.warn("[ghl-contact-mirror] set fields skipped", err);
+	}
+}

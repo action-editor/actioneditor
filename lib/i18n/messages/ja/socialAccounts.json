@@ -24,7 +24,8 @@
 		"connectInto": "{service} · {name} にアカウントを接続",
 		"manageOwn": "HighLevel と Upload-Post を管理",
 		"artifactNote": "ソーシャルアカウントと投稿はウェブサイトにあります。ここで動画をダウンロードし、{site} から投稿してください。",
-		"artifactOpen": "{site} を開く"
+		"artifactOpen": "{site} を開く",
+		"autoPost": "自動投稿するには HighLevel または Upload-Post を接続してください。ここで入力したアカウントは一覧に表示されますが、投稿はできません。"
 	},
 	"row": {
 		"unknown": "不明",
@@ -41,7 +42,9 @@
 		"viaOwn": "ご自身の {service}",
 		"viaOurs": "当社の {service}",
 		"viaOwnTitle": "ご自身の {service} アカウントから投稿します",
-		"viaOursTitle": "当社の共有 {service} から投稿します"
+		"viaOursTitle": "当社の共有 {service} から投稿します",
+		"notConnected": "投稿用に未接続",
+		"remove": "削除"
 	},
 	"manageUsers": {
 		"heading": "共有ユーザー",
@@ -94,5 +97,21 @@
 			"cancelled": "キャンセル済み"
 		},
 		"viewPost": "投稿を見る"
+	},
+	"typed": {
+		"label": "アカウント {n}",
+		"placeholder": "プロフィールURLまたは @ユーザー名",
+		"platform": "アカウント {n} のプラットフォーム",
+		"pickPlatform": "プラットフォームを選択",
+		"another": "アカウントをもう1つ追加",
+		"save": "アカウントを保存",
+		"saving": "保存中…",
+		"failed": "アカウントを保存できませんでした。もう一度お試しください。",
+		"saved": "追加しました: {list}。",
+		"problem": {
+			"needs_platform": "このユーザー名のプラットフォームを選んでください。",
+			"not_a_profile": "認識できないプロフィールURLです。ご自分のプロフィールのURLを貼り付けるか、ユーザー名を入力してください。",
+			"bad_handle": "ユーザー名として認識できません。スペースなしで入力してください。"
+		}
 	}
 }

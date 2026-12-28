@@ -152,6 +152,7 @@ import { Route as ApiAccessAdminIndexRouteImport } from './routes/api/access/adm
 import { Route as ApiAccessClaimIndexRouteImport } from './routes/api/access/claim/index'
 import { Route as ApiAccessCreditPacksIndexRouteImport } from './routes/api/access/credit-packs/index'
 import { Route as ApiAccessOffersIndexRouteImport } from './routes/api/access/offers/index'
+import { Route as ApiAccountBusinessIndexRouteImport } from './routes/api/account/business/index'
 import { Route as ApiAccountExportIndexRouteImport } from './routes/api/account/export/index'
 import { Route as ApiAccountImportIndexRouteImport } from './routes/api/account/import/index'
 import { Route as ApiAccountNewsletterIndexRouteImport } from './routes/api/account/newsletter/index'
@@ -320,12 +321,14 @@ import { Route as ApiProductLabPipelinesIndexRouteImport } from './routes/api/pr
 import { Route as ApiProductLabPlanIndexRouteImport } from './routes/api/product-lab/plan/index'
 import { Route as ApiRecorderCompleteIndexRouteImport } from './routes/api/recorder/complete/index'
 import { Route as ApiRecorderTokenIndexRouteImport } from './routes/api/recorder/token/index'
+import { Route as ApiResearchIndustryAccountsIndexRouteImport } from './routes/api/research/industry-accounts/index'
 import { Route as ApiResendWebhookIndexRouteImport } from './routes/api/resend/webhook/index'
 import { Route as ApiScheduledCallsIdIndexRouteImport } from './routes/api/scheduled-calls/$id/index'
 import { Route as ApiSetsSetIdIndexRouteImport } from './routes/api/sets/$setId/index'
 import { Route as ApiSetsInvitesIndexRouteImport } from './routes/api/sets/invites/index'
 import { Route as ApiSetsSharesIndexRouteImport } from './routes/api/sets/shares/index'
 import { Route as ApiShareLinksFilesIndexRouteImport } from './routes/api/share-links/files/index'
+import { Route as ApiSiteAiIndexRouteImport } from './routes/api/site/ai/index'
 import { Route as ApiSiteDevKeyIndexRouteImport } from './routes/api/site/dev-key/index'
 import { Route as ApiSiteFontIndexRouteImport } from './routes/api/site/font/index'
 import { Route as ApiSiteManifestIndexRouteImport } from './routes/api/site/manifest/index'
@@ -337,6 +340,7 @@ import { Route as ApiSiteTemplatePacksIndexRouteImport } from './routes/api/site
 import { Route as ApiSocialConnectionsImportOwnIndexRouteImport } from './routes/api/social-connections/import-own/index'
 import { Route as ApiSocialConnectionsRecoverIndexRouteImport } from './routes/api/social-connections/recover/index'
 import { Route as ApiSocialConnectionsSharesIndexRouteImport } from './routes/api/social-connections/shares/index'
+import { Route as ApiSocialConnectionsTypedIndexRouteImport } from './routes/api/social-connections/typed/index'
 import { Route as ApiSocialMetaJobIndexRouteImport } from './routes/api/social-meta/job/index'
 import { Route as ApiSocialMetaOffloadIndexRouteImport } from './routes/api/social-meta/offload/index'
 import { Route as ApiSocialSocialIdIndexRouteImport } from './routes/api/social/$socialId/index'
@@ -402,6 +406,8 @@ import { Route as LiveObsAuthorizeIndexRouteImport } from './routes/live/obs/aut
 import { Route as WorkspaceMediaEditorTemplateIdRouteImport } from './routes/workspace/media/editor/$templateId'
 import { Route as WorkspaceMediaPipelineInviteTokenRouteImport } from './routes/workspace/media/pipeline-invite/$token'
 import { Route as ApiAccessAdminReceiptIndexRouteImport } from './routes/api/access/admin/receipt/index'
+import { Route as ApiAccountBusinessLookupIndexRouteImport } from './routes/api/account/business/lookup/index'
+import { Route as ApiAccountBusinessPlacesIndexRouteImport } from './routes/api/account/business/places/index'
 import { Route as ApiAeLinkCallbackIndexRouteImport } from './routes/api/ae/link/callback/index'
 import { Route as ApiAeLinkStartIndexRouteImport } from './routes/api/ae/link/start/index'
 import { Route as ApiAiContentGenerationsIdIndexRouteImport } from './routes/api/ai-content/generations/$id/index'
@@ -1311,6 +1317,11 @@ const ApiAccessCreditPacksIndexRoute =
 const ApiAccessOffersIndexRoute = ApiAccessOffersIndexRouteImport.update({
   id: '/api/access/offers/',
   path: '/api/access/offers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAccountBusinessIndexRoute = ApiAccountBusinessIndexRouteImport.update({
+  id: '/api/account/business/',
+  path: '/api/account/business/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAccountExportIndexRoute = ApiAccountExportIndexRouteImport.update({
@@ -2238,6 +2249,12 @@ const ApiRecorderTokenIndexRoute = ApiRecorderTokenIndexRouteImport.update({
   path: '/api/recorder/token/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiResearchIndustryAccountsIndexRoute =
+  ApiResearchIndustryAccountsIndexRouteImport.update({
+    id: '/api/research/industry-accounts/',
+    path: '/api/research/industry-accounts/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiResendWebhookIndexRoute = ApiResendWebhookIndexRouteImport.update({
   id: '/api/resend/webhook/',
   path: '/api/resend/webhook/',
@@ -2267,6 +2284,11 @@ const ApiSetsSharesIndexRoute = ApiSetsSharesIndexRouteImport.update({
 const ApiShareLinksFilesIndexRoute = ApiShareLinksFilesIndexRouteImport.update({
   id: '/api/share-links/files/',
   path: '/api/share-links/files/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSiteAiIndexRoute = ApiSiteAiIndexRouteImport.update({
+  id: '/api/site/ai/',
+  path: '/api/site/ai/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSiteDevKeyIndexRoute = ApiSiteDevKeyIndexRouteImport.update({
@@ -2326,6 +2348,12 @@ const ApiSocialConnectionsSharesIndexRoute =
   ApiSocialConnectionsSharesIndexRouteImport.update({
     id: '/api/social-connections/shares/',
     path: '/api/social-connections/shares/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSocialConnectionsTypedIndexRoute =
+  ApiSocialConnectionsTypedIndexRouteImport.update({
+    id: '/api/social-connections/typed/',
+    path: '/api/social-connections/typed/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiSocialMetaJobIndexRoute = ApiSocialMetaJobIndexRouteImport.update({
@@ -2690,6 +2718,18 @@ const ApiAccessAdminReceiptIndexRoute =
   ApiAccessAdminReceiptIndexRouteImport.update({
     id: '/api/access/admin/receipt/',
     path: '/api/access/admin/receipt/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAccountBusinessLookupIndexRoute =
+  ApiAccountBusinessLookupIndexRouteImport.update({
+    id: '/api/account/business/lookup/',
+    path: '/api/account/business/lookup/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAccountBusinessPlacesIndexRoute =
+  ApiAccountBusinessPlacesIndexRouteImport.update({
+    id: '/api/account/business/places/',
+    path: '/api/account/business/places/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiAeLinkCallbackIndexRoute = ApiAeLinkCallbackIndexRouteImport.update({
@@ -3841,6 +3881,7 @@ export interface FileRoutesByFullPath {
   '/api/access/claim/': typeof ApiAccessClaimIndexRoute
   '/api/access/credit-packs/': typeof ApiAccessCreditPacksIndexRoute
   '/api/access/offers/': typeof ApiAccessOffersIndexRoute
+  '/api/account/business/': typeof ApiAccountBusinessIndexRoute
   '/api/account/export/': typeof ApiAccountExportIndexRoute
   '/api/account/import/': typeof ApiAccountImportIndexRoute
   '/api/account/newsletter/': typeof ApiAccountNewsletterIndexRoute
@@ -4008,12 +4049,14 @@ export interface FileRoutesByFullPath {
   '/api/product-lab/plan/': typeof ApiProductLabPlanIndexRoute
   '/api/recorder/complete/': typeof ApiRecorderCompleteIndexRoute
   '/api/recorder/token/': typeof ApiRecorderTokenIndexRoute
+  '/api/research/industry-accounts/': typeof ApiResearchIndustryAccountsIndexRoute
   '/api/resend/webhook/': typeof ApiResendWebhookIndexRoute
   '/api/scheduled-calls/$id/': typeof ApiScheduledCallsIdIndexRoute
   '/api/sets/$setId/': typeof ApiSetsSetIdIndexRoute
   '/api/sets/invites/': typeof ApiSetsInvitesIndexRoute
   '/api/sets/shares/': typeof ApiSetsSharesIndexRoute
   '/api/share-links/files/': typeof ApiShareLinksFilesIndexRoute
+  '/api/site/ai/': typeof ApiSiteAiIndexRoute
   '/api/site/dev-key/': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font/': typeof ApiSiteFontIndexRoute
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
@@ -4025,6 +4068,7 @@ export interface FileRoutesByFullPath {
   '/api/social-connections/import-own/': typeof ApiSocialConnectionsImportOwnIndexRoute
   '/api/social-connections/recover/': typeof ApiSocialConnectionsRecoverIndexRoute
   '/api/social-connections/shares/': typeof ApiSocialConnectionsSharesIndexRoute
+  '/api/social-connections/typed/': typeof ApiSocialConnectionsTypedIndexRoute
   '/api/social-meta/job/': typeof ApiSocialMetaJobIndexRoute
   '/api/social-meta/offload/': typeof ApiSocialMetaOffloadIndexRoute
   '/api/social/$socialId/': typeof ApiSocialSocialIdIndexRoute
@@ -4089,6 +4133,8 @@ export interface FileRoutesByFullPath {
   '/live/obs/authorize/': typeof LiveObsAuthorizeIndexRoute
   '/api/sets/$setId/file/$': typeof ApiSetsSetIdFileSplatRoute
   '/api/access/admin/receipt/': typeof ApiAccessAdminReceiptIndexRoute
+  '/api/account/business/lookup/': typeof ApiAccountBusinessLookupIndexRoute
+  '/api/account/business/places/': typeof ApiAccountBusinessPlacesIndexRoute
   '/api/ae/link/callback/': typeof ApiAeLinkCallbackIndexRoute
   '/api/ae/link/start/': typeof ApiAeLinkStartIndexRoute
   '/api/ai-content/generations/$id/': typeof ApiAiContentGenerationsIdIndexRoute
@@ -4404,6 +4450,7 @@ export interface FileRoutesByTo {
   '/api/access/claim': typeof ApiAccessClaimIndexRoute
   '/api/access/credit-packs': typeof ApiAccessCreditPacksIndexRoute
   '/api/access/offers': typeof ApiAccessOffersIndexRoute
+  '/api/account/business': typeof ApiAccountBusinessIndexRoute
   '/api/account/export': typeof ApiAccountExportIndexRoute
   '/api/account/import': typeof ApiAccountImportIndexRoute
   '/api/account/newsletter': typeof ApiAccountNewsletterIndexRoute
@@ -4571,12 +4618,14 @@ export interface FileRoutesByTo {
   '/api/product-lab/plan': typeof ApiProductLabPlanIndexRoute
   '/api/recorder/complete': typeof ApiRecorderCompleteIndexRoute
   '/api/recorder/token': typeof ApiRecorderTokenIndexRoute
+  '/api/research/industry-accounts': typeof ApiResearchIndustryAccountsIndexRoute
   '/api/resend/webhook': typeof ApiResendWebhookIndexRoute
   '/api/scheduled-calls/$id': typeof ApiScheduledCallsIdIndexRoute
   '/api/sets/$setId': typeof ApiSetsSetIdIndexRoute
   '/api/sets/invites': typeof ApiSetsInvitesIndexRoute
   '/api/sets/shares': typeof ApiSetsSharesIndexRoute
   '/api/share-links/files': typeof ApiShareLinksFilesIndexRoute
+  '/api/site/ai': typeof ApiSiteAiIndexRoute
   '/api/site/dev-key': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font': typeof ApiSiteFontIndexRoute
   '/api/site/manifest': typeof ApiSiteManifestIndexRoute
@@ -4588,6 +4637,7 @@ export interface FileRoutesByTo {
   '/api/social-connections/import-own': typeof ApiSocialConnectionsImportOwnIndexRoute
   '/api/social-connections/recover': typeof ApiSocialConnectionsRecoverIndexRoute
   '/api/social-connections/shares': typeof ApiSocialConnectionsSharesIndexRoute
+  '/api/social-connections/typed': typeof ApiSocialConnectionsTypedIndexRoute
   '/api/social-meta/job': typeof ApiSocialMetaJobIndexRoute
   '/api/social-meta/offload': typeof ApiSocialMetaOffloadIndexRoute
   '/api/social/$socialId': typeof ApiSocialSocialIdIndexRoute
@@ -4652,6 +4702,8 @@ export interface FileRoutesByTo {
   '/live/obs/authorize': typeof LiveObsAuthorizeIndexRoute
   '/api/sets/$setId/file/$': typeof ApiSetsSetIdFileSplatRoute
   '/api/access/admin/receipt': typeof ApiAccessAdminReceiptIndexRoute
+  '/api/account/business/lookup': typeof ApiAccountBusinessLookupIndexRoute
+  '/api/account/business/places': typeof ApiAccountBusinessPlacesIndexRoute
   '/api/ae/link/callback': typeof ApiAeLinkCallbackIndexRoute
   '/api/ae/link/start': typeof ApiAeLinkStartIndexRoute
   '/api/ai-content/generations/$id': typeof ApiAiContentGenerationsIdIndexRoute
@@ -4971,6 +5023,7 @@ export interface FileRoutesById {
   '/api/access/claim/': typeof ApiAccessClaimIndexRoute
   '/api/access/credit-packs/': typeof ApiAccessCreditPacksIndexRoute
   '/api/access/offers/': typeof ApiAccessOffersIndexRoute
+  '/api/account/business/': typeof ApiAccountBusinessIndexRoute
   '/api/account/export/': typeof ApiAccountExportIndexRoute
   '/api/account/import/': typeof ApiAccountImportIndexRoute
   '/api/account/newsletter/': typeof ApiAccountNewsletterIndexRoute
@@ -5138,12 +5191,14 @@ export interface FileRoutesById {
   '/api/product-lab/plan/': typeof ApiProductLabPlanIndexRoute
   '/api/recorder/complete/': typeof ApiRecorderCompleteIndexRoute
   '/api/recorder/token/': typeof ApiRecorderTokenIndexRoute
+  '/api/research/industry-accounts/': typeof ApiResearchIndustryAccountsIndexRoute
   '/api/resend/webhook/': typeof ApiResendWebhookIndexRoute
   '/api/scheduled-calls/$id/': typeof ApiScheduledCallsIdIndexRoute
   '/api/sets/$setId/': typeof ApiSetsSetIdIndexRoute
   '/api/sets/invites/': typeof ApiSetsInvitesIndexRoute
   '/api/sets/shares/': typeof ApiSetsSharesIndexRoute
   '/api/share-links/files/': typeof ApiShareLinksFilesIndexRoute
+  '/api/site/ai/': typeof ApiSiteAiIndexRoute
   '/api/site/dev-key/': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font/': typeof ApiSiteFontIndexRoute
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
@@ -5155,6 +5210,7 @@ export interface FileRoutesById {
   '/api/social-connections/import-own/': typeof ApiSocialConnectionsImportOwnIndexRoute
   '/api/social-connections/recover/': typeof ApiSocialConnectionsRecoverIndexRoute
   '/api/social-connections/shares/': typeof ApiSocialConnectionsSharesIndexRoute
+  '/api/social-connections/typed/': typeof ApiSocialConnectionsTypedIndexRoute
   '/api/social-meta/job/': typeof ApiSocialMetaJobIndexRoute
   '/api/social-meta/offload/': typeof ApiSocialMetaOffloadIndexRoute
   '/api/social/$socialId/': typeof ApiSocialSocialIdIndexRoute
@@ -5219,6 +5275,8 @@ export interface FileRoutesById {
   '/live/obs/authorize/': typeof LiveObsAuthorizeIndexRoute
   '/api/sets/$setId/file/$': typeof ApiSetsSetIdFileSplatRoute
   '/api/access/admin/receipt/': typeof ApiAccessAdminReceiptIndexRoute
+  '/api/account/business/lookup/': typeof ApiAccountBusinessLookupIndexRoute
+  '/api/account/business/places/': typeof ApiAccountBusinessPlacesIndexRoute
   '/api/ae/link/callback/': typeof ApiAeLinkCallbackIndexRoute
   '/api/ae/link/start/': typeof ApiAeLinkStartIndexRoute
   '/api/ai-content/generations/$id/': typeof ApiAiContentGenerationsIdIndexRoute
@@ -5539,6 +5597,7 @@ export interface FileRouteTypes {
     | '/api/access/claim/'
     | '/api/access/credit-packs/'
     | '/api/access/offers/'
+    | '/api/account/business/'
     | '/api/account/export/'
     | '/api/account/import/'
     | '/api/account/newsletter/'
@@ -5706,12 +5765,14 @@ export interface FileRouteTypes {
     | '/api/product-lab/plan/'
     | '/api/recorder/complete/'
     | '/api/recorder/token/'
+    | '/api/research/industry-accounts/'
     | '/api/resend/webhook/'
     | '/api/scheduled-calls/$id/'
     | '/api/sets/$setId/'
     | '/api/sets/invites/'
     | '/api/sets/shares/'
     | '/api/share-links/files/'
+    | '/api/site/ai/'
     | '/api/site/dev-key/'
     | '/api/site/font/'
     | '/api/site/manifest/'
@@ -5723,6 +5784,7 @@ export interface FileRouteTypes {
     | '/api/social-connections/import-own/'
     | '/api/social-connections/recover/'
     | '/api/social-connections/shares/'
+    | '/api/social-connections/typed/'
     | '/api/social-meta/job/'
     | '/api/social-meta/offload/'
     | '/api/social/$socialId/'
@@ -5787,6 +5849,8 @@ export interface FileRouteTypes {
     | '/live/obs/authorize/'
     | '/api/sets/$setId/file/$'
     | '/api/access/admin/receipt/'
+    | '/api/account/business/lookup/'
+    | '/api/account/business/places/'
     | '/api/ae/link/callback/'
     | '/api/ae/link/start/'
     | '/api/ai-content/generations/$id/'
@@ -6102,6 +6166,7 @@ export interface FileRouteTypes {
     | '/api/access/claim'
     | '/api/access/credit-packs'
     | '/api/access/offers'
+    | '/api/account/business'
     | '/api/account/export'
     | '/api/account/import'
     | '/api/account/newsletter'
@@ -6269,12 +6334,14 @@ export interface FileRouteTypes {
     | '/api/product-lab/plan'
     | '/api/recorder/complete'
     | '/api/recorder/token'
+    | '/api/research/industry-accounts'
     | '/api/resend/webhook'
     | '/api/scheduled-calls/$id'
     | '/api/sets/$setId'
     | '/api/sets/invites'
     | '/api/sets/shares'
     | '/api/share-links/files'
+    | '/api/site/ai'
     | '/api/site/dev-key'
     | '/api/site/font'
     | '/api/site/manifest'
@@ -6286,6 +6353,7 @@ export interface FileRouteTypes {
     | '/api/social-connections/import-own'
     | '/api/social-connections/recover'
     | '/api/social-connections/shares'
+    | '/api/social-connections/typed'
     | '/api/social-meta/job'
     | '/api/social-meta/offload'
     | '/api/social/$socialId'
@@ -6350,6 +6418,8 @@ export interface FileRouteTypes {
     | '/live/obs/authorize'
     | '/api/sets/$setId/file/$'
     | '/api/access/admin/receipt'
+    | '/api/account/business/lookup'
+    | '/api/account/business/places'
     | '/api/ae/link/callback'
     | '/api/ae/link/start'
     | '/api/ai-content/generations/$id'
@@ -6668,6 +6738,7 @@ export interface FileRouteTypes {
     | '/api/access/claim/'
     | '/api/access/credit-packs/'
     | '/api/access/offers/'
+    | '/api/account/business/'
     | '/api/account/export/'
     | '/api/account/import/'
     | '/api/account/newsletter/'
@@ -6835,12 +6906,14 @@ export interface FileRouteTypes {
     | '/api/product-lab/plan/'
     | '/api/recorder/complete/'
     | '/api/recorder/token/'
+    | '/api/research/industry-accounts/'
     | '/api/resend/webhook/'
     | '/api/scheduled-calls/$id/'
     | '/api/sets/$setId/'
     | '/api/sets/invites/'
     | '/api/sets/shares/'
     | '/api/share-links/files/'
+    | '/api/site/ai/'
     | '/api/site/dev-key/'
     | '/api/site/font/'
     | '/api/site/manifest/'
@@ -6852,6 +6925,7 @@ export interface FileRouteTypes {
     | '/api/social-connections/import-own/'
     | '/api/social-connections/recover/'
     | '/api/social-connections/shares/'
+    | '/api/social-connections/typed/'
     | '/api/social-meta/job/'
     | '/api/social-meta/offload/'
     | '/api/social/$socialId/'
@@ -6916,6 +6990,8 @@ export interface FileRouteTypes {
     | '/live/obs/authorize/'
     | '/api/sets/$setId/file/$'
     | '/api/access/admin/receipt/'
+    | '/api/account/business/lookup/'
+    | '/api/account/business/places/'
     | '/api/ae/link/callback/'
     | '/api/ae/link/start/'
     | '/api/ai-content/generations/$id/'
@@ -7212,6 +7288,7 @@ export interface RootRouteChildren {
   ApiAccessClaimIndexRoute: typeof ApiAccessClaimIndexRoute
   ApiAccessCreditPacksIndexRoute: typeof ApiAccessCreditPacksIndexRoute
   ApiAccessOffersIndexRoute: typeof ApiAccessOffersIndexRoute
+  ApiAccountBusinessIndexRoute: typeof ApiAccountBusinessIndexRoute
   ApiAccountExportIndexRoute: typeof ApiAccountExportIndexRoute
   ApiAccountImportIndexRoute: typeof ApiAccountImportIndexRoute
   ApiAccountNewsletterIndexRoute: typeof ApiAccountNewsletterIndexRoute
@@ -7379,12 +7456,14 @@ export interface RootRouteChildren {
   ApiProductLabPlanIndexRoute: typeof ApiProductLabPlanIndexRoute
   ApiRecorderCompleteIndexRoute: typeof ApiRecorderCompleteIndexRoute
   ApiRecorderTokenIndexRoute: typeof ApiRecorderTokenIndexRoute
+  ApiResearchIndustryAccountsIndexRoute: typeof ApiResearchIndustryAccountsIndexRoute
   ApiResendWebhookIndexRoute: typeof ApiResendWebhookIndexRoute
   ApiScheduledCallsIdIndexRoute: typeof ApiScheduledCallsIdIndexRoute
   ApiSetsSetIdIndexRoute: typeof ApiSetsSetIdIndexRoute
   ApiSetsInvitesIndexRoute: typeof ApiSetsInvitesIndexRoute
   ApiSetsSharesIndexRoute: typeof ApiSetsSharesIndexRoute
   ApiShareLinksFilesIndexRoute: typeof ApiShareLinksFilesIndexRoute
+  ApiSiteAiIndexRoute: typeof ApiSiteAiIndexRoute
   ApiSiteDevKeyIndexRoute: typeof ApiSiteDevKeyIndexRoute
   ApiSiteFontIndexRoute: typeof ApiSiteFontIndexRoute
   ApiSiteManifestIndexRoute: typeof ApiSiteManifestIndexRoute
@@ -7396,6 +7475,7 @@ export interface RootRouteChildren {
   ApiSocialConnectionsImportOwnIndexRoute: typeof ApiSocialConnectionsImportOwnIndexRoute
   ApiSocialConnectionsRecoverIndexRoute: typeof ApiSocialConnectionsRecoverIndexRoute
   ApiSocialConnectionsSharesIndexRoute: typeof ApiSocialConnectionsSharesIndexRoute
+  ApiSocialConnectionsTypedIndexRoute: typeof ApiSocialConnectionsTypedIndexRoute
   ApiSocialMetaJobIndexRoute: typeof ApiSocialMetaJobIndexRoute
   ApiSocialMetaOffloadIndexRoute: typeof ApiSocialMetaOffloadIndexRoute
   ApiSocialSocialIdIndexRoute: typeof ApiSocialSocialIdIndexRoute
@@ -7459,6 +7539,8 @@ export interface RootRouteChildren {
   ApiWorkerTextLlmIndexRoute: typeof ApiWorkerTextLlmIndexRoute
   ApiSetsSetIdFileSplatRoute: typeof ApiSetsSetIdFileSplatRoute
   ApiAccessAdminReceiptIndexRoute: typeof ApiAccessAdminReceiptIndexRoute
+  ApiAccountBusinessLookupIndexRoute: typeof ApiAccountBusinessLookupIndexRoute
+  ApiAccountBusinessPlacesIndexRoute: typeof ApiAccountBusinessPlacesIndexRoute
   ApiAeLinkCallbackIndexRoute: typeof ApiAeLinkCallbackIndexRoute
   ApiAeLinkStartIndexRoute: typeof ApiAeLinkStartIndexRoute
   ApiAiContentGenerationsIdIndexRoute: typeof ApiAiContentGenerationsIdIndexRoute
@@ -8632,6 +8714,13 @@ declare module '@tanstack/react-router' {
       path: '/api/access/offers'
       fullPath: '/api/access/offers/'
       preLoaderRoute: typeof ApiAccessOffersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/account/business/': {
+      id: '/api/account/business/'
+      path: '/api/account/business'
+      fullPath: '/api/account/business/'
+      preLoaderRoute: typeof ApiAccountBusinessIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/account/export/': {
@@ -9810,6 +9899,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRecorderTokenIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/research/industry-accounts/': {
+      id: '/api/research/industry-accounts/'
+      path: '/api/research/industry-accounts'
+      fullPath: '/api/research/industry-accounts/'
+      preLoaderRoute: typeof ApiResearchIndustryAccountsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/resend/webhook/': {
       id: '/api/resend/webhook/'
       path: '/api/resend/webhook'
@@ -9850,6 +9946,13 @@ declare module '@tanstack/react-router' {
       path: '/api/share-links/files'
       fullPath: '/api/share-links/files/'
       preLoaderRoute: typeof ApiShareLinksFilesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/site/ai/': {
+      id: '/api/site/ai/'
+      path: '/api/site/ai'
+      fullPath: '/api/site/ai/'
+      preLoaderRoute: typeof ApiSiteAiIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/site/dev-key/': {
@@ -9927,6 +10030,13 @@ declare module '@tanstack/react-router' {
       path: '/api/social-connections/shares'
       fullPath: '/api/social-connections/shares/'
       preLoaderRoute: typeof ApiSocialConnectionsSharesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/social-connections/typed/': {
+      id: '/api/social-connections/typed/'
+      path: '/api/social-connections/typed'
+      fullPath: '/api/social-connections/typed/'
+      preLoaderRoute: typeof ApiSocialConnectionsTypedIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/social-meta/job/': {
@@ -10382,6 +10492,20 @@ declare module '@tanstack/react-router' {
       path: '/api/access/admin/receipt'
       fullPath: '/api/access/admin/receipt/'
       preLoaderRoute: typeof ApiAccessAdminReceiptIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/account/business/lookup/': {
+      id: '/api/account/business/lookup/'
+      path: '/api/account/business/lookup'
+      fullPath: '/api/account/business/lookup/'
+      preLoaderRoute: typeof ApiAccountBusinessLookupIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/account/business/places/': {
+      id: '/api/account/business/places/'
+      path: '/api/account/business/places'
+      fullPath: '/api/account/business/places/'
+      preLoaderRoute: typeof ApiAccountBusinessPlacesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ae/link/callback/': {
@@ -11810,6 +11934,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAccessClaimIndexRoute: ApiAccessClaimIndexRoute,
   ApiAccessCreditPacksIndexRoute: ApiAccessCreditPacksIndexRoute,
   ApiAccessOffersIndexRoute: ApiAccessOffersIndexRoute,
+  ApiAccountBusinessIndexRoute: ApiAccountBusinessIndexRoute,
   ApiAccountExportIndexRoute: ApiAccountExportIndexRoute,
   ApiAccountImportIndexRoute: ApiAccountImportIndexRoute,
   ApiAccountNewsletterIndexRoute: ApiAccountNewsletterIndexRoute,
@@ -11983,12 +12108,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProductLabPlanIndexRoute: ApiProductLabPlanIndexRoute,
   ApiRecorderCompleteIndexRoute: ApiRecorderCompleteIndexRoute,
   ApiRecorderTokenIndexRoute: ApiRecorderTokenIndexRoute,
+  ApiResearchIndustryAccountsIndexRoute: ApiResearchIndustryAccountsIndexRoute,
   ApiResendWebhookIndexRoute: ApiResendWebhookIndexRoute,
   ApiScheduledCallsIdIndexRoute: ApiScheduledCallsIdIndexRoute,
   ApiSetsSetIdIndexRoute: ApiSetsSetIdIndexRoute,
   ApiSetsInvitesIndexRoute: ApiSetsInvitesIndexRoute,
   ApiSetsSharesIndexRoute: ApiSetsSharesIndexRoute,
   ApiShareLinksFilesIndexRoute: ApiShareLinksFilesIndexRoute,
+  ApiSiteAiIndexRoute: ApiSiteAiIndexRoute,
   ApiSiteDevKeyIndexRoute: ApiSiteDevKeyIndexRoute,
   ApiSiteFontIndexRoute: ApiSiteFontIndexRoute,
   ApiSiteManifestIndexRoute: ApiSiteManifestIndexRoute,
@@ -12001,6 +12128,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiSocialConnectionsImportOwnIndexRoute,
   ApiSocialConnectionsRecoverIndexRoute: ApiSocialConnectionsRecoverIndexRoute,
   ApiSocialConnectionsSharesIndexRoute: ApiSocialConnectionsSharesIndexRoute,
+  ApiSocialConnectionsTypedIndexRoute: ApiSocialConnectionsTypedIndexRoute,
   ApiSocialMetaJobIndexRoute: ApiSocialMetaJobIndexRoute,
   ApiSocialMetaOffloadIndexRoute: ApiSocialMetaOffloadIndexRoute,
   ApiSocialSocialIdIndexRoute: ApiSocialSocialIdIndexRoute,
@@ -12065,6 +12193,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWorkerTextLlmIndexRoute: ApiWorkerTextLlmIndexRoute,
   ApiSetsSetIdFileSplatRoute: ApiSetsSetIdFileSplatRoute,
   ApiAccessAdminReceiptIndexRoute: ApiAccessAdminReceiptIndexRoute,
+  ApiAccountBusinessLookupIndexRoute: ApiAccountBusinessLookupIndexRoute,
+  ApiAccountBusinessPlacesIndexRoute: ApiAccountBusinessPlacesIndexRoute,
   ApiAeLinkCallbackIndexRoute: ApiAeLinkCallbackIndexRoute,
   ApiAeLinkStartIndexRoute: ApiAeLinkStartIndexRoute,
   ApiAiContentGenerationsIdIndexRoute: ApiAiContentGenerationsIdIndexRoute,

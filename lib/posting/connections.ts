@@ -16,6 +16,7 @@
  * Server only.
  */
 
+import { socialAccountsChanged } from "@/lib/social/accounts-changed";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isLegacyV1 } from "@/lib/credentials/legacy-v1";
 import { open as openSealed, seal } from "@/lib/credentials/seal";
@@ -237,6 +238,7 @@ export async function syncPublisherAccounts(supabase: Supabase, userId: string, 
 			.upsert(rows, { onConflict: "user_id,platform,ghl_account_id,origin_id" });
 		if (error) throw new Error(error.message);
 	}
+	await socialAccountsChanged(supabase, userId);
 	const listed = new Set(rows.map((r) => r.external_account_id as string));
 	const { data: existing } = await supabase
 		.from("user_social_connections")
@@ -345,6 +347,7 @@ export async function removePublisherConnection(
 		if ((count ?? 0) > 0) return { removed: false, livePosts: count ?? 0 };
 		const { error: delErr } = await supabase.from("user_social_connections").delete().in("id", ids).eq("user_id", userId);
 		if (delErr) throw new Error(delErr.message);
+		await socialAccountsChanged(supabase, userId);
 	}
 	const { data, error } = await supabase.from("publisher_connections").delete().eq("id", connectionId).eq("user_id", userId).select("id");
 	if (error) throw new Error(error.message);

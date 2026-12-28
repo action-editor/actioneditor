@@ -1,0 +1,52 @@
+{
+	"loading": "Loading…",
+	"loadFailed": "Your industry could not be loaded.",
+	"looking": "Claude is reading your website and public profiles. This can take a minute or two.",
+	"suggested": "Suggested by Claude. Change anything that is wrong.",
+	"nothingFound": "Claude could not tell your industry. Pick it from the list.",
+	"lookFailed": "The lookup did not finish. Pick your industry and places yourself, or try again later.",
+	"industries": "Industries",
+	"industriesPlaceholder": "Search industries",
+	"reachTitle": "Where are your customers?",
+	"reach": {
+		"local": "In certain cities or states",
+		"national": "In one country",
+		"international": "In several countries"
+	},
+	"places": "Cities, states or countries",
+	"placesPlaceholder": "Type a name, such as Austin Texas",
+	"save": "Save",
+	"saving": "Saving…",
+	"saved": "Saved.",
+	"saveFailed": "Your industry was not saved. Try again.",
+	"lookUp": "Ask Claude again",
+	"picker": {
+		"picked": "{label}: picked",
+		"remove": "Remove {name}",
+		"full": "{max} is the most you can pick",
+		"none": "Nothing matches. Try another word.",
+		"failed": "The list could not be searched. Try again."
+	},
+	"website": {
+		"label": "Your website",
+		"about": "Claude, an AI by Anthropic, reads your website and public profiles to suggest your industry and area. You can change what it suggests.",
+		"wrong": "That is not a website address. Try one like example.com.",
+		"failed": "Your website was not saved. Try again, or skip for now.",
+		"save": "Save website"
+	},
+	"accounts": {
+		"title": "Top accounts in your industry",
+		"body": "Public accounts found on the web. For a city, nearby cities are included.",
+		"area": "Area",
+		"world": "Worldwide",
+		"none": "None are saved for this industry and area yet.",
+		"noneFound": "A search found none for this industry and area.",
+		"find": "Find top accounts",
+		"finding": "Claude is searching the web. This can take a minute or two.",
+		"failed": "The accounts could not be loaded. Try again later.",
+		"source": "Where it was found",
+		"follow": "Follow",
+		"followName": "Follow {name}",
+		"followed": "In Following"
+	}
+}

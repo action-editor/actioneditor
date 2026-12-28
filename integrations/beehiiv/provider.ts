@@ -4,6 +4,7 @@ import { goalTag } from "@/lib/onboarding/goals";
 import {
 	beehiivTagsForPaid,
 	fetchBeehiivSubscriptionByEmail,
+	setBeehiivFields,
 	setBeehiivTags,
 	subscribeBeehiivEmail,
 	unsubscribeBeehiivSubscription,
@@ -16,6 +17,7 @@ import { upsertBeehiivGhlSubscriber } from "./referral";
  * - newsletter: subscribe (or reactivate) on yes, unsubscribe on no
  * - paid: tag the subscriber `member`, untag `free`
  * - goals: tag `goal:<id>` for each, only for someone who said yes to the newsletter
+ * - social_accounts: a text field a platform (docs/marketing-fields.md), under the same rule
  * - referral: the HighLevel affiliate tags and welcome or reminder automations
  * - signed_up and lifetime_license: nothing (the list is opt-in only)
  *
@@ -64,6 +66,12 @@ export const beehiivMarketingProvider: MarketingProvider = {
 					if (!event.newsletter) return null;
 					const id = stored?.external_id ?? (await fetchBeehiivSubscriptionByEmail(email))?.id ?? null;
 					if (id) await setBeehiivTags(id, { add: event.goals.map(goalTag), remove: event.removed.map(goalTag) });
+					return null;
+				}
+				case "social_accounts": {
+					if (!event.newsletter) return null;
+					const id = stored?.external_id ?? (await fetchBeehiivSubscriptionByEmail(email))?.id ?? null;
+					if (id) await setBeehiivFields(id, event.fields);
 					return null;
 				}
 				case "referral": {

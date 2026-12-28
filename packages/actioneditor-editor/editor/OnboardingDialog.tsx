@@ -3,7 +3,8 @@
 /**
  * The first-visit questions, before the first tour, each of which can be skipped: the newsletter
  * (for someone who has not said yes to it; a Google sign-up never saw the sign-in form's box),
- * what the person wants from the app, their social accounts, and (off for now) their Apify key. Asked once per
+ * what the person wants from the app, their website and social accounts, their industry and area
+ * (Claude suggests them where the site has that on), and (off for now) their Apify key. Asked once per
  * account (`users.onboarded_at`), the first time they are in the editor signed in, so someone who
  * began as a guest is asked after signing up. Closing the window skips the rest. Connecting a
  * social account can leave the page: goals are saved by then, so the questions go on from there.
@@ -12,7 +13,7 @@
  */
 
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from "@actioneditor/ui";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { PostingConnections } from "@/components/posting-connections";
 import { nobodyToAnswer } from "@/lib/editor/web-confirm";
@@ -21,13 +22,16 @@ import { joinNewsletter, loadOnboarding, type OnboardingState, saveAccountServic
 import type { Goal } from "@/lib/onboarding/goals";
 import { settleOnboarding } from "@/lib/onboarding/state";
 import { getEditorHost } from "@/packages/editor-host";
+import { BusinessProfileForm, type BusinessProfileHandle } from "./BusinessProfile";
 import { GoalsPicker } from "./GoalsPicker";
+import { TypedSocialAccounts, type TypedSocialAccountsHandle } from "./TypedSocialAccounts";
+import { WebsiteField, type WebsiteFieldHandle } from "./WebsiteField";
 
 const READ_TIMEOUT_MS = 8_000;
 const APIFY = serviceKey("apify");
 let claimed = false;
 
-type Step = "newsletter" | "goals" | "social" | "apify";
+type Step = "newsletter" | "goals" | "social" | "business" | "apify";
 
 /** Goals on record, or a return from connecting an account: the earlier questions are behind the person. */
 function firstStep(state: OnboardingState): Step {
@@ -39,6 +43,9 @@ function firstStep(state: OnboardingState): Step {
 export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 	const t = useTranslations("onboarding");
 	const keyId = useId();
+	const typedAccounts = useRef<TypedSocialAccountsHandle>(null);
+	const website = useRef<WebsiteFieldHandle>(null);
+	const business = useRef<BusinessProfileHandle>(null);
 	// The editor can be mounted twice in a page: one of them asks.
 	const [mine] = useState(() => {
 		if (claimed) return false;
@@ -100,6 +107,15 @@ export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 		void saveOnboarding({ done: true }).catch(() => undefined);
 		setOpen(false);
 		settleOnboarding();
+	};
+
+	const afterBusiness = () => (askApify ? go("apify") : finish());
+
+	/** Both are saved before the industry is asked, so Claude has them to read. */
+	const saveSocial = async () => {
+		if ((await website.current?.save()) === false) return;
+		if ((await typedAccounts.current?.save()) === false) return;
+		go("business");
 	};
 
 	/** Saves this step's answer, then goes on; a failure is said here and can be tried again or skipped. */
@@ -166,9 +182,28 @@ export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 					</>
 				) : step === "social" ? (
 					<>
-						<PostingConnections />
-						<DialogFooter>
-							<Button onClick={() => (askApify ? go("apify") : finish())}>{t("continue")}</Button>
+						<WebsiteField ref={website} />
+						<TypedSocialAccounts ref={typedAccounts} />
+						<section className="flex flex-col gap-2 border-t border-border pt-4">
+							<h3 className="text-3 font-semibold text-text-primary">{t("social.autoTitle")}</h3>
+							<p className="text-2 text-text-secondary">{t("social.autoBody")}</p>
+							<PostingConnections />
+						</section>
+						<DialogFooter className="gap-2">
+							<Button variant="ghost" onClick={() => go("business")}>
+								{t("skip")}
+							</Button>
+							<Button onClick={() => void saveSocial()}>{t("continue")}</Button>
+						</DialogFooter>
+					</>
+				) : step === "business" ? (
+					<>
+						<BusinessProfileForm ref={business} lookUpFirst />
+						<DialogFooter className="gap-2">
+							<Button variant="ghost" onClick={afterBusiness}>
+								{t("skip")}
+							</Button>
+							<Button onClick={() => void business.current?.save().then((ok) => ok && afterBusiness())}>{t("continue")}</Button>
 						</DialogFooter>
 					</>
 				) : (

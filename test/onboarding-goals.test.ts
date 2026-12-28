@@ -115,7 +115,7 @@ test("BeeHiiv tags someone who said yes to the newsletter, and hears nothing abo
 	assert.ok(calls.every((c) => c.path.endsWith("/publications/pub_1/subscriptions/sub_1/tags")));
 });
 
-test("goals said before the newsletter yes are told with it", async () => {
+test("goals and social accounts said before the newsletter yes are told with it", async () => {
 	const heard: MarketingEvent[] = [];
 	const list: MarketingProvider = {
 		id: "list",
@@ -129,8 +129,8 @@ test("goals said before the newsletter yes are told with it", async () => {
 	};
 	const db = fakeTables({ users: [user({ goals: ["sell-products"] })], marketing_subscriptions: [] }).client;
 	await setNewsletterOptIn(db, { id: U, email: "jane@example.com" }, true, { source: "settings" }, [list]);
-	assert.deepEqual(heard.map((e) => e.type), ["newsletter", "goals"]);
-	assert.deepEqual(heard[1], { type: "goals", goals: ["sell-products"], removed: GOALS.filter((g) => g !== "sell-products"), newsletter: true });
+	assert.deepEqual(heard.map((e) => e.type), ["newsletter", "social_accounts", "goals"]);
+	assert.deepEqual(heard[2], { type: "goals", goals: ["sell-products"], removed: GOALS.filter((g) => g !== "sell-products"), newsletter: true });
 	heard.length = 0;
 	await setNewsletterOptIn(db, { id: U, email: "jane@example.com" }, false, { source: "settings" }, [list]);
 	assert.deepEqual(heard.map((e) => e.type), ["newsletter"]);

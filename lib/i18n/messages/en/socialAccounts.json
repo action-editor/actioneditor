@@ -24,7 +24,8 @@
 		"connectInto": "Connect accounts to {service} · {name}",
 		"manageOwn": "Manage your HighLevel and Upload-Post",
 		"artifactNote": "Social accounts and posting are on the website. Download your videos here, then post them from {site}.",
-		"artifactOpen": "Open {site}"
+		"artifactOpen": "Open {site}",
+		"autoPost": "To post automatically, connect HighLevel or Upload-Post. Accounts you type in here are listed, but cannot be posted to."
 	},
 	"row": {
 		"unknown": "Unknown",
@@ -41,7 +42,9 @@
 		"viaOwn": "Your {service}",
 		"viaOurs": "Our {service}",
 		"viaOwnTitle": "Posts through your own {service} account",
-		"viaOursTitle": "Posts through our shared {service}"
+		"viaOursTitle": "Posts through our shared {service}",
+		"notConnected": "Not connected for posting",
+		"remove": "Remove"
 	},
 	"manageUsers": {
 		"heading": "Shared Users",
@@ -94,5 +97,21 @@
 			"cancelled": "cancelled"
 		},
 		"viewPost": "View post"
+	},
+	"typed": {
+		"label": "Account {n}",
+		"placeholder": "Profile address or @handle",
+		"platform": "Platform of account {n}",
+		"pickPlatform": "Choose a platform",
+		"another": "Add another account",
+		"save": "Save accounts",
+		"saving": "Saving…",
+		"failed": "Your accounts were not saved. Try again.",
+		"saved": "Added: {list}.",
+		"problem": {
+			"needs_platform": "Choose the platform this handle is on.",
+			"not_a_profile": "That is not a profile address we know. Paste the address of your profile, or type your handle.",
+			"bad_handle": "That does not look like a handle. Type it without spaces."
+		}
 	}
 }

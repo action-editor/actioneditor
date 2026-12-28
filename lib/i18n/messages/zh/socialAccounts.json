@@ -24,7 +24,8 @@
 		"connectInto": "将账号连接到 {service} · {name}",
 		"manageOwn": "管理你的 HighLevel 和 Upload-Post",
 		"artifactNote": "社交账号和发布功能在网站上。请在这里下载视频，然后在 {site} 上发布。",
-		"artifactOpen": "打开 {site}"
+		"artifactOpen": "打开 {site}",
+		"autoPost": "要自动发布，请连接 HighLevel 或 Upload-Post。在此输入的账号会列出，但无法向其发布。"
 	},
 	"row": {
 		"unknown": "未知",
@@ -41,7 +42,9 @@
 		"viaOwn": "你的 {service}",
 		"viaOurs": "我们的 {service}",
 		"viaOwnTitle": "通过你自己的 {service} 账号发布",
-		"viaOursTitle": "通过我们共享的 {service} 发布"
+		"viaOursTitle": "通过我们共享的 {service} 发布",
+		"notConnected": "未连接发布服务",
+		"remove": "移除"
 	},
 	"manageUsers": {
 		"heading": "共享用户",
@@ -94,5 +97,21 @@
 			"cancelled": "已取消"
 		},
 		"viewPost": "查看帖子"
+	},
+	"typed": {
+		"label": "账号 {n}",
+		"placeholder": "个人主页地址或 @用户名",
+		"platform": "账号 {n} 的平台",
+		"pickPlatform": "选择平台",
+		"another": "再添加一个账号",
+		"save": "保存账号",
+		"saving": "正在保存…",
+		"failed": "你的账号未保存。请重试。",
+		"saved": "已添加：{list}。",
+		"problem": {
+			"needs_platform": "请选择此用户名所在的平台。",
+			"not_a_profile": "我们无法识别该主页地址。请粘贴你的个人主页地址，或输入用户名。",
+			"bad_handle": "这不像是用户名。请输入不含空格的用户名。"
+		}
 	}
 }

@@ -1,0 +1,52 @@
+{
+	"loading": "Chargement…",
+	"loadFailed": "Impossible de charger votre secteur.",
+	"looking": "Claude lit votre site web et vos profils publics. Cela peut prendre une minute ou deux.",
+	"suggested": "Suggéré par Claude. Modifiez ce qui est inexact.",
+	"nothingFound": "Claude n'a pas pu déterminer votre secteur. Choisissez-le dans la liste.",
+	"lookFailed": "La recherche n'a pas abouti. Choisissez vous-même votre secteur et vos lieux, ou réessayez plus tard.",
+	"industries": "Secteurs",
+	"industriesPlaceholder": "Rechercher un secteur",
+	"reachTitle": "Où sont vos clients ?",
+	"reach": {
+		"local": "Dans certaines villes ou régions",
+		"national": "Dans un seul pays",
+		"international": "Dans plusieurs pays"
+	},
+	"places": "Villes, États ou pays",
+	"placesPlaceholder": "Saisissez un nom, par exemple Austin Texas",
+	"save": "Enregistrer",
+	"saving": "Enregistrement…",
+	"saved": "Enregistré.",
+	"saveFailed": "Votre secteur n'a pas été enregistré. Réessayez.",
+	"lookUp": "Redemander à Claude",
+	"picker": {
+		"picked": "{label} : sélection",
+		"remove": "Retirer {name}",
+		"full": "{max} au maximum",
+		"none": "Aucun résultat. Essayez un autre mot.",
+		"failed": "La recherche dans la liste a échoué. Réessayez."
+	},
+	"website": {
+		"label": "Votre site web",
+		"about": "Claude, une IA d'Anthropic, lit votre site web et vos profils publics pour suggérer votre secteur et votre zone. Vous pouvez modifier ses suggestions.",
+		"wrong": "Ce n'est pas une adresse de site web. Essayez par exemple example.com.",
+		"failed": "Votre site web n'a pas été enregistré. Réessayez, ou passez pour l'instant.",
+		"save": "Enregistrer le site web"
+	},
+	"accounts": {
+		"title": "Comptes phares de votre secteur",
+		"body": "Comptes publics trouvés sur le web. Pour une ville, les villes proches sont incluses.",
+		"area": "Zone",
+		"world": "Monde entier",
+		"none": "Aucun n'est encore enregistré pour ce secteur et cette zone.",
+		"noneFound": "Une recherche n'en a trouvé aucun pour ce secteur et cette zone.",
+		"find": "Trouver des comptes phares",
+		"finding": "Claude effectue une recherche sur le web. Cela peut prendre une minute ou deux.",
+		"failed": "Impossible de charger les comptes. Réessayez plus tard.",
+		"source": "Où il a été trouvé",
+		"follow": "Suivre",
+		"followName": "Suivre {name}",
+		"followed": "Dans Abonnements"
+	}
+}

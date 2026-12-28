@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ALL_PUBLISHERS, knownPublisher, publisherFor } from "./publishers";
 import {
 	type Hosting,
+	NO_PUBLISHER,
 	normalizePlatform,
 	type Publisher,
 	type PublishAccount,
@@ -119,6 +120,9 @@ export function postingAbility(
 	account: Pick<PostingAccount, "publisher" | "platform" | "hosting" | "needsReconnect">,
 	opts: { env?: Record<string, string | undefined>; publishers?: readonly Publisher[] } = {},
 ): { canPost: boolean; reason: string | null; source: string; canSchedule: boolean } {
+	if (account.publisher === NO_PUBLISHER) {
+		return { canPost: false, reason: "This account was added without a posting service. Connect it through HighLevel or Upload-Post in Settings → Keys to post to it.", source: "", canSchedule: false };
+	}
 	const env = opts.env ?? process.env;
 	const publisher = publisherFor(account.publisher, env, opts.publishers ?? ALL_PUBLISHERS);
 	const source = publisher?.label ?? account.publisher;

@@ -24,7 +24,8 @@
 		"connectInto": "Conectar cuentas a {service} · {name}",
 		"manageOwn": "Gestiona tu HighLevel y Upload-Post",
 		"artifactNote": "Las cuentas sociales y la publicación están en el sitio web. Descarga aquí tus videos y publícalos desde {site}.",
-		"artifactOpen": "Abrir {site}"
+		"artifactOpen": "Abrir {site}",
+		"autoPost": "Para publicar automáticamente, conecta HighLevel o Upload-Post. Las cuentas que escribes aquí aparecen en la lista, pero no se puede publicar en ellas."
 	},
 	"row": {
 		"unknown": "Desconocida",
@@ -41,7 +42,9 @@
 		"viaOwn": "Tu {service}",
 		"viaOurs": "Nuestro {service}",
 		"viaOwnTitle": "Publica con tu propia cuenta de {service}",
-		"viaOursTitle": "Publica con nuestro {service} compartido"
+		"viaOursTitle": "Publica con nuestro {service} compartido",
+		"notConnected": "Sin conexión para publicar",
+		"remove": "Quitar"
 	},
 	"manageUsers": {
 		"heading": "Usuarios compartidos",
@@ -94,5 +97,21 @@
 			"cancelled": "cancelada"
 		},
 		"viewPost": "Ver publicación"
+	},
+	"typed": {
+		"label": "Cuenta {n}",
+		"placeholder": "Dirección del perfil o @usuario",
+		"platform": "Plataforma de la cuenta {n}",
+		"pickPlatform": "Elige una plataforma",
+		"another": "Añadir otra cuenta",
+		"save": "Guardar cuentas",
+		"saving": "Guardando…",
+		"failed": "Tus cuentas no se guardaron. Inténtalo de nuevo.",
+		"saved": "Añadidas: {list}.",
+		"problem": {
+			"needs_platform": "Elige la plataforma de este usuario.",
+			"not_a_profile": "No reconocemos esa dirección de perfil. Pega la dirección de tu perfil o escribe tu usuario.",
+			"bad_handle": "Eso no parece un usuario. Escríbelo sin espacios."
+		}
 	}
 }

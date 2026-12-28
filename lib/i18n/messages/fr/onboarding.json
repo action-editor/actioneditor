@@ -27,8 +27,10 @@
 		"failed": "L’abonnement n’a pas abouti. Réessayez ou choisissez Non merci."
 	},
 	"social": {
-		"title": "Connectez vos réseaux sociaux",
-		"body": "Publiez depuis Action Editor avec votre propre compte HighLevel ou Upload-Post. Connectez celui que vous avez ou créez-en un ici."
+		"title": "Ajoutez votre site web et vos comptes sociaux",
+		"body": "Pour un compte social, collez l'adresse du profil, ou saisissez un identifiant et choisissez sa plateforme.",
+		"autoTitle": "Vous voulez publier automatiquement ?",
+		"autoBody": "Pour publier automatiquement, nous vous recommandons de vous inscrire à HighLevel ou Upload-Post. Connectez votre compte ici et vos comptes sociaux arrivent avec lui. Les liens d’inscription sont des liens affiliés."
 	},
 	"apify": {
 		"title": "Connectez Apify",
@@ -39,5 +41,9 @@
 		"kept": "Conservée chiffrée dans votre compte. Apify vous facture directement ce que vous utilisez.",
 		"save": "Enregistrer et terminer",
 		"failed": "La clé n’a pas été enregistrée. Réessayez ou passez pour l’instant."
+	},
+	"business": {
+		"title": "Que faites-vous, et où ?",
+		"body": "Sert à vous montrer des comptes de votre secteur et de votre zone. Modifiable plus tard dans Recherche."
 	}
 }

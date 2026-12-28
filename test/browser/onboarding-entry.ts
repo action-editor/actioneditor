@@ -6,6 +6,9 @@ import { IntlProvider } from "use-intl";
 import GuestWelcome from "../../components/guest-editor/guest-welcome";
 import messages from "../../lib/i18n/messages/en";
 import { GoalsSetting } from "../../packages/actioneditor-editor/editor/GoalsPicker";
+import { SocialAccountsPanel } from "../../packages/actioneditor-editor/editor/SocialAccountsPanel";
+import { IndustryTab } from "../../packages/actioneditor-editor/editor/IndustryTab";
+import { SiteAiSection } from "../../src/screens/admin-site-ai";
 import { OnboardingDialog } from "../../packages/actioneditor-editor/editor/OnboardingDialog";
 import { GenericTour } from "../../packages/actioneditor-editor/tour";
 import { welcomeTour } from "../../packages/actioneditor-editor/tour/tour-hub-steps/welcome-steps";
@@ -55,9 +58,42 @@ function mountWelcome(theme: "light" | "dark"): void {
 	);
 }
 
+/** Social Accounts, where typed-in accounts are listed and added too. */
+function mountAccounts(theme: "light" | "dark"): void {
+	document.documentElement.lang = "en";
+	document.documentElement.classList.add(theme);
+	document.documentElement.style.colorScheme = theme;
+	const host = document.createElement("main");
+	document.body.appendChild(host);
+	createRoot(host).render(
+		React.createElement(
+			IntlProvider,
+			{ locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>,
+			React.createElement(TooltipProvider, null, React.createElement(SocialAccountsPanel, { isOpen: true, onClose: () => {} })),
+		),
+	);
+}
+
+/** Research's My industry, or /admin's Site AI. */
+function mountPage(theme: "light" | "dark", page: "industry" | "site-ai"): void {
+	document.documentElement.lang = "en";
+	document.documentElement.classList.add(theme);
+	document.documentElement.style.colorScheme = theme;
+	const host = document.createElement("main");
+	host.className = "bg-background text-text-primary";
+	document.body.appendChild(host);
+	createRoot(host).render(
+		React.createElement(
+			IntlProvider,
+			{ locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>,
+			page === "industry" ? React.createElement(IndustryTab, { onFollow: async (a) => void fetch(`/api/followed/${a.handle}`, { method: "POST" }) }) : React.createElement(SiteAiSection),
+		),
+	);
+}
+
 declare global {
 	interface Window {
-		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome };
+		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome; mountAccounts: typeof mountAccounts; mountPage: typeof mountPage };
 	}
 }
-window.__onboarding = { mount, mountWelcome };
+window.__onboarding = { mount, mountWelcome, mountAccounts, mountPage };

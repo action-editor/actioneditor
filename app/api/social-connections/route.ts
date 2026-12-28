@@ -13,6 +13,8 @@ import { POSTING_KEYS_PATH } from "@/lib/posting/hosted";
 import { postingAbility } from "@/lib/posting/accounts";
 import { knownPublisher } from "@/lib/posting/publishers";
 import { publisherIdOf } from "@/lib/posting/types";
+import { socialAccountsChanged } from "@/lib/social/accounts-changed";
+import { TYPED_LOCATION } from "@/lib/social/typed-accounts-store";
 import { checkSocialConnectQuota, socialLimitResponse } from "@/lib/posting/connect-quota";
 import { isSharedGhlLocation, requireSharedGhlLocationId } from "@/lib/ghl/shared-location";
 import { checkAccountIdClaim, isSocialConnectPlatform, resolveConnectOwner, socialConnectUrl } from "@/lib/posting/connect-token";
@@ -78,6 +80,8 @@ function describe(rows: readonly ConnectionRow[], isOwner: (row: ConnectionRow) 
 	return out;
 }
 
+const isConnected = (row: ConnectionRow) => row.ghl_location_id !== TYPED_LOCATION;
+
 /** Connections shared with `userId` (social_connection_shares), with their columns. */
 async function sharedConnections(supabase: ReturnType<typeof getServiceSupabase>, userId: string): Promise<ConnectionRow[]> {
 	const { data: shareRows } = await supabase.from("social_connection_shares").select("connection_id").eq("user_id", userId);
@@ -98,6 +102,9 @@ async function sharedConnections(supabase: ReturnType<typeof getServiceSupabase>
  * Without pipelineId: list the caller's own connected accounts plus accounts
  * explicitly shared with them.
  *
+ * Accounts the person typed in (./typed) cannot be posted to, so a list to pick from never has
+ * them: only ?typed=1, for the page that manages accounts, does.
+ *
  * With pipelineId: the caller is acting inside a (possibly shared) pipeline.
  * Posts for that pipeline are published through the pipeline OWNER's accounts
  * (syncScheduleToGhl scopes connections to the queue row's user_id = owner), so
@@ -115,6 +122,7 @@ export async function GET(request: AppRequest) {
 
 	const supabase = getServiceSupabase();
 	const pipelineId = request.nextUrl.searchParams.get("pipelineId");
+	const withTyped = request.nextUrl.searchParams.get("typed") === "1";
 
 	// ── Pipeline-scoped: return the pipeline owner's accounts ──────────────
 	if (pipelineId) {
@@ -147,7 +155,7 @@ export async function GET(request: AppRequest) {
 		// The owner's own accounts and those shared with the owner: posts go out as
 		// the owner. The caller manages an account only when it is theirs.
 		const connections = describe(
-			[...((ownerConns ?? []) as unknown as ConnectionRow[]), ...(await sharedConnections(supabase, ownerId))],
+			[...((ownerConns ?? []) as unknown as ConnectionRow[]).filter(isConnected), ...(await sharedConnections(supabase, ownerId))],
 			(row) => row.user_id === userId,
 		);
 		return Response.json({ connections });
@@ -165,7 +173,7 @@ export async function GET(request: AppRequest) {
 	}
 
 	const connections = describe(
-		[...((owned ?? []) as unknown as ConnectionRow[]), ...(await sharedConnections(supabase, userId))],
+		[...((owned ?? []) as unknown as ConnectionRow[]).filter((row) => withTyped || isConnected(row)), ...(await sharedConnections(supabase, userId))],
 		(row) => row.user_id === userId,
 	);
 
@@ -477,6 +485,7 @@ export async function POST(request: AppRequest) {
 			return Response.json({ error: upsertErr.message }, { status: 500 });
 		}
 
+		await socialAccountsChanged(supabase, userId);
 		return Response.json({ ok: true, connection });
 	} catch (err) {
 		const msg = err instanceof Error ? err.message : "Unknown error";
@@ -514,5 +523,6 @@ export async function DELETE(request: AppRequest) {
 		return Response.json({ error: error.message }, { status: 500 });
 	}
 
+	await socialAccountsChanged(supabase, userId);
 	return Response.json({ ok: true });
 }

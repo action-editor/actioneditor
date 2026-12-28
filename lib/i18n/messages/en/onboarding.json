@@ -27,8 +27,10 @@
 		"failed": "You were not subscribed. Try again, or choose No thanks."
 	},
 	"social": {
-		"title": "Connect your social accounts",
-		"body": "Post from Action Editor through your own HighLevel or Upload-Post account. Connect the one you have, or create one here."
+		"title": "Add your website and social accounts",
+		"body": "For a social account, paste its profile address, or type a handle and pick its platform.",
+		"autoTitle": "Want automatic posting?",
+		"autoBody": "To post automatically, we recommend signing up for HighLevel or Upload-Post. Connect yours here and your social accounts come in with it. The sign-up links are affiliate links."
 	},
 	"apify": {
 		"title": "Connect Apify",
@@ -39,5 +41,9 @@
 		"kept": "Kept encrypted on your account. Apify bills you directly for what you use.",
 		"save": "Save and finish",
 		"failed": "The key was not saved. Try again, or skip for now."
+	},
+	"business": {
+		"title": "What do you do, and where?",
+		"body": "Used to show you accounts in your industry and area. You can change it later in Research."
 	}
 }
