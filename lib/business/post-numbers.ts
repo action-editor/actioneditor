@@ -59,6 +59,11 @@ interface MarketAccount {
 	profileUrl: string;
 	name: string;
 	lastPostOn: string;
+	/** When it was found, and when Apify was last asked for its posts; "" for never. */
+	foundAt: string;
+	readAt: string;
+	/** In the person's own area, not one beside it. */
+	home: boolean;
 }
 type OwnAccount = PostingAccountRow & { profile_url: string | null };
 
@@ -135,18 +140,28 @@ export const goneQuiet = (lastPostOn: string, now = Date.now()): boolean => last
 async function marketAccounts(db: SupabaseClient, userId: string): Promise<MarketAccount[]> {
 	const profile = await readProfile(db, userId);
 	if (!profile.industries[0]) return [];
-	const [{ accounts }, watch] = await Promise.all([industryAccounts(db, profile.industries[0], mainArea(profile)), db.from("content_watch").select("account_id").eq("user_id", userId)]);
+	const area = mainArea(profile);
+	const [{ accounts }, watch] = await Promise.all([industryAccounts(db, profile.industries[0], area), db.from("content_watch").select("account_id").eq("user_id", userId)]);
 	const watched = new Set(rowsOf<{ account_id: string }>(watch).map((w) => w.account_id));
-	return accounts
-		.filter((a) => !goneQuiet(a.lastPostOn))
-		.sort((a, b) => Number(watched.has(b.id)) - Number(watched.has(a.id)) || b.lastPostOn.localeCompare(a.lastPostOn))
-		.slice(0, 60);
+	const posting = accounts.filter((a) => !goneQuiet(a.lastPostOn));
+	if (!posting.length) return [];
+	const times = new Map(rowsOf<{ id: string; areas: string[] | null; found_at: string; posts_read_at: string | null }>(await db.from("industry_accounts").select("id, areas, found_at, posts_read_at").in("id", posting.map((a) => a.id))).map((r) => [r.id, r]));
+	return posting
+		.map((a) => ({ ...a, foundAt: times.get(a.id)?.found_at ?? "", readAt: times.get(a.id)?.posts_read_at ?? "", home: times.get(a.id)?.areas?.includes(area) ?? false }))
+		.sort((a, b) => Number(watched.has(b.id)) - Number(watched.has(a.id)) || b.lastPostOn.localeCompare(a.lastPostOn));
 }
-/** Those to read with Apify next: not the ones read this week, so accounts found later get their turn. */
-const readable = (accounts: readonly MarketAccount[], rows: readonly PostRow[]): MarketAccount[] => accounts.filter((a) => apifyReads(a.platform) && isDue(rows)(a)).slice(0, MARKET_ACCOUNTS);
+/**
+ * Pure: those to read with Apify next. The ones never read come first, those of the person's own
+ * area before those near it and the last found before the others, then the ones read more than a week ago, in the order given. One read this week waits, also
+ * when nothing came of it.
+ */
+export function readNext<A extends { platform: string; foundAt: string; readAt: string; home: boolean }>(accounts: readonly A[], now = Date.now()): A[] {
+	const due = accounts.filter((a) => apifyReads(a.platform) && !(a.readAt && now - Date.parse(a.readAt) < MARKET_FRESH));
+	const fresh = due.filter((a) => !a.readAt).sort((a, b) => Number(b.home) - Number(a.home) || b.foundAt.localeCompare(a.foundAt));
+	return [...fresh, ...due.filter((a) => a.readAt)].slice(0, MARKET_ACCOUNTS);
+}
 
-const readMarket = async (db: SupabaseClient, accounts: readonly MarketAccount[]): Promise<PostRow[]> => (accounts.length ? rowsOf<PostRow>(await db.from(MARKET).select("*").in("account_id", accounts.map((a) => a.id)).order("read_at", { ascending: false }).limit(1000)) : []);
-const isDue = (rows: readonly PostRow[]) => (a: MarketAccount) => !rows.some((r) => r.account_id === a.id && r.via !== WEB && Date.now() - Date.parse(r.read_at) < MARKET_FRESH);
+const readMarket = async (db: SupabaseClient, accounts: readonly MarketAccount[]): Promise<PostRow[]> => (accounts.length ? rowsOf<PostRow>(await db.from(MARKET).select("*").in("account_id", accounts.slice(0, 60).map((a) => a.id)).order("read_at", { ascending: false }).limit(1000)) : []);
 const latest = (rows: readonly PostRow[]): string | null => rows.reduce<string | null>((at, r) => (!at || r.read_at > at ? r.read_at : at), null);
 
 export async function postNumbers(db: SupabaseClient, userId: string): Promise<PostNumbers> {
@@ -162,7 +177,7 @@ export async function postNumbers(db: SupabaseClient, userId: string): Promise<P
 	const marketName = new Map(theirs.map((a) => [a.id, { name: a.name, platform: a.platform }]));
 	const none = { name: "", platform: "" };
 	const byApify = accounts.filter((a) => readerOf(a) === "apify");
-	const due = readable(theirs, marketRows);
+	const due = readNext(theirs);
 	const mine = bestPosts(ownRows, (id) => nameOf.get(id) ?? none, 6);
 	const market = bestPosts(marketRows, (id) => marketName.get(id) ?? none, MARKET_ACCOUNTS);
 	return {
@@ -172,8 +187,8 @@ export async function postNumbers(db: SupabaseClient, userId: string): Promise<P
 	};
 }
 
-/** One Apify run for each platform, two at a time: a free Apify plan has memory for no more. `save` keeps a profile's posts. */
-async function byApify<A extends { platform: string; url: string; label: string }>(db: SupabaseClient, userId: string, accounts: readonly A[], limit: number, save: (account: A, posts: AccountPost[]) => Promise<void>): Promise<string[]> {
+/** One Apify run for each platform, two at a time: a free Apify plan has memory for no more. `save` keeps a profile's posts; `none` is told of one the run had nothing for. */
+async function byApify<A extends { platform: string; url: string; label: string }>(db: SupabaseClient, userId: string, accounts: readonly A[], limit: number, save: (account: A, posts: AccountPost[]) => Promise<void>, none?: (account: A) => Promise<void>): Promise<string[]> {
 	if (accounts.length === 0) return [];
 	const key = (await getProviderSecrets(db, userId, "apify"))?.apiKey;
 	if (!key) return [];
@@ -186,7 +201,10 @@ async function byApify<A extends { platform: string; url: string; label: string 
 			for (const { account, handle } of mine) {
 				const posts = items.filter((i) => handleOf(i.owner, platform) === handle).map((i) => i.post);
 				if (posts.length) await save(account, posts);
-				else failed.push(account.label);
+				else {
+					failed.push(account.label);
+					await none?.(account);
+				}
 			}
 		} catch (err) {
 			console.warn("[business] posts not read:", err instanceof Error ? err.message : err);
@@ -232,16 +250,16 @@ export async function readOwnPosts(db: SupabaseClient, userId: string): Promise<
 	return failed;
 }
 
-/** Reads the newest public posts of the industry's accounts that nobody had read this week. */
+/** Reads the newest public posts of the industry's accounts that nobody had read this week. When Apify itself fails, none counts as read. */
 export async function readMarketPosts(db: SupabaseClient, userId: string): Promise<string[]> {
-	const accounts = await marketAccounts(db, userId);
-	const due = readable(accounts, await readMarket(db, accounts));
-	return byApify(db, userId, due.map((a) => ({ id: a.id, platform: a.platform, url: a.profileUrl, label: a.name })), MARKET_POSTS, async (a, posts) => {
+	const due = readNext(await marketAccounts(db, userId));
+	const tried = async (id: string, newest = "") => void rowsOf(await db.from("industry_accounts").update({ posts_read_at: new Date().toISOString(), ...(newest ? { last_post_on: newest.slice(0, 10) } : {}) }).eq("id", id));
+	const save = async (a: { id: string }, posts: AccountPost[]) => {
 		const unique = [...new Map(posts.map((p) => [p.postId, p])).values()];
 		rowsOf(await db.from(MARKET).upsert(unique.map((p) => ({ ...toRow(p), account_id: a.id, via: "apify" })), { onConflict: "account_id,post_id" }));
-		const newest = unique.map((p) => p.postedAt ?? "").sort().at(-1);
-		if (newest) rowsOf(await db.from("industry_accounts").update({ last_post_on: newest.slice(0, 10) }).eq("id", a.id));
-	});
+		await tried(a.id, unique.map((p) => p.postedAt ?? "").sort().at(-1));
+	};
+	return byApify(db, userId, due.map((a) => ({ id: a.id, platform: a.platform, url: a.profileUrl, label: a.name })), MARKET_POSTS, save, (a) => tried(a.id));
 }
 
 /** Keeps what Claude saw of the person's own posts on the web, in place of what it saw before. */

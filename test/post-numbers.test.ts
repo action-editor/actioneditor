@@ -9,7 +9,7 @@ import { apifyCost, readApifyPosts } from "../integrations/apify";
 import { highLevelPosts } from "../integrations/highlevel/posts";
 import { readUploadPostPosts } from "../integrations/upload-post/posts";
 import { webPosts } from "../lib/business/answers";
-import { bestPosts, goneQuiet, keepWebPosts, postNumbers, rankPosts, readMarketPosts, readOwnPosts } from "../lib/business/post-numbers";
+import { bestPosts, goneQuiet, keepWebPosts, postNumbers, rankPosts, readMarketPosts, readNext, readOwnPosts } from "../lib/business/post-numbers";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
 
 process.env.CREDENTIALS_KEY = "test-credentials-key";
@@ -186,12 +186,29 @@ test("a web number does not stop an industry account from being read with Apify"
 	assert.deepEqual((await postNumbers(db.client, U)).market.posts.map((p) => [p.account, p.times]), [["nychomes", 8], ["x", null]]);
 });
 
-test("accounts found later get their turn: the eight read this week are not in their way", async () => {
+test("accounts never read come first, the person's own area and the last found before the others; one read this week waits", () => {
+	const a = (id: string, foundAt: string, readAt = "", platform = "instagram", home = true) => ({ id, platform, foundAt, readAt, home });
+	const all = [a("read long ago", ago(30), ago(8)), a("read", ago(30), ago(2)), a("old", ago(30)), a("new", ago(1)), a("unreadable", ago(0), "", "threads"), a("next town", ago(0), "", "instagram", false)];
+	assert.deepEqual(readNext(all, NOW).map((x) => x.id), ["new", "old", "next town", "read long ago"]);
+	assert.equal(readNext(Array.from({ length: 12 }, (_, i) => a(`${i}`, ago(i))), NOW).length, 8);
+});
+
+test("an account Apify finds nothing for does not take a place again this week; a failed run counts for none", async () => {
 	const db = world();
 	await addKey(db);
-	const ids = Array.from({ length: 10 }, (_, i) => `m${i}`);
-	db.client.rpc = async () => ({ data: ids.map((id) => ({ id, platform: "instagram", handle: id, profile_url: `https://www.instagram.com/${id}`, name: id, about: "", source_url: "", industries: [], areas: ["world"], area: null, style: "", last_post_on: null })), error: null });
-	assert.equal((await postNumbers(db.client, U)).market.accounts, 8);
-	db.tables.industry_posts = ids.slice(0, 8).map((id) => row(id, 1));
-	assert.equal((await postNumbers(db.client, U)).market.accounts, 2);
+	const accounts = [...Array.from({ length: 9 }, (_, i) => ["instagram", `m${i}`]), ["tiktok", "t"]].map(([platform, id]) => ({ id, platform, handle: id, profile_url: platform === "tiktok" ? `https://www.tiktok.com/@${id}` : `https://www.instagram.com/${id}`, name: id, about: "", source_url: "", industries: [], areas: ["world"], area: null, style: "", last_post_on: null }));
+	db.client.rpc = async () => ({ data: accounts, error: null });
+	// The TikTok one was found last, and the higher the number the later the others were.
+	db.tables.industry_accounts = accounts.map((x, i) => ({ id: x.id, last_post_on: null, posts_read_at: null, found_at: ago(20 - i) }));
+	const answer = globalThis.fetch;
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const got = await answer(input, init);
+		return got.ok ? json(((await got.json()) as Array<{ ownerUsername: string }>).filter((p) => p.ownerUsername !== "M8")) : got;
+	}) as typeof fetch;
+	assert.deepEqual((await readMarketPosts(db.client, U)).sort(), ["m8", "t"]);
+	const read = () => db.tables.industry_accounts.filter((x) => x.posts_read_at).map((x) => x.id);
+	assert.deepEqual(read(), ["m2", "m3", "m4", "m5", "m6", "m7", "m8"]);
+	runs = [];
+	assert.deepEqual(await readMarketPosts(db.client, U), ["t"]);
+	assert.deepEqual(runs.flatMap((r) => r.body.directUrls ?? []).sort(), ["https://www.instagram.com/m0", "https://www.instagram.com/m1"]);
 });
