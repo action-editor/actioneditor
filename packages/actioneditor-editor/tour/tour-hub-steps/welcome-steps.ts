@@ -288,6 +288,7 @@ export const welcomeTour = createTour({
   storageKey: "welcome-app-tour-complete-v5",
   autoStart: true,
   autoStartDelay: 700,
+  afterOnboarding: true,
   theme: { accent: "primary", gradient: "from-emerald-9 to-teal-9" },
   routes: ["/workspace/media/editor/*", "/ext/media/editor/*"],
 });

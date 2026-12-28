@@ -3,6 +3,7 @@
 import { GenericTour, TourHub } from "../tour";
 import { welcomeTour } from "../tour/tour-hub-steps/welcome-steps";
 import { AccountHub } from "./AccountHub";
+import { OnboardingDialog } from "./OnboardingDialog";
 import { VoiceModelsOffer } from "./VoiceModelsOffer";
 import { editorTour } from "./tour/editor-tour";
 import { mographTour } from "./tour/mograph-tour";
@@ -72,6 +73,7 @@ export function EditorTourProvider() {
       <GenericTour useTour={lessonTour.useTour} theme={lessonTour.config.theme} />
       <TourHub />
       <AccountHub />
+      <OnboardingDialog />
       <VoiceModelsOffer />
     </>
   );

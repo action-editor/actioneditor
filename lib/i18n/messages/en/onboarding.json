@@ -1,0 +1,17 @@
+{
+	"title": "What do you want to achieve?",
+	"hint": "Pick as many as you like. You can change this later in Settings.",
+	"skip": "Skip for now",
+	"continue": "Continue",
+	"saving": "Saving…",
+	"saveFailed": "Your goals were not saved. Try again, or skip for now.",
+	"loadFailed": "Your goals could not be loaded.",
+	"settingsTitle": "Your goals",
+	"settingsHint": "What you want to achieve with Action Editor. Pick as many as you like.",
+	"goals": {
+		"grow-following": "Grow my social media following",
+		"sell-products": "Sell more products",
+		"sell-services": "Sell more services",
+		"monetize-social": "Get my social media monetized"
+	}
+}

@@ -1,0 +1,17 @@
+{
+	"title": "何を達成したいですか？",
+	"hint": "いくつでも選べます。あとで設定から変更できます。",
+	"skip": "今はスキップ",
+	"continue": "続ける",
+	"saving": "保存中…",
+	"saveFailed": "目標を保存できませんでした。もう一度試すか、今はスキップしてください。",
+	"loadFailed": "目標を読み込めませんでした。",
+	"settingsTitle": "あなたの目標",
+	"settingsHint": "Action Editor で達成したいこと。いくつでも選べます。",
+	"goals": {
+		"grow-following": "SNSのフォロワーを増やす",
+		"sell-products": "商品をもっと売る",
+		"sell-services": "サービスをもっと売る",
+		"monetize-social": "SNSを収益化する"
+	}
+}

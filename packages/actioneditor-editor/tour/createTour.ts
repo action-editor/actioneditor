@@ -1,6 +1,7 @@
 import { asRoutePath } from "@/lib/experience/app";
 import { guestPanelDismissed } from "@/lib/editor/session";
 import { guestLandingOpen } from "@/lib/guest/landing-state";
+import { onboardingSettled } from "@/lib/onboarding/state";
 import { getEditorHost } from "@/packages/editor-host";
 import { useState, useCallback, useEffect, useSyncExternalStore } from "react";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
@@ -165,6 +166,8 @@ export interface TourConfig {
   storageKey: string;
   autoStart?: boolean;
   autoStartDelay?: number;
+  /** Wait to open until the first-visit questions are answered or skipped (lib/onboarding/state.ts). */
+  afterOnboarding?: boolean;
   /** Open on a guest's first visit (guests never get the `autoStart` tours). */
   guestAutoStart?: boolean;
   /** About something only an account has: left out of a guest's lists. */
@@ -467,8 +470,23 @@ export function createTour(config: TourConfig) {
       }
       if (localStorage.getItem(storageKey)) return;
       if (!getEditorHost().identity.promptForAccount) {
-        const timer = setTimeout(() => startTour(), autoStartDelay);
-        return () => clearTimeout(timer);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const open = () => {
+          timer = setTimeout(() => startTour(), autoStartDelay);
+        };
+        if (!config.afterOnboarding || onboardingSettled()) {
+          open();
+          return () => clearTimeout(timer);
+        }
+        const poll = setInterval(() => {
+          if (!onboardingSettled()) return;
+          clearInterval(poll);
+          open();
+        }, 200);
+        return () => {
+          clearInterval(poll);
+          clearTimeout(timer);
+        };
       }
       // A guest first meets the landing page and then the guest panel
       // (AccountHub); the tour waits until both are out of the way.

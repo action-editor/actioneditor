@@ -53,6 +53,7 @@ create a post (now, or with a `scheduleDate` HighLevel fires itself), move it (`
 |---|---|
 | signed up | make it, tagged `app-signup` / `team-seat`, `site:<site>`, `newsletter:on|off` |
 | newsletter yes / no | swap `newsletter:on` and `newsletter:off` |
+| goals | tag `goal:<id>` for each and take off the ones dropped; never makes a contact |
 | paid | tag `plan:<KEY>` (making the contact for an account older than the mirror) |
 | lifetime licence | tag `<seller>-activation` (e.g. `paypal-activation`); never makes a contact |
 | referral | nothing |

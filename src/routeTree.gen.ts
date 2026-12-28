@@ -155,6 +155,7 @@ import { Route as ApiAccessOffersIndexRouteImport } from './routes/api/access/of
 import { Route as ApiAccountExportIndexRouteImport } from './routes/api/account/export/index'
 import { Route as ApiAccountImportIndexRouteImport } from './routes/api/account/import/index'
 import { Route as ApiAccountNewsletterIndexRouteImport } from './routes/api/account/newsletter/index'
+import { Route as ApiAccountOnboardingIndexRouteImport } from './routes/api/account/onboarding/index'
 import { Route as ApiAccountThemeIndexRouteImport } from './routes/api/account/theme/index'
 import { Route as ApiAeLinkIndexRouteImport } from './routes/api/ae/link/index'
 import { Route as ApiAffiliateLinksIdIndexRouteImport } from './routes/api/affiliate-links/$id/index'
@@ -1326,6 +1327,12 @@ const ApiAccountNewsletterIndexRoute =
   ApiAccountNewsletterIndexRouteImport.update({
     id: '/api/account/newsletter/',
     path: '/api/account/newsletter/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAccountOnboardingIndexRoute =
+  ApiAccountOnboardingIndexRouteImport.update({
+    id: '/api/account/onboarding/',
+    path: '/api/account/onboarding/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiAccountThemeIndexRoute = ApiAccountThemeIndexRouteImport.update({
@@ -3837,6 +3844,7 @@ export interface FileRoutesByFullPath {
   '/api/account/export/': typeof ApiAccountExportIndexRoute
   '/api/account/import/': typeof ApiAccountImportIndexRoute
   '/api/account/newsletter/': typeof ApiAccountNewsletterIndexRoute
+  '/api/account/onboarding/': typeof ApiAccountOnboardingIndexRoute
   '/api/account/theme/': typeof ApiAccountThemeIndexRoute
   '/api/ae/link/': typeof ApiAeLinkIndexRoute
   '/api/affiliate-links/$id/': typeof ApiAffiliateLinksIdIndexRoute
@@ -4399,6 +4407,7 @@ export interface FileRoutesByTo {
   '/api/account/export': typeof ApiAccountExportIndexRoute
   '/api/account/import': typeof ApiAccountImportIndexRoute
   '/api/account/newsletter': typeof ApiAccountNewsletterIndexRoute
+  '/api/account/onboarding': typeof ApiAccountOnboardingIndexRoute
   '/api/account/theme': typeof ApiAccountThemeIndexRoute
   '/api/ae/link': typeof ApiAeLinkIndexRoute
   '/api/affiliate-links/$id': typeof ApiAffiliateLinksIdIndexRoute
@@ -4965,6 +4974,7 @@ export interface FileRoutesById {
   '/api/account/export/': typeof ApiAccountExportIndexRoute
   '/api/account/import/': typeof ApiAccountImportIndexRoute
   '/api/account/newsletter/': typeof ApiAccountNewsletterIndexRoute
+  '/api/account/onboarding/': typeof ApiAccountOnboardingIndexRoute
   '/api/account/theme/': typeof ApiAccountThemeIndexRoute
   '/api/ae/link/': typeof ApiAeLinkIndexRoute
   '/api/affiliate-links/$id/': typeof ApiAffiliateLinksIdIndexRoute
@@ -5532,6 +5542,7 @@ export interface FileRouteTypes {
     | '/api/account/export/'
     | '/api/account/import/'
     | '/api/account/newsletter/'
+    | '/api/account/onboarding/'
     | '/api/account/theme/'
     | '/api/ae/link/'
     | '/api/affiliate-links/$id/'
@@ -6094,6 +6105,7 @@ export interface FileRouteTypes {
     | '/api/account/export'
     | '/api/account/import'
     | '/api/account/newsletter'
+    | '/api/account/onboarding'
     | '/api/account/theme'
     | '/api/ae/link'
     | '/api/affiliate-links/$id'
@@ -6659,6 +6671,7 @@ export interface FileRouteTypes {
     | '/api/account/export/'
     | '/api/account/import/'
     | '/api/account/newsletter/'
+    | '/api/account/onboarding/'
     | '/api/account/theme/'
     | '/api/ae/link/'
     | '/api/affiliate-links/$id/'
@@ -7202,6 +7215,7 @@ export interface RootRouteChildren {
   ApiAccountExportIndexRoute: typeof ApiAccountExportIndexRoute
   ApiAccountImportIndexRoute: typeof ApiAccountImportIndexRoute
   ApiAccountNewsletterIndexRoute: typeof ApiAccountNewsletterIndexRoute
+  ApiAccountOnboardingIndexRoute: typeof ApiAccountOnboardingIndexRoute
   ApiAccountThemeIndexRoute: typeof ApiAccountThemeIndexRoute
   ApiAeLinkIndexRoute: typeof ApiAeLinkIndexRoute
   ApiAffiliateLinksIdIndexRoute: typeof ApiAffiliateLinksIdIndexRoute
@@ -8639,6 +8653,13 @@ declare module '@tanstack/react-router' {
       path: '/api/account/newsletter'
       fullPath: '/api/account/newsletter/'
       preLoaderRoute: typeof ApiAccountNewsletterIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/account/onboarding/': {
+      id: '/api/account/onboarding/'
+      path: '/api/account/onboarding'
+      fullPath: '/api/account/onboarding/'
+      preLoaderRoute: typeof ApiAccountOnboardingIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/account/theme/': {
@@ -11792,6 +11813,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAccountExportIndexRoute: ApiAccountExportIndexRoute,
   ApiAccountImportIndexRoute: ApiAccountImportIndexRoute,
   ApiAccountNewsletterIndexRoute: ApiAccountNewsletterIndexRoute,
+  ApiAccountOnboardingIndexRoute: ApiAccountOnboardingIndexRoute,
   ApiAccountThemeIndexRoute: ApiAccountThemeIndexRoute,
   ApiAeLinkIndexRoute: ApiAeLinkIndexRoute,
   ApiAffiliateLinksIdIndexRoute: ApiAffiliateLinksIdIndexRoute,

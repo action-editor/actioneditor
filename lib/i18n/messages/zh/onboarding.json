@@ -1,0 +1,17 @@
+{
+	"title": "你想实现什么目标？",
+	"hint": "可以多选。之后可以在设置中更改。",
+	"skip": "暂时跳过",
+	"continue": "继续",
+	"saving": "正在保存…",
+	"saveFailed": "你的目标未能保存。请重试，或暂时跳过。",
+	"loadFailed": "无法加载你的目标。",
+	"settingsTitle": "你的目标",
+	"settingsHint": "你想用 Action Editor 实现什么。可以多选。",
+	"goals": {
+		"grow-following": "增加社交媒体粉丝",
+		"sell-products": "卖出更多产品",
+		"sell-services": "卖出更多服务",
+		"monetize-social": "让我的社交媒体产生收益"
+	}
+}

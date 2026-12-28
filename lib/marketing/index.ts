@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isPlaceholderAuthEmail } from "@/lib/auth/app-user";
+import { type Goal, GOALS, goalsIn } from "@/lib/onboarding/goals";
 import { activeMarketingProviders } from "./providers";
 import { loadMarketingSubscriptions, mergeMarketingOutcome, saveMarketingSubscription } from "./record";
 import type { MarketingContact, MarketingEvent, MarketingProvider } from "./types";
@@ -74,6 +75,28 @@ export async function setNewsletterOptIn(
 		{ type: "newsletter", optIn, source: opts.source },
 		providers,
 	);
+	if (!optIn) return;
+	// Goals said before the yes were kept from the newsletter list: it hears them now.
+	const { data } = await supabase.from("users").select("goals").eq("id", user.id).maybeSingle();
+	const goals = goalsIn((data as { goals?: unknown } | null)?.goals);
+	if (goals.length === 0) return;
+	await announceGoals(
+		supabase,
+		{ userId: user.id, email: user.email, name: user.name },
+		{ goals, removed: GOALS.filter((g) => !goals.includes(g)), newsletter: true },
+		providers,
+	);
+}
+
+/** Tell the providers what the person wants from the app (`users.goals`). */
+export async function announceGoals(
+	supabase: SupabaseClient,
+	contact: MarketingContact,
+	change: { goals: readonly Goal[]; removed: readonly Goal[]; newsletter: boolean },
+	/** Test seam. */
+	providers?: readonly MarketingProvider[],
+): Promise<void> {
+	await announceMarketingEvent(supabase, contact, { type: "goals", ...change }, providers);
 }
 
 /** Re-read every provider that keeps its own status (people unsubscribe on its side too) and record it. */

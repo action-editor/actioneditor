@@ -14,6 +14,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { guestPanelDismissed } from "@/lib/editor/session";
 import { guestLandingOpen } from "@/lib/guest/landing-state";
+import { onboardingSettled } from "@/lib/onboarding/state";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { getEditorHost } from "@/packages/editor-host";
 import { isAnyTourActive } from "../tour/createTour";
@@ -67,11 +68,16 @@ export function VoiceModelsOffer() {
 	useEffect(() => {
 		if (!mine || askedAlready() || typeof caches === "undefined") return;
 		let sawTour = false;
-		const started = Date.now();
+		let started = Date.now();
 		let done = false;
 		const poll = setInterval(async () => {
 			if (done) return;
 			if (guestLandingOpen() || (getEditorHost().identity.promptForAccount && !guestPanelDismissed())) return;
+			// The first-visit questions come first, then the tour: its wait starts when they are done.
+			if (!onboardingSettled()) {
+				started = Date.now();
+				return;
+			}
 			// Not over a dialog the person is using (the Voices window, an export).
 			if (document.querySelector("[role='dialog'][data-state='open'], action-editor-files")) return;
 			if (isAnyTourActive()) {

@@ -1,0 +1,17 @@
+{
+	"title": "Che cosa vuoi ottenere?",
+	"hint": "Scegli tutte le opzioni che vuoi. Puoi cambiarle più tardi nelle Impostazioni.",
+	"skip": "Salta per ora",
+	"continue": "Continua",
+	"saving": "Salvataggio…",
+	"saveFailed": "I tuoi obiettivi non sono stati salvati. Riprova o salta per ora.",
+	"loadFailed": "Impossibile caricare i tuoi obiettivi.",
+	"settingsTitle": "I tuoi obiettivi",
+	"settingsHint": "Che cosa vuoi ottenere con Action Editor. Scegli tutte le opzioni che vuoi.",
+	"goals": {
+		"grow-following": "Far crescere il mio seguito sui social",
+		"sell-products": "Vendere più prodotti",
+		"sell-services": "Vendere più servizi",
+		"monetize-social": "Monetizzare i miei social"
+	}
+}

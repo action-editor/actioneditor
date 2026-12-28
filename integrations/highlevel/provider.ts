@@ -6,6 +6,7 @@ import {
 	upsertSharedLocationContact,
 } from "@/lib/ghl/contact-mirror";
 import type { MarketingContact, MarketingEvent, MarketingOutcome, MarketingProvider } from "@/lib/marketing/types";
+import { goalTag } from "@/lib/onboarding/goals";
 
 /**
  * HighLevel as a marketing audience: every account is a contact on the app's
@@ -15,6 +16,7 @@ import type { MarketingContact, MarketingEvent, MarketingOutcome, MarketingProvi
  * - signed_up: make the contact, tagged `app-signup` / `team-seat`,
  *   `site:<site>` and `newsletter:on|off`
  * - newsletter: swap `newsletter:on` and `newsletter:off`
+ * - goals: tag `goal:<id>` for each (never makes a contact)
  * - paid: tag `plan:<KEY>` (making the contact if the account predates the mirror)
  * - lifetime_license: tag `<source>-activation` (e.g. `paypal-activation`)
  * - referral: nothing
@@ -76,6 +78,13 @@ export const highLevelMarketingProvider: MarketingProvider = {
 					await removeGhlContactTag(id, newsletterTag(!event.optIn));
 					await addGhlContactTags(id, [newsletterTag(event.optIn)]);
 					return { externalId: id, status: newsletterTag(event.optIn) };
+				}
+				case "goals": {
+					const id = await contactIdFor(supabase, contact, stored?.external_id);
+					if (!id) return null;
+					for (const goal of event.removed) await removeGhlContactTag(id, goalTag(goal));
+					if (event.goals.length > 0) await addGhlContactTags(id, event.goals.map(goalTag));
+					return null;
 				}
 				case "paid": {
 					const tag = `plan:${event.planKey}`;

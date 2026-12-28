@@ -21,6 +21,7 @@ them sent, so they go out once a list provider is on). HighLevel's contact tags 
 |---|---|
 | newsletter yes | subscribe or reactivate (welcome email on, double opt-in off, `utm_source` = where they said it) |
 | newsletter no | unsubscribe |
+| goals | tag `goal:<id>` for each and take off the ones dropped (`lib/onboarding/goals.ts`); only for someone who said yes to the newsletter |
 | paid | tag `member`, untag `free` |
 | referral | tag `ghl-affiliate`, the phase (`ghl-lead` / `ghl-trial` / `ghl-paid` / `ghl-unpaid`) and the agency plan (`ghl-97` / `ghl-297` / `ghl-497-saas`); start the welcome or a reminder automation |
 | signed up, lifetime licence | nothing (the list is opt-in) |

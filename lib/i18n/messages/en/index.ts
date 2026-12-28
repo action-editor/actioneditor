@@ -2,6 +2,7 @@
 // test/i18n-messages.test.ts fails when a file is missing from this list.
 
 import language from "./language.json";
+import onboarding from "./onboarding.json";
 import accountSettings from "./accountSettings.json";
 import editorSettings from "./editorSettings.json";
 import themeMenu from "./themeMenu.json";
@@ -69,6 +70,7 @@ import access from "./access.json";
 
 const messages = {
 	language,
+	onboarding,
 	accountSettings,
 	editorSettings,
 	themeMenu,

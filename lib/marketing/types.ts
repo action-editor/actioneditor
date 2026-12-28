@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GhlReferralPhase, GhlReminderKind } from "@/lib/ghl/referral-access";
 import type { GhlSaasLevel } from "@/lib/ghl/referral-level";
+import type { Goal } from "@/lib/onboarding/goals";
 
 /**
  * Marketing audiences.
@@ -35,6 +36,15 @@ export type MarketingEvent =
 			optIn: boolean;
 			/** Where they said it, for attribution (`app`, `settings`). */
 			source: string;
+	  }
+	| {
+			/** The person said what they want from the app, or changed it. A list keeps a `goal:<id>` tag for each. */
+			type: "goals";
+			goals: readonly Goal[];
+			/** No longer theirs: their tags come off. */
+			removed: readonly Goal[];
+			/** Whether they said yes to the newsletter: a newsletter list learns nothing about anyone else. */
+			newsletter: boolean;
 	  }
 	| {
 			/** A payment for a plan. `planKey` is `STARTER` or `TEAM`; a retired product sends its old key (`CREATOR_AI`, `CONTENT_REWARDS`). */

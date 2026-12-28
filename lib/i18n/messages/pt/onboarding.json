@@ -1,0 +1,17 @@
+{
+	"title": "O que você quer alcançar?",
+	"hint": "Escolha quantas opções quiser. Você pode mudar isso depois em Configurações.",
+	"skip": "Pular por enquanto",
+	"continue": "Continuar",
+	"saving": "Salvando…",
+	"saveFailed": "Seus objetivos não foram salvos. Tente de novo ou pule por enquanto.",
+	"loadFailed": "Não foi possível carregar seus objetivos.",
+	"settingsTitle": "Seus objetivos",
+	"settingsHint": "O que você quer alcançar com o Action Editor. Escolha quantas opções quiser.",
+	"goals": {
+		"grow-following": "Aumentar meus seguidores nas redes sociais",
+		"sell-products": "Vender mais produtos",
+		"sell-services": "Vender mais serviços",
+		"monetize-social": "Monetizar minhas redes sociais"
+	}
+}

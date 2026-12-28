@@ -1,5 +1,6 @@
 import type { MarketingContact, MarketingOutcome, MarketingProvider } from "@/lib/marketing/types";
 import { isPlaceholderAuthEmail } from "@/lib/auth/app-user";
+import { goalTag } from "@/lib/onboarding/goals";
 import {
 	beehiivTagsForPaid,
 	fetchBeehiivSubscriptionByEmail,
@@ -14,6 +15,7 @@ import { upsertBeehiivGhlSubscriber } from "./referral";
  *
  * - newsletter: subscribe (or reactivate) on yes, unsubscribe on no
  * - paid: tag the subscriber `member`, untag `free`
+ * - goals: tag `goal:<id>` for each, only for someone who said yes to the newsletter
  * - referral: the HighLevel affiliate tags and welcome or reminder automations
  * - signed_up and lifetime_license: nothing (the list is opt-in only)
  *
@@ -56,6 +58,12 @@ export const beehiivMarketingProvider: MarketingProvider = {
 				case "paid": {
 					const id = stored?.external_id ?? (await fetchBeehiivSubscriptionByEmail(email))?.id ?? null;
 					if (id) await setBeehiivTags(id, beehiivTagsForPaid());
+					return null;
+				}
+				case "goals": {
+					if (!event.newsletter) return null;
+					const id = stored?.external_id ?? (await fetchBeehiivSubscriptionByEmail(email))?.id ?? null;
+					if (id) await setBeehiivTags(id, { add: event.goals.map(goalTag), remove: event.removed.map(goalTag) });
 					return null;
 				}
 				case "referral": {

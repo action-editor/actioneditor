@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { LanguageSelect } from "@/components/language-select";
 import { NewsletterToggle } from "@/components/newsletter-toggle";
 import { CONTENT_REWARDS_UPDATES_LABEL } from "@/lib/marketing/copy";
+import { GoalsSetting } from "../GoalsPicker";
 import { autoSaveManager } from "../../services/auto-save";
 import { useSettingsStore } from "../../stores/settings-store";
 import { useProjectStore } from "../../stores/project-store";
@@ -57,6 +58,14 @@ export const GeneralPanel: React.FC = () => {
       </div>
 
       <div className="h-px bg-border" />
+
+      {/* What the person wants from the app: asked once on the first visit, changed here. */}
+      {!guest && (
+        <>
+          <GoalsSetting />
+          <div className="h-px bg-border" />
+        </>
+      )}
 
       {/* The newsletter choice, as on /app/settings; an account's own, so not for guests. */}
       {!guest && (
