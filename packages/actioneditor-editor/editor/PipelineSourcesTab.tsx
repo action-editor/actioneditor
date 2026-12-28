@@ -89,6 +89,7 @@ import {
 } from "../services/pipeline-source-upload";
 import { guestSignInHref } from "@/lib/editor/session";
 import { offerCloudToGuest } from "@/lib/browser-ai/device-refused";
+import { siteCloudForMe } from "../services/site-gpu-offer";
 import {
 	addLocalFiles,
 	canPickLocalDirectory,
@@ -1221,8 +1222,11 @@ const SourceFileTranscriberInline: React.FC<{
 					setExistingStatus("failed");
 					return;
 				}
-				cloudRetryRef.current?.();
-				return;
+				// Where the site has no cloud open to this account, the failure stays a failure.
+				if (await siteCloudForMe("transcribe")) {
+					cloudRetryRef.current?.();
+					return;
+				}
 			}
 			setExistingStatus("failed");
 			await persistTranscript({ status: "failed", error: errorMsg });

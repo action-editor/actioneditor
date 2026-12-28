@@ -45,7 +45,7 @@ import { pickedTranscribeMachine } from "@/lib/transcript/machine-pick";
 import type { LinkedSpace } from "@/lib/node-link/browser-spaces";
 import { siteGpuShown } from "@/lib/site/site-gpu";
 import { trialFree, trialLeft } from "@/lib/plan/trial-meter";
-import { loadSiteCloudOffers, siteCloudOfferKnown } from "@/packages/actioneditor-editor/services/site-gpu-offer";
+import { loadSiteCloudOffers, siteCloudForMe, siteCloudOfferKnown, useSiteCloudOffer } from "@/packages/actioneditor-editor/services/site-gpu-offer";
 import { TranscribeRunOn } from "@/packages/actioneditor-editor/components/RunOnChoice";
 import { useSettingsStore } from "@/packages/actioneditor-editor/stores/settings-store";
 import { useUIStore } from "@/packages/actioneditor-editor/stores/ui-store";
@@ -220,6 +220,9 @@ export function TranscribeButton({
 	// file (a source the account keeps), and for a guest, whom it shows what an account adds.
 	const guest = useUIStore((s) => s.sessionMode === "guest");
 	const showRunOn = Boolean(handoff) || guest;
+	// Whether the site's cloud is open to this account at all: where it is not, nothing here names it.
+	const capabilities = useUIStore((s) => s.capabilities);
+	const cloudShown = siteGpuShown(useSiteCloudOffer("transcribe"), cloudFromCapabilities(guest, capabilities));
 	// A signed-in person's file that only this computer has: no cloud in the list.
 	const cloudOff = !showRunOn;
 	/** The machine of the person's own this run is on, and what it is doing. */
@@ -548,7 +551,9 @@ export function TranscribeButton({
 				onError?.(modelFailure.message);
 				return;
 			}
-			if (getEditorHost().identity.promptForAccount) {
+			// Offered or sent to the site's cloud only where the site has one open to this account.
+			const cloudOpen = await siteCloudForMe("transcribe");
+			if (cloudOpen && getEditorHost().identity.promptForAccount) {
 				// No cloud for a guest: the reason first, and the account as an option after it.
 				cloudHandoff?.cancel();
 				offerCloudToGuest(t("couldNotRunOnDevice"));
@@ -557,7 +562,7 @@ export function TranscribeButton({
 				onError?.(msg);
 				return;
 			}
-			if (cloudHandoff && localFailureGoesToCloud(msg)) {
+			if (cloudOpen && cloudHandoff && localFailureGoesToCloud(msg)) {
 				const release = await cloudHandoff.releaseAfterFailure({ offerTrial: true });
 				if (release.released) {
 					onCloudJob?.(cloudHandoff.jobId);
@@ -716,9 +721,11 @@ export function TranscribeButton({
 				{showRunOn && (
 					<span className="inline-flex items-center gap-1.5">
 						<TranscribeRunOn cloudOff={cloudOff} />
-						<span className={`${compact ? "text-1" : "text-2"} text-gray-11`}>
-							{getEditorHost().identity.promptForAccount ? t("guestCloudInstead") : t("orPickCloud")}
-						</span>
+						{cloudShown && (
+							<span className={`${compact ? "text-1" : "text-2"} text-gray-11`}>
+								{getEditorHost().identity.promptForAccount ? t("guestCloudInstead") : t("orPickCloud")}
+							</span>
+						)}
 					</span>
 				)}
 				<span className="inline-flex gap-1.5">

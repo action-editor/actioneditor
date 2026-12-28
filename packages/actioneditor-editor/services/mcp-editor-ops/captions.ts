@@ -516,7 +516,9 @@ export async function editorCaptionsFromAudio(
 	// when that fails, the next one does.
 	const { localFailureGoesToCloud } = await import("@/lib/transcript/stt-model");
 	const { speechModelFailure } = await import("@/lib/speech/model-errors");
-	const plan = captionsPlan(getEditorHost().compute.cloud);
+	// The site's cloud is a place only where it has one open to this account.
+	const { siteCloudForMe } = await import("../site-gpu-offer");
+	const plan = captionsPlan(getEditorHost().compute.cloud && (await siteCloudForMe("transcribe")));
 	let lastErr: unknown = null;
 	let deviceErr: unknown = null;
 	try {

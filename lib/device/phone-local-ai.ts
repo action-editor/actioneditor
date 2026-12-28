@@ -62,7 +62,7 @@ export function phoneRefusal(model: LocalModel): string | null {
 export function phoneRefusedMessage(model: LocalModel): string | null {
 	const refusal = phoneRefusal(model);
 	if (!refusal) return null;
-	return getEditorHost().identity.promptForAccount ? `${refusal} ${cloudOptionLine()}` : refusal;
+	return getEditorHost().identity.promptForAccount ? `${refusal} ${cloudOptionLine()}`.trim() : refusal;
 }
 
 /**

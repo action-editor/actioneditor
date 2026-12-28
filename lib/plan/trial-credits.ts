@@ -82,6 +82,8 @@ import { TRIAL_COPY, trialResetLabel, upgradeOffersForFeature } from "@/lib/plan
 const TRIAL_POOL_NAME = "cloud";
 import { boughtCloudCredits } from "@/lib/access/store";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { SITE_CLOUD_LANES } from "@/lib/site/site-gpu";
+import { backendServesLane, siteSettings } from "@/lib/site/settings";
 import { clientIp } from "@/lib/util/client-ip";
 
 export interface TrialGrant {
@@ -276,12 +278,19 @@ export async function trialAvailable(
 	return (await trialAdmission(userId, bucket, opts)) !== null;
 }
 
-/** {@link trialAvailable}, with what is left before this use; null when nothing is. */
+/** Whether this site runs the work a credit in `bucket` pays for on its own machines (/admin → Site): where it does not, no credit is offered or spent. */
+function siteRunsBucket(bucket: TrialBucket): boolean {
+	const lane = Object.entries(SITE_CLOUD_LANES).find(([, b]) => b === bucket)?.[0];
+	return lane ? backendServesLane(lane) : siteSettings().backend;
+}
+
+/** {@link trialAvailable}, with what is left before this use; null when nothing is, or the site does not run that work. */
 export async function trialAdmission(
 	userId: string,
 	bucket: TrialBucket,
 	opts: { ip?: string | null } = {},
 ): Promise<TrialCredits | null> {
+	if (!siteRunsBucket(bucket)) return null;
 	const balance = await getTrialBalance(userId);
 	const credits = balance.buckets[bucket];
 	if (credits.remaining <= 0) return null;

@@ -17,6 +17,7 @@ import { test } from "node:test";
 import { canRunLiveEditor } from "../components/action-editor-backdrop/can-run-live-editor";
 import { setEditorSessionMode } from "../lib/editor/session";
 import { CLOUD_OPTION_LINE, DeviceRefusedError } from "../lib/browser-ai/device-refused";
+import { _resetSiteGpuOfferForTests } from "../packages/actioneditor-editor/services/site-gpu-offer";
 import { phoneNeedsCloud, phoneRefusal, phoneRefusedMessage, refuseOnPhone } from "../lib/device/phone-local-ai";
 import { useNotificationStore } from "../packages/actioneditor-editor/stores/notification-store";
 import { SIGNUP_COPY, UPGRADE_REQUIRED_EVENT, upgradeFromBody } from "../lib/plan/upgrade-offers";
@@ -135,6 +136,18 @@ test("the phone gate: a guest's phone runs what its browser can hold and is told
 		const iphone = { width: 390, userAgent: IPHONE };
 		const whisperLine =
 			"Speech recognition (Whisper) needs about 700 MB of memory; this phone's browser allows about 200 MB.";
+		// A site whose cloud is not open to a free account promises none: the reason alone, with no sign-up button.
+		_resetSiteGpuOfferForTests("nobody", "nobody");
+		assert.equal(withDevice(iphone, () => phoneRefusedMessage("whisper")), whisperLine);
+		assert.equal(withDevice(iphone, () => phoneNeedsCloud("whisper")), true);
+		for (let i = 0; i < 100 && !notices().some((n) => n.title === whisperLine); i++) await tick();
+		const plain = notices().find((n) => n.title === whisperLine);
+		assert.ok(plain, "the reason is still shown");
+		assert.equal(plain?.message, undefined);
+		assert.equal(plain?.action, undefined);
+		useNotificationStore.getState().clearAll();
+		// A site that offers it to everyone.
+		_resetSiteGpuOfferForTests("everyone", "everyone");
 		// An iPhone holds the small translation model, not Whisper.
 		assert.equal(withDevice(iphone, () => phoneRefusal("translate")), null);
 		assert.equal(withDevice(iphone, () => phoneRefusal("whisper")), whisperLine);

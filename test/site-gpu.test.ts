@@ -22,10 +22,13 @@ import {
 	setCreditPacksOnSaleForTests,
 	siteCloudOffersNow,
 	siteGpuOfferNow,
+	setSiteSettingsSnapshot,
 	siteSettingsFromRows,
 } from "../lib/site/settings";
 import { AccessInputError, boughtCreditsTotal, checkProductShape, cloudCreditsInput, unlocksInput } from "../lib/access/types";
 import { parseSiteCloudOffers, parseSiteGpuOffer, siteCloudOffer, siteCloudUnlock, siteGpuOffer, siteGpuShown } from "../lib/site/site-gpu";
+import { trialAdmission } from "../lib/plan/trial-credits";
+import { _resetSiteGpuOfferForTests, siteCloudForEveryoneKnown, siteCloudForMe } from "../packages/actioneditor-editor/services/site-gpu-offer";
 import { readSource } from "./helpers/read-source";
 
 const read = (p: string) => readFileSync(join(import.meta.dirname, "..", p), "utf8");
@@ -240,4 +243,39 @@ test("packs are sold on Settings → Plan and in the upgrade prompt, and set in 
 	assert.match(read("app/api/access/credit-packs/route.ts"), /creditPackOffers\(\)/);
 	assert.match(read("src/screens/admin-access.tsx"), /access-cloud-credits/);
 	assert.match(read("lib/access/admin.ts"), /its credits stay/);
+});
+
+test("a site that runs nothing on its own machines offers no credit, however many the account holds", async () => {
+	try {
+		// Answered before any balance is read: this test has no database to read one from.
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, backend: false });
+		assert.equal(await trialAdmission("u1", "cloud_transcribe"), null);
+		assert.equal(await trialAdmission("u1", "vision_index"), null);
+		// The backend on, but not for transcription.
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, backend: true, backendLanes: ["comfy"] });
+		assert.equal(await trialAdmission("u1", "cloud_transcribe"), null);
+	} finally {
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
+	}
+});
+
+test("a transcription that fails names the site's cloud only where it is open to the account", async () => {
+	try {
+		_resetSiteGpuOfferForTests("nobody", "nobody");
+		assert.equal(await siteCloudForMe("transcribe"), false);
+		assert.equal(siteCloudForEveryoneKnown(), false);
+		_resetSiteGpuOfferForTests("nobody", "everyone");
+		assert.equal(await siteCloudForMe("transcribe"), true);
+		assert.equal(siteCloudForEveryoneKnown(), true);
+	} finally {
+		_resetSiteGpuOfferForTests();
+	}
+	const button = read("components/transcribe-button.tsx");
+	assert.match(button, /const cloudOpen = await siteCloudForMe\("transcribe"\);\s*if \(cloudOpen && getEditorHost\(\)\.identity\.promptForAccount\)/);
+	assert.match(button, /if \(cloudOpen && cloudHandoff && localFailureGoesToCloud\(msg\)\)/);
+	assert.match(read("packages/actioneditor-editor/editor/PipelineSourcesTab.tsx"), /if \(await siteCloudForMe\("transcribe"\)\) \{\s*cloudRetryRef\.current\?\.\(\);/);
+	assert.match(read("lib/clip/pipeline.ts"), /!localFailureGoesToCloud\(msg\) \|\| !\(await siteCloudForMe\("transcribe"\)\)/);
+	for (const f of ["caption-generation.ts", "mcp-editor-ops/captions.ts"]) {
+		assert.match(read(`packages/actioneditor-editor/services/${f}`), /compute\.cloud && \(await .*siteCloudForMe\("transcribe"\)\)/, f);
+	}
 });

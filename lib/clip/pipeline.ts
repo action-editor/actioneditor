@@ -198,7 +198,8 @@ export async function runSttOnVideo(
 	} catch (err) {
 		const { localFailureGoesToCloud } = await import("../transcript/stt-model");
 		const msg = err instanceof Error ? err.message : String(err);
-		if (!localFailureGoesToCloud(msg)) throw err;
+		const { siteCloudForMe } = await import("@/packages/actioneditor-editor/services/site-gpu-offer");
+		if (!localFailureGoesToCloud(msg) || !(await siteCloudForMe("transcribe"))) throw err;
 		cb.onLog("Local transcription failed — continuing in the cloud…");
 		const { continueTranscribeOnCloud } = await import("../transcript/handoff-client");
 		let fileKey = 0;

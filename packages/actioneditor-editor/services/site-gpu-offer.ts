@@ -37,6 +37,11 @@ export function loadSiteCloudOffers(): Promise<SiteCloudOffers> {
 	return loading;
 }
 
+/** Whether the site's cloud, for any work, is open to a free account: what a guest may be told about it. As known now, no until read. */
+export function siteCloudForEveryoneKnown(): boolean {
+	return Object.values(known ?? UNTIL_READ).includes("everyone");
+}
+
 /** The cloud GPU's offer, read once per page. */
 export function loadSiteGpuOffer(): Promise<SiteGpuOffer> {
 	return loadSiteCloudOffers().then((o) => o.comfy);
@@ -70,9 +75,9 @@ export function useSiteGpuOffer(): SiteGpuOffer {
 	return useSiteCloudOffer("comfy");
 }
 
-/** For tests: forget what was read, or pretend the cloud GPU's offer was read. */
-export function _resetSiteGpuOfferForTests(offer: SiteGpuOffer | null = null): void {
-	known = offer ? { ...UNTIL_READ, comfy: offer } : null;
+/** For tests: forget what was read, or pretend the cloud GPU's offer (and transcription's) was read. */
+export function _resetSiteGpuOfferForTests(offer: SiteGpuOffer | null = null, transcribe: SiteGpuOffer = UNTIL_READ.transcribe): void {
+	known = offer ? { ...UNTIL_READ, comfy: offer, transcribe } : null;
 	loading = null;
 }
 
@@ -80,9 +85,14 @@ export function _resetSiteGpuOfferForTests(offer: SiteGpuOffer | null = null): v
  * Whether this account's work may go to the site's cloud GPU: the site's offer, and its plan for
  * "entitled". For routing (services/gpu-machine.ts routedMachine); on any failure, yes, as before.
  */
-export async function siteGpuForMe(): Promise<boolean> {
+export function siteGpuForMe(): Promise<boolean> {
+	return siteCloudForMe("comfy");
+}
+
+/** {@link siteGpuForMe} for one lane: whether work that failed here may be offered, or sent to, the site's cloud. */
+export async function siteCloudForMe(lane: SiteCloudLane): Promise<boolean> {
 	try {
-		const offer = await loadSiteGpuOffer();
+		const offer = (await loadSiteCloudOffers())[lane];
 		if (offer !== "entitled") return offer === "everyone";
 		const [{ useUIStore }, { cloudFromCapabilities }, { siteGpuShown }] = await Promise.all([
 			import("../stores/ui-store"),
