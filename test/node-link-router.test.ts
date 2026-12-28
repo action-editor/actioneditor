@@ -79,7 +79,7 @@ test("captions from a Space: words out of the cues, in order, each once", () => 
 
 test("wiring: captions run as one loop over the person's order; no Realtime and no idle polling in node-link", () => {
 	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
-	assert.match(ops, /const plan = captionsPlan\(getEditorHost\(\)\.compute\.cloud\);/);
+	assert.match(ops, /const plan = captionsPlan\(getEditorHost\(\)\.compute\.cloud && \(await siteCloudForMe\("transcribe"\)\)\);/);
 	assert.match(ops, /if \(failure\?\.reason === "declined"\) throw worded;/);
 	assert.match(ops, /return await viaSpace\(step\.space\);/);
 	assert.match(ops, /return await viaCloud\(/);

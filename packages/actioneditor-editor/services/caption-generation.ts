@@ -705,7 +705,8 @@ async function generateCaptionsNow(
 
 	// Where the audio is heard: the person's captions order (AI Models → Where
 	// work runs → Captions, lib/node-link/router.ts), tried just in time.
-	const cloud = getEditorHost().compute.cloud;
+	// The site's cloud is a place only where it has one open to this account.
+	const cloud = getEditorHost().compute.cloud && (await (await import("./site-gpu-offer")).siteCloudForMe("transcribe"));
 	const { captionsPlan } = await import("./peer-captions");
 	const hearing = makeHearing(captionsPlan(cloud), {
 		download: options.download,

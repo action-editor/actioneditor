@@ -77,7 +77,7 @@ async function cardsCompleter(file: CardsRunFile, where: CardsWhere): Promise<St
 		// the line says so, and the notice offers the cloud after it.
 		const line = deviceFitText("cardsNeedModel");
 		offerCloudToGuest(line);
-		throw new CardsNeedPlanError(`${line} ${cloudOptionLine()}`);
+		throw new CardsNeedPlanError(`${line} ${cloudOptionLine()}`.trim());
 	}
 	let local: StructuredCompleteFn | null = null;
 	where.onWhere?.("cloud", false);

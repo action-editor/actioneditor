@@ -188,7 +188,7 @@ test("the button is wired to this computer's model, the cloud and the prompts", 
 	assert.match(work, /completeOnThisComputer\(/);
 	assert.match(work, /completeOnCloud\(/);
 	// A guest whose device holds no model is told so, with the cloud offered after the line.
-	assert.match(work, /offerCloudToGuest\(line\);\s*throw new CardsNeedPlanError\(`\$\{line\} \$\{cloudOptionLine\(\)\}`\);/);
+	assert.match(work, /offerCloudToGuest\(line\);\s*throw new CardsNeedPlanError\(`\$\{line\} \$\{cloudOptionLine\(\)\}`\.trim\(\)\);/);
 	assert.match(work, /requestUpgrade\(err\.upgrade\.feature/);
 	assert.match(work, /setLocalSourceCards\(file\.fileId/);
 	const explorer = readFileSync("packages/actioneditor-editor/editor/CardsExplorer.tsx", "utf8");

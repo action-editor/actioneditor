@@ -8,25 +8,31 @@
 import { deviceFitText } from "../i18n/page-text";
 import type { Feature } from "../plan/grants";
 import { featureLocked, requestSignup, requestUpgrade } from "../plan/upgrade-offers";
+import { loadSiteCloudOffers, siteCloudForEveryoneKnown } from "@/packages/actioneditor-editor/services/site-gpu-offer";
 import { getEditorHost } from "@/packages/editor-host";
 
 /** What follows a guest's refusal line: the cloud, as an option. English; {@link cloudOptionLine} is what a page shows. */
 export const CLOUD_OPTION_LINE = "A free account can run it in the cloud instead.";
 
-/** {@link CLOUD_OPTION_LINE} in the page's language. */
+/** {@link CLOUD_OPTION_LINE} in the page's language; empty where the site's cloud is not open to a free account. */
 export function cloudOptionLine(): string {
-	return deviceFitText("cloudOption");
+	return siteCloudForEveryoneKnown() ? deviceFitText("cloudOption") : "";
 }
 
 /**
  * Tell a guest this device cannot run the work: the reason first, and
  * sign-up as a button after it, in a notice rather than the sign-up prompt.
+ * Where the site's cloud is not open to a free account, the reason alone.
  * False for an account and outside the browser, where nothing is shown.
  */
 export function offerCloudToGuest(reason: string, feature: Feature = "cloud_compute"): boolean {
 	if (typeof window === "undefined" || !getEditorHost().identity.promptForAccount) return false;
-	void import("@/packages/actioneditor-editor/stores/notification-store")
-		.then(({ toast }) => {
+	void Promise.all([import("@/packages/actioneditor-editor/stores/notification-store"), loadSiteCloudOffers()])
+		.then(([{ toast }]) => {
+			if (!siteCloudForEveryoneKnown()) {
+				toast.warning(reason);
+				return;
+			}
 			toast.warning(reason, cloudOptionLine(), {
 				label: deviceFitText("signUpFree"),
 				onClick: () => requestSignup(feature, "device", reason),
