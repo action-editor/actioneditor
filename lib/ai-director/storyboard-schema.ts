@@ -452,15 +452,42 @@ const VIDEO_FORMATS = new Set<SlideFormat>([
 	"ai_video",
 ]);
 
-/** The storyboard after the user's change. Pure: the card and the chat both call it. */
+/**
+ * The order of `count` slides once every moved one is at the place asked for it.
+ * They are all taken out before any is put back, so that one move cannot push
+ * another off its place. Numbers start at 0.
+ */
+export function slideOrder(count: number, moves: ReadonlyArray<{ slide: number; to: number }>): number[] {
+	const places = new Map(moves.map((move) => [move.slide, move.to]));
+	const order = Array.from({ length: count }, (_, i) => i).filter((i) => !places.has(i));
+	for (const [slide, to] of [...places].sort((a, b) => a[1] - b[1])) order.splice(to, 0, slide);
+	return order;
+}
+
+/**
+ * The storyboard after the user's change. Pure: the card and the chat both call it.
+ *
+ * In every step a number is the one the slide was shown with, which is what the
+ * prompt tells the model. Counting again after each step put the next one on
+ * the wrong slide: "drop the quote and move the stat slide to the front" moved
+ * the slide behind it.
+ */
 export function applyPatch(slides: SlidePlanItem[], patch: Patch): PatchResult {
-	const out = slides.map((slide) => ({ ...slide, lines: [...slide.lines] }));
+	/** By the number shown. A slide added at the end takes the next number. */
+	const shown = slides.map((slide) => ({ ...slide, lines: [...slide.lines] }));
+	const inserted: Array<{ before: number; slide: SlidePlanItem }> = [];
+	const moves: Array<{ slide: number; to: number }> = [];
+	const removed = new Set<number>();
 	const skipped: string[] = [];
 	let targetSeconds: number | undefined;
 	const at = (step: PatchStep): number | null => {
 		const i = (step.index ?? 0) - 1;
-		if (i < 0 || i >= out.length) {
+		if (i < 0 || i >= shown.length) {
 			skipped.push(`${step.op}: there is no slide ${step.index}`);
+			return null;
+		}
+		if (removed.has(i)) {
+			skipped.push(`${step.op}: slide ${step.index} was removed`);
 			return null;
 		}
 		return i;
@@ -533,27 +560,24 @@ export function applyPatch(slides: SlidePlanItem[], patch: Patch): PatchResult {
 				);
 				if (!fresh.title && fresh.lines[0]) fresh.title = fresh.lines[0];
 				if (fresh.lines.length === 0 && fresh.title) fresh.lines = [fresh.title];
-				const i = step.index ? Math.min(Math.max(step.index - 1, 0), out.length) : out.length;
-				out.splice(i, 0, fresh);
+				if (step.index && step.index <= slides.length) inserted.push({ before: step.index - 1, slide: fresh });
+				else shown.push(fresh);
 				break;
 			}
 			case "remove": {
 				const i = at(step);
-				if (i != null) out.splice(i, 1);
+				if (i != null) removed.add(i);
 				break;
 			}
 			case "reorder": {
 				const i = at(step);
-				if (i == null) break;
-				const [moved] = out.splice(i, 1);
-				const to = Math.min(Math.max((step.to ?? 1) - 1, 0), out.length);
-				out.splice(to, 0, moved);
+				if (i != null) moves.push({ slide: i, to: Math.max((step.to ?? 1) - 1, 0) });
 				break;
 			}
 			case "set_format": {
 				const i = at(step);
 				if (i == null || !step.format) break;
-				const next = fill({ ...out[i], format: step.format }, { ...step, format: undefined });
+				const next = fill({ ...shown[i], format: step.format }, { ...step, format: undefined });
 				// A text format drops the moving picture; a video format without one asks for it.
 				if (!VIDEO_FORMATS.has(step.format)) {
 					delete next.videoFrom;
@@ -563,17 +587,21 @@ export function applyPatch(slides: SlidePlanItem[], patch: Patch): PatchResult {
 				} else if (!next.videoFrom) {
 					next.videoFrom = step.format === "ai_video" ? "ai" : "source";
 				}
-				out[i] = next;
+				shown[i] = next;
 				break;
 			}
 			case "rewrite":
 			case "set_media": {
 				const i = at(step);
 				if (i == null) break;
-				out[i] = fill(out[i], step);
+				shown[i] = fill(shown[i], step);
 				break;
 			}
 		}
 	}
+	const out = slideOrder(shown.length, moves).flatMap((i) => [
+		...inserted.filter((row) => row.before === i).map((row) => row.slide),
+		...(removed.has(i) ? [] : [shown[i]]),
+	]);
 	return { slides: out.slice(0, 14), targetSeconds, skipped };
 }

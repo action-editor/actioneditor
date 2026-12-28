@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type BrandGuide, parseBrandGuide } from "@/lib/pipeline/brand-guide";
 import { keywordTags } from "@/lib/social/copy-text";
+import { splitHashtags } from "@/lib/text/words";
 
 /**
  * Public social review plans (`/social/[slug]`).
@@ -850,7 +851,7 @@ export function parseRevisionDraft(raw: string): RevisionDraft | null {
 	const tags = Array.isArray(row.hashtags)
 		? hashtags(row.hashtags)
 		: hashtags(
-				typeof row.hashtags === "string" ? row.hashtags.split(/[\s,]+/) : [],
+				typeof row.hashtags === "string" ? splitHashtags(row.hashtags) : [],
 			);
 	const replacements: { find: string; replace: string }[] = [];
 	if (Array.isArray(row.replacements)) {

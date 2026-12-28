@@ -5,6 +5,7 @@ import { hydrateTaskPreferences, useSettingsStore } from "../stores/settings-sto
 import { TASK_CATEGORIES } from "@/lib/llm/engine";
 import { BrowserAiModelPicker } from "../components/browser-ai/BrowserAiModelPicker";
 import { BrowserAiStatus } from "../components/browser-ai/BrowserAiStatus";
+import { OwnModels } from "../components/browser-ai/OwnModels";
 import { useUIStore } from "../stores/ui-store";
 import {
   type BrowserAiPreference,
@@ -238,6 +239,7 @@ export const AiModelsSettings: React.FC = () => {
         </div>
         <BrowserAiModelPicker scope="primary" variant="full" />
         <BrowserAiModelPicker scope="director" variant="full" />
+        <OwnModels />
         {browserAi && <WhereWorkRuns pref={browserAi} setPref={setBrowserAi} setRoutes={setBrowserAiRoutes} />}
         {browserAi && (
           <div className="flex items-center justify-between gap-3 text-11px text-text-muted px-1">

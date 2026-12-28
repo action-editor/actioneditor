@@ -18,9 +18,10 @@ import { getEditorHost } from "@/packages/editor-host";
 import {
 	directorMcpBrowserModelOk,
 	getModelById,
-	MODEL_CATALOG,
 	type ModelEntry,
+	pickableModels,
 } from "../llm/backends/model-catalog";
+import { subscribeOwnModels } from "../llm/backends/own-models";
 import { loadOwnKeys } from "../llm/own-keys/client";
 import { loadDeviceKeys, primeDeviceKeys } from "../llm/own-keys/device";
 import { ownKeyGivenHere, ownKeyHere, ownKeyProviderName, ownKeysHereLoaded, subscribeOwnKeysHere } from "../llm/own-keys/here";
@@ -51,8 +52,17 @@ function emit(): void {
 	for (const listener of listeners) listener();
 }
 
+let watchingOwnModels = false;
+/** The choice also turns on which models of their own the person has, and what each may do. */
+function watchOwnModels(): void {
+	if (watchingOwnModels || typeof window === "undefined") return;
+	watchingOwnModels = true;
+	subscribeOwnModels(emit);
+}
+
 export function subscribeDirectorChoice(listener: () => void): () => void {
 	watchOwnKeys();
+	watchOwnModels();
 	listeners.add(listener);
 	return () => listeners.delete(listener);
 }
@@ -123,12 +133,13 @@ function watchOwnKeys(): void {
 }
 
 /**
- * In-browser models that can call MCP. Phones get none: every model at this
- * size is too heavy, so the menu is Built In AI only.
+ * In-browser models that can call MCP, the person's own that passed the
+ * Director part of their quality test included. Phones get none: every model
+ * at this size is too heavy, so the menu is Built In AI only.
  */
 export function browserDirectorModels(opts?: { isMobile?: boolean }): ModelEntry[] {
 	if (opts?.isMobile) return [];
-	return MODEL_CATALOG.filter((model) => directorMcpBrowserModelOk(model.id));
+	return pickableModels().filter((model) => directorMcpBrowserModelOk(model.id));
 }
 
 /** The browser model a guest's Director uses: the one picked on this device, else the default. */

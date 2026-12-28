@@ -45,6 +45,8 @@ const GATE_LABELS: Record<string, string> = {
 	"video export": "Exporting video",
 	"voice dictation": "Voice dictation",
 	"AI Director": "AI Director",
+	// lib/browser-ai/own-model-run.ts
+	"model test": "Testing a model",
 };
 
 export function workLabel(label: string): string {

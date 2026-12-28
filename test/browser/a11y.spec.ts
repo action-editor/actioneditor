@@ -32,6 +32,7 @@ const PARTS = [
 	"settings-plugins-elsewhere",
 	"settings-keys",
 	"own-ai-keys",
+	"own-models",
 	"clip-settings",
 ];
 
@@ -58,6 +59,13 @@ const KEYS = {
 		remote: null,
 	},
 };
+
+/** What Hugging Face answers about a pasted model page: its facts, and its files. */
+const MODEL_PAGE = { cardData: { license: "cc-by-nc-4.0" }, gguf: { total: 1_700_000_000, architecture: "llama", context_length: 4096, chat_template: "{{ messages }}" } };
+const MODEL_FILES = [
+	{ type: "file", path: "Small-Q4_K_M.gguf", size: 1_100_000_000 },
+	{ type: "file", path: "Small-Q8_0.gguf", size: 1_800_000_000 },
+];
 
 let bundle: SpecBundle;
 let css: string;
@@ -121,6 +129,14 @@ for (const theme of ["light", "dark"] as const) {
 				body: JSON.stringify({ shares: [{ id: "share-out", user_id: "u2", user_name: "Dana Lee", user_email: "dana@example.com", in_use: true, share_bucket: false, share_space: false, uses: 14, created_at: "" }] }),
 			}),
 		);
+		await page.route("https://huggingface.co/api/models/example/Small-GGUF**", (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				headers: { "access-control-allow-origin": "*" },
+				body: JSON.stringify(route.request().url().includes("/tree/") ? MODEL_FILES : MODEL_PAGE),
+			}),
+		);
 		await page.addStyleTag({ content: css });
 		await addSpecBundle(page, bundle);
 		await expect.poll(() => page.evaluate(() => typeof window.__a11y?.mount)).toBe("function");
@@ -172,6 +188,21 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(onDevice.locator("[data-device-vault='locked']")).toHaveCount(1);
 		await expect(ownKeys.locator("[data-own-key-use='clipping'][data-own-key-use-place='device']")).toHaveCount(1);
 		await expect(ownKeys.locator("#own-ai-key-use-director option", { hasText: "Claude Test Small" })).toHaveCount(1);
+		// Models of one's own: a tested one with its jobs, one whose file has to be chosen again, and what a pasted page has.
+		const ownModels = page.locator("[data-a11y-part='own-models']");
+		const tested = ownModels.getByTestId("own-model-own-a11ytested");
+		await expect(tested.getByRole("checkbox")).toHaveCount(4);
+		await expect(tested).toContainText("Took small talk for a good moment");
+		await expect(tested).toContainText("A request to the AI Director takes about");
+		await expect(ownModels.getByTestId("own-model-own-a11yfile").getByRole("button", { name: "Choose the file again" })).toBeVisible();
+		await expect(ownModels.getByTestId("own-model-own-a11yfile")).toContainText("No license stated");
+		await ownModels.getByRole("textbox").fill("https://huggingface.co/example/Small-GGUF");
+		await ownModels.getByRole("textbox").press("Enter");
+		const found = ownModels.getByTestId("own-model-found");
+		await expect(found).toContainText("cc-by-nc-4.0");
+		await expect(ownModels.getByText("You are responsible for following this model’s license.")).toHaveCount(3);
+		await expect(found.getByRole("combobox").getByRole("option")).toHaveCount(2);
+		await expect(found.getByRole("listitem").first()).toBeVisible();
 		// A countdown's settings: every field named, and the see-through background's opacity slider.
 		const clipSettings = page.locator("[data-a11y-part='clip-settings']");
 		await expect(clipSettings.getByRole("spinbutton", { name: "Seconds" })).toBeVisible();

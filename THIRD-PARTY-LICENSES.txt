@@ -7250,7 +7250,7 @@ For files under tasks/cc/text/language_detector/custom_ops/utils/utf/
 
 Source: https://www.npmjs.com/package/@wllama/wllama
 Files: public/wllama/wllama.esm.js, public/wllama/wllama.wasm
-Notes: The wasm is llama.cpp (MIT, The ggml authors) compiled to WebAssembly.
+Notes: The wasm is llama.cpp (MIT, The ggml authors) compiled to WebAssembly. wllama.esm.js has three changes of ours, to make again after an upgrade: absoluteUrl works without a document (in a worker); each answer carries the size of the engine's memory (heap, kept as heapBytes), by which llm-worker.js loads the model again before it is full; and getModels leaves out a model with a part missing, where it threw and hid every other model.
 
 MIT License
 

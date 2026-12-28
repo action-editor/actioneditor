@@ -25,7 +25,7 @@
  */
 
 import { fitTitle, titleLimitFor } from "@/lib/social/copy-text";
-import { hashtagsIn, tagParts } from "@/lib/text/words";
+import { HASHTAG, hashtagsIn, splitHashtags } from "@/lib/text/words";
 
 /** The longest posted title (YouTube, Pinterest); per platform see titleLimitFor. */
 export const TITLE_MAX_CHARS = 100;
@@ -102,9 +102,9 @@ function needlePattern(needle: string): RegExp | null {
 	const tokens = needle.trim().split(/\s+/).filter(Boolean);
 	if (tokens.length === 0) return null;
 	const body = tokens.map(escapeRegExp).join("\\s+");
-	const lead = /^[\p{L}\p{N}_#@]/u.test(tokens[0]) ? "(?<![\\p{L}\\p{N}_])" : "";
+	const lead = /^[\p{L}\p{N}_#@]/u.test(tokens[0]) ? "(?<![\\p{L}\\p{M}\\p{N}_])" : "";
 	const last = tokens[tokens.length - 1];
-	const tail = /[\p{L}\p{N}_]$/u.test(last) ? "(?![\\p{L}\\p{N}_])" : "";
+	const tail = /[\p{L}\p{M}\p{N}_]$/u.test(last) ? "(?![\\p{L}\\p{M}\\p{N}_])" : "";
 	return new RegExp(`${lead}${body}${tail}`, "giu");
 }
 
@@ -173,10 +173,7 @@ export function ensureTextOnce(
 
 /** Hashtag tokens of a rule text ("#ad #sponsored" → ["ad", "sponsored"]). */
 export function ruleHashtags(text: string): string[] {
-	return text
-		.split(/[\s,]+/)
-		.map((t) => tagParts(t).join(""))
-		.filter((t) => t.length > 0);
+	return splitHashtags(text);
 }
 
 // ─── Rule echoes (the model riffing on rule text) ───────────────────────────
@@ -189,7 +186,7 @@ function tokensOf(text: string): string[] {
 	return (text ?? "")
 		.toLowerCase()
 		.replace(/[’']/g, "")
-		.split(/[^\p{L}\p{N}]+/u)
+		.split(/[^\p{L}\p{M}\p{N}]+/u)
 		.filter((t) => t.length >= 2);
 }
 
@@ -230,13 +227,13 @@ function segmentable(word: string, vocab: Set<string>): boolean {
 export function isEchoHashtag(tag: string, ruleTexts: readonly string[], echo: Set<string>): boolean {
 	if (echo.size === 0) return false;
 	const raw = tag.replace(/^#+/, "");
-	const lower = raw.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+	const lower = raw.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 	if (!lower) return false;
 	const vocab = new Set(ruleTexts.flatMap((t) => tokensOf(t)));
 	if (segmentable(lower, vocab) && [...echo].some((t) => lower.includes(t))) return true;
 	// Camel parts: only rule words from its prose, not its own hashtags (a "#ad"
 	// rule does not make #AdTech an echo).
-	const prose = new Set(ruleTexts.flatMap((t) => tokensOf(t.replace(/#[\p{L}\p{N}_]+/gu, " "))));
+	const prose = new Set(ruleTexts.flatMap((t) => tokensOf(t.replace(new RegExp(HASHTAG, "gu"), " "))));
 	const parts = raw.match(/\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{N}+/gu) ?? [];
 	if (parts.length > 1 && parts.some((p) => echo.has(p.toLowerCase()) && prose.has(p.toLowerCase()))) return true;
 	return false;
@@ -253,7 +250,7 @@ export function stripRuleEchoes(value: string, ruleTexts: readonly string[], gro
 	const echo = ruleEchoTokens(texts, ground);
 	if (echo.size === 0) return value;
 	// Hashtags first.
-	let out = value.replace(/(^|\s)#([\p{L}\p{N}_]+)/gu, (match, lead: string, tag: string) => {
+	let out = value.replace(new RegExp(`(^|\\s)${HASHTAG}`, "gu"), (match, lead: string, tag: string) => {
 		const isRuleTag = texts.some((t) => ruleHashtags(t).some((h) => h.toLowerCase() === tag.toLowerCase()));
 		if (isRuleTag) return match; // ensureTextOnce settles the rule's own tags
 		return isEchoHashtag(tag, texts, echo) ? lead : match;
@@ -420,10 +417,7 @@ export function applyRulesToPlatformCopy<T extends PlatformCopy>(
 
 /** "#a #b" string ↔ list, for review overrides. */
 export function hashtagStringToList(value: string): string[] {
-	return (value ?? "")
-		.split(/[\s,]+/)
-		.map((t) => tagParts(t).join(""))
-		.filter(Boolean);
+	return splitHashtags(value ?? "");
 }
 
 export function hashtagListToString(tags: readonly string[]): string {

@@ -28,6 +28,7 @@ import { primeOwnKeysHere } from "@/lib/llm/own-keys/here";
 import { OWN_KEY_DIRECTOR_ID } from "@/lib/llm/own-keys/uses";
 import { BrowserAiModelPicker } from "../../components/browser-ai/BrowserAiModelPicker";
 import { useBrowserAi } from "../../components/browser-ai/useBrowserAi";
+import { useOwnModels } from "../../components/browser-ai/useOwnModels";
 
 export function useDirectorModelChoice(): string {
 	// The account's own key loads after the page: the subscription below fires
@@ -77,10 +78,12 @@ export const DirectorModelMenu: React.FC<{
 	const picked = useSyncExternalStore(subscribeClaude, claudeChoice, claudeChoice);
 	const fellBack = useSyncExternalStore(subscribeClaude, claudeFellBack, () => null);
 
-	const localModels = React.useMemo(
-		() => (isMobile == null ? [] : browserDirectorModels({ isMobile })),
-		[isMobile],
-	);
+	const ownModels = useOwnModels();
+	const localModels = React.useMemo(() => {
+		// browserDirectorModels reads the person's own models from where they are kept.
+		void ownModels;
+		return isMobile == null ? [] : browserDirectorModels({ isMobile });
+	}, [isMobile, ownModels]);
 
 	useEffect(() => {
 		// Claude stands in for a model of this browser, so one has to be the choice.

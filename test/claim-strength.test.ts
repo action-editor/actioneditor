@@ -136,7 +136,7 @@ test("every post text is told to add no claims, whoever asks for it", async () =
 		const prompts: Record<string, string> = {};
 		await runWithLlmComplete(
 			async (prompt) => {
-				const field = /hashtags/.test(prompt) ? "tags" : /call-to-action/.test(prompt) ? "cta" : /category ID/.test(prompt) ? "category" : /YouTube video title/.test(prompt) ? "youtube_title" : /YouTube video description/.test(prompt) ? "youtube_description" : /Pinterest pin title/.test(prompt) ? "pinterest_title" : / title\. /.test(prompt) ? "title" : "description";
+				const field = /List \d+ hashtags/.test(prompt) ? "tags" : /call-to-action/.test(prompt) ? "cta" : /category ID/.test(prompt) ? "category" : /YouTube video title/.test(prompt) ? "youtube_title" : /YouTube video description/.test(prompt) ? "youtube_description" : /Pinterest pin title/.test(prompt) ? "pinterest_title" : / title\. /.test(prompt) ? "title" : "description";
 				prompts[field] = prompt;
 				return field === "category" ? "27" : "We grind the beans right before we brew";
 			},

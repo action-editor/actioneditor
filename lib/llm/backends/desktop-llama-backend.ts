@@ -8,7 +8,8 @@
  * address (all the processor's cores, the graphics chip on a Mac). When it
  * does not (the model was never downloaded to this computer), or the model
  * reads pictures, the work is handed to wllama in the tab as before, so
- * nothing that worked stops working.
+ * nothing that worked stops working. A model the person added themselves
+ * (own-models.ts) is kept in the page's storage, so it runs in the tab too.
  *
  * It reports itself as "wllama": the catalogue, the pickers and the routing
  * keep one name for "a GGUF model on this device".
@@ -19,6 +20,7 @@ import { type MachineLlm, machineLlm } from "@/lib/desktop/machine-programs";
 import { machineCouldNot } from "@/lib/desktop/machine-fallback";
 import { DIRECTOR_9B_URL, directorModelUrl } from "./director-9b";
 import { getModelById } from "./model-catalog";
+import { isOwnModelId } from "./own-models";
 import type { CompletionOptions, LLMBackend, ProgressCallback } from "./types";
 import { WllamaBackend } from "./wllama-backend";
 
@@ -52,7 +54,7 @@ export class DesktopLlamaBackend implements LLMBackend {
 		await this.dispose();
 		const entry = getModelById(modelId);
 		const ggufUrl = entry?.ggufUrl ?? (modelId.startsWith("https://") ? modelId : null);
-		const llm = desktopLlm();
+		const llm = isOwnModelId(modelId) ? null : desktopLlm();
 		// A picture model needs its projector loaded beside it: that stays in the tab for now.
 		if (ggufUrl && llm && !entry?.mmprojUrl) {
 			// The Director's 4B becomes the 9B on a machine with a big card that has the 9B's file

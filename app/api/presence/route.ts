@@ -86,7 +86,7 @@ function normalizeCapabilities(value: unknown): Record<string, unknown> | undefi
 	}
 	// `visible` and `unsaved`: whether the page was on screen, and holds unsaved
 	// work, when it posted (lib/mcp/save-first.ts weighs a silent page by them).
-	for (const key of ["webgpu", "isMobile", "headless", "isolated", "aiWindow", "visible", "unsaved", "editorOpen", "busy", "sessionSaved"] as const) {
+	for (const key of ["webgpu", "isMobile", "headless", "isolated", "aiWindow", "llmWrites", "visible", "unsaved", "editorOpen", "busy", "sessionSaved"] as const) {
 		if (typeof raw[key] === "boolean") out[key] = raw[key];
 	}
 	// The template the page's editor session is on (lib/mcp/save-first.ts): an id, nothing more.

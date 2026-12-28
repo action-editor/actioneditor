@@ -69,6 +69,20 @@ test("ensureTextOnce is idempotent and case/whitespace-insensitive", () => {
 	assert.ok(ensureTextOnce(twice, QA_RULE.text, "prepend").startsWith(QA_RULE.text));
 });
 
+test("a required hashtag in Hindi is posted whole, and once", () => {
+	const rule: RequiredTextRule = { ...QA_RULE, id: "hi", field: "hashtags", text: "#विज्ञापन" };
+	const post = (caption: string, hashtags: string[]) =>
+		applyRulesToPost({ caption, hashtags, title: "", platform: "instagram", rules: [rule] });
+	// It was posted without its vowels, as "#वजञपन".
+	assert.deepEqual(post("रोटी बचाओ", ["रोटी"]).hashtags, ["रोटी", "विज्ञापन"]);
+	const inCaption = post("रोटी बचाओ #विज्ञापन", ["रोटी"]);
+	assert.deepEqual([inCaption.hashtags, inCaption.readded], [["रोटी"], []]);
+	// A vowel sign is part of the word: "रोट" is not said in "रोटी", nor "रोटी" in "रोटीवाला".
+	assert.equal(countText("ताज़ी रोटी", "रोट"), 0);
+	assert.equal(countText("रोटीवाला", "रोटी"), 0);
+	assert.equal(countText("ताज़ी रोटी।", "रोटी"), 1);
+});
+
 test("#ad does not match inside #adventure", () => {
 	assert.equal(countText("#adventure time", "#ad"), 0);
 	assert.equal(ensureTextOnce("#adventure time", "#ad"), "#adventure time\n#ad");

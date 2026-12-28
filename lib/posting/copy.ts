@@ -28,7 +28,7 @@
  */
 
 import { contentTitle } from "@/lib/social/copy-text";
-import { tagParts } from "@/lib/text/words";
+import { splitHashtags } from "@/lib/text/words";
 import { platformInfo } from "./platforms";
 import type { QueuePostKind } from "./post-kind";
 import { normalizePlatform } from "./types";
@@ -86,11 +86,13 @@ export function hasOwnBlock(layer: CopyLayer | null | undefined): boolean {
 
 /** "#a #b", "a, b" or a list: one tag each, without "#", no repeats. */
 export function toTagList(value: string | readonly string[] | null | undefined): string[] {
-	const raw = Array.isArray(value) ? value : String(value ?? "").split(/[\s,]+/);
+	// An item of a list is one tag, so its words are joined ("massive industry").
+	const tags = Array.isArray(value)
+		? value.flatMap((item) => splitHashtags(String(item ?? "").replace(/\s+/g, "")))
+		: splitHashtags(String(value ?? ""));
 	const out: string[] = [];
 	const seen = new Set<string>();
-	for (const item of raw) {
-		const tag = tagParts(String(item ?? "")).join("");
+	for (const tag of tags) {
 		if (!tag || seen.has(tag.toLowerCase())) continue;
 		seen.add(tag.toLowerCase());
 		out.push(tag);

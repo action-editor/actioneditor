@@ -6,6 +6,7 @@ import {
 	generatePlatformFields,
 	generateSocialMeta,
 	isLlmPreamble,
+	parseTags,
 	stripLlmPreamble,
 } from "../lib/social/meta-llm";
 
@@ -17,6 +18,42 @@ test("strips the in-browser readiness preamble the user saw on regen", () => {
 	assert.equal(cleanFieldOutput(USER_PREAMBLE, "youtube_title"), "");
 	assert.equal(cleanFieldOutput(USER_PREAMBLE, "title"), "");
 	assert.equal(cleanFieldOutput(USER_PREAMBLE, "description"), "");
+});
+
+test("the hashtags a model writes in Hindi, Japanese and Chinese stay five hashtags", () => {
+	// As models in the tab wrote them.
+	assert.deepEqual(parseTags("विलुप्त, बचाया हुआ भोजन, कम लागत"), ["विलुप्त", "बचायाहुआभोजन", "कमलागत"]);
+	assert.deepEqual(parseTags("#フードロス、#paywhatyouwant、#学生支援"), ["フードロス", "paywhatyouwant", "学生支援"]);
+	assert.deepEqual(parseTags("学生，价格策略，剩饼剩面"), ["学生", "价格策略", "剩饼剩面"]);
+	assert.deepEqual(parseTags("#संसाधन#संतुलन##अपनापन"), ["संसाधन", "संतुलन", "अपनापन"]);
+	assert.deepEqual(parseTags("massive industry, #tech #AI\nsaving"), ["MassiveIndustry", "tech", "AI", "saving"]);
+});
+
+test("with no language chosen a post is asked for in the transcript's own", async () => {
+	const { runWithLlmComplete } = await import("../lib/llm/complete-slot");
+	const { generatePlatformFields } = await import("../lib/social/meta-llm");
+	const asked = async (transcript: string, language?: string) => {
+		const prompts: string[] = [];
+		const answer = async (prompt: string) => {
+			prompts.push(prompt);
+			return "रोटी बचाओ";
+		};
+		await runWithLlmComplete(answer, 8192, () => generatePlatformFields({ transcript, durationSec: 30, aiSettings: { includeCTA: true, language } }, "youtube"));
+		return prompts.filter((prompt) => !/Reply with ONLY/.test(prompt));
+	};
+	const talk = "एक बूढ़े बाबा रोज़ सुबह आते थे, चाय पीते थे और पैसे नहीं देते थे।";
+	// The hashtags of a Hindi video, or its whole post, came out in English.
+	const own = await asked(talk);
+	assert.ok(own.length >= 4, "the title, description, hashtags and call to action");
+	for (const prompt of own) assert.match(prompt, /Write everything in Hindi, the language of the transcript, including the hashtags\./);
+	// A language the app has no name for is still asked for.
+	for (const prompt of await asked("Früher haben wir jede Nacht dreißig Brote weggeworfen.")) {
+		assert.match(prompt, /Write everything in the language of the transcript, including the hashtags\./);
+	}
+	for (const prompt of await asked(talk, "es")) {
+		assert.match(prompt, /Write everything in Spanish, including the hashtags\./);
+		assert.doesNotMatch(prompt, /language of the transcript/);
+	}
 });
 
 test("keeps a real title after a preamble line", () => {

@@ -10,7 +10,8 @@
 		"declined": "{label} was not downloaded, so it did not load.",
 		"declinedSized": "{label} was not downloaded (about {size}), so it did not load.",
 		"notHere": "{label} is not downloaded in this browser yet.",
-		"notHereSized": "{label} is not downloaded in this browser yet (about {size})."
+		"notHereSized": "{label} is not downloaded in this browser yet (about {size}).",
+		"fileGone": "{label} was added from a file, and its copy is no longer in this browser. Choose the file again in Settings → AI Models."
 	},
 	"labels": {
 		"whisper": "Whisper speech model",

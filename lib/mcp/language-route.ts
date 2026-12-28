@@ -13,11 +13,13 @@
  *   model.
  *
  * "Suitable" means a desktop, not at critical pressure, holding an LLM that
- * passes `socialBrowserModelOk` (the 3B floor), with
+ * passes `socialBrowserModelOk` (the 3B floor; for a model the person added
+ * themselves, what their tab says of it), with
  * budget for the job (`deviceCanHandle`). Pure; the relay supplies the rows.
  */
 
 import { socialBrowserModelOk } from "@/lib/llm/backends/model-catalog";
+import { isOwnModelId } from "@/lib/llm/backends/own-models";
 import { type DeviceCapabilities, deviceCanHandle } from "./device-capability-routing";
 
 export type LanguagePreference = "auto" | "box-first" | "browser-first";
@@ -47,7 +49,7 @@ export function tabCanWriteLanguage(tool: string, caps: DeviceCapabilities | nul
 	// and no memory is asked of it. Only a tab that is out of memory is left alone.
 	if (ownKey) return caps.pressure !== "critical";
 	const model = readyLlmModelId(caps);
-	if (!model || !socialBrowserModelOk(model)) return false;
+	if (!model || !(isOwnModelId(model) ? caps.llmWrites === true : socialBrowserModelOk(model))) return false;
 	return deviceCanHandle("model", caps, tool);
 }
 

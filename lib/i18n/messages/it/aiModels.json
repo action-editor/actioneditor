@@ -312,7 +312,9 @@
 		"loadedNow": "Caricato ora: {model}. Caricare questo lo sostituisce quando nulla lo sta usando.",
 		"loadingModel": "Caricamento modello…",
 		"loadNamed": "Carica {model}",
-		"loadModel": "Carica modello"
+		"loadModel": "Carica modello",
+		"yourModels": "I tuoi modelli",
+		"ownFileGone": "La copia del suo file non c’è più. Scegli di nuovo il file in Impostazioni → Modelli IA."
 	},
 	"status": {
 		"sources": {
@@ -478,5 +480,101 @@
 			"allowAgain": "Consenti di nuovo questo modello"
 		},
 		"close": "Chiudi"
+	},
+	"ownModels": {
+		"title": "I tuoi modelli",
+		"help": "Aggiungi un modello linguistico da Hugging Face, da un link diretto o da un file di questo computer. Deve essere un file GGUF. L’app lo controlla prima di scaricare qualsiasi cosa, poi lo prova sul proprio lavoro per uno-tre minuti.",
+		"linkLabel": "Pagina Hugging Face o link a un file .gguf",
+		"check": "Controlla",
+		"checking": "Controllo…",
+		"or": "oppure",
+		"chooseFile": "Scegli un file",
+		"version": "Versione",
+		"seePage": "Apri la sua pagina",
+		"noLicense": "Licenza non indicata",
+		"licenseYours": "Rispettare la licenza di questo modello è una tua responsabilità.",
+		"downloadAndTest": "Scarica e prova ({size})",
+		"addAndTest": "Aggiungi e prova",
+		"copyNote": "Una copia del file ({size}) resta in questo browser, perché una pagina web non può riaprire il tuo file da sola.",
+		"cancel": "Annulla",
+		"notTested": "Non ancora provato.",
+		"notDownloaded": "Non ancora scaricato.",
+		"test": "Prova",
+		"testAgain": "Prova di nuovo",
+		"tryAgain": "Riprova",
+		"chooseAgain": "Scegli di nuovo il file",
+		"remove": "Rimuovi",
+		"removeAsk": "Rimuovere {model} ed eliminare il suo file ({size})?",
+		"keep": "Tieni",
+		"removing": "Rimozione…",
+		"inUse": "Non è stato rimosso: un’altra scheda lo sta usando. Chiudi quella scheda e riprova.",
+		"useFor": "Usalo per",
+		"passed": "Superato",
+		"usePassed": "Usalo per tutto ciò che ha superato",
+		"passedNone": "Ha fallito tutte e quattro le parti della prova. Un modello più grande può fare meglio.",
+		"directorMinutes": "{from, plural, =0 {Qui una richiesta al Regista IA richiede un minuto o meno.} other {Qui una richiesta al Regista IA richiede circa {from}-{to} minuti, a seconda di quanto c’è nella timeline.}}",
+		"jobs": {
+			"director": "Regista IA",
+			"clips": "Idee per clip",
+			"posts": "Post e testi",
+			"drawing": "Disegni"
+		},
+		"stages": {
+			"copy": "Copia del file… {pct}%",
+			"download": "Download… {pct}%",
+			"load": "Caricamento del modello…",
+			"wait": "In attesa che finisca un altro lavoro dell’IA in questo browser…",
+			"test": "Prova: {job} (domanda {step} di {of})",
+			"stopping": "Interruzione…"
+		},
+		"problems": {
+			"notALink": "Questo non è un link. Incolla l’indirizzo di una pagina Hugging Face o di un file .gguf.",
+			"notFound": "Lì non è stato trovato nulla. Controlla l’indirizzo.",
+			"private": "Questa pagina richiede l’accesso, oppure non esiste. Accedi lì, scarica il file .gguf e poi sceglilo qui.",
+			"noGguf": "Questa pagina non ha file GGUF, e nel browser funzionano solo quelli.",
+			"noGgufPages": "Queste pagine hanno lo stesso modello in GGUF:",
+			"notGguf": "Questo non è un file GGUF.",
+			"part": "Questo file è solo una parte di un modello (per leggere le immagini, un’aggiunta o un elenco di parole). Scegli il file principale del modello.",
+			"other": "Questo modello è fatto per la ricerca o per l’audio. Non sa scrivere.",
+			"blocked": "Quel sito non lascia leggere il suo file ad altre pagine. Scaricalo e poi sceglilo qui.",
+			"offline": "In questo momento non c’è connessione a Internet.",
+			"missingParts": "Questo modello è diviso in {parts} file. Sceglili tutti insieme.",
+			"tooBig": "Senza scheda grafica, in questo browser funzionano modelli fino a {size}. Questo è più grande.",
+			"known": "L’app ce l’ha già: {label}. Sceglilo negli elenchi di questa pagina."
+		},
+		"warnings": {
+			"unknownFamily": "L’app non conosce questo tipo di modello. Potrebbe non caricarsi.",
+			"memory": "Gli servono circa {size} di memoria, più di quanta questo browser ne ottiene di solito. Potrebbe essere lento o non caricarsi.",
+			"room": "Potrebbe non esserci abbastanza spazio. Servono {size}.",
+			"small": "È un modello piccolo. I modelli piccoli spesso capiscono male quello che si chiede.",
+			"base": "Non è stato addestrato a seguire istruzioni, quindi probabilmente non supererà la prova.",
+			"slow": "Questo browser non può usare una scheda grafica, quindi sarà lento.",
+			"readsLittle": "Legge al massimo {tokens, number} token alla volta, troppo pochi per il Regista IA. Gli altri lavori possono funzionare.",
+			"nonCommercial": "La sua licenza ({license}) potrebbe vietare l’uso commerciale."
+		},
+		"misses": {
+			"noAnswer": "Non ha dato una risposta utile",
+			"slow": "Ha impiegato troppo a rispondere",
+			"misread": "Ha capito male una richiesta semplice",
+			"wrongEdit": "Ha scelto la modifica sbagliata",
+			"repeats": "Ha ripetuto un passaggio già fatto",
+			"readsLittle": "Non riesce a leggere abbastanza in una volta",
+			"noClips": "Non ha trovato clip in una conversazione che ne ha due",
+			"smallTalk": "Ha scambiato le chiacchiere per un buon momento",
+			"language": "Ha scritto in un’altra lingua",
+			"chatter": "Ha lasciato note per sé nel testo",
+			"invented": "Ha aggiunto un numero che nessuno ha detto",
+			"noDrawing": "Non ha disegnato nulla che si possa mostrare"
+		},
+		"failures": {
+			"room": "Non c’è abbastanza spazio per questo modello. Libera spazio e riprova.",
+			"notKept": "Questo browser non conserva i modelli: è una finestra privata, o l’archiviazione è disattivata.",
+			"fileGone": "La copia del file non è più in questo browser. Scegli di nuovo il file.",
+			"busy": "Un altro modello è occupato in questo browser. Riprova quando finisce.",
+			"offline": "In questo momento non c’è connessione a Internet.",
+			"load": "Non si è caricato: {message}",
+			"test": "Si è caricato, ma ha dato un errore invece di una risposta: {message}"
+		},
+		"tested": "Ha superato {count} delle {of} parti della prova. Scegli a cosa serve in Impostazioni → Modelli IA."
 	}
 }

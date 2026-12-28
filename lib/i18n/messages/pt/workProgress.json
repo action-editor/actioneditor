@@ -127,7 +127,8 @@
 		"describingScenes": "Descrevendo cenas",
 		"indexingVideo": "Indexando vídeo",
 		"voiceDictation": "Ditado por voz",
-		"aiDirector": "Diretor de IA"
+		"aiDirector": "Diretor de IA",
+		"modelTest": "Testando um modelo"
 	},
 	"scheduled": {
 		"export_video": "Exportar vídeo",

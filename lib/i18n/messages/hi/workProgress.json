@@ -127,7 +127,8 @@
 		"describingScenes": "दृश्यों का विवरण लिखा जा रहा है",
 		"indexingVideo": "वीडियो इंडेक्स हो रहा है",
 		"voiceDictation": "वॉइस डिक्टेशन",
-		"aiDirector": "AI डायरेक्टर"
+		"aiDirector": "AI डायरेक्टर",
+		"modelTest": "मॉडल आज़माया जा रहा है"
 	},
 	"scheduled": {
 		"export_video": "वीडियो एक्सपोर्ट करें",

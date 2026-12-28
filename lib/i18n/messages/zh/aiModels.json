@@ -312,7 +312,9 @@
 		"loadedNow": "当前已加载：{model}。一旦没有任务使用它，加载此模型就会将其替换。",
 		"loadingModel": "正在加载模型…",
 		"loadNamed": "加载 {model}",
-		"loadModel": "加载模型"
+		"loadModel": "加载模型",
+		"yourModels": "你的模型",
+		"ownFileGone": "它的文件副本已不存在。请在 设置 → AI 模型 中重新选择该文件。"
 	},
 	"status": {
 		"sources": {
@@ -478,5 +480,101 @@
 			"allowAgain": "重新允许此模型"
 		},
 		"close": "关闭"
+	},
+	"ownModels": {
+		"title": "你自己的模型",
+		"help": "从 Hugging Face、直接链接或这台电脑上的文件添加语言模型。必须是 GGUF 文件。应用会在下载之前先检查，然后用自己的实际工作测试它一到三分钟。",
+		"linkLabel": "Hugging Face 页面或 .gguf 文件的链接",
+		"check": "检查",
+		"checking": "正在检查…",
+		"or": "或",
+		"chooseFile": "选择文件",
+		"version": "版本",
+		"seePage": "打开它的页面",
+		"noLicense": "未注明许可证",
+		"licenseYours": "遵守此模型的许可证是你自己的责任。",
+		"downloadAndTest": "下载并测试（{size}）",
+		"addAndTest": "添加并测试",
+		"copyNote": "文件会在此浏览器中保留一份副本（{size}），因为网页无法自行重新打开你的文件。",
+		"cancel": "取消",
+		"notTested": "尚未测试。",
+		"notDownloaded": "尚未下载。",
+		"test": "测试",
+		"testAgain": "重新测试",
+		"tryAgain": "重试",
+		"chooseAgain": "重新选择文件",
+		"remove": "移除",
+		"removeAsk": "移除 {model} 并删除它的文件（{size}）？",
+		"keep": "保留",
+		"removing": "正在移除…",
+		"inUse": "未能移除：另一个标签页正在使用它。请关闭那个标签页后重试。",
+		"useFor": "用于",
+		"passed": "通过",
+		"usePassed": "用于它通过的所有工作",
+		"passedNone": "测试的四个部分都没有通过。更大的模型可能表现更好。",
+		"directorMinutes": "{from, plural, =0 {在这里，向 AI 导演提出一个请求用时不超过一分钟。} other {在这里，向 AI 导演提出一个请求大约需要 {from} 到 {to} 分钟，时间线上的内容越多，用时越长。}}",
+		"jobs": {
+			"director": "AI 导演",
+			"clips": "片段创意",
+			"posts": "帖子和脚本",
+			"drawing": "绘图"
+		},
+		"stages": {
+			"copy": "正在复制文件… {pct}%",
+			"download": "正在下载… {pct}%",
+			"load": "正在加载模型…",
+			"wait": "正在等待此浏览器中的其他 AI 工作完成…",
+			"test": "正在测试：{job}（第 {step}/{of} 题）",
+			"stopping": "正在停止…"
+		},
+		"problems": {
+			"notALink": "这不是链接。请粘贴 Hugging Face 页面或 .gguf 文件的地址。",
+			"notFound": "那里什么也没找到。请检查地址。",
+			"private": "这个页面需要登录，或者不存在。请在那里登录，下载 .gguf 文件，然后在这里选择它。",
+			"noGguf": "这个页面没有 GGUF 文件，而浏览器只能运行 GGUF。",
+			"noGgufPages": "这些页面有同一模型的 GGUF 版本：",
+			"notGguf": "这不是 GGUF 文件。",
+			"part": "这个文件只是模型的一部分（读图部分、附加组件或词表）。请选择模型的主文件。",
+			"other": "这个模型是为搜索或声音而做的，不会写作。",
+			"blocked": "那个网站不允许其他页面读取它的文件。请先下载，再在这里选择它。",
+			"offline": "现在没有网络连接。",
+			"missingParts": "这个模型分成 {parts} 个文件。请一次全部选中。",
+			"tooBig": "没有显卡时，此浏览器可运行最大 {size} 的模型。这个更大。",
+			"known": "应用里已经有它了：{label}。请在本页的列表中选择。"
+		},
+		"warnings": {
+			"unknownFamily": "应用不认识这种模型，可能无法加载。",
+			"memory": "它大约需要 {size} 内存，超过此浏览器通常能得到的量。可能会很慢或无法加载。",
+			"room": "存储空间可能不够。需要 {size}。",
+			"small": "这是一个小模型。小模型常常会误解要求。",
+			"base": "它没有受过按指令行事的训练，很可能通不过测试。",
+			"slow": "此浏览器无法使用显卡，所以会很慢。",
+			"readsLittle": "它一次最多读取 {tokens, number} 个 token，对 AI 导演来说太少。其他用途仍可能可行。",
+			"nonCommercial": "它的许可证（{license}）可能禁止商业使用。"
+		},
+		"misses": {
+			"noAnswer": "没有给出可用的回答",
+			"slow": "回答用时过长",
+			"misread": "误解了一个简单的请求",
+			"wrongEdit": "选错了编辑操作",
+			"repeats": "重复了已完成的步骤",
+			"readsLittle": "一次能读取的内容太少",
+			"noClips": "在有两个好片段的谈话里一个也没找到",
+			"smallTalk": "把闲聊当成了好片段",
+			"language": "用了另一种语言写作",
+			"chatter": "在文字里留下了给自己的备注",
+			"invented": "加了没人说过的数字",
+			"noDrawing": "没有画出可显示的内容"
+		},
+		"failures": {
+			"room": "存储空间不足，放不下这个模型。请腾出空间后重试。",
+			"notKept": "此浏览器不保存模型：这是隐私窗口，或者存储已关闭。",
+			"fileGone": "文件的副本已不在此浏览器中。请重新选择文件。",
+			"busy": "此浏览器中的另一个模型正忙。请等它完成后重试。",
+			"offline": "现在没有网络连接。",
+			"load": "无法加载：{message}",
+			"test": "已加载，但给出的是错误而不是回答：{message}"
+		},
+		"tested": "它通过了测试 {of} 个部分中的 {count} 个。在 设置 → AI 模型 中选择它的用途。"
 	}
 }

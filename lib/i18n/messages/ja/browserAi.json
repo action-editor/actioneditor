@@ -10,7 +10,8 @@
 		"declined": "{label}はダウンロードされなかったため、読み込まれませんでした。",
 		"declinedSized": "{label}はダウンロードされなかったため（約 {size}）、読み込まれませんでした。",
 		"notHere": "{label}はまだこのブラウザにダウンロードされていません。",
-		"notHereSized": "{label}はまだこのブラウザにダウンロードされていません（約 {size}）。"
+		"notHereSized": "{label}はまだこのブラウザにダウンロードされていません（約 {size}）。",
+		"fileGone": "{label}はファイルから追加されましたが、そのコピーがこのブラウザに残っていません。設定 → AIモデル でファイルをもう一度選んでください。"
 	},
 	"labels": {
 		"whisper": "Whisper 音声認識モデル",

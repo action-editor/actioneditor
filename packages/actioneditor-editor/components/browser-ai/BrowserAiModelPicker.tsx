@@ -26,7 +26,8 @@ import {
 } from "@/lib/browser-ai/browser-ai-preference";
 import { DOWNLOAD_WAIT_MESSAGE, forgetDownloadDeclines, isDownloadConsentError } from "@/lib/browser-ai/download-consent";
 import { llmVariant, parseLlmVariant } from "@/lib/browser-ai/families/llm";
-import { getModelById, isModelHeavyForDevice, MODEL_CATALOG, type ModelEntry } from "@/lib/llm/backends/model-catalog";
+import { getModelById, isModelHeavyForDevice, type ModelEntry, pickableModels } from "@/lib/llm/backends/model-catalog";
+import { isOwnFileUrl } from "@/lib/llm/backends/own-models";
 import { getCompatibleModels, getTaskCategory } from "@/lib/llm/backends/task-model-registry";
 import { isBuiltinLLMBackendId, listPickableLLMBackends, onLLMBackendsChanged } from "@/lib/llm/backends/registry";
 import type { LLMBackendId, LLMBackendRef } from "@/lib/llm/backends/types";
@@ -37,6 +38,7 @@ import { useSettingsStore } from "../../stores/settings-store";
 import { useBrowserAiText } from "./browser-ai-text";
 import { CONNECT_AI, type ExternalModel, externalModelsServer, externalModelsSnapshot, giveDirectorTo, parseExternal } from "./external-models";
 import { useBrowserAi } from "./useBrowserAi";
+import { useOwnModels } from "./useOwnModels";
 
 /**
  * The one model picker for in-browser AI.
@@ -62,6 +64,9 @@ import { useBrowserAi } from "./useBrowserAi";
  * one is used when the person picks it and never otherwise. When its backend
  * goes (the plugin is switched off) the saved choice stays stored and the
  * picker shows the model the task falls back to.
+ *
+ * The models a person added themselves (OwnModels.tsx) are listed in a group of
+ * their own too, for the jobs their quality test or the person gave them.
  */
 
 export type PickerScope = LlmScope | "primary";
@@ -252,14 +257,17 @@ export function useBrowserAiModelChoice(scope: PickerScope): {
 	const { probe } = useBrowserAi();
 	const isMobile = probe?.isMobile ?? false;
 	const webgpuUsable = probe ? !!probe.webgpu && !probe.webgpu.software : true;
+	const ownModels = useOwnModels();
 
-	const models = useMemo(() => {
+	const offered = useMemo(() => {
+		// The lists below read the person's own models from where they are kept.
+		void ownModels;
 		let list: ModelEntry[];
-		if (scope === "primary") list = MODEL_CATALOG.filter((m) => !m.workerOnly && m.backend !== "remote");
+		if (scope === "primary") list = pickableModels().filter((m) => m.backend !== "remote");
 		else if (scope === "director") list = browserDirectorModels({ isMobile });
 		else list = getCompatibleModels(scope);
 		return webgpuUsable ? list : list.filter((m) => m.backend !== "webllm");
-	}, [scope, isMobile, webgpuUsable]);
+	}, [scope, isMobile, webgpuUsable, ownModels]);
 
 	// Not for the Director (its menu stores a catalog model id) or a task with a
 	// model filter (SVG), and not before the preference that can hold one exists.
@@ -270,7 +278,9 @@ export function useBrowserAiModelChoice(scope: PickerScope): {
 	const choice = useMemo<LlmChoice | null>(() => {
 		// A registered choice resolves differently once its backend comes or goes
 		// (resolveLlmChoice reads the registry), so this follows the registry too.
+		// So does the choice of a model of the person's own, by what it may do.
 		void allRegistered;
+		void ownModels;
 		if (scope === "director") {
 			if (directorChoice === BUILTIN_AI_ID || directorChoice === OWN_KEY_DIRECTOR_ID) return null;
 			const entry = getModelById(directorChoice);
@@ -285,7 +295,14 @@ export function useBrowserAiModelChoice(scope: PickerScope): {
 			return primary ?? resolveLlmChoice("contentWriting", { pref: null, taskModelPreferences });
 		}
 		return resolveLlmChoice(scope, { pref: browserAi, taskModelPreferences });
-	}, [scope, directorChoice, browserAi, taskModelPreferences, allRegistered]);
+	}, [scope, directorChoice, browserAi, taskModelPreferences, allRegistered, ownModels]);
+
+	// An own model is offered for the jobs it may do. As the primary it is the
+	// choice for the others too, and the list then has to have it.
+	const models = useMemo(() => {
+		const chosen = choice && !isRegisteredBackendChoice(choice) ? getModelById(choice.modelId) : undefined;
+		return chosen?.own && !offered.some((m) => m.id === chosen.id) ? [...offered, chosen] : offered;
+	}, [offered, choice]);
 
 	const setChoice = useCallback(
 		(modelId: string, backendId?: LLMBackendRef) => {
@@ -471,6 +488,8 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 	}, [models, registered]);
 	const backend: LLMBackendRef = choice?.backendId ?? backends[0] ?? "wllama";
 	const backendModels = models.filter((m) => m.backend === backend);
+	const builtinModels = models.filter((m) => !m.own);
+	const ownList = models.filter((m) => m.own);
 	/** The group the chosen backend's models come from, when it is a registered backend. */
 	const group = choice && isRegisteredBackendChoice(choice) ? (registered.find((g) => g.id === choice.backendId) ?? null) : null;
 	const registeredChoice = !!choice && isRegisteredBackendChoice(choice);
@@ -547,11 +566,15 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 		if (note.kind === "failed") return tr("loadNote.failed", { message: note.detail ?? "" });
 		return note.detail ?? "";
 	};
+	// A model from the person's own file has no download: a copy that is gone comes back from the file.
+	const fromFile = !!selected?.own && isOwnFileUrl(selected.ggufUrl);
 	const notHereNote =
 		!isLoaded && !isLoading && !loadNote && downloaded === false
-			? size
-				? tr("notDownloadedAskSize", { size })
-				: tr("notDownloadedAsk")
+			? fromFile
+				? tr("ownFileGone")
+				: size
+					? tr("notDownloadedAskSize", { size })
+					: tr("notDownloadedAsk")
 			: null;
 	const noteText = loadNote ? loadNoteText(loadNote) : notHereNote;
 	const noteIsProblem = loadNote?.failed === true;
@@ -570,9 +593,11 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 					: status === "error"
 						? tr("menu.couldNotLoad")
 						: downloaded === false
-							? size
-								? tr("menu.notDownloadedSize", { size })
-								: tr("menu.notDownloaded")
+							? fromFile
+								? tr("ownFileGone")
+								: size
+									? tr("menu.notDownloadedSize", { size })
+									: tr("menu.notDownloaded")
 							: tr("menu.loadsHere");
 		return (
 			<div className={`flex min-w-0 flex-col gap-0.5 ${className ?? ""}`}>
@@ -600,16 +625,21 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 							{guestDirector ? tr("menu.builtinNeedsAccount", { name: BUILTIN_AI_LABEL }) : BUILTIN_AI_LABEL}
 						</option>
 						{external.group(ownKeyLabel ? <option value={OWN_KEY_DIRECTOR_ID}>{ownKeyLabel}</option> : null)}
-						{models.length > 0 ? (
-							<optgroup label={tr("menu.inThisBrowser")}>
-								{models.map((m) => (
-									<option key={m.id} value={m.id}>
-										{m.label}
-										{loadedVariant === llmVariant(m.backend, m.id) ? ` · ${tr("loadedLower")}` : ""}
-									</option>
-								))}
-							</optgroup>
-						) : null}
+						{[
+							{ label: tr("menu.inThisBrowser"), list: builtinModels },
+							{ label: tr("yourModels"), list: ownList },
+						]
+							.filter((g) => g.list.length > 0)
+							.map((g) => (
+								<optgroup key={g.label} label={g.label}>
+									{g.list.map((m) => (
+										<option key={m.id} value={m.id}>
+											{m.label}
+											{loadedVariant === llmVariant(m.backend, m.id) ? ` · ${tr("loadedLower")}` : ""}
+										</option>
+									))}
+								</optgroup>
+							))}
 					</select>
 				)}
 				{hint ? <span className={`truncate ${t.muted}`}>{hint}</span> : null}
@@ -673,12 +703,21 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 							<option value={BUILTIN_AI_ID}>{tr("builtinOption", { name: BUILTIN_AI_LABEL })}</option>
 						)}
 						{external.group(ownKeyLabel ? <option value={OWN_KEY_DIRECTOR_ID}>{tr("ownKeyOption", { name: ownKeyLabel })}</option> : null)}
-						{models.map((m) => (
+						{builtinModels.map((m) => (
 							<option key={m.id} value={m.id}>
 								{m.label} — {sizeLabel(m.sizeLabel) ?? m.sizeLabel} · {backendLabel(m.backend)}
 								{m.recommended ? " ★" : ""}
 							</option>
 						))}
+						{ownList.length > 0 && (
+							<optgroup label={tr("yourModels")}>
+								{ownList.map((m) => (
+									<option key={m.id} value={m.id}>
+										{m.label} — {sizeLabel(m.sizeLabel) ?? m.sizeLabel}
+									</option>
+								))}
+							</optgroup>
+						)}
 						{registered.map((g) => (
 							<optgroup key={g.id} label={g.label}>
 								{g.models.map((m) => (
@@ -810,12 +849,25 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 						{m.label}
 					</option>
 				))}
-				{backendModels.map((m) => (
-					<option key={m.id} value={m.id}>
-						{m.recommended ? "⭐ " : ""}
-						{m.label} ({sizeLabel(m.sizeLabel) ?? m.sizeLabel})
-					</option>
-				))}
+				{backendModels
+					.filter((m) => !m.own)
+					.map((m) => (
+						<option key={m.id} value={m.id}>
+							{m.recommended ? "⭐ " : ""}
+							{m.label} ({sizeLabel(m.sizeLabel) ?? m.sizeLabel})
+						</option>
+					))}
+				{ownList.some((m) => m.backend === backend) && (
+					<optgroup label={tr("yourModels")}>
+						{ownList
+							.filter((m) => m.backend === backend)
+							.map((m) => (
+								<option key={m.id} value={m.id}>
+									{m.label} ({sizeLabel(m.sizeLabel) ?? m.sizeLabel})
+								</option>
+							))}
+					</optgroup>
+				)}
 			</select>
 			{selected?.description && variant === "compact" && tone === "surface" && (
 				<p className={`${t.muted} leading-relaxed`}>

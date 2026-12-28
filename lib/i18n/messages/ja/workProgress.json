@@ -127,7 +127,8 @@
 		"describingScenes": "シーンを説明中",
 		"indexingVideo": "動画をインデックス中",
 		"voiceDictation": "音声入力",
-		"aiDirector": "AIディレクター"
+		"aiDirector": "AIディレクター",
+		"modelTest": "モデルをテスト中"
 	},
 	"scheduled": {
 		"export_video": "動画を書き出す",

@@ -5,6 +5,8 @@
  * are passed on from here.
  */
 
+import { tellModelFilesCleared } from "./model-storage";
+
 /** Caches SD-Turbo and the in-tab image-to-video model filled before their removal (2026-11-21). */
 export const RETIRED_IMAGE_CACHES = ["web-txt2img-v1", "openreel-browser-ai-v1-i2v"] as const;
 
@@ -53,6 +55,7 @@ export async function purgeModelCaches(): Promise<{ cleared: string[] }> {
 			/* no Cache Storage here */
 		}
 	}
+	tellModelFilesCleared();
 	return { cleared };
 }
 

@@ -31,6 +31,7 @@ import { cleanLlmText } from "../video-template/text-clean";
 import type { ResolvedTheme, VideoTemplateSettings } from "../video-template/types";
 import { DEFAULT_VIDEO_TEMPLATE_SETTINGS } from "../video-template/types";
 import { runDirectorMcpTool } from "./run-mcp-tool";
+import { slideOrder } from "./storyboard-schema";
 
 // ─── EditOp schema ────────────────────────────────────────────────────────────
 
@@ -183,11 +184,51 @@ export interface ExecuteOpsResult {
 	/** True if at least one op mutated the project. */
 	changed: boolean;
 	/**
-	 * How many `store.undo()` calls revert this whole turn (timeline action group
-	 * entries + committed property-edit entries). The chat's "Undo this" calls
-	 * undo() this many times so one click reverts the full instruction.
+	 * How many `store.undo()` calls revert this whole turn: the chat's "Undo
+	 * this" makes that many. 1, or 0 when the turn left nothing to undo.
 	 */
 	undoSteps: number;
+}
+
+// ─── Slide numbers ────────────────────────────────────────────────────────────
+
+/**
+ * A slide while the ops of one message run. An op names a slide by the number
+ * it was shown with, and an op before it may have moved that slide, so each
+ * slide keeps that number here. A slide the ops add has none.
+ */
+type RunningSlide = DeckSlideSpec & { shown?: number };
+
+/** The slide that was shown as number `shown` (from 0), wherever it is by now. */
+function slideShownAs(spec: DeckSpecExt, shown: number): RunningSlide | undefined {
+	return (spec.slides as RunningSlide[]).find((s) => s.shown === shown);
+}
+
+/** Where a new slide goes to stand before the one shown as number `shown`. None: the end. */
+function spotBefore(spec: DeckSpecExt, shown: number | undefined): number {
+	const slides = spec.slides as RunningSlide[];
+	if (shown == null) return slides.length;
+	let spot = slides.findIndex((s) => s.shown === shown);
+	// Removed by the same message: before the slide that came after it.
+	if (spot < 0) spot = slides.findIndex((s) => s.shown != null && s.shown > shown);
+	return spot < 0 ? slides.length : spot;
+}
+
+/**
+ * The ops of one message in the order they run: slides go first, so that no
+ * slide is moved only to be removed, then all moves as one new order, then the
+ * rest as asked.
+ */
+function runningOrder(ops: EditOp[], count: number): EditOp[] {
+	const moves = ops.flatMap((op) => {
+		if (op.op === "move_slide") return [{ slide: op.index, to: Math.max(0, op.to) }];
+		return op.op === "reorder_slides" ? op.order.map((slide, to) => ({ slide, to })) : [];
+	});
+	return [
+		...ops.filter((op) => op.op === "remove_slide"),
+		...(moves.length ? [{ op: "reorder_slides" as const, order: slideOrder(count, moves) }] : []),
+		...ops.filter((op) => !["remove_slide", "move_slide", "reorder_slides"].includes(op.op)),
+	];
 }
 
 /**
@@ -241,20 +282,16 @@ export async function executeOps(
 
 	// Pull a working copy of the deck spec to keep in sync as we mutate.
 	let spec = readDeckSpec();
+	if (spec) spec = { ...spec, slides: spec.slides.map((s): RunningSlide => ({ ...s, shown: s.index })) };
 
 	const results: OpResult[] = [];
 	const label = summarizeOps(editOps);
 
-	// Measure the undo footprint of this turn (timeline actions + clip-property
-	// entries) so the chat can revert the whole instruction with one click.
-	const histBefore = store.actionHistory.getUndoStackSize();
-	const clipBefore = store.clipUndoStack.length;
-
 	const actionHistory = store.actionHistory;
-	actionHistory.beginGroup(`AI: ${label}`);
+	const group = actionHistory.beginGroup(`AI: ${label}`);
 	let changed = false;
 	try {
-		for (const op of editOps) {
+		for (const op of runningOrder(editOps, spec?.slides.length ?? 0)) {
 			if (ctx.signal?.aborted) break;
 			try {
 				const r = await applyOp(op, spec, ctx);
@@ -279,16 +316,21 @@ export async function executeOps(
 	// complete and deterministic right now (not after the 600ms timer).
 	commitPendingClipHistory();
 
+	// One undo() takes the whole group back. Counting the edits in it instead made
+	// "Undo this" go on into what the user had done before the message.
 	const after = useProjectStore.getState();
-	const undoSteps =
-		Math.max(0, after.actionHistory.getUndoStackSize() - histBefore) +
-		Math.max(0, after.clipUndoStack.length - clipBefore);
+	const lastEdits = [after.actionHistory.peekUndo(), after.clipUndoStack.at(-1)];
+	const undoSteps = lastEdits.some((edit) => edit?.groupId === group) ? 1 : 0;
 
 	// Persist the updated deck spec (clip ids may have changed via add/remove).
 	if (changed && spec) {
 		try {
 			const project = useProjectStore.getState().project as never;
-			mergeExtensionBlocksIntoProject(project, { deckSpec: spec });
+			const slides = spec.slides.map((s) => {
+				const { shown: _shown, ...slide } = s as RunningSlide;
+				return slide;
+			});
+			mergeExtensionBlocksIntoProject(project, { deckSpec: { ...spec, slides } });
 			useProjectStore.setState({ project: { ...useProjectStore.getState().project } });
 		} catch (err) {
 			console.warn("[ai-director] deckSpec re-persist failed:", err);
@@ -359,17 +401,6 @@ async function applyOp(
 		case "reorder_slides":
 			return reorderSlides(op.order, spec, mk);
 
-		case "move_slide": {
-			if (!spec) return mk(false, "No deck to edit yet.");
-			const order = spec.slides.map((s) => s.index);
-			const from = order.indexOf(op.index);
-			if (from < 0) return mk(false, `Slide ${op.index + 1} not found.`);
-			order.splice(from, 1);
-			const to = Math.max(0, Math.min(order.length, op.to));
-			order.splice(to, 0, op.index);
-			return reorderSlides(order, spec, mk);
-		}
-
 		case "generate_svg":
 			return generateSvgForSlide(op, spec, mk);
 
@@ -390,12 +421,12 @@ function editSlideText(
 	mk: MkFn,
 ): ApplyResult {
 	if (!spec) return mk(false, "No deck to edit yet.");
-	const slide = spec.slides.find((s) => s.index === op.index);
+	const slide = slideShownAs(spec, op.index);
 	if (!slide) return mk(false, `Slide ${op.index + 1} not found.`);
 	const store = useProjectStore.getState();
 	let did = false;
 	const next = { ...spec, slides: spec.slides.map((s) => ({ ...s })) };
-	const nslide = next.slides.find((s) => s.index === op.index)!;
+	const nslide = slideShownAs(next, op.index)!;
 
 	if (typeof op.heading === "string") {
 		const text = cleanLlmText(op.heading);
@@ -424,7 +455,7 @@ function setTextStyle(
 	mk: MkFn,
 ): ApplyResult {
 	if (!spec) return mk(false, "No deck to edit yet.");
-	const slide = spec.slides.find((s) => s.index === op.index);
+	const slide = slideShownAs(spec, op.index);
 	if (!slide) return mk(false, `Slide ${op.index + 1} not found.`);
 	const store = useProjectStore.getState();
 	const style: Record<string, unknown> = {};
@@ -537,7 +568,7 @@ async function removeSlide(
 	mk: MkFn,
 ): Promise<ApplyResult> {
 	if (!spec) return mk(false, "No deck to edit yet.");
-	const slide = spec.slides.find((s) => s.index === op.index);
+	const slide = slideShownAs(spec, op.index);
 	if (!slide) return mk(false, `Slide ${op.index + 1} not found.`);
 	const store = useProjectStore.getState();
 	for (const id of clipIdsOf(slide)) {
@@ -546,7 +577,7 @@ async function removeSlide(
 		// throw, so a catch here never ran and the slide's titles stayed.
 		if (!deleteEngineClip(id)) await store.removeClip(id);
 	}
-	const remaining = spec.slides.filter((s) => s.index !== op.index);
+	const remaining = spec.slides.filter((s) => s !== slide);
 	const next = reflowAndReindex(remaining, spec, store);
 	return mk(true, `Removed slide ${op.index + 1}.`, next);
 }
@@ -572,7 +603,7 @@ function addSlide(
 	const duration = Math.max(3, Math.round(minDur));
 
 	// Insert position (slide order index).
-	const at = Math.max(0, Math.min(spec.slides.length, op.at ?? spec.slides.length));
+	const at = spotBefore(spec, op.at);
 
 	// Create the new clips at time 0 first; reflow will move them.
 	const headingClip = store.createTextClip(headingTrackId, 0, heading, duration, {
@@ -608,11 +639,9 @@ function addSlide(
 // ── reorder_slides ──
 function reorderSlides(order: number[], spec: DeckSpecExt | null, mk: MkFn): ApplyResult {
 	if (!spec) return mk(false, "No deck to edit yet.");
-	const byIndex = new Map(spec.slides.map((s) => [s.index, s]));
-	// Validate: order must be a permutation of existing indices.
-	const valid = order.filter((i) => byIndex.has(i));
-	for (const s of spec.slides) if (!valid.includes(s.index)) valid.push(s.index);
-	const ordered = valid.map((i) => byIndex.get(i)!);
+	// A number that is no slide is left out, a slide the order misses goes last.
+	const ordered: DeckSlideSpec[] = order.flatMap((n) => slideShownAs(spec, n) ?? []);
+	for (const s of spec.slides) if (!ordered.includes(s)) ordered.push(s);
 	const store = useProjectStore.getState();
 	const next = reflowAndReindex(ordered, spec, store);
 	return mk(true, "Reordered slides.", next);
@@ -633,11 +662,9 @@ function reflowAndReindex(
 	for (let i = 0; i < ordered.length; i++) {
 		const s = { ...ordered[i], index: i, startTime: cursor };
 		for (const id of clipIdsOf(s)) {
-			try {
-				void store.moveClip(id, cursor);
-			} catch {
-				/* graphics/text clips: timing handled by their engines */
-			}
+			// Text and SVG clips live in their engines (see removeSlide): moveClip
+			// does not find them, and the titles of a moved slide stayed behind.
+			if (!store.updateEngineClipTiming(id, { startTime: cursor })) void store.moveClip(id, cursor);
 		}
 		slides.push(s);
 		cursor += s.duration;
@@ -652,7 +679,7 @@ async function generateSvgForSlide(
 	mk: MkFn,
 ): Promise<ApplyResult> {
 	if (!spec) return mk(false, "No deck to edit yet.");
-	const slide = spec.slides.find((s) => s.index === op.index);
+	const slide = slideShownAs(spec, op.index);
 	if (!slide) return mk(false, `Slide ${op.index + 1} not found.`);
 	const svgTrackId = spec.tracks?.svg;
 	if (!svgTrackId) return mk(false, "This deck has no SVG layer; enable AI graphics first.");
@@ -671,12 +698,12 @@ async function generateSvgForSlide(
 	// Replace the existing slide SVG if present.
 	if (slide.svgClipId && store.getSVGClipById(slide.svgClipId)) {
 		store.updateSVGClip(slide.svgClipId, { svgContent: svgMarkup });
-		const next = patchSlide(spec, op.index, { svgConcept: op.concept });
+		const next = patchSlide(spec, slide.index, { svgConcept: op.concept });
 		return mk(true, `Updated slide ${op.index + 1} graphic.`, next);
 	}
 	const created = store.importSVG(svgMarkup, svgTrackId, slide.startTime, slide.duration);
 	if (!created) return mk(false, "Couldn't create the graphic.");
-	const next = patchSlide(spec, op.index, { svgClipId: created.id, svgConcept: op.concept });
+	const next = patchSlide(spec, slide.index, { svgClipId: created.id, svgConcept: op.concept });
 	return mk(true, `Added a graphic to slide ${op.index + 1}.`, next);
 }
 

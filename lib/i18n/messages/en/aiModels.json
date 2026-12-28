@@ -312,7 +312,9 @@
 		"loadedNow": "Loaded now: {model}. Loading this one replaces it once nothing is using it.",
 		"loadingModel": "Loading Model…",
 		"loadNamed": "Load {model}",
-		"loadModel": "Load Model"
+		"loadModel": "Load Model",
+		"yourModels": "Your models",
+		"ownFileGone": "The copy of its file is gone. Choose the file again in Settings → AI Models."
 	},
 	"status": {
 		"sources": {
@@ -478,5 +480,101 @@
 			"allowAgain": "Allow this model again"
 		},
 		"close": "Close"
+	},
+	"ownModels": {
+		"title": "Your own models",
+		"help": "Add a language model from Hugging Face, a direct link or a file on this computer. It has to be a GGUF file. The app checks it before anything is downloaded, then tries it on its own work for one to three minutes.",
+		"linkLabel": "Hugging Face page or link to a .gguf file",
+		"check": "Check",
+		"checking": "Checking…",
+		"or": "or",
+		"chooseFile": "Choose a file",
+		"version": "Version",
+		"seePage": "Open its page",
+		"noLicense": "No license stated",
+		"licenseYours": "You are responsible for following this model’s license.",
+		"downloadAndTest": "Download and test ({size})",
+		"addAndTest": "Add and test",
+		"copyNote": "A copy of the file ({size}) stays in this browser, because a web page cannot open your file again by itself.",
+		"cancel": "Cancel",
+		"notTested": "Not tested yet.",
+		"notDownloaded": "Not downloaded yet.",
+		"test": "Test",
+		"testAgain": "Test again",
+		"tryAgain": "Try again",
+		"chooseAgain": "Choose the file again",
+		"remove": "Remove",
+		"removeAsk": "Remove {model} and delete its file ({size})?",
+		"keep": "Keep",
+		"removing": "Removing…",
+		"inUse": "It was not removed: another tab is using it. Close that tab and try again.",
+		"useFor": "Use it for",
+		"passed": "Passed",
+		"usePassed": "Use it for everything it passed",
+		"passedNone": "It failed all four parts of the test. A larger model may do better.",
+		"directorMinutes": "{from, plural, =0 {A request to the AI Director takes a minute or less here.} other {A request to the AI Director takes about {from} to {to} minutes here, depending on how much is on the timeline.}}",
+		"jobs": {
+			"director": "AI Director",
+			"clips": "Clip ideas",
+			"posts": "Posts and scripts",
+			"drawing": "Drawings"
+		},
+		"stages": {
+			"copy": "Copying the file… {pct}%",
+			"download": "Downloading… {pct}%",
+			"load": "Loading the model…",
+			"wait": "Waiting for other AI work in this browser to finish…",
+			"test": "Testing: {job} (question {step} of {of})",
+			"stopping": "Stopping…"
+		},
+		"problems": {
+			"notALink": "That is not a link. Paste the address of a Hugging Face page or of a .gguf file.",
+			"notFound": "Nothing was found there. Check the address.",
+			"private": "This page needs a sign-in, or does not exist. Sign in there, download the .gguf file, then choose it here.",
+			"noGguf": "This page has no GGUF file, and only those run in the browser.",
+			"noGgufPages": "These pages have the same model as GGUF:",
+			"notGguf": "This is not a GGUF file.",
+			"part": "This file is only one part of a model (for reading pictures, an add-on or a word list). Choose the model’s main file.",
+			"other": "This model was made for searching or for sound. It cannot write.",
+			"blocked": "That site does not let other pages read its file. Download it, then choose it here.",
+			"offline": "There is no internet connection right now.",
+			"missingParts": "This model comes in {parts} files. Choose all of them together.",
+			"tooBig": "Without a graphics card, this browser runs models up to {size}. This one is larger.",
+			"known": "The app already has this one: {label}. Choose it in the lists on this page."
+		},
+		"warnings": {
+			"unknownFamily": "The app does not know this kind of model. It may not load.",
+			"memory": "It needs about {size} of memory, more than this browser usually gets. It may be slow or fail to load.",
+			"room": "There may not be enough storage left. It needs {size}.",
+			"small": "This is a small model. Small models often misunderstand what they are asked.",
+			"base": "It was not trained to follow instructions, so it will probably fail the test.",
+			"slow": "This browser cannot use a graphics card, so it will be slow.",
+			"readsLittle": "It reads at most {tokens, number} tokens at once, too few for the AI Director. The other jobs may still work.",
+			"nonCommercial": "Its license ({license}) may forbid commercial use."
+		},
+		"misses": {
+			"noAnswer": "Gave no usable answer",
+			"slow": "Took too long to answer",
+			"misread": "Misunderstood a simple request",
+			"wrongEdit": "Chose the wrong edit",
+			"repeats": "Repeated a step that was already done",
+			"readsLittle": "Cannot read enough at once",
+			"noClips": "Found no clip in a talk that has two",
+			"smallTalk": "Took small talk for a good moment",
+			"language": "Wrote in another language",
+			"chatter": "Left notes to itself in the text",
+			"invented": "Added a number nobody said",
+			"noDrawing": "Drew nothing that can be shown"
+		},
+		"failures": {
+			"room": "There is not enough storage left for this model. Free some space and try again.",
+			"notKept": "This browser does not keep models: it is a private window, or storage is switched off.",
+			"fileGone": "The copy of the file is gone from this browser. Choose the file again.",
+			"busy": "Another model is busy in this browser. Try again when it finishes.",
+			"offline": "There is no internet connection right now.",
+			"load": "It did not load: {message}",
+			"test": "It loaded, but gave an error instead of an answer: {message}"
+		},
+		"tested": "It passed {count} of the {of} parts of its test. Choose what it does in Settings → AI Models."
 	}
 }

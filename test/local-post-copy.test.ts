@@ -22,6 +22,10 @@ test("hashtags come from the words a text uses most, without filler words", () =
 	assert.deepEqual(hashtagsFrom("the and with your"), []);
 	assert.equal(titleHashtag("Hiring Your First Engineer"), "#HiringYourFirstEngineer");
 	assert.equal(titleHashtag("A title that is much too long to be a tag"), null);
+	// Accented letters stay: this title was posted as "#DucationFinanciRe".
+	assert.equal(titleHashtag("Éducation financière"), "#ÉducationFinancière");
+	assert.equal(titleHashtag("चाय की दुकान"), null);
+	assert.deepEqual(hashtagsFrom("La crème brûlée, une crème légère", 2), ["#crème", "#brûlée"]);
 });
 
 test("an idea's post: its title, its caption as the description, and hashtags", () => {

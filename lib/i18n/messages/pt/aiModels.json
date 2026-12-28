@@ -312,7 +312,9 @@
 		"loadedNow": "Carregado agora: {model}. Carregar este o substitui assim que nada estiver usando-o.",
 		"loadingModel": "Carregando modelo…",
 		"loadNamed": "Carregar {model}",
-		"loadModel": "Carregar modelo"
+		"loadModel": "Carregar modelo",
+		"yourModels": "Seus modelos",
+		"ownFileGone": "A cópia do arquivo dele não existe mais. Escolha o arquivo de novo em Configurações → Modelos de IA."
 	},
 	"status": {
 		"sources": {
@@ -478,5 +480,101 @@
 			"allowAgain": "Permitir este modelo de novo"
 		},
 		"close": "Fechar"
+	},
+	"ownModels": {
+		"title": "Seus próprios modelos",
+		"help": "Adicione um modelo de linguagem do Hugging Face, de um link direto ou de um arquivo deste computador. Precisa ser um arquivo GGUF. O app o verifica antes de baixar qualquer coisa e depois o testa no próprio trabalho por um a três minutos.",
+		"linkLabel": "Página do Hugging Face ou link para um arquivo .gguf",
+		"check": "Verificar",
+		"checking": "Verificando…",
+		"or": "ou",
+		"chooseFile": "Escolher um arquivo",
+		"version": "Versão",
+		"seePage": "Abrir a página dele",
+		"noLicense": "Licença não informada",
+		"licenseYours": "Cumprir a licença deste modelo é responsabilidade sua.",
+		"downloadAndTest": "Baixar e testar ({size})",
+		"addAndTest": "Adicionar e testar",
+		"copyNote": "Uma cópia do arquivo ({size}) fica neste navegador, porque uma página da web não consegue abrir seu arquivo de novo sozinha.",
+		"cancel": "Cancelar",
+		"notTested": "Ainda não testado.",
+		"notDownloaded": "Ainda não baixado.",
+		"test": "Testar",
+		"testAgain": "Testar de novo",
+		"tryAgain": "Tentar de novo",
+		"chooseAgain": "Escolher o arquivo de novo",
+		"remove": "Remover",
+		"removeAsk": "Remover {model} e apagar o arquivo dele ({size})?",
+		"keep": "Manter",
+		"removing": "Removendo…",
+		"inUse": "Não foi removido: outra aba está usando o modelo. Feche essa aba e tente de novo.",
+		"useFor": "Usar para",
+		"passed": "Aprovado",
+		"usePassed": "Usar para tudo em que foi aprovado",
+		"passedNone": "Ele falhou nas quatro partes do teste. Um modelo maior pode se sair melhor.",
+		"directorMinutes": "{from, plural, =0 {Um pedido ao Diretor de IA leva aqui um minuto ou menos.} other {Um pedido ao Diretor de IA leva aqui cerca de {from} a {to} minutos, dependendo de quanto há na linha do tempo.}}",
+		"jobs": {
+			"director": "Diretor de IA",
+			"clips": "Ideias de clipes",
+			"posts": "Posts e roteiros",
+			"drawing": "Desenhos"
+		},
+		"stages": {
+			"copy": "Copiando o arquivo… {pct}%",
+			"download": "Baixando… {pct}%",
+			"load": "Carregando o modelo…",
+			"wait": "Aguardando outro trabalho de IA terminar neste navegador…",
+			"test": "Testando: {job} (pergunta {step} de {of})",
+			"stopping": "Parando…"
+		},
+		"problems": {
+			"notALink": "Isso não é um link. Cole o endereço de uma página do Hugging Face ou de um arquivo .gguf.",
+			"notFound": "Nada foi encontrado lá. Confira o endereço.",
+			"private": "Esta página pede login ou não existe. Entre lá, baixe o arquivo .gguf e escolha-o aqui.",
+			"noGguf": "Esta página não tem nenhum arquivo GGUF, e só eles funcionam no navegador.",
+			"noGgufPages": "Estas páginas têm o mesmo modelo em GGUF:",
+			"notGguf": "Este não é um arquivo GGUF.",
+			"part": "Este arquivo é só uma parte de um modelo (para ler imagens, um complemento ou uma lista de palavras). Escolha o arquivo principal do modelo.",
+			"other": "Este modelo foi feito para busca ou para som. Ele não sabe escrever.",
+			"blocked": "Esse site não deixa outras páginas lerem o arquivo. Baixe-o e escolha-o aqui.",
+			"offline": "Não há conexão com a internet no momento.",
+			"missingParts": "Este modelo vem em {parts} arquivos. Escolha todos de uma vez.",
+			"tooBig": "Sem placa de vídeo, este navegador roda modelos de até {size}. Este é maior.",
+			"known": "O app já tem este: {label}. Escolha-o nas listas desta página."
+		},
+		"warnings": {
+			"unknownFamily": "O app não conhece este tipo de modelo. Talvez ele não carregue.",
+			"memory": "Ele precisa de cerca de {size} de memória, mais do que este navegador costuma conseguir. Pode ficar lento ou não carregar.",
+			"room": "Talvez não haja espaço suficiente. São necessários {size}.",
+			"small": "É um modelo pequeno. Modelos pequenos costumam entender errado o que se pede.",
+			"base": "Ele não foi treinado para seguir instruções, então provavelmente vai falhar no teste.",
+			"slow": "Este navegador não pode usar uma placa de vídeo, então ele ficará lento.",
+			"readsLittle": "Ele lê no máximo {tokens, number} tokens de uma vez, pouco para o Diretor de IA. As outras tarefas ainda podem funcionar.",
+			"nonCommercial": "A licença dele ({license}) pode proibir o uso comercial."
+		},
+		"misses": {
+			"noAnswer": "Não deu uma resposta útil",
+			"slow": "Demorou demais para responder",
+			"misread": "Entendeu errado um pedido simples",
+			"wrongEdit": "Escolheu a edição errada",
+			"repeats": "Repetiu uma etapa já concluída",
+			"readsLittle": "Não consegue ler o suficiente de uma vez",
+			"noClips": "Não achou nenhum clipe em uma conversa que tem dois",
+			"smallTalk": "Tomou conversa fiada por um bom momento",
+			"language": "Escreveu em outro idioma",
+			"chatter": "Deixou anotações para si mesmo no texto",
+			"invented": "Acrescentou um número que ninguém disse",
+			"noDrawing": "Não desenhou nada que possa ser mostrado"
+		},
+		"failures": {
+			"room": "Não há espaço suficiente para este modelo. Libere espaço e tente de novo.",
+			"notKept": "Este navegador não guarda modelos: é uma janela privada ou o armazenamento está desativado.",
+			"fileGone": "A cópia do arquivo não está mais neste navegador. Escolha o arquivo de novo.",
+			"busy": "Outro modelo está ocupado neste navegador. Tente de novo quando terminar.",
+			"offline": "Não há conexão com a internet no momento.",
+			"load": "Não carregou: {message}",
+			"test": "Carregou, mas deu um erro em vez de uma resposta: {message}"
+		},
+		"tested": "Foi aprovado em {count} das {of} partes do teste. Escolha para que ele serve em Configurações → Modelos de IA."
 	}
 }

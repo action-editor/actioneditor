@@ -17,6 +17,7 @@
 			"!.nitro-desktop",
 			"!.tanstack",
 			"!src/routeTree.gen.ts",
+			"!.tmp",
 			"!.artifact",
 			"!.artifact-assets",
 			"!.artifact-vite",

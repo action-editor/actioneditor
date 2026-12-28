@@ -23,6 +23,7 @@ AI that runs in the user's own browser tab. This folder decides whether a model 
 - `heavy-job-order.ts`: sets the order of plan → images → narration → captions → export for a topic video.
 - `llm-session.ts`: the only way to get the browser LLM. `preload.ts` warms that model up.
 - `download-consent.ts`, `model-downloads.ts`, `speech-download.ts`, `model-storage.ts`, `cache-tools.ts`: ask before downloading, track sizes, check whether files are already present, and clear caches.
+- `own-model-check.ts`, `own-model-file.ts`, `own-model-run.ts`, `own-model-test.ts`, `own-model-test-texts.ts`: "Your own models" (Settings → AI Models). They look at a pasted link or a chosen GGUF file before a download, copy a file into the engine's storage, load the model and put the quality test to it. The list itself, and which jobs a model is offered for, is `lib/llm/backends/own-models.ts`; the card is `OwnModels.tsx` beside the other UI.
 - `browser-ai-preference.ts`, `account-route-fields.ts`, `local-prefs.ts`, `run-on.ts`, `local-media-gate.ts`, `device-refused.ts`: the preference, the account-wide route fields, the "Run on" choice, and what happens when this device cannot run a model.
 - `ai-window.ts` (the tab's side), `ai-window-host.ts` (the window's side), `ai-window-protocol.ts` (the wire format).
 - `realm-sync.ts` (ledger totals between realms) and `work-share.ts` (the work list shared by every tab). Both use BroadcastChannel.
@@ -49,6 +50,7 @@ All of these files are in the `test:unit` chain in `package.json`. The chain is 
 - AI window: `browser-ai-ai-window`.
 - Preference and routing: `browser-ai-preference`, `run-on-choice`, `where-work-runs`, `device-capability-routing`, `local-ai-fit`.
 - Downloads: `download-consent`, `declined-download-retry`.
+- A person's own models: `own-models`.
 - Wiring: `browser-ai-surface` is a source-level check that the pieces are mounted where expected.
 
 Every name above is `test/<name>.test.ts`. Tests reset state with `_resetManagerForTests()` and the other `_…ForTests` helpers in `model-manager.ts`.
@@ -63,5 +65,9 @@ Every name above is `test/<name>.test.ts`. Tests reset state with `_resetManager
 - `work-share.ts` never echoes a peer. It replies only to a hello or a ping, which avoids the report storm `realm-sync.ts` once had.
 - BroadcastChannel, Web Locks and storage are partitioned by top-level site. The AI window therefore never appears in `realm-sync.ts`, and its figures arrive over postMessage instead (`ai-window-protocol.ts`, `realm-sync.ts`). `openAiWindow` must run inside a user gesture (`ai-window.ts`).
 - Background and hidden-page loads use download mode `"never"`. A model that is not downloaded yet is never fetched without the person saying yes (`llm-session.ts`, `download-consent.ts`, `preload.ts`).
+- A person's own model (`own-…` id) is known in one browser only. `getModelById` returns nothing for it on our server and on another computer, so keep the id there and never replace it (`browser-ai-preference.ts`). Nothing falls back from it or to it, and only its test or the person says which jobs it does, not its size (`own-models.ts`).
+- The site of a pasted model link is asked from the browser, never from our server, and without the person's cookies (`own-model-check.ts`).
+- No own model is refused for its license: the file goes from its site to the person's browser and we neither host nor suggest it, so `third-party/restricted-models.json` is not asked. The card shows the license or that there is none, warns when it looks non-commercial, and says that following it is the person's part. Keep that true: never load an own model on one of our machines or through `/api/model-proxy`, and add none to the catalog without the checks in `docs/third-party-licenses.md`.
+- The quality test (`own-model-test.ts`) asks the app's own questions: the Director's come from `lib/ai-director/step-questions.ts` and `intent.ts`, the clip question from `lib/ai-director/clip-board.ts`. After changing one, run `scripts/model-compare/` again (suite `own`): Qwen 3.5 4B and 9B and Gemma 4 E4B passed all of it in all eight languages, and have to again. A changed clip question also needs the suites `clips` and `hindi`, the whole search in a whole talk. Models take the example in it for a first clip and go on after it, so one that did better in the test's short talk lost good moments there.
 - `device-probe.ts` holds the WebGPU adapter, never a device. The libraries own their devices.
 - Pictures are never made in the tab. SD-Turbo was removed on 2026-11-21 (`local-media-gate.ts`, `cache-tools.ts`).

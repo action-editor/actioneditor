@@ -133,6 +133,11 @@ export interface DeviceCapabilities {
 	budgetBytes?: number;
 	/** Bytes of the LLM this tab has ready, when one is. */
 	llmBytes?: number;
+	/**
+	 * The ready LLM is one the person added themselves (lib/llm/backends/own-models.ts),
+	 * and whether it may write posts there: its record is in that browser only.
+	 */
+	llmWrites?: boolean;
 	/** The layered RAM estimate (lib/browser-ai/ram-estimate.ts), bytes. */
 	ramEstimateBytes?: number;
 	pressure?: "ok" | "elevated" | "critical";
@@ -518,6 +523,7 @@ export function parseCapabilities(value: unknown): DeviceCapabilities | null {
 	if (typeof raw.sessionSaved === "boolean") out.sessionSaved = raw.sessionSaved;
 	if (typeof raw.unsaved === "boolean") out.unsaved = raw.unsaved;
 	if (typeof raw.visible === "boolean") out.visible = raw.visible;
+	if (typeof raw.llmWrites === "boolean") out.llmWrites = raw.llmWrites;
 	if (typeof raw.heldTemplateId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(raw.heldTemplateId)) {
 		out.heldTemplateId = raw.heldTemplateId;
 	}

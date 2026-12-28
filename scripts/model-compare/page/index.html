@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model comparison</title>
+<style>
+	:root { color-scheme: light dark; --ink: light-dark(#14181f, #e9edf3); --quiet: light-dark(#5b6573, #9aa5b4); --line: light-dark(#d9dee6, #2c3440); --paper: light-dark(#fff, #12161c); --good: light-dark(#17794a, #57cf93); --bad: light-dark(#b3372f, #ff8f84); --bar: light-dark(#2f6fde, #7aa7ff); }
+	* { box-sizing: border-box; }
+	body { margin: 0; padding: 32px clamp(16px, 5vw, 64px); font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+	h1 { font-size: 22px; margin: 0 0 4px; }
+	p { margin: 0 0 16px; color: var(--quiet); max-width: 70ch; }
+	#now { font-size: 18px; color: var(--ink); min-height: 1.5em; }
+	progress { width: 100%; height: 10px; accent-color: var(--bar); }
+	table { border-collapse: collapse; width: 100%; margin-top: 24px; font-variant-numeric: tabular-nums; }
+	th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+	th { font-weight: 600; color: var(--quiet); font-size: 14px; }
+	.pass { color: var(--good); } .miss { color: var(--bad); }
+	pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.45 ui-monospace, monospace; color: var(--quiet); max-height: 12em; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>Model comparison</h1>
+<p>Runs the app's own Director, clip and social prompts on one local model after another. Everything stays in this tab: the editor here is a simulation, and nothing is posted or saved to an account. Leave the tab open and in front while it runs.</p>
+<p id="now" role="status">Starting…</p>
+<p id="ahead"></p>
+<progress id="bar" value="0" max="1" aria-label="Progress of the whole run"></progress>
+<table>
+	<thead><tr><th scope="col">Model</th><th scope="col">Director</th><th scope="col">Clips</th><th scope="col">Social copy</th><th scope="col">Hindi</th><th scope="col">Writes</th></tr></thead>
+	<tbody id="rows"></tbody>
+</table>
+<pre id="log" aria-label="Last answers"></pre>
+<script type="module" src="/page/entry.js"></script>
+</body>
+</html>

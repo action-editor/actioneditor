@@ -252,10 +252,16 @@ test("a model let go of while it loads ends the load: nobody waits for it for ev
 	await settled();
 	void backend.dispose();
 	await settled();
-	assert.match(load.now, /^failed: .*before the model had loaded/);
+	assert.equal(load.now, "failed: The model was unloaded while it was loading.");
 	t.mock.timers.tick(SECOND);
 	await settled();
 	assert.ok(PlayedWorker.last.ended);
+
+	// The same before there is a worker to end: none is started, or it would load a model nobody holds.
+	const early = follow(backend.initialize("qwen3-vl-2b").then(() => "it"));
+	void backend.dispose();
+	await settled();
+	assert.deepEqual([early.now, PlayedWorker.all.length], ["failed: The model was unloaded while it was loading.", 1]);
 });
 
 test("a cancel while the model is loaded again ends the question, and the model is there for the others", async (t) => {

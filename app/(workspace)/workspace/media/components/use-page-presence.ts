@@ -23,6 +23,8 @@ import { getEditorHost } from "@/packages/editor-host";
 import { getPersistentDeviceId } from "@/lib/device/persistent-id";
 import { getDeviceActivity, subscribeDeviceActivity } from "@/lib/device/activity";
 import { isMobileBrowser } from "@/lib/device/mobile";
+import { socialBrowserModelOk } from "@/lib/llm/backends/model-catalog";
+import { isOwnModelId } from "@/lib/llm/backends/own-models";
 import { visibleEditorOpen } from "@/lib/mcp/visible-editor";
 import {
 	heldSessionSavedHere,
@@ -107,6 +109,9 @@ function liveAiCapabilities(): Record<string, unknown> {
 		if (snap.budget) out.budgetBytes = snap.budget.ramBytes;
 		const llm = snap.entries.find((e) => e.family === "llm" && e.state === "ready");
 		if (llm) out.llmBytes = llm.ramBytes + llm.vramBytes;
+		// A model the person added is known in this browser only, so the tab says what the server cannot look up.
+		const own = llm?.variant?.split(":")[1];
+		if (isOwnModelId(own)) out.llmWrites = socialBrowserModelOk(own);
 		// The isolated AI window (lib/browser-ai/ai-window.ts): threads and
 		// measured memory for language work while it is connected.
 		out.isolated = (globalThis as unknown as { crossOriginIsolated?: boolean }).crossOriginIsolated === true;

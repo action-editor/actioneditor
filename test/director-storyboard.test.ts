@@ -158,10 +158,10 @@ test("a patch reorders, rewrites, re-formats, adds, removes, and resizes a story
 	const patch = validatePatch({
 		ops: [
 			{ op: "reorder", index: 3, to: 1 },
-			{ op: "rewrite", index: 2, title: "One!", spoken: "Longer words." },
-			{ op: "set_format", index: 3, format: "quote" },
+			{ op: "rewrite", index: 1, title: "One!", spoken: "Longer words." },
+			{ op: "set_format", index: 2, format: "quote" },
 			{ op: "add", title: "Next step", cta: "Join free", format: "cta" },
-			{ op: "set_media", index: 1, videoFrom: "ai", videoPrompt: "a drone shot" },
+			{ op: "set_media", index: 3, videoFrom: "ai", videoPrompt: "a drone shot" },
 			{ op: "remove", index: 9 },
 			{ op: "set_length", seconds: 45 },
 		],
@@ -186,6 +186,33 @@ test("a patch reorders, rewrites, re-formats, adds, removes, and resizes a story
 	assert.equal(slides[0]?.title, "One");
 	const built = slidePlanScenes(out.slides);
 	assert.equal(built.scenes.at(-1)?.kind, "cta");
+});
+
+test("a slide's number stays the one it was shown with through a whole patch", () => {
+	const slides: SlidePlanItem[] = ["Hook", "Quote", "Stat", "List", "Ask"].map((title) => ({ format: "bullets", title, lines: [title] }));
+	const after = (...ops: Array<Record<string, unknown>>) => {
+		const out = applyPatch(slides, validatePatch({ ops }));
+		return { order: out.slides.map((s) => s.title).join(" "), skipped: out.skipped };
+	};
+	const remove = (index: number) => ({ op: "remove", index });
+	const move = (index: number, to: number) => ({ op: "reorder", index, to });
+
+	// Drop the quote and move the stat slide to the front. This moved the list.
+	assert.equal(after(remove(2), move(3, 1)).order, "Stat Hook List Ask");
+	assert.equal(after(move(3, 1), remove(2)).order, "Stat Hook List Ask", "in either order");
+	assert.equal(after(remove(1), remove(2)).order, "Stat List Ask");
+	assert.equal(after(remove(2), { op: "rewrite", index: 4, title: "What you get" }).order, "Hook Stat What you get Ask");
+	// Moves: a swap, two places at once, and the end.
+	assert.equal(after(move(2, 4), move(4, 2)).order, "Hook List Stat Quote Ask");
+	assert.equal(after(move(4, 2), move(1, 3)).order, "Quote List Hook Stat Ask");
+	assert.equal(after(remove(2), move(1, 5)).order, "Stat List Ask Hook");
+	assert.equal(after(remove(2), move(5, 4)).order, "Hook Stat Ask List");
+	// New slides stand before the slide named, in the order they were asked for, and at the end without one.
+	assert.equal(after({ op: "add", index: 3, title: "A" }, { op: "add", index: 3, title: "B" }, remove(3)).order, "Hook Quote A B List Ask");
+	assert.equal(after(move(5, 1), { op: "add", index: 3, title: "A" }).order, "Ask Hook Quote A Stat List");
+	// A slide added at the end takes the next number, so a later step can name it.
+	assert.equal(after({ op: "add", title: "A" }, { op: "rewrite", index: 6, title: "B" }).order, "Hook Quote Stat List Ask B");
+	assert.deepEqual(after(remove(2), remove(2)), { order: "Hook Stat List Ask", skipped: ["remove: slide 2 was removed"] });
 });
 
 // ─── Clip board ──────────────────────────────────────────────────────────────
@@ -310,6 +337,11 @@ test("the pick prompt shows the board and the one-call score fills every field",
 	assert.match(prompt, /BRIEF:\nSay FOLDHOME/);
 	assert.match(prompt, /ALREADY CLIPPED.*0:00-0:03/);
 	assert.match(prompt, /"fromLine":1/);
+	const example = (more: Partial<Parameters<typeof buildClipPickPrompt>[0]> = {}) =>
+		buildClipPickPrompt({ window: { lines, first: 41, last: 100 }, minSec: 8, maxSec: 60, maxClips: 3, ...more }).match(/"fromLine":(\d+),"toLine":(\d+)/)?.slice(1).map(Number);
+	assert.deepEqual(example(), [41, 44], "the window's first lines: models go on after the example and leave out what is before it");
+	assert.deepEqual(example({ window: { lines, first: 5, last: 6 } }), [5, 6]);
+	assert.deepEqual(example({ exampleLine: 60 }), [60, 63]);
 	assert.doesNotMatch(JSON.stringify(CLIP_SCORE_SCHEMA), /"(maxLength|minLength|pattern)":/);
 	const score = validateClipScore({ title: '"Why the house wins"', reason: "Clear payoff", hook_quality: 11, completeness: "8", engagement: 6, suggested_platform: "TikTok" });
 	assert.equal(score.title, "Why the house wins");
@@ -694,6 +726,67 @@ test("the editor interpreter maps patch steps onto deck ops and leaves styling t
 		{ op: "edit_slide_text", index: 1, heading: "Liquidity pools", body: "You are the house\nFees flow to you" },
 		{ op: "add_slide", heading: "Risks", body: "Impermanent loss" },
 	]);
+});
+
+test("several changes to the open deck land on the slides the user saw", async () => {
+	const { commitPendingClipHistory, useProjectStore } = await import("../packages/actioneditor-editor/stores/project-store");
+	const { executeOps, readDeckSpec } = await import("../lib/ai-director/ops");
+	const { mergeExtensionBlocksIntoProject } = await import("../lib/editor/ext-sync");
+	const track = { id: "deck-titles", type: "text", name: "Titles", clips: [], transitions: [], locked: false, hidden: false, muted: false, solo: false };
+	const project = useProjectStore.getState().project;
+	useProjectStore.setState({ project: { ...project, timeline: { ...project.timeline, tracks: [track] } } as never });
+
+	/** A deck of these titles, 2 s each, then what `ops` leave of it. */
+	const after = async (...ops: Parameters<typeof executeOps>[0]) => {
+		const slides = ["Hook", "Quote", "Stat", "List", "Ask"].map((heading, index) => {
+			const clip = useProjectStore.getState().createTextClip("deck-titles", index * 2, heading, 2);
+			assert.ok(clip, "a title on the timeline");
+			return { index, kind: "content" as const, heading, body: "", startTime: index * 2, duration: 2, headingClipId: clip.id };
+		});
+		const live = useProjectStore.getState().project;
+		mergeExtensionBlocksIntoProject(live as never, {
+			deckSpec: { topic: "Deck", themeId: "dark", tracks: { heading: "deck-titles" }, slides },
+		});
+		useProjectStore.setState({ project: { ...live } });
+		const done = await executeOps(ops, { context: {} as never });
+		const deck = readDeckSpec();
+		assert.ok(deck);
+		assert.equal(JSON.stringify(deck).includes("shown"), false, "the numbers kept for this message are not saved");
+		assert.deepEqual(deck.slides.map((s) => s.index), deck.slides.map((_, i) => i));
+		const onTimeline = deck.slides.map((s) => {
+			const title = useProjectStore.getState().getTextClip(s.headingClipId ?? "");
+			assert.equal(title?.startTime, s.startTime, `${s.heading} starts where its slide does`);
+			return title?.text;
+		});
+		assert.deepEqual(onTimeline, deck.slides.map((s) => s.heading));
+		return { order: onTimeline.join(" "), said: done.summary };
+	};
+
+	const removeThenMove = await after({ op: "remove_slide", index: 1 }, { op: "move_slide", index: 2, to: 0 });
+	assert.equal(removeThenMove.order, "Stat Hook List Ask");
+	// The reply names the slide by the number the user used for it.
+	const moveThenEdit = await after({ op: "move_slide", index: 2, to: 0 }, { op: "edit_slide_text", index: 1, heading: "Quoted" });
+	assert.equal(moveThenEdit.order, "Stat Hook Quoted List Ask");
+	assert.match(moveThenEdit.said, /Updated slide 2 text/);
+	const swap = await after({ op: "move_slide", index: 1, to: 3 }, { op: "move_slide", index: 3, to: 1 });
+	assert.equal(swap.order, "Hook List Stat Quote Ask");
+	const replaced = await after({ op: "remove_slide", index: 1 }, { op: "add_slide", at: 1, heading: "New" }, { op: "remove_slide", index: 4 });
+	assert.equal(replaced.order, "Hook New Stat List");
+	assert.equal((await after({ op: "reorder_slides", order: [2, 0, 1] })).order, "Stat Hook Quote List Ask");
+
+	// "Undo this" takes back the message, and not the edit the user made before it.
+	const titles = () => useProjectStore.getState().getAllTextClips().map((c) => `${c.text} ${c.startTime}`);
+	const own = useProjectStore.getState().createTextClip("deck-titles", 20, "Mine", 2);
+	useProjectStore.getState().updateTextContent(own?.id ?? "", "Mine, edited");
+	await after();
+	commitPendingClipHistory();
+	const before = titles();
+	const done = await executeOps([{ op: "remove_slide", index: 1 }, { op: "move_slide", index: 3, to: 0 }, { op: "edit_slide_text", index: 2, heading: "New" }], { context: {} as never });
+	assert.notDeepEqual(titles(), before);
+	assert.equal(done.undoSteps, 1);
+	await useProjectStore.getState().undo();
+	assert.deepEqual([...titles()].sort(), [...before].sort());
+	assert.ok(titles().includes("Mine, edited 20"));
 });
 
 test("a browser model picks from the allow-list and tool schemas lose what decoders reject", () => {

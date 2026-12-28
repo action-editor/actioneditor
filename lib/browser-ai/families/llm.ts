@@ -13,6 +13,7 @@ import { BrowserLLMEngine } from "../../llm/engine";
 import { desktopLlm } from "../../llm/backends/desktop-llama-backend";
 import { machineLlama } from "../../llm/backends/machine-llama-backend";
 import { getModelById } from "../../llm/backends/model-catalog";
+import { isOwnModelId } from "../../llm/backends/own-models";
 import { SharedModelBackend } from "../../llm/backends/shared-backend";
 import { isBuiltinLLMBackendId, isPluginLLMBackendId } from "../../llm/backends/registry";
 import type { CompletionOptions, LLMBackendId, LLMBackendRef } from "../../llm/backends/types";
@@ -130,7 +131,7 @@ export const llmFamily: FamilySpec = {
 			if (!parsed || parsed.backendId === "remote" || claudePlan()) return false;
 			// A registered backend answers from its own place; each tab asks it itself.
 			if (parsed.backendId && !isBuiltinLLMBackendId(parsed.backendId)) return false;
-			return !((parsed.backendId ?? "wllama") === "wllama" && (desktopLlm() || machineLlama()));
+			return !((parsed.backendId ?? "wllama") === "wllama" && (desktopLlm() || machineLlama()) && !isOwnModelId(parsed.modelId));
 		},
 		attachRemote: (variant, remote) => {
 			const parsed = parseLlmVariant(variant);

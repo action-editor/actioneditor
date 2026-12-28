@@ -25,6 +25,7 @@ const LOCAL_WORK_KEYS: Record<string, string> = {
 	"Indexing video": "indexingVideo",
 	"Voice dictation": "voiceDictation",
 	"AI Director": "aiDirector",
+	"Testing a model": "modelTest",
 };
 
 /** Server error strings shown under a job (keys under workProgress.errors). */

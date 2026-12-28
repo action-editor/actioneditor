@@ -10,7 +10,8 @@
 		"declined": "{label}未下载，因此没有加载。",
 		"declinedSized": "{label}未下载（约 {size}），因此没有加载。",
 		"notHere": "{label}尚未下载到此浏览器。",
-		"notHereSized": "{label}尚未下载到此浏览器（约 {size}）。"
+		"notHereSized": "{label}尚未下载到此浏览器（约 {size}）。",
+		"fileGone": "{label}是从文件添加的，其副本已不在此浏览器中。请在 设置 → AI 模型 中重新选择该文件。"
 	},
 	"labels": {
 		"whisper": "Whisper 语音模型",

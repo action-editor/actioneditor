@@ -56,9 +56,25 @@ export async function hasRoomFor(bytes: number): Promise<boolean | null> {
 	return r.quotaBytes - r.usageBytes >= bytes * 1.1;
 }
 
+// ─── The model caches were cleared ───────────────────────────────────────────
+
+const clearedListeners = new Set<() => void>();
+
+/** Hear when this page cleared the model caches: what a list knew of downloaded files is old then. */
+export function onModelFilesCleared(fn: () => void): () => void {
+	clearedListeners.add(fn);
+	return () => {
+		clearedListeners.delete(fn);
+	};
+}
+
+export function tellModelFilesCleared(): void {
+	for (const fn of [...clearedListeners]) fn();
+}
+
 // ─── Are a model's files already on this device? ─────────────────────────────
 
-async function sha1Hex(text: string): Promise<string | null> {
+export async function sha1Hex(text: string): Promise<string | null> {
 	try {
 		if (typeof crypto === "undefined" || !crypto.subtle) return null;
 		const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));

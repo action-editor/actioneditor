@@ -27,6 +27,8 @@ let nextRequestId = 1;
 /** How often a model that owes something is looked at. */
 const LOOK_EVERY_MS = 5_000;
 
+const UNLOADED = "The model was unloaded while it was loading.";
+
 /** What the worker is told to load, kept for the day it has to load it again. */
 interface LoadOrder {
 	modelId: string;
@@ -73,6 +75,8 @@ export class WllamaBackend implements LLMBackend {
 	private order: LoadOrder | null = null;
 	/** A load under way: `end` settles it when the worker is taken from under it. */
 	private loading: { done: Promise<void>; end: (err: Error) => void } | null = null;
+	/** Counts the unloads: a load that sees it move before its worker is up goes no further. */
+	private unloads = 0;
 	/**
 	 * Rejectors for in-flight completions, in the order the worker takes them.
 	 * Terminating the worker would otherwise leave their promises pending
@@ -130,6 +134,7 @@ export class WllamaBackend implements LLMBackend {
 		if (this.worker && this.order?.modelId === modelId) return;
 
 		// Clean up previous worker
+		const unloads = this.unloads + 1;
 		await this.dispose();
 
 		onProgress?.(0, "Starting inference worker…");
@@ -223,11 +228,18 @@ export class WllamaBackend implements LLMBackend {
 				config: {
 					n_ctx: contextSize,
 					n_gpu_layers: hasWebGPU ? 99 : 0,
+					// llama.cpp's WebGPU code gives up when one piece of a prompt takes
+					// over 30 seconds to read. In pieces of 512 tokens any long prompt broke
+					// a model read at under 17 tokens a second; in pieces of 128 it is under
+					// 5, for 3 to 7% of the speed. Measured on text only: a picture model
+					// reads its pictures in the same pieces and keeps the default.
+					...(hasWebGPU && !modelEntry?.mmprojUrl ? { n_batch: 128 } : {}),
 					compat,
 					...mobileMemoryConfig,
 				},
 			},
 		};
+		if (unloads !== this.unloads) throw new Error(UNLOADED);
 		for (let tries = 0; ; ) {
 			try {
 				await this.load(order, onProgress, signal);
@@ -472,6 +484,7 @@ export class WllamaBackend implements LLMBackend {
 
 				if (e.data.type === "result") {
 					settle();
+					if (e.data.timings) options?.onTimings?.(e.data.timings);
 					resolve(e.data.content);
 				} else if (e.data.type === "error") {
 					const message = String(e.data.message);
@@ -522,10 +535,11 @@ export class WllamaBackend implements LLMBackend {
 	}
 
 	async dispose(): Promise<void> {
+		this.unloads++;
 		this.order = null;
 		const worker = this.worker;
 		this.worker = null;
-		this.loading?.end(new Error("wllama: worker disposed before the model had loaded"));
+		this.loading?.end(new Error(UNLOADED));
 		if (worker) {
 			try {
 				worker.postMessage({ type: "dispose" });

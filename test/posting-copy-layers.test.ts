@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { copyIsCurrent, readCopy, resolveCopy, setLayer, staleAgainstGeneral, writeCopy, type PostCopy } from "../lib/posting/copy";
+import { copyIsCurrent, readCopy, resolveCopy, setLayer, staleAgainstGeneral, toTagList, writeCopy, type PostCopy } from "../lib/posting/copy";
 import { platformInfo, platformLimits } from "../lib/posting/platforms";
 import { resolvePost } from "../lib/posting/resolve-post";
 
@@ -29,6 +29,15 @@ test("a layer with its own text replaces the whole block above, hashtags include
 	assert.equal(r.caption, "Only mine");
 	assert.deepEqual(r.hashtags, [], "General's hashtags do not leak into a customized account");
 	assert.equal(r.title, "General title", "an empty title still falls through: only some platforms show one");
+});
+
+test("saving a hashtag keeps its letters in every script", () => {
+	// Typed in the review card, or handed over as a list.
+	assert.deepEqual(toTagList("#रोटी #बचत"), ["रोटी", "बचत"]);
+	assert.deepEqual(toTagList(["शेष रोटी", "#रोटी", "रोटी"]), ["शेषरोटी", "रोटी"]);
+	assert.deepEqual(toTagList("#パン、#学生"), ["パン", "学生"]);
+	assert.deepEqual(toTagList(["#面包，#学生", "massive industry"]), ["面包", "学生", "massiveindustry"]);
+	assert.deepEqual(toTagList(null), []);
 });
 
 test("settings merge platform then account; text stays a block", () => {

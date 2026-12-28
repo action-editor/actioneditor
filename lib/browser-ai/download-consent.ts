@@ -21,11 +21,16 @@
  * (forgetDownloadDeclines) always asks. The question itself is drawn by
  * ModelDownloadConsent, which BrowserAiBoot mounts; with nothing mounted to
  * draw it, the browser's own confirm box asks.
+ *
+ * A model a person added from a file (`fromFile`, own-model-file.ts) has no
+ * download to agree to: its copy is in this browser, or only the person can
+ * bring the file back, and the error says that instead of asking.
  */
 
 import { claudePlan } from "@/lib/llm/backends/claude-plan-backend";
 import { machineLlm } from "../desktop/machine-programs";
 import { getModelById, type ModelEntry, parseModelSizeMb } from "../llm/backends/model-catalog";
+import { isOwnFileUrl } from "../llm/backends/own-models";
 import { isBuiltinLLMBackendId } from "../llm/backends/registry";
 import type { LLMBackendId, LLMBackendRef } from "../llm/backends/types";
 import { isGgufCached, isLlmCached } from "./model-storage";
@@ -50,6 +55,8 @@ export interface DownloadTarget {
 	downloadBytes: number | null;
 	/** Memory while it runs, weights and working space together. */
 	memoryBytes: number | null;
+	/** Copied in from the person's own file: there is no address to download it from. */
+	fromFile?: boolean;
 	/** True when the weights are here already; null when this browser cannot tell. */
 	present: () => Promise<boolean | null>;
 }
@@ -126,17 +133,18 @@ export function modelPurposeText(purpose: string): string {
 }
 
 /**
- * The model was not loaded because it is not downloaded: the person said no
- * (`declined`), or nobody was asked (background work, a hidden page).
+ * The model was not loaded because it is not here: the person said no to the
+ * download (`declined`), nobody was asked (background work, a hidden page), or
+ * it came from a file whose copy is gone (`fromFile`).
  */
 export class DownloadConsentError extends Error {
 	override readonly name = "DownloadConsentError";
 	readonly declined: boolean;
 	readonly label: string;
 	readonly downloadBytes: number | null;
-	constructor(target: Pick<DownloadTarget, "label" | "downloadBytes">, declined: boolean) {
-		const size = sizeWords(target.downloadBytes);
-		const key = `download.${declined ? "declined" : "notHere"}${size ? "Sized" : ""}`;
+	constructor(target: Pick<DownloadTarget, "label" | "downloadBytes" | "fromFile">, declined: boolean) {
+		const size = target.fromFile ? null : sizeWords(target.downloadBytes);
+		const key = target.fromFile ? "download.fileGone" : `download.${declined ? "declined" : "notHere"}${size ? "Sized" : ""}`;
 		super(browserAiText(key, { label: modelLabelText(target.label), ...(size ? { size } : {}) }));
 		this.declined = declined;
 		this.label = target.label;
@@ -144,10 +152,10 @@ export class DownloadConsentError extends Error {
 	}
 }
 
-/** The two sentences a DownloadConsentError says, matched when only the words crossed (another tab's answer). */
+/** The sentences a DownloadConsentError says, matched when only the words crossed (another tab's answer). */
 const wordsIn = (...keys: string[]) => keys.flatMap((key) => pageTextInEveryLocale("browserAi", key)).map(messagePattern);
 const DECLINED_WORDS = wordsIn("download.declined", "download.declinedSized");
-const NOT_HERE_WORDS = wordsIn("download.notHere", "download.notHereSized");
+const NOT_HERE_WORDS = wordsIn("download.notHere", "download.notHereSized", "download.fileGone");
 const saysAny = (patterns: RegExp[], message: string) => patterns.some((re) => re.test(message));
 
 /**
@@ -433,7 +441,8 @@ function waitForAnswer(
 }
 
 async function isPresent(target: DownloadTarget): Promise<boolean> {
-	const at = presentAt.get(target.key);
+	// A cleared cache takes a file's copy for good, so that one is looked at every time.
+	const at = target.fromFile ? undefined : presentAt.get(target.key);
 	if (at !== undefined && deps.now() - at < PRESENT_MEMO_MS) return true;
 	let here: boolean | null = null;
 	try {
@@ -452,6 +461,7 @@ async function isPresent(target: DownloadTarget): Promise<boolean> {
  * `signal` aborts while the question is up.
  */
 export async function checkDownload(target: DownloadTarget, opts: CheckDownloadOptions = {}): Promise<void> {
+	if (target.fromFile) return guardDownload(target);
 	const mode = opts.mode ?? "ask";
 	if (mode === "granted") {
 		agreed.add(target.key);
@@ -548,6 +558,7 @@ export async function downloadAllowed(
 	target: DownloadTarget,
 	opts: { waitForAnswer?: boolean; signal?: AbortSignal } = {},
 ): Promise<boolean> {
+	if (target.fromFile) return deps.noPage() || isPresent(target);
 	if (agreed.has(target.key) || deps.noPage() || deps.boxPage()) return true;
 	if (opts.waitForAnswer) {
 		await settleDecisions(target.key, opts.signal);
@@ -608,14 +619,16 @@ export function llmDownloadTarget(choice: {
 		label: entry?.label ?? (fileName || choice.modelId),
 		downloadBytes: catalogFile ? downloadBytesOf(entry) : null,
 		memoryBytes: catalogFile ? memoryBytesOf(entry) : null,
+		...(entry?.own && isOwnFileUrl(entry.ggufUrl) ? { fromFile: true } : {}),
 		present: async () => {
 			const cached = await isLlmCached({ modelId: choice.modelId, backendId, customGgufUrl: customUrl });
 			if (cached === true) return true;
 			// In the desktop app a catalog GGUF runs in the app's own program when the
 			// app has the file (desktop-llama-backend.ts), and starting it is the only
 			// way to find out. The load that follows reuses the program it started.
+			// A person's own model always runs in the tab.
 			const llm = machineLlm();
-			if (llm && backendId === "wllama" && !customUrl && entry?.ggufUrl && !entry.mmprojUrl) {
+			if (llm && backendId === "wllama" && !customUrl && entry?.ggufUrl && !entry.mmprojUrl && !entry.own) {
 				try {
 					if ((await llm.start(entry.ggufUrl)).ok) return true;
 				} catch {

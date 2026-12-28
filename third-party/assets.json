@@ -420,7 +420,7 @@
 				"vendored/wllama__wllama@3.4.1/LICENCE",
 				"vendored/llama.cpp@b12359/LICENSE"
 			],
-			"notes": "The wasm is llama.cpp (MIT, The ggml authors) compiled to WebAssembly."
+			"notes": "The wasm is llama.cpp (MIT, The ggml authors) compiled to WebAssembly. wllama.esm.js has three changes of ours, to make again after an upgrade: absoluteUrl works without a document (in a worker); each answer carries the size of the engine's memory (heap, kept as heapBytes), by which llm-worker.js loads the model again before it is full; and getModels leaves out a model with a part missing, where it threw and hid every other model."
 		},
 		{
 			"id": "wllama-compat",

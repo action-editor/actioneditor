@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from "use-intl";
 import type { ModelFamily } from "@/lib/browser-ai/types";
+import { llmIdLabel } from "@/lib/llm/backends/own-models";
 
 const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
@@ -52,7 +53,7 @@ export function useBrowserAiText() {
 		const key = `families.${family}`;
 		const base = t.has(key) ? t(key) : family;
 		if (family === "llm" && variant) {
-			return variant.includes(":") ? variant.slice(variant.indexOf(":") + 1) : variant;
+			return llmIdLabel(variant.includes(":") ? variant.slice(variant.indexOf(":") + 1) : variant);
 		}
 		const at = variant ? variant.lastIndexOf("@") : -1;
 		if (variant && at > 0 && family !== "llm") {

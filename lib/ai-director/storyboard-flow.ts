@@ -1246,7 +1246,7 @@ ${plan}
 
 USER: ${request}
 
-Ops: reorder (index, to), rewrite (index, title, lines, spoken), set_format (index, format), remove (index), add (index to insert before or omit to append, title, lines, format), set_media (index, imageFrom ai|source|none, imagePrompt, videoFrom ai|source|none, videoPrompt), set_length (seconds for the whole video). Slide numbers are 1-based as shown.
+Ops: reorder (index, to), rewrite (index, title, lines, spoken), set_format (index, format), remove (index), add (index to insert before or omit to append, title, lines, format), set_media (index, imageFrom ai|source|none, imagePrompt, videoFrom ai|source|none, videoPrompt), set_length (seconds for the whole video). Slide numbers are 1-based as shown, in every op: an op does not renumber the slides for the next one. Give a new slide everything in its add op.
 Reply with JSON only: {"ops":[{"op":"rewrite","index":2,"title":"...","lines":["..."]}]}`;
 }
 

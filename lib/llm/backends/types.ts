@@ -19,6 +19,16 @@ export type LLMBackendRef = LLMBackendId | PluginLLMBackendId;
 
 export type ProgressCallback = (progress: number, message: string) => void;
 
+/** The engine's own count and clock of one answer (llama.cpp's `timings`). */
+export interface CompletionTimings {
+	/** Tokens of the question it read, without the ones it still knew, and the time that took. */
+	prompt_n?: number;
+	prompt_ms?: number;
+	/** Tokens it wrote, and the time that took. */
+	predicted_n?: number;
+	predicted_ms?: number;
+}
+
 export interface CompletionOptions {
 	/** Legacy hint that the prompt asks for JSON. Prefer `schema`. */
 	json?: boolean;
@@ -69,6 +79,8 @@ export interface CompletionOptions {
 	 * prompt is then asked once more. For what the caller shows meanwhile. A function, like `onDelta`.
 	 */
 	onReload?: (loading: boolean) => void;
+	/** How fast the answer came. Only wllama in this page calls it, and like `onDelta` it does not cross to another tab. */
+	onTimings?: (timings: CompletionTimings) => void;
 }
 
 /**

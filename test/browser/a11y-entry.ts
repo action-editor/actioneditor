@@ -6,7 +6,8 @@
  * Library, the timeline with clips on it, the guest account panel, the work
  * bar, Settings → Plugins (with a stand-in for the desktop app's bridge, and
  * once as the one line a browser gets) and Settings → AI Keys (a person's own
- * Claude, OpenAI and Gemini keys) and a countdown's clip settings (a clip
+ * Claude, OpenAI and Gemini keys), the models a person added themselves
+ * (Settings → AI Models) and a countdown's clip settings (a clip
  * kind's inspector section). Each part
  * mounts on its own behind an error boundary, and the spec fails if one did
  * not render, so a part that stops mounting cannot quietly drop out of the
@@ -19,6 +20,9 @@ import { TooltipProvider } from "@actioneditor/ui";
 import { IntlProvider } from "use-intl";
 import messages from "../../lib/i18n/messages/en";
 import { GuestWorkBar } from "../../components/guest-editor/guest-work-bar";
+import { defaultBrowserAiPreference } from "../../lib/browser-ai/browser-ai-preference";
+import { OWN_MODEL_TEST_VERSION, type OwnModel, ownFileUrl, saveOwnModel } from "../../lib/llm/backends/own-models";
+import { OwnModels } from "../../packages/actioneditor-editor/components/browser-ai/OwnModels";
 import { AccountHub } from "../../packages/actioneditor-editor/editor/AccountHub";
 import { KeysPanel } from "../../packages/actioneditor-editor/editor/settings/KeysPanel";
 import { OwnAiKeysBody } from "../../packages/actioneditor-editor/editor/settings/OwnAiKeysPanel";
@@ -221,6 +225,58 @@ const DEVICE_KEYS: DeviceKeysState = {
 	uses: { director: null, clipping: { provider: "gemini", model: "gemini-test-model" }, contentWriting: null, svgGraphics: null },
 };
 
+/**
+ * Settings → AI Models → "Your own models": one that passed its test but for the clips, and one
+ * from a file whose copy is gone. What a pasted page has comes from the route a11y.spec.ts answers.
+ */
+const OWN_MODELS: OwnModel[] = [
+	{
+		id: "own-a11ytested",
+		label: "Example 7B Instruct",
+		source: "link",
+		url: "https://huggingface.co/example/Example-7B-GGUF/resolve/main/Example-7B-Q4_K_M.gguf",
+		pageUrl: "https://huggingface.co/example/Example-7B-GGUF",
+		bytes: 4_400_000_000,
+		contextMax: 32_768,
+		family: "llama",
+		billions: 7,
+		quant: "Q4_K_M",
+		license: "apache-2.0",
+		addedAt: 1,
+		test: {
+			v: OWN_MODEL_TEST_VERSION,
+			at: 1,
+			jobs: { director: true, clips: false, posts: true, drawing: true },
+			why: { clips: "smallTalk" },
+			readPerSec: 60,
+			writePerSec: 16,
+		},
+		allow: [],
+	},
+	{
+		id: "own-a11yfile",
+		label: "Model from a file",
+		source: "file",
+		url: ownFileUrl("own-a11yfile", "mine.gguf"),
+		pageUrl: null,
+		bytes: 2_500_000_000,
+		contextMax: null,
+		family: "qwen3",
+		billions: 4,
+		quant: "Q4_K_M",
+		license: null,
+		addedAt: 2,
+		test: null,
+		allow: [],
+	},
+];
+
+function seedOwnModels(): void {
+	for (const model of OWN_MODELS) saveOwnModel(model);
+	// The boxes that give a model its jobs are off until the page has read its preference.
+	useSettingsStore.getState().setBrowserAi(defaultBrowserAiPreference({ isMobile: false, ramBudgetBytes: null }));
+}
+
 async function mount(theme: Theme): Promise<{ failed: Record<string, string> }> {
 	const html = document.documentElement;
 	html.lang = "en";
@@ -235,6 +291,7 @@ async function mount(theme: Theme): Promise<{ failed: Record<string, string> }> 
 	// Captions in their lane, which is a grid of its own.
 	seedCaptions();
 	seedPlugins();
+	seedOwnModels();
 	// A countdown for the clip settings part, on a row the timeline does not show,
 	// so its cell count stays as the spec expects. Its background is see-through,
 	// so the opacity slider is drawn too.
@@ -306,6 +363,7 @@ async function mount(theme: Theme): Promise<{ failed: Record<string, string> }> 
 				part("clip-settings", React.createElement("div", { className: "w-80" }, React.createElement(PluginClipSection, { clipId: "plugin-a11y-countdown" }))),
 				part("settings-keys", React.createElement("div", { className: "max-w-2xl" }, React.createElement(KeysPanel, { highLevel: { locationId: "loc1", companyId: "co1", ssoPayload: "test" } }))),
 				part("own-ai-keys", React.createElement("div", { className: "max-w-2xl" }, React.createElement(OwnAiKeysBody, { state: OWN_KEYS, device: DEVICE_KEYS }))),
+				part("own-models", React.createElement("div", { className: "max-w-2xl" }, React.createElement(OwnModels))),
 				),
 			),
 		),

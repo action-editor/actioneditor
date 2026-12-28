@@ -134,6 +134,10 @@ A fourth built-in is more than a registration: `LLMBackendId` in the types file 
 
 Do not add `if (backendId === "owner/name")` to the engine. A registered backend is its own runtime: the engine creates it from the registry and wraps it in none of the stand-ins the built-ins get.
 
+### Models a person adds themselves
+
+Settings → AI Models → "Your own models" adds a GGUF file from a Hugging Face page, a direct link or the person's computer. That is not a backend: the built-in `wllama` one runs it, and `lib/llm/backends/own-models.ts` keeps the list in the browser and hands each model to the catalog's lookups as an ordinary `ModelEntry` with an `own-…` id. Which jobs it is offered for comes from a short quality test (`lib/browser-ai/own-model-test.ts`) and from the person, not from its size. No default and no fallback ever names one. `test/own-models.test.ts` covers it; `lib/browser-ai/AGENTS.md` lists the files.
+
 ### Not pluggable yet
 
 - No pack or site setting reaches `registerLLMBackend`; a plugin does, in the desktop app only (a plugin kept by a browser page cannot hold `ai.backend`).
@@ -141,7 +145,7 @@ Do not add `if (backendId === "owner/name")` to the engine. A registered backend
 - Only a plugin's backend streams. The built-in backends ignore `onDelta`, and only the presenter script field passes one, so everywhere else a streamed answer is shown when it ends.
 - The engine's `"wllama"` / `"webllm"` / `"remote"` branches (availability, fallback, the AI window, the desktop server) are not descriptors; a registered backend takes none of those paths.
 - `engine.backendId` is still typed for the three built-ins (the AI window's messages and the worker read it, and hold built-ins only); read `backendRef` where a registered backend can be loaded.
-- The AI Director's own model menu and the SVG task list catalog models only, and so do the clip-ideas panel's own backend tabs (the panel leaves a registered choice alone and loads it).
+- The AI Director's own model menu and the SVG task list the catalog's models and the person's own only, and so do the clip-ideas panel's own backend tabs (the panel leaves a registered choice alone and loads it).
 - The legacy per-task map (`taskModelPreferences`) holds built-ins only: a registered choice lives in the `browserAi` preference.
 
 ### Tests

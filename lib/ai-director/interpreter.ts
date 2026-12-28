@@ -160,7 +160,7 @@ ${rows}
 
 USER: ${message}
 
-Ops: reorder (index, to), rewrite (index, title, lines), remove (index), add (index to insert before or omit to append, title, lines). Slide numbers are 1-based as shown.
+Ops: reorder (index, to), rewrite (index, title, lines), remove (index), add (index to insert before or omit to append, title, lines). Slide numbers are 1-based as shown, in every op: an op does not renumber the slides for the next one.
 Reply with JSON only: {"ops":[{"op":"rewrite","index":2,"title":"...","lines":["..."]}]}`;
 }
 
@@ -296,7 +296,7 @@ function buildPrompt(opts: InterpretOptions, grounding: string, errorHint: strin
 		`  ${describeAllowedPaths()}`,
 		"If the user is asking a question or wants feedback rather than an edit, emit a single answer op.",
 		"If the edit is missing which slide, which text, or what to change, emit a single clarify and nothing else.",
-		"Rules: indices are 0-based as shown above. Only emit ops needed for the request.",
+		"Rules: indices are 0-based as shown above, in every line: a line does not renumber the slides for the next one. Only emit ops needed for the request.",
 		"Never put a | character inside a value. Omit fields you aren't changing.",
 		errorHint ? `Your previous reply was rejected: ${errorHint}` : "",
 		"OPERATIONS:",

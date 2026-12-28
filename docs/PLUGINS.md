@@ -445,7 +445,7 @@ The privacy rules, which the editor keeps and a plugin cannot change:
 - **Never a fallback.** When a built-in model cannot load or fails, the editor falls back to other built-in models only. When a plugin's model fails, the person is told; nothing is sent to another plugin.
 - **A notice is shown.** While one of its models is in use the editor says "Answered by the plugin "<label>": what you ask is sent to it." wherever it shows its note about the loaded model.
 - **Pictures are refused.** A request that carries an image fails with "The plugin "<label>" answers text only: it cannot be shown pictures." before anything is sent.
-- **Not offered everywhere.** The AI Director's own model menu and the SVG tasks list built-in models only. A plugin's `llm.chat` is never answered by a plugin's backend, its own included.
+- **Not offered everywhere.** The AI Director's own model menu and the SVG tasks list built-in models and the person's own only. A plugin's `llm.chat` is never answered by a plugin's backend, its own included.
 - **Only the owning plugin.** A request for a model goes to the page of the plugin that listed it and to no other.
 - **Not in a livestream player.** The OBS Browser Source and the player window register no plugin's backend.
 

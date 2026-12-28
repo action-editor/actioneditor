@@ -14,6 +14,10 @@ import vm from "node:vm";
  * "Cannot read properties of null". Each rejection was in turn treated as a dead
  * backend, so five concurrent teardowns disposed the working worker and clip
  * detection stopped after the first chunk.
+ *
+ * And of an engine that runs full: the worker loads the model again before that
+ * happens. Before, one such engine failed every later question until the page
+ * was reloaded.
  */
 
 interface WorkerMessage {
@@ -46,12 +50,22 @@ interface Harness {
 	/** Highest number of createChatCompletion calls ever in flight at once. */
 	maxConcurrent: () => number;
 	callCount: () => number;
+	/** How often the model was loaded. */
+	loads: () => number;
 	program: FakeProgram;
 	/** What the worker does every few seconds, now. */
 	tick: () => void;
 	/** Resolves once every message sent so far has been handled. */
 	settle: () => Promise<void>;
 }
+
+/** One loaded copy of the model, as a test's `completion` sees it. */
+interface FakeEngine {
+	proxy: { worker: FakeProgram; heapBytes?: number };
+	dead: boolean;
+}
+
+const MB = 1024 * 1024;
 
 /** The queue marker's requestId prefix; its "unknown type" reply is dropped from `messages`. */
 const SETTLE_PREFIX = "__settle__";
@@ -62,24 +76,27 @@ const SETTLE_PREFIX = "__settle__";
  * verbatim.
  */
 function createWorker(
-	completion: (callIndex: number, request: Record<string, unknown>) => unknown,
-	opts: { delayMs?: number; clock?: { now: number }; load?: () => unknown } = {},
+	completion: (callIndex: number, request: Record<string, unknown>, engine: FakeEngine) => unknown,
+	opts: { delayMs?: number; startMb?: number; clock?: { now: number }; load?: (load: number) => unknown } = {},
 ): Harness {
 	const delayMs = opts.delayMs ?? 5;
 	const messages: WorkerMessage[] = [];
 	let inFlight = 0;
 	let maxConcurrent = 0;
 	let callCount = 0;
+	let loads = 0;
 	const program = new FakeProgram();
 	const ticks = new Set<() => void>();
 
-	class FakeWllama {
-		proxy = { worker: program };
+	class FakeWllama implements FakeEngine {
+		proxy = { worker: program, heapBytes: opts.startMb === undefined ? undefined : opts.startMb * MB };
+		dead = false;
 		isModelLoaded() {
 			return true;
 		}
 		async loadModelFromUrl() {
-			await opts.load?.();
+			loads += 1;
+			await opts.load?.(loads);
 		}
 		async exit() {}
 		async createChatCompletion(request: Record<string, unknown>) {
@@ -88,7 +105,7 @@ function createWorker(
 			const index = callCount++;
 			try {
 				await new Promise((r) => setTimeout(r, delayMs));
-				return completion(index, request);
+				return completion(index, request, this);
 			} finally {
 				inFlight -= 1;
 			}
@@ -140,6 +157,7 @@ function createWorker(
 		messages,
 		maxConcurrent: () => maxConcurrent,
 		callCount: () => callCount,
+		loads: () => loads,
 		program,
 		tick: () => {
 			for (const fn of ticks) fn();
@@ -167,6 +185,18 @@ let settleSeq = 0;
 const okCompletion = (i: number) => ({
 	choices: [{ message: { content: `answer-${i}` } }],
 });
+
+const ask = (requestId: number, prompt = "") => ({ type: "complete", messages: [{ role: "user", content: prompt }], requestId });
+const promptOf = (request: Record<string, unknown>) => (request.messages as Array<{ content: string }>)[0].content;
+
+/** An engine whose memory grows with every question and that never works again once it is full, as wllama 3.4.1's does. */
+const growing = (stepMb: (prompt: string) => number) => (i: number, request: Record<string, unknown>, engine: FakeEngine) => {
+	const used = (engine.proxy.heapBytes ?? 0) + stepMb(promptOf(request)) * MB;
+	engine.dead ||= used > 4096 * MB;
+	if (engine.dead) throw new Error("Invalid magic number");
+	engine.proxy.heapBytes = used;
+	return okCompletion(i);
+};
 
 async function main() {
 	// ── 1. Six fanned-out completions run one at a time and all get answers ───
@@ -402,6 +432,95 @@ async function main() {
 		]);
 		w.send({ type: "end" });
 		assert.equal(w.program.terminated, true, "at once, though the load holds the queue");
+	}
+
+	// ── 10. A long conversation does not fill the engine ──
+	{
+		// Qwen 3.5 4B as measured: 1,209 MB loaded, up to 313 MB more per question.
+		const w = createWorker(growing(() => 250), { startMb: 1209, delayMs: 0 });
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		for (let i = 0; i < 40; i++) w.send(ask(i));
+		await w.settle();
+		assert.equal(w.messages.filter((m) => m.type === "result").length, 40, "every question is answered");
+		assert.equal(w.callCount(), 40, "none was asked of a full engine");
+		assert.ok(w.loads() > 1 && w.loads() <= 5, `loaded again now and then, not for every question: ${w.loads()} loads`);
+		assert.equal(w.messages.filter((m) => m.type === "init-done").length, 1, "the page hears of the first load only");
+	}
+
+	// ── 11. A model that leaves little room still gets some use out of each load ──
+	{
+		const w = createWorker(growing(() => 60), { startMb: 3700, delayMs: 0 });
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		for (let i = 0; i < 12; i++) w.send(ask(i));
+		await w.settle();
+		assert.equal(w.messages.filter((m) => m.type === "result").length, 12);
+		assert.ok(w.loads() <= 3, `${w.loads()} loads for 12 questions`);
+	}
+
+	// ── 12. An engine that broke all the same is reported as gone, for the page to load the model anew ──
+	{
+		const reported = async (w: Harness, ...prompts: string[]) => {
+			w.send({ type: "init", modelUrl: "m.gguf" });
+			for (const [i, prompt] of prompts.entries()) w.send(ask(i, prompt));
+			await w.settle();
+			return w.messages.filter((m) => m.requestId !== undefined && m.type !== "working").map((m) => [m.type, m.ended, m.message]);
+		};
+		const full = createWorker(growing((prompt) => (prompt === "long" ? 2600 : 250)), { startMb: 1209 });
+		const gone = ["error", true, "the model's program broke: Invalid magic number"];
+		assert.deepEqual(await reported(full, "a", "b", "long", "c"), [["result", undefined, undefined], ["result", undefined, undefined], gone, gone]);
+		assert.equal(full.callCount(), 3, "nothing more is asked of it");
+
+		const crashed = createWorker(() => {
+			throw Object.assign(new Error("memory access out of bounds"), { name: "RuntimeError" });
+		});
+		assert.deepEqual(await reported(crashed, "a"), [["error", true, "the model's program broke: memory access out of bounds"]]);
+
+		const noRoom = createWorker(growing(() => 1200), {
+			startMb: 1209,
+			load: (load) => {
+				if (load === 2) throw new Error("no room on the graphics chip");
+			},
+		});
+		assert.deepEqual((await reported(noRoom, "a", "b", "c")).slice(1), [
+			["result", undefined, undefined],
+			["error", true, "the model did not load again: no room on the graphics chip"],
+		]);
+	}
+
+	// ── 13. A question the model cannot take is no reason to load it again ──
+	{
+		const w = createWorker(
+			(i, request) => {
+				if (promptOf(request) === "too long") throw Object.assign(new Error("exceeds the context size"), { type: "inference_error" });
+				if (promptOf(request) === "refused") throw new Error("Invalid magic number");
+				return okCompletion(i);
+			},
+			{ startMb: 1209 },
+		);
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		for (const [i, prompt] of ["refused", "refused", "a", "too long", "b"].entries()) w.send(ask(i, prompt));
+		await w.settle();
+		assert.deepEqual(w.messages.filter((m) => m.type === "error").map((m) => [m.requestId, m.ended]), [[0, undefined], [1, undefined], [3, undefined]]);
+		assert.equal(w.loads(), 1);
+	}
+
+	// ── 14. A question stopped while it waits is never asked ──
+	{
+		const w = createWorker(okCompletion);
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		for (let i = 0; i < 3; i++) w.send(ask(i));
+		w.send({ type: "abort", requestId: 1 });
+		await w.settle();
+		assert.deepEqual(w.messages.filter((m) => m.type === "result").map((m) => m.requestId), [0, 2]);
+		assert.equal(w.callCount(), 2);
+	}
+
+	// ── 15. The vendored wllama tells how much memory its engine uses ──
+	{
+		// Two lines of ours in wllama's own file: an upgrade has to bring them along.
+		const runtime = readFileSync(join(process.cwd(), "public/wllama/wllama.esm.js"), "utf8");
+		assert.ok(runtime.includes("msg({ callbackId, result: outputBuffer, heap: getHeapU8().byteLength }"), "the inner worker sends it with each answer");
+		assert.ok(runtime.includes("if (e.data.heap) this.heapBytes = e.data.heap;"), "the proxy keeps it for llm-worker.js");
 	}
 
 	console.log("llm-worker-serialization tests passed");

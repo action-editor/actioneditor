@@ -241,5 +241,7 @@ fleet) and `.env.example`.
 clip ideas, writing and SVG graphics when the person chooses it, and is kept on
 the account or only in the browser's vault. Speech is Kokoro or a Chatterbox
 clone in the tab. With no key chosen, text work runs on Built In AI or the
-in-browser model chosen per task in Settings → AI Models. The old service
+in-browser model chosen per task in Settings → AI Models: one of the app's, or
+a GGUF file the person added there (`lib/browser-ai/own-model-*.ts`), which is
+offered for the jobs it passed in a short quality test. The old service
 registry in the settings store is gone since ElevenLabs was retired.

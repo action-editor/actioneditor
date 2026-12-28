@@ -8,9 +8,10 @@
  * Each field is a separate LLM call → slower but 100% reliable.
  */
 
-import { socialBrowserModelOk } from "../llm/backends/model-catalog";
+import { getModelById, socialBrowserModelOk } from "../llm/backends/model-catalog";
 import { resolveLlmChoice } from "../browser-ai/browser-ai-preference";
 import { acquireLlm, withLlm, type LlmLease } from "../browser-ai/llm-session";
+import { clearScriptLang } from "../speech/script-lang";
 import { languageName } from "../translate/text";
 import { BrowserLLMEngine } from "../llm/engine";
 import {
@@ -47,6 +48,7 @@ import {
 	isLlmPause,
 	llmSlotActive,
 	llmSlotAnsweredBy,
+	type LlmCompleteFn,
 	type LlmCompleteOpts,
 } from "../llm/complete-slot";
 import { checkTitleFigures, stripFigures } from "../clip/title-figures";
@@ -342,7 +344,7 @@ async function generateFieldRaw(
 	extras?: FieldExtras,
 ): Promise<string> {
 	const engine = BrowserLLMEngine.getInstance();
-	if (!llmSlotActive() && !ownKeyRouteActive("contentWriting") && engine.status !== "ready") return "";
+	if (!extras?.ask && !llmSlotActive() && !ownKeyRouteActive("contentWriting") && engine.status !== "ready") return "";
 	// What the viewer sees, after the transcript. Titles and captions may name it.
 	const visualBlock = visual?.trim() ? `\nON SCREEN (what the viewer sees; mention it when it makes the copy concrete):\n${visual.trim().slice(0, 1200)}` : "";
 
@@ -400,7 +402,14 @@ async function generateFieldRaw(
 	const emojiDirective = includeEmojis ? "Use emojis where appropriate." : "Do NOT use any emojis.";
 	// The copy's language is a choice, not the transcript's: a Spanish video can
 	// carry English captions for an English audience, or the other way round.
-	const languageDirective = languageDirectiveFor(language);
+	// With no choice made it is the transcript's, and the model has to be told:
+	// after an English prompt a Hindi video got a whole English post. It has to
+	// be told by name: "the language of the transcript" alone still left half
+	// the post in English.
+	const spoken = clearScriptLang(transcript);
+	const languageDirective =
+		languageDirectiveFor(language) ||
+		(transcript.trim() ? `Write everything in ${spoken ? `${languageName(spoken)}, ` : ""}the language of the transcript, including the hashtags. ` : "");
 	const lengthMultiplier = length === "short" ? 0.5 : length === "long" ? 1.5 : 1.0;
 	const style = `${toneDirective} ${languageDirective}${emojiDirective} ${baseStyle}`;
 	// Claim strength (1–5): how strongly titles and descriptions may put
@@ -525,7 +534,7 @@ async function generateFieldRaw(
 				prompt = `${requiredTextDirective}\n\n${prompt}`;
 			}
 
-			const raw = await askModel(prompt, {
+			const raw = await (extras?.ask ?? askModel)(prompt, {
 				maxTokens,
 				temperature: attempt === 1 ? 0.6 : 0.5,
 				systemPrompt: SYSTEM_PROMPT,
@@ -700,8 +709,9 @@ export function parseTags(raw: string): string[] {
 	// "#massive industry" (posted as "#massive" plus a bare word).
 	const out: string[] = [];
 	const seen = new Set<string>();
-	// "#a #b #c" with no commas is three tags.
-	for (const part of raw.split(/[,\n]+|\s+(?=#)/)) {
+	// Japanese and Chinese lists have commas of their own ("パン、学生", "面包，学生").
+	// "#a #b #c" and "#a#b#c" with no commas are three tags.
+	for (const part of raw.split(/[,;、，､；،؛\n]+|\s*(?=[#＃])/)) {
 		const tag = toHashtag(part);
 		if (!tag || seen.has(tag.toLowerCase())) continue;
 		seen.add(tag.toLowerCase());
@@ -757,6 +767,8 @@ interface FieldExtras {
 	ideaOnly?: boolean;
 	/** Claim strength line for titles and descriptions; empty = the standard one. */
 	claimTone?: string;
+	/** Answers the prompt instead of the model in use (regenerateField's `ask`). */
+	ask?: LlmCompleteFn;
 }
 
 /**
@@ -880,7 +892,12 @@ async function requireBrowserSocialModel(): Promise<void> {
 		taskModelPreferences: state.taskModelPreferences,
 	});
 	if (!socialBrowserModelOk(modelId)) {
-		throw new Error("Social copy in the browser needs at least a 3B model.");
+		const own = getModelById(modelId)?.own ? getModelById(modelId)?.label : null;
+		throw new Error(
+			own
+				? `${own} is not switched on for writing posts. In Settings → AI Models, switch that on for it or choose another model for Content Writing.`
+				: "Social copy in the browser needs at least a 3B model.",
+		);
 	}
 }
 
@@ -891,6 +908,10 @@ async function requireBrowserSocialModel(): Promise<void> {
  * Used by the per-field "regenerate" button in the UI.
  *
  * Returns the raw string value. For tags, returns the raw comma string.
+ *
+ * With `ask`, that function answers the prompts and no model is chosen, asked
+ * about or loaded here: the caller is trying a model it already holds
+ * (lib/browser-ai/own-model-test.ts).
  */
 export async function regenerateField(
 	options: GenerateSocialMetaOptions,
@@ -898,7 +919,9 @@ export async function regenerateField(
 	field: GeneratableField,
 	/** Written for this account alone: its own tone and required text count. */
 	accountId?: string,
+	ask?: LlmCompleteFn,
 ): Promise<string> {
+	if (ask) return regenerateFieldWith(options, platform, field, accountId, ask);
 	console.log(`[SocialMetaLLM] Regenerating ${platform}.${field}…`);
 
 	await requireBrowserSocialModel();
@@ -922,6 +945,7 @@ async function regenerateFieldWith(
 	platform: string,
 	field: GeneratableField,
 	accountId?: string,
+	ask?: LlmCompleteFn,
 ): Promise<string> {
 	const options = prepareOptions(rawOptions);
 	const rules = options.requiredTextRules ?? [];
@@ -934,7 +958,7 @@ async function regenerateFieldWith(
 
 	const raw = applyAgentCtaToField(
 		field,
-		await generateFieldRaw(field, platform, options.transcript, options.clipTitle, options.aiSettings, options.requiredTextRules, accountId, undefined, options.brandCopy, options.agentCta, options.visual, extrasFor(options)),
+		await generateFieldRaw(field, platform, options.transcript, options.clipTitle, options.aiSettings, options.requiredTextRules, accountId, undefined, options.brandCopy, options.agentCta, options.visual, { ...extrasFor(options), ask }),
 		options.agentCta,
 		{ includeCTA: resolveIncludeCta(options.aiSettings, platform, accountId) },
 	);

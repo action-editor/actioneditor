@@ -14,7 +14,7 @@
  * No browser or server imports: shared by the tab, the worker and the server.
  */
 
-import { plainWords, tagParts, withoutLoops, wordCount } from "@/lib/text/words";
+import { HASHTAG, plainWords, tagParts, withoutLoops, wordCount } from "@/lib/text/words";
 import { isHallucinationPhrase } from "@/lib/transcript/no-speech";
 
 // ─── Aspect ratios ──────────────────────────────────────────────────────────
@@ -204,7 +204,7 @@ export function fitTitle(text: string, max: number): { text: string; complete: b
 	if (s.length <= max) return { text: s, complete: true };
 	if (max <= 0) return { text: "", complete: false };
 	// 1. Trailing hashtags.
-	const noTags = s.replace(/(?:\s+#[\p{L}\p{M}\p{N}_]+)+$/u, "").trim();
+	const noTags = s.replace(new RegExp(`(?:\\s*${HASHTAG})+$`, "u"), "").trim();
 	if (noTags && noTags !== s) {
 		s = noTags;
 		if (s.length <= max) return { text: s, complete: true };
@@ -264,12 +264,7 @@ export const STOPWORDS = new Set(
  * in PascalCase. Returns null for an empty or oversized tag.
  */
 export function toHashtag(raw: string): string | null {
-	const cleaned = String(raw ?? "")
-		.replace(/^[#\s]+/, "")
-		.replace(/[#]/g, " ")
-		.trim();
-	if (!cleaned) return null;
-	const words = tagParts(cleaned);
+	const words = tagParts(String(raw ?? ""));
 	if (words.length === 0) return null;
 	const joined =
 		words.length === 1

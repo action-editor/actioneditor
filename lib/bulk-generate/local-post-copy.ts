@@ -31,7 +31,7 @@ const STOP = new Set(
 /** Up to `max` hashtags from the words a text uses most, longest first on a tie. */
 export function hashtagsFrom(text: string, max = 4): string[] {
 	const counts = new Map<string, number>();
-	for (const raw of text.toLowerCase().match(/[a-z][a-z0-9-]{3,}/g) ?? []) {
+	for (const raw of text.toLowerCase().match(/\p{Script=Latin}[\p{Script=Latin}\p{M}\p{N}-]{3,}/gu) ?? []) {
 		const word = raw.replace(/-+/g, "");
 		if (word.length < 4 || STOP.has(word)) continue;
 		counts.set(word, (counts.get(word) ?? 0) + 1);
@@ -44,7 +44,7 @@ export function hashtagsFrom(text: string, max = 4): string[] {
 
 /** "Hiring Your First Engineer" → "#HiringYourFirstEngineer", when it reads as a tag. */
 export function titleHashtag(title: string): string | null {
-	const words = title.match(/[A-Za-z0-9]+/g) ?? [];
+	const words = title.match(/[\p{Script=Latin}\p{N}][\p{Script=Latin}\p{M}\p{N}]*/gu) ?? [];
 	if (words.length === 0 || words.length > 4) return null;
 	const tag = words.map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).join("");
 	return tag.length >= 4 && tag.length <= 30 ? `#${tag}` : null;

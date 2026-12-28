@@ -15,6 +15,7 @@
  * where the caller loads and tells the ledger afterwards.
  */
 
+import { llmIdLabel } from "../llm/backends/own-models";
 import {
 	type Budget,
 	type BudgetInputs,
@@ -1575,12 +1576,20 @@ async function acquireLocal(
 		});
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
-		e.state = "error";
-		e.error = message;
+		// A load the person stopped did not fail: nothing to show as an error, nothing to report.
+		const stopped = opts.signal?.aborted === true;
+		e.state = stopped ? "unloaded" : "error";
+		e.error = stopped ? null : message;
 		e.ramBytes = 0;
 		e.vramBytes = 0;
 		markUnloaded(family, variant);
 		releaseHeld(family, variant);
+		if (stopped) {
+			e.variant = null;
+			e.measured = false;
+			emit();
+			throw err;
+		}
 		const gpu = reportGpuError(family, err);
 		recordBrowserAiEvent({
 			type: gpu ? "gpu-oom" : "load-failed",
@@ -2043,7 +2052,7 @@ export function labelFor(family: ModelFamily, variant: string | null): string {
 		const id = variant.includes(":")
 			? variant.slice(variant.indexOf(":") + 1)
 			: variant;
-		return id;
+		return llmIdLabel(id);
 	}
 	// A build named "repo@backend:dtype" (the speech families): the model's own name and where it runs.
 	const at = variant ? variant.lastIndexOf("@") : -1;

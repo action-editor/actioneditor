@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { toTagList } from "../lib/posting/copy";
 import { hashtagStringToList } from "../lib/posting/required-text-rules";
-import { hashtagsIn, withoutLoops, wordCount } from "../lib/text/words";
+import { hashtagsIn, splitHashtags, withoutLoops, wordCount } from "../lib/text/words";
 import {
 	aspectRatioIn,
 	chooseCopyGrounding,
@@ -102,6 +102,25 @@ test("a hashtag keeps the vowel signs of its script, and none of an emoji's mark
 	assert.deepEqual(hashtagsIn("देखिए #हिन्दी, #वीडियो_1 और #VideoEditor!"), ["हिन्दी", "वीडियो_1", "VideoEditor"]);
 	assert.equal(fitTitle("आज का वीडियो देखिए #हिन्दी #वीडियो", 20).text, "आज का वीडियो देखिए");
 	assert.deepEqual(keywordTags("वीडियो एडिट करना सीखिए, वीडियो बनाइए", 1), ["वीडियो"]);
+});
+
+test("hashtags keep every letter, and stay apart, in any script", () => {
+	// Hindi writes its vowels as marks on the letters: these came out as "शषरट".
+	assert.equal(toHashtag("शेष रोटी"), "शेषरोटी");
+	assert.equal(toHashtag("#पैसे_बचाओ"), "पैसे_बचाओ");
+	assert.equal(toHashtag("cafe\u0301 culture"), "Cafe\u0301Culture", "an accent that is a character of its own");
+	assert.equal(toHashtag("save money ❤️ 1️⃣"), "SaveMoney1", "an emoji leaves nothing behind");
+	assert.deepEqual(splitHashtags("#रोटी #बचत"), ["रोटी", "बचत"]);
+	// Japanese and Chinese lists, with their own commas or with none.
+	assert.deepEqual(splitHashtags("#パンロスト、#学生支援 ＃節約"), ["パンロスト", "学生支援", "節約"]);
+	assert.deepEqual(splitHashtags("免费面包，爱心食堂；#节约#公益"), ["免费面包", "爱心食堂", "节约", "公益"]);
+	assert.deepEqual(splitHashtags("#ad, #co-op!  sponsored"), ["ad", "coop", "sponsored"]);
+	assert.deepEqual(hashtagsIn("आज की बचत #रोटी, ＃パン！#a_1."), ["रोटी", "パン", "a_1"]);
+	assert.deepEqual(keywordTags("रोटी बचाओ, रोटी बाँटो"), ["रोटी", "बचाओ", "बाँटो"]);
+	// A title that is too long loses its hashtags first.
+	const title = `${"रोटी ".repeat(18)}#बचत #रोटी`;
+	assert.equal(fitTitle(title, 92).text, "रोटी ".repeat(18).trim());
+	assert.equal(fitTitle(`${"面包".repeat(40)}！#食物银行 #环保生活`, 85).text, `${"面包".repeat(40)}！`);
 });
 
 test("the title split into words is not a tag list", () => {

@@ -20,10 +20,12 @@ import {
 import {
 	buildDefaultTaskPreferences,
 	getTaskCategory,
+	OWN_MODEL_SCOPE,
 	TASK_CATEGORIES,
 	type TaskCategory,
 	type TaskModelPreferences,
 } from "../llm/backends/task-model-registry";
+import { isOwnModelId, type OwnModel, type OwnModelJob, ownModelMay } from "../llm/backends/own-models";
 import { getRegisteredLLMModel, isBuiltinLLMBackendId, isPluginLLMBackendId } from "../llm/backends/registry";
 import type { LLMBackendRef } from "../llm/backends/types";
 import { type NudenetLevel, normalizeNudenetLevel } from "../vision/nudenet-policy";
@@ -35,6 +37,7 @@ import { parseAccountRoutes } from "./account-route-fields";
 export type LlmScope = TaskCategory | "director";
 
 export interface LlmChoice {
+	/** A catalog model, or one the person added themselves (lib/llm/backends/own-models.ts, an `own-…` id). */
 	modelId: string;
 	/**
 	 * A built-in backend, or the `owner/name` of a registered one
@@ -182,9 +185,9 @@ export function defaultPrimary(device: PreferenceDevice): LlmChoice {
 }
 
 /**
- * Whether a model may serve a scope: it is in the catalog, it passes the
- * category's filter (SVG needs an SVG-capable model) and, for the Director, it
- * is big enough to call MCP tools.
+ * Whether a model may serve a scope: it is in the catalog or among the
+ * person's own, it passes the category's filter (SVG needs an SVG-capable
+ * model) and, for the Director, it can call MCP tools.
  */
 export function choiceValidFor(scope: LlmScope, choice: LlmChoice | null | undefined): boolean {
 	if (!choice) return false;
@@ -206,14 +209,21 @@ export function choiceValidFor(scope: LlmScope, choice: LlmChoice | null | undef
 	return !cat.modelFilter || cat.modelFilter(entry);
 }
 
+/** An own model this realm has no record of: our server, which never has one, or a browser whose list was cleared. */
+function isUnknownOwnChoice(choice: LlmChoice | null | undefined): boolean {
+	return !!choice && isOwnModelId(choice.modelId) && !getModelById(choice.modelId);
+}
+
 /**
  * Whether a choice is worth keeping in a stored preference for a scope. The
- * same as `choiceValidFor`, except that a registered backend's model is kept
- * while its backend is not registered: the plugin may be off for now, or not
- * started yet when the preference is read.
+ * same as `choiceValidFor`, except for two kinds this realm may know nothing
+ * about yet. A registered backend's model is kept while its backend is not
+ * registered: the plugin may be off for now, or not started yet when the
+ * preference is read. A model the person added is kept where its record is not.
  */
 function choiceKeptFor(scope: LlmScope, choice: LlmChoice | null | undefined): boolean {
 	if (choice && isRegisteredBackendChoice(choice)) return scope !== "director" && !getTaskCategory(scope).modelFilter;
+	if (isUnknownOwnChoice(choice)) return true;
 	return choiceValidFor(scope, choice);
 }
 
@@ -265,6 +275,8 @@ function readChoice(raw: unknown): LlmChoice | null {
 	if (isRegisteredBackendChoice(r)) {
 		return REGISTERED_MODEL_ID.test(r.modelId) ? { modelId: r.modelId, backendId: r.backendId as LLMBackendRef } : null;
 	}
+	// So is a model the person added themselves: its record is in one browser only.
+	if (isOwnModelId(r.modelId)) return { modelId: r.modelId, backendId: "wllama" };
 	const choice = catalogChoice(r.modelId);
 	if (!choice) return null;
 	if (r.backendId === "wllama" || r.backendId === "webllm" || r.backendId === "remote") {
@@ -468,4 +480,32 @@ export function withChoice(
 	if (sameChoice(choice, pref.primary) && choiceValidFor(scope, pref.primary)) delete overrides[scope];
 	else overrides[scope] = choice;
 	return { ...pref, overrides };
+}
+
+/**
+ * The preference with a model taken out of one scope, or out of everything
+ * (a model the person removed). The scope goes back to the primary model, or
+ * to its own default when the primary is the very model it is to stop using.
+ */
+export function withoutModel(
+	pref: BrowserAiPreference,
+	modelId: string,
+	from: { scope: LlmScope } | { device: PreferenceDevice },
+): BrowserAiPreference {
+	const overrides = { ...pref.overrides };
+	if ("scope" in from) {
+		if (overrides[from.scope]?.modelId === modelId) delete overrides[from.scope];
+		if (pref.primary.modelId === modelId && !overrides[from.scope]) overrides[from.scope] = scopeDefault(from.scope);
+		return { ...pref, overrides };
+	}
+	for (const scope of SCOPES) if (overrides[scope]?.modelId === modelId) delete overrides[scope];
+	const without = { ...pref, overrides };
+	return pref.primary.modelId === modelId ? withChoice(without, "primary", defaultPrimary(from.device)) : without;
+}
+
+/** Which jobs an own model does now: it is the choice there and may do them. `director` is the Director's choice. */
+export function ownModelUses(model: OwnModel, pref: BrowserAiPreference | null, director: string): Record<OwnModelJob, boolean> {
+	const uses = (job: Exclude<OwnModelJob, "director">) =>
+		!!pref && ownModelMay(model, job) && resolveLlmChoice(OWN_MODEL_SCOPE[job], { pref }).modelId === model.id;
+	return { director: director === model.id, clips: uses("clips"), posts: uses("posts"), drawing: uses("drawing") };
 }

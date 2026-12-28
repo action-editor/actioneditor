@@ -4,10 +4,13 @@
  * Japanese, Chinese and Thai put no spaces between words, so cutting at spaces finds one in a sentence.
  */
 
-/** Letters with their marks, and digits. A mark on its own, such as the one an emoji ends with, is no word. */
-const WORD = /(?:\p{L}\p{M}*|\p{N})+/gu;
-const TAG = /(?:\p{L}\p{M}*|[\p{N}_])+/gu;
-const HASHTAG = new RegExp(`#(${TAG.source})`, "gu");
+/** A letter with the marks and joiners on it. A mark on its own, such as the one an emoji ends with, is no word. */
+const LETTER = "\\p{L}[\\p{M}\\u200C\\u200D]*";
+const WORD = new RegExp(`(?:${LETTER}|\\p{N})+`, "gu");
+const TAG = new RegExp(`(?:${LETTER}|[\\p{N}_])+`, "gu");
+/** A hashtag in running text, its text in a group, for a RegExp with the "u" flag. Japanese keyboards type "＃". */
+export const HASHTAG = `[#＃](${TAG.source})`;
+const HASHTAGS = new RegExp(HASHTAG, "gu");
 const UNSPACED = /[\p{sc=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/gu;
 const NEEDLESS_SPACE = new RegExp(`(?<=${UNSPACED.source}) | (?=${UNSPACED.source})`, "gu");
 
@@ -41,10 +44,21 @@ export function withoutLoops(text: string): string {
 
 /** The hashtags a text holds, without "#". */
 export function hashtagsIn(text: string): string[] {
-	return Array.from(text.matchAll(HASHTAG), (m) => m[1]);
+	return Array.from(text.matchAll(HASHTAGS), (m) => m[1]);
 }
 
 /** The parts of a text that can stand in a hashtag: letters with their marks, digits and "_". */
 export function tagParts(text: string): string[] {
 	return text.match(TAG) ?? [];
+}
+
+/**
+ * The tags of a list, without "#" and what a hashtag cannot hold: "#a #b", "a, b", "#パン、#学生" and
+ * "#面包#食物" are two each, and "#co-op!" is "coop".
+ */
+export function splitHashtags(list: string): string[] {
+	return list
+		.split(/[\s#＃,;、，､；،؛]+/)
+		.map((tag) => tagParts(tag).join(""))
+		.filter(Boolean);
 }

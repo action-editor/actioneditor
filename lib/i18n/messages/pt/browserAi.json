@@ -10,7 +10,8 @@
 		"declined": "{label} não foi baixado, então não foi carregado.",
 		"declinedSized": "{label} não foi baixado (cerca de {size}), então não foi carregado.",
 		"notHere": "{label} ainda não foi baixado neste navegador.",
-		"notHereSized": "{label} ainda não foi baixado neste navegador (cerca de {size})."
+		"notHereSized": "{label} ainda não foi baixado neste navegador (cerca de {size}).",
+		"fileGone": "{label} foi adicionado de um arquivo, e a cópia dele não está mais neste navegador. Escolha o arquivo de novo em Configurações → Modelos de IA."
 	},
 	"labels": {
 		"whisper": "Modelo de fala Whisper",

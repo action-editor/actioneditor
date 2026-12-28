@@ -129,6 +129,42 @@ export function detectScriptLang(text: string | null | undefined): string {
 	return "en";
 }
 
+/** Words a language is full of and its neighbours lack: Spanish and Portuguese share "que" and "para", so neither is here. */
+const OWN_WORDS: Record<string, ReadonlySet<string>> = {
+	en: new Set("the and you that this with they was what your there would are have it we".split(" ")),
+	es: new Set("y los las el es pero muy más está también porque cuando hay eso así aquí qué".split(" ")),
+	fr: new Set("et les des est une dans pour pas vous nous avec je sur qui mais cette du".split(" ")),
+	it: new Set("il che è di gli della sono non per anche più questo nel ma perché ho".split(" ")),
+	pt: new Set("não uma você com em um isso são muito também então é ele mas os seu".split(" ")),
+	hi: new Set("है हैं और में का की के को से था थे थी नहीं ने मैं भी".split(" ")),
+};
+
+/**
+ * The language a transcript is in, or "" when it is not clearly one of ours.
+ * Unlike detectScriptLang it never guesses: to name the wrong language is worse
+ * than to name none.
+ */
+export function clearScriptLang(text: string | null | undefined): string {
+	const value = String(text || "").normalize("NFC").toLowerCase();
+	const kana = value.match(/[\u3040-\u30ff]/g)?.length ?? 0;
+	const han = value.match(/[\u4e00-\u9fff]/g)?.length ?? 0;
+	const words = value.match(/[\p{L}\p{M}]+/gu)?.filter((word) => !/[\u3040-\u30ff\u4e00-\u9fff]/.test(word)) ?? [];
+	// Japanese is written with both, Chinese with none of the first.
+	if (kana + han > words.length * 2) return kana * 10 > han ? "ja" : "zh";
+	let best = "";
+	let most = 0;
+	let second = 0;
+	for (const [code, own] of Object.entries(OWN_WORDS)) {
+		const found = words.filter((word) => own.has(word)).length;
+		if (found > most) {
+			second = most;
+			most = found;
+			best = code;
+		} else if (found > second) second = found;
+	}
+	return most >= 4 && most * 10 >= words.length && most >= second * 2 ? best : "";
+}
+
 /**
  * Set when the script and the Kokoro voice are different languages.
  * The voice should read a translation, which the user can edit.

@@ -127,7 +127,8 @@
 		"describingScenes": "正在描述场景",
 		"indexingVideo": "正在索引视频",
 		"voiceDictation": "语音听写",
-		"aiDirector": "AI 导演"
+		"aiDirector": "AI 导演",
+		"modelTest": "正在测试模型"
 	},
 	"scheduled": {
 		"export_video": "导出视频",

@@ -564,3 +564,42 @@ test("a 3B+ wllama model on the CPU takes the small-memory settings, a small one
 	const src = (await import("node:fs")).readFileSync("lib/llm/backends/wllama-backend.ts", "utf8");
 	assert.match(src, /const smallMemory = isMobile \|\| \(!hasWebGPU && wllamaCpuNeedsSmallMemory\(modelId\)\);/);
 });
+
+test("on the graphics chip a writing model reads its prompt in small pieces", async () => {
+	const { WllamaBackend } = await import("../lib/llm/backends/wllama-backend");
+	const configs: Array<Record<string, unknown>> = [];
+	class FakeWorker extends EventTarget {
+		postMessage(data: { type: string; config: Record<string, unknown> }) {
+			if (data.type !== "init") return;
+			configs.push(data.config);
+			queueMicrotask(() => this.dispatchEvent(Object.assign(new Event("message"), { data: { type: "init-done" } })));
+		}
+		terminate() {}
+	}
+	const fakes = (adapter: unknown) => ({
+		window: { location: { origin: "http://localhost" } },
+		Worker: FakeWorker,
+		navigator: { userAgent: "", hardwareConcurrency: 8, gpu: { requestAdapter: async () => adapter } },
+		WebAssembly: { ...WebAssembly, Memory: class {}, Suspending: class {} },
+	});
+	const load = async (modelId: string, adapter: unknown) => {
+		const entries = Object.entries(fakes(adapter));
+		const real = entries.map(([key]) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+		for (const [key, value] of entries) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+		try {
+			await new WllamaBackend().initialize(modelId);
+		} finally {
+			for (const [key, was] of real) {
+				if (was) Object.defineProperty(globalThis, key, was);
+				else Reflect.deleteProperty(globalThis, key);
+			}
+		}
+		return configs.pop() as Record<string, unknown>;
+	};
+	// llama.cpp's WebGPU code gives up on a piece that takes over 30 seconds.
+	const onGpu = await load("qwen3.5-4b", {});
+	assert.deepEqual([onGpu.n_gpu_layers, onGpu.n_batch], [99, 128]);
+	const onCpu = await load("qwen3.5-4b", null);
+	assert.deepEqual([onCpu.n_gpu_layers, onCpu.n_batch], [0, 256]);
+	assert.equal((await load("qwen3-vl-2b", {})).n_batch, undefined, "a picture model keeps the default");
+});

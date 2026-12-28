@@ -124,6 +124,18 @@ Intents: slideshow (a narrated slide video from notes, a page, or sources), talk
 Reply with JSON only: {"intent":"slideshow","lengthSeconds":45,"wantsVoice":true,"sourceHint":null}`;
 }
 
+/** The model's reading of a request. Throws `StructuredOutputError` when no usable answer came. */
+export function askIntent(request: string, ctx: IntentContext, complete: StructuredCompleteFn): Promise<DetectedIntent> {
+	return completeStructuredWith(complete, {
+		prompt: buildIntentPrompt(request, ctx),
+		systemPrompt: INTENT_SYSTEM,
+		maxTokens: 80,
+		temperature: 0.1,
+		schema: INTENT_SCHEMA,
+		validate: validateIntent,
+	});
+}
+
 /**
  * Regex first, then one constrained completion. When even that fails, the
  * request is treated as an edit: the tool path asks its own question.
@@ -136,14 +148,7 @@ export async function detectIntent(
 	const quick = detectIntentHeuristic(request, ctx);
 	if (quick) return quick;
 	try {
-		return await completeStructuredWith(complete, {
-			prompt: buildIntentPrompt(request, ctx),
-			systemPrompt: INTENT_SYSTEM,
-			maxTokens: 80,
-			temperature: 0.1,
-			schema: INTENT_SCHEMA,
-			validate: validateIntent,
-		});
+		return await askIntent(request, ctx, complete);
 	} catch (err) {
 		if (err instanceof StructuredOutputError) return { intent: "edit" };
 		throw err;

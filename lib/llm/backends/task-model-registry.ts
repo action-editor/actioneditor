@@ -11,12 +11,13 @@
 import type { LLMBackendId } from "./types";
 import {
 	type ModelEntry,
-	MODEL_CATALOG,
 	DEFAULT_MODEL_ID,
 	DEFAULT_BACKEND,
 	DEFAULT_SVG_MODEL_ID,
 	getModelById,
+	pickableModels,
 } from "./model-catalog";
+import { OWN_MODEL_JOBS, type OwnModelJob } from "./own-models";
 
 // ─── Task Category Type ──────────────────────────────────────────────────────
 
@@ -41,8 +42,8 @@ export interface TaskCategoryMeta {
 	/** Default backend for the default model. */
 	defaultBackend: LLMBackendId;
 	/**
-	 * Optional filter for which models from MODEL_CATALOG are eligible for
-	 * this category. When omitted, all models are available.
+	 * Optional filter for which models (the catalog's and the person's own) are
+	 * eligible for this category. When omitted, all models are available.
 	 */
 	modelFilter?: (model: ModelEntry) => boolean;
 }
@@ -107,12 +108,28 @@ export function getTaskCategory(id: TaskCategory): TaskCategoryMeta {
 }
 
 /**
+ * The category behind each job of a person's own model. The Director's choice
+ * is kept on its own (lib/ai-director/model-choice.ts).
+ */
+export const OWN_MODEL_SCOPE = {
+	clips: "clipping",
+	posts: "contentWriting",
+	drawing: "svgGraphics",
+} as const satisfies Record<Exclude<OwnModelJob, "director">, TaskCategory>;
+
+/** Whether a model is offered for a category: the catalog's are for all of them, a person's own for the jobs it may do. */
+function offeredFor(model: ModelEntry, category: TaskCategory): boolean {
+	const { own } = model;
+	return !own || OWN_MODEL_JOBS.some((job) => job !== "director" && OWN_MODEL_SCOPE[job] === category && own.jobs[job]);
+}
+
+/**
  * Get all compatible models for a task category, respecting the
  * category's model filter (e.g. SVG → svgCapable only).
  */
 export function getCompatibleModels(category: TaskCategory): ModelEntry[] {
 	const cat = getTaskCategory(category);
-	const selectable = MODEL_CATALOG.filter((m) => !m.workerOnly);
+	const selectable = pickableModels().filter((m) => offeredFor(m, category));
 	return cat.modelFilter ? selectable.filter(cat.modelFilter) : selectable;
 }
 

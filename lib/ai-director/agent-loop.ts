@@ -22,8 +22,10 @@ import { parseDirectorMcpCalls } from "./mcp-lines";
 import { chooseDeck, deckFieldsNote, deckImportReply, type LocalDeck, localDecksOf } from "./deck-import";
 import { rawToolResult, runDirectorMcpTool } from "./run-mcp-tool";
 import { mergeSlideDraft } from "./slide-deck";
+import { ARGS_SYSTEM, PICK_SYSTEM, whatIsLeft } from "./step-questions";
 import { withDirectorLanguage } from "./reply-language";
 import { completeStructuredWith, StructuredOutputError } from "./structured";
+import { sameProject, type TimelineState, timelineSince } from "./timeline-since";
 import type { DirectorAgentTurn } from "./turn";
 
 const DO_SYSTEM = `You are the AI Director inside Action Editor. Do the work in this user's account with MCP tools. Create videos, edit, clip, and post the same way a remote MCP client would. Edits run in this browser on the open video.
@@ -426,12 +428,6 @@ export async function localDecksNow(): Promise<LocalDeck[]> {
 export const NO_CLIP_SOURCE_REPLY =
 	"That needs a video file to cut clips from, and none is picked. For a new video I can write and add a voiceover with captions, add titles and text, and add pictures or footage you give me. Tell me the topic and length and I'll start with the voiceover, or add a video under Sources and I'll find clips in it.";
 
-const PICK_SYSTEM =
-	"You are the AI Director inside Action Editor. Choose the one tool that does what the user asked, or none when a detail is missing. Reply with JSON only.";
-
-const ARGS_SYSTEM =
-	"You fill in one tool's arguments from the user's words and the notes. Use ids from the notes; never invent a fileId, pipelineId, or url. Reply with JSON only.";
-
 /**
  * The tools a guest's browser model may pick: the edits, captions, clip
  * ideas, social copy and the export, which the tab does itself, plus the
@@ -646,7 +642,8 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 	const complete = (step: DirectorCompleteOpts) =>
 		completeDirectorPrompt({ ...step, signal: opts.signal, onStatus: opts.onStatus });
 	const tab = tabDirector();
-	const timeline = tab ? await artifactTimelineNote() : "";
+	const lookAtTimeline = timelineReader();
+	const timeline = tab ? (await lookAtTimeline()).note : "";
 	// A file the message names ("the best moments in interview-169.mp4"): that file only.
 	// The person's own words: the message also carries the file list.
 	const namedFiles = filesNamedIn(opts.request, opts.files ?? []);
@@ -776,7 +773,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 	last = await openMade(result, tool);
 	const maxSteps = (await browserModelNow()) ? BROWSER_MODEL_MAX_STEPS : ARTIFACT_MAX_STEPS;
 	for (let step = 1; last.ok && step < maxSteps; step++) {
-		const next = await artifactNextStep(complete, opts, allow, done);
+		const next = await artifactNextStep(complete, opts, allow, done, lookAtTimeline);
 		if (!next) break;
 		opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
 		const nextArgs = namedFiles.length ? pinNamedFiles(next.args, namedFiles, schemaFields(await fetchToolInputSchema(next.tool))) : next.args;
@@ -805,7 +802,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		const fixOpts = { ...opts, message: `${opts.message}\n\nA look at the result found: ${problems} Fix that by changing what the steps above made. Do not add anything new.` };
 		let fixed = 0;
 		for (let step = 0; last.ok && step < LOOK_FIX_STEPS; step++) {
-			const next = await artifactNextStep(complete, fixOpts, allow, done);
+			const next = await artifactNextStep(complete, fixOpts, allow, done, lookAtTimeline);
 			if (!next) break;
 			opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
 			last = await runDirectorMcpTool(next.tool, next.args, { detailLimit: 4000 });
@@ -889,39 +886,29 @@ async function artifactNextStep(
 	opts: ConstrainedTurnOpts,
 	allow: readonly string[],
 	done: readonly string[],
+	lookAtTimeline: TimelineReader,
 ): Promise<{ tool: string; args: Record<string, unknown> } | null> {
-	const timeline = await artifactTimelineNote();
+	const { note: timeline, gone } = await lookAtTimeline();
 	const progress = `DONE SO FAR for this message:\n${done.join("\n")}\n\n`;
 	try {
-		const pick = await completeStructuredWith(complete, {
-			prompt: `${timeline}USER: ${opts.message}\n\n${progress}TOOLS: ${allow.join(", ")}\n${await artifactToolLines(allow)}${ARTIFACT_SLIDESHOW_RULE.trim()}${VOICE_CLONE_RULE}\nCompare the user's message with what is done so far. In "remaining", name the part of the message that no step has done yet (null when every part is done). In "tool", pick the one tool that does that part (null when nothing remains, or when it needs something you do not have). Never repeat a step that is done.`,
+		const tool = await completeStructuredWith(complete, {
+			...whatIsLeft({
+				timeline,
+				message: opts.message,
+				done,
+				tools: allow,
+				toolNotes: `${await artifactToolLines(allow)}${ARTIFACT_SLIDESHOW_RULE.trim()}${VOICE_CLONE_RULE}`,
+			}),
 			systemPrompt: withDirectorLanguage(PICK_SYSTEM),
-			// Over 128 tokens: Claude's usual tier, which reads the whole request, not the quick one.
-			maxTokens: 300,
 			temperature: 0,
-			schema: {
-				type: "object",
-				properties: {
-					remaining: { type: ["string", "null"] },
-					tool: { type: ["string", "null"], enum: [...allow, null] },
-				},
-				required: ["remaining", "tool"],
-				additionalProperties: false,
-			},
-			validate: (raw) => {
-				const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-				const tool = typeof r.tool === "string" && r.tool ? r.tool : null;
-				if (tool && !allow.includes(tool)) throw new Error("tool must be one of the listed tools or null");
-				return { tool: typeof r.remaining === "string" && r.remaining.trim() ? tool : null };
-			},
 		});
-		if (!pick.tool) return null;
-		const inputSchema = await fetchToolInputSchema(pick.tool);
-		const fields = await runDirectorMcpTool(pick.tool, { __schema: true });
+		if (!tool) return null;
+		const inputSchema = await fetchToolInputSchema(tool);
+		const fields = await runDirectorMcpTool(tool, { __schema: true });
 		const args = await completeStructuredWith(complete, {
-			prompt: `${timeline}USER: ${opts.message}\n\n${progress}TOOL: ${pick.tool} (the next part)\nFIELDS:\n${fields.detail}\n${opts.pipelineId ? `pipelineId: ${opts.pipelineId}\n` : ""}Write the arguments as one JSON object. Leave out fields you do not know.`,
+			prompt: `${timeline}USER: ${opts.message}\n\n${progress}TOOL: ${tool} (the next part)\nFIELDS:\n${fields.detail}\n${opts.pipelineId ? `pipelineId: ${opts.pipelineId}\n` : ""}Write the arguments as one JSON object. Leave out fields you do not know.`,
 			systemPrompt: ARGS_SYSTEM,
-			maxTokens: pick.tool === "editor_add_svg" ? 2400 : 600,
+			maxTokens: tool === "editor_add_svg" ? 2400 : 600,
 			temperature: 0.2,
 			schema: inputSchema ? decoderSafeSchema(inputSchema) : { type: "object" },
 			validate: (raw) => {
@@ -929,30 +916,43 @@ async function artifactNextStep(
 				return raw as Record<string, unknown>;
 			},
 		});
+		// Aimed at what an earlier step deleted: that part is done.
+		if (Object.values(args).some((value) => typeof value === "string" && gone.has(value))) return null;
 		if (opts.pipelineId && args.pipelineId == null && /pipelineId/.test(fields.detail)) args.pipelineId = opts.pipelineId;
-		if (pick.tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
-			return { tool: pick.tool, args: await artifactSocialMetaArgs(args, opts.message) };
+		if (tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
+			return { tool, args: await artifactSocialMetaArgs(args, opts.message) };
 		}
-		return { tool: pick.tool, args };
+		return { tool, args };
 	} catch (err) {
 		if (opts.signal?.aborted) throw err;
 		return null;
 	}
 }
 
+type TimelineReader = () => Promise<{ note: string; gone: ReadonlySet<string> }>;
+
 /**
- * The open project's tracks and clips (ids, kinds, times, text), for the
- * Claude artifact's two steps: Claude can then name the clip "that title" means
+ * Reads the open project's tracks and clips (ids, kinds, times, text) for the
+ * tab Director's steps: the model can then name the clip "that title" means
  * and read the words to translate, as the account's open tool loop does by
- * calling editor_state itself. Empty when no project is open.
+ * calling editor_state itself. Each later reading of the same turn is told
+ * against the first (timeline-since.ts). The note is empty when no project is open.
  */
-async function artifactTimelineNote(): Promise<string> {
-	try {
-		const state = await runDirectorMcpTool("editor_state", {}, { detailLimit: 8000 });
-		return state.ok ? `TIMELINE (the project open in the editor; use these ids):\n${state.detail.replace(/^editor_state:\s*/, "")}\n\n` : "";
-	} catch {
-		return "";
-	}
+function timelineReader(): TimelineReader {
+	let asked: TimelineState | undefined;
+	return async () => {
+		try {
+			const run = await runDirectorMcpTool("editor_state", {}, { detailLimit: 8000 });
+			const now = run.ok ? (rawToolResult(run) as TimelineState | undefined) : undefined;
+			if (!now) return { note: "", gone: new Set() };
+			if (!asked || !sameProject(asked, now)) asked = now;
+			const { state, gone } = timelineSince(asked, now);
+			const text = JSON.stringify(state);
+			return { note: `TIMELINE (the project open in the editor; use these ids):\n${text.length > 8000 ? `${text.slice(0, 8000)}…` : text}\n\n`, gone };
+		} catch {
+			return { note: "", gone: new Set() };
+		}
+	};
 }
 
 /** generate_social_meta for the open video: its words on screen go in, the copy comes back in the reply. */

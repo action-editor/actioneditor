@@ -23,6 +23,7 @@
  *   Worker → Main:
  *     { type: 'progress', progress, message, cached? }
  *       cached: the model is read from this origin's OPFS copy, not downloaded.
+ *       Also during an answer, when the model is loaded again first (nearlyFull).
  *     { type: 'init-done' }
  *     { type: 'working', requestId }
  *       The model is still being read, or the prompt read or answered (at most one every
@@ -30,7 +31,9 @@
  *     { type: 'pulse', calculating }
  *       Every PULSE_EVERY_MS while a load or an answer is under way: whether the model's program
  *       is calculating or waits (lib/llm/backends/answer-stall.ts).
- *     { type: 'result', content }
+ *     { type: 'result', content, timings }
+ *       timings: llama.cpp's own count and clock of the answer (prompt_n,
+ *       prompt_ms, predicted_n, predicted_ms).
  *     { type: 'error', message, ended? }
  *       ended: the model's program is gone and answers nothing more. Only a new worker does.
  *     { type: 'disposed' }
@@ -51,6 +54,8 @@ let Wllama = null;
 let instance = null;
 /** Why the model's program ended for good, or null while it runs. */
 let ended = null;
+/** The "init" message of the loaded model, to load it again with. */
+let initData = null;
 
 async function loadRuntime(assets) {
 	if (Wllama) return;
@@ -66,6 +71,19 @@ async function loadRuntime(assets) {
 }
 
 async function handleInit(data) {
+	await load(data);
+	initData = data;
+
+	let imageInput = false;
+	try {
+		imageInput = typeof instance.supportInputModality === "function" && instance.supportInputModality("image");
+	} catch {
+		/* a text-only model */
+	}
+	self.postMessage({ type: "init-done", imageInput });
+}
+
+async function load(data) {
 	const { wasmPath, modelUrl, mmprojUrl, config, assets } = data;
 
 	await loadRuntime(assets);
@@ -74,6 +92,8 @@ async function handleInit(data) {
 	if (instance) {
 		try { await instance.exit(); } catch { /* */ }
 		instance = null;
+		// Its memory is given back a moment later: two copies may not fit.
+		await new Promise((resolve) => setTimeout(resolve, 200));
 	}
 
 	instance = new Wllama(
@@ -159,14 +179,68 @@ async function handleInit(data) {
 		const { verb, args } = e.data ?? {};
 		if (verb === "signal.abort" && args?.[0] === "abort") ended = `the model's program ended: ${args[1] || "no reason given"}`;
 	});
+	usage = { start: heapBytes(), step: 0, answered: false };
+}
 
-	let imageInput = false;
-	try {
-		imageInput = typeof instance.supportInputModality === "function" && instance.supportInputModality("image");
-	} catch {
-		/* a text-only model */
+// An engine that fills up
+//
+// llama.cpp's server keeps the state of earlier questions, up to 8 GB of it,
+// in an engine that holds 4 GB, and wllama 3.4.1 can neither limit that store
+// nor empty it. Qwen 3.5 4B was full after 17 questions, and from then on every
+// question failed until the page was reloaded. So the model is loaded again
+// (a few seconds, from this browser's copy) before the memory is full. When the
+// engine broke all the same, `ended` says so and the page starts a new worker.
+const MB = 1024 * 1024;
+const ENGINE_LIMIT = 4096 * MB;
+
+/** The engine's memory right after loading, the most one question added to it, and whether one was answered. */
+let usage = { start: 0, step: 0, answered: false };
+
+/** The engine's memory now. It never shrinks. 0 with a wllama.esm.js that does not report it. */
+function heapBytes() {
+	return instance?.proxy?.heapBytes ?? 0;
+}
+
+/** Whether one more question may not fit. A model that leaves little room gets a smaller reserve, or it would load again for every question. */
+function nearlyFull() {
+	const reserve = Math.min(512 * MB, (ENGINE_LIMIT - usage.start) / 4);
+	return usage.answered && ENGINE_LIMIT - heapBytes() < Math.max(usage.step, reserve);
+}
+
+/**
+ * Whether the engine failed, and not the question. wllama's own refusals carry
+ * a `type`. A RuntimeError is a crash: after one the engine fails every
+ * question, or never replies again. Anything else ("Invalid magic number") is
+ * an exception inside it: full memory, or, on an engine that has done nothing
+ * yet, a question this model cannot take.
+ */
+function engineBroke(err) {
+	if (err?.type || err?.name === "AbortError") return false;
+	return err?.name === "RuntimeError" || usage.answered || heapBytes() > usage.start;
+}
+
+/** Ask the engine, of a model loaded again when the question may not fit any more. */
+async function answer(request) {
+	request.abortSignal.throwIfAborted();
+	if (nearlyFull()) {
+		try {
+			await load(initData);
+		} catch (err) {
+			ended = `the model did not load again: ${err?.message || err}`;
+			throw err;
+		}
+		request.abortSignal.throwIfAborted();
 	}
-	self.postMessage({ type: "init-done", imageInput });
+	const before = heapBytes();
+	try {
+		const response = await instance.createChatCompletion(request);
+		usage.answered = true;
+		usage.step = Math.max(usage.step, heapBytes() - before);
+		return response;
+	} catch (err) {
+		if (engineBroke(err)) ended ??= `the model's program broke: ${err?.message || err}`;
+		throw err;
+	}
 }
 
 /** Whether wllama's OPFS cache holds a valid copy of the model (and its projector). */
@@ -198,9 +272,11 @@ function isNoSpaceError(err) {
 	return NO_SPACE_RE.test(String(err?.message || err || ""));
 }
 
+/** Every file of a model: each part of a split one, and its projector. */
 function sourceUrls(source) {
 	const url = typeof source === "string" ? source : source.url;
-	return source && typeof source === "object" && source.mmprojUrl ? [url, source.mmprojUrl] : [url];
+	const parts = instance?.modelManager?.constructor?.parseModelUrl?.(url) ?? [url];
+	return source && typeof source === "object" && source.mmprojUrl ? [...parts, source.mmprojUrl] : parts;
 }
 
 /** Remove the model's files (and their metadata twins) from wllama's OPFS cache. */
@@ -324,16 +400,17 @@ function signalThatTells(signal, requestId, maxSteps) {
 			tellWorking(requestId);
 			return signal.aborted;
 		},
+		throwIfAborted: () => signal.throwIfAborted(),
 		// wllama writes the whole request out as JSON: this is not part of it.
 		toJSON: () => undefined,
 	};
 }
 
 async function handleComplete(data) {
+	if (ended) throw new Error(ended);
 	if (!instance || !instance.isModelLoaded()) {
 		throw new Error("Model not loaded in worker");
 	}
-	if (ended) throw new Error(ended);
 
 	const { messages, options } = data;
 	const images = Array.isArray(data.images) ? data.images.filter((b) => b instanceof ArrayBuffer && b.byteLength > 0) : [];
@@ -372,15 +449,8 @@ async function handleComplete(data) {
 	}
 	// wllama checks abortSignal between result chunks; the backend's "abort"
 	// message (a cancel from the work list, the chat's Stop) trips it.
-	const abort = new AbortController();
-	aborts.set(data.requestId, abort);
-	let response;
-	try {
-		request.abortSignal = signalThatTells(abort.signal, data.requestId, request.max_tokens + SPARE_STEPS);
-		response = await instance.createChatCompletion(request);
-	} finally {
-		aborts.delete(data.requestId);
-	}
+	request.abortSignal = signalThatTells(aborts.get(data.requestId).signal, data.requestId, request.max_tokens + SPARE_STEPS);
+	const response = await answer(request);
 
 	// wllama's getResponse() returns its initial `null` when the result queue
 	// yields nothing. Surface that as a real message instead of letting the
@@ -390,7 +460,7 @@ async function handleComplete(data) {
 	}
 
 	const content = response.choices?.[0]?.message?.content ?? "";
-	self.postMessage({ type: "result", content, requestId: data.requestId });
+	self.postMessage({ type: "result", content, timings: response.timings ?? null, requestId: data.requestId });
 }
 
 async function handleDispose() {
@@ -410,7 +480,7 @@ async function handleDispose() {
 // to race here. Every message is therefore funnelled through one promise chain,
 // which also keeps init/dispose from interleaving with an in-flight completion.
 let queue = Promise.resolve();
-/** In-flight completions by requestId: an "abort" message stops one mid-generation. */
+/** Completions by requestId, waiting or running: an "abort" message stops one mid-generation, or before its turn. */
 const aborts = new Map();
 
 async function handleMessage(data) {
@@ -443,15 +513,18 @@ self.onmessage = (e) => {
 		instance?.proxy?.worker?.terminate();
 		return;
 	}
+	if (data?.type === "complete") aborts.set(data.requestId, new AbortController());
 	queue = queue.then(() =>
-		handleMessage(data).catch((err) => {
-			self.postMessage({
-				type: "error",
-				message: err?.message || String(err),
-				stack: err?.stack || null,
-				requestId: data.requestId,
-				...(ended ? { ended: true, message: ended } : {}),
-			});
-		}),
+		handleMessage(data)
+			.catch((err) => {
+				self.postMessage({
+					type: "error",
+					message: err?.message || String(err),
+					stack: err?.stack || null,
+					requestId: data.requestId,
+					...(ended ? { ended: true, message: ended } : {}),
+				});
+			})
+			.finally(() => aborts.delete(data.requestId)),
 	);
 };

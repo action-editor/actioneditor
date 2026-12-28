@@ -312,7 +312,9 @@
 		"loadedNow": "Chargé actuellement : {model}. Charger celui-ci le remplacera dès que plus rien ne l’utilise.",
 		"loadingModel": "Chargement du modèle…",
 		"loadNamed": "Charger {model}",
-		"loadModel": "Charger le modèle"
+		"loadModel": "Charger le modèle",
+		"yourModels": "Vos modèles",
+		"ownFileGone": "La copie de son fichier a disparu. Choisissez de nouveau le fichier dans Paramètres → Modèles d’IA."
 	},
 	"status": {
 		"sources": {
@@ -478,5 +480,101 @@
 			"allowAgain": "Autoriser à nouveau ce modèle"
 		},
 		"close": "Fermer"
+	},
+	"ownModels": {
+		"title": "Vos propres modèles",
+		"help": "Ajoutez un modèle de langage depuis Hugging Face, un lien direct ou un fichier de cet ordinateur. Il doit s’agir d’un fichier GGUF. L’application le vérifie avant tout téléchargement, puis l’essaie sur son propre travail pendant une à trois minutes.",
+		"linkLabel": "Page Hugging Face ou lien vers un fichier .gguf",
+		"check": "Vérifier",
+		"checking": "Vérification…",
+		"or": "ou",
+		"chooseFile": "Choisir un fichier",
+		"version": "Version",
+		"seePage": "Ouvrir sa page",
+		"noLicense": "Licence non indiquée",
+		"licenseYours": "Il vous appartient de respecter la licence de ce modèle.",
+		"downloadAndTest": "Télécharger et tester ({size})",
+		"addAndTest": "Ajouter et tester",
+		"copyNote": "Une copie du fichier ({size}) reste dans ce navigateur, car une page web ne peut pas rouvrir votre fichier d’elle-même.",
+		"cancel": "Annuler",
+		"notTested": "Pas encore testé.",
+		"notDownloaded": "Pas encore téléchargé.",
+		"test": "Tester",
+		"testAgain": "Tester à nouveau",
+		"tryAgain": "Réessayer",
+		"chooseAgain": "Choisir de nouveau le fichier",
+		"remove": "Retirer",
+		"removeAsk": "Retirer {model} et supprimer son fichier ({size}) ?",
+		"keep": "Garder",
+		"removing": "Retrait…",
+		"inUse": "Il n’a pas été retiré : un autre onglet l’utilise. Fermez cet onglet et réessayez.",
+		"useFor": "L’utiliser pour",
+		"passed": "Réussi",
+		"usePassed": "L’utiliser pour tout ce qu’il a réussi",
+		"passedNone": "Il a échoué aux quatre parties du test. Un modèle plus grand peut faire mieux.",
+		"directorMinutes": "{from, plural, =0 {Une demande au Directeur IA prend ici une minute ou moins.} other {Une demande au Directeur IA prend ici environ {from} à {to} minutes, selon ce que contient la timeline.}}",
+		"jobs": {
+			"director": "Directeur IA",
+			"clips": "Idées de clips",
+			"posts": "Publications et scripts",
+			"drawing": "Dessins"
+		},
+		"stages": {
+			"copy": "Copie du fichier… {pct} %",
+			"download": "Téléchargement… {pct} %",
+			"load": "Chargement du modèle…",
+			"wait": "En attente de la fin d’un autre travail de l’IA dans ce navigateur…",
+			"test": "Test : {job} (question {step} sur {of})",
+			"stopping": "Arrêt…"
+		},
+		"problems": {
+			"notALink": "Ce n’est pas un lien. Collez l’adresse d’une page Hugging Face ou d’un fichier .gguf.",
+			"notFound": "Rien n’a été trouvé à cette adresse. Vérifiez-la.",
+			"private": "Cette page demande de se connecter, ou n’existe pas. Connectez-vous là-bas, téléchargez le fichier .gguf, puis choisissez-le ici.",
+			"noGguf": "Cette page n’a aucun fichier GGUF, et seuls ces fichiers fonctionnent dans le navigateur.",
+			"noGgufPages": "Ces pages proposent le même modèle en GGUF :",
+			"notGguf": "Ce n’est pas un fichier GGUF.",
+			"part": "Ce fichier n’est qu’une partie d’un modèle (pour lire des images, un complément ou une liste de mots). Choisissez le fichier principal du modèle.",
+			"other": "Ce modèle est fait pour la recherche ou pour le son. Il ne sait pas écrire.",
+			"blocked": "Ce site ne laisse pas les autres pages lire son fichier. Téléchargez-le, puis choisissez-le ici.",
+			"offline": "Il n’y a pas de connexion à Internet pour le moment.",
+			"missingParts": "Ce modèle est en {parts} fichiers. Choisissez-les tous ensemble.",
+			"tooBig": "Sans carte graphique, ce navigateur fait tourner des modèles jusqu’à {size}. Celui-ci est plus gros.",
+			"known": "L’application l’a déjà : {label}. Choisissez-le dans les listes de cette page."
+		},
+		"warnings": {
+			"unknownFamily": "L’application ne connaît pas ce type de modèle. Il ne se chargera peut-être pas.",
+			"memory": "Il lui faut environ {size} de mémoire, plus que ce navigateur n’en obtient d’habitude. Il peut être lent ou ne pas se charger.",
+			"room": "Il ne reste peut-être pas assez de place. Il faut {size}.",
+			"small": "C’est un petit modèle. Les petits modèles comprennent souvent mal ce qu’on leur demande.",
+			"base": "Il n’a pas été entraîné à suivre des consignes, il échouera donc sans doute au test.",
+			"slow": "Ce navigateur ne peut pas utiliser de carte graphique, il sera donc lent.",
+			"readsLittle": "Il lit au plus {tokens, number} tokens à la fois, trop peu pour le Directeur IA. Les autres tâches peuvent fonctionner.",
+			"nonCommercial": "Sa licence ({license}) peut interdire l’usage commercial."
+		},
+		"misses": {
+			"noAnswer": "N’a donné aucune réponse utilisable",
+			"slow": "A mis trop de temps à répondre",
+			"misread": "A mal compris une demande simple",
+			"wrongEdit": "A choisi la mauvaise modification",
+			"repeats": "A refait une étape déjà terminée",
+			"readsLittle": "Ne peut pas lire assez à la fois",
+			"noClips": "N’a trouvé aucun clip dans une discussion qui en contient deux",
+			"smallTalk": "A pris du bavardage pour un bon moment",
+			"language": "A écrit dans une autre langue",
+			"chatter": "A laissé des notes pour lui-même dans le texte",
+			"invented": "A ajouté un chiffre que personne n’a dit",
+			"noDrawing": "N’a rien dessiné qui puisse être affiché"
+		},
+		"failures": {
+			"room": "Il ne reste pas assez de place pour ce modèle. Libérez de l’espace et réessayez.",
+			"notKept": "Ce navigateur ne garde pas les modèles : c’est une fenêtre privée, ou le stockage est désactivé.",
+			"fileGone": "La copie du fichier n’est plus dans ce navigateur. Choisissez de nouveau le fichier.",
+			"busy": "Un autre modèle est occupé dans ce navigateur. Réessayez quand il aura terminé.",
+			"offline": "Il n’y a pas de connexion à Internet pour le moment.",
+			"load": "Il ne s’est pas chargé : {message}",
+			"test": "Il s’est chargé, mais a donné une erreur au lieu d’une réponse : {message}"
+		},
+		"tested": "Il a réussi {count} des {of} parties du test. Choisissez à quoi il sert dans Paramètres → Modèles d’IA."
 	}
 }

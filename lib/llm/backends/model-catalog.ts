@@ -3,7 +3,13 @@
  *
  * Each entry has a backend, download size, and a URL/ID for loading.
  * The default model is Qwen 3 0.6B (small, fast, good quality for analysis).
+ *
+ * A model the person added themselves (own-models.ts) is looked up here too,
+ * and listed beside the catalog's in the pickers. No default and no fallback
+ * in this file is ever one of those.
  */
+
+import { type OwnModelJob, ownModelEntries, ownModelEntryById } from "./own-models";
 
 export interface ModelEntry {
 	/** Unique ID used in DB and UI. */
@@ -66,6 +72,12 @@ export interface ModelEntry {
 	 * from the SVG model picker.
 	 */
 	svgCapable?: boolean;
+	/**
+	 * A model the person added themselves (own-models.ts), with the jobs it is
+	 * offered for: the ones its quality test passed (its size decides until there
+	 * is one) and the ones the person switched on.
+	 */
+	own?: { jobs: Readonly<Record<OwnModelJob, boolean>> };
 	/** Short description of strengths. */
 	description: string;
 }
@@ -229,10 +241,15 @@ export function currentModelId(id: string): string {
 	return RETIRED_MODEL_IDS[id] ?? id;
 }
 
-/** Get a model entry by ID. A retired id resolves to its replacement. */
+/** Get a model entry by ID: the catalog's, or one the person added in this browser. A retired id resolves to its replacement. */
 export function getModelById(id: string): ModelEntry | undefined {
 	const wanted = currentModelId(id);
-	return MODEL_CATALOG.find((m) => m.id === wanted);
+	return MODEL_CATALOG.find((m) => m.id === wanted) ?? ownModelEntryById(wanted);
+}
+
+/** Every model a person may pick on this device: the catalog's, then their own. */
+export function pickableModels(): ModelEntry[] {
+	return [...MODEL_CATALOG.filter((m) => !m.workerOnly), ...ownModelEntries()];
 }
 
 /** Parse a `sizeLabel` like "~180 MB" or "~1.1 GB" into megabytes (0 if unknown). */
@@ -262,9 +279,9 @@ export function isModelHeavyForDevice(
 	return opts.isMobile ? sizeMb > 500 : false;
 }
 
-/** Get all models for a specific backend (excludes worker-only models). */
+/** Get all models for a specific backend, the person's own after the catalog's (excludes worker-only models). */
 export function getModelsForBackend(backend: "wllama" | "webllm" | "remote"): ModelEntry[] {
-	return MODEL_CATALOG.filter((m) => m.backend === backend && !m.workerOnly);
+	return pickableModels().filter((m) => m.backend === backend);
 }
 
 /** Default model id for the AI SVG Graphics feature (smallest svg-capable model). */
@@ -287,13 +304,13 @@ export function getSvgCapableModels(): ModelEntry[] {
  */
 export const DIRECTOR_MCP_MIN_BILLION = 3;
 
-/** True when this catalog model can call MCP tools from the browser. */
+/** True when this model can call MCP tools from the browser. One of the person's own goes by its quality test, once it had one. */
 export function directorMcpBrowserModelOk(modelId: string | null | undefined): boolean {
 	if (!modelId) return false;
 	const entry = getModelById(modelId);
 	if (!entry || entry.workerOnly || entry.backend === "remote") return false;
 	if (entry.contextSize < 4096) return false;
-	return parseParamCount(entry.parameterCount) >= DIRECTOR_MCP_MIN_BILLION;
+	return entry.own?.jobs.director ?? parseParamCount(entry.parameterCount) >= DIRECTOR_MCP_MIN_BILLION;
 }
 
 /**
@@ -303,24 +320,24 @@ export function directorMcpBrowserModelOk(modelId: string | null | undefined): b
  */
 export const STRUCTURED_OUTPUT_MIN_BILLION = 3;
 
-/** True when this catalog model can fill a JSON schema well enough to pick clips and write shots. */
+/** True when this model can fill a JSON schema well enough to pick clips and write shots (an own model: by its test). */
 export function structuredOutputModelOk(modelId: string | null | undefined): boolean {
 	if (!modelId) return false;
 	const entry = getModelById(modelId);
 	if (!entry || entry.backend === "remote") return false;
 	if (entry.contextSize < 4096) return false;
-	return parseParamCount(entry.parameterCount) >= STRUCTURED_OUTPUT_MIN_BILLION;
+	return entry.own?.jobs.clips ?? parseParamCount(entry.parameterCount) >= STRUCTURED_OUTPUT_MIN_BILLION;
 }
 
 /** Social copy and clip ideas in a browser tab. Smaller models go to the 9B editor. */
 export const SOCIAL_BROWSER_MIN_BILLION = 3;
 
-/** True when this catalog model is large enough to write social copy in the tab. */
+/** True when this model is good enough to write social copy in the tab: by its size, or an own model by its test. */
 export function socialBrowserModelOk(modelId: string | null | undefined): boolean {
 	if (!modelId) return false;
 	const entry = getModelById(modelId);
 	if (!entry || entry.workerOnly) return false;
-	return parseParamCount(entry.parameterCount) >= SOCIAL_BROWSER_MIN_BILLION;
+	return entry.own?.jobs.posts ?? parseParamCount(entry.parameterCount) >= SOCIAL_BROWSER_MIN_BILLION;
 }
 
 /** Parse parameter count string like "270M" or "1B" into a normalized number (in billions). */
@@ -344,13 +361,17 @@ export function wllamaCpuNeedsSmallMemory(modelId: string): boolean {
 	return Boolean(entry && entry.backend === "wllama" && parseParamCount(entry.parameterCount) >= 3);
 }
 
-/** Find the best equivalent model on the other backend (for fallback). */
+/**
+ * Find the best equivalent model on the other backend (for fallback). None for
+ * a model the person added themselves: when that one does not run, they are
+ * told so, and no other model answers under its name.
+ */
 export function getFallbackModel(currentModelId: string): ModelEntry | undefined {
 	const current = getModelById(currentModelId);
-	if (!current) return undefined;
+	if (!current || current.own) return undefined;
 
 	const otherBackend = current.backend === "wllama" ? "webllm" : "wllama";
-	const otherModels = getModelsForBackend(otherBackend);
+	const otherModels = getModelsForBackend(otherBackend).filter((m) => !m.own);
 
 	// Find closest by parameter count (normalized to billions)
 	const currentParams = parseParamCount(current.parameterCount);

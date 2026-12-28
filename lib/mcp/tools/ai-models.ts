@@ -16,6 +16,7 @@ import {
 import { listGeneratePromptHistory } from "@/lib/image/generate-history";
 import { generateInviteToken } from "@/lib/auth/invite-token";
 import { getModelById, MODEL_CATALOG } from "@/lib/llm/backends/model-catalog";
+import { isOwnModelId } from "@/lib/llm/backends/own-models";
 import {
 	getCompatibleModels,
 	resolveModelForTask,
@@ -267,7 +268,10 @@ export const aiModelTools: ToolDef[] = [
 				(data?.task_model_preferences as Record<string, unknown>) ?? {};
 			const resolved: Record<string, unknown> = {};
 			for (const cat of TASK_CATEGORIES) {
-				resolved[cat.id] = resolveModelForTask(cat.id, prefs as never);
+				const chosen = (prefs[cat.id] as { modelId?: unknown } | undefined)?.modelId;
+				resolved[cat.id] = isOwnModelId(chosen)
+					? { modelId: chosen, backendId: "wllama", note: "A model the person added in that browser (Settings → AI Models). It is used where its test, or the person, allows it." }
+					: resolveModelForTask(cat.id, prefs as never);
 			}
 			return { deviceId, taskModelPreferences: prefs, resolved, ...localMediaToggles(data?.browser_ai) };
 		},

@@ -150,6 +150,13 @@ export function notDownloadedReply(
 	return builtinHint ? `${base} Or choose ${BUILTIN_AI_LABEL} in the model menu above.` : base;
 }
 
+/** llama.cpp's words for a prompt over the model's limit: "request (9200 tokens) exceeds the available context size (8192 tokens), try increasing it". */
+const isTooLongError = (err: unknown) => err instanceof Error && /exceeds the available context size/i.test(err.message);
+
+export function tooLongReply(label: string): string {
+	return `Your message and this project's timeline are more than ${label} can read at once. Choose another model in the menu above.`;
+}
+
 /**
  * One completion on a browser model. The lease holds the model for the whole
  * generation, and the work gate makes it the only heavy job in the browser, so
@@ -216,6 +223,7 @@ async function completeLocal(
 				),
 		);
 	} catch (err) {
+		if (chat && isTooLongError(err)) throw new Error(tooLongReply(entry?.label ?? modelId));
 		if (!chat || !isDownloadConsentError(err)) throw err;
 		const size = entry?.sizeLabel ? entry.sizeLabel.replace(/^~\s*/, "about ") : null;
 		throw new Error(

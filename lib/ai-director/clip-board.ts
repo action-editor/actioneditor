@@ -261,8 +261,14 @@ export function buildClipPickPrompt(opts: {
 	steerHint?: string;
 	/** The pipeline's claim-strength line (lib/pipeline/agent/claim-strength.ts). */
 	claimTone?: string;
+	/**
+	 * The line the example opens on, when that is not the window's first (lib/browser-ai/own-model-test.ts).
+	 * Models take the example for a first clip and go on after it: with one from the middle of a whole
+	 * talk, Qwen 3.5 9B left out the first half.
+	 */
+	exampleLine?: number;
 }): string {
-	const { window } = opts;
+	const { window, exampleLine = window.first } = opts;
 	const taken = (opts.existingClipRanges ?? [])
 		.filter((r) => r.end_sec >= window.lines[0].start && r.start_sec <= window.lines[window.lines.length - 1].end)
 		.map((r) => `${clock(r.start_sec)}-${clock(r.end_sec)}`);
@@ -280,7 +286,7 @@ ${renderClipBoard(window.lines)}
 ${extra ? `\n${extra}\n` : ""}
 Pick up to ${opts.maxClips} clips that stand alone as short videos: a strong opening line, one complete thought, nothing the viewer needs from outside the clip. Each clip runs ${opts.minSec} to ${opts.maxSec} seconds, so it spans several lines. Give fromLine and toLine (${window.first} to ${window.last}), the hook (the words that open it), and a title under 60 characters. Return no clips if nothing here stands alone.
 Reply with JSON only:
-{"clips":[{"fromLine":${window.first},"toLine":${Math.min(window.last, window.first + 3)},"hook":"...","title":"..."}]}`;
+{"clips":[{"fromLine":${exampleLine},"toLine":${Math.min(window.last, exampleLine + 3)},"hook":"...","title":"..."}]}`;
 }
 
 export const CLIP_SCORE_SCHEMA: Record<string, unknown> = Object.freeze({

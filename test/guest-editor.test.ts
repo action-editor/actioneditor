@@ -841,7 +841,8 @@ test("the X on a running picture-model job stops it: the gate's signal reaches t
 	assert.match(backend, /this\.worker\?\.terminate\(\);\s*this\.worker = null;\s*reject\(new Error\("Stopped"\)\)/, "a cancelled load ends the worker and its download");
 	const worker = src("public/wllama/llm-worker.js");
 	assert.match(worker, /if \(data\?\.type === "abort"\) \{\s*aborts\.get\(data\.requestId\)\?\.abort\(\);\s*return;/, "abort is handled outside the serial queue");
-	assert.match(worker, /request\.abortSignal = signalThatTells\(abort\.signal, data\.requestId, [^;]+\);\s*response = await instance\.createChatCompletion\(request\)/);
+	assert.match(worker, /request\.abortSignal = signalThatTells\(aborts\.get\(data\.requestId\)\.signal, data\.requestId, [^;]+\);\s*const response = await answer\(request\);/);
+	assert.match(worker, /await instance\.createChatCompletion\(request\)/);
 	assert.match(src("lib/ai-director/director-complete.ts"), /\(signal\) =>\s*withLlm\(/);
 });
 
@@ -1501,8 +1502,96 @@ test("the tab Director (the Claude artifact's, a website guest's) offers the tab
 	const loop = src("lib/ai-director/agent-loop.ts");
 	// The refused tools leave the list, the tab's others join it, and each step reads the timeline.
 	assert.match(loop, /const fixed = tabDirector\(\)\s*\? \[\.\.\.listed\.filter\(\(name\) => !artifactLeavesOut\(name\)\), \.\.\.ARTIFACT_EXTRA_TOOLS/);
-	assert.match(loop, /const timeline = tab \? await artifactTimelineNote\(\) : "";/);
+	assert.match(loop, /const timeline = tab \? \(await lookAtTimeline\(\)\)\.note : "";/);
 	assert.match(src("lib/ai-director/director-runtime.ts"), /const storyboard = tabDirector\(\) \? null : await runStoryboardTurn\(/);
+});
+
+test("between two steps the tab Director sees the timeline its message was written for", async () => {
+	const { sameProject, timelineSince } = await import("../lib/ai-director/timeline-since");
+	type Clip = { id: string; start: number };
+	const state = (...clips: Clip[]) => ({ name: "Talk", tracks: [{ id: "v", type: "video", clips }] });
+	const shown = (asked: ReturnType<typeof state>, now: ReturnType<typeof state>) =>
+		timelineSince(asked, now).state.tracks?.[0].clips?.map((c) => [c.id, (c as { status?: string }).status]);
+	const asked = state({ id: "a", start: 0 }, { id: "b", start: 6 }, { id: "c", start: 12 });
+
+	const withoutB = state({ id: "a", start: 0 }, { id: "c", start: 6 });
+	assert.deepEqual(shown(asked, withoutB), [["a", undefined], ["b", "already deleted"], ["c", "already moved from 12 s"]]);
+	assert.deepEqual([...timelineSince(asked, withoutB).gone], ["b"]);
+	assert.deepEqual(shown(asked, state({ id: "c", start: 0 }))?.map(([id]) => id), ["a", "b", "c"], "two gone, both in their places");
+	const split = state({ id: "a", start: 0 }, { id: "a2", start: 3 }, { id: "b", start: 6 }, { id: "c", start: 12.001 });
+	assert.deepEqual(shown(asked, split), [["a", undefined], ["a2", "already added"], ["b", undefined], ["c", undefined]]);
+	// "Remove the captions": hundreds of marks would push the rest of the project out of the prompt.
+	const captions = state(...Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, start: i })));
+	assert.deepEqual(shown(captions, state()), []);
+	// A track that is gone keeps its place as well, and a title is marked in both lists it is in.
+	const titled = { ...asked, tracks: [{ id: "t", clips: [{ id: "x", start: 0 }] }, ...asked.tracks], textClips: [{ id: "x", start: 0 }] };
+	const untitled = timelineSince(titled, { ...asked, textClips: [] }).state;
+	assert.deepEqual(untitled.tracks?.map((t) => [t.id, (t as { status?: string }).status]), [["t", "already deleted"], ["v", undefined]]);
+	assert.deepEqual(untitled.textClips, [{ id: "x", start: 0, status: "already deleted" }]);
+
+	// Another project is what "the second clip" means once a step has opened it.
+	assert.equal(sameProject(asked, withoutB), true);
+	assert.equal(sameProject(asked, { ...withoutB, name: "Summer" }), false);
+	assert.equal(sameProject(asked, { name: "Talk", tracks: [{ id: "other" }] }), false);
+	assert.equal(sameProject({ name: "Talk", tracks: [] }, asked), true, "an empty project that a step added to");
+});
+
+test("asked to delete one clip, the tab Director deletes one, whatever its model says is left to do", async () => {
+	const kept = new Map<string, string>();
+	const claude = { complete: async (_input: unknown): Promise<{ text: string }> => ({ text: "" }) };
+	const page: Record<string, unknown> = {
+		window: globalThis,
+		addEventListener: () => {},
+		removeEventListener: () => {},
+		localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) },
+		fetch: async (url: unknown) => new Response(src(`public${String(url).replace(/\?.*$/, "")}`)),
+		actionEditorClaude: claude,
+	};
+	const real = Object.keys(page).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+	for (const [key, value] of Object.entries(page)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+	const { getEditorSessionMode, setEditorSessionMode } = await import("../lib/editor/session");
+	const mode = getEditorSessionMode();
+	try {
+		setEditorSessionMode("guest");
+		const { useProjectStore } = await import("../packages/actioneditor-editor/stores/project-store");
+		const { runConstrainedTurn } = await import("../lib/ai-director/agent-loop");
+		const clip = (id: string, startTime: number) => ({ id, mediaId: "m", trackId: "v", startTime, duration: 6, inPoint: 0, outPoint: 6, effects: [], audioEffects: [], transform: {}, volume: 1, keyframes: [] });
+
+		/** What is left of three clips when the model deletes the clip in each of these places of the timeline it is shown. */
+		const after = async (request: string, ...places: number[]) => {
+			const { project } = useProjectStore.getState();
+			const track = { id: "v", type: "video", name: "Video", clips: [clip("one", 0), clip("two", 6), clip("three", 12)], transitions: [], locked: false, hidden: false, muted: false, solo: false };
+			useProjectStore.setState({ project: { ...project, timeline: { ...project.timeline, tracks: [track] } } as never });
+			let step = 0;
+			claude.complete = async (input) => {
+				const text = JSON.stringify(input).includes("TOOL") ? (typeof input === "string" ? input : (input as Array<{ content: string }>).map((t) => t.content).join("\n")) : "";
+				const say = (answer: unknown) => ({ text: JSON.stringify(answer) });
+				if (text.includes("Write the arguments")) {
+					const timeline = JSON.parse(text.match(/^TIMELINE.*\n(.*)$/m)?.[1] ?? "{}") as { tracks?: Array<{ clips: Array<{ id: string }> }> };
+					return say({ op: "rippleDelete", clipId: timeline.tracks?.[0].clips[places[step++]]?.id });
+				}
+				if (text.includes('In "remaining"')) {
+					// Small models see that something is left only after they wrote every part out.
+					assert.match(text, /"properties":\{"parts":.*"remaining":.*"tool":/);
+					return say(step < places.length ? { parts: [{ part: request, done: false }], remaining: request, tool: "editor_edit_clip" } : { parts: [{ part: request, done: true }], remaining: null, tool: null });
+				}
+				return text ? say({ tool: "editor_edit_clip", question: null }) : { text: "Done." };
+			};
+			await runConstrainedTurn({ message: request, request, transcript: "" });
+			return useProjectStore.getState().project.timeline.tracks[0].clips.map((c) => [c.id, c.startTime]);
+		};
+
+		// Qwen 3.5 9B, Gemma 4 and both Granites went on with "the second clip" until the track was empty.
+		assert.deepEqual(await after("Delete the second clip and close the gap.", 1, 1, 1), [["one", 0], ["three", 6]]);
+		// The third clip is still the third once the first is gone.
+		assert.deepEqual(await after("Delete the first and the third clip.", 0, 2), [["two", 0]]);
+	} finally {
+		setEditorSessionMode(mode);
+		for (const [key, was] of real) {
+			if (was) Object.defineProperty(globalThis, key, was);
+			else Reflect.deleteProperty(globalThis, key);
+		}
+	}
 });
 
 test("the tab Director clones a voice in this browser and lists the clones", () => {
