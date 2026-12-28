@@ -81,6 +81,8 @@ const OWNED_PROPERTIES = new Set([
 const KF_PREFIX = "motion:";
 /** Keyframes a graphic's recipe gave a part beside its motion (insert-graphic.ts applyPieceExtras). */
 export const EXTRA_KF_PREFIX = "extra:";
+/** Those of them that carry the part along a path. */
+export const PATH_KF_PREFIX = `${EXTRA_KF_PREFIX}path:`;
 /** Below this a tracked path is noise; the fixed rest is better than jitter. */
 const FOLLOW_MIN_CONFIDENCE = 0.6;
 const FOLLOW_MAX_SECONDS = 20;
@@ -241,15 +243,37 @@ async function compileFor(
 
 // ── Engine writes ───────────────────────────────────────────────────────────
 
+/** What a motion still keys beside a recipe's own keyframes: a property is the recipe's from its first one on. */
+export function besideExtras(motion: RawKF[], extras: RawKF[]): RawKF[] {
+	const from = new Map<string, number>();
+	for (const { property, time } of extras) from.set(property, Math.min(time, from.get(property) ?? time));
+	return motion.filter((k) => k.time < (from.get(k.property) ?? Number.POSITIVE_INFINITY));
+}
+
 /** `keepExtras`: a property the graphic's recipe keyed itself stays its own. */
 function writeKeyframes(info: EditorClipInfo, incoming: RawKF[], keepExtras = false): void {
 	const before = readKeyframes(info);
-	const isExtra = (k: RawKF) => keepExtras && k.id.startsWith(EXTRA_KF_PREFIX);
-	const extra = new Set(before.filter(isExtra).map((k) => k.property));
+	const extras = keepExtras ? before.filter((k) => k.id.startsWith(EXTRA_KF_PREFIX)) : [];
 	const kept = before.filter(
-		(k) => isExtra(k) || (!OWNED_PROPERTIES.has(k.property) && !k.id.startsWith(KF_PREFIX)),
+		(k) => extras.includes(k) || (!OWNED_PROPERTIES.has(k.property) && !k.id.startsWith(KF_PREFIX)),
 	);
-	saveKeyframes(info, [...kept, ...incoming.filter((k) => !extra.has(k.property))]);
+	saveKeyframes(info, [...kept, ...besideExtras(incoming, extras)]);
+}
+
+/** A clip on a path takes the frame round it along, from where the frame rests. */
+export function moveFrameAlong(clipId: string): void {
+	const clip = findEditorClip(clipId);
+	const frame = findEditorClip(readClipEntry(clipId)?.frameClipId ?? "");
+	const path = clip ? readKeyframes(clip).filter((k) => k.id.startsWith(PATH_KF_PREFIX)) : [];
+	if (!clip || !frame || !path.length) return;
+	const { width, height } = useProjectStore.getState().project.settings;
+	const along = path.map((k) => {
+		const axis = k.property === "position.x" ? "x" : "y";
+		// A media clip keys pixels from where it rests, any other a place on the canvas.
+		const moved = clip.kind === "media" ? k.value / (axis === "x" ? width : height) : k.value - clip.transform.position[axis];
+		return { ...k, value: frame.transform.position[axis] + moved };
+	});
+	saveKeyframes(frame, [...besideExtras(readKeyframes(frame), along), ...along]);
 }
 
 /**
@@ -461,7 +485,8 @@ async function applyFrame(
 	const clip = s.createShapeClip(trackId, start, "rectangle", duration, {
 		fill: { type: "none", opacity: 1 },
 		stroke: { color: f.strokeColor, width: Math.max(1, f.strokeWidth) },
-		...(c.mask ? { cornerRadius: borderRadiusFor(c) ?? 0 } : {}),
+		// As round as it gets: a small ring with its radius in pixels came out as a square with round corners.
+		...(c.mask ? { cornerRadius: c.mask.shape === "rounded" ? (borderRadiusFor(c) ?? 0) : 999 } : {}),
 	} as never);
 	if (!clip) return undefined;
 	// A shape's unit is a 15%-of-the-shorter-side square.
@@ -642,6 +667,7 @@ export async function applyMotionToClip(
 			...(paint ? { paint } : {}),
 		};
 		writeClipEntry(clipId, entry);
+		moveFrameAlong(clipId);
 		if (!readMotionExt().settings) setProjectMotionSettings({});
 		return {
 			ok: true,

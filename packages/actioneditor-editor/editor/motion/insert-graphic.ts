@@ -31,8 +31,11 @@ import {
 } from "../insert-template-component";
 import {
 	applyMotionToClip,
+	besideExtras,
 	EXTRA_KF_PREFIX,
 	getProjectMotionSettings,
+	moveFrameAlong,
+	PATH_KF_PREFIX,
 	setProjectMotionSettings,
 	timelineBeats,
 } from "./apply-motion";
@@ -45,7 +48,10 @@ import {
 	ensureTrack,
 	findEditorClip,
 	footageClipAt,
+	type RawKF,
+	readKeyframes,
 	resolveMedia,
+	saveKeyframes,
 	setTimelineClipTiming,
 } from "./editor-clips";
 import { faceBoxAt } from "./face-box";
@@ -147,7 +153,8 @@ function placeShape(piece: CompiledClip, trackId: string, start: number, W: numb
 	const s = useProjectStore.getState();
 	const shape = piece.shape ?? { type: "rectangle" as const, fill: piece.color ?? "#ffffff" };
 	const clip = s.createShapeClip(trackId, start, shape.type === "circle" ? "circle" : "rectangle", piece.duration, {
-		fill: shape.fill === "none" || !shape.fill ? { type: "none", opacity: 1 } : { type: "solid", color: shape.fill, opacity: 1 },
+		// The fill holds the piece's see-through, as in a composed deck: its motion keys the clip's own opacity.
+		fill: shape.fill === "none" || !shape.fill ? { type: "none", opacity: 1 } : { type: "solid", color: shape.fill, opacity: piece.opacity ?? 1 },
 		stroke: shape.stroke ? { color: shape.stroke, width: shape.strokeWidth ?? 2, even: true } : NO_OUTLINE,
 		...(shape.cornerRadius != null ? { cornerRadius: shape.cornerRadius } : {}),
 	} as never);
@@ -275,71 +282,59 @@ async function placeSound(piece: CompiledClip, start: number, gainOffsetDb: numb
 	return clipId;
 }
 
-/** Piece-specific keyframes the recipe asked for on top of the motion. */
 /** Path, zoom, fill and wipe keyframes a recipe piece carries beside its MotionSpec. */
 export function applyPieceExtras(piece: CompiledClip, clipId: string, W: number, H: number): void {
 	const info = findEditorClip(clipId);
 	if (!info) return;
-	const s = useProjectStore.getState();
-	const read = (): Array<{ id: string; time: number; property: string; value: number; easing: string }> =>
-		(((info.kind === "media"
-			? s.project.timeline.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId)
-			: info.kind === "text"
-				? s.getTextClip(clipId)
-				: info.kind === "svg"
-					? s.getSVGClip(clipId)
-					: s.getShapeClip(clipId)) as { keyframes?: unknown[] } | undefined)?.keyframes ?? []) as never;
-	const write = (kfs: unknown[]) => {
-		if (info.kind === "media") s.updateClipKeyframes(clipId, kfs as never);
-		else if (info.kind === "text") s.updateTextClipKeyframes(clipId, kfs as never);
-		else s.updateGraphicClipKeyframes(clipId, kfs as never);
-	};
-	const replace = (props: string[], incoming: Array<{ time: number; property: string; value: number; easing: string }>) => {
-		const kept = read().filter((k) => !props.includes(k.property));
-		write(
-			[...kept, ...incoming.map((k, i) => ({ id: `${EXTRA_KF_PREFIX}${k.property}:${i}`, ...k }))].sort((a, b) => a.time - b.time),
-		);
+	const add = (keys: Array<Omit<RawKF, "id">>, prefix = EXTRA_KF_PREFIX) => {
+		const extras = keys.map((k, i) => ({ id: `${prefix}${k.property}:${i}`, ...k }));
+		saveKeyframes(info, [...besideExtras(readKeyframes(info), extras), ...extras]);
 	};
 	const pixel = info.kind === "media";
 	const cx = piece.zone.x + piece.zone.w / 2;
 	const cy = piece.zone.y + piece.zone.h / 2;
+	/** A place on the canvas (0..1) as this clip keys it: a media clip in pixels from where it rests. */
+	const atX = (x: number) => (pixel ? (x - cx) * W : x);
+	const atY = (y: number) => (pixel ? (y - cy) * H : y);
 	if (piece.pathPoints && piece.pathPoints.length >= 2) {
-		const kfs: Array<{ time: number; property: string; value: number; easing: string }> = [];
-		for (const p of piece.pathPoints) {
-			kfs.push({ time: p.t, property: "position.x", value: pixel ? p.x - cx * W : p.x / W, easing: "ease-in-out" });
-			kfs.push({ time: p.t, property: "position.y", value: pixel ? p.y - cy * H : p.y / H, easing: "ease-in-out" });
-		}
-		replace(["position.x", "position.y"], kfs);
+		add(
+			piece.pathPoints.flatMap((p) => [
+				{ time: p.t, property: "position.x", value: atX(p.x), easing: "ease-in-out" },
+				{ time: p.t, property: "position.y", value: atY(p.y), easing: "ease-in-out" },
+			]),
+			PATH_KF_PREFIX,
+		);
+		moveFrameAlong(clipId);
 	}
 	if (piece.zoomTo) {
 		const base = pixel ? 1 : info.transform.scale.x || 1;
 		const to = piece.zoomTo.scale * base;
 		const dx = (cx - piece.zoomTo.x) * (pixel ? W : 1) * (piece.zoomTo.scale - 1);
 		const dy = (cy - piece.zoomTo.y) * (pixel ? H : 1) * (piece.zoomTo.scale - 1);
-		replace(
-			["scale.x", "scale.y", "position.x", "position.y"],
-			[
-				{ time: 0, property: "scale.x", value: base, easing: "ease-in-out" },
-				{ time: 0, property: "scale.y", value: base, easing: "ease-in-out" },
-				{ time: piece.duration, property: "scale.x", value: to, easing: "ease-in-out" },
-				{ time: piece.duration, property: "scale.y", value: to, easing: "ease-in-out" },
-				{ time: 0, property: "position.x", value: pixel ? 0 : cx, easing: "ease-in-out" },
-				{ time: 0, property: "position.y", value: pixel ? 0 : cy, easing: "ease-in-out" },
-				{ time: piece.duration, property: "position.x", value: pixel ? dx : cx + dx, easing: "ease-in-out" },
-				{ time: piece.duration, property: "position.y", value: pixel ? dy : cy + dy, easing: "ease-in-out" },
-			],
-		);
+		add([
+			{ time: 0, property: "scale.x", value: base, easing: "ease-in-out" },
+			{ time: 0, property: "scale.y", value: base, easing: "ease-in-out" },
+			{ time: piece.duration, property: "scale.x", value: to, easing: "ease-in-out" },
+			{ time: piece.duration, property: "scale.y", value: to, easing: "ease-in-out" },
+			{ time: 0, property: "position.x", value: pixel ? 0 : cx, easing: "ease-in-out" },
+			{ time: 0, property: "position.y", value: pixel ? 0 : cy, easing: "ease-in-out" },
+			{ time: piece.duration, property: "position.x", value: pixel ? dx : cx + dx, easing: "ease-in-out" },
+			{ time: piece.duration, property: "position.y", value: pixel ? dy : cy + dy, easing: "ease-in-out" },
+		]);
 	}
 	if (piece.fillLength || piece.wipeReveal) {
 		const full = pixel ? 1 : info.transform.scale.x || 1;
 		const lead = Math.min(LEAD_IN_SEC, piece.duration / 4);
-		replace(
-			["scale.x"],
-			[
-				{ time: lead, property: "scale.x", value: 0.001, easing: "linear" },
-				{ time: piece.duration - (piece.fillLength ? 0.2 : piece.duration * 0.5), property: "scale.x", value: full, easing: piece.fillLength ? "linear" : "ease-out" },
-			],
-		);
+		const end = piece.duration - (piece.fillLength ? 0.2 : piece.duration * 0.5);
+		/** One value until the lead-in is over, another at the end. */
+		const grow = (property: string, from: number, to: number) => [
+			{ time: 0, property, value: from, easing: "linear" },
+			{ time: lead, property, value: from, easing: "linear" },
+			{ time: end, property, value: to, easing: piece.fillLength ? "linear" : "ease-out" },
+		];
+		// A clip grows on both sides of its middle. A bar's middle moves along, so its left end stays put.
+		const width = pixel ? piece.zone.w : (full * Math.min(W, H) * 0.15) / W;
+		add([...grow("scale.x", 0.001, full), ...(piece.fillLength ? grow("position.x", atX(cx - width / 2), atX(cx)) : [])]);
 	}
 }
 

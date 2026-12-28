@@ -40,6 +40,8 @@ const PREVIEW_FPS = 12;
 const MAX_PREVIEW_SEC = 6;
 /** Kinds that need a clip under them (confetti, sparkle, smoke). */
 const PARTICLE_KINDS = new Set(GRAPHIC_KIND_DEFS.filter((k) => k.group === "particle").map((k) => k.slug));
+/** What a kind shows where the placeholder, its slot's name, does not fit. */
+const SAMPLE_VALUES: Record<string, Record<string, string>> = { sticker: { EMOJI: "★" } };
 
 interface GifRequest {
 	startTime: number;
@@ -102,7 +104,7 @@ function mcpDriver(): EditorDriver {
 	return {
 		async insert(kind) {
 			baseline = await mcpClipCount();
-			const res = await call("template_component_insert", { kind, atTime: 0 });
+			const res = await call("template_component_insert", { kind, values: SAMPLE_VALUES[kind], atTime: 0 });
 			return { ok: res.ok !== false, error: typeof res.error === "string" ? res.error : undefined };
 		},
 		async renderGif(req) {
@@ -170,8 +172,8 @@ async function localDriver(): Promise<EditorDriver> {
 				if (!host) return { ok: false, error: "could not lay a host plate for the particles" };
 			}
 			const res = (await page.evaluate(
-				(k) => window.__openreelDev!.runTool("template_component_insert", { kind: k, atTime: 0 }),
-				kind,
+				(args) => window.__openreelDev!.runTool("template_component_insert", { ...args, atTime: 0 }),
+				{ kind, values: SAMPLE_VALUES[kind] },
 			)) as { ok?: boolean; error?: string };
 			return { ok: res?.ok !== false, error: res?.error };
 		},

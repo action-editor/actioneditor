@@ -1650,7 +1650,12 @@ export class GraphicsEngine {
       return graphic.transform;
     }
 
-    const transform = { ...graphic.transform };
+    // Copies: the animated values are written into them, not into the clip.
+    const transform = {
+      ...graphic.transform,
+      position: { ...graphic.transform.position },
+      scale: { ...graphic.transform.scale },
+    };
 
     const properties = [
       "position.x",

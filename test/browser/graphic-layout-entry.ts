@@ -123,13 +123,52 @@ function timeline() {
 	};
 }
 
-/** The growing bar's width at its start and its end, as multipliers of the bar. */
-function fill() {
+/** Every shape and drawing of the graphic, drawn at this second of its own. */
+async function draw(second: number) {
+	const { width, height } = store().project.settings;
+	const engine = useEngineStore.getState().getGraphicsEngine();
 	for (const id of parts) {
-		const keys = (store().getShapeClip(id)?.keyframes ?? []).filter((k) => k.property === "scale.x" && k.id.startsWith("extra:"));
-		if (keys.length) return keys.map((k) => [round(k.time), round(k.value as number)]);
+		const clip = store().getShapeClip(id) ?? store().getSVGClip(id);
+		if (clip) await engine?.renderGraphic(clip, second, width, height);
 	}
-	return null;
+}
+
+const shapes = () => parts.flatMap((id) => store().getShapeClip(id) ?? []);
+
+/** The seconds at which this shape's keyframes put it somewhere. */
+const stops = (index: number) => [...new Set((shapes().at(index)?.keyframes ?? []).filter((k) => k.property === "position.x").map((k) => k.time))];
+
+/**
+ * This shape at these seconds of its own, as the editor's preview and as the exported video draw it: the sides
+ * of what is seen of it, as fractions of the frame, and how solid it is.
+ */
+async function drawn(index: number, seconds: number[]) {
+	const { width: W, height: H } = store().project.settings;
+	const clip = shapes().at(index);
+	const engine = useEngineStore.getState().getGraphicsEngine();
+	if (!clip || !engine) throw new Error("no such shape");
+	const measure = (picture: CanvasImageSource) => {
+		const ctx = Object.assign(document.createElement("canvas"), { width: W, height: H }).getContext("2d") as CanvasRenderingContext2D;
+		ctx.drawImage(picture, 0, 0);
+		const { data } = ctx.getImageData(0, 0, W, H);
+		let solid = 0;
+		for (let i = 3; i < data.length; i += 4) solid = Math.max(solid, data[i]);
+		let [left, right, top, bottom] = [W, 0, H, 0];
+		for (let i = 0; i < W * H; i++) {
+			if (data[i * 4 + 3] * 2 <= solid) continue;
+			const [x, y] = [i % W, Math.floor(i / W)];
+			[left, right, top, bottom] = [Math.min(left, x), Math.max(right, x + 1), Math.min(top, y), Math.max(bottom, y + 1)];
+		}
+		return { left: round(left / W), right: round(right / W), top: round(top / H), bottom: round(bottom / H), solid: round(solid / 255) };
+	};
+	const seen = [];
+	for (const second of seconds) {
+		const preview = Object.assign(document.createElement("canvas"), { width: W, height: H });
+		renderShapeClipToCanvas(preview.getContext("2d") as CanvasRenderingContext2D, clip, W, H, clip.startTime + second);
+		const { canvas } = await engine.renderGraphic(clip, second, W, H);
+		seen.push({ previewed: measure(preview), exported: measure(canvas) });
+	}
+	return seen;
 }
 
 const api = {
@@ -144,7 +183,9 @@ const api = {
 	kinds: () => GRAPHIC_KIND_DEFS.filter((kind) => kind.group !== "particle").map((kind) => kind.slug),
 	outlines,
 	plate,
-	fill,
+	stops,
+	draw,
+	drawn,
 	look: (look: "clean" | "punchy" | "cinematic") => setProjectLook(look),
 	knob: (index: number, motion: Record<string, string | boolean>) => applyMotionToClip(parts[index], motion, inPlaceOptions(parts[index], Object.keys(motion))),
 	/** Forget the zone, as a project saved before it was kept has none. */
