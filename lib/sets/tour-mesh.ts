@@ -10,8 +10,6 @@ export type TourFaceSpec = {
 	/** Wall photos are wide room shots — inset UVs so side walls / floor / ceiling bleed less. */
 	uvCropX?: number;
 	uvCropY?: number;
-	/** 180° Y on PosZ mirrors the photo; flip U to undo. */
-	uvFlipX?: boolean;
 	/** Floor/ceiling fills are extra room views; the walkthrough paints a surface instead. */
 	usePhoto: boolean;
 };
@@ -27,21 +25,21 @@ export function tourUsesPhoto(face: SetFace): boolean {
 	return (SET_WALLS as readonly string[]).includes(face);
 }
 
-export function tourUvTransform(spec: Pick<TourFaceSpec, "uvCropX" | "uvCropY" | "uvFlipX">): TourUvTransform {
+export function tourUvTransform(spec: Pick<TourFaceSpec, "uvCropX" | "uvCropY">): TourUvTransform {
 	const cropX = spec.uvCropX ?? 0;
 	const cropY = spec.uvCropY ?? 0;
 	const spanX = 1 - 2 * cropX;
 	const spanY = 1 - 2 * cropY;
-	if (spec.uvFlipX) {
-		return { repeatX: -spanX, repeatY: spanY, offsetX: 1 - cropX, offsetY: cropY };
-	}
 	return { repeatX: spanX, repeatY: spanY, offsetX: cropX, offsetY: cropY };
 }
 
 const WALL_CROP_X = 0.1;
 const WALL_CROP_Y = 0.08;
 
-/** Inward-facing planes in room-local metres. Camera at (sx/2, eye, sz/2) looks −Z at NegZ. */
+/**
+ * Inward-facing planes in room-local metres. Camera at (sx/2, eye, sz/2) looks −Z at NegZ. A plane turned to face
+ * the room shows its picture the right way round, the far wall (PosZ, turned half way) too.
+ */
 export function tourFaceSpecs(size: Vec3): TourFaceSpec[] {
 	const sx = size.x;
 	const sy = size.y;
@@ -85,7 +83,6 @@ export function tourFaceSpecs(size: Vec3): TourFaceSpec[] {
 			fallbackColor: 0x6a6a70,
 			uvCropX: WALL_CROP_X,
 			uvCropY: WALL_CROP_Y,
-			uvFlipX: true,
 			usePhoto: true,
 		},
 		{

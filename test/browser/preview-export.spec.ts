@@ -36,6 +36,20 @@ type Api = Window["__same"];
 /** The mean difference over a block of 12 by 12 pixels, of 255, that is still the same picture. */
 const SAME = 6;
 
+/** The browser's warnings, in the report of a test that fails: on another machine nobody can look. */
+const said: string[] = [];
+test.beforeEach(({ page }) => {
+	said.length = 0;
+	page.on("console", (message) => {
+		if (["warning", "error"].includes(message.type())) said.push(message.text().slice(0, 300));
+	});
+});
+test.afterEach(async () => {
+	if (test.info().status !== test.info().expectedStatus && said.length > 0) {
+		await test.info().attach("what the browser said", { body: [...new Set(said)].slice(0, 20).join("\n"), contentType: "text/plain" });
+	}
+});
+
 async function open(page: Page, width = 540, height = 960) {
 	await gotoHarness(page);
 	await addSpecBundle(page, bundle);
@@ -67,8 +81,8 @@ async function open(page: Page, width = 540, height = 960) {
 			}
 		},
 		/** The same while it plays, from a second on which nothing moves, started `lead` seconds before it. */
-		samePlaying: async (time: number, { limit = SAME, lead = 0 } = {}) => {
-			const frame = await page.evaluate(([t, l]) => window.__same.comparePlaying(t, { lead: l, pictures: true }), [time, lead] as const);
+		samePlaying: async (time: number, { limit = SAME, lead = 0, always = false } = {}) => {
+			const frame = await page.evaluate(([t, o]) => window.__same.comparePlaying(t, { ...o, pictures: true }), [time, { lead, always }] as const);
 			await keep(`playing-${time}`, frame);
 			expect(frame.moved, "it plays").toBe(true);
 			expect.soft(frame.worst, `the preview playing from ${time} s, worst at ${frame.at}`).toBeLessThanOrEqual(limit);
@@ -377,6 +391,31 @@ test("footage on two rows plays at the canvas's size after that changed", async 
 	await page.evaluate(() => window.__same.open(960, 540));
 	for (let row = 0; row < 2; row++) await media({ kind: "footage", size: [960, 540] });
 	await samePlaying(1);
+});
+
+test("a frame the GPU cannot draw all of is drawn without it", async ({ page }) => {
+	const { media, graphic, samePlaying } = await open(page);
+	for (let row = 0; row < 2; row++) await media({ kind: "footage", size: [540, 960] });
+	await graphic({ kind: "shape", with: { style: { stroke: { color: "#ffffff", width: 14, opacity: 1 } } as never } });
+	await graphic({ kind: "text", text: "On top", with: {} });
+	const given = () => page.evaluate(() => window.__same.given());
+	// Four pictures a frame. Where every second frame fails, it looks like those in between.
+	await page.evaluate(() => window.__same.spoilGpu(8));
+	await samePlaying(1, { always: true });
+	expect(await given(), "it is asked again after a frame that went well").toBeGreaterThan(12);
+	// Where all of them fail, it is not asked any more after three.
+	await page.evaluate(() => window.__same.spoilGpu(4));
+	await samePlaying(1);
+	expect(await given()).toBeLessThanOrEqual(12);
+});
+
+test("footage that begins a little after 0 is there from the start, beneath another row", async ({ page }) => {
+	const { media } = await open(page);
+	await media({ kind: "footage", size: [540, 960], late: 0.4 });
+	await media({ kind: "footage", size: [540, 960], transform: { scale: { x: 0.4, y: 0.4 } } });
+	const { at, shown, black } = await page.evaluate(() => window.__same.fromTheStart());
+	expect(at, "it plays").toBeGreaterThan(0.8);
+	expect(black, `black pictures of ${shown}`).toBe(0);
 });
 
 test("a clip that has to catch up while it plays keeps its last picture", async ({ page }) => {

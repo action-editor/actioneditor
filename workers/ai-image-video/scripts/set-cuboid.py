@@ -141,12 +141,15 @@ def _bake(spec_path: str, out_path: str) -> None:
         if face:
             face_to_url[str(face)] = str(p["url"])
 
+    # Each surface: corners in metres, then where they lie in its picture (u to the right, v up), so that a picture
+    # reads the right way round from inside the room, as in lib/sets/cuboid-glb.ts and the walkthrough
+    # (lib/sets/tour-mesh.ts). test/set-cuboid-glb.test.ts checks all three.
     quads = [
         (
             "Floor",
             "floor",
             [0, 0, 0, sx, 0, 0, sx, 0, sz, 0, 0, sz],
-            [0, 0, 1, 0, 1, 1, 0, 1],
+            [0, 1, 1, 1, 1, 0, 0, 0],
             [0, 2, 1, 0, 3, 2],
         ),
         (
@@ -160,28 +163,28 @@ def _bake(spec_path: str, out_path: str) -> None:
             "Wall_PosZ",
             "PosZ",
             [0, 0, sz, sx, 0, sz, sx, sy, sz, 0, sy, sz],
-            [0, 0, 1, 0, 1, 1, 0, 1],
+            [1, 0, 0, 0, 0, 1, 1, 1],
             [0, 2, 1, 0, 3, 2],
         ),
         (
             "Wall_NegZ",
             "NegZ",
             [sx, 0, 0, 0, 0, 0, 0, sy, 0, sx, sy, 0],
-            [0, 0, 1, 0, 1, 1, 0, 1],
+            [1, 0, 0, 0, 0, 1, 1, 1],
             [0, 2, 1, 0, 3, 2],
         ),
         (
             "Wall_PosX",
             "PosX",
             [sx, 0, sz, sx, 0, 0, sx, sy, 0, sx, sy, sz],
-            [0, 0, 1, 0, 1, 1, 0, 1],
+            [1, 0, 0, 0, 0, 1, 1, 1],
             [0, 2, 1, 0, 3, 2],
         ),
         (
             "Wall_NegX",
             "NegX",
             [0, 0, 0, 0, 0, sz, 0, sy, sz, 0, sy, 0],
-            [0, 0, 1, 0, 1, 1, 0, 1],
+            [1, 0, 0, 0, 0, 1, 1, 1],
             [0, 2, 1, 0, 3, 2],
         ),
     ]

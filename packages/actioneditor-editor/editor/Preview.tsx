@@ -981,6 +981,8 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
         trackIndex: number;
         /** Transparency packed into the pixels: decoded whole, then unpacked. */
         packed?: boolean;
+        /** When the file's first picture begins, in seconds: often a little after 0. */
+        firstPicture: number;
       }
     >
   >(new Map());

@@ -40,6 +40,8 @@ interface MediaSpec {
 	color?: string;
 	/** Black and white stripes of so many pixels instead: detail that is gone when the picture is made small first. */
 	stripes?: number;
+	/** When footage's first picture begins, in seconds: 0 unless given. */
+	late?: number;
 	transform?: Partial<Transform>;
 	keys?: Keys;
 	clip?: Partial<Clip>;
@@ -95,7 +97,7 @@ async function footageBlob(spec: MediaSpec): Promise<Blob> {
 	await output.start();
 	for (let i = 0; i < LENGTH * 10; i++) {
 		paintPicture(ctx, spec);
-		await source.add(i / 10, 1 / 10);
+		await source.add((spec.late ?? 0) + i / 10, 1 / 10);
 	}
 	await output.finalize();
 	return new Blob([target.buffer as ArrayBuffer], { type: "video/webm" });
@@ -366,8 +368,8 @@ async function compare(time: number, { scale = 1, pictures = false } = {}) {
 	return { ...result, ...(pictures ? { shown: await picture(shown), wanted: await picture(wanted) } : {}) };
 }
 
-/** The same while it plays, started `lead` seconds before: the middle one of the differences read over a second. */
-async function comparePlaying(time: number, { lead = 0, pictures = false } = {}) {
+/** The same while it plays, started `lead` seconds before: the middle one of nine differences read over a second, or the largest (`always`). */
+async function comparePlaying(time: number, { lead = 0, pictures = false, always = false } = {}) {
 	const timeline = useTimelineStore.getState();
 	timeline.setPlayheadPosition(time - lead);
 	const wanted = await exported(time);
@@ -383,8 +385,8 @@ async function comparePlaying(time: number, { lead = 0, pictures = false } = {})
 	}
 	const moved = playhead() > time;
 	timeline.pause();
-	const { shown, ...middle } = read.sort((a, b) => a.worst - b.worst)[4];
-	return { ...middle, moved, ...(pictures ? { shown: await picture(shown), wanted: await picture(wanted) } : {}) };
+	const { shown, ...frame } = read.sort((a, b) => a.worst - b.worst)[always ? 8 : 4];
+	return { ...frame, moved, ...(pictures ? { shown: await picture(shown), wanted: await picture(wanted) } : {}) };
 }
 
 /** The pictures shown in the next `ms`: how many there are, and how many are black in the corner, where the footage is. */
@@ -401,6 +403,24 @@ async function watch(ms: number): Promise<{ shown: number; black: number }> {
 		if (small.getImageData(0, 0, 1, 1).data.slice(0, 3).every((value) => value < 12)) black++;
 	}
 	return { shown, black };
+}
+
+/** Plays from second 0, and counts the pictures from the moment it is told to. */
+async function fromTheStart() {
+	const { setPlayheadPosition, play, pause } = useTimelineStore.getState();
+	const playhead = () => useTimelineStore.getState().playheadPosition;
+	setPlayheadPosition(0);
+	for (let tries = 0; tries < 100 && (await watch(50)).black > 0; tries++) await sleep(50);
+	const seen = { shown: 0, black: 0 };
+	play();
+	for (let tries = 0; tries < 200 && playhead() <= 0.8; tries++) {
+		const { shown, black } = await watch(50);
+		seen.shown += shown;
+		seen.black += black;
+	}
+	const at = playhead();
+	pause();
+	return { ...seen, at };
 }
 
 /** Plays from second 1, and waits until it does. */
@@ -490,6 +510,23 @@ async function saveWhilePlaying() {
 	}
 }
 
+/** How many pictures the GPU was given since it was spoiled. */
+let given = 0;
+let spoiled = 0;
+
+/** One in `every` pictures the GPU is given goes amiss from now on. WebGPU tells only those who ask, and draws on without it. */
+function spoilGpu(every: number) {
+	const first = spoiled === 0;
+	[given, spoiled] = [0, every];
+	if (!first) return;
+	const queue = (globalThis as unknown as { GPUQueue: { prototype: GPUQueue } }).GPUQueue.prototype;
+	const copy = queue.copyExternalImageToTexture;
+	queue.copyExternalImageToTexture = function (this: GPUQueue, source, destination, size) {
+		// No texture here has a tenth level.
+		copy.call(this, source, ++given % spoiled === 0 ? { ...destination, mipLevel: 9 } : destination, size);
+	};
+}
+
 /**
  * Along the middle row, of 255 on average: how far apart neighbours are in the preview (`steps`, how much fine detail it
  * has), and how far each pixel of the export is from the preview's (`off`, which a softer picture makes large).
@@ -520,7 +557,7 @@ function drawn(): number {
 	return new Uint32Array(previewed().data.buffer).reduce((n, p) => n + ((p & 0xffffff) === 0 ? 0 : 1), 0);
 }
 
-const api = { open, drawn, media, graphic, particles, caption, compare, comparePlaying, catchUp, stopWhileDecoding, stopWhileStarting, saveWhilePlaying, detail, pixel };
+const api = { open, drawn, media, graphic, particles, caption, compare, comparePlaying, fromTheStart, catchUp, stopWhileDecoding, stopWhileStarting, saveWhilePlaying, spoilGpu, given: () => given, detail, pixel };
 
 declare global {
 	interface Window {

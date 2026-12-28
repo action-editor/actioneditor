@@ -5,10 +5,8 @@ import {
   type EffectsChangeCallback,
 } from "./webgpu-effects-processor";
 import {
-  compositeShaderSource,
   transformShaderSource,
   borderRadiusShaderSource,
-  createLayerUniformsBuffer,
   createTransformUniformsBuffer,
   createTransformMatrix,
 } from "./shaders";
@@ -22,13 +20,14 @@ import { TextureCache, calculateTextureSize } from "./texture-cache";
  */
 const GPU_READBACK_TIMEOUT_MS = 15_000;
 
+/** What can go wrong while a frame is drawn. WebGPU draws on without the part that failed, and tells only who asks. */
+const FRAME_ERRORS: GPUErrorFilter[] = ["validation", "out-of-memory", "internal"];
+
 export class WebGPURenderer implements Renderer {
   readonly type = "webgpu" as const;
 
-  private canvas: OffscreenCanvas;
   private adapter: GPUAdapter | null = null;
   private device: GPUDevice | null = null;
-  private context: GPUCanvasContext | null = null;
   private width: number;
   private height: number;
   private _maxTextureCache: number;
@@ -37,6 +36,8 @@ export class WebGPURenderer implements Renderer {
   private readbackRejectors = new Set<(err: Error) => void>();
   private layers: RenderLayer[] = [];
   private isDeviceLost = false;
+  /** Whether beginFrame has begun to listen for FRAME_ERRORS, and endFrame has not asked for them yet. */
+  private listening = false;
   private deviceRecreationInProgress = false;
   private _config: RendererConfig;
 
@@ -45,12 +46,10 @@ export class WebGPURenderer implements Renderer {
   private currentFrameBuffer = 0;
 
   // Pipeline resources
-  private compositePipeline: GPURenderPipeline | null = null;
   private transformPipeline: GPURenderPipeline | null = null;
   private borderRadiusPipeline: GPURenderPipeline | null = null;
 
   // Bind group layouts
-  private compositeUniformLayout: GPUBindGroupLayout | null = null;
   private compositeTextureLayout: GPUBindGroupLayout | null = null;
   private transformUniformLayout: GPUBindGroupLayout | null = null;
   private transformTextureLayout: GPUBindGroupLayout | null = null;
@@ -58,7 +57,6 @@ export class WebGPURenderer implements Renderer {
   private borderRadiusTextureLayout: GPUBindGroupLayout | null = null;
 
   // Uniform buffers
-  private layerUniformBuffer: GPUBuffer | null = null;
   private transformUniformBuffer: GPUBuffer | null = null;
   private borderRadiusUniformBuffer: GPUBuffer | null = null;
 
@@ -78,17 +76,11 @@ export class WebGPURenderer implements Renderer {
   private frameCacheHits = 0;
   private frameCacheMisses = 0;
 
-  private renderPipelineRef: GPURenderPipeline | null = null;
-  private bindGroupLayoutRef: GPUBindGroupLayout | null = null;
-
   constructor(config: RendererConfig) {
     this._config = config;
     this.width = config.width;
     this.height = config.height;
     this._maxTextureCache = config.maxTextureCache ?? 500 * 1024 * 1024;
-    this.canvas = new OffscreenCanvas(config.width, config.height);
-    void this.renderPipelineRef;
-    void this.bindGroupLayoutRef;
   }
 
   /** Get the max texture cache size */
@@ -129,19 +121,6 @@ export class WebGPURenderer implements Renderer {
       });
       this.setupDeviceLossHandling();
 
-      // Configure canvas context
-      this.context = this.canvas.getContext("webgpu") as GPUCanvasContext;
-      if (!this.context) {
-        console.warn("[WebGPURenderer] Failed to get WebGPU context");
-        return false;
-      }
-
-      const format = navigator.gpu.getPreferredCanvasFormat();
-      this.context.configure({
-        device: this.device,
-        format,
-        alphaMode: "premultiplied",
-      });
       this.createFrameBuffers();
       this.createBindGroupLayouts();
       this.createUniformBuffers();
@@ -289,19 +268,7 @@ export class WebGPURenderer implements Renderer {
   private createBindGroupLayouts(): void {
     if (!this.device) return;
 
-    // Composite shader uniform layout (group 0)
-    this.compositeUniformLayout = this.device.createBindGroupLayout({
-      label: "Composite Uniform Layout",
-      entries: [
-        {
-          binding: 0,
-          visibility: GPUShaderStage.FRAGMENT,
-          buffer: { type: "uniform" },
-        },
-      ],
-    });
-
-    // Composite shader texture layout (group 1)
+    // Texture layout of every shader here (group 1)
     this.compositeTextureLayout = this.device.createBindGroupLayout({
       label: "Composite Texture Layout",
       entries: [
@@ -341,22 +308,12 @@ export class WebGPURenderer implements Renderer {
       ],
     });
 
-    // Border radius shader texture layout (group 1) - same as composite
     this.borderRadiusTextureLayout = this.compositeTextureLayout;
-
-    // Legacy compatibility
-    this.bindGroupLayoutRef = this.compositeUniformLayout;
   }
 
   private createUniformBuffers(): void {
     if (!this.device) return;
 
-    // Layer uniform buffer for composite shader (32 bytes aligned)
-    this.layerUniformBuffer = this.device.createBuffer({
-      label: "Layer Uniform Buffer",
-      size: 32,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
     this.transformUniformBuffer = this.device.createBuffer({
       label: "Transform Uniform Buffer",
       size: 96,
@@ -387,67 +344,8 @@ export class WebGPURenderer implements Renderer {
   private async initializePipelines(): Promise<void> {
     if (!this.device) return;
 
-    const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
-    await this.createCompositePipeline(canvasFormat);
     await this.createTransformPipeline("rgba8unorm");
     await this.createBorderRadiusPipeline("rgba8unorm");
-
-    // Legacy compatibility
-    this.renderPipelineRef = this.compositePipeline;
-  }
-
-  private async createCompositePipeline(
-    format: GPUTextureFormat,
-  ): Promise<void> {
-    if (
-      !this.device ||
-      !this.compositeUniformLayout ||
-      !this.compositeTextureLayout
-    )
-      return;
-
-    const shaderModule = this.device.createShaderModule({
-      label: "Composite Shader",
-      code: compositeShaderSource,
-    });
-
-    this.compositePipeline = this.device.createRenderPipeline({
-      label: "Composite Pipeline",
-      layout: this.device.createPipelineLayout({
-        bindGroupLayouts: [
-          this.compositeUniformLayout,
-          this.compositeTextureLayout,
-        ],
-      }),
-      vertex: {
-        module: shaderModule,
-        entryPoint: "vertexMain",
-      },
-      fragment: {
-        module: shaderModule,
-        entryPoint: "fragmentMain",
-        targets: [
-          {
-            format,
-            blend: {
-              color: {
-                srcFactor: "src-alpha",
-                dstFactor: "one-minus-src-alpha",
-                operation: "add",
-              },
-              alpha: {
-                srcFactor: "one",
-                dstFactor: "one-minus-src-alpha",
-                operation: "add",
-              },
-            },
-          },
-        ],
-      },
-      primitive: {
-        topology: "triangle-list",
-      },
-    });
   }
 
   private async createTransformPipeline(
@@ -586,23 +484,17 @@ export class WebGPURenderer implements Renderer {
     }
 
     // Destroy uniform buffers
-    this.layerUniformBuffer?.destroy();
     this.transformUniformBuffer?.destroy();
     this.borderRadiusUniformBuffer?.destroy();
-    this.layerUniformBuffer = null;
     this.transformUniformBuffer = null;
     this.borderRadiusUniformBuffer = null;
-    this.compositePipeline = null;
     this.transformPipeline = null;
     this.borderRadiusPipeline = null;
-    this.renderPipelineRef = null;
-    this.compositeUniformLayout = null;
     this.compositeTextureLayout = null;
     this.transformUniformLayout = null;
     this.transformTextureLayout = null;
     this.borderRadiusUniformLayout = null;
     this.borderRadiusTextureLayout = null;
-    this.bindGroupLayoutRef = null;
     this.textureSampler = null;
 
     // Destroy device
@@ -612,7 +504,7 @@ export class WebGPURenderer implements Renderer {
     }
 
     this.adapter = null;
-    this.context = null;
+    this.listening = false;
     this.readbackRejectors.clear();
     this.deviceLostCallbacks = [];
     this.effectsChangeCallbacks = [];
@@ -627,24 +519,37 @@ export class WebGPURenderer implements Renderer {
     this.layers = [];
     // Swap frame buffers for double-buffering
     this.currentFrameBuffer = 1 - this.currentFrameBuffer;
+    // A frame that was given up in between is still listened for.
+    void this.frameError();
+    for (const filter of FRAME_ERRORS) this.device.pushErrorScope(filter);
+    this.listening = true;
+  }
+
+  /** The first thing that went wrong since beginFrame, or null. Asked after the frame's last command. */
+  private async frameError(): Promise<GPUError | null> {
+    if (!this.device || !this.listening) return null;
+    this.listening = false;
+    const { device } = this;
+    const found = await Promise.all(FRAME_ERRORS.map(() => device.popErrorScope().catch(() => null)));
+    return found.find((error) => error !== null) ?? null;
   }
 
   renderLayer(layer: RenderLayer): void {
     this.layers.push(layer);
   }
 
+  /** The frame's picture. Rejects when the GPU could not draw all of it: the caller draws it another way then. */
   async endFrame(): Promise<ImageBitmap> {
-    if (!this.device || !this.context || this.isDeviceLost) {
+    if (!this.device || this.isDeviceLost) {
       throw new Error("WebGPU device not available");
     }
 
     const startTime = performance.now();
-    const currentTexture = this.context.getCurrentTexture();
     const commandEncoder = this.device.createCommandEncoder({
       label: "Frame Command Encoder",
     });
 
-    // First pass: render to frame buffer (for double-buffering)
+    // Drawn into a texture of our own and read back from there: no canvas is involved, so none can fail.
     const frameBuffer = this.frameBuffers[this.currentFrameBuffer];
     const frameRenderPass = commandEncoder.beginRenderPass({
       label: "Frame Buffer Render Pass",
@@ -660,27 +565,12 @@ export class WebGPURenderer implements Renderer {
     this.renderLayersToPass(frameRenderPass);
     frameRenderPass.end();
 
-    // Second pass: copy frame buffer to swap chain texture
-    const presentRenderPass = commandEncoder.beginRenderPass({
-      label: "Present Render Pass",
-      colorAttachments: [
-        {
-          view: currentTexture.createView(),
-          clearValue: { r: 0, g: 0, b: 0, a: 0 },
-          loadOp: "clear",
-          storeOp: "store",
-        },
-      ],
-    });
-    this.renderFrameBufferToScreen(presentRenderPass);
-    presentRenderPass.end();
-
     // Submit commands and wait for completion
     const commandBuffer = commandEncoder.finish();
     this.device.queue.submit([commandBuffer]);
 
     // Use mapAsync to ensure GPU work is done
-    // Create a staging buffer to read back the frame from the frame buffer (not swap chain)
+    // Create a staging buffer to read back the frame from the frame buffer
     const bytesPerRow = Math.ceil((this.width * 4) / 256) * 256;
     const buffer = this.device.createBuffer({
       size: bytesPerRow * this.height,
@@ -700,7 +590,10 @@ export class WebGPURenderer implements Renderer {
     // device-lost signal and a hard timeout so the caller gets a rejection it
     // can act on instead of freezing the whole export pipeline.
     try {
-      await this.awaitGpuReadback(buffer.mapAsync(1)); // GPUMapMode.READ = 1
+      const [error] = await this.awaitGpuReadback(
+        Promise.all([this.frameError(), buffer.mapAsync(1)]), // GPUMapMode.READ = 1
+      );
+      if (error) throw new Error(`WebGPU could not draw the frame: ${error.message}`);
     } catch (err) {
       try {
         buffer.destroy();
@@ -883,47 +776,6 @@ export class WebGPURenderer implements Renderer {
     renderPass.draw(6);
   }
 
-  private renderFrameBufferToScreen(renderPass: GPURenderPassEncoder): void {
-    if (
-      !this.device ||
-      !this.compositePipeline ||
-      !this.layerUniformBuffer ||
-      !this.compositeUniformLayout ||
-      !this.compositeTextureLayout ||
-      !this.textureSampler
-    ) {
-      return;
-    }
-
-    const frameBuffer = this.frameBuffers[this.currentFrameBuffer];
-    const uniformData = createLayerUniformsBuffer(1.0);
-    this.device.queue.writeBuffer(
-      this.layerUniformBuffer,
-      0,
-      uniformData.buffer as ArrayBuffer,
-    );
-    const uniformBindGroup = this.device.createBindGroup({
-      label: "Composite Uniform Bind Group",
-      layout: this.compositeUniformLayout,
-      entries: [{ binding: 0, resource: { buffer: this.layerUniformBuffer } }],
-    });
-
-    const textureBindGroup = this.device.createBindGroup({
-      label: "Composite Texture Bind Group",
-      layout: this.compositeTextureLayout,
-      entries: [
-        { binding: 0, resource: this.textureSampler },
-        { binding: 1, resource: frameBuffer.createView() },
-      ],
-    });
-    renderPass.setPipeline(this.compositePipeline);
-    renderPass.setBindGroup(0, uniformBindGroup);
-    renderPass.setBindGroup(1, textureBindGroup);
-
-    // Draw full-screen triangle (3 vertices)
-    renderPass.draw(3);
-  }
-
   createTextureFromImage(image: ImageBitmap): GPUTexture {
     if (!this.device) {
       throw new Error("WebGPU device not initialized");
@@ -1021,17 +873,8 @@ export class WebGPURenderer implements Renderer {
     if (width === this.width && height === this.height) return;
     this.width = width;
     this.height = height;
-    this.canvas.width = width;
-    this.canvas.height = height;
 
-    if (this.context && this.device) {
-      const format = navigator.gpu.getPreferredCanvasFormat();
-      this.context.configure({
-        device: this.device,
-        format,
-        alphaMode: "premultiplied",
-      });
-
+    if (this.device) {
       this.createFrameBuffers();
 
       // Resize effects processor
@@ -1122,10 +965,6 @@ export class WebGPURenderer implements Renderer {
     this.frameCacheMisses = 0;
   }
 
-  getRenderPipeline(): GPURenderPipeline | null {
-    return this.compositePipeline;
-  }
-
   getTransformPipeline(): GPURenderPipeline | null {
     return this.transformPipeline;
   }
@@ -1136,7 +975,6 @@ export class WebGPURenderer implements Renderer {
 
   arePipelinesInitialized(): boolean {
     return (
-      this.compositePipeline !== null &&
       this.transformPipeline !== null &&
       this.borderRadiusPipeline !== null
     );

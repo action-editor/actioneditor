@@ -83,6 +83,14 @@ interface GPUDevice extends EventTarget {
   createCommandEncoder(
     descriptor?: GPUCommandEncoderDescriptor,
   ): GPUCommandEncoder;
+  pushErrorScope(filter: GPUErrorFilter): void;
+  popErrorScope(): Promise<GPUError | null>;
+}
+
+type GPUErrorFilter = "validation" | "out-of-memory" | "internal";
+
+interface GPUError {
+  readonly message: string;
 }
 
 interface GPUDeviceLostInfo {

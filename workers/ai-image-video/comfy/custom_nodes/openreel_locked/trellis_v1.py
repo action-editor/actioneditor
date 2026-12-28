@@ -283,7 +283,154 @@ def without_shadow(rgb, mask):
 		shadow |= np.isin(ids, 1 + np.flatnonzero(~mine)) & like
 	full = np.kron(shadow, np.ones((k, k), bool))[:h, :w]
 	full = np.pad(full, ((0, h - full.shape[0]), (0, w - full.shape[1])), mode="edge")
-	return np.where(full, 0.0, mask).astype(np.float32)
+	return _without_foot(rgb, np.where(full, 0.0, mask).astype(np.float32), backdrop, k, kept)
+
+
+# Right at the product's foot the floor is dark and takes on the product's own colour, so the rule above stops short of
+# it, and the model grew a thin rim of floor (a duck, 2026-12-28). There the cut goes up to the dark line where the two
+# meet, or to where the product's own colour begins. Shares are of the product's height, light is Lab's.
+FOOT_REACH = 0.12  # the cut goes no further up than this, and begins no higher than twice this above the lowest point
+FOOT_OWN = 0.8  # its own colour: at least this share of how coloured the product is
+FOOT_FULL = 0.03  # floor in deep shade has almost all of it: there, no more than this under the product's just above
+FOOT_FADE = 0.02  # colour that slowly falls this far under it again was tinted floor
+FOOT_EDGE = 0.2  # colour that falls by this from one pixel to the next ends at an edge: a stripe on the product
+FOOT_RISE = 6.0  # lighter again by this within FOOT_NARROW: past the dark line
+FOOT_NARROW = 0.015  # the line is no thicker than this
+FOOT_BLACK = 16.0  # darker than this over FOOT_NARROW: a black part of the product, a black sole
+FOOT_FALL = 10.0  # where the product colours it strongly, floor still gets this much darker towards the line
+FOOT_STEP = 8.0  # darker by this from one pixel to the next: a stripe or a label, not floor
+FOOT_SOLE = 0.04  # under something pale (a white sole) a strip of floor is no higher than this
+FOOT_LINE = 13  # the cut follows one line: the middle of this many columns
+
+
+def _without_foot(rgb, mask, backdrop, k, key):
+	import numpy as np
+	from scipy import ndimage
+
+	def disc(r):
+		return np.hypot(*np.mgrid[-r : r + 1, -r : r + 1]) <= r + 0.3
+
+	def colour(part):
+		"""How far each pixel is from the backdrop in more or less light: 0 is the backdrop's own colour, 1 the strongest."""
+		light = np.where(part <= 0.04045, part / 12.92, ((part + 0.055) / 1.055) ** 2.4)
+		tone = ndimage.gaussian_filter(light / np.maximum(backdrop, 1e-3), (0.7, 0.7, 0))
+		return 1.0 - tone.min(2) / np.maximum(tone.max(2), 1e-4)
+
+	h, w = mask.shape
+	small = ndimage.uniform_filter(rgb, (k, k, 1))[k // 2 :: k, k // 2 :: k]
+	kept = mask[k // 2 :: k, k // 2 :: k] > 0.5
+	shadow = key & ~kept  # as against plain backdrop, which was never in the cutout
+	hued, light = colour(small), ndimage.gaussian_filter(_srgb_to_lab(small)[..., 0], 0.7)
+	gone = np.zeros_like(kept)
+	own_from = 1.0
+	ids, count = ndimage.label(kept)
+	for piece in range(1, count + 1):
+		body = ids == piece
+		rows = np.flatnonzero(body.sum(1) >= 3)
+		if not rows.size or body.sum() < 0.05 * kept.sum():
+			continue
+		base, tall = rows[-1], rows[-1] - rows[0]
+		reach, narrow = max(6, int(FOOT_REACH * tall)), max(4, round(FOOT_NARROW * tall))
+		own = FOOT_OWN * float(np.percentile(hued[body], 60))
+		own_from = min(own_from, own)
+		above = body & (hued >= own)
+		above[: max(0, base - 3 * reach)] = above[max(0, base - reach) :] = False
+		dim, most = (float(np.percentile(light[above], 25)), float(np.percentile(hued[above], 10))) if above.any() else (0.0, own)
+		enough = np.where(light < dim, max(own, most - FOOT_FULL), own)
+		foot = np.where(body.any(0), body.shape[0] - 1 - np.argmax(body[::-1], axis=0), -1)
+		foot[foot < base - 2 * reach] = -1
+		line, cut = foot.astype(np.float64), np.zeros(foot.size, bool)
+		sure, soft = np.zeros(foot.size, bool), np.full(foot.size, -1)  # a dark line, and the row of one that is not dark enough alone
+		for x in np.flatnonzero(foot >= 0):
+			low = foot[x]
+			if hued[low, x] >= enough[low, x]:
+				continue
+			mine = dark = end = None  # how far up the product's own part begins, the dark line lies, the piece ends
+			tint, black = None, 0  # where a colour began that faded again, and for how many rows it is black
+			for up in range(reach + 1):
+				y = low - up
+				if y < 0 or not body[y, x]:
+					end = up if y >= 0 and shadow[y, x] else None
+					break
+				black = black + 1 if light[y, x] < FOOT_BLACK else 0
+				if black == narrow:
+					mine = up - narrow + 1 if mine is None else mine
+					break
+				if mine is None:
+					if hued[y, x] >= enough[y, x]:
+						# Much lighter where it had faded: a highlight on the product. Tinted floor stays dark.
+						shiny = tint is not None and light[y : low - tint, x].max() > light[low - tint, x] + FOOT_FALL
+						mine = tint if shiny else up
+				elif up > mine + 2 and light[y + 1, x] - light[y, x] > FOOT_STEP:
+					break
+				elif hued[y, x] < enough[y, x] - FOOT_FADE:
+					if hued[y + 1, x] - hued[y, x] > FOOT_EDGE:
+						break
+					tint, mine = mine, None
+				line_at = low - y - 1 - int(np.argmin(light[y + 1 : min(low, y + narrow) + 1, x])) if up else 0
+				if light[y, x] >= light[low - line_at, x] + FOOT_RISE:
+					first = tint if mine is None else mine
+					if first is None or line_at <= first or light[low - first, x] - light[low - line_at, x] >= FOOT_FALL:
+						dark = line_at
+						break
+					if soft[x] < 0:
+						soft[x] = low - line_at
+			if mine is None and end is None:
+				mine = tint
+			if dark is not None and (mine is not None or dark <= FOOT_SOLE * tall):
+				up = dark
+			elif end is not None and (mine is None or light[low - end + 1 : low - mine + 1, x].max() < dim - FOOT_RISE):
+				up = end
+			elif mine is not None:
+				up = mine
+			else:
+				continue
+			line[x], cut[x], sure[x] = low - up, True, up == dark
+		# Where it goes on from the column beside it, it counts.
+		for xs, back in ((range(1, foot.size), -1), (range(foot.size - 2, -1, -1), 1)):
+			for x in xs:
+				if soft[x] >= 0 and not sure[x] and sure[x + back] and abs(soft[x] - line[x + back]) <= 2:
+					line[x], cut[x], sure[x] = soft[x], True, True
+		spans, runs = ndimage.label(foot >= 0)
+		for run in range(1, runs + 1):
+			xs = np.flatnonzero(spans == run)
+			if len(xs) > 2:
+				line[xs] = ndimage.median_filter(line[xs], min(FOOT_LINE, len(xs) | 1), mode="nearest")
+				line[xs] = ndimage.uniform_filter1d(line[xs], min(5, len(xs) | 1), mode="nearest")
+			for x in xs:
+				if cut[x] or line[x] < foot[x] - 1:
+					gone[int(np.floor(line[x])) + 1 : foot[x] + 1, x] = True
+		gone &= kept
+		# Thin leftovers along the shadow, and specks the cut parted from the product.
+		left, zone = body & ~gone, np.zeros_like(body)
+		zone[max(0, base - 2 * reach) :] = True
+		pale = left & zone & (hued < enough) & (light >= FOOT_BLACK)
+		thin, n = ndimage.label(pale & ~ndimage.binary_opening(pale, disc(4)))
+		floor = shadow | gone
+		for part in range(1, n + 1):
+			strip = thin == part
+			rim = ndimage.binary_dilation(strip) & ~strip
+			if (rim & floor).sum() > 0.35 * rim.sum():
+				gone |= strip
+		parts, n = ndimage.label(body & ~gone)
+		for part in range(1, n + 1):
+			speck = parts == part
+			if speck.sum() < 0.02 * body.sum() and not (speck & ~zone).any():
+				gone |= speck
+	if not gone.any():
+		return mask
+
+	def full(part):
+		out = np.kron(part, np.ones((k, k), bool))[:h, :w]
+		out = np.pad(out, ((0, h - out.shape[0]), (0, w - out.shape[1])), mode="edge")
+		return ndimage.gaussian_filter(out.astype(np.float32), 0.75 * k) > 0.5 if k > 1 else out
+
+	# Along the cut, only what has not the product's own colour goes with it: a thin leg keeps its width.
+	beside = full(ndimage.binary_dilation(gone, disc(4)) & (gone | ~kept))
+	rows = np.flatnonzero(beside.any(1))
+	top, bottom = max(0, rows[0] - 4), rows[-1] + 5
+	beside[top:bottom] &= colour(rgb[top:bottom]) < own_from
+	return np.where(full(gone) | beside, 0.0, mask).astype(np.float32)
 
 
 _PIPE = None

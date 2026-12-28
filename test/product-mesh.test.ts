@@ -456,29 +456,95 @@ def cut(colour, cap=False, tint=0.0):
     rgb = rgb * (1 - soft(lid)) + np.array([.97, .97, .97]) * (1 - .25 * np.clip((x - 120) / 40, 0, 1))[..., None] * soft(lid)
     rgb = np.clip(rgb + np.random.default_rng(1).normal(0, .003, rgb.shape), 0, 1).astype(np.float32)
     body = (ball + lid) > 0; away = ~ndimage.binary_dilation(body, iterations=4)
+    inner = ndimage.binary_erosion(body, iterations=2)  # its outermost pixels are half floor
     old = T.backdrop_mask(rgb); new = T.without_shadow(rgb, old)
     share = lambda m, where: round(float(((m > .5) & where).sum() / body.sum()), 4)
-    return dict(floor=[share(old, away), share(new, away)], product=[share(old, body), share(new, body)], same=bool(np.array_equal(old, new)))
+    return dict(floor=[share(old, away), share(new, away)], product=[share(old, inner), share(new, inner)], same=bool(np.array_equal(old, new)))
 print(json.dumps(dict(yellow=cut((.95, .75, .1)), tinted=cut((.95, .75, .1), tint=.2), black=cut((.05, .05, .05)), cap=cut((.1, .25, .7), cap=True), grey=cut((.5, .5, .5)), white=cut((.95, .95, .95)))))
 `;
 
-test("a product's shadow is not cut out with it, and a white or grey product keeps its cutout", async (t) => {
+/** Products on a light backdrop, whose floor lies in deep shade at their foot and takes on their colour: what is lost of each, and what stays of the floor. */
+const FOOT_CHECK = `
+import importlib.util, json, sys
+import numpy as np
+from scipy import ndimage
+spec = importlib.util.spec_from_file_location("trellis_v1", sys.argv[1])
+T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)
+N = 512
+y, x = np.mgrid[0:N, 0:N].astype(np.float32)
+def box(x0, y0, x1, y1): return (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+def cut(parts, tint, shine=0 * x, pale=1.0, deep=.72, glow=.132, lit_by_it_only=False):
+    solid = np.any([m for m, _ in parts], 0); away = ndimage.distance_transform_edt(~solid)
+    near = np.clip((y - 333) / 40, 0, 1) * (y > 313)
+    shade = 1 - deep * np.exp(-away / 17) * near - .25 * np.exp(-((x - 107) / 80) ** 2 - ((y - 366) / 17) ** 2)
+    rgb = np.array([.80, .80, .79]) * np.clip(shade, .04, 1)[..., None] + np.array(tint) * (glow * np.exp(-away / 6) * near)[..., None]
+    if lit_by_it_only:  # all of its colour, and darkest where the two meet
+        near = np.clip((y - 310) / 30, 0, 1); line = .08 * (1 + 1.5 * np.clip((257 - x) / 170, 0, 1))
+        dark = np.where(away < 12, line + (.17 - line) * away / 12, np.interp(away, [12, 20, 45], [.17, .5, 1]))
+        rgb = np.array([.80, .80, .79]) * (1 - near * (1 - dark))[..., None] * (1 - (np.clip((14 - away) / 8, 0, 1) * near)[..., None] * (1 - np.array(tint)))
+    for m, colour in parts:
+        light = .75 + .35 * np.clip((200 - y) / 333 + (x - 253) / 600, -.4, .4)
+        round_ = .45 + .55 * np.clip(ndimage.distance_transform_edt(m) / 3.3, 0, 1)
+        rgb = np.where(m[..., None], np.array(colour) * (light * round_)[..., None], rgb)
+    shine = (shine * ndimage.gaussian_filter(solid.astype(np.float32), 1))[..., None]
+    rgb = ndimage.gaussian_filter(rgb * (1 - shine) + pale * shine, (.8, .8, 0))
+    rgb = np.clip(rgb + np.random.default_rng(3).normal(0, .004, rgb.shape), 0, 1)
+    rgb = np.where(rgb <= .0031308, rgb * 12.92, 1.055 * rgb ** (1 / 2.4) - .055).astype(np.float32)
+    key = T.backdrop_mask(rgb); kept = T.without_shadow(rgb, key) > .5
+    inside, outside = ndimage.binary_erosion(solid, iterations=2) & (key > .5), ~ndimage.binary_dilation(solid, iterations=2)
+    return [round(float(m.sum() / solid.sum()), 4) for m in (inside & ~kept, outside & kept)]
+red, yellow, brown, navy, black, white = (.6, .03, .03), (.85, .5, .02), (.22, .09, .03), (.006, .012, .05), (.006, .006, .006), (.86, .86, .85)
+def band(at, high, strong): return strong * np.exp(-((y - at) / high) ** 2)
+ball = ((x - 257) / 113) ** 2 + ((y - 253) / 120) ** 2 <= 1
+body = box(160, 173, 353, 373)
+table = [box(120, 173, 393, 220), box(133, 220, 141, 373), box(372, 220, 380, 373), box(253, 220, 260, 363)]
+print(json.dumps(dict(
+    ball=cut([(ball, yellow)], (.95, .6, .1)),
+    duck=cut([(((x - 257) / 170) ** 2 + ((y - 285) / 88) ** 2 <= 1, yellow)], (1, .6, .02), lit_by_it_only=True),
+    box=cut([(body, red)], (.9, .1, .1)),
+    legs=cut([(m, brown) for m in table], (.3, .1, .03)),
+    dark_stripe=cut([(body, red), (box(160, 352, 353, 360), navy)], (.9, .1, .1)),
+    pale_stripe=cut([(body, red), (box(160, 357, 353, 365), white)], (.9, .1, .1), deep=.45, glow=.2),
+    highlight=cut([(body, red)], (.9, .1, .1), band(361, 4, .5), deep=.45, glow=.2),
+    pale_band=cut([(body, red)], (.9, .1, .1), band(352, 8, .9), pale=.32),
+    boots=cut([(box(127, 173, 209, 373), black), (box(268, 173, 350, 369), black)], (.03, .03, .03)),
+)))
+`;
+
+const NODES = "workers/ai-image-video/comfy/custom_nodes/openreel_locked";
+
+/** What the check prints about the cutout's code, or nothing where no Python here has numpy and scipy. */
+async function askPython<T>(check: string): Promise<T | null> {
 	const { spawnSync } = await import("node:child_process");
-	const NODES = "workers/ai-image-video/comfy/custom_nodes/openreel_locked";
-	const nodes = read(`${NODES}/nodes.py`);
-	// Both product nodes, and a person's cutout as it was.
-	assert.equal(nodes.match(/mask = trellis_v1\.backdrop_mask\(rgb\)\n\t\tif not character:\n\t\t\tmask = trellis_v1\.without_shadow\(rgb, mask\)\n/g)?.length, 2);
 	const run = ["python3", "/usr/bin/python3"]
 		.map((python) =>
-			spawnSync(python, ["-c", SHADOW_CHECK, join(import.meta.dirname, "..", NODES, "trellis_v1.py")], {
+			spawnSync(python, ["-c", check, join(import.meta.dirname, "..", NODES, "trellis_v1.py")], {
 				encoding: "utf8",
 				env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
 			}),
 		)
 		.find((r) => !r.error && !/No module named '(numpy|scipy)/.test(r.stderr));
-	if (!run) return t.skip("no Python with numpy and scipy here");
+	if (!run) return null;
 	assert.equal(run.status, 0, run.stderr);
-	const cut = JSON.parse(run.stdout) as Record<string, { floor: [number, number]; product: [number, number]; same: boolean }>;
+	return JSON.parse(run.stdout) as T;
+}
+
+test("the shaded floor at a product's foot is not cut out with it, and its legs, stripes, highlights and black parts stay", async (t) => {
+	const cut = await askPython<Record<string, [number, number]>>(FOOT_CHECK);
+	if (!cut) return t.skip("no Python with numpy and scipy here");
+	for (const [product, [lost, floor]] of Object.entries(cut)) {
+		// Beside the duck, higher up, a little of the floor stays.
+		assert.ok(floor < (product === "duck" ? 0.03 : 0.005), `${product}: ${floor} of floor left`);
+		assert.ok(lost < 0.004, `${product}: ${lost} of it lost`);
+	}
+});
+
+test("a product's shadow is not cut out with it, and a white or grey product keeps its cutout", async (t) => {
+	const nodes = read(`${NODES}/nodes.py`);
+	// Both product nodes, and a person's cutout as it was.
+	assert.equal(nodes.match(/mask = trellis_v1\.backdrop_mask\(rgb\)\n\t\tif not character:\n\t\t\tmask = trellis_v1\.without_shadow\(rgb, mask\)\n/g)?.length, 2);
+	const cut = await askPython<Record<string, { floor: [number, number]; product: [number, number]; same: boolean }>>(SHADOW_CHECK);
+	if (!cut) return t.skip("no Python with numpy and scipy here");
 	// A strong colour is thrown back on the floor beside it: a little of that stays.
 	for (const [product, most] of Object.entries({ yellow: 0.02, tinted: 0.05, black: 0.02, cap: 0.02 })) {
 		const { floor, product: kept } = cut[product];

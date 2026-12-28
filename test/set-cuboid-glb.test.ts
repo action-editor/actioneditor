@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { encodeCuboidGlb, sniffImageMime } from "../lib/sets/cuboid-glb";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Euler, Vector3 } from "three";
+import { encodeCuboidGlb, facesFor, sniffImageMime } from "../lib/sets/cuboid-glb";
 import { addRoom } from "../lib/sets/graph";
 import { needsImageNormalize, jpegName } from "../lib/sets/photo-ingest";
 import { canStartGenerate } from "../lib/sets/graph";
@@ -78,14 +81,13 @@ async function glbCases() {
 	assert.deepEqual(negZ?.rotation, [0, 0, 0]);
 	assert.deepEqual(posZ?.position, [2, 1.25, 3]);
 	assert.equal(posZ?.rotation[1], Math.PI);
-	assert.equal(posZ?.uvFlipX, true);
 	assert.equal(posZ?.usePhoto, true);
 	assert.equal(specs.find((s) => s.face === "ceiling")?.usePhoto, false);
 	assert.equal(tourUsesPhoto("NegZ"), true);
 	assert.equal(tourUsesPhoto("ceiling"), false);
-	const flipped = tourUvTransform({ uvCropX: 0.1, uvCropY: 0.08, uvFlipX: true });
-	assert.equal(flipped.repeatX, -0.8);
-	assert.equal(flipped.offsetX, 0.9);
+	const cropped = tourUvTransform({ uvCropX: 0.1, uvCropY: 0.08 });
+	assert.equal(cropped.repeatX, 0.8);
+	assert.equal(cropped.offsetX, 0.1);
 	assert.equal(roomTourable({ glbUrl: null, photos: [{ url: "/p" }] }), true);
 	assert.equal(roomTourable({ glbUrl: null, photos: [] }), false);
 	assert.equal(photoUrlByFace([{ url: "/a", face: "NegZ" }]).get("NegZ"), "/a");
@@ -96,7 +98,81 @@ async function glbCases() {
 	);
 }
 
+/**
+ * Whether a surface's picture reads the right way round for someone inside the room. `right` and `up` are where the
+ * picture's own right and top point in the room: seen from the front, right × up points at the viewer; seen from the
+ * back (mirrored) it points away.
+ */
+function readsRight(face: string, right: Vector3, up: Vector3, at: Vector3, size: { x: number; y: number; z: number }) {
+	const toViewer = new Vector3(size.x / 2, size.y / 2, size.z / 2).sub(at);
+	assert.ok(new Vector3().crossVectors(right, up).dot(toViewer) > 0, `${face}: the picture is mirrored`);
+	if (!/floor|ceiling/i.test(face)) assert.ok(up.y > 0, `${face}: the picture stands on its head`);
+}
+
+/** The corners of a quad (x, y, z each) and their places in the picture (u, v up): the picture's right and top in the room. */
+function pictureAxes(positions: number[], uvs: number[]) {
+	const corner = (u: number, v: number) => {
+		const i = [0, 1, 2, 3].find((n) => uvs[n * 2] === u && uvs[n * 2 + 1] === v);
+		assert.ok(i !== undefined, `no corner at ${u}, ${v}`);
+		return new Vector3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+	};
+	const from = corner(0, 0);
+	return { right: corner(1, 0).sub(from), up: corner(0, 1).sub(from), at: corner(0, 0).add(corner(1, 1)).multiplyScalar(0.5) };
+}
+
+async function picturesReadRight() {
+	const size = { x: 4, y: 2.5, z: 3 };
+	const faces = facesFor({ sizeMeters: size });
+	assert.equal(faces.length, 6);
+	for (const f of faces) {
+		const { right, up, at } = pictureAxes(f.positions, f.uvs);
+		readsRight(`the server's ${f.name}`, right, up, at, size);
+	}
+
+	// The Blender script lays them out with the same numbers.
+	const script = readFileSync(join(import.meta.dirname, "../workers/ai-image-video/scripts/set-cuboid.py"), "utf8");
+	const list = (text: string) => text.split(",").map((n) => ({ sx: size.x, sy: size.y, sz: size.z })[n.trim()] ?? Number(n));
+	const quads = [...script.matchAll(/\(\s*"(\w+)",\s*"(\w+)",\s*\[([^\]]+)\],\s*\[([^\]]+)\],\s*\[([^\]]+)\],\s*\),/g)].map((m) => ({
+		name: m[1],
+		face: m[2],
+		positions: list(m[3]),
+		uvs: list(m[4]),
+		indices: list(m[5]),
+	}));
+	assert.deepEqual(quads, faces);
+
+	// In the file itself v counts from the top of the picture down.
+	const bytes = await encodeCuboidGlb(addRoom({ rooms: [], placements: [] }, { name: "Hall" }).graph.rooms[0]);
+	const view = new DataView(bytes.buffer, bytes.byteOffset);
+	const length = view.getUint32(12, true);
+	const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + length)).replace(/\0+$/, "")) as {
+		meshes: { name: string; primitives: { attributes: Record<string, number> }[] }[];
+		accessors: { bufferView: number; count: number; type: string }[];
+		bufferViews: { byteOffset: number }[];
+	};
+	const floats = (i: number) => {
+		const a = gltf.accessors[i];
+		return Array.from({ length: a.count * (a.type === "VEC3" ? 3 : 2) }, (_, n) =>
+			view.getFloat32(28 + length + gltf.bufferViews[a.bufferView].byteOffset + n * 4, true),
+		);
+	};
+	assert.equal(gltf.meshes.length, 6);
+	for (const mesh of gltf.meshes) {
+		const { POSITION, TEXCOORD_0 } = mesh.primitives[0].attributes;
+		const { right, up, at } = pictureAxes(floats(POSITION), floats(TEXCOORD_0).map((n, i) => (i % 2 ? 1 - n : n)));
+		readsRight(`the file's ${mesh.name}`, right, up, at, size);
+	}
+
+	// The walkthrough: three's plane shows its picture upright on the side it faces.
+	for (const spec of tourFaceSpecs(size)) {
+		const turn = new Euler(...spec.rotation);
+		assert.ok(tourUvTransform(spec).repeatX > 0 && tourUvTransform(spec).repeatY > 0, spec.face);
+		readsRight(spec.face, new Vector3(1, 0, 0).applyEuler(turn), new Vector3(0, 1, 0).applyEuler(turn), new Vector3(...spec.position), size);
+	}
+}
+
 glbCases()
+	.then(picturesReadRight)
 	.then(() => console.log("set-cuboid-glb: ok"))
 	.catch((e) => {
 		console.error(e);

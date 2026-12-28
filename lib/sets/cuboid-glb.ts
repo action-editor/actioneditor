@@ -10,11 +10,13 @@ type FaceSpec = {
 	name: string;
 	face: SetFace;
 	positions: number[];
+	/** Where each corner lies in the picture: u to the right, v up, so that it reads the right way round from inside the room. */
 	uvs: number[];
 	indices: number[];
 };
 
-function facesFor(room: SetRoom): FaceSpec[] {
+/** The surfaces as workers/ai-image-video/scripts/set-cuboid.py has them, number for number (test/set-cuboid-glb.test.ts). */
+export function facesFor(room: Pick<SetRoom, "sizeMeters">): FaceSpec[] {
 	const sx = room.sizeMeters.x;
 	const sy = room.sizeMeters.y;
 	const sz = room.sizeMeters.z;
@@ -23,7 +25,7 @@ function facesFor(room: SetRoom): FaceSpec[] {
 			name: "Floor",
 			face: "floor",
 			positions: [0, 0, 0, sx, 0, 0, sx, 0, sz, 0, 0, sz],
-			uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+			uvs: [0, 1, 1, 1, 1, 0, 0, 0],
 			indices: [0, 2, 1, 0, 3, 2],
 		},
 		{
@@ -37,28 +39,28 @@ function facesFor(room: SetRoom): FaceSpec[] {
 			name: "Wall_PosZ",
 			face: "PosZ",
 			positions: [0, 0, sz, sx, 0, sz, sx, sy, sz, 0, sy, sz],
-			uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+			uvs: [1, 0, 0, 0, 0, 1, 1, 1],
 			indices: [0, 2, 1, 0, 3, 2],
 		},
 		{
 			name: "Wall_NegZ",
 			face: "NegZ",
 			positions: [sx, 0, 0, 0, 0, 0, 0, sy, 0, sx, sy, 0],
-			uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+			uvs: [1, 0, 0, 0, 0, 1, 1, 1],
 			indices: [0, 2, 1, 0, 3, 2],
 		},
 		{
 			name: "Wall_PosX",
 			face: "PosX",
 			positions: [sx, 0, sz, sx, 0, 0, sx, sy, 0, sx, sy, sz],
-			uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+			uvs: [1, 0, 0, 0, 0, 1, 1, 1],
 			indices: [0, 2, 1, 0, 3, 2],
 		},
 		{
 			name: "Wall_NegX",
 			face: "NegX",
 			positions: [0, 0, 0, 0, 0, sz, 0, sy, sz, 0, sy, 0],
-			uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+			uvs: [1, 0, 0, 0, 0, 1, 1, 1],
 			indices: [0, 2, 1, 0, 3, 2],
 		},
 	];
@@ -187,7 +189,8 @@ export async function encodeCuboidGlb(room: SetRoom): Promise<Uint8Array> {
 
 	for (const face of faceList) {
 		const posAcc = pushFloatAttr(face.positions, "VEC3");
-		const uvAcc = pushFloatAttr(face.uvs, "VEC2");
+		// glTF counts v from the top of a picture down.
+		const uvAcc = pushFloatAttr(face.uvs.map((n, i) => (i % 2 ? 1 - n : n)), "VEC2");
 		const idxAcc = pushIndices(face.indices);
 		let material = materials.length;
 		const url = photoByFace.get(face.face);

@@ -62,14 +62,19 @@ interface GPULayer {
   canvasFit?: CanvasFit;
 }
 
+/** How many frames in a row a device could not draw. After GPU_TRIES of them, playback goes on without it. */
+const gpuFailures = new WeakMap<GPUDevice, number>();
+const GPU_TRIES = 3;
+
 /**
  * Gives the renderer the canvas's size, which can have changed since it was
- * made. False without a device, and for a canvas larger than the device's
- * textures: the 2D canvas draws then.
+ * made. False without a device, for a canvas larger than the device's textures
+ * and for a device that keeps failing: the 2D canvas draws then.
  */
 const fitsRenderer = (renderer: Renderer, width: number, height: number): boolean => {
   const device = renderer.getDevice();
   if (!device || Math.max(width, height) > device.limits.maxTextureDimension2D) return false;
+  if ((gpuFailures.get(device) ?? 0) >= GPU_TRIES) return false;
   renderer.resize(width, height);
   return true;
 };
@@ -122,14 +127,14 @@ const renderAllLayersWithGPU = async (
   canvasWidth: number,
   canvasHeight: number,
 ): Promise<ImageBitmap | null> => {
+  const textures: ReturnType<typeof renderer.createTextureFromImage>[] = [];
+  const device = renderer.getDevice();
   try {
-    if (layers.length === 0 || !fitsRenderer(renderer, canvasWidth, canvasHeight)) {
+    if (!device || layers.length === 0 || !fitsRenderer(renderer, canvasWidth, canvasHeight)) {
       return null;
     }
 
     renderer.beginFrame();
-
-    const textures: ReturnType<typeof renderer.createTextureFromImage>[] = [];
 
     for (let i = 0; i < layers.length; i++) {
       const layer = layers[i];
@@ -156,15 +161,19 @@ const renderAllLayersWithGPU = async (
     }
 
     const result = await renderer.endFrame();
-
+    gpuFailures.delete(device);
+    return result;
+  } catch (error) {
+    if (device) {
+      const failures = (gpuFailures.get(device) ?? 0) + 1;
+      gpuFailures.set(device, failures);
+      console.warn(`[Preview] A frame is drawn without the GPU (${failures} of ${GPU_TRIES} tries):`, error);
+    }
+    return null;
+  } finally {
     for (const texture of textures) {
       renderer.releaseTexture(texture);
     }
-
-    return result;
-  } catch (e) {
-    console.error("[renderAllLayersWithGPU] Error:", e);
-    return null;
   }
 };
 
@@ -232,6 +241,7 @@ export interface PlaybackLoopDeps {
     clipId: string;
     trackIndex: number;
     packed?: boolean;
+    firstPicture: number;
   }>>;
   preDecodeAllAudioBuffers: () => Promise<void>;
   rateRef: RefObject<number>;
@@ -812,6 +822,7 @@ export function usePlaybackLoop({
           width: await videoTrack.getDisplayWidth(),
           height: await videoTrack.getDisplayHeight(),
         };
+        const firstPicture = await videoTrack.getFirstTimestamp();
         // Stopped while the file was opened: nobody would close it any more.
         if (!isActive) {
           input[Symbol.dispose]?.();
@@ -839,6 +850,7 @@ export function usePlaybackLoop({
           clipId: clip.id,
           trackIndex,
           packed,
+          firstPicture,
         };
       } catch (error) {
         console.error(
@@ -1255,6 +1267,8 @@ export function usePlaybackLoop({
                 const mediaTime = (clip.inPoint || 0) + adjustedLocalTime;
 
                 try {
+                  // Before the first picture there is none, and the row would be
+                  // missing: a paused preview and the export show the first one.
                   const frameResult = await (
                     resources.sink as {
                       getCanvas: (time: number) => Promise<{
@@ -1263,7 +1277,7 @@ export function usePlaybackLoop({
                         duration: number;
                       } | null>;
                     }
-                  ).getCanvas(mediaTime);
+                  ).getCanvas(Math.max(mediaTime, resources.firstPicture));
 
                   if (!isActive) return null;
 
@@ -1405,7 +1419,7 @@ export function usePlaybackLoop({
             );
             const useGPU =
               rendererRef.current &&
-              rendererRef.current.type === "webgpu" &&
+              fitsRenderer(rendererRef.current, canvas.width, canvas.height) &&
               !anyClipMasked &&
               rowsInOrder &&
               // It has no blend modes either.
@@ -1477,16 +1491,7 @@ export function usePlaybackLoop({
 
                       const bitmap = await createImageBitmap(offscreen);
                       tempBitmaps.push(bitmap);
-                      gpuLayers.push({
-                        bitmap,
-                        transform: {
-                          ...DEFAULT_TRANSFORM,
-                          opacity: 1,
-                          scale: { x: 1, y: 1 },
-                          position: { x: 0, y: 0 },
-                          anchor: { x: 0, y: 0 },
-                        },
-                      });
+                      gpuLayers.push({ bitmap, transform: DEFAULT_TRANSFORM });
                     }
                   }
                 } else if (track.type === "text") {
@@ -1510,16 +1515,7 @@ export function usePlaybackLoop({
 
                       const bitmap = await createImageBitmap(offscreen);
                       tempBitmaps.push(bitmap);
-                      gpuLayers.push({
-                        bitmap,
-                        transform: {
-                          ...DEFAULT_TRANSFORM,
-                          opacity: 1,
-                          scale: { x: 1, y: 1 },
-                          position: { x: 0, y: 0 },
-                          anchor: { x: 0, y: 0 },
-                        },
-                      });
+                      gpuLayers.push({ bitmap, transform: DEFAULT_TRANSFORM });
                     }
                   }
                 }
