@@ -15,7 +15,11 @@ const common = {
 	platform: "node",
 	format: "cjs",
 	target: "node22",
-	external: ["electron"],
+	// own-file-read is the site server's: lib/util/url-bytes.ts loads it only for
+	// the site's own file addresses, which the app never reads that way
+	// (desktop/src/bridge.ts calls readUrlBytes alone). Bundled, it brings in
+	// most of the site's server and the build fails.
+	external: ["electron", "@/lib/storage/own-file-read"],
 	sourcemap: true,
 	logLevel: "info",
 	// Local AI's node pack ships inside the app as text (desktop/src/comfy-pack.ts).
