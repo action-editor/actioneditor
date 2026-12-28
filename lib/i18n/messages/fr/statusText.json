@@ -166,6 +166,7 @@
 		"readingPicture": "Lecture de l’image {n} sur {total}",
 		"takingStill": "Capture de l’image fixe {n} sur {total}",
 		"lookingAtPictures": "Examen des images",
+		"pictureModelAgain": "Le modèle d’image ne répond plus. Nouveau chargement…",
 		"checkingRenderFile": "Vérification du fichier : noir, silence et durée",
 		"checkingStill": "Vérification de l’image fixe {n} sur {total}",
 		"reviewingLayout": "Examen de la mise en page",

@@ -10,8 +10,23 @@ export interface MotionWarpOptions {
   frames: number;
   strengthX: number;
   strengthY: number;
-  width: number;
-  height: number;
+  /** The clip's width over its height; the still's own when left out. */
+  shape?: number;
+}
+
+/** About the pixels of an 854 x 480 frame in every shape: up to 48 frames are held at once. */
+const CLIP_PIXELS = 854 * 480;
+
+/**
+ * The size a clip is drawn at: `shape` (width over height) when the caller has one, else the
+ * still's own. Even sides, which video encoders need. (Every clip was a 512 square until
+ * 2026-12-27, so a wide or tall canvas cut most of the picture away.)
+ */
+export function clipFrame(still: { width: number; height: number }, shape?: number): { width: number; height: number } {
+  const own = still.width > 0 && still.height > 0 ? still.width / still.height : 1;
+  const ratio = Math.min(4, Math.max(1 / 4, shape && shape > 0 ? shape : own));
+  const height = 2 * Math.round(Math.sqrt(CLIP_PIXELS / ratio) / 2);
+  return { width: 2 * Math.round((height * ratio) / 2), height };
 }
 
 /** Per-frame translation in pixels (or latent cells when scaled). */
@@ -28,58 +43,40 @@ export function motionDeltas(
   return out;
 }
 
-/** Warp a source canvas/bitmap by translation with edge clamp. */
-export function warpImageBitmap(
-  source: CanvasImageSource,
-  width: number,
-  height: number,
-  dx: number,
-  dy: number,
-): ImageBitmap {
-  const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(source, dx, dy, width, height);
-  // OffscreenCanvas.convertToBlob is async; use transfer for ImageBitmap
-  return canvas.transferToImageBitmap();
-}
-
-export async function prepareSquareBitmap(
-  source: Blob | ImageBitmap,
-  size = 512,
-): Promise<ImageBitmap> {
-  const bmp = source instanceof Blob ? await createImageBitmap(source) : source;
-  const canvas = new OffscreenCanvas(size, size);
-  const ctx = canvas.getContext("2d")!;
-  const scale = Math.max(size / bmp.width, size / bmp.height);
-  const w = bmp.width * scale;
-  const h = bmp.height * scale;
-  const x = (size - w) / 2;
-  const y = (size - h) / 2;
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, size, size);
-  ctx.drawImage(bmp, x, y, w, h);
-  if (source instanceof Blob) bmp.close();
-  return canvas.transferToImageBitmap();
-}
-
 /**
- * Generate N motion-warped frames from a still (camera/parallax preview).
- * This is the WebT2V motion-field stage; diffusion denoise is applied separately when ONNX is loaded.
+ * Generate N motion-warped frames from a still (camera/parallax preview): the picture slides by
+ * (strengthX, strengthY) pixels over the clip. It is drawn larger than the frame by that much, so
+ * it covers the frame all the way and no edge shows.
  */
 export async function generateMotionFrames(
   image: Blob,
   opts: MotionWarpOptions,
 ): Promise<ImageBitmap[]> {
-  const base = await prepareSquareBitmap(image, opts.width);
-  const deltas = motionDeltas(opts.frames, opts.strengthX, opts.strengthY);
-  const frames: ImageBitmap[] = [];
-  for (const { dx, dy } of deltas) {
-    frames.push(warpImageBitmap(base, opts.width, opts.height, dx, dy));
+  const bmp = await createImageBitmap(image);
+  try {
+    const { width, height } = clipFrame(bmp, opts.shape);
+    const scale = Math.max((width + Math.abs(opts.strengthX)) / bmp.width, (height + Math.abs(opts.strengthY)) / bmp.height);
+    const w = bmp.width * scale;
+    const h = bmp.height * scale;
+    // Centred halfway through the drift.
+    const left = (width - w - opts.strengthX) / 2;
+    const top = (height - h - opts.strengthY) / 2;
+    return motionDeltas(opts.frames, opts.strengthX, opts.strengthY).map(({ dx, dy }) => {
+      const { canvas, ctx } = frameCanvas(width, height);
+      ctx.drawImage(bmp, left + dx, top + dy, w, h);
+      return canvas.transferToImageBitmap();
+    });
+  } finally {
+    bmp.close();
   }
-  base.close();
-  return frames;
+}
+
+function frameCanvas(width: number, height: number) {
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("OffscreenCanvas 2D context unavailable");
+  ctx.imageSmoothingQuality = "high";
+  return { canvas, ctx };
 }
 
 /**
@@ -93,7 +90,7 @@ export const CAMERA_ZOOM_PER_SEC: Record<CameraSpeed, number> = { slow: 0.06, no
 export const CAMERA_MAX_TRAVEL = 0.3;
 export const CAMERA_MAX_ZOOM = 1.5;
 
-/** The square of the still that one frame shows, in the still's own pixels. */
+/** The part of the still that one frame shows, in the still's own pixels and the clip's own shape. */
 export interface CameraWindow {
   sx: number;
   sy: number;
@@ -102,57 +99,60 @@ export interface CameraWindow {
 }
 
 /**
- * One window per frame for a camera move over a `width` x `height` still.
+ * One window per frame for a camera move over a `width` x `height` still, each in the clip's `shape`
+ * (width over height; the still's own when left out).
  *
  * Every window lies inside the picture, so no frame shows an edge: a pan starts
- * zoomed in just enough to have room to travel, and a landscape still pans
+ * zoomed in just enough to have room to travel, and a still wider than the clip pans
  * across its own spare width. Position moves in equal steps and zoom by an
  * equal ratio per frame, so every frame changes by the same amount.
  */
 export function cameraMoveWindows(
   move: Pick<CameraMove, "x" | "y" | "zoom" | "speed">,
-  opts: { frames: number; fps: number; width: number; height: number },
+  opts: { frames: number; fps: number; width: number; height: number; shape?: number },
 ): CameraWindow[] {
   const frames = Math.max(1, Math.round(opts.frames));
   const seconds = frames / Math.max(1, opts.fps);
-  const side = Math.min(opts.width, opts.height);
-  const travel = Math.min(CAMERA_MAX_TRAVEL, CAMERA_PAN_PER_SEC[move.speed] * seconds) * side;
-  const dx = move.x * travel;
+  const shape = opts.shape ?? opts.width / opts.height;
+  // The largest window of that shape the still holds.
+  const fullW = Math.min(opts.width, opts.height * shape);
+  const fullH = fullW / shape;
+  const travel = Math.min(CAMERA_MAX_TRAVEL, CAMERA_PAN_PER_SEC[move.speed] * seconds);
+  const dx = move.x * travel * fullW;
   // Rows grow downward, so the view moving up is a smaller y.
-  const dy = -move.y * travel;
+  const dy = -move.y * travel * fullH;
   const zoomEnd =
     move.zoom === 0 ? 1 : Math.min(CAMERA_MAX_ZOOM, (1 + CAMERA_ZOOM_PER_SEC[move.speed]) ** seconds);
-  const room = Math.max(1, side / (opts.width - Math.abs(dx)), side / (opts.height - Math.abs(dy)));
+  const room = Math.max(1, fullW / (opts.width - Math.abs(dx)), fullH / (opts.height - Math.abs(dy)));
   const out: CameraWindow[] = [];
   for (let k = 0; k < frames; k++) {
     const t = frames === 1 ? 0 : k / (frames - 1);
     const zoom = move.zoom > 0 ? zoomEnd ** t : zoomEnd ** (1 - t);
-    const w = side / (room * zoom);
+    const w = fullW / (room * zoom);
+    const h = fullH / (room * zoom);
     const cx = opts.width / 2 + dx * (t - 0.5);
     const cy = opts.height / 2 + dy * (t - 0.5);
-    out.push({ sx: cx - w / 2, sy: cy - w / 2, sw: w, sh: w });
+    out.push({ sx: cx - w / 2, sy: cy - h / 2, sw: w, sh: h });
   }
   return out;
 }
 
 /**
  * The frames of a camera move over a still, each window drawn from the
- * original picture (so a zoom keeps the still's own detail) at `size` x `size`.
+ * original picture (so a zoom keeps the still's own detail) at the clip's size (clipFrame).
  */
 export async function generateCameraMoveFrames(
   image: Blob,
   move: Pick<CameraMove, "x" | "y" | "zoom" | "speed">,
-  opts: { frames: number; fps: number; size: number },
+  opts: { frames: number; fps: number; shape?: number },
 ): Promise<ImageBitmap[]> {
   const bmp = await createImageBitmap(image);
   try {
-    const windows = cameraMoveWindows(move, { frames: opts.frames, fps: opts.fps, width: bmp.width, height: bmp.height });
+    const { width, height } = clipFrame(bmp, opts.shape);
+    const windows = cameraMoveWindows(move, { frames: opts.frames, fps: opts.fps, width: bmp.width, height: bmp.height, shape: width / height });
     return windows.map(({ sx, sy, sw, sh }) => {
-      const canvas = new OffscreenCanvas(opts.size, opts.size);
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("OffscreenCanvas 2D context unavailable");
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, opts.size, opts.size);
+      const { canvas, ctx } = frameCanvas(width, height);
+      ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, width, height);
       return canvas.transferToImageBitmap();
     });
   } finally {

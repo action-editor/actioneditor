@@ -17,6 +17,7 @@ import type {
 } from "@/lib/template/components/types";
 import { COMPONENT_RATIOS } from "@/lib/template/components/types";
 import { useEngineStore } from "@/packages/actioneditor-editor/stores/engine-store";
+import { shapeBaseSize } from "@/packages/actioneditor-editor/stores/graphics-sideband";
 import { useProjectStore } from "@/packages/actioneditor-editor/stores/project-store";
 import { useTimelineStore } from "@/packages/actioneditor-editor/stores/timeline-store";
 
@@ -317,11 +318,14 @@ async function insertMediaPiece(
 		.getState()
 		.createShapeClip(trackId, start, "rectangle", piece.duration, {
 			fill: { type: "solid", color: "#2a2a2a", opacity: 1 },
+			stroke: { color: "#2a2a2a", width: 0, opacity: 1 },
 		});
 	if (!plate) return false;
-	useProjectStore.getState().updateClipTransform(plate.id, {
-		position: { x: (cx - 0.5) * width, y: (cy - 0.5) * height },
-		scale: { x: Math.max(0.2, piece.zone.w), y: Math.max(0.2, piece.zone.h) },
+	// A shape's place is 0–1 of the canvas, its size a multiple of its own base square.
+	const base = shapeBaseSize(width, height);
+	useProjectStore.getState().updateShapeTransform(plate.id, {
+		position: { x: cx, y: cy },
+		scale: { x: (piece.zone.w * width) / base, y: (piece.zone.h * height) / base },
 		opacity: 1,
 	});
 	return true;

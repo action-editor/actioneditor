@@ -9,7 +9,7 @@
  */
 
 import { fleetHasComfyFeature } from "@/lib/fleet/features";
-import { loadMachines } from "@/lib/fleet/registry";
+import { loadMachinesFor } from "@/lib/fleet/registry";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
 import { McpToolError } from "@/lib/mcp/types";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -48,10 +48,10 @@ export function parseUpscaleScale(raw: unknown): 2 | 4 {
 	return raw === 4 ? 4 : 2;
 }
 
-/** Is any ready box able to run the upscale today? */
-export async function fleetCanUpscale(): Promise<boolean> {
+/** Is a box that takes this person's work able to run the upscale today? */
+export async function fleetCanUpscale(userId: string): Promise<boolean> {
 	try {
-		const machines = await loadMachines(getServiceSupabase());
+		const machines = await loadMachinesFor(getServiceSupabase(), userId);
 		return fleetHasComfyFeature(machines, "comfy_upscale");
 	} catch {
 		return false;

@@ -1158,6 +1158,17 @@ test("25. a video or image clip's selection box is the size of the picture drawn
 	near(boxed.height, 480);
 	near(boxed.cx, 540);
 	near(boxed.cy, 720);
+	// One with round corners keeps the shape of its frame while it is smaller, as when it pops in.
+	const round = (s: number) =>
+		drawnMediaBox(
+			{ ...at(0, 0, s), fitBox: { x: 0.25, y: 0.25, w: 0.5, h: 0.25 }, fitMode: "cover", borderRadius: 240 },
+			{ width: 1000, height: 1000 },
+			canvas,
+		);
+	near(round(0.5).width, 270);
+	near(round(0.5).height, 240);
+	near(round(2).width, 540);
+	near(round(2).height, 480);
 	// A cropped picture in a fit box: the part the crop keeps is what is fitted.
 	// The middle half of a 1920x1080 picture (960x1080) contained in a
 	// 540x480 box is 480 high and 426.67 wide, in the middle of the box.
@@ -1194,25 +1205,33 @@ test("25. a video or image clip's selection box is the size of the picture drawn
 		canvas,
 	});
 	assert.deepEqual(cropBox, { x: 326.7, y: 480, width: 426.7, height: 480 });
-	assert.equal(
+	assert.deepEqual(
+		mediaCanvasBox({
+			transform: { ...at(0, 0, 0.5), fitBox: { x: 0.25, y: 0.25, w: 0.5, h: 0.25 }, fitMode: "cover", borderRadius: 240 },
+			source: { width: 1000, height: 1000 },
+			canvas,
+		}),
+		{ x: 405, y: 600, width: 270, height: 240 },
+		"a round one, half as large",
+	);
+	assert.deepEqual(
 		mediaCanvasBox({
 			transform: { ...at(0, 0), crop: { x: 0.25, y: 0, width: 0.5, height: 1 } },
 			source: { width: 1920, height: 1080 },
 			canvas,
 		}),
-		undefined,
-		"a crop with no box still fills the canvas",
+		{ x: 0, y: 352.5, width: 1080, height: 1215 },
+		"a crop with no box is contained in the canvas",
 	);
-	// Both renderers draw the kept part into the box.
+	// Both renderers draw the kept part into the box, with one function.
 	{
 		const { readFileSync } = await import("node:fs");
 		const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 		const preview = read("packages/actioneditor-editor/editor/preview/canvas-renderers.ts");
 		const engine = read("packages/actioneditor-core/src/video/video-engine.ts");
 		assert.ok(!/t\.fitBox && !t\.crop/.test(preview), "the preview no longer drops the box for a crop");
-		assert.match(preview, /const kept = croppedSourceRect\(t\.crop,/);
-		assert.match(engine, /if \(transform\.crop && !transform\.fitBox\) \{/);
-		assert.match(engine, /const kept = croppedSourceRect\(transform\.crop,/);
+		assert.match(preview, /drawMediaFrame\(ctx, frame, \{/);
+		assert.match(engine, /drawMediaFrame\(ctx, frame, \{/);
 	}
 	// A row's engine-held clips go with the row.
 	{

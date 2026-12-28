@@ -78,7 +78,7 @@ export async function buildOnOwnCompute(
 		const values =
 			item.kind === "i2v"
 				? { image: await still(prompt, opts, deps), motionPrompt: prompt, durationSec: CLIP_SECONDS }
-				: { prompt, durationSec: CLIP_SECONDS, ...CLIP };
+				: { motionPrompt: prompt, durationSec: CLIP_SECONDS, ...CLIP };
 		const { files } = await deps.runMachineJob(picked.config, item.kind, values, opts);
 		const clip = files.find((f) => f.type.startsWith("video/"));
 		if (!clip) throw new Error("It finished without a video.");

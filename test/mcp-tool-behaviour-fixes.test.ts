@@ -16,8 +16,9 @@ import { findReusableJob } from "../lib/mcp/idempotency";
 import { heldSessionsByUser, pendingCoverage } from "../lib/mcp/page-runner";
 import { guidedTools } from "../lib/mcp/tools/guided";
 import { productLabTools } from "../lib/mcp/tools/product-lab";
+import { writeCopy } from "../lib/posting/copy";
 import { scheduleTools } from "../lib/mcp/tools/schedule";
-import type { McpToolContext } from "../lib/mcp/types";
+import { type McpToolContext, McpToolError } from "../lib/mcp/types";
 import { presenterModeFor } from "../packages/actioneditor-editor/services/presenter-mode";
 import { readSource } from "./helpers/read-source";
 
@@ -202,6 +203,50 @@ test("publish after:'now' keeps going when queue_post_now throws", async () => {
 		["post_failed", "posted"],
 	);
 	assert.equal(result.ok, false);
+});
+
+test("publish where nothing can write: a clip with its caption goes on, one with a working title only stays in review", async () => {
+	const saved: Record<string, unknown> = {
+		written: writeCopy({}, { general: { title: "A title", caption: "Its own caption", hashtags: ["one"] } }),
+		untouched: writeCopy({}, { general: { title: "Clip 3" } }),
+	};
+	const { calls, result } = await runPublish(
+		{ queueItemIds: ["untouched", "written"], qc: false },
+		{
+			generate_social_meta: () => {
+				throw new McpToolError("Nothing that can write this is on.", 503);
+			},
+			queue_get_social_meta: (a) => ({ id: a.id, socialMeta: saved[String(a.id)] }),
+		},
+	);
+	const items = result.items as Array<{ queueItemId: string; status: string; error?: string }>;
+	assert.deepEqual(items.map((i) => [i.queueItemId, i.status]), [["untouched", "no_text"], ["written", "approved"]]);
+	assert.match(String(items[0].error), /Nothing that can write/);
+	assert.deepEqual(calls.filter((c) => c.tool === "queue_approve").map((c) => c.args.id), ["written"], "a clip without text is never approved");
+	assert.equal(result.ok, false);
+
+	// Alone, the next step says how to give it one.
+	const alone = await runPublish(
+		{ queueItemIds: ["untouched"], qc: false },
+		{
+			generate_social_meta: () => {
+				throw new McpToolError("Nothing that can write this is on.", 503);
+			},
+			queue_get_social_meta: () => ({ socialMeta: null }),
+		},
+	);
+	const next = alone.result.nextStep as { tool: string; args: { id: string } };
+	assert.deepEqual([next.tool, next.args.id], ["queue_set_social_meta", "untouched"]);
+
+	// Any other failure still stops the call.
+	await assert.rejects(
+		runPublish({ queueItemIds: ["written"], qc: false }, {
+			generate_social_meta: () => {
+				throw new McpToolError("The database is away", 500);
+			},
+		}),
+		/database is away/,
+	);
 });
 
 test("publish after:'auto' schedules exactly the approved ids it was given", async () => {

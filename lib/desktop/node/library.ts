@@ -97,6 +97,8 @@ export interface DiskPost {
 	durationSec?: number;
 	width?: number;
 	height?: number;
+	/** Where the video has no footage, its clip being shorter than its place in the template. */
+	footageGaps?: { fromSec: number; toSec: number }[];
 	status: "review" | "approved" | "rejected";
 	createdAt: number;
 	updatedAt: number;
@@ -134,6 +136,12 @@ export function cleanDiskPost(raw: unknown, now: number): DiskPost | null {
 		const v = num(r[key]);
 		if (v !== undefined) post[key] = v;
 	}
+	const gaps = (Array.isArray(r.footageGaps) ? r.footageGaps : []).slice(0, 20).flatMap((g) => {
+		const fromSec = num(g?.fromSec);
+		const toSec = num(g?.toSec);
+		return fromSec !== undefined && toSec !== undefined && toSec > fromSec ? [{ fromSec, toSec }] : [];
+	});
+	if (gaps.length) post.footageGaps = gaps;
 	if (r.sentToQueueId === null || typeof r.sentToQueueId === "string") post.sentToQueueId = r.sentToQueueId ? r.sentToQueueId.slice(0, 120) : null;
 	return post;
 }

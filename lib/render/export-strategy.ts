@@ -438,9 +438,8 @@ export async function exportWithFallback(
 			strategy = { ...strategy, scale: encodableScale };
 		}
 	}
-	const { recommendedVideoBitrateKbps, exportFrameCount } = await import(
-		"@actioneditor/core"
-	);
+	const { bitrateForCappedExport, recommendedVideoBitrateKbps, exportFrameCount } =
+		await import("@actioneditor/core");
 
 	// Fast export first, at the size asked for and outside the ladder: copied
 	// video is not encoded, so neither the ceiling nor a stepped-down scale
@@ -476,9 +475,11 @@ export async function exportWithFallback(
 		const { width, height } = scaleDims(allowedWidth, allowedHeight, strategy.scale);
 		// Resolution-aware bitrate: scale it to the *actual* encoded dimensions so
 		// higher-res outputs aren't starved and low-res ones aren't over-spent.
-		// An explicit caller bitrate still wins (rare — most callers omit it now).
-		const bitrate =
-			opts.bitrate ?? recommendedVideoBitrateKbps(width, height, frameRate);
+		// A bitrate the caller chose was chosen for the size asked: it is fitted to
+		// a smaller one as the engine does it, which only sees the size it is given.
+		const bitrate = opts.bitrate
+			? bitrateForCappedExport(opts.bitrate, plan.requested, { width, height, frameRate })
+			: recommendedVideoBitrateKbps(width, height, frameRate);
 		const startedAt = Date.now();
 		try {
 			const result = await exportProjectToBlob({

@@ -45,6 +45,8 @@
 		"freshCopy": "Nuovo testo per {platform} scritto.",
 		"rejectedNote": "Rifiutato. Non verrà pubblicato nulla.",
 		"couldNotReject": "Impossibile rifiutare: {error}",
+		"rejectAgain": "Per eliminare comunque la clip qui, premi di nuovo Rifiuta.",
+		"rejectedHeld": "La clip è stata eliminata qui. Il suo post potrebbe ancora uscire all'orario previsto.",
 		"planStillHere": "Il tuo piano \"{title}\" è ancora qui dall’ultima volta. Modificalo o premi Crea.",
 		"muteReplies": "Disattiva le risposte vocali",
 		"speakReplies": "Leggi le risposte ad alta voce",

@@ -13,15 +13,27 @@
  * All processing is 100% local in the browser.
  */
 
+import { createAnswerWatch, isGpuLostError, ModelGoneError, modelGoneMessage, type ModelRunsOn } from "./answer-stall";
 import { createStallWatch, describeLoadError, loadStallMessage } from "./load-stall";
 import type { LLMBackend, ProgressCallback, CompletionOptions } from "./types";
-import { getModelById, wllamaCpuNeedsSmallMemory } from "./model-catalog";
+import { getModelById, type ModelEntry, wllamaCpuNeedsSmallMemory } from "./model-catalog";
 import { absoluteAssetUrl, assetOrigin, assetUrl, versionedAsset } from "../../storage/asset-url";
 import { threadsFor } from "../../browser-ai/ai-window-protocol";
-import { wasmMemory64Supported } from "../../browser-ai/device-probe";
+import { isWebGpuUsable, wasmMemory64Supported } from "../../browser-ai/device-probe";
 
 /** Auto-incrementing request ID for matching Worker responses. */
 let nextRequestId = 1;
+
+/** How often a model that owes something is looked at. */
+const LOOK_EVERY_MS = 5_000;
+
+/** What the worker is told to load, kept for the day it has to load it again. */
+interface LoadOrder {
+	modelId: string;
+	entry: ModelEntry | undefined;
+	message: Record<string, unknown>;
+	runsOn: ModelRunsOn;
+}
 
 /**
  * wllama's WebGPU build is compiled against JSPI (`WebAssembly.Suspending`)
@@ -57,13 +69,19 @@ export function requestPersistentStorage(): Promise<boolean> {
 export class WllamaBackend implements LLMBackend {
 	readonly name = "wllama" as const;
 	private worker: Worker | null = null;
-	private loadedModelId: string | null = null;
+	/** The model this backend answers with, set once it has loaded. It outlives the worker: a model that stopped answering is loaded again. */
+	private order: LoadOrder | null = null;
+	/** A load under way: `end` settles it when the worker is taken from under it. */
+	private loading: { done: Promise<void>; end: (err: Error) => void } | null = null;
 	/**
-	 * Rejectors for in-flight completions. Terminating the worker would
-	 * otherwise leave their promises pending forever, silently stalling callers
-	 * (e.g. the clip-detection chunk loop) instead of surfacing an error.
+	 * Rejectors for in-flight completions, in the order the worker takes them.
+	 * Terminating the worker would otherwise leave their promises pending
+	 * forever, silently stalling callers (e.g. the clip-detection chunk loop)
+	 * instead of surfacing an error.
 	 */
 	private pending = new Map<number, (err: Error) => void>();
+	/** Looks after the worker while any of them is open. */
+	private watch: { timer: ReturnType<typeof setInterval>; follow: ReturnType<typeof createAnswerWatch> } | null = null;
 
 	/** Set at load when the model runs on the CPU although a GPU adapter exists. */
 	notice: string | null = null;
@@ -109,7 +127,7 @@ export class WllamaBackend implements LLMBackend {
 		signal?: AbortSignal,
 	): Promise<void> {
 		// If already loaded with same model, skip
-		if (this.worker && this.loadedModelId === modelId) return;
+		if (this.worker && this.order?.modelId === modelId) return;
 
 		// Clean up previous worker
 		await this.dispose();
@@ -184,97 +202,18 @@ export class WllamaBackend implements LLMBackend {
 			...(threads !== null ? { n_threads: threads } : {}),
 		};
 
-		// Spawn the Worker.
-		// IMPORTANT: We construct the URL dynamically to prevent a bundler
-		// from transforming `new Worker(...)` into code that accesses
-		// `document.baseURI` — which crashes in iframe contexts with
-		// "document is not defined".
 		const origin = typeof window !== "undefined" ? window.location.origin : self.location.origin;
-		// The worker script is always this app's own file (a browser refuses a
-		// worker from another origin). With an asset origin set, what it loads
-		// (the wllama module and both wasm builds) comes from there.
-		const workerUrl = new URL(versionedAsset("/wllama/llm-worker.js"), origin).href;
 		// Vendored by scripts/sync-extension-assets.mjs. Same origin, so the CPU
 		// fallback never reaches for jsdelivr.
 		const compat = {
 			worker: absoluteAssetUrl("/wllama/compat/wllama.js", origin),
 			wasm: absoluteAssetUrl("/wllama/compat/wllama.wasm", origin),
 		};
-		try {
-			this.worker = new Worker(/* webpackIgnore: true */ workerUrl, { type: "module" });
-		} catch (workerErr) {
-			console.warn("[wllama] Direct Worker construction failed, trying Blob fallback:", workerErr);
-			// Fallback: some environments (strict CSP, embedding iframes) block direct
-			// Worker construction. Create a thin Blob-URL worker that imports the real script.
-			const blob = new Blob(
-				[`import "${workerUrl}";`],
-				{ type: "application/javascript" },
-			);
-			this.worker = new Worker(URL.createObjectURL(blob), { type: "module" });
-		}
-
-		// Wait for init to complete
-		await new Promise<void>((resolve, reject) => {
-			// A download into a full disk neither finishes nor fails: the worker
-			// goes quiet. A load with no progress for LOAD_STALL_MS is ended here
-			// with the reason, so nothing sits on "loading" for good.
-			const watch = createStallWatch(Date.now());
-			// Over, one way or the other. A stop ends the load alone: the job that brought the model in
-			// can be cancelled long after, with the model in use by others.
-			const settle = () => {
-				clearInterval(watchTimer);
-				signal?.removeEventListener("abort", onAbort);
-				this.worker?.removeEventListener("message", handler);
-				this.worker?.removeEventListener("error", errorHandler);
-			};
-			const watchTimer = setInterval(() => {
-				if (!watch.stalled(Date.now())) return;
-				settle();
-				this.worker?.terminate();
-				this.worker = null;
-				reject(new Error(loadStallMessage(modelEntry?.label, modelEntry?.sizeLabel)));
-			}, 5_000);
-			const handler = (e: MessageEvent) => {
-				const { type, progress, message } = e.data;
-				if (type === "progress") {
-					watch.progress(progress, message, Date.now());
-					onProgress?.(progress, message);
-				} else if (type === "init-done") {
-					settle();
-					this.loadedModelId = modelId;
-					onProgress?.(1, "Model ready");
-					resolve();
-				} else if (type === "error") {
-					settle();
-					if (e.data.stack) {
-						console.error("[wllama] Worker init error:", e.data.stack);
-					}
-					reject(new Error(describeLoadError(String(message ?? ""), modelEntry?.label, modelEntry?.sizeLabel)));
-				}
-			};
-
-			// Catch Worker-level errors (script 404, CSP block, syntax error)
-			// Without this, the init promise would hang forever.
-			const errorHandler = (e: ErrorEvent) => {
-				settle();
-				reject(new Error(`wllama worker failed to load: ${e.message || "unknown error"}`));
-			};
-			const onAbort = () => {
-				settle();
-				// The download is inside the worker; ending the worker ends it.
-				this.worker?.terminate();
-				this.worker = null;
-				reject(new Error("Stopped"));
-			};
-
-			this.worker!.addEventListener("message", handler);
-			this.worker!.addEventListener("error", errorHandler);
-			if (signal?.aborted) {
-				onAbort();
-				return;
-			}
-			signal?.addEventListener("abort", onAbort, { once: true });
-			this.worker!.postMessage({
+		const order: LoadOrder = {
+			modelId,
+			entry: modelEntry,
+			runsOn: !hasWebGPU ? "processor" : (await isWebGpuUsable()) ? "chip" : "software-chip",
+			message: {
 				type: "init",
 				wasmPath: assetUrl("/wllama/wllama.wasm"),
 				...(assetOrigin() ? { assets: assetOrigin() } : {}),
@@ -287,18 +226,225 @@ export class WllamaBackend implements LLMBackend {
 					compat,
 					...mobileMemoryConfig,
 				},
-			});
+			},
+		};
+		for (let tries = 0; ; ) {
+			try {
+				await this.load(order, onProgress, signal);
+				break;
+			} catch (err) {
+				// Its files are here and it stood still while it started: once more, as for a question.
+				if (!(err instanceof ModelGoneError) || signal?.aborted) throw err;
+				if (++tries === 2) throw new Error(modelGoneMessage(modelEntry?.label, null));
+			}
+		}
+		this.order = order;
+	}
+
+	/** Start a worker and load the model in it. */
+	private load(order: LoadOrder, onProgress?: ProgressCallback, signal?: AbortSignal): Promise<void> {
+		const modelEntry = order.entry;
+		// Spawn the Worker.
+		// IMPORTANT: We construct the URL dynamically to prevent a bundler
+		// from transforming `new Worker(...)` into code that accesses
+		// `document.baseURI` — which crashes in iframe contexts with
+		// "document is not defined".
+		const origin = typeof window !== "undefined" ? window.location.origin : self.location.origin;
+		let worker: Worker;
+		// The worker script is always this app's own file (a browser refuses a
+		// worker from another origin). With an asset origin set, what it loads
+		// (the wllama module and both wasm builds) comes from there.
+		const workerUrl = new URL(versionedAsset("/wllama/llm-worker.js"), origin).href;
+		try {
+			worker = new Worker(/* webpackIgnore: true */ workerUrl, { type: "module" });
+		} catch (workerErr) {
+			console.warn("[wllama] Direct Worker construction failed, trying Blob fallback:", workerErr);
+			// Fallback: some environments (strict CSP, embedding iframes) block direct
+			// Worker construction. Create a thin Blob-URL worker that imports the real script.
+			const blob = new Blob(
+				[`import "${workerUrl}";`],
+				{ type: "application/javascript" },
+			);
+			worker = new Worker(URL.createObjectURL(blob), { type: "module" });
+		}
+		this.worker = worker;
+		// Whatever it says, it lives. Heard for every question in it, one that was cancelled included.
+		worker.addEventListener("message", (e: MessageEvent) => {
+			if (this.worker !== worker) return;
+			if (e.data.type === "pulse") this.watch?.follow.pulse(e.data.calculating === true);
+			else this.watch?.follow.step();
 		});
+
+		// Wait for init to complete
+		let over = false;
+		let end: (err: Error) => void = () => {};
+		const done = new Promise<void>((resolve, reject) => {
+			// A download into a full disk neither finishes nor fails: the worker
+			// goes quiet. A load with no progress for LOAD_STALL_MS is ended here
+			// with the reason, so nothing sits on "loading" for good. After the
+			// download the model is started, which can stand still like an answer.
+			const watch = createStallWatch(Date.now());
+			const starting = createAnswerWatch(order.runsOn, Date.now());
+			// Over, one way or the other. A stop ends the load alone: the job that brought the model in
+			// can be cancelled long after, with the model in use by others.
+			const settle = () => {
+				over = true;
+				this.loading = null;
+				clearInterval(watchTimer);
+				signal?.removeEventListener("abort", onAbort);
+				worker.removeEventListener("message", handler);
+				worker.removeEventListener("error", errorHandler);
+			};
+			end = (err) => {
+				settle();
+				reject(err);
+			};
+			const watchTimer = setInterval(() => {
+				const now = Date.now();
+				if (!watch.downloaded()) starting.step();
+				if (watch.stalled(now)) {
+					settle();
+					this.stopWorker();
+					reject(new Error(loadStallMessage(modelEntry?.label, modelEntry?.sizeLabel)));
+				} else if (starting.stuck(now)) {
+					settle();
+					this.stopWorker();
+					reject(new ModelGoneError(false));
+				}
+			}, LOOK_EVERY_MS);
+			const handler = (e: MessageEvent) => {
+				const { type, progress, message } = e.data;
+				if (type === "progress") {
+					watch.progress(progress, message, Date.now());
+					starting.step();
+					onProgress?.(progress, message);
+				} else if (type === "working") {
+					starting.step();
+				} else if (type === "pulse") {
+					starting.pulse(e.data.calculating === true);
+				} else if (type === "init-done") {
+					settle();
+					onProgress?.(1, "Model ready");
+					resolve();
+				} else if (type === "error") {
+					settle();
+					this.stopWorker();
+					if (e.data.stack) {
+						console.error("[wllama] Worker init error:", e.data.stack);
+					}
+					reject(new Error(describeLoadError(String(message ?? ""), modelEntry?.label, modelEntry?.sizeLabel)));
+				}
+			};
+
+			// Catch Worker-level errors (script 404, CSP block, syntax error)
+			// Without this, the init promise would hang forever.
+			const errorHandler = (e: ErrorEvent) => {
+				settle();
+				this.stopWorker();
+				reject(new Error(`wllama worker failed to load: ${e.message || "unknown error"}`));
+			};
+			const onAbort = () => {
+				settle();
+				// The download is inside the worker; ending the worker ends it.
+				this.worker?.terminate();
+				this.worker = null;
+				reject(new Error("Stopped"));
+			};
+
+			worker.addEventListener("message", handler);
+			worker.addEventListener("error", errorHandler);
+			if (signal?.aborted) {
+				onAbort();
+				return;
+			}
+			signal?.addEventListener("abort", onAbort, { once: true });
+			worker.postMessage(order.message);
+		});
+		if (!over) this.loading = { done, end };
+		return done;
+	}
+
+	/** Let go of the worker with the model in it, also when it no longer listens. */
+	private stopWorker(): void {
+		const worker = this.worker;
+		this.worker = null;
+		if (!worker) return;
+		// The model runs in a worker inside this one: it is told to end that first, so two copies are never held.
+		worker.postMessage({ type: "end" });
+		setTimeout(() => worker.terminate(), 200);
+	}
+
+	/** Load the model that was given up on again, once for all who wait for it. A stop ends the wait, not the load. */
+	private async loadAgain(signal?: AbortSignal): Promise<void> {
+		const order = this.order;
+		if (!order) throw new Error("wllama: Worker not initialized. Call initialize() first.");
+		const load = this.loading?.done ?? this.load(order);
+		if (!signal) return load;
+		let stop = () => {};
+		const stopped = new Promise<never>((_, reject) => {
+			stop = () => reject(new Error("Stopped"));
+			if (signal.aborted) stop();
+			signal.addEventListener("abort", stop, { once: true });
+		});
+		try {
+			await Promise.race([load, stopped]);
+		} finally {
+			signal.removeEventListener("abort", stop);
+			load.catch(() => {});
+		}
+	}
+
+	/** The model answers nothing any more: every open question hears it, and the next one asked loads the model again. */
+	private giveUp(at?: { requestId: number; reason: string }): void {
+		console.warn("[wllama] the model stopped answering; it is loaded again for the next question", at?.reason ?? "");
+		this.stopWorker();
+		const open = [...this.pending];
+		this.pending.clear();
+		this.lookAfter();
+		for (const [i, [id, reject]] of open.entries()) {
+			const mine = at ? id === at.requestId : i === 0;
+			reject(new ModelGoneError(!mine, mine ? (at?.reason ?? null) : null));
+		}
+	}
+
+	/** Keep an eye on the model for as long as it owes an answer, and no longer. */
+	private lookAfter(): void {
+		if (this.pending.size === 0) {
+			if (this.watch) clearInterval(this.watch.timer);
+			this.watch = null;
+			return;
+		}
+		if (this.watch) return;
+		const follow = createAnswerWatch(this.order?.runsOn ?? "processor", Date.now());
+		const timer = setInterval(() => {
+			if (follow.stuck(Date.now())) this.giveUp();
+		}, LOOK_EVERY_MS);
+		this.watch = { timer, follow };
 	}
 
 	async complete(
 		prompt: string,
 		options?: CompletionOptions,
 	): Promise<string> {
-		if (!this.worker) {
+		if (!this.order) {
 			throw new Error("wllama: Worker not initialized. Call initialize() first.");
 		}
+		// An answer comes or fails, whatever the graphics chip does: a model that stands still is
+		// loaded again and asked once more.
+		for (let tries = 0, again = false; ; again = true) {
+			try {
+				while (!this.worker || this.loading) await this.loadAgain(options?.signal);
+				if (again) options?.onReload?.(false);
+				return await this.ask(prompt, options);
+			} catch (err) {
+				if (!(err instanceof ModelGoneError) || !this.order || options?.signal?.aborted) throw err;
+				if (!err.inLine && ++tries === 2) throw new Error(modelGoneMessage(this.order.entry?.label, err.reason));
+				options?.onReload?.(true);
+			}
+		}
+	}
 
+	private ask(prompt: string, options?: CompletionOptions): Promise<string> {
 		const messages: Array<{ role: "system" | "user"; content: string }> = [];
 
 		if (options?.systemPrompt) {
@@ -314,6 +460,7 @@ export class WllamaBackend implements LLMBackend {
 				worker.removeEventListener("message", handler);
 				options?.signal?.removeEventListener("abort", onAbort);
 				this.pending.delete(requestId);
+				this.lookAfter();
 			};
 			const onAbort = () => {
 				settle();
@@ -327,8 +474,15 @@ export class WllamaBackend implements LLMBackend {
 					settle();
 					resolve(e.data.content);
 				} else if (e.data.type === "error") {
+					const message = String(e.data.message);
+					// Its program ended, or the graphics chip lost all it held: this worker answers nothing more.
+					const chipReset = isGpuLostError(message);
+					if (e.data.ended === true || chipReset) {
+						this.giveUp({ requestId, reason: chipReset ? "the graphics chip was reset" : message });
+						return;
+					}
 					settle();
-					reject(new Error(e.data.message));
+					reject(new Error(message));
 				} else if (e.data.type === "working") {
 					options?.onWork?.();
 				}
@@ -343,10 +497,12 @@ export class WllamaBackend implements LLMBackend {
 				return;
 			}
 			options?.signal?.addEventListener("abort", onAbort, { once: true });
+			this.lookAfter();
 
 			worker.addEventListener("message", handler);
-			const images = options?.images?.filter((b) => b.byteLength > 0) ?? [];
-			this.worker!.postMessage(
+			// Copies go: the pictures may have to be shown again.
+			const images = options?.images?.filter((b) => b.byteLength > 0).map((b) => b.slice(0)) ?? [];
+			worker.postMessage(
 				{
 					type: "complete",
 					requestId,
@@ -366,15 +522,17 @@ export class WllamaBackend implements LLMBackend {
 	}
 
 	async dispose(): Promise<void> {
-		if (this.worker) {
+		this.order = null;
+		const worker = this.worker;
+		this.worker = null;
+		this.loading?.end(new Error("wllama: worker disposed before the model had loaded"));
+		if (worker) {
 			try {
-				this.worker.postMessage({ type: "dispose" });
+				worker.postMessage({ type: "dispose" });
 				// Give it a moment to clean up, then terminate
 				await new Promise((r) => setTimeout(r, 200));
 			} catch { /* */ }
-			this.worker.terminate();
-			this.worker = null;
-			this.loadedModelId = null;
+			worker.terminate();
 		}
 		if (this.pending.size > 0) {
 			const rejectors = [...this.pending.values()];

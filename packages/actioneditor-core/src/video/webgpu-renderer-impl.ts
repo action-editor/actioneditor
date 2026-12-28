@@ -1018,6 +1018,7 @@ export class WebGPURenderer implements Renderer {
   }
 
   resize(width: number, height: number): void {
+    if (width === this.width && height === this.height) return;
     this.width = width;
     this.height = height;
     this.canvas.width = width;

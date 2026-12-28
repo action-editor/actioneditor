@@ -22,6 +22,8 @@
  * headless Salad.
  */
 
+import type { FootageGap } from "@/lib/clip/timing";
+
 /** Mean luma (0–255) below which a sampled frame counts as black. Same as reframe-clip.ts. */
 export const BLACK_FRAME_MEAN_LUMA = 12;
 /**
@@ -255,6 +257,37 @@ export function qcExpectationsFromSocialMeta(meta: unknown): RenderExpectations 
 		expectsFootage: typeof check.expectsFootage === "boolean" ? check.expectsFootage : fromClip,
 		expectsAudio: typeof check.expectsAudio === "boolean" ? check.expectsAudio : fromClip,
 	};
+}
+
+/** Where a review item's video has no footage: generate recorded it (`social_meta.render_check.footageGaps`). */
+export function footageGapsFromSocialMeta(meta: unknown): FootageGap[] {
+	const raw = (meta as { render_check?: { footageGaps?: unknown } } | null | undefined)?.render_check?.footageGaps;
+	if (!Array.isArray(raw)) return [];
+	return raw.flatMap((g) => {
+		const fromSec = Number(g?.fromSec);
+		const toSec = Number(g?.toSec);
+		return Number.isFinite(fromSec) && Number.isFinite(toSec) && toSec > fromSec ? [{ fromSec, toSec }] : [];
+	});
+}
+
+/** A review item's stored text once its video was made again: what was said of the earlier one's footage goes. */
+export function withoutFootageGaps(meta: Record<string, unknown>): Record<string, unknown> {
+	const { footageGaps: _earlier, ...check } = (meta.render_check ?? {}) as Record<string, unknown>;
+	return { ...meta, render_check: check };
+}
+
+/** The stretches as "3.0–6.0, 13.0–16.0"; `number` writes one in the reader's way. */
+export function footageGapSpans(gaps: readonly FootageGap[], number: (sec: number) => string = (sec) => sec.toFixed(1)): string {
+	return gaps.map((g) => `${number(g.fromSec)}–${number(g.toSec)}`).join(", ");
+}
+
+/** The same for an AI app, and for the error of a video that was not kept (`kept` false), with the way out. The cards say it in the reader's language (FootageGapNotice). */
+export function footageGapWarning(gaps: readonly FootageGap[], kept = true): string {
+	return [
+		`No footage at ${footageGapSpans(gaps)} s: the clip is over before its place in the template is, and the video goes on.`,
+		...(kept ? ["The picture there is empty or stands still: tell the user before this video is approved or posted."] : []),
+		`To make each video as long as its clip, set the length of the template's footage clip to Source (Length & position in the editor; editor_set_project { op: "setTiming", clipId, length: "source" }), save the template and run again, or choose a longer clip.`,
+	].join(" ");
 }
 
 /** The expectations a QC job carries in its args (set by the server from the queue row). */

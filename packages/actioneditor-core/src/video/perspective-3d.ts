@@ -2,12 +2,9 @@
  * perspective-3d.ts — the one place 3D rotation and `perspective` become a 2D
  * transform.
  *
- * Both render paths draw flat layers: the export path composites with
- * `drawImage`, and the preview's THREE layer uses an orthographic camera. So a
- * plane rotated about X or Y is foreshortened — projected width scales by
- * cos(rotateY), height by cos(rotateX) — and `perspective` used to have no
- * effect at all, because the only thing reading it moved an orthographic
- * camera, which changes nothing.
+ * Both render paths draw flat layers with `drawImage`, so a plane rotated about
+ * X or Y is foreshortened: projected width scales by cos(rotateY), height by
+ * cos(rotateX).
  *
  * `perspective` is the camera distance in pixels, as in CSS. A rotated plane
  * has one edge nearer the camera and one further, and the nearer edge subtends
@@ -75,6 +72,20 @@ export function perspectiveScale(
 			(layer.height * transform.scale.y * Math.sin(rad(r3.x))) / 2,
 		),
 	};
+}
+
+/**
+ * The size a media clip's tilt is measured on. A still counts with its own
+ * pixels. Footage counts as wide as the project: its frames come at the
+ * source's size in the paused preview and at the output's in an export, and the
+ * same perspective would magnify each of them differently.
+ */
+export function mediaTiltSize(
+	frame: { width: number; height: number },
+	projectWidth: number,
+	footage: boolean,
+): { width: number; height: number } {
+	return footage ? { width: projectWidth, height: (projectWidth * frame.height) / frame.width } : frame;
 }
 
 /**

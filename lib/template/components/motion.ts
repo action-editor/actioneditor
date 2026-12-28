@@ -983,7 +983,8 @@ function frameSpec(frame: Frame, style: LookStyle, H: number): MotionFrameSpec |
 	}
 }
 
-function maskSpec(frame: Frame, rect: { width: number; height: number }): MotionMaskSpec | undefined {
+/** The corners a frame gives the picture it goes round. */
+export function maskSpec(frame: Frame, rect: { width: number; height: number }): MotionMaskSpec | undefined {
 	const minDim = Math.min(rect.width, rect.height);
 	switch (frame) {
 		case "rounded":

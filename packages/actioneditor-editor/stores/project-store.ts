@@ -20,6 +20,7 @@ import { autoSaveManager } from "../services/auto-save";
 import { useEngineStore } from "./engine-store";
 import { BACKGROUND_SENTINEL_SEC, syncBackgroundTrackLength } from "./project/index";
 import type { ProjectState, ProjectStoreContext } from "./project-store/state";
+import { followPins, forgetPins } from "../editor/motion/pin-to-track";
 import {
   beginSpeedSnapshot,
   watchClipHistory,
@@ -51,6 +52,8 @@ export type {
 } from "./project-store/state";
 export {
   commitPendingClipHistory,
+  commitPropertySnapshot,
+  updateClipInPlaceWithoutHistory,
   pushMotionEntry,
   startEngineHistory,
   MAX_CLIP_HISTORY_ENTRIES,
@@ -155,3 +158,10 @@ export const useProjectStore = create<ProjectState>()(
 );
 
 watchClipHistory();
+
+// A clip pinned to a tracked object stays on it when the canvas or the footage changes.
+useProjectStore.subscribe((state, before) => {
+  if (state.actionHistory !== before.actionHistory) forgetPins();
+  else if (state.project === before.project) return;
+  followPins();
+});

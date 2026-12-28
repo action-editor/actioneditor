@@ -88,3 +88,24 @@ test("a length range no attempt reaches still leaves the closest text, and never
 	const long = await write({ maxChars: 60 }, ["Your coffee is bitter. It was ground far too early in the day, hours before the cup was even on the table.", "Your coffee is bitter!\nGround too early ☕\nGrind it right before you brew it, and weigh it."]);
 	assert.equal(long.description, "Your coffee is bitter!\nGround too early ☕");
 });
+
+test("text that could not be written is left empty, not made of the required text alone", async () => {
+	const rule = { id: "r1", scopeMode: "platform" as const, platform: "facebook", position: "append" as const };
+	const write = (description: string, mode?: "replace") =>
+		runWithLlmComplete(
+			async (prompt) => (/video description/.test(prompt) ? description : "Coffee"),
+			8192,
+			() =>
+				generatePlatformFields(
+					{
+						transcript: "Your coffee tastes bitter because it is ground too early.",
+						durationSec: 12,
+						requiredTextRules: [{ ...rule, field: "description", text: "Paid partnership.", ...(mode ? { mode } : {}) }],
+					},
+					"facebook",
+				),
+		);
+	assert.equal((await write("")).description, "");
+	assert.match((await write("Grind it later.")).description, /^Grind it later\.\s+Paid partnership\.$/);
+	assert.equal((await write("", "replace")).description, "Paid partnership.", "a rule that is the whole text still is");
+});

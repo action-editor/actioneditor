@@ -166,6 +166,7 @@
 		"readingPicture": "Lettura dell’immagine {n} di {total}",
 		"takingStill": "Acquisizione del fotogramma {n} di {total}",
 		"lookingAtPictures": "Analisi delle immagini",
+		"pictureModelAgain": "Il modello di immagini ha smesso di rispondere. Nuovo caricamento…",
 		"checkingRenderFile": "Controllo del file: nero, silenzio e durata",
 		"checkingStill": "Controllo del fotogramma {n} di {total}",
 		"reviewingLayout": "Revisione del layout",

@@ -68,6 +68,15 @@ test("autoReframe gives the canvas the shape asked for and follows a person in a
 	}
 });
 
+test("a crop set on a reframed clip takes the place of the window that moved", async ({ page }) => {
+	const clipId = await page.evaluate(() => window.__reframeTool.streetProject(84));
+	await page.evaluate((id) => window.__reframeTool.crop({ clipId: id, autoReframe: true, ratio: "9:16" }), clipId);
+	expect((await page.evaluate(() => window.__reframeTool.state())).keyframes.x.length).toBeGreaterThan(0);
+	const crop = { x: 0.1, y: 0, width: 0.3, height: 1 };
+	await page.evaluate(([id, box]) => window.__reframeTool.crop({ clipId: id, ...box }), [clipId, crop] as const);
+	expect(await page.evaluate(() => window.__reframeTool.state())).toMatchObject({ crop, keyframes: { x: [], y: [], width: [], height: [] } });
+});
+
 test("a video kept in this browser is reframed too", async ({ page }) => {
 	const clipId = await page.evaluate(() => window.__reframeTool.streetProject(84));
 	const result = await page.evaluate((id) => {

@@ -264,7 +264,8 @@ own crop, fit, zoom and speed. `offsetX`/`offsetY` set it beside the object, in 
 and `applyScale` / `applyRotation` (both on by default) make it grow and turn with the object;
 `follows` in the result says which of the three the object's path gave it. The path is written
 on the pinned clip as keyframes, in place of its own position keyframes, so attach it again
-after moving or trimming either clip. `detach` puts it back where it was.
+after moving or trimming either clip. A new canvas size, and a new crop, fit, place or zoom of
+the footage, take the pinned clip along by themselves. `detach` puts it back where it was.
 
 **Picture-in-picture.** `editor_set_props { pipPreset: "bottom-right" }` sets position
 and scale together — corner scale is 0.3 with a 0.35 offset from center, plus the four half-canvas splits,
@@ -609,10 +610,9 @@ depends on where it goes:
 - **Read the result in pixels.** `editor_add_media` and `editor_set_props` return `box`,
   the picture's `{ x, y, width, height }` in canvas px from the top-left, before
   rotation; `editor_set_keyframes` returns `boxAt` (media) or `pointAt` (text and
-  graphics) at the first and last keyframe it set. A cropped clip has no box (the crop
-  fills the canvas and ignores position and scale), and `editor_set_props` gives none
-  while keyframes move the clip. `editor_get_clip` reports a media clip's `positionPx`
-  and `positionNorm`
+  graphics) at the first and last keyframe it set. A cropped clip's box is that of the
+  part it keeps. `editor_set_props` gives none while keyframes move the clip.
+  `editor_get_clip` reports a media clip's `positionPx` and `positionNorm`
 - **Saved JSON.** As a fraction from the centre, `x = ax + offset.x` and
   `y = ay − offset.y`, where `ax`/`ay` are −0.5 for left/top, +0.5 for right/bottom and
   0 otherwise; a title 15% down from the top saves as `top` with `offset.y: -0.15`
@@ -678,7 +678,7 @@ fork from an instance.
 | Letting the default 9:16 stand because nobody said otherwise | The `format` block on `editor_begin` / `template_author` names what was assumed — ask, or resolve it up front with `video_format_resolve` |
 | `deleteMedia` on an item still in use | Delete the clips first, or accept `force: true` and its gaps |
 | Passed `mergeKey` to `bindMergeField` | The documented argument is `key` (`mergeKey` is accepted as an alias) |
-| Bound footage but left length `fixed` | `setTiming { length: "source" }` so the row can change the video's duration |
+| Bound footage but left length `fixed` | `setTiming { length: "source" }` so the row can change the video's duration, and a clip shorter than its place leaves no empty stretch |
 | Different keys on the 9:16 and 16:9 templates | Bind the same names on both — that is how one table column matches them up |
 
 See [tool-reference](./tool-reference.md) for all `editor_*` parameters.

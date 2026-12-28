@@ -145,7 +145,7 @@ test("the user's own GPU machine takes pictures and animations on any plan, befo
 	assert.equal(resolveImageProvider({ ...free, tool: "editor_animate_image", requested: "chrome", devices: [gpuDesktop] }).provider, "chrome");
 	const relay = read("lib/mcp/relay.ts");
 	// The job's arguments go with it: one set to a cloud GPU (`__cloudGpu`, lib/mcp/scheduled-run-on.ts) is not the machine's.
-	assert.match(relay, /ownMachineTakes\(\s*await loadMachines\(supabase\),\s*\{ userId: opts\.userId, tool: opts\.tool, args: opts\.args \},\s*"",\s*now,\s*\)/);
+	assert.match(relay, /ownMachineTakes\(\s*await loadMachinesFor\(supabase, opts\.userId\),\s*\{ userId: opts\.userId, tool: opts\.tool, args: opts\.args \},\s*"",\s*now,\s*\)/);
 	assert.match(relay, /resolveImageProvider\(\{ tool: opts\.tool, requested, entitled, trialLeft, enforced, devices, ownMachine \}\)/);
 	assert.match(relay, /if \(!entitled && enforced && !ownMachine\)/);
 });

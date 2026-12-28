@@ -429,7 +429,7 @@ function safeStorage(): Storage | null {
   }
 }
 
-/** The multipart body POST /api/v1/jobs takes: images go as image, image2, image3. */
+/** The multipart body POST /api/v1/jobs takes: a picture goes under its field's name (image, endImage), more images as image2 and image3. */
 export function buildJobForm(kind: GpuMachineKind, values: GpuMachineValues): FormData {
   const form = new FormData();
   form.set("kind", kind.kind);
@@ -437,7 +437,7 @@ export function buildJobForm(kind: GpuMachineKind, values: GpuMachineValues): Fo
     const value = values[field.name];
     if (value === undefined || value === "" || value === null) continue;
     if (field.type === "image") {
-      if (value instanceof File) form.set("image", value, value.name || "image.png");
+      if (value instanceof File) form.set(field.name, value, value.name || `${field.name}.png`);
     } else if (field.type === "audio") {
       if (value instanceof File) form.set(field.name, value, value.name || "speech.wav");
     } else if (field.type === "images") {
@@ -461,9 +461,11 @@ export function buildJobForm(kind: GpuMachineKind, values: GpuMachineValues): Fo
       form.set(field.name, String(value));
     }
   }
-  // A seed the person gave is not a field of any machine's form, but every machine reads one.
+  // A seed the person gave is not a field of any machine's form, but every machine reads one. The
+  // model a call chose (wan-5b, qwen-edit-2511) is the same: without it the machine runs its usual one.
   const seed = seedFrom(values.seed);
   if (seed) form.set("seed", String(seed));
+  if (typeof values.model === "string" && values.model.trim()) form.set("model", values.model.trim());
   return form;
 }
 

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailLikePattern, isPlaceholderAuthEmail } from "@/lib/auth/app-user";
+import { askedAgain } from "@/lib/supabase/ask-again";
 import {
 	type StorylineLayout,
 	parseSelectedMap,
@@ -119,6 +120,41 @@ export async function assertStorylineAccess(
 		throw new StorylineAccessError(`Requires ${required} role on storyline`, 403);
 	}
 	return membership;
+}
+
+/**
+ * May a finished job write a scene's take (avatar_generation_segments)? When the site put the job on the take itself,
+ * or the job's account may edit it: its own scene, or one in a storyline it may edit.
+ */
+export function jobMayWriteTake(
+	supabase: SupabaseClient,
+	takeId: string,
+	job: { id?: string | null; userId: string },
+): Promise<boolean> {
+	return askedAgain(() => mayWriteTake(supabase, takeId, job));
+}
+
+async function mayWriteTake(
+	supabase: SupabaseClient,
+	takeId: string,
+	job: { id?: string | null; userId: string },
+): Promise<boolean> {
+	const { data: take } = await supabase
+		.from("avatar_generation_segments")
+		.select("generation_id, job_id")
+		.eq("id", takeId)
+		.maybeSingle();
+	if (!take?.generation_id) return false;
+	if (job.id && take.job_id === job.id) return true;
+	const { data: scene } = await supabase
+		.from("avatar_generations")
+		.select("user_id, storyline_id")
+		.eq("id", take.generation_id)
+		.maybeSingle();
+	if (!scene || !job.userId) return false;
+	if (scene.user_id === job.userId) return true;
+	const member = await getStorylineMembership(supabase, String(scene.storyline_id ?? ""), job.userId);
+	return member != null && storylineRoleSatisfies(member.role, "editor");
 }
 
 export async function resolvePendingStorylineInvites(

@@ -105,9 +105,9 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 | `avatar_assemble_clips` | server | When every hop is done, return each MP4 as sequential placements (startSec / durationSec) plus the recipe (prompts, start/end stills). |
 | `avatar_assemble_in_editor` | browser, long-running | Place every finished hop on the current editor timeline as one AI Scene (recipe, start/end stills, storyline binding). |
 | `avatar_uniqueness_preview` | server | Dry-run uniqueness against the avatar post ledger for this pipeline. |
-| `object_generate_mesh` | server | Bake a TRELLIS packshot GLB onto a library object (sets model_url). |
-| `object_bake_blender` | server, long-running | Import an owner's stored GLB into Blender, recenter/unit-scale, and file it on a library object (model_url). |
-| `object_edit_mesh` | server, long-running | Apply named Blender ops (recenter, unitScale, flipY, decimate, reexport) to an existing library object's model_url. |
+| `object_generate_mesh` | server | Bake a TRELLIS packshot GLB onto a library object. |
+| `object_bake_blender` | server, long-running | Import an owner's stored GLB into Blender, recenter/unit-scale, and add it to a library object, beside the model it uses. |
+| `object_edit_mesh` | server, long-running | Apply named Blender ops (recenter, unitScale, flipY, decimate, reexport) to the model a library object uses; the result is added beside it. |
 | `avatar_generate_mesh` | server | Bake a TRELLIS character GLB onto a library avatar (sets model_url): low-res still + watertight except the mouth, Mixamo rig + speech/idle face morphs, upscaled still painted on the TRELLIS charts. |
 | `place_list` | server | List places you own (name, address, coordinates, scene stills). |
 | `place_create` | server | Create a place. |
@@ -224,7 +224,7 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 | `queue_get_social_meta` | server | Read the saved social copy (per-platform title, description, tags, CTA + platform_settings) for a review-queue clip. |
 | `queue_set_social_meta` | server | Set the post text on a review-queue clip (exact text, no AI). |
 | `queue_set_platform_settings` | server | Set per-post publishing options (post type, privacy, and platform toggles) for ONE platform on a review-queue clip. — `platform`: facebook \| instagram \| youtube \| tiktok \| linkedin \| pinterest \| google_business |
-| `queue_reject` | server | Reject a clip in the review queue — cancels any scheduled/posted GHL posts and removes it from the queue (matches the UI's Reject button). |
+| `queue_reject` | server | Reject a clip in the review queue: takes back its scheduled posts, then removes it (the UI's Reject button). |
 | `queue_delete` | server | Delete ANY queue item regardless of status (reviewing, approved, scheduled, or posted). |
 | `queue_render_frames` | browser | QC step after a render finishes and before queue_approve: extracts stills from the clip's PRODUCED video (trimmed_video_url), so you see the real reframe, the row's own merge values and its resolved clip lengths, which … — `format`: jpg \| png \| webp |
 | `queue_qc_render` | server, long-running | QUALITY-CONTROL step: run AFTER a render finishes and BEFORE queue_approve. |

@@ -21,14 +21,11 @@
 		"web-small": {
 			"name": "वेब के लिए अनुकूलित"
 		},
-		"archive-4k-prores": {
-			"name": "आर्काइव 4K ProRes"
+		"archive-4k": {
+			"name": "आर्काइव 4K"
 		},
-		"archive-master": {
-			"name": "आर्काइव मास्टर H.265"
-		},
-		"archive-1080p-prores": {
-			"name": "आर्काइव 1080p ProRes"
+		"archive-1080p": {
+			"name": "आर्काइव 1080p"
 		},
 		"archive-proxy": {
 			"name": "आर्काइव प्रॉक्सी"

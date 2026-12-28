@@ -83,8 +83,10 @@ export async function loadSpanTranscript(supabase: SupabaseClient, span: ClipSpa
 }
 
 /**
- * Rules for posting / saving an item: the clip's rules, without the copy
- * context. Never throws; no pipeline means no rules.
+ * Rules for saving an item's text, without the copy context. Never throws; no
+ * pipeline means no rules. Posting takes them from the settings it must have
+ * (lib/posting/pipeline-settings.ts loadPublishSettings), so a save that could
+ * not read them is put right there.
  */
 export async function loadRulesForQueueItem(
 	supabase: SupabaseClient,

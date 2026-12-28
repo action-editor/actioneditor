@@ -21,6 +21,23 @@ interface WorkerMessage {
 	content?: string;
 	message?: string;
 	requestId?: number;
+	calculating?: boolean;
+	ended?: boolean;
+}
+
+/** wllama's inner worker, where the model's program runs. It answers what has no id, unless it is calculating. */
+class FakeProgram extends EventTarget {
+	calculating = false;
+	terminated = false;
+	postMessage(data: unknown): void {
+		if (!this.calculating) this.say({ verb: "console.error", args: ["callbackId is required", data] });
+	}
+	say(data: Record<string, unknown>): void {
+		this.dispatchEvent(new MessageEvent("message", { data }));
+	}
+	terminate(): void {
+		this.terminated = true;
+	}
 }
 
 interface Harness {
@@ -29,6 +46,9 @@ interface Harness {
 	/** Highest number of createChatCompletion calls ever in flight at once. */
 	maxConcurrent: () => number;
 	callCount: () => number;
+	program: FakeProgram;
+	/** What the worker does every few seconds, now. */
+	tick: () => void;
 	/** Resolves once every message sent so far has been handled. */
 	settle: () => Promise<void>;
 }
@@ -43,19 +63,24 @@ const SETTLE_PREFIX = "__settle__";
  */
 function createWorker(
 	completion: (callIndex: number, request: Record<string, unknown>) => unknown,
-	opts: { delayMs?: number; clock?: { now: number } } = {},
+	opts: { delayMs?: number; clock?: { now: number }; load?: () => unknown } = {},
 ): Harness {
 	const delayMs = opts.delayMs ?? 5;
 	const messages: WorkerMessage[] = [];
 	let inFlight = 0;
 	let maxConcurrent = 0;
 	let callCount = 0;
+	const program = new FakeProgram();
+	const ticks = new Set<() => void>();
 
 	class FakeWllama {
+		proxy = { worker: program };
 		isModelLoaded() {
 			return true;
 		}
-		async loadModelFromUrl() {}
+		async loadModelFromUrl() {
+			await opts.load?.();
+		}
 		async exit() {}
 		async createChatCompletion(request: Record<string, unknown>) {
 			inFlight += 1;
@@ -74,6 +99,11 @@ function createWorker(
 		console,
 		setTimeout,
 		clearTimeout,
+		setInterval: (fn: () => void) => {
+			ticks.add(fn);
+			return fn;
+		},
+		clearInterval: (fn: () => void) => ticks.delete(fn),
 		Promise,
 		Error,
 		// A cancel from the work list trips wllama's abortSignal (833e73af); a vm
@@ -110,6 +140,10 @@ function createWorker(
 		messages,
 		maxConcurrent: () => maxConcurrent,
 		callCount: () => callCount,
+		program,
+		tick: () => {
+			for (const fn of ticks) fn();
+		},
 		settle: async () => {
 			// The worker funnels every message through one promise chain, so a
 			// marker sent now is answered (as "unknown type") only after everything
@@ -259,6 +293,115 @@ async function main() {
 		const working = w.messages.filter((m) => m.type === "working");
 		assert.deepEqual(working.map((m) => m.requestId), [7], "told once in two seconds, and by which request");
 		assert.ok(sent.includes('"messages"') && !sent.includes("abortSignal"), "the signal is no part of the request");
+	}
+
+	// ── 6. While an answer is under way the page hears whether the program calculates or waits ──
+	{
+		const w = createWorker((i) => {
+			w.tick(); // nothing is known yet
+			w.tick(); // it answered: it waits, for the graphics chip or for nothing
+			w.program.calculating = true;
+			w.tick(); // it had answered the last one
+			w.tick(); // and not this one: it calculates
+			w.program.say({ verb: "console.error", args: ["callbackId is required", { verb: "ping" }] });
+			w.tick(); // done, it got round to it
+			return okCompletion(i);
+		});
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		w.send({ type: "complete", messages: [], requestId: 3 });
+		await w.settle();
+		assert.deepEqual(
+			w.messages.filter((m) => m.type === "pulse").map((m) => m.calculating),
+			[false, false, false, true, false],
+		);
+		w.tick();
+		assert.equal(w.messages.filter((m) => m.type === "pulse").length, 5, "nothing under way, nothing said");
+	}
+
+	// ── 7. A program that ended is not asked again: wllama never answers for it ──
+	{
+		const w = createWorker((i) => {
+			if (i === 0) return okCompletion(i);
+			w.program.say({ verb: "signal.abort", args: ["abort", "out of memory", ""] });
+			throw new Error("(ABORT) out of memory");
+		});
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		for (const requestId of [0, 1, 2]) w.send({ type: "complete", messages: [], requestId });
+		await w.settle();
+		assert.equal(w.callCount(), 2, "the third would have waited for ever");
+		assert.deepEqual(
+			w.messages.filter((m) => m.type === "error").map((m) => [m.requestId, m.ended, m.message]),
+			[
+				[1, true, "the model's program ended: out of memory"],
+				[2, true, "the model's program ended: out of memory"],
+			],
+		);
+
+		const one = createWorker((i) => {
+			if (i > 0) return okCompletion(i);
+			one.program.say({ verb: "signal.abort", args: ["exception", "bad prompt", ""] });
+			throw new Error("bad prompt");
+		});
+		one.send({ type: "init", modelUrl: "m.gguf" });
+		for (const requestId of [0, 1]) one.send({ type: "complete", messages: [], requestId });
+		await one.settle();
+		assert.deepEqual(
+			one.messages.filter((m) => m.requestId !== undefined).map((m) => [m.type, m.ended]),
+			[
+				["error", undefined],
+				["result", undefined],
+			],
+			"an exception is one question's: the program goes on",
+		);
+	}
+
+	// ── 8. An answer that goes round in circles ends ──
+	{
+		let steps = 0;
+		const w = createWorker((_, request) => {
+			const signal = request.abortSignal as { aborted: boolean };
+			while (!signal.aborted && steps < 100_000) steps++;
+			throw new Error("Operation aborted");
+		});
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		w.send({ type: "complete", messages: [], options: { maxTokens: 320 }, requestId: 0 });
+		await w.settle();
+		assert.equal(steps, 2_320, "its words, and a prompt far longer than any model here takes");
+		const [error] = w.messages.filter((m) => m.type === "error");
+		assert.deepEqual([error.ended, error.message], [true, "the model goes round in circles"]);
+	}
+
+	// ── 9. A model that is read from the disk says so, and one that stands still can be ended ──
+	{
+		const clock = { now: 1_000_000 };
+		const w = createWorker(okCompletion, {
+			clock,
+			load: () => {
+				for (let piece = 0; piece < 5; piece++) {
+					clock.now += 1_100;
+					w.program.say({ verb: "fs.read_req", args: ["model.gguf", piece, 1] });
+				}
+				w.program.say({ verb: "console.log", args: ["a line of its log"] });
+				w.tick();
+				return new Promise(() => {});
+			},
+		});
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		// The program is heard from the first look on: the load brings it up part-way.
+		await new Promise((r) => setTimeout(r, 20));
+		assert.deepEqual(w.messages.map((m) => m.type), ["progress", "pulse"]);
+		for (let piece = 0; piece < 5; piece++) {
+			clock.now += 1_100;
+			w.program.say({ verb: "fs.read_req", args: ["model.gguf", piece, 1] });
+		}
+		w.program.say({ verb: "console.log", args: ["a line of its log"] });
+		assert.deepEqual(w.messages.slice(2).map((m) => [m.type, m.requestId]), [
+			["working", undefined],
+			["working", undefined],
+			["working", undefined],
+		]);
+		w.send({ type: "end" });
+		assert.equal(w.program.terminated, true, "at once, though the load holds the queue");
 	}
 
 	console.log("llm-worker-serialization tests passed");

@@ -160,8 +160,9 @@ export const BrowserI2VPanel: React.FC<{
       blob: null,
       metadata: {
         duration: 0,
-        width: 512,
-        height: 512,
+        // The still's own shape: known once it is drawn.
+        width: 0,
+        height: 0,
         frameRate: 6,
         codec: "vp9",
         sampleRate: 0,

@@ -16,6 +16,7 @@
  */
 
 import {
+	endWithFootage,
 	type FootageRun,
 	resolveClipTimings,
 	type TimedClipInput,
@@ -27,7 +28,9 @@ import type {
 	MergeAiStorylineSpec,
 } from "@/lib/bulk-generate/merge-ai-spec";
 import { primaryScript } from "@/lib/ai-content/storyboard";
+import { type Clip, getSpeedEngine, readClipSpeed } from "@actioneditor/core";
 import { writeAiScene } from "../ai-scene-ext";
+import { collectEngineProjectState } from "../../stores/engine-project-state";
 import { useProjectStore } from "../../stores/project-store";
 import { useEngineStore } from "../../stores/engine-store";
 
@@ -92,20 +95,42 @@ export async function measureMediaDuration(url: string): Promise<number | undefi
 	return value;
 }
 
+/** How fast a clip runs through its file; null for a speed ramp, a freeze and one in reverse, where the file's length does not say when its picture is over. */
+function steadySpeed(clip: Clip): number | null {
+	const { speed, reversed } = readClipSpeed(clip);
+	const data = getSpeedEngine().getClipSpeedData(clip.id);
+	return reversed || data?.keyframes?.length || data?.freezeFrames?.length ? null : speed;
+}
+
+/** Where the last of what `collectTimedClips` does not list ends: captions, 3D, particles, effect layers and nested clips. */
+function endBesideClips(): number {
+	const { particles = [], adjustmentLayers = [], nestedSequences, sceneClips = [] } = collectEngineProjectState();
+	const captions = useProjectStore.getState().project.timeline.subtitles ?? [];
+	return Math.max(
+		0,
+		...captions.map((c) => c.endTime),
+		...[...particles, ...adjustmentLayers, ...(nestedSequences?.instances ?? []), ...sceneClips].map((c) => c.startTime + c.duration),
+	);
+}
+
 /**
  * Every clip in the open project as the timing solver wants it, with the media
- * duration filled in for `length: "source"` clips whose URL we could measure.
+ * duration filled in for `length: "source"` clips whose URL we could measure,
+ * and for a clip of a set length the row filled, which may be over before its
+ * place is.
  */
 export async function collectTimedClips(): Promise<TimedClipInput[]> {
 	const { project } = useProjectStore.getState();
 	const titleEngine = useEngineStore.getState().getTitleEngine();
 	const inputs: TimedClipInput[] = [];
+	const filled = new Set(snapshots.map((s) => (s.kind === "media" ? s.clipId : "")));
 
 	for (const track of project.timeline.tracks) {
 		for (const clip of track.clips) {
 			let sourceDuration: number | undefined;
-			if (clip.timing?.length === "source") {
-				const media = project.mediaLibrary.items.find((m) => m.id === clip.mediaId);
+			const media = project.mediaLibrary.items.find((m) => m.id === clip.mediaId);
+			const speed = steadySpeed(clip);
+			if (clip.timing?.length === "source" || (filled.has(clip.id) && media?.type !== "image" && speed !== null)) {
 				const url = media?.originalUrl ?? "";
 				// A token that never got substituted is not a URL to probe.
 				if (/^https?:\/\//i.test(url)) {
@@ -123,8 +148,8 @@ export async function collectTimedClips(): Promise<TimedClipInput[]> {
 				start: clip.startTime,
 				length: clip.duration,
 				timing: clip.timing ?? null,
-				// What is left of the file from where the clip starts in it.
-				sourceDuration: sourceDuration === undefined ? undefined : Math.max(0, sourceDuration - clip.inPoint),
+				// What is left of the file from where the clip starts in it, at the speed it plays it.
+				sourceDuration: sourceDuration === undefined ? undefined : Math.max(0, sourceDuration - clip.inPoint) / (speed ?? 1),
 				backdrop: track.type === "background",
 			});
 		}
@@ -241,7 +266,8 @@ function writeClipTimes(clips: Record<string, ClipTime>): void {
 				...c,
 				startTime: hit.start,
 				duration: hit.length,
-				outPoint: c.inPoint + hit.length,
+				// In and out points are seconds of the file, the length is seconds of the video.
+				outPoint: c.inPoint + hit.length * (steadySpeed(c) ?? 1),
 			};
 		}),
 	}));
@@ -615,11 +641,12 @@ export async function loadRowIntoEditor(
 	const resolved = resolveClipTimings(inputs, runs);
 
 	// With no row loaded the gutters are the point, so only a resolved preview
-	// writes concrete numbers back.
+	// writes concrete numbers back. It ends where the row's video will.
+	const end = values ? endWithFootage(inputs, resolved.clips, endBesideClips()) : null;
 	if (values) applyResolvedTiming(inputs, resolved.clips);
 
 	return {
-		duration: resolved.duration,
+		duration: end ?? resolved.duration,
 		applied,
 		indeterminate: resolved.indeterminate,
 	};

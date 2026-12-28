@@ -662,12 +662,15 @@ export async function editorTrackMotion(
 			throw new Error(`No motion track "${trackId}". editor_track_motion with op "list" and the footage's clipId has them.`);
 		}
 		const { pinClip } = await import("../../editor/motion/apply-motion");
-		const offset = { x: num(args.offsetX, 0), y: num(args.offsetY, 0) };
+		const side = (value: unknown) => (value === undefined ? undefined : num(value, 0));
+		const asked = { x: side(args.offsetX), y: side(args.offsetY) };
 		const follows = await pinClip(elementId, trackId, {
-			offset,
+			// Neither side named puts the clip on the object, one alone moves it along that side.
+			offset: asked.x === undefined && asked.y === undefined ? undefined : asked,
 			applyScale: args.applyScale !== false,
 			applyRotation: args.applyRotation !== false,
 		});
+		const offset = bridge.getAttachment(elementId)?.offset ?? { x: 0, y: 0 };
 		return { ok: true, op, trackId, elementId, offsetX: offset.x, offsetY: offset.y, follows };
 	}
 

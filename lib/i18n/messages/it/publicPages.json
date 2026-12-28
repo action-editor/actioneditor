@@ -599,7 +599,7 @@
 		"remaining": "{left} di {max, plural, one {# file} other {# file}} rimanenti · {bytesLeft} di {bytesMax} rimanenti",
 		"expires": "Il link scade il {date}",
 		"chooseFiles": "Scegli i file",
-		"chooseHint": "Video, audio o immagini",
+		"chooseHint": "Video, audio, immagini o documenti",
 		"overBudget": "Hai scelto più di quanto questo link consenta. Rimuovi alcuni file o chiedi un link nuovo.",
 		"uploading": "Caricamento…",
 		"upload": "Carica",

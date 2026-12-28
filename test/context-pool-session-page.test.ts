@@ -81,11 +81,12 @@ test("an open context is kept, and a site that sends no ordinary address still o
 });
 
 /** An ordinary page that answers the pool's reads, with one edit open beside it. */
-async function openWithAnEdit(answers: { jobs?: number; parked?: boolean; goto?: () => Promise<void> } = {}) {
+async function openWithAnEdit(answers: { jobs?: number; pipeline?: string | null; parked?: boolean; goto?: () => Promise<void> } = {}) {
 	const made = pool();
 	const answer = async (fn: () => unknown) => {
 		const source = String(fn);
 		if (source.includes("__workerActiveJobs")) return answers.jobs ?? 0;
+		if (source.includes("__workerPipelineId")) return answers.pipeline ?? null;
 		if (source.includes("__parkSession")) return answers.parked ?? true;
 		return 0;
 	};
@@ -113,6 +114,15 @@ test("a video run for another pipeline loads the ordinary page again and leaves 
 	// Asked again for the one now open, it stays put.
 	await p.ensure({ userId: USER, authorizeUrl: OTHER_PIPELINE, pipelineId: "p2" });
 	assert.equal(main.went.length, 1);
+});
+
+test("a page that has opened that pipeline itself is not loaded again", async () => {
+	const { p, launched, main } = await openWithAnEdit({ pipeline: "p2" });
+	await p.ensure({ userId: USER, authorizeUrl: OTHER_PIPELINE, pipelineId: "p2" });
+	assert.deepEqual([main.went, launched.length, p.pipelineOf(USER)], [[], 1, "p2"]);
+	// Then a run for the first one, which the page does not hold any more.
+	await p.ensure({ userId: USER, authorizeUrl: PLAIN_URL, pipelineId: "p1" });
+	assert.deepEqual([main.went, p.pipelineOf(USER)], [[PLAIN_URL], "p1"]);
 });
 
 test("a page with a job on it is not taken away for another pipeline", async () => {

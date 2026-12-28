@@ -12,6 +12,7 @@ import { loadRulesForQueueItem } from "@/lib/clip/copy-context-db";
 import { applyRulesToSocialMeta, readdedNote } from "@/lib/posting/required-text-rules";
 import { queuePauseOf, resumeTimeOf, withQueuePause, withoutQueuePause } from "@/lib/pipeline/queue-pause";
 import { followUpUnattendedRender } from "@/lib/pipeline/agent/finish-render";
+import { footageGapsFromSocialMeta, withoutFootageGaps } from "@/lib/render/gate";
 
 /**
  * Pipeline Queue API
@@ -638,6 +639,20 @@ export async function PATCH(request: AppRequest) {
 		}
 	}
 
+	// The video was made again, from a template that may have been put right since.
+	if (typeof update.trimmed_video_url === "string") {
+		const { data: current } = await supabase
+			.from("pipeline_queue")
+			.select("trimmed_video_url, social_meta")
+			.eq("id", id)
+			.eq("user_id", effectiveUserId)
+			.maybeSingle();
+		const meta = (update.social_meta ?? current?.social_meta) as Record<string, unknown> | null;
+		if (meta && current?.trimmed_video_url && current.trimmed_video_url !== update.trimmed_video_url && footageGapsFromSocialMeta(meta).length > 0) {
+			update.social_meta = withoutFootageGaps(meta);
+		}
+	}
+
 	// A new time alone on a scheduled post (an agent tool, an older page) moves it
 	// at the publisher too, as Upcoming does by sending the status with the time.
 	// Without this the row would show the new time while the post kept the old one.
@@ -831,6 +846,8 @@ export async function PATCH(request: AppRequest) {
 	}
 
 	let ghlSync: { ok: boolean; error?: string; ghlPostId?: string; postedImmediately?: boolean } | undefined;
+	// Given the next posting time below: posts it still has out there are made anew, as its text may have changed since.
+	let takesNewSlot = false;
 
 	// ── Auto-schedule: when status becomes "approved", assign the next posting slot ──
 	// If posting rules exist and the item has accounts, automatically upgrade
@@ -947,37 +964,7 @@ export async function PATCH(request: AppRequest) {
 					}
 
 					if (scheduledData) {
-						// Cancel old GHL posts before re-syncing with new time.
-						// When moving from scheduled→approved→auto-scheduled, the old
-						// GHL posts must be removed so fresh ones are created at the new time.
-						// Check both cached IDs and the post history (cached IDs can be null).
-						let hadGhlPosts = !!(data.ghl_scheduled_post_id || data.ghl_post_id);
-						if (!hadGhlPosts) {
-							// The post history says so even when the cached ids are null.
-							const { itemHasLivePosts } = await import("@/lib/posting/receipts");
-							hadGhlPosts = await itemHasLivePosts(supabase, id, effectiveUserId);
-						}
-						if (hadGhlPosts) {
-							try {
-								const { cancelAllGhlPostsForItem } = await import("@/lib/pipeline/ghl-sync");
-								const preCancel = await cancelAllGhlPostsForItem(id, effectiveUserId);
-								if (preCancel.failed > 0) {
-									console.error(`[pipeline-queue] Cancel before auto-reschedule failed for ${id}`);
-									ghlSync = {
-										ok: false,
-										error: "Could not cancel the existing HighLevel post, so a replacement was not created.",
-									};
-								} else {
-									console.log(`[pipeline-queue] Cancelled old GHL posts before auto-reschedule for ${id}`);
-								}
-							} catch (cancelErr) {
-								console.error(`[pipeline-queue] Failed to cancel old GHL posts before auto-reschedule:`, cancelErr);
-								ghlSync = {
-									ok: false,
-									error: "Could not cancel the existing HighLevel post, so a replacement was not created.",
-								};
-							}
-						}
+						takesNewSlot = true;
 						Object.assign(data, scheduledData);
 						update.status = "scheduled"; // So the sync check below fires
 					} else if (scheduleErr) {
@@ -1012,9 +999,7 @@ export async function PATCH(request: AppRequest) {
 	const shouldCancel = update.status && update.status !== "scheduled" && hasGhlPosts;
 	// Reschedule via PUT shortcut: ONLY when just the time changed (no account/content changes)
 	// If accounts or content changed, we need a full cancel+recreate to push all changes to GHL
-	const isTimeOnlyReschedule = shouldSync && hasGhlPosts && update.status === "scheduled" && !update.selected_account_ids && !update.social_meta;
-	// Full content update: cancel existing GHL posts and recreate with new data
-	const isContentUpdate = shouldSync && hasGhlPosts && !isTimeOnlyReschedule;
+	const isTimeOnlyReschedule = shouldSync && hasGhlPosts && !takesNewSlot && update.status === "scheduled" && !update.selected_account_ids && !update.social_meta;
 
 	console.log(`[pipeline-queue] PATCH complete for ${id}:`, {
 		updatedStatus: update.status,
@@ -1023,85 +1008,30 @@ export async function PATCH(request: AppRequest) {
 		willSyncToGhl: !!shouldSync,
 		willCancelGhl: !!shouldCancel,
 		isTimeOnlyReschedule: !!isTimeOnlyReschedule,
-		isContentUpdate: !!isContentUpdate,
 	});
 
 	let ghlCancel: { cancelled: number; failed: number } | undefined;
-	let ghlReschedule: { rescheduled: number; failed: number } | undefined;
 
 	// Time-only reschedule: use PUT to edit existing GHL posts in-place (more efficient)
 	if (isTimeOnlyReschedule && data.scheduled_for) {
-		try {
-			const { rescheduleGhlPosts } = await import("@/lib/pipeline/ghl-sync");
-			ghlReschedule = await rescheduleGhlPosts(id, effectiveUserId, data.scheduled_for);
-			console.log(`[pipeline-queue] Reschedule via PUT:`, ghlReschedule);
-
-			// If all rescheduled successfully, skip the full sync
-			if (ghlReschedule.rescheduled > 0 && ghlReschedule.failed === 0) {
-				console.log(`[pipeline-queue] ✅ All GHL posts rescheduled via edit`);
-				return Response.json({
-					item: data,
-					ghlReschedule,
-					...(requiredTextNote ? { requiredTextNote, requiredTextReadded } : {}),
-				});
-			}
-
-			// If some failed (e.g., no ghl_post_id from old response parsing), fall back to delete+create
-			if (ghlReschedule.failed > 0) {
-				console.warn(`[pipeline-queue] Some reschedules failed — falling back to cancel+recreate`);
-				const { cancelAllGhlPostsForItem } = await import("@/lib/pipeline/ghl-sync");
-				ghlCancel = await cancelAllGhlPostsForItem(id, effectiveUserId);
-				if (ghlCancel.failed > 0) {
-					ghlSync = {
-						ok: false,
-						error: "Could not cancel the existing HighLevel post, so a replacement was not created.",
-					};
-				}
-			}
-		} catch (rescheduleErr) {
-			console.error("[pipeline-queue] Reschedule failed, falling back to cancel+recreate:", rescheduleErr);
-			try {
-				const { cancelAllGhlPostsForItem } = await import("@/lib/pipeline/ghl-sync");
-				ghlCancel = await cancelAllGhlPostsForItem(id, effectiveUserId);
-				if (ghlCancel.failed > 0) {
-					ghlSync = {
-						ok: false,
-						error: "Could not cancel the existing HighLevel post, so a replacement was not created.",
-					};
-				}
-			} catch (cancelErr) {
-				console.error("[pipeline-queue] Fallback cancel also failed:", cancelErr);
-				ghlSync = {
-					ok: false,
-					error: "Could not cancel the existing HighLevel post, so a replacement was not created.",
-				};
-			}
+		const { rescheduleGhlPosts } = await import("@/lib/pipeline/ghl-sync");
+		const moved = await rescheduleGhlPosts(id, effectiveUserId, data.scheduled_for).catch((err) => {
+			console.error("[pipeline-queue] Reschedule failed:", err);
+			return { rescheduled: 0, failed: 1 };
+		});
+		console.log(`[pipeline-queue] Reschedule via PUT:`, moved);
+		if (moved.rescheduled > 0 && moved.failed === 0) {
+			return Response.json({
+				item: data,
+				ghlReschedule: moved,
+				...(requiredTextNote ? { requiredTextNote, requiredTextReadded } : {}),
+			});
 		}
 	}
 
-	// Content/account update: cancel existing GHL posts, then recreate with new data below
-	if (isContentUpdate) {
-		try {
-			console.log(`[pipeline-queue] Content/account update — cancelling existing GHL posts before recreate`);
-			const { cancelAllGhlPostsForItem } = await import("@/lib/pipeline/ghl-sync");
-			ghlCancel = await cancelAllGhlPostsForItem(id, effectiveUserId);
-			console.log(`[pipeline-queue] Cancelled GHL posts:`, ghlCancel);
-			if (ghlCancel.failed > 0) {
-				ghlSync = {
-					ok: false,
-					error: "Could not cancel the existing HighLevel post, so a replacement was not created.",
-				};
-			}
-		} catch (cancelErr) {
-			console.error("[pipeline-queue] Cancel for content update failed:", cancelErr);
-			ghlSync = {
-				ok: false,
-				error: "Could not cancel the existing HighLevel post, so a replacement was not created.",
-			};
-		}
-	}
-
-	if (!ghlSync && shouldSync && (!isTimeOnlyReschedule || (ghlReschedule && (ghlReschedule.failed > 0 || ghlReschedule.rescheduled === 0)))) {
+	// Everything else is posted anew. That takes the earlier posts back itself, account by account: one whose post
+	// stays is left out and said so, and the others get theirs (scheduleQueueItem in lib/posting/queue.ts).
+	if (shouldSync) {
 		try {
 			const { syncScheduleToGhl } = await import("@/lib/pipeline/ghl-sync");
 			const syncResult = await syncScheduleToGhl(data);
@@ -1196,53 +1126,30 @@ export async function DELETE(request: AppRequest) {
 		}
 	}
 
-	// Before deleting, check if item has GHL posts that need cancelling
 	const { data: item } = await supabase
 		.from("pipeline_queue")
-		.select("status, ghl_scheduled_post_id, ghl_post_id, clip_title, pipeline_id")
+		.select("status, clip_title, pipeline_id")
 		.eq("id", id)
 		.eq("user_id", effectiveUserId)
 		.maybeSingle();
+	// Gone already: there is nothing left to delete.
+	if (!item) return Response.json({ ok: true });
 
-	// A HighLevel workflow listening for rejections hears it before the row is gone.
-	if (item) {
-		await import("@/integrations/highlevel-workflows").then((m) =>
-			m.noteQueueItemRemoved(
-				supabase,
-				{
-					id,
-					user_id: effectiveUserId,
-					status: item.status as string,
-					clip_title: (item.clip_title as string | null) ?? null,
-					pipeline_id: (item.pipeline_id as string | null) ?? null,
-				},
-				userId,
-			),
-		);
+	const { deleteQueueItem } = await import("@/lib/posting/delete-item");
+	const deleted = await deleteQueueItem(
+		supabase,
+		{
+			id,
+			user_id: effectiveUserId,
+			status: item.status as string,
+			clip_title: (item.clip_title as string | null) ?? null,
+			pipeline_id: (item.pipeline_id as string | null) ?? null,
+		},
+		{ decidedBy: userId, anyway: searchParams.get("anyway") === "1" },
+	);
+	if (!deleted.ok) {
+		const { status, error, code, heldBy, takenBack } = deleted;
+		return Response.json({ error, ...(code ? { code, heldBy, takenBack } : {}) }, { status });
 	}
-
-	// Before deleting, cancel any GHL posts.
-	// Check status OR cached IDs — the cached IDs may be null from old response-parsing bug.
-	if (item && (item.ghl_scheduled_post_id || item.ghl_post_id || item.status === "scheduled")) {
-		try {
-			const { cancelAllGhlPostsForItem } = await import("@/lib/pipeline/ghl-sync");
-			const result = await cancelAllGhlPostsForItem(id, effectiveUserId);
-			console.log(`[pipeline-queue] Cancelled GHL posts before delete:`, result);
-		} catch (err) {
-			console.error("[pipeline-queue] Failed to cancel GHL posts before delete:", err);
-			// Continue with delete anyway
-		}
-	}
-
-	const { error } = await supabase
-		.from("pipeline_queue")
-		.delete()
-		.eq("id", id)
-		.eq("user_id", effectiveUserId);
-
-	if (error) {
-		return Response.json({ error: error.message }, { status: 500 });
-	}
-
 	return Response.json({ ok: true });
 }

@@ -122,6 +122,8 @@ export interface DesktopPost {
 	durationSec?: number;
 	width?: number;
 	height?: number;
+	/** Where the video has no footage (`FootageGap`, lib/clip/timing.ts). An older app does not keep it. */
+	footageGaps?: { fromSec: number; toSec: number }[];
 	status: "review" | "approved" | "rejected";
 	createdAt: number;
 	updatedAt: number;

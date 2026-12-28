@@ -97,6 +97,7 @@ import { reconstructTemplateGraphics } from "@/lib/editor/reconstruct-template-g
 import { syncShapeClipsIntoSideband } from "@/lib/editor/sideband/shape-clip";
 import { syncSvgClipsIntoSideband } from "@/lib/editor/sideband/svg-clip";
 import { textClipSidebandRecord } from "@/lib/editor/sideband/text-clip";
+import { measureVideoSize, withVideoSize } from "@/lib/media/measure-video-size";
 import { useUIStore } from "@/packages/actioneditor-editor/stores/ui-store";
 import {
 	EAGER_MEDIA_FETCH_MS,
@@ -361,36 +362,6 @@ async function migrateAssetUrlsInBackground(orProject: ORProject): Promise<void>
 }
 
 /**
- * A video's real pixel size, or null when the browser cannot read it.
- *
- * The converter sizes a reopened video at the canvas, because the URL alone
- * says nothing. Left that way, a 512×768 clip in a 1080×1920 template reads as
- * already sharp, and the export never offers to upscale it.
- */
-async function measureVideoSize(
-	blob: Blob,
-): Promise<{ width: number; height: number } | null> {
-	const url = URL.createObjectURL(blob);
-	try {
-		const video = document.createElement("video");
-		video.preload = "metadata";
-		video.muted = true;
-		video.src = url;
-		await new Promise<void>((resolve, reject) => {
-			video.onloadedmetadata = () => resolve();
-			video.onerror = () => reject(new Error("Could not read the video's size"));
-		});
-		const width = video.videoWidth || 0;
-		const height = video.videoHeight || 0;
-		return width > 0 && height > 0 ? { width, height } : null;
-	} catch {
-		return null;
-	} finally {
-		URL.revokeObjectURL(url);
-	}
-}
-
-/**
  * Hydrate deferred (large video) source blobs in the background after the
  * editor is interactive. Until each blob lands, Preview streams frames from the
  * item's remote URL; once hydrated we patch the live store so scrub/playback
@@ -416,19 +387,14 @@ async function hydrateDeferredVideoBlobs(
 				if (!res.ok) throw new Error(`${res.status} fetching ${item.originalUrl}`);
 				const blob = await res.blob();
 				const size = await measureVideoSize(blob);
-				const withSize = <T extends { metadata: ORProject["mediaLibrary"]["items"][number]["metadata"] }>(
-					m: T,
-				): T => (size ? { ...m, metadata: { ...m.metadata, ...size } } : m);
-
 				// Patch the in-memory project (used by a deferred loadProject if a
 				// generation run held the store when this editor first loaded).
 				const oi = orProject.mediaLibrary.items.findIndex((m) => m.id === item.id);
 				if (oi !== -1) {
-					(orProject.mediaLibrary.items as Array<typeof orProject.mediaLibrary.items[number]>)[oi] = withSize({
-						...orProject.mediaLibrary.items[oi],
-						blob,
-						isPlaceholder: false,
-					});
+					(orProject.mediaLibrary.items as Array<typeof orProject.mediaLibrary.items[number]>)[oi] = withVideoSize(
+						{ ...orProject.mediaLibrary.items[oi], blob, isPlaceholder: false },
+						size,
+					);
 				}
 
 				// Patch the live store so Preview switches from URL streaming to the
@@ -439,7 +405,7 @@ async function hydrateDeferredVideoBlobs(
 					const cur = st.project;
 					if (cur) {
 						const updated = cur.mediaLibrary.items.map((m) =>
-							m.id === item.id ? withSize({ ...m, blob, isPlaceholder: false }) : m,
+							m.id === item.id ? withVideoSize({ ...m, blob, isPlaceholder: false }, size) : m,
 						);
 						const next = {
 							...cur,

@@ -45,6 +45,8 @@
 		"freshCopy": "Fresh {platform} copy written.",
 		"rejectedNote": "Rejected. Nothing will post.",
 		"couldNotReject": "Couldn't reject: {error}",
+		"rejectAgain": "To delete the clip here all the same, press Reject again.",
+		"rejectedHeld": "The clip is deleted here. Its post may still go out at its time.",
 		"planStillHere": "Your plan \"{title}\" is still here from last time. Edit it or press Build.",
 		"muteReplies": "Mute spoken replies",
 		"speakReplies": "Speak replies aloud",

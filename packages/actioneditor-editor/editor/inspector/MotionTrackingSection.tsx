@@ -218,6 +218,8 @@ export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
   const [confidenceThreshold, setConfidenceThreshold] = useState(70);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [smoothing, setSmoothing] = useState(0);
+  /** The track whose settings are open, to track again with others. A new run makes a new track, which closes them. */
+  const [changingTrack, setChangingTrack] = useState<string | null>(null);
 
   const bridge = getMotionTrackingBridge();
 
@@ -247,6 +249,7 @@ export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
 
   // This clip's own latest path: the bridge's state is of whichever clip was tracked last.
   const track = bridge.getTrackingDataForClip(clipId).at(-1);
+  const changing = track !== undefined && changingTrack === track.trackId;
   const averageConfidence = track?.confidence.length
     ? track.confidence.reduce((sum, c) => sum + c, 0) / track.confidence.length
     : null;
@@ -265,7 +268,45 @@ export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
         </div>
       </div>
 
-      {!state.isTracking && !track && (
+      {track && !state.isTracking && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 p-2 bg-green-9/10 border border-green-8/30 rounded-lg">
+            <Check size={14} className="text-green-11" />
+            <div className="flex-1">
+              <span className="text-10px font-medium text-green-11">
+                {t("complete")}
+              </span>
+              <p className="text-9px text-green-11/70">
+                {t("keyframesCaptured", { count: track.keyframes.length })}
+                {averageConfidence !== null &&
+                  ` • ${t("avgConfidence", { percent: Math.round(averageConfidence * 100) })}`}
+                {track.lostFrames.length > 0 &&
+                  ` • ${t("framesLost", { count: track.lostFrames.length })}`}
+              </p>
+            </div>
+          </div>
+
+          <PinToObject key={track.trackId} trackId={track.trackId} />
+
+          <button
+            type="button"
+            aria-expanded={changing}
+            onClick={() => {
+              if (!changing) {
+                setRegion(track.region);
+                setAlgorithm(track.algorithm ?? "optical-flow");
+              }
+              setChangingTrack(changing ? null : track.trackId);
+            }}
+            className="w-full flex items-center justify-center gap-2 py-1.5 text-9px text-text-muted hover:text-text-secondary transition-colors"
+          >
+            <RefreshCw size={10} />
+            {t("retrack")}
+          </button>
+        </div>
+      )}
+
+      {!state.isTracking && (!track || changing) && (
         <>
           <div className="space-y-2">
             <span className="text-10px font-medium text-text-secondary">
@@ -486,36 +527,6 @@ export const MotionTrackingSection: React.FC<MotionTrackingSectionProps> = ({
             {t("failed")}
           </div>
           <p className="text-9px text-red-11/80">{state.error}</p>
-        </div>
-      )}
-
-      {track && !state.isTracking && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 p-2 bg-green-9/10 border border-green-8/30 rounded-lg">
-            <Check size={14} className="text-green-11" />
-            <div className="flex-1">
-              <span className="text-10px font-medium text-green-11">
-                {t("complete")}
-              </span>
-              <p className="text-9px text-green-11/70">
-                {t("keyframesCaptured", { count: track.keyframes.length })}
-                {averageConfidence !== null &&
-                  ` • ${t("avgConfidence", { percent: Math.round(averageConfidence * 100) })}`}
-                {track.lostFrames.length > 0 &&
-                  ` • ${t("framesLost", { count: track.lostFrames.length })}`}
-              </p>
-            </div>
-          </div>
-
-          <PinToObject key={track.trackId} trackId={track.trackId} />
-
-          <button
-            onClick={handleStartTracking}
-            className="w-full flex items-center justify-center gap-2 py-1.5 text-9px text-text-muted hover:text-text-secondary transition-colors"
-          >
-            <RefreshCw size={10} />
-            {t("retrack")}
-          </button>
         </div>
       )}
 

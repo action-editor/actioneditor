@@ -17,15 +17,22 @@
  *       model reason first (off by default). images: encoded picture bytes
  *       (JPEG/PNG ArrayBuffers) that go in front of the last user message.
  *     { type: 'dispose' }
+ *     { type: 'end' }
+ *       Stop the model's program at once, whatever it is doing: this worker is let go of next.
  *
  *   Worker → Main:
  *     { type: 'progress', progress, message, cached? }
  *       cached: the model is read from this origin's OPFS copy, not downloaded.
  *     { type: 'init-done' }
  *     { type: 'working', requestId }
- *       The prompt is still being read or answered (at most one every WORKING_EVERY_MS).
+ *       The model is still being read, or the prompt read or answered (at most one every
+ *       WORKING_EVERY_MS). A load has no requestId.
+ *     { type: 'pulse', calculating }
+ *       Every PULSE_EVERY_MS while a load or an answer is under way: whether the model's program
+ *       is calculating or waits (lib/llm/backends/answer-stall.ts).
  *     { type: 'result', content }
- *     { type: 'error', message }
+ *     { type: 'error', message, ended? }
+ *       ended: the model's program is gone and answers nothing more. Only a new worker does.
  *     { type: 'disposed' }
  */
 
@@ -42,6 +49,8 @@ if (typeof document === "undefined") {
 // Dynamic import of the wllama ESM bundle (pre-copied to public/)
 let Wllama = null;
 let instance = null;
+/** Why the model's program ended for good, or null while it runs. */
+let ended = null;
 
 async function loadRuntime(assets) {
 	if (Wllama) return;
@@ -71,6 +80,7 @@ async function handleInit(data) {
 		{ default: wasmPath || "/wllama/wllama.wasm" },
 		{ suppressNativeLog: true },
 	);
+	ended = null;
 
 	// wllama's WebGPU build needs JSPI (WebAssembly.Suspending) and Memory64.
 	// Elsewhere its constructor points at @wllama/wllama-compat on jsdelivr and
@@ -141,6 +151,14 @@ async function handleInit(data) {
 		await dropCachedModel(source).catch(() => {});
 		await loadFromMemory(source, loadOpts, progressCallback);
 	}
+
+	// When the program aborts (WebGPU ran out of memory, say) wllama fails the question under way
+	// and stays silent on every later one, which then waits for ever. An abort with no question
+	// under way is told to nobody. So it is remembered here.
+	instance.proxy?.worker?.addEventListener("message", (e) => {
+		const { verb, args } = e.data ?? {};
+		if (verb === "signal.abort" && args?.[0] === "abort") ended = `the model's program ended: ${args[1] || "no reason given"}`;
+	});
 
 	let imageInput = false;
 	try {
@@ -237,22 +255,73 @@ async function loadFromMemory(source, loadOpts, progressCallback) {
 	}
 }
 
-/** How often a completion under way says so. */
+/** How often a load or a completion under way says so. */
 const WORKING_EVERY_MS = 2000;
+let toldAt = 0;
+
+/** A step is finished: a piece of the model's file or of the prompt read, a word written. */
+function tellWorking(requestId) {
+	const now = Date.now();
+	if (now - toldAt < WORKING_EVERY_MS) return;
+	toldAt = now;
+	self.postMessage({ type: "working", requestId });
+}
+
+/** How often the page hears what the model's program does. */
+const PULSE_EVERY_MS = 5000;
+
+/** The program answers a message with no id at once (a line of its log), unless it is calculating. */
+const PING = { verb: "ping" };
+
+/** Run a load or an answer, and tell the page meanwhile whether the model's program calculates or waits. */
+async function withPulse(run, requestId) {
+	let program = null;
+	let answered = true;
+	const hear = (e) => {
+		const { verb, args, callbackId } = e.data ?? {};
+		if (args?.[1]?.verb === PING.verb) answered = true;
+		// It asks for the next piece of the model's file, or is done with what it was told.
+		else if (callbackId || verb === "fs.read_req") tellWorking(requestId);
+	};
+	const timer = setInterval(() => {
+		// A load brings its program up part-way.
+		const now = instance?.proxy?.worker ?? null;
+		if (now !== program) {
+			program?.removeEventListener("message", hear);
+			now?.addEventListener("message", hear);
+			program = now;
+			answered = true;
+		}
+		if (!program) return;
+		self.postMessage({ type: "pulse", calculating: !answered });
+		answered = false;
+		program.postMessage(PING);
+	}, PULSE_EVERY_MS);
+	try {
+		return await run();
+	} finally {
+		clearInterval(timer);
+		program?.removeEventListener("message", hear);
+	}
+}
+
+/** Steps an answer may take beside its words: the pieces of the prompt, the pictures. Past them it goes round in circles. */
+const SPARE_STEPS = 2000;
 
 /**
  * The abort signal wllama asks before every step (each piece of the prompt it reads, each word it
  * writes). Being asked is the sign that the answer moves, however slowly: tell the page.
  */
-function signalThatTells(signal, requestId) {
-	let toldAt = Date.now();
+function signalThatTells(signal, requestId, maxSteps) {
+	toldAt = Date.now();
+	let steps = 0;
 	return {
 		get aborted() {
-			const now = Date.now();
-			if (now - toldAt >= WORKING_EVERY_MS) {
-				toldAt = now;
-				self.postMessage({ type: "working", requestId });
+			if (++steps > maxSteps) {
+				ended = "the model goes round in circles";
+				return true;
 			}
+			tellWorking(requestId);
 			return signal.aborted;
 		},
 		// wllama writes the whole request out as JSON: this is not part of it.
@@ -264,6 +333,7 @@ async function handleComplete(data) {
 	if (!instance || !instance.isModelLoaded()) {
 		throw new Error("Model not loaded in worker");
 	}
+	if (ended) throw new Error(ended);
 
 	const { messages, options } = data;
 	const images = Array.isArray(data.images) ? data.images.filter((b) => b instanceof ArrayBuffer && b.byteLength > 0) : [];
@@ -306,7 +376,7 @@ async function handleComplete(data) {
 	aborts.set(data.requestId, abort);
 	let response;
 	try {
-		request.abortSignal = signalThatTells(abort.signal, data.requestId);
+		request.abortSignal = signalThatTells(abort.signal, data.requestId, request.max_tokens + SPARE_STEPS);
 		response = await instance.createChatCompletion(request);
 	} finally {
 		aborts.delete(data.requestId);
@@ -348,10 +418,10 @@ async function handleMessage(data) {
 	switch (type) {
 		case "init":
 			self.postMessage({ type: "progress", progress: 0, message: "Loading wllama runtime…" });
-			await handleInit(data);
+			await withPulse(() => handleInit(data));
 			break;
 		case "complete":
-			await handleComplete(data);
+			await withPulse(() => handleComplete(data), data.requestId);
 			break;
 		case "dispose":
 			await handleDispose();
@@ -368,6 +438,11 @@ self.onmessage = (e) => {
 		aborts.get(data.requestId)?.abort();
 		return;
 	}
+	// Nor this: a program that stands still holds the queue up.
+	if (data?.type === "end") {
+		instance?.proxy?.worker?.terminate();
+		return;
+	}
 	queue = queue.then(() =>
 		handleMessage(data).catch((err) => {
 			self.postMessage({
@@ -375,6 +450,7 @@ self.onmessage = (e) => {
 				message: err?.message || String(err),
 				stack: err?.stack || null,
 				requestId: data.requestId,
+				...(ended ? { ended: true, message: ended } : {}),
 			});
 		}),
 	);

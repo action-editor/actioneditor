@@ -34,6 +34,7 @@ export interface Renderer {
   ): GPUTexture | ImageBitmap;
   onDeviceLost(callback: () => void): void;
   recreateDevice(): Promise<boolean>;
+  /** Does nothing at the size it already has. */
   resize(width: number, height: number): void;
   getMemoryUsage(): number;
   getDevice(): GPUDevice | null;

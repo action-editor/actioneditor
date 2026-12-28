@@ -827,7 +827,8 @@ test("the route: v1 untouched without the flag, the RPC claim with the realm che
 	const route = read("app/api/mcp/jobs/route.ts");
 	// GET: the page says who it is; anyone not on v2 gets today's list.
 	assert.match(route, /const page = await resolvePageClaimer\(supabase, pageIdentityFromSearch\(request\.nextUrl\.searchParams\)\);/);
-	assert.match(route, /const \{ items \} = await loadLiveJobQueue\(supabase, userId\);\s*claimable = pendingClaimable\(items, items\);/);
+	assert.match(route, /const items = forThisPage\(\(await loadLiveJobQueue\(supabase, userId\)\)\.items\);\s*claimable = pendingClaimable\(items, items\);/);
+	assert.match(route, /claimable = pageClaimable\(forThisPage\(queue\.items\), queue\.columns, Date\.now\(\)\);/);
 	assert.match(route, /return Response\.json\(\{ jobs, claimV2: pageClaimV2Reply\(page\) \}\);/);
 	// POST: only a relay that sends claimV2, and only after every realm check.
 	assert.match(route, /body\.claimV2 === true && isJobUuid\(body\.jobId\)/);

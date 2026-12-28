@@ -158,6 +158,8 @@ export class TextAnimationEngine {
     }
 
     const animatedTransform: Transform = {
+      // What has no keyframes stays the clip's own: its 3D tilt, its perspective.
+      ...transform,
       position: { x: positionX, y: positionY },
       scale: { x: scaleX, y: scaleY },
       rotation,

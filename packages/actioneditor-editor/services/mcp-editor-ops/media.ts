@@ -177,15 +177,15 @@ async function editorAddMediaBatch(
  * (mediaCanvasBox, the renderer's own sizing): x/y go in as 0..1 fractions or
  * pixels from the centre, and scale multiplies the fitted size, so the numbers
  * alone do not say. `transform` evaluates a keyframed pose instead of the base.
- * Undefined for a cropped clip, media whose size is not known, or (without
- * `transform`) a clip whose position or scale is keyframed: the keyframes
- * replace the base values frame by frame, so its box is not where it draws.
+ * Undefined for media whose size is not known, or (without `transform`) a clip
+ * whose position or scale is keyframed: the keyframes replace the base values
+ * frame by frame, so its box is not where it draws.
  */
 export function mediaBoxOf(
 	store: ProjectStore,
 	clipId: string,
 	transform?: Transform,
-): ReturnType<typeof mediaCanvasBox> {
+): ReturnType<typeof mediaCanvasBox> | undefined {
 	const s = store.getState();
 	const track = s.project.timeline.tracks.find((t) =>
 		(t.clips ?? []).some((c) => c.id === clipId),

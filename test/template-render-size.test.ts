@@ -170,7 +170,29 @@ test("a step down after a failed encode is a downgrade, not a cap", () => {
 	assert.equal(fields.downgraded, true);
 	assert.equal(fields.scale, 0.75);
 	assert.deepEqual(fields.attempts, attempts);
-	assert.match(fields.notice ?? "", /^Exported at 1440×810 · 30 fps, not the 1920×1080 · 30 fps you chose: the encoder failed/);
+	assert.match(fields.notice ?? "", /^Exported at 1440×810 · 30 fps, not the 1920×1080 · 30 fps you chose: the larger size was too much/);
+});
+
+test("a machine that starts smaller is a downgrade too, and no failure is claimed", () => {
+	const fields = renderedVideoFields(
+		longFourK({
+			effectiveWidth: 1268,
+			effectiveHeight: 712,
+			requested: { width: 1920, height: 1080, frameRate: 30 },
+			capped: false,
+			capReasons: [],
+			scale: 0.66,
+			videoDurationSec: 30,
+			written: { width: 1268, height: 712, frameRate: 30, durationSec: 30, fileDurationSec: 30 },
+		}),
+		{ requestedQuality: "1080p" },
+	);
+	assert.equal(fields.downgraded, true);
+	assert.deepEqual(fields.attempts, []);
+	assert.equal(
+		fields.notice,
+		"Exported at 1268×712 · 30 fps, not the 1920×1080 · 30 fps you chose: the larger size was too much for the machine, so it was stepped down.",
+	);
 });
 
 test("capped and stepped down: both reasons are given", () => {
@@ -185,7 +207,7 @@ test("capped and stepped down: both reasons are given", () => {
 	);
 	assert.equal(fields.capped, true);
 	assert.equal(fields.downgraded, true);
-	assert.match(fields.notice ?? "", /videos over 2 minutes export at up to 1080p30; the encoder failed/);
+	assert.match(fields.notice ?? "", /videos over 2 minutes export at up to 1080p30; the larger size was too much/);
 });
 
 test("audio that runs past the picture is reported with its real length (S4)", () => {

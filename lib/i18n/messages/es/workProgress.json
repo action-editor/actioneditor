@@ -134,6 +134,7 @@
 		"gpu_image": "Generar imagen en tu GPU"
 	},
 	"errors": {
-		"queueItemNotFound": "No se encontró el elemento de la cola"
+		"queueItemNotFound": "No se encontró el elemento de la cola",
+		"nothingCanWrite": "No hay nada encendido que pueda escribir esto. Abre Action Editor en una pestaña del navegador en un ordenador, con tu clave de IA o un modelo de escritura cargado, o conecta una máquina tuya (Ajustes → Mi GPU), y vuelve a ejecutarlo."
 	}
 }

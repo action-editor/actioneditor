@@ -255,6 +255,9 @@ export async function editorAnimateImage(
 	});
 	await waitForEditorReady();
 	const { blob: image } = await resolveInitImage(store, imageRef);
+	// None named: the clip keeps its still's shape, as on a machine (own-machine.ts askedShape).
+	const { askedClipShape } = await import("@/lib/compute/hf-studio");
+	const shape = askedClipShape({ width: num(args.width, 0), height: num(args.height, 0), ratio: str(args.ratio), orientation: str(args.orientation) }) || undefined;
 
 	const { generateI2V } = await import("../browser-i2v/client");
 	const res = await withSynthHeartbeat(
@@ -275,6 +278,7 @@ export async function editorAnimateImage(
 					strengthY: num(args.strengthY, 8),
 					frames,
 					fps,
+					shape,
 				},
 				(p) =>
 					report({

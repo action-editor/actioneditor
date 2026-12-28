@@ -163,6 +163,22 @@ async function run(): Promise<void> {
     assert.match(engine.getTrackingJob(job.id)!.error ?? "", /detector/i);
   }
 
+  // ── A path keeps what it was measured on, through a save ───────────────────
+  {
+    const source = { inPoint: 12.5, width: WIDTH, height: HEIGHT };
+    const engine = new MotionTrackingEngine();
+    const job = await engine.startTracking(
+      "clip-1",
+      { x: 60, y: 50, width: 60, height: 50 },
+      { endFrame: 6, frameSource: driftingSource({ dx: 1, dy: 0 }, 6), source },
+    );
+    await settle(engine, job.id);
+    assert.deepEqual(engine.getTrackingDataForClip("clip-1")[0]?.source, source);
+    const reopened = new MotionTrackingEngine();
+    reopened.loadState(JSON.parse(JSON.stringify(engine.serializeState())));
+    assert.deepEqual(reopened.getTrackingDataForClip("clip-1")[0]?.source, source);
+  }
+
   // ── An empty range is rejected ────────────────────────────────────────────
   {
     const engine = new MotionTrackingEngine();

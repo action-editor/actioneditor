@@ -186,6 +186,13 @@ const captionKeys = (list: Array<{ find: string }> | undefined) => keys(list).fi
 	assert.ok(adopt > 0 && loadProject > adopt, "the loader replaces the metadata, then the project");
 	assert.ok(!loader.slice(adopt, loadProject).includes("await"), "with no await between them");
 
+	// JSON put over the open template (Script view) often holds neither entry.
+	const script = read("packages/actioneditor-editor/editor/ScriptViewDialog.tsx");
+	assert.match(
+		script,
+		/adoptTemplateMetadata\(useShotstackMetadataStore as never, orProject\._shotstack, \[\s*OPENREEL_EXT_MERGE_KEY,\s*EDIT_HISTORY_MERGE_KEY,/,
+	);
+
 	const queue = read("lib/editor/generation-queue.ts");
 	assert.match(queue, /takeEditorSnapshot\(ps, es, ms\)/, "a generation run snapshots the metadata");
 	assert.match(queue, /restoreEditorSnapshot\(snapshot, ps, es, ms\)/, "and puts it back");

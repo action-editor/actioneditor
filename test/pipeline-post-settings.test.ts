@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { toHighLevelPayload } from "../integrations/highlevel/map";
 import { fetchReviewPipelineSettings } from "../lib/clip/review-actions";
 import type { ToolDef } from "../lib/mcp/types";
 import { pipelineTools } from "../lib/mcp/tools/pipelines";
@@ -16,6 +17,7 @@ import {
 	resolveCopy,
 	resolveSettings,
 	setPlatformSettings,
+	settingsToPost,
 	settleCopy,
 	suggestPlatformSettings,
 	withAiCopy,
@@ -38,16 +40,18 @@ const written = (texts: Array<Omit<PlatformMeta, "call_to_action">> = [{ platfor
 	const platforms = texts.map((text) => ({ ...text, call_to_action: "" }));
 	return { platforms, platform_settings: buildPlatformSettingsFromMeta(platforms) };
 };
-/** The settings one account's post goes out with. */
-const posts = (social_meta: Settings, publishSettings: PublishSettings | null, accountId = "yt1", platform = "youtube") =>
+/** One account's post as it goes out. */
+const posted = (social_meta: Settings, publishSettings: PublishSettings | null, accountId = "yt1", platform = "youtube", url = "https://cdn.example.com/a.mp4") =>
 	resolvePost(
-		{ source_video_url: "https://cdn.example.com/a.mp4", clip_title: "A clip", social_meta } as PostSourceItem,
+		{ source_video_url: url, clip_title: "A clip", social_meta } as PostSourceItem,
 		platform,
 		(social_meta.platform_settings ?? {}) as Record<string, Settings>,
 		(social_meta.per_account as Record<string, { settings?: Settings }> | undefined)?.[accountId],
 		accountId,
 		{ publishSettings },
-	).options;
+	);
+/** The settings it goes out with. */
+const posts = (...args: Parameters<typeof posted>) => posted(...args).options;
 
 test("the pipeline's settings go before what AI copy fills in, the account's before its platform's", () => {
 	const both = pipeline(platformCard({ privacyLevel: "unlisted", categoryId: 22 }), accountCard("yt1", { privacyLevel: "private" }));
@@ -239,4 +243,36 @@ test("the review card shows the settings of the clip's own pipeline, never anoth
 	} finally {
 		globalThis.fetch = real;
 	}
+});
+
+test("where nobody chose, the post says what the review card shows, in so many words", () => {
+	for (const { id } of allPlatforms()) assert.deepEqual(posts({}, null, "a1", id), settingsToPost(id, {}), id);
+	const sent = (platform: string, publishSettings: PublishSettings | null = null) => toHighLevelPayload(posted({}, publishSettings, "a1", platform), "loc", null);
+	assert.deepEqual(sent("facebook").facebookPostDetails, { type: "post" });
+	assert.deepEqual(sent("instagram").instagramPostDetails, { type: "post" });
+	assert.deepEqual(sent("tiktok").tiktokPostDetails, { privacyLevel: "PUBLIC_TO_EVERYONE", enableComment: true, enableDuet: true, enableStitch: true });
+	assert.equal(sent("tiktok", pipeline(accountCard("a1", { enableComment: false }, "tiktok"))).tiktokPostDetails?.enableComment, false, "a no stays a no");
+	assert.deepEqual(sent("instagram", pipeline(accountCard("a1", { type: "reel" }, "instagram"))).instagramPostDetails, { type: "reel", showOnFeed: true });
+	assert.equal(posts({}, pipeline(accountCard("a1", { type: "" }, "facebook")), "a1", "facebook").type, "post", "an empty answer is no answer");
+});
+
+test("a picture or a text goes out as a feed post where the video would be a reel", () => {
+	for (const platform of ["facebook", "instagram"]) {
+		const reel = pipeline(accountCard("a1", { type: "reel" }, platform));
+		const ai = written([{ platform: platform as "facebook", title: "", description: "Hello.", tags: [] }]);
+		for (const [meta, settings] of [[{}, reel], [ai, null]] as const) {
+			assert.equal(posts(meta, settings, "a1", platform).type, "reel", "a video");
+			assert.equal(posts(meta, settings, "a1", platform, "https://cdn.example.com/a.png").type, "post", "a picture");
+			assert.equal(posts({ ...meta, post_kind: "text" }, settings, "a1", platform, "").type, "post", "a text");
+		}
+		assert.equal(posts({}, pipeline(accountCard("a1", { type: "story" }, platform)), "a1", platform, "https://cdn.example.com/a.png").type, "story");
+	}
+});
+
+test("a TikTok video only its owner sees carries no disclosure, and has it again when it is public", () => {
+	const paid = { videoDisclosure: true, promoteYourBrand: true };
+	const sent = (privacyLevel: string) =>
+		toHighLevelPayload(posted({}, pipeline(accountCard("a1", { ...paid, privacyLevel }, "tiktok")), "a1", "tiktok"), "loc", null).tiktokPostDetails;
+	assert.equal(sent("SELF_ONLY")?.videoDisclosure, undefined);
+	assert.deepEqual([sent("PUBLIC_TO_EVERYONE")?.videoDisclosure, sent("PUBLIC_TO_EVERYONE")?.promoteYourBrand], [true, true]);
 });

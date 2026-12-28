@@ -143,6 +143,7 @@ import {
 } from "@/lib/clip/review-actions";
 import { isSelectedFootageFile } from "@/lib/rss/types";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
+import { cardsWithSavedWriting, writingOverridesFromCards } from "@/lib/social/pipeline-writing";
 import {
 	DEFAULT_SUBTITLE_SETTINGS,
 	type SubtitleSettings as SubtitleSettingsType,
@@ -475,6 +476,20 @@ function seedAllVideoDefaults(
 function buildEntriesFromSettings(
 	gs: GenerationSettings,
 ): PublishingProfileEntry[] {
+	return cardsWithSavedWriting(
+		entriesFromSettings(gs),
+		gs.aiSettings,
+		DEFAULT_AI_COPY,
+		(platform): PublishingProfileEntry => ({
+			id: randomId("pp"),
+			...(platform ? { scope: "platform", platform } : { scope: "all" }),
+			settings: {},
+			textRules: [],
+		}),
+	);
+}
+
+function entriesFromSettings(gs: GenerationSettings): PublishingProfileEntry[] {
 	if (Array.isArray(gs.publishingProfiles)) {
 		// The cards' text rules come from requiredText.rules, the one place they
 		// are stored (lib/posting/publishing-profile-rules.ts). Stored profile textRules
@@ -791,33 +806,16 @@ function deriveAiSettings(entries: PublishingProfileEntry[]): AISettings {
 	return base;
 }
 
-/** True when a ProfileAiCopy actually sets at least one field (vs. pure inherit). */
-function aiCopyHasOverride(c?: ProfileAiCopy): c is ProfileAiCopy {
-	return (
-		!!c &&
-		(c.tone !== undefined ||
-			c.length !== undefined ||
-			c.language !== undefined ||
-			c.hashtagCount !== undefined ||
-			c.minChars !== undefined ||
-			c.maxChars !== undefined ||
-			c.includeEmojis !== undefined ||
-			c.includeCTA !== undefined)
-	);
-}
-
 /**
- * Resolve the AI copy settings consumed by `generateSocialMeta`: the "all"
- * entry provides the base (All Platforms defaults), platform-scoped entries
- * contribute `platformOverrides`, and account-scoped entries contribute
- * `accountOverrides` (carrying their platform so the override drives a
- * dedicated per-account variant). Only fields the entry actually sets override.
+ * The AI copy settings `generateSocialMeta` writes with: the "all" entry is
+ * the base (All Platforms defaults), platform and account entries override
+ * the fields they set (lib/social/pipeline-writing.ts).
  */
 function resolveGenerationAiSettings(
 	entries: PublishingProfileEntry[],
 ): NonNullable<GenerateSocialMetaOptions["aiSettings"]> {
 	const allCopy = entries.find((e) => e.scope === "all")?.aiCopy ?? {};
-	const base = {
+	return {
 		tone: allCopy.tone ?? DEFAULT_AI_COPY.tone,
 		length: allCopy.length ?? DEFAULT_AI_COPY.length,
 		language: allCopy.language,
@@ -826,31 +824,7 @@ function resolveGenerationAiSettings(
 		maxChars: allCopy.maxChars,
 		includeEmojis: allCopy.includeEmojis ?? DEFAULT_AI_COPY.includeEmojis,
 		includeCTA: allCopy.includeCTA ?? DEFAULT_AI_COPY.includeCTA,
-	};
-	const platformOverrides: Record<string, ProfileAiCopy> = {};
-	const accountOverrides: NonNullable<
-		NonNullable<GenerateSocialMetaOptions["aiSettings"]>["accountOverrides"]
-	> = [];
-	for (const e of entries) {
-		if (e.scope === "platform" && e.platform && aiCopyHasOverride(e.aiCopy)) {
-			platformOverrides[e.platform] = { ...e.aiCopy };
-		} else if (
-			e.scope === "account" &&
-			e.accountId &&
-			accountGeneratesCopy(e) &&
-			aiCopyHasOverride(e.aiCopy)
-		) {
-			accountOverrides.push({
-				accountId: e.accountId,
-				platform: e.platform,
-				...e.aiCopy,
-			});
-		}
-	}
-	return {
-		...base,
-		...(Object.keys(platformOverrides).length ? { platformOverrides } : {}),
-		...(accountOverrides.length ? { accountOverrides } : {}),
+		...writingOverridesFromCards(entries),
 	};
 }
 
@@ -3118,9 +3092,10 @@ const PlatformPublishingControls: React.FC<{
 					<span className="text-text-muted">{t("type")}</span>
 					<select
 						className={selectCls}
-						value={(settings.type as string) || "reel"}
+						value={(settings.type as string) || ""}
 						onChange={(e) => onUpdate("type", e.target.value)}
 					>
+						{settings.type ? null : <option value="">{t("platformDefault")}</option>}
 						<option value="reel">{t("reel")}</option>
 						<option value="post">{t("feedPost")}</option>
 						<option value="story">{t("story")}</option>
@@ -3144,9 +3119,10 @@ const PlatformPublishingControls: React.FC<{
 				<span className="text-text-muted">{t("type")}</span>
 				<select
 					className={selectCls}
-					value={(settings.type as string) || "reel"}
+					value={(settings.type as string) || ""}
 					onChange={(e) => onUpdate("type", e.target.value)}
 				>
+					{settings.type ? null : <option value="">{t("platformDefault")}</option>}
 					<option value="reel">{t("reel")}</option>
 					<option value="post">{t("feedPost")}</option>
 				</select>

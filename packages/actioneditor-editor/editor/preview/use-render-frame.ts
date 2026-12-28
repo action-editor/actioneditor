@@ -1,7 +1,7 @@
 /**
  * The preview's frame render for scrubbing and seeking, called by Preview.tsx.
  */
-import { useCallback, type RefObject } from "react";
+import { useCallback, useRef, type RefObject } from "react";
 import {
   type TextClip,
   type Subtitle,
@@ -28,6 +28,7 @@ import {
   applyEmphasisAnimation,
 } from "./canvas-renderers";
 import type { LivePresenterLayer } from "./live-presenter-layer";
+import { drawPreviewParticles, hasParticlesAt } from "./preview-particles";
 import { renderScene3DTrackToCanvas } from "./scene3d-preview";
 
 export interface RenderFrameDirectlyDeps {
@@ -53,8 +54,6 @@ export interface RenderFrameDirectlyDeps {
   getMediaItem: (mediaId: string) => MediaItem | undefined;
   isDark: boolean;
   livePresenterRef: RefObject<LivePresenterLayer | null>;
-  offscreenCanvasRef: RefObject<OffscreenCanvas | null>;
-  offscreenCtxRef: RefObject<OffscreenCanvasRenderingContext2D | null>;
   placeTransitionSide: (
     clipId: string,
     frame: ImageBitmap,
@@ -81,13 +80,18 @@ export function useRenderFrameDirectly({
   getMediaItem,
   isDark,
   livePresenterRef,
-  offscreenCanvasRef,
-  offscreenCtxRef,
   placeTransitionSide,
   settings,
   shotstackBackground,
   timelineTracks,
 }: RenderFrameDirectlyDeps) {
+  // A render waits for its decodes, and a scrub or an edit starts the next one
+  // meanwhile. Each composes on a canvas of its own: on a shared one, whatever
+  // lets something through (a fade, the edge of a blurred fill) was drawn twice.
+  const spareCanvasRef = useRef<OffscreenCanvas | null>(null);
+  const startedRef = useRef(0);
+  const shownRef = useRef(0);
+
   return useCallback(
     async (time: number): Promise<boolean> => {
       const canvas = canvasRef.current;
@@ -101,25 +105,18 @@ export function useRenderFrameDirectly({
       const mainCtx = canvas.getContext("2d");
       if (!mainCtx) return false;
 
+      const order = ++startedRef.current;
+      let offscreen = spareCanvasRef.current;
+      spareCanvasRef.current = null;
       if (
-        !offscreenCanvasRef.current ||
-        offscreenCanvasRef.current.width !== canvas.width ||
-        offscreenCanvasRef.current.height !== canvas.height
+        offscreen?.width !== canvas.width ||
+        offscreen.height !== canvas.height
       ) {
-        offscreenCanvasRef.current = new OffscreenCanvas(
-          canvas.width,
-          canvas.height,
-        );
-        offscreenCtxRef.current = offscreenCanvasRef.current.getContext(
-          "2d",
-        ) as OffscreenCanvasRenderingContext2D;
+        offscreen = new OffscreenCanvas(canvas.width, canvas.height);
       }
-
-      // This render awaits decodes, and another render can swap the ref in the
-      // meantime, so it composes on and copies out this one canvas throughout.
-      const offscreen = offscreenCanvasRef.current;
-      const ctx =
-        offscreenCtxRef.current as unknown as CanvasRenderingContext2D;
+      const ctx = offscreen.getContext(
+        "2d",
+      ) as unknown as CanvasRenderingContext2D | null;
       if (!ctx) return false;
 
       const videoTracks = timelineTracks.filter(
@@ -228,7 +225,8 @@ export function useRenderFrameDirectly({
           shouldClearCanvas &&
           (hasVideoContent ||
             activeShapeClips.length > 0 ||
-            activeTextClips.length > 0)
+            activeTextClips.length > 0 ||
+            hasParticlesAt(time))
         ) {
           ctx.fillStyle = hasVideoContent
             ? "#000000"
@@ -433,12 +431,23 @@ export function useRenderFrameDirectly({
 
       // Adjustment layers grade the composited frame, so they run after every
       // clip branch above and before subtitles, which shouldn't be graded.
-      if (ctx && offscreen) {
+      if (ctx) {
         await applyAdjustmentLayersToCanvas(
           ctx,
           offscreen,
           time,
         );
+      }
+
+      // One that finishes after a newer one is out of date: it is not shown, and
+      // would take the particles back to its own time.
+      if (order < shownRef.current) {
+        spareCanvasRef.current = offscreen;
+        return true;
+      }
+
+      if (drawPreviewParticles(ctx, time, canvas.width, canvas.height)) {
+        hasRenderedFrame = true;
       }
 
       const activeSubtitles = getActiveSubtitles(allSubtitles, time);
@@ -454,10 +463,12 @@ export function useRenderFrameDirectly({
         }
       }
 
-      if (hasRenderedFrame && offscreen) {
+      shownRef.current = order;
+      if (hasRenderedFrame) {
         mainCtx.clearRect(0, 0, canvas.width, canvas.height);
         mainCtx.drawImage(offscreen, 0, 0);
       }
+      spareCanvasRef.current = offscreen;
 
       return hasRenderedFrame;
     },
@@ -476,8 +487,6 @@ export function useRenderFrameDirectly({
       // Refs and state setters are the same every render: listed for the lint, they never re-run this.
       canvasRef,
       livePresenterRef,
-      offscreenCanvasRef,
-      offscreenCtxRef,
     ],
   );
 }

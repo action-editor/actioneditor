@@ -3,6 +3,7 @@
  * save template. Joined into editorTools by lib/mcp/tools/editor.ts.
  */
 import { NEXT_STEP_SCHEMA, type ToolDef } from "../../types";
+import { exportQualityProps } from "../video-format";
 import { browserResult } from "./shared";
 
 export const editorRenderTools: ToolDef[] = [
@@ -178,7 +179,7 @@ export const editorRenderTools: ToolDef[] = [
 					type: "number",
 					description: "Output height px; width follows the aspect ratio.",
 				},
-				frameRate: { type: "number", description: "Frames per second." },
+				...exportQualityProps,
 				fastExport: {
 					type: "string",
 					enum: ["off", "auto", "source"],

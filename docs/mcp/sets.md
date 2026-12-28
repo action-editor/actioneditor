@@ -35,7 +35,10 @@ gives each picture's `url` for `set_update_room`. Faces are `PosZ` (far wall),
 `NegZ` (near wall, the camera's side), `PosX` (right), `NegX` (left), `floor` and
 `ceiling`; a photo with no face takes the next one without a photo: far, left,
 right, behind, floor, ceiling. One photo of the far wall is enough to build a
-room, and each more makes the made-up walls truer.
+room, and each more makes the made-up walls truer. On the person's own Hugging
+Face each surface is drawn from one photo: its own, the nearest wall's for a wall
+without one, and the first wall's for the floor and the ceiling. A photo of the
+floor itself gives the truest floor.
 
 ## Two outputs
 

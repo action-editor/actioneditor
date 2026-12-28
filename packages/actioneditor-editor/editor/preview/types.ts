@@ -43,6 +43,10 @@ export interface ClipTransform {
     width: number;
     height: number;
   };
+  /** What fills the canvas round the picture: see core Transform. */
+  cropFillMode?: "blur" | "black";
+  backgroundFill?: "blur" | "black" | "color";
+  backgroundFillColor?: string;
 }
 
 export const DEFAULT_TRANSFORM: ClipTransform = {

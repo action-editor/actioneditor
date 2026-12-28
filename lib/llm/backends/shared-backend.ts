@@ -70,7 +70,7 @@ export class SharedModelBackend implements LLMBackend {
 	private async once(prompt: string, options: CompletionOptions): Promise<string> {
 		// An AbortSignal cannot cross to another tab: it becomes the call's cancel.
 		// A function cannot cross to another tab.
-		const { signal, images, onDelta: _onDelta, onWork: _onWork, ...rest } = options;
+		const { signal, images, onDelta: _onDelta, onWork: _onWork, onReload: _onReload, ...rest } = options;
 		const out = await this.remote.call(
 			"complete",
 			{ prompt, options: rest, images: images ?? null },

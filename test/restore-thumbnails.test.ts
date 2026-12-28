@@ -105,7 +105,7 @@ test("the watcher draws a file present at load and one that lands later, each on
 	stop();
 });
 
-test("the preview composes and copies one offscreen canvas, and a resize never swaps it for a display-sized one", () => {
+test("each render of the preview composes and copies a canvas of its own, and a resize never swaps it for a display-sized one", () => {
 	const preview = readSource("packages/actioneditor-editor/editor/Preview.tsx");
 	const observer = preview.slice(
 		preview.indexOf("new ResizeObserver"),
@@ -115,7 +115,7 @@ test("the preview composes and copies one offscreen canvas, and a resize never s
 	assert.doesNotMatch(observer, /offscreenCanvasRef\.current\s*=/);
 	const render = readSource("packages/actioneditor-editor/editor/preview/use-render-frame.ts");
 	const direct = render.slice(render.indexOf("export function useRenderFrameDirectly("));
-	assert.match(direct, /const offscreen = offscreenCanvasRef\.current;/);
+	assert.match(direct, /let offscreen = spareCanvasRef\.current;\s*spareCanvasRef\.current = null;/);
 	assert.match(direct, /mainCtx\.drawImage\(offscreen, 0, 0\)/);
 	assert.match(src("packages/actioneditor-editor/editor/EditorInterface.tsx"), /useRestoreThumbnails\(\);/);
 });

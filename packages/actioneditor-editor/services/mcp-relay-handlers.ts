@@ -1549,8 +1549,6 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 	// Pipeline-level AI settings + required-text rules, so MCP-generated copy
 	// honors the SAME platform-specific requirements as the UI (per-platform /
 	// per-account tone/length/char limits, mandatory disclaimers/links, etc.).
-	let aiSettings: GenerateSocialMetaOptions["aiSettings"];
-	let agentRaw: unknown;
 	const pipelineId = (item.pipeline_id as string) || "";
 	if (pipelineId) {
 		try {
@@ -1575,8 +1573,6 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 					unknown
 				>;
 				generationSettings = gs;
-				agentRaw = gs.agent;
-				aiSettings = gs.aiSettings as GenerateSocialMetaOptions["aiSettings"];
 			}
 		} catch (e) {
 			console.warn(
@@ -1640,13 +1636,8 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 	});
 	transcript = grounding.text;
 
-	const { formatBrandGuideForCopy } = await import("@/lib/pipeline/brand-guide");
-	const { usePipelineBrandGuideStore } = await import(
-		"../stores/pipeline-brand-guide-store"
-	);
-	const brandCopy = formatBrandGuideForCopy(
-		usePipelineBrandGuideStore.getState().effective,
-	);
+	const { pipelineWriting } = await import("@/lib/social/pipeline-writing");
+	const writing = pipelineWriting(generationSettings);
 
 	const { generateSocialMeta: generate } = await import(
 		"@/lib/social/meta-llm"
@@ -1654,15 +1645,7 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 	const { socialCopyHintsFromAgent } = await import(
 		"@/lib/pipeline/agent/social-copy-context"
 	);
-	const copyHints = socialCopyHintsFromAgent(agentRaw);
-	const agentCta =
-		copyHints.cta.source !== "default" || copyHints.cta.url
-			? {
-					line: copyHints.cta.line,
-					url: copyHints.cta.url,
-					source: copyHints.cta.source,
-				}
-			: undefined;
+	const copyHints = socialCopyHintsFromAgent(generationSettings.agent);
 	if (grounding.basis === "none" || grounding.basis === "idea") {
 		const { silentGrounding } = await import("@/lib/pipeline/agent/silent-copy");
 		const { textsOfTemplate } = await import("@/lib/social/review-grounding");
@@ -1711,11 +1694,8 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 		grounding: { basis: grounding.basis, lowConfidence: grounding.lowConfidence, note: grounding.note },
 		suggestedPlatform: (item.suggested_platform as string) || undefined,
 		targetPlatforms: platforms,
-		aiSettings,
+		...writing,
 		requiredTextRules,
-		agentCta,
-		brandCopy: brandCopy || undefined,
-		claimTone: (await import("@/lib/pipeline/agent/claim-strength")).claimStrengthDirectiveFromAgent(agentRaw) || undefined,
 		onPlatformComplete: (platform) => {
 			onProgress({ phase: "generating", message: `Generated ${platform}…` });
 		},
@@ -2061,6 +2041,7 @@ const templateRenderVideo: McpRelayHandler = async (args, onProgress) => {
 	const { resolveSizeArgs, resolveVideoFormat, resolveFastExport } = await import(
 		"./mcp-export-ops"
 	);
+	const { exportQualityFromArgs } = await import("./export-quality-args");
 	const copyJoin = resolveFastExport(args);
 
 	const project = useProjectStore.getState().project;
@@ -2089,6 +2070,7 @@ const templateRenderVideo: McpRelayHandler = async (args, onProgress) => {
 	const exported = await exportWithFallback(width, height, {
 		format,
 		codec,
+		...exportQualityFromArgs(args),
 		...(copyJoin ? { copyJoin } : {}),
 		onProgress: (phase, progress) =>
 			onProgress({
@@ -2153,8 +2135,9 @@ const templateRenderVideo: McpRelayHandler = async (args, onProgress) => {
 		// downgraded / scale / attempts, and `notice` says it in a sentence.
 		...rendered,
 		format,
-		// A fast export in "source" mode writes the footage's codec.
-		codec: exported.output?.copyJoin ? exported.output.codec : codec,
+		// The file's own: a fast export in "source" mode has the footage's codec,
+		// and a browser that cannot encode the one asked for writes another.
+		codec: exported.output?.codec ?? codec,
 		// Frames that had to be rendered twice because a GPU readback failed:
 		// the render came out at the asked size, but the box is not well.
 		...(exported.stats?.readbackRetries

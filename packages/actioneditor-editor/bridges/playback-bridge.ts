@@ -268,10 +268,12 @@ export class PlaybackBridge {
    * Update scrub position
    */
   async scrubTo(time: number): Promise<void> {
+    // Before the frame, not after it: a quick click ends the scrub while its
+    // frame is still loading, and its position was dropped.
+    useTimelineStore.getState().updateScrubPosition(time);
     if (this.playbackController) {
       await this.playbackController.scrubTo(time);
     }
-    useTimelineStore.getState().updateScrubPosition(time);
   }
 
   /**

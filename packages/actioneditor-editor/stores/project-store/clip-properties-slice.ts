@@ -183,6 +183,7 @@ export function createClipPropertiesSlice({
     updateClipTransform: (
       clipId: string,
       transformUpdate: Partial<Transform>,
+      options?: { keepCropKeyframes?: boolean },
     ) => {
       beginPropertySnapshot(clipId);
       const { project } = get();
@@ -212,8 +213,22 @@ export function createClipPropertiesSlice({
           },
         };
 
+        // Another crop takes the place of one that moves (a reframe, a graphic's zoom): its keyframes
+        // decide what is drawn, and the crop somebody set was not seen.
+        const recropped =
+          !options?.keepCropKeyframes &&
+          "crop" in transformUpdate &&
+          (["x", "y", "width", "height"] as const).some(
+            (side) => transformUpdate.crop?.[side] !== clip.transform.crop?.[side],
+          );
         const newClips = [...track.clips];
-        newClips[clipIndex] = { ...clip, transform: newTransform };
+        newClips[clipIndex] = {
+          ...clip,
+          transform: newTransform,
+          ...(recropped && {
+            keyframes: clip.keyframes.filter((k) => !k.property.startsWith("crop.")),
+          }),
+        };
 
         return { ...track, clips: newClips };
       });

@@ -7,7 +7,9 @@
 
 import { type PostCopy, writeCopy } from "@/lib/posting/copy";
 import { canScheduleFlag } from "@/lib/posting/can-schedule";
+import { POST_STILL_LIVE } from "@/lib/posting/held-post";
 import type { PublishSettings } from "@/lib/posting/pipeline-settings";
+import { type PipelineWriting, pipelineWriting } from "@/lib/social/pipeline-writing";
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 import type {
 	EditablePost,
@@ -194,13 +196,19 @@ export async function postLaterPost(opts: {
 	return { ok: true };
 }
 
-/** Reject a clip: delete the queue row. */
-export async function rejectPost(id: string): Promise<boolean> {
-	const res = await fetch(`/api/pipeline-queue?id=${encodeURIComponent(id)}`, {
+/**
+ * Reject a clip: delete the queue row. `heldBy` is set when the clip was kept because its post could not be taken
+ * back from that service ("" when it is not known which), with the number of accounts whose post was;
+ * `anyway` deletes it all the same.
+ */
+export async function rejectPost(id: string, anyway = false): Promise<QueueChange & { heldBy?: string; takenBack?: number }> {
+	const res = await fetch(`/api/pipeline-queue?id=${encodeURIComponent(id)}${anyway ? "&anyway=1" : ""}`, {
 		method: "DELETE",
 		credentials: "include",
 	});
-	return res.ok;
+	if (res.ok) return { ok: true };
+	const body = (await res.json().catch(() => null)) as { error?: string; code?: string; heldBy?: string; takenBack?: number } | null;
+	return { ok: false, error: body?.error ?? "", ...(body?.code === POST_STILL_LIVE ? { heldBy: body.heldBy ?? "", takenBack: body.takenBack ?? 0 } : {}) };
 }
 
 /**
@@ -409,9 +417,11 @@ export interface ReviewPipelineSettings {
 	publishSettings: PublishSettings | null;
 	/** To warn, without blocking, when someone edits out text that is required. */
 	requiredTextRules: RequiredTextRuleLite[];
+	/** What Regenerate writes with: the pipeline's tone, brand, call to action and claim strength. */
+	writing: PipelineWriting;
 }
 
-export const NO_PIPELINE_SETTINGS: ReviewPipelineSettings = { profiles: [], publishSettings: null, requiredTextRules: [] };
+export const NO_PIPELINE_SETTINGS: ReviewPipelineSettings = { profiles: [], publishSettings: null, requiredTextRules: [], writing: {} };
 
 /** The settings of the post's own pipeline. Never another one's: they decide where and how a post goes out. */
 export async function fetchReviewPipelineSettings(pipelineId?: string | null): Promise<ReviewPipelineSettings> {
@@ -430,6 +440,7 @@ export async function fetchReviewPipelineSettings(pipelineId?: string | null): P
 			profiles: Array.isArray(profiles) ? (profiles as DefaultPublishingProfile[]) : [],
 			publishSettings: settings as PublishSettings,
 			requiredTextRules: Array.isArray(rules) ? (rules as RequiredTextRuleLite[]) : [],
+			writing: pipelineWriting(settings),
 		};
 	} catch (err) {
 		console.warn("[review-actions] Failed to load the pipeline's settings:", err);

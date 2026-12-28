@@ -714,6 +714,16 @@ export async function runFleetUpscale(
 	return { ok: true, file: out.path, type: out.type, ...size };
 }
 
+/** The shape a clip's form asks for, for the planners (lib/desktop/comfy/wan-builtin.ts wanSceneSize). */
+function askedShape(form: FormData) {
+	return {
+		width: Number(form.get("width")) || null,
+		height: Number(form.get("height")) || null,
+		ratio: String(form.get("ratio") ?? form.get("aspectRatio") ?? ""),
+		orientation: String(form.get("orientation") ?? ""),
+	};
+}
+
 /**
  * Animate image (stage 3) on ComfyUI's own Wan nodes: the picture is uploaded,
  * the built-in graph (lib/desktop/comfy/wan-builtin.ts) saves each frame, and
@@ -739,6 +749,7 @@ async function submitI2v(form: FormData, res: ServerResponse, origin: string): P
 			durationSec: Number(form.get("durationSec")) || 3,
 			quality: String(form.get("quality") ?? ""),
 			seed: Number(form.get("seed")) || null,
+			...askedShape(form),
 			imageWidth: size.width,
 			imageHeight: size.height,
 		});
@@ -753,6 +764,7 @@ async function submitI2v(form: FormData, res: ServerResponse, origin: string): P
 		durationSec: Math.min(5, Number(form.get("durationSec")) || 3),
 		quality: String(form.get("quality") ?? ""),
 		seed: Number(form.get("seed")) || null,
+		...askedShape(form),
 		imageWidth: size.width,
 		imageHeight: size.height,
 		draftLora: await draftLoraReady(),
@@ -783,8 +795,7 @@ async function submitT2v(form: FormData, res: ServerResponse, origin: string): P
 			durationSec: Number(form.get("durationSec")) || 3,
 			quality: String(form.get("quality") ?? ""),
 			seed: Number(form.get("seed")) || null,
-			ratio: String(form.get("ratio") ?? ""),
-			orientation: String(form.get("orientation") ?? ""),
+			...askedShape(form),
 		});
 		queueWanFramesJob("t2v", small, origin, res, async (id) => ({ name: WAN_5B_WORKFLOW, graph: wan5bGraph(small, null, `action_editor_t2v5b_${id}`) }));
 		return;
@@ -794,10 +805,7 @@ async function submitT2v(form: FormData, res: ServerResponse, origin: string): P
 		durationSec: Math.min(5, Number(form.get("durationSec")) || 3),
 		quality: String(form.get("quality") ?? ""),
 		seed: Number(form.get("seed")) || null,
-		width: Number(form.get("width")) || null,
-		height: Number(form.get("height")) || null,
-		ratio: String(form.get("ratio") ?? ""),
-		orientation: String(form.get("orientation") ?? ""),
+		...askedShape(form),
 		draftLora: await draftLoraReady(),
 	});
 	queueWanFramesJob("t2v", plan, origin, res, async (id) => ({
@@ -960,6 +968,7 @@ async function submitTalking(kind: "talking_s2v" | "talking_scene", form: FormDa
 				durationSec: Number(form.get("durationSec")) || null,
 				quality: String(form.get("quality") ?? ""),
 				seed: Number(form.get("seed")) || null,
+				...askedShape(form),
 				imageWidth: size.width,
 				imageHeight: size.height,
 			});

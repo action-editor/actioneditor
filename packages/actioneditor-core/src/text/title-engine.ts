@@ -13,6 +13,7 @@ import { breakParagraph } from "./line-breaks";
 import { bulletHang, decorationYs, hungWidth, drawStyledLine, hasDecoration, styledWidth, lineOffsets, runAt, runsForText, styledLines, type BaseFont } from "./styled-runs";
 import { textAnimationEngine } from "./text-animation";
 import { LayerCanvas } from "../video/layer-canvas";
+import { fold3DTransform } from "../video/perspective-3d";
 
 export interface CreateTextClipOptions {
   id?: string;
@@ -337,6 +338,9 @@ export class TitleEngine {
         rotation: transform.rotation + emphasisState.rotation,
       };
     }
+    // The 3D tilt goes on last, over whatever the animation made of the size
+    // and the turn; the preview folds it at the same place.
+    transform = fold3DTransform(transform, { width, height });
 
     if (opacity <= 0 || visibleText.length === 0) {
       return {

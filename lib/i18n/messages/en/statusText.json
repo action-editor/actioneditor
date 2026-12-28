@@ -166,6 +166,7 @@
 		"readingPicture": "Reading picture {n} of {total}",
 		"takingStill": "Taking still {n} of {total}",
 		"lookingAtPictures": "Looking at the pictures",
+		"pictureModelAgain": "The picture model stopped answering. Loading it again…",
 		"checkingRenderFile": "Checking the file for black, silence and length",
 		"checkingStill": "Checking still {n} of {total}",
 		"reviewingLayout": "Reviewing the layout",

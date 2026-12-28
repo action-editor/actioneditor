@@ -156,6 +156,40 @@ test("AI copy writes General plus the platforms that differ, and keeps a person'
 	assert.equal((out.platforms as Array<Record<string, unknown>>)[0].call_to_action, "Subscribe");
 });
 
+test("a platform whose caption failed shows General, and General is the first caption that was written", async () => {
+	const { adoptAiCopy } = await import("../lib/posting/copy");
+	const generated = {
+		platforms: [
+			{ platform: "facebook", title: "", description: "", tags: [], call_to_action: "" },
+			{ platform: "youtube", title: "T", youtube_title: "YouTube's own title", description: "", tags: ["left"], call_to_action: "" },
+			{ platform: "tiktok", title: "AI title", description: "AI caption", tags: ["ai"], call_to_action: "Follow" },
+			{ platform: "linkedin", title: "", description: "", tags: ["over"], call_to_action: "" },
+		],
+		account_variants: { v1: { platform: "tiktok", description: "", tags: ["alone"] } },
+		platform_settings: { facebook: { type: "reel" }, linkedin: { visibility: "PUBLIC" } },
+	};
+	for (const before of [null, writeCopy({}, { general: { caption: "Written last week", by: "ai" } })]) {
+		const out = adoptAiCopy(before, generated);
+		assert.ok(copyIsCurrent(out));
+		assert.equal(readCopy(out).general.caption, "AI caption");
+		const text = (platform: string, id = "a1") => {
+			const { title, caption, hashtags } = resolveCopy(readCopy(out), platform, id);
+			return [title, caption, hashtags.join(" ")];
+		};
+		assert.deepEqual(text("facebook"), ["AI title", "AI caption", "ai"]);
+		assert.deepEqual(text("linkedin"), ["AI title", "AI caption", "ai"], "tags alone do not stand in for a caption");
+		assert.deepEqual(text("youtube"), ["YouTube's own title", "AI caption", "ai"]);
+		assert.deepEqual(text("tiktok", "v1"), ["AI title", "AI caption", "ai"]);
+		assert.equal(readCopy(out).platforms?.facebook?.settings?.type, "reel", "what the AI said about the platform stays");
+		assert.equal((out.platforms as Array<Record<string, unknown>>)[0].call_to_action, "Follow");
+	}
+	// Nothing written at all: the text that was there stays, whichever platforms were asked for.
+	const had = writeCopy({}, { general: { caption: "Written last week" }, platforms: { x: { caption: "Short" } } });
+	const nothing = { platforms: [{ platform: "x", title: "T", description: "", tags: ["left"] }] };
+	assert.equal(adoptAiCopy(had, nothing), had);
+	assert.equal(resolveCopy(readCopy(adoptAiCopy(had, nothing, { onlyPlatforms: true })), "x").caption, "Short");
+});
+
 test("AI asked for some platforms only writes those layers and keeps General", async () => {
 	const { adoptAiCopy } = await import("../lib/posting/copy");
 	const meta = writeCopy({ platforms: [{ platform: "youtube" }, { platform: "tiktok" }] }, base);

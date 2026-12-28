@@ -24,6 +24,7 @@ import { useWorkLabels } from "@/lib/i18n/use-work-labels";
 import ReviewCard from "./media/components/review-card";
 import { accountLabel, type PipelineQueueItem, useSocialAccounts } from "./media/components/pipeline-queue-hooks";
 import { canScheduleFlag } from "@/lib/posting/can-schedule";
+import { POST_STILL_LIVE } from "@/lib/posting/held-post";
 import {
 	fetchReviewPipelineSettings,
 	NO_PIPELINE_SETTINGS,
@@ -275,6 +276,8 @@ export function UpcomingList({
 	const [timeFor, setTimeFor] = useState<{ id: string; value: string } | null>(null);
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+	/** The post whose delete was refused because the service named still has it. */
+	const [deleteHeld, setDeleteHeld] = useState<{ id: string; text: string } | null>(null);
 	/** The waiting post being dragged, and the row it is over. */
 	const [drag, setDrag] = useState<{ id: string; pipelineId: string; overId: string | null } | null>(null);
 	/** The settings of the pipeline of the post being edited. */
@@ -359,25 +362,32 @@ export function UpcomingList({
 		}
 	};
 
-	const deletePost = async (id: string) => {
+	/** `anyway`: also when the post could not be taken back, which the first try says (deleteHeld). */
+	const deletePost = async (id: string, anyway = false) => {
 		setBusyId(id);
+		let held = false;
 		try {
-			const res = await fetch(`/api/pipeline-queue?id=${encodeURIComponent(id)}`, {
+			const res = await fetch(`/api/pipeline-queue?id=${encodeURIComponent(id)}${anyway ? "&anyway=1" : ""}`, {
 				method: "DELETE",
 				credentials: "same-origin",
 			});
 			const body = await res.json().catch(() => null);
+			held = body?.code === POST_STILL_LIVE;
+			const why = [t("deleteHeld", { service: body?.heldBy || t("deleteHeldService") }), ...(body?.takenBack ? [t("deleteHeldRest")] : [])];
+			setDeleteHeld(held ? { id, text: why.join(" ") } : null);
 			setNotice(
-				res.ok
-					? { text: t("postDeleted"), tone: "info" }
-					: { text: body?.error || t("deleteFailed"), tone: "error" },
+				held
+					? null
+					: res.ok
+						? { text: t("postDeleted"), tone: "info" }
+						: { text: body?.error || t("deleteFailed"), tone: "error" },
 			);
 			if (res.ok && editingId === id) setEditingId(null);
 		} catch {
 			setNotice({ text: t("deleteFailed"), tone: "error" });
 		} finally {
 			setBusyId(null);
-			setConfirmDeleteId(null);
+			if (!held) setConfirmDeleteId(null);
 			await refresh();
 		}
 	};
@@ -476,6 +486,7 @@ export function UpcomingList({
 							const wasDue = pause?.at ? new Date(pause.at) : null;
 							const role: UpcomingRole = p.role ?? "owner";
 							const busy = busyId === p.id;
+							const held = deleteHeld?.id === p.id ? deleteHeld.text : null;
 							const ordering = order ? busyId === `order:${order.pipelineId}` : false;
 							const dropHere = Boolean(order && drag && drag.pipelineId === order.pipelineId && drag.overId === p.id && drag.id !== p.id);
 							return (
@@ -634,7 +645,10 @@ export function UpcomingList({
 											<button
 												type="button"
 												disabled={busy}
-												onClick={() => setConfirmDeleteId(confirmDeleteId === p.id ? null : p.id)}
+												onClick={() => {
+													setDeleteHeld(null);
+													setConfirmDeleteId(confirmDeleteId === p.id ? null : p.id);
+												}}
 												className={button}
 												title={t("deletePostTitle")}
 											>
@@ -644,14 +658,21 @@ export function UpcomingList({
 									) : null}
 									{confirmDeleteId === p.id && !posting && role !== "viewer" ? (
 										<div className="pl-16 pt-1 flex flex-wrap items-center gap-1" data-confirm-delete>
-											<span className="text-gray-11">{at ? t("deleteAskScheduled") : t("deleteAsk")}</span>
+											<span className="text-gray-11" role={held ? "alert" : undefined}>
+												{held ?? (at ? t("deleteAskScheduled") : t("deleteAsk"))}
+											</span>
+											{held ? (
+												<button type="button" disabled={busy} onClick={() => void deletePost(p.id)} className={button}>
+													{t("deleteRetry")}
+												</button>
+											) : null}
 											<button
 												type="button"
 												disabled={busy}
-												onClick={() => void deletePost(p.id)}
+												onClick={() => void deletePost(p.id, Boolean(held))}
 												className="rounded border border-red-a7 px-1.5 py-0.5 text-1 text-red-11 hover:bg-red-a3 disabled:opacity-50"
 											>
-												{t("deleteConfirm")}
+												{held ? t("deleteAnyway") : t("deleteConfirm")}
 											</button>
 											<button type="button" disabled={busy} onClick={() => setConfirmDeleteId(null)} className={button}>
 												{t("keep")}
@@ -692,6 +713,7 @@ export function UpcomingList({
 												defaultPublishingProfiles={pipelineSettings.profiles}
 												publishSettings={pipelineSettings.publishSettings}
 												requiredTextRules={pipelineSettings.requiredTextRules}
+												writing={pipelineSettings.writing}
 												onAction={async (id, action, accountIds, perAccountContent, copy) => {
 													if (action === "reject") {
 														setEditingId(null);

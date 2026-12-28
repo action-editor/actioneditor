@@ -45,7 +45,7 @@ import { isOwnMachineLanguageJob, OWN_MACHINE_LANGUAGE_ARG } from "@/lib/fleet/o
 import { isOwnMachineStudioJob, OWN_MACHINE_STUDIO_ARG, OWN_MACHINE_STUDIO_GEN_TOOLS, OWN_MACHINE_STUDIO_TOOLS, studioJobRunsBeside } from "@/lib/fleet/own-machine-studio";
 import {
 	liveOccupancyForUser,
-	loadMachines,
+	loadMachinesFor,
 	loadOccupancy,
 } from "@/lib/fleet/registry";
 import { isSaladTranscribeTool } from "@/lib/fleet/transcribe-replica";
@@ -150,7 +150,7 @@ import {
 	shouldUseContainerFallback,
 } from "./fallback-policy";
 import { assertFileJob } from "./file-job-reach";
-import { ownMachineModelAnswers } from "./own-machine-writing";
+import { nothingCanWrite, noWriterMessage, ownMachineModelAnswers } from "./own-machine-writing";
 import { isRenderLaneTool } from "./job-queue";
 import { isLlmLongJobTool, LLM_STALE_AFTER_MS } from "./llm-job-tools";
 import { finalizeGenerateImageResult } from "./persist-generated";
@@ -1151,7 +1151,7 @@ async function enqueueOnBrowserEditor(
 ): Promise<unknown | null> {
 	if (!isBrowserEditorTool(opts.tool, opts.args)) return null;
 	const now = Date.now();
-	const machines = await loadMachines(supabase);
+	const machines = await loadMachinesFor(supabase, opts.userId);
 	// What the job needs beyond the image itself: a narrated render wants a
 	// box that proved Kokoro. A box that has not is not a candidate, and when
 	// none has, the caller keeps the job for the user's own tab.
@@ -1294,7 +1294,7 @@ async function sessionStartHost(
 	if (own && typeof own.args.__instanceId === "string") {
 		return { host: own.args.__instanceId, args: own.args };
 	}
-	const editor = readyBrowserEditor(await loadMachines(supabase), Date.now());
+	const editor = readyBrowserEditor(await loadMachinesFor(supabase, opts.userId), Date.now());
 	if (editor) return { host: editor.instanceId };
 	throw new McpToolError(
 		"No cloud editor is online to open this session. Try again in a few minutes.",
@@ -1358,7 +1358,7 @@ async function cloudEditorRefusesUser(
 	if (!(await lacksCloudCompute(opts.userId, opts.args))) return false;
 	// A connected own cloud machine is theirs even while it sleeps: it is woken.
 	if (await hasOwnCloud(supabase, opts.userId).catch(() => false)) return false;
-	return !ownersHeldToDedicated(await loadMachines(supabase)).has(opts.userId);
+	return !ownersHeldToDedicated(await loadMachinesFor(supabase, opts.userId)).has(opts.userId);
 }
 
 /** Chrome editor work tries the user's tab, then a box running
@@ -1466,7 +1466,7 @@ async function nothingCanGenerate(
 		const { refreshSiteSettings, siteGpuOfferNow } = await import("@/lib/site/settings");
 		await refreshSiteSettings();
 		if (siteGpuOfferNow() !== "nobody") return false;
-		const [machines, devices] = await Promise.all([loadMachines(supabase), onlineDeviceCapabilities(supabase, opts.userId)]);
+		const [machines, devices] = await Promise.all([loadMachinesFor(supabase, opts.userId), onlineDeviceCapabilities(supabase, opts.userId)]);
 		if (ownMachineTakes(machines, { userId: opts.userId, tool: opts.tool, args }, "", Date.now())) return false;
 		return !devices.some((caps) => caps?.headless !== true);
 	} catch {
@@ -1630,7 +1630,7 @@ async function browserIndexRoute(
 	if (typeof opts.args?.instanceId === "string" && opts.args.instanceId.trim()) return null;
 	const [devices, machines, preference, free] = await Promise.all([
 		onlineDeviceCapabilities(supabase, opts.userId),
-		loadMachines(supabase),
+		loadMachinesFor(supabase, opts.userId),
 		browserAiPreferenceField(supabase, opts.userId, "indexInBrowser"),
 		lacksCloudCompute(opts.userId, opts.args),
 	]);
@@ -1711,7 +1711,7 @@ async function browserLanguageRoute(
 	const tabPick = opts.args?.[RUN_ON_ARG] === "tab";
 	const [devices, machines, preference, ownKey] = await Promise.all([
 		onlineDeviceCapabilities(supabase, opts.userId),
-		loadMachines(supabase),
+		loadMachinesFor(supabase, opts.userId),
 		tabPick ? Promise.resolve("browser-first" as const) : languagePreference(supabase, opts.userId),
 		// A HighLevel workflow's job has nobody at a tab; a failed read is "no key", as before keys existed.
 		hasWorkflowKeyArg(opts.args ?? {}) ? Promise.resolve(false) : ownKeyAnswersTool(supabase, opts.userId, opts.tool).catch(() => false),
@@ -1765,7 +1765,7 @@ async function applyImageProviderRule(
 	// The user's own linked GPU machine runs it on any plan, with no credit spent.
 	const now = Date.now();
 	const ownMachine = ownMachineTakes(
-		await loadMachines(supabase),
+		await loadMachinesFor(supabase, opts.userId),
 		{ userId: opts.userId, tool: opts.tool, args: opts.args },
 		"",
 		now,
@@ -2079,7 +2079,7 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		// yet: it says so, and nothing runs on the site's backend. A row with no choice goes to the
 		// site here, as before: the question is asked in the editor, where someone can answer it.
 		if (whenDownFor(genKind, pref) === "wait" && opts.args?.__cloudGpu !== true && opts.args?.[RUN_ON_ARG] === undefined) {
-			const down = ownMachinesDown(await loadMachines(supabase), { userId: opts.userId, tool: opts.tool, args: opts.args }, Date.now());
+			const down = ownMachinesDown(await loadMachinesFor(supabase, opts.userId), { userId: opts.userId, tool: opts.tool, args: opts.args }, Date.now());
 			if (down) throw new McpToolError(runnersWaitMessage(down), 503);
 		}
 	}
@@ -2107,7 +2107,7 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	const machineOff = machinePickOff(opts.args?.[RUN_ON_ARG]);
 	if (
 		machineOff &&
-		!ownMachineTakes(await loadMachines(supabase), { userId: opts.userId, tool: opts.tool, args: opts.args }, "", Date.now())
+		!ownMachineTakes(await loadMachinesFor(supabase, opts.userId), { userId: opts.userId, tool: opts.tool, args: opts.args }, "", Date.now())
 	) {
 		throw new McpToolError(machineOff, 503);
 	}
@@ -2131,7 +2131,7 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	// runners (lib/mcp/run-on-arg.ts): those take it from a tab or their machine, or nothing does.
 	const interviewPick = opts.args?.[RUN_ON_ARG];
 	if (opts.tool === "editor_interview" && (interviewPick === undefined || interviewPick === "cloud")) {
-		const machines = await loadMachines(supabase);
+		const machines = await loadMachinesFor(supabase, opts.userId);
 		const comfy = liveInterviewComfyBox(machines);
 		if (!comfy) {
 			throw new McpToolError(
@@ -2200,8 +2200,8 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	} else if (needsLanguageBox) {
 		// Clip ideas and social copy have no local model. Left unpinned, so
 		// whichever 9B editor polls next takes them and runs them in the person's
-		// page there; with none up, the job waits. An account's own AI key goes
-		// with the job as a one-job pass:
+		// page there; with none up, the job waits, and where none can come it is
+		// refused. An account's own AI key goes with the job as a one-job pass:
 		// no prompt is answered here.
 		if (isQwen38TextTool(opts.tool)) {
 			const args: Record<string, unknown> = { ...opts.args };
@@ -2218,12 +2218,14 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 					idleTimeoutMs: Math.max(opts.idleTimeoutMs ?? 0, 30 * 60_000),
 					hardCapMs: Math.max(opts.hardCapMs ?? 0, 3 * 60 * 60_000),
 				};
+			} else if (await nothingCanWrite(supabase, opts.userId, opts.tool, args)) {
+				throw new McpToolError(noWriterMessage(opts.tool), 503);
 			}
 			await nudgeWorkerOnline(opts);
 			return enqueueForWorker(supabase, opts, "browser-editor-9b");
 		}
 		if (isBrowserEditorTool(opts.tool)) {
-			const editor = readyBrowserEditor(await loadMachines(supabase), Date.now());
+			const editor = readyBrowserEditor(await loadMachinesFor(supabase, opts.userId), Date.now());
 			if (editor) {
 				opts = {
 					...opts,

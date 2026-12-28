@@ -18,6 +18,8 @@ export interface AccountUploadResult {
 	ghl?: { mediaId: string; locationId: string };
 	/** Set when the file fell back to Supabase. */
 	supabase?: { bucket: string; path: string };
+	/** The id My Files lists the file by, from a store that names one (a folder of the person's own: its key, path or id). */
+	fileId?: string;
 	/** Set when it was saved somewhere other than the usual store, for the person to be told ("Your storage is full — saved to … instead."). */
 	fallbackMessage?: string;
 }

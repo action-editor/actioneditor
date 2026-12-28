@@ -16,10 +16,11 @@
 
 import { postKindOf } from "./post-kind";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { pipelineRulesFromSettings } from "@/lib/clip/copy-context";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { loadPostingAccounts, type PostingAccount, rememberExternalAccountId } from "./accounts";
 import { postingContext } from "./connections";
-import { CANCELLABLE_STATUSES, receiptIsPosted } from "./idempotency";
+import { CANCELLABLE_STATUSES, LIVE_STATUSES, receiptIsPosted } from "./idempotency";
 import { loadPublishSettings, type PublishSettings } from "./pipeline-settings";
 import { ALL_PUBLISHERS, publisherFor as registryPublisherFor } from "./publishers";
 import { allHaveClip, itemReceipts, markReceipt, nextQueueReceiptKey, openReceipt, type ReceiptRow, settleReceipt } from "./receipts";
@@ -32,13 +33,11 @@ import {
 	publisherSchedules,
 	publisherSupports,
 } from "./types";
-import type { RequiredTextRule } from "@/lib/posting/required-text-rules";
 
-/** What a test swaps: the database, the publishers present, and where a clip's required text and its accounts' settings come from. */
+/** What a test swaps: the database, the publishers present, and where the pipeline's posting settings come from. */
 export interface PostingDeps {
 	supabase?: SupabaseClient;
 	publishers?: readonly Publisher[];
-	loadRules?: (supabase: SupabaseClient, item: Record<string, unknown>) => Promise<readonly RequiredTextRule[]>;
 	loadSettings?: (supabase: SupabaseClient, item: { pipeline_id?: string | null }) => Promise<PublishSettings | null>;
 }
 
@@ -210,6 +209,36 @@ export async function cancelReceipt(
 	return (await markReceipt(supabase, receipt.id, { status: "cancelled" })) ? "cancelled" : "live";
 }
 
+/** What became of a clip's posts. `heldBy` names the services that kept one (empty when the history could not be read). */
+export interface CancelledPosts {
+	cancelled: number;
+	failed: number;
+	heldBy: string[];
+	/** The accounts a post was waiting for and no longer is. */
+	takenBack: string[];
+	/** The posts that may still go out. */
+	held: HeldPost[];
+}
+
+export interface HeldPost {
+	/** Null: its account was removed since, or the history could not be read. */
+	connectionId: string | null;
+	platform: string;
+	label: string;
+	scheduledFor: string | null;
+}
+
+/** Whether an account may still have a post of this clip out there: it must not get another. */
+export function mayHavePost({ held, takenBack }: Pick<CancelledPosts, "held" | "takenBack">, accountId: string): boolean {
+	return held.some((post) => post.connectionId === accountId || (!post.connectionId && !takenBack.includes(accountId)));
+}
+
+/** What a clip says of a post that stays, beside what became of its other accounts. */
+export function heldPostResult(post: HeldPost): AccountPostResult {
+	const error = `${post.label} did not take the earlier post back, so that one may still go out at its time.`;
+	return { accountId: post.connectionId ?? "", platform: post.platform, ok: false, error };
+}
+
 /** Cancel a queue item's open posts without touching the queue row. */
 async function cancelItemReceipts(
 	supabase: SupabaseClient,
@@ -217,18 +246,30 @@ async function cancelItemReceipts(
 	userId: string,
 	deps: PostingDeps,
 	ctx: PublisherContext,
-): Promise<{ cancelled: number; failed: number }> {
+): Promise<CancelledPosts> {
 	let rows: ReceiptRow[];
 	try {
 		rows = await itemReceipts(supabase, queueId, userId, CANCELLABLE_STATUSES);
 	} catch {
 		// Could not read the history: say so, so nothing is posted again blind.
-		return { cancelled: 0, failed: 1 };
+		return { cancelled: 0, failed: 1, heldBy: [], takenBack: [], held: [{ connectionId: null, platform: "", label: "The posting service", scheduledFor: null }] };
 	}
-	const outcomes: CancelOutcome[] = [];
-	for (const row of rows) outcomes.push(await cancelReceipt(supabase, row, ctx, deps));
-	const count = (outcome: CancelOutcome) => outcomes.filter((o) => o === outcome).length;
-	return { cancelled: count("cancelled"), failed: count("live") };
+	let cancelled = 0;
+	const held: HeldPost[] = [];
+	const takenBack = new Set<string>();
+	for (const row of rows) {
+		const outcome = await cancelReceipt(supabase, row, ctx, deps);
+		if (outcome === "cancelled") {
+			cancelled++;
+			if (row.connectionId && (row.externalPostId || row.externalRequestId) && LIVE_STATUSES.includes(row.status)) takenBack.add(row.connectionId);
+		}
+		if (outcome === "live") {
+			const label = publisherIn(deps, row.publisher)?.label ?? row.publisher;
+			held.push({ connectionId: row.connectionId, platform: row.platform ?? "", label, scheduledFor: row.scheduledFor });
+		}
+	}
+	for (const { connectionId } of held) if (connectionId) takenBack.delete(connectionId);
+	return { cancelled, failed: held.length, heldBy: [...new Set(held.map((post) => post.label))], takenBack: [...takenBack], held };
 }
 
 /**
@@ -241,11 +282,12 @@ export async function cancelQueueItemPosts(
 	pipelineQueueItemId: string,
 	userId: string,
 	supabaseOrDeps?: SupabaseClient | PostingDeps,
-): Promise<{ cancelled: number; failed: number }> {
+): Promise<CancelledPosts> {
 	const deps = asDeps(supabaseOrDeps);
 	const supabase = deps.supabase ?? getServiceSupabase();
-	const { cancelled, failed } = await cancelItemReceipts(supabase, pipelineQueueItemId, userId, deps, postingContext(supabase, userId));
-	if (cancelled === 0 && failed === 0) return { cancelled, failed };
+	const posts = await cancelItemReceipts(supabase, pipelineQueueItemId, userId, deps, postingContext(supabase, userId));
+	const { cancelled, failed } = posts;
+	if (cancelled === 0 && failed === 0) return posts;
 
 	// Keep the queue pointers when a cancel failed: those posts are still live.
 	if (failed === 0) {
@@ -255,7 +297,20 @@ export async function cancelQueueItemPosts(
 			.eq("id", pipelineQueueItemId);
 	}
 	console.log(`[posting] Cancel for ${pipelineQueueItemId}: ${cancelled} cancelled, ${failed} failed`);
-	return { cancelled, failed };
+	return posts;
+}
+
+/** A clip that stays because of a post nobody could take back names only the accounts that still have one. */
+export async function leaveOutTakenBack(supabase: SupabaseClient, queueId: string, userId: string, takenBack: readonly string[]): Promise<void> {
+	if (takenBack.length === 0) return;
+	const { data: row } = await supabase.from("pipeline_queue").select("selected_account_ids").eq("id", queueId).eq("user_id", userId).maybeSingle();
+	const ids = (row?.selected_account_ids as string[] | null) ?? [];
+	const { error } = await supabase
+		.from("pipeline_queue")
+		.update({ selected_account_ids: ids.filter((id) => !takenBack.includes(id)), updated_at: new Date().toISOString() })
+		.eq("id", queueId)
+		.eq("user_id", userId);
+	if (error) console.error(`[posting] ${queueId} still names accounts whose post was taken back:`, error.message);
 }
 
 // ─── Reschedule ──────────────────────────────────────────────────────────────
@@ -316,6 +371,12 @@ interface Created {
 	receiptId: string;
 }
 
+/** The time a clip shows for the posts it still has out there: the first of them to go. */
+function timeOf(posts: ReadonlyArray<Pick<HeldPost, "scheduledFor">>): { scheduled_for?: string } {
+	const [first] = posts.flatMap((post) => post.scheduledFor ?? []).sort((a, b) => Date.parse(a) - Date.parse(b));
+	return first ? { scheduled_for: first } : {};
+}
+
 /**
  * When a queue item is scheduled, hand each account's post to its publisher
  * at once with the time set. One call per account, so each destination gets
@@ -356,40 +417,44 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 	};
 
 	try {
-		// What the pipeline says about these accounts (privacy, post type). Read before
-		// an existing post is taken down: without it nothing is sent.
+		/** The posts that are out there stay as they are: the clip says why, and shows their time, not the one asked for. */
+		const keepSchedule = async (why: string, posts: Array<Pick<HeldPost, "scheduledFor">>): Promise<ScheduleResult> => {
+			const error = `${why} The previous schedule is still in place.`;
+			await supabase.from("pipeline_queue").update({ ...timeOf(posts), error, updated_at: new Date().toISOString() }).eq("id", item.id);
+			return result({ receiptId: null, error, item: await readQueueSnapshot(supabase, item.id) });
+		};
+
+		// What the pipeline says about these accounts (privacy, post type), what every post must say, and
+		// the accounts themselves. Read before an existing post is taken down: without them nothing is sent.
 		let publishSettings: PublishSettings | null;
+		let loaded: Awaited<ReturnType<typeof loadPostingAccounts>>;
 		try {
 			publishSettings = await (deps.loadSettings ?? loadPublishSettings)(supabase, item);
+			loaded = await loadPostingAccounts(supabase, item.user_id, accountIds);
+			if (loaded.error) throw new Error(`The clip's accounts could not be read, so nothing was sent (${loaded.error}).`);
 		} catch (err) {
-			const live = await itemReceipts(supabase, item.id, item.user_id, CANCELLABLE_STATUSES).then((rows) => rows.length > 0, () => true);
-			if (!live) throw err;
-			const error = `${err instanceof Error ? err.message : "Unknown sync error"} The previous schedule is still in place.`;
-			await supabase.from("pipeline_queue").update({ error, updated_at: new Date().toISOString() }).eq("id", item.id);
-			return result({ receiptId: null, error, item: await readQueueSnapshot(supabase, item.id) });
+			const live = await itemReceipts(supabase, item.id, item.user_id, LIVE_STATUSES).catch(() => null);
+			if (live?.length === 0) throw err;
+			return await keepSchedule(err instanceof Error ? err.message : "Unknown sync error", live ?? []);
 		}
 
-		// Cancel the item's existing posts before creating new ones. A failed
-		// cancel leaves that post live and aborts, so a second copy is not made.
+		// Cancel the item's existing posts before creating new ones. An account whose post could not be
+		// taken back keeps that one and gets no second copy; the others get their new post.
 		// The queue row is left alone here: it is written once, at the end, against the snapshot.
-		const cancelledFirst = await cancelItemReceipts(supabase, item.id, item.user_id, deps, ctx);
-		if (cancelledFirst.failed > 0) {
-			const error =
-				"Could not cancel the existing post, so a replacement was not created. The previous schedule is still in place.";
-			await supabase.from("pipeline_queue").update({ error, updated_at: new Date().toISOString() }).eq("id", item.id);
-			return result({ receiptId: null, error, item: await readQueueSnapshot(supabase, item.id) });
-		}
+		const earlier = await cancelItemReceipts(supabase, item.id, item.user_id, deps, ctx);
+		const { held } = earlier;
+		const isHeld = (accountId: string) => mayHavePost(earlier, accountId);
+		const nothingReplaced = () => keepSchedule("Could not cancel the existing post, so a replacement was not created.", held);
+		if (held.length > 0 && accountIds.every(isHeld)) return await nothingReplaced();
 
-		const loaded = await loadPostingAccounts(supabase, item.user_id, accountIds);
-		if (loaded.error || loaded.accounts.length === 0) {
-			return result({ receiptId: null, error: loaded.error || "No connections found" });
-		}
+		if (loaded.accounts.length === 0) return result({ receiptId: null, error: "No connections found" });
 
 		// Accounts something here can post to: the publisher is present and takes the platform.
 		const postable = loaded.accounts.filter((account) => {
 			const publisher = publisherIn(deps, account.publisher);
 			return !!publisher && publisherSupports(publisher, normalizePlatform(account.platform), postKindOf(item));
 		});
+		if (postable.length === 0 && held.length > 0) return await nothingReplaced();
 		if (postable.length === 0) {
 			await supabase
 				.from("pipeline_queue")
@@ -397,6 +462,8 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 					status: "approved",
 					scheduled_for: null,
 					error: null,
+					ghl_scheduled_post_id: null,
+					ghl_post_id: null,
 					post_result: { skipped: "no auto-post platform" },
 					updated_at: new Date().toISOString(),
 				})
@@ -421,6 +488,7 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 				item: await readQueueSnapshot(supabase, item.id),
 			});
 		}
+		if (missing.every((account) => isHeld(account.connectionId))) return await nothingReplaced();
 
 		if (loaded.accounts.length < accountIds.length) {
 			// Ids left behind by old mock data are dropped; anything else is logged.
@@ -442,18 +510,16 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 		const meta = (item.social_meta || {}) as Record<string, unknown>;
 		const platformSettings = (meta.platform_settings || {}) as Record<string, Record<string, unknown>>;
 		const perAccountOverrides = (meta.per_account || {}) as Record<string, AccountOverride>;
-		// The clip's required text (the pipeline's rules).
-		const loadRules = deps.loadRules ?? (await import("@/lib/clip/copy-context-db")).loadRulesForQueueItem;
-		const requiredTextRules = await loadRules(supabase, item as unknown as Record<string, unknown>);
+		const requiredTextRules = pipelineRulesFromSettings(publishSettings);
 
 		let firstReceiptId: string | null = null;
 		let firstPostId: string | undefined;
 		let anyPostedImmediately = false;
-		const allResults: AccountPostResult[] = [];
+		const allResults: AccountPostResult[] = held.map(heldPostResult);
 
 		for (const account of missing) {
 			const publisher = publisherIn(deps, account.publisher);
-			if (!publisher) continue;
+			if (!publisher || isHeld(account.connectionId)) continue;
 			const fail = (error: string) =>
 				allResults.push({ accountId: account.connectionId, platform: account.platform, publisher: publisher.id, ok: false, error });
 
@@ -531,7 +597,7 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 
 		const failureText = allResults
 			.filter((r) => !r.ok)
-			.map((r) => `${r.platform}: ${r.error}`)
+			.map((r) => (r.platform ? `${r.platform}: ${r.error}` : r.error))
 			.join("; ");
 		const totalFailure = allResults.length === 0 || succeeded === 0;
 		const partial = succeeded > 0 && failed > 0;
@@ -541,7 +607,10 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 			updated_at: new Date().toISOString(),
 			post_result: { results: allResults },
 		};
-		if (totalFailure) {
+		if (totalFailure && held.length > 0) {
+			// The post that is still out there is all the clip has: it shows that one's time.
+			Object.assign(pqUpdate, timeOf(held), { error: failureText });
+		} else if (totalFailure) {
 			// No publisher accepted the post. A pinned time would not publish.
 			pqUpdate.status = "approved";
 			pqUpdate.scheduled_for = null;

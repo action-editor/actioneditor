@@ -98,7 +98,7 @@
 		"noRenderMachine": "No render machine is available right now. Pick a size tagged Faster Generation to render it here instead.",
 		"fetching": "Fetching the finished video...",
 		"fileUnreadable": "The render finished but the file could not be read",
-		"reasonDowngraded": "the render machine's encoder failed at the larger size, so it was stepped down",
+		"reasonDowngraded": "the larger size was too much for the render machine, so it was stepped down",
 		"reasonFrameRate": "a render machine writes the project's frame rate ({fps} fps)",
 		"pickDestination": "Pick where to save it under Upload to",
 		"initializing": "Initializing...",

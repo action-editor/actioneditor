@@ -7,9 +7,10 @@ import type {
 	Clip,
 	EasingType,
 	ShapeStyle,
+	ShapeType,
 	Subtitle,
 } from "@actioneditor/core";
-import { SPEED_MAX, SPEED_MIN } from "@actioneditor/core";
+import { DEFAULT_SHAPE_STYLE, SPEED_MAX, SPEED_MIN } from "@actioneditor/core";
 import { normalizeMergeKey } from "@/lib/bulk-generate/merge-keys";
 import { isDefaultClipTiming, normalizeClipTiming } from "@/lib/clip/timing";
 import { dimensionsFor, resolveVideoFormat } from "@/lib/mcp/video-format";
@@ -77,7 +78,7 @@ export async function editorAddShape(args: Record<string, unknown>) {
 				`No shape clip "${clipId}". editor_add_shape restyle only applies to shapes; use editor_set_text for text and editor_set_props for position and scale.`,
 			);
 		}
-		const style = shapeStyleFromArgs(args, existing.style);
+		const style = shapeStyleFromArgs(args, existing.shapeType, existing.style);
 		const updated = s().updateShapeStyle(clipId, style);
 		if (!updated) throw new Error("restyle failed");
 		return {
@@ -141,7 +142,7 @@ export async function editorAddShape(args: Record<string, unknown>) {
 		start,
 		shape,
 		duration,
-		shapeStyleFromArgs(args),
+		shapeStyleFromArgs(args, shape),
 	);
 	if (!clip) {
 		throw new Error(
@@ -175,14 +176,22 @@ export async function editorAddShape(args: Record<string, unknown>) {
 	};
 }
 
-/** A partial ShapeStyle from `fill`/`stroke`/`strokeWidth`/`cornerRadius` args. */
+/**
+ * A partial ShapeStyle from `fill`/`stroke`/`strokeWidth`/`cornerRadius` args, for a new shape or, over
+ * `base`, for one that is there.
+ *
+ * A new shape that names no outline says so: the engine would draw the thin blue one a person's new shape
+ * has. A line, and a shape without a fill, keep one, since there is nothing else to see of them.
+ */
 function shapeStyleFromArgs(
 	args: Record<string, unknown>,
+	shape: ShapeType,
 	base?: ShapeStyle,
 ): Partial<ShapeStyle> {
 	const style: Record<string, unknown> = {};
 	const fill = str(args.fill);
-	if (fill === "none" || fill === "transparent") {
+	const noFill = fill === "none" || fill === "transparent";
+	if (noFill) {
 		style.fill = { type: "none", opacity: 1 };
 	} else if (fill) {
 		style.fill = {
@@ -192,17 +201,24 @@ function shapeStyleFromArgs(
 			opacity: 1,
 		};
 	}
-	const stroke = str(args.stroke);
+	// A fill has no area to show in a line, so its colour is the line's.
+	const stroke = str(args.stroke) || (shape === "line" && !noFill ? fill : "");
 	const hasStrokeWidth = typeof args.strokeWidth === "number";
-	if (stroke || hasStrokeWidth) {
+	const now = base?.stroke;
+	const lastSeen = noFill && !now?.width;
+	if (stroke || hasStrokeWidth || lastSeen) {
+		// "transparent" is how a shape saved without an outline is opened again.
+		const own = lastSeen ? base?.fill.color : now?.color === "transparent" ? undefined : now?.color;
 		style.stroke = {
-			...(base?.stroke ?? {}),
-			color: stroke || base?.stroke?.color || "transparent",
+			...now,
+			color: stroke || own || DEFAULT_SHAPE_STYLE.stroke.color,
 			width: hasStrokeWidth
 				? Math.max(0, num(args.strokeWidth, 0))
-				: (base?.stroke?.width ?? 0),
+				: now?.width || DEFAULT_SHAPE_STYLE.stroke.width,
 			opacity: 1,
 		};
+	} else if (!base && shape !== "line") {
+		style.stroke = { width: 0 };
 	}
 	if (typeof args.cornerRadius === "number") {
 		style.cornerRadius = Math.max(0, args.cornerRadius);

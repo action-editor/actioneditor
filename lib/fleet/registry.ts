@@ -35,6 +35,7 @@ import {
 
 import { isOwnCloudProvider } from "./own-cloud-hosts";
 import { heldLanesOf } from "./lane-holds";
+import { machineMayServeUser } from "./machine-owner";
 import { withSpaceBorrowers } from "./shared-space";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
@@ -278,6 +279,17 @@ export async function loadMachines(
 		machines.push(synthetic);
 	}
 	return machines;
+}
+
+/**
+ * The machines that may run this person's work: the install's shared ones and their own. Another
+ * person's machine never takes it (machine-owner.ts), so "is one up for this job?" must not count
+ * it: the job then waited for a machine that would never come, past the person's own open tab.
+ * A Space somebody shared with them is left out as well: it takes only what is held for it
+ * (own-cloud.ts holdForOwnCloud), and that is decided there.
+ */
+export async function loadMachinesFor(supabase: ServiceClient, userId: string): Promise<MachineView[]> {
+	return (await loadMachines(supabase)).filter((m) => machineMayServeUser(m, userId));
 }
 
 export function listReadyMachinesFrom(

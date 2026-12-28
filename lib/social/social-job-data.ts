@@ -13,13 +13,12 @@ import { normalizeBulkGenerate } from "@/lib/bulk-generate/types";
 import { loadClipCopyContext, loadSpanTranscript, readableSpans } from "@/lib/clip/copy-context-db";
 import { nextStepAfterGenerateSocialMeta } from "@/lib/mcp/workflow";
 import { getPipelineMembership } from "@/lib/pipeline/access";
-import { claimStrengthDirectiveFromAgent } from "@/lib/pipeline/agent/claim-strength";
 import { silentGrounding } from "@/lib/pipeline/agent/silent-copy";
 import { socialCopyHintsFromAgent } from "@/lib/pipeline/agent/social-copy-context";
-import { formatBrandGuideForCopy } from "@/lib/pipeline/brand-guide";
 import { withAiCopy } from "@/lib/posting/copy";
 import { chooseCopyGrounding, substantive } from "@/lib/social/copy-text";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
+import { pipelineWriting } from "@/lib/social/pipeline-writing";
 import { sourceSpansOf } from "@/lib/social/visual-block";
 import { loadVisualBlockFromDb } from "@/lib/social/visual-block-db";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
@@ -96,29 +95,13 @@ export async function prepareSocialMetaJob(
 			: "");
 
 	const pipelineId = String(item.pipeline_id ?? "");
-	let aiSettings: GenerateSocialMetaOptions["aiSettings"];
-	let agentRaw: unknown;
-	let brandCopy = "";
 	const kit = pipelineId ? await loadPipelineSourceKit(supabase, pipelineId) : null;
-	if (kit) {
-		const gs = kit.generationSettings;
-		agentRaw = gs.agent;
-		aiSettings = gs.aiSettings as GenerateSocialMetaOptions["aiSettings"];
-		brandCopy = formatBrandGuideForCopy(kit.effectiveBrandGuide);
-	}
+	const writing = pipelineWriting(kit?.generationSettings);
 
 	// The clip's required-text rules and the span it was cut from (lib/clip/copy-context.ts).
 	const copyCtx = await loadClipCopyContext(supabase, item as Record<string, unknown>, kit);
 	const requiredTextRules: GenerateSocialMetaOptions["requiredTextRules"] = copyCtx.clip.rules;
-	const copyHints = socialCopyHintsFromAgent(agentRaw);
-	const agentCta =
-		copyHints.cta.source !== "default" || copyHints.cta.url
-			? {
-					line: copyHints.cta.line,
-					url: copyHints.cta.url,
-					source: copyHints.cta.source,
-				}
-			: undefined;
+	const ctaLine = socialCopyHintsFromAgent(kit?.generationSettings.agent).cta.line;
 
 	// Ground the copy in what the clip says. A silent or broken render ("you")
 	// falls back to the source transcript over the clip's span, then the words on
@@ -145,7 +128,7 @@ export async function prepareSocialMetaJob(
 			social,
 			shown: await textsOnVideo(supabase, userId, item as Record<string, unknown>).catch(() => []),
 			groups: kit ? normalizeBulkGenerate(kit.generationSettings.bulkGenerate as never).groups : undefined,
-			ctaLine: copyHints.cta.line,
+			ctaLine,
 		});
 	}
 	const transcript = grounding.text;
@@ -160,11 +143,8 @@ export async function prepareSocialMetaJob(
 		grounding: { basis: grounding.basis, lowConfidence: grounding.lowConfidence, note: grounding.note },
 		suggestedPlatform: (item.suggested_platform as string) || undefined,
 		targetPlatforms: platforms,
-		aiSettings,
+		...writing,
 		requiredTextRules,
-		agentCta,
-		brandCopy: brandCopy || undefined,
-		claimTone: claimStrengthDirectiveFromAgent(agentRaw) || undefined,
 	};
 	return { queueItemId, platforms, item: item as Record<string, unknown>, grounding, options };
 }

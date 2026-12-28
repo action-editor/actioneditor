@@ -8,8 +8,11 @@ import { createRoot } from "react-dom/client";
 import { IntlProvider } from "use-intl";
 import { getMotionTrackingEngine, pictureToCanvas, type CanvasFit, type Transform } from "@actioneditor/core";
 import { waitForEditorReady } from "../../lib/editor/automation";
+import { withVideoSize } from "../../lib/media/measure-video-size";
 import editorPanelsA from "../../lib/i18n/messages/en/editorPanelsA.json";
 import inspectorSections from "../../lib/i18n/messages/en/inspectorSections.json";
+import { applyCanvasEdit, beginCanvasEdit, getMotionPath, setMotionPathPoints } from "../../packages/actioneditor-editor/bridges/motion-path-bridge";
+import { getMotionTrackingBridge } from "../../packages/actioneditor-editor/bridges/motion-tracking-bridge";
 import { applyMotionToClip, inPlaceOptions, setProjectLook } from "../../packages/actioneditor-editor/editor/motion/apply-motion";
 import { findEditorClip } from "../../packages/actioneditor-editor/editor/motion/editor-clips";
 import { MotionTrackingSection } from "../../packages/actioneditor-editor/editor/inspector/MotionTrackingSection";
@@ -137,9 +140,53 @@ async function lands(transform: Partial<Transform>, canvasFit: CanvasFit, source
 	const { x, y } = pictureToCanvas(full, { width: source[0], height: source[1] }, { width: canvas[0], height: canvas[1] }, canvasFit, point);
 	return {
 		mapped: { x, y },
-		exported: drawn((ctx) => engine.drawFrameToContext(ctx, frame, full, 1, ...canvas, undefined, undefined, undefined, canvasFit)),
+		exported: drawn((ctx) => engine.drawFrameToContext(ctx, frame, full, 1, ...canvas, canvasFit)),
 		previewed: drawn((ctx) => drawFrameWithTransform(ctx, frame, full as never, ...canvas, canvasFit)),
 	};
+}
+
+/** Move a clip by canvas pixels, or make it larger, the way a drag on the preview does with the playhead at a second. */
+function drag(clipId: string, by: { x?: number; y?: number; size?: number }, time: number) {
+	const info = findEditorClip(clipId);
+	const video = useEngineStore.getState().getVideoEngine();
+	const s = store();
+	const clip = s.project.timeline.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId) ?? s.getTextClip(clipId) ?? s.getShapeClip(clipId);
+	if (!info || !video || !clip) return;
+	const unit = info.kind === "media" ? { x: 1, y: 1 } : { x: s.project.settings.width, y: s.project.settings.height };
+	const { position, scale } = video.createClipRenderInfo(clip as never, time).transform;
+	const from = { x: position.x, y: position.y, scaleX: scale.x, scaleY: scale.y };
+	const edit = beginCanvasEdit(clipId);
+	s.actionHistory.beginGroup("Move or resize");
+	// The pointer moves twice.
+	for (const part of [0.5, 1]) {
+		const size = 1 + ((by.size ?? 1) - 1) * part;
+		const next = {
+			...(by.x || by.y ? { position: { x: from.x + ((by.x ?? 0) * part) / unit.x, y: from.y + ((by.y ?? 0) * part) / unit.y } } : {}),
+			...(by.size ? { scale: { x: from.scaleX * size, y: from.scaleY * size } } : {}),
+		};
+		const rest = edit ? applyCanvasEdit(clipId, edit, from, next) : next;
+		if (!rest) continue;
+		if (info.kind === "text") s.updateTextTransform(clipId, rest as never);
+		else if (info.kind === "media") s.updateClipTransform(clipId, rest as never);
+		else s.updateShapeTransform(clipId, rest as never);
+	}
+	s.actionHistory.endGroup();
+}
+
+/** Open the project as one saved before its tracks said what they were measured on, with the video's file still to be read. */
+async function reopenOlder() {
+	const project = structuredClone(store().getFullProject());
+	const { width, height } = project.settings;
+	for (const track of project.motionTracking?.tracks ?? []) delete (track as { source?: unknown }).source;
+	const items = project.mediaLibrary.items.map((m) => ({ ...m, metadata: { ...m.metadata, width, height, sizeAssumed: true } }));
+	await store().loadProject({ ...project, mediaLibrary: { ...project.mediaLibrary, items } } as never);
+}
+
+/** The video's file has been read. */
+function readFile() {
+	const { project } = store();
+	const items = project.mediaLibrary.items.map((m) => withVideoSize(m, { width: 1920, height: 1080 }));
+	useProjectStore.setState({ project: { ...project, mediaLibrary: { ...project.mediaLibrary, items } } });
 }
 
 /** The Inspector's Motion Tracking section, for the footage. */
@@ -151,9 +198,20 @@ function inspect() {
 	);
 }
 
+/** The tracking runs a person starts, instead of running them. */
+const runs: Array<{ region: unknown; algorithm?: string }> = [];
+function recordRuns() {
+	getMotionTrackingBridge().trackClip = async (_clipId, region, options) => {
+		runs.push({ region, algorithm: options?.algorithm });
+		return null as never;
+	};
+}
+
 const api = {
 	open,
 	inspect,
+	recordRuns,
+	runs: () => runs,
 	add,
 	drawnAt,
 	lands,
@@ -161,6 +219,31 @@ const api = {
 	motion: (clipId: string, motion: Record<string, string>) => applyMotionToClip(clipId, motion, inPlaceOptions(clipId, Object.keys(motion))),
 	look: (look: "clean" | "punchy" | "cinematic") => setProjectLook(look),
 	undo: () => store().undo(),
+	redo: () => store().redo(),
+	canvas: (width: number, height: number) => store().updateSettings({ width, height }),
+	/** Crop, zoom, move or fit the footage. */
+	frame: (transform: Partial<Transform>) => store().updateClipTransform(footageId, transform),
+	/** The footage's own animation: seconds from its start, a property and its value. */
+	animate: (keys: Array<[number, string, number]>) =>
+		store().updateClipKeyframes(footageId, keys.map(([time, property, value]) => ({ id: `${property}@${time}`, time, property, value, easing: "linear" }) as never)),
+	cut: (time: number) => store().splitClip(footageId, time),
+	/** Trim seconds off the footage's start with its left handle: what is on screen at a moment stays. */
+	trimStart: async (seconds: number) => {
+		const clip = findEditorClip(footageId);
+		await store().trimClip(footageId, seconds, clip?.duration);
+		await store().moveClip(footageId, (clip?.startTime ?? 0) + seconds);
+	},
+	drag,
+	/** Draw the clip's path anew by hand: every point of it a little lower. */
+	drawPath: (clipId: string) => setMotionPathPoints(clipId, (getMotionPath(clipId)?.points ?? []).map((p) => ({ ...p, y: p.y + 0.1 }))),
+	volume: (volume: number) => store().setClipVolume(footageId, volume),
+	reopenOlder,
+	readFile,
+	/** Save and open again. */
+	reopen: () => store().loadProject(structuredClone(store().getFullProject())),
+	frameOf: (clipId: string) => store().project.motion?.clips[clipId]?.frameClipId ?? "",
+	/** A clip's keyframes, as they would be saved. */
+	keysOf: (clipId: string) => JSON.stringify((store().getTextClip(clipId) ?? store().getShapeClip(clipId))?.keyframes),
 	footage: () => footageId,
 };
 

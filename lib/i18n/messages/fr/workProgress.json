@@ -134,6 +134,7 @@
 		"gpu_image": "Générer une image sur votre GPU"
 	},
 	"errors": {
-		"queueItemNotFound": "Élément de file d’attente introuvable"
+		"queueItemNotFound": "Élément de file d’attente introuvable",
+		"nothingCanWrite": "Rien de ce qui peut écrire ce texte n’est allumé. Ouvrez Action Editor dans un onglet de navigateur sur un ordinateur, avec votre clé IA ou un modèle d’écriture chargé, ou connectez une machine à vous (Paramètres → Mon GPU), puis relancez."
 	}
 }

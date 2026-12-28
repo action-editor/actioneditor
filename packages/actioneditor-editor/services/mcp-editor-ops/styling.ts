@@ -682,11 +682,16 @@ export async function editorSetCrop(
 		return editorAutoReframe(store, clipId, args, report);
 	}
 
+	// An edge the call does not name stays where it is; a clip with no crop shows its whole frame.
+	const now = store
+		.getState()
+		.project.timeline.tracks.flatMap((t) => t.clips)
+		.find((c) => c.id === clipId)?.transform.crop;
 	const crop = {
-		x: clamp01(args.x, 0),
-		y: clamp01(args.y, 0),
-		width: clamp01(args.width, 1),
-		height: clamp01(args.height, 1),
+		x: clamp01(args.x, now?.x ?? 0),
+		y: clamp01(args.y, now?.y ?? 0),
+		width: clamp01(args.width, now?.width ?? 1),
+		height: clamp01(args.height, now?.height ?? 1),
 	};
 	if (crop.width <= 0 || crop.height <= 0) {
 		throw new Error("crop width and height must be greater than 0");

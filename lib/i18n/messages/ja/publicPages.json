@@ -599,7 +599,7 @@
 		"remaining": "残り {left}/{max, plural, one {# ファイル} other {# ファイル}} · 残り {bytesLeft}/{bytesMax}",
 		"expires": "リンクの有効期限: {date}",
 		"chooseFiles": "ファイルを選択",
-		"chooseHint": "動画、音声、画像",
+		"chooseHint": "動画、音声、画像、ドキュメント",
 		"overBudget": "選択したファイルがこのリンクの上限を超えています。いくつか削除するか、新しいリンクを依頼してください。",
 		"uploading": "アップロード中…",
 		"upload": "アップロード",

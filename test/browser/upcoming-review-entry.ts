@@ -4,6 +4,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { IntlProvider } from "use-intl";
 import { type UpcomingData, UpcomingList } from "../../app/(workspace)/workspace/upcoming-list";
+import { primeOwnKeys } from "../../lib/browser-ai/own-key-route";
 import type { ReviewQueueItem } from "../../lib/clip/review-actions";
 import messages from "../../lib/i18n/messages/en";
 import { GeneratedVideoReview } from "../../packages/actioneditor-editor/editor/GeneratedVideoReview";
@@ -18,6 +19,7 @@ function show(element: React.ReactElement): () => void {
 }
 
 function mount(posts: unknown[]): void {
+	primeOwnKeys(); // as the workspace does when it opens
 	const data = { posts, wakes: [], calls: [], waiting: [], pausedAuto: [] } as unknown as UpcomingData;
 	show(React.createElement(UpcomingList, { data, loading: false, error: null, refresh: () => {} }));
 }

@@ -563,6 +563,7 @@ export async function startAvatarLooks(opts: {
 			supabase: opts.supabase,
 			userId: opts.userId,
 			avatarId: opts.avatarId,
+			pipelineId: opts.pipelineId,
 			limit: 8,
 			after: {
 				[LOOKS_THEN_ARG]: {

@@ -64,6 +64,11 @@ export interface CompletionOptions {
 	 * like `onDelta`: it does not cross to a worker or another tab.
 	 */
 	onWork?: () => void;
+	/**
+	 * The model stopped answering (wllama-backend.ts): `true` as it is loaded again, `false` as the
+	 * prompt is then asked once more. For what the caller shows meanwhile. A function, like `onDelta`.
+	 */
+	onReload?: (loading: boolean) => void;
 }
 
 /**

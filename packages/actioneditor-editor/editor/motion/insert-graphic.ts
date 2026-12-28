@@ -300,20 +300,23 @@ export function applyPieceExtras(piece: CompiledClip, clipId: string, W: number,
 		);
 		moveFrameAlong(clipId);
 	}
-	if (piece.zoomTo) {
-		const base = pixel ? 1 : info.transform.scale.x || 1;
-		const to = piece.zoomTo.scale * base;
-		const dx = (cx - piece.zoomTo.x) * (pixel ? W : 1) * (piece.zoomTo.scale - 1);
-		const dy = (cy - piece.zoomTo.y) * (pixel ? H : 1) * (piece.zoomTo.scale - 1);
+	// Zoomed by what it shows of the picture: a move takes the picture's box along, out of the frame round it.
+	// A plate for a picture still to come has nothing to zoom.
+	if (piece.zoomTo && pixel) {
+		const { x, y, scale } = piece.zoomTo;
+		const { crop = { x: 0, y: 0, width: 1, height: 1 } } = info.transform;
+		/** What is cut off in front of the point that stays put, which lies at this share of the box. */
+		const cutOff = (size: number, share: number) => size * (1 - 1 / scale) * Math.max(0, Math.min(1, share));
+		const zoom = (property: string, from: number, to: number) => [
+			{ time: 0, property, value: from, easing: "ease-in-out" },
+			{ time: piece.duration, property, value: to, easing: "ease-in-out" },
+		];
+		useProjectStore.getState().updateClipTransform(clipId, { crop });
 		add([
-			{ time: 0, property: "scale.x", value: base, easing: "ease-in-out" },
-			{ time: 0, property: "scale.y", value: base, easing: "ease-in-out" },
-			{ time: piece.duration, property: "scale.x", value: to, easing: "ease-in-out" },
-			{ time: piece.duration, property: "scale.y", value: to, easing: "ease-in-out" },
-			{ time: 0, property: "position.x", value: pixel ? 0 : cx, easing: "ease-in-out" },
-			{ time: 0, property: "position.y", value: pixel ? 0 : cy, easing: "ease-in-out" },
-			{ time: piece.duration, property: "position.x", value: pixel ? dx : cx + dx, easing: "ease-in-out" },
-			{ time: piece.duration, property: "position.y", value: pixel ? dy : cy + dy, easing: "ease-in-out" },
+			...zoom("crop.x", crop.x, crop.x + cutOff(crop.width, (x - piece.zone.x) / piece.zone.w)),
+			...zoom("crop.y", crop.y, crop.y + cutOff(crop.height, (y - piece.zone.y) / piece.zone.h)),
+			...zoom("crop.width", crop.width, crop.width / scale),
+			...zoom("crop.height", crop.height, crop.height / scale),
 		]);
 	}
 	// A picture that is uncovered is cut, not grown (applyPieceMasks). The plate standing in for one grows, as a bar does.

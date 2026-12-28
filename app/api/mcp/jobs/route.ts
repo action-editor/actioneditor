@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { waitUntil } from "@/lib/util/wait-until";
 import { cookies } from "@/src/web/request";
+import { workflowMachineOfRequest } from "@/lib/auth/workflow-machine-session";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import {
 	getDevicePresence,
@@ -45,7 +46,7 @@ import {
 import { visionBatchOf } from "@/lib/source/vision/batch";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { runUpkeepSoon } from "@/lib/fleet/upkeep";
-import { hasWorkflowMachineArg, hasWorkflowSaveArg, machineInWorkflowTarget, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowSaveArg, workflowJobAllowed } from "@/lib/fleet/workflow-stamp";
 
 /**
  * MCP relay jobs API (browser side of the relay bus).
@@ -72,6 +73,11 @@ async function getInternalUser() {
 	return readSessionCookie(raw);
 }
 
+/** The machine this page runs on, "" for a person's own tab. A workflow machine's session names it, whatever the page says. */
+function machineOfPage(request: AppRequest, said: unknown): string {
+	return workflowMachineOfRequest(request) ?? (typeof said === "string" ? said.trim() : "");
+}
+
 /** Index jobs per list poll that get their saved files read (each is one or two indexed reads). */
 const TAB_RESUME_PER_POLL = 4;
 
@@ -83,6 +89,10 @@ export async function GET(request: AppRequest) {
 
 	try {
 		const supabase = getServiceSupabase();
+		// Only what the claim below would give this page. The rest holds nothing back here either: a person's own
+		// render waiting its turn is no reason for a workflow's machine to wait with its step.
+		const onMachine = machineOfPage(request, request.nextUrl.searchParams.get("instanceId"));
+		const forThisPage = (items: JobQueueItem[]) => items.filter((j) => workflowJobAllowed({ instanceId: onMachine }, j.args, userId));
 		// A page the v2 claim takes (lib/mcp/page-claim-v2.ts): the list reads
 		// the lane columns, and each row says who may take it. Anyone else,
 		// and everyone while JOB_CLAIM_V2_FAMILIES is empty, gets today's list.
@@ -92,9 +102,9 @@ export async function GET(request: AppRequest) {
 		if (page) {
 			const queue = await loadPageJobQueue(supabase, userId);
 			columns = queue.columns;
-			claimable = pageClaimable(queue.items, queue.columns, Date.now());
+			claimable = pageClaimable(forThisPage(queue.items), queue.columns, Date.now());
 		} else {
-			const { items } = await loadLiveJobQueue(supabase, userId);
+			const items = forThisPage((await loadLiveJobQueue(supabase, userId)).items);
 			claimable = pendingClaimable(items, items);
 		}
 		// A box-routed vision job nobody claimed in two minutes is offered to
@@ -326,13 +336,10 @@ export async function POST(request: AppRequest) {
 	) {
 		return Response.json({ claimed: false, reason: "instance" }, { status: 200 });
 	}
-	// A HighLevel workflow's job: only a page on its scope's own machine. A pool's stamp carries no
-	// pin, so without this a page of one of our boxes open as the same user could take it. A stamp
-	// that does not verify lets no page in (lib/fleet/workflow-stamp.ts).
-	if (
-		hasWorkflowMachineArg(args) &&
-		!machineInWorkflowTarget(typeof body.instanceId === "string" ? body.instanceId.trim() : "", workflowMachineOf(args, userId))
-	) {
+	// A HighLevel workflow's job goes to a page on its scope's own machine only, and a page on such a
+	// machine gets nothing else: it is signed in as the person the step runs for, whose own jobs are not
+	// the agency's to run (lib/fleet/workflow-stamp.ts).
+	if (!workflowJobAllowed({ instanceId: machineOfPage(request, body.instanceId) }, args, userId)) {
 		return Response.json({ claimed: false, reason: "workflow-machine" }, { status: 200 });
 	}
 	// One transcription at a time per box Chrome (lib/mcp/box-transcribe-cap.ts).
@@ -584,6 +591,11 @@ export async function PATCH(request: AppRequest) {
 			.eq("id", body.jobId)
 			.eq("user_id", userId)
 			.maybeSingle();
+		// Everything saved below besides the job's own row goes where these arguments name.
+		if (job?.args && typeof job.args === "object") {
+			const { withOwnTargets } = await import("@/lib/mcp/job-targets");
+			job.args = await withOwnTargets(supabase, { id: String(body.jobId), userId, args: job.args as Record<string, unknown> });
+		}
 		if (job?.instance_id && job.tool) {
 			// A box's Chrome tab that finished a transcription or a narrated render takes back
 			// the `fail` an earlier job wrote there (lib/fleet/capability-outcome.ts).
@@ -646,7 +658,7 @@ export async function PATCH(request: AppRequest) {
 			});
 		}
 		// A scene a page made: its take gets the clip, as the worker PATCH gives it a box's.
-		if (job?.tool === "editor_animate_scene") await syncPageScene(supabase, userId, job, job.result ?? body.result, "done");
+		if (job?.tool === "editor_animate_scene") await syncPageScene(supabase, userId, { id: String(body.jobId), args: job.args }, job.result ?? body.result, "done");
 		// A vision index the tab ran (lib/mcp/index-route.ts): the same finish as
 		// the worker PATCH gives a box's result. Chunks were saved as they came
 		// through /api/source-vision/persist; a result without `chunked` carries
@@ -840,7 +852,7 @@ export async function PATCH(request: AppRequest) {
 				progress: job.progress,
 			});
 		}
-		if (job?.tool === "editor_animate_scene") await syncPageScene(supabase, userId, job, null, "error");
+		if (job?.tool === "editor_animate_scene") await syncPageScene(supabase, userId, { id: String(body.jobId), args: job.args }, null, "error");
 		if (job?.tool === "source_index_segments") {
 			const { markSegmentErrorIfRunning } = await import("@/lib/source/vision/segments");
 			const args = (job.args ?? {}) as Record<string, unknown>;
@@ -899,13 +911,13 @@ export async function PATCH(request: AppRequest) {
 async function syncPageScene(
 	supabase: ReturnType<typeof getServiceSupabase>,
 	userId: string,
-	job: { args?: unknown },
+	job: { id: string; args?: unknown },
 	result: unknown,
 	status: "done" | "error",
 ): Promise<void> {
 	try {
-		const { syncAiContentSegmentFromPageJob } = await import("@/lib/mcp/persist-generated");
-		await syncAiContentSegmentFromPageJob({ supabase, userId, args: (job.args ?? {}) as Record<string, unknown>, result, status });
+		const { syncAiContentSegmentFromJob } = await import("@/lib/mcp/persist-generated");
+		await syncAiContentSegmentFromJob({ supabase, userId, jobId: job.id, args: (job.args ?? {}) as Record<string, unknown>, result, status });
 	} catch (e) {
 		console.warn("[mcp/jobs] ai-content segment sync failed", e instanceof Error ? e.message : e);
 	}

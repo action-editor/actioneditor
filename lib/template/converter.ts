@@ -213,6 +213,7 @@ export interface ORMediaItem {
 		duration: number;
 		width: number;
 		height: number;
+		sizeAssumed?: boolean;
 		frameRate: number;
 		codec: string;
 		sampleRate: number;
@@ -1625,7 +1626,7 @@ export function shotstackToOpenReel(
 			type: assetTypeToMediaType(assetType),
 			fileHandle: null,
 			blob: null,
-			metadata: { duration: 0, width, height, frameRate: fps, codec: "", sampleRate: 44100, channels: 2, fileSize: 0 },
+			metadata: { duration: 0, width, height, sizeAssumed: true, frameRate: fps, codec: "", sampleRate: 44100, channels: 2, fileSize: 0 },
 			thumbnailUrl: null,
 			waveformData: null,
 			originalUrl: src,

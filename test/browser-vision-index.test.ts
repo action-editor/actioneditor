@@ -644,7 +644,7 @@ test("the box's Chrome indexes a still a second and runs waiting jobs between st
 	const relay = read("packages/actioneditor-editor/services/mcp-relay-client.ts");
 	assert.match(relay, /export async function runWaitingJobs\(\)/);
 	assert.match(relay, /if \(!isSaladWorker\(\) \|\| runningWaiting\) return 0;/);
-	assert.match(relay, /cls !== "render" && cls !== "stt" && cls !== "index" && isRunnableHere\(job\)/);
+	assert.match(relay, /\(cls !== "render" \|\| own\) && cls !== "stt" && cls !== "index" && isRunnableHere\(job\)/);
 	assert.match(relay, /await lendWork\(/);
 });
 

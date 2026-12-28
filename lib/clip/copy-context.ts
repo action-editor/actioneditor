@@ -83,7 +83,7 @@ export function clipSpanForQueueItem(
  * `sources: { campaignIds }` followed only the clips of those campaigns, which
  * are gone, so it is left out; any other `sources` key is dropped.
  */
-export function pipelineRulesFromSettings(gs: Record<string, unknown> | null | undefined): RequiredTextRule[] {
+export function pipelineRulesFromSettings(gs: { requiredText?: unknown } | null | undefined): RequiredTextRule[] {
 	const raw = (gs?.requiredText as { rules?: unknown } | undefined)?.rules;
 	if (!Array.isArray(raw)) return [];
 	const out: RequiredTextRule[] = [];

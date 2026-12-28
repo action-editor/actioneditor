@@ -33,6 +33,7 @@ import { DesktopLlamaBackend, desktopLlm } from "./backends/desktop-llama-backen
 import { MachineLlamaBackend, machineLlama } from "./backends/machine-llama-backend";
 import { isRemoteLlmReady } from "./backends/remote-backend";
 import { ClaudePlanBackend, claudePlan } from "./backends/claude-plan-backend";
+import { isGpuLostError } from "./backends/answer-stall";
 import {
 	DEFAULT_BACKEND,
 	DEFAULT_MODEL_ID,
@@ -152,22 +153,6 @@ const BACKEND_DEAD_SIGNATURES = [
 	"not ready. call initialize",
 	"engine not initialized",
 ];
-
-/**
- * WebGPU lost the device under a running generation: Chrome's GPU process
- * reset or ran out of memory, and every buffer went with it ("mapAsync …
- * Buffer was unmapped before mapping was resolved", "Device was lost"). The
- * weights are gone but the same model loads again on a fresh device. QA
- * 2026-11-09: the webinar's clip ideas lost the device 20-24 min into each of
- * three runs, each time on a different chunk, and the retry answered the very
- * prompt that had failed a minute after it started.
- */
-const GPU_LOST_SIGNATURES = ["unmapped before mapping was resolved", "device was lost", "device lost", "gpudevice was destroyed"];
-
-export function isGpuLostError(message: string): boolean {
-	const lower = message.toLowerCase();
-	return GPU_LOST_SIGNATURES.some((sig) => lower.includes(sig));
-}
 
 function isBackendDeadError(message: string): boolean {
 	const lower = message.toLowerCase();

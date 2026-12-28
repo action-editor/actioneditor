@@ -435,3 +435,56 @@ test("the matte script cuts out a plain backdrop and refuses a busy one (self-te
 	assert.match(read("workers/ai-image-video/scripts/install-face-venv.sh"), /"ai-edge-litert==2\.4\.0"/);
 	assert.match(read("workers/ai-image-video/src/frame-extend.mjs"), /const matte = await subjectMatte\(bytes\);/);
 });
+
+/** A lit ball on a light grey backdrop with a soft shadow to its right, and with a white cap when `cap` is on. Prints what each cutout keeps, as shares of the product. */
+const SHADOW_CHECK = `
+import importlib.util, json, sys
+import numpy as np
+from scipy import ndimage
+spec = importlib.util.spec_from_file_location("trellis_v1", sys.argv[1])
+T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)
+N = 320
+y, x = np.mgrid[0:N, 0:N].astype(np.float32)
+def oval(cx, cy, rx, ry): return (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1).astype(np.float32)
+def cut(colour, cap=False, tint=0.0):
+    ball = oval(140, 150, 62, 72); light = 1 - .45 * np.clip((x - 100) / 120, 0, 1)
+    dark = ndimage.gaussian_filter(oval(190, 222, 80, 14), 9)
+    back = np.array([.83, .83, .84]) * (1 - .55 * dark[..., None]) * (1 - tint * dark[..., None] * (1 - np.array(colour)))
+    lid = ((np.abs(x - 140) < 22) & (y > 58) & (y < 86)).astype(np.float32) if cap else 0 * ball
+    soft = lambda m: ndimage.gaussian_filter(m, .7)[..., None]
+    rgb = back * (1 - soft(ball)) + np.array(colour) * light[..., None] * soft(ball)
+    rgb = rgb * (1 - soft(lid)) + np.array([.97, .97, .97]) * (1 - .25 * np.clip((x - 120) / 40, 0, 1))[..., None] * soft(lid)
+    rgb = np.clip(rgb + np.random.default_rng(1).normal(0, .003, rgb.shape), 0, 1).astype(np.float32)
+    body = (ball + lid) > 0; away = ~ndimage.binary_dilation(body, iterations=4)
+    old = T.backdrop_mask(rgb); new = T.without_shadow(rgb, old)
+    share = lambda m, where: round(float(((m > .5) & where).sum() / body.sum()), 4)
+    return dict(floor=[share(old, away), share(new, away)], product=[share(old, body), share(new, body)], same=bool(np.array_equal(old, new)))
+print(json.dumps(dict(yellow=cut((.95, .75, .1)), tinted=cut((.95, .75, .1), tint=.2), black=cut((.05, .05, .05)), cap=cut((.1, .25, .7), cap=True), grey=cut((.5, .5, .5)), white=cut((.95, .95, .95)))))
+`;
+
+test("a product's shadow is not cut out with it, and a white or grey product keeps its cutout", async (t) => {
+	const { spawnSync } = await import("node:child_process");
+	const NODES = "workers/ai-image-video/comfy/custom_nodes/openreel_locked";
+	const nodes = read(`${NODES}/nodes.py`);
+	// Both product nodes, and a person's cutout as it was.
+	assert.equal(nodes.match(/mask = trellis_v1\.backdrop_mask\(rgb\)\n\t\tif not character:\n\t\t\tmask = trellis_v1\.without_shadow\(rgb, mask\)\n/g)?.length, 2);
+	const run = ["python3", "/usr/bin/python3"]
+		.map((python) =>
+			spawnSync(python, ["-c", SHADOW_CHECK, join(import.meta.dirname, "..", NODES, "trellis_v1.py")], {
+				encoding: "utf8",
+				env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
+			}),
+		)
+		.find((r) => !r.error && !/No module named '(numpy|scipy)/.test(r.stderr));
+	if (!run) return t.skip("no Python with numpy and scipy here");
+	assert.equal(run.status, 0, run.stderr);
+	const cut = JSON.parse(run.stdout) as Record<string, { floor: [number, number]; product: [number, number]; same: boolean }>;
+	// A strong colour is thrown back on the floor beside it: a little of that stays.
+	for (const [product, most] of Object.entries({ yellow: 0.02, tinted: 0.05, black: 0.02, cap: 0.02 })) {
+		const { floor, product: kept } = cut[product];
+		assert.ok(floor[0] > 0.08, `${product}: the key alone keeps the floor (${floor[0]})`);
+		assert.ok(floor[1] < most, `${product}: ${floor[1]} of floor left`);
+		assert.ok(kept[1] > kept[0] - 0.005, `${product}: ${kept}`);
+	}
+	assert.deepEqual([cut.grey.same, cut.white.same], [true, true], "not to be told from its shadow: left alone");
+});

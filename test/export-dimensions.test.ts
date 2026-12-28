@@ -387,31 +387,27 @@ test("a capped preset is given at least what the presets give the size it writes
 			? [{ id: p.id, s: s as Video }]
 			: [];
 	});
-	// What the engine writes for a preset on a four-minute timeline, and at what
-	// rate (export-engine.ts: ProRes is 25 Mbps H.264 at any size).
+	// What the engine writes for a preset on a four-minute timeline, and at what rate.
 	const written = (s: Video) => {
-		const prores = s.codec === "prores";
 		const plan = planVideoExportCap({
 			width: s.width,
 			height: s.height,
 			frameRate: s.frameRate,
-			codec: prores ? "h264" : s.codec,
+			codec: s.codec,
 			durationSec: 240,
 		});
-		const bitrate = prores ? 25000 : bitrateForCappedExport(s.bitrate, s, plan);
-		return { plan, bitrate, prores };
+		return { plan, bitrate: bitrateForCappedExport(s.bitrate, s, plan) };
 	};
 	let capped = 0;
 	for (const { id, s } of video) {
 		const out = written(s);
 		if (!out.plan.capped) continue;
 		capped++;
-		assert.ok(out.bitrate <= (out.prores ? 25000 : s.bitrate), `${id}: no more than asked`);
+		assert.ok(out.bitrate <= s.bitrate, `${id}: no more than asked`);
 		for (const other of video) {
 			const direct = written(other.s);
 			const same =
 				!direct.plan.capped &&
-				direct.prores === out.prores &&
 				direct.plan.width === out.plan.width &&
 				direct.plan.height === out.plan.height &&
 				direct.plan.frameRate === out.plan.frameRate;
@@ -423,7 +419,54 @@ test("a capped preset is given at least what the presets give the size it writes
 		}
 	}
 	// The 4K presets, and the 60 fps vertical ones held to 30 fps.
-	assert.ok(capped >= 10, `${capped} presets are capped`);
+	assert.ok(capped >= 8, `${capped} presets are capped`);
+
+	// On a short timeline each is written as it says: no preset names a codec
+	// that is held to 1080p at 4K, or one no browser encodes.
+	for (const { id, s } of video) {
+		assert.notEqual(s.codec, "prores", id);
+		assert.deepEqual(planVideoExportCap({ ...s, durationSec: 30 }).reasons, [], id);
+	}
+});
+
+test("a file is written in the codec asked for, wherever its container and the browser can", async () => {
+	const { chooseVideoCodec, containerCodec, containerCodecs, MEDIABUNNY_CODEC } = await import(
+		"../packages/actioneditor-core/src/export/video-codec"
+	);
+	const { Mp4OutputFormat, MovOutputFormat, WebMOutputFormat } = await import("mediabunny");
+	const held = { mp4: new Mp4OutputFormat(), mov: new MovOutputFormat(), webm: new WebMOutputFormat() };
+	for (const container of ["mp4", "mov", "webm"] as const) {
+		assert.deepEqual(
+			containerCodecs(container).map((codec) => MEDIABUNNY_CODEC[codec]).sort(),
+			held[container].getSupportedVideoCodecs().sort(),
+			`${container}: the codecs mediabunny puts in it`,
+		);
+	}
+	assert.equal(containerCodec("webm", "h264"), "vp9");
+	assert.equal(containerCodec("webm", "av1"), "av1");
+	assert.equal(containerCodec("mov", "prores"), "h264");
+	assert.equal(containerCodec("mp4", "h265"), "h265");
+
+	/** A browser that encodes these, each with a software encoder or only a hardware one. */
+	const browser = (encodes: Record<string, "prefer-software" | "no-preference">) => ({
+		canEncodeVideo: async (codec: string, options: { hardwareAcceleration?: string } = {}) =>
+			encodes[codec] === "prefer-software" || (codec in encodes && encodes[codec] === options.hardwareAcceleration),
+	}) as Pick<typeof import("mediabunny"), "canEncodeVideo">;
+	const asked = { format: "mp4", codec: "h265", width: 1920, height: 1080 } as const;
+	assert.deepEqual(await chooseVideoCodec(browser({ avc: "prefer-software", hevc: "no-preference" }), asked), {
+		codec: "h265",
+		hardwareAcceleration: "no-preference",
+	});
+	assert.deepEqual(await chooseVideoCodec(browser({ avc: "prefer-software", vp9: "prefer-software" }), asked), {
+		codec: "h264",
+		hardwareAcceleration: "prefer-software",
+	});
+	assert.equal((await chooseVideoCodec(browser({ vp8: "prefer-software" }), { ...asked, format: "webm" }))?.codec, "vp8");
+	assert.equal(await chooseVideoCodec(browser({}), asked), null);
+
+	const { codecCapReason } = await import("../packages/actioneditor-core/src/export/export-size");
+	assert.equal(codecCapReason("h265", "h264"), "this browser cannot encode H.265, so the video is H.264");
+	assert.equal(codecCapReason("av1", "vp9"), "this browser cannot encode AV1, so the video is VP9");
 });
 
 test("a written size reads back as its quality id", () => {

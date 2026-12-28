@@ -20,6 +20,7 @@
 
 import type { TrackingAttachment } from "@actioneditor/core";
 import type { MotionClipExt, MotionExt } from "@/lib/editor/extensions";
+import { SHAPE_BASE_FRACTION } from "@/lib/editor/sideband/shape-clip";
 import {
 	compileMotion,
 	type CompiledMotion,
@@ -27,6 +28,7 @@ import {
 	DEFAULT_LOOK,
 	isLook,
 	LEAD_IN_SEC,
+	maskSpec,
 	type Look,
 	type MotionClipKind,
 	type MotionSpec,
@@ -337,6 +339,16 @@ function borderRadiusFor(c: CompiledMotion): number | undefined {
 	return undefined;
 }
 
+/** The corners of a frame's line and of the plate it goes round, in pixels or as round as they get; none without a frame. */
+function shapeCorners(c: CompiledMotion): { cornerRadius: number } | undefined {
+	const cut = maskSpec(c.spec.frame, c.props.rect);
+	// In pixels, a small ring came out as a square with round corners.
+	return cut && { cornerRadius: cut.shape === "rounded" ? cut.cornerRadius : 999 };
+}
+
+/** A shape of scale 1 is a square of this many pixels. */
+const shapeUnit = (W: number, H: number) => Math.min(W, H) * SHAPE_BASE_FRACTION;
+
 /** The box the clip rests in now, wherever its layout or a person put it; undefined when it was never given one. */
 function restingZone(info: EditorClipInfo, entry: MotionClipExt): ZoneRect | undefined {
 	const { width: W, height: H } = useProjectStore.getState().project.settings;
@@ -348,21 +360,27 @@ function restingZone(info: EditorClipInfo, entry: MotionClipExt): ZoneRect | und
 		const h = box.h * scale.y;
 		return { x: box.x + box.w / 2 + position.x / W - w / 2, y: box.y + box.h / 2 + position.y / H - h / 2, w, h };
 	}
+	const unit = shapeUnit(W, H);
 	const { w, h } =
-		entry.zone ?? restZone(entry.spec === "custom" ? "center" : entry.spec.rest, canvasRatioFromProject(), hasCaptions());
+		info.kind === "shape" && entry.zone && entry.frameClipId
+			? // A plate in a frame is as large as somebody made it.
+				{ w: (scale.x * unit) / W, h: (scale.y * unit) / H }
+			: (entry.zone ?? restZone(entry.spec === "custom" ? "center" : entry.spec.rest, canvasRatioFromProject(), hasCaptions()));
 	return { x: position.x - alignedEdge(info, w) - w / 2, y: position.y - h / 2, w, h };
 }
 
 /**
  * Place the clip at rest and write its props; returns the base scale the keyframes multiply.
  * `tilted`: the angle on the clip is the last motion's own, so one without a tilt takes it off.
+ * `laidOut`: a graphic gave the clip its box. Its plate for a picture still to come takes the frame's
+ * size and corners, as the picture will.
  */
 async function placeAtRest(
 	info: EditorClipInfo,
 	c: CompiledMotion,
 	W: number,
 	H: number,
-	tilted: boolean,
+	{ tilted, laidOut }: { tilted: boolean; laidOut: boolean },
 ): Promise<{ x: number; y: number }> {
 	const s = useProjectStore.getState();
 	const rect = c.props.rect;
@@ -404,7 +422,10 @@ async function placeAtRest(
 		});
 		return { x: info.transform.scale.x || 1, y: info.transform.scale.y || 1 };
 	}
-	s.updateShapeTransform(info.id, { position: { x: cx, y: cy } });
+	const unit = shapeUnit(W, H);
+	const framed = info.kind === "shape" && laidOut && c.props.frame ? { x: rect.width / unit, y: rect.height / unit } : undefined;
+	s.updateShapeTransform(info.id, { position: { x: cx, y: cy }, ...(framed ? { scale: framed } : {}) });
+	if (framed) s.updateShapeStyle(info.id, shapeCorners(c) ?? {});
 	if (info.kind === "shape" && c.props.shadow) {
 		s.updateShapeStyle(info.id, {
 			shadow: {
@@ -421,7 +442,7 @@ async function placeAtRest(
 	} catch {
 		// The sideband is a save-time nicety; a missing export is not a failed apply.
 	}
-	return { x: info.transform.scale.x || 1, y: info.transform.scale.y || 1 };
+	return framed ?? { x: info.transform.scale.x || 1, y: info.transform.scale.y || 1 };
 }
 
 async function applyMask(
@@ -485,12 +506,10 @@ async function applyFrame(
 	const clip = s.createShapeClip(trackId, start, "rectangle", duration, {
 		fill: { type: "none", opacity: 1 },
 		stroke: { color: f.strokeColor, width: Math.max(1, f.strokeWidth) },
-		// As round as it gets: a small ring with its radius in pixels came out as a square with round corners.
-		...(c.mask ? { cornerRadius: c.mask.shape === "rounded" ? (borderRadiusFor(c) ?? 0) : 999 } : {}),
+		...shapeCorners(c),
 	} as never);
 	if (!clip) return undefined;
-	// A shape's unit is a 15%-of-the-shorter-side square.
-	const unit = Math.min(W, H) * 0.15;
+	const unit = shapeUnit(W, H);
 	const base = { x: box.w / unit, y: box.h / unit };
 	useProjectStore.getState().updateShapeTransform(clip.id, {
 		position: { x: (box.x + box.w / 2) / W, y: (box.y + box.h / 2) / H },
@@ -638,7 +657,7 @@ export async function applyMotionToClip(
 		const was = previous && previous.spec !== "custom" ? previous.spec : null;
 		const tilted = was?.emphasis === "tilt3d";
 		const pin = opts.keepPlace && !was?.follow ? pinOf(info) : undefined;
-		const base = await placeAtRest(info, compiled, W, H, tilted);
+		const base = await placeAtRest(info, compiled, W, H, { tilted, laidOut: Boolean(opts.zone ?? previous?.zone) });
 		writeKeyframes(info, engineKeyframes(compiled, info, W, H, base), opts.keepPlace === true);
 		const maskIds = await applyMask(info, compiled, previous?.maskIds, W, H);
 		const frameClipId = await applyFrame(compiled, previous?.frameClipId, W, H, start, duration);

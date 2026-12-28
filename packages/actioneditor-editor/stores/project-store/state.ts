@@ -308,9 +308,11 @@ export interface ProjectState {
   ) => Promise<ActionResult>;
   getClip: (clipId: string) => Clip | undefined;
   separateAudio: (clipId: string) => Promise<ActionResult>;
+  /** A crop takes the place of one that moves (its keyframes), unless they are to stay. */
   updateClipTransform: (
     clipId: string,
     transform: Partial<Transform>,
+    options?: { keepCropKeyframes?: boolean },
   ) => boolean;
   updateClipBlendMode: (
     clipId: string,

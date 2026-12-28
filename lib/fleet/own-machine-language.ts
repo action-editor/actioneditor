@@ -22,6 +22,10 @@ export const OWN_MACHINE_LANGUAGE_MODEL = "qwen3.5-4b";
 
 export const OWN_MACHINE_LANGUAGE_TOOLS: readonly string[] = ["clip_generate_ideas", "generate_social_meta"];
 
+/** Why a text was refused or left unwritten where neither a machine nor a tab can do it (lib/mcp/own-machine-writing.ts); lib/i18n/use-work-labels.ts translates it. */
+export const NOTHING_CAN_WRITE =
+	"Nothing that can write this is on. Open Action Editor in a browser tab on a computer, with your AI key or a writing model loaded there, or connect a machine of your own (Settings → My GPU), and run it again.";
+
 /** The job is clip ideas or social copy sent to the person's own machine to answer with its own model. */
 export function isOwnMachineLanguageJob(tool: string | null | undefined, args: Record<string, unknown> | null | undefined): boolean {
 	return typeof tool === "string" && OWN_MACHINE_LANGUAGE_TOOLS.includes(tool) && args?.[OWN_MACHINE_LANGUAGE_ARG] === true;

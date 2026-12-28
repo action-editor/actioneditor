@@ -57,7 +57,8 @@ async function main() {
 		const f = fake();
 		await buildOnOwnCompute({ kind: "t2v", title: "Welcome", brief: "A short welcome clip" }, {}, f.deps);
 		assert.deepEqual(f.calls.map((c) => c.kind), ["t2v"]);
-		assert.equal(f.calls[0].values.prompt, "A short welcome clip");
+		// By the name the desktop app's catalogue lists it under: another name is not sent.
+		assert.equal(f.calls[0].values.motionPrompt, "A short welcome clip");
 		assert.equal(f.kept[0].name, "welcome.mp4");
 	}
 

@@ -58,7 +58,14 @@ import { libraryTextText, translateKnownEnglish } from "@/lib/i18n/page-text";
 import { toast } from "../notification-store";
 import { lineageHistoryPrefix } from "@/lib/bulk-generate/lineage";
 import { getOpenTemplateLineage } from "../../editor/open-template-lineage";
-import { loadProjectMedia } from "../../services/media-storage";
+import { adoptTemplateMetadata } from "@/lib/ai-director/load-template-into-store";
+import { OPENREEL_EXT_MERGE_KEY } from "@/lib/editor/extensions";
+import { localMediaIdOf } from "@/lib/editor/session";
+import { guestEditorHost } from "../../services/guest-local-template";
+import { loadMediaBlob } from "../../services/media-storage";
+import { bindProjectToTemplate } from "../../services/project-template-binding";
+import { EDIT_HISTORY_MERGE_KEY } from "../history-persistence";
+import { useShotstackMetadataStore } from "../shotstack-metadata-store";
 import { clearLayerBitmapCache } from "../../services/photo-content";
 import { restoreMediaItem } from "../../utils/media-recovery";
 import { projectManager } from "../../services/project-manager";
@@ -254,6 +261,15 @@ function subtitleShowing(
   );
   const found = timed.length === 1 ? timed : timed.filter((s) => s.text === want.text);
   return found.length === 1 ? found[0].id : undefined;
+}
+
+/** Masks are drawn at the canvas's size, which the step undone or redone can have changed. */
+function fitMasksToCanvas({ settings }: Project): void {
+  const { maskEngine } = useEngineStore.getState();
+  const now = maskEngine?.getDimensions();
+  if (now && (now.width !== settings.width || now.height !== settings.height)) {
+    maskEngine?.resize(settings.width, settings.height);
+  }
 }
 
 /**
@@ -891,6 +907,7 @@ export function createHistorySlice({
       // Fall back to action executor for timeline operations, track changes, media operations, etc.
       const result = await actionExecutor.undo(project);
       if (result.success) {
+        fitMasksToCanvas(project);
         set({ project: { ...project } });
         syncEffectsBridgeFromProject();
         syncTransitionBridgeFromProject();
@@ -1193,6 +1210,7 @@ export function createHistorySlice({
       // Fall back to action executor for timeline operations
       const result = await actionExecutor.redo(project);
       if (result.success) {
+        fitMasksToCanvas(project);
         set({ project: { ...project } });
         syncEffectsBridgeFromProject();
         syncTransitionBridgeFromProject();
@@ -1388,13 +1406,14 @@ export function createHistorySlice({
     recoverFromAutoSave: async (saveId: string) => {
       const recoveredProject = await autoSaveManager.recover(saveId);
       if (recoveredProject) {
-        const storedMedia = await loadProjectMedia(recoveredProject.id);
-        const blobMap = new Map(storedMedia.map((m) => [m.id, m.blob]));
-
+        // By the id each file was stored under: an item of a template opened
+        // again has another, and names that one by its `local://` src.
         const restoredItems = await Promise.all(
-          recoveredProject.mediaLibrary.items.map((item) =>
-            restoreMediaItem(item, blobMap.get(item.id)),
-          ),
+          recoveredProject.mediaLibrary.items.map(async (item) => {
+            const id = localMediaIdOf(item.originalUrl) ?? item.id;
+            const stored = await loadMediaBlob(id).catch(() => null);
+            return restoreMediaItem(item, stored ?? undefined);
+          }),
         );
 
         const projectWithMedia: Project = {
@@ -1445,6 +1464,17 @@ export function createHistorySlice({
           clipRedoStack: [],
           error: null,
         });
+        // In the same step as the load, as opening a template does it: a save
+        // takes its merge fields from this store, and goes to this project's own
+        // template, not over the one that was open.
+        const { id, name } = projectWithMedia;
+        adoptTemplateMetadata(
+          useShotstackMetadataStore as never,
+          (projectWithMedia as { _shotstack?: unknown })._shotstack,
+          [OPENREEL_EXT_MERGE_KEY, EDIT_HISTORY_MERGE_KEY],
+        );
+        bindProjectToTemplate(id, id);
+        guestEditorHost()?.adopt({ id, name });
 
         await projectManager.addToRecent(projectWithMedia);
         return true;

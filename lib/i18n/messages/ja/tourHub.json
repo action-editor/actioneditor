@@ -45,6 +45,8 @@
 		"freshCopy": "{platform} 用の文章を新たに作成しました。",
 		"rejectedNote": "却下しました。何も投稿されません。",
 		"couldNotReject": "却下できませんでした：{error}",
+		"rejectAgain": "それでもこのクリップをここから削除するには、もう一度「却下」を押してください。",
+		"rejectedHeld": "クリップはここから削除されました。投稿は予定の時刻に公開される可能性があります。",
 		"planStillHere": "前回のプラン「{title}」が残っています。編集するか、「作成」を押してください。",
 		"muteReplies": "音声での返答をミュート",
 		"speakReplies": "返答を読み上げる",

@@ -1,5 +1,6 @@
 import { chooseSoundCodec } from "./sound-codec";
 import type { VideoExportSettings } from "./types";
+import { type ChosenVideoCodec, MEDIABUNNY_CODEC } from "./video-codec";
 
 interface WorkerMessage {
   type:
@@ -9,6 +10,8 @@ interface WorkerMessage {
     | "finalize"
     | "cancel";
   settings?: VideoExportSettings;
+  /** The picture's codec, chosen by the page (video-codec.ts). */
+  video?: ChosenVideoCodec;
   /** A GPU-backed frame; the encoder reads it back itself. */
   frame?: ImageBitmap;
   /** A frame the page already read back, rebuilt here as a CPU-backed VideoFrame. */
@@ -275,6 +278,7 @@ function drainFrameQueue() {
 
 async function initialize(
   settings: VideoExportSettings,
+  video: ChosenVideoCodec,
   projectName: string,
   streamMode?: boolean,
 ) {
@@ -290,7 +294,6 @@ async function initialize(
       MovOutputFormat,
       VideoSampleSource,
       AudioSampleSource,
-      getFirstEncodableVideoCodec,
       QUALITY_MEDIUM,
     } = mediabunny;
 
@@ -333,24 +336,15 @@ async function initialize(
 
     output = new Output({ format: outputFormat, target });
 
-    const videoCodec = await getFirstEncodableVideoCodec(
-      outputFormat.getSupportedVideoCodecs(),
-      { width: settings.width, height: settings.height },
-    );
-
-    if (!videoCodec) {
-      throw new Error("No supported video codec found");
-    }
-
     videoSource = new VideoSampleSource({
-      codec: videoCodec,
+      codec: MEDIABUNNY_CODEC[video.codec],
       bitrate: settings.bitrate ? settings.bitrate * 1000 : QUALITY_MEDIUM,
       keyFrameInterval: settings.keyframeInterval / settings.frameRate,
-        hardwareAcceleration: "prefer-software",
+      hardwareAcceleration: video.hardwareAcceleration,
     });
 
     audioSource = new AudioSampleSource(
-      await chooseSoundCodec(mediabunny, outputFormat, settings.audioSettings),
+      await chooseSoundCodec(mediabunny, outputFormat, settings.audioSettings, settings.format),
     );
 
     output.addVideoTrack(videoSource);
@@ -593,6 +587,7 @@ self.onmessage = (event: MessageEvent<WorkerMessage>) => {
   const {
     type,
     settings,
+    video,
     frame,
     pixels,
     frameIndex,
@@ -605,11 +600,11 @@ self.onmessage = (event: MessageEvent<WorkerMessage>) => {
 
   switch (type) {
     case "init":
-      if (settings && projectName) {
+      if (settings && video && projectName) {
         cancelled = false;
         failed = false;
         audioPromise = null;
-        initialize(settings, projectName, streamMode);
+        initialize(settings, video, projectName, streamMode);
       }
       break;
     case "addFrame":

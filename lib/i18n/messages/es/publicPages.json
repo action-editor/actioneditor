@@ -599,7 +599,7 @@
 		"remaining": "Quedan {left} de {max, plural, one {# archivo} other {# archivos}} · quedan {bytesLeft} de {bytesMax}",
 		"expires": "El enlace vence el {date}",
 		"chooseFiles": "Elegir archivos",
-		"chooseHint": "Video, audio o imágenes",
+		"chooseHint": "Video, audio, imágenes o documentos",
 		"overBudget": "Lo que elegiste supera lo que permite este enlace. Quita algunos archivos o pide un enlace nuevo.",
 		"uploading": "Subiendo…",
 		"upload": "Subir",

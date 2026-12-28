@@ -53,7 +53,7 @@ export interface RenderedVideoFields {
 	requestedFrameRate?: number;
 	/** One sentence for a person when the file is not what was asked. */
 	notice?: string;
-	/** The fallback ladder stepped down after a failure (see attempts). */
+	/** The file is smaller than asked: the larger size failed (see attempts), or the machine is too weak for it. */
 	downgraded?: true;
 	scale?: number;
 	attempts?: FailedExportAttempt[];
@@ -131,7 +131,8 @@ export function renderedVideoFields(
 		fields.downgraded = true;
 		fields.scale = exported.scale;
 		fields.attempts = exported.attempts;
-		reasons.push("the encoder failed at the larger size, so it was stepped down");
+		// Tried and failed (attempts), or never tried: a weak machine starts smaller (pickInitialStrategy).
+		reasons.push("the larger size was too much for the machine, so it was stepped down");
 	}
 	const copied = exported.output?.copyJoin;
 	if (copied) {

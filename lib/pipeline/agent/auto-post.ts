@@ -15,6 +15,7 @@ import { queueQcPassed } from "@/lib/pipeline/queue-qc";
 import { copyIsWeak } from "@/lib/posting/copy";
 import { duplicateNear } from "@/lib/posting/duplicate-times";
 import { readPostingSchedule } from "@/lib/posting/schedule";
+import { footageGapsFromSocialMeta } from "@/lib/render/gate";
 import { autoPostSettings, shouldAutoApproveItem, socialMetaHasCopy } from "./harvest";
 import { scheduleAtFromDelay } from "./settings";
 
@@ -106,6 +107,7 @@ export async function autoPostAfterJob(
 	const checked = checkJobs.find((j) => j.id === (item.qc as { jobId?: unknown } | null)?.jobId);
 	const checkIsCurrent = !!videoUrl && !checkJobs.some(isOpen) && text(checked?.args?.videoUrl) === videoUrl;
 	const weakCopy = copyIsWeak(item.social_meta);
+	const missesFootage = footageGapsFromSocialMeta(item.social_meta).length > 0;
 	const passed = checkIsCurrent && queueQcPassed(item.qc);
 	// Nobody else looks at it: the quick check, which sees no picture, is not enough (lib/render/qc.ts QC_QUICK_ARG).
 	const passedInFull = passed && queueQcPassed(item.qc, true);
@@ -119,6 +121,7 @@ export async function autoPostAfterJob(
 			publish: how,
 			hasAutoPostDestination: accountIds.length > 0,
 			weakCopy,
+			missesFootage,
 		})
 	) {
 		return {
@@ -128,9 +131,11 @@ export async function autoPostAfterJob(
 					? "no account has Auto post on"
 					: weakCopy
 						? "its text was written with too little to go on"
-						: passed && !passedInFull
-							? "only the quick check was done, without a look at the pictures"
-							: "its text or its check is not ready, or the check failed",
+						: missesFootage
+							? "its video has a stretch without footage"
+							: passed && !passedInFull
+								? "only the quick check was done, without a look at the pictures"
+								: "its text or its check is not ready, or the check failed",
 		};
 	}
 	// queue_auto_schedule falls back to made-up times when none are set: not for a post nobody looked at.

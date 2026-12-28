@@ -314,7 +314,9 @@ export async function syncDomainOnJobEnd(
 			.eq("status", "running");
 		const segmentId =
 			typeof args.__aiContentSegmentId === "string" ? args.__aiContentSegmentId : "";
-		if (segmentId) {
+		if (!segmentId) return;
+		const { jobMayWriteTake } = await import("@/lib/storyline/access");
+		if (await jobMayWriteTake(supabase, segmentId, { id: row.id, userId: row.user_id })) {
 			await supabase
 				.from("avatar_generation_segments")
 				.update({ status: "failed" })

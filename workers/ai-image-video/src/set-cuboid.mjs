@@ -149,6 +149,31 @@ export function refsForFace(photos, face, uploaded = null) {
 }
 
 /**
+ * The one photo a surface is drawn from on the person's own Hugging Face studio: its own; for a wall with none the
+ * nearest one beside it; for the floor and the ceiling the first wall photo (before a wall already straightened:
+ * only a photo shows some floor and ceiling). The studio's edit model, given the walls beside a wall as klein is,
+ * drew one of those instead: a metal shed's wall came back as the bunk beds of the next one (2026-12-27).
+ */
+export function studioPhotoFor(uploaded, face) {
+	const by = Object.fromEntries(taggedPhotos(uploaded).map((p) => [p.face, p]));
+	const nbr = WALL_NEIGHBORS[face];
+	const others = nbr ? [nbr.left, nbr.right] : SET_WALLS.filter((wall) => by[wall] && !by[wall].keep);
+	return [face, ...others, ...SET_WALLS].map((f) => by[f]?.url).find(Boolean);
+}
+
+/** The words the studio's edit model is asked with: what the picture shows, never which wall of the room it is. */
+const STUDIO_ROOM_WORDS = {
+	rectify: "Show the main wall of this photo straight on, as a flat elevation: the camera faces the wall squarely, the wall fills the whole picture from its left end to its right end and from its base to its top edge, and every horizontal and vertical line is straight. Keep the wall's own paint, windows, doors, trim and lighting, and the furniture that stands against it, each in its place.",
+	fill: "A flat material sample of this room's wall, photographed straight on: the same wall paint and finish, evenly lit, one unbroken surface that fills the whole picture.",
+	floor: "A flat material sample of the bare floor visible at the bottom of this photo, photographed from directly above: the same material and colour as the floor in this photo, evenly lit, one unbroken surface that fills the whole picture.",
+	ceiling: "A flat material sample of this room's ceiling, photographed straight on: the same ceiling material and colour, evenly lit, one unbroken surface that fills the whole picture.",
+};
+
+export function studioRoomPrompt(kind, face) {
+	return STUDIO_ROOM_WORDS[face] ?? STUDIO_ROOM_WORDS[kind];
+}
+
+/**
  * The strip of an uploaded wall photo that shows the ceiling: the top 8%, the middle half of the width (the
  * corners hold the side walls). Stretched to a picture it is the ceiling as photographed, and is used as it is:
  * klein, drawing from the whole photo, gave the ceiling the walls' colour, and from this strip gave olive and green.
@@ -156,6 +181,37 @@ export function refsForFace(photos, face, uploaded = null) {
 export const CEILING_BAND = { x: 0.25, y: 0, w: 0.5, h: 0.08 };
 /** The size the strip is stretched to. */
 export const CEILING_BAND_SIZE = { width: 1024, height: 576 };
+/**
+ * When the strip is one plain surface: in a picture of it this many cells wide and high, no cell is further than
+ * `step` (of 255, in any colour) from the one beside or below it. A photo with no ceiling in it gave the room a
+ * ceiling with the corner of a picture frame and a shelf stretched across it (steps of 88 and 194, 2026-12-27).
+ */
+export const CEILING_PLAIN = { columns: 32, rows: 18, step: 24 };
+
+/** `cells`: the RGB of each cell, row by row. */
+export function isPlainSurface(cells, { columns, rows, step } = CEILING_PLAIN) {
+	if (cells.length < columns * rows * 3) return false;
+	for (let i = 0; i < columns * rows * 3; i++) {
+		const column = Math.floor(i / 3) % columns;
+		if (column + 1 < columns && Math.abs(cells[i + 3] - cells[i]) > step) return false;
+		if (i + columns * 3 < columns * rows * 3 && Math.abs(cells[i + columns * 3] - cells[i]) > step) return false;
+	}
+	return true;
+}
+
+/** The ceiling as a wall photo shows it, a JPEG. Null when the photo cannot be read, or shows no plain ceiling there. */
+export async function ceilingStrip(url) {
+	try {
+		const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+		if (!res.ok) return null;
+		const { cropImageBand, pictureCells } = await import("./ffmpeg-media.mjs");
+		const strip = await cropImageBand(new Uint8Array(await res.arrayBuffer()), CEILING_BAND, CEILING_BAND_SIZE, "jpg");
+		return isPlainSurface(await pictureCells(strip, CEILING_PLAIN.columns, CEILING_PLAIN.rows)) ? strip : null;
+	} catch (e) {
+		console.warn("[set] ceiling strip skipped", e?.message ?? e);
+		return null;
+	}
+}
 
 export function facesToEdit(photos, opts = {}) {
 	const have = taggedPhotos(photos);
@@ -221,6 +277,17 @@ async function localizePhotos(photos, dir) {
 		out.push({ ...p, url });
 	}
 	return out;
+}
+
+/**
+ * What a bake's result says about the surfaces it could not make. A room of bare photos with open walls
+ * passed for a finished one (2026-12-27).
+ */
+export function leftOut(edits, madeFaces, why) {
+	const skipped = edits.map((e) => e.face).filter((face) => !madeFaces.includes(face));
+	if (skipped.length === 0) return {};
+	const reason = String(why ?? "").trim().replace(/[.!?]?$/, ".");
+	return { skipped, note: `The room was built without new pictures for ${skipped.join(", ")}. ${reason} Build it again to make them.` };
 }
 
 export async function bakeSetCuboid(spec) {

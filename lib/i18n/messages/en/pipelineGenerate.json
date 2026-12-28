@@ -482,5 +482,9 @@
 			"runsHereArtifact": "Runs with Claude. Each document section becomes one slideshow idea, written to the claim strength, length and call to action above. Transcribed videos become clip ideas below."
 		},
 		"claudeWritesIdeas": "Claude writes the clip ideas when you press Generate Ideas Now."
+	},
+	"footageGap": {
+		"line": "No footage at {spans} s: the clip is shorter than its place in the template. The picture there is empty or stands still.",
+		"fix": "To make every video as long as its clip, open the template, select the footage and set “{heading}” to “{source}”."
 	}
 }

@@ -213,6 +213,11 @@ export const STATUS_MESSAGE_TEMPLATES: Template[] = [
 	{ re: /^Taking still (?<n>\d+) of (?<total>\d+)$/, key: "takingStill", example: "Taking still 3 of 8" },
 	{ re: /^Looking at the pictures$/, key: "lookingAtPictures", example: "Looking at the pictures" },
 	{
+		re: /^The picture model stopped answering\. Loading it again…$/,
+		key: "pictureModelAgain",
+		example: "The picture model stopped answering. Loading it again…",
+	},
+	{
 		re: /^Checking the file for black, silence and length$/,
 		key: "checkingRenderFile",
 		example: "Checking the file for black, silence and length",

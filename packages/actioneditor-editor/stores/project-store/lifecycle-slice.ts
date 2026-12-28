@@ -10,10 +10,13 @@ import type {
   Action,
   Effect,
 } from "@actioneditor/core";
-import { ActionExecutor, ActionHistory } from "@actioneditor/core";
+import { ActionExecutor, ActionHistory, getMotionTrackingEngine } from "@actioneditor/core";
 import { v4 as uuidv4 } from "uuid";
+import { adoptTemplateMetadata } from "@/lib/ai-director/load-template-into-store";
+import { OPENREEL_EXT_MERGE_KEY } from "@/lib/editor/extensions";
 import { localMediaIdsIn } from "../../services/local-projects";
 import { useEngineStore } from "../engine-store";
+import { EDIT_HISTORY_MERGE_KEY } from "../history-persistence";
 import { useShotstackMetadataStore } from "../shotstack-metadata-store";
 import {
   collectEngineProjectState,
@@ -37,10 +40,19 @@ import {
   photoContentIdsIn,
   planOrphanSweep,
 } from "../../services/media-orphan-sweep";
+import {
+  isUsableCanvasSize,
+  rescaleGraphicClips,
+  rescaleTextClips,
+  responsiveResize,
+  uniformScaleFactor,
+} from "../../utils/responsive-resize";
 import { useProjectStore } from "../project-store";
 import type { ProjectState, ProjectStoreContext } from "./state";
 import {
+  beginPropertySnapshot,
   commitPendingClipHistory,
+  pushTimelineListEntry,
   startEngineHistory,
   wireHistory,
 } from "./clip-history";
@@ -78,7 +90,13 @@ function clearForNewProject(project: Project): void {
   const { getTitleEngine, getGraphicsEngine } = useEngineStore.getState();
   getTitleEngine()?.clear();
   getGraphicsEngine()?.clearCache();
-  useShotstackMetadataStore.getState().clear();
+  // Emptied, but with the entries a save updates in place, as every load has
+  // them. A guest's AI app starts a project in the open editor: without them
+  // the editor's saves left out its crops, masks, text animations and undo steps.
+  adoptTemplateMetadata(useShotstackMetadataStore as never, undefined, [
+    OPENREEL_EXT_MERGE_KEY,
+    EDIT_HISTORY_MERGE_KEY,
+  ]);
   void loadEngineState(project);
 }
 
@@ -121,6 +139,74 @@ function copyIfCloneable<T>(value: T): T {
   } catch {
     // Something in it cannot be copied (a canvas): hold it as it is.
     return value;
+  }
+}
+
+/**
+ * What is on the canvas, fitted to a new canvas size, as part of the open undo
+ * step. The caller then sets `project`, which this changes in place as an action
+ * does.
+ */
+async function resizeContents(
+  project: Project,
+  from: { width: number; height: number },
+  to: { width: number; height: number },
+): Promise<void> {
+  const { timeline } = project;
+  const next = responsiveResize(from.width, from.height, to.width, to.height, project);
+  const moved = next.clips.filter(
+    (track, i) => JSON.stringify(track.clips) !== JSON.stringify(timeline.tracks[i].clips),
+  );
+  if (moved.length > 0) {
+    await useProjectStore.getState().actionExecutor.execute(
+      {
+        type: "clip/setTrackContents",
+        id: uuidv4(),
+        timestamp: Date.now(),
+        params: { tracks: moved.map((t) => ({ trackId: t.id, clips: t.clips })) },
+      },
+      project,
+    );
+  }
+  // Mask paths are normalized, so the raster has to follow the canvas or masks
+  // stretch. Resizing also drops the cached alpha.
+  useEngineStore.getState().maskEngine?.resize(to.width, to.height);
+
+  const factor = uniformScaleFactor(to.width / from.width, to.height / from.height);
+  // Turned from 16:9 to 9:16, everything keeps its size.
+  if (Math.abs(factor - 1) < 1e-9) return;
+
+  // As they are now, from the engines that draw them and that a save reads: the
+  // lists on `project` are the ones it was opened with.
+  const { getTitleEngine, getGraphicsEngine } = useEngineStore.getState();
+  const titles = getTitleEngine();
+  for (const clip of rescaleTextClips(titles?.getAllTextClips() ?? [], factor)) {
+    beginPropertySnapshot(clip.id);
+    titles?.replaceTextClip(clip.id, clip);
+  }
+  const graphics = getGraphicsEngine();
+  const drawn = graphics
+    ? [
+        ...graphics.getAllShapeClips(),
+        ...graphics.getAllSVGClips(),
+        ...graphics.getAllStickerClips(),
+        ...graphics.getAllLottieClips(),
+        ...graphics.getAllPluginClips(),
+      ]
+    : [];
+  for (const clip of rescaleGraphicClips(drawn, factor)) {
+    beginPropertySnapshot(clip.id);
+    graphics?.replaceGraphicClip(clip.id, clip);
+  }
+  if (timeline.subtitles.length > 0) {
+    const before = timeline.subtitles;
+    (project.timeline as { subtitles: Project["timeline"]["subtitles"] }).subtitles = next.subtitles;
+    pushTimelineListEntry("subtitles", before);
+  }
+  // How far a pinned clip sits from its object.
+  const tracking = getMotionTrackingEngine();
+  for (const pin of tracking.getTrackIds().flatMap((id) => tracking.getAttachmentsForTrack(id))) {
+    tracking.setTrackingOffset(pin.elementId, { x: pin.offset.x * factor, y: pin.offset.y * factor });
   }
 }
 
@@ -459,96 +545,37 @@ export function createLifecycleSlice({
     },
     // Update project settings
     updateSettings: async (settings: Partial<ProjectSettings>) => {
-      const { project, actionExecutor } = get();
-      const graphicsEngine = useEngineStore.getState().getGraphicsEngine();
-      
-      const oldWidth = project.settings.width;
-      const oldHeight = project.settings.height;
-
-      const action: Action = {
-        type: "project/updateSettings",
-        id: uuidv4(),
-        timestamp: Date.now(),
-        params: settings,
-      };
-      const result = await actionExecutor.execute(action, project);
-      if (result.success) {
-        const newWidth = settings.width ?? oldWidth;
-        const newHeight = settings.height ?? oldHeight;
-        
-        const {
-          responsiveResize,
-          rescaleTextClips,
-          rescaleGraphicClips,
-          uniformScaleFactor,
-          isUsableCanvasSize,
-        } = await import("../../utils/responsive-resize");
-
-        const dimsChanged = newWidth !== oldWidth || newHeight !== oldHeight;
-        const dimsUsable =
-          isUsableCanvasSize(oldWidth, oldHeight) && isUsableCanvasSize(newWidth, newHeight);
-
-        if (dimsChanged && dimsUsable) {
-          const resizeResult = responsiveResize(oldWidth, oldHeight, newWidth, newHeight, project);
-          (project.timeline as any).tracks = resizeResult.clips;
-          (project.timeline as any).subtitles = resizeResult.subtitles;
-
-          const uniformScale = uniformScaleFactor(newWidth / oldWidth, newHeight / oldHeight);
-
-          if (project.textClips) {
-            (project as any).textClips = rescaleTextClips(project.textClips, uniformScale);
-          }
-          if (project.shapeClips) {
-            (project as any).shapeClips = rescaleGraphicClips(project.shapeClips, uniformScale);
-          }
-          if (project.svgClips) {
-            (project as any).svgClips = rescaleGraphicClips(project.svgClips, uniformScale);
-          }
-          if (project.stickerClips) {
-            (project as any).stickerClips = rescaleGraphicClips(project.stickerClips, uniformScale);
-          }
-          if (project.lottieClips) {
-            (project as any).lottieClips = rescaleGraphicClips(project.lottieClips, uniformScale);
-          }
-          if (project.pluginClips) {
-            (project as any).pluginClips = rescaleGraphicClips(project.pluginClips, uniformScale);
-          }
-
-          // The preview and save both read overlay transforms from the engines,
-          // not from `project`, so every rescaled collection has to be pushed
-          // back or the resize is invisible and can be saved pre-resize.
-          const titleEngine = useEngineStore.getState().getTitleEngine();
-          if (titleEngine && project.textClips) {
-            titleEngine.loadTextClips(project.textClips);
-          }
-          if (graphicsEngine) {
-            if (project.shapeClips) {
-              graphicsEngine.loadShapeClips(project.shapeClips);
-            }
-            if (project.svgClips) {
-              graphicsEngine.loadSVGClips(project.svgClips);
-            }
-            if (project.stickerClips) {
-              graphicsEngine.loadStickerClips(project.stickerClips);
-            }
-            if (project.lottieClips) {
-              graphicsEngine.loadLottieClips(project.lottieClips);
-            }
-            if (project.pluginClips) {
-              graphicsEngine.loadPluginClips(project.pluginClips);
-            }
-          }
-
-          // Mask paths are normalized, so the raster has to follow the canvas
-          // or masks stretch. Resizing also drops the cached alpha.
-          useEngineStore.getState().maskEngine?.resize(newWidth, newHeight);
-
-          set({ project: { ...project } });
-        } else {
+      const { project, actionExecutor, actionHistory } = get();
+      const { width, height } = project.settings;
+      const to = { width: settings.width ?? width, height: settings.height ?? height };
+      const resized =
+        (to.width !== width || to.height !== height) &&
+        isUsableCanvasSize(width, height) &&
+        isUsableCanvasSize(to.width, to.height);
+      if (resized) {
+        // One step, with all that is on the canvas in it. An edit still inside
+        // its debounce window belongs to the step before.
+        commitPendingClipHistory();
+        actionHistory.beginGroup("Update settings");
+      }
+      try {
+        const result = await actionExecutor.execute(
+          {
+            type: "project/updateSettings",
+            id: uuidv4(),
+            timestamp: Date.now(),
+            params: settings,
+          },
+          project,
+        );
+        if (result.success) {
+          if (resized) await resizeContents(project, { width, height }, to);
           set({ project: { ...project } });
         }
+        return result;
+      } finally {
+        if (resized) actionHistory.endGroup();
       }
-      return result;
     },
   };
 }

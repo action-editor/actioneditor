@@ -14,6 +14,8 @@ import {
   sceneEngine,
   isImageTrackType,
   compareTrackPaintOrder,
+  isPlainBlend,
+  mediaDecodeWidth,
   ALPHA_MATTE_PACKING,
   type CanvasFit,
   type RealtimeAudioGraph,
@@ -32,7 +34,6 @@ import {
   getActiveTextClips,
   getActiveShapeClips,
   renderShapeClipToCanvas,
-  applyCardClipMask,
   getActiveSubtitles,
   renderSubtitleToCanvas,
   drawFrameWithTransform,
@@ -41,7 +42,9 @@ import {
   applyEmphasisAnimation,
 } from "./canvas-renderers";
 import type { LivePresenterLayer } from "./live-presenter-layer";
+import { gpuCompositePlacesFrame } from "./playback-frames";
 import { gpuCompositeKeepsRowOrder } from "./playback-order";
+import { drawPreviewParticles, hasParticlesAt, nextParticlesAfter } from "./preview-particles";
 import { PLAYHEAD_UPDATE_THROTTLE_MS } from "./use-native-playback";
 
 const getAdaptivePoolSize = (width: number, height: number): number => {
@@ -59,16 +62,27 @@ interface GPULayer {
   canvasFit?: CanvasFit;
 }
 
+/**
+ * Gives the renderer the canvas's size, which can have changed since it was
+ * made. False without a device, and for a canvas larger than the device's
+ * textures: the 2D canvas draws then.
+ */
+const fitsRenderer = (renderer: Renderer, width: number, height: number): boolean => {
+  const device = renderer.getDevice();
+  if (!device || Math.max(width, height) > device.limits.maxTextureDimension2D) return false;
+  renderer.resize(width, height);
+  return true;
+};
+
 const renderFrameWithGPU = async (
   renderer: Renderer,
   frame: ImageBitmap,
   transform: ClipTransform,
-  _canvasWidth: number,
-  _canvasHeight: number,
+  canvasWidth: number,
+  canvasHeight: number,
 ): Promise<ImageBitmap | null> => {
   try {
-    const device = renderer.getDevice();
-    if (!device) {
+    if (!fitsRenderer(renderer, canvasWidth, canvasHeight)) {
       return null;
     }
 
@@ -105,13 +119,11 @@ const renderFrameWithGPU = async (
 const renderAllLayersWithGPU = async (
   renderer: Renderer,
   layers: GPULayer[],
-  _canvasWidth: number,
-  _canvasHeight: number,
+  canvasWidth: number,
+  canvasHeight: number,
 ): Promise<ImageBitmap | null> => {
   try {
-    const device = renderer.getDevice();
-
-    if (!device || layers.length === 0) {
+    if (layers.length === 0 || !fitsRenderer(renderer, canvasWidth, canvasHeight)) {
       return null;
     }
 
@@ -239,6 +251,7 @@ export interface PlaybackLoopDeps {
     imageClips: Array<{ clip: Clip; trackIndex: number }>,
     startPosition: number,
     onEnd: () => void,
+    isWanted: () => boolean,
   ) => Promise<() => void>;
   startPositionRef: RefObject<number>;
   timelineTracksRef: RefObject<Track[]>;
@@ -786,24 +799,38 @@ export function usePlaybackLoop({
           return null;
         }
 
-        const sinkWidth = settings.width || 1920;
-        const sinkHeight = settings.height || 1080;
+        const canvasSize = {
+          width: settings.width || 1920,
+          height: settings.height || 1080,
+        };
         // A presenter overlay carries its transparency in its pixels, colour
         // over matte. Fitted into the canvas here, it was resampled across the
         // seam and drawn as the two halves; at its own size it is unpacked
         // when drawn, as decodeClipFrame and the export do.
         const packed = mediaItem.alphaPacking === ALPHA_MATTE_PACKING;
-        const sink = new CanvasSink(
-          videoTrack,
-          packed
-            ? { poolSize: getAdaptivePoolSize(sinkWidth, sinkHeight) }
-            : {
-                width: sinkWidth,
-                height: sinkHeight,
-                fit: "contain",
-                poolSize: getAdaptivePoolSize(sinkWidth, sinkHeight),
-              },
-        );
+        const source = {
+          width: await videoTrack.getDisplayWidth(),
+          height: await videoTrack.getDisplayHeight(),
+        };
+        // Stopped while the file was opened: nobody would close it any more.
+        if (!isActive) {
+          input[Symbol.dispose]?.();
+          return null;
+        }
+        const transform = (clip.transform as ClipTransform) || DEFAULT_TRANSFORM;
+        const width = packed
+          ? source.width
+          : mediaDecodeWidth(
+              source,
+              canvasSize,
+              transform,
+              canvasFitForClip(clip.id, transform),
+              clip.keyframes,
+            );
+        const sink = new CanvasSink(videoTrack, {
+          ...(packed ? {} : { width }),
+          poolSize: getAdaptivePoolSize(width, (width * source.height) / source.width),
+        });
 
         return {
           input,
@@ -892,6 +919,10 @@ export function usePlaybackLoop({
           }
         }
       }
+      // Playback can be stopped, or started anew, during any wait from here on.
+      // What comes after the wait may not run then: neither the clock nor the
+      // sound may start, and a frame may not be shown or move the playhead.
+      if (!isActive) return;
 
       const hasTextOrShapeContent =
         activeTextClips.length > 0 || activeShapeClips.length > 0;
@@ -906,6 +937,7 @@ export function usePlaybackLoop({
       }
 
       await preDecodeAllAudioBuffers();
+      if (!isActive) return;
 
       if (!audioGraphRef.current) {
         audioGraphRef.current = getRealtimeAudioGraph();
@@ -963,6 +995,10 @@ export function usePlaybackLoop({
 
       audioGraph.seekTo(playbackStartPosition);
       await masterClock.play();
+      if (!isActive) {
+        masterClock.pause();
+        return;
+      }
       audioGraph.startScheduler(getAudioClipsForScheduler);
 
       const frameDuration = 1000 / 30;
@@ -983,6 +1019,7 @@ export function usePlaybackLoop({
         isProcessingFrame = true;
 
         const currentPlayhead = masterClock.currentTime;
+        let decoded: Array<ImageBitmap | HTMLCanvasElement | OffscreenCanvas> = [];
 
         try {
           if (currentPlayhead >= actualEndTime) {
@@ -1031,7 +1068,8 @@ export function usePlaybackLoop({
             activeClips.length > 0 ||
             currentTextClips.length > 0 ||
             currentShapeClips.length > 0 ||
-            scene3dActiveAt(currentPlayhead);
+            scene3dActiveAt(currentPlayhead) ||
+            hasParticlesAt(currentPlayhead);
           const hasAnyContentAtPlayhead =
             hasVisualContent || hasCurrentAudioClip;
 
@@ -1041,6 +1079,7 @@ export function usePlaybackLoop({
             // vanished for the duration of playback (especially when audio
             // kept the clock running).
             await renderFrameDirectlyRef.current(currentPlayhead);
+            if (!isActive) return;
             frameCount++;
             masterClock.reportVideoTime(currentPlayhead);
             const nowMulti = performance.now();
@@ -1083,6 +1122,7 @@ export function usePlaybackLoop({
               nextTextTime,
               nextShapeTime,
               nextAudioTime,
+              nextParticlesAfter(currentPlayhead),
             ].filter((t): t is number => t !== null && t < actualEndTime);
             const nextTime =
               nextTimes.length > 0 ? Math.min(...nextTimes) : null;
@@ -1250,6 +1290,7 @@ export function usePlaybackLoop({
                         clip.id,
                         frameBitmap,
                       );
+                      if (processedFrame !== frameBitmap) frameBitmap.close();
                     } catch {}
 
                     return { clip, transform, frame: processedFrame };
@@ -1274,13 +1315,22 @@ export function usePlaybackLoop({
           const validVideoFrames = videoFrameResults.filter(
             (f): f is NonNullable<typeof f> => f !== null,
           );
+          decoded = validVideoFrames.map(({ frame }) => frame);
+          // Drawn now, the rows whose picture came too late were missing.
+          if (!isActive) return;
 
           const validFrames = [...imageClipFrames, ...validVideoFrames];
 
+          // A clip whose picture is not decoded yet keeps the last frame up. Where no clip is waited for
+          // (only sound, particles or a live presenter here), the frame is drawn, as when paused.
+          const awaitsPicture = activeClips.some(
+            ({ clip }) => !readyPresenterIds?.has(clip.id),
+          );
           if (
             validFrames.length > 0 ||
             currentTextClips.length > 0 ||
-            currentShapeClips.length > 0
+            currentShapeClips.length > 0 ||
+            !awaitsPicture
           ) {
             const hasVideoFrames = validFrames.length > 0;
             ctx.fillStyle = hasVideoFrames
@@ -1357,14 +1407,25 @@ export function usePlaybackLoop({
               rendererRef.current &&
               rendererRef.current.type === "webgpu" &&
               !anyClipMasked &&
-              rowsInOrder;
+              rowsInOrder &&
+              // It has no blend modes either.
+              [
+                ...validVideoFrames.map((f) => f.clip),
+                ...activeShapeClips,
+                ...activeTextClips,
+              ].every(isPlainBlend) &&
+              validVideoFrames.every(({ clip, transform, frame }) =>
+                gpuCompositePlacesFrame(
+                  frame,
+                  canvas,
+                  transform,
+                  canvasFitForClip(clip.id, transform),
+                ),
+              );
 
             if (useGPU) {
               const gpuLayers: GPULayer[] = [];
               const tempBitmaps: ImageBitmap[] = [];
-
-              // Detect the background card shape for clip masking
-              let cardClipShape: any = null;
 
               for (const { track, originalIndex } of allRenderableTracks) {
                 if (track.type === "video") {
@@ -1406,17 +1467,6 @@ export function usePlaybackLoop({
                     );
                     const offCtx = offscreen.getContext("2d");
                     if (offCtx) {
-                      // Apply card clip mask to inner elements
-                      let clipped = false;
-                      if (cardClipShape) {
-                        clipped = applyCardClipMask(
-                          offCtx as unknown as CanvasRenderingContext2D,
-                          cardClipShape,
-                          canvas.width,
-                          canvas.height,
-                        );
-                      }
-
                       renderShapeClipToCanvas(
                         offCtx as unknown as CanvasRenderingContext2D,
                         shapeClip,
@@ -1424,10 +1474,6 @@ export function usePlaybackLoop({
                         canvas.height,
                         currentPlayhead,
                       );
-
-                      if (clipped) {
-                        (offCtx as unknown as CanvasRenderingContext2D).restore();
-                      }
 
                       const bitmap = await createImageBitmap(offscreen);
                       tempBitmaps.push(bitmap);
@@ -1442,17 +1488,6 @@ export function usePlaybackLoop({
                         },
                       });
                     }
-
-                    // Detect first rounded rect as card clip source
-                    if (!cardClipShape) {
-                      const sc = shapeClip as any;
-                      if (
-                        ("shapeType" in sc && sc.shapeType === "rectangle" && sc.style?.cornerRadius > 0) ||
-                        (sc.type === "svg" && sc.svgContent && /\brx=["']?\d/.test(sc.svgContent))
-                      ) {
-                        cardClipShape = sc;
-                      }
-                    }
                   }
                 } else if (track.type === "text") {
                   const trackTextClips = activeTextClips.filter(
@@ -1465,17 +1500,6 @@ export function usePlaybackLoop({
                     );
                     const offCtx = offscreen.getContext("2d");
                     if (offCtx) {
-                      // Apply card clip mask to text elements
-                      let clipped = false;
-                      if (cardClipShape) {
-                        clipped = applyCardClipMask(
-                          offCtx as unknown as CanvasRenderingContext2D,
-                          cardClipShape,
-                          canvas.width,
-                          canvas.height,
-                        );
-                      }
-
                       renderTextClipToCanvas(
                         offCtx as unknown as CanvasRenderingContext2D,
                         textClip,
@@ -1483,10 +1507,6 @@ export function usePlaybackLoop({
                         canvas.height,
                         currentPlayhead,
                       );
-
-                      if (clipped) {
-                        (offCtx as unknown as CanvasRenderingContext2D).restore();
-                      }
 
                       const bitmap = await createImageBitmap(offscreen);
                       tempBitmaps.push(bitmap);
@@ -1535,9 +1555,6 @@ export function usePlaybackLoop({
                 bitmap.close();
               }
             } else {
-              let fallbackCardClip: any = null;
-              let fallbackClipped = false;
-
               for (const { track, originalIndex } of allRenderableTracks) {
                 if (track.type === "video" || isImageTrackType(track.type) || track.type === "presenter") {
                   const trackFrames = validFrames.filter(
@@ -1566,18 +1583,6 @@ export function usePlaybackLoop({
                       canvas.height,
                       currentPlayhead,
                     );
-
-                    // Detect first rounded rect as card clip source
-                    if (!fallbackCardClip) {
-                      const sc = shapeClip as any;
-                      if (
-                        ("shapeType" in sc && sc.shapeType === "rectangle" && sc.style?.cornerRadius > 0) ||
-                        (sc.type === "svg" && sc.svgContent && /\brx=["']?\d/.test(sc.svgContent))
-                      ) {
-                        fallbackCardClip = sc;
-                        fallbackClipped = applyCardClipMask(ctx, fallbackCardClip, canvas.width, canvas.height);
-                      }
-                    }
                   }
                 } else if (track.type === "text") {
                   const trackTextClips = activeTextClips.filter(
@@ -1594,7 +1599,6 @@ export function usePlaybackLoop({
                   }
                 }
               }
-              if (fallbackClipped) ctx.restore();
             }
 
             // Composite live AI presenter layer(s) over the tracks.
@@ -1607,6 +1611,8 @@ export function usePlaybackLoop({
                 canvas.height,
               );
             }
+
+            drawPreviewParticles(ctx, currentPlayhead, canvas.width, canvas.height);
 
             const activeSubtitles = getActiveSubtitles(
               allSubtitlesRef.current,
@@ -1622,6 +1628,7 @@ export function usePlaybackLoop({
               );
             }
 
+            if (!isActive) return;
             mainCtx.drawImage(offscreenCanvasRef.current!, 0, 0);
 
             try {
@@ -1654,6 +1661,7 @@ export function usePlaybackLoop({
             mainCtx.drawImage(offscreenCanvasRef.current!, 0, 0);
           }
 
+          if (!isActive) return;
           frameCount++;
           masterClock.reportVideoTime(currentPlayhead);
           const nowMulti = performance.now();
@@ -1687,10 +1695,16 @@ export function usePlaybackLoop({
             }
           }
         } catch (error) {
+          if (!isActive) return;
           isProcessingFrame = false;
           console.error("[Preview] Multi-track frame error:", error);
           cleanupPlaybackResources();
           pause();
+        } finally {
+          // Up to the size of their source each, 30 times a second: too much to leave to the garbage collector.
+          for (const frame of decoded) {
+            if (frame instanceof ImageBitmap) frame.close();
+          }
         }
       };
 
@@ -1788,6 +1802,7 @@ export function usePlaybackLoop({
             nativeCheck.imageClips || [],
             playbackStartPosition,
             () => pause(),
+            () => isActive,
           );
           return nativeCleanup;
         } catch (error) {
@@ -1808,7 +1823,8 @@ export function usePlaybackLoop({
       isActive = false;
       nativePlaybackActiveRef.current = false;
       const masterClock = getMasterClock();
-      if (masterClock.isPlaying || masterClock.isPaused) {
+      // Not a paused one: it stands where an earlier playback stopped.
+      if (masterClock.isPlaying) {
         startPositionRef.current = masterClock.currentTime;
       }
       if (nativeCleanup) {

@@ -12,6 +12,7 @@ import {
 	ensureMeshDestinationObject,
 	requireMeshDestination,
 } from "@/lib/object/mesh-destination";
+import { type FiledModel, filedModel } from "@/lib/object/models";
 import { outputFileOwner } from "@/lib/storage/output-destination";
 import { isPrivateImportHost } from "@/lib/util/private-import-host";
 import { blenderBoxReady } from "@/lib/sets/generate-room";
@@ -436,12 +437,12 @@ export async function startObjectBakeInTab(opts: {
 }
 
 /** Files a model the tab made on the object: only a file in one of this person's own folders. */
-export async function attachObjectBakeFromTab(opts: { userId: string; objectId: unknown; glbUrl: unknown }): Promise<{ objectId: string; glbUrl: string }> {
+export async function attachObjectBakeFromTab(opts: { userId: string; objectId: unknown; glbUrl: unknown }): Promise<{ objectId: string; glbUrl: string } & FiledModel> {
 	if (typeof opts.objectId !== "string" || !opts.objectId.trim()) throw new Error("objectId is required");
 	const glbUrl = typeof opts.glbUrl === "string" ? opts.glbUrl.trim() : "";
 	if (!glbUrl || outputFileOwner(glbUrl) !== opts.userId) {
 		throw new ObjectAccessError("The model must be a file saved in a folder of your own storage.", 400);
 	}
 	const filed = await attachMeshToObject({ supabase: getServiceSupabase(), userId: opts.userId, objectId: opts.objectId.trim(), glbUrl });
-	return { objectId: filed.objectId, glbUrl };
+	return { objectId: filed.objectId, glbUrl, ...filedModel(filed.objectId, glbUrl, filed.modelUrl) };
 }

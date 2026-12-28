@@ -127,6 +127,90 @@ test("video format and codec list the encoders the engine supports", async ({
 	}
 });
 
+/** What the open tab's nth menu offers. */
+async function options(page: Page, nth: number): Promise<string[]> {
+	await panel(page).getByRole("combobox").nth(nth).click();
+	const texts = await page.getByRole("option").allInnerTexts();
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("option")).toHaveCount(0);
+	return texts;
+}
+
+async function choose(page: Page, nth: number, name: string): Promise<void> {
+	await panel(page).getByRole("combobox").nth(nth).click();
+	await page.getByRole("option", { name, exact: true }).click();
+}
+
+type Request = {
+	kind?: string;
+	settings?: { format?: string; codec?: string; bitDepth?: number; audioSettings?: { format?: string; bitDepth?: number } };
+};
+
+async function startExport(page: Page): Promise<Request> {
+	await page.getByRole("button", { name: /Start Export/ }).click();
+	const requests = (await page.evaluate(() => window.__exportDialogTest.requests())) as Request[];
+	expect(requests.length).toBe(1);
+	return requests[0];
+}
+
+test("each video format offers the codecs and the sound its file can have", async ({ page }) => {
+	// Menus on the settings tab: format, codec, frame rate, then the sound's codec, rate and size.
+	const [CODEC, SOUND, SOUND_SIZE] = [1, 3, 5];
+	await mount(page, "video");
+	const plan = page.locator("[data-export-plan]");
+
+	// An MP4's sound was AAC whatever was chosen here, MP3 and WAV among it.
+	expect(await options(page, SOUND)).toEqual(["AAC"]);
+
+	await choose(page, 0, "WebM");
+	expect(await options(page, CODEC)).toEqual(["VP9", "AV1"]);
+	expect(await options(page, SOUND)).toEqual(["Opus"]);
+	await expect(plan).toContainText("VP9 WEBM");
+
+	await choose(page, 0, "MOV");
+	expect(await options(page, CODEC)).toEqual(["H.264", "H.265 (HEVC)", "VP9", "AV1"]);
+	expect(await options(page, SOUND)).toEqual(["AAC", "WAV (uncompressed)"]);
+	await choose(page, SOUND, "WAV (uncompressed)");
+	// Uncompressed sound has a depth, not a bitrate.
+	expect(await options(page, SOUND_SIZE)).toEqual(["16-bit", "24-bit", "32-bit float"]);
+	expect(await startExport(page)).toMatchObject({
+		kind: "video",
+		settings: { format: "mov", codec: "h264", audioSettings: { format: "wav", bitDepth: 24 } },
+	});
+});
+
+test("a WebM is asked for with the codec the dialog showed", async ({ page }) => {
+	await mount(page, "video");
+	await choose(page, 0, "WebM");
+	expect(await startExport(page)).toMatchObject({ kind: "video", settings: { format: "webm", codec: "vp9" } });
+});
+
+test("no preset names ProRes, and the archive ones can be picked", async ({ page }) => {
+	await mount(page, "video");
+	const body = panel(page);
+	await body.getByRole("button", { name: "Presets" }).click();
+	for (const platform of ["Broadcast", "Archive"]) {
+		await body.getByRole("button", { name: platform, exact: true }).click();
+		await expect(body.getByRole("button", { name: platform === "Archive" ? /Archive 4K/ : /4K Master/ })).toBeVisible();
+		expect(await body.innerText()).not.toContain("ProRes");
+	}
+	for (const name of [/Archive 4K/, /Archive 1080p/]) {
+		await expect(body.getByRole("button", { name })).toBeEnabled();
+		await expect(body.getByRole("button", { name })).toContainText("uncompressed 24-bit audio");
+	}
+});
+
+test("an audio preset asks for an audio file, not for a video", async ({ page }) => {
+	await mount(page, "video");
+	const body = panel(page);
+	await body.getByRole("button", { name: "Presets" }).click();
+	await body.getByRole("button", { name: "Audio", exact: true }).click();
+	await body.getByRole("button", { name: /WAV Lossless/ }).click();
+	// There is no picture to give a size and codec for.
+	await expect(page.locator("[data-export-plan]")).toHaveCount(0);
+	expect(await startExport(page)).toMatchObject({ kind: "audio", settings: { format: "wav", bitDepth: 24 } });
+});
+
 test("audio offers a format and the sample settings", async ({ page }) => {
 	await mount(page, "audio");
 	const body = panel(page);

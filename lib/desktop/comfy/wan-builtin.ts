@@ -10,7 +10,8 @@
  * - steps and guidance by quality: `_wan_quality_steps`, `_wan_quality_cfg`;
  * - where the high-noise expert hands over: `_wan_step_split` (a sigma
  *   boundary at shift 8, not half the steps);
- * - size from the picture: `_wan_size` (long side 832, never enlarged, 16s);
+ * - size: `_resolve_scene_size`, the shape the job asks for, else the
+ *   picture's own through `_wan_size` (long side 832, never enlarged, 16s);
  * - the prompt: `_with_body_lock`, DEFAULT_WALK_PROMPT, WAN_NEG.
  *
  * - the sampler: the box's default `dpm++_sde` (`_wan_scheduler`) is the
@@ -29,9 +30,9 @@
  *
  * Text to video (stage 7) is the same pair of experts from Wan 2.2 T2V 14B on
  * an empty latent (EmptyHunyuanLatentVideo, as ComfyUI's own T2V example), the
- * box's `_run_wan_t2v`: its hand-over boundary (WAN_BOUNDARY_T2V), its size
- * rule (`_resolve_scene_size`, 16:9 when nothing is asked) and the prompt as
- * written (no body lock: there is no body to hold).
+ * box's `_run_wan_t2v`: its hand-over boundary (WAN_BOUNDARY_T2V), the same
+ * size rule (16:9 when nothing is asked) and the prompt as written (no body
+ * lock: there is no body to hold).
  *
  * Pure: no Node, no Electron.
  */
@@ -175,8 +176,21 @@ function sceneRatio(raw?: string | null): keyof typeof SCENE_PRESETS | "" {
 	return "";
 }
 
-/** `_resolve_scene_size` with no still (T2V): pixels, then ratio, then orientation, else 16:9. */
-export function wanSceneSize(req: { width?: number | null; height?: number | null; ratio?: string | null; orientation?: string | null }): { width: number; height: number } {
+/** What a job says about its clip's shape, and the size of the still it starts from (none for T2V). */
+export interface WanShape {
+	width?: number | null;
+	height?: number | null;
+	ratio?: string | null;
+	orientation?: string | null;
+	imageWidth?: number | null;
+	imageHeight?: number | null;
+}
+
+/**
+ * `_resolve_scene_size`: the shape the job asks for (pixels, then ratio, then orientation), else the
+ * still's own, else 16:9. ComfyUI's Wan nodes crop the still around its middle to that size.
+ */
+export function wanSceneSize(req: WanShape): { width: number; height: number } {
 	const w = Math.trunc(Number(req.width) || 0);
 	const h = Math.trunc(Number(req.height) || 0);
 	if (w >= 16 && h >= 16) {
@@ -190,6 +204,8 @@ export function wanSceneSize(req: { width?: number | null; height?: number | nul
 	const o = String(req.orientation ?? "").trim().toLowerCase();
 	if (o === "portrait" || o === "vertical") return { ...SCENE_PRESETS["9:16"] };
 	if (o === "square") return { ...SCENE_PRESETS["1:1"] };
+	const still = Number(req.imageWidth) > 0 && Number(req.imageHeight) > 0;
+	if (still && o !== "landscape" && o !== "horizontal") return wanSize(Number(req.imageWidth), Number(req.imageHeight));
 	return { ...SCENE_PRESETS["16:9"] };
 }
 
@@ -222,15 +238,12 @@ export interface WanI2vPlan {
 }
 
 /** What a job asks for, as the box's ImageToVideo node reads it. */
-export interface WanI2vRequest {
+export interface WanI2vRequest extends WanShape {
 	prompt?: string | null;
 	durationSec?: number | null;
 	fps?: number | null;
 	quality?: string | null;
 	seed?: number | null;
-	/** An explicit size; otherwise the picture's own, through wanSize. */
-	width?: number | null;
-	height?: number | null;
 	/** The picture's size, read from its bytes. */
 	imageWidth: number;
 	imageHeight: number;
@@ -241,17 +254,13 @@ export interface WanI2vRequest {
 export function planWanI2v(req: WanI2vRequest, random: () => number = Math.random): WanI2vPlan {
 	const fps = Math.min(30, Math.max(8, Math.trunc(Number(req.fps) || WAN_FPS)));
 	const duration = Math.min(12, Math.max(1, Number(req.durationSec) || 2));
-	const size =
-		Number(req.width) > 0 && Number(req.height) > 0
-			? wanSize(Number(req.width), Number(req.height))
-			: wanSize(req.imageWidth, req.imageHeight);
 	const lora = req.draftLora === true && isDraftQuality(req.quality);
 	const { steps, mid } = wanStepSplit(lora ? WAN_DRAFT_LORA_STEPS : wanQualitySteps(req.quality));
 	const seed = Number(req.seed) > 0 ? Math.floor(Number(req.seed)) : 1 + Math.floor(random() * 0xfffffffe);
 	return {
 		prompt: wanI2vPrompt(req.prompt),
 		negative: WAN_NEG,
-		...size,
+		...wanSceneSize(req),
 		frames: wanNumFrames(duration, fps),
 		fps,
 		steps,
@@ -265,16 +274,12 @@ export function planWanI2v(req: WanI2vRequest, random: () => number = Math.rando
 
 type GraphNode = { class_type: string; inputs: Record<string, unknown> };
 
-export interface WanT2vRequest {
+export interface WanT2vRequest extends Omit<WanShape, "imageWidth" | "imageHeight"> {
 	prompt?: string | null;
 	durationSec?: number | null;
 	fps?: number | null;
 	quality?: string | null;
 	seed?: number | null;
-	width?: number | null;
-	height?: number | null;
-	ratio?: string | null;
-	orientation?: string | null;
 	/** Fast previews is ready here: a draft takes the 4-step distill pair. */
 	draftLora?: boolean;
 }

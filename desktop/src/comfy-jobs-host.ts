@@ -403,6 +403,7 @@ async function runBuiltInWan(
 	if (!size) throw new Error("Could not read the scene's picture.");
 	const num = (v: unknown) => (Number(v) > 0 ? Number(v) : null);
 	const prompt = String(inputs.motionPrompt ?? inputs.prompt ?? "");
+	const shape = { width: num(inputs.width), height: num(inputs.height), ratio: String(inputs.ratio ?? ""), orientation: String(inputs.orientation ?? "") };
 	const image = await uploadToComfy(origin, picture, `ae-host-${id}.png`);
 	const out = path.join(dir, `${name}-${id}.mp4`);
 	if (name === "i2v" && wan5bNow()) {
@@ -413,6 +414,7 @@ async function runBuiltInWan(
 			durationSec: num(inputs.durationSec),
 			quality: String(inputs.quality ?? ""),
 			seed: num(inputs.seed),
+			...shape,
 			imageWidth: size.width,
 			imageHeight: size.height,
 		});
@@ -424,8 +426,7 @@ async function runBuiltInWan(
 			fps: num(inputs.fps),
 			quality: String(inputs.quality ?? ""),
 			seed: num(inputs.seed),
-			width: num(inputs.width),
-			height: num(inputs.height),
+			...shape,
 			imageWidth: size.width,
 			imageHeight: size.height,
 			draftLora: await draftLoraReady().catch(() => false),
@@ -448,8 +449,7 @@ async function runBuiltInWan(
 			durationSec: num(inputs.durationSec),
 			quality: String(inputs.quality ?? ""),
 			seed: num(inputs.seed),
-			width: num(inputs.width),
-			height: num(inputs.height),
+			...shape,
 			imageWidth: size.width,
 			imageHeight: size.height,
 		});

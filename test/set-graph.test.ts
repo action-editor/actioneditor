@@ -6,9 +6,7 @@ import {
 	addStairwell,
 	assignPhotoFaces,
 	canStartGenerate,
-	fillWallPrompt,
 	missingRoomFaces,
-	rectifyWallPrompt,
 	deleteRoom,
 	upsertPlacement,
 } from "../lib/sets/graph";
@@ -129,14 +127,8 @@ import { nearPortal, pointInAabb, resolveMove, roomAabb } from "../lib/sets/coll
 	]);
 	const one = { ...hall, photos: [{ url: "https://x/a.jpg" }] };
 	assert.deepEqual(missingRoomFaces(one), ["NegZ", "PosX", "NegX", "floor", "ceiling"]);
-	assert.match(fillWallPrompt("NegX"), /left wall/);
-	assert.match(fillWallPrompt("floor"), /top-down/);
-	assert.match(fillWallPrompt("ceiling"), /looking-up/);
 	assert.deepEqual(wallNeighbors("NegZ"), { left: "NegX", right: "PosX" });
 	assert.deepEqual(wallNeighbors("PosZ"), { left: "PosX", right: "NegX" });
-	assert.match(rectifyWallPrompt("PosZ"), /Picture 2/);
-	assert.match(rectifyWallPrompt("PosZ"), /left-adjacent/);
-	assert.match(rectifyWallPrompt("PosZ"), /Picture 3/);
 }
 
 console.log("set-graph: ok");

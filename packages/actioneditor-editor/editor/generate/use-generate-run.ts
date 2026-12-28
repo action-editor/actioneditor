@@ -29,6 +29,7 @@ import {
 	WEBCODECS_UNSUPPORTED_MESSAGE,
 } from "@/lib/render/use-export-capabilities";
 import type { CaptionWord } from "@/lib/bulk-generate/combine";
+import type { FootageGap } from "@/lib/clip/timing";
 import { runSttOnVideo } from "@/lib/clip/pipeline";
 import { spanHasOwnFile } from "@/lib/bulk-generate/clip-spans";
 import { resolveWindowToPart } from "@/lib/bulk-generate/source-parts";
@@ -89,6 +90,7 @@ import {
 import type { McpProgress } from "@/packages/actioneditor-editor/services/mcp-relay-client";
 import { phasePercent, runProgressPercent } from "@/lib/bulk-generate/run-progress";
 import {
+	footageGapWarning,
 	type RenderExpectations,
 	type RenderGateVerdict,
 	renderGateMessage,
@@ -129,6 +131,9 @@ export interface ProducedVideo {
 	/** Families this video drew in a fallback font, and what to do about them. */
 	fontsMissing?: string[];
 	fontsWarning?: string;
+	/** Where the clip was over before its place in the template, and what to do about it. */
+	footageGaps?: FootageGap[];
+	footageWarning?: string;
 }
 
 export interface RenderedVideoResult {
@@ -175,6 +180,8 @@ export interface RenderCheckRecord {
 	hasAudioTrack: boolean | null;
 	audioPeak: number | null;
 	issues: string[];
+	/** Where the video has no footage, its clip being shorter than its place in the template (lib/clip/timing.ts). The review card says so. */
+	footageGaps?: FootageGap[];
 	checkedAt: string;
 }
 
@@ -751,7 +758,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			ratioId: string | undefined,
 			onPhase: (msg: string) => void,
 			narrate?: Parameters<typeof renderInStore>[3],
-			expect?: Pick<RenderExpectations, "clipSpanSec" | "footageSec" | "expectsFootage" | "expectsAudio">,
+			expect?: Pick<RenderExpectations, "clipSpanSec" | "footageSec" | "expectsFootage" | "expectsAudio"> & Pick<RenderCheckRecord, "footageGaps">,
 		): Promise<{ videoUrl: string; check: RenderCheckRecord; size: ProducedSize; fontsMissing: string[]; blob?: Blob }> => {
 			if (!fullCtx) throw new Error("No editor context available for rendering");
 			const exported = await withGenerationLock(
@@ -782,11 +789,14 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 				hasAudioTrack: probe.audio ? probe.audio.hasTrack : null,
 				audioPeak: probe.audio?.peak ?? null,
 				issues: verdict.issues.map((i) => i.message),
+				...(expect?.footageGaps?.length ? { footageGaps: expect.footageGaps } : {}),
 				checkedAt: new Date().toISOString(),
 			};
 			if (!verdict.pass) {
 				console.warn("[generate] render gate refused the render:", check);
-				throw new RenderGateError(renderGateMessage(verdict), verdict);
+				// Black because the clip was over long before its place was: say that, not only that it is black.
+				const why = check.footageGaps && verdict.issues.some((i) => i.code === "black") ? `. ${footageGapWarning(check.footageGaps, false)}` : "";
+				throw new RenderGateError(`${renderGateMessage(verdict)}${why}`, verdict);
 			}
 
 			// A guest has nowhere to upload to: the file stays in this browser and
@@ -877,6 +887,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 					durationSec,
 					width: r.width,
 					height: r.height,
+					footageGaps: r.renderCheck?.footageGaps,
 				});
 				// The instance was only for this render; the post holds the video.
 				if (isLocalTemplateId(r.templateId)) await dropRenderedInstance(r.templateId);
@@ -1255,6 +1266,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 						groupId: group.id,
 						jobRange: groupRange,
 						measureDuration,
+						keepsLength: groupWantsSlideNarration(group, range?.narrateSlides ?? agentNow?.narrateSlides ?? agentNarrateSlides),
 						reframeClip: fullCtx
 							? async ({ sourceUrl, startSec, endSec, provider, fileId }) => {
 									// The Claude artifact: a file on this computer is saved with a blob: address from the
@@ -1307,7 +1319,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 								Math.max(lastPct, Math.min(99, Math.round((outputsDone / Math.max(1, total)) * 100))),
 							);
 						},
-						onOutputCreated: async ({ job, ratioId, templateId, values, footageSec }) => {
+						onOutputCreated: async ({ job, ratioId, templateId, values, footageSec, footageGaps }) => {
 							const label = `${job.label} · ${ratioId}`;
 							setCreatedTemplates((prev) => [...prev, { id: templateId, label }]);
 							const clipSpan =
@@ -1338,6 +1350,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 										footageSec: footageSec ?? null,
 										expectsFootage: !!job.clip,
 										expectsAudio: !!job.clip,
+										footageGaps,
 									},
 								);
 								const rendered: RenderedVideoResult = {
@@ -1400,6 +1413,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 										...(fontsMissing.length > 0
 											? { fontsMissing, fontsWarning: fontsMissingWarning(fontsMissing) }
 											: {}),
+										...(footageGaps?.length ? { footageGaps, footageWarning: footageGapWarning(footageGaps) } : {}),
 									});
 									emit(
 										"queued",
@@ -1470,6 +1484,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			pipelineId,
 			ratios,
 			reframe,
+			agentNarrateSlides,
 			measureDuration,
 			renderAndUpload,
 			postRowWebhook,

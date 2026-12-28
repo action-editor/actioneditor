@@ -116,6 +116,82 @@ test("a frame a person picked for words stays, through a Look and a save", async
 	assert.equal(store().getShapeClip(plate)?.style.stroke.even, true, "and the plate's outline is even, saved and opened again");
 });
 
+/** What a shape covers at rest, in pixels of the canvas, and how round its corners are. */
+function covers(id: string | undefined) {
+	const clip = store().getShapeClip(id ?? "");
+	assert.ok(clip);
+	const { scale, position } = clip.transform;
+	return { w: scale.x * 162, h: scale.y * 162, x: position.x * 1920, corners: clip.style.cornerRadius };
+}
+
+test("the plate for a picture still to come has the shape of its frame, in each Look and in another frame", async () => {
+	const inItsFrame = (plate: string, what: string) => {
+		const [inner, ring] = [covers(plate), covers(getClipMotionEntry(plate)?.frameClipId)];
+		for (const side of ["w", "h"] as const) {
+			const over = ring[side] - inner[side];
+			assert.ok(over > -0.5 && over < 60, `${what}: a plate of ${inner[side]} in a frame of ${ring[side]} (${side})`);
+		}
+		assert.ok(Math.abs(ring.x - inner.x) < 0.5 && inner.corners === ring.corners && ring.corners, `${what}: its corners, ${inner.corners} in ${ring.corners}`);
+		// Coming in and going, too: each side of it in its own measure.
+		const keys = readKeyframes(findEditorClip(plate) as never);
+		const [wide, high] = ["scale.x", "scale.y"].map((property) => keys.filter((k) => k.property === property).map((k) => k.value));
+		for (const [i, x] of wide.entries()) assert.ok(Math.abs(x * inner.h - high[i] * inner.w) < 0.5, `${what}: ${x} wide and ${high[i]} high`);
+		return inner;
+	};
+	for (const kind of ["floating_clip", "circle_bubble", "phone_frame", "laptop_frame", "tracked_clip", "zoom_still"]) {
+		const plate = (await place(kind, "clean")).find((id) => getClipMotionEntry(id)?.frameClipId) as string;
+		inItsFrame(plate, kind);
+		await setProjectLook("punchy");
+		inItsFrame(plate, `${kind} in another Look`);
+		const frame = kind === "circle_bubble" ? "phone" : "circle";
+		await applyMotionToClip(plate, { ...(getClipMotionEntry(plate)?.spec as object), frame }, inPlaceOptions(plate, ["frame"]));
+		const { w, h } = inItsFrame(plate, `${kind} with a ${frame} for a frame`);
+		assert.ok(Math.abs(w / h - (frame === "circle" ? 1 : 9 / 19.5)) < 0.01, `${kind}: ${w} by ${h} in a ${frame}`);
+	}
+	// As large as somebody made it.
+	const plate = (await place("floating_clip", "clean"))[0];
+	store().updateShapeTransform(plate, { scale: { x: 4, y: 2 } });
+	await setProjectLook("punchy");
+	const { w, h } = inItsFrame(plate, "a plate sized by hand");
+	assert.deepEqual([w, h].map(Math.round), [648, 324]);
+});
+
+test("a still is zoomed inside its frame, until somebody crops it", async () => {
+	const FULL = { x: 0, y: 0, width: 1, height: 1 };
+	const [picture] = await place("zoom_still", "clean", { MEDIA: "pic-a", FOCUS: "tl" });
+	const crops = () =>
+		Object.fromEntries(
+			readKeyframes(findEditorClip(picture) as never)
+				.filter((k) => k.property.startsWith("crop."))
+				.map((k) => [`${k.property} at ${k.time ? "the end" : "the start"}`, Math.round(k.value * 1000) / 1000]),
+		);
+	const still = (when: string) => {
+		assert.deepEqual(findEditorClip(picture)?.transform.crop, FULL, when);
+		const { "crop.x at the end": x, "crop.y at the end": y, ...rest } = crops();
+		assert.deepEqual(rest, { "crop.x at the start": 0, "crop.y at the start": 0, "crop.width at the start": 1, "crop.width at the end": 0.8, "crop.height at the start": 1, "crop.height at the end": 0.8 }, when);
+		assert.ok(x < 0.1 && y < 0.1, `${when}: towards the top left, ${x} ${y}`);
+		// The box stays where its frame is.
+		const ring = getClipMotionEntry(picture)?.frameClipId as string;
+		for (const axis of ["x", "y"] as const) {
+			const [middle] = held(ring, axis)[0].slice(1);
+			for (const [, at] of [...held(picture, axis), ...held(ring, axis)]) assert.ok(Math.abs(at - middle) < 0.001, `${when}: ${axis} ${at}, not ${middle}`);
+		}
+	};
+	still("as it is placed");
+	await setProjectLook("punchy");
+	still("in another Look");
+	await reopen();
+	still("saved and opened again");
+	store().updateClipTransform(picture, { opacity: 0.9, crop: { ...FULL } });
+	still("changed, but not in its crop");
+
+	const cut = { x: 0.1, y: 0.2, width: 0.5, height: 0.5 };
+	store().updateClipTransform(picture, { crop: cut });
+	assert.deepEqual([findEditorClip(picture)?.transform.crop, crops()], [cut, {}]);
+	await store().undo();
+	still("after an undo");
+});
+
 test("another way in, asked of one part by an AI app, brings no box", async () => {
 	const ids = await place("callout_box", "playful");
 	for (const id of ids) await applyMotionToClip(id, { enter: "pop" }, inPlaceOptions(id, ["enter"]));

@@ -15,7 +15,7 @@
  */
 
 import type { Keyframe } from "@actioneditor/core";
-import { AvatarLayerRenderer } from "./avatar-layer-renderer";
+import { AvatarLayerRenderer, type FramedPresenter } from "./avatar-layer-renderer";
 import { drawFrameWithTransform, getAnimatedTransform } from "./canvas-renderers";
 import type { ClipTransform } from "./types";
 import { OPENREEL_EXT_MERGE_KEY, parseExtensions } from "@/lib/editor/extensions";
@@ -137,7 +137,7 @@ export class LivePresenterLayer {
 		}
 	}
 
-	private async createAvatarEntry(clipId: string, ext: AvatarExt, seq: number): Promise<void> {
+	private async createAvatarEntry(clipId: string, ext: AvatarExt & FramedPresenter, seq: number): Promise<void> {
 		const renderer = new AvatarLayerRenderer(SRC_DIM, SRC_DIM);
 		const entry: Entry = {
 			kind: "avatar",
@@ -154,7 +154,8 @@ export class LivePresenterLayer {
 				if (entry.disposed) renderer.dispose();
 				return;
 			}
-			const ok = await renderer.loadAvatar(glbUrl);
+			// As its baked video, which is what the export shows, was framed.
+			const ok = await renderer.loadAvatar(glbUrl, ext.framing ?? "height");
 			if (entry.disposed) {
 				renderer.dispose();
 				return;
@@ -174,7 +175,7 @@ export class LivePresenterLayer {
 
 	private async createTalkingEntry(
 		clipId: string,
-		ext: TalkingObjectExt,
+		ext: TalkingObjectExt & FramedPresenter,
 		seq: number,
 	): Promise<void> {
 		const canvas = document.createElement("canvas");
@@ -209,7 +210,7 @@ export class LivePresenterLayer {
 					disposed: false,
 				};
 				this.entries.set(clipId, avatarEntry);
-				const ok = await renderer.loadAvatar(ext.glbUrl);
+				const ok = await renderer.loadAvatar(ext.glbUrl, ext.framing ?? "height");
 				if (avatarEntry.disposed) {
 					renderer.dispose();
 					return;

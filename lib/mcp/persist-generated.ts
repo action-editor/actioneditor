@@ -44,6 +44,7 @@ import { isHighLevelFileHost, isOwnSupabaseStorageUrl, type OwnSupabaseConfig } 
 import { POST_MEDIA_BUCKET_PRIVATE, POST_MEDIA_BUCKET_PUBLIC } from "@/lib/storage/post-media";
 import { readUrlBytes, SERVER_COPY_MAX_BYTES, UrlReadError } from "@/lib/util/url-bytes";
 import { requireGhlCdnUrl } from "@/lib/storage/urls";
+import { jobMayWriteTake } from "@/lib/storyline/access";
 import { uploadForUser } from "@/lib/my-files/upload";
 import {
 	ensureGeneratedFolder,
@@ -987,6 +988,7 @@ export async function finalizeGeneratedMediaResult(opts: {
 		result: enriched,
 		status: "done",
 		userId: opts.userId,
+		jobId: opts.jobId,
 	});
 	return enriched;
 }
@@ -1006,57 +1008,27 @@ function paramsObject(value: unknown): Record<string, unknown> {
 }
 
 /**
- * The same for a scene one of the person's own pages made (PATCH /api/mcp/jobs): a tab, or their
- * cloud machine sending it to their Hugging Face studio. Its take got nothing before: the scene's
- * card and its clip in an edit called a finished scene failed, and the part after it never started.
- * A page speaks for its own account, so a take that account may not edit is left alone.
+ * Stamp a scene's take (avatar_generation_segments) when its job finishes or fails, whether a machine made it or one
+ * of the person's own pages. The job names the take in its arguments, and a name proves nothing: a take the job's
+ * account may not write is left alone.
  */
-export async function syncAiContentSegmentFromPageJob(opts: {
-	supabase: SupabaseService;
-	userId: string;
-	args: Record<string, unknown>;
-	result?: unknown;
-	status: "done" | "error";
-}): Promise<void> {
-	const segmentId = typeof opts.args.__aiContentSegmentId === "string" ? opts.args.__aiContentSegmentId : "";
-	if (!segmentId) return;
-	const { data: take } = await opts.supabase
-		.from("avatar_generation_segments")
-		.select("generation_id")
-		.eq("id", segmentId)
-		.maybeSingle();
-	if (!take?.generation_id) return;
-	const { data: generation } = await opts.supabase
-		.from("avatar_generations")
-		.select("user_id, storyline_id")
-		.eq("id", take.generation_id)
-		.maybeSingle();
-	if (!generation) return;
-	if (generation.user_id !== opts.userId) {
-		if (typeof generation.storyline_id !== "string" || !generation.storyline_id) return;
-		const { assertStorylineAccess } = await import("@/lib/storyline/access");
-		try {
-			await assertStorylineAccess(opts.supabase, generation.storyline_id, opts.userId, "editor");
-		} catch {
-			return;
-		}
-	}
-	await syncAiContentSegmentFromJob(opts);
-}
-
-/** Stamp avatar_generation_segments when a scene job finishes or fails. */
 export async function syncAiContentSegmentFromJob(opts: {
 	supabase: SupabaseService;
 	args: Record<string, unknown>;
 	result?: unknown;
 	status: "done" | "error";
-	userId?: string;
+	userId: string;
+	jobId?: string | null;
 }): Promise<void> {
 	const segmentId =
 		typeof opts.args.__aiContentSegmentId === "string"
 			? opts.args.__aiContentSegmentId
 			: "";
 	if (!segmentId) return;
+	if (!(await jobMayWriteTake(opts.supabase, segmentId, { id: opts.jobId, userId: opts.userId }))) {
+		console.warn("[ai-content] take not this job's to write", segmentId, opts.jobId ?? "");
+		return;
+	}
 	const raw =
 		opts.result &&
 		typeof opts.result === "object" &&

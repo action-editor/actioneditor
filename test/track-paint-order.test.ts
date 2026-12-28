@@ -26,6 +26,7 @@ import {
 	contentRowInsertIndex,
 	isPictureTrackType,
 } from "../packages/actioneditor-core/src/types/timeline";
+import { gpuCompositePlacesFrame } from "../packages/actioneditor-editor/editor/preview/playback-frames";
 import {
 	gpuCompositeKeepsRowOrder,
 	nativePlaybackKeepsRowOrder,
@@ -256,6 +257,19 @@ test("an inserted component stacks its text over its media, both over the footag
 		const fresh = await quietly(() => insertTemplateComponent({ kind: "full_bleed", atTime: 0 }));
 		assert.equal(fresh.ok, true);
 		assert.deepEqual(types(), ["text", "graphics", "background"], "headline in front of the picture");
+		// The plate is where the picture goes and as large, as compose lays it out.
+		const { useEngineStore } = await import("../packages/actioneditor-editor/stores/engine-store");
+		const { shapeBaseSize } = await import("../packages/actioneditor-editor/stores/graphics-sideband");
+		const { width, height } = useProjectStore.getState().project.settings;
+		const ratio = width > height ? "16:9" : "9:16";
+		const slot = compileScene({ kind: "full_bleed", values: { TITLE: "Headline" } }, ratio).clips.find((c) => c.kind === "media")!.zone;
+		const [plate] = useEngineStore.getState().getGraphicsEngine()!.getAllShapeClips();
+		const { position, scale } = plate.transform;
+		const base = shapeBaseSize(width, height);
+		assert.deepEqual(
+			[position.x, position.y, (scale.x * base) / width, (scale.y * base) / height].map((v) => Math.round(v * 1000) / 1000),
+			[slot.x + slot.w / 2, slot.y + slot.h / 2, slot.w, slot.h].map((v) => Math.round(v * 1000) / 1000),
+		);
 
 		// Every scene kind, as compose lists its lanes: words in front of pictures.
 		const { KIND_DEFS } = await import("../lib/template/components/catalog");
@@ -519,8 +533,34 @@ test("a presenter row with a baked overlay plays through the canvas path, never 
 	// The baked overlay is colour over matte: decoded at its own size and
 	// unpacked, as the paused frame and the export do, not fitted into the canvas.
 	assert.match(preview, /const packed = mediaItem\.alphaPacking === ALPHA_MATTE_PACKING;/);
-	assert.match(preview, /packed\s*\?\s*\{ poolSize: getAdaptivePoolSize\(sinkWidth, sinkHeight\) \}/);
+	assert.match(preview, /const width = packed\s*\?\s*source\.width/);
+	assert.match(preview, /\.\.\.\(packed \? \{\} : \{ width \}\)/);
 	assert.match(preview, /if \(resources\.packed\) \{[\s\S]{0,200}unpackAlphaMatteFrame\(frameBitmap\)/);
+});
+
+test("the GPU composite only gets footage that fills the canvas as it is", () => {
+	// It stretches each layer over the canvas and gives all of them the last one's transform.
+	const still = { position: { x: 0, y: 0 }, scale: { x: 1, y: 1 }, rotation: 0, anchor: { x: 0.5, y: 0.5 }, opacity: 1 };
+	const canvas = { width: 1080, height: 1920 };
+	const places = (change: object = {}, frame = { width: 1080, height: 1920 }, fit: "contain" | "cover" | "none" = "contain") =>
+		gpuCompositePlacesFrame(frame, canvas, { ...still, ...change }, fit);
+	assert.equal(places(), true);
+	assert.equal(places({}, { width: 540, height: 960 }), true);
+	assert.equal(places({}, { width: 1080, height: 608 }), false, "bars above and below");
+	assert.equal(places({}, { width: 540, height: 960 }, "none"), false, "drawn at its own size");
+	for (const change of [
+		{ position: { x: 0, y: 40 } },
+		{ scale: { x: 1.2, y: 1.2 } },
+		{ rotation: 5 },
+		{ opacity: 0.5 },
+		{ borderRadius: 24 },
+		{ crop: { x: 0, y: 0, width: 0.5, height: 1 } },
+		{ fitBox: { x: 0, y: 0, w: 0.5, h: 0.5 } },
+		{ rotate3d: { x: 0, y: 20, z: 0 } },
+	]) {
+		assert.equal(places(change), false, JSON.stringify(change));
+	}
+	assert.match(readSource("packages/actioneditor-editor/editor/Preview.tsx"), /validVideoFrames\.every\([\s\S]{0,60}gpuCompositePlacesFrame\(/);
 });
 
 test("a paused frame inside a transition draws every row, the transition's as its blend", () => {

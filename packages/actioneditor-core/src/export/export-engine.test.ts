@@ -41,6 +41,7 @@ const {
     initialize: vi.fn().mockResolvedValue(undefined),
     getExportDecoder: vi.fn().mockReturnValue(null),
     createExportDecoder: vi.fn().mockResolvedValue(null),
+    disposeExportDecoder: vi.fn(),
     disposeAllExportDecoders: vi.fn(),
     clearFrameCache: vi.fn(),
   };
@@ -147,7 +148,7 @@ vi.mock("mediabunny", () => {
     VideoSampleSource: MockVideoSampleSource,
     AudioBufferSource: MockAudioBufferSource,
     VideoSample: MockVideoSample,
-    getFirstEncodableVideoCodec: vi.fn().mockResolvedValue("avc"),
+    canEncodeVideo: vi.fn().mockResolvedValue(true),
     canEncodeAudio: vi.fn().mockResolvedValue(true),
     QUALITY_MEDIUM: 1_000_000,
   };

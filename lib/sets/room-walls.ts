@@ -1,19 +1,19 @@
 /**
- * Which surfaces of a room get a picture edit before Blender builds it, and from which photos:
- * the rules of the GPU box (workers/ai-image-video/src/set-cuboid.mjs `bakeSources`, `facesToEdit`,
- * `refsForFace`, `upsertFacePhoto`), for a room run from the tab on the person's own Hugging
- * Face. test/room-walls.test.ts checks both give the
- * same answers.
+ * Which surfaces of a room get a picture edit before Blender builds it, from which photo and with
+ * which words, for a room run from the tab on the person's own Hugging Face: the rules of the
+ * machine (workers/ai-image-video/src/set-cuboid.mjs `bakeSources`, `facesToEdit`),
+ * and those it has for the same studio (`studioPhotoFor`, `studioRoomPrompt`, `isPlainSurface`; a GPU box's own
+ * model is asked otherwise). test/room-walls.test.ts checks both give the same answers.
  *
  * Every wall with a photo is straightened ("rectify"), every wall without one is filled from the
  * uploaded walls ("fill"), and the floor and ceiling are painted ("surface"); a room with no photo
  * at all gets no edits. Every bake draws from the person's own photos (`roomSources`), never from the
- * walls the last one made. Prompts are lib/sets/graph.ts's, the same words as the box's.
+ * walls the last one made.
  *
  * Pure.
  */
 
-import { fillWallPrompt, isMadePhoto, rectifyWallPrompt } from "@/lib/sets/graph";
+import { isMadePhoto } from "@/lib/sets/graph";
 import { SET_FACES, type SetFace } from "@/lib/sets/types";
 
 const WALLS = ["PosZ", "NegZ", "PosX", "NegX"] as const;
@@ -96,32 +96,16 @@ export function roomEdits(photos: unknown): RoomEdit[] {
 }
 
 /**
- * The (up to three) pictures one surface is drawn from. `uploaded` is the room's photos as the
- * person gave them: a filled wall, the floor and the ceiling are drawn from those, never from walls
- * made a moment earlier (the box's note on job 92cec89b).
+ * The one photo a surface is drawn from, of the photos the person gave (`roomSources`): its own; for a wall with
+ * none the nearest one beside it; for the floor and the ceiling the first wall photo (before a wall already
+ * straightened: only a photo shows some floor and ceiling). Given the walls beside a wall as well, the studio's edit
+ * model drew one of those instead (2026-12-27).
  */
-export function roomEditRefs(photos: unknown, face: SetFace, uploaded: unknown = null): string[] {
-	const tagged = taggedRoomPhotos(photos);
-	const by = Object.fromEntries(tagged.map((p) => [p.face, p])) as Partial<Record<SetFace, RoomPhoto>>;
-	const given = uploaded ? taggedRoomPhotos(uploaded) : [];
-	const givenBy = Object.fromEntries(given.map((p) => [p.face, p])) as Partial<Record<SetFace, RoomPhoto>>;
-	const urls = (list: Array<RoomPhoto | undefined>) => list.map((p) => p?.url).filter((u): u is string => Boolean(u)).slice(0, 3);
-	if (face === "floor" || face === "ceiling") {
-		const from = given.length ? givenBy : by;
-		// A photo as taken before a wall already straightened: only the photo shows some floor and ceiling.
-		const walls = WALLS.map((w) => from[w]);
-		return urls([...walls.filter((p) => !p?.keep), ...walls.filter((p) => p?.keep)]);
-	}
-	const nbr = WALL_NEIGHBORS[face as Wall] ?? { left: "NegX", right: "PosX" };
-	if (given.length && !givenBy[face]) {
-		// A wall with no photo: its uploaded neighbours first, then any other uploaded wall.
-		const order = [nbr.left, nbr.right, ...WALLS].filter((w, i, all) => all.indexOf(w) === i);
-		return urls(order.map((w) => givenBy[w]));
-	}
-	const first = by[face]?.url || by[nbr.left]?.url || by[nbr.right]?.url || tagged[0]?.url;
-	if (!first) return [];
-	// The box sends image1..image3 with a gap for a missing neighbour; the Space's edit packs its pictures the same way.
-	return [first, by[nbr.left]?.url, by[nbr.right]?.url].filter((u): u is string => Boolean(u));
+export function roomEditPhoto(uploaded: unknown, face: SetFace): string | null {
+	const by = Object.fromEntries(taggedRoomPhotos(uploaded).map((p) => [p.face, p])) as Partial<Record<SetFace, RoomPhoto>>;
+	const beside = WALL_NEIGHBORS[face as Wall] as { left: Wall; right: Wall } | undefined;
+	const others = beside ? [beside.left, beside.right] : WALLS.filter((wall) => by[wall] && !by[wall]?.keep);
+	return [face, ...others, ...WALLS].map((f) => by[f]?.url).find(Boolean) ?? null;
 }
 
 /** The pictures Blender builds with: those made now over those the room had. A surface whose edit failed keeps its look. */
@@ -130,14 +114,17 @@ export function roomPictures(shown: unknown, made: RoomPhoto[]): RoomPhoto[] {
 	return [...taggedRoomPhotos(shown).filter((p) => !now.has(p.face)), ...made];
 }
 
-/** The room's photos with one surface's picture put in (or replaced). */
-export function withFacePhoto(photos: unknown, face: SetFace, url: string, name: string): RoomPhoto[] {
-	return [...taggedRoomPhotos(photos).filter((p) => p.face !== face), { url, face, name }];
-}
+/** What the edit model is asked for: what the picture shows, never which wall of the room it is. */
+const WORDS = {
+	rectify: "Show the main wall of this photo straight on, as a flat elevation: the camera faces the wall squarely, the wall fills the whole picture from its left end to its right end and from its base to its top edge, and every horizontal and vertical line is straight. Keep the wall's own paint, windows, doors, trim and lighting, and the furniture that stands against it, each in its place.",
+	fill: "A flat material sample of this room's wall, photographed straight on: the same wall paint and finish, evenly lit, one unbroken surface that fills the whole picture.",
+	floor: "A flat material sample of the bare floor visible at the bottom of this photo, photographed from directly above: the same material and colour as the floor in this photo, evenly lit, one unbroken surface that fills the whole picture.",
+	ceiling: "A flat material sample of this room's ceiling, photographed straight on: the same ceiling material and colour, evenly lit, one unbroken surface that fills the whole picture.",
+} as const;
 
-/** The prompt for one edit: the box's words. */
 export function roomEditPrompt(edit: RoomEdit): string {
-	return edit.kind === "rectify" ? rectifyWallPrompt(edit.face) : fillWallPrompt(edit.face);
+	if (edit.face === "floor" || edit.face === "ceiling") return WORDS[edit.face];
+	return edit.kind === "rectify" ? WORDS.rectify : WORDS.fill;
 }
 
 /** The name an edited surface's photo gets, as on the box. */
@@ -152,3 +139,38 @@ export function roomEditName(edit: RoomEdit): string {
  */
 export const ROOM_CEILING_BAND = { x: 0.25, y: 0, w: 0.5, h: 0.08 } as const;
 export const ROOM_CEILING_BAND_SIZE = { width: 1024, height: 576 } as const;
+/**
+ * When the strip is one plain surface: in a picture of it this many cells wide and high, no cell is further than
+ * `step` (of 255, in any colour) from the one beside or below it. Anything else in it (a beam, a lamp, a picture
+ * frame, no ceiling at all) would be stretched across the whole ceiling, so the ceiling is then drawn like the floor.
+ */
+export const ROOM_CEILING_PLAIN = { columns: 32, rows: 18, step: 24 } as const;
+
+/** `cells`: the RGB of each cell, row by row. */
+export function isPlainSurface(cells: ArrayLike<number>, plain: { columns: number; rows: number; step: number } = ROOM_CEILING_PLAIN): boolean {
+	const { columns, rows, step } = plain;
+	const all = columns * rows * 3;
+	if (cells.length < all) return false;
+	for (let i = 0; i < all; i++) {
+		const column = Math.floor(i / 3) % columns;
+		if (column + 1 < columns && Math.abs(cells[i + 3] - cells[i]) > step) return false;
+		if (i + columns * 3 < all && Math.abs(cells[i + columns * 3] - cells[i]) > step) return false;
+	}
+	return true;
+}
+
+/** The mean RGB of each cell of a picture's RGBA pixels, row by row. */
+export function pictureCells(rgba: ArrayLike<number>, width: number, height: number, columns: number, rows: number): Float32Array {
+	const sums = new Float32Array(columns * rows * 3);
+	const counts = new Uint32Array(columns * rows);
+	for (let y = 0; y < height; y++) {
+		const row = Math.min(rows - 1, Math.floor((y * rows) / height));
+		for (let x = 0; x < width; x++) {
+			const cell = row * columns + Math.min(columns - 1, Math.floor((x * columns) / width));
+			const at = (y * width + x) * 4;
+			for (let c = 0; c < 3; c++) sums[cell * 3 + c] += rgba[at + c];
+			counts[cell] += 1;
+		}
+	}
+	return sums.map((sum, i) => sum / Math.max(1, counts[Math.floor(i / 3)]));
+}

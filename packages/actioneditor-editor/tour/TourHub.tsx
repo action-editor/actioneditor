@@ -84,13 +84,13 @@ import { couldNotAnswer, wantsPerson } from "@/lib/support-chat/access";
 import {
   approveCard,
   postNowCard,
+  rejectCard,
   savePlatformSettings,
   savePublishCopy,
   scheduleCard,
   writePublishCopy,
 } from "@/lib/ai-director/publish-flow";
 import { rememberPublishCard } from "@/lib/ai-director/storyboard-flow";
-import { invokeDirectorServerTool } from "@/lib/ai-director/run-mcp-tool";
 import { wantsPipeline } from "@/lib/ai-director/intent";
 import { detectLookRequest } from "@/lib/ai-director/look";
 import type { SlidePlanItem } from "@/lib/template/components/slide-plan";
@@ -307,6 +307,7 @@ const STARTER_CHIPS: Array<{ id: "slideshow" | "clip" | "article" | "talking"; t
 
 export const TourHub: React.FC = () => {
   const t = useTranslations("tourHub.hub");
+  const tUpcoming = useTranslations("pipelinePublish.upcoming");
   /** A canned bubble: shown translated, sent to the model as history in English. */
   const canned = useCallback(
     (
@@ -1647,8 +1648,13 @@ export const TourHub: React.FC = () => {
             show(await postNowCard(current));
             break;
           case "reject": {
-            const run = await invokeDirectorServerTool("queue_reject", { id: current.queueItemId });
-            show({ ...current, status: run.ok ? "rejected" : current.status, notes: [run.ok ? t("rejectedNote") : t("couldNotReject", { error: run.error ?? t("unknownError") })] });
+            const { card, did } = await rejectCard(current);
+            const notes = did.ok
+              ? [t(did.postLeft ? "rejectedHeld" : "rejectedNote")]
+              : did.held
+                ? [tUpcoming("deleteHeld", { service: did.held.service || tUpcoming("deleteHeldService") }), ...(did.held.takenBack ? [tUpcoming("deleteHeldRest")] : []), t("rejectAgain")]
+                : [t("couldNotReject", { error: did.error || t("unknownError") })];
+            show({ ...card, notes });
             break;
           }
         }
@@ -1658,7 +1664,7 @@ export const TourHub: React.FC = () => {
         setPublishBusy(false);
       }
     },
-    [messages, publishBusy, updateMessage, t],
+    [messages, publishBusy, updateMessage, t, tUpcoming],
   );
 
   // A draft left open in an earlier session comes back when the panel opens.

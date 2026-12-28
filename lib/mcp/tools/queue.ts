@@ -21,6 +21,7 @@ import { allPlatforms, privacyProblem } from "@/lib/posting/platforms";
 import { normalizePlatform } from "@/lib/posting/types";
 import { normalizeTagList } from "@/lib/social/copy-text";
 import { isQueueItemPaused, queuePauseOf, withoutQueuePause } from "@/lib/pipeline/queue-pause";
+import { footageGapsFromSocialMeta, footageGapWarning } from "@/lib/render/gate";
 import { QC_QUICK_ARG } from "@/lib/render/qc";
 import { dispatchBrowserJob, type RunningJobHandle } from "../relay";
 import {
@@ -133,48 +134,25 @@ async function resolveActor(
 	}
 }
 
-/**
- * Delete a queue row, first cancelling any GHL posts it created (matches the
- * DELETE /api/pipeline-queue route). Shared by queue_reject / queue_delete.
- */
-async function deleteQueueItem(ctx: McpToolContext, id: string) {
+/** Delete a queue row once its posts are taken back (lib/posting/delete-item.ts). Shared by queue_reject / queue_delete. */
+async function deleteQueueRow(ctx: McpToolContext, args: Record<string, unknown>) {
+	const id = reqString(args, "id");
 	const { effectiveUserId, row } = await resolveRowActor(ctx, id, "editor");
-	const status = row.status as string | null;
-	if (
-		row.ghl_scheduled_post_id ||
-		row.ghl_post_id ||
-		status === "scheduled" ||
-		status === "posting" ||
-		status === "posted"
-	) {
-		try {
-			const { cancelAllGhlPostsForItem } = await import("@/lib/pipeline/ghl-sync");
-			await cancelAllGhlPostsForItem(id, effectiveUserId);
-		} catch (e) {
-			console.error("[queue] failed to cancel GHL posts before delete:", e);
-			// Continue with delete anyway — matches the UI route behavior.
-		}
-	}
-	// A HighLevel workflow listening for rejections hears it before the row is gone.
-	await import("@/integrations/highlevel-workflows").then((m) =>
-		m.noteQueueItemRemoved(
-			ctx.supabase,
-			{
-				id,
-				user_id: effectiveUserId,
-				status: String(status ?? ""),
-				clip_title: (row.clip_title as string | null) ?? null,
-				pipeline_id: (row.pipeline_id as string | null) ?? null,
-			},
-			ctx.userId,
-		),
+	const { deleteQueueItem } = await import("@/lib/posting/delete-item");
+	const deleted = await deleteQueueItem(
+		ctx.supabase,
+		{
+			id,
+			user_id: effectiveUserId,
+			status: String(row.status ?? ""),
+			clip_title: (row.clip_title as string | null) ?? null,
+			pipeline_id: (row.pipeline_id as string | null) ?? null,
+		},
+		{ decidedBy: ctx.userId, anyway: args.anyway === true },
 	);
-	const { error } = await ctx.supabase
-		.from("pipeline_queue")
-		.delete()
-		.eq("id", id)
-		.eq("user_id", effectiveUserId);
-	if (error) throw new McpToolError(error.message, 500);
+	if (!deleted.ok) {
+		throw new McpToolError(deleted.code ? `${deleted.error} Only when the user says so: anyway:true deletes the clip all the same.` : deleted.error, deleted.status);
+	}
 	return { ok: true, id };
 }
 
@@ -261,10 +239,12 @@ async function approveAsRead(ctx: McpToolContext, id: string, accountIds: string
 			};
 		}
 		// For other accounts it needs a new time, and the publisher still holds the posts for the old ones.
-		const { cancelQueueItemPosts } = await import("@/lib/posting/queue");
-		const { failed } = await cancelQueueItemPosts(id, effectiveUserId, ctx.supabase);
+		const { cancelQueueItemPosts, leaveOutTakenBack } = await import("@/lib/posting/queue");
+		const { failed, takenBack } = await cancelQueueItemPosts(id, effectiveUserId, ctx.supabase);
 		if (failed > 0) {
-			throw new McpToolError("Could not cancel the post that is already scheduled, so its accounts were not changed. Try again in a moment.", 502);
+			await leaveOutTakenBack(ctx.supabase, id, effectiveUserId, takenBack);
+			const kept = takenBack.length > 0 ? "so the clip keeps that account; the accounts whose post was taken back were left out" : "so its accounts were not changed";
+			throw new McpToolError(`Could not cancel the post that is already scheduled, ${kept}. Try again in a moment.`, 502);
 		}
 		update.scheduled_for = null;
 	}
@@ -336,7 +316,12 @@ export const queueTools: ToolDef[] = [
 
 			const { data, error } = await query;
 			if (error) throw new McpToolError(error.message, 500);
-			return { items: data ?? [] };
+			// Said in a sentence, as the run that made the video says it.
+			const items = (data ?? []).map((item) => {
+				const gaps = footageGapsFromSocialMeta(item.social_meta);
+				return gaps.length ? { ...item, footageWarning: footageGapWarning(gaps) } : item;
+			});
+			return { items };
 		},
 	},
 	{
@@ -725,7 +710,7 @@ export const queueTools: ToolDef[] = [
 	{
 		name: "queue_set_platform_settings",
 		description:
-			"Set per-post publishing options (post type, privacy, and platform toggles) for ONE platform on a review-queue clip. They hold for this clip alone and beat the pipeline's Publish settings (pipeline_set_publishing_profiles) and anything set on this clip before, for one account too. Only the keys you pass change; without them the clip posts as the pipeline's settings for the account say.\n\nCommon keys by platform:\n- facebook/instagram: type ('post'|'story'|'reel'). instagram also: showOnFeed (bool, reels), publishViaPushNotification (bool, stories), publisherNote (string).\n- youtube: type ('video'|'short'), privacyLevel ('public'|'unlisted'|'private'), title (string), categoryId (number), defaultLanguage / defaultAudioLanguage (BCP-47 tag of the title+description / of the speech, e.g. 'es-419'; unset lets YouTube guess).\n- tiktok: privacyLevel ('PUBLIC_TO_EVERYONE'|'MUTUAL_FOLLOW_FRIENDS'|'SELF_ONLY'), enableComment/enableDuet/enableStitch (bool), videoDisclosure/promoteYourBrand/promoteOtherBrand (bool).\n- linkedin: postAsPdf (bool), pdfTitle (string).\n- pinterest: title (string), link (url), boardId (string).\n- google_business: gmbEventType ('STANDARD'|'EVENT'|'OFFER'), actionType (CTA), url (the CTA link GHL posts — required when actionType is not 'none'), title/offerTitle/startDate/endDate/couponCode/redeemOnlineUrl/termsConditions.\n\nUse queue_set_social_meta for the caption/title/tags/CTA copy itself. Requires editor access.",
+			"Set per-post publishing options (post type, privacy, and platform toggles) for ONE platform on a review-queue clip. They hold for this clip alone and beat the pipeline's Publish settings (pipeline_set_publishing_profiles) and anything set on this clip before, for one account too. Only the keys you pass change; without them the clip posts as the pipeline's settings for the account say, and where those say nothing as a public feed post with comments, duets and stitches allowed.\n\nCommon keys by platform:\n- facebook/instagram: type ('post'|'story'|'reel'). instagram also: showOnFeed (bool, reels), publishViaPushNotification (bool, stories), publisherNote (string).\n- youtube: type ('video'|'short'), privacyLevel ('public'|'unlisted'|'private'), title (string), categoryId (number), defaultLanguage / defaultAudioLanguage (BCP-47 tag of the title+description / of the speech, e.g. 'es-419'; unset lets YouTube guess).\n- tiktok: privacyLevel ('PUBLIC_TO_EVERYONE'|'MUTUAL_FOLLOW_FRIENDS'|'SELF_ONLY'), enableComment/enableDuet/enableStitch (bool), videoDisclosure/promoteYourBrand/promoteOtherBrand (bool).\n- linkedin: postAsPdf (bool), pdfTitle (string).\n- pinterest: title (string), link (url), boardId (string).\n- google_business: gmbEventType ('STANDARD'|'EVENT'|'OFFER'), actionType (CTA), url (the CTA link GHL posts — required when actionType is not 'none'), title/offerTitle/startDate/endDate/couponCode/redeemOnlineUrl/termsConditions.\n\nUse queue_set_social_meta for the caption/title/tags/CTA copy itself. Requires editor access.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -800,11 +785,11 @@ export const queueTools: ToolDef[] = [
 	{
 		name: "queue_reject",
 		description:
-			"Reject a clip in the review queue — cancels any scheduled/posted GHL posts and removes it from the queue (matches the UI's Reject button). Use for clips you don't want to publish. Irreversible. Requires editor access.",
+			"Reject a clip in the review queue: takes back its scheduled posts, then removes it (the UI's Reject button). Kept, with an error, when a post cannot be taken back. For clips you don't want to publish. Irreversible. Requires editor access.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
-			properties: { id: { type: "string", description: "pipeline_queue item id" } },
+			properties: { id: { type: "string", description: "pipeline_queue item id" }, anyway: { type: "boolean" } },
 			required: ["id"],
 		},
 		outputSchema: {
@@ -813,17 +798,17 @@ export const queueTools: ToolDef[] = [
 			required: ["ok", "id"],
 		},
 		async handler(args, ctx) {
-			return deleteQueueItem(ctx, reqString(args, "id"));
+			return deleteQueueRow(ctx, args);
 		},
 	},
 	{
 		name: "queue_delete",
 		description:
-			"Delete ANY queue item regardless of status (reviewing, approved, scheduled, or posted). Cancels any GHL scheduled/posted posts first, then removes the row. Same effect as queue_reject but intended for cleaning up items at any stage. Irreversible. Requires editor access.",
+			"Delete ANY queue item regardless of status (reviewing, approved, scheduled, or posted). Takes back its scheduled posts first; kept, with an error, when one cannot be taken back. Same effect as queue_reject, for cleaning up at any stage. Irreversible. Requires editor access.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
-			properties: { id: { type: "string", description: "pipeline_queue item id" } },
+			properties: { id: { type: "string", description: "pipeline_queue item id" }, anyway: { type: "boolean" } },
 			required: ["id"],
 		},
 		outputSchema: {
@@ -832,7 +817,7 @@ export const queueTools: ToolDef[] = [
 			required: ["ok", "id"],
 		},
 		async handler(args, ctx) {
-			return deleteQueueItem(ctx, reqString(args, "id"));
+			return deleteQueueRow(ctx, args);
 		},
 	},
 	{
@@ -1209,16 +1194,7 @@ export const queueTools: ToolDef[] = [
 						if (rescheduleResult.rescheduled > 0 && rescheduleResult.failed === 0) {
 							ghlSynced = true;
 						} else {
-							const preCancel = await cancelAllGhlPostsForItem(itemId, actor.effectiveUserId);
-							if (preCancel.failed > 0) {
-								results.push({
-									id: itemId,
-									scheduledFor: newTime,
-									ghlSynced: false,
-									error: "Could not cancel the existing HighLevel post, so a replacement was not created.",
-								});
-								continue;
-							}
+							// Takes the earlier posts back itself: an account whose post stays is left out, the others get theirs.
 							const syncResult = await syncScheduleToGhl(updatedItem);
 							const scheduledForOut = syncResult.item ? syncResult.item.scheduled_for : newTime;
 							ghlSynced = !syncResult.error;

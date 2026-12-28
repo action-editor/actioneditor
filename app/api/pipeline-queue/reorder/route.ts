@@ -195,17 +195,13 @@ export async function POST(request: AppRequest) {
 				if (rescheduleResult.rescheduled > 0 && rescheduleResult.failed === 0) {
 					ghlSynced = true;
 				} else {
-					const preCancel = await cancelAllGhlPostsForItem(itemId, effectiveUserId);
-					if (preCancel.failed > 0) {
-						syncError = "Could not cancel the existing HighLevel post, so a replacement was not created.";
-					} else {
-						const syncResult = await syncScheduleToGhl(updatedItem);
-						ghlSynced = !syncResult.error;
-						if (syncResult.item) scheduledForOut = syncResult.item.scheduled_for;
-						if (syncResult.error) {
-							syncError = syncResult.error;
-							console.warn(`[pipeline-queue/reorder] GHL sync failed for ${itemId}:`, syncResult.error);
-						}
+					// Takes the earlier posts back itself: an account whose post stays is left out, the others get theirs.
+					const syncResult = await syncScheduleToGhl(updatedItem);
+					ghlSynced = !syncResult.error;
+					if (syncResult.item) scheduledForOut = syncResult.item.scheduled_for;
+					if (syncResult.error) {
+						syncError = syncResult.error;
+						console.warn(`[pipeline-queue/reorder] GHL sync failed for ${itemId}:`, syncResult.error);
 					}
 				}
 			} else if (!newTime) {

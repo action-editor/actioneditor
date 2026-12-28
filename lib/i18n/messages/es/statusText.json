@@ -166,6 +166,7 @@
 		"readingPicture": "Leyendo la imagen {n} de {total}",
 		"takingStill": "Tomando la imagen fija {n} de {total}",
 		"lookingAtPictures": "Mirando las imágenes",
+		"pictureModelAgain": "El modelo de imagen dejó de responder. Cargándolo de nuevo…",
 		"checkingRenderFile": "Revisando el archivo: negro, silencio y duración",
 		"checkingStill": "Revisando la imagen fija {n} de {total}",
 		"reviewingLayout": "Revisando el diseño",

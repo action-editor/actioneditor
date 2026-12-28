@@ -138,7 +138,7 @@ table already holds URLs or clip numbers (`2`, `CLIP:2`).
 
 Resolution follows `bulkGenerate.reframe.outputQuality` (`pipeline_update_setting`): `720p` for fast previews, `1080p` for social, `1440p` or `4k` for hero content (slower, larger files); `auto` is about 1080p. Bitrate scales with the size, and the encoder is probed up front and steps down when the device cannot encode the size asked for. Progress streams as `{ phase, message, progress }` through reframe → transcribe → timeline → render → queued, and the browser keeps rendering whether or not you poll. `progress` follows the reframe and export percentages, so "Rendering footage 90%" no longer sits at 0.
 
-A composed wrap (footage slide + CTA, the template composed for a clip idea group that had none) plays the whole clip: its footage slide (`S1_CLIP_SRC`) takes the clip and stretches to the reframed footage's length, and the slides after it move back. A hand-authored template with a fixed-length video beside other clips still cuts the footage to that length.
+A composed wrap (footage slide + CTA, the template composed for a clip idea group that had none) plays the whole clip: its footage slide (`S1_CLIP_SRC`) takes the clip and stretches to the reframed footage's length, and the slides after it move back. A hand-authored template with a fixed-length video beside other clips still cuts the footage to that length, and names the stretch a shorter clip leaves empty (`videos[].footageWarning`).
 
 **Render check before the queue.** Each finished file is checked in the tab before it is uploaded or queued: its real duration, a sample of frames, and its sound. A video that came out black for most of its length, has no sound when the clip had sound, or is shorter than its clip (or the slot the template cuts it to), or does not match the length the exporter encoded, is not uploaded or queued. It is listed in the result's `errors[]` with the reason, e.g. `Render … · 9:16: render came out black for the whole video (8 of 8 sampled frames); render has no sound (the audio track is silent); render is 13.1 s, expected 40.6 s (the clip's span)`. `videos[].durationSec` is the measured file length (it used to be the last transcript word's time). The queue item keeps the measurements as `social_meta.render_check`, and `queue_qc_render` holds the file to the same expectations.
 
@@ -153,7 +153,7 @@ queue_set_social_meta            → set exact text for all platforms, one platf
 queue_set_platform_settings      → post type, privacy, toggles of this clip on one platform (server)
 pipeline_set_required_text_rules → mandatory disclaimers/links merged into copy (server)
 pipeline_set_publishing_profiles → drawer source of truth for per-account/platform publish settings (privacy, post type, Auto post) + AI copy (server)
-pipeline_set_ai_platform_override → per-platform AI tone overrides (server; a later UI save can wipe these)
+pipeline_set_ai_platform_override → per-platform AI tone overrides (server; shown on the platform's card)
 ```
 
 ### Privacy, post type and the other settings of a post

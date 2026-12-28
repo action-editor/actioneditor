@@ -98,7 +98,7 @@
 		"noRenderMachine": "Nenhuma máquina de renderização está disponível agora. Escolha um tamanho marcado como Geração mais rápida para renderizar aqui.",
 		"fetching": "Buscando o vídeo pronto...",
 		"fileUnreadable": "A renderização terminou, mas o arquivo não pôde ser lido",
-		"reasonDowngraded": "o codificador da máquina de renderização falhou no tamanho maior, então ele foi reduzido",
+		"reasonDowngraded": "o tamanho maior era demais para a máquina de renderização, então ele foi reduzido",
 		"reasonFrameRate": "uma máquina de renderização grava na taxa de quadros do projeto ({fps} fps)",
 		"pickDestination": "Escolha onde salvar em Enviar para",
 		"initializing": "Inicializando...",

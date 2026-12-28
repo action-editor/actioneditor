@@ -166,6 +166,7 @@
 		"readingPicture": "{total} में से तस्वीर {n} पढ़ी जा रही है",
 		"takingStill": "{total} में से स्टिल {n} लिया जा रहा है",
 		"lookingAtPictures": "तस्वीरें देखी जा रही हैं",
+		"pictureModelAgain": "पिक्चर मॉडल ने जवाब देना बंद कर दिया। उसे फिर से लोड किया जा रहा है…",
 		"checkingRenderFile": "फ़ाइल में काला हिस्सा, खामोशी और लंबाई जाँची जा रही है",
 		"checkingStill": "{total} में से स्टिल {n} जाँचा जा रहा है",
 		"reviewingLayout": "लेआउट की समीक्षा हो रही है",

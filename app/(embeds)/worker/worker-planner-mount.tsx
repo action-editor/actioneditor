@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	type BulkGenerateConfig,
 	DEFAULT_BULK_GENERATE,
@@ -24,8 +24,8 @@ import { normalizePipelineAgent } from "@/lib/pipeline/agent/settings";
  * `generate_videos_from_clips` — are registered by `BulkGenerateSection` at
  * mount because they need the pipeline's config context.
  *
- * So when the worker is bound to a pipeline, we mount that section (visually
- * hidden) seeded from the pipeline's persisted `generation_settings`, exactly as
+ * So when the worker is bound to a pipeline (worker-planner-host.tsx says which),
+ * we mount that section (visually hidden) seeded from the pipeline's persisted `generation_settings`, exactly as
  * the PipelineDetailDrawer does. Each target ratio's template is loaded by the
  * run itself as it walks sizes, so nothing here has to know the layout. It also
  * reads the liked clips of the selected sources.
@@ -46,16 +46,29 @@ interface GenerationSettings {
 	[key: string]: unknown;
 }
 
-export function WorkerPlannerMount({ pipelineId }: { pipelineId: string }) {
+export interface WorkerPlannerMountProps {
+	pipelineId: string;
+	/** Called once: the section is up, or the pipeline could not be read. */
+	onSettled?: (opened: boolean) => void;
+}
+
+export function WorkerPlannerMount({ pipelineId, onSettled }: WorkerPlannerMountProps) {
 	const [gs, setGs] = useState<GenerationSettings | null>(null);
 	const [pipelineName, setPipelineName] = useState("Pipeline");
 	const [error, setError] = useState<string | null>(null);
 	const [likedClips, setLikedClips] = useState<LikedClip[]>([]);
+	const settledRef = useRef(onSettled);
+	settledRef.current = onSettled;
+	// After the commit that draws the section, so its handlers are registered.
+	const opened = gs !== null;
+	useEffect(() => {
+		if (opened || error) settledRef.current?.(opened && !error);
+	}, [opened, error]);
 
 	useEffect(() => {
-		// Advertise which pipeline this headless page is bound to so the MCP
-		// relay can skip jobs meant for a different pipeline until ensure()
-		// rebinds us (see isRunnableHere in mcp-relay-client).
+		// Which pipeline this page holds, for the MCP relay (isRunnableHere in
+		// mcp-relay-client: a run for another opens that one first) and for the
+		// machine (context-pool.mjs, which loads no page that has it already).
 		(window as unknown as { __workerPipelineId?: string | null }).__workerPipelineId =
 			pipelineId;
 		return () => {

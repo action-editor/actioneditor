@@ -69,6 +69,8 @@ function texts() {
 /** How wide each shape's outline is. */
 const outlines = () => parts.flatMap((id) => store().getShapeClip(id)?.style.stroke.width ?? []);
 
+/** The same of every shape on the timeline: a slide's empty picture slot is one. */
+const allOutlines = () => (useEngineStore.getState().getGraphicsEngine()?.getAllShapeClips() ?? []).map((shape) => shape.style.stroke.width);
 /**
  * The graphic's plate at rest, as the editor's preview and as the exported video draw it: how wide its outline
  * is at the left side and at the top, and how far its corner reaches along the top and down the side.
@@ -182,6 +184,7 @@ const api = {
 	redo: () => store().redo(),
 	kinds: () => GRAPHIC_KIND_DEFS.filter((kind) => kind.group !== "particle").map((kind) => kind.slug),
 	outlines,
+	allOutlines,
 	plate,
 	stops,
 	draw,

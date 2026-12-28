@@ -90,9 +90,10 @@ test("stage 3c: a set kept in the browser may name local:// files; the server's 
 
 test("a tab on older code leaves a job it has no handler for, once its handlers have loaded", () => {
 	const client = read("packages/actioneditor-editor/services/mcp-relay-client.ts");
-	assert.match(client, /if \(defaultHandlersLoaded && !handlers\.has\(job\.tool\)\) return false;/);
-	// Both ways the default bundle registers set the flag.
-	assert.equal((client.match(/registerMcpRelayHandlers\(defaultMcpRelayHandlers\);\n\t+defaultHandlersLoaded = true;/g) ?? []).length, 2);
+	assert.match(client, /if \(defaultHandlersLoaded && !handlers\.has\(job\.tool\) && !opensPipeline\) return false;/);
+	// Both ways the default bundle loads go through the one function that sets the flag.
+	assert.match(client, /function registerDefaultHandlers\([^\n]*\n\tregisterMcpRelayHandlers\([^\n]*\n\tdefaultHandlersLoaded = true;/);
+	assert.equal((client.match(/registerDefaultHandlers\(defaultMcpRelayHandlers\)/g) ?? []).length, 2);
 	// A held room or bake keeps its row alive while it waits on the person (unlocking keys).
 	assert.match(client, /HELD_STUDIO_HEARTBEAT_TOOLS = new Set\(\["studio_set_room", "studio_object_bake", "studio_product_mesh"\]\)/);
 	assert.match(client, /EDITOR_DECODE_HEARTBEAT_TOOLS\.has\(tool\) \|\|\n\t+HELD_STUDIO_HEARTBEAT_TOOLS\.has\(tool\)/);
@@ -100,7 +101,7 @@ test("a tab on older code leaves a job it has no handler for, once its handlers 
 
 test("a room kept in this browser sends its photos fresh to each Space job, which deletes an upload when it ends", () => {
 	const room = read("packages/actioneditor-editor/services/hf-studio-room.ts");
-	assert.match(room, /images: await allToSpace\(refs\)/);
+	assert.match(room, /images: \[await toSpace\(photo\)\]/);
 	assert.match(room, /pictures\.map\(async \(\{ url, face, name \}\) => \(\{ url: await toSpace\(url\), face, name \}\)\)/);
 	// Uploaded only inside toSpace and for the ceiling strip, never once up front.
 	assert.equal((room.match(/await uploadToSpace\(/g) ?? []).length, 2);
@@ -120,7 +121,7 @@ test("baking a room again draws it from the person's own photos, not from the wa
 	let room = parseRoom({ id: "r1", name: "Kitchen", photos: [{ url: far, face: "PosZ", name: "far.jpg" }, { url: left, face: "NegX", name: "left.jpg" }] }) as Room;
 	let jobs: Array<{ kind: string; params: { images?: string[]; room?: { photos: Array<{ url: string; face: string }> } } }> = [];
 	let files = 0;
-	let refuse = "";
+	let refuse = (_: { prompt?: string; images?: string[] }) => false;
 	const answer = async (url: string, init?: RequestInit): Promise<Response> => {
 		const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
 		if (url === "/api/user/compute-connections") return Response.json({ providers: [{ id: "huggingface", connection: { status: "ok" } }] });
@@ -132,7 +133,7 @@ test("baking a room again draws it from the person's own photos, not from the wa
 		}
 		if (url === "/api/compute/huggingface/studio") {
 			const [kind, params] = body.data;
-			if (refuse && params.prompt?.includes(refuse)) return Response.json({ error: "No picture this time." }, { status: 500 });
+			if (kind === "edit" && refuse(params)) return Response.json({ error: "No picture this time." }, { status: 500 });
 			jobs.push({ kind, params });
 			return Response.json({ answerUrl: `${HF_STUDIO_ORIGIN}/answer/${kind}-${++files}` });
 		}
@@ -160,7 +161,8 @@ test("baking a room again draws it from the person's own photos, not from the wa
 			return { out, edits: jobs.filter((j) => j.kind === "edit").map((j) => j.params.images ?? []), built: jobs.find((j) => j.kind === "room")?.params.room?.photos ?? [] };
 		};
 		const first = await bake();
-		assert.equal(first.edits.length, 6, "two walls straightened, two filled, floor and ceiling painted");
+		// Two walls straightened, two filled, floor and ceiling painted: each from one photo, its own where it has one.
+		assert.deepEqual(first.edits, [[far], [left], [left], [far], [far], [far]]);
 		const shown = room.photos;
 		assert.equal(shown.length, 6);
 		assert.deepEqual(shown.filter((p) => p.original).map((p) => [p.face, p.original]), [["PosZ", far], ["NegX", left]]);
@@ -169,15 +171,13 @@ test("baking a room again draws it from the person's own photos, not from the wa
 		for (const again of ["second", "third"]) {
 			const before = new Set(room.photos.map((p) => p.url));
 			const { edits, built } = await bake();
-			assert.equal(edits.length, 6, again);
-			assert.equal(edits.flat().filter((url) => before.has(url)).length, 0, `the ${again} bake is sent no picture an earlier one made`);
-			assert.equal(edits[0][0], far);
+			assert.deepEqual(edits, first.edits, `the ${again} bake is sent the same photos, and no picture an earlier one made`);
 			assert.ok(built.length === 6 && built.every((p) => !before.has(p.url)), "and the room is built from the new ones");
 			assert.deepEqual(room.photos.map((p) => [p.face, p.original]), shown.map((p) => [p.face, p.original]));
 		}
 
 		// A wall whose edit fails keeps the look it had.
-		refuse = "photograph of only the far wall";
+		refuse = ({ prompt, images }) => prompt?.startsWith("Show the main wall") === true && images?.[0] === far;
 		const had = room.photos.find((p) => p.face === "PosZ");
 		const { out, built } = await bake();
 		assert.deepEqual(out.skipped, ["PosZ"]);

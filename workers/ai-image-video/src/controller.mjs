@@ -35,7 +35,6 @@ import {
 	whisperWeightsPresent,
 } from "./browser-editor-ready.mjs";
 import { comfyAlive, comfyBusy, freeComfy, runLockedWorkflow, stopComfy, writeComfyInput } from "./comfy-runtime.mjs";
-import { cropImageBand } from "./ffmpeg-media.mjs";
 import { wrapLockedWorkflow } from "./comfy-progress.mjs";
 import { runMeshJob, runProductMeshJob, runSceneJob, STILL_TIMEOUT_MS } from "./comfy-jobs.mjs";
 import { interviewResult, runInterviewJob } from "./interview-job.mjs";
@@ -52,14 +51,16 @@ import { sceneResult, uploadRefused } from "./scene-result.mjs";
 import { cancelJob, runWithJobCancel } from "./job-cancel.mjs";
 import {
 	bakeSetCuboid,
-	CEILING_BAND,
-	CEILING_BAND_SIZE,
 	bakePictures,
 	bakeSources,
+	ceilingStrip,
 	facesToEdit,
 	fillWallPrompt,
+	leftOut,
 	refsForFace,
 	rectifyWallPrompt,
+	studioPhotoFor,
+	studioRoomPrompt,
 	taggedPhotos,
 	upsertFacePhoto,
 } from "./set-cuboid.mjs";
@@ -1567,11 +1568,20 @@ async function runSidecarJob(job, pool, lease = null) {
 			const edits = facesToEdit(uploadedPhotos, { rectify: wantRectify });
 			let drawn = uploadedPhotos;
 			const filledFaces = [];
+			let skipReason = canEdit ? "The edits gave no picture" : "This machine has no image edit model";
 			if ((wantRectify || wantFill) && edits.length > 0 && uploadedPhotos[0]?.url && canEdit) {
 				const reportProgress = makeProgressReporter(job.jobId);
 				const locked = wrapLockedWorkflow(runLockedWorkflow, reportProgress);
 				const { studioWallEdit, StudioEditUnavailable } = viaStudio ? await import("./studio-edit.mjs") : {};
 				let studioOff = false;
+				const onWaking = () =>
+					reportProgress({
+						progress: 8,
+						message: "Waiting for your Hugging Face studio to start",
+						phase: "studio_edit",
+						stage: "creating",
+						source: "huggingface",
+					});
 				if (!viaStudio) {
 					await switchToComfy(pool).catch((e) =>
 						console.warn("[set] comfy switch for wall fill failed:", e?.message ?? e),
@@ -1584,7 +1594,9 @@ async function runSidecarJob(job, pool, lease = null) {
 							progress: 8 + Math.round((i / edits.length) * 55),
 							message:
 								kind === "rectify"
-									? `Matching ${face} to its neighbors`
+									? viaStudio
+										? `Straightening ${face}`
+										: `Matching ${face} to its neighbors`
 									: kind === "surface"
 										? `Painting ${face}`
 										: `Filling ${face}`,
@@ -1593,26 +1605,13 @@ async function runSidecarJob(job, pool, lease = null) {
 							source: viaStudio ? "huggingface" : "comfy",
 						});
 						try {
-							const refs = refsForFace(drawn, face, uploadedPhotos);
+							const refs = viaStudio ? { image1: studioPhotoFor(uploadedPhotos, face) } : refsForFace(drawn, face, uploadedPhotos);
 							if (!refs.image1) continue;
 							// The ceiling is the strip of the uploaded wall that shows it, stretched to a picture, with no draw:
 							// klein turned that neutral strip olive and then green on three jobs (c59734df, 45eeb42a, 7ce0bca0).
-							let strip = null;
-							if (face === "ceiling") {
-								try {
-									const res = await fetch(refs.image1, { signal: AbortSignal.timeout(60_000) });
-									if (res.ok) {
-										strip = await cropImageBand(
-											new Uint8Array(await res.arrayBuffer()),
-											CEILING_BAND,
-											CEILING_BAND_SIZE,
-											"jpg",
-										);
-									}
-								} catch (e) {
-									console.warn("[set] ceiling strip skipped", e?.message ?? e);
-								}
-							}
+							// A strip that shows more than a plain ceiling is drawn like the floor.
+							const ownCeiling = viaStudio && uploadedPhotos.some((p) => p.face === "ceiling");
+							const strip = face === "ceiling" && !ownCeiling ? await ceilingStrip(refs.image1) : null;
 							const edited = strip?.byteLength
 								? { bytes: strip }
 								: viaStudio
@@ -1622,9 +1621,8 @@ async function runSidecarJob(job, pool, lease = null) {
 												{
 													jobId: job.jobId,
 													image1: refs.image1,
-													image2: refs.image2,
-													image3: refs.image3,
-													prompt: kind === "rectify" ? rectifyWallPrompt(face) : fillWallPrompt(face),
+													prompt: studioRoomPrompt(kind, face),
+													onWaking,
 												},
 											),
 										}
@@ -1663,9 +1661,10 @@ async function runSidecarJob(job, pool, lease = null) {
 							drawn = upsertFacePhoto(drawn, face, url, name);
 							filledFaces.push(face);
 						} catch (e) {
-							// No sign-in, or the minutes ran out: the rest of the room is built from its photos.
+							// No sign-in, no minutes left or no studio: the rest of the room is built from its photos.
 							if (StudioEditUnavailable && e instanceof StudioEditUnavailable) studioOff = true;
-							console.warn(`[set] ${kind} ${face} skipped`, e?.message ?? e);
+							skipReason = e?.message ?? String(e);
+							console.warn(`[set] ${kind} ${face} skipped`, skipReason);
 						}
 					}
 				} finally {
@@ -1679,6 +1678,7 @@ async function runSidecarJob(job, pool, lease = null) {
 				}
 			}
 			const made = drawn.filter((p) => filledFaces.includes(p.face));
+			const asked = (job.args?.rectifyWalls !== false || job.args?.fillMissingFaces !== false) && Boolean(uploadedPhotos[0]?.url);
 			spec.photos = bakePictures(photos, made);
 			const bytes = await bakeSetCuboid(spec);
 			if (!bytes?.byteLength) throw new Error("Blender produced no GLB");
@@ -1697,6 +1697,7 @@ async function runSidecarJob(job, pool, lease = null) {
 					glbUrl: url,
 					filledFaces,
 					photos: made,
+					...(asked ? leftOut(edits, filledFaces, skipReason) : {}),
 				},
 			});
 			// An editor box (a person's own Space) has no Comfy to leave: idling would close its pages.

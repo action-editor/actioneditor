@@ -5,6 +5,7 @@
  */
 
 import { drawViewportImage, type ViewportRect } from "../scene3d/viewport-layout";
+import { blendAlpha, blendOperation } from "../video/layer-blend";
 import type { BlendMode } from "../video/types";
 
 /** `blendOpacity` is 0–100, as on every graphic; absent means 100. */
@@ -15,13 +16,11 @@ export function drawClipKindFrame(
 	blendMode?: BlendMode,
 	blendOpacity?: number,
 ): void {
-	const alpha = typeof blendOpacity === "number" ? Math.max(0, Math.min(1, blendOpacity / 100)) : 1;
 	ctx.save();
-	// Every blend mode's name is its canvas operation. Drawing one image with
-	// it is the same as drawing a layer holding only that image: pixels the
-	// image does not cover are untouched either way.
-	if (blendMode && blendMode !== "normal") ctx.globalCompositeOperation = blendMode as GlobalCompositeOperation;
-	drawViewportImage(ctx, frame, { ...rect, opacity: rect.opacity * alpha });
+	// Drawing one image with the blend is the same as drawing a layer holding
+	// only that image: pixels the image does not cover are untouched either way.
+	ctx.globalCompositeOperation = blendOperation(blendMode);
+	drawViewportImage(ctx, frame, { ...rect, opacity: rect.opacity * blendAlpha(blendOpacity) });
 	ctx.restore();
 }
 

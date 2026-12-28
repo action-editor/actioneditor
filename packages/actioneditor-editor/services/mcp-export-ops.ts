@@ -19,6 +19,7 @@ import {
 } from "../editor/export-request";
 import {
 	clampGifExportRange,
+	containerCodecs,
 	DEFAULT_GIF_SETTINGS,
 	findSourcesNeedingUpscale,
 	MAX_GIF_DURATION_SECONDS,
@@ -26,6 +27,7 @@ import {
 	type SourceUpscaleScan,
 } from "@actioneditor/core";
 import type { MediaItem, Project } from "@actioneditor/core";
+import { exportQualityFromArgs } from "./export-quality-args";
 import type { SourceUpscaler } from "./export-source-prepare";
 import { getEditorHost } from "@/packages/editor-host";
 import { fontsMissingWarning } from "@/lib/fonts/web-fonts";
@@ -373,7 +375,7 @@ export async function maybePrepare(
 const VIDEO_FORMATS = ["mp4", "webm", "mov"] as const;
 const VIDEO_CODECS = ["h264", "h265", "vp9", "av1"] as const;
 
-/** The codec that actually muxes into a container, when the caller did not say. */
+/** The codec that actually muxes into a container, when the caller named none it holds. */
 function defaultCodec(format: "mp4" | "webm" | "mov"): "h264" | "vp9" {
 	return format === "webm" ? "vp9" : "h264";
 }
@@ -387,11 +389,9 @@ export function resolveVideoFormat(args: Record<string, unknown>): {
 			? str(args.format)
 			: "mp4"
 	) as "mp4" | "webm" | "mov";
-	const codec = (
-		VIDEO_CODECS.includes(str(args.codec) as (typeof VIDEO_CODECS)[number])
-			? str(args.codec)
-			: defaultCodec(format)
-	) as "h264" | "h265" | "vp9" | "av1";
+	// A WebM holds no H.264 or H.265.
+	const asked = VIDEO_CODECS.find((codec) => codec === str(args.codec));
+	const codec = asked && containerCodecs(format).includes(asked) ? asked : defaultCodec(format);
 	return { format, codec };
 }
 
@@ -435,11 +435,7 @@ export async function exportCurrentProjectVideo(
 	const project = await readyProject(report);
 	const { width, height, sizeSource } = resolveSizeArgs(args, project, true);
 	const { format, codec } = resolveVideoFormat(args);
-	// Unset keeps the project's rate, as the export does (this used to assume 30).
-	const requestedFrameRate =
-		typeof args.frameRate === "number" && args.frameRate > 0
-			? Math.round(args.frameRate)
-			: undefined;
+	const chosen = exportQualityFromArgs(args);
 
 	// The encoder holds VP9/AV1/HEVC and anything over two minutes to 1080p
 	// (30 fps when long), measuring the length its own way. Plan that before
@@ -449,7 +445,7 @@ export async function exportCurrentProjectVideo(
 	const plan = await planProjectVideoExport({
 		width,
 		height,
-		frameRate: requestedFrameRate,
+		frameRate: chosen.frameRate,
 		codec,
 	});
 
@@ -475,7 +471,7 @@ export async function exportCurrentProjectVideo(
 	const exported = await exportWithFallback(width, height, {
 		format,
 		codec,
-		frameRate: requestedFrameRate,
+		...chosen,
 		...(copyJoin ? { copyJoin } : {}),
 		onProgress: (phase, progress) =>
 			report({
@@ -509,8 +505,9 @@ export async function exportCurrentProjectVideo(
 		ok: true,
 		...(kept ? { ...kept, fileSize: exported.blob.size } : { videoUrl }),
 		format,
-		// A fast export in "source" mode writes the footage's codec.
-		codec: exported.output?.copyJoin ? exported.output.codec : codec,
+		// The file's own: a fast export in "source" mode has the footage's codec,
+		// and a browser that cannot encode the one asked for writes another.
+		codec: exported.output?.codec ?? codec,
 		// width, height, frameRate, durationSec and quality are the file's; a
 		// render held by the ceiling adds capped / cappedFrom / cappedReason /
 		// requested*, and `notice` says it in a sentence.

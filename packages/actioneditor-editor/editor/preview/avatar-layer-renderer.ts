@@ -29,6 +29,36 @@ import { softenTrellisMaps } from "./trellis-maps";
 // Lazy-loaded types — only imported when the avatar feature is used.
 type VRMInstance = import("@pixiv/three-vrm").VRM;
 
+/**
+ * What the camera goes by. "head": the head itself. "height": a part of the whole body, as every
+ * presenter was baked before; its live preview has to go on showing what its baked video shows.
+ */
+export type PresenterFraming = "head" | "height";
+
+/** Kept with a presenter's clip (its `avatars` or `talkingObjects` block): how its video was framed. None is "height". */
+export interface FramedPresenter {
+	framing?: PresenterFraming;
+}
+
+/** The frame is this much taller than the head with its neck, which leaves room for the shoulders. */
+const HEAD_TO_FRAME = 1.45;
+/** The part of the frame left free above the hair or the hat. */
+const HEADROOM = 0.08;
+
+/** Where a rigged model's head begins: its neck, or the head's own bone in a rig without one. */
+function neckOf(root: THREE.Object3D, vrm?: VRMInstance): THREE.Object3D | undefined {
+	for (const bone of ["neck", "head"] as const) {
+		const inVrm = vrm?.humanoid.getRawBoneNode(bone);
+		if (inVrm) return inVrm;
+		const named: THREE.Object3D[] = [];
+		root.traverse((node) => {
+			if (new RegExp(`^(mixamorig[:_]?)?${bone}$`, "i").test(node.name)) named.push(node);
+		});
+		if (named[0]) return named[0];
+	}
+	return undefined;
+}
+
 export class AvatarLayerRenderer {
 	private scene: THREE.Scene;
 	private camera: THREE.PerspectiveCamera;
@@ -93,7 +123,7 @@ export class AvatarLayerRenderer {
 	}
 
 	/** Load a VRM (or GLB) avatar and prepare it for viseme-driven animation. */
-	async loadAvatar(avatarUrl: string): Promise<boolean> {
+	async loadAvatar(avatarUrl: string, framing: PresenterFraming = "head"): Promise<boolean> {
 		try {
 			const { GLTFLoader } = await import(
 				"three/examples/jsm/loaders/GLTFLoader.js"
@@ -130,7 +160,7 @@ export class AvatarLayerRenderer {
 				this._bindClipsAndMorphs(gltf, vrm.scene);
 
 				// Auto-frame camera based on the model's bounding box.
-				this._autoFrameCamera(vrm.scene);
+				this._autoFrameCamera(vrm.scene, framing);
 
 				// Log diagnostic info
 				const exprNames = vrm.expressionManager
@@ -151,7 +181,7 @@ export class AvatarLayerRenderer {
 				this.glbRoot = gltf.scene;
 				softenTrellisMaps(gltf.scene);
 				this._bindClipsAndMorphs(gltf, gltf.scene);
-				this._autoFrameCamera(gltf.scene);
+				this._autoFrameCamera(gltf.scene, framing);
 			}
 
 			// Do a test render to verify something draws.
@@ -178,15 +208,27 @@ export class AvatarLayerRenderer {
 	}
 
 	/**
-	 * Auto-frame the camera for a "talking head" presenter close-up.
+	 * Auto-frame the camera for a "talking head" presenter: head and upper shoulders.
 	 *
-	 * VRM avatars are ~1.6-1.7m tall. In their default T-pose the bounding box
-	 * is very wide (arms extend sideways). We ignore the horizontal extent and
-	 * frame based on the model HEIGHT only, positioning the camera for a tight
-	 * head-and-upper-shoulders shot.
+	 * By the head, not by a part of the height: head and hat are 17 to 57 % of the ready-made characters,
+	 * and the top fifth of the gnome was hat alone. In their default T-pose the bounding box is very wide
+	 * (arms extend sideways), so its width is not used.
+	 *
+	 * A model without a skeleton does not say where its head is: the top of its height, as before.
 	 */
-	private _autoFrameCamera(root: THREE.Object3D): void {
+	private _autoFrameCamera(root: THREE.Object3D, framing: PresenterFraming): void {
 		const box = new THREE.Box3().setFromObject(root);
+		const neck = framing === "head" ? neckOf(root, this.vrm)?.getWorldPosition(new THREE.Vector3()) : undefined;
+		if (neck && box.max.y > neck.y) {
+			const frame = (box.max.y - neck.y) * HEAD_TO_FRAME;
+			const middle = box.max.y + frame * (HEADROOM - 0.5);
+			const away = frame / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+			// Measured from the front of the model: a hood that leans forward is larger in the picture.
+			this.camera.position.set(neck.x, middle, box.max.z + away);
+			this.camera.lookAt(neck.x, middle, box.max.z);
+			this.camera.updateProjectionMatrix();
+			return;
+		}
 		const size = box.getSize(new THREE.Vector3());
 		const center = box.getCenter(new THREE.Vector3());
 

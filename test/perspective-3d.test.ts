@@ -16,6 +16,7 @@ import { test } from "node:test";
 import type { Transform } from "../packages/actioneditor-core/src/types/timeline";
 import {
 	fold3DTransform,
+	mediaTiltSize,
 	perspectiveMagnification,
 } from "../packages/actioneditor-core/src/video/perspective-3d";
 
@@ -88,24 +89,27 @@ test("layer size decides how much perspective bites", () => {
 	assert.ok(big > small);
 });
 
+test("footage is magnified the same whatever size its frame was decoded at, a still by its own pixels", () => {
+	const rotated = base({ rotate3d: { x: 0, y: 45, z: 0 }, perspective: 2000 });
+	const width = (frame: { width: number; height: number }, footage: boolean) =>
+		fold3DTransform(rotated, mediaTiltSize(frame, 1080, footage)).scale.x;
+	const [source, decoded] = [{ width: 3840, height: 2160 }, { width: 1080, height: 607.5 }];
+	assert.equal(width(source, true), width(decoded, true));
+	assert.equal(width(decoded, true), width(decoded, false), "as an export at the project's size always had it");
+	assert.ok(width(source, false) > width(decoded, false));
+});
+
 test("preview and export fold with the same helper", () => {
 	// Two implementations of this is how an export ends up not matching the frame
 	// the user approved.
-	assert.match(
-		read("packages/actioneditor-core/src/video/video-engine.ts"),
-		/fold3DTransform\(t, layer\)/,
-		"the export path delegates rather than keeping its own cosines",
-	);
-	assert.match(
-		read("packages/actioneditor-editor/editor/preview/canvas-renderers.ts"),
-		/fold3DTransform\(/,
-		"and the preview's media path folds too, so a 3D-rotated plate is visible while editing",
-	);
+	const engine = (file: string) => read(`packages/actioneditor-core/src/${file}`);
+	assert.match(engine("video/video-engine.ts"), /fold3DTransform\(\s*scaledTransform,/, "footage in the export");
+	assert.match(engine("graphics/graphics-engine.ts"), /fold3DTransform\(animatedState\.transform,/, "graphics in the export");
+	assert.match(engine("text/title-engine.ts"), /fold3DTransform\(transform,/, "titles in the export");
 
-	const three = read("packages/actioneditor-editor/editor/preview/threejs-layer-renderer.ts");
-	assert.match(three, /perspectiveScale\(/, "the graphics layer scales by depth");
-	assert.ok(
-		!/camera\.position\.z = transform\.perspective/.test(three),
-		"and no longer moves an orthographic camera, which did nothing at all",
-	);
+	const preview = read("packages/actioneditor-editor/editor/preview/canvas-renderers.ts");
+	assert.equal(preview.match(/fold3DTransform\(/g)?.length, 3, "footage, graphics and titles in the preview");
+	// The preview drew tilted graphics and titles through three.js, moved and
+	// scaled a second time: test/browser/preview-export.spec.ts compares the pixels.
+	assert.ok(!preview.includes("ThreeJSLayerRenderer"), "with no second way to draw a tilt");
 });

@@ -20,7 +20,7 @@ import { restoreEngineRows } from "./engine-clips-reopen";
 import { type EngineClipsOptions, engineClipsFromSideband, readTemplateExtensions } from "./engine-clips-from-sideband";
 import type { OpenReelExtensions } from "./extensions";
 import { deserializeColorGradingMap } from "@actioneditor/core";
-import { applyPersistedMediaFlags } from "./ext-sync";
+import { applyPersistedMediaFlags, fillOf } from "./ext-sync";
 
 interface ReconstructableProject {
 	settings: { width?: number; height?: number };
@@ -130,7 +130,7 @@ export async function reconstructTemplateGraphics<T extends ReconstructableProje
 		);
 	}
 
-	// A video or image clip's crop, rounded corners and 3D tilt live in the blob
+	// A video or image clip's crop, fill, rounded corners and 3D tilt live in the blob
 	// by clip id: no ShotStack field holds them. The editor host puts them back
 	// when a person first opens the template; every other load (an agent's open
 	// or idle wake, switching template in the same tab, a render on a box) comes
@@ -146,6 +146,7 @@ export async function reconstructTemplateGraphics<T extends ReconstructableProje
 				...(ce.rotate3d ? { rotate3d: ce.rotate3d } : {}),
 				...(ce.perspective ? { perspective: ce.perspective } : {}),
 				...(ce.crop ? { crop: ce.crop } : {}),
+				...fillOf(ce),
 			};
 		}
 	}

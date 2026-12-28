@@ -28,6 +28,7 @@ import {
 	type MotionPathConfig,
 	motionPathToKeyframes,
 } from "@actioneditor/core";
+import { beginPinnedEdit, carryPin, type PinnedEdit } from "../editor/motion/pin-to-track";
 import { useProjectStore } from "../stores/project-store";
 
 type ClipKind = "media" | "text" | "svg" | "shape" | "sticker";
@@ -249,6 +250,8 @@ export interface CanvasEdit {
 	pathPoints: MotionPathNode[] | null;
 	/** The clip's keyframes then: each later write is worked out from these. */
 	keyframes: Keyframe[];
+	/** Its pin then, when it follows a tracked object. */
+	pinned?: PinnedEdit | null;
 }
 
 type CanvasTransform = {
@@ -268,9 +271,12 @@ export function beginCanvasEdit(clipId: string): CanvasEdit | null {
 	const animated = new Set(facts.keyframes.map((kf) => kf.property));
 	if (!CANVAS_PROPERTIES.some((p) => animated.has(p))) return null;
 	const onPath = animated.has("position.x") && animated.has("position.y");
+	const pinned = beginPinnedEdit(clipId);
 	return {
-		pathPoints: onPath ? motionPathPointsForMove(clipId) : null,
+		// A pinned clip's keyframes stay the pin's, which a path written over them would not be.
+		pathPoints: onPath && !pinned ? motionPathPointsForMove(clipId) : null,
 		keyframes: facts.keyframes,
+		pinned,
 	};
 }
 
@@ -283,12 +289,13 @@ export function beginCanvasEdit(clipId: string): CanvasEdit | null {
  * its keyframes instead — a move shifts every position keyframe (the whole
  * path, with its curve handles) by the drag's distance, a resize multiplies
  * every scale keyframe by the drag's ratio — so the animation keeps its shape.
+ * A clip that follows a tracked object goes on following it from there.
  *
  * `from` is the transform drawn at the playhead when the drag began and `next`
  * the one it asks for now, both in the clip's own units.
  *
  * @returns what is left for the resting transform (the axes with no
- * keyframes), or null when nothing is.
+ * keyframes, and a pinned clip's size), or null when nothing is.
  */
 export function applyCanvasEdit(
 	clipId: string,
@@ -309,7 +316,8 @@ export function applyCanvasEdit(
 			changeKeyframes(current, edit.keyframes, plan.change),
 		);
 	}
-	return plan.rest;
+	const scale = edit.pinned && carryPin(clipId, edit.pinned, from, next);
+	return scale ? { ...plan.rest, scale } : plan.rest;
 }
 
 /** What each keyframed property's value becomes, from the value the drag began with. */

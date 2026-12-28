@@ -12,7 +12,11 @@
  * or user-uploaded .vrm files (created via studio.m3org.com).
  */
 
-import { AvatarLayerRenderer } from "@/packages/actioneditor-editor/editor/preview/avatar-layer-renderer";
+import {
+	AvatarLayerRenderer,
+	type FramedPresenter,
+	type PresenterFraming,
+} from "@/packages/actioneditor-editor/editor/preview/avatar-layer-renderer";
 import { generateSpeechWithVisemes, visemeAtTime, type HeadTTSResult } from "../speech/headtts-bridge";
 import { uploadMediaBlob } from "../editor/export-bridge";
 import { assetUrl } from "../storage/asset-url";
@@ -129,6 +133,8 @@ export interface BakeAvatarOptions {
 	 * alpha channel of its own. Default. Set false to get the flat card instead.
 	 */
 	alphaMatte?: boolean;
+	/** Only a re-bake of an older clip names it: that clip's own framing. */
+	framing?: PresenterFraming;
 	/** 0..1 through the bake, which is the long part of adding a presenter. */
 	onProgress?: (frac: number) => void;
 	signal?: AbortSignal;
@@ -158,7 +164,7 @@ export async function bakeAvatarVideo(
 	let renderer: AvatarLayerRenderer | null = null;
 	try {
 		renderer = new AvatarLayerRenderer(width, height);
-		const ok = await renderer.loadAvatar(opts.glbUrl);
+		const ok = await renderer.loadAvatar(opts.glbUrl, opts.framing);
 		if (!ok) {
 			console.warn("[avatar] bake: loadAvatar returned false");
 			renderer.dispose();
@@ -278,7 +284,7 @@ export interface PrepareAvatarResult {
 	audioUrl: string | null;
 	/** The resolved GLB/VRM, needed by an in-scene presenter that never bakes. */
 	avatarUrl: string;
-	ext: AvatarExt;
+	ext: AvatarExt & FramedPresenter;
 	/** Set when the baked video's transparency is packed into its pixels. */
 	alphaPacking?: typeof ALPHA_MATTE_PACKING;
 }
@@ -393,7 +399,7 @@ export async function prepareAvatar(args: {
 	}
 	args.onProgress?.("upload", 1);
 
-	const ext: AvatarExt = {
+	const ext: AvatarExt & FramedPresenter = {
 		source: args.settings.avatarSource === "custom" ? "custom" : "preset",
 		presetId: args.settings.avatarPresetId,
 		customGlbUrl: args.settings.avatarCustomGlbUrl,
@@ -405,6 +411,7 @@ export async function prepareAvatar(args: {
 		// bake is genuinely transparent and has no background of its own.
 		background: alphaPacking ? undefined : args.background,
 		alphaPacking,
+		framing: "head",
 		visemes: speech.visemes,
 		script: args.narration,
 		...(args.translation?.trim() ? { translation: args.translation.trim() } : {}),

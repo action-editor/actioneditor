@@ -19,11 +19,12 @@ import { normalizePlatform } from "./types";
 
 type Settings = Record<string, unknown>;
 
-/** The part of a pipeline's `generation_settings` that says how its accounts post. */
+/** The part of a pipeline's `generation_settings` that says how its accounts post, and what every post must say. */
 export interface PublishSettings {
 	publishingProfiles?: unknown;
 	defaultPublishingProfiles?: unknown;
 	platformPublishingDefaults?: unknown;
+	requiredText?: unknown;
 }
 
 interface Card {
@@ -66,12 +67,12 @@ export function accountPublishSettings(
 }
 
 export const PUBLISH_SETTINGS_UNREAD =
-	"The pipeline's settings for its accounts (privacy, post type) could not be read, so nothing was sent. Try again.";
+	"The pipeline's posting settings (privacy, post type, required text) could not be read, so nothing was sent. Try again.";
 
 /**
  * The Publish settings of the pipeline a post belongs to, or null for a post
  * without one. Throws when they cannot be read: a post sent without them could
- * go out public on an account set to private.
+ * go out public on an account set to private, or without its required text.
  */
 export async function loadPublishSettings(
 	supabase: SupabaseClient,

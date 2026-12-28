@@ -26,9 +26,11 @@ import {
 } from "@actioneditor/ui";
 import { useProjectStore } from "../stores/project-store";
 import { useShotstackMetadataStore } from "../stores/shotstack-metadata-store";
-import { restoreEditHistory, savedHistoryJson } from "../stores/history-persistence";
+import { EDIT_HISTORY_MERGE_KEY, restoreEditHistory, savedHistoryJson } from "../stores/history-persistence";
 import { toast } from "../stores/notification-store";
 import { boundTemplateFor } from "../services/project-template-binding";
+import { adoptTemplateMetadata } from "@/lib/ai-director/load-template-into-store";
+import { OPENREEL_EXT_MERGE_KEY } from "@/lib/editor/extensions";
 import { noteHistoryBase } from "@/lib/template/sync";
 import {
   openReelToShotstack,
@@ -253,9 +255,12 @@ export const ScriptViewDialog: React.FC<ScriptViewDialogProps> = ({
       if (replacedTemplateId) noteHistoryBase(replacedTemplateId, null);
       restoreEditHistory(useProjectStore.getState(), savedHistoryJson(orProject._shotstack));
 
-      if (orProject._shotstack) {
-        useShotstackMetadataStore.getState().setMetadata(orProject._shotstack);
-      }
+      // With the entries a save updates in place: JSON from elsewhere has none,
+      // and what was edited after it was pasted in was then not saved whole.
+      adoptTemplateMetadata(useShotstackMetadataStore as never, orProject._shotstack, [
+        OPENREEL_EXT_MERGE_KEY,
+        EDIT_HISTORY_MERGE_KEY,
+      ]);
 
       onClose();
       toast.success(

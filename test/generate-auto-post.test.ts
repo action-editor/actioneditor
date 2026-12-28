@@ -49,7 +49,7 @@ const tables = (generation_settings: Row, over: Record<string, Row[]> = {}) =>
 test("saving a video of the Generate button starts its text and its check only where it would be posted by itself", async () => {
 	const { POST } = await import("../app/api/pipeline-queue/route");
 	const save = async (generation_settings: Row, body: Row = {}) => {
-		const db: Record<string, Row[]> = { pipeline_configs: [{ id: "p1", user_id: ANA, generation_settings }] };
+		const db: Record<string, Row[]> = { pipeline_configs: [{ id: "p1", user_id: ANA, generation_settings }], ...structuredClone(hers) };
 		restDatabase(db);
 		const answer = await callRoute(POST, "/api/pipeline-queue", {
 			userId: ANA,

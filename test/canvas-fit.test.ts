@@ -13,6 +13,7 @@ import {
 	mediaCanvasBox,
 	normalizeCanvasFit,
 } from "../packages/actioneditor-core/src/video/fit-box";
+import { clipDecodeWidth, mediaDecodeWidth } from "../packages/actioneditor-core/src/video/media-frame-draw";
 
 const canvas = { width: 1920, height: 1080 };
 const vertical = { width: 1080, height: 1920 };
@@ -166,13 +167,48 @@ test("a fitBox clip is placed from its box and clipped to it", () => {
 	assert.deepEqual(box, { x: 100, y: 0, width: 960, height: 540 });
 });
 
-test("a cropped clip has no box: the crop fills the canvas and ignores position and scale", () => {
-	const box = mediaCanvasBox({
-		transform: { ...at(100, 0, 0.5), crop: { x: 0, y: 0, width: 0.5, height: 1 } },
-		source: { width: 1920, height: 1080 },
-		canvas,
-	});
-	assert.equal(box, undefined);
+test("a cropped clip's box is the part it keeps, where the clip was put and as large", () => {
+	const crop = { x: 0, y: 0, width: 0.5, height: 1 };
+	const source = { width: 1920, height: 1080 };
+	assert.deepEqual(mediaCanvasBox({ transform: { ...at(0, 0, 1), crop }, source, canvas }), { x: 480, y: 0, width: 960, height: 1080 });
+	assert.deepEqual(mediaCanvasBox({ transform: { ...at(100, 0, 0.5), crop }, source, canvas }), { x: 820, y: 270, width: 480, height: 540 });
+});
+
+test("playback decodes footage whole, as sharp as the canvas shows it", () => {
+	const wide = { width: 3840, height: 2160 };
+	const decoded = (transform: object, fit: Parameters<typeof mediaDecodeWidth>[3] = "contain", keys: Array<[string, number]> = []) =>
+		mediaDecodeWidth(
+			wide,
+			vertical,
+			{ ...at(0, 0, 1), ...transform } as never,
+			fit,
+			keys.map(([property, value], i) => ({ id: `${i}`, time: i, property, value, easing: "linear" as const })),
+		);
+	assert.equal(decoded({}), 1080, "contained: as wide as the canvas");
+	assert.equal(decoded({}, "cover"), 3413, "covering: as tall as the canvas");
+	assert.equal(decoded({}, "none"), 3840);
+	assert.equal(decoded({ scale: { x: 2, y: 2 } }), 2160);
+	assert.equal(decoded({ scale: { x: 9, y: 9 } }), 3840, "never more than there is");
+	assert.equal(decoded({ scale: { x: 0.2, y: 0.2 } }), 1080, "a fill behind it still shows the whole picture");
+	const crop = { x: 0, y: 0, width: 0.5, height: 1 };
+	assert.equal(decoded({ crop }), 2160, "half the picture is as wide as the canvas");
+	assert.equal(decoded({ crop }, "contain", [["crop.width", 0.5], ["crop.width", 0.4]]), 2700, "at the closest a reframe goes");
+	assert.equal(decoded({}, "contain", [["scale.x", 1], ["scale.x", 1.5]]), 1620);
+	assert.equal(mediaDecodeWidth({ width: 640, height: 360 }, vertical, at(0, 0, 1) as never, "cover"), 640);
+});
+
+test("an export reads footage as sharp as its clip shows it, not at the width of the file", () => {
+	const wide = { width: 1920, height: 1080 };
+	const clip = (transform: object) => ({ transform: { ...at(0, 0, 1), ...transform }, keyframes: [] }) as never;
+	// 9:16 of a 1080p video: at the file's width it was 342 pixels of picture blown up to 1080.
+	const reframed = clip({ crop: { x: 0.342, y: 0, width: 0.31640625, height: 1 } });
+	assert.equal(clipDecodeWidth(reframed, "video", wide, vertical), 1920);
+	assert.equal(clipDecodeWidth(reframed, "video", { width: 3840, height: 2160 }, vertical), 3413, "all that 1080 pixels can show of a 4K one");
+	assert.equal(clipDecodeWidth(clip({ fitMode: "cover" }), "video", wide, vertical), 1920);
+	assert.equal(clipDecodeWidth(clip({ fitMode: "cover" }), "presenter", wide, vertical), 1080, "a presenter is contained, whatever its fit says");
+	const whole = clip({ fitMode: "contain" });
+	assert.equal(clipDecodeWidth(whole, "video", wide, vertical), 1080);
+	assert.equal(clipDecodeWidth(whole, "video", wide, { width: 320, height: 180 }), 320, "a small still needs no more");
 });
 
 // ── the same box from the tools, against the real project store ─────────────

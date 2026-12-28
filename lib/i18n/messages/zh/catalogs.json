@@ -21,14 +21,11 @@
 		"web-small": {
 			"name": "网页优化"
 		},
-		"archive-4k-prores": {
-			"name": "存档 4K ProRes"
+		"archive-4k": {
+			"name": "存档 4K"
 		},
-		"archive-master": {
-			"name": "存档母版 H.265"
-		},
-		"archive-1080p-prores": {
-			"name": "存档 1080p ProRes"
+		"archive-1080p": {
+			"name": "存档 1080p"
 		},
 		"archive-proxy": {
 			"name": "存档代理"

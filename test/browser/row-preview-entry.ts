@@ -33,10 +33,10 @@ async function clipBytes(seconds: number): Promise<number[]> {
 const ids = { footage: "", title: "", mark: "", card: "" };
 
 /**
- * The template: 4 s of an 8 s clip from its 2nd second on, bound to CLIP_SRC and as long as its footage,
- * a title over the first second, a mark over its last, and a card after it.
+ * The template: 4 s of an 8 s clip from its 2nd second on, bound to CLIP_SRC and as long as its footage
+ * (or always 4 s), a title over the first second, a mark over its last, and a card after it (or neither).
  */
-async function template() {
+async function template(length: "source" | "fixed" = "source", nothingAfter = false) {
 	await waitForEditorReady();
 	const s = () => useProjectStore.getState();
 	s().createNewProject("Rows", { width: 1080, height: 1920, frameRate: 30 });
@@ -60,15 +60,15 @@ async function template() {
 			},
 		},
 	}));
-	s().updateClipTiming(ids.footage, { length: "source", anchor: "start" });
+	if (length === "source") s().updateClipTiming(ids.footage, { length: "source", anchor: "start" });
 	await s().addTrack("text");
 	await s().addTrack("graphics");
 	const trackOf = (type: string) => s().project.timeline.tracks.find((t) => t.type === type)?.id ?? "";
 	ids.title = s().createTextClip(trackOf("text"), 0, "Over the opening", 1)?.id ?? "";
-	ids.mark = s().createShapeClip(trackOf("graphics"), 3, "rectangle", 1)?.id ?? "";
-	ids.card = s().createTextClip(trackOf("text"), 4, "After it", 1)?.id ?? "";
+	ids.mark = nothingAfter ? "" : (s().createShapeClip(trackOf("graphics"), 3, "rectangle", 1)?.id ?? "");
+	ids.card = nothingAfter ? "" : (s().createTextClip(trackOf("text"), 4, "After it", 1)?.id ?? "");
 	// As a template opened from its file has it: up to the last clip, texts and shapes too.
-	useProjectStore.setState((state) => ({ project: { ...state.project, timeline: { ...state.project.timeline, duration: 5 } } }));
+	useProjectStore.setState((state) => ({ project: { ...state.project, timeline: { ...state.project.timeline, duration: nothingAfter ? 4 : 5 } } }));
 }
 
 function layout() {
@@ -92,6 +92,12 @@ const api = {
 	row: async (url: string | null) => {
 		await loadRowIntoEditor(url ? { CLIP_SRC: url } : null);
 		return layout();
+	},
+	speed: (speed: number) => useProjectStore.getState().setClipSpeed(ids.footage, { speed }),
+	/** The footage's place on the timeline and the seconds of its file it plays. */
+	footage: () => {
+		const clip = useProjectStore.getState().project.timeline.tracks.flatMap((t) => t.clips).find((c) => c.id === ids.footage);
+		return [clip?.startTime, clip?.duration, clip?.inPoint, clip?.outPoint].map((n) => Math.round((n ?? -1) * 10) / 10);
 	},
 	moveTitle: (start: number) => useProjectStore.getState().updateEngineClipTiming(ids.title, { startTime: start }),
 };

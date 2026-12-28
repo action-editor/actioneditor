@@ -47,6 +47,11 @@ http.createServer((req, res) => {
 		send({ choices: [{ delta: {} }], prompt_progress: { total: 900, processed: 512 } });
 		if (prompt === "die") return setTimeout(() => process.exit(3), 30);
 		if (prompt === "wait") return res.on("close", () => note("let go"));
+		if (prompt.startsWith("silent")) {
+			// Hangs the first time it is asked, or every time.
+			const before = fs.readFileSync(process.env.HOME + "/notes.txt", "utf8").split("asked " + prompt).length - 2;
+			if (prompt === "silent always" || before === 0) return;
+		}
 		await new Promise((r) => setTimeout(r, 120));
 		for (const piece of ["it said ", prompt]) send({ choices: [{ delta: { content: piece } }] });
 		send({ choices: [{ delta: {}, finish_reason: "stop" }], timings: { prompt_n: 900, prompt_per_second: 15, predicted_n: 2, predicted_per_second: 5 } });
@@ -197,6 +202,33 @@ test("prompts wait their turn, a cancel lets the model go, and a program that di
 		assert.match((await ask("d", "die")).error ?? "", /the model program stopped \(code 3\)/);
 		assert.deepEqual(await ask("b", "back"), { ok: true, text: "it said back" });
 		assert.equal(notes().match(/started/g)?.length, 2);
+	});
+});
+
+test("a program that goes silent under a prompt is started anew and asked once more, with the prompts behind it", async (t) => {
+	t.mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+	const asked = (notes: () => string, prompt: string) => notes().split(`asked ${prompt}\n`).length - 1;
+	const tenMinutes = async () => {
+		// The question is on its way: the program has it before the clock runs.
+		await new Promise((r) => setTimeout(r, 50));
+		t.mock.timers.tick(10 * 60_000 + 15_000);
+	};
+	await onMachine(async (notes) => {
+		const first = ask("s", "silent once");
+		await until(() => asked(notes, "silent once") === 1);
+		const behind = ask("n", "next");
+		await tenMinutes();
+		assert.deepEqual(await first, { ok: true, text: "it said silent once" });
+		assert.deepEqual(await behind, { ok: true, text: "it said next" }, "it was no fault of this one");
+		assert.equal(notes().match(/started/g)?.length, 2);
+
+		const always = ask("a", "silent always");
+		for (const n of [1, 2]) {
+			await until(() => asked(notes, "silent always") === n);
+			await tenMinutes();
+		}
+		assert.deepEqual(await always, { ok: false, error: "the model gave no sign of work for ten minutes, and again after it was started anew" });
+		assert.deepEqual(await ask("b", "back"), { ok: true, text: "it said back" }, "the next prompt has a fresh one");
 	});
 });
 

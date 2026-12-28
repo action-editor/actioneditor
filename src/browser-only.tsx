@@ -53,6 +53,12 @@ export const WorkerPlannerMount = dynamic(
 	{ ssr: false },
 );
 
+/** The same on a machine's main page, which opens another pipeline when a run of it comes. */
+export const WorkerPlannerHost = dynamic(
+	() => import("@/app/(embeds)/worker/worker-planner-host").then((m) => m.WorkerPlannerHost),
+	{ ssr: false },
+);
+
 /** The hidden page that holds one editor session (a tab's or a box's). */
 export const EditorSessionBoot = dynamic(
 	() =>

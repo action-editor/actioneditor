@@ -161,6 +161,7 @@ async function storeMyFile(params: {
 		storage: ledger.provider,
 		...(ledger.ghlMediaId != null && ledger.ghlLocationId ? { ghl: { mediaId: ledger.ghlMediaId, locationId: ledger.ghlLocationId } } : {}),
 		...(ledger.supabaseBucket && ledger.supabasePath ? { supabase: { bucket: ledger.supabaseBucket, path: ledger.supabasePath } } : {}),
+		...(stored.fileId ? { fileId: stored.fileId } : {}),
 		// Kept where My Files usually is: nothing to say. Kept on the account-storage
 		// shelf because the person's own folder did not take it: they are told.
 		...(stored.fallbackReason && (!stored.myFilesHome || stored.myFilesShelf)

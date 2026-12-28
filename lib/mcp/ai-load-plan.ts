@@ -13,7 +13,7 @@ import {
 	isFullEditor,
 	isLightEditor,
 } from "@/lib/fleet/browser-editor-replica";
-import { loadMachines } from "@/lib/fleet/registry";
+import { loadMachinesFor } from "@/lib/fleet/registry";
 import { PRESENCE_WINDOW_MS, type MachineView } from "@/lib/fleet/types";
 import { parseCapabilities } from "@/lib/mcp/device-capability-routing";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -172,7 +172,7 @@ export async function routeAiLoadModel(
 	const category = parseAiLoadCategory(args.category);
 	const now = Date.now();
 	const supabase = getServiceSupabase();
-	const machines = await loadMachines(supabase);
+	const machines = await loadMachinesFor(supabase, userId);
 	const since = new Date(now - PRESENCE_WINDOW_MS).toISOString();
 	const { data } = await supabase
 		.from("device_sessions")

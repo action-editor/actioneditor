@@ -134,6 +134,7 @@
 		"gpu_image": "自分のGPUで画像を生成"
 	},
 	"errors": {
-		"queueItemNotFound": "キューの項目が見つかりません"
+		"queueItemNotFound": "キューの項目が見つかりません",
+		"nothingCanWrite": "これを書けるものが何も起動していません。パソコンのブラウザーのタブで Action Editor を開き、AI キーまたは文章作成モデルを使えるようにするか、自分のマシンを接続して（設定 → マイGPU）、もう一度実行してください。"
 	}
 }

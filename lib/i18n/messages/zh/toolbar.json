@@ -98,7 +98,7 @@
 		"noRenderMachine": "目前没有可用的渲染机器。请选择标有“更快生成”的尺寸，改在此处渲染。",
 		"fetching": "正在获取完成的视频...",
 		"fileUnreadable": "渲染已完成，但无法读取文件",
-		"reasonDowngraded": "渲染机器的编码器在较大尺寸下失败，因此已降低尺寸",
+		"reasonDowngraded": "较大尺寸超出了渲染机器的能力，因此已降低尺寸",
 		"reasonFrameRate": "渲染机器会按项目帧率（{fps} fps）输出",
 		"pickDestination": "请在“上传到”下选择保存位置",
 		"initializing": "正在初始化...",

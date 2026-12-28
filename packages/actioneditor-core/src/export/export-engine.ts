@@ -23,10 +23,12 @@ import {
 } from "./types";
 import {
   bitrateForCappedExport,
+  codecCapReason,
   exportFrameCount,
   planVideoExportCap,
   PRORES_CAP_REASON,
 } from "./export-size";
+import { clipDecodeWidth } from "../video/media-frame-draw";
 import { VideoEngine, getVideoEngine } from "../video/video-engine";
 import { AudioEngine, getAudioEngine } from "../audio/audio-engine";
 import {
@@ -89,7 +91,19 @@ import {
   type ExportChunkStore,
 } from "./export-chunk-store";
 import { measureAacPrimingSamples } from "./audio-encoder-delay";
-import { chooseSoundCodec, soundBitrates } from "./sound-codec";
+import {
+  chooseSoundCodec,
+  soundBitrates,
+  uncompressedSoundCodec,
+  videoSoundRate,
+} from "./sound-codec";
+import {
+  chooseVideoCodec,
+  containerCodec,
+  MEDIABUNNY_CODEC,
+  type ChosenVideoCodec,
+  type WrittenCodec,
+} from "./video-codec";
 import { browserEncodesAac, ensureAacEncoder } from "../media/aac-encoder";
 import { readClipSpeed } from "../audio/clip-audio-params";
 import { hasVariableSpeed } from "../audio/playback-rate-schedule";
@@ -106,14 +120,7 @@ interface CopyJoinAudioRow {
   readonly copySeconds: number;
 }
 
-const COPY_CODEC_OF: Partial<Record<VideoExportSettings["codec"], CopyCodec>> = {
-  h264: "avc",
-  h265: "hevc",
-  vp8: "vp8",
-  vp9: "vp9",
-  av1: "av1",
-};
-const EXPORT_CODEC_OF: Record<CopyCodec, VideoExportSettings["codec"]> = {
+const EXPORT_CODEC_OF: Record<CopyCodec, WrittenCodec> = {
   avc: "h264",
   hevc: "h265",
   vp8: "vp8",
@@ -421,15 +428,60 @@ export class ExportEngine {
   }
 
   /**
-   * The sound codec and bitrate for a video file: AAC in an MP4 or MOV, with
-   * the app's own encoder where the browser has none (media/aac-encoder.ts).
+   * The sound codec and bitrate for a video file: uncompressed where a MOV asks
+   * for it, else AAC in an MP4 or MOV, with the app's own encoder where the
+   * browser has none (media/aac-encoder.ts).
    */
   private async findSupportedAudioCodec(
     outputFormat: { getSupportedAudioCodecs: () => AudioCodec[] },
-    audioSettings: AudioExportSettings,
-  ): Promise<{ codec: AudioCodec; bitrate: number }> {
+    { audioSettings, format }: VideoExportSettings,
+  ): Promise<{ codec: AudioCodec; bitrate?: number }> {
     if (outputFormat.getSupportedAudioCodecs().includes("aac")) await ensureAacEncoder(this.mediabunny!);
-    return chooseSoundCodec(this.mediabunny!, outputFormat, audioSettings);
+    return chooseSoundCodec(this.mediabunny!, outputFormat, audioSettings, format);
+  }
+
+  /**
+   * The project as its uncompressed sound is mixed: at the rate and in the
+   * channels asked for, which are what the file says it holds. Compressed sound
+   * is mixed at the project's own rate, whatever is asked.
+   */
+  private atSoundRate(project: Project, sampleRate: number, channels: number): Project {
+    return { ...project, settings: { ...project.settings, sampleRate, channels } };
+  }
+
+  /**
+   * A decoder for every video on the timeline, as sharp as its clips show it at their closest. One that cannot
+   * open leaves its frames to the fallback. What is handed back closes, as the export moves on, those of videos
+   * that no clip shows any more: each keeps canvases as large as its frames.
+   */
+  private async openExportDecoders(
+    project: Project,
+    output: { width: number; height: number },
+  ): Promise<(time: number) => void> {
+    const over = new Map<string, number>();
+    // CPU render mode decodes via HTMLVideoElement: WebCodecs decoders run in
+    // the GPU process it avoids.
+    if (this.renderMode === "cpu") return () => {};
+    const mediaEngine = getMediaEngine();
+    const rows = project.timeline.tracks.filter((t) => t.type === "video" || t.type === "presenter");
+    for (const { id, type: kind, blob } of project.mediaLibrary.items) {
+      const uses = rows.flatMap((t) => t.clips.filter((c) => c.mediaId === id).map((clip) => ({ clip, type: t.type })));
+      if (kind !== "video" || !blob || !uses.length) continue;
+      try {
+        await mediaEngine.createExportDecoder(id, blob, (source) =>
+          Math.max(...uses.map(({ clip, type }) => clipDecodeWidth(clip, type, source, output))),
+        );
+        over.set(id, Math.max(...uses.map(({ clip }) => clip.startTime + clip.duration)));
+      } catch {}
+    }
+    return (time) => {
+      for (const [id, end] of over) {
+        // A transition shows its clip a little past the clip's end.
+        if (time < end + 5) continue;
+        mediaEngine.disposeExportDecoder(id);
+        over.delete(id);
+      }
+    };
   }
 
   async *exportVideo(
@@ -465,7 +517,7 @@ export class ExportEngine {
       },
     };
 
-    // What was asked for, before the ProRes remap and the ceiling change it.
+    // What was asked for, before the container and the ceiling change it.
     // `output` on the result reports both, so no caller has to assume the
     // request is what came out.
     const requested: ExportOutputInfo["requested"] = {
@@ -478,9 +530,11 @@ export class ExportEngine {
     };
     const capReasons: string[] = [];
 
-    if (fullSettings.codec === "prores") {
-      fullSettings.codec = "h264";
-      fullSettings.format = "mp4";
+    // A WebM holds no H.264, and no browser encodes ProRes: settings that name
+    // it (a preset someone saved, or a pack's) are written as H.264, in the
+    // container and with the sound they ask for.
+    fullSettings.codec = containerCodec(fullSettings.format, fullSettings.codec);
+    if (requested.codec === "prores") {
       fullSettings.bitrate = 25000;
       fullSettings.quality = 95;
       capReasons.push(PRORES_CAP_REASON);
@@ -545,6 +599,11 @@ export class ExportEngine {
       };
     }
 
+    if (uncompressedSoundCodec(fullSettings.format, fullSettings.audioSettings)) {
+      const { sampleRate, channels } = fullSettings.audioSettings;
+      project = this.atSoundRate(project, videoSoundRate(sampleRate), channels);
+    }
+
     if ((fullSettings.copyJoin ?? "off") !== "off" && requested.codec !== "prores") {
       const copied = yield* this.exportVideoByCopy(
         project,
@@ -563,6 +622,28 @@ export class ExportEngine {
     const totalFrames = exportFrameCount(timelineDuration, fullSettings.frameRate);
     let bytesWritten = 0;
 
+    // Inside the desktop app, an H.264 size the browser cannot encode goes to
+    // the app's own FFmpeg (desktop-h264.ts). Its encoder lives on this page,
+    // so the worker-thread path below is skipped for it.
+    const viaDesktop =
+      fullSettings.codec === "h264" &&
+      fullSettings.format !== "webm" &&
+      (await armDesktopH264(this.mediabunny!, fullSettings.width, fullSettings.height, fullSettings.frameRate));
+
+    const video = await chooseVideoCodec(this.mediabunny!, fullSettings);
+    if (!video) {
+      disarmDesktopH264();
+      try { await writableStream.abort(); } catch {}
+      return {
+        success: false,
+        error: this.createError("UNSUPPORTED_CODEC", "No supported video codec found", "preparing"),
+      };
+    }
+    if (video.codec !== fullSettings.codec) {
+      capReasons.push(codecCapReason(fullSettings.codec, video.codec));
+      fullSettings.codec = video.codec;
+    }
+
     const outputInfo: ExportOutputInfo = {
       width: fullSettings.width,
       height: fullSettings.height,
@@ -577,19 +658,12 @@ export class ExportEngine {
       requested,
     };
 
-    // Inside the desktop app, an H.264 size the browser cannot encode goes to
-    // the app's own FFmpeg (desktop-h264.ts). Its encoder lives on this page,
-    // so the worker-thread path below is skipped for it.
-    const viaDesktop =
-      fullSettings.codec === "h264" &&
-      fullSettings.format !== "webm" &&
-      (await armDesktopH264(this.mediabunny!, fullSettings.width, fullSettings.height, fullSettings.frameRate));
-
     if (typeof Worker !== "undefined" && !viaDesktop) {
       try {
         const pipelined = yield* this.exportVideoPipelined(
           project,
           fullSettings,
+          video,
           writableStream,
           totalFrames,
           timelineDuration,
@@ -639,7 +713,6 @@ export class ExportEngine {
         VideoSampleSource,
         AudioBufferSource,
         VideoSample,
-        getFirstEncodableVideoCodec,
         QUALITY_MEDIUM,
       } = this.mediabunny!;
 
@@ -676,30 +749,14 @@ export class ExportEngine {
       });
       const output = new Output({ format: outputFormat, target });
 
-      const videoCodec = await getFirstEncodableVideoCodec(
-        outputFormat.getSupportedVideoCodecs(),
-        { width: fullSettings.width, height: fullSettings.height },
-      );
-
-      if (!videoCodec) {
-        throw this.createError(
-          "UNSUPPORTED_CODEC",
-          "No supported video codec found",
-          "preparing",
-        );
-      }
-
-      const audioCodecResult = await this.findSupportedAudioCodec(
-        outputFormat,
-        fullSettings.audioSettings,
-      );
+      const audioCodecResult = await this.findSupportedAudioCodec(outputFormat, fullSettings);
 
       const videoSource = new VideoSampleSource({
-        codec: videoCodec,
+        codec: MEDIABUNNY_CODEC[video.codec],
         bitrate: fullSettings.bitrate ? fullSettings.bitrate * 1000 : QUALITY_MEDIUM,
         keyFrameInterval:
           fullSettings.keyframeInterval / fullSettings.frameRate,
-        hardwareAcceleration: "prefer-software",
+        hardwareAcceleration: video.hardwareAcceleration,
       });
       const audioSource = new AudioBufferSource({
         codec: audioCodecResult.codec,
@@ -727,29 +784,7 @@ export class ExportEngine {
       audioSource.close();
 
       const mediaEngine = getMediaEngine();
-      // CPU render mode decodes via HTMLVideoElement, so skip building WebCodecs
-      // export decoders entirely (they run in the GPU process we're avoiding).
-      if (this.renderMode !== "cpu") {
-        const videoMediaIds: string[] = [];
-        for (const track of project.timeline.tracks) {
-          if (track.type !== "video" && track.type !== "presenter") continue;
-          for (const clip of track.clips) {
-            const mediaItem = project.mediaLibrary.items.find(
-              (m) => m.id === clip.mediaId,
-            );
-            if (mediaItem?.blob && !videoMediaIds.includes(mediaItem.id)) {
-              videoMediaIds.push(mediaItem.id);
-              try {
-                await mediaEngine.createExportDecoder(
-                  mediaItem.id,
-                  mediaItem.blob,
-                  fullSettings.width,
-                );
-              } catch {}
-            }
-          }
-        }
-      }
+      const closeDecodersBefore = await this.openExportDecoders(project, fullSettings);
 
       for (let frame = 0; frame < totalFrames; frame++) {
         if (this.abortController.signal.aborted) {
@@ -761,6 +796,7 @@ export class ExportEngine {
         }
 
         const time = frame / fullSettings.frameRate;
+        closeDecodersBefore(time);
         const rendered = await this.videoEngine!.renderFrame(
           project,
           time,
@@ -993,6 +1029,7 @@ export class ExportEngine {
   ): Promise<CopyJoinAudioRow | null> {
     const format = settings.format ?? "mp4";
     if (format !== "mp4" && format !== "mov") return null;
+    if (uncompressedSoundCodec(format, settings.audioSettings)) return null; // the row is AAC packets
     if (settings.audioSettings.loudness) return null; // one gain for the whole programme
     if (typeof AudioEncoder === "undefined" || typeof AudioData === "undefined") return null;
     const sounding = project.timeline.tracks.some(
@@ -1341,8 +1378,7 @@ export class ExportEngine {
     );
     if (!plan.ok || mode !== "auto") return plan;
     const refuse = (reason: string): CopyJoinRefusal => ({ ok: false, reason, clipNotes: [] });
-    const wanted = settings.codec ? COPY_CODEC_OF[settings.codec] : "avc";
-    if (wanted !== plan.codec) {
+    if ((settings.codec ?? "h264") !== EXPORT_CODEC_OF[plan.codec]) {
       return refuse(`The video is ${plan.codec.toUpperCase()}, not the codec asked for.`);
     }
     if (settings.bitrate && plan.bitrate && plan.bitrate > settings.bitrate * 1000 * 1.5) {
@@ -1483,10 +1519,7 @@ export class ExportEngine {
         };
         closeAudio = () => audioSource.close();
       } else {
-        const audioCodec = await this.findSupportedAudioCodec(
-          outputFormat,
-          fullSettings.audioSettings,
-        );
+        const audioCodec = await this.findSupportedAudioCodec(outputFormat, fullSettings);
         const audioSource = new mb.AudioBufferSource({
           codec: audioCodec.codec,
           bitrate: audioCodec.bitrate,
@@ -1520,20 +1553,13 @@ export class ExportEngine {
       // The renderer is set up at the first chunk that has to be drawn: an
       // export whose drawn chunks are all saved never needs it.
       let rendererReady = false;
+      let closeDecodersBefore = (_time: number) => {};
       const ensureRenderer = async () => {
         if (rendererReady) return;
         rendererReady = true;
         await this.initializeGPUForExport(plan.width, plan.height);
         this.videoEngine?.resetExportState();
-        if (this.renderMode !== "cpu") {
-          const mediaEngine = getMediaEngine();
-          for (const item of project.mediaLibrary.items) {
-            if (item.type !== "video" || !item.blob) continue;
-            try {
-              await mediaEngine.createExportDecoder(item.id, item.blob, plan.width);
-            } catch {}
-          }
-        }
+        closeDecodersBefore = await this.openExportDecoders(project, plan);
       };
 
       // One encoder for every drawn span, so they all share one setup.
@@ -1628,6 +1654,7 @@ export class ExportEngine {
             if (signal.aborted) return;
             if (encoderError) throw encoderError;
             const time = chunk.start + i / plan.frameRate;
+            closeDecodersBefore(time);
             const rendered = await engine.videoEngine!.renderFrame(project, time, plan.width, plan.height);
             const frame = new VideoFrame(rendered.image, {
               timestamp: Math.round(time * 1e6),
@@ -1785,6 +1812,7 @@ export class ExportEngine {
   private async *exportVideoPipelined(
     project: Project,
     fullSettings: VideoExportSettings,
+    video: ChosenVideoCodec,
     writableStream: FileSystemWritableFileStream,
     totalFrames: number,
     /** The length the frames cover (resolveExportDuration), so the mix stops there too. */
@@ -1991,6 +2019,7 @@ export class ExportEngine {
     worker.postMessage({
       type: "init",
       settings: fullSettings,
+      video,
       projectName: project.name,
       useStreamTarget: true,
     });
@@ -2026,20 +2055,7 @@ export class ExportEngine {
       });
     }
 
-    const me = getMediaEngine();
-    if (this.renderMode !== "cpu") {
-      for (const track of project.timeline.tracks) {
-        if (track.type !== "video" && track.type !== "presenter") continue;
-        for (const clip of track.clips) {
-          const mediaItem = project.mediaLibrary.items.find((m) => m.id === clip.mediaId);
-          if (mediaItem?.blob) {
-            try {
-              await me.createExportDecoder(mediaItem.id, mediaItem.blob, fullSettings.width);
-            } catch {}
-          }
-        }
-      }
-    }
+    const closeDecodersBefore = await this.openExportDecoders(project, fullSettings);
 
     const shouldUpscale =
       this.renderMode !== "cpu" &&
@@ -2076,6 +2092,7 @@ export class ExportEngine {
         throw this.createError("CANCELLED", "Export cancelled by user", "rendering");
       }
       const time = frame / fullSettings.frameRate;
+      closeDecodersBefore(time);
       if (workerError) {
         throw new Error(`${withMainState(workerError)} ${await probeMain(time)}`);
       }
@@ -2226,7 +2243,13 @@ export class ExportEngine {
 
     try {
       yield this.createProgress("preparing", 0, 1, 0, 0);
-      const audioBuffer = await this.renderTimelineAudio(project);
+      // A WAV's header names the rate and channels asked for, so the mix is made
+      // in them. The other formats take theirs from the mix.
+      const audioBuffer = await this.renderTimelineAudio(
+        fullSettings.format === "wav"
+          ? this.atSoundRate(project, fullSettings.sampleRate, fullSettings.channels)
+          : project,
+      );
 
       if (!audioBuffer) {
         throw this.createError(
@@ -2651,42 +2674,8 @@ export class ExportEngine {
         settings: {
           ...DEFAULT_VIDEO_SETTINGS,
           ...VIDEO_QUALITY_PRESETS["4k-high"],
-          codec: "h265",
+          codec: "h264",
           quality: 95,
-        },
-      },
-      {
-        id: "4k-prores-hq",
-        name: "4K ProRes HQ",
-        description: "Professional 4K ProRes for editing/mastering",
-        category: "broadcast",
-        settings: {
-          ...DEFAULT_VIDEO_SETTINGS,
-          width: 3840,
-          height: 2160,
-          frameRate: 30,
-          format: "mov",
-          codec: "prores",
-          proresProfile: "hq",
-          bitrate: 880000,
-          quality: 100,
-        },
-      },
-      {
-        id: "4k-prores-4444",
-        name: "4K ProRes 4444",
-        description: "Highest quality ProRes with alpha channel support",
-        category: "broadcast",
-        settings: {
-          ...DEFAULT_VIDEO_SETTINGS,
-          width: 3840,
-          height: 2160,
-          frameRate: 30,
-          format: "mov",
-          codec: "prores",
-          proresProfile: "4444",
-          bitrate: 1320000,
-          quality: 100,
         },
       },
       {
@@ -2778,23 +2767,23 @@ export class ExportEngine {
         settings: {
           ...DEFAULT_VIDEO_SETTINGS,
           ...VIDEO_QUALITY_PRESETS["4k-high"],
-          codec: "h265",
+          codec: "h264",
         },
       },
       {
-        id: "archive-prores",
-        name: "Archive ProRes",
-        description: "Lossless quality ProRes for archival",
+        id: "archive-1080p",
+        name: "Archive 1080p",
+        description: "High bitrate 1080p with uncompressed sound",
         category: "archive",
         settings: {
           ...DEFAULT_VIDEO_SETTINGS,
           width: 1920,
           height: 1080,
           format: "mov",
-          codec: "prores",
-          proresProfile: "hq",
-          bitrate: 220000,
-          quality: 100,
+          codec: "h264",
+          bitrate: 24000,
+          quality: 95,
+          audioSettings: { ...DEFAULT_AUDIO_SETTINGS, format: "wav", bitDepth: 24, sampleRate: 48000 },
         },
       },
       {

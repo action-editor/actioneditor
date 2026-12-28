@@ -25,6 +25,7 @@ import {
 	mapObjectRow,
 	publicObject,
 } from "@/lib/object/access";
+import { withModelInUse } from "@/lib/object/models";
 import { sanitizeAppearance } from "@/lib/avatar/appearance";
 import { insertAvatarClip } from "@/lib/avatar/clips";
 import { avatarInvitePath, avatarInviteUrl, inviteAvatarByEmail } from "@/lib/avatar/invites";
@@ -683,8 +684,9 @@ export const avatarTools: ToolDef[] = [
 		},
 		outputSchema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
 		async handler(args, ctx) {
+			let stored: Awaited<ReturnType<typeof assertObjectAccess>>["object"];
 			try {
-				await assertObjectAccess(ctx.supabase, reqString(args, "objectId"), ctx.userId, "owner");
+				({ object: stored } = await assertObjectAccess(ctx.supabase, reqString(args, "objectId"), ctx.userId, "owner"));
 			} catch (e) {
 				accessErr(e);
 			}
@@ -693,6 +695,11 @@ export const avatarTools: ToolDef[] = [
 			if (args.photos !== undefined) patch.photos = parseMediaRefs(args.photos);
 			if (args.videos !== undefined) patch.videos = parseMediaRefs(args.videos);
 			if (typeof args.modelUrl === "string") patch.model_url = args.modelUrl;
+			// Another model put in use: the one used so far stays on the object.
+			if (patch.model_url && args.photos === undefined) {
+				const media = withModelInUse(stored.photos, stored.model_url, String(patch.model_url));
+				Object.assign(patch, { photos: media.photos, model_url: media.modelUrl });
+			}
 			if (args.prompts !== undefined) patch.generation_prompts = parseStringList(args.prompts);
 			if (typeof args.platformName === "string") patch.platform_name = args.platformName;
 			if (typeof args.platformUrl === "string") patch.platform_url = args.platformUrl;
@@ -1579,7 +1586,7 @@ export const avatarTools: ToolDef[] = [
 	{
 		name: "object_generate_mesh",
 		description:
-			"Bake a TRELLIS packshot GLB onto a library object (sets model_url). Small source stills are Real-ESRGAN 4× (2× if 4× would exceed 4K) before the bake; already-sharp stills skip that. No Mixamo. Pass imageUrl plus objectId (existing) or name (create). Set clearGlass for see-through packaging. Set watertight to close remaining holes after remesh. Runs on this site's GPU box, or, when Where work runs → Product 3D puts My Hugging Face ahead of the site (or no box of this site has the model), in a tab of the person's on their own Hugging Face: Action Editor must be open, and the .glb is saved to a folder of their own storage. Returns a running jobId to poll with mcp_job_status (tool editor_generate_product_mesh).",
+			"Bake a TRELLIS packshot GLB onto a library object. The object keeps the model it uses; a new one is added beside it. Small source stills are Real-ESRGAN 4× (2× past 4K) first. No Mixamo. Pass imageUrl plus objectId (existing) or name (create). Set clearGlass for see-through packaging. Set watertight to close remaining holes after remesh. Runs on this site's GPU box, or, when Where work runs → Product 3D puts My Hugging Face ahead of the site (or no box of this site has the model), in a tab of the person's on their own Hugging Face: Action Editor must be open, and the .glb is saved to a folder of their own storage. Returns a running jobId to poll with mcp_job_status (tool editor_generate_product_mesh).",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -1628,7 +1635,7 @@ export const avatarTools: ToolDef[] = [
 	{
 		name: "object_bake_blender",
 		description:
-			"Import an owner's stored GLB into Blender, recenter/unit-scale, and file it on a library object (model_url). Runs where Settings → Where work runs → Set rooms in 3D says: on the person's Hugging Face it waits for a tab of theirs (Action Editor open); on this site, the install's Blender boxes when it runs any. kind is import only — no primitives, no free bpy. Pass sourceUrl (https, already stored for this account) plus objectId or name. Poll mcp_job_status. Buyer tour does not draw placements.",
+			"Import an owner's stored GLB into Blender, recenter/unit-scale, and add it to a library object, beside the model it uses. Runs where Settings → Where work runs → Set rooms in 3D says: on the person's Hugging Face it waits for a tab of theirs (Action Editor open); on this site, the install's Blender boxes when it runs any. kind is import only (no primitives). Pass sourceUrl (https, already stored for this account) plus objectId or name. Poll mcp_job_status. Buyer tour does not draw placements.",
 		runtime: "server",
 		longRunning: true,
 		inputSchema: {
@@ -1682,7 +1689,7 @@ export const avatarTools: ToolDef[] = [
 	{
 		name: "object_edit_mesh",
 		description:
-			"Apply named Blender ops (recenter, unitScale, flipY, decimate, reexport) to an existing library object's model_url. Runs where Settings → Where work runs → Set rooms in 3D says: on the person's Hugging Face it waits for a tab of theirs (Action Editor open); on this site, the install's Blender boxes when it runs any. Unknown ops are refused. Refuses if TRELLIS or another Blender job is already filing that object. Owner only. Poll mcp_job_status.",
+			"Apply named Blender ops (recenter, unitScale, flipY, decimate, reexport) to the model a library object uses; the result is added beside it. Runs where Settings → Where work runs → Set rooms in 3D says: on the person's Hugging Face it waits for a tab of theirs (Action Editor open); on this site, the install's Blender boxes when it runs any. Refuses if TRELLIS or another Blender job is already filing that object. Owner only. Poll mcp_job_status.",
 		runtime: "server",
 		longRunning: true,
 		inputSchema: {

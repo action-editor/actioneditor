@@ -19,6 +19,7 @@
  * Browser-safe; nothing here talks to a server.
  */
 
+import { footageGapWarning } from "@/lib/render/gate";
 import type { LocalPost } from "@/packages/actioneditor-editor/services/local-posts";
 import type { DirectorToolDescriptor } from "./catalog-format";
 import { guestPipelineRow } from "./guest-pipeline-tools";
@@ -203,6 +204,7 @@ function postSummary(post: LocalPost, fileName: string): Record<string, unknown>
 		fileName,
 		hasVideo: Boolean(post.video || post.videoUrl),
 		...(post.videoUrl ? { videoUrl: post.videoUrl } : {}),
+		...(post.footageGaps?.length ? { footageWarning: footageGapWarning(post.footageGaps) } : {}),
 		...(post.sentToQueueId ? { sentToAccountQueueItemId: post.sentToQueueId } : {}),
 		createdAt: new Date(post.createdAt).toISOString(),
 	};

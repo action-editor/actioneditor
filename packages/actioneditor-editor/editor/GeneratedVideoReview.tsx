@@ -20,6 +20,7 @@ import {
 	rejectPost,
 	saveReviewText,
 } from "@/lib/clip/review-actions";
+import { askConfirm } from "@/lib/editor/web-confirm";
 import { getEditorTemplateId } from "./editor-template-id";
 import { getEditorHost } from "@/packages/editor-host";
 
@@ -56,6 +57,7 @@ export const GeneratedVideoReview: React.FC<GeneratedVideoReviewProps> = ({
 	onClose,
 }) => {
 	const t = useTranslations("editorPanelsA.generatedVideoReview");
+	const tQueue = useTranslations("pipelinePublish.upcoming");
 	// A guest's review copy lives in this browser: nothing is fetched or changed here.
 	const accountRows = useMemo(() => getEditorHost().libraries.account, []);
 	const currentTemplateId = useMemo(
@@ -151,11 +153,20 @@ export const GeneratedVideoReview: React.FC<GeneratedVideoReviewProps> = ({
 				if (!done.ok) throw new Error(done.error);
 				onClose();
 			} else if (action === "reject") {
-				if (!(await rejectPost(id))) throw new Error("");
+				let done = await rejectPost(id);
+				if (!done.ok && done.heldBy !== undefined) {
+					const held = [
+						tQueue("deleteHeld", { service: done.heldBy || tQueue("deleteHeldService") }),
+						...(done.takenBack ? [tQueue("deleteHeldRest")] : []),
+					].join(" ");
+					if (!(await askConfirm(held, "delete"))) throw new Error(held);
+					done = await rejectPost(id, true);
+				}
+				if (!done.ok) throw new Error(done.error);
 				onClose();
 			}
 		},
-		[item, onClose],
+		[item, onClose, tQueue],
 	);
 
 	const handlePostLater = useCallback(
@@ -303,6 +314,7 @@ export const GeneratedVideoReview: React.FC<GeneratedVideoReviewProps> = ({
 						defaultPublishingProfiles={pipelineSettings.profiles}
 						publishSettings={pipelineSettings.publishSettings}
 						requiredTextRules={pipelineSettings.requiredTextRules}
+						writing={pipelineSettings.writing}
 						hideEditVideoLink
 					/>
 				</div>

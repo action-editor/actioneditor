@@ -155,6 +155,14 @@ test("a plate has the outline its graphic gives it, or none", async ({ page }) =
 	expect(callout).toEqual([4]);
 });
 
+test("a slide's empty picture slot is a plain plate, without an outline", async ({ page }) => {
+	await open(page);
+	const slot = await page.evaluate(async () => {
+		await window.__graphicLayout.insertSlide("media_frame", { TITLE: "Our kitchen" }, 1920, 1080);
+		return window.__graphicLayout.allOutlines();
+	});
+	expect(slot).toEqual([0]);
+});
 for (const [kind, width] of [["callout_box", 4], ["url_bar", 3]] as const) {
 	for (const [ratio, size] of [["16:9", [1920, 1080]], ["9:16", [1080, 1920]]] as const) {
 		test(`the plate of a ${kind} has round corners and one outline, in the preview and in the exported video, ${ratio}`, async ({ page }) => {

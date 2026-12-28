@@ -17,7 +17,7 @@ import { getCookieUserId } from "@/lib/auth/user-cookie";
 export async function GET() {
 	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
-	return Response.json({ ready: await fleetCanUpscale() });
+	return Response.json({ ready: await fleetCanUpscale(userId) });
 }
 
 export async function POST(request: AppRequest) {

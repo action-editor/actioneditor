@@ -26,6 +26,8 @@ export interface I2VGenerateParams {
   strengthY?: number;
   frames?: number;
   fps?: number;
+  /** The clip's width over its height: what the call asked for, or the canvas's. The still's own when left out. */
+  shape?: number;
   signal?: AbortSignal;
 }
 
@@ -52,13 +54,13 @@ async function generateCameraMove(
   try {
     if (signal?.aborted) return { ok: false, message: "Aborted" };
     onProgress?.({ phase: "warp", message: `Camera move: ${move.label}…`, pct: 30 });
-    const bitmaps = await generateCameraMoveFrames(params.image, move, { frames, fps, size: 512 });
+    const bitmaps = await generateCameraMoveFrames(params.image, move, { frames, fps, shape: params.shape });
     try {
       if (signal?.aborted) return { ok: false, message: "Aborted" };
       onProgress?.({ phase: "mux", message: "Muxing WebM…", pct: 85 });
       const blob = await muxFramesToWebM(
         bitmaps.map((bitmap) => ({ bitmap, durationSec: 1 / fps })),
-        { width: 512, height: 512, fps },
+        { width: bitmaps[0].width, height: bitmaps[0].height, fps },
       );
       if (signal?.aborted) return { ok: false, message: "Aborted" };
       onProgress?.({ phase: "complete", message: `Done (camera move: ${move.label})`, pct: 100 });
@@ -90,15 +92,14 @@ async function generateDrift(
       frames,
       strengthX: params.strengthX ?? 12,
       strengthY: params.strengthY ?? 12,
-      width: 512,
-      height: 512,
+      shape: params.shape,
     });
     try {
       if (signal?.aborted) return { ok: false, message: "Aborted" };
       onProgress?.({ phase: "mux", message: "Muxing WebM…", pct: 85 });
       const blob = await muxFramesToWebM(
         bitmaps.map((bitmap) => ({ bitmap, durationSec: 1 / fps })),
-        { width: 512, height: 512, fps },
+        { width: bitmaps[0].width, height: bitmaps[0].height, fps },
       );
       if (signal?.aborted) return { ok: false, message: "Aborted" };
       onProgress?.({ phase: "complete", message: "Done", pct: 100 });

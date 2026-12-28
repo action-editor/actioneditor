@@ -22,26 +22,44 @@ export class ActiveReadTimeout extends Error {
 	}
 }
 
+async function inTime(read, timeoutMs) {
+	let timer;
+	const timeout = new Promise((_, reject) => {
+		timer = setTimeout(() => reject(new ActiveReadTimeout(timeoutMs)), timeoutMs);
+	});
+	// A late answer after the timeout is dropped, never an unhandled rejection.
+	read.catch(() => {});
+	try {
+		return await Promise.race([read, timeout]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
 /**
  * `{ count, timedOut }`. A thrown read (a closed or crashed page) is the caller's
  * to handle, as before.
  */
 export async function readActiveJobs(page, timeoutMs = ACTIVE_READ_TIMEOUT_MS) {
-	let timer;
-	const timeout = new Promise((_, reject) => {
-		timer = setTimeout(() => reject(new ActiveReadTimeout(timeoutMs)), timeoutMs);
-	});
-	const read = page.evaluate(() => window.__workerActiveJobs || 0);
-	// A late answer after the timeout is dropped, never an unhandled rejection.
-	read.catch(() => {});
 	try {
-		const count = await Promise.race([read, timeout]);
+		const count = await inTime(page.evaluate(() => window.__workerActiveJobs || 0), timeoutMs);
 		return { count: Number(count) || 0, timedOut: false };
 	} catch (e) {
 		if (e instanceof ActiveReadTimeout) return { count: 1, timedOut: true };
 		throw e;
-	} finally {
-		clearTimeout(timer);
+	}
+}
+
+/**
+ * The pipeline whose planner the page holds: the one of its address, or one it has opened itself since
+ * for a run (app/(embeds)/worker/worker-planner-host.tsx). Null with none, or no answer in time.
+ */
+export async function readOpenPipeline(page, timeoutMs = ACTIVE_READ_TIMEOUT_MS) {
+	try {
+		const id = await inTime(page.evaluate(() => window.__workerPipelineId || null), timeoutMs);
+		return typeof id === "string" && id ? id : null;
+	} catch {
+		return null;
 	}
 }
 

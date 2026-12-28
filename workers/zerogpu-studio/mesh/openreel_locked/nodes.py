@@ -2620,6 +2620,8 @@ class TrellisProductMesh:
 		img = image[0] if image.dim() == 4 else image
 		rgb = img[..., :3].detach().float().cpu().numpy()
 		mask = trellis_v1.backdrop_mask(rgb)
+		if not character:
+			mask = trellis_v1.without_shadow(rgb, mask)
 		_comp, hard, use_black = self._adaptive_plate(
 			img[None, ..., :3].cpu(), torch.from_numpy(mask)[None]
 		)
@@ -2690,6 +2692,8 @@ class TripoSRProductMesh(TrellisProductMesh):
 		img = image[0] if image.dim() == 4 else image
 		rgb = img[..., :3].detach().float().cpu().numpy()
 		mask = trellis_v1.backdrop_mask(rgb)
+		if not character:
+			mask = trellis_v1.without_shadow(rgb, mask)
 		_comp, hard, _black = self._adaptive_plate(img[None, ..., :3].cpu(), torch.from_numpy(mask)[None])
 		if self._plate_stats:
 			self._plate_stats["plate"] = "mid-gray"

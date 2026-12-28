@@ -66,17 +66,20 @@ type MediaBunnyInput = {
   [Symbol.dispose]?: () => void;
 };
 
+/** How wide to decode a source: a number, or what a source of this size needs. */
+export type DecodeWidth = number | ((source: { width: number; height: number }) => number);
+
 export class ExportFrameDecoder {
   private input: MediaBunnyInput | null = null;
   private sink: InstanceType<typeof import("mediabunny").CanvasSink> | null = null;
   private mediabunny: typeof import("mediabunny");
   private file: File | Blob;
-  private width?: number;
+  private width?: DecodeWidth;
   private initialized = false;
   private reusableCanvas: OffscreenCanvas | null = null;
   private reusableCtx: OffscreenCanvasRenderingContext2D | null = null;
 
-  constructor(mediabunny: typeof import("mediabunny"), file: File | Blob, width?: number) {
+  constructor(mediabunny: typeof import("mediabunny"), file: File | Blob, width?: DecodeWidth) {
     this.mediabunny = mediabunny;
     this.file = file;
     this.width = width;
@@ -105,10 +108,11 @@ export class ExportFrameDecoder {
     }
 
     const sinkOptions: Record<string, unknown> = { poolSize: 2 };
-    if (this.width) {
-      const aspectRatio = videoTrack.displayHeight / videoTrack.displayWidth;
-      sinkOptions.width = this.width;
-      sinkOptions.height = Math.round(this.width * aspectRatio);
+    const source = { width: videoTrack.displayWidth, height: videoTrack.displayHeight };
+    const width = typeof this.width === "function" ? this.width(source) : this.width;
+    if (width) {
+      sinkOptions.width = width;
+      sinkOptions.height = Math.max(1, Math.round((width * source.height) / source.width));
       sinkOptions.fit = "contain";
     }
 
@@ -294,7 +298,7 @@ export class MediaBunnyEngine {
     return this.frameCache.size;
   }
 
-  async createExportDecoder(mediaId: string, file: File | Blob, width?: number): Promise<ExportFrameDecoder | null> {
+  async createExportDecoder(mediaId: string, file: File | Blob, width?: DecodeWidth): Promise<ExportFrameDecoder | null> {
     // The export builds these before its first frame, and on a worker page
     // nothing has decoded yet, so the engine is not loaded: ensureInitialized
     // threw here, the export's try/catch swallowed it, and every frame of

@@ -14,6 +14,7 @@
  * depends on the model remembering what comes next.
  */
 
+import { readCopy } from "@/lib/posting/copy";
 import { GONE_OUT_MESSAGE } from "@/lib/posting/receipts";
 import { getPreset, PRESET_IDS } from "../presets";
 import type { McpNextStep } from "../workflow";
@@ -237,6 +238,12 @@ function requireInvoke(ctx: McpToolContext) {
 			500,
 		);
 	return ctx.invoke;
+}
+
+/** The clip's saved text has a caption somewhere. A title alone is only the clip's working title. */
+function hasCaption(socialMeta: Result | null): boolean {
+	const copy = readCopy(socialMeta);
+	return [copy.general, ...Object.values(copy.platforms ?? {}), ...Object.values(copy.accounts ?? {})].some((layer) => Boolean(layer?.caption?.trim()));
 }
 
 function isRunning(r: unknown): r is { status: "running"; jobId: string } {
@@ -557,7 +564,7 @@ export const guidedTools: ToolDef[] = [
 	{
 		name: "publish",
 		description:
-			"Take rendered videos through QC, social copy and approval in one call. Pass queueItemIds from generate_run / queue_list. after='review' (default) leaves them approved for the user to schedule; 'auto' schedules by the pipeline rules; 'now' posts immediately. QC issues stop that item. Returns { ok, items:[{ queueItemId, status: approved|scheduled|posted|post_failed|qc_failed|running, qc:{ pass, issues }, socialMeta, approved }], scheduled?, nextStep }.",
+			"Take rendered videos through QC, social copy and approval in one call. Pass queueItemIds from generate_run / queue_list. after='review' (default) leaves them approved for the user to schedule; 'auto' schedules by the pipeline rules; 'now' posts immediately. QC issues stop that item. Returns { ok, items:[{ queueItemId, status: approved|scheduled|posted|post_failed|qc_failed|no_text|running, qc:{ pass, issues }, socialMeta, approved }], scheduled?, nextStep }.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -621,7 +628,22 @@ export const guidedTools: ToolDef[] = [
 						continue;
 					}
 				}
-				const meta = await invoke("generate_social_meta", { queueItemId: id, platforms });
+				let meta: unknown;
+				try {
+					meta = await invoke("generate_social_meta", { queueItemId: id, platforms });
+				} catch (e) {
+					// Nothing that can write is on (lib/mcp/own-machine-writing.ts). A clip that has a caption
+					// goes on with it; one without stays in review.
+					if (!(e instanceof McpToolError) || e.status !== 503) throw e;
+					const saved = ((await invoke("queue_get_social_meta", { id })) as { socialMeta?: Result | null } | null)?.socialMeta ?? null;
+					if (!hasCaption(saved)) {
+						item.status = "no_text";
+						item.error = e.message;
+						items.push(item);
+						continue;
+					}
+					meta = { ok: true, kept: true, socialMeta: saved };
+				}
 				item.socialMeta = isRunning(meta) ? { status: "running", jobId: meta.jobId } : meta;
 				// Where the pipeline posts by itself, the text just written can have sent the clip off already.
 				let approved: { item?: { status?: string } } | null;
@@ -658,6 +680,7 @@ export const guidedTools: ToolDef[] = [
 			}
 
 			const running = items.find((i) => i.status === "running");
+			const unwritten = items.find((i) => i.status === "no_text");
 			const nextStep: McpNextStep | undefined = running
 				? {
 						...checkStatusStep(String(running.jobId)),
@@ -688,9 +711,17 @@ export const guidedTools: ToolDef[] = [
 								label: "QC failed: show the user each item's qc.issues, fix the template and render again.",
 								args: {},
 							}
-						: undefined;
+						: unwritten
+							? {
+									workflow: "guided",
+									step: 2,
+									label: "Nothing that can write was on: write each no_text item's caption and hashtags yourself, save them, then publish those ids again.",
+									tool: "queue_set_social_meta",
+									args: { id: String(unwritten.queueItemId), platform: "all" },
+								}
+							: undefined;
 			return {
-				ok: items.every((i) => i.status !== "qc_failed" && i.status !== "post_failed"),
+				ok: items.every((i) => i.status !== "qc_failed" && i.status !== "post_failed" && i.status !== "no_text"),
 				items,
 				...(scheduled !== undefined ? { scheduled } : {}),
 				...(nextStep ? { nextStep } : {}),

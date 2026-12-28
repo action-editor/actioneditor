@@ -84,8 +84,9 @@ function isWorkerRow(row: PageRow, caps: DeviceCapabilities | null): boolean {
 
 /**
  * A pipeline's own renders run only in a page with that pipeline's Generate open
- * (mcp-relay-client.ts GENERATE_TAB_TOOLS). A tab opens it for the job; a machine's main page does
- * not, and turns the job down. The machine opens the right page once the job is handed to it
+ * (mcp-relay-client.ts GENERATE_TAB_TOOLS). A tab opens it for the job, and so does a machine's main
+ * page when it next looks for work (opensPipelineHere). One that does not, on older code or with that
+ * pipeline failing to open, is loaded again for it by the machine once the job is handed over
  * (workers/ai-image-video/src/controller.mjs), so that page is no reason to leave the job to "the
  * open tab" or to hold it back: on 2026-12-25 a run sat two minutes that way beside an idle Space.
  */
@@ -100,9 +101,10 @@ export function needsPipelinePage(tool: string | null | undefined): boolean {
 }
 
 /**
- * Work a machine's main page turns down though the machine does it: a pipeline's render, and the
- * start of an edit. A machine opens a page of its own for each edit, where the project is saved when
- * it is put away (packages/actioneditor-editor/services/editor-session-realm.ts canRunSessionJobHere).
+ * Work a machine does without its main page being counted on for it: a pipeline's render, which that
+ * page may have to be loaded for, and the start of an edit, which it turns down. A machine opens a
+ * page of its own for each edit, where the project is saved when it is put away
+ * (packages/actioneditor-editor/services/editor-session-realm.ts canRunSessionJobHere).
  * The main page once took a start for the pipeline it had open and left the rest, so a new edit for
  * another pipeline sat unclaimed (2026-12-26).
  */
@@ -111,8 +113,8 @@ function machineOpensAnotherPage(tool: string | null | undefined): boolean {
 }
 
 /**
- * How long such a render is still held back for a page the person already has up on a machine: it
- * may be the one with that pipeline open, and an idle page looks for jobs every 10 seconds.
+ * How long such a render is still held back for a page the person already has up on a machine: an
+ * idle page looks for jobs every 10 seconds, and opens the pipeline for one.
  */
 export const PIPELINE_PAGE_HEAD_START_MS = 15_000;
 

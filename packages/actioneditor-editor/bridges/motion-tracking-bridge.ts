@@ -156,6 +156,7 @@ class MotionTrackingBridge {
       const job = await this.engine.startTracking(clipId, region, {
         ...options,
         frameRate: frameSource.frameRate,
+        source: { inPoint: frameSource.inPoint, width: frameSource.width, height: frameSource.height },
         startFrame,
         endFrame,
         frameSource,

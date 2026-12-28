@@ -482,5 +482,9 @@
 			"runsHereArtifact": "Funziona con Claude. Ogni sezione di un documento diventa un'idea di presentazione, scritta secondo la forza delle affermazioni, la durata e l'invito all'azione qui sopra. I video trascritti diventano idee per clip qui sotto."
 		},
 		"claudeWritesIdeas": "Claude scrive le idee per le clip quando premi Genera idee ora."
+	},
+	"footageGap": {
+		"line": "Nessun filmato a {spans} s: la clip è più corta del suo posto nel modello. Lì l’immagine è vuota o resta ferma.",
+		"fix": "Perché ogni video duri quanto la sua clip, apri il modello, seleziona il filmato e imposta “{heading}” su “{source}”."
 	}
 }

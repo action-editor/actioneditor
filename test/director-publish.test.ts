@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { ensureCtaSlide, trimDeckToTarget } from "../lib/ai-director/deck-length";
 import { aiPicturesLead, aiPicturesWhere, gateNeed } from "../lib/ai-director/entitlement-gate";
 import {
+	applyPublishOps,
 	approveCard,
 	missingCopyPlatforms,
 	platformRatios,
@@ -34,7 +35,7 @@ test("the card writes only the copy the render did not already leave on the item
 
 test("publish requests read as form ops, never as approvals by accident", () => {
 	assert.deepEqual(publishAnswer("approve"), [{ op: "approve" }]);
-	assert.deepEqual(publishAnswer("reject it"), [{ op: "reject" }]);
+	for (const said of ["reject it", "Reject again.", "reject it again"]) assert.deepEqual(publishAnswer(said), [{ op: "reject" }], said);
 	assert.deepEqual(publishAnswer("post it now"), [{ op: "post_now" }]);
 	assert.deepEqual(publishAnswer("schedule it automatically"), [{ op: "set_schedule", auto: true }]);
 	assert.deepEqual(platformsNamed("post to tiktok and x"), ["tiktok", "twitter"]);
@@ -104,6 +105,32 @@ test("a clip Auto post was faster with: the card shows its time, and only an ask
 		}
 		approved = { status: 200, body: { result: { item: { id: "q1", status: "approved" } } } };
 		assert.equal((await press(() => approveCard(card)))[0], "approved");
+	} finally {
+		globalThis.fetch = fetchBefore;
+	}
+});
+
+test("a clip whose post was not taken back is kept, the person is told how to go on, and a second Reject deletes it", async () => {
+	const card = { queueItemId: "q1", pipelineId: "p1", qcPassed: true, accounts: [], copy: [], schedule: { mode: "review" as const }, status: "scheduled" as const, notes: [] };
+	let asked: string[] = [];
+	const fetchBefore = globalThis.fetch;
+	globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+		asked.push(`${init?.method} ${url}`);
+		if (String(url).endsWith("&anyway=1")) return Response.json({ ok: true });
+		return Response.json({ error: "HighLevel did not take the post back.", code: "post_still_live", heldBy: "HighLevel", takenBack: 1 }, { status: 409 });
+	}) as typeof fetch;
+	try {
+		const kept = await applyPublishOps(card, [{ op: "reject" }], {});
+		assert.deepEqual([kept.status, kept.rejectHeld], ["scheduled", true]);
+		assert.match(kept.notes.join(" "), /could not be taken back from HighLevel.* other posts were taken back\. To delete the clip here all the same, say reject again\.$/);
+		assert.doesNotMatch(kept.notes.join(" "), /anyway/, "no hint meant for an AI app");
+		const gone = await applyPublishOps(kept, [{ op: "reject" }], {});
+		assert.deepEqual([gone.status, gone.notes], ["rejected", ["The clip is deleted here. Its post may still go out at its time."]]);
+		assert.deepEqual(asked, ["DELETE /api/pipeline-queue?id=q1", "DELETE /api/pipeline-queue?id=q1&anyway=1"]);
+		asked = [];
+		globalThis.fetch = (async () => Response.json({ error: "Not found" }, { status: 404 })) as typeof fetch;
+		const failed = await applyPublishOps(card, [{ op: "reject" }], {});
+		assert.deepEqual([failed.status, failed.rejectHeld, failed.notes], ["scheduled", undefined, ["Couldn't reject: Not found"]]);
 	} finally {
 		globalThis.fetch = fetchBefore;
 	}

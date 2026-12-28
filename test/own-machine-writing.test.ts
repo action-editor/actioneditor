@@ -14,7 +14,7 @@ import { acquireLlm } from "../lib/browser-ai/llm-session";
 import { unload } from "../lib/browser-ai/model-manager";
 import { PAGE_LANGUAGE_TOOLS } from "../lib/fleet/features";
 import { ownCloudInstanceId } from "../lib/fleet/own-cloud-hosts";
-import { OWN_MACHINE_LANGUAGE_MODEL } from "../lib/fleet/own-machine-language";
+import { NOTHING_CAN_WRITE, OWN_MACHINE_LANGUAGE_MODEL } from "../lib/fleet/own-machine-language";
 import type { LLMBackend } from "../lib/llm/backends/types";
 import { BrowserLLMEngine, forceWorkerTaskModel, getWorkerTaskModel, setWorkerTaskModel } from "../lib/llm/engine";
 import { unclaimedNote } from "../lib/mcp/page-runner";
@@ -24,6 +24,7 @@ import {
 	isRunnableHere,
 } from "../packages/actioneditor-editor/services/mcp-relay-client";
 import { fakeTables } from "./helpers/fake-tables";
+import { restDatabase, TEST_SUPABASE_URL } from "./helpers/route-call";
 import { cancelJob, isJobCancelledError, runWithJobCancel } from "../workers/ai-image-video/src/job-cancel.mjs";
 import { createWritingLine, runLanguageJobInPage } from "../workers/ai-image-video/src/page-language-job.mjs";
 
@@ -279,7 +280,7 @@ test("a writing job queued without a call is held for the person's own machine, 
 	// The rule is one, and every place that queues such a row uses it.
 	assert.match(read("lib/mcp/relay.ts"), /if \(await ownMachineModelAnswers\(supabase, opts\.userId, opts\.tool, args\)\) \{/);
 	for (const [file, times] of [["lib/pipeline/agent/finish-render.ts", 1], ["lib/pipeline/agent/dispatch.ts", 2], ["lib/pipeline/agent/continue-footage.ts", 1]] as const) {
-		assert.equal(read(file).match(/args: await ownMachineWritingArgs\(/g)?.length, times, file);
+		assert.equal(read(file).match(/\.\.\.\(await writingJobRow\(/g)?.length, times, file);
 		assert.equal(read(file).match(/tool: "(clip_generate_ideas|generate_social_meta)"/g)?.length, times, `${file} queues no other`);
 	}
 });
@@ -303,6 +304,71 @@ test("without a machine of their own, a tab of theirs that can write gets the qu
 	const machine = { instance_id: SPACE, provider: "hf_space", status: "ready", enabled: true, last_seen_at: new Date().toISOString(), llm_tier: "gemma270m", image_family: "browser-editor", dedicated_user_id: "user-1" };
 	const both = await taken(ready, { own_cloud_connections: [{ user_id: "user-1", host: "hf_space", instance_id: SPACE, enabled: true }], worker_instances: [machine] });
 	assert.deepEqual([both.__instanceId, both.__workerOnly], [SPACE, true]);
+});
+
+test("a queued text that nothing can write is written down as ended, with the reason, not left waiting", async () => {
+	const { writingJobRow } = await import("../lib/mcp/own-machine-writing");
+	const seen = new Date().toISOString();
+	const row = { pipelineId: "p1", queueItemId: "q1", __background: true, __workerOnly: true };
+	const editor = (id: string, more: Record<string, unknown> = {}) => ({ instance_id: id, provider: "salad", status: "ready", enabled: true, last_seen_at: seen, llm_tier: "qwen9b", image_family: "browser-editor", ...more });
+	const placed = (tables: Record<string, Record<string, unknown>[]>, args: Record<string, unknown> = row, userId = "user-1") =>
+		writingJobRow(fakeTables({ machine_capabilities: [{ instance_id: SPACE, feature: "llm_gemma270m", status: "pass" }, { instance_id: "salad-1", feature: "llm_qwen9b", status: "pass" }], ...tables }).client as never, userId, "generate_social_meta", args);
+
+	const ended = await placed({});
+	assert.equal(ended.status, "error");
+	assert.equal(ended.error, NOTHING_CAN_WRITE);
+	assert.equal(ended.args, row);
+	assert.ok(ended.finished_at && ended.updated_at);
+
+	// Somebody else's own machine is up, or a box dedicated to somebody else: neither comes for this person.
+	const theirs = editor(SPACE, { provider: "hf_space", llm_tier: "gemma270m", dedicated_user_id: "user-2" });
+	assert.equal((await placed({ worker_instances: [theirs] })).status, "error");
+	assert.equal((await placed({ worker_instances: [editor("salad-1", { dedicated_user_id: "user-2" })] })).status, "error");
+
+	// An editor this site runs for everybody, the person's own machine, or a workflow's own: somebody comes.
+	assert.deepEqual(await placed({ worker_instances: [editor("salad-1")] }), { args: row, status: "pending" });
+	const own = await placed({ own_cloud_connections: [{ user_id: "user-1", host: "hf_space", instance_id: SPACE, enabled: true }], worker_instances: [{ ...theirs, dedicated_user_id: "user-1" }] });
+	assert.deepEqual([own.status, own.args.__instanceId], ["pending", SPACE]);
+	assert.equal((await placed({}, { ...row, __workflowMachine: { instance: "wf-1" } })).status, "pending");
+});
+
+test("a call for a text that nothing can write is refused at once, and somebody else's machine never stands in for the person's own tab", async () => {
+	const GB = 1024 ** 3;
+	const seen = new Date().toISOString();
+	const env = { SUPABASE_URL: TEST_SUPABASE_URL, PUBLIC_SUPABASE_URL: TEST_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: "service", GHL_SHARED_SECRET: "test-secret" };
+	const before = { fetch: globalThis.fetch, env: Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]])) };
+	Object.assign(process.env, env);
+	try {
+		const { dispatchBrowserJob } = await import("../lib/mcp/relay");
+		const tab = { user_id: "user-1", topic: null, disconnected_at: null, last_seen_at: seen, recent_failures: null, capabilities: { isMobile: false, ready: ["llm:wllama:qwen3.5-4b"], budgetBytes: 6 * GB, loadedBytes: 3 * GB, llmBytes: 3 * GB, pressure: "ok" } };
+		const theirs = { instance_id: SPACE, provider: "hf_space", status: "ready", enabled: true, last_seen_at: seen, llm_tier: "gemma270m", image_family: "browser-editor", dedicated_user_id: "user-2" };
+		const call = async (tool: string, tables: Record<string, Record<string, unknown>[]>) => {
+			const asked = restDatabase({ mcp_jobs: [], worker_instances: [theirs], machine_capabilities: [{ instance_id: SPACE, feature: "llm_gemma270m", status: "pass" }], ...tables });
+			const answer = await dispatchBrowserJob({ userId: "user-1", tool, args: { inline: true, transcript: "Hello.", provider: "url", fileId: "f1" }, handoff: true, claimTimeoutMs: 1, fileChecked: true }).then(
+				(value) => ({ value: value as Record<string, unknown> }),
+				(error: Error & { status?: number }) => ({ error }),
+			);
+			return { answer, queued: asked.filter((a) => a.method === "POST" && a.url.pathname.endsWith("/mcp_jobs")).map((a) => a.body) };
+		};
+		for (const [tool, itself] of [["generate_social_meta", /queue_set_social_meta/], ["clip_generate_ideas", /clip_add_idea/]] as const) {
+			const { answer, queued } = await call(tool, {});
+			assert.ok("error" in answer, `${tool} is refused`);
+			assert.equal(answer.error.status, 503);
+			assert.ok(answer.error.message.startsWith(NOTHING_CAN_WRITE), answer.error.message);
+			assert.match(answer.error.message, itself);
+			assert.deepEqual(queued, [], `${tool}: nothing is left in the queue`);
+		}
+		// The person's own tab holds a model: with a stranger's machine up the job used to go past it, to nobody.
+		const { queued } = await call("generate_social_meta", { device_sessions: [tab] });
+		assert.equal(queued.length, 1);
+		assert.equal((queued[0]?.args as Record<string, unknown>).__workerOnly, undefined, "its tab may take it");
+	} finally {
+		globalThis.fetch = before.fetch;
+		for (const [k, v] of Object.entries(before.env)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
+	}
 });
 
 test("the controller stops waiting at a cancel and tells the page, and never reopens a page that is up", async () => {

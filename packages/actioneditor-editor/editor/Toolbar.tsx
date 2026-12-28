@@ -25,6 +25,7 @@ import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { type LinkedSpace, workPlan } from "@/lib/node-link/browser-spaces";
 import type { RunStep } from "@/lib/node-link/router";
 import { scheduleToolCallLater } from "./RunLater";
+import { type ExportQualityArgs, exportQualityArgs } from "../services/export-quality-args";
 import { addLocalScheduled, LocalScheduledWait, registerLocalScheduledRunner } from "../services/local-scheduled-work";
 import {
 	DropdownMenu,
@@ -169,8 +170,7 @@ interface ToolbarProps {
 		width: number;
 		height: number;
 		format: string;
-		codec: string;
-	}) => Promise<{ jobId: string } | { videoUrl: string } | null>;
+	} & ExportQualityArgs) => Promise<{ jobId: string } | { videoUrl: string } | null>;
 }
 
 /** Matches the cadence the source-upscale poller uses for the same job rows. */
@@ -1089,7 +1089,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 				width: settings.width,
 				height: settings.height,
 				format: settings.format,
-				codec: settings.codec,
+				...exportQualityArgs(settings),
 			});
 			if (!queued) {
 				throw new Error(t("exportRun.noRenderMachine"));
@@ -1131,8 +1131,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 			}
 			const blob = await res.blob();
 			const num = (v: unknown) => (typeof v === "number" && v > 0 ? v : undefined);
-			// template_render_video takes no frame rate: the box renders at the
-			// template's own, which is what it reports as asked when capped.
+			// A render machine whose page is of an older version knows no frame rate:
+			// it renders at the template's own, which it reports as asked when capped.
 			const boxFrameRate = num(jobResult.requestedFrameRate) ?? num(jobResult.frameRate);
 			const frameRateIgnored = frameRatesDiffer(boxFrameRate, settings.frameRate);
 			const written = await summarizeExportedVideo(
@@ -2524,7 +2524,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 										width: settings.width,
 										height: settings.height,
 										...(settings.format ? { format: settings.format } : {}),
-										...(settings.codec ? { codec: settings.codec } : {}),
+										...exportQualityArgs(settings),
 										// Said either way: left out, a long video would
 										// try a fast export the person switched off.
 										fastExport:

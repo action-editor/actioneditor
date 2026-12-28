@@ -81,10 +81,11 @@ export async function restoreMediaItem(
   item: MediaItem,
   storedBlob: Blob | undefined,
 ): Promise<MediaItem> {
-  const blob = storedBlob || item.blob;
+  // The item is read from the auto-save's JSON, where a file is `{}`.
+  const blob = storedBlob ?? (item.blob instanceof Blob ? item.blob : null);
 
   if (!blob) {
-    return item;
+    return { ...item, blob };
   }
 
   let thumbnailUrl = item.thumbnailUrl;

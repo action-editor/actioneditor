@@ -126,6 +126,15 @@ export function responsiveResize(
 	return { clips: tracks, subtitles };
 }
 
+/** The keyframes of a title or graphic: an animated size replaces the clip's own, so it adapts with it. */
+function rescaleSizeKeyframes(keyframes: readonly Keyframe[], uniformScale: number): Keyframe[] {
+	return keyframes.map((kf) =>
+		(kf.property === "scale.x" || kf.property === "scale.y") && typeof kf.value === "number"
+			? { ...kf, value: kf.value * uniformScale }
+			: kf,
+	);
+}
+
 /**
  * Rescale TextClip transforms for a canvas change.
  *
@@ -145,6 +154,7 @@ export function rescaleTextClips(
 				y: clip.transform.scale.y * uniformScale,
 			},
 		},
+		keyframes: clip.keyframes && rescaleSizeKeyframes(clip.keyframes, uniformScale),
 	}));
 }
 
@@ -168,5 +178,6 @@ export function rescaleGraphicClips<
 				y: clip.transform.scale.y * uniformScale,
 			},
 		},
+		keyframes: clip.keyframes && rescaleSizeKeyframes(clip.keyframes, uniformScale),
 	}));
 }

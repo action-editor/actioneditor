@@ -27,7 +27,7 @@ import {
 	SetGraphError,
 	updateRoom,
 } from "@/lib/sets/graph";
-import { mergeObjectMedia, splitObjectMedia } from "@/lib/object/models";
+import { filedModel, mergeObjectMedia, splitObjectMedia } from "@/lib/object/models";
 import { parseSetGraph, withLocalSetMedia } from "@/lib/sets/parse";
 import { isRoomKind, isSetWall, type SetGraph, type SetPhoto, type Vec3 } from "@/lib/sets/types";
 import { getEditorHost } from "@/packages/editor-host";
@@ -386,7 +386,7 @@ async function objectBake(body: Record<string, unknown>): Promise<Record<string,
 		const models = split.models.some((m) => m.url === glbUrl) ? split.models : [...split.models, { url: glbUrl, name: "Generated mesh", kind: "model" as const }];
 		const merged = mergeObjectMedia(split.stills, models);
 		await putObject(object, { ...object, photos: merged.photos as ObjectPublic["photos"], modelUrl: merged.modelUrl, updatedAt: new Date().toISOString() });
-		return { ok: true, objectId, glbUrl };
+		return { ok: true, objectId, glbUrl, ...filedModel(objectId, glbUrl, merged.modelUrl) };
 	}
 	throw new LocalLibraryError("op is one of: tab, attach", 400);
 }

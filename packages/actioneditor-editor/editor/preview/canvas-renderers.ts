@@ -35,20 +35,22 @@ import {
   type EmphasisAnimation,
   type Transform,
   type CanvasFit,
-  canvasFitSize,
-  croppedSourceRect,
-  fitBoxPlacement,
+  type ClipBlend,
+  drawLayerWithBlend,
+  drawMediaFrame,
   fold3DTransform,
-  perspectiveScale,
   isImageTrackType,
+  isPlainBlend,
+  LayerCanvas,
   type Track,
   measureDrawableStrokes,
+  mediaTiltSize,
   renderSvgStrokeReveal,
   renderWhiteboardHand,
   resolveHandOverlaySpec,
   type DrawableStroke,
+  withCropAt,
 } from "@actioneditor/core";
-import * as THREE from "three";
 import { registerBuiltinClipKinds } from "../../plugins/builtin";
 
 type GraphicClipUnion = ShapeClip | SVGClip | StickerClip | LottieClip | PluginClip;
@@ -62,11 +64,31 @@ import { getLottieRenderer } from "./lottie-renderer";
 import { getTransitionBridge } from "../../bridges/transition-bridge";
 import type { ClipTransform } from "./types";
 import { DEFAULT_TRANSFORM } from "./types";
-import { ThreeJSLayerRenderer } from "./threejs-layer-renderer";
 
 let lastEffectsLogTime = 0;
-let threeJSRenderer: ThreeJSLayerRenderer | null = null;
 const animationEngine = new AnimationEngine();
+const blendLayer = new LayerCanvas(1);
+
+/**
+ * Draws a clip over the frame with its blend mode and blend opacity: whole on a
+ * layer of its own first, as the export does, so that a fill, its outline and
+ * its shadow blend as one picture. A clip without a blend draws straight on.
+ */
+const drawWithBlend = (
+  ctx: CanvasRenderingContext2D,
+  blend: ClipBlend,
+  canvasWidth: number,
+  canvasHeight: number,
+  draw: (ctx: CanvasRenderingContext2D) => void,
+): void => {
+  const layer = isPlainBlend(blend) ? null : blendLayer.acquire(canvasWidth, canvasHeight);
+  if (!layer) {
+    draw(ctx);
+    return;
+  }
+  draw(layer.ctx as CanvasRenderingContext2D);
+  drawLayerWithBlend(ctx, layer.canvas, blend);
+};
 
 interface EmphasisState {
   opacity: number;
@@ -501,11 +523,12 @@ export const getAnimatedTransform = (
   keyframes: Keyframe[] | undefined,
   clipLocalTime: number,
 ): ClipTransform => {
+  const base = withCropAt(baseTransform, keyframes, clipLocalTime);
   if (!keyframes || keyframes.length === 0) {
-    return baseTransform;
+    return base;
   }
 
-  const result: ClipTransform = { ...baseTransform };
+  const result: ClipTransform = { ...base };
 
   // Group keyframes by property to efficiently interpolate each transform component
   const posXKeyframes = keyframes.filter((kf) => kf.property === "position.x");
@@ -648,6 +671,17 @@ export const renderTextClipToCanvas = (
   canvasWidth: number,
   canvasHeight: number,
   time: number,
+): void =>
+  drawWithBlend(ctx, textClip, canvasWidth, canvasHeight, (layerCtx) =>
+    drawTextClip(layerCtx, textClip, canvasWidth, canvasHeight, time),
+  );
+
+const drawTextClip = (
+  ctx: CanvasRenderingContext2D,
+  textClip: TextClip,
+  canvasWidth: number,
+  canvasHeight: number,
+  time: number,
 ): void => {
   const clipLocalTime = time - textClip.startTime;
   const animatedState = textAnimationEngine.getAnimatedState(
@@ -684,50 +718,8 @@ export const renderTextClipToCanvas = (
     };
   }
 
-  // 3D transforms or blend modes require THREE.js rendering since Canvas 2D can't support them
-  // This ensures proper perspective and blending that Canvas 2D doesn't natively support
-  const has3DTransforms =
-    transform.rotate3d &&
-    (transform.rotate3d.x !== 0 || transform.rotate3d.y !== 0);
-  const hasBlendMode = textClip.blendMode && textClip.blendMode !== "normal";
-
-  if (has3DTransforms || hasBlendMode) {
-    // Lazy-initialize THREE.js renderer (reused for all 3D text rendering)
-    if (!threeJSRenderer) {
-      threeJSRenderer = new ThreeJSLayerRenderer(canvasWidth, canvasHeight);
-    }
-
-    if (
-      threeJSRenderer.canvas.width !== canvasWidth ||
-      threeJSRenderer.canvas.height !== canvasHeight
-    ) {
-      threeJSRenderer.resize(canvasWidth, canvasHeight);
-    }
-
-    threeJSRenderer.clear();
-
-    const animatedTextClip: TextClip = {
-      ...textClip,
-      text: visibleText,
-      style: style,
-      transform: {
-        ...transform,
-        opacity: opacity,
-      },
-    };
-
-    const mesh = threeJSRenderer.renderTextClip(
-      animatedTextClip,
-      canvasWidth,
-      canvasHeight,
-    );
-    if (mesh) {
-      threeJSRenderer.getScene().add(mesh);
-      const threeCanvas = threeJSRenderer.render();
-      ctx.drawImage(threeCanvas, 0, 0);
-    }
-    return;
-  }
+  // After the animation and the emphasis, as the export's title engine folds it.
+  transform = fold3DTransform(transform, { width: canvasWidth, height: canvasHeight });
 
   ensureFontLoaded(style.fontFamily, style.fontSize);
 
@@ -961,15 +953,8 @@ const renderStickerClip = (
   stickerClip: StickerClip,
   canvasWidth: number,
   canvasHeight: number,
-  currentTime: number,
 ): void => {
-  const { imageUrl, transform, keyframes } = stickerClip;
-
-  const clipLocalTime = currentTime - stickerClip.startTime;
-  const animatedTransform =
-    keyframes && keyframes.length > 0
-      ? getAnimatedTransform(transform, keyframes, clipLocalTime)
-      : transform;
+  const { imageUrl, transform: animatedTransform } = stickerClip;
 
   ctx.save();
 
@@ -1173,14 +1158,10 @@ const renderSVGClip = (
     colorStyle,
     entryAnimation,
     exitAnimation,
+    transform,
   } = svgClip;
 
   const clipLocalTime = currentTime - svgClip.startTime;
-
-  let transform = svgClip.transform;
-  if (svgClip.keyframes && svgClip.keyframes.length > 0) {
-    transform = getAnimatedTransform(svgClip.transform, svgClip.keyframes, clipLocalTime);
-  }
 
   ctx.save();
 
@@ -1589,56 +1570,6 @@ const renderSVGClip = (
   ctx.restore();
 };
 
-/**
- * Apply a clip mask to a Canvas2D context matching a rounded-rectangle
- * card shape.  Call `ctx.save()` before and `ctx.restore()` after rendering
- * to remove the clip.  This replicates the compositing behaviour of
- * ShotStack where inner elements are masked by the outer card.
- */
-export const applyCardClipMask = (
-  ctx: CanvasRenderingContext2D,
-  cardClip: { transform: { position: { x: number; y: number }; scale: { x: number; y: number }; rotation: number }; style?: { cornerRadius?: number }; svgContent?: string; shapeType?: string },
-  canvasWidth: number,
-  canvasHeight: number,
-): boolean => {
-  let clipRadius = 0;
-
-  if (
-    cardClip.shapeType === "rectangle" &&
-    cardClip.style?.cornerRadius &&
-    cardClip.style.cornerRadius > 0
-  ) {
-    clipRadius = cardClip.style.cornerRadius;
-  } else if (cardClip.svgContent) {
-    const rxMatch = cardClip.svgContent.match(/\brx=["']?(\d+(?:\.\d+)?)/);
-    if (rxMatch) clipRadius = parseFloat(rxMatch[1]);
-  }
-
-  if (clipRadius <= 0) return false;
-
-  const t = cardClip.transform;
-  const baseSize = Math.min(canvasWidth, canvasHeight) * 0.15;
-  const halfSize = baseSize / 2;
-  const posX = t.position.x * canvasWidth;
-  const posY = t.position.y * canvasHeight;
-
-  ctx.save();
-  ctx.translate(posX, posY);
-  ctx.rotate((t.rotation * Math.PI) / 180);
-  ctx.scale(t.scale.x, t.scale.y);
-  ctx.beginPath();
-  const sx = t.scale.x;
-  const sy = t.scale.y;
-  const compensated =
-    sx !== 0 && sy !== 0 && Math.abs(sx - sy) > 0.001
-      ? [{ x: clipRadius / sx, y: clipRadius / sy }]
-      : [Math.min(clipRadius, halfSize)];
-  ctx.roundRect(-halfSize, -halfSize, baseSize, baseSize, compensated);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clip();
-  return true;
-};
-
 const renderShapeOnly = (
   ctx: CanvasRenderingContext2D,
   shapeClip: ShapeClip,
@@ -1664,14 +1595,13 @@ const renderShapeOnly = (
     ctx.shadowOffsetY = style.shadow.offsetY || 0;
   }
 
-  const baseSize = Math.min(canvasWidth, canvasHeight);
-  const shapeSize = baseSize * 0.15;
+  const shapeSize = Math.min(canvasWidth, canvasHeight) * 0.15;
   const halfSize = shapeSize / 2;
 
-  const strokeScale = baseSize / 1080;
   ctx.fillStyle = style.fill?.color || "#3b82f6";
   ctx.strokeStyle = style.stroke?.color || "#1d4ed8";
-  ctx.lineWidth = (style.stroke?.width || 2) * strokeScale;
+  // In project pixels, as the export draws it on a canvas of any size.
+  ctx.lineWidth = style.stroke?.width || 2;
 
   if (style.stroke?.dashArray && style.stroke.dashArray.length > 0) {
     ctx.setLineDash(style.stroke.dashArray);
@@ -1827,65 +1757,6 @@ export const renderShapeClipToCanvas = (
     } as GraphicClipUnion;
   }
 
-  const has3DTransforms =
-    transformedClip.transform.rotate3d &&
-    (transformedClip.transform.rotate3d.x !== 0 ||
-      transformedClip.transform.rotate3d.y !== 0);
-  const hasBlendMode =
-    transformedClip.blendMode && transformedClip.blendMode !== "normal";
-
-  // Lottie has no textured-plane path yet, and falling through to the shape
-  // mesh would draw a coloured rectangle where the animation should be.
-  if (
-    (has3DTransforms || hasBlendMode) &&
-    transformedClip.type !== "lottie" &&
-    transformedClip.type !== "plugin"
-  ) {
-    if (!threeJSRenderer) {
-      threeJSRenderer = new ThreeJSLayerRenderer(canvasWidth, canvasHeight);
-    }
-
-    if (
-      threeJSRenderer.canvas.width !== canvasWidth ||
-      threeJSRenderer.canvas.height !== canvasHeight
-    ) {
-      threeJSRenderer.resize(canvasWidth, canvasHeight);
-    }
-
-    threeJSRenderer.clear();
-
-    let mesh: THREE.Mesh | null = null;
-    if (transformedClip.type === "svg") {
-      mesh = threeJSRenderer.renderSVGClip(
-        transformedClip as SVGClip,
-        canvasWidth,
-        canvasHeight,
-      );
-    } else if (
-      transformedClip.type === "sticker" ||
-      transformedClip.type === "emoji"
-    ) {
-      mesh = threeJSRenderer.renderStickerClip(
-        transformedClip as StickerClip,
-        canvasWidth,
-        canvasHeight,
-      );
-    } else {
-      mesh = threeJSRenderer.renderShapeClip(
-        transformedClip as ShapeClip,
-        canvasWidth,
-        canvasHeight,
-      );
-    }
-
-    if (mesh) {
-      threeJSRenderer.getScene().add(mesh);
-      const threeCanvas = threeJSRenderer.render();
-      ctx.drawImage(threeCanvas, 0, 0);
-    }
-    return;
-  }
-
   if (transformedClip.type === "lottie") {
     renderLottieClip(
       ctx,
@@ -1894,7 +1765,10 @@ export const renderShapeClipToCanvas = (
       canvasHeight,
       time,
     );
-  } else if (transformedClip.type === "plugin") {
+    return;
+  }
+  if (transformedClip.type === "plugin") {
+    // Blended by drawClipKindFrame.
     renderPluginClip(
       ctx,
       transformedClip as PluginClip,
@@ -1902,33 +1776,26 @@ export const renderShapeClipToCanvas = (
       canvasHeight,
       time,
     );
-  } else if (transformedClip.type === "svg") {
-    renderSVGClip(
-      ctx,
-      transformedClip as SVGClip,
-      canvasWidth,
-      canvasHeight,
-      time,
-    );
-  } else if (
-    transformedClip.type === "sticker" ||
-    transformedClip.type === "emoji"
-  ) {
-    renderStickerClip(
-      ctx,
-      transformedClip as StickerClip,
-      canvasWidth,
-      canvasHeight,
-      time,
-    );
-  } else {
-    renderShapeOnly(
-      ctx,
-      transformedClip as ShapeClip,
-      canvasWidth,
-      canvasHeight,
-    );
+    return;
   }
+
+  // The 3D tilt goes on last, as the export's graphics engine folds it.
+  const tiltedClip = {
+    ...transformedClip,
+    transform: fold3DTransform(transformedClip.transform, {
+      width: canvasWidth,
+      height: canvasHeight,
+    }),
+  } as ShapeClip | SVGClip | StickerClip;
+  drawWithBlend(ctx, tiltedClip, canvasWidth, canvasHeight, (layerCtx) => {
+    if (tiltedClip.type === "svg") {
+      renderSVGClip(layerCtx, tiltedClip, canvasWidth, canvasHeight, time);
+    } else if (tiltedClip.type === "sticker" || tiltedClip.type === "emoji") {
+      renderStickerClip(layerCtx, tiltedClip, canvasWidth, canvasHeight);
+    } else {
+      renderShapeOnly(layerCtx, tiltedClip as ShapeClip, canvasWidth, canvasHeight);
+    }
+  });
 };
 
 export const getActiveSubtitles = (
@@ -2416,6 +2283,8 @@ export const drawFrameWithTransform = (
    * track does (see `clipHonorsCanvasFit`); the export draws the same way.
    */
   canvasFit: CanvasFit = "contain",
+  /** Whether the frame is a video's, whose size depends on who decoded it. */
+  footage = false,
 ): void => {
   const t: ClipTransform = {
     ...DEFAULT_TRANSFORM,
@@ -2434,127 +2303,23 @@ export const drawFrameWithTransform = (
     },
   };
 
-  ctx.save();
-  ctx.globalAlpha = t.opacity ?? 1;
+  const source =
+    frame instanceof HTMLVideoElement
+      ? { width: frame.videoWidth || canvasWidth, height: frame.videoHeight || canvasHeight }
+      : { width: frame.width, height: frame.height };
 
-  const centerX = canvasWidth / 2;
-  const centerY = canvasHeight / 2;
-
-  let sourceWidth: number;
-  let sourceHeight: number;
-  if (frame instanceof HTMLVideoElement) {
-    sourceWidth = frame.videoWidth || canvasWidth;
-    sourceHeight = frame.videoHeight || canvasHeight;
-  } else {
-    sourceWidth = "width" in frame ? frame.width : canvasWidth;
-    sourceHeight = "height" in frame ? frame.height : canvasHeight;
-  }
-
-  // A 3D-rotated plate has to be foreshortened here rather than only in the
-  // export, or the editor shows a square frame for something that renders
-  // rotated. The same helper does both, so they cannot drift apart.
-  const flat = fold3DTransform(
-    t as unknown as Transform,
-    { width: sourceWidth, height: sourceHeight },
-  ) as unknown as ClipTransform;
-
-  if (t.fitBox) {
-    // A placed picture: fitted into its box and clipped to it, then moved and
-    // scaled from there. A crop says which part of the picture is fitted.
-    // The export renderer draws the same way.
-    const kept = croppedSourceRect(t.crop, { width: sourceWidth, height: sourceHeight });
-    const placed = fitBoxPlacement(
-      t.fitBox,
-      t.fitMode,
-      { width: kept.sw, height: kept.sh },
-      { width: canvasWidth, height: canvasHeight },
-    );
-    ctx.translate(
-      placed.box.x + placed.box.w / 2 + t.position.x,
-      placed.box.y + placed.box.h / 2 + t.position.y,
-    );
-    ctx.rotate((flat.rotation * Math.PI) / 180);
-    ctx.beginPath();
-    ctx.rect(-placed.box.w / 2, -placed.box.h / 2, placed.box.w, placed.box.h);
-    ctx.clip();
-    ctx.scale(flat.scale.x, flat.scale.y);
-    ctx.drawImage(
-      frame,
-      kept.sx,
-      kept.sy,
-      kept.sw,
-      kept.sh,
-      -placed.drawW * t.anchor.x,
-      -placed.drawH * t.anchor.y,
-      placed.drawW,
-      placed.drawH,
-    );
-    ctx.restore();
-    return;
-  }
-
-  ctx.translate(centerX + t.position.x, centerY + t.position.y);
-  ctx.rotate((flat.rotation * Math.PI) / 180);
-  ctx.scale(flat.scale.x, flat.scale.y);
-
-  // The draw size on the canvas before the transform's scale: contained
-  // unless the caller asked for the clip's own fit (cover fills the canvas,
-  // aspect kept). The export's `drawFrameToContext` uses the same helper.
-  const canvasAspect = canvasWidth / canvasHeight;
-  const { drawW: drawWidth, drawH: drawHeight } = canvasFitSize(
+  // A 3D-rotated plate is foreshortened here with the export's helper, and
+  // drawn with the export's function, so the two cannot drift apart.
+  drawMediaFrame(ctx, frame, {
+    transform: fold3DTransform(
+      t as unknown as Transform,
+      mediaTiltSize(source, canvasWidth, footage),
+    ),
+    source,
+    canvas: { width: canvasWidth, height: canvasHeight },
+    opacity: t.opacity ?? 1,
     canvasFit,
-    { width: sourceWidth, height: sourceHeight },
-    { width: canvasWidth, height: canvasHeight },
-  );
-
-  const drawX = -drawWidth * t.anchor.x;
-  const drawY = -drawHeight * t.anchor.y;
-
-  const borderRadius = t.borderRadius || 0;
-  if (borderRadius > 0) {
-    ctx.beginPath();
-    const radius = Math.min(borderRadius, drawWidth / 2, drawHeight / 2);
-    ctx.roundRect(drawX, drawY, drawWidth, drawHeight, radius);
-    ctx.clip();
-  }
-
-  if (t.crop) {
-    const sx = t.crop.x * sourceWidth;
-    const sy = t.crop.y * sourceHeight;
-    const sWidth = t.crop.width * sourceWidth;
-    const sHeight = t.crop.height * sourceHeight;
-
-    const croppedAspect = sWidth / sHeight;
-    let cropDrawWidth: number;
-    let cropDrawHeight: number;
-
-    if (croppedAspect > canvasAspect) {
-      cropDrawWidth = canvasWidth;
-      cropDrawHeight = canvasWidth / croppedAspect;
-    } else {
-      cropDrawHeight = canvasHeight;
-      cropDrawWidth = canvasHeight * croppedAspect;
-    }
-
-    const cropDrawX = -cropDrawWidth * t.anchor.x;
-    const cropDrawY = -cropDrawHeight * t.anchor.y;
-
-    ctx.drawImage(
-      frame,
-      sx,
-      sy,
-      sWidth,
-      sHeight,
-      cropDrawX,
-      cropDrawY,
-      cropDrawWidth,
-      cropDrawHeight,
-    );
-  } else {
-    ctx.drawImage(frame, drawX, drawY, drawWidth, drawHeight);
-  }
-
-  ctx.restore();
+  });
 };
 
 export const applyEffectsToFrame = async (

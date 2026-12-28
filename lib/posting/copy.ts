@@ -17,6 +17,8 @@
  *   then for the account (./pipeline-settings.ts) → what someone chose on this
  *   post for the platform → what they chose for the account
  *
+ * `settingsToPost` answers what none of them said.
+ *
  * Stored as `social_meta.copy`. Rows written before it are read through
  * `readCopy`; `writeCopy` is the one writer and keeps the old keys in step
  * for code that still reads them.
@@ -28,6 +30,7 @@
 import { contentTitle } from "@/lib/social/copy-text";
 import { tagParts } from "@/lib/text/words";
 import { platformInfo } from "./platforms";
+import type { QueuePostKind } from "./post-kind";
 import { normalizePlatform } from "./types";
 
 export interface CopyLayer {
@@ -158,6 +161,35 @@ export function resolveSettings(
 		...appNames(p, pick(settings, (key) => chosen.has(key))),
 		...appNames(p, accountSettings),
 	};
+}
+
+/** What a post goes out with where nobody said. Comments, duets and stitches are the TikTok account's to refuse. */
+const UNSAID_SETTINGS: Readonly<Record<string, Readonly<Settings>>> = {
+	facebook: { type: "post" },
+	instagram: { type: "post" },
+	youtube: { type: "video", privacyLevel: "public" },
+	tiktok: { privacyLevel: "PUBLIC_TO_EVERYONE", enableComment: true, enableDuet: true, enableStitch: true },
+};
+
+/**
+ * The settings a post of this kind goes out with: `said` (`resolveSettings`),
+ * and a value for each question nobody answered. The review card shows these and
+ * they are sent in so many words, so a service that has its own idea of "not
+ * said" posts what was approved.
+ */
+export function settingsToPost(platform: string, said: Settings, kind: QueuePostKind = "video"): Settings {
+	const p = normalizePlatform(platform);
+	const out = { ...said };
+	const unsaid = (key: string, value: unknown) => {
+		if (out[key] === undefined || out[key] === null || out[key] === "") out[key] = value;
+	};
+	for (const [key, value] of Object.entries(UNSAID_SETTINGS[p] ?? {})) unsaid(key, value);
+	// A reel is one video: AI copy and a pipeline's settings say "reel" for a picture too.
+	if (kind !== "video" && out.type === "reel" && (p === "facebook" || p === "instagram")) out.type = "post";
+	if (p === "instagram" && out.type === "reel") unsaid("showOnFeed", true);
+	// TikTok takes no disclosure on a post only its owner sees, and the card does not ask for one.
+	if (p === "tiktok" && out.privacyLevel === "SELF_ONLY") delete out.videoDisclosure;
+	return out;
 }
 
 /**
@@ -547,11 +579,32 @@ export function settleCopy<T extends Record<string, unknown> | null | undefined>
 }
 
 /**
+ * What AI wrote, without the platforms and accounts whose caption failed: each
+ * shows the caption above it, so the tags left over must not stand in its
+ * place. The first entry is General's, so it is one with a caption. A title
+ * that came through stays where titles show. No caption at all: as it came.
+ */
+function withoutFailedCaptions(generated: Record<string, unknown>): Record<string, unknown> {
+	const entries = (Array.isArray(generated.platforms) ? generated.platforms : []) as LegacyPlatformCopy[];
+	const captioned = entries.filter((e) => legacyBlock(e).caption);
+	if (!captioned.length) return generated;
+	const titled = entries
+		.filter((e) => !captioned.includes(e) && platformInfo(e.platform).usesTitle && legacyBlock(e, normalizePlatform(e.platform)).title)
+		.map(({ tags: _t, versions: _v, ...e }) => e);
+	const variants = generated.account_variants as Record<string, LegacyAccountVariant> | undefined;
+	return {
+		...generated,
+		platforms: [...captioned, ...titled],
+		...(variants ? { account_variants: Object.fromEntries(Object.entries(variants).filter(([, v]) => v?.description)) } : {}),
+	};
+}
+
+/**
  * AI copy written over a queue item (owner, D2, 2026-12-01). The first
- * generated platform is General, each other platform whose text differs gets
- * its own layer, and per-account variants become account layers, all marked
- * `by: "ai"`. What the AI did not write stays: a person's own platform or
- * account text, and settings (privacy, first comment…).
+ * platform it wrote a caption for is General, each other platform whose text
+ * differs gets its own layer, and per-account variants become account layers,
+ * all marked `by: "ai"`. What the AI did not write stays: a person's own
+ * platform or account text, and settings (privacy, first comment…).
  *
  * `onlyPlatforms`: the AI was asked for some platforms only (a person or tool
  * named them). Then each goes into its platform layer and General is kept,
@@ -559,21 +612,22 @@ export function settleCopy<T extends Record<string, unknown> | null | undefined>
  *
  * Copy with little or nothing behind it says so (`COPY_MARKS`, `copyIsWeak`).
  * The marks are about General: they go when it is written again. An answer
- * with no text in it leaves the text that was there.
+ * with no caption in it leaves the text that was there.
  */
 export function adoptAiCopy(
 	previous: Record<string, unknown> | null | undefined,
-	generated: Record<string, unknown>,
+	answer: Record<string, unknown>,
 	opts: { onlyPlatforms?: boolean; clipTitle?: string | null; now?: string } = {},
 ): Record<string, unknown> {
 	const now = opts.now ?? new Date().toISOString();
+	const generated = withoutFailedCaptions(answer);
 	const prev = previous && typeof previous === "object" ? previous : {};
 	const before = readCopy(prev, opts.clipTitle);
 	const hadText = hasOwnText(before.general) || Object.values(before.platforms ?? {}).some(hasOwnText);
 	const fresh = readCopy({ platforms: generated.platforms, account_variants: generated.account_variants, platform_settings: generated.platform_settings });
 	const ai = (layer: CopyLayer): CopyLayer => (hasOwnText(layer) ? { ...layer, by: "ai", updatedAt: now } : layer);
-	const written = (copy: PostCopy) => [copy.general, ...Object.values(copy.platforms ?? {}), ...Object.values(copy.accounts ?? {})].some(hasOwnText);
-	if (!written(fresh) && written(readCopy(prev))) return prev;
+	const layersOf = (copy: PostCopy) => [copy.general, ...Object.values(copy.platforms ?? {}), ...Object.values(copy.accounts ?? {})];
+	if (!layersOf(fresh).some((layer) => layer.caption) && layersOf(readCopy(prev)).some(hasOwnText)) return prev;
 	const keepsGeneral = Boolean(opts.onlyPlatforms) && hadText;
 
 	let next: PostCopy;
@@ -584,7 +638,7 @@ export function adoptAiCopy(
 			const id = normalizePlatform(entry.platform);
 			if (!id || id === "all") continue;
 			const block = legacyBlock(entry, id);
-			if (!hasOwnText(block)) continue;
+			if (!block.caption) continue;
 			const was = before.platforms?.[id];
 			(next.platforms ??= {})[id] = ai(clean({ ...block, settings: was?.settings, chosen: was?.chosen }));
 		}

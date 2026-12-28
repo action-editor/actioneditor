@@ -303,6 +303,17 @@ function collectTextExt(tc: TextClipLike): ClipExtensions {
 	return ext;
 }
 
+type ClipFill = Pick<ClipExtensions, "cropFillMode" | "backgroundFill" | "backgroundFillColor">;
+
+/** What a media clip has behind it: read from its transform to be saved, and from the blob to be put back. */
+export function fillOf({ cropFillMode, backgroundFill, backgroundFillColor }: ClipFill): ClipFill {
+	return {
+		...(cropFillMode ? { cropFillMode } : {}),
+		...(backgroundFill ? { backgroundFill } : {}),
+		...(backgroundFillColor ? { backgroundFillColor } : {}),
+	};
+}
+
 function collectGraphicExt(gc: GraphicClipLike): ClipExtensions {
 	const ext: ClipExtensions = {};
 	if (gc.transform.borderRadius) ext.borderRadius = gc.transform.borderRadius;
@@ -575,6 +586,7 @@ export function buildExtensionsFromEngines(
 					width: number;
 					height: number;
 				};
+			Object.assign(ext, fillOf(t as ClipFill));
 			if (hasExtensions(ext)) extensions.clips![clip.id] = ext;
 		}
 	}

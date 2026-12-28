@@ -12,7 +12,7 @@
  * exactly once whatever was saved. The title is never empty.
  *
  * Settings (privacy, post type…) have one order whenever the item was written:
- * lib/posting/copy.ts `resolveSettings`.
+ * lib/posting/copy.ts `resolveSettings`, then `settingsToPost`.
  *
  * Pure. test/posting-highlevel-payload-golden.test.ts pins what it produces.
  */
@@ -20,7 +20,7 @@
 import { applyRulesToPost, hashtagStringToList, type RequiredTextRule } from "@/lib/posting/required-text-rules";
 import { contentTitle, toHashtag, truncateAtWord } from "@/lib/social/copy-text";
 import { hashtagsIn } from "@/lib/text/words";
-import { copyIsCurrent, readCopy, resolveCopy, resolveSettings } from "./copy";
+import { copyIsCurrent, readCopy, resolveCopy, resolveSettings, settingsToPost } from "./copy";
 import { accountPublishSettings, type PublishSettings } from "./pipeline-settings";
 import { postKindOf, postMediaUrl } from "./post-kind";
 import { normalizePlatform, type PostMedia, type ResolvedPost } from "./types";
@@ -42,8 +42,8 @@ export interface AccountOverride {
 
 export interface ResolvePostOptions {
 	/**
-	 * The clip's required-text rules (lib/clip/copy-context-db.ts
-	 * loadRulesForQueueItem). Applied to the final caption, tag line and title
+	 * The pipeline's required-text rules (lib/clip/copy-context.ts
+	 * pipelineRulesFromSettings). Applied to the final caption, tag line and title
 	 * so each rule appears exactly once in what is posted, whatever the
 	 * reviewer saved.
 	 */
@@ -220,5 +220,5 @@ export function resolvePost(
 		media.push({ url: mediaUrl, mime, kind: mime.startsWith("image/") ? "image" : "video" });
 	}
 
-	return { platform, caption: summary, text, hashtags, title, media, options: accountPlatformSettings };
+	return { platform, caption: summary, text, hashtags, title, media, options: settingsToPost(platform, accountPlatformSettings, kind) };
 }

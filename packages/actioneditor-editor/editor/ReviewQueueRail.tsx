@@ -422,6 +422,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
             aiSettings: socialCopy.aiSettings,
             requiredTextRules: socialCopy.requiredTextRules,
             agentCta,
+            claimTone: copyHints.claimTone || undefined,
             brandCopy:
               formatBrandGuideForCopy(
                 usePipelineBrandGuideStore.getState().effective,

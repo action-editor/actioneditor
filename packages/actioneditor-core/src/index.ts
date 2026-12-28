@@ -92,6 +92,9 @@ export type {
   VideoExportCapPlan,
 } from "./export/export-size";
 
+export { containerCodec, containerCodecs } from "./export/video-codec";
+export { uncompressedSoundCodec } from "./export/sound-codec";
+
 export { describeCopyJoinPlan, FAST_EXPORT_LONG_SECONDS } from "./export/copy-join-plan";
 export type {
   CopyJoinPlan,

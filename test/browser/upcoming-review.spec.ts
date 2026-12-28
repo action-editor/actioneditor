@@ -27,7 +27,18 @@ function pipeline(id: string, platform: string | null, account: string | null) {
 		},
 	};
 }
-const PIPELINES = [pipeline("private", "unlisted", "private"), pipeline("unlisted", "unlisted", null)];
+/** One with a tone, a brand, a claim strength and required text of its own. */
+const STYLED = {
+	id: "styled",
+	generation_settings: {
+		aiSettings: { tone: "casual" },
+		publishingProfiles: [{ id: "styled-1", scope: "platform", platform: "youtube", aiCopy: { tone: "witty" } }],
+		requiredText: { rules: [{ id: "r1", scopeMode: "platform", platform: "all", field: "description", position: "append", text: "Paid partnership" }] },
+		brandGuide: { brandName: "Northwind" },
+		agent: { claimStrength: 1 },
+	},
+};
+const PIPELINES = [pipeline("private", "unlisted", "private"), pipeline("unlisted", "unlisted", null), STYLED];
 
 const ACCOUNTS = ["yt-1", "yt-2"].map((id, i) => ({
 	id,
@@ -66,8 +77,13 @@ let bundle: SpecBundle;
 let saved: Array<Record<string, unknown> & { copy: PostCopy }>;
 /** Before the list of pipelines is answered: what a test puts in the way. */
 let beforePipelines: () => Promise<void>;
-/** Why the queue refuses the next change, else null. */
-let refusal: { status: number; error?: string } | null;
+/** Why the queue refuses the next change, else null. `anyway` goes through all the same. */
+let refusal: { status: number; error?: string; code?: string; heldBy?: string } | null;
+/** The deletes asked for that went through, by address. */
+let deleted: string[];
+/** What the account's own AI key was asked, in order. It answers when the test sets `keyWrites`. */
+let asked: string[];
+let keyWrites: string | null;
 
 test.beforeAll(async () => {
 	const result = await build({
@@ -90,18 +106,32 @@ test.beforeEach(async ({ page }) => {
 	saved = [];
 	beforePipelines = async () => {};
 	refusal = null;
+	deleted = [];
+	asked = [];
+	keyWrites = null;
 	await gotoHarness(page);
 	await page.route(`${HARNESS_ORIGIN}/api/**`, async (route) => {
-		const { pathname } = new URL(route.request().url());
+		const { pathname, search, searchParams } = new URL(route.request().url());
 		if (pathname === "/api/social-connections") return route.fulfill({ json: { connections: ACCOUNTS } });
 		if (pathname === "/api/pipeline-configs") {
 			await beforePipelines();
 			return route.fulfill({ json: { configs: PIPELINES } });
 		}
 		if (pathname === "/api/pipeline-queue" && ["PATCH", "DELETE"].includes(route.request().method())) {
-			if (refusal) return route.fulfill({ status: refusal.status, json: refusal.error ? { error: refusal.error } : {} });
+			if (refusal && !searchParams.has("anyway")) {
+				const { status, ...why } = refusal;
+				return route.fulfill({ status, json: why });
+			}
 			if (route.request().method() === "PATCH") saved.push(route.request().postDataJSON().social_meta);
+			else deleted.push(search);
 			return route.fulfill({ json: { ok: true } });
+		}
+		if (pathname === "/api/user/ai-keys" && keyWrites) {
+			return route.fulfill({ json: { configured: true, providers: [{ provider: "anthropic" }], uses: { contentWriting: { provider: "anthropic", model: "test-model" } } } });
+		}
+		if (pathname === "/api/llm/own-key/complete" && keyWrites) {
+			asked.push(route.request().postDataJSON().prompt);
+			return route.fulfill({ json: { text: keyWrites } });
 		}
 		return route.fulfill({ status: 404, json: {} });
 	});
@@ -183,6 +213,19 @@ test("text written with nothing to go on says so until a person writes it", asyn
 	expect(saved[0].copy.general).toMatchObject({ caption: "Ten seconds of rain on a tin roof.", by: "person" });
 });
 
+test("a video whose clip was over before its place in the template says so on its card, with the way out", async ({ page }) => {
+	const checked = (footageGaps: unknown) => ({ ...written({ title: "Rain", caption: "It rains." }), render_check: { timelineSec: 8, footageGaps } });
+	await show(page, [post("a", "unlisted", checked([{ fromSec: 3, toSec: 6 }])), post("b", "unlisted", checked(undefined))]);
+	const note = page.locator("[data-footage-gap]");
+	await openCard(page, "a");
+	await expect(note).toContainText("No footage at 3.0–6.0 s");
+	await expect(note).toContainText("set “Length & position” to “Source”");
+	await row(page, "a").getByRole("button", { name: "Close", exact: true }).click();
+	await openCard(page, "b");
+	await expect(page.getByLabel("Caption", { exact: true })).toHaveValue("It rains.");
+	await expect(note).toHaveCount(0);
+});
+
 test("the platform's Title field shows and edits the title that is posted", async ({ page }) => {
 	await show(page, [
 		post("a", "unlisted", written({ title: "Rain", caption: "It rains." }, { platforms: { youtube: { title: "Rain on a tin roof" } } })),
@@ -241,4 +284,65 @@ test("an Approve or Reject that is refused says why and leaves the window open",
 	await approve.click();
 	await expect(approve).toHaveCount(0);
 	expect(saved).toHaveLength(1);
+});
+
+test("Regenerate writes as the pipeline says: its tone for the platform, brand, claim strength and required text", async ({ page }) => {
+	keyWrites = "Rain on a tin roof for ten seconds.";
+	const clip = { ...written({ title: "Rain", caption: "It rains." }), transcript: "This is ten seconds of rain on a tin roof, and nothing else happens at all." };
+	await show(page, [post("a", "styled", clip)]);
+	await openCard(page, "a");
+	const caption = page.getByLabel("Caption", { exact: true });
+	await expect(caption).toHaveValue("It rains.");
+	// The card asks with the settings it was given: they arrive a moment after it opens.
+	await expect.poll(async () => {
+		asked = [];
+		await page.getByRole("button", { name: /Regenerate YouTube AI Copy/ }).click();
+		await expect.poll(() => asked.length).toBeGreaterThan(0);
+		await expect(page.getByRole("button", { name: /Regenerate YouTube AI Copy/ })).toBeEnabled();
+		return asked.join("\n");
+	}).toMatch(/Write in a witty tone[\s\S]*Brand: Northwind/);
+	expect(asked.join("\n")).toContain("claim strength 1 of 5");
+	await expect(caption).toHaveValue(/Rain on a tin roof for ten seconds\.[\s\S]*Paid partnership/);
+});
+
+const HELD = { status: 409, error: "The post could not be taken back.", code: "post_still_live", heldBy: "HighLevel" };
+
+test("a scheduled post that cannot be taken back is not deleted without a second yes", async ({ page }) => {
+	await show(page, [post("a", "unlisted", written({ title: "Rain", caption: "It rains." }))]);
+	const buttonIn = (name: string) => row(page, "a").getByRole("button", { name, exact: true });
+	refusal = HELD;
+	await buttonIn("Delete").first().click();
+	await buttonIn("Delete").last().click();
+	const said = row(page, "a").getByRole("alert");
+	await expect(said).toContainText("could not be taken back from HighLevel, so it may still go out");
+	expect(deleted).toEqual([]);
+
+	// Again, now that the service answers: an ordinary delete.
+	refusal = null;
+	await buttonIn("Try again").click();
+	await expect.poll(() => deleted).toEqual(["?id=a"]);
+	await expect(said).toHaveCount(0);
+
+	refusal = HELD;
+	await buttonIn("Delete").first().click();
+	await buttonIn("Delete").last().click();
+	await buttonIn("Delete anyway").click();
+	await expect.poll(() => deleted).toEqual(["?id=a", "?id=a&anyway=1"]);
+});
+
+test("Reject asks before it removes a clip whose post is still out there", async ({ page }) => {
+	await page.evaluate((item) => window.__upcomingReview.mountReview(item), { ...post("a", "unlisted", written({ title: "Rain", caption: "It rains." })), status: "reviewing" });
+	const reject = page.getByRole("button", { name: "Reject", exact: true });
+	refusal = HELD;
+	await reject.click();
+	const question = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+	await expect(question).toContainText("could not be taken back from HighLevel");
+	await question.getByRole("button", { name: "Cancel" }).click();
+	await expect(reject).toBeVisible();
+	expect(deleted).toEqual([]);
+
+	await reject.click();
+	await question.getByRole("button", { name: "Delete" }).click();
+	await expect(reject).toHaveCount(0);
+	expect(deleted).toEqual(["?id=a&anyway=1"]);
 });

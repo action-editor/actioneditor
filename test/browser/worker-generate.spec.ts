@@ -68,6 +68,10 @@ interface Site {
 	failSave?: number;
 	/** Reads that answer 500, by path. */
 	down?: string;
+	/** More pipelines of the same person, by id, each with its own settings. */
+	others?: Record<string, { name: string; settings: Site["settings"] }>;
+	/** How often the pipelines were read. */
+	reads?: number;
 }
 
 const TEMPLATE = {
@@ -103,8 +107,9 @@ function newSite(): Site {
 	};
 }
 
-async function openPage(page: Page, site: Site): Promise<void> {
+async function openPage(page: Page, site: Site, { empty = false } = {}): Promise<void> {
 	await gotoHarness(page);
+	if (empty) await page.evaluate(() => void Object.assign(window, { __noPipeline: true }));
 	await page.route(`${HARNESS_ORIGIN}/api/**`, async (route) => {
 		const request = route.request();
 		const url = new URL(request.url());
@@ -120,8 +125,10 @@ async function openPage(page: Page, site: Site): Promise<void> {
 				site.settings.bulkGenerate = next;
 				return json({ ok: true });
 			}
+			site.reads = (site.reads ?? 0) + 1;
+			const all = { "pipe-1": { name: "Mine", settings: site.settings }, ...site.others };
 			return json({
-				configs: [{ id: "pipe-1", name: "Mine", generation_settings: site.settings, source_kit: { selectedFiles: site.settings.selectedFiles } }],
+				configs: Object.entries(all).map(([id, { name, settings }]) => ({ id, name, generation_settings: settings, source_kit: { selectedFiles: settings.selectedFiles } })),
 			});
 		}
 		if (url.pathname === "/api/external-transcripts") {
@@ -143,7 +150,7 @@ async function openPage(page: Page, site: Site): Promise<void> {
 		return json({ error: "not here" }, 404);
 	});
 	await addSpecBundle(page, bundle);
-	await page.waitForFunction(() => (window as unknown as { __ready: () => boolean }).__ready());
+	if (!empty) await page.waitForFunction(() => (window as unknown as { __ready: () => boolean }).__ready());
 }
 
 type Answer = { result?: Record<string, unknown>; error?: string };
@@ -189,6 +196,39 @@ test("a source selected and a clip liked after the page opened are in the next r
 	expect(wrong.error).toContain("the chosen clip is not a liked clip on this pipeline's selected files");
 	expect(wrong.error).toContain("HighLevel:talk:5000-15000 (The opening)");
 	expect(site.queued).toHaveLength(2);
+});
+
+test("a page opened for no pipeline opens the one a run is for, then another, and says when one is not there", async ({ page }) => {
+	const site = newSite();
+	const other = newSite();
+	for (const [s, title] of [[site, "Mine first"], [other, "Theirs first"]] as const) {
+		s.settings.selectedFiles = { talk };
+		s.ideas.talk = [{ start_sec: 5, end_sec: 15, title, liked: true }];
+	}
+	site.others = { "pipe-2": { name: "Second", settings: other.settings } };
+	await openPage(page, site, { empty: true });
+	const open = (id: string) => page.evaluate((p) => (window as unknown as { __open: (p: string) => Promise<boolean> }).__open(p), id);
+	const run = (pipelineId: string) => call(page, "generate_videos_from_clips", { pipelineId });
+	expect((await run("pipe-1")).error).toBe("no handler for generate_videos_from_clips");
+	expect(site.reads ?? 0).toBe(0);
+	// The page is not loaded again for any of this: a mark on it stays.
+	await page.evaluate(() => void Object.assign(window, { __mark: "here" }));
+
+	expect(await open("pipe-1")).toBe(true);
+	expect((await run("pipe-1")).result).toMatchObject({ ok: true, count: 1 });
+	expect(await open("pipe-2")).toBe(true);
+	expect((await run("pipe-2")).result).toMatchObject({ ok: true, count: 1 });
+	expect(site.created.map((c) => c.name)).toEqual(["Mine — Mine first — 9:16", "Second — Mine first — 9:16"]);
+	expect((await run("pipe-1")).error).toContain("A different pipeline's Generate tab is targeted");
+
+	// One that was deleted, and one that could not be read: the next still opens.
+	expect(await open("gone")).toBe(false);
+	site.down = "/api/pipeline-configs";
+	expect(await open("pipe-1")).toBe(false);
+	site.down = undefined;
+	expect(await open("pipe-1")).toBe(true);
+	expect((await run("pipe-1")).result).toMatchObject({ ok: true, count: 1 });
+	expect(await page.evaluate(() => (window as unknown as { __mark?: string }).__mark)).toBe("here");
 });
 
 test("a run whose clips cannot be read makes nothing and says so; one that needs none goes on", async ({ page }) => {

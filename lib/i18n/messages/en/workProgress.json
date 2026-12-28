@@ -134,6 +134,7 @@
 		"gpu_image": "Generate image on your GPU"
 	},
 	"errors": {
-		"queueItemNotFound": "Queue item not found"
+		"queueItemNotFound": "Queue item not found",
+		"nothingCanWrite": "Nothing that can write this is on. Open Action Editor in a browser tab on a computer, with your AI key or a writing model loaded there, or connect a machine of your own (Settings → My GPU), and run it again."
 	}
 }

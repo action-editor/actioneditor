@@ -563,7 +563,7 @@ export const editorEditingTools: ToolDef[] = [
 	{
 		name: "editor_set_crop",
 		description:
-			"Crop a clip, or reframe it automatically. Pass x/y/width/height as fractions of the SOURCE frame (0,0 is the top-left; x+width and y+height must each be <= 1) — note this differs from editor_set_props, where x/y are a centre point. Pass reset: true to remove the crop. Pass autoReframe: true to analyse the clip for faces and generate animated crop keyframes that follow the subject into a new aspect ratio, which also resizes the project canvas to match — that path decodes the video and is SLOW, so it may return { status: 'running', jobId } to poll with mcp_job_status. It needs a video clip with loaded media. Its result includes `jittery`/`jitterScore`; if the track is jittery, retry with a higher `smoothing`. For crop that changes over time by hand, use editor_set_keyframes with crop.x/crop.y/crop.width/crop.height. Returns { ok, clipId, crop } or { ok, clipId, autoReframe, ratio, keyframeCount, jittery }.",
+			"Crop a clip, or reframe it automatically. Pass x/y/width/height as fractions of the SOURCE frame (0,0 is the top-left; x+width and y+height must each be <= 1; one left out stays as it is) — note this differs from editor_set_props, where x/y are a centre point. Pass reset: true to remove the crop. Pass autoReframe: true to analyse the clip for faces and generate animated crop keyframes that follow the subject into a new aspect ratio, which also resizes the project canvas to match — that path decodes the video and is SLOW, so it may return { status: 'running', jobId } to poll with mcp_job_status. It needs a video clip with loaded media. Its result includes `jittery`/`jitterScore`; if the track is jittery, retry with a higher `smoothing`. For crop that changes over time by hand, use editor_set_keyframes with crop.x/crop.y/crop.width/crop.height. Returns { ok, clipId, crop } or { ok, clipId, autoReframe, ratio, keyframeCount, jittery }.",
 		runtime: "browser",
 		longRunning: true,
 		inputSchema: {
@@ -573,22 +573,18 @@ export const editorEditingTools: ToolDef[] = [
 				x: {
 					type: "number",
 					description: "Left edge, 0..1 of the source frame.",
-					default: 0,
 				},
 				y: {
 					type: "number",
 					description: "Top edge, 0..1 of the source frame.",
-					default: 0,
 				},
 				width: {
 					type: "number",
 					description: "Width, 0..1 of the source frame.",
-					default: 1,
 				},
 				height: {
 					type: "number",
 					description: "Height, 0..1 of the source frame.",
-					default: 1,
 				},
 				reset: { type: "boolean", description: "Remove the crop entirely." },
 				fillMode: {

@@ -545,8 +545,7 @@ export const editorAudioMotionTools: ToolDef[] = [
 				offsetX: {
 					type: "number",
 					description:
-						"attach: canvas pixels to the right of the object's centre, e.g. to sit a label beside it.",
-					default: 0,
+						"attach: canvas pixels right of the object's centre, for a label beside it. Alone, offsetY stays.",
 				},
 				offsetY: {
 					type: "number",

@@ -29,7 +29,7 @@ test.beforeAll(async () => {
 const LONG = `${HARNESS_ORIGIN}/rows/long.webm`;
 const SHORT = `${HARNESS_ORIGIN}/rows/short.webm`;
 
-async function stage(page: Page) {
+async function stage(page: Page, length: "source" | "fixed" = "source", nothingAfter = false) {
 	await gotoHarness(page);
 	await addSpecBundle(page, bundle);
 	await expect.poll(() => page.evaluate(() => typeof window.__rowPreview?.row)).toBe("function");
@@ -37,7 +37,7 @@ async function stage(page: Page) {
 		const body = Buffer.from(await page.evaluate((s) => window.__rowPreview.clipBytes(s), seconds));
 		await page.route(url, (route) => route.fulfill({ status: 200, contentType: "video/webm", headers: { "access-control-allow-origin": "*" }, body }));
 	}
-	await page.evaluate(() => window.__rowPreview.template());
+	await page.evaluate(([len, alone]) => window.__rowPreview.template(len, alone), [length, nothingAfter] as const);
 	return {
 		layout: () => page.evaluate(() => window.__rowPreview.layout()),
 		row: (url: string | null) => page.evaluate((u) => window.__rowPreview.row(u), url),
@@ -65,4 +65,29 @@ test("a clip moved while a row is shown stays where it was put", async ({ page }
 	await editor.row(LONG);
 	await page.evaluate(() => window.__rowPreview.moveTitle(0.5));
 	expect(await editor.row(null)).toEqual({ ...AUTHORED, title: [0.5, 1] });
+});
+
+test("a clip shorter than its place in the template ends the video with it, when nothing goes on after it", async ({ page }) => {
+	const editor = await stage(page, "fixed", true);
+	const authored = { ...AUTHORED, mark: [null, null], card: [null, null], seconds: 4 };
+	expect(await editor.layout()).toEqual(authored);
+	expect(await editor.row(SHORT)).toEqual({ ...authored, footage: [0, 2, 0], seconds: 2 });
+	expect(await editor.row(LONG), "a longer one is cut to its place").toEqual({ ...authored, footage: [0, 4, 0] });
+	expect(await editor.row(null)).toEqual(authored);
+});
+
+test("with a card after it the video keeps its length", async ({ page }) => {
+	const editor = await stage(page, "fixed");
+	expect(await editor.row(SHORT)).toEqual({ ...AUTHORED, footage: [0, 4, 0] });
+});
+
+test("a clip played faster lasts as long as its file does at that speed", async ({ page }) => {
+	const editor = await stage(page);
+	await page.evaluate(() => window.__rowPreview.speed(2));
+	const footage = () => page.evaluate(() => window.__rowPreview.footage());
+	expect(await footage()).toEqual([0, 2, 2, 6]);
+	await editor.row(LONG);
+	expect(await footage()).toEqual([0, 3, 0, 6]);
+	await editor.row(null);
+	expect(await footage(), "and plays all of the template's own part again").toEqual([0, 2, 2, 6]);
 });

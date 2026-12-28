@@ -111,6 +111,61 @@ test("a template saved on this device is listed newest first and read back whole
 	expect(await page.evaluate(() => localStorage.getItem("ec.guest.projects"))).toContain("local_two");
 });
 
+type Switcher = {
+	mountProjectSwitcher: (mode: string, copies: Array<{ id: string; name: string }>, refuses?: boolean) => Promise<void>;
+	opened: () => { templates: string[]; project: string };
+	writeLocalTemplate: (t: { id: string; name: string; edit: object }) => Promise<unknown>;
+};
+
+test("Recent Templates opens a saved project itself, and puts back the auto-save's copy of one saved nowhere else", async ({ page }) => {
+	await load(page);
+	const guest = <T>(run: (g: Switcher) => T) => page.evaluate(`(${run})(window.__guest)`) as Promise<Awaited<T>>;
+	await guest((g) => g.writeLocalTemplate({ id: "local_saved", name: "Saved one", edit: { timeline: { tracks: [] } } }));
+	await guest((g) =>
+		g.mountProjectSwitcher("guest", [
+			{ id: "local_saved", name: "Saved one" },
+			{ id: "local_unsaved", name: "Never saved" },
+			{ id: "1b4e28ba-2fa1-11d2-883f-0016d3cca427", name: "Of an account" },
+		]),
+	);
+	const recent = async (name: string) => {
+		await page.getByRole("button", { name: "The one open", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Never saved" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Of an account" })).toHaveCount(0);
+		await page.getByRole("button", { name }).click();
+		await expect(page.getByText("Recent Templates")).toHaveCount(0);
+	};
+	// The host opens it, which saves what is open first, and saves this one to itself from then on.
+	await recent("Saved one");
+	expect(await guest((g) => g.opened())).toEqual({ templates: ["local_saved"], project: "The one open" });
+	await recent("Never saved");
+	expect(await guest((g) => g.opened())).toEqual({ templates: ["local_saved"], project: "Never saved" });
+});
+
+test("an account's recent template that cannot be opened says so, and leaves the open one alone", async ({ page }) => {
+	await load(page);
+	const guest = <T>(run: (g: Switcher) => T) => page.evaluate(`(${run})(window.__guest)`) as Promise<Awaited<T>>;
+	await guest((g) => g.mountProjectSwitcher("account", [{ id: "1b4e28ba-2fa1-11d2-883f-0016d3cca427", name: "Deleted since" }], true));
+	await page.getByRole("button", { name: "The one open", exact: true }).click();
+	await page.getByRole("button", { name: "Deleted since" }).click();
+	await expect(page.getByText("This template could not be opened.")).toBeVisible();
+	expect(await guest((g) => g.opened())).toEqual({ templates: [], project: "The one open" });
+});
+
+test("a template opened from the account's list leaves the menu ready for the next one", async ({ page }) => {
+	await load(page);
+	const guest = <T>(run: (g: Switcher) => T) => page.evaluate(`(${run})(window.__guest)`) as Promise<Awaited<T>>;
+	await guest((g) => g.mountProjectSwitcher("account", []));
+	// It opens in this same page, so nothing but the menu itself takes its buttons out of the loading state.
+	for (const name of ["First of the account", "Second of the account"]) {
+		await page.getByRole("button", { name: "The one open", exact: true }).click();
+		await page.getByRole("button", { name: /^Open Another Template/ }).click();
+		await page.getByRole("button", { name, exact: true }).click();
+		await expect(page.getByText("Current Template")).toHaveCount(0);
+	}
+	expect((await guest((g) => g.opened())).templates).toEqual(["tpl-first", "tpl-second"]);
+});
+
 test("the fetch guard answers the API with a guest 401, lets /api/guest/ through, and can be removed", async ({ page }) => {
 	await load(page);
 	await page.route(`${HARNESS_ORIGIN}/api/**`, (route) =>

@@ -25,6 +25,7 @@ import { guestSignInHref } from "@/lib/editor/session";
 import { currentSendRoute, sendPostToAccount } from "../services/send-post-to-account";
 import { addLocalScheduled } from "../services/local-scheduled-work";
 import { SEND_POST_KIND } from "../services/local-scheduled-runners";
+import { FootageGapNotice } from "./generate/FootageGapNotice";
 import { RunLater } from "./RunLater";
 import { OwnHighLevelPitch } from "./OwnHighLevelPitch";
 import {
@@ -177,6 +178,7 @@ function PostCard({ post, sendTarget }: { post: LocalPost; sendTarget: SendTarge
 					/>
 				</div>
 			</div>
+			<FootageGapNotice gaps={post.footageGaps} />
 			<div className="flex flex-wrap items-center gap-1.5 text-10px">
 				<span className="text-text-muted mr-auto">
 					{[post.ratioId, post.durationSec ? `${Math.round(post.durationSec)}s` : null, new Date(post.createdAt).toLocaleString(locale)]

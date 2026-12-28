@@ -17,7 +17,7 @@
 import { type AccountRouteField, newestAccountField } from "@/lib/browser-ai/account-route-fields";
 import { entitlementsEnforced, hasFeatureFor } from "@/lib/plan/entitlements-read";
 import { fleetHasComfyFeature } from "@/lib/fleet/features";
-import { loadMachines } from "@/lib/fleet/registry";
+import { loadMachinesFor } from "@/lib/fleet/registry";
 import { QC_QUICK_ARG } from "@/lib/render/qc";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { parseIndexPreference } from "./index-route";
@@ -138,7 +138,7 @@ export async function tabVisionArgs(supabase: ServiceClient, input: TabVisionInp
 		(typeof args.__instanceId === "string" && args.__instanceId.trim() !== "");
 	const [devices, machines, preference, free] = await Promise.all([
 		onlineDeviceCapabilities(supabase, input.userId),
-		loadMachines(supabase),
+		loadMachinesFor(supabase, input.userId),
 		browserAiPreferenceField(supabase, input.userId, "understandInBrowser"),
 		lacksCloudCompute(input.userId, args),
 	]);

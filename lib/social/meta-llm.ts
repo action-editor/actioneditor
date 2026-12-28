@@ -810,12 +810,11 @@ function groundText(options: GenerateSocialMetaOptions): string {
 	return `${options.transcript ?? ""}\n${options.clipTitle ?? ""}\n${options.visual ?? ""}`;
 }
 
-function hashtagCountFor(options: GenerateSocialMetaOptions, platform: string): number {
-	return (
-		options.aiSettings?.hashtagCount ??
-		options.aiSettings?.platformOverrides?.[platform]?.hashtagCount ??
-		10
-	);
+/** The count the prompt asked for: the account's own, else the platform's, else the pipeline's. */
+function hashtagCountFor(options: GenerateSocialMetaOptions, platform: string, accountId?: string): number {
+	const ai = options.aiSettings;
+	const account = accountId ? ai?.accountOverrides?.find((o) => o.accountId === accountId) : undefined;
+	return account?.hashtagCount ?? ai?.platformOverrides?.[platform]?.hashtagCount ?? ai?.hashtagCount ?? 10;
 }
 
 /**
@@ -831,6 +830,8 @@ function finishTextField(
 	accountId?: string,
 ): string {
 	const rules = options.requiredTextRules ?? [];
+	// Nothing was written: the required text alone is not a caption. It goes on the text this place shows instead.
+	if (!value.trim() && replacementFor(rules, field, platform, accountId) === null) return "";
 	const platformRules = rules.filter((r) => ruleMatchesTarget(r, platform, accountId));
 	const platformRuleTexts = platformRules.map((r) => r.text);
 	let out = value;
@@ -850,7 +851,7 @@ function finishTags(
 	accountId?: string,
 ): string[] {
 	const rules = options.requiredTextRules ?? [];
-	const max = hashtagCountFor(options, platform);
+	const max = hashtagCountFor(options, platform, accountId);
 	let tags = sanitizeGeneratedTags(parseTags(raw), {
 		title: options.clipTitle,
 		ground: `${options.transcript ?? ""} ${options.visual ?? ""}`,
@@ -895,6 +896,8 @@ export async function regenerateField(
 	options: GenerateSocialMetaOptions,
 	platform: string,
 	field: GeneratableField,
+	/** Written for this account alone: its own tone and required text count. */
+	accountId?: string,
 ): Promise<string> {
 	console.log(`[SocialMetaLLM] Regenerating ${platform}.${field}…`);
 
@@ -908,7 +911,7 @@ export async function regenerateField(
 		}
 	}
 	try {
-		return await regenerateFieldWith(options, platform, field);
+		return await regenerateFieldWith(options, platform, field, accountId);
 	} finally {
 		lease?.release();
 	}
@@ -918,24 +921,25 @@ async function regenerateFieldWith(
 	rawOptions: GenerateSocialMetaOptions,
 	platform: string,
 	field: GeneratableField,
+	accountId?: string,
 ): Promise<string> {
 	const options = prepareOptions(rawOptions);
 	const rules = options.requiredTextRules ?? [];
 	// Check for "replace" mode rules first — skip AI entirely if found
-	if (replacementFor(rules, field, platform)) {
+	if (replacementFor(rules, field, platform, accountId)) {
 		return field === "tags"
-			? applyRulesToTags([], platform, rules).join(", ")
-			: applyRulesToTextField("", field, platform, rules);
+			? applyRulesToTags([], platform, rules, accountId).join(", ")
+			: applyRulesToTextField("", field, platform, rules, accountId);
 	}
 
 	const raw = applyAgentCtaToField(
 		field,
-		await generateFieldRaw(field, platform, options.transcript, options.clipTitle, options.aiSettings, options.requiredTextRules, undefined, undefined, options.brandCopy, options.agentCta, options.visual, extrasFor(options)),
+		await generateFieldRaw(field, platform, options.transcript, options.clipTitle, options.aiSettings, options.requiredTextRules, accountId, undefined, options.brandCopy, options.agentCta, options.visual, extrasFor(options)),
 		options.agentCta,
-		{ includeCTA: resolveIncludeCta(options.aiSettings, platform) },
+		{ includeCTA: resolveIncludeCta(options.aiSettings, platform, accountId) },
 	);
-	if (field === "tags") return finishTags(platform, raw, options).join(", ");
-	return finishTextField(field, platform, raw, options);
+	if (field === "tags") return finishTags(platform, raw, options, accountId).join(", ");
+	return finishTextField(field, platform, raw, options, accountId);
 }
 
 /**
@@ -1149,6 +1153,8 @@ async function generateSocialMetaWith(rawOptions: GenerateSocialMetaRunOptions):
 export async function regeneratePlatformMeta(
 	options: GenerateSocialMetaOptions,
 	platform: string,
+	/** Written for this account alone: its own tone and required text count. */
+	accountId?: string,
 ): Promise<{ meta: PlatformMeta; settings: PlatformSettings } | null> {
 	await requireBrowserSocialModel();
 	let lease: LlmLease | null = null;
@@ -1161,7 +1167,7 @@ export async function regeneratePlatformMeta(
 	}
 
 	try {
-		const meta = await generatePlatformFields(options, platform);
+		const meta = await generatePlatformFields(options, platform, undefined, accountId);
 		if (meta.title || meta.description || meta.tags.length > 0) {
 			const settings = buildPlatformSettingsFromMeta([meta]);
 			return { meta, settings };

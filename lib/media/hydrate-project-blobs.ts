@@ -15,6 +15,7 @@ import {
 } from "@/lib/bulk-generate/source-parts";
 import { isEagerlyFetchableMediaUrl } from "@/lib/editor/media-url";
 import { fetchMediaBlobShared } from "@/lib/media/blob-fetch";
+import { measureVideoSize, withVideoSize } from "@/lib/media/measure-video-size";
 
 export type HydrateMediaProgress = (msg: string) => void;
 
@@ -320,6 +321,7 @@ function patchBlob(
 	id: string,
 	url: string,
 	blob: Blob,
+	size: { width: number; height: number } | null = null,
 ): boolean {
 	const project = store.getState().project;
 	if (!project) return false;
@@ -327,7 +329,7 @@ function patchBlob(
 	const items = project.mediaLibrary.items.map((item) => {
 		if (item.id !== id || item.originalUrl !== url || item.blob) return item;
 		hit = true;
-		return { ...item, blob, isPlaceholder: false };
+		return withVideoSize({ ...item, blob, isPlaceholder: false }, size);
 	});
 	if (!hit) return false;
 	store.setState({
@@ -351,7 +353,7 @@ async function hydrateVideosInBackground(
 		if (!url) continue;
 		try {
 			const blob = await fetchMediaBlobShared(url);
-			patchBlob(store, item.id, url, blob);
+			patchBlob(store, item.id, url, blob, await measureVideoSize(blob));
 		} catch (err) {
 			console.warn(
 				`[hydrateProjectMediaForPreview] Background video download failed for ${item.id} (preview streams the URL):`,

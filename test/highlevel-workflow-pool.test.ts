@@ -729,22 +729,49 @@ test("uninstall: a pool Clore did not confirm closed keeps its connection, and u
 	assert.equal(tables.ghl_workflow_backends.length, 0, "forgotten once its machines are confirmed gone");
 });
 
-test("the page claim lets only the stamp's own machine take a workflow job", () => {
-	const route = readFileSync(new URL("../app/api/mcp/jobs/route.ts", import.meta.url), "utf8");
-	assert.match(
-		route,
-		/hasWorkflowMachineArg\(args\) &&\s*!machineInWorkflowTarget\(typeof body\.instanceId === "string" \? body\.instanceId\.trim\(\) : "", workflowMachineOf\(args, userId\)\)/,
-	);
-	// What that check answers for a pool's job, which carries no pin.
-	const args = workflowMachineArgs(POOL, BOB, NOW);
-	const mayClaim = (instanceId: string, a: unknown, user = BOB) => machineInWorkflowTarget(instanceId, workflowMachineOf(a, user, NOW));
-	assert.ok(mayClaim(`${POOL}-ab12`, args), "a page on a machine of the pool");
-	assert.ok(!mayClaim("clore-42", args), "a page on one of this site's boxes, open as the same user");
-	assert.ok(!mayClaim("", args), "the person's own tab");
-	assert.ok(!mayClaim(`${POOL}-ab12`, { ...args, __workflowMachine: { instance: POOL, user: BOB, exp: NOW + 1000, sig: "typed" } }), "a stamp that does not verify lets no page in");
+test("a page is listed, and may claim, what its machine may run: a workflow machine its own steps only, any other page none of them", async () => {
+	const { callRoute, restDatabase, TEST_SUPABASE_URL } = await import("./helpers/route-call");
+	Object.assign(process.env, { PUBLIC_SUPABASE_URL: TEST_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: "service-role", GHL_SHARED_SECRET: "workflow-pool-test-secret" });
+	const { BOX_PAGE_COOKIE, signBoxPageNote } = await import("../lib/auth/box-session");
+	const { SESSION_COOKIE, signSessionCookie } = await import("../lib/ghl/sso");
+	const { GET, POST } = await import("../app/api/mcp/jobs/route");
+	// A list also starts the upkeep pass when one is due, which fails a step whose pool it cannot find: have it over with.
+	const { runUpkeepSoon } = await import("../lib/fleet/upkeep");
+	restDatabase({});
+	runUpkeepSoon();
+	await new Promise((done) => setTimeout(done, 500));
+	const made = new Date(Date.now() - 5_000).toISOString();
+	const job = (id: string, args: Record<string, unknown>) => ({ id, user_id: BOB, tool: "template_render_video", status: "pending", args, created_at: made, updated_at: made, attempts: 0 });
+	const step = workflowMachineArgs(POOL, BOB) as Record<string, unknown>;
+	const jobs = () => [
+		job("own", { templateId: "t1" }),
+		job("step", { templateId: "t2", ...step }),
+		job("typed", { templateId: "t3", __workerOnly: true, __workflowMachine: { instance: POOL, user: BOB, exp: Date.now() + 60_000, sig: "typed" } }),
+	];
+	/** What a page is offered, and which of the three it gets when it asks for each all the same. */
+	const page = async (instanceId: string, note = instanceId) => {
+		const cookie = instanceId
+			? `${SESSION_COOKIE}=${signSessionCookie(BOB, { fromBox: true, lifetimeSeconds: 3600 })}; ${BOX_PAGE_COOKIE}=${signBoxPageNote({ userId: BOB, instanceId: note })}`
+			: `${SESSION_COOKIE}=${signSessionCookie(BOB)}`;
+		const as = { headers: { cookie } };
+		restDatabase({ mcp_jobs: jobs(), pipeline_configs: [] });
+		const listed = await callRoute(GET, `/api/mcp/jobs?worker=${instanceId ? 1 : 0}${instanceId ? `&instanceId=${instanceId}` : ""}`, as);
+		const taken: string[] = [];
+		for (const { id } of jobs()) {
+			restDatabase({ mcp_jobs: jobs(), pipeline_configs: [] });
+			const answer = await callRoute(POST, "/api/mcp/jobs", { ...as, method: "POST", body: { jobId: id, deviceId: "d1", worker: Boolean(instanceId), instanceId } });
+			if (answer.json.reason !== "workflow-machine" && answer.json.reason !== "worker-only") taken.push(id);
+		}
+		return [(listed.json.jobs as Array<{ id: string }>).map((j) => j.id), taken];
+	};
+	assert.deepEqual(await page(`${POOL}-ab12`), [["step"], ["step"]], "a machine of the pool");
+	assert.deepEqual(await page("clore-42"), [["own"], ["own"]], "one of this site's boxes, open as the same user");
+	assert.deepEqual(await page(""), [["own"], ["own"]], "the person's own tab");
+	assert.deepEqual(await page("clore-42", `${POOL}-ab12`), [["step"], ["step"]], "the session says which machine it is, not the page");
+	assert.deepEqual(await page(`${workflowPoolId("clore", "editor", "company", "co2")}-ab12`), [[], []], "another agency's");
 	// The page filters the same way before it asks (it cannot check the signature).
-	const page = readFileSync(new URL("../packages/actioneditor-editor/services/mcp-relay-client.ts", import.meta.url), "utf8");
-	assert.match(page, /if \(hasWorkflowMachineArg\(job\.args\)\) \{[\s\S]{0,260}if \(!machineInWorkflowTarget\(workerInstanceId\(\) \?\? "", target\)\) return false;/);
+	const client = readFileSync(new URL("../packages/actioneditor-editor/services/mcp-relay-client.ts", import.meta.url), "utf8");
+	assert.match(client, /if \(hasWorkflowMachineArg\(job\.args\)\) \{[\s\S]{0,260}if \(!machineInWorkflowTarget\(workerInstanceId\(\) \?\? "", target\)\) return false;/);
 });
 
 test("a pool's job is not expired by the plain hour, never resubmitted, and its retry is not held for the person's own machine", async () => {

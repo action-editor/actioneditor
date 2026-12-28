@@ -19,6 +19,7 @@ import type {
 	TalkingObjectExt,
 	VisemeKeyframe,
 } from "../editor/extensions";
+import type { FramedPresenter } from "@/packages/actioneditor-editor/editor/preview/avatar-layer-renderer";
 import type { FaceAnchors } from "./talking-object-render";
 
 /** Duration (s) implied by a viseme timeline (end of the last keyframe). */
@@ -90,7 +91,7 @@ export interface RebakeResult {
 
 /** Re-bake the avatar overlay from its ext block. */
 export async function rebakeAvatarFromExt(
-	ext: AvatarExt,
+	ext: AvatarExt & FramedPresenter,
 	opts: RebakeOptions = {},
 ): Promise<RebakeResult | null> {
 	if (!ext.visemes?.length) return null;
@@ -106,6 +107,7 @@ export async function rebakeAvatarFromExt(
 			height: opts.height,
 			fps: opts.fps,
 			background: opts.background ?? ext.background,
+			framing: ext.framing ?? "height",
 			signal: opts.signal,
 		});
 	} catch (err) {
@@ -116,7 +118,7 @@ export async function rebakeAvatarFromExt(
 
 /** Re-bake the talking-object overlay from its ext block. */
 export async function rebakeTalkingObjectFromExt(
-	ext: TalkingObjectExt,
+	ext: TalkingObjectExt & FramedPresenter,
 	opts: RebakeOptions = {},
 ): Promise<RebakeResult | null> {
 	if (!ext.visemes?.length) return null;
@@ -133,6 +135,7 @@ export async function rebakeTalkingObjectFromExt(
 				height: opts.height,
 				fps: opts.fps,
 				background,
+				framing: ext.framing ?? "height",
 				signal: opts.signal,
 			});
 			if (b) return b;

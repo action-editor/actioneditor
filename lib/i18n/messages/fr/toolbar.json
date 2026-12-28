@@ -98,7 +98,7 @@
 		"noRenderMachine": "Aucune machine de rendu n’est disponible pour le moment. Choisissez une taille marquée Génération plus rapide pour la rendre ici.",
 		"fetching": "Récupération de la vidéo terminée...",
 		"fileUnreadable": "Le rendu s’est terminé mais le fichier n’a pas pu être lu",
-		"reasonDowngraded": "l’encodeur de la machine de rendu a échoué à la plus grande taille, elle a donc été réduite",
+		"reasonDowngraded": "la plus grande taille était trop lourde pour la machine de rendu, elle a donc été réduite",
 		"reasonFrameRate": "une machine de rendu utilise la fréquence d’images du projet ({fps} i/s)",
 		"pickDestination": "Choisissez où l’enregistrer sous Envoyer vers",
 		"initializing": "Initialisation...",

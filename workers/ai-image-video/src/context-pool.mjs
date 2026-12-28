@@ -25,7 +25,7 @@ import { chromium } from "playwright";
 import { chmod, cp, mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { userIdFromAuthorizeUrl } from "./authorize-user.mjs";
-import { missedPingLimit, readActiveJobs } from "./page-active-jobs.mjs";
+import { missedPingLimit, readActiveJobs, readOpenPipeline } from "./page-active-jobs.mjs";
 import { exitRestartsBox } from "./own-cloud.mjs";
 import { withTimeout } from "./with-timeout.mjs";
 import { chromeIgnoreHttpsErrors } from "./box-guards.mjs";
@@ -632,7 +632,8 @@ export class ContextPool {
 	 * Open another pipeline in the person's ordinary page. Only that page loads again: the pages
 	 * holding their open edits stay. Closing the browser for it took an edit that lived in the
 	 * ordinary page with it (2026-12-26), and would put every other edit away for each video run.
-	 * A job on the page is finished first; one that outlasts `waitMs` ends in a 503.
+	 * A job on the page is finished first; one that outlasts `waitMs` ends in a 503. A page that has
+	 * opened that pipeline itself in the meantime (page-active-jobs.mjs) is left as it is.
 	 */
 	async _rebind(userId, entry, authorizeUrl, pipelineId, waitMs) {
 		const deadline = Date.now() + waitMs;
@@ -643,6 +644,10 @@ export class ContextPool {
 				throw err;
 			}
 			await new Promise((r) => setTimeout(r, config.admissionPollMs));
+		}
+		if ((await readOpenPipeline(entry.page)) === pipelineId) {
+			entry.pipelineId = pipelineId;
+			return entry;
 		}
 		console.log(`[ctx:${userId}] rebinding pipeline ${entry.pipelineId} → ${pipelineId}`);
 		poolEvent("rebind", { userId, from: entry.pipelineId ?? null, to: pipelineId, caller: callerChain() });

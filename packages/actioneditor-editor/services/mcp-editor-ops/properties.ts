@@ -78,12 +78,32 @@ function alignToPosition(
 	return out;
 }
 
+/** The clip itself: on the timeline for media, in its engine for text and graphics. */
+function clipOfKind(store: ProjectStore, clipId: string, kind: ClipKind) {
+	return kind === "media"
+		? store
+				.getState()
+				.project.timeline.tracks.flatMap((t) => t.clips)
+				.find((c) => c.id === clipId)
+		: findEngineClip(store, clipId);
+}
+
+/** A 0..1 place along one side of the canvas as this kind of clip stores it; `own` when the call names none. */
+function placeOr(own: number, value: unknown, kind: ClipKind, side: number): number {
+	if (typeof value !== "number") return own;
+	const at = clamp01(value, 0.5);
+	return isPixelSpace(kind) ? (at - 0.5) * side : at;
+}
+
 export async function editorSetProps(args: Record<string, unknown>) {
 	const store = await getStore();
 	const clipId = str(args.clipId);
 	if (!clipId) throw new Error("clipId is required");
 	const kind = classifyClip(store, clipId);
-	if (kind === "unknown") throw new Error("clip not found");
+	// What a call does not name stays as it is: x alone leaves y, scaleX alone leaves scaleY.
+	const clip = clipOfKind(store, clipId, kind);
+	if (!clip) throw new Error("clip not found");
+	const now: Transform = clip.transform;
 	const width = store.getState().project.settings.width;
 	const height = store.getState().project.settings.height;
 	const applied: string[] = [];
@@ -121,72 +141,43 @@ export async function editorSetProps(args: Record<string, unknown>) {
 			: { x: preset.position.x + 0.5, y: preset.position.y + 0.5 }
 		: undefined;
 
-	const hasX = typeof args.x === "number";
-	const hasY = typeof args.y === "number";
 	if (
-		hasX ||
-		hasY ||
+		typeof args.x === "number" ||
+		typeof args.y === "number" ||
 		alignPos.x !== undefined ||
 		alignPos.y !== undefined ||
 		presetPos
 	) {
-		const centerX = isPixelSpace(kind) ? 0 : 0.5;
-		const centerY = isPixelSpace(kind) ? 0 : 0.5;
-		const fallbackX = alignPos.x ?? presetPos?.x ?? centerX;
-		const fallbackY = alignPos.y ?? presetPos?.y ?? centerY;
-		if (isPixelSpace(kind)) {
-			patch.position = {
-				x: hasX ? (clamp01(args.x, 0.5) - 0.5) * width : fallbackX,
-				y: hasY ? (clamp01(args.y, 0.5) - 0.5) * height : fallbackY,
-			};
-		} else {
-			// text + svg/shape/sticker: normalized 0..1
-			patch.position = {
-				x: hasX ? clamp01(args.x, 0.5) : fallbackX,
-				y: hasY ? clamp01(args.y, 0.5) : fallbackY,
-			};
-		}
+		patch.position = {
+			x: placeOr(alignPos.x ?? presetPos?.x ?? now.position.x, args.x, kind, width),
+			y: placeOr(alignPos.y ?? presetPos?.y ?? now.position.y, args.y, kind, height),
+		};
 	}
-	if (
-		typeof args.scale === "number" ||
-		typeof args.scaleX === "number" ||
-		typeof args.scaleY === "number" ||
-		presetTransform
-	) {
-		if (kind === "svg") {
-			// SVG `scale` is a FRACTION OF CANVAS WIDTH (matches editor_add_svg),
-			// not a raw transform multiplier. Convert through the clip's viewBox so
-			// a given fraction yields the same on-screen size as add_svg. Dividing
-			// both axes by the viewBox WIDTH preserves aspect for the uniform case.
-			const vb = getSvgViewBox(store, clipId);
-			const fracX = num(
-				args.scaleX,
-				num(args.scale, presetTransform?.scale.x ?? 0.5),
-			);
-			const fracY = num(
-				args.scaleY,
-				num(args.scale, presetTransform?.scale.y ?? 0.5),
-			);
-			patch.scale = {
-				x: vb.w > 0 ? (fracX * width) / vb.w : fracX,
-				y: vb.w > 0 ? (fracY * width) / vb.w : fracY,
-			};
-		} else {
-			const fallback = kind === "text" ? 0.8 : 1;
-			// An explicit `scale` applies to both axes and beats the preset; scaleX/scaleY
-			// beat everything.
-			const baseX = num(args.scale, presetTransform?.scale.x ?? fallback);
-			const baseY = num(args.scale, presetTransform?.scale.y ?? fallback);
-			patch.scale = { x: num(args.scaleX, baseX), y: num(args.scaleY, baseY) };
-		}
+	// An explicit `scale` applies to both axes and beats the preset; scaleX/scaleY
+	// beat everything.
+	const asked = (axis: unknown, preset: number | undefined) =>
+		[axis, args.scale, preset].find((v): v is number => typeof v === "number");
+	const scaleX = asked(args.scaleX, presetTransform?.scale.x);
+	const scaleY = asked(args.scaleY, presetTransform?.scale.y);
+	if (scaleX !== undefined || scaleY !== undefined) {
+		// SVG `scale` is a FRACTION OF CANVAS WIDTH (matches editor_add_svg),
+		// not a raw transform multiplier. Convert through the clip's viewBox so
+		// a given fraction yields the same on-screen size as add_svg. Dividing
+		// both axes by the viewBox WIDTH preserves aspect for the uniform case.
+		const vbWidth = kind === "svg" ? getSvgViewBox(store, clipId).w : 0;
+		const stored = (v: number) => (vbWidth > 0 ? (v * width) / vbWidth : v);
+		patch.scale = {
+			x: scaleX === undefined ? now.scale.x : stored(scaleX),
+			y: scaleY === undefined ? now.scale.y : stored(scaleY),
+		};
 	}
 	if (typeof args.rotation === "number") patch.rotation = args.rotation;
 	if (typeof args.opacity === "number")
 		patch.opacity = clamp01(args.opacity, 1);
 	if (typeof args.anchorX === "number" || typeof args.anchorY === "number") {
 		patch.anchor = {
-			x: clamp01(args.anchorX, 0.5),
-			y: clamp01(args.anchorY, 0.5),
+			x: clamp01(args.anchorX, now.anchor?.x ?? 0.5),
+			y: clamp01(args.anchorY, now.anchor?.y ?? 0.5),
 		};
 	}
 	if (typeof args.fit === "string")
@@ -231,9 +222,9 @@ export async function editorSetProps(args: Record<string, unknown>) {
 		note(
 			"rotate3d",
 			store.getState().updateClipRotate3D(clipId, {
-				x: num(args.rotateX, 0),
-				y: num(args.rotateY, 0),
-				z: num(args.rotateZ, 0),
+				x: num(args.rotateX, now.rotate3d?.x ?? 0),
+				y: num(args.rotateY, now.rotate3d?.y ?? 0),
+				z: num(args.rotateZ, now.rotate3d?.z ?? 0),
 			}),
 		);
 		store.getState().updateClipTransformStyle(clipId, "preserve-3d");
@@ -252,11 +243,11 @@ export async function editorSetProps(args: Record<string, unknown>) {
 			...(typeof args.zoomScale === "number"
 				? { zoomScale: args.zoomScale }
 				: {}),
-			...(typeof args.focusX === "number" && typeof args.focusY === "number"
+			...(typeof args.focusX === "number" || typeof args.focusY === "number"
 				? {
 						focusPoint: {
-							x: clamp01(args.focusX, 0.5),
-							y: clamp01(args.focusY, 0.5),
+							x: clamp01(args.focusX, clip.emphasisAnimation?.focusPoint?.x ?? 0.5),
+							y: clamp01(args.focusY, clip.emphasisAnimation?.focusPoint?.y ?? 0.5),
 						},
 					}
 				: {}),
@@ -294,15 +285,9 @@ type RawKF = {
 function readClipKeyframes(
 	store: ProjectStore,
 	clipId: string,
-	kind: string,
+	kind: ClipKind,
 ): RawKF[] {
-	const clip =
-		kind === "media"
-			? store
-					.getState()
-					.project.timeline.tracks.flatMap((t) => t.clips)
-					.find((cl) => cl.id === clipId)
-			: findEngineClip(store, clipId);
+	const clip = clipOfKind(store, clipId, kind);
 	return ((clip as { keyframes?: RawKF[] } | undefined)?.keyframes ?? []) as RawKF[];
 }
 
@@ -571,7 +556,9 @@ export async function editorSetMotionPath(args: Record<string, unknown>) {
 	const height = store.getState().project.settings.height;
 	const easing = str(args.easing, "ease-in-out");
 
-	if (kind === "unknown") throw new Error(`No clip ${clipId}`);
+	const clip = clipOfKind(store, clipId, kind);
+	if (!clip) throw new Error(`No clip ${clipId}`);
+	const { position } = clip.transform;
 
 	const kfs: RawKF[] = [];
 	pts.forEach((pt, i) => {
@@ -579,22 +566,18 @@ export async function editorSetMotionPath(args: Record<string, unknown>) {
 			typeof pt.time === "number"
 				? pt.time
 				: (i / (pts.length - 1)) * timing.duration;
-		const nx = clamp01(pt.x, 0.5);
-		const ny = clamp01(pt.y, 0.5);
-		const vx = isPixelSpace(kind) ? (nx - 0.5) * width : nx;
-		const vy = isPixelSpace(kind) ? (ny - 0.5) * height : ny;
 		kfs.push({
 			id: `kf-mp-x-${i}`,
 			time: t,
 			property: "position.x",
-			value: vx,
+			value: placeOr(position.x, pt.x, kind, width),
 			easing,
 		});
 		kfs.push({
 			id: `kf-mp-y-${i}`,
 			time: t,
 			property: "position.y",
-			value: vy,
+			value: placeOr(position.y, pt.y, kind, height),
 			easing,
 		});
 	});

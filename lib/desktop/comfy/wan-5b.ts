@@ -16,7 +16,7 @@
  */
 import type { ComfyPlatform } from "./checklist";
 import type { ModelFile } from "./features";
-import { SCENE_PRESETS, WAN_NEG, WAN_SHIFT, wanI2vPrompt, wanQualitySteps, wanSize, wanT2vPrompt } from "./wan-builtin";
+import { WAN_NEG, WAN_SHIFT, wanI2vPrompt, wanQualitySteps, type WanShape, wanSceneSize, wanT2vPrompt } from "./wan-builtin";
 
 export const WAN_5B_WORKFLOW = "wan22_ti2v_5b_builtin";
 /** The ready kind a Mac on the 5B adds, so the account route and the interview know it is not the 14B. */
@@ -32,7 +32,6 @@ export const WAN_5B_FPS = 24;
 export const WAN_5B_MAX_FRAMES = 121;
 /** The 5B's latents are 16× smaller and its node steps by 32. */
 export const WAN_5B_MULTIPLE = 32;
-export const WAN_5B_MAX_SIDE = 832;
 export const WAN_5B_CFG = 5;
 export const WAN_5B_SAMPLER = "uni_pc";
 export const WAN_5B_SCHEDULER = "simple";
@@ -99,16 +98,12 @@ export interface Wan5bPlan {
 	seed: number;
 }
 
-export interface Wan5bRequest {
+/** The picture's size is there for Animate image and absent for Text to video. */
+export interface Wan5bRequest extends WanShape {
 	prompt?: string | null;
 	durationSec?: number | null;
 	quality?: string | null;
 	seed?: number | null;
-	/** The picture's size for Animate image; absent for Text to video. */
-	imageWidth?: number | null;
-	imageHeight?: number | null;
-	ratio?: string | null;
-	orientation?: string | null;
 }
 
 /** A 4n+1 count at 24 fps (the first frame plus the seconds'), at most 121: 5 s is the model's own 121. */
@@ -120,11 +115,12 @@ export function wan5bFrames(durationSec: number): number {
 export function planWan5b(req: Wan5bRequest, random: () => number = Math.random): Wan5bPlan {
 	const image = Number(req.imageWidth) > 0 && Number(req.imageHeight) > 0;
 	const duration = Math.min(5, Math.max(1, Number(req.durationSec) || 3));
-	const size = image ? wanSize(Number(req.imageWidth), Number(req.imageHeight), WAN_5B_MULTIPLE, WAN_5B_MAX_SIDE) : scenePreset(req);
+	const size = wanSceneSize(req);
 	return {
 		prompt: image ? wanI2vPrompt(req.prompt) : wanT2vPrompt(req.prompt),
 		negative: WAN_NEG,
-		...size,
+		width: snap5b(size.width),
+		height: snap5b(size.height),
 		frames: wan5bFrames(duration),
 		fps: WAN_5B_FPS,
 		steps: wanQualitySteps(req.quality),
@@ -133,13 +129,9 @@ export function planWan5b(req: Wan5bRequest, random: () => number = Math.random)
 	};
 }
 
-/** The 14B's scene presets (832×480, 480×832, 480×480) already step by 32. */
-function scenePreset(req: Wan5bRequest): { width: number; height: number } {
-	const r = String(req.ratio ?? "").trim();
-	const o = String(req.orientation ?? "").trim().toLowerCase();
-	if (r === "9:16" || o === "portrait" || o === "vertical") return { ...SCENE_PRESETS["9:16"] };
-	if (r === "1:1" || o === "square") return { ...SCENE_PRESETS["1:1"] };
-	return { ...SCENE_PRESETS["16:9"] };
+/** `_snap5b`: the 14B's size (wanSceneSize), stepped down to the 5B's 32s. */
+function snap5b(side: number): number {
+	return Math.max(WAN_5B_MULTIPLE, Math.floor(side / WAN_5B_MULTIPLE) * WAN_5B_MULTIPLE);
 }
 
 type GraphNode = { class_type: string; inputs: Record<string, unknown> };

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { IconButton } from "@actioneditor/ui";
 import { useTranslations } from "use-intl";
+import { useShallow } from "zustand/react/shallow";
 import { useCondenseLevel } from "../hooks/useCondenseLevel";
 import { useProjectStore } from "../stores/project-store";
 import { useTimelineStore } from "../stores/timeline-store";
@@ -66,10 +67,13 @@ import {
   readTrackVolume,
   ALPHA_MATTE_PACKING,
   type CanvasFit,
+  blendAlpha,
+  blendOperation,
   clipHonorsCanvasFit,
   drawnMediaBox,
   normalizeCanvasFit,
 } from "@actioneditor/core";
+import { OPENREEL_EXT_MERGE_KEY } from "@/lib/editor/extensions";
 import { onFontsSettled } from "@/lib/fonts/web-fonts";
 import { unpackAlphaMatteFrame } from "./preview/alpha-matte-frame";
 import { pluginClipKindName } from "../services/plugins/clip-kind-names";
@@ -79,6 +83,7 @@ import {
   isFrameSizedGraphic,
 } from "./preview/hit-boxes";
 import { useEngineStore } from "../stores/engine-store";
+import { EDIT_HISTORY_MERGE_KEY } from "../stores/history-persistence";
 import {
   type HandlePosition,
   type InteractionMode,
@@ -101,7 +106,6 @@ import {
   CropModeView,
   MaskDrawOverlay,
   MotionPathOverlay,
-  ParticleRenderer,
   LivePresenterLayer,
 } from "./preview/index";
 import { nativePlaybackKeepsRowOrder } from "./preview/playback-order";
@@ -321,7 +325,16 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     return titleEngine?.getAllTextClips() || [];
   }, [getTitleEngine, project.modifiedAt]);
 
-  const mergeEntries = useShotstackMetadataStore((s) => s.metadata.merge);
+  // Without the two the app writes itself with every save: taken for changed
+  // titles, a save while playing started the playback anew (a black picture, a
+  // gap in the sound).
+  const mergeEntries = useShotstackMetadataStore(
+    useShallow((s) =>
+      s.metadata.merge?.filter(
+        ({ find }) => find !== OPENREEL_EXT_MERGE_KEY && find !== EDIT_HISTORY_MERGE_KEY,
+      ),
+    ),
+  );
   const shotstackBackground = useShotstackMetadataStore((s) => s.metadata.background);
 
   useEffect(() => {
@@ -449,6 +462,14 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
         : "contain",
     [],
   );
+
+  // Media clips by id, for the blend that `drawMaskedFrame` draws them with.
+  const mediaClips = useMemo(
+    () => new Map(timelineTracks.flatMap((track) => track.clips.map((clip) => [clip.id, clip] as const))),
+    [timelineTracks],
+  );
+  const mediaClipsRef = useRef(mediaClips);
+  mediaClipsRef.current = mediaClips;
 
   // Keep a ref to timelineTracks for use in playback effect without causing re-runs
   const timelineTracksRef = useRef(timelineTracks);
@@ -657,9 +678,10 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
   }, [getMaskEngine, settings.width, settings.height]);
 
   /**
-   * Draws a clip frame, cut to the clip's masks when it has any. Masks are
-   * canvas-space, so they must apply after the transform; `drawClipWithMasks`
-   * only pays for isolation when masks exist.
+   * Draws a clip frame with the clip's blend, cut to its masks when it has any.
+   * Masks are canvas-space, so they must apply after the transform;
+   * `drawClipWithMasks` only pays for isolation when masks exist. The export's
+   * `drawClipFrame` draws the same way.
    */
   const drawMaskedFrame = useCallback(
     (
@@ -671,6 +693,9 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
       canvasHeight: number,
       time: number,
     ) => {
+      const clip = mediaClipsRef.current.get(clipId);
+      ctx.save();
+      ctx.globalCompositeOperation = blendOperation(clip?.blendMode);
       drawClipWithMasks(
         ctx,
         {
@@ -684,14 +709,19 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
           drawFrameWithTransform(
             drawCtx as CanvasRenderingContext2D,
             frame,
-            transform,
+            transform && {
+              ...transform,
+              opacity: (transform.opacity ?? 1) * blendAlpha(clip?.blendOpacity),
+            },
             canvasWidth,
             canvasHeight,
             canvasFitForClip(clipId, transform),
+            !!clip && getMediaItem(clip.mediaId)?.type === "video",
           ),
       );
+      ctx.restore();
     },
-    [canvasFitForClip, secondsIntoClip],
+    [canvasFitForClip, getMediaItem, secondsIntoClip],
   );
 
   /** True when a clip has masks, so a caller can pick a mask-aware draw path. */
@@ -787,21 +817,14 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     [commitMotionPath]
   );
 
-  const particleEngine = React.useMemo(() => getParticleEngine(), []);
-  const [particleUpdateTrigger, setParticleUpdateTrigger] = React.useState(
-    () => particleEngine.getChangeVersion()
+  // Moves on when a particle effect is added or changed, to draw the paused frame again.
+  const [particleVersion, setParticleVersion] = React.useState(() =>
+    getParticleEngine().getChangeVersion(),
   );
-
   React.useEffect(() => {
-    const unsubscribe = particleEngine.onEffectsChange(() => {
-      setParticleUpdateTrigger(particleEngine.getChangeVersion());
-    });
-    return unsubscribe;
-  }, [particleEngine]);
-
-  const particleEffects = React.useMemo(() => {
-    return particleEngine.getAllEffects();
-  }, [particleEngine, particleUpdateTrigger]);
+    const engine = getParticleEngine();
+    return engine.onEffectsChange(() => setParticleVersion(engine.getChangeVersion()));
+  }, []);
 
   // Calculate the actual end time for playback (where clips actually end)
   // This needs to recalculate whenever the timeline changes
@@ -942,23 +965,6 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
       }
     };
   }, []);
-
-  /**
-   * Handle canvas resize events
-   *
-   * Update preview at 60fps when dragging to resize
-   */
-  useEffect(() => {
-    if (rendererRef.current && canvasRef.current) {
-      const canvas = canvasRef.current;
-      if (
-        canvas.width !== settings.width ||
-        canvas.height !== settings.height
-      ) {
-        rendererRef.current.resize(settings.width, settings.height);
-      }
-    }
-  }, [settings.width, settings.height]);
 
   const rateRef = useRef(playbackRate);
   const startPositionRef = useRef(playheadPosition);
@@ -1679,8 +1685,6 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     getMediaItem,
     isDark,
     livePresenterRef,
-    offscreenCanvasRef,
-    offscreenCtxRef,
     placeTransitionSide,
     settings,
     shotstackBackground,
@@ -2155,6 +2159,7 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     renderFrameDirectly,
     renderFallbackFrame,
     project.modifiedAt,
+    particleVersion,
     isDark,
   ]);
 
@@ -3497,19 +3502,6 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
                 onPointRemove={handleMotionPathPointRemove}
                 onControlPointMove={handleMotionPathControlPointMove}
                 disabled={isPlaying}
-              />
-            </div>
-          )}
-
-          {/* Particle Effects Renderer */}
-          {particleEffects.length > 0 && (
-            <div className="absolute inset-0 pointer-events-none z-20">
-              <ParticleRenderer
-                effects={particleEffects}
-                width={settings.width}
-                height={settings.height}
-                currentTime={playheadPosition}
-                isPlaying={isPlaying}
               />
             </div>
           )}

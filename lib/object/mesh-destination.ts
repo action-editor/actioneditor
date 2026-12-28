@@ -17,7 +17,7 @@ import {
 	assertObjectAccess,
 	ObjectAccessError,
 } from "@/lib/object/access";
-import { mergeObjectMedia, splitObjectMedia } from "@/lib/object/models";
+import { filedModel, mergeObjectMedia, splitObjectMedia } from "@/lib/object/models";
 
 export type MeshDestination = {
 	objectId: string | null;
@@ -241,7 +241,7 @@ export async function attachMeshToObject(opts: {
 	objectId: string;
 	glbUrl: string;
 	sourcePhoto?: AvatarMediaRef | null;
-}): Promise<{ objectId: string; changed: boolean }> {
+}): Promise<{ objectId: string; changed: boolean; /** The model the object uses now. */ modelUrl: string | null }> {
 	const membership = await assertObjectAccess(
 		opts.supabase,
 		opts.objectId,
@@ -255,7 +255,7 @@ export async function attachMeshToObject(opts: {
 		sourcePhoto: opts.sourcePhoto,
 	});
 	if (!patch.changed) {
-		return { objectId: membership.objectId, changed: false };
+		return { objectId: membership.objectId, changed: false, modelUrl: patch.modelUrl };
 	}
 	const { error } = await opts.supabase
 		.from("user_objects")
@@ -266,7 +266,7 @@ export async function attachMeshToObject(opts: {
 		})
 		.eq("id", membership.objectId);
 	if (error) throw new ObjectAccessError(error.message, 500);
-	return { objectId: membership.objectId, changed: true };
+	return { objectId: membership.objectId, changed: true, modelUrl: patch.modelUrl };
 }
 
 function sourceImageFromArgs(args: Record<string, unknown>): string | null {
@@ -353,7 +353,7 @@ export async function attachGeneratedMeshFromJob(opts: {
 		name: objectId ? null : dest.name,
 		photoUrl: image,
 	});
-	await attachMeshToObject({
+	const filed = await attachMeshToObject({
 		supabase: opts.supabase,
 		userId: opts.userId,
 		objectId: ensured.objectId,
@@ -362,5 +362,5 @@ export async function attachGeneratedMeshFromJob(opts: {
 	});
 	raw.objectId = ensured.objectId;
 	raw.objectName = ensured.name;
-	return raw;
+	return Object.assign(raw, filedModel(ensured.objectId, glb, filed.modelUrl));
 }

@@ -17,6 +17,7 @@
  */
 
 import type { LocalPostCopy } from "@/lib/bulk-generate/local-post-copy";
+import type { FootageGap } from "@/lib/clip/timing";
 import type { DesktopLibrary, DesktopPost } from "@/lib/desktop/bridge";
 import { desktopLibrary } from "@/lib/desktop/library-client";
 
@@ -36,6 +37,8 @@ export interface LocalPost extends LocalPostCopy {
 	durationSec?: number;
 	width?: number;
 	height?: number;
+	/** Where the video has no footage, its clip being shorter than its place in the template; its card says so. */
+	footageGaps?: FootageGap[];
 	status: LocalPostStatus;
 	createdAt: number;
 	updatedAt: number;

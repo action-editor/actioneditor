@@ -9,7 +9,7 @@
  * job's public shape. The main process (desktop/src/comfy.ts) runs them.
  */
 import { seedAt } from "../../image/seed";
-import { STILL_FRAMES } from "../../../workers/gpu-panel/panel-host.mjs";
+import { STILL_FRAMES, VIDEO_FRAMES } from "../../../workers/gpu-panel/panel-host.mjs";
 
 /** The `/api/v1/info` machine name; the editor shows where a job ran from `ranOn`, not this. */
 export const LOCAL_MACHINE_NAME = "action-editor-desktop";
@@ -33,11 +33,14 @@ export interface CatalogKind {
 	fields: CatalogField[];
 }
 
-const frames = (STILL_FRAMES as readonly (readonly (string | number)[])[]).map(([ratio, width, height]) => ({
-	ratio: String(ratio),
-	width: Number(width),
-	height: Number(height),
-}));
+const framesOf = (list: readonly (readonly (string | number)[])[]) =>
+	list.map(([ratio, width, height]) => ({ ratio: String(ratio), width: Number(width), height: Number(height) }));
+const frames = framesOf(STILL_FRAMES);
+/**
+ * A clip's shape. The editor sends only the fields a kind lists, so a kind without this one never
+ * hears the shape a call asked for. None chosen: the clip keeps its picture's own shape.
+ */
+const clipShape: CatalogField = { name: "aspectRatio", type: "frame", label: "Aspect ratio", options: framesOf(VIDEO_FRAMES) };
 
 /** Each kind this computer can run, in the form the panel's catalog gives it (workers/gpu-panel/panel-host.mjs). */
 const KINDS: Record<string, CatalogKind> = {
@@ -73,6 +76,18 @@ const KINDS: Record<string, CatalogKind> = {
 			{ name: "endImage", type: "image", label: "End frame" },
 			{ name: "motionPrompt", type: "text", label: "Motion" },
 			{ name: "durationSec", type: "number", label: "Seconds", min: 1, max: 5 },
+			clipShape,
+		],
+	},
+	// The same nodes with no picture: a clip from its words (desktop/src/comfy.ts submitT2v).
+	t2v: {
+		kind: "t2v",
+		label: "Text to video",
+		output: "video",
+		fields: [
+			{ name: "motionPrompt", type: "text", label: "Prompt" },
+			{ name: "durationSec", type: "number", label: "Seconds", min: 1, max: 5 },
+			clipShape,
 		],
 	},
 	// Wan 2.2 S2V on ComfyUI's own nodes (lib/desktop/comfy/wan-s2v-builtin.ts): a still and its
@@ -86,6 +101,7 @@ const KINDS: Record<string, CatalogKind> = {
 			{ name: "image", type: "image", label: "Image" },
 			{ name: "audio", type: "audio", label: "Speech" },
 			{ name: "motionPrompt", type: "text", label: "Motion" },
+			clipShape,
 		],
 	},
 	talking_scene: {
@@ -96,6 +112,7 @@ const KINDS: Record<string, CatalogKind> = {
 			{ name: "image", type: "image", label: "Image" },
 			{ name: "audio", type: "audio", label: "Speech" },
 			{ name: "motionPrompt", type: "text", label: "Motion" },
+			clipShape,
 		],
 	},
 	// TripoSR through our pack's node (lib/desktop/comfy/triposr.ts); the GPU panel's product_mesh takes the same field.

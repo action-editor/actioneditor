@@ -99,7 +99,7 @@ A video that should be swapped per row is an ordinary media clip, not a planner 
 
 1. `editor_add_media { kind: "video", src: "<fallback-url>" }` — the authored clip is the fallback when a cell is blank.
 2. `editor_set_project { op: "bindMergeField", clipId, key: "CLIP_SRC" }`
-3. `editor_set_project { op: "setTiming", clipId, length: "source" }` — the composition grows to that row's footage. Without this, every row is trimmed to the authored duration.
+3. `editor_set_project { op: "setTiming", clipId, length: "source" }` — the composition grows to that row's footage. Without this, every row is trimmed to the authored duration, and a clip shorter than that ends early: the video ends with it when nothing else goes on, and otherwise keeps its length with a stretch that has no footage (`videos[].footageWarning` says where, and so does the review card).
 
 The row's clip plays from its first second, in the place the template has its own: titles over the footage stay over it, and what comes after the footage follows its new end.
 
@@ -319,6 +319,7 @@ queue_add_post { kind: "image" | "text" | "video", mediaUrl?, title?, caption?, 
 | Passed `mergeKey` to `bindMergeField` | The documented argument is `key`. `mergeKey` is accepted as an alias |
 | Bound `HOOK` on 9:16 and `HEADLINE` on 16:9 | Use the same key on every ratio template so one column fills both |
 | Footage slot stayed the authored length | `setTiming { length: "source" }` on the bound video clip, then re-save |
+| `videos[].footageWarning`: no footage at 3.0–6.0 s | The row's clip is shorter than its place in the template. Tell the user before the video is approved; `setTiming { length: "source" }` on the footage, re-save and run again, or choose a longer clip |
 | Wrote `slides` / `inputMode` / a clip-band | Those planner keys are rejected. Put the footage clip on the template and bind it |
 | A row rendered the authored text instead of its own | That cell is blank, or its column name doesn't match a bound key. Blank means "use the fallback" by design |
 | Media cell was a file name, not a URL or clip number | Cells are strings: an `https://` URL, a liked-clip id, `2` / `CLIP:2`, or leave blank for the fallback |

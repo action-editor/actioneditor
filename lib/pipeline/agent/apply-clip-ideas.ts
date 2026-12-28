@@ -2,6 +2,7 @@
  * Persist clip ideas as template groups on the server so Auto works with no tab.
  */
 
+import { mayEditPipeline } from "@/lib/pipeline/access";
 import {
 	addIdeaTemplateGroups,
 	type ClipIdeaForGroup,
@@ -213,7 +214,7 @@ export async function applyClipIdeasFromJob(opts: {
 }): Promise<{ applied: boolean; added: number; generateJobId?: string }> {
 	const pipelineId =
 		typeof opts.args.pipelineId === "string" ? opts.args.pipelineId : "";
-	if (!pipelineId) return { applied: false, added: 0 };
+	if (!pipelineId || !(await mayEditPipeline(opts.supabase, pipelineId, opts.userId))) return { applied: false, added: 0 };
 	const ideas = ideasFromClipJob(opts.args, opts.result);
 	const background = opts.args.__background === true;
 	const finishedFileId =

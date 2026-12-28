@@ -35,6 +35,9 @@ const RETRYABLE_PATTERNS: RegExp[] = [
 	// box Chrome): "Failed to execute 'mapAsync' on 'GPUBuffer': Buffer was
 	// unmapped before mapping was resolved."
 	/gpubuffer|mapasync/i,
+	// The tab's own model stood still, or its graphics chip was reset, and did so again after it was
+	// loaded anew (lib/llm/backends/answer-stall.ts): the device's trouble, not the request's.
+	/stopped answering on this device/i,
 	/\b(429|502|503|504)\b/, // transient HTTP
 	/econn(reset|refused)|socket hang ?up/i,
 ];

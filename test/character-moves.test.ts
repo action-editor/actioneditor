@@ -6,36 +6,14 @@
  * through the code the preview and the export draw with, and measure where the hands and feet are.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as THREE from "three";
 import { CYCLE_ACTIONS, SceneEngine } from "@actioneditor/core";
 import { buildExtensionsFromEngines, type ProjectLike, readExtensionsFromProject, writeExtensionsToProject } from "../lib/editor/ext-sync";
 import { CharacterInstance } from "../packages/actioneditor-editor/editor/preview/character-instance";
+import { CHARACTERS, withoutPictures } from "./helpers/character-file";
 
-const NAMES = ["rose", "robert", "olivia", "erika", "kate", "david", "chad", "astronaut"];
 const VERBS = ["idle", "walk", "run", "jog", "wave", "raiseHand", "lowerHand", "talk", "sit", "stand", "lie", "eat", "lift"];
-
-/** The file without its pictures, which need a browser to decode. */
-function withoutPictures(name: string, change?: (json: Record<string, unknown>) => void): ArrayBuffer {
-	const file = readFileSync(`public/avatars/${name}.vrm`);
-	const jsonLength = file.readUInt32LE(12);
-	const json = JSON.parse(file.subarray(20, 20 + jsonLength).toString("utf8"));
-	for (const key of ["images", "textures", "samplers"]) delete json[key];
-	json.materials = json.materials.map((m: { name?: string }) => ({ name: m.name }));
-	for (const m of json.extensions.VRM.materialProperties ?? []) m.textureProperties = {};
-	delete json.extensions.VRM.meta?.texture;
-	change?.(json);
-	let text = JSON.stringify(json);
-	while (Buffer.byteLength(text) % 4) text += " ";
-	const chunk = Buffer.from(text, "utf8");
-	const head = Buffer.alloc(20);
-	file.copy(head, 0, 0, 20);
-	head.writeUInt32LE(20 + chunk.length + (file.length - 20 - jsonLength), 8);
-	head.writeUInt32LE(chunk.length, 12);
-	const out = Buffer.concat([head, chunk, file.subarray(20 + jsonLength)]);
-	return out.buffer.slice(out.byteOffset, out.byteOffset + out.length) as ArrayBuffer;
-}
 
 type Bones = Record<string, THREE.Vector3>;
 
@@ -53,7 +31,7 @@ function bones(character: CharacterInstance, pose?: () => void): Bones {
 }
 
 test("every ready-made character stands, waves and talks, facing the camera", async () => {
-	for (const name of NAMES) {
+	for (const name of CHARACTERS) {
 		const c = await CharacterInstance.load(`${name}.vrm`, withoutPictures(name), { facesFront: true });
 		assert.deepEqual([...c.rigging.actions].sort(), [...VERBS].sort(), `${name} can do every verb`);
 		assert.deepEqual(c.rigging.clipNames, [], "and its file still says it has no clip of its own");

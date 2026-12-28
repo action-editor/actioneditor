@@ -134,6 +134,7 @@
 		"gpu_image": "Genera immagine sulla tua GPU"
 	},
 	"errors": {
-		"queueItemNotFound": "Elemento della coda non trovato"
+		"queueItemNotFound": "Elemento della coda non trovato",
+		"nothingCanWrite": "Non c’è nulla di acceso che possa scriverlo. Apri Action Editor in una scheda del browser su un computer, con la tua chiave IA o un modello di scrittura caricato, oppure collega una tua macchina (Impostazioni → La mia GPU), e rilancialo."
 	}
 }

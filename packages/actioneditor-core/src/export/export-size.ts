@@ -202,11 +202,17 @@ export const LONG_VIDEO_SECONDS = 120;
 /** The long-timeline rule, as tool results and the dialog state it. */
 export const LONG_VIDEO_CAP_REASON = "videos over 2 minutes export at up to 1080p30";
 
-/** ProRes is offered by some presets but always encoded as H.264 in an MP4. */
-export const PRORES_CAP_REASON = "ProRes is written as H.264 MP4";
+/** No browser encodes ProRes: settings that name it (saved ones, a preset pack's) are written as H.264. */
+export const PRORES_CAP_REASON = "ProRes is written as H.264";
 
 function memoryCodecReason(codec: string): string {
   return `${codec.toUpperCase()} encodes at up to 1080p`;
+}
+
+/** Why a file has another codec than the one asked for, as settings name them ("h265"). */
+export function codecCapReason(asked: string, written: string): string {
+  const name = (codec: string) => codec.toUpperCase().replace(/^H(\d)/, "H.$1");
+  return `this browser cannot encode ${name(asked)}, so the video is ${name(written)}`;
 }
 
 export interface VideoExportCaps {

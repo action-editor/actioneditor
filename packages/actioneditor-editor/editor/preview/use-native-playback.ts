@@ -35,9 +35,13 @@ import {
   applyEmphasisAnimation,
 } from "./canvas-renderers";
 import type { LivePresenterLayer } from "./live-presenter-layer";
+import { drawPreviewParticles } from "./preview-particles";
 
 /** Playback writes the playhead to the store at most this often (ms), to keep React re-renders down. */
 export const PLAYHEAD_UPDATE_THROTTLE_MS = 16;
+
+/** How long (ms) the last picture stays when a clip's video has none yet. */
+const HOLD_PICTURE_MS = 500;
 
 export interface NativeVideoPlaybackDeps {
   actualEndTime: number;
@@ -120,6 +124,8 @@ export function useStartNativeVideoPlayback({
       }>,
       startPosition: number,
       onEnd: () => void,
+      /** Whether playback still goes on: it can be stopped, or started anew, while this gets ready. */
+      isWanted: () => boolean,
     ): Promise<() => void> => {
       const canvas = canvasRef.current;
       if (!canvas || clips.length === 0) {
@@ -203,6 +209,25 @@ export function useStartNativeVideoPlayback({
       }
       if (seekPromises.length > 0) await Promise.all(seekPromises);
 
+      /** Lets go of the videos and pictures. */
+      const release = () => {
+        for (const [, { video, url }] of videoCache) {
+          video.pause();
+          video.src = "";
+          URL.revokeObjectURL(url);
+        }
+        videoCache.clear();
+
+        for (const [, bitmap] of imageBitmapCache) {
+          bitmap.close();
+        }
+        imageBitmapCache.clear();
+      };
+      if (!isWanted()) {
+        release();
+        return release;
+      }
+
       const masterClock = getMasterClock();
       masterClock.setDuration(actualEndTime);
       masterClock.seek(startPosition);
@@ -230,6 +255,11 @@ export function useStartNativeVideoPlayback({
       await audioGraph.resume();
       audioGraph.seekTo(startPosition);
       await masterClock.play();
+      if (!isWanted()) {
+        masterClock.pause();
+        release();
+        return release;
+      }
       audioGraph.startScheduler(() => {
         const tracksWithAudio = timelineTracks.filter(
           (t) => (t.type === "audio" || t.type === "video") && !t.hidden,
@@ -289,6 +319,19 @@ export function useStartNativeVideoPlayback({
         }
         return null;
       };
+
+      /** On to the next frame, with the canvas as it is now. */
+      const nextFrame = (playhead: number) => {
+        const now = performance.now();
+        if (now - lastPlayheadUpdateRef.current >= PLAYHEAD_UPDATE_THROTTLE_MS) {
+          lastPlayheadUpdateRef.current = now;
+          setPlayheadPosition(playhead);
+        }
+        rafId = requestAnimationFrame(() => {
+          drawFrame();
+        });
+      };
+      let pictureAt = performance.now();
 
       const drawFrame = async () => {
         if (!isActive || !nativePlaybackActiveRef.current) return;
@@ -375,6 +418,8 @@ export function useStartNativeVideoPlayback({
             );
           }
 
+          drawPreviewParticles(ctx, currentPlayhead, canvas.width, canvas.height);
+
           const activeSubtitlesNoVideo = getActiveSubtitles(
             allSubtitles,
             currentPlayhead,
@@ -389,12 +434,7 @@ export function useStartNativeVideoPlayback({
             );
           }
 
-          const nowNoClip = performance.now();
-          if (nowNoClip - lastPlayheadUpdateRef.current >= PLAYHEAD_UPDATE_THROTTLE_MS) {
-            lastPlayheadUpdateRef.current = nowNoClip;
-            setPlayheadPosition(currentPlayhead);
-          }
-          rafId = requestAnimationFrame(() => { drawFrame(); });
+          nextFrame(currentPlayhead);
           return;
         }
 
@@ -402,12 +442,7 @@ export function useStartNativeVideoPlayback({
         const cached = videoCache.get(clip.mediaId);
 
         if (!cached) {
-          const nowNoCached = performance.now();
-          if (nowNoCached - lastPlayheadUpdateRef.current >= PLAYHEAD_UPDATE_THROTTLE_MS) {
-            lastPlayheadUpdateRef.current = nowNoCached;
-            setPlayheadPosition(currentPlayhead);
-          }
-          rafId = requestAnimationFrame(() => { drawFrame(); });
+          nextFrame(currentPlayhead);
           return;
         }
 
@@ -425,6 +460,16 @@ export function useStartNativeVideoPlayback({
         const drift = Math.abs(video.currentTime - targetMediaTime);
         if (drift > 0.1) {
           video.currentTime = targetMediaTime;
+        }
+
+        // Moved on to catch up, the video has no picture for a few frames. The
+        // last one stays, as clearing the canvas showed a flash of black. Not
+        // for long: what lies over a file that cannot be played still plays.
+        if (video.readyState >= 2) {
+          pictureAt = performance.now();
+        } else if (performance.now() - pictureAt < HOLD_PICTURE_MS) {
+          nextFrame(currentPlayhead);
+          return;
         }
 
         const latestClip = (() => {
@@ -556,6 +601,8 @@ export function useStartNativeVideoPlayback({
           );
         }
 
+        drawPreviewParticles(ctx, currentPlayhead, canvas.width, canvas.height);
+
         const activeSubtitles = getActiveSubtitles(
           allSubtitles,
           currentPlayhead,
@@ -570,34 +617,14 @@ export function useStartNativeVideoPlayback({
           );
         }
 
-        const nowPlayhead = performance.now();
-        if (nowPlayhead - lastPlayheadUpdateRef.current >= PLAYHEAD_UPDATE_THROTTLE_MS) {
-          lastPlayheadUpdateRef.current = nowPlayhead;
-          setPlayheadPosition(currentPlayhead);
-        }
-
-        rafId = requestAnimationFrame(() => {
-          drawFrame();
-        });
+        nextFrame(currentPlayhead);
       };
 
       const cleanup = () => {
         isActive = false;
         nativePlaybackActiveRef.current = false;
         if (rafId) cancelAnimationFrame(rafId);
-
-        for (const [, { video, url }] of videoCache) {
-          video.pause();
-          video.src = "";
-          URL.revokeObjectURL(url);
-        }
-        videoCache.clear();
-
-        for (const [, bitmap] of imageBitmapCache) {
-          bitmap.close();
-        }
-        imageBitmapCache.clear();
-
+        release();
         videoElementRef.current = null;
         currentVideoMediaIdRef.current = null;
         masterClock.stop();

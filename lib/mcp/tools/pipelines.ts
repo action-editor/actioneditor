@@ -22,6 +22,7 @@ import {
 import { absorbDeprecatedPreset } from "@/lib/bulk-generate/absorb-preset";
 import { withoutIngestTokens } from "@/lib/bulk-generate/merge-ingest";
 import { privacyProblem } from "@/lib/posting/platforms";
+import { aiSettingsForCards } from "@/lib/social/pipeline-writing";
 import type { RequiredTextRule } from "@/lib/posting/required-text-rules";
 import { foldProfileTextRules, stripProfileTextRules } from "@/lib/posting/publishing-profile-rules";
 import { pipelineRulesFromSettings } from "@/lib/clip/copy-context";
@@ -1547,7 +1548,7 @@ export const pipelineTools: ToolDef[] = [
 	{
 		name: "pipeline_set_ai_platform_override",
 		description:
-			"Set (merge) a per-platform social-copy override on a pipeline, so social_meta generation writes platform-tuned copy that overrides the base aiSettings for that platform only. Only the fields you pass are changed; omit a field to inherit the base. Pass clear:true to remove the platform's override entirely. Prefer pipeline_set_publishing_profiles — a later drawer save derives aiSettings from publishingProfiles and can wipe MCP-only platformOverrides. Requires editor access.",
+			"Set (merge) a per-platform social-copy override on a pipeline, so social_meta generation writes platform-tuned copy that overrides the base aiSettings for that platform only. Only the fields you pass are changed; omit a field to inherit the base. Pass clear:true to remove the platform's override entirely. The pipeline's window shows it on that platform's card. Requires editor access.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -1631,7 +1632,13 @@ export const pipelineTools: ToolDef[] = [
 				overrides[platform] = patch;
 			}
 			aiSettings.platformOverrides = overrides;
-			const next = { ...gen, aiSettings };
+			const next: Record<string, unknown> = { ...gen, aiSettings };
+			// The window keeps a platform's own on its card.
+			if (args.clear === true && Array.isArray(gen.publishingProfiles)) {
+				next.publishingProfiles = gen.publishingProfiles.map((card: Record<string, unknown> | null) =>
+					card?.scope === "platform" && card.platform === platform ? { ...card, aiCopy: undefined } : card,
+				);
+			}
 
 			const { data, error } = await ctx.supabase
 				.from("pipeline_configs")
@@ -1757,7 +1764,7 @@ export const pipelineTools: ToolDef[] = [
 	{
 		name: "pipeline_set_publishing_profiles",
 		description:
-			"Replace generation_settings.publishingProfiles — the drawer source of truth for per-account / per-platform publish settings and AI copy. Also derives defaultPublishingProfiles so Review still sees account defaults. Do not use this for captions (template-authored). Prefer this over pipeline_set_ai_platform_override; a later UI save can wipe MCP-only platformOverrides. textRules are moved into requiredText.rules (pipeline_set_required_text_rules), the one place required text is stored; a line already there is not added twice.",
+			"Replace generation_settings.publishingProfiles — the drawer source of truth for per-account / per-platform publish settings and AI copy. Also derives defaultPublishingProfiles so Review still sees account defaults. Do not use this for captions (template-authored). textRules are moved into requiredText.rules (pipeline_set_required_text_rules), the one place required text is stored; a line already there is not added twice.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -1888,6 +1895,7 @@ export const pipelineTools: ToolDef[] = [
 				publishingProfiles: folded.profiles,
 				defaultPublishingProfiles,
 				platformPublishingDefaults,
+				aiSettings: aiSettingsForCards(folded.profiles, gen.aiSettings),
 				...(folded.moved.length ? { requiredText: { rules: folded.rules } } : {}),
 			};
 			const { error } = await ctx.supabase

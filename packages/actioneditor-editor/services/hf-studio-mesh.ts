@@ -14,6 +14,7 @@
  * server: its `local://` photo is sent to the Space first, and the model is kept here.
  */
 
+import type { FiledModel } from "@/lib/object/models";
 import { openStudioSession, uploadToSpace } from "./hf-studio-runner";
 import { isLocalObjectId, libraryFetch, loadLibraryMedia, saveLibraryMedia } from "./local-library";
 import { saveModelFromTab } from "./model-save";
@@ -35,7 +36,7 @@ async function meshRoute<T>(fetchImpl: FetchLike, body: Record<string, unknown>)
 	return out;
 }
 
-export interface StudioMeshResult {
+export interface StudioMeshResult extends Partial<FiledModel> {
 	ok: true;
 	status: "done";
 	glbUrl: string;
@@ -146,6 +147,6 @@ export async function runProductMeshOnHuggingFace(opts: {
 		: await saveModelFromTab(model, `${slug(plan?.name || "product")}-3d-${Date.now()}.glb`, { fetchImpl, signal: opts.signal });
 	const out: StudioMeshResult = { ok: true, status: "done", glbUrl: url, url, glassStandIn: clearGlass, model: "trellis", ranOn: "huggingface" };
 	if (!plan) return out;
-	const done = await meshRoute<{ objectId: string; glbUrl: string }>(routeFetch, { op: "attach", objectId: plan.objectId, glbUrl: url });
-	return { ...out, glbUrl: done.glbUrl, url: done.glbUrl, objectId: done.objectId, ...(plan.name ? { objectName: plan.name } : {}) };
+	const { objectId, glbUrl, objectUsesThisModel, objectModelUrl, modelNote } = await meshRoute<{ objectId: string; glbUrl: string } & FiledModel>(routeFetch, { op: "attach", objectId: plan.objectId, glbUrl: url });
+	return { ...out, glbUrl, url: glbUrl, objectId, ...(plan.name ? { objectName: plan.name } : {}), objectUsesThisModel, objectModelUrl, ...(modelNote ? { modelNote } : {}) };
 }

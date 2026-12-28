@@ -1,6 +1,7 @@
 import { fleetHasComfyFeature } from "@/lib/fleet/features";
 import { ownMachineTakes } from "@/lib/fleet/own-gpu";
-import { loadMachines } from "@/lib/fleet/registry";
+import { machineServesOwnerOnly } from "@/lib/fleet/machine-owner";
+import { loadMachines, loadMachinesFor } from "@/lib/fleet/registry";
 import { idempotencyArg } from "@/lib/mcp/idempotency";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
 import { refuseExcludedToolInputs } from "@/lib/mcp/training-inputs";
@@ -16,6 +17,7 @@ import {
 	parseMeshDestination,
 	requireMeshDestination,
 } from "@/lib/object/mesh-destination";
+import { type FiledModel, filedModel } from "@/lib/object/models";
 import { MyFilesError } from "@/lib/storage/account/errors";
 import { requireModelFolder } from "@/lib/storage/models";
 import { outputFileOwner } from "@/lib/storage/output-destination";
@@ -92,7 +94,8 @@ export async function productMeshReadiness(userId?: string | null): Promise<{
 	trellisReady: boolean;
 	imageEditReady: boolean;
 }> {
-	const machines = await loadMachines(getServiceSupabase());
+	const db = getServiceSupabase();
+	const machines = userId ? await loadMachinesFor(db, userId) : (await loadMachines(db)).filter((m) => !machineServesOwnerOnly(m));
 	const boxes = fleetHasComfyFeature(machines, "comfy_trellis");
 	const desktop = Boolean(userId) && ownMachineTakes(machines, { userId, tool: "editor_generate_product_mesh", args: { image: DESKTOP_PROBE_PHOTO } }, "", Date.now());
 	return {
@@ -117,8 +120,8 @@ export async function assertProductMeshReady(opts: {
 	}
 }
 
-export async function assertCharacterMeshReady(): Promise<void> {
-	const machines = await loadMachines(getServiceSupabase());
+export async function assertCharacterMeshReady(userId: string): Promise<void> {
+	const machines = await loadMachinesFor(getServiceSupabase(), userId);
 	if (!fleetHasComfyFeature(machines, "comfy_trellis")) {
 		throw new McpToolError(CHARACTER_MESH_NOT_READY, 409);
 	}
@@ -132,7 +135,7 @@ export async function assertCharacterMeshReady(): Promise<void> {
 export async function productMeshRunner(userId: string, runOn: unknown, image: string): Promise<"tab" | "box" | "none"> {
 	const supabase = getServiceSupabase();
 	if (runOn === "hf") return "tab";
-	const machines = await loadMachines(supabase);
+	const machines = await loadMachinesFor(supabase, userId);
 	return meshRunner(supabase, userId, runOn, {
 		boxes: async () => fleetHasComfyFeature(machines, "comfy_trellis"),
 		desktop: async () => ownMachineTakes(machines, { userId, tool: "editor_generate_product_mesh", args: { image } }, "", Date.now()),
@@ -181,14 +184,14 @@ export async function startObjectMeshInTab(opts: {
 }
 
 /** Files a model the tab made on the object: only a file in one of this person's own folders. */
-export async function attachObjectMeshFromTab(opts: { userId: string; objectId: unknown; glbUrl: unknown }): Promise<{ objectId: string; glbUrl: string }> {
+export async function attachObjectMeshFromTab(opts: { userId: string; objectId: unknown; glbUrl: unknown }): Promise<{ objectId: string; glbUrl: string } & FiledModel> {
 	if (typeof opts.objectId !== "string" || !opts.objectId.trim()) throw new Error("objectId is required");
 	const glbUrl = typeof opts.glbUrl === "string" ? opts.glbUrl.trim() : "";
 	if (!glbUrl || outputFileOwner(glbUrl) !== opts.userId) {
 		throw new ObjectAccessError("The model must be a file saved in a folder of your own storage.", 400);
 	}
 	const filed = await attachMeshToObject({ supabase: getServiceSupabase(), userId: opts.userId, objectId: opts.objectId.trim(), glbUrl });
-	return { objectId: filed.objectId, glbUrl };
+	return { objectId: filed.objectId, glbUrl, ...filedModel(filed.objectId, glbUrl, filed.modelUrl) };
 }
 
 /** Queue TRELLIS packshot (no Mixamo) on the cloud worker, or hold it for the person's tab and their Hugging Face. */
@@ -284,7 +287,7 @@ export async function startAvatarMeshGeneration(opts: {
 	if (!dest.objectId && !dest.name) {
 		throw new Error("Choose an avatar to save the 3D character to, or name a new one");
 	}
-	await assertCharacterMeshReady();
+	await assertCharacterMeshReady(opts.userId);
 	await requireModelFolder(opts.userId);
 	// Before the avatar row is made: a character is never built from a third-party provider's output.
 	await refuseExcludedToolInputs(getServiceSupabase(), opts.userId, "editor_generate_mesh", { image });

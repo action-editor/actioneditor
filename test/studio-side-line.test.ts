@@ -20,9 +20,16 @@ import { NothingToRenderError } from "../lib/bulk-generate/empty-run";
 import {
 	_pollForTests,
 	canRunToolHere,
+	ensureDefaultMcpRelayHandlers,
 	getMcpCurrentJob,
 	getMcpRelayActiveCount,
+	getMcpRelayHandler,
+	getMcpRelayPipelineId,
 	registerMcpRelayHandlers,
+	runWaitingJobs,
+	setMcpPipelineSwitchHandler,
+	setMcpRelayPipelineId,
+	unregisterMcpRelayHandler,
 } from "../packages/actioneditor-editor/services/mcp-relay-client";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -112,6 +119,15 @@ async function asMachinePage(instanceId: string, fn: (route: ReturnType<typeof j
 		else g.window = before.window;
 	}
 }
+
+test("the handler a panel registered stays when the page's default ones load after it", async () => {
+	const own = async () => "its own";
+	registerMcpRelayHandlers({ clip_generate_ideas: own });
+	await ensureDefaultMcpRelayHandlers();
+	assert.equal(getMcpRelayHandler("clip_generate_ideas"), own);
+	assert.equal(typeof getMcpRelayHandler("editor_state"), "function", "a tool without one gets the default");
+	unregisterMcpRelayHandler("clip_generate_ideas");
+});
 
 test("a studio job that names no editor session is the one that runs beside the line", () => {
 	for (const tool of OWN_MACHINE_STUDIO_TOOLS) {
@@ -255,6 +271,209 @@ test("a run refused before any video was tried does not count against the browse
 		// Two renders that broke on this device: it takes no more of them for half an hour.
 		assert.equal(await twice(route, () => new Error("The encoder stopped"))(), false);
 	});
+});
+
+/**
+ * The page's hidden planner, as worker-planner-host.tsx is: it opens the pipeline asked for unless it holds it, and
+ * runs that one's videos. One that does not open is the page's all the same, with the last one's handler still there.
+ */
+function planner(gone: readonly string[] = []) {
+	/** The pipelines it read, in order. */
+	const asked: string[] = [];
+	const made: string[] = [];
+	/** Jobs the page said it had while a pipeline opened. */
+	const busy: number[] = [];
+	const w = globalThis as unknown as { window: { __workerPipelineId?: string | null } };
+	let open = "";
+	setMcpPipelineSwitchHandler((id) => {
+		if (open === id) return true;
+		asked.push(id);
+		busy.push(getMcpRelayActiveCount());
+		if (open && getMcpRelayPipelineId() === open) setMcpRelayPipelineId(null);
+		open = "";
+		w.window.__workerPipelineId = id;
+		if (gone.includes(id)) return false;
+		open = id;
+		setMcpRelayPipelineId(id);
+		registerMcpRelayHandlers({
+			generate_videos_from_clips: async (args) => {
+				if (args.pipelineId !== id) throw new Error("A different pipeline's Generate tab is targeted.");
+				made.push(String(args.name));
+				return { ok: true };
+			},
+		});
+		return true;
+	});
+	return {
+		asked,
+		made,
+		busy,
+		close() {
+			setMcpPipelineSwitchHandler(null);
+			setMcpRelayPipelineId(null);
+			unregisterMcpRelayHandler("generate_videos_from_clips");
+		},
+	};
+}
+
+/** A long job in stretches: `next()` lets the page look for waiting work, as a transcription does between two, and hears the next. */
+function inStretches() {
+	const now = Date.now;
+	let ahead = 0;
+	Date.now = () => now() + ahead;
+	let go: (() => void) | null = null;
+	let ended = false;
+	let turns = 0;
+	return {
+		handler: async () => {
+			while (!ended) {
+				await new Promise<void>((resolve) => {
+					go = resolve;
+				});
+				if (ended) break;
+				await runWaitingJobs();
+				turns += 1;
+			}
+			return { ok: true };
+		},
+		async next() {
+			await until("the stretch ended", () => go !== null);
+			// A page looks for waiting work every five seconds at most.
+			ahead += 6_000;
+			const want = turns + 1;
+			const step = go;
+			go = null;
+			step?.();
+			await until("the waiting work had its turn", () => turns === want);
+		},
+		async end() {
+			await until("the stretch ended", () => go !== null);
+			ended = true;
+			go?.();
+		},
+		restore: () => {
+			Date.now = now;
+		},
+	};
+}
+
+test("a video run has its turn between two stretches of a transcription, though the page was opened for no pipeline", async () => {
+	const talk = inStretches();
+	const render = heldTool();
+	const plan = planner(["gone"]);
+	registerMcpRelayHandlers({ source_transcribe: talk.handler, template_render_video: render.handler });
+	try {
+		await asMachinePage(SPACE, async (route) => {
+			const long = route.add("source_transcribe", { name: "talk", __workerOnly: true });
+			const line = _pollForTests();
+			await until("the transcription started", () => long.status === "running");
+			const run = (pipelineId: string, name: string) => route.add("generate_videos_from_clips", { pipelineId, name, __workerOnly: true });
+			const lost = run("gone", "lost");
+			const [one, two] = [run("p1", "one"), run("p2", "two")];
+			const video = route.add("template_render_video", { name: "video", templateId: "t1", __workerOnly: true });
+
+			// A pipeline that does not open leaves its own run waiting and nothing else.
+			await talk.next();
+			assert.deepEqual(plan.made, ["one"], "one run a turn: the transcription goes on in between");
+			assert.deepEqual([one.status, two.status, video.status, lost.status], ["done", "pending", "pending", "pending"]);
+			await talk.next();
+			assert.deepEqual(plan.made, ["one", "two"]);
+			assert.equal(getMcpRelayPipelineId(), "p2");
+			const third = talk.next();
+			await until("the saved template's render started", () => render.started.includes("video"));
+			assert.equal(long.status, "running");
+			render.end("video");
+			await third;
+			assert.equal(video.status, "done");
+			assert.deepEqual(plan.asked, ["gone", "p1", "p2"], "the one that did not open is not asked for again at every turn");
+			assert.equal(lost.status, "pending");
+			await talk.end();
+			await line;
+			assert.equal(long.status, "done");
+		});
+	} finally {
+		talk.restore();
+		plan.close();
+	}
+});
+
+test("an idle machine page opens the pipeline of a run itself, and one with no planner leaves the run", async () => {
+	const plan = planner();
+	try {
+		await asMachinePage(SPACE, async (route) => {
+			const run = route.add("generate_videos_from_clips", { pipelineId: "p9", name: "nine", __workerOnly: true });
+			await _pollForTests();
+			await until("the run ended", () => run.status === "done");
+			assert.deepEqual([plan.asked, plan.made], [["p9"], ["nine"]]);
+			// The machine loads no page again that says it is at work (context-pool.mjs).
+			assert.deepEqual([plan.busy, getMcpRelayActiveCount()], [[1], 0]);
+			// The page holds p9 now: the next run of it asks for nothing.
+			const again = route.add("generate_videos_from_clips", { pipelineId: "p9", name: "again", __workerOnly: true });
+			await _pollForTests();
+			await until("the second run ended", () => again.status === "done");
+			assert.deepEqual(plan.asked, ["p9"]);
+		});
+	} finally {
+		plan.close();
+	}
+	await asMachinePage(SPACE, async (route) => {
+		const run = route.add("generate_videos_from_clips", { pipelineId: "p9", name: "nine", __workerOnly: true });
+		await _pollForTests();
+		assert.equal(run.status, "pending", "the machine opens a page for it");
+	});
+});
+
+test("a machine page runs videos only in a pipeline it has open, not in one a job named", async () => {
+	const plan = planner(["gone"]);
+	try {
+		await asMachinePage(SPACE, async (route) => {
+			const run = (pipelineId: string, name: string) => route.add("generate_videos_from_clips", { pipelineId, name, __workerOnly: true });
+			const poll = async () => {
+				await _pollForTests();
+				await settle();
+			};
+			// As template_author leaves the page: the pipeline it wrote a template for, opened by nobody.
+			setMcpRelayPipelineId("p1");
+			const one = run("p1", "one");
+			await poll();
+			assert.deepEqual([one.status, plan.asked], ["done", ["p1"]]);
+			setMcpRelayPipelineId("p2");
+			const [back, two] = [run("p1", "back"), run("p2", "two")];
+			await poll();
+			assert.deepEqual([back.status, two.status, plan.asked, getMcpRelayPipelineId()], ["done", "done", ["p1", "p2"], "p2"]);
+
+			// Two runs of a pipeline that does not open wait, at this look and at the next; another's goes on.
+			const lost = [run("gone", "lost"), run("gone", "lost too")];
+			await poll();
+			await poll();
+			assert.deepEqual(lost.map((r) => [r.status, r.error]), [["pending", undefined], ["pending", undefined]]);
+			const last = run("p2", "last");
+			await poll();
+			assert.deepEqual([last.status, plan.made], ["done", ["one", "back", "two", "last"]]);
+		});
+	} finally {
+		plan.close();
+	}
+});
+
+test("a render of a saved template waits out a transcription on a shared box", async () => {
+	const talk = inStretches();
+	const render = heldTool();
+	registerMcpRelayHandlers({ source_transcribe: talk.handler, template_render_video: render.handler });
+	try {
+		await asMachinePage("clore-8f0f90ca2c14", async (route) => {
+			const long = route.add("source_transcribe", { name: "talk", __workerOnly: true });
+			const line = _pollForTests();
+			await until("the transcription started", () => long.status === "running");
+			const video = route.add("template_render_video", { name: "shared", templateId: "t1", __workerOnly: true });
+			await talk.next();
+			assert.equal(video.status, "pending", "another box can take it");
+			await talk.end();
+			await line;
+		});
+	} finally {
+		talk.restore();
+	}
 });
 
 test("a job beside the line leaves the page's project alone and names its file by address", () => {

@@ -247,6 +247,8 @@ export async function enqueueAvatarLooksInspect(opts: {
 	userId: string;
 	avatarId: string;
 	limit: number;
+	/** The pipeline whose run asks: its account may then tag an avatar one of its editors put there. */
+	pipelineId?: string;
 	/** Extra args on the last queued still, so a wake can continue after pose tags land. */
 	after?: Record<string, unknown>;
 }): Promise<{ jobIds: string[]; queued: number }> {
@@ -283,7 +285,11 @@ export async function enqueueAvatarLooksInspect(opts: {
 					__workerOnly: true,
 					__sidecarJob: true,
 					[OMIT_MINOR_ARG]: true,
-					[AVATAR_LOOKS_JOB_ARG]: { avatarId: opts.avatarId, stillUrl: still.url },
+					[AVATAR_LOOKS_JOB_ARG]: {
+						avatarId: opts.avatarId,
+						stillUrl: still.url,
+						...(opts.pipelineId ? { pipelineId: opts.pipelineId } : {}),
+					},
 					...(last && opts.after ? opts.after : {}),
 				},
 				status: "pending",

@@ -166,6 +166,7 @@
 		"readingPicture": "画像を読み込み中 {n}/{total}",
 		"takingStill": "静止画を取得中 {n}/{total}",
 		"lookingAtPictures": "画像を確認中",
+		"pictureModelAgain": "画像モデルが応答しなくなりました。もう一度読み込んでいます…",
 		"checkingRenderFile": "ファイルの黒画面・無音・長さを確認中",
 		"checkingStill": "静止画を確認中 {n}/{total}",
 		"reviewingLayout": "レイアウトを確認中",

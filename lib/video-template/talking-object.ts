@@ -37,6 +37,7 @@ import type {
 	VideoTemplateSettings,
 } from "./types";
 import type { TalkingObjectExt } from "../editor/extensions";
+import type { FramedPresenter } from "@/packages/actioneditor-editor/editor/preview/avatar-layer-renderer";
 
 export { loadMouthKits } from "./talking-object-render";
 export type { FaceAnchors } from "./talking-object-render";
@@ -216,7 +217,7 @@ export interface PrepareTalkingObjectResult {
 	videoBlob: Blob | null;
 	videoUrl: string | null;
 	audioUrl: string | null;
-	ext: TalkingObjectExt;
+	ext: TalkingObjectExt & FramedPresenter;
 	/** Set when the baked video's transparency is packed into its pixels. */
 	alphaPacking?: typeof ALPHA_MATTE_PACKING;
 }
@@ -360,7 +361,7 @@ export async function prepareTalkingObject(args: {
 	}
 	args.onProgress?.("upload", 1);
 
-	const ext: TalkingObjectExt = {
+	const ext: TalkingObjectExt & FramedPresenter = {
 		mode: args.settings.talkingObjectMode === "3d" ? "3d" : "2d",
 		source: args.settings.talkingObjectSource === "upload" ? "upload" : "ai",
 		subject: args.settings.talkingObjectSubject,
@@ -388,7 +389,7 @@ export async function prepareTalkingObject(args: {
 			end: (speech.wtimes[i] ?? 0) + (speech.wdurations[i] ?? 0),
 		})),
 		...(args.settings.talkingObjectMode === "3d" && args.settings.avatarCustomGlbUrl
-			? { glbUrl: args.settings.avatarCustomGlbUrl }
+			? { glbUrl: args.settings.avatarCustomGlbUrl, framing: "head" as const }
 			: {}),
 	};
 

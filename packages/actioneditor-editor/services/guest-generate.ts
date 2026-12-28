@@ -15,6 +15,7 @@
  */
 
 import type { MergeTemplateStore } from "@/lib/bulk-generate/run-merge";
+import type { FootageGap } from "@/lib/clip/timing";
 import {
 	type LocalPostCopy,
 	postCopyFromIdea,
@@ -119,6 +120,7 @@ export async function saveRenderedPost(opts: {
 	durationSec?: number;
 	width?: number;
 	height?: number;
+	footageGaps?: FootageGap[];
 }): Promise<string> {
 	const copy = await copyForRenderedOutput({
 		pipelineId: opts.pipelineId,
@@ -139,6 +141,7 @@ export async function saveRenderedPost(opts: {
 		...(opts.durationSec != null ? { durationSec: opts.durationSec } : {}),
 		...(opts.width ? { width: opts.width } : {}),
 		...(opts.height ? { height: opts.height } : {}),
+		...(opts.footageGaps?.length ? { footageGaps: opts.footageGaps } : {}),
 	});
 	return post.id;
 }

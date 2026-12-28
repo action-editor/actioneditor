@@ -21,6 +21,7 @@ import { shownWordsGrounding } from "@/lib/pipeline/agent/silent-copy";
 import { withAiCopy } from "@/lib/posting/copy";
 import { chooseCopyGrounding } from "@/lib/social/copy-text";
 import type { PlatformMeta } from "@/lib/social/meta-llm";
+import { type PipelineWriting, pipelineWriting } from "@/lib/social/pipeline-writing";
 import { saveBlobToComputer } from "../services/save-to-computer";
 import { MachineSaveButtons } from "./MachineSaveButtons";
 import { PluginSendButtons } from "./PluginSendButtons";
@@ -412,10 +413,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
       }
 
       setPhase(t("writingCopy"));
-      const { generateSocialMeta } = await import("@/lib/social/meta-llm");
-
-      let aiSettings: Parameters<typeof generateSocialMeta>[0]["aiSettings"];
-      let requiredTextRules: Parameters<typeof generateSocialMeta>[0]["requiredTextRules"];
+      let writing: PipelineWriting = {};
       let targetPlatforms: string[] | undefined;
       try {
         const cfgRes = await fetch("/api/pipeline-configs", {
@@ -430,9 +428,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
           };
           const config = configs?.find((c) => c.id === selectedPipelineId);
           const gs = (config?.generation_settings ?? {}) as Record<string, unknown>;
-          aiSettings = gs.aiSettings as typeof aiSettings;
-          const rt = gs.requiredText as { rules?: typeof requiredTextRules } | undefined;
-          if (rt?.rules?.length) requiredTextRules = rt.rules;
+          writing = pipelineWriting(gs);
           const profiles = gs.publishingProfiles as
             | Array<{ scope?: string; platform?: string }>
             | undefined;
@@ -459,8 +455,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
         durationSec: measuredDuration,
         clipTitle: projectName || filename,
         sourceName: projectName || filename,
-        aiSettings,
-        requiredTextRules,
+        ...writing,
         targetPlatforms,
         onPlatformComplete: (platform) =>
           setPhase(t("generatedPlatform", { platform: PLATFORM_LABELS[platform] || platformInfo(platform).label })),

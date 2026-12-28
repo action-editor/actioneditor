@@ -16,7 +16,7 @@
 
 import { spliceClipMeta } from "@/lib/caption/srt";
 import { isBackgroundClip } from "@/lib/editor/background-track";
-import { AFTER_FOOTAGE_SLACK_SEC, EDGE_SEC, type FootageRun, readClipTiming, resolveEditTiming, withClipTiming } from "@/lib/clip/timing";
+import { AFTER_FOOTAGE_SLACK_SEC, EDGE_SEC, type FootageGap, type FootageRun, readClipTiming, resolveEditTiming, timedClipId, withClipTiming } from "@/lib/clip/timing";
 import { readClipMergeKey, withClipMergeKey } from "@/lib/clip/merge";
 import { createEditCopies } from "@/lib/clip/copies";
 import type { ShotstackEdit } from "./combine";
@@ -193,6 +193,8 @@ export interface RunMergeGenerateOptions {
 	 * the row's actual footage rather than the fallback's length.
 	 */
 	measureDuration?: (url: string) => Promise<number | undefined>;
+	/** The caller lays a voice over each video after it is made (a narrated deck), so none is ended with footage that is over early. */
+	keepsLength?: boolean;
 	onStatus?: (message: string | null) => void;
 	onProgress?: (completed: number, total: number, lastId?: string) => void;
 	/** Fired after each size is created, so the caller can render and queue it. */
@@ -206,6 +208,8 @@ export interface RunMergeGenerateOptions {
 		timelineSec?: number;
 		/** How long that edit plays the CLIP_SRC footage, when a clip binds it. */
 		footageSec?: number;
+		/** Where the row's footage was over before its place in the template, and the video goes on. */
+		footageGaps?: FootageGap[];
 	}) => void | Promise<void>;
 	/**
 	 * Produce a row's still or storyline hops and wait until they have URLs.
@@ -469,6 +473,8 @@ export interface FootageSlot {
  * A clip alone on the timeline takes its footage's length. Beside other clips it
  * keeps its authored timing: the footage is trimmed to the authored length, as
  * any fixed clip is; the way to a variable length is an authored `setTiming`.
+ * Footage shorter than that ends the video when nothing goes on after it, and is
+ * reported when something does (`resolveEditTiming`'s `footageGaps`).
  *
  * A composed deck's footage slide (`S1_CLIP_SRC`, written by the composer with
  * no `src` at all since 74c5974c) is the slot. It used to be skipped because it
@@ -746,6 +752,7 @@ export async function runMergeGenerate(
 		jobRange,
 		reframeClip,
 		measureDuration,
+		keepsLength,
 		onStatus,
 		onProgress,
 		onOutputCreated,
@@ -995,34 +1002,36 @@ export async function runMergeGenerate(
 				// Measure every source-length clip against the media this row actually
 				// resolved to, then lay out fill / after / from-end clips around it.
 				const sourceDurations: Record<string, number> = {};
-				for (const track of edit.timeline?.tracks ?? []) {
-					for (const stClip of track.clips ?? []) {
-						const id = (stClip as Record<string, unknown>).id;
-						if (typeof id !== "string") continue;
+				const rowValues = new Set(Object.values(ratioValues).map((value) => value.trim()));
+				for (const [trackIndex, track] of (edit.timeline?.tracks ?? []).entries()) {
+					for (const [clipIndex, stClip] of (track.clips ?? []).entries()) {
+						const id = timedClipId(stClip as Record<string, unknown>, trackIndex, clipIndex);
 						if (spanDurations && spanDurations[id] != null) {
 							sourceDurations[id] = spanDurations[id];
 							continue;
 						}
-						const asset = stClip.asset as { src?: string; trim?: number } | undefined;
+						const asset = stClip.asset as { type?: string; src?: string; trim?: number; speed?: number } | undefined;
 						const src = typeof asset?.src === "string" ? asset.src : "";
-						// What is left of a file from where the clip starts in it.
-						const from = Math.max(0, Number(asset?.trim) || 0);
+						// What is left of a file from where the clip starts in it, at the speed it plays it.
+						const left = (fileSec: number) => Math.max(0, fileSec - Math.max(0, Number(asset?.trim) || 0)) / (Number(asset?.speed) > 0 ? Number(asset?.speed) : 1);
 						const resolved = src.startsWith("{{")
 							? (edit.merge ?? []).find(
 									(m) => normalizeMergeKey(m.find) === normalizeMergeKey(src.replace(/[{}\s]/g, "")),
 								)?.replace
 							: src;
 						if (footage?.durationSec && resolved === footageUrl) {
-							sourceDurations[id] = Math.max(0, footage.durationSec - from);
+							sourceDurations[id] = left(footage.durationSec);
 							continue;
 						}
 						if (!resolved || !/^https?:\/\//i.test(resolved)) continue;
-						// Only a source-length clip reads its media's duration. Saves now
-						// give every clip an id, so without this every image, sound and
-						// video in the template was probed in turn, for nothing.
-						if (readClipTiming(stClip as Record<string, unknown>)?.length !== "source") continue;
+						// Only a source-length clip reads its media's duration, and a video
+						// or sound this row filled, which may be over before its place is.
+						// Every other image, sound and video in the template would be probed
+						// in turn, for nothing.
+						const filledByRow = resolved !== src && rowValues.has(resolved) && (asset?.type === "video" || asset?.type === "audio");
+						if (!filledByRow && readClipTiming(stClip as Record<string, unknown>)?.length !== "source") continue;
 						const measured = await measure(resolved);
-						if (measured) sourceDurations[id] = Math.max(0, measured - from);
+						if (measured) sourceDurations[id] = left(measured);
 					}
 				}
 				// A composed deck's footage slide is a placeholder length: it plays
@@ -1030,7 +1039,7 @@ export async function runMergeGenerate(
 				if (!spanDurations && slot?.composedSlide && slot.clipId && footageUrl && footage?.durationSec) {
 					fitComposedFootage(edit, slot.clipId, footage.durationSec);
 				}
-				const timing = resolveEditTiming(edit, { sourceDurations, runs });
+				const timing = resolveEditTiming(edit, { sourceDurations, runs, keepsLength });
 				if (timing.timedClipCount > 0) {
 					edit.output = {
 						...(edit.output as Record<string, unknown>),
@@ -1056,6 +1065,7 @@ export async function runMergeGenerate(
 						values: ratioValues,
 						timelineSec: editEndSec(edit),
 						footageSec: footageSlotLength(edit),
+						footageGaps: timing.footageGaps,
 					});
 					continue;
 				}
@@ -1096,6 +1106,7 @@ export async function runMergeGenerate(
 					values: ratioValues,
 					timelineSec: editEndSec(edit),
 					footageSec: footageSlotLength(edit),
+					footageGaps: timing.footageGaps,
 				});
 			} catch (err) {
 				// One bad cell fails that size, not the batch.

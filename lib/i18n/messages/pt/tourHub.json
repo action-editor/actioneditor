@@ -45,6 +45,8 @@
 		"freshCopy": "Novo texto para {platform} escrito.",
 		"rejectedNote": "Rejeitado. Nada será publicado.",
 		"couldNotReject": "Não foi possível rejeitar: {error}",
+		"rejectAgain": "Para excluir o clipe aqui mesmo assim, clique em Rejeitar de novo.",
+		"rejectedHeld": "O clipe foi excluído aqui. A publicação dele ainda pode sair no horário.",
 		"planStillHere": "Seu plano \"{title}\" ainda está aqui da última vez. Edite-o ou pressione Montar.",
 		"muteReplies": "Silenciar respostas faladas",
 		"speakReplies": "Falar respostas em voz alta",

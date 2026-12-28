@@ -315,7 +315,7 @@ test("the queue and the composer refuse to schedule through it, and send nothing
 			selected_account_ids: ["a"],
 			social_meta: { platforms: [{ platform: "all", description: "Hello." }] },
 		},
-		{ supabase: db.client, publishers: [hook], loadRules: async () => [] },
+		{ supabase: db.client, publishers: [hook] },
 	);
 	assert.match(res.error ?? "", /cannot schedule a post/);
 	assert.equal(calls, 0, "nothing was sent early");

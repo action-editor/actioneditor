@@ -18,6 +18,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { localMotionPlan } from "@/lib/ai-scene/local-motion";
 import { readAiRecipes } from "../editor/ai-scene-ext";
 import { toast } from "../stores/notification-store";
+import { useProjectStore } from "../stores/project-store";
 import { landHopBlob, patchAiSceneSegment } from "./ai-scene-actions";
 import { generateI2V } from "./browser-i2v/client";
 
@@ -126,6 +127,8 @@ async function drawLocalSceneHop(
 
 	try {
 		const image = await resolveStartStill(segment.startFrameUrl);
+		// A scene fills the canvas, so its video is drawn in the canvas's shape.
+		const canvas = useProjectStore.getState().project.settings;
 		const res = await generateI2V(
 			{
 				image,
@@ -134,6 +137,7 @@ async function drawLocalSceneHop(
 				strengthY: plan.strengthY,
 				frames: plan.frames,
 				fps: plan.fps,
+				shape: canvas.width / canvas.height,
 				signal: controller.signal,
 			},
 			(p) => {

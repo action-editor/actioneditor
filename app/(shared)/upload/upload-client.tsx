@@ -3,6 +3,7 @@
 import { useSearchParams } from "@/src/web/navigation";
 import { useTranslations } from "use-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { documentFormatOf } from "@/lib/doc-parse/check-document";
 import { type DirectUploadAddress, sendDirectUpload, sendHighLevelUpload } from "@/lib/storage/direct-upload";
 import { type ChunkedUpload, uploadFileChunked } from "@/lib/upload/chunked";
 import { sendReleaseBeacon, uploadLinkSessionId } from "@/lib/upload/link-session";
@@ -147,9 +148,10 @@ async function uploadPartToOwnStorage(
 	return { fileId: done.fileId, url: done.url };
 }
 
-function mediaTypeOf(file: File): "video" | "audio" | "image" {
+function mediaTypeOf(file: File): "video" | "audio" | "image" | "document" {
 	if (file.type.startsWith("audio/")) return "audio";
 	if (file.type.startsWith("image/")) return "image";
+	if (documentFormatOf(file.name, file.type)) return "document";
 	return "video";
 }
 

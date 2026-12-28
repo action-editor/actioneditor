@@ -716,7 +716,10 @@
 			"scheduleDate": "2099-01-01T12:00:00.000Z",
 			"status": "scheduled",
 			"tiktokPostDetails": {
-				"privacyLevel": "PUBLIC_TO_EVERYONE"
+				"privacyLevel": "PUBLIC_TO_EVERYONE",
+				"enableComment": true,
+				"enableDuet": true,
+				"enableStitch": true
 			}
 		},
 		"readded": []
@@ -740,10 +743,7 @@
 				"privacyLevel": "SELF_ONLY",
 				"enableComment": false,
 				"enableDuet": true,
-				"enableStitch": false,
-				"videoDisclosure": true,
-				"promoteYourBrand": true,
-				"promoteOtherBrand": false
+				"enableStitch": false
 			}
 		},
 		"readded": []
@@ -767,10 +767,7 @@
 				"privacyLevel": "SELF_ONLY",
 				"enableComment": false,
 				"enableDuet": true,
-				"enableStitch": false,
-				"videoDisclosure": true,
-				"promoteYourBrand": true,
-				"promoteOtherBrand": false
+				"enableStitch": false
 			}
 		},
 		"readded": [
@@ -824,7 +821,10 @@
 			"scheduleDate": "2099-01-01T12:00:00.000Z",
 			"status": "scheduled",
 			"tiktokPostDetails": {
-				"privacyLevel": "PUBLIC_TO_EVERYONE"
+				"privacyLevel": "PUBLIC_TO_EVERYONE",
+				"enableComment": true,
+				"enableDuet": true,
+				"enableStitch": true
 			}
 		},
 		"readded": [
@@ -851,7 +851,10 @@
 			"scheduleDate": "2099-01-01T12:00:00.000Z",
 			"status": "scheduled",
 			"tiktokPostDetails": {
-				"privacyLevel": "PUBLIC_TO_EVERYONE"
+				"privacyLevel": "PUBLIC_TO_EVERYONE",
+				"enableComment": true,
+				"enableDuet": true,
+				"enableStitch": true
 			}
 		},
 		"readded": [
@@ -878,7 +881,10 @@
 			"scheduleDate": "2099-01-01T12:00:00.000Z",
 			"status": "scheduled",
 			"tiktokPostDetails": {
-				"privacyLevel": "PUBLIC_TO_EVERYONE"
+				"privacyLevel": "PUBLIC_TO_EVERYONE",
+				"enableComment": true,
+				"enableDuet": true,
+				"enableStitch": true
 			}
 		},
 		"readded": []
@@ -899,7 +905,10 @@
 			"scheduleDate": "2099-01-01T12:00:00.000Z",
 			"status": "scheduled",
 			"tiktokPostDetails": {
-				"privacyLevel": "PUBLIC_TO_EVERYONE"
+				"privacyLevel": "PUBLIC_TO_EVERYONE",
+				"enableComment": true,
+				"enableDuet": true,
+				"enableStitch": true
 			}
 		},
 		"readded": []
@@ -918,7 +927,10 @@
 				}
 			],
 			"tiktokPostDetails": {
-				"privacyLevel": "PUBLIC_TO_EVERYONE"
+				"privacyLevel": "PUBLIC_TO_EVERYONE",
+				"enableComment": true,
+				"enableDuet": true,
+				"enableStitch": true
 			}
 		},
 		"readded": []
@@ -937,7 +949,10 @@
 				}
 			],
 			"tiktokPostDetails": {
-				"privacyLevel": "PUBLIC_TO_EVERYONE"
+				"privacyLevel": "PUBLIC_TO_EVERYONE",
+				"enableComment": true,
+				"enableDuet": true,
+				"enableStitch": true
 			}
 		},
 		"readded": []

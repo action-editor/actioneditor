@@ -169,11 +169,11 @@ export function skippedFilesNote(skipped: number): string | undefined {
 }
 
 /** The fleet view for a query embedding, or null when it cannot be read. */
-export async function loadBoxRunnerView(supabase: SupabaseClient): Promise<VisualRunnerView | null> {
+export async function loadBoxRunnerView(supabase: SupabaseClient, userId: string): Promise<VisualRunnerView | null> {
 	try {
-		const { loadMachines } = await import("@/lib/fleet/registry");
+		const { loadMachinesFor } = await import("@/lib/fleet/registry");
 		const [machines, running] = await Promise.all([
-			loadMachines(supabase as Parameters<typeof loadMachines>[0]),
+			loadMachinesFor(supabase as Parameters<typeof loadMachinesFor>[0], userId),
 			supabase
 				.from("mcp_jobs")
 				.select("instance_id, started_at")

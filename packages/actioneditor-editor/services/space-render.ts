@@ -35,6 +35,7 @@ import { MemoryBlobStore } from "@/lib/node-link/stores";
 import { editAssetSrcs } from "@/lib/project-bundle/format";
 import { isLocalTemplateId, localMediaIdOf } from "@/lib/editor/session";
 import { getLiveEditorTemplateId } from "../editor/live-editor-template";
+import { exportQualityArgs } from "./export-quality-args";
 
 /** Where the job is kept: the Hugging Face card's bucket and this browser's sign-in for it. */
 export interface SpaceRenderBucket {
@@ -109,13 +110,12 @@ export function openProjectIsLocal(): boolean {
 }
 
 /** editor_export_video's arguments from the dialog's settings (lib/mcp/tools/editor/render.ts). */
-export function spaceExportArgs(settings: Pick<VideoExportSettings, "format" | "codec" | "width" | "height" | "frameRate" | "copyJoin">): Record<string, unknown> {
+export function spaceExportArgs(settings: VideoExportSettings): Record<string, unknown> {
 	return {
 		format: settings.format,
-		codec: settings.codec,
 		width: settings.width,
 		height: settings.height,
-		frameRate: settings.frameRate,
+		...exportQualityArgs(settings),
 		...(settings.copyJoin && settings.copyJoin !== "off" ? { fastExport: true } : {}),
 		// Sharpening is this browser's choice (export-source-prepare.ts), made before sending.
 		prepareSources: false,

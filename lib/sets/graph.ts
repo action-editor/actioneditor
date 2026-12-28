@@ -21,7 +21,6 @@ import {
 	isSetWall,
 	newId,
 	oppositeWall,
-	wallNeighbors,
 } from "./types";
 
 export class SetGraphError extends Error {
@@ -507,15 +506,6 @@ export function putRoomPhotos(graph: SetGraph, roomId: string, change: RoomPhoto
 	return { graph: updateRoom(graph, roomId, { photos: [...kept.filter((p) => !faces.includes(p.face as SetFace)), ...put] }), faces };
 }
 
-const FACE_FILL_LABEL: Record<SetFace, string> = {
-	PosZ: "the far wall",
-	NegZ: "the near wall (camera side)",
-	PosX: "the right wall",
-	NegX: "the left wall",
-	floor: "the floor",
-	ceiling: "the ceiling",
-};
-
 /** Faces that still have no still — Qwen fills these before Blender UV-bakes. */
 export function missingRoomFaces(room: Pick<SetRoom, "photos">): SetFace[] {
 	const tagged = assignPhotoFaces(room.photos ?? []);
@@ -523,23 +513,6 @@ export function missingRoomFaces(room: Pick<SetRoom, "photos">): SetFace[] {
 		tagged.filter((p) => typeof p.url === "string" && p.url.trim()).map((p) => p.face),
 	);
 	return SET_FACES.filter((face) => !have.has(face));
-}
-
-export function fillWallPrompt(face: SetFace): string {
-	if (face === "floor") {
-		return "Orthographic top-down photograph of only this room's empty floor surface, filling the entire frame. Match the flooring material and lighting. A flat texture.";
-	}
-	if (face === "ceiling") {
-		return "Orthographic looking-up photograph of only this room's empty ceiling surface, filling the entire frame. Match the ceiling's own paint colour and lighting. A flat texture.";
-	}
-	return `Flat, front-on photograph of only ${FACE_FILL_LABEL[face]} of this room, filling the entire frame. Orthographic — no fisheye, no floor, no ceiling, no adjacent walls. Empty architectural surface only — no people, no text, no furniture.`;
-}
-
-/** Compose edit (klein): flatten an uploaded wall still and lock its vertical edges to the neighbors. */
-export function rectifyWallPrompt(face: SetFace): string {
-	if (face === "floor" || face === "ceiling") return fillWallPrompt(face);
-	const { left, right } = wallNeighbors(face as SetWall);
-	return `Rectify Picture 1 into a flat, front-on photograph of only ${FACE_FILL_LABEL[face]}, filling the entire frame. Orthographic — no fisheye, no floor, no ceiling, no adjacent walls. Picture 2 is the left-adjacent wall (${FACE_FILL_LABEL[left]}); the left edge of the result must continue Picture 2's right edge (same paint, trim, and lighting). Picture 3 is the right-adjacent wall (${FACE_FILL_LABEL[right]}); the right edge of the result must continue Picture 3's left edge. Keep furniture that sits against this wall. No people, no new text, no objects from another wall.`;
 }
 
 /** Spec the Blender sidecar (`set-cuboid.py`) reads. */

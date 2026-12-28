@@ -18,7 +18,9 @@
  */
 
 import { spliceClipMeta } from "@/lib/caption/srt";
+import { readClipState } from "@/lib/clip/state-sideband";
 import { isBackgroundClip } from "@/lib/editor/background-track";
+import { OPENREEL_EXT_MERGE_KEY, parseExtensions } from "@/lib/editor/extensions";
 
 /** Where a clip's length comes from. */
 export type ClipLengthPolicy =
@@ -145,7 +147,7 @@ export interface TimedClipInput {
 	/** Authored length, used as the fallback for a source clip we cannot measure. */
 	length: number;
 	timing?: ClipTimingPolicy | null;
-	/** Measured duration of the resolved media, when known. */
+	/** Measured duration of the resolved media, when known: the length of a source clip, and all a clip of another length has to play (`endWithFootage`). */
 	sourceDuration?: number;
 	/** The backdrop: as long as the video, so it says nothing about where the rest goes. */
 	backdrop?: boolean;
@@ -270,10 +272,13 @@ function bandDuration(
 	return max;
 }
 
-/** What a source-length clip plays: its media's length, or its own until that is measured. */
+/**
+ * What a source-length clip plays: its media's length, or its own until that is measured. A second
+ * cut of a clip that starts past a shorter file's end plays nothing: 0 is a length, not an unknown.
+ */
 const sourceLength = (c: TimedClipInput): { value: number; known: boolean } => {
 	const measured = c.sourceDuration;
-	if (typeof measured === "number" && Number.isFinite(measured) && measured > 0) return { value: measured, known: true };
+	if (typeof measured === "number" && Number.isFinite(measured) && measured >= 0) return { value: measured, known: true };
 	return { value: Math.max(0, c.length), known: false };
 };
 
@@ -574,6 +579,48 @@ export function hasElasticTiming(inputs: TimedClipInput[]): boolean {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Footage that is over before its place                              */
+/* ------------------------------------------------------------------ */
+
+/** What a clip has for a place this long: all of it, or what its file holds when that is less. */
+const playedOf = (c: TimedClipInput, length: number): number =>
+	typeof c.sourceDuration === "number" && c.sourceDuration >= 0 ? Math.min(length, c.sourceDuration) : length;
+
+const runsOut = (c: TimedClipInput, length: number): boolean => playedOf(c, length) < length - EDGE_SEC;
+
+/**
+ * A clip whose file is over before its place is leaves the rest of the place empty: black, or its
+ * last picture standing still. When nothing else goes on after it the video ends with it, as with a
+ * source-length clip: `clips` is shortened in place and the new end returned. Otherwise nothing
+ * changes (null): a title, a sound or an end card is never cut off. `otherEnd` is where the last of
+ * what is not among the inputs ends.
+ */
+export function endWithFootage(inputs: readonly TimedClipInput[], clips: Record<string, ResolvedClipTime>, otherEnd = 0): number | null {
+	let footageEnd = 0;
+	let restEnd = otherEnd;
+	for (const c of inputs) {
+		const at = clips[c.id];
+		// A backdrop or a fill clip is as long as the rest, whatever that is.
+		if (!at || at.length <= 0 || c.backdrop || normalizeClipTiming(c.timing)?.length === "fill") continue;
+		if (!runsOut(c, at.length)) restEnd = Math.max(restEnd, at.start + at.length);
+		else if (playedOf(c, at.length) > 0) footageEnd = Math.max(footageEnd, at.start + playedOf(c, at.length));
+	}
+	if (footageEnd === 0 || restEnd > footageEnd + EDGE_SEC) return null;
+	const end = roundMs(Math.max(footageEnd, restEnd));
+	for (const at of Object.values(clips)) at.length = Math.max(0, Math.min(at.length, roundMs(end - at.start)));
+	return end;
+}
+
+/** A stretch of the video where a clip has its place and nothing left to show. */
+export interface FootageGap {
+	fromSec: number;
+	toSec: number;
+}
+
+/** A shorter one is a few frames, and not worth a word. */
+const MIN_GAP_SEC = 0.3;
+
+/* ------------------------------------------------------------------ */
 /*  ShotStack edit resolution                                          */
 /* ------------------------------------------------------------------ */
 
@@ -588,15 +635,19 @@ interface EditLike {
 
 export interface ResolveEditTimingOptions {
 	/**
-	 * Measured duration (seconds) of a `length: "source"` clip's resolved media,
-	 * keyed by the clip's `id`. Probing media is async and environment-specific,
-	 * so callers measure first and pass the answers in.
+	 * Measured duration (seconds) of a clip's resolved media, keyed by the clip's
+	 * id (`timedClipId`): of every `length: "source"` clip, and of one with another
+	 * length that a row filled, which may be shorter than its place. Probing media
+	 * is async and environment-specific, so callers measure first and pass the
+	 * answers in.
 	 */
 	sourceDurations?: Record<string, number>;
 	/** Fallback lookup by resolved `asset.src` when the clip has no id. */
 	durationForSrc?: (src: string) => number | undefined;
 	/** The clips that stand where the template has one (run-merge.ts, merge-ai-place.ts). */
 	runs?: readonly FootageRun[];
+	/** Something the edit does not hold yet (a voice) may go on after the footage, so the video does not end with it. */
+	keepsLength?: boolean;
 }
 
 export interface ResolveEditTimingResult {
@@ -609,6 +660,84 @@ export interface ResolveEditTimingResult {
 	timedClipCount: number;
 	/** Clips left out: they lay over a part of the footage this shorter one does not have. */
 	hidden: number;
+	/** Where footage was over before its place in the template, and something else goes on. */
+	footageGaps: FootageGap[];
+}
+
+/** The id a clip's timing goes by: its own, or its place for one saved without. */
+export function timedClipId(clip: ClipLike, trackIndex: number, clipIndex: number): string {
+	return typeof clip.id === "string" && clip.id ? clip.id : `__t${trackIndex}c${clipIndex}`;
+}
+
+/** A clip on a track, as `resolveEditTiming` read it. */
+interface EditClip {
+	clip: ClipLike;
+	trackIndex: number;
+	input: TimedClipInput;
+}
+
+/**
+ * What an edit says outside a clip's own times, for `endWithFootage`: where the last of what is not
+ * on a track ends, and the clips whose file does not simply run from start to end (a speed ramp, a
+ * freeze, one played in reverse), so its length does not say when their picture is over.
+ */
+function besideTheTracks(edit: EditLike, onTracks: readonly EditClip[]): { endSec: number; uneven: Set<string> } {
+	const entry = Array.isArray(edit.merge) ? edit.merge.find((m) => m?.find === OPENREEL_EXT_MERGE_KEY) : undefined;
+	const ext = typeof entry?.replace === "string" ? parseExtensions(entry.replace) : null;
+	const own = [ext?.lottieClips, ext?.stickerClips, ext?.pluginClips, ext?.sceneClips, ext?.particles, ext?.adjustmentLayers, ext?.nestedSequences?.instances];
+	const times = own.flatMap((list) => (list ?? []) as Array<{ startTime?: number; duration?: number }>);
+	const uneven = (ext?.speed ?? []).filter((s) => s.reverse || s.keyframes?.length || s.freezeFrames?.length).map((s) => s.clipId);
+	// A soundtrack plays as long as the video does, ShotStack's "auto" and "end" are no numbers, and
+	// two clips under one id have one time between them here.
+	const unknown =
+		!!(edit.timeline as { soundtrack?: { src?: string } } | undefined)?.soundtrack?.src ||
+		onTracks.some(({ clip }) => !Number.isFinite(Number(clip.start)) || !Number.isFinite(Number(clip.length))) ||
+		new Set(onTracks.map(({ input }) => input.id)).size < onTracks.length;
+	return {
+		endSec: unknown ? Number.POSITIVE_INFINITY : Math.max(0, ...times.map((c) => (Number(c.startTime) || 0) + (Number(c.duration) || 0))),
+		uneven: new Set([...uneven, ...onTracks.filter(({ clip }) => readClipState(clip)?.reversed).map(({ input }) => input.id)]),
+	};
+}
+
+/** A picture over the whole frame: what is behind it is not seen. */
+function fillsFrame(clip: ClipLike): boolean {
+	const asset = (clip.asset ?? {}) as Record<string, unknown>;
+	const offset = (clip.offset ?? {}) as { x?: number; y?: number };
+	const below = (v: unknown) => typeof v === "number" && v < 1;
+	return (
+		(asset.type === "video" || asset.type === "image") &&
+		clip.fit !== "none" &&
+		!(clip.openreelZone || asset.chromaKey || asset.left || asset.top || offset.x || offset.y || below(clip.scale) || below(clip.opacity))
+	);
+}
+
+/** Where a video has its place and nothing left to show, less what a picture in front of it covers. */
+function emptyPlaces(onTracks: readonly EditClip[], clips: Record<string, ResolvedClipTime>): FootageGap[] {
+	const open: FootageGap[] = [];
+	for (const { clip, trackIndex, input } of onTracks) {
+		const at = clips[input.id];
+		if (!at || input.backdrop || (clip.asset as { type?: string } | undefined)?.type !== "video" || !runsOut(input, at.length)) continue;
+		let left: FootageGap[] = [{ fromSec: at.start + playedOf(input, at.length), toSec: at.start + at.length }];
+		for (const other of onTracks) {
+			const over = clips[other.input.id];
+			// The first track is in front, and so is what comes later on the same one.
+			const inFront = other.trackIndex < trackIndex || (other.trackIndex === trackIndex && over?.start > at.start);
+			if (!over || !inFront || !fillsFrame(other.clip)) continue;
+			const overEnd = over.start + playedOf(other.input, over.length);
+			left = left.flatMap((g) => [
+				{ fromSec: g.fromSec, toSec: Math.min(g.toSec, over.start) },
+				{ fromSec: Math.max(g.fromSec, overEnd), toSec: g.toSec },
+			]).filter((g) => g.toSec > g.fromSec);
+		}
+		open.push(...left);
+	}
+	const gaps: FootageGap[] = [];
+	for (const g of open.sort((a, b) => a.fromSec - b.fromSec)) {
+		const last = gaps[gaps.length - 1];
+		if (last && g.fromSec <= last.toSec + EDGE_SEC) last.toSec = Math.max(last.toSec, g.toSec);
+		else gaps.push({ ...g });
+	}
+	return gaps.map((g) => ({ fromSec: roundMs(g.fromSec), toSec: roundMs(g.toSec) })).filter((g) => g.toSec - g.fromSec >= MIN_GAP_SEC);
 }
 
 /**
@@ -617,7 +746,9 @@ export interface ResolveEditTimingResult {
  * as a concrete 0→T composition.
  *
  * An edit with no markers at all is untouched, so this is safe to call
- * unconditionally before every render.
+ * unconditionally before every render; unless a clip in it is measured and
+ * shorter than its place, with nothing after it: then the edit ends with that
+ * clip (`endWithFootage`).
  */
 export function resolveEditTiming(
 	edit: EditLike,
@@ -625,24 +756,20 @@ export function resolveEditTiming(
 ): ResolveEditTimingResult {
 	const tracks = edit.timeline?.tracks ?? [];
 	const inputs: TimedClipInput[] = [];
-	const refs: Array<{ clip: ClipLike; id: string; trackIndex: number }> = [];
+	const refs: EditClip[] = [];
 
 	tracks.forEach((track, trackIndex) => {
 		const clips = track?.clips ?? [];
 		clips.forEach((clip, clipIndex) => {
 			if (!clip || typeof clip !== "object") return;
 			const timing = readClipTiming(clip);
-			const rawId = clip.id;
-			const id =
-				typeof rawId === "string" && rawId
-					? rawId
-					: `__t${trackIndex}c${clipIndex}`;
+			const id = timedClipId(clip, trackIndex, clipIndex);
 			const asset = clip.asset as Record<string, unknown> | undefined;
 			const src = typeof asset?.src === "string" ? asset.src : "";
 			const measured =
 				opts.sourceDurations?.[id] ??
 				(src ? opts.durationForSrc?.(src) : undefined);
-			inputs.push({
+			const input = {
 				id,
 				trackKey: String(trackIndex),
 				start: Number(clip.start) || 0,
@@ -650,8 +777,9 @@ export function resolveEditTiming(
 				timing,
 				sourceDuration: measured,
 				backdrop: isBackgroundClip(clip),
-			});
-			refs.push({ clip, id, trackIndex });
+			};
+			inputs.push(input);
+			refs.push({ clip, trackIndex, input });
 		});
 	});
 
@@ -659,18 +787,31 @@ export function resolveEditTiming(
 		(c) => !isDefaultClipTiming(normalizeClipTiming(c.timing)),
 	).length;
 
-	if (timedClipCount === 0) {
-		const duration = inputs.reduce(
-			(max, c) => Math.max(max, c.start + c.length),
-			0,
-		);
-		return { duration, indeterminate: false, bands: [], timedClipCount: 0, hidden: 0 };
+	const resolved: ResolvedTiming =
+		timedClipCount > 0
+			? resolveClipTimings(inputs, opts.runs)
+			: {
+					duration: inputs.reduce((max, c) => Math.max(max, c.start + c.length), 0),
+					clips: Object.fromEntries(inputs.map((c) => [c.id, { start: c.start, length: c.length }])),
+					bands: [],
+					indeterminate: false,
+				};
+
+	let end: number | null = null;
+	let footageGaps: FootageGap[] = [];
+	if (inputs.some((c) => runsOut(c, resolved.clips[c.id]?.length ?? 0))) {
+		const beside = besideTheTracks(edit, refs);
+		for (const c of inputs) if (beside.uneven.has(c.id)) c.sourceDuration = undefined;
+		end = endWithFootage(inputs, resolved.clips, opts.keepsLength ? Number.POSITIVE_INFINITY : beside.endSec);
+		footageGaps = emptyPlaces(refs, resolved.clips);
+	}
+	if (timedClipCount === 0 && end === null) {
+		return { duration: resolved.duration, indeterminate: false, bands: [], timedClipCount: 0, hidden: 0, footageGaps };
 	}
 
-	const resolved = resolveClipTimings(inputs, opts.runs);
 	let hidden = 0;
-	for (const { clip, id, trackIndex } of refs) {
-		const hit = resolved.clips[id];
+	for (const { clip, trackIndex, input } of refs) {
+		const hit = resolved.clips[input.id];
 		if (!hit) continue;
 		if (hit.length <= 0 && (Number(clip.length) || 0) > 0) {
 			const clips = [...(tracks[trackIndex].clips ?? [])];
@@ -686,10 +827,11 @@ export function resolveEditTiming(
 	}
 
 	return {
-		duration: resolved.duration,
+		duration: end ?? resolved.duration,
 		indeterminate: resolved.indeterminate,
 		bands: resolved.bands,
 		timedClipCount,
 		hidden,
+		footageGaps,
 	};
 }

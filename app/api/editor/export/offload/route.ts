@@ -24,6 +24,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  *
  * POST /api/editor/export/offload
  *   Body: { templateId, width?, height?, outputQuality?, format?, codec?,
+ *           frameRate?, videoBitrate?, audioBitrate?, uncompressedSoundBits?,
  *           pipelineId?, title?, addToReviewQueue? }
  *   (an `experienceId` older clients send is ignored)
  *   → { available: false }                           (no render box configured)
@@ -74,6 +75,10 @@ export async function POST(request: AppRequest) {
 		outputQuality?: string;
 		format?: string;
 		codec?: string;
+		frameRate?: number;
+		videoBitrate?: number;
+		audioBitrate?: number;
+		uncompressedSoundBits?: number;
 		pipelineId?: string;
 		title?: string;
 		addToReviewQueue?: boolean;
@@ -101,6 +106,10 @@ export async function POST(request: AppRequest) {
 	if (body.outputQuality) args.outputQuality = body.outputQuality;
 	if (body.format) args.format = body.format;
 	if (body.codec) args.codec = body.codec;
+	if (typeof body.frameRate === "number") args.frameRate = body.frameRate;
+	if (typeof body.videoBitrate === "number") args.videoBitrate = body.videoBitrate;
+	if (typeof body.audioBitrate === "number") args.audioBitrate = body.audioBitrate;
+	if (typeof body.uncompressedSoundBits === "number") args.uncompressedSoundBits = body.uncompressedSoundBits;
 	if (body.pipelineId) args.pipelineId = body.pipelineId;
 	if (body.title) args.title = body.title;
 	// A one-off export from the Export menu is not a pipeline deliverable, so it

@@ -482,5 +482,9 @@
 			"runsHereArtifact": "Fonctionne avec Claude. Chaque section d'un document devient une idée de diaporama, rédigée selon la force des affirmations, la durée et l'appel à l'action ci-dessus. Les vidéos transcrites deviennent des idées de clips ci-dessous."
 		},
 		"claudeWritesIdeas": "Claude rédige les idées de clips lorsque vous appuyez sur Générer des idées maintenant."
+	},
+	"footageGap": {
+		"line": "Aucune séquence à {spans} s : le clip est plus court que sa place dans le modèle. L’image y est vide ou reste figée.",
+		"fix": "Pour que chaque vidéo dure autant que son clip, ouvrez le modèle, sélectionnez la séquence et réglez « {heading} » sur « {source} »."
 	}
 }

@@ -892,7 +892,7 @@ test("the relay, the scheduler, the tab and the poll read the same rules", () =>
 	);
 	// Every early plan refusal asks the gate's question, own box included.
 	assert.equal(relay.match(/await cloudEditorRefusesUser\(supabase, opts\)/g)?.length, 3);
-	assert.match(relay, /ownersHeldToDedicated\(await loadMachines\(supabase\)\)\.has\(opts\.userId\)/);
+	assert.match(relay, /ownersHeldToDedicated\(await loadMachinesFor\(supabase, opts\.userId\)\)\.has\(opts\.userId\)/);
 	assert.match(relay, /throw new McpToolError\(noPageRefusal\(wait, "plan"\), 402\)/);
 	assert.match(relay, /throw new McpToolError\(noPageRefusal\(wait, "none"\), 503\)/);
 	assert.match(relay, /throw new McpToolError\(cloudRetryRefusal\(|const refusal = cloudRetryRefusal\(outcome\.error, wait\);/);
@@ -922,7 +922,7 @@ test("the relay, the scheduler, the tab and the poll read the same rules", () =>
 	assert.match(pending, /isCovered\(userId, \(j\.tool as string\) \?\? "", args\)/);
 	const client = readFileSync(join(process.cwd(), "packages/actioneditor-editor/services/mcp-relay-client.ts"), "utf8");
 	// A page with no editor rail runs a job of another pipeline unless it is Generate's.
-	assert.ok(client.includes("if (!ready && (pipelineSwitchHandler !== null || GENERATE_TAB_TOOLS.has(job.tool))) {"));
+	assert.ok(client.includes("if (pipelineSwitchHandler === null && !GENERATE_TAB_TOOLS.has(job.tool)) return true;"));
 	const jobs = readFileSync(join(process.cwd(), "lib/mcp/tools/jobs.ts"), "utf8");
 	assert.match(jobs, /out\.waiting = await pendingJobWaitNote\(ctx\.supabase, ctx\.userId, data\.tool, data\.args \?\? \{\}\)/);
 });

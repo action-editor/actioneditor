@@ -74,11 +74,9 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 	assert.match(read("workers/ai-image-video/src/controller.mjs"), /kind === "rectify" \? \{\} : \{ skipLightingLock: true \}/);
 	// The ceiling is the top strip of the uploaded wall itself, with no klein draw; neither surface prompt says what to leave out.
 	assert.match(read("workers/ai-image-video/src/controller.mjs"), /strip\?\.byteLength\s*\? \{ bytes: strip \}\s*: viaStudio\s*\?[\s\S]{0,600}?: await locked\(/);
-	for (const file of ["lib/sets/graph.ts", "workers/ai-image-video/src/set-cuboid.mjs"]) {
-		const text = read(file);
-		assert.match(text, /Match the ceiling's own paint colour and lighting\. A flat texture\./, file);
-		assert.match(text, /Match the flooring material and lighting\. A flat texture\./, file);
-	}
+	const prompts = read("workers/ai-image-video/src/set-cuboid.mjs");
+	assert.match(prompts, /Match the ceiling's own paint colour and lighting\. A flat texture\./);
+	assert.match(prompts, /Match the flooring material and lighting\. A flat texture\./);
 }
 
 {
@@ -108,6 +106,9 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 	assert.match(controller, /bundleReady\(composeBundleId\(\)\)/);
 	assert.match(controller, /fillWallPrompt/);
 	assert.match(controller, /rectifyWallPrompt/);
+	// The person's own studio is asked otherwise: one photo a surface, in words of its own.
+	assert.match(controller, /viaStudio \? \{ image1: studioPhotoFor\(uploadedPhotos, face\) \} : refsForFace\(drawn, face, uploadedPhotos\)/);
+	assert.match(controller, /prompt: studioRoomPrompt\(kind, face\)/);
 	assert.match(controller, /rectifyWalls/);
 	assert.match(controller, /switchToIdle/);
 	assert.match(generate, /rectifyWalls/);

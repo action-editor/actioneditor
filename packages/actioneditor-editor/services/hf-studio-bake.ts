@@ -13,6 +13,7 @@
  * server: its `local://` model is sent to the Space first, and the new model is kept here.
  */
 
+import type { FiledModel } from "@/lib/object/models";
 import { openStudioSession, uploadToSpace } from "./hf-studio-runner";
 import { isLocalObjectId, libraryFetch, loadLibraryMedia, saveLibraryMedia } from "./local-library";
 import { saveModelFromTab } from "./model-save";
@@ -31,7 +32,7 @@ async function bakeRoute<T>(fetchImpl: FetchLike, body: Record<string, unknown>)
 	return out;
 }
 
-export interface StudioBakeResult {
+export interface StudioBakeResult extends FiledModel {
 	ok: true;
 	status: "done";
 	objectId: string;
@@ -85,6 +86,6 @@ export async function runObjectBakeOnHuggingFace(opts: {
 	const url = isLocalObjectId(plan.objectId)
 		? await saveLibraryMedia(new Blob([model], { type: "model/gltf-binary" }))
 		: await saveModelFromTab(model, `${name}-baked-${Date.now()}.glb`, { fetchImpl, signal: opts.signal });
-	const filed = await bakeRoute<{ objectId: string; glbUrl: string }>(routeFetch, { op: "attach", objectId: plan.objectId, glbUrl: url });
-	return { ok: true, status: "done", objectId: filed.objectId, glbUrl: filed.glbUrl, usedBlender: true, ranOn: "huggingface" };
+	const { objectId, glbUrl, objectUsesThisModel, objectModelUrl, modelNote } = await bakeRoute<{ objectId: string; glbUrl: string } & FiledModel>(routeFetch, { op: "attach", objectId: plan.objectId, glbUrl: url });
+	return { ok: true, status: "done", objectId, glbUrl, objectUsesThisModel, objectModelUrl, ...(modelNote ? { modelNote } : {}), usedBlender: true, ranOn: "huggingface" };
 }

@@ -106,6 +106,8 @@ export interface PublishCard {
 	notes: string[];
 	/** Copy is being written. */
 	writing?: boolean;
+	/** A Reject kept the clip because its post was not taken back: the next one deletes it here all the same. */
+	rejectHeld?: boolean;
 	/** The rendered files this card publishes, to play on the card. */
 	videos?: RenderedVideo[];
 }

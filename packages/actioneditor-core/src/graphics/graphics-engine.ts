@@ -37,6 +37,7 @@ import { cornerRadii, evenPen } from "./shape-outline";
 import { stickerLibrary } from "./sticker-library";
 import { embedSvgFonts } from "./svg-font-embed";
 import { LayerCanvas } from "../video/layer-canvas";
+import { fold3DTransform } from "../video/perspective-3d";
 import {
   measureDrawableStrokes,
   renderSvgStrokeReveal,
@@ -555,11 +556,14 @@ export class GraphicsEngine {
         return { canvas, width, height };
       }
 
-      this.applyTransform(ctx, animatedState.transform, width, height);
+      // The 3D tilt goes on last: a keyframe or an emphasis that sets the size
+      // or the turn would otherwise put the graphic flat again.
+      const drawn = fold3DTransform(animatedState.transform, { width, height });
+      this.applyTransform(ctx, drawn, width, height);
 
       switch (graphic.type) {
         case "shape":
-          this.renderShape(ctx, graphic as ShapeClip, animatedState.transform.scale, width, height);
+          this.renderShape(ctx, graphic as ShapeClip, drawn.scale, width, height);
           break;
         case "svg":
           await this.renderSVG(

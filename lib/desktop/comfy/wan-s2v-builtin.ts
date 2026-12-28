@@ -10,7 +10,8 @@
  *   a longer line: `_s2v_chunks` at 16 fps;
  * - steps by quality: `_wan_quality_steps`; guidance S2V_CFG 6.0; uni_pc,
  *   simple schedule, no shift node (the box applies none);
- * - size: `_wan_size` (long side 832, never enlarged, 16s);
+ * - size: `_resolve_scene_size`, the shape the job asks for, else the still's
+ *   own (wan-builtin.ts wanSceneSize);
  * - the prompt: `_with_body_lock`, DEFAULT_WALK_PROMPT, WAN_NEG.
  *
  * A line longer than one chunk goes on in more chunks with
@@ -25,7 +26,7 @@
  * Pure: no Node, no Electron.
  */
 import type { ModelFile } from "./features";
-import { BODY_LOCK_SUFFIX, DEFAULT_WALK_PROMPT, WAN_MAX_SIDE, WAN_NEG, wanQualitySteps, wanSize } from "./wan-builtin";
+import { BODY_LOCK_SUFFIX, DEFAULT_WALK_PROMPT, WAN_NEG, wanQualitySteps, type WanShape, wanSceneSize } from "./wan-builtin";
 
 export const WAN_S2V_WORKFLOW = "wan22_s2v_builtin";
 
@@ -146,7 +147,7 @@ export interface WanS2vPlan {
 	seed: number;
 }
 
-export interface WanS2vRequest {
+export interface WanS2vRequest extends WanShape {
 	prompt?: string | null;
 	/** The speech's length; the clip runs S2V_TAIL_SEC past it. */
 	audioSec: number;
@@ -154,8 +155,6 @@ export interface WanS2vRequest {
 	durationSec?: number | null;
 	quality?: string | null;
 	seed?: number | null;
-	width?: number | null;
-	height?: number | null;
 	imageWidth: number;
 	imageHeight: number;
 }
@@ -163,15 +162,11 @@ export interface WanS2vRequest {
 export function planWanS2v(req: WanS2vRequest, random: () => number = Math.random): WanS2vPlan {
 	const spoken = Math.max(0, Number(req.audioSec) || 0) + S2V_TAIL_SEC;
 	const chunks = s2vChunks(Math.max(spoken, Number(req.durationSec) || 0));
-	const size =
-		Number(req.width) > 0 && Number(req.height) > 0
-			? wanSize(Number(req.width), Number(req.height), 16, WAN_MAX_SIDE)
-			: wanSize(req.imageWidth, req.imageHeight, 16, WAN_MAX_SIDE);
 	const seed = Number(req.seed) > 0 ? Math.floor(Number(req.seed)) : 1 + Math.floor(random() * 0xfffffffe);
 	return {
 		prompt: s2vPrompt(req.prompt),
 		negative: WAN_NEG,
-		...size,
+		...wanSceneSize(req),
 		chunks,
 		frames: s2vDecodedFrames(chunks),
 		fps: S2V_FPS,

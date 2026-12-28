@@ -166,6 +166,7 @@
 		"readingPicture": "正在读取图片 {n}/{total}",
 		"takingStill": "正在截取静帧 {n}/{total}",
 		"lookingAtPictures": "正在查看图片",
+		"pictureModelAgain": "图像模型停止响应。正在重新加载…",
 		"checkingRenderFile": "正在检查文件的黑屏、静音和时长",
 		"checkingStill": "正在检查静帧 {n}/{total}",
 		"reviewingLayout": "正在审查布局",

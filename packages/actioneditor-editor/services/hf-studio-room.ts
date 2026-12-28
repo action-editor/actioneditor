@@ -4,9 +4,9 @@
  * 1. Our server checks a folder of the person's own could keep the model and holds the room as
  *    generating (`op: "tab"`, answering the spec Blender reads).
  * 2. On the studio Space, with their sign-in: each wall is straightened or filled, and the floor and
- *    ceiling painted, by Qwen Image Edit 2511 on their ZeroGPU minutes, by the box's own rules
- *    (lib/sets/room-walls.ts). The ceiling is the strip of an uploaded wall that shows it, cut here,
- *    as the box does. Then Blender builds the room on the Space's CPU (no GPU time).
+ *    ceiling painted, by Qwen Image Edit 2511 on their ZeroGPU minutes, by the rules a machine has for the
+ *    same studio (lib/sets/room-walls.ts). The ceiling is the strip of an uploaded wall that shows it, cut
+ *    here, where that strip is a plain ceiling. Then Blender builds the room on the Space's CPU (no GPU time).
  * 3. The tab saves the model (a .glb, which HighLevel refuses, so it goes to their own folder: the
  *    outputs folder first, then the uploads folder, services/model-save.ts) and
  *    the edited walls (My Files), and our server files them on the room (`op: "attach"`). A run that
@@ -21,7 +21,20 @@
  * ends the whole run with nothing filed.
  */
 
-import { roomEditName, roomEditPrompt, roomEditRefs, roomEdits, roomPictures, roomSources, ROOM_CEILING_BAND, ROOM_CEILING_BAND_SIZE, withFacePhoto, type RoomPhoto } from "@/lib/sets/room-walls";
+import {
+	isPlainSurface,
+	pictureCells,
+	roomEditName,
+	roomEditPhoto,
+	roomEditPrompt,
+	roomEdits,
+	roomPictures,
+	roomSources,
+	ROOM_CEILING_BAND,
+	ROOM_CEILING_BAND_SIZE,
+	ROOM_CEILING_PLAIN,
+	type RoomPhoto,
+} from "@/lib/sets/room-walls";
 import type { SetFace } from "@/lib/sets/types";
 import { uploadToAppStorage } from "@/lib/storage/app-upload";
 import { HfMinutesOutError, openStudioSession, uploadToSpace } from "./hf-studio-runner";
@@ -52,7 +65,7 @@ async function roomRoute<T>(fetchImpl: FetchLike, setId: string, body: Record<st
 	return out;
 }
 
-/** The ceiling strip of a wall photo, as a picture: null when the photo cannot be read here. */
+/** The ceiling strip of a wall photo, as a picture: null when the photo cannot be read here, or shows no plain ceiling there. */
 async function ceilingStrip(fetchImpl: FetchLike, url: string, signal?: AbortSignal, held?: Blob): Promise<File | null> {
 	if (typeof createImageBitmap !== "function" || typeof document === "undefined") return null;
 	try {
@@ -67,10 +80,11 @@ async function ceilingStrip(fetchImpl: FetchLike, url: string, signal?: AbortSig
 		canvas.width = ROOM_CEILING_BAND_SIZE.width;
 		canvas.height = ROOM_CEILING_BAND_SIZE.height;
 		const band = ROOM_CEILING_BAND;
-		canvas
-			.getContext("2d")
-			?.drawImage(bitmap, bitmap.width * band.x, bitmap.height * band.y, bitmap.width * band.w, bitmap.height * band.h, 0, 0, canvas.width, canvas.height);
+		const draw = canvas.getContext("2d");
+		draw?.drawImage(bitmap, bitmap.width * band.x, bitmap.height * band.y, bitmap.width * band.w, bitmap.height * band.h, 0, 0, canvas.width, canvas.height);
 		bitmap.close();
+		const pixels = draw?.getImageData(0, 0, canvas.width, canvas.height).data;
+		if (!pixels || !isPlainSurface(pictureCells(pixels, canvas.width, canvas.height, ROOM_CEILING_PLAIN.columns, ROOM_CEILING_PLAIN.rows))) return null;
 		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
 		return blob?.size ? new File([blob], "ceiling.jpg", { type: "image/jpeg" }) : null;
 	} catch {
@@ -137,10 +151,9 @@ export async function runRoomOnHuggingFace(opts: {
 			const [at] = await uploadToSpace(fetchImpl, [new File([blob], "photo", { type })], [type]);
 			return at;
 		};
-		const allToSpace = (urls: string[]) => Promise.all(urls.map(toSpace));
-		// The person's own photos, and how the drawing stands: each surface made goes over its photo.
+		// The person's own photos: every surface is drawn from one of these.
 		const uploaded = roomSources(room.photos);
-		let photos = uploaded;
+		const ownCeiling = uploaded.some((p) => p.face === "ceiling");
 		// Each surface made, with its bytes when this tab has them (the ceiling strip, cut here: the
 		// Space answers 403 to a download of a file sent to its upload).
 		const made: Array<RoomPhoto & { bytes?: Blob }> = [];
@@ -148,27 +161,25 @@ export async function runRoomOnHuggingFace(opts: {
 		const edits = roomEdits(uploaded);
 		for (const [i, edit] of edits.entries()) {
 			if (opts.signal?.aborted) throw new Error("Stopped.");
-			const refs = roomEditRefs(photos, edit.face, uploaded);
-			if (refs.length === 0) continue;
+			const photo = roomEditPhoto(uploaded, edit.face);
+			if (!photo) continue;
 			say(`${edit.kind === "rectify" ? "Straightening" : edit.kind === "fill" ? "Filling" : "Painting"} ${edit.face} (${i + 1} of ${edits.length})…`);
 			try {
 				let url: string | undefined;
 				let bytes: Blob | undefined;
-				const strip = edit.face === "ceiling" ? await ceilingStrip(fetchImpl, refs[0], opts.signal, heldBytes.get(refs[0])) : null;
+				const strip = edit.face === "ceiling" && !ownCeiling ? await ceilingStrip(fetchImpl, photo, opts.signal, heldBytes.get(photo)) : null;
 				if (strip) {
 					[url] = await uploadToSpace(fetchImpl, [strip], ["image/jpeg"]);
 					bytes = strip;
 				} else {
 					const { files } = await session.run({
 						kind: "edit",
-						params: { prompt: roomEditPrompt(edit), images: await allToSpace(refs), model: "qwen", size: "same", budget: 3 },
+						params: { prompt: roomEditPrompt(edit), images: [await toSpace(photo)], model: "qwen", size: "same", budget: 3 },
 					});
 					url = files[0];
 				}
 				if (!url) throw new Error("no picture");
-				const name = roomEditName(edit);
-				photos = withFacePhoto(photos, edit.face, url, name);
-				made.push({ url, face: edit.face, name, ...(bytes ? { bytes } : {}) });
+				made.push({ url, face: edit.face, name: roomEditName(edit), ...(bytes ? { bytes } : {}) });
 			} catch (e) {
 				if (e instanceof HfMinutesOutError || opts.signal?.aborted) throw e;
 				console.warn(`[room] ${edit.kind} ${edit.face} skipped`, e instanceof Error ? e.message : e);

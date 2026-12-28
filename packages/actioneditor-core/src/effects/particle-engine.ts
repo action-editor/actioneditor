@@ -147,6 +147,9 @@ function getInitialVelocity(
   }
 }
 
+/** The longest step of the simulation, in seconds. */
+const MAX_STEP = 1 / 30;
+
 export class ParticleEngine {
   private emitters: Map<string, EmitterState> = new Map();
   private effects: Map<string, ParticleEffect> = new Map();
@@ -154,6 +157,8 @@ export class ParticleEngine {
   private canvasHeight: number = 1080;
   private changeListeners: Set<() => void> = new Set();
   private changeVersion: number = 0;
+  /** The time `advanceTo` has brought the particles to; null when it starts anew. */
+  private simulatedTo: number | null = null;
 
   onEffectsChange(listener: () => void): () => void {
     this.changeListeners.add(listener);
@@ -163,6 +168,7 @@ export class ParticleEngine {
   }
 
   private notifyChange(): void {
+    this.simulatedTo = null;
     this.changeVersion++;
     for (const listener of this.changeListeners) {
       listener();
@@ -360,6 +366,59 @@ export class ParticleEngine {
     }
   }
 
+  /**
+   * Brings the particles to `time`, for a frame of the preview or of an export.
+   * From the frame before they move on by the time between the two. A still, a
+   * step back or a jump has no frame before it, so the simulation starts anew
+   * and runs through the longest particle life first: one step would show a
+   * lone puff at the emitter instead of the effect mid-life, and nothing
+   * emitted earlier than that is still alive.
+   */
+  advanceTo(time: number): void {
+    if (this.simulatedTo === time) return;
+    const life = this.getMaxParticleLifetime();
+    let from = this.simulatedTo;
+    if (from === null || time < from || time - from > Math.max(life, 2 * MAX_STEP)) {
+      this.reset();
+      from = Math.max(0, time - life) - MAX_STEP;
+    }
+    const steps = Math.ceil((time - from) / MAX_STEP - 1e-6);
+    const step = (time - from) / steps;
+    for (let i = 1; i <= steps; i++) this.update(from + i * step, step);
+    this.simulatedTo = time;
+  }
+
+  /**
+   * Draws the particles, each as a round dot of its own size, colour and
+   * opacity. The scales are canvas pixels per project pixel. False when there
+   * is nothing to draw.
+   */
+  draw(
+    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+    scaleX = 1,
+    scaleY = 1,
+  ): boolean {
+    const particles = this.getParticles().filter((p) => p.active && p.opacity > 0);
+    if (particles.length === 0) return false;
+    ctx.save();
+    for (const particle of particles) {
+      ctx.globalAlpha = particle.opacity;
+      ctx.fillStyle = particle.color;
+      ctx.beginPath();
+      // The engine counts y from the top, as a canvas does: gravity above zero falls.
+      ctx.arc(
+        particle.position.x * scaleX,
+        particle.position.y * scaleY,
+        (particle.size / 2) * Math.min(scaleX, scaleY),
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+    ctx.restore();
+    return true;
+  }
+
   getParticles(effectId?: string): Particle[] {
     if (effectId) {
       const emitter = this.emitters.get(effectId);
@@ -401,6 +460,7 @@ export class ParticleEngine {
   }
 
   reset(): void {
+    this.simulatedTo = null;
     for (const emitter of this.emitters.values()) {
       emitter.particles = [];
       emitter.elapsedTime = 0;

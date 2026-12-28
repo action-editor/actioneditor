@@ -1207,7 +1207,7 @@ async function visualSource(ctx: SearchContext): Promise<SourceOutcome> {
 		const jobId = outcome.jobId;
 		const status = await (ctx.deps.jobStatus ?? ((id) => readJobStatus(ctx.supabase, id)))(jobId);
 		if (status === "pending") {
-			const view = await (ctx.deps.boxRunnerView ?? (() => loadBoxRunnerView(ctx.supabase)))();
+			const view = await (ctx.deps.boxRunnerView ?? (() => loadBoxRunnerView(ctx.supabase, ctx.userId)))();
 			const reason = visualSkipReason(view);
 			const dropped = await (
 				ctx.deps.dropUnclaimedJob ?? ((id, why) => dropUnclaimedJob(ctx.supabase, id, why))

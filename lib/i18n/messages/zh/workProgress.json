@@ -134,6 +134,7 @@
 		"gpu_image": "在你的 GPU 上生成图片"
 	},
 	"errors": {
-		"queueItemNotFound": "找不到队列项目"
+		"queueItemNotFound": "找不到队列项目",
+		"nothingCanWrite": "现在没有可以撰写此内容的设备或模型。请在电脑的浏览器标签页中打开 Action Editor，并在那里使用你的 AI 密钥或加载写作模型，或连接你自己的机器（设置 → 我的 GPU），然后重新运行。"
 	}
 }

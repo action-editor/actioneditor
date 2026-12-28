@@ -51,7 +51,7 @@ export async function POST(request: AppRequest) {
 		url?: string;
 		name?: string;
 		contentType?: string;
-		mediaType?: "video" | "audio" | "image";
+		mediaType?: "video" | "audio" | "image" | "document";
 		parts?: unknown;
 		totalDurationSec?: number;
 		storage?: "account" | "own";

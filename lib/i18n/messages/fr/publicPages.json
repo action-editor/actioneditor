@@ -599,7 +599,7 @@
 		"remaining": "{left} sur {max, plural, one {# fichier restant} other {# fichiers restants}} · {bytesLeft} sur {bytesMax} restants",
 		"expires": "Le lien expire le {date}",
 		"chooseFiles": "Choisir des fichiers",
-		"chooseHint": "Vidéo, audio ou images",
+		"chooseHint": "Vidéo, audio, images ou documents",
 		"overBudget": "Votre sélection dépasse ce que ce lien autorise. Retirez des fichiers ou demandez un nouveau lien.",
 		"uploading": "Importation…",
 		"upload": "Importer",

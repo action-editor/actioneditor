@@ -497,6 +497,28 @@ test("every edited clip reopens as it was saved, in the editor and for an agent"
 	}
 });
 
+test("the fill behind a clip reopens as it was chosen", async () => {
+	const chosen: Json[] = [
+		{ backgroundFill: "blur" },
+		{ backgroundFill: "color", backgroundFillColor: "#20a060" },
+		{ crop: { x: 0, y: 0, width: 1, height: 1 }, cropFillMode: "black" },
+		{ crop: { x: 0.1, y: 0, width: 0.8, height: 1 }, cropFillMode: "blur" },
+		{},
+	];
+	const clips = chosen.map((_, i) => ({ id: `clip-${i}`, asset: { type: "video", src: "https://cdn.test/a.mp4" }, start: i * 5, length: 5 }));
+	const s = await openAsAgent({ timeline: { tracks: [{ clips }] }, output: { size: { width: W, height: H } } } as never);
+	const fills = (of: Session) =>
+		(of.project.timeline.tracks as Json[])
+			.flatMap((t) => t.clips as Json[])
+			.map(({ transform: { crop, cropFillMode, backgroundFill, backgroundFillColor } }) => plain({ crop, cropFillMode, backgroundFill, backgroundFillColor }));
+	(s.project.timeline.tracks as Json[]).flatMap((t) => t.clips as Json[]).forEach((clip, i) => {
+		clip.transform = { ...clip.transform, ...chosen[i] };
+	});
+	const back = await openAsAgent(await save(s));
+	assert.deepEqual(fills(back), chosen);
+	assert.deepEqual(fills(await openAsAgent(await save(back))), chosen, "and at the save after that");
+});
+
 test("both loads build the same clips", async () => {
 	const { s } = await editedSession();
 	const saved = await save(s);
@@ -880,6 +902,24 @@ test("the ShotStack asset keeps an authored preset, takes one it can play and dr
 	assert.equal(shotstackTextAnimation(live("typewriter"), { type: "title" }), undefined);
 	assert.equal(shotstackTextAnimation(live("blockbuster"), { type: "title", animation: { preset: "blockbuster" } })?.preset, "blockbuster");
 	assert.equal(shotstackTextAnimation(live("none"), { type: "text", animation: { preset: "typewriter" } }), undefined);
+});
+
+test("a project started new is saved whole by the editor, with nothing of the template before it", async () => {
+	const { useProjectStore } = await import("../packages/actioneditor-editor/stores/project-store");
+	const { useShotstackMetadataStore } = await import("../packages/actioneditor-editor/stores/shotstack-metadata-store");
+	const metadata = () => useShotstackMetadataStore.getState();
+	metadata().setMetadata({ background: "#ff0000", merge: [{ find: "NAME", replace: "of the template before" }] });
+	await quiet(() => useProjectStore.getState().createNewProject("New"));
+	// As the editor's save writes them (the next test): only into entries that are there. With none, a
+	// project a guest's AI app started lost its crops, masks, text animations and undo steps in each save.
+	metadata().updateMergeValue(OPENREEL_EXT_MERGE_KEY, "crops, masks and animations");
+	metadata().updateMergeValue("EDIT_HISTORY", "undo steps");
+	assert.deepEqual(metadata().getMetadata(), {
+		merge: [
+			{ find: OPENREEL_EXT_MERGE_KEY, replace: "crops, masks and animations" },
+			{ find: "EDIT_HISTORY", replace: "undo steps" },
+		],
+	});
 });
 
 test("the editor and the agent saves run these same steps", () => {

@@ -66,6 +66,8 @@ import {
 	applyVideoExportCaps,
 	bitrateForCappedExport,
 	clampGifExportRange,
+	containerCodec,
+	containerCodecs,
 	DEFAULT_GIF_SETTINGS,
 	EXPORT_QUALITY_IDS,
 	estimateExportTime,
@@ -87,6 +89,7 @@ import {
 	resolveExportDimensions,
 	runBenchmark,
 	shouldRecommendBenchmark,
+	uncompressedSoundCodec,
 	videoExportCaps,
 } from "@actioneditor/core";
 import type {
@@ -210,13 +213,14 @@ function sentence(text: string): string {
 
 /**
  * What the engine will write for these settings, by ExportEngine.exportVideo's
- * rules: ProRes becomes H.264 MP4, then the size and frame rate are held to the
- * ceiling (export-size.ts). The line above Start Export, the preset cards and
- * the frame-rate menu all read this, so what the dialog promises is the file.
+ * rules: a codec the container takes (ProRes becomes H.264), then the size and
+ * frame rate are held to the ceiling (export-size.ts). The line above Start
+ * Export, the preset cards and the frame-rate menu all read this, so what the
+ * dialog promises is the file.
  */
 function planDialogVideo(settings: VideoExportSettings, durationSec: number) {
 	const prores = settings.codec === "prores";
-	const codec: VideoExportSettings["codec"] = prores ? "h264" : settings.codec;
+	const codec = containerCodec(settings.format, settings.codec);
 	const plan = planVideoExportCap({
 		width: settings.width,
 		height: settings.height,
@@ -227,7 +231,7 @@ function planDialogVideo(settings: VideoExportSettings, durationSec: number) {
 	return {
 		...plan,
 		codec,
-		format: prores ? ("mp4" as const) : settings.format,
+		format: settings.format,
 		prores,
 		reasons: prores ? [PRORES_CAP_REASON, ...plan.reasons] : plan.reasons,
 		/** Anything about the file differs from what was chosen. */
@@ -793,7 +797,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 		audioSettings: {
 			format: "aac",
 			sampleRate: 48000,
-			bitDepth: 16,
+			bitDepth: 24,
 			bitrate: 256,
 			channels: 2,
 		},
@@ -833,7 +837,11 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 	const [showDeviceInfo, setShowDeviceInfo] = useState(false);
 
 	const isGif = kind === "image" && imageFormat === "gif";
-	const effectiveKind: ExportKind = isGif ? "gif" : kind;
+	// The presets tab has audio presets too, and those write an audio file.
+	const presetSettings = kind === "video" && videoTab === "presets" ? selectedPreset?.settings : undefined;
+	const audioPreset =
+		presetSettings && !("width" in presetSettings) ? (presetSettings as AudioExportSettings) : null;
+	const effectiveKind: ExportKind = isGif ? "gif" : audioPreset ? "audio" : kind;
 	// Stills are the one output that tolerates an odd pixel count.
 	const evenPixels = effectiveKind !== "image";
 
@@ -844,18 +852,25 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 
 	// Only video is capped — a still or a GIF is one frame at a time, so neither
 	// the codec's memory ceiling nor the long-timeline rule applies.
+	// The codec is the one the format is written with: a WebM holds no H.264.
+	const videoCodec = containerCodec(videoSettings.format, videoSettings.codec);
 	const caps = useMemo(
-		() => videoExportCaps({ codec: videoSettings.codec, durationSec: duration }),
-		[videoSettings.codec, duration],
+		() => videoExportCaps({ codec: videoCodec, durationSec: duration }),
+		[videoCodec, duration],
 	);
 
-	// The video Start Export would ask for (the preset's own settings on the
-	// presets tab), and what the engine will write for it.
-	const videoRequest: VideoExportSettings =
-		videoTab === "presets" && selectedPreset
-			? (selectedPreset.settings as VideoExportSettings)
-			: { ...videoSettings, width: resolved.width, height: resolved.height };
+	// The video Start Export would ask for, and what the engine will write for
+	// it. A platform preset brings its own pixels; the size picker only counts
+	// on the settings tab.
+	const videoRequest = useMemo<VideoExportSettings>(
+		() =>
+			videoTab === "presets" && selectedPreset && "width" in selectedPreset.settings
+				? (selectedPreset.settings as VideoExportSettings)
+				: { ...videoSettings, codec: videoCodec, ...resolved },
+		[videoTab, selectedPreset, videoSettings, videoCodec, resolved],
+	);
 	const videoPlan = planDialogVideo(videoRequest, duration);
+	const uncompressedSound = uncompressedSoundCodec(videoSettings.format, videoSettings.audioSettings) !== null;
 
 	// Fast export is a settings-tab choice: a platform preset names its own
 	// size and codec, which a copy of the footage does not promise.
@@ -983,12 +998,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 			setTimeEstimate(null);
 			return;
 		}
-		const settings =
-			videoTab === "presets" && selectedPreset
-				? (selectedPreset.settings as VideoExportSettings)
-				: { ...videoSettings, ...resolved };
 		// Estimated for what will be written, not for a 4K request held to 1080p.
-		const planned = planDialogVideo(settings, duration);
+		const planned = planDialogVideo(videoRequest, duration);
 		setTimeEstimate(
 			estimateExportTime(deviceProfile, {
 				width: planned.width,
@@ -998,15 +1009,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 				codec: planned.codec as "h264" | "h265" | "vp9" | "av1",
 			}),
 		);
-	}, [
-		deviceProfile,
-		duration,
-		effectiveKind,
-		videoTab,
-		selectedPreset,
-		videoSettings,
-		resolved,
-	]);
+	}, [deviceProfile, duration, effectiveKind, videoRequest]);
 
 	const handleRunBenchmark = useCallback(async () => {
 		if (isBenchmarking) return;
@@ -1070,23 +1073,16 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 	const wantsPrepare =
 		prepareSources && boxReady === true && (scan?.needs.length ?? 0) > 0;
 
-	const videoSettingsForExport = (): VideoExportSettings => {
-		const base =
-			videoTab === "presets" && selectedPreset
-				? (selectedPreset.settings as VideoExportSettings)
-				: videoSettings;
-		return {
-			...base,
-			...(videoTab === "presets" && selectedPreset ? {} : resolved),
-			// The size, codec and rate the copy will have, so the result is not
-			// reported as different from what was chosen.
-			...(fastOutput ? { ...fastOutput, copyJoin: "source" as const } : {}),
-		};
-	};
+	const videoSettingsForExport = (): VideoExportSettings => ({
+		...videoRequest,
+		// The size, codec and rate the copy will have, so the result is not
+		// reported as different from what was chosen.
+		...(fastOutput ? { ...fastOutput, copyJoin: "source" as const } : {}),
+	});
 
-	const handleExport = useCallback(() => {
+	const handleExport = () => {
 		if (effectiveKind === "audio") {
-			onExport({ kind: "audio", settings: audioSettings, prepareSources: false });
+			onExport({ kind: "audio", settings: audioPreset ?? audioSettings, prepareSources: false });
 			onClose();
 			return;
 		}
@@ -1122,42 +1118,14 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 			return;
 		}
 
-		const base =
-			videoTab === "presets" && selectedPreset
-				? (selectedPreset.settings as VideoExportSettings)
-				: videoSettings;
-		// A platform preset brings its own pixels; the size picker only overrides
-		// when the user is on the settings tab.
-		const settings: VideoExportSettings = {
-			...base,
-			...(videoTab === "presets" && selectedPreset ? {} : resolved),
-			...(fastOutput ? { ...fastOutput, copyJoin: "source" as const } : {}),
-		};
 		// A fast export keeps the footage as it is: nothing is sharpened first.
 		onExport({
 			kind: "video",
-			settings,
+			settings: videoSettingsForExport(),
 			prepareSources: fastOutput ? false : wantsPrepare,
 		});
 		onClose();
-	}, [
-		effectiveKind,
-		audioSettings,
-		resolved,
-		gifFrameRate,
-		gifRange,
-		gifLoop,
-		imageFormat,
-		imageQuality,
-		stillTime,
-		wantsPrepare,
-		videoTab,
-		selectedPreset,
-		videoSettings,
-		fastOutput,
-		onExport,
-		onClose,
-	]);
+	};
 
 	const formatFileSize = (bitrate: number, durationSec: number): string => {
 		const bytes = (bitrate * 1000 * durationSec) / 8;
@@ -1390,7 +1358,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 										{t("video.codec")}
 									</Label>
 									<Select
-										value={videoSettings.codec}
+										value={videoCodec}
 										onValueChange={(value) =>
 											setVideoSettings({
 												...videoSettings,
@@ -1401,13 +1369,16 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 										<SelectTrigger className="w-full bg-background-tertiary border-border text-text-primary">
 											<SelectValue />
 										</SelectTrigger>
-										{/* ProRes is not offered: the engine remaps it to H.264 MP4,
-										    so listing it would promise an encode we do not do. */}
+										{/* What the format holds. ProRes is not offered: no browser
+										    encodes it, so the engine writes H.264. */}
 										<SelectContent className="bg-background-secondary border-border">
-											<SelectItem value="h264">H.264</SelectItem>
-											<SelectItem value="h265">H.265 (HEVC)</SelectItem>
-											<SelectItem value="vp9">VP9</SelectItem>
-											<SelectItem value="av1">AV1</SelectItem>
+											{containerCodecs(videoSettings.format)
+												.filter((codec) => codec !== "vp8")
+												.map((codec) => (
+													<SelectItem key={codec} value={codec}>
+														{codec === "h265" ? "H.265 (HEVC)" : CODEC_LABELS[codec]}
+													</SelectItem>
+												))}
 										</SelectContent>
 									</Select>
 								</div>
@@ -1512,7 +1483,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 									</Label>
 									<div className="grid grid-cols-3 gap-2">
 										<Select
-											value={videoSettings.audioSettings.format}
+											value={uncompressedSound ? "wav" : "aac"}
 											onValueChange={(value) =>
 												setVideoSettings({
 													...videoSettings,
@@ -1526,10 +1497,14 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 											<SelectTrigger className="bg-background-tertiary border-border text-text-primary text-1">
 												<SelectValue />
 											</SelectTrigger>
+											{/* What the engine writes in this format (sound-codec.ts). */}
 											<SelectContent className="bg-background-secondary border-border">
-												<SelectItem value="aac">AAC</SelectItem>
-												<SelectItem value="mp3">MP3</SelectItem>
-												<SelectItem value="wav">WAV</SelectItem>
+												<SelectItem value="aac">
+													{videoSettings.format === "webm" ? "Opus" : "AAC"}
+												</SelectItem>
+												{videoSettings.format === "mov" && (
+													<SelectItem value="wav">{t("audio.wavUncompressed")}</SelectItem>
+												)}
 											</SelectContent>
 										</Select>
 										<Select
@@ -1552,32 +1527,55 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 											<SelectContent className="bg-background-secondary border-border">
 												<SelectItem value="44100">44.1 kHz</SelectItem>
 												<SelectItem value="48000">48 kHz</SelectItem>
-												<SelectItem value="96000">96 kHz</SelectItem>
 											</SelectContent>
 										</Select>
-										<Select
-											value={String(videoSettings.audioSettings.bitrate)}
-											onValueChange={(value) =>
-												setVideoSettings({
-													...videoSettings,
-													audioSettings: {
-														...videoSettings.audioSettings,
-														bitrate: Number(value),
-													},
-												})
-											}
-										>
-											<SelectTrigger className="bg-background-tertiary border-border text-text-primary text-1">
-												<SelectValue />
-											</SelectTrigger>
-											<SelectContent className="bg-background-secondary border-border">
-												{[128, 192, 256, 320].map((kbps) => (
-													<SelectItem key={kbps} value={String(kbps)}>
-														{kbps} kbps
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
+										{uncompressedSound ? (
+											<Select
+												value={String(videoSettings.audioSettings.bitDepth)}
+												onValueChange={(value) =>
+													setVideoSettings({
+														...videoSettings,
+														audioSettings: {
+															...videoSettings.audioSettings,
+															bitDepth: Number(value) as AudioExportSettings["bitDepth"],
+														},
+													})
+												}
+											>
+												<SelectTrigger className="bg-background-tertiary border-border text-text-primary text-1">
+													<SelectValue />
+												</SelectTrigger>
+												<SelectContent className="bg-background-secondary border-border">
+													<SelectItem value="16">16-bit</SelectItem>
+													<SelectItem value="24">24-bit</SelectItem>
+													<SelectItem value="32">{t("audio.bit32Float")}</SelectItem>
+												</SelectContent>
+											</Select>
+										) : (
+											<Select
+												value={String(videoSettings.audioSettings.bitrate)}
+												onValueChange={(value) =>
+													setVideoSettings({
+														...videoSettings,
+														audioSettings: {
+															...videoSettings.audioSettings,
+															bitrate: Number(value),
+														},
+													})
+												}
+											>
+												<SelectTrigger className="bg-background-tertiary border-border text-text-primary text-1">
+													<SelectValue />
+												</SelectTrigger>
+												<SelectContent className="bg-background-secondary border-border">
+													{[128, 192, 256, 320].map((kbps) => (
+														<SelectItem key={kbps} value={String(kbps)}>
+															{kbps} kbps
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
+										)}
 									</div>
 								</div>
 

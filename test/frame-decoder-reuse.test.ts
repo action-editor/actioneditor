@@ -90,11 +90,15 @@ test("building the export's decoders loads the engine first", () => {
 	const ensure = body.indexOf("this.ensureInitialized();");
 	assert.ok(load >= 0, "createExportDecoder initializes the engine when needed");
 	assert.ok(ensure > load, "and only then insists on it");
-	// Every pre-pass still swallows a failure, so a decoder that cannot open
-	// leaves the frame to the fallback rather than failing the export: the
-	// video export, the GIF export, and the drawn spans of a fast export
-	// (exportVideoByCopy).
-	assert.equal((EXPORT.match(/await (?:me|mediaEngine)\.createExportDecoder\([\s\S]{0,240}?\} catch \{\}/g) ?? []).length, 3);
+	// The pre-pass swallows a failure, so a decoder that cannot open leaves the
+	// frame to the fallback rather than failing the export. It is the same one
+	// for the video export on either thread and for the drawn spans of a fast
+	// export (exportVideoByCopy), and each closes the decoders it is done with.
+	const open = methodBody(EXPORT, "private async openExportDecoders(");
+	assert.match(open, /try \{\s*await mediaEngine\.createExportDecoder\([\s\S]{0,400}?\} catch \{\}/);
+	assert.equal(EXPORT.match(/createExportDecoder\(/g)?.length, 1);
+	assert.equal(EXPORT.match(/await this\.openExportDecoders\(project, /g)?.length, 3);
+	assert.equal(EXPORT.match(/^\s+closeDecodersBefore\(time\);$/gm)?.length, 3);
 });
 
 test("closing the export's decoders closes the fallback decoders too", () => {

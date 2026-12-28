@@ -7,7 +7,7 @@
  * (app/api/pipeline-queue/route.ts); elsewhere they wait for the person, who writes the text there.
  */
 
-import { ownMachineWritingArgs } from "@/lib/mcp/own-machine-writing";
+import { writingJobRow } from "@/lib/mcp/own-machine-writing";
 import type { SupabaseService } from "@/lib/mcp/types";
 import { tabRoutedArgs } from "@/lib/mcp/vision-tab-route";
 import { resolvePipelineQueueActor } from "@/lib/pipeline/access";
@@ -87,13 +87,12 @@ export async function enqueueSocialCopyForRendered(opts: {
 					user_id: userId,
 					tool: "generate_social_meta",
 					// On a site with no cloud worker: held for the person's own machine, key or no key.
-					args: await ownMachineWritingArgs(opts.supabase, userId, "generate_social_meta", {
+					...(await writingJobRow(opts.supabase, userId, "generate_social_meta", {
 						pipelineId,
 						queueItemId,
 						__background: true,
 						__workerOnly: true,
-					}),
-					status: "pending",
+					})),
 					attempts: 0,
 				})
 				.select("id")

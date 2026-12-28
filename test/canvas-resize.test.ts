@@ -247,7 +247,21 @@ const shapeClips = (t: Xf): ShapeClip[] =>
 	);
 }
 
-// ── 9. A no-op resize returns the original arrays by reference ───────────────
+// ── 9. A title's or graphic's animated size adapts, its places do not ────────
+// The keyframed size is drawn in place of the clip's own.
+{
+	const keyframes = [
+		{ id: "a", time: 0, property: "scale.x", value: 2, easing: "linear" },
+		{ id: "b", time: 0, property: "position.x", value: 0.4, easing: "linear" },
+	];
+	const keyed = [{ id: "x", transform: transform(0.5, 0.5, 1), keyframes }] as unknown;
+	const half = uniformScaleFactor(960 / 1920, 540 / 1080);
+	for (const clips of [rescaleTextClips(keyed as TextClip[], half), rescaleGraphicClips(keyed as ShapeClip[], half)]) {
+		assert.deepEqual(clips[0]?.keyframes.map((k) => k.value), [1, 0.4]);
+	}
+}
+
+// ── 10. A no-op resize returns the original arrays by reference ──────────────
 {
 	const project = makeProject();
 	const out = responsiveResize(1920, 1080, 1920, 1080, project);

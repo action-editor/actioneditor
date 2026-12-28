@@ -216,14 +216,21 @@ let defaultsPromise: Promise<void> | null = null;
 /** The default handler bundle is registered here (isRunnableHere reads it). */
 let defaultHandlersLoaded = false;
 
+/**
+ * The default handlers, for the tools that have none yet. They can load after a
+ * panel registered its own, and Generate's clip_generate_ideas also puts the
+ * ideas in the plan.
+ */
+function registerDefaultHandlers(map: Record<string, McpRelayHandler>): void {
+	registerMcpRelayHandlers(Object.fromEntries(Object.entries(map).filter(([name]) => !handlers.has(name))));
+	defaultHandlersLoaded = true;
+}
+
 /** Load the editor and account handlers once, so an in-app edit can run in this tab. */
 export function ensureDefaultMcpRelayHandlers(): Promise<void> {
 	if (!defaultsPromise) {
 		defaultsPromise = import("./mcp-relay-handlers")
-			.then(({ defaultMcpRelayHandlers }) => {
-				registerMcpRelayHandlers(defaultMcpRelayHandlers);
-				defaultHandlersLoaded = true;
-			})
+			.then(({ defaultMcpRelayHandlers }) => registerDefaultHandlers(defaultMcpRelayHandlers))
 			.catch((err) => {
 				defaultsPromise = null;
 				throw err;
@@ -322,6 +329,11 @@ export function getMcpRelayPipelineId(): string | null {
 	return relayPipelineId;
 }
 
+/** Part of this page did not load outside a job: when it is a chunk a publish took away, the page stops claiming. */
+export function noteLoadFailure(err: unknown): void {
+	if (isStaleBundleError(err)) markBundleStale(err);
+}
+
 /**
  * EditorInterface registers this so the relay can select the job's pipeline
  * (and open its Generate tab) before claiming — experience tab must not block.
@@ -344,8 +356,7 @@ async function requestMcpPipelineSwitch(pipelineId: string): Promise<boolean> {
 
 /** Ensure this tab's Generate planner matches the job's pipelineId. */
 async function ensurePipelineForJob(job: PendingJob): Promise<boolean> {
-	const jobPipeline =
-		typeof job.args?.pipelineId === "string" ? job.args.pipelineId.trim() : "";
+	const jobPipeline = jobPipelineId(job);
 	if (!jobPipeline) return true;
 	if (relayPipelineId === jobPipeline) return true;
 
@@ -358,6 +369,34 @@ async function ensurePipelineForJob(job: PendingJob): Promise<boolean> {
 		await new Promise((r) => setTimeout(r, 50));
 	}
 	return relayPipelineId === jobPipeline;
+}
+
+function jobPipelineId(job: PendingJob): string {
+	return typeof job.args?.pipelineId === "string" ? job.args.pipelineId.trim() : "";
+}
+
+/** Pipelines that did not open here lately, and when: their jobs do not hold up the others of a machine. */
+const pipelineNotOpened = new Map<string, number>();
+const PIPELINE_AGAIN_MS = 60_000;
+
+/**
+ * A pipeline's own render, on a machine's main page: the page opens that pipeline where it stands
+ * (app/(embeds)/worker/worker-planner-host.tsx) and takes the job. Until 2026-12-27 it turned the
+ * job down until the machine had loaded the page again for that pipeline, which waits for whatever
+ * the page is doing: a video run sat out a whole transcription.
+ */
+function opensPipelineHere(job: PendingJob): boolean {
+	if (!isSaladWorker() || pipelineSwitchHandler === null || !runsInPlanner(job.tool)) return false;
+	const pipelineId = jobPipelineId(job);
+	return !!pipelineId && !(Date.now() - (pipelineNotOpened.get(pipelineId) ?? 0) < PIPELINE_AGAIN_MS);
+}
+
+/** Have a machine's main page hold this pipeline's planner. Asked before every run: a job such as template_author sets the page's pipeline without opening it. */
+async function openPlanner(pipelineId: string): Promise<boolean> {
+	const opened = await requestMcpPipelineSwitch(pipelineId);
+	if (opened) setMcpRelayPipelineId(pipelineId);
+	else pipelineNotOpened.set(pipelineId, Date.now());
+	return opened;
 }
 
 /**
@@ -1146,6 +1185,11 @@ const GENERATE_TAB_TOOLS = new Set([
 	"generate_social_meta",
 ]);
 
+/** The ones among them that run in the pipeline's own planner. Social copy reads its pipeline by id. */
+function runsInPlanner(tool: string): boolean {
+	return GENERATE_TAB_TOOLS.has(tool) && tool !== "generate_social_meta";
+}
+
 /**
  * Jobs flagged `__workerOnly` (prefer-container policy, or a retry after a
  * browser-side failure) must run on the always-on worker — which has models
@@ -1153,9 +1197,9 @@ const GENERATE_TAB_TOOLS = new Set([
  * job that just failed on this device.
  *
  * The Salad worker skips a GENERATE_TAB_TOOLS job whose `pipelineId` doesn't match
- * the planner currently mounted on the page (`window.__workerPipelineId`). That lets
- * `ensure()` finish rebinding to the job's pipeline before the relay claims it
- * — otherwise a leftover context rejects the job with "different pipeline".
+ * the planner currently mounted on the page (`window.__workerPipelineId`), unless it
+ * opens that pipeline itself first (`opensPipelineHere`) — otherwise a leftover
+ * context rejects the job with "different pipeline".
  *
  * Real browser tabs do NOT skip on pipeline mismatch here — `drain` calls
  * `ensurePipelineForJob` first to switch the open editor to the job's pipeline
@@ -1391,15 +1435,17 @@ export function isRunnableHere(job: PendingJob): boolean {
 	if (job.tool === "look_plan_ideas") return false;
 	// Editor Chrome (including Clore) must not claim generate_* unless
 	// BulkGenerateSection mounted a handler — claiming then throwing left
-	// generate_run as a session-pinned error with no retryJobId.
-	if (GENERATE_TAB_TOOLS.has(job.tool) && !getMcpRelayHandler(job.tool)) {
+	// generate_run as a session-pinned error with no retryJobId. A machine's
+	// main page mounts it before the claim (readyForJob).
+	const opensPipeline = opensPipelineHere(job);
+	if (GENERATE_TAB_TOOLS.has(job.tool) && !getMcpRelayHandler(job.tool) && !opensPipeline) {
 		return false;
 	}
 	// The same for every tool once this tab's handlers have loaded: a job with
 	// no handler here fails the moment runJob looks it up. A tab still on the
 	// code from before a publish leaves a new tool's job for a tab that has it
 	// rather than failing it.
-	if (defaultHandlersLoaded && !handlers.has(job.tool)) return false;
+	if (defaultHandlersLoaded && !handlers.has(job.tool) && !opensPipeline) return false;
 	if (job.args?.__comfyJob === true) return false;
 	// A vision job the server handed to this box's Chrome after nobody
 	// claimed it in 45 s and no vision replica answers it idle
@@ -1576,7 +1622,7 @@ export function isRunnableHere(job: PendingJob): boolean {
 				? ((window as unknown as { __workerPipelineId?: string | null })
 						.__workerPipelineId ?? null)
 				: null;
-		if (jobPipeline && mounted && jobPipeline !== mounted) return false;
+		if (jobPipeline && mounted && jobPipeline !== mounted && !opensPipeline) return false;
 	}
 	// Busy user tabs skip render jobs entirely (no claim, no heartbeat). The
 	// progress PATCH would refresh updated_at and block worker redispatch.
@@ -1692,6 +1738,29 @@ async function lookBesideLine(): Promise<void> {
 	}
 }
 
+/**
+ * Before a claim: the job's pipeline is open in this page, where the job needs that. A tab switches
+ * its editor to it, a machine's main page its hidden planner. False: the job is left alone for now.
+ */
+async function readyForJob(job: PendingJob): Promise<boolean> {
+	if (isSaladWorker()) {
+		const pipelineId = jobPipelineId(job);
+		if (pipelineSwitchHandler === null || !runsInPlanner(job.tool) || !pipelineId) return true;
+		// Counted as work, so the machine does not load the page again while the pipeline opens in it.
+		if (opensPipelineHere(job) && (await withActiveRelayJob(() => openPlanner(pipelineId)))) return true;
+	} else if (await ensurePipelineForJob(job)) return true;
+	// A page with no editor rail to switch (the dashboard, a project
+	// page) used to skip every job of another pipeline, editor_begin
+	// included, while the server waited two minutes for it to claim.
+	// Only Generate's tools need their pipeline's planner mounted; the
+	// others take the pipeline from their args (rememberDestinationPipeline).
+	if (pipelineSwitchHandler === null && !GENERATE_TAB_TOOLS.has(job.tool)) return true;
+	console.warn(
+		`[mcp-relay] Skipping job ${job.id}: could not activate pipeline ${String(job.args?.pipelineId ?? "")}`,
+	);
+	return false;
+}
+
 async function drain(): Promise<void> {
 	if (draining) return lookBesideLine();
 	draining = true;
@@ -1740,19 +1809,8 @@ async function drain(): Promise<void> {
 						? job.args.pipelineId.trim()
 						: "";
 				if (pipelineId) setMcpRelayPipelineId(pipelineId);
-			} else if (!isSaladWorker()) {
-				const ready = await ensurePipelineForJob(job);
-				// A page with no editor rail to switch (the dashboard, a project
-				// page) used to skip every job of another pipeline, editor_begin
-				// included, while the server waited two minutes for it to claim.
-				// Only Generate's tools need their pipeline's planner mounted; the
-				// others take the pipeline from their args (rememberDestinationPipeline).
-				if (!ready && (pipelineSwitchHandler !== null || GENERATE_TAB_TOOLS.has(job.tool))) {
-					console.warn(
-						`[mcp-relay] Skipping job ${job.id}: could not activate pipeline ${String(job.args?.pipelineId ?? "")}`,
-					);
-					continue;
-				}
+			} else if (!(await readyForJob(job))) {
+				continue;
 			}
 			await runJob(job);
 			setPendingCount(Math.max(0, getMcpPendingCount() - 1));
@@ -1780,9 +1838,11 @@ let runningWaiting = false;
  * an export) has its turn first, as one heavy job runs at a time in a browser.
  * Then the jobs waiting for this page (a 9B ask, social copy) run, under the
  * long job's work slot, and it goes on; without this they waited it out.
- * Renders, transcriptions and other indexes of this page are long, so they
- * still wait their turn. A machine's Chrome only: a user's tab switches
- * pipelines before a job, and the drain does that.
+ * Other transcriptions and indexes are as long, so they still wait their turn.
+ * A render has one on a person's own machine, where nothing else could make it
+ * meanwhile, one render each time so the long job moves on in between. So does
+ * a pipeline's run, on any machine. A machine's Chrome only: in a person's own
+ * tab a render takes over the project they have open.
  */
 export async function runWaitingJobs(): Promise<number> {
 	if (!isSaladWorker() || runningWaiting) return 0;
@@ -1796,17 +1856,27 @@ export async function runWaitingJobs(): Promise<number> {
 		const jobs = await fetchPendingJobs();
 		if (!jobs) return 0;
 		startBeside(jobs);
+		const own = isOwnCloudInstanceId(workerInstanceId());
+		const renders = (job: PendingJob) => runsInPlanner(job.tool) || toolWorkClass(job.tool, job.args) === "render";
 		const waiting = jobs
 			.filter((job) => {
 				const cls = toolWorkClass(job.tool, job.args);
-				return cls !== "render" && cls !== "stt" && cls !== "index" && isRunnableHere(job) && !runsBeside(job);
+				return (cls !== "render" || own) && cls !== "stt" && cls !== "index" && isRunnableHere(job) && !runsBeside(job);
 			})
 			.sort(comparePendingDrain);
 		if (!waiting.length) return 0;
+		let ran = 0;
+		let rendered = false;
 		await lendWork(async () => {
-			for (const job of waiting) await runJob(job);
+			for (const job of waiting) {
+				if (rendered && renders(job)) continue;
+				if (!(await readyForJob(job))) continue;
+				rendered ||= renders(job);
+				await runJob(job);
+				ran += 1;
+			}
 		});
-		return waiting.length;
+		return ran;
 	} catch {
 		return 0;
 	} finally {
@@ -1868,8 +1938,7 @@ export function startMcpRelay(userId: string): void {
 	// Lazy-load the default handlers so they don't bloat the initial bundle.
 	void import("./mcp-relay-handlers").then(
 		({ defaultMcpRelayHandlers }) => {
-			registerMcpRelayHandlers(defaultMcpRelayHandlers);
-			defaultHandlersLoaded = true;
+			registerDefaultHandlers(defaultMcpRelayHandlers);
 			void drain();
 		},
 		(err) => {

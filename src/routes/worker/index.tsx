@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { WorkerBoot, WorkerPlannerMount } from "@/src/browser-only";
+import { WorkerBoot, WorkerPlannerHost, WorkerPlannerMount } from "@/src/browser-only";
 import { getWorkerSessionUser } from "@/src/screens/worker-session";
 import { searchText } from "@/src/search";
 
@@ -8,8 +8,8 @@ import { searchText } from "@/src/search";
  *
  * Reached only after `/worker/authorize` has verified a worker token and set the
  * signed `ae_session` cookie. This page confirms that cookie, then boots the
- * relay (default handlers) and, when bound to a pipeline, mounts the Template
- * Planner so the generate_* tools are served too.
+ * relay (default handlers) and the planner of the pipeline a run is for, so the
+ * generate_* tools are served too.
  *
  * If the cookie is missing (someone hit /worker directly), we render nothing
  * actionable — the relay only ever runs for a cookie-authenticated user.
@@ -49,7 +49,12 @@ function WorkerPage() {
 				sessionId={sessionId ?? null}
 				templateId={templateId ?? null}
 			/>
-			{pipelineId ? <WorkerPlannerMount pipelineId={pipelineId} /> : null}
+			{/* A page that holds one edit keeps the pipeline it was opened for; the main page opens the ones its runs need. */}
+			{sessionId ? (
+				pipelineId ? <WorkerPlannerMount pipelineId={pipelineId} /> : null
+			) : (
+				<WorkerPlannerHost pipelineId={pipelineId ?? null} />
+			)}
 		</>
 	);
 }

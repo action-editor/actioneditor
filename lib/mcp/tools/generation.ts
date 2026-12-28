@@ -17,6 +17,7 @@ import {
 	type ToolDef,
 } from "../types";
 import {
+	exportQualityProps,
 	orientationProp,
 	platformProp,
 	ratioProp,
@@ -659,6 +660,7 @@ export const generationTools: ToolDef[] = [
 					description:
 						"Exact output height px; width follows the template's aspect ratio.",
 				},
+				...exportQualityProps,
 				fastExport: {
 					type: "string",
 					enum: ["off", "auto", "source"],

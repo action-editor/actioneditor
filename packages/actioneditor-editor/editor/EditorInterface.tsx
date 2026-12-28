@@ -39,6 +39,7 @@ import { PanelErrorBoundary } from "../ErrorBoundary";
 import { ToastContainer } from "../Toast";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
+import type { ExportQualityArgs } from "../services/export-quality-args";
 import { useMcpCurrentJob } from "../services/use-mcp-relay-activity";
 import { useEngineStore } from "../stores/engine-store";
 import { useGenerateVideoStore } from "../stores/generate-video-store";
@@ -702,7 +703,7 @@ export const EditorInterface: React.FC = () => {
 			height: number;
 			format: string;
 			codec: string;
-		}): Promise<{ jobId: string } | { videoUrl: string } | null> => {
+		} & ExportQualityArgs): Promise<{ jobId: string } | { videoUrl: string } | null> => {
 			const res = await fetch("/api/editor/export/offload", {
 				method: "POST",
 				credentials: "include",

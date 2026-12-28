@@ -704,6 +704,11 @@ export interface ClipExtensions {
 	// Crop
 	crop?: { x: number; y: number; width: number; height: number };
 
+	// What a media clip has behind it where its picture leaves the canvas free
+	cropFillMode?: "blur" | "black";
+	backgroundFill?: "blur" | "black" | "color";
+	backgroundFillColor?: string;
+
 	// An SVG's colour (tint or replace) and its fit in its box, which a ShotStack
 	// svg asset has no field for. Saved when they differ from what a load gives.
 	colorStyle?: { colorMode: string; tintColor?: string; tintOpacity?: number };

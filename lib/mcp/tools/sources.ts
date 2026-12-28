@@ -28,7 +28,9 @@ import {
 } from "@/lib/mcp/create-document";
 import { isXetUpload, xetRelayOf } from "@/lib/storage/direct-upload";
 import { markGhlFileDeleted, markStorageObjectDeleted, recordStorageObject } from "@/lib/storage/object-ledger";
-import { confirmAccountUpload, MyFilesError, offerAccountUpload } from "@/lib/storage/account";
+import { confirmAccountUpload, MyFilesError, myFilesStoreFor, offerAccountUpload, OWN_STORE_ID } from "@/lib/storage/account";
+import { fileIdOf } from "@/lib/storage/account/connection-store";
+import { outputFileOwner } from "@/lib/storage/output-destination";
 import { readGhlUploadReceipt } from "@/integrations/highlevel";
 import { requireAppOrigin } from "@/lib/site/app-origin";
 import { StorageFullError } from "@/lib/storage/usage";
@@ -48,6 +50,7 @@ import {
 	normalizeSelectedFileSource,
 	normalizeSelectedFilesRecord,
 	selectedFileCompositeKey,
+	SHARED_STORAGE_SOURCE_ID,
 } from "@/lib/pipeline/selected-files";
 import { withWhoAdded } from "@/lib/pipeline/selection-names";
 import { ensureAccountLibraryId } from "@/lib/account/library";
@@ -296,6 +299,15 @@ export function googleDocsExportUrl(url: string): { url: string; ext: string } |
 	return { url: `https://docs.google.com/${m[1]}/d/${m[2]}/export?format=${ext}`, ext };
 }
 
+/** A file already in My Files: where it is, the id it is listed by there, and the name it is kept under. */
+type KeptUpload = { url: string; store: string; mediaId: string | null; locationId: string | null; fileId?: string; name: string };
+
+/** The extension a kept file has where it is, when it is a document's. Its address may not show one, nor its content type say it. */
+function keptDocumentExt(kept: KeptUpload): string | null {
+	const file = [kept.name, kept.fileId?.split("/").pop()].find((name) => name && documentFormatOf(name));
+	return file ? file.slice(file.lastIndexOf(".") + 1) : null;
+}
+
 /**
  * source_add_from_url { receipt | uploadRef }: a file source_upload_url sent
  * to My Files (HighLevel through our relay, whose signed receipt says what it
@@ -307,38 +319,43 @@ async function addUploadedToMyFiles(
 	ctx: McpToolContext,
 	opts: { uploadRef?: string; receipt?: string; name: string; mediaType: string; folderId?: string; projectId: string; pipelineId?: string },
 ) {
-	let kept: { url: string; store: string; mediaId: string | null; locationId: string | null; name: string; warning?: string };
+	let kept: KeptUpload & { warning?: string };
+	let record: (as: { filename: string; contentType: string | null }) => Promise<void>;
 	if (opts.receipt) {
 		const r = readGhlUploadReceipt(opts.receipt);
 		if (!r || r.userId !== ctx.userId) throw new McpToolError("That receipt is not from your upload, or has run out (an hour). Send the file to source_upload_url's address again.", 409);
-		await recordStorageObject({
-			userId: ctx.userId,
-			provider: "ghl",
-			url: r.url,
-			ghlMediaId: r.mediaId,
-			ghlLocationId: r.locationId,
-			filename: r.name || opts.name,
-			contentType: null,
-			sizeBytes: r.sizeBytes || null,
-			kind: "asset",
-		});
+		record = (as) =>
+			recordStorageObject({
+				userId: ctx.userId,
+				provider: "ghl",
+				url: r.url,
+				ghlMediaId: r.mediaId,
+				ghlLocationId: r.locationId,
+				...as,
+				sizeBytes: r.sizeBytes || null,
+				kind: "asset",
+			});
 		kept = { url: r.url, store: "ghl", mediaId: r.mediaId, locationId: r.locationId, name: r.name || opts.name };
 	} else {
 		const stored = await confirmAccountUpload(ctx.userId, opts.uploadRef ?? "");
 		if (!stored) throw new McpToolError("The file did not arrive in your storage. Send it to uploadUrl again, then retry.", 409);
-		await recordStorageObject({
-			...stored.ledger,
-			userId: ctx.userId,
+		record = (as) => recordStorageObject({ ...stored.ledger, userId: ctx.userId, url: stored.url, ...as, sizeBytes: null, kind: "asset" });
+		kept = {
 			url: stored.url,
-			filename: stored.name ?? opts.name,
-			contentType: null,
-			sizeBytes: null,
-			kind: "asset",
-		});
-		kept = { url: stored.url, store: stored.store, mediaId: null, locationId: null, name: stored.name ?? opts.name, ...(stored.fallbackMessage ? { warning: stored.fallbackMessage } : {}) };
+			store: stored.store,
+			mediaId: null,
+			locationId: null,
+			fileId: stored.fileId,
+			name: stored.name ?? opts.name,
+			...(stored.fallbackMessage ? { warning: stored.fallbackMessage } : {}),
+		};
 	}
+	await record({ filename: kept.name, contentType: null });
 	if (opts.mediaType === "document") {
-		return addDocumentSourceFromUrl(ctx, { url: kept.url, name: opts.name, pipelineId: opts.pipelineId, projectId: opts.projectId, kept });
+		const added = await addDocumentSourceFromUrl(ctx, { url: kept.url, name: opts.name, pipelineId: opts.pipelineId, projectId: opts.projectId, kept });
+		// In a folder of the person's own, this row is what lists the document: it says what the file turned out to be.
+		await record({ filename: added.name, contentType: added.contentType });
+		return { ...added, ...(kept.warning || added.warning ? { warning: [kept.warning, added.warning].filter(Boolean).join(" ") } : {}) };
 	}
 	const { data, error } = await ctx.supabase
 		.from("library_items")
@@ -393,7 +410,7 @@ async function addDocumentSourceFromUrl(
 		pipelineId?: string;
 		projectId: string;
 		/** Already in My Files (source_upload_url): read and registered where it is, never copied again. */
-		kept?: { url: string; store: string; mediaId: string | null; locationId: string | null };
+		kept?: KeptUpload;
 		/** A HighLevel workflow's call: where its file is kept (workflowSaveOfCall). */
 		workflowSave?: { raw: unknown; save: WorkflowSave } | null;
 	},
@@ -404,6 +421,8 @@ async function addDocumentSourceFromUrl(
 	const google = opts.kept ? null : googleDocsExportUrl(opts.url);
 	if (opts.kept) {
 		fetchUrl = opts.kept.url;
+		const ext = documentFormatOf(name) ? null : keptDocumentExt(opts.kept);
+		if (ext) name = `${name}.${ext}`;
 	} else if (google) {
 		fetchUrl = google.url;
 		if (!documentFormatOf(name)) name = `${name}.${google.ext}`;
@@ -416,7 +435,7 @@ async function addDocumentSourceFromUrl(
 		fetchUrl = classified.fetchUrl;
 	}
 	const kept = opts.kept;
-	const ours = Boolean(kept) || isOwnSupabaseStorageUrl(fetchUrl) || isGhlUrl(fetchUrl);
+	const ours = Boolean(kept) || isOwnSupabaseStorageUrl(fetchUrl) || isGhlUrl(fetchUrl) || outputFileOwner(fetchUrl) === ctx.userId;
 	if (opts.pipelineId) await assertPipelineEditor(ctx, opts.pipelineId);
 	const addToPipelineKit = async (id: string, files: SourceKitFiles) => {
 		const current = await pipelineSelection(ctx, id, "editor");
@@ -442,6 +461,7 @@ async function addDocumentSourceFromUrl(
 								url: kept.url,
 								storage: kept.store,
 								...(kept.mediaId && kept.locationId ? { ghl: { mediaId: kept.mediaId, locationId: kept.locationId } } : {}),
+								...(kept.fileId ? { fileId: kept.fileId } : {}),
 							})
 						: wf
 							? // A workflow's document: the copy goes to the stamp's place, never to My Files.
@@ -511,6 +531,7 @@ async function collectOwnedDocumentRefs(
 	const fromHosted = hosted
 		.map((row) => documentRefFromHostedRow(row))
 		.filter((ref): ref is NonNullable<typeof ref> => ref != null);
+	const fromOwn = await listOwnFolderDocumentRefs(ctx);
 	const fromLinked = await listLinkedDocumentRefs(ctx);
 	let fromKit = [] as ReturnType<typeof documentRefsFromKit>;
 	if (pipelineId) {
@@ -522,6 +543,7 @@ async function collectOwnedDocumentRefs(
 	return mergeDocumentRefs(
 		fromMine,
 		fromHosted.filter((ref) => !kitUrls.has(ref.url)),
+		fromOwn.filter((ref) => !kitUrls.has(ref.url)),
 		fromLinked.filter((ref) => !kitUrls.has(ref.url)),
 		fromKit,
 	);
@@ -557,6 +579,39 @@ async function listLinkedDocumentRefs(ctx: McpToolContext) {
 				(r.folder_id as string | null) ?? null,
 			);
 		})
+		.filter((ref): ref is NonNullable<typeof ref> => ref != null);
+}
+
+/**
+ * The caller's My Files documents in a folder of their own (Google Drive, S3 and the like), which
+ * the HighLevel listing cannot see either: the ones put there through this site, from the storage ledger.
+ */
+async function listOwnFolderDocumentRefs(ctx: McpToolContext) {
+	const { data, error } = await ctx.supabase
+		.from("storage_objects")
+		.select("url, filename, content_type, ref")
+		.eq("user_id", ctx.userId)
+		.eq("store", OWN_STORE_ID)
+		.in("kind", ["asset", "upload-link"])
+		.is("deleted_at", null)
+		.is("moved_at", null)
+		.order("created_at", { ascending: false })
+		.limit(1000);
+	if (error) {
+		console.warn("[source documents] own folder list failed:", error.message);
+		return [];
+	}
+	return (data ?? [])
+		.map((r) =>
+			documentRefFromKitFile({
+				fileId: fileIdOf((r.ref as Record<string, string | null> | null) ?? {}) ?? (r.url as string),
+				sourceId: SHARED_STORAGE_SOURCE_ID,
+				provider: "SharedStorage",
+				name: (r.filename as string | null) ?? undefined,
+				url: r.url as string,
+				contentType: (r.content_type as string | null) ?? undefined,
+			}),
+		)
 		.filter((ref): ref is NonNullable<typeof ref> => ref != null);
 }
 
@@ -604,7 +659,7 @@ export async function deleteOwnedDocument(
 
 	const { data: row } = await ctx.supabase
 		.from("storage_objects")
-		.select("id, supabase_bucket, supabase_path")
+		.select("id, store, supabase_bucket, supabase_path")
 		.eq("user_id", ctx.userId)
 		.eq("url", ref.url)
 		.is("deleted_at", null)
@@ -616,6 +671,11 @@ export async function deleteOwnedDocument(
 			.catch((e: unknown) => {
 				throw new McpToolError(`Could not delete the file: ${e instanceof Error ? e.message : String(e)}`, 500);
 			});
+	} else if (row?.store === OWN_STORE_ID) {
+		// In a folder of the person's own: deleted as the My Files browser deletes it there.
+		await (await myFilesStoreFor(ctx.userId)).myFiles.remove(ctx.userId, { id: ref.fileId, isFolder: false }).catch((e: unknown) => {
+			throw new McpToolError(`Could not delete the file: ${e instanceof Error ? e.message : String(e)}`, e instanceof MyFilesError ? e.status : 502);
+		});
 	} else {
 		const { data: loc } = await ctx.supabase
 			.from("ghl_locations")
@@ -657,7 +717,9 @@ export async function deleteOwnedDocument(
 	const gone =
 		row?.supabase_bucket && row.supabase_path
 			? identity.ownSupabaseAddress(ctx.userId, String(row.supabase_bucket), String(row.supabase_path))
-			: identity.highLevelAddress(requireSharedGhlLocationId(), ref.fileId);
+			: row?.store === OWN_STORE_ID
+				? null
+				: identity.highLevelAddress(requireSharedGhlLocationId(), ref.fileId);
 	if (gone) await identity.identityGone(ctx.supabase, gone, { what: "document delete" });
 	return { deleted: true, references: 0 };
 }

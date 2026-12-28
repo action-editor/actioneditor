@@ -66,6 +66,8 @@ export interface ExportOptions {
 	frameRate?: number;
 	/** Bitrate in kbps */
 	bitrate?: number;
+	/** The sound, where it is not to be AAC at 192 kbps. Uncompressed ("wav") is for a MOV only (sound-codec.ts). */
+	sound?: Partial<Pick<import("@actioneditor/core").AudioExportSettings, "format" | "bitDepth" | "bitrate">>;
 	/**
 	 * Decode/render strategy. "cpu" forces HTMLVideoElement decode and skips all
 	 * GPU work, surviving an unstable GPU device (Windows TDR). Defaults to "auto".
@@ -656,6 +658,7 @@ export async function exportProjectToBlob(opts: ExportOptions = {}): Promise<Exp
 			channels: 2,
 			bitrate: 192,
 			bitDepth: 16,
+			...opts.sound,
 			...(opts.loudness ? { loudness: opts.loudness } : {}),
 		} as const,
 		...(opts.copyJoin && opts.copyJoin !== "long" ? { copyJoin: opts.copyJoin } : {}),
@@ -1620,7 +1623,7 @@ export async function applyReframeToClip(opts: ApplyReframeOptions): Promise<voi
 					height: first.cropHeight / sourceHeight,
 				},
 				cropFillMode: opts.expandedFillMode ?? "blur",
-			});
+			}, { keepCropKeyframes: true });
 		}
 
 		console.log(

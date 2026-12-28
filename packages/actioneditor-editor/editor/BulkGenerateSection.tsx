@@ -212,6 +212,7 @@ import {
 	type TemplateOption,
 } from "./generate/controls";
 import { requestGroupSlotFork } from "./generate/ensure-group-slot-fork";
+import { GenerateFootageNotices } from "./generate/FootageGapNotice";
 import { GenerateFontNotices } from "./generate/GenerateFontNotices";
 import { MergeFieldsModal } from "./generate/MergeFieldsModal";
 import { registerOpenMergeFields } from "./open-merge-fields";
@@ -2969,6 +2970,7 @@ export const BulkGenerateSection: React.FC<{
 					>
 						{tb("results.openToReview")}
 					</button>
+					<GenerateFootageNotices results={results} />
 				</div>
 			)}
 			{results.length > 0 && !guest && !(pipelineId && isLocalPipelineId(pipelineId)) && (
@@ -2984,6 +2986,7 @@ export const BulkGenerateSection: React.FC<{
 						<Download className="w-3 h-3" /> {tb("results.downloadCsv")}
 					</button>
 					<GenerateFontNotices results={results} />
+					<GenerateFootageNotices results={results} />
 				</div>
 			)}
 

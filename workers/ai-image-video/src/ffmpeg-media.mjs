@@ -553,6 +553,20 @@ export async function cropImageBand(imageBytes, band, size = null, format = "png
 	}
 }
 
+/** A picture as `columns` by `rows` cells: the mean RGB of each, row by row. */
+export async function pictureCells(imageBytes, columns, rows) {
+	const dir = await mkdtemp(join(tmpdir(), "openreel-cells-"));
+	const img = join(dir, "picture.img");
+	const out = join(dir, "cells.rgb");
+	try {
+		await writeFile(img, imageBytes);
+		await run(["-i", img, "-vf", `scale=${columns}:${rows}:flags=area`, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", out]);
+		return new Uint8Array(await readFile(out));
+	} finally {
+		await rm(dir, { recursive: true, force: true }).catch(() => {});
+	}
+}
+
 /**
  * The photo laid back over its place in the wide still (photoPasteFilter), as
  * a PNG. Returns null when the place cannot be used.

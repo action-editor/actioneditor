@@ -13,6 +13,7 @@ import {
 import type { SourceKitFile, SourceKitFiles } from "@/lib/source/project-kit";
 import { verifyState } from "@/lib/ghl/sso";
 import { requireAppOrigin } from "@/lib/site/app-origin";
+import { outputFileOwner } from "@/lib/storage/output-destination";
 import { isHighLevelFileHost, isOwnSupabaseStorageUrl } from "@/lib/storage/urls";
 import type { PublicRequestDeps } from "@/lib/rss/public-url";
 import { readTrustedOrPublicUrlBytes, UrlReadError } from "@/lib/util/url-bytes";
@@ -31,6 +32,8 @@ export type DocumentUploadResult = {
 	ghl?: { mediaId?: string | null; locationId?: string | null };
 	/** Set when the file is on Supabase: HighLevel rejects .md, so most documents are. */
 	supabase?: { bucket: string; path: string };
+	/** The id My Files lists the file by where it is kept, on any other store (a folder of the person's own). */
+	fileId?: string;
 };
 
 export type DocumentUploadFn = (params: {
@@ -184,7 +187,7 @@ export async function createDocumentSource(params: {
 
 	// The storage path is unique and resolves back through the ledger. The filename
 	// fallback named no file: source_get_document could never find it.
-	const fileId = uploaded.ghl?.mediaId?.trim() || uploaded.supabase?.path || filename;
+	const fileId = uploaded.ghl?.mediaId?.trim() || uploaded.supabase?.path || uploaded.fileId || filename;
 	const ref = sharedDocumentSourceRef({
 		fileId,
 		url: uploaded.url,
@@ -295,6 +298,8 @@ export function isAllowedDocumentUrl(url: string): boolean {
 		const host = parsed.hostname.toLowerCase();
 		if (isHighLevelFileHost(host)) return true;
 		if (isLinkedShareFileUrl(parsed)) return true;
+		// In a folder of someone's own: this site's address, signed by it, read from where the file is kept.
+		if (outputFileOwner(url)) return true;
 		return isOurSupabaseHost(host) && HOSTED_DOCUMENT_PATH.test(parsed.pathname);
 	} catch {
 		return false;

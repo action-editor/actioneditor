@@ -134,6 +134,7 @@
 		"gpu_image": "Gerar imagem na sua GPU"
 	},
 	"errors": {
-		"queueItemNotFound": "Item da fila não encontrado"
+		"queueItemNotFound": "Item da fila não encontrado",
+		"nothingCanWrite": "Nada que possa escrever isto está ligado. Abra o Action Editor em uma aba do navegador em um computador, com sua chave de IA ou um modelo de escrita carregado, ou conecte uma máquina sua (Configurações → Minha GPU), e execute de novo."
 	}
 }

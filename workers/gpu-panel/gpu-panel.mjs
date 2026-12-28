@@ -243,7 +243,7 @@ const JOBS = {
 		label: "Image to Video",
 		blurb: "Add a voice to have someone speak: Wan 2.2 S2V draws the speaking clip. An end image moves from the first picture to the last (silent clips only).",
 		workflow: "i2v",
-		fields: ["image", "images", "motionPrompt", "durationSec", "aspectRatio", "width", "height", "backgroundMode", "videoModel"],
+		fields: ["image", "endImage", "images", "motionPrompt", "durationSec", "aspectRatio", "width", "height", "backgroundMode", "videoModel"],
 	},
 	scene: {
 		label: "Scene from stills",

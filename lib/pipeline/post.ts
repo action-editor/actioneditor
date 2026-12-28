@@ -9,6 +9,7 @@
  * the result on the queue row and in the post history (publish_receipts).
  */
 
+import { pipelineRulesFromSettings } from "@/lib/clip/copy-context";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { loadPostingAccounts, rememberExternalAccountId } from "@/lib/posting/accounts";
 import { postingContext } from "@/lib/posting/connections";
@@ -17,6 +18,8 @@ import { publisherFor } from "@/lib/posting/publishers";
 import {
 	acquireSyncLease,
 	cancelQueueItemPosts,
+	heldPostResult,
+	mayHavePost,
 	outcomeError,
 	type PipelineQueueItem,
 	releaseSyncLease,
@@ -158,7 +161,7 @@ export async function postPipelineQueueItem(
 		throw new PipelinePostError(message, 409);
 	}
 
-	// What the pipeline says about these accounts (privacy, post type): without it nothing is sent.
+	// What the pipeline says about these accounts (privacy, post type) and what every post must say: without it nothing is sent.
 	let publishSettings: PublishSettings | null;
 	try {
 		publishSettings = await loadPublishSettings(supabase, item as { pipeline_id?: string | null });
@@ -185,8 +188,8 @@ export async function postPipelineQueueItem(
 	}
 
 	// Cancel any existing scheduled posts only after uniqueness and the lease.
-	const cancelled = await cancelQueueItemPosts(id, userId, supabase);
-	if (cancelled.failed > 0) {
+	const earlierPosts = await cancelQueueItemPosts(id, userId, supabase);
+	if (earlierPosts.held.length > 0 && accountIds.every((accountId) => mayHavePost(earlierPosts, accountId))) {
 		const message = "Could not cancel the existing scheduled post, so this clip was not posted again.";
 		await restore(message);
 		await releaseSyncLease(supabase, id);
@@ -204,7 +207,8 @@ export async function postPipelineQueueItem(
 		if (!connectionId || !accountIds.includes(connectionId) || resume.alreadySent.has(connectionId)) continue;
 		resume.alreadySent.set(connectionId, { accountId: connectionId, ...(externalPostId ? { ghlPostId: externalPostId } : {}) });
 	}
-	const results: PostQueueItemResult["results"] = [];
+	// An account whose earlier post stays gets no second one; the others are posted to.
+	const results: PostQueueItemResult["results"] = earlierPosts.held.map(heldPostResult);
 	const sent: PostNowDone[] = [...resume.alreadySent.values()];
 	// Written before each request (the account about to be sent to) and after
 	// each answer, so a run that dies in between leaves a record. It also moves
@@ -239,9 +243,8 @@ export async function postPipelineQueueItem(
 
 		const loaded = await loadPostingAccounts(supabase, userId, accountIds);
 		const byId = new Map(loaded.accounts.map((a) => [a.connectionId, a]));
-		// The clip's required text: re-applied to what is posted, whatever was saved.
-		const { loadRulesForQueueItem } = await import("@/lib/clip/copy-context-db");
-		const requiredTextRules = await loadRulesForQueueItem(supabase, item as Record<string, unknown>);
+		// The pipeline's required text: re-applied to what is posted, whatever was saved.
+		const requiredTextRules = pipelineRulesFromSettings(publishSettings);
 		const ctx = postingContext(supabase, userId);
 
 		for (const accountId of accountIds) {
@@ -250,6 +253,7 @@ export async function postPipelineQueueItem(
 				results.push({ accountId, ok: true, postId: earlier.ghlPostId, ghlPostId: earlier.ghlPostId });
 				continue;
 			}
+			if (mayHavePost(earlierPosts, accountId)) continue;
 			if (resume.unknown === accountId) {
 				results.push({ accountId, ok: false, error: POST_NOW_UNKNOWN_ERROR });
 				continue;

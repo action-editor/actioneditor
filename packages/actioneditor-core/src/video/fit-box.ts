@@ -48,7 +48,7 @@ export function fitBoxPlacement(
 /**
  * The part of a source a crop keeps, in source pixels. A cropped clip with a
  * `fitBox` is fitted into the box by this part: the crop says what of the
- * picture shows, the box says where. (Without a box a crop fills the canvas.)
+ * picture shows, the box says where. (Without a box: `cropCanvasSize`.)
  */
 export function croppedSourceRect(
   crop: { x: number; y: number; width: number; height: number } | null | undefined,
@@ -131,6 +131,52 @@ export function canvasFitSize(
   return { drawW: srcW * s, drawH: srcH * s };
 }
 
+/**
+ * The size of a cropped picture without a box, before the transform's scale:
+ * the whole canvas when the kept part has the canvas's shape (`fills`, give or
+ * take the rounding of a crop), else whole inside the canvas.
+ */
+export function cropCanvasSize(
+  kept: { width: number; height: number },
+  canvas: { width: number; height: number },
+): { drawW: number; drawH: number; fills: boolean } {
+  const fills =
+    Math.abs(kept.width / kept.height - canvas.width / canvas.height) <= 0.02;
+  return { ...canvasFitSize(fills ? "stretch" : "contain", kept, canvas), fills };
+}
+
+/**
+ * Where a transform puts a picture before its move, turn and scale: the box it
+ * is placed from (the canvas, without a `fitBox`) and the drawn size of what
+ * the crop keeps. The preview and the export draw from this, and the boxes
+ * below are measured from it, so they cannot drift apart.
+ */
+export function mediaPlacement(
+  t: Pick<DrawnMediaTransform, "crop" | "fitBox" | "fitMode">,
+  source: { width: number; height: number },
+  canvas: { width: number; height: number },
+  canvasFit: CanvasFit,
+  nativeSize?: { width: number; height: number },
+): FitBoxPlacement & { kept: ReturnType<typeof croppedSourceRect> } {
+  const kept = croppedSourceRect(t.crop, source);
+  const size = { width: kept.sw, height: kept.sh };
+  if (t.fitBox) return { kept, ...fitBoxPlacement(t.fitBox, t.fitMode, size, canvas) };
+  const { drawW, drawH } = t.crop
+    ? cropCanvasSize(size, canvas)
+    : canvasFitSize(canvasFit, size, canvas, nativeSize);
+  return { kept, box: { x: 0, y: 0, w: canvas.width, h: canvas.height }, drawW, drawH };
+}
+
+/**
+ * What part of its box, as a share of the width and the height, a placed picture is clipped to. The box is
+ * not zoomed with the picture. One with round corners has a frame's shape and keeps it where the picture is
+ * made smaller, or comes in from small: the box shrinks with it.
+ */
+export function boxShare(t: Pick<DrawnMediaTransform, "scale" | "borderRadius">): { x: number; y: number } {
+  const share = (scale: number) => (t.borderRadius ? Math.min(1, Math.abs(scale)) : 1);
+  return { x: share(t.scale.x), y: share(t.scale.y) };
+}
+
 /** A rectangle in canvas pixels, top-left origin. */
 export interface CanvasBox {
   x: number;
@@ -141,17 +187,14 @@ export interface CanvasBox {
 
 /**
  * Where a media clip's picture lands on the canvas: canvas pixels from the
- * top-left, before rotation, the same rectangle the export
- * (`drawFrameToContext`) and the preview draw for this transform.
+ * top-left, before rotation, the same rectangle the export and the preview
+ * draw for this transform (`drawMediaFrame`).
  *
  * `position` is pixels from the canvas centre (from the box centre with a
  * `fitBox`), and `scale` multiplies the size the source is first fitted to, so
  * one number means different sizes on different canvases and sources. This is
- * what lets a caller see the result in one unit, whatever it wrote.
- *
- * Undefined when the transform is cropped and has no `fitBox`: such a crop
- * fills the canvas and ignores position and scale. In a box, the kept part of
- * the picture is what is fitted.
+ * what lets a caller see the result in one unit, whatever it wrote. Of a
+ * cropped picture it is the kept part that is fitted.
  */
 export function mediaCanvasBox(args: {
   transform: {
@@ -160,6 +203,7 @@ export function mediaCanvasBox(args: {
     anchor?: { x: number; y: number };
     fitMode?: string;
     fitBox?: FitBox;
+    borderRadius?: number;
     crop?: { x: number; y: number; width: number; height: number } | null;
   };
   /** The source's own pixel size (its aspect is what matters for fitting). */
@@ -167,41 +211,35 @@ export function mediaCanvasBox(args: {
   canvas: { width: number; height: number };
   trackType?: string;
   mediaType?: string;
-}): CanvasBox | undefined {
+}): CanvasBox {
   const { transform: t, source, canvas } = args;
-  if (t.crop && !t.fitBox) return undefined;
   const ax = t.anchor?.x ?? 0.5;
   const ay = t.anchor?.y ?? 0.5;
+  const placed = mediaPlacement(
+    { crop: t.crop ?? undefined, fitBox: t.fitBox, fitMode: t.fitMode as FitBoxPlacementMode },
+    source,
+    canvas,
+    clipHonorsCanvasFit(args.trackType, args.mediaType)
+      ? normalizeCanvasFit(t.fitMode)
+      : "contain",
+  );
+  const cx = placed.box.x + placed.box.w / 2 + t.position.x;
+  const cy = placed.box.y + placed.box.h / 2 + t.position.y;
   // Drawn from `origin − size·anchor` in a space scaled about `origin`.
   const span = (origin: number, size: number, anchor: number, s: number) => {
     const a = origin - s * size * anchor;
     const b = a + s * size;
     return a <= b ? [a, b] : [b, a];
   };
-  let x: number[];
-  let y: number[];
+  let x = span(cx, placed.drawW, ax, t.scale.x);
+  let y = span(cy, placed.drawH, ay, t.scale.y);
   if (t.fitBox) {
-    const kept = croppedSourceRect(t.crop, source);
-    const placed = fitBoxPlacement(
-      t.fitBox,
-      t.fitMode as FitBoxPlacementMode,
-      { width: kept.sw, height: kept.sh },
-      canvas,
-    );
-    const cx = placed.box.x + placed.box.w / 2 + t.position.x;
-    const cy = placed.box.y + placed.box.h / 2 + t.position.y;
-    x = span(cx, placed.drawW, ax, t.scale.x);
-    y = span(cy, placed.drawH, ay, t.scale.y);
-    // Clipped to the box, which moves with position but is not scaled.
-    x = [Math.max(x[0], cx - placed.box.w / 2), Math.min(x[1], cx + placed.box.w / 2)];
-    y = [Math.max(y[0], cy - placed.box.h / 2), Math.min(y[1], cy + placed.box.h / 2)];
-  } else {
-    const fit = clipHonorsCanvasFit(args.trackType, args.mediaType)
-      ? normalizeCanvasFit(t.fitMode)
-      : "contain";
-    const { drawW, drawH } = canvasFitSize(fit, source, canvas);
-    x = span(canvas.width / 2 + t.position.x, drawW, ax, t.scale.x);
-    y = span(canvas.height / 2 + t.position.y, drawH, ay, t.scale.y);
+    // Clipped to the box, which moves with position.
+    const share = boxShare(t);
+    const w = (placed.box.w / 2) * share.x;
+    const h = (placed.box.h / 2) * share.y;
+    x = [Math.max(x[0], cx - w), Math.min(x[1], cx + w)];
+    y = [Math.max(y[0], cy - h), Math.min(y[1], cy + h)];
   }
   const r = (v: number) => Math.round(v * 10) / 10;
   return {
@@ -226,15 +264,7 @@ export function pictureToCanvas(
   canvasFit: CanvasFit,
   point: { x: number; y: number },
 ): { x: number; y: number; scale: number } {
-  const kept = croppedSourceRect(t.crop, source);
-  const size = { width: kept.sw, height: kept.sh };
-  // Outside a box a crop is contained, whatever the clip's fit.
-  const placed = t.fitBox
-    ? fitBoxPlacement(t.fitBox, t.fitMode, size, canvas)
-    : {
-        box: { x: 0, y: 0, w: canvas.width, h: canvas.height },
-        ...canvasFitSize(t.crop ? "contain" : canvasFit, size, canvas),
-      };
+  const { kept, ...placed } = mediaPlacement(t, source, canvas, canvasFit);
   const x = ((point.x - kept.sx) / kept.sw - (t.anchor?.x ?? 0.5)) * placed.drawW * t.scale.x;
   const y = ((point.y - kept.sy) / kept.sh - (t.anchor?.y ?? 0.5)) * placed.drawH * t.scale.y;
   const turn = ((t.rotation ?? 0) * Math.PI) / 180;
@@ -252,6 +282,7 @@ export interface DrawnMediaTransform {
   anchor?: { x: number; y: number };
   fitBox?: FitBox;
   fitMode?: "contain" | "cover" | "stretch" | "none";
+  borderRadius?: number;
   crop?: { x: number; y: number; width: number; height: number };
 }
 
@@ -261,8 +292,8 @@ export interface DrawnMediaTransform {
  * (`baseW`, `baseH`). The preview's selection box is placed from this, so the
  * box sits on the picture: a canvas-sized box around a contained picture left
  * handles out in the bars beside it. The arithmetic is the preview's and the
- * export's (`drawFrameWithTransform`, `drawFrameToContext`). With no source
- * size the picture is taken to fill the canvas.
+ * export's (`mediaPlacement`). With no source size the picture is taken to
+ * fill the canvas.
  */
 export function drawnMediaBox(
   t: DrawnMediaTransform,
@@ -278,53 +309,27 @@ export function drawnMediaBox(
   const ay = t.anchor?.y ?? 0.5;
   const sx = Math.abs(t.scale.x);
   const sy = Math.abs(t.scale.y);
-
+  const { box, drawW: baseW, drawH: baseH } = mediaPlacement(t, src, canvas, canvasFit);
+  let left = -baseW * ax * sx;
+  let right = baseW * (1 - ax) * sx;
+  let top = -baseH * ay * sy;
+  let bottom = baseH * (1 - ay) * sy;
   if (t.fitBox) {
     // Fitted into its box and clipped to it: what shows is the scaled picture
     // (the part a crop keeps) where it is inside the box.
-    const kept = croppedSourceRect(t.crop, src);
-    const placed = fitBoxPlacement(t.fitBox, t.fitMode, { width: kept.sw, height: kept.sh }, canvas);
-    const ox = placed.box.x + placed.box.w / 2 + t.position.x;
-    const oy = placed.box.y + placed.box.h / 2 + t.position.y;
-    const left = Math.max(-placed.box.w / 2, -placed.drawW * ax * sx);
-    const right = Math.min(placed.box.w / 2, placed.drawW * (1 - ax) * sx);
-    const top = Math.max(-placed.box.h / 2, -placed.drawH * ay * sy);
-    const bottom = Math.min(placed.box.h / 2, placed.drawH * (1 - ay) * sy);
-    return {
-      cx: ox + (left + right) / 2,
-      cy: oy + (top + bottom) / 2,
-      width: Math.max(1, right - left),
-      height: Math.max(1, bottom - top),
-      baseW: placed.drawW,
-      baseH: placed.drawH,
-    };
+    const share = boxShare(t);
+    const w = (box.w / 2) * share.x;
+    const h = (box.h / 2) * share.y;
+    left = Math.max(-w, left);
+    right = Math.min(w, right);
+    top = Math.max(-h, top);
+    bottom = Math.min(h, bottom);
   }
-
-  let baseW: number;
-  let baseH: number;
-  if (t.crop) {
-    // A cropped picture is contained by the aspect of what is left of it.
-    const cropAspect =
-      Math.max(1e-6, t.crop.width * src.width) / Math.max(1e-6, t.crop.height * src.height);
-    if (cropAspect > canvas.width / canvas.height) {
-      baseW = canvas.width;
-      baseH = canvas.width / cropAspect;
-    } else {
-      baseH = canvas.height;
-      baseW = canvas.height * cropAspect;
-    }
-  } else {
-    const fitted = canvasFitSize(canvasFit, src, canvas);
-    baseW = fitted.drawW;
-    baseH = fitted.drawH;
-  }
-  const width = baseW * sx;
-  const height = baseH * sy;
   return {
-    cx: canvas.width / 2 + t.position.x + (0.5 - ax) * width,
-    cy: canvas.height / 2 + t.position.y + (0.5 - ay) * height,
-    width,
-    height,
+    cx: box.x + box.w / 2 + t.position.x + (left + right) / 2,
+    cy: box.y + box.h / 2 + t.position.y + (top + bottom) / 2,
+    width: t.fitBox ? Math.max(1, right - left) : right - left,
+    height: t.fitBox ? Math.max(1, bottom - top) : bottom - top,
     baseW,
     baseH,
   };

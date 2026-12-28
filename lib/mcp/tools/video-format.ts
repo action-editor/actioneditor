@@ -8,7 +8,7 @@
  * or the question to ask them.
  */
 
-import type { ToolDef } from "../types";
+import type { JsonSchemaNode, ToolDef } from "../types";
 import {
 	ORIENTATIONS,
 	platformNames,
@@ -165,3 +165,11 @@ export const videoFormatTools: ToolDef[] = [
 		},
 	},
 ];
+
+/** What a render takes along besides its size, container and codec (read back by export-quality-args.ts). */
+export const exportQualityProps = {
+	frameRate: { type: "number", description: "Frames per second. Default: the project's." },
+	videoBitrate: { type: "number", description: "kbps. Default: by size and frame rate." },
+	audioBitrate: { type: "number", description: "kbps, default 192." },
+	uncompressedSoundBits: { type: "number", enum: [16, 24, 32], description: "PCM sound of this depth. mov only." },
+} satisfies Record<string, JsonSchemaNode>;

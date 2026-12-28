@@ -72,7 +72,7 @@ export const MACHINE_MODELS = {
 export const IDLE_STOP_MS = 5 * 60_000;
 /** How long a model on this machine's disk may take to load. */
 const START_TIMEOUT_MS = 3 * 60_000;
-/** An answer with no sign of work for this long is given up, and its server stopped. */
+/** An answer with no sign of work for this long is given up, and its server stopped: a fresh one is asked once more. */
 const SILENT_MS = 10 * 60_000;
 /** More threads than this no longer help one answer. */
 const MAX_THREADS = 8;
@@ -330,7 +330,7 @@ export function startMachineModel(id, contextTokens) {
 	if (up) return up.ready;
 	const spec = Object.hasOwn(MACHINE_MODELS, id) ? MACHINE_MODELS[id] : null;
 	if (!spec) return Promise.reject(new Error(`this machine has no program for ${id}`));
-	const server = { id, child: null, port: 0, key: "", threads: 0, asks: 0, turn: Promise.resolve(), idle: null, ended: null, ready: null };
+	const server = { id, child: null, port: 0, key: "", threads: 0, asks: 0, turn: Promise.resolve(), idle: null, ended: null, silent: false, ready: null };
 	server.ready = bringUp(server, spec, contextOf(contextTokens))
 		.then(() => {
 			stopWhenIdle(server);
@@ -416,13 +416,14 @@ function askServer(server, body, at) {
 		let heardAt = Date.now();
 		const silent = setInterval(() => {
 			if (Date.now() - heardAt < SILENT_MS) return;
+			server.silent = true;
 			stop(server);
 			req.destroy(new Error("the model gave no sign of work for ten minutes"));
 		}, 15_000);
 		const fail = (err) => {
 			clearInterval(silent);
 			// A server that died is known a moment after its connection breaks: say that, not "aborted".
-			setTimeout(() => reject(server.ended ? new Error(server.ended) : err), 250);
+			setTimeout(() => reject(server.ended && !server.silent ? new Error(server.ended) : err), 250);
 		};
 		const req = http.request(
 			{
@@ -506,25 +507,32 @@ async function answer(ask, page) {
 	const gone = () => stopAnswer(at);
 	for (const event of PAGE_GONE) page?.on(event, gone);
 	try {
-		// A server that was stopped for want of work is started again here.
-		const server = await startMachineModel(ask.model, ask.contextTokens);
-		server.asks++;
-		clearTimeout(server.idle);
-		// One prompt at a time: one that waits its turn here is not taken for a model gone silent.
-		const before = server.turn;
-		let done = () => {};
-		server.turn = new Promise((resolve) => {
-			done = resolve;
-		});
-		try {
-			await before;
-			if (at.stopped) throw new Error("Stopped");
-			if (server.ended) throw new Error(server.ended);
-			return { ok: true, text: await askServer(server, answerBody(ask), at) };
-		} finally {
-			done();
-			server.asks--;
-			if (server.asks === 0) stopWhenIdle(server);
+		for (let silences = 0; ; ) {
+			// A server that was stopped for want of work, or for its silence, is started again here.
+			const server = await startMachineModel(ask.model, ask.contextTokens);
+			server.asks++;
+			clearTimeout(server.idle);
+			// One prompt at a time: one that waits its turn here is not taken for a model gone silent.
+			const before = server.turn;
+			let done = () => {};
+			server.turn = new Promise((resolve) => {
+				done = resolve;
+			});
+			try {
+				await before;
+				if (at.stopped) throw new Error("Stopped");
+				if (server.silent) continue;
+				if (server.ended) throw new Error(server.ended);
+				return { ok: true, text: await askServer(server, answerBody(ask), at) };
+			} catch (err) {
+				if (at.stopped || !server.silent) throw err;
+				if (++silences === 2) throw new Error(`${err.message}, and again after it was started anew`);
+				console.warn(`[machine-llm] ${server.id}: ${err.message}; starting it again`);
+			} finally {
+				done();
+				server.asks--;
+				if (server.asks === 0) stopWhenIdle(server);
+			}
 		}
 	} catch (err) {
 		return at.stopped ? { ok: false, stopped: true, error: "Stopped" } : { ok: false, error: String(err?.message ?? err) };

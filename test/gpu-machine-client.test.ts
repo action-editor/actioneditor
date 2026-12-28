@@ -67,7 +67,7 @@ const catalog = editorCatalog(
 	{
 		txt2img: { label: "Text to Image", fields: ["prompt", "aspectRatio", "width", "height", "count", "removeBackground", "reference"] },
 		image_edit: { label: "Edit Image", fields: ["prompt", "image", "images", "background", "aspectRatio", "width", "height", "backgroundMode", "removeBackground", "reference"] },
-		i2v: { label: "Image to Video", fields: ["image", "images", "motionPrompt", "durationSec", "aspectRatio", "width", "height", "backgroundMode"] },
+		i2v: { label: "Image to Video", fields: ["image", "endImage", "images", "motionPrompt", "durationSec", "aspectRatio", "width", "height", "backgroundMode"] },
 		narrate: { label: "Narration", fields: ["text", "voice", "refAudio"] },
 	},
 	[["af_heart", "Heart", "American English"]],
@@ -92,6 +92,21 @@ test("the form sends the panel's field names: image, image2, ratio with its size
 	assert.equal(still.get("count"), "1");
 	assert.equal(still.get("removeBackground"), "1");
 	assert.equal(buildJobForm(byKind("txt2img"), { prompt: "x", removeBackground: false }).get("removeBackground"), null);
+});
+
+test("a clip's end frame goes beside its start picture, not in its place", () => {
+	const { localInfo } = require("../lib/desktop/comfy/job-api") as typeof import("../lib/desktop/comfy/job-api");
+	const [start, end] = ["start.png", "end.png"].map((name) => new File([name], name, { type: "image/png" }));
+	for (const kind of [localInfo(["i2v"], false).kinds[0] as unknown as GpuMachineKind, byKind("i2v")]) {
+		const form = buildJobForm(kind, { image: start, endImage: end, motionPrompt: "walks" });
+		assert.deepEqual([(form.get("image") as File).name, (form.get("endImage") as File).name], ["start.png", "end.png"]);
+		assert.equal(buildJobForm(kind, { image: start }).has("endImage"), false);
+	}
+	// Both machines read the field of that name, and the panel offers it.
+	assert.match(readFileSync("desktop/src/comfy.ts", "utf8"), /form\.get\("endImage"\)/);
+	const panel = readFileSync("workers/gpu-panel/gpu-panel.mjs", "utf8");
+	assert.match(panel, /if \(files\.endImage\) job\.inputs\.endImagePath = saveUpload\(job, "end", files\.endImage\);/);
+	assert.match(panel, /workflow: "i2v",\n\t\tfields: \["image", "endImage",/);
 });
 
 test("a job can't run without its image, prompt or script", () => {

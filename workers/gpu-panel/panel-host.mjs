@@ -278,6 +278,8 @@ export const EDITOR_JOB_KINDS = Object.freeze(["txt2img", "image_edit", "cutout"
 const EDITOR_FIELDS = Object.freeze({
 	prompt: { type: "text", label: "Prompt" },
 	image: { type: "image", label: "Image" },
+	// Optional: the frame an i2v clip travels to.
+	endImage: { type: "image", label: "End frame" },
 	images: { type: "images", label: "More images" },
 	text: { type: "text", label: "Script" },
 	voice: { type: "voice", label: "Voice" },

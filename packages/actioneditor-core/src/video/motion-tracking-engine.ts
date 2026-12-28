@@ -90,6 +90,19 @@ export interface TrackingOptions {
   faceDetector?: TrackingFaceDetector;
   /** Upper bound on features per seed. */
   maxFeatures?: number;
+  /** What the frames are of, kept with the path; see {@link TrackedSource}. */
+  source?: TrackedSource;
+}
+
+/**
+ * The second of the original video that frame 0 shows, and the size its pixels
+ * are counted in. With it a path still fits the clip after its start is trimmed,
+ * or once a sharpened copy is in the video's place.
+ */
+export interface TrackedSource {
+  inPoint: number;
+  width: number;
+  height: number;
 }
 
 export type TrackingJobStatus =
@@ -132,6 +145,8 @@ export interface TrackingData {
   algorithm?: TrackingAlgorithm;
   /** How many times features had to be re-seeded — high means a hard shot. */
   reseeds?: number;
+  /** Missing on a path saved before it was kept. */
+  source?: TrackedSource;
 }
 
 export interface TrackingAttachment {
@@ -168,6 +183,7 @@ export interface SerializedTrack {
   }[];
   confidence: number[];
   lostFrames: number[];
+  source?: TrackedSource;
 }
 
 /** Engine state as persisted with the project. */
@@ -236,6 +252,7 @@ export class MotionTrackingEngine {
         maxFeatures: options.maxFeatures ?? 60,
         frameSource: options.frameSource,
         faceDetector: options.faceDetector,
+        source: options.source,
       },
       startTime: Date.now(),
     };
@@ -335,6 +352,7 @@ export class MotionTrackingEngine {
       frameRate,
       algorithm,
       reseeds,
+      source: job.options.source,
     });
 
     job.status = "completed";
@@ -880,6 +898,7 @@ export class MotionTrackingEngine {
         // is more than the value can support.
         confidence: data.confidence.map(round),
         lostFrames: data.lostFrames,
+        source: data.source,
       })),
       attachments: Array.from(this.attachments.values()).map((a) => ({ ...a })),
     };
@@ -915,6 +934,7 @@ export class MotionTrackingEngine {
         })),
         confidence: [...track.confidence],
         lostFrames: [...(track.lostFrames ?? [])],
+        source: track.source,
       });
     }
 

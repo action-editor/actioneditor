@@ -1,7 +1,10 @@
 /**
  * What is sent to HighLevel must not change when the payload builder is split
  * into core's resolvePost and HighLevel's mapping.
- * The golden file was recorded from the single function before the split.
+ * The golden file was recorded from the single function before the split. Changed
+ * since, on TikTok only: what nobody chose is sent as the review card shows it
+ * (comments, duets and stitches allowed), and a video only its owner sees
+ * carries no disclosure.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

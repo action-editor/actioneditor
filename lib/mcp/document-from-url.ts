@@ -92,7 +92,7 @@ export async function addDocumentFromUrl(
 		contentType: checked.contentType,
 		bytes: read.bytes,
 	});
-	const fileId = uploaded.ghl?.mediaId?.trim() || uploaded.supabase?.path || checked.filename;
+	const fileId = uploaded.ghl?.mediaId?.trim() || uploaded.supabase?.path || uploaded.fileId || checked.filename;
 	const added = await addStoredDocument({ fileId, url: uploaded.url, checked, pipelineId: params.pipelineId }, deps);
 	if (params.staged && deps.dropStaged && uploaded.url !== params.fetchUrl) {
 		await deps.dropStaged(params.fetchUrl).catch(() => {});

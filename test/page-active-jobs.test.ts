@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIVE_READ_TIMEOUT_MS, missedPingLimit, readActiveJobs } from "../workers/ai-image-video/src/page-active-jobs.mjs";
+import { ACTIVE_READ_TIMEOUT_MS, missedPingLimit, readActiveJobs, readOpenPipeline } from "../workers/ai-image-video/src/page-active-jobs.mjs";
 
 const page = (evaluate: () => Promise<unknown>) => ({ evaluate });
 
@@ -44,4 +44,11 @@ test("a page last seen running a job gets the long ping allowance; an idle or un
 	assert.equal(missedPingLimit(undefined, 2, 24), 2);
 	// A busy allowance set below the idle one never shortens it.
 	assert.equal(missedPingLimit(3, 5, 1), 5);
+});
+
+test("a page says which pipeline it holds; no answer, no pipeline and a closed page are none", async () => {
+	assert.equal(await readOpenPipeline(page(async () => "p2"), 50), "p2");
+	assert.equal(await readOpenPipeline(page(async () => null), 50), null);
+	assert.equal(await readOpenPipeline(page(() => new Promise(() => {})), 20), null);
+	assert.equal(await readOpenPipeline(page(async () => Promise.reject(new Error("Target closed"))), 50), null);
 });

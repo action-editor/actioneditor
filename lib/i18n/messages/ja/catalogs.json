@@ -21,14 +21,11 @@
 		"web-small": {
 			"name": "Web 最適化"
 		},
-		"archive-4k-prores": {
-			"name": "アーカイブ 4K ProRes"
+		"archive-4k": {
+			"name": "アーカイブ 4K"
 		},
-		"archive-master": {
-			"name": "アーカイブ マスター H.265"
-		},
-		"archive-1080p-prores": {
-			"name": "アーカイブ 1080p ProRes"
+		"archive-1080p": {
+			"name": "アーカイブ 1080p"
 		},
 		"archive-proxy": {
 			"name": "アーカイブ プロキシ"

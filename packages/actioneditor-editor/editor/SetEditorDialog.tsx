@@ -132,12 +132,7 @@ export function SetEditorDialog({
 		}
 	};
 
-	const attachPhotos = async (room: SetRoom, picked: Array<{ url: string; name?: string }>) => {
-		if (!setId || !isOwner) return;
-		const photos = assignPhotoFaces([
-			...room.photos,
-			...picked.map((p) => ({ url: p.url, name: p.name })),
-		]);
+	const saveRoomPhotos = async (room: SetRoom, photos: SetPhoto[]) => {
 		const res = await libraryFetch(`/api/sets/${setId}/rooms`, {
 			method: "PATCH",
 			credentials: "include",
@@ -148,6 +143,11 @@ export function SetEditorDialog({
 		if (!res.ok) throw new Error(json.error || t("failed"));
 		const next = asSet(json);
 		if (next) setDraft(next);
+	};
+
+	const attachPhotos = async (room: SetRoom, picked: Array<{ url: string; name?: string }>) => {
+		if (!setId || !isOwner) return;
+		await saveRoomPhotos(room, assignPhotoFaces([...room.photos, ...picked.map((p) => ({ url: p.url, name: p.name }))]));
 	};
 
 	const addLocalPhotos = async (room: SetRoom, files: FileList) => {
@@ -188,17 +188,19 @@ export function SetEditorDialog({
 
 	const setPhotoFace = async (room: SetRoom, index: number, face: SetFace) => {
 		if (!setId) return;
-		const photos = room.photos.map((p, i) => (i === index ? { ...p, face } : p));
-		const res = await libraryFetch(`/api/sets/${setId}/rooms`, {
-			method: "PATCH",
-			credentials: "include",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ roomId: room.id, photos }),
-		});
-		const json = await res.json();
-		if (!res.ok) throw new Error(json.error || t("failed"));
-		const next = asSet(json);
-		if (next) setDraft(next);
+		await saveRoomPhotos(room, room.photos.map((p, i) => (i === index ? { ...p, face } : p)));
+	};
+
+	/** Off the wall, not deleted: the file stays in its folder, and the next bake makes that wall from the photos left. */
+	const removePhoto = async (room: SetRoom, index: number) => {
+		if (!setId) return;
+		setError(null);
+		try {
+			await saveRoomPhotos(room, assignPhotoFaces(room.photos).filter((_, i) => i !== index));
+			onSaved();
+		} catch (e) {
+			setError(e instanceof Error ? e.message : t("failed"));
+		}
 	};
 
 	const refreshSet = async () => {
@@ -218,6 +220,10 @@ export function SetEditorDialog({
 			void refreshSet();
 		}
 		if (bakeProgress.job?.done) {
+			const skipped = (bakeProgress.job.result as { skipped?: unknown } | null | undefined)?.skipped;
+			if (Array.isArray(skipped) && skipped.length > 0) {
+				void import("../stores/notification-store").then(({ toast }) => toast.warning(t("roomSkipped", { faces: skipped.join(", ") })));
+			}
 			setBakingRoomId(null);
 			setBakeJobId(null);
 			void refreshSet();
@@ -439,8 +445,19 @@ export function SetEditorDialog({
 								) : null}
 								<div className="flex flex-wrap gap-1">
 									{room.photos.map((p, i) => (
-										<div key={`${p.url}-${i}`} className="w-16 space-y-0.5">
+										<div key={`${p.url}-${i}`} className="relative w-16 space-y-0.5">
 											<MediaImg src={p.url} alt="" className="w-16 h-12 object-cover rounded" />
+											{isOwner ? (
+												<button
+													type="button"
+													onClick={() => void removePhoto(room, i)}
+													aria-label={t("removePhoto", { face: p.face ?? "PosZ" })}
+													title={t("removePhoto", { face: p.face ?? "PosZ" })}
+													className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white hover:bg-black"
+												>
+													<X size={12} aria-hidden />
+												</button>
+											) : null}
 											{isOwner ? (
 												<select
 													value={p.face ?? "PosZ"}

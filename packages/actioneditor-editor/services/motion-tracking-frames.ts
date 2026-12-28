@@ -10,11 +10,12 @@
  * that makes a tracker look subtly broken.
  */
 
-import type {
-  FramePixels,
-  TrackedFaceBox,
-  TrackingFaceDetector,
-  TrackingFrameSource,
+import {
+  type FramePixels,
+  resolveClipSource,
+  type TrackedFaceBox,
+  type TrackingFaceDetector,
+  type TrackingFrameSource,
 } from "@actioneditor/core";
 import type { FaceLookOptions } from "@actioneditor/core/ai/face-looks";
 import { useProjectStore } from "../stores/project-store";
@@ -29,6 +30,8 @@ export interface ClipFrameSource extends TrackingFrameSource {
   readonly frameRate: number;
   /** Frames available from the clip's in-point onward. */
   readonly frameCount: number;
+  /** The second of the original video that frame 0 shows. */
+  readonly inPoint: number;
   dispose(): void;
 }
 
@@ -166,6 +169,7 @@ export async function createClipFrameSource(
     height,
     frameRate,
     frameCount,
+    inPoint: resolveClipSource(clip, mediaItem, store.project.mediaLibrary.items).windowStartSec,
 
     async getFrame(frameIndex: number): Promise<FramePixels | null> {
       if (disposed) return null;

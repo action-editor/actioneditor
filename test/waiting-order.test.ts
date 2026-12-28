@@ -50,9 +50,9 @@ test("saving the order gives no post a time, and auto-schedule follows it", () =
 
 test("the bar deletes a post only after it is asked twice, and offers the order controls to editors", () => {
 	const list = read("app/(workspace)/workspace/upcoming-list.tsx");
-	assert.match(list, /onClick=\{\(\) => setConfirmDeleteId\(confirmDeleteId === p\.id \? null : p\.id\)\}/, "Delete opens the question");
-	assert.match(list, /data-confirm-delete>[\s\S]*?onClick=\{\(\) => void deletePost\(p\.id\)\}/, "the question's Delete does it");
-	assert.match(list, /fetch\(`\/api\/pipeline-queue\?id=\$\{encodeURIComponent\(id\)\}`, \{\s*method: "DELETE"/);
+	assert.match(list, /onClick=\{\(\) => \{\s*setDeleteHeld\(null\);\s*setConfirmDeleteId\(confirmDeleteId === p\.id \? null : p\.id\);\s*\}\}/, "Delete opens the question");
+	assert.match(list, /data-confirm-delete>[\s\S]*?onClick=\{\(\) => void deletePost\(p\.id, Boolean\(held\)\)\}/, "the question's Delete does it");
+	assert.match(list, /fetch\(`\/api\/pipeline-queue\?id=\$\{encodeURIComponent\(id\)\}\$\{anyway \? "&anyway=1" : ""\}`, \{\s*method: "DELETE"/);
 	assert.match(list, /canOrder: \(w\.role \?\? "owner"\) !== "viewer"/);
 	assert.match(list, /positionsOnly: true/);
 });

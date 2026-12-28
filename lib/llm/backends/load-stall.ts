@@ -62,5 +62,9 @@ export function createStallWatch(now: number, stallMs = LOAD_STALL_MS) {
 		stalled(at: number): boolean {
 			return lastPct < DOWNLOAD_DONE && at - changedAt >= stallMs;
 		},
+		/** The files are here: what follows is watched by createAnswerWatch (answer-stall.ts). */
+		downloaded(): boolean {
+			return lastPct >= DOWNLOAD_DONE;
+		},
 	};
 }

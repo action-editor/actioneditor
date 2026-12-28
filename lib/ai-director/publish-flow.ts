@@ -6,6 +6,7 @@
  * the card never auto-schedules unless the user picks Auto.
  */
 
+import { getEditorHost } from "@/packages/editor-host";
 import type { RenderedVideo } from "./background-jobs";
 import type { PublishAccount, PublishCard, PublishCopy, PublishSchedule } from "./turn";
 import { invokeDirectorServerTool, runDirectorMcpTool } from "./run-mcp-tool";
@@ -174,7 +175,7 @@ export function scheduleTimeFromText(text: string, now = new Date()): string | n
 export function publishAnswer(text: string, now = new Date()): PublishOp[] | null {
 	const t = text.trim().toLowerCase();
 	if (/^(approve( it)?|approved|looks good,? approve|yes,? approve)\W*$/.test(t)) return [{ op: "approve" }];
-	if (/^(reject( it)?|rejected|throw it away|don'?t post( it)?)\W*$/.test(t)) return [{ op: "reject" }];
+	if (/^(reject( it)?( again)?|rejected|throw it away|don'?t post( it)?)\W*$/.test(t)) return [{ op: "reject" }];
 	if (/\b(post|publish)\b.*\b(now|right away|immediately)\b|^post it\W*$/.test(t)) {
 		const platforms = platformsNamed(t);
 		return [...(platforms.length ? [{ op: "select_accounts", platforms } as PublishOp] : []), { op: "post_now" }];
@@ -416,14 +417,39 @@ export async function applyPublishOps(card: PublishCard, ops: PublishOp[], opts:
 				next = await postNowCard(next, opts.onStatus);
 				break;
 			case "reject": {
-				const run = await invokeDirectorServerTool("queue_reject", { id: next.queueItemId });
-				next.status = run.ok ? "rejected" : next.status;
-				next.notes.push(run.ok ? "Rejected. Nothing will post." : `Couldn't reject: ${run.error ?? "unknown error"}`);
+				const { card: rejected, did } = await rejectCard(next);
+				next = { ...rejected, notes: next.notes };
+				if (did.ok) next.notes.push(did.postLeft ? "The clip is deleted here. Its post may still go out at its time." : "Rejected. Nothing will post.");
+				else if (did.held) {
+					next.notes.push(`The post could not be taken back from ${did.held.service || "the posting service"}, so it may still go out at its time. Delete it there first.`);
+					if (did.held.takenBack) next.notes.push("The clip's other posts were taken back.");
+					next.notes.push("To delete the clip here all the same, say reject again.");
+				} else next.notes.push(`Couldn't reject: ${did.error || "unknown error"}`);
 				break;
 			}
 		}
 	}
 	return next;
+}
+
+/** What a Reject came to. `held`: the clip was kept, because this service did not take its post back. */
+export type RejectOutcome =
+	| { ok: true; postLeft: boolean }
+	| { ok: false; error?: string; held?: { service: string; takenBack: number } };
+
+/** Reject the card's clip. Where its post could not be taken back it is kept, and rejecting once more deletes it here all the same. */
+export async function rejectCard(card: PublishCard): Promise<{ card: PublishCard; did: RejectOutcome }> {
+	const again = card.rejectHeld === true;
+	let run: { ok: boolean; error?: string; heldBy?: string; takenBack?: number };
+	if (getEditorHost().director.accountTools) {
+		const { rejectPost } = await import("../clip/review-actions");
+		run = await rejectPost(card.queueItemId, again);
+	} else {
+		run = await invokeDirectorServerTool("queue_reject", { id: card.queueItemId });
+	}
+	if (run.ok) return { card: { ...card, status: "rejected", rejectHeld: undefined }, did: { ok: true, postLeft: again } };
+	if (run.heldBy === undefined) return { card, did: { ok: false, error: run.error } };
+	return { card: { ...card, rejectHeld: true }, did: { ok: false, held: { service: run.heldBy, takenBack: run.takenBack ?? 0 } } };
 }
 
 function selectedIds(card: PublishCard): string[] {

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "use-intl";
 import { useMemo } from "react";
+import { NOTHING_CAN_WRITE } from "@/lib/fleet/own-machine-language";
 import { statusMessageLine, translateStatusLine, visionProgressLine } from "@/lib/i18n/status-messages";
 import { jobToolLabel, MCP_JOB_TOOL_LABELS } from "@/lib/mcp/job-labels";
 
@@ -29,6 +30,7 @@ const LOCAL_WORK_KEYS: Record<string, string> = {
 /** Server error strings shown under a job (keys under workProgress.errors). */
 const ERROR_KEYS: Record<string, string> = {
 	"Queue item not found": "queueItemNotFound",
+	[NOTHING_CAN_WRITE]: "nothingCanWrite",
 };
 
 export interface WorkLabels {

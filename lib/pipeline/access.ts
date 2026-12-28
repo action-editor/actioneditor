@@ -109,6 +109,12 @@ export function roleSatisfies(actor: PipelineRole, required: PipelineRole): bool
 	return ROLE_RANK[actor] >= ROLE_RANK[required];
 }
 
+/** For a finished job: the pipeline it names is one its account may change. */
+export async function mayEditPipeline(supabase: SupabaseClient, pipelineId: string, userId: string): Promise<boolean> {
+	const membership = await getPipelineMembership(supabase, pipelineId, userId);
+	return membership != null && roleSatisfies(membership.role, "editor");
+}
+
 export interface QueueActor {
 	/**
 	 * The internal users.id that owns the queue rows. Equals the caller for

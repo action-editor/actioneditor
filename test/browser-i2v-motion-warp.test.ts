@@ -5,6 +5,7 @@ import {
 	CAMERA_MAX_ZOOM,
 	type CameraWindow,
 	cameraMoveWindows,
+	clipFrame,
 	motionDeltas,
 	warpLatentNchw,
 } from "../packages/actioneditor-editor/services/browser-i2v/pipeline/motion-warp";
@@ -106,12 +107,23 @@ for (const prompt of [
 
 // The geometric path draws the move: one window of the still per frame (pipeline/motion-warp.ts).
 const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} vs ${b}`);
-const inside = (ws: CameraWindow[], width: number, height: number, what: string) => {
+const inside = (ws: CameraWindow[], width: number, height: number, what: string, shape = width / height) => {
 	for (const w of ws) {
 		assert.ok(w.sx >= -1e-6 && w.sy >= -1e-6 && w.sx + w.sw <= width + 1e-6 && w.sy + w.sh <= height + 1e-6, `${what}: no frame shows an edge`);
-		near(w.sw, w.sh, `${what}: square`);
+		near(w.sw / w.sh, shape, `${what}: the clip's shape`);
 	}
 };
+// A clip is drawn in the shape it is asked for, else in its still's own, never squeezed into a square.
+assert.deepEqual(clipFrame({ width: 1024, height: 1024 }, 1920 / 1080), { width: 854, height: 480 }, "a wide canvas");
+assert.deepEqual(clipFrame({ width: 1024, height: 1024 }, 1080 / 1920), { width: 480, height: 854 }, "a tall canvas");
+assert.deepEqual(clipFrame({ width: 1920, height: 1080 }), { width: 854, height: 480 }, "the still's own");
+assert.deepEqual(clipFrame({ width: 1920, height: 1080 }, 1), { width: 640, height: 640 }, "a square asked for");
+assert.deepEqual(clipFrame({ width: 0, height: 0 }), { width: 640, height: 640 }, "nothing to go by");
+for (const shape of [0.01, 1 / 4, 9 / 21, 4 / 5, 1.91, 21 / 9, 4, 1000, Number.NaN]) {
+	const { width, height } = clipFrame({ width: 800, height: 600 }, shape);
+	assert.ok(width % 2 === 0 && height % 2 === 0, `even sides: ${shape}`);
+	assert.ok(Math.abs((width * height) / (854 * 480) - 1) < 0.02, `as many pixels as any other: ${shape}`);
+}
 const steps = (ws: CameraWindow[], key: keyof CameraWindow) => ws.slice(1).map((w, k) => w[key] - ws[k][key]);
 // "slow camera pan to the right", 8 frames at 8 fps: one second at 5% of the frame per second.
 const pan = cameraMoveWindows({ x: 1, y: 0, zoom: 0, speed: "slow" }, { frames: 8, fps: 8, width: 512, height: 512 });
@@ -138,12 +150,18 @@ for (const w of zin) near(w.sx + w.sw / 2, 256, "centred");
 const zout = cameraMoveWindows({ x: 0, y: 0, zoom: -1, speed: "slow" }, { frames: 24, fps: 12, width: 512, height: 512 });
 near(zout[23].sw, 512, "ends on the whole still");
 near(zout[0].sw, zin[23].sw, "starts where zoom in ends");
-// A landscape still pans across its own spare width without zooming in; a portrait one has none, so it does.
-const wide = cameraMoveWindows({ x: -1, y: 0, zoom: 0, speed: "normal" }, { frames: 12, fps: 12, width: 1024, height: 512 });
-inside(wide, 1024, 512, "landscape pan");
+// A still wider than its clip pans across its own spare width without zooming in; one of the clip's shape has none, so it does.
+const wide = cameraMoveWindows({ x: -1, y: 0, zoom: 0, speed: "normal" }, { frames: 12, fps: 12, width: 1024, height: 512, shape: 1 });
+inside(wide, 1024, 512, "landscape pan", 1);
 near(wide[0].sw, 512, "the full height");
 assert.ok(wide[11].sx < wide[0].sx, "pan left: the window moves left");
 inside(cameraMoveWindows({ x: 1, y: 1, zoom: 1, speed: "fast" }, { frames: 48, fps: 6, width: 512, height: 900 }), 512, 900, "every move at once");
+// A wide clip from a square still: the full width, the middle of the height, and a tilt down the rest of it.
+const strip = cameraMoveWindows({ x: 0, y: -1, zoom: 0, speed: "normal" }, { frames: 12, fps: 12, width: 1600, height: 1600, shape: 16 / 9 });
+inside(strip, 1600, 1600, "a wide clip from a square still", 16 / 9);
+near(strip[0].sw, 1600, "the full width");
+near(strip[0].sh, 900, "a 16:9 strip of it");
+near(strip[11].sy - strip[0].sy, 0.1 * 900, "travels 10% of the frame's own height");
 // A long clip is capped: 30% of the frame for a pan, 1.5x for a zoom.
 const long = cameraMoveWindows({ x: 1, y: 0, zoom: 1, speed: "fast" }, { frames: 48, fps: 6, width: 512, height: 512 });
 inside(long, 512, 512, "long");
@@ -164,7 +182,12 @@ assert.doesNotMatch(
 	"no model, worker, mirror probe, WebGPU check, consent or GPU queue",
 );
 const drawn = client.slice(client.indexOf("async function generateCameraMove("), client.indexOf("type I2VResult ="));
-assert.match(drawn, /generateCameraMoveFrames\(params\.image, move, \{ frames, fps, size: 512 \}\)/);
+assert.match(drawn, /generateCameraMoveFrames\(params\.image, move, \{ frames, fps, shape: params\.shape \}\)/);
+assert.doesNotMatch(client, /\b512\b/, "no fixed square");
+// Who says the shape: a scene the canvas, editor_animate_image the call (else its still), the panel its still.
+const source = (p: string) => readFileSync(new URL(`../packages/actioneditor-editor/${p}`, import.meta.url), "utf8");
+assert.match(source("services/ai-scene-local-jobs.ts"), /shape: canvas\.width \/ canvas\.height,/);
+assert.match(source("services/mcp-editor-ops/image-generation.ts"), /const shape = askedClipShape\(\{ width: num\(args\.width, 0\), height: num\(args\.height, 0\), ratio: str\(args\.ratio\), orientation: str\(args\.orientation\) \}\) \|\| undefined;/);
 assert.match(drawn, /mode: "geometric", cameraMove: move\.label/);
 const drift = client.slice(client.indexOf("async function generateDrift("), client.indexOf("let generateChain"));
 assert.match(drift, /generateMotionFrames\(params\.image, \{/);

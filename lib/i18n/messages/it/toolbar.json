@@ -98,7 +98,7 @@
 		"noRenderMachine": "Nessuna macchina di render è disponibile al momento. Scegli una dimensione contrassegnata Generazione più rapida per renderizzarlo qui.",
 		"fetching": "Recupero del video finito...",
 		"fileUnreadable": "Il render è terminato ma non è stato possibile leggere il file",
-		"reasonDowngraded": "l’encoder della macchina di render non è riuscito alla dimensione maggiore, quindi è stata ridotta",
+		"reasonDowngraded": "la dimensione maggiore era troppo per la macchina di render, quindi è stata ridotta",
 		"reasonFrameRate": "una macchina di render scrive il frame rate del progetto ({fps} fps)",
 		"pickDestination": "Scegli dove salvarlo in Carica su",
 		"initializing": "Inizializzazione...",

@@ -1,11 +1,28 @@
 /**
  * A room run from the tab on the person's Hugging Face edits the same surfaces, from the same
- * photos and with the same words, as one run on a GPU box (lib/sets/room-walls.ts against
- * workers/ai-image-video/src/set-cuboid.mjs).
+ * photo and with the same words, as one their own machine sends to that studio (lib/sets/
+ * room-walls.ts against workers/ai-image-video/src/set-cuboid.mjs). A GPU box's own model is
+ * asked with the walls beside a wall as well, in words of its own.
  */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { roomEditName, roomEditPrompt, roomEditRefs, roomEdits, roomPictures, roomSources, taggedRoomPhotos, withFacePhoto, ROOM_CEILING_BAND, ROOM_CEILING_BAND_SIZE } from "@/lib/sets/room-walls";
+import {
+	isPlainSurface,
+	pictureCells,
+	roomEditPhoto,
+	roomEditPrompt,
+	roomEdits,
+	roomPictures,
+	roomSources,
+	taggedRoomPhotos,
+	ROOM_CEILING_BAND,
+	ROOM_CEILING_BAND_SIZE,
+	ROOM_CEILING_PLAIN,
+} from "@/lib/sets/room-walls";
 import type { SetFace } from "@/lib/sets/types";
 
 const box = await import("../workers/ai-image-video/src/set-cuboid.mjs");
@@ -54,11 +71,6 @@ const FACES: SetFace[] = ["PosZ", "NegZ", "PosX", "NegX", "floor", "ceiling"];
 /** The box leaves `name: undefined` on a photo with none; the same photo either way. */
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
 
-const boxRefs = (photos: unknown, face: string, uploaded: unknown) => {
-	const r = box.refsForFace(photos, face, uploaded) as { image1?: string; image2?: string; image3?: string };
-	return [r.image1, r.image2, r.image3].filter(Boolean);
-};
-
 test("the same photos are kept and the same surfaces edited, in the same order", () => {
 	for (const room of ROOMS) {
 		assert.deepEqual(plain(taggedRoomPhotos(room.photos)), plain(box.taggedPhotos(room.photos)), room.name);
@@ -66,24 +78,18 @@ test("the same photos are kept and the same surfaces edited, in the same order",
 	}
 });
 
-test("each surface is drawn from the same pictures, before and after other walls were made", () => {
+test("each surface is drawn from one photo, the same one on both", () => {
 	for (const room of ROOMS) {
-		for (const face of FACES) {
-			assert.deepEqual(roomEditRefs(room.photos, face, room.photos), boxRefs(room.photos, face, room.photos), `${room.name}: ${face}`);
-			assert.deepEqual(roomEditRefs(room.photos, face), boxRefs(room.photos, face, null), `${room.name}: ${face}, no uploads`);
-		}
-		// Part way through: some walls already made, the uploads unchanged.
-		let made: unknown = room.photos;
-		let boxMade: unknown = box.taggedPhotos(room.photos);
-		for (const edit of roomEdits(room.photos).slice(0, 2)) {
-			made = withFacePhoto(made, edit.face, u(`made-${edit.face}`), roomEditName(edit));
-			boxMade = box.upsertFacePhoto(boxMade, edit.face, u(`made-${edit.face}`), roomEditName(edit));
-			assert.deepEqual(plain(made), plain(boxMade), `${room.name}: after ${edit.face}`);
-		}
-		for (const face of FACES) {
-			assert.deepEqual(roomEditRefs(made, face, room.photos), boxRefs(made, face, room.photos), `${room.name}: ${face} part way`);
-		}
+		const sources = roomSources(room.photos);
+		for (const face of FACES) assert.equal(roomEditPhoto(sources, face), box.studioPhotoFor(box.bakeSources(room.photos), face) ?? null, `${room.name}: ${face}`);
 	}
+	const two = [{ url: u("bunks"), face: "PosZ" }, { url: u("shed"), face: "NegX" }];
+	const from = (photos: unknown) => Object.fromEntries(FACES.map((face) => [face, roomEditPhoto(photos, face)?.split("/").pop()?.replace(".jpg", "") ?? null]));
+	// Its own photo and no other: the shed's wall came back as the bunk beds beside it (2026-12-27).
+	assert.deepEqual(from(two), { PosZ: "bunks", NegX: "shed", NegZ: "shed", PosX: "bunks", floor: "bunks", ceiling: "bunks" });
+	// A photo of the floor or the ceiling is what that surface is drawn from.
+	assert.equal(from([...two, { url: u("oak"), face: "floor" }]).floor, "oak");
+	assert.deepEqual(from([]), { PosZ: null, NegX: null, NegZ: null, PosX: null, floor: null, ceiling: null });
 });
 
 test("both draw from the same sources", () => {
@@ -109,15 +115,88 @@ test("a bake draws from the person's own photos, and never edits a wall it made"
 	const mixed = "baked before photos were kept, then a new photo of one wall";
 	assert.deepEqual(edits(mixed), ["rectify NegX", "fill NegZ", "fill PosX", "surface floor", "surface ceiling"]);
 	const from = roomSources(ROOMS.find((r) => r.name === mixed)?.photos);
-	assert.deepEqual(roomEditRefs(from, "ceiling", from), [u("new-left"), u("made-far")], "a photo shows the ceiling, a straightened wall does not");
+	assert.equal(roomEditPhoto(from, "ceiling"), u("new-left"), "a photo shows the ceiling, a straightened wall does not");
 });
 
-test("the prompts and the ceiling strip are the box's", () => {
+test("the words are the same, and none of them names another wall or what to leave out", () => {
 	for (const face of FACES) {
-		assert.equal(roomEditPrompt({ face, kind: "rectify" }), box.rectifyWallPrompt(face));
-		assert.equal(roomEditPrompt({ face, kind: "fill" }), box.fillWallPrompt(face));
-		assert.equal(roomEditPrompt({ face, kind: "surface" }), box.fillWallPrompt(face));
+		for (const kind of ["rectify", "fill", "surface"] as const) {
+			if (kind === "surface" && face !== "floor" && face !== "ceiling") continue;
+			const words = roomEditPrompt({ face, kind });
+			assert.equal(words, box.studioRoomPrompt(kind, face), `${kind} ${face}`);
+			assert.doesNotMatch(words, /\b(no|not|without|only|neighbou?r|adjacent|Picture \d)\b/i, `${kind} ${face}`);
+		}
 	}
+	assert.match(roomEditPrompt({ face: "NegX", kind: "rectify" }), /Keep the wall's own paint, windows, doors/);
+	// "This room's floor" drew oak planks and table legs for a concrete one; the floor to be seen at the bottom of the photo is the right one.
+	assert.match(roomEditPrompt({ face: "floor", kind: "surface" }), /the bare floor visible at the bottom of this photo/);
+	assert.match(roomEditPrompt({ face: "ceiling", kind: "surface" }), /this room's ceiling/);
+	// klein keeps its own: it was asked with the walls beside a wall, and drew them well.
+	assert.match(box.rectifyWallPrompt("PosZ"), /Picture 2 is the left-adjacent wall/);
+	assert.match(box.fillWallPrompt("floor"), /top-down/);
+	assert.match(box.fillWallPrompt("ceiling"), /looking-up/);
+});
+
+/** The cells of a strip drawn from `at(x, y)`, one grey or RGB value per cell. */
+const strip = (at: (x: number, y: number) => number | [number, number, number]) => {
+	const { columns, rows } = ROOM_CEILING_PLAIN;
+	return Array.from({ length: columns * rows }, (_, i) => at(i % columns, Math.floor(i / columns))).flatMap((v) => (Array.isArray(v) ? v : [v, v, v]));
+};
+
+test("the strip is the ceiling only when it is one plain surface, by the same rule on both", () => {
 	assert.deepEqual({ ...ROOM_CEILING_BAND }, box.CEILING_BAND);
 	assert.deepEqual({ ...ROOM_CEILING_BAND_SIZE }, box.CEILING_BAND_SIZE);
+	assert.deepEqual({ ...ROOM_CEILING_PLAIN }, box.CEILING_PLAIN);
+	const cases: Array<[string, number[], boolean]> = [
+		["white, darker to one side", strip((x) => 240 - x * 4), true],
+		["a soft shadow in the middle", strip((x, y) => 210 - 30 * Math.exp(-((x - 16) ** 2 + (y - 9) ** 2) / 30)), true],
+		["the wall begins half way down", strip((_, y) => (y < 9 ? 235 : 190)), false],
+		["a lamp", strip((x, y) => ((x - 20) ** 2 + (y - 5) ** 2 < 6 ? 255 : 180)), false],
+		["a beam of the same grey in another colour", strip((x) => (x > 10 && x < 15 ? [150, 128, 90] : [128, 128, 128])), false],
+		["the corner of a frame in the last cells", strip((x, y) => (x > 29 && y > 15 ? 20 : 120)), false],
+		["nothing read", [], false],
+	];
+	for (const [name, cells, plainOne] of cases) {
+		assert.equal(isPlainSurface(cells), plainOne, name);
+		assert.equal(box.isPlainSurface(cells), plainOne, `${name}, on a machine`);
+	}
+	// A picture of 4 by 2 pixels as 2 by 1 cells.
+	const rgba: number[] = [];
+	for (const v of [10, 30, 100, 100, 20, 40, 200, 200]) rgba.push(v, v + 1, v + 2, 255);
+	assert.deepEqual([...pictureCells(rgba, 4, 2, 2, 1)], [25, 26, 27, 150, 151, 152]);
+});
+
+test("a machine cuts the ceiling out of a photo that shows it, and leaves one that does not to the edit model", async (t) => {
+	try {
+		execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });
+	} catch {
+		t.skip("no ffmpeg here");
+		return;
+	}
+	const dir = mkdtempSync(join(tmpdir(), "room-strip-"));
+	const photo = (name: string, filter: string) => {
+		const file = join(dir, name);
+		execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=0xe8e6e0:s=800x600", "-vf", filter, "-frames:v", "1", "-q:v", "2", file]);
+		return readFileSync(file);
+	};
+	const before = globalThis.fetch;
+	try {
+		// A white ceiling over a green wall, and the same room with a dark beam along the top.
+		const pictures: Record<string, Buffer> = {
+			"https://x.test/ceiling.jpg": photo("ceiling.jpg", "drawbox=y=120:h=480:w=800:x=0:color=0x7fa07a:t=fill"),
+			"https://x.test/beam.jpg": photo("beam.jpg", "drawbox=y=20:h=18:w=800:x=0:color=0x302010:t=fill"),
+		};
+		globalThis.fetch = (async (url: string) => (pictures[url] ? new Response(new Uint8Array(pictures[url])) : new Response("", { status: 404 }))) as unknown as typeof fetch;
+		const cut = await box.ceilingStrip("https://x.test/ceiling.jpg");
+		assert.ok(cut && cut.byteLength > 1_000);
+		const { pictureCells: cellsOnMachine } = await import("../workers/ai-image-video/src/ffmpeg-media.mjs");
+		const cells = await cellsOnMachine(cut, 2, 1);
+		assert.equal(cells.length, 6);
+		for (const [i, v] of [0xe8, 0xe6, 0xe0].entries()) assert.ok(Math.abs(cells[i] - v) < 6, `the ceiling's own colour: ${[...cells]}`);
+		assert.equal(await box.ceilingStrip("https://x.test/beam.jpg"), null);
+		assert.equal(await box.ceilingStrip("https://x.test/gone.jpg"), null);
+	} finally {
+		globalThis.fetch = before;
+		rmSync(dir, { recursive: true, force: true });
+	}
 });

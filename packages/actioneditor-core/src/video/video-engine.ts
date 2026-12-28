@@ -62,13 +62,12 @@ import {
 import { drawClipWithMasks } from "./mask-compositor";
 import {
   type CanvasFit,
-  canvasFitSize,
   clipHonorsCanvasFit,
-  croppedSourceRect,
-  fitBoxPlacement,
   normalizeCanvasFit,
 } from "./fit-box";
-import { fold3DTransform } from "./perspective-3d";
+import { blendAlpha, blendOperation, drawLayerWithBlend } from "./layer-blend";
+import { clipDecodeWidth, drawMediaFrame, withCropAt } from "./media-frame-draw";
+import { fold3DTransform, mediaTiltSize } from "./perspective-3d";
 import {
   ALPHA_MATTE_PACKING,
   looksPacked,
@@ -87,6 +86,8 @@ import {
   getColorGradingSettings,
   hasAnyGrade,
 } from "./color-grading-store";
+
+type Size = { width: number; height: number };
 
 const DEFAULT_CACHE_CONFIG: FrameCacheConfig = {
   maxFrames: 100,
@@ -229,8 +230,6 @@ export class VideoEngine {
   private colorGradingEngine: ColorGradingEngine | null = null;
   /** Built lazily, only when a frame actually falls inside a transition. */
   private transitionEngine: TransitionEngine | null = null;
-  private lastExportTime: number = -1;
-  private exportFrameRate: number = 30;
   /**
    * Decode strategy for export frames. "cpu" forces the HTMLVideoElement decode
    * path (no WebCodecs/GPU-process decoder), used as a fallback when the GPU
@@ -446,7 +445,6 @@ export class VideoEngine {
     blob: Blob,
     time: number,
     width: number,
-    _height: number,
     mediaId?: string,
   ): Promise<ImageBitmap | null> {
     try {
@@ -507,23 +505,20 @@ export class VideoEngine {
     mediaId: string,
     blob: Blob,
     time: number,
-    width: number,
-    height: number,
+    widthOf: (source: Size) => number,
   ): Promise<ImageBitmap | null> {
     const video = await this.seekVideoElement(mediaId, blob, time);
     if (!video) return null;
     if (this.trackExportDecodes) this.decodePaths.videoElement++;
 
-    // Fit the frame inside width x height at its own aspect ratio and hand back
-    // just the picture, the way the MediaBunny path does. Letterboxing it into a
-    // width x height canvas with black bars made a vertical clip on a 16:9
-    // timeline an opaque full-frame bitmap that hid every track beneath it (a
-    // blurred cover copy behind a sharp column rendered as black sides) — and
-    // only on this fallback path, so the preview and the export disagreed.
-    const videoAspect = video.videoWidth / video.videoHeight;
-    const canvasAspect = width / height;
-    const drawWidth = Math.max(1, Math.round(videoAspect > canvasAspect ? width : height * videoAspect));
-    const drawHeight = Math.max(1, Math.round(videoAspect > canvasAspect ? width / videoAspect : height));
+    // The picture at its own shape and nothing else, the way the MediaBunny path
+    // hands it back. Letterboxing it into the output's size with black bars made
+    // a vertical clip on a 16:9 timeline an opaque full-frame bitmap that hid
+    // every track beneath it (a blurred cover copy behind a sharp column
+    // rendered as black sides) — and only on this fallback path, so the preview
+    // and the export disagreed.
+    const drawWidth = widthOf({ width: video.videoWidth, height: video.videoHeight });
+    const drawHeight = Math.max(1, Math.round((drawWidth * video.videoHeight) / video.videoWidth));
 
     if (
       !this.decodeCanvas ||
@@ -763,13 +758,6 @@ export class VideoEngine {
     return null;
   }
 
-  private foldRotate3D(
-    t: Transform,
-    layer?: { width: number; height: number },
-  ): Transform {
-    return fold3DTransform(t, layer);
-  }
-
   /**
    * The cross-clip transition covering `time` on this track, if any.
    *
@@ -807,6 +795,7 @@ export class VideoEngine {
    */
   private async decodeTransitionFrame(
     clip: Clip,
+    trackType: Track["type"],
     project: Project,
     time: number,
     width: number,
@@ -830,31 +819,32 @@ export class VideoEngine {
         return null;
       }
     }
-    if (this.exportDecodeMode === "cpu") {
-      return this.decodeFrameWithVideoElement(
-        mediaItem.id,
-        mediaItem.blob,
-        info.sourceTime,
-        width,
-        height,
-      );
-    }
-    return (
-      (await this.decodeFrameWithMediaBunny(
-        mediaItem.blob,
-        info.sourceTime,
-        width,
-        height,
-        clip.mediaId,
-      )) ??
-      (await this.decodeFrameWithVideoElement(
-        mediaItem.id,
-        mediaItem.blob,
-        info.sourceTime,
-        width,
-        height,
-      ))
-    );
+    return this.decodeVideoFrame(clip, trackType, mediaItem, info.sourceTime, { width, height });
+  }
+
+  /** A video's frame for a clip, as sharp as the clip shows it on an output of this size (`clipDecodeWidth`). */
+  private async decodeVideoFrame(
+    clip: Clip,
+    trackType: Track["type"],
+    mediaItem: MediaItem,
+    sourceTime: number,
+    output: Size,
+  ): Promise<ImageBitmap | null> {
+    if (!mediaItem.blob) return null;
+    const widthOf = (source: Size) => clipDecodeWidth(clip, trackType, source, output);
+    const { width, height, sizeAssumed } = mediaItem.metadata;
+    // CPU mode: decode via HTMLVideoElement only — no WebCodecs/GPU-process
+    // decoder. Resilient on machines where the GPU device keeps dying.
+    const decoded =
+      this.exportDecodeMode === "cpu"
+        ? null
+        : await this.decodeFrameWithMediaBunny(
+            mediaItem.blob,
+            sourceTime,
+            width > 0 && height > 0 && !sizeAssumed ? widthOf({ width, height }) : output.width,
+            mediaItem.id,
+          );
+    return decoded ?? this.decodeFrameWithVideoElement(mediaItem.id, mediaItem.blob, sourceTime, widthOf);
   }
 
   /**
@@ -872,8 +862,8 @@ export class VideoEngine {
   ): Promise<ImageBitmap | null> {
     const { transition, clipA, clipB } = pair;
     const [outgoing, incoming] = await Promise.all([
-      this.decodeTransitionFrame(clipA, project, time, width, height),
-      this.decodeTransitionFrame(clipB, project, time, width, height),
+      this.decodeTransitionFrame(clipA, track.type, project, time, width, height),
+      this.decodeTransitionFrame(clipB, track.type, project, time, width, height),
     ]);
     if (!outgoing || !incoming) return null;
     // One after the other: the effects engine is created lazily and shared.
@@ -1046,34 +1036,6 @@ export class VideoEngine {
     return processedBitmap;
   }
 
-  /** Blend opacity is stored 0..100 (percent); undefined means fully opaque. */
-  private blendAlpha(blendOpacity: number | undefined): number {
-    if (typeof blendOpacity !== "number") return 1;
-    return Math.max(0, Math.min(1, blendOpacity / 100));
-  }
-
-  /**
-   * Overlay a pre-rendered layer canvas (text/graphics) onto the composite with
-   * its blend mode + blend opacity applied. Text/graphics engines bake their
-   * own transform.opacity into the layer canvas, so blendOpacity multiplies on
-   * top of that (matching the preview, where it's a separate material.opacity).
-   */
-  private drawLayerCanvasWithBlend(
-    ctx: OffscreenCanvasRenderingContext2D,
-    layerCanvas: OffscreenCanvas | HTMLCanvasElement,
-    blendMode: BlendMode | undefined,
-    blendOpacity: number | undefined,
-  ): void {
-    ctx.save();
-    if (blendMode && blendMode !== "normal") {
-      ctx.globalCompositeOperation = this.getCanvasBlendMode(blendMode);
-    }
-    const alpha = this.blendAlpha(blendOpacity);
-    if (alpha !== 1) ctx.globalAlpha = alpha;
-    ctx.drawImage(layerCanvas as HTMLCanvasElement, 0, 0);
-    ctx.restore();
-  }
-
   async renderFrame(
     project: Project,
     time: number,
@@ -1230,37 +1192,11 @@ export class VideoEngine {
                 mediaItem.id,
                 mediaItem.blob,
                 clipInfo.sourceTime,
-                width,
-                height,
+                (source) => clipDecodeWidth(clip, track.type, source, { width, height }),
               );
             }
-          } else if (this.exportDecodeMode === "cpu") {
-            // CPU mode: decode via HTMLVideoElement only — no WebCodecs/GPU-process
-            // decoder. Resilient on machines where the GPU device keeps dying.
-            bitmap = await this.decodeFrameWithVideoElement(
-              mediaItem.id,
-              mediaItem.blob,
-              clipInfo.sourceTime,
-              width,
-              height,
-            );
           } else {
-            bitmap = await this.decodeFrameWithMediaBunny(
-              mediaItem.blob,
-              clipInfo.sourceTime,
-              width,
-              height,
-              clipInfo.mediaId,
-            );
-            if (!bitmap) {
-              bitmap = await this.decodeFrameWithVideoElement(
-                mediaItem.id,
-                mediaItem.blob,
-                clipInfo.sourceTime,
-                width,
-                height,
-              );
-            }
+            bitmap = await this.decodeVideoFrame(clip, track.type, mediaItem, clipInfo.sourceTime, { width, height });
           }
 
           // Track video (not image) decode health during export so the caller
@@ -1479,17 +1415,15 @@ export class VideoEngine {
 
     // Fold 3D rotation and perspective into the 2D transform, and apply
     // per-clip blend mode + blend opacity so exported frames match the
-    // editor preview. The frame's own size is what perspective scales
-    // against: a rotated 4K plate brings its near edge much further
-    // forward than a thumbnail does.
-    const drawTransform = this.foldRotate3D(scaledTransform, {
-      width: frame.width,
-      height: frame.height,
-    });
+    // editor preview.
+    const drawTransform = fold3DTransform(
+      scaledTransform,
+      mediaTiltSize(frame, settings.width, mediaItem?.type === "video"),
+    );
     const clipBlendMode = (clip as { blendMode?: BlendMode }).blendMode;
     const effectiveOpacity =
       finalTransform.opacity *
-      this.blendAlpha((clip as { blendOpacity?: number }).blendOpacity);
+      blendAlpha((clip as { blendOpacity?: number }).blendOpacity);
 
     // Footage on a video track honours its own fit (cover fills the frame);
     // everything else contains, as it always has.
@@ -1503,9 +1437,7 @@ export class VideoEngine {
         : undefined;
 
     ctx.save();
-    if (args.blend && clipBlendMode && clipBlendMode !== "normal") {
-      ctx.globalCompositeOperation = this.getCanvasBlendMode(clipBlendMode);
-    }
+    if (args.blend) ctx.globalCompositeOperation = blendOperation(clipBlendMode);
     // Masks are canvas-space, so they apply to the transformed clip
     // rather than the decoded frame. Isolation only happens when this
     // clip actually has masks; otherwise this draws straight through.
@@ -1526,17 +1458,16 @@ export class VideoEngine {
           effectiveOpacity,
           width,
           height,
-          settings.width,
-          settings.height,
-          drawTransform.cropFillMode,
           canvasFit,
           nativeSize,
+          Math.min(scaleX, scaleY),
         );
       },
     );
     ctx.restore();
   }
 
+  /** The preview's `drawFrameWithTransform` draws through the same function. */
   private drawFrameToContext(
     ctx: OffscreenCanvasRenderingContext2D,
     frame: ImageBitmap,
@@ -1544,165 +1475,19 @@ export class VideoEngine {
     opacity: number,
     canvasWidth: number,
     canvasHeight: number,
-    drawWidth?: number,
-    drawHeight?: number,
-    expandedFillMode?: "blur" | "black",
-    canvasFit: CanvasFit = "contain",
+    canvasFit?: CanvasFit,
     nativeSize?: { width: number; height: number },
+    outputScale?: number,
   ): void {
-    ctx.save();
-    ctx.globalAlpha = opacity;
-
-    // A crop with a fit box is the part of the picture fitted into the box
-    // (below); alone it fills the canvas.
-    if (transform.crop && !transform.fitBox) {
-      // ── CROP PATH ──────────────────────────────────────────────────
-      const sx = transform.crop.x * frame.width;
-      const sy = transform.crop.y * frame.height;
-      const sWidth = transform.crop.width * frame.width;
-      const sHeight = transform.crop.height * frame.height;
-
-      // Check if this is an expanded crop (aspect ratio differs from canvas)
-      // An expanded crop happens when text-aware reframing widens the crop
-      // beyond the target aspect ratio.
-      const cropAR = sWidth / sHeight;
-      const canvasAR = canvasWidth / canvasHeight;
-      const isExpanded = Math.abs(cropAR - canvasAR) > 0.02;
-
-      if (isExpanded) {
-        // ── EXPANDED CROP: blur/black fill + sharp content centered ──
-        const fillMode = expandedFillMode ?? "blur";
-
-        if (fillMode === "blur") {
-          // Draw blurred background filling the entire canvas
-          ctx.filter = "blur(20px)";
-          ctx.drawImage(
-            frame,
-            sx, sy, sWidth, sHeight,
-            -20, -20, canvasWidth + 40, canvasHeight + 40, // overscan to avoid blur edge artifacts
-          );
-          ctx.filter = "none";
-        }
-        // else: "black" — the canvas is already cleared to black by renderFrame
-
-        // Draw sharp content, fit within canvas preserving the crop's AR
-        let dw: number, dh: number, dx: number, dy: number;
-        if (cropAR > canvasAR) {
-          // Crop is wider than canvas → fit by width, bars top/bottom
-          dw = canvasWidth;
-          dh = canvasWidth / cropAR;
-          dx = 0;
-          dy = (canvasHeight - dh) / 2;
-        } else {
-          // Crop is taller → fit by height, bars left/right
-          dh = canvasHeight;
-          dw = canvasHeight * cropAR;
-          dx = (canvasWidth - dw) / 2;
-          dy = 0;
-        }
-        ctx.drawImage(frame, sx, sy, sWidth, sHeight, dx, dy, dw, dh);
-      } else {
-        // ── STANDARD CROP: fill entire canvas ──
-        ctx.drawImage(
-          frame,
-          sx, sy, sWidth, sHeight,
-          0, 0, canvasWidth, canvasHeight,
-        );
-      }
-    } else {
-      // ── NON-CROP PATH ──────────────────────────────────────────────
-      // Contain-fit the source within the canvas, preserving its aspect
-      // ratio (letterbox/pillarbox). transform.scale is a pure multiplier.
-      //
-      // IMPORTANT: This must match the editor preview renderer
-      // (drawFrameWithTransform in canvas-renderers.ts). Previously this
-      // path stretched the frame to the canvas dimensions and relied on a
-      // precisely-computed non-uniform transform.scale to "undo" the
-      // distortion. That diverged from the preview (which contain-fits),
-      // so any normal/uniform transform exported stretched while the
-      // preview looked correct. Contain-fitting here keeps export == preview.
-
-      // ── Background fill (for zoomed-out layouts with letterbox/pillarbox) ──
-      if (transform.backgroundFill && transform.backgroundFill !== "black") {
-        ctx.save();
-        if (transform.backgroundFill === "blur") {
-          // Draw blurred, stretched version of the frame filling the entire canvas
-          ctx.filter = "blur(20px)";
-          ctx.drawImage(
-            frame,
-            0, 0, frame.width, frame.height,
-            -20, -20, canvasWidth + 40, canvasHeight + 40, // overscan for blur edges
-          );
-          ctx.filter = "none";
-        } else if (transform.backgroundFill === "color" && transform.backgroundFillColor) {
-          ctx.fillStyle = transform.backgroundFillColor;
-          ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-        }
-        ctx.restore();
-      }
-
-      const centerX = canvasWidth / 2;
-      const centerY = canvasHeight / 2;
-
-      if (transform.fitBox) {
-        // A placed picture: fitted into its box and clipped to it, then moved
-        // and scaled from there. The preview draws the same way.
-        const kept = croppedSourceRect(transform.crop, { width: frame.width, height: frame.height });
-        const placed = fitBoxPlacement(
-          transform.fitBox,
-          transform.fitMode,
-          { width: kept.sw, height: kept.sh },
-          { width: canvasWidth, height: canvasHeight },
-        );
-        ctx.translate(
-          placed.box.x + placed.box.w / 2 + transform.position.x,
-          placed.box.y + placed.box.h / 2 + transform.position.y,
-        );
-        ctx.rotate((transform.rotation * Math.PI) / 180);
-        ctx.beginPath();
-        ctx.rect(-placed.box.w / 2, -placed.box.h / 2, placed.box.w, placed.box.h);
-        ctx.clip();
-        ctx.scale(transform.scale.x, transform.scale.y);
-        ctx.drawImage(
-          frame,
-          kept.sx,
-          kept.sy,
-          kept.sw,
-          kept.sh,
-          -placed.drawW * transform.anchor.x,
-          -placed.drawH * transform.anchor.y,
-          placed.drawW,
-          placed.drawH,
-        );
-        ctx.restore();
-        return;
-      }
-
-      ctx.translate(
-        centerX + transform.position.x,
-        centerY + transform.position.y,
-      );
-
-      ctx.rotate((transform.rotation * Math.PI) / 180);
-      ctx.scale(transform.scale.x, transform.scale.y);
-
-      // Fit to the canvas, contained unless the caller passes the clip's own
-      // fit (footage honours `cover` etc.). The frame's pixel dimensions
-      // already preserve the source aspect (the decoder emits frames at the
-      // source aspect). `canvasFitSize` is the preview's sizing too.
-      const { drawW: fitWidth, drawH: fitHeight } = canvasFitSize(
-        canvasFit,
-        { width: frame.width, height: frame.height },
-        { width: canvasWidth, height: canvasHeight },
-        nativeSize,
-      );
-
-      const drawX = -fitWidth * transform.anchor.x;
-      const drawY = -fitHeight * transform.anchor.y;
-      ctx.drawImage(frame, drawX, drawY, fitWidth, fitHeight);
-    }
-
-    ctx.restore();
+    drawMediaFrame(ctx, frame, {
+      transform,
+      source: { width: frame.width, height: frame.height },
+      canvas: { width: canvasWidth, height: canvasHeight },
+      opacity,
+      canvasFit,
+      nativeSize,
+      outputScale,
+    });
   }
 
   private getActiveTextClips(timeline: Timeline, time: number): TextClip[] {
@@ -1777,15 +1562,9 @@ export class VideoEngine {
   ): void {
     const clipLocalTime = time - textClip.startTime;
     // Scale pixel-based text properties when rendering at a different resolution
-    const baseClip = renderScale !== 1
+    const scaledClip = renderScale !== 1
       ? this.scaleTextClipForExport(textClip, renderScale)
       : textClip;
-    // Fold 3D rotation and perspective into the 2D transform so it matches the
-    // preview (the title engine applies transform.scale/rotation).
-    const scaledClip = {
-      ...baseClip,
-      transform: this.foldRotate3D(baseClip.transform, { width, height }),
-    } as TextClip;
     const result = titleEngine.renderText(
       scaledClip,
       width,
@@ -1793,12 +1572,7 @@ export class VideoEngine {
       clipLocalTime,
     );
 
-    this.drawLayerCanvasWithBlend(
-      ctx,
-      result.canvas,
-      textClip.blendMode,
-      textClip.blendOpacity,
-    );
+    drawLayerWithBlend(ctx, result.canvas, textClip);
   }
 
   /**
@@ -1843,7 +1617,13 @@ export class VideoEngine {
         },
       };
     }
-    return { ...clip, style: scaledStyle, animation: scaledAnimation, ...(styledRuns ? { styledRuns } : {}) } as TextClip;
+    return {
+      ...clip,
+      transform: this.scalePerspective(clip.transform, scale),
+      style: scaledStyle,
+      animation: scaledAnimation,
+      ...(styledRuns ? { styledRuns } : {}),
+    } as TextClip;
   }
 
   private async renderShapeClipToCanvasCtx(
@@ -1856,13 +1636,9 @@ export class VideoEngine {
   ): Promise<void> {
     const clipLocalTime = time - shapeClip.startTime;
     // Scale pixel-based shape style properties for export
-    const baseClip = renderScale !== 1
+    const scaledClip = renderScale !== 1
       ? this.scaleShapeClipForExport(shapeClip, renderScale)
       : shapeClip;
-    const scaledClip = {
-      ...baseClip,
-      transform: this.foldRotate3D(baseClip.transform, { width, height }),
-    } as ShapeClip;
     const result = await graphicsEngine.renderGraphic(
       scaledClip,
       clipLocalTime,
@@ -1870,12 +1646,7 @@ export class VideoEngine {
       height,
     );
 
-    this.drawLayerCanvasWithBlend(
-      ctx,
-      result.canvas,
-      shapeClip.blendMode,
-      shapeClip.blendOpacity,
-    );
+    drawLayerWithBlend(ctx, result.canvas, shapeClip);
   }
 
   /**
@@ -1906,7 +1677,21 @@ export class VideoEngine {
         ? Math.round(style.cornerRadius * scale)
         : undefined,
     };
-    return { ...clip, style: scaledStyle } as ShapeClip;
+    return {
+      ...clip,
+      transform: this.scalePerspective(clip.transform, scale),
+      style: scaledStyle,
+    } as ShapeClip;
+  }
+
+  /**
+   * `perspective` is a distance in project pixels, and the tilt it magnifies is
+   * measured on the output-sized layer.
+   */
+  private scalePerspective(transform: Transform, scale: number): Transform {
+    return transform.perspective
+      ? { ...transform, perspective: transform.perspective * scale }
+      : transform;
   }
 
   private async renderSVGClipToCanvasCtx(
@@ -1919,13 +1704,9 @@ export class VideoEngine {
   ): Promise<void> {
     const clipLocalTime = time - svgClip.startTime;
     // Scale SVG transform to maintain proportional size at different resolutions
-    const baseClip = renderScale !== 1
+    const scaledClip = renderScale !== 1
       ? this.scaleGraphicTransformForExport(svgClip, renderScale)
       : svgClip;
-    const scaledClip = {
-      ...baseClip,
-      transform: this.foldRotate3D(baseClip.transform, { width, height }),
-    } as import("../graphics/types").SVGClip;
     const result = await graphicsEngine.renderGraphic(
       scaledClip,
       clipLocalTime,
@@ -1933,12 +1714,7 @@ export class VideoEngine {
       height,
     );
 
-    this.drawLayerCanvasWithBlend(
-      ctx,
-      result.canvas,
-      svgClip.blendMode,
-      svgClip.blendOpacity,
-    );
+    drawLayerWithBlend(ctx, result.canvas, svgClip);
   }
 
   private async renderStickerClipToCanvasCtx(
@@ -1951,13 +1727,9 @@ export class VideoEngine {
   ): Promise<void> {
     const clipLocalTime = time - stickerClip.startTime;
     // Scale sticker transform to maintain proportional size at different resolutions
-    const baseClip = renderScale !== 1
+    const scaledClip = renderScale !== 1
       ? this.scaleGraphicTransformForExport(stickerClip, renderScale)
       : stickerClip;
-    const scaledClip = {
-      ...baseClip,
-      transform: this.foldRotate3D(baseClip.transform, { width, height }),
-    } as import("../graphics/types").StickerClip;
     const result = await graphicsEngine.renderGraphic(
       scaledClip,
       clipLocalTime,
@@ -1965,12 +1737,7 @@ export class VideoEngine {
       height,
     );
 
-    this.drawLayerCanvasWithBlend(
-      ctx,
-      result.canvas,
-      stickerClip.blendMode,
-      stickerClip.blendOpacity,
-    );
+    drawLayerWithBlend(ctx, result.canvas, stickerClip);
   }
 
   private getActiveLottieClips(timeline: Timeline, time: number): LottieClip[] {
@@ -2154,7 +1921,8 @@ export class VideoEngine {
         /^scale\.[xy]$/.test(k.property) ? { ...k, value: (k.value as number) * scale } : k,
       ),
       transform: {
-        ...clip.transform,
+        // Twice: here the layer and the clip's own scale both grow.
+        ...this.scalePerspective(clip.transform, scale * scale),
         scale: {
           x: clip.transform.scale.x * scale,
           y: clip.transform.scale.y * scale,
@@ -2224,7 +1992,7 @@ export class VideoEngine {
         // the graded copy over the original.
         ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
         if (layer.blendMode && layer.blendMode !== "normal") {
-          ctx.globalCompositeOperation = this.getCanvasBlendMode(layer.blendMode);
+          ctx.globalCompositeOperation = blendOperation(layer.blendMode);
         } else if (ctx.globalAlpha >= 1) {
           ctx.globalCompositeOperation = "copy";
         }
@@ -2251,63 +2019,12 @@ export class VideoEngine {
     const particleEngine = getParticleEngine();
     // Speeds, sizes and the spread are pixels of the project, as in the preview.
     particleEngine.setCanvasSize(projectWidth, projectHeight);
-    const scaleX = width / projectWidth;
-    const scaleY = height / projectHeight;
-    const sizeScale = Math.min(scaleX, scaleY);
-
-    const step = 1 / this.exportFrameRate;
-    // A single still (or a backwards seek) has no previous frame to advance
-    // from, so one `step` of simulation would show a lone puff at the emitter
-    // instead of the effect mid-life. Warm the simulation up to `time` in
-    // frame-sized increments — the emitters are cheap and the window is bounded
-    // by the longest configured particle lifetime, so there is nothing to gain
-    // from simulating further back than that.
-    const isSeek = this.lastExportTime < 0 || time < this.lastExportTime;
-    if (isSeek) {
-      particleEngine.reset();
-      const warmupSeconds = particleEngine.getMaxParticleLifetime();
-      const warmFrom = Math.max(0, time - warmupSeconds);
-      for (let t = warmFrom; t < time; t += step) {
-        particleEngine.update(t, step);
-      }
-      this.lastExportTime = Math.max(warmFrom, time - step);
-    }
-
-    const deltaTime = Math.max(0, time - this.lastExportTime) || step;
-    this.lastExportTime = time;
-
-    particleEngine.update(time, deltaTime);
-    const particles = particleEngine.getParticles();
-
-    if (particles.length === 0) return;
-
-    ctx.save();
-
-    for (const particle of particles) {
-      if (!particle.active || particle.opacity <= 0) continue;
-
-      ctx.globalAlpha = particle.opacity;
-      ctx.fillStyle = particle.color;
-
-      // The engine counts y from the top, as a canvas does: gravity above zero falls.
-      ctx.beginPath();
-      ctx.arc(
-        particle.position.x * scaleX,
-        particle.position.y * scaleY,
-        (particle.size / 2) * sizeScale,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-    }
-
-    ctx.restore();
+    particleEngine.advanceTo(time);
+    particleEngine.draw(ctx, width / projectWidth, height / projectHeight);
   }
 
   resetExportState(): void {
-    this.lastExportTime = -1;
-    const particleEngine = getParticleEngine();
-    particleEngine.reset();
+    getParticleEngine().reset();
   }
 
   /**
@@ -2410,12 +2127,12 @@ export class VideoEngine {
 
   private getAnimatedTransform(clip: Clip, localTime: number): Transform {
     const keyframes = clip.keyframes || [];
+    const base = withCropAt(clip.transform, keyframes, localTime);
 
     if (keyframes.length === 0) {
-      return clip.transform;
+      return base;
     }
 
-    const base = clip.transform;
     let opacity = base.opacity;
     let positionX = base.position.x;
     let positionY = base.position.y;
@@ -2489,57 +2206,14 @@ export class VideoEngine {
       }
     }
 
-    // Animate crop keyframes (from auto-reframing)
-    let crop = base.crop ? { ...base.crop } : undefined;
-    if (crop) {
-      const cropXKfs = keyframeEngine.getKeyframesForProperty(keyframes, "crop.x");
-      if (cropXKfs.length > 0) {
-        const result = keyframeEngine.getValueAtTime(cropXKfs, localTime);
-        if (typeof result.value === "number") {
-          crop.x = result.value;
-        }
-      }
-      const cropYKfs = keyframeEngine.getKeyframesForProperty(keyframes, "crop.y");
-      if (cropYKfs.length > 0) {
-        const result = keyframeEngine.getValueAtTime(cropYKfs, localTime);
-        if (typeof result.value === "number") {
-          crop.y = result.value;
-        }
-      }
-      const cropWKfs = keyframeEngine.getKeyframesForProperty(keyframes, "crop.width");
-      if (cropWKfs.length > 0) {
-        const result = keyframeEngine.getValueAtTime(cropWKfs, localTime);
-        if (typeof result.value === "number") {
-          crop.width = Math.max(0.01, result.value);
-        }
-      }
-      const cropHKfs = keyframeEngine.getKeyframesForProperty(keyframes, "crop.height");
-      if (cropHKfs.length > 0) {
-        const result = keyframeEngine.getValueAtTime(cropHKfs, localTime);
-        if (typeof result.value === "number") {
-          crop.height = Math.max(0.01, result.value);
-        }
-      }
-    }
-
+    // Everything else (placement box, fills, 3D) is the clip's own: every
+    // transitioned clip has opacity keyframes, so what is dropped here is lost.
     return {
+      ...base,
       position: { x: positionX, y: positionY },
       scale: { x: scaleX, y: scaleY },
       rotation,
       opacity,
-      anchor: base.anchor,
-      borderRadius: base.borderRadius,
-      fitMode: base.fitMode,
-      // The placement box survives keyframes too: every transitioned clip
-      // has opacity keyframes, so dropping it here would unplace them all.
-      fitBox: base.fitBox,
-      crop,
-      cropFillMode: base.cropFillMode,
-      // Preserve 3D + style props (not keyframe-animated here) so they survive
-      // the keyframe path and reach the renderer's 3D fold.
-      rotate3d: base.rotate3d,
-      perspective: base.perspective,
-      transformStyle: base.transformStyle,
     };
   }
 
@@ -3132,53 +2806,8 @@ export class VideoEngine {
     ctx.globalAlpha = opacity;
 
     if (transform.crop) {
-      // ── CROP PATH ──────────────────────────────────────────────────
-      const sx = transform.crop.x * frame.width;
-      const sy = transform.crop.y * frame.height;
-      const sWidth = transform.crop.width * frame.width;
-      const sHeight = transform.crop.height * frame.height;
-
-      // Detect expanded crop (text-aware: crop AR differs from canvas AR)
-      const cropAR = sWidth / sHeight;
-      const canvasAR = canvasWidth / canvasHeight;
-      const isExpanded = Math.abs(cropAR - canvasAR) > 0.02;
-
-      if (isExpanded) {
-        const fillMode = transform.cropFillMode ?? "blur";
-
-        if (fillMode === "blur") {
-          ctx.filter = "blur(20px)";
-          ctx.drawImage(
-            frame,
-            sx, sy, sWidth, sHeight,
-            -20, -20, canvasWidth + 40, canvasHeight + 40,
-          );
-          ctx.filter = "none";
-        }
-
-        // Sharp content centered, preserving crop AR
-        let dw: number, dh: number, dx: number, dy: number;
-        if (cropAR > canvasAR) {
-          dw = canvasWidth;
-          dh = canvasWidth / cropAR;
-          dx = 0;
-          dy = (canvasHeight - dh) / 2;
-        } else {
-          dh = canvasHeight;
-          dw = canvasHeight * cropAR;
-          dx = (canvasWidth - dw) / 2;
-          dy = 0;
-        }
-        ctx.drawImage(frame, sx, sy, sWidth, sHeight, dx, dy, dw, dh);
-      } else {
-        ctx.drawImage(
-          frame,
-          sx, sy, sWidth, sHeight,
-          0, 0, canvasWidth, canvasHeight,
-        );
-      }
+      this.drawFrameToContext(ctx, frame, transform, opacity, canvasWidth, canvasHeight);
     } else {
-      // ── NON-CROP PATH ──────────────────────────────────────────────
       const centerX = canvasWidth / 2;
       const centerY = canvasHeight / 2;
 
@@ -3211,7 +2840,7 @@ export class VideoEngine {
       if (!layer.visible) continue;
 
       ctx.save();
-      ctx.globalCompositeOperation = this.getCanvasBlendMode(layer.blendMode);
+      ctx.globalCompositeOperation = blendOperation(layer.blendMode);
       await this.compositeFrame(
         layer.image instanceof ImageBitmap
           ? layer.image
@@ -3224,28 +2853,6 @@ export class VideoEngine {
     }
 
     return createImageBitmap(this.compositeCanvas!);
-  }
-
-  private getCanvasBlendMode(blendMode: BlendMode): GlobalCompositeOperation {
-    const modeMap: Record<BlendMode, GlobalCompositeOperation> = {
-      normal: "source-over",
-      multiply: "multiply",
-      screen: "screen",
-      overlay: "overlay",
-      darken: "darken",
-      lighten: "lighten",
-      "color-dodge": "color-dodge",
-      "color-burn": "color-burn",
-      "hard-light": "hard-light",
-      "soft-light": "soft-light",
-      difference: "difference",
-      exclusion: "exclusion",
-      hue: "hue",
-      saturation: "saturation",
-      color: "color",
-      luminosity: "luminosity",
-    };
-    return modeMap[blendMode] || "source-over";
   }
 
   private ensureCompositeCanvas(width: number, height: number): void {

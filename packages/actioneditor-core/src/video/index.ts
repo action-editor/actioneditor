@@ -52,3 +52,6 @@ export * from "./adjustment-layer-engine";
 // Upscaling
 export * from "./upscaling";
 export * from "./fit-box";
+export * from "./media-frame-draw";
+export * from "./layer-blend";
+export { LayerCanvas } from "./layer-canvas";

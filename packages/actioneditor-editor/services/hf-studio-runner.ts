@@ -42,6 +42,7 @@ import {
 	studioRequestFor,
 	withKeepCopy,
 } from "@/lib/compute/hf-studio";
+import { localInfo } from "@/lib/desktop/comfy/job-api";
 import { libraryTextText } from "@/lib/i18n/page-text";
 import { randomSeed, seedAt, seedFrom } from "@/lib/image/seed";
 import { getEditorHost } from "@/packages/editor-host";
@@ -485,6 +486,16 @@ export async function runStudioJob(
 }
 
 /**
+ * The size behind the "Aspect ratio" a person picked in the Hugging Face form. That form is this
+ * computer's catalogue (GpuMachinePanel studioInfo), which names a frame by its ratio; the studio reads pixels.
+ */
+function formFrame(kindName: string, ratio: unknown): { width: number; height: number } | undefined {
+	if (typeof ratio !== "string" || !ratio) return undefined;
+	const fields = localInfo([kindName], false).kinds[0]?.fields ?? [];
+	return fields.find((field) => field.type === "frame")?.options?.find((option) => option.ratio === ratio);
+}
+
+/**
  * One job on the studio Space: the job (status done) and its files. `onUpdate` gets the Space's
  * status line each step; `signal` stops the job there and keeps nothing.
  */
@@ -504,12 +515,13 @@ async function runOneStudioJob(
 	// A talking scene's speech goes up beside its picture.
 	const speech = values.audio instanceof File ? values.audio : null;
 	const interview = kindName === "interview" && typeof values.args === "string" ? (JSON.parse(values.args) as Record<string, unknown>) : undefined;
+	const chosen = formFrame(kindName, values.aspectRatio);
 	const jobValues: StudioJobValues = {
 		prompt: typeof values.prompt === "string" ? values.prompt : undefined,
 		motionPrompt: typeof values.motionPrompt === "string" ? values.motionPrompt : undefined,
 		model: typeof values.model === "string" ? values.model : undefined,
-		width: Number(values.width) || undefined,
-		height: Number(values.height) || undefined,
+		width: Number(values.width) || chosen?.width,
+		height: Number(values.height) || chosen?.height,
 		ratio: typeof values.ratio === "string" ? values.ratio : undefined,
 		orientation: typeof values.orientation === "string" ? values.orientation : undefined,
 		endImage: values.endImage instanceof File,

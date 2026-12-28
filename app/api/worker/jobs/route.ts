@@ -22,6 +22,7 @@ import { isMeshGenerateTool } from "@/lib/fleet/features";
 import { workerJobWriteGate } from "@/lib/fleet/job-claim";
 import { authenticateWorker } from "@/lib/fleet/worker-auth";
 import { workerJobAccess } from "@/lib/fleet/worker-job-access";
+import { withOwnTargets } from "@/lib/mcp/job-targets";
 import { attachGeneratedMeshFromJob } from "@/lib/object/mesh-destination";
 import { isFaceReindexJob } from "@/lib/source/vision/face-reindex";
 import {
@@ -382,6 +383,10 @@ export async function PATCH(req: AppRequest) {
 		);
 		if (settled) update.progress = settled;
 	}
+	// Everything saved below besides the job's own row goes where these arguments name.
+	if ((body.status === "done" || body.status === "error") && row.args && typeof row.args === "object") {
+		row.args = await withOwnTargets(supabase, { id: body.jobId, userId: String(row.user_id ?? ""), args: row.args as Record<string, unknown> });
+	}
 	/** Set when a HighLevel workflow job's file could not be kept where its save stamp says: the job fails with this. */
 	let workflowSaveFailure: string | null = null;
 	if (body.status === "done" && body.result != null) {
@@ -579,7 +584,8 @@ export async function PATCH(req: AppRequest) {
 				args: row.args as Record<string, unknown>,
 				result: (update.result ?? body.result) as unknown,
 				status: body.status === "done" ? "done" : "error",
-				userId: typeof row.user_id === "string" ? row.user_id : undefined,
+				userId: String(row.user_id ?? ""),
+				jobId: body.jobId,
 			});
 		} catch (e) {
 			console.warn("[worker/jobs] ai-content segment sync failed", e);

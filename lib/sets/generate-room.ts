@@ -1,6 +1,6 @@
 import { fleetHasComfyFeature } from "@/lib/fleet/features";
 import { isUserOwnedMachine } from "@/lib/fleet/machine-owner";
-import { loadMachines } from "@/lib/fleet/registry";
+import { loadMachines, loadMachinesFor } from "@/lib/fleet/registry";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
 import { McpToolError } from "@/lib/mcp/types";
 import { SetAccessError } from "@/lib/sets/access";
@@ -57,9 +57,9 @@ export async function blenderBoxReady(_userId: string): Promise<boolean> {
 	}
 }
 
-export async function imageEditFeatureReady(): Promise<boolean> {
+export async function imageEditFeatureReady(userId: string): Promise<boolean> {
 	try {
-		const machines = await loadMachines(getServiceSupabase());
+		const machines = await loadMachinesFor(getServiceSupabase(), userId);
 		return fleetHasComfyFeature(machines, "comfy_image_edit");
 	} catch {
 		return false;
@@ -182,7 +182,7 @@ export async function generateSetRoom(opts: {
 		// "none": no Blender anywhere for it, so the plain room from the photos as they are (D3's last).
 		if (runner === "box") {
 			try {
-				const canEdit = await imageEditFeatureReady();
+				const canEdit = await imageEditFeatureReady(opts.userId);
 				const fillMissingFaces = canEdit && missingRoomFaces(room).length > 0;
 				const rectifyWalls = canEdit && room.photos.some((p) => p.url);
 				const dispatched = await dispatchBrowserJob({

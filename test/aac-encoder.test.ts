@@ -114,7 +114,7 @@ test("a browser with its own AAC encoder keeps it", async () => {
 	);
 });
 
-test("every video preset has a sound it can be written with, uncompressed ones (0 kbps) too", async () => {
+test("every video preset's sound is written as the preset names it: uncompressed in a MOV, else AAC or Opus", async () => {
 	// export-presets reads saved custom presets from localStorage when it loads.
 	(globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem: () => undefined };
 	const { ALL_EXPORT_PRESETS } = await import("../packages/actioneditor-editor/services/export-presets");
@@ -127,17 +127,28 @@ test("every video preset has a sound it can be written with, uncompressed ones (
 			return codec === "opus" || codec.startsWith("pcm") || (codec === "aac" && (options.sampleRate ?? 0) <= 48_000);
 		},
 	} as typeof mediabunny;
-	let silentRate = 0;
+	let uncompressed = 0;
 	for (const preset of ALL_EXPORT_PRESETS) {
 		const s = preset.settings;
 		if (!("codec" in s) || !("audioSettings" in s)) continue;
-		if (s.audioSettings.bitrate === 0) silentRate++;
 		const format = formats[s.format];
-		const sound = await chooseSoundCodec(browser, format, s.audioSettings);
-		assert.ok(format.getSupportedAudioCodecs().includes(sound.codec) && sound.bitrate > 0, `${preset.id}: ${sound.codec} at ${sound.bitrate}`);
-		if (s.format !== "webm" && s.audioSettings.sampleRate <= 48_000) assert.equal(sound.codec, "aac", preset.id);
+		const sound = await chooseSoundCodec(browser, format, s.audioSettings, s.format);
+		assert.ok(format.getSupportedAudioCodecs().includes(sound.codec), `${preset.id}: ${sound.codec}`);
+		if (s.audioSettings.format === "wav") {
+			uncompressed++;
+			assert.equal(sound.codec, `pcm-s${s.audioSettings.bitDepth}`, preset.id);
+			assert.ok(s.audioSettings.sampleRate <= 48_000, `${preset.id}: a MOV cannot state a higher rate`);
+		} else {
+			assert.equal(sound.codec, s.format === "webm" ? "opus" : "aac", preset.id);
+			assert.equal(sound.bitrate, s.audioSettings.bitrate * 1000, preset.id);
+		}
 	}
-	assert.ok(silentRate >= 6, "the ProRes and archive presets ask for uncompressed sound");
+	assert.ok(uncompressed >= 2, "the archive presets ask for uncompressed sound");
+
+	// Asked for where it is not written (an MP4), or at 96 kHz: AAC, which an encoder has to be found for.
+	const wav = { format: "wav", sampleRate: 96_000, bitDepth: 24, bitrate: 0, channels: 2 } as const;
+	assert.deepEqual(await chooseSoundCodec(browser, formats.mp4, wav, "mp4"), { codec: "aac", bitrate: 192_000 });
+	assert.deepEqual(await chooseSoundCodec(browser, formats.mov, { ...wav, bitDepth: 32 }, "mov"), { codec: "pcm-f32" });
 	assert.deepEqual(soundBitrates(0), [192_000, 128_000, 96_000]);
 	assert.deepEqual(soundBitrates(320), [320_000, 192_000, 128_000, 96_000]);
 	assert.deepEqual(soundBitrates(128), [128_000, 192_000, 96_000]);
@@ -183,7 +194,7 @@ test("every video file with AAC in it gets the encoder before its sound is chose
 		/fullSettings\.format === "webm" \|\| \(await browserEncodesAac\(this\.mediabunny!\)\);\s*const worker = ownAac\s*\? new Worker\(new URL\("\.\/export-worker\.ts".+\s*: new Worker\(new URL\("\.\/export-worker-aac\.ts"/,
 	);
 	const worker = read("packages/actioneditor-core/src/export/export-worker.ts");
-	assert.match(worker, /await chooseSoundCodec\(mediabunny, outputFormat, settings\.audioSettings\)/);
+	assert.match(worker, /await chooseSoundCodec\(mediabunny, outputFormat, settings\.audioSettings, settings\.format\)/);
 	assert.doesNotMatch(worker, /aac-encoder/, "a megabyte the other browsers would download for nothing");
 	assert.match(read("packages/actioneditor-core/src/export/export-worker-aac.ts"), /import "\.\/export-worker";\s*registerAacEncoder\(\);/);
 

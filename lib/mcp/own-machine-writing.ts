@@ -5,10 +5,17 @@
  *
  * Their own AI key answers when they have one, on that machine's page. Without a key that page
  * answers with its own model (lib/fleet/own-machine-language.ts).
+ *
+ * With no machine at all, and no tab that can write, nothing ever comes for the job: a call is
+ * refused with what to do ({@link nothingCanWrite}), and a row is written as ended with the reason
+ * ({@link writingJobRow}). Both used to wait an hour, and their second try another.
  */
 
+import { readyBrowserEditor } from "@/lib/fleet/browser-editor-replica";
 import { hasOwnCloud, holdForOwnCloud } from "@/lib/fleet/own-cloud";
-import { OWN_MACHINE_LANGUAGE_ARG, OWN_MACHINE_LANGUAGE_TOOLS } from "@/lib/fleet/own-machine-language";
+import { NOTHING_CAN_WRITE, OWN_MACHINE_LANGUAGE_ARG, OWN_MACHINE_LANGUAGE_TOOLS } from "@/lib/fleet/own-machine-language";
+import { loadMachinesFor } from "@/lib/fleet/registry";
+import { hasWorkflowMachineArg } from "@/lib/fleet/workflow-stamp";
 import { ownKeyAnswersTool } from "@/lib/llm/own-keys/job-gate";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { isContainerFallbackEnabled } from "@/lib/mcp/fallback-policy";
@@ -44,6 +51,36 @@ async function openTabWrites(supabase: SupabaseService, userId: string, tool: st
 	return routeLanguageToBrowser({ tool, devices, preference: parseLanguagePreference(preference), boxLive: false, ownKey }).browser;
 }
 
+/** What a refused call hears: the reason, and that an AI app can write it itself. */
+export function noWriterMessage(tool: string): string {
+	const itself =
+		tool === "clip_generate_ideas"
+			? "An AI app can also pick the clips itself and save them with clip_add_idea."
+			: "An AI app can also write the title, description and hashtags itself and save them with queue_set_social_meta.";
+	return `${NOTHING_CAN_WRITE} ${itself} Nothing was started.`;
+}
+
+/**
+ * Nobody would come for a job that no open tab took: this site has no cloud worker, no editor
+ * machine that serves this person is up, and they have none of their own to wake. A HighLevel
+ * workflow's job has its scope's own machine. A failed read answers false: the job waits.
+ */
+export async function nothingCanWrite(
+	supabase: SupabaseService,
+	userId: string,
+	tool: string,
+	args: Record<string, unknown>,
+): Promise<boolean> {
+	if (!OWN_MACHINE_LANGUAGE_TOOLS.includes(tool) || isContainerFallbackEnabled()) return false;
+	if (hasWorkflowKeyArg(args) || hasWorkflowMachineArg(args)) return false;
+	try {
+		const [own, machines] = await Promise.all([hasOwnCloud(supabase, userId), loadMachinesFor(supabase, userId)]);
+		return !own && readyBrowserEditor(machines, Date.now()) === null;
+	} catch {
+		return false;
+	}
+}
+
 /**
  * The args of a row that is queued without a call: held for the person's own machine, which is woken
  * for it, else left to an open tab of theirs that can write it (`__workerOnly` keeps every tab off).
@@ -67,4 +104,30 @@ export async function ownMachineWritingArgs(
 	if (args.__workerOnly !== true || !(await openTabWrites(supabase, userId, tool, args).catch(() => false))) return args;
 	const { __workerOnly: _machineOnly, ...open } = args;
 	return open;
+}
+
+/** What a row queued without a call is inserted with. */
+export interface WritingJobRow {
+	args: Record<string, unknown>;
+	status: "pending" | "error";
+	error?: string;
+	updated_at?: string;
+	finished_at?: string;
+}
+
+/**
+ * The same row with its status: waiting, or already ended where nothing can write it, so the video
+ * is in review with a reason beside it and the run it belongs to goes on.
+ */
+export async function writingJobRow(
+	supabase: SupabaseService,
+	userId: string,
+	tool: string,
+	args: Record<string, unknown>,
+): Promise<WritingJobRow> {
+	const placed = await ownMachineWritingArgs(supabase, userId, tool, args);
+	// Other args: held for their machine, or open to their tab.
+	if (placed !== args || !(await nothingCanWrite(supabase, userId, tool, args))) return { args: placed, status: "pending" };
+	const now = new Date().toISOString();
+	return { args, status: "error", error: NOTHING_CAN_WRITE, updated_at: now, finished_at: now };
 }

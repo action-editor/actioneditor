@@ -329,6 +329,12 @@ export async function withPictureModel<T>(
 				maxTokens: a.maxTokens ?? VISION_MAX_TOKENS,
 				temperature: a.temperature ?? VISION_TEMPERATURE,
 				signal,
+				onReload: (loading) =>
+					onProgress(
+						loading
+							? { phase: "models", message: "The picture model stopped answering. Loading it again…" }
+							: { phase: "understand", message: "Looking at the pictures" },
+					),
 			});
 		};
 		return await fn(ask, vlmLoadedModelId() ?? VLM_DEFAULT_MODEL);

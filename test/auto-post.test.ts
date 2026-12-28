@@ -143,6 +143,7 @@ test("everything else stays in review", async () => {
 		"the text failed": { copy: { status: "error" } },
 		"no text": { item: { social_meta: {} } },
 		"text written with too little to go on": { item: { social_meta: { platforms: [{ platform: "tiktok", description: "Hello" }], low_confidence: true } } },
+		"a video that goes on where its footage was over": { item: { social_meta: { platforms: [{ platform: "tiktok", description: "Hello" }], render_check: { pass: true, footageGaps: [{ fromSec: 3, toSec: 6 }] } } } },
 		"the check failed": { item: { qc: { pass: false, jobId: "check" } } },
 		"only the quick check, which looks at no picture": { item: { qc: { pass: true, quick: true, jobId: "check" } } },
 		"no check yet": { item: { qc: null } },

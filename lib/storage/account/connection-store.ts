@@ -104,7 +104,8 @@ function writerRef(ref: StorageObjectRef | Record<string, unknown>): StorageObje
 	return rest as StorageObjectRef;
 }
 
-function fileIdOf(ref: StorageObjectRef): string | null {
+/** The id a My Files browser lists a file of a person's own storage by. */
+export function fileIdOf(ref: StorageObjectRef): string | null {
 	for (const k of ["key", "fileId", "path"] as const) if (typeof ref[k] === "string" && ref[k]) return ref[k];
 	return null;
 }

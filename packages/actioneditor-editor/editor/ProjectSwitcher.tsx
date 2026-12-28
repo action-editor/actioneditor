@@ -17,10 +17,12 @@ import {
 import { useTranslations } from "use-intl";
 import { requestPptxImport } from "@/lib/template/pptx-import";
 import { Input } from "@actioneditor/ui";
-import { BLANK_TEMPLATE_EDIT } from "@/lib/editor/session";
+import { BLANK_TEMPLATE_EDIT, isLocalTemplateId } from "@/lib/editor/session";
+import { getEditorHost } from "@/packages/editor-host";
 import { useProjectStore } from "../stores/project-store";
 import { autoSaveManager, type AutoSaveMetadata } from "../services/auto-save";
 import { openEditorTab } from "../services/editor-tabs";
+import { readLocalTemplate } from "../services/local-projects";
 import { TemplateSourcesSection } from "./TemplateSourcesSection";
 
 /** Minimal shape for a server-side template returned by the host. */
@@ -126,7 +128,7 @@ export const ProjectSwitcher: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isCloning, setIsCloning] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [menuError, setMenuError] = useState<string | null>(null);
   const [showBrowse, setShowBrowse] = useState(false);
   const [browseTemplates, setBrowseTemplates] = useState<HostTemplate[]>([]);
   const [isBrowseLoading, setIsBrowseLoading] = useState(false);
@@ -232,19 +234,41 @@ export const ProjectSwitcher: React.FC = () => {
     setIsOpen(false);
   }, [createNewProject]);
 
-  const handleSwitchProject = useCallback(
-    async (saveId: string) => {
+  // An account's template opens in this same page: the menu closes, and is ready for the next one.
+  const openFromMenu = useCallback(
+    async (open: () => Promise<void>) => {
       setIsLoading(true);
+      setMenuError(null);
       try {
-        await recoverFromAutoSave(saveId);
+        await open();
         setIsOpen(false);
+        setSearch("");
       } catch (err) {
-        console.error("[ProjectSwitcher] Failed to switch template:", err);
+        console.error("[ProjectSwitcher] Failed to open template:", err);
+        setMenuError(t("openFailed"));
       } finally {
         setIsLoading(false);
       }
     },
-    [recoverFromAutoSave]
+    [t],
+  );
+
+  const handleSwitchProject = useCallback(
+    (save: AutoSaveMetadata) =>
+      openFromMenu(async () => {
+        // Opened as from the list above: the host saves what is open first, and
+        // this one's saves go to itself. The auto-save's copy is for a project
+        // on this device that was never saved.
+        const onlyCopy =
+          !getEditorHost().storage.account && !(await readLocalTemplate(save.projectId));
+        if (getHostOpenTemplate() && !onlyCopy) {
+          await openEditorTab({ templateId: save.projectId, title: save.projectName });
+        } else {
+          await autoSaveManager.saveProjectNow();
+          if (!(await recoverFromAutoSave(save.id))) throw new Error("The copy is gone");
+        }
+      }),
+    [openFromMenu, recoverFromAutoSave],
   );
 
   // ─── Host-powered template operations ──────────────────────────────
@@ -272,18 +296,11 @@ export const ProjectSwitcher: React.FC = () => {
   const handleOpenTemplate = useCallback(
     async (templateId: string, name?: string) => {
       if (!getHostOpenTemplate()) return;
-
-      setIsLoading(true);
-      try {
-        // Opens as a tab: the template being left behind stays an open session,
-        // so an agent working in it keeps working.
-        await openEditorTab({ templateId, title: name });
-      } catch (err) {
-        console.error("[ProjectSwitcher] Failed to open template:", err);
-        setIsLoading(false);
-      }
+      // Opens as a tab: the template being left behind stays an open session,
+      // so an agent working in it keeps working.
+      await openFromMenu(() => openEditorTab({ templateId, title: name }));
     },
-    [],
+    [openFromMenu],
   );
 
   const handleCloneTemplate = useCallback(async () => {
@@ -310,13 +327,13 @@ export const ProjectSwitcher: React.FC = () => {
     if (!(await confirmDelete(project.name))) return;
 
     setIsDeleting(true);
-    setDeleteError(null);
+    setMenuError(null);
     try {
       await deleteFn();
       // Host navigates away when the open file is deleted
     } catch (err) {
       console.error("[ProjectSwitcher] Failed to delete template:", err);
-      setDeleteError(err instanceof Error ? err.message : t("deleteFailed"));
+      setMenuError(err instanceof Error ? err.message : t("deleteFailed"));
       setIsDeleting(false);
     }
   }, [confirmDelete, project.name, t]);
@@ -329,13 +346,13 @@ export const ProjectSwitcher: React.FC = () => {
       if (!(await confirmDelete(tpl.name))) return;
 
       setIsDeleting(true);
-      setDeleteError(null);
+      setMenuError(null);
       try {
         await deleteFn(tpl.id);
         setBrowseTemplates((prev) => prev.filter((t) => t.id !== tpl.id));
       } catch (err) {
         console.error("[ProjectSwitcher] Failed to delete template:", err);
-        setDeleteError(err instanceof Error ? err.message : t("deleteFailed"));
+        setMenuError(err instanceof Error ? err.message : t("deleteFailed"));
       } finally {
         setIsDeleting(false);
       }
@@ -343,7 +360,13 @@ export const ProjectSwitcher: React.FC = () => {
     [confirmDelete, t],
   );
 
-  const otherProjects = savedProjects.filter((s) => s.projectId !== project.id);
+  // A guest opens what is on this device, not the templates of an account that
+  // was signed in here.
+  const otherProjects = savedProjects.filter(
+    (s) =>
+      s.projectId !== project.id &&
+      (getEditorHost().storage.account || isLocalTemplateId(s.projectId)),
+  );
 
   const matchesSearch = (name: string) =>
     !search.trim() || name.toLowerCase().includes(search.trim().toLowerCase());
@@ -529,8 +552,8 @@ export const ProjectSwitcher: React.FC = () => {
                 </div>
               </button>
             )}
-            {deleteError ? (
-              <p className="px-3 py-1 text-1 text-red-11">{deleteError}</p>
+            {menuError ? (
+              <p className="px-3 py-1 text-1 text-red-11">{menuError}</p>
             ) : null}
           </div>
 
@@ -647,7 +670,7 @@ export const ProjectSwitcher: React.FC = () => {
                 {filteredRecent.map((save) => (
                   <button
                     key={save.id}
-                    onClick={() => handleSwitchProject(save.id)}
+                    onClick={() => handleSwitchProject(save)}
                     disabled={isLoading}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-background-secondary transition-colors text-left group disabled:opacity-50"
                   >

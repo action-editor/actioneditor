@@ -14,6 +14,8 @@ import messages from "../../lib/i18n/messages/en";
 import { createRoot, type Root } from "react-dom/client";
 import { installGuestFetchGuard } from "../../components/action-editor-backdrop/guest-fetch-guard";
 import { AccountHub } from "../../packages/actioneditor-editor/editor/AccountHub";
+import { ProjectSwitcher } from "../../packages/actioneditor-editor/editor/ProjectSwitcher";
+import { autoSaveManager } from "../../packages/actioneditor-editor/services/auto-save";
 import { exportLocalSourceBundle, importLocalSourceBundle } from "../../packages/actioneditor-editor/services/local-source-bundle";
 import {
 	addLocalFiles,
@@ -74,7 +76,33 @@ function unmount(): void {
 	document.getElementById("guest-host")?.remove();
 }
 
+/** The templates the editor's host was asked to open. */
+const opened: string[] = [];
+
+/** The project menu of a guest or an account, over an open project; `copies` are what the auto-save holds of others. */
+async function mountProjectSwitcher(mode: "guest" | "account", copies: Array<{ id: string; name: string }>, refuses = false): Promise<void> {
+	await autoSaveManager.initialize();
+	for (const copy of copies) {
+		useProjectStore.getState().createNewProject(copy.name);
+		await autoSaveManager.forceSave({ ...useProjectStore.getState().project, id: copy.id });
+	}
+	useProjectStore.getState().createNewProject("The one open");
+	(window as unknown as Record<string, unknown>).__mediaEditorOpenTemplate = async (id: string) => {
+		if (refuses) throw new Error("Failed to load template (404)");
+		opened.push(id);
+	};
+	(window as unknown as Record<string, unknown>).__mediaEditorListTemplates = async () => [
+		{ id: "tpl-first", name: "First of the account" },
+		{ id: "tpl-second", name: "Second of the account" },
+	];
+	await mountPart(mode, ProjectSwitcher);
+}
+
 async function mountAccountHub(mode: "guest" | "account"): Promise<void> {
+	await mountPart(mode, AccountHub);
+}
+
+async function mountPart(mode: "guest" | "account", part: React.ComponentType): Promise<void> {
 	unmount();
 	useUIStore.getState().setSessionMode(mode);
 	useUIStore.getState().setSurface("action-editor");
@@ -88,7 +116,7 @@ async function mountAccountHub(mode: "guest" | "account"): Promise<void> {
 			IntlProvider,
 			// Children go in the third argument; the cast covers the props type, which lists them as required.
 			{ locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>,
-			React.createElement(AccountHub),
+			React.createElement(part),
 		));
 	await new Promise((r) => setTimeout(r, 50));
 }
@@ -368,6 +396,8 @@ let emits = 0;
 Object.assign(window, {
 	__guest: {
 		mountAccountHub,
+		mountProjectSwitcher,
+		opened: () => ({ templates: opened, project: useProjectStore.getState().project.name }),
 		unmount,
 		addLocalFile,
 		listLocalSources: () => listLocalSources(),

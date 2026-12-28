@@ -213,6 +213,79 @@ def backdrop_mask(rgb):
 	return mask
 
 
+# A product's shadow is the backdrop with less light on it, so the key keeps it and the 3D model stands on a
+# piece of floor. Sizes are in pixels of a still brought to about 512 on its long side.
+SHADOW_OWN_COLOUR = 0.75  # how much of the cutout must have a colour of its own
+SHADOW_HUE = (7.0, 30.0)  # how far (Lab) from the backdrop's own colour shadow may be: a coloured product tints it
+SHADOW_TINT = 0.38
+SHADOW_STEP = 1.8  # steeper per pixel is an edge
+SHADOW_BRUSH = 3  # a gap narrower than this is no way in
+SHADOW_RIM = 4
+
+
+def without_shadow(rgb, mask):
+	"""The subject mask (backdrop_mask) less the soft shadow a product throws on its backdrop.
+
+	Shadow is what has the backdrop's colour in less light, is reached from the backdrop without crossing an
+	edge, and lies in the lower part. A white or grey product looks like that itself, so a product without a
+	colour of its own keeps its mask as it was, and so does every still where scipy is missing."""
+	import numpy as np
+
+	try:
+		from scipy import ndimage
+	except ImportError:
+		return mask
+
+	def disc(r):
+		return np.hypot(*np.mgrid[-r : r + 1, -r : r + 1]) <= r + 0.3
+
+	rgb = np.clip(np.asarray(rgb, np.float32), 0.0, 1.0)
+	h, w = rgb.shape[:2]
+	k = max(1, round(max(h, w) / 512))
+	small = ndimage.uniform_filter(rgb, (k, k, 1))[k // 2 :: k, k // 2 :: k]
+	kept = mask[k // 2 :: k, k // 2 :: k] > 0.5
+	light = np.where(small <= 0.04045, small / 12.92, ((small + 0.055) / 1.055) ** 2.4)
+	band = max(2, min(kept.shape) // 64)
+	border = [light[:band], light[-band:], light[:, :band], light[:, -band:]]
+	backdrop = np.median(np.concatenate([b.reshape(-1, 3) for b in border]), axis=0)
+	share = np.clip(light @ backdrop / max(float(backdrop @ backdrop), 1e-6), 0.0, 1.3)
+	shade = np.clip(share[..., None] * backdrop, 0.0, 1.0)
+	shade = np.where(shade <= 0.0031308, shade * 12.92, 1.055 * shade ** (1 / 2.4) - 0.055)
+	lab = _srgb_to_lab(small)
+	off = np.linalg.norm(lab - _srgb_to_lab(shade.astype(np.float32)), axis=2)
+	strong = off[kept & (off > 12)]
+	hue = min(SHADOW_HUE[1], max(SHADOW_HUE[0], SHADOW_TINT * float(np.median(strong)))) if strong.size else SHADOW_HUE[0]
+	like = (off < hue) & (share > 0.06)
+	own = kept & ~like
+	if own.sum() < SHADOW_OWN_COLOUR * kept.sum():
+		return mask
+
+	soft = ndimage.gaussian_filter(lab, (1, 1, 0))
+	slope = np.sqrt(sum(ndimage.sobel(soft[..., c], axis) ** 2 for c in range(3) for axis in (0, 1))) / 8
+	way = (like & (slope < SHADOW_STEP)) | ~kept
+	reached = _border_components(ndimage.binary_erosion(way, disc(SHADOW_BRUSH), border_value=1))
+	shadow = ndimage.binary_dilation(reached, disc(SHADOW_BRUSH)) & way & kept
+	# On the floor only: a white cap at the top stays.
+	rows = np.flatnonzero(own.any(1))
+	ids, count = ndimage.label(shadow)
+	if count:
+		lowest = ndimage.maximum(np.arange(kept.shape[0])[:, None] * np.ones_like(ids), ids, np.arange(1, count + 1))
+		shadow = np.isin(ids, 1 + np.flatnonzero(lowest >= rows[0] + 0.6 * (rows[-1] - rows[0])))
+	if not shadow.any():
+		return mask
+	# What is left of its outer edge: a thin strip, and specks away from the product.
+	rest = kept & ~shadow & like
+	strip = rest & ~ndimage.binary_opening(rest, disc(SHADOW_RIM)) & ndimage.binary_dilation(~kept, disc(SHADOW_RIM + 1))
+	shadow |= ndimage.binary_dilation(shadow, disc(2 * SHADOW_RIM)) & (strip | ~kept)
+	ids, count = ndimage.label(kept & ~shadow)
+	if count > 1:
+		mine = ndimage.mean(~like, ids, np.arange(1, count + 1)) > 0.5
+		shadow |= np.isin(ids, 1 + np.flatnonzero(~mine)) & like
+	full = np.kron(shadow, np.ones((k, k), bool))[:h, :w]
+	full = np.pad(full, ((0, h - full.shape[0]), (0, w - full.shape[1])), mode="edge")
+	return np.where(full, 0.0, mask).astype(np.float32)
+
+
 _PIPE = None
 
 

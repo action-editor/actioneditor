@@ -662,6 +662,25 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 		},
 	},
 	{
+		name: "object_update",
+		description:
+			"Rename an object kept in this browser, or choose the 3D model it uses (modelUrl: a model made for it, or another .glb's address). Its other models stay on it.",
+		inputSchema: {
+			type: "object",
+			properties: { objectId: { type: "string" }, name: { type: "string" }, modelUrl: { type: "string" } },
+			required: ["objectId"],
+		},
+		run: async (args) => {
+			const path = `objects/${encodeURIComponent(str(args.objectId))}`;
+			const modelUrl = str(args.modelUrl);
+			if (modelUrl && !/^(https|local):\/\//.test(modelUrl)) throw new Error("modelUrl is an https address, or the local:// address of a model kept in this browser.");
+			const [{ object }, { withModelInUse }] = await Promise.all([localLibrary(path), import("@/lib/object/models")]);
+			const stored = object as { photos: Array<{ url: string }>; modelUrl: string | null };
+			await localLibrary(path, "PATCH", { name: args.name, ...(modelUrl ? withModelInUse(stored.photos, stored.modelUrl, modelUrl) : {}) });
+			return { ok: true, savedTo: "this browser" };
+		},
+	},
+	{
 		name: "object_bake_blender",
 		description:
 			"Recenter and scale an object's 3D model (or a .glb at sourceUrl, filed on objectId or a new object called name) in Blender on the person's Hugging Face. The new model is kept in this browser.",

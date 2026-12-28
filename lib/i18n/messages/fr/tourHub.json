@@ -45,6 +45,8 @@
 		"freshCopy": "Nouveau texte {platform} rédigé.",
 		"rejectedNote": "Rejeté. Rien ne sera publié.",
 		"couldNotReject": "Impossible de rejeter : {error}",
+		"rejectAgain": "Pour supprimer quand même le clip ici, appuyez de nouveau sur Rejeter.",
+		"rejectedHeld": "Le clip est supprimé ici. Sa publication peut encore partir à l’heure prévue.",
 		"planStillHere": "Votre plan « {title} » est toujours là depuis la dernière fois. Modifiez-le ou appuyez sur Créer.",
 		"muteReplies": "Couper les réponses vocales",
 		"speakReplies": "Lire les réponses à voix haute",

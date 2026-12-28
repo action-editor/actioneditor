@@ -3,6 +3,7 @@
  * editor_generate_image URLs onto plannedSlides / MEDIA after the job lands.
  */
 
+import { mayEditPipeline } from "@/lib/pipeline/access";
 import type { SupabaseService } from "@/lib/mcp/types";
 import type { TemplateGroup } from "@/lib/bulk-generate/types";
 import { normalizeBulkGenerate } from "@/lib/bulk-generate/types";
@@ -206,6 +207,7 @@ export async function applyStillsFromJob(opts: {
 		typeof opts.args.groupId === "string" ? opts.args.groupId : "";
 	const url = imageUrlFromJobResult(opts.result);
 	if (!pipelineId || !groupId || !url) return { applied: false };
+	if (!(await mayEditPipeline(opts.supabase, pipelineId, opts.userId))) return { applied: false };
 	const slideIndex =
 		typeof opts.args.slideIndex === "number" && Number.isFinite(opts.args.slideIndex)
 			? opts.args.slideIndex

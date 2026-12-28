@@ -90,10 +90,12 @@ export function shouldAutoApproveItem(opts: {
 	hasAutoPostDestination?: boolean;
 	/** Its text was written with too little to go on (lib/posting/copy.ts copyIsWeak): a person reads it first. */
 	weakCopy?: boolean;
+	/** Its video goes on where its footage was over (lib/render/gate.ts footageGapsFromSocialMeta): a person looks at it first. */
+	missesFootage?: boolean;
 }): boolean {
 	if (!opts.autoApprove || opts.publish === "review") return false;
 	if (opts.hasAutoPostDestination === false) return false;
-	if (opts.weakCopy) return false;
+	if (opts.weakCopy || opts.missesFootage) return false;
 	if (opts.status !== "reviewing") return false;
 	return opts.hasCopy && opts.qcPass;
 }

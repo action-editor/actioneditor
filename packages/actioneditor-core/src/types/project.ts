@@ -215,6 +215,8 @@ export interface MediaMetadata {
   readonly duration: number; // In seconds
   readonly width: number; // For video/image
   readonly height: number; // For video/image
+  /** The size is the canvas's, standing in for a saved video's own until its file is read. */
+  readonly sizeAssumed?: boolean;
   readonly frameRate: number; // For video
   readonly codec: string;
   readonly sampleRate: number; // For audio

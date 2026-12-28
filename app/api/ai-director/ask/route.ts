@@ -2,7 +2,7 @@ import type { AppRequest } from "@/src/web/http";
 import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { chooseDirectorQuestionBox, directorAskTarget } from "@/lib/fleet/scheduler";
-import { loadMachines, loadOccupancy } from "@/lib/fleet/registry";
+import { loadMachinesFor, loadOccupancy } from "@/lib/fleet/registry";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { featureAllowed } from "@/lib/plan/entitlements-read";
 import { directorTrialCharges, directorTrialOf, type TrialBucket } from "@/lib/job/requirements";
@@ -119,7 +119,7 @@ export async function POST(request: AppRequest) {
 	}
 	const supabase = getServiceSupabase();
 	const now = Date.now();
-	const machines = await loadMachines(supabase);
+	const machines = await loadMachinesFor(supabase, id);
 	const target = directorAskTarget(machines, now);
 	if (target === "none") return Response.json({ fallback: "qwen9b" });
 	// The cloud director is paid; the tab's own Qwen 3.5 9B is free. A Free

@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { ClipTranscriptEditor, type ClipWord } from "./clip-transcript-editor";
 import { useProjectStore } from "@/packages/actioneditor-editor/stores/project-store";
 import { ContentWritingModelPicker } from "@/packages/actioneditor-editor/editor/ContentWritingModelPicker";
+import { FootageGapNotice } from "@/packages/actioneditor-editor/editor/generate/FootageGapNotice";
 import { platformAccent, platformTint } from "@/packages/actioneditor-editor/editor/platform-brand-colors";
 import {
 	type CopyLayer,
@@ -26,6 +27,7 @@ import {
 	resolveCopy,
 	setLayer,
 	setPlatformSettings,
+	settingsToPost,
 	staleAgainstGeneral,
 	suggestPlatformSettings,
 	toTagList,
@@ -34,6 +36,8 @@ import { accountPublishSettings, type PublishSettings } from "@/lib/posting/pipe
 import { platformInfo } from "@/lib/posting/platforms";
 import { postKindOf } from "@/lib/posting/post-kind";
 import { cannotScheduleAmong } from "@/lib/posting/can-schedule";
+import { type PipelineWriting, writingShared } from "@/lib/social/pipeline-writing";
+import { footageGapsFromSocialMeta } from "@/lib/render/gate";
 import { groundingForReviewClip } from "@/lib/social/review-grounding";
 
 /** Read-only AI conversation viewer (lazy — only loads when opened). */
@@ -197,6 +201,8 @@ interface ReviewCardProps {
 	publishSettings?: PublishSettings | null;
 	/** Required-text rules — used to warn (non-blocking) when required text is edited out. */
 	requiredTextRules?: RequiredTextRuleLite[];
+	/** How the post's pipeline has its texts written: what the Regenerate buttons ask with. */
+	writing?: PipelineWriting;
 	/** Hide the "Edit Video" link — e.g. when embedded in the editor, which provides its own Edit button. */
 	hideEditVideoLink?: boolean;
 }
@@ -573,7 +579,7 @@ function GoogleBizPreview({ content, mediaUrl, accountName, settings, videoAspec
 	settings: Record<string, unknown>; videoAspectRatio?: string;
 }) {
 	const t = useTranslations("pipelinePublish.reviewCard");
-	const eventType = (settings.gmbEventType as string) || "STANDARD";
+	const eventType = (settings.gmbEventType as string) || (settings.topicType as string) || "STANDARD";
 	const title = (settings.title as string) || (settings.offerTitle as string) || "";
 	const actionType = (settings.actionType as string) || "";
 	return (
@@ -682,27 +688,35 @@ function ToggleField({ label, value, onChange }: { label: string; value: boolean
 	);
 }
 
-function FacebookFields({ settings, onChange }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void }) {
+/** Feed post, story or reel (Facebook and Instagram). Only a video can be a reel. */
+function PostTypeField({ value, onChange, isVideo }: { value: string; onChange: (v: string) => void; isVideo: boolean }) {
 	const t = useTranslations("pipelinePublish.reviewCard");
 	return (
+		<FieldRow label={t("fields.postType")}>
+			<SelectField value={value} onChange={onChange}
+				options={[
+					{ value: "post", label: t("fields.feedPost") },
+					{ value: "story", label: t("fields.story") },
+					...(isVideo ? [{ value: "reel", label: t("fields.reel") }] : []),
+				]} />
+		</FieldRow>
+	);
+}
+
+function FacebookFields({ settings, onChange, isVideo }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void; isVideo: boolean }) {
+	return (
 		<div className="space-y-3">
-			<FieldRow label={t("fields.postType")}>
-				<SelectField value={(settings.type as string) || "reel"} onChange={(v) => onChange("type", v)}
-					options={[{ value: "post", label: t("fields.feedPost") }, { value: "story", label: t("fields.story") }, { value: "reel", label: t("fields.reel") }]} />
-			</FieldRow>
+			<PostTypeField value={settings.type as string} onChange={(v) => onChange("type", v)} isVideo={isVideo} />
 		</div>
 	);
 }
 
-function InstagramFields({ settings, onChange }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void }) {
+function InstagramFields({ settings, onChange, isVideo }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void; isVideo: boolean }) {
 	const t = useTranslations("pipelinePublish.reviewCard");
 	return (
 		<div className="space-y-3">
-			<FieldRow label={t("fields.postType")}>
-				<SelectField value={(settings.type as string) || "reel"} onChange={(v) => onChange("type", v)}
-					options={[{ value: "post", label: t("fields.feedPost") }, { value: "story", label: t("fields.story") }, { value: "reel", label: t("fields.reel") }]} />
-			</FieldRow>
-			{((settings.type as string) === "reel" || !(settings.type)) && (
+			<PostTypeField value={settings.type as string} onChange={(v) => onChange("type", v)} isVideo={isVideo} />
+			{(settings.type as string) === "reel" && (
 				<ToggleField label={t("fields.showOnFeed")} value={(settings.showOnFeed as boolean) ?? true} onChange={(v) => onChange("showOnFeed", v)} />
 			)}
 			{(settings.type as string) === "story" && (
@@ -878,7 +892,7 @@ function PinterestFields({ settings, onChange, onTitleBlur }: { settings: Record
 
 function GoogleBizFields({ settings, onChange, onTitleBlur }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void; onTitleBlur?: () => void }) {
 	const t = useTranslations("pipelinePublish.reviewCard");
-	const eventType = (settings.gmbEventType as string) || "STANDARD";
+	const eventType = (settings.gmbEventType as string) || (settings.topicType as string) || "STANDARD";
 	return (
 		<div className="space-y-3">
 			<FieldRow label={t("fields.postType")}>
@@ -918,17 +932,18 @@ function GoogleBizFields({ settings, onChange, onTitleBlur }: { settings: Record
 	);
 }
 
-function PlatformFieldsRouter({ platform, settings, onChange, onTitleBlur, onRegenerateField, regeneratingField }: {
+function PlatformFieldsRouter({ platform, settings, isVideo, onChange, onTitleBlur, onRegenerateField, regeneratingField }: {
 	platform: Platform;
 	settings: Record<string, unknown>;
+	isVideo: boolean;
 	onChange: (key: string, value: unknown) => void;
 	onTitleBlur?: () => void;
 	onRegenerateField?: (field: string) => void;
 	regeneratingField?: string | null;
 }) {
 	switch (platform) {
-		case "facebook": return <FacebookFields settings={settings} onChange={onChange} />;
-		case "instagram": return <InstagramFields settings={settings} onChange={onChange} />;
+		case "facebook": return <FacebookFields settings={settings} onChange={onChange} isVideo={isVideo} />;
+		case "instagram": return <InstagramFields settings={settings} onChange={onChange} isVideo={isVideo} />;
 		case "youtube": return <YouTubeFields settings={settings} onChange={onChange} onTitleBlur={onTitleBlur} onRegenerateField={onRegenerateField} regeneratingField={regeneratingField} />;
 		case "tiktok": return <TikTokFields settings={settings} onChange={onChange} />;
 		case "linkedin": return <LinkedInFields settings={settings} onChange={onChange} />;
@@ -959,6 +974,7 @@ export default function ReviewCard({
 	defaultPublishingProfiles,
 	publishSettings,
 	requiredTextRules,
+	writing,
 	hideEditVideoLink,
 }: ReviewCardProps) {
 	const t = useTranslations("pipelinePublish.reviewCard");
@@ -1039,6 +1055,8 @@ export default function ReviewCard({
 	// Client export capabilities — regeneration re-exports via WebCodecs.
 	const exportCaps = useExportCapabilities();
 	const socialMeta = (post._queueItem?.social_meta ?? {}) as Record<string, unknown>;
+	const postKind = postKindOf({ source_video_url: post.mediaUrl, social_meta: socialMeta });
+	const footageGaps = footageGapsFromSocialMeta(socialMeta);
 	const submissionNotes = (
 		Array.isArray(socialMeta.submissionChecklist) ? socialMeta.submissionChecklist : []
 	).filter((line): line is string => typeof line === "string" && line.trim().length > 0);
@@ -1188,14 +1206,14 @@ export default function ReviewCard({
 	const getAccountContent = useCallback((accountId: string): AccountContent => {
 		const platform = socialAccounts.find((a) => a.id === accountId)?.platform ?? "";
 		const r = resolveCopy(copy, platform, accountId, accountPublishSettings(publishSettings, platform, accountId));
-		const settings = { ...getDefaultSettings(platform), ...r.settings };
+		const settings = settingsToPost(platform, r.settings, postKind);
 		const title = r.title || (settings.title as string) || "";
 		return {
 			content: r.caption,
 			hashtags: r.hashtags.map((tag) => `#${tag}`).join(" "),
 			settings: { ...settings, title },
 		};
-	}, [copy, socialAccounts, publishSettings]);
+	}, [copy, socialAccounts, publishSettings, postKind]);
 
 	/** The layer the editor writes, for the active account. */
 	const scopeTarget = useMemo<CopyTarget>(() => {
@@ -1407,19 +1425,25 @@ export default function ReviewCard({
 	const regenerateFrom = async () => {
 		setRegenerateNote(null);
 		const item = post._queueItem ?? {};
-		const grounding = await groundingForReviewClip(item);
+		const grounding = await groundingForReviewClip(item, writing?.agentCta?.line);
 		const transcript = grounding.text || activeContent.content || post.content || "";
 		if (!transcript.trim()) {
 			setRegenerateNote(t("nothingToWriteFrom"));
 			return null;
 		}
+		// General is posted by every account that has no text of its own, whichever tab is open.
+		const alsoOn = scopeTarget.layer === "general" ? selectedAccounts.filter((a) => resolveCopy(copy, a.platform, a.id).source === "general") : [];
 		return {
+			...(writing && writingShared(writing, [activePlatform, ...alsoOn.map((a) => a.platform)])),
 			transcript,
 			...(grounding.text ? { grounding } : {}),
 			durationSec: Math.max(0, (Number(item.end_sec) || 0) - (Number(item.start_sec) || 0)) || 60,
 			clipTitle: post.title,
 		};
 	};
+
+	/** The account whose own tone and required text count: only when the text is written for that account alone. */
+	const regenerateFor = scopeTarget.layer === "account" ? scopeTarget.accountId : undefined;
 
 	const handleRegeneratePlatformCopy = async () => {
 		if (!activeAccount) return;
@@ -1428,7 +1452,7 @@ export default function ReviewCard({
 			const from = await regenerateFrom();
 			if (!from) return;
 			const { regeneratePlatformMeta } = await import("@/lib/social/meta-llm");
-			const result = await regeneratePlatformMeta(from, activePlatform);
+			const result = await regeneratePlatformMeta(from, activePlatform, regenerateFor);
 			if (result) {
 				const { meta, settings } = result;
 				const platformSettings = settings[activePlatform as keyof typeof settings] as Record<string, unknown> | undefined;
@@ -1457,7 +1481,7 @@ export default function ReviewCard({
 			const from = await regenerateFrom();
 			if (!from) return;
 			const { regenerateField } = await import("@/lib/social/meta-llm");
-			const value = await regenerateField(from, activePlatform, field);
+			const value = await regenerateField(from, activePlatform, field, regenerateFor);
 			if (value) {
 				if (field === "description") updateText("caption", value, "ai");
 				else if (field === "tags") updateText("hashtags", value, "ai");
@@ -1577,12 +1601,18 @@ export default function ReviewCard({
 				</div>
 			</div>
 
+			{footageGaps.length > 0 && (
+				<div className="px-3 pt-2">
+					<FootageGapNotice gaps={footageGaps} size="text-11px" />
+				</div>
+			)}
+
 			{/* ── Content Area ── */}
 			{activeAccount ? (
 				<div className="flex-1 overflow-y-auto">
 					{/* Platform Preview */}
 					<div className="p-3">
-						<PreviewIsImageContext.Provider value={postKindOf({ source_video_url: post.mediaUrl, social_meta: socialMeta }) === "image"}>
+						<PreviewIsImageContext.Provider value={postKind === "image"}>
 							<PlatformPreviewRouter
 								platform={activePlatform}
 								content={activeContent.content}
@@ -1904,6 +1934,7 @@ export default function ReviewCard({
 						</p>
 						<PlatformFieldsRouter
 							platform={activePlatform}
+							isVideo={postKind === "video"}
 							settings={{
 								...activeContent.settings,
 								title: titleDraft?.text ?? (scope === "general" ? activeContent.settings.title : (scopeText.title ?? activeContent.settings.title)),
@@ -2112,21 +2143,4 @@ export default function ReviewCard({
 			) : null}
 		</div>
 	);
-}
-
-/* ================================================================== */
-/*  Default platform settings                                          */
-/* ================================================================== */
-
-function getDefaultSettings(platform?: string): Record<string, unknown> {
-	switch (platform) {
-		case "facebook": return { type: "reel" };
-		case "instagram": return { type: "reel", showOnFeed: true };
-		case "youtube": return { title: "", type: "video", privacyLevel: "public" };
-		case "tiktok": return { privacyLevel: "PUBLIC_TO_EVERYONE", enableComment: true, enableDuet: true, enableStitch: true };
-		case "linkedin": return { postAsPdf: false };
-		case "pinterest": return { title: "", link: "" };
-		case "google_business": return { gmbEventType: "STANDARD", actionType: "none" };
-		default: return {};
-	}
 }
