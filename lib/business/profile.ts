@@ -42,6 +42,9 @@ export interface IndustryAccount {
 	sourceUrl: string;
 	/** The city or other place it is in, when known. */
 	area: string;
+	/** What it does well in its videos or posts, and the day of the newest one seen (YYYY-MM-DD); empty when the search did not show it. */
+	style: string;
+	lastPostOn: string;
 }
 
 /** Everywhere: the area an international search is kept under. */
@@ -95,3 +98,6 @@ export function areasOf(places: readonly Option[]): Option[] {
 	}
 	return [...[...out].map(([id, label]) => ({ id, label })), { id: WORLD, label: "" }];
 }
+
+/** The area a person's accounts are looked for in first. */
+export const mainArea = (profile: Pick<BusinessProfile, "reach" | "places">): string => (profile.reach === "international" ? WORLD : areasOf(profile.places)[0].id);

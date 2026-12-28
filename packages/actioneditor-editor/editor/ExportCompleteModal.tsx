@@ -21,7 +21,9 @@ import { shownWordsGrounding } from "@/lib/pipeline/agent/silent-copy";
 import { withAiCopy } from "@/lib/posting/copy";
 import { chooseCopyGrounding } from "@/lib/social/copy-text";
 import type { PlatformMeta } from "@/lib/social/meta-llm";
-import { type PipelineWriting, pipelineWriting } from "@/lib/social/pipeline-writing";
+import { planLineFor } from "@/lib/business/client";
+import { planPostsLine } from "@/lib/business/plan";
+import { brandWithPlan, type PipelineWriting, pipelineWriting } from "@/lib/social/pipeline-writing";
 import { saveBlobToComputer } from "../services/save-to-computer";
 import { MachineSaveButtons } from "./MachineSaveButtons";
 import { PluginSendButtons } from "./PluginSendButtons";
@@ -429,6 +431,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
           const config = configs?.find((c) => c.id === selectedPipelineId);
           const gs = (config?.generation_settings ?? {}) as Record<string, unknown>;
           writing = pipelineWriting(gs);
+          writing.brandCopy = await brandWithPlan(writing.brandCopy, gs, (id) => planLineFor(id, planPostsLine));
           const profiles = gs.publishingProfiles as
             | Array<{ scope?: string; platform?: string }>
             | undefined;

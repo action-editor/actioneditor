@@ -153,6 +153,8 @@ import { useVoicesStore } from "../stores/voices-store";
 import { AvatarLookCalendar } from "./AvatarLookCalendar";
 import { registerAssignSavedTemplateListener } from "./assign-saved-template-pipeline";
 import { BulkGenerateSection } from "./BulkGenerateSection";
+import { useInspirationStore } from "../stores/inspiration-store";
+import { getEditorHost } from "@/packages/editor-host";
 import { GenerateImageButton } from "./GenerateImageButton";
 import { GenerateVideoButton } from "./GenerateVideoButton";
 import {
@@ -4158,6 +4160,7 @@ const ClipIdeasGenerateSection: React.FC<{
 	onBulkGenerateChange,
 }) => {
 	const tc = useTranslations("pipelineGenerate.clipIdeas");
+	const openResearch = useInspirationStore((s) => s.open);
 	const status = state?.llmStatus ?? "unloaded";
 	const isReady = status === "ready";
 	const isLoading = status === "loading";
@@ -4191,6 +4194,8 @@ const ClipIdeasGenerateSection: React.FC<{
 	// ideas written by the model; transcribed footage goes to the clip-ideas
 	// panel's own in-browser pass.
 	const guest = useUIStore((s) => s.sessionMode === "guest");
+	// Content Ideas are kept on the account.
+	const contentIdeas = !guest && getEditorHost().libraries.account;
 	const runsHere = guest || isLocalPipelineId(pipelineId);
 	const canRunHere = footageFiles.length > 0 || documentFiles.length > 0;
 	const [hereIdeas, setHereIdeas] = useState<LocalDocIdea[]>([]);
@@ -4786,6 +4791,15 @@ const ClipIdeasGenerateSection: React.FC<{
 									);
 								}}
 							/>
+						) : null}
+						{contentIdeas ? (
+							<button
+								type="button"
+								onClick={() => openResearch({ ideas: true })}
+								className="w-full py-2 rounded-lg text-1 font-semibold border border-border text-text-primary hover:bg-background-elevated"
+							>
+								{tc("contentIdeas")}
+							</button>
 						) : null}
 						{runsHere && canRunHere && (
 							<p className="text-10px text-text-muted text-center leading-relaxed">

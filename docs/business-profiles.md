@@ -10,16 +10,50 @@ A person's **business profile** (`business_profiles`) is their website, industri
 |---|---|---|
 | A new person's industry and area | they said yes to the newsletter, and gave a website or social accounts | 3 in 30 days for one account |
 | Top accounts in an industry | someone presses the button in Research and nothing is kept there or nearby | 10 in 30 days for one account |
+| Content Ideas | someone who said yes to the newsletter presses Get ideas in Research → Content Ideas | 5 in 30 days for one account |
 
-Both count towards one monthly limit for the site. Every question is a `provider_usage` row (`billed_to` = `site_key`) written before it is asked, so a failed one counts.
+All count towards one monthly limit for the site. Every question is a `provider_usage` row (`billed_to` = `site_key`) written before it is asked, so a failed one counts.
 
-Claude reads the web itself (`integrations/anthropic/web-research.ts`); this site's server fetches no page. Only public addresses are sent: the website and profile addresses, never a name, an email or an id.
+Claude reads the web itself (`integrations/anthropic/web-research.ts`); this site's server fetches no page. Only public addresses are sent: the website and profile addresses, never a name, an email or an id. Content Ideas also sends the industry, places and goals the person picked, and the texts and addresses of the posts that did best.
 
 ## Kept once, used for everyone
 
 `industry_accounts` holds public accounts a web search found, each with its industries, the area it is in and the page it was found on. An account is kept only if that page was among the results Claude was given. Nothing in it comes from this site's own people. `industry_searches` records which industry and area were searched, so nobody pays for the same one twice.
 
 A city stands for every city within 0.25 degrees of latitude and longitude, or 0.5 when that finds nothing. A new search covers the city and the two or three largest near it: by population from `places`, or Claude's own pick where the file has none (the United States).
+
+## Content Ideas
+
+Research → Content Ideas, which the button of that name on a pipeline's Generate tab opens too. Nothing on it refreshes by itself.
+
+**What works for you, what works in your market** (`lib/business/post-numbers.ts`, `GET`/`POST /api/research/posts`). Read when the person presses the button:
+
+| Whose posts | Read through | Numbers |
+|---|---|---|
+| Their accounts on HighLevel | `Publisher.posts` of the plugin, on their HighLevel link | likes, comments, shares; HighLevel gives no views |
+| Their accounts on Upload-Post | the same, on their key | views too |
+| Their other accounts | Apify, on their own key: Instagram, TikTok, YouTube, Facebook | views where the platform shows them |
+| Accounts in their industry | Apify, on the key of whoever presses the button | the same |
+| Any account none of these gave a number for | pages Claude was given while it found the industry's accounts or wrote the ideas (`webPosts` in `answers.ts`) | what the page states |
+
+Numbers from the web (`via` is `web`) are a fallback: they are kept only with a page Claude was given, shown with that page and as possibly out of date, never compared with a usual, and gone from view once a service has numbers for that account. The code checks that Claude was given the page, not that the page says the number.
+
+A post is ranked against what its own account usually gets (the median of its last six months), by views where the account's posts have them, else by likes, comments and shares together. An account needs four posts to have a usual. `own_posts` is private to the person. `industry_posts` is shared by the industry, does not say who asked, and is not paid for again within a week.
+
+**The ideas** are a plan (`lib/business/plan.ts` is its shape, `plan-store.ts` makes it), kept as rows so they can be searched, sorted and filtered:
+
+| Table | Holds |
+|---|---|
+| `content_plans` | one row for a person: the summary, who the videos are for, when it was made |
+| `content_ideas` | each idea, with its format, platform, reason, source, vote and when they started it; kept when a new plan is made |
+| `content_reviews`, `content_watch`, `content_rules` | what to fix on their pages, accounts to watch, rules to film by; replaced by a new plan |
+| `industry_findings` | what pages say works in an industry and area; shared, found together with its accounts |
+
+- **Private.** Nobody else can read a person's rows and nothing in them goes to the shared tables.
+- **Votes.** The next plan is told what they liked, what they turned down and what not to repeat. An idea they turned down no longer steers anything.
+- **Checked.** A page is reviewed only if Claude was given it or a search result about it; otherwise it says it could not be read. A rule is kept only with a source Claude was given. An idea may have none, and then shows no source.
+- **Every AI of theirs reads the same.** `content_plan_get` gives it to the Director and to an AI app connected to their account, with filters for the ideas.
+- **Clip ideas and post texts** use it on a pipeline whose "Steer with a list" is set to Content Ideas (`agent.steerList` holds `content-plan:<user id>`), and only when its owner runs that pipeline. Other pipelines do not: they may be for another business.
 
 ## Lists
 

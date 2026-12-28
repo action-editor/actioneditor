@@ -22,7 +22,8 @@
 		"tabs": {
 			"following": "Following",
 			"saved": "Saved",
-			"industry": "My industry"
+			"industry": "My industry",
+			"plan": "Content Ideas"
 		},
 		"close": "Close"
 	},
@@ -188,6 +189,9 @@
 		"purposePlaceholder": "e.g. hooks I want to copy",
 		"keptHere": "Saved with the list. It steers Clip Ideas.",
 		"notePlaceholder": "What do you like about it?",
-		"noteLabel": "What you like about this video"
+		"noteLabel": "What you like about this video",
+		"plan": "Content Ideas",
+		"planOther": "Someone else's Content Ideas",
+		"planApplies": "Used when its owner finds clip ideas or writes posts for this pipeline."
 	}
 }

@@ -1,6 +1,10 @@
 "use client";
 
 import type { IndustryAccount } from "@/lib/business/profile";
+import { loadPlan } from "@/lib/business/client";
+import type { PlanState } from "@/lib/business/plan";
+import { writeInHelp } from "@/lib/help/panel-queue";
+import { ContentPlanTab } from "./ContentPlanTab";
 import { IndustryTab } from "./IndustryTab";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -110,7 +114,7 @@ export function InspirationPanel({
 	const store: ResearchStore = onDevice ? deviceResearchStore : accountResearchStore;
 	const t = useTranslations("research");
 
-	const [tab, setTab] = useState<"following" | "industry" | "saved">("following");
+	const [tab, setTab] = useState<"following" | "industry" | "plan" | "saved">("following");
 	const [libraries, setLibraries] = useState<LibraryRow[]>([]);
 	const [openLibraryId, setOpenLibraryId] = useState<string | null>(null);
 	const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([]);
@@ -133,6 +137,18 @@ export function InspirationPanel({
 	const [addAccountForId, setAddAccountForId] = useState<string | null>(null);
 	const [addAccountPaste, setAddAccountPaste] = useState("");
 	const [addingToListId, setAddingToListId] = useState<string | null>(null);
+
+	// Content Ideas: the person's content plan and the posts that did well.
+	const [plan, setPlan] = useState<PlanState | null>(null);
+	const hasPlan = plan !== null;
+	const wantsIdeas = useInspirationStore((s) => s.ideas);
+	useEffect(() => {
+		if (isOpen && wantsIdeas && !onDevice) setTab("plan");
+	}, [isOpen, wantsIdeas, onDevice]);
+	useEffect(() => {
+		// Read again on each tab: the industry or website may just have been filled in.
+		if (isOpen && !onDevice && tab !== "saved") void loadPlan().then(setPlan, () => undefined);
+	}, [isOpen, onDevice, tab]);
 
 	const loadLibraries = useCallback(async () => {
 		try {
@@ -443,7 +459,7 @@ export function InspirationPanel({
 								})}
 							</div>
 						</div>
-						<div className="flex items-center gap-1.5">
+						<div className="flex flex-wrap items-center gap-1.5">
 							<button
 								type="button"
 								aria-pressed={tab === "following"}
@@ -463,6 +479,16 @@ export function InspirationPanel({
 									{t("panel.tabs.industry")}
 								</button>
 							)}
+							{!store.onDevice && hasPlan ? (
+								<button
+									type="button"
+									aria-pressed={tab === "plan"}
+									className={`text-1 px-3 py-1.5 rounded-lg font-medium ${tab === "plan" ? "bg-primary text-primary-foreground" : "text-text-secondary hover:bg-background-elevated"}`}
+									onClick={() => setTab("plan")}
+								>
+									{t("panel.tabs.plan")}
+								</button>
+							) : null}
 							<button
 								type="button"
 								aria-pressed={tab === "saved"}
@@ -628,6 +654,19 @@ export function InspirationPanel({
 					)}
 
 					{tab === "industry" && !store.onDevice ? <IndustryTab onFollow={followFound} /> : null}
+
+					{tab === "plan" && !store.onDevice && plan ? (
+						<ContentPlanTab
+							state={plan}
+							onState={setPlan}
+							onFollow={followFound}
+							onIndustry={() => setTab("industry")}
+							onStart={(request) => {
+								handleClose();
+								writeInHelp(request);
+							}}
+						/>
+					) : null}
 
 					{tab === "saved" && (
 						<div className="flex-1 overflow-hidden flex min-h-ui-360">

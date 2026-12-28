@@ -7,6 +7,9 @@ import GuestWelcome from "../../components/guest-editor/guest-welcome";
 import messages from "../../lib/i18n/messages/en";
 import { GoalsSetting } from "../../packages/actioneditor-editor/editor/GoalsPicker";
 import { SocialAccountsPanel } from "../../packages/actioneditor-editor/editor/SocialAccountsPanel";
+import { loadPlan } from "../../lib/business/client";
+import type { PlanState } from "../../lib/business/plan";
+import { ContentPlanTab } from "../../packages/actioneditor-editor/editor/ContentPlanTab";
 import { IndustryTab } from "../../packages/actioneditor-editor/editor/IndustryTab";
 import { SiteAiSection } from "../../src/screens/admin-site-ai";
 import { OnboardingDialog } from "../../packages/actioneditor-editor/editor/OnboardingDialog";
@@ -74,8 +77,18 @@ function mountAccounts(theme: "light" | "dark"): void {
 	);
 }
 
-/** Research's My industry, or /admin's Site AI. */
-function mountPage(theme: "light" | "dark", page: "industry" | "site-ai"): void {
+const follow = async (a: { handle: string }) => void fetch(`/api/followed/${a.handle}`, { method: "POST" });
+
+/** Research's Content Ideas, with its state read as the Research panel does. */
+function PlanPage(): React.ReactElement | null {
+	const [state, setState] = React.useState<PlanState | null>(null);
+	const [request, setRequest] = React.useState("");
+	React.useEffect(() => void loadPlan().then(setState), []);
+	return state && React.createElement(React.Fragment, null, React.createElement(ContentPlanTab, { state, onState: setState, onFollow: follow, onStart: setRequest, onIndustry: () => setRequest("industry") }), React.createElement("output", null, request));
+}
+
+/** Research's My industry or Content Ideas, or /admin's Site AI. */
+function mountPage(theme: "light" | "dark", page: "industry" | "plan" | "site-ai"): void {
 	document.documentElement.lang = "en";
 	document.documentElement.classList.add(theme);
 	document.documentElement.style.colorScheme = theme;
@@ -86,7 +99,7 @@ function mountPage(theme: "light" | "dark", page: "industry" | "site-ai"): void 
 		React.createElement(
 			IntlProvider,
 			{ locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>,
-			page === "industry" ? React.createElement(IndustryTab, { onFollow: async (a) => void fetch(`/api/followed/${a.handle}`, { method: "POST" }) }) : React.createElement(SiteAiSection),
+			page === "industry" ? React.createElement(IndustryTab, { onFollow: follow }) : page === "plan" ? React.createElement(PlanPage) : React.createElement(SiteAiSection),
 		),
 	);
 }

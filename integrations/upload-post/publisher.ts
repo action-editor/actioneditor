@@ -15,6 +15,7 @@
 import type { Publisher, PublisherContext, PublishOutcome, Receipt } from "@/lib/posting/types";
 import { isTimeout, storedApiKey, uploadPostCall } from "./api";
 import { uploadPostConnect } from "./connect";
+import { readUploadPostPosts } from "./posts";
 import {
 	toUploadPostFields,
 	UPLOAD_POST_SUPPORT,
@@ -156,5 +157,10 @@ export const uploadPostPublisher: Publisher = {
 		} catch (err) {
 			return { state: "unknown", message: err instanceof Error ? err.message : "Upload-Post could not be reached." };
 		}
+	},
+	async posts(account, limit, ctx) {
+		const apiKey = await keyFor(ctx, account.connectionId);
+		if (!apiKey) throw new Error("no Upload-Post key");
+		return readUploadPostPosts(apiKey, uploadPostProfileOf(account), account.platform, limit, ctx.fetch);
 	},
 };

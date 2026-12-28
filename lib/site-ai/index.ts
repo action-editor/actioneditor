@@ -22,6 +22,7 @@ const DAY = 86_400_000;
 export const SITE_AI_USES = {
 	business_profile: { column: "profiles_on", perAccount: 3 },
 	industry_accounts: { column: "accounts_on", perAccount: 10 },
+	content_plan: { column: "plans_on", perAccount: 5 },
 } as const;
 export type SiteAiUse = keyof typeof SITE_AI_USES;
 
@@ -31,6 +32,7 @@ interface Row {
 	model: string | null;
 	profiles_on: boolean;
 	accounts_on: boolean;
+	plans_on: boolean;
 	monthly_limit: number;
 }
 
@@ -45,7 +47,7 @@ export class SiteAiError extends Error {
 }
 
 async function load(db: SupabaseClient): Promise<Row | null> {
-	const { data, error } = await db.from(TABLE).select("sealed_key, key_hint, model, profiles_on, accounts_on, monthly_limit").eq("id", true).maybeSingle<Row>();
+	const { data, error } = await db.from(TABLE).select("sealed_key, key_hint, model, profiles_on, accounts_on, plans_on, monthly_limit").eq("id", true).maybeSingle<Row>();
 	if (error) throw new Error(error.message);
 	return data;
 }
@@ -105,6 +107,7 @@ export interface SiteAiSettings {
 	models: Array<{ id: string; label: string }>;
 	profilesOn: boolean;
 	accountsOn: boolean;
+	plansOn: boolean;
 	monthlyLimit: number;
 	usedThisMonth: number;
 	inputTokens: number;
@@ -130,6 +133,7 @@ export async function siteAiSettings(db: SupabaseClient): Promise<SiteAiSettings
 		models: models.map(({ id, label }) => ({ id, label })),
 		profilesOn: row?.profiles_on ?? false,
 		accountsOn: row?.accounts_on ?? false,
+		plansOn: row?.plans_on ?? false,
 		monthlyLimit: row?.monthly_limit ?? 200,
 		usedThisMonth: await countSince(db, monthStart()),
 		inputTokens: sum((r) => r.input_units),
@@ -144,13 +148,14 @@ export interface SiteAiChange {
 	model?: string;
 	profilesOn?: boolean;
 	accountsOn?: boolean;
+	plansOn?: boolean;
 	monthlyLimit?: number;
 }
 
 /** Throws `SiteAiError`, or what Anthropic said about the key (`OwnKeyProviderError`). */
 export async function saveSiteAi(db: SupabaseClient, ownerId: string, change: SiteAiChange): Promise<void> {
 	const next: Record<string, unknown> = { id: true, updated_by: ownerId, updated_at: new Date().toISOString() };
-	if (change.key === null) Object.assign(next, { sealed_key: null, key_hint: null, profiles_on: false, accounts_on: false });
+	if (change.key === null) Object.assign(next, { sealed_key: null, key_hint: null, profiles_on: false, accounts_on: false, plans_on: false });
 	else if (change.key !== undefined) {
 		const key = change.key.trim();
 		if (!canSeal()) throw new SiteAiError("This site has no secret to seal a key with (CREDENTIALS_KEY).", 503);
@@ -172,6 +177,7 @@ export async function saveSiteAi(db: SupabaseClient, ownerId: string, change: Si
 	}
 	if (change.profilesOn !== undefined) next.profiles_on = change.profilesOn;
 	if (change.accountsOn !== undefined) next.accounts_on = change.accountsOn;
+	if (change.plansOn !== undefined) next.plans_on = change.plansOn;
 	const { error } = await db.from(TABLE).upsert(next, { onConflict: "id" });
 	if (error) throw new Error(error.message);
 }

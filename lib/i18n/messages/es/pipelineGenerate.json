@@ -481,7 +481,8 @@
 			"selectFirst": "Primero selecciona un archivo de texto, un PDF o un video transcrito en la pestaña Fuentes.",
 			"runsHereArtifact": "Funciona con Claude. Cada sección de un documento se convierte en una idea de presentación, escrita según la intensidad de las afirmaciones, la duración y la llamada a la acción de arriba. Los videos transcritos se convierten en ideas de clips abajo."
 		},
-		"claudeWritesIdeas": "Claude escribe las ideas de clips cuando pulsas Generar ideas ahora."
+		"claudeWritesIdeas": "Claude escribe las ideas de clips cuando pulsas Generar ideas ahora.",
+		"contentIdeas": "Ideas de contenido"
 	},
 	"footageGap": {
 		"line": "Sin material en {spans} s: el clip dura menos que su lugar en la plantilla. Ahí la imagen está vacía o se queda quieta.",

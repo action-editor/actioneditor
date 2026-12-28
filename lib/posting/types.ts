@@ -206,6 +206,19 @@ export interface Receipt {
 
 export type ReceiptStatus = "pending" | "accepted" | "published" | "failed" | "cancelled" | "unknown";
 
+/** A post on a social account, with its numbers. Null is one the service does not give. */
+export interface AccountPost {
+	/** The platform's id for the post where the service gives it. */
+	postId: string;
+	url: string;
+	text: string;
+	postedAt: string | null;
+	views: number | null;
+	likes: number | null;
+	comments: number | null;
+	shares: number | null;
+}
+
 export type CancelResult = "cancelled" | "already_gone" | "failed";
 
 /** Who a call is for. The user id always comes from a session or a job row, never a request body. */
@@ -414,6 +427,8 @@ export interface Publisher {
 	reschedule?(receipt: Receipt, scheduledFor: string, ctx: PublisherContext): Promise<PublishOutcome>;
 	cancel(receipt: Receipt, ctx: PublisherContext): Promise<CancelResult>;
 	status?(receipt: Receipt, ctx: PublisherContext): Promise<PublishOutcome>;
+	/** The account's newest published posts with their numbers, at most `limit`. Throws when they cannot be read. Absent: this service gives none. */
+	posts?(account: PublishAccount, limit: number, ctx: PublisherContext): Promise<AccountPost[]>;
 }
 
 /** Pure: whether a post can be given a later time at this publisher (see PublisherScheduling.supported). */

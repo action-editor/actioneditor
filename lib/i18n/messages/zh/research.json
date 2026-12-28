@@ -22,7 +22,8 @@
 		"tabs": {
 			"following": "关注",
 			"saved": "已保存",
-			"industry": "我的行业"
+			"industry": "我的行业",
+			"plan": "内容创意"
 		},
 		"close": "关闭"
 	},
@@ -188,6 +189,9 @@
 		"purposePlaceholder": "例如：想借鉴的开头",
 		"keptHere": "随列表一起保存，用来引导片段创意。",
 		"notePlaceholder": "你喜欢这个视频的哪一点？",
-		"noteLabel": "你喜欢这个视频的地方"
+		"noteLabel": "你喜欢这个视频的地方",
+		"plan": "内容创意",
+		"planOther": "他人的内容创意",
+		"planApplies": "当其所有者为此流水线查找剪辑创意或撰写帖子时使用。"
 	}
 }

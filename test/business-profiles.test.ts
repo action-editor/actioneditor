@@ -171,12 +171,17 @@ test("a new industry joins the list only as a short plain name", async () => {
 
 const listed = (over = {}) => ({ name: "NYC Homes", profile_url: "https://www.instagram.com/nychomes", about: "Tours", source_url: "https://list.example/top/", city: "New York", state: "New York", country: "United States", ...over });
 
+const post = (handle: string) => ({ account: `https://www.instagram.com/${handle}`, url: "", text: `By ${handle}`, posted_on: "2026-12-01", views: "5000", likes: "", comments: "", shares: "", source_url: "https://list.example/top" });
+
 test("accounts are searched once for an area and its neighbours, and kept under their own city", async () => {
 	const db = world();
 	await on(db);
-	replies = [answer({ accounts: [listed(), listed({ profile_url: "https://www.instagram.com/remembered", source_url: "https://never-seen.example" }), listed({ profile_url: "https://evil.example/x" })] }, ["https://list.example/top"])];
+	replies = [answer({ accounts: [listed(), listed({ profile_url: "https://www.instagram.com/remembered", source_url: "https://never-seen.example" }), listed({ profile_url: "https://evil.example/x" })], posts: [post("nychomes"), post("remembered"), post("someone")] }, ["https://list.example/top"])];
 	await findIndustryAccounts(db.client, U, "real-estate", HOBOKEN);
 	assert.deepEqual(db.tables.industry_accounts.map((a) => [a.handle, a.areas]), [["nychomes", [MANHATTAN]]]);
+	// Numbers a page gave are kept for the accounts that were, and do not say who asked.
+	assert.deepEqual(db.tables.industry_posts.map((p) => [p.account_id, p.views, p.via]), [[db.tables.industry_accounts[0].id, 5000, "web"]]);
+	assert.ok(!JSON.stringify(db.tables.industry_posts).includes(U));
 	// No population for the United States: Claude picks the largest cities near it.
 	assert.match(String(sent[0].messages[0].content), /two or three cities with the most people within about 35 miles/);
 	assert.equal((await industryAccounts(db.client, "real-estate", HOBOKEN)).accounts.length, 1);

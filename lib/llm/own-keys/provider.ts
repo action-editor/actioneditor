@@ -99,6 +99,8 @@ export type ProviderRequestOptions = {
 	url: string;
 	init: RequestInit;
 	signal?: AbortSignal;
+	/** For a request that takes longer than most. */
+	timeoutMs?: number;
 	/** The provider's error fields from a failed response's body. */
 	readError(body: unknown): VendorError;
 	/** A provider's own reading of a failure, where its status alone misleads. */
@@ -126,7 +128,7 @@ function fallbackMessage(kind: OwnKeyProviderErrorKind, label: string): string {
  */
 export async function providerRequest(options: ProviderRequestOptions): Promise<unknown> {
 	const { label, key, url, init, signal } = options;
-	const deadline = AbortSignal.timeout(OWN_KEY_TIMEOUT_MS);
+	const deadline = AbortSignal.timeout(options.timeoutMs ?? OWN_KEY_TIMEOUT_MS);
 	const both = signal ? AbortSignal.any([signal, deadline]) : deadline;
 	let status = 0;
 	let raw = "";

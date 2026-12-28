@@ -18,6 +18,8 @@ import {
 	type SteerChoice,
 	type SteerListWhere,
 } from "@/lib/inspiration/clip-steer";
+import { planLineFor } from "@/lib/business/client";
+import { isPlanSteer, planIdeasLine } from "@/lib/business/plan";
 import { normalizePipelineAgent } from "@/lib/pipeline/agent/settings";
 import { accountResearchStore, deviceResearchStore, type ResearchStore } from "./research-store";
 
@@ -118,6 +120,7 @@ export async function writeListItemNote(
 export async function steerLineForChoice(choice: SteerChoice | null | undefined): Promise<string> {
 	const parsed = parseSteerChoice(choice);
 	if (!parsed) return "";
+	if (isPlanSteer(parsed.listId)) return planLineFor(parsed.listId, planIdeasLine);
 	try {
 		return buildSteerLine(await storeFor(parsed.where).openList(parsed.listId));
 	} catch {

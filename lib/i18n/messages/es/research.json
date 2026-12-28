@@ -22,7 +22,8 @@
 		"tabs": {
 			"following": "Siguiendo",
 			"saved": "Guardados",
-			"industry": "Mi sector"
+			"industry": "Mi sector",
+			"plan": "Ideas de contenido"
 		},
 		"close": "Cerrar"
 	},
@@ -188,6 +189,9 @@
 		"purposePlaceholder": "p. ej., ganchos que quiero copiar",
 		"keptHere": "Se guarda con la lista y guía las Ideas de clips.",
 		"notePlaceholder": "¿Qué te gusta de este vídeo?",
-		"noteLabel": "Lo que te gusta de este vídeo"
+		"noteLabel": "Lo que te gusta de este vídeo",
+		"plan": "Ideas de contenido",
+		"planOther": "Ideas de contenido de otra persona",
+		"planApplies": "Se usa cuando su dueño busca ideas de clips o escribe publicaciones para este pipeline."
 	}
 }

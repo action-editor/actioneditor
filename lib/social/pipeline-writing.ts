@@ -7,7 +7,9 @@
  * Pure and client-safe.
  */
 
+import { isPlanSteer } from "@/lib/business/plan";
 import { pipelineRulesFromSettings } from "@/lib/clip/copy-context";
+import { parseSteerChoice } from "@/lib/inspiration/clip-steer";
 import { claimStrengthDirectiveFromAgent } from "@/lib/pipeline/agent/claim-strength";
 import { accountGeneratesCopy, type PublishingPostTarget } from "@/lib/pipeline/agent/posting-accounts";
 import { socialCopyHintsFromAgent } from "@/lib/pipeline/agent/social-copy-context";
@@ -127,6 +129,19 @@ export function pipelineWriting(generationSettings: unknown): PipelineWriting {
 		brandCopy: formatBrandGuideForCopy(parseBrandGuide(gs.brandGuide)) || undefined,
 		claimTone: claimStrengthDirectiveFromAgent(gs.agent) || undefined,
 	};
+}
+
+/** The id of the content plan a pipeline is steered by (lib/business/plan.ts), or null. */
+export function planOf(generationSettings: unknown): string | null {
+	const agent = isObject(generationSettings) ? generationSettings.agent : null;
+	const choice = parseSteerChoice(isObject(agent) ? agent.steerList : null);
+	return choice && isPlanSteer(choice.listId) ? choice.listId : null;
+}
+
+/** The pipeline's brand text with its content plan's: who the posts are for and the rules to keep. `read` gives the plan's line. */
+export async function brandWithPlan(brandCopy: string | undefined, generationSettings: unknown, read: (planId: string) => Promise<string>): Promise<string | undefined> {
+	const id = planOf(generationSettings);
+	return [brandCopy, id ? await read(id) : ""].filter(Boolean).join("\n") || undefined;
 }
 
 /**

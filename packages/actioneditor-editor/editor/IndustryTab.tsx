@@ -4,12 +4,11 @@ import { Button } from "@actioneditor/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { findAccounts, loadAccounts } from "@/lib/business/client";
-import { areasOf, type BusinessState, type IndustryAccount, WORLD } from "@/lib/business/profile";
-import { PROFILE_PLATFORMS } from "@/lib/social/typed-accounts";
+import { areasOf, type BusinessState, type IndustryAccount, mainArea, WORLD } from "@/lib/business/profile";
 import { BusinessProfileForm } from "./BusinessProfile";
+import { IndustryAccountRow } from "./IndustryAccountRow";
 import { WebsiteField, type WebsiteFieldHandle } from "./WebsiteField";
 
-const platformLabel = (id: string) => PROFILE_PLATFORMS.find((p) => p.id === id)?.label ?? id;
 const SELECT = "h-9 min-w-0 max-w-full rounded-md border border-border bg-background px-2 text-2 text-text-primary";
 
 /**
@@ -27,13 +26,12 @@ export function IndustryTab({ onFollow }: { onFollow: (account: IndustryAccount)
 	const [found, setFound] = useState<{ accounts: IndustryAccount[]; searched: boolean } | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
-	const [followed, setFollowed] = useState<ReadonlySet<string>>(new Set());
 
 	const onState = useCallback((next: BusinessState) => {
 		setState(next);
 		const areas = areasOf(next.profile.places);
 		setIndustry((now) => (next.profile.industries.includes(now) ? now : (next.profile.industries[0] ?? "")));
-		setArea((now) => (areas.some((a) => a.id === now) ? now : next.profile.reach === "international" ? WORLD : areas[0].id));
+		setArea((now) => (areas.some((a) => a.id === now) ? now : mainArea(next.profile)));
 	}, []);
 
 	useEffect(() => {
@@ -102,27 +100,7 @@ export function IndustryTab({ onFollow }: { onFollow: (account: IndustryAccount)
 					{found && found.accounts.length > 0 ? (
 						<ul className="flex flex-col gap-2">
 							{found.accounts.map((a) => (
-								<li key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border p-3">
-									<div className="min-w-0 flex-1 basis-48">
-										<a href={a.profileUrl} target="_blank" rel="noopener noreferrer" className="break-words text-2 font-medium text-(--brand-text) underline underline-offset-2">
-											{a.name}
-										</a>
-										<p className="break-words text-1 text-text-secondary">{[platformLabel(a.platform), a.area].filter(Boolean).join(" · ")}</p>
-										{a.about ? <p className="break-words text-1 text-text-primary">{a.about}</p> : null}
-										<a href={a.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-1 text-text-secondary underline underline-offset-2">
-											{t("accounts.source")}
-										</a>
-									</div>
-									<Button
-										size="sm"
-										variant="outline"
-										disabled={followed.has(a.id)}
-										aria-label={followed.has(a.id) ? undefined : t("accounts.followName", { name: a.name })}
-										onClick={() => void onFollow(a).then(() => setFollowed((now) => new Set([...now, a.id])), () => undefined)}
-									>
-										{followed.has(a.id) ? t("accounts.followed") : t("accounts.follow")}
-									</Button>
-								</li>
+								<IndustryAccountRow key={a.id} account={a} onFollow={onFollow} />
 							))}
 						</ul>
 					) : null}

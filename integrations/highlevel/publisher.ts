@@ -21,6 +21,7 @@ import { HOSTED_POSTING_ENDED_CODE, HOSTED_POSTING_ENDED_MESSAGE, hostedPostingE
 import { sharedGhlUserId } from "@/lib/site/settings";
 import type { Publisher, PublisherContext, PublishErrorCode, PublishOutcome } from "@/lib/posting/types";
 import { highLevelConnect } from "./connect";
+import { readHighLevelPosts } from "./posts";
 import { HIGHLEVEL_SCHEDULE_LEAD_MS, highLevelPostsNow, toHighLevelPayload } from "./map";
 
 type Supabase = ReturnType<typeof getServiceSupabase>;
@@ -299,5 +300,12 @@ export const highLevelPublisher: Publisher = {
 			console.error(`[highlevel-posting] delete failed for post ${receipt.externalPostId}:`, err);
 			return "failed";
 		}
+	},
+	async posts(account, limit, ctx) {
+		if (!account.externalWorkspaceId) throw new Error("no HighLevel location");
+		const locationId = sanitizeLocationId(account.externalWorkspaceId);
+		const actAs = actingUserFor(locationId, ctx.userId, account.ownerUserId);
+		const live = await once(ctx, `highlevel:accounts:${locationId}`, () => fetchLiveGhlAccountMap(actAs, locationId));
+		return readHighLevelPosts(actAs, locationId, resolveStoredGhlAccountId(live, account.originId, account.externalAccountId), limit);
 	},
 };

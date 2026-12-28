@@ -53,6 +53,8 @@ export const PROFILE_PLATFORMS: readonly ProfilePlatform[] = [
 	{ id: "reddit", label: "Reddit", hosts: ["reddit.com"], handleIn: (p) => (["user", "u"].includes(p[0]) ? (p[1] ?? null) : null), url: (h) => `https://www.reddit.com/user/${h}` },
 ];
 
+export const profilePlatformLabel = (id: string): string => PROFILE_PLATFORMS.find((p) => p.id === id)?.label ?? id;
+
 export const MAX_TYPED_ACCOUNTS = 20;
 
 export interface TypedAccount {

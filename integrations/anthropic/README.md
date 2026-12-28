@@ -94,7 +94,7 @@ A failed request body is `{ "type": "error", "error": { "type", "message" } }`.
   what the server calls; `anthropicProvider.inBrowser` is what a tab calls with a device key.
 - `web-research.ts`: `askTheWeb`, one question Claude answers from the web as JSON (`web_fetch` and
   `web_search`, both run by Anthropic). Only the site's own key uses it (`lib/site-ai`). A paused turn
-  is sent back up to twice. No refusal fallback model: a refusal is a failed lookup.
+  is sent back up to twice. A content plan asks for a longer answer and gives each request three minutes. No refusal fallback model: a refusal is a failed lookup.
 - `api.ts`: what every request shares.
 - `manifest.ts`: the inventory.
 

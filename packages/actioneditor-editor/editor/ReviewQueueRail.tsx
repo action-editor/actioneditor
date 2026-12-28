@@ -424,9 +424,9 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
             agentCta,
             claimTone: copyHints.claimTone || undefined,
             brandCopy:
-              formatBrandGuideForCopy(
-                usePipelineBrandGuideStore.getState().effective,
-              ) || undefined,
+              [formatBrandGuideForCopy(usePipelineBrandGuideStore.getState().effective), copyHints.planLine]
+                .filter(Boolean)
+                .join("\n") || undefined,
             targetPlatforms: socialCopy.targetPlatforms.length
               ? socialCopy.targetPlatforms
               : undefined,

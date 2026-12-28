@@ -22,7 +22,8 @@
 		"tabs": {
 			"following": "フォロー中",
 			"saved": "保存済み",
-			"industry": "自分の業種"
+			"industry": "自分の業種",
+			"plan": "コンテンツ案"
 		},
 		"close": "閉じる"
 	},
@@ -188,6 +189,9 @@
 		"purposePlaceholder": "例: まねしたいフック",
 		"keptHere": "リストと一緒に保存され、「クリップのアイデア」を方向づけます。",
 		"notePlaceholder": "この動画のどこが好きですか？",
-		"noteLabel": "この動画の好きなところ"
+		"noteLabel": "この動画の好きなところ",
+		"plan": "コンテンツ案",
+		"planOther": "他の人のコンテンツ案",
+		"planApplies": "所有者がこのパイプラインでクリップ案を探すとき、または投稿文を書くときに使われます。"
 	}
 }

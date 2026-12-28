@@ -29,6 +29,7 @@ export const GUIDED_PRIMITIVE_TOOL_NAMES = [
 	// What to call when nothing that can write is on: the app's own model writes it.
 	"clip_add_idea",
 	"social_accounts_list",
+	"content_plan_get",
 	"queue_list",
 	"queue_qc_render",
 	"generate_social_meta",

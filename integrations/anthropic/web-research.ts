@@ -16,6 +16,11 @@ export interface WebQuestion {
 	schema: Record<string, unknown>;
 	maxFetches: number;
 	maxSearches: number;
+	/** For a longer answer than a lookup: tokens to write, how hard to think, tokens read of each page, and how long one request may take. */
+	maxTokens?: number;
+	effort?: "low" | "medium";
+	pageTokens?: number;
+	timeoutMs?: number;
 }
 
 export interface WebAnswer {
@@ -46,7 +51,7 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 	// "direct": the model reads results itself, with no code run on the side.
 	const direct = { allowed_callers: ["direct"] };
 	const tools = [
-		...(ask.maxFetches > 0 ? [{ type: "web_fetch_20260318", name: "web_fetch", max_uses: ask.maxFetches, max_content_tokens: 6000, ...direct }] : []),
+		...(ask.maxFetches > 0 ? [{ type: "web_fetch_20260318", name: "web_fetch", max_uses: ask.maxFetches, max_content_tokens: ask.pageTokens ?? 6000, ...direct }] : []),
 		...(ask.maxSearches > 0 ? [{ type: "web_search_20260318", name: "web_search", max_uses: ask.maxSearches, ...direct }] : []),
 	];
 	const seen = new Set<string>();
@@ -60,14 +65,15 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 				headers: headers(key, "server"),
 				body: JSON.stringify({
 					model,
-					max_tokens: 8000,
+					max_tokens: ask.maxTokens ?? 8000,
 					system: ask.system,
 					messages,
 					tools,
-					output_config: { effort: "low", format: { type: "json_schema", schema: ask.schema } },
+					output_config: { effort: ask.effort ?? "low", format: { type: "json_schema", schema: ask.schema } },
 				}),
 			},
 			readError,
+			timeoutMs: ask.timeoutMs,
 		})) as Reply;
 		const u = reply.usage;
 		onUsage({

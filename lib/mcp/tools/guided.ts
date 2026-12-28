@@ -117,6 +117,11 @@ const RECIPES: Array<{
 		skill: SKILL("ai-content"),
 	},
 	{
+		keywords: ["content plan", "content ideas", "what should i post", "video ideas", "ideas for videos", "competitors", "who to follow"],
+		label: "See the person's own content plan: ideas for videos with their votes, what works in their market, what to fix and who to watch",
+		chain: ["content_plan_get"],
+	},
+	{
 		keywords: ["publish", "post", "schedule", "approve", "social", "tiktok", "instagram", "youtube"],
 		label: "QC, write social copy, approve and schedule a rendered video",
 		chain: ["queue_list", "publish"],

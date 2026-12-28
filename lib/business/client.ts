@@ -1,8 +1,10 @@
-/** The browser's side of /api/account/business, /api/account/business/places and /api/research/industry-accounts. Each throws when the answer is not a good one. */
+/** The browser's side of /api/account/business, /api/account/business/places, /api/research/industry-accounts, /api/research/plan and /api/research/ideas. Each throws when the answer is not a good one. */
+import type { PlanState, PostNumbers, Vote } from "./plan";
 import type { BusinessState, IndustryAccount, Option, Reach } from "./profile";
 
 const BUSINESS = "/api/account/business";
 const ACCOUNTS = "/api/research/industry-accounts";
+const PLAN = "/api/research/plan";
 
 /** What was typed is not a public website address. */
 export class WebsiteRefused extends Error {}
@@ -40,3 +42,30 @@ type Found = { accounts: IndustryAccount[]; searched: boolean };
 export const loadAccounts = (industry: string, area: string) => ask<Found>(`${ACCOUNTS}?${new URLSearchParams({ industry, area })}`);
 /** Has Claude look, when nobody had. Takes up to a minute or two. */
 export const findAccounts = (industry: string, area: string) => ask<Found>(ACCOUNTS, "POST", { industry, area });
+
+/** Throws for an answer that is not a plan's state. */
+async function plan(answer: Promise<PlanState>): Promise<PlanState> {
+	const got = await answer;
+	if (typeof got?.steerId !== "string") throw new Error("no plan state");
+	return got;
+}
+export const loadPlan = () => plan(ask(PLAN));
+/** Takes a few minutes. */
+export const makePlan = (locale: string) => plan(ask(PLAN, "POST", { locale }));
+/** One of the plan's lines, for a pipeline steered by it: "" when the plan is someone else's or cannot be read. */
+export async function planLineFor(listId: string, lineOf: (plan: PlanState["plan"]) => string): Promise<string> {
+	const state = await loadPlan().catch(() => null);
+	return state?.steerId === listId ? lineOf(state.plan) : "";
+}
+
+export const changeIdea = (id: string, change: { vote?: Vote; used?: true }) => ask<{ ok: true }>("/api/research/ideas", "PATCH", { id, ...change });
+
+/** Throws for an answer that is not the posts. */
+async function posts(answer: Promise<PostNumbers>): Promise<PostNumbers> {
+	const got = await answer;
+	if (!Array.isArray(got?.own?.posts) || !Array.isArray(got.market?.posts)) throw new Error("no posts");
+	return got;
+}
+export const loadPosts = () => posts(ask("/api/research/posts"));
+/** Takes up to a few minutes, and may use their Apify credit. */
+export const readPosts = (which: "own" | "market") => posts(ask("/api/research/posts", "POST", { which }));

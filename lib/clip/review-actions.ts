@@ -9,7 +9,9 @@ import { type PostCopy, writeCopy } from "@/lib/posting/copy";
 import { canScheduleFlag } from "@/lib/posting/can-schedule";
 import { POST_STILL_LIVE } from "@/lib/posting/held-post";
 import type { PublishSettings } from "@/lib/posting/pipeline-settings";
-import { type PipelineWriting, pipelineWriting } from "@/lib/social/pipeline-writing";
+import { planLineFor } from "@/lib/business/client";
+import { planPostsLine } from "@/lib/business/plan";
+import { brandWithPlan, type PipelineWriting, pipelineWriting } from "@/lib/social/pipeline-writing";
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 import type {
 	EditablePost,
@@ -436,11 +438,12 @@ export async function fetchReviewPipelineSettings(pipelineId?: string | null): P
 		if (!settings) return NO_PIPELINE_SETTINGS;
 		const profiles = settings.defaultPublishingProfiles;
 		const rules = (settings.requiredText as { rules?: unknown } | undefined)?.rules;
+		const writing = pipelineWriting(settings);
 		return {
 			profiles: Array.isArray(profiles) ? (profiles as DefaultPublishingProfile[]) : [],
 			publishSettings: settings as PublishSettings,
 			requiredTextRules: Array.isArray(rules) ? (rules as RequiredTextRuleLite[]) : [],
-			writing: pipelineWriting(settings),
+			writing: { ...writing, brandCopy: await brandWithPlan(writing.brandCopy, settings, (id) => planLineFor(id, planPostsLine)) },
 		};
 	} catch (err) {
 		console.warn("[review-actions] Failed to load the pipeline's settings:", err);

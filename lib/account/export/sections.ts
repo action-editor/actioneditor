@@ -61,6 +61,12 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
 	own("account", "user_interviews"),
 	own("account", "user_places"),
 	own("account", "business_profiles", "user_id", ["user_id"]),
+	own("account", "content_plans", "user_id", ["user_id"]),
+	own("account", "content_ideas"),
+	own("account", "content_reviews", "user_id", ["url"]),
+	own("account", "content_watch", "user_id", ["account_id"]),
+	own("account", "content_rules"),
+	own("account", "own_posts", "user_id", ["platform", "post_id"]),
 	own("account", "api_keys"),
 	// Projects and templates
 	own("projects", "library_items"),

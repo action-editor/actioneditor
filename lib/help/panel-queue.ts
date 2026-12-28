@@ -32,3 +32,11 @@ export function queueOpenForHelp(
 	if (savedBeforeHelp === null) return { open: queueOpen, savedBeforeHelp: null };
 	return { open: savedBeforeHelp, savedBeforeHelp: null };
 }
+
+export const HELP_PANEL_ASK_EVENT = "ec-help-panel-ask";
+
+/** Open the help panel with a request written in its box. The person reads it and sends it. */
+export function writeInHelp(text: string): void {
+	if (typeof window === "undefined") return;
+	window.dispatchEvent(new CustomEvent<string>(HELP_PANEL_ASK_EVENT, { detail: text }));
+}

@@ -156,7 +156,7 @@ import {
 } from "@/lib/ai-director/pipeline-wizard";
 import { helpFactsPromptBlock, matchHelpFacts } from "@/lib/help/knowledge";
 import { loadLearnedHelpFacts, matchLearnedFact } from "@/lib/help/learned";
-import { dispatchHelpPanel, HELP_PANEL_CLOSE_EVENT } from "@/lib/help/panel-queue";
+import { dispatchHelpPanel, HELP_PANEL_ASK_EVENT, HELP_PANEL_CLOSE_EVENT } from "@/lib/help/panel-queue";
 import { LOCAL_PIPELINES_CHANGED_EVENT } from "@/lib/editor/session";
 
 const TOUR_ICONS: Record<string, React.ReactNode> = {
@@ -1879,7 +1879,17 @@ export const TourHub: React.FC = () => {
     if (!isOwner) return;
     const close = () => setIsOpen(false);
     window.addEventListener(HELP_PANEL_CLOSE_EVENT, close);
-    return () => window.removeEventListener(HELP_PANEL_CLOSE_EVENT, close);
+    const ask = (e: Event) => {
+      setIsOpen(true);
+      setTeamOpen(false);
+      setHistoryOpen(false);
+      setInput((e as CustomEvent<string>).detail);
+    };
+    window.addEventListener(HELP_PANEL_ASK_EVENT, ask);
+    return () => {
+      window.removeEventListener(HELP_PANEL_CLOSE_EVENT, close);
+      window.removeEventListener(HELP_PANEL_ASK_EVENT, ask);
+    };
   }, [isOwner]);
 
   const toursVisible = helpMode === "show" || toursOpen;

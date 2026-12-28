@@ -28,6 +28,11 @@ const USES = [
 		label: "Find top accounts in an industry",
 		hint: "In Research → My industry, when someone presses the button and nothing is kept for that industry and area yet. What is found is shown to everyone in it, so each search is paid for once. At most 10 times for one account in 30 days.",
 	},
+	{
+		name: "plansOn",
+		label: "Write Content Ideas",
+		hint: "In Research → Content Ideas, when someone who said yes to the newsletter presses the button. Claude reads their website, public profiles and best posts and suggests what to fix, who to watch and what to film. It is private to them. This is the longest question of the three. At most 5 times for one account in 30 days.",
+	},
 ] as const;
 
 export function SiteAiSection() {

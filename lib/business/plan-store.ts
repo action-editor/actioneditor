@@ -1,0 +1,277 @@
+/**
+ * Makes and keeps a person's content plan (plan.ts). Claude is asked on the site's key only when
+ * they press the button. It is sent their public addresses, industry, area and goals, never a name,
+ * an email or an id. What it finds out about them stays in their own row: the accounts to watch come
+ * from the shared list, which has a question of its own (lookup.ts) with nothing of theirs in it.
+ * Server only.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { FORMAT_IDS, parseFormatId } from "@/lib/inspiration/format-taxonomy";
+import { goalsIn } from "@/lib/onboarding/goals";
+import { askSiteAi, SiteAiError, siteAiReady } from "@/lib/site-ai";
+import { PROFILE_PLATFORMS } from "@/lib/social/typed-accounts";
+import { line, list, object, pagesSeen, rowsIn, subjectOf, text, UNTRUSTED, WEB_POSTS, type WebPost, webPosts, webPostsAsk } from "./answers";
+import { industryAccounts, industryFindings } from "./lookup";
+import { type ContentPlan, type Finding, type PlanBlock, type PlanIdea, type PlanReview, type PlanState, planSteerId, type RankedPost, type Vote } from "./plan";
+import { keepWebPosts, postNumbers } from "./post-numbers";
+import { mainArea } from "./profile";
+import { listIndustries, placesById, profilePages, readProfile } from "./store";
+
+const PLANS = "content_plans";
+const IDEAS = "content_ideas";
+const MAX_IDEAS = 200;
+const STALE = 10 * 60_000;
+const MAX_PAGES = 8;
+
+interface Row {
+	summary: string;
+	audience: string;
+	made_at: string | null;
+	started_at: string | null;
+}
+
+/** Of what a query answered, or its error thrown. */
+async function rowsOf<T>(query: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+	const { data, error } = await query;
+	if (error) throw new Error(error.message);
+	return (data ?? []) as T[];
+}
+
+const readRow = async (db: SupabaseClient, userId: string): Promise<Row | undefined> =>
+	(await rowsOf<Row>(db.from(PLANS).select("summary, audience, made_at, started_at").eq("user_id", userId)))[0];
+
+export interface IdeaFilter {
+	/** Words anywhere in the opening, the style or the reason. */
+	search?: string;
+	format?: string;
+	platform?: string;
+	vote?: Vote;
+	limit?: number;
+}
+
+type IdeaRow = { id: string; opening: string; style: string; format: string; platform: string; why: string; source_url: string; vote: Vote; used_at: string | null; made_at: string };
+
+/** Their ideas, the newest plan's first. */
+export async function listIdeas(db: SupabaseClient, userId: string, f: IdeaFilter = {}): Promise<PlanIdea[]> {
+	let q = db.from(IDEAS).select("id, opening, style, format, platform, why, source_url, vote, used_at, made_at").eq("user_id", userId);
+	if (f.format) q = q.eq("format", f.format);
+	if (f.platform) q = q.eq("platform", f.platform);
+	if (f.vote !== undefined) q = q.eq("vote", f.vote);
+	// Only letters and digits reach the filter, so a comma or a bracket cannot end it early.
+	for (const word of (f.search ?? "").match(/[\p{L}\p{N}]+/gu)?.slice(0, 6) ?? []) q = q.or(`opening.ilike.%${word}%,style.ilike.%${word}%,why.ilike.%${word}%`);
+	const rows = await rowsOf<IdeaRow>(q.order("made_at", { ascending: false }).order("position").limit(Math.min(f.limit ?? MAX_IDEAS, MAX_IDEAS)));
+	return rows.map((r) => ({ id: r.id, opening: r.opening, style: r.style, format: parseFormatId(r.format) ?? "", platform: r.platform, why: r.why, sourceUrl: r.source_url, vote: r.vote, usedAt: r.used_at, madeAt: r.made_at }));
+}
+
+/** A vote, or that they started making it. False when the idea is not theirs. */
+export async function changeIdea(db: SupabaseClient, userId: string, id: string, change: { vote?: Vote; used?: true }): Promise<boolean> {
+	const row = { ...(change.vote === undefined ? {} : { vote: change.vote }), ...(change.used ? { used_at: new Date().toISOString() } : {}) };
+	return (await rowsOf(db.from(IDEAS).update(row).eq("id", id).eq("user_id", userId).select("id"))).length > 0;
+}
+
+type WatchRow = { account_id: string; why: string };
+type AccountRow = { id: string; platform: string; handle: string; profile_url: string; name: string; about: string; source_url: string; areas: string[]; style: string; last_post_on: string | null };
+
+async function readWatch(db: SupabaseClient, userId: string): Promise<ContentPlan["watch"]> {
+	const watch = await rowsOf<WatchRow>(db.from("content_watch").select("account_id, why").eq("user_id", userId).order("position"));
+	if (watch.length === 0) return [];
+	const accounts = await rowsOf<AccountRow>(db.from("industry_accounts").select("id, platform, handle, profile_url, name, about, source_url, areas, style, last_post_on").in("id", watch.map((w) => w.account_id)));
+	const places = new Map((await placesById(db, [...new Set(accounts.flatMap((a) => a.areas.slice(0, 1)))])).map((p) => [p.id, p.label]));
+	return watch.flatMap((w) => {
+		const a = accounts.find((x) => x.id === w.account_id);
+		return a ? [{ id: a.id, platform: a.platform, handle: a.handle, profileUrl: a.profile_url, name: a.name, about: a.about, sourceUrl: a.source_url, area: places.get(a.areas[0]) ?? "", style: a.style, lastPostOn: a.last_post_on ?? "", why: w.why }] : [];
+	});
+}
+
+async function readWhole(db: SupabaseClient, userId: string, row: Row | undefined, filter?: IdeaFilter): Promise<ContentPlan | null> {
+	if (!row?.made_at) return null;
+	const [ideas, reviews, watch, rules] = await Promise.all([
+		listIdeas(db, userId, filter),
+		rowsOf<PlanReview>(db.from("content_reviews").select("url, read, there, works, fix").eq("user_id", userId).order("position")),
+		readWatch(db, userId),
+		rowsOf<{ rule: string; source_url: string }>(db.from("content_rules").select("rule, source_url").eq("user_id", userId).order("position")),
+	]);
+	return { summary: row.summary, audience: row.audience, reviews, watch, ideas, rules: rules.map((r) => ({ rule: r.rule, sourceUrl: r.source_url })) };
+}
+
+export const readPlan = async (db: SupabaseClient, userId: string): Promise<ContentPlan | null> => readWhole(db, userId, await readRow(db, userId));
+
+async function setting(db: SupabaseClient, userId: string) {
+	const [profile, accounts, { data: user, error }] = await Promise.all([
+		readProfile(db, userId),
+		profilePages(db, userId),
+		db.from("users").select("email_opt_in, goals").eq("id", userId).maybeSingle<{ email_opt_in: boolean | null; goals: unknown }>(),
+	]);
+	if (error) throw new Error(error.message);
+	return { profile, pages: [profile.website, ...accounts].filter(Boolean).slice(0, MAX_PAGES), optedIn: user?.email_opt_in === true, goals: goalsIn(user?.goals) };
+}
+
+/** `filter`: which ideas are in it. */
+export async function planState(db: SupabaseClient, userId: string, filter?: IdeaFilter): Promise<PlanState> {
+	const [row, { profile, pages, optedIn }, ready] = await Promise.all([readRow(db, userId), setting(db, userId), siteAiReady(db, userId, "content_plan")]);
+	const industry = profile.industries[0] ?? "";
+	const area = mainArea(profile);
+	const [plan, market] = await Promise.all([readWhole(db, userId, row, filter), industry ? industryFindings(db, industry, area) : []]);
+	const blocked: PlanBlock | null = !ready ? "unavailable" : !optedIn ? "newsletter" : !industry ? "industry" : pages.length === 0 ? "pages" : null;
+	return {
+		plan,
+		market,
+		madeAt: row?.made_at ?? null,
+		running: Boolean(row?.started_at && Date.parse(row.started_at) > Date.now() - STALE),
+		blocked,
+		industry,
+		area,
+		steerId: planSteerId(userId),
+	};
+}
+
+const SCHEMA = object({
+	summary: text,
+	audience: text,
+	reviews: list(object({ url: text, there: text, works: text, fix: text })),
+	watch: list(object({ id: text, why: text })),
+	ideas: list(object({ opening: text, style: text, format: text, platform: text, why: text, source_url: text })),
+	rules: list(object({ rule: text, source_url: text })),
+	posts: WEB_POSTS,
+});
+
+const NUMBERS = ["views", "likes", "comments", "shares"] as const;
+const GOAL_WORDS: Record<string, string> = {
+	"grow-following": "grow a following",
+	"sell-products": "sell products",
+	"sell-services": "sell services",
+	"monetize-social": "earn money from social media",
+};
+
+/**
+ * Makes a plan and keeps it, in `language` (a name such as "Spanish"). Throws `SiteAiError` for what
+ * the person can be told. A plan that was there stays until a new one is whole.
+ */
+export async function makePlan(db: SupabaseClient, userId: string, language: string): Promise<void> {
+	const [state, { profile, pages, goals }] = await Promise.all([planState(db, userId), setting(db, userId)]);
+	if (state.blocked) throw new SiteAiError("A plan cannot be made right now.", 409);
+	const startedAt = new Date().toISOString();
+	const { error: made } = await db.from(PLANS).upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
+	if (made) throw new Error(made.message);
+	const { data: mine, error: unclaimed } = await db
+		.from(PLANS)
+		.update({ started_at: startedAt })
+		.eq("user_id", userId)
+		.or(`started_at.is.null,started_at.lt.${new Date(Date.now() - STALE).toISOString()}`)
+		.select("user_id");
+	if (unclaimed) throw new Error(unclaimed.message);
+	if ((mine ?? []).length === 0) throw new SiteAiError("A plan is already being made.", 409);
+	let plan: Made;
+	let found: WebPost[];
+	try {
+		const posts = await postNumbers(db, userId);
+		({ plan, found } = await ask(db, userId, { industry: state.industry, area: state.area, language, pages, goals, places: profile.places.map((p) => p.label), market: state.market, before: state.plan?.ideas ?? [], ownPosts: posts.own.posts, marketPosts: posts.market.posts }));
+	} catch (err) {
+		const { error } = await db.from(PLANS).update({ started_at: null }).eq("user_id", userId).eq("started_at", startedAt);
+		if (error) console.warn("[business] plan not freed:", error.message);
+		throw err;
+	}
+	const { data: kept, error } = await db.rpc("save_content_plan", { p_user: userId, p_started: startedAt, p_plan: { ...plan, industry: state.industry } });
+	if (error) throw new Error(error.message);
+	// The plan is whole without them.
+	if (kept) await keepWebPosts(db, userId, found).catch((err) => console.warn("[business] web posts not kept:", err instanceof Error ? err.message : err));
+}
+
+/** A plan as save_content_plan takes it. */
+interface Made {
+	summary: string;
+	audience: string;
+	reviews: PlanReview[];
+	watch: Array<{ account_id: string; why: string }>;
+	ideas: Array<Pick<IdeaRow, "opening" | "style" | "format" | "platform" | "why" | "source_url">>;
+	rules: Array<{ rule: string; source_url: string }>;
+}
+
+interface Ask {
+	industry: string;
+	area: string;
+	language: string;
+	pages: string[];
+	goals: string[];
+	places: string[];
+	market: Finding[];
+	ownPosts: RankedPost[];
+	marketPosts: RankedPost[];
+	/** Every idea they were given before, with their votes. */
+	before: PlanIdea[];
+}
+
+async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: Made; found: WebPost[] }> {
+	const [industries, { accounts }] = await Promise.all([listIndustries(db), industryAccounts(db, a.industry, a.area)]);
+	const own = new Set(a.pages.map(subjectOf));
+	const others = accounts.filter((o) => !own.has(subjectOf(o.profileUrl))).slice(0, 40);
+	const openings = (vote: Vote) => a.before.filter((i) => i.vote === vote).slice(0, 20).map((i) => `- ${i.opening} (${i.style})`);
+	const best = (posts: RankedPost[]) => posts.map((p) => `- ${p.platform}, ${p.times === null ? NUMBERS.flatMap((n) => (p[n] === null ? [] : [`${p[n]} ${n}`])).join(", ") : `${p.times}x`}: ${JSON.stringify(p.text.slice(0, 200))} ${p.url}`).join("\n");
+	// What a page said of their own posts for an earlier plan is looked up again, not repeated.
+	const measured = a.ownPosts.filter((p) => p.times !== null);
+	const { json, seen } = await askSiteAi(db, userId, "content_plan", {
+		system: `You plan short videos and posts for one business, from its public pages and from what works in its industry. ${UNTRUSTED} Say only what the pages show. Never state a number, result, award or client that no page you read states. Do not put a private person's details in the plan.`,
+		prompt: [
+			`The business's own pages:\n${a.pages.join("\n")}`,
+			`Industry: ${industries.find((i) => i.id === a.industry)?.label ?? a.industry}.${a.places.length ? ` Where: ${a.places.join("; ")}.` : ""}${a.goals.length ? ` Goals: ${a.goals.map((g) => GOAL_WORDS[g] ?? g).join(", ")}.` : ""}`,
+			"Read the website first, then try each profile. When a profile cannot be opened, one search for its address may show what is public. Another account with the same name is not theirs: leave it out.",
+			others.length ? `Accounts in this industry (id: name, address, what they do):\n${others.map((o, i) => `${i + 1}: ${o.name}, ${o.profileUrl}, ${[o.about, o.style].filter(Boolean).join("; ")}`).join("\n")}` : "",
+			`Write in ${a.language}, in plain words, except the address and id values.`,
+			"summary: two to four sentences: what to fix first, who to learn from, what to film.",
+			"audience: who the videos are for, in under 15 words, as it would follow the word 'for'.",
+			"reviews: one for each of their own pages, with its address exactly as given above. there: what is on it now, such as how often it posts and how many follow it, one or two sentences. works: what does best on it, only as far as the pages show, otherwise empty. fix: the one change that matters most. Leave out a page you could not read.",
+			others.length ? "watch: up to 14 of the accounts listed above that this business can learn most from. id: its number in that list. why: what to study there and how it fits this business, one sentence." : "watch: an empty list.",
+			`ideas: ten videos to make, the one to film first at the top, in different formats. opening: the exact first line to say, under 20 words. style: the kind of video and how to film it, under 20 words. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. platform: where it fits best, one of ${PROFILE_PLATFORMS.map((p) => p.id).join(", ")}. why: why to test it, one sentence. source_url: the address of the page that shows it works, or empty when it is your own judgement; then say nothing in why that needs a source.`,
+			"rules: up to six rules for this industry and place that a video must keep, such as advertising law, licensing or platform rules, only from an official page or a professional body you read now. rule: one sentence. source_url: that page.",
+			a.market.length ? `Working in this industry now, from pages read before:\n${a.market.map((m) => `- ${m.what} (${m.sourceUrl})`).join("\n")}` : "",
+			webPostsAsk("of their own profiles above"),
+			measured.length ? `Their own posts that did best (times what the account usually gets):\n${best(measured)}\nSay in works what these show, and build on it in the ideas.` : "",
+			a.marketPosts.length ? `Posts of accounts in this industry that did best (times what that account usually gets, or the numbers a page gave):\n${best(a.marketPosts)}` : "",
+			openings(1).length ? `They liked these ideas. Make more in that spirit:\n${openings(1).join("\n")}` : "",
+			openings(-1).length ? `They turned these down. Leave out ideas like them:\n${openings(-1).join("\n")}` : "",
+			a.before.length ? `Do not repeat an opening they were already given:\n${a.before.slice(0, 60).map((i) => `- ${i.opening}`).join("\n")}` : "",
+		]
+			.filter(Boolean)
+			.join("\n\n"),
+		schema: SCHEMA,
+		maxFetches: 12,
+		maxSearches: 8,
+		maxTokens: 16_000,
+		effort: "medium",
+		pageTokens: 5000,
+		timeoutMs: 180_000,
+	});
+	const said = (json ?? {}) as Record<string, unknown>;
+	const rows = (name: string, max: number) => rowsIn(json, name, max);
+	const given = pagesSeen(seen);
+	const source = (v: unknown) => (typeof v === "string" && v.length <= 500 && given(v) ? v : "");
+	const about = new Set(seen.map(subjectOf));
+	const reviews = rows("reviews", 20);
+	const picked = new Set<string>();
+	const platforms = new Set(PROFILE_PLATFORMS.map((p) => p.id));
+	// Pages the shared search was given, and posts read with their numbers: their addresses are known.
+	const known = new Set([...a.market.map((m) => m.sourceUrl), ...[...a.ownPosts, ...a.marketPosts].map((p) => p.url)].filter(Boolean));
+	const plan: Made = {
+		summary: line(said.summary, 900),
+		audience: line(said.audience, 160).replace(/[.]$/, ""),
+		reviews: a.pages.map((url) => {
+			const r = reviews.find((x) => typeof x.url === "string" && subjectOf(x.url) === subjectOf(url));
+			const read = Boolean(r) && about.has(subjectOf(url));
+			return { url, read, there: read ? line(r?.there, 400) : "", works: read ? line(r?.works, 300) : "", fix: read ? line(r?.fix, 300) : "" };
+		}),
+		watch: rows("watch", 14).flatMap((w) => {
+			const account = others[Number(w.id) - 1];
+			if (!account || picked.has(account.id)) return [];
+			picked.add(account.id);
+			return [{ account_id: account.id, why: line(w.why, 300) }];
+		}),
+		ideas: rows("ideas", 10).flatMap((i) => {
+			const opening = line(i.opening, 200).replace(/^["“”]+|["“”]+$/g, "");
+			return opening ? [{ opening, style: line(i.style, 200), why: line(i.why, 300), format: parseFormatId(line(i.format, 40)) ?? "", platform: platforms.has(line(i.platform, 20)) ? line(i.platform, 20) : "", source_url: known.has(line(i.source_url, 500)) ? line(i.source_url, 500) : source(i.source_url) }] : [];
+		}),
+		// A rule nobody can check is not one to film by.
+		rules: rows("rules", 6).flatMap((r) => (line(r.rule, 300) && source(r.source_url) ? [{ rule: line(r.rule, 300), source_url: source(r.source_url) }] : [])),
+	};
+	if (!plan.summary || plan.ideas.length === 0) throw new Error("the plan came back empty");
+	return { plan, found: webPosts(json, seen) };
+}

@@ -13,7 +13,7 @@
 /** Where the list lives: this browser (a guest's lists) or the person's account. */
 export type SteerListWhere = "device" | "account";
 
-/** The list a pipeline steers Clip Ideas with. */
+/** The list a pipeline steers Clip Ideas with, or the person's content plan (planSteerId, lib/business/plan.ts), which steers its post texts too. */
 export interface SteerChoice {
 	where: SteerListWhere;
 	listId: string;

@@ -266,6 +266,7 @@ const TOOL_HINTS: Record<string, { tours?: string[]; sections?: string[] }> = {
 	set_list: { tours: ["sets"] },
 	storyline_list: { tours: ["generate-video"] },
 	inspiration_list: { tours: ["auto-clip"] },
+	content_plan_get: { tours: ["auto-clip"] },
 	inspiration_library_list: { tours: ["auto-clip"] },
 	ai_list_voices: { tours: ["voices"] },
 	ai_list_models: { tours: ["ai-models"] },

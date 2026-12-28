@@ -4,11 +4,14 @@
  * so does any failed read.
  */
 
+import { planLineFor } from "@/lib/business/client";
+import { planPostsLine } from "@/lib/business/plan";
 import { isLocalPipelineId } from "@/lib/editor/session";
 import { getEditorHost } from "@/packages/editor-host";
+import { brandWithPlan } from "@/lib/social/pipeline-writing";
 import { type SocialCopyHints, socialCopyHintsFromAgent } from "@/lib/pipeline/agent/social-copy-context";
 
-export async function fetchSocialCopyHintsForPipeline(pipelineId: string): Promise<SocialCopyHints> {
+export async function fetchSocialCopyHintsForPipeline(pipelineId: string): Promise<SocialCopyHints & { planLine?: string }> {
 	if (!pipelineId || !getEditorHost().libraries.account || isLocalPipelineId(pipelineId)) {
 		return socialCopyHintsFromAgent(undefined);
 	}
@@ -19,7 +22,8 @@ export async function fetchSocialCopyHintsForPipeline(pipelineId: string): Promi
 			configs?: Array<{ id: string; generation_settings?: Record<string, unknown> }>;
 		};
 		const config = configs?.find((c) => c.id === pipelineId);
-		return socialCopyHintsFromAgent(config?.generation_settings?.agent);
+		const settings = config?.generation_settings;
+		return { ...socialCopyHintsFromAgent(settings?.agent), planLine: await brandWithPlan(undefined, settings, (id) => planLineFor(id, planPostsLine)) };
 	} catch {
 		return socialCopyHintsFromAgent(undefined);
 	}

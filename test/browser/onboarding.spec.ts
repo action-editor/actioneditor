@@ -133,7 +133,7 @@ async function business(page: Page, over: Partial<Business["state"]> = {}): Prom
 	await page.route(`${HARNESS_ORIGIN}/api/research/industry-accounts*`, (route) => {
 		if (route.request().method() === "POST") {
 			b.searches++;
-			b.accounts = [{ id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: PLACES[0].label }];
+			b.accounts = [{ id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: PLACES[0].label, style: "Walk and talk", lastPostOn: "2026-12-01" }];
 		}
 		return route.fulfill(json({ accounts: b.accounts, searched: b.searches > 0 }));
 	});
@@ -505,9 +505,155 @@ for (const theme of ["light", "dark"] as const) {
 	});
 }
 
+const PLAN = {
+	summary: "Name the brokerage on every profile, then film tours.",
+	audience: "first-time buyers",
+	reviews: [
+		{ url: "https://homes.com", read: true, there: "Listings and a contact form.", works: "Tours of kitchens get the most replies.", fix: "Say which city you serve." },
+		{ url: "https://www.tiktok.com/@janehomes", read: false, there: "", works: "", fix: "" },
+	],
+	watch: [{ id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: "Austin, Texas, United States", style: "Walk and talk", lastPostOn: "2026-12-01", why: "Study the first line." }],
+	ideas: [
+		{ id: "i1", opening: "What $900k buys here", style: "Walk-through tour", format: "pov", platform: "instagram", why: "Tours lead in this list.", sourceUrl: "https://list.example/", vote: 0, usedAt: null, madeAt: "2026-12-28T10:00:00Z" },
+		{ id: "i2", opening: "Three things I check first", style: "To camera", format: "talking-head-captions", platform: "tiktok", why: "Shows how you work.", sourceUrl: "", vote: 0, usedAt: null, madeAt: "2026-12-28T10:00:00Z" },
+		{ id: "i3", opening: "An idea from last month", style: "Skit", format: "skit", platform: "", why: "", sourceUrl: "", vote: -1, usedAt: null, madeAt: "2026-11-28T10:00:00Z" },
+	],
+	rules: [{ rule: "Name the brokerage in every ad.", sourceUrl: "https://rules.example/" }],
+};
+
+const POSTS = {
+	hasApify: true,
+	own: { posts: [{ account: "janehomes", platform: "instagram", url: "https://www.instagram.com/p/1", text: "Kitchen before and after", postedAt: "2026-12-01T00:00:00Z", views: 12400, likes: 310, comments: 12, shares: null, times: 4.2, sourceUrl: "" }, { account: "janehomes", platform: "tiktok", url: "", text: "Moving day", postedAt: null, views: 900, likes: null, comments: null, shares: null, times: null, sourceUrl: "https://list.example/top" }], readAt: "2026-12-28T09:00:00Z", accounts: 2, needApify: 0, usd: 0.06 },
+	market: { posts: [] as unknown[], readAt: null as string | null, accounts: 3, needApify: 0, usd: 0.12 },
+};
+
+for (const theme of ["light", "dark"] as const) {
+	test(`Content Ideas shows what works, takes votes, starts a video, is saved, and passes axe on a phone (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const b = await business(page);
+		const state = { plan: null as unknown, market: [{ what: "Price-first tours", format: "pov", sourceUrl: "https://news.example/" }], madeAt: null as string | null, running: false, blocked: null as string | null, industry: "real-estate", area: "world", steerId: "content-plan:u" };
+		const asked: unknown[] = [];
+		let answers = false;
+		await page.route(`${HARNESS_ORIGIN}/api/research/plan`, (route) => {
+			if (route.request().method() === "POST") {
+				asked.push(route.request().postDataJSON());
+				if (!answers) return route.fulfill({ status: 502, contentType: "application/json", body: "{}" });
+				Object.assign(state, { plan: PLAN, madeAt: "2026-12-28T10:00:00Z" });
+			}
+			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) });
+		});
+		const changes: unknown[] = [];
+		await page.route(`${HARNESS_ORIGIN}/api/research/ideas`, (route) => {
+			changes.push(route.request().postDataJSON());
+			return route.fulfill({ status: changes.length === 2 ? 500 : 200, contentType: "application/json", body: '{"ok":true}' });
+		});
+		await page.route(`${HARNESS_ORIGIN}/api/research/posts`, (route) => {
+			const read = route.request().method() === "POST";
+			if (read) expect(route.request().postDataJSON()).toEqual({ which: "market" });
+			const market = { ...POSTS.market, posts: [{ ...POSTS.own.posts[0], account: "nychomes", url: "https://www.instagram.com/p/2", text: "Price first, then the tour", times: 9 }], readAt: "2026-12-28T11:00:00Z", accounts: 0 };
+			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(read ? { ...POSTS, market, failed: ["lahomes"] } : POSTS) });
+		});
+		const saved: Array<{ tool: string; args: { markdown: string } }> = [];
+		await page.route(`${HARNESS_ORIGIN}/api/mcp/invoke`, (route) => {
+			saved.push(route.request().postDataJSON());
+			return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+		});
+		await page.addStyleTag({ content: css });
+		await addSpecBundle(page, bundle);
+		await page.evaluate((t) => window.__onboarding.mountPage(t, "plan"), theme);
+		await expect(page.getByRole("button", { name: "Save as a document" })).toHaveCount(0);
+		await page.getByRole("button", { name: "Get ideas" }).click();
+		await expect(page.getByRole("alert")).toHaveText("The ideas were not finished. Try again later.");
+		answers = true;
+		await page.getByRole("button", { name: "Get ideas" }).click();
+		await expect(page.getByText("“What $900k buys here”")).toBeVisible();
+		await expect(page.getByRole("alert")).toHaveCount(0);
+		await expect(page.getByText("Claude could not read this page.")).toBeVisible();
+		await expect(page.getByText("Instagram · Austin, Texas, United States · last post seen Dec 1, 2026")).toBeVisible();
+		expect([asked, b.searches]).toEqual([[{ locale: "en" }, { locale: "en" }], 2]);
+		// What works: theirs, then the market's once it is read.
+		const own = page.getByRole("region", { name: "What works for you" });
+		await expect(own).toContainText("4.2× this account's usual");
+		await expect(own).toContainText("Instagram · janehomes · 12K views · 310 likes · 12 comments");
+		await expect(own).toContainText("Found on the web by Claude. It may be out of date. Source");
+		await expect(own.locator('a[href="https://list.example/top"]')).toHaveCount(1);
+		await expect(own).toContainText("Tours of kitchens get the most replies.");
+		const market = page.getByRole("region", { name: "What works in your market" });
+		await expect(market).toContainText("Price-first tours");
+		await expect(market).toContainText("about $0.12 at most");
+		await market.getByRole("button", { name: "Read posts from 3 top accounts" }).click();
+		await expect(market.getByRole("link", { name: "Price first, then the tour" })).toBeVisible();
+		await expect(market.getByRole("alert")).toHaveText("Not read: lahomes");
+		// Votes, and a card that stays where it is until the list is filtered again.
+		const cards = page.locator("[data-idea]");
+		await expect(cards).toHaveCount(2);
+		const dislike = page.getByRole("button", { name: "Not for me: Three things I check first" });
+		await dislike.click();
+		await expect(dislike).toHaveAttribute("aria-pressed", "true");
+		await expect(cards).toHaveCount(2);
+		const like = page.getByRole("button", { name: "I like this idea: What $900k buys here" });
+		await like.click();
+		await expect(page.getByText("Your vote was not saved. Try again.")).toBeVisible();
+		await expect(like).toHaveAttribute("aria-pressed", "false");
+		await like.click();
+		await expect(like).toHaveAttribute("aria-pressed", "true");
+		expect(changes).toEqual([{ id: "i2", vote: -1 }, { id: "i1", vote: 1 }, { id: "i1", vote: 1 }]);
+		await page.getByLabel("Show", { exact: true }).selectOption("down");
+		await expect(cards).toHaveCount(2);
+		await page.getByLabel("Kind of video").selectOption("skit");
+		await expect(cards).toHaveCount(1);
+		await page.getByLabel("Show", { exact: true }).selectOption("all");
+		await page.getByLabel("Kind of video").selectOption("");
+		await page.getByRole("searchbox", { name: "Search ideas" }).fill("tour 900k");
+		await expect(cards).toHaveCount(1);
+		await page.getByRole("searchbox", { name: "Search ideas" }).fill("");
+		const list = page.getByRole("list", { name: "Ideas for you" });
+		await page.getByRole("button", { name: "Next ideas" }).click();
+		await expect.poll(() => list.evaluate((el) => el.scrollLeft)).toBeGreaterThan(200);
+		await page.getByRole("button", { name: "Previous ideas" }).click();
+		await expect.poll(() => list.evaluate((el) => el.scrollLeft)).toBeLessThan(20);
+		await page.getByRole("button", { name: "Make with AI: What $900k buys here" }).click();
+		await expect(page.locator("output")).toHaveText("Make a short vertical video that opens with: “What $900k buys here” Style: Walk-through tour");
+		await page.getByRole("button", { name: "Save as a document" }).click();
+		await expect(page.getByText("Saved in My Files.")).toBeVisible();
+		expect(saved[0].tool).toBe("source_create_document");
+		expect(saved[0].args.markdown).toContain("## Ideas for you");
+		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+		expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/plan-${theme}.png`, fullPage: true });
+		// With room, the two panels are side by side.
+		await page.setViewportSize({ width: 800, height: 900 });
+		const [left, right] = [await own.boundingBox(), await market.boundingBox()];
+		expect(left?.y).toBe(right?.y);
+		expect(right?.x).toBeGreaterThan(left?.x ?? 0);
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/plan-wide-${theme}.png` });
+	});
+}
+
+test("a plan still being written elsewhere is waited for, and one with no industry says what to do", async ({ page }) => {
+	await gotoHarness(page);
+	await page.clock.install();
+	const state = { plan: null as unknown, market: [{ what: "Price-first tours", format: "pov", sourceUrl: "https://news.example/" }], madeAt: null as string | null, running: true, blocked: null as string | null, industry: "real-estate", area: "world", steerId: "content-plan:u" };
+	await page.route(`${HARNESS_ORIGIN}/api/research/posts`, (route) => route.fulfill({ status: 500, body: "{}" }));
+	await page.route(`${HARNESS_ORIGIN}/api/research/plan`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) }));
+	await page.addStyleTag({ content: css });
+	await addSpecBundle(page, bundle);
+	await page.evaluate(() => window.__onboarding.mountPage("light", "plan"));
+	await expect(page.getByText("Claude is writing your ideas.")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Get ideas" })).toBeDisabled();
+	Object.assign(state, { plan: PLAN, running: false, blocked: "industry" });
+	await page.clock.runFor(11_000);
+	await expect(page.getByRole("heading", { name: "Ideas for you" })).toBeVisible();
+	await expect(page.getByText("Pick your industry first.")).toBeVisible();
+	await page.getByRole("button", { name: "Go to My industry" }).click();
+	await expect(page.locator("output")).toHaveText("industry");
+});
+
 test("the owner saves a key that is not shown again, and switches a use on", async ({ page }) => {
 	await gotoHarness(page);
-	const state = { canKeep: true, keyHint: null as string | null, model: null as string | null, models: [] as unknown[], profilesOn: false, accountsOn: false, monthlyLimit: 200, usedThisMonth: 0, inputTokens: 0, outputTokens: 0, searches: 0 };
+	const state = { canKeep: true, keyHint: null as string | null, model: null as string | null, models: [] as unknown[], profilesOn: false, accountsOn: false, plansOn: false, monthlyLimit: 200, usedThisMonth: 0, inputTokens: 0, outputTokens: 0, searches: 0 };
 	const changes: Array<Record<string, unknown>> = [];
 	await page.route(`${HARNESS_ORIGIN}/api/site/ai`, (route) => {
 		if (route.request().method() === "PUT") {

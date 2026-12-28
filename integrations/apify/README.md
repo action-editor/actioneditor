@@ -11,11 +11,20 @@ A person's own [Apify](https://www.apify.com) API key, added in Settings → Key
 A key on the account can be shared with other people (`lib/keys/shares.ts`). They choose "Use this
 key" before anything runs on it, and never see it.
 
-**Nothing in the app calls Apify with the key yet.** Code that does reads it on the server with
-`getProviderSecrets(db, userId, "apify")` (`{ apiKey }`), which already answers with a shared key the
-person chose, and records its use with `recordSharedKeyUse`. In the tab it is
-`getDeviceServiceKey(vault, "apify")`. Apify is paid: run it only when a person asks, on their own
-key, never from a cron or on a key of the site's.
+## What uses the key
+
+Research → Content Ideas, only when the person presses a button that says about what it can cost
+(`lib/business/post-numbers.ts`, `posts.ts` here): the newest posts, with their public numbers, of their own
+accounts that no connected service reads, and of the accounts to watch in their industry. One run
+for each platform (Instagram, TikTok, YouTube, Facebook) through
+`POST /v2/acts/<actor>/run-sync-get-dataset-items`. Each post is charged, so the number of posts
+asked for is the limit on the cost; the prices in `posts.ts` are the free plan's, read 2026-12-28.
+An industry's posts are kept for everyone in it and not paid for again within a week.
+
+The server reads the key with `getProviderSecrets(db, userId, "apify")` (`{ apiKey }`), which already
+answers with a shared key the person chose, and records its use with `recordSharedKeyUse`. A key kept
+only in the browser (`getDeviceServiceKey(vault, "apify")`) is not used for this. Apify is paid: run it
+only when a person asks, on their own key, never from a cron or on a key of the site's.
 
 **Nothing to set up.** The install needs only the secret that seals stored keys (`CREDENTIALS_KEY`,
 or `GHL_SHARED_SECRET` when it is unset).

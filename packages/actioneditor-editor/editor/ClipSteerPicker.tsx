@@ -11,6 +11,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { SteerChoice } from "@/lib/inspiration/clip-steer";
+import { loadPlan } from "@/lib/business/client";
+import { isPlanSteer } from "@/lib/business/plan";
 import { getEditorHost } from "@/packages/editor-host";
 import { useInspirationStore } from "../stores/inspiration-store";
 import { useGuestSession } from "./GuestSignupCard";
@@ -28,6 +30,8 @@ export const ClipSteerPicker: React.FC<{
 	const openResearch = useInspirationStore((s) => s.open);
 	const [lists, setLists] = useState<ResearchListRow[]>([]);
 	const [line, setLine] = useState("");
+	/** The id that steers by the person's own content plan, once they have one. */
+	const [planId, setPlanId] = useState("");
 	const listId = value && value.where === where ? value.listId : "";
 
 	const loadLists = useCallback(() => {
@@ -46,6 +50,15 @@ export const ClipSteerPicker: React.FC<{
 			window.removeEventListener(LOCAL_RESEARCH_CHANGED_EVENT, loadLists);
 		};
 	}, [loadLists]);
+
+	useEffect(() => {
+		if (where !== "account") return;
+		let cancelled = false;
+		void loadPlan().then((s) => !cancelled && s.plan && setPlanId(s.steerId), () => undefined);
+		return () => {
+			cancelled = true;
+		};
+	}, [where]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -73,6 +86,8 @@ export const ClipSteerPicker: React.FC<{
 					className="max-w-[60%] text-10px px-1.5 py-1 rounded-md border border-border bg-background"
 				>
 					<option value="">{t("none")}</option>
+					{planId ? <option value={planId}>{t("plan")}</option> : null}
+					{listId && isPlanSteer(listId) && listId !== planId ? <option value={listId}>{t("planOther")}</option> : null}
 					{lists.map((l) => (
 						<option key={l.id} value={l.id}>
 							{l.name}
@@ -80,7 +95,7 @@ export const ClipSteerPicker: React.FC<{
 					))}
 				</select>
 			</label>
-			{listId ? (
+			{listId && (line || !isPlanSteer(listId)) ? (
 				line ? (
 					<p className="text-10px text-text-muted leading-relaxed" data-clip-steer-line>
 						{line}
@@ -97,10 +112,10 @@ export const ClipSteerPicker: React.FC<{
 						</button>
 					</p>
 				)
-			) : lists.length === 0 ? (
+			) : lists.length === 0 && !listId ? (
 				<p className="text-10px text-text-muted leading-relaxed">{t("noLists")}</p>
 			) : null}
-			<p className="text-9px text-text-muted">{t("whereItApplies")}</p>
+			<p className="text-9px text-text-muted">{isPlanSteer(listId) ? t("planApplies") : t("whereItApplies")}</p>
 		</div>
 	);
 };

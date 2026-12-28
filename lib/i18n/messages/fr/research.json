@@ -22,7 +22,8 @@
 		"tabs": {
 			"following": "Abonnements",
 			"saved": "Enregistrés",
-			"industry": "Mon secteur"
+			"industry": "Mon secteur",
+			"plan": "Idées de contenu"
 		},
 		"close": "Fermer"
 	},
@@ -188,6 +189,9 @@
 		"purposePlaceholder": "ex. des accroches à reprendre",
 		"keptHere": "Enregistré avec la liste. Oriente les Idées de clips.",
 		"notePlaceholder": "Qu’est-ce qui vous plaît dans cette vidéo ?",
-		"noteLabel": "Ce qui vous plaît dans cette vidéo"
+		"noteLabel": "Ce qui vous plaît dans cette vidéo",
+		"plan": "Idées de contenu",
+		"planOther": "Idées de contenu de quelqu'un d'autre",
+		"planApplies": "Utilisé quand son propriétaire cherche des idées de clips ou rédige des publications pour ce pipeline."
 	}
 }

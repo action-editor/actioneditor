@@ -380,6 +380,8 @@ export const BROWSER_TOOL_ALLOW_LIST = [
 	"queue_schedule",
 	"generate_social_meta",
 	"social_accounts_list",
+	// What to post, for whom and by which rules: asked for by name, or before a new video is planned.
+	"content_plan_get",
 	"pipeline_generate_ai_content",
 	"source_add_website",
 	"source_add_rss_feed",

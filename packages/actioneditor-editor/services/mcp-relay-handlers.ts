@@ -14,6 +14,8 @@
  */
 
 import { currentRelayJobId } from "./relay-job-context";
+import { planLineFor } from "@/lib/business/client";
+import { planPostsLine } from "@/lib/business/plan";
 import { WORKFLOW_SAVE_ARG } from "@/lib/fleet/workflow-stamp";
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 import { fetchAllBrowsePages } from "@/lib/util/browse-all-pages";
@@ -1636,8 +1638,9 @@ const generateSocialMeta: McpRelayHandler = async (args, onProgress) => {
 	});
 	transcript = grounding.text;
 
-	const { pipelineWriting } = await import("@/lib/social/pipeline-writing");
+	const { brandWithPlan, pipelineWriting } = await import("@/lib/social/pipeline-writing");
 	const writing = pipelineWriting(generationSettings);
+	writing.brandCopy = await brandWithPlan(writing.brandCopy, generationSettings, (id) => planLineFor(id, planPostsLine));
 
 	const { generateSocialMeta: generate } = await import(
 		"@/lib/social/meta-llm"
