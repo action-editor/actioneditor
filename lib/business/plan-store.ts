@@ -221,8 +221,8 @@ async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: 
 			"audience: who the videos are for, in under 15 words, as it would follow the word 'for'.",
 			"reviews: one for each of their own pages, with its address exactly as given above. there: what is on it now, such as how often it posts and how many follow it, one or two sentences. works: what does best on it, only as far as the pages show, otherwise empty. fix: the one change that matters most. Leave out a page you could not read.",
 			others.length ? "watch: up to 14 of the accounts listed above that this business can learn most from. id: its number in that list. why: what to study there and how it fits this business, one sentence." : "watch: an empty list.",
-			`ideas: ten videos to make, the one to film first at the top, in different formats. opening: the exact first line to say, under 20 words. style: the kind of video and how to film it, under 20 words. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. platform: where it fits best, one of ${PROFILE_PLATFORMS.map((p) => p.id).join(", ")}. why: why to test it, one sentence. source_url: the address of the page that shows it works, or empty when it is your own judgement; then say nothing in why that needs a source.`,
-			"rules: up to six rules for this industry and place that a video must keep, such as advertising law, licensing or platform rules, only from an official page or a professional body you read now. rule: one sentence. source_url: that page.",
+			`ideas: ten videos to make, the one to film first at the top, in different formats. opening: the exact first line to say, under 20 words. style: the kind of video and how to film it, under 20 words. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. platform: where it fits best, one of ${PROFILE_PLATFORMS.map((p) => p.id).join(", ")}. Build most ideas on something only this business has (a listing, a client story, a skill, a place it knows) or on a post or account named here; advice pages that would suit any business come last. why: why to test it, one sentence. source_url: the address of the page that shows it works, or empty when it is your own judgement; then say nothing in why that needs a source.`,
+			"rules: up to six rules for this industry and place that a video must keep, such as advertising law, licensing or platform rules, only from an official page or a professional body you read now, the ones that matter most to a video first, such as who must be named and what must never be said. rule: one sentence. source_url: that page.",
 			a.market.length ? `Working in this industry now, from pages read before:\n${a.market.map((m) => `- ${m.what} (${m.sourceUrl})`).join("\n")}` : "",
 			webPostsAsk("of their own profiles above"),
 			measured.length ? `Their own posts that did best (times what the account usually gets):\n${best(measured)}\nSay in works what these show, and build on it in the ideas.` : "",
@@ -266,7 +266,9 @@ async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: 
 			return [{ account_id: account.id, why: line(w.why, 300) }];
 		}),
 		ideas: rows("ideas", 10).flatMap((i) => {
-			const opening = line(i.opening, 200).replace(/^["“”]+|["“”]+$/g, "");
+			const said = line(i.opening, 200);
+			// Marks around the whole line go; a line that quotes someone keeps its own.
+			const opening = said.match(/^["“]([^"“”]+)["”]$/)?.[1] ?? said;
 			return opening ? [{ opening, style: line(i.style, 200), why: line(i.why, 300), format: parseFormatId(line(i.format, 40)) ?? "", platform: platforms.has(line(i.platform, 20)) ? line(i.platform, 20) : "", source_url: known.has(line(i.source_url, 500)) ? line(i.source_url, 500) : source(i.source_url) }] : [];
 		}),
 		// A rule nobody can check is not one to film by.

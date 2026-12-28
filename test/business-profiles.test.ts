@@ -8,7 +8,7 @@ import { fakeTables } from "./helpers/fake-tables";
 import { placeRows } from "../lib/business/place-rows";
 import { areasOf, readWebsite, slugOf } from "../lib/business/profile";
 import { findIndustryAccounts, industryAccounts, lookUpBusiness } from "../lib/business/lookup";
-import { addIndustry, businessState, saveProfile } from "../lib/business/store";
+import { findPlace, addIndustry, businessState, saveProfile } from "../lib/business/store";
 import { saveSiteAi, siteAiSettings } from "../lib/site-ai";
 
 process.env.CREDENTIALS_KEY = "test-credentials-key";
@@ -230,4 +230,11 @@ test("the picker's place search has an address of its own: /api/places is the fi
 	const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 	assert.match(read("../app/api/places/route.ts"), /listPlaces[\s\S]*export async function POST[\s\S]*createPlace/);
 	assert.match(read("../lib/business/client.ts"), /\/api\/account\/business\/places\?q=/);
+});
+
+test("a city called City is found under its own name, and Kansas City stays itself", async () => {
+	const db = world();
+	db.tables.places.push(place("united-states/new-york", "New York, United States", 1), place("united-states/missouri/kansas-city", "Kansas City, Missouri, United States", 2), place("united-states/missouri/kansas", "Kansas, Missouri, United States", 2));
+	const at = (city: string, state: string) => findPlace(db.client, { city, state, country: "United States" });
+	assert.deepEqual([await at("New York City", "New York"), await at("New York", "New York"), await at("Kansas City", "Missouri"), await at("", "New York")], [MANHATTAN, MANHATTAN, "united-states/missouri/kansas-city", "united-states/new-york"]);
 });

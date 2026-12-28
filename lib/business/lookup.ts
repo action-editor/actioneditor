@@ -40,7 +40,7 @@ export async function lookUpBusiness(db: SupabaseClient, userId: string, account
 				"industries: the ids from the list below that fit, the closest first, five at most.",
 				"new_industry: when none of them says what the business does, a general name of one to four words in English for its industry; otherwise empty.",
 				"reach: local when it serves customers in and around certain cities or states, national when it serves one country, international when it serves several countries or anyone online, unknown when the pages do not show it.",
-				"places: for local, the cities it serves, or the states when it serves whole states, ten at most; for national, the country alone; for international, the country it is based in if shown. English names, the country in full (United States), empty text for a part that does not apply.",
+				"places: for local, the cities it serves, or the states when it serves whole states, ten at most; for national, the country alone; for international, the country it is based in if shown. A city by its own name, not a part of it: New York, not Manhattan. English names, the country in full (United States), empty text for a part that does not apply.",
 				`Industries (id: name):\n${industries.map((i) => `${i.id}: ${i.label}`).join("\n")}`,
 			]
 				.filter(Boolean)
@@ -145,7 +145,7 @@ export async function findIndustryAccounts(db: SupabaseClient, userId: string, i
 			system: `You find social media accounts of businesses and professionals. ${UNTRUSTED} Give only accounts whose address you saw in a search result or on a page; never write one from memory.`,
 			prompt: [
 				`Find up to 15 leading social media accounts in this industry: ${label}. ${where}`,
-				"Leading means widely followed or often named in lists of the best accounts to follow. Only accounts of businesses, professionals or creators who post publicly about this industry; no private people.",
+				"Leading means widely followed or often named in lists of the best accounts to follow. Only accounts of businesses, professionals or creators who post publicly about this industry; no private people. Prefer people who show themselves in their own videos and have posted in the past month over company pages and accounts known only from an old list.",
 				`Platforms: ${PROFILE_PLATFORMS.map((p) => p.label).join(", ")}.`,
 				"profile_url: the full address of the profile. about: what they post, in under 15 words, in English. style: what makes their videos or posts work, in under 15 words, in English, only as far as the pages show it, otherwise empty. last_post_on: the date of the newest post you saw as YYYY-MM-DD, empty when no page shows a date. source_url: the address of the page or search result you got the account from. city, state, country: where the account is based, in English with the country in full (United States), empty text when the pages do not say.",
 				`working: up to six kinds of video or post that a page you read says are doing well in this industry now. what: one sentence in English on what it is and why it works, naming no private person. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. source_url: that page. An empty list when no page says so.`,

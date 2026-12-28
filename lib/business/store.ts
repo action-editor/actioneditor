@@ -163,8 +163,10 @@ export async function findPlace(db: SupabaseClient, at: { city?: string; state?:
 	const country = slugOf(at.country ?? "");
 	if (!country) return null;
 	const state = slugOf(at.state ?? "");
-	const city = slugOf(at.city ?? "");
-	const wanted = [state && city && `${country}/${state}/${city}`, city && `${country}/${city}`, state && `${country}/${state}`, country].filter((id): id is string => Boolean(id));
+	const named = slugOf(at.city ?? "");
+	// "New York City" is New York in the list; Kansas City is itself, and is tried first.
+	const cities = named ? [...new Set([named, named.replace(/-city$/, "")])] : [];
+	const wanted = [...cities.flatMap((city) => [state && `${country}/${state}/${city}`, `${country}/${city}`]), state && `${country}/${state}`, country].filter((id): id is string => Boolean(id));
 	return (await placesById(db, wanted))[0]?.id ?? null;
 }
 

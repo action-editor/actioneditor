@@ -210,6 +210,15 @@ test("the plan as a document: text from a web page stays text", () => {
 	assert.equal(planMarkdown(plan, words), "# Plan\n\nSee \\[this\\](javascript:x) \\<b\\>\n\n## Pages\n\n- https://a.com: Not read.\n\n## Ideas\n\n1. “Hi” Tour. ([Source](https://a.com/x%281%29))\n");
 });
 
+test("only marks around a whole opening are taken off", async () => {
+	const db = world();
+	await on(db);
+	const idea = (opening: string) => ({ opening, style: "", why: "" });
+	reply = () => answer(said({ ideas: [idea("“We love it. Let's offer half.” My face"), idea("\"What $900k buys\""), idea("He said “no”")] }));
+	await makePlan(db.client, U, "English");
+	assert.deepEqual((await planOfRow(db)).ideas.map((i) => i.opening), ["“We love it. Let's offer half.” My face", "What $900k buys", "He said “no”"]);
+});
+
 test("votes steer the next ideas and the pipelines, and are the person's own", async () => {
 	const db = world();
 	await on(db);
