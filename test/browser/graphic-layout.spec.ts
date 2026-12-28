@@ -8,7 +8,8 @@ import { addSpecBundle, gotoHarness, type SpecBundle, specBundle, specBundleOutp
  * An inserted graphic's text stays inside its box: big words ran off both sides of a vertical video,
  * and a long quote was one line. And changing how a graphic moves leaves it what it is: each part of
  * a lower third stays in its place in the plate, a progress bar still fills, and its sound plays
- * once. Every part used to land in the middle of the same resting place.
+ * once. Every part used to land in the middle of the same resting place. The moving item of a cycle sat
+ * in the top left corner, and a progress bar filled from its middle.
  */
 
 let bundle: SpecBundle;
@@ -117,6 +118,25 @@ test("one undo takes a look back whole, and the next look draws and sounds each 
 	expect(heard).toBeGreaterThan(kinds.length / 2);
 });
 
+test("drawing a graphic half-way in leaves it where it rests, and the next look too", async ({ page }) => {
+	await open(page);
+	const kinds = await page.evaluate(() => window.__graphicLayout.kinds());
+	for (const kind of kinds) {
+		const [placed, drawn, changed] = await page.evaluate(async (k) => {
+			const { draw, insert, layout, look } = window.__graphicLayout;
+			const places = () => layout().map(({ what, x, y }) => `${what} at ${x}, ${y}`);
+			await insert(k, {}, 1920, 1080);
+			const states = [places()];
+			await draw(0.1);
+			states.push(places());
+			await look("punchy");
+			return [...states, places()];
+		}, kind);
+		expect(drawn, `${kind}, drawn`).toEqual(placed);
+		expect(changed, `${kind}, in another look`).toEqual(placed);
+	}
+});
+
 test("the name starts at the left of its plate, beside the bar", async ({ page }) => {
 	const graphic = await insert(page, "lower_third", NAME);
 	const [, bar, name, role] = await graphic.layout();
@@ -166,13 +186,48 @@ test("another entrance leaves a part in place; another resting place moves it", 
 	expect([after[0], after[1], after[3]]).toEqual([before[0], before[1], before[3]]);
 });
 
-test("a progress bar still fills after the look changes", async ({ page }) => {
-	const graphic = await insert(page, "progress_bar", {});
-	const before = await page.evaluate(() => window.__graphicLayout.fill());
-	expect(before?.length).toBe(2);
-	await graphic.look("punchy");
-	expect(await page.evaluate(() => window.__graphicLayout.fill())).toEqual(before);
-});
+for (const [ratio, size] of [["16:9", [1920, 1080]], ["9:16", [1080, 1920]]] as const) {
+	test(`a progress bar fills from the left end of its faint track, in the preview and in the exported video, ${ratio}`, async ({ page }) => {
+		const graphic = await insert(page, "progress_bar", {}, [...size]);
+		for (const look of ["clean", "punchy"] as const) {
+			await graphic.look(look);
+			const [[track], bars] = await page.evaluate(async () => [await window.__graphicLayout.drawn(0, [2]), await window.__graphicLayout.drawn(1, [1, 2.5, 4.5])]);
+			for (const where of ["previewed", "exported"] as const) {
+				const { left, right, solid } = track[where];
+				expect(solid, `${look}, ${where}: the track`).toBeCloseTo(0.25, 2);
+				expect(Math.max(Math.abs(left - 0.06), Math.abs(right - 0.94)), `${look}, ${where}: the track from ${left} to ${right}`).toBeLessThan(0.002);
+				// Empty for a quarter of a second, full a fifth of a second before its end.
+				for (const [i, second] of [1, 2.5, 4.5].entries()) {
+					const bar = bars[i][where];
+					const what = `${look}, ${where} at ${second} s: from ${bar.left} to ${bar.right}`;
+					expect(Math.abs(bar.left - left), what).toBeLessThan(0.003);
+					expect(Math.abs(bar.right - left - ((right - left) * (second - 0.25)) / 4.8), what).toBeLessThan(0.003);
+				}
+			}
+		}
+	});
+
+	test(`the moving item of a cycle goes from step to step, in the preview and in the exported video, ${ratio}`, async ({ page }) => {
+		const graphic = await insert(page, "cycle", { ITEMS: "Plan\nFilm\nEdit" }, [...size]);
+		for (const look of ["clean", "punchy"] as const) {
+			await graphic.look(look);
+			const [steps, item] = await page.evaluate(async () => {
+				const { drawn, stops } = window.__graphicLayout;
+				return [[...(await drawn(0, [3])), ...(await drawn(1, [3])), ...(await drawn(2, [3]))], await drawn(-1, stops(-1))];
+			});
+			expect(item.length, `${look}: once round`).toBe(4);
+			for (const where of ["previewed", "exported"] as const) {
+				const middle = (box: (typeof item)[number]) => [(box[where].left + box[where].right) / 2, (box[where].top + box[where].bottom) / 2];
+				for (const [i, at] of item.entries()) {
+					const [x, y] = middle(at);
+					const [stepX, stepY] = middle(steps[i % 3]);
+					const what = `${look}, ${where}: at ${x}, ${y} for step ${(i % 3) + 1} at ${stepX}, ${stepY}`;
+					expect(Math.hypot(x - stepX, y - stepY), what).toBeLessThan(0.004);
+				}
+			}
+		}
+	});
+}
 
 const QUOTE = "The corner place is where the whole street meets before work, and nobody is ever in a hurry";
 

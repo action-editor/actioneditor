@@ -13,7 +13,8 @@ import { compiledToEdit } from "../lib/template/components/build-edit";
 import { GRAPHIC_KIND_DEFS } from "../lib/template/components/graphics-catalog";
 import { compileGraphic } from "../lib/template/components/graphics-recipes";
 import { LOOKS, type Look, lookStyle } from "../lib/template/components/motion";
-import { applyMotionToClip, getClipMotionEntry, getProjectMotionSettings, inPlaceOptions, setProjectLook } from "../packages/actioneditor-editor/editor/motion/apply-motion";
+import { applyMotionToClip, getClipMotionEntry, getProjectMotionSettings, inPlaceOptions, PATH_KF_PREFIX, setProjectLook } from "../packages/actioneditor-editor/editor/motion/apply-motion";
+import { findEditorClip, readKeyframes } from "../packages/actioneditor-editor/editor/motion/editor-clips";
 import { insertGraphic } from "../packages/actioneditor-editor/editor/motion/insert-graphic";
 import { writeLocalTemplate } from "../packages/actioneditor-editor/services/local-projects";
 import { bindProjectToTemplate } from "../packages/actioneditor-editor/services/project-template-binding";
@@ -21,6 +22,8 @@ import { useEngineStore } from "../packages/actioneditor-editor/stores/engine-st
 import { useProjectStore } from "../packages/actioneditor-editor/stores/project-store";
 import { installMemoryIndexedDb } from "./helpers/memory-indexeddb";
 
+/** Pictures of the media library, for the slots that take one. */
+const PICTURES = ["pic-a", "pic-b", "pic-c"];
 const real = { fetch: globalThis.fetch, log: console.log, canvas: globalThis.OffscreenCanvas, parser: globalThis.DOMParser };
 const store = () => useProjectStore.getState();
 const SAVED = "local_10c4000000000001";
@@ -53,10 +56,13 @@ after(() => {
 });
 
 /** An empty project in this Look with one graphic on it; answers its parts. */
-async function place(kind: string, look: Look): Promise<string[]> {
+async function place(kind: string, look: Look, values?: Record<string, string[]>): Promise<string[]> {
 	store().createNewProject("Graphics", { width: 1920, height: 1080, frameRate: 30 });
+	const { project } = store();
+	const items = PICTURES.map((id) => ({ id, name: `${id}.png`, type: "image", metadata: { width: 800, height: 600, duration: 5 }, blob: null, fileHandle: null }));
+	useProjectStore.setState({ project: { ...project, mediaLibrary: { ...project.mediaLibrary, items: items as never } } });
 	await setProjectLook(look);
-	const made = await insertGraphic({ kind, atTime: 1, face: null });
+	const made = await insertGraphic({ kind, values, atTime: 1, face: null });
 	assert.equal(made.ok, true, `${kind}: ${made.error}`);
 	return made.clipIds;
 }
@@ -81,6 +87,19 @@ async function reopen() {
 	await saveProjectAsTemplate(GUEST_EDITOR_CONTEXT, "Graphics", { templateId: SAVED });
 	store().createNewProject("Another one");
 	await loadTemplateIntoStore({ templateId: SAVED, context: GUEST_EDITOR_CONTEXT, hydrateMedia: false });
+}
+
+/** The deck these scenes make, as an AI app or the Director composes one, opened from this device. */
+async function openDeck(scenes: ReturnType<typeof compileGraphic>[]) {
+	await writeLocalTemplate({ id: SAVED, name: "Deck", edit: compiledToEdit(scenes, "16:9") as never } as never);
+	// The keying is for a page.
+	globalThis.window ??= globalThis as never;
+	try {
+		await loadTemplateIntoStore({ templateId: SAVED, context: GUEST_EDITOR_CONTEXT, hydrateMedia: false });
+	} finally {
+		delete (globalThis as { window?: unknown }).window;
+	}
+	return Object.keys(store().project.motion?.clips ?? {});
 }
 
 /** Particles need a picture under them, and take no colour from the Look. */
@@ -260,14 +279,7 @@ test("a deck composed on the server follows the Look, and opening it leaves noth
 	const picture = compileGraphic({ kind: "floating_clip", values: { MEDIA: "https://files.example/shop.jpg" } }, "16:9", { look: "clean" });
 	// The callout as a deck made before 2026-12-27 has it: a box on its plate and on each of its words.
 	for (const clip of callout.clips) if (clip.motion) clip.motion.frame = "rounded";
-	await writeLocalTemplate({ id: SAVED, name: "Deck", edit: compiledToEdit([scene, callout, picture], "16:9") as never } as never);
-	// The keying is for a page.
-	globalThis.window ??= globalThis as never;
-	try {
-		await loadTemplateIntoStore({ templateId: SAVED, context: GUEST_EDITOR_CONTEXT, hydrateMedia: false });
-	} finally {
-		delete (globalThis as { window?: unknown }).window;
-	}
+	await openDeck([scene, callout, picture]);
 	const entries = store().project.motion?.clips ?? {};
 	const framed = Object.entries(entries).filter(([, entry]) => entry.frameClipId);
 	assert.deepEqual(framed.map(([id]) => isWordsOrShape(id)), [false], "the picture has its frame, the callout no box");
@@ -283,6 +295,108 @@ test("a deck composed on the server follows the Look, and opening it leaves noth
 	await applyMotionToClip(text, { ...(getClipMotionEntry(text)?.spec as object), frame: "rounded" }, inPlaceOptions(text, ["frame"]));
 	await setProjectLook("punchy");
 	assert.ok(getClipMotionEntry(text)?.frameClipId);
+});
+
+/** Where the keyframes of a clip hold its middle: [seconds from its start, place on the canvas (0..1)]. */
+function held(id: string, axis: "x" | "y") {
+	const clip = findEditorClip(id);
+	assert.ok(clip);
+	const { fitBox } = clip.transform;
+	const [size, side] = axis === "x" ? ([1920, "w"] as const) : ([1080, "h"] as const);
+	return readKeyframes(clip)
+		.filter((k) => k.property === `position.${axis}`)
+		.map((k) => [k.time, fitBox && clip.kind === "media" ? fitBox[axis] + fitBox[side] / 2 + k.value / size : k.value]);
+}
+const near = (got: number[], want: number[], what: string) =>
+	got.forEach((n, i) => assert.ok(Math.abs(n - want[i]) < 0.001, `${what}: ${got} is not ${want}`));
+
+/** The side a part flies in from: the left or the top, or the far one. */
+const FLIES_FROM = new Map([
+	["fly-left", { axis: "x", far: false }],
+	["fly-right", { axis: "x", far: true }],
+	["fly-top", { axis: "y", far: false }],
+]);
+
+/** Every part with a path goes along it from its first point on, and the ring round it too. */
+function alongTheirPaths(ids: string[], scene: ReturnType<typeof compileGraphic>, rings: number, when: string) {
+	const movers = ids.filter((id) => readKeyframes(findEditorClip(id) as never).some((k) => k.id.startsWith(PATH_KF_PREFIX)));
+	const pieces = scene.clips.filter((clip) => clip.pathPoints);
+	assert.equal(movers.length, pieces.length, `${when}: the parts that move`);
+	const withRing = movers.map((id) => [id, getClipMotionEntry(id)?.frameClipId].filter((part): part is string => Boolean(part)));
+	assert.equal(withRing.filter((parts) => parts.length > 1).length, rings, `${when}: their rings`);
+	for (const [i, { slotKey, pathPoints = [], motion }] of pieces.entries()) {
+		for (const part of withRing[i]) {
+			for (const axis of ["x", "y"] as const) {
+				const keys = held(part, axis);
+				const path = keys.slice(-pathPoints.length);
+				const what = `${when}: ${slotKey}${part === movers[i] ? "" : "'s ring"}, ${axis}`;
+				for (const [n, point] of pathPoints.entries()) near(path[n], [point.t, point[axis]], what);
+				// Before it, a part that flies in still does: from outside the frame.
+				const from = FLIES_FROM.get(motion?.enter ?? "");
+				if (from?.axis !== axis) continue;
+				assert.ok(from.far ? keys[0][1] > 1 : keys[0][1] < 0, `${what} comes in from outside, not from ${keys[0][1]}`);
+			}
+		}
+	}
+}
+
+const MOVING: Array<[what: string, kind: string, values: Record<string, string[]>, rings: number]> = [
+	["a cycle of words", "cycle", { ITEMS: ["Plan", "Film", "Edit"] }, 0],
+	["a cycle of pictures", "cycle", { ITEMS: ["Plan", "Film", "Edit"], MEDIA: PICTURES }, 1],
+	["a converge of pictures", "converge", { MEDIA: PICTURES }, 3],
+	["a converge with empty slots", "converge", { MEDIA: ["", ""] }, 2],
+];
+
+test("the moving part of a cycle or a converge goes along its path, its ring with it", async () => {
+	for (const [what, kind, values, rings] of MOVING) {
+		const scene = compileGraphic({ kind, values }, "16:9", { captionBand: false });
+		const ids = await place(kind, "clean", values);
+		assert.equal(ids.some((id) => findEditorClip(id)?.kind === "media"), values.MEDIA?.[0] === PICTURES[0], `${what}: real pictures`);
+		alongTheirPaths(ids, scene, rings, what);
+		await setProjectLook("playful");
+		alongTheirPaths(ids, scene, rings, `${what} in another Look`);
+		await store().undo();
+		alongTheirPaths(ids, scene, rings, `${what}, undone`);
+		await reopen();
+		alongTheirPaths(ids, scene, rings, `${what}, opened again`);
+	}
+});
+
+test("so it does in a deck composed on the server", async () => {
+	const urls = PICTURES.map((name) => `https://files.example/${name}.jpg`);
+	for (const [what, kind, values, rings] of MOVING.slice(0, 3)) {
+		const scene = compileGraphic({ kind, values: values.MEDIA ? { ...values, MEDIA: urls } : values }, "16:9");
+		const ids = await openDeck([scene]);
+		alongTheirPaths(ids, scene, rings, `${what} in a deck`);
+		await setProjectLook("cinematic");
+		alongTheirPaths(ids, scene, rings, `${what} in a deck, in another Look`);
+	}
+});
+
+test("a progress bar fills from the left end of its track to the right one, over a faint track", async () => {
+	const ends = (middle: number, scale: number) => [-1, 1].map((side) => middle + (side * scale * 1080 * 0.15) / 1920 / 2);
+	const fills = (ids: string[], when: string) => {
+		const [track, fill] = ids.flatMap((id) => store().getShapeClip(id) ?? []);
+		assert.deepEqual(painted(track.id).fill, ["#ffffff", 0.25], `${when}: the track`);
+		const [left, right] = ends(track.transform.position.x, track.transform.scale.x);
+		const values = (property: string) => (fill.keyframes ?? []).filter((k) => k.property === property).map((k) => k.value as number);
+		const scales = values("scale.x");
+		const drawn = values("position.x").map((x, i) => ends(x, scales[i]));
+		assert.equal(drawn.length, 3, when);
+		near(drawn[0], [left, left], `${when}: empty`);
+		near(drawn[1], [left, left], `${when}: empty until the graphic is up`);
+		near(drawn[2], [left, right], `${when}: full`);
+		return [left, right];
+	};
+	const scene = compileGraphic({ kind: "progress_bar", values: {} }, "16:9");
+	const { x, w } = scene.clips[0].zone;
+	const ids = await place("progress_bar", "clean");
+	near(fills(ids, "placed"), [x, x + w], "the track in its place");
+	await setProjectLook("punchy");
+	fills(ids, "in another Look");
+	await reopen();
+	fills(ids, "opened again");
+	fills(await openDeck([scene]), "in a deck composed on the server");
 });
 
 test("a graphic turned into another kind, and back, is saved as what it is", async () => {

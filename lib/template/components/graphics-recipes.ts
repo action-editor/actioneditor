@@ -615,8 +615,7 @@ const RECIPES: Record<string, (ctx: Ctx) => void> = {
 		const full: ZoneRect = { x: 0, y: 0, w: 1, h: 1 };
 		const dim = spec(ctx, { enter: "none", exit: "fade", idle: "none", frame: "none", shadow: false, sound: false });
 		// The dim is drawn with its hole in it, rather than a plate plus an inverted
-		// mask: only media clips render masks on the canvas, and a shape keeps none of
-		// a piece's opacity, so that plate was a solid frame with no cut-out.
+		// mask: only media clips render masks on the canvas, so that plate had no cut-out.
 		ctx.clips.push(svgClip(ctx, "DIM", dimWithHoleSvg(ctx.W, ctx.H, target.zone, shape), full, 0, ctx.duration, dim));
 		const pad = 0.015;
 		const box: ZoneRect = { x: target.zone.x - pad, y: target.zone.y - pad * (ctx.W / ctx.H), w: target.zone.w + pad * 2, h: target.zone.h + pad * 2 * (ctx.W / ctx.H) };
