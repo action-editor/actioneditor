@@ -36,6 +36,7 @@ import {
 	whisperFilesCached,
 	whisperLoadReport,
 } from "@/lib/transcript/whisper-load-progress";
+import { assertWhole, readWhole } from "@/lib/transcript/whole-download";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -556,9 +557,11 @@ async function transcribeMediaUrlNow(
 		else signal.addEventListener("abort", onExternalAbort, { once: true });
 	}
 
-	let mediaBlob: Blob;
-	try {
-		const response = await fetch(url, { signal: controller.signal });
+	// One read of the file. A body that ends before the declared size is read
+	// again (lib/transcript/whole-download.ts): what came of it would decode, and
+	// the transcript would stop part-way and be saved as finished.
+	const readMedia = async (init: { cache?: RequestCache }): Promise<{ blob: Blob } | { staged: DownloadedFile }> => {
+		const response = await fetch(url, { ...init, signal: controller.signal });
 		if (!response.ok) throw new Error(`Fetch failed: ${response.status}`);
 
 		const contentLength = response.headers.get("content-length");
@@ -583,10 +586,12 @@ async function transcribeMediaUrlNow(
 				totalBytes,
 			);
 			try {
-				return await transcribeLargeFile(dl.file, { signal, onProgress, download, betweenChunks });
-			} finally {
+				assertWhole(dl.file.size, totalBytes);
+			} catch (err) {
 				await dl.cleanup().catch(() => {});
+				throw err;
 			}
+			return { staged: dl };
 		}
 
 		// ── Normal path: stream to a Blob built from the chunk list (a single
@@ -604,17 +609,30 @@ async function transcribeMediaUrlNow(
 				fetchTimeoutMs,
 				controller,
 			);
-			mediaBlob = new Blob(chunks as unknown as BlobPart[], {
-				type: response.headers.get("content-type") || undefined,
-			});
-		} else {
-			mediaBlob = await response.blob();
-			onProgress?.({
-				phase: "fetching",
-				loadedBytes: mediaBlob.size,
-				totalBytes: mediaBlob.size,
-			});
+			assertWhole(loaded, totalBytes);
+			return {
+				blob: new Blob(chunks as unknown as BlobPart[], {
+					type: response.headers.get("content-type") || undefined,
+				}),
+			};
 		}
+		const blob = await response.blob();
+		assertWhole(blob.size, totalBytes);
+		onProgress?.({ phase: "fetching", loadedBytes: blob.size, totalBytes: blob.size });
+		return { blob };
+	};
+
+	let mediaBlob: Blob;
+	try {
+		const media = await readWhole(readMedia);
+		if ("staged" in media) {
+			try {
+				return await transcribeLargeFile(media.staged.file, { signal, onProgress, download, betweenChunks });
+			} finally {
+				await media.staged.cleanup().catch(() => {});
+			}
+		}
+		mediaBlob = media.blob;
 	} finally {
 		if (signal) signal.removeEventListener("abort", onExternalAbort);
 	}
