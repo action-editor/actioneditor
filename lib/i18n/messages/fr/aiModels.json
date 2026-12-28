@@ -254,6 +254,7 @@
 			"qwen3_1_7b": "Analyse de meilleure qualité — bien pour des métadonnées sociales détaillées",
 			"phi35Mini": "Le modèle de raisonnement de Microsoft — sortie structurée solide",
 			"qwen35_4b": "Directeur IA dans le navigateur — planifie diaporamas et clips selon un schéma JSON (6 Go de RAM ou plus)",
+			"gemma4E4b": "Le modèle de Google — bons textes sociaux, plus lent que Qwen 3.5 4B (nécessite une carte graphique)",
 			"qwen35_4bMlc": "Version WebGPU du modèle navigateur du Directeur IA (environ 4 Go de VRAM)",
 			"qwen35_9bMlc": "Modèle GPU de la plus haute qualité (WebGPU, 12 Go+ de VRAM) — meilleurs textes sociaux",
 			"qwen38_27b": "Clore llama-server Q4_K_M — jamais proposé sur téléphone"

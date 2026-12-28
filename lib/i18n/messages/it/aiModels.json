@@ -254,6 +254,7 @@
 			"qwen3_1_7b": "Analisi di qualità superiore — buono per meta social dettagliati",
 			"phi35Mini": "Il modello di ragionamento di Microsoft — ottimo output strutturato",
 			"qwen35_4b": "Regista IA nel browser — pianifica presentazioni e clip secondo uno schema JSON (richiede 6+ GB di RAM)",
+			"gemma4E4b": "Il modello di Google — buoni testi social, più lento di Qwen 3.5 4B (richiede una scheda grafica)",
 			"qwen35_4bMlc": "Build WebGPU del modello nel browser del Regista IA (circa 4 GB di VRAM)",
 			"qwen35_9bMlc": "Modello GPU di massima qualità (WebGPU, 12 GB+ di VRAM) — i migliori testi social",
 			"qwen38_27b": "Clore llama-server Q4_K_M — mai offerto sui telefoni"

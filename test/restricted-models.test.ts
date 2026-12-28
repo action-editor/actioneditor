@@ -18,7 +18,7 @@ test("no model the boxes download is restricted", () => {
 
 test("no model in the writing catalog is restricted", () => {
 	const hits = MODEL_CATALOG.flatMap((m) =>
-		[m.id, m.mlcModelId, (m as { mlcModelUrl?: string }).mlcModelUrl, (m as { hfRepo?: string }).hfRepo]
+		[m.id, m.ggufUrl, m.mmprojUrl, m.mlcModelId, (m as { mlcModelUrl?: string }).mlcModelUrl, (m as { hfRepo?: string }).hfRepo]
 			.filter((v): v is string => typeof v === "string")
 			.map((v) => ({ id: m.id, v, reason: restrictedReason(`${v.replace(/^https:\/\/huggingface\.co\//, "")}/`) }))
 			.filter((h) => h.reason),
@@ -33,6 +33,12 @@ test("the list catches what it is for", () => {
 	assert.ok(restrictedReason("Xenova/nllb-200-distilled-600M/resolve/main/onnx/encoder_model.onnx"));
 	assert.ok(restrictedReason("onnx-community/gemma-3-1b-it-ONNX/resolve/main/config.json"));
 	assert.ok(restrictedReason("onnx-community/Llama-3.2-1B-Instruct/resolve/main/config.json"));
+	// Google put Gemma 4 under Apache 2.0; its earlier Gemmas, and models made from them, stay out.
+	for (const older of ["google/gemma-3-4b-it", "google/gemma-2-2b-it", "google/codegemma-2b", "lmstudio-community/gemma-3-270m-it-GGUF", "someone/gemma-3-and-gemma-4-merged"]) {
+		assert.ok(restrictedReason(`${older}/resolve/main/x`), older);
+	}
+	assert.equal(restrictedReason("google/gemma-4-E4B-it/resolve/main/model.safetensors"), null);
+	assert.equal(restrictedReason("unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf"), null);
 	assert.equal(restrictedReason("ICIJ/nsfw-image-detection-384-onnx/resolve/4f63fac/marqo-nsfw-384.onnx"), null);
 	assert.equal(restrictedReason("unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf"), null);
 	assert.equal(restrictedReason("stabilityai/sd-vae-ft-mse/resolve/main/config.json"), null);

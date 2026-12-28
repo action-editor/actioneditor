@@ -16,7 +16,7 @@
 import { createAnswerWatch, isGpuLostError, ModelGoneError, modelGoneMessage, type ModelRunsOn } from "./answer-stall";
 import { createStallWatch, describeLoadError, loadStallMessage } from "./load-stall";
 import type { LLMBackend, ProgressCallback, CompletionOptions } from "./types";
-import { getModelById, type ModelEntry, wllamaCpuNeedsSmallMemory } from "./model-catalog";
+import { getModelById, type ModelEntry, needsGraphicsCard, wllamaCpuNeedsSmallMemory } from "./model-catalog";
 import { absoluteAssetUrl, assetOrigin, assetUrl, versionedAsset } from "../../storage/asset-url";
 import { threadsFor } from "../../browser-ai/ai-window-protocol";
 import { isWebGpuUsable, wasmMemory64Supported } from "../../browser-ai/device-probe";
@@ -167,6 +167,10 @@ export class WllamaBackend implements LLMBackend {
 		// its CPU build on its own. Say so rather than letting a slow run look
 		// like a hang, and keep n_gpu_layers honest.
 		const hasWebGPU = gpuAdapter && wllamaGpuWasmSupported();
+		// Said before the download: it was picked where there was a card, or by an AI app.
+		if (!hasWebGPU && modelEntry && needsGraphicsCard(modelEntry)) {
+			throw new Error(`${modelEntry.label} is too large to run without a graphics card, and this browser cannot use one. Choose a smaller model.`);
+		}
 		this.notice =
 			gpuAdapter && !hasWebGPU
 				? "Running on CPU: this browser has WebGPU but not the JSPI/Memory64 WebAssembly features the GPU build needs. Chrome or Edge 129+ runs it on the GPU."

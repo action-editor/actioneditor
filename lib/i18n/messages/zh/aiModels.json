@@ -254,6 +254,7 @@
 			"qwen3_1_7b": "更高质量的分析——适合详细的社交元数据",
 			"phi35Mini": "Microsoft 的推理模型——结构化输出能力强",
 			"qwen35_4b": "浏览器中的 AI 导演——按 JSON schema 规划幻灯片和片段（需要 6 GB 以上内存）",
+			"gemma4E4b": "Google 的模型——擅长社交文案，但比 Qwen 3.5 4B 慢（需要显卡）",
 			"qwen35_4bMlc": "AI 导演浏览器模型的 WebGPU 版本（约 4 GB 显存）",
 			"qwen35_9bMlc": "质量最高的 GPU 模型（WebGPU，12 GB 以上显存）——社交文案最佳",
 			"qwen38_27b": "Clore llama-server Q4_K_M——不在手机上提供"

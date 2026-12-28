@@ -254,6 +254,7 @@
 			"qwen3_1_7b": "より高品質な分析 — 詳細なソーシャルメタ情報に適しています",
 			"phi35Mini": "Microsoft の推論モデル — 構造化出力に強い",
 			"qwen35_4b": "ブラウザー内の AIディレクター — スライドショーやクリップを JSON スキーマで計画（6 GB 以上の RAM が必要）",
+			"gemma4E4b": "Google のモデル — ソーシャル用の文章が得意。Qwen 3.5 4B より遅め（グラフィックカードが必要）",
 			"qwen35_4bMlc": "AIディレクターのブラウザーモデルの WebGPU 版（約 4 GB の VRAM）",
 			"qwen35_9bMlc": "最高品質の GPU モデル（WebGPU、12 GB 以上の VRAM）— ソーシャル用の文章に最適",
 			"qwen38_27b": "Clore llama-server Q4_K_M — スマートフォンでは提供されません"

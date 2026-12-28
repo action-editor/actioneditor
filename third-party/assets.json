@@ -886,6 +886,22 @@
 			"notes": "A writing model a website guest can choose in the browser. Downloaded only when chosen."
 		},
 		{
+			"id": "gemma-4-gguf",
+			"name": "Gemma 4 E4B (instruction-tuned), GGUF build",
+			"files": [],
+			"models": [
+				"unsloth/gemma-4-E4B-it-GGUF",
+				"google/gemma-4-E4B-it"
+			],
+			"source": "https://huggingface.co/google/gemma-4-E4B-it (GGUF: https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF)",
+			"license": "Apache-2.0",
+			"copyright": "Copyright Google LLC",
+			"licenseFiles": [
+				"texts/Apache-2.0.txt"
+			],
+			"notes": "An AI Director and writing model a person can choose in the browser, and in the desktop app's llama-server. Downloaded only when chosen. Both Hugging Face pages say Apache-2.0 and neither is gated; the license Google's page links to (https://ai.google.dev/gemma/docs/gemma_4_license) is the Apache License 2.0 with nothing added (read 28 December 2026). The Gemmas before version 4 are under Google's Gemma Terms of Use and stay on restricted-models.json."
+		},
+		{
 			"id": "webllm-model-libs",
 			"name": "WebLLM model libraries (mlc-ai/binary-mlc-llm-libs)",
 			"files": [],

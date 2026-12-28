@@ -26,7 +26,7 @@ import {
 } from "@/lib/browser-ai/browser-ai-preference";
 import { DOWNLOAD_WAIT_MESSAGE, forgetDownloadDeclines, isDownloadConsentError } from "@/lib/browser-ai/download-consent";
 import { llmVariant, parseLlmVariant } from "@/lib/browser-ai/families/llm";
-import { getModelById, isModelHeavyForDevice, type ModelEntry, pickableModels } from "@/lib/llm/backends/model-catalog";
+import { getModelById, isModelHeavyForDevice, type ModelEntry, pickableModels, runsHere } from "@/lib/llm/backends/model-catalog";
 import { isOwnFileUrl } from "@/lib/llm/backends/own-models";
 import { getCompatibleModels, getTaskCategory } from "@/lib/llm/backends/task-model-registry";
 import { isBuiltinLLMBackendId, listPickableLLMBackends, onLLMBackendsChanged } from "@/lib/llm/backends/registry";
@@ -196,6 +196,7 @@ const MODEL_KEYS: Readonly<Record<string, string>> = {
 	"qwen3-1.7b": "qwen3_1_7b",
 	"phi3.5-mini-instruct": "phi35Mini",
 	"qwen3.5-4b": "qwen35_4b",
+	"gemma-4-e4b": "gemma4E4b",
 	"Qwen3.5-4B-q4f16_1-MLC": "qwen35_4bMlc",
 	"Qwen3.5-9B-q4f16_1-MLC": "qwen35_9bMlc",
 	"qwen38-27b": "qwen38_27b",
@@ -256,7 +257,8 @@ export function useBrowserAiModelChoice(scope: PickerScope): {
 	}, [scope]);
 	const { probe } = useBrowserAi();
 	const isMobile = probe?.isMobile ?? false;
-	const webgpuUsable = probe ? !!probe.webgpu && !probe.webgpu.software : true;
+	const webllm = probe ? !!probe.webgpu && !probe.webgpu.software : true;
+	const wllama = probe ? webllm && !isMobile && probe.wasm.jspi && probe.wasm.memory64 : true;
 	const ownModels = useOwnModels();
 
 	const offered = useMemo(() => {
@@ -266,8 +268,8 @@ export function useBrowserAiModelChoice(scope: PickerScope): {
 		if (scope === "primary") list = pickableModels().filter((m) => m.backend !== "remote");
 		else if (scope === "director") list = browserDirectorModels({ isMobile });
 		else list = getCompatibleModels(scope);
-		return webgpuUsable ? list : list.filter((m) => m.backend !== "webllm");
-	}, [scope, isMobile, webgpuUsable, ownModels]);
+		return list;
+	}, [scope, isMobile, ownModels]);
 
 	// Not for the Director (its menu stores a catalog model id) or a task with a
 	// model filter (SVG), and not before the preference that can hold one exists.
@@ -297,12 +299,15 @@ export function useBrowserAiModelChoice(scope: PickerScope): {
 		return resolveLlmChoice(scope, { pref: browserAi, taskModelPreferences });
 	}, [scope, directorChoice, browserAi, taskModelPreferences, allRegistered, ownModels]);
 
+	// Only what this browser can hold, and the chosen one even when it no longer
+	// can (the graphics card gone since): without it the menu shows another as chosen.
 	// An own model is offered for the jobs it may do. As the primary it is the
 	// choice for the others too, and the list then has to have it.
 	const models = useMemo(() => {
 		const chosen = choice && !isRegisteredBackendChoice(choice) ? getModelById(choice.modelId) : undefined;
-		return chosen?.own && !offered.some((m) => m.id === chosen.id) ? [...offered, chosen] : offered;
-	}, [offered, choice]);
+		const here = offered.filter((m) => m.id === chosen?.id || runsHere(m, { webllm, wllama }));
+		return chosen?.own && !here.some((m) => m.id === chosen.id) ? [...here, chosen] : here;
+	}, [offered, choice, webllm, wllama]);
 
 	const setChoice = useCallback(
 		(modelId: string, backendId?: LLMBackendRef) => {

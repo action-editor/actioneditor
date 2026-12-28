@@ -15,7 +15,7 @@
  */
 
 import { type GgufFacts, ggufFacts, ggufKind, quantFromName, readGgufHeader } from "../llm/backends/gguf-header";
-import { MODEL_CATALOG } from "../llm/backends/model-catalog";
+import { CPU_MODEL_LIMIT, MODEL_CATALOG } from "../llm/backends/model-catalog";
 import { DIRECTOR_CONTEXT, type OwnModel, ownContextSize, ownFileUrl, ownModelId } from "../llm/backends/own-models";
 import { ggufFileUrls } from "./model-storage";
 import { GB, MB } from "./types";
@@ -499,9 +499,6 @@ export interface OwnModelDevice {
 	freeBytes: number | null;
 }
 
-/** Without a graphics card everything sits in the engine's own 4 GB, the text it reads included. */
-export const CPU_MODEL_LIMIT = 3 * GB;
-
 export type OwnModelWarning = "unknownFamily" | "memory" | "room" | "small" | "base" | "readsLittle" | "slow" | "nonCommercial";
 
 /** "cc-by-nc-4.0", "mrl", "…-research-license", "…-non-commercial-license": what is made here is mostly meant to sell something. */
@@ -509,9 +506,10 @@ const NOT_FOR_BUSINESS = /(?:^|[^a-z])(?:nc|mrl|mnpl)(?:[^a-z]|$)|non-?commercia
 
 /** Refuse the version when it can never load here or is in the app's list already. */
 export function refuseVersion(version: OwnModelVersion, device: OwnModelDevice): void {
+	// Before "in the list already": where it cannot run, the list leaves it out.
+	if (!device.gpu && version.bytes > CPU_MODEL_LIMIT) throw new OwnModelError("tooBig", { limitBytes: CPU_MODEL_LIMIT });
 	const known = MODEL_CATALOG.find((m) => m.ggufUrl === version.url && !m.workerOnly);
 	if (known) throw new OwnModelError("known", { label: known.label });
-	if (!device.gpu && version.bytes > CPU_MODEL_LIMIT) throw new OwnModelError("tooBig", { limitBytes: CPU_MODEL_LIMIT });
 }
 
 /** What to say before the person goes on; none of it stops them. */

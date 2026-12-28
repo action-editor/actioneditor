@@ -38,8 +38,8 @@
 			"reason": "SDXL: CreativeML OpenRAIL++-M (use restrictions)"
 		},
 		{
-			"pattern": "(^|/)[^/]*gemma[^/]*/",
-			"reason": "Gemma: Gemma Terms of Use (use restrictions)"
+			"pattern": "(^|/)[^/]*gemma(?!-4-)[^/]*/",
+			"reason": "Gemma before version 4 and what was made from it: Gemma Terms of Use (use restrictions). Gemma 4 is Apache-2.0 and is let through (its license read 28 December 2026)"
 		},
 		{
 			"pattern": "llama-3",

@@ -57,6 +57,7 @@ test("Built In AI is the default and browser models stay on the device", () => {
 		[
 			"phi3.5-mini-instruct",
 			"qwen3.5-4b",
+			"gemma-4-e4b",
 			"Qwen3.5-4B-q4f16_1-MLC",
 			"Qwen3.5-9B-q4f16_1-MLC",
 		],
@@ -602,4 +603,20 @@ test("on the graphics chip a writing model reads its prompt in small pieces", as
 	const onCpu = await load("qwen3.5-4b", null);
 	assert.deepEqual([onCpu.n_gpu_layers, onCpu.n_batch], [0, 256]);
 	assert.equal((await load("qwen3-vl-2b", {})).n_batch, undefined, "a picture model keeps the default");
+	// 5 GB does not fit the engine's own 4 GB: without a card it is refused before its worker starts, so before its download.
+	assert.deepEqual([(await load("gemma-4-e4b", {})).n_gpu_layers, configs.length], [99, 0]);
+	await assert.rejects(load("gemma-4-e4b", null), /Gemma 4 E4B is too large to run without a graphics card/);
+	assert.equal(configs.length, 0);
+});
+
+test("a model that needs a graphics card is offered only where the browser can use one", async () => {
+	const { getFallbackModel, needsGraphicsCard, pickableModels, runsHere } = await import("../lib/llm/backends/model-catalog");
+	const mlc = ["Qwen3.5-4B-q4f16_1-MLC", "Qwen3.5-9B-q4f16_1-MLC"];
+	assert.deepEqual(pickableModels().filter(needsGraphicsCard).map((m) => m.id), ["gemma-4-e4b", ...mlc]);
+	const missing = (card: { webllm: boolean; wllama: boolean }) => pickableModels().filter((m) => !runsHere(m, card)).map((m) => m.id);
+	assert.deepEqual(missing({ webllm: true, wllama: true }), []);
+	assert.deepEqual(missing({ webllm: true, wllama: false }), ["gemma-4-e4b"], "a browser with WebGPU, without what the other engine needs");
+	assert.deepEqual(missing({ webllm: false, wllama: false }), ["gemma-4-e4b", ...mlc]);
+	// Gemma is as close to them in size as the 4B is; the one that also runs without a card stands in.
+	for (const id of mlc) assert.equal(getFallbackModel(id)?.id, "qwen3.5-4b");
 });

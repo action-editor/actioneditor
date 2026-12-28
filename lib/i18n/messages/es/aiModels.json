@@ -254,6 +254,7 @@
 			"qwen3_1_7b": "Análisis de mayor calidad: bueno para metadatos de redes detallados",
 			"phi35Mini": "El modelo de razonamiento de Microsoft: salida estructurada sólida",
 			"qwen35_4b": "AI Director en el navegador: planifica presentaciones y clips con un esquema JSON (necesita 6+ GB de RAM)",
+			"gemma4E4b": "El modelo de Google: buenos textos para redes, más lento que Qwen 3.5 4B (necesita una tarjeta gráfica)",
 			"qwen35_4bMlc": "Versión WebGPU del modelo de navegador del AI Director (unos 4 GB de VRAM)",
 			"qwen35_9bMlc": "El modelo de GPU de mayor calidad (WebGPU, 12 GB+ de VRAM): los mejores textos para redes",
 			"qwen38_27b": "Clore llama-server Q4_K_M: nunca se ofrece en teléfonos"

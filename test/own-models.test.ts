@@ -29,7 +29,6 @@ import {
 	withoutModel,
 } from "../lib/browser-ai/browser-ai-preference";
 import {
-	CPU_MODEL_LIMIT,
 	findOwnFile,
 	findOwnModel,
 	type FoundModel,
@@ -49,6 +48,7 @@ import { GB } from "../lib/browser-ai/types";
 import { LOCALES } from "../lib/i18n/locales";
 import { ggufFacts, ggufKind, quantFromName, readGgufHeader, textFamilies } from "../lib/llm/backends/gguf-header";
 import {
+	CPU_MODEL_LIMIT,
 	DEFAULT_MODEL_ID,
 	directorMcpBrowserModelOk,
 	getFallbackModel,
@@ -422,6 +422,10 @@ test("what cannot work is refused, what may go badly is said", () => {
 	assert.doesNotThrow(() => refuseVersion(found({}, { bytes: 9 * GB }).versions[0], device));
 	const builtIn = MODEL_CATALOG.find((m) => m.ggufUrl && !m.workerOnly)!;
 	assert.throws(() => refuseVersion(found({}, { url: builtIn.ggufUrl! }).versions[0], device), (err) => refused("known")(err) && (err as OwnModelError).detail.label === builtIn.label);
+	// In the list too, which leaves it out here: "you have it already" would send the person looking for it.
+	const large = found({}, { url: getModelById("gemma-4-e4b")!.ggufUrl!, bytes: 5 * GB }).versions[0];
+	assert.throws(() => refuseVersion(large, device), refused("known"));
+	assert.throws(() => refuseVersion(large, noCard), refused("tooBig"));
 });
 
 // ── The list ─────────────────────────────────────────────────────────────────

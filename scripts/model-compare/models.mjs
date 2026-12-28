@@ -57,6 +57,7 @@ export const MODELS = [
 		parameterCount: "4B",
 		sizeGb: 4.98,
 		ggufUrl: hf("unsloth/gemma-4-E4B-it-GGUF", "gemma-4-E4B-it-Q4_K_M.gguf"),
+		inUse: true,
 	},
 	{
 		id: "granite-4.2-8b",

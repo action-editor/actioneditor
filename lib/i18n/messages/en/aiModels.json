@@ -254,6 +254,7 @@
 			"qwen3_1_7b": "Higher quality analysis — good for detailed social meta",
 			"phi35Mini": "Microsoft's reasoning model — strong structured output",
 			"qwen35_4b": "AI Director in the browser — plans slideshows and clips to a JSON schema (needs 6+ GB RAM)",
+			"gemma4E4b": "Google's model — good at social posts, slower than Qwen 3.5 4B (needs a graphics card)",
 			"qwen35_4bMlc": "WebGPU build of the AI Director's browser model (about 4 GB VRAM)",
 			"qwen35_9bMlc": "Highest-quality GPU model (WebGPU, 12 GB+ VRAM) — best social copy",
 			"qwen38_27b": "Clore llama-server Q4_K_M — never offered on phones"

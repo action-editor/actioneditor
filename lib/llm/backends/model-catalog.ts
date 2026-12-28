@@ -174,6 +174,23 @@ export const MODEL_CATALOG: ModelEntry[] = [
 		svgCapable: true,
 		description: "AI Director in the browser — plans slideshows and clips to a JSON schema (needs 6+ GB RAM)",
 	},
+	// Google's Gemma 4, Apache 2.0; the Gemmas before it are not, and stay on
+	// third-party/restricted-models.json. In scripts/model-compare (2026-12-27) it
+	// kept up with Qwen 3.5 4B and 9B as the Director, was the only one whose posts
+	// all passed, and was the slowest. It stays behind the 4B: getFallbackModel
+	// takes the first of two models that are equally close.
+	{
+		id: "gemma-4-e4b",
+		label: "Gemma 4 E4B",
+		backend: "wllama",
+		sizeLabel: "~5 GB",
+		parameterCount: "4B",
+		contextSize: 8192,
+		ggufUrl:
+			"https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf",
+		svgCapable: true,
+		description: "Google's model — good at social posts, slower than Qwen 3.5 4B (needs a graphics card)",
+	},
 
 	// ─── webllm (MLC) — Qwen 3.5 on WebGPU ──────────────────────────────
 	// Both are in web-llm 0.2.84's prebuilt list, so the loader's f16 -> f32
@@ -359,6 +376,26 @@ function parseParamCount(s: string): number {
 export function wllamaCpuNeedsSmallMemory(modelId: string): boolean {
 	const entry = getModelById(modelId);
 	return Boolean(entry && entry.backend === "wllama" && parseParamCount(entry.parameterCount) >= 3);
+}
+
+/** Without a graphics card everything sits in the engine's own 4 GB, the text it reads included. */
+export const CPU_MODEL_LIMIT = 3 * 1024 ** 3;
+
+/** Whether a model runs on a graphics card only: every WebLLM build, and a GGUF file too large for the engine without one. */
+export function needsGraphicsCard(entry: ModelEntry): boolean {
+	return entry.backend === "webllm" || (entry.backend === "wllama" && parseModelSizeMb(entry) * 1024 ** 2 > CPU_MODEL_LIMIT);
+}
+
+/** Which of the two engines can use a graphics card here. wllama asks more of the browser than WebLLM does, and never uses a phone's. */
+export interface GraphicsCardUse {
+	webllm: boolean;
+	wllama: boolean;
+}
+
+/** Whether this browser can hold the model, so that nobody downloads gigabytes for nothing. The person's own were looked at when they were added. */
+export function runsHere(entry: ModelEntry, card: GraphicsCardUse): boolean {
+	if (entry.own || !needsGraphicsCard(entry)) return true;
+	return entry.backend === "webllm" ? card.webllm : card.wllama;
 }
 
 /**
