@@ -4,7 +4,8 @@
  *
  * The stores stay as they are (K6): AI keys on the account (`user_llm_keys`, lib/llm/own-keys) or in
  * this browser's vault (lib/llm/own-keys/device.ts), compute connections on the account
- * (`compute_connections`, lib/compute/store.ts) or in the vault (lib/compute/device.ts), and the keys
+ * (`compute_connections`, lib/compute/store.ts) or in the vault (lib/compute/device.ts), service keys
+ * such as Apify's on the account (`user_provider_credentials`) or in the vault (./service-keys.ts), and the keys
  * an agency or a location connected for HighLevel workflows (`ghl_workflow_backends`), including a
  * scope that forwards its workflows to its own Action Editor site, whose keys that site reports.
  *
@@ -24,7 +25,7 @@ export type KeyPlace = "browser" | "site" | "other-site";
 export type KeyOwner = "me" | "location" | "company";
 
 /** The store a row came from: what Remove and Share call. */
-export type KeyStore = "device-ai" | "account-ai" | "device-compute" | "account-compute" | "workflow" | "remote";
+export type KeyStore = "device-ai" | "account-ai" | "device-compute" | "account-compute" | "device-service" | "account-service" | "workflow" | "remote";
 
 /** What a key is used for, as message keys under `keys.uses`. */
 export type KeyUse =
@@ -34,6 +35,7 @@ export type KeyUse =
 	| "svgGraphics"
 	| "notChosen"
 	| "myMachines"
+	| "webData"
 	| "workflowWriting"
 	| "workflowVoice"
 	| "workflowRender"
@@ -113,6 +115,7 @@ export const KEY_LABELS: Readonly<Record<string, string>> = {
 	site: "Action Editor site",
 	heygen: "HeyGen",
 	higgsfield: "Higgsfield",
+	apify: "Apify",
 };
 
 export const AI_KEY_PROVIDERS = ["anthropic", "openai", "gemini"] as const;
@@ -158,6 +161,17 @@ export interface ComputeInput {
 	/** A device connection has none: it is checked when it is saved and on each job. */
 	status?: "ok" | "unchecked" | "needs_reconnect";
 	lastError?: string | null;
+}
+
+/** A service's key (./service-keys.ts): a row of the account's, or one in this browser. */
+export interface ServiceInput {
+	provider: string;
+	hint: string;
+	account?: { label?: string } | null;
+	status?: "ok" | "needs_reconnect";
+	lastError?: string | null;
+	/** Device only: the vault is locked. */
+	locked?: boolean;
 }
 
 /** BackendView (integrations/highlevel-workflows/backend-store.ts), narrowed. */
@@ -243,6 +257,35 @@ function computeRows(input: readonly ComputeInput[], store: "device-compute" | "
 	}));
 }
 
+function serviceRows(input: readonly ServiceInput[], store: "device-service" | "account-service"): KeyRow[] {
+	return input.map((s) => {
+		const refused = s.status === "needs_reconnect";
+		return {
+			id: `${store}:me:${s.provider}`,
+			named: null,
+			store,
+			place: store === "device-service" ? ("browser" as const) : ("site" as const),
+			owner: "me" as const,
+			provider: s.provider,
+			label: keyLabel(s.provider),
+			hint: normalizeHint(s.hint),
+			account: s.account?.label ?? null,
+			uses: ["webData"] as KeyUse[],
+			runsOn: store === "device-service" ? ("tab" as const) : ("siteAi" as const),
+			status: refused ? ("refused" as const) : s.locked ? ("locked" as const) : ("ok" as const),
+			message: refused ? (s.lastError ?? null) : null,
+			replaced: false,
+			// "Shareable" is about HighLevel workflows, which have no use for it. People: ./shareable.ts.
+			shareable: false,
+			linked: null,
+			runsWorkflowsFor: [],
+			site: null,
+			models: null,
+			usage: null,
+		};
+	});
+}
+
 function workflowUses(provider: string): KeyUse[] {
 	if (provider === "site") return ["workflowAll"];
 	if (isAi(provider)) return ["workflowWriting"];
@@ -292,6 +335,8 @@ export interface KeyInventoryInput {
 	accountAi?: AiKeysInput | null;
 	deviceCompute?: readonly ComputeInput[] | null;
 	accountCompute?: readonly ComputeInput[] | null;
+	deviceService?: readonly ServiceInput[] | null;
+	accountService?: readonly ServiceInput[] | null;
 	/** Keys other people shared with the viewer (lib/keys/shares.ts). */
 	sharedWithMe?: readonly { provider: string; sharedBy: string; inUse: boolean }[] | null;
 	workflow?: readonly WorkflowInput[] | null;
@@ -317,6 +362,7 @@ export function keyInventory(input: KeyInventoryInput): KeyGroup[] {
 	const browser = sortRows([
 		...(input.deviceAi ? aiRows(input.deviceAi, "device-ai") : []),
 		...(input.deviceCompute ? computeRows(input.deviceCompute, "device-compute") : []),
+		...serviceRows(input.deviceService ?? [], "device-service"),
 	]);
 	const workflow = input.workflow ? workflowRows(input.workflow, "workflow", null) : [];
 	// A personal key says which workflows here run on it; a location's own key wins over the agency's.
@@ -325,7 +371,7 @@ export function keyInventory(input: KeyInventoryInput): KeyGroup[] {
 			const runs = workflow.filter((w) => r.sharedBy === undefined && w.linked?.you && w.provider === r.provider && !w.replaced).map((w) => w.owner as "location" | "company");
 			return runs.length ? { ...r, runsWorkflowsFor: runs } : r;
 		});
-	// A machine sign-in of one's own (Hugging Face) while a shared one does the generating.
+	// A machine sign-in (Hugging Face) or a service's key of one's own while a shared one does the work.
 	const paused = (r: KeyRow): KeyRow => {
 		const by = input.sharedWithMe?.find((s) => s.inUse && s.provider === r.provider);
 		return by ? { ...r, pausedFor: by.sharedBy } : r;
@@ -333,6 +379,7 @@ export function keyInventory(input: KeyInventoryInput): KeyGroup[] {
 	const site = sortRows([
 		...mine(input.accountAi ? aiRows(input.accountAi, "account-ai") : []),
 		...mine(input.accountCompute ? computeRows(input.accountCompute, "account-compute").map(paused) : []),
+		...serviceRows(input.accountService ?? [], "account-service").map(paused),
 		...workflow,
 	]);
 	const groups: KeyGroup[] = [

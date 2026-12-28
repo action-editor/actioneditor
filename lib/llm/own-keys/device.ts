@@ -56,8 +56,8 @@ export type DeviceVault = Pick<
 /** Where the device's choices are kept. Never the key. */
 export const DEVICE_KEYS_STORAGE = "ec.deviceAiKeys";
 const SECRET_PREFIX = "ai-key:";
-/** Vault records other parts of the app keep: compute connections (lib/compute/device.ts), /admin's install keys (lib/setup/key-vault.ts). Never listed as left over. */
-const OWNED_ELSEWHERE = ["compute:", "admin-env:"];
+/** Vault records other parts of the app keep: compute connections (lib/compute/device.ts), /admin's install keys (lib/setup/key-vault.ts), service keys (lib/keys/device-service-keys.ts). Never listed as left over. */
+const OWNED_ELSEWHERE = ["compute:", "admin-env:", "service-key:"];
 const MAX_KEY_CHARS = 400;
 
 const secretId = (provider: OwnKeyProviderId): string => `${SECRET_PREFIX}${provider}`;

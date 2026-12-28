@@ -48,6 +48,7 @@ const KEYS = {
 		uses: { director: { provider: "anthropic", model: "claude-test-model" } },
 	},
 	accountCompute: [{ provider: "huggingface", method: "key", hint: "…dddd", account: { name: "acme" }, status: "ok", lastError: null }],
+	accountService: [{ provider: "apify", connection: "", isDefault: false, hint: "…eeee", account: { label: "acme-data" }, status: "ok", lastError: null }],
 	sharedWithMe: [{ id: "share-in", provider: "heygen", sharedBy: "Omar Diaz", inUse: true, bucket: false, space: false }, { id: "share-hf", provider: "huggingface", sharedBy: "Omar Diaz", inUse: false, bucket: true, space: true }],
 	highLevel: {
 		backends: [
@@ -170,6 +171,12 @@ for (const theme of ["light", "dark"] as const) {
 		await named.getByRole("button", { name: "Rename" }).press("Enter");
 		await expect(named.locator("form input")).toHaveValue("Client A");
 		await expect(keys.locator("[data-keys-add]")).toHaveCount(1);
+		// Apify: its row can be shared, and the form links to a key and, marked as an affiliate link, to an account.
+		await expect(keys.locator("[data-key-row='account-service:me:apify']")).toContainText("acme-data");
+		await expect(keys.locator("[data-key-row='account-service:me:apify'] [data-key-share='apify']")).toHaveCount(1);
+		await keys.locator("[data-keys-add] select:has(option[value='apify'])").selectOption("apify");
+		await expect(keys.locator("[data-keys-add]").getByRole("link", { name: "Sign up at Apify (affiliate link)" })).toHaveAttribute("href", "https://www.apify.com?fpr=actioneditor");
+		await expect(keys.locator("[data-keys-add]").getByRole("link", { name: "Get a key from Apify" })).toHaveCount(1);
 		// A key of one's own, shared; and one another person shared.
 		await keys.locator("[data-key-share='anthropic'] button").press("Enter");
 		await expect(keys.locator("[data-key-share='anthropic'] [data-key-share-person]")).toContainText("used 14 times in the last 30 days");

@@ -6,6 +6,7 @@
 import { type IntegrationManifest, manifestEnabled } from "./define";
 import agentcash from "./agentcash/manifest";
 import anthropic from "./anthropic/manifest";
+import apify from "./apify/manifest";
 import beehiiv from "./beehiiv/manifest";
 import dropbox from "./dropbox/manifest";
 import firstpromoter from "./firstpromoter/manifest";
@@ -37,6 +38,7 @@ export type { IntegrationEnvVar, IntegrationKind, IntegrationManifest } from "./
 export const INTEGRATIONS: readonly IntegrationManifest[] = [
 	agentcash,
 	anthropic,
+	apify,
 	beehiiv,
 	dropbox,
 	firstpromoter,

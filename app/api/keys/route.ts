@@ -3,6 +3,8 @@ import { listComputeConnections } from "@/lib/compute/store";
 import { HIGHLEVEL_SSO_HEADER } from "@/lib/ghl/active-user";
 import { getInternalUserForGhl } from "@/lib/ghl/shotstack-auth";
 import { verifyGhlSsoFrom } from "@/lib/ghl/sso-attempts";
+import { listProviderConnections } from "@/lib/credentials/provider-credentials";
+import { serviceKey } from "@/lib/keys/service-keys";
 import { keysSharedWith } from "@/lib/keys/shares";
 import { readOwnKeysState } from "@/lib/llm/own-keys";
 import { ownKeyRouteUser } from "@/lib/llm/own-keys/session";
@@ -14,7 +16,8 @@ import { linkKeyToWorkflow, workflowKeysForPage } from "@/integrations/highlevel
  * signed-in person can see, read from the stores that keep them. Keys kept in this browser are
  * read by the page itself and never come here.
  *
- * GET  ?locationId=…&companyId=…  → { accountAi, accountCompute, sharedWithMe, highLevel }
+ * GET  ?locationId=…&companyId=…  → { accountAi, accountCompute, accountService, sharedWithMe, highLevel }
+ *      accountService: keys for services such as Apify (./service, lib/keys/service-keys.ts).
  *      sharedWithMe: keys other people shared with the person (./shares, lib/keys/shares.ts).
  *      highLevel is null outside a HighLevel location; inside one it is the workflow keys of the
  *      location and its agency, who may change them (from HighLevel's SSO payload, x-ghl-sso),
@@ -36,9 +39,12 @@ async function view(request: AppRequest, userId: string) {
 	const supabase = getServiceSupabase();
 	const locationId = request.nextUrl.searchParams.get("locationId");
 	const companyId = request.nextUrl.searchParams.get("companyId");
-	const [accountAi, accountCompute, sharedWithMe] = await Promise.all([
+	const [accountAi, accountCompute, accountService, sharedWithMe] = await Promise.all([
 		readOwnKeysState(supabase, userId).catch(() => null),
 		listComputeConnections(supabase, userId).catch(() => []),
+		listProviderConnections(supabase, userId)
+			.then((all) => all.filter((c) => c.connection === "" && serviceKey(c.provider)))
+			.catch(() => []),
 		keysSharedWith(supabase, userId).catch(() => []),
 	]);
 	let highLevel = null;
@@ -49,7 +55,7 @@ async function view(request: AppRequest, userId: string) {
 			highLevel = await workflowKeysForPage(locationId, sso, supabase, {}, userId).catch(() => null);
 		}
 	}
-	return { accountAi, accountCompute, sharedWithMe, highLevel };
+	return { accountAi, accountCompute, accountService, sharedWithMe, highLevel };
 }
 
 export async function GET(request: AppRequest) {

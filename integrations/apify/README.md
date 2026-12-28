@@ -1,0 +1,32 @@
+# Apify
+
+A person's own [Apify](https://www.apify.com) API key, added in Settings → Keys. It can be kept:
+
+- **In this browser**: in the vault behind the master password (`lib/keys/device-service-keys.ts`).
+  It never reaches this site's server; the tab asks Apify itself.
+- **On the account**: sealed in `user_provider_credentials` (`lib/credentials/provider-credentials.ts`),
+  saved and removed through `app/api/keys/service`.
+- **In both places.**
+
+A key on the account can be shared with other people (`lib/keys/shares.ts`). They choose "Use this
+key" before anything runs on it, and never see it.
+
+**Nothing in the app calls Apify with the key yet.** Code that does reads it on the server with
+`getProviderSecrets(db, userId, "apify")` (`{ apiKey }`), which already answers with a shared key the
+person chose, and records its use with `recordSharedKeyUse`. In the tab it is
+`getDeviceServiceKey(vault, "apify")`. Apify is paid: run it only when a person asks, on their own
+key, never from a cron or on a key of the site's.
+
+**Nothing to set up.** The install needs only the secret that seals stored keys (`CREDENTIALS_KEY`,
+or `GHL_SHARED_SECRET` when it is unset).
+
+A person makes a key at <https://console.apify.com/settings/integrations>. The sign-up link in the
+form is the project's affiliate link (`https://www.apify.com?fpr=actioneditor`) and says so.
+
+## Checking a key
+
+`GET https://api.apify.com/v2/users/me` with `Authorization: Bearer <key>`
+([docs](https://docs.apify.com/api/v2/users-me-get.md)). Only the account's id and username are read.
+A key with limited permissions is answered 403 there, so `GET /v2/users/me/identity` is asked next,
+which works with every key. 401 is a refused key, and a refused key is never kept. Both the preflight
+and the answer allow any origin (checked 2026-12-28).

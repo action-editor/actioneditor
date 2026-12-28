@@ -268,6 +268,7 @@ import { Route as ApiHostsSessionIndexRouteImport } from './routes/api/hosts/ses
 import { Route as ApiHuggingfaceCallbackIndexRouteImport } from './routes/api/huggingface/callback/index'
 import { Route as ApiInspirationLibrariesIndexRouteImport } from './routes/api/inspiration/libraries/index'
 import { Route as ApiInspirationPollIndexRouteImport } from './routes/api/inspiration/poll/index'
+import { Route as ApiKeysServiceIndexRouteImport } from './routes/api/keys/service/index'
 import { Route as ApiKeysSharesIndexRouteImport } from './routes/api/keys/shares/index'
 import { Route as ApiLibraryMediaIndexRouteImport } from './routes/api/library/media/index'
 import { Route as ApiMcpInvokeIndexRouteImport } from './routes/api/mcp/invoke/index'
@@ -1957,6 +1958,11 @@ const ApiInspirationLibrariesIndexRoute =
 const ApiInspirationPollIndexRoute = ApiInspirationPollIndexRouteImport.update({
   id: '/api/inspiration/poll/',
   path: '/api/inspiration/poll/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiKeysServiceIndexRoute = ApiKeysServiceIndexRouteImport.update({
+  id: '/api/keys/service/',
+  path: '/api/keys/service/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiKeysSharesIndexRoute = ApiKeysSharesIndexRouteImport.update({
@@ -3943,6 +3949,7 @@ export interface FileRoutesByFullPath {
   '/api/huggingface/callback/': typeof ApiHuggingfaceCallbackIndexRoute
   '/api/inspiration/libraries/': typeof ApiInspirationLibrariesIndexRoute
   '/api/inspiration/poll/': typeof ApiInspirationPollIndexRoute
+  '/api/keys/service/': typeof ApiKeysServiceIndexRoute
   '/api/keys/shares/': typeof ApiKeysSharesIndexRoute
   '/api/library/media/': typeof ApiLibraryMediaIndexRoute
   '/api/mcp/invoke/': typeof ApiMcpInvokeIndexRoute
@@ -4504,6 +4511,7 @@ export interface FileRoutesByTo {
   '/api/huggingface/callback': typeof ApiHuggingfaceCallbackIndexRoute
   '/api/inspiration/libraries': typeof ApiInspirationLibrariesIndexRoute
   '/api/inspiration/poll': typeof ApiInspirationPollIndexRoute
+  '/api/keys/service': typeof ApiKeysServiceIndexRoute
   '/api/keys/shares': typeof ApiKeysSharesIndexRoute
   '/api/library/media': typeof ApiLibraryMediaIndexRoute
   '/api/mcp/invoke': typeof ApiMcpInvokeIndexRoute
@@ -5069,6 +5077,7 @@ export interface FileRoutesById {
   '/api/huggingface/callback/': typeof ApiHuggingfaceCallbackIndexRoute
   '/api/inspiration/libraries/': typeof ApiInspirationLibrariesIndexRoute
   '/api/inspiration/poll/': typeof ApiInspirationPollIndexRoute
+  '/api/keys/service/': typeof ApiKeysServiceIndexRoute
   '/api/keys/shares/': typeof ApiKeysSharesIndexRoute
   '/api/library/media/': typeof ApiLibraryMediaIndexRoute
   '/api/mcp/invoke/': typeof ApiMcpInvokeIndexRoute
@@ -5635,6 +5644,7 @@ export interface FileRouteTypes {
     | '/api/huggingface/callback/'
     | '/api/inspiration/libraries/'
     | '/api/inspiration/poll/'
+    | '/api/keys/service/'
     | '/api/keys/shares/'
     | '/api/library/media/'
     | '/api/mcp/invoke/'
@@ -6196,6 +6206,7 @@ export interface FileRouteTypes {
     | '/api/huggingface/callback'
     | '/api/inspiration/libraries'
     | '/api/inspiration/poll'
+    | '/api/keys/service'
     | '/api/keys/shares'
     | '/api/library/media'
     | '/api/mcp/invoke'
@@ -6760,6 +6771,7 @@ export interface FileRouteTypes {
     | '/api/huggingface/callback/'
     | '/api/inspiration/libraries/'
     | '/api/inspiration/poll/'
+    | '/api/keys/service/'
     | '/api/keys/shares/'
     | '/api/library/media/'
     | '/api/mcp/invoke/'
@@ -7302,6 +7314,7 @@ export interface RootRouteChildren {
   ApiHuggingfaceCallbackIndexRoute: typeof ApiHuggingfaceCallbackIndexRoute
   ApiInspirationLibrariesIndexRoute: typeof ApiInspirationLibrariesIndexRoute
   ApiInspirationPollIndexRoute: typeof ApiInspirationPollIndexRoute
+  ApiKeysServiceIndexRoute: typeof ApiKeysServiceIndexRoute
   ApiKeysSharesIndexRoute: typeof ApiKeysSharesIndexRoute
   ApiLibraryMediaIndexRoute: typeof ApiLibraryMediaIndexRoute
   ApiMcpInvokeIndexRoute: typeof ApiMcpInvokeIndexRoute
@@ -9417,6 +9430,13 @@ declare module '@tanstack/react-router' {
       path: '/api/inspiration/poll'
       fullPath: '/api/inspiration/poll/'
       preLoaderRoute: typeof ApiInspirationPollIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/keys/service/': {
+      id: '/api/keys/service/'
+      path: '/api/keys/service'
+      fullPath: '/api/keys/service/'
+      preLoaderRoute: typeof ApiKeysServiceIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/keys/shares/': {
@@ -11890,6 +11910,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHuggingfaceCallbackIndexRoute: ApiHuggingfaceCallbackIndexRoute,
   ApiInspirationLibrariesIndexRoute: ApiInspirationLibrariesIndexRoute,
   ApiInspirationPollIndexRoute: ApiInspirationPollIndexRoute,
+  ApiKeysServiceIndexRoute: ApiKeysServiceIndexRoute,
   ApiKeysSharesIndexRoute: ApiKeysSharesIndexRoute,
   ApiLibraryMediaIndexRoute: ApiLibraryMediaIndexRoute,
   ApiMcpInvokeIndexRoute: ApiMcpInvokeIndexRoute,

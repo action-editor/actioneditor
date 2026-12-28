@@ -30,6 +30,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isOwnKeyProviderId } from "@/lib/llm/own-keys/uses";
 import { memberEmailShown, resolveUserIdentifier } from "@/lib/share/members";
 import { shareDbError } from "@/lib/share/revoke";
+import { serviceKey } from "./service-keys";
 import { isGeneratorKeyProvider } from "./shareable";
 
 const TABLE = "user_key_shares";
@@ -48,7 +49,7 @@ function tableMissing(error: DbError): boolean {
 function storeOf(provider: string): "user_llm_keys" | "compute_connections" | "user_provider_credentials" | null {
 	if (isOwnKeyProviderId(provider)) return "user_llm_keys";
 	if (provider === "huggingface") return "compute_connections";
-	return isGeneratorKeyProvider(provider) ? "user_provider_credentials" : null;
+	return isGeneratorKeyProvider(provider) || serviceKey(provider) ? "user_provider_credentials" : null;
 }
 
 /** Whose key answers this person's work at one provider: the owner of the shared key they chose, else their own id. */

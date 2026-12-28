@@ -14,6 +14,7 @@ import {
 	type KeyOwner,
 	type KeyRow,
 	type KeyUse,
+	type ServiceInput,
 	keyInventory,
 	keyLabel,
 	NAMED_KEY_PROVIDERS,
@@ -21,6 +22,8 @@ import {
 	siteHost,
 	type WorkflowInput,
 } from "@/lib/keys/inventory";
+import { deleteDeviceServiceKey, listDeviceServiceKeys, saveDeviceServiceKey } from "@/lib/keys/device-service-keys";
+import { SERVICE_KEYS, serviceKey } from "@/lib/keys/service-keys";
 import { isShareableKey } from "@/lib/keys/shareable";
 import type { KeySharedWithMe } from "@/lib/keys/shares";
 import { isWorkflowBackendProvider, WORKFLOW_FIELDS } from "@/lib/keys/workflow-fields";
@@ -72,6 +75,7 @@ export interface KeysPanelProps {
 interface ServerView {
 	accountAi: OwnKeysState | null;
 	accountCompute: Array<{ provider: string; method: string; hint: string; account: { name: string } | null; status: "ok" | "unchecked" | "needs_reconnect"; lastError: string | null }>;
+	accountService?: ServiceInput[];
 	sharedWithMe?: KeySharedWithMe[];
 	highLevel: {
 		backends: WorkflowInput[];
@@ -104,6 +108,16 @@ function errorText(e: unknown, fallback: string): string {
 	return e instanceof Error && e.message ? e.message : fallback;
 }
 
+/** Adds, replaces or removes a service's key on the account (app/api/keys/service). */
+async function callServiceKey(method: "PUT" | "DELETE", provider: string, key: string | null, failed: string): Promise<void> {
+	const res = await fetch(`/api/keys/service${method === "DELETE" ? `?provider=${encodeURIComponent(provider)}` : ""}`, {
+		method,
+		credentials: "include",
+		...(key === null ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider, key }) }),
+	});
+	if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || failed);
+}
+
 export function KeysPanel({ highLevel = null, guest = false, className = "" }: KeysPanelProps) {
 	const t = useTranslations("keys");
 	const tWf = useTranslations("highLevelWorkflows");
@@ -111,6 +125,7 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 	const [server, setServer] = useState<ServerView | null>(null);
 	const [device, setDevice] = useState<DeviceKeysState | null>(null);
 	const [deviceCompute, setDeviceCompute] = useState(() => listDeviceComputeConnections());
+	const [deviceService, setDeviceService] = useState<ServiceInput[]>([]);
 	const [loading, setLoading] = useState(!guest);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
@@ -166,7 +181,10 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 
 	useEffect(() => {
 		let alive = true;
-		const reread = () => void loadDeviceKeys().then((s) => alive && setDevice(s)).catch(() => undefined);
+		const reread = () => {
+			void loadDeviceKeys().then((s) => alive && setDevice(s)).catch(() => undefined);
+			void vaultModule().then(listDeviceServiceKeys).then((s) => alive && setDeviceService(s)).catch(() => undefined);
+		};
 		reread();
 		const off = subscribeDeviceKeys(reread);
 		const rereadCompute = () => setDeviceCompute(listDeviceComputeConnections());
@@ -185,13 +203,15 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 			keyInventory({
 				deviceAi: device ? { providers: device.providers, uses: device.uses, unlocked: device.unlocked } : null,
 				deviceCompute,
+				deviceService: deviceService.map((s) => ({ ...s, locked: device?.unlocked === false })),
+				accountService: server?.accountService ?? null,
 				accountAi: server?.accountAi ?? null,
 				accountCompute: server?.accountCompute ?? null,
 				sharedWithMe: server?.sharedWithMe ?? null,
 				workflow: server?.highLevel?.backends ?? null,
 				remote: server?.highLevel?.remote?.ok ? { site: server.highLevel.remote.site, backends: server.highLevel.remote.backends } : null,
 			}),
-		[device, deviceCompute, server],
+		[device, deviceCompute, deviceService, server],
 	);
 
 	const aiKeyPages = useMemo(() => Object.fromEntries((device?.providers ?? server?.accountAi?.providers ?? []).map((p) => [p.id, p.keyUrl])), [device, server]);
@@ -228,6 +248,7 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 		await loadServer();
 		setDevice(await loadDeviceKeys(true).catch(() => null));
 		setDeviceCompute(listDeviceComputeConnections());
+		setDeviceService(await vaultModule().then(listDeviceServiceKeys).catch(() => []));
 		window.dispatchEvent(new Event(KEYS_CHANGED_EVENT));
 	}, [loadServer]);
 
@@ -309,6 +330,11 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 				} else if (row.store === "device-compute" && isComputeProviderId(row.provider)) {
 					await ensureVaultOpen();
 					await deleteDeviceComputeConnection(await vaultModule(), row.provider);
+				} else if (row.store === "device-service") {
+					await ensureVaultOpen();
+					await deleteDeviceServiceKey(await vaultModule(), row.provider);
+				} else if (row.store === "account-service") {
+					await callServiceKey("DELETE", row.provider, null, t("failed"));
 				} else if (row.store === "account-ai" && isOwnKeyProviderId(row.provider)) {
 					setOwnKeysState(await removeOwnKey(row.provider));
 				} else if (row.store === "account-compute") {
@@ -434,7 +460,7 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 		const hasLocation = (p: string) => !!hl?.backends.some((b) => b.scope === "location" && b.provider === p && !b.keyId);
 		const hasAgency = (p: string) => !!hl?.backends.some((b) => b.scope === "company" && b.provider === p && !b.keyId);
 		const ownChoices = (row.store === "device-ai" || row.store === "account-ai") && row.pausedFor === undefined;
-		const ownOnSite = (row.store === "account-ai" || row.store === "account-compute") && row.sharedBy === undefined;
+		const ownOnSite = (row.store === "account-ai" || row.store === "account-compute" || row.store === "account-service") && row.sharedBy === undefined;
 		return (
 			<li key={row.id} className="space-y-1.5 rounded-md border border-gray-a6 p-3" data-key-row={row.id}>
 				<div className="flex flex-wrap items-center justify-between gap-2">
@@ -670,7 +696,8 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 								await putWorkflow(owner, provider, values, name ? { name } : {});
 								return;
 							}
-							const compute = isOwnKeyProviderId(provider) ? null : isComputeProviderId(provider) ? { provider, fields: readKeyFields(provider, values) } : undefined;
+							const service = serviceKey(provider);
+							const compute = isOwnKeyProviderId(provider) || service ? null : isComputeProviderId(provider) ? { provider, fields: readKeyFields(provider, values) } : undefined;
 							if (compute === undefined) throw new Error(t("failed"));
 							if (compute && !compute.fields.ok) throw new Error(t("checkField", { field: compute.fields.field }));
 							// The vault first: closing its question must leave nothing half saved.
@@ -686,8 +713,13 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 									});
 									return bucketError ? t("bucketFailed", { reason: bucketError }) : null;
 								}
-								if (!isOwnKeyProviderId(provider)) return null;
 								const key = String(values.apiKey ?? "");
+								if (service) {
+									if (place === "browser") await saveDeviceServiceKey(await vaultModule(), service, key);
+									else await callServiceKey("PUT", provider, key, t("failed"));
+									return null;
+								}
+								if (!isOwnKeyProviderId(provider)) return null;
 								if (place === "browser") await saveDeviceKey(provider, key);
 								else setOwnKeysState(await saveOwnKey(provider, key));
 								return null;
@@ -935,7 +967,7 @@ function AddKeyForm({
 		const take = () => {
 			const wanted = takeWantedKey();
 			if (!wanted) return;
-			if (!isOwnKeyProviderId(wanted) && !isComputeProviderId(wanted)) {
+			if (!isOwnKeyProviderId(wanted) && !isComputeProviderId(wanted) && !serviceKey(wanted)) {
 				// HeyGen, Higgsfield: their cards are below this form (AiAccountsPanel).
 				document.querySelector("[data-ai-accounts]")?.scrollIntoView({ block: "start" });
 				return;
@@ -952,14 +984,14 @@ function AddKeyForm({
 
 	// A location's or an agency's key is used by workflows with no browser open: kept on the site (K4).
 	const effectiveKeep: KeepChoice = owner === "me" ? (guest ? "browser" : keep) : "site";
-	const providers = owner === "me" ? [...AI_KEY_PROVIDERS, ...MACHINE_PROVIDERS] : ["anthropic", "openai", "gemini", "huggingface", "salad", "clore", "site"];
+	const providers = owner === "me" ? [...AI_KEY_PROVIDERS, ...MACHINE_PROVIDERS, ...SERVICE_KEYS.map((s) => s.id)] : ["anthropic", "openai", "gemini", "huggingface", "salad", "clore", "site"];
 	const shownProvider = providers.includes(provider) ? provider : providers[0];
 	const canName = owner !== "me" && NAMED_KEY_PROVIDERS.includes(shownProvider);
 
 	const fields: Array<{ name: string; label: string; secret: boolean; optional?: boolean; number?: boolean; placeholder?: string }> =
 		owner !== "me" && isWorkflowBackendProvider(shownProvider)
 			? WORKFLOW_FIELDS[shownProvider].map((f) => ({ ...f, label: tWf(f.label) }))
-			: isOwnKeyProviderId(shownProvider)
+			: isOwnKeyProviderId(shownProvider) || serviceKey(shownProvider)
 				? [{ name: "apiKey", label: t("fieldApiKey"), secret: true }]
 				: isComputeProviderId(shownProvider)
 					? COMPUTE_PROVIDER_INFO[shownProvider].keyFields.map((f) => ({ name: f.name, label: f.label, secret: f.secret, optional: f.optional }))
@@ -967,7 +999,13 @@ function AddKeyForm({
 
 	// Where the person gets a key: the provider's own pages.
 	const machine = isComputeProviderId(shownProvider) ? COMPUTE_PROVIDER_INFO[shownProvider] : null;
-	const keyPage = machine?.keyPage ?? (isOwnKeyProviderId(shownProvider) ? aiKeyPages[shownProvider] : null);
+	const service = serviceKey(shownProvider);
+	const keyPage = machine?.keyPage ?? service?.keyPage ?? (isOwnKeyProviderId(shownProvider) ? aiKeyPages[shownProvider] : null);
+	const signup = machine?.signupPage
+		? { url: machine.signupPage.url, words: machine.signupPage.referral ? ("add.signUpReferral" as const) : ("add.signUp" as const) }
+		: service
+			? { url: service.signupPage.url, words: service.signupPage.affiliate ? ("add.signUpAffiliate" as const) : ("add.signUp" as const) }
+			: null;
 	const outside = (url: string, text: string) => (
 		<a
 			href={url}
@@ -1074,10 +1112,10 @@ function AddKeyForm({
 					{t("add.submit")}
 				</button>
 			</div>
-			{keyPage || machine?.signupPage ? (
+			{keyPage || signup ? (
 				<p className="flex flex-wrap gap-x-4 gap-y-1">
 					{keyPage ? outside(keyPage, t("add.getKey", { provider: keyLabel(shownProvider) })) : null}
-					{machine?.signupPage ? outside(machine.signupPage.url, t(machine.signupPage.referral ? "add.signUpReferral" : "add.signUp", { provider: keyLabel(shownProvider) })) : null}
+					{signup ? outside(signup.url, t(signup.words, { provider: keyLabel(shownProvider) })) : null}
 				</p>
 			) : null}
 			{owner === "me" && machine && !machine.checkable ? <p className={muted}>{t("add.checkedOnFirstUse")}</p> : null}
