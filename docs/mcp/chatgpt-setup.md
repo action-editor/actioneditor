@@ -5,7 +5,7 @@ Connect Action Editor as a ChatGPT developer-mode app (MCP).
 ## Prerequisites
 
 - ChatGPT **Plus** or **Pro** (Developer mode)
-- An Action Editor API key (`ec_...`) — create under **API Keys & MCP Access**
+- An Action Editor API key (`ec_...`) — create under **Settings → Connect AI apps**
 - For browser tools: keep a signed-in Action Editor tab open
 
 ## 1. Enable Developer mode

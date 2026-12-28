@@ -6,7 +6,9 @@ import { Button, Input, Label } from "@actioneditor/ui";
 import { deviceHuggingFaceToken, listDeviceComputeConnections } from "@/lib/compute/device";
 import { HfSignInReplaced, HF_SPACE_SCOPE, hfMayWakeAnySpace, hfSignInScopes, signInWithHuggingFace } from "@/lib/compute/hf-oauth";
 import { createWorkerSpace, hfAccountOf } from "@/lib/compute/hf-worker-space";
+import { KEYS_CHANGED_EVENT } from "@/lib/keys/inventory";
 import { toast } from "../../stores/notification-store";
+import { openKeysFor } from "./open-keys";
 
 /**
  * Settings → My GPU → Your own cloud machine: a RunPod pod, Hugging Face Space
@@ -38,7 +40,7 @@ interface Setup {
 
 const API = "/api/user/own-cloud";
 
-/** The account's Hugging Face sign-in as Settings → Connections keeps it (app/api/user/compute-connections). */
+/** The account's Hugging Face sign-in as Settings → Keys keeps it (app/api/user/compute-connections). */
 interface HfOnAccount {
   method: string;
   scopes?: string[];
@@ -61,7 +63,6 @@ export function OwnCloudPanel() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [runpodKey, setRunpodKey] = useState("");
   const [runpodGpu, setRunpodGpu] = useState("");
   const [idle, setIdle] = useState("15");
   const [spaceUrl, setSpaceUrl] = useState("");
@@ -70,6 +71,8 @@ export function OwnCloudPanel() {
   // For "Set up my Space": the site's Hugging Face app and the account's sign-in, read up front so the
   // sign-in popup (when one is needed) opens on the click itself.
   const [hfClientId, setHfClientId] = useState<string | null>(null);
+  /** The RunPod key saved on the account in Settings → Keys, or null. */
+  const [runpodOnAccount, setRunpodOnAccount] = useState<{ hint?: string } | null>(null);
   const [hfOnAccount, setHfOnAccount] = useState<HfOnAccount | null>(null);
   const [hfSignInFirst, setHfSignInFirst] = useState(false);
 
@@ -80,10 +83,16 @@ export function OwnCloudPanel() {
     setHfClientId(typeof data.huggingFaceClientId === "string" ? data.huggingFaceClientId : null);
     const providers = (data.providers as { id?: string; connection: HfOnAccount | null }[]) ?? [];
     setHfOnAccount(providers.find((p) => p.id === "huggingface")?.connection ?? null);
+    setRunpodOnAccount((providers.find((p) => p.id === "runpod")?.connection as { hint?: string } | null | undefined) ?? null);
   }, []);
 
   useEffect(() => {
-    if (accountKept) void readHf();
+    if (!accountKept) return;
+    const read = () => void readHf();
+    read();
+    // A key added or removed in Settings → Keys.
+    window.addEventListener(KEYS_CHANGED_EVENT, read);
+    return () => window.removeEventListener(KEYS_CHANGED_EVENT, read);
   }, [accountKept, readHf]);
 
   const refresh = useCallback(async () => {
@@ -304,15 +313,16 @@ export function OwnCloudPanel() {
         <p className="text-xs text-text-secondary">{t("runpod.about")}</p>
         {link(setup?.runpodReferralUrl, t("runpod.signUp"))}
         {status(byHost("runpod"))}
-        <Label htmlFor="own-cloud-runpod-key">{t("runpod.key")}</Label>
-        <Input
-          id="own-cloud-runpod-key"
-          type="password"
-          autoComplete="off"
-          value={runpodKey}
-          onChange={(e) => setRunpodKey(e.target.value)}
-          placeholder="rpa_…"
-        />
+        {runpodOnAccount ? (
+          <p className="text-xs text-text-secondary" data-own-cloud-runpod-key>{t("runpod.usesKey", { hint: runpodOnAccount.hint ?? "" })}</p>
+        ) : (
+          <div className="space-y-1">
+            <p className="text-xs text-text-secondary">{byHost("runpod") ? t("runpod.keptKey") : t("runpod.needsKey")}</p>
+            <Button size="sm" variant="secondary" onClick={() => openKeysFor("runpod")}>
+              <KeyRound className="w-3 h-3" aria-hidden="true" /> {t("runpod.addKey")}
+            </Button>
+          </div>
+        )}
         <div className="flex gap-2">
           <div className="flex-1">
             <Label htmlFor="own-cloud-runpod-gpu">{t("runpod.gpu")}</Label>
@@ -336,13 +346,13 @@ export function OwnCloudPanel() {
         </div>
         <Button
           size="sm"
-          disabled={busy != null || runpodKey.trim().length < 20}
+          disabled={busy != null || (!runpodOnAccount && !byHost("runpod"))}
           onClick={() =>
             void run(
               "runpod-put",
-              () => call("PUT", { host: "runpod", apiKey: runpodKey.trim(), gpu: runpodGpu || undefined, idleMinutes: Number(idle) }),
+              () => call("PUT", { host: "runpod", gpu: runpodGpu || undefined, idleMinutes: Number(idle) }),
               t("runpod.created"),
-            ).then((ok) => ok && setRunpodKey(""))
+            )
           }
         >
           {busy === "runpod-put" ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : null}

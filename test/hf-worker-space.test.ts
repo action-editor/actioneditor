@@ -248,3 +248,10 @@ test("no pass when the sign-in cannot see the Space, is refused, or gets somethi
 		assert.equal(await spacePass("hf_tok", ADDRESS, fakeFetch([whoami, spaces, { status: 200, body: { token } }], [])), null, String(token));
 	}
 });
+
+test("a RunPod machine is made with the key saved in Settings → Keys, or the one its predecessor was made with", () => {
+	const route = readFileSync(new URL("../app/api/user/own-cloud/route.ts", import.meta.url), "utf8");
+	assert.match(route, /getComputeSecrets\(supabase, userId, "runpod"\)/);
+	assert.match(route, /ownCloudSecretOf\(existing\)/);
+	assert.doesNotMatch(route, /body\.apiKey/, "no key is posted to this route any more");
+});

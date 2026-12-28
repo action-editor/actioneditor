@@ -1,8 +1,6 @@
 {
 	"accessHub": {
-		"title": "Chiavi API e accesso MCP",
-		"close": "Chiudi",
-		"tabsLabel": "Chiavi API e accesso MCP",
+		"tabsLabel": "Collega app IA",
 		"tabs": {
 			"keys": "Chiavi API",
 			"devices": "Dispositivi"
@@ -17,7 +15,7 @@
 		"daysAgo": "{count} g fa"
 	},
 	"keysPanel": {
-		"title": "Chiavi API e accesso MCP",
+		"title": "Collega app IA",
 		"keyCount": "{count, plural, one {# chiave} other {# chiavi}}",
 		"close": "Chiudi",
 		"copy": "Copia",

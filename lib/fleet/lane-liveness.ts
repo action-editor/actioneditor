@@ -43,7 +43,8 @@ import {
 } from "./features";
 import { familyFromTag, machineFamily, parseImageFamily } from "./image-family";
 import { OWN_GPU_PROVIDER, ownGpuTakesComfy, ownGpuTakesCompare } from "./own-gpu";
-import { isUserOwnedMachine } from "./machine-owner";
+import { isUserOwnedMachine, machineOwnedOrShared } from "./machine-owner";
+import { withSpaceBorrowers } from "./shared-space";
 import { isWorkflowMachineId } from "./workflow-stamp";
 import { isOwnCloudProvider } from "./own-cloud-hosts";
 import {
@@ -190,7 +191,7 @@ export type LaneMachine = Pick<
 	MachineView,
 	"instanceId" | "provider" | "status" | "enabled" | "lastSeenAt" | "imageTag" | "features"
 > &
-	Partial<Pick<MachineView, "imageFamily" | "llmTier" | "dedicatedUserId">>;
+	Partial<Pick<MachineView, "imageFamily" | "llmTier" | "dedicatedUserId" | "sharedWith">>;
 
 /** One device_sessions row, as read. */
 export interface PresenceRow {
@@ -334,7 +335,7 @@ function servesUser(kind: RunnerKind, machine: LaneMachine, job: LaneJob, live: 
 	const owner = machine.dedicatedUserId ?? null;
 	if (kind === "own_gpu") return Boolean(owner) && owner === job.userId;
 	if (kind === "salad_transcribe") return true;
-	if (owner) return owner === job.userId;
+	if (owner) return machineOwnedOrShared(machine, job.userId);
 	return !(job.userId && live.heldUsers.has(job.userId));
 }
 
@@ -625,6 +626,7 @@ export async function loadLaneLiveness(
 				reconcileWeightFeatures(featuresById.get(id) ?? {}, prefetchById.get(id) ?? null),
 			);
 		});
+		await withSpaceBorrowers(supabase, machines);
 
 		const users = [...new Set((opts.userIds ?? []).filter((id): id is string => typeof id === "string" && id.length > 0))];
 		const since = new Date(now - windowMs).toISOString();

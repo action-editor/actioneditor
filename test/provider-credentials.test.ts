@@ -43,6 +43,19 @@ function resetEnv() {
 }
 test.beforeEach(resetEnv);
 
+function noShares() {
+	const answer = { data: null, error: null };
+	const q = {
+		select: () => q,
+		update: () => q,
+		eq: () => q,
+		maybeSingle: async () => answer,
+		// biome-ignore lint/suspicious/noThenProperty: stands in for the Supabase query builder
+		then: (ok: (v: typeof answer) => unknown) => Promise.resolve(answer).then(ok),
+	};
+	return q as never;
+}
+
 /**
  * Just the query shapes lib/credentials/provider-credentials.ts sends. `select` returns only the columns
  * asked for, as PostgREST does, so a listing that never asks for the ciphertext never gets it.
@@ -52,6 +65,8 @@ function fakeSupabase(opts: { missing?: boolean } = {}) {
 	const rows: Row[] = [];
 	const selects: string[] = [];
 	function from(table: string) {
+		// Nobody shares a key here: test/key-shares.test.ts has that.
+		if (table === "user_key_shares") return noShares();
 		assert.equal(table, TABLE);
 		const filters: Array<(r: Row) => boolean> = [];
 		let op: { kind: "select" | "upsert" | "update" | "delete"; row?: Row } = { kind: "select" };
@@ -352,7 +367,7 @@ test("any other database failure is an error, not 'not connected'", async () => 
 			return q;
 		},
 	} as unknown as SupabaseClient;
-	await assert.rejects(getProviderSecrets(failing, ALICE, "heygen"), /Could not read the provider connection/);
+	await assert.rejects(getProviderSecrets(failing, ALICE, "heygen"), /Could not read (shared keys|the provider connection)/);
 	await assert.rejects(listProviderConnections(failing, ALICE), /Could not list provider connections/);
 });
 

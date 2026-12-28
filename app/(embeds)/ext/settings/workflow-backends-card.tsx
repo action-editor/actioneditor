@@ -7,6 +7,9 @@ import { WORKFLOW_POOL_FIELDS as POOL_FIELDS } from "@/lib/keys/workflow-fields"
 export interface BackendView {
 	scope: "company" | "location";
 	provider: string;
+	/** A named key's id and name; null for the default connection. */
+	keyId: string | null;
+	keyName: string | null;
 	accountName: string | null;
 	hint: string;
 	status: "ok" | "unchecked" | "needs_reconnect";
@@ -82,13 +85,15 @@ export function WorkflowBackendsCard({
 	/** The agency bills sub-accounts: its backends are never used for this location (backends.ts payerRows). */
 	const agencyUnused = hasAgency && payer?.effective === "location";
 	const usable = agencyUnused ? backends.filter((b) => b.scope === "location") : backends;
+	/** A named key is used only by a step that chose it, never on Automatic. */
+	const defaults = usable.filter((b) => !b.keyId);
 	const site = usable.find((b) => b.provider === "site" && b.status !== "needs_reconnect");
 
 	/**
 	 * The backend a step left on Automatic uses for a provider: this location's own, else the
 	 * agency's (when the agency pays). A step can also name one itself.
 	 */
-	const applying = (p: Provider) => usable.find((b) => b.provider === p && b.scope === "location") ?? usable.find((b) => b.provider === p);
+	const applying = (p: Provider) => defaults.find((b) => b.provider === p && b.scope === "location") ?? defaults.find((b) => b.provider === p);
 
 	const run = async (body: Record<string, unknown>, done: string) => {
 		setBusy(true);
@@ -132,8 +137,9 @@ export function WorkflowBackendsCard({
 						const mayRemove = b.scope === "company" ? canEditCompany : canEditLocation;
 						const unused = agencyUnused && b.scope === "company";
 						return (
-							<div key={`${b.scope}:${b.provider}`} style={row}>
+							<div key={`${b.scope}:${b.provider}:${b.keyId ?? ""}`} style={row}>
 								<span style={unused ? { color: "#6b7280" } : undefined}>
+									{b.keyName ? `${b.keyName} · ` : ""}
 									{label(b.provider)} · {scopeLabel(b.scope)}
 									{b.accountName ? ` · ${b.accountName}` : ""}
 									{b.hint ? ` · ${b.hint}` : ""}
@@ -161,7 +167,7 @@ export function WorkflowBackendsCard({
 										type="button"
 										style={linkButton}
 										disabled={busy}
-										onClick={() => void run({ scope: b.scope, backend: { provider: b.provider, values: null } }, t("removed"))}
+										onClick={() => void run({ scope: b.scope, backend: { provider: b.provider, values: null, keyId: b.keyId } }, t("removed"))}
 									>
 										{t("remove")}
 									</button>

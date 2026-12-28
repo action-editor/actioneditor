@@ -1,6 +1,6 @@
 {
-	"title": "Tus propias claves de IA",
-	"intro": "Agrega tu propia clave de Claude, OpenAI o Gemini y elige qué puede usarla. Una clave se puede guardar en tu cuenta o solo en este dispositivo. Después de guardarla, esta página solo muestra sus últimos cuatro caracteres.",
+	"title": "Qué usa tus claves de IA",
+	"intro": "Elige qué clave de Claude, OpenAI o Gemini responde a cada tipo de trabajo y gestiona la contraseña que protege las claves guardadas en este navegador. Las claves se añaden en la lista de arriba.",
 	"introGuest": "Agrega tu propia clave de Claude, OpenAI o Gemini y elige qué puede usarla. Como invitado, tu clave se guarda solo en este dispositivo, protegida con una contraseña maestra. Nunca se nos envía.",
 	"loading": "Cargando tus claves…",
 	"notConfigured": "Este sitio no puede guardar claves de IA por ahora, así que no se puede agregar ninguna aquí. El trabajo sigue en Built In AI o en este dispositivo.",
@@ -10,10 +10,6 @@
 		"title": "Guarda también una clave en una cuenta",
 		"body": "Con una cuenta gratuita, una clave también se puede guardar en la cuenta. Así funciona en todos los dispositivos donde inicies sesión y para el trabajo en cola.",
 		"need": "La clave de este dispositivo sigue funcionando de todos modos."
-	},
-	"account": {
-		"title": "En tu cuenta",
-		"intro": "Se guarda cifrada en nuestro servidor, que consulta al proveedor por ti. Funciona en todos los dispositivos donde inicies sesión y para el trabajo en cola. Cada clave se comprueba con el proveedor antes de guardarla."
 	},
 	"device": {
 		"title": "En este dispositivo",
@@ -34,41 +30,8 @@
 		"resetDone": "Se borraron las claves de este dispositivo y la contraseña maestra. Puedes crear una contraseña nueva y volver a agregar claves."
 	},
 	"keys": {
-		"connected": "Conectada",
-		"connectedHint": "Conectada · termina en {hint}",
-		"notConnected": "Sin conectar",
-		"refused": "El proveedor rechazó esta clave",
-		"refusedHint": "El proveedor rechazó esta clave · termina en {hint}",
-		"refusedAsk": "Pega una clave nueva. Mientras tanto, el trabajo asignado a esta clave usa la opción predeterminada.",
-		"replace": "Reemplazar",
-		"replaceProvider": "Reemplazar la clave de {provider}",
 		"remove": "Quitar",
-		"removeProvider": "Quitar la clave de {provider}",
-		"removeConfirm": "¿Quitar la clave de {provider}? El trabajo que la usa vuelve a la opción predeterminada.",
-		"removeYes": "Quitar clave",
-		"removing": "Quitando…",
-		"removed": "Clave quitada.",
-		"cancel": "Cancelar",
-		"keyLabel": "Clave de {provider}",
-		"newKeyLabel": "Nueva clave de {provider}",
-		"placeholder": "Pega tu clave",
-		"save": "Guardar",
-		"checking": "Comprobando…",
-		"saved": "Clave guardada. El proveedor la aceptó.",
-		"getKey": "Obtener una clave de {provider}",
-		"newTab": "(se abre en una pestaña nueva)",
-		"savedDevice": "Clave guardada en este dispositivo. El proveedor la aceptó.",
-		"notOnDevice": "Sin clave en este dispositivo",
-		"deviceConnected": "Guardada en este dispositivo",
-		"deviceHint": "Guardada en este dispositivo · termina en {hint}",
-		"deviceLocked": "Guardada en este dispositivo · bloqueada",
-		"deviceLockedHint": "Guardada en este dispositivo · bloqueada · termina en {hint}",
-		"replaceDeviceProvider": "Reemplazar la clave de {provider} en este dispositivo",
-		"removeDeviceProvider": "Quitar la clave de {provider} de este dispositivo",
-		"removeDeviceConfirm": "¿Quitar la clave de {provider} de este dispositivo? El trabajo que la usa aquí vuelve a la clave de tu cuenta o a la opción predeterminada.",
-		"deviceKeyLabel": "Clave de {provider} para este dispositivo",
-		"newDeviceKeyLabel": "Nueva clave de {provider} para este dispositivo",
-		"saveDevice": "Guardar en este dispositivo"
+		"removed": "Clave quitada."
 	},
 	"uses": {
 		"title": "Qué puede usar tu clave",

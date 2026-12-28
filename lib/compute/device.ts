@@ -69,7 +69,7 @@ async function keep(
 	secrets: Record<string, string>,
 	store: Storage | null,
 ): Promise<DeviceComputeConnection> {
-	if (!vault.isSessionUnlocked()) throw new Error("Unlock this device's key vault first (Settings → AI keys sets its password).");
+	if (!vault.isSessionUnlocked()) throw new Error("Unlock this device's key vault first (Settings → Keys sets its password).");
 	await vault.saveSecret(`${SECRET_PREFIX}${entry.provider}`, `${COMPUTE_PROVIDER_INFO[entry.provider].label} ${entry.hint}`.trim(), JSON.stringify(secrets));
 	writeList([...listDeviceComputeConnections(store).filter((c) => c.provider !== entry.provider), entry], store);
 	return entry;

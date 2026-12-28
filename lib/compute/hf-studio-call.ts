@@ -13,6 +13,7 @@
 import { HF_STUDIO_ORIGIN, type HfStudioFn, hfKeepBucketFrom, studioFnsCache, studioJoinBody, studioQueueUrl, studioSessionHash } from "@/lib/compute/hf-studio";
 import { savedJobsBucket } from "@/lib/compute/hf-saved-jobs";
 import { getComputeSecrets, setHfKeepCopy } from "@/lib/compute/store";
+import { keyOwnerFor, sharedBucketAllowed } from "@/lib/keys/shares";
 import { huggingFaceClientId } from "@/lib/site/manifest";
 import { refreshSiteSettings } from "@/lib/site/settings";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -24,14 +25,29 @@ export interface HfStudioConnection {
 	bucket: string | null;
 	/** The bucket's name stays when keeping is turned off, so its jobs can still be opened. */
 	savedBucket: string | null;
+	/** Another person's sign-in, shared with the account: its GPU minutes, and their bucket when they added it. */
+	shared?: true;
 }
 
-/** The account's working Hugging Face sign-in, or null. */
+/** The account's own working Hugging Face sign-in, or null: for its Space, its bucket and its saved jobs. */
 export async function hfStudioConnection(userId: string): Promise<HfStudioConnection | null> {
 	await refreshSiteSettings();
 	const found = await getComputeSecrets(getServiceSupabase(), userId, "huggingface", { hfClientId: huggingFaceClientId() });
 	const token = found?.secrets.accessToken ?? found?.secrets.token;
 	return typeof token === "string" && token ? { token, bucket: hfKeepBucketFrom(found?.fields), savedBucket: savedJobsBucket(found?.fields) } : null;
+}
+
+/**
+ * The sign-in the account's generation jobs run on: a shared one it uses (lib/keys/shares.ts), else
+ * its own. A shared one saves nothing in its owner's bucket and cannot open what is there, unless the
+ * owner added the bucket to the share; the result goes to the library of the person who asked either way.
+ */
+export async function hfWorkConnection(userId: string): Promise<HfStudioConnection | null> {
+	const db = getServiceSupabase();
+	const ownerId = await keyOwnerFor(db, userId, "huggingface");
+	const connection = await hfStudioConnection(ownerId);
+	if (!connection || ownerId === userId) return connection;
+	return (await sharedBucketAllowed(db, userId, ownerId)) ? { ...connection, shared: true } : { token: connection.token, bucket: null, savedBucket: null, shared: true };
 }
 
 /** A refusal with the words to show and the status to answer with. */
@@ -48,8 +64,10 @@ export class HfStudioCallError extends Error {
 /**
  * Storage before generation: every job is written to the person's bucket before it starts. No bucket
  * yet (a sign-in from before this rule, or one whose saving stopped): one try to make it, else no start.
+ * A shared sign-in: its owner's bucket when they added it and keep copies there, else null. None is made.
  */
-export async function ensureStudioBucket(userId: string, connection: HfStudioConnection): Promise<string> {
+export async function ensureStudioBucket(userId: string, connection: HfStudioConnection): Promise<string | null> {
+	if (connection.shared) return connection.bucket;
 	if (connection.bucket) return connection.bucket;
 	const made = await setHfKeepCopy(getServiceSupabase(), userId, true, { hfClientId: huggingFaceClientId() }).catch((err: unknown) => ({
 		ok: false as const,

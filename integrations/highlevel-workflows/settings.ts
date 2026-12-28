@@ -8,6 +8,8 @@
  * sets the agency's, which win for every location under it.
  */
 
+import { randomBytes } from "node:crypto";
+import { keyedScopeId } from "@/lib/fleet/workflow-stamp";
 import { disableWorkflowMachine, prepareWorkflowSpace } from "./space";
 import { closeScopePoolsForUninstall, poolSettingsInput, prepareSaladGroup, readPoolSettings, saladApi, saladGroupName } from "./pool";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -17,9 +19,11 @@ import {
 	type BackendScope,
 	type BackendView,
 	checkBackend,
+	listNamedKeys,
 	listScopeModels,
 	loadBackendViews,
 	removeBackend,
+	renameNamedKey,
 	saveBackend,
 	setScopeModel,
 } from "./backend-store";
@@ -27,7 +31,7 @@ import { OwnKeyAccountError } from "@/lib/llm/own-keys";
 import type { WorkflowKeyRef } from "@/lib/llm/own-keys/job-tools";
 import type { OwnKeyModel } from "@/lib/llm/own-keys/uses";
 import { cleanModelId, isWorkflowKeyJob } from "@/lib/llm/own-keys/workflow-models";
-import { isBackendProvider, isPayer, type Payer } from "./backends";
+import { type BackendProvider, isBackendProvider, isPayer, KEY_ID_RE, KEY_NAME_MAX, NAMED_KEY_PROVIDERS, type Payer } from "./backends";
 import { loadPayer, type PayerView, savePayer } from "./policy";
 import { ACTIONS, TRIGGERS } from "./catalog";
 import { resumeUrl } from "./fire";
@@ -180,6 +184,65 @@ export interface BackendChange {
 	provider: string;
 	/** What was pasted: apiKey, token, organization, url, secret. Empty to remove the connection. */
 	values: Record<string, unknown> | null;
+	/** A named key to replace or remove; absent for the scope's default connection, or for a new named key. */
+	keyId?: string | null;
+	/** With `values` and no keyId: add a named key with this name. */
+	name?: string | null;
+}
+
+/** A named key's name as it is kept: one line, no longer than the dropdown shows. Null when it is empty or too long. */
+export function cleanKeyName(v: unknown): string | null {
+	const name = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
+	return name && [...name].length <= KEY_NAME_MAX ? name : null;
+}
+
+const NAME_HINT = `Give the key a name of 1 to ${KEY_NAME_MAX} characters.`;
+
+/**
+ * The scope with the named key a change is for: an existing one by its id, or a new one by its name.
+ * The scope as it is when the change is for its default connection.
+ */
+async function namedScope(
+	supabase: SupabaseClient,
+	scope: BackendScope,
+	provider: BackendProvider,
+	change: Pick<BackendChange, "keyId" | "name" | "values">,
+): Promise<{ scope: BackendScope; name: string | null } | { error: string }> {
+	if (!change.keyId && !change.name) return { scope, name: null };
+	if (!NAMED_KEY_PROVIDERS.includes(provider)) return { error: "Only Claude, OpenAI, Gemini and Hugging Face keys can have names." };
+	const keys = await listNamedKeys(supabase, scope, provider);
+	if (change.keyId) {
+		const key = keys.find((k) => k.keyId === change.keyId);
+		return key ? { scope: { ...scope, id: keyedScopeId(scope.id, key.keyId) }, name: key.name } : { error: "That named key is gone. Reload the page." };
+	}
+	const name = cleanKeyName(change.name);
+	if (!name) return { error: NAME_HINT };
+	if (!change.values) return { error: "Paste the key." };
+	if (keys.some((k) => k.name.toLowerCase() === name.toLowerCase())) return { error: `There is already a key named ${name}. Choose another name, or replace that key.` };
+	return { scope: { ...scope, id: keyedScopeId(scope.id, randomBytes(5).toString("hex")) }, name };
+}
+
+/** Rename a named key. Steps that chose it keep it. An error message, or null. */
+export async function renameWorkflowKey(
+	locationId: string,
+	sso: GhlSsoContext | null,
+	change: { scope: "location" | "company"; provider: string; keyId: string; name: string },
+	supabase: SupabaseClient = getServiceSupabase(),
+): Promise<string | null> {
+	const location = (await loadLocationAccounts(supabase, [locationId])).get(locationId);
+	if (!location) return "This location is not connected.";
+	if (!isBackendProvider(change.provider)) return "Unknown backend.";
+	const rights = editRights(sso, locationId, location.companyId);
+	if (change.scope === "company" ? !rights.company : !rights.location) {
+		return change.scope === "company" ? "Only an agency admin can set the agency's backends." : "Only an admin of this location can set its backends.";
+	}
+	const name = cleanKeyName(change.name);
+	if (!name) return NAME_HINT;
+	const own: BackendScope = change.scope === "company" ? { scope: "company", id: location.companyId as string } : { scope: "location", id: locationId };
+	const keys = await listNamedKeys(supabase, own, change.provider);
+	if (!keys.some((k) => k.keyId === change.keyId)) return "That named key is gone. Reload the page.";
+	if (keys.some((k) => k.keyId !== change.keyId && k.name.toLowerCase() === name.toLowerCase())) return `There is already a key named ${name}.`;
+	return renameNamedKey(supabase, { ...own, id: keyedScopeId(own.id, change.keyId) }, change.provider, name);
 }
 
 /** Connect, replace or remove one backend. Returns an error message, or null. */
@@ -201,8 +264,14 @@ export async function saveWorkflowBackend(
 		return change.scope === "company" ? "Only an agency admin can set the agency's backends." : "Only an admin of this location can set its backends.";
 	}
 	if (change.scope === "company" && !location.companyId) return "This location has no agency.";
-	const scope: BackendScope =
-		change.scope === "company" ? { scope: "company", id: location.companyId as string } : { scope: "location", id: locationId };
+	const target = await namedScope(
+		supabase,
+		change.scope === "company" ? { scope: "company", id: location.companyId as string } : { scope: "location", id: locationId },
+		change.provider,
+		change,
+	);
+	if ("error" in target) return target.error;
+	const scope = target.scope;
 	if (!change.values) {
 		if (change.provider === "huggingface") await disableWorkflowMachine(supabase, scope.scope, scope.id);
 		if (change.provider === "clore" || change.provider === "salad") {
@@ -244,7 +313,7 @@ export async function saveWorkflowBackend(
 				.catch(() => undefined);
 		}
 	}
-	return saveBackend(supabase, scope, change.provider, checked, setBy, link);
+	return saveBackend(supabase, scope, change.provider, checked, setBy, link, target.name);
 }
 
 /** A scope's AI key, for one who may change that scope's backends; an error message otherwise. */
@@ -254,6 +323,7 @@ async function editableKeyRef(
 	sso: GhlSsoContext | null,
 	scope: "location" | "company",
 	provider: string,
+	keyId: string | null = null,
 ): Promise<WorkflowKeyRef | { error: string }> {
 	const location = (await loadLocationAccounts(supabase, [locationId])).get(locationId);
 	if (!location) return { error: "This location is not connected." };
@@ -263,7 +333,8 @@ async function editableKeyRef(
 		return { error: scope === "company" ? "Only an agency admin can set the agency's backends." : "Only an admin of this location can set its backends." };
 	}
 	if (scope === "company" && !location.companyId) return { error: "This location has no agency." };
-	return { scope, id: scope === "company" ? (location.companyId as string) : locationId, provider };
+	if (keyId && !KEY_ID_RE.test(keyId)) return { error: "That named key is gone. Reload the page." };
+	return { scope, id: keyedScopeId(scope === "company" ? (location.companyId as string) : locationId, keyId), provider };
 }
 
 /** The models a scope's AI key can use, for choosing one per job. */
@@ -273,8 +344,9 @@ export async function listWorkflowKeyModels(
 	scope: "location" | "company",
 	provider: string,
 	supabase: SupabaseClient = getServiceSupabase(),
+	keyId: string | null = null,
 ): Promise<{ models: OwnKeyModel[] } | { error: string }> {
-	const ref = await editableKeyRef(supabase, locationId, sso, scope, provider);
+	const ref = await editableKeyRef(supabase, locationId, sso, scope, provider, keyId);
 	if ("error" in ref) return ref;
 	try {
 		return { models: await listScopeModels(supabase, ref) };
@@ -290,6 +362,8 @@ export interface ModelChange {
 	job: string;
 	/** A model the key can use; null or empty for the key's default. */
 	model: string | null;
+	/** A named key of the scope's; absent for its default one. */
+	keyId?: string | null;
 }
 
 /** Choose the model a scope's AI key writes one kind of workflow job with. An error message, or null. */
@@ -302,7 +376,7 @@ export async function saveWorkflowKeyModel(
 	if (!isWorkflowKeyJob(change.job)) return "Unknown kind of work.";
 	const model = change.model ? cleanModelId(change.model) : null;
 	if (change.model && !model) return "That is not a model name.";
-	const ref = await editableKeyRef(supabase, locationId, sso, change.scope, change.provider);
+	const ref = await editableKeyRef(supabase, locationId, sso, change.scope, change.provider, change.keyId);
 	if ("error" in ref) return ref.error;
 	if (model) {
 		// Only a model the key can use; when the list cannot be read now, the choice is kept and a bad one fails at the run.

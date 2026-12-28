@@ -3,6 +3,7 @@ import { listComputeConnections } from "@/lib/compute/store";
 import { HIGHLEVEL_SSO_HEADER } from "@/lib/ghl/active-user";
 import { getInternalUserForGhl } from "@/lib/ghl/shotstack-auth";
 import { verifyGhlSsoFrom } from "@/lib/ghl/sso-attempts";
+import { keysSharedWith } from "@/lib/keys/shares";
 import { readOwnKeysState } from "@/lib/llm/own-keys";
 import { ownKeyRouteUser } from "@/lib/llm/own-keys/session";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -13,7 +14,8 @@ import { linkKeyToWorkflow, workflowKeysForPage } from "@/integrations/highlevel
  * signed-in person can see, read from the stores that keep them. Keys kept in this browser are
  * read by the page itself and never come here.
  *
- * GET  ?locationId=…&companyId=…  → { accountAi, accountCompute, highLevel }
+ * GET  ?locationId=…&companyId=…  → { accountAi, accountCompute, sharedWithMe, highLevel }
+ *      sharedWithMe: keys other people shared with the person (./shares, lib/keys/shares.ts).
  *      highLevel is null outside a HighLevel location; inside one it is the workflow keys of the
  *      location and its agency, who may change them (from HighLevel's SSO payload, x-ghl-sso),
  *      and what the scope's own site reported when its workflows are forwarded there.
@@ -34,9 +36,10 @@ async function view(request: AppRequest, userId: string) {
 	const supabase = getServiceSupabase();
 	const locationId = request.nextUrl.searchParams.get("locationId");
 	const companyId = request.nextUrl.searchParams.get("companyId");
-	const [accountAi, accountCompute] = await Promise.all([
+	const [accountAi, accountCompute, sharedWithMe] = await Promise.all([
 		readOwnKeysState(supabase, userId).catch(() => null),
 		listComputeConnections(supabase, userId).catch(() => []),
+		keysSharedWith(supabase, userId).catch(() => []),
 	]);
 	let highLevel = null;
 	if (locationId) {
@@ -46,7 +49,7 @@ async function view(request: AppRequest, userId: string) {
 			highLevel = await workflowKeysForPage(locationId, sso, supabase, {}, userId).catch(() => null);
 		}
 	}
-	return { accountAi, accountCompute, highLevel };
+	return { accountAi, accountCompute, sharedWithMe, highLevel };
 }
 
 export async function GET(request: AppRequest) {

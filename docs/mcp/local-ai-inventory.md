@@ -237,7 +237,7 @@ Env knobs and the always-on floor: `workers/ai-image-video/README.md` (Multi-mac
 fleet) and `.env.example`.
 
 **The only key a person brings is their own Claude, OpenAI or Gemini key**
-(`lib/llm/own-keys/README.md`, Settings → AI Keys). It answers the AI Director,
+(`lib/llm/own-keys/README.md`, Settings → Keys). It answers the AI Director,
 clip ideas, writing and SVG graphics when the person chooses it, and is kept on
 the account or only in the browser's vault. Speech is Kokoro or a Chatterbox
 clone in the tab. With no key chosen, text work runs on Built In AI or the

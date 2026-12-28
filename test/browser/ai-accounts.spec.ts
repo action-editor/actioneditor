@@ -58,6 +58,7 @@ type Connection = {
 	lastError: string | null;
 	lastVerifiedAt: string | null;
 	createdAt: string;
+	sharedBy?: string;
 };
 
 const policy = { trainingExcluded: true, reason: "terms", aiDisclosure: true };
@@ -315,3 +316,16 @@ for (const theme of ["light", "dark"] as const) {
 		expect(await scan("ai-accounts-connected"), `critical/serious axe findings in ${theme}, connected`).toEqual([]);
 	});
 }
+
+test("a key another person shared: named as theirs, and only a key of one's own can take its place", async ({ page }) => {
+	const base = { account: null, status: "ok" as const, lastError: null, lastVerifiedAt: null, createdAt: "2026-12-01T10:00:00Z" };
+	await open(page, "light", { heygen: { ...base, provider: "heygen", hint: "", sharedBy: "Omar Diaz" }, higgsfield: { ...base, provider: "higgsfield", hint: "…77aa" } });
+	const theirs = page.locator("[data-ai-account='heygen']");
+	await expect(theirs.locator("[data-ai-account-shared]")).toContainText("Shared by Omar Diaz");
+	await expect(theirs.getByRole("button", { name: "Remove key" })).toHaveCount(0);
+	await expect(theirs.locator("[data-key-share]")).toHaveCount(0);
+	await theirs.getByRole("button", { name: "Use a key of my own" }).click();
+	await expect(theirs.locator("form input")).toHaveCount(1);
+	// The person's own key may be shared.
+	await expect(page.locator("[data-ai-account='higgsfield'] [data-key-share='higgsfield']")).toHaveCount(1);
+});

@@ -1,5 +1,6 @@
 import { ownKeyGrantForJob } from "@/lib/llm/own-keys/job-pass";
 import { holdForOwnCloud } from "@/lib/fleet/own-cloud";
+import { withSpaceBorrowers } from "@/lib/fleet/shared-space";
 import { ownMachineTakes } from "@/lib/fleet/own-gpu";
 import type { AppRequest } from "@/src/web/http";
 import { mintArtifactUploadUrl, mintAuthorizeUrl } from "@/lib/fleet/authorize";
@@ -509,6 +510,7 @@ export async function GET(req: AppRequest) {
 			provider: (imageRow?.provider as string | null) ?? null,
 			dedicatedUserId: (imageRow?.dedicated_user_id as string | null) ?? null,
 		};
+		await withSpaceBorrowers(supabase, [owner]);
 	}
 	// A user's own machine (own GPU, desktop, RunPod, Space, Modal) works only on
 	// its owner's rows from the first read on: nothing of anyone else's is
@@ -929,7 +931,7 @@ export async function GET(req: AppRequest) {
 	// fleet read (terminated) must not fall back to a shared box.
 	const machine: MachineView | undefined =
 		machineFound && owner
-			? { ...machineFound, provider: (owner.provider as MachineView["provider"]) || machineFound.provider, dedicatedUserId: owner.dedicatedUserId ?? null }
+			? { ...machineFound, provider: (owner.provider as MachineView["provider"]) || machineFound.provider, dedicatedUserId: owner.dedicatedUserId ?? null, sharedWith: owner.sharedWith }
 			: machineFound;
 
 	if (!instanceId || !machine) {

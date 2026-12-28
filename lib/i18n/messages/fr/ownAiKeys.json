@@ -1,6 +1,6 @@
 {
-	"title": "Vos propres clés IA",
-	"intro": "Ajoutez votre propre clé Claude, OpenAI ou Gemini, puis choisissez ce qui peut l'utiliser. Une clé peut être gardée sur votre compte ou seulement sur cet appareil. Une fois enregistrée, cette page n'affiche que ses quatre derniers caractères.",
+	"title": "Ce qui utilise vos clés IA",
+	"intro": "Choisissez quelle clé Claude, OpenAI ou Gemini répond à chaque type de travail, et gérez le mot de passe qui protège les clés gardées dans ce navigateur. Les clés s’ajoutent dans la liste ci-dessus.",
 	"introGuest": "Ajoutez votre propre clé Claude, OpenAI ou Gemini, puis choisissez ce qui peut l'utiliser. En tant qu'invité, votre clé est gardée seulement sur cet appareil, derrière un mot de passe principal. Elle ne nous est jamais envoyée.",
 	"loading": "Chargement de vos clés…",
 	"notConfigured": "Ce site ne peut pas conserver de clés IA pour le moment : aucune ne peut être ajoutée ici. Le travail reste sur Built In AI ou sur cet appareil.",
@@ -10,10 +10,6 @@
 		"title": "Gardez aussi une clé sur un compte",
 		"body": "Avec un compte gratuit, une clé peut aussi être gardée sur le compte. Elle fonctionne alors sur chaque appareil où vous vous connectez, et pour le travail en file d'attente.",
 		"need": "La clé sur cet appareil continue de fonctionner dans tous les cas."
-	},
-	"account": {
-		"title": "Sur votre compte",
-		"intro": "Gardée chiffrée sur notre serveur, qui interroge le fournisseur pour vous. Fonctionne sur chaque appareil où vous vous connectez, et pour le travail en file d'attente. Chaque clé est vérifiée auprès du fournisseur avant d'être gardée."
 	},
 	"device": {
 		"title": "Sur cet appareil",
@@ -34,41 +30,8 @@
 		"resetDone": "Les clés de cet appareil et le mot de passe principal ont été supprimés. Vous pouvez définir un nouveau mot de passe et ajouter des clés à nouveau."
 	},
 	"keys": {
-		"connected": "Connectée",
-		"connectedHint": "Connectée · se termine par {hint}",
-		"notConnected": "Non connectée",
-		"refused": "Le fournisseur a refusé cette clé",
-		"refusedHint": "Le fournisseur a refusé cette clé · se termine par {hint}",
-		"refusedAsk": "Collez une nouvelle clé. En attendant, le travail confié à cette clé utilise l’option par défaut.",
-		"replace": "Remplacer",
-		"replaceProvider": "Remplacer la clé {provider}",
 		"remove": "Retirer",
-		"removeProvider": "Retirer la clé {provider}",
-		"removeConfirm": "Retirer la clé {provider} ? Le travail qui l’utilise revient à l’option par défaut.",
-		"removeYes": "Retirer la clé",
-		"removing": "Retrait…",
-		"removed": "Clé retirée.",
-		"cancel": "Annuler",
-		"keyLabel": "Clé {provider}",
-		"newKeyLabel": "Nouvelle clé {provider}",
-		"placeholder": "Collez votre clé",
-		"save": "Enregistrer",
-		"checking": "Vérification…",
-		"saved": "Clé enregistrée. Le fournisseur l’a acceptée.",
-		"getKey": "Obtenir une clé {provider}",
-		"newTab": "(s’ouvre dans un nouvel onglet)",
-		"savedDevice": "Clé enregistrée sur cet appareil. Le fournisseur l'a acceptée.",
-		"notOnDevice": "Aucune clé sur cet appareil",
-		"deviceConnected": "Gardée sur cet appareil",
-		"deviceHint": "Gardée sur cet appareil · se termine par {hint}",
-		"deviceLocked": "Gardée sur cet appareil · verrouillée",
-		"deviceLockedHint": "Gardée sur cet appareil · verrouillée · se termine par {hint}",
-		"replaceDeviceProvider": "Remplacer la clé {provider} sur cet appareil",
-		"removeDeviceProvider": "Supprimer la clé {provider} de cet appareil",
-		"removeDeviceConfirm": "Supprimer la clé {provider} de cet appareil ? Le travail qui l'utilise ici revient à la clé de votre compte ou à l'option par défaut.",
-		"deviceKeyLabel": "Clé {provider} pour cet appareil",
-		"newDeviceKeyLabel": "Nouvelle clé {provider} pour cet appareil",
-		"saveDevice": "Garder sur cet appareil"
+		"removed": "Clé retirée."
 	},
 	"uses": {
 		"title": "Ce qui peut utiliser votre clé",

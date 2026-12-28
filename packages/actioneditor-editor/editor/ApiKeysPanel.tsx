@@ -590,8 +590,8 @@ export const ApiKeysPanel: React.FC<ApiKeysPanelProps> = ({
 
   if (embedded) {
     return (
-      // The whole tab scrolls: with the local connection above the keys it is taller than a short window.
-      <div data-tour="api-keys-panel" className="bg-background-secondary max-h-[calc(88vh-7rem)] overflow-y-auto custom-scrollbar">
+      // The page or the Settings window around it scrolls.
+      <div data-tour="api-keys-panel" className="bg-background-secondary">
         {panelBody}
       </div>
     );

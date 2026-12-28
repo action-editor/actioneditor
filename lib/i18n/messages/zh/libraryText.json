@@ -201,7 +201,7 @@
 	"hfStudio": {
 		"batchShort": "已生成 {made} / {count} 张图片",
 		"keepCopyStopped": "已停止将副本保存到你的 Hugging Face 存储桶",
-		"keepCopyStoppedBody": "此任务的副本未能保存,因此已关闭保存副本。可在 设置 → 我的 GPU → 连接 中重新开启。"
+		"keepCopyStoppedBody": "此任务的副本未能保存,因此已关闭保存副本。可在 设置 → 我的 GPU 中重新开启。"
 	},
 	"whereWorkRuns": {
 		"runners": {

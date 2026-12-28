@@ -222,7 +222,7 @@ export const AiModelsSettings: React.FC = () => {
       <p className="px-5 pt-3 text-11px text-text-muted">
         {t("intro")}
       </p>
-      {/* Cloud models come only through the account's own key (Settings → AI Keys). */}
+      {/* Cloud models come only through the account's own key (Settings → Keys). */}
       <p className="px-5 pt-2 text-11px text-text-muted" data-testid="own-ai-keys-link">
         {tOwnKeys("text")}{" "}
         <button type="button" className="text-primary hover:underline" onClick={() => openSettings("api-keys")}>

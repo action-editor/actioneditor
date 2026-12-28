@@ -514,7 +514,7 @@ test("the tab's side makes no request to a server of ours, and everyone is offer
 	assert.match(page, /\{agentBridgeEnabled\(\) \|\| desktopJobWindow\(\) \? <AgentConnect \/> : null\}/);
 	// The one other place it shows: the desktop app's hidden job window, marked before the page loads.
 	assert.match(page, /return process\.env\.PUBLIC_DESKTOP === "1" && typeof window !== "undefined" && \(window as \{ __askRemotePerson\?: boolean \}\)\.__askRemotePerson === true;/);
-	// Everyone is offered the same connection under API Keys & MCP Access; a signed-in editor asks from its toolbar.
+	// Everyone is offered the same connection under Connect AI apps; a signed-in editor asks from its toolbar.
 	assert.match(src("packages/actioneditor-editor/editor/ApiKeysPanel.tsx"), /<LocalAgentSection guest=\{guest\} \/>\n\n {8}\{guest \? \(/);
 	assert.match(src("packages/actioneditor-editor/editor/LocalAgentSection.tsx"), /if \(!agentBridgeEnabled\(\)\) return null;/);
 	assert.match(src("packages/actioneditor-editor/editor/Toolbar.tsx"), /\{agentBridgeEnabled\(\) && getEditorHost\(\)\.director\.accountTools \? <AgentPairingAsk \/> : null\}/);

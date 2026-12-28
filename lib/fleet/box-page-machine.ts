@@ -1,4 +1,5 @@
-import { machineMayServeUser } from "@/lib/fleet/machine-owner";
+import { machineMayServeUser, type OwnerMachine } from "@/lib/fleet/machine-owner";
+import { withSpaceBorrowers } from "@/lib/fleet/shared-space";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 type MachineRow = { provider?: unknown; dedicated_user_id?: unknown; status?: unknown };
@@ -33,16 +34,19 @@ export async function machineMayHoldSession(
 		return false;
 	}
 	if (opts.stillInFleet && row?.status === "terminated") return false;
+	const machine: OwnerMachine = {
+		instanceId,
+		provider: typeof row?.provider === "string" ? row.provider : null,
+		dedicatedUserId: typeof row?.dedicated_user_id === "string" ? row.dedicated_user_id : null,
+	};
+	if (machine.dedicatedUserId !== userId) await withSpaceBorrowers(getServiceSupabase(), [machine]);
 	return machineMayServeUser(
-		{
-			instanceId,
-			provider: typeof row?.provider === "string" ? row.provider : null,
-			dedicatedUserId: typeof row?.dedicated_user_id === "string" ? row.dedicated_user_id : null,
-		},
+		machine,
 		userId,
 		// The app minted this URL for this very box (a session or a fleet test
 		// pinned to it): an operator box may hold it. A person's own machine never
-		// serves anyone but its owner, pinned or not.
+		// serves anyone but its owner, pinned or not, and the people a Space is
+		// shared with now: ending the share ends the next renewal.
 		// A HighLevel workflow Space is handed such a URL only for a user whose
 		// workflow job the claim route gave it (app/api/worker/pending/route.ts).
 		{ pinnedHere: true, workflowHere: true },

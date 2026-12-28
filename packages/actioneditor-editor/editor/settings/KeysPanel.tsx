@@ -1,12 +1,14 @@
 "use client";
 
-import { Globe, KeyRound, Loader2, MonitorSmartphone, Server } from "lucide-react";
+import { ExternalLink, Globe, KeyRound, Loader2, LogIn, MonitorSmartphone, Server } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { checkComputeKey, COMPUTE_PROVIDER_INFO, type ComputeProviderId, isComputeProviderId, readKeyFields } from "@/lib/compute/providers";
-import { DEVICE_COMPUTE_CHANGED, deleteDeviceComputeConnection, listDeviceComputeConnections, saveDeviceComputeKey } from "@/lib/compute/device";
+import { COMPUTE_PROVIDER_INFO, type ComputeProviderId, isComputeProviderId, readKeyFields } from "@/lib/compute/providers";
+import { DEVICE_COMPUTE_CHANGED, deleteDeviceComputeConnection, listDeviceComputeConnections } from "@/lib/compute/device";
+import { HfSignInReplaced } from "@/lib/compute/hf-oauth";
 import {
 	AI_KEY_PROVIDERS,
+	KEY_NAME_MAX,
 	KEYS_CHANGED_EVENT,
 	type KeyGroup,
 	type KeyOwner,
@@ -14,16 +16,23 @@ import {
 	type KeyUse,
 	keyInventory,
 	keyLabel,
+	NAMED_KEY_PROVIDERS,
 	shareTargetProvider,
 	siteHost,
 	type WorkflowInput,
 } from "@/lib/keys/inventory";
+import { isShareableKey } from "@/lib/keys/shareable";
+import type { KeySharedWithMe } from "@/lib/keys/shares";
 import { isWorkflowBackendProvider, WORKFLOW_FIELDS } from "@/lib/keys/workflow-fields";
 import { listOwnKeyModels, removeOwnKey, saveOwnKey, saveOwnKeyUses, setOwnKeysState } from "@/lib/llm/own-keys/client";
 import { defaultModelOf } from "@/lib/llm/own-keys/default-model";
 import { listDeviceKeyModels, loadDeviceKeys, removeDeviceKey, saveDeviceKey, saveDeviceKeyUses, subscribeDeviceKeys } from "@/lib/llm/own-keys/device";
 import { isOwnKeyProviderId, type DeviceKeysState, type OwnKeyModel, type OwnKeysState, type OwnKeyUse } from "@/lib/llm/own-keys/uses";
+import { openExternalUrl } from "../open-external-url";
+import { connectComputeKey, connectHuggingFaceSignIn, readHfClientId } from "./compute-connect";
 import { DeviceVaultDialogs, type VaultDialogMode } from "./DeviceVaultDialogs";
+import { KeyShareControl, SharedWithMe } from "./KeySharing";
+import { KEY_WANTED_EVENT, takeWantedKey } from "./open-keys";
 
 /**
  * Settings → Keys: every key a person has, grouped by where it
@@ -34,7 +43,11 @@ import { DeviceVaultDialogs, type VaultDialogMode } from "./DeviceVaultDialogs";
  *    site keeps the keys and reports them here (read-only).
  * Each row says whose it is, what it is used for and how its work reaches the provider. One form
  * adds a key to any of the stores, and a personal key on the site can be shared with the HighLevel
- * location or agency without pasting it again (K2).
+ * location or agency without pasting it again (K2). A key on the site can also be shared with other
+ * people (KeySharing.tsx), who choose in "Shared with you" to run their own work on it.
+ *
+ * This is the one place a provider's key is typed. Every other screen (My GPU, Your own cloud
+ * machine, Generate) uses what is saved here and links to it (open-keys.ts).
  *
  * The stores are unchanged (K6): this panel calls their own routes and vault helpers. No key ever
  * comes back to the page; a key typed here goes to its store once and is dropped from state.
@@ -59,6 +72,7 @@ export interface KeysPanelProps {
 interface ServerView {
 	accountAi: OwnKeysState | null;
 	accountCompute: Array<{ provider: string; method: string; hint: string; account: { name: string } | null; status: "ok" | "unchecked" | "needs_reconnect"; lastError: string | null }>;
+	sharedWithMe?: KeySharedWithMe[];
 	highLevel: {
 		backends: WorkflowInput[];
 		canEditLocation: boolean;
@@ -69,6 +83,8 @@ interface ServerView {
 }
 
 type Keep = "browser" | "site";
+/** What the Add form offers: one place, or the same key in both. */
+type KeepChoice = Keep | "both";
 
 const MACHINE_PROVIDERS: readonly ComputeProviderId[] = ["huggingface", "salad", "clore", "runpod", "modal", "aws"];
 const OWN_USES: readonly OwnKeyUse[] = ["director", "clipping", "contentWriting", "svgGraphics"];
@@ -101,6 +117,15 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 	const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 	const [confirming, setConfirming] = useState<string | null>(null);
 	const host = typeof window === "undefined" ? "" : window.location.host;
+	// This site's Hugging Face app, read up front so the sign-in popup opens on the click itself.
+	const [hfClientId, setHfClientId] = useState<string | null>(null);
+	useEffect(() => {
+		let alive = true;
+		void readHfClientId(!guest).then((id) => alive && setHfClientId(id));
+		return () => {
+			alive = false;
+		};
+	}, [guest]);
 
 	// ─── Reading ───────────────────────────────────────────────────────────────
 
@@ -131,6 +156,12 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 
 	useEffect(() => {
 		void loadServer();
+		// A HeyGen or Higgsfield key saved on its card below ends the use of a shared one.
+		const onAccounts = (e: Event) => {
+			if ((e as CustomEvent<{ from?: string } | null>).detail?.from === "ai-accounts") void loadServer();
+		};
+		window.addEventListener(KEYS_CHANGED_EVENT, onAccounts);
+		return () => window.removeEventListener(KEYS_CHANGED_EVENT, onAccounts);
 	}, [loadServer]);
 
 	useEffect(() => {
@@ -156,11 +187,14 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 				deviceCompute,
 				accountAi: server?.accountAi ?? null,
 				accountCompute: server?.accountCompute ?? null,
+				sharedWithMe: server?.sharedWithMe ?? null,
 				workflow: server?.highLevel?.backends ?? null,
 				remote: server?.highLevel?.remote?.ok ? { site: server.highLevel.remote.site, backends: server.highLevel.remote.backends } : null,
 			}),
 		[device, deviceCompute, server],
 	);
+
+	const aiKeyPages = useMemo(() => Object.fromEntries((device?.providers ?? server?.accountAi?.providers ?? []).map((p) => [p.id, p.keyUrl])), [device, server]);
 
 	const hl = server?.highLevel ?? null;
 	const mayEdit = (owner: KeyOwner) => owner === "me" || (owner === "location" ? !!hl?.canEditLocation : owner === "company" ? !!hl?.canEditCompany && !!hl?.hasAgency : false);
@@ -198,35 +232,72 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 	}, [loadServer]);
 
 	const run = useCallback(
-		async (key: string, fn: () => Promise<void>, done: string) => {
+		async (key: string, fn: () => Promise<string | null | void>, done: string) => {
 			setBusy(key);
 			setNote(null);
+			let replaced = false;
 			try {
-				await fn();
+				// What went wrong after the key itself was kept (its Hugging Face bucket), said beside the result.
+				const warning = await fn();
 				await changed();
-				setNote({ kind: "ok", text: done });
+				setNote({ kind: warning ? "error" : "ok", text: warning ? `${done} ${warning}` : done });
 			} catch (e) {
-				if (!(e instanceof Cancelled)) setNote({ kind: "error", text: errorText(e, t("failed")) });
+				// An earlier sign-in that a newer one took over: the newer one is still busy.
+				replaced = e instanceof HfSignInReplaced;
+				if (!replaced && !(e instanceof Cancelled)) setNote({ kind: "error", text: errorText(e, t("failed")) });
 			} finally {
-				setBusy(null);
+				if (!replaced) setBusy(null);
 			}
 		},
 		[changed, t],
 	);
 
 	const putWorkflow = useCallback(
-		async (scope: "location" | "company", provider: string, values: Record<string, unknown> | null) => {
+		async (
+			scope: "location" | "company",
+			provider: string,
+			values: Record<string, unknown> | null,
+			/** A named key: an existing one by its id, or a new one by its name. */
+			which: { keyId?: string; name?: string } = {},
+		) => {
 			const res = await fetch(`/api/highlevel-workflows/settings${query}`, {
 				method: "PUT",
 				credentials: "include",
 				headers: { "Content-Type": "application/json", ...ssoHeaders() },
-				body: JSON.stringify({ scope, backend: { provider, values } }),
+				body: JSON.stringify({ scope, backend: { provider, values, ...which } }),
 			});
 			const j = (await res.json().catch(() => ({}))) as { error?: string };
 			if (!res.ok) throw new Error(j.error || t("failed"));
 		},
 		[query, ssoHeaders, t],
 	);
+
+	const renameKey = (row: KeyRow, name: string) =>
+		run(
+			`${row.id}:rename`,
+			async () => {
+				if (!row.named) return;
+				const res = await fetch(`/api/highlevel-workflows/settings${query}`, {
+					method: "PUT",
+					credentials: "include",
+					headers: { "Content-Type": "application/json", ...ssoHeaders() },
+					body: JSON.stringify({ scope: row.owner, rename: { provider: row.provider, keyId: row.named.id, name } }),
+				});
+				const j = (await res.json().catch(() => ({}))) as { error?: string };
+				if (!res.ok) throw new Error(j.error || t("failed"));
+			},
+			t("named.renamed", { name }),
+		);
+
+	const replaceKey = (row: KeyRow, secret: string) =>
+		run(
+			`${row.id}:replace`,
+			async () => {
+				if (!row.named || row.owner === "me" || !isWorkflowBackendProvider(row.provider)) return;
+				await putWorkflow(row.owner, row.provider, { [WORKFLOW_FIELDS[row.provider][0].name]: secret }, { keyId: row.named.id });
+			},
+			t("named.replaced", { name: row.named?.name ?? row.label }),
+		);
 
 	const remove = (row: KeyRow) =>
 		run(
@@ -244,10 +315,10 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 					const res = await fetch(`/api/user/compute-connections?provider=${encodeURIComponent(row.provider)}`, { method: "DELETE", credentials: "include" });
 					if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || t("failed"));
 				} else if (row.store === "workflow" && row.owner !== "me") {
-					await putWorkflow(row.owner, row.provider, null);
+					await putWorkflow(row.owner, row.provider, null, row.named ? { keyId: row.named.id } : {});
 				}
 			},
-			t("removed", { name: row.label }),
+			t("removed", { name: row.named?.name ?? row.label }),
 		);
 
 	const share = (row: KeyRow, to: "location" | "company") =>
@@ -300,7 +371,7 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 		async (row: KeyRow): Promise<OwnKeyModel[]> => {
 			if (!isOwnKeyProviderId(row.provider)) return [];
 			if (row.store === "workflow") {
-				const res = await fetch(`/api/highlevel-workflows/settings${query}&models=${encodeURIComponent(row.provider)}&scope=${row.owner}`, {
+				const res = await fetch(`/api/highlevel-workflows/settings${query}&models=${encodeURIComponent(row.provider)}&scope=${row.owner}${row.named ? `&keyId=${row.named.id}` : ""}`, {
 					credentials: "include",
 					headers: ssoHeaders(),
 					cache: "no-store",
@@ -328,7 +399,7 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 						method: "PUT",
 						credentials: "include",
 						headers: { "Content-Type": "application/json", ...ssoHeaders() },
-						body: JSON.stringify({ scope: row.owner, model: { provider: row.provider, job, model } }),
+						body: JSON.stringify({ scope: row.owner, model: { provider: row.provider, job, model, keyId: row.named?.id ?? null } }),
 					});
 					const j = (await res.json().catch(() => ({}))) as { error?: string };
 					if (!res.ok) throw new Error(j.error || t("failed"));
@@ -360,18 +431,20 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 
 	const rowLine = (row: KeyRow) => {
 		const shareTo = shareTargetProvider(row);
-		const hasLocation = (p: string) => !!hl?.backends.some((b) => b.scope === "location" && b.provider === p);
-		const hasAgency = (p: string) => !!hl?.backends.some((b) => b.scope === "company" && b.provider === p);
-		const ownChoices = row.store === "device-ai" || row.store === "account-ai";
+		const hasLocation = (p: string) => !!hl?.backends.some((b) => b.scope === "location" && b.provider === p && !b.keyId);
+		const hasAgency = (p: string) => !!hl?.backends.some((b) => b.scope === "company" && b.provider === p && !b.keyId);
+		const ownChoices = (row.store === "device-ai" || row.store === "account-ai") && row.pausedFor === undefined;
+		const ownOnSite = (row.store === "account-ai" || row.store === "account-compute") && row.sharedBy === undefined;
 		return (
 			<li key={row.id} className="space-y-1.5 rounded-md border border-gray-a6 p-3" data-key-row={row.id}>
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2 text-gray-12">
 						<KeyRound size={13} aria-hidden="true" className="text-gray-11" />
-						<strong className="font-medium">{row.label}</strong>
+						<strong className="font-medium">{row.named?.name ?? row.label}</strong>
+						{row.named ? <span className={muted}>{row.label}</span> : null}
 						{row.hint ? <span className="font-mono text-1 text-gray-11">{row.hint}</span> : null}
 						{row.account ? <span className={muted}>{row.account}</span> : null}
-						<span className="rounded-full bg-gray-a3 px-2 py-0.5 text-1 text-gray-12">{ownerText(row.owner)}</span>
+						<span className="rounded-full bg-gray-a3 px-2 py-0.5 text-1 text-gray-12">{row.sharedBy === undefined ? ownerText(row.owner) : t("sharing.by", { name: row.sharedBy })}</span>
 						{row.status !== "ok" ? (
 							<span className={`text-1 ${row.status === "refused" ? "text-red-11" : "text-amber-11"}`}>{t(`status.${row.status}`)}</span>
 						) : null}
@@ -382,10 +455,10 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 							</span>
 						) : null}
 					</span>
-					{row.store !== "remote" && mayEdit(row.owner) ? (
+					{row.store !== "remote" && mayEdit(row.owner) && row.sharedBy === undefined ? (
 						confirming === row.id ? (
 							<span className="flex items-center gap-1.5">
-								<span className={muted}>{row.linked ? t("stopLinkedAsk") : t("removeAsk")}</span>
+								<span className={muted}>{row.linked ? t("stopLinkedAsk") : row.named ? t("named.removeAsk") : t("removeAsk")}</span>
 								<button type="button" className={plainButton} disabled={busy !== null} onClick={() => { setConfirming(null); void remove(row); }}>
 									{t("removeYes")}
 								</button>
@@ -394,7 +467,7 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 								</button>
 							</span>
 						) : (
-							<button type="button" className={plainButton} disabled={busy !== null} onClick={() => setConfirming(row.id)} aria-label={t("removeLabel", { name: row.label, owner: ownerText(row.owner) })}>
+							<button type="button" className={plainButton} disabled={busy !== null} onClick={() => setConfirming(row.id)} aria-label={t("removeLabel", { name: row.named?.name ?? row.label, owner: ownerText(row.owner) })}>
 								{busy === row.id ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : null}
 								{row.linked ? t("stopLinked") : t("remove")}
 							</button>
@@ -414,12 +487,20 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 							);
 						})}
 					</fieldset>
+				) : row.pausedFor !== undefined ? (
+					<p className={muted} data-key-paused>
+						{row.provider === "huggingface" ? t("sharing.pausedHf", { name: row.pausedFor }) : t("sharing.paused", { name: row.pausedFor })}
+					</p>
 				) : (
 					<p className={muted}>
 						{t("usedFor")} {row.uses.map(usesLabel).join(" · ")}
 					</p>
 				)}
 				<p className={muted}>{runsOnText(row)}</p>
+				{row.named ? <p className={muted}>{t("named.note")}</p> : null}
+				{row.named && row.store === "workflow" && mayEdit(row.owner) ? (
+					<NamedKeyActions key={row.named.name} name={row.named.name} busy={busy !== null} t={t} onRename={(name) => void renameKey(row, name)} onReplace={(secret) => void replaceKey(row, secret)} />
+				) : null}
 				{row.models ? (
 					<ModelChoices
 						row={row}
@@ -448,6 +529,7 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 								: t("runsWorkflowsLocation")}
 					</p>
 				) : null}
+				{ownOnSite && isShareableKey(row.provider) ? <KeyShareControl provider={row.provider} name={row.label} /> : null}
 				{shareTo && hl ? (
 					<div className="flex flex-wrap gap-2">
 						{hl.canEditLocation ? (
@@ -527,6 +609,22 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 					</div>
 				))}
 
+			<SharedWithMe
+				keys={server?.sharedWithMe ?? []}
+				busy={busy}
+				run={(key, fn, done) =>
+					run(
+						key,
+						async () => {
+							await fn();
+							// The next job asks again whose Hugging Face it runs on.
+							(await import("../../services/hf-studio-runner")).forgetHfStudioReady();
+						},
+						done,
+					)
+				}
+			/>
+
 			{hl?.remote && !hl.remote.ok ? (
 				<p className="text-1 text-amber-11" data-keys-remote-error>
 					{t(`remote.${hl.remote.reason}`, { host: siteHost(hl.remote.site) })}
@@ -546,46 +644,64 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 				canLocation={!!hl?.canEditLocation}
 				canCompany={!!hl?.canEditCompany && !!hl?.hasAgency}
 				busy={busy !== null}
+				aiKeyPages={aiKeyPages}
+				hfClientId={hfClientId}
+				signingIn={busy === "hf-sign-in"}
+				onHuggingFaceSignIn={(keep) =>
+					void run(
+						"hf-sign-in",
+						async () => {
+							if (!hfClientId) return null;
+							if (keep === "browser") await ensureVaultOpen();
+							const { bucketError } = await connectHuggingFaceSignIn({ clientId: hfClientId, keep: keep === "browser" ? "device" : "account", failed: t("failed") });
+							return bucketError ? t("bucketFailed", { reason: bucketError }) : null;
+						},
+						t("signedIn", { name: "Hugging Face" }),
+					)
+				}
 				t={t}
 				tWf={tWf}
 				onSubmit={(input) =>
 					run(
 						"add",
 						async () => {
-							const { provider, owner, keep, values } = input;
+							const { provider, owner, keep, values, name } = input;
 							if (owner !== "me") {
-								await putWorkflow(owner, provider, values);
+								await putWorkflow(owner, provider, values, name ? { name } : {});
 								return;
 							}
-							if (isOwnKeyProviderId(provider)) {
-								const key = String(values.apiKey ?? "");
-								if (keep === "browser") {
-									await ensureVaultOpen();
-									await saveDeviceKey(provider, key);
-								} else {
-									setOwnKeysState(await saveOwnKey(provider, key));
+							const compute = isOwnKeyProviderId(provider) ? null : isComputeProviderId(provider) ? { provider, fields: readKeyFields(provider, values) } : undefined;
+							if (compute === undefined) throw new Error(t("failed"));
+							if (compute && !compute.fields.ok) throw new Error(t("checkField", { field: compute.fields.field }));
+							// The vault first: closing its question must leave nothing half saved.
+							if (keep !== "site") await ensureVaultOpen();
+							const keepIn = async (place: Keep): Promise<string | null> => {
+								if (compute?.fields.ok) {
+									const { bucketError } = await connectComputeKey({
+										provider: compute.provider,
+										values: compute.fields.values,
+										keep: place === "browser" ? "device" : "account",
+										hfClientId,
+										failed: t("failed"),
+									});
+									return bucketError ? t("bucketFailed", { reason: bucketError }) : null;
 								}
-								return;
+								if (!isOwnKeyProviderId(provider)) return null;
+								const key = String(values.apiKey ?? "");
+								if (place === "browser") await saveDeviceKey(provider, key);
+								else setOwnKeysState(await saveOwnKey(provider, key));
+								return null;
+							};
+							if (keep !== "both") return keepIn(keep);
+							const warning = await keepIn("site");
+							try {
+								return (await keepIn("browser")) ?? warning;
+							} catch (e) {
+								// Kept on the site already: say which half is missing.
+								return t("add.bothHalf", { reason: errorText(e, t("failed")) });
 							}
-							if (!isComputeProviderId(provider)) throw new Error(t("failed"));
-							const fields = readKeyFields(provider, values);
-							if (!fields.ok) throw new Error(t("checkField", { field: fields.field }));
-							if (keep === "browser") {
-								await ensureVaultOpen();
-								const check = COMPUTE_PROVIDER_INFO[provider].browserReachable ? await checkComputeKey(provider, fields.values) : null;
-								if (check && !check.ok) throw new Error(check.message);
-								await saveDeviceComputeKey(await vaultModule(), provider, fields.values, check?.ok ? check.account : null);
-								return;
-							}
-							const res = await fetch("/api/user/compute-connections", {
-								method: "PUT",
-								credentials: "include",
-								headers: { "Content-Type": "application/json" },
-								body: JSON.stringify({ provider, secrets: fields.values }),
-							});
-							if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || t("failed"));
 						},
-						t("added", { name: keyLabel(input.provider) }),
+						t("added", { name: input.name || keyLabel(input.provider) }),
 					)
 				}
 			/>
@@ -710,13 +826,71 @@ function ModelChoices({
 		</div>
 	);
 }
+
+/** A named key's own two changes: its name, and the key behind it. Steps that chose it follow both. */
+function NamedKeyActions({ name, busy, t, onRename, onReplace }: { name: string; busy: boolean; t: Translate; onRename: (name: string) => void; onReplace: (secret: string) => void }) {
+	const [open, setOpen] = useState<"rename" | "replace" | null>(null);
+	const [text, setText] = useState("");
+	const start = (what: "rename" | "replace") => {
+		setText(what === "rename" ? name : "");
+		setOpen(what);
+	};
+	if (!open) {
+		return (
+			<div className="flex flex-wrap gap-2">
+				<button type="button" className={plainButton} disabled={busy} onClick={() => start("replace")} aria-label={t("named.replaceLabel", { name })}>
+					{t("named.replace")}
+				</button>
+				<button type="button" className={plainButton} disabled={busy} onClick={() => start("rename")} aria-label={t("named.renameLabel", { name })}>
+					{t("named.rename")}
+				</button>
+			</div>
+		);
+	}
+	return (
+		<form
+			className="flex flex-wrap items-end gap-2"
+			onSubmit={(e) => {
+				e.preventDefault();
+				const value = text.trim();
+				if (!value) return;
+				setOpen(null);
+				setText("");
+				if (open === "rename") onRename(value);
+				else onReplace(value);
+			}}
+		>
+			<label className="grid gap-1 text-1 text-gray-12">
+				{open === "rename" ? t("named.newName") : t("named.newKey")}
+				<input
+					className={inputClass}
+					type={open === "rename" ? "text" : "password"}
+					autoComplete="off"
+					maxLength={open === "rename" ? KEY_NAME_MAX : undefined}
+					required
+					value={text}
+					onChange={(e) => setText(e.target.value)}
+				/>
+			</label>
+			<button type="submit" className={primaryButton} disabled={busy}>
+				{t("named.save")}
+			</button>
+			<button type="button" className={plainButton} onClick={() => setOpen(null)}>
+				{t("named.cancel")}
+			</button>
+		</form>
+	);
+}
+
 type TranslateWf = ReturnType<typeof useTranslations<"highLevelWorkflows">>;
 
 interface AddInput {
 	provider: string;
 	owner: KeyOwner;
-	keep: Keep;
+	keep: KeepChoice;
 	values: Record<string, string>;
+	/** A location's or an agency's key with a name of its own; empty for the default one. */
+	name: string;
 }
 
 /** One form for every store: provider, whose, where kept, then what that store asks for. */
@@ -726,6 +900,10 @@ function AddKeyForm({
 	canLocation,
 	canCompany,
 	busy,
+	aiKeyPages,
+	hfClientId,
+	signingIn,
+	onHuggingFaceSignIn,
 	t,
 	tWf,
 	onSubmit,
@@ -735,6 +913,11 @@ function AddKeyForm({
 	canLocation: boolean;
 	canCompany: boolean;
 	busy: boolean;
+	/** Where each AI provider hands out keys, by provider id (from the provider's own record). */
+	aiKeyPages: Readonly<Record<string, string>>;
+	hfClientId: string | null;
+	signingIn: boolean;
+	onHuggingFaceSignIn: (keep: Keep) => void;
 	t: Translate;
 	tWf: TranslateWf;
 	onSubmit: (input: AddInput) => Promise<void>;
@@ -742,13 +925,36 @@ function AddKeyForm({
 	const id = useId();
 	const [provider, setProvider] = useState<string>("anthropic");
 	const [owner, setOwner] = useState<KeyOwner>("me");
-	const [keep, setKeep] = useState<Keep>(guest ? "browser" : "site");
+	const [keep, setKeep] = useState<KeepChoice>(guest ? "browser" : "site");
 	const [values, setValues] = useState<Record<string, string>>({});
+	const [name, setName] = useState("");
+
+	// "Add a key" on another screen: its provider is chosen here and the form comes into view.
+	const formRef = useRef<HTMLFormElement | null>(null);
+	useEffect(() => {
+		const take = () => {
+			const wanted = takeWantedKey();
+			if (!wanted) return;
+			if (!isOwnKeyProviderId(wanted) && !isComputeProviderId(wanted)) {
+				// HeyGen, Higgsfield: their cards are below this form (AiAccountsPanel).
+				document.querySelector("[data-ai-accounts]")?.scrollIntoView({ block: "start" });
+				return;
+			}
+			setOwner("me");
+			setProvider(wanted);
+			setValues({});
+			formRef.current?.scrollIntoView({ block: "center" });
+		};
+		take();
+		window.addEventListener(KEY_WANTED_EVENT, take);
+		return () => window.removeEventListener(KEY_WANTED_EVENT, take);
+	}, []);
 
 	// A location's or an agency's key is used by workflows with no browser open: kept on the site (K4).
-	const effectiveKeep: Keep = owner === "me" ? (guest ? "browser" : keep) : "site";
+	const effectiveKeep: KeepChoice = owner === "me" ? (guest ? "browser" : keep) : "site";
 	const providers = owner === "me" ? [...AI_KEY_PROVIDERS, ...MACHINE_PROVIDERS] : ["anthropic", "openai", "gemini", "huggingface", "salad", "clore", "site"];
 	const shownProvider = providers.includes(provider) ? provider : providers[0];
+	const canName = owner !== "me" && NAMED_KEY_PROVIDERS.includes(shownProvider);
 
 	const fields: Array<{ name: string; label: string; secret: boolean; optional?: boolean; number?: boolean; placeholder?: string }> =
 		owner !== "me" && isWorkflowBackendProvider(shownProvider)
@@ -759,13 +965,35 @@ function AddKeyForm({
 					? COMPUTE_PROVIDER_INFO[shownProvider].keyFields.map((f) => ({ name: f.name, label: f.label, secret: f.secret, optional: f.optional }))
 					: [];
 
+	// Where the person gets a key: the provider's own pages.
+	const machine = isComputeProviderId(shownProvider) ? COMPUTE_PROVIDER_INFO[shownProvider] : null;
+	const keyPage = machine?.keyPage ?? (isOwnKeyProviderId(shownProvider) ? aiKeyPages[shownProvider] : null);
+	const outside = (url: string, text: string) => (
+		<a
+			href={url}
+			target="_blank"
+			rel="noopener noreferrer"
+			className="inline-flex items-center gap-1 text-1 text-gray-12 underline"
+			onClick={(event) => {
+				// HighLevel's frame traps target=_blank; the editor opens outside links itself.
+				event.preventDefault();
+				openExternalUrl(url);
+			}}
+		>
+			{text} <ExternalLink size={12} aria-hidden="true" />
+		</a>
+	);
+
 	const submit = (e: FormEvent) => {
 		e.preventDefault();
-		void onSubmit({ provider: shownProvider, owner, keep: effectiveKeep, values }).then(() => setValues({}));
+		void onSubmit({ provider: shownProvider, owner, keep: effectiveKeep, values, name: canName ? name.trim() : "" }).then(() => {
+			setValues({});
+			setName("");
+		});
 	};
 
 	return (
-		<form onSubmit={submit} className="space-y-3 rounded-md border border-gray-a6 p-3" aria-labelledby={`${id}-add`} data-keys-add>
+		<form ref={formRef} onSubmit={submit} className="space-y-3 rounded-md border border-gray-a6 p-3" aria-labelledby={`${id}-add`} data-keys-add>
 			<h4 id={`${id}-add`} className="text-2 font-medium text-gray-12">
 				{t("add.title")}
 			</h4>
@@ -797,13 +1025,33 @@ function AddKeyForm({
 				</label>
 				<label className="grid gap-1 text-1 text-gray-12">
 					{t("add.keep")}
-					<select className={inputClass} value={effectiveKeep} disabled={owner !== "me" || guest} onChange={(e) => setKeep(e.target.value as Keep)}>
+					<select className={inputClass} value={effectiveKeep} disabled={owner !== "me" || guest} onChange={(e) => setKeep(e.target.value as KeepChoice)}>
 						{guest ? null : <option value="site">{t("add.keepSite", { host })}</option>}
 						<option value="browser">{t("add.keepBrowser")}</option>
+						{guest ? null : <option value="both">{t("add.keepBoth")}</option>}
 					</select>
 				</label>
 			</div>
-			<p className={muted}>{effectiveKeep === "browser" ? t("add.browserNote") : owner === "me" ? t("add.siteNote") : t("add.scopeNote")}</p>
+			<p className={muted}>{effectiveKeep === "both" ? t("add.bothNote") : effectiveKeep === "browser" ? t("add.browserNote") : owner === "me" ? t("add.siteNote") : t("add.scopeNote")}</p>
+			{owner === "me" && shownProvider === "huggingface" && hfClientId && effectiveKeep !== "both" ? (
+				<div className="space-y-1">
+					{/* Pressable while a sign-in waits: its window may be closed (which cannot be seen), and pressing again starts over. */}
+					<button type="button" className={primaryButton} disabled={busy && !signingIn} onClick={() => onHuggingFaceSignIn(effectiveKeep)} data-keys-hf-sign-in>
+						{signingIn ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <LogIn size={12} aria-hidden="true" />}
+						{t("add.signInHf")}
+					</button>
+					<p className={muted}>{t("add.orToken")}</p>
+				</div>
+			) : null}
+			{canName ? (
+				<div className="space-y-1">
+					<label className="grid max-w-xs gap-1 text-1 text-gray-12">
+						{t("named.field")}
+						<input className={inputClass} type="text" autoComplete="off" maxLength={KEY_NAME_MAX} placeholder={t("named.placeholder")} value={name} onChange={(e) => setName(e.target.value)} data-keys-add-name />
+					</label>
+					<p className={muted}>{t("named.fieldNote")}</p>
+				</div>
+			) : null}
 			<div className="flex flex-wrap items-end gap-3">
 				{fields.map((f) => (
 					<label key={f.name} className="grid gap-1 text-1 text-gray-12">
@@ -826,6 +1074,13 @@ function AddKeyForm({
 					{t("add.submit")}
 				</button>
 			</div>
+			{keyPage || machine?.signupPage ? (
+				<p className="flex flex-wrap gap-x-4 gap-y-1">
+					{keyPage ? outside(keyPage, t("add.getKey", { provider: keyLabel(shownProvider) })) : null}
+					{machine?.signupPage ? outside(machine.signupPage.url, t(machine.signupPage.referral ? "add.signUpReferral" : "add.signUp", { provider: keyLabel(shownProvider) })) : null}
+				</p>
+			) : null}
+			{owner === "me" && machine && !machine.checkable ? <p className={muted}>{t("add.checkedOnFirstUse")}</p> : null}
 		</form>
 	);
 }

@@ -1457,16 +1457,16 @@ function GhlSettingsPageBody() {
 
 			{ctx?.accountLinked && (
 				<>
+					<div data-tour="ghl-settings-ai-accounts" style={styles.card}>
+						<h2 style={styles.sectionTitle}>{tAi("title")}</h2>
+						<p style={{ ...styles.muted, marginBottom: 12 }}>{tAi("intro")}</p>
+						<AiAccountsPanel hideIntro />
+					</div>
+
 					{/* ShotStack */}
 					<div style={styles.card}>
 						<h2 style={styles.sectionTitle}>ShotStack</h2>
 						<div style={styles.statsRow}>
-							<div style={styles.stat}>
-								<p style={styles.statValue}>
-									{ctx.shotstack?.hasByok ? t("configured") : t("notSet")}
-								</p>
-								<p style={styles.statLabel}>{t("byokKey")}</p>
-							</div>
 							<div style={styles.stat}>
 								<p style={styles.statValue}>{ctx.templates?.length ?? 0}</p>
 								<p style={styles.statLabel}>{t("savedTemplates")}</p>
@@ -1642,12 +1642,6 @@ function GhlSettingsPageBody() {
 							{t("mcpBody", { url: `${publicSiteOrigin()}/api/mcp` })}
 						</p>
 						<GhlMcpCard />
-					</div>
-
-					<div data-tour="ghl-settings-ai-accounts" style={styles.card}>
-						<h2 style={styles.sectionTitle}>{tAi("title")}</h2>
-						<p style={{ ...styles.muted, marginBottom: 12 }}>{tAi("intro")}</p>
-						<AiAccountsPanel hideIntro />
 					</div>
 
 					<div data-tour="ghl-settings-tool-servers" style={styles.card}>

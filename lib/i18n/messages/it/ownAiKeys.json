@@ -1,6 +1,6 @@
 {
-	"title": "Le tue chiavi IA",
-	"intro": "Aggiungi la tua chiave Claude, OpenAI o Gemini e scegli cosa può usarla. Una chiave può stare sul tuo account o solo su questo dispositivo. Dopo il salvataggio, questa pagina mostra solo gli ultimi quattro caratteri.",
+	"title": "Che cosa usa le tue chiavi IA",
+	"intro": "Scegli quale chiave Claude, OpenAI o Gemini risponde a ogni tipo di lavoro e gestisci la password che protegge le chiavi salvate in questo browser. Le chiavi si aggiungono nell’elenco qui sopra.",
 	"introGuest": "Aggiungi la tua chiave Claude, OpenAI o Gemini e scegli cosa può usarla. Come ospite, la chiave resta solo su questo dispositivo, protetta da una password principale. Non ci viene mai inviata.",
 	"loading": "Caricamento delle tue chiavi…",
 	"notConfigured": "Questo sito al momento non può salvare chiavi IA, quindi qui non se ne possono aggiungere. Il lavoro resta su Built In AI o su questo dispositivo.",
@@ -10,10 +10,6 @@
 		"title": "Tieni una chiave anche su un account",
 		"body": "Con un account gratuito una chiave può stare anche sull'account. Così funziona su ogni dispositivo da cui accedi e per il lavoro in coda.",
 		"need": "La chiave su questo dispositivo continua a funzionare in ogni caso."
-	},
-	"account": {
-		"title": "Sul tuo account",
-		"intro": "Resta cifrata sul nostro server, che interroga il fornitore per te. Funziona su ogni dispositivo da cui accedi e per il lavoro in coda. Ogni chiave viene verificata con il fornitore prima di essere salvata."
 	},
 	"device": {
 		"title": "Su questo dispositivo",
@@ -34,41 +30,8 @@
 		"resetDone": "Le chiavi su questo dispositivo e la password principale sono state eliminate. Puoi impostare una nuova password e aggiungere di nuovo le chiavi."
 	},
 	"keys": {
-		"connected": "Collegata",
-		"connectedHint": "Collegata · termina con {hint}",
-		"notConnected": "Non collegata",
-		"refused": "Il fornitore ha rifiutato questa chiave",
-		"refusedHint": "Il fornitore ha rifiutato questa chiave · termina con {hint}",
-		"refusedAsk": "Incolla una nuova chiave. Nel frattempo, il lavoro assegnato a questa chiave usa l’opzione predefinita.",
-		"replace": "Sostituisci",
-		"replaceProvider": "Sostituisci la chiave {provider}",
 		"remove": "Rimuovi",
-		"removeProvider": "Rimuovi la chiave {provider}",
-		"removeConfirm": "Rimuovere la chiave {provider}? Il lavoro che la usa torna all’opzione predefinita.",
-		"removeYes": "Rimuovi chiave",
-		"removing": "Rimozione…",
-		"removed": "Chiave rimossa.",
-		"cancel": "Annulla",
-		"keyLabel": "Chiave {provider}",
-		"newKeyLabel": "Nuova chiave {provider}",
-		"placeholder": "Incolla la tua chiave",
-		"save": "Salva",
-		"checking": "Verifica…",
-		"saved": "Chiave salvata. Il fornitore l’ha accettata.",
-		"getKey": "Ottieni una chiave {provider}",
-		"newTab": "(si apre in una nuova scheda)",
-		"savedDevice": "Chiave salvata su questo dispositivo. Il fornitore l'ha accettata.",
-		"notOnDevice": "Nessuna chiave su questo dispositivo",
-		"deviceConnected": "Salvata su questo dispositivo",
-		"deviceHint": "Salvata su questo dispositivo · termina con {hint}",
-		"deviceLocked": "Salvata su questo dispositivo · bloccata",
-		"deviceLockedHint": "Salvata su questo dispositivo · bloccata · termina con {hint}",
-		"replaceDeviceProvider": "Sostituisci la chiave {provider} su questo dispositivo",
-		"removeDeviceProvider": "Rimuovi la chiave {provider} da questo dispositivo",
-		"removeDeviceConfirm": "Rimuovere la chiave {provider} da questo dispositivo? Il lavoro che la usa qui torna alla chiave del tuo account o all'opzione predefinita.",
-		"deviceKeyLabel": "Chiave {provider} per questo dispositivo",
-		"newDeviceKeyLabel": "Nuova chiave {provider} per questo dispositivo",
-		"saveDevice": "Salva su questo dispositivo"
+		"removed": "Chiave rimossa."
 	},
 	"uses": {
 		"title": "Che cosa può usare la tua chiave",

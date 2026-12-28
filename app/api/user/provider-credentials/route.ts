@@ -1,7 +1,7 @@
 import { cookies } from "@/src/web/request";
 import { generatorProvider, listedProviders } from "@/lib/generators/registry";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { connectProvider, deleteProviderConnection, listProviderConnections } from "@/lib/credentials/provider-credentials";
+import { connectProvider, deleteProviderConnection, listProviderConnections, workingProviderConnection } from "@/lib/credentials/provider-credentials";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
@@ -12,7 +12,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * DELETE ?provider=<id> → { ok: true }
  *
  * The first-party session cookie only. No answer carries a key or its ciphertext: a connection
- * is its hint, what the vendor said about the account, and its state. A guest has no account
+ * is its hint, what the vendor said about the account, and its state; a key shared with the
+ * account that it uses is its owner's name (`sharedBy`) and its state. A guest has no account
  * and gets 401.
  */
 
@@ -31,11 +32,14 @@ export async function GET() {
 	const userId = await sessionUser();
 	if (!userId) return refuse(401, "Unauthorized");
 	try {
-		const connections = await listProviderConnections(getServiceSupabase(), userId);
-		const providers = listedProviders().map((p) => ({
-			...p,
-			connection: connections.find((c) => c.provider === p.id) ?? null,
-		}));
+		const supabase = getServiceSupabase();
+		const connections = await listProviderConnections(supabase, userId);
+		const providers = await Promise.all(
+			listedProviders().map(async (p) => ({
+				...p,
+				connection: await workingProviderConnection(supabase, userId, p.id, connections.find((c) => c.provider === p.id) ?? null),
+			})),
+		);
 		return Response.json({ providers }, { headers: NO_STORE });
 	} catch (e) {
 		console.error("[provider-credentials] read failed:", e instanceof Error ? e.message : e);

@@ -1,6 +1,6 @@
 {
-	"title": "自分の AI キー",
-	"intro": "自分の Claude、OpenAI、Gemini のキーを追加して、何に使うかを選べます。キーはアカウントに保存することも、このデバイスだけに保存することもできます。保存後、このページに表示されるのは末尾 4 文字だけです。",
+	"title": "AI キーの使い道",
+	"intro": "Claude、OpenAI、Gemini のどのキーが各作業に答えるかを選び、このブラウザーに保存したキーを守るパスワードを管理します。キーは上の一覧で追加します。",
 	"introGuest": "自分の Claude、OpenAI、Gemini のキーを追加して、何に使うかを選べます。ゲストの場合、キーはマスターパスワードを付けてこのデバイスだけに保存されます。当社に送られることはありません。",
 	"loading": "キーを読み込んでいます…",
 	"notConfigured": "このサイトは現在 AI キーを保存できないため、ここでは追加できません。作業はこれまでどおり Built In AI またはこのデバイスで行われます。",
@@ -10,10 +10,6 @@
 		"title": "キーをアカウントにも保存",
 		"body": "無料アカウントがあれば、キーをアカウントにも保存できます。サインインしたすべてのデバイスと、キューに入った作業で使えます。",
 		"need": "このデバイスのキーは、どちらの場合も引き続き使えます。"
-	},
-	"account": {
-		"title": "アカウントに保存",
-		"intro": "暗号化して当社のサーバーに保存され、サーバーが代わりにプロバイダーに問い合わせます。サインインしたすべてのデバイスと、キューに入った作業で使えます。キーは保存する前にプロバイダーで確認されます。"
 	},
 	"device": {
 		"title": "このデバイスに保存",
@@ -34,41 +30,8 @@
 		"resetDone": "このデバイスのキーとマスターパスワードを削除しました。新しいパスワードを設定して、もう一度キーを追加できます。"
 	},
 	"keys": {
-		"connected": "接続済み",
-		"connectedHint": "接続済み · 末尾 {hint}",
-		"notConnected": "未接続",
-		"refused": "プロバイダーがこのキーを拒否しました",
-		"refusedHint": "プロバイダーがこのキーを拒否しました · 末尾 {hint}",
-		"refusedAsk": "新しいキーを貼り付けてください。それまで、このキーを使う作業はデフォルトで行われます。",
-		"replace": "置き換える",
-		"replaceProvider": "{provider} のキーを置き換える",
 		"remove": "削除",
-		"removeProvider": "{provider} のキーを削除",
-		"removeConfirm": "{provider} のキーを削除しますか？このキーを使う作業はデフォルトに戻ります。",
-		"removeYes": "キーを削除",
-		"removing": "削除しています…",
-		"removed": "キーを削除しました。",
-		"cancel": "キャンセル",
-		"keyLabel": "{provider} のキー",
-		"newKeyLabel": "新しい {provider} のキー",
-		"placeholder": "キーを貼り付け",
-		"save": "保存",
-		"checking": "確認しています…",
-		"saved": "キーを保存しました。プロバイダーが受け付けました。",
-		"getKey": "{provider} のキーを取得",
-		"newTab": "（新しいタブで開きます）",
-		"savedDevice": "キーをこのデバイスに保存しました。プロバイダーが受け付けました。",
-		"notOnDevice": "このデバイスにキーはありません",
-		"deviceConnected": "このデバイスに保存済み",
-		"deviceHint": "このデバイスに保存済み · 末尾 {hint}",
-		"deviceLocked": "このデバイスに保存済み · ロック中",
-		"deviceLockedHint": "このデバイスに保存済み · ロック中 · 末尾 {hint}",
-		"replaceDeviceProvider": "このデバイスの {provider} のキーを置き換える",
-		"removeDeviceProvider": "このデバイスから {provider} のキーを削除",
-		"removeDeviceConfirm": "このデバイスから {provider} のキーを削除しますか？ここでこのキーを使う作業は、アカウントのキーまたはデフォルトに戻ります。",
-		"deviceKeyLabel": "このデバイス用の {provider} のキー",
-		"newDeviceKeyLabel": "このデバイス用の新しい {provider} のキー",
-		"saveDevice": "このデバイスに保存"
+		"removed": "キーを削除しました。"
 	},
 	"uses": {
 		"title": "キーを使える作業",

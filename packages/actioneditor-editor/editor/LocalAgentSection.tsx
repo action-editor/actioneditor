@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * LocalAgentSection — "An AI app on this computer", inside API Keys & MCP Access.
+ * LocalAgentSection — "An AI app on this computer", inside Settings → Connect AI apps.
  *
  * An AI client on the same computer (Claude Desktop, Claude Code, Cursor)
  * reaches this tab through a small program the person runs, with no key: for

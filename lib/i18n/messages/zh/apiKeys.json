@@ -1,8 +1,6 @@
 {
 	"accessHub": {
-		"title": "API 密钥和 MCP 访问",
-		"close": "关闭",
-		"tabsLabel": "API 密钥和 MCP 访问",
+		"tabsLabel": "连接 AI 应用",
 		"tabs": {
 			"keys": "API 密钥",
 			"devices": "设备"
@@ -17,7 +15,7 @@
 		"daysAgo": "{count} 天前"
 	},
 	"keysPanel": {
-		"title": "API 密钥和 MCP 访问",
+		"title": "连接 AI 应用",
 		"keyCount": "{count, plural, one {# 个密钥} other {# 个密钥}}",
 		"close": "关闭",
 		"copy": "复制",

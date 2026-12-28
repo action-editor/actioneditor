@@ -25,7 +25,7 @@
 		"titleAgain": "Collega di nuovo la tua chiave {provider}",
 		"body": "Aggiungi la tua chiave API {provider} in Chiavi. La chiave viene conservata cifrata nel tuo account ed è usata solo per il lavoro che avvii tu. Ciò che {provider} crea viene addebitato da {provider} sul tuo account.",
 		"openKeys": "Apri Chiavi",
-		"whereKeys": "Apri Chiavi dalla barra degli strumenti e scegli Account IA.",
+		"whereKeys": "Apri Impostazioni → Chiavi per aggiungerla.",
 		"newHere": "Non hai un account {provider}? Creane uno",
 		"referralNote": "Questo è un link di affiliazione. Potremmo ricevere un compenso se ti registri da qui."
 	},

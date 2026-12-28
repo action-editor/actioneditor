@@ -25,7 +25,7 @@
 		"titleAgain": "Conecte sua chave {provider} de novo",
 		"body": "Adicione sua chave de API {provider} em Chaves. A chave fica guardada criptografada na sua conta e só é usada no trabalho que você inicia. O que {provider} cria é cobrado por {provider} na sua própria conta.",
 		"openKeys": "Abrir Chaves",
-		"whereKeys": "Abra Chaves na barra de ferramentas e escolha Contas de IA.",
+		"whereKeys": "Abra Configurações → Chaves para adicioná-la.",
 		"newHere": "Ainda não tem conta na {provider}? Crie uma",
 		"referralNote": "Este é um link de indicação. Podemos receber um pagamento se você se cadastrar por ele."
 	},

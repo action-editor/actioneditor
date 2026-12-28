@@ -104,7 +104,7 @@
 			"notes": {
 				"desktop": "only in the desktop app",
 				"gpu": "not connected (Settings → My GPU)",
-				"huggingface": "not connected (Settings → My GPU → Connections)",
+				"huggingface": "not connected (Settings → My GPU)",
 				"huggingfaceOn": "uses your ZeroGPU minutes; video is 5 s at 480p"
 			},
 			"model": "Model",
@@ -290,7 +290,9 @@
 			"claudeEffortMedium": "Medium effort",
 			"claudeEffortHigh": "High effort",
 			"claudeFellBack": "{model} could not answer on your Claude plan, so Claude's usual model did.",
-			"yourKey": "Your key"
+			"external": "External AI models",
+			"connectAi": "Connect AI models (Claude, ChatGPT, Gemini)…",
+			"noModels": "{name} listed no model for this key."
 		},
 		"loadedLower": "loaded",
 		"loaded": "Loaded",

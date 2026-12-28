@@ -2,12 +2,16 @@ import type { AppRequest } from "@/src/web/http";
 import { HIGHLEVEL_SSO_HEADER } from "@/lib/ghl/active-user";
 import { getInternalUserForGhl } from "@/lib/ghl/shotstack-auth";
 import { verifyGhlSsoFrom } from "@/lib/ghl/sso-attempts";
-import { listWorkflowKeyModels, loadWorkflowSettings, saveWorkflowBackend, saveWorkflowKeyModel, saveWorkflowLimit, saveWorkflowPayer, saveWorkflowPool } from "../settings";
+import { listWorkflowKeyModels, loadWorkflowSettings, renameWorkflowKey, saveWorkflowBackend, saveWorkflowKeyModel, saveWorkflowLimit, saveWorkflowPayer, saveWorkflowPool } from "../settings";
+
+const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
 /**
  * GET /api/highlevel-workflows/settings?locationId=…&companyId=…
  * PUT the same, body { scope: "location" | "company", userEmail?, monthlyRuns: number | null }
  * PUT the same, body { scope, backend: { provider, values: {…} | null } }: connect or remove a backend
+ *     with `name` it adds a named key (a step chooses it by name), with `keyId` it replaces or removes that one
+ * PUT the same, body { scope, rename: { provider, keyId, name } }: rename a named key
  * PUT the same, body { scope, pool: { provider, values: { keep, max, cap } } }: size a Clore or SaladCloud pool
  * PUT the same, body { scope, payer: "agency" | "location" | null }: who pays for workflow runs (agency admins only);
  *     scope "company" is the agency's default, "location" this location alone, null removes the rule
@@ -34,7 +38,7 @@ export async function GET(request: AppRequest) {
 	const modelsOf = request.nextUrl.searchParams.get("models");
 	if (modelsOf) {
 		const scope = request.nextUrl.searchParams.get("scope") === "company" ? "company" : "location";
-		const listed = await listWorkflowKeyModels(ctx.locationId, ctx.sso, scope, modelsOf);
+		const listed = await listWorkflowKeyModels(ctx.locationId, ctx.sso, scope, modelsOf, undefined, request.nextUrl.searchParams.get("keyId"));
 		if ("error" in listed) return Response.json(listed, { status: 400, headers: { "Cache-Control": "no-store" } });
 		return Response.json(listed, { headers: { "Cache-Control": "no-store" } });
 	}
@@ -50,9 +54,10 @@ export async function PUT(request: AppRequest) {
 		scope?: unknown;
 		userEmail?: unknown;
 		monthlyRuns?: unknown;
-		backend?: { provider?: unknown; values?: unknown };
+		backend?: { provider?: unknown; values?: unknown; keyId?: unknown; name?: unknown };
+		rename?: { provider?: unknown; keyId?: unknown; name?: unknown };
 		pool?: { provider?: unknown; values?: unknown };
-		model?: { provider?: unknown; job?: unknown; model?: unknown };
+		model?: { provider?: unknown; job?: unknown; model?: unknown; keyId?: unknown };
 		payer?: unknown;
 	};
 	try {
@@ -75,7 +80,14 @@ export async function PUT(request: AppRequest) {
 			provider: String(m.provider ?? ""),
 			job: String(m.job ?? ""),
 			model: typeof m.model === "string" && m.model ? m.model : null,
+			keyId: str(m.keyId),
 		});
+		if (error) return Response.json({ error }, { status: 400 });
+		return Response.json(await loadWorkflowSettings(ctx.locationId, ctx.sso));
+	}
+	if (body.rename && typeof body.rename === "object") {
+		const r = body.rename;
+		const error = await renameWorkflowKey(ctx.locationId, ctx.sso, { scope, provider: String(r.provider ?? ""), keyId: String(r.keyId ?? ""), name: String(r.name ?? "") });
 		if (error) return Response.json({ error }, { status: 400 });
 		return Response.json(await loadWorkflowSettings(ctx.locationId, ctx.sso));
 	}
@@ -87,7 +99,7 @@ export async function PUT(request: AppRequest) {
 	}
 	if (body.backend && typeof body.backend === "object") {
 		const values = body.backend.values && typeof body.backend.values === "object" ? (body.backend.values as Record<string, unknown>) : null;
-		const error = await saveWorkflowBackend(ctx.locationId, ctx.sso, { scope, provider: String(body.backend.provider ?? ""), values }, ctx.userId);
+		const error = await saveWorkflowBackend(ctx.locationId, ctx.sso, { scope, provider: String(body.backend.provider ?? ""), values, keyId: str(body.backend.keyId), name: str(body.backend.name) }, ctx.userId);
 		if (error) return Response.json({ error }, { status: 400 });
 		return Response.json(await loadWorkflowSettings(ctx.locationId, ctx.sso));
 	}

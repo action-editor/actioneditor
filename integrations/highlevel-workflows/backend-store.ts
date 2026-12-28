@@ -22,6 +22,7 @@ import {
 	workflowModelDetail,
 } from "@/lib/llm/own-keys/workflow-models";
 import { defaultModelOf } from "@/lib/llm/own-keys/default-model";
+import { keyedScopeId, splitKeyedScopeId } from "@/lib/fleet/workflow-stamp";
 import { ownKeyProvider } from "@/lib/llm/own-keys/providers";
 import { PublicUrlRefused, requestPublicUrl } from "@/lib/rss/public-url";
 import { type BackendProvider, type BackendRow, FORWARDED_HEADER } from "./backends";
@@ -32,8 +33,24 @@ const FORWARD_TIMEOUT_MS = 25_000;
 
 export interface BackendScope {
 	scope: "company" | "location";
-	/** The company id or the location id, by scope. */
+	/** The company id or the location id, by scope; a named key of the scope's as keyedScopeId. */
 	id: string;
+}
+
+type ScopedQuery<Q> = { eq(column: string, value: string): Q; is(column: string, value: null): Q };
+
+/** Narrow a query on ghl_workflow_backends to one scope's own rows: its default connections, or the named key in its id. */
+export function onlyScope<Q extends ScopedQuery<Q>>(q: Q, scope: BackendScope): Q {
+	const { id, keyId } = splitKeyedScopeId(scope.id);
+	const own = scope.scope === "company" ? q.eq("company_id", id).is("location_id", null) : q.eq("location_id", id);
+	return own.eq("key_id", keyId);
+}
+
+/** A stored row's scope, with its named key in the id. */
+export function rowScope(row: { company_id: string | null; location_id: string | null; key_id?: string | null }): BackendScope {
+	return row.location_id
+		? { scope: "location", id: keyedScopeId(row.location_id, row.key_id) }
+		: { scope: "company", id: keyedScopeId(row.company_id as string, row.key_id) };
 }
 
 function aad(scope: BackendScope, provider: BackendProvider): string {
@@ -83,19 +100,21 @@ async function openLinkedKey(supabase: SupabaseClient, userId: string, provider:
 /** A stored row's key: its own sealed copy, or the linked person's key read now. */
 export async function openRowSecret(
 	supabase: SupabaseClient,
-	row: { company_id: string | null; location_id: string | null; provider: string; secret_sealed: string; details: Record<string, string> | null },
+	row: { company_id: string | null; location_id: string | null; key_id?: string | null; provider: string; secret_sealed: string; details: Record<string, string> | null },
 ): Promise<string> {
 	const provider = row.provider as BackendProvider;
 	const linked = linkedUserOf(row.details);
 	if (linked) return openLinkedKey(supabase, linked, provider);
-	const scope: BackendScope = row.location_id ? { scope: "location", id: row.location_id } : { scope: "company", id: row.company_id as string };
-	return openSealed(PURPOSE, aad(scope, provider), row.secret_sealed);
+	return openSealed(PURPOSE, aad(rowScope(row), provider), row.secret_sealed);
 }
 
 /** One connection as the settings page shows it: never the secret. */
 export interface BackendView {
 	scope: "company" | "location";
 	provider: BackendProvider;
+	/** A named key's id and name; null for the scope's default connection. */
+	keyId: string | null;
+	keyName: string | null;
 	accountName: string | null;
 	hint: string;
 	status: "ok" | "unchecked" | "needs_reconnect";
@@ -112,6 +131,8 @@ export interface BackendView {
 interface StoredRow {
 	company_id: string | null;
 	location_id: string | null;
+	key_id: string;
+	key_name: string | null;
 	provider: BackendProvider;
 	secret_sealed: string;
 	details: Record<string, string> | null;
@@ -127,7 +148,7 @@ async function loadStored(supabase: SupabaseClient, companyId: string | null, lo
 	if (companyId) filters.push(`company_id.eq.${companyId}`);
 	const { data, error } = await supabase
 		.from("ghl_workflow_backends")
-		.select("company_id, location_id, provider, secret_sealed, details, account_name, hint, status, message, updated_at")
+		.select("company_id, location_id, key_id, key_name, provider, secret_sealed, details, account_name, hint, status, message, updated_at")
 		.or(filters.join(","));
 	if (error) throw new Error(`workflow backends: ${error.message}`);
 	const rows = ((data ?? []) as StoredRow[]).filter((r) => r.location_id === locationId || (!r.location_id && !!companyId && r.company_id === companyId));
@@ -165,13 +186,14 @@ async function markLinkedRows(supabase: SupabaseClient, rows: StoredRow[]): Prom
 	});
 }
 
-function scopeOf(r: StoredRow): BackendScope {
-	return r.location_id ? { scope: "location", id: r.location_id } : { scope: "company", id: r.company_id as string };
-}
-
 /** The rows that apply to a location, for the action handler. */
 export async function loadBackendRows(supabase: SupabaseClient, companyId: string | null, locationId: string): Promise<BackendRow[]> {
-	return (await loadStored(supabase, companyId, locationId)).map((r) => ({ scope: scopeOf(r).scope, provider: r.provider, status: r.status }));
+	return (await loadStored(supabase, companyId, locationId)).map((r) => ({
+		scope: rowScope(r).scope,
+		provider: r.provider,
+		status: r.status,
+		...(r.key_id ? { keyId: r.key_id, keyName: r.key_name } : {}),
+	}));
 }
 
 export async function loadBackendViews(
@@ -181,10 +203,13 @@ export async function loadBackendViews(
 	/** The person looking, so a link to their own key says "you". */
 	viewerId: string | null = null,
 ): Promise<BackendView[]> {
-	const [stored, usage] = await Promise.all([loadStored(supabase, companyId, locationId), loadWorkflowUsage(supabase, companyId, locationId)]);
+	const stored = await loadStored(supabase, companyId, locationId);
+	const usage = await loadWorkflowUsage(supabase, stored);
 	return stored.map((r) => ({
-		scope: scopeOf(r).scope,
+		scope: rowScope(r).scope,
 		provider: r.provider,
+		keyId: r.key_id || null,
+		keyName: r.key_name,
 		accountName: r.account_name,
 		hint: r.hint ?? "",
 		status: r.status,
@@ -195,7 +220,7 @@ export async function loadBackendViews(
 		),
 		updatedAt: r.updated_at,
 		linked: linkedUserOf(r.details) ? { name: r.account_name, you: !!viewerId && linkedUserOf(r.details) === viewerId } : null,
-		usage: isOwnKeyProviderId(r.provider) && usage ? (usage.get(`${workflowBilledTo(scopeOf(r).scope, scopeOf(r).id)}|${r.provider}`) ?? ZERO_USAGE) : null,
+		usage: isOwnKeyProviderId(r.provider) && usage ? (usage.get(`${workflowBilledTo(rowScope(r).scope, rowScope(r).id)}|${r.provider}`) ?? ZERO_USAGE) : null,
 	}));
 }
 
@@ -204,9 +229,10 @@ const USAGE_DAYS = 30;
 /** More rows than this in 30 days are not summed: the count says "at least". */
 const USAGE_ROWS = 20_000;
 
-/** The workflow calls on this location's and its agency's AI keys over the last 30 days, by `billed_to|provider`; null when unreadable. */
-async function loadWorkflowUsage(supabase: SupabaseClient, companyId: string | null, locationId: string): Promise<Map<string, WorkflowKeyUsage> | null> {
-	const billed = [workflowBilledTo("location", locationId), ...(companyId ? [workflowBilledTo("company", companyId)] : [])];
+/** The workflow calls on these rows' AI keys over the last 30 days, by `billed_to|provider`; null when unreadable. */
+async function loadWorkflowUsage(supabase: SupabaseClient, stored: readonly StoredRow[]): Promise<Map<string, WorkflowKeyUsage> | null> {
+	const billed = [...new Set(stored.filter((r) => isOwnKeyProviderId(r.provider)).map((r) => workflowBilledTo(rowScope(r).scope, rowScope(r).id)))];
+	if (billed.length === 0) return new Map();
 	const since = new Date(Date.now() - USAGE_DAYS * 86_400_000).toISOString();
 	const { data, error } = await supabase
 		.from("provider_usage")
@@ -307,7 +333,7 @@ export async function checkBackend(
 	}
 }
 
-/** Keep a checked connection for a scope, replacing the scope's earlier one for that provider. */
+/** Keep a checked connection for a scope, replacing the scope's earlier one for that provider (and, for a named key, that key). */
 export async function saveBackend(
 	supabase: SupabaseClient,
 	scope: BackendScope,
@@ -316,8 +342,15 @@ export async function saveBackend(
 	setBy: string,
 	/** Run on setBy's own key instead of keeping a copy: `name` is shown with the connection. */
 	link: { name: string | null } | null = null,
+	/** A named key's name, when the scope's id carries one. */
+	keyName: string | null = null,
 ): Promise<string | null> {
-	const scopeCols = scope.scope === "company" ? { company_id: scope.id, location_id: null } : { company_id: null, location_id: scope.id };
+	const { id, keyId } = splitKeyedScopeId(scope.id);
+	const scopeCols = {
+		...(scope.scope === "company" ? { company_id: id, location_id: null } : { company_id: null, location_id: id }),
+		key_id: keyId,
+		key_name: keyId ? keyName : null,
+	};
 	const del = await removeBackend(supabase, scope, provider);
 	if (del) return del;
 	const { error } = await supabase.from("ghl_workflow_backends").insert({
@@ -335,9 +368,26 @@ export async function saveBackend(
 }
 
 export async function removeBackend(supabase: SupabaseClient, scope: BackendScope, provider: BackendProvider): Promise<string | null> {
-	let del = supabase.from("ghl_workflow_backends").delete().eq("provider", provider);
-	del = scope.scope === "company" ? del.eq("company_id", scope.id).is("location_id", null) : del.eq("location_id", scope.id);
-	const { error } = await del;
+	const { error } = await onlyScope(supabase.from("ghl_workflow_backends").delete().eq("provider", provider), scope);
+	return error ? error.message : null;
+}
+
+/** A scope's named keys at one provider. */
+export async function listNamedKeys(supabase: SupabaseClient, scope: BackendScope, provider: BackendProvider): Promise<Array<{ keyId: string; name: string }>> {
+	const { id } = splitKeyedScopeId(scope.id);
+	let q = supabase.from("ghl_workflow_backends").select("key_id, key_name").eq("provider", provider).neq("key_id", "");
+	q = scope.scope === "company" ? q.eq("company_id", id).is("location_id", null) : q.eq("location_id", id);
+	const { data, error } = await q;
+	if (error) throw new Error(error.message);
+	return ((data ?? []) as Array<{ key_id: string; key_name: string | null }>).map((r) => ({ keyId: r.key_id, name: r.key_name ?? "" }));
+}
+
+/** Rename one named key; steps keep pointing at it. */
+export async function renameNamedKey(supabase: SupabaseClient, scope: BackendScope, provider: BackendProvider, name: string): Promise<string | null> {
+	const { error } = await onlyScope(
+		supabase.from("ghl_workflow_backends").update({ key_name: name, updated_at: new Date().toISOString() }).eq("provider", provider),
+		scope,
+	);
 	return error ? error.message : null;
 }
 
@@ -350,7 +400,7 @@ export async function backendSecret(
 	/** Whose connection, when the caller already picked one (the payer rule, a step's choice); else the location's own, then the agency's. */
 	scope?: "company" | "location",
 ): Promise<{ secret: string; details: Record<string, string> } | null> {
-	const rows = (await loadStored(supabase, companyId, locationId)).filter((r) => r.provider === provider);
+	const rows = (await loadStored(supabase, companyId, locationId)).filter((r) => r.provider === provider && !r.key_id);
 	const row = scope ? rows.find((r) => (scope === "location" ? !!r.location_id : !r.location_id)) : (rows.find((r) => r.location_id) ?? rows[0]);
 	if (!row) return null;
 	return { secret: await openRowSecret(supabase, row), details: row.details ?? {} };
@@ -394,6 +444,7 @@ export function workflowKeyLabel(ref: WorkflowKeyRef): string {
 type ScopeKeyRow = {
 	company_id: string | null;
 	location_id: string | null;
+	key_id: string;
 	provider: string;
 	secret_sealed: string;
 	details: Record<string, string> | null;
@@ -407,8 +458,8 @@ async function openScopeKey(
 	ref: WorkflowKeyRef,
 	job: WorkflowKeyJob | null,
 ): Promise<{ key: string; model: string; row: ScopeKeyRow }> {
-	let q = supabase.from("ghl_workflow_backends").select("company_id, location_id, provider, secret_sealed, details, status, set_by").eq("provider", ref.provider);
-	q = ref.scope === "company" ? q.eq("company_id", ref.id).is("location_id", null) : q.eq("location_id", ref.id);
+	let q = supabase.from("ghl_workflow_backends").select("company_id, location_id, key_id, provider, secret_sealed, details, status, set_by").eq("provider", ref.provider);
+	q = onlyScope(q, ref);
 	const { data, error } = await q.maybeSingle();
 	if (error) throw new OwnKeyAccountError("unavailable", "The workflow's AI key could not be read.");
 	const row = data as ScopeKeyRow | null;
@@ -452,7 +503,7 @@ export async function listScopeModels(supabase: SupabaseClient, ref: WorkflowKey
 /** Choose the model a scope's key writes one job with; null goes back to the default. An error message, or null. */
 export async function setScopeModel(supabase: SupabaseClient, ref: WorkflowKeyRef, job: WorkflowKeyJob, model: string | null): Promise<string | null> {
 	let q = supabase.from("ghl_workflow_backends").select("details").eq("provider", ref.provider);
-	q = ref.scope === "company" ? q.eq("company_id", ref.id).is("location_id", null) : q.eq("location_id", ref.id);
+	q = onlyScope(q, ref);
 	const { data, error } = await q.maybeSingle();
 	if (error) return error.message;
 	if (!data) return "Connect the key first.";
@@ -460,7 +511,7 @@ export async function setScopeModel(supabase: SupabaseClient, ref: WorkflowKeyRe
 	if (model) details[workflowModelDetail(job)] = model;
 	else delete details[workflowModelDetail(job)];
 	let up = supabase.from("ghl_workflow_backends").update({ details, updated_at: new Date().toISOString() }).eq("provider", ref.provider);
-	up = ref.scope === "company" ? up.eq("company_id", ref.id).is("location_id", null) : up.eq("location_id", ref.id);
+	up = onlyScope(up, ref);
 	const { error: upError } = await up;
 	return upError ? upError.message : null;
 }
@@ -491,7 +542,7 @@ export async function completeWithWorkflowKey(
 				.from("ghl_workflow_backends")
 				.update({ status: "needs_reconnect", message: err.message, updated_at: new Date().toISOString() })
 				.eq("provider", ref.provider);
-			up = ref.scope === "company" ? up.eq("company_id", ref.id).is("location_id", null) : up.eq("location_id", ref.id);
+			up = onlyScope(up, ref);
 			await up.then(undefined, () => undefined);
 		}
 		throw err;

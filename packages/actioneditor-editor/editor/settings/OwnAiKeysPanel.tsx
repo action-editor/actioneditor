@@ -1,13 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AlertCircle, CheckCircle2, Circle, ExternalLink, KeyRound, Loader2, Lock, MonitorSmartphone, Unlock, UserRound } from "lucide-react";
+import { AlertCircle, CheckCircle2, KeyRound, Loader2, Lock, MonitorSmartphone, Unlock } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { Button, Input, Label } from "@actioneditor/ui";
+import { Button, Label } from "@actioneditor/ui";
 import {
   listOwnKeyModels,
   loadOwnKeys,
   ownKeysStateSync,
-  removeOwnKey,
-  saveOwnKey,
   saveOwnKeyUses,
   subscribeOwnKeys,
 } from "@/lib/llm/own-keys/client";
@@ -17,9 +15,7 @@ import {
   loadDeviceKeys,
   lockDeviceVault,
   otherDeviceSecrets,
-  removeDeviceKey,
   removeOtherDeviceSecret,
-  saveDeviceKey,
   saveDeviceKeyUses,
   subscribeDeviceKeys,
 } from "@/lib/llm/own-keys/device";
@@ -37,23 +33,15 @@ import {
   type OwnKeyUse,
 } from "@/lib/llm/own-keys/uses";
 import { GuestSignupCard, useGuestSession } from "../GuestSignupCard";
-import { openExternalUrl } from "../open-external-url";
 import { DeviceVaultDialogs, type VaultDialogMode } from "./DeviceVaultDialogs";
 
 /**
- * Settings → AI Keys: a person's own Claude, OpenAI and Gemini keys, and which kinds of work
- * may use each. A key is kept in one of two places, and the panel says which:
+ * Settings → Keys, under the list of keys (KeysPanel.tsx, the one place a key is typed): this
+ * browser's key vault and its master password, and which of the person's own Claude, OpenAI and
+ * Gemini keys answers each kind of work.
  *
- *  - On the account (signed in only): encrypted on the server (lib/llm/own-keys). The panel
- *    sends a typed key up once and from then on only ever sees its last four characters.
- *    Everything it asks the server goes through lib/llm/own-keys/client.
- *  - On this device (anyone, and the only kind for a guest): in this browser's vault behind a
- *    master password (lib/llm/own-keys/device). The key is checked with the provider from this
- *    tab, stored encrypted, and never sent to our server. It works only in this browser, while
- *    a tab is open, and not for queued work.
- *
- * The panel never draws a stored key and keeps nothing itself: the typed key goes to one save
- * call and is cleared.
+ * Everything it asks the server goes through lib/llm/own-keys/client, and the vault through
+ * lib/llm/own-keys/device. No key is typed or drawn here.
  */
 
 type Translate = ReturnType<typeof useTranslations<"ownAiKeys">>;
@@ -83,210 +71,11 @@ const Note: React.FC<{ id?: string; kind?: "ok" | "error" | "busy"; children?: R
 class Cancelled extends Error {}
 
 /**
- * One provider's key in one place. `save` and `remove` do the work for that place; a typed
- * key goes to `save` once and is cleared whether or not it was kept.
+ * The vault that holds this browser's keys: lock, unlock, change or forget its master password,
+ * what a key kept here can and cannot do, and anything an older version left in it. The keys
+ * themselves are listed and added in the Keys list above (KeysPanel.tsx).
  */
-const ProviderRow: React.FC<{
-  info: OwnKeyProviderInfo;
-  place: OwnKeyPlace;
-  /** A device key whose vault is locked: it is there, but cannot be used until unlocked. */
-  locked?: boolean;
-  save: (key: string) => Promise<void>;
-  remove: () => Promise<void>;
-  t: Translate;
-}> = ({ info, place, locked = false, save: keep, remove: drop, t }) => {
-  const [draft, setDraft] = useState("");
-  const [replacing, setReplacing] = useState(false);
-  const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const [busy, setBusy] = useState<"save" | "remove" | null>(null);
-  const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-
-  const device = place === "device";
-  const refused = info.connected && info.status === "refused";
-  const showInput = !info.connected || refused || replacing;
-  const inputId = device ? `own-ai-key-device-${info.id}` : `own-ai-key-${info.id}`;
-  const noteId = `${inputId}-note`;
-
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const key = draft.trim();
-    if (!key || busy) return;
-    setBusy("save");
-    setNote(null);
-    try {
-      await keep(key);
-      setReplacing(false);
-      setNote({ kind: "ok", text: device ? t("keys.savedDevice") : t("keys.saved") });
-    } catch (err) {
-      if (!(err instanceof Cancelled)) setNote({ kind: "error", text: errorText(err) });
-    } finally {
-      // The typed key is never shown again, kept or not.
-      setDraft("");
-      setBusy(null);
-    }
-  };
-
-  const remove = async () => {
-    if (busy) return;
-    setBusy("remove");
-    setNote(null);
-    try {
-      await drop();
-      setNote({ kind: "ok", text: t("keys.removed") });
-    } catch (err) {
-      if (!(err instanceof Cancelled)) setNote({ kind: "error", text: errorText(err) });
-    } finally {
-      setConfirmingRemove(false);
-      setBusy(null);
-    }
-  };
-
-  const status = refused
-    ? info.hint ? t("keys.refusedHint", { hint: info.hint }) : t("keys.refused")
-    : !info.connected
-      ? device ? t("keys.notOnDevice") : t("keys.notConnected")
-      : device
-        ? locked
-          ? info.hint ? t("keys.deviceLockedHint", { hint: info.hint }) : t("keys.deviceLocked")
-          : info.hint ? t("keys.deviceHint", { hint: info.hint }) : t("keys.deviceConnected")
-        : info.hint ? t("keys.connectedHint", { hint: info.hint }) : t("keys.connected");
-
-  return (
-    <li className="space-y-2 rounded-md border border-border p-3" data-own-key-provider={info.id} data-own-key-place={place}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 text-2">
-          <div className="font-medium text-text-primary">{info.label}</div>
-          <div className="flex items-start gap-1.5 text-1 text-text-muted" data-own-key-status={refused ? "refused" : info.connected ? (locked ? "locked" : "connected") : "none"}>
-            {refused ? <AlertCircle size={12} className="mt-0.5 shrink-0 text-red-11" aria-hidden="true" />
-              : info.connected && locked ? <Lock size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
-              : info.connected ? <CheckCircle2 size={12} className="mt-0.5 shrink-0 text-green-11" aria-hidden="true" />
-              : <Circle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
-            <span>{status}</span>
-          </div>
-        </div>
-        {info.connected && !confirmingRemove ? (
-          <div className="flex items-center gap-2">
-            {refused || replacing ? null : (
-              <Button variant="outline" size="sm" aria-label={device ? t("keys.replaceDeviceProvider", { provider: info.label }) : t("keys.replaceProvider", { provider: info.label })} onClick={() => { setReplacing(true); setNote(null); }}>
-                {t("keys.replace")}
-              </Button>
-            )}
-            <Button variant="outline" size="sm" aria-label={device ? t("keys.removeDeviceProvider", { provider: info.label }) : t("keys.removeProvider", { provider: info.label })} disabled={busy !== null} onClick={() => setConfirmingRemove(true)}>
-              {t("keys.remove")}
-            </Button>
-          </div>
-        ) : null}
-      </div>
-
-      {refused ? (
-        <p className="text-1 text-text-secondary">
-          {info.lastError ? `${info.lastError} ` : ""}{t("keys.refusedAsk")}
-        </p>
-      ) : null}
-
-      {confirmingRemove ? (
-        <div className="space-y-2 rounded-md border border-border p-2">
-          <p className="text-1 text-text-secondary">{device ? t("keys.removeDeviceConfirm", { provider: info.label }) : t("keys.removeConfirm", { provider: info.label })}</p>
-          <div className="flex items-center gap-2">
-            <Button variant="destructive" size="sm" disabled={busy !== null} onClick={() => void remove()}>
-              {busy === "remove" ? t("keys.removing") : t("keys.removeYes")}
-            </Button>
-            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => setConfirmingRemove(false)}>
-              {t("keys.cancel")}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {showInput ? (
-        <form className="space-y-1" onSubmit={(event) => void save(event)}>
-          <Label htmlFor={inputId} className="text-1 text-text-secondary">
-            {device
-              ? info.connected ? t("keys.newDeviceKeyLabel", { provider: info.label }) : t("keys.deviceKeyLabel", { provider: info.label })
-              : info.connected ? t("keys.newKeyLabel", { provider: info.label }) : t("keys.keyLabel", { provider: info.label })}
-          </Label>
-          <div className="flex items-center gap-2">
-            <Input
-              id={inputId}
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              autoFocus={replacing}
-              placeholder={t("keys.placeholder")}
-              value={draft}
-              aria-describedby={noteId}
-              aria-invalid={note?.kind === "error" ? true : undefined}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <Button type="submit" size="sm" disabled={!draft.trim() || busy !== null}>
-              {busy === "save" ? t("keys.checking") : device ? t("keys.saveDevice") : t("keys.save")}
-            </Button>
-            {replacing ? (
-              <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => { setReplacing(false); setDraft(""); setNote(null); }}>
-                {t("keys.cancel")}
-              </Button>
-            ) : null}
-          </div>
-        </form>
-      ) : null}
-
-      <Note id={noteId} kind={note?.kind}>{note?.text}</Note>
-
-      {/^https:\/\//.test(info.keyUrl) ? (
-        <a
-          href={info.keyUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-1 text-primary hover:underline"
-          onClick={(event) => {
-            // HighLevel's frame traps target=_blank; the editor opens outside links itself.
-            event.preventDefault();
-            openExternalUrl(info.keyUrl);
-          }}
-        >
-          <ExternalLink size={12} aria-hidden="true" /> {t("keys.getKey", { provider: info.label })}
-          <span className="sr-only"> {t("keys.newTab")}</span>
-        </a>
-      ) : null}
-    </li>
-  );
-};
-
-/** Keys kept on the account: sealed on the server, which calls the provider. */
-const AccountKeys: React.FC<{ state: OwnKeysState; t: Translate }> = ({ state, t }) => (
-  <section className="space-y-3" aria-labelledby="own-ai-keys-account" data-own-ai-keys-place="account">
-    <h4 id="own-ai-keys-account" className="flex items-center gap-2 text-2 font-medium text-text-primary">
-      <UserRound size={14} aria-hidden="true" /> {t("account.title")}
-    </h4>
-    <p className="text-1 text-text-muted">{t("account.intro")}</p>
-    {state.configured ? (
-      <ul className="space-y-3">
-        {state.providers.map((info) => (
-          <ProviderRow
-            key={info.id}
-            info={info}
-            place="account"
-            t={t}
-            save={async (key) => {
-              await saveOwnKey(info.id, key);
-            }}
-            remove={async () => {
-              await removeOwnKey(info.id);
-            }}
-          />
-        ))}
-      </ul>
-    ) : (
-      <p className="rounded-md border border-border p-3 text-1 text-text-secondary" data-own-ai-keys-off>{t("notConfigured")}</p>
-    )}
-  </section>
-);
-
-/**
- * Keys kept on this device: in the browser's vault, behind the master password. Saving the
- * first one asks to set the password; anything that needs the vault open asks to unlock.
- */
-const DeviceKeys: React.FC<{ device: DeviceKeysState; t: Translate }> = ({ device, t }) => {
+const DeviceVault: React.FC<{ device: DeviceKeysState; t: Translate }> = ({ device, t }) => {
   const [dialog, setDialog] = useState<{ mode: VaultDialogMode; forgot: boolean } | null>(null);
   const waiting = useRef<((opened: boolean) => void) | null>(null);
   const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -349,26 +138,6 @@ const DeviceKeys: React.FC<{ device: DeviceKeysState; t: Translate }> = ({ devic
       {device.passwordSet ? null : <p className="text-1 text-text-secondary">{t("device.firstTime")}</p>}
 
       <Note kind={note?.kind}>{note?.text}</Note>
-
-      <ul className="space-y-3">
-        {device.providers.map((info) => (
-          <ProviderRow
-            key={info.id}
-            info={info}
-            place="device"
-            locked={!device.unlocked}
-            t={t}
-            save={async (key) => {
-              await ensureOpen();
-              await saveDeviceKey(info.id, key);
-            }}
-            remove={async () => {
-              await ensureOpen();
-              await removeDeviceKey(info.id);
-            }}
-          />
-        ))}
-      </ul>
 
       {others.length ? (
         <div className="space-y-2">
@@ -656,8 +425,8 @@ export const OwnAiKeysBody: React.FC<{ state: OwnKeysState | null; device: Devic
         <h3 className="flex items-center gap-2 text-2 font-medium text-text-primary"><KeyRound size={14} aria-hidden="true" /> {t("title")}</h3>
         <p className="text-1 text-text-muted">{state ? t("intro") : t("introGuest")}</p>
       </div>
-      {state ? <AccountKeys state={state} t={t} /> : null}
-      <DeviceKeys device={device} t={t} />
+      {state && !state.configured ? <p className="rounded-md border border-border p-3 text-1 text-text-secondary" data-own-ai-keys-off>{t("notConfigured")}</p> : null}
+      <DeviceVault device={device} t={t} />
       <UsesSection account={state} device={device} t={t} />
       <p className="rounded-md border border-border p-3 text-1 text-text-secondary">{t("note")}</p>
       {state ? null : (

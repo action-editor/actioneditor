@@ -34,6 +34,7 @@ import { FEATURE_COPY } from "@/lib/plan/upgrade-offers";
 import { splitOwnKeyJobs } from "@/lib/llm/own-keys/job-gate";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { isWorkflowMachineId, workflowJobAllowed } from "./workflow-stamp";
+import { machineOwnedOrShared } from "./machine-owner";
 import { laneForTool } from "@/lib/mcp/job-lanes";
 import { backendServesLane } from "@/lib/site/settings";
 
@@ -69,6 +70,8 @@ async function coveredByTrial(job: GateJob, trial: TrialCheck): Promise<boolean>
 interface GateMachine {
 	instanceId: string;
 	dedicatedUserId?: string | null;
+	provider?: string | null;
+	sharedWith?: readonly string[];
 }
 
 export interface FleetDenial {
@@ -78,9 +81,9 @@ export interface FleetDenial {
 	feature: Feature;
 }
 
-/** The owner's own compute: never our cost. */
+/** The person's own compute, or a Space shared with them: never our cost. */
 export function boxBelongsToUser(machine: GateMachine, userId: string): boolean {
-	return Boolean(machine.dedicatedUserId) && machine.dedicatedUserId === userId;
+	return machineOwnedOrShared(machine, userId);
 }
 
 function idArg(args: Record<string, unknown>, key: string): string | null {

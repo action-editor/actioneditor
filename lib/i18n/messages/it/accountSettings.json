@@ -76,7 +76,7 @@
 		"noFolderChoice": "Nessuna cartella (non si salva nulla)"
 	},
 	"posting": {
-		"heading": "Chiavi",
+		"heading": "Servizi di pubblicazione",
 		"hint": "I post escono tramite il tuo servizio di pubblicazione. Aggiungi una chiave Upload-Post, collega il tuo HighLevel o entrambi: ogni account social pubblica con il servizio con cui è stato collegato.",
 		"chooseHeading": "Scegliere un servizio",
 		"highlevelBody": "Nessun costo per account collegato: puoi collegarne quanti ne servono. Raggiunge la maggior parte delle piattaforme, ma non X. HighLevel ha una prova gratuita: iscriviti, collega i tuoi account social nel suo Social Planner, poi collega qui il tuo HighLevel e importali.",

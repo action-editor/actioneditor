@@ -152,7 +152,8 @@ test("SaladCloud: the cheapest class with 8 GB or more at low priority", async (
 function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
 	const get = (row: Record<string, unknown>, col: string): unknown => {
 		const m = /^(\w+)->>(\w+)$/.exec(col);
-		if (!m) return row[col];
+		// A row from before named keys is the scope's default connection.
+		if (!m) return col === "key_id" ? (row[col] ?? "") : row[col];
 		const obj = row[m[1]] as Record<string, unknown> | null;
 		return obj?.[m[2]] ?? null;
 	};

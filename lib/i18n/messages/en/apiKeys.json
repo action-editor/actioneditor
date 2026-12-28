@@ -1,8 +1,6 @@
 {
 	"accessHub": {
-		"title": "API Keys & MCP Access",
-		"close": "Close",
-		"tabsLabel": "API Keys and MCP Access",
+		"tabsLabel": "Connect AI apps",
 		"tabs": {
 			"keys": "API Keys",
 			"devices": "Devices"
@@ -17,7 +15,7 @@
 		"daysAgo": "{count}d ago"
 	},
 	"keysPanel": {
-		"title": "API Keys & MCP Access",
+		"title": "Connect AI apps",
 		"keyCount": "{count, plural, one {# key} other {# keys}}",
 		"close": "Close",
 		"copy": "Copy",

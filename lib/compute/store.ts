@@ -5,6 +5,7 @@
  *
  * The rules, as for provider keys (lib/credentials/provider-credentials.ts):
  * - One owner: (user_id, provider). The id comes from the session or the job row, never a body.
+ *   A Hugging Face sign-in may be shared (lib/keys/shares.ts): only `workingHuggingFace` reads it.
  * - Secrets never leave the server: not to a tab, a box, a log or mcp_jobs.args. A page sees
  *   the provider, the method, the non-secret fields, a hint and what the provider said.
  * - Sealed with lib/credentials/seal.ts, bound to "<userId>:<provider>".
@@ -16,6 +17,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canSeal, open, seal } from "@/lib/credentials/seal";
+import { keyOwnerFor, stopUsingSharedKey } from "@/lib/keys/shares";
 import { type HfTokens, refreshHfToken } from "./hf-oauth";
 import { ensureHfKeepBucket } from "./hf-bucket";
 import { HF_KEEP_SCOPE, hfCanKeepCopy, hfKeepBucketName } from "./hf-studio";
@@ -122,7 +124,19 @@ async function upsert(supabase: SupabaseClient, userId: string, provider: Comput
 		if (tableMissing(error)) throw new ComputeConnectionsUnavailable("Compute connections are not set up on this site yet.");
 		throw new Error(`Could not keep the connection: ${error.message ?? "database error"}`);
 	}
+	// A key of one's own is saved to be used: work stops running on a shared one.
+	await stopUsingSharedKey(supabase, userId, provider);
 	return toInfo(data as unknown as Row);
+}
+
+/**
+ * The Hugging Face account a person's generation jobs run on: a shared one they use, else their
+ * own. `ownerId` differs from `userId` for a shared one; nothing else of the owner's is read.
+ */
+export async function workingHuggingFace(supabase: SupabaseClient, userId: string): Promise<{ ownerId: string; status: ComputeConnectionInfo["status"] } | null> {
+	const ownerId = await keyOwnerFor(supabase, userId, "huggingface");
+	const found = (await listComputeConnections(supabase, ownerId)).find((c) => c.provider === "huggingface");
+	return found ? { ownerId, status: found.status } : null;
 }
 
 export type SaveResult = { status: number; body: { connection: ComputeConnectionInfo } | { error: string; code: string; field?: string } };

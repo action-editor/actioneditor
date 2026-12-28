@@ -472,9 +472,15 @@ test("storage before generation: a kept job starts only once the bucket has it, 
 test("the bucket is not optional: made at connect, and no Hugging Face job starts without it", () => {
 	const panel = read("packages/actioneditor-editor/editor/settings/ComputeConnectionsPanel.tsx");
 	assert.doesNotMatch(panel, /type="checkbox"[\s\S]{0,200}hfKeepBucketFrom/, "no switch to turn it off");
-	assert.match(panel, /signInWithHuggingFace\(\{ clientId: hfClientId, scopes: hfSignInScopes\(had\) \}\);\s*let bucketError/, "connect asks for the bucket permission (hfSignInScopes always holds it)");
-	assert.match(panel, /call\("PUT", \{ provider: "huggingface", oauth: oauthBody\(tokens\), keepCopy: true \}\)/);
-	assert.match(panel, /bucketError = await makeDeviceBucketNow\(v\);/, "a guest's bucket is made at connect too");
+	// Connecting is one piece of code, used by Settings → Keys and by "Sign in again" on My GPU.
+	const connect = read("packages/actioneditor-editor/editor/settings/compute-connect.ts");
+	assert.match(connect, /signInWithHuggingFace\(\{ clientId: opts\.clientId, scopes: hfSignInScopes\(had\) \}\);\s*let bucketError/, "connect asks for the bucket permission (hfSignInScopes always holds it)");
+	assert.match(connect, /callCompute\("PUT", \{ provider: "huggingface", oauth: oauthBody\(tokens\), keepCopy: true \}\)/);
+	assert.match(connect, /bucketError = await makeDeviceBucketNow\(v, opts\.clientId\);/, "a guest's bucket is made at connect too");
+	assert.match(connect, /callCompute\("PATCH", \{ provider: "huggingface", keepCopy: true \}\)/, "a pasted token gets its bucket too");
+	const keys = read("packages/actioneditor-editor/editor/settings/KeysPanel.tsx");
+	for (const src of [keys, panel]) assert.match(src, /connectHuggingFaceSignIn\(/);
+	assert.match(keys, /connectComputeKey\(/);
 	assert.match(panel, /t\("bucketMake"\)/);
 
 	const route = read("app/api/compute/huggingface/studio/route.ts");
@@ -485,7 +491,7 @@ test("the bucket is not optional: made at connect, and no Hugging Face job start
 	assert.match(call, /setHfKeepCopy\(getServiceSupabase\(\), userId, true/, "one try to make it");
 	assert.match(call, /"no_bucket"/);
 	// A person's own Space's wall fixes are saved to the bucket before they start too.
-	assert.match(read("app/api/worker/studio-edit/route.ts"), /withKeepCopy\(data\[1\] as Record<string, unknown>, await ensureStudioBucket\(owner, connection\)\)/);
+	assert.match(read("app/api/worker/studio-edit/route.ts"), /withKeepCopy\(data\[1\] as Record<string, unknown>, await ensureStudioBucket\(forUser, connection\)\)/);
 
 	const runner = read("packages/actioneditor-editor/services/hf-studio-runner.ts");
 	assert.ok(
@@ -501,7 +507,10 @@ test("Hugging Face sign-in: a newer sign-in quietly ends one still waiting; anot
 	assert.ok(oauth.indexOf("endWaiting?.(new HfSignInReplaced())") > oauth.indexOf('window.open("about:blank"'), "the popup opens first, still inside the click");
 	const panel = read("packages/actioneditor-editor/editor/settings/ComputeConnectionsPanel.tsx");
 	assert.match(panel, /replaced = e instanceof HfSignInReplaced;\s*if \(!replaced\) toast\.error/);
-	assert.match(panel, /disabled=\{busy != null && busy !== "huggingface-oauth"\} onClick=\{\(\) => void connectHf\(\)\}/);
+	assert.match(panel, /disabled=\{busy != null && busy !== "huggingface-oauth"\} onClick=\{\(\) => void connectHf\(where\)\}/);
+	const keys = read("packages/actioneditor-editor/editor/settings/KeysPanel.tsx");
+	assert.match(keys, /replaced = e instanceof HfSignInReplaced;\s*if \(!replaced && !\(e instanceof Cancelled\)\) setNote/);
+	assert.match(keys, /disabled=\{busy && !signingIn\}/);
 });
 
 test("a locked key vault asks for the master password on the page instead of failing the job", () => {

@@ -30,16 +30,16 @@
 		}
 	},
 	"api-keys": {
-		"label": "Claves API y MCP",
+		"label": "Conectar apps de IA",
 		"steps": {
 			"welcome": {
-				"title": "Claves API y acceso MCP",
+				"title": "Conectar apps de IA",
 				"description": "Las claves de API personales permiten que un cliente MCP remoto (Claude Desktop, Cursor, ChatGPT) se conecte a tu cuenta."
 			},
 			"open-api-keys": {
-				"title": "Abre Claves API",
-				"description": "Haz clic en el botón Claves API de la barra de herramientas.",
-				"actionLabel": "Abrir Claves API"
+				"title": "Abre Conectar apps de IA",
+				"description": "Es una pestaña de Ajustes. Pulsa Abrir Ajustes e iremos allí.",
+				"actionLabel": "Abrir Ajustes"
 			},
 			"panel-overview": {
 				"title": "Conecta un cliente MCP",
@@ -200,8 +200,8 @@
 				"description": "La generación se ejecuta en el navegador. Inicia un trabajo en un dispositivo y síguelo desde otro. El panel Dispositivos muestra todos los lugares donde iniciaste sesión."
 			},
 			"open-devices": {
-				"title": "Abre Claves API y acceso MCP",
-				"description": "Dispositivos es una pestaña de Claves API y acceso MCP. Pulsa Abrir Dispositivos e iremos allí.",
+				"title": "Abre Conectar apps de IA",
+				"description": "Dispositivos está en Ajustes → Conectar apps de IA. Pulsa Abrir Dispositivos e iremos allí.",
 				"actionLabel": "Abrir Dispositivos"
 			},
 			"panel-overview": {
@@ -453,12 +453,12 @@
 				"description": "Conecta HighLevel aquí y luego explora e importa medios al kit del pipeline."
 			},
 			"api-keys-hint": {
-				"title": "Acceso para desarrolladores y MCP",
-				"description": "El panel Claves de API de la barra de herramientas emite claves personales para que un cliente MCP remoto pueda controlar tu espacio de trabajo."
+				"title": "Conectar apps de IA",
+				"description": "Ajustes → Conectar apps de IA emite claves personales para que un cliente MCP remoto maneje tu espacio de trabajo."
 			},
 			"complete": {
 				"title": "¡Todo listo!",
-				"description": "Las cuentas sociales en la barra de herramientas, el almacenamiento en Fuentes y el acceso para desarrolladores con Claves de API."
+				"description": "Redes sociales en la barra de herramientas, almacenamiento en Fuentes, apps de IA en Ajustes."
 			}
 		}
 	},
@@ -946,7 +946,7 @@
 			},
 			"toolbar": {
 				"title": "Barra de herramientas",
-				"description": "La barra superior contiene Investigación, Monetización, Generar, Redes sociales y Claves API y acceso MCP. Los Modelos de IA están en Ajustes. Abriremos primero los que vas a usar.",
+				"description": "La barra superior contiene Investigación, Monetización, Generar y Redes sociales. Modelos de IA, Claves y Conectar apps de IA están en Ajustes. Abriremos primero los que vas a usar.",
 				"artifact": {
 					"description": "La barra superior tiene Investigación, Monetización, Generar y Cuentas sociales. Ajustes está en Más. Abriremos las que usarás primero."
 				}
@@ -1002,7 +1002,7 @@
 				}
 			},
 			"mcp-button": {
-				"title": "Claves API y MCP",
+				"title": "Conectar apps de IA",
 				"description": "Así es como dejas que ChatGPT, Claude, Gemini o Cursor manejen el estudio. Lo abriremos para que crees una clave y vayas a la página de conectores de cada cliente."
 			},
 			"mcp-create": {
@@ -1032,7 +1032,7 @@
 			},
 			"help-panel": {
 				"title": "Recorridos paso a paso",
-				"description": "Cuando quieras un recorrido guiado por una función, abre este botón de ayuda (abajo a la derecha). Lista todos los recorridos (Pipelines, Pistas, Generar imagen, Claves API y MCP, y más) y puedes repetir cualquiera cuando quieras. Pulsa ? para ver los atajos de teclado, no este panel.",
+				"description": "Cuando quieras un recorrido guiado por una función, abre este botón de ayuda (abajo a la derecha). Lista todos los recorridos (Pipelines, Pistas, Generar imagen, Conectar apps de IA, y más) y puedes repetir cualquiera cuando quieras. Pulsa ? para ver los atajos de teclado, no este panel.",
 				"artifact": {
 					"description": "Cuando quieras un recorrido guiado por una función, abre este botón de ayuda (abajo a la derecha). Lista todos los recorridos (Pipelines, Pistas, Subtítulos, Exportar, y más) y puedes repetir cualquiera cuando quieras. Pulsa ? para ver los atajos de teclado, no este panel."
 				}

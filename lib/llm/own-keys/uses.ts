@@ -53,6 +53,10 @@ export type OwnKeyProviderInfo = {
 	/** "refused" after the provider rejected the stored key; work falls back until it is replaced. */
 	status: "ok" | "refused";
 	lastError: string | null;
+	/** Work runs on a key this person shared with the account (lib/keys/shares.ts): their name. */
+	sharedBy?: string;
+	/** Beside `sharedBy`: whether the account also keeps a key of its own (`hint` is that one's). */
+	ownKey?: boolean;
 };
 
 /** GET /api/user/ai-keys */

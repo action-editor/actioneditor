@@ -76,7 +76,7 @@
 		"noFolderChoice": "不选文件夹（不保存任何内容）"
 	},
 	"posting": {
-		"heading": "密钥",
+		"heading": "发布服务",
 		"hint": "帖子通过你自己的发布服务发出。添加 Upload-Post 密钥、连接你自己的 HighLevel,或两者都用:每个社交账号通过连接它时所用的服务发布。",
 		"chooseHeading": "如何选择服务",
 		"highlevelBody": "不按连接的账号收费,需要多少就可以连接多少。它支持大多数平台,但不支持 X。HighLevel 提供免费试用:注册后在它的 Social Planner 中连接你的社交账号,然后在这里连接你的 HighLevel 并导入。",

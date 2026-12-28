@@ -114,5 +114,5 @@ test("the pending route marks own-key jobs, and a light Space holds them only fo
 	const ownCloud = readFileSync("lib/fleet/own-cloud.ts", "utf8");
 	assert.match(ownCloud, /kind === "box_chrome_light" &&\s*\(await ownKeyAnswersTool\(supabase as never, opts\.userId, opts\.tool\)\)/);
 	const scheduler = readFileSync("lib/fleet/scheduler.ts", "utf8");
-	assert.match(scheduler, /isUserOwnedMachine\(machine\) && !!machine\.dedicatedUserId && machine\.dedicatedUserId === job\.userId/);
+	assert.match(scheduler, /isUserOwnedMachine\(machine\) && machineOwnedOrShared\(machine, job\.userId\)/);
 });

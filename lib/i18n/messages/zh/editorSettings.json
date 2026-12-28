@@ -8,6 +8,7 @@
 		"plan": "套餐",
 		"aiModels": "AI 模型",
 		"apiKeys": "密钥",
+		"aiApps": "连接 AI 应用",
 		"gpuMachine": "我的 GPU",
 		"plugins": "插件",
 		"localAi": "本地 AI",

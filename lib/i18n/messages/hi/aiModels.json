@@ -104,7 +104,7 @@
 			"notes": {
 				"desktop": "केवल डेस्कटॉप ऐप में",
 				"gpu": "कनेक्ट नहीं है (सेटिंग्स → मेरी GPU)",
-				"huggingface": "जुड़ा नहीं है (सेटिंग्स → मेरा GPU → कनेक्शन)",
+				"huggingface": "जुड़ा नहीं है (सेटिंग्स → मेरा GPU)",
 				"huggingfaceOn": "आपके ZeroGPU मिनट इस्तेमाल करता है; वीडियो 480p में 5 सेकंड का"
 			},
 			"model": "मॉडल",
@@ -290,7 +290,9 @@
 			"claudeEffortMedium": "मध्यम प्रयास",
 			"claudeEffortHigh": "अधिक प्रयास",
 			"claudeFellBack": "{model} आपके Claude प्लान पर जवाब नहीं दे सका, इसलिए Claude के सामान्य मॉडल ने जवाब दिया।",
-			"yourKey": "आपकी कुंजी"
+			"external": "बाहरी AI मॉडल",
+			"connectAi": "AI मॉडल जोड़ें (Claude, ChatGPT, Gemini)…",
+			"noModels": "{name} ने इस कुंजी के लिए कोई मॉडल नहीं दिखाया।"
 		},
 		"loadedLower": "लोड है",
 		"loaded": "लोड है",

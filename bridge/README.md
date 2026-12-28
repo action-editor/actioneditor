@@ -38,7 +38,7 @@ Options:
 | `--port <n>` | The port the editor tab connects to. Default 47631, or any free port when that is taken. |
 | `--origin <url>` | The editor's address. Default `https://www.actioneditor.com`; `http://localhost:3000` for a dev server. |
 | `--no-open` | Shows the pairing link instead of opening it. |
-| `--app <address>` | Passes everything to the Action Editor desktop app at the address it shows under API Keys & MCP Access. For an AI client that can only start a command. No browser tab is involved. |
+| `--app <address>` | Passes everything to the Action Editor desktop app at the address it shows under Settings → Connect AI apps. For an AI client that can only start a command. No browser tab is involved. |
 
 ## What it can and cannot do
 

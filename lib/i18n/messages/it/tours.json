@@ -30,16 +30,16 @@
 		}
 	},
 	"api-keys": {
-		"label": "Chiavi API e MCP",
+		"label": "Collega app IA",
 		"steps": {
 			"welcome": {
-				"title": "Chiavi API e accesso MCP",
+				"title": "Collega app IA",
 				"description": "Le chiavi API personali permettono a un client MCP remoto (Claude Desktop, Cursor, ChatGPT) di collegarsi al tuo account."
 			},
 			"open-api-keys": {
-				"title": "Apri Chiavi API",
-				"description": "Fai clic sul pulsante Chiavi API nella barra degli strumenti.",
-				"actionLabel": "Apri Chiavi API"
+				"title": "Apri Collega app IA",
+				"description": "È una scheda di Impostazioni. Premi Apri Impostazioni e ci andremo.",
+				"actionLabel": "Apri Impostazioni"
 			},
 			"panel-overview": {
 				"title": "Collega un client MCP",
@@ -200,8 +200,8 @@
 				"description": "La generazione avviene nel browser. Avvia un lavoro su un dispositivo e seguilo da un altro. Il pannello Dispositivi mostra ovunque tu abbia effettuato l’accesso."
 			},
 			"open-devices": {
-				"title": "Apri Chiavi API e accesso MCP",
-				"description": "Dispositivi è una scheda di Chiavi API e accesso MCP. Premi Apri Dispositivi e ci andremo.",
+				"title": "Apri Collega app IA",
+				"description": "Dispositivi si trova in Impostazioni → Collega app IA. Premi Apri Dispositivi e ci andremo.",
 				"actionLabel": "Apri Dispositivi"
 			},
 			"panel-overview": {
@@ -453,12 +453,12 @@
 				"description": "Collega qui HighLevel, poi sfoglia e importa i media nel kit della pipeline."
 			},
 			"api-keys-hint": {
-				"title": "Accesso per sviluppatori e MCP",
-				"description": "Il pannello Chiavi API della barra degli strumenti rilascia chiavi personali, così un client MCP remoto può gestire il tuo spazio di lavoro."
+				"title": "Collega app IA",
+				"description": "Impostazioni → Collega app IA rilascia chiavi personali per far gestire il tuo spazio di lavoro a un client MCP remoto."
 			},
 			"complete": {
 				"title": "Tutto pronto!",
-				"description": "Account social nella barra degli strumenti, spazio di archiviazione in Fonti, accesso per sviluppatori tramite Chiavi API."
+				"description": "Account social nella barra degli strumenti, archiviazione in Sorgenti, app IA in Impostazioni."
 			}
 		}
 	},
@@ -946,7 +946,7 @@
 			},
 			"toolbar": {
 				"title": "Barra degli strumenti",
-				"description": "La barra in alto contiene Ricerca, Monetizzazione, Genera, Account social e Chiavi API e accesso MCP. I Modelli IA si trovano in Impostazioni. Apriremo quelli che userai per primi.",
+				"description": "La barra in alto contiene Ricerca, Monetizzazione, Genera e Account social. Modelli IA, Chiavi e Collega app IA si trovano in Impostazioni. Apriremo quelli che userai per primi.",
 				"artifact": {
 					"description": "La barra in alto contiene Ricerca, Monetizzazione, Genera e Account social. Impostazioni è in Altro. Apriremo prima quelli che userai."
 				}
@@ -1002,7 +1002,7 @@
 				}
 			},
 			"mcp-button": {
-				"title": "Chiavi API e MCP",
+				"title": "Collega app IA",
 				"description": "È così che permetti a ChatGPT, Claude, Gemini o Cursor di gestire lo studio. Lo apriremo così puoi creare una chiave e andare alla pagina dei connettori di ogni client."
 			},
 			"mcp-create": {
@@ -1032,7 +1032,7 @@
 			},
 			"help-panel": {
 				"title": "Guide passo passo",
-				"description": "Quando vuoi un tour guidato di una funzione, apri questo pulsante di aiuto (in basso a destra). Elenca tutte le guide (Pipeline, Tracce, Genera immagine, Chiavi API e MCP e altre) e puoi rivederle quando vuoi. Premi ? per le scorciatoie da tastiera, non per questo pannello.",
+				"description": "Quando vuoi un tour guidato di una funzione, apri questo pulsante di aiuto (in basso a destra). Elenca tutte le guide (Pipeline, Tracce, Genera immagine, Collega app IA e altre) e puoi rivederle quando vuoi. Premi ? per le scorciatoie da tastiera, non per questo pannello.",
 				"artifact": {
 					"description": "Quando vuoi un tour guidato di una funzione, apri questo pulsante di aiuto (in basso a destra). Elenca tutte le guide (Pipeline, Tracce, Sottotitoli, Esportazione e altre) e puoi rivederle quando vuoi. Premi ? per le scorciatoie da tastiera, non per questo pannello."
 				}

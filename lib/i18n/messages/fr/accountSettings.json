@@ -76,7 +76,7 @@
 		"noFolderChoice": "Aucun dossier (rien n’est enregistré)"
 	},
 	"posting": {
-		"heading": "Clés",
+		"heading": "Services de publication",
 		"hint": "Les publications passent par votre propre service de publication. Ajoutez une clé Upload-Post, connectez votre propre HighLevel, ou les deux : chaque compte social publie avec le service par lequel il a été connecté.",
 		"chooseHeading": "Choisir un service",
 		"highlevelBody": "Aucun frais par compte connecté : connectez-en autant que nécessaire. Il couvre la plupart des plateformes, mais pas X. HighLevel propose un essai gratuit : inscrivez-vous, connectez vos comptes sociaux dans son Social Planner, puis connectez votre HighLevel ici et importez-les.",

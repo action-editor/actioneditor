@@ -5,22 +5,20 @@ const API_KEYS_STEPS: TourStep[] = [
   {
     id: "welcome",
     target: null,
-    title: "API Keys & MCP Access",
+    title: "Connect AI apps",
     description:
       "Personal API keys let a remote MCP client (Claude Desktop, Cursor, ChatGPT) connect to your account.",
     position: "center",
   },
   {
     id: "open-api-keys",
-    target: "[data-tour='toolbar-api-keys']",
-    title: "Open API Keys",
-    description: "Click the API Keys button in the toolbar.",
+    target: "[data-tour='settings-btn']",
+    title: "Open Connect AI apps",
+    description: "It is a tab in Settings. Press Open Settings and we'll go there.",
     position: "bottom",
-    interactive: true,
-    actionLabel: "Open API Keys",
+    actionLabel: "Open Settings",
     onEnter: closeToolbarPanels,
-    advanceOn: "[data-tour='api-keys-close']",
-    fallbackTarget: "[data-tour='toolbar-menu']",
+    fallbackTarget: "[data-tour='toolbar-more'], [data-tour='toolbar-menu']",
   },
   {
     id: "panel-overview",
@@ -83,7 +81,7 @@ const API_KEYS_STEPS: TourStep[] = [
 
 export const apiKeysTour = createTour({
   id: "api-keys",
-  label: "API Keys & MCP",
+  label: "Connect AI apps",
   artifactHidden: true,
   steps: API_KEYS_STEPS,
   onEnd: closeToolbarPanels,

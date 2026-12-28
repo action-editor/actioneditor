@@ -8,7 +8,8 @@
  * - `connection` is '' for a provider's ordinary, single connection (HeyGen, Higgsfield). A
  *   provider that takes several (fRedirect: one per copy of fRedirect) names each one; at most one
  *   per provider is the account's default (`is_default`).
- * - The job's starter is the only user whose key runs it. Callers pass the id from the signed
+ * - The job's starter is the only user whose key runs it, or whose choice of a shared one does
+ *   (lib/keys/shares.ts: the owner's row is then read, for the ordinary connection only). Callers pass the id from the signed
  *   session or from mcp_jobs.user_id, never from a request body.
  * - Keys never leave the server: not to a tab, a box, the desktop bridge, a log or mcp_jobs.args.
  * - The same key may be typed into several accounts by hand; nothing detects or links them.
@@ -24,6 +25,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ProviderDescriptor } from "@/integrations/define";
 import { CredentialsKeyMissing, CredentialsUnreadable, canSeal, open, seal, sealedWithCurrentKey } from "@/lib/credentials/seal";
+import { keyOwnerFor, peopleNames, stopUsingSharedKey } from "@/lib/keys/shares";
 import { type FetchLike, type GeneratorProvider, type ProviderAccount, ProviderError, type ProviderErrorCode, type ProviderSecrets } from "@/lib/generators/types";
 
 /** A connection as a page may see it: never its key. */
@@ -41,6 +43,8 @@ export interface ProviderConnectionInfo {
 	lastError: string | null;
 	lastVerifiedAt: string | null;
 	createdAt: string;
+	/** Set on a key another person shared with the account and it uses: their name. */
+	sharedBy?: string;
 }
 
 /** Thrown when this install cannot keep keys (no encryption secret), or the table is missing. */
@@ -121,6 +125,27 @@ export async function listProviderConnections(supabase: SupabaseClient, userId: 
 	return ((data ?? []) as unknown as Row[]).map(toInfo);
 }
 
+/** Whose row answers: the owner of a shared key the person uses, else their own. A named connection is never shared. */
+const ownerOf = async (supabase: SupabaseClient, userId: string, provider: string, connection: string) =>
+	connection ? userId : keyOwnerFor(supabase, userId, provider);
+
+/**
+ * The connection that answers this account's work at one provider: a shared one it uses, shown
+ * without its owner's hint, account or balance; else its own, or null.
+ */
+export async function workingProviderConnection(
+	supabase: SupabaseClient,
+	userId: string,
+	provider: string,
+	own: ProviderConnectionInfo | null,
+): Promise<ProviderConnectionInfo | null> {
+	const ownerId = await keyOwnerFor(supabase, userId, provider);
+	if (ownerId === userId) return own;
+	const theirs = (await listProviderConnections(supabase, ownerId)).find((c) => c.provider === provider && c.connection === "");
+	if (!theirs) return own;
+	return { ...theirs, hint: "", account: null, isDefault: false, sharedBy: (await peopleNames(supabase, [ownerId])).get(ownerId) ?? "" };
+}
+
 /**
  * The acting user's decrypted key for one provider, or null when they have not connected it (or
  * it is marked needs_reconnect). `userId` comes from the session or the job row.
@@ -129,8 +154,9 @@ export async function listProviderConnections(supabase: SupabaseClient, userId: 
  * sealed with a key it does not hold): the caller says "connect your key", and the row is left
  * as it is, since another install sharing the database may still read it.
  */
-export async function getProviderSecrets(supabase: SupabaseClient, userId: string, provider: string, connection = ""): Promise<ProviderSecrets | null> {
-	if (!userId || !provider) return null;
+export async function getProviderSecrets(supabase: SupabaseClient, actingUserId: string, provider: string, connection = ""): Promise<ProviderSecrets | null> {
+	if (!actingUserId || !provider) return null;
+	const userId = await ownerOf(supabase, actingUserId, provider, connection);
 	const { data, error } = await supabase
 		.from(TABLE)
 		.select("ciphertext, status")
@@ -225,6 +251,8 @@ export async function saveProviderConnection(
 		if (tableMissing(error)) throw new ProviderCredentialsUnavailable("The provider credentials table has not been created yet");
 		fail("Could not save the provider connection", error);
 	}
+	// A key of one's own is saved to be used: work stops running on a shared one.
+	if (!connection) await stopUsingSharedKey(supabase, userId, provider);
 	return toInfo(data as unknown as Row);
 }
 
@@ -234,7 +262,8 @@ export async function deleteProviderConnection(supabase: SupabaseClient, userId:
 }
 
 /** The vendor refused the key during real work: say so on the card until the person reconnects. */
-export async function markProviderNeedsReconnect(supabase: SupabaseClient, userId: string, provider: string, error: string, connection = ""): Promise<void> {
+export async function markProviderNeedsReconnect(supabase: SupabaseClient, actingUserId: string, provider: string, error: string, connection = ""): Promise<void> {
+	const userId = await ownerOf(supabase, actingUserId, provider, connection);
 	const { error: dbError } = await supabase
 		.from(TABLE)
 		.update({ status: "needs_reconnect", last_error: String(error ?? "").slice(0, MAX_ERROR_CHARS), updated_at: new Date().toISOString() })

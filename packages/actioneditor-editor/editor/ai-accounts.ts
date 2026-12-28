@@ -50,6 +50,7 @@ function readConnection(value: unknown, provider: string): ProviderConnectionInf
 		lastError: text(value.lastError) || null,
 		lastVerifiedAt: text(value.lastVerifiedAt) || null,
 		createdAt: text(value.createdAt),
+		...(typeof value.sharedBy === "string" ? { sharedBy: value.sharedBy } : {}),
 	};
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { openKeysFor } from "./settings/open-keys";
 import { Dialog, DialogContent, DialogTitle } from "@actioneditor/ui";
 import { Sparkles, X } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -237,9 +238,9 @@ export function GenerateHubPanel() {
 						<div data-tour="generate-hub-accounts" className="max-h-[calc(88vh-7.5rem)] overflow-y-auto px-5 pb-5 custom-scrollbar">
 							<ProviderAccountsPanel
 								initialProviderId={accountsProviderId}
-								onOpenKeys={() => {
+								onOpenKeys={(providerId) => {
 									closeGenerateHub();
-									useProviderPanelStore.getState().askForKeys();
+									openKeysFor(providerId);
 								}}
 							/>
 						</div>

@@ -22,7 +22,7 @@ import { huggingFaceWriter, sealHubToken } from "@/integrations/huggingface";
 import { checkHuggingFaceToken } from "@/lib/compute/providers";
 import type { WorkflowSave } from "@/lib/fleet/workflow-stamp";
 import type { StorageLocation, StorageWriter, WriterCredentials } from "@/lib/storage/providers/writer";
-import { openRowSecret } from "./backend-store";
+import { onlyScope, openRowSecret } from "./backend-store";
 
 /** The bucket a scope's workflow files are kept in, in its own Hugging Face account. */
 export const WORKFLOW_SAVE_BUCKET = "action-editor-workflows";
@@ -45,15 +45,16 @@ export interface WorkflowSaveDeps {
 
 const who = (scope: Scope) => (scope.scope === "company" ? "this agency's" : "this location's");
 
-/** The scope's own row, never another scope's: a location's save does not fall back to its agency's account. */
+/** The scope's own row, never another scope's or another key's: a location's save does not fall back to its agency's account. */
 async function scopeToken(supabase: SupabaseClient, scope: Scope): Promise<string> {
-	let q = supabase.from("ghl_workflow_backends").select("company_id, location_id, provider, secret_sealed, details, status").eq("provider", "huggingface");
-	q = scope.scope === "company" ? q.eq("company_id", scope.id).is("location_id", null) : q.eq("location_id", scope.id);
+	let q = supabase.from("ghl_workflow_backends").select("company_id, location_id, key_id, provider, secret_sealed, details, status").eq("provider", "huggingface");
+	q = onlyScope(q, scope);
 	const { data, error } = await q.maybeSingle();
 	if (error) throw new Error(`The Hugging Face connection for ${who(scope)} workflows could not be read (${error.message}).`);
 	const row = data as {
 		company_id: string | null;
 		location_id: string | null;
+		key_id: string;
 		provider: string;
 		secret_sealed: string;
 		details: Record<string, string> | null;

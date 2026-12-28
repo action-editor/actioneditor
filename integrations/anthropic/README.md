@@ -7,7 +7,7 @@ tab or a box. A key kept on a device stays in that browser's vault and is used b
 (see "From a browser" below).
 
 **Nothing to set up for the provider.** There is no app, platform key or webhook: each person
-brings their own key (Settings → AI keys), on any plan. The install needs only a secret to seal
+brings their own key (Settings → Keys), on any plan. The install needs only a secret to seal
 stored keys with: `CREDENTIALS_KEY` (and `CREDENTIALS_KEY_PREVIOUS` during a rotation). Without it
 the key is derived from `GHL_SHARED_SECRET`; with neither, keys cannot be kept and Settings says so.
 

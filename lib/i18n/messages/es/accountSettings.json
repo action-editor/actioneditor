@@ -76,7 +76,7 @@
 		"noFolderChoice": "Ninguna carpeta (no se guarda nada)"
 	},
 	"posting": {
-		"heading": "Claves",
+		"heading": "Servicios de publicación",
 		"hint": "Las publicaciones salen a través de tu propio servicio de publicación. Añade una clave de Upload-Post, conecta tu propio HighLevel o ambas cosas: cada cuenta social publica con el servicio con el que se conectó.",
 		"chooseHeading": "Cómo elegir un servicio",
 		"highlevelBody": "No cobra por cuenta conectada, así que puedes conectar todas las que necesites. Llega a la mayoría de las plataformas, pero no a X. HighLevel tiene una prueba gratuita: regístrate, conecta tus cuentas sociales en su Social Planner, luego conecta tu HighLevel aquí e impórtalas.",

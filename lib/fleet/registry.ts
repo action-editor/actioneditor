@@ -35,6 +35,7 @@ import {
 
 import { isOwnCloudProvider } from "./own-cloud-hosts";
 import { heldLanesOf } from "./lane-holds";
+import { withSpaceBorrowers } from "./shared-space";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
 
@@ -255,6 +256,7 @@ export async function loadMachines(
 		);
 		return asMachine(r as Record<string, unknown>, features);
 	});
+	await withSpaceBorrowers(supabase, machines);
 	const synthetic = syntheticSaladMachine();
 	if (synthetic?.controlUrl) {
 		for (const m of machines) {

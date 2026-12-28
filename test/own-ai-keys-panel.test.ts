@@ -1,6 +1,7 @@
 /**
- * Settings → AI Keys (packages/actioneditor-editor/editor/settings/OwnAiKeysPanel.tsx):
- * a person's own Claude, OpenAI and Gemini keys, and which kinds of work may use each.
+ * Settings → Keys, under the list of keys (packages/actioneditor-editor/editor/settings/OwnAiKeysPanel.tsx):
+ * this browser's key vault, and which kinds of work may use each Claude, OpenAI and Gemini key.
+ * The keys themselves are typed in one form, in KeysPanel.tsx beside it.
  *
  * A key is kept on the account (the server holds it) or on this device (the browser's
  * vault holds it). The panel must reach the server only through lib/llm/own-keys/client
@@ -44,6 +45,7 @@ const ROOT = path.join(import.meta.dirname, "..");
 const read = (rel: string): string => readFileSync(path.join(ROOT, rel), "utf8");
 const PANEL = "packages/actioneditor-editor/editor/settings/OwnAiKeysPanel.tsx";
 const panel = read(PANEL);
+const keysPanel = read("packages/actioneditor-editor/editor/settings/KeysPanel.tsx");
 const DIALOGS = "packages/actioneditor-editor/editor/settings/DeviceVaultDialogs.tsx";
 const dialogs = read(DIALOGS);
 
@@ -61,7 +63,7 @@ test("the panel reaches the server only through lib/llm/own-keys/client", () => 
 	assert.doesNotMatch(panel, /\bfetch\(/, "the panel calls fetch itself");
 	assert.doesNotMatch(panel, /\/api\//, "the panel names a route itself");
 	assert.doesNotMatch(panel, /XMLHttpRequest|sendBeacon|EventSource|WebSocket/);
-	for (const call of ["loadOwnKeys", "subscribeOwnKeys", "ownKeysStateSync", "saveOwnKey", "removeOwnKey", "saveOwnKeyUses", "listOwnKeyModels"]) {
+	for (const call of ["loadOwnKeys", "subscribeOwnKeys", "ownKeysStateSync", "saveOwnKeyUses", "listOwnKeyModels"]) {
 		assert.ok(panel.includes(`${call}(`) || panel.includes(`${call},`), `the panel does not use ${call}`);
 	}
 	// The answer-a-question call belongs to the work that uses a key, not to Settings.
@@ -71,11 +73,13 @@ test("the panel reaches the server only through lib/llm/own-keys/client", () => 
 test("the panel reaches the vault only through lib/llm/own-keys/device, and never holds the password", () => {
 	assert.match(panel, /from "@\/lib\/llm\/own-keys\/device"/);
 	assert.doesNotMatch(panel, /services\/secure-storage/, "the panel opens the vault itself");
-	for (const call of ["loadDeviceKeys", "subscribeDeviceKeys", "deviceKeysStateSync", "saveDeviceKey", "removeDeviceKey", "saveDeviceKeyUses", "listDeviceKeyModels", "lockDeviceVault"]) {
+	for (const call of ["loadDeviceKeys", "subscribeDeviceKeys", "deviceKeysStateSync", "saveDeviceKeyUses", "listDeviceKeyModels", "lockDeviceVault"]) {
 		assert.ok(panel.includes(`${call}(`) || panel.includes(`${call},`), `the panel does not use ${call}`);
 	}
 	// A device key is saved by the one call that checks it with the provider first.
-	assert.match(panel, /await ensureOpen\(\);\s*await saveDeviceKey\(info\.id, key\)/);
+	assert.match(keysPanel, /if \(keep !== "site"\) await ensureVaultOpen\(\);[\s\S]*?if \(place === "browser"\) await saveDeviceKey\(provider, key\)/);
+	// "In both places": the vault opens before either copy is kept, and a missing half is said.
+	assert.match(keysPanel, /await ensureVaultOpen\(\);[\s\S]*?await keepIn\("site"\);\s*try \{\s*return \(await keepIn\("browser"\)\)[\s\S]*?add\.bothHalf/);
 	// The password goes from the dialog to the vault. Neither file keeps or sends it.
 	assert.doesNotMatch(panel, /[pP]assword\s*[:=]\s*useState|setPassword\(/);
 	assert.doesNotMatch(dialogs, /localStorage|sessionStorage|document\.cookie|console\.|\bfetch\(|\/api\//);
@@ -90,24 +94,26 @@ test("the panel reaches the vault only through lib/llm/own-keys/device, and neve
 	assert.match(boot, /return host \? null : \(\s*<>\s*<ModelDownloadConsent \/>\s*<DeviceKeyUnlock \/>/, "the question is mounted once per page, never in the AI window");
 });
 
-test("a typed key is sent once, cleared, and never kept or drawn", () => {
-	// The only place the draft goes is the save call of the row's place.
-	assert.match(panel, /await keep\(key\);/);
-	assert.equal([...panel.matchAll(/\bkeep\(/g)].length, 1);
-	assert.match(panel, /await saveOwnKey\(info\.id, key\)/);
-	assert.match(panel, /await saveDeviceKey\(info\.id, key\)/);
-	// Cleared whether or not the server kept it.
-	assert.match(panel, /finally \{\s*\/\/ The typed key is never shown again, kept or not\.\s*setDraft\(""\);/);
-	assert.match(panel, /type="password"/);
-	assert.match(panel, /autoComplete="off"/);
-	// Nowhere to leave a key behind in this browser.
-	assert.doesNotMatch(panel, /localStorage|sessionStorage|indexedDB|document\.cookie|console\./);
-	// No reveal: the vault's read and store calls are not the panel's to make.
-	assert.doesNotMatch(panel, /getSecret|saveSecret|revealedKeys/);
-	// The draft is drawn only as the password input's own value.
-	const drawn = [...panel.matchAll(/\{draft\}/g)].length;
-	assert.equal(drawn, 1, "the draft is rendered somewhere besides the input's value");
-	assert.match(panel, /value=\{draft\}/);
+test("a key is typed in one form, sent once, cleared, and never kept or drawn", () => {
+	// The second form is gone: this panel saves no key and has no field for one.
+	assert.doesNotMatch(panel, /type="password"|saveOwnKey\(|saveDeviceKey\(|<Input\b/);
+	assert.equal([...keysPanel.matchAll(/await saveOwnKey\(/g)].length, 1);
+	assert.equal([...keysPanel.matchAll(/await saveDeviceKey\(/g)].length, 1);
+	assert.match(keysPanel, /type=\{f\.secret \? "password"/);
+	assert.match(keysPanel, /autoComplete="off"/);
+	// Cleared whether or not it was kept (run() never rejects).
+	assert.match(keysPanel, /void onSubmit\(\{[^}]*\}\)\.then\(\(\) => \{\s*setValues\(\{\}\);/);
+	for (const src of [panel, keysPanel]) {
+		// Nowhere to leave a key behind in this browser, and no reveal.
+		assert.doesNotMatch(src, /localStorage|sessionStorage|indexedDB|document\.cookie|console\./);
+		assert.doesNotMatch(src, /getSecret|saveSecret|revealedKeys/);
+	}
+	// My GPU and Your own cloud machine use the saved keys: neither has a field for a provider's.
+	for (const f of ["ComputeConnectionsPanel.tsx", "OwnCloudPanel.tsx"]) {
+		const src = read(`packages/actioneditor-editor/editor/settings/${f}`);
+		assert.match(src, /openKeysFor\(/, f);
+		assert.doesNotMatch(src, /keyFields|readKeyFields|apiKey: runpodKey/, f);
+	}
 });
 
 test("Settings shows every key, then this panel, on the Keys tab, and AI Models links to it", () => {
@@ -143,7 +149,7 @@ test("every kind of work, and every other message, has words in every language",
 		}
 		// Not an English copy: the long sentences differ.
 		if (locale !== "en") {
-			for (const key of ["intro", "introGuest", "note", "uses.intro", "keys.removeConfirm", "device.intro", "account.intro", "vault.resetBody", "vault.unlockForWork"]) {
+			for (const key of ["intro", "introGuest", "note", "uses.intro", "device.intro", "vault.resetBody", "vault.unlockForWork"]) {
 				assert.notEqual(own.get(key), new Map(english).get(key), `${locale} ${key} is still English`);
 			}
 		}
@@ -151,7 +157,7 @@ test("every kind of work, and every other message, has words in every language",
 	// Every key the panel asks for exists (t("a.b") and t(`uses.items.${use}.name`)).
 	const known = new Set(english.map(([key]) => key));
 	const asked = [...panel.matchAll(/\bt\("([\w.]+)"/g)].map((m) => m[1]);
-	assert.ok(asked.length > 60, "the panel's message keys were read");
+	assert.ok(asked.length > 30, "the panel's message keys were read");
 	for (const key of asked) {
 		assert.ok(known.has(key), `the panel asks for ownAiKeys.${key}, which has no message`);
 	}
@@ -237,24 +243,11 @@ function inEnglish(element: ReactElement): string {
 	);
 }
 
-test("an account sees each key's state, a labelled input and select, and the saved model", async () => {
+test("an account sees a labelled select for each kind of work, and the saved model", async () => {
 	const { OwnAiKeysBody } = await import(`../${PANEL}`);
 	const html = inEnglish(createElement(OwnAiKeysBody, { state: STATE, device: NO_DEVICE }));
-	const account = html.slice(html.indexOf('data-own-ai-keys-place="account"'), html.indexOf('data-own-ai-keys-place="device"'));
-	assert.ok(account.length > 0, "the account's keys come before the device's");
-	assert.match(html, /Connected · ends in 1a2b/);
-	assert.match(html, /The provider refused this key · ends in 9z8y/);
-	assert.match(html, /OpenAI did not accept this key\. Paste a new key\./);
-	assert.match(html, /Not connected/);
-	// Where each key lives is said in a heading of its own.
-	assert.match(html, /<h4 id="own-ai-keys-account"[^>]*>.*On your account<\/h4>/s);
 	assert.match(html, /<h4 id="own-ai-keys-device"[^>]*>.*On this device<\/h4>/s);
-	// A working key shows no input until Replace; the refused and the missing one ask for a key.
-	assert.doesNotMatch(html, /id="own-ai-key-anthropic"/);
-	for (const id of ["own-ai-key-openai", "own-ai-key-gemini"]) {
-		assert.match(html, new RegExp(`<label[^>]*for="${id}"`), `${id} has a label`);
-		assert.match(html, new RegExp(`<input[^>]*id="${id}"[^>]*type="password"|<input[^>]*type="password"[^>]*id="${id}"`), `${id} is a password input`);
-	}
+	assert.doesNotMatch(html, /<input/, "no key is typed here");
 	for (const use of OWN_KEY_USES) {
 		assert.match(html, new RegExp(`<label[^>]*for="own-ai-key-use-${use}"`), `${use} has a label`);
 		assert.match(html, new RegExp(`<select[^>]*id="own-ai-key-use-${use}"`), `${use} has a select`);
@@ -265,10 +258,9 @@ test("an account sees each key's state, a labelled input and select, and the sav
 	assert.match(html, /data-own-key-use="director" data-own-key-use-place="account"/);
 	assert.match(html, /aria-live="polite"/);
 	assert.match(html, /your plan credits are not used/);
-	assert.match(html, /href="https:\/\/console\.anthropic\.com\/settings\/keys"[^>]*target="_blank"/);
 });
 
-test("the device's keys say where they live and what they cannot do, and offer a labelled input each", async () => {
+test("the device's keys say where they live and what they cannot do", async () => {
 	const { OwnAiKeysBody } = await import(`../${PANEL}`);
 	const html = inEnglish(createElement(OwnAiKeysBody, { state: STATE, device: NO_DEVICE }));
 	const device = html.slice(html.indexOf('data-own-ai-keys-place="device"'));
@@ -277,18 +269,12 @@ test("the device's keys say where they live and what they cannot do, and offer a
 	assert.match(device, /Works only while a tab is open and the keys are unlocked\./);
 	assert.match(device, /Not used for queued work that runs when no tab is open\./);
 	assert.match(device, /Saving your first key here asks you to set a master password\./);
-	for (const id of ["own-ai-key-device-anthropic", "own-ai-key-device-openai", "own-ai-key-device-gemini"]) {
-		assert.match(device, new RegExp(`<label[^>]*for="${id}"`), `${id} has a label`);
-		assert.match(device, new RegExp(`<input[^>]*id="${id}"[^>]*type="password"|<input[^>]*type="password"[^>]*id="${id}"`), `${id} is a password input`);
-	}
-	assert.match(device, /Keep on this device/);
 	// No vault yet: nothing to lock, unlock or reset.
 	assert.doesNotMatch(device, /data-device-vault/);
 
-	// A locked vault: the key is named by its last four characters and place, never drawn.
+	// A locked vault can be opened, or its password forgotten.
 	const locked = inEnglish(createElement(OwnAiKeysBody, { state: STATE, device: deviceWith(false) }));
 	assert.match(locked, /data-device-vault="locked"/);
-	assert.match(locked, /Kept on this device · locked · ends in 7k3m/);
 	assert.match(locked, />Unlock<\/button>/);
 	assert.match(locked, />Forgot the password\?<\/button>/);
 	assert.match(locked, /Unlock the keys on this device to see models/);
@@ -299,13 +285,12 @@ test("the device's keys say where they live and what they cannot do, and offer a
 
 	const open = inEnglish(createElement(OwnAiKeysBody, { state: STATE, device: deviceWith(true) }));
 	assert.match(open, /data-device-vault="unlocked"/);
-	assert.match(open, /Kept on this device · ends in 7k3m/);
 	assert.match(open, />Lock<\/button>/);
 	assert.match(open, />Change password<\/button>/);
 	assert.doesNotMatch(open, /Forgot the password/);
 });
 
-test("with no key the uses ask for one, and a site that cannot keep keys still offers the device", async () => {
+test("with no key the uses ask for one, and a site that cannot keep keys says so", async () => {
 	const { OwnAiKeysBody } = await import(`../${PANEL}`);
 	const none: OwnKeysState = { ...STATE, providers: STATE.providers.map((p) => ({ ...p, connected: false, hint: null, status: "ok" as const, lastError: null })), uses: NO_USES };
 	const empty = inEnglish(createElement(OwnAiKeysBody, { state: none, device: NO_DEVICE }));
@@ -314,12 +299,9 @@ test("with no key the uses ask for one, and a site that cannot keep keys still o
 	const off = inEnglish(createElement(OwnAiKeysBody, { state: { ...none, configured: false }, device: NO_DEVICE }));
 	assert.match(off, /This site cannot keep AI keys right now/);
 	assert.doesNotMatch(off, /<select/);
-	// The account takes no key; the device still does.
-	assert.doesNotMatch(off, /id="own-ai-key-(anthropic|openai|gemini)"/);
-	assert.equal([...off.matchAll(/<input[^>]*id="own-ai-key-device-/g)].length, 3);
 });
 
-test("a guest gets the device's keys and a short sign-up nudge, and nothing is asked of the server", async () => {
+test("a guest gets the device's vault and a short sign-up nudge, and nothing is asked of the server", async () => {
 	const { setEditorSessionMode } = await import("../lib/editor/session");
 	const { OwnAiKeysPanel, OwnAiKeysBody } = await import(`../${PANEL}`);
 	const g = globalThis as { fetch?: unknown };
@@ -336,10 +318,8 @@ test("a guest gets the device's keys and a short sign-up nudge, and nothing is a
 		assert.match(first, /Loading your keys/);
 		// A guest has no account: no account section, the device's keys, the uses, and the nudge.
 		const html = inEnglish(createElement(OwnAiKeysBody, { state: null, device: deviceWith(true) }));
-		assert.doesNotMatch(html, /data-own-ai-keys-place="account"/);
-		assert.match(html, /data-own-ai-keys-place="device"/);
+			assert.match(html, /data-own-ai-keys-place="device"/);
 		assert.match(html, /As a guest, your key is kept only on this device, behind a master password\. It is never sent to us\./);
-		assert.equal([...html.matchAll(/<input[^>]*id="own-ai-key-device-/g)].length, 2, "the two providers without a key ask for one");
 		for (const use of OWN_KEY_USES) assert.match(html, new RegExp(`<select[^>]*id="own-ai-key-use-${use}"`), `${use} has a select`);
 		assert.match(html, /Default \(this device\)/);
 		assert.doesNotMatch(html, /Built In AI or this device/);

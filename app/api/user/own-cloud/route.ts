@@ -1,4 +1,5 @@
 import { cookies } from "@/src/web/request";
+import { getComputeSecrets } from "@/lib/compute/store";
 import { hfStudioConnection } from "@/lib/compute/hf-studio-call";
 import { createWorkerSpace, hfAccountOf } from "@/lib/compute/hf-worker-space";
 import { personSessionRefusal } from "@/lib/auth/person-session";
@@ -8,6 +9,7 @@ import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import {
 	listOwnCloudConnections,
 	loadOwnCloudMachine,
+	ownCloudSecretOf,
 	ownCloudRunpodEnv,
 	ownCloudAppBaseUrl,
 	ownCloudRunpodImage,
@@ -30,7 +32,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * Settings → Your own cloud machine (lib/fleet/own-cloud.ts).
  *
  * GET    → { connections: [... { rooms: "linked" | "blender" | null }], setup: { runpodReferralUrl, hfSpaceUrl, modalAppUrl, gpus } }
- * PUT    { host: "runpod", apiKey, gpu, idleMinutes? }   creates the pod with the user's key
+ * PUT    { host: "runpod", gpu, idleMinutes? }   creates the pod with the RunPod key saved in Settings → Keys
  *        { host: "hf_space", spaceUrl }
  *        { host: "modal", wakeUrl, wakeSecret }
  * POST   { host, action: "wake" | "stop" }
@@ -157,14 +159,16 @@ export async function PUT(request: Request) {
 
 	try {
 		if (host === "runpod") {
-			const apiKey = String(body.apiKey ?? "").trim();
-			if (apiKey.length < 20) return bad("Paste your RunPod API key.");
+			const existing = (await listOwnCloudConnections(supabase, userId)).find((c) => c.host === "runpod");
+			// The key saved in Settings → Keys; else the one the machine being replaced was made with.
+			const saved = (await getComputeSecrets(supabase, userId, "runpod"))?.secrets.apiKey;
+			const apiKey = (saved || (existing ? ownCloudSecretOf(existing) : null) || "").trim();
+			if (apiKey.length < 20) return bad("Add your RunPod key in Settings → Keys first.");
 			const gpu = isRunpodGpuChoice(body.gpu) ? body.gpu : RUNPOD_GPU_CHOICES[0].id;
 			const idle = idleMinutes(body.idleMinutes);
 			const controlToken = await upsertOwnCloudWorker(supabase, { userId, host, instanceId });
 			if (!controlToken) return bad("Could not prepare your machine. Try again.", 500);
 			const client = new RunpodClient(apiKey);
-			const existing = (await listOwnCloudConnections(supabase, userId)).find((c) => c.host === "runpod");
 			if (existing?.podId) {
 				// Old pod: delete it with the key it was made with, if that still works.
 				await terminateOwnCloud(existing).catch(() => {});
@@ -244,7 +248,7 @@ export async function POST(request: Request) {
 	return woke.error ? bad(woke.error, 502) : Response.json({ ok: true }, { headers: NO_STORE });
 }
 
-/** An Action Editor key for one Space: the raw key comes back once, as for API Keys & MCP Access. */
+/** An Action Editor key for one Space: the raw key comes back once, as for Settings → Connect AI apps. */
 async function newSpaceKey(userId: string): Promise<{ key: string; id: string } | null> {
 	const { key, hash, prefix } = generateApiKey();
 	const { data, error } = await getServiceSupabase()

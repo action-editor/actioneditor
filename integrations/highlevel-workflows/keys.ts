@@ -99,6 +99,8 @@ function cleanView(v: BackendView): BackendView {
 	return {
 		scope: v.scope,
 		provider: str(v.provider, 40) as BackendView["provider"],
+		keyId: str(v.keyId, 10) || null,
+		keyName: str(v.keyName, 40) || null,
 		accountName: str(v.accountName) || null,
 		hint: str(v.hint, 8),
 		status: v.status === "needs_reconnect" ? "needs_reconnect" : v.status === "unchecked" ? "unchecked" : "ok",

@@ -12,14 +12,14 @@ const DEVICES_STEPS: TourStep[] = [
   },
   {
     id: "open-devices",
-    target: "[data-tour='toolbar-api-keys']",
-    title: "Open API Keys & MCP Access",
+    target: "[data-tour='settings-btn']",
+    title: "Open Connect AI apps",
     description:
-      "Devices is a tab in API Keys & MCP Access. Press Open Devices and we'll go there.",
+      "Devices is under Settings → Connect AI apps. Press Open Devices and we'll go there.",
     position: "bottom",
     actionLabel: "Open Devices",
     onEnter: closeToolbarPanels,
-    fallbackTarget: "[data-tour='toolbar-menu']",
+    fallbackTarget: "[data-tour='toolbar-more'], [data-tour='toolbar-menu']",
   },
   {
     id: "panel-overview",

@@ -1066,3 +1066,51 @@ test("resume: a call that did not get through leaves the step paused and is sent
 	assert.equal(row.status, "done");
 	assert.match(String(row.error), /Resume failed/);
 });
+
+test("named keys: a step chooses one by name; Automatic never does, and a removed one is refused, not replaced", async () => {
+	const { handleActionCall, saveTarget } = await import("../integrations/highlevel-workflows/actions");
+	const { choiceValue, effectiveBackends, parseBackendChoice, payerRows, pickBackends } = await import("../integrations/highlevel-workflows/backends");
+	const { backendChoices } = await import("../integrations/highlevel-workflows/options");
+	const { cleanKeyName } = await import("../integrations/highlevel-workflows/settings");
+	const { workflowKeyRef } = await import("../lib/llm/own-keys/job-tools");
+	const { workflowMachineOf, workflowSaveOf } = await import("../lib/fleet/workflow-stamp");
+	const A = "a1b2c3d4e5";
+	const B = "f6a7b8c9d0";
+	const named = { scope: "location" as const, provider: "huggingface" as const, status: "ok" as const, keyId: A, keyName: "Client A" };
+	const claude = { scope: "company" as const, provider: "anthropic" as const, status: "ok" as const, keyId: B, keyName: "Marketing" };
+	const plain = { scope: "company" as const, provider: "huggingface" as const, status: "ok" as const };
+	const rows = [named, claude, plain];
+
+	assert.deepEqual(effectiveBackends(rows), [plain], "a location's named key does not take the place of the agency's default");
+	assert.deepEqual(backendChoices("run_on", rows).map((c) => [c.label, c.value]), [
+		["Automatic (this location's own, else the agency's)", "auto"],
+		["Client A (this location's Hugging Face Space)", `location:huggingface:${A}`],
+		["The agency's Hugging Face Space", "company:huggingface"],
+	]);
+	assert.deepEqual(backendChoices("ai_keys", rows).map((c) => c.label).slice(1), ["Marketing (the agency's Claude key)"]);
+	assert.equal(backendChoices("ai_keys", payerRows(rows, "location")).length, 1, "the payer rule covers named keys too");
+	assert.deepEqual(parseBackendChoice(choiceValue(named)), { scope: "location", provider: "huggingface", keyId: A });
+	for (const bad of [`location:huggingface:`, `location:huggingface:NOPE`, `location:clore:${A}`, `location:huggingface:${A}:x`]) assert.equal(parseBackendChoice(bad), "invalid", bad);
+
+	const pick = (k: string) => pickBackends(["render"], rows, undefined, { machine: { scope: "location", provider: "huggingface", keyId: k } });
+	assert.deepEqual(pick(A), { picks: [{ kind: "render", provider: "huggingface", scope: "location", keyId: A }] });
+	assert.match((pick(B) as { refusal: string }).refusal, /not connected/);
+	assert.match((pickBackends(["render"], [named], undefined) as { refusal: string }).refusal, /Named keys are used only by a step that chooses one/);
+	assert.match((saveTarget(`location:huggingface:${B}`, rows, "co1", "loc1") as { refusal: string }).refusal, /not connected/);
+	assert.equal(cleanKeyName("  Client   A "), "Client A");
+	assert.equal(cleanKeyName("x".repeat(41)), null);
+	assert.equal(cleanKeyName("  "), null);
+
+	const seen: Array<{ args?: Record<string, unknown> }> = [];
+	const invoke = (async (_u: string, body: { args?: Record<string, unknown> }) => {
+		seen.push(body);
+		return { status: 200, body: { result: { status: "running", jobId: "j" } } };
+	}) as never;
+	const base = { locations, invoke, backends: async () => rows, payer: async () => "agency" as const, supabase: fakeSupabase({}).supabase };
+	await handleActionCall("write_social_copy", call({ videoId: "v1", aiKey: choiceValue(claude), runOn: choiceValue(named), saveTo: choiceValue(named) }), base);
+	assert.deepEqual(workflowKeyRef(seen[0].args, "u-paid"), { scope: "company", id: `co1~${B}`, provider: "anthropic" });
+	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), `wf-hfspace-l-loc1-k${A}`);
+	seen.length = 0;
+	await handleActionCall("render_template", call({ templateId: "t1", runOn: choiceValue(named), saveTo: choiceValue(named) }), base);
+	assert.deepEqual(workflowSaveOf(seen[0].args, "u-paid"), { target: "huggingface", scope: "location", id: `loc1~${A}`, location: "loc1" });
+});

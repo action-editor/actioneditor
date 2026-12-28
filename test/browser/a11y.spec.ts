@@ -30,9 +30,34 @@ const PARTS = [
 	"work-bar",
 	"settings-plugins",
 	"settings-plugins-elsewhere",
+	"settings-keys",
 	"own-ai-keys",
 	"clip-settings",
 ];
+
+/** What GET /api/keys answers for an admin inside HighLevel. */
+const KEYS = {
+	accountAi: {
+		configured: true,
+		providers: [
+			{ id: "anthropic", label: "Claude", keyUrl: "https://example.com", connected: true, hint: "aaaa", status: "ok", lastError: null },
+			{ id: "openai", label: "OpenAI", keyUrl: "https://example.com", connected: true, hint: "bbbb", status: "refused", lastError: "Test refusal" },
+			{ id: "gemini", label: "Gemini", keyUrl: "https://example.com", connected: false, hint: null, status: null, lastError: null },
+		],
+		uses: { director: { provider: "anthropic", model: "claude-test-model" } },
+	},
+	accountCompute: [{ provider: "huggingface", method: "key", hint: "…dddd", account: { name: "acme" }, status: "ok", lastError: null }],
+	sharedWithMe: [{ id: "share-in", provider: "heygen", sharedBy: "Omar Diaz", inUse: true, bucket: false, space: false }, { id: "share-hf", provider: "huggingface", sharedBy: "Omar Diaz", inUse: false, bucket: true, space: true }],
+	highLevel: {
+		backends: [
+			{ scope: "location", provider: "huggingface", keyId: "a1b2c3d4e5", keyName: "Client A", accountName: "acme", hint: "…cccc", status: "ok", message: null, details: { space: "acme/test" }, linked: null, usage: null, updatedAt: "" },
+		],
+		canEditLocation: true,
+		canEditCompany: true,
+		hasAgency: true,
+		remote: null,
+	},
+};
 
 let bundle: SpecBundle;
 let css: string;
@@ -84,6 +109,18 @@ for (const theme of ["light", "dark"] as const) {
 				body: JSON.stringify({ models: [{ id: "claude-test-model", label: "Claude Test" }, { id: "claude-test-small", label: "Claude Test Small" }] }),
 			}),
 		);
+		// Settings → Keys: a working key of the account's, a refused one, and a location's named key.
+		await page.route(`${HARNESS_ORIGIN}/api/keys**`, (route) =>
+			route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(KEYS) }),
+		);
+		// Who the account shares its Claude key with.
+		await page.route(`${HARNESS_ORIGIN}/api/keys/shares**`, (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({ shares: [{ id: "share-out", user_id: "u2", user_name: "Dana Lee", user_email: "dana@example.com", in_use: true, share_bucket: false, share_space: false, uses: 14, created_at: "" }] }),
+			}),
+		);
 		await page.addStyleTag({ content: css });
 		await addSpecBundle(page, bundle);
 		await expect.poll(() => page.evaluate(() => typeof window.__a11y?.mount)).toBe("function");
@@ -107,17 +144,32 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(page.getByRole("log", { name: "Log of Webhook Export" })).toBeVisible();
 		await expect(page.getByRole("switch", { name: "Switch Hello on" })).toBeVisible();
 		await expect(page.locator("[data-plugins-elsewhere]")).toBeVisible();
-		// AI Keys: a working key, a refused one and one not connected, and the working key's models in a select.
+		// Keys: every saved key is a row, a named one by its name with its own buttons, and the one form that adds a key.
+		const keys = page.locator("[data-a11y-part='settings-keys']");
+		await expect(keys.locator("[data-key-row='account-ai:me:anthropic']")).toHaveCount(1);
+		await expect(keys.locator("[data-key-row='account-ai:me:openai']")).toContainText("Test refusal");
+		const named = keys.locator("[data-key-row='workflow:location:huggingface:a1b2c3d4e5']");
+		await expect(named).toContainText("Client A");
+		// By keyboard: the account panel's backdrop covers this harness page.
+		await named.getByRole("button", { name: "Rename" }).press("Enter");
+		await expect(named.locator("form input")).toHaveValue("Client A");
+		await expect(keys.locator("[data-keys-add]")).toHaveCount(1);
+		// A key of one's own, shared; and one another person shared.
+		await keys.locator("[data-key-share='anthropic'] button").press("Enter");
+		await expect(keys.locator("[data-key-share='anthropic'] [data-key-share-person]")).toContainText("used 14 times in the last 30 days");
+		await keys.locator("[data-key-share='huggingface'] button").press("Enter");
+		await expect(keys.getByRole("checkbox", { name: "Also share my bucket" })).toHaveCount(1);
+		await expect(keys.locator("[data-shared-key='huggingface']")).toContainText("saved in Omar Diaz's bucket");
+		await expect(keys.locator("[data-shared-key='heygen']")).toContainText("Shared by Omar Diaz");
+		// A Space comes with a warning first: nothing is chosen until it is accepted.
+		await expect(keys.getByRole("checkbox", { name: "Also share my Space" })).toHaveCount(1);
+		await keys.locator("[data-shared-key='huggingface']").getByRole("button", { name: "Use this key" }).press("Enter");
+		await expect(keys.locator("[data-space-warning]")).toContainText("Omar Diaz could open, change or export any project in your account");
+		// Which model does which work, from the keys above.
 		const ownKeys = page.locator("[data-a11y-part='own-ai-keys']");
-		const onAccount = ownKeys.locator("[data-own-ai-keys-place='account']");
-		await expect(onAccount.locator("[data-own-key-status='connected']")).toHaveCount(1);
-		await expect(onAccount.locator("[data-own-key-status='refused']")).toHaveCount(1);
-		await expect(onAccount.locator("[data-own-key-status='none']")).toHaveCount(1);
-		// Keys kept on this device: a locked vault holding one key, and the choice it answers here.
+		// Keys kept on this device: a locked vault, and the choice its key answers here.
 		const onDevice = ownKeys.locator("[data-own-ai-keys-place='device']");
 		await expect(onDevice.locator("[data-device-vault='locked']")).toHaveCount(1);
-		await expect(onDevice.locator("[data-own-key-status='locked']")).toHaveCount(1);
-		await expect(onDevice.locator("[data-own-key-status='none']")).toHaveCount(2);
 		await expect(ownKeys.locator("[data-own-key-use='clipping'][data-own-key-use-place='device']")).toHaveCount(1);
 		await expect(ownKeys.locator("#own-ai-key-use-director option", { hasText: "Claude Test Small" })).toHaveCount(1);
 		// A countdown's settings: every field named, and the see-through background's opacity slider.

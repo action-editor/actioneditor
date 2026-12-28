@@ -1,8 +1,9 @@
 import { cookies } from "@/src/web/request";
 import { HF_INPUT_PREFIX, HF_STUDIO_FNS, type HfStudioFn, hfStudioInputPrefix, withKeepCopy } from "@/lib/compute/hf-studio";
-import { ensureStudioBucket, HfStudioCallError, type HfStudioConnection, hfStudioConnection, sendStudioCall } from "@/lib/compute/hf-studio-call";
+import { ensureStudioBucket, HfStudioCallError, type HfStudioConnection, hfStudioConnection, hfWorkConnection, sendStudioCall } from "@/lib/compute/hf-studio-call";
 import { listSavedJobs, SavedJobsError, savedFileLink, savedJobDetails, savedJobResults } from "@/lib/compute/hf-saved-jobs";
 import { failHfKeepCopy } from "@/lib/compute/store";
+import { recordSharedKeyUse } from "@/lib/keys/shares";
 import { workflowSpaceToken } from "@/integrations/highlevel-workflows";
 import { WORKFLOW_MACHINE_ARG, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
 import { readSessionCookiePayload, SESSION_COOKIE } from "@/lib/ghl/sso";
@@ -41,6 +42,10 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * from the agency's or location's own worker Space page: inputs, call and cleanup only, and each call
  * goes out with that scope's Hugging Face sign-in (integrations/highlevel-workflows/space.ts), never
  * the person's. Nothing is kept in a bucket; the page puts the result in the person's library.
+ *
+ * A Hugging Face sign-in another person shared with the account, once it uses it, sends the calls
+ * (lib/keys/shares.ts): its GPU minutes. Nothing is saved to or read from its owner's bucket unless the
+ * owner added the bucket to the share; then jobs are saved there and Open a saved job lists it.
  *
  * Signed-in accounts only (a guest's Hugging Face sign-in stays on the device; not wired yet).
  * 409 { code: "not_connected" } when the account has no working Hugging Face connection.
@@ -123,7 +128,9 @@ async function withSignedInputs(userId: string, params: Record<string, unknown>)
 
 /** Open a saved job (account way): list, or one job's details and file addresses. */
 async function savedJobs(userId: string, body: Record<string, unknown>): Promise<Response> {
-	const connection = await hfStudioConnection(userId);
+	// A shared sign-in in use whose owner added their bucket: jobs are saved there. Else the person's own.
+	const working = await hfWorkConnection(userId);
+	const connection = working?.savedBucket ? working : await hfStudioConnection(userId);
 	if (!connection) return refuse(409, "Connect Hugging Face in Settings → My GPU → Connections.", "not_connected");
 	const bucket = connection.savedBucket;
 	if (!bucket) return refuse(409, "No bucket yet: press Make my bucket on the Hugging Face card (Settings → My GPU → Connections).", "no_bucket");
@@ -183,7 +190,8 @@ export async function POST(request: Request) {
 
 	if (op === "keepCopyFailed") {
 		const message = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : "The copy could not be saved to your bucket.";
-		await failHfKeepCopy(getServiceSupabase(), userId, message);
+		// Saving is the owner's switch: a person they share with never turns it off.
+		if (!(await hfWorkConnection(userId))?.shared) await failHfKeepCopy(getServiceSupabase(), userId, message);
 		return Response.json({ ok: true }, { headers: NO_STORE });
 	}
 
@@ -194,7 +202,7 @@ export async function POST(request: Request) {
 	if (!HF_STUDIO_FNS.includes(fn)) return refuse(400, "fn is one of: start, step, stop.");
 	let data = Array.isArray(body?.data) ? (body.data as unknown[]) : [];
 	// A workflow job: the scope's sign-in, and no bucket (the person's library keeps the result).
-	const connection: HfStudioConnection | null = workflow ? { token: workflow.token, bucket: null, savedBucket: null } : await hfStudioConnection(userId);
+	const connection: HfStudioConnection | null = workflow ? { token: workflow.token, bucket: null, savedBucket: null } : await hfWorkConnection(userId);
 	if (!connection) return refuse(409, "Connect Hugging Face in Settings → My GPU → Connections.", "not_connected");
 	if (fn === "start") {
 		const [kind, params] = data;
@@ -224,6 +232,7 @@ export async function POST(request: Request) {
 		if (err instanceof HfStudioCallError) return refuse(err.status, err.message, err.code);
 		throw err;
 	}
+	if (fn === "start" && connection.shared) await recordSharedKeyUse(getServiceSupabase(), userId, "huggingface", "generate", String(data[0]));
 	const keepCopy = fn === "start" ? connection.bucket : null;
 	return Response.json(
 		{ ...sent, ...(keepCopy ? { keepCopy } : {}) },

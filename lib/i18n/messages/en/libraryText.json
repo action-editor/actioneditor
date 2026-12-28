@@ -201,7 +201,7 @@
 	"hfStudio": {
 		"batchShort": "Made {made} of {count} pictures",
 		"keepCopyStopped": "Copies are no longer kept in your Hugging Face bucket",
-		"keepCopyStoppedBody": "This job's copy was not saved, so keeping copies is now off. Turn it on again in Settings → My GPU → Connections."
+		"keepCopyStoppedBody": "This job's copy was not saved, so keeping copies is now off. Turn it on again in Settings → My GPU."
 	},
 	"whereWorkRuns": {
 		"runners": {

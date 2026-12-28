@@ -8,7 +8,7 @@ tab itself: OpenAI answers a page's requests to `/v1/responses` and `/v1/models`
 header (preflights checked 2026-12-01), so the tab sends the same requests the server does.
 
 **Nothing to set up for the provider.** There is no app, platform key or webhook: each person
-brings their own key (Settings → AI keys), on any plan. The install needs only a secret to seal
+brings their own key (Settings → Keys), on any plan. The install needs only a secret to seal
 stored keys with: `CREDENTIALS_KEY` (and `CREDENTIALS_KEY_PREVIOUS` during a rotation). Without it
 the key is derived from `GHL_SHARED_SECRET`; with neither, keys cannot be kept and Settings says so.
 

@@ -84,7 +84,7 @@ function fakeDb(tables: Record<string, Row[]>, opts: { failActivity?: boolean; b
 
 const USER = "u1";
 const BOX = "hfspace-u1";
-const machine = (seenMinAgo: number): Row => ({ instance_id: BOX, provider: "hf_space", status: "ready", enabled: true, last_seen_at: ago(seenMinAgo) });
+const machine = (seenMinAgo: number): Row => ({ instance_id: BOX, provider: "hf_space", dedicated_user_id: USER, status: "ready", enabled: true, last_seen_at: ago(seenMinAgo) });
 const held = (id: string, heldMin: number, extra: Row = {}): Row => ({
 	id,
 	user_id: USER,

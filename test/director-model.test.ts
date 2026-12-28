@@ -533,6 +533,28 @@ test("the account's own key is a Director choice only while the account has one 
 	}
 });
 
+test("the Director's external models: every connected key not already answering, never a refused one", async () => {
+	const { CONNECT_AI, externalModels, parseExternal } = await import("../packages/actioneditor-editor/components/browser-ai/external-models");
+	const g = globalThis as { window?: unknown };
+	g.window = { localStorage: { getItem: () => null, setItem: () => undefined } };
+	const p = (id: string, label: string, status = "ok", connected = true) => ({ id, label, keyUrl: "", connected, hint: "abcd", status, lastError: null });
+	try {
+		setOwnKeysState({
+			configured: true,
+			providers: [p("anthropic", "Claude"), p("openai", "OpenAI"), p("gemini", "Gemini", "refused")],
+			uses: { director: { provider: "anthropic", model: "claude-opus-5-6" } },
+		});
+		assert.deepEqual(externalModels().map((m) => m.value), ["external:account:openai"]);
+		assert.deepEqual(parseExternal("external:account:openai"), { place: "account", provider: "openai" });
+		assert.equal(parseExternal(CONNECT_AI), null);
+		assert.equal(parseExternal("builtin"), null);
+		assert.equal(parseExternal("external:account:nope"), null);
+	} finally {
+		setOwnKeysState(null);
+		delete g.window;
+	}
+});
+
 test("a 3B+ wllama model on the CPU takes the small-memory settings, a small one does not", async () => {
 	const { wllamaCpuNeedsSmallMemory } = await import("../lib/llm/backends/model-catalog");
 	assert.equal(wllamaCpuNeedsSmallMemory("qwen3.5-4b"), true);

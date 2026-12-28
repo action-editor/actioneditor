@@ -1,8 +1,6 @@
 {
 	"accessHub": {
-		"title": "API कुंजियाँ और MCP एक्सेस",
-		"close": "बंद करें",
-		"tabsLabel": "API कुंजियाँ और MCP एक्सेस",
+		"tabsLabel": "AI ऐप जोड़ें",
 		"tabs": {
 			"keys": "API कुंजियाँ",
 			"devices": "डिवाइस"
@@ -17,7 +15,7 @@
 		"daysAgo": "{count} दिन पहले"
 	},
 	"keysPanel": {
-		"title": "API कुंजियाँ और MCP एक्सेस",
+		"title": "AI ऐप जोड़ें",
 		"keyCount": "{count, plural, one {# कुंजी} other {# कुंजियाँ}}",
 		"close": "बंद करें",
 		"copy": "कॉपी करें",

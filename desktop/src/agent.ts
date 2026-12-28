@@ -6,7 +6,7 @@
  * the editor page over the bridge, and the page runs it as its own AI chat
  * would. No program to install beside the app, no browser question, and no
  * server of ours. It is off until the person switches it on in the editor
- * (API Keys & MCP Access).
+ * (Settings → Connect AI apps).
  *
  * "Share with an AI on the web" starts a Cloudflare quick tunnel to the same
  * address for claude.ai, ChatGPT and other apps that cannot reach this

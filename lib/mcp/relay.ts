@@ -1167,7 +1167,8 @@ async function enqueueOnBrowserEditor(
 		// which is woken (lib/fleet/own-cloud.ts), as a transcript or an index is.
 		const own = await holdForOwnCloud(supabase, { userId: opts.userId, tool: opts.tool, args: opts.args ?? {} }).catch(() => null);
 		if (!own || typeof own.args.__instanceId !== "string") return null;
-		const where = own.up ? "your own cloud machine" : "your own cloud machine, which is waking up";
+		const whose = own.borrowed ? "the Space shared with you" : "your own cloud machine";
+		const where = own.up ? whose : `${whose}, which is waking up`;
 		return enqueueForWorker(supabase, { ...opts, args: own.args }, why ? `${where}, because ${why}` : "own-cloud");
 	}
 	const pinned: DispatchOptions = {
@@ -1332,7 +1333,7 @@ async function sessionStartWithoutPage(
 	const own = await holdForOwnCloud(supabase, { userId: opts.userId, tool: opts.tool, args: opts.args ?? {} }).catch(() => null);
 	if (own && typeof own.args.__instanceId === "string") {
 		return {
-			note: `${said}, so this session opens on your own cloud machine${own.up ? "" : ", which is waking up (a few minutes)"}, and its later editor_* calls run there.`,
+			note: `${said}, so this session opens on ${own.borrowed ? "the Space shared with you" : "your own cloud machine"}${own.up ? "" : ", which is waking up (a few minutes)"}, and its later editor_* calls run there.`,
 			host: own.args.__instanceId,
 			args: own.args,
 		};
@@ -1501,8 +1502,8 @@ async function studioOnOwnMachine(
 		if (devices.some((caps) => caps?.headless !== true)) return null;
 	}
 	if (!(await hasOwnCloud(supabase, opts.userId).catch(() => false))) return null;
-	const { hfStudioConnection } = await import("@/lib/compute/hf-studio-call");
-	if (!(await hfStudioConnection(opts.userId).catch(() => null))) return null;
+	const { hfWorkConnection } = await import("@/lib/compute/hf-studio-call");
+	if (!(await hfWorkConnection(opts.userId).catch(() => null))) return null;
 	const { __tabOnly: _tab, ...rest } = args;
 	console.log(`[mcp] ${opts.tool} is sent to the person's Hugging Face from their own cloud machine: no tab of theirs is open`);
 	const generation = OWN_MACHINE_STUDIO_GEN_TOOLS.includes(opts.tool);

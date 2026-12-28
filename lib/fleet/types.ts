@@ -114,6 +114,8 @@ export interface MachineView {
 	drainTiming?: DrainTiming | null;
 	/** Internal users.id when this box is a Dedicated AI Machine. */
 	dedicatedUserId?: string | null;
+	/** A Hugging Face Space: the people its owner shares it with now (lib/fleet/shared-space.ts). */
+	sharedWith?: readonly string[];
 	dedicatedAt?: number | null;
 	providerServerId?: string | null;
 	providerOrderId?: string | null;

@@ -25,7 +25,7 @@
 		"titleAgain": "Connect your {provider} key again",
 		"body": "Add your {provider} API key in Keys. The key is kept encrypted on your account and is used only for work you start. What {provider} makes is billed by {provider} on your own account.",
 		"openKeys": "Open Keys",
-		"whereKeys": "Open Keys from the toolbar and choose AI accounts.",
+		"whereKeys": "Open Settings → Keys to add it.",
 		"newHere": "New to {provider}? Create an account",
 		"referralNote": "This is a referral link. We may be paid if you sign up through it."
 	},

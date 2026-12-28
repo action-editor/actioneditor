@@ -30,16 +30,16 @@
 		}
 	},
 	"api-keys": {
-		"label": "Clés API et MCP",
+		"label": "Connecter des applis IA",
 		"steps": {
 			"welcome": {
-				"title": "Clés API et accès MCP",
+				"title": "Connecter des applis IA",
 				"description": "Les clés API personnelles permettent à un client MCP distant (Claude Desktop, Cursor, ChatGPT) de se connecter à votre compte."
 			},
 			"open-api-keys": {
-				"title": "Ouvrir Clés API",
-				"description": "Cliquez sur le bouton Clés API dans la barre d’outils.",
-				"actionLabel": "Ouvrir Clés API"
+				"title": "Ouvrir Connecter des applis IA",
+				"description": "C’est un onglet des Paramètres. Appuyez sur Ouvrir Paramètres et nous irons là-bas.",
+				"actionLabel": "Ouvrir Paramètres"
 			},
 			"panel-overview": {
 				"title": "Connecter un client MCP",
@@ -200,8 +200,8 @@
 				"description": "La génération s’exécute dans le navigateur. Lancez une tâche sur un appareil et suivez-la depuis un autre. Le panneau Appareils montre tous les endroits où vous êtes connecté."
 			},
 			"open-devices": {
-				"title": "Ouvrir Clés API et accès MCP",
-				"description": "Appareils est un onglet de Clés API et accès MCP. Appuyez sur Ouvrir Appareils et nous irons là-bas.",
+				"title": "Ouvrir Connecter des applis IA",
+				"description": "Appareils se trouve dans Paramètres → Connecter des applis IA. Appuyez sur Ouvrir Appareils et nous irons là-bas.",
 				"actionLabel": "Ouvrir Appareils"
 			},
 			"panel-overview": {
@@ -453,12 +453,12 @@
 				"description": "Connectez HighLevel ici, puis parcourez et importez des médias dans le kit du pipeline."
 			},
 			"api-keys-hint": {
-				"title": "Accès développeur et MCP",
-				"description": "Le panneau Clés API de la barre d’outils délivre des clés personnelles pour qu’un client MCP distant puisse piloter votre espace de travail."
+				"title": "Connecter des applis IA",
+				"description": "Paramètres → Connecter des applis IA fournit des clés personnelles pour qu’un client MCP distant pilote votre espace de travail."
 			},
 			"complete": {
 				"title": "Tout est prêt !",
-				"description": "Les comptes sociaux dans la barre d’outils, le stockage dans Sources, l’accès développeur via Clés API."
+				"description": "Comptes sociaux dans la barre d’outils, stockage dans Sources, applis IA dans Paramètres."
 			}
 		}
 	},
@@ -946,7 +946,7 @@
 			},
 			"toolbar": {
 				"title": "Barre d’outils",
-				"description": "La barre du haut contient Recherche, Monétisation, Générer, Comptes sociaux et Clés API et accès MCP. Les Modèles d’IA se trouvent dans Paramètres. Nous allons ouvrir ceux que vous utiliserez en premier.",
+				"description": "La barre du haut contient Recherche, Monétisation, Générer et Comptes sociaux. Modèles d’IA, Clés et Connecter des applis IA se trouvent dans Paramètres. Nous allons ouvrir ceux que vous utiliserez en premier.",
 				"artifact": {
 					"description": "La barre du haut contient Recherche, Monétisation, Générer et Comptes sociaux. Les Paramètres sont dans Plus. Nous ouvrirons d’abord ceux que vous utiliserez."
 				}
@@ -1002,7 +1002,7 @@
 				}
 			},
 			"mcp-button": {
-				"title": "Clés API et MCP",
+				"title": "Connecter des applis IA",
 				"description": "C’est ainsi que vous laissez ChatGPT, Claude, Gemini ou Cursor piloter le studio. Nous allons l’ouvrir pour que vous puissiez créer une clé et accéder à la page de connecteur de chaque client."
 			},
 			"mcp-create": {
@@ -1032,7 +1032,7 @@
 			},
 			"help-panel": {
 				"title": "Visites guidées pas à pas",
-				"description": "Chaque fois que vous voulez une visite guidée d’une fonction, ouvrez ce bouton d’aide (en bas à droite). Il liste toutes les visites — Pipelines, Pistes, Générer une image, Clés API et MCP, et plus encore — et vous pouvez rejouer chacune à tout moment. Appuyez sur ? pour les raccourcis clavier, pas pour ce panneau.",
+				"description": "Chaque fois que vous voulez une visite guidée d’une fonction, ouvrez ce bouton d’aide (en bas à droite). Il liste toutes les visites — Pipelines, Pistes, Générer une image, Connecter des applis IA, et plus encore — et vous pouvez rejouer chacune à tout moment. Appuyez sur ? pour les raccourcis clavier, pas pour ce panneau.",
 				"artifact": {
 					"description": "Chaque fois que vous voulez une visite guidée d’une fonction, ouvrez ce bouton d’aide (en bas à droite). Il liste toutes les visites — Pipelines, Pistes, Sous-titres, Exporter, et plus encore — et vous pouvez rejouer chacune à tout moment. Appuyez sur ? pour les raccourcis clavier, pas pour ce panneau."
 				}

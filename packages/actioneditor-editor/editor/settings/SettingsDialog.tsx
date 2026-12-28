@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from "react";
-import { Settings, Key, Brain, CreditCard, Cpu, HardDrive, Puzzle, Cloud, Link2, HandCoins, FileText, Package } from "lucide-react";
+import { Settings, Bot, Key, Brain, CreditCard, Cpu, HardDrive, Puzzle, Cloud, Link2, HandCoins, FileText, Package } from "lucide-react";
 import { useTranslations } from "use-intl";
 import {
   Dialog,
@@ -12,6 +12,8 @@ import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { useSettingsStore, type SettingsTab } from "../../stores/settings-store";
 import { GeneralPanel } from "./GeneralPanel";
 import { OwnAiKeysPanel } from "./OwnAiKeysPanel";
+import { AiAppsPanel } from "./AiAppsPanel";
+import { AiAccountKeys } from "./AiAccountKeys";
 import { KeysPanel } from "./KeysPanel";
 import { useUIStore } from "../../stores/ui-store";
 import { AiModelsSettings } from "../AiModelsPanel";
@@ -71,13 +73,17 @@ const TABS = [
   { id: "api-keys", label: "apiKeys", icon: Key,
     render: ({ guest }) => (
       <div className="space-y-6">
-        {/* Every key, grouped by where it is kept; below it, which AI model does which work. */}
+        {/* Every key, grouped by where it is kept; then HeyGen and the like; then this browser's vault and which key does which work. */}
         <KeysPanel guest={guest} />
+        <div className="h-px bg-border" />
+        <AiAccountKeys />
         <div className="h-px bg-border" />
         <OwnAiKeysPanel />
       </div>
     ),
   },
+  // API keys, tool servers and devices: how an AI app gets into this account.
+  { id: "ai-apps", label: "aiApps", icon: Bot, render: () => <AiAppsPanel /> },
   { id: "gpu-machine", label: "gpuMachine", icon: Cpu,
     render: () => (
       <>
@@ -141,8 +147,8 @@ export const SettingsDialog: React.FC = () => {
   // a caller that still opens it lands on General. The AI Keys tab ("api-keys")
   // holds a person's own Claude, OpenAI and Gemini keys (OwnAiKeysPanel): the
   // ones kept on the account, and the ones kept only in this browser behind a
-  // master password. Account keys for MCP live in the toolbar's API Keys and
-  // MCP Access.
+  // master password. Keys that let an AI app into this account are on the
+  // Connect AI apps tab (AiAppsPanel).
   useEffect(() => {
     if (storedTab === "experience") {
       openSettings("general");

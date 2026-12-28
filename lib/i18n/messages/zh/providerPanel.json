@@ -25,7 +25,7 @@
 		"titleAgain": "重新连接你的 {provider} 密钥",
 		"body": "请在“密钥”中添加你的 {provider} API 密钥。密钥会加密保存在你的账户中，只用于你发起的任务。{provider} 生成的内容由 {provider} 在你自己的账户上计费。",
 		"openKeys": "打开密钥",
-		"whereKeys": "从工具栏打开“密钥”，然后选择“AI 账户”。",
+		"whereKeys": "打开 设置 → 密钥 进行添加。",
 		"newHere": "还没有 {provider} 账户？创建一个",
 		"referralNote": "这是推荐链接。如果你通过它注册，我们可能会获得报酬。"
 	},

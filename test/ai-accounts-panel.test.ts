@@ -180,8 +180,9 @@ test("the panel is fetch-only, sends the key once, and is mounted wherever the K
 	assert.match(panel, /openExternalUrl\(keysUrl\)/);
 	assert.match(panel, /await askConfirm\(t\("removeConfirm"/);
 
-	const hub = read("packages/actioneditor-editor/editor/AccessHubPanel.tsx");
-	assert.match(hub, /id: "ai-accounts", label: tAi\("tab"\)/);
-	assert.match(hub, /<AiAccountsPanel onBrowse=\{onBrowseAiAccount\} \/>/);
+	// One place in the editor: Settings → Keys, not Connect AI apps.
+	assert.match(read("packages/actioneditor-editor/editor/settings/SettingsDialog.tsx"), /<KeysPanel guest=\{guest\} \/>[\s\S]*?<AiAccountKeys \/>/);
+	assert.match(read("packages/actioneditor-editor/editor/settings/AiAccountKeys.tsx"), /<AiAccountsPanel\b/);
+	assert.doesNotMatch(read("packages/actioneditor-editor/editor/settings/AiAppsPanel.tsx"), /AiAccountsPanel/);
 	assert.match(read("app/(embeds)/ext/settings/page.tsx"), /<AiAccountsPanel hideIntro \/>/);
 });

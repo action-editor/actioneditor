@@ -201,7 +201,7 @@
 	"hfStudio": {
 		"batchShort": "{made} images créées sur {count}",
 		"keepCopyStopped": "Les copies ne sont plus gardées dans votre bucket Hugging Face",
-		"keepCopyStoppedBody": "La copie de cette tâche n'a pas été enregistrée, l'option est donc désactivée. Réactivez-la dans Réglages → Mon GPU → Connexions."
+		"keepCopyStoppedBody": "La copie de cette tâche n'a pas été enregistrée, l'option est donc désactivée. Réactivez-la dans Réglages → Mon GPU."
 	},
 	"whereWorkRuns": {
 		"runners": {

@@ -289,7 +289,7 @@ The parts this editor has (the list is `HIDEABLE_BUILTIN_PART_IDS` in `packages/
 |---|---|
 | `panel.` | `training`, `community`, `livestream`, `pipeline`, `inspector`, `keyframes`, `history`, `audioMixer`, `review` |
 | `rail.` | `training`, `community`, `pipelines`, `livestream` |
-| `settings.` | `general`, `storage`, `connections`, `plan`, `earnings`, `my-page`, `ai-models`, `api-keys`, `gpu-machine`, `local-ai`, `preset-packs` |
+| `settings.` | `general`, `storage`, `connections`, `plan`, `earnings`, `my-page`, `ai-models`, `api-keys`, `ai-apps`, `gpu-machine`, `local-ai`, `preset-packs` |
 
 Hiding a rail section also hides that section's panel and pages. A hidden panel's toolbar button goes with it, and on a phone its row in the menu and its sheet. `settings.plugins` and the plugin's own panel can never be hidden.
 

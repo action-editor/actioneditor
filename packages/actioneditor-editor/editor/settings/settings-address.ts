@@ -12,6 +12,7 @@ const BY_ADDRESS: Record<string, SettingsTab> = {
   plan: "plan",
   "ai-models": "ai-models",
   "api-keys": "api-keys",
+  "ai-apps": "ai-apps",
   "gpu-machine": "gpu-machine",
   "local-ai": "local-ai",
   "preset-packs": "preset-packs",

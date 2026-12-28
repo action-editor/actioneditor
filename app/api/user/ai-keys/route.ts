@@ -4,7 +4,7 @@ import { ownKeyRouteUser } from "@/lib/llm/own-keys/session";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
- * The account's own AI keys (Settings → AI keys), lib/llm/own-keys.
+ * The account's own AI keys (Settings → Keys), lib/llm/own-keys.
  *
  * GET                     → OwnKeysState (never a key: its last four characters only)
  * PUT    { provider, key } → { state }   the key is checked with the provider before it is kept

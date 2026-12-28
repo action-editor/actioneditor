@@ -155,6 +155,7 @@ export const SETTINGS_TAB_IDS = [
 	"my-page",
 	"ai-models",
 	"api-keys",
+	"ai-apps",
 	"gpu-machine",
 	"local-ai",
 	"preset-packs",

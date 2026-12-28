@@ -28,7 +28,7 @@ import { forgetRefusedParts } from "../lib/llm/own-keys/provider";
 type Row = Record<string, unknown>;
 
 class FakeDb {
-	tables: Record<string, Row[]> = { user_llm_keys: [], user_llm_key_uses: [], provider_usage: [] };
+	tables: Record<string, Row[]> = { user_llm_keys: [], user_llm_key_uses: [], provider_usage: [], user_key_shares: [], users: [] };
 	/** Every column list asked for, by table. */
 	selects: { table: string; columns: string }[] = [];
 	/** Tables whose writes fail. */
@@ -40,7 +40,8 @@ class FakeDb {
 		type Op = { kind: "select" | "insert" | "upsert" | "update" | "delete"; value?: Row; conflict?: string[]; columns?: string };
 		const op: Op = { kind: "select" };
 		const filters: [string, unknown][] = [];
-		const matches = (row: Row) => filters.every(([column, value]) => row[column] === value);
+		const lists: [string, unknown[]][] = [];
+		const matches = (row: Row) => filters.every(([column, value]) => row[column] === value) && lists.every(([column, values]) => values.includes(row[column]));
 		const pick = (row: Row): Row => {
 			const columns = (op.columns ?? "*").split(",").map((c) => c.trim());
 			if (columns.includes("*")) return { ...row };
@@ -90,6 +91,10 @@ class FakeDb {
 			},
 			eq(column: string, value: unknown) {
 				filters.push([column, value]);
+				return query;
+			},
+			in(column: string, values: unknown[]) {
+				lists.push([column, values]);
 				return query;
 			},
 			async maybeSingle() {

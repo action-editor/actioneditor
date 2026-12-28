@@ -10,6 +10,7 @@ import {
 	saveHuggingFaceOAuth,
 	setComputeCap,
 	setHfKeepCopy,
+	workingHuggingFace,
 } from "@/lib/compute/store";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { huggingFaceClientId } from "@/lib/site/manifest";
@@ -20,7 +21,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * A person's compute connections kept on their account:
  * Settings → Connections. lib/compute/store.ts.
  *
- * GET    → { providers: [{ id, label, methods, keyFields, keyPage, connection | null }], huggingFaceClientId, canKeep }
+ * GET    → { providers: [{ id, label, methods, keyFields, keyPage, connection | null, shared? }], huggingFaceClientId, canKeep }
+ *        (shared: { status } when Hugging Face jobs run on a sign-in shared with the account)
  * PUT    { provider, secrets: { <field>: "…" } }                     → { connection }  (a pasted key; asked of the provider first)
  * PUT    { provider: "huggingface", oauth: { access_token, … }, keepCopy? } → { connection }  (tokens from the tab's PKCE sign-in;
  *        keepCopy: true then turns on "Keep a copy in my bucket"; its failure comes back as
@@ -50,7 +52,9 @@ export async function GET() {
 	if (!userId) return refuse(401, "Unauthorized");
 	try {
 		await refreshSiteSettings();
-		const connections = await listComputeConnections(getServiceSupabase(), userId);
+		const supabase = getServiceSupabase();
+		const connections = await listComputeConnections(supabase, userId);
+		const hf = await workingHuggingFace(supabase, userId);
 		const providers = COMPUTE_PROVIDERS.map((id) => {
 			const info = COMPUTE_PROVIDER_INFO[id];
 			return {
@@ -61,6 +65,7 @@ export async function GET() {
 				keyPage: info.keyPage,
 				checkable: info.checkable,
 				connection: connections.find((c) => c.provider === id) ?? null,
+				...(id === "huggingface" && hf && hf.ownerId !== userId ? { shared: { status: hf.status } } : {}),
 			};
 		});
 		return Response.json({ providers, huggingFaceClientId: huggingFaceClientId(), canKeep: computeConnectionsAvailable() }, { headers: NO_STORE });

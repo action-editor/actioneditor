@@ -1,6 +1,6 @@
 {
-	"title": "你自己的 AI 密钥",
-	"intro": "添加你自己的 Claude、OpenAI 或 Gemini 密钥，然后选择哪些工作可以使用它。密钥可以保存在你的账户里，也可以只保存在这台设备上。保存后，本页只显示它的最后四个字符。",
+	"title": "哪些工作使用你的 AI 密钥",
+	"intro": "选择由哪个 Claude、OpenAI 或 Gemini 密钥来完成每类工作，并管理保护此浏览器中密钥的密码。密钥在上方的列表中添加。",
 	"introGuest": "添加你自己的 Claude、OpenAI 或 Gemini 密钥，然后选择哪些工作可以使用它。作为访客，你的密钥只保存在这台设备上，并由主密码保护。它绝不会发送给我们。",
 	"loading": "正在加载你的密钥…",
 	"notConfigured": "本站目前无法保存 AI 密钥，因此这里不能添加。工作仍在 Built In AI 或此设备上运行。",
@@ -10,10 +10,6 @@
 		"title": "也把密钥保存到账户",
 		"body": "有了免费账户，密钥也可以保存在账户里。这样它在你登录的每台设备上都能用，排队的工作也能用。",
 		"need": "无论如何，这台设备上的密钥都会继续可用。"
-	},
-	"account": {
-		"title": "保存在账户",
-		"intro": "加密保存在我们的服务器上，由服务器替你向提供商请求。在你登录的每台设备上都能用，排队的工作也能用。每个密钥在保存前都会向提供商核实。"
 	},
 	"device": {
 		"title": "保存在这台设备",
@@ -34,41 +30,8 @@
 		"resetDone": "这台设备上的密钥和主密码已删除。你可以设置新密码并重新添加密钥。"
 	},
 	"keys": {
-		"connected": "已连接",
-		"connectedHint": "已连接 · 末尾为 {hint}",
-		"notConnected": "未连接",
-		"refused": "提供商拒绝了这个密钥",
-		"refusedHint": "提供商拒绝了这个密钥 · 末尾为 {hint}",
-		"refusedAsk": "请粘贴一个新密钥。在此之前，使用这个密钥的工作按默认方式运行。",
-		"replace": "更换",
-		"replaceProvider": "更换 {provider} 密钥",
 		"remove": "移除",
-		"removeProvider": "移除 {provider} 密钥",
-		"removeConfirm": "移除 {provider} 密钥？使用它的工作会恢复为默认方式。",
-		"removeYes": "移除密钥",
-		"removing": "正在移除…",
-		"removed": "密钥已移除。",
-		"cancel": "取消",
-		"keyLabel": "{provider} 密钥",
-		"newKeyLabel": "新的 {provider} 密钥",
-		"placeholder": "粘贴你的密钥",
-		"save": "保存",
-		"checking": "正在验证…",
-		"saved": "密钥已保存。提供商已接受。",
-		"getKey": "获取 {provider} 密钥",
-		"newTab": "（在新标签页中打开）",
-		"savedDevice": "密钥已保存在这台设备上。提供商已接受。",
-		"notOnDevice": "这台设备上没有密钥",
-		"deviceConnected": "已保存在这台设备",
-		"deviceHint": "已保存在这台设备 · 末尾 {hint}",
-		"deviceLocked": "已保存在这台设备 · 已锁定",
-		"deviceLockedHint": "已保存在这台设备 · 已锁定 · 末尾 {hint}",
-		"replaceDeviceProvider": "替换这台设备上的 {provider} 密钥",
-		"removeDeviceProvider": "从这台设备删除 {provider} 密钥",
-		"removeDeviceConfirm": "要从这台设备删除 {provider} 密钥吗？在这里使用它的工作会改用账户密钥或默认方式。",
-		"deviceKeyLabel": "这台设备的 {provider} 密钥",
-		"newDeviceKeyLabel": "这台设备的新 {provider} 密钥",
-		"saveDevice": "保存在这台设备"
+		"removed": "密钥已移除。"
 	},
 	"uses": {
 		"title": "哪些工作可以使用你的密钥",

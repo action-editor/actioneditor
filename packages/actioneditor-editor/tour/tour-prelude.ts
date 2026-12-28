@@ -1,3 +1,4 @@
+import { useSettingsStore } from "../stores/settings-store";
 import { requestRailSection } from "@/lib/rail/sections";
 import { EXPORT_DIALOG_EVENT } from "../editor/export-request";
 import { useProjectStore } from "../stores/project-store";
@@ -137,7 +138,6 @@ export function closeExportWindow() {
 }
 
 const TOOLBAR_PANEL_CLOSES = [
-  "api-keys-close",
   "social-close",
   "campaigns-close",
   "generate-hub-close",
@@ -152,8 +152,9 @@ function panelVisible(tour: string): boolean {
   return el.getClientRects().length > 0;
 }
 
-/** Close any toolbar dialog the welcome tour may have opened. */
+/** Close any toolbar dialog, and Settings, that a tour may have opened. */
 export function closeToolbarPanels() {
+  useSettingsStore.getState().closeSettings();
   for (const id of TOOLBAR_PANEL_CLOSES) clickAnchor(id);
 }
 
@@ -172,18 +173,15 @@ export function ensureToolbarPanelOpen(toolbarTour: string, panelTour: string) {
   requestAnimationFrame(() => clickAnchor(toolbarTour));
 }
 
-/** Open API Keys & MCP Access on a tab: the window reopens on the last one used. */
+/** Open Settings → Connect AI apps on one of its tabs. */
 function ensureAccessTab(tab: "keys" | "devices", panelTour: string) {
   if (panelVisible(panelTour)) return;
   closeToolbarPanels();
-  if (!document.querySelector("[data-tour='toolbar-api-keys']")) {
-    clickAnchor("toolbar-menu");
-  }
-  clickAnchor("toolbar-api-keys");
+  useSettingsStore.getState().openSettings("ai-apps");
   whenPresent(`[data-tour='access-tab-${tab}']`, (el) => el.click());
 }
 
-/** Open API Keys & MCP Access on its keys tab. */
+/** Open Connect AI apps on its keys tab. */
 export function ensureApiKeysOpen() {
   ensureAccessTab("keys", "api-keys-panel");
 }
@@ -213,7 +211,7 @@ export function ensureMonetizationTab(tab: "clipping" | "affiliate" | "products"
   requestAnimationFrame(() => clickAnchor(`monetization-tab-${tab}`));
 }
 
-/** Open API Keys & MCP Access, then the Devices tab. */
+/** Open Connect AI apps, then the Devices tab. */
 export function ensureDevicesTab() {
   ensureAccessTab("devices", "devices-panel");
 }

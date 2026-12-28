@@ -84,6 +84,8 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	update(payload: Row) { this.op = "update"; this.payload = payload; return this; }
 	delete() { this.op = "delete"; return this; }
 	eq(col: string, value: unknown) { this.filters.push((r) => cell(r, col) === value); return this; }
+	/** Case-insensitive, with the pattern's own % and _ escapes taken as written: whole-value matches only. */
+	ilike(col: string, value: string) { this.filters.push((r) => r[col] != null && String(r[col]).toLowerCase() === value.replace(/\\([%_\\])/g, "$1").toLowerCase()); return this; }
 	neq(col: string, value: unknown) { this.filters.push((r) => r[col] !== value); return this; }
 	in(col: string, values: unknown[]) { this.filters.push((r) => values.includes(r[col])); return this; }
 	lt(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) < 0); return this; }
@@ -92,7 +94,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	is(col: string, value: null) { this.filters.push((r) => (r[col] ?? null) === value); return this; }
 	not(col: string, op: string, value: null) {
 		if (op !== "is" || value !== null) throw new Error(`fake-tables: unsupported not("${col}", "${op}")`);
-		this.filters.push((r) => r[col] != null);
+		this.filters.push((r) => cell(r, col) != null);
 		return this;
 	}
 	contains(col: string, part: Row) {

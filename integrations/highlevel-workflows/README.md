@@ -79,8 +79,8 @@ Three optional fields on a step in HighLevel's builder say whose connection it u
 
 | Field | Key | Options source (`options.ts`) | Values |
 |---|---|---|---|
-| AI key | `aiKey` | `ai_keys` | `auto`, `location:<provider>`, `company:<provider>` |
-| Where it runs | `runOn` | `run_on` | `auto`, `location:<provider>`, `company:<provider>` |
+| AI key | `aiKey` | `ai_keys` | `auto`, `location:<provider>`, `company:<provider>`, or a named key as `<scope>:<provider>:<key id>` |
+| Where it runs | `runOn` | `run_on` | `auto`, `location:<provider>`, `company:<provider>`, or a named key as `<scope>:<provider>:<key id>` |
 | Where to save | `saveTo` | `save_to` | `highlevel`, `location:huggingface`, `company:huggingface` |
 
 Left empty (or `auto`), a step uses the location's own connection when it has one, else the

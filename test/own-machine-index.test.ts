@@ -209,7 +209,7 @@ test("a held studio 3D job is seated on its owner's machine only when handed the
 	const fn = relay.slice(relay.indexOf("async function studioOnOwnMachine"), relay.indexOf("async function ownMachineAsk"));
 	assert.match(fn, /const held = args\.__tabOnly === true && args\[RUN_ON_ARG\] === "hf";/);
 	assert.match(fn, /if \(devices\.some\(\(caps\) => caps\?\.headless !== true\)\) return null;/);
-	assert.match(fn, /hfStudioConnection\(opts\.userId\)/);
+	assert.match(fn, /hfWorkConnection\(opts\.userId\)/);
 	assert.match(fn, /const \{ __tabOnly: _tab, \.\.\.rest \} = args;/);
 });
 

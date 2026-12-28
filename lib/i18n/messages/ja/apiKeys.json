@@ -1,8 +1,6 @@
 {
 	"accessHub": {
-		"title": "APIキーとMCPアクセス",
-		"close": "閉じる",
-		"tabsLabel": "APIキーとMCPアクセス",
+		"tabsLabel": "AI アプリを接続",
 		"tabs": {
 			"keys": "APIキー",
 			"devices": "デバイス"
@@ -17,7 +15,7 @@
 		"daysAgo": "{count}日前"
 	},
 	"keysPanel": {
-		"title": "APIキーとMCPアクセス",
+		"title": "AI アプリを接続",
 		"keyCount": "{count, plural, other {#個のキー}}",
 		"close": "閉じる",
 		"copy": "コピー",

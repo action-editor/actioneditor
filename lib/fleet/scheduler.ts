@@ -42,7 +42,7 @@ import type {
 } from "./types";
 import { OCCUPANCY_LEASE_MS, PRESENCE_WINDOW_MS } from "./types";
 import { OWN_GPU_PROVIDER, ownGpuTakes, ownGpuTakesComfy, ownGpuTakesCompare, ownMachineTakes } from "./own-gpu";
-import { isUserOwnedMachine, machineMayServeUser, workflowHereFor } from "./machine-owner";
+import { isUserOwnedMachine, machineMayServeUser, machineOwnedOrShared, workflowHereFor } from "./machine-owner";
 import { isOwnMachineCardsJob } from "./own-machine-index";
 import { isOwnMachineLanguageJob } from "./own-machine-language";
 import { isOwnMachineStudioJob } from "./own-machine-studio";
@@ -647,21 +647,20 @@ export const EDITOR_TRANSCRIBE_GRACE_MS = 45_000;
  */
 function ownLightTakesTranscript(
 	machine: Pick<MachineView, "imageTag" | "features"> &
-		Partial<Pick<MachineView, "imageFamily" | "llmTier" | "instanceId" | "provider" | "dedicatedUserId">>,
+		Partial<Pick<MachineView, "imageFamily" | "llmTier" | "instanceId" | "provider" | "dedicatedUserId" | "sharedWith">>,
 	job: Partial<Pick<PendingJob, "userId" | "args">>,
 ): boolean {
 	if (!isLightEditor(machine)) return false;
 	if (workflowHereFor({ instanceId: machine.instanceId ?? "" }, job.args, job.userId)) return true;
 	return (
 		isUserOwnedMachine({ instanceId: machine.instanceId ?? "", provider: machine.provider ?? null }) &&
-		!!machine.dedicatedUserId &&
-		machine.dedicatedUserId === job.userId
+		machineOwnedOrShared({ provider: machine.provider ?? null, dedicatedUserId: machine.dedicatedUserId, sharedWith: machine.sharedWith }, job.userId)
 	);
 }
 
 function editorTakesTranscript(
 	machine: Pick<MachineView, "imageTag" | "features"> &
-		Partial<Pick<MachineView, "imageFamily" | "llmTier" | "instanceId" | "provider" | "dedicatedUserId">>,
+		Partial<Pick<MachineView, "imageFamily" | "llmTier" | "instanceId" | "provider" | "dedicatedUserId" | "sharedWith">>,
 	job: Pick<PendingJob, "createdAt"> & Partial<Pick<PendingJob, "userId" | "args">>,
 	machines: MachineView[],
 	now: number,
@@ -707,7 +706,7 @@ function socialCopyRunnableOnMachine(
  *   machine of that scope its `__workflowMachine` stamp names (never one of this
  *   site's boxes, never the linked person's own machine; with no such stamp, nowhere);
  * - a person's job their own key answers (`ownKeyAnswers`), only on a machine
- *   that person owns (their Space, RunPod pod or Modal app). Our boxes keep
+ *   that person owns (their Space, RunPod pod or Modal app) or a Space shared with them. Our boxes keep
  *   needing the 9B for these, and nobody else's machine ever sees the job.
  */
 function keyedPageLanguageJob(job: Pick<PendingJob, "tool" | "args" | "userId" | "ownKeyAnswers">, machine: MachineView): boolean {
@@ -715,7 +714,7 @@ function keyedPageLanguageJob(job: Pick<PendingJob, "tool" | "args" | "userId" |
 	if (hasWorkflowKeyArg(job.args)) return workflowHereFor(machine, job.args, job.userId);
 	// Or one sent there to answer with the page's own model (own-machine-language.ts).
 	const ownModel = isOwnMachineLanguageJob(job.tool, job.args) && pinnedInstanceId(job.args) === machine.instanceId;
-	return (job.ownKeyAnswers === true || ownModel) && isUserOwnedMachine(machine) && !!machine.dedicatedUserId && machine.dedicatedUserId === job.userId;
+	return (job.ownKeyAnswers === true || ownModel) && isUserOwnedMachine(machine) && machineOwnedOrShared(machine, job.userId);
 }
 
 /** Language jobs. No box runs Qwen 3.8 27B, whatever its capability row says. */
@@ -883,7 +882,8 @@ function jobsAllowedOnMachine(
 	const held = ownersHeldToDedicated(machines, now);
 	return jobs.filter((j) => {
 		const pin = pinnedInstanceId(j.args);
-		// A user-owned machine only ever its owner's jobs, pinned or not; an
+		// A user-owned machine only ever its owner's jobs, pinned or not (a Space
+		// also those held for it of people it is shared with); an
 		// operator box dedicated to someone, theirs and jobs pinned to it
 		// (lib/fleet/machine-owner.ts).
 		// A HighLevel workflow's job goes to its scope's machine only (lib/fleet/workflow-stamp.ts).

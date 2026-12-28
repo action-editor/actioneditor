@@ -5,7 +5,9 @@
  * The rules, all kept here and not by convention:
  *
  *  - One owner. Every read and write is by `(user_id, provider)`. There is no team, pipeline or
- *    pool lookup, and `storage_pool_owner_id` is never consulted. Each person connects their own.
+ *    pool lookup, and `storage_pool_owner_id` is never consulted. The one other key that answers
+ *    a person's work is one its owner shared with them and they chose to use (lib/keys/shares.ts):
+ *    `keyOwnerFor` names whose row that is, asked again for every call.
  *  - `userId` comes from the signed-in session (the routes) or, for background work, from the
  *    job row's `user_id`. Never from a request body, a pipeline row or a project owner.
  *  - The same key may be saved on two accounts. Each is its own row, sealed for that account;
@@ -19,6 +21,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CredentialsUnreadable, canSeal, open, seal, sealedWithCurrentKey } from "@/lib/credentials/seal";
+import { keyOwnerFor, peopleNames, sharedKeysInUse, stopUsingSharedKey } from "@/lib/keys/shares";
 import { type OwnKeyProvider, OwnKeyProviderError, vendorLine } from "./provider";
 import { OWN_KEY_PROVIDERS, ownKeyProvider } from "./providers";
 import {
@@ -156,6 +159,21 @@ async function credentialRow(db: SupabaseClient, userId: string, provider: OwnKe
 	return (data as CredentialRow | null) ?? null;
 }
 
+type SharedRow = { row: Omit<CredentialRow, "ciphertext">; name: string };
+
+/** The shared AI keys this account chose to use, by provider, with their owner's name and state. */
+async function sharedRows(db: SupabaseClient, userId: string): Promise<Map<string, SharedRow>> {
+	const out = new Map<string, SharedRow>();
+	const inUse = (await sharedKeysInUse(db, [userId])).filter((s) => isOwnKeyProviderId(s.provider));
+	if (inUse.length === 0) return out;
+	const names = await peopleNames(db, inUse.map((s) => s.ownerId));
+	for (const s of inUse) {
+		const row = (await publicRows(db, s.ownerId)).find((r) => r.provider === s.provider);
+		if (row) out.set(s.provider, { row, name: names.get(s.ownerId) ?? "" });
+	}
+	return out;
+}
+
 /**
  * What the account has, as a page may see it: every provider with whether a key is connected
  * and its last four characters, and the uses. A use whose provider has no key is shown as unset.
@@ -163,19 +181,25 @@ async function credentialRow(db: SupabaseClient, userId: string, provider: OwnKe
 export async function readOwnKeysState(db: SupabaseClient, userId: string): Promise<OwnKeysState> {
 	const configured = canSeal();
 	const rows = configured ? await publicRows(db, userId) : [];
-	const byProvider = new Map(rows.map((row) => [row.provider, row]));
+	const own = new Map(rows.map((row) => [row.provider, row]));
+	const shared = configured ? await sharedRows(db, userId) : new Map<string, SharedRow>();
 	const providers = OWN_KEY_PROVIDERS.map((provider) => {
-		const row = byProvider.get(provider.id);
+		const mine = own.get(provider.id);
+		const theirs = shared.get(provider.id);
+		const row = theirs?.row ?? mine;
 		return {
 			id: provider.id,
 			label: provider.label,
 			keyUrl: provider.keyUrl,
 			connected: Boolean(row),
-			hint: row?.hint ?? null,
+			// The account's own key's, never a shared one's.
+			hint: mine?.hint ?? null,
 			status: row?.status === "refused" ? ("refused" as const) : ("ok" as const),
 			lastError: row?.status === "refused" ? (row.last_error ?? null) : null,
+			...(theirs ? { sharedBy: theirs.name, ownKey: Boolean(mine) } : {}),
 		};
 	});
+	const byProvider = new Set([...own.keys(), ...shared.keys()]);
 	const uses = configured ? await storedUses(db, userId) : emptyOwnKeyUses();
 	for (const use of OWN_KEY_USES) {
 		const choice = uses[use];
@@ -186,8 +210,8 @@ export async function readOwnKeysState(db: SupabaseClient, userId: string): Prom
 
 /**
  * Which of these accounts have a key that answers one kind of work right now: a choice saved
- * for the use, a stored key at that provider, and the provider has not refused it. Each account
- * is looked up by its own id only. Empty when this site cannot keep keys.
+ * for the use, a stored key at that provider (its own, or a shared one it uses), and the provider
+ * has not refused it. Empty when this site cannot keep keys.
  *
  * For background callers deciding where a job runs: pass the `user_id` of the job rows.
  */
@@ -206,14 +230,18 @@ export async function ownKeyChoicesFor(
 		if (choice && typeof row.user_id === "string") chosen.set(row.user_id, choice);
 	}
 	if (chosen.size === 0) return out;
+	// Whose row holds each account's key: its own, or the owner of a shared one it uses.
+	const owners = new Map([...chosen.keys()].map((id) => [id, id]));
+	for (const s of await sharedKeysInUse(db, [...chosen.keys()])) if (chosen.get(s.userId)?.provider === s.provider) owners.set(s.userId, s.ownerId);
 	const { data: keyRows } = checked(
-		await db.from(CREDENTIALS).select("user_id, provider, status").in("user_id", [...chosen.keys()]),
+		await db.from(CREDENTIALS).select("user_id, provider, status").in("user_id", [...new Set(owners.values())]),
 		"reading keys",
 	);
-	for (const row of (keyRows ?? []) as { user_id?: unknown; provider?: unknown; status?: unknown }[]) {
-		const choice = typeof row.user_id === "string" ? chosen.get(row.user_id) : undefined;
-		if (!choice || row.provider !== choice.provider || row.status === "refused") continue;
-		out.set(row.user_id as string, { ...choice, label: ownKeyProvider(choice.provider).label });
+	const working = new Set(
+		((keyRows ?? []) as { user_id?: unknown; provider?: unknown; status?: unknown }[]).filter((r) => r.status !== "refused").map((r) => `${r.user_id}:${r.provider}`),
+	);
+	for (const [id, choice] of chosen) {
+		if (working.has(`${owners.get(id)}:${choice.provider}`)) out.set(id, { ...choice, label: ownKeyProvider(choice.provider).label });
 	}
 	return out;
 }
@@ -264,6 +292,8 @@ export async function saveOwnKey(
 		),
 		"saving the key",
 	);
+	// A key of one's own is saved to be used: work stops running on a shared one.
+	await stopUsingSharedKey(db, userId, provider.id);
 	return readOwnKeysState(db, userId);
 }
 
@@ -271,6 +301,8 @@ export async function saveOwnKey(
 export async function removeOwnKey(db: SupabaseClient, userId: string, providerId: unknown): Promise<OwnKeysState> {
 	const provider = providerFor(providerId);
 	checked(await db.from(CREDENTIALS).delete().eq("user_id", userId).eq("provider", provider.id), "removing the key");
+	// Work on a shared key at this provider goes on: only the account's own key went.
+	if ((await keyOwnerFor(db, userId, provider.id)) !== userId) return readOwnKeysState(db, userId);
 	const uses = await storedUses(db, userId);
 	let changed = false;
 	for (const use of OWN_KEY_USES) {
@@ -285,14 +317,14 @@ export async function removeOwnKey(db: SupabaseClient, userId: string, providerI
 
 /**
  * Change which kinds of work use a key. Uses left out stay as they are, null unsets one.
- * A use may only name a provider this account has a stored key for.
+ * A use may only name a provider this account has a stored key for, or a shared key it uses.
  */
 export async function setOwnKeyUses(db: SupabaseClient, userId: string, raw: unknown): Promise<OwnKeysState> {
 	requireConfigured();
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new OwnKeyAccountError("invalid", "Nothing to change.");
 	const asked = raw as Record<string, unknown>;
 	const uses = await storedUses(db, userId);
-	const connected = new Set((await publicRows(db, userId)).map((row) => row.provider));
+	const connected = new Set([...(await publicRows(db, userId)).map((row) => row.provider), ...(await sharedKeysInUse(db, [userId])).map((s) => s.provider)]);
 	for (const use of OWN_KEY_USES) {
 		if (!Object.hasOwn(asked, use)) continue;
 		if (asked[use] === null) {
@@ -393,16 +425,17 @@ export async function listOwnKeyModels(
 ): Promise<OwnKeyModel[]> {
 	requireConfigured();
 	const provider = providerFor(providerId);
-	const { key, row } = await openKey(db, userId, provider);
+	const ownerId = await keyOwnerFor(db, userId, provider.id);
+	const { key, row } = await openKey(db, ownerId, provider);
 	let models: OwnKeyModel[];
 	try {
 		models = await provider.listModels(key, signal);
 	} catch (err) {
 		if (!(err instanceof OwnKeyProviderError)) throw err;
-		if (err.kind === "key_refused") await markRefused(db, userId, provider.id, refusedLine(err, key, provider));
+		if (err.kind === "key_refused") await markRefused(db, ownerId, provider.id, refusedLine(err, key, provider));
 		throw fromProvider(err);
 	}
-	await resealIfNeeded(db, userId, provider.id, row, key);
+	await resealIfNeeded(db, ownerId, provider.id, row, key);
 	return models;
 }
 
@@ -412,8 +445,8 @@ export type OwnKeyAnswer = { text: string; provider: OwnKeyProviderId; model: st
  * One answer for one kind of work, through the key this account chose for it.
  *
  * `userId` is the signed-in account, or the `user_id` of the job row a background caller is
- * running. It is the only account whose key is read: a collaborator's run of someone else's
- * pipeline uses the collaborator's key, or fails with `no_key` when they have none.
+ * running. Its own key is read, or the shared one it chose (`keyOwnerFor`): a collaborator's run
+ * of someone else's pipeline uses the collaborator's key, or fails with `no_key` when they have none.
  *
  * Throws `OwnKeyAccountError`: `no_key` when the use has no key, `key_refused` when the
  * provider rejected it (the row is marked, and later calls fail at once until the key is
@@ -431,7 +464,8 @@ export async function completeForUser(
 	const choice: OwnKeyChoice | null = (await storedUses(db, userId))[use];
 	if (!choice) throw new OwnKeyAccountError("no_key", "No AI key is chosen for this kind of work.");
 	const provider = ownKeyProvider(choice.provider);
-	const { key, row } = await openKey(db, userId, provider);
+	const ownerId = await keyOwnerFor(db, userId, provider.id);
+	const { key, row } = await openKey(db, ownerId, provider);
 	if (row.status === "refused") {
 		throw new OwnKeyAccountError("key_refused", row.last_error || `${provider.label} did not accept this key.`);
 	}
@@ -440,7 +474,7 @@ export async function completeForUser(
 		answer = await provider.complete(key, choice.model, request, signal);
 	} catch (err) {
 		if (!(err instanceof OwnKeyProviderError)) throw err;
-		if (err.kind === "key_refused") await markRefused(db, userId, provider.id, refusedLine(err, key, provider));
+		if (err.kind === "key_refused") await markRefused(db, ownerId, provider.id, refusedLine(err, key, provider));
 		throw fromProvider(err);
 	}
 	// The record of the call. The answer is already paid for by the person, so a failed insert never loses it.
@@ -455,13 +489,14 @@ export async function completeForUser(
 				output_units: answer.outputTokens,
 				cost_cents: 0,
 				billed_to: "user_key",
+				...(ownerId !== userId ? { key_owner_id: ownerId } : {}),
 			}),
 			"recording the call",
 		);
 	} catch (err) {
 		console.warn("[own-keys]", err instanceof Error ? err.message : "recording the call failed");
 	}
-	await resealIfNeeded(db, userId, provider.id, row, key);
+	await resealIfNeeded(db, ownerId, provider.id, row, key);
 	return { text: answer.text, provider: provider.id, model: choice.model };
 }
 

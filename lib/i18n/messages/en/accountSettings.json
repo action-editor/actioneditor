@@ -76,7 +76,7 @@
 		"noFolderChoice": "No folder (nothing is saved)"
 	},
 	"posting": {
-		"heading": "Keys",
+		"heading": "Posting services",
 		"hint": "Posts go out through your own posting service. Add an Upload-Post key, connect your own HighLevel, or both: each social account posts through the service it was connected with.",
 		"chooseHeading": "Choosing a service",
 		"highlevelBody": "No charge per connected account, so you can connect as many as you need. It reaches most platforms, but not X. HighLevel has a free trial: sign up, connect your social accounts in its Social Planner, then connect your HighLevel here and import them.",

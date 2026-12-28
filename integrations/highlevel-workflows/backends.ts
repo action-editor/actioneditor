@@ -193,15 +193,25 @@ export interface BackendRow {
 	scope: "company" | "location";
 	provider: BackendProvider;
 	status: "ok" | "unchecked" | "needs_reconnect";
+	/** A named key's id and name; absent for the scope's default connection. */
+	keyId?: string;
+	keyName?: string | null;
 }
+
+/** The providers a scope may keep named keys for, beside its default one. */
+export const NAMED_KEY_PROVIDERS: readonly BackendProvider[] = ["anthropic", "openai", "gemini", "huggingface"];
+export const KEY_NAME_MAX = 40;
+export const KEY_ID_RE = /^[a-z0-9]{10}$/;
 
 /**
  * The backends that apply to one location (W1): for each provider, the
- * location's own row when it has one, otherwise the agency's.
+ * location's own row when it has one, otherwise the agency's. A named key
+ * is never among them: it is used only by a step that chose it.
  */
 export function effectiveBackends(rows: BackendRow[]): BackendRow[] {
 	const out = new Map<BackendProvider, BackendRow>();
 	for (const r of rows) {
+		if (r.keyId) continue;
 		const had = out.get(r.provider);
 		if (!had || (had.scope === "company" && r.scope === "location")) out.set(r.provider, r);
 	}
@@ -229,12 +239,20 @@ export function payerRows<T extends { scope: "company" | "location" }>(rows: rea
 	return payer === "location" ? rows.filter((r) => r.scope === "location") : [...rows];
 }
 
-/** One backend a workflow step names: whose it is and which provider. Never an id: it is read against the calling location. */
-export type BackendChoice = { scope: "company" | "location"; provider: BackendProvider };
+/**
+ * One backend a workflow step names: whose it is, which provider and, for a named key, which one.
+ * Never the scope's id: it is read against the calling location, so a key id works only where it was made.
+ */
+export type BackendChoice = { scope: "company" | "location"; provider: BackendProvider; keyId?: string; keyName?: string | null };
 
-/** A step's field value for a backend: `location:<provider>` or `company:<provider>`. */
+/** A step's field value for a backend: `location:<provider>`, `company:<provider>`, or with a named key `<scope>:<provider>:<key id>`. */
 export function choiceValue(c: BackendChoice): string {
-	return `${c.scope}:${c.provider}`;
+	return `${c.scope}:${c.provider}${c.keyId ? `:${c.keyId}` : ""}`;
+}
+
+/** Whether a row is the very one a choice names. */
+export function isChosenRow(r: BackendRow, c: BackendChoice): boolean {
+	return r.scope === c.scope && r.provider === c.provider && (r.keyId ?? "") === (c.keyId ?? "");
 }
 
 /**
@@ -244,9 +262,11 @@ export function choiceValue(c: BackendChoice): string {
 export function parseBackendChoice(v: unknown): BackendChoice | null | "invalid" {
 	const raw = typeof v === "string" ? v.trim() : v && typeof v === "object" && typeof (v as { value?: unknown }).value === "string" ? ((v as { value: string }).value).trim() : "";
 	if (!raw || raw.toLowerCase() === "auto") return null;
-	const [scope, provider, ...rest] = raw.split(":");
+	const [scope, provider, keyId, ...rest] = raw.split(":");
 	if (rest.length || (scope !== "company" && scope !== "location") || !isBackendProvider(provider) || provider === "site") return "invalid";
-	return { scope, provider };
+	if (keyId === undefined) return { scope, provider };
+	if (!KEY_ID_RE.test(keyId) || !NAMED_KEY_PROVIDERS.includes(provider)) return "invalid";
+	return { scope, provider, keyId };
 }
 
 /** What a step chose: the AI key that writes, and the machines that do voice, renders and AI media. */
@@ -266,11 +286,14 @@ export const PROVIDER_NAME: Readonly<Record<BackendProvider, string>> = {
 	site: "Action Editor site",
 };
 
-/** How a choice reads in a dropdown and in a refusal: "This location's Hugging Face Space". */
+/** How a choice reads in a dropdown and in a refusal: "This location's Hugging Face Space", "Client A (this location's Hugging Face Space)". */
 export function choiceLabel(c: BackendChoice, what: "key" | "machine" | "bucket"): string {
 	const noun =
 		what === "key" ? "key" : what === "bucket" ? "bucket" : c.provider === "huggingface" ? "Space" : "machines";
-	return `${WHOSE[c.scope]} ${PROVIDER_NAME[c.provider]} ${noun}`;
+	const plain = `${WHOSE[c.scope]} ${PROVIDER_NAME[c.provider]} ${noun}`;
+	if (!c.keyId) return plain;
+	const inside = plain.charAt(0).toLowerCase() + plain.slice(1);
+	return c.keyName ? `${c.keyName} (${inside})` : `A named key (${inside})`;
 }
 
 /**
@@ -285,13 +308,13 @@ export function choicesFor(what: "key" | "machine", rows: readonly BackendRow[],
 		for (const r of rows) {
 			if (r.scope !== scope || r.status === "needs_reconnect") continue;
 			if (!kinds.some((k) => KIND_PROVIDERS[k].includes(r.provider) && runnable.has(`${r.provider}:${k}`))) continue;
-			out.push({ scope: r.scope, provider: r.provider });
+			out.push({ scope: r.scope, provider: r.provider, ...(r.keyId ? { keyId: r.keyId, keyName: r.keyName ?? null } : {}) });
 		}
 	}
 	return out;
 }
 
-export type KindPick = { kind: WorkKind; provider: BackendProvider; scope: "company" | "location" };
+export type KindPick = { kind: WorkKind; provider: BackendProvider; scope: "company" | "location"; keyId?: string };
 
 /**
  * The backend each needed kind runs on, or the reason the action cannot run
@@ -312,17 +335,17 @@ export function pickBackends(
 		const named = kind === "writing" ? choice.key : choice.machine;
 		if (named) {
 			const what = kind === "writing" ? "key" : "machine";
-			const row = rows.find((r) => r.scope === named.scope && r.provider === named.provider);
+			const row = rows.find((r) => isChosenRow(r, named));
 			if (!row) {
 				return { refusal: `${choiceLabel(named, what)}, chosen in this step, is not connected for this location's workflows. Connect it under Workflows in Action Editor's HighLevel settings, or choose another in the step. Nothing was run.` };
 			}
 			if (row.status === "needs_reconnect") {
-				return { refusal: `${choiceLabel(named, what)}, chosen in this step, needs connecting again in Action Editor's HighLevel settings. Nothing was run.` };
+				return { refusal: `${choiceLabel({ ...named, keyName: row.keyName }, what)}, chosen in this step, needs connecting again in Action Editor's HighLevel settings. Nothing was run.` };
 			}
 			if (!KIND_PROVIDERS[kind].includes(named.provider) || !runnable.has(`${named.provider}:${kind}`)) {
-				return { refusal: `${choiceLabel(named, what)}, chosen in this step, cannot do ${KIND_LABEL[kind]}. Choose another in the step. Nothing was run.` };
+				return { refusal: `${choiceLabel({ ...named, keyName: row.keyName }, what)}, chosen in this step, cannot do ${KIND_LABEL[kind]}. Choose another in the step. Nothing was run.` };
 			}
-			picks.push({ kind, provider: named.provider, scope: named.scope });
+			picks.push({ kind, provider: named.provider, scope: named.scope, ...(named.keyId ? { keyId: named.keyId } : {}) });
 			continue;
 		}
 		const connected = KIND_PROVIDERS[kind].filter((p) => usable.some((r) => r.provider === p));
@@ -333,8 +356,9 @@ export function pickBackends(
 		else missing.push(kind);
 	}
 	if (missing.length) {
+		const named = missing.some((k) => rows.some((r) => r.keyId && r.status !== "needs_reconnect" && KIND_PROVIDERS[k].includes(r.provider)));
 		return {
-			refusal: `This needs a backend for ${listOf(missing.map((k) => KIND_LABEL[k]))}. Connect one under Workflows in Action Editor's HighLevel settings.`,
+			refusal: `This needs a backend for ${listOf(missing.map((k) => KIND_LABEL[k]))}. Connect one under Workflows in Action Editor's HighLevel settings.${named ? " Named keys are used only by a step that chooses one: choose it in this step instead of Automatic." : ""}`,
 		};
 	}
 	if (notYet.length) {

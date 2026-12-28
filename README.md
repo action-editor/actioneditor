@@ -93,7 +93,7 @@ For Claude Desktop or Cursor, put the same command in the app's MCP config:
 }
 ```
 
-**An AI on the web** (claude.ai, ChatGPT, Gemini). Sign up free, create a key under **API Keys & MCP Access** in the editor, then paste this address into your client's connector page:
+**An AI on the web** (claude.ai, ChatGPT, Gemini). Sign up free, create a key under **Settings → Connect AI apps** in the editor, then paste this address into your client's connector page:
 
 ```
 https://www.actioneditor.com/api/mcp

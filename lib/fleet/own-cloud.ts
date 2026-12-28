@@ -11,7 +11,10 @@
  * OWN_CLOUD_WAIT_MS with the machine still down, the cron releases the hold
  * and our cloud takes it on the usual plan rules.
  *
- * Nothing here runs for a user without an own_cloud_connections row.
+ * Someone with no machine of their own may instead use a Hugging Face Space its
+ * owner shared with them (lib/fleet/shared-space.ts): held, woken and called the
+ * same way, on the owner's Hugging Face sign-in, which never leaves the server.
+ * Nothing here runs for anyone else.
  * Server only.
  */
 
@@ -50,7 +53,10 @@ import { RunpodClient, runpodNeedsStart } from "./providers/runpod";
 import { DEFAULT_REGISTRY_OWNER } from "./clore-image";
 import { buildCreateOrderEnv, parseFleetEnv } from "./env";
 import { familyImageRef } from "./image-family";
+import { recordSharedKeyUse } from "@/lib/keys/shares";
+import { machineMayServeUser } from "./machine-owner";
 import { asMachine } from "./registry";
+import { borrowedSpaceOwner, withSpaceBorrowers } from "./shared-space";
 import { isSaladTranscribeTool } from "./transcribe-replica";
 import type { MachineView } from "./types";
 import { publicFetch } from "@/lib/util/url-bytes";
@@ -98,6 +104,18 @@ export async function listOwnCloudConnections(
 	return (data ?? []).map((r) => asConnection(r)).filter((c): c is OwnCloudConnection => c != null);
 }
 
+/**
+ * The machines this person's work may run on: their own, else the Space shared with them that they
+ * chose (its connection names the owner, `userId`). Settings lists listOwnCloudConnections only.
+ */
+export async function usableCloudConnections(supabase: ServiceClient, userId: string): Promise<OwnCloudConnection[]> {
+	const own = (await listOwnCloudConnections(supabase, userId)).filter((c) => c.enabled);
+	if (own.length > 0) return own;
+	const ownerId = await borrowedSpaceOwner(supabase, userId);
+	if (!ownerId) return [];
+	return (await listOwnCloudConnections(supabase, ownerId)).filter((c) => c.enabled && c.host === "hf_space");
+}
+
 export async function loadOwnCloudMachine(
 	supabase: ServiceClient,
 	instanceId: string,
@@ -107,7 +125,7 @@ export async function loadOwnCloudMachine(
 		.select("*")
 		.eq("instance_id", instanceId)
 		.maybeSingle();
-	return data ? asMachine(data, {}) : null;
+	return data ? (await withSpaceBorrowers(supabase, [asMachine(data, {})]))[0] : null;
 }
 
 /**
@@ -131,7 +149,7 @@ async function pickConnection(
 	now: number,
 	only?: string | null,
 ): Promise<{ conn: OwnCloudConnection; machine: MachineView | null } | null> {
-	const conns = (await listOwnCloudConnections(supabase, userId)).filter((c) => c.enabled && (!only || c.instanceId === only));
+	const conns = (await usableCloudConnections(supabase, userId)).filter((c) => !only || c.instanceId === only);
 	if (conns.length === 0) return null;
 	const withMachines = await Promise.all(
 		conns.map(async (conn) => ({ conn, machine: await loadOwnCloudMachine(supabase, conn.instanceId) })),
@@ -155,7 +173,7 @@ export async function holdForOwnCloud(
 	supabase: ServiceClient,
 	opts: { userId: string; tool: string; args: Record<string, unknown>; on?: string | null },
 	now = Date.now(),
-): Promise<{ args: Record<string, unknown>; host: OwnCloudHost; up: boolean; kind: RunnerKind } | null> {
+): Promise<{ args: Record<string, unknown>; host: OwnCloudHost; up: boolean; kind: RunnerKind; borrowed: boolean } | null> {
 	// A HighLevel workflow's job runs on its agency's or location's own machines only, never the
 	// linked person's: its stamp refuses this machine, and a pin here would keep the job from the
 	// scope's pool. Not held on a first try, a retry or a put-back.
@@ -194,7 +212,9 @@ export async function holdForOwnCloud(
 	const held = holdArgs(opts.args, picked.conn.instanceId, now);
 	// The machine's page claims a vision job only when it is stamped for that machine.
 	if (ownIndex) Object.assign(held, { [EDITOR_VISION_STAMP]: picked.conn.instanceId, [EDITOR_VISION_STAMP_AT]: now });
-	return { args: held, host: picked.conn.host, up, kind };
+	const borrowed = picked.conn.userId !== opts.userId;
+	if (borrowed) await recordSharedKeyUse(supabase, opts.userId, "huggingface", "space", opts.tool);
+	return { args: held, host: picked.conn.host, up, kind, borrowed };
 }
 
 /**
@@ -235,13 +255,13 @@ export async function ownCloudControlTargets(
 	hfSignIn: (userId: string) => Promise<string | null> = accountHfSignIn,
 ): Promise<OwnCloudTarget[]> {
 	const out: OwnCloudTarget[] = [];
-	for (const conn of await listOwnCloudConnections(supabase, userId)) {
-		const url = conn.enabled ? ownCloudControlBase(conn) : null;
+	for (const conn of await usableCloudConnections(supabase, userId)) {
+		const url = ownCloudControlBase(conn);
 		if (!url) continue;
 		const machine = await loadOwnCloudMachine(supabase, conn.instanceId);
-		if (!machine?.controlToken || machine.dedicatedUserId !== userId) continue;
+		if (!machine?.controlToken || !machineMayServeUser(machine, userId, { pinnedHere: true })) continue;
 		if (!ownCloudMachineUp(machine, now)) continue;
-		out.push({ instanceId: conn.instanceId, url, token: machine.controlToken, pass: await spacePassFor(userId, url, now, hfSignIn) });
+		out.push({ instanceId: conn.instanceId, url, token: machine.controlToken, pass: await spacePassFor(conn.userId, url, now, hfSignIn) });
 	}
 	return out;
 }
@@ -260,8 +280,8 @@ export async function startOwnCloudControl(
 	now = Date.now(),
 	hfSignIn: (userId: string) => Promise<string | null> = accountHfSignIn,
 ): Promise<string | null> {
-	for (const conn of await listOwnCloudConnections(supabase, userId)) {
-		if (!conn.enabled || !ownCloudControlBase(conn)) continue;
+	for (const conn of await usableCloudConnections(supabase, userId)) {
+		if (!ownCloudControlBase(conn)) continue;
 		const machine = await loadOwnCloudMachine(supabase, conn.instanceId);
 		if (machine && ownCloudMachineUp(machine, now)) return null;
 		const { woke, error } = await wakeOwnCloud(supabase, conn, now, fetch, hfSignIn);
@@ -278,7 +298,7 @@ export async function startOwnCloudControl(
  * (D3), held for it and the machine woken (holdForOwnCloud).
  */
 export async function ownCloudRunsBlender(supabase: ServiceClient, userId: string): Promise<boolean> {
-	const ids = (await listOwnCloudConnections(supabase, userId)).filter((c) => c.enabled).map((c) => c.instanceId);
+	const ids = (await usableCloudConnections(supabase, userId)).map((c) => c.instanceId);
 	if (ids.length === 0) return false;
 	const { data } = await supabase
 		.from("machine_capabilities")
@@ -290,15 +310,9 @@ export async function ownCloudRunsBlender(supabase: ServiceClient, userId: strin
 	return (data ?? []).length > 0;
 }
 
-/** The user has a machine that counts as theirs even while it sleeps. */
+/** The user has a machine that counts as theirs even while it sleeps, or a Space shared with them. */
 export async function hasOwnCloud(supabase: ServiceClient, userId: string): Promise<boolean> {
-	const { data } = await supabase
-		.from("own_cloud_connections")
-		.select("instance_id")
-		.eq("user_id", userId)
-		.eq("enabled", true)
-		.limit(1);
-	return (data ?? []).length > 0;
+	return (await usableCloudConnections(supabase, userId)).length > 0;
 }
 
 async function recordWake(
@@ -346,7 +360,8 @@ export function openOwnCloudSecret(
 	return openSealed(OWN_CLOUD_SECRET_PURPOSE, ownCloudSecretAad(userId, host), stored, env);
 }
 
-function secretOf(conn: OwnCloudConnection): string | null {
+/** The key or wake secret a machine was connected with, or null when there is none or it cannot be read here. */
+export function ownCloudSecretOf(conn: OwnCloudConnection): string | null {
 	if (!conn.secretCiphertext) return null;
 	try {
 		return openOwnCloudSecret(conn.userId, conn.host, conn.secretCiphertext);
@@ -390,7 +405,7 @@ export async function wakeOwnCloud(
 	let error: string | null = null;
 	try {
 		if (conn.host === "runpod") {
-			const key = secretOf(conn);
+			const key = ownCloudSecretOf(conn);
 			if (!key || !conn.podId) throw new Error("Reconnect RunPod in Settings: the key or pod is missing.");
 			const client = new RunpodClient(key, fetchImpl);
 			const pod = await client.getPod(conn.podId);
@@ -428,7 +443,7 @@ export async function wakeOwnCloud(
 				throw new Error("Your Space is private, so it can be woken only with your Hugging Face sign-in. Connect Hugging Face in Settings → My GPU.");
 			}
 		} else {
-			const secret = secretOf(conn);
+			const secret = ownCloudSecretOf(conn);
 			if (!conn.wakeUrl || !secret) throw new Error("Add your Modal wake address in Settings.");
 			const res = await wakeRequest(
 				conn.wakeUrl,
@@ -459,7 +474,7 @@ async function accountHfSignIn(userId: string): Promise<string | null> {
 /** Stop a RunPod pod (the box asks when idle; Disconnect asks too). Others stop themselves. */
 export async function stopOwnCloud(conn: OwnCloudConnection, fetchImpl: typeof fetch = fetch): Promise<void> {
 	if (conn.host !== "runpod" || !conn.podId) return;
-	const key = secretOf(conn);
+	const key = ownCloudSecretOf(conn);
 	if (!key) return;
 	await new RunpodClient(key, fetchImpl).action(conn.podId, "stop");
 }
@@ -608,6 +623,11 @@ export async function sweepOwnCloudHolds(
 		const instanceId = typeof args.__instanceId === "string" ? args.__instanceId : null;
 		const machine = instanceId ? await loadOwnCloudMachine(supabase, instanceId) : null;
 		const up = Boolean(machine && ownCloudMachineUp(machine, now));
+		// Held for a Space that is not shared with this person any more: not for that machine.
+		if (machine && !machineMayServeUser(machine, userId, { pinnedHere: true })) {
+			if (await giveBack(supabase, row.id, args, now)) released++;
+			continue;
+		}
 		if (!up && ownCloudHoldExpired(args, now)) {
 			if (await giveBack(supabase, row.id, args, now)) released++;
 			continue;
@@ -630,7 +650,7 @@ export async function sweepOwnCloudHolds(
 		}
 		if (!up && !wokenUsers.has(userId)) {
 			wokenUsers.add(userId);
-			const conn = (await listOwnCloudConnections(supabase, userId)).find((c) => c.instanceId === instanceId);
+			const conn = (await usableCloudConnections(supabase, userId)).find((c) => c.instanceId === instanceId);
 			if (conn && (await wakeOwnCloud(supabase, conn, now)).woke) woken++;
 		}
 	}
@@ -675,7 +695,7 @@ export function ownCloudRunpodEnv(opts: {
 /** Delete a RunPod pod (Disconnect, or replacing it): no more storage charges. */
 export async function terminateOwnCloud(conn: OwnCloudConnection, fetchImpl: typeof fetch = fetch): Promise<void> {
 	if (conn.host !== "runpod" || !conn.podId) return;
-	const key = secretOf(conn);
+	const key = ownCloudSecretOf(conn);
 	if (!key) return;
 	await new RunpodClient(key, fetchImpl).action(conn.podId, "terminate");
 }

@@ -16,11 +16,11 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { openRowSecret } from "./backend-store";
+import { onlyScope, openRowSecret, rowScope } from "./backend-store";
 import { ownCloudAppBaseUrl } from "@/lib/fleet/own-cloud";
 import { ownCloudMachineUp, spaceAddress } from "@/lib/fleet/own-cloud-hosts";
 import { asMachine } from "@/lib/fleet/registry";
-import { isWorkflowMachineId, isWorkflowPoolId, WORKFLOW_MACHINE_ARG, workflowMachineId } from "@/lib/fleet/workflow-stamp";
+import { isWorkflowMachineId, isWorkflowPoolId, splitKeyedScopeId, WORKFLOW_MACHINE_ARG, workflowMachineId } from "@/lib/fleet/workflow-stamp";
 
 /** Our public worker Space that a scope's copy is made from. */
 export const HF_WORKER_SPACE = "actioneditor/action-editor-worker";
@@ -50,10 +50,11 @@ function hashCode(code: string): string {
 	return createHash("sha256").update(code).digest("hex");
 }
 
-/** The Space's repo name in their account: one per scope, so an agency and its locations never share one. */
+/** The Space's repo name in their account: one per scope and named key, so an agency, its locations and their keys never share one. */
 export function workflowSpaceRepo(account: string, scope: "company" | "location", id: string): string {
-	const suffix = scope === "company" ? "" : `-${id.replace(/[^A-Za-z0-9]/g, "").slice(0, 10).toLowerCase()}`;
-	return `${account}/action-editor-workflows${suffix}`;
+	const own = splitKeyedScopeId(id);
+	const suffix = scope === "company" ? "" : `-${own.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 10).toLowerCase()}`;
+	return `${account}/action-editor-workflows${suffix}${own.keyId ? `-k${own.keyId}` : ""}`;
 }
 
 /** Hugging Face's address for a Space: `<owner>-<name>.hf.space`, lower case, dots and underscores as dashes. */
@@ -136,13 +137,14 @@ export async function prepareWorkflowSpace(
 interface SpaceRow {
 	company_id: string | null;
 	location_id: string | null;
+	key_id?: string;
 	provider: string;
 	secret_sealed: string;
 	details: Record<string, string> | null;
 }
 
 async function spaceRow(supabase: SupabaseClient, match: { linkHash?: string; machine?: string }): Promise<SpaceRow | null> {
-	let q = supabase.from("ghl_workflow_backends").select("company_id, location_id, provider, secret_sealed, details").eq("provider", "huggingface");
+	let q = supabase.from("ghl_workflow_backends").select("company_id, location_id, key_id, provider, secret_sealed, details").eq("provider", "huggingface");
 	if (match.linkHash) q = q.eq("details->>linkHash", match.linkHash);
 	if (match.machine) q = q.eq("details->>machine", match.machine);
 	const { data } = await q.limit(1).maybeSingle();
@@ -200,7 +202,7 @@ export async function linkWorkflowSpace(
 			.from("ghl_workflow_backends")
 			.update({ details: { ...row.details, spaceUrl: address }, updated_at: now })
 			.eq("provider", "huggingface");
-		up = row.company_id && !row.location_id ? up.eq("company_id", row.company_id).is("location_id", null) : up.eq("location_id", row.location_id as string);
+		up = onlyScope(up, rowScope(row));
 		await up.then(undefined, () => undefined);
 	}
 	return { instanceId, controlToken, appBaseUrl: ownCloudAppBaseUrl() };

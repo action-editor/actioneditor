@@ -31,8 +31,11 @@ import { getCompatibleModels, getTaskCategory } from "@/lib/llm/backends/task-mo
 import { isBuiltinLLMBackendId, listPickableLLMBackends, onLLMBackendsChanged } from "@/lib/llm/backends/registry";
 import type { LLMBackendId, LLMBackendRef } from "@/lib/llm/backends/types";
 import { BrowserLLMEngine, type LLMStatus } from "@/lib/llm/engine";
+import { openKeysFor } from "../../editor/settings/open-keys";
+import { toast } from "../../stores/notification-store";
 import { useSettingsStore } from "../../stores/settings-store";
 import { useBrowserAiText } from "./browser-ai-text";
+import { CONNECT_AI, type ExternalModel, externalModelsServer, externalModelsSnapshot, giveDirectorTo, parseExternal } from "./external-models";
 import { useBrowserAi } from "./useBrowserAi";
 
 /**
@@ -374,6 +377,44 @@ function tones(tone: PickerTone) {
 	};
 }
 
+/** The Director's external models, and what picking one of their options does. */
+function useExternalDirectorModels(on: boolean) {
+	const tr = useTranslations("aiModels.picker.menu");
+	const tKeys = useTranslations("ownAiKeys.uses");
+	const text = useSyncExternalStore(subscribeDirectorChoice, externalModelsSnapshot, externalModelsServer);
+	const models = useMemo(() => (on ? (JSON.parse(text) as ExternalModel[]) : []), [on, text]);
+	const [busy, setBusy] = useState(false);
+	/** True when the value was one of these options, and is dealt with. */
+	const pick = (value: string): boolean => {
+		if (value === CONNECT_AI) {
+			openKeysFor("anthropic");
+			return true;
+		}
+		const chosen = parseExternal(value);
+		if (!chosen) return false;
+		const label = models.find((m) => m.value === value)?.label ?? chosen.provider;
+		setBusy(true);
+		void giveDirectorTo({ ...chosen, label }, tr("noModels", { name: label }))
+			.catch((err) => toast.error(err instanceof Error ? err.message : String(err)))
+			.finally(() => setBusy(false));
+		return true;
+	};
+	/** The group: the key that answers now, every other connected one, then the way to connect more. */
+	const group = (current: React.ReactNode) =>
+		on ? (
+			<optgroup label={tr("external")}>
+				{current}
+				{models.map((m) => (
+					<option key={m.value} value={m.value}>
+						{tKeys(m.place === "device" ? "groupDevice" : "groupAccount", { provider: m.label })}
+					</option>
+				))}
+				<option value={CONNECT_AI}>{tr("connectAi")}</option>
+			</optgroup>
+		) : null;
+	return { busy, pick, group };
+}
+
 export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 	scope,
 	variant = "compact",
@@ -389,6 +430,7 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 	onPicked,
 }) => {
 	const { models, choice, builtin, ownKey, ownKeyLabel, ready, registered, setChoice } = useBrowserAiModelChoice(scope);
+	const external = useExternalDirectorModels(scope === "director");
 	const { snapshot, probe } = useBrowserAi();
 	const status = useEngineStatus();
 	const t = tones(tone);
@@ -534,14 +576,15 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 							: tr("menu.loadsHere");
 		return (
 			<div className={`flex min-w-0 flex-col gap-0.5 ${className ?? ""}`}>
-				{models.length === 0 && !ownKeyLabel ? (
+				{models.length === 0 && !ownKeyLabel && scope !== "director" ? (
 					<span className={t.select}>{BUILTIN_AI_LABEL}</span>
 				) : (
 					<select
 						aria-label={tr("menu.aiModel")}
 						value={value}
-						disabled={disabled}
+						disabled={disabled || external.busy}
 						onChange={(e) => {
+							if (external.pick(e.target.value)) return;
 							// A guest has no Built In AI (it runs on our servers): the choice would not stick
 							// (model-choice.ts getDirectorModelChoice), so it asks for the free account instead.
 							if (guestDirector && e.target.value === BUILTIN_AI_ID) {
@@ -556,11 +599,7 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 						<option value={BUILTIN_AI_ID}>
 							{guestDirector ? tr("menu.builtinNeedsAccount", { name: BUILTIN_AI_LABEL }) : BUILTIN_AI_LABEL}
 						</option>
-						{ownKeyLabel ? (
-							<optgroup label={tr("menu.yourKey")}>
-								<option value={OWN_KEY_DIRECTOR_ID}>{ownKeyLabel}</option>
-							</optgroup>
-						) : null}
+						{external.group(ownKeyLabel ? <option value={OWN_KEY_DIRECTOR_ID}>{ownKeyLabel}</option> : null)}
 						{models.length > 0 ? (
 							<optgroup label={tr("menu.inThisBrowser")}>
 								{models.map((m) => (
@@ -614,8 +653,9 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 				<div className="relative">
 					<select
 						value={value}
-						disabled={disabled || !ready}
+						disabled={disabled || !ready || external.busy}
 						onChange={(e) => {
+							if (external.pick(e.target.value)) return;
 							if (e.target.value === BUILTIN_AI_ID || e.target.value === OWN_KEY_DIRECTOR_ID) setChoice(e.target.value);
 							else {
 								const m = models.find((x) => x.id === e.target.value);
@@ -632,9 +672,7 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 						{scope === "director" && (
 							<option value={BUILTIN_AI_ID}>{tr("builtinOption", { name: BUILTIN_AI_LABEL })}</option>
 						)}
-						{ownKeyLabel && (
-							<option value={OWN_KEY_DIRECTOR_ID}>{tr("ownKeyOption", { name: ownKeyLabel })}</option>
-						)}
+						{external.group(ownKeyLabel ? <option value={OWN_KEY_DIRECTOR_ID}>{tr("ownKeyOption", { name: ownKeyLabel })}</option> : null)}
 						{models.map((m) => (
 							<option key={m.id} value={m.id}>
 								{m.label} — {sizeLabel(m.sizeLabel) ?? m.sizeLabel} · {backendLabel(m.backend)}

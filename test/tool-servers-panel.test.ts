@@ -74,13 +74,13 @@ test("the form sends only what the chosen sign-in uses, and names the first fiel
 	assert.deepEqual(toolServerAddBody({ ...typed, authKind: "header", headerValue: "" }), { problem: { field: "headerValue" } });
 });
 
-test("the panel is beside AI accounts in the Keys window and on both settings pages, and talks to its own routes", () => {
+test("the panel is in Settings → Connect AI apps and on both settings pages, and talks to its own routes", () => {
 	assert.equal(TOOL_SERVERS_PATH, "/api/user/tool-servers");
 	assert.equal(TOOL_SERVERS_TEST_PATH, "/api/user/tool-servers/test");
 	for (const path of ["app/api/user/tool-servers/route.ts", "app/api/user/tool-servers/test/route.ts", "app/api/user/tool-servers/oauth/callback/route.ts"]) {
 		assert.ok(read(path).length > 0, path);
 	}
-	for (const path of ["packages/actioneditor-editor/editor/AccessHubPanel.tsx", "app/(embeds)/ext/settings/page.tsx"]) {
+	for (const path of ["packages/actioneditor-editor/editor/settings/AiAppsPanel.tsx", "app/(embeds)/ext/settings/page.tsx"]) {
 		assert.match(read(path), /<ToolServersPanel\b/, path);
 	}
 	const panel = read("packages/actioneditor-editor/editor/ToolServersPanel.tsx");

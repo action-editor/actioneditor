@@ -81,10 +81,27 @@ export function verifyWorkflowStamp(
 	return fields;
 }
 
-/** The machine id of a scope's workflow Space (`wf-hfspace-c-<company>` / `wf-hfspace-l-<location>`). */
+/**
+ * An agency or a location may keep several keys at one provider: its default, and named ones a step
+ * chooses. A named key travels as part of the scope's id, `<company or location id>~<key id>`, so a
+ * stamp, a sealed secret, a usage record and a machine id all say which key without a field of their
+ * own. HighLevel's ids are letters and digits, never "~".
+ */
+export function keyedScopeId(id: string, keyId?: string | null): string {
+	return keyId ? `${id}~${keyId}` : id;
+}
+
+/** The scope's own id and the named key in it ("" for the scope's default key). */
+export function splitKeyedScopeId(id: string): { id: string; keyId: string } {
+	const at = id.indexOf("~");
+	return at < 0 ? { id, keyId: "" } : { id: id.slice(0, at), keyId: id.slice(at + 1) };
+}
+
+/** The machine id of a scope's workflow Space (`wf-hfspace-c-<company>` / `wf-hfspace-l-<location>`, a named key's with `-k<key id>`). */
 export function workflowMachineId(scope: "company" | "location", id: string): string {
-	const safe = id.replace(/[^A-Za-z0-9_-]/g, "");
-	return `${WORKFLOW_MACHINE_PREFIX}hfspace-${scope === "company" ? "c" : "l"}-${safe}`;
+	const own = splitKeyedScopeId(id);
+	const safe = own.id.replace(/[^A-Za-z0-9_-]/g, "");
+	return `${WORKFLOW_MACHINE_PREFIX}hfspace-${scope === "company" ? "c" : "l"}-${safe}${own.keyId ? `-k${own.keyId}` : ""}`;
 }
 
 /** Where a scope's Clore or SaladCloud machines run: the editor image (voice, renders, transcription) or the AI media image. */
@@ -185,7 +202,7 @@ export type WorkflowSave = {
 	target: "highlevel" | "huggingface";
 	/** Whose connection writes it. For `highlevel` always the location. */
 	scope: "company" | "location";
-	/** The company id or the location id, by scope. */
+	/** The company id or the location id, by scope; with a named key of that scope's, keyedScopeId. */
 	id: string;
 	/** The location the workflow ran in. */
 	location: string;

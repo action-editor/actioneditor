@@ -13,7 +13,7 @@
  *                     http://localhost:3000 for a dev server)
  *   --no-open         do not open the pairing link; only show it
  *   --app <url>       pass everything to the Action Editor desktop app at this
- *                     address (shown in the app under API Keys & MCP Access),
+ *                     address (shown in the app under Settings → Connect AI apps),
  *                     for an AI client that can only start a command
  *
  * stdout carries the MCP messages, so everything said to a person goes to stderr.
@@ -88,7 +88,7 @@ function appAddress(raw: string): URL {
 	try {
 		url = new URL(raw);
 	} catch {
-		throw new Error("--app needs the address the Action Editor app shows under API Keys & MCP Access.");
+		throw new Error("--app needs the address the Action Editor app shows under Settings → Connect AI apps.");
 	}
 	const local = url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost");
 	const shared = url.protocol === "https:" && url.hostname.endsWith(".trycloudflare.com");
@@ -119,7 +119,7 @@ async function passToApp(address: URL, log: (line: string) => void): Promise<voi
 			void stdio.send({
 				jsonrpc: "2.0",
 				id: id as string | number,
-				error: { code: -32000, message: "The Action Editor app is not answering. Open the app and check that AI apps are switched on under API Keys & MCP Access." },
+				error: { code: -32000, message: "The Action Editor app is not answering. Open the app and check that AI apps are switched on under Settings → Connect AI apps." },
 			});
 		});
 	};

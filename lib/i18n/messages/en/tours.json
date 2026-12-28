@@ -30,16 +30,16 @@
 		}
 	},
 	"api-keys": {
-		"label": "API Keys & MCP",
+		"label": "Connect AI apps",
 		"steps": {
 			"welcome": {
-				"title": "API Keys & MCP Access",
+				"title": "Connect AI apps",
 				"description": "Personal API keys let a remote MCP client (Claude Desktop, Cursor, ChatGPT) connect to your account."
 			},
 			"open-api-keys": {
-				"title": "Open API Keys",
-				"description": "Click the API Keys button in the toolbar.",
-				"actionLabel": "Open API Keys"
+				"title": "Open Connect AI apps",
+				"description": "It is a tab in Settings. Press Open Settings and we'll go there.",
+				"actionLabel": "Open Settings"
 			},
 			"panel-overview": {
 				"title": "Connect an MCP Client",
@@ -200,8 +200,8 @@
 				"description": "Generation runs in the browser. Start a job on one device and watch it from another. The Devices panel shows everywhere you're signed in."
 			},
 			"open-devices": {
-				"title": "Open API Keys & MCP Access",
-				"description": "Devices is a tab in API Keys & MCP Access. Press Open Devices and we'll go there.",
+				"title": "Open Connect AI apps",
+				"description": "Devices is under Settings → Connect AI apps. Press Open Devices and we'll go there.",
 				"actionLabel": "Open Devices"
 			},
 			"panel-overview": {
@@ -453,12 +453,12 @@
 				"description": "Connect HighLevel here, then browse and import media into the pipeline kit."
 			},
 			"api-keys-hint": {
-				"title": "Developer & MCP Access",
-				"description": "The toolbar's API Keys panel issues personal keys so a remote MCP client can drive your workspace."
+				"title": "Connect AI apps",
+				"description": "Settings → Connect AI apps issues personal keys so a remote MCP client can drive your workspace."
 			},
 			"complete": {
 				"title": "All Set!",
-				"description": "Social accounts in the toolbar, storage on Sources, developer access via API Keys."
+				"description": "Social accounts in the toolbar, storage on Sources, AI apps in Settings."
 			}
 		}
 	},
@@ -946,7 +946,7 @@
 			},
 			"toolbar": {
 				"title": "Toolbar",
-				"description": "The top bar is Research, Monetization, Generate, Social Accounts, and API Keys & MCP Access. AI Models live in Settings. We'll open the ones you'll use first.",
+				"description": "The top bar is Research, Monetization, Generate and Social Accounts. AI Models, Keys and Connect AI apps live in Settings. We'll open the ones you'll use first.",
 				"artifact": {
 					"description": "The top bar is Research, Monetization, Generate and Social Accounts. Settings is under More. We'll open the ones you'll use first."
 				}
@@ -1002,7 +1002,7 @@
 				}
 			},
 			"mcp-button": {
-				"title": "API Keys & MCP",
+				"title": "Connect AI apps",
 				"description": "This is how you let ChatGPT, Claude, Gemini, or Cursor drive the studio. We'll open it so you can create a key and jump to each client's connector page."
 			},
 			"mcp-create": {
@@ -1032,7 +1032,7 @@
 			},
 			"help-panel": {
 				"title": "Step-by-Step Walkthroughs",
-				"description": "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Generate Image, API Keys & MCP, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel.",
+				"description": "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Generate Image, Connect AI apps, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel.",
 				"artifact": {
 					"description": "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Captions, Exporting, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel."
 				}

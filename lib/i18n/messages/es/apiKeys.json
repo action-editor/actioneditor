@@ -1,8 +1,6 @@
 {
 	"accessHub": {
-		"title": "Claves de API y acceso MCP",
-		"close": "Cerrar",
-		"tabsLabel": "Claves de API y acceso MCP",
+		"tabsLabel": "Conectar apps de IA",
 		"tabs": {
 			"keys": "Claves de API",
 			"devices": "Dispositivos"
@@ -17,7 +15,7 @@
 		"daysAgo": "hace {count} d"
 	},
 	"keysPanel": {
-		"title": "Claves de API y acceso MCP",
+		"title": "Conectar apps de IA",
 		"keyCount": "{count, plural, one {# clave} other {# claves}}",
 		"close": "Cerrar",
 		"copy": "Copiar",

@@ -27,7 +27,7 @@ export type { BrowserAiPreference } from "@/lib/browser-ai/browser-ai-preference
  */
 let pendingRoutes: AccountRoutes = {};
 
-export type SettingsTab = "general" | "storage" | "connections" | "plan" | "api-keys" | "ai-models" | "gpu-machine" | "local-ai" | "preset-packs" | "plugins" | "earnings" | "my-page" | "experience";
+export type SettingsTab = "general" | "storage" | "connections" | "plan" | "api-keys" | "ai-apps" | "ai-models" | "gpu-machine" | "local-ai" | "preset-packs" | "plugins" | "earnings" | "my-page" | "experience";
 
 export interface SettingsState {
   // General preferences

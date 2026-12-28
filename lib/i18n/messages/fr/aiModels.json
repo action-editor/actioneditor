@@ -104,7 +104,7 @@
 			"notes": {
 				"desktop": "seulement dans l'app de bureau",
 				"gpu": "non connectée (Réglages → Mon GPU)",
-				"huggingface": "non connecté (Paramètres → Mon GPU → Connexions)",
+				"huggingface": "non connecté (Paramètres → Mon GPU)",
 				"huggingfaceOn": "utilise vos minutes ZeroGPU ; la vidéo fait 5 s en 480p"
 			},
 			"model": "Modèle",
@@ -290,7 +290,9 @@
 			"claudeEffortMedium": "Effort moyen",
 			"claudeEffortHigh": "Effort élevé",
 			"claudeFellBack": "{model} n'a pas pu répondre avec votre abonnement Claude ; le modèle habituel de Claude a répondu.",
-			"yourKey": "Votre clé"
+			"external": "Modèles d’IA externes",
+			"connectAi": "Connecter des modèles d’IA (Claude, ChatGPT, Gemini)…",
+			"noModels": "{name} n’a indiqué aucun modèle pour cette clé."
 		},
 		"loadedLower": "chargé",
 		"loaded": "Chargé",

@@ -8,8 +8,10 @@
  *   or their own RunPod pod, Hugging Face Space or Modal app (providers
  *   `runpod` / `hf_space` / `modal`, lib/fleet/own-cloud.ts). The person holds
  *   the machine's control token, so anything handed to it is handed to them.
- *   It receives only items whose user is its owner: no exception, pins
- *   included. A user-owned row with no owner receives nothing.
+ *   It receives only items whose user is its owner, pins included. A
+ *   user-owned row with no owner receives nothing. One exception: a Hugging
+ *   Face Space its owner shared also takes the jobs held for it (pinned) of a
+ *   person who accepted that (`sharedWith`, lib/fleet/shared-space.ts).
  * - An operator box dedicated to one user (worker_dedicate, lib/fleet/dedicated-assign.ts).
  *   The operator holds its token. It receives its owner's items, plus a job
  *   the operator pinned to that very box (a fleet test, `__instanceId`), as
@@ -37,6 +39,8 @@ export interface OwnerMachine {
 	instanceId: string;
 	provider?: string | null;
 	dedicatedUserId?: string | null;
+	/** A Space only: the people it is shared with now (lib/fleet/shared-space.ts withSpaceBorrowers). */
+	sharedWith?: readonly string[];
 }
 
 /** The person holds this machine's token: their AWS GPU, desktop app, RunPod pod, Space or Modal app. */
@@ -53,10 +57,20 @@ function ownerOf(machine: OwnerMachine): string | null {
 	return id || null;
 }
 
+/** A Space its owner shared with this person, who chose to use it. */
+export function machineSharedWith(machine: Pick<OwnerMachine, "provider" | "sharedWith">, userId: string | null | undefined): boolean {
+	return machine.provider === "hf_space" && !!userId && machine.sharedWith?.includes(userId) === true;
+}
+
+/** The person's own machine, or a Space shared with them: what runs there costs this site nothing. */
+export function machineOwnedOrShared(machine: Pick<OwnerMachine, "provider" | "dedicatedUserId" | "sharedWith">, userId: string | null | undefined): boolean {
+	return !!machine.dedicatedUserId && (machine.dedicatedUserId === userId || machineSharedWith(machine, userId));
+}
+
 /**
  * Whether this machine may be handed an item (job, editor session, authorize
  * or upload URL) of `userId`. `pinnedHere`: the item names this machine
- * itself (`__instanceId`); only an operator box honours that.
+ * itself (`__instanceId`); only an operator box and a shared Space honour that.
  */
 export function machineMayServeUser(
 	machine: OwnerMachine,
@@ -66,7 +80,9 @@ export function machineMayServeUser(
 	if (isWorkflowMachineId(machine.instanceId)) return opts.workflowHere === true;
 	const owner = ownerOf(machine);
 	const user = typeof userId === "string" ? userId.trim() : "";
-	if (isUserOwnedMachine(machine)) return owner != null && user === owner;
+	if (isUserOwnedMachine(machine)) {
+		return owner != null && (user === owner || (opts.pinnedHere === true && machineSharedWith(machine, user)));
+	}
 	if (!owner) return true;
 	return user === owner || opts.pinnedHere === true;
 }

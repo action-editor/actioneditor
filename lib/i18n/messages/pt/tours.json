@@ -30,16 +30,16 @@
 		}
 	},
 	"api-keys": {
-		"label": "Chaves de API e MCP",
+		"label": "Conectar apps de IA",
 		"steps": {
 			"welcome": {
-				"title": "Chaves de API e acesso MCP",
+				"title": "Conectar apps de IA",
 				"description": "Chaves de API pessoais permitem que um cliente MCP remoto (Claude Desktop, Cursor, ChatGPT) se conecte à sua conta."
 			},
 			"open-api-keys": {
-				"title": "Abrir Chaves de API",
-				"description": "Clique no botão Chaves de API na barra de ferramentas.",
-				"actionLabel": "Abrir Chaves de API"
+				"title": "Abrir Conectar apps de IA",
+				"description": "É uma aba de Configurações. Pressione Abrir Configurações e iremos até lá.",
+				"actionLabel": "Abrir Configurações"
 			},
 			"panel-overview": {
 				"title": "Conectar um cliente MCP",
@@ -200,8 +200,8 @@
 				"description": "A geração roda no navegador. Inicie um trabalho em um dispositivo e acompanhe de outro. O painel Dispositivos mostra todos os lugares em que você está conectado."
 			},
 			"open-devices": {
-				"title": "Abrir Chaves de API e acesso MCP",
-				"description": "Dispositivos é uma aba de Chaves de API e acesso MCP. Pressione Abrir Dispositivos e iremos até lá.",
+				"title": "Abrir Conectar apps de IA",
+				"description": "Dispositivos fica em Configurações → Conectar apps de IA. Pressione Abrir Dispositivos e iremos até lá.",
 				"actionLabel": "Abrir Dispositivos"
 			},
 			"panel-overview": {
@@ -453,12 +453,12 @@
 				"description": "Conecte o HighLevel aqui, depois navegue e importe mídia para o kit do pipeline."
 			},
 			"api-keys-hint": {
-				"title": "Acesso para desenvolvedores e MCP",
-				"description": "O painel Chaves de API da barra de ferramentas emite chaves pessoais para que um cliente MCP remoto possa controlar seu espaço de trabalho."
+				"title": "Conectar apps de IA",
+				"description": "Configurações → Conectar apps de IA emite chaves pessoais para que um cliente MCP remoto controle seu espaço de trabalho."
 			},
 			"complete": {
 				"title": "Tudo pronto!",
-				"description": "Contas sociais na barra de ferramentas, armazenamento em Fontes, acesso para desenvolvedores por Chaves de API."
+				"description": "Contas sociais na barra de ferramentas, armazenamento em Fontes, apps de IA em Configurações."
 			}
 		}
 	},
@@ -946,7 +946,7 @@
 			},
 			"toolbar": {
 				"title": "Barra de ferramentas",
-				"description": "A barra superior tem Pesquisa, Monetização, Gerar, Contas sociais e Chaves de API e acesso MCP. Os Modelos de IA ficam em Configurações. Vamos abrir os que você vai usar primeiro.",
+				"description": "A barra superior tem Pesquisa, Monetização, Gerar e Contas sociais. Modelos de IA, Chaves e Conectar apps de IA ficam em Configurações. Vamos abrir os que você vai usar primeiro.",
 				"artifact": {
 					"description": "A barra superior tem Pesquisa, Monetização, Gerar e Contas sociais. Configurações fica em Mais. Vamos abrir primeiro as que você vai usar."
 				}
@@ -1002,7 +1002,7 @@
 				}
 			},
 			"mcp-button": {
-				"title": "Chaves de API e MCP",
+				"title": "Conectar apps de IA",
 				"description": "É assim que você deixa o ChatGPT, Claude, Gemini ou Cursor controlarem o estúdio. Vamos abrir para você criar uma chave e ir direto à página de conectores de cada cliente."
 			},
 			"mcp-create": {
@@ -1032,7 +1032,7 @@
 			},
 			"help-panel": {
 				"title": "Tutoriais passo a passo",
-				"description": "Sempre que quiser um tour guiado por um recurso, abra este botão de ajuda (canto inferior direito). Ele lista todos os tutoriais — Pipelines, Faixas, Gerar imagem, Chaves de API e MCP e mais — e você pode repetir qualquer um quando quiser. Pressione ? para os atalhos de teclado, não este painel.",
+				"description": "Sempre que quiser um tour guiado por um recurso, abra este botão de ajuda (canto inferior direito). Ele lista todos os tutoriais — Pipelines, Faixas, Gerar imagem, Conectar apps de IA e mais — e você pode repetir qualquer um quando quiser. Pressione ? para os atalhos de teclado, não este painel.",
 				"artifact": {
 					"description": "Sempre que quiser um tour guiado por um recurso, abra este botão de ajuda (canto inferior direito). Ele lista todos os tutoriais — Pipelines, Faixas, Legendas, Exportar e mais — e você pode repetir qualquer um quando quiser. Pressione ? para os atalhos de teclado, não este painel."
 				}

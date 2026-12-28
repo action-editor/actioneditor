@@ -16,6 +16,8 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { keyedScopeId } from "@/lib/fleet/workflow-stamp";
+import { listNamedKeys } from "./backend-store";
 import { closeScopePoolsForUninstall, type PoolDeps } from "./pool";
 import { pauseWorkflowSpace } from "./space";
 import { forgetLocation } from "./store";
@@ -48,7 +50,12 @@ export async function forgetWorkflowScope(
 		kept.push("clore", "salad");
 	}
 	try {
-		if (!(await pauseWorkflowSpace(supabase, scope.scope, scope.id, deps.fetch))) {
+		// The default connection's Space, then each named key's.
+		const named = await listNamedKeys(supabase, scope, "huggingface");
+		const paused = await Promise.all(
+			["", ...named.map((k) => k.keyId)].map((keyId) => pauseWorkflowSpace(supabase, scope.scope, keyedScopeId(scope.id, keyId), deps.fetch)),
+		);
+		if (paused.includes(false)) {
 			kept.push("huggingface");
 			let up = supabase
 				.from("ghl_workflow_backends")

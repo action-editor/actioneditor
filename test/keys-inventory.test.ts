@@ -157,7 +157,8 @@ test("every use, place and runs-on line has words in every language", () => {
 test("the panel and the routes never draw or answer a key", () => {
 	const panel = read("packages/actioneditor-editor/editor/settings/KeysPanel.tsx");
 	// Keys reach the server only through the stores' own routes and helpers, or the share route.
-	for (const route of ["/api/keys", "/api/user/compute-connections", "/api/highlevel-workflows/settings"]) assert.ok(panel.includes(route), route);
+	const sources = panel + read("packages/actioneditor-editor/editor/settings/compute-connect.ts");
+	for (const route of ["/api/keys", "/api/user/compute-connections", "/api/highlevel-workflows/settings"]) assert.ok(sources.includes(route), route);
 	assert.ok(!/ciphertext|secret_sealed|openOwnKeyForShare/.test(panel), "the panel knows nothing of sealed values");
 	const route = read("app/api/keys/route.ts");
 	assert.ok(!/openOwnKeyForShare|getComputeSecrets|backendSecret/.test(route), "the route itself opens no key");
@@ -326,4 +327,23 @@ test("Claude starts on its newest Opus; any listed model can still be picked", (
 		assert.match(src, /defaultModelOf\(/, file);
 		assert.doesNotMatch(src, /models\[0\]\?\.id|listModels\(key\)\)\[0\]/, file);
 	}
+});
+
+test("named workflow keys: their own rows and ids, never replacing or replaced", async () => {
+	const { keyInventory: inventory } = await import("../lib/keys/inventory");
+	const row = (scope: "company" | "location", keyId: string | null, keyName: string | null) => ({
+		scope, provider: "huggingface", accountName: "acme", hint: "…a1b2", status: "ok" as const, message: null, details: {}, keyId, keyName,
+	});
+	const site = inventory({ workflow: [row("company", null, null), row("location", "bbbbbbbbbb", "Client B"), row("location", "aaaaaaaaaa", "Client A")] }).find((g) => g.place === "site");
+	assert.deepEqual(site?.rows.map((r) => [r.id, r.named?.name ?? null, r.replaced]), [
+		["workflow:location:huggingface:aaaaaaaaaa", "Client A", false],
+		["workflow:location:huggingface:bbbbbbbbbb", "Client B", false],
+		["workflow:company:huggingface", null, false],
+	]);
+});
+
+test("the HighLevel card removes the key on its own row, not the default one", () => {
+	const card = readFileSync(new URL("../app/(embeds)/ext/settings/workflow-backends-card.tsx", import.meta.url), "utf8");
+	assert.match(card, /values: null, keyId: b\.keyId/);
+	assert.match(card, /const defaults = usable\.filter\(\(b\) => !b\.keyId\)/);
 });

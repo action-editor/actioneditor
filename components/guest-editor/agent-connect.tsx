@@ -10,7 +10,7 @@
  * connected the chip says so and names the tool it is running.
  *
  * AgentConnect is mounted by the guest editor page only. The same connection
- * is offered to everyone under API Keys & MCP Access
+ * is offered to everyone under Settings → Connect AI apps
  * (packages/actioneditor-editor/editor/LocalAgentSection.tsx), and a signed-in editor
  * mounts AgentPairingAsk from its toolbar. All behind PUBLIC_AGENT_BRIDGE.
  */

@@ -80,12 +80,13 @@ const INTEGRATIONS_STEPS: TourStep[] = [
   },
   {
     id: "api-keys-hint",
-    target: "[data-tour='toolbar-api-keys']",
-    title: "Developer & MCP Access",
+    target: "[data-tour='settings-btn']",
+    fallbackTarget: "[data-tour='toolbar-more'], [data-tour='toolbar-menu']",
+    title: "Connect AI apps",
     description:
-      "The toolbar's API Keys panel issues personal keys so a remote MCP client can drive your workspace.",
+      "Settings → Connect AI apps issues personal keys so a remote MCP client can drive your workspace.",
     position: "bottom",
-    skipIf: () => !document.querySelector("[data-tour='toolbar-api-keys']"),
+    skipIf: () => !document.querySelector("[data-tour='settings-btn'], [data-tour='toolbar-more'], [data-tour='toolbar-menu']"),
     onEnter: closeToolbarPanels,
   },
   {
@@ -93,7 +94,7 @@ const INTEGRATIONS_STEPS: TourStep[] = [
     target: null,
     title: "All Set!",
     description:
-      "Social accounts in the toolbar, storage on Sources, developer access via API Keys.",
+      "Social accounts in the toolbar, storage on Sources, AI apps in Settings.",
     position: "center",
   },
 ];

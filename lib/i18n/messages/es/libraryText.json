@@ -201,7 +201,7 @@
 	"hfStudio": {
 		"batchShort": "Se crearon {made} de {count} imágenes",
 		"keepCopyStopped": "Las copias ya no se guardan en tu bucket de Hugging Face",
-		"keepCopyStoppedBody": "La copia de este trabajo no se guardó, así que se ha desactivado. Vuelve a activarlo en Ajustes → Mi GPU → Conexiones."
+		"keepCopyStoppedBody": "La copia de este trabajo no se guardó, así que se ha desactivado. Vuelve a activarlo en Ajustes → Mi GPU."
 	},
 	"whereWorkRuns": {
 		"runners": {

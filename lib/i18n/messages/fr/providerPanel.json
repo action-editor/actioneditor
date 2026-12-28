@@ -25,7 +25,7 @@
 		"titleAgain": "Reconnectez votre clé {provider}",
 		"body": "Ajoutez votre clé API {provider} dans Clés. La clé est conservée chiffrée sur votre compte et ne sert qu'au travail que vous lancez. Ce que {provider} crée est facturé par {provider} sur votre propre compte.",
 		"openKeys": "Ouvrir Clés",
-		"whereKeys": "Ouvrez Clés depuis la barre d'outils et choisissez Comptes IA.",
+		"whereKeys": "Ouvrez Paramètres → Clés pour l'ajouter.",
 		"newHere": "Pas encore de compte {provider} ? Créez-en un",
 		"referralNote": "Ceci est un lien de parrainage. Nous pouvons être rémunérés si vous vous inscrivez par ce lien."
 	},

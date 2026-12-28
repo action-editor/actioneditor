@@ -1,5 +1,7 @@
 "use client";
 
+import { KEYS_CHANGED_EVENT } from "@/lib/keys/inventory";
+import { KeyShareControl } from "./settings/KeySharing";
 import { AlertTriangle, CheckCircle2, ExternalLink, Eye, EyeOff, FolderOpen, Loader2, Sparkles } from "lucide-react";
 import { askConfirm } from "@/lib/editor/web-confirm";
 import { useLocale, useTranslations } from "use-intl";
@@ -102,10 +104,17 @@ export function AiAccountsPanel({ onBrowse, hideIntro = false, headingLevel = 3,
 	useEffect(() => {
 		if (guest || !getEditorHost().libraries.account) return;
 		void load();
+		// A key changed on Settings → Keys (a shared one taken up or put down): read again whose answers.
+		const onKeys = (e: Event) => {
+			if ((e as CustomEvent<{ from?: string } | null>).detail?.from !== "ai-accounts") void load();
+		};
+		window.addEventListener(KEYS_CHANGED_EVENT, onKeys);
+		return () => window.removeEventListener(KEYS_CHANGED_EVENT, onKeys);
 	}, [guest, load]);
 
 	const setConnection = useCallback((providerId: string, connection: ProviderConnectionInfo | null) => {
 		setProviders((prev) => (prev ? prev.map((p) => (p.id === providerId ? { ...p, connection } : p)) : prev));
+		window.dispatchEvent(new CustomEvent(KEYS_CHANGED_EVENT, { detail: { from: "ai-accounts" } }));
 	}, []);
 
 	if (guest) {
@@ -174,6 +183,7 @@ function ProviderCard({
 	announce: (text: string) => void;
 }) {
 	const t = useTranslations("aiAccounts");
+	const tShare = useTranslations("keys.sharing");
 	const locale = useLocale();
 	const ids = useId();
 	const headingRef = useRef<HTMLHeadingElement>(null);
@@ -198,6 +208,8 @@ function ProviderCard({
 	}, [replacing]);
 
 	const formOpen = !connection || replacing;
+	// Another person's key, shared with this account and in use: theirs to replace or remove.
+	const sharedBy = connection?.sharedBy;
 	const needsReconnect = connection?.status === "needs_reconnect";
 	const keysUrl = safeExternalUrl(descriptor.keysUrl);
 	const docsUrl = safeExternalUrl(descriptor.docsUrl);
@@ -344,6 +356,11 @@ function ProviderCard({
 							<p>{t("reconnect.body")}</p>
 						</div>
 					) : null}
+					{sharedBy !== undefined ? (
+						<p className="text-2 text-gray-11" data-ai-account-shared>
+							{tShare("by", { name: sharedBy })}. {tShare("stopWhere")}
+						</p>
+					) : null}
 					<dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-2">
 						{hint ? (
 							<>
@@ -393,14 +410,17 @@ function ProviderCard({
 								disabled={busy !== null}
 								className={needsReconnect ? primaryButton : plainButton}
 							>
-								{t("replaceKey")}
+								{sharedBy !== undefined ? tShare("ownKey") : t("replaceKey")}
 							</button>
-							<button type="button" onClick={() => void remove()} disabled={busy !== null} className={plainButton}>
-								{busy === "remove" ? <Loader2 size={14} aria-hidden="true" className="animate-spin" /> : null}
-								{t("removeKey")}
-							</button>
+							{sharedBy === undefined ? (
+								<button type="button" onClick={() => void remove()} disabled={busy !== null} className={plainButton}>
+									{busy === "remove" ? <Loader2 size={14} aria-hidden="true" className="animate-spin" /> : null}
+									{t("removeKey")}
+								</button>
+							) : null}
 						</div>
 					)}
+					{sharedBy === undefined && !replacing ? <KeyShareControl provider={provider.id} name={label} library={descriptor.capabilities.includes("account.browse")} /> : null}
 				</>
 			) : null}
 

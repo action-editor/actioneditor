@@ -44,8 +44,10 @@ export type KeyUse =
 export type KeyRunsOn = "tab" | "tabMachines" | "siteAi" | "siteMachines" | "forward" | "kept";
 
 export interface KeyRow {
-	/** Stable within a list: `<store>:<owner>:<provider>`. */
+	/** Stable within a list: `<store>:<owner>:<provider>`, and a named key's id after it. */
 	id: string;
+	/** A named workflow key: the id steps hold and the name an admin gave it. Null for every other row. */
+	named: { id: string; name: string } | null;
 	store: KeyStore;
 	place: KeyPlace;
 	owner: KeyOwner;
@@ -84,6 +86,10 @@ export interface KeyRow {
 	models: KeyModels | null;
 	/** A workflow AI key's calls over the last 30 days; null when unknown or not an AI key. */
 	usage: WorkflowKeyUsage | null;
+	/** An AI key another person shared with the viewer, in use: their name. The key is theirs; what it is used for is the viewer's. */
+	sharedBy?: string;
+	/** The viewer's own key, put aside while they use one shared with them: that person's name. */
+	pausedFor?: string;
 }
 
 export interface KeyModels {
@@ -105,11 +111,17 @@ export const KEY_LABELS: Readonly<Record<string, string>> = {
 	modal: "Modal",
 	aws: "AWS",
 	site: "Action Editor site",
+	heygen: "HeyGen",
+	higgsfield: "Higgsfield",
 };
 
 export const AI_KEY_PROVIDERS = ["anthropic", "openai", "gemini"] as const;
 /** Compute providers HighLevel workflows can run on (integrations/highlevel-workflows/backends.ts). */
 export const WORKFLOW_MACHINE_PROVIDERS = ["huggingface", "clore", "salad"] as const;
+
+/** What an agency or a location may keep several of, each with a name a workflow step chooses. */
+export const NAMED_KEY_PROVIDERS: readonly string[] = [...AI_KEY_PROVIDERS, "huggingface"];
+export const KEY_NAME_MAX = 40;
 
 export function keyLabel(provider: string): string {
 	return KEY_LABELS[provider] ?? provider;
@@ -131,7 +143,7 @@ type Choice = { provider: string; model?: string } | null;
 
 /** OwnKeysState / DeviceKeysState, narrowed to what the list needs. */
 export interface AiKeysInput {
-	providers: Array<{ id: string; label?: string; connected: boolean; hint: string | null; status: "ok" | "refused"; lastError: string | null }>;
+	providers: Array<{ id: string; label?: string; connected: boolean; hint: string | null; status: "ok" | "refused"; lastError: string | null; sharedBy?: string; ownKey?: boolean }>;
 	uses: Record<string, Choice>;
 	/** Device only: the vault is locked, so its keys cannot be used until it is opened. */
 	unlocked?: boolean;
@@ -157,6 +169,9 @@ export interface WorkflowInput {
 	status: "ok" | "unchecked" | "needs_reconnect";
 	message: string | null;
 	details: Record<string, string>;
+	/** A named key, used only by steps that choose it; absent or null for the default connection. */
+	keyId?: string | null;
+	keyName?: string | null;
 	linked?: { name: string | null; you: boolean } | null;
 	usage?: WorkflowKeyUsage | null;
 }
@@ -165,13 +180,17 @@ const OWN_USE_ORDER = ["director", "clipping", "contentWriting", "svgGraphics"] 
 
 function aiRows(input: AiKeysInput, store: "device-ai" | "account-ai"): KeyRow[] {
 	const place: KeyPlace = store === "device-ai" ? "browser" : "site";
-	return input.providers
+	// A shared key in use answers the work, so it carries the uses; a key of one's own beside it is put aside.
+	const kept = input.providers
 		.filter((p) => p.connected)
-		.map((p) => {
-			const uses = OWN_USE_ORDER.filter((u) => input.uses[u]?.provider === p.id) as KeyUse[];
+		.flatMap((p): Array<AiKeysInput["providers"][number] & { pausedFor?: string }> => (p.sharedBy === undefined ? [p] : [{ ...p, hint: null }, ...(p.ownKey ? [{ ...p, sharedBy: undefined, pausedFor: p.sharedBy, status: "ok" as const }] : [])]));
+	return kept.map((p) => {
+			const pausedFor = p.pausedFor;
+			const uses = (pausedFor === undefined ? OWN_USE_ORDER.filter((u) => input.uses[u]?.provider === p.id) : []) as KeyUse[];
 			const locked = store === "device-ai" && input.unlocked === false;
 			return {
-				id: `${store}:me:${p.id}`,
+				id: `${store}:me:${p.id}${p.sharedBy === undefined ? "" : ":shared"}`,
+				named: null,
 				store,
 				place,
 				owner: "me" as const,
@@ -184,7 +203,7 @@ function aiRows(input: AiKeysInput, store: "device-ai" | "account-ai"): KeyRow[]
 				status: p.status === "refused" ? ("refused" as const) : locked ? ("locked" as const) : ("ok" as const),
 				message: p.status === "refused" ? p.lastError : null,
 				replaced: false,
-				shareable: store === "account-ai" && p.status !== "refused",
+				shareable: store === "account-ai" && p.status !== "refused" && p.sharedBy === undefined,
 				linked: null,
 				runsWorkflowsFor: [],
 				site: null,
@@ -192,6 +211,8 @@ function aiRows(input: AiKeysInput, store: "device-ai" | "account-ai"): KeyRow[]
 					? { kind: "own" as const, jobs: uses.map((u) => ({ job: u as string, model: input.uses[u]?.model ?? null })), defaultModel: null }
 					: null,
 				usage: null,
+				...(p.sharedBy === undefined ? {} : { sharedBy: p.sharedBy }),
+				...(pausedFor === undefined ? {} : { pausedFor }),
 			};
 		});
 }
@@ -199,6 +220,7 @@ function aiRows(input: AiKeysInput, store: "device-ai" | "account-ai"): KeyRow[]
 function computeRows(input: readonly ComputeInput[], store: "device-compute" | "account-compute"): KeyRow[] {
 	return input.map((c) => ({
 		id: `${store}:me:${c.provider}`,
+		named: null,
 		store,
 		place: store === "device-compute" ? ("browser" as const) : ("site" as const),
 		owner: "me" as const,
@@ -228,13 +250,14 @@ function workflowUses(provider: string): KeyUse[] {
 }
 
 function workflowRows(input: readonly WorkflowInput[], store: "workflow" | "remote", site: string | null): KeyRow[] {
-	const locationHas = new Set(input.filter((b) => b.scope === "location").map((b) => b.provider));
+	const locationHas = new Set(input.filter((b) => b.scope === "location" && !b.keyId).map((b) => b.provider));
 	return input.map((b) => {
 		const owner: KeyOwner = b.scope === "company" ? "company" : "location";
 		const forwards = store === "workflow" && b.provider === "site";
 		const rowSite = forwards ? (b.details.url ?? (b.accountName ? `https://${b.accountName}` : null)) : site;
 		return {
-			id: `${store}:${owner}:${b.provider}`,
+			id: `${store}:${owner}:${b.provider}${b.keyId ? `:${b.keyId}` : ""}`,
+			named: b.keyId ? { id: b.keyId, name: b.keyName || b.keyId } : null,
 			store,
 			place: store === "remote" ? ("other-site" as const) : ("site" as const),
 			owner,
@@ -246,7 +269,7 @@ function workflowRows(input: readonly WorkflowInput[], store: "workflow" | "remo
 			runsOn: store === "remote" ? ("kept" as const) : forwards ? ("forward" as const) : isAi(b.provider) ? ("siteAi" as const) : ("siteMachines" as const),
 			status: b.status === "needs_reconnect" ? ("refused" as const) : b.status === "unchecked" ? ("unchecked" as const) : ("ok" as const),
 			message: b.status === "needs_reconnect" ? b.message : null,
-			replaced: owner === "company" && locationHas.has(b.provider),
+			replaced: owner === "company" && !b.keyId && locationHas.has(b.provider),
 			shareable: false,
 			linked: store === "workflow" && b.linked ? { name: b.linked.name, you: b.linked.you } : null,
 			runsWorkflowsFor: [],
@@ -269,6 +292,8 @@ export interface KeyInventoryInput {
 	accountAi?: AiKeysInput | null;
 	deviceCompute?: readonly ComputeInput[] | null;
 	accountCompute?: readonly ComputeInput[] | null;
+	/** Keys other people shared with the viewer (lib/keys/shares.ts). */
+	sharedWithMe?: readonly { provider: string; sharedBy: string; inUse: boolean }[] | null;
 	workflow?: readonly WorkflowInput[] | null;
 	/** What the scope's own Action Editor site reported, when workflows forward there (stage 5). */
 	remote?: { site: string; backends: readonly WorkflowInput[] } | null;
@@ -284,7 +309,7 @@ export interface KeyGroup {
 const OWNER_ORDER: Record<KeyOwner, number> = { me: 0, location: 1, company: 2 };
 
 function sortRows(rows: KeyRow[]): KeyRow[] {
-	return [...rows].sort((a, b) => OWNER_ORDER[a.owner] - OWNER_ORDER[b.owner] || a.label.localeCompare(b.label));
+	return [...rows].sort((a, b) => OWNER_ORDER[a.owner] - OWNER_ORDER[b.owner] || a.label.localeCompare(b.label) || (a.named?.name ?? "").localeCompare(b.named?.name ?? ""));
 }
 
 /** Every key, in the order Settings → Keys shows it: this browser, this site, then the other site. */
@@ -297,12 +322,17 @@ export function keyInventory(input: KeyInventoryInput): KeyGroup[] {
 	// A personal key says which workflows here run on it; a location's own key wins over the agency's.
 	const mine = (rows: KeyRow[]) =>
 		rows.map((r) => {
-			const runs = workflow.filter((w) => w.linked?.you && w.provider === r.provider && !w.replaced).map((w) => w.owner as "location" | "company");
+			const runs = workflow.filter((w) => r.sharedBy === undefined && w.linked?.you && w.provider === r.provider && !w.replaced).map((w) => w.owner as "location" | "company");
 			return runs.length ? { ...r, runsWorkflowsFor: runs } : r;
 		});
+	// A machine sign-in of one's own (Hugging Face) while a shared one does the generating.
+	const paused = (r: KeyRow): KeyRow => {
+		const by = input.sharedWithMe?.find((s) => s.inUse && s.provider === r.provider);
+		return by ? { ...r, pausedFor: by.sharedBy } : r;
+	};
 	const site = sortRows([
 		...mine(input.accountAi ? aiRows(input.accountAi, "account-ai") : []),
-		...mine(input.accountCompute ? computeRows(input.accountCompute, "account-compute") : []),
+		...mine(input.accountCompute ? computeRows(input.accountCompute, "account-compute").map(paused) : []),
 		...workflow,
 	]);
 	const groups: KeyGroup[] = [

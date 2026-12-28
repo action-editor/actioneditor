@@ -96,8 +96,10 @@ export function hfStudioWay(fetchImpl: FetchLike = (url, init) => fetch(url, ini
 		try {
 			const res = await fetchImpl("/api/user/compute-connections", { credentials: "same-origin", cache: "no-store" });
 			if (res.ok) {
-				const body = (await res.json().catch(() => null)) as { providers?: Array<{ id?: string; connection?: { status?: string } | null }> } | null;
-				const hf = body?.providers?.find((p) => p.id === "huggingface")?.connection;
+				const body = (await res.json().catch(() => null)) as { providers?: Array<{ id?: string; connection?: { status?: string } | null; shared?: { status?: string } }> } | null;
+				// A sign-in shared with the account and in use sends its calls, before one of its own.
+				const row = body?.providers?.find((p) => p.id === "huggingface");
+				const hf = row?.shared ?? row?.connection;
 				if (hf && hf.status !== "needs_reconnect") return "account";
 			}
 		} catch {}

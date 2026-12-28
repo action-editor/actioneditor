@@ -25,7 +25,7 @@
 		"titleAgain": "Vuelve a conectar tu clave de {provider}",
 		"body": "Añade tu clave de API de {provider} en Claves. La clave se guarda cifrada en tu cuenta y solo se usa para el trabajo que tú inicias. Lo que crea {provider} te lo cobra {provider} en tu propia cuenta.",
 		"openKeys": "Abrir Claves",
-		"whereKeys": "Abre Claves desde la barra de herramientas y elige Cuentas de IA.",
+		"whereKeys": "Abre Ajustes → Claves para añadirla.",
 		"newHere": "¿No tienes cuenta en {provider}? Crea una",
 		"referralNote": "Este es un enlace de referido. Podemos recibir un pago si te registras con él."
 	},

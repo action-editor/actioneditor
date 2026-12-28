@@ -18,7 +18,7 @@ Endpoint: `https://www.actioneditor.com/api/mcp`
 
 ## Prerequisites
 
-1. **API key** — create one in the app under **API Keys & MCP Access**. Keys look like `ec_<64 hex chars>` and are shown only once.
+1. **API key** — create one in the app under **Settings → Connect AI apps**. Keys look like `ec_<64 hex chars>` and are shown only once.
 2. **Signed-in browser tab** — many tools run in the user's browser (local AI, WebCodecs render, Whisper transcription). Keep an Action Editor tab open and signed in to the same account as the API key.
 3. **No experience id** — tools take no `experienceId`. The id came from Whop; no tool reads one, and a value a caller sends is ignored.
 
@@ -40,7 +40,7 @@ Use a dedicated key for ChatGPT. Query-param keys can appear in logs or browser 
 
 ## Without an account, or without a key
 
-Everything above is the account's MCP: `/api/mcp`, a key, and our servers in between. Three other ways reach the editor directly on the person's own computer. None of them uses a key, and for a guest none of them sends a tool call, a result or a file through our servers. All three are found in the editor under **API Keys & MCP Access**.
+Everything above is the account's MCP: `/api/mcp`, a key, and our servers in between. Three other ways reach the editor directly on the person's own computer. None of them uses a key, and for a guest none of them sends a tool call, a result or a file through our servers. All three are found in the editor under **Settings → Connect AI apps**.
 
 | Way | Who it is for | What the AI app is given |
 |---|---|---|

@@ -1,6 +1,6 @@
 /**
  * The editor panels that only work with an account (API keys and Devices in
- * API Keys & MCP Access, Generate → Links, Research) show a
+ * Connect AI apps, Generate → Links, Research) show a
  * guest one sign-up card: what the feature does, that it needs a free
  * account, and Sign up free. They ask the server for nothing, so a guest never
  * sees a 401 or an empty state the server's refusal made. An account sees

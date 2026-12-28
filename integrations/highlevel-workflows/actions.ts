@@ -18,7 +18,7 @@ import { getStorageUsage } from "@/lib/storage/usage";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { isClonedVoiceId } from "@/lib/tts/cloned-voice-ids";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
-import { isWorkflowPoolId, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
+import { isWorkflowPoolId, keyedScopeId, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
 import { type WorkflowKeyRef, workflowKeyArgs, workflowKeyNote } from "@/lib/llm/own-keys/job-tools";
 import { backendSecret, completeWithWorkflowKey, forwardToSite, loadBackendRows, workflowKeyLabel } from "./backend-store";
 import {
@@ -27,6 +27,7 @@ import {
 	choiceLabel,
 	forwardingSite,
 	type KindPick,
+	isChosenRow,
 	parseBackendChoice,
 	payerRows,
 	pickBackends,
@@ -420,15 +421,15 @@ export function saveTarget(
 	if (!parsed || parsed === "invalid" || parsed.provider !== "huggingface") {
 		return { refusal: "This step's Where to save choice was not understood. Open the step and choose again. Nothing was run." };
 	}
-	const row = rows.find((r) => r.scope === parsed.scope && r.provider === "huggingface");
+	const row = rows.find((r) => isChosenRow(r, parsed));
 	const id = parsed.scope === "company" ? companyId : locationId;
 	if (!row || !id) {
 		return { refusal: `${choiceLabel(parsed, "bucket")}, chosen in this step, is not there: Hugging Face is not connected for this location's workflows. Connect it under Workflows in Action Editor's HighLevel settings, or choose another place in the step. Nothing was run.` };
 	}
 	if (row.status === "needs_reconnect") {
-		return { refusal: `${choiceLabel(parsed, "bucket")}, chosen in this step, cannot be written: Hugging Face needs connecting again in Action Editor's HighLevel settings. Nothing was run.` };
+		return { refusal: `${choiceLabel({ ...parsed, keyName: row.keyName }, "bucket")}, chosen in this step, cannot be written: Hugging Face needs connecting again in Action Editor's HighLevel settings. Nothing was run.` };
 	}
-	return { save: { target: "huggingface", scope: parsed.scope, id, location: locationId } };
+	return { save: { target: "huggingface", scope: parsed.scope, id: keyedScopeId(id, parsed.keyId), location: locationId } };
 }
 
 /** One action call from HighLevel, already authenticated by its secret header. */
@@ -572,14 +573,14 @@ export async function handleActionCall(
 		const writing = picked.picks.find((p) => p.kind === "writing");
 		const workflowKey: WorkflowKeyRef | null =
 			writing && (writing.provider === "anthropic" || writing.provider === "openai" || writing.provider === "gemini")
-				? { scope: writing.scope, id: writing.scope === "company" ? (location.companyId as string) : call.locationId, provider: writing.provider }
+				? { scope: writing.scope, id: keyedScopeId(writing.scope === "company" ? (location.companyId as string) : call.locationId, writing.keyId), provider: writing.provider }
 				: null;
 		// Each kind's machine: the scope's Hugging Face Space, or its Clore or SaladCloud pool.
 		const workflowMachines: Partial<Record<"voice" | "render" | "media", string>> = {};
 		const machineFor = (p: KindPick) => {
 			if (p.kind === "writing") return;
 			const id = p.scope === "company" ? (location.companyId as string) : call.locationId;
-			if (p.provider === "huggingface") workflowMachines[p.kind] = workflowMachineId(p.scope, id);
+			if (p.provider === "huggingface") workflowMachines[p.kind] = workflowMachineId(p.scope, keyedScopeId(id, p.keyId));
 			else if (p.provider === "clore" || p.provider === "salad") workflowMachines[p.kind] = workflowPoolId(p.provider, p.kind === "media" ? "media" : "editor", p.scope, id);
 		};
 		for (const p of picked.picks) machineFor(p);

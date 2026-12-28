@@ -46,6 +46,7 @@ type AiAccountOp = (typeof AI_ACCOUNT_OPS)[number];
 export interface AiAccountDeps extends ProviderRouteDeps {
 	listedProviders?: () => ListedProvider[];
 	listProviderConnections?: (supabase: McpToolContext["supabase"], userId: string) => Promise<ProviderConnectionInfo[]>;
+	workingProviderConnection?: typeof import("@/lib/credentials/provider-credentials").workingProviderConnection;
 }
 
 type Body = Record<string, unknown>;
@@ -181,7 +182,10 @@ export async function runAiAccount(args: Body, ctx: McpToolContext, deps: AiAcco
 	if (op === "list") {
 		const list = deps.listProviderConnections ?? (await import("@/lib/credentials/provider-credentials")).listProviderConnections;
 		const connections = await list(deps.supabase ?? ctx.supabase, ctx.userId);
-		const accounts = listed.map((p) => accountRow(p, connections.find((c) => c.provider === p.id)));
+		const working = deps.workingProviderConnection ?? (await import("@/lib/credentials/provider-credentials")).workingProviderConnection;
+		const accounts = await Promise.all(
+			listed.map(async (p) => accountRow(p, (await working(deps.supabase ?? ctx.supabase, ctx.userId as string, p.id, connections.find((c) => c.provider === p.id) ?? null)) ?? undefined)),
+		);
 		return {
 			accounts,
 			hasConnected: accounts.some((a) => a.connected === true),

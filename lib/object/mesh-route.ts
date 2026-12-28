@@ -68,9 +68,10 @@ export async function meshRunner(
 		rowSet || boxes || desktop
 			? false
 			: await import("@/lib/compute/store")
-					.then(async ({ listComputeConnections }) =>
-						(await listComputeConnections(supabase, userId)).some((c) => c.provider === "huggingface" && c.status !== "needs_reconnect"),
-					)
+					.then(async ({ workingHuggingFace }) => {
+						const hf = await workingHuggingFace(supabase, userId);
+						return hf !== null && hf.status !== "needs_reconnect";
+					})
 					.catch(() => false);
 	return pickMeshRunner({ runOn, rowSet, order: runOrderFor("mesh", pref), boxes, desktop, hfConnected });
 }

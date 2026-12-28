@@ -548,7 +548,7 @@ test("small text helpers: label keys, lengths, chips, model lists, previews", ()
 
 // ── Where it is, and its words ───────────────────────────────────────────────
 
-test("the panel store opens on an account and counts asks for the Keys window", () => {
+test("the panel store opens on an account", () => {
 	const store = useProviderPanelStore;
 	assert.equal(store.getState().isOpen, false);
 	store.getState().open("acme");
@@ -557,20 +557,16 @@ test("the panel store opens on an account and counts asks for the Keys window", 
 	assert.equal(store.getState().providerId, null);
 	store.getState().close();
 	assert.equal(store.getState().isOpen, false);
-	const before = store.getState().keysAsk;
-	store.getState().askForKeys();
-	assert.equal(store.getState().keysAsk, before + 1);
 });
 
-test("the panel is a tab of the Generate window, opens from the Keys window, and is not offered to guests", () => {
+test("the panel is a tab of the Generate window, opens from Settings → Keys, and is not offered to guests", () => {
 	const hub = read("packages/actioneditor-editor/editor/GenerateHubPanel.tsx");
 	assert.match(hub, /<ProviderAccountsPanel/);
 	assert.match(hub, /!getEditorHost\(\)\.libraries\.account \? \[\] : \[\{ id: "accounts"/);
-	assert.match(hub, /askForKeys\(\)/);
-	const toolbar = read("packages/actioneditor-editor/editor/Toolbar.tsx");
-	assert.match(toolbar, /onBrowseAiAccount=\{/);
-	assert.match(toolbar, /useProviderPanelStore\.getState\(\)\.open\(providerId\)/);
-	assert.match(toolbar, /initialTab=\{accessTab\}/);
+	// A key is typed in Settings → Keys: the panel opens it, and its card there opens the panel.
+	assert.match(hub, /openKeysFor\(providerId\)/);
+	const keys = read("packages/actioneditor-editor/editor/settings/AiAccountKeys.tsx");
+	assert.match(keys, /useProviderPanelStore\.getState\(\)\.open\(providerId\)/);
 	const panel = read(`${PANEL_DIR}/ProviderAccountsPanel.tsx`);
 	// A guest gets the sign-up card and nothing is loaded for them.
 	assert.match(panel, /<GuestSignupCard/);

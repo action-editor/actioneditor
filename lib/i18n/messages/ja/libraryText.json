@@ -201,7 +201,7 @@
 	"hfStudio": {
 		"batchShort": "{count} 枚中 {made} 枚を作成しました",
 		"keepCopyStopped": "Hugging Face のバケットへのコピー保存を停止しました",
-		"keepCopyStoppedBody": "このジョブのコピーが保存されなかったため、コピーの保存をオフにしました。設定 → マイ GPU → 接続 でもう一度オンにできます。"
+		"keepCopyStoppedBody": "このジョブのコピーが保存されなかったため、コピーの保存をオフにしました。設定 → マイ GPU でもう一度オンにできます。"
 	},
 	"whereWorkRuns": {
 		"runners": {

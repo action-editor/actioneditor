@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { AppRequest } from "@/src/web/http";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import { isUserOwnedMachine, type OwnerMachine } from "./machine-owner";
+import { withSpaceBorrowers } from "./shared-space";
 import { isWorkflowMachineId } from "./workflow-stamp";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
@@ -99,12 +100,14 @@ type MachineRow = {
 	control_token?: unknown;
 };
 
-function machineOf(instanceId: string, row: MachineRow | null | undefined): OwnerMachine {
-	return {
+async function machineOf(supabase: ServiceClient, instanceId: string, row: MachineRow | null | undefined): Promise<OwnerMachine> {
+	const machine: OwnerMachine = {
 		instanceId,
 		provider: typeof row?.provider === "string" ? row.provider : null,
 		dedicatedUserId: typeof row?.dedicated_user_id === "string" ? row.dedicated_user_id : null,
 	};
+	await withSpaceBorrowers(supabase, [machine]);
+	return machine;
 }
 
 /**
@@ -138,7 +141,7 @@ export async function authenticateWorker(
 			.maybeSingle();
 		const row = data as MachineRow | null;
 		if (!sharedTokenMayActAs(named, row, presented)) return null;
-		return { instanceId: named, shared: true, machine: machineOf(named, row) };
+		return { instanceId: named, shared: true, machine: await machineOf(supabase, named, row) };
 	}
 
 	if (named) {
@@ -149,7 +152,7 @@ export async function authenticateWorker(
 			.maybeSingle();
 		const row = data as MachineRow | null;
 		if (typeof row?.control_token !== "string" || !sameToken(presented, row.control_token)) return null;
-		return { instanceId: named, shared: false, machine: machineOf(named, row) };
+		return { instanceId: named, shared: false, machine: await machineOf(supabase, named, row) };
 	}
 	if (!opts.lookupByToken) return null;
 	const { data } = await supabase
@@ -160,5 +163,5 @@ export async function authenticateWorker(
 	const row = data as MachineRow | null;
 	const id = clean(row?.instance_id);
 	if (!id || typeof row?.control_token !== "string" || !sameToken(presented, row.control_token)) return null;
-	return { instanceId: id, shared: false, machine: machineOf(id, row) };
+	return { instanceId: id, shared: false, machine: await machineOf(supabase, id, row) };
 }

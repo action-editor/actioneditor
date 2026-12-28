@@ -17,6 +17,12 @@ opens one only to share it, server-side, with a HighLevel location or agency.
 - **The key stays on the server.** It is sealed in the database, opened only inside the provider
   call, and never sent to a tab, a box or the desktop app. A page sees its last four
   characters and nothing else. It is not written to a job row, a usage row, an error or a log.
+- **Shared by choice.** The owner may share a key with people (`lib/keys/shares.ts`,
+  `user_key_shares`, Settings → Keys → Share), as social accounts are shared. The key is not copied:
+  once the other person presses "Use this key", `keyOwnerFor` names the owner's row for each of
+  their calls, until either ends it. They never see the key or its hint, cannot share it on or link
+  it to HighLevel workflows, and the owner sees how often each person used it
+  (`provider_usage.key_owner_id`).
 - **One owner.** A key belongs to one account: the row's key is `(user_id, provider)`. There is no
   team, pipeline or pool key, and `storage_pool_owner_id` is never consulted. A collaborator running
   someone else's pipeline uses their own key, or none.
@@ -107,7 +113,7 @@ Nothing runs it on the server. When the job's owner chose a key for that use:
    goes to one.
 3. **A person's own machine takes its owner's keyed jobs.** A CPU Space has no model, but with a
    key answering it needs none (`keyedPageLanguageJob` in `lib/fleet/scheduler.ts`,
-   `holdForOwnCloud` in `lib/fleet/own-cloud.ts`). It never sees anyone else's job.
+   `holdForOwnCloud` in `lib/fleet/own-cloud.ts`). It never sees anyone else's job, except on a Space its owner shared (`lib/fleet/shared-space.ts`).
 4. **A HighLevel workflow's job** carries a signed `__workflowKey` reference to an agency's or a
    location's key. It runs only on that scope's own editor machine (its Hugging Face Space, or
    its Clore or SaladCloud machines; the job's signed `__workflowMachine` stamp names it), with

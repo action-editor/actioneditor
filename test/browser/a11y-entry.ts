@@ -20,6 +20,7 @@ import { IntlProvider } from "use-intl";
 import messages from "../../lib/i18n/messages/en";
 import { GuestWorkBar } from "../../components/guest-editor/guest-work-bar";
 import { AccountHub } from "../../packages/actioneditor-editor/editor/AccountHub";
+import { KeysPanel } from "../../packages/actioneditor-editor/editor/settings/KeysPanel";
 import { OwnAiKeysBody } from "../../packages/actioneditor-editor/editor/settings/OwnAiKeysPanel";
 import type { DeviceKeysState, OwnKeysState } from "../../lib/llm/own-keys/uses";
 import { InspectorPanel } from "../../packages/actioneditor-editor/editor/InspectorPanel";
@@ -303,6 +304,7 @@ async function mount(theme: Theme): Promise<{ failed: Record<string, string> }> 
 				part("settings-plugins", React.createElement("div", { className: "max-w-2xl" }, React.createElement(PluginsPanel, { bridge: pluginsBridge }))),
 				part("settings-plugins-elsewhere", React.createElement(PluginsPanel, { bridge: null })),
 				part("clip-settings", React.createElement("div", { className: "w-80" }, React.createElement(PluginClipSection, { clipId: "plugin-a11y-countdown" }))),
+				part("settings-keys", React.createElement("div", { className: "max-w-2xl" }, React.createElement(KeysPanel, { highLevel: { locationId: "loc1", companyId: "co1", ssoPayload: "test" } }))),
 				part("own-ai-keys", React.createElement("div", { className: "max-w-2xl" }, React.createElement(OwnAiKeysBody, { state: OWN_KEYS, device: DEVICE_KEYS }))),
 				),
 			),

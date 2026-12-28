@@ -51,7 +51,6 @@ import {
 	HelpCircle,
 	History,
 	Image as ImageIcon,
-	KeyRound,
 	Loader2,
 	Menu,
 	Moon,
@@ -103,7 +102,6 @@ import { phoneMenuRows } from "./panel-registry";
 import { useHiddenParts, usePanelTitle, useSidePanels } from "./use-builtin-parts";
 import { useVoicesStore } from "../stores/voices-store";
 import { agentBridgeEnabled } from "@/sites";
-import { AccessHubPanel } from "./AccessHubPanel";
 import { DesktopAgentLink } from "./LocalAgentSection";
 import { AgentPairingAsk } from "@/components/guest-editor/agent-connect";
 import {
@@ -468,20 +466,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 	const previewingMaster = Boolean(loadedRowId) && !isOpenTemplateFork();
 	const [isSocialOpen, setIsSocialOpen] = useState(false);
 	const [isMonetizationOpen, setIsMonetizationOpen] = useState(false);
-	const [isAccessOpen, setIsAccessOpen] = useState(false);
-	// Set when the AI accounts panel sends a person to the Keys window to connect a key.
-	const [accessTab, setAccessTab] = useState<"ai-accounts" | undefined>(undefined);
-	const keysAsk = useProviderPanelStore((s) => s.keysAsk);
-	const seenKeysAsk = useRef(keysAsk);
-	useEffect(() => {
-		// Only a new ask opens the window: a toolbar that mounts again does not replay an old one.
-		if (keysAsk === seenKeysAsk.current) return;
-		seenKeysAsk.current = keysAsk;
-		setIsSocialOpen(false);
-		setIsMonetizationOpen(false);
-		setAccessTab("ai-accounts");
-		setIsAccessOpen(true);
-	}, [keysAsk]);
 	const openInspiration = useInspirationStore((s) => s.open);
 	const openGenerateImage = useGenerateImageStore((s) => s.open);
 	const closeGenerateImage = useGenerateImageStore((s) => s.close);
@@ -500,7 +484,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 	const closeOtherToolbarDialogs = useCallback(() => {
 		setIsSocialOpen(false);
 		setIsMonetizationOpen(false);
-		setIsAccessOpen(false);
 		closeGenerateHub();
 	}, [closeGenerateHub]);
 
@@ -526,7 +509,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 			onClick: () => {
 				closeGenerateHub();
 				setIsSocialOpen(false);
-				setIsAccessOpen(false);
 				setIsMonetizationOpen(true);
 			},
 			tour: "toolbar-campaigns",
@@ -538,7 +520,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 			onClick: () => {
 				setIsSocialOpen(false);
 				setIsMonetizationOpen(false);
-				setIsAccessOpen(false);
 				openGenerate();
 			},
 			tour: "toolbar-generate",
@@ -550,26 +531,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 			onClick: () => {
 				closeGenerateHub();
 				setIsMonetizationOpen(false);
-				setIsAccessOpen(false);
 				setIsSocialOpen(true);
 			},
 			tour: "toolbar-social",
 		},
-		{
-			label: t("nav.apiKeys"),
-			title: t("nav.apiKeys"),
-			icon: KeyRound,
-			onClick: () => {
-				closeGenerateHub();
-				setIsSocialOpen(false);
-				setIsMonetizationOpen(false);
-				setAccessTab(undefined);
-				setIsAccessOpen(true);
-			},
-			tour: "toolbar-api-keys",
-		},
-		// In the Claude artifact Claude is the AI and there is no account: no keys or MCP access to set up.
-	].filter((item) => !(item.tour === "toolbar-api-keys" && isClaudeArtifact())) satisfies ToolbarNavItem[];
+	] satisfies ToolbarNavItem[];
 
 	const { track } = useAnalytics();
 
@@ -2629,16 +2595,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 			<InspirationPanel pipelineId={activePipelineId} />
 
 			<GenerateHubPanel />
-
-			<AccessHubPanel
-				isOpen={isAccessOpen}
-				onClose={() => setIsAccessOpen(false)}
-				initialTab={accessTab}
-				onBrowseAiAccount={(providerId) => {
-					setIsAccessOpen(false);
-					useProviderPanelStore.getState().open(providerId);
-				}}
-			/>
 
 			{/* A pairing link's question for a signed-in editor; the guest page mounts its own (agent-connect.tsx). */}
 			{agentBridgeEnabled() && getEditorHost().director.accountTools ? <AgentPairingAsk /> : null}

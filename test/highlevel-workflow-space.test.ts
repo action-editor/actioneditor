@@ -223,7 +223,8 @@ test("connecting Hugging Face makes a private copy of our worker Space in their 
 function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
 	const get = (row: Record<string, unknown>, col: string): unknown => {
 		const m = /^(\w+)->>(\w+)$/.exec(col);
-		if (!m) return row[col];
+		// A row from before named keys is the scope's default connection.
+		if (!m) return col === "key_id" ? (row[col] ?? "") : row[col];
 		const obj = row[m[1]] as Record<string, unknown> | null;
 		return obj?.[m[2]] ?? null;
 	};
@@ -235,6 +236,7 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
 		const q = {
 			select: () => q,
 			eq: (c: string, v: unknown) => (filters.push((r) => get(r, c) === v), q),
+			neq: (c: string, v: unknown) => (filters.push((r) => get(r, c) !== v), q),
 			is: (c: string, v: unknown) => (filters.push((r) => (get(r, c) ?? null) === v), q),
 			not: (c: string, _op: string, _v: unknown) => (filters.push((r) => get(r, c) != null), q),
 			limit: () => q,
@@ -403,4 +405,49 @@ test("nothing widens for other light machines, or for a cloned voice", () => {
 	assert.ok(!runnerKindsFor("ai_preview_voice", plain).includes("box_chrome_light"));
 	assert.ok(!runnerKindsFor("ai_preview_voice", clone).includes("box_chrome_light"));
 	assert.ok(!runnerKindsFor("source_transcribe", { fileId: "f" }).includes("box_chrome_light"));
+});
+
+test("named keys: each has its own Space, machine, sealed token and saved-files account, and uninstalling pauses them all", async () => {
+	process.env.CREDENTIALS_KEY ??= "credentials-key-for-tests";
+	const { seal } = await import("../lib/credentials/seal");
+	const { keyedScopeId, splitKeyedScopeId } = await import("../lib/fleet/workflow-stamp");
+	const { pauseWorkflowSpace, workflowSpaceRepo, workflowSpaceToken } = await import("../integrations/highlevel-workflows/space");
+	const { workflowSaveCredentials } = await import("../integrations/highlevel-workflows/save");
+	const KEY = "a1b2c3d4e5";
+	const id = keyedScopeId("co1", KEY);
+	assert.deepEqual(splitKeyedScopeId(id), { id: "co1", keyId: KEY });
+	assert.deepEqual(splitKeyedScopeId("co1"), { id: "co1", keyId: "" });
+	assert.equal(keyedScopeId("co1", ""), "co1", "the default connection keeps its plain id");
+	assert.equal(workflowMachineId("company", id), `wf-hfspace-c-co1-k${KEY}`);
+	assert.equal(workflowSpaceRepo("acme", "company", id), `acme/action-editor-workflows-k${KEY}`);
+	assert.notEqual(workflowSpaceRepo("acme", "company", id), workflowSpaceRepo("acme", "company", "co1"));
+
+	const row = (keyId: string, token: string) => ({
+		company_id: "co1",
+		location_id: null,
+		key_id: keyId,
+		provider: "huggingface",
+		status: "ok",
+		secret_sealed: seal("ghl-workflow-backends", `company:${keyedScopeId("co1", keyId)}:huggingface`, token),
+		details: { space: workflowSpaceRepo("acme", "company", keyedScopeId("co1", keyId)), machine: workflowMachineId("company", keyedScopeId("co1", keyId)) },
+	});
+	const db = fakeDb({ ghl_workflow_backends: [row("", "hf_default"), row(KEY, "hf_named")], worker_instances: [] });
+	assert.equal(await workflowSpaceToken(db, SPACE), "hf_default");
+	assert.equal(await workflowSpaceToken(db, workflowMachineId("company", id)), "hf_named");
+	const whoami = async (token: string) => token;
+	assert.equal((await workflowSaveCredentials(db, { scope: "company", id }, { whoami })).namespace, "hf_named");
+	assert.equal((await workflowSaveCredentials(db, { scope: "company", id: "co1" }, { whoami })).namespace, "hf_default");
+	await assert.rejects(workflowSaveCredentials(db, { scope: "company", id: keyedScopeId("co1", "zzzzzzzzzz") }, { whoami }), /No Hugging Face account/, "a removed key saves nowhere, not in the default account");
+
+	const paused: string[] = [];
+	const fetchImpl = (async (url: string) => {
+		paused.push(String(url));
+		return new Response("{}", { status: 200 });
+	}) as never;
+	const { listNamedKeys } = await import("../integrations/highlevel-workflows/backend-store");
+	for (const k of ["", ...(await listNamedKeys(db, { scope: "company", id: "co1" }, "huggingface")).map((n) => n.keyId)]) {
+		assert.ok(await pauseWorkflowSpace(db, "company", keyedScopeId("co1", k), fetchImpl));
+	}
+	assert.equal(paused.length, 2);
+	assert.ok(paused.some((u) => u.includes(`-k${KEY}/pause`)));
 });

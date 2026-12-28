@@ -30,16 +30,16 @@
 		}
 	},
 	"api-keys": {
-		"label": "API 密钥和 MCP",
+		"label": "连接 AI 应用",
 		"steps": {
 			"welcome": {
-				"title": "API 密钥和 MCP 访问",
+				"title": "连接 AI 应用",
 				"description": "个人 API 密钥可让远程 MCP 客户端（Claude Desktop、Cursor、ChatGPT）连接到你的账号。"
 			},
 			"open-api-keys": {
-				"title": "打开 API 密钥",
-				"description": "点击工具栏中的“API 密钥”按钮。",
-				"actionLabel": "打开 API 密钥"
+				"title": "打开“连接 AI 应用”",
+				"description": "它是“设置”中的一个选项卡。点击“打开设置”，我们会转到那里。",
+				"actionLabel": "打开设置"
 			},
 			"panel-overview": {
 				"title": "连接 MCP 客户端",
@@ -200,8 +200,8 @@
 				"description": "生成在浏览器中运行。在一台设备上启动任务，在另一台设备上查看进度。“设备”面板会显示你登录的所有位置。"
 			},
 			"open-devices": {
-				"title": "打开 API 密钥与 MCP 访问",
-				"description": "“设备”是“API 密钥与 MCP 访问”中的一个选项卡。点击“打开设备”，我们会转到那里。",
+				"title": "打开“连接 AI 应用”",
+				"description": "“设备”位于 设置 → 连接 AI 应用。点击“打开设备”，我们会转到那里。",
 				"actionLabel": "打开设备"
 			},
 			"panel-overview": {
@@ -453,12 +453,12 @@
 				"description": "在这里连接 HighLevel，然后浏览媒体并将其导入流水线素材包。"
 			},
 			"api-keys-hint": {
-				"title": "开发者与 MCP 访问",
-				"description": "工具栏的“API 密钥”面板会签发个人密钥，让远程 MCP 客户端可以操控你的工作区。"
+				"title": "连接 AI 应用",
+				"description": "设置 → 连接 AI 应用 可签发个人密钥，让远程 MCP 客户端操控你的工作区。"
 			},
 			"complete": {
 				"title": "全部就绪！",
-				"description": "社交账号在工具栏中，存储在“素材源”中，开发者访问通过 API 密钥。"
+				"description": "社交账号在工具栏，存储在素材来源，AI 应用在设置中。"
 			}
 		}
 	},
@@ -946,7 +946,7 @@
 			},
 			"toolbar": {
 				"title": "工具栏",
-				"description": "顶部栏包括“调研”“变现”“生成”“社交账号”以及“API 密钥与 MCP 访问”。AI 模型位于“设置”中。我们会先打开你最常用的几个。",
+				"description": "顶部栏包括“调研”“变现”“生成”和“社交账号”。“AI 模型”“密钥”和“连接 AI 应用”位于“设置”中。我们会先打开你最常用的几个。",
 				"artifact": {
 					"description": "顶部栏包括研究、变现、生成和社交账号。设置在“更多”中。我们会先打开你最先会用到的。"
 				}
@@ -1002,7 +1002,7 @@
 				}
 			},
 			"mcp-button": {
-				"title": "API 密钥和 MCP",
+				"title": "连接 AI 应用",
 				"description": "通过这里，你可以让 ChatGPT、Claude、Gemini 或 Cursor 操控工作室。我们会打开它，方便你创建密钥并跳转到各客户端的连接器页面。"
 			},
 			"mcp-create": {
@@ -1032,7 +1032,7 @@
 			},
 			"help-panel": {
 				"title": "分步引导",
-				"description": "任何时候想要某个功能的引导，都可以打开这个帮助按钮（右下角）。它列出了所有引导，包括流水线、轨道、生成图片、API 密钥和 MCP 等，你可以随时重播任何一个。按 ? 查看键盘快捷键，而不是打开此面板。",
+				"description": "任何时候想要某个功能的引导，都可以打开这个帮助按钮（右下角）。它列出了所有引导，包括流水线、轨道、生成图片、连接 AI 应用 等，你可以随时重播任何一个。按 ? 查看键盘快捷键，而不是打开此面板。",
 				"artifact": {
 					"description": "想要某个功能的引导教程时，打开这个帮助按钮（右下角）。它列出所有教程——流水线、轨道、字幕、导出等——随时可以重看。按 ? 查看键盘快捷键，不是这个面板。"
 				}

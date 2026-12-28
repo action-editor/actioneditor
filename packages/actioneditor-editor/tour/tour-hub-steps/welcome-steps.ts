@@ -13,6 +13,10 @@ const noToolbarBtn = (tour: string) => () =>
   !document.querySelector(`[data-tour='${tour}']`) &&
   !document.querySelector("[data-tour='toolbar-menu']");
 
+/** Settings is a button, or a row under More or the phone menu. */
+const noSettingsBtn = () =>
+  !document.querySelector("[data-tour='settings-btn'], [data-tour='toolbar-more'], [data-tour='toolbar-menu']");
+
 const WELCOME_STEPS: TourStep[] = [
   {
     id: "welcome",
@@ -51,7 +55,7 @@ const WELCOME_STEPS: TourStep[] = [
     target: "[data-tour='toolbar']",
     title: "Toolbar",
     description:
-      "The top bar is Research, Monetization, Generate, Social Accounts, and API Keys & MCP Access. AI Models live in Settings. We'll open the ones you'll use first.",
+      "The top bar is Research, Monetization, Generate and Social Accounts. AI Models, Keys and Connect AI apps live in Settings. We'll open the ones you'll use first.",
     position: "bottom",
     skipIf: () => !document.querySelector("[data-tour='toolbar']"),
     onEnter: closeToolbarPanels,
@@ -180,12 +184,12 @@ const WELCOME_STEPS: TourStep[] = [
   {
     id: "mcp-button",
     artifactSkip: true,
-    target: "[data-tour='toolbar-api-keys'], [data-tour='toolbar-menu']",
-    title: "API Keys & MCP",
+    target: "[data-tour='settings-btn'], [data-tour='toolbar-more'], [data-tour='toolbar-menu']",
+    title: "Connect AI apps",
     description:
       "This is how you let ChatGPT, Claude, Gemini, or Cursor drive the studio. We'll open it so you can create a key and jump to each client's connector page.",
     position: "bottom",
-    skipIf: noToolbarBtn("toolbar-api-keys"),
+    skipIf: noSettingsBtn,
     onEnter: closeToolbarPanels,
   },
   {
@@ -196,7 +200,7 @@ const WELCOME_STEPS: TourStep[] = [
     description:
       "Name the key (for example ChatGPT or Claude) and click Create. Copy the MCP URL that appears — it already has the key on it. This browser can copy it again later.",
     position: "top",
-    skipIf: () => isGuest() || noToolbarBtn("toolbar-api-keys")(),
+    skipIf: () => isGuest() || noSettingsBtn(),
     onEnter: () => ensureApiKeysOpen(),
   },
   {
@@ -212,7 +216,7 @@ const WELCOME_STEPS: TourStep[] = [
       "Gemini: Set up a custom connected app",
     ],
     position: "top",
-    skipIf: () => isGuest() || noToolbarBtn("toolbar-api-keys")(),
+    skipIf: () => isGuest() || noSettingsBtn(),
     onEnter: () => ensureApiKeysOpen(),
   },
   {
@@ -223,7 +227,7 @@ const WELCOME_STEPS: TourStep[] = [
     description:
       "Opens Claude → Add custom connector. Paste the copied MCP URL in the URL field and leave OAuth empty.",
     position: "top",
-    skipIf: () => isGuest() || noToolbarBtn("toolbar-api-keys")(),
+    skipIf: () => isGuest() || noSettingsBtn(),
     onEnter: () => ensureApiKeysOpen(),
   },
   {
@@ -234,7 +238,7 @@ const WELCOME_STEPS: TourStep[] = [
     description:
       "Opens ChatGPT → Create connector. Paste the MCP URL as the Server URL and choose No Auth.",
     position: "top",
-    skipIf: () => isGuest() || noToolbarBtn("toolbar-api-keys")(),
+    skipIf: () => isGuest() || noSettingsBtn(),
     onEnter: () => ensureApiKeysOpen(),
   },
   {
@@ -245,7 +249,7 @@ const WELCOME_STEPS: TourStep[] = [
     description:
       "Opens Gemini connected apps. Choose “Set up a custom connected app” and paste the MCP URL as the app link.",
     position: "top",
-    skipIf: () => isGuest() || noToolbarBtn("toolbar-api-keys")(),
+    skipIf: () => isGuest() || noSettingsBtn(),
     onEnter: () => ensureApiKeysOpen(),
   },
   {
@@ -254,7 +258,7 @@ const WELCOME_STEPS: TourStep[] = [
     target: "[data-tour='help-launcher']",
     title: "Step-by-Step Walkthroughs",
     description:
-      "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Generate Image, API Keys & MCP, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel.",
+      "Whenever you want a guided tour of a feature, open this help button (bottom-right). It lists every walkthrough — Pipelines, Tracks, Generate Image, Connect AI apps, and more — and you can replay any of them anytime. Press ? for keyboard shortcuts, not this panel.",
     position: "top",
     skipIf: () => !document.querySelector("[data-tour='help-launcher']"),
     onEnter: () => closeToolbarPanels(),

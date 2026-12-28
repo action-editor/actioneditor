@@ -104,7 +104,7 @@
 			"notes": {
 				"desktop": "仅限桌面应用",
 				"gpu": "未连接(设置 → 我的 GPU)",
-				"huggingface": "未连接(设置 → 我的 GPU → 连接)",
+				"huggingface": "未连接(设置 → 我的 GPU)",
 				"huggingfaceOn": "使用你的 ZeroGPU 时长;视频为 480p、5 秒"
 			},
 			"model": "模型",
@@ -290,7 +290,9 @@
 			"claudeEffortMedium": "中等强度",
 			"claudeEffortHigh": "高强度",
 			"claudeFellBack": "{model} 无法在你的 Claude 套餐下回答，因此由 Claude 的常用模型回答。",
-			"yourKey": "你的密钥"
+			"external": "外部 AI 模型",
+			"connectAi": "连接 AI 模型（Claude、ChatGPT、Gemini）…",
+			"noModels": "{name} 没有为此密钥列出任何模型。"
 		},
 		"loadedLower": "已加载",
 		"loaded": "已加载",
