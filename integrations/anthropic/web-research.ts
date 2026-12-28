@@ -16,6 +16,8 @@ export interface WebQuestion {
 	schema: Record<string, unknown>;
 	maxFetches: number;
 	maxSearches: number;
+	/** Search only these sites. A site Anthropic does not search makes it refuse the question: it is then asked again without them. */
+	searchOnly?: readonly string[];
 	/** For a longer answer than a lookup: tokens to write, how hard to think, tokens read of each page, and how long one request may take. */
 	maxTokens?: number;
 	effort?: "low" | "medium";
@@ -50,13 +52,14 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 	const messages: unknown[] = [{ role: "user", content: ask.prompt }];
 	// "direct": the model reads results itself, with no code run on the side.
 	const direct = { allowed_callers: ["direct"] };
-	const tools = [
+	const toolsFor = (searchOnly?: readonly string[]) => [
 		...(ask.maxFetches > 0 ? [{ type: "web_fetch_20260318", name: "web_fetch", max_uses: ask.maxFetches, max_content_tokens: ask.pageTokens ?? 6000, ...direct }] : []),
-		...(ask.maxSearches > 0 ? [{ type: "web_search_20260318", name: "web_search", max_uses: ask.maxSearches, ...direct }] : []),
+		...(ask.maxSearches > 0 ? [{ type: "web_search_20260318", name: "web_search", max_uses: ask.maxSearches, ...(searchOnly?.length ? { allowed_domains: searchOnly } : {}), ...direct }] : []),
 	];
+	let tools = toolsFor(ask.searchOnly);
 	const seen = new Set<string>();
 	for (let i = 0; i < MAX_REQUESTS; i++) {
-		const reply = (await providerRequest({
+		const send = async () => (await providerRequest({
 			label: LABEL,
 			key,
 			url: `${API}/v1/messages`,
@@ -75,6 +78,12 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 			readError,
 			timeoutMs: ask.timeoutMs,
 		})) as Reply;
+		const reply = await send().catch((err) => {
+			if (!(i === 0 && ask.searchOnly?.length && err instanceof OwnKeyProviderError && err.status === 400)) throw err;
+			console.warn("[anthropic] the sites to search were refused:", err.message);
+			tools = toolsFor();
+			return send();
+		});
 		const u = reply.usage;
 		onUsage({
 			inputTokens: count(u?.input_tokens) + count(u?.cache_read_input_tokens) + count(u?.cache_creation_input_tokens),

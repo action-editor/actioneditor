@@ -25,6 +25,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 import { askConfirm } from "@/lib/editor/web-confirm";
+import { shownFileName } from "./library-file-kind";
 import { PptxToVideoButton } from "./PptxToVideoButton";
 import { fetchAllBrowsePages } from "@/lib/util/browse-all-pages";
 import { useMyFilesHomeLabel } from "@/lib/storage/my-files-home-label";
@@ -746,8 +747,8 @@ export const CloudSourcesSection: React.FC<CloudSourcesSectionProps> = ({
 												<Icon size={13} className="text-text-muted" />
 											</div>
 											<div className="flex-1 min-w-0">
-												<p className="text-11px text-text-primary truncate font-medium">
-													{r.name}
+												<p className="text-11px text-text-primary truncate font-medium" title={r.name}>
+													{shownFileName(r.name)}
 												</p>
 												<p className="text-9px text-text-muted truncate">
 													{[r.accountName, formatSize(r.size)]
@@ -1364,8 +1365,8 @@ const SourceBrowser: React.FC<{
 										/>
 									</div>
 									<div className="flex-1 min-w-0">
-										<p className="text-11px text-text-primary truncate font-medium">
-											{item.name}
+										<p className="text-11px text-text-primary truncate font-medium" title={item.name}>
+											{shownFileName(item.name)}
 										</p>
 										<p className="text-9px text-text-muted truncate">
 											{item.type === "folder"

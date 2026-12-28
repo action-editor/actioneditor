@@ -8,7 +8,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * An industry's top accounts in an area ("world", or a place's id), kept for everyone.
  *
  * GET  ?industry=&area= → { accounts, searched }: what is kept; nothing is looked up
- * POST { industry, area } → the same, after Claude has looked if nobody had yet
+ * POST { industry, area, more? } → the same, after Claude has looked if nobody had yet; with `more`,
+ *      after it has looked for others to add to what is kept
  */
 const valid = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9/-]{1,200}$/.test(value);
 
@@ -24,11 +25,11 @@ export async function GET(request: AppRequest) {
 export async function POST(request: AppRequest) {
 	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
-	const body = (await request.json().catch(() => null)) as { industry?: unknown; area?: unknown } | null;
+	const body = (await request.json().catch(() => null)) as { industry?: unknown; area?: unknown; more?: unknown } | null;
 	if (!valid(body?.industry) || !valid(body?.area)) return Response.json({ error: "Name an industry and an area." }, { status: 400 });
 	const db = getServiceSupabase();
 	try {
-		await findIndustryAccounts(db, userId, body.industry, body.area);
+		await findIndustryAccounts(db, userId, body.industry, body.area, body.more === true);
 	} catch (err) {
 		if (err instanceof SiteAiError) return Response.json({ error: err.message }, { status: err.status });
 		console.warn("[business] account search failed:", err instanceof Error ? err.message : err);

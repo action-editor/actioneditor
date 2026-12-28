@@ -9,7 +9,7 @@ import { apifyCost, readApifyPosts } from "../integrations/apify";
 import { highLevelPosts } from "../integrations/highlevel/posts";
 import { readUploadPostPosts } from "../integrations/upload-post/posts";
 import { webPosts } from "../lib/business/answers";
-import { bestPosts, keepWebPosts, postNumbers, rankPosts, readMarketPosts, readOwnPosts } from "../lib/business/post-numbers";
+import { bestPosts, goneQuiet, keepWebPosts, postNumbers, rankPosts, readMarketPosts, readOwnPosts } from "../lib/business/post-numbers";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
 
 process.env.CREDENTIALS_KEY = "test-credentials-key";
@@ -32,6 +32,17 @@ test("a post is ranked against its own account's usual, by views where there are
 	const best = rankPosts(rows, (id) => ({ name: id, platform: "tiktok" }), 5, NOW);
 	assert.deepEqual(best.map((p) => [p.account, p.times]), [["big", 9], ["small", 6]]);
 	assert.deepEqual(rankPosts([1, 2, 3, 4].map((i) => row("none", i, { likes: null, comments: null })), () => ({ name: "", platform: "" }), 5, NOW), []);
+});
+
+test("each account's best comes before any account's second", () => {
+	const rows = [...[1, 1, 1, 1, 50, 40, 30].map((views, i) => row("lucky", i + 1, { views })), ...[600, 600, 600, 700].map((views, i) => row("steady", i + 1, { views }))];
+	const best = (max: number) => rankPosts(rows, (id) => ({ name: id, platform: "youtube" }), max, NOW).map((p) => [p.account, p.views]);
+	assert.deepEqual(best(3), [["lucky", 50], ["steady", 700], ["lucky", 40]]);
+	assert.deepEqual(best(9).length, 4);
+});
+
+test("an account that stopped posting is not learned from; one with no known date is", () => {
+	assert.deepEqual([ago(200).slice(0, 10), ago(20).slice(0, 10), ""].map((day) => goneQuiet(day, NOW)), [true, false, false]);
 });
 
 test("HighLevel's published posts, with what it counts and no views", () => {
@@ -114,10 +125,12 @@ test("their own posts stay theirs; the industry's are read once and do not say w
 	const before = await postNumbers(db.client, U);
 	assert.deepEqual([before.own.accounts, before.market.accounts, before.own.usd > 0 && before.own.usd < 0.2], [2, 1, true]);
 	assert.deepEqual(await readOwnPosts(db.client, U), ["My tiktok"]);
+	db.tables.industry_accounts = [{ id: "a1", last_post_on: null }];
 	assert.deepEqual(await readMarketPosts(db.client, U), []);
 	const got = await postNumbers(db.client, U);
 	assert.deepEqual([got.own.posts.map((p) => [p.account, p.times]), got.market.posts.map((p) => [p.account, p.times])], [[["My instagram", 8]], [["nychomes", 8]]]);
 	assert.ok(!JSON.stringify(db.tables.industry_posts).includes(U) && db.tables.own_posts.every((p) => p.user_id === U && p.via === "apify"));
+	assert.match(String(db.tables.industry_accounts[0].last_post_on), /^\d{4}-\d\d-\d\d$/, "the newest post dates the account for everyone");
 	assert.equal(got.market.accounts, 0);
 	const asked = runs.length;
 	await readMarketPosts(db.client, U);
@@ -171,4 +184,14 @@ test("a web number does not stop an industry account from being read with Apify"
 	await addKey(db);
 	await readMarketPosts(db.client, U);
 	assert.deepEqual((await postNumbers(db.client, U)).market.posts.map((p) => [p.account, p.times]), [["nychomes", 8], ["x", null]]);
+});
+
+test("accounts found later get their turn: the eight read this week are not in their way", async () => {
+	const db = world();
+	await addKey(db);
+	const ids = Array.from({ length: 10 }, (_, i) => `m${i}`);
+	db.client.rpc = async () => ({ data: ids.map((id) => ({ id, platform: "instagram", handle: id, profile_url: `https://www.instagram.com/${id}`, name: id, about: "", source_url: "", industries: [], areas: ["world"], area: null, style: "", last_post_on: null })), error: null });
+	assert.equal((await postNumbers(db.client, U)).market.accounts, 8);
+	db.tables.industry_posts = ids.slice(0, 8).map((id) => row(id, 1));
+	assert.equal((await postNumbers(db.client, U)).market.accounts, 2);
 });

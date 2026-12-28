@@ -50,6 +50,7 @@ import {
 	libraryLocalAccept,
 	matchesLibraryAccept,
 	mergeUploadedBrowseItems,
+	shownFileName,
 	type UploadedBrowseHint,
 } from "./library-file-kind";
 import type { LibraryFolderPick } from "./library-folder-pick";
@@ -1076,8 +1077,8 @@ export function LibraryFilePicker({
 											className="flex-1 min-w-0 flex items-center gap-2 text-left"
 										>
 											<span className="min-w-0 flex-1">
-												<span className="text-11px text-text-primary truncate block">
-													{item.name}
+												<span className="text-11px text-text-primary truncate block" title={item.name}>
+													{shownFileName(item.name)}
 												</span>
 												{item.persistSource ? (
 													<span className="text-9px text-text-muted truncate block">
@@ -1147,8 +1148,8 @@ export function LibraryFilePicker({
 													size={14}
 													className="shrink-0 text-text-muted"
 												/>
-												<span className="text-11px text-text-primary truncate">
-													{item.name}
+												<span className="text-11px text-text-primary truncate" title={item.name}>
+													{shownFileName(item.name)}
 												</span>
 											</button>
 											{folderAction ? (
@@ -1178,8 +1179,8 @@ export function LibraryFilePicker({
 												<LibraryFileThumb item={item} />
 											)}
 											<span className="flex-1 min-w-0 flex items-center gap-2">
-												<span className="text-11px text-text-primary truncate">
-													{item.name}
+												<span className="text-11px text-text-primary truncate" title={item.name}>
+													{shownFileName(item.name)}
 												</span>
 												{item.size ? (
 													<span className="text-9px text-text-muted shrink-0">
@@ -1235,8 +1236,8 @@ export function LibraryFilePicker({
 												onDoubleClick={() => void confirmItems([item])}
 												className="flex-1 min-w-0 flex items-center gap-2 text-left"
 											>
-												<span className="text-11px text-text-primary truncate">
-													{item.name}
+												<span className="text-11px text-text-primary truncate" title={item.name}>
+													{shownFileName(item.name)}
 												</span>
 												{item.size ? (
 													<span className="text-9px text-text-muted shrink-0">

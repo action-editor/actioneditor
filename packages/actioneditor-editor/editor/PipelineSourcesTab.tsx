@@ -76,6 +76,7 @@ import { type FileSearchHit, searchCloudFile } from "../services/file-moment-sea
 import { deleteTranscriptEdits, transcriptEditSourceType } from "@/lib/transcript/edits-client";
 import { loadSavedTranscribeResume, localTranscribeResume, resumeMarks } from "@/lib/transcript/page-resume";
 import type { VisionFileStatus } from "@/lib/source/vision/types";
+import { shownFileName } from "./library-file-kind";
 import { VisionIndexControl } from "./VisionIndexControl";
 import { loadedSttModelId, localFailureGoesToCloud } from "@/lib/transcript/stt-model";
 import { TranscribeRunOn, useTranscribeMachines } from "../components/RunOnChoice";
@@ -730,8 +731,8 @@ export const SourceFileItem: React.FC<SourceFileItemProps> = ({
 					{checkbox}
 					{getFileIcon(item.name, item.contentType)}
 					<div className="flex-1 min-w-0">
-						<p className="text-11px text-text-primary truncate">
-							{item.name}
+						<p className="text-11px text-text-primary truncate" title={item.name}>
+							{shownFileName(item.name)}
 						</p>
 						<div className="flex items-center gap-1.5 min-w-0">{meta}</div>
 						{snippet && (
@@ -793,8 +794,8 @@ export const SourceFileItem: React.FC<SourceFileItemProps> = ({
 						iconSize={large ? 20 : 16}
 					/>
 				</div>
-				<p className="w-full text-10px text-text-primary truncate">
-					{item.name}
+				<p className="w-full text-10px text-text-primary truncate" title={item.name}>
+					{shownFileName(item.name)}
 				</p>
 				<div className="w-full flex items-center justify-center gap-1 flex-wrap">
 					{meta}

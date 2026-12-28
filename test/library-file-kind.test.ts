@@ -9,6 +9,7 @@ import {
 	matchesLibraryAccept,
 	mediaItemHasSound,
 	mergeUploadedBrowseItems,
+	shownFileName,
 	timelineLibraryAccept,
 } from "../packages/actioneditor-editor/editor/library-file-kind";
 import {
@@ -18,6 +19,11 @@ import {
 	libraryFolderNeedsCopy,
 	sameLibraryFolderPick,
 } from "../packages/actioneditor-editor/editor/library-folder-pick";
+
+test("a list shows a file's name without the upload's time in front", () => {
+	const shown = ["1798495871786-content-ideas.md", "1793838916309_street-interview-1793838915599-1.mp4", "2026-12-28 notes.md", "1798495871786.mp4", "1798495871786_.mp4"].map(shownFileName);
+	assert.deepEqual(shown, ["content-ideas.md", "street-interview-1793838915599-1.mp4", "2026-12-28 notes.md", "1798495871786.mp4", "1798495871786_.mp4"]);
+});
 
 test("library files classify from MIME first, then extension", () => {
 	assert.equal(libraryFileKind("still.png"), "image");

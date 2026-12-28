@@ -71,6 +71,7 @@ beforeEach(() => {
 		assert.equal(new Headers(init?.headers).get("x-api-key"), KEY);
 		sent.push(JSON.parse(String(init?.body)) as Sent);
 		const next = replies.shift();
+		if (next && typeof next === "object" && "refuse" in next) return reply({ error: { type: "invalid_request_error", message: next.refuse } }, 400);
 		return next ? reply(next) : reply({ error: { type: "api_error", message: "down" } }, 500);
 	}) as typeof fetch;
 });
@@ -176,8 +177,12 @@ const post = (handle: string) => ({ account: `https://www.instagram.com/${handle
 test("accounts are searched once for an area and its neighbours, and kept under their own city", async () => {
 	const db = world();
 	await on(db);
-	replies = [answer({ accounts: [listed(), listed({ profile_url: "https://www.instagram.com/remembered", source_url: "https://never-seen.example" }), listed({ profile_url: "https://evil.example/x" })], posts: [post("nychomes"), post("remembered"), post("someone")] }, ["https://list.example/top"])];
+	replies = [answer({ accounts: [listed(), listed({ profile_url: "https://www.instagram.com/remembered", source_url: "https://never-seen.example" }), listed({ profile_url: "https://evil.example/x" })], posts: [post("nychomes"), post("remembered"), post("someone")] }, ["https://list.example/top"]), answer({ working: [{ what: "Price-first tours", format: "pov", source_url: "https://news.example/a" }, { what: "Made up", format: "", source_url: "https://never-seen.example" }] }, ["https://news.example/a"])];
 	await findIndustryAccounts(db.client, U, "real-estate", HOBOKEN);
+	// Accounts are looked for on the platforms only; what works is said by articles, so that question is open.
+	const searches = sent.map((s) => s.tools.find((t) => t.name === "web_search")?.allowed_domains as string[] | undefined);
+	assert.deepEqual([searches.length, searches[0]?.includes("instagram.com"), searches[1]], [2, true, undefined]);
+	assert.deepEqual(db.tables.industry_findings.map((f) => f.what), ["Price-first tours"]);
 	assert.deepEqual(db.tables.industry_accounts.map((a) => [a.handle, a.areas]), [["nychomes", [MANHATTAN]]]);
 	// Numbers a page gave are kept for the accounts that were, and do not say who asked.
 	assert.deepEqual(db.tables.industry_posts.map((p) => [p.account_id, p.views, p.via]), [[db.tables.industry_accounts[0].id, 5000, "web"]]);
@@ -187,14 +192,43 @@ test("accounts are searched once for an area and its neighbours, and kept under 
 	assert.equal((await industryAccounts(db.client, "real-estate", HOBOKEN)).accounts.length, 1);
 	await findIndustryAccounts(db.client, U, "real-estate", MANHATTAN);
 	await findIndustryAccounts(db.client, U, "real-estate", HOBOKEN);
-	assert.equal(sent.length, 1);
+	assert.equal(sent.length, 2);
 	// Another industry is another search, and names the largest cities where they are known.
 	replies = [answer({ accounts: [] })];
 	await findIndustryAccounts(db.client, U, "gaming", "france/versailles");
-	assert.match(String(sent[1].messages[0].content), /these cities near it: Paris, France/);
+	assert.match(String(sent[2].messages[0].content), /these cities near it: Paris, France/);
 	await findIndustryAccounts(db.client, U, "gaming", "france/versailles");
-	assert.equal(sent.length, 2);
+	// What works could not be asked; the accounts stand and are not searched again.
+	assert.equal(sent.length, 4);
 	assert.deepEqual(await industryAccounts(db.client, "gaming", "france/versailles"), { accounts: [], searched: true });
+});
+
+test("a search for more adds to what is kept, names what is known, and a failed one takes nothing away", async () => {
+	const db = world();
+	await on(db);
+	const page = "https://list.example/top";
+	const working = answer({ working: [] });
+	replies = [answer({ accounts: [listed()], posts: [] }, [page]), working];
+	await findIndustryAccounts(db.client, U, "real-estate", HOBOKEN);
+	replies = [answer({ accounts: [listed({ profile_url: "https://www.instagram.com/newagent" }), listed({ last_post_on: "2026-12-01" })], posts: [] }, [page]), working];
+	await findIndustryAccounts(db.client, U, "real-estate", HOBOKEN, true);
+	assert.match(String(sent[2].messages[0].content), /known already[\s\S]*instagram\.com\/nychomes/);
+	assert.deepEqual(db.tables.industry_accounts.map((a) => [a.handle, a.last_post_on]), [["nychomes", "2026-12-01"], ["newagent", db.tables.industry_accounts[1].last_post_on]]);
+	const finished = db.tables.industry_searches[0].finished_at;
+	await assert.rejects(findIndustryAccounts(db.client, U, "real-estate", HOBOKEN, true));
+	assert.deepEqual([db.tables.industry_accounts.length, db.tables.industry_searches[0].finished_at], [2, finished]);
+	// Not while one is running.
+	db.tables.industry_searches[0].finished_at = null;
+	await assert.rejects(findIndustryAccounts(db.client, U, "real-estate", HOBOKEN, true), /already being searched/);
+});
+
+test("sites that may not be searched are left out, and the question is asked again", async () => {
+	const db = world();
+	await on(db);
+	replies = [{ refuse: "domains not accessible: x.com" }, answer({ accounts: [listed()], posts: [] }, ["https://list.example/top"])];
+	await findIndustryAccounts(db.client, U, "real-estate", HOBOKEN);
+	const filters = sent.slice(0, 2).map((s) => "allowed_domains" in (s.tools.find((t) => t.name === "web_search") ?? {}));
+	assert.deepEqual([filters, db.tables.industry_accounts.length], [[true, false], 1]);
 });
 
 test("a search that fails can be tried again", async () => {

@@ -76,6 +76,8 @@ export function ContentPlanTab({
 		}
 	};
 
+	/** The day is in the name, so a later plan is told from this one. */
+	const filename = `content-ideas-${(state.madeAt ?? "").slice(0, 10)}.md`;
 	const save = async () => {
 		if (!plan) return;
 		setSaved("saving");
@@ -92,7 +94,7 @@ export function ContentPlanTab({
 			method: "POST",
 			credentials: "same-origin",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ tool: "source_create_document", args: { title: t("plan.title"), markdown } }),
+			body: JSON.stringify({ tool: "source_create_document", args: { title: t("plan.title"), markdown, filename } }),
 		}).catch(() => null);
 		setSaved(res?.ok ? "saved" : "failed");
 	};
@@ -142,7 +144,7 @@ export function ContentPlanTab({
 					{state.madeAt ? <span className="text-1 text-text-secondary">{t("plan.madeOn", { date: format.dateTime(new Date(state.madeAt), { dateStyle: "medium" }) })}</span> : null}
 				</div>
 				<p role="status" className="text-2 text-text-primary empty:hidden">
-					{working ? t("plan.working") : saved === "saving" ? t("saving") : saved === "saved" ? t("plan.saved") : null}
+					{working ? t("plan.working") : saved === "saving" ? t("saving") : saved === "saved" ? t("plan.saved", { name: filename }) : null}
 				</p>
 				{failed || saved === "failed" ? (
 					<p role="alert" className="text-2 text-red-11">

@@ -13,7 +13,7 @@ import { PROFILE_PLATFORMS } from "@/lib/social/typed-accounts";
 import { line, list, object, pagesSeen, rowsIn, subjectOf, text, UNTRUSTED, WEB_POSTS, type WebPost, webPosts, webPostsAsk } from "./answers";
 import { industryAccounts, industryFindings } from "./lookup";
 import { type ContentPlan, type Finding, type PlanBlock, type PlanIdea, type PlanReview, type PlanState, planSteerId, type RankedPost, type Vote } from "./plan";
-import { keepWebPosts, postNumbers } from "./post-numbers";
+import { goneQuiet, keepWebPosts, postNumbers } from "./post-numbers";
 import { mainArea } from "./profile";
 import { listIndustries, placesById, profilePages, readProfile } from "./store";
 
@@ -204,7 +204,7 @@ interface Ask {
 async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: Made; found: WebPost[] }> {
 	const [industries, { accounts }] = await Promise.all([listIndustries(db), industryAccounts(db, a.industry, a.area)]);
 	const own = new Set(a.pages.map(subjectOf));
-	const others = accounts.filter((o) => !own.has(subjectOf(o.profileUrl))).slice(0, 40);
+	const others = accounts.filter((o) => !own.has(subjectOf(o.profileUrl)) && !goneQuiet(o.lastPostOn)).slice(0, 40);
 	const openings = (vote: Vote) => a.before.filter((i) => i.vote === vote).slice(0, 20).map((i) => `- ${i.opening} (${i.style})`);
 	const best = (posts: RankedPost[]) => posts.map((p) => `- ${p.platform}, ${p.times === null ? NUMBERS.flatMap((n) => (p[n] === null ? [] : [`${p[n]} ${n}`])).join(", ") : `${p.times}x`}: ${JSON.stringify(p.text.slice(0, 200))} ${p.url}`).join("\n");
 	// What a page said of their own posts for an earlier plan is looked up again, not repeated.
@@ -226,7 +226,7 @@ async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: 
 			a.market.length ? `Working in this industry now, from pages read before:\n${a.market.map((m) => `- ${m.what} (${m.sourceUrl})`).join("\n")}` : "",
 			webPostsAsk("of their own profiles above"),
 			measured.length ? `Their own posts that did best (times what the account usually gets):\n${best(measured)}\nSay in works what these show, and build on it in the ideas.` : "",
-			a.marketPosts.length ? `Posts of accounts in this industry that did best (times what that account usually gets, or the numbers a page gave):\n${best(a.marketPosts)}` : "",
+			a.marketPosts.length ? `Posts of accounts in this industry that did best (times what that account usually gets, or the numbers a page gave):\n${best(a.marketPosts)}\nWhere one of these shows a way of filming that fits this business, use it for an idea about something of its own: aim for four such ideas, each from a different post, with that post as source_url and what it did in why. Leave out a post that has nothing to teach here.` : "",
 			openings(1).length ? `They liked these ideas. Make more in that spirit:\n${openings(1).join("\n")}` : "",
 			openings(-1).length ? `They turned these down. Leave out ideas like them:\n${openings(-1).join("\n")}` : "",
 			a.before.length ? `Do not repeat an opening they were already given:\n${a.before.slice(0, 60).map((i) => `- ${i.opening}`).join("\n")}` : "",

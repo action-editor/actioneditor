@@ -71,6 +71,11 @@ export function libraryItemDisplayName(opts: {
 	return candidates[0] || "Untitled";
 }
 
+/** A file's name as a list shows it: without the time an upload puts in front (1798495871786-notes.md), which in a narrow row is all there is to read. */
+export function shownFileName(name: string): string {
+	return name.replace(/^\d{13}[-_](?=[^.])/, "");
+}
+
 function isGhlMediaHost(hostname: string): boolean {
 	const host = hostname.toLowerCase();
 	return (

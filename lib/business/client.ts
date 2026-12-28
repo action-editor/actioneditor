@@ -40,8 +40,8 @@ export async function searchPlaces(text: string): Promise<Option[]> {
 
 type Found = { accounts: IndustryAccount[]; searched: boolean };
 export const loadAccounts = (industry: string, area: string) => ask<Found>(`${ACCOUNTS}?${new URLSearchParams({ industry, area })}`);
-/** Has Claude look, when nobody had. Takes up to a minute or two. */
-export const findAccounts = (industry: string, area: string) => ask<Found>(ACCOUNTS, "POST", { industry, area });
+/** Has Claude look, when nobody had, or for `more` to add to what is kept. Takes up to a few minutes. */
+export const findAccounts = (industry: string, area: string, more = false) => ask<Found>(ACCOUNTS, "POST", { industry, area, more });
 
 /** Throws for an answer that is not a plan's state. */
 async function plan(answer: Promise<PlanState>): Promise<PlanState> {

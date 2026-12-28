@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Eye, Loader2, Pencil, X } from "lucide-react
 import { useTranslations } from "use-intl";
 import { Dialog, DialogContent, DialogTitle } from "@actioneditor/ui";
 import { toast } from "../stores/notification-store";
+import { shownFileName } from "./library-file-kind";
 import { editorTakesLocalFiles, SourceAddToTimelineButton, sourceFileRef } from "./SourceAddToTimelineButton";
 import {
 	findPartForFile,
@@ -1190,12 +1191,12 @@ export const SourceFilePreviewDialog: React.FC<SourceFilePreviewDialogProps> = (
 			<div className="flex items-center gap-2 min-w-0 flex-1">
 				<Eye size={16} className="text-primary shrink-0" />
 				{embedded ? (
-					<p className="text-2 font-bold text-text-primary tracking-tight truncate">
-						{file.name}
+					<p className="text-2 font-bold text-text-primary tracking-tight truncate" title={file.name}>
+						{shownFileName(file.name)}
 					</p>
 				) : (
-					<DialogTitle className="text-2 font-bold text-text-primary tracking-tight truncate">
-						{file.name}
+					<DialogTitle className="text-2 font-bold text-text-primary tracking-tight truncate" title={file.name}>
+						{shownFileName(file.name)}
 					</DialogTitle>
 				)}
 				{canNav ? (

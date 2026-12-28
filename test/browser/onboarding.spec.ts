@@ -133,7 +133,10 @@ async function business(page: Page, over: Partial<Business["state"]> = {}): Prom
 	await page.route(`${HARNESS_ORIGIN}/api/research/industry-accounts*`, (route) => {
 		if (route.request().method() === "POST") {
 			b.searches++;
-			b.accounts = [{ id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: PLACES[0].label, style: "Walk and talk", lastPostOn: "2026-12-01" }];
+			const austin = { id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: PLACES[0].label, style: "Walk and talk", lastPostOn: "2026-12-01" };
+			b.accounts = [austin];
+			// A search for more adds one the first time and none after.
+			if (route.request().postDataJSON().more) b.accounts = [austin, { ...austin, id: "2", handle: "lonestar", profileUrl: "https://www.instagram.com/lonestar", name: "Lone Star Homes" }];
 		}
 		return route.fulfill(json({ accounts: b.accounts, searched: b.searches > 0 }));
 	});
@@ -496,6 +499,13 @@ for (const theme of ["light", "dark"] as const) {
 		await page.getByRole("button", { name: "Follow Austin Homes" }).click();
 		await expect(page.getByText("In Following")).toBeVisible();
 		expect([b.searches, followed]).toEqual([1, ["austinhomes"]]);
+		const more = page.getByRole("button", { name: "Find more accounts" });
+		await more.click();
+		await expect(page.getByRole("link", { name: "Lone Star Homes" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Austin Homes" })).toBeVisible();
+		await expect(page.getByText("No other accounts were found.")).toHaveCount(0);
+		await more.click();
+		await expect(page.getByText("No other accounts were found.")).toBeVisible();
 		await page.getByRole("combobox", { name: "Industries" }).first().click();
 		await expect(page.getByRole("listbox")).toBeVisible();
 		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
@@ -616,7 +626,7 @@ for (const theme of ["light", "dark"] as const) {
 		await page.getByRole("button", { name: "Make with AI: What $900k buys here" }).click();
 		await expect(page.locator("output")).toHaveText("Make a short vertical video that opens with: “What $900k buys here” Style: Walk-through tour");
 		await page.getByRole("button", { name: "Save as a document" }).click();
-		await expect(page.getByText("Saved in My Files.")).toBeVisible();
+		await expect(page.getByText("Saved in My Files as content-ideas-2026-12-28.md.")).toBeVisible();
 		expect(saved[0].tool).toBe("source_create_document");
 		expect(saved[0].args.markdown).toContain("## Ideas for you");
 		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();

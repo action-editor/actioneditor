@@ -26,6 +26,8 @@ export function IndustryTab({ onFollow }: { onFollow: (account: IndustryAccount)
 	const [found, setFound] = useState<{ accounts: IndustryAccount[]; searched: boolean } | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
+	/** A search for more ended with what was there before. */
+	const [noMore, setNoMore] = useState(false);
 
 	const onState = useCallback((next: BusinessState) => {
 		setState(next);
@@ -39,6 +41,7 @@ export function IndustryTab({ onFollow }: { onFollow: (account: IndustryAccount)
 		let stale = false;
 		setFound(null);
 		setFailed(false);
+		setNoMore(false);
 		loadAccounts(industry, area)
 			.then((next) => !stale && setFound(next))
 			.catch(() => !stale && setFailed(true));
@@ -47,11 +50,16 @@ export function IndustryTab({ onFollow }: { onFollow: (account: IndustryAccount)
 		};
 	}, [industry, area]);
 
+	/** Nothing is kept here yet, or a search came back empty; otherwise a search adds to the list. */
+	const more = Boolean(found && (found.accounts.length > 0 || found.searched));
 	const find = async () => {
 		setBusy(true);
 		setFailed(false);
+		setNoMore(false);
 		try {
-			setFound(await findAccounts(industry, area));
+			const next = await findAccounts(industry, area, more);
+			setNoMore(more && next.accounts.length <= (found?.accounts.length ?? 0));
+			setFound(next);
 		} catch {
 			setFailed(true);
 		} finally {
@@ -116,10 +124,14 @@ export function IndustryTab({ onFollow }: { onFollow: (account: IndustryAccount)
 						<p role="status" className="text-2 text-text-secondary">
 							{found.searched ? t("accounts.noneFound") : t("accounts.none")}
 						</p>
+					) : noMore ? (
+						<p role="status" className="text-2 text-text-secondary">
+							{t("accounts.noMore")}
+						</p>
 					) : null}
-					{found && found.accounts.length === 0 && !found.searched && state.canFindAccounts ? (
+					{found && state.canFindAccounts ? (
 						<Button size="sm" className="self-start" disabled={busy} onClick={() => void find()}>
-							{t("accounts.find")}
+							{more ? t("accounts.findMore") : t("accounts.find")}
 						</Button>
 					) : null}
 				</section>

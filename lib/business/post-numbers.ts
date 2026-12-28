@@ -58,6 +58,7 @@ interface MarketAccount {
 	handle: string;
 	profileUrl: string;
 	name: string;
+	lastPostOn: string;
 }
 type OwnAccount = PostingAccountRow & { profile_url: string | null };
 
@@ -71,10 +72,11 @@ const median = (sorted: number[]): number => (sorted[Math.floor((sorted.length -
 /**
  * Pure: the posts that did best, each against what its own account usually gets, since a view on one
  * platform is not a view on another. By views where the account's posts have them, else by likes,
- * comments and shares together.
+ * comments and shares together. Each account's best comes first, then each one's second: one account
+ * with a few lucky posts does not fill the list.
  */
 export function rankPosts(rows: readonly PostRow[], about: (accountId: string) => { name: string; platform: string }, max: number, now = Date.now()): RankedPost[] {
-	const ranked: Array<RankedPost & { times: number }> = [];
+	const ranked: Array<{ post: RankedPost; times: number; turn: number }> = [];
 	for (const id of new Set(rows.map((r) => r.account_id))) {
 		const posts = rows.filter((r) => r.account_id === id && r.posted_at && now - Date.parse(r.posted_at) < COUNTED);
 		const byViews = posts.filter((p) => p.views !== null).length >= ENOUGH;
@@ -85,12 +87,16 @@ export function rankPosts(rows: readonly PostRow[], about: (accountId: string) =
 		});
 		if (scored.length < ENOUGH) continue;
 		const usual = Math.max(1, median(scored.map((s) => s.n).sort((a, b) => a - b)));
-		for (const { p, n } of scored) {
-			if (n <= usual) continue;
-			ranked.push({ account: about(id).name, platform: about(id).platform, url: p.url, text: p.text, postedAt: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, times: Math.round((n / usual) * 10) / 10, sourceUrl: "" });
-		}
+		const above = scored.filter((s) => s.n > usual).sort((a, b) => b.n - a.n);
+		above.forEach(({ p, n }, turn) => {
+			const times = Math.round((n / usual) * 10) / 10;
+			ranked.push({ post: { account: about(id).name, platform: about(id).platform, url: p.url, text: p.text, postedAt: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, times, sourceUrl: "" }, times, turn });
+		});
 	}
-	return ranked.sort((a, b) => b.times - a.times).slice(0, max);
+	return ranked
+		.sort((a, b) => a.turn - b.turn || b.times - a.times)
+		.slice(0, max)
+		.map((r) => r.post);
 }
 
 const counted = (r: PostRow): boolean => [r.views, r.likes, r.comments, r.shares].some((n) => n !== null);
@@ -122,18 +128,22 @@ function readerOf(row: OwnAccount): "service" | "apify" | null {
 	return row.profile_url && apifyReads(row.platform ?? "") ? "apify" : null;
 }
 
-/** The industry's accounts, the ones they were told to watch first. */
+/** Pure: whether an account's newest known post is too old to learn from. One with no known date may be posting. */
+export const goneQuiet = (lastPostOn: string, now = Date.now()): boolean => lastPostOn !== "" && now - Date.parse(lastPostOn) > COUNTED;
+
+/** The industry's accounts that still post: the ones they were told to watch first, then by newest post. */
 async function marketAccounts(db: SupabaseClient, userId: string): Promise<MarketAccount[]> {
 	const profile = await readProfile(db, userId);
 	if (!profile.industries[0]) return [];
 	const [{ accounts }, watch] = await Promise.all([industryAccounts(db, profile.industries[0], mainArea(profile)), db.from("content_watch").select("account_id").eq("user_id", userId)]);
 	const watched = new Set(rowsOf<{ account_id: string }>(watch).map((w) => w.account_id));
 	return accounts
-		.sort((a, b) => Number(watched.has(b.id)) - Number(watched.has(a.id)))
+		.filter((a) => !goneQuiet(a.lastPostOn))
+		.sort((a, b) => Number(watched.has(b.id)) - Number(watched.has(a.id)) || b.lastPostOn.localeCompare(a.lastPostOn))
 		.slice(0, 60);
 }
-/** Those to read with Apify. */
-const readable = (accounts: readonly MarketAccount[]): MarketAccount[] => accounts.filter((a) => apifyReads(a.platform)).slice(0, MARKET_ACCOUNTS);
+/** Those to read with Apify next: not the ones read this week, so accounts found later get their turn. */
+const readable = (accounts: readonly MarketAccount[], rows: readonly PostRow[]): MarketAccount[] => accounts.filter((a) => apifyReads(a.platform) && isDue(rows)(a)).slice(0, MARKET_ACCOUNTS);
 
 const readMarket = async (db: SupabaseClient, accounts: readonly MarketAccount[]): Promise<PostRow[]> => (accounts.length ? rowsOf<PostRow>(await db.from(MARKET).select("*").in("account_id", accounts.map((a) => a.id)).order("read_at", { ascending: false }).limit(1000)) : []);
 const isDue = (rows: readonly PostRow[]) => (a: MarketAccount) => !rows.some((r) => r.account_id === a.id && r.via !== WEB && Date.now() - Date.parse(r.read_at) < MARKET_FRESH);
@@ -152,9 +162,9 @@ export async function postNumbers(db: SupabaseClient, userId: string): Promise<P
 	const marketName = new Map(theirs.map((a) => [a.id, { name: a.name, platform: a.platform }]));
 	const none = { name: "", platform: "" };
 	const byApify = accounts.filter((a) => readerOf(a) === "apify");
-	const due = readable(theirs).filter(isDue(marketRows));
+	const due = readable(theirs, marketRows);
 	const mine = bestPosts(ownRows, (id) => nameOf.get(id) ?? none, 6);
-	const market = bestPosts(marketRows, (id) => marketName.get(id) ?? none, 6);
+	const market = bestPosts(marketRows, (id) => marketName.get(id) ?? none, MARKET_ACCOUNTS);
 	return {
 		hasApify: Boolean(key),
 		own: { posts: mine.posts, readAt: latest(mine.used), accounts: accounts.filter((a) => readerOf(a) === "service").length + (key ? byApify.length : 0), needApify: key ? 0 : byApify.length, usd: key ? byApify.reduce((n, a) => n + apifyCost(a.platform ?? "", OWN_POSTS), 0) : 0 },
@@ -224,11 +234,13 @@ export async function readOwnPosts(db: SupabaseClient, userId: string): Promise<
 
 /** Reads the newest public posts of the industry's accounts that nobody had read this week. */
 export async function readMarketPosts(db: SupabaseClient, userId: string): Promise<string[]> {
-	const accounts = readable(await marketAccounts(db, userId));
-	const due = accounts.filter(isDue(await readMarket(db, accounts)));
+	const accounts = await marketAccounts(db, userId);
+	const due = readable(accounts, await readMarket(db, accounts));
 	return byApify(db, userId, due.map((a) => ({ id: a.id, platform: a.platform, url: a.profileUrl, label: a.name })), MARKET_POSTS, async (a, posts) => {
 		const unique = [...new Map(posts.map((p) => [p.postId, p])).values()];
 		rowsOf(await db.from(MARKET).upsert(unique.map((p) => ({ ...toRow(p), account_id: a.id, via: "apify" })), { onConflict: "account_id,post_id" }));
+		const newest = unique.map((p) => p.postedAt ?? "").sort().at(-1);
+		if (newest) rowsOf(await db.from("industry_accounts").update({ last_post_on: newest.slice(0, 10) }).eq("id", a.id));
 	});
 }
 
