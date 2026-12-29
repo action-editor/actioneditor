@@ -10,9 +10,10 @@
 import { Button, Input } from "@actioneditor/ui";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { changeResearch, loadResearch, ResearchRefused, runResearchStep, searchPlaces } from "@/lib/business/client";
-import { type ClientStep, MAX_CLIENT_ACCOUNTS, type ResearchState, stepsFor } from "@/lib/business/client-plan";
+import { changeResearch, loadResearch, ResearchRefused, searchPlaces } from "@/lib/business/client";
+import { MAX_CLIENT_ACCOUNTS, type ResearchState } from "@/lib/business/client-plan";
 import { type Option, searchKey, WORLD } from "@/lib/business/profile";
+import { makeResearch } from "@/lib/business/run-research";
 import { joinNewsletter } from "@/lib/onboarding/client";
 import { type Goal, GOALS } from "@/lib/onboarding/goals";
 import { KEYS_HREF, planSignUpHref } from "@/lib/pages/plan-browser";
@@ -147,23 +148,14 @@ export function PlanResearch({ plan, onKeys, onMade }: { plan: string; /** Opens
 			now = await loadResearch(plan);
 			setState(now);
 		}
-		const steps = stepsFor(now);
-		const said: string[] = [];
-		const skipped = (step: ClientStep) => (step === "accounts" || step === "posts" ? step : null);
-		for (const [i, step] of steps.entries()) {
-			setDoing(t(`steps.${step}`, { n: i + 1, total: steps.length }));
-			try {
-				const { failed, ...got } = await runResearchStep(plan, step, locale);
+		const { notRead, skipped } = await makeResearch(plan, now, locale, {
+			step: (step, n, total) => setDoing(t(`steps.${step}`, { n, total })),
+			state: (got) => {
 				setState(got);
 				setFields(fieldsOf(got));
-				if (failed.length) said.push(t("notRead", { names: failed.join(", ") }));
-			} catch (err) {
-				// Without new accounts or posts it can still be made; without a key that works nothing can.
-				const without = err instanceof ResearchRefused && err.key ? null : skipped(step);
-				if (!without) throw err;
-				said.push(t(`skipped.${without}`));
-			}
-		}
+			},
+		});
+		const said = [...skipped.map((step) => t(`skipped.${step}`)), ...(notRead.length ? [t("notRead", { names: notRead.join(", ") })] : [])];
 		setNotes([t("made"), ...said].join(" "));
 		onMade();
 	}

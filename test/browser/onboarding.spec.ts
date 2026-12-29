@@ -309,6 +309,95 @@ for (const [who, over, machine] of [
 	});
 }
 
+interface FirstPlanSite {
+	claude: "free" | null;
+	free: "newsletter" | null;
+	/** Steps asked for, in order. */
+	steps: string[];
+	/** How many times the pipeline was asked for. */
+	made: number;
+	fails?: boolean;
+	/** An Apify key somebody shared with them. */
+	apify?: boolean;
+}
+
+/** The pipeline a person gets from signing up, and its plan's research. */
+async function firstPlan(page: Page, over: Partial<FirstPlanSite> = {}): Promise<FirstPlanSite> {
+	const f: FirstPlanSite = { claude: "free", free: null, steps: [], made: 0, ...over };
+	const state = () => ({ website: "https://garden.example", accounts: [], goals: [], industry: "gaming", area: "world", place: "", madeAt: null, running: false, industries: [], signedIn: true, claude: f.claude, free: f.free, hasApify: f.apify === true, shared: { claude: false, apify: f.apify === true } });
+	const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+	await page.route(`${HARNESS_ORIGIN}/api/account/onboarding/pipeline`, (route) => {
+		f.made++;
+		return route.fulfill(json({ pipeline: { pipelineId: "p1", name: "indoorgarden", plan: "indoorgarden-abcde" } }));
+	});
+	await page.route(`${HARNESS_ORIGIN}/api/account/newsletter`, (route) => {
+		Object.assign(f, { claude: "free", free: null });
+		return route.fulfill(json({}));
+	});
+	await page.route(`${HARNESS_ORIGIN}/api/plan/indoorgarden-abcde/research`, (route) => route.fulfill(json(state())));
+	await page.route(`${HARNESS_ORIGIN}/api/plan/indoorgarden-abcde/research/run`, (route) => {
+		f.steps.push((route.request().postDataJSON() as { step: string }).step);
+		return route.fulfill(f.fails ? json({ error: "no" }, 502) : json({ ...state(), failed: [] }));
+	});
+	return f;
+}
+const toPlan = async (page: Page) => {
+	await press(page, "Continue");
+	await skipBusiness(page);
+	await expect(dialog(page)).toHaveAttribute("data-onboarding", "plan");
+};
+const messages = (page: Page) => page.evaluate(() => window.__onboarding.messages());
+
+test("their pipeline is made once, and Make my plan writes its plan after the window has closed", async ({ page }) => {
+	const site = await stage(page, atSocial);
+	const f = await firstPlan(page);
+	await toPlan(page);
+	await expect(dialog(page)).toContainText("indoorgarden");
+	expect(f.steps).toEqual([]);
+	await press(page, "Make my plan");
+	await expect(dialog(page)).toHaveCount(0);
+	await expect.poll(() => messages(page)).toEqual(["Your plan is ready"]);
+	expect([f.steps, f.made, site.saves]).toEqual([["accounts", "plan"], 1, [{ done: true }]]);
+});
+
+test("Not now asks Claude nothing, and leaving early still makes the pipeline", async ({ page }) => {
+	await stage(page, atSocial);
+	const f = await firstPlan(page, { apify: true });
+	await toPlan(page);
+	await expect(dialog(page)).toContainText("They pay Apify for it.");
+	await press(page, "Not now");
+	await expect(tour(page)).toBeVisible();
+	expect([f.steps, f.made]).toEqual([[], 1]);
+	await page.goto("about:blank");
+	await page.unrouteAll();
+	await stage(page, atSocial);
+	const again = await firstPlan(page);
+	await expect(dialog(page)).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect.poll(() => again.made).toBe(1);
+	expect(again.steps).toEqual([]);
+});
+
+test("a free plan waits for the newsletter's yes, and one that fails says where to start it again", async ({ page }) => {
+	await stage(page, atSocial);
+	const f = await firstPlan(page, { claude: null, free: "newsletter", fails: true });
+	await toPlan(page);
+	const make = dialog(page).getByRole("button", { name: "Make my plan" });
+	await expect(make).toBeDisabled();
+	await dialog(page).getByRole("checkbox").check();
+	await make.click();
+	await expect.poll(() => messages(page)).toEqual(["Your plan was not finished"]);
+	expect(f.claude).toBe("free");
+});
+
+test("without a Claude key to use there is no button that cannot work", async ({ page }) => {
+	await stage(page, atSocial);
+	await firstPlan(page, { claude: null });
+	await toPlan(page);
+	await expect(dialog(page).getByRole("button", { name: "Make my plan" })).toHaveCount(0);
+	await expect(dialog(page).getByRole("link", { name: /Keys/ })).toBeVisible();
+});
+
 test("Settings shows the goals, saves a change, and puts back one that was not saved", async ({ page }) => {
 	const site = await stage(page, { state: { signedIn: true, goals: ["sell-products"], onboarded: true } }, { settings: true });
 	const products = page.getByRole("checkbox", { name: "Sell more products" });
@@ -324,11 +413,15 @@ test("Settings shows the goals, saves a change, and puts back one that was not s
 });
 
 for (const theme of ["light", "dark"] as const) {
-	for (const step of ["newsletter", "goals", "social", "business", "apify"] as const) {
+	for (const step of ["newsletter", "goals", "social", "business", "apify", "plan"] as const) {
 		test(`no critical or serious axe findings (${step}, ${theme}), and it fits a phone`, async ({ page }) => {
 			await page.setViewportSize({ width: 375, height: 667 });
-			await stage(page, { state: { ...asked, askNewsletter: step === "newsletter", goals: ["social", "business", "apify"].includes(step) ? ["sell-products"] : [] } }, { theme, askApify: step === "apify" });
+			await stage(page, { state: { ...asked, askNewsletter: step === "newsletter", goals: ["social", "business", "apify", "plan"].includes(step) ? ["sell-products"] : [] } }, { theme, askApify: step === "apify" });
 			if (step === "business") await business(page, { hasPages: true });
+			if (step === "plan") {
+				await firstPlan(page, { claude: null, free: "newsletter" });
+				await toPlan(page);
+			}
 			if (step === "business" || step === "apify") await press(page, "Continue");
 			if (step === "apify") await skipBusiness(page);
 			if (step === "business") {

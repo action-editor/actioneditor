@@ -46,5 +46,18 @@
 	"business": {
 		"title": "What do you do, and where?",
 		"body": "Used to show you accounts in your industry and area. You can change it later in Research."
+	},
+	"plan": {
+		"title": "Your pipeline is ready",
+		"body": "“{name}” has what you added on it, and a page for its plan. Claude can write the plan now: what to fix first, who to learn from and what to film.",
+		"make": "Make my plan",
+		"later": "Not now",
+		"working": "Claude is writing your plan",
+		"workingBody": "It can take five minutes or more. You can work here, but keep this page open.",
+		"ready": "Your plan is ready",
+		"open": "Open the plan",
+		"failed": "Your plan was not finished",
+		"again": "You can start it at any time in the pipeline, under Plan link.",
+		"notStarted": "It could not be started. Try again, or choose Not now."
 	}
 }

@@ -411,6 +411,7 @@ import { Route as WorkspaceMediaPipelineInviteTokenRouteImport } from './routes/
 import { Route as ApiAccessAdminReceiptIndexRouteImport } from './routes/api/access/admin/receipt/index'
 import { Route as ApiAccountBusinessLookupIndexRouteImport } from './routes/api/account/business/lookup/index'
 import { Route as ApiAccountBusinessPlacesIndexRouteImport } from './routes/api/account/business/places/index'
+import { Route as ApiAccountOnboardingPipelineIndexRouteImport } from './routes/api/account/onboarding/pipeline/index'
 import { Route as ApiAeLinkCallbackIndexRouteImport } from './routes/api/ae/link/callback/index'
 import { Route as ApiAeLinkStartIndexRouteImport } from './routes/api/ae/link/start/index'
 import { Route as ApiAiContentGenerationsIdIndexRouteImport } from './routes/api/ai-content/generations/$id/index'
@@ -2757,6 +2758,12 @@ const ApiAccountBusinessPlacesIndexRoute =
     path: '/api/account/business/places/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAccountOnboardingPipelineIndexRoute =
+  ApiAccountOnboardingPipelineIndexRouteImport.update({
+    id: '/api/account/onboarding/pipeline/',
+    path: '/api/account/onboarding/pipeline/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAeLinkCallbackIndexRoute = ApiAeLinkCallbackIndexRouteImport.update({
   id: '/api/ae/link/callback/',
   path: '/api/ae/link/callback/',
@@ -4202,6 +4209,7 @@ export interface FileRoutesByFullPath {
   '/api/access/admin/receipt/': typeof ApiAccessAdminReceiptIndexRoute
   '/api/account/business/lookup/': typeof ApiAccountBusinessLookupIndexRoute
   '/api/account/business/places/': typeof ApiAccountBusinessPlacesIndexRoute
+  '/api/account/onboarding/pipeline/': typeof ApiAccountOnboardingPipelineIndexRoute
   '/api/ae/link/callback/': typeof ApiAeLinkCallbackIndexRoute
   '/api/ae/link/start/': typeof ApiAeLinkStartIndexRoute
   '/api/ai-content/generations/$id/': typeof ApiAiContentGenerationsIdIndexRoute
@@ -4781,6 +4789,7 @@ export interface FileRoutesByTo {
   '/api/access/admin/receipt': typeof ApiAccessAdminReceiptIndexRoute
   '/api/account/business/lookup': typeof ApiAccountBusinessLookupIndexRoute
   '/api/account/business/places': typeof ApiAccountBusinessPlacesIndexRoute
+  '/api/account/onboarding/pipeline': typeof ApiAccountOnboardingPipelineIndexRoute
   '/api/ae/link/callback': typeof ApiAeLinkCallbackIndexRoute
   '/api/ae/link/start': typeof ApiAeLinkStartIndexRoute
   '/api/ai-content/generations/$id': typeof ApiAiContentGenerationsIdIndexRoute
@@ -5364,6 +5373,7 @@ export interface FileRoutesById {
   '/api/access/admin/receipt/': typeof ApiAccessAdminReceiptIndexRoute
   '/api/account/business/lookup/': typeof ApiAccountBusinessLookupIndexRoute
   '/api/account/business/places/': typeof ApiAccountBusinessPlacesIndexRoute
+  '/api/account/onboarding/pipeline/': typeof ApiAccountOnboardingPipelineIndexRoute
   '/api/ae/link/callback/': typeof ApiAeLinkCallbackIndexRoute
   '/api/ae/link/start/': typeof ApiAeLinkStartIndexRoute
   '/api/ai-content/generations/$id/': typeof ApiAiContentGenerationsIdIndexRoute
@@ -5948,6 +5958,7 @@ export interface FileRouteTypes {
     | '/api/access/admin/receipt/'
     | '/api/account/business/lookup/'
     | '/api/account/business/places/'
+    | '/api/account/onboarding/pipeline/'
     | '/api/ae/link/callback/'
     | '/api/ae/link/start/'
     | '/api/ai-content/generations/$id/'
@@ -6527,6 +6538,7 @@ export interface FileRouteTypes {
     | '/api/access/admin/receipt'
     | '/api/account/business/lookup'
     | '/api/account/business/places'
+    | '/api/account/onboarding/pipeline'
     | '/api/ae/link/callback'
     | '/api/ae/link/start'
     | '/api/ai-content/generations/$id'
@@ -7109,6 +7121,7 @@ export interface FileRouteTypes {
     | '/api/access/admin/receipt/'
     | '/api/account/business/lookup/'
     | '/api/account/business/places/'
+    | '/api/account/onboarding/pipeline/'
     | '/api/ae/link/callback/'
     | '/api/ae/link/start/'
     | '/api/ai-content/generations/$id/'
@@ -7668,6 +7681,7 @@ export interface RootRouteChildren {
   ApiAccessAdminReceiptIndexRoute: typeof ApiAccessAdminReceiptIndexRoute
   ApiAccountBusinessLookupIndexRoute: typeof ApiAccountBusinessLookupIndexRoute
   ApiAccountBusinessPlacesIndexRoute: typeof ApiAccountBusinessPlacesIndexRoute
+  ApiAccountOnboardingPipelineIndexRoute: typeof ApiAccountOnboardingPipelineIndexRoute
   ApiAeLinkCallbackIndexRoute: typeof ApiAeLinkCallbackIndexRoute
   ApiAeLinkStartIndexRoute: typeof ApiAeLinkStartIndexRoute
   ApiAiContentGenerationsIdIndexRoute: typeof ApiAiContentGenerationsIdIndexRoute
@@ -10663,6 +10677,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAccountBusinessPlacesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/account/onboarding/pipeline/': {
+      id: '/api/account/onboarding/pipeline/'
+      path: '/api/account/onboarding/pipeline'
+      fullPath: '/api/account/onboarding/pipeline/'
+      preLoaderRoute: typeof ApiAccountOnboardingPipelineIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ae/link/callback/': {
       id: '/api/ae/link/callback/'
       path: '/api/ae/link/callback'
@@ -12402,6 +12423,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAccessAdminReceiptIndexRoute: ApiAccessAdminReceiptIndexRoute,
   ApiAccountBusinessLookupIndexRoute: ApiAccountBusinessLookupIndexRoute,
   ApiAccountBusinessPlacesIndexRoute: ApiAccountBusinessPlacesIndexRoute,
+  ApiAccountOnboardingPipelineIndexRoute:
+    ApiAccountOnboardingPipelineIndexRoute,
   ApiAeLinkCallbackIndexRoute: ApiAeLinkCallbackIndexRoute,
   ApiAeLinkStartIndexRoute: ApiAeLinkStartIndexRoute,
   ApiAiContentGenerationsIdIndexRoute: ApiAiContentGenerationsIdIndexRoute,

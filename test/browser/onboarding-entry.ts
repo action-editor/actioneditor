@@ -16,6 +16,7 @@ import { IndustryTab } from "../../packages/actioneditor-editor/editor/IndustryT
 import { PlanLinkBox, usePipelinePlan } from "../../packages/actioneditor-editor/editor/PlanLinkBox";
 import { SiteAiSection } from "../../src/screens/admin-site-ai";
 import { OnboardingDialog } from "../../packages/actioneditor-editor/editor/OnboardingDialog";
+import { useNotificationStore } from "../../packages/actioneditor-editor/stores/notification-store";
 import { GenericTour } from "../../packages/actioneditor-editor/tour";
 import { welcomeTour } from "../../packages/actioneditor-editor/tour/tour-hub-steps/welcome-steps";
 
@@ -139,7 +140,7 @@ function mountPage(theme: "light" | "dark", page: keyof typeof PAGES): void {
 
 declare global {
 	interface Window {
-		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome; mountAccounts: typeof mountAccounts; mountPage: typeof mountPage; mountPlan: typeof mountPlan };
+		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome; mountAccounts: typeof mountAccounts; mountPage: typeof mountPage; mountPlan: typeof mountPlan; messages: () => string[] };
 	}
 }
-window.__onboarding = { mount, mountWelcome, mountAccounts, mountPage, mountPlan };
+window.__onboarding = { mount, mountWelcome, mountAccounts, mountPage, mountPlan, messages: () => useNotificationStore.getState().notifications.map((n) => n.title) };

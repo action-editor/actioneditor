@@ -61,6 +61,22 @@ export async function resolvePagesForAdd(
 	return { pageUrls, title, scriptRendered };
 }
 
+/** Puts a website on a pipeline without reading it. */
+export async function addWebsite(
+	supabase: SupabaseClient,
+	opts: { pipelineId: string; userId: string; url: string; title?: string | null; mode: WebsiteMode; pageUrls?: string[]; read?: PageReader | null },
+): Promise<WebsiteSourceRow> {
+	const resolved = await resolvePagesForAdd(opts.url, opts.mode, opts.pageUrls, opts.read);
+	return createWebsiteSource(supabase, {
+		pipelineId: opts.pipelineId,
+		userId: opts.userId,
+		url: resolved.pageUrls[0] ?? canonicalPageUrl(opts.url),
+		title: opts.title || resolved.title,
+		mode: opts.mode,
+		pageUrls: resolved.pageUrls,
+	});
+}
+
 export async function addAndRefreshWebsite(
 	supabase: SupabaseClient,
 	opts: {
@@ -86,16 +102,7 @@ export async function addAndRefreshWebsite(
 			: await ownMachineReader(supabase, opts.userId)
 		: null;
 	if (needsReader && !read) throw new RssFetchError(await noWebsiteReader(supabase, opts.userId), 409);
-	const resolved = await resolvePagesForAdd(opts.url, opts.mode, opts.pageUrls, read);
-	const root = resolved.pageUrls[0] ?? canonicalPageUrl(opts.url);
-	const source = await createWebsiteSource(supabase, {
-		pipelineId: opts.pipelineId,
-		userId: opts.userId,
-		url: root,
-		title: opts.title || resolved.title,
-		mode: opts.mode,
-		pageUrls: resolved.pageUrls,
-	});
+	const source = await addWebsite(supabase, { ...opts, read });
 	const refreshed = await refreshWebsiteSource(supabase, source, {
 		waitForLocalMs: 20_000,
 	});

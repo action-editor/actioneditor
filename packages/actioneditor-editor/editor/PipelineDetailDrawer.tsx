@@ -10,6 +10,7 @@
  * adapted for the editor's dark theme and vertical drawer layout.
  */
 
+import { accountCard, PLATFORM_DEFAULT_SETTINGS } from "@/lib/posting/account-card";
 import { RunLater, scheduleToolCallLater } from "./RunLater";
 import { ApprovedPosts, OPEN_PANEL, PARKED_BELOW } from "./ApprovedPosts";
 import { PastPostsList } from "./PastPostsList";
@@ -361,17 +362,6 @@ function withPipelineReframe(
 		},
 	};
 }
-
-/** Sensible per-platform defaults applied when a profile is first added. */
-const PLATFORM_DEFAULT_SETTINGS: Record<string, Record<string, unknown>> = {
-	facebook: { type: "reel" },
-	instagram: { type: "reel", showOnFeed: true },
-	youtube: { type: "video", privacyLevel: "public" },
-	tiktok: { privacyLevel: "PUBLIC_TO_EVERYONE", enableComment: true },
-	linkedin: { postAsPdf: false },
-	pinterest: { title: "", link: "" },
-	google_business: { gmbEventType: "STANDARD", actionType: "none" },
-};
 
 const PLATFORM_LABELS: Record<string, string> = {
 	facebook: "Facebook",
@@ -3624,17 +3614,7 @@ const PublishingProfilesSection: React.FC<{
 		filteredAccounts.length === 0;
 
 	const addAccount = (account: SocialAccount) => {
-		addEntry({
-			id: randomId("pp"),
-			scope: "account",
-			accountId: account.id,
-			accountName: account.name,
-			platform: account.platform,
-			settings: { ...(PLATFORM_DEFAULT_SETTINGS[account.platform] ?? {}) },
-			textRules: [],
-			post: false,
-			generate: true,
-		});
+		addEntry(accountCard(randomId("pp"), account));
 		setShowDropdown(false);
 	};
 	const addPlatform = (platform: string) => {

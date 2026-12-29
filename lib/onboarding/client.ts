@@ -53,3 +53,11 @@ export async function saveAccountServiceKey(provider: string, key: string): Prom
 	const said = ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error;
 	throw new Error(typeof said === "string" ? said : "");
 }
+
+/** The pipeline made for them from what they answered; null when there is nothing to make one from. Throws when it was not made. */
+export async function makeFirstPipeline(): Promise<{ pipelineId: string; name: string; plan: string } | null> {
+	const res = await fetch(`${ADDRESS}/pipeline`, { method: "POST", credentials: "same-origin" });
+	if (!res.ok) throw new Error(`onboarding pipeline ${res.status}`);
+	const { pipeline } = (await res.json()) as { pipeline?: { pipelineId: string; name: string; plan: string } | null };
+	return pipeline ?? null;
+}

@@ -46,5 +46,18 @@
 	"business": {
 		"title": "O que você faz, e onde?",
 		"body": "Usado para mostrar contas do seu setor e da sua região. Você pode alterar depois em Pesquisa."
+	},
+	"plan": {
+		"title": "Seu pipeline está pronto",
+		"body": "“{name}” já tem o que você adicionou e uma página para o plano. O Claude pode escrever o plano agora: o que corrigir primeiro, com quem aprender e o que gravar.",
+		"make": "Criar meu plano",
+		"later": "Agora não",
+		"working": "O Claude está escrevendo seu plano",
+		"workingBody": "Pode levar cinco minutos ou mais. Você pode trabalhar aqui, mas deixe esta página aberta.",
+		"ready": "Seu plano está pronto",
+		"open": "Abrir o plano",
+		"failed": "Seu plano não foi concluído",
+		"again": "Você pode iniciá-lo quando quiser no pipeline, em Link do plano.",
+		"notStarted": "Não foi possível iniciar. Tente de novo ou escolha Agora não."
 	}
 }

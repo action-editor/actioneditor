@@ -4,7 +4,9 @@
  * The first-visit questions, before the first tour, each of which can be skipped: the newsletter
  * (for someone who has not said yes to it; a Google sign-up never saw the sign-in form's box),
  * what the person wants from the app, their website and social accounts, their industry and area
- * (Claude suggests them where the site has that on), and (off for now) their Apify key. Asked once per
+ * (Claude suggests them where the site has that on), and (off for now) their Apify key. From a website
+ * or an account a pipeline is made for them, also when they leave early (lib/onboarding/first-pipeline.ts),
+ * and the last window offers to have its plan written. Asked once per
  * account (`users.onboarded_at`), the first time they are in the editor signed in, so someone who
  * began as a guest is asked after signing up. Closing the window skips the rest. Connecting a
  * social account can leave the page: goals are saved by then, so the questions go on from there.
@@ -18,11 +20,14 @@ import { useTranslations } from "use-intl";
 import { PostingConnections } from "@/components/posting-connections";
 import { nobodyToAnswer } from "@/lib/editor/web-confirm";
 import { serviceKey } from "@/lib/keys/service-keys";
-import { joinNewsletter, loadOnboarding, type OnboardingState, saveAccountServiceKey, saveOnboarding } from "@/lib/onboarding/client";
+import { loadResearch } from "@/lib/business/client";
+import { LOCAL_PIPELINES_CHANGED_EVENT } from "@/lib/editor/session";
+import { joinNewsletter, loadOnboarding, makeFirstPipeline, type OnboardingState, saveAccountServiceKey, saveOnboarding } from "@/lib/onboarding/client";
 import type { Goal } from "@/lib/onboarding/goals";
 import { settleOnboarding } from "@/lib/onboarding/state";
 import { getEditorHost } from "@/packages/editor-host";
 import { BusinessProfileForm, type BusinessProfileHandle } from "./BusinessProfile";
+import { type FirstPlan, FirstPlanStep } from "./FirstPlanStep";
 import { GoalsPicker } from "./GoalsPicker";
 import { TypedSocialAccounts, type TypedSocialAccountsHandle } from "./TypedSocialAccounts";
 import { WebsiteField, type WebsiteFieldHandle } from "./WebsiteField";
@@ -31,7 +36,7 @@ const READ_TIMEOUT_MS = 8_000;
 const APIFY = serviceKey("apify");
 let claimed = false;
 
-type Step = "newsletter" | "goals" | "social" | "business" | "apify";
+type Step = "newsletter" | "goals" | "social" | "business" | "apify" | "plan";
 
 /** Goals on record, or a return from connecting an account: the earlier questions are behind the person. */
 function firstStep(state: OnboardingState): Step {
@@ -58,6 +63,8 @@ export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 	const [apifyKey, setApifyKey] = useState("");
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [first, setFirst] = useState<(FirstPlan & { name: string }) | null>(null);
+	const making = useRef<ReturnType<typeof makeFirstPipeline> | null>(null);
 
 	useEffect(() => {
 		if (!mine) return;
@@ -101,15 +108,43 @@ export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 		setStep(next);
 	};
 
+	/** Their pipeline, asked for once: two at a time would be two pipelines. */
+	const pipeline = () => {
+		making.current ??= makeFirstPipeline().then((made) => {
+			// The list beside the editor was read before there was one.
+			if (made) window.dispatchEvent(new Event(LOCAL_PIPELINES_CHANGED_EVENT));
+			return made;
+		});
+		return making.current;
+	};
+
 	/** Never keeps the person here: if it is not saved, they are asked again another day. */
 	const finish = () => {
 		if (saving) return;
+		leave();
+	};
+	const leave = () => {
 		void saveOnboarding({ done: true }).catch(() => undefined);
+		void pipeline().catch(() => undefined);
 		setOpen(false);
 		settleOnboarding();
 	};
 
-	const afterBusiness = () => (askApify ? go("apify") : finish());
+	/** Their pipeline is made, and its plan offered; without one there is nothing more to ask. */
+	const offerPlan = async () => {
+		setSaving(true);
+		try {
+			const made = await pipeline();
+			if (!made) return leave();
+			setFirst({ name: made.name, plan: made.plan, research: await loadResearch(made.plan) });
+			go("plan");
+		} catch {
+			leave();
+		} finally {
+			setSaving(false);
+		}
+	};
+	const afterBusiness = () => (askApify ? go("apify") : void offerPlan());
 
 	/** Both are saved before the industry is asked, so Claude has them to read. */
 	const saveSocial = async () => {
@@ -153,7 +188,7 @@ export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 			>
 				<DialogHeader>
 					<DialogTitle>{step === "goals" ? t("title") : t(`${step}.title`)}</DialogTitle>
-					<DialogDescription>{step === "goals" ? t("hint") : t(`${step}.body`)}</DialogDescription>
+					<DialogDescription>{step === "goals" ? t("hint") : step === "plan" ? t("plan.body", { name: first?.name ?? "" }) : t(`${step}.body`)}</DialogDescription>
 				</DialogHeader>
 				{step === "newsletter" ? (
 					<>
@@ -200,23 +235,23 @@ export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 					<>
 						<BusinessProfileForm ref={business} lookUpFirst />
 						<DialogFooter className="gap-2">
-							<Button variant="ghost" onClick={afterBusiness}>
+							<Button variant="ghost" disabled={saving} onClick={afterBusiness}>
 								{t("skip")}
 							</Button>
-							<Button onClick={() => void business.current?.save().then((ok) => ok && afterBusiness())}>{t("continue")}</Button>
+							<Button disabled={saving} onClick={() => void business.current?.save().then((ok) => ok && afterBusiness())}>
+								{saving ? t("saving") : t("continue")}
+							</Button>
 						</DialogFooter>
 					</>
+				) : step === "plan" ? (
+					first && <FirstPlanStep first={first} onDone={leave} />
 				) : (
 					<form
 						className="flex flex-col gap-4"
 						onSubmit={(e) => {
 							e.preventDefault();
 							// `saving` is still true in this render's finish: end the questions without its guard.
-							void save(() => saveAccountServiceKey("apify", apifyKey.trim()), t("apify.failed"), () => {
-								void saveOnboarding({ done: true }).catch(() => undefined);
-								setOpen(false);
-								settleOnboarding();
-							});
+							void save(() => saveAccountServiceKey("apify", apifyKey.trim()), t("apify.failed"), leave);
 						}}
 					>
 						<p className="text-2">

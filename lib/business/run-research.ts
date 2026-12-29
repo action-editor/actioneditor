@@ -1,0 +1,29 @@
+/** Has a plan page's research made, step by step, by requests of this browser: it stops when the page is closed. */
+import { type ClientStep, type ResearchState, stepsFor } from "./client-plan";
+import { ResearchRefused, runResearchStep } from "./client";
+
+export interface ResearchMade {
+	/** Accounts whose posts could not be read. */
+	notRead: string[];
+	/** Steps the plan was made without. */
+	skipped: Array<"accounts" | "posts">;
+}
+
+/** Throws when it was not made. `onStep`: which one is being done; `onState`: what is known after one. */
+export async function makeResearch(plan: string, from: ResearchState, locale: string, on: { step?: (step: ClientStep, n: number, total: number) => void; state?: (state: ResearchState) => void } = {}): Promise<ResearchMade> {
+	const steps = stepsFor(from);
+	const made: ResearchMade = { notRead: [], skipped: [] };
+	for (const [i, step] of steps.entries()) {
+		on.step?.(step, i + 1, steps.length);
+		try {
+			const { failed, ...got } = await runResearchStep(plan, step, locale);
+			on.state?.(got);
+			made.notRead.push(...failed);
+		} catch (err) {
+			// Without new accounts or posts it can still be made; without a key that works nothing can.
+			if ((err instanceof ResearchRefused && err.key) || (step !== "accounts" && step !== "posts")) throw err;
+			made.skipped.push(step);
+		}
+	}
+	return made;
+}
