@@ -27,6 +27,8 @@ export interface Finding {
 
 /** A post that did better than its account usually does, or one whose numbers Claude saw on the web. */
 export interface RankedPost {
+	/** The industry account's id, or the person's own connection's. */
+	accountId: string;
 	account: string;
 	platform: string;
 	url: string;

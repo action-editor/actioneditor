@@ -95,7 +95,7 @@ export function rankPosts(rows: readonly PostRow[], about: (accountId: string) =
 		const above = scored.filter((s) => s.n > usual).sort((a, b) => b.n - a.n);
 		above.forEach(({ p, n }, turn) => {
 			const times = Math.round((n / usual) * 10) / 10;
-			ranked.push({ post: { account: about(id).name, platform: about(id).platform, url: p.url, text: p.text, postedAt: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, times, sourceUrl: "" }, times, turn });
+			ranked.push({ post: { accountId: id, account: about(id).name, platform: about(id).platform, url: p.url, text: p.text, postedAt: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, times, sourceUrl: "" }, times, turn });
 		});
 	}
 	return ranked
@@ -118,7 +118,7 @@ export function bestPosts(rows: readonly PostRow[], about: (accountId: string) =
 	const size = (r: PostRow) => r.views ?? (r.likes ?? 0) + (r.comments ?? 0) + (r.shares ?? 0);
 	const seen = web
 		.sort((a, b) => size(b) - size(a))
-		.map((p) => ({ account: about(p.account_id).name, platform: about(p.account_id).platform, url: p.url, text: p.text, postedAt: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, times: null, sourceUrl: p.source_url ?? "" }));
+		.map((p) => ({ accountId: p.account_id, account: about(p.account_id).name, platform: about(p.account_id).platform, url: p.url, text: p.text, postedAt: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, times: null, sourceUrl: p.source_url ?? "" }));
 	return { posts: [...rankPosts(real, about, max, now), ...seen].slice(0, max), used: [...real, ...web] };
 }
 

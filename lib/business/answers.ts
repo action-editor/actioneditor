@@ -26,11 +26,23 @@ export function pastDay(value: unknown): string | null {
 	return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(value) && at.getTime() <= Date.now() ? value : null;
 }
 
+const plain = (url: string) => url.replace(/#.*$/, "").replace(/\/$/, "");
+
 /** Whether an address is one of the pages Claude was given, not one from its memory. */
 export function pagesSeen(seen: readonly string[]): (url: string) => boolean {
-	const plain = (url: string) => url.replace(/#.*$/, "").replace(/\/$/, "");
 	const pages = new Set(seen.map(plain));
 	return (url) => /^https?:\/\//.test(url) && pages.has(plain(url));
+}
+
+/** Pure: the rows without those past the first `max` that rest on one page. `free`: a page any number may rest on. */
+export function perPage<R extends { source_url: string }>(rows: readonly R[], max: number, free: (url: string) => boolean): R[] {
+	const used = new Map<string, number>();
+	return rows.filter(({ source_url: url }) => {
+		if (!url || free(url)) return true;
+		const n = (used.get(plain(url)) ?? 0) + 1;
+		used.set(plain(url), n);
+		return n <= max;
+	});
 }
 
 const hostOf = (url: string): string => {

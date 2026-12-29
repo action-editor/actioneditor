@@ -10,7 +10,7 @@ import { FORMAT_IDS, parseFormatId } from "@/lib/inspiration/format-taxonomy";
 import { goalsIn } from "@/lib/onboarding/goals";
 import { askSiteAi, SiteAiError, siteAiReady } from "@/lib/site-ai";
 import { PROFILE_PLATFORMS } from "@/lib/social/typed-accounts";
-import { line, list, object, pagesSeen, rowsIn, subjectOf, text, UNTRUSTED, WEB_POSTS, type WebPost, webPosts, webPostsAsk } from "./answers";
+import { line, list, object, pagesSeen, perPage, rowsIn, subjectOf, text, UNTRUSTED, WEB_POSTS, type WebPost, webPosts, webPostsAsk } from "./answers";
 import { industryAccounts, industryFindings } from "./lookup";
 import { type ContentPlan, type Finding, type PlanBlock, type PlanIdea, type PlanReview, type PlanState, planSteerId, type RankedPost, type Vote } from "./plan";
 import { goneQuiet, keepWebPosts, postNumbers } from "./post-numbers";
@@ -201,12 +201,32 @@ interface Ask {
 	before: PlanIdea[];
 }
 
+/** Accounts to watch in one plan, and ideas that may rest on one page. */
+const WATCH = 14;
+const PER_PAGE = 2;
+
+/**
+ * Pure: the accounts to watch. The ones whose posts did best (`best`) are always in it, also when
+ * Claude named none of them or too many others; one it gave no reason for has none.
+ */
+export function watchList(chosen: Made["watch"], best: readonly string[]): Made["watch"] {
+	const must = new Set(best);
+	const missing = [...must].filter((id) => !chosen.some((w) => w.account_id === id)).map((id) => ({ account_id: id, why: "" }));
+	let room = WATCH - must.size;
+	return [...chosen.filter((w) => must.has(w.account_id) || room-- > 0), ...missing].slice(0, WATCH);
+}
+
 async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: Made; found: WebPost[] }> {
 	const [industries, { accounts }] = await Promise.all([listIndustries(db), industryAccounts(db, a.industry, a.area)]);
 	const own = new Set(a.pages.map(subjectOf));
-	const others = accounts.filter((o) => !own.has(subjectOf(o.profileUrl)) && !goneQuiet(o.lastPostOn)).slice(0, 40);
+	const didBest = new Set(a.marketPosts.map((p) => p.accountId));
+	const others = accounts
+		.filter((o) => !own.has(subjectOf(o.profileUrl)) && !goneQuiet(o.lastPostOn))
+		.sort((x, y) => Number(didBest.has(y.id)) - Number(didBest.has(x.id)))
+		.slice(0, 40);
+	const numberOf = new Map(others.map((o, i) => [o.id, i + 1]));
 	const openings = (vote: Vote) => a.before.filter((i) => i.vote === vote).slice(0, 20).map((i) => `- ${i.opening} (${i.style})`);
-	const best = (posts: RankedPost[]) => posts.map((p) => `- ${p.platform}, ${p.times === null ? NUMBERS.flatMap((n) => (p[n] === null ? [] : [`${p[n]} ${n}`])).join(", ") : `${p.times}x`}: ${JSON.stringify(p.text.slice(0, 200))} ${p.url}`).join("\n");
+	const best = (posts: RankedPost[]) => posts.map((p) => `- ${numberOf.has(p.accountId) ? `account ${numberOf.get(p.accountId)}, ` : ""}${p.platform}, ${p.times === null ? NUMBERS.flatMap((n) => (p[n] === null ? [] : [`${p[n]} ${n}`])).join(", ") : `${p.times}x`}: ${JSON.stringify(p.text.slice(0, 200))} ${p.url}`).join("\n");
 	// What a page said of their own posts for an earlier plan is looked up again, not repeated.
 	const measured = a.ownPosts.filter((p) => p.times !== null);
 	const { json, seen } = await askSiteAi(db, userId, "content_plan", {
@@ -220,8 +240,8 @@ async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: 
 			"summary: two to four sentences: what to fix first, who to learn from, what to film.",
 			"audience: who the videos are for, in under 15 words, as it would follow the word 'for'.",
 			"reviews: one for each of their own pages, with its address exactly as given above. there: what is on it now, such as how often it posts and how many follow it, one or two sentences. works: what does best on it, only as far as the pages show, otherwise empty. fix: the one change that matters most. Leave out a page you could not read.",
-			others.length ? "watch: up to 14 of the accounts listed above that this business can learn most from. id: its number in that list. why: what to study there and how it fits this business, one sentence." : "watch: an empty list.",
-			`ideas: ten videos to make, the one to film first at the top, in different formats. opening: the exact first line to say, under 20 words. style: the kind of video and how to film it, under 20 words. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. platform: where it fits best, one of ${PROFILE_PLATFORMS.map((p) => p.id).join(", ")}. Build most ideas on something only this business has (a listing, a client story, a skill, a place it knows) or on a post or account named here; advice pages that would suit any business come last. why: why to test it, one sentence. source_url: the address of the page that shows it works, or empty when it is your own judgement; then say nothing in why that needs a source.`,
+			others.length ? `watch: up to ${WATCH} of the accounts listed above that this business can learn most from.${a.marketPosts.length ? " Every account with a post in the list of posts that did best is one of them." : ""} id: its number in that list. why: what to study there and how it fits this business, one sentence.` : "watch: an empty list.",
+			`ideas: ten videos to make, the one to film first at the top, in different formats. opening: the exact first line to say, under 20 words. style: the kind of video and how to film it, under 20 words. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. platform: where it fits best, one of ${PROFILE_PLATFORMS.map((p) => p.id).join(", ")}. Build most ideas on something only this business has (a listing, a client story, a skill, a place it knows) or on a post or account named here; advice pages that would suit any business come last. why: why to test it, one sentence. source_url: the address of the page that shows it works, or empty when it is your own judgement; then say nothing in why that needs a source. No more than ${PER_PAGE} ideas rest on the same page, unless it is one of their own.`,
 			"rules: up to six rules for this industry and place that a video must keep, such as advertising law, licensing or platform rules, only from an official page or a professional body you read now, the ones that matter most to a video first, such as who must be named and what must never be said. rule: one sentence. source_url: that page.",
 			a.market.length ? `Working in this industry now, from pages read before:\n${a.market.map((m) => `- ${m.what} (${m.sourceUrl})`).join("\n")}` : "",
 			webPostsAsk("of their own profiles above"),
@@ -259,18 +279,18 @@ async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: 
 			const read = Boolean(r) && about.has(subjectOf(url));
 			return { url, read, there: read ? line(r?.there, 400) : "", works: read ? line(r?.works, 300) : "", fix: read ? line(r?.fix, 300) : "" };
 		}),
-		watch: rows("watch", 14).flatMap((w) => {
+		watch: watchList(rows("watch", 20).flatMap((w) => {
 			const account = others[Number(w.id) - 1];
 			if (!account || picked.has(account.id)) return [];
 			picked.add(account.id);
 			return [{ account_id: account.id, why: line(w.why, 300) }];
-		}),
-		ideas: rows("ideas", 10).flatMap((i) => {
+		}), others.filter((o) => didBest.has(o.id)).map((o) => o.id)),
+		ideas: perPage(rows("ideas", 10).flatMap((i) => {
 			const said = line(i.opening, 200);
 			// Marks around the whole line go; a line that quotes someone keeps its own.
 			const opening = said.match(/^["“]([^"“”]+)["”]$/)?.[1] ?? said;
 			return opening ? [{ opening, style: line(i.style, 200), why: line(i.why, 300), format: parseFormatId(line(i.format, 40)) ?? "", platform: platforms.has(line(i.platform, 20)) ? line(i.platform, 20) : "", source_url: known.has(line(i.source_url, 500)) ? line(i.source_url, 500) : source(i.source_url) }] : [];
-		}),
+		}), PER_PAGE, (url) => own.has(subjectOf(url))),
 		// A rule nobody can check is not one to film by.
 		rules: rows("rules", 6).flatMap((r) => (line(r.rule, 300) && source(r.source_url) ? [{ rule: line(r.rule, 300), source_url: source(r.source_url) }] : [])),
 	};

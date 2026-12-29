@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { fakeTables } from "./helpers/fake-tables";
 import { type ContentPlan, planIdeasLine, planMarkdown, planPostsLine, planSteerId } from "../lib/business/plan";
-import { changeIdea, listIdeas, makePlan, planState, readPlan } from "../lib/business/plan-store";
+import { changeIdea, listIdeas, makePlan, planState, readPlan, watchList } from "../lib/business/plan-store";
 import { accountSteerLine } from "../lib/inspiration/libraries";
 import { BROWSER_TOOL_ALLOW_LIST } from "../lib/ai-director/agent-loop";
 import { GUIDED_PRIMITIVE_TOOL_NAMES } from "../lib/mcp/guided-names";
@@ -240,4 +240,28 @@ test("votes steer the next ideas and the pipelines, and are the person's own", a
 	// The older ideas stay, and the liked one still steers beside the new.
 	assert.equal((await planOfRow(db)).ideas.length, 3);
 	assert.match(planIdeasLine(await planOfRow(db)), /"Three things I check", "New one"/);
+});
+
+test("whoever posted what did best is watched, and no page carries more than two ideas", async () => {
+	const db = world();
+	await on(db);
+	db.tables.industry_posts = [1, 1, 1, 9].map((views, i) => ({ account_id: "a3", post_id: `p${i}`, url: `https://www.instagram.com/p/${i}`, text: `Tour ${i}`, posted_at: new Date(Date.now() - 86_400_000).toISOString(), views, likes: null, comments: null, shares: null, via: "apify", read_at: new Date().toISOString() }));
+	const page = "https://list.example/top";
+	const idea = (opening: string, source_url: string) => ({ opening, style: "", why: "", source_url });
+	const own = "https://www.homes.com/about";
+	reply = () => answer(said({ watch: [{ id: "2", why: "Hooks." }], ideas: [idea("One", page), idea("Two", `${page}/`), idea("Three", `${page}#more`), idea("Four", ""), idea("Five", ""), idea("Six", ""), ...["A", "B", "C"].map((x) => idea(x, own))] }));
+	await makePlan(db.client, U, "English");
+	const plan = await planOfRow(db);
+	assert.deepEqual(plan.ideas.map((i) => i.opening), ["One", "Two", "Four", "Five", "Six", "A", "B", "C"]);
+	assert.deepEqual(plan.watch.map((w) => [w.id, w.why]), [["a1", "Hooks."], ["a3", ""]]);
+	const prompt = sent[0].messages[0].content;
+	assert.match(prompt, /\n1: lahomes,[\s\S]*- account 1, instagram, 9x: "Tour 3"/);
+	assert.match(prompt, /Every account with a post in the list[\s\S]*No more than 2 ideas/);
+});
+
+test("a full list to watch makes room for the best, in Claude's order", () => {
+	const chosen = Array.from({ length: 16 }, (_, i) => ({ account_id: `c${i}`, why: "w" }));
+	const got = watchList(chosen, ["c15", "best"]).map((w) => w.account_id);
+	assert.deepEqual([got.length, got.slice(11)], [14, ["c11", "c15", "best"]]);
+	assert.deepEqual(watchList(chosen.slice(0, 2), []).length, 2);
 });
