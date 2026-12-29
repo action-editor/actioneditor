@@ -76,7 +76,7 @@ export function PostsPanel({ title, which, numbers, onNumbers, children }: { tit
 						{t(which === "own" ? "readOwn" : "readMarket", { count: side.accounts })}
 					</Button>
 				) : null}
-				{side.accounts > 0 && side.usd > 0 ? <p className="text-1 text-text-secondary">{t("cost", { usd: format.number(Math.max(0.01, side.usd), { style: "currency", currency: "USD" }) })}</p> : null}
+				{side.accounts > 0 && side.usd > 0 ? <p className="text-1 text-text-secondary">{t(numbers.sharedKey ? "costShared" : "cost", { usd: format.number(Math.max(0.01, side.usd), { style: "currency", currency: "USD" }) })}</p> : null}
 				{side.needApify > 0 ? <p className="text-1 text-text-secondary">{t(which === "own" ? "apifyOwn" : "apifyMarket", { count: side.needApify })}</p> : null}
 				{side.readAt ? <p className="text-1 text-text-secondary">{t("readAt", { date: format.dateTime(new Date(side.readAt), { dateStyle: "medium" }) })}</p> : null}
 				<p role="status" className="text-1 text-text-primary empty:hidden">

@@ -99,6 +99,7 @@
 		"readOwn": "{count, plural, one {Read posts from # account} other {Read posts from # accounts}}",
 		"readMarket": "{count, plural, one {Read posts from # top account} other {Read posts from # top accounts}}",
 		"cost": "Uses your Apify credit, about {usd} at most.",
+		"costShared": "Uses Apify credit from the person who shared their key, about {usd} at most.",
 		"apifyOwn": "{count, plural, one {# more account can be read with your Apify key. Add it in Settings → Keys, saved on your account.} other {# more accounts can be read with your Apify key. Add it in Settings → Keys, saved on your account.}}",
 		"apifyMarket": "{count, plural, one {# top account can be read with your Apify key. Add it in Settings → Keys, saved on your account.} other {# top accounts can be read with your Apify key. Add it in Settings → Keys, saved on your account.}}",
 		"readAt": "Read {date}",

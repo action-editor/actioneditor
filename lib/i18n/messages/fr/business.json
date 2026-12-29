@@ -99,6 +99,7 @@
 		"readOwn": "{count, plural, one {Lire les publications de # compte} other {Lire les publications de # comptes}}",
 		"readMarket": "{count, plural, one {Lire les publications de # compte phare} other {Lire les publications de # comptes phares}}",
 		"cost": "Utilise votre crédit Apify, environ {usd} au maximum.",
+		"costShared": "Utilise le crédit Apify de la personne qui a partagé sa clé, environ {usd} au maximum.",
 		"apifyOwn": "{count, plural, one {# compte de plus peut être lu avec votre clé Apify. Ajoutez-la dans Paramètres → Clés, enregistrée sur votre compte.} other {# comptes de plus peuvent être lus avec votre clé Apify. Ajoutez-la dans Paramètres → Clés, enregistrée sur votre compte.}}",
 		"apifyMarket": "{count, plural, one {# compte phare peut être lu avec votre clé Apify. Ajoutez-la dans Paramètres → Clés, enregistrée sur votre compte.} other {# comptes phares peuvent être lus avec votre clé Apify. Ajoutez-la dans Paramètres → Clés, enregistrée sur votre compte.}}",
 		"readAt": "Lu le {date}",

@@ -99,6 +99,7 @@
 		"readOwn": "{count, plural, other {读取 # 个账号的帖子}}",
 		"readMarket": "{count, plural, other {读取 # 个热门账号的帖子}}",
 		"cost": "会使用您的 Apify 额度，最多约 {usd}。",
+		"costShared": "会使用共享密钥者的 Apify 额度，最多约 {usd}。",
 		"apifyOwn": "{count, plural, other {还有 # 个账号可用您的 Apify 密钥读取。请在设置 → 密钥中添加，并保存到账号。}}",
 		"apifyMarket": "{count, plural, other {有 # 个热门账号可用您的 Apify 密钥读取。请在设置 → 密钥中添加，并保存到账号。}}",
 		"readAt": "读取于 {date}",

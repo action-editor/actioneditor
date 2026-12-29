@@ -99,6 +99,7 @@
 		"readOwn": "{count, plural, other {# 件のアカウントの投稿を読む}}",
 		"readMarket": "{count, plural, other {# 件の上位アカウントの投稿を読む}}",
 		"cost": "Apify クレジットを使います。最大で約 {usd} です。",
+		"costShared": "キーを共有した人の Apify クレジットを使います。最大で約 {usd} です。",
 		"apifyOwn": "{count, plural, other {あと # 件のアカウントは Apify キーで読めます。設定 → キーで追加し、アカウントに保存してください。}}",
 		"apifyMarket": "{count, plural, other {# 件の上位アカウントは Apify キーで読めます。設定 → キーで追加し、アカウントに保存してください。}}",
 		"readAt": "{date} に読み取り",

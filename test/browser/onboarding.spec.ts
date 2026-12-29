@@ -537,6 +537,7 @@ const PLAN = {
 
 const POSTS = {
 	hasApify: true,
+	sharedKey: false,
 	own: { posts: [{ account: "janehomes", platform: "instagram", url: "https://www.instagram.com/p/1", text: "Kitchen before and after", postedAt: "2026-12-01T00:00:00Z", views: 12400, likes: 310, comments: 12, shares: null, times: 4.2, sourceUrl: "" }, { account: "janehomes", platform: "tiktok", url: "", text: "Moving day", postedAt: null, views: 900, likes: null, comments: null, shares: null, times: null, sourceUrl: "https://list.example/top" }], readAt: "2026-12-28T09:00:00Z", accounts: 2, needApify: 0, usd: 0.06 },
 	market: { posts: [] as unknown[], readAt: null as string | null, accounts: 3, needApify: 0, usd: 0.12 },
 };
@@ -566,7 +567,7 @@ for (const theme of ["light", "dark"] as const) {
 			const read = route.request().method() === "POST";
 			if (read) expect(route.request().postDataJSON()).toEqual({ which: "market" });
 			const market = { ...POSTS.market, posts: [{ ...POSTS.own.posts[0], account: "nychomes", url: "https://www.instagram.com/p/2", text: "Price first, then the tour", times: 9 }], readAt: "2026-12-28T11:00:00Z", accounts: 0 };
-			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(read ? { ...POSTS, market, failed: ["lahomes"] } : POSTS) });
+			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(read ? { ...POSTS, sharedKey: true, market, failed: ["lahomes"] } : POSTS) });
 		});
 		const saved: Array<{ tool: string; args: { markdown: string } }> = [];
 		await page.route(`${HARNESS_ORIGIN}/api/mcp/invoke`, (route) => {
@@ -596,7 +597,9 @@ for (const theme of ["light", "dark"] as const) {
 		const market = page.getByRole("region", { name: "What works in your market" });
 		await expect(market).toContainText("Price-first tours");
 		await expect(market).toContainText("about $0.12 at most");
+		await expect(own).toContainText("Uses your Apify credit, about $0.06 at most.");
 		await market.getByRole("button", { name: "Read posts from 3 top accounts" }).click();
+		await expect(own).toContainText("Uses Apify credit from the person who shared their key, about $0.06 at most.");
 		await expect(market.getByRole("link", { name: "Price first, then the tour" })).toBeVisible();
 		await expect(market.getByRole("alert")).toHaveText("Not read: lahomes");
 		// Votes, and a card that stays where it is until the list is filtered again.

@@ -138,6 +138,19 @@ test("their own posts stay theirs; the industry's are read once and do not say w
 	assert.deepEqual((await postNumbers(db.client, OTHER)).own.posts, []);
 });
 
+test("a shared key reads the same, and says that somebody else pays", async () => {
+	const db = world();
+	db.tables.user_key_shares = [{ id: "k1", owner_id: OTHER, user_id: U, provider: "apify", in_use: true }];
+	assert.deepEqual([(await postNumbers(db.client, U)).hasApify, (await postNumbers(db.client, U)).sharedKey], [false, false], "a share without its key pays for nothing");
+	await saveProviderConnection(db.client, OTHER, "apify", { apiKey: "apify_api_0123456789abcdefghij" }, { accountId: "z" });
+	const got = await postNumbers(db.client, U);
+	assert.deepEqual([got.hasApify, got.sharedKey, got.own.accounts, got.own.usd > 0], [true, true, 2, true]);
+	assert.equal((await postNumbers(db.client, OTHER)).sharedKey, false);
+	db.tables.user_key_shares[0].in_use = false;
+	await addKey(db);
+	assert.deepEqual([(await postNumbers(db.client, U)).hasApify, (await postNumbers(db.client, U)).sharedKey], [true, false]);
+});
+
 const SOURCE = "https://news.example/best";
 const webPost = (over = {}) => ({ account: "https://www.instagram.com/jane", url: "https://www.instagram.com/p/9", text: "A tour", posted_on: "", views: "12,400", likes: "", comments: "", shares: "", source_url: SOURCE, ...over });
 

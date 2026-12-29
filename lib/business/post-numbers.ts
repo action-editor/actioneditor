@@ -1,15 +1,15 @@
 /**
  * What does well: the person's own posts, and public posts of the accounts in their industry, each
  * with its numbers. Read only when they press a button. Their own come from the service each account
- * is connected through (`Publisher.posts`), and by Apify, on their own key, for an account nothing
- * reads. The industry's come by Apify and are kept for everyone in it, without who asked. An account
+ * is connected through (`Publisher.posts`), and by Apify, on their own key or one shared
+ * with them, for an account nothing reads. The industry's come by Apify and are kept for everyone in it, without who asked. An account
  * with no numbers from any of these shows what Claude saw of it on web pages (answers.ts), found while
  * it answered another question. Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { apifyCost, apifyReads, readApifyPosts } from "@/integrations/apify";
 import { getProviderSecrets } from "@/lib/credentials/provider-credentials";
-import { recordSharedKeyUse } from "@/lib/keys/shares";
+import { keyOwnerFor, recordSharedKeyUse } from "@/lib/keys/shares";
 import { POSTING_ACCOUNT_COLUMNS, type PostingAccountRow, toPostingAccount } from "@/lib/posting/accounts";
 import { postingContext } from "@/lib/posting/connections";
 import { knownPublisher } from "@/lib/posting/publishers";
@@ -174,11 +174,12 @@ const readMarket = async (db: SupabaseClient, accounts: readonly MarketAccount[]
 const latest = (rows: readonly PostRow[]): string | null => rows.reduce<string | null>((at, r) => (!at || r.read_at > at ? r.read_at : at), null);
 
 export async function postNumbers(db: SupabaseClient, userId: string): Promise<PostNumbers> {
-	const [accounts, own, theirs, key] = await Promise.all([
+	const [accounts, own, theirs, key, keyOwner] = await Promise.all([
 		ownAccounts(db, userId),
 		db.from(OWN).select("*").eq("user_id", userId).order("posted_at", { ascending: false }).limit(500),
 		marketAccounts(db, userId),
 		getProviderSecrets(db, userId, "apify"),
+		keyOwnerFor(db, userId, "apify"),
 	]);
 	const ownRows = rowsOf<PostRow>(own);
 	const marketRows = await readMarket(db, theirs);
@@ -191,6 +192,7 @@ export async function postNumbers(db: SupabaseClient, userId: string): Promise<P
 	const market = bestPosts(marketRows, (id) => marketName.get(id) ?? none, MARKET_ACCOUNTS);
 	return {
 		hasApify: Boolean(key),
+		sharedKey: Boolean(key) && keyOwner !== userId,
 		own: { posts: mine.posts, readAt: latest(mine.used), accounts: accounts.filter((a) => readerOf(a) === "service").length + (key ? byApify.length : 0), needApify: key ? 0 : byApify.length, usd: key ? byApify.reduce((n, a) => n + apifyCost(a.platform ?? "", OWN_POSTS), 0) : 0 },
 		market: { posts: market.posts, readAt: latest(market.used), accounts: key ? due.length : 0, needApify: key ? 0 : due.length, usd: key ? due.reduce((n, a) => n + apifyCost(a.platform, MARKET_POSTS), 0) : 0 },
 	};

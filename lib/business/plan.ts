@@ -51,12 +51,14 @@ export interface PostsRead {
 	/** Accounts the button would read now, and those it could with an Apify key. */
 	accounts: number;
 	needApify: number;
-	/** About the most it uses of their Apify credit, in US dollars. */
+	/** About the most Apify credit it uses, in US dollars: see PostNumbers.sharedKey for whose. */
 	usd: number;
 }
 
 export interface PostNumbers {
 	hasApify: boolean;
+	/** The Apify key is one shared with them: its owner pays for the reading. */
+	sharedKey: boolean;
 	own: PostsRead;
 	market: PostsRead;
 	/** Accounts the last reading could not read. */
