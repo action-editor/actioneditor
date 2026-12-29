@@ -50,6 +50,7 @@ export async function POST(request: AppRequest): Promise<Response> {
 		const sub = await createSubscription({
 			planId,
 			price: { value: entry.amount, currency: entry.currency },
+			setupFee: entry.setupFee,
 			customId: userId,
 			returnUrl: `${origin}/upgrade`,
 			cancelUrl: `${origin}/upgrade`,
@@ -61,6 +62,7 @@ export async function POST(request: AppRequest): Promise<Response> {
 			planId,
 			amount: entry.amount,
 			currency: entry.currency,
+			setupFee: entry.setupFee,
 		});
 		return Response.json({ id: sub.id, status: sub.status });
 	} catch (err) {

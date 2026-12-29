@@ -49,6 +49,8 @@
 		"credits": "{count, plural, one {# cloud credit} other {# cloud credits}}",
 		"once": "one payment",
 		"perMonth": "a month",
+		"setupFee": "plus a {fee} setup fee, paid once",
+		"firstPayment": "{first} to start, then {price} a month.",
 		"pay": "Pay {price}",
 		"payMonthly": "Subscribe for {price} a month",
 		"signInToPay": "Continue to payment",

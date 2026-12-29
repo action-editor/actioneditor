@@ -11,6 +11,8 @@ import { schemaColumn, schemaHasRls, schemaPrivileges } from "./helpers/schema-s
 import {
 	ACCESS_PRODUCT_PREFIX,
 	AccessInputError,
+	checkProductShape,
+	setupFeeInput,
 	accessProductId,
 	accessProductUuid,
 	addUnlocks,
@@ -151,6 +153,15 @@ const P = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 {
 	const once = catalogEntryForProduct({ id: P, name: "Everything", amount: "97.00", billing: "one_time" });
 	assert.deepEqual(once, { productId: `access_${P}`, key: "ACCESS", name: "Everything", amount: "97.00", currency: "USD", kind: "one_time" });
+	const fee = catalogEntryForProduct({ id: P, name: "Monthly", amount: "500.00", billing: "monthly", setup_fee: "500.00" });
+	assert.equal(fee.setupFee, "500.00");
+	assert.equal(stripePaymentMethod.sells(fee), null);
+	assert.equal(paypalPaymentMethod.sells(fee), "subscription");
+	assert.equal("setupFee" in catalogEntryForProduct({ id: P, name: "Monthly", amount: "500.00", billing: "monthly", setup_fee: "0.00" }), false);
+	assert.deepEqual(["", "0", 0, "$500"].map(setupFeeInput), ["0.00", "0.00", "0.00", "500.00"]);
+	const service = { unlocks: [], cloud_credits: 0, billing: "monthly", service: true, setupFee: "500.00" } as const;
+	checkProductShape(service);
+	for (const wrong of [{ billing: "one_time" }, { service: false }, { unlocks: ["everything"] }] as const) assert.throws(() => checkProductShape({ ...service, ...wrong }), AccessInputError);
 	const monthly = catalogEntryForProduct({ id: P, name: "Monthly", amount: "19.00", billing: "monthly" });
 	assert.equal(monthly.kind, "subscription");
 	assert.equal(stripePaymentMethod.sells(once), "one_time");

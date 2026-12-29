@@ -145,11 +145,12 @@ test("the page opens for its maker, for others once its link is on, and says not
 	assert.deepEqual([await sharedPlan(db.client, TOKEN, OTHER), await sharedPlan(db.client, TOKEN, null), await sharedPlan(db.client, "%", null)], [null, null, null]);
 	await changeClient(db.client, U, id, { shared: true });
 	db.tables.access_products = [
-		{ id: OTHER, name: "Posting", summary: "We post.", amount: 500, billing: "monthly", unlocks: [], on_sale: true, on_client_plans: true, position: 0, link_name: null },
+		{ id: OTHER, name: "Posting", summary: "We post.", amount: 500, setup_fee: 500, billing: "monthly", unlocks: [], on_sale: true, on_client_plans: true, position: 0, link_name: null },
 		{ id: U, name: "Hidden", summary: "", amount: 9, billing: "monthly", unlocks: [], on_sale: false, on_client_plans: true, position: 1, link_name: null },
 	];
 	const page = await sharedPlan(db.client, TOKEN, null);
 	assert.equal(page?.report.summary, "Film tours.");
+	assert.equal(page?.packages[0].setupFee, "500.00");
 	assert.ok(!JSON.stringify(page).includes(U) && !JSON.stringify(page).includes("site.example") && !JSON.stringify(page).includes(TOKEN));
 	await changeClient(db.client, U, id, { shared: false });
 	assert.equal(await sharedPlan(db.client, TOKEN, null), null);

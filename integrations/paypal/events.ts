@@ -230,7 +230,7 @@ export function paypalSubscriptionStatus(status: string | null | undefined): Sub
  */
 export async function rememberStartedSubscription(
 	supabase: SupabaseClient,
-	input: { id: string; userId: string; productId: string; planId: string; amount: string; currency: string },
+	input: { id: string; userId: string; productId: string; planId: string; amount: string; currency: string; setupFee?: string },
 ): Promise<void> {
 	await reportSubscription(supabase, {
 		provider: PAYPAL,
@@ -240,7 +240,7 @@ export async function rememberStartedSubscription(
 		providerPlanId: input.planId,
 		status: "pending",
 		autoRenews: true,
-		raw: { [EXPECTED_PRICE_KEY]: { amount: input.amount, currency: input.currency }, started_at: new Date().toISOString() },
+		raw: { [EXPECTED_PRICE_KEY]: { amount: input.amount, currency: input.currency, ...(input.setupFee ? { setupFee: input.setupFee } : {}) }, started_at: new Date().toISOString() },
 	});
 }
 
@@ -307,7 +307,8 @@ export async function reportPayPalSubscription(
 		if (seenPlan && seenPlan !== planId) return null;
 		let plan = sub.plan ?? null;
 		let lastPayment = sub.billing_info?.last_payment?.amount ?? null;
-		if (!opts.payment && !plan?.billing_cycles?.length) {
+		// With a setup fee one payment does not say what every month bills.
+		if ((!opts.payment || expected.setupFee) && !plan?.billing_cycles?.length) {
 			try {
 				const shown = await getSubscriptionWithPlan(id);
 				plan = shown.plan ?? null;
@@ -331,7 +332,7 @@ export async function reportPayPalSubscription(
 			console.info("[paypal-payment] subscription price not shown yet; left pending", { id });
 			status = "pending";
 		}
-	} else if (expected && opts.payment && !subscriptionBills(expected, { payment: opts.payment })) {
+	} else if (expected && opts.payment && subscriptionBills(expected, { payment: opts.payment }) === false) {
 		// A running subscription billed another amount (revised from outside): for the owner to see.
 		await refuse(`renewal_amount: billed ${opts.payment.amount} ${opts.payment.currency}, sold at ${expected.amount} ${expected.currency}; access unchanged`);
 	}

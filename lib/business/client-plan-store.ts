@@ -6,7 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { productLinkNames } from "@/lib/access/checkout-page";
-import { PRODUCT_COLS, toProduct } from "@/lib/access/store";
+import { toProduct } from "@/lib/access/store";
 import { buyPath } from "@/lib/access/types";
 import { isInstallOwner } from "@/lib/auth/admin";
 import { getProviderSecrets } from "@/lib/credentials/provider-credentials";
@@ -232,10 +232,10 @@ const toReport = (plan: Made, ownPosts: ClientReport["ownPosts"], market: Client
 
 /** What the site's owner sells with a plan (/admin → Access, "Show on client plans"), while it is on sale. */
 export async function planPackages(db: SupabaseClient): Promise<PlanPackage[]> {
-	const { data, error } = await db.from("access_products").select(PRODUCT_COLS).eq("on_client_plans", true).eq("on_sale", true).order("position", { ascending: true });
+	const { data, error } = await db.from("access_products").select("*").eq("on_client_plans", true).eq("on_sale", true).order("position", { ascending: true });
 	if (error) return [];
 	const names = await productLinkNames(db);
-	return ((data ?? []) as Record<string, unknown>[]).map(toProduct).map((p) => ({ name: p.name, summary: p.summary, amount: p.amount, currency: p.currency, monthly: p.billing === "monthly", path: buyPath({ id: p.id, link_name: names.get(p.id.toLowerCase()) }) }));
+	return ((data ?? []) as Record<string, unknown>[]).map(toProduct).map((p) => ({ name: p.name, summary: p.summary, amount: p.amount, currency: p.currency, monthly: p.billing === "monthly", setupFee: Number(p.setup_fee) > 0 ? p.setup_fee : null, path: buyPath({ id: p.id, link_name: names.get(p.id.toLowerCase()) }) }));
 }
 
 /**

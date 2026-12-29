@@ -49,6 +49,8 @@
 		"credits": "{count, plural, other {# 个云点数}}",
 		"once": "一次性付款",
 		"perMonth": "每月",
+		"setupFee": "另加 {fee} 开通费，只付一次",
+		"firstPayment": "首次支付 {first}，之后每月 {price}。",
 		"pay": "支付 {price}",
 		"payMonthly": "以每月 {price} 订阅",
 		"signInToPay": "继续付款",

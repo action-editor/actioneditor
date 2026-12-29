@@ -29,7 +29,8 @@ export function Packages({ cards, products }: { cards: PackageCard[]; products: 
 		<ul className="ael-pk" data-count={shown.length}>
 			{shown.map((c) => {
 				const product = products.find((p) => p.path === c.link);
-				const price = product ? format.number(Number(product.amount), { style: "currency", currency: product.currency, maximumFractionDigits: Number(product.amount) % 1 ? 2 : 0 }) : c.price;
+				const money = (amount: number) => format.number(amount, { style: "currency", currency: product?.currency ?? "USD", maximumFractionDigits: amount % 1 ? 2 : 0 });
+				const price = product ? money(Number(product.amount)) : c.price;
 				const period = c.period || (product ? (product.monthly ? buy("perMonth") : buy("once")) : "");
 				const button = c.button || t("choose");
 				return (
@@ -39,6 +40,13 @@ export function Packages({ cards, products }: { cards: PackageCard[]; products: 
 						{price ? (
 							<p className="ael-pk-price">
 								{price} <span>{period}</span>
+							</p>
+						) : null}
+						{product?.setupFee ? (
+							<p className="ael-pk-fee">
+								{buy("setupFee", { fee: money(Number(product.setupFee)) })}
+								<br />
+								{buy("firstPayment", { first: money(Number(product.setupFee) + Number(product.amount)), price })}
 							</p>
 						) : null}
 						{c.line ? <p className="ael-pk-line">{c.line}</p> : null}

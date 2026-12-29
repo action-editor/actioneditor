@@ -44,6 +44,7 @@ export function toProduct(r: Record<string, unknown>): AccessProductRow {
 		unlocks: Array.isArray(r.unlocks) ? r.unlocks.map(String) : [],
 		on_sale: r.on_sale === true,
 		position: Number(r.position ?? 0),
+		setup_fee: (Number(r.setup_fee ?? 0) || 0).toFixed(2),
 		cloud_credits: Math.max(Math.trunc(Number(r.cloud_credits ?? 0)) || 0, 0),
 	};
 }
@@ -263,7 +264,8 @@ export async function saleEntry(
 	if (fixed) return fixed;
 	const id = accessProductUuid(productId);
 	if (!id) return null;
-	const { data, error } = await (opts.supabase ?? getServiceSupabase()).from("access_products").select(PRODUCT_COLS).eq("id", id).maybeSingle();
+	// "*": a database without the setup fee yet has no product with one.
+	const { data, error } = await (opts.supabase ?? getServiceSupabase()).from("access_products").select("*").eq("id", id).maybeSingle();
 	if (error || !data) return null;
 	const product = toProduct(data as Record<string, unknown>);
 	if (!product.on_sale && !opts.evenOffSale) return null;

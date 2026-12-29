@@ -10,7 +10,7 @@ import { refreshSiteSettings } from "@/lib/site/settings";
 import { productLinkNames } from "./checkout-page";
 import { adminClaims, CLAIMS_NEED_UPDATE, claimSettings, closeClaimOfGrant } from "./claims";
 import { claimPath, claimSettingsInput, NO_CLAIMS } from "./claim-rules";
-import { heldProductIds, PRODUCT_COLS, productCredits, productStorage, toProduct } from "./store";
+import { heldProductIds, productCredits, productStorage, toProduct } from "./store";
 import {
 	ACCESS_PRODUCT_PREFIX,
 	AccessInputError,
@@ -26,6 +26,7 @@ import {
 	GRANT_NOTE_MAX,
 	linkNameInput,
 	nameInput,
+	setupFeeInput,
 	orderGrants,
 	subscriptionGrants,
 	summaryInput,
@@ -91,7 +92,7 @@ async function clientPlanProducts(): Promise<Set<string>> {
 export async function adminAccess(): Promise<Record<string, unknown>> {
 	const sb = getServiceSupabase();
 	const [products, grants, courses, boards] = await Promise.all([
-		sb.from("access_products").select(PRODUCT_COLS).order("position", { ascending: true }),
+		sb.from("access_products").select("*").order("position", { ascending: true }),
 		sb.from("access_grants").select("id, user_id, product_id, note, created_at").order("created_at", { ascending: false }).limit(500),
 		sb.from("training_courses").select("id, title").order("position", { ascending: true }),
 		sb.from("community_boards").select("id, title").order("position", { ascending: true }),
@@ -172,7 +173,8 @@ export async function createProduct(ownerId: string, body: Record<string, unknow
 	const service = body.on_client_plans === true;
 	const adds = cloudCredits > 0 || storeDollars + storeSiteDollars > 0 || service;
 	const unlocks = body.unlocks === undefined ? (adds ? [] : ["everything"]) : unlocksInput(body.unlocks, { allowNone: adds });
-	checkProductShape({ unlocks, cloud_credits: cloudCredits, billing, storage: storeDollars + storeSiteDollars, service });
+	const setupFee = setupFeeInput(body.setup_fee ?? 0);
+	checkProductShape({ unlocks, cloud_credits: cloudCredits, billing, storage: storeDollars + storeSiteDollars, service, setupFee });
 	const { data, error } = await sb
 		.from("access_products")
 		.insert({
@@ -185,6 +187,7 @@ export async function createProduct(ownerId: string, body: Record<string, unknow
 			...(storeDollars > 0 ? { store_dollars: storeDollars } : {}),
 			...(storeSiteDollars > 0 ? { store_site_dollars: storeSiteDollars } : {}),
 			...(service ? { on_client_plans: true } : {}),
+			...(Number(setupFee) > 0 ? { setup_fee: setupFee } : {}),
 			on_sale: false,
 			position: Number((last as { position?: number } | null)?.position ?? -1) + 1,
 			created_by: ownerId,
@@ -192,11 +195,13 @@ export async function createProduct(ownerId: string, body: Record<string, unknow
 		.select("id")
 		.single();
 	if (error && /store_(site_)?dollars/.test(error.message)) throw new AccessInputError(STORAGE_NEEDS_UPDATE);
+	if (error && /setup_fee/.test(error.message)) throw new AccessInputError(FEES_NEED_UPDATE);
 	if (error) throw new Error(cloudCredits > 0 && /cloud_credits/.test(error.message) ? CREDITS_NEED_UPDATE : error.message);
 	return String((data as { id: string }).id);
 }
 
 const LINKS_NEED_UPDATE = "Link names need a database update first: Database → Check database → Update database. The link with the id works already.";
+const FEES_NEED_UPDATE = "Setup fees need a database update first: Database → Check database → Update database.";
 const STORAGE_NEEDS_UPDATE = "Search storage products need a database update first: Database → Check database → Update database.";
 const CREDITS_NEED_UPDATE = "Credit packs need a database update first: Database → Check database → Update database.";
 
@@ -205,6 +210,7 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 	if (body.name !== undefined) changes.name = nameInput(body.name);
 	if (body.summary !== undefined) changes.summary = summaryInput(body.summary);
 	if (body.amount !== undefined) changes.amount = amountInput(body.amount);
+	if (body.setup_fee !== undefined) changes.setup_fee = setupFeeInput(body.setup_fee);
 	if (body.billing !== undefined) changes.billing = billingInput(body.billing);
 	if (body.cloud_credits !== undefined) changes.cloud_credits = cloudCreditsInput(body.cloud_credits);
 	if (body.store_dollars !== undefined) changes.store_dollars = storageDollarsInput(body.store_dollars);
@@ -221,7 +227,7 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 		changes.on_client_plans = body.on_client_plans;
 	}
 	const pid = id(productId);
-	const { data: currentRow } = await getServiceSupabase().from("access_products").select(PRODUCT_COLS).eq("id", pid).maybeSingle();
+	const { data: currentRow } = await getServiceSupabase().from("access_products").select("*").eq("id", pid).maybeSingle();
 	const current = currentRow ? toProduct(currentRow as Record<string, unknown>) : null;
 	const currentCredits = (await productCredits([pid])).get(pid) ?? 0;
 	const credits = (changes.cloud_credits as number | undefined) ?? currentCredits;
@@ -240,8 +246,11 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 			billing: (changes.billing as "one_time" | "monthly" | undefined) ?? current.billing,
 			storage,
 			service,
+			setupFee: (changes.setup_fee as string | undefined) ?? current.setup_fee,
 		});
 	}
+	// None before and none now: a database without the column yet takes the other changes.
+	if (Number(changes.setup_fee ?? 1) === 0 && Number(current?.setup_fee ?? 0) === 0) delete changes.setup_fee;
 	const storageChanged = storageNow.account !== currentStorage.account || storageNow.site !== currentStorage.site;
 	if (storageChanged && (await holdings()).get(pid)?.sold) {
 		// What a paid order added is read from the product: changing it would change what a late or repeated confirmation adds.
@@ -268,6 +277,7 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 	}
 	if (error && Object.keys(claim).length > 0 && /claim_/.test(error.message)) throw new AccessInputError(CLAIMS_NEED_UPDATE);
 	if (error && /store_(site_)?dollars/.test(error.message)) throw new AccessInputError(STORAGE_NEEDS_UPDATE);
+	if (error && /setup_fee/.test(error.message)) throw new AccessInputError(FEES_NEED_UPDATE);
 	if (error) throw new Error(changes.cloud_credits !== undefined && /cloud_credits/.test(error.message) ? CREDITS_NEED_UPDATE : error.message);
 	if (changes.on_sale !== undefined || changes.cloud_credits !== undefined) await packsChanged();
 	return (data ?? []).length > 0;

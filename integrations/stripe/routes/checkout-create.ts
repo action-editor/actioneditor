@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
 import { saleEntry } from "@/lib/access/store";
+import { stripePaymentMethod } from "../method";
 import { rememberReferrer } from "@/lib/affiliates/store";
 import { guestCheckoutEmail, guestCheckoutUserEmail } from "@/lib/payments/guest-checkout";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -29,7 +30,7 @@ export async function POST(request: AppRequest): Promise<Response> {
 	}
 	// The fixed catalog, or a site owner's access product on sale (lib/access).
 	const entry = await saleEntry(productId);
-	if (!entry) return Response.json({ error: "Not a product on sale" }, { status: 400 });
+	if (!entry || !stripePaymentMethod.sells(entry)) return Response.json({ error: "Not a product on sale" }, { status: 400 });
 
 	// Who referred this buyer, from their referral cookie (lib/affiliates), before the payment.
 	if (entry.key === "ACCESS") await rememberReferrer(userId, request.headers.get("cookie"));

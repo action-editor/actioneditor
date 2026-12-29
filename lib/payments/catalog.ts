@@ -30,6 +30,8 @@ export interface CatalogEntry {
 	/** Decimal string, two places: "20.00". A subscription's is per month. */
 	amount: string;
 	currency: "USD";
+	/** Paid once with a subscription's first month: "500.00". Only a method that can charge it sells the product. */
+	setupFee?: string;
 	/** A monthly plan, or a one-time purchase. */
 	kind: CatalogKind;
 }

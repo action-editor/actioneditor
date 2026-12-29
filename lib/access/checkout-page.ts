@@ -43,7 +43,7 @@ export async function productLinkNames(db: SupabaseClient = getServiceSupabase()
 export async function findProduct(raw: string): Promise<AccessProductRow | null> {
 	const key = parseBuyKey(raw);
 	if (!key) return null;
-	const q = getServiceSupabase().from("access_products").select(PRODUCT_COLS);
+	const q = getServiceSupabase().from("access_products").select("*");
 	const { data, error } = await ("id" in key ? q.eq("id", key.id) : q.eq("link_name", key.linkName)).maybeSingle();
 	if (error) {
 		// No table, or no link names in this database yet: nothing has that address.
@@ -98,6 +98,7 @@ export async function checkoutPage(raw: string, userId: string | null): Promise<
 			amount: product.amount,
 			currency: product.currency,
 			billing: product.billing,
+			setupFee: Number(product.setup_fee) > 0 ? product.setup_fee : null,
 		},
 		canBuy: product.on_sale && methodsForEntry(catalogEntryForProduct(product)).length > 0,
 		includes,

@@ -14,6 +14,8 @@ export const stripePaymentMethod: PaymentMethod = {
 	label: "Card",
 	configured: (env) => Boolean(env.PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() && env.STRIPE_SECRET_KEY?.trim()),
 	sells(entry: CatalogEntry): SaleMode | null {
+		// Its checkout charges the price alone.
+		if (entry.setupFee) return null;
 		return entry.kind === "one_time" ? "one_time" : "subscription";
 	},
 	async cancelSubscription(sub) {

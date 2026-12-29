@@ -52,6 +52,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-pk-badge{position:absolute;top:-14px;left:26px;padding:4px 12px;border-radius:999px;background:${accent};color:${onAccent};font-size:13px;font-weight:700}
 .ael-c .ael-pk-card h3{font-size:20px}
 .ael-c .ael-pk-price{font-size:44px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.ael-c .ael-pk-fee{margin:0;font-size:15px;line-height:1.5}
 .ael-c .ael-pk-price span{color:${muted};font-size:15px;font-weight:500;letter-spacing:0}
 .ael-c .ael-pk-line{color:${muted}}
 .ael-c .ael-pk-points{display:grid;gap:10px;padding-top:18px;border-top:1px solid ${border};font-size:15px}

@@ -49,6 +49,8 @@
 		"credits": "{count, plural, other {クラウドクレジット # 件}}",
 		"once": "1回払い",
 		"perMonth": "／月",
+		"setupFee": "別途、初期費用 {fee}（1回のみ）",
+		"firstPayment": "最初に {first}、その後は月額 {price}。",
 		"pay": "{price} を支払う",
 		"payMonthly": "月額 {price} で登録",
 		"signInToPay": "支払いへ進む",

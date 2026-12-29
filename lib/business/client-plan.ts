@@ -76,6 +76,8 @@ export interface PlanPackage {
 	amount: string;
 	currency: string;
 	monthly: boolean;
+	/** Paid once with the first month; null: none. */
+	setupFee: string | null;
 	path: string;
 }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { moneyCents, orderMismatch, samePrice, subscriptionBills } from "../integrations/paypal/checks";
+import { moneyCents, orderMismatch, samePrice, EXPECTED_PRICE_KEY, expectedPriceFromRaw, subscriptionBills } from "../integrations/paypal/checks";
 import { applyPayPalEvent, rememberStartedSubscription } from "../integrations/paypal/events";
 import { capturePayPalOrder, startPayPalOrder } from "../integrations/paypal/orders";
 import { STARTER_PRODUCT_ID } from "../lib/plan/grants";
@@ -70,6 +70,25 @@ test("a subscription bills our price by a payment, every billing cycle, or its l
 	assert.equal(subscriptionBills(price, { lastPayment: { value: "9.95", currency_code: "USD" } }), false);
 	// The cycles say what it bills from now on; they win over an older payment.
 	assert.equal(subscriptionBills(price, { plan: { billing_cycles: [cycle("0.01")] }, lastPayment: { value: "20.00", currency_code: "USD" } }), false);
+});
+
+test("a setup fee: taken with the first month or on its own, and never left out", () => {
+	const price = { amount: "1000.00", currency: "USD", setupFee: "500.00" };
+	const pay = (amount: string) => ({ payment: { amount, currency: "USD" } });
+	const plan = (value: string, fee?: string) => ({
+		plan: {
+			billing_cycles: [{ tenure_type: "REGULAR", pricing_scheme: { fixed_price: { value, currency_code: "USD" } } }],
+			...(fee ? { payment_preferences: { setup_fee: { value: fee, currency_code: "USD" } } } : {}),
+		},
+	});
+	assert.equal(subscriptionBills(price, plan("1000.00", "500.0")), true);
+	assert.equal(subscriptionBills(price, plan("1000.00", "0.00")), false);
+	assert.equal(subscriptionBills(price, plan("1.00", "500.00")), false);
+	assert.equal(subscriptionBills(price, { ...plan("1.00"), ...pay("1500.00") }), false);
+	assert.deepEqual(["1500.00", "500.00", "1000.00", "1.00"].map((p) => subscriptionBills(price, pay(p))), [true, true, null, false]);
+	assert.equal(subscriptionBills(price, plan("1000.00")), null);
+	assert.equal(subscriptionBills(price, { ...plan("1000.00"), lastPayment: { value: "1500.00", currency_code: "USD" } }), true);
+	assert.deepEqual(expectedPriceFromRaw({ [EXPECTED_PRICE_KEY]: price }), price);
 });
 
 // ── Stand-ins for Supabase and PayPal's API ───────────────────────────────────
@@ -450,6 +469,28 @@ test("our subscription turns active only when PayPal shows it bills the price as
 			);
 			assert.equal(row().status, status);
 			assert.equal(tables.payment_subscriptions.length, 1);
+		});
+	}
+});
+
+test("a subscription with a setup fee opens however PayPal takes it, and not when the fee was taken off", async () => {
+	for (const [fee, sales, status] of [
+		["500.00", ["1000.00"], "active"],
+		["500.00", ["500.00", "500.00"], "active"],
+		["0.00", ["500.00"], "pending"],
+	] as const) {
+		const tables = newTables();
+		const db = fakeDb(tables);
+		await withPayPal(async (paypal) => {
+			await rememberStartedSubscription(db, { id: SUB, userId: USER, productId: STARTER_PRODUCT_ID, planId: "P-STARTER", amount: "500.00", currency: "USD", setupFee: "500.00" });
+			paypal.objects[SUB] = paypalSubscription({ plan: { ...cycles("500.00"), payment_preferences: { setup_fee: { value: fee, currency_code: "USD" } } } });
+			for (const [i, total] of sales.entries()) {
+				await applyPayPalEvent(db, event("PAYMENT.SALE.COMPLETED", { id: `S${i}`, billing_agreement_id: SUB, amount: { total, currency: "USD" }, create_time: new Date().toISOString() }));
+			}
+			assert.equal(tables.payment_subscriptions[0].status, status);
+			// The next month bills the price alone.
+			await applyPayPalEvent(db, event("PAYMENT.SALE.COMPLETED", { id: "S9", billing_agreement_id: SUB, amount: { total: "500.00", currency: "USD" }, create_time: new Date().toISOString() }));
+			assert.equal(refusals(tables).length, status === "active" ? 0 : 1);
 		});
 	}
 });

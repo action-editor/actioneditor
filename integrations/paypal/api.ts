@@ -159,6 +159,7 @@ export interface PayPalSubscription {
 			sequence?: number;
 			pricing_scheme?: { fixed_price?: PayPalMoney };
 		}>;
+		payment_preferences?: { setup_fee?: PayPalMoney };
 	};
 	links?: Array<{ href: string; rel: string; method?: string }>;
 }
@@ -174,6 +175,8 @@ export async function createSubscription(input: {
 	returnUrl: string;
 	cancelUrl: string;
 	price?: { value: string; currency: string };
+	/** Charged once at the start, in the price's currency. The subscription ends when it cannot be charged. */
+	setupFee?: string;
 	requestId?: string;
 }): Promise<PayPalSubscription> {
 	return paypalFetch<PayPalSubscription>(
@@ -193,6 +196,9 @@ export async function createSubscription(input: {
 										},
 									},
 								],
+								...(input.setupFee
+									? { payment_preferences: { setup_fee: { value: input.setupFee, currency_code: input.price.currency }, setup_fee_failure_action: "CANCEL" } }
+									: {}),
 							},
 						}
 					: {}),

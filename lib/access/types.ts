@@ -49,6 +49,8 @@ export interface AccessProductRow {
 	position: number;
 	/** Cloud credits each purchase adds; 0 for a product that is not a credit pack. */
 	cloud_credits: number;
+	/** Paid once with the first month: "500.00", or "0.00" for none. */
+	setup_fee: string;
 }
 
 /** A product offered next to a locked lesson or board. */
@@ -123,7 +125,8 @@ export function linkNameInput(value: unknown): string | null {
 
 /** What a checkout page shows. Never more than a visitor may know: names and prices, no content. */
 export interface CheckoutPageData {
-	product: AccessOffer;
+	/** `setupFee`: paid once with the first month, or null. */
+	product: AccessOffer & { setupFee: string | null };
 	/** On sale, and a payment method here sells it. */
 	canBuy: boolean;
 	/** What it opens, in the order it is shown. */
@@ -292,13 +295,14 @@ export function subscriptionGrants(
 }
 
 /** How checkout sells a product: the same shape as the fixed catalog. */
-export function catalogEntryForProduct(p: Pick<AccessProductRow, "id" | "name" | "amount" | "billing">): CatalogEntry {
+export function catalogEntryForProduct(p: Pick<AccessProductRow, "id" | "name" | "amount" | "billing"> & { setup_fee?: string }): CatalogEntry {
 	return {
 		productId: accessProductId(p.id),
 		key: "ACCESS",
 		name: p.name,
 		amount: p.amount,
 		currency: "USD",
+		...(p.billing === "monthly" && Number(p.setup_fee ?? 0) > 0 ? { setupFee: p.setup_fee } : {}),
 		kind: p.billing === "monthly" ? "subscription" : "one_time",
 	};
 }
@@ -310,6 +314,13 @@ export function amountInput(value: unknown): string {
 		throw new AccessInputError(`The price is between $${ACCESS_AMOUNT_MIN} and $${ACCESS_AMOUNT_MAX}.`);
 	}
 	return (Math.round(n * 100) / 100).toFixed(2);
+}
+
+/** A setup fee as stored; empty or 0 is none. */
+export function setupFeeInput(value: unknown): string {
+	const text = typeof value === "string" ? value.trim().replace(/^\$/, "") : value;
+	if (text === "" || Number(text) === 0) return "0.00";
+	return amountInput(text);
 }
 
 export function nameInput(value: unknown): string {
@@ -358,8 +369,12 @@ export interface ProductStorage {
 }
 
 /** A product as it would be saved: work done for the buyer (`service`, shown on client plans), something to open, or credits or search storage to add, and those only when paid once. */
-export function checkProductShape(p: { unlocks: readonly string[]; cloud_credits: number; billing: AccessBilling; storage?: number; service?: boolean }): void {
+export function checkProductShape(p: { unlocks: readonly string[]; cloud_credits: number; billing: AccessBilling; storage?: number; service?: boolean; setupFee?: string }): void {
 	const storage = p.storage ?? 0;
+	if (Number(p.setupFee ?? 0) > 0 && (p.billing !== "monthly" || !p.service || p.unlocks.length > 0)) {
+		// A lesson or board offers what opens it by its price alone, so a fee there would be a surprise.
+		throw new AccessInputError("A setup fee goes on a monthly product shown on client plans that unlocks nothing. Set the fee to 0 first.");
+	}
 	if (p.cloud_credits > 0 && p.billing !== "one_time") throw new AccessInputError("A credit pack is paid once: set billing to one-time.");
 	if (storage > 0 && p.billing !== "one_time") throw new AccessInputError("Search storage is paid once: set billing to one-time.");
 	if (p.unlocks.length === 0 && p.cloud_credits <= 0 && storage <= 0 && !p.service) throw new AccessInputError("Choose what the product unlocks, or give it cloud credits or search storage.");

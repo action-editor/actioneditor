@@ -21,6 +21,8 @@ interface AdminProduct {
 	summary: string;
 	amount: string;
 	billing: "one_time" | "monthly";
+	/** Paid once with the first month; "0.00": none. */
+	setup_fee: string;
 	unlocks: string[];
 	on_sale: boolean;
 	/** Shown at the foot of a client's plan (Research → Clients). */
@@ -78,8 +80,8 @@ async function post(action: string, body: Record<string, unknown>): Promise<Reco
 	return data;
 }
 
-function price(p: Pick<AdminProduct, "amount" | "billing">): string {
-	return `$${p.amount}${p.billing === "monthly" ? " a month" : " once"}`;
+function price(p: Pick<AdminProduct, "amount" | "billing" | "setup_fee">): string {
+	return `$${p.amount}${p.billing === "monthly" ? " a month" : " once"}${Number(p.setup_fee) > 0 ? ` + $${p.setup_fee} setup` : ""}`;
 }
 
 export function AccessSection() {
@@ -263,6 +265,7 @@ function ProductEditor({
 	const [name, setName] = useState(product.name);
 	const [summary, setSummary] = useState(product.summary);
 	const [amount, setAmount] = useState(product.amount);
+	const [setupFee, setSetupFee] = useState(product.setup_fee);
 	const [credits, setCredits] = useState(String(product.cloud_credits ?? 0));
 	const [storage, setStorage] = useState(String(product.store_dollars ?? 0));
 	const [siteStorage, setSiteStorage] = useState(String(product.store_site_dollars ?? 0));
@@ -358,6 +361,23 @@ function ProductEditor({
 					</div>
 				</fieldset>
 			</div>
+			{product.billing === "monthly" && product.on_client_plans && (
+				<div className="flex flex-col gap-1">
+					<label htmlFor={`${base}-f`} className="text-2 font-medium">
+						Setup fee, paid once with the first month (USD)
+					</label>
+					<input
+						id={`${base}-f`}
+						className={`${INPUT} w-32`}
+						inputMode="decimal"
+						value={setupFee}
+						data-testid="access-setup-fee"
+						onChange={(e) => setSetupFee(e.target.value)}
+						onBlur={() => Number(setupFee.trim() || 0) !== Number(product.setup_fee) && void onSave({ setup_fee: setupFee.trim() || "0" })}
+					/>
+					<p className={MUTED}>0: none. A product with a setup fee is sold through PayPal only.</p>
+				</div>
+			)}
 			<p className={MUTED}>A new price is what new buyers pay. Running subscriptions keep the price they started at.</p>
 			<div className="flex flex-col gap-1">
 				<label htmlFor={`${base}-c`} className="text-2 font-medium">

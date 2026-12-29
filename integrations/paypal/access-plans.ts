@@ -1,7 +1,7 @@
 /**
  * The PayPal plan behind a site owner's monthly product (/admin → Access, lib/access). PayPal bills
  * a subscription only on a plan of its own, so one is made at the product's first sale and kept on
- * its row; nobody copies an id. The price charged is the product's price now, sent with each
+ * its row; nobody copies an id. The price and setup fee charged are the product's now, sent with each
  * subscription (routes/subscriptions-create.ts), so a price change needs no new plan. PayPal shows
  * the buyer the plan's name, so a renamed product gets a new one.
  */

@@ -49,6 +49,8 @@
 		"credits": "{count, plural, one {# क्लाउड क्रेडिट} other {# क्लाउड क्रेडिट}}",
 		"once": "एक बार भुगतान",
 		"perMonth": "प्रति माह",
+		"setupFee": "साथ में {fee} सेटअप शुल्क, एक बार",
+		"firstPayment": "शुरू में {first}, फिर {price} प्रति माह।",
 		"pay": "{price} का भुगतान करें",
 		"payMonthly": "{price} प्रति माह पर सदस्यता लें",
 		"signInToPay": "भुगतान पर जाएँ",

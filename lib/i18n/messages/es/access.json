@@ -49,6 +49,8 @@
 		"credits": "{count, plural, one {# crédito de nube} other {# créditos de nube}}",
 		"once": "un solo pago",
 		"perMonth": "al mes",
+		"setupFee": "más {fee} de alta, un solo pago",
+		"firstPayment": "{first} para empezar y después {price} al mes.",
 		"pay": "Pagar {price}",
 		"payMonthly": "Suscribirse por {price} al mes",
 		"signInToPay": "Continuar al pago",

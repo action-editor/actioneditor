@@ -86,7 +86,8 @@ export function CheckoutPage({ data }: { data: CheckoutPageData }) {
 	const { product, canBuy, includes, signedIn, email } = data;
 	const [paid, setPaid] = useState(false);
 	const monthly = product.billing === "monthly";
-	const price = format.number(Number(product.amount), { style: "currency", currency: product.currency });
+	const usd = (amount: number) => format.number(amount, { style: "currency", currency: product.currency });
+	const price = usd(Number(product.amount));
 	const payable = canBuy && !data.held && !paid;
 
 	useEffect(() => {
@@ -120,6 +121,13 @@ export function CheckoutPage({ data }: { data: CheckoutPageData }) {
 					<span className="text-7 font-extrabold text-gray-12">{price}</span>
 					<span className="text-2 text-gray-11">{monthly ? t("perMonth") : t("once")}</span>
 				</p>
+				{product.setupFee ? (
+					<p className="text-3 text-gray-12" data-setup-fee="">
+						{t("setupFee", { fee: usd(Number(product.setupFee)) })}
+						<br />
+						{t("firstPayment", { first: usd(Number(product.setupFee) + Number(product.amount)), price })}
+					</p>
+				) : null}
 				<IncludesList includes={includes} />
 				{paid || data.held ? (
 					<div className="flex flex-col gap-3" role="status">

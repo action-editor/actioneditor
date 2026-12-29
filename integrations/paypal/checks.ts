@@ -100,6 +100,13 @@ export interface SeenPlan {
 		tenure_type?: string;
 		pricing_scheme?: { fixed_price?: PayPalMoney };
 	}>;
+	payment_preferences?: { setup_fee?: PayPalMoney };
+}
+
+/** What a subscription was sold at. */
+export interface SubscriptionPrice extends Price {
+	/** Paid once with the first month. */
+	setupFee?: string;
 }
 
 /**
@@ -109,13 +116,28 @@ export interface SeenPlan {
  * In order: a payment just made (a sale event's amount), the subscription's
  * own billing cycles (every cycle must bill the price, so a cheap or free
  * first cycle fails), then its last payment.
+ *
+ * With a setup fee PayPal may take the fee with the first month or on its own, so a payment is the
+ * month, the fee or both together; the cycles must bill the month and the fee shown must be ours.
+ * Where PayPal shows no fee, only a payment that has it in proves it.
  */
 export function subscriptionBills(
-	expected: Price,
+	expected: SubscriptionPrice,
 	seen: { payment?: Price | null; plan?: SeenPlan | null; lastPayment?: PayPalMoney | null },
 ): boolean | null {
-	if (seen.payment) return samePrice(seen.payment, expected);
+	const { setupFee, ...month } = expected;
 	const cycles = seen.plan?.billing_cycles ?? [];
+	if (setupFee) {
+		const fee = moneyCents(setupFee) ?? 0;
+		const starts: Price[] = [fee, fee + (moneyCents(month.amount) ?? 0)].map((cents) => ({ amount: cents / 100, currency: month.currency }));
+		if (seen.payment && ![month, ...starts].some((p) => samePrice(seen.payment as Price, p))) return false;
+		if (cycles.length > 0 && !subscriptionBills(month, { plan: seen.plan })) return false;
+		const shown = seen.plan?.payment_preferences?.setup_fee;
+		if (cycles.length > 0 && shown) return samePrice({ amount: shown.value, currency: shown.currency_code }, starts[0]);
+		const paid = seen.payment ?? (seen.lastPayment ? { amount: seen.lastPayment.value, currency: seen.lastPayment.currency_code } : null);
+		return paid && starts.some((p) => samePrice(paid, p)) ? true : null;
+	}
+	if (seen.payment) return samePrice(seen.payment, expected);
 	if (cycles.length > 0) {
 		return (
 			cycles.some((c) => (c.tenure_type ?? "REGULAR").toUpperCase() === "REGULAR") &&
@@ -136,12 +158,13 @@ export const EXPECTED_PRICE_KEY = "ae_expected_price";
 export const ORDER_STARTED_KEY = "ae_started";
 
 /** The price stored with a subscription row our server started, or null (a row from before, or not ours). */
-export function expectedPriceFromRaw(raw: unknown): { amount: string; currency: string } | null {
+export function expectedPriceFromRaw(raw: unknown): { amount: string; currency: string; setupFee?: string } | null {
 	const kept = (raw as Record<string, unknown> | null | undefined)?.[EXPECTED_PRICE_KEY] as
-		| { amount?: unknown; currency?: unknown }
+		| { amount?: unknown; currency?: unknown; setupFee?: unknown }
 		| undefined;
 	if (!kept || typeof kept.amount !== "string" || typeof kept.currency !== "string") return null;
-	return moneyCents(kept.amount) === null ? null : { amount: kept.amount, currency: kept.currency };
+	if (moneyCents(kept.amount) === null) return null;
+	return { amount: kept.amount, currency: kept.currency, ...(typeof kept.setupFee === "string" ? { setupFee: kept.setupFee } : {}) };
 }
 
 /** The receiving account stored with a pending order row, or null. */
