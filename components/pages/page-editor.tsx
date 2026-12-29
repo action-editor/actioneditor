@@ -473,6 +473,20 @@ function FieldInput({
 		case "text":
 			input = <input id={id} className={FIELD} maxLength={field.max} value={text} onChange={(e) => onChange(e.target.value)} />;
 			break;
+		case "number":
+			input = (
+				<input
+					id={id}
+					className={FIELD}
+					type="number"
+					min={field.min}
+					max={field.max}
+					step={field.step ?? "any"}
+					value={typeof value === "number" ? value : ""}
+					onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))}
+				/>
+			);
+			break;
 		case "email":
 		case "phone":
 			input = (

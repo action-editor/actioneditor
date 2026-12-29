@@ -357,12 +357,12 @@ export interface ProductStorage {
 	site: number;
 }
 
-/** A product as it would be saved: something to open, or credits or search storage to add, and those only when paid once. */
-export function checkProductShape(p: { unlocks: readonly string[]; cloud_credits: number; billing: AccessBilling; storage?: number }): void {
+/** A product as it would be saved: work done for the buyer (`service`, shown on client plans), something to open, or credits or search storage to add, and those only when paid once. */
+export function checkProductShape(p: { unlocks: readonly string[]; cloud_credits: number; billing: AccessBilling; storage?: number; service?: boolean }): void {
 	const storage = p.storage ?? 0;
 	if (p.cloud_credits > 0 && p.billing !== "one_time") throw new AccessInputError("A credit pack is paid once: set billing to one-time.");
 	if (storage > 0 && p.billing !== "one_time") throw new AccessInputError("Search storage is paid once: set billing to one-time.");
-	if (p.unlocks.length === 0 && p.cloud_credits <= 0 && storage <= 0) throw new AccessInputError("Choose what the product unlocks, or give it cloud credits or search storage.");
+	if (p.unlocks.length === 0 && p.cloud_credits <= 0 && storage <= 0 && !p.service) throw new AccessInputError("Choose what the product unlocks, or give it cloud credits or search storage.");
 }
 
 /** Cloud credits bought: each paid order of a pack adds its credits, and so does an owner's grant of one. */

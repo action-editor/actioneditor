@@ -101,6 +101,12 @@ function sanitizeField(field: BlockField, value: unknown): PageJson {
 			if (text && !embedFor(text)) throw new PageInputError(`${field.label}: use a link from ${EMBED_SERVICES.join(", ")}.`);
 			return text;
 		}
+		case "number": {
+			const n = typeof value === "string" && value.trim() ? Number(value) : (value ?? field.min);
+			if (n === "") return field.min;
+			if (typeof n !== "number" || !Number.isFinite(n) || n < field.min || n > field.max) throw new PageInputError(`${field.label}: a number from ${field.min} to ${field.max}.`);
+			return n;
+		}
 		case "lines": {
 			if (value === undefined || value === null) return [];
 			if (!Array.isArray(value)) throw new PageInputError(`${field.label} must be a list.`);
@@ -141,6 +147,12 @@ export function sanitizeFields(fields: readonly BlockField[], props: Record<stri
 export function str(props: Record<string, unknown>, key: string): string {
 	const value = props[key];
 	return typeof value === "string" ? value : "";
+}
+
+/** A prop read back as a number (0 when missing). */
+export function num(props: Record<string, unknown>, key: string): number {
+	const value = props[key];
+	return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 /** A prop read back as a list of lines. */

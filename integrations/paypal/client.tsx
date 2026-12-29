@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CheckoutButtonProps } from "@/lib/payments/checkout";
 import { publicSetting } from "@/lib/settings/public";
+import { accessProductUuid } from "@/lib/access/types";
 import { paypalButtonKind, type PayPalCheckoutKind, paypalPlanIdForProduct } from "./plans";
 
 /**
@@ -109,7 +110,7 @@ export function PayPalCheckout({ productId, mode, onApproved, onError, onSignedO
 		? "PayPal is not set up here (PUBLIC_PAYPAL_CLIENT_ID is unset)."
 		: !kind
 			? "This plan is not sold through PayPal."
-			: kind === "subscription" && !planId
+			: kind === "subscription" && !planId && !accessProductUuid(productId)
 				? "This plan has no PayPal plan id yet (PUBLIC_PAYPAL_PLAN_*)."
 				: null;
 

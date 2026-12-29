@@ -4,8 +4,9 @@ A payment method. Monthly plans are PayPal subscriptions; one-time
 purchases (none on sale now) are PayPal orders.
 
 **Optional.** Without `PUBLIC_PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` the checkout sheet
-does not offer PayPal. A monthly plan is offered only when its `PUBLIC_PAYPAL_PLAN_<key>` is
-set.
+does not offer PayPal. A monthly plan of the fixed catalog is offered only when its
+`PUBLIC_PAYPAL_PLAN_<key>` is set. A monthly product made in /admin → Access needs nothing more:
+its PayPal plan is made at its first sale and kept on the product (`access-plans.ts`).
 
 ## Who owns what
 
@@ -73,6 +74,7 @@ Core's rules (`lib/payments`), the same as Stripe's:
 
 - `api.ts`: the REST client (token, orders, subscriptions, refunds, webhook signature check).
 - `plans.ts`: PayPal plan ids per product, sandbox or live, the autopay page.
+- `access-plans.ts`: the plan behind a site owner's own monthly product, made when it first sells.
 - `checks.ts`: what a payment must match before it grants (pure).
 - `orders.ts`: a one-time purchase: start (the pending row) and capture (the checks).
 - `events.ts`: webhook events → core reports.

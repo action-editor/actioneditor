@@ -321,6 +321,7 @@ import { Route as ApiProductLabPipelinesIndexRouteImport } from './routes/api/pr
 import { Route as ApiProductLabPlanIndexRouteImport } from './routes/api/product-lab/plan/index'
 import { Route as ApiRecorderCompleteIndexRouteImport } from './routes/api/recorder/complete/index'
 import { Route as ApiRecorderTokenIndexRouteImport } from './routes/api/recorder/token/index'
+import { Route as ApiResearchClientsIndexRouteImport } from './routes/api/research/clients/index'
 import { Route as ApiResearchIdeasIndexRouteImport } from './routes/api/research/ideas/index'
 import { Route as ApiResearchIndustryAccountsIndexRouteImport } from './routes/api/research/industry-accounts/index'
 import { Route as ApiResearchPlanIndexRouteImport } from './routes/api/research/plan/index'
@@ -516,6 +517,7 @@ import { Route as ApiProvidersProviderModelsIndexRouteImport } from './routes/ap
 import { Route as ApiProvidersJobsJobIdIndexRouteImport } from './routes/api/providers/jobs/$jobId/index'
 import { Route as ApiProvidersJobsMineIndexRouteImport } from './routes/api/providers/jobs/mine/index'
 import { Route as ApiProvidersWebhookTokenIndexRouteImport } from './routes/api/providers/webhook/$token/index'
+import { Route as ApiResearchClientsRunIndexRouteImport } from './routes/api/research/clients/run/index'
 import { Route as ApiScheduledCallsIdRunIndexRouteImport } from './routes/api/scheduled-calls/$id/run/index'
 import { Route as ApiSetsSetIdFileSplatRouteImport } from './routes/api/sets/$setId/file/$'
 import { Route as ApiSetsSetIdGenerateRoomIndexRouteImport } from './routes/api/sets/$setId/generate-room/index'
@@ -2252,6 +2254,11 @@ const ApiRecorderTokenIndexRoute = ApiRecorderTokenIndexRouteImport.update({
   path: '/api/recorder/token/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiResearchClientsIndexRoute = ApiResearchClientsIndexRouteImport.update({
+  id: '/api/research/clients/',
+  path: '/api/research/clients/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiResearchIdeasIndexRoute = ApiResearchIdeasIndexRouteImport.update({
   id: '/api/research/ideas/',
   path: '/api/research/ideas/',
@@ -3359,6 +3366,12 @@ const ApiProvidersWebhookTokenIndexRoute =
     path: '/api/providers/webhook/$token/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiResearchClientsRunIndexRoute =
+  ApiResearchClientsRunIndexRouteImport.update({
+    id: '/api/research/clients/run/',
+    path: '/api/research/clients/run/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiScheduledCallsIdRunIndexRoute =
   ApiScheduledCallsIdRunIndexRouteImport.update({
     id: '/api/scheduled-calls/$id/run/',
@@ -4067,6 +4080,7 @@ export interface FileRoutesByFullPath {
   '/api/product-lab/plan/': typeof ApiProductLabPlanIndexRoute
   '/api/recorder/complete/': typeof ApiRecorderCompleteIndexRoute
   '/api/recorder/token/': typeof ApiRecorderTokenIndexRoute
+  '/api/research/clients/': typeof ApiResearchClientsIndexRoute
   '/api/research/ideas/': typeof ApiResearchIdeasIndexRoute
   '/api/research/industry-accounts/': typeof ApiResearchIndustryAccountsIndexRoute
   '/api/research/plan/': typeof ApiResearchPlanIndexRoute
@@ -4261,6 +4275,7 @@ export interface FileRoutesByFullPath {
   '/api/providers/jobs/$jobId/': typeof ApiProvidersJobsJobIdIndexRoute
   '/api/providers/jobs/mine/': typeof ApiProvidersJobsMineIndexRoute
   '/api/providers/webhook/$token/': typeof ApiProvidersWebhookTokenIndexRoute
+  '/api/research/clients/run/': typeof ApiResearchClientsRunIndexRoute
   '/api/scheduled-calls/$id/run/': typeof ApiScheduledCallsIdRunIndexRoute
   '/api/sets/$setId/generate-room/': typeof ApiSetsSetIdGenerateRoomIndexRoute
   '/api/sets/$setId/rooms/': typeof ApiSetsSetIdRoomsIndexRoute
@@ -4639,6 +4654,7 @@ export interface FileRoutesByTo {
   '/api/product-lab/plan': typeof ApiProductLabPlanIndexRoute
   '/api/recorder/complete': typeof ApiRecorderCompleteIndexRoute
   '/api/recorder/token': typeof ApiRecorderTokenIndexRoute
+  '/api/research/clients': typeof ApiResearchClientsIndexRoute
   '/api/research/ideas': typeof ApiResearchIdeasIndexRoute
   '/api/research/industry-accounts': typeof ApiResearchIndustryAccountsIndexRoute
   '/api/research/plan': typeof ApiResearchPlanIndexRoute
@@ -4833,6 +4849,7 @@ export interface FileRoutesByTo {
   '/api/providers/jobs/$jobId': typeof ApiProvidersJobsJobIdIndexRoute
   '/api/providers/jobs/mine': typeof ApiProvidersJobsMineIndexRoute
   '/api/providers/webhook/$token': typeof ApiProvidersWebhookTokenIndexRoute
+  '/api/research/clients/run': typeof ApiResearchClientsRunIndexRoute
   '/api/scheduled-calls/$id/run': typeof ApiScheduledCallsIdRunIndexRoute
   '/api/sets/$setId/generate-room': typeof ApiSetsSetIdGenerateRoomIndexRoute
   '/api/sets/$setId/rooms': typeof ApiSetsSetIdRoomsIndexRoute
@@ -5215,6 +5232,7 @@ export interface FileRoutesById {
   '/api/product-lab/plan/': typeof ApiProductLabPlanIndexRoute
   '/api/recorder/complete/': typeof ApiRecorderCompleteIndexRoute
   '/api/recorder/token/': typeof ApiRecorderTokenIndexRoute
+  '/api/research/clients/': typeof ApiResearchClientsIndexRoute
   '/api/research/ideas/': typeof ApiResearchIdeasIndexRoute
   '/api/research/industry-accounts/': typeof ApiResearchIndustryAccountsIndexRoute
   '/api/research/plan/': typeof ApiResearchPlanIndexRoute
@@ -5409,6 +5427,7 @@ export interface FileRoutesById {
   '/api/providers/jobs/$jobId/': typeof ApiProvidersJobsJobIdIndexRoute
   '/api/providers/jobs/mine/': typeof ApiProvidersJobsMineIndexRoute
   '/api/providers/webhook/$token/': typeof ApiProvidersWebhookTokenIndexRoute
+  '/api/research/clients/run/': typeof ApiResearchClientsRunIndexRoute
   '/api/scheduled-calls/$id/run/': typeof ApiScheduledCallsIdRunIndexRoute
   '/api/sets/$setId/generate-room/': typeof ApiSetsSetIdGenerateRoomIndexRoute
   '/api/sets/$setId/rooms/': typeof ApiSetsSetIdRoomsIndexRoute
@@ -5792,6 +5811,7 @@ export interface FileRouteTypes {
     | '/api/product-lab/plan/'
     | '/api/recorder/complete/'
     | '/api/recorder/token/'
+    | '/api/research/clients/'
     | '/api/research/ideas/'
     | '/api/research/industry-accounts/'
     | '/api/research/plan/'
@@ -5986,6 +6006,7 @@ export interface FileRouteTypes {
     | '/api/providers/jobs/$jobId/'
     | '/api/providers/jobs/mine/'
     | '/api/providers/webhook/$token/'
+    | '/api/research/clients/run/'
     | '/api/scheduled-calls/$id/run/'
     | '/api/sets/$setId/generate-room/'
     | '/api/sets/$setId/rooms/'
@@ -6364,6 +6385,7 @@ export interface FileRouteTypes {
     | '/api/product-lab/plan'
     | '/api/recorder/complete'
     | '/api/recorder/token'
+    | '/api/research/clients'
     | '/api/research/ideas'
     | '/api/research/industry-accounts'
     | '/api/research/plan'
@@ -6558,6 +6580,7 @@ export interface FileRouteTypes {
     | '/api/providers/jobs/$jobId'
     | '/api/providers/jobs/mine'
     | '/api/providers/webhook/$token'
+    | '/api/research/clients/run'
     | '/api/scheduled-calls/$id/run'
     | '/api/sets/$setId/generate-room'
     | '/api/sets/$setId/rooms'
@@ -6939,6 +6962,7 @@ export interface FileRouteTypes {
     | '/api/product-lab/plan/'
     | '/api/recorder/complete/'
     | '/api/recorder/token/'
+    | '/api/research/clients/'
     | '/api/research/ideas/'
     | '/api/research/industry-accounts/'
     | '/api/research/plan/'
@@ -7133,6 +7157,7 @@ export interface FileRouteTypes {
     | '/api/providers/jobs/$jobId/'
     | '/api/providers/jobs/mine/'
     | '/api/providers/webhook/$token/'
+    | '/api/research/clients/run/'
     | '/api/scheduled-calls/$id/run/'
     | '/api/sets/$setId/generate-room/'
     | '/api/sets/$setId/rooms/'
@@ -7492,6 +7517,7 @@ export interface RootRouteChildren {
   ApiProductLabPlanIndexRoute: typeof ApiProductLabPlanIndexRoute
   ApiRecorderCompleteIndexRoute: typeof ApiRecorderCompleteIndexRoute
   ApiRecorderTokenIndexRoute: typeof ApiRecorderTokenIndexRoute
+  ApiResearchClientsIndexRoute: typeof ApiResearchClientsIndexRoute
   ApiResearchIdeasIndexRoute: typeof ApiResearchIdeasIndexRoute
   ApiResearchIndustryAccountsIndexRoute: typeof ApiResearchIndustryAccountsIndexRoute
   ApiResearchPlanIndexRoute: typeof ApiResearchPlanIndexRoute
@@ -7685,6 +7711,7 @@ export interface RootRouteChildren {
   ApiProvidersJobsJobIdIndexRoute: typeof ApiProvidersJobsJobIdIndexRoute
   ApiProvidersJobsMineIndexRoute: typeof ApiProvidersJobsMineIndexRoute
   ApiProvidersWebhookTokenIndexRoute: typeof ApiProvidersWebhookTokenIndexRoute
+  ApiResearchClientsRunIndexRoute: typeof ApiResearchClientsRunIndexRoute
   ApiScheduledCallsIdRunIndexRoute: typeof ApiScheduledCallsIdRunIndexRoute
   ApiSetsSetIdGenerateRoomIndexRoute: typeof ApiSetsSetIdGenerateRoomIndexRoute
   ApiSetsSetIdRoomsIndexRoute: typeof ApiSetsSetIdRoomsIndexRoute
@@ -9938,6 +9965,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRecorderTokenIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/research/clients/': {
+      id: '/api/research/clients/'
+      path: '/api/research/clients'
+      fullPath: '/api/research/clients/'
+      preLoaderRoute: typeof ApiResearchClientsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/research/ideas/': {
       id: '/api/research/ideas/'
       path: '/api/research/ideas'
@@ -11303,6 +11337,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProvidersWebhookTokenIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/research/clients/run/': {
+      id: '/api/research/clients/run/'
+      path: '/api/research/clients/run'
+      fullPath: '/api/research/clients/run/'
+      preLoaderRoute: typeof ApiResearchClientsRunIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/scheduled-calls/$id/run/': {
       id: '/api/scheduled-calls/$id/run/'
       path: '/api/scheduled-calls/$id/run'
@@ -12168,6 +12209,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProductLabPlanIndexRoute: ApiProductLabPlanIndexRoute,
   ApiRecorderCompleteIndexRoute: ApiRecorderCompleteIndexRoute,
   ApiRecorderTokenIndexRoute: ApiRecorderTokenIndexRoute,
+  ApiResearchClientsIndexRoute: ApiResearchClientsIndexRoute,
   ApiResearchIdeasIndexRoute: ApiResearchIdeasIndexRoute,
   ApiResearchIndustryAccountsIndexRoute: ApiResearchIndustryAccountsIndexRoute,
   ApiResearchPlanIndexRoute: ApiResearchPlanIndexRoute,
@@ -12388,6 +12430,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProvidersJobsJobIdIndexRoute: ApiProvidersJobsJobIdIndexRoute,
   ApiProvidersJobsMineIndexRoute: ApiProvidersJobsMineIndexRoute,
   ApiProvidersWebhookTokenIndexRoute: ApiProvidersWebhookTokenIndexRoute,
+  ApiResearchClientsRunIndexRoute: ApiResearchClientsRunIndexRoute,
   ApiScheduledCallsIdRunIndexRoute: ApiScheduledCallsIdRunIndexRoute,
   ApiSetsSetIdGenerateRoomIndexRoute: ApiSetsSetIdGenerateRoomIndexRoute,
   ApiSetsSetIdRoomsIndexRoute: ApiSetsSetIdRoomsIndexRoute,

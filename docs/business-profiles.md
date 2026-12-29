@@ -55,6 +55,19 @@ A post is ranked against what its own account usually gets (the median of its la
 - **Every AI of theirs reads the same.** `content_plan_get` gives it to the Director and to an AI app connected to their account, with filters for the ideas.
 - **Clip ideas and post texts** use it on a pipeline whose "Steer with a list" is set to Content Ideas (`agent.steerList` holds `content-plan:<user id>`), and only when its owner runs that pipeline. Other pipelines do not: they may be for another business.
 
+## Plans for clients
+
+Research → Clients, for the site's owner only (`mayPlanForClients`). The same plan, made for someone else's business: `client-plan.ts` is its shape, `client-plan-store.ts` makes it, `client_plans` keeps one row for each client.
+
+- **Whose keys.** The Claude and Apify keys saved on the maker's own account, never the site's: it is not switched by /admin → Site AI and does not count towards its limit. Without a Claude key there is no plan; without Apify there are no new post numbers.
+- **When it runs.** Only when they press the button, as three requests started by their browser: `accounts` (top accounts in the industry, unless some are kept), `posts` (the client's own profiles and those accounts), `plan`. The first two may fail; the plan is then made from what is kept. What is found of an industry is shared as usual; the client's posts are not.
+- **The page.** `/plan/<token>` shows the kept report. Its maker can open it at once; anyone else only while its link is on. It is not indexed and does not say who made it. Any other name after `/plan/` is a promotion plan (`src/routes/plan`); only 32 characters of 0-9 and a-f are a client's.
+- **How it looks is a page in the page builder.** The site page saved at the address `plan` (/admin → Pages → Site pages, `CLIENT_PLAN_PATH`) is the layout of every plan: its draft, publishing, share picture, header and footer work as on any site page, and `{name}` and `{date}` in any text become the client's name and the plan's date. The words, the packages and the calculator's numbers live in that site's database, never in this repository. With no such page, `clientPlanSeed` is drawn: neutral words, and the site's own products. `/plan/` followed by 32 zeros (what /admin → Pages opens) shows the owner a made-up sample and is a 404 to everyone else.
+- **Its blocks** (`lib/pages/blocks/`): `client-plan` (one part of the report: summary, accounts, own posts, market posts, Account Inspiration, ideas, rules), `packages`, and `estimator`, whose sums are `lib/pages/estimate.ts`. In the calculator an account they have starts at what their posts usually get (`usualViews`); a new place starts at the page's own lower number.
+- **Posts are shown in their network's player** (`lib/pages/embeds.ts`), in the visitor's browser. YouTube, TikTok and X say when a post is removed, private or not allowed on other sites (`embedMissing`); those, and a player that stays silent because something blocks it, become a link with the post's words. The other networks show their own notice, which the page cannot read.
+- **What is sold there.** The packages typed in the page; one whose button leads to a product shows that product's price. With none typed: products marked "Show on client plans" in /admin → Access that are on sale (`access_products.on_client_plans`). They are work done for the buyer, so they may unlock nothing.
+- **Pipelines.** `agent.steerList` may hold `content-plan:client:<id>`, used only when the plan's maker runs the pipeline.
+
 ## Lists
 
 - `site_industries`: common industries and YouTube's categories, from the migration. When none fits, Claude's own short name for it is added (`source` = `added`).

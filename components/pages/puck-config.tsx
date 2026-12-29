@@ -107,6 +107,8 @@ function puckField(field: BlockField, rich = false, inline = false): Field {
 			return withHelp({ type: "textarea" }, field.label, field.help, inline);
 		case "select":
 			return withHelp({ type: "select", options: field.options.map((o) => ({ label: o.label, value: o.value })) }, field.label, field.help);
+		case "number":
+			return withHelp({ type: "number", min: field.min, max: field.max, step: field.step }, field.label, field.help);
 		case "link":
 		case "email":
 		case "phone":
@@ -332,8 +334,8 @@ export function pagePuckConfig({ kind, context, title, fallback, present, full, 
 			top: { title: "Top and bottom", components: ["header", "hero", "editor", "footer"].filter((t) => components[t]) },
 			words: { title: "Words", components: ["heading", "text", "quote", "facts", "faq", "contact"].filter((t) => components[t]) },
 			media: { title: "Pictures and video", components: ["image", "video", "embed", "downloads"].filter((t) => components[t]) },
-			sell: { title: "Buttons and sections", components: ["button", "features", "cards", "plans", "cta"].filter((t) => components[t]) },
-			other: { title: "Other", visible: Object.keys(components).some((t) => t !== UNKNOWN_COMPONENT && !["header", "hero", "editor", "footer", "heading", "text", "quote", "facts", "faq", "contact", "image", "video", "embed", "downloads", "button", "features", "cards", "plans", "cta"].includes(t)) },
+			sell: { title: "Buttons and sections", components: ["button", "features", "cards", "plans", "packages", "estimator", "cta"].filter((t) => components[t]) },
+			other: { title: "Other", visible: Object.keys(components).some((t) => t !== UNKNOWN_COMPONENT && !["header", "hero", "editor", "footer", "heading", "text", "quote", "facts", "faq", "contact", "image", "video", "embed", "downloads", "button", "features", "cards", "plans", "packages", "estimator", "cta"].includes(t)) },
 		},
 		root: {
 			fields: {},
@@ -344,7 +346,7 @@ export function pagePuckConfig({ kind, context, title, fallback, present, full, 
 					<>
 						{/* biome-ignore lint/security/noDangerouslySetInnerHtml: the page's own constant stylesheets, inside the editor's frame */}
 						<style dangerouslySetInnerHTML={{ __html: GUEST_LANDING_CSS + (site ? SITE_CSS : "") + CANVAS_CSS + siteDesignCssOfPage() }} />
-						<div className={site ? "ael ael-site" : "ael"}>
+						<div className={site ? `ael ael-site${context.clientPlan ? " ael-for-client" : ""}` : "ael"}>
 							<div className="ael-c">
 								{own("header") ? null : chrome(fallback?.header, site ? "The homepage's header" : "The built-in header")}
 								{heading ? (

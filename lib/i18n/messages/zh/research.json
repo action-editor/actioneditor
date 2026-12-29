@@ -23,7 +23,8 @@
 			"following": "关注",
 			"saved": "已保存",
 			"industry": "我的行业",
-			"plan": "内容创意"
+			"plan": "内容创意",
+			"clients": "客户"
 		},
 		"close": "关闭"
 	},
@@ -191,6 +192,7 @@
 		"notePlaceholder": "你喜欢这个视频的哪一点？",
 		"noteLabel": "你喜欢这个视频的地方",
 		"plan": "内容创意",
+		"planClient": "客户：{name}",
 		"planOther": "他人的内容创意",
 		"planApplies": "当其所有者为此流水线查找剪辑创意或撰写帖子时使用。"
 	}

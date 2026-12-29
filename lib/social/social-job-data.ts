@@ -9,8 +9,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { textsInEdit } from "@/lib/bulk-generate/local-post-copy";
-import { planPostsLine, planSteerId } from "@/lib/business/plan";
-import { readPlan } from "@/lib/business/plan-store";
+import { planPostsLine } from "@/lib/business/plan";
+import { planOfSteer } from "@/lib/business/client-plan-store";
 import { normalizeBulkGenerate } from "@/lib/bulk-generate/types";
 import { loadClipCopyContext, loadSpanTranscript, readableSpans } from "@/lib/clip/copy-context-db";
 import { nextStepAfterGenerateSocialMeta } from "@/lib/mcp/workflow";
@@ -99,7 +99,7 @@ export async function prepareSocialMetaJob(
 	const pipelineId = String(item.pipeline_id ?? "");
 	const kit = pipelineId ? await loadPipelineSourceKit(supabase, pipelineId) : null;
 	const writing = pipelineWriting(kit?.generationSettings);
-	writing.brandCopy = await brandWithPlan(writing.brandCopy, kit?.generationSettings, async (id) => (id === planSteerId(userId) ? planPostsLine(await readPlan(supabase, userId).catch(() => null)) : ""));
+	writing.brandCopy = await brandWithPlan(writing.brandCopy, kit?.generationSettings, async (id) => planPostsLine(await planOfSteer(supabase, userId, id).catch(() => null)));
 
 	// The clip's required-text rules and the span it was cut from (lib/clip/copy-context.ts).
 	const copyCtx = await loadClipCopyContext(supabase, item as Record<string, unknown>, kit);

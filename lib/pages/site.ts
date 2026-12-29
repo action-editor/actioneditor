@@ -16,7 +16,7 @@ import { type PageDetails, pageDetailsOf, sanitizePageDetails } from "./details"
 import { type HomepageSite, siteMcpUrl } from "./homepage-identity";
 import { homepageHasEditor, SITE_KIND, sanitizePageBlocks } from "./kinds";
 import { MEMBER_LANGUAGE, sanitizeStored } from "./member";
-import { normalizeSitePath, RESERVED_PATHS, sitePathProblem } from "./site-paths";
+import { CLIENT_PLAN_PATH, normalizeSitePath, RESERVED_PATHS, sitePathProblem } from "./site-paths";
 import { homepageSeedFor, homepageSiteForRequest, requestLocale, savedHomepage } from "./store";
 import { type PageBlock, PageInputError } from "./types";
 
@@ -104,6 +104,15 @@ async function visibleRow(path: string, viewerId: string | null): Promise<Row | 
 	}
 }
 
+/** A page's shown blocks between its own header and footer, or the homepage's where it has none. */
+function shownParts(all: PageBlock[], chrome: SiteChrome): SiteChrome & { blocks: PageBlock[] } {
+	const own = (type: "header" | "footer") => {
+		const block = all.find((b) => b.type === type);
+		return block ? (block.hidden ? null : block) : chrome[type];
+	};
+	return { blocks: all.filter((b) => !b.hidden && b.type !== "header" && b.type !== "footer"), header: own("header"), footer: own("footer") };
+}
+
 export type PublicSitePage =
 	| ({ kind: "page"; path: string; blocks: PageBlock[]; draft: boolean; links: SiteLinks } & SitePageDetails & SiteChrome)
 	| { kind: "redirect"; to: string }
@@ -124,20 +133,26 @@ export async function publicSitePage(input: string, viewerId: () => Promise<stri
 	if (input !== path) return { kind: "redirect", to: `/${path}` };
 	const all = sanitizeStored(row.blocks, SITE_KIND);
 	const chrome = await siteChrome(await requestLocale(), await homepageSiteForRequest());
-	const own = (type: "header" | "footer") => {
-		const block = all.find((b) => b.type === type);
-		return block ? (block.hidden ? null : block) : chrome[type];
-	};
 	return {
 		kind: "page",
 		path,
 		...detailsOf(row.data),
-		blocks: all.filter((b) => !b.hidden && b.type !== "header" && b.type !== "footer"),
-		header: own("header"),
-		footer: own("footer"),
+		...shownParts(all, chrome),
 		draft: row.status !== "published",
 		links: chrome.links,
 	};
+}
+
+export type ClientPlanLayout = SitePageDetails & SiteChrome & { links: SiteLinks; blocks: PageBlock[] | null; draft: boolean };
+
+/**
+ * How a client's plan looks (/plan/<token>): the page the owner saved at CLIENT_PLAN_PATH in
+ * /admin → Pages. `blocks` null: none is published, and the starter is shown
+ * (lib/pages/client-plan-seed.ts). An owner of the site sees their draft.
+ */
+export async function clientPlanLayout(viewerId: string | null): Promise<ClientPlanLayout> {
+	const [row, chrome] = [await visibleRow(CLIENT_PLAN_PATH, viewerId), await siteChrome(await requestLocale(), await homepageSiteForRequest())];
+	return { ...detailsOf(row?.data), ...shownParts(row ? sanitizeStored(row.blocks, SITE_KIND) : [], chrome), ...(row ? {} : { blocks: null }), draft: row ? row.status !== "published" : false, links: chrome.links };
 }
 
 /** The shown blocks of the page at `path` ("/press"), as this visitor may see it, for its file links; null when there is none. */

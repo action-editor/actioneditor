@@ -23,7 +23,8 @@
 			"following": "Abonnements",
 			"saved": "Enregistrés",
 			"industry": "Mon secteur",
-			"plan": "Idées de contenu"
+			"plan": "Idées de contenu",
+			"clients": "Clients"
 		},
 		"close": "Fermer"
 	},
@@ -191,6 +192,7 @@
 		"notePlaceholder": "Qu’est-ce qui vous plaît dans cette vidéo ?",
 		"noteLabel": "Ce qui vous plaît dans cette vidéo",
 		"plan": "Idées de contenu",
+		"planClient": "Client : {name}",
 		"planOther": "Idées de contenu de quelqu'un d'autre",
 		"planApplies": "Utilisé quand son propriétaire cherche des idées de clips ou rédige des publications pour ce pipeline."
 	}

@@ -81,6 +81,12 @@ async function holdings(): Promise<Map<string, { holders: number; sold: number }
 	return out;
 }
 
+/** The products shown on client plans, by id. Read apart, so the page works on a database not updated yet. */
+async function clientPlanProducts(): Promise<Set<string>> {
+	const { data, error } = await getServiceSupabase().from("access_products").select("id").eq("on_client_plans", true);
+	return new Set(error ? [] : ((data ?? []) as Array<{ id: string }>).map((r) => String(r.id).toLowerCase()));
+}
+
 /** Everything /admin → Access draws. `tablesMissing` when the database is not updated yet. */
 export async function adminAccess(): Promise<Record<string, unknown>> {
 	const sb = getServiceSupabase();
@@ -100,13 +106,14 @@ export async function adminAccess(): Promise<Record<string, unknown>> {
 		if (tableMissing(products.error)) return { tablesMissing: true, products: [], grants: [], courses: [], boards: [], methods };
 		throw new Error(products.error.message);
 	}
-	const [counts, credits, storage, linkNames, claiming, claims] = await Promise.all([
+	const [counts, credits, storage, linkNames, claiming, claims, onPlans] = await Promise.all([
 		holdings(),
 		productCredits(),
 		productStorage(),
 		productLinkNames(),
 		claimSettings(),
 		adminClaims(),
+		clientPlanProducts(),
 	]);
 	const grantRows = (grants.data ?? []) as Array<{ id: string; user_id: string; product_id: string; note: string; created_at: string }>;
 	const userIds = [...new Set(grantRows.map((g) => g.user_id))];
@@ -122,6 +129,7 @@ export async function adminAccess(): Promise<Record<string, unknown>> {
 			return {
 				...p,
 				cloud_credits: credits.get(p.id) ?? 0,
+				on_client_plans: onPlans.has(p.id.toLowerCase()),
 				store_dollars: storage.get(p.id.toLowerCase())?.account ?? 0,
 				store_site_dollars: storage.get(p.id.toLowerCase())?.site ?? 0,
 				productId: accessProductId(p.id),
@@ -160,10 +168,11 @@ export async function createProduct(ownerId: string, body: Record<string, unknow
 	const billing = body.billing === undefined ? "one_time" : billingInput(body.billing);
 	const storeDollars = body.store_dollars === undefined ? 0 : storageDollarsInput(body.store_dollars);
 	const storeSiteDollars = body.store_site_dollars === undefined ? 0 : storageDollarsInput(body.store_site_dollars);
-	// A product that adds credits or search storage need open nothing.
-	const adds = cloudCredits > 0 || storeDollars + storeSiteDollars > 0;
+	// A product that adds credits or search storage, or is work done for the buyer, need open nothing.
+	const service = body.on_client_plans === true;
+	const adds = cloudCredits > 0 || storeDollars + storeSiteDollars > 0 || service;
 	const unlocks = body.unlocks === undefined ? (adds ? [] : ["everything"]) : unlocksInput(body.unlocks, { allowNone: adds });
-	checkProductShape({ unlocks, cloud_credits: cloudCredits, billing, storage: storeDollars + storeSiteDollars });
+	checkProductShape({ unlocks, cloud_credits: cloudCredits, billing, storage: storeDollars + storeSiteDollars, service });
 	const { data, error } = await sb
 		.from("access_products")
 		.insert({
@@ -175,6 +184,7 @@ export async function createProduct(ownerId: string, body: Record<string, unknow
 			...(cloudCredits > 0 ? { cloud_credits: cloudCredits } : {}),
 			...(storeDollars > 0 ? { store_dollars: storeDollars } : {}),
 			...(storeSiteDollars > 0 ? { store_site_dollars: storeSiteDollars } : {}),
+			...(service ? { on_client_plans: true } : {}),
 			on_sale: false,
 			position: Number((last as { position?: number } | null)?.position ?? -1) + 1,
 			created_by: ownerId,
@@ -206,6 +216,10 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 		if (typeof body.on_sale !== "boolean") throw new AccessInputError("on_sale is true or false.");
 		changes.on_sale = body.on_sale;
 	}
+	if (body.on_client_plans !== undefined) {
+		if (typeof body.on_client_plans !== "boolean") throw new AccessInputError("on_client_plans is true or false.");
+		changes.on_client_plans = body.on_client_plans;
+	}
 	const pid = id(productId);
 	const { data: currentRow } = await getServiceSupabase().from("access_products").select(PRODUCT_COLS).eq("id", pid).maybeSingle();
 	const current = currentRow ? toProduct(currentRow as Record<string, unknown>) : null;
@@ -217,13 +231,15 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 		site: (changes.store_site_dollars as number | undefined) ?? currentStorage.site,
 	};
 	const storage = storageNow.account + storageNow.site;
-	if (body.unlocks !== undefined) changes.unlocks = unlocksInput(body.unlocks, { allowNone: credits > 0 || storage > 0 });
+	const service = (changes.on_client_plans as boolean | undefined) ?? (await clientPlanProducts()).has(pid);
+	if (body.unlocks !== undefined) changes.unlocks = unlocksInput(body.unlocks, { allowNone: credits > 0 || storage > 0 || service });
 	if (current) {
 		checkProductShape({
 			unlocks: (changes.unlocks as string[] | undefined) ?? current.unlocks,
 			cloud_credits: credits,
 			billing: (changes.billing as "one_time" | "monthly" | undefined) ?? current.billing,
 			storage,
+			service,
 		});
 	}
 	const storageChanged = storageNow.account !== currentStorage.account || storageNow.site !== currentStorage.site;

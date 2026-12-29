@@ -45,7 +45,7 @@ export const HOMEPAGE_KIND: PageKind = {
 export const SITE_KIND: PageKind = {
 	id: "site",
 	name: "Site page",
-	blockTypes: HOMEPAGE_KIND.blockTypes.filter((t) => t !== "editor"),
+	blockTypes: [...HOMEPAGE_KIND.blockTypes.filter((t) => t !== "editor"), "packages", "estimator", "client-plan"],
 	required: [],
 	once: ["header", "footer"],
 	maxBlocks: 60,

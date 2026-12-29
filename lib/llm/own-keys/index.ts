@@ -20,8 +20,10 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { askTheWeb, type WebAnswer, type WebQuestion } from "@/integrations/anthropic";
 import { CredentialsUnreadable, canSeal, open, seal, sealedWithCurrentKey } from "@/lib/credentials/seal";
 import { keyOwnerFor, peopleNames, sharedKeysInUse, stopUsingSharedKey } from "@/lib/keys/shares";
+import { CLAUDE_DEFAULT_MODEL, defaultModelOf } from "./default-model";
 import { type OwnKeyProvider, OwnKeyProviderError, vendorLine } from "./provider";
 import { OWN_KEY_PROVIDERS, ownKeyProvider } from "./providers";
 import {
@@ -498,6 +500,48 @@ export async function completeForUser(
 	}
 	await resealIfNeeded(db, ownerId, provider.id, row, key);
 	return { text: answer.text, provider: provider.id, model: choice.model };
+}
+
+/**
+ * One question Claude answers from the web, on this account's own Claude key (or the shared one it
+ * uses), with the model a key starts on. Recorded as `capability` before it is asked, so one that
+ * dies half way still counts.
+ */
+export async function askWebForUser(db: SupabaseClient, userId: string, capability: string, question: WebQuestion): Promise<WebAnswer> {
+	requireConfigured();
+	const provider = ownKeyProvider("anthropic");
+	const ownerId = await keyOwnerFor(db, userId, provider.id);
+	const { key, row } = await openKey(db, ownerId, provider);
+	if (row.status === "refused") throw new OwnKeyAccountError("key_refused", row.last_error || `${provider.label} did not accept this key.`);
+	try {
+		const model = defaultModelOf(provider.id, await provider.listModels(key)) ?? CLAUDE_DEFAULT_MODEL;
+		const used = checked(
+			await db
+				.from(USAGE)
+				.insert({ user_id: userId, provider: provider.id, capability, model, billed_to: "user_key", created_at: new Date().toISOString(), ...(ownerId !== userId ? { key_owner_id: ownerId } : {}) })
+				.select("id")
+				.single<{ id: string }>(),
+			"recording the question",
+		);
+		let input = 0;
+		let output = 0;
+		let searches = 0;
+		try {
+			return await askTheWeb(key, model, question, (u) => {
+				input += u.inputTokens;
+				output += u.outputTokens;
+				searches += u.searches;
+			});
+		} finally {
+			// Searches are a cent each; the provider's own bill is the record of the tokens.
+			const { error } = await db.from(USAGE).update({ input_units: input, output_units: output, cost_cents: searches }).eq("id", used.data?.id);
+			if (error) console.warn("[own-keys] usage not updated:", error.message);
+		}
+	} catch (err) {
+		if (!(err instanceof OwnKeyProviderError)) throw err;
+		if (err.kind === "key_refused") await markRefused(db, ownerId, provider.id, refusedLine(err, key, provider));
+		throw fromProvider(err);
+	}
 }
 
 /**

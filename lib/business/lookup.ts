@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { askSiteAi, SiteAiError } from "@/lib/site-ai";
 import { PROFILE_PLATFORMS, readTypedAccount } from "@/lib/social/typed-accounts";
 import { FORMAT_IDS, parseFormatId } from "@/lib/inspiration/format-taxonomy";
-import { line, list, object, pagesSeen, pastDay, rowsIn, text, UNTRUSTED, WEB_POSTS, webPosts, webPostsAsk } from "./answers";
+import { type Asker, line, list, object, pagesSeen, pastDay, rowsIn, text, UNTRUSTED, WEB_POSTS, webPosts, webPostsAsk } from "./answers";
 import type { Finding } from "./plan";
 import { type IndustryAccount, isReach, MAX_INDUSTRIES, MAX_PLACES, WORLD } from "./profile";
 import { addIndustry, endLookup, findPlace, isCity, largestNear, listIndustries, placesById, readProfile, startLookup } from "./store";
@@ -135,8 +135,8 @@ async function claimSearch(db: SupabaseClient, industry: string, area: string, a
 }
 
 /** What pages say is working in the industry now, asked apart from the accounts: articles say it, and the search for accounts sees none. */
-async function findWhatWorks(db: SupabaseClient, userId: string, a: { industry: string; area: string; label: string; place: string }): Promise<void> {
-	const { json, seen } = await askSiteAi(db, userId, "industry_accounts", {
+async function findWhatWorks(db: SupabaseClient, ask: Asker, a: { industry: string; area: string; label: string; place: string }): Promise<void> {
+	const { json, seen } = await ask({
 		system: `You find out what kinds of social media video work for a kind of business. ${UNTRUSTED}`,
 		prompt: [
 			`Industry: ${a.label}. Area: ${a.place}.`,
@@ -162,8 +162,9 @@ async function findWhatWorks(db: SupabaseClient, userId: string, a: { industry: 
  * Finds an industry's accounts in an area and keeps them for everyone. Claude is asked when nothing is
  * kept there or near it, or for `more`: then what is found is added, and nothing kept is taken away. A city is searched with the two or three
  * largest near it; an account is kept under the city it is in, so neighbours share what is found.
+ * On the site's key, unless `ask` uses another.
  */
-export async function findIndustryAccounts(db: SupabaseClient, userId: string, industry: string, area: string, more = false): Promise<void> {
+export async function findIndustryAccounts(db: SupabaseClient, userId: string, industry: string, area: string, more = false, ask: Asker = (q) => askSiteAi(db, userId, "industry_accounts", q)): Promise<void> {
 	const label = (await listIndustries(db)).find((i) => i.id === industry)?.label;
 	const place = area === WORLD ? "anywhere in the world" : (await placesById(db, [area]))[0]?.label;
 	if (!label || !place) throw new SiteAiError("Pick an industry and a place from the lists.", 400);
@@ -182,7 +183,7 @@ export async function findIndustryAccounts(db: SupabaseClient, userId: string, i
 	}
 	let done = false;
 	try {
-		const { json, seen } = await askSiteAi(db, userId, "industry_accounts", {
+		const { json, seen } = await ask({
 			system: `You find social media accounts of businesses and professionals. ${UNTRUSTED} Give only accounts whose address you saw in a search result or on a page; never write one from memory.`,
 			prompt: [
 				`Find up to 15 social media accounts in this industry worth learning from: ${label}. ${where}`,
@@ -248,7 +249,7 @@ export async function findIndustryAccounts(db: SupabaseClient, userId: string, i
 			const { error: unkept } = await db.from("industry_posts").upsert(theirs.map(({ subject: _, ...post }) => ({ ...post, account_id: id })), { onConflict: "account_id,post_id" });
 			if (unkept) throw new Error(unkept.message);
 		}
-		await findWhatWorks(db, userId, { industry, area, label, place }).catch((err) => console.warn("[business] what works not found:", err instanceof Error ? err.message : err));
+		await findWhatWorks(db, ask, { industry, area, label, place }).catch((err) => console.warn("[business] what works not found:", err instanceof Error ? err.message : err));
 		done = true;
 	} finally {
 		const row = db.from("industry_searches");

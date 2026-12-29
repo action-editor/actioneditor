@@ -42,6 +42,8 @@ function sample(field: BlockField): PageJson {
 			return "+1 555 010 0199";
 		case "embed":
 			return "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+		case "number":
+			return field.max;
 		case "lines":
 			return ["One", "Two"];
 		case "pick":
@@ -152,4 +154,17 @@ test("the visual editor keeps undo and asks for a button to delete a block (comp
 	// Backspace/Delete outside a field never reach Puck's delete-block shortcut, on the page or the canvas frame.
 	assert.match(src, /<NoKeyDelete \/>/);
 	assert.match(src, /<NoKeyDelete frame=\{document\} \/>/);
+});
+
+test("the plan blocks' titles are in the view's own markup, where the visual editor can make them editable", async () => {
+	const { BLOCK_VIEWS } = await import("../components/pages/block-views");
+	const { SAMPLE_PLAN } = await import("../lib/business/client-plan-sample");
+	type Node = { type?: unknown; props?: { children?: unknown } } | string | null;
+	const own = (node: unknown): string[] => (Array.isArray(node) ? node.flatMap(own) : typeof node === "string" ? [node] : own2(node as Node));
+	const own2 = (node: Node): string[] => (node && typeof node === "object" && typeof node.type === "string" ? own(node.props?.children) : []);
+	for (const type of ["packages", "estimator", "client-plan"]) {
+		const props = { ...blockType(type)?.empty(), title: "The title", sub: "The line", items: [{ name: "One" }] };
+		const view = BLOCK_VIEWS[type]({ id: "a", props, context: { clientPlan: SAMPLE_PLAN } as never });
+		assert.deepEqual(own(view).slice(0, 2), ["The title", "The line"], type);
+	}
 });

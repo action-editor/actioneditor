@@ -52,9 +52,11 @@ test("checkout kind: nothing for products not on sale, the retired monthly plans
 	assert.equal(paypalCheckoutKind(CREATOR_SOCIAL_PRODUCT_ID), null);
 	assert.equal(paypalCheckoutKind("prod_fSBL3XgI2Ha3w"), null);
 	assert.equal(paypalCheckoutKind(null), null);
-	// The checkout button: a site owner's product sold once is an order; a monthly one is never PayPal's.
+	// The checkout button: a site owner's product sold once is an order, a monthly one a subscription; the retired plans stay unsold.
 	assert.equal(paypalButtonKind("access_dddddddd-dddd-4ddd-8ddd-dddddddddddd", "one_time"), "order");
-	assert.equal(paypalButtonKind("access_dddddddd-dddd-4ddd-8ddd-dddddddddddd", "subscription"), null);
+	assert.equal(paypalButtonKind("access_dddddddd-dddd-4ddd-8ddd-dddddddddddd", "subscription"), "subscription");
+	assert.equal(paypalButtonKind(TEAM_PRODUCT_ID, "subscription"), null);
+	assert.equal(paypalButtonKind("access_dddddddd-dddd-4ddd-8ddd-dddddddddddd", "prepaid"), null);
 	assert.deepEqual(Object.keys(PAYPAL_PLAN_KEYS).sort(), [STARTER_PRODUCT_ID, TEAM_PRODUCT_ID].sort());
 });
 

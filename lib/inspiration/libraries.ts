@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isPlanSteer, planIdeasLine, planSteerId } from "@/lib/business/plan";
-import { readPlan } from "@/lib/business/plan-store";
+import { isPlanSteer, planIdeasLine } from "@/lib/business/plan";
+import { planOfSteer } from "@/lib/business/client-plan-store";
 import { buildSteerLine, parseSteerChoice, type SteerListItem } from "./clip-steer";
 import { generateInviteToken } from "@/lib/auth/invite-token";
 import {
@@ -266,7 +266,7 @@ export async function removeLibraryItem(
 export async function accountSteerLine(supabase: Supa, userId: string, choice: unknown): Promise<string> {
 	const parsed = parseSteerChoice(choice);
 	if (!parsed || parsed.where !== "account") return "";
-	if (isPlanSteer(parsed.listId)) return parsed.listId === planSteerId(userId) ? planIdeasLine(await readPlan(supabase as SupabaseClient, userId).catch(() => null)) : "";
+	if (isPlanSteer(parsed.listId)) return planIdeasLine(await planOfSteer(supabase as SupabaseClient, userId, parsed.listId).catch(() => null));
 	try {
 		const membership = await assertInspirationAccess(supabase, parsed.listId, userId, "viewer");
 		const items = (await listLibraryItems(supabase, parsed.listId)) as SteerListItem[];

@@ -54,7 +54,7 @@ With keys entered on the page:
 
 | Provider | Kind | Needs | Setup |
 |---|---|---|---|
-| PayPal | Payment | Client id and secret, a webhook, a plan id per monthly plan | `integrations/paypal/README.md` |
+| PayPal | Payment | Client id and secret, a webhook, a plan id per monthly plan of the fixed catalog (products made in /admin → Access need none) | `integrations/paypal/README.md` |
 | Stripe | Payment (cards) | Publishable and secret keys, a webhook signing secret | `integrations/stripe/README.md` |
 | USDC (AgentCash) | Payment | A payee wallet, Coinbase Developer Platform keys | `integrations/agentcash/README.md` |
 | Resend | Email | An API key, a verified sending domain | `integrations/resend/README.md` |

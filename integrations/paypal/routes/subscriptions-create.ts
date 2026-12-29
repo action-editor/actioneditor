@@ -1,8 +1,10 @@
 import type { AppRequest } from "@/src/web/http";
 import { createSubscription } from "../api";
-import { catalogEntry } from "@/lib/payments/catalog";
+import { saleEntry } from "@/lib/access/store";
+import { accessProductUuid } from "@/lib/access/types";
+import { paypalPlanForAccessProduct } from "../access-plans";
 import { rememberStartedSubscription } from "../events";
-import { paypalCheckoutKind, paypalPlanIdForProduct } from "../plans";
+import { paypalPlanIdForProduct } from "../plans";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
 import { applyStoredSettings } from "@/lib/settings/store";
@@ -33,20 +35,17 @@ export async function POST(request: AppRequest): Promise<Response> {
 	} catch {
 		// Handled below.
 	}
-	if (paypalCheckoutKind(productId) !== "subscription") {
+	// The fixed catalog, or a site owner's product on sale. Its price is what is charged, whatever
+	// the PayPal plan was created at.
+	const entry = await saleEntry(productId).catch(() => null);
+	if (!entry || entry.kind !== "subscription") {
 		return Response.json({ error: "Not a subscription product" }, { status: 400 });
 	}
-	const planId = paypalPlanIdForProduct(productId);
-	if (!planId) {
-		return Response.json({ error: "No PayPal plan is configured for this product" }, { status: 400 });
-	}
-	// The catalog's price is what is charged, whatever the PayPal plan was
-	// created at: Action Editor's plan dates from when it was $9.95.
-	const entry = catalogEntry(productId);
-	if (!entry || entry.kind !== "subscription") {
-		return Response.json({ error: "This plan has no price set" }, { status: 400 });
-	}
 	try {
+		const planId = accessProductUuid(productId) ? await paypalPlanForAccessProduct(getServiceSupabase(), entry) : paypalPlanIdForProduct(productId);
+		if (!planId) {
+			return Response.json({ error: "No PayPal plan is configured for this product" }, { status: 400 });
+		}
 		const origin = requestOrigin(request);
 		const sub = await createSubscription({
 			planId,

@@ -77,6 +77,32 @@ async function ensureProduct(entry: CatalogEntry, existing: CatalogProduct[]): P
 	return created.id;
 }
 
+/** A PayPal plan that bills an entry's price every month until it is cancelled. */
+export function monthlyPlanBody(entry: Pick<CatalogEntry, "name" | "amount" | "currency">, paypalProductId: string) {
+	return {
+		product_id: paypalProductId,
+		name: entry.name,
+		description: `${entry.name}, billed monthly`,
+		status: "ACTIVE",
+		billing_cycles: [
+			{
+				frequency: { interval_unit: "MONTH", interval_count: 1 },
+				tenure_type: "REGULAR",
+				sequence: 1,
+				total_cycles: 0,
+				pricing_scheme: {
+					fixed_price: { value: entry.amount, currency_code: entry.currency },
+				},
+			},
+		],
+		payment_preferences: {
+			auto_bill_outstanding: true,
+			setup_fee_failure_action: "CONTINUE",
+			payment_failure_threshold: 3,
+		},
+	};
+}
+
 async function ensurePlan(entry: CatalogEntry, paypalProductId: string): Promise<string> {
 	const plans = await listPlans(paypalProductId);
 	const found = plans.find((p) => p.name === entry.name && (p.status ?? "ACTIVE") === "ACTIVE");
@@ -85,28 +111,7 @@ async function ensurePlan(entry: CatalogEntry, paypalProductId: string): Promise
 		"/v1/billing/plans",
 		{
 			method: "POST",
-			body: {
-				product_id: paypalProductId,
-				name: entry.name,
-				description: `${entry.name}, billed monthly`,
-				status: "ACTIVE",
-				billing_cycles: [
-					{
-						frequency: { interval_unit: "MONTH", interval_count: 1 },
-						tenure_type: "REGULAR",
-						sequence: 1,
-						total_cycles: 0,
-						pricing_scheme: {
-							fixed_price: { value: entry.amount, currency_code: entry.currency },
-						},
-					},
-				],
-				payment_preferences: {
-					auto_bill_outstanding: true,
-					setup_fee_failure_action: "CONTINUE",
-					payment_failure_threshold: 3,
-				},
-			},
+			body: monthlyPlanBody(entry, paypalProductId),
 		},
 		{ requestId: `ec-plan-${entry.key}-${entry.amount.replace(".", "_")}` },
 	);

@@ -66,6 +66,10 @@ test("social posts: the height each network's frame reports, and nothing else it
 	assert.equal(embedHeight("x", { "twttr.embed": { method: "twttr.private.resize", params: [{ width: 500, height: 611.2 }] } }), 612);
 	assert.equal(embedHeight("x", { "twttr.embed": { method: "twttr.private.no_results", params: [] } }), null);
 	assert.ok(embedMissing("x", { "twttr.embed": { method: "twttr.private.no_results" } }));
+	assert.ok(embedMissing("tiktok", { type: "onPlayerError", value: { errorCode: 1001, errorType: "INVALID_VIDEO" } }));
+	assert.ok(!embedMissing("tiktok", { type: "onPlayerError", value: { errorType: "OTHER" } }) && !embedMissing("tiktok", { type: "onPlayerReady" }));
+	assert.ok(embedMissing("youtube", '{"event":"onError","info":150}') && embedMissing("youtube", '{"event":"onError","info":100}'));
+	assert.ok(!embedMissing("youtube", '{"event":"onError","info":5}') && !embedMissing("youtube", '{"event":"onReady"}') && !embedMissing("youtube", "{no"));
 	assert.ok(!embedMissing("x", { "twttr.embed": { method: "twttr.private.results" } }) && !embedMissing("threads", null));
 	assert.equal(embedHeight("instagram", '{"type":"MEASURE","details":{"height":708}}'), 708);
 	assert.equal(embedHeight("threads", 799), 799);
@@ -107,7 +111,7 @@ test("video block: a video file or a YouTube, Vimeo or Loom player", () => {
 	assert.equal(embed.sanitize({ url: "https://youtu.be/dQw4w9WgXcQ" }).url, "https://youtu.be/dQw4w9WgXcQ");
 	assert.ok(MEMBER_KIND.blockTypes.includes("video") && MEMBER_KIND.blockTypes.includes("embed"));
 	assert.ok(VISITOR_BLOCK_TYPES.includes("video") && VISITOR_BLOCK_TYPES.includes("embed"));
-	assert.match(src("components/pages/block-views.tsx"), /sandbox=\{EMBED_SANDBOX\}/);
+	assert.match(src("components/pages/frame.tsx"), /sandbox=\{EMBED_SANDBOX\}/);
 });
 
 test("homepage: the seed starts with a header and ends with a footer, one of each at most", () => {

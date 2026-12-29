@@ -2,7 +2,11 @@
  * The parts every question to Claude about a business shares: the shape an answer may have, and how
  * its values are checked. What it says comes from web pages, so nothing in it is trusted.
  */
+import type { WebAnswer, WebQuestion } from "@/integrations/anthropic";
 import { PROFILE_PLATFORMS, readTypedAccount } from "@/lib/social/typed-accounts";
+
+/** Asks Claude one question on somebody's key: the site's (lib/site-ai), or a person's own (askWebForUser). */
+export type Asker = (question: WebQuestion) => Promise<WebAnswer>;
 
 export const text = { type: "string" } as const;
 export const list = (items: Record<string, unknown>) => ({ type: "array", items });

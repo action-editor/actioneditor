@@ -10,6 +10,7 @@
  * `publicSetting` (lib/settings/public.ts).
  */
 
+import { accessProductUuid } from "@/lib/access/types";
 import { catalogEntry } from "@/lib/payments/catalog";
 import type { SaleMode } from "@/lib/payments/types";
 import { publicSetting } from "@/lib/settings/public";
@@ -68,11 +69,12 @@ export function paypalCheckoutKind(productId: string | null | undefined): PayPal
 /**
  * The same for the checkout button, which also knows how the server said the
  * product sells (`mode`, /api/payments/methods). A site owner's access product
- * (lib/access) is in the database, not in the catalog the browser has, so a
- * one-time sale the server offers is an order whatever the catalog says.
+ * (lib/access) is in the database, not in the catalog the browser has, so how
+ * the server sells one is what the button does.
  */
 export function paypalButtonKind(productId: string, mode: SaleMode): PayPalCheckoutKind | null {
-	return paypalCheckoutKind(productId) ?? (mode === "one_time" ? "order" : null);
+	if (mode === "one_time") return paypalCheckoutKind(productId) ?? "order";
+	return paypalCheckoutKind(productId) ?? (mode === "subscription" && accessProductUuid(productId) ? "subscription" : null);
 }
 
 export type PayPalEnv = "sandbox" | "live";

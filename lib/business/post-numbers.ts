@@ -14,7 +14,7 @@ import { POSTING_ACCOUNT_COLUMNS, type PostingAccountRow, toPostingAccount } fro
 import { postingContext } from "@/lib/posting/connections";
 import { knownPublisher } from "@/lib/posting/publishers";
 import type { AccountPost } from "@/lib/posting/types";
-import { readTypedAccount } from "@/lib/social/typed-accounts";
+import { readTypedAccount, type TypedAccount } from "@/lib/social/typed-accounts";
 import { subjectOf, WEB, type WebPost } from "./answers";
 import { industryAccounts } from "./lookup";
 import type { PostNumbers, RankedPost } from "./plan";
@@ -36,7 +36,7 @@ const COUNTED = 180 * DAY;
 /** Under this many posts there is no usual to compare with. */
 const ENOUGH = 4;
 
-interface PostRow {
+export interface PostRow {
 	account_id: string;
 	platform?: string;
 	post_id: string;
@@ -136,12 +136,21 @@ function readerOf(row: OwnAccount): "service" | "apify" | null {
 /** Pure: whether an account's newest known post is too old to learn from. One with no known date may be posting. */
 export const goneQuiet = (lastPostOn: string, now = Date.now()): boolean => lastPostOn !== "" && now - Date.parse(lastPostOn) > COUNTED;
 
-/** The industry's accounts that still post: the ones they were told to watch first, then by newest post. */
-async function marketAccounts(db: SupabaseClient, userId: string): Promise<MarketAccount[]> {
+/** An industry and the area to look in: the person's own unless said. */
+export interface Where {
+	industry: string;
+	area: string;
+}
+async function ownWhere(db: SupabaseClient, userId: string): Promise<Where> {
 	const profile = await readProfile(db, userId);
-	if (!profile.industries[0]) return [];
-	const area = mainArea(profile);
-	const [{ accounts }, watch] = await Promise.all([industryAccounts(db, profile.industries[0], area), db.from("content_watch").select("account_id").eq("user_id", userId)]);
+	return { industry: profile.industries[0] ?? "", area: mainArea(profile) };
+}
+
+/** The industry's accounts that still post: the ones they were told to watch first, then by newest post. */
+async function marketAccounts(db: SupabaseClient, userId: string, where?: Where): Promise<MarketAccount[]> {
+	const { industry, area } = where ?? (await ownWhere(db, userId));
+	if (!industry) return [];
+	const [{ accounts }, watch] = await Promise.all([industryAccounts(db, industry, area), db.from("content_watch").select("account_id").eq("user_id", userId)]);
 	const watched = new Set(rowsOf<{ account_id: string }>(watch).map((w) => w.account_id));
 	const posting = accounts.filter((a) => !goneQuiet(a.lastPostOn));
 	if (!posting.length) return [];
@@ -185,6 +194,23 @@ export async function postNumbers(db: SupabaseClient, userId: string): Promise<P
 		own: { posts: mine.posts, readAt: latest(mine.used), accounts: accounts.filter((a) => readerOf(a) === "service").length + (key ? byApify.length : 0), needApify: key ? 0 : byApify.length, usd: key ? byApify.reduce((n, a) => n + apifyCost(a.platform ?? "", OWN_POSTS), 0) : 0 },
 		market: { posts: market.posts, readAt: latest(market.used), accounts: key ? due.length : 0, needApify: key ? 0 : due.length, usd: key ? due.reduce((n, a) => n + apifyCost(a.platform, MARKET_POSTS), 0) : 0 },
 	};
+}
+
+/** The industry's posts that did best. */
+export async function marketPosts(db: SupabaseClient, userId: string, where: Where): Promise<RankedPost[]> {
+	const accounts = await marketAccounts(db, userId, where);
+	const name = new Map(accounts.map((a) => [a.id, { name: a.name, platform: a.platform }]));
+	return bestPosts(await readMarket(db, accounts), (id) => name.get(id) ?? { name: "", platform: "" }, MARKET_ACCOUNTS).posts;
+}
+
+/** The newest posts of public accounts, by Apify on this person's key, as rows to rank. An account's id is `platform:handle`. */
+export async function readPublicPosts(db: SupabaseClient, userId: string, accounts: readonly TypedAccount[]): Promise<{ rows: PostRow[]; failed: string[] }> {
+	const rows: PostRow[] = [];
+	const readable = accounts.filter((a) => apifyReads(a.platform)).map((a) => ({ id: `${a.platform}:${a.handle}`, platform: a.platform, url: a.profileUrl, label: a.handle }));
+	const failed = await byApify(db, userId, readable, OWN_POSTS, async (a, posts) => {
+		rows.push(...posts.map((p) => ({ ...toRow(p), account_id: a.id, via: "apify" })));
+	});
+	return { rows, failed };
 }
 
 /** One Apify run for each platform, two at a time: a free Apify plan has memory for no more. `save` keeps a profile's posts; `none` is told of one the run had nothing for. */
@@ -251,8 +277,8 @@ export async function readOwnPosts(db: SupabaseClient, userId: string): Promise<
 }
 
 /** Reads the newest public posts of the industry's accounts that nobody had read this week. When Apify itself fails, none counts as read. */
-export async function readMarketPosts(db: SupabaseClient, userId: string): Promise<string[]> {
-	const due = readNext(await marketAccounts(db, userId));
+export async function readMarketPosts(db: SupabaseClient, userId: string, where?: Where): Promise<string[]> {
+	const due = readNext(await marketAccounts(db, userId, where));
 	const tried = async (id: string, newest = "") => void rowsOf(await db.from("industry_accounts").update({ posts_read_at: new Date().toISOString(), ...(newest ? { last_post_on: newest.slice(0, 10) } : {}) }).eq("id", id));
 	const save = async (a: { id: string }, posts: AccountPost[]) => {
 		const unique = [...new Map(posts.map((p) => [p.postId, p])).values()];

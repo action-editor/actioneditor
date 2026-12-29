@@ -14,6 +14,22 @@ export const SITE_PATH_PARTS = 3;
 export const REPLACEABLE_PATHS: readonly string[] = ["privacy"];
 
 /**
+ * The address the layout of every client's plan is saved at: the pages are at /plan/<token>
+ * (lib/pages/site.ts clientPlanLayout). The address itself, and every other address under it, are
+ * promotion plans (src/routes/plan).
+ */
+export const CLIENT_PLAN_PATH = "plan";
+
+/** Whether what follows /plan/ is a client's plan and not the name of a promotion plan. */
+export const isClientPlanToken = (id: string): boolean => /^[0-9a-f]{32}$/.test(id);
+
+/** Shows the site's owner the layout with a made-up plan in it, and everyone else nothing. */
+export const CLIENT_PLAN_SAMPLE_TOKEN = "0".repeat(32);
+
+/** Where a saved page is opened from /admin → Pages: its address, or the sample for the layout of clients' plans. */
+export const openSitePath = (path: string): string => (path === CLIENT_PLAN_PATH ? `/${path}/${CLIENT_PLAN_SAMPLE_TOKEN}` : `/${path}`);
+
+/**
  * First parts of the app's own addresses and of the files under public/.
  * test/site-pages.test.ts fails when a route or folder is added and not
  * listed here.
@@ -52,6 +68,6 @@ export function sitePathProblem(path: string): string | null {
 	if (!parts.every((p) => PART.test(p))) return "An address holds letters, numbers and hyphens, such as /press or /company/team.";
 	if (path.length > SITE_PATH_MAX) return `An address is at most ${SITE_PATH_MAX} characters.`;
 	if (parts.length > SITE_PATH_PARTS) return `An address has at most ${SITE_PATH_PARTS} parts.`;
-	if (RESERVED_PATHS.includes(parts[0])) return `/${parts[0]} is one of the app's own addresses. Choose another.`;
+	if (path !== CLIENT_PLAN_PATH && RESERVED_PATHS.includes(parts[0])) return `/${parts[0]} is one of the app's own addresses. Choose another.`;
 	return null;
 }

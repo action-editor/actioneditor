@@ -23,7 +23,8 @@
 			"following": "Seguindo",
 			"saved": "Salvos",
 			"industry": "Meu setor",
-			"plan": "Ideias de conteúdo"
+			"plan": "Ideias de conteúdo",
+			"clients": "Clientes"
 		},
 		"close": "Fechar"
 	},
@@ -191,6 +192,7 @@
 		"notePlaceholder": "O que você gosta neste vídeo?",
 		"noteLabel": "O que você gosta neste vídeo",
 		"plan": "Ideias de conteúdo",
+		"planClient": "Cliente: {name}",
 		"planOther": "Ideias de conteúdo de outra pessoa",
 		"planApplies": "Usado quando o dono busca ideias de clipes ou escreve posts para este pipeline."
 	}

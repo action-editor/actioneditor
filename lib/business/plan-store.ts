@@ -6,11 +6,12 @@
  * Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isInstallOwner } from "@/lib/auth/admin";
 import { FORMAT_IDS, parseFormatId } from "@/lib/inspiration/format-taxonomy";
 import { goalsIn } from "@/lib/onboarding/goals";
 import { askSiteAi, SiteAiError, siteAiReady } from "@/lib/site-ai";
 import { PROFILE_PLATFORMS } from "@/lib/social/typed-accounts";
-import { line, list, object, pagesSeen, perPage, rowsIn, subjectOf, text, UNTRUSTED, WEB_POSTS, type WebPost, webPosts, webPostsAsk } from "./answers";
+import { type Asker, line, list, object, pagesSeen, perPage, rowsIn, subjectOf, text, UNTRUSTED, WEB_POSTS, type WebPost, webPosts, webPostsAsk } from "./answers";
 import { industryAccounts, industryFindings } from "./lookup";
 import { type ContentPlan, type Finding, type PlanBlock, type PlanIdea, type PlanReview, type PlanState, planSteerId, type RankedPost, type Vote } from "./plan";
 import { goneQuiet, keepWebPosts, postNumbers } from "./post-numbers";
@@ -100,15 +101,15 @@ async function setting(db: SupabaseClient, userId: string) {
 	const [profile, accounts, { data: user, error }] = await Promise.all([
 		readProfile(db, userId),
 		profilePages(db, userId),
-		db.from("users").select("email_opt_in, goals").eq("id", userId).maybeSingle<{ email_opt_in: boolean | null; goals: unknown }>(),
+		db.from("users").select("email_opt_in, goals, email").eq("id", userId).maybeSingle<{ email_opt_in: boolean | null; goals: unknown; email: string | null }>(),
 	]);
 	if (error) throw new Error(error.message);
-	return { profile, pages: [profile.website, ...accounts].filter(Boolean).slice(0, MAX_PAGES), optedIn: user?.email_opt_in === true, goals: goalsIn(user?.goals) };
+	return { profile, pages: [profile.website, ...accounts].filter(Boolean).slice(0, MAX_PAGES), optedIn: user?.email_opt_in === true, goals: goalsIn(user?.goals), forClients: isInstallOwner(user) };
 }
 
 /** `filter`: which ideas are in it. */
 export async function planState(db: SupabaseClient, userId: string, filter?: IdeaFilter): Promise<PlanState> {
-	const [row, { profile, pages, optedIn }, ready] = await Promise.all([readRow(db, userId), setting(db, userId), siteAiReady(db, userId, "content_plan")]);
+	const [row, { profile, pages, optedIn, forClients }, ready] = await Promise.all([readRow(db, userId), setting(db, userId), siteAiReady(db, userId, "content_plan")]);
 	const industry = profile.industries[0] ?? "";
 	const area = mainArea(profile);
 	const [plan, market] = await Promise.all([readWhole(db, userId, row, filter), industry ? industryFindings(db, industry, area) : []]);
@@ -122,6 +123,7 @@ export async function planState(db: SupabaseClient, userId: string, filter?: Ide
 		industry,
 		area,
 		steerId: planSteerId(userId),
+		forClients,
 	};
 }
 
@@ -165,7 +167,7 @@ export async function makePlan(db: SupabaseClient, userId: string, language: str
 	let found: WebPost[];
 	try {
 		const posts = await postNumbers(db, userId);
-		({ plan, found } = await ask(db, userId, { industry: state.industry, area: state.area, language, pages, goals, places: profile.places.map((p) => p.label), market: state.market, before: state.plan?.ideas ?? [], ownPosts: posts.own.posts, marketPosts: posts.market.posts }));
+		({ plan, found } = await askForPlan(db, (q) => askSiteAi(db, userId, "content_plan", q), { industry: state.industry, area: state.area, language, pages, goals, places: profile.places.map((p) => p.label), market: state.market, before: state.plan?.ideas ?? [], ownPosts: posts.own.posts, marketPosts: posts.market.posts }));
 	} catch (err) {
 		const { error } = await db.from(PLANS).update({ started_at: null }).eq("user_id", userId).eq("started_at", startedAt);
 		if (error) console.warn("[business] plan not freed:", error.message);
@@ -178,7 +180,7 @@ export async function makePlan(db: SupabaseClient, userId: string, language: str
 }
 
 /** A plan as save_content_plan takes it. */
-interface Made {
+export interface Made {
 	summary: string;
 	audience: string;
 	reviews: PlanReview[];
@@ -187,7 +189,7 @@ interface Made {
 	rules: Array<{ rule: string; source_url: string }>;
 }
 
-interface Ask {
+export interface Ask {
 	industry: string;
 	area: string;
 	language: string;
@@ -216,7 +218,8 @@ export function watchList(chosen: Made["watch"], best: readonly string[]): Made[
 	return [...chosen.filter((w) => must.has(w.account_id) || room-- > 0), ...missing].slice(0, WATCH);
 }
 
-async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: Made; found: WebPost[] }> {
+/** One business's plan from Claude, checked but not kept. */
+export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): Promise<{ plan: Made; found: WebPost[] }> {
 	const [industries, { accounts }] = await Promise.all([listIndustries(db), industryAccounts(db, a.industry, a.area)]);
 	const own = new Set(a.pages.map(subjectOf));
 	const didBest = new Set(a.marketPosts.map((p) => p.accountId));
@@ -229,7 +232,7 @@ async function ask(db: SupabaseClient, userId: string, a: Ask): Promise<{ plan: 
 	const best = (posts: RankedPost[]) => posts.map((p) => `- ${numberOf.has(p.accountId) ? `account ${numberOf.get(p.accountId)}, ` : ""}${p.platform}, ${p.times === null ? NUMBERS.flatMap((n) => (p[n] === null ? [] : [`${p[n]} ${n}`])).join(", ") : `${p.times}x`}: ${JSON.stringify(p.text.slice(0, 200))} ${p.url}`).join("\n");
 	// What a page said of their own posts for an earlier plan is looked up again, not repeated.
 	const measured = a.ownPosts.filter((p) => p.times !== null);
-	const { json, seen } = await askSiteAi(db, userId, "content_plan", {
+	const { json, seen } = await askClaude({
 		system: `You plan short videos and posts for one business, from its public pages and from what works in its industry. ${UNTRUSTED} Say only what the pages show. Never state a number, result, award or client that no page you read states. Do not put a private person's details in the plan.`,
 		prompt: [
 			`The business's own pages:\n${a.pages.join("\n")}`,

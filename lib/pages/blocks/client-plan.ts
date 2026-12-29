@@ -1,0 +1,31 @@
+import { defineBlock } from "./define";
+
+export const CLIENT_PLAN_PARTS = [
+	{ value: "summary", label: "Summary and profiles" },
+	{ value: "accounts", label: "Their pages: what is there, what works, what to fix" },
+	{ value: "own", label: "Their best posts" },
+	{ value: "market", label: "Top posts in their market" },
+	{ value: "watch", label: "Account Inspiration" },
+	{ value: "ideas", label: "Ideas to post" },
+	{ value: "rules", label: "Rules to follow" },
+] as const;
+
+/**
+ * One part of a client's plan (lib/business/client-plan.ts), filled in for whoever's link is open.
+ * Only on the page saved at CLIENT_PLAN_PATH: anywhere else, and when the plan has none of it, it
+ * shows nothing.
+ */
+export const clientPlanBlock = defineBlock({
+	type: "client-plan",
+	label: "Client plan",
+	summary: "A part of the client's plan, on the page behind a client's link",
+	fields: [
+		{ key: "part", label: "What it shows", kind: "select", options: CLIENT_PLAN_PARTS },
+		{ key: "title", label: "Title", kind: "text", max: 160 },
+		{ key: "sub", label: "Text under the title", kind: "textarea", max: 600 },
+		{ key: "max", label: "Show at most", kind: "number", min: 1, max: 20 },
+		{ key: "embed", label: "Posts", kind: "select", options: [{ value: "yes", label: "Show the post itself where its network allows" }, { value: "no", label: "Text and numbers only" }] },
+		{ key: "help", label: "Ideas", kind: "select", options: [{ value: "yes", label: "Say how the app helps with each" }, { value: "no", label: "Leave that out" }] },
+	],
+	empty: () => ({ part: "summary", title: "", sub: "", max: 10, embed: "yes", help: "yes" }),
+});

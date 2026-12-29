@@ -4,6 +4,7 @@
 import language from "./language.json";
 import onboarding from "./onboarding.json";
 import business from "./business.json";
+import clientPlans from "./clientPlans.json";
 import accountSettings from "./accountSettings.json";
 import editorSettings from "./editorSettings.json";
 import themeMenu from "./themeMenu.json";
@@ -73,6 +74,7 @@ const messages = {
 	language,
 	onboarding,
 	business,
+	clientPlans,
 	accountSettings,
 	editorSettings,
 	themeMenu,

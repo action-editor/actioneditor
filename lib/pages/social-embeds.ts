@@ -168,8 +168,31 @@ export function embedHeight(provider: string, data: unknown): number | null {
 	return Number.isFinite(n) && n > 0 ? Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(n))) : null;
 }
 
-/** Whether a network's frame says there is no such post. Only X does; the others show their own notice. */
+/** YouTube's error numbers for a video that is not there, is private, or may not be shown on other sites. Its other errors can pass. */
+const YOUTUBE_GONE = new Set([2, 100, 101, 150]);
+
+/**
+ * Whether a frame says its post cannot be shown: removed, private, or not allowed on other sites.
+ * X, TikTok and YouTube say so (checked against each, 2026-12-28); the others show their own notice.
+ */
 export function embedMissing(provider: string, data: unknown): boolean {
-	const call = data && typeof data === "object" ? (data as Record<string, unknown>)["twttr.embed"] : null;
-	return provider === "x" && !!call && typeof call === "object" && (call as Record<string, unknown>).method === "twttr.private.no_results";
+	let value = data;
+	if (provider === "youtube" && typeof value === "string" && value.length < 5000) {
+		try {
+			value = JSON.parse(value);
+		} catch {
+			return false;
+		}
+	}
+	if (!value || typeof value !== "object") return false;
+	const o = value as Record<string, unknown>;
+	const inside = (v: unknown, key: string) => (v && typeof v === "object" ? (v as Record<string, unknown>)[key] : undefined);
+	if (provider === "x") return inside(o["twttr.embed"], "method") === "twttr.private.no_results";
+	if (provider === "tiktok") return o.type === "onPlayerError" && inside(o.value, "errorType") === "INVALID_VIDEO";
+	return provider === "youtube" && o.event === "onError" && YOUTUBE_GONE.has(Number(o.info));
 }
+
+/** The frames that always speak once they are open. When one of these stays silent, something blocked it: an ad blocker, an office network. */
+export const SPEAKING_EMBEDS: ReadonlySet<string> = new Set(["x", "tiktok", "youtube"]);
+/** How long after a frame has loaded its silence counts. */
+export const SILENT_AFTER_MS = 8000;

@@ -7,12 +7,15 @@
  */
 
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { FileField } from "@/components/pages/file-field";
 import { PageEditor } from "@/components/pages/page-editor";
 import { SitePage } from "@/components/pages/site-page";
+import { SAMPLE_PLAN } from "@/lib/business/client-plan-sample";
 import { guestSignInHref } from "@/lib/editor/session";
+import { clientPlanSeed } from "@/lib/pages/client-plan-seed";
 import { SITE_KIND } from "@/lib/pages/kinds";
-import { normalizeSitePath, sitePathProblem } from "@/lib/pages/site-paths";
+import { CLIENT_PLAN_PATH, normalizeSitePath, openSitePath, sitePathProblem } from "@/lib/pages/site-paths";
 import type { PageBlock } from "@/lib/pages/types";
 import { PuckPageEditor, useVisualEditorChoice, VisualOrForm, VisualSwitch } from "@/src/screens/admin-visual-editor";
 import { CARD, INPUT, MUTED, PRIMARY, SECONDARY } from "@/src/screens/install-setup";
@@ -71,6 +74,10 @@ export function SitePages() {
 	const [error, setError] = useState("");
 	const [notice, setNotice] = useState("");
 	const headingId = useId();
+	const plan = useTranslations("clientPlans.page");
+
+	/** The layout of clients' plans, from the starter they have until one is saved. */
+	const clientPlanDraft = (): Draft => ({ ...NEW_PAGE, path: CLIENT_PLAN_PATH, title: plan("title", { name: "{name}" }), blocks: clientPlanSeed((key, values) => plan(key as never, values as never)) });
 
 	const load = useCallback(async () => {
 		const out = await ask<{ pages: SitePageRow[]; chrome: Chrome }>(`${ENDPOINT}?section=site`);
@@ -170,7 +177,7 @@ export function SitePages() {
 						<ul className="mt-4 flex flex-col gap-2">
 							{pages.map((p) => (
 								<li key={p.id} className={`${CARD} flex flex-wrap items-center gap-2 text-2`}>
-									<a className="font-medium underline" href={p.path} target="_blank" rel="noopener">
+									<a className="font-medium underline" href={openSitePath(p.path.slice(1))} target="_blank" rel="noopener">
 										{p.path}
 									</a>
 									<span className="flex-1 text-gray-11">
@@ -185,9 +192,16 @@ export function SitePages() {
 						</ul>
 					)}
 					{pages && (
-						<button type="button" className={`mt-4 ${SECONDARY}`} onClick={() => open(NEW_PAGE)}>
-							New page
-						</button>
+						<div className="mt-4 flex flex-wrap items-center gap-2">
+							<button type="button" className={SECONDARY} onClick={() => open(NEW_PAGE)}>
+								New page
+							</button>
+							{pages.some((p) => p.path === `/${CLIENT_PLAN_PATH}`) ? null : (
+								<button type="button" className={SECONDARY} onClick={() => open(clientPlanDraft())}>
+									Edit how client plans look
+								</button>
+							)}
+						</div>
 					)}
 				</>
 			)}
@@ -249,10 +263,13 @@ function SitePageForm({
 }) {
 	const [preview, setPreview] = useState(false);
 	const [visual, setVisual] = useVisualEditorChoice();
+	// The layout of clients' plans is edited with a made-up plan in it.
+	const forClients = normalizeSitePath(draft.path) === CLIENT_PLAN_PATH;
+	const clientPlan = forClients ? SAMPLE_PLAN : undefined;
 	const canvasContext = useMemo(() => {
 		const signUpHref = guestSignInHref();
-		return { signUpHref, mcpUrl: chrome.links?.mcpUrl ?? "/api/mcp", openHref: chrome.links?.openHref ?? signUpHref, homeHref: "/" };
-	}, [chrome]);
+		return { signUpHref, mcpUrl: chrome.links?.mcpUrl ?? "/api/mcp", openHref: chrome.links?.openHref ?? signUpHref, homeHref: "/", clientPlan };
+	}, [chrome, clientPlan]);
 	const homepageChrome = useMemo(() => ({ header: chrome.header, footer: chrome.footer }), [chrome]);
 	// The address the page has now: leaving it breaks links already given out.
 	const savedPath = useRef(draft.path);
@@ -275,6 +292,8 @@ function SitePageForm({
 							<span className="text-red-11">{problem}</span>
 						) : moving ? (
 							`The page moves to /${path}. Links to /${savedPath.current} stop working.`
+						) : forClients ? (
+							"Every client's plan (Research → Clients) looks like this page, with that client's posts and ideas in its Client plan blocks. {name} and {date} in any text become the client's name and the day the plan was made. The address itself shows you the example below, and visitors nothing."
 						) : path ? (
 							`The page is at /${path}.`
 						) : (
@@ -358,7 +377,7 @@ function SitePageForm({
 					{preview ? "Hide preview" : "Preview"}
 				</button>
 				{draft.id && (
-					<a className={SECONDARY} href={`/${savedPath.current}`} target="_blank" rel="noopener">
+					<a className={SECONDARY} href={openSitePath(savedPath.current)} target="_blank" rel="noopener">
 						Open the saved page
 					</a>
 				)}
@@ -377,6 +396,7 @@ function SitePageForm({
 						footer={own("footer")}
 						openHref={chrome.links?.openHref}
 						mcpUrl={chrome.links?.mcpUrl}
+						clientPlan={clientPlan}
 					/>
 				</section>
 			)}

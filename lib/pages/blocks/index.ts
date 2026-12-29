@@ -8,11 +8,13 @@ import type { BlockDefinition } from "../types";
 import { buttonBlock } from "./button";
 import { cardsBlock } from "./cards";
 import { clipsBlock } from "./clips";
+import { clientPlanBlock } from "./client-plan";
 import { contactBlock } from "./contact";
 import { ctaBlock } from "./cta";
 import { downloadsBlock } from "./downloads";
 import { editorBlock } from "./editor";
 import { embedBlock } from "./embed";
+import { estimatorBlock } from "./estimator";
 import { factsBlock } from "./facts";
 import { faqBlock } from "./faq";
 import { featuresBlock } from "./features";
@@ -21,6 +23,7 @@ import { headerBlock } from "./header";
 import { headingBlock } from "./heading";
 import { heroBlock } from "./hero";
 import { imageBlock } from "./image";
+import { packagesBlock } from "./packages";
 import { plansBlock } from "./plans";
 import { quoteBlock } from "./quote";
 import { rendersBlock } from "./renders";
@@ -46,6 +49,9 @@ export const BLOCK_TYPES: readonly BlockDefinition[] = [
 	downloadsBlock,
 	contactBlock,
 	plansBlock,
+	packagesBlock,
+	estimatorBlock,
+	clientPlanBlock,
 	faqBlock,
 	ctaBlock,
 	footerBlock,

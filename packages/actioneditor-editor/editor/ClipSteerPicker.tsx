@@ -11,7 +11,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { SteerChoice } from "@/lib/inspiration/clip-steer";
-import { loadPlan } from "@/lib/business/client";
+import { loadClients, loadPlan } from "@/lib/business/client";
+import { type ClientPlan, clientSteerId } from "@/lib/business/client-plan";
 import { isPlanSteer } from "@/lib/business/plan";
 import { getEditorHost } from "@/packages/editor-host";
 import { useInspirationStore } from "../stores/inspiration-store";
@@ -32,6 +33,7 @@ export const ClipSteerPicker: React.FC<{
 	const [line, setLine] = useState("");
 	/** The id that steers by the person's own content plan, once they have one. */
 	const [planId, setPlanId] = useState("");
+	const [clients, setClients] = useState<ClientPlan[]>([]);
 	const listId = value && value.where === where ? value.listId : "";
 
 	const loadLists = useCallback(() => {
@@ -54,7 +56,15 @@ export const ClipSteerPicker: React.FC<{
 	useEffect(() => {
 		if (where !== "account") return;
 		let cancelled = false;
-		void loadPlan().then((s) => !cancelled && s.plan && setPlanId(s.steerId), () => undefined);
+		void loadPlan()
+			.then(async (s) => {
+				if (cancelled) return;
+				if (s.plan) setPlanId(s.steerId);
+				if (!s.forClients) return;
+				const all = (await loadClients()).clients.filter((c) => c.report);
+				if (!cancelled) setClients(all);
+			})
+			.catch(() => undefined);
 		return () => {
 			cancelled = true;
 		};
@@ -87,7 +97,12 @@ export const ClipSteerPicker: React.FC<{
 				>
 					<option value="">{t("none")}</option>
 					{planId ? <option value={planId}>{t("plan")}</option> : null}
-					{listId && isPlanSteer(listId) && listId !== planId ? <option value={listId}>{t("planOther")}</option> : null}
+					{clients.map((c) => (
+						<option key={c.id} value={clientSteerId(c.id)}>
+							{t("planClient", { name: c.name })}
+						</option>
+					))}
+					{listId && isPlanSteer(listId) && listId !== planId && !clients.some((c) => clientSteerId(c.id) === listId) ? <option value={listId}>{t("planOther")}</option> : null}
 					{lists.map((l) => (
 						<option key={l.id} value={l.id}>
 							{l.name}

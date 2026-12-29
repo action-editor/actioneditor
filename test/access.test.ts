@@ -147,7 +147,7 @@ const P = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 	assert.throws(() => billingInput("yearly"), AccessInputError);
 }
 
-// Checkout: an access product sells as a catalog entry; card sells both kinds, PayPal one-time only, USDC neither.
+// Checkout: an access product sells as a catalog entry; card and PayPal sell both kinds, USDC neither.
 {
 	const once = catalogEntryForProduct({ id: P, name: "Everything", amount: "97.00", billing: "one_time" });
 	assert.deepEqual(once, { productId: `access_${P}`, key: "ACCESS", name: "Everything", amount: "97.00", currency: "USD", kind: "one_time" });
@@ -156,7 +156,7 @@ const P = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 	assert.equal(stripePaymentMethod.sells(once), "one_time");
 	assert.equal(stripePaymentMethod.sells(monthly), "subscription");
 	assert.equal(paypalPaymentMethod.sells(once), "one_time");
-	assert.equal(paypalPaymentMethod.sells(monthly), null);
+	assert.equal(paypalPaymentMethod.sells(monthly), "subscription");
 	assert.equal(agentCashPaymentMethod.sells(once), null);
 	assert.equal(planKeyForProduct(`access_${P}`), "ACCESS");
 }
@@ -200,6 +200,7 @@ const P = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 		"app/api/payments/methods/route.ts",
 		"integrations/stripe/routes/checkout-create.ts",
 		"integrations/paypal/routes/orders-create.ts",
+		"integrations/paypal/routes/subscriptions-create.ts",
 		// The capture route's checks live in orders.ts (test/paypal-paid-checks.test.ts).
 		"integrations/paypal/orders.ts",
 	]) {

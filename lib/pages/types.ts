@@ -6,6 +6,8 @@
  * nothing here reaches the database or Node.
  */
 
+import type { SharedPlan } from "@/lib/business/client-plan";
+
 /** A value a block's props can hold: plain JSON, so a page passes through a server function's loader data as it is. */
 export type PageJson = string | number | boolean | null | PageJson[] | { [key: string]: PageJson };
 
@@ -47,6 +49,8 @@ export type BlockField =
 	| { key: string; label: string; kind: "phone"; help?: string }
 	/** A link to one of the services an embed block takes (lib/pages/embeds.ts). */
 	| { key: string; label: string; kind: "embed"; help?: string }
+	/** A number within limits (a calculator's starting values). */
+	| { key: string; label: string; kind: "number"; min: number; max: number; step?: number; help?: string }
 	/** A list of short lines (a feature's points). */
 	| { key: string; label: string; kind: "lines"; max: number; maxItems: number; help?: string }
 	/** A list of items, each with its own fields (FAQ questions, cards). */
@@ -106,6 +110,8 @@ export interface AppViewLabels {
 
 /** What a block's view is given besides its own props. */
 export interface BlockViewContext {
+	/** On a client's plan (/plan/<token>), and in the editor of its layout: the plan the client plan blocks show. Missing elsewhere: they show nothing. */
+	clientPlan?: SharedPlan;
 	/** Where "Sign up" goes (lib/editor/session.ts guestSignInHref). */
 	signUpHref: string;
 	/** Where a feature card that shows the MCP address points AI clients. */

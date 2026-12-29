@@ -126,7 +126,7 @@ function fakeDb(tables: Record<string, Row[]>) {
 			maybeSingle: async () => ({ data: readable(table) ? (matching()[0] ?? null) : null, error: null }),
 			// biome-ignore lint/suspicious/noThenProperty: a thenable stands in for the query builder.
 			then: (resolve: (v: unknown) => unknown) => {
-				const hit = table.startsWith("payment_") ? matching() : [];
+				const hit = table.startsWith("payment_") || (pendingUpdate && table === "access_products") ? matching() : [];
 				if (pendingUpdate) for (const r of hit) Object.assign(r, pendingUpdate);
 				return Promise.resolve({ data: hit, error: null }).then(resolve);
 			},
@@ -542,5 +542,39 @@ test("a pending row with no price of ours (stored before the check existed) neve
 		await applyPayPalEvent(db, event("BILLING.SUBSCRIPTION.ACTIVATED", paypal.objects[SUB]));
 		assert.equal(tables.payment_subscriptions[0].status, "pending");
 		assert.equal(refusals(tables).length, 1);
+	});
+});
+
+test("a site owner's monthly product gets a PayPal plan at its first sale, kept until it is renamed", async () => {
+	const { paypalPlanForAccessProduct } = await import("../integrations/paypal/access-plans");
+	const { paypalPaymentMethod } = await import("../integrations/paypal/method");
+	const entry = { ...ENTRY, name: "Posting", amount: "500.00", kind: "subscription" } as const;
+	assert.equal(paypalPaymentMethod.sells(entry), "subscription");
+	const tables = newTables();
+	const row = () => tables.access_products[0];
+	const db = fakeDb(tables);
+	await withPayPal(async () => {
+		const inner = globalThis.fetch;
+		const made: { path: string; body: Row; request: string | null }[] = [];
+		globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+			const { pathname } = new URL(String(url));
+			if (init?.method !== "POST" || pathname === "/v1/oauth2/token") return inner(url as string, init);
+			made.push({ path: pathname, body: JSON.parse(String(init.body)) as Row, request: new Headers(init.headers).get("PayPal-Request-Id") });
+			return new Response(JSON.stringify({ id: pathname.endsWith("plans") ? `P-${made.length}` : `PROD-${made.length}` }), { status: 201 });
+		}) as typeof fetch;
+		assert.equal(await paypalPlanForAccessProduct(db, entry), "P-2");
+		assert.deepEqual(made.map((m) => m.path), ["/v1/catalogs/products", "/v1/billing/plans"]);
+		assert.equal(made[1].body.product_id, "PROD-1");
+		assert.deepEqual((made[1].body.billing_cycles as Row[]).map((c) => (c.pricing_scheme as Row).fixed_price), [{ value: "500.00", currency_code: "USD" }]);
+		assert.ok(made[0].request && made[1].request && made[0].request !== made[1].request);
+		assert.deepEqual(row().paypal_plan, { env: "sandbox", id: "P-2", name: "Posting" });
+		// A new price is sent with each subscription; the plan stays.
+		assert.equal(await paypalPlanForAccessProduct(db, { ...entry, amount: "600.00" }), "P-2");
+		assert.equal(made.length, 2);
+		assert.equal(await paypalPlanForAccessProduct(db, { ...entry, name: "Posting on your accounts" }), "P-4");
+		// A plan of PayPal's test site is never used on the live one.
+		row().paypal_plan = { env: "live", id: "P-LIVE", name: "Posting" };
+		assert.equal(await paypalPlanForAccessProduct(db, entry), "P-6");
+		await assert.rejects(paypalPlanForAccessProduct(db, ENTRY));
 	});
 });

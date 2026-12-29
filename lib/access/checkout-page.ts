@@ -6,6 +6,7 @@
  * proxy.ts keeps). Server only.
  */
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { guestCheckoutEmail } from "@/lib/payments/guest-checkout";
 import { methodsForEntry } from "@/lib/payments/methods";
 import { applyStoredSettings } from "@/lib/settings/store";
@@ -30,9 +31,9 @@ import {
  * Each product's link name, by id. Read apart from PRODUCT_COLS so the access
  * pages keep working on a database not updated yet: there, no product has one.
  */
-export async function productLinkNames(): Promise<Map<string, string>> {
+export async function productLinkNames(db: SupabaseClient = getServiceSupabase()): Promise<Map<string, string>> {
 	const out = new Map<string, string>();
-	const { data, error } = await getServiceSupabase().from("access_products").select("id, link_name").not("link_name", "is", null);
+	const { data, error } = await db.from("access_products").select("id, link_name").not("link_name", "is", null);
 	if (error) return out;
 	for (const r of (data ?? []) as Array<{ id: string; link_name: string }>) out.set(String(r.id).toLowerCase(), r.link_name);
 	return out;

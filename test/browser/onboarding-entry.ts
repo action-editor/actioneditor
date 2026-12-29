@@ -7,8 +7,12 @@ import GuestWelcome from "../../components/guest-editor/guest-welcome";
 import messages from "../../lib/i18n/messages/en";
 import { GoalsSetting } from "../../packages/actioneditor-editor/editor/GoalsPicker";
 import { SocialAccountsPanel } from "../../packages/actioneditor-editor/editor/SocialAccountsPanel";
+import { SharedPlanPage } from "../../components/shared-plan-page";
+import type { PageBlock } from "../../lib/pages/types";
 import { loadPlan } from "../../lib/business/client";
+import type { SharedPlan } from "../../lib/business/client-plan";
 import type { PlanState } from "../../lib/business/plan";
+import { ClientsTab } from "../../packages/actioneditor-editor/editor/ClientsTab";
 import { ContentPlanTab } from "../../packages/actioneditor-editor/editor/ContentPlanTab";
 import { IndustryTab } from "../../packages/actioneditor-editor/editor/IndustryTab";
 import { SiteAiSection } from "../../src/screens/admin-site-ai";
@@ -87,8 +91,19 @@ function PlanPage(): React.ReactElement | null {
 	return state && React.createElement(React.Fragment, null, React.createElement(ContentPlanTab, { state, onState: setState, onFollow: follow, onStart: setRequest, onIndustry: () => setRequest("industry") }), React.createElement("output", null, request));
 }
 
-/** Research's My industry or Content Ideas, or /admin's Site AI. */
-function mountPage(theme: "light" | "dark", page: "industry" | "plan" | "site-ai"): void {
+/** A client's plan, as whoever has its link sees it. */
+function mountShared(theme: "light" | "dark", data: SharedPlan, blocks: PageBlock[] | null = null): void {
+	const layout = { title: "", description: "", image: "", header: null, footer: null, links: { openHref: null, mcpUrl: "/api/mcp" }, draft: false, blocks };
+	document.documentElement.lang = "en";
+	document.documentElement.classList.add(theme);
+	document.documentElement.style.colorScheme = theme;
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	createRoot(host).render(React.createElement(IntlProvider, { locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>, React.createElement(SharedPlanPage, { data, layout })));
+}
+
+/** Research's My industry, Content Ideas or Clients, or /admin's Site AI. */
+function mountPage(theme: "light" | "dark", page: "industry" | "plan" | "clients" | "site-ai"): void {
 	document.documentElement.lang = "en";
 	document.documentElement.classList.add(theme);
 	document.documentElement.style.colorScheme = theme;
@@ -99,14 +114,14 @@ function mountPage(theme: "light" | "dark", page: "industry" | "plan" | "site-ai
 		React.createElement(
 			IntlProvider,
 			{ locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>,
-			page === "industry" ? React.createElement(IndustryTab, { onFollow: follow }) : page === "plan" ? React.createElement(PlanPage) : React.createElement(SiteAiSection),
+			page === "industry" ? React.createElement(IndustryTab, { onFollow: follow }) : page === "plan" ? React.createElement(PlanPage) : page === "clients" ? React.createElement(ClientsTab) : React.createElement(SiteAiSection),
 		),
 	);
 }
 
 declare global {
 	interface Window {
-		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome; mountAccounts: typeof mountAccounts; mountPage: typeof mountPage };
+		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome; mountAccounts: typeof mountAccounts; mountPage: typeof mountPage; mountShared: typeof mountShared };
 	}
 }
-window.__onboarding = { mount, mountWelcome, mountAccounts, mountPage };
+window.__onboarding = { mount, mountWelcome, mountAccounts, mountPage, mountShared };

@@ -23,6 +23,8 @@ interface AdminProduct {
 	billing: "one_time" | "monthly";
 	unlocks: string[];
 	on_sale: boolean;
+	/** Shown at the foot of a client's plan (Research → Clients). */
+	on_client_plans: boolean;
 	holders: number;
 	sold: number;
 	/** Cloud credits each purchase adds (a credit pack); 0 otherwise. */
@@ -264,8 +266,8 @@ function ProductEditor({
 	const [credits, setCredits] = useState(String(product.cloud_credits ?? 0));
 	const [storage, setStorage] = useState(String(product.store_dollars ?? 0));
 	const [siteStorage, setSiteStorage] = useState(String(product.store_site_dollars ?? 0));
-	// A product that adds credits or search storage may unlock nothing.
-	const adds = product.cloud_credits > 0 || product.store_dollars + product.store_site_dollars > 0;
+	// A product that adds credits or search storage, or is sold with client plans, may unlock nothing.
+	const adds = product.on_client_plans || product.cloud_credits > 0 || product.store_dollars + product.store_site_dollars > 0;
 	const base = useId();
 	// Ticks show at once and save in order, each with the whole list, so quick ticks never undo one another.
 	const [unlocks, setUnlocks] = useState(product.unlocks);
@@ -454,6 +456,10 @@ function ProductEditor({
 				<label className="flex items-center gap-2 text-2">
 					<input type="checkbox" checked={product.on_sale} onChange={(e) => void onSave({ on_sale: e.target.checked })} />
 					On sale
+				</label>
+				<label className="flex items-center gap-2 text-2">
+					<input type="checkbox" checked={product.on_client_plans} onChange={(e) => void onSave({ on_client_plans: e.target.checked })} />
+					Show on client plans
 				</label>
 				<span className="flex-1" />
 				{product.sold === 0 ? <DeleteButton what="this product" onDelete={onDelete} /> : null}

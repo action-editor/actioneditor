@@ -10,6 +10,7 @@ import { GUEST_LANDING_CSS } from "@/components/guest-editor/guest-landing-css";
 import { guestSignInHref } from "@/lib/editor/session";
 import type { BlockViewContext, PageBlock } from "@/lib/pages/types";
 import { BlockView } from "./block-views";
+import { PLAN_BLOCKS_CSS } from "./plan-blocks-css";
 
 /** Rules only site pages use, under the same `.ael-c` as the homepage's. */
 export const SITE_CSS = `
@@ -22,7 +23,7 @@ html[data-guest-landing="closed"] .ael-site .ael-c{display:block}
 @media (max-width:900px){
 .ael-site .ael-c .ael-title{padding:28px 20px 32px}
 }
-`;
+${PLAN_BLOCKS_CSS}`;
 
 /**
  * One of the owner's pages, or the homepage when it has no live editor
@@ -40,6 +41,8 @@ export function SitePage({
 	draft = false,
 	openHref = "/",
 	mcpUrl = "/api/mcp",
+	clientPlan,
+	notice,
 }: {
 	/** "/press"; missing in the editor's preview. */
 	path?: string;
@@ -51,17 +54,21 @@ export function SitePage({
 	draft?: boolean;
 	openHref?: string | null;
 	mcpUrl?: string;
+	/** On a client's plan, and in the preview of its layout. */
+	clientPlan?: BlockViewContext["clientPlan"];
+	/** A line above the page, for whoever may see it before others. */
+	notice?: string;
 }) {
 	const t = useTranslations("publicPages.sitePage");
 	const signUpHref = guestSignInHref();
-	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path };
+	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path, clientPlan };
 	// A hero's headline is the page's h1; without one, the page's title is.
 	const hasHero = blocks.some((b) => b.type === "hero");
 	return (
 		<>
 			{/* biome-ignore lint/security/noDangerouslySetInnerHtml: constant stylesheets; as text React would escape their quotes */}
 			<style dangerouslySetInnerHTML={{ __html: GUEST_LANDING_CSS + SITE_CSS }} />
-			<div className="ael ael-site">
+			<div className={clientPlan ? "ael ael-site ael-for-client" : "ael ael-site"}>
 				{header ? (
 					<div className="ael-c">
 						<BlockView block={header} context={context} />
@@ -70,6 +77,11 @@ export function SitePage({
 				<main>
 					<div className="ael-c ael-rest">
 						{draft ? <p className="ael-draft">{t("draft")}</p> : null}
+						{notice ? (
+							<p role="status" className="ael-draft">
+								{notice}
+							</p>
+						) : null}
 						{hasHero ? null : (
 							<div className="ael-title">
 								<h1>{title}</h1>

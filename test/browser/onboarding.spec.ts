@@ -10,6 +10,7 @@ import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, type SpecBundle, specBundle
 
 let bundle: SpecBundle;
 let css: string;
+let marketing: string;
 
 test.beforeAll(async () => {
 	const result = await build({
@@ -34,6 +35,8 @@ test.beforeAll(async () => {
 	const tailwind = require("@tailwindcss/postcss");
 	const from = path.join(import.meta.dirname, "..", "..", "app", "globals.css");
 	css = (await postcss([(tailwind.default ?? tailwind)()]).process(await readFile(from, "utf8"), { from })).css;
+	// Its first line asks Google for the font.
+	marketing = (await readFile(path.join(import.meta.dirname, "..", "..", "app", "theme", "marketing.css"), "utf8")).replace(/^@import.*$/m, "");
 });
 
 interface Site {
@@ -660,6 +663,177 @@ test("a plan still being written elsewhere is waited for, and one with no indust
 	await page.getByRole("button", { name: "Go to My industry" }).click();
 	await expect(page.locator("output")).toHaveText("industry");
 });
+
+const REPORT = {
+	summary: PLAN.summary,
+	audience: PLAN.audience,
+	reviews: PLAN.reviews,
+	ideas: PLAN.ideas.slice(0, 2),
+	rules: PLAN.rules,
+	ownPosts: POSTS.own.posts,
+	marketPosts: [{ ...POSTS.own.posts[0], account: "nychomes", text: "What $2M buys in Queens", views: 812000, times: 9.6 }],
+};
+const CLIENT = { id: "00000000-0000-4000-8000-0000000000aa", name: "Jane Homes", website: "https://homes.com", accounts: [{ platform: "instagram", handle: "janehomes", profileUrl: "https://www.instagram.com/janehomes" }], industry: "real-estate", area: "world", place: "", report: null as unknown, madeAt: null as string | null, running: false, shared: false, path: "/plan/0123456789abcdef0123456789abcdef" };
+
+for (const theme of ["light", "dark"] as const) {
+	test(`a client is added, its plan made in three steps, and its link turned on, on a phone and past axe (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		await business(page);
+		const state = { clients: [] as Array<typeof CLIENT>, industries: [{ id: "real-estate", label: "Real estate" }], hasClaude: true, hasApify: true };
+		const sent: Array<{ method: string; body: Record<string, unknown> }> = [];
+		const steps: unknown[] = [];
+		let key = false;
+		await page.route(`${HARNESS_ORIGIN}/api/research/clients`, (route) => {
+			const method = route.request().method();
+			if (method !== "GET") {
+				const body = route.request().postDataJSON() as Record<string, unknown>;
+				sent.push({ method, body });
+				if (method === "POST" && body.industry === "") return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ problem: "industry" }) });
+				if (method === "POST") state.clients = [{ ...CLIENT }];
+				if (method === "PATCH") Object.assign(state.clients[0], body);
+				if (method === "DELETE") state.clients = [];
+			}
+			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) });
+		});
+		await page.route(`${HARNESS_ORIGIN}/api/research/clients/run`, (route) => {
+			const { step } = route.request().postDataJSON() as { step: string };
+			steps.push(step);
+			if (!key) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Add your Claude key.", key: true }) });
+			if (step === "accounts") return route.fulfill({ status: 502, contentType: "application/json", body: "{}" });
+			if (step === "plan") Object.assign(state.clients[0], { report: REPORT, madeAt: "2026-12-28T10:00:00Z" });
+			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...state, failed: step === "posts" ? ["nychomes"] : [] }) });
+		});
+		await page.addStyleTag({ content: css });
+		await addSpecBundle(page, bundle);
+		await page.evaluate((t) => window.__onboarding.mountPage(t, "clients"), theme);
+
+		await page.getByRole("button", { name: "Add a client" }).click();
+		await page.getByLabel("Business name").fill("Jane Homes");
+		await page.getByLabel("Website").fill("homes.com");
+		await page.getByLabel("Social profiles").fill("https://www.instagram.com/janehomes\n");
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(page.getByRole("alert")).toHaveText("Pick an industry from the list.");
+		await page.getByRole("combobox", { name: "Industry" }).fill("real");
+		await page.getByRole("option", { name: "Real estate" }).click();
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/client-form-${theme}.png`, fullPage: true });
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		const make = page.getByRole("button", { name: "Make plan: Jane Homes" });
+		await expect(make).toBeVisible();
+		expect(sent.at(-1)?.body).toEqual({ name: "Jane Homes", website: "homes.com", accounts: ["https://www.instagram.com/janehomes"], industry: "real-estate", area: "world" });
+
+		// A key that does not work stops it; a lookup that fails does not.
+		await make.click();
+		await expect(page.getByRole("alert")).toHaveText("Your key could not be used: Add your Claude key.");
+		expect(steps).toEqual(["accounts"]);
+		key = true;
+		await make.click();
+		await expect(page.getByText("No new top accounts were looked up. Not read: nychomes.")).toBeVisible();
+		expect(steps).toEqual(["accounts", "accounts", "posts", "plan"]);
+		await expect(page.getByRole("link", { name: "See the page" })).toHaveAttribute("href", CLIENT.path);
+		await expect(page.getByLabel("Link to the plan for Jane Homes")).toHaveCount(0);
+		await page.getByLabel("Anyone with the link can see it").click();
+		await expect(page.getByLabel("Link to the plan for Jane Homes")).toHaveValue(HARNESS_ORIGIN + CLIENT.path);
+		expect(sent.at(-1)).toEqual({ method: "PATCH", body: { id: CLIENT.id, shared: true } });
+		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+		expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/clients-${theme}.png`, fullPage: true });
+
+		await page.getByRole("button", { name: "Remove: Jane Homes" }).click();
+		expect(sent.at(-1)?.method).toBe("PATCH");
+		await page.getByRole("button", { name: "Yes, remove" }).click();
+		await expect(make).toHaveCount(0);
+		await expect(page.locator("[data-client]")).toHaveCount(0);
+	});
+
+	test(`a post that is gone or whose player is blocked is a link, one that plays stays a player (${theme})`, async ({ page }) => {
+		await gotoHarness(page);
+		await addSpecBundle(page, bundle);
+		const html = (script: string) => ({ contentType: "text/html", body: `<script>${script}</script>` });
+		const answer = (say: string) => html(`addEventListener("message", () => parent.postMessage(${JSON.stringify(say)}, "*"))`);
+		await page.route("https://www.youtube-nocookie.com/**", (r) => {
+			const url = r.request().url();
+			return r.fulfill(url.includes("goneVideo01") ? answer('{"event":"onError","info":150}') : url.includes("goodVideo01") ? answer('{"event":"onReady"}') : html(""));
+		});
+		await page.route("https://www.tiktok.com/**", (r) => r.fulfill(html('parent.postMessage({ type: "onPlayerError", value: { errorType: "INVALID_VIDEO" } }, "*")')));
+		const post = (text: string, platform: string, url: string) => ({ ...REPORT.marketPosts[0], text, platform, url });
+		const marketPosts = [
+			post("Gone video", "youtube", "https://www.youtube.com/watch?v=goneVideo01"),
+			post("Good video", "youtube", "https://www.youtube.com/watch?v=goodVideo01"),
+			post("Blocked video", "youtube", "https://www.youtube.com/watch?v=mute_Video1"),
+			post("Gone clip", "tiktok", "https://www.tiktok.com/@a/video/6718335390845095999"),
+		];
+		const data = { shared: true, name: CLIENT.name, website: "", accounts: [], madeAt: "2026-12-28T10:00:00Z", report: { ...REPORT, ownPosts: [], marketPosts }, packages: [] };
+		await page.evaluate(([t, d]) => window.__onboarding.mountShared(t, d as never), [theme, data] as const);
+		await expect(page.getByRole("link", { name: "Gone clip" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Gone video" })).toHaveAttribute("href", "https://www.youtube.com/watch?v=goneVideo01");
+		await page.locator('iframe[title="Blocked video"]').scrollIntoViewIfNeeded();
+		await expect(page.getByRole("link", { name: "Blocked video" })).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('iframe[title="Good video"]')).toBeVisible();
+	});
+
+	test(`a shared plan shows the posts, the ideas with how the app helps, and what is sold, past axe (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		await page.addStyleTag({ content: css });
+		await page.addStyleTag({ content: marketing });
+		await addSpecBundle(page, bundle);
+		const pack = (name: string, amount: string, summary: string) => ({ name, amount, summary, currency: "USD", monthly: true, path: `/buy/${amount}` });
+		const packages = [
+			pack("Posting", "500", "We post for you on your main accounts."),
+			pack("Posting and fan pages", "1000", "Posting on your main accounts, and clips of your own content on up to 5 fan pages on each of up to 5 platforms."),
+			pack("Posting, fan pages and ads", "2000", "Everything in Posting, fan pages that we run, and management of up to $3,000 a month in ads. The ad budget is paid separately."),
+		];
+		const watch = [{ platform: "instagram", name: "NYC Homes", profileUrl: "https://www.instagram.com/nychomes", style: "Price first", lastPostOn: "2026-12-20", why: "Openings." }];
+		const data = { shared: false, name: CLIENT.name, website: CLIENT.website, accounts: CLIENT.accounts, madeAt: "2026-12-28T10:00:00Z", report: { ...REPORT, watch }, packages };
+		// The starter: no page saved, so the site's own products and nobody's sales copy.
+		await page.evaluate(([t, d]) => window.__onboarding.mountShared(t, d as never), [theme, data] as const);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Content plan for Jane Homes");
+		await expect(page.getByText("Only you can see this page.")).toBeVisible();
+		await expect(page.getByText("9.6× this account's usual")).toBeVisible();
+		await expect(page.getByText("Action Editor writes the captions from what you say")).toHaveCount(2);
+		await expect(page.getByRole("link", { name: "Sign up: Posting", exact: true })).toHaveAttribute("href", "/buy/500");
+		await expect(page.getByText("$1,000")).toBeVisible();
+		await expect(page.getByRole("link", { name: "NYC Homes" })).toBeVisible();
+		await expect(page.getByText("No profile was given for: Facebook, TikTok, YouTube, LinkedIn.")).toBeVisible();
+		// Pages that Claude could not read are not shown as reviewed.
+		await expect(page.getByText("tiktok.com/@janehomes")).toHaveCount(0);
+
+		// The owner's own page: their words with the client's name, their packages at the product's price, and the calculator.
+		await page.evaluate(() => {
+			document.body.replaceChildren();
+		});
+		const blocks = [
+			{ id: "a", type: "hero", props: { headline: "What {name} should post" } },
+			{ id: "b", type: "estimator", props: { title: "What it could bring in", nowPosts: 3, nowAccounts: 1, choices: [{ name: "Posting", posts: 3, accounts: 4, pages: 0, ads: 0 }, { name: "Fan pages", posts: 3, accounts: 4, pages: 20, ads: 2000 }], views: 1000, newViews: 100, cpm: 20, click: 1, lead: 10, sale: 10, value: 0, currency: "USD" } },
+			{ id: "c", type: "packages", props: { title: "Plans", items: [{ name: "Posting plan", badge: "Start here", price: "$1", period: "a month", line: "We post.", points: ["Captions", "Scheduling"], note: "", button: "Start", link: "/buy/500" }] } },
+		];
+		await page.evaluate(([t, d, b]) => window.__onboarding.mountShared(t, d as never, b as never), [theme, data, blocks] as const);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("What Jane Homes should post");
+		await expect(page.getByText("$500")).toBeVisible();
+		await expect(page.getByText("$1", { exact: true })).toHaveCount(0);
+		await expect(page.getByRole("link", { name: "Start: Posting plan" })).toHaveAttribute("href", "/buy/500");
+		await page.getByText("Change the assumptions").click();
+		await page.getByLabel("Views of a post on an account you have").fill("1000");
+		const views = page.getByRole("row", { name: /^Views/ }).getByRole("cell");
+		await expect(views).toHaveText(["13,000", "16,900"]);
+		await expect(page.getByLabel("Ads a month")).toHaveValue("0");
+		await page.getByLabel("Fan pages", { exact: true }).first().check();
+		// 13 posts a month: the account they have at 1,000, 3 new ones and 20 pages at 100, and $2,000 of ads at $20 for 1,000.
+		await expect(views).toHaveText(["13,000", "142,900"]);
+		await page.getByRole("slider", { name: "Ads a month" }).fill("0");
+		await expect(views).toHaveText(["13,000", "42,900"]);
+		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+		expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+		if (process.env.SHOTS) {
+			await page.screenshot({ path: `${process.env.SHOTS}/shared-${theme}.png`, fullPage: true });
+			await page.setViewportSize({ width: 1100, height: 900 });
+			await page.screenshot({ path: `${process.env.SHOTS}/shared-wide-${theme}.png`, fullPage: true });
+		}
+	});
+}
 
 test("the owner saves a key that is not shown again, and switches a use on", async ({ page }) => {
 	await gotoHarness(page);
