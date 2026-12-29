@@ -11,6 +11,8 @@ import {
 } from "@/lib/pipeline/access";
 import { canQueueSchedule, GHL_SCHEDULE_BUFFER_MS } from "@/lib/ghl/schedule-decisions";
 import { postPipelineQueueItem, PipelinePostError } from "@/lib/pipeline/post";
+import { IN_REVIEW_MESSAGE, wasApproved } from "@/lib/pipeline/approval";
+import { autoPostSettings } from "@/lib/pipeline/agent/harvest";
 import { clipHasGoneOut, GONE_OUT_MESSAGE } from "@/lib/posting/receipts";
 import { readPostingSchedule } from "@/lib/posting/schedule";
 import { loadRulesForQueueItem } from "@/lib/clip/copy-context-db";
@@ -23,6 +25,7 @@ import { normalizeTagList } from "@/lib/social/copy-text";
 import { isQueueItemPaused, queuePauseOf, withoutQueuePause } from "@/lib/pipeline/queue-pause";
 import { footageGapsFromSocialMeta, footageGapWarning } from "@/lib/render/gate";
 import { QC_QUICK_ARG } from "@/lib/render/qc";
+import { requireApproval, USER_APPROVED } from "../approval";
 import { dispatchBrowserJob, type RunningJobHandle } from "../relay";
 import {
 	type JsonSchemaNode,
@@ -31,6 +34,7 @@ import {
 	McpToolError,
 	NEXT_STEP_SCHEMA,
 	RUNNING_JOB_SCHEMA,
+	optBool,
 	optString,
 	reqString,
 } from "../types";
@@ -214,11 +218,12 @@ async function resolveRowActor(
  * Approve a clip as it stands. Where the pipeline posts by itself, Auto post works on the same clip in the same
  * seconds, so the write holds only for the status that was read. Null: the clip has moved on since.
  */
-async function approveAsRead(ctx: McpToolContext, id: string, accountIds: string[] | undefined) {
+async function approveAsRead(ctx: McpToolContext, id: string, accountIds: string[] | undefined, userApproved: boolean | undefined) {
 	const { effectiveUserId, row } = await resolveRowActor(ctx, id, "editor");
 	if (await clipHasGoneOut(ctx.supabase, { ...row, ...(accountIds ? { selected_account_ids: accountIds } : {}), id, user_id: effectiveUserId })) {
 		throw new McpToolError(GONE_OUT_MESSAGE, 409);
 	}
+	await requireApproval(ctx, row, { userApproved, accountIds });
 
 	const update: Record<string, unknown> = {
 		status: "approved",
@@ -327,7 +332,7 @@ export const queueTools: ToolDef[] = [
 	{
 		name: "queue_approve",
 		description:
-			"PUBLISH WORKFLOW step 6: Approve a clip in the review queue after generate_social_meta. Pass id (queueItemId). Assign the target social accounts via accountIds (user_social_connections ids from social_accounts_list) — without accounts the clip can't publish. Returns { item, nextStep }; nextStep defaults to queue_auto_schedule (next open slot) and lists alternatives queue_schedule (specific time) and queue_post_now (immediate), plus an askUser prompt for the desired time. Read action-editor://skills/publish-workflow.",
+			"PUBLISH WORKFLOW step 6: Approve a clip in the review queue after generate_social_meta, once the user said yes to it (userApproved). Pass id (queueItemId). Assign the target social accounts via accountIds (user_social_connections ids from social_accounts_list) — without accounts the clip can't publish. Returns { item, nextStep }; nextStep defaults to queue_auto_schedule (next open slot) and lists alternatives queue_schedule (specific time) and queue_post_now (immediate), plus an askUser prompt for the desired time. Read action-editor://skills/publish-workflow.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -338,6 +343,7 @@ export const queueTools: ToolDef[] = [
 					items: { type: "string" },
 					description: "user_social_connections ids to post to",
 				},
+				userApproved: USER_APPROVED,
 			},
 			required: ["id"],
 		},
@@ -366,7 +372,8 @@ export const queueTools: ToolDef[] = [
 			const accountIds = Array.isArray(args.accountIds)
 				? (args.accountIds as unknown[]).map((a) => String(a))
 				: undefined;
-			const data = (await approveAsRead(ctx, id, accountIds)) ?? (await approveAsRead(ctx, id, accountIds));
+			const userApproved = optBool(args, "userApproved");
+			const data = (await approveAsRead(ctx, id, accountIds, userApproved)) ?? (await approveAsRead(ctx, id, accountIds, userApproved));
 			if (!data) throw new McpToolError("This clip is being changed right now. Look at it with queue_list, and approve it if it still needs it.", 409);
 			// It has its time: there is no next step.
 			if (data.status === "scheduled") return { item: data };
@@ -380,12 +387,7 @@ export const queueTools: ToolDef[] = [
 					.select("generation_settings")
 					.eq("id", pipelineId)
 					.maybeSingle();
-				const settings = pipe?.generation_settings as
-					| { agent?: { publish?: string; posting?: { publish?: string } } }
-					| null;
-				const publish =
-					settings?.agent?.posting?.publish ?? settings?.agent?.publish;
-				leaveInReview = publish !== "post_now" && publish !== "next_slot" && publish !== "scheduled_for";
+				leaveInReview = !autoPostSettings(pipe?.generation_settings).on;
 			}
 			return {
 				item: data,
@@ -397,7 +399,7 @@ export const queueTools: ToolDef[] = [
 	{
 		name: "queue_schedule",
 		description:
-			'Schedule a clip for a SPECIFIC date/time and sync it to the GHL Social Planner. The clip must already be reviewing, approved, scheduled, or failed — pending, trimming, posting, and posted are rejected. `scheduledFor` must be ISO 8601 WITH a timezone (e.g. "2026-07-15T14:30:00Z" or "2026-07-15T10:30:00-04:00"); naive/local times and times within 5 minutes are rejected — convert the user\'s local time to a UTC "Z" or ±HH:MM offset, or use queue_post_now. Use queue_auto_schedule to auto-fill the next open slot. Optionally set `accountIds` (from social_accounts_list) — if the clip has no social accounts assigned, it is saved as scheduled but won\'t sync/post anywhere (see `warning`). Requires editor access.',
+			'Schedule a clip for a SPECIFIC date/time and sync it to the GHL Social Planner. Takes a clip that is approved, scheduled or failed, or one in review that the user said yes to (userApproved) — pending, trimming, posting, and posted are rejected. `scheduledFor` must be ISO 8601 WITH a timezone (e.g. "2026-07-15T14:30:00Z" or "2026-07-15T10:30:00-04:00"); naive/local times and times within 5 minutes are rejected — convert the user\'s local time to a UTC "Z" or ±HH:MM offset, or use queue_post_now. Use queue_auto_schedule to auto-fill the next open slot. Optionally set `accountIds` (from social_accounts_list) — if the clip has no social accounts assigned, it is saved as scheduled but won\'t sync/post anywhere (see `warning`). Requires editor access.',
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -414,6 +416,7 @@ export const queueTools: ToolDef[] = [
 					description:
 						"user_social_connections ids to post to (from social_accounts_list). Overrides any accounts set at approve time.",
 				},
+				userApproved: USER_APPROVED,
 			},
 			required: ["id", "scheduledFor"],
 		},
@@ -449,6 +452,7 @@ export const queueTools: ToolDef[] = [
 			if (await clipHasGoneOut(ctx.supabase, { ...row, ...(accountIds ? { selected_account_ids: accountIds } : {}), id, user_id: effectiveUserId })) {
 				throw new McpToolError(GONE_OUT_MESSAGE, 409);
 			}
+			await requireApproval(ctx, row, { userApproved: optBool(args, "userApproved"), accountIds });
 
 			const update: Record<string, unknown> = {
 				status: "scheduled",
@@ -1059,7 +1063,7 @@ export const queueTools: ToolDef[] = [
 	{
 		name: "queue_reorder",
 		description:
-			"Reorder queue items (drag-and-drop). Recomputes scheduled_for from posting rules and the new order; items held for admin review are skipped. Requires editor access.",
+			"Reorder queue items (drag-and-drop). Recomputes scheduled_for from posting rules and the new order; paused items are skipped, and items still in review get no time. Requires editor access.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -1103,16 +1107,17 @@ export const queueTools: ToolDef[] = [
 				ghlSynced: boolean;
 				error?: string;
 			}> = [];
-			// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts), and one that went out has had its time.
+			// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts), one that went out has had its time,
+			// and one in review gets none before it is approved.
 			const { data: pauseRows } = await ctx.supabase
 				.from("pipeline_queue")
-				.select("id, status, scheduled_for, social_meta, trimmed_video_url, selected_account_ids")
+				.select("id, status, scheduled_for, social_meta, trimmed_video_url, selected_account_ids, post_result")
 				.in("id", requestedIds);
 			for (const r of pauseRows ?? []) {
 				if (isQueueItemPaused(r)) heldSet.add(r.id as string);
 				else if (await clipHasGoneOut(ctx.supabase, { ...r, id: r.id as string, user_id: actor.effectiveUserId })) {
 					results.push({ id: r.id as string, scheduledFor: null, ghlSynced: false, error: GONE_OUT_MESSAGE });
-				}
+				} else if (!wasApproved(r)) results.push({ id: r.id as string, scheduledFor: null, ghlSynced: false, error: IN_REVIEW_MESSAGE });
 			}
 			const orderedIds = requestedIds.filter((id) => !heldSet.has(id) && !results.some((r) => r.id === id));
 			if (orderedIds.length === 0) {

@@ -10,6 +10,7 @@ import { getEditorHost } from "@/packages/editor-host";
 import { matchPluginTools, type PluginToolMatch } from "../desktop/plugin-tool-match";
 import { activePluginToolDescriptors, activePluginTools, looksLikePluginTool, pluginToolLines, toolLabelForChat } from "../desktop/plugin-tools";
 import { isClaudeArtifact } from "../llm/backends/claude-plan-backend";
+import { saysNotApproved } from "../pipeline/approval";
 import { ARTIFACT_EXTRA_TOOLS, ARTIFACT_MAX_STEPS, artifactLeavesOut, BROWSER_MODEL_MAX_STEPS, tabDirector } from "./artifact-tools";
 import { LOOK_FIX_STEPS, LOOK_ROUNDS, type LookStep, lookAtResult, lookTimes } from "./look-check";
 import { type DirectorClipFile } from "./clip-sources";
@@ -187,6 +188,8 @@ export function buildDirectorContinuePrompt(toolLines: string[]): string {
 
 export interface ToolLoopOpts {
 	message: string;
+	/** The person's own words: the message can carry a file list too. */
+	request: string;
 	/** Tool notes from earlier turns. */
 	transcript: string;
 	slideDraft: Record<string, unknown> | null;
@@ -197,6 +200,22 @@ export interface ToolLoopOpts {
 	twoStep: boolean;
 	signal?: AbortSignal;
 	onStatus?: (text: string) => void;
+}
+
+/** Said when a clip in review was held back (lib/mcp/approval.ts). The turn ends on it: the person answers, not the model. */
+export const MAY_IT_GO_OUT = "That video is still in review, and nothing goes out before you approve it. You can look at it and its text under To review. May it go out?";
+
+/**
+ * The person's words are known in this chat, so a model's `userApproved` counts only when their message is
+ * about letting posts out, or answers MAY_IT_GO_OUT. A small model fills in every field it is shown, and a
+ * finished job's note is nobody's yes.
+ */
+function onlyThePersonApproves(args: Record<string, unknown>, request: string, transcript: string): Record<string, unknown> {
+	if (args.userApproved === undefined) return args;
+	const asked = saysNotApproved(transcript.trim().split("\n").at(-1) ?? "");
+	if (!/^\s*BACKGROUND JOB/.test(request) && (asked || /approv|post|publish|schedul/i.test(request))) return args;
+	const { userApproved: _guess, ...rest } = args;
+	return rest;
 }
 
 /** Do the asked work with MCP, one model turn at a time so the queue can switch users. */
@@ -275,10 +294,14 @@ export async function runToolLoop(opts: ToolLoopOpts): Promise<DirectorAgentTurn
 				lines.push(invented);
 				continue;
 			}
+			args = onlyThePersonApproves(args, opts.request, opts.transcript);
 			// A plugin's tool is named with its plugin, every time it runs.
 			opts.onStatus?.(`Running ${toolLabelForChat(tool)}…`);
 			const result = await runDirectorMcpTool(tool, args);
 			lines.push(result.detail);
+			if (!result.ok && saysNotApproved(result.summary)) {
+				return { reply: MAY_IT_GO_OUT, transcript: clipDirectorTranscript([transcript, ...lines].filter(Boolean).join("\n")), waiting: true, slideDraft };
+			}
 			if (!result.ok) lastProse = result.summary;
 			if (tool === "slide_plan" && result.ok) {
 				slideDraft = /"committed":true/.test(result.detail) ? null : { ...args, commit: false };
@@ -741,6 +764,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 	}
 	// A plugin's tool is named with its plugin, every time it runs.
 	opts.onStatus?.(`Running ${toolLabelForChat(tool)}…`);
+	args = onlyThePersonApproves(args, opts.request, opts.transcript);
 	const result = await runDirectorMcpTool(tool, args, tab ? { detailLimit: 4000 } : undefined);
 	const transcript = clipDirectorTranscript([opts.transcript, result.detail].filter(Boolean).join("\n"));
 	const backgroundJobs = backgroundJobsFromDetails([result.detail]);
@@ -753,7 +777,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 			slideDraft: null,
 		};
 	}
-	if (!tab) return { reply: result.summary, transcript, waiting: !result.ok, slideDraft: null };
+	if (!tab) return { reply: !result.ok && saysNotApproved(result.summary) ? MAY_IT_GO_OUT : result.summary, transcript, waiting: !result.ok, slideDraft: null };
 	// The tab Director goes on until the message is done, as the website's tool loop does.
 	const done = [artifactStepLine(tool, args, result)];
 	// What each step was given and answered, for the look at the result after the last one.

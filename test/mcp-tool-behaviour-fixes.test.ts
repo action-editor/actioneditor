@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assertAiContentInputsAccess } from "../lib/ai-content/access";
+import { ApprovalNeededError } from "../lib/mcp/approval";
 import { findReusableJob } from "../lib/mcp/idempotency";
 import { heldSessionsByUser, pendingCoverage } from "../lib/mcp/page-runner";
 import { guidedTools } from "../lib/mcp/tools/guided";
@@ -203,6 +204,41 @@ test("publish after:'now' keeps going when queue_post_now throws", async () => {
 		["post_failed", "posted"],
 	);
 	assert.equal(result.ok, false);
+});
+
+test("publish leaves a clip nobody approved in review, and with the user's yes it goes on with the text they saw", async () => {
+	const held = (a: Record<string, unknown>) => {
+		if (a.userApproved !== true && a.id !== "free") throw new ApprovalNeededError(String(a.id), "After videos is Leave in review");
+		return { item: { id: a.id, status: "approved" } };
+	};
+	const script = { queue_qc_render: () => ({ ok: true, verdict: { pass: true, issues: [] } }), queue_approve: held };
+	const { calls, result } = await runPublish({ queueItemIds: ["q1", "free", "q2"], accountIds: ["yt"], pipelineId: "p1" }, script);
+	const items = result.items as Array<{ queueItemId: string; status: string; why?: string; socialMeta?: unknown }>;
+	assert.deepEqual(items.map((i) => [i.queueItemId, i.status]), [["q1", "needs_approval"], ["free", "approved"], ["q2", "needs_approval"]]);
+	assert.deepEqual([items[0].why, Boolean(items[0].socialMeta)], ["After videos is Leave in review", true], "its check and text are done");
+	assert.equal(result.ok, true, "waiting for the user is no failure");
+	assert.ok(calls.every((c) => c.args.userApproved === undefined));
+
+	// The next step is a question, with no tool to follow without its answer.
+	const next = result.nextStep as { tool?: string; askUser?: string; alternatives: Array<{ tool: string; args: Record<string, unknown> }> };
+	assert.equal(next.tool, undefined);
+	assert.match(String(next.askUser), /approve/);
+	assert.deepEqual(next.alternatives.map((a) => a.tool), ["publish"]);
+	const { args } = next.alternatives[0];
+	assert.deepEqual(args, { queueItemIds: ["q1", "q2"], userApproved: true, qc: false, after: "review", pipelineId: "p1", accountIds: ["yt"] });
+
+	const saved: Record<string, unknown> = { q1: writeCopy({}, { general: { caption: "What they said yes to" } }), q2: writeCopy({}, { general: { title: "Clip 3" } }) };
+	const yes = await runPublish(args, { ...script, queue_get_social_meta: (a) => ({ id: a.id, socialMeta: saved[String(a.id)] }) });
+	assert.deepEqual((yes.result.items as Array<{ status: string }>).map((i) => i.status), ["approved", "approved"]);
+	assert.deepEqual(yes.calls.filter((c) => c.tool === "generate_social_meta").map((c) => c.args.queueItemId), ["q2"], "only the clip that has no text gets one");
+	assert.deepEqual(yes.calls.filter((c) => c.tool === "queue_approve").map((c) => c.args), ["q1", "q2"].map((id) => ({ id, accountIds: ["yt"], userApproved: true })));
+
+	for (const after of ["now", "auto"]) {
+		const asked = await runPublish({ queueItemIds: ["q1"], after, pipelineId: "p1", qc: false }, script);
+		assert.equal(asked.result.ok, false, "it was to go out, and did not");
+		assert.ok(!asked.calls.some((c) => c.tool === "queue_post_now" || c.tool === "queue_auto_schedule"));
+		assert.equal((asked.result.nextStep as { alternatives: Array<{ args: { after: string } }> }).alternatives[0].args.after, after);
+	}
 });
 
 test("publish where nothing can write: a clip with its caption goes on, one with a working title only stays in review", async () => {

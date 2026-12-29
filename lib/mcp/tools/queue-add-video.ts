@@ -154,7 +154,7 @@ export const queueAddVideoTools: ToolDef[] = [
 	{
 		name: "queue_add_video",
 		description:
-			"Add a finished video to the review queue (To review) of one of the caller's pipelines, with its title, description and hashtags, so it can be approved, scheduled, auto-posted or posted now like any generated clip. For videos made outside the website (the desktop app, the AWS editor machine): first upload the MP4 with source_upload_url + source_add_from_url and pass the item.url it returns as videoUrl. Without pipelineId the video goes to the pipeline named \"From my computer\" (made if missing). Returns { item:{ id, status, pipeline_id }, pipelineId, pipelineName }. Then social_accounts_list and queue_approve / queue_schedule / queue_post_now.",
+			"Add a finished video to the review queue (To review) of one of the caller's pipelines, with its title, description and hashtags, so it can be approved, scheduled, auto-posted or posted now like any generated clip. For videos made outside the website (the desktop app, the AWS editor machine): first upload the MP4 with source_upload_url + source_add_from_url and pass the item.url it returns as videoUrl. Without pipelineId the video goes to the pipeline named \"From my computer\" (made if missing). Returns { item:{ id, status, pipeline_id }, pipelineId, pipelineName }. Then social_accounts_list and, once the user approves it, queue_approve / queue_schedule / queue_post_now.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",

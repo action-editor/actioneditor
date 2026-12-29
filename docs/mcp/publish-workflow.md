@@ -14,7 +14,7 @@ Folders are optional. Most pipelines never create one. A **video group** may liv
 
 To build a training series: `pipeline_set_template_group` with `kind: "folder"` (omit `parentId` for a root folder; pass `parentId` for a subfolder) → create each lesson as a video group with `parentId` → assign sizes and merge rows on the **video** group (`pipeline_set_generate_section` refuses folders) → `generate_run { groupId: folderId }` renders descendant videos only (root videos stay independent). `pipeline_move_template_group` nests or reorders (omit `parentId` to stay under the current parent; `null` moves to root). `pipeline_delete_template_group` on a folder promotes children. CSV / clips / adapt / fork need a video group id.
 
-If Publish → After videos is **Leave in review**, do **not** call `queue_auto_schedule` unless the user asks. Stay a merge row when only cells change; call `pipeline_fork_row` when one row needs edits **beyond** merge fields (layout, extra clips). Do not fork from a generate **instance** — clone the master or existing fork.
+A clip in To review goes out only when the user approves it: ask, then pass `userApproved: true` ([Who approves](#who-approves)). If Publish → After videos is **Leave in review**, do **not** call `queue_auto_schedule` unless the user asks. Stay a merge row when only cells change; call `pipeline_fork_row` when one row needs edits **beyond** merge fields (layout, extra clips). Do not fork from a generate **instance** — clone the master or existing fork.
 
 There is **no planner timeline and no slides**. A card on the last five seconds is a clip whose timing policy is anchored to the composition's end; footage that decides the video's length is a clip whose length policy is `source`. Both are authored in the editor, not assembled from planner rows. Leftover `videoTemplate.*` JSON on a saved pipeline is ignored by live generate.
 
@@ -45,7 +45,7 @@ The output's **aspect ratio** and **resolution** are pipeline settings, not per-
 | 4 | `mcp_job_status` | Poll until `done: true` (long render) |
 | 4.5 | **`queue_qc_render`** (QC pass) | **the NSFW classifier + Qwen layout on the RENDERED output. Do not approve if `verdict.pass` is false.** |
 | 5 | `generate_social_meta` | AI writes title/description/hashtags per platform |
-| 6 | `queue_approve` | Mark clip approved **and assign social accounts** (`accountIds` from `social_accounts_list`) |
+| 6 | `queue_approve` | **Once the user said yes** (`userApproved: true`): mark clip approved **and assign social accounts** (`accountIds` from `social_accounts_list`) |
 | 7 | `queue_auto_schedule` **or** `queue_schedule` **or** `queue_post_now` | Auto-fill next open slot / pin a specific date-time / publish immediately |
 
 After each successful step, check **`result.nextStep`** (or `mcp_job_status.result.nextStep` when polling). `nextStep` may include:
@@ -254,8 +254,16 @@ If anything fails, fix the layout in the editor (`editor_set_props` / re-author)
 Same as the clip pipeline tail:
 
 ```
-generate_social_meta  →  queue_approve (accountIds)  →  queue_auto_schedule | queue_schedule | queue_post_now
+generate_social_meta  →  the user says yes  →  queue_approve (accountIds, userApproved)  →  queue_auto_schedule | queue_schedule | queue_post_now
 ```
+
+### Who approves
+
+Only approved posts go out. A clip in To review leaves it when the user approves it: show them the video and its text, ask whether it may go out, and on a yes send `queue_approve` (or `queue_schedule`, or `publish`) with `userApproved: true`. Without it these calls change nothing and answer why the clip waits; `publish` stops at `needs_approval`, with the check and the text done. The user can also approve the clip themselves, under To review.
+
+Pass `userApproved: true` only for a yes about these clips. A request to make, check or write something is not one, and neither is a check that passed.
+
+No yes is needed for a clip that was approved before, or where Publish → After videos is an automatic choice and Auto post would let the clip out by itself (below), for the accounts whose Auto post is on.
 
 **QC before you approve.** Approval signals "this clip is good." Don't approve until the Step 4.5 safe-area checklist passes on the rendered output — approving is the wrong place to discover text is off-screen.
 
@@ -279,7 +287,7 @@ Not every post needs a render. `queue_add_post` puts one straight into a pipelin
 
 ```
 queue_add_post { kind: "image" | "text" | "video", mediaUrl?, title?, caption?, hashtags?, pipelineId? }
-  →  queue_approve (accountIds)  →  queue_auto_schedule | queue_schedule | queue_post_now
+  →  queue_approve (accountIds, userApproved)  →  queue_auto_schedule | queue_schedule | queue_post_now
 ```
 
 - `kind: "text"` needs `caption` and no media. `image` and `video` need a hosted https `mediaUrl` (upload first with `source_upload_url` + `source_add_from_url`, and pass the `item.url` it returns).
@@ -301,7 +309,8 @@ queue_add_post { kind: "image" | "text" | "video", mediaUrl?, title?, caption?, 
 5. mcp_job_status (loop)                     → videos[].queueItemId, nextStep
 5.5 QC: queue_qc_render { queueItemId } → do not approve if verdict.pass is false
 6. generate_social_meta                      → nextStep
-7. queue_approve { accountIds }              → nextStep   (only after QC passes)
+7. queue_approve { accountIds,               → nextStep   (only after QC passes
+     userApproved: true }                                  and the user said yes)
 8. queue_auto_schedule                       → scheduled
    └ or queue_schedule { scheduledFor }      → scheduled at a specific time
    └ or queue_post_now                       → posted now
@@ -326,6 +335,7 @@ queue_add_post { kind: "image" | "text" | "video", mediaUrl?, title?, caption?, 
 | Renamed a column by rebinding one clip | Rename the field in the merge table instead — rebinding leaves the other ratio templates and every row pointing at the old name |
 | Video count was double what was expected | Rows × ratios. Two ratios renders every row twice |
 | Stopped after MP4 URL | Continue: QC frames → `generate_social_meta` → `queue_approve` → `queue_auto_schedule` |
+| "Nobody has approved clip … yet" | The clip is in To review and After videos does not let it out by itself. Show it to the user and ask; on a yes send the call again with `userApproved: true` |
 | Approved a render without checking frames | Do the Step 4.5 QC pass first — `queue_qc_render { queueItemId }`. Do not approve if `verdict.pass` is false. |
 | Text too low / cut off / behind platform UI | Keep critical text in the center ~80% (margins ~10–15% top, ~15–20% bottom); re-check with rendered frames. |
 | Job still running | Poll `mcp_job_status` with `waitMs: 30000` |

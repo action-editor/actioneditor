@@ -218,7 +218,7 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 | Tool | Runtime | What it does |
 |------|---------|--------------|
 | `queue_list` | server | List clips in the pipeline queue: your own, or a shared pipeline's when you pass its pipelineId. |
-| `queue_approve` | server | PUBLISH WORKFLOW step 6: Approve a clip in the review queue after generate_social_meta. |
+| `queue_approve` | server | PUBLISH WORKFLOW step 6: Approve a clip in the review queue after generate_social_meta, once the user said yes to it (userApproved). |
 | `queue_schedule` | server | Schedule a clip for a SPECIFIC date/time and sync it to the GHL Social Planner. |
 | `queue_post_now` | server | Immediately post an approved or scheduled clip to its selected social accounts via GHL. |
 | `queue_get_social_meta` | server | Read the saved social copy (per-platform title, description, tags, CTA + platform_settings) for a review-queue clip. |

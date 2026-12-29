@@ -2,7 +2,7 @@ import { useTranslations } from "use-intl";
 import React, { useState, useRef, useEffect } from "react";
 import { Check, X, Maximize2 } from "lucide-react";
 import type { Clip } from "@actioneditor/core";
-import { aspectInFractions, fitCropToAspect, resizeCropLocked } from "./crop-aspect";
+import { aspectInFractions, CROP_SHAPES, type CropRect, centreOn, cropOfShape, resizeCropLocked, WHOLE_PICTURE } from "./crop-aspect";
 
 interface CropModeViewProps {
   clip: Clip;
@@ -33,14 +33,7 @@ type DragHandle =
   | "center"
   | null;
 
-const ASPECT_RATIOS = [
-  { label: "Free", value: null },
-  { label: "9:16", value: 9 / 16 },
-  { label: "16:9", value: 16 / 9 },
-  { label: "1:1", value: 1 },
-  { label: "4:3", value: 4 / 3 },
-  { label: "3:4", value: 3 / 4 },
-];
+const ASPECT_RATIOS = [{ label: "Free", value: null }, ...CROP_SHAPES];
 
 export const CropModeView: React.FC<CropModeViewProps> = ({
   clip,
@@ -57,14 +50,11 @@ export const CropModeView: React.FC<CropModeViewProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const videoDisplayRef = useRef<HTMLVideoElement>(null);
   const imageDisplayRef = useRef<HTMLImageElement>(null);
-  const initialCrop = clip.transform.crop || {
-    x: 0,
-    y: 0,
-    width: 1,
-    height: 1,
-  };
+  const initialCrop = clip.transform.crop || WHOLE_PICTURE;
 
   const [crop, setCrop] = useState(initialCrop);
+  // What the shape buttons cut from: set by the person's own drags and Reset, never by a shape button.
+  const cutFromRef = useRef<CropRect>(initialCrop);
   const [isDragging, setIsDragging] = useState(false);
   const [dragHandle, setDragHandle] = useState<DragHandle>(null);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -165,15 +155,15 @@ export const CropModeView: React.FC<CropModeViewProps> = ({
     const deltaY = (e.clientY - dragStart.y) / (videoSize.height * scale);
 
     if (lockedAspect && dragHandle !== "center") {
-      setCrop(
-        resizeCropLocked(
-          cropStart,
-          dragHandle,
-          deltaX,
-          deltaY,
-          aspectInFractions(lockedAspect, videoSize),
-        ),
+      const resized = resizeCropLocked(
+        cropStart,
+        dragHandle,
+        deltaX,
+        deltaY,
+        aspectInFractions(lockedAspect, videoSize),
       );
+      cutFromRef.current = resized;
+      setCrop(resized);
       return;
     }
 
@@ -254,6 +244,7 @@ export const CropModeView: React.FC<CropModeViewProps> = ({
     newCrop.x = Math.max(0, Math.min(1 - newCrop.width, newCrop.x));
     newCrop.y = Math.max(0, Math.min(1 - newCrop.height, newCrop.y));
 
+    cutFromRef.current = dragHandle === "center" ? centreOn(cutFromRef.current, newCrop) : newCrop;
     setCrop(newCrop);
   };
 
@@ -326,17 +317,17 @@ export const CropModeView: React.FC<CropModeViewProps> = ({
   const handleAspectRatio = (ratio: number | null) => {
     setLockedAspect(ratio);
     if (ratio) {
-      const newCrop = fitCropToAspect(crop, aspectInFractions(ratio, videoSize));
+      const newCrop = cropOfShape(cutFromRef.current, ratio, videoSize);
       setCrop(newCrop);
       onCropChange(newCrop);
     }
   };
 
   const handleReset = () => {
-    const resetCrop = { x: 0, y: 0, width: 1, height: 1 };
-    setCrop(resetCrop);
+    cutFromRef.current = WHOLE_PICTURE;
+    setCrop(WHOLE_PICTURE);
     setLockedAspect(null);
-    onCropChange(resetCrop);
+    onCropChange(WHOLE_PICTURE);
   };
 
   return (

@@ -973,7 +973,7 @@ export const generationTools: ToolDef[] = [
 	{
 		name: "generate_social_meta",
 		description:
-			"PUBLISH WORKFLOW: Generate platform-specific social copy for a review-queue item after queue_qc_render (title, description, hashtags, CTA). Use queueItemId from the prior result. Honors pipeline AI settings and required-text rules. Saves the copy on the clip in layers: General, plus a platform's own text where it differs; a person's own platform or account text is kept. With platforms on a clip that already has text, only those platforms' layers are rewritten. Returns { ok, queueItemId, platforms, socialMeta, nextStep } where nextStep → queue_approve. Do not call queue_auto_schedule when After videos is Leave in review. Read action-editor://skills/publish-workflow.",
+			"PUBLISH WORKFLOW: Generate platform-specific social copy for a review-queue item after queue_qc_render (title, description, hashtags, CTA). Use queueItemId from the prior result. Honors pipeline AI settings and required-text rules. Saves the copy on the clip in layers: General, plus a platform's own text where it differs; a person's own platform or account text is kept. With platforms on a clip that already has text, only those platforms' layers are rewritten. Returns { ok, queueItemId, platforms, socialMeta, nextStep } where nextStep → queue_approve, once the user approves the clip. Do not call queue_auto_schedule when After videos is Leave in review. Read action-editor://skills/publish-workflow.",
 		runtime: "browser",
 		inputSchema: {
 			type: "object",

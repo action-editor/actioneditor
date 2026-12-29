@@ -461,7 +461,8 @@ export async function approveCard(card: PublishCard, onStatus?: (text: string) =
 	const ids = selectedIds(card);
 	if (!ids.length) return { ...card, notes: ["Pick at least one account first."] };
 	onStatus?.("Approving…");
-	const run = await invokeDirectorServerTool("queue_approve", { id: card.queueItemId, accountIds: ids });
+	// The person pressed the card's button: their own yes (lib/mcp/approval.ts).
+	const run = await invokeDirectorServerTool("queue_approve", { id: card.queueItemId, accountIds: ids, userApproved: true });
 	if (!run.ok) return { ...card, notes: [`Couldn't approve: ${run.error ?? "unknown error"}`] };
 	const item = result<{ item?: { status?: string; scheduled_for?: string | null } }>(run)?.item;
 	// Auto post gave it a time before this card was used.

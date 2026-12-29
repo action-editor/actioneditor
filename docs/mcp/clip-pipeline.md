@@ -177,10 +177,12 @@ How `pipeline_set_required_text_rules` rules land in a post:
 ```
 social_accounts_list             → list connectable accounts (ids) + connectUrl if none
 queue_list                       → filter by status (reviewing, approved, scheduled, posted)
-queue_approve                    → approve + assign social accounts (accountIds)
+queue_approve                    → once the user said yes (userApproved: true): approve + assign social accounts (accountIds)
 queue_reject                     → reject and cancel GHL posts
 queue_delete                     → delete any status
 ```
+
+**The user approves.** A clip in review goes out only with their yes: show them the clip and its text, ask, then pass `userApproved: true`. `queue_approve` and `queue_schedule` refuse it otherwise, and `queue_reorder` gives it no time. The exception is a pipeline that posts by itself. See [Publish workflow → Who approves](./publish-workflow.md#who-approves).
 
 **Already on its way.** Where the pipeline posts by itself, a clip can be faster than you. `queue_approve` leaves a clip that has its time as it is and answers `status: "scheduled"` (for other accounts its scheduled post is cancelled, and it waits for a new time). An account gets a clip once: `queue_approve`, `queue_schedule` and `queue_reorder` refuse one that has been posted, is being posted, or whose time has passed. HighLevel does not report back, so such a clip can still read `scheduled`. If one of its accounts never got it, a new time sends it to that account only. To post the same video to an account again, add it as a new clip (`queue_add_video`).
 
@@ -212,7 +214,7 @@ Ask the user *when* to post: a specific date/time → `queue_schedule` with e.g.
 8. `queue_list` (status: reviewing)
 9. QC: `queue_qc_render` on each clip; do not approve if `verdict.pass` is false
 10. `generate_social_meta` for each clip
-11. `queue_approve` with account IDs (only after QC passes)
+11. `queue_approve` with account IDs and `userApproved: true` (only after QC passes and the user said yes)
 12. `queue_auto_schedule` or `queue_schedule`
 
 ## Common errors

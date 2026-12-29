@@ -210,7 +210,7 @@ test("an AI app that approves after Auto post was faster changes nothing", async
 	}
 	const moved = (await approve(timed, { accountIds: ["other"] })).item;
 	assert.deepEqual([moved.status, moved.selected_account_ids, moved.scheduled_for], ["approved", ["other"], null], "other accounts: a change someone asked for, and it waits for a time");
-	assert.equal((await approve({ status: "reviewing" }, { accountIds: ["yt"] })).item.status, "approved");
+	assert.equal((await approve({ status: "reviewing" }, { accountIds: ["yt"], userApproved: true })).item.status, "approved");
 });
 
 test("Auto post places the clip between an AI app's look at it and its approval: the clip keeps its time", async () => {
@@ -227,7 +227,7 @@ test("Auto post places the clip between an AI app's look at it and its approval:
 			};
 			return query;
 		};
-		const answer = approveTool?.handler?.({ id: "q1", accountIds: ["yt"] }, { supabase: db.client, userId: ANA }) as Promise<{ item: Row; nextStep?: unknown }>;
+		const answer = approveTool?.handler?.({ id: "q1", accountIds: ["yt"], userApproved: true }, { supabase: db.client, userId: ANA }) as Promise<{ item: Row; nextStep?: unknown }>;
 		return { answer, item: db.tables.pipeline_queue[0] };
 	};
 	const placed = await approveWhile({ status: "scheduled", scheduled_for: at, selected_account_ids: ["yt"] });

@@ -295,7 +295,7 @@ test("action forms become tool calls", () => {
 	assert.deepEqual(planToolSteps("generate_pipeline_videos", { pipelineId: "p" })[0].args, { pipelineId: "p", mode: "all" });
 	assert.deepEqual(planToolSteps("review_video", { videoId: "v", decision: "Reject" }), [{ tool: "queue_reject", args: { id: "v" } }]);
 	assert.deepEqual(planToolSteps("review_video", { videoId: "v", decision: "approve", accountIds: "a1, a2" }), [
-		{ tool: "queue_approve", args: { id: "v", accountIds: ["a1", "a2"] } },
+		{ tool: "queue_approve", args: { id: "v", accountIds: ["a1", "a2"], userApproved: true } },
 	]);
 	assert.equal((planToolSteps("narrate", { text: "x".repeat(900) })[0].args.text as string).length, 400);
 	// The Voice field is optional and the tool speaks only with a voice it is given: the app's default goes with it.
@@ -970,7 +970,7 @@ test("actions: post a video approves and posts it, never through publish (no QC 
 	assert.equal((out.body as { branchId: string }).branchId, "done");
 	assert.deepEqual(calls.map((c) => c.tool), ["queue_approve", "queue_post_now"]);
 	const { __workflowSave: stamp, ...plain } = calls[0].args ?? {};
-	assert.deepEqual(plain, { id: "q1", accountIds: ["a1"] });
+	assert.deepEqual(plain, { id: "q1", accountIds: ["a1"], userApproved: true }, "the step is the person's own yes");
 	// Every tool call says where a file would go: the workflow's own location, never the account's other places.
 	const { verifyWorkflowSave } = await import("../lib/fleet/workflow-stamp");
 	assert.deepEqual(verifyWorkflowSave(stamp, "u-paid"), { target: "highlevel", scope: "location", id: "loc1", location: "loc1" });

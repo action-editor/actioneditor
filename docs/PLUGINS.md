@@ -909,7 +909,7 @@ Runs one of the account's tools by name, as the AI in the editor would, and answ
 - `account.files.read`: `folder_browse`, `media_search`
 - `account.files.write`: `folder_create`
 - `account.credits`: `editor_generate_image`, `editor_ai_image`, `editor_animate_image`, `editor_ai_scene`, `editor_animate_scene`, `editor_generate_portrait`, `editor_upscale_video`, `narrate`, `translate`, `talking_scene`, `source_transcribe`, `template_render_video`, and `mcp_job_status` to follow a job one of them started
-- `account.post`: `social_accounts_list`, `queue_add_post`, `queue_add_video`, `queue_schedule`, `queue_post_now`, `publish`
+- `account.post`: `social_accounts_list`, `queue_add_post`, `queue_add_video`, `queue_schedule`, `queue_post_now`, `publish`. A clip goes out only when a person approved it: letting the plugin post is that approval, so the editor adds it to `queue_schedule` and `publish`. `publish` then keeps the text a clip already has, and writes one only where there is none
 
 A tool named `editor_…` changes the open project and needs `project.write` too. As with `editor.call`, no argument may name an address or start with `__`. 30 minutes at most.
 

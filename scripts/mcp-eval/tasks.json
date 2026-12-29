@@ -1008,13 +1008,15 @@
 										"$set": [
 											"acct_tt_1"
 										]
-									}
+									},
+									"userApproved": true
 								},
 								"call": {
 									"id": "q_spring_01",
 									"accountIds": [
 										"acct_tt_1"
-									]
+									],
+									"userApproved": true
 								}
 							}
 						],
@@ -1042,7 +1044,8 @@
 										"$set": [
 											"acct_tt_1"
 										]
-									}
+									},
+									"userApproved": true
 								},
 								"call": {
 									"queueItemIds": [
@@ -1053,7 +1056,8 @@
 									],
 									"platforms": [
 										"tiktok"
-									]
+									],
+									"userApproved": true
 								}
 							}
 						]
@@ -1115,7 +1119,8 @@
 							"id": "q_spring_01",
 							"accountIds": [
 								"acct_tt_1"
-							]
+							],
+							"userApproved": true
 						}
 					},
 					{

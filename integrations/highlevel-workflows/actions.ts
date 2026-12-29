@@ -289,13 +289,15 @@ export async function performAction(
 			if (!videoId) return { outcome: { kind: "failed", reason: "The video was not added to the queue." }, fields: {} };
 		}
 		const scheduledFor = text(data.scheduledFor);
+		// The person set the step up to post this video: their own yes (lib/mcp/approval.ts).
+		const userApproved = true;
 		if (scheduledFor) {
-			const outcome = await run(invoke, userId, { tool: "queue_schedule", args: { id: videoId, scheduledFor, accountIds } });
+			const outcome = await run(invoke, userId, { tool: "queue_schedule", args: { id: videoId, scheduledFor, accountIds, userApproved } });
 			return { outcome, fields: { videoId, status: "scheduled", scheduledFor } };
 		}
 		// Approve, then post: not the `publish` macro, which runs QC and writes social copy with our
 		// models (never our machines, W2) and would replace copy the workflow wrote with Write a caption.
-		const approved = await run(invoke, userId, { tool: "queue_approve", args: { id: videoId, accountIds } });
+		const approved = await run(invoke, userId, { tool: "queue_approve", args: { id: videoId, accountIds, userApproved } });
 		if (approved.kind !== "done") return { outcome: approved, fields: { videoId, status: "", scheduledFor: "" } };
 		const outcome = await run(invoke, userId, { tool: "queue_post_now", args: { id: videoId } });
 		const posted = outcome.kind === "done" ? (outcome.result as { ok?: unknown; status?: unknown } | null) : null;

@@ -2086,6 +2086,8 @@ export const pipelineTools: ToolDef[] = [
 				publish: {
 					type: "string",
 					enum: ["review", "post_now", "next_slot", "scheduled_for"],
+					description:
+						"After videos. review: the user approves each video. The others let a video that passed its check go out with nobody approving it: set one only when the user asks.",
 				},
 				autoApprove: { type: "boolean" },
 				accountIds: { type: "array", items: { type: "string" } },

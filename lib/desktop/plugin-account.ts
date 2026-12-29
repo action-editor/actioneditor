@@ -57,6 +57,14 @@ export function pluginAccountToolPermission(tool: string): PluginAccountPermissi
 	return Object.hasOwn(PLUGIN_ACCOUNT_TOOLS, tool) ? PLUGIN_ACCOUNT_TOOLS[tool] : null;
 }
 
+/** The posting tools that let a clip out of review (lib/mcp/approval.ts). */
+const LETS_OUT: ReadonlySet<string> = new Set(["queue_schedule", "publish"]);
+
+/** The arguments a plugin's call goes with. The person let this plugin post, call by call or once for all (D40): that is their yes. */
+export function pluginAccountArgs(tool: string, args: Record<string, unknown>): Record<string, unknown> {
+	return LETS_OUT.has(tool) ? { ...args, userApproved: true } : args;
+}
+
 /**
  * When a call is confirmed (D40, the site owner's choice):
  * - `once`: the prompt when the plugin is switched on is enough;

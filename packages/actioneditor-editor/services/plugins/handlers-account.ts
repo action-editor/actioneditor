@@ -24,6 +24,7 @@ import {
 	type PluginAccountConfirm,
 	PLUGIN_ACCOUNT_CONFIRM_DEFAULT,
 	type PluginAccountPermission,
+	pluginAccountArgs,
 	pluginAccountConfirmFromManifest,
 	pluginAccountNeedsConfirm,
 	pluginAccountToolPermission,
@@ -140,7 +141,7 @@ export function makePluginAccountHandlers(
 			if (reaching) refuse(pluginArgumentClosed(tool, reaching));
 			signedIn();
 			await confirm(permission, { tool });
-			const out = await runTool(tool, args);
+			const out = await runTool(tool, pluginAccountArgs(tool, args));
 			if (permission === "account.files.read") addressesIn(out, shown);
 			return out;
 		},

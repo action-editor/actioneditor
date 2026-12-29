@@ -105,6 +105,7 @@ test("a clip Auto post was faster with: the card shows its time, and only an ask
 		}
 		approved = { status: 200, body: { result: { item: { id: "q1", status: "approved" } } } };
 		assert.equal((await press(() => approveCard(card)))[0], "approved");
+		assert.equal(calls[0].args.userApproved, true, "the button is the person's yes");
 	} finally {
 		globalThis.fetch = fetchBefore;
 	}

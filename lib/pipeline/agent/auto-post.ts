@@ -16,7 +16,7 @@ import { copyIsWeak } from "@/lib/posting/copy";
 import { duplicateNear } from "@/lib/posting/duplicate-times";
 import { readPostingSchedule } from "@/lib/posting/schedule";
 import { footageGapsFromSocialMeta } from "@/lib/render/gate";
-import { autoPostSettings, shouldAutoApproveItem, socialMetaHasCopy } from "./harvest";
+import { type AutoPostSettings, autoPostSettings, shouldAutoApproveItem, socialMetaHasCopy } from "./harvest";
 import { scheduleAtFromDelay } from "./settings";
 
 const TRIGGER_TOOLS = new Set(["generate_social_meta", "queue_qc_render"]);
@@ -53,11 +53,11 @@ function toolActions(supabase: SupabaseClient): AutoPostActions {
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 /** The clip's jobs of one tool, newest first. */
-async function jobsFor(supabase: SupabaseClient, userId: string, tool: string, queueItemId: string) {
+async function jobsFor(supabase: SupabaseClient, userIds: string[], tool: string, queueItemId: string) {
 	const { data, error } = await supabase
 		.from("mcp_jobs")
 		.select("id, status, args")
-		.eq("user_id", userId)
+		.in("user_id", [...new Set(userIds)])
 		.eq("tool", tool)
 		.contains("args", { queueItemId })
 		.order("created_at", { ascending: false })
@@ -67,6 +67,60 @@ async function jobsFor(supabase: SupabaseClient, userId: string, tool: string, q
 }
 
 const isOpen = (job: { status: string }) => job.status === "pending" || job.status === "running";
+
+/**
+ * Why a clip in review waits for a person, or null when After videos lets it go out
+ * with nobody looking. Auto post places clips by this, and an AI app may approve by
+ * itself only what passes here (lib/mcp/approval.ts). `userIds`: whose jobs may be
+ * the clip's text and check. `written`: its caption is there without a text job, from
+ * an AI app that wrote it itself.
+ */
+export async function whyItWaits(
+	supabase: SupabaseClient,
+	item: { id?: unknown; status?: unknown; social_meta?: unknown; trimmed_video_url?: unknown; qc?: unknown },
+	{ posting, on, paused, accountIds }: AutoPostSettings,
+	{ userIds, written = false }: { userIds: string[]; written?: boolean },
+): Promise<string | null> {
+	if (!on) return "After videos is Leave in review";
+	if (paused) return "Auto post is paused";
+
+	const queueItemId = String(item.id);
+	// The clip's working title already counts as copy, so the text job itself must have finished.
+	const [copyJobs, checkJobs] = await Promise.all([
+		jobsFor(supabase, userIds, "generate_social_meta", queueItemId),
+		jobsFor(supabase, userIds, "queue_qc_render", queueItemId),
+	]);
+	const copyDone = !copyJobs.some(isOpen) && (written || copyJobs.some((j) => j.status === "done"));
+	// The verdict must be about the video that would be posted, not one rendered over since.
+	const videoUrl = text(item.trimmed_video_url);
+	const checked = checkJobs.find((j) => j.id === (item.qc as { jobId?: unknown } | null)?.jobId);
+	const checkIsCurrent = !!videoUrl && !checkJobs.some(isOpen) && text(checked?.args?.videoUrl) === videoUrl;
+	const weakCopy = copyIsWeak(item.social_meta as Record<string, unknown> | null);
+	const missesFootage = footageGapsFromSocialMeta(item.social_meta).length > 0;
+	const passed = checkIsCurrent && queueQcPassed(item.qc);
+	// Nobody else looks at it: the quick check, which sees no picture, is not enough (lib/render/qc.ts QC_QUICK_ARG).
+	const passedInFull = passed && queueQcPassed(item.qc, true);
+
+	if (
+		shouldAutoApproveItem({
+			status: String(item.status),
+			hasCopy: copyDone && socialMetaHasCopy(item.social_meta),
+			qcPass: passedInFull,
+			autoApprove: posting.autoApprove,
+			publish: posting.publish,
+			hasAutoPostDestination: accountIds.length > 0,
+			weakCopy,
+			missesFootage,
+		})
+	) {
+		return null;
+	}
+	if (accountIds.length === 0) return "no account has Auto post on";
+	if (weakCopy) return "its text was written with too little to go on";
+	if (missesFootage) return "its video has a stretch without footage";
+	if (passed && !passedInFull) return "only the quick check was done, without a look at the pictures";
+	return "its text or its check is not ready, or the check failed";
+}
 
 export async function autoPostAfterJob(
 	supabase: SupabaseClient,
@@ -91,53 +145,12 @@ export async function autoPostAfterJob(
 		.select("generation_settings")
 		.eq("id", pipelineId)
 		.maybeSingle();
-	const { posting, on, paused, accountIds } = autoPostSettings(pipeline?.generation_settings);
+	const settings = autoPostSettings(pipeline?.generation_settings);
+	const { posting, on, accountIds } = settings;
 	const how = posting.publish;
 	if (how === "review" || !on) return { status: "ignored" };
-	if (paused) return { status: "left", reason: "Auto post is paused" };
-
-	// The clip's working title already counts as copy, so the text job itself must have finished.
-	const [copyJobs, checkJobs] = await Promise.all([
-		jobsFor(supabase, job.userId, "generate_social_meta", queueItemId),
-		jobsFor(supabase, job.userId, "queue_qc_render", queueItemId),
-	]);
-	const copyDone = !copyJobs.some(isOpen) && copyJobs.some((j) => j.status === "done");
-	// The verdict must be about the video that would be posted, not one rendered over since.
-	const videoUrl = text(item.trimmed_video_url);
-	const checked = checkJobs.find((j) => j.id === (item.qc as { jobId?: unknown } | null)?.jobId);
-	const checkIsCurrent = !!videoUrl && !checkJobs.some(isOpen) && text(checked?.args?.videoUrl) === videoUrl;
-	const weakCopy = copyIsWeak(item.social_meta);
-	const missesFootage = footageGapsFromSocialMeta(item.social_meta).length > 0;
-	const passed = checkIsCurrent && queueQcPassed(item.qc);
-	// Nobody else looks at it: the quick check, which sees no picture, is not enough (lib/render/qc.ts QC_QUICK_ARG).
-	const passedInFull = passed && queueQcPassed(item.qc, true);
-
-	if (
-		!shouldAutoApproveItem({
-			status: String(item.status),
-			hasCopy: copyDone && socialMetaHasCopy(item.social_meta),
-			qcPass: passedInFull,
-			autoApprove: posting.autoApprove,
-			publish: how,
-			hasAutoPostDestination: accountIds.length > 0,
-			weakCopy,
-			missesFootage,
-		})
-	) {
-		return {
-			status: "left",
-			reason:
-				accountIds.length === 0
-					? "no account has Auto post on"
-					: weakCopy
-						? "its text was written with too little to go on"
-						: missesFootage
-							? "its video has a stretch without footage"
-							: passed && !passedInFull
-								? "only the quick check was done, without a look at the pictures"
-								: "its text or its check is not ready, or the check failed",
-		};
-	}
+	const why = await whyItWaits(supabase, item, settings, { userIds: [job.userId] });
+	if (why) return { status: "left", reason: why };
 	// queue_auto_schedule falls back to made-up times when none are set: not for a post nobody looked at.
 	if (how === "next_slot" && !(await readPostingSchedule(supabase, ownerId, pipelineId))) {
 		return { status: "left", reason: "no posting times are set" };
@@ -150,7 +163,7 @@ export async function autoPostAfterJob(
 		(await duplicateNear(
 			supabase,
 			ownerId,
-			{ id: queueItemId, trimmed_video_url: videoUrl, selected_account_ids: accountIds },
+			{ id: queueItemId, trimmed_video_url: text(item.trimmed_video_url), selected_account_ids: accountIds },
 			Date.parse(at),
 		))
 	) {

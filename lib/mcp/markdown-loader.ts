@@ -74,7 +74,7 @@ export const MCP_DOCS: McpDocMeta[] = [
 		filename: "publish-workflow.md",
 		name: "publish-workflow",
 		description:
-			"Template → publish workflow: one template group (one video per size) plus that group's Merge Data table (pipeline_set_generate_section) → generate_run → mcp_job_status → queue_qc_render → generate_social_meta → queue_approve → queue_auto_schedule. Only the selected group generates; reframe.targetRatios is ignored. Bind clips with editor_set_project bindMergeField (`key`, not mergeKey); use the same keys on 9:16 and 16:9; setTiming length:source on an open footage slot. Stay a row vs pipeline_fork_row. If After videos is Leave in review, do not queue_auto_schedule unless the user asks. Read before driving saved templates through the review queue.",
+			"Template → publish workflow: one template group (one video per size) plus that group's Merge Data table (pipeline_set_generate_section) → generate_run → mcp_job_status → queue_qc_render → generate_social_meta → queue_approve → queue_auto_schedule. Only the selected group generates; reframe.targetRatios is ignored. Bind clips with editor_set_project bindMergeField (`key`, not mergeKey); use the same keys on 9:16 and 16:9; setTiming length:source on an open footage slot. Stay a row vs pipeline_fork_row. A clip in review goes out only with the user's yes (userApproved). If After videos is Leave in review, do not queue_auto_schedule unless the user asks. Read before driving saved templates through the review queue.",
 		resourceUri: "action-editor://skills/publish-workflow",
 		get publicUrl() {
 			return `${mcpDocsBaseUrl()}/publish-workflow`;

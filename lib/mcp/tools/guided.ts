@@ -14,13 +14,15 @@
  * depends on the model remembering what comes next.
  */
 
-import { readCopy } from "@/lib/posting/copy";
+import { hasCaption } from "@/lib/posting/copy";
 import { GONE_OUT_MESSAGE } from "@/lib/posting/receipts";
+import { ApprovalNeededError, USER_APPROVED } from "../approval";
 import { getPreset, PRESET_IDS } from "../presets";
 import type { McpNextStep } from "../workflow";
 import {
 	type McpToolContext,
 	McpToolError,
+	optBool,
 	optNumber,
 	optString,
 	reqString,
@@ -243,12 +245,6 @@ function requireInvoke(ctx: McpToolContext) {
 			500,
 		);
 	return ctx.invoke;
-}
-
-/** The clip's saved text has a caption somewhere. A title alone is only the clip's working title. */
-function hasCaption(socialMeta: Result | null): boolean {
-	const copy = readCopy(socialMeta);
-	return [copy.general, ...Object.values(copy.platforms ?? {}), ...Object.values(copy.accounts ?? {})].some((layer) => Boolean(layer?.caption?.trim()));
 }
 
 function isRunning(r: unknown): r is { status: "running"; jobId: string } {
@@ -569,7 +565,7 @@ export const guidedTools: ToolDef[] = [
 	{
 		name: "publish",
 		description:
-			"Take rendered videos through QC, social copy and approval in one call. Pass queueItemIds from generate_run / queue_list. after='review' (default) leaves them approved for the user to schedule; 'auto' schedules by the pipeline rules; 'now' posts immediately. QC issues stop that item. Returns { ok, items:[{ queueItemId, status: approved|scheduled|posted|post_failed|qc_failed|no_text|running, qc:{ pass, issues }, socialMeta, approved }], scheduled?, nextStep }.",
+			"Take rendered videos through QC, social copy and approval in one call. Pass queueItemIds from generate_run / queue_list. A clip the user has not approved stops in review (needs_approval) with its check and text done: ask them, then call again with userApproved: true. after='review' (default) leaves approved ones for the user to schedule; 'auto' schedules by the pipeline rules; 'now' posts immediately. QC issues stop that item. Returns { ok, items:[{ queueItemId, status: needs_approval|approved|scheduled|posted|post_failed|qc_failed|no_text|running, qc:{ pass, issues }, socialMeta, approved }], scheduled?, nextStep }.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -580,6 +576,7 @@ export const guidedTools: ToolDef[] = [
 				after: { type: "string", enum: ["review", "auto", "now"], description: "What happens after approval (default review).", default: "review" },
 				qc: { type: "boolean", description: "Run queue_qc_render first (default true). Pass false after check_status says the QC job finished.", default: true },
 				pipelineId: { type: "string", description: "Needed with after='auto'. Also resolves shared-pipeline queue rows." },
+				userApproved: { ...USER_APPROVED, description: "true only when the user said yes to these clips going out. A clip that has its text then keeps it." },
 			},
 			required: ["queueItemIds"],
 		},
@@ -600,7 +597,9 @@ export const guidedTools: ToolDef[] = [
 				? args.accountIds.filter((p): p is string => typeof p === "string")
 				: undefined;
 			const runQc = args.qc !== false;
+			const userApproved = optBool(args, "userApproved") === true;
 			const budgetPerItem = Math.floor(200_000 / ids.length);
+			const savedText = async (id: string) => ((await invoke("queue_get_social_meta", { id })) as { socialMeta?: Result | null } | null)?.socialMeta ?? null;
 
 			const items: Result[] = [];
 			for (const id of ids) {
@@ -633,28 +632,38 @@ export const guidedTools: ToolDef[] = [
 						continue;
 					}
 				}
-				let meta: unknown;
-				try {
-					meta = await invoke("generate_social_meta", { queueItemId: id, platforms });
-				} catch (e) {
-					// Nothing that can write is on (lib/mcp/own-machine-writing.ts). A clip that has a caption
-					// goes on with it; one without stays in review.
-					if (!(e instanceof McpToolError) || e.status !== 503) throw e;
-					const saved = ((await invoke("queue_get_social_meta", { id })) as { socialMeta?: Result | null } | null)?.socialMeta ?? null;
-					if (!hasCaption(saved)) {
-						item.status = "no_text";
-						item.error = e.message;
-						items.push(item);
-						continue;
+				// The text the user approved is the text that goes out: it is not written again over their yes.
+				const approvedText = userApproved ? await savedText(id) : null;
+				let meta: unknown = hasCaption(approvedText) ? { ok: true, kept: true, socialMeta: approvedText } : null;
+				if (!meta) {
+					try {
+						meta = await invoke("generate_social_meta", { queueItemId: id, platforms });
+					} catch (e) {
+						// Nothing that can write is on (lib/mcp/own-machine-writing.ts). A clip that has a caption
+						// goes on with it; one without stays in review.
+						if (!(e instanceof McpToolError) || e.status !== 503) throw e;
+						const saved = await savedText(id);
+						if (!hasCaption(saved)) {
+							item.status = "no_text";
+							item.error = e.message;
+							items.push(item);
+							continue;
+						}
+						meta = { ok: true, kept: true, socialMeta: saved };
 					}
-					meta = { ok: true, kept: true, socialMeta: saved };
 				}
 				item.socialMeta = isRunning(meta) ? { status: "running", jobId: meta.jobId } : meta;
 				// Where the pipeline posts by itself, the text just written can have sent the clip off already.
 				let approved: { item?: { status?: string } } | null;
 				try {
-					approved = (await invoke("queue_approve", { id, ...(accountIds ? { accountIds } : {}) })) as typeof approved;
+					approved = (await invoke("queue_approve", { id, ...(accountIds ? { accountIds } : {}), ...(userApproved ? { userApproved } : {}) })) as typeof approved;
 				} catch (e) {
+					if (e instanceof ApprovalNeededError) {
+						item.status = "needs_approval";
+						item.why = e.why;
+						items.push(item);
+						continue;
+					}
 					if (!(e instanceof Error) || e.message !== GONE_OUT_MESSAGE) throw e;
 					item.status = "posted";
 					items.push(item);
@@ -685,6 +694,7 @@ export const guidedTools: ToolDef[] = [
 			}
 
 			const running = items.find((i) => i.status === "running");
+			const waiting = items.filter((i) => i.status === "needs_approval").map((i) => i.queueItemId);
 			const unwritten = items.find((i) => i.status === "no_text");
 			const nextStep: McpNextStep | undefined = running
 				? {
@@ -697,8 +707,24 @@ export const guidedTools: ToolDef[] = [
 							...(pipelineId ? { pipelineId } : {}),
 							...(accountIds ? { accountIds } : {}),
 							...(args.platforms ? { platforms } : {}),
+							...(userApproved ? { userApproved } : {}),
 						})} once check_status says the QC job is done`,
 					}
+				: waiting.length
+					? {
+							workflow: "guided",
+							step: 2,
+							label: "Checked, and still in review: show the user each needs_approval clip with its text, and let them approve it.",
+							args: {},
+							askUser: "Do you approve these clips to go out, and to which accounts?",
+							alternatives: [
+								{
+									tool: "publish",
+									label: "The user said yes to these clips",
+									args: { queueItemIds: waiting, userApproved: true, qc: false, after, ...(pipelineId ? { pipelineId } : {}), ...(accountIds ? { accountIds } : {}) },
+								},
+							],
+						}
 				: after === "review" && approvedIds.length
 					? {
 							workflow: "guided",
@@ -726,7 +752,8 @@ export const guidedTools: ToolDef[] = [
 								}
 							: undefined;
 			return {
-				ok: items.every((i) => i.status !== "qc_failed" && i.status !== "post_failed" && i.status !== "no_text"),
+				// Waiting for the user is where after='review' ends without their yes. 'auto' and 'now' were asked for more.
+				ok: items.every((i) => !["qc_failed", "post_failed", "no_text", ...(after === "review" ? [] : ["needs_approval"])].includes(String(i.status))),
 				items,
 				...(scheduled !== undefined ? { scheduled } : {}),
 				...(nextStep ? { nextStep } : {}),

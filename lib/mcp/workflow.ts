@@ -23,7 +23,7 @@ export const PUBLISH_AFTER_QC =
 	"generate_social_meta → queue_approve → queue_auto_schedule";
 
 export const PUBLISH_AFTER_QC_REVIEW =
-	"generate_social_meta → queue_approve — not queue_auto_schedule";
+	"generate_social_meta → the user approves → queue_approve { userApproved: true } — not queue_auto_schedule";
 
 const GENERATE_SECTION_ASK =
 	"If the output size is still ambiguous, resolve it with video_format_resolve before generate_run (mode all, unless the user named one row).";
@@ -393,7 +393,7 @@ export function nextStepAfterGenerateBatch(
 		remaining: leaveInReview ? PUBLISH_AFTER_QC_REVIEW : PUBLISH_AFTER_QC,
 		workflowDoc: PUBLISH_WORKFLOW_URI,
 		askUser: leaveInReview
-			? "After videos is Leave in review. QC and export; do not call queue_auto_schedule unless the user asks to publish."
+			? "After videos is Leave in review: QC the clip and write its text, then ask the user whether it may go out. Without their yes it stays in review. Do not call queue_auto_schedule unless the user asks to publish."
 			: "QC pass before approving: a finished render isn't a finished clip. Call queue_qc_render with this clip's queueItemId (nudity check + Qwen layout). Do not queue_approve if verdict.pass is false. If layout fails, fix the template and re-render; if kind=nudity, discard the clip. Then generate_social_meta for each queue item.",
 		alternatives: [
 			{
@@ -438,7 +438,7 @@ export function nextStepAfterGenerateSocialMeta(
 	return {
 		workflow: "template-publish",
 		step: 6,
-		label: "Approve the clip and assign the social account(s) to post to",
+		label: "Once the user approves the clip: approve it and assign the social account(s) to post to",
 		tool: "queue_approve",
 		// accountIds intentionally omitted — resolve real ids via social_accounts_list
 		// first (see askUser) rather than passing a placeholder that could be sent verbatim.
@@ -446,7 +446,7 @@ export function nextStepAfterGenerateSocialMeta(
 		remaining: "queue_auto_schedule (or queue_schedule for a specific time)",
 		workflowDoc: PUBLISH_WORKFLOW_URI,
 		askUser:
-			"Which connected social account(s) should this post to? Call social_accounts_list and pass them as accountIds. If they have no accounts, share connectUrl so they connect one first.",
+			"Show the user the clip and its text. Do they approve it, and which connected social account(s) should it post to? On a yes pass userApproved: true, and the accounts from social_accounts_list as accountIds. If they have no accounts, share connectUrl so they connect one first.",
 	};
 }
 
@@ -1226,11 +1226,11 @@ export function enrichToolResult(
 						step: 6,
 						label:
 							verdict.quick === true
-								? "QC passed, but the layout was not looked at: look at the video, then generate social copy and approve"
-								: "QC passed — generate social copy then approve",
+								? "QC passed, but the layout was not looked at: look at the video, then generate social copy and ask the user to approve"
+								: "QC passed — generate social copy, then ask the user to approve",
 						tool: "generate_social_meta",
 						args: qid ? { queueItemId: qid } : {},
-						remaining: "queue_approve → queue_auto_schedule",
+						remaining: "queue_approve once the user says yes → queue_auto_schedule",
 						workflowDoc: PUBLISH_WORKFLOW_URI,
 					}
 				: {

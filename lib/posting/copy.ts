@@ -709,6 +709,12 @@ export function withAiCopy(
 /** What the text writer says about its copy (lib/social/meta-llm.ts): that it had little to go on, what it had, and a sentence on it. */
 const COPY_MARKS = ["low_confidence", "grounding_basis", "grounding_note"] as const;
 
+/** The clip's saved text has a caption somewhere. A title alone is only the clip's working title. */
+export function hasCaption(socialMeta: unknown): boolean {
+	const copy = readCopy(socialMeta as Record<string, unknown> | null);
+	return [copy.general, ...Object.values(copy.platforms ?? {}), ...Object.values(copy.accounts ?? {})].some((layer) => Boolean(layer?.caption?.trim()));
+}
+
 /**
  * The text was written with no usable speech behind it, or could not be written
  * at all, and nobody has written General since. Such a post waits for a person.

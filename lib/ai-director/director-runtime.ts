@@ -301,6 +301,7 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 	return withUpgradeNotice(
 		await runToolLoop({
 			message: opts.message,
+			request,
 			transcript,
 			slideDraft: opts.slideDraft ?? null,
 			system: buildDirectorSystem(twoStep, catalog),

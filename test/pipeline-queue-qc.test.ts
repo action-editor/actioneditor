@@ -93,7 +93,7 @@ test("a quick check says what it did not look at, and never releases a post by i
 		(enrichToolResult("queue_qc_render", { ok: true, queueItemId: "q1", verdict }) as { nextStep: { label: string; tool: string } }).nextStep;
 	assert.match(next(result.verdict).label, /the layout was not looked at/);
 	assert.equal(next(result.verdict).tool, "generate_social_meta");
-	assert.equal(next({ pass: true }).label, "QC passed — generate social copy then approve");
+	assert.equal(next({ pass: true }).label, "QC passed — generate social copy, then ask the user to approve");
 	assert.match(next({ pass: false, quick: true }).label, /^QC failed/);
 	// A check asked for by name does not ride on the quick one under way.
 	assert.match(read("lib/mcp/tools/queue.ts"), /\.is\(`args->>\$\{QC_QUICK_ARG\}`, null\)/);

@@ -194,7 +194,7 @@ Connect with `?catalog=guided` appended to the MCP URL to see about 45 tools ins
 | `narrate` | Voiceover + synced karaoke captions on the open template |
 | `add_captions` | Captions from a clip's audio or from text |
 | `talking_scene` | Make a still talk (Wan 2.2 S2V on a GPU box) |
-| `publish` | QC → social copy → approve, then review / auto-schedule / post now |
+| `publish` | QC → social copy → approve (when the user said yes), then review / auto-schedule / post now |
 | `video_from_clips` | Clip ideas → pick → render on a pipeline |
 | `undo` | Undo the last editor change |
 
@@ -222,12 +222,12 @@ After each successful step, **read `nextStep` and call its `tool`**. A `nextStep
 
 `nextStep` may also carry:
 
-- **`askUser`** — a question to put to the user before calling the tool (e.g. *which social account?* *what date/time?*). Ask, then proceed with their answer.
+- **`askUser`** — a question to put to the user before calling the tool (e.g. *may this clip go out?* *which social account?* *what date/time?*). Ask, then proceed with their answer.
 - **`alternatives`** — other valid tools for the same step, each with suggested args. At scheduling, the default `tool` is `queue_auto_schedule`, with `queue_schedule` (specific date/time) and `queue_post_now` (immediate) as alternatives.
 
 ## Social accounts
 
-Publishing goes through the user's connected social accounts. Call **`social_accounts_list`** to get account ids, then pass them as `accountIds` to `queue_approve` / `queue_schedule` / `queue_post_now`. If the user has **no** accounts, the tool returns a **`connectUrl`** — share it (or point them to the app's Integrations page) so they connect one; a clip approved without an account never publishes.
+Publishing goes through the user's connected social accounts. Call **`social_accounts_list`** to get account ids, then pass them as `accountIds` to `queue_approve` / `queue_schedule` / `queue_post_now`. If the user has **no** accounts, the tool returns a **`connectUrl`** — share it (or point them to the app's Integrations page) so they connect one; a clip approved without an account never publishes. A clip in To review goes out only when the user approves it: ask, then pass `userApproved: true` (`action-editor://skills/publish-workflow#who-approves`).
 
 Ratios and resolution are pipeline settings (not per-account): confirm the **selected group's** assigned templates (`groups[].templatesByRatio`) and `bulkGenerate.reframe.outputQuality` with the user **before** rendering. Pipeline `reframe.targetRatios` is a leftover hint and does not drive the run. Changing resolution after render requires re-rendering. Author groups with `pipeline_set_template_group` / `pipeline_set_generate_section` (`action-editor://skills/publish-workflow`). Optional `kind: folder` groups nest a series — `generate_run` on a folder renders descendant videos only; video-only writes still need a video group id.
 

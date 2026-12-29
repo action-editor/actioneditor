@@ -630,7 +630,8 @@ export function planToolSteps(key: string, data: Record<string, unknown>): ToolS
 			if (decision.startsWith("rej")) return [{ tool: "queue_reject", args: { id } }];
 			if (!decision.startsWith("app")) throw new ActionInputError("Decision must be approve or reject.");
 			const accountIds = list(data.accountIds);
-			return [{ tool: "queue_approve", args: { id, ...(accountIds.length ? { accountIds } : {}) } }];
+			// The person set the step up to approve: their own yes (lib/mcp/approval.ts).
+			return [{ tool: "queue_approve", args: { id, ...(accountIds.length ? { accountIds } : {}), userApproved: true } }];
 		}
 		case "write_social_copy": {
 			const queueItemId = need("videoId", "Video id");

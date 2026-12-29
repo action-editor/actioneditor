@@ -5,6 +5,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 import { resolvePipelineQueueActor, PipelineAccessError } from "@/lib/pipeline/access";
 import { readPostingSchedule } from "@/lib/posting/schedule";
 import { clipHasGoneOut, GONE_OUT_MESSAGE } from "@/lib/posting/receipts";
+import { IN_REVIEW_MESSAGE, wasApproved } from "@/lib/pipeline/approval";
 import { isQueueItemPaused } from "@/lib/pipeline/queue-pause";
 import { waitingOrderToWrite } from "@/lib/pipeline/waiting-order";
 
@@ -97,16 +98,17 @@ export async function POST(request: AppRequest) {
 
 	const heldSet = new Set<string>();
 	const results: Array<{ id: string; scheduledFor: string | null; ghlSynced: boolean; error?: string }> = [];
-	// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts), and one that went out has had its time.
+	// A paused post waits until it is resumed (lib/pipeline/queue-pause.ts), one that went out has had its time,
+	// and one in review gets none before it is approved.
 	const { data: metaRows } = await supabase
 		.from("pipeline_queue")
-		.select("id, status, scheduled_for, social_meta, trimmed_video_url, selected_account_ids")
+		.select("id, status, scheduled_for, social_meta, trimmed_video_url, selected_account_ids, post_result")
 		.in("id", requestedIds);
 	for (const row of metaRows ?? []) {
 		if (isQueueItemPaused(row)) heldSet.add(row.id as string);
 		else if (await clipHasGoneOut(supabase, { ...row, id: row.id as string, user_id: effectiveUserId })) {
 			results.push({ id: row.id as string, scheduledFor: null, ghlSynced: false, error: GONE_OUT_MESSAGE });
-		}
+		} else if (!wasApproved(row)) results.push({ id: row.id as string, scheduledFor: null, ghlSynced: false, error: IN_REVIEW_MESSAGE });
 	}
 	const orderedIds = requestedIds.filter((id) => !heldSet.has(id) && !results.some((r) => r.id === id));
 	if (orderedIds.length === 0) {

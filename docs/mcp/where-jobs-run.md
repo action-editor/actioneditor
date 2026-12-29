@@ -124,7 +124,7 @@ Poll after `generate_run` or any longRunning tool returns `{ status: "running", 
 - A transcription in a tab reports Whisper's load: already loaded, read from this browser's cache, or a first download, with bytes. The files stay in the browser's cache, so later jobs do not download them again.
 - Stall windows: 2 minutes by default; 6 hours for transcription, and a pending transcription job is not cancelled at the 1-hour unclaimed cutoff; 30 minutes for Comfy (`editor_animate_scene`, compose, mesh); 10 minutes for `queue_qc_render`, `media_understand` and Qwen SVG.
 - A job that stalled or failed because of the browser it landed in (no Generate section mounted, a tab left open across a deploy) comes back with `retryJobId`, already re-dispatched to the cloud worker. Poll that one instead.
-- When `done: true`, read `result.nextStep` and call that tool. For publishing that chain is `queue_qc_render` → `generate_social_meta` → `queue_approve` → `queue_auto_schedule`.
+- When `done: true`, read `result.nextStep` and call that tool. For publishing that chain is `queue_qc_render` → `generate_social_meta` → the user says yes → `queue_approve` → `queue_auto_schedule`.
 
 ## Fleet
 

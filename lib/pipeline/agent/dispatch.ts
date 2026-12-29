@@ -825,6 +825,7 @@ async function harvestPipeline(opts: {
 		fromProfiles.length > 0 ? fromProfiles : posting.accountIds;
 	const { queueTools } = await import("@/lib/mcp/tools/queue");
 	const { scheduleTools } = await import("@/lib/mcp/tools/schedule");
+	const { ApprovalNeededError } = await import("@/lib/mcp/approval");
 	const ctx = { supabase, userId: opts.userId };
 	for (const item of items ?? []) {
 		const qcPass = qcPassed(item);
@@ -845,13 +846,20 @@ async function harvestPipeline(opts: {
 		}
 		const approve = queueTools.find((t) => t.name === "queue_approve");
 		if (!approve?.handler) continue;
-		const result = (await approve.handler(
-			{
-				id: item.id,
-				accountIds: accountIds.length ? accountIds : undefined,
-			},
-			ctx,
-		)) as { warning?: string; item?: { status?: string } };
+		let result: { warning?: string; item?: { status?: string } };
+		try {
+			result = (await approve.handler(
+				{
+					id: item.id,
+					accountIds: accountIds.length ? accountIds : undefined,
+				},
+				ctx,
+			)) as typeof result;
+		} catch (e) {
+			// Auto post would hold it back (whyItWaits): it stays in review.
+			if (e instanceof ApprovalNeededError) continue;
+			throw e;
+		}
 		// "scheduled": Auto post gave it a time while this wake was reading.
 		if (result?.warning || result?.item?.status === "scheduled") continue;
 		if (posting.publish === "post_now") {
