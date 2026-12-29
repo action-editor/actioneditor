@@ -177,6 +177,11 @@ for (const theme of ["light", "dark"] as const) {
 		await keys.locator("[data-keys-add] select:has(option[value='apify'])").selectOption("apify");
 		await expect(keys.locator("[data-keys-add]").getByRole("link", { name: "Sign up at Apify (affiliate link)" })).toHaveAttribute("href", "https://www.apify.com?fpr=actioneditor");
 		await expect(keys.locator("[data-keys-add]").getByRole("link", { name: "Get a key from Apify" })).toHaveCount(1);
+		// Research runs on the server: the form says a key kept only in this browser is not used by it.
+		const keepIt = keys.locator("[data-keys-add] select:has(option[value='both'])");
+		await keepIt.selectOption("browser");
+		await expect(keys.locator("[data-keys-add]")).toContainText("they need the key kept on your account");
+		await keepIt.selectOption("site");
 		// A key of one's own, shared; and one another person shared.
 		await keys.locator("[data-key-share='anthropic'] button").press("Enter");
 		await expect(keys.locator("[data-key-share='anthropic'] [data-key-share-person]")).toContainText("used 14 times in the last 30 days");

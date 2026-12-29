@@ -36,6 +36,7 @@ export type KeyUse =
 	| "notChosen"
 	| "myMachines"
 	| "webData"
+	| "webDataBrowser"
 	| "workflowWriting"
 	| "workflowVoice"
 	| "workflowRender"
@@ -270,7 +271,8 @@ function serviceRows(input: readonly ServiceInput[], store: "device-service" | "
 			label: keyLabel(s.provider),
 			hint: normalizeHint(s.hint),
 			account: s.account?.label ?? null,
-			uses: ["webData"] as KeyUse[],
+			// What reads data from the web runs on the server (lib/business/post-numbers.ts), which never sees a browser's key.
+			uses: [store === "device-service" ? "webDataBrowser" : "webData"] as KeyUse[],
 			runsOn: store === "device-service" ? ("tab" as const) : ("siteAi" as const),
 			status: refused ? ("refused" as const) : s.locked ? ("locked" as const) : ("ok" as const),
 			message: refused ? (s.lastError ?? null) : null,

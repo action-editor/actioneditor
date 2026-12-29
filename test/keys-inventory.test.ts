@@ -141,7 +141,7 @@ test("every use, place and runs-on line has words in every language", () => {
 	const langs = ["en", "es", "fr", "it", "pt", "hi", "ja", "zh"];
 	for (const lang of langs) {
 		const m = JSON.parse(read(`lib/i18n/messages/${lang}/keys.json`)) as Record<string, Record<string, string>>;
-		for (const u of ["director", "clipping", "contentWriting", "svgGraphics", "notChosen", "myMachines", "webData", "workflowWriting", "workflowVoice", "workflowRender", "workflowMedia", "workflowAll"]) {
+		for (const u of ["director", "clipping", "contentWriting", "svgGraphics", "notChosen", "myMachines", "webData", "webDataBrowser", "workflowWriting", "workflowVoice", "workflowRender", "workflowMedia", "workflowAll"]) {
 			assert.ok(m.uses?.[u], `${lang}: uses.${u}`);
 		}
 		for (const r of ["tab", "tabMachines", "siteAi", "siteMachines", "forward", "kept"]) assert.ok(m.runsOn?.[r], `${lang}: runsOn.${r}`);

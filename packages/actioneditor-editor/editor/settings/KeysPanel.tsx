@@ -1070,7 +1070,7 @@ function AddKeyForm({
 					</select>
 				</label>
 			</div>
-			<p className={muted}>{effectiveKeep === "both" ? t("add.bothNote") : effectiveKeep === "browser" ? t("add.browserNote") : owner === "me" ? t("add.siteNote") : t("add.scopeNote")}</p>
+			<p className={muted}>{effectiveKeep === "both" ? t(service ? "add.webBothNote" : "add.bothNote") : effectiveKeep === "browser" ? t(service ? "add.webBrowserNote" : "add.browserNote") : owner === "me" ? t("add.siteNote") : t("add.scopeNote")}</p>
 			{owner === "me" && shownProvider === "huggingface" && hfClientId && effectiveKeep !== "both" ? (
 				<div className="space-y-1">
 					{/* Pressable while a sign-in waits: its window may be closed (which cannot be seen), and pressing again starts over. */}

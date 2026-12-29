@@ -158,6 +158,7 @@ test("Settings → Keys: a row in each place, and one's own put aside while a sh
 		accountService: [{ provider: "apify", hint: "…1234", account: { label: "olive" }, status: "ok" }],
 		sharedWithMe: [{ provider: "apify", sharedBy: "Omar", inUse: true }],
 	});
+	assert.deepEqual([browser.rows[0].uses, site.rows[0].uses], [["webDataBrowser"], ["webData"]], "only a key on the account is used");
 	assert.deepEqual([browser.rows[0].id, browser.rows[0].status, browser.rows[0].hint], ["device-service:me:apify", "locked", "…1234"]);
 	assert.deepEqual([site.rows[0].id, site.rows[0].account, site.rows[0].pausedFor], ["account-service:me:apify", "olive", "Omar"]);
 	for (const s of SERVICE_KEYS) assert.ok(KEY_LABELS[s.id], `${s.id} has a name`);
