@@ -237,13 +237,14 @@
 			"failed": "Não funcionou. Tente de novo.",
 			"conflict": "Outra pessoa alterou esta página enquanto você editava, então suas alterações não foram salvas. Copie o que precisar e recarregue a página.",
 			"onlyMe": "Só eu posso alterar esta página",
-			"onlyMeHelp": "Quem tem o link ainda pode comentar, aprovar e rejeitar.",
+			"onlyMeHelp": "Quem tem o link ainda pode comentar. Quem aprova é definido em Acesso e aprovações.",
 			"addIdea": "Adicionar aos posts para aprovar",
 			"ideaAdded": "Adicionada aos posts para aprovar",
 			"reviewIntro": "Aprove ou rejeite cada post, ou deixe uma nota.",
+			"readIntro": "Leia cada post, ou deixe uma nota.",
 			"panels": {
 				"research": "Análise",
-				"link": "Link e senha",
+				"link": "Acesso e aprovações",
 				"pipeline": "Pipeline"
 			},
 			"signUp": "Cadastre-se grátis para manter este plano seu, pedir a análise do negócio e colocá-lo em um pipeline.",
@@ -251,7 +252,8 @@
 			"notShown": "Esta página tem blocos próprios, e nenhum deles mostra a análise.",
 			"addResearch": "Adicionar à página",
 			"empty": "Este plano está sendo montado. Volte em breve.",
-			"linkOff": "O link desta página está desativado. Só você e as pessoas do pipeline dela podem abri-la."
+			"linkOff": "O link desta página está desativado. Só você e as pessoas do pipeline dela podem abri-la.",
+			"draftLayout": "Você vê este plano no seu próprio layout, que ainda é um rascunho. Quem mais tem o link vê o layout simples até você publicar o seu em /admin → Páginas."
 		},
 		"link": {
 			"on": "Quem tem o link pode abrir",
@@ -262,6 +264,14 @@
 			"passwordOff": "Tirar a senha",
 			"passwordAbout": "Ela é pedida a quem tem o link. Não a você nem às pessoas do pipeline dela.",
 			"passwordIsOn": "Há uma senha. Ela é pedida a quem tem o link. Não a você nem às pessoas do pipeline dela.",
+			"approvers": "Quem pode aprovar ou pedir mudanças",
+			"approversLink": "Quem tem o link",
+			"approversPipeline": "Só as pessoas do pipeline dela",
+			"approversOwner": "Só o proprietário do pipeline",
+			"approversMe": "Só eu",
+			"approversAboutLink": "Ninguém precisa de conta para aprovar.",
+			"approversAbout": "É preciso entrar para aprovar. Os demais ainda podem ler a página e ver as respostas.",
+			"approversOwners": "Só o proprietário do pipeline pode mudar isso.",
 			"remove": "Excluir esta página",
 			"removeSure": "Excluir a página com os comentários, as respostas e a análise? O pipeline e os vídeos dele ficam. Isso não pode ser desfeito.",
 			"removeYes": "Sim, excluir",
@@ -295,6 +305,7 @@
 			"approvedBy": "Aprovado por {name}, {date}",
 			"changesBy": "Mudanças pedidas por {name}, {date}",
 			"waiting": "Esperando sua resposta",
+			"waits": "Esperando aprovação",
 			"approve": "Aprovar",
 			"changes": "Pedir mudanças",
 			"whatToChange": "O que deve mudar?",
@@ -306,6 +317,12 @@
 			"untitled": "Sem título",
 			"postText": "Texto da publicação",
 			"count": "{count, plural, =0 {Nada espera sua resposta.} one {# espera sua resposta.} other {# esperam sua resposta.}}",
+			"countWaits": "{count, plural, =0 {Nada espera aprovação.} one {# espera aprovação.} other {# esperam aprovação.}}",
+			"only": {
+				"pipeline": "Aqui, só as pessoas convidadas para este plano podem aprovar ou pedir mudanças.",
+				"owner": "Aqui, só o proprietário deste plano pode aprovar ou pedir mudanças."
+			},
+			"signIn": "Entrar",
 			"more": "{count, plural, one {mais #} other {mais #}}",
 			"next": "Em breve",
 			"posted": "Publicado",

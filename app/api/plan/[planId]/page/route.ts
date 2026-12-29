@@ -2,6 +2,7 @@ import type { AppRequest } from "@/src/web/http";
 import { promotionVisitorRules } from "@/lib/pages/entries";
 import { PROMOTION_KIND, sanitizePageBlocks } from "@/lib/pages/kinds";
 import { NOT_YOURS, openPlan } from "@/lib/pages/plan-access";
+import { APPROVERS } from "@/lib/pages/plan-items";
 import { claims, hashPassword, PASSWORD_MAX } from "@/lib/pages/plan-passes";
 import { type PlanPageChange, updatePlanPage } from "@/lib/pages/plan-store";
 import { PageInputError } from "@/lib/pages/types";
@@ -24,6 +25,9 @@ const sorted = (value: unknown): string =>
  * { locked } whether only its maker edits it (a pipeline's plan always is its people's).
  * { on } whether its link opens for anyone else.
  * { password } what everyone else has to type first; "" takes it off. Only a hash of it is kept.
+ *
+ * Its owner alone:
+ * { approvers } who may approve what is on it or ask for changes: "link", "pipeline" or "owner" (plan-items.ts).
  */
 export async function PUT(request: AppRequest, { params }: { params: Promise<{ planId: string }> }) {
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -35,7 +39,11 @@ export async function PUT(request: AppRequest, { params }: { params: Promise<{ p
 	if (open instanceof Response) return open;
 	if ((body.locked !== undefined || body.on !== undefined || body.password !== undefined) && !open.mine) return Response.json({ error: NOT_YOURS }, { status: 403 });
 
-	const change: PlanPageChange = {};
+	const approvers = APPROVERS.find((a) => a === body.approvers);
+	if (body.approvers !== undefined && !open.owner) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	if (body.approvers !== undefined && !approvers) return Response.json({ error: `approvers is one of: ${APPROVERS.join(", ")}.` }, { status: 400 });
+
+	const change: PlanPageChange = approvers ? { approvers } : {};
 	if (body.claim !== undefined) {
 		if (!open.viewer || open.page.createdBy || !claims(body.claim, open.page.id)) return Response.json({ error: NOT_YOURS }, { status: 403 });
 		change.createdBy = open.viewer;

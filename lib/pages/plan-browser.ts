@@ -1,7 +1,7 @@
 /** The browser's side of /api/plan/<name>, /api/pipeline-plan and /api/plans. Each call throws when the answer is not a good one. */
 import { guestSignInHref } from "@/lib/editor/session";
 import type { MyPlans } from "./my-plans";
-import type { Answer, PipelinePlan, PlanLink, PlanLinkProblem, Said } from "./plan-items";
+import type { Answer, Approvers, PipelinePlan, PlanLink, PlanLinkProblem, Said } from "./plan-items";
 import type { PageBlock } from "./types";
 
 /** What the server did not take of a plan: in its own words, and as a code where it has one for it. */
@@ -35,9 +35,18 @@ export interface PlanChange {
 	locked?: boolean;
 	on?: boolean;
 	password?: string;
+	approvers?: Approvers;
 	claim?: string;
 }
-export const changePlan = (name: string, change: PlanChange) => ask<{ blocks?: PageBlock[] | null; locked?: boolean; on?: boolean; hasPassword?: boolean }>(`${planUrl(name)}/page`, "PUT", change);
+/** What the plan is kept as after a change; only what was changed. */
+export interface PlanKept {
+	blocks?: PageBlock[] | null;
+	locked?: boolean;
+	on?: boolean;
+	hasPassword?: boolean;
+	approvers?: Approvers;
+}
+export const changePlan = (name: string, change: PlanChange) => ask<PlanKept>(`${planUrl(name)}/page`, "PUT", change);
 export const removePlan = (name: string) => ask<void>(planUrl(name), "DELETE");
 /** The right password opens the plan in this browser from then on. */
 export const unlockPlan = (name: string, password: string) => ask<unknown>(`${planUrl(name)}/unlock`, "POST", { password });

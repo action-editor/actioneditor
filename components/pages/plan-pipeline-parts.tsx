@@ -100,6 +100,22 @@ function Failed({ failed }: { failed: boolean }) {
 
 // ── Clips to approve ─────────────────────────────────────────────────────────
 
+/** Who approves here, for someone who may not. */
+export function WhoApproves({ plan, className }: { plan: Pick<PlanOnPage, "approve" | "approvers" | "pipeline" | "signedIn" | "signInHref">; className?: string }) {
+	const t = useTranslations(WORDS);
+	if (plan.approve) return null;
+	return (
+		<p className={className} data-who-approves>
+			{t(`only.${plan.approvers === "pipeline" && plan.pipeline ? "pipeline" : "owner"}`)}{" "}
+			{plan.signedIn ? null : (
+				<a className="ael-cp-in underline underline-offset-2" href={plan.signInHref}>
+					{t("signIn")}
+				</a>
+			)}
+		</p>
+	);
+}
+
 /** `id` in the page, for a link in an email to open it at one clip. */
 export const clipAnchor = (key: string): string => key.replace(":", "-");
 
@@ -125,17 +141,23 @@ function Said({ item, plan }: { item: PlanItem; plan: PlanOnPage }) {
 		if (comment.trim() && (await send(() => plan.say(item.key, { comment }, name)))) setComment("");
 	}
 
+	const last = answer ? t(answer.status === "approved" ? "approvedBy" : "changesBy", { name: answer.by, date: day(answer.at) }) : t(plan.approve ? "waiting" : "waits");
+
 	return (
 		<>
-			<fieldset className="ael-cp-answers">
-				<legend>{answer ? t(answer.status === "approved" ? "approvedBy" : "changesBy", { name: answer.by, date: day(answer.at) }) : t("waiting")}</legend>
-				<button type="button" className={`ael-btn ael-btn-sm ${answer?.status === "approved" ? "ael-btn-primary" : "ael-btn-ghost"}`} aria-pressed={answer?.status === "approved"} disabled={busy} onClick={() => void press("approved")}>
-					{t("approve")}
-				</button>
-				<button type="button" className="ael-btn ael-btn-sm ael-btn-ghost" aria-pressed={answer?.status === "rejected"} disabled={busy} onClick={() => void press("rejected")}>
-					{t("changes")}
-				</button>
-			</fieldset>
+			{plan.approve ? (
+				<fieldset className="ael-cp-answers">
+					<legend>{last}</legend>
+					<button type="button" className={`ael-btn ael-btn-sm ${answer?.status === "approved" ? "ael-btn-primary" : "ael-btn-ghost"}`} aria-pressed={answer?.status === "approved"} disabled={busy} onClick={() => void press("approved")}>
+						{t("approve")}
+					</button>
+					<button type="button" className="ael-btn ael-btn-sm ael-btn-ghost" aria-pressed={answer?.status === "rejected"} disabled={busy} onClick={() => void press("rejected")}>
+						{t("changes")}
+					</button>
+				</fieldset>
+			) : (
+				<p className="ael-cp-small">{last}</p>
+			)}
 			{item.comments.length ? (
 				<ul className="ael-cp-comments">
 					{item.comments.map((c) => (
@@ -222,9 +244,10 @@ export function PlanClips({ items, plan, max }: { items: PlanItem[]; plan: PlanO
 	return (
 		<>
 			<p className="ael-cp-count" aria-live="polite">
-				{t("count", { count: waiting })}
+				{t(plan.approve ? "count" : "countWaits", { count: waiting })}
 			</p>
-			<NameField plan={plan} />
+			<WhoApproves plan={plan} className="ael-cp-small ael-cp-only" />
+			{plan.approve || plan.comments ? <NameField plan={plan} /> : null}
 			<ul className="ael-cp-posts">
 				{shown.map((item) => (
 					<Clip key={item.key} item={item} plan={plan} />

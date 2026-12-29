@@ -237,13 +237,14 @@
 			"failed": "Cela n'a pas fonctionné. Réessayez.",
 			"conflict": "Quelqu'un a modifié cette page pendant que vous l'éditiez : vos changements n'ont pas été enregistrés. Copiez ce dont vous avez besoin, puis rechargez la page.",
 			"onlyMe": "Moi seul peux modifier cette page",
-			"onlyMeHelp": "Les autres personnes ayant le lien peuvent toujours commenter, approuver et refuser.",
+			"onlyMeHelp": "Les autres personnes ayant le lien peuvent toujours commenter. Le choix de qui approuve se fait dans Accès et approbations.",
 			"addIdea": "Ajouter aux posts à approuver",
 			"ideaAdded": "Ajoutée aux posts à approuver",
 			"reviewIntro": "Approuvez ou refusez chaque post, ou laissez une note.",
+			"readIntro": "Lisez chaque post, ou laissez une note.",
 			"panels": {
 				"research": "Analyse",
-				"link": "Lien et mot de passe",
+				"link": "Accès et approbations",
 				"pipeline": "Pipeline"
 			},
 			"signUp": "Inscrivez-vous gratuitement pour que ce plan reste à vous, faire analyser l'activité et le mettre sur un pipeline.",
@@ -251,7 +252,8 @@
 			"notShown": "Cette page a ses propres blocs, et aucun n'affiche l'analyse.",
 			"addResearch": "L'ajouter à la page",
 			"empty": "Ce plan est en préparation. Revenez bientôt.",
-			"linkOff": "Le lien vers cette page est désactivé. Seules les personnes de son pipeline et vous pouvez l'ouvrir."
+			"linkOff": "Le lien vers cette page est désactivé. Seules les personnes de son pipeline et vous pouvez l'ouvrir.",
+			"draftLayout": "Vous voyez ce plan avec votre propre mise en page, encore à l'état de brouillon. Les autres personnes ayant le lien le voient avec la mise en page simple tant que vous n'avez pas publié la vôtre dans /admin → Pages."
 		},
 		"link": {
 			"on": "Toute personne ayant le lien peut l'ouvrir",
@@ -262,6 +264,14 @@
 			"passwordOff": "Retirer le mot de passe",
 			"passwordAbout": "Il est demandé aux personnes ayant le lien. Pas à vous ni aux personnes de son pipeline.",
 			"passwordIsOn": "Un mot de passe est actif. Il est demandé aux personnes ayant le lien. Pas à vous ni aux personnes de son pipeline.",
+			"approvers": "Qui peut approuver ou demander des changements",
+			"approversLink": "Toute personne ayant le lien",
+			"approversPipeline": "Seulement les personnes de son pipeline",
+			"approversOwner": "Seulement le propriétaire du pipeline",
+			"approversMe": "Moi uniquement",
+			"approversAboutLink": "Personne n'a besoin de compte pour approuver.",
+			"approversAbout": "Il faut se connecter pour approuver. Les autres peuvent toujours lire la page et voir les réponses.",
+			"approversOwners": "Seul le propriétaire du pipeline peut changer cela.",
 			"remove": "Supprimer cette page",
 			"removeSure": "Supprimer la page avec ses commentaires, ses réponses et son analyse ? Le pipeline et ses vidéos restent. Cette action est irréversible.",
 			"removeYes": "Oui, la supprimer",
@@ -295,6 +305,7 @@
 			"approvedBy": "Approuvé par {name}, {date}",
 			"changesBy": "Changements demandés par {name}, {date}",
 			"waiting": "En attente de votre réponse",
+			"waits": "En attente d'approbation",
 			"approve": "Approuver",
 			"changes": "Demander des changements",
 			"whatToChange": "Que faut-il changer ?",
@@ -306,6 +317,12 @@
 			"untitled": "Sans titre",
 			"postText": "Texte de la publication",
 			"count": "{count, plural, =0 {Rien n'attend votre réponse.} one {# attend votre réponse.} other {# attendent votre réponse.}}",
+			"countWaits": "{count, plural, =0 {Rien n'attend d'approbation.} one {# attend une approbation.} other {# attendent une approbation.}}",
+			"only": {
+				"pipeline": "Ici, seules les personnes invitées à ce plan peuvent approuver ou demander des changements.",
+				"owner": "Ici, seul le propriétaire de ce plan peut approuver ou demander des changements."
+			},
+			"signIn": "Se connecter",
 			"more": "{count, plural, one {# de plus} other {# de plus}}",
 			"next": "À venir",
 			"posted": "Publié",

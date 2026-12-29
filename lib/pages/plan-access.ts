@@ -4,7 +4,9 @@
  * - An open plan: anyone with its link edits it, signed in or not (D1).
  * - A plan its maker keeps to themselves (`pages.data.locked`): only they edit it.
  * - A pipeline's plan (`pages.pipeline_id`): the pipeline's owner and editors edit it, whoever made it.
- *   Everyone else with the link of these two reads it, comments, and approves or rejects what is on it.
+ *   Everyone else with the link of these two reads it and comments.
+ * - What is on a plan is approved or rejected by whoever can open it, or by the people its pipeline is
+ *   shared with, or by its owner alone (`pages.data.approvers`, plan-items.ts), who alone says which.
  * - The site's owner edits any plan they can open, to take down what was reported.
  * - A plan whose link is off exists for its own people alone, and one with a password shows nothing to
  *   anybody else who has not given it.
@@ -29,6 +31,10 @@ export interface PlanAccess {
 	edit: boolean;
 	/** The viewer's own: they made it or, of a pipeline's plan, own or edit the pipeline. Its link, its password and its end are theirs. */
 	mine: boolean;
+	/** The pipeline's owner or, without a pipeline, the plan's maker. */
+	owner: boolean;
+	/** May approve what is on it, or ask for changes. */
+	approve: boolean;
 	/** A password stands before it: nothing of it may be shown. */
 	asks: boolean;
 }
@@ -40,17 +46,20 @@ export async function planAccess(db: SupabaseClient, name: string, viewer: strin
 	const { page } = found;
 	const member = page.pipelineId && viewer ? await getPipelineMembership(db, page.pipelineId, viewer) : null;
 	const mine = page.pipelineId ? member !== null && roleSatisfies(member.role, "editor") : viewer !== null && page.createdBy === viewer;
+	const owner = page.pipelineId ? member?.role === "owner" : mine;
 	const inside = mine || member !== null;
 	if (!page.on && !inside) return null;
 	const asks = page.password !== null && !inside && !passOpens(pass, page);
 	const edit = !asks && (mine || (!page.pipelineId && !page.locked) || (viewer !== null && (await isSiteOwner(db, viewer))));
-	return { ...found, edit, mine, asks };
+	const approve = !asks && (page.approvers === "link" || owner || (page.approvers === "pipeline" && member !== null));
+	return { ...found, edit, mine, owner, approve, asks };
 }
 
 /** What someone who may not edit a plan can still change on a post or ad: their answer to it. */
 export const REVIEW_FIELDS: readonly string[] = ["post_status", "ad_status"];
 
 export const NOT_YOURS = "Only whoever made this plan can change it.";
+export const NOT_AN_APPROVER = "Only the people this plan's owner chose can approve here.";
 
 export interface OpenPlan extends PlanAccess {
 	db: SupabaseClient;

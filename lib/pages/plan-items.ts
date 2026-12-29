@@ -10,6 +10,10 @@ import type { PageBlock } from "./types";
 export const ANSWERS = ["approved", "rejected"] as const;
 export type Answer = (typeof ANSWERS)[number];
 
+/** Who may give one on a plan: whoever can open it; the people its pipeline is shared with; or its pipeline's owner alone and, without a pipeline, its maker. */
+export const APPROVERS = ["link", "pipeline", "owner"] as const;
+export type Approvers = (typeof APPROVERS)[number];
+
 export interface PlanComment {
 	id: string;
 	by: string;
@@ -77,8 +81,8 @@ export interface PlanLink {
 
 /** A pipeline's plan page as the pipeline's own people see it, in its Plan link box. */
 export interface PipelinePlan {
-	/** Null: it has none. `name`: the page is at /plan/<name>. */
-	plan: { name: string; title: string; on: boolean; hasPassword: boolean; steerId: string } | null;
+	/** Null: it has none. `name`: the page is at /plan/<name>. `owner`: the pipeline is the viewer's own. */
+	plan: { name: string; title: string; on: boolean; hasPassword: boolean; approvers: Approvers; owner: boolean; steerId: string } | null;
 	/** What there is on it to film: its posts to approve and its research's ideas, the approved first and the rejected last. */
 	ideas: PostToApprove[];
 	/** What was said of its videos and clip ideas, the last said first. */

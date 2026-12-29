@@ -36,10 +36,12 @@ import {
 import { useFormatter, useTranslations } from "use-intl";
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { PlanPageTools } from "@/components/pages/plan-page-tools";
+import { WhoApproves } from "@/components/pages/plan-pipeline-parts";
 import { ReportPage } from "@/components/pages/report-page";
 import { SitePage } from "@/components/pages/site-page";
 import { VisitorBlocks } from "@/components/pages/visitor-blocks";
 import { PlanOffer } from "@/components/plans/plan-offer";
+import { guestSignInHref } from "@/lib/editor/session";
 import { clientPlanSeed, fillWords, usualPipelineBlocks } from "@/lib/pages/client-plan-seed";
 import { PROMOTION_KIND } from "@/lib/pages/kinds";
 import { addPlanLink, keepClaim, removePlanLink, sayOnPlan } from "@/lib/pages/plan-browser";
@@ -236,6 +238,9 @@ interface PlanClientProps {
 /** Whether the viewer changes the plan, or only reads it, comments and answers. */
 const CanEditContext = createContext(true);
 
+/** Whether the viewer approves and rejects here, and what to say to one who does not. */
+const ApprovalContext = createContext<Parameters<typeof WhoApproves>[0]["plan"]>({ approve: true, approvers: "link", pipeline: null, signedIn: true, signInHref: "" });
+
 /** What visitors may add here (/admin → Pages → Page kinds); everything, as before, when the page has no settings. */
 const VisitorRulesContext = createContext<VisitorRules>({ comments: true, contentRows: true, blocks: [] });
 
@@ -267,6 +272,7 @@ export function PlanClient({ planId, found, offer }: PlanClientProps) {
 	if (!found || !detail) return <StartPlan planId={planId} offer={offer ?? { signedIn: found?.page.signedIn ?? false, free: false }} />;
 
 	const { view, page } = found;
+	const { approve, approvers, pipeline, signedIn } = page;
 	return (
 		<VisitorRulesContext.Provider
 			value={
@@ -276,7 +282,9 @@ export function PlanClient({ planId, found, offer }: PlanClientProps) {
 			}
 		>
 			<CanEditContext.Provider value={page.edit}>
-				<PlanView planId={planId} detail={detail} setDetail={setDetail} refreshDetail={refreshDetail} view={view} page={page} />
+				<ApprovalContext.Provider value={{ approve, approvers, pipeline, signedIn, signInHref: guestSignInHref({ next: `/plan/${planId}` }) }}>
+					<PlanView planId={planId} detail={detail} setDetail={setDetail} refreshDetail={refreshDetail} view={view} page={page} />
+				</ApprovalContext.Provider>
 			</CanEditContext.Provider>
 		</VisitorRulesContext.Provider>
 	);
@@ -790,15 +798,16 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 
 	// ---- What its blocks show of the pipeline, and what is said of it ----
 	const rules = useContext(VisitorRulesContext);
+	const approval = useContext(ApprovalContext);
 	const change = (part: (was: PlanPageData) => Partial<PlanPageData>) => setPage((was) => ({ ...was, ...part(was) }));
 	const onPage: NonNullable<BlockViewContext["plan"]> = {
+		...approval,
 		goals: page.goals,
 		pipeline: page.pipeline,
 		links: page.links,
 		edit,
 		comments: rules.comments,
 		adding: page.adding,
-		signedIn: page.signedIn,
 		say: async (key, said, by) => {
 			const now = await sayOnPlan(planId, key, said, by);
 			change(({ pipeline }) => ({ pipeline: pipeline && { ...pipeline, items: pipeline.items.map((item) => (item.key === key ? { ...item, ...now } : item)) } }));
@@ -843,7 +852,6 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 					blocks={shown}
 					header={client?.header ?? null}
 					footer={client?.footer ?? null}
-					draft={client !== null && page.blocks === null && client.draft}
 					openHref={client?.links.openHref}
 					mcpUrl={client?.links.mcpUrl}
 					clientPlan={research ?? undefined}
@@ -851,7 +859,7 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 					plan={onPage}
 					planSections={sectionViews}
 					addIdea={edit ? addIdea : undefined}
-					notice={page.on ? (empty ? t("page.empty") : undefined) : t("page.linkOff")}
+					notices={[client !== null && page.blocks === null && client.draft ? t("page.draftLayout") : "", page.on ? (empty ? t("page.empty") : "") : t("page.linkOff")].filter(Boolean)}
 					wide
 				/>
 			</SeparateCommentsContext.Provider>
@@ -1988,6 +1996,7 @@ function PlatformsSection(props: PlatformsSectionProps) {
 	const t = useTranslations("publicPages.planClient.platforms");
 	const page = useTranslations("publicPages.planClient.page");
 	const edit = useContext(CanEditContext);
+	const approval = useContext(ApprovalContext);
 	const contentByPlatform = useMemo(() => {
 		const m = new Map<string, PromotionPlanContentRow[]>();
 		for (const c of detail.content) {
@@ -2009,8 +2018,9 @@ function PlatformsSection(props: PlatformsSectionProps) {
 						<Smartphone className="w-6 h-6 text-emerald-11" /> {t("title")}
 					</h2>
 					<p className="text-2 text-gray-11 mt-1">
-						{edit ? t("subtitle") : page("reviewIntro")}
+						{edit ? t("subtitle") : page(approval.approve ? "reviewIntro" : "readIntro")}
 					</p>
+					<WhoApproves plan={approval} className="mt-1 text-2 text-gray-11" />
 				</div>
 				{edit ? <AddPlatformDropdown onAdd={addPlatform} /> : null}
 			</div>
@@ -2821,6 +2831,7 @@ function ReviewBlock(props: ReviewBlockProps) {
 	const { title, accent, status, onSetStatus, comments, draft, setDraft, onSubmit } = props;
 	const t = useTranslations("publicPages.planClient.review");
 	const rules = useContext(VisitorRulesContext);
+	const { approve } = useContext(ApprovalContext);
 	const accentBtn = accent === "emerald" ? "bg-emerald-700 border-emerald-700" : "bg-accent-9 border-accent-8";
 	const accentHover = accent === "emerald" ? "hover:bg-emerald-3" : "hover:bg-accent-3";
 	const statusClass =
@@ -2842,28 +2853,30 @@ function ReviewBlock(props: ReviewBlockProps) {
 						{t(`status.${status}` as never)}
 					</span>
 				</p>
-				<div className="flex gap-2">
-					<button
-						type="button"
-						onClick={() => onSetStatus("approved")}
-						className={`flex-1 flex items-center justify-center gap-1.5 p-2 rounded-lg text-2 font-bold transition-all border ${
-							status === "approved" ? `${accentBtn} text-white shadow-sm` : `bg-gray-1 text-gray-11 ${accentHover} border-gray-6`
-						}`}
-					>
-						<ThumbsUp className="w-4 h-4" /> {t("approve")}
-					</button>
-					<button
-						type="button"
-						onClick={() => onSetStatus("rejected")}
-						className={`flex-1 flex items-center justify-center gap-1.5 p-2 rounded-lg text-2 font-bold transition-all border ${
-							status === "rejected"
-								? "bg-red-9 text-white border-red-8 shadow-sm"
-								: "bg-gray-1 text-gray-11 hover:bg-red-3 border-gray-6"
-						}`}
-					>
-						<ThumbsDown className="w-4 h-4" /> {t("reject")}
-					</button>
-				</div>
+				{approve ? (
+					<div className="flex gap-2">
+						<button
+							type="button"
+							onClick={() => onSetStatus("approved")}
+							className={`flex-1 flex items-center justify-center gap-1.5 p-2 rounded-lg text-2 font-bold transition-all border ${
+								status === "approved" ? `${accentBtn} text-white shadow-sm` : `bg-gray-1 text-gray-11 ${accentHover} border-gray-6`
+							}`}
+						>
+							<ThumbsUp className="w-4 h-4" /> {t("approve")}
+						</button>
+						<button
+							type="button"
+							onClick={() => onSetStatus("rejected")}
+							className={`flex-1 flex items-center justify-center gap-1.5 p-2 rounded-lg text-2 font-bold transition-all border ${
+								status === "rejected"
+									? "bg-red-9 text-white border-red-8 shadow-sm"
+									: "bg-gray-1 text-gray-11 hover:bg-red-3 border-gray-6"
+							}`}
+						>
+							<ThumbsDown className="w-4 h-4" /> {t("reject")}
+						</button>
+					</div>
+				) : null}
 			</div>
 
 			<div className="bg-gray-2 rounded-xl p-3 border border-gray-5">

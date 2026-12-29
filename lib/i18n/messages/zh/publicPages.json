@@ -237,13 +237,14 @@
 			"failed": "操作失败，请重试。",
 			"conflict": "您编辑时有人修改了此页面，因此您的更改未保存。请先复制需要的内容，再重新加载页面。",
 			"onlyMe": "只有我能修改此页面",
-			"onlyMeHelp": "知道链接的其他人仍可评论、批准和拒绝。",
+			"onlyMeHelp": "知道链接的其他人仍可评论。谁能批准在“访问与批准”中设置。",
 			"addIdea": "加入待批准的帖子",
 			"ideaAdded": "已加入待批准的帖子",
 			"reviewIntro": "批准或拒绝每个帖子，或留下备注。",
+			"readIntro": "阅读每个帖子，或留下备注。",
 			"panels": {
 				"research": "分析",
-				"link": "链接和密码",
+				"link": "访问与批准",
 				"pipeline": "流水线"
 			},
 			"signUp": "免费注册，让此方案一直归您所有，并对企业进行分析、把它放到流水线上。",
@@ -251,7 +252,8 @@
 			"notShown": "此页面使用自己的版块，其中没有显示分析的版块。",
 			"addResearch": "添加到页面",
 			"empty": "此方案正在准备中。请稍后再来。",
-			"linkOff": "此页面的链接已关闭。只有您和其流水线的成员可以打开。"
+			"linkOff": "此页面的链接已关闭。只有您和其流水线的成员可以打开。",
+			"draftLayout": "您看到的是您自己的版式，它仍是草稿。在您于 /admin → 页面 发布之前，其他拥有链接的人看到的是简单版式。"
 		},
 		"link": {
 			"on": "任何拥有链接的人都能打开",
@@ -262,6 +264,14 @@
 			"passwordOff": "取消密码",
 			"passwordAbout": "通过链接打开的人需要输入密码。您和其流水线的成员不需要。",
 			"passwordIsOn": "已设置密码。通过链接打开的人需要输入密码。您和其流水线的成员不需要。",
+			"approvers": "谁可以批准或要求修改",
+			"approversLink": "任何拥有链接的人",
+			"approversPipeline": "仅其流水线的成员",
+			"approversOwner": "仅流水线的所有者",
+			"approversMe": "仅我自己",
+			"approversAboutLink": "批准无需账户。",
+			"approversAbout": "他们需要登录才能批准。其他人仍可阅读此页面并看到回复。",
+			"approversOwners": "只有流水线的所有者可以更改此项。",
 			"remove": "删除此页面",
 			"removeSure": "删除此页面及其评论、回复和分析？流水线及其视频会保留。此操作无法撤销。",
 			"removeYes": "是，删除",
@@ -295,6 +305,7 @@
 			"approvedBy": "{name} 已批准，{date}",
 			"changesBy": "{name} 要求修改，{date}",
 			"waiting": "等待您的回复",
+			"waits": "等待批准",
 			"approve": "批准",
 			"changes": "要求修改",
 			"whatToChange": "需要改什么？",
@@ -306,6 +317,12 @@
 			"untitled": "未命名",
 			"postText": "帖子文字",
 			"count": "{count, plural, =0 {没有等待您回复的内容。} other {# 项等待您的回复。}}",
+			"countWaits": "{count, plural, =0 {没有等待批准的内容。} other {# 项等待批准。}}",
+			"only": {
+				"pipeline": "在这里，只有受邀加入此计划的人可以批准或要求修改。",
+				"owner": "在这里，只有此计划的所有者可以批准或要求修改。"
+			},
+			"signIn": "登录",
 			"more": "{count, plural, other {还有 # 项}}",
 			"next": "即将发布",
 			"posted": "已发布",

@@ -690,7 +690,7 @@ function planData(over: Record<string, unknown> = {}) {
 				template: null,
 			},
 			view: { layout: { main: [], side: [], full: [] }, visitors: { comments: true, contentRows: false, blocks: [] }, entries: [] },
-			page: { edit: false, mine: false, locked: true, on: true, hasPassword: false, hasPipeline: true, unclaimed: false, signedIn: false, build: false, adding: true, blocks: null, goals: [], research: null, packages: [], pipeline: null, links: [], client: { title: "", description: "", image: "", header: null, footer: null, links: { openHref: null, mcpUrl: "/api/mcp" }, draft: false, blocks: null }, report: false, ...over },
+			page: { edit: false, mine: false, locked: true, on: true, hasPassword: false, approvers: "link", owner: false, approve: true, hasPipeline: true, unclaimed: false, signedIn: false, build: false, adding: true, blocks: null, goals: [], research: null, packages: [], pipeline: null, links: [], client: { title: "", description: "", image: "", header: null, footer: null, links: { openHref: null, mcpUrl: "/api/mcp" }, draft: false, blocks: null }, report: false, ...over },
 		},
 	};
 }
@@ -828,6 +828,26 @@ for (const theme of ["light", "dark"] as const) {
 		await reads(page, `plan-visitor-${theme}`);
 	});
 
+	test(`someone who may not approve is told who may, reads the answers and still comments, past axe (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		await page.route("https://files.example/**", (route) => route.fulfill({ status: 404, body: "" }));
+		const client = { ...(planData().found.page.client as object), draft: true };
+		await openPlan(page, theme, { pipeline: PIPELINE, approvers: "pipeline", approve: false, client });
+		await expect(page.getByText("2 wait for approval.")).toBeVisible();
+		await expect(page.getByText("Only people invited to this plan can approve or ask for changes here.")).toBeVisible();
+		await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute("href", /next=%2Fplan%2Fjane-homes/);
+		await expect(page.getByRole("button", { name: /^(Approve|Ask for changes)$/ })).toHaveCount(0);
+		const cards = page.locator(".ael-cp-clip");
+		await expect(cards.nth(0)).toContainText("Waiting for approval");
+		await expect(cards.nth(2)).toContainText("Approved by Jane, Dec 28, 2026");
+		await expect(cards.nth(0).getByLabel("Comment")).toBeVisible();
+		// The page is open to them: only the site owner's layout for it is a draft.
+		await expect(page.getByText("You see this plan in your own layout, which is still a draft.")).toBeVisible();
+		await expect(page.getByText("only this site's owners can see this page")).toHaveCount(0);
+		await reads(page, `plan-not-an-approver-${theme}`);
+	});
+
 	test(`a plan's maker says what it is for and has it researched, on a phone and past axe (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await gotoHarness(page);
@@ -887,14 +907,14 @@ for (const theme of ["light", "dark"] as const) {
 				const body = route.request().postDataJSON() as { pipelineId: string; plan?: string };
 				sent.push({ method, body });
 				if (body.plan === "taken-name") return route.fulfill(json({ error: "taken", problem: "taken" }, 409));
-				state = method === "DELETE" ? { ...none } : { ...none, plan: { name: body.plan, title: "Jane Homes", on: true, hasPassword: false, steerId: "content-plan:plan:p1" }, free: [] };
+				state = method === "DELETE" ? { ...none } : { ...none, plan: { name: body.plan, title: "Jane Homes", on: true, hasPassword: false, approvers: "link", owner: true, steerId: "content-plan:plan:p1" }, free: [] };
 			}
 			return route.fulfill(json(state));
 		});
 		await page.route(`${HARNESS_ORIGIN}/api/plan/*/page`, (route) => {
-			const body = route.request().postDataJSON() as { on?: boolean; password?: string };
+			const body = route.request().postDataJSON() as { on?: boolean; password?: string; approvers?: string };
 			sent.push({ method: "PUT", body });
-			return route.fulfill(json({ ...(body.on === undefined ? {} : { on: body.on }), ...(body.password === undefined ? {} : { hasPassword: body.password !== "" }) }));
+			return route.fulfill(json({ ...(body.approvers ? { approvers: body.approvers } : {}), ...(body.on === undefined ? {} : { on: body.on }), ...(body.password === undefined ? {} : { hasPassword: body.password !== "" }) }));
 		});
 		await page.addStyleTag({ content: css });
 		await addSpecBundle(page, bundle);
@@ -914,13 +934,18 @@ for (const theme of ["light", "dark"] as const) {
 		expect(sent.map((s) => s.body)).toEqual([{ pipelineId: PIPE, plan: "taken-name" }, { pipelineId: PIPE, plan: "jane-homes" }]);
 		// Nothing was answered yet: what there is to do is the analysis.
 		await expect(window_.locator("[data-plan-research]")).toBeVisible();
-		await window_.getByRole("button", { name: "Link and password" }).click();
+		await window_.getByRole("button", { name: "Access and approvals" }).click();
 		await window_.getByLabel("Anyone with the link can open it").click();
 		await expect(window_.getByText("Only you and the people of its pipeline can open it now.")).toBeVisible();
 		await window_.getByLabel("Password (optional)").fill("open sesame");
 		await window_.getByRole("button", { name: "Set password" }).click();
 		await expect(window_.getByLabel("New password")).toHaveValue("");
-		expect(sent.slice(2)).toEqual([{ method: "PUT", body: { on: false } }, { method: "PUT", body: { password: "open sesame" } }]);
+		const approvers = window_.getByLabel("Who can approve or ask for changes");
+		await expect(approvers.getByRole("option")).toHaveText(["Anyone with the link", "Only people on its pipeline", "Only the pipeline's owner"]);
+		await approvers.selectOption("pipeline");
+		await expect(window_.getByRole("status")).toHaveText("Saved.");
+		await expect(approvers).toHaveValue("pipeline");
+		expect(sent.slice(2)).toEqual([{ method: "PUT", body: { on: false } }, { method: "PUT", body: { password: "open sesame" } }, { method: "PUT", body: { approvers: "pipeline" } }]);
 		await reads(page, `plan-link-who-${theme}`);
 		await window_.getByRole("button", { name: "Close" }).click();
 		await expect(box).toContainText("/plan/jane-homes");
@@ -933,7 +958,7 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(window_).toContainText("Say the street first");
 		await expect(window_.getByRole("link", { name: "Drone footage" })).toHaveAttribute("href", "https://drive.example/footage");
 		await reads(page, `plan-link-answers-${theme}`);
-		await window_.getByRole("button", { name: "Link and password" }).click();
+		await window_.getByRole("button", { name: "Access and approvals" }).click();
 		await window_.getByRole("button", { name: "Disconnect from this pipeline" }).click();
 		await expect(window_).toHaveCount(0);
 		await expect(box.getByRole("button", { name: "Create plan link" })).toBeVisible();

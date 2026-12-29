@@ -23,6 +23,7 @@ import {
 } from "@/lib/social/promotion-plan";
 import { sanitiseUgcData, type UgcPlanData, type UgcPlanRow } from "@/lib/social/ugc-plan";
 import { PROMOTION_KIND, sanitizePageBlocks, UGC_KIND } from "./kinds";
+import { APPROVERS, type Approvers } from "./plan-items";
 import type { PlanVisitorSwitches } from "./sections";
 import type { PageBlock } from "./types";
 
@@ -136,6 +137,7 @@ export interface PlanPage {
 	on: boolean;
 	/** What is kept of its password (plan-passes.ts); it stays on the server. */
 	password: string | null;
+	approvers: Approvers;
 	/** Its own blocks; null: drawn with the site's layout. */
 	blocks: PageBlock[] | null;
 }
@@ -143,7 +145,7 @@ export interface PlanPage {
 export async function promotionPage(db: SupabaseClient, id: string): Promise<{ plan: ReturnType<typeof toPlanRow>; page: PlanPage } | null> {
 	const row = await planPage(db, PROMOTION_KIND.id, id);
 	if (!row) return null;
-	const { locked, client, password } = row.data ?? {};
+	const { locked, client, password, approvers } = row.data ?? {};
 	return {
 		plan: toPlanRow(row),
 		page: {
@@ -154,6 +156,7 @@ export async function promotionPage(db: SupabaseClient, id: string): Promise<{ p
 			pipelineId: row.pipeline_id,
 			on: row.status !== "hidden",
 			password: typeof password === "string" ? password : null,
+			approvers: APPROVERS.find((a) => a === approvers) ?? "link",
 			blocks: storedBlocks(row.blocks),
 		},
 	};
@@ -178,6 +181,7 @@ export interface PlanPageChange {
 	locked?: boolean;
 	on?: boolean;
 	password?: string | null;
+	approvers?: Approvers;
 	title?: string;
 	pipelineId?: string | null;
 	createdBy?: string;

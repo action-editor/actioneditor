@@ -6,7 +6,7 @@ import {
 	isValidReviewStatus,
 } from "@/lib/social/promotion-plan";
 import { type ContentFields, deleteContent, updateContent } from "@/lib/pages/plan-store";
-import { NOT_YOURS, openPlan, REVIEW_FIELDS } from "@/lib/pages/plan-access";
+import { NOT_AN_APPROVER, NOT_YOURS, openPlan, REVIEW_FIELDS } from "@/lib/pages/plan-access";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -18,8 +18,8 @@ interface RouteContext {
 /**
  * PATCH /api/plan/:planId/content/:contentId
  *
- * Anyone with the URL can edit any field of an open plan's content piece, and
- * answer (the reviews) on any other plan they can open:
+ * Anyone with the URL can edit any field of an open plan's content piece. The
+ * reviews are for those its owner lets approve, on any plan they can open:
  *   - distribution: is_post, is_ad
  *   - reviews: post_status, ad_status
  *   - ad config: ad_budget_mode, ad_budget_amount, targeting
@@ -46,7 +46,9 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 		return Response.json({ error: "Invalid JSON" }, { status: 400 });
 	}
 
-	if (!open.edit && Object.keys(body).some((k) => !REVIEW_FIELDS.includes(k))) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	const asked = Object.keys(body);
+	if (!open.edit && asked.some((k) => !REVIEW_FIELDS.includes(k))) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	if (!open.approve && asked.some((k) => REVIEW_FIELDS.includes(k))) return Response.json({ error: NOT_AN_APPROVER }, { status: 403 });
 
 	const dailyBudget = Number(plan.daily_budget) || 0;
 	const updates: Record<string, unknown> = {};

@@ -286,6 +286,7 @@ See [Clip pipeline](./clip-pipeline.md) steps 7–9 for detail.
 `pipeline_plan_link { pipelineId }` reads the pipeline's page at `/plan/<name>`: its address, what was said of each video (`queueId`), ideas to film and links people left. `op: "connect"` with `name` makes the page. Whoever has the link sees the pipeline's videos, clip ideas and dates and can approve, ask for changes and comment without an account, so end `name` with something hard to guess, and ask the user before you make it or send it.
 
 - An answer there posts and schedules nothing, and a client's approval is not the user's yes. `queue_list` has it as `planAnswer`: tell the user, ask, then `queue_approve` with `userApproved: true`.
+- Anyone with the link approves there, unless the pipeline's owner says otherwise: `op: "approvers"` with `approvers: "pipeline"` (only the people it is shared with, signed in) or `"owner"`.
 - `close` turns the link off, `open` turns it on again, `disconnect` leaves the page to its maker without the pipeline. The user sets its password themselves, in the pipeline's Plan link box.
 
 ## Image, text-only and outside video posts

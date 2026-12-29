@@ -52,7 +52,7 @@ export function SitePage({
 	plan,
 	planSections,
 	addIdea,
-	notice,
+	notices = [],
 	wide = false,
 }: {
 	/** "/press"; missing in the editor's preview. */
@@ -74,8 +74,8 @@ export function SitePage({
 	addIdea?: BlockViewContext["addIdea"];
 	/** A plan's page, laid out as a client's plan is. */
 	wide?: boolean;
-	/** A line above the page, for whoever may see it before others. */
-	notice?: string;
+	/** Lines above a plan: what its reader sees that others do not, or why there is nothing yet. */
+	notices?: readonly string[];
 }) {
 	const t = useTranslations("publicPages.sitePage");
 	const signUpHref = guestSignInHref();
@@ -92,11 +92,11 @@ export function SitePage({
 	const top: ReactNode = (
 		<>
 			{draft ? <p className="ael-draft">{t("draft")}</p> : null}
-			{notice ? (
-				<p role="status" className="ael-draft">
+			{notices.map((notice) => (
+				<p key={notice} role="status" className="ael-draft">
 					{notice}
 				</p>
-			) : null}
+			))}
 			{hasHero(blocks) || !title ? null : (
 				<div className="ael-title">
 					<h1>{title}</h1>

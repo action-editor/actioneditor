@@ -9,7 +9,7 @@ import type { MyPlan } from "@/lib/pages/my-plans";
 import { myPlans } from "@/lib/pages/my-plans-store";
 import { planAccess } from "@/lib/pages/plan-access";
 import { planLinks } from "@/lib/pages/plan-answers";
-import { ALL_PARTS, type PlanLink, type PlanPipeline, pipelineParts, withPipelineBlocks } from "@/lib/pages/plan-items";
+import { ALL_PARTS, type Approvers, type PlanLink, type PlanPipeline, pipelineParts, withPipelineBlocks } from "@/lib/pages/plan-items";
 import { passCookie } from "@/lib/pages/plan-passes";
 import { planPipeline } from "@/lib/pages/plan-pipeline";
 import { type PlanPage, promotionPageId } from "@/lib/pages/plan-store";
@@ -31,6 +31,11 @@ export interface PlanPageData {
 	/** Its link opens for others than its own people. */
 	on: boolean;
 	hasPassword: boolean;
+	approvers: Approvers;
+	/** The viewer says who may approve. */
+	owner: boolean;
+	/** The viewer may approve what is on it, or ask for changes. */
+	approve: boolean;
 	hasPipeline: boolean;
 	/** Nobody has it: it was started without an account (lib/pages/plan-passes.ts). */
 	unclaimed: boolean;
@@ -101,7 +106,7 @@ export async function planPage(name: string): Promise<PlanFound | "off" | "passw
 	const access = await planAccess(db, name, viewer, (await cookies()).get(passCookie(name))?.value);
 	if (!access) return (await promotionPageId(db, name)) ? "off" : null;
 	if (access.asks) return "password";
-	const { page, edit, mine } = access;
+	const { page, edit, mine, owner, approve } = access;
 	const [detail, owners, rules, layout] = await Promise.all([getPlanWithDetails(db, name), isOwners(db, page), promotionVisitorRules(access.plan.visitors), page.client ? clientPlanLayout(viewer) : null]);
 	if (!detail) return null;
 	const client = layout && { ...layout, blocks: owners ? layout.blocks : null, draft: owners && layout.draft };
@@ -120,6 +125,9 @@ export async function planPage(name: string): Promise<PlanFound | "off" | "passw
 			locked: page.locked,
 			on: page.on,
 			hasPassword: page.password !== null,
+			approvers: page.approvers,
+			owner,
+			approve,
 			hasPipeline: page.pipelineId !== null,
 			unclaimed: page.createdBy === null && page.pipelineId === null,
 			signedIn: viewer !== null,

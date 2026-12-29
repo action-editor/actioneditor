@@ -311,7 +311,10 @@ function Manage({
 							plan={plan.name}
 							on={plan.on}
 							hasPassword={plan.hasPassword}
-							onChanged={(change) => set({ ...state, plan: { ...plan, on: change.on ?? plan.on, hasPassword: change.hasPassword ?? plan.hasPassword } })}
+							approvers={plan.approvers}
+							owner={plan.owner}
+							hasPipeline
+							onChanged={({ on = plan.on, hasPassword = plan.hasPassword, approvers = plan.approvers }) => set({ ...state, plan: { ...plan, on, hasPassword, approvers } })}
 							onRemoved={() => {
 								onClose();
 								void load();

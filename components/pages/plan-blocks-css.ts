@@ -48,6 +48,8 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-help{margin-top:auto;padding-top:12px;border-top:1px solid ${border};color:${link};font-size:14px;font-weight:600}
 .ael-c .ael-cp-count{font-weight:600}
 .ael-c .ael-cp-count+*{margin-top:20px}
+.ael-c .ael-cp-count+.ael-cp-only{margin-top:6px}
+.ael-c .ael-cp-only+*{margin-top:20px}
 .ael-c .ael-cp-name{max-width:320px}
 .ael-c .ael-cp-name+.ael-cp-posts{margin-top:24px}
 .ael-c .ael-cp-more{margin-top:24px}

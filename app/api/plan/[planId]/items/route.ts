@@ -1,5 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
-import { commentAuthor, openPlan } from "@/lib/pages/plan-access";
+import { commentAuthor, NOT_AN_APPROVER, openPlan } from "@/lib/pages/plan-access";
 import { ANSWERS, type Answer } from "@/lib/pages/plan-items";
 import { COMMENT_MAX, sayOfItem } from "@/lib/pages/plan-answers";
 import { planItemTitle } from "@/lib/pages/plan-pipeline";
@@ -12,6 +12,7 @@ import { clientIp } from "@/lib/util/client-ip";
  *
  * What someone with the plan's link says of a video or clip idea of its pipeline (`key`,
  * lib/pages/plan-items.ts): "approved", "rejected" or "" to take the answer back, a comment, or both.
+ * An answer is for those its owner lets approve (plan-access.ts).
  * The pipeline's people see it with the video; nothing is posted, scheduled or deleted by it.
  */
 export async function POST(request: AppRequest, { params }: { params: Promise<{ planId: string }> }) {
@@ -20,12 +21,13 @@ export async function POST(request: AppRequest, { params }: { params: Promise<{ 
 	}
 	const open = await openPlan(request, (await params).planId);
 	if (open instanceof Response) return open;
-	const { db, page, plan, edit, viewer } = open;
+	const { db, page, plan, edit, approve, viewer } = open;
 	const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 	const key = typeof body.key === "string" ? body.key : "";
 	const status = body.status === "" ? "" : ANSWERS.find((a) => a === body.status);
 	const comment = typeof body.comment === "string" ? body.comment.trim().slice(0, COMMENT_MAX) : "";
 	if (status === undefined && !comment) return Response.json({ error: "Say approved, rejected or write a comment." }, { status: 400 });
+	if (status !== undefined && !approve) return Response.json({ error: NOT_AN_APPROVER }, { status: 403 });
 	if (comment && !edit) {
 		const rules = await promotionVisitorRules();
 		if (rules.comments === false || plan.visitors.comments === false) return Response.json({ error: "Comments are off on this plan." }, { status: 403 });

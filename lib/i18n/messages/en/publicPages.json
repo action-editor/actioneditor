@@ -237,13 +237,14 @@
 			"failed": "That didn't work. Try again.",
 			"conflict": "Someone else changed this page while you were editing, so yours was not saved. Copy what you need, then reload the page.",
 			"onlyMe": "Only I can change this page",
-			"onlyMeHelp": "Others with the link can still comment, approve and reject.",
+			"onlyMeHelp": "Others with the link can still comment. Who approves is set in Access and approvals.",
 			"addIdea": "Add to posts to approve",
 			"ideaAdded": "Added to posts to approve",
 			"reviewIntro": "Approve or reject each post, or leave a note.",
+			"readIntro": "Read each post, or leave a note.",
 			"panels": {
 				"research": "Analysis",
-				"link": "Link and password",
+				"link": "Access and approvals",
 				"pipeline": "Pipeline"
 			},
 			"signUp": "Sign up free to keep this plan yours, have the business analyzed and put it on a pipeline.",
@@ -251,7 +252,8 @@
 			"notShown": "This page has blocks of its own, and none of them shows the analysis.",
 			"addResearch": "Add it to the page",
 			"empty": "This plan is being put together. Come back soon.",
-			"linkOff": "The link to this page is off. Only you and the people of its pipeline can open it."
+			"linkOff": "The link to this page is off. Only you and the people of its pipeline can open it.",
+			"draftLayout": "You see this plan in your own layout, which is still a draft. Everyone else with the link sees it in the plain layout until you publish yours in /admin → Pages."
 		},
 		"link": {
 			"on": "Anyone with the link can open it",
@@ -262,6 +264,14 @@
 			"passwordOff": "Take the password off",
 			"passwordAbout": "People with the link are asked for it. You and the people of its pipeline are not.",
 			"passwordIsOn": "A password is on. People with the link are asked for it. You and the people of its pipeline are not.",
+			"approvers": "Who can approve or ask for changes",
+			"approversLink": "Anyone with the link",
+			"approversPipeline": "Only people on its pipeline",
+			"approversOwner": "Only the pipeline's owner",
+			"approversMe": "Only me",
+			"approversAboutLink": "Nobody needs an account to approve.",
+			"approversAbout": "They sign in to approve. Everyone else can still read the page and see the answers.",
+			"approversOwners": "Only the pipeline's owner can change this.",
 			"remove": "Delete this page",
 			"removeSure": "Delete the page with its comments, answers and analysis? A pipeline and its videos stay. This cannot be undone.",
 			"removeYes": "Yes, delete it",
@@ -295,6 +305,7 @@
 			"approvedBy": "Approved by {name}, {date}",
 			"changesBy": "Changes asked by {name}, {date}",
 			"waiting": "Waiting for your answer",
+			"waits": "Waiting for approval",
 			"approve": "Approve",
 			"changes": "Ask for changes",
 			"whatToChange": "What should change?",
@@ -306,6 +317,12 @@
 			"untitled": "Untitled",
 			"postText": "Text of the post",
 			"count": "{count, plural, =0 {Nothing waits for your answer.} one {# waits for your answer.} other {# wait for your answer.}}",
+			"countWaits": "{count, plural, =0 {Nothing waits for approval.} one {# waits for approval.} other {# wait for approval.}}",
+			"only": {
+				"pipeline": "Only people invited to this plan can approve or ask for changes here.",
+				"owner": "Only this plan's owner can approve or ask for changes here."
+			},
+			"signIn": "Sign in",
 			"more": "{count, plural, one {# more} other {# more}}",
 			"next": "Coming up",
 			"posted": "Posted",

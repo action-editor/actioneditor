@@ -13,7 +13,7 @@ import { PlanResearch } from "@/components/plans/plan-research";
 import { guestSignInHref } from "@/lib/editor/session";
 import { PROMOTION_KIND } from "@/lib/pages/kinds";
 import type { MyPlans } from "@/lib/pages/my-plans";
-import { changePlan, claimOf, connectPlan, loadMyPlans, type PlanChange, PlanRefused, pipelineForPlan, pipelineHref, planSignUpHref } from "@/lib/pages/plan-browser";
+import { changePlan, claimOf, connectPlan, loadMyPlans, type PlanChange, type PlanKept, PlanRefused, pipelineForPlan, pipelineHref, planSignUpHref } from "@/lib/pages/plan-browser";
 import type { PageBlock } from "@/lib/pages/types";
 import type { PlanPageData } from "@/src/screens/shared-plan-server";
 import { PageEditor } from "./page-editor";
@@ -48,7 +48,7 @@ export function PlanPageTools({
 	/** Say that the last change is kept. Held by the page, since saving can change where this is drawn. */
 	saved: boolean;
 	onDraft: (blocks: PageBlock[] | null) => void;
-	onSaved: (change: { blocks?: PageBlock[] | null; locked?: boolean; on?: boolean; hasPassword?: boolean }) => void;
+	onSaved: (change: PlanKept) => void;
 }) {
 	const t = useTranslations("publicPages.planClient.page");
 	const { labels, translate } = usePageEditorLabels();
@@ -162,7 +162,7 @@ export function PlanPageTools({
 					{open ? (
 						// The pickers and buttons of the editor, in its colours.
 						<div id={`${id}-${open}`} className="openreel-editor max-w-2xl border-t border-gray-5 pt-4">
-							{open === "research" ? <PlanResearch plan={planId} onMade={reload} /> : open === "link" ? <PlanLinkSettings plan={planId} on={page.on} hasPassword={page.hasPassword} onChanged={onSaved} onRemoved={() => window.location.assign("/plan")} /> : <PipelineOf plan={planId} />}
+							{open === "research" ? <PlanResearch plan={planId} onMade={reload} /> : open === "link" ? <PlanLinkSettings plan={planId} on={page.on} hasPassword={page.hasPassword} approvers={page.approvers} owner={page.owner} hasPipeline={page.hasPipeline} onChanged={onSaved} onRemoved={() => window.location.assign("/plan")} /> : <PipelineOf plan={planId} />}
 						</div>
 					) : null}
 				</>

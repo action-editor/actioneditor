@@ -123,9 +123,15 @@ test("an AI app makes, reads, opens and closes the page of a pipeline it may edi
 	await assert.rejects(call(OTHER, { pipelineId: PIPELINE }), /not found/);
 	await assert.rejects(call(VIEWER, { pipelineId: PIPELINE, op: "close" }), /editor/);
 	await assert.rejects(call(MAKER, { pipelineId: SECOND_PIPELINE, op: "connect", name: "theirs" }), /Pick another name/);
-	assert.deepEqual((await call(MAKER, { pipelineId: SECOND_PIPELINE, op: "connect", name: "second-2027", title: "Second" })).plan, { url: "https://site.example/plan/second-2027", name: "second-2027", title: "Second", open: true, hasPassword: false });
+	assert.deepEqual((await call(MAKER, { pipelineId: SECOND_PIPELINE, op: "connect", name: "second-2027", title: "Second" })).plan, { url: "https://site.example/plan/second-2027", name: "second-2027", title: "Second", open: true, hasPassword: false, approvers: "link" });
 	page(CLIENT_PAGE).data.password = "salt.hash";
 	const closed = await call(EDITOR, { pipelineId: PIPELINE, op: "close" });
 	assert.deepEqual([closed.plan?.open, closed.plan?.hasPassword, JSON.stringify(closed).includes("salt")], [false, true, false]);
+	// Who may approve there is for the pipeline's owner to say.
+	await assert.rejects(call(EDITOR, { pipelineId: PIPELINE, op: "approvers", approvers: "link" }), /owner/);
+	await assert.rejects(call(MAKER, { pipelineId: PIPELINE, op: "approvers" }), /approvers is one of: link, pipeline, owner/);
+	assert.equal((await call(MAKER, { pipelineId: PIPELINE, op: "approvers", approvers: "pipeline" })).plan?.approvers, "pipeline");
+	const box = async (viewer: string) => ((await link("GET", viewer, { pipelineId: PIPELINE })).body as { plan: { approvers: string; owner: boolean } }).plan;
+	assert.deepEqual([(await box(MAKER)).owner, (await box(EDITOR)).owner, (await box(EDITOR)).approvers], [true, false, "pipeline"]);
 	assert.equal((await call(EDITOR, { pipelineId: PIPELINE, op: "disconnect" })).plan, null);
 });

@@ -114,6 +114,37 @@ test("comments and links stop where the plan's people turn them off for others",
 	assert.deepEqual([(await links("POST", { url: "drive.example/a" }, null)).status, (await links("POST", { url: "drive.example/a" }, MAKER)).status], [403, 201]);
 });
 
+test("whose approval counts is its owner's to say: anyone's with the link, its pipeline's people's, or the owner's alone", async () => {
+	const answer = async (viewer: string | null, planId = "jane-homes") => (await items(planId, { key: `video:${WAITING}`, status: "approved" }, viewer)).status;
+	const may = async () => {
+		const statuses = [];
+		for (const viewer of [null, OTHER, OWNER, VIEWER, EDITOR, MAKER]) statuses.push(await answer(viewer));
+		return statuses;
+	};
+	assert.deepEqual(await may(), [200, 200, 200, 200, 200, 200]);
+	for (const viewer of [null, OTHER, OWNER, VIEWER, EDITOR]) assert.equal((await page("jane-homes", { approvers: "owner" }, viewer)).status, 403, String(viewer));
+	assert.equal((await page("jane-homes", { approvers: "everyone" }, MAKER)).status, 400);
+	assert.deepEqual((await page("jane-homes", { approvers: "pipeline" }, MAKER)).body, { approvers: "pipeline" });
+	// The site's owner may take things down, and is still not one of the pipeline's people.
+	assert.deepEqual(await may(), [403, 403, 403, 200, 200, 200]);
+	// Nobody else takes an answer back, and everyone still comments.
+	assert.equal((await items("jane-homes", { key: `video:${WAITING}`, status: "" }, null)).status, 403);
+	const said = await items("jane-homes", { key: `video:${WAITING}`, comment: "Shorter", name: "Jane" }, null);
+	assert.deepEqual([said.status, (said.body as { answer: { status: string } }).answer.status], [200, "approved"]);
+	assert.equal((await page("jane-homes", { approvers: "owner" }, MAKER)).status, 200);
+	assert.deepEqual(await may(), [403, 403, 403, 403, 403, 200]);
+	// Without its pipeline the page is its maker's.
+	row(CLIENT_PAGE).data.approvers = "pipeline";
+	row(CLIENT_PAGE).pipeline_id = null;
+	const { planAccess } = await import("../lib/pages/plan-access");
+	const approves = async (viewer: string | null) => (await planAccess(db.client, "jane-homes", viewer))?.approve;
+	assert.deepEqual([await approves(EDITOR), await approves(null), await approves(MAKER)], [false, false, true]);
+	// Behind its password nobody approves.
+	row(CLIENT_PAGE).data.approvers = "link";
+	row(CLIENT_PAGE).data.password = "salt.hash";
+	assert.equal(await approves(null), false);
+});
+
 test("a video plays for whoever may see the plan, while the page shows it", async () => {
 	const played = await video(WAITING, null);
 	assert.ok([200, 302].includes(played.status), String(played.status));
@@ -198,14 +229,17 @@ test("with the link, people answer a kept plan's posts and change nothing else",
 	assert.equal(await content({ post_status: "approved" }, null), 200);
 	assert.equal((db.tables.page_entries.find((e) => e.id === post)?.block as { post_status: string }).post_status, "approved");
 	assert.deepEqual([await content({ title: "Mine now" }, OTHER), await content({ post_status: "rejected", title: "Mine now" }, null), await content({ title: "Better" }, MAKER)], [403, 403, 200]);
+	// Where only its maker approves, whoever else may change a post does not.
+	assert.equal((await page("own-plan", { approvers: "owner" }, MAKER)).status, 200);
+	assert.deepEqual([await content({ post_status: "rejected" }, null), await content({ ad_status: "approved" }, OWNER), await content({ title: "Best" }, OWNER), await content({ post_status: "rejected" }, MAKER)], [403, 403, 200, 200]);
 });
 
 test("the plan page's words, and a name for every block it can hold, are there in every language", async () => {
 	const { readFileSync } = await import("node:fs");
 	const read = (locale: string, file: string) => JSON.parse(readFileSync(`lib/i18n/messages/${locale}/${file}.json`, "utf8"));
-	const words = Object.keys(read("en", "publicPages").planClient.page);
+	const english = read("en", "publicPages").planClient;
 	for (const locale of LOCALES) {
-		for (const k of words) assert.ok(read(locale, "publicPages").planClient.page[k], `${locale} planClient.page.${k}`);
+		for (const part of ["page", "link", "clips"]) for (const k of Object.keys(english[part])) assert.ok(read(locale, "publicPages").planClient[part][k], `${locale} planClient.${part}.${k}`);
 		for (const type of PROMOTION_KIND.blockTypes) assert.ok(read(locale, "editorSettings").myPage.blocks[type]?._name, `${locale} block ${type}`);
 	}
 });

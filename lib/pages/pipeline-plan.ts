@@ -33,14 +33,14 @@ const lastSaid = ({ answer, comments }: Said): string => [answer?.at ?? "", comm
 
 /** The plan page of a pipeline, and what people wrote there, for someone who may see the pipeline. */
 export async function pipelinePlan(db: SupabaseClient, viewer: string, pipelineId: string): Promise<PipelinePlan> {
-	await assertPipelineAccess(db, pipelineId, viewer);
+	const { role } = await assertPipelineAccess(db, pipelineId, viewer);
 	const name = await planOfPipeline(db, pipelineId);
 	const found = name && (await promotionPage(db, name));
 	if (!found) return { plan: null, ideas: [], said: [], links: [], free: (await listPlans(db, viewer, [])).map(({ id, title }) => ({ id, title })) };
 	const { plan, page } = found;
 	const [said, links, ideas] = await Promise.all([saidOnPlan(db, page.id), planLinks(db, page.id, viewer), ideasOnPage(db, page.id)]);
 	return {
-		plan: { name, title: plan.title, on: page.on, hasPassword: page.password !== null, steerId: pageSteerId(page.id) },
+		plan: { name, title: plan.title, on: page.on, hasPassword: page.password !== null, approvers: page.approvers, owner: role === "owner", steerId: pageSteerId(page.id) },
 		ideas,
 		said: [...said]
 			.map(([key, s]) => ({ key, ...s }))

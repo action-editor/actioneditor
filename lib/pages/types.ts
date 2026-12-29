@@ -9,7 +9,7 @@
 import type { ReactNode } from "react";
 import type { PlanPackage, PlanResearch } from "@/lib/business/client-plan";
 import type { Goal } from "@/lib/onboarding/goals";
-import type { Answer, PlanLink, PlanPipeline } from "./plan-items";
+import type { Answer, Approvers, PlanLink, PlanPipeline } from "./plan-items";
 
 /** A value a block's props can hold: plain JSON, so a page passes through a server function's loader data as it is. */
 export type PageJson = string | number | boolean | null | PageJson[] | { [key: string]: PageJson };
@@ -125,6 +125,11 @@ export interface PlanOnPage {
 	adding: boolean;
 	/** What they write carries their account's name; anyone else is asked for one. */
 	signedIn: boolean;
+	/** May approve and ask for changes; `approvers`: who may. */
+	approve: boolean;
+	approvers: Approvers;
+	/** Where someone without an account signs in and comes back. */
+	signInHref: string;
 	/** Each of these rejects when it was not kept. `status` "" takes an answer back. */
 	say: (key: string, said: { status?: Answer | ""; comment?: string }, name: string) => Promise<void>;
 	addLink: (link: { url: string; note: string }, name: string) => Promise<void>;
