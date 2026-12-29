@@ -246,7 +246,7 @@ export function PlanClips({ items, plan, max }: { items: PlanItem[]; plan: PlanO
 			<p className="ael-cp-count" aria-live="polite">
 				{t(plan.approve ? "count" : "countWaits", { count: waiting })}
 			</p>
-			<WhoApproves plan={plan} className="ael-cp-small ael-cp-only" />
+			{plan.approve ? <p className="ael-cp-small ael-cp-only">{t("approveTells")}</p> : <WhoApproves plan={plan} className="ael-cp-small ael-cp-only" />}
 			{plan.approve || plan.comments ? <NameField plan={plan} /> : null}
 			<ul className="ael-cp-posts">
 				{shown.map((item) => (

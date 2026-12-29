@@ -318,6 +318,7 @@
 			"postText": "帖子文字",
 			"count": "{count, plural, =0 {没有等待您回复的内容。} other {# 项等待您的回复。}}",
 			"countWaits": "{count, plural, =0 {没有等待批准的内容。} other {# 项等待批准。}}",
+			"approveTells": "批准会通知团队，视频不会因此自动发布。",
 			"only": {
 				"pipeline": "在这里，只有受邀加入此计划的人可以批准或要求修改。",
 				"owner": "在这里，只有此计划的所有者可以批准或要求修改。"

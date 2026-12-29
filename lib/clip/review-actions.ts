@@ -15,7 +15,6 @@ import { brandWithPlan, type PipelineWriting, pipelineWriting } from "@/lib/soci
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 import type {
 	EditablePost,
-	SocialAccount,
 	DefaultPublishingProfile,
 	RequiredTextRuleLite,
 } from "@/app/(workspace)/workspace/media/components/review-card";
@@ -23,6 +22,9 @@ import type { ClipWord } from "@/app/(workspace)/workspace/media/components/clip
 import type { SubtitleSettings } from "@/lib/caption/subtitle-builder";
 import type { Said } from "@/lib/pages/plan-items";
 import type { ReframeSettings } from "@/lib/pipeline/pipeline-settings";
+import type { PipelineRole } from "@/lib/pipeline/access";
+import { approvedState, type PostedTo, postedTo } from "@/lib/pipeline/approved-list";
+import { postsChanged } from "@/lib/pipeline/posts-changed";
 
 /** The subset of a pipeline_queue row the Review card + actions rely on. */
 export interface ReviewQueueItem {
@@ -111,8 +113,14 @@ export function buildEditorContext(): MediaEditorContext {
 /*  Queue mutations                                                    */
 /* ------------------------------------------------------------------ */
 
-/** What a change to a queue row came to; `error` is the server's own sentence, or empty when it gave none. */
-type QueueChange = { ok: true } | { ok: false; error: string };
+/**
+ * What a change to a queue row came to. `item` is the row as it is now, where the server gave it back.
+ * `error` is the server's own sentence, or empty when it gave none; `refused` the posting service's,
+ * for a change that was kept here and not taken there.
+ */
+export type QueueChange =
+	| { ok: true; item?: ReviewQueueItem; refused?: string }
+	| { ok: false; error: string; item?: ReviewQueueItem };
 
 async function patchQueue(id: string, updates: Record<string, unknown>): Promise<QueueChange> {
 	const res = await fetch("/api/pipeline-queue", {
@@ -121,58 +129,75 @@ async function patchQueue(id: string, updates: Record<string, unknown>): Promise
 		credentials: "include",
 		body: JSON.stringify({ id, ...updates }),
 	});
-	if (res.ok) return { ok: true };
-	const body = (await res.json().catch(() => null)) as { error?: string } | null;
-	return { ok: false, error: body?.error ?? "" };
+	const body = (await res.json().catch(() => null)) as {
+		error?: string;
+		item?: ReviewQueueItem;
+		ghlSync?: { ok?: boolean; error?: string };
+	} | null;
+	if (!res.ok) return { ok: false, error: body?.error ?? "" };
+	return {
+		ok: true,
+		...(body?.item ? { item: body.item } : {}),
+		...(body?.ghlSync?.ok === false ? { refused: body.ghlSync.error ?? "" } : {}),
+	};
 }
 
-/** Approve a clip: persist selected accounts + per-account content, set status. */
+/** The text a card holds, as it is stored on the row: in layers when given, else per account. */
+function writtenMeta(item: ReviewQueueItem, copy?: PostCopy, perAccountContent?: PerAccountContent): Record<string, unknown> | null {
+	if (copy) return writeCopy(item.social_meta as Record<string, unknown> | undefined, copy);
+	return perAccountContent ? { ...(item.social_meta || {}), per_account: perAccountContent } : null;
+}
+
+/**
+ * Approve a clip: persist selected accounts + per-account content, set status. It gets the pipeline's
+ * next free posting time where it has posting times, unless `hold` says to leave it without one.
+ */
 export async function approvePost(opts: {
 	item: ReviewQueueItem;
 	accountIds: string[];
 	perAccountContent?: PerAccountContent;
 	/** The text in layers. Stored instead of perAccountContent when given. */
 	copy?: PostCopy;
+	hold?: boolean;
 }): Promise<QueueChange> {
-	const updates: Record<string, unknown> = {
+	const social_meta = writtenMeta(opts.item, opts.copy, opts.perAccountContent);
+	const done = await patchQueue(opts.item.id, {
 		status: "approved",
 		selected_account_ids: opts.accountIds,
-	};
-	if (opts.copy) {
-		updates.social_meta = writeCopy(opts.item.social_meta as Record<string, unknown> | undefined, opts.copy);
-	} else if (opts.perAccountContent) {
-		const meta = { ...(opts.item.social_meta || {}) } as Record<string, unknown>;
-		meta.per_account = opts.perAccountContent;
-		updates.social_meta = meta;
-	}
-	return patchQueue(opts.item.id, updates);
-}
-
-/**
- * Save the text and the chosen accounts without approving: the post stays in
- * To review. Resolves with the stored social_meta, or null when the save failed.
- */
-export async function saveReviewText(opts: {
-	item: ReviewQueueItem;
-	accountIds: string[];
-	copy: PostCopy;
-}): Promise<Record<string, unknown> | null> {
-	const social_meta = writeCopy(opts.item.social_meta as Record<string, unknown> | undefined, opts.copy);
-	const res = await fetch("/api/pipeline-queue", {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		credentials: "include",
-		body: JSON.stringify({ id: opts.item.id, social_meta, selected_account_ids: opts.accountIds }),
+		...(social_meta ? { social_meta } : {}),
+		...(opts.hold ? { autoSchedule: false, scheduled_for: null } : {}),
 	});
-	if (!res.ok) return null;
-	const body = (await res.json().catch(() => null)) as { item?: { social_meta?: Record<string, unknown> } } | null;
-	return body?.item?.social_meta ?? social_meta;
+	if (done.ok) postsChanged();
+	return done;
 }
 
 /**
- * Post later: approve with the chosen accounts and copy, then pin the post to
- * `at` (the same two writes as Schedule in the Publish column). The queue route
- * syncs the time to the posting service. Resolves with the server's message on failure.
+ * Save the text and the chosen accounts and nothing else: a post in To review stays there, and an
+ * approved one keeps its time (its posting service gets the new text).
+ */
+export async function saveReviewText(opts: { item: ReviewQueueItem; accountIds: string[]; copy: PostCopy }): Promise<QueueChange> {
+	const social_meta = writeCopy(opts.item.social_meta as Record<string, unknown> | undefined, opts.copy);
+	const done = await patchQueue(opts.item.id, { social_meta, selected_account_ids: opts.accountIds });
+	if (!done.ok) return done;
+	postsChanged();
+	return { ...done, item: done.item ?? { ...opts.item, social_meta, selected_account_ids: opts.accountIds } };
+}
+
+/** Give an approved post its time. The queue route hands it to the posting service. */
+export async function setPostTime(id: string, at: Date): Promise<QueueChange> {
+	const done = await patchQueue(id, { status: "scheduled", scheduled_for: at.toISOString(), queue_position: null });
+	postsChanged();
+	if (!done.ok) return { ok: false, error: done.error || "Approved, but the time was not set." };
+	if (done.refused !== undefined) {
+		return { ok: false, error: done.refused || "The posting service did not accept this time.", item: done.item };
+	}
+	return done;
+}
+
+/**
+ * Post later: approve with the chosen accounts and copy, then pin the post to `at` (the same two
+ * writes as Schedule in the Publish column). Resolves with the server's message on failure, and with
+ * the row as it was left.
  */
 export async function postLaterPost(opts: {
 	item: ReviewQueueItem;
@@ -180,25 +205,77 @@ export async function postLaterPost(opts: {
 	perAccountContent?: PerAccountContent;
 	copy?: PostCopy;
 	at: Date;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
-	const approved = await approvePost(opts);
+}): Promise<QueueChange> {
+	const { at, ...post } = opts;
+	const approved = await approvePost({ ...post, hold: true });
 	if (!approved.ok) return { ok: false, error: approved.error || "Could not save the accounts and copy." };
-	const res = await fetch("/api/pipeline-queue", {
-		method: "PATCH",
+	const timed = await setPostTime(opts.item.id, at);
+	return timed.item ? timed : { ...timed, item: approved.item };
+}
+
+/** What Post now came to: who has the post, who does not and why. */
+export interface PostNowOutcome extends PostedTo {
+	/** Nothing was sent, in the server's own words ("" when it gave none). */
+	refused?: string;
+	/** No answer came back, so nobody knows whether it went out. */
+	noAnswer?: true;
+}
+
+/** Send an approved post to its accounts now. `row` is what is known of its queue row after it. */
+export async function sendPostNow(id: string): Promise<{ outcome: PostNowOutcome; row: Partial<ReviewQueueItem> }> {
+	const none = { sent: [], failed: [] };
+	const body = await fetch("/api/pipeline-queue/post", {
+		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		credentials: "include",
-		body: JSON.stringify({
-			id: opts.item.id,
-			status: "scheduled",
-			scheduled_for: opts.at.toISOString(),
-			queue_position: null,
-		}),
-	});
-	const body = (await res.json().catch(() => null)) as { error?: string; ghlSync?: { ok?: boolean; error?: string } } | null;
-	if (!res.ok) return { ok: false, error: body?.error || "Approved, but the time was not set." };
-	if (body?.ghlSync?.ok === false) return { ok: false, error: body.ghlSync.error || "The posting service did not accept this time." };
-	if (typeof window !== "undefined") window.dispatchEvent(new Event("ae:upcoming-changed"));
-	return { ok: true };
+		body: JSON.stringify({ id }),
+	})
+		.then(async (res) => ({ ok: res.ok, json: (await res.json()) as { status?: string; results?: unknown; error?: string } }))
+		// No connection, or the host's own error page: the post may have gone out all the same.
+		.catch(() => null);
+	postsChanged();
+	if (!body) return { outcome: { ...none, noAnswer: true }, row: {} };
+	if (!body.ok) return { outcome: { ...none, refused: body.json.error ?? "" }, row: {} };
+	const outcome = postedTo(body.json);
+	return {
+		outcome,
+		row: {
+			status: body.json.status,
+			post_result: { results: body.json.results },
+			error: outcome.failed.map((f) => f.error).join("; ") || null,
+			updated_at: new Date().toISOString(),
+		},
+	};
+}
+
+/**
+ * Post now from the review card: approve what the card shows, without a time, and send it. A post that
+ * is approved already and was not changed goes straight out, so when it is refused it keeps its time.
+ * `saved`: the row has the text and accounts the card shows.
+ */
+export async function postNowPost(opts: {
+	item: ReviewQueueItem;
+	accountIds: string[];
+	copy: PostCopy;
+	/** The person changed something in the card and did not save it. */
+	changed: boolean;
+}): Promise<{ outcome: PostNowOutcome; item: ReviewQueueItem; saved: boolean }> {
+	const { changed: edited, ...post } = opts;
+	let item = opts.item;
+	// The card picks an account for a post that has none, or whose account is gone: that is not on the row yet.
+	const stored = item.selected_account_ids ?? [];
+	const changed = edited || stored.length !== opts.accountIds.length || opts.accountIds.some((id) => !stored.includes(id));
+	const ready =
+		approvedState(item) === "stuck" || (!changed && (item.status === "scheduled" || (item.status === "approved" && !item.scheduled_for)));
+	if (!ready) {
+		const approved = await approvePost({ ...post, hold: true });
+		if (!approved.ok) return { outcome: { sent: [], failed: [], refused: approved.error }, item, saved: false };
+		item = { ...item, ...(approved.item ?? { status: "approved", scheduled_for: null }) };
+		// Its scheduled post could not be taken back: sending it again would post it twice.
+		if (approved.refused !== undefined) return { outcome: { sent: [], failed: [], refused: approved.refused }, item, saved: true };
+	}
+	const { outcome, row } = await sendPostNow(item.id);
+	return { outcome, item: { ...item, ...row }, saved: !ready || !changed };
 }
 
 /**
@@ -211,7 +288,10 @@ export async function rejectPost(id: string, anyway = false): Promise<QueueChang
 		method: "DELETE",
 		credentials: "include",
 	});
-	if (res.ok) return { ok: true };
+	if (res.ok) {
+		postsChanged();
+		return { ok: true };
+	}
 	const body = (await res.json().catch(() => null)) as { error?: string; code?: string; heldBy?: string; takenBack?: number } | null;
 	return { ok: false, error: body?.error ?? "", ...(body?.code === POST_STILL_LIVE ? { heldBy: body.heldBy ?? "", takenBack: body.takenBack ?? 0 } : {}) };
 }
@@ -390,6 +470,16 @@ export async function regeneratePostFromTranscript(opts: {
 /*  Data fetchers                                                      */
 /* ------------------------------------------------------------------ */
 
+/** An account a post can go to, as the review screens carry it. */
+export interface SocialAccount {
+	id: string;
+	name: string;
+	platform: string;
+	avatarUrl?: string;
+	/** False: its service only posts now (`can_schedule` from /api/social-connections); the schedule controls turn off. */
+	canSchedule?: boolean;
+}
+
 /** Fetch the pipeline owner's connected social accounts, mapped for ReviewCard. */
 export async function fetchSocialAccounts(pipelineId?: string | null): Promise<SocialAccount[]> {
 	try {
@@ -424,9 +514,11 @@ export interface ReviewPipelineSettings {
 	requiredTextRules: RequiredTextRuleLite[];
 	/** What Regenerate writes with: the pipeline's tone, brand, call to action and claim strength. */
 	writing: PipelineWriting;
+	/** What the person may do there: only its owner posts now. The server has the last word. */
+	role: PipelineRole;
 }
 
-export const NO_PIPELINE_SETTINGS: ReviewPipelineSettings = { profiles: [], publishSettings: null, requiredTextRules: [], writing: {} };
+export const NO_PIPELINE_SETTINGS: ReviewPipelineSettings = { profiles: [], publishSettings: null, requiredTextRules: [], writing: {}, role: "owner" };
 
 /** The settings of the post's own pipeline. Never another one's: they decide where and how a post goes out. */
 export async function fetchReviewPipelineSettings(pipelineId?: string | null): Promise<ReviewPipelineSettings> {
@@ -435,10 +527,12 @@ export async function fetchReviewPipelineSettings(pipelineId?: string | null): P
 		const res = await fetch("/api/pipeline-configs", { credentials: "include" });
 		if (!res.ok) return NO_PIPELINE_SETTINGS;
 		const { configs } = (await res.json()) as {
-			configs: Array<{ id: string; generation_settings?: Record<string, unknown> }>;
+			configs: Array<{ id: string; generation_settings?: Record<string, unknown>; shared_role?: PipelineRole }>;
 		};
-		const settings = configs.find((c) => c.id === pipelineId)?.generation_settings;
-		if (!settings) return NO_PIPELINE_SETTINGS;
+		const config = configs.find((c) => c.id === pipelineId);
+		const role = config?.shared_role ?? "owner";
+		const settings = config?.generation_settings;
+		if (!settings) return { ...NO_PIPELINE_SETTINGS, role };
 		const profiles = settings.defaultPublishingProfiles;
 		const rules = (settings.requiredText as { rules?: unknown } | undefined)?.rules;
 		const writing = pipelineWriting(settings);
@@ -447,6 +541,7 @@ export async function fetchReviewPipelineSettings(pipelineId?: string | null): P
 			publishSettings: settings as PublishSettings,
 			requiredTextRules: Array.isArray(rules) ? (rules as RequiredTextRuleLite[]) : [],
 			writing: { ...writing, brandCopy: await brandWithPlan(writing.brandCopy, settings, (id) => planLineFor(id, planPostsLine)) },
+			role,
 		};
 	} catch (err) {
 		console.warn("[review-actions] Failed to load the pipeline's settings:", err);

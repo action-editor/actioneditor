@@ -41,11 +41,28 @@ function compare(a: unknown, b: unknown): number {
 	return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
 }
 
+/** The parts of a list of filters: a comma inside brackets, as in in.(…) or and(…), does not start the next one. */
+function partsOf(expr: string): string[] {
+	const parts = [""];
+	let depth = 0;
+	for (const c of expr) {
+		depth += c === "(" ? 1 : c === ")" ? -1 : 0;
+		if (c === "," && depth === 0) parts.push("");
+		else parts[parts.length - 1] += c;
+	}
+	return parts;
+}
+
 function orFilter(expr: string): Filter {
-	// A comma inside an in.(…) list does not start the next part.
-	const parts = expr.split(/,(?![^(]*\))/).map((part) => {
+	const parts = partsOf(expr).map((part): Filter => {
+		if (/^and\(.*\)$/.test(part)) {
+			// Each of its parts, as an or() of one.
+			const all = partsOf(part.slice(4, -1)).map(orFilter);
+			return (row) => all.every((f) => f(row));
+		}
 		const [col, op, ...rest] = part.split(".");
 		const value = rest.join(".");
+		if (op === "not" && value === "is.null") return (row: Row) => row[col] != null;
 		if (op === "in" && /^\(.*\)$/.test(value)) {
 			const list = value.slice(1, -1).split(",");
 			return (row: Row) => row[col] != null && list.includes(String(row[col]));

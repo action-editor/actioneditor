@@ -11,13 +11,7 @@ import { CalendarClock, Loader2 } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 import { getEditorHost } from "@/packages/editor-host";
 import { RUN_ON_ARG, runOnChoicesFor, type ScheduledRunOn } from "@/lib/mcp/scheduled-run-on";
-
-/** Told to the bottom bar's Upcoming list so it reloads at once. */
-export const UPCOMING_CHANGED_EVENT = "ae:upcoming-changed";
-
-export function notifyUpcomingChanged(): void {
-	if (typeof window !== "undefined") window.dispatchEvent(new Event(UPCOMING_CHANGED_EVENT));
-}
+import { postsChanged } from "@/lib/pipeline/posts-changed";
 
 /**
  * Keep `tool(args)` to run at `at`. Resolves with the scheduled id, or throws
@@ -51,7 +45,8 @@ export async function scheduleToolCallLater(
 	if (!res.ok || body?.result?.status !== "scheduled" || !body.result.scheduledId) {
 		throw new Error(body?.error || body?.upgrade?.message || "Could not schedule it.");
 	}
-	notifyUpcomingChanged();
+	// The bottom bar's Upcoming list reloads at once.
+	postsChanged();
 	return body.result.scheduledId;
 }
 

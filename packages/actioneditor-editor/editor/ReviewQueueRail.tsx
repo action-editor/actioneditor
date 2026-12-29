@@ -5,25 +5,24 @@ import { useTranslations } from "use-intl";
 import {
   Check,
   Film,
-  Type,
   Loader2,
   PanelLeftClose,
   PanelLeftOpen,
   ListVideo,
   Sparkles,
 } from "lucide-react";
+import { onPostsChanged } from "@/lib/pipeline/posts-changed";
 import { queueQcPassed, queueQcSummary } from "@/lib/pipeline/queue-qc";
-import { fetchSocialAccounts, type ReviewQueueItem } from "@/lib/clip/review-actions";
-import type { SocialAccount } from "@/app/(workspace)/workspace/media/components/review-card";
+import { fetchSocialAccounts, type ReviewQueueItem, type SocialAccount } from "@/lib/clip/review-actions";
 import { useOwnKeyChoice } from "@/lib/hooks/useOwnKeyChoice";
 import { BrowserLLMEngine, type LLMStatus } from "@/lib/llm/engine";
 import { lacksCopy } from "@/lib/pipeline/agent/harvest";
 import { withAiCopy } from "@/lib/posting/copy";
-import { postKindOf } from "@/lib/posting/post-kind";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
 import { groundingForReviewClip } from "@/lib/social/review-grounding";
 import { ContentWritingModelPicker } from "./ContentWritingModelPicker";
 import { PlanSaidLine } from "./PlanSaid";
+import { QueueItemThumb, useQueueItemTitle } from "./QueueItemThumb";
 import { useEditorPipelineScope } from "./useEditorPipelineScope";
 import { RunLater, scheduleToolCallLater } from "./RunLater";
 import { useUIStore } from "../stores/ui-store";
@@ -60,28 +59,10 @@ function platformLabel(p: string): string {
   return PLATFORM_LABEL[p] ?? platformInfo(p).label;
 }
 
-function ratioToAspect(item: ReviewQueueItem): string {
-  const r = (item.social_meta as { reframe_ratio?: string } | undefined)?.reframe_ratio;
-  if (r && r.includes(":")) {
-    const [w, h] = r.split(":").map((n) => parseInt(n, 10));
-    if (w > 0 && h > 0) return `${w}/${h}`;
-  }
-  return "9/16";
-}
-
-function itemTitle(
-  item: ReviewQueueItem,
-  fallback: (start: number, end: number) => string,
-): string {
-  const meta = (item.social_meta || {}) as { platforms?: Array<{ title?: string }> };
-  return (
-    meta.platforms?.[0]?.title ||
-    item.clip_title ||
-    fallback(Math.round(item.start_sec), Math.round(item.end_sec))
-  );
-}
-
 export type CopyFilter = "all" | "missing" | "ready";
+
+/** With so few videos the filters would only push them down. */
+const FEW = 3;
 
 export interface ReviewSocialCopyConfig {
   pipelineId: string;
@@ -171,7 +152,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
     resolving,
   } = useEditorPipelineScope(pipelineId, { preferSelected });
   const t = useTranslations("pipelinePublish.reviewQueue");
-  const clipFallback = (start: number, end: number) => t("clipRange", { start, end });
+  const itemTitle = useQueueItemTitle();
   // A guest has no review queue on the server.
   const signedIn = !useUIStore((s) => s.sessionMode === "guest");
   const [items, setItems] = useState<ReviewQueueItem[]>([]);
@@ -221,9 +202,11 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
     setLoading(true);
     load();
     const interval = setInterval(load, 30000);
+    const stop = onPostsChanged(load);
     return () => {
       cancelled = true;
       clearInterval(interval);
+      stop();
     };
   }, [signedIn, effectivePipelineId, reloadToken]);
 
@@ -301,6 +284,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
       return true;
     });
   }, [items, platformFilter, accountFilter, selectedAccount, copyFilter]);
+  const showFilters = items.length > FEW || [platformFilter, accountFilter, copyFilter].some((f) => f !== "all");
 
   const missingCount = useMemo(
     () => items.filter(lacksCopy).length,
@@ -634,7 +618,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
     >
       {socialToolbarNode}
       {/* Header + compact social / filter toolbar */}
-      <div className="shrink-0 border-b border-border">
+      {(!hideTitle || showFilters) && <div className="shrink-0 border-b border-border">
         {!hideTitle && (
           <div className="flex items-center gap-1.5 px-2 py-1.5">
             <span className="flex items-center gap-1 text-11px font-semibold uppercase tracking-wider text-text-secondary min-w-0">
@@ -663,7 +647,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
             )}
           </div>
         )}
-        <div className={`flex items-center gap-1 px-2 ${hideTitle ? "py-1.5" : "pb-1.5"}`}>
+        {showFilters && <div className={`flex items-center gap-1 px-2 ${hideTitle ? "py-1.5" : "pb-1.5"}`}>
           <select
             value={copyFilter}
             onChange={(e) => setCopyFilter(e.target.value as CopyFilter)}
@@ -714,8 +698,8 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
               {allFilteredSelected && <Check size={10} className="text-gray-12" />}
             </button>
           )}
-        </div>
-      </div>
+        </div>}
+      </div>}
 
       {/* List */}
       <div className="flex-1 min-h-0 overflow-y-auto py-1.5">
@@ -735,7 +719,6 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
             {filtered.map((item) => {
               const isActive = item.id === activeId;
               const platforms = itemPlatforms(item);
-              const url = item.trimmed_video_url || item.source_video_url || "";
               const hasCopy = !lacksCopy(item);
               const selected = selectedIds.has(item.id);
               const status = statusById[item.id];
@@ -772,37 +755,17 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSelect(item)}
-                      title={itemTitle(item, clipFallback)}
-                      className="min-w-0 flex-1 flex items-center gap-2.5"
+                      title={itemTitle(item)}
+                      className="min-w-0 flex-1 flex items-center gap-2.5 text-left"
                     >
-                      <div
-                        className="shrink-0 w-11 overflow-hidden rounded-md bg-black flex items-center justify-center"
-                        style={{ aspectRatio: ratioToAspect(item) }}
-                      >
-                        {postKindOf(item) === "text" ? (
-                          <Type size={14} className="text-text-muted" aria-label={t("textPost")} />
-                        ) : url && postKindOf(item) === "image" ? (
-                          // biome-ignore lint/performance/noImgElement: a user's posted image, any host
-                          <img src={url} alt="" className="w-full h-full object-cover" />
-                        ) : url ? (
-                          <video
-                            src={`${url}#t=0.1`}
-                            muted
-                            playsInline
-                            preload="metadata"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Film size={14} className="text-text-muted" />
-                        )}
-                      </div>
+                      <QueueItemThumb item={item} />
                       <div className="min-w-0 flex-1 flex flex-col gap-0.5">
                         <span
                           className={`text-1 font-medium leading-tight line-clamp-2 ${
                             isActive ? "text-primary" : "text-text-primary"
                           }`}
                         >
-                          {itemTitle(item, clipFallback)}
+                          {itemTitle(item)}
                         </span>
                         {qc ? (
                           <span

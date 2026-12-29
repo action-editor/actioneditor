@@ -318,6 +318,7 @@
 			"postText": "Testo del post",
 			"count": "{count, plural, =0 {Niente attende la tua risposta.} one {# attende la tua risposta.} other {# attendono la tua risposta.}}",
 			"countWaits": "{count, plural, =0 {Niente attende approvazione.} one {# attende approvazione.} other {# attendono approvazione.}}",
+			"approveTells": "Approvando avvisi il team. Il video non viene pubblicato da solo.",
 			"only": {
 				"pipeline": "Qui solo le persone invitate a questo piano possono approvare o chiedere modifiche.",
 				"owner": "Qui solo il proprietario di questo piano può approvare o chiedere modifiche."

@@ -318,6 +318,7 @@
 			"postText": "Texte de la publication",
 			"count": "{count, plural, =0 {Rien n'attend votre réponse.} one {# attend votre réponse.} other {# attendent votre réponse.}}",
 			"countWaits": "{count, plural, =0 {Rien n'attend d'approbation.} one {# attend une approbation.} other {# attendent une approbation.}}",
+			"approveTells": "Approuver prévient l’équipe. La vidéo n’est pas publiée pour autant.",
 			"only": {
 				"pipeline": "Ici, seules les personnes invitées à ce plan peuvent approuver ou demander des changements.",
 				"owner": "Ici, seul le propriétaire de ce plan peut approuver ou demander des changements."

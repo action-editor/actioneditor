@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useVisiblePoll } from "@/lib/hooks/use-visible-poll";
+import { onPostsChanged } from "@/lib/pipeline/posts-changed";
 import { useInternalUserId, usePagePresence } from "./use-page-presence";
 
 /** How often an open queue list re-reads its rows. Two or three lists are open per pipeline. */
@@ -177,6 +178,8 @@ export function usePipelineQueue(enabled: boolean, statusFilter?: string, pipeli
 	}, [enabled, statusFilter, pipelineId]);
 
 	useEffect(() => { refresh(); }, [refresh]);
+	// At once when a post is approved, sent, given a time or deleted in this page.
+	useEffect(() => onPostsChanged(refresh), [refresh]);
 
 	const userId = useInternalUserId();
 	usePagePresence({ userId });

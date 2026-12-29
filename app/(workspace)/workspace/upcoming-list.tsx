@@ -20,6 +20,7 @@ import { writeCopy } from "@/lib/posting/copy";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, GripVertical, Loader2, Pause, Send, Sparkles } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
+import { usePostWords } from "@/lib/i18n/use-post-words";
 import { useWorkLabels } from "@/lib/i18n/use-work-labels";
 import ReviewCard from "./media/components/review-card";
 import { accountLabel, type PipelineQueueItem, useSocialAccounts } from "./media/components/pipeline-queue-hooks";
@@ -30,8 +31,10 @@ import {
 	NO_PIPELINE_SETTINGS,
 	queueItemToEditablePost,
 	type ReviewQueueItem,
+	sendPostNow,
 } from "@/lib/clip/review-actions";
 import { fitOutcome } from "@/lib/pipeline/fit-outcome";
+import { onPostsChanged } from "@/lib/pipeline/posts-changed";
 import { queuePauseOf } from "@/lib/pipeline/queue-pause";
 import { moveBefore, moveBy } from "@/lib/pipeline/waiting-order";
 import { ScheduledCallRow, type ScheduledCallView } from "./scheduled-call-row";
@@ -96,8 +99,6 @@ type Entry =
 	| { type: "call"; at: Date; call: ScheduledCallView };
 
 const OPEN_POLL_MS = 60_000;
-/** The same name RunLater.tsx dispatches. */
-export const UPCOMING_CHANGED_EVENT = "ae:upcoming-changed";
 const CLOSED_POLL_MS = 5 * 60_000;
 
 /** Fetch /api/upcoming now and then: every minute while the bar is open, every five otherwise. */
@@ -141,12 +142,11 @@ export function useUpcoming(open: boolean, enabled = true) {
 		if (!enabled) return;
 		void refresh();
 		const timer = setInterval(() => void refresh(), open ? OPEN_POLL_MS : CLOSED_POLL_MS);
-		// A Run later control scheduled something (packages/actioneditor-editor/editor/RunLater.tsx).
-		const onChanged = () => void refresh();
-		window.addEventListener(UPCOMING_CHANGED_EVENT, onChanged);
+		// A post changed, or a Run later control scheduled something (packages/actioneditor-editor/editor/RunLater.tsx).
+		const stop = onPostsChanged(() => void refresh());
 		return () => {
 			clearInterval(timer);
-			window.removeEventListener(UPCOMING_CHANGED_EVENT, onChanged);
+			stop();
 		};
 	}, [open, enabled, refresh]);
 
@@ -295,6 +295,7 @@ export function UpcomingList({
 			})),
 		[accounts, t],
 	);
+	const words = usePostWords(reviewAccounts);
 	const accountName = useMemo(() => {
 		const m = new Map<string, string>();
 		for (const a of reviewAccounts) m.set(a.id, a.name);
@@ -341,25 +342,11 @@ export function UpcomingList({
 
 	const postNow = async (id: string) => {
 		setBusyId(id);
-		try {
-			const res = await fetch("/api/pipeline-queue/post", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				credentials: "same-origin",
-				body: JSON.stringify({ id }),
-			});
-			const body = await res.json().catch(() => null);
-			setNotice(
-				res.ok && body?.ok
-					? { text: t("postingNow"), tone: "info" }
-					: { text: typeof body?.error === "string" ? body.error : t("postNowFailed"), tone: "error" },
-			);
-		} catch {
-			setNotice({ text: t("postNowFailed"), tone: "error" });
-		} finally {
-			setBusyId(null);
-			await refresh();
-		}
+		const { outcome } = await sendPostNow(id);
+		const { ok, lines } = words.outcome(outcome);
+		setNotice({ text: lines.join(" "), tone: ok ? "info" : "error" });
+		setBusyId(null);
+		await refresh();
 	};
 
 	/** `anyway`: also when the post could not be taken back, which the first try says (deleteHeld). */

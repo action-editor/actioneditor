@@ -810,6 +810,7 @@ for (const theme of ["light", "dark"] as const) {
 		// The same button again takes an answer back.
 		await cards.nth(0).getByRole("button", { name: "Approve" }).click();
 		await expect(page.getByText("1 waits for your answer.")).toBeVisible();
+		await expect(page.getByText("Approving tells the team. It does not post the video by itself.")).toBeVisible();
 		expect(sent.slice(1)).toEqual([
 			{ key: "video:a2", status: "approved", name: "Jane" },
 			{ key: "clip:b1", status: "rejected", name: "Jane" },

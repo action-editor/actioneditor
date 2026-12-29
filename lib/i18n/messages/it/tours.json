@@ -553,7 +553,7 @@
 			},
 			"publish-tab": {
 				"title": "3. Pubblica",
-				"description": "Impostazioni di pubblicazione contiene gli orari di Pubblicazione automatica e i Profili di pubblicazione (didascalie e privacy per piattaforma). Impostazioni IA scrive titoli e descrizioni. Da rivedere elenca le clip che aspettano te: fai clic su una per aprirla, poi approva, rifiuta (la X) o Programma.",
+				"description": "Impostazioni di pubblicazione contiene gli orari di Pubblicazione automatica e i Profili di pubblicazione (didascalie e privacy per piattaforma). Impostazioni IA scrive titoli e descrizioni. Da rivedere elenca le clip che aspettano te: fai clic su una per aprirla, poi premi Approva o Pubblica ora. La X la rifiuta.",
 				"artifact": {
 					"description": "Da rivedere elenca i video che hai fatto, conservati in questo browser con titolo, descrizione e hashtag: fai clic su uno per aprirlo. Scaricali e pubblicali tu, oppure pubblicali da actioneditor.com."
 				}
@@ -567,8 +567,8 @@
 				"description": "In Impostazioni IA, carica il modello di scrittura, poi genera titoli, descrizioni e hashtag per le clip ancora senza testo. I risultati restano in Da rivedere; la Pubblicazione automatica li invia dopo il controllo qualità, se è attiva."
 			},
 			"schedule-panel": {
-				"title": "Le clip approvate vengono programmate",
-				"description": "I post approvati ricevono il prossimo orario di Pubblicazione automatica da Impostazioni di pubblicazione. Vedi e modifica cosa sta per uscire in In arrivo nella barra in basso; ciò che è stato pubblicato è in Pubblica → Post precedenti."
+				"title": "Cosa succede dopo Approva",
+				"description": "Un post approvato prende il prossimo orario di pubblicazione da Impostazioni di pubblicazione. Senza orari di pubblicazione aspetta in Pubblica → Approvati finché non lo pubblichi o scegli un orario. Tutto ciò che sta per uscire è in In programma, nella barra in basso; ciò che è uscito è in Post precedenti."
 			},
 			"complete": {
 				"title": "Pipeline pronta!",
@@ -662,16 +662,16 @@
 			},
 			"open-clip": {
 				"title": "Rivedi nella tela",
-				"description": "Fai clic su una clip per aprirla nella tela. Modifica i sottotitoli, poi Approva, rifiuta (la X) o Programma: tre azioni principali.",
+				"description": "Fai clic su una clip per aprirla nella tela. Modifica il testo, poi premi Approva o Pubblica ora. La X la rifiuta.",
 				"tips": {
-					"0": "Approva sposta una clip nella programmazione",
-					"1": "Rifiuta è la X",
-					"2": "Programma è una terza azione sulla clip"
+					"0": "Approva le dà il prossimo orario di pubblicazione della pipeline, se ne ha",
+					"1": "Pubblica ora la invia subito ai suoi account, dopo il tuo sì",
+					"2": "Pubblica più tardi serve per un orario scelto da te"
 				}
 			},
 			"schedule-panel": {
-				"title": "Le clip approvate vengono programmate",
-				"description": "I post approvati ricevono il prossimo orario di Pubblicazione automatica dalle impostazioni di Pubblica. Vedi e modifica ciò che arriva in In programma nella barra in basso; ciò che è stato pubblicato si trova in Pubblica → Post precedenti.",
+				"title": "Cosa succede dopo Approva",
+				"description": "Un post approvato prende il prossimo orario di pubblicazione da Impostazioni di pubblicazione. Senza orari di pubblicazione aspetta in Pubblica → Approvati finché non lo pubblichi o scegli un orario. Tutto ciò che sta per uscire è in In programma, nella barra in basso; ciò che è uscito è in Post precedenti.",
 				"artifact": {
 					"title": "Scarica e pubblica",
 					"description": "I video approvati restano in questo browser con titolo, descrizione e hashtag. Scaricali e pubblicali tu, oppure pubblicali da actioneditor.com."

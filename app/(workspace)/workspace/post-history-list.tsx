@@ -8,8 +8,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
+import { onPostsChanged } from "@/lib/pipeline/posts-changed";
 import type { SocialPlannerPost } from "@/lib/posting/planner-targets";
-import { UPCOMING_CHANGED_EVENT } from "./upcoming-list";
 
 export function PostHistoryList() {
 	const t = useTranslations("socialAccounts.scheduledPosts");
@@ -32,9 +32,7 @@ export function PostHistoryList() {
 
 	useEffect(() => {
 		void load();
-		const again = () => void load();
-		window.addEventListener(UPCOMING_CHANGED_EVENT, again);
-		return () => window.removeEventListener(UPCOMING_CHANGED_EVENT, again);
+		return onPostsChanged(() => void load());
 	}, [load]);
 
 	const cancel = async (id: string) => {

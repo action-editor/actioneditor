@@ -11,6 +11,9 @@
  * Pure: no database, no network.
  */
 
+/** A row "posting" for longer than this was left behind by a run that stopped: it can be posted again. */
+export const POSTING_RECLAIM_MS = 10 * 60 * 1000;
+
 export interface PostNowDone {
 	accountId: string;
 	ghlPostId?: string;

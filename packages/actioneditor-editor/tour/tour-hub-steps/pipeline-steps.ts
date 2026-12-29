@@ -74,7 +74,7 @@ const PIPELINE_STEPS: TourStep[] = [
     target: "[data-tour='pipeline-tab-publish']",
     title: "3. Publish",
     description:
-      "Publish settings hold the Auto post times and Publishing Profiles (captions and privacy per platform). AI settings write titles and descriptions. To Review lists the clips waiting on you: click one to open it, then approve, reject (the X), or Schedule.",
+      "Publish settings hold the Auto post times and Publishing Profiles (captions and privacy per platform). AI settings write titles and descriptions. To Review lists the clips waiting on you: click one to open it, then press Approve or Post now. The X rejects it.",
     position: "right",
     skipIf: noPipelines,
     onEnter: () => ensurePublishPanel("review"),
@@ -104,9 +104,9 @@ const PIPELINE_STEPS: TourStep[] = [
   {
     id: "schedule-panel",
     target: "[data-tour='status-bar']",
-    title: "Approved Clips Get Scheduled",
+    title: "What Happens After Approve",
     description:
-      "Approved posts get the next Auto post time from Publish settings. See and change what is coming under Upcoming in the bottom bar; what posted is under Publish → Past posts.",
+      "An approved post takes the next posting time from Publish settings. Without posting times it waits under Publish → Approved until you post it or pick a time. Everything that is coming is under Upcoming in the bottom bar; what went out is under Past posts.",
     position: "top",
     skipIf: isGuest,
   },

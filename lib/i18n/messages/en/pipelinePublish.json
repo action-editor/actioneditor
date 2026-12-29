@@ -24,8 +24,7 @@
 	"pastPosts": {
 		"viewPost": "View post",
 		"loading": "Loading past posts…",
-		"empty": "Nothing posted from this pipeline yet.",
-		"untitledClip": "Untitled clip"
+		"empty": "Nothing posted from this pipeline yet."
 	},
 	"scheduledCall": {
 		"failed": "That did not work.",
@@ -89,8 +88,6 @@
 		"updateFailed": "Could not update this post.",
 		"highLevelRejected": "HighLevel did not accept this schedule.",
 		"postedImmediately": "Posted now because that time was within 5 minutes.",
-		"postingNow": "Posting now.",
-		"postNowFailed": "Post now failed.",
 		"changeFailed": "Could not change that.",
 		"accountFallback": "account",
 		"postTitle": "Post “{title}”",
@@ -707,7 +704,7 @@
 		"captionPlaceholder": "What the post says",
 		"hashtags": "Hashtags (optional)",
 		"hashtagsPlaceholder": "#launch #news",
-		"hint": "It goes into To review with your other posts. Approve it there to give it an Auto post slot, or reject it.",
+		"hint": "It goes into To review with your other posts. There you can post it now, pick a time, or approve it for the pipeline's next posting time.",
 		"create": "Add to review",
 		"creating": "Adding…",
 		"cancel": "Close",
@@ -715,5 +712,40 @@
 		"needText": "Write the post's text.",
 		"created": "Added to review.",
 		"failed": "Couldn't add the post."
+	},
+	"approvedPosts": {
+		"title": "Approved",
+		"loading": "Loading approved posts…",
+		"loadFailed": "Could not load the approved posts.",
+		"empty": "Nothing approved is waiting. A post you approve is listed here until it goes out.",
+		"noTimes": "This pipeline has no posting times, so an approved post waits here until you post it or pick a time.",
+		"withTimes": "An approved post takes this pipeline's next free posting time. You can also post it now or pick another time.",
+		"postingTimes": "Posting times",
+		"ownerPosts": "Only this pipeline's owner can post now.",
+		"brief": {
+			"waiting": "No time yet",
+			"paused": "Paused, no time",
+			"posting": "Posting now…",
+			"stuck": "Started posting, never finished",
+			"failed": "Did not go out",
+			"failedSome": "Went out to {accounts} only"
+		},
+		"state": {
+			"waiting": "Approved. It has no time yet, so it will not go out by itself.",
+			"paused": "Paused. It will not go out by itself.",
+			"scheduled": "Approved. It goes out {when}.",
+			"posting": "Posting now. This can take a few minutes.",
+			"stuck": "It started posting and never finished. Look at the account first, and post it again only if it is not there.",
+			"posted": "Sent to {accounts}. It can take a few minutes to show there. It is listed under Past posts.",
+			"failed": "It did not go out.",
+			"failedSome": "It went out to {accounts}, but not to the others."
+		},
+		"reason": "{account}: {reason}",
+		"cannotPost": "None of its accounts can be posted to from here.",
+		"ask": "Post now to {accounts}?",
+		"cancel": "Cancel",
+		"notPosted": "It was not posted.",
+		"noAnswer": "No answer came back, so it may or may not have gone out. Look at the account before you post it again.",
+		"listedThere": "It is listed under Publish → Approved in its pipeline."
 	}
 }

@@ -102,7 +102,6 @@
 				"packages/actioneditor-editor/editor/GeneratedVideoReview.tsx",
 				"packages/actioneditor-editor/editor/PipelineDetailDrawer.tsx",
 				"packages/actioneditor-editor/editor/ProductLabPanel.tsx",
-				"packages/actioneditor-editor/editor/ReviewQueueRail.tsx",
 				"packages/actioneditor-editor/editor/dev-hooks.ts",
 				"packages/actioneditor-editor/editor/generate/controls.tsx",
 				"packages/actioneditor-editor/editor/generate/use-generate-run.ts",

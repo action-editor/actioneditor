@@ -318,6 +318,7 @@
 			"postText": "Text of the post",
 			"count": "{count, plural, =0 {Nothing waits for your answer.} one {# waits for your answer.} other {# wait for your answer.}}",
 			"countWaits": "{count, plural, =0 {Nothing waits for approval.} one {# waits for approval.} other {# wait for approval.}}",
+			"approveTells": "Approving tells the team. It does not post the video by itself.",
 			"only": {
 				"pipeline": "Only people invited to this plan can approve or ask for changes here.",
 				"owner": "Only this plan's owner can approve or ask for changes here."

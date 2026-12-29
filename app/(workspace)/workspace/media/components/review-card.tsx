@@ -2,15 +2,18 @@
 
 import { containsText } from "@/lib/posting/required-text-rules";
 import { createContext, useState, useEffect, useCallback, useContext, useId, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
 	Check, X, Plus, Search, ChevronDown, RefreshCw, Edit2, Save,
 	Calendar as CalendarIcon, Eye, EyeOff, MessageSquare, Music2,
 	Globe, Lock, Users, Send, Heart, Bookmark, FileText, CopyPlus,
-	AlertTriangle, Download,
+	AlertTriangle, Download, Trash2,
 } from "lucide-react";
 import dynamic from "@/src/web/dynamic";
 import { useLocale, useTranslations } from "use-intl";
 import { ClipTranscriptEditor, type ClipWord } from "./clip-transcript-editor";
+import type { SocialAccount } from "@/lib/clip/review-actions";
+import { usePostWords } from "@/lib/i18n/use-post-words";
 import { useProjectStore } from "@/packages/actioneditor-editor/stores/project-store";
 import { ContentWritingModelPicker } from "@/packages/actioneditor-editor/editor/ContentWritingModelPicker";
 import { FootageGapNotice } from "@/packages/actioneditor-editor/editor/generate/FootageGapNotice";
@@ -89,15 +92,6 @@ function platformMeta(platform: string | undefined | null): { label: string; col
 /*  Types                                                              */
 /* ================================================================== */
 
-export interface SocialAccount {
-	id: string;
-	name: string;
-	platform: string;
-	avatarUrl?: string;
-	/** False: its service only posts now (`can_schedule` from /api/social-connections); the schedule controls turn off. */
-	canSchedule?: boolean;
-}
-
 /** Per-account content overrides */
 export interface AccountContent {
 	content: string;
@@ -174,10 +168,21 @@ interface ReviewCardProps {
 		bounds: { start_sec?: number; end_sec?: number },
 	) => Promise<void>;
 	socialAccounts: SocialAccount[];
-	mode?: "review" | "schedule" | "update";
+	/** `approved`: past review, so it is posted, given a time or deleted. `sent`: nothing about it can be changed any more. */
+	mode?: "review" | "schedule" | "update" | "approved" | "sent";
 	onSchedule?: (id: string) => void;
 	/**
-	 * Review mode: Post later saves the accounts and copy and posts at `at`.
+	 * Post now sends what the card shows to its accounts, once the person said yes to them by name.
+	 * `changed`: the person edited something and did not save it. Resolves true when what the card shows
+	 * was saved; what it came to is the caller's to show (`status`). Absent → no Post now button.
+	 */
+	onPostNow?: (id: string, accountIds: string[], copy: PostCopy, changed: boolean) => Promise<boolean>;
+	/** Where the post stands, and what the last press came to: shown above the buttons. */
+	status?: ReactNode;
+	/** Where the buttons go when not under the card, e.g. a bar that stays in view. Null until that is there. */
+	actionsHost?: HTMLElement | null;
+	/**
+	 * Review and approved: Post later saves the accounts and copy and posts at `at`.
 	 * Throws a message to show. Absent → no Post later control.
 	 */
 	onPostLater?: (
@@ -188,8 +193,8 @@ interface ReviewCardProps {
 		copy?: PostCopy,
 	) => Promise<void>;
 	/**
-	 * Review mode: save the text and accounts without approving, so the post
-	 * stays in To review. Throws a message to show; may resolve with a note to
+	 * Review and approved: save the text and accounts without approving, so the
+	 * post stays where it is. Throws a message to show; may resolve with a note to
 	 * show instead of "Saved" (required text put back). Absent → no Save text control.
 	 */
 	onSaveText?: (id: string, accountIds: string[], copy: PostCopy) => Promise<string | undefined>;
@@ -968,6 +973,9 @@ export default function ReviewCard({
 	socialAccounts,
 	mode = "review",
 	onSchedule,
+	onPostNow,
+	status,
+	actionsHost,
 	onPostLater,
 	onSaveText,
 	initialAccountIds,
@@ -978,6 +986,9 @@ export default function ReviewCard({
 	hideEditVideoLink,
 }: ReviewCardProps) {
 	const t = useTranslations("pipelinePublish.reviewCard");
+	const tQueue = useTranslations("pipelinePublish.upcoming");
+	const tPosts = useTranslations("pipelinePublish.approvedPosts");
+	const words = usePostWords(socialAccounts);
 	const validAccountIdSet = useMemo(() => new Set(socialAccounts.map((a) => a.id)), [socialAccounts]);
 	// ── State ──
 	// Priority: saved IDs (from DB) > pipeline defaults > first available account
@@ -1032,13 +1043,14 @@ export default function ReviewCard({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new scope or account starts from the stored tags
 	useEffect(() => setTagDraft(null), [scope, activeAccountIdx]);
 	const [actionLoading, setActionLoading] = useState<string | null>(null);
+	/** Post now was pressed: the accounts are named and wait for a yes. */
+	const [askPostNow, setAskPostNow] = useState(false);
+	const keepRef = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (askPostNow) keepRef.current?.focus();
+	}, [askPostNow]);
 	const [postLaterOpen, setPostLaterOpen] = useState(false);
-	const [postLaterAt, setPostLaterAt] = useState(() => {
-		const d = new Date(Date.now() + 70 * 60_000);
-		d.setMinutes(0, 0, 0);
-		const pad = (n: number) => String(n).padStart(2, "0");
-		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
-	});
+	const [postLaterAt, setPostLaterAt] = useState("");
 	const [postLaterNote, setPostLaterNote] = useState<string | null>(null);
 	const [regenerating, setRegenerating] = useState(false);
 	const [duplicating, setDuplicating] = useState(false);
@@ -1401,6 +1413,8 @@ export default function ReviewCard({
 	const handleAction = async (action: "approve" | "reject") => {
 		setActionLoading(action);
 		setActionNote(null);
+		setSaveTextNote(null);
+		const snapshot = JSON.stringify({ copy, accounts: selectedAccountIds });
 		try {
 			const finalContent = finalContentFor(selectedAccountIds);
 			await onAction(
@@ -1410,11 +1424,29 @@ export default function ReviewCard({
 				action === "reject" ? undefined : finalContent,
 				action === "reject" ? undefined : copy,
 			);
+			if (action === "approve") setSavedSnapshot(snapshot);
 		} catch (err) {
 			console.error(`[ReviewCard] ${action} failed:`, err);
 			setActionNote(err instanceof Error && err.message ? err.message : t("actionFailed"));
 		} finally {
 			setActionLoading(null);
+		}
+	};
+
+	const handlePostNow = async () => {
+		if (!onPostNow) return;
+		setActionLoading("post");
+		setActionNote(null);
+		setSaveTextNote(null);
+		const snapshot = JSON.stringify({ copy, accounts: selectedAccountIds });
+		try {
+			if (await onPostNow(post.id, selectedAccountIds, copy, textDirty)) setSavedSnapshot(snapshot);
+		} catch (err) {
+			console.error("[ReviewCard] post now failed:", err);
+			setActionNote(err instanceof Error && err.message ? err.message : t("actionFailed"));
+		} finally {
+			setActionLoading(null);
+			setAskPostNow(false);
 		}
 	};
 
@@ -1493,6 +1525,186 @@ export default function ReviewCard({
 			setRegeneratingField(null);
 		}
 	};
+
+	// ── Actions ──
+	const cannotPost = selectedAccountIds.length === 0 || !!actionLoading || hasEmptyCaption;
+	const bar = "bg-gray-1 dark:bg-gray-2";
+	const button = "py-2 px-3 disabled:opacity-40 text-2 font-medium rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-colors";
+	const green = `${button} flex-1 bg-primary hover:bg-primary-hover text-primary-foreground`;
+	const indigo = `${button} flex-1 bg-indigo-9 hover:bg-indigo-10 dark:hover:bg-indigo-8 text-white`;
+	const plain = `${button} ${bar} border border-gray-6 dark:border-gray-7 text-gray-11`;
+	/** Why the buttons are off, said beside them where the field it is about may be out of view. */
+	const offReason =
+		!actionsHost || mode === "sent" || askPostNow
+			? null
+			: selectedAccountIds.length === 0
+				? t("noAccountsSelected")
+				: hasEmptyCaption
+					? t("emptyCaption", { names: emptyAccountNames.join(", ") })
+					: null;
+	const postNowButton = onPostNow ? (
+		<button
+			type="button"
+			disabled={cannotPost}
+			onClick={() => setAskPostNow(true)}
+			className={mode === "approved" ? indigo : `${button} flex-1 ${bar} border border-indigo-7 text-indigo-11 hover:bg-indigo-3`}
+		>
+			<Send className="w-4 h-4 shrink-0" /> <span className="truncate">{tQueue("postNow")}</span>
+		</button>
+	) : null;
+	const actions = (
+		<>
+			{status ? <div className={`px-3 pt-3 ${bar} border-t border-gray-6`}>{status}</div> : null}
+			{mode === "sent" ? null : askPostNow ? (
+				<div className={`p-3 ${bar} ${status ? "" : "border-t border-gray-6"} space-y-2`} data-post-now-ask>
+					<p className="text-2 text-gray-12 break-words">{tPosts("ask", { accounts: words.accounts(selectedAccountIds) })}</p>
+					<div className="flex gap-2">
+						{/* The second click of a double-click is no answer. */}
+						<button type="button" disabled={!!actionLoading} onClick={(e) => (e.detail > 1 ? undefined : void handlePostNow())} className={indigo}>
+							{actionLoading === "post" ? <RefreshCw className="w-4 h-4 animate-spin shrink-0" /> : <Send className="w-4 h-4 shrink-0" />}
+							<span className="truncate">{tQueue(actionLoading === "post" ? "posting" : "postNow")}</span>
+						</button>
+						<button ref={keepRef} type="button" disabled={!!actionLoading} onClick={() => setAskPostNow(false)} className={`${plain} flex-1 hover:bg-gray-3`}>
+							{tPosts("cancel")}
+						</button>
+					</div>
+				</div>
+			) : (
+			<div className={`p-3 ${bar} ${status ? "" : "border-t border-gray-6"} flex gap-2`}>
+				{mode === "schedule" ? (
+					<button type="button" disabled={cannotPost || !!cannotScheduleNote} title={cannotScheduleNote ?? undefined} onClick={async () => {
+						// Save accounts/content first, then open date picker
+						setActionLoading("approve");
+						try {
+							await onAction(post.id, "approve", selectedAccountIds, finalContentFor(selectedAccountIds), copy);
+						} catch (err) { console.error("[ReviewCard] Save before schedule failed:", err); }
+						setActionLoading(null);
+						onSchedule?.(post.id);
+					}}
+						className={indigo}>
+						{actionLoading === "approve" ? (
+							<><RefreshCw className="w-4 h-4 animate-spin shrink-0" /> <span className="truncate">{t("saving")}</span></>
+						) : (
+							<><CalendarIcon className="w-4 h-4 shrink-0" /> <span className="truncate">{t("schedule")}</span></>
+						)}
+					</button>
+				) : mode === "update" ? (
+					<button type="button" disabled={cannotPost} onClick={() => handleAction("approve")}
+						className={indigo}>
+						{actionLoading === "approve" ? (
+							<><RefreshCw className="w-4 h-4 animate-spin shrink-0" /> <span className="truncate">{t("saving")}</span></>
+						) : (
+							<><Save className="w-4 h-4 shrink-0" /> <span className="truncate">{t("saveUpdates")}</span></>
+						)}
+					</button>
+				) : mode === "approved" ? null : (
+					<button type="button" disabled={cannotPost} onClick={() => handleAction("approve")}
+						className={green}>
+						{actionLoading === "approve" ? (
+							<><RefreshCw className="w-4 h-4 animate-spin shrink-0" /> <span className="truncate">{t("approving")}</span></>
+						) : (
+							<><Check className="w-4 h-4 shrink-0" /> <span className="truncate">{t("approve")}</span></>
+						)}
+					</button>
+				)}
+				{postNowButton ?? (mode === "approved" ? <p className="flex-1 self-center text-1 text-gray-11">{tPosts("ownerPosts")}</p> : null)}
+				<button type="button" disabled={!!actionLoading} onClick={() => handleAction("reject")}
+					aria-label={mode === "approved" ? tQueue("delete") : t("reject")}
+					title={mode === "approved" ? tQueue("deletePostTitle") : t("reject")}
+					className={`${plain} shrink-0 hover:bg-red-2 hover:text-red-11 hover:border-red-7`}>
+					{mode === "approved" ? <Trash2 className="w-4 h-4" /> : <X className="w-4 h-4" />}
+				</button>
+			</div>
+			)}
+			{offReason ? <p role="note" className={`px-3 pb-2 ${bar} text-1 text-amber-12`}>{offReason}</p> : null}
+			{actionNote ? <p role="alert" className={`px-3 pb-2 ${bar} text-1 text-red-11`}>{actionNote}</p> : null}
+			{mode === "schedule" && cannotScheduleNote ? (
+				<p role="note" data-cannot-schedule className={`px-3 pb-2 ${bar} text-1 text-gray-11`}>{cannotScheduleNote}</p>
+			) : null}
+			{(mode === "review" || mode === "approved") && !askPostNow && (onSaveText || onPostLater) ? (
+				<div className={`px-3 pb-3 ${bar} text-1 flex flex-wrap items-start gap-x-4 gap-y-1.5`}>
+					{onSaveText ? (
+						<div className="flex items-center gap-2" data-save-text>
+							<button
+								type="button"
+								disabled={!!actionLoading || !textDirty}
+								onClick={saveText}
+								className="flex items-center gap-1 text-gray-11 hover:text-gray-12 disabled:opacity-40"
+							>
+								{actionLoading === "save" ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+								{actionLoading === "save" ? t("saving") : t("saveText.button")}
+							</button>
+							{textDirty ? (
+								<span className="text-gray-10">{t("saveText.unsaved")}</span>
+							) : saveTextNote ? (
+								<span role="status" className={saveTextNote.ok ? "text-emerald-11" : "text-red-11"}>{saveTextNote.text}</span>
+							) : null}
+						</div>
+					) : null}
+					{onPostLater ? (
+						<div className={postLaterOpen || postLaterNote || cannotScheduleNote ? "basis-full" : undefined} data-post-later>
+							{postLaterOpen ? (
+								<div className="flex items-center gap-1.5">
+									<input
+										type="datetime-local"
+										aria-label={tQueue("pickTime")}
+										value={postLaterAt}
+										onChange={(e) => setPostLaterAt(e.target.value)}
+										className="min-w-0 flex-1 rounded border border-gray-6 dark:border-gray-7 bg-gray-1 dark:bg-gray-3 px-1.5 py-1 text-1 text-gray-12"
+									/>
+									<button
+										type="button"
+										disabled={cannotPost || !postLaterAt || !!cannotScheduleNote}
+										onClick={async () => {
+											const at = new Date(postLaterAt);
+											if (!Number.isFinite(at.getTime()) || at.getTime() < Date.now() + 60_000) {
+												setPostLaterNote(t("postLater.tooSoon"));
+												return;
+											}
+											const snapshot = JSON.stringify({ copy, accounts: selectedAccountIds });
+											setActionLoading("approve");
+											setPostLaterNote(null);
+											try {
+												await onPostLater(post.id, at, selectedAccountIds, finalContentFor(selectedAccountIds), copy);
+												setSavedSnapshot(snapshot);
+												setPostLaterOpen(false);
+											} catch (err) {
+												setPostLaterNote(err instanceof Error ? err.message : t("postLater.failed"));
+											} finally {
+												setActionLoading(null);
+											}
+										}}
+										className="rounded border border-gray-6 dark:border-gray-7 px-2 py-1 text-gray-11 dark:text-gray-12 hover:bg-gray-2 dark:hover:bg-gray-3 disabled:opacity-40"
+									>
+										{t("postLater.schedulePost")}
+									</button>
+								</div>
+							) : (
+								<button
+									type="button"
+									disabled={cannotPost || !!cannotScheduleNote}
+									onClick={() => {
+										const due = Date.parse(String(post._queueItem?.scheduled_for ?? ""));
+										const d = new Date(due > Date.now() ? due : Date.now() + 70 * 60_000);
+										if (!(due > Date.now())) d.setMinutes(0, 0, 0);
+										const pad = (n: number) => String(n).padStart(2, "0");
+										setPostLaterAt(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
+										setPostLaterOpen(true);
+									}}
+									className="flex items-center gap-1 text-gray-11 hover:text-gray-12 disabled:opacity-40"
+								>
+									<CalendarIcon className="w-3.5 h-3.5" />{" "}
+									{mode === "approved" ? tQueue(post._queueItem?.scheduled_for ? "changeTime" : "pickTime") : t("postLater.open")}
+								</button>
+							)}
+							{cannotScheduleNote ? <p role="note" data-cannot-schedule className="mt-1 text-gray-11">{cannotScheduleNote}</p> : null}
+							{postLaterNote ? <p role="alert" className="mt-1 text-red-11">{postLaterNote}</p> : null}
+						</div>
+					) : null}
+				</div>
+			) : null}
+		</>
+	);
 
 	// ── Render ──
 	return (
@@ -2026,121 +2238,7 @@ export default function ReviewCard({
 				</div>
 			)}
 
-			{/* ── Actions ── */}
-			<div className="p-3 bg-gray-1 dark:bg-gray-2 border-t border-gray-6 flex gap-2">
-				{mode === "schedule" ? (
-					<button type="button" disabled={!!actionLoading || selectedAccountIds.length === 0 || hasEmptyCaption || !!cannotScheduleNote} title={cannotScheduleNote ?? undefined} onClick={async () => {
-						// Save accounts/content first, then open date picker
-						setActionLoading("approve");
-						try {
-							await onAction(post.id, "approve", selectedAccountIds, finalContentFor(selectedAccountIds), copy);
-						} catch (err) { console.error("[ReviewCard] Save before schedule failed:", err); }
-						setActionLoading(null);
-						onSchedule?.(post.id);
-					}}
-						className="flex-1 py-2 px-3 bg-indigo-9 hover:bg-indigo-10 disabled:opacity-40 text-white text-2 font-medium rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-colors">
-						{actionLoading === "approve" ? (
-							<><RefreshCw className="w-4 h-4 animate-spin shrink-0" /> <span className="truncate">{t("saving")}</span></>
-						) : (
-							<><CalendarIcon className="w-4 h-4 shrink-0" /> <span className="truncate">{t("schedule")}</span></>
-						)}
-					</button>
-				) : mode === "update" ? (
-					<button type="button" disabled={selectedAccountIds.length === 0 || !!actionLoading || hasEmptyCaption} onClick={() => handleAction("approve")}
-						className="flex-1 py-2 px-3 bg-indigo-9 hover:bg-indigo-10 disabled:opacity-40 text-white text-2 font-medium rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-colors">
-						{actionLoading === "approve" ? (
-							<><RefreshCw className="w-4 h-4 animate-spin shrink-0" /> <span className="truncate">{t("saving")}</span></>
-						) : (
-							<><Save className="w-4 h-4 shrink-0" /> <span className="truncate">{t("saveUpdates")}</span></>
-						)}
-					</button>
-				) : (
-					<button type="button" disabled={selectedAccountIds.length === 0 || !!actionLoading || hasEmptyCaption} onClick={() => handleAction("approve")}
-						className="flex-1 py-2 px-3 bg-emerald-9 hover:bg-emerald-10 disabled:opacity-40 text-white text-2 font-medium rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-colors">
-						{actionLoading === "approve" ? (
-							<><RefreshCw className="w-4 h-4 animate-spin shrink-0" /> <span className="truncate">{t("approving")}</span></>
-						) : (
-							<><Check className="w-4 h-4 shrink-0" /> <span className="truncate">{t("approve")}</span></>
-						)}
-					</button>
-				)}
-				<button type="button" disabled={!!actionLoading} onClick={() => handleAction("reject")}
-					aria-label={t("reject")}
-					title={t("reject")}
-					className="shrink-0 py-2 px-3 bg-gray-1 dark:bg-gray-2 border border-gray-6 dark:border-gray-7 hover:bg-red-2 hover:text-red-11 hover:border-red-7 text-gray-11 text-2 font-medium rounded-lg shadow-sm transition-colors">
-					<X className="w-4 h-4" />
-				</button>
-			</div>
-			{actionNote ? <p role="alert" className="px-3 pb-2 bg-gray-1 dark:bg-gray-2 text-1 text-red-11">{actionNote}</p> : null}
-			{mode === "schedule" && cannotScheduleNote ? (
-				<p role="note" data-cannot-schedule className="px-3 pb-2 bg-gray-1 dark:bg-gray-2 text-1 text-gray-11">{cannotScheduleNote}</p>
-			) : null}
-			{mode !== "schedule" && mode !== "update" && onSaveText ? (
-				<div className="px-3 pb-2 bg-gray-1 dark:bg-gray-2 text-1 flex items-center gap-2" data-save-text>
-					<button
-						type="button"
-						disabled={!!actionLoading || !textDirty}
-						onClick={saveText}
-						className="flex items-center gap-1 text-gray-11 hover:text-gray-12 disabled:opacity-40"
-					>
-						{actionLoading === "save" ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-						{actionLoading === "save" ? t("saving") : t("saveText.button")}
-					</button>
-					{textDirty ? (
-						<span className="text-gray-10">{t("saveText.unsaved")}</span>
-					) : saveTextNote ? (
-						<span role="status" className={saveTextNote.ok ? "text-emerald-11" : "text-red-11"}>{saveTextNote.text}</span>
-					) : null}
-				</div>
-			) : null}
-			{mode !== "schedule" && mode !== "update" && onPostLater ? (
-				<div className="px-3 pb-3 bg-gray-1 dark:bg-gray-2 text-1" data-post-later>
-					{postLaterOpen ? (
-						<div className="flex items-center gap-1.5">
-							<input
-								type="datetime-local"
-								value={postLaterAt}
-								onChange={(e) => setPostLaterAt(e.target.value)}
-								className="min-w-0 flex-1 rounded border border-gray-6 dark:border-gray-7 bg-gray-1 dark:bg-gray-3 px-1.5 py-1 text-1 text-gray-12"
-							/>
-							<button
-								type="button"
-								disabled={!!actionLoading || !postLaterAt || selectedAccountIds.length === 0 || hasEmptyCaption || !!cannotScheduleNote}
-								onClick={async () => {
-									const at = new Date(postLaterAt);
-									if (!Number.isFinite(at.getTime()) || at.getTime() < Date.now() + 60_000) {
-										setPostLaterNote(t("postLater.tooSoon"));
-										return;
-									}
-									setActionLoading("approve");
-									setPostLaterNote(null);
-									try {
-										await onPostLater(post.id, at, selectedAccountIds, finalContentFor(selectedAccountIds), copy);
-									} catch (err) {
-										setPostLaterNote(err instanceof Error ? err.message : t("postLater.failed"));
-									} finally {
-										setActionLoading(null);
-									}
-								}}
-								className="rounded border border-gray-6 dark:border-gray-7 px-2 py-1 text-gray-11 dark:text-gray-12 hover:bg-gray-2 dark:hover:bg-gray-3 disabled:opacity-40"
-							>
-								{t("postLater.schedulePost")}
-							</button>
-						</div>
-					) : (
-						<button
-							type="button"
-							disabled={!!actionLoading || selectedAccountIds.length === 0 || hasEmptyCaption || !!cannotScheduleNote}
-							onClick={() => setPostLaterOpen(true)}
-							className="flex items-center gap-1 text-gray-11 hover:text-gray-12 disabled:opacity-40"
-						>
-							<CalendarIcon className="w-3.5 h-3.5" /> {t("postLater.open")}
-						</button>
-					)}
-					{cannotScheduleNote ? <p role="note" data-cannot-schedule className="mt-1 text-gray-11">{cannotScheduleNote}</p> : null}
-					{postLaterNote ? <p className="mt-1 text-red-11">{postLaterNote}</p> : null}
-				</div>
-			) : null}
+			{actionsHost === undefined ? actions : actionsHost ? createPortal(actions, actionsHost) : null}
 		</div>
 	);
 }

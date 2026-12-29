@@ -553,7 +553,7 @@
 			},
 			"publish-tab": {
 				"title": "3. Publish",
-				"description": "Publish settings hold the Auto post times and Publishing Profiles (captions and privacy per platform). AI settings write titles and descriptions. To Review lists the clips waiting on you: click one to open it, then approve, reject (the X), or Schedule.",
+				"description": "Publish settings hold the Auto post times and Publishing Profiles (captions and privacy per platform). AI settings write titles and descriptions. To Review lists the clips waiting on you: click one to open it, then press Approve or Post now. The X rejects it.",
 				"artifact": {
 					"description": "To Review lists the videos you made, kept in this browser with their title, description and hashtags: click one to open it. Download them and post them yourself, or post them from actioneditor.com."
 				}
@@ -567,8 +567,8 @@
 				"description": "Under AI settings, load the writing model, then generate titles, descriptions, and hashtags for the clips with no copy yet. Results stay in To Review; Auto posting sends them after QC if it is on."
 			},
 			"schedule-panel": {
-				"title": "Approved Clips Get Scheduled",
-				"description": "Approved posts get the next Auto post time from Publish settings. See and change what is coming under Upcoming in the bottom bar; what posted is under Publish → Past posts."
+				"title": "What Happens After Approve",
+				"description": "An approved post takes the next posting time from Publish settings. Without posting times it waits under Publish → Approved until you post it or pick a time. Everything that is coming is under Upcoming in the bottom bar; what went out is under Past posts."
 			},
 			"complete": {
 				"title": "Pipeline Ready!",
@@ -662,16 +662,16 @@
 			},
 			"open-clip": {
 				"title": "Review in the Canvas",
-				"description": "Click any clip to open it in the canvas. Edit captions, then Approve, reject (the X), or Schedule — three primary actions.",
+				"description": "Click any clip to open it in the canvas. Edit its text, then press Approve or Post now. The X rejects it.",
 				"tips": {
-					"0": "Approve moves a clip into the schedule",
-					"1": "Reject is the X",
-					"2": "Schedule is a third action on the clip"
+					"0": "Approve gives it the pipeline's next posting time, if it has posting times",
+					"1": "Post now sends it to its accounts at once, after you say yes",
+					"2": "Post later is for a time of your own"
 				}
 			},
 			"schedule-panel": {
-				"title": "Approved Clips Get Scheduled",
-				"description": "Approved posts get the next Auto post time from Publish settings. See and change what is coming under Upcoming in the bottom bar; what posted is under Publish → Past posts.",
+				"title": "What Happens After Approve",
+				"description": "An approved post takes the next posting time from Publish settings. Without posting times it waits under Publish → Approved until you post it or pick a time. Everything that is coming is under Upcoming in the bottom bar; what went out is under Past posts.",
 				"artifact": {
 					"title": "Download and Post",
 					"description": "Approved videos stay in this browser with their title, description and hashtags. Download them and post them yourself, or post them from actioneditor.com."

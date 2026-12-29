@@ -1,20 +1,22 @@
 "use client";
 
 /**
- * Past posts at the bottom of Publish, below To review: what this pipeline posted, newest first, with views, likes, comments,
- * shares and a link to the post. It replaces the
- * Schedule panel's "Posted" list. Data from GET /api/pipeline-queue/posted.
+ * Past posts at the bottom of Publish: what this pipeline posted, newest first, by the names To review
+ * and Approved have for it, with the accounts it went to, its views, likes, comments and shares, and a
+ * link to the post. Data from GET /api/pipeline-queue/posted.
  */
 
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { ExternalLink, Eye, Heart, Loader2, MessageCircle, Share2 } from "lucide-react";
+import type { ReviewQueueItem, SocialAccount } from "@/lib/clip/review-actions";
+import { usePostWords } from "@/lib/i18n/use-post-words";
+import { wentOutAt, wentOutTo } from "@/lib/pipeline/approved-list";
+import { onPostsChanged } from "@/lib/pipeline/posts-changed";
+import { useQueueItemTitle } from "./QueueItemThumb";
 
 /** The fields of a posted pipeline_queue row this list shows. */
-interface PostedItem {
-	id: string;
-	clip_title: string | null;
-	suggested_platform: string | null;
+interface PostedItem extends ReviewQueueItem {
 	scheduled_for: string | null;
 	updated_at: string;
 	preview_link?: string | null;
@@ -30,18 +32,23 @@ function usePostedItems(pipelineId: string | null | undefined) {
 	useEffect(() => {
 		if (!pipelineId) return;
 		let cancelled = false;
-		setLoading(true);
-		fetch(`/api/pipeline-queue/posted?${new URLSearchParams({ pipelineId })}`, { credentials: "same-origin" })
-			.then((r) => r.json())
-			.then((d) => {
-				if (!cancelled) setItems(Array.isArray(d?.items) ? d.items : []);
-			})
-			.catch(() => {})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
-			});
+		const load = () => {
+			setLoading(true);
+			fetch(`/api/pipeline-queue/posted?${new URLSearchParams({ pipelineId })}`, { credentials: "same-origin" })
+				.then((r) => r.json())
+				.then((d) => {
+					if (!cancelled) setItems(Array.isArray(d?.items) ? d.items : []);
+				})
+				.catch(() => {})
+				.finally(() => {
+					if (!cancelled) setLoading(false);
+				});
+		};
+		load();
+		const stop = onPostsChanged(load);
 		return () => {
 			cancelled = true;
+			stop();
 		};
 	}, [pipelineId]);
 	return { items, loading };
@@ -81,14 +88,21 @@ function PostMetrics({ item }: { item: PostedItem }) {
 	);
 }
 
-export function PastPostsList({ pipelineId }: { pipelineId: string | null | undefined }) {
+export function PastPostsList({ pipelineId, accounts }: { pipelineId: string | null | undefined; accounts: SocialAccount[] }) {
 	const { items, loading } = usePostedItems(pipelineId);
 	const t = useTranslations("pipelinePublish.pastPosts");
+	const titleOf = useQueueItemTitle();
+	const words = usePostWords(accounts);
+	/** Left out once none of its accounts is connected any more: there is no name to give. */
+	const whereTo = (item: PostedItem) => {
+		const ids = wentOutTo(item);
+		return ids.some((id) => accounts.some((a) => a.id === id)) ? <p className="break-words text-10px text-text-secondary">{words.accounts(ids)}</p> : null;
+	};
 	const locale = useLocale();
 	const rows = useMemo(
 		() =>
 			[...items]
-				.map((item) => ({ item, when: new Date(item.scheduled_for || item.updated_at) }))
+				.map((item) => ({ item, when: new Date(wentOutAt(item) ?? item.updated_at) }))
 				.sort((a, b) => b.when.getTime() - a.when.getTime()),
 		[items],
 	);
@@ -112,13 +126,11 @@ export function PastPostsList({ pipelineId }: { pipelineId: string | null | unde
 							{when.toLocaleDateString(locale, { month: "short", day: "numeric" })}{" "}
 							{when.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}
 						</span>
-						<span className="min-w-0 flex-1 truncate text-11px font-medium text-text-primary">
-							{item.clip_title || t("untitledClip")}
+						<span title={titleOf(item)} className="min-w-0 flex-1 truncate text-11px font-medium text-text-primary">
+							{titleOf(item)}
 						</span>
-						{item.suggested_platform ? (
-							<span className="shrink-0 text-10px capitalize text-text-muted">{item.suggested_platform}</span>
-						) : null}
 					</div>
+					{whereTo(item)}
 					<div className="mt-0.5">
 						<PostMetrics item={item} />
 					</div>

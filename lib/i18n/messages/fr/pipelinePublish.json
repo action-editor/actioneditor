@@ -24,8 +24,7 @@
 	"pastPosts": {
 		"viewPost": "Voir la publication",
 		"loading": "Chargement des publications passées…",
-		"empty": "Rien n’a encore été publié depuis ce pipeline.",
-		"untitledClip": "Clip sans titre"
+		"empty": "Rien n’a encore été publié depuis ce pipeline."
 	},
 	"scheduledCall": {
 		"failed": "Cela n’a pas fonctionné.",
@@ -89,8 +88,6 @@
 		"updateFailed": "Impossible de mettre à jour cette publication.",
 		"highLevelRejected": "HighLevel n’a pas accepté cette programmation.",
 		"postedImmediately": "Publié maintenant, car cette heure était dans moins de 5 minutes.",
-		"postingNow": "Publication en cours.",
-		"postNowFailed": "Échec de la publication immédiate.",
 		"changeFailed": "Impossible de modifier cela.",
 		"accountFallback": "compte",
 		"postTitle": "Publication « {title} »",
@@ -707,7 +704,7 @@
 		"captionPlaceholder": "Ce que dit la publication",
 		"hashtags": "Hashtags (facultatif)",
 		"hashtagsPlaceholder": "#lancement #actu",
-		"hint": "Elle rejoint À examiner avec vos autres publications. Approuvez-la pour lui donner un créneau de publication auto, ou rejetez-la.",
+		"hint": "Elle rejoint À vérifier avec vos autres publications. Là, vous pouvez la publier maintenant, choisir une heure, ou l’approuver pour la prochaine heure de publication du pipeline.",
 		"create": "Ajouter à l'examen",
 		"creating": "Ajout…",
 		"cancel": "Fermer",
@@ -715,5 +712,40 @@
 		"needText": "Écrivez le texte de la publication.",
 		"created": "Ajoutée à l'examen.",
 		"failed": "Impossible d'ajouter la publication."
+	},
+	"approvedPosts": {
+		"title": "Approuvées",
+		"loading": "Chargement des publications approuvées…",
+		"loadFailed": "Impossible de charger les publications approuvées.",
+		"empty": "Rien d’approuvé n’est en attente. Une publication approuvée reste ici jusqu’à son départ.",
+		"noTimes": "Ce pipeline n’a pas d’heures de publication : une publication approuvée attend ici que vous la publiiez ou choisissiez une heure.",
+		"withTimes": "Une publication approuvée prend la prochaine heure libre de ce pipeline. Vous pouvez aussi la publier maintenant ou choisir une autre heure.",
+		"postingTimes": "Heures de publication",
+		"ownerPosts": "Seul le propriétaire de ce pipeline peut publier maintenant.",
+		"brief": {
+			"waiting": "Pas encore d’heure",
+			"paused": "En pause, sans heure",
+			"posting": "Publication en cours…",
+			"stuck": "Publication commencée, jamais terminée",
+			"failed": "Non publiée",
+			"failedSome": "Publiée sur {accounts} uniquement"
+		},
+		"state": {
+			"waiting": "Approuvée. Elle n’a pas encore d’heure et ne partira donc pas toute seule.",
+			"paused": "En pause. Elle ne partira pas toute seule.",
+			"scheduled": "Approuvée. Elle part le {when}.",
+			"posting": "Publication en cours. Cela peut prendre quelques minutes.",
+			"stuck": "La publication a commencé et ne s’est jamais terminée. Regardez d’abord le compte, et ne la publiez à nouveau que si elle n’y est pas.",
+			"posted": "Envoyée à {accounts}. Elle peut mettre quelques minutes à y apparaître. Elle figure dans Publications passées.",
+			"failed": "Elle n’est pas partie.",
+			"failedSome": "Elle est partie sur {accounts}, mais pas sur les autres."
+		},
+		"reason": "{account} : {reason}",
+		"cannotPost": "Aucun de ses comptes ne peut être utilisé pour publier d’ici.",
+		"ask": "Publier maintenant sur {accounts} ?",
+		"cancel": "Annuler",
+		"notPosted": "Elle n’a pas été publiée.",
+		"noAnswer": "Aucune réponse n’est revenue : elle est peut-être partie, peut-être pas. Regardez le compte avant de la publier à nouveau.",
+		"listedThere": "Elle figure dans Publier → Approuvées, dans son pipeline."
 	}
 }

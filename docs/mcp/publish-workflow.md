@@ -277,6 +277,8 @@ No yes is needed for a clip that was approved before, or where Publish → After
 - **Next open slot** → `queue_auto_schedule` (uses the pipeline's schedule rules).
 - **Right now** → `queue_post_now`.
 
+An approved clip with no time does not go out by itself: in a pipeline without posting times it waits. The user finds it in the pipeline under Publish → Approved, with Post now and Pick a time beside it, and the same Post now is in the window that opens when they click a clip in To review.
+
 **With nobody approving.** When Publish → After videos is on an automatic choice and an account has Auto post on, a finished video starts its text and its check by itself, whether the Generate button, an AI app's run or Auto generation made it. The last of the two to finish approves the clip and gives it its time. It stays in To review when Auto post is paused, no posting times are set, the check failed or did not look at the pictures (`quick: true`), its text failed or is `low_confidence`, or the same video already goes to that platform within the hour.
 
 See [Clip pipeline](./clip-pipeline.md) steps 7–9 for detail.

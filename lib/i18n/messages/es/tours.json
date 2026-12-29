@@ -553,7 +553,7 @@
 			},
 			"publish-tab": {
 				"title": "3. Publicar",
-				"description": "Los Ajustes de publicación guardan los horarios de Publicación automática y los Perfiles de publicación (textos y privacidad por plataforma). Los Ajustes de IA escriben títulos y descripciones. Por revisar lista los clips que esperan tu decisión: haz clic en uno para abrirlo y luego apruébalo, recházalo (la X) o Programar.",
+				"description": "Los Ajustes de publicación guardan los horarios de Publicación automática y los Perfiles de publicación (textos y privacidad por plataforma). Los Ajustes de IA escriben títulos y descripciones. Por revisar lista los clips que esperan tu decisión: haz clic en uno para abrirlo y luego pulsa Aprobar o Publicar ahora. La X lo rechaza.",
 				"artifact": {
 					"description": "Por revisar lista los videos que hiciste, guardados en este navegador con su título, descripción y hashtags: haz clic en uno para abrirlo. Descárgalos y publícalos tú mismo, o publícalos desde actioneditor.com."
 				}
@@ -567,8 +567,8 @@
 				"description": "En Ajustes de IA, carga el modelo de redacción y luego genera títulos, descripciones y hashtags para los clips que aún no tienen texto. Los resultados se quedan en Por revisar; la Publicación automática los envía después del control de calidad si está activada."
 			},
 			"schedule-panel": {
-				"title": "Los clips aprobados se programan",
-				"description": "Las publicaciones aprobadas toman la siguiente hora de Publicación automática de los Ajustes de publicación. Mira y cambia lo que viene en Próximas, en la barra inferior; lo ya publicado está en Publicar → Publicaciones anteriores."
+				"title": "Qué pasa después de Aprobar",
+				"description": "Una publicación aprobada toma la siguiente hora de publicación de Ajustes de publicación. Sin horas de publicación, espera en Publicar → Aprobadas hasta que la publiques o elijas una hora. Todo lo que viene está en Próximo, en la barra inferior; lo que ya salió está en Publicaciones anteriores."
 			},
 			"complete": {
 				"title": "¡Pipeline listo!",
@@ -662,16 +662,16 @@
 			},
 			"open-clip": {
 				"title": "Revisa en el lienzo",
-				"description": "Haz clic en cualquier clip para abrirlo en el lienzo. Edita los subtítulos y luego Aprobar, rechazar (la X) o Programar: tres acciones principales.",
+				"description": "Haz clic en cualquier clip para abrirlo en el lienzo. Edita su texto y pulsa Aprobar o Publicar ahora. La X lo rechaza.",
 				"tips": {
-					"0": "Aprobar pasa un clip a la programación",
-					"1": "Rechazar es la X",
-					"2": "Programar es una tercera acción del clip"
+					"0": "Aprobar le da la siguiente hora de publicación del pipeline, si tiene horas de publicación",
+					"1": "Publicar ahora lo envía a sus cuentas al momento, después de que digas que sí",
+					"2": "Publicar más tarde es para una hora que elijas tú"
 				}
 			},
 			"schedule-panel": {
-				"title": "Los clips aprobados se programan",
-				"description": "Las publicaciones aprobadas toman el siguiente horario de Publicación automática de Ajustes de publicación. Ve y cambia lo que viene en Próximo, en la barra inferior; lo que ya se publicó está en Publicar → Publicaciones anteriores.",
+				"title": "Qué pasa después de Aprobar",
+				"description": "Una publicación aprobada toma la siguiente hora de publicación de Ajustes de publicación. Sin horas de publicación, espera en Publicar → Aprobadas hasta que la publiques o elijas una hora. Todo lo que viene está en Próximo, en la barra inferior; lo que ya salió está en Publicaciones anteriores.",
 				"artifact": {
 					"title": "Descargar y publicar",
 					"description": "Los videos aprobados se quedan en este navegador con su título, descripción y hashtags. Descárgalos y publícalos tú mismo, o publícalos desde actioneditor.com."

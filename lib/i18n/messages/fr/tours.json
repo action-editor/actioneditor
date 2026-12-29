@@ -553,7 +553,7 @@
 			},
 			"publish-tab": {
 				"title": "3. Publier",
-				"description": "Les Paramètres de publication contiennent les horaires de Publication auto et les Profils de publication (légendes et confidentialité par plateforme). Les Paramètres IA rédigent titres et descriptions. À vérifier liste les clips qui vous attendent : cliquez sur un clip pour l’ouvrir, puis approuvez, rejetez (le X) ou Programmer.",
+				"description": "Les Paramètres de publication contiennent les horaires de Publication auto et les Profils de publication (légendes et confidentialité par plateforme). Les Paramètres IA rédigent titres et descriptions. À vérifier liste les clips qui vous attendent : cliquez sur un clip pour l’ouvrir, puis appuyez sur Approuver ou Publier maintenant. Le X le rejette.",
 				"artifact": {
 					"description": "À vérifier liste les vidéos que vous avez faites, gardées dans ce navigateur avec leur titre, leur description et leurs hashtags : cliquez sur une vidéo pour l’ouvrir. Téléchargez-les et publiez-les vous-même, ou publiez-les depuis actioneditor.com."
 				}
@@ -567,8 +567,8 @@
 				"description": "Dans Paramètres IA, chargez le modèle de rédaction, puis générez titres, descriptions et hashtags pour les clips qui n’ont pas encore de texte. Les résultats restent dans À vérifier ; la Publication auto les envoie après le contrôle qualité si elle est activée."
 			},
 			"schedule-panel": {
-				"title": "Les clips approuvés sont programmés",
-				"description": "Les publications approuvées prennent la prochaine heure de Publication auto des Paramètres de publication. Voyez et modifiez ce qui arrive sous À venir, dans la barre du bas ; ce qui a été publié est sous Publier → Publications passées."
+				"title": "Ce qui se passe après Approuver",
+				"description": "Une publication approuvée prend la prochaine heure de publication des Paramètres de publication. Sans heures de publication, elle attend sous Publier → Approuvées jusqu’à ce que vous la publiiez ou choisissiez une heure. Tout ce qui arrive est sous À venir, dans la barre du bas ; ce qui est parti est sous Publications passées."
 			},
 			"complete": {
 				"title": "Pipeline prêt !",
@@ -662,16 +662,16 @@
 			},
 			"open-clip": {
 				"title": "Vérifier dans le canevas",
-				"description": "Cliquez sur un clip pour l’ouvrir dans le canevas. Modifiez les légendes, puis Approuver, rejeter (le X) ou Programmer — trois actions principales.",
+				"description": "Cliquez sur un clip pour l’ouvrir dans le canevas. Modifiez son texte, puis appuyez sur Approuver ou Publier maintenant. Le X le rejette.",
 				"tips": {
-					"0": "Approuver place un clip dans la programmation",
-					"1": "Rejeter, c’est le X",
-					"2": "Programmer est une troisième action sur le clip"
+					"0": "Approuver lui donne la prochaine heure de publication du pipeline, s’il en a",
+					"1": "Publier maintenant l’envoie aussitôt à ses comptes, après votre oui",
+					"2": "Publier plus tard sert à choisir votre propre heure"
 				}
 			},
 			"schedule-panel": {
-				"title": "Les clips approuvés sont programmés",
-				"description": "Les publications approuvées reçoivent le prochain créneau de Publication auto défini dans Paramètres de publication. Consultez et modifiez ce qui arrive sous À venir dans la barre du bas ; ce qui a été publié se trouve sous Publier → Publications passées.",
+				"title": "Ce qui se passe après Approuver",
+				"description": "Une publication approuvée prend la prochaine heure de publication des Paramètres de publication. Sans heures de publication, elle attend sous Publier → Approuvées jusqu’à ce que vous la publiiez ou choisissiez une heure. Tout ce qui arrive est sous À venir, dans la barre du bas ; ce qui est parti est sous Publications passées.",
 				"artifact": {
 					"title": "Télécharger et publier",
 					"description": "Les vidéos approuvées restent dans ce navigateur avec leur titre, leur description et leurs hashtags. Téléchargez-les et publiez-les vous-même, ou publiez-les depuis actioneditor.com."

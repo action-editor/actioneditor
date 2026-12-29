@@ -11,6 +11,7 @@
  */
 
 import { RunLater, scheduleToolCallLater } from "./RunLater";
+import { ApprovedPosts, OPEN_PANEL, PARKED_BELOW } from "./ApprovedPosts";
 import { PastPostsList } from "./PastPostsList";
 import {
 	Box,
@@ -67,10 +68,7 @@ import {
 import { usePipelineQueue } from "@/app/(workspace)/workspace/media/components/pipeline-queue-hooks";
 import { OUTPUT_LANGUAGES } from "@/lib/translate/text";
 import { PipelineShareModal } from "@/app/(workspace)/workspace/media/components/pipeline-share-modal";
-import type {
-	DefaultPublishingProfile,
-	SocialAccount,
-} from "@/app/(workspace)/workspace/media/components/review-card";
+import type { DefaultPublishingProfile } from "@/app/(workspace)/workspace/media/components/review-card";
 import { useVisiblePoll } from "@/lib/hooks/use-visible-poll";
 import type {
 	TranscriptResult,
@@ -142,6 +140,7 @@ import { parseIdList } from "@/lib/source/project-kit";
 import {
 	fetchSocialAccounts,
 	type ReviewQueueItem,
+	type SocialAccount,
 } from "@/lib/clip/review-actions";
 import { isSelectedFootageFile } from "@/lib/rss/types";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
@@ -958,6 +957,9 @@ interface PipelineDetailDrawerProps {
 	requestedTabKey?: number;
 }
 
+/** The parts of Publish, one open at a time. */
+type PublishPanel = "settings" | "ai" | "review" | "approved" | "past";
+
 const TABS: { id: DrawerTab; icon: React.ElementType }[] = [
 	{ id: "sources", icon: Folder },
 	{ id: "generate", icon: Wand2 },
@@ -987,9 +989,18 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 	const [activeTab, setActiveTab] = useState<DrawerTab>(
 		requestedTab ?? readPersistedDrawerTab(pipelineId) ?? "sources",
 	);
-	const [publishPanel, setPublishPanel] = useState<
-		"settings" | "ai" | "review" | "past"
-	>("review");
+	const [publishPanel, setPublishPanel] = useState<PublishPanel>("review");
+	// The part of Publish that was just opened goes to the top of its column, where the column is too low for all of it.
+	const publishColumn = useRef<HTMLDivElement>(null);
+	const shownPanel = useRef(publishPanel);
+	useEffect(() => {
+		if (shownPanel.current === publishPanel) return;
+		shownPanel.current = publishPanel;
+		const column = publishColumn.current;
+		const part = column?.querySelector<HTMLElement>("[data-publish-open]");
+		const header = part?.previousElementSibling as HTMLElement | null | undefined;
+		if (column && part && header) column.scrollTop = part.offsetTop - column.offsetTop - header.offsetHeight;
+	}, [publishPanel]);
 	const [aiCopyHost, setAiCopyHost] = useState<HTMLElement | null>(null);
 	const [copyLlmStatus, setCopyLlmStatus] = useState<LLMStatus>("unloaded");
 	const [copyGenerating, setCopyGenerating] = useState(false);
@@ -1026,7 +1037,7 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 					pipelineId?: string;
 					tab?: DrawerTab;
 					/** On Publish: which part to open (Upcoming's Settings link opens Publish settings). */
-					publishPanel?: "settings" | "ai" | "review" | "past";
+					publishPanel?: PublishPanel;
 				}>
 			).detail;
 			if (detail?.pipelineId && detail.pipelineId !== pipelineId) return;
@@ -1371,8 +1382,9 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 		setFileClipAnalysis({});
 		setFileParts({});
 		eagerLoadedFileIdsRef.current = new Set();
-		setActiveTab("sources");
 		const first = !everHydratedRef.current;
+		// A first open has its tab: the one asked for, or the one this pipeline was left on.
+		if (!first) setActiveTab(requestedTab ?? "sources");
 		everHydratedRef.current = true;
 		const listed = (pipeline.generation_settings ?? {}) as GenerationSettings;
 		// A first open uses the list the page just loaded. A switch shows the
@@ -2562,11 +2574,13 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 					</div>
 				</div>
 
-				{/* Publish tab: accordion — open panel fills; others park at the edges */}
+				{/* Publish tab: accordion — open panel fills; others park at the edges.
+				    It scrolls where the open one would be too low to read. */}
 				<div
+					ref={publishColumn}
 					className={
 						activeTab === "publish"
-							? "h-full overflow-hidden flex flex-col"
+							? "h-full overflow-y-auto flex flex-col"
 							: "hidden"
 					}
 				>
@@ -2596,7 +2610,7 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 						</span>
 					</button>
 					{publishPanel === "settings" && (
-						<div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-3 space-y-3 border-b border-border">
+						<div data-publish-open className={`${OPEN_PANEL} overflow-y-auto scrollbar-thin p-3 space-y-3 border-b border-border`}>
 							<PipelinePostingSection
 								agent={pipelineAgent}
 								onChange={setPipelineAgent}
@@ -2654,7 +2668,7 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 						)}
 					</button>
 					{publishPanel === "ai" && (
-						<div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin border-b border-border">
+						<div data-publish-open className={`${OPEN_PANEL} overflow-y-auto scrollbar-thin border-b border-border`}>
 							<div
 								ref={setAiCopyHost}
 								className="p-2 space-y-1.5 min-h-[4rem]"
@@ -2684,9 +2698,10 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 						</span>
 					</button>
 					<div
+						data-publish-open={publishPanel === "review" || undefined}
 						className={
 							publishPanel === "review"
-								? "flex-1 min-h-0 overflow-hidden flex flex-col"
+								? `${OPEN_PANEL} overflow-hidden flex flex-col`
 								: "hidden"
 						}
 					>
@@ -2743,16 +2758,28 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 						</div>
 					</div>
 
-					{/* Past posts: replaces the
-					    Schedule panel's Posted list. A guest's or device-only
-					    pipeline's posts are not in the account, so it is left out. */}
+					{/* Approved, then Past posts: where a post goes after review.
+					    A guest's or device-only pipeline's posts are not in the
+					    account, so both are left out. */}
 					{!reviewNote && pipelineId ? (
 						<>
+							<ApprovedPosts
+								key={pipelineId}
+								pipelineId={pipelineId}
+								shown={activeTab === "publish"}
+								open={publishPanel === "approved"}
+								accounts={socialAccounts}
+								activeId={reviewActiveId}
+								onToggle={() => setPublishPanel(publishPanel === "approved" ? "review" : "approved")}
+								onOpen={(item) => onOpenReview?.(item)}
+								onSettings={() => setPublishPanel("settings")}
+							/>
 							<button
 								type="button"
 								data-tour="past-posts"
+								aria-expanded={publishPanel === "past"}
 								onClick={() => setPublishPanel(publishPanel === "past" ? "review" : "past")}
-								className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-t border-b border-border text-left hover:bg-background-tertiary/60 transition-colors"
+								className={`${PARKED_BELOW} bottom-0 border-b`}
 							>
 								<span className="flex items-center gap-1.5 text-11px font-semibold uppercase tracking-wider text-text-secondary">
 									<ChevronRight
@@ -2764,8 +2791,8 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 								</span>
 							</button>
 							{publishPanel === "past" ? (
-								<div className="flex-1 min-h-0 overflow-y-auto">
-									<PastPostsList pipelineId={pipelineId} />
+								<div data-publish-open className={`${OPEN_PANEL} overflow-y-auto`}>
+									<PastPostsList pipelineId={pipelineId} accounts={socialAccounts} />
 								</div>
 							) : null}
 						</>

@@ -24,8 +24,7 @@
 	"pastPosts": {
 		"viewPost": "查看帖子",
 		"loading": "正在加载历史帖子…",
-		"empty": "此流水线还没有发布任何内容。",
-		"untitledClip": "未命名片段"
+		"empty": "此流水线还没有发布任何内容。"
 	},
 	"scheduledCall": {
 		"failed": "操作未成功。",
@@ -89,8 +88,6 @@
 		"updateFailed": "无法更新此帖子。",
 		"highLevelRejected": "HighLevel 未接受此定时。",
 		"postedImmediately": "由于该时间在 5 分钟以内，已立即发布。",
-		"postingNow": "正在立即发布。",
-		"postNowFailed": "立即发布失败。",
 		"changeFailed": "无法更改。",
 		"accountFallback": "账户",
 		"postTitle": "发布“{title}”",
@@ -707,7 +704,7 @@
 		"captionPlaceholder": "帖子内容",
 		"hashtags": "话题标签（可选）",
 		"hashtagsPlaceholder": "#发布 #新闻",
-		"hint": "它会和其他帖子一起进入待审核。在那里批准即可获得自动发布时段，也可以拒绝。",
+		"hint": "它会和其他帖子一起进入待审核。你可以在那里立即发布、选择时间，或批准它以使用流水线的下一个发布时间。",
 		"create": "加入审核",
 		"creating": "添加中…",
 		"cancel": "关闭",
@@ -715,5 +712,40 @@
 		"needText": "请填写帖子正文。",
 		"created": "已加入审核。",
 		"failed": "无法添加帖子。"
+	},
+	"approvedPosts": {
+		"title": "已批准",
+		"loading": "正在加载已批准的帖子…",
+		"loadFailed": "无法加载已批准的帖子。",
+		"empty": "没有已批准的帖子在等待。你批准的帖子会列在这里，直到发布。",
+		"noTimes": "此流水线没有发布时间，已批准的帖子会在这里等待，直到你发布它或选择时间。",
+		"withTimes": "已批准的帖子会占用此流水线的下一个空闲发布时间。你也可以立即发布，或选择其他时间。",
+		"postingTimes": "发布时间",
+		"ownerPosts": "只有此流水线的所有者可以立即发布。",
+		"brief": {
+			"waiting": "尚无时间",
+			"paused": "已暂停，无时间",
+			"posting": "正在发布…",
+			"stuck": "开始发布后一直没有完成",
+			"failed": "没有发布出去",
+			"failedSome": "仅发布到 {accounts}"
+		},
+		"state": {
+			"waiting": "已批准。它还没有时间，不会自动发布。",
+			"paused": "已暂停。它不会自动发布。",
+			"scheduled": "已批准。将于 {when} 发布。",
+			"posting": "正在发布，可能需要几分钟。",
+			"stuck": "开始发布后一直没有完成。请先查看账户，只有那里没有时才再次发布。",
+			"posted": "已发送到 {accounts}。可能需要几分钟才会显示。它列在历史帖子中。",
+			"failed": "没有发布出去。",
+			"failedSome": "已发布到 {accounts}，但其他账户没有。"
+		},
+		"reason": "{account}：{reason}",
+		"cannotPost": "无法从这里发布到它的任何账户。",
+		"ask": "立即发布到 {accounts}？",
+		"cancel": "取消",
+		"notPosted": "没有发布。",
+		"noAnswer": "没有收到回应，因此可能已发布，也可能没有。再次发布前请先查看账户。",
+		"listedThere": "它列在所属流水线的“发布 → 已批准”中。"
 	}
 }

@@ -30,22 +30,24 @@ const REVIEW_STEPS: TourStep[] = [
     target: null,
     title: "Review in the Canvas",
     description:
-      "Click any clip to open it in the canvas. Edit captions, then Approve, reject (the X), or Schedule — three primary actions.",
+      "Click any clip to open it in the canvas. Edit its text, then press Approve or Post now. The X rejects it.",
     tips: [
-      "Approve moves a clip into the schedule",
-      "Reject is the X",
-      "Schedule is a third action on the clip",
+      "Approve gives it the pipeline's next posting time, if it has posting times",
+      "Post now sends it to its accounts at once, after you say yes",
+      "Post later is for a time of your own",
     ],
     position: "center",
   },
   {
     id: "schedule-panel",
     artifact: { title: "Download and Post", description: "Approved videos stay in this browser with their title, description and hashtags. Download them and post them yourself, or post them from actioneditor.com." },
-    target: "[data-tour='status-bar']",
-    title: "Approved Clips Get Scheduled",
+    target: "[data-tour='publish-panel-approved']",
+    title: "What Happens After Approve",
     description:
-      "Approved posts get the next Auto post time from Publish settings. See and change what is coming under Upcoming in the bottom bar; what posted is under Publish → Past posts.",
-    position: "top",
+      "An approved post takes the next posting time from Publish settings. Without posting times it waits under Publish → Approved until you post it or pick a time. Everything that is coming is under Upcoming in the bottom bar; what went out is under Past posts.",
+    position: "right",
+    onEnter: () => ensurePublishPanel("review"),
+    fallbackTarget: "[data-tour='status-bar']",
     skipIf: isGuest,
   },
   {

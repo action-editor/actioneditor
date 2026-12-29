@@ -430,6 +430,8 @@ export const EditorInterface: React.FC = () => {
 	const [pipelineDetailCollapsed, setPipelineDetailCollapsed] = useState(false);
 	const [creatingPipeline, setCreatingPipeline] = useState(false);
 	const [reviewItem, setReviewItem] = useState<ReviewQueueItem | null>(null);
+	/** The phone's sheet a video was chosen from: it gives way to the video, and comes back when that is closed. */
+	const [reviewSheet, setReviewSheet] = useState<MobilePanelId>("preview");
 	const [reviewReloadToken, setReviewReloadToken] = useState(0);
 	// Every panel opens when asked. Pipeline and Review Queue with no
 	// pipeline to show open on MobilePipelinePanelGate, which says what is
@@ -612,6 +614,11 @@ export const EditorInterface: React.FC = () => {
 				? livestreamDrawerHidden
 				: resolvePhoneSheet(chosenMobilePanel, hiddenParts) === null;
 	const mobilePanel: MobilePanelId = mobilePanelHidden ? "preview" : chosenMobilePanel;
+	const openReviewFromSheet = (item: ReviewQueueItem) => {
+		setReviewItem(item);
+		setReviewSheet(mobilePanel);
+		setMobilePanel("preview");
+	};
 	// Forget the hidden choice, so the panel does not spring open by itself
 	// when the plugin that hid it is switched off.
 	useEffect(() => {
@@ -1425,7 +1432,7 @@ export const EditorInterface: React.FC = () => {
 						<PipelineSidebar
 							pipelines={pipelines}
 							activePipelineId={activePipelineId}
-							detailCollapsed={pipelineDetailCollapsed}
+							detailCollapsed={pipelineDetailCollapsed || mobilePanel !== "pipeline"}
 							onSelectPipeline={(id) => {
 								selectPipeline(id);
 								if (id) {
@@ -1516,6 +1523,8 @@ export const EditorInterface: React.FC = () => {
 											onClose={() => {
 												setReviewItem(null);
 												setReviewReloadToken((t) => t + 1);
+												setMobilePanel(reviewSheet);
+												setReviewSheet("preview");
 											}}
 										/>
 									</PanelErrorBoundary>
@@ -1606,10 +1615,7 @@ export const EditorInterface: React.FC = () => {
 														setActivePipelineId(null);
 														setMobilePanel("preview");
 													}}
-													onOpenReview={(item) => {
-														setReviewItem(item);
-														setMobilePanel("preview");
-													}}
+													onOpenReview={openReviewFromSheet}
 													reviewActiveId={reviewItem?.id ?? null}
 													reviewReloadToken={reviewReloadToken}
 												/>
@@ -1625,10 +1631,7 @@ export const EditorInterface: React.FC = () => {
 													activeId={reviewItem?.id ?? null}
 													pipelineId={panelPipelineId}
 													reloadToken={reviewReloadToken}
-													onSelect={(item) => {
-														setReviewItem(item);
-														setMobilePanel("preview");
-													}}
+													onSelect={openReviewFromSheet}
 												/>
 											</PanelErrorBoundary>
 										)}

@@ -553,7 +553,7 @@
 			},
 			"publish-tab": {
 				"title": "3. Publicar",
-				"description": "Configurações de publicação reúnem os horários da Postagem automática e os Perfis de publicação (legendas e privacidade por plataforma). Configurações de IA escrevem títulos e descrições. Para revisar lista os clipes que esperam por você: clique em um para abri-lo e depois aprove, rejeite (o X) ou Agende.",
+				"description": "Configurações de publicação reúnem os horários da Postagem automática e os Perfis de publicação (legendas e privacidade por plataforma). Configurações de IA escrevem títulos e descrições. Para revisar lista os clipes que esperam por você: clique em um para abri-lo e depois em Aprovar ou Publicar agora. O X rejeita.",
 				"artifact": {
 					"description": "Para revisar lista os vídeos que você fez, guardados neste navegador com título, descrição e hashtags: clique em um para abri-lo. Baixe-os e publique você mesmo, ou publique pelo actioneditor.com."
 				}
@@ -567,8 +567,8 @@
 				"description": "Em Configurações de IA, carregue o modelo de redação e depois gere títulos, descrições e hashtags para os clipes ainda sem texto. Os resultados ficam em Para revisar; a Postagem automática os envia depois do controle de qualidade, se estiver ativada."
 			},
 			"schedule-panel": {
-				"title": "Os clipes aprovados são agendados",
-				"description": "Os posts aprovados recebem o próximo horário da Postagem automática de Configurações de publicação. Veja e altere o que vem a seguir em Próximas na barra inferior; o que já foi postado fica em Publicar → Posts anteriores."
+				"title": "O que acontece depois de Aprovar",
+				"description": "Um post aprovado recebe o próximo horário de publicação das Configurações de publicação. Sem horários de publicação, ele espera em Publicar → Aprovados até você publicá-lo ou escolher um horário. Tudo o que vem a seguir está em Próximos, na barra inferior; o que já saiu está em Posts anteriores."
 			},
 			"complete": {
 				"title": "Pipeline pronto!",
@@ -662,16 +662,16 @@
 			},
 			"open-clip": {
 				"title": "Revisar na tela",
-				"description": "Clique em qualquer clipe para abri-lo na tela. Edite as legendas e depois Aprovar, rejeitar (o X) ou Agendar — três ações principais.",
+				"description": "Clique em qualquer clipe para abri-lo na tela. Edite o texto e clique em Aprovar ou Publicar agora. O X rejeita.",
 				"tips": {
-					"0": "Aprovar leva o clipe para a agenda",
-					"1": "Rejeitar é o X",
-					"2": "Agendar é uma terceira ação no clipe"
+					"0": "Aprovar dá a ele o próximo horário de publicação do pipeline, se houver horários",
+					"1": "Publicar agora envia o clipe às contas dele na hora, depois do seu sim",
+					"2": "Publicar depois serve para um horário escolhido por você"
 				}
 			},
 			"schedule-panel": {
-				"title": "Clipes aprovados são agendados",
-				"description": "Os posts aprovados recebem o próximo horário de Postagem automática definido nas Configurações de publicação. Veja e mude o que vem a seguir em Próximos, na barra inferior; o que já foi postado fica em Publicar → Posts anteriores.",
+				"title": "O que acontece depois de Aprovar",
+				"description": "Um post aprovado recebe o próximo horário de publicação das Configurações de publicação. Sem horários de publicação, ele espera em Publicar → Aprovados até você publicá-lo ou escolher um horário. Tudo o que vem a seguir está em Próximos, na barra inferior; o que já saiu está em Posts anteriores.",
 				"artifact": {
 					"title": "Baixar e publicar",
 					"description": "Os vídeos aprovados ficam neste navegador com título, descrição e hashtags. Baixe-os e publique você mesmo, ou publique pelo actioneditor.com."

@@ -30,13 +30,12 @@ import { type AccountOverride, resolvePost } from "@/lib/posting/resolve-post";
 import { normalizePlatform, type PublishOutcome, publisherSupports } from "@/lib/posting/types";
 import {
 	planPostNowResume,
+	POSTING_RECLAIM_MS,
 	POST_NOW_UNKNOWN_ERROR,
 	POST_NOW_UNRECORDED_ERROR,
 	readPostNowProgress,
 	type PostNowDone,
 } from "@/lib/pipeline/post-progress";
-
-const POSTING_RECLAIM_MS = 10 * 60 * 1000;
 
 export interface PostQueueItemResult {
 	ok: boolean;

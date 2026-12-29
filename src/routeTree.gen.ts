@@ -304,6 +304,7 @@ import { Route as ApiPipelineConfigsDuplicateIndexRouteImport } from './routes/a
 import { Route as ApiPipelineConfigsInvitesIndexRouteImport } from './routes/api/pipeline-configs/invites/index'
 import { Route as ApiPipelineConfigsSharesIndexRouteImport } from './routes/api/pipeline-configs/shares/index'
 import { Route as ApiPipelineConfigsTeamShareIndexRouteImport } from './routes/api/pipeline-configs/team-share/index'
+import { Route as ApiPipelineQueueApprovedIndexRouteImport } from './routes/api/pipeline-queue/approved/index'
 import { Route as ApiPipelineQueuePostIndexRouteImport } from './routes/api/pipeline-queue/post/index'
 import { Route as ApiPipelineQueuePostedIndexRouteImport } from './routes/api/pipeline-queue/posted/index'
 import { Route as ApiPipelineQueueReorderIndexRouteImport } from './routes/api/pipeline-queue/reorder/index'
@@ -2160,6 +2161,12 @@ const ApiPipelineConfigsTeamShareIndexRoute =
   ApiPipelineConfigsTeamShareIndexRouteImport.update({
     id: '/api/pipeline-configs/team-share/',
     path: '/api/pipeline-configs/team-share/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPipelineQueueApprovedIndexRoute =
+  ApiPipelineQueueApprovedIndexRouteImport.update({
+    id: '/api/pipeline-queue/approved/',
+    path: '/api/pipeline-queue/approved/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPipelineQueuePostIndexRoute =
@@ -4089,6 +4096,7 @@ export interface FileRoutesByFullPath {
   '/api/pipeline-configs/invites/': typeof ApiPipelineConfigsInvitesIndexRoute
   '/api/pipeline-configs/shares/': typeof ApiPipelineConfigsSharesIndexRoute
   '/api/pipeline-configs/team-share/': typeof ApiPipelineConfigsTeamShareIndexRoute
+  '/api/pipeline-queue/approved/': typeof ApiPipelineQueueApprovedIndexRoute
   '/api/pipeline-queue/post/': typeof ApiPipelineQueuePostIndexRoute
   '/api/pipeline-queue/posted/': typeof ApiPipelineQueuePostedIndexRoute
   '/api/pipeline-queue/reorder/': typeof ApiPipelineQueueReorderIndexRoute
@@ -4667,6 +4675,7 @@ export interface FileRoutesByTo {
   '/api/pipeline-configs/invites': typeof ApiPipelineConfigsInvitesIndexRoute
   '/api/pipeline-configs/shares': typeof ApiPipelineConfigsSharesIndexRoute
   '/api/pipeline-configs/team-share': typeof ApiPipelineConfigsTeamShareIndexRoute
+  '/api/pipeline-queue/approved': typeof ApiPipelineQueueApprovedIndexRoute
   '/api/pipeline-queue/post': typeof ApiPipelineQueuePostIndexRoute
   '/api/pipeline-queue/posted': typeof ApiPipelineQueuePostedIndexRoute
   '/api/pipeline-queue/reorder': typeof ApiPipelineQueueReorderIndexRoute
@@ -5249,6 +5258,7 @@ export interface FileRoutesById {
   '/api/pipeline-configs/invites/': typeof ApiPipelineConfigsInvitesIndexRoute
   '/api/pipeline-configs/shares/': typeof ApiPipelineConfigsSharesIndexRoute
   '/api/pipeline-configs/team-share/': typeof ApiPipelineConfigsTeamShareIndexRoute
+  '/api/pipeline-queue/approved/': typeof ApiPipelineQueueApprovedIndexRoute
   '/api/pipeline-queue/post/': typeof ApiPipelineQueuePostIndexRoute
   '/api/pipeline-queue/posted/': typeof ApiPipelineQueuePostedIndexRoute
   '/api/pipeline-queue/reorder/': typeof ApiPipelineQueueReorderIndexRoute
@@ -5832,6 +5842,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-configs/invites/'
     | '/api/pipeline-configs/shares/'
     | '/api/pipeline-configs/team-share/'
+    | '/api/pipeline-queue/approved/'
     | '/api/pipeline-queue/post/'
     | '/api/pipeline-queue/posted/'
     | '/api/pipeline-queue/reorder/'
@@ -6410,6 +6421,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-configs/invites'
     | '/api/pipeline-configs/shares'
     | '/api/pipeline-configs/team-share'
+    | '/api/pipeline-queue/approved'
     | '/api/pipeline-queue/post'
     | '/api/pipeline-queue/posted'
     | '/api/pipeline-queue/reorder'
@@ -6991,6 +7003,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-configs/invites/'
     | '/api/pipeline-configs/shares/'
     | '/api/pipeline-configs/team-share/'
+    | '/api/pipeline-queue/approved/'
     | '/api/pipeline-queue/post/'
     | '/api/pipeline-queue/posted/'
     | '/api/pipeline-queue/reorder/'
@@ -7550,6 +7563,7 @@ export interface RootRouteChildren {
   ApiPipelineConfigsInvitesIndexRoute: typeof ApiPipelineConfigsInvitesIndexRoute
   ApiPipelineConfigsSharesIndexRoute: typeof ApiPipelineConfigsSharesIndexRoute
   ApiPipelineConfigsTeamShareIndexRoute: typeof ApiPipelineConfigsTeamShareIndexRoute
+  ApiPipelineQueueApprovedIndexRoute: typeof ApiPipelineQueueApprovedIndexRoute
   ApiPipelineQueuePostIndexRoute: typeof ApiPipelineQueuePostIndexRoute
   ApiPipelineQueuePostedIndexRoute: typeof ApiPipelineQueuePostedIndexRoute
   ApiPipelineQueueReorderIndexRoute: typeof ApiPipelineQueueReorderIndexRoute
@@ -9898,6 +9912,13 @@ declare module '@tanstack/react-router' {
       path: '/api/pipeline-configs/team-share'
       fullPath: '/api/pipeline-configs/team-share/'
       preLoaderRoute: typeof ApiPipelineConfigsTeamShareIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pipeline-queue/approved/': {
+      id: '/api/pipeline-queue/approved/'
+      path: '/api/pipeline-queue/approved'
+      fullPath: '/api/pipeline-queue/approved/'
+      preLoaderRoute: typeof ApiPipelineQueueApprovedIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/pipeline-queue/post/': {
@@ -12274,6 +12295,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPipelineConfigsInvitesIndexRoute: ApiPipelineConfigsInvitesIndexRoute,
   ApiPipelineConfigsSharesIndexRoute: ApiPipelineConfigsSharesIndexRoute,
   ApiPipelineConfigsTeamShareIndexRoute: ApiPipelineConfigsTeamShareIndexRoute,
+  ApiPipelineQueueApprovedIndexRoute: ApiPipelineQueueApprovedIndexRoute,
   ApiPipelineQueuePostIndexRoute: ApiPipelineQueuePostIndexRoute,
   ApiPipelineQueuePostedIndexRoute: ApiPipelineQueuePostedIndexRoute,
   ApiPipelineQueueReorderIndexRoute: ApiPipelineQueueReorderIndexRoute,
